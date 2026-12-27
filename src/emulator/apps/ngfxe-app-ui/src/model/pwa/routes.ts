@@ -31,8 +31,9 @@ export interface Asked {
   sameOrigin: boolean;
 }
 
-/** Kept on use: the skins' pictures beside the page, and a development build's other themes and diagnostics collector,
- *  each named by its bytes' hash (`@ngfxe/ui-tokens/vite`, `../../../build/diag.ts`). */
+/** Kept on use: the built-in skins' files beside the page, asked with their package's sum (`../../core/skinFiles.ts`),
+ *  and a development build's other themes and diagnostics collector, each named by its bytes' hash
+ *  (`@ngfxe/ui-tokens/vite`, `../../../build/diag.ts`). */
 export const KEPT_ON_USE = ["skins/", "themes/", "diag/"];
 
 /** A request's route. */
@@ -47,6 +48,12 @@ export function routeOf(a: Asked, build: Build): Route {
   if (build.shell.includes(a.path) || build.later.includes(a.path)) return "file";
   if (KEPT_ON_USE.some((p) => a.path.startsWith(p))) return "file";
   return "network";
+}
+
+/** What a `file` is kept under: one of the build's by its path; one kept on use by its path and query, so a skin's
+ *  picture that a later build's page asks with another sum is fetched, never answered with the copy kept here. */
+export function keptAs(path: string, search: string, build: Build): string {
+  return build.shell.includes(path) || build.later.includes(path) ? path : path + search;
 }
 
 export interface Answer {

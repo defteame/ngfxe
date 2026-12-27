@@ -14,6 +14,7 @@
 //   (`public/`), the service worker `sw.js` beside the page with the build's files and version (`src/sw/sw.ts`, a
 //   classic script: `pwa` below), and the themes (the default alone in a release build, every theme in a development
 //   build: `NGFXE_UI_THEMES`, `@ngfxe/ui-tokens/vite`).
+// - Put into the page: the sum of each built-in skin package laid beside it (`build/skins.ts`).
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,6 +27,7 @@ import { defineConfig, searchForWorkspaceRoot, type Plugin } from "vite";
 import { notices } from "../../../shared/libs/ui/ngfxe-ui-kit/build/notices.ts";
 import { themes } from "../../../shared/libs/ui/ngfxe-ui-tokens/src/vite.ts";
 import { diag } from "./build/diag.ts";
+import { skinSums } from "./build/skins.ts";
 import { isTryId, TRY_PHONES, tryPage } from "./src/model/library/tryPhones.ts";
 import {
   BUILD_PLACEHOLDER,
@@ -199,6 +201,7 @@ function pwa(): Plugin {
 
 export default defineConfig({
   base: "./",
+  define: { __NGFXE_SKIN_SUMS__: JSON.stringify(skinSums()) },
   // Tailwind CSS v4 (the app's styles, `src/styles/globals.css`); the page's notices beside it (the npm packages';
   // `cargo xtask web` adds its modules' crates); a development build's other themes beside the page, after the bundle;
   // and the diagnostics collector (`./build/diag.ts`, where its switch is on: the development shape's unless asked).

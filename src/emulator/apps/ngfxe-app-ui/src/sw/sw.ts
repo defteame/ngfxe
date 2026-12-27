@@ -25,6 +25,7 @@ import {
   cacheName,
   foreignFiles,
   keepable,
+  keptAs,
   networkAnswers,
   routeOf,
   staleCache,
@@ -146,16 +147,16 @@ async function start(req: Request): Promise<Response> {
   return (await keptPage()) === null ? Response.error() : Response.redirect(at(PAGE), 302);
 }
 
-/** A file of the build or a skin's picture: the kept copy first, else fetched, and kept if whole and if the storage
- *  takes it. */
-async function file(req: Request, path: string): Promise<Response> {
+/** A file of the build or a skin's picture: the copy kept under `name` (`keptAs`) first, else fetched, and kept if
+ *  whole and if the storage takes it. */
+async function file(req: Request, name: string): Promise<Response> {
   const cache = await caches.open(CACHE);
-  const kept = await cache.match(at(path));
+  const kept = await cache.match(at(name));
   if (kept) return kept;
   const r = await fetch(req);
   if (keepable(r)) {
     try {
-      await cache.put(at(path), r.clone());
+      await cache.put(at(name), r.clone());
     } catch {
       // the storage refusing it (the origin's quota spent): the file answers all the same, fetched again next time
     }
@@ -190,7 +191,7 @@ scope.addEventListener("fetch", (e) => {
         );
   if (route === "page") e.respondWith(page(req));
   else if (route === "start") e.respondWith(start(req));
-  else if (route === "file" && path !== null) e.respondWith(file(req, path));
+  else if (route === "file" && path !== null) e.respondWith(file(req, keptAs(path, url.search, BUILD)));
 });
 scope.addEventListener("message", (e) => {
   const m = e.data as { type?: unknown; url?: unknown } | null;

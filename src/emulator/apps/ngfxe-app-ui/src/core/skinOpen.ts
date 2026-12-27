@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // A package opened for the editor (`Core.skinOpen`): the manifest's canonical text from the core (`skin_open`: the core
 // is the only package reader), and where each picture loads from: a built-in package's beside the page
-// (`skins/<package>/`, put there by `cargo xtask web`; the desktop app embeds the same), an imported one's from the
+// (`skins/<package>/`: `./skinFiles.ts`), an imported one's from the
 // core (`skin_file`, each checked against its manifest) as an object URL.
 
-import { skinImageUrl } from "@ngfxe/core";
 import type { SkinDoc, SkinDraftRead } from "@ngfxe/core";
 
+import { builtinFileUrl } from "./skinFiles";
 import type { SkinDraftOpened, SkinOpened } from "./types";
 
 /** Where each of a built-in package's files loads from, beside the page (`skins/<package>/<file>`), by its file. */
@@ -15,7 +15,7 @@ export function builtinPictures(
   files: readonly string[],
   base: string = document.baseURI,
 ): Readonly<Record<string, string>> {
-  return Object.fromEntries(files.map((f) => [f, new URL(skinImageUrl({ package: id }, { file: f }), base).href]));
+  return Object.fromEntries(files.map((f) => [f, builtinFileUrl(id, f, base)]));
 }
 
 /** A package as the editor opens it: the core's answer (`doc`), and its pictures, beside the page for a built-in

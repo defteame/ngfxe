@@ -101,7 +101,7 @@ const fn s(
 
 /// The table: first what xtask reads ([`v`], and the slot's mark, which xtask alone sets), then what it sets for the
 /// programs it starts ([`s`]).
-pub(crate) const VARS: [Var; 59] = [
+pub(crate) const VARS: [Var; 60] = [
     // ---- read by xtask
     v(
         AB_CACHE_GB,
@@ -261,6 +261,13 @@ pub(crate) const VARS: [Var; 59] = [
         "`web build`",
         "the shape's own (the collector in the development shape alone)",
         "`on`: the diagnostics collector beside the app's page in any shape, from `--diag`, whatever the shell has",
+    ),
+    s(
+        "NGFXE_UI_SKINS",
+        "the app's Vite build",
+        "`web build`",
+        "a page that asks its skins' files without a sum",
+        "the folder of the skin packages laid beside the page, whose sums it asks their files with",
     ),
     s(
         "NGFXE_FOR_OTHERS",

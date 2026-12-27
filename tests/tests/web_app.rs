@@ -3192,12 +3192,7 @@ fn the_access_code_reaches_the_relay_from_the_worker_over_tls() {
     let Some(gateway) = ngfxe_tests::web::exe_or_skip(test, "NGFXE_GATEWAY_EXE", "relay (ngfxe-gateway)") else {
         return;
     };
-    if !Command::new("openssl")
-        .arg("version")
-        .output()
-        .is_ok_and(|o| o.status.success())
-    {
-        skip(test, "no openssl on the PATH (the rig's throwaway CA)");
+    if !openssl_or_skip(test) {
         return;
     }
     let scratch = TempDir::new("tls-rig").expect("a scratch directory");
@@ -3239,8 +3234,35 @@ fn the_access_code_reaches_the_relay_from_the_worker_over_tls() {
         .env("NGFXE_TEST_TMP", tmp)
         .output()
         .expect("node runs");
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let lines: Vec<serde_json::Value> = stdout
+    let lines = passed_lines(test, &out);
+    let tests: Vec<&str> = lines.iter().filter_map(|r| r["test"].as_str()).collect();
+    assert_eq!(
+        tests,
+        ["edge", "pass", "relay", "post", "rotated", "no-link", "mode"],
+        "{test}: every check; stdout {}; stderr {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// Whether openssl answers (the throwaway CA of a test's own https host); else a loud skip of `test`.
+fn openssl_or_skip(test: &str) -> bool {
+    let ok = Command::new("openssl")
+        .arg("version")
+        .output()
+        .is_ok_and(|o| o.status.success());
+    if !ok {
+        skip(
+            test,
+            "no openssl on the PATH (the throwaway CA of the test's https host)",
+        );
+    }
+    ok
+}
+
+/// A driver's results, one JSON line each, said; each must have passed.
+fn passed_lines(test: &str, out: &std::process::Output) -> Vec<serde_json::Value> {
+    let lines: Vec<serde_json::Value> = String::from_utf8_lossy(&out.stdout)
         .lines()
         .filter(|l| l.starts_with('{'))
         .map(|l| serde_json::from_str(l).unwrap_or_else(|e| panic!("{e}: {l}")))
@@ -3249,13 +3271,7 @@ fn the_access_code_reaches_the_relay_from_the_worker_over_tls() {
         say(&format!("{test}: {r}"));
         assert_eq!(r["ok"], true, "{test}: {r}");
     }
-    let tests: Vec<&str> = lines.iter().filter_map(|r| r["test"].as_str()).collect();
-    assert_eq!(
-        tests,
-        ["edge", "pass", "relay", "post", "rotated", "no-link", "mode"],
-        "{test}: every check; stdout {stdout}; stderr {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    lines
 }
 
 /// A relay gated by an access code the page does not hold, and host links off (`links: null`): before any phone runs,
@@ -3307,6 +3323,48 @@ fn a_hosted_page_without_its_code_says_why_and_its_links_are_off() {
     );
 }
 
+/// The installable page (`src/emulator/apps/ngfxe-app-ui/test/pwa.mjs`), the build served at the root of an origin of
+/// its own as the hosted app is: the browser takes it for an app that installs; it opens with the server gone; a later
+/// build is offered and its *Reload* brings it; in a browser whose worker is an older build's, the page starts and gets
+/// this build's scripts, modules and skins; and the offer to install is a phone's alone, in the browser's own way.
+#[test]
+#[ignore = "gate: the web build, openssl and Chrome (cargo xtask validate --tier default)"]
+fn the_installed_page_starts_offline_and_after_an_update() {
+    let test = "web_app::the_installed_page_starts_offline_and_after_an_update";
+    let Some(dist) = dist_or_skip(test, &["app/index.html", "app/sw.js"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else {
+        return;
+    };
+    if !chrome_or_skip(test) || !openssl_or_skip(test) {
+        return;
+    }
+    let scratch = TempDir::new("pwa").expect("a scratch directory");
+    let scenes = ["installable", "offline", "update", "older", "banner", "ios", "desktop"];
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/apps/ngfxe-app-ui/test/pwa.mjs"))
+        .arg("--site")
+        .arg(dist.join("app"))
+        .args(["--port", &ngfxe_tests::web::free_port().to_string()])
+        .arg("--profiles")
+        .arg(scratch.path())
+        .args(scenes)
+        .env("NGFXE_TEST_TMP", scratch.path())
+        .output()
+        .expect("node runs");
+    let lines = passed_lines(test, &out);
+    let ran: Vec<&str> = lines.iter().filter_map(|r| r["test"].as_str()).collect();
+    assert_eq!(ran, scenes, "{test}: {}", String::from_utf8_lossy(&out.stderr));
+}
+
+/// Whether `src` is the built-in skin's file `path`, asked with its package's sum (`src/core/skinFiles.ts`).
+fn asked_with_its_sum(src: &str, path: &str) -> bool {
+    src.split_once('?').is_some_and(|(file, sum)| {
+        file.ends_with(path) && sum.len() == 10 && sum.bytes().all(|b| b.is_ascii_hexdigit())
+    })
+}
+
 /// The phone powered on with its photo, for the 04.08 die and the 6610i (`rm37-0310`): the cutouts (lossless WebP with
 /// transparency) load from the app's `skins/<id>/` with the screen on the photo's display, and the browser's layout and
 /// the presenter find the same key at every tap case of the view (`skin-cases/`).
@@ -3323,7 +3381,7 @@ fn the_app_shows_the_phones_photo() {
     assert!(
         r[0]["photo"]["src"]
             .as_str()
-            .is_some_and(|s| s.ends_with("/rh-20/grey-front.webp")),
+            .is_some_and(|s| asked_with_its_sum(s, "/rh-20/grey-front.webp")),
         "{test}: the cutout (a lossless WebP): {}",
         r[0]
     );
@@ -3335,7 +3393,7 @@ fn the_app_shows_the_phones_photo() {
         assert!(
             r[0]["photo"]["src"]
                 .as_str()
-                .is_some_and(|s| s.ends_with("/rm-37/blue-front.webp")),
+                .is_some_and(|s| asked_with_its_sum(s, "/rm-37/blue-front.webp")),
             "{test}: the 6610i's cutout: {}",
             r[0]
         );

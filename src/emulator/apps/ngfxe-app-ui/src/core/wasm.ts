@@ -4,7 +4,7 @@
 // `@ngfxe/core/mock`, loaded on demand). The adapter maps the core's `{ type: … }` events to the app's, its key
 // bindings to the key map's words and the menus' shortcuts (`./bindings.ts`), the display's scale (the core draws the
 // screen at it, dimmed as its light goes), one download per file (the core's `download` event; `exportPhone`'s answer
-// is the same file, as are a snapshot's and a screenshot's), the pictures beside the page (`skinImageUrl`) and content
+// is the same file, as are a snapshot's and a screenshot's), the pictures beside the page (`skinFiles.ts`) and content
 // install (the files to the core's worker, whose content layer installs them with the PC's own module; the queue back
 // as `content`).
 //
@@ -17,13 +17,14 @@
 // ending the core under one would refuse its answer, though the import itself is done (a phone instance's zip whose
 // phone is the family's, as its library lands before the import's answer).
 
-import { createCore as createNgCore, lacking, lackingWords, reportOf, skinCard, skinImageUrl } from "@ngfxe/core";
+import { createCore as createNgCore, lacking, lackingWords, reportOf, skinCard } from "@ngfxe/core";
 import type { BrowserScope, CoreOptions, EnvFile, NgfxeCore, SkinPackage, DspMode } from "@ngfxe/core";
 
 import { dspOf, storedDsp } from "./dsp";
 import { offeredFamilies, storedFamily } from "./family";
 
 import { builtinKeymapText } from "./builtinKeymaps";
+import { builtinFileUrl } from "./skinFiles";
 import { draftOpenedOf, openedOf } from "./skinOpen";
 import { keymapInfo, shortcutsOf } from "./bindings";
 import { MOTOR } from "./buzz";
@@ -55,15 +56,15 @@ function untag<T extends { type: string }>(e: T): Omit<T, "type"> {
   return rest;
 }
 
-/** Where a built-in skin's picture is: `@ngfxe/core`'s `skinImageUrl` names a view's under `skins/<package>/` beside
- *  the app's page (`cargo xtask web` puts the packages there: the picture as it is, its cutout a lossless WebP with
- *  alpha), resolved against the page's base. An imported skin's picture is the core's (`skinFile`). */
+/** Where a built-in skin's picture is: under `skins/<package>/` beside the app's page (`./skinFiles.ts`; `cargo xtask
+ *  web` puts the packages there: the picture as it is, its cutout a lossless WebP with alpha). An imported skin's
+ *  picture is the core's (`skinFile`). */
 export function photoUrl(
   skin: Pick<Skin, "package">,
   picture: Pick<SkinView, "file">,
   base: string = document.baseURI,
 ): string {
-  return new URL(skinImageUrl(skin, picture), base).href;
+  return builtinFileUrl(skin.package, picture.file, base);
 }
 
 /** A built-in skin package's files, fetched from beside the page as shipped (`skins/<package>/<file>`), which a
@@ -74,7 +75,7 @@ export async function builtinFiles(
 ): Promise<{ name: string; file: Blob }[]> {
   return Promise.all(
     pkg.files.map(async (name) => {
-      const r = await fetch(new URL(skinImageUrl({ package: pkg.id }, { file: name }), base).href);
+      const r = await fetch(builtinFileUrl(pkg.id, name, base));
       if (!r.ok) throw new Error(`${name} of the skin ${pkg.id}: ${r.status} ${r.statusText}`);
       return { name, file: await r.blob() };
     }),
@@ -616,7 +617,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     },
     skinPictureUrl: (pkg, file) =>
       pkg.built_in
-        ? Promise.resolve(new URL(skinImageUrl({ package: pkg.id }, { file }), document.baseURI).href)
+        ? Promise.resolve(builtinFileUrl(pkg.id, file))
         : ng.skinFile(pkg.id, file).then(
             (blob) => URL.createObjectURL(pictureBlob(blob, file)),
             () => null,

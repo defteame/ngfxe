@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The colour mode's names and the storage keys it is kept under, which the access link page also reads. That page is
 // served alone (the only path outside the hosted site's gate, `/pass/`), with what it shares with the app emitted in
-// its own folder (`pass/code.js`), so this module imports nothing. The rest of the appearance is `./theme.ts`, which
+// its own folder (`pass/code-….js`), so this module imports nothing. The rest of the appearance is `./theme.ts`, which
 // re-exports these.
 
 /** The colour modes: dark (the default — the look is dark-first), light, the system's. */

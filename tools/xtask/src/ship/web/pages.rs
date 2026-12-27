@@ -7,7 +7,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 
-use super::build::{DIAG_VARIABLE, Themes};
+use super::build::{DIAG_VARIABLE, SKINS_VARIABLE, Themes};
 use super::modules::MODULES;
 
 /// The npm workspace's packages whose build is a page, the folder of the output each is copied to, and whether the
@@ -88,12 +88,17 @@ pub(super) fn html_app(root: &Path, out: &Path, themes: Themes, diag: bool) -> R
     if diag {
         println!("web: the diagnostics collector: beside the app's page (--diag)");
     }
+    let skins = std::path::absolute(out.join("skins")).context("the skin packages' folder")?;
+    let skins = skins
+        .to_str()
+        .with_context(|| format!("{}: no UTF-8 path", skins.display()))?;
     let (ok, text) = crate::ship::npm::run_script_with(
         root,
         "build",
         &[
             (Themes::VARIABLE, themes.as_str()),
             (DIAG_VARIABLE, if diag { "on" } else { "" }),
+            (SKINS_VARIABLE, skins),
         ],
     )?;
     if !ok {

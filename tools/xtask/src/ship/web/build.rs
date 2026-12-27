@@ -25,6 +25,10 @@ pub(super) const USAGE: &str = "usage: cargo xtask web [build|size] [--out DIR] 
 /// shape's own: `src/emulator/apps/ngfxe-app-ui/build/diag.ts`'s `diagOn`).
 pub(super) const DIAG_VARIABLE: &str = "NGFXE_UI_DIAG";
 
+/// The variable the web app's build reads the folder of the skin packages laid beside its page from: the page asks each
+/// package's files with a sum of their bytes (`src/emulator/apps/ngfxe-app-ui/build/skins.ts`).
+pub(super) const SKINS_VARIABLE: &str = "NGFXE_UI_SKINS";
+
 /// The UI themes a build carries: the default alone (a release's) or every one (a development build's).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Themes {
@@ -354,6 +358,16 @@ mod tests {
         assert!(diag.contains(r#"DIAG_VARIABLE = "NGFXE_UI_DIAG""#));
         assert!(diag.contains(r#"v === "on""#));
         assert!(USAGE.contains("[--diag]"));
+    }
+
+    /// The skin packages' folder is the variable the app's build reads.
+    #[test]
+    fn the_skins_folder_s_variable() {
+        let skins = std::fs::read_to_string(
+            crate::util::tree::repo_root().join("src/emulator/apps/ngfxe-app-ui/build/skins.ts"),
+        )
+        .expect("the app's sums of the skin packages");
+        assert!(skins.contains(&format!("SKINS_VARIABLE = \"{SKINS_VARIABLE}\"")));
     }
 
     /// The gate notes each module's size line and each graph's line, as `size` and the graph check print them, and no

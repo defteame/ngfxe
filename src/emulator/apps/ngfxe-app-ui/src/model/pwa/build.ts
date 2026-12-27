@@ -18,7 +18,7 @@
 // name asked by the new page is then either the same file or none the old worker has. A script under a fixed name was
 // answered with the old one, whose exports the new page does not know, and nothing of the page started. The build
 // refuses a kept file without a sum in its name (`unsummed`) but for those of `KEPT_UNSUMMED`, and any script another
-// one imports.
+// one imports. A built-in skin's files, kept on use, are asked with their sum as the query (`../../core/skinFiles.ts`).
 
 /** What the worker is built with: the version and the files it keeps (paths from the page's folder). */
 export interface Build {
@@ -69,9 +69,7 @@ export const KEPT_UNSUMMED: Readonly<Record<string, string>> = {
   "icon-192.png": "a picture",
   "icon-512.png": "a picture",
   "icon-maskable-512.png": "a picture",
-  "skins/":
-    "pictures, drawn as they are; a skin's description is read only to copy a built-in skin, and one that is not the " +
-    "build's own is refused with a message",
+  "skins/": "asked with a sum of their package's bytes as the query, and kept under both (`./routes.ts`'s `keptAs`)",
   "themes/": "a development build's alone: scripts and styles named by their sums, fonts as their packages name them",
   "diag/": "a development build's alone, its script named by its sum",
 };

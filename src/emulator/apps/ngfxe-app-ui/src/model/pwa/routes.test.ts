@@ -13,6 +13,7 @@ import {
   cacheName,
   foreignFiles,
   keepable,
+  keptAs,
   namedFiles,
   networkAnswers,
   routeOf,
@@ -65,6 +66,17 @@ describe("the worker's routes", () => {
       "themes/spare/fonts/a.woff2",
     ])
       expect(routeOf(asked(path), BUILD), path).toBe("file");
+  });
+
+  it("keeps a skin's file under its sum too, so a later build's page is not answered with this one's", () => {
+    const picture = "skins/rh-20/grey-front.webp";
+    expect(routeOf(asked(picture, { search: "?0123456789" }), BUILD)).toBe("file");
+    expect(keptAs(picture, "?0123456789", BUILD)).toBe(`${picture}?0123456789`);
+    expect(keptAs(picture, "?9876543210", BUILD)).not.toBe(keptAs(picture, "?0123456789", BUILD));
+    expect(keptAs(picture, "", BUILD)).toBe(picture);
+    // the build's own files, named by their sums: by the path alone, as the install keeps them
+    for (const path of ["assets/main-AAAA.js", "assets/ngfxe_web_factory_bg-FFFF.wasm"])
+      expect(keptAs(path, "?x", BUILD)).toBe(path);
   });
 
   it("never touches the environment, the images, the sounds, the gate's page, another origin, a range, credentials", () => {

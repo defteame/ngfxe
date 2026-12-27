@@ -18,6 +18,9 @@
 //   offline  the server stopped after that visit: the page opens from the worker's copy and its core starts
 //   update   a later build served (as a deploy brings one): *A new version is ready*, *Reload* brings it, only its
 //            cache left
+//   older    a browser that last opened an older build, whose worker answers the first visit after the deploy: the page
+//            starts, and every file it gets is this build's but those that may be older (`KEPT_UNSUMMED`); then the
+//            build's own worker in control and no older file left
 //   banner   a phone's Chrome (390 × 844, touch, Android's user agent), a phone run before: the banner over Home with
 //            the install question behind it; *Not now* dismisses it for good (`--shots`)
 //   ios      iOS Safari's user agent at 390 × 844: the hint and the Share button's sign (`--shots`)
@@ -27,6 +30,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash, X509Certificate } from "node:crypto";
 import {
+  appendFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -41,7 +45,8 @@ import { createServer } from "node:https";
 import { tmpdir } from "node:os";
 import { extname, join, relative, resolve, sep } from "node:path";
 
-import { describeBuild } from "../src/model/pwa/build.ts";
+import { skinSums } from "../build/skins.ts";
+import { KEPT_UNSUMMED, PAGE, unsummed } from "../src/model/pwa/build.ts";
 import { launch, openPage } from "../../../../../tools/browser/cdp.mjs";
 import { headersOf, readHeaders } from "../../../../../tools/browser/site-headers.mjs";
 
@@ -122,7 +127,7 @@ const TYPES = {
   ".opus": "audio/ogg",
 };
 
-/** The server: the folder `root()` names, the requests it saw. */
+/** The server: the folder `root(path)` names, the requests it saw. */
 function host(root) {
   const seen = [];
   const sockets = new Set();
@@ -149,7 +154,7 @@ function host(root) {
       answer(403, { "Content-Type": "text/plain" }, "blocked by the access gate\n");
       return;
     }
-    const dir = root();
+    const dir = root(path);
     if (path.split("/").some((p) => p === ".." || p.startsWith(".")) || path.endsWith("/_headers")) {
       answer(404, {}, "not found\n");
       return;
@@ -273,11 +278,52 @@ async function visit(cdp, path = "/") {
   return page;
 }
 
-/** The worker's shell kept, all of it (the build's own count, from the served `sw.js`). */
-function shellCount(dir) {
-  const s = readFileSync(join(dir, "sw.js"), "utf8");
-  const m = /var \w+=("(?:[^"\\]|\\.)*")/.exec(s);
-  return JSON.parse(JSON.parse(m[1])).shell.length;
+/** The build's description in a served `sw.js`: a string of JSON, the only one that begins with the version. */
+const DESCRIBED = /"\{\\"version\\":(?:[^"\\]|\\.)*"/;
+
+function described(dir) {
+  const m = DESCRIBED.exec(readFileSync(join(dir, "sw.js"), "utf8"));
+  if (m === null) throw new Error(`${join(dir, "sw.js")}: no description of its build`);
+  return JSON.parse(JSON.parse(m[0]));
+}
+
+/** The worker's shell kept, all of it (the build's own count). */
+const shellCount = (dir) => described(dir).shell.length;
+
+/** How many of the skins' pictures Home shows, all loaded; null until they are. */
+const HOME_PICTURES = `(() => {
+  const all = [...document.querySelectorAll('img[src*="/skins/"]')];
+  return all.length > 0 && all.every((i) => i.complete && i.naturalWidth > 0) ? all.length : null;
+})()`;
+
+/** Which of the files the page got are not this build's: every file of its shell and every one the page asked for,
+ *  asked again of the worker in control, against the build's bytes; and how many of the skins' were among them. */
+async function olderFiles(page) {
+  const sums = await page.eval(`(async () => {
+    const base = document.baseURI;
+    const asked = performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.startsWith(base));
+    const all = new Set([...${JSON.stringify(described(site).shell)}.map((n) => new URL(n, base).href), ...asked]);
+    const out = {};
+    for (const url of all) {
+      const bytes = await fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null));
+      if (bytes === null) continue;
+      const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+      out[url.slice(base.length)] = [...sum].map((x) => x.toString(16).padStart(2, "0")).join("");
+    }
+    return out;
+  })()`);
+  const files = Object.entries(sums)
+    .map(([asked, sum]) => [asked.replace(/\?.*$/, ""), sum])
+    .filter(([name]) => name !== "" && name !== PAGE && existsSync(join(site, name)));
+  const own = (name) =>
+    createHash("sha256")
+      .update(readFileSync(join(site, name)))
+      .digest("hex");
+  return {
+    files: files.length,
+    pictures: files.filter(([name]) => name.startsWith("skins/")).length,
+    older: files.filter(([name, sum]) => own(name) !== sum).map(([name]) => name),
+  };
 }
 
 async function shot(page, name) {
@@ -307,51 +353,68 @@ const UA = {
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
 };
 
-/** A later build of `from`, as a deploy brings one: the page's main script renamed (each file naming it rewritten),
- *  a mark in the page, the worker's description made again. */
-function laterBuild(from, to) {
+/** The files under `dir`, by their paths from it (`/`-separated). */
+function filesOf(dir) {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => relative(dir, join(e.parentPath, e.name)).split(sep).join("/"));
+}
+
+/** Whether a page of another build may ask for the kept file `name` under this same name (none has its sum in it). */
+const nameStays = (name) =>
+  name in KEPT_UNSUMMED || name.startsWith("skins/") || unsummed([{ name, bytes: "" }]).length > 0;
+
+/** Another build of the same app than `from`, made in `to` as two builds of different sources differ: every script
+ *  under another sum, wherever it is named, `mark` in the page, the worker's description of the new names. With
+ *  `others`, each kept file whose name stays has other bytes too (a line end more), and the page the skins' sums of
+ *  its own. Its version. */
+function anotherBuild(from, to, mark, others = false) {
   rmSync(to, { recursive: true, force: true });
   cpSync(from, to, { recursive: true });
-  const assets = join(to, "assets");
-  const main = readdirSync(assets).find((f) => /^main-.*\.js$/.test(f));
-  const renamed = main.replace(/\.js$/, "L.js");
-  renameSync(join(assets, main), join(assets, renamed));
-  const files = [];
-  const walk = (d) => {
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const p = join(d, e.name);
-      if (e.isDirectory()) walk(p);
-      else files.push(p);
-    }
-  };
-  walk(to);
-  for (const f of files) {
-    if (![".js", ".html"].includes(extname(f))) continue;
-    let text = readFileSync(f, "utf8");
-    if (!text.includes(main)) continue;
-    text = text.split(main).join(renamed);
-    writeFileSync(f, text);
+  const was = described(from);
+  const scripts = [...was.shell, ...was.later].filter((n) => n.endsWith(".js") && !nameStays(n));
+  const named = new Map(
+    scripts.map((n) => {
+      const file = n.slice(n.lastIndexOf("/") + 1);
+      const last = file.at(-4);
+      return [file, `${file.slice(0, -4)}${last === "0" ? "1" : "0"}.js`];
+    }),
+  );
+  const renamed = (text) => text.replace(/[\w.-]+-[\w-]{8}\.js/g, (n) => named.get(n) ?? n);
+  for (const n of filesOf(to)) {
+    if (![".js", ".html", ".css"].includes(extname(n))) continue;
+    const text = readFileSync(join(to, n), "utf8");
+    const now = renamed(text);
+    if (now !== text) writeFileSync(join(to, n), now);
   }
+  for (const n of scripts) renameSync(join(to, n), join(to, renamed(n)));
   const page = join(to, "index.html");
-  writeFileSync(
-    page,
-    readFileSync(page, "utf8").replace("<title>", '<meta name="x-build" content="later" />\n    <title>'),
-  );
-  const listed = files
-    .filter((f) => !relative(to, f).startsWith("skins") && !relative(to, f).startsWith("sounds"))
-    .map((f) => ({ name: relative(to, f).split(sep).join("/"), bytes: readFileSync(f) }))
-    .filter((f) => !["_headers", "env.json"].includes(f.name));
-  const build = describeBuild(listed, (parts) => {
-    const h = createHash("sha256");
-    for (const p of parts) h.update(p);
-    return h.digest("hex");
-  });
+  const title = "<title>";
+  writeFileSync(page, readFileSync(page, "utf8").replace(title, `<meta name="x-build" content="${mark}" />${title}`));
+  if (others) {
+    for (const n of filesOf(to)) {
+      if (n === "index.html" || !(was.shell.includes(n) || n.startsWith("skins/")) || !nameStays(n)) continue;
+      appendFileSync(join(to, n), "\n");
+    }
+    const [sums, own] = [skinSums(join(from, "skins")), skinSums(join(to, "skins"))];
+    const summed = (text) => Object.keys(sums).reduce((t, id) => t.replaceAll(sums[id], own[id]), text);
+    for (const n of filesOf(to).filter((f) => f.startsWith("assets/") && f.endsWith(".js"))) {
+      const text = readFileSync(join(to, n), "utf8");
+      const now = summed(text);
+      if (now !== text) writeFileSync(join(to, n), now);
+    }
+  }
+  const build = {
+    version: createHash("sha256").update(`${mark} ${was.version}`).digest("hex").slice(0, 16),
+    shell: was.shell.map(renamed),
+    later: was.later.map(renamed),
+  };
   const sw = join(to, "sw.js");
-  const text = readFileSync(sw, "utf8").replace(
-    /var (\w+)=("(?:[^"\\]|\\.)*")/,
-    (_m, v) => `var ${v}=${JSON.stringify(JSON.stringify(build))}`,
+  const text = readFileSync(sw, "utf8");
+  writeFileSync(
+    sw,
+    text.replace(DESCRIBED, () => JSON.stringify(JSON.stringify(build))),
   );
-  writeFileSync(sw, text);
   return build.version;
 }
 
@@ -440,7 +503,7 @@ const TESTS = {
       const first = await until(page, KEPT, 60000, "the shell kept");
       await until(page, `(${READY}) === "ready"`, 120000, "the app started");
       const later = join(profiles, "later-build");
-      const version = laterBuild(ctx.root(), later);
+      const version = anotherBuild(site, later, "later");
       ctx.serve(later);
       await page.eval(`navigator.serviceWorker.getRegistration().then((r) => r.update()).then(() => true)`);
       try {
@@ -466,6 +529,72 @@ const TESTS = {
         first: first.cache,
         now: now.cache,
         notice,
+      };
+    } finally {
+      await b.close();
+    }
+  },
+
+  async older(srv, ctx) {
+    const b = await browser("older");
+    try {
+      const older = join(profiles, "older-build");
+      const version = anotherBuild(site, older, "older", true);
+      ctx.serve(older);
+      const first = await visit(b.cdp);
+      await until(first, CONTROLLED, 60000, "the older build's worker in control");
+      await until(first, KEPT, 60000, "its shell kept");
+      // opened again under that worker, which keeps the pictures Home shows
+      await first.send("Page.reload", {});
+      await until(first, `(${READY}) === "ready"`, 120000, "the older page started");
+      const pictures = await until(first, HOME_PICTURES, 60000, "Home's pictures");
+      // the deploy: this build, its worker not there yet (a page that starts installs it a little later)
+      ctx.serve((path) => (path === "/sw.js" ? older : site));
+      const errors = [];
+      const page = await openPage(b.cdp, `${ORIGIN}/`, (line) => {
+        if (/^exception|^console\.error/.test(line)) errors.push(line);
+      });
+      const started = await until(
+        page,
+        `document.querySelector('meta[name="x-build"]') === null && (${READY}) === "ready"`,
+        60000,
+        "the page started under the older build's worker",
+      ).catch(() => false);
+      const under = started ? await until(page, KEPT, 60000, "one cache") : null;
+      if (started) await until(page, HOME_PICTURES, 60000, "Home's pictures");
+      const got = await olderFiles(page);
+      // what an older copy does no harm for, each with its reason
+      const unexplained = got.older.filter((n) => !(n in KEPT_UNSUMMED));
+      let after = null;
+      if (started) {
+        // this build's worker: it takes the page over, and the next start has nothing older
+        ctx.serve(site);
+        await first.eval(`navigator.serviceWorker.getRegistration().then((r) => r.update()).then(() => true)`);
+        const own = `ngfxe-app-${described(site).version}`;
+        await until(page, `(${KEPT}).then((k) => k?.cache === ${JSON.stringify(own)})`, 90000, "this build's worker");
+        await page.send("Page.reload", {});
+        await until(page, `(${READY}) === "ready"`, 120000, "the page started again");
+        await until(page, HOME_PICTURES, 60000, "Home's pictures");
+        after = await olderFiles(page);
+      }
+      return {
+        // the older worker did answer: the files whose names stay came from it
+        ok:
+          started === true &&
+          under.cache === `ngfxe-app-${version}` &&
+          got.older.includes("appearance.js") &&
+          unexplained.length === 0 &&
+          got.pictures > 0 &&
+          after.older.length === 0 &&
+          after.pictures > 0 &&
+          errors.length === 0,
+        started,
+        kept: pictures,
+        under,
+        got,
+        unexplained,
+        after,
+        errors,
       };
     } finally {
       await b.close();
@@ -531,7 +660,8 @@ const TESTS = {
       );
       const words = await page.eval(`document.querySelector("[data-install-offer]").textContent`);
       const picture = await shot(page, "ios-hint-390x844");
-      return { ok: shown === "ios" && words.includes("Add to Home Screen"), shown, words, picture };
+      // the sign's name is kept on one line by its spaces
+      return { ok: shown === "ios" && /Add\sto\sHome\sScreen/.test(words), shown, words, picture };
     } finally {
       await b.close();
     }
@@ -597,9 +727,10 @@ const TESTS = {
 
 // ---- run ---------------------------------------------------------------------------------------------------------
 
-let root = site;
-const ctx = { root: () => root, serve: (dir) => (root = dir) };
-const srv = host(() => root);
+/** What is served: a folder, or a folder by the path asked. */
+let served = site;
+const ctx = { serve: (what) => (served = what) };
+const srv = host((path) => (typeof served === "function" ? served(path) : served));
 try {
   await srv.start();
 } catch (e) {
@@ -614,7 +745,7 @@ for (const name of tests) {
     failed++;
     continue;
   }
-  root = site;
+  served = site;
   srv.seen.length = 0;
   try {
     const r = await t(srv, ctx);

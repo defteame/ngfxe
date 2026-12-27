@@ -64,7 +64,9 @@
 //! **The skin packages** (`docs/architecture/apps.md#phone-skins`): `build` copies each built-in package from
 //! `modules/ngfxe-assets/skins/<id>/` to `<out>/skins/<id>/` and each app's `skins/`, checked with `ngfxe-skin` (the
 //! picture against its manifest's size and SHA-256): the manifest, the picture (a lossless WebP cutout) and the readme,
-//! never the original. A page fetches a picture when a phone first shows it. **The built-in sounds**
+//! never the original. A page fetches a picture when a phone first shows it. The web app's build reads the copies
+//! (`NGFXE_UI_SKINS`): its page asks each with a sum of its package's bytes, so the service worker of an earlier build
+//! never answers with its own copy (`src/emulator/apps/ngfxe-app-ui/build/skins.ts`). **The built-in sounds**
 //! (`modules/ngfxe-assets/sounds/`): the manifest, credits and stored files are copied to `<out>/sounds/` and each
 //! app's `sounds/`, checked against the manifest; the worker fetches a file the first time a phone needs it. Neither
 //! counts against a module's budget: `size` reports each on its own line.

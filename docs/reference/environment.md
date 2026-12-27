@@ -48,6 +48,7 @@ Two kinds of variable are not here:
 | `NGFXE_WASM_NOINLINE` | xtask: web | — | none | a pattern wasm-opt does not inline (`--no-inline=PATTERN`) |
 | `NGFXE_UI_THEMES` | the app's and the studio's Vite builds | `web build` | the default theme alone | the UI themes built beside each page, from `--themes`, whatever the shell has |
 | `NGFXE_UI_DIAG` | the app's Vite build | `web build` | the shape's own (the collector in the development shape alone) | `on`: the diagnostics collector beside the app's page in any shape, from `--diag`, whatever the shell has |
+| `NGFXE_UI_SKINS` | the app's Vite build | `web build` | a page that asks its skins' files without a sum | the folder of the skin packages laid beside the page, whose sums it asks their files with |
 | `NGFXE_FOR_OTHERS` | ngfxe-host, at build time | the builds for others | the repository's path is built in | set: a program built for others, which bakes no repository path in |
 | `NGFXE_DESKTOP_APP` | the desktop programs' build scripts | `desktop` and the gate's desktop builds | the build fails | the page's folder the program embeds |
 | `NGFXE_RELEASE` | ngfxe-update, at build time | `desktop --version` | a developer's build, which never updates itself | the release's version the program knows itself by |

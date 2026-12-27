@@ -2491,7 +2491,7 @@ async function test_photo() {
     return {
       ok:
         s.phone.photo === true &&
-        /skins\/[^/]+\/[^/]+\.(jpg|png|webp)$/.test(img.src) &&
+        /skins\/[^/]+\/[^/]+\.(jpg|png|webp)(\?[0-9a-f]{10})?$/.test(img.src) &&
         lcd &&
         taps.ok &&
         errors.length === 0,
