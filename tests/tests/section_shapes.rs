@@ -23,6 +23,7 @@ use std::fmt::Write as _;
 use ngfxe_assembly::WorldOptions;
 use ngfxe_assembly::world::upp_network;
 use ngfxe_catalogue::{CATALOGUE, FirmwareIdentity, resolve};
+use ngfxe_desc::ConnectorKind;
 use ngfxe_emu_core::build::{Accel, BootState, LaidMedia, NodeBuildOptions};
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, Jump, Node, NodeClock, PowerMode, PowerNote, PowerWake, ResetNote, RunExit,
@@ -75,10 +76,16 @@ const MODES: [(&str, &[&str]); 6] = [
     ),
 ];
 
+/// The Pop-Port's accessory line fitted with nothing on it, as the apps make every phone that knows accessories, on the
+/// boards that have it ([`has_the_line`]). The golden holds what the line adds to `lle` there, and the order.
+const PORT: (&str, &[&str]) = ("lle+port", &["--dsp", "lle", "--fit", "pop-port=empty"]);
+
 /// The machines in one recorded table. Each family has its own flash layout and supported modes.
 struct Cases {
     family: &'static str,
     modes: &'static [(&'static str, &'static [&'static str])],
+    /// Whether the family's node fits the Pop-Port's accessory line.
+    port: bool,
     image: fn() -> Vec<u8>,
     header: &'static str,
     two_nodes: bool,
@@ -100,6 +107,7 @@ impl Cases {
 const UPP: Cases = Cases {
     family: "upp",
     modes: &MODES,
+    port: true,
     image: synthetic::synthetic_image,
     header: HEADER,
     two_nodes: true,
@@ -121,13 +129,14 @@ const TIKU: Cases = Cases {
             ],
         ),
     ],
+    port: true,
     image: || {
         use ngfxe_testkit::synth::tiku::{TikuSpec, image};
         image(&TikuSpec::typical(7))
     },
     header: "# TIKU section shapes at reset on synthetic MCU images. Columns and order as in shapes.tsv.\n\
              # Modes are null, lle and lle+all (GPRS, host internet, push to talk, relay, streaming, services,\n\
-             # broadcast, mail and Sync).\n\
+             # broadcast, mail and Sync), and lle+port, what the Pop-Port's accessory line adds to lle.\n\
              # Re-record with NGFXE_TRIAL_RECORD and the tiku feature on tests/tests/section_shapes.rs.\n",
     two_nodes: false,
 };
@@ -149,6 +158,7 @@ const WD2: Cases = Cases {
             ],
         ),
     ],
+    port: false,
     image: || ngfxe_testkit::synth::wd2::core(7).file,
     header: "# WD2 section shapes at reset on a synthetic core. Columns and order as in shapes.tsv.\n\
              # Modes are lle and lle+all (a modelled cell, GPRS, host internet, push to talk, relay, streaming,\n\
@@ -592,6 +602,14 @@ fn the_upp_node_is_saved_under_cmt_beside_the_toy_node() {
 /// Where a line holds: the board and the mode.
 type Where = (String, String);
 
+/// Whether the board has a Pop-Port whose accessory supply the phone switches: what `--fit pop-port` asks for.
+fn has_the_line(board: &str) -> bool {
+    let b = CATALOGUE.boards().find(|b| b.id == board).expect("a registered board");
+    (b.connectors.iter())
+        .filter(|c| c.kind == ConnectorKind::PopPort)
+        .any(|c| c.points.iter().any(|p| p.line == "VOUT"))
+}
+
 /// Every machine of the golden, as built: its section lines and registration orders, each with the machines it holds
 /// on.
 #[allow(clippy::type_complexity, reason = "two maps of what holds where")]
@@ -606,16 +624,26 @@ fn machines(cases: &Cases) -> (BTreeMap<Line, BTreeSet<Where>>, BTreeMap<String,
     };
     let boards = cases.boards();
     assert!(!boards.is_empty(), "no boards for {}", cases.family);
+    let built = |b: &str, (mode, flags): (&str, &[&str])| {
+        let mut s = open(b, flags, (cases.image)());
+        let (file, sch) = s.schema().unwrap_or_else(|e| panic!("{b} {mode}: {e}"));
+        let snap = d4sn::File::parse(&file, "the schema's file").expect("a snapshot");
+        assert_eq!(schema::check(&snap, &sch, 8), Vec::<String>::new(), "{b} {mode}");
+        lines_of(&s.assembled().machine, &sch, &[])
+    };
     for b in boards {
+        let mut lle = Vec::new();
         for &(mode, flags) in cases.modes {
-            let mut s = open(b, flags, (cases.image)());
-            let (file, sch) = s.schema().unwrap_or_else(|e| panic!("{b} {mode}: {e}"));
-            let snap = d4sn::File::parse(&file, "the schema's file").expect("a snapshot");
-            assert_eq!(schema::check(&snap, &sch, 8), Vec::<String>::new(), "{b} {mode}");
-            add(
-                (b.to_owned(), mode.to_owned()),
-                lines_of(&s.assembled().machine, &sch, &[]),
-            );
+            let got = built(b, (mode, flags));
+            if mode == "lle" {
+                lle.clone_from(&got.0);
+            }
+            add((b.to_owned(), mode.to_owned()), got);
+        }
+        if cases.port && has_the_line(b) {
+            let (mut lines, order) = built(b, PORT);
+            lines.retain(|l| !lle.contains(l));
+            add((b.to_owned(), PORT.0.to_owned()), (lines, order));
         }
     }
     if cases.two_nodes {
@@ -696,9 +724,9 @@ const HEADER: &str = "\
 # registered board's machine saves as built -- on the synthetic trial's program, no step run -- in each DSP mode (hle,
 # null, lle, shadow; hle+all and lle+all with every optional part on: a modelled cell, a GPRS cell, the operator's
 # settings, the internet through the host, the push-to-talk service, the relay, the streaming server, the subscriber's
-# services, cell broadcast, the mail and Sync services), and every section of the two-node proof `cmt+ape` (a
-# registered board's UPP node built as one of two nodes under `cmt`, the toy phone node under `ape`, in the machine's
-# tree layout).
+# services, cell broadcast, the mail and Sync services), what the Pop-Port's accessory line adds to lle on the boards
+# that have it (lle+port), and every section of the two-node proof `cmt+ape` (a registered board's UPP node built as one
+# of two nodes under `cmt`, the toy phone node under `ape`, in the machine's tree layout).
 #
 # A section's line: kind (the node's kind; `-` the machine's own), id (the id the layout put the node's sections under;
 # `-` in the one-node layout of record, which adds none), section (its name in the snapshot), then WHAT THE NODE
