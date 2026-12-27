@@ -9,6 +9,7 @@
 // good. The listing then says the files could not be read. *Refresh* starts a new worker where the last was ended or has
 // said no word yet. Files closed while a save of them runs are let go once it is done.
 
+import { noRoomError } from "../answers.ts";
 import type { CoreEventName, CoreEvents } from "../api.ts";
 import type { Command, FilesSaved, FilesView, PersonalData } from "../generated/protocol.ts";
 import type { FilesExport, PhoneFilesHost } from "./files.ts";
@@ -118,10 +119,7 @@ export class PageFiles implements PhoneFilesHost {
       this.link.send({ type: "refresh_files", key });
       return;
     }
-    // what waits for the listing waits for the new worker's
-    const ready = o.ready.splice(0);
-    this.stop(o, UNREAD);
-    this.start(key, o.shown).ready.push(...ready);
+    this.again(o);
   }
 
   close(key: string): void {
@@ -243,6 +241,13 @@ export class PageFiles implements PhoneFilesHost {
     throw new Error(told.why);
   }
 
+  /** Another worker for `o`, whose own is ended: what waits for the listing waits for the new one's. */
+  private again(o: Open): void {
+    const ready = o.ready.splice(0);
+    this.stop(o, UNREAD);
+    this.start(o.key, o.shown).ready.push(...ready);
+  }
+
   private start(key: string, shown: boolean): Open {
     const o: Open = {
       key,
@@ -328,6 +333,13 @@ export class PageFiles implements PhoneFilesHost {
     clearTimeout(w.timer);
     if (m.type === "refused") {
       w.fail(new Error(m.why));
+    } else if (m.type === "no_room") {
+      w.fail(noRoomError());
+      if (o.shown) {
+        // the memory it took goes with its worker alone
+        this.again(o);
+        return;
+      }
     } else if (m.type === "bytes") {
       (w.ok as (b: Blob) => void)(m.blob);
     } else {

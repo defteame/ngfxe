@@ -16,22 +16,14 @@ import { count, formatSize } from "@ngfxe/ui-kit/format";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 
 import type { FileGroup, FilesSaved, PersonalList } from "../../core/types";
-import {
-  exportRows,
-  groupName,
-  isPrebuilt,
-  listName,
-  LISTS,
-  listsGiven,
-  tally,
-  type ExportRow,
-} from "../../model/files/listing";
+import { exportRows, groupName, isPrebuilt, LISTS, listsGiven, tally, type ExportRow } from "../../model/files/listing";
 import { drivesTally, fileSystemName } from "../../model/files/fileSystem";
 import { onCard } from "../../model/files/memoryCard";
 import { heldOf } from "../../model/files/personal";
 import {
   heldWords,
   listingWords,
+  listTitle,
   NOT_INCLUDED,
   ONLY_IN_SYSTEM,
   onlyThose,
@@ -43,7 +35,7 @@ import {
 import { sentence } from "../../shared/lib/text";
 import { faceOf, hostCan, keepsInFiles } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
-import { keptLists } from "../../store/kept";
+import { isUnread, keptLists } from "../../store/kept";
 import { cardOf } from "../../store/phones";
 import { ExportReading } from "./ExportReading";
 import { PrebuiltSwitch } from "./PrebuiltSwitch";
@@ -92,10 +84,6 @@ function Done({ done }: { done: FilesSaved & { short: readonly string[] } }) {
 
 /** What can be ticked: a kind of files, a list of personal data, or the phone's drives whole. */
 type Ticked = FileGroup | `list ${PersonalList}` | "file_system";
-
-/** A list's name beside the kinds of files, which have the multimedia messages among them. */
-const listTitle = (list: PersonalList): string =>
-  list === "messages" ? "Text messages" : list === "calendar" ? "Calendar, to-do list and notes" : listName(list);
 
 /** How many records a list in the phone's files has, as its row says it. */
 const keptWords = (n: number | null): string => (n === null ? "Can't be read" : n === 0 ? "None" : String(n));
@@ -171,7 +159,8 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
       ];
   const taken = rows.filter((r) => r.files > 0 && !out.has(r.group));
   const kept = byCard ? keptLists(view) : null;
-  const inFiles = (l: PersonalList) => heldOf(l, kept?.[l].found?.found ?? null);
+  const inFiles = (l: PersonalList) =>
+    kept === null || isUnread(l, kept[l]) ? null : heldOf(l, kept[l].found?.found ?? null);
   const can = (l: PersonalList) => reads || (inFiles(l) ?? 0) > 0;
   const has = byCard ? LISTS : given;
   const lists = has.filter((l) => can(l) && !out.has(`list ${l}`));
@@ -267,6 +256,11 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
                 {/* a running phone's files as last read are there beside the reason */}
                 {view.files.every(onCard) ? `${onlyThose(view)} ` : null}
                 {sentence(view.error)}
+              </p>
+            )}
+            {state?.noRoom == null ? null : (
+              <p className="text-body text-destructive" role="alert" data-export-no-room="">
+                {state.noRoom}
               </p>
             )}
             {tried && unread !== null ? (

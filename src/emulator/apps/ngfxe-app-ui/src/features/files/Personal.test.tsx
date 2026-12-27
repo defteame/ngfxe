@@ -301,9 +301,12 @@ describe("Export all content… of a running phone", () => {
   });
 
   it("says at its end what of the lists is not in it", async () => {
-    const { dialog, start } = await open({ personal: "short", still: true });
+    const { h, dialog, start } = await open({ personal: "short", still: true });
+    const work = vi.spyOn(h.core, "exportFiles");
     await start();
     expect(await dialog.findByText(/^Exported \d+ files/)).toBeInTheDocument();
+    // two of the contacts could not be read
+    expect(work.mock.calls[0]?.[1].personal?.unread).toEqual(["contacts"]);
     expect(
       dialog.getByText("The SIM card's PIN has not been given, so what the card keeps is not in the export."),
     ).toBeInTheDocument();

@@ -803,6 +803,9 @@ export interface PhoneFilesState {
   busy: FilesBusy | null;
   /** The last export's end, until another begins or its dialog closes; `short`: what of the phone's lists is not in it. */
   exported: (FilesSaved & { short: readonly string[] }) | null;
+  /** Why the last export made no file, and what helps, until another begins or its dialog closes: the browser had no
+   *  room for it. */
+  noRoom: string | null;
   /** The files saved while the page shows them, by id and checksum: their tick. Nothing is kept of it. */
   saved: ReadonlySet<string>;
   /** The files the phone has deleted that the listing still has, by id and checksum: it follows a moment later. */

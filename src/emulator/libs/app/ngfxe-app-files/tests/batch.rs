@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use ngfxe_app_files::card::{Given, SECTORS_32_MB, new_card};
 use ngfxe_app_files::reader::{Head, MadeFrom, QUIET_US, Reader};
 use ngfxe_app_files::{About, Batch, Chosen, Next, PhoneTime};
-use ngfxe_app_proto::protocol::{FileGroup, FilesState, PersonalData};
+use ngfxe_app_proto::protocol::{FileGroup, FilesState, PersonalData, PersonalList};
 use ngfxe_media::personal::{Calendar, Call, CallList, Contact, NoSim, Note, Number, Personal, TextMessage};
 use support::{File, block_of_page, die, file, gif, jar, jpeg, mms};
 
@@ -353,6 +353,7 @@ fn an_export_holds_the_personal_data_the_page_read() {
         },
         no_sim: Some(NoSim::Unread),
         lost: 2,
+        unread: Vec::new(),
     };
     let r = read(&[file("Gallery/Images", "Image001.jpg", 0x20001, &jpeg(1))]);
     let mut b = export(&r, &ALL, false, Some(&data));
@@ -432,6 +433,42 @@ fn an_export_holds_the_personal_data_the_page_read() {
     b.not_made(&f, "the disk is full");
     let s = b.saved("x.zip", None, false);
     assert_eq!((s.files, s.bytes, s.left_out[0].name.as_str()), (0, 0, "Contacts.vcf"));
+}
+
+/// A list that could not be read is named so, and that the phone has none only of one that was read whole.
+#[test]
+fn an_export_says_which_lists_could_not_be_read() {
+    let r = read(&[]);
+    let said = |data: &PersonalData| {
+        let (got, _) = take(&mut export(&r, &[], true, Some(data)), &r);
+        let readme = String::from_utf8(got.last().expect("the README").1.clone()).expect("text");
+        let (_, absent) = readme.split_once("What is not here\r\n").expect("what is not here");
+        absent.lines().take(4).map(|l| l.trim().to_owned()).collect::<Vec<_>>()
+    };
+    // the contacts failed; an entry of the calendar's is lost, and there is nothing else in it; the phone has no
+    // message; the calls were not asked for
+    let mut data = PersonalData {
+        found: Personal {
+            messages: Some(Vec::new()),
+            calendar: Some(Calendar::default()),
+            ..Personal::default()
+        },
+        lost: 1,
+        unread: vec![PersonalList::Contacts, PersonalList::Calendar],
+        ..PersonalData::default()
+    };
+    assert_eq!(
+        said(&data),
+        [
+            "Calls: not included.",
+            "Contacts: could not be read.",
+            "Text messages: the phone has none.",
+            "Calendar, to-do list and notes: none that could be read.",
+        ]
+    );
+    // a list with entries is in the export, whatever else of it was lost
+    data.found.contacts = Some(vec![Contact::default()]);
+    assert_eq!(said(&data)[1], "Text messages: the phone has none.");
 }
 
 /// A phone without a file system is saved and exported by its lists.

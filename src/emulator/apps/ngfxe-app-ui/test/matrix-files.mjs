@@ -504,6 +504,19 @@ export function filesScreens({ start, section }) {
           await sleep(600);
           await d.shot(state);
         });
+      // how such an export ends: made, with lists that could not be read, and too large for the browser
+      for (const [state, query, end] of [
+        ["export-drives-done", {}, "[data-export-done]"],
+        ["export-drives-unread", { personal: "failed" }, "[data-export-done]"],
+        ["export-drives-no-room", { save: "large" }, "[data-export-no-room]"],
+      ])
+        await d.state(state, async () => {
+          await open({ ...drives, ...query });
+          await d.press("[data-export-run]");
+          await d.wait(end, 20000);
+          await sleep(400);
+          await d.shot(state);
+        });
     },
 
     // a stopped phone's files in a window over Home, with its preview over it

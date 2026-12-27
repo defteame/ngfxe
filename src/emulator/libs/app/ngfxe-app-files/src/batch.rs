@@ -8,7 +8,7 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, VecDeque, btree_map};
 
-use ngfxe_app_proto::protocol::{FileGroup, FilesSaved, FilesSaving, LeftOut, PersonalData};
+use ngfxe_app_proto::protocol::{FileGroup, FilesSaved, FilesSaving, LeftOut, PersonalData, PersonalList};
 use ngfxe_media::names::{Taken, folder_name, host_file_name, zip_path};
 use ngfxe_media::personal::{NoSim, TextMessage, When, package};
 use ngfxe_media::{Kind, names};
@@ -142,19 +142,19 @@ struct Readme {
     absent: Vec<String>,
 }
 
-/// Personal data's lists as a README names them, and whether `p` has read each and how many it holds. A template is no
-/// message.
-fn lists(p: &PersonalData) -> [(&'static str, Option<usize>); 6] {
+/// Personal data's lists as a README names them, the one each is read with, and whether `p` has read it and how many it
+/// holds. A template is no message.
+fn lists(p: &PersonalData) -> [(&'static str, PersonalList, Option<usize>); 6] {
     let f = &p.found;
     let c = f.calendar.as_ref();
     let texts = |m: &Vec<TextMessage>| m.iter().filter(|m| !m.template).count();
     [
-        ("Contacts", f.contacts.as_ref().map(Vec::len)),
-        ("Text messages", f.messages.as_ref().map(texts)),
-        ("Calendar", c.map(|c| c.events.len())),
-        ("To-do list", c.map(|c| c.todos.len())),
-        ("Notes", c.map(|c| c.notes.len())),
-        ("Calls", f.calls.as_ref().map(Vec::len)),
+        ("Contacts", PersonalList::Contacts, f.contacts.as_ref().map(Vec::len)),
+        ("Text messages", PersonalList::Messages, f.messages.as_ref().map(texts)),
+        ("Calendar", PersonalList::Calendar, c.map(|c| c.events.len())),
+        ("To-do list", PersonalList::Calendar, c.map(|c| c.todos.len())),
+        ("Notes", PersonalList::Calendar, c.map(|c| c.notes.len())),
+        ("Calls", PersonalList::Calls, f.calls.as_ref().map(Vec::len)),
     ]
 }
 
@@ -187,19 +187,21 @@ impl Readme {
             self.records.push((NOTES.to_owned(), what));
         }
         let of = lists(p);
-        let those = |want: Option<usize>| {
-            of.iter()
-                .filter(|(_, n)| *n == want)
-                .map(|(n, _)| *n)
-                .collect::<Vec<_>>()
-        };
-        let unread = those(None);
-        if !unread.is_empty() {
-            self.absent.push(format!("{}: not included.", listed(&unread)));
-        }
-        let none = those(Some(0));
-        if !none.is_empty() {
-            self.absent.push(format!("{}: the phone has none.", listed(&none)));
+        // that the phone has none is said only of a list that was read whole
+        for (held, unread, words) in [
+            (None, false, "not included"),
+            (None, true, "could not be read"),
+            (Some(0), false, "the phone has none"),
+            (Some(0), true, "none that could be read"),
+        ] {
+            let those: Vec<_> = of
+                .iter()
+                .filter(|(_, list, n)| *n == held && p.unread.contains(list) == unread)
+                .map(|(name, ..)| *name)
+                .collect();
+            if !those.is_empty() {
+                self.absent.push(format!("{}: {words}.", listed(&those)));
+            }
         }
         let came = p.found.messages.iter().flatten().filter(|m| m.prebuilt).count();
         if came > 0 && !prebuilt {

@@ -138,6 +138,11 @@ pub struct PersonalData {
     /// Entries the phone holds that could not be read.
     #[serde(default)]
     pub lost: u32,
+    /// The lists that could not be read, and those read of which an entry could not: that one of them holds nothing is
+    /// not known.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<PersonalList>>", optional))]
+    pub unread: Vec<PersonalList>,
 }
 
 impl core::fmt::Debug for PersonalData {
@@ -146,6 +151,7 @@ impl core::fmt::Debug for PersonalData {
         f.debug_struct("PersonalData")
             .field("no_sim", &self.no_sim)
             .field("lost", &self.lost)
+            .field("unread", &self.unread)
             .finish_non_exhaustive()
     }
 }

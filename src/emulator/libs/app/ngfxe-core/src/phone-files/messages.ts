@@ -123,6 +123,8 @@ export type FilesOut =
   | { type: "saving"; id: number; saving: FilesSaving }
   /** A save is over, with the file it made (null: cancelled, or nothing was there to write). */
   | { type: "saved"; id: number; saved: FilesSaved; blob: Blob | null }
+  /** The browser has no room for the file a save made. What the worker holds of it goes with the worker. */
+  | { type: "no_room"; id: number }
   /** A memory card's file, made or changed; changed, with the paths of the files put on it. */
   | { type: "card"; blob: Blob; put?: readonly string[] }
   /** No card: why, in words for a person. */

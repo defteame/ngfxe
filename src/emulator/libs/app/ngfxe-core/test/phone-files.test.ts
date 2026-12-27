@@ -27,6 +27,8 @@ const file = (id: string): PhoneFile => ({
 /** A module whose flash is the files' names, one a byte; a name in capitals is still being written. */
 class FakeFiles {
   static traps = false;
+  /** No memory for a file's bytes. */
+  static full = false;
   /** The personal data the last export was given. */
   static personal: string | undefined;
   /** Whether it was to take the phone's drives. */
@@ -127,6 +129,7 @@ class FakeFiles {
         ? { parts: [], name: null }
         : { parts: [new Uint8Array([0])], name: "all.zip", type: "application/zip" };
     }
+    if (FakeFiles.full) throw new RangeError("Array buffer allocation failed");
     const [id = ""] = b.left.splice(i, 1);
     b.done += 1;
     const parts = [new TextEncoder().encode(id)];
@@ -268,7 +271,9 @@ function page(writingMs?: number) {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   FakeFiles.traps = false;
+  FakeFiles.full = false;
 });
 
 describe("a phone's files in the page", () => {
@@ -416,6 +421,40 @@ describe("a phone's files in the page", () => {
       await done;
       expect(FakeFiles.drives).toBe(drives ?? false);
     }
+  });
+
+  it("says that the browser has no room for the file, and lists the phone's files again", async () => {
+    const Whole = Blob;
+    const refuses = class extends Whole {
+      constructor() {
+        super();
+        throw new RangeError("Array buffer allocation failed");
+      }
+    };
+    const unread = class extends Whole {
+      override slice(): Blob {
+        const why = new DOMException("The file could not be read", "NotReadableError");
+        return { arrayBuffer: () => Promise.reject(why) } as unknown as Blob;
+      }
+    };
+    const p = page();
+    p.files.open("");
+    // no room for a file's bytes, for the zip, and one that is known only as the zip is read
+    for (const [n, blob] of [Whole, refuses, unread].entries()) {
+      p.ports.get("")?.postMessage(flash("ab"));
+      await p.view("ready", n + 1);
+      FakeFiles.full = blob === Whole;
+      vi.stubGlobal("Blob", blob);
+      await expect(p.files.export("", { groups: [], prebuilt: true })).rejects.toMatchObject({ name: "NoRoomError" });
+      vi.stubGlobal("Blob", Whole);
+      FakeFiles.full = false;
+      // what it held went with its worker; another reads the files
+      expect(p.ended).toHaveLength(n + 1);
+      expect(p.views().at(-1)?.state).toBe("reading");
+    }
+    expect(p.events.some((e) => e.type === "download" || e.type === "files_saved")).toBe(false);
+    p.ports.get("")?.postMessage(flash("ab"));
+    expect(await p.files.export("", { groups: [], prebuilt: true })).toMatchObject({ files: 2 });
   });
 
   it("goes on with a save whose files were closed, then lets them go", async () => {

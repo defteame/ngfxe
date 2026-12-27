@@ -629,6 +629,8 @@ phone out of its lists, and an export has its own switch.
   and takes its name once it is whole. What a save that was cut off left there is deleted by the next save into that
   folder, if its name is exactly such a one and nothing wrote to it for ten minutes. A zip that loses a write ends
   there: no zip, and why.
+- A browser gathers a file or a zip in memory and hands it over whole. Where it has no room for that, the page says so
+  and what helps. The files' worker is then ended with all it held, and another lists the files again.
 - A phone stopped as it writes would cut its newest file short. Both apps let one finish first, a paused one too
   (`Phone::settle_begin`: at full speed, until its flash is quiet, fifteen seconds at most, and five where it was
   switched on less than five seconds of its own time before). Nothing is heard of it meanwhile, and its screen stands.
@@ -766,6 +768,8 @@ the phone's.
   So a list refused in the phone's first five seconds is asked for again, and one refused later is taken as never given.
 - A phone that asks for the card's PIN, has no card or cannot read it still gives its own entries. The page, the
   export's end and the README say which it is, and that the card's are missing.
+- A list that can't be read, or of which no entry can, is named in both. That the phone has none of something is said
+  only of a list that was read whole.
 - The templates, the phone's and a person's, are one list after the conversations. Where all of them came with the
   phone the list is marked *Pre-built*, else each one that did.
 - The phone's clock has no time zone, so the calendar is exported in floating time.

@@ -13,10 +13,18 @@ import { allIn, filesOnDrives, foldersOnDrives, listedId, takesFiles } from "../
 import { fileMark, folderAt, KINDS } from "../model/files/listing";
 import { DEFAULT_SORT } from "../model/files/order";
 import { partsOf } from "../model/files/personal";
-import { CARD_STOPPED, CARD_WAITS, CARD_WRITES, exportShort, folderPlace, unitsKept } from "../model/files/words";
+import {
+  CARD_STOPPED,
+  CARD_WAITS,
+  CARD_WRITES,
+  exportShort,
+  folderPlace,
+  noRoomWords,
+  unitsKept,
+} from "../model/files/words";
 import { errorText } from "../shared/lib/text";
 import { addsByCard, cardIn, faceOf, foldersOver, isOver, keepsInFiles } from "./can";
-import { keptData } from "./kept";
+import { isShort, keptData } from "./kept";
 import { cardOf } from "./phones";
 import type { AppState, CardAsk, FilesBusy, FilesSlice, PhoneFilesState } from "./state";
 import { menuShown } from "./ui";
@@ -26,6 +34,7 @@ const NONE: PhoneFilesState = {
   drives: {},
   busy: null,
   exported: null,
+  noRoom: null,
   saved: new Set(),
   gone: new Set(),
   place: KINDS,
@@ -376,26 +385,38 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     },
 
     async exportFiles(key, what, lists = []) {
-      const work = core.exportFiles;
-      if (!work) return;
-      patch(key, { exported: null });
+      const make = core.exportFiles;
+      if (!make) return;
+      patch(key, { exported: null, noRoom: null });
       const busy: FilesBusy = { what: "export", ids: [], done: 0, of: 0, waiting: [] };
       const none: FilesSaved = { key, name: "", cancelled: true, files: 0, bytes: 0 };
       let short: readonly string[] = [];
+      const work: typeof make = async (...asked) => {
+        try {
+          return await make(...asked);
+        } catch (e) {
+          // its dialog says so, with what helps; closed meanwhile, the page says it
+          if (!(e instanceof Error && e.name === "NoRoomError") || get().exportOpen !== key) throw e;
+          patch(key, { noRoom: noRoomWords(what.drives === true) });
+          return none;
+        }
+      };
       // where the dialog has them from: in the phone's files, also of one that shows its drives over a link
       const inFiles = keepsInFiles(get(), key);
       const done = await run(key, lists.length === 0 || inFiles ? busy : { ...busy, reads: lists }, async () => {
-        if (lists.length === 0) return work(key, what);
         if (inFiles) {
           const personal = keptData(get().phoneFiles[key]?.view ?? null, lists);
           short = exportShort(personal);
-          return work(key, { ...what, personal });
+          return work(key, lists.length === 0 && personal.unread === undefined ? what : { ...what, personal });
         }
+        if (lists.length === 0) return work(key, what);
         // read now, whatever was read before: an export is the phone as it is
-        const personal = await get().readPersonal(lists);
+        const read = await get().readPersonal(lists);
         // stopped, or not to be read: the lists' rows say so
-        if (personal === null) return none;
+        if (read === null) return none;
         patch(key, { busy });
+        const unread = lists.filter((l) => isShort(get().personal[l]));
+        const personal = unread.length === 0 ? read : { ...read, unread };
         short = exportShort(personal);
         return work(key, { ...what, personal });
       });
@@ -510,7 +531,7 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
       if (key !== null && get().phone) core.focusLost();
       const was = get().exportOpen;
       set({ exportOpen: key });
-      if (key === null && was !== null && get().phoneFiles[was]) patch(was, { exported: null });
+      if (key === null && was !== null && get().phoneFiles[was]) patch(was, { exported: null, noRoom: null });
     },
 
     showInstance(key) {

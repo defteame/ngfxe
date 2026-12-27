@@ -234,14 +234,22 @@ describe("a read of personal data", () => {
     expect(shortOf({ no_sim: "not-given", lost: 0 })).toEqual([
       "This phone doesn't share the contacts on its SIM card with a computer. This is what the phone itself keeps.",
     ]);
-    expect(exportShort({ no_sim: "not-given", lost: 0 })).toEqual([
+    const none = { contacts: null, messages: null, calendar: null, calls: null };
+    expect(exportShort({ found: none, no_sim: "not-given", lost: 0 })).toEqual([
       "This phone doesn't share the contacts on its SIM card with a computer, so they aren't in the export.",
     ]);
     // one reason, never two
     expect(shortOf({ no_sim: "out", lost: 0 })[0]).not.toContain("PIN");
-    expect(exportShort({ no_sim: "unread", lost: 2 })).toEqual([
+    expect(exportShort({ found: none, no_sim: "unread", lost: 2 })).toEqual([
       "The SIM card could not be read, so what the card keeps is not in the export.",
       "2 entries could not be read.",
+    ]);
+    // a list of which nothing could be read, and one with some of its entries
+    const some = { ...none, messages: [], calendar: { events: [], todos: [], notes: [{ location: 1, text: "Milk" }] } };
+    expect(exportShort({ found: some, lost: 3, unread: ["contacts", "messages", "calendar"] })).toEqual([
+      "Contacts could not be read.",
+      "Text messages could not be read.",
+      "3 entries could not be read.",
     ]);
   });
 });

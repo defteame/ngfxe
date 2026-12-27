@@ -7,7 +7,7 @@
 
 import type { FilesSaved, FilesSaving, FilesView, PersonalData } from "../generated/protocol.ts";
 import { errorText } from "../images/rust-str.ts";
-import type { CardChange as Changer, NewCard, PhoneFiles } from "../../wasm/ngfxe_web_files.js";
+import type { CardChange as Changer, NewCard, PhoneFiles, SaveStep } from "../../wasm/ngfxe_web_files.js";
 import type { Port } from "../worker/layer.ts";
 import type { About, CardChange, CardChanged, Feed, FilesIn, FilesOut, NewMemoryCard } from "./messages.ts";
 
@@ -18,6 +18,17 @@ export interface FilesGlue {
   NewCard: new () => NewCard;
   CardChange: new (card: Uint8Array) => Changer;
   card_of_image: (image: Uint8Array) => Uint8Array;
+}
+
+/** The file of a save's `parts`; null where the browser has no room for it, which some say only once it is read. */
+async function fileOf(parts: BlobPart[], type: string): Promise<Blob | null> {
+  try {
+    const file = new Blob(parts, { type });
+    await file.slice(-1).arrayBuffer();
+    return file;
+  } catch {
+    return null;
+  }
 }
 
 /** A moment by the person's clock, as the module takes it. */
@@ -203,20 +214,33 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
       if (s !== undefined) post({ type: "saving", id, saving: JSON.parse(s) as FilesSaving });
       said = performance.now();
     };
-    const end = (name: string, type: string, off: boolean) => {
+    const noRoom = () => {
+      post({ type: "no_room", id });
+    };
+    const end = async (name: string, type: string, off: boolean) => {
       const s = p.end(name, off);
       if (s === undefined) throw new Error("the save ended twice");
       const saved = JSON.parse(s) as FilesSaved;
       const none = off || saved.files === 0;
-      post({ type: "saved", id, saved, blob: none ? null : new Blob(parts, { type }) });
+      const blob = none ? null : await fileOf(parts, type);
+      if (none || blob !== null) post({ type: "saved", id, saved, blob });
+      else noRoom();
     };
     say();
     for (;;) {
       if (cancelled) {
-        end("", "", true);
+        await end("", "", true);
         return;
       }
-      const s = p.next();
+      let s: SaveStep;
+      try {
+        s = p.next();
+      } catch (e) {
+        // no memory for a file's bytes
+        if (!(e instanceof RangeError)) throw e;
+        noRoom();
+        return;
+      }
       if (s.waiting) {
         say();
         const left = until - performance.now();
@@ -225,7 +249,7 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
       }
       for (const b of s.parts ?? []) parts.push(b as Uint8Array<ArrayBuffer>);
       if (s.name !== undefined) {
-        end(s.name ?? "", s.type ?? "", false);
+        await end(s.name ?? "", s.type ?? "", false);
         return;
       }
       if (performance.now() - said >= SAY_MS) {

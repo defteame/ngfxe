@@ -394,6 +394,8 @@ export interface MockOptions {
   personal?: PersonalDemo;
   /** A save of a phone's files stops half way (`save=held`). */
   saveHeld?: boolean;
+  /** The browser has no room for an export with the phone's drives in it. */
+  saveLarge?: boolean;
   /** A host with dialogs of its own, as the desktop app's (`host=desktop`): a save asks where first. */
   desktop?: boolean;
   /** Held still for screenshots (`still=1`): a phone that starts runs STILL_TICKS ticks at once and then holds (clock,
@@ -2547,6 +2549,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       drives: opts.drives,
       personal: opts.personal,
       held: opts.saveHeld,
+      large: opts.saveLarge,
       asks: opts.desktop,
       still: opts.still,
     },

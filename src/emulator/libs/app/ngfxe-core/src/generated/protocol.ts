@@ -4739,7 +4739,12 @@ no_sim?: NoSim,
 /**
  * Entries the phone holds that could not be read.
  */
-lost: number, };
+lost: number,
+/**
+ * The lists that could not be read, and those read of which an entry could not: that one of them holds nothing is
+ * not known.
+ */
+unread?: Array<PersonalList>, };
 
 /**
  * A list, read.

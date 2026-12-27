@@ -474,6 +474,8 @@ export interface DemoFilesOptions {
   personal?: PersonalDemo | undefined;
   /** A save stops half way. */
   held?: boolean | undefined;
+  /** The browser has no room for an export with the phone's drives in it. */
+  large?: boolean | undefined;
   /** The host asks where a save goes and writes it there. */
   asks?: boolean | undefined;
   /** Held still: a listing comes at once. */
@@ -849,6 +851,11 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       return done;
     },
     exportAll(key: string, what: FilesExport): Promise<FilesSaved> {
+      if (o.large === true && what.drives === true) {
+        const e = new Error("This browser can't make a file this large");
+        e.name = "NoRoomError";
+        return Promise.reject(e);
+      }
       const files = [
         ...written(what.personal),
         ...(open.get(key) ?? filesOf()).filter(

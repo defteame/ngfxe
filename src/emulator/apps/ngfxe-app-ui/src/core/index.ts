@@ -121,6 +121,7 @@ export async function createCore(
       // Its contacts and messages read in another state
       ...(isPersonalDemo(personal) ? { personal } : {}),
       saveHeld: q.get("save") === "held",
+      saveLarge: q.get("save") === "large",
       desktop: q.get("host") === "desktop",
       // Held still for screenshots
       still: stillAsked(search),

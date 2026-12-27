@@ -314,6 +314,21 @@ describe("The file system of such a phone in an export", () => {
     expect(found?.calendar?.events).not.toHaveLength(0);
   });
 
+  it("says that the browser has no room for the zip, and what helps", async () => {
+    const { h, user, dialog } = await exporting({ saveLarge: true });
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    const why = await dialog.findByRole("alert");
+    expect(why).toHaveTextContent(
+      "This browser can't make a zip file this large. Untick File system, or save single folders from All files.",
+    );
+    expect(h.deps.saved).toEqual([]);
+    // without the file system it can; its row was away while the export ran
+    await user.click(dialog.getByRole("checkbox", { name: SYSTEM }));
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    expect(dialog.queryByRole("alert")).toBeNull();
+    expect(await dialog.findByText(/^Exported \d+ files/, {}, { timeout: 20_000 })).toBeInTheDocument();
+  }, 30_000);
+
   it("has the letters of the drives there are", async () => {
     const { row } = await exporting({ card: "none" });
     expect(row).toHaveAccessibleName(expect.stringContaining("File system (C: and Z:)") as string);
@@ -465,10 +480,15 @@ describe("The lists such a phone keeps in its files", () => {
     expect(await dialog.findByRole("checkbox", { name: /^Contacts/ })).toBeDisabled();
     expect(dialog.getAllByText("Can't be read")).toHaveLength(4);
     await user.click(dialog.getByRole("button", { name: "Export" }));
-    await waitFor(() => {
-      expect(out).toHaveBeenCalledTimes(1);
+    expect(await dialog.findByText(/^Exported \d+ files/)).toBeInTheDocument();
+    for (const list of ["Contacts", "Text messages", "Calendar, to-do list and notes", "Calls"])
+      expect(dialog.getByText(`${list} could not be read.`)).toBeInTheDocument();
+    // the README names them too
+    expect(out.mock.calls[0]?.[1].personal).toEqual({
+      found: { contacts: null, messages: null, calendar: null, calls: null },
+      lost: 0,
+      unread: ["contacts", "messages", "calendar", "calls"],
     });
-    expect(out.mock.calls[0]?.[1].personal).toBeUndefined();
   });
 });
 

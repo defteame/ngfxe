@@ -744,6 +744,7 @@ fn personal() -> PersonalData {
         },
         no_sim: Some(NoSim::Pin),
         lost: 1,
+        unread: vec![PersonalList::Calls],
     }
 }
 

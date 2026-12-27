@@ -12,6 +12,7 @@ import type {
   FilesSaving,
   FilesView,
   NoSim,
+  PersonalData,
   PersonalFound,
   PersonalList,
   PersonalRow,
@@ -22,6 +23,7 @@ import type {
 import type { Listed } from "./apps";
 import { appsAt, countIn, listName, LISTS, type GroupRow, type Place } from "./listing";
 import { filesSize, onCard } from "./memoryCard";
+import { heldOf } from "./personal";
 
 export const FILES_TITLE = "Phone content";
 /** The memory card's dialog and the menu items that open it. */
@@ -122,6 +124,9 @@ export const OTHERS = "This holds other people's names and numbers.";
 export const ONLY_IN_SYSTEM =
   "Settings and profiles, voice tags, the wallet, bookmarks and composed tunes are only in the file system, in the phone's own formats.";
 export const SYSTEM_HOLDS = "System files may hold saved passwords.";
+/** Where the browser has no room for an export's zip file, `system`: with the phone's file system in it. */
+export const noRoomWords = (system: boolean): string =>
+  `This browser can't make a zip file this large. ${system ? "Untick File system, or save single folders from All files." : "Untick some of it and try again."}`;
 /** Where a phone that does not run has no way to its personal data. */
 export const START_FOR_LISTS = "Start the phone to include contacts, text messages, calendar and calls.";
 export const START_TO_INCLUDE = "Start the phone to include them.";
@@ -403,9 +408,14 @@ export function shortOf({ no_sim: why, lost }: Short): string[] {
   ];
 }
 
-/** The same of an export of such lists, at its end. */
-export function exportShort({ no_sim: why, lost }: Short): string[] {
+/** A list's name beside the kinds of files, which have the multimedia messages among them. */
+export const listTitle = (list: PersonalList): string =>
+  list === "messages" ? "Text messages" : list === "calendar" ? "Calendar, to-do list and notes" : listName(list);
+
+/** The same of an export of such lists, at its end, and which of them could not be read. */
+export function exportShort({ found, no_sim: why, lost, unread = [] }: PersonalData): string[] {
   return [
+    ...unread.filter((l) => (heldOf(l, found) ?? 0) === 0).map((l) => `${listTitle(l)} could not be read.`),
     ...(why === undefined
       ? []
       : [`${NO_SIM[why]}, so ${why === "not-given" ? "they aren't" : "what the card keeps is not"} in the export.`]),

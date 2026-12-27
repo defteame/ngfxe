@@ -33,6 +33,13 @@ export function abortError(message: string): Error {
   return e;
 }
 
+/** A save whose file the browser has no room for: an `Error` named `NoRoomError`. */
+export function noRoomError(): Error {
+  const e = new Error("This browser can't make a file this large");
+  e.name = "NoRoomError";
+  return e;
+}
+
 /** Personal data of which nothing was read yet. */
 export function noPersonal(): PersonalData {
   return { found: { contacts: null, messages: null, calendar: null, calls: null }, lost: 0 };
