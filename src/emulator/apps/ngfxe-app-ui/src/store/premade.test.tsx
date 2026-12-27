@@ -11,7 +11,7 @@ import { App } from "../app/App";
 import { createMockCore } from "../core/mock";
 import type { ImageOffer, Core, RegistryRow } from "../core/types";
 import { fromRetiredLink, RETIRED } from "../app/retired";
-import { ngMock, renderIn, running, started, until } from "../test/harness";
+import { ngMock, renderIn, running, started, until, wait } from "../test/harness";
 import { catalogRows } from "./premade";
 import { REGISTRY_BANNER, RegistryBanner } from "../features/new-phone/RegistryBanner";
 import { resolveFlags, setPage } from "../core/flags";
@@ -76,6 +76,34 @@ describe("the ready-made images' slice", () => {
     expect(h.store.getState().library?.phones.find((p) => p.key === phone)).toMatchObject({
       name: "Fetched",
       image: key,
+    });
+  });
+
+  it("opens the new phone's dialog once the image is listed as it was read, not by what was in its place", async () => {
+    const h = await started(undefined, ngMock());
+    await h.store.getState().listImages();
+    const core = h.core as Core & { fetchImage: NonNullable<Core["fetchImage"]> };
+    const fetch = core.fetchImage.bind(core);
+    const looking = (busy: boolean) => {
+      const { library } = h.store.getState();
+      if (library) h.store.setState({ library: { ...library, busy } });
+    };
+    // the desktop's: the download over, the look at the images begun
+    core.fetchImage = async (id, replace) => {
+      const key = await fetch(id, replace);
+      looking(true);
+      return key;
+    };
+    const done = h.store.getState().fetchThen(MOCK_IMAGES.fetch, true, "configure");
+    await until(() => h.store.getState().library?.busy === true);
+    await wait(150);
+    expect(h.store.getState().flow.configuring).toBe(false);
+    looking(false);
+    await done;
+    expect(h.store.getState().flow).toMatchObject({
+      configuring: true,
+      image:
+        h.store.getState().images.transfers[MOCK_IMAGES.fetch]?.kind === "done" ? "dies/mock-0020/r3/final.nor" : "",
     });
   });
 

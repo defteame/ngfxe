@@ -2,7 +2,7 @@
 
 //! The library's images, kept phones and panels over the native file system: the recent images, each die cache's
 //! current dies and the kept phones, identified ([`scan`]); the keys their panels and options are listed by
-//! ([`Found::keys`]: a die in two places listed once, then the kept phones whose image is not listed); and a key's
+//! ([`Found::keys`]: every image, then the kept phones whose image is not listed); and a key's
 //! machine panel ([`Found::panel`]), its rows in fixed order. The listing rule and the panel's rows are both hosts'
 //! ([`crate::library`]); this is what the desktop's folders say.
 
@@ -22,7 +22,7 @@ pub type KeptPhone = (PhoneDir, Option<ImageStamp>, PhoneImage);
 /// Everything identified: the recent images, then each cache's current dies; the kept phones.
 #[derive(Clone, Debug, Default)]
 pub struct Found {
-    /// The recent images, then each cache's current dies (a die two places hold, once: the first place's).
+    /// The recent images, then each cache's current dies (a die in two places, at each).
     pub images: Vec<PhoneImage>,
     /// The kept phones that have a die.
     pub phones: Vec<KeptPhone>,
@@ -72,15 +72,14 @@ impl Found {
             .cloned()
     }
 
-    /// The keys the library's panels and options are listed by beside the phone folders' own: each image by its path (a
-    /// die in two places is one phone, listed once, from the first place found: the recent list, then the cache), then
-    /// each kept phone whose image is not listed (imported, or its image rebuilt since), by folder. Both hosts' rule
-    /// ([`crate::library::listed`], [`crate::library::unlisted`]).
+    /// The keys the library's panels and options are listed by beside the phone folders' own: each image by its path (the
+    /// recent list, then the cache), then each kept phone whose image is not listed (imported, or its image rebuilt
+    /// since), by folder. Both hosts' rule ([`crate::library::listed`], [`crate::library::unlisted`]).
     #[must_use]
     pub fn keys(&self) -> Vec<String> {
         let mut out: Vec<String> = crate::library::listed(&self.images)
             .into_iter()
-            .map(|img| img.path.display().to_string())
+            .map(|(key, _)| key)
             .collect();
         out.extend(
             crate::library::unlisted(&self.images, &self.phones, |(dir, _, _)| dir.slug())

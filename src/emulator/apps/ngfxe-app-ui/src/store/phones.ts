@@ -12,6 +12,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type {
   ConfigItem,
   Core,
+  Face,
   FirmwareFile,
   ImageCard,
   ImportFile,
@@ -36,15 +37,16 @@ import { checkOptions, defaultOptions, defaultsFor } from "../model/options/opti
 import { overSaved, save, startedOrStopped } from "../model/options/saved";
 import { isMediaField, mediaSplit } from "../model/options/mediaLive";
 import { keptSounds, soundsKeptOf } from "../model/options/soundsKept";
+import { within } from "../shared/lib/deadline";
 import { afterColon, errorText } from "../shared/lib/text";
 import { hostCan } from "./can";
 import type { AppState, Flow, PhonesSlice } from "./state";
-import { where } from "../model/library/words";
+import { refusalWords, where } from "../model/library/words";
 import { hasPowerKey } from "../model/skin/keys";
 import type { SummaryHost } from "../model/options/summary";
 import { oldSnapshot } from "../model/status/status";
 import { unsavedOf } from "../model/status/storageWords";
-import { familyOfPhone, familyOfferedFor, readBy } from "../model/library/families";
+import { elsewhere, familyOfPhone, familyOfferedFor, readBy, whyNot } from "../model/library/families";
 
 /** How long *Switch off and stop* waits for the phone to switch itself off, in the machine's time (the power key held
  *  1.5 s, then the firmware's own shutdown). */
@@ -72,6 +74,12 @@ const DELETE_ANSWER_MS = 30_000;
 /** How long what needs a family's module (an import of its image, *Try it*, its phone's Start) waits for a module being
  *  loaded before it loads the family's, ms. */
 export const FAMILY_WAIT_MS = 60_000;
+
+/** How long the library of a module just loaded is waited for before it is said not to have come, ms. */
+export const LISTING_WAIT_MS = 60_000;
+
+/** Why no phone is made of a flash image nobody has read yet. */
+const NOT_READ = "This flash image is not read yet. Wait a moment, then press Start again.";
 
 /** A moment for a snapshot's name: `2026-10-01 14:13` (UTC, as snapshot names are stamped). */
 function momentNow(): string {
@@ -106,6 +114,25 @@ export function phoneFirmware(s: Pick<AppState, "library" | "support">, p: Phone
 export function imageOf(s: Pick<AppState, "library">, key: string | null): ImageCard | undefined {
   if (key === null) return undefined;
   return s.library?.images.find((i) => i.key === key);
+}
+
+/** What the library has of a flash image once the module that runs it has read it. */
+interface ImageFacts {
+  card: ImageCard;
+  /** Its phone as the core describes it: what a new phone starts with goes by it (a slot for a memory card, whether its
+   *  browser reads the web's pages as they come). */
+  face: Face;
+}
+
+/** The facts of the flash image `image` a new phone is made by; null until the library has them, which says nothing of
+ *  the phone: never taken for one without what its face tells. */
+export function imageFacts(
+  s: Pick<AppState, "library" | "families" | "family">,
+  image: string | null,
+): ImageFacts | null {
+  const card = imageOf(s, image);
+  const face = s.library?.panels.find(([k]) => k === image)?.[1].face ?? null;
+  return card === undefined || face === null || elsewhere(card, s) ? null : { card, face };
 }
 
 /** The options a phone runs with: a Save's that the core has not listed yet (`savesWaiting`), else its own as the
@@ -204,6 +231,24 @@ export function revisionsOf(s: Pick<AppState, "support">, product: string | null
   return s.support?.models.find((m) => m.product === product)?.revisions ?? NO_REVISIONS;
 }
 
+/** Nothing the person opened over the page: no question, no window, no palette. */
+const NOTHING_OVER = {
+  ask: null,
+  sheet: null,
+  dialog: null,
+  palette: false,
+  filesOpen: null,
+  exportOpen: null,
+  instanceOpen: null,
+  cardOpen: null,
+  cardAsk: null,
+  cardMissing: null,
+} as const satisfies Partial<AppState>;
+
+/** Whether something the person opened stands over the page. */
+const somethingOver = (s: AppState): boolean =>
+  (Object.keys(NOTHING_OVER) as (keyof typeof NOTHING_OVER)[]).some((k) => s[k] !== NOTHING_OVER[k]);
+
 /** How long what a slider moves on the running phone settles before it is kept with the phone, milliseconds. */
 export const SETTLED_MS = 500;
 
@@ -262,34 +307,75 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     }
   };
   core.on("offered", offer);
-  /** Whether a press waits for its family's module and that module's library. */
+  /** Whether a press waits for its family's module and that module's library, and whether what it asked for is still
+   *  wanted (an image's Start is not once its page is left). */
   let familyAsked = false;
+  let stillWanted: () => boolean = () => true;
   /** The module of `family`, which the page offers apart, loaded for what needs it, and the library as it lists it:
    *  whether the core runs it now, with no phone on it yet. One being loaded is waited for first; why it did not load is
    *  `setFamily`'s to say. One press at a time: Start pressed again meanwhile, or another phone's Start or Configure…,
-   *  does nothing. */
-  const familyFirst = async (family: string): Promise<boolean> => {
-    if (familyAsked) return false;
+   *  does nothing; after one no longer `wanted` the next is served. */
+  const familyFirst = async (family: string, wanted: () => boolean = () => true): Promise<boolean> => {
+    while (familyAsked && !stillWanted() && wanted()) await new Promise((ok) => setTimeout(ok, 25));
+    if (familyAsked || !wanted()) return false;
     familyAsked = true;
+    stillWanted = wanted;
     try {
       const until = Date.now() + FAMILY_WAIT_MS;
       while (get().dspBusy && Date.now() < until) await new Promise((ok) => setTimeout(ok, 25));
       await get().setFamily(family);
       if (get().family !== family) return false;
-      set({ library: await core.library() });
+      const library = await within(core.library(), LISTING_WAIT_MS, null);
+      if (library === null) {
+        get().say("The phones and flash images here could not be listed. Try again.", true);
+        return false;
+      }
+      set({ library });
       return get().family === family && !get().phone;
     } finally {
       familyAsked = false;
     }
   };
 
-  /** Whether a start under way, or a press waiting for its module, comes before what is asked for now. A phone starting
-   *  is said, so that nothing asked for is lost without a word. */
-  const startsFirst = (): boolean => {
+  /** The facts of the flash image `image` (`imageFacts`), waited for where the library does not have them: its family's
+   *  module first, then that module's own listing. Null once they are there, else why they did not come. `wanted`:
+   *  whether what they are for still is. */
+  const factsFirst = async (image: string, wanted?: () => boolean): Promise<string | null> => {
+    const s = get();
+    const family = familyOfferedFor(imageOf(s, image)?.product, s.families);
+    if (family !== null && !readBy(s.library, image, family, s.family) && !(await familyFirst(family, wanted))) {
+      // said already, by what did not go on
+      const said = get().message;
+      return said !== s.message && said?.error === true ? said.text : NOT_READ;
+    }
+    if (imageFacts(get(), image) !== null) return null;
+    const card = imageOf(get(), image);
+    if (card === undefined) return "This flash image is no longer here";
+    const why = whyNot(card, get());
+    return why === null ? NOT_READ : refusalWords(why, card.refusal);
+  };
+
+  /** `imageFacts` of the flow's flash image `image`, waited for where they are not there yet, the flow busy meanwhile.
+   *  Null where they did not come: the flow says why. */
+  const flowFacts = async (image: string): Promise<ImageFacts | null> => {
+    const known = imageFacts(get(), image);
+    if (known !== null) return known;
+    patchFlow({ image, busy: true, error: null });
+    const why = await factsFirst(image);
+    const facts = imageFacts(get(), image);
+    patchFlow({ busy: false, error: facts === null ? (why ?? NOT_READ) : null });
+    return facts;
+  };
+
+  /** Whether a phone's start is under way: it is said, so that nothing asked for is lost without a word. */
+  const phoneStarts = (): boolean => {
     const starts = get().starting;
     if (starts !== null) get().say(`${cardOf(get(), starts.key)?.name ?? "A phone"} is starting. Wait a moment.`);
-    return starts !== null || familyAsked;
+    return starts !== null;
   };
+
+  /** Whether a start under way, or a press waiting for its module, comes before what is asked for now. */
+  const startsFirst = (): boolean => phoneStarts() || (familyAsked && stillWanted());
 
   /** A phone's Start, `startPhone`'s one at a time. */
   const start = async (key: string, from?: RestartFrom): Promise<void> => {
@@ -332,16 +418,14 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     await get().powerOn(key, false, from);
   };
 
-  /** A new phone's flow from the firmware image `image`: its model and revision, its name (the model and the firmware),
-   *  the options a new phone of its face takes (`defaultsFor`, `forNewPhone`) and the DSP a new phone takes, LLE (the
-   *  phone's own DSP code) where the image's build offers it, else the offer's first: never the page's running module,
-   *  nor the last phone's. */
-  const newFlow = (image: string): Flow => {
-    const img = imageOf(get(), image);
-    const product = img?.product ?? get().flow.product;
-    const board = img && img.board !== "" ? img.board : get().flow.board;
+  /** A new phone's flow from the flash image `image`, by its `facts`: its model and revision, its name (the model and
+   *  the firmware), the options a new phone of its face takes (`defaultsFor`, `forNewPhone`) and the DSP a new phone
+   *  takes, LLE (the phone's own DSP code) where the image's build offers it, else the offer's first: never the page's
+   *  running module, nor the last phone's. */
+  const newFlow = (image: string, { card, face }: ImageFacts): Flow => {
+    const product = card.product;
+    const board = card.board !== "" ? card.board : get().flow.board;
     // a new phone's defaults, never the options a phone last used: a person's own choices stay on their phone
-    const face = get().library?.panels.find(([k]) => k === image)?.[1].face ?? null;
     const options = forNewPhone(get(), defaultsFor(face), board);
     return {
       ...flow0(),
@@ -404,6 +488,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     switchingOff: false,
     removing: null,
     starting: null,
+    opening: null,
     removingImage: null,
     removedImage: null,
     stopProblem: null,
@@ -452,7 +537,8 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       const img = imageOf(get(), key);
       const named = img ? `${img.model} ${firmwareOf(get().support, img.build, img.firmware)}` : "The flash image";
       const w = where(hostCan(get(), "host_files"));
-      set({ removingImage: key });
+      // its Start still waiting for what it is waits no more
+      set({ removingImage: key, ...(get().opening?.image === key ? { opening: null } : {}) });
       // gone when a library no longer lists it; not removed when the core says so, or no answer comes
       const why = await new Promise<string | null>((done) => {
         let said: string | null = null;
@@ -548,20 +634,18 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     },
 
     goHome() {
-      set({ route: "home", sheet: null, ask: null, flow: { ...get().flow, configuring: false }, lastImport: null });
+      set({
+        route: "home",
+        sheet: null,
+        ask: null,
+        flow: { ...get().flow, configuring: false },
+        opening: null,
+        lastImport: null,
+      });
     },
 
     startOver() {
-      set({
-        dialog: null,
-        palette: false,
-        filesOpen: null,
-        exportOpen: null,
-        instanceOpen: null,
-        cardOpen: null,
-        cardAsk: null,
-        cardMissing: null,
-      });
+      set(NOTHING_OVER);
       get().goHome();
     },
 
@@ -584,6 +668,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         route: "model",
         sheet: null,
         ask: null,
+        ...(f.product !== product || get().route !== "model" ? { opening: null } : {}),
         ...(f.product !== product && !brought ? { lastImport: null } : {}),
       });
       // a model of a family the page offers apart: its family's module, so its images and its files are known
@@ -599,18 +684,31 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
 
     configureNew(image) {
       if (startsFirst()) return;
-      const configure = () => {
-        const f = newFlow(image);
+      const configure = (facts: ImageFacts) => {
+        const f = newFlow(image, facts);
         // the options being edited are the store's draft (a picture or a WAV picked lands there)
-        set({ flow: { ...f, configuring: true }, draft: { ...f.options }, sheet: null, ask: null });
+        set({ flow: { ...f, configuring: true }, draft: { ...f.options }, sheet: null, ask: null, opening: null });
       };
-      // an image of a family the page offers apart is read by its family's module: that one first
-      const family = familyOfferedFor(imageOf(get(), image)?.product, get().families);
-      if (family === null || readBy(get().library, image, family, get().family)) configure();
-      else
-        void familyFirst(family).then((ok) => {
-          if (ok) configure();
-        });
+      const known = imageFacts(get(), image);
+      if (known !== null) {
+        configure(known);
+        return;
+      }
+      // the dialog tells of the phone (its card's slot, its pages), so it opens once that is known, on the page it was
+      // asked from
+      const mine = { image };
+      const { route } = get();
+      const wanted = () => get().opening === mine && get().route === route && !get().phone;
+      set({ opening: mine });
+      void factsFirst(image, wanted).then((why) => {
+        // what the person opened over the page meanwhile stays (a question about this image, say): no dialog in its place
+        const open = wanted() && !somethingOver(get());
+        if (get().opening === mine) set({ opening: null });
+        if (!open) return;
+        const facts = imageFacts(get(), image);
+        if (facts !== null) configure(facts);
+        else if (why !== null && get().message?.text !== why) get().say(why, true);
+      });
     },
 
     closeNew() {
@@ -619,8 +717,10 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     },
 
     async makeNew(image, start, name, dsp) {
+      const facts = await flowFacts(image);
+      if (facts === null) return null;
       const f = {
-        ...newFlow(image),
+        ...newFlow(image, facts),
         ...(name !== undefined && name.trim() !== "" ? { name } : {}),
         ...(dsp !== undefined ? { dsp: dspAllowed(get(), image, dsp) } : {}),
       };
@@ -648,15 +748,18 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     async createPhone(start) {
       const f = get().flow;
       if (f.image === null || f.busy) return null;
-      // the memory card it starts with, where its face has a slot: as the dialog showed it, before the library is listed again
-      const panel = get().library?.panels.find(([k]) => k === f.image)?.[1];
-      const card = panel?.face?.card_slot === true ? newCardOf(f.card, f.cardFiles) : null;
       const options = { ...get().draft, board: f.board ?? "" };
       const wrong = checkOptions(options);
       if (wrong !== null) {
         patchFlow({ error: wrong });
         return null;
       }
+      // known as the dialog opened; asked again, since another family's module may have been loaded since (an import)
+      const facts = await flowFacts(f.image);
+      if (facts === null) return null;
+      // the memory card it starts with, where its face has a slot: as the dialog showed it, before the library is
+      // listed again
+      const card = facts.face.card_slot === true ? newCardOf(f.card, f.cardFiles) : null;
       patchFlow({ busy: true, error: null });
       try {
         const key = await core.makePhone(f.image, f.name, options, f.dsp);

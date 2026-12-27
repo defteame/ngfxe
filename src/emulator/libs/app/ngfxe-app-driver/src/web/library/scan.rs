@@ -407,12 +407,10 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
         machine_behaviour: ngfxe_emu_session::MACHINE_BEHAVIOUR,
         ..Model::default()
     };
-    // the keys the panels and options are listed by beside the phone folders' own: each image by its path (a die in two
-    // places is one phone, listed once), then each kept phone whose image is not listed (both hosts' rule,
-    // `ngfxe_app_shell::library`)
+    // the keys the panels and options are listed by beside the phone folders' own: each image by its path, then each kept
+    // phone whose image is not listed (both hosts' rule, `ngfxe_app_shell::library`)
     let mut keys: Vec<String> = Vec::new();
-    for img in library::listed(&s.images) {
-        let key = img.path.display().to_string();
+    for (key, img) in library::listed(&s.images) {
         let dir = PhoneDir::of(&img.slug());
         let kept = img.ok && matches!(Box::pin(kept_die(store, &dir.die())).await, KeptDie::Die(_));
         keys.push(key.clone());

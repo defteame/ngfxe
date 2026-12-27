@@ -236,7 +236,9 @@ phone to stop. The page remembers the family while its storage holds such a phon
 
 A page runs one family's module at a time, and that module reads none of another family's images. The core still names
 such a phone or image by its model (`ngfxe_app_shell::intake::held_image`), so Home lists it with its name and Start.
-Start, Configure and a new phone made from the image load its own module first (`model/library/families.ts`).
+Start, Configure and a new phone made from the image load its own module first (`model/library/families.ts`). They
+then wait for that module's own list of the library: a new phone's memory card and options come from it
+(`imageFacts` in `store/phones.ts`).
 
 When the family is unavailable, `ngfxe_catalogue::held` still identifies the image. The app explains why it cannot
 import that phone and leaves out both files. A phone made earlier says so on Home. A visitor who never encounters the

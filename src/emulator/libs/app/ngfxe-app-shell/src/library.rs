@@ -8,8 +8,6 @@
 //! Where the hosts' words differ, the words are a fact the host gives: where a kept phone's state is
 //! ([`PanelFacts::place`]), whether a row is a kept phone's own ([`PanelFacts::source`]).
 
-use std::collections::BTreeSet;
-
 use ngfxe_app_model::folder::ImageStamp;
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::library::Panel;
@@ -17,15 +15,12 @@ use ngfxe_emu_proto::factory::rev_number;
 
 use crate::image::PhoneImage;
 
-/// The images the library's panels and options are listed by, in the order found, each once: a die in two places is one
-/// phone, listed from the first place found (an image that cannot run has no phone: each is listed).
+/// The keys the library's panels and options are listed by for its images, in the order found: every image by its path,
+/// as its card is (`ngfxe_app_proto::library::ImageCard::key`). A die in two places is two cards of one phone folder,
+/// and a page asks what each of them is by that card's own key.
 #[must_use]
-pub fn listed(images: &[PhoneImage]) -> Vec<&PhoneImage> {
-    let mut slugs = BTreeSet::new();
-    images
-        .iter()
-        .filter(|img| !img.ok || slugs.insert(img.slug()))
-        .collect()
+pub fn listed(images: &[PhoneImage]) -> Vec<(String, &PhoneImage)> {
+    images.iter().map(|img| (img.path.display().to_string(), img)).collect()
 }
 
 /// The kept phones listed after the images: each one whose folder is no image's (imported, or its image rebuilt since),
@@ -175,7 +170,7 @@ mod tests {
     }
 
     #[test]
-    fn a_die_two_places_hold_is_listed_once_and_a_kept_phone_of_no_image_after() {
+    fn a_die_two_places_hold_is_listed_at_each_and_a_kept_phone_of_no_image_after() {
         let broken = PhoneImage {
             path: PathBuf::from("images/junk.bin"),
             why: "not a flash image".to_owned(),
@@ -188,16 +183,17 @@ mod tests {
             image("dies/ab12-0200/r3/final.nor", "04.08", 2),
             broken,
         ];
-        let listed: Vec<String> = listed(&images).iter().map(|i| i.path.display().to_string()).collect();
+        let listed: Vec<String> = listed(&images).into_iter().map(|(key, _)| key).collect();
         assert_eq!(
             listed,
             [
                 "recent/a.fls",
                 "images/junk.bin",
+                "dies/ab12-0100/r3/final.nor",
                 "dies/ab12-0200/r3/final.nor",
                 "images/junk.bin"
             ],
-            "the cache's copy of the recent image's die is not listed again; what cannot run always is"
+            "the cache's copy of the recent image's die has a card of its own: its panel is asked by that card's key"
         );
         let phones = [images[0].slug(), "imported".to_owned(), images[3].slug()];
         let after: Vec<&String> = unlisted(&images, &phones, Clone::clone);

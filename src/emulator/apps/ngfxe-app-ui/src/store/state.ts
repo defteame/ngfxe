@@ -396,8 +396,13 @@ export interface PhonesSlice {
   startOver(): void;
   /** A model's page (the revision a build is for: its first that runs). */
   openModel(product: string): void;
-  /** A firmware image's *Start* (`image`): the new phone's dialog over the page. */
+  /** A firmware image's *Start* (`image`): the new phone's dialog over the page, once the library has what the dialog
+   *  tells of the image (`imageFacts`); why it did not come is said. */
   configureNew(image: string): void;
+  /** The flash image whose *Start* waits for that (its key): its button says so, the others' wait. On a page left
+   *  meanwhile, or under what the person opened over it, no dialog opens; an image deleted meanwhile is waited for no
+   *  more. */
+  opening: { image: string } | null;
   /** The new phone's dialog given up. */
   closeNew(): void;
   /** Makes (and starts) a new phone of the firmware image `image` with a new phone's options and its name (`name`,

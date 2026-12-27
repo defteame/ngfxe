@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // How a phone is made from a flash image, the same everywhere (a registry image's row, an image file's, a build's end):
-// one outline Start, opening the new phone's dialog (`./NewPhoneDialog.tsx`). One phone is made at a time; while one is
-// being made, Start waits.
+// one outline Start, opening the new phone's dialog (`./NewPhoneDialog.tsx`), and saying so while that waits for what
+// the image is. One phone is made at a time; while one is being made, Start waits.
 
 import { PlayIcon } from "lucide-react";
 
@@ -12,13 +12,16 @@ import { useApp, useAppStore } from "../../store/context";
 export function NewPhoneActions({ image, label }: { image: string; label: string }) {
   const store = useAppStore();
   const making = useApp((s) => s.flow.busy && !s.flow.configuring);
+  const opening = useApp((s) => s.opening?.image === image);
+  const another = useApp((s) => s.opening !== null) && !opening;
   const act = store.getState;
   return (
     <Button
       variant="outline"
       size="sm"
       aria-label={`Start a new phone instance from ${label}`}
-      disabled={making}
+      disabled={making || another}
+      loading={opening}
       data-start-new=""
       onClick={() => {
         act().configureNew(image);

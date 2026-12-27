@@ -30,7 +30,7 @@ export function imageSize(s: Pick<AppState, "images">, i: { key: string; size: n
 const isAbort = (e: unknown): boolean => e instanceof Error && e.name === "AbortError";
 
 /** The most a new image waits to be listed by the library after its download ends, ms (it is, a moment after). */
-const LISTED_MS = 15_000;
+const LISTED_MS = 60_000;
 
 /** The most a download waits for the registry's list that is being read, ms. */
 const LISTING_MS = 30_000;
@@ -121,11 +121,18 @@ export function premadeSlice(core: Core, set: StoreApi<AppState>["setState"], ge
       }
       const t = get().images.transfers[id];
       if (t?.kind !== "done") return;
-      // the library lists the image a moment after the download ends
-      const listed = () => get().library?.images.some((i) => i.key === t.key) === true;
+      // the library lists the image a moment after the download ends, as it was read once the look at them all is over
+      // (one that took another's place has that one's key)
+      const listed = () => {
+        const lib = get().library;
+        return lib !== null && !lib.busy && lib.images.some((i) => i.key === t.key);
+      };
       const t0 = Date.now();
       while (!listed() && Date.now() - t0 < LISTED_MS) await new Promise((ok) => setTimeout(ok, 50));
-      if (!listed()) return;
+      if (!listed()) {
+        get().say("The flash image is downloaded but not listed yet. Wait a moment, then press its Start.", true);
+        return;
+      }
       if (then === "start") await get().startNewFrom(t.key);
       else get().configureNew(t.key);
     },

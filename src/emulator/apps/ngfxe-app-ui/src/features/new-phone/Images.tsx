@@ -9,9 +9,9 @@
 //   any, size (its NAND's with it); a registry image not here yet ends it with *6.1 MB to download*, an update with
 //   *update available* (on a line of their own on a narrow row);
 // - one outline button per row: Start on an image here, Download and start on a registry image not here yet (its words
-//   the only mark of an image not here). It opens the new phone's dialog; an image not here is downloaded first, in the
-//   row (the button shows progress, a thin bar runs along the row's foot, an × cancels); cancelled, the row is as it
-//   was; failed, one line says why;
+//   the only mark of an image not here). It opens the new phone's dialog, with a spinner in it while the image is still
+//   being read (its version says so too); an image not here is downloaded first, in the row (the button shows progress,
+//   a thin bar runs along the row's foot, an × cancels); cancelled, the row is as it was; failed, one line says why;
 // - on an image here, two icon buttons: Export flash image (a disk icon, never a download arrow, so it is not taken for
 //   Download and start) and Remove (a pre-built or built image, which can come back) or Delete (an imported one, which
 //   needs its file), asked first (`../home/Confirm.tsx`); under a finger both in the row's ⋯. A row of an image not
@@ -57,7 +57,7 @@ import { refusalWords } from "../../model/library/words";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { exportImageWords } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
-import { revisionsOf } from "../../store/phones";
+import { imageFacts, revisionsOf } from "../../store/phones";
 import { imageSize } from "../../store/premade";
 import { useReadyMade } from "./useReadyMade";
 
@@ -96,6 +96,9 @@ function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added
   const board = row ? row.board : (image?.board ?? "");
   const revision = useApp((s) => revisionsOf(s, product).find((r) => r.board === board) ?? null);
   const making = useApp((s) => s.flow.busy && !s.flow.configuring);
+  // its Start pressed: its phone being made, or its dialog waiting for what the image is; and another image's waiting
+  const opening = useApp((s) => e.key !== null && s.opening?.image === e.key);
+  const another = useApp((s) => s.opening !== null) && !opening;
   const startingThis = useApp((s) => s.flow.busy && !s.flow.configuring && e.key !== null && s.flow.image === e.key);
   const coarse = useShellLayout().coarse;
   const exportWords = useApp(exportImageWords);
@@ -105,15 +108,17 @@ function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added
   const failed = t?.kind === "failed" ? t.why : null;
   const unsupported = revision !== null && !revision.runs;
   const hwid = revision !== null ? revision.name : (row?.revision ?? image?.revision ?? "");
-  const variant = image?.variant ?? null;
   const why = useApp((s) => (image ? whyNot(image, s) : null));
+  // its module has not read it yet, so neither its version nor how far that is tested is known
+  const reading = useApp((s) => why === null && e.version === "?" && e.key !== null && imageFacts(s, e.key) === null);
+  const variant = reading ? null : (image?.variant ?? null);
   const kept = useApp((s) => (image && here ? imageSize(s, image) : null));
   // a kept image's NAND with it, where it came with it (the 6230's two flash memories)
   const size = kept !== null ? withMedia(kept, image) : (row?.size ?? image?.size ?? 0);
   const memories = image && here ? memoriesOf(image) : null;
-  const label = `${e.version}${e.date !== "" ? ` (${e.date})` : ""}${variant ? ` · ${variant.name}` : ""}${
-    hwid !== "" ? ` · ${hwid}` : ""
-  } · ${KINDS[e.kind]}`;
+  const version = reading ? "" : `${e.version}${e.date !== "" ? ` (${e.date})` : ""}`;
+  const parts = [version, variant?.name ?? "", hwid, KINDS[e.kind]].filter((x) => x !== "").join(" · ");
+  const label = reading ? `${parts}, still being read` : parts;
   // Start: the new phone's dialog; an image not here is downloaded first in the row (the person's own image where the
   // download would go is asked about first)
   const go = () => {
@@ -155,12 +160,16 @@ function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added
   const info = (
     <div className="@container/line flex min-w-0 flex-col gap-1">
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span
-          className="text-body font-strong"
-          title={row?.notes !== undefined && row.notes !== "" ? row.notes : calls}
-        >
-          {unbroken(e.version)}
-        </span>
+        {reading ? (
+          <span className="text-body text-muted-foreground">Reading…</span>
+        ) : (
+          <span
+            className="text-body font-strong"
+            title={row?.notes !== undefined && row.notes !== "" ? row.notes : calls}
+          >
+            {unbroken(e.version)}
+          </span>
+        )}
         {e.date !== "" ? <span className="text-body text-muted-foreground tabular-nums">{e.date}</span> : null}
         <KindBadge kind={e.kind} tip={e.kind === "premade" ? registryWords(row?.sources) : null} />
         {row?.note != null ? (
@@ -236,8 +245,8 @@ function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added
               ? `Download and start a new phone instance from ${label}`
               : `Start a new phone instance from ${label}`
         }
-        disabled={cannot || making || updating}
-        loading={startingThis}
+        disabled={cannot || making || updating || another}
+        loading={startingThis || opening}
         data-start-new=""
         data-download={download ? "" : undefined}
         onClick={() => {

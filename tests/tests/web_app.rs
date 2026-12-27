@@ -2265,6 +2265,41 @@ fn wd2_home(test: &str, build: &str) {
     on_this_die(test, &dist, &die, &node, "", &[], &["wd2-home"]);
 }
 
+/// A new phone asked for as soon as its model's page is open, while the module just started has not listed the images yet
+/// (`image-facts`: that listing kept back, as on a busy computer), from a 7610's, a 6230's and an 8310's die
+/// (`rh51-v4.0421.4`, `rh12-v0550`, `nhm7-v0620`): the image's row is being read and its Start waits, the dialog opens as
+/// on a settled page, with its memory card, and the phone is made with the card and with the options its phone takes; an
+/// 8310's image is known already, and its dialog opens at once. The same image kept twice makes the same phone from
+/// either.
+#[test]
+#[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
+fn a_phone_asked_for_before_its_image_is_read_is_made_whole() {
+    let test = "web_app::a_phone_asked_for_before_its_image_is_read_is_made_whole";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else {
+        return;
+    };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for build in ["rh51-v4.0421.4", "rh12-v0550", "nhm7-v0620"] {
+        let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
+            continue;
+        };
+        on_this_die(
+            &format!("{test} {build}"),
+            &dist,
+            &die,
+            &node,
+            "",
+            &[],
+            &["image-facts"],
+        );
+    }
+}
+
 /// FBUS and IrDA addresses typed into the Configure sheet: a PC tool's TCP client reaches the phone's FBUS through
 /// `ngfxe bridge` (its version request ACKed) and an IrDA client connects; the links' lines report both coming and
 /// going.

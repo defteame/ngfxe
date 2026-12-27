@@ -115,6 +115,9 @@
 //   wd2-home  --die a 7610 or 6600 die brought in on Home: at `?flag.models.early=on` its file picked on a fresh page
 //            (the family's module loads, the image is listed as its phone's, a phone made of it runs); without the flag
 //            its file left out as that phone's flash image, not in this version (`wd2Home`)
+//   image-facts  --die a 7610's, a 6230's (its final.nand beside it) or another phone's: a new phone asked for while the
+//            module just started has not listed the images yet is made whole, its memory card and its options, and from
+//            either copy of an image kept twice (`./image-facts.mjs`)
 //   links    FBUS and IrDA addresses typed, the phone powered on: a PC tool's TCP client reaches FBUS through
 //            `ngfxe bridge` (the version request ACKed), an IrDA client connects
 //   links-reach  nothing reaches the bridge's ports until a link is on, then each is tried in order (links-reach.mjs)
@@ -230,6 +233,7 @@ import { bfcacheScenes } from "./bfcache.mjs";
 import { clearedScenes } from "./cleared.mjs";
 import { clearedExport } from "./cleared-export.mjs";
 import { closedPage } from "./closed-page.mjs";
+import { imageFacts } from "./image-facts.mjs";
 import { immersive } from "./immersive.mjs";
 import { storageSilent } from "./storage-silent.mjs";
 import { quietLogs } from "./logs.mjs";
@@ -5609,6 +5613,7 @@ const needsDie = new Set([
   "drop",
   "tiku-home",
   "wd2-home",
+  "image-facts",
   "links",
   "probe",
   "shots",
@@ -5783,6 +5788,7 @@ const all = {
   drop: () => importFolder("drop"),
   "tiku-home": tikuHome,
   "wd2-home": wd2Home,
+  "image-facts": () => imageFacts({ page, reportIn, die, at: withQuery(url, "flag.models.early", "on") }),
   links: test_links,
   "links-reach": reach.test_links_reach,
   install: () => installByDrop("phone"),
