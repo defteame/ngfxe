@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The flash check makes "never patch the firmware" falsifiable: the SHA-256 of the **guest's** view of the MCU span,
-//! read through the address space at reset, compared with the hash of the region's backing (what the core fetches
-//! from) and with an optional expectation (`--expect-flash-sha256`).
+//! read through the address space at reset, compared with an optional expectation (`--expect-flash-sha256`), and
+//! its bytes with the region's backing (what the core fetches from).
 //!
 //! The node calls [`check`] once, at assembly, after the CPU is reset at the entry and before the first step, over its
 //! bus as a [`FlashSpace`]. It prints the report ([`FlashCheck::lines`]) and applies the exit rule
@@ -57,7 +57,7 @@ pub struct FlashCheck {
     pub matched: bool,
     /// The expectation was not 64 hex characters.
     pub bad_expectation: bool,
-    /// The backing over the same span hashes the same: fetch and data see the same bytes.
+    /// The backing over the same span holds the same bytes: fetch and data see the same.
     pub fetch_agrees: bool,
     /// The result: [`ResultCode::Ok`], `ErrState` (the span does not decode), `ErrInval` (a bad expectation),
     /// `ErrMismatch` (the expectation failed, or fetch and data disagree).
@@ -108,7 +108,7 @@ impl FlashCheck {
         }
         if !self.fetch_agrees {
             out.push(String::from(
-                "            \u{26A0} FETCH PATH DISAGREES: region->backing over the same span hashes differently, so \
+                "            \u{26A0} FETCH PATH DISAGREES: region->backing over the same span holds other bytes, so \
                  instruction fetch and data reads do not see the same bytes",
             ));
         }
@@ -153,11 +153,9 @@ pub fn check<S: FlashSpace + ?Sized>(sp: &mut S, base: u32, len: u32, expect: Op
     }
     out.digest = sha256(&buf);
     out.hex = Hex(&out.digest).to_string();
-    // the fetch path: the core fetches from the backing, bypassing the bus
-    out.fetch_agrees = match sp.backing(base, len) {
-        Some(b) => sha256(b) == out.digest,
-        None => true,
-    };
+    // the fetch path: the core fetches from the backing, bypassing the bus. The bytes themselves are compared: a second
+    // digest of the same megabytes would only hold up the phone's start
+    out.fetch_agrees = sp.backing(base, len).is_none_or(|b| b == buf);
     if let Some(e) = expect.filter(|e| !e.is_empty()) {
         out.checked = true;
         let Some(want) = unhex::<SHA256_LEN>(e) else {
