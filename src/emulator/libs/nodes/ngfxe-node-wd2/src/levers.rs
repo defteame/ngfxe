@@ -51,6 +51,9 @@ pub const QUIET_WRITES: &str = "quiet-writes";
 /// The quiet window ends at the CTSI's next acting tick (`ngfxe_ip_upp::ctsi::Ctsi::acting_due`), not at every input edge
 /// of its sleep clock. The next phase, and a save, take the edges passed over as their own ticks would have.
 pub const CTSI_EDGES: &str = "ctsi-edges";
+/// The MCU's store to the timers that moves no request of theirs is no event and touches nothing: a zero it brings nearer
+/// ends the quiet window sooner (`crate::fabric`'s `quiet`).
+pub const QUIET_TIMERS: &str = "quiet-timers";
 
 /// The DSP on a processor core of its own (`crate::beside`): off as built, on in the apps, whose host lends the core
 /// where the computer has one to spare. `two-cores.PART` turns a part of it for the tests: `back.N`, `random.SEED` and
@@ -61,7 +64,7 @@ pub const TWO_CORES: &str = "two-cores";
 
 /// The switches of the one core. The node starts with them off.
 #[cfg(mcu_xlat)]
-pub const ALL: [&str; 13] = [
+pub const ALL: [&str; 14] = [
     QUIET_SOURCE,
     MCU_BATCH,
     DSP_SAMPLE,
@@ -75,10 +78,11 @@ pub const ALL: [&str; 13] = [
     MCU_LEAD_BLOCKS,
     QUIET_WRITES,
     CTSI_EDGES,
+    QUIET_TIMERS,
 ];
 /// The same in a build without the translators.
 #[cfg(not(mcu_xlat))]
-pub const ALL: [&str; 10] = [
+pub const ALL: [&str; 11] = [
     QUIET_SOURCE,
     MCU_BATCH,
     DSP_SAMPLE,
@@ -89,6 +93,7 @@ pub const ALL: [&str; 10] = [
     MCU_LEAD,
     QUIET_WRITES,
     CTSI_EDGES,
+    QUIET_TIMERS,
 ];
 
 /// The app enables these switches unless explicitly overridden: [`ALL`], then [`TWO_CORES`].
@@ -129,6 +134,7 @@ pub(crate) struct Levers {
     pub(crate) lead_blocks: bool,
     pub(crate) quiet_writes: bool,
     pub(crate) ctsi_edges: bool,
+    pub(crate) quiet_timers: bool,
     /// [`QUIET_PORTS`]'s rows that are on (`ngfxe_ip_upp::quiet::Port::bit`); none: off.
     pub(crate) quiet_rows: u8,
 }
@@ -148,6 +154,7 @@ impl Levers {
             &mut self.lead_blocks,
             &mut self.quiet_writes,
             &mut self.ctsi_edges,
+            &mut self.quiet_timers,
         ] {
             v.bool(on);
         }
@@ -182,6 +189,7 @@ impl Levers {
             MCU_LEAD_BLOCKS => &mut self.lead_blocks,
             QUIET_WRITES => &mut self.quiet_writes,
             CTSI_EDGES => &mut self.ctsi_edges,
+            QUIET_TIMERS => &mut self.quiet_timers,
             _ => return false,
         };
         *slot = on;
@@ -196,7 +204,7 @@ mod tests {
     #[test]
     fn independent_switches_start_off() {
         let mut v = Levers::default();
-        let last = [MCU_LEAD_BACK, MCU_LEAD_BLOCKS, QUIET_WRITES, CTSI_EDGES];
+        let last = [MCU_LEAD_BACK, MCU_LEAD_BLOCKS, QUIET_WRITES, CTSI_EDGES, QUIET_TIMERS];
         for (i, key) in ALL
             .into_iter()
             .filter(|k| ![MCU_XLAT, DSP_XLAT, QUIET_PORTS].contains(k) && !last.contains(k))
@@ -217,7 +225,8 @@ mod tests {
                     v.lead_back,
                     v.lead_blocks,
                     v.quiet_writes,
-                    v.ctsi_edges
+                    v.ctsi_edges,
+                    v.quiet_timers
                 ],
                 core::array::from_fn(|k| k == i)
             );

@@ -49,6 +49,26 @@ fn the_clock_is_the_mcu_over_four() {
     assert_eq!(systimer::clock_on(u64::MAX, 104_000_000), None);
 }
 
+/// Each counter's request has its bit, whatever raised it, until `STATE` is written 0.
+#[test]
+fn a_request_has_its_counter_s_bit() {
+    let mut b = Bench::new("wd2");
+    let mut t = block();
+    assert_eq!(t.asks(), 0);
+    for n in 0..TIMERS as u32 {
+        b.wr32(&mut t, at(n, STATE), 1 << (n * 5));
+        assert_eq!(t.asks(), 1 << n);
+        b.wr32(&mut t, at(n, STATE), 0);
+        assert_eq!(t.asks(), 0);
+    }
+    b.wr32(&mut t, at(4, MODE), 1);
+    b.wr32(&mut t, at(4, COUNT), 7);
+    assert_eq!(t.asks(), 0);
+    b.advance(&mut t, ticks(7));
+    b.wr32(&mut t, at(1, STATE), 1);
+    assert_eq!(t.asks(), 0x12);
+}
+
 /// The 6600's 5.53.0 tick \[C:fw\]. Over a full second the 64 interrupts land on exact multiples of 15,625 µs.
 #[test]
 fn the_104_mhz_kernel_tick_keeps_time_over_a_second() {

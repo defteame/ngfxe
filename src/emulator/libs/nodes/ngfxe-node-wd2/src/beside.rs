@@ -639,6 +639,13 @@ impl Fab {
         }
     }
 
+    /// The blocks are due at `due`, which may be sooner than they were: the quiet window ends there at the latest.
+    pub(crate) fn window_ends_by(&mut self, due: u64) {
+        let own = self.window().min(due);
+        self.cut.1 = own;
+        self.quiet_until = self.quiet_until.min(own);
+    }
+
     /// Whether the MCU's plain access at `pa` has to take the full path, for the DSP is out ([`Fab::meets_window`]).
     #[inline(always)]
     pub(crate) fn window_away(&self, pa: u32) -> bool {

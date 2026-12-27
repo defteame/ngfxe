@@ -3,9 +3,13 @@
 //! Polling a controller's empty `SOURCE` during the quiet window. The MCU still reads through the bus, including
 //! the controller, its drain and the observer. An empty read changes no source or count in the controller
 //! \[D: `SysIcv::source_rd` counts only a source it serves\]. It need not force an early device phase on its own.
+//!
+//! The same holds for a word the MCU stores to the timers that moves no request of theirs, as most stores of the kernel's
+//! busy-wait: the DSP does not reach that block, and all a store moves there is the requests and the zeros' times. A zero
+//! it brings nearer ends the quiet window at its time.
 
 use ngfxe_emu_bus::{Le, View, kind};
-use ngfxe_emu_core::{Effects, Width};
+use ngfxe_emu_core::{Effects, Timed, Width};
 use ngfxe_ip_wd2::sysicv::{BANK, FIQ_BASE, IRQ_BASE, SIZE, reg};
 use ngfxe_ip_wd2::systimer;
 
@@ -27,7 +31,6 @@ fn controller(r: &ngfxe_emu_bus::Region, w: Width) -> bool {
 }
 
 /// The timers' block, looked at as [`controller`] looks at a controller's.
-#[cfg_attr(not(mcu_xlat), allow(dead_code, reason = "the translator's"))]
 fn timers(r: &ngfxe_emu_bus::Region) -> bool {
     r.kind == kind::MMIO
         && r.alias_delta == 0
@@ -87,7 +90,6 @@ pub(crate) fn is_empty(d: &Devs, pa: u32) -> bool {
 
 /// The place in the timers' block of the word at `pa`, where `view` has them there.
 #[inline]
-#[cfg_attr(not(mcu_xlat), allow(dead_code, reason = "the translator's"))]
 pub(crate) fn timer(view: &View<Le>, pa: u32) -> Option<u32> {
     let r = view.region_at(pa).and_then(|i| view.region(i))?;
     (timers(r) && pa.is_multiple_of(4)).then_some(pa.wrapping_sub(systimer::BASE))
@@ -102,6 +104,29 @@ impl Fab {
             && !self.halted()
             && !self.mem.stores.has_hits()
             && serves(&self.view, pa, w)
+    }
+
+    /// Whether the MCU's store at `pa` is of the timers', the step untouched before it.
+    #[inline]
+    pub(super) fn quiet_store(&self, pa: u32) -> bool {
+        // the address first: most stores on this path are of other blocks
+        pa.wrapping_sub(systimer::BASE) < systimer::SPAN && !self.cx.fx.touched() && timer(&self.view, pa).is_some()
+    }
+
+    /// After the MCU's store to the timers by `pc` ([`Fab::quiet_store`]), whose requests were `asks`. Where they are as
+    /// they were the step is as untouched as before, and the quiet window ends at the next zero at the latest: at one
+    /// due at this step's end the phase comes as ever. A stretch goes on unless the window ends sooner now.
+    pub(super) fn timers_stored(&mut self, pc: u32, asks: u8) {
+        if self.d.timers.asks() == asks {
+            debug_assert!(clear(&self.cx.fx), "such a store leaves nothing for the step's end");
+            let _ = self.cx.fx.take_touched();
+            let until = self.quiet_until;
+            self.window_ends_by(super::tick_at(self.d.timers.next_due()));
+            if self.long.on && self.quiet_until == until {
+                return;
+            }
+        }
+        self.loud_access(pc);
     }
 
     /// Whether the word at `pa` is a controller's source.

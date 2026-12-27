@@ -409,10 +409,9 @@ impl Fab {
         if self.lead.busy && !self.lead_access() {
             return Ack { abort: false };
         }
-        if self.long.on {
-            self.long_access(ctx.pc, None);
-        } else if self.levers.mcu_wait {
-            self.poll.reject();
+        let timers = (self.levers.quiet_timers && self.quiet_store(pa)).then(|| self.d.timers.asks());
+        if timers.is_none() {
+            self.loud_access(ctx.pc);
         }
         let ac = self.cpu_ac(ctx);
         {
@@ -431,8 +430,21 @@ impl Fab {
             }
         }
         self.sdma_store(pa, ctx.pc);
-        Ack {
-            abort: self.after_cpu_access(),
+        let abort = self.after_cpu_access();
+        if let Some(asks) = timers {
+            debug_assert!(!abort, "the timers refuse no store");
+            self.timers_stored(ctx.pc, asks);
+        }
+        Ack { abort }
+    }
+
+    /// The MCU's access by `pc` that a stretch ends at, and a pass being looked for.
+    #[inline]
+    fn loud_access(&mut self, pc: u32) {
+        if self.long.on {
+            self.long_access(pc, None);
+        } else if self.levers.mcu_wait {
+            self.poll.reject();
         }
     }
 

@@ -443,6 +443,15 @@ impl SysTimers {
         (matches!(off, ID | MODE | STATE | PRESCALER | COUNT | PERIOD) && t < c.zero_time()).then(|| c.value_at(off, t))
     }
 
+    /// The counters whose `STATE` asks for an interrupt, a bit each, Timer0's lowest.
+    #[must_use]
+    pub fn asks(&self) -> u8 {
+        self.t
+            .iter()
+            .enumerate()
+            .fold(0, |bits, (k, c)| bits | u8::from(c.state != 0) << k)
+    }
+
     /// The counter an offset falls in, and the offset in it.
     const fn split(off: u32) -> (usize, u32) {
         ((off / STRIDE) as usize, off % STRIDE)

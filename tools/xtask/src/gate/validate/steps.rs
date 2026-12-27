@@ -3445,6 +3445,22 @@ pub(super) static STEPS: &[Row] = &[
             needs: Needs::Nothing,
         }),
     ),
+    // the programs of the fast tier's test, none left out
+    Row::new(
+        "timer-stores-heavy",
+        "stores to the wd2 node's timers at any time against the machine's own steps, every program (quiet_timers)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-node-wd2",
+            tests: &["quiet_timers"],
+            args: &["--ignored"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    )
+    .of("wd2"),
     Row::new("fuzz-smoke", "fuzz smoke (cargo-fuzz)", In::Long, Run::Check(crate::linux::fuzz::gate)),
     Row::new(
         "guard-history",
