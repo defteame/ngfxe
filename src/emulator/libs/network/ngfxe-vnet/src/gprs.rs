@@ -546,7 +546,8 @@ impl Vnet {
         if ended != 0 && self.now < ended.saturating_add(self.ms_ticks(dlassign::T3192_GUARD_MS)) {
             return; // after T3193 (asked again each block and at each pump)
         }
-        let slots = self.begin_dl_slots(true);
+        let whole = self.dl_waits_long();
+        let slots = self.begin_dl_slots(whole);
         let g = &mut self.gprs;
         let mut blk = [0u8; BLOCK_BYTES];
         rlcmac::pda(&mut blk, 0, g.ul.tfi, slots, GPRS_DL_TFI);
@@ -718,7 +719,7 @@ impl Vnet {
         }
         self.gprs_tick(fx);
         self.gprs_unused_tick(fx);
-        self.gprs_more_tick(fx);
+        self.gprs_more_tick(fx, b.frame);
         self.gprs_pua_tick(fx);
         self.gprs_chreq_tick(fx);
         self.sndcp_pump(fx);

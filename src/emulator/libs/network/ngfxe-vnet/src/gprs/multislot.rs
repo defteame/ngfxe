@@ -8,18 +8,41 @@
 //! (`Multi::downlink`). The uplink, the control blocks and every poll stay on the cell's one timeslot
 //! [`VnetCell::pdch_tn`]; the others carry data blocks alone, their USF naming nobody.
 //!
-//! A TBF assigned on an uplink TBF's PACCH gets its timeslots at once. The CCCH's IMMEDIATE ASSIGNMENT names one, so such
-//! a TBF is assigned again on its own PACCH once the handset has answered on it.
+//! **When.** A handset works through every block of the timeslots it has, the empty ones too, so a downlink has the
+//! uplink's alone while little waits. It gets the others once what waits for the handset (`Vnet::dl_backlog`) is more
+//! than `MORE_BLOCKS` on that one timeslot: with its assignment on an uplink TBF's PACCH, or by another assignment on
+//! its own PACCH once the handset has answered on it (the CCCH's IMMEDIATE ASSIGNMENT names one timeslot). When nothing
+//! has waited for `DRY_MS`, or at once when a file is all there (`FILE`), another assignment takes them back. Neither
+//! goes out while the network waits for a polled answer: a handset that changes its timeslots may leave it out. None is
+//! taken from a handset that sends or has asked to. After a file the handset is told twice (`BACK_AGAIN`).
 
-use ngfxe_gsm::rlcmac;
+use ngfxe_gsm::{rlcmac, tdma};
 use ngfxe_um::{BLOCK_BYTES, Cs, PdchBlock, UmBlock};
 
-use super::{Block, DlState, GPRS_USF_NONE, whole_octets};
+use super::{Block, DlState, GPRS_RRBP0_FRAMES, GPRS_USF_NONE, Poll, whole_octets};
 use crate::{Effects, Vnet, VnetCell, inc, vlog};
 
 /// \[S\] Downlink blocks of the cell's one timeslot from the assignment of more to their first data block: the MS's
 /// reaction time (45.010 §6.11.1) with margin.
 const MORE_WAIT: u8 = 8;
+
+/// \[S\] What is left of [`MORE_WAIT`] when a handset is told a second time that it has one timeslot again, six blocks
+/// after the first, where a file was all there: the 6230 now and then hears nothing for three blocks, and a handset that
+/// missed it works through all its timeslots until the delayed release ends \[C:run\].
+const BACK_AGAIN: u8 = MORE_WAIT - 5;
+
+/// \[S\] The downlink blocks of one timeslot past which what waits for the handset is given the others: a
+/// good two seconds' worth, 5,500 octets in CS-4, so a page of 5 KB with its headers stays on one.
+const MORE_BLOCKS: usize = 110;
+
+/// \[S\] How long a downlink TBF has had nothing to send when its further timeslots are taken back: longer than a
+/// handset leaves between two segments' acknowledgements, a quarter of the delayed release.
+const DRY_MS: u64 = 500;
+
+/// \[S\] The octets past which what one connection brought was a file, not a page or its pictures. Once it is all there
+/// and no connection brings more, the further timeslots are taken back without a wait: a handset asks for the rest of a
+/// page, but a file it stores, and has the most to do just then.
+const FILE: u32 = 30_000;
 
 /// The downlink's further timeslots.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
@@ -111,6 +134,22 @@ impl Vnet {
         }
     }
 
+    /// The octets that wait for the handset: the rest of the frames for the RLC, the N-PDUs behind them, and what the
+    /// operator's network keeps until the handset has acknowledged what is under way.
+    fn dl_backlog(&self) -> usize {
+        let (g, s) = (&self.gprs, &self.user_plane.sndcp);
+        let frames: usize = g.dlq_len[..g.dlq_n as usize].iter().map(|&n| usize::from(n)).sum();
+        let packets: usize = s.queue.iter().map(|q| q.1.len()).sum();
+        frames.saturating_sub(g.dl.off as usize)
+            + packets.saturating_sub(s.head_off as usize)
+            + self.user_plane.ip.unsent()
+    }
+
+    /// Whether so much waits for the handset that its downlink gets the further timeslots.
+    pub(crate) fn dl_waits_long(&self) -> bool {
+        self.dl_backlog() > MORE_BLOCKS * (whole_octets(self.pdch_cs) - 3)
+    }
+
     /// The timeslots a new downlink TBF is assigned, a bit each, kept for its blocks: all its handset's class takes
     /// (`whole`), or the uplink's own alone.
     pub(crate) fn begin_dl_slots(&mut self, whole: bool) -> u8 {
@@ -164,42 +203,76 @@ impl Vnet {
         true
     }
 
-    /// A block of the cell's one timeslot has passed: the wait for the further ones, and their assignment to a downlink
-    /// TBF on one timeslot whose handset has answered on it.
-    pub(crate) fn gprs_more_tick(&mut self, fx: &mut Effects) {
-        let Some(m) = &mut self.user_plane.multi else {
+    /// The block of the cell's one timeslot in frame `frame`: the wait for the further ones, their assignment to a
+    /// downlink TBF on one timeslot whose handset has answered on it, and their taking back.
+    pub(crate) fn gprs_more_tick(&mut self, fx: &mut Effects, frame: u32) {
+        let Some(mut m) = self.user_plane.multi else {
             return;
         };
-        m.wait = m.wait.saturating_sub(1);
-        let slots = m.downlink(&self.cell);
-        let g = &mut self.gprs;
+        let one = 1 << (self.cell.pdch_tn & 7);
+        let brought = self.user_plane.ip.tcp.all_brought(FILE);
+        let again = brought && m.slots == one && m.wait == BACK_AGAIN;
+        if !again {
+            m.wait = m.wait.saturating_sub(1);
+            self.user_plane.multi = Some(m);
+        }
+        let (g, u) = (&self.gprs, &self.user_plane);
+        let more = g.dlq_n != 0 && self.dl_waits_long();
+        let slots = if more {
+            m.downlink(&self.cell)
+        } else {
+            let idle_at = u.dl.idle_at;
+            let file = brought && self.dl_backlog() == 0;
+            let least = if file { 0 } else { self.ms_ticks(DRY_MS) };
+            let dry = g.dlq_n == 0 && idle_at != 0 && self.now >= idle_at.saturating_add(least);
+            let sends = g.ul.active || u.chreq_wait != 0 || u.pua_wait != 0 || g.ctl_n != 0;
+            if !dry || sends {
+                return;
+            }
+            one
+        };
         let answered = g.dl.v_a != 0 || g.dl.acked != 0;
-        if g.dl.state != DlState::Data || m.slots == slots || !answered || g.dlq_n < 2 {
+        let polled = g.poll != Poll::None && tdma::fn_sub(g.poll_fn, frame) <= GPRS_RRBP0_FRAMES as u32;
+        if g.dl.state != DlState::Data || (m.slots == slots && !again) || !answered || polled {
             return;
         }
+        let g = &mut self.gprs;
         let mut l2 = [0u8; BLOCK_BYTES];
         rlcmac::pda_again(&mut l2, 0, g.dl.tfi, slots);
         if !g.ctl_push(&l2) {
             return;
         }
         inc(&mut g.n_pda);
-        m.slots = slots;
-        m.wait = MORE_WAIT;
+        if !more && !again {
+            g.dl.wait = 0; // the delayed release's next poll, after the handset's reaction time
+        }
         let class = m.class;
+        m.wait = if again && !more { 0 } else { MORE_WAIT };
+        m.slots = slots;
+        self.user_plane.multi = Some(m);
         vlog!(
             self,
             fx,
             "VNET gprs: downlink TBF {} on the timeslots {slots:#010b} (multislot class {class})",
             self.gprs.dl.tfi
         );
+        if more {
+            // a connection has more under way on more timeslots, without waiting for the next acknowledgement
+            let now = self.now;
+            self.ip_out().poll(now);
+            self.ggsn_dl(fx);
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use alloc::format;
+    use alloc::{format, vec};
+
+    use ngfxe_ipnet::tcp::State;
 
     use super::*;
+    use crate::NetConfig;
 
     /// 45.002 table B.1, classes 1 to 12: Rx, Tx, Sum, Ttb, Tra.
     const TABLE: [(u8, u8, u8, u8, u8); 12] = [
@@ -245,6 +318,133 @@ mod tests {
                 assert!(first + 8 >= send + 1 + u32::from(tra), "{what}");
             }
         }
+    }
+
+    /// What waits for the handset counts wherever it waits: in the RLC's frames, in the packets behind them, unsent on
+    /// a connection. 110 blocks of one timeslot are not long yet, in any scheme.
+    #[test]
+    fn what_waits_counts_wherever_it_waits() {
+        let cell = VnetCell {
+            gprs: true,
+            ..VnetCell::default()
+        };
+        let mut net = Vnet::new(&NetConfig::new(cell.with_pdchs(4), 26_000_000));
+        assert_eq!((net.dl_backlog(), net.dl_waits_long()), (0, false));
+        (net.gprs.dlq_len[0], net.gprs.dlq_n, net.gprs.dl.off) = (1_000, 1, 400);
+        net.user_plane.sndcp.queue.push_back((5, vec![0; 1_000]));
+        net.user_plane.sndcp.head_off = 100;
+        net.user_plane.ip.tcp.conns[0].send.resize(700, 0);
+        assert_eq!((net.dl_backlog(), net.dl_waits_long()), (600 + 900 + 700, false));
+        net.user_plane.ip.tcp.conns[0].send.push(0);
+        assert!(net.dl_waits_long());
+        net.pdch_cs = Cs::Cs4;
+        assert!(!net.dl_waits_long());
+        net.user_plane.ip.tcp.conns[0].send.resize(4_001, 0);
+        assert_eq!((net.dl_backlog(), net.dl_waits_long()), (5_501, true));
+    }
+
+    /// A downlink that has run dry gives its further timeslots back, but not while a polled answer is to come, nor from a
+    /// handset that sends or has asked to.
+    #[test]
+    fn no_timeslot_is_taken_in_the_middle_of_an_exchange() {
+        const FRAME: u32 = 100;
+        let taken = |hold: fn(&mut Vnet)| {
+            let cell = VnetCell {
+                gprs: true,
+                ..VnetCell::default()
+            };
+            let mut net = Vnet::new(&NetConfig::new(cell.with_pdchs(4), 26_000_000));
+            net.user_plane.multi = Some(Multi {
+                class: 10,
+                slots: 0b0111_1000,
+                ..Multi::default()
+            });
+            (net.gprs.dl.state, net.gprs.dl.v_a, net.gprs.dl.wait) = (DlState::Data, 1, 5);
+            net.user_plane.dl.idle_at = 1;
+            net.now = 1 + net.ms_ticks(DRY_MS);
+            hold(&mut net);
+            net.gprs_more_tick(&mut Effects::default(), FRAME);
+            let slots = net.user_plane.multi.unwrap().slots;
+            let blocks = (net.gprs.ctl_n, net.gprs.dl.wait);
+            assert!(slots == 0b0111_1000 || blocks == (1, 0), "{slots:#010b}, {blocks:?}");
+            slots == 0b0010_0000
+        };
+        assert!(taken(|_| {}));
+        assert!(taken(|n| (n.gprs.poll, n.gprs.poll_fn) = (Poll::DlAck, FRAME - 1)));
+        assert!(!taken(|n| (n.gprs.poll, n.gprs.poll_fn) = (Poll::DlAck, FRAME)));
+        assert!(!taken(|n| (n.gprs.poll, n.gprs.poll_fn) = (Poll::DlAck, FRAME + 13)));
+        assert!(!taken(|n| n.gprs.ul.active = true));
+        assert!(!taken(|n| n.user_plane.chreq_wait = 1));
+        assert!(!taken(|n| n.user_plane.pua_wait = 1));
+        assert!(!taken(|n| n.gprs.ctl_n = 1));
+        assert!(!taken(|n| n.now -= 1));
+    }
+
+    /// A file's last octet gives the further timeslots back at once. A page's or a picture's doesn't, nor a file's while
+    /// another connection may bring more or a packet waits.
+    #[test]
+    fn a_file_gives_the_timeslots_back_at_once() {
+        let taken = |brought: u32, more: fn(&mut Vnet)| {
+            let cell = VnetCell {
+                gprs: true,
+                ..VnetCell::default()
+            };
+            let mut net = Vnet::new(&NetConfig::new(cell.with_pdchs(4), 26_000_000));
+            net.user_plane.multi = Some(Multi {
+                class: 10,
+                slots: 0b0111_1000,
+                ..Multi::default()
+            });
+            (net.gprs.dl.state, net.gprs.dl.v_a) = (DlState::Data, 1);
+            (net.user_plane.dl.idle_at, net.now) = (1, 1);
+            let c = &mut net.user_plane.ip.tcp.conns[0];
+            (c.state, c.snd_nxt) = (State::FinWait2, brought);
+            more(&mut net);
+            net.gprs_more_tick(&mut Effects::default(), 100);
+            net.user_plane.multi.unwrap().slots == 0b0010_0000
+        };
+        assert!(taken(FILE + 1, |_| {}));
+        assert!(taken(FILE + 1, |n| n.user_plane.ip.tcp.conns[0].state = State::TimeWait));
+        assert!(!taken(FILE, |_| {}));
+        assert!(!taken(FILE + 1, |n| n.user_plane.ip.tcp.conns[1].state = State::Established));
+        assert!(!taken(FILE + 1, |n| n.user_plane.sndcp.queue = [(5, vec![0; 40])].into()));
+        assert!(!taken(FILE + 1, |n| n.user_plane.dl.idle_at = 0));
+    }
+
+    /// A handset is told twice that a file's timeslots are gone, the second time once it sends nothing and nothing waits
+    /// for it; after a page once.
+    #[test]
+    fn after_a_file_the_handset_is_told_twice() {
+        let told = |brought: u32, busy: u32| {
+            let cell = VnetCell {
+                gprs: true,
+                ..VnetCell::default()
+            };
+            let mut net = Vnet::new(&NetConfig::new(cell.with_pdchs(4), 26_000_000));
+            net.user_plane.multi = Some(Multi {
+                class: 10,
+                slots: 0b0111_1000,
+                ..Multi::default()
+            });
+            (net.gprs.dl.state, net.gprs.dl.v_a) = (DlState::Data, 1);
+            (net.user_plane.dl.idle_at, net.now) = (1, 1 + net.ms_ticks(DRY_MS));
+            let c = &mut net.user_plane.ip.tcp.conns[0];
+            (c.state, c.snd_nxt) = (State::FinWait2, brought);
+            let tick = |block: u32| {
+                net.gprs.ul.active = (1..=busy).contains(&block);
+                net.user_plane.sndcp.queue = net.gprs.ul.active.then(|| (5, vec![0; 40])).into_iter().collect();
+                net.gprs_more_tick(&mut Effects::default(), 100);
+                core::mem::take(&mut net.gprs.ctl_n) != 0
+            };
+            (0..40)
+                .map(tick)
+                .enumerate()
+                .filter_map(|(k, said)| said.then_some(k))
+                .collect::<vec::Vec<_>>()
+        };
+        assert_eq!(told(FILE + 1, 0), [0, 6]);
+        assert_eq!(told(FILE + 1, 9), [0, 10]);
+        assert_eq!(told(FILE, 0), [0]);
     }
 
     /// The class of a radio access capability's first technology that names one, and none of a value cut short.

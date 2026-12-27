@@ -192,6 +192,11 @@ impl Conn {
         (self.snd_nxt.wrapping_sub(self.snd_una) as usize).min(self.send.len())
     }
 
+    /// Data octets not sent yet.
+    fn unsent(&self) -> usize {
+        self.send.len() - self.in_flight()
+    }
+
     /// Whether the FIN has been sent (and not rewound by a timeout).
     fn fin_sent(&self) -> bool {
         self.fin_queued && self.snd_nxt == self.fin_seq().wrapping_add(1)
@@ -319,6 +324,22 @@ impl Tcp4 {
     /// [`FLIGHT`] segments in flight for each.
     pub fn over(&mut self, slots: u8) {
         self.slots = slots.max(1);
+    }
+
+    /// The octets its connections have for the handsets and have not sent yet.
+    #[must_use]
+    pub fn unsent(&self) -> usize {
+        self.conns.iter().map(Conn::unsent).sum()
+    }
+
+    /// Whether one of the handsets' connections has brought more than `octets` and none brings any more: on each this
+    /// side has sent all its data and its FIN. One both sides have closed counts for as long as it is kept
+    /// ([`TIME_WAIT_MS`]): a handset often sends its last acknowledgement and its own FIN in one transfer.
+    #[must_use]
+    pub fn all_brought(&self, octets: u32) -> bool {
+        let up = || self.conns.iter().filter(|c| c.state != State::Closed);
+        let closed = |c: &Conn| c.fin_sent() || matches!(c.state, State::FinWait2 | State::TimeWait);
+        up().all(closed) && up().any(|c| c.snd_nxt.wrapping_sub(c.iss) > octets)
     }
 
     /// The connection matching a segment's addresses and ports.
@@ -644,7 +665,7 @@ impl Tcp4 {
         let fin_seq = c.fin_seq();
         loop {
             let flight = c.in_flight();
-            let unsent = c.send.len() - flight;
+            let unsent = c.unsent();
             let wnd = usize::from(c.snd_wnd).saturating_sub(flight);
             let fin_now = c.fin_queued && c.snd_nxt == fin_seq;
             let len = unsent.min(seg).min(wnd);
@@ -792,6 +813,38 @@ mod tests {
         l.settle();
         assert_eq!(l.ends[1].0.conns[0].state, State::Closed);
         assert_eq!(l.ends[0].0.conns[i].state, State::TimeWait);
+    }
+
+    #[test]
+    fn all_is_brought_once_every_connection_is_closed_from_this_side() {
+        let mut l = Line::new(3000);
+        let brought = |l: &Line| l.ends[0].0.all_brought(5_000);
+        assert!(!brought(&l), "no connection");
+        let i = l.ends[0].0.connect(A, 49_152, B, 3000).expect("a free slot");
+        l.ends[0].0.conns[i].send.resize(5_000, 7);
+        l.settle();
+        assert!(!brought(&l), "more may come");
+        l.ends[0].0.conns[i].close();
+        assert!(!brought(&l), "the FIN waits");
+        let fin = l.poll(0);
+        assert!(brought(&l), "the FIN is under way");
+        l.hand(1, &fin);
+        l.settle();
+        assert_eq!(l.ends[0].0.conns[i].state, State::FinWait2);
+        assert!(brought(&l) && !l.ends[0].0.all_brought(6_000));
+        let j = l.ends[0].0.connect(A, 49_153, B, 3000).expect("a free slot");
+        l.settle();
+        assert!(!brought(&l), "another connection may bring more");
+        l.ends[0].0.conns[j].close();
+        l.settle();
+        assert!(brought(&l));
+        l.ends[1].0.conns.iter_mut().for_each(Conn::close);
+        l.settle();
+        assert_eq!(l.ends[0].0.conns[i].state, State::TimeWait);
+        assert!(brought(&l), "both sides have closed them");
+        l.now += l.ends[0].0.ms(TIME_WAIT_MS);
+        l.poll(0);
+        assert!(!brought(&l), "none is kept");
     }
 
     #[test]

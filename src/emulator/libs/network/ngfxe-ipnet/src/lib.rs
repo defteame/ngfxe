@@ -372,6 +372,13 @@ impl Network {
         self.out.pop_front()
     }
 
+    /// The octets the network has for the handsets and has not sent yet: TCP waits for its segments' acknowledgements,
+    /// WTP for its group's.
+    #[must_use]
+    pub fn unsent(&self) -> usize {
+        self.tcp.unsent() + self.wap.unsent()
+    }
+
     /// The earliest tick a timer runs out.
     #[must_use]
     pub fn next_due(&self) -> Option<u64> {

@@ -273,6 +273,15 @@ impl Trans {
         o
     }
 
+    /// The octets of a segmented reply past the group being sent.
+    fn unsent(&self) -> usize {
+        if self.segs > 1 {
+            self.result.len().saturating_sub((usize::from(self.last) + 1) * SEG)
+        } else {
+            0
+        }
+    }
+
     /// Every packet of the group being sent.
     fn group(&self, rid: bool) -> Vec<Vec<u8>> {
         (self.next..=self.last).map(|p| self.packet(p, rid)).collect()
@@ -579,6 +588,12 @@ impl Wap {
         out
     }
 
+    /// The octets its replies have for the handsets and have not sent yet.
+    #[must_use]
+    pub(crate) fn unsent(&self) -> usize {
+        self.trans.iter().map(Trans::unsent).sum()
+    }
+
     /// The earliest tick a timer runs out (a Result's retry or a segmented Invoke's wait).
     #[must_use]
     pub(crate) fn next_due(&self, ticks_ms: u64) -> Option<u64> {
@@ -817,6 +832,7 @@ mod tests {
             "GTR on the group's last"
         );
         assert!(out.iter().all(|p| p.len() <= SEG + 4));
+        assert_eq!(w.unsent(), 3 + 1 + 4321 - 3 * SEG, "what the next group brings");
         // no Ack: the group's last packet again, RID set
         let due = w.next_due(26_000).unwrap();
         let again = w.poll(due, 26_000);
@@ -828,6 +844,7 @@ mod tests {
         let (next, _) = w.wtp(due, &ends(), &[0x80 | (ACK << 3), 0x00, 0x05, 0x19, 2], &mut ctx());
         assert_eq!(next.len(), 1);
         assert_eq!(next[0][..4], [(SEG_RESULT << 3) | 0x02, 0x80, 0x05, 3]);
+        assert_eq!(w.unsent(), 0);
         let mut whole: Vec<u8> = out[0][3..].to_vec();
         for p in out[1..].iter().chain(&next) {
             whole.extend_from_slice(&p[4..]);
