@@ -1233,6 +1233,9 @@ impl Fab {
         if let Some(c) = d.radio.cell.as_deref_mut() {
             c.rx.n_staged = 0;
         }
+        if let Some(l) = d.radio.delay.as_deref_mut() {
+            l.drop_all();
+        }
         d.radio.resample(&d.pup);
         // as is the camera's shutdown line: low
         if let Some(c) = d.camera.as_deref_mut() {

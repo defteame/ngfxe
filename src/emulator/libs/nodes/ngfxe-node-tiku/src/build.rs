@@ -676,22 +676,41 @@ fn stwire(n: &ResolvedNode) -> Result<Option<(PinWiring, StatusBits)>, NodeRefus
     Ok(Some((wiring, backup)))
 }
 
-/// The RF die on the RF control bus, where the board fits one: its model by key, its version and transmit lead, its
-/// reset line and the power amplifier's mode line (GENIO pins). The transmit lead is the MFI's first chain's where the
-/// part states none.
-#[expect(clippy::type_complexity, reason = "the die and its three wires, read once a build")]
-fn rf(n: &ResolvedNode) -> Result<(Option<ngfxe_part_rf::Helgo>, Option<u32>, Option<u32>, u64), NodeRefusal> {
+/// The board's RF die, its two lines and its chain's times.
+struct RfChain {
+    /// The die; `None` where the board fits none.
+    die: Option<ngfxe_part_rf::Helgo>,
+    /// Its reset line (a GENIO pin).
+    reset: Option<u32>,
+    /// The power amplifier's mode line (a GENIO pin).
+    pa_mode: Option<u32>,
+    /// The transmit lead, quarter bits.
+    tx_lead: u64,
+    /// The receive delay, quarter bits; `None`: none, and no delay line.
+    rx_delay: Option<u16>,
+}
+
+/// The RF die on the RF control bus, where the board fits one: its model by key, its version, its chain's transmit lead
+/// and receive delay, its reset line and the power amplifier's mode line (GENIO pins). The transmit lead is the MFI's
+/// first chain's where the part states none.
+fn rf(n: &ResolvedNode) -> Result<RfChain, NodeRefusal> {
     const RF: &str = "the RF control bus";
-    let first = ngfxe_ip_upp::mfi::tx::FIRST_SAMPLE;
+    let none = RfChain {
+        die: None,
+        reset: None,
+        pa_mode: None,
+        tx_lead: ngfxe_ip_upp::mfi::tx::FIRST_SAMPLE,
+        rx_delay: None,
+    };
     let Some((part, (reset, pa_mode))) = at(n, RF, |p| match p {
         TikuPoint::RfBus { reset, pa_mode } => Some((*reset, *pa_mode)),
         _ => None,
     })?
     else {
-        return Ok((None, None, None, first));
+        return Ok(none);
     };
     let rf = match fitted(part, RF)? {
-        None => return Ok((None, None, None, first)),
+        None => return Ok(none),
         Some(PartRef::Rf(rf)) => rf,
         Some(_) => return Err(err("the part on the RF control bus is not an RF die")),
     };
@@ -700,10 +719,9 @@ fn rf(n: &ResolvedNode) -> Result<(Option<ngfxe_part_rf::Helgo>, Option<u32>, Op
         return Err(err(format!("no RF die model {:?} in this build", model.0)));
     }
     let version = need(&rf.version, "the RF die's version field")?;
-    let lead = match rf.tx_lead {
-        Some(f) => u64::from(need(&f, "the radio chain's transmit lead")?),
-        None => first,
-    };
+    let quarter_bits = |f: &Option<Fact<u16>>, what: &'static str| f.as_ref().map(|f| need(f, what)).transpose();
+    let tx_lead = quarter_bits(&rf.tx_lead, "the radio chain's transmit lead")?.map_or(none.tx_lead, u64::from);
+    let rx_delay = quarter_bits(&rf.rx_delay, "the radio chain's receive delay")?;
     let genio = |f: &Fact<TikuPin>, what: &'static str| -> Result<u32, NodeRefusal> {
         let pin = need(f, what)?;
         if pin.bank != TikuBank::Genio {
@@ -713,8 +731,27 @@ fn rf(n: &ResolvedNode) -> Result<(Option<ngfxe_part_rf::Helgo>, Option<u32>, Op
     };
     let reset = genio(&reset, "the RF die's reset")?;
     let pa_mode = genio(&pa_mode, "the power amplifier's mode line")?;
-    let h = ngfxe_part_rf::Helgo::new(&ngfxe_part_rf::HelgoConfig { version });
-    Ok((Some(h), Some(reset), Some(pa_mode), lead))
+    Ok(RfChain {
+        die: Some(ngfxe_part_rf::Helgo::new(&ngfxe_part_rf::HelgoConfig { version })),
+        reset: Some(reset),
+        pa_mode: Some(pa_mode),
+        tx_lead,
+        rx_delay,
+    })
+}
+
+/// The receive delay of `quarter_bits` (a quarter bit 12 clocks of the CTSI's system clock) in machine ticks on `ctsi`'s
+/// clocks. A delay longer than the delay line holds is refused (`ngfxe_subsys_radio::RxDelay::fits`).
+fn rx_delay_ticks(quarter_bits: u16, ctsi: &TikuCtsi) -> Result<u64, NodeRefusal> {
+    use ngfxe_ip_upp::mfi::{BLOCK_SAMPLES, SAMPLE_SYS_CLOCKS, sample_period};
+    let period = |clocks| sample_period(ctsi.ctsi.machine_hz, u64::from(ctsi.ctsi.sys_hz), clocks);
+    let ticks = period(12) * u64::from(quarter_bits);
+    if !ngfxe_subsys_radio::RxDelay::fits(ticks, period(SAMPLE_SYS_CLOCKS) * BLOCK_SAMPLES as u64) {
+        return Err(err(format!(
+            "the RF die's receive delay of {quarter_bits} quarter bits is longer than the receive delay line holds"
+        )));
+    }
+    Ok(ticks)
 }
 
 /// The die's id at `DMIFIDR`.
@@ -812,12 +849,13 @@ fn models(
         .ok_or_else(|| err("the trace window's geometry"))?;
     let (kd, ka) = (crate::masters::CDSP, crate::masters::ADSP);
     // the radio: the board's RF die, and the cell's air when a cell is on the air (`crate::radio`)
-    let (helgo, reset, pa_mode, tx_lead) = rf(n)?;
+    let chain = rf(n)?;
+    let rx_delay = chain.rx_delay.map(|qb| rx_delay_ticks(qb, &ctsi)).transpose()?;
     let cell = net.on_air().then(|| {
         let layout = ngfxe_bts::Engine::layout(&*net);
         Box::new(crate::radio::CellAir::new(&layout, &o.air))
     });
-    let mfi = Mfi::with_clocks(kd, ctsi.ctsi.machine_hz, u64::from(ctsi.ctsi.sys_hz), tx_lead)
+    let mfi = Mfi::with_clocks(kd, ctsi.ctsi.machine_hz, u64::from(ctsi.ctsi.sys_hz), chain.tx_lead)
         .with_fsm_facts(crate::radio::MFI_FSM);
     // the two mixers of the phone's two channels (`crate::codec`), with the same sources
     let mixer = || {
@@ -881,7 +919,7 @@ fn models(
         dbus: Dbus::new(),
         scu: Scu::new(kd),
         coder: ngfxe_ip_upp::coder::Coder::new(kd),
-        radio: Box::new(crate::radio::Radio::new(helgo, reset, pa_mode, cell)),
+        radio: Box::new(crate::radio::Radio::new(chain.die, chain.reset, chain.pa_mode, cell).with_delay(rx_delay)),
         net,
         sounds: ngfxe_emu_core::surface::SoundStore::default(),
         api_ram: [StoreId(0); 2],

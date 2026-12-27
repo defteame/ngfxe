@@ -22,8 +22,8 @@
 //! On a board whose RF die names a receive delay a completed block travels the delay line ([`RxDelay`]) to the MFI's FIFO,
 //! with the network on or off alike; a block still on its way at the window's close is dropped.
 //!
-//! The UPP's and TIKU's nodes hold the same join of their own, the UPP's with this delay line and the scheduled frames
-//! its other RF dies need; both can take this one over.
+//! The UPP's and TIKU's nodes hold the same join of their own with this delay line, the UPP's with the scheduled frames
+//! its other RF dies need too; both can take this one over.
 
 #![no_std]
 

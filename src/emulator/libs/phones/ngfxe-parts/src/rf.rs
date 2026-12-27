@@ -84,6 +84,26 @@ pub static HELGO73A_4370949: RfPart = RfPart {
     rx_delay: None,
 };
 
+/// [`HELGO73A_4370949`] on the 6230's board, whose build expects its chain to deliver its samples later: the same part
+/// under the same code, its receive delay fitted to that build. The UPP boards that fit the part keep the row without
+/// one; whether the die, the companion's converters or the baseband's receiver hold the difference is not known
+/// \[U\].
+pub static HELGO73A_UEME_4370949: RfPart = RfPart {
+    rx_delay: Some(Fact::s(
+        66,
+        "fitted to the centre of the phone's own corrections: after the first SCH it reads, the DSP moves its frame \
+         once by what the burst's place in the window tells it (CTSIFTCLR, C:run), by no more than 56 quarter bits \
+         either way, and past that it does not read the burst. Up to then its frame comes from the FCCH, by when the \
+         samples reach it (CTSIFTC loaded with 0x248 at each block, C:run), so a chain that delivers later takes its \
+         delay off that correction (D; one start corrects by +56 with none, +8 with 48 and -40 with 96, C:run). Delay \
+         and correction together are 22 to 106 over 360 starts from -50 to -100 dBm on three GSM 900 channels, in \
+         steps of 4; 66 is their middle within a step: every correction lies within 44 either way and every first SCH \
+         is read (C:run). No document gives the chain's latency \
+         (ngfxe:docs/architecture/families/tiku.md#the-radio)",
+    )),
+    ..HELGO73A_4370949
+};
+
 /// HELGO85 (lead-free TFBGA88, N7500).
 pub static HELGO85_4371005: RfPart = RfPart {
     name: "HELGO85",

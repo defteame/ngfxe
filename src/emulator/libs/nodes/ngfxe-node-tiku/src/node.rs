@@ -132,6 +132,8 @@ enum Sec {
     MfiAir,
     /// The join between the MFI and the cell's air, with a cell on the air.
     MfiCell,
+    /// The receive chain's delay line (`crate::radio`).
+    MfiDelay,
     /// The RF die, where the board fits one.
     RfHelgo,
     /// The radio's wires.
@@ -300,6 +302,9 @@ impl TikuNode {
         add(Sec::MfiAir, Place::ONLY, &ngfxe_subsys_lead3::rx::SECTION);
         if self.fab.d.radio.cell.is_some() {
             add(Sec::MfiCell, Place::ONLY, &crate::radio::CELL_SECTION);
+        }
+        if self.fab.d.radio.delay.is_some() {
+            add(Sec::MfiDelay, Place::ONLY, &ngfxe_subsys_radio::DELAY_SECTION);
         }
         if self.fab.d.radio.helgo.is_some() {
             add(Sec::RfHelgo, Place::ONLY, &ngfxe_part_rf::helgo::SECTION);
@@ -653,6 +658,11 @@ impl Node for TikuNode {
                 if let Some(c) = f.d.radio.cell.as_deref_mut() {
                     c.rx.visit(v);
                     c.tx.visit(v);
+                }
+            }
+            Sec::MfiDelay => {
+                if let Some(d) = f.d.radio.delay.as_deref_mut() {
+                    d.visit(v);
                 }
             }
             Sec::RfHelgo => {

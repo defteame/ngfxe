@@ -625,10 +625,11 @@ items:
     note: "at most an enable pin in the board data"
   - id: "helgo73a"
     status: "modelled"
-    model: "ngfxe-part-rf::helgo; RfPart HELGO73A_4370949"
+    model: "ngfxe-part-rf::helgo; RfPart HELGO73A_4370949, and HELGO73A_UEME_4370949, the same part with the receive delay of the 6230's board"
     lands_in: null
     code:
       - "ngfxe-parts::rf::HELGO73A_4370949"
+      - "ngfxe-parts::rf::HELGO73A_UEME_4370949"
       - "ngfxe-parts::rx_tuning::RX_TUNING"
       - "ngfxe-parts::rx_tuning::RX_GSM900"
       - "ngfxe-parts::rx_tuning::RX_DCS1800"

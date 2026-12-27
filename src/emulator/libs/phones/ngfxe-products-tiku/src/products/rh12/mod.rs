@@ -121,11 +121,11 @@ static N120: Part = Part {
     ev: Ev::c(folder!("silicon.companions (survey:tiku-wd2)")),
 };
 
-/// N500, HELGO73A (the 6220's radio die, same code), on the RF control bus; reset on GENIO6, the power amplifier's mode
-/// on GENIO3.
+/// N500, HELGO73A (the 6220's radio die, same code; its row here names this board's receive delay), on the RF control
+/// bus; reset on GENIO6, the power amplifier's mode on GENIO3.
 static N500: Part = Part {
     refdes: Fact::c("N500", "doc:rh12/PL p.40 (N500 4370949)"),
-    fit: Fitment::One(PartRef::Rf(&rf::HELGO73A_4370949)),
+    fit: Fitment::One(PartRef::Rf(&rf::HELGO73A_UEME_4370949)),
     attach: &[Attach::Tiku(TikuPoint::RfBus {
         reset: Fact::c(
             TikuPin::genio(6),
@@ -930,7 +930,7 @@ pub static V0550: Build = Build {
     ),
     accessory_ids: Some(&accessories::V0550),
     status: BuildStatus::Bringup {
-        die: Some("78102887f76832f584b7eb2943cf9c34b35b534ce9d4318698a74f5bfd7160fc"),
+        die: Some("b96916a7c57e9ac9efdedc91c412a5c723550e54b84e31be98377bd87ab5be32"),
         bare_die: None,
     },
     ev: Ev::c(folder!(

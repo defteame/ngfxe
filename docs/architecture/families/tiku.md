@@ -77,6 +77,20 @@ its row, a block is a store or a stub that refuses. The evidence:
 | B11 | the card port and the card, the USB device block, Bluetooth with a peer, infrared | img, pub |
 | B12 | the camera port and its sensor; the DSPs' video helpers | img, pub |
 
+### The radio
+
+The 6230's radio chip is the 6220's part, HELGO73A. Its chain hands the C-DSP each sample 66 quarter bits after its
+instant on the air [S, fitted to the centre]. The DSP sets its frame from the FCCH by when the samples reach it
+(`CTSIFTC` loaded with `0x248` at each block of 8 bits), opens a window for the SCH at quarter bit 4,719, and then
+corrects its frame once by where the burst stood in it (`CTSIFTCLR`). It corrects by up to 56 quarter bits either way
+[C:run], and past that it does not read the burst.
+
+A delay in the chain comes off that correction. The corrections with the delay added back lie from 22 to 106 quarter
+bits over 360 starts, in steps of 4, and 66 is their middle within a step. Without the delay the first window ended
+before the burst did in about two starts of five. The phone tried again with the failed try's leftover correction, up to
+sixteen times, and then began a new search after a pause of its own, so now and then it took 20 to 80 seconds to find
+the network. No document gives the chain's latency.
+
 ## The phones registered
 
 The products crate registers the 6230. The 6230b, its North American variant on a second bill of materials of the same

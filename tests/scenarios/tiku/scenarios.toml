@@ -6692,7 +6692,7 @@ key select
 wait 100M
 mark chosen
 wait 200M
-screen chosen-later-0 timeout=600M new
+screen chosen-later-0 timeout=600M
 wait 400M
 mark chosen-later-1
 key end

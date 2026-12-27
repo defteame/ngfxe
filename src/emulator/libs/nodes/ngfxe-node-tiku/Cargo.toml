@@ -40,6 +40,8 @@ ngfxe-part-usb = { workspace = true }
 ngfxe-usb = { workspace = true }
 # the two DSPs, each a Lead3 agent over the node's bus
 ngfxe-subsys-lead3 = { workspace = true }
+# the receive chain's delay line, shared with the UPP's and the WD2's nodes (src/radio.rs)
+ngfxe-subsys-radio = { workspace = true }
 # memories, the trace window, the power chip, the current gauge, the FM tuner, the IrDA transceiver, the panel, the
 # camera's sensor
 ngfxe-part-camera = { workspace = true }

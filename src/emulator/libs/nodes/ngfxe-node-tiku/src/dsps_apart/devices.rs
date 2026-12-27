@@ -69,6 +69,7 @@ use ngfxe_ip_upp::scu::Scu;
 use ngfxe_part_rf::Helgo;
 use ngfxe_pmic_uem::dbus::Dbus;
 use ngfxe_subsys_lead3::instance::IO;
+use ngfxe_subsys_radio::RxDelay;
 
 use super::{Meet, Was};
 use crate::devs::Devs;
@@ -257,6 +258,7 @@ pub(crate) struct DevsCopy {
     mfi: Option<Box<Mfi>>,
     rx: Option<CellRx>,
     tx: Option<Box<CellTx>>,
+    delay: Option<Box<RxDelay>>,
     die: Option<Helgo>,
     dbus: Option<Dbus>,
     scu: Option<Scu>,
@@ -289,6 +291,13 @@ impl DevsCopy {
             match &mut self.tx {
                 Some(t) => (**t).clone_from(&c.tx),
                 None => self.tx = Some(Box::new(c.tx.clone())),
+            }
+            // a block a write's hearing completes goes onto the delay line, where the board has one
+            if let Some(l) = d.radio.delay.as_deref() {
+                match &mut self.delay {
+                    Some(s) => (**s).clone_from(l),
+                    None => self.delay = Some(Box::new(l.clone())),
+                }
             }
         }
         if parts & DIE != 0
@@ -332,6 +341,9 @@ impl DevsCopy {
         {
             core::mem::swap(&mut c.rx, rx);
             core::mem::swap(&mut c.tx, &mut **tx);
+            if let (Some(l), Some(s)) = (d.radio.delay.as_deref_mut(), self.delay.as_deref_mut()) {
+                core::mem::swap(l, s);
+            }
         }
         if p & DIE != 0
             && let (Some(h), Some(s)) = (d.radio.helgo.as_mut(), self.die.as_mut())

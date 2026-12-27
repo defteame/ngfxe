@@ -24,8 +24,14 @@
 //! The level \[S, the UPP node's calibration\]: a signal of P dBm through the receive chain's gain G dB has an amplitude
 //! of `REF_AMP · 10^((P + G − CAL_DBM) / 20)` LSB.
 //!
-//! State: `rf.helgo` (when a die is fitted), `mfi.air` (the noise floor), `mfi.cell` (with the cell on the air) and
-//! `tiku.rf` ([`RfNet`]).
+//! On a board whose RF part names a receive delay (`ngfxe_desc::RfPart::rx_delay`) a completed block travels the delay
+//! line ([`RxDelay`], the UPP's and the WD2's) to the MFI's FIFO, with a cell on the air or not. The window opens at its
+//! strobe and its samples are heard at their instants all the same; a block still on its way at the window's close is
+//! dropped. A block's end is no due of its own there, since nothing can tell it: the block is completed at the next
+//! arrival, before a change of what is heard, or at the window's close.
+//!
+//! State: `rf.helgo` (when a die is fitted), `mfi.air` (the noise floor), `mfi.cell` (with the cell on the air),
+//! `mfi.delay` (on a board that names the delay) and `tiku.rf` ([`RfNet`]).
 
 use core::fmt;
 
@@ -40,6 +46,7 @@ use ngfxe_ip_upp::scu;
 use ngfxe_part_rf::Helgo;
 use ngfxe_part_rf::helgo::Band;
 use ngfxe_subsys_lead3::rx::{FORMAT, RxAir};
+use ngfxe_subsys_radio::RxDelay;
 use ngfxe_um::iq::{Iq, IqFormat};
 
 use crate::devs::Devs;
@@ -303,11 +310,13 @@ pub struct Radio {
     pub air: RxAir,
     /// The cell's air, with a cell on the air.
     pub cell: Option<alloc::boxed::Box<CellAir>>,
+    /// The receive chain's delay line, on a board whose RF part names a delay (section `mfi.delay`).
+    pub delay: Option<alloc::boxed::Box<RxDelay>>,
 }
 
 impl Radio {
     /// The radio of a board whose RF die is `helgo` with its reset on `reset`, its amplifier's mode on `pa_mode`, and
-    /// the cell's air `cell` when a cell is on the air.
+    /// the cell's air `cell` when a cell is on the air; the receive chain hands on its blocks at once.
     #[must_use]
     pub fn new(
         helgo: Option<Helgo>,
@@ -322,7 +331,15 @@ impl Radio {
             net: RfNet::default(),
             air: RxAir::default(),
             cell,
+            delay: None,
         }
+    }
+
+    /// The radio with the receive chain's delay line of `ticks` machine ticks, where there is one.
+    #[must_use]
+    pub fn with_delay(mut self, ticks: Option<u64>) -> Radio {
+        self.delay = ticks.map(|t| alloc::boxed::Box::new(RxDelay::new(t)));
+        self
     }
 
     /// A GENIO line at `level` (PUP's observer): the die's reset, the amplifier's mode.
@@ -371,6 +388,9 @@ impl Radio {
             Some(c) => c.report(f)?,
             None => self.air.report(f)?,
         }
+        if let Some(d) = self.delay.as_deref() {
+            d.report(f)?;
+        }
         writeln!(
             f,
             "tiku.rf   {} TX burst(s) reported to the power chip (the CTSI's TX window); the amplifier's mode line {} \
@@ -402,25 +422,43 @@ fn die_tune(h: &Helgo, fsm: &mfi::Fsm) -> Option<(Band, u16)> {
     h.transmit_tuned(transmit_word, fsm.rf_last(0, mfi::fsm::TX_BASE, band))
 }
 
+/// `rx`'s next block, complete: into the MFI's FIFO, or onto the delay line at its last sample's instant.
+fn completed(rx: &mut mfi::MfiRx, delay: Option<&mut RxDelay>, block: &[(i16, i16); BLOCK_SAMPLES]) {
+    match delay {
+        Some(d) => {
+            d.push(rx.due(), block);
+            rx.complete();
+        }
+        None => rx.push(block),
+    }
+}
+
 impl Devs {
     /// The device phase's receive path at machine tick `now`, after the CTSI's tick. The MFI follows the RX window
     /// (`enabled`: `CTSIRTC` bit 0), its RX FSM the timing engine's strobes so far (`strobes`) and the window's close,
     /// and FSM entries due by `now` run ([`Devs::radio_catch_up`]). With no cell on the air each completed block is
     /// drawn from the noise floor into the MFI's FIFO. With one, the network's frames due by `now` are pushed too, and
-    /// the window's samples are heard to `now` ([`Devs::radio_hear_to`]).
+    /// the window's samples are heard ([`Devs::radio_arrive`]).
     pub(crate) fn radio_rx(&mut self, now: u64, enabled: bool, strobes: u32, fx: &mut Effects) {
+        let was_open = self.mfi.rx.open;
+        if was_open && !enabled {
+            self.radio_settle(now.saturating_sub(1));
+        }
         let m = &mut self.mfi;
         m.rx.follow(now, enabled, strobes);
         m.fsm.strobe(strobes, now);
         // the window's close sends a waiting RX run on (`ngfxe_ip_upp::mfi::fsm`)
         m.fsm.rx_window(m.rx.open, now);
+        // and drops the blocks still on their way to the FIFO
+        if was_open
+            && !m.rx.open
+            && let Some(d) = self.radio.delay.as_deref_mut()
+        {
+            d.drop_all();
+        }
         if self.radio.cell.is_none() {
             self.radio_catch_up(now, false, fx);
-            let r = &mut self.mfi.rx;
-            for _ in 0..r.blocks_due(now) {
-                let b = self.radio.air.block::<BLOCK_SAMPLES>();
-                r.push(&b);
-            }
+            self.radio_arrive(now);
             return;
         }
         // the air starts at the first device phase that sees it
@@ -430,15 +468,61 @@ impl Devs {
             c.bts.advance(&mut *self.net, fx, now);
         }
         self.radio_catch_up(now, true, fx);
-        // heard when the block's last sample is due or before an event that changes it, never earlier: a device phase
-        // in a quiet window must change nothing
-        if self.mfi.rx.due() <= now {
-            self.radio_hear_to(now);
+        self.radio_arrive(now);
+    }
+
+    /// The blocks that reach the MFI's FIFO by machine tick `now`. Samples are heard when a block arrives or before an
+    /// event that changes them, never earlier: a device phase in a quiet window must change nothing.
+    fn radio_arrive(&mut self, now: u64) {
+        if self.radio_rx_due() <= now {
+            self.radio_settle(now);
+            self.radio_deliver(now);
         }
     }
 
-    /// The radio's due: the next block's end and the FSMs' next entry while they run, the transmit side's request, and
-    /// the network's next frame.
+    /// The receive path's due: the next block's arrival in the MFI's FIFO, at its last sample or, on a board with a
+    /// delay line, the chain's delay after it.
+    fn radio_rx_due(&self) -> u64 {
+        let end = self.mfi.rx.due();
+        match self.radio.delay.as_deref() {
+            Some(d) => d.next_due().unwrap_or(end.saturating_add(d.ticks)),
+            None => end,
+        }
+    }
+
+    /// Completes the running window's blocks whose last sample came by machine tick `upto`, through the die as it stands
+    /// (the caller runs earlier changes first), and hears nothing past them. Without a delay line none is left to
+    /// complete at a window's close or before a write: each was complete at its end.
+    fn radio_settle(&mut self, upto: u64) {
+        let r = &self.mfi.rx;
+        let n = r.blocks_due(upto);
+        if n == 0 {
+            return;
+        }
+        if self.radio.cell.is_some() {
+            let samples = r.blocks.saturating_add(n).saturating_mul(BLOCK_SAMPLES as u64);
+            let last = r.sample_at(samples.saturating_sub(1));
+            self.radio_hear_to(last);
+            return;
+        }
+        for _ in 0..n {
+            let b = self.radio.air.block::<BLOCK_SAMPLES>();
+            completed(&mut self.mfi.rx, self.radio.delay.as_deref_mut(), &b);
+        }
+    }
+
+    /// The blocks the receive chain's delay line holds that are due by machine tick `now`, into the MFI's FIFO; nothing
+    /// without a line.
+    fn radio_deliver(&mut self, now: u64) {
+        if let Some(d) = self.radio.delay.as_deref_mut() {
+            while let Some(b) = d.pop_due(now) {
+                self.mfi.rx.deliver(&b);
+            }
+        }
+    }
+
+    /// The radio's due: the next received block's and the FSMs' next entry while they run, the transmit side's request,
+    /// and the network's next frame.
     #[must_use]
     pub(crate) fn radio_due(&self) -> u64 {
         let net = self
@@ -448,7 +532,7 @@ impl Devs {
             .and_then(|c| c.bts.next_due())
             .unwrap_or(u64::MAX);
         let fsm = self.mfi.fsm.next().unwrap_or(u64::MAX);
-        self.mfi.rx.due().min(net).min(fsm).min(self.mfi.tx.due())
+        self.radio_rx_due().min(net).min(fsm).min(self.mfi.tx.due())
     }
 
     /// The device phase's transmit path at machine tick `now`, after the receive path: the MFI's TX side takes its
@@ -549,8 +633,8 @@ impl Devs {
     }
 
     /// Hears the running window's samples up to machine tick `upto` into the running block, through the die as it
-    /// stands (the caller runs earlier changes first). A completed block goes into the MFI's FIFO. Nothing with no cell
-    /// on the air or no window open.
+    /// stands (the caller runs earlier changes first). A completed block goes into the MFI's FIFO, or onto the delay
+    /// line. Nothing with no cell on the air or no window open.
     pub(crate) fn radio_hear_to(&mut self, upto: u64) {
         let Some(c) = self.radio.cell.as_deref_mut() else {
             return;
@@ -606,7 +690,7 @@ impl Devs {
             if usize::from(c.rx.n_staged) == BLOCK_SAMPLES {
                 let block: [(i16, i16); BLOCK_SAMPLES] =
                     core::array::from_fn(|k| (c.rx.staged[2 * k] as i16, c.rx.staged[2 * k + 1] as i16));
-                r.push(&block);
+                completed(r, self.radio.delay.as_deref_mut(), &block);
                 c.rx.n_staged = 0;
                 c.rx.n_blocks = c.rx.n_blocks.wrapping_add(1);
             }
@@ -617,6 +701,7 @@ impl Devs {
     /// and hears the samples before it.
     pub(crate) fn before_rf_write(&mut self, now: u64, fx: &mut Effects) {
         self.radio_catch_up(now, false, fx);
+        self.radio_settle(now);
         self.radio_hear_to(now.saturating_sub(1));
     }
 
