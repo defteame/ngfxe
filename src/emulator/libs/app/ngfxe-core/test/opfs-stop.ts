@@ -5,10 +5,10 @@
 // and after the first change within a file that is written in place: what a browser keeps when its page is closed there.
 // Over each of these a new core lists the phone as one that starts and runs it, from a memory whose parts are of one
 // moment: the phone's image, or a state kept whole (the copies the new session keeps of what it started from say which).
-// A phone with a NAND whose file is not there, as an earlier ngfxe left it when its page closed in the first Stop, starts
-// from its image, and the page says that its last session was not saved. One whose older save alone is left in the
-// journal starts from the newest, which its memory has. Each step runs as its own process (this script again,
-// `--phase`); prints one JSON line; exits 0 when it passed.
+// A phone with a NAND whose file is not there, as an earlier ngfxe left it when its page closed in the first Stop, is
+// refused in plain words, and its other memory file stays as it is. One whose older save alone is left in the journal
+// starts from the newest, which its memory has. Each step runs as its own process (this script again, `--phase`);
+// prints one JSON line; exits 0 when it passed.
 //
 //   node opfs-stop.ts --wasm DIR --image FILE [--nand FILE] [--family NAME] [--ms N] [--then DIR]
 //
@@ -53,7 +53,7 @@ interface Cut {
   stage: string;
   at: string;
   files: Record<string, string>;
-  /** No start goes on from these: the image, and the page says so. */
+  /** A part of the phone's memory is gone: its start is refused. */
   lost?: boolean;
   /** The phone's memory is as the Stop left it. */
   ends?: boolean;
@@ -225,7 +225,8 @@ async function first(dir: string): Promise<Made> {
   };
 }
 
-/** A later process over the storage of the cut `n`: what its page says of the phone, whether it runs, and from what. */
+/** A later process over the storage of the cut `n`: what its page says of the phone, whether it runs, from what, and
+ *  whether its first memory file is as it was. */
 async function again(dir: string, key: string, n: number): Promise<Record<string, unknown>> {
   const { cuts } = JSON.parse(readFileSync(join(dir, "made.json"), "utf8")) as Made;
   const c = cuts[n];
@@ -256,7 +257,10 @@ async function again(dir: string, key: string, n: number): Promise<Record<string
     return b ? sha(b) : gz ? sha(gunzipSync(gz)) : "none";
   };
   const from = newest === 0 ? "image" : `${part("nor")} ${part("nand")}`;
-  return { why: card ? card.why : "no card", opened, from, notices };
+  const nor = `ngfxe/phones/${key.slice("phone:".length)}/media/upp.nor`;
+  const [was, now] = [c.files[nor], opfsFiles((p) => p === nor).get(nor)];
+  const stays = was !== undefined && now !== undefined && sha(readFileSync(join(dir, was))) === sha(now);
+  return { why: card ? card.why : "no card", opened, from, notices, stays };
 }
 
 const phase = opt("--phase");
@@ -333,9 +337,11 @@ try {
     }),
   );
   const whole = ["image", made.first, made.last, ...made.whole];
-  const said = (s: Record<string, unknown>) =>
-    (s.notices as string[] | undefined)?.some((t) => t.includes("session lost"));
   const lost = seen.filter((s) => s.lost === true);
+  const refused = (s: Record<string, unknown>) =>
+    /^refused: .*its NAND, so it wasn't started and nothing was changed\. .*reset it to its factory state\.$/.test(
+      String(s.opened),
+    );
   result.order = made.order;
   result.first = made.first;
   result.last = made.last;
@@ -344,15 +350,15 @@ try {
   result.cuts = seen;
   result.checks = {
     // a page closed at any moment leaves a phone that starts
-    starts: seen.every((s) => s.why == null && s.opened === "running"),
+    starts: seen.every((s) => s.lost === true || (s.why == null && s.opened === "running")),
     // from a memory of one moment
     whole: seen.every((s) => whole.includes(String(s.from))),
     // the older save was in the journal's second file, the one let go last by its name alone
     turned: made.newest === "die.j0",
     // one whose older save is left alone starts from the newest all the same
     ends: seen.some((s) => s.ends === true) && seen.every((s) => s.ends !== true || s.from === made.last),
-    // one that lost its NAND says that the session was not saved, and no other does
-    said: seen.every((s) => said(s) === (s.lost === true)) && lost.every((s) => s.from === "image"),
+    // one that lost its NAND is refused, before a file of that start is made, and keeps what it has
+    refused: lost.length === (nand ? 2 : 0) && lost.every((s) => refused(s) && s.from === "image" && s.stays === true),
     // what was kept whole is what the phone starts from
     kept:
       seen.findLast((s) => s.lost !== true && s.ends !== true)?.from === made.last &&

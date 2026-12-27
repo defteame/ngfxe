@@ -15,7 +15,7 @@ use super::config::save_recent;
 use super::from_memory;
 use super::kept_images;
 use super::power::{read_kept, snapshot_start};
-use super::scan::{nand_lost, nand_of, refresh, row};
+use super::scan::{nand_of, refresh, row};
 use super::{
     FILE_MS, NO_STORE, STAGE_MS, keeper_caught_up, not_answered, now_unix, storage_silent, store_of, wait_for_keeper,
     within,
@@ -472,7 +472,7 @@ async fn forget_state(w: &Shared, store: &Store, d: &PhoneDir) -> Result<(), Str
 ///
 /// # Errors
 /// Why it stays, with nothing of it gone: the storage's words for its die.
-pub(super) async fn forget_files(w: &Shared, store: &Store, d: &PhoneDir) -> Result<(), String> {
+async fn forget_files(w: &Shared, store: &Store, d: &PhoneDir) -> Result<(), String> {
     // the die first: while it is there the phone is as it was, its journal and clock with it
     let gone = store.remove(&d.die()).await;
     if gone.is_ok() {
@@ -557,15 +557,9 @@ impl ngfxe_app_shell::journal::FolderReads for Kept<'_> {
         let Some(bytes) = read(die.clone()).await? else {
             return Ok(None);
         };
-        if let Some(nand) = read(nand_of(&die)).await? {
-            return Ok(Some((bytes, nand)));
-        }
-        let record = ngfxe_app_shell::web::phones::record_of(self.store, self.dir).await;
-        let lost = match record.filter(|r| !r.image.is_empty()) {
-            Some(r) => nand_lost(self.store, &die, &r.image).await,
-            None => false,
-        };
-        Ok((!lost).then(|| (bytes, Vec::new())))
+        // one that has none, or lost it
+        let nand = read(nand_of(&die)).await?.unwrap_or_default();
+        Ok(Some((bytes, nand)))
     }
 }
 

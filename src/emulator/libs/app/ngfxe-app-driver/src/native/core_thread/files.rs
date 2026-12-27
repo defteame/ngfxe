@@ -483,14 +483,7 @@ fn first_memory(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     let d = folders::PhoneDir::new(dir.to_path_buf());
     let record = super::phones::record_of(&d);
     if d.has_die() {
-        let board = record.as_ref().map(ngfxe_app_shell::phones::beside_image);
-        crate::kept::whole_memory(&board.unwrap_or_default(), |slot| {
-            Path::new(&ngfxe_emu_session::open::media::beside(
-                &d.die().to_string_lossy(),
-                slot,
-            ))
-            .is_file()
-        })?;
+        super::phones::whole_memory(&d, &record.unwrap_or_default())?;
         return Ok(Vec::new());
     }
     let Some(record) = record.filter(|r| !r.image.is_empty()) else {

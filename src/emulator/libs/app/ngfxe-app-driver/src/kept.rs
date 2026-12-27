@@ -123,22 +123,12 @@ pub(crate) const MEMORY_CARD_UNREAD: &str = "This phone's memory card can't be r
 pub(crate) const MEMORY_CARD_UNREAD: &str = "This phone's memory card can't be read now, so it wasn't started and nothing \
                                              was changed. Start it again in a moment.";
 
-/// What is said of a phone whose die was kept without its NAND (ngfxe 0.4.6 and before wrote them one after the other,
-/// and the page was closed in between, in the phone's first session): it starts from its image. One line in a window
-/// 390 px wide.
-#[cfg(target_arch = "wasm32")]
-pub(crate) const NAND_LOST: &str = "Last session lost. Starts as new.";
-
-/// What such a phone is refused for when its image is not here to start from.
-#[cfg(target_arch = "wasm32")]
-pub(crate) const NAND_LOST_IMAGE_TOO: &str = "This phone's last session was not saved, and the flash image it was made from \
-                                              is not here. Add the image again, then start the phone.";
-
 /// What a start takes its die from, for the media beside it that are not there ([`lay_missing`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DieFrom<'a> {
-    /// The phone's own memory: it was kept with all its media.
-    Kept,
+    /// The phone's own memory: it was kept with all its media. `image`: the flash image it was made of is here, which a
+    /// reset needs.
+    Kept { image: bool },
     /// A flash image. `without`: what it came without as the phone was made of it, which the page said
     /// (`PhoneRecord::without`); `None` where the image is started itself, its row saying what it holds.
     Image { without: Option<&'a [String]> },
@@ -159,12 +149,12 @@ pub(crate) fn lay_missing(inputs: &mut SessionInputs, from: DieFrom<'_>) -> Resu
             continue;
         }
         let told = match from {
-            DieFrom::Kept => false,
+            DieFrom::Kept { .. } => false,
             DieFrom::Image { without } => without.is_none_or(|w| w.iter().any(|w| w == name)),
             DieFrom::Snapshot => true,
         };
         if !told {
-            return Err(lost(name, from == DieFrom::Kept));
+            return Err(lost(name, from));
         }
         inputs.erased.push(slot.clone());
     }
@@ -189,11 +179,11 @@ pub(crate) fn first_medium(record: &PhoneRecord, board: &[&str], name: &str) -> 
     Ok(None)
 }
 
-/// An export of a phone whose memory is kept has each medium of its `board` ([`first_medium`]) beside its die: `there` says
-/// whether its folder does, by slot.
+/// An export or a duplicate of a phone whose memory is kept has each medium of its `board` ([`first_medium`]) beside its
+/// die: `there` says whether its folder does, by slot.
 ///
 /// # Errors
-/// In a person's words: which one is missing. An import of the rest would be a phone that never starts.
+/// In a person's words: which one is missing. The rest alone would be a phone that never starts.
 pub(crate) fn whole_memory(board: &[&str], there: impl Fn(&str) -> bool) -> Result<(), String> {
     match board.iter().find(|slot| !there(slot)) {
         Some(slot) => Err(format!(
@@ -204,20 +194,25 @@ pub(crate) fn whole_memory(board: &[&str], there: impl Fn(&str) -> bool) -> Resu
     }
 }
 
-/// What a start is refused with whose medium `name` was lost: the phone's own (`kept`), or its flash image's.
-fn lost(name: &str, kept: bool) -> String {
+/// What a start is refused with whose medium `name` was lost: the phone's own, or its flash image's. What is left of a
+/// phone's memory stays until the person chooses.
+pub(crate) fn lost(name: &str, from: DieFrom<'_>) -> String {
     let name = name.to_uppercase();
-    if kept {
-        format!(
-            "A part of this phone's memory is missing, its {name}, so it wasn't started and nothing was changed. Start it \
-             from a snapshot, or reset it to its factory state."
-        )
-    } else {
-        format!(
+    let DieFrom::Kept { image } = from else {
+        return format!(
             "A part of the flash image this phone was made from is missing, its {name}, so it wasn't started and nothing \
              was changed. Add both files of the image together, or make a new phone from it."
-        )
-    }
+        );
+    };
+    let way_on = if image {
+        "or reset it to its factory state"
+    } else {
+        "or add the flash image it was made from again and reset it to its factory state"
+    };
+    format!(
+        "A part of this phone's memory is missing, its {name}, so it wasn't started and nothing was changed. Start it from \
+         a snapshot, {way_on}."
+    )
 }
 
 /// What lies beside a kept die that a person has put something on, each made sure of before a start: its slot, whether a file's
@@ -604,7 +599,14 @@ mod tests {
             assert_eq!(i.erased, [MediaSlot("node.nand".to_owned())], "{from:?}");
         }
         for (from, way_on) in [
-            (DieFrom::Kept, "reset it to its factory state"),
+            (
+                DieFrom::Kept { image: true },
+                "a snapshot, or reset it to its factory state.",
+            ),
+            (
+                DieFrom::Kept { image: false },
+                "a snapshot, or add the flash image it was made from again and reset it",
+            ),
             (made_of(Some(&whole[..])), "Add both files of the image together"),
         ] {
             let mut i = missing("node.nand");
@@ -620,7 +622,7 @@ mod tests {
         let unread = Err(InputError::cannot_open(BlobKind::Image, "final.nand"));
         let there = [with("node.nand", Ok(vec![1])), with("node.nand", unread)];
         for mut i in there.into_iter().chain([missing("node.sim"), missing("node.mmc")]) {
-            assert_eq!(lay_missing(&mut i, DieFrom::Kept), Ok(()));
+            assert_eq!(lay_missing(&mut i, DieFrom::Kept { image: true }), Ok(()));
             assert!(i.erased.is_empty(), "{:?}", i.media);
         }
     }

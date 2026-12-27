@@ -1595,7 +1595,7 @@ fn a_phone_left_in_its_first_second_starts_again() {
 
 /// A 6230 whose page goes away at any moment of its first session starts again ([`cut_session`], the TIKU family's
 /// module), from a memory whose NOR and NAND are of one moment. One whose NAND was never written, as an earlier ngfxe
-/// could leave it, starts from its image and says that its last session was not saved; no other says so.
+/// could leave it, is refused in plain words, its NOR as it was.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_phone_starts_again_wherever_its_first_session_was_cut() {
@@ -1653,7 +1653,8 @@ fn cut_session(test: &str, build: &str, family: Option<(&str, &str)>) {
     let cuts = r["cuts"].as_array().map_or(&[][..], Vec::as_slice);
     say(&format!("{test}: {} cuts: {}", cuts.len(), r["checks"]));
     let of = |c: &serde_json::Value| format!("{} {}: {} from {}", c["stage"], c["at"], c["opened"], c["from"]);
-    let bad: Vec<String> = cuts.iter().filter(|c| c["opened"] != "running").map(of).collect();
+    let whole = cuts.iter().filter(|c| c["lost"] != true);
+    let bad: Vec<String> = whole.filter(|c| c["opened"] != "running").map(of).collect();
     assert!(
         bad.is_empty(),
         "{test}: the phone does not start again after these: {bad:#?}"
@@ -1663,8 +1664,8 @@ fn cut_session(test: &str, build: &str, family: Option<(&str, &str)>) {
         "{test}: a start from a memory of two moments: {r}"
     );
     assert_eq!(
-        r["checks"]["said"], true,
-        "{test}: a phone without its NAND does not say that its session was not saved, or another does: {r}"
+        r["checks"]["refused"], true,
+        "{test}: a phone without its NAND is not refused with its NOR as it was: {r}"
     );
     assert_eq!(r["ok"], true, "{test}: {r}");
 }

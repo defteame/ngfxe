@@ -308,7 +308,9 @@ impl Core {
         // a medium that is not there is laid erased where the phone never had it; lost, the start is refused
         let from = match (&snap, l.from_kept_die) {
             (Some(_), _) => DieFrom::Snapshot,
-            (None, true) => DieFrom::Kept,
+            (None, true) => DieFrom::Kept {
+                image: Path::new(&img.path) != dir.die(),
+            },
             (None, false) => DieFrom::Image {
                 without: without.as_deref(),
             },

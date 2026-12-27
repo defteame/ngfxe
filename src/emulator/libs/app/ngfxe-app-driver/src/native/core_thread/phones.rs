@@ -32,6 +32,20 @@ pub(super) fn record_of(dir: &PhoneDir) -> Option<PhoneRecord> {
         .and_then(|t| PhoneRecord::from_toml(&t))
 }
 
+/// Whether the folder `dir` of the phone of `record` has all of the phone's memory, or none yet.
+///
+/// # Errors
+/// What an export and a duplicate end with: the part of it that was lost (`crate::kept::whole_memory`).
+pub(super) fn whole_memory(dir: &PhoneDir, record: &PhoneRecord) -> Result<(), String> {
+    if !dir.has_die() {
+        return Ok(());
+    }
+    let die = dir.die();
+    crate::kept::whole_memory(&ops::beside_image(record), |slot| {
+        Path::new(&ngfxe_emu_session::open::media::beside(&die.to_string_lossy(), slot)).is_file()
+    })
+}
+
 /// Writes a phone folder's record.
 pub(super) fn write_record(dir: &PhoneDir, r: &PhoneRecord) -> Result<(), String> {
     write_atomic(&dir.path.join(folder::RECORD_FILE), r.to_toml().as_bytes())
@@ -298,6 +312,12 @@ impl Core {
             Err(why) => return self.failed(format!("The phone was not made from the snapshot: {why}")),
         };
         let old = record_of(&from).unwrap_or_default();
+        // all of its memory or no copy; one made from a snapshot takes none of it
+        if memory.is_none()
+            && let Err(why) = whole_memory(&from, &old)
+        {
+            return self.failed(format!("The phone was not duplicated: {why}"));
+        }
         let (name, to) = self.place(name, &ops::copy_name(&old, &from.slug()));
         // the files the web's duplicate takes (one rule, `ngfxe_app_shell::cards::duplicated`, with the starts its
         // snapshots need), each whole or not at all (an app closed mid-way leaves no truncated file); its record last

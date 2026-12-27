@@ -393,6 +393,12 @@ fn a_phone_made_from_its_nor_alone_starts_with_an_erased_nand() {
         "Export: a part of the phone's memory is missing, its NAND"
     );
     assert!(!app.zip.exists(), "no zip of a part");
+    app.send(json!({ "type": "copy_phone", "key": "phone:alone", "name": "Copy" }));
+    let why = app.next("the duplicate's end", |e| e["type"] == "failed" || e["type"] == "made");
+    assert_eq!(
+        why["message"],
+        "The phone was not duplicated: a part of the phone's memory is missing, its NAND"
+    );
     // reset, it is as it was made
     app.send(json!({ "type": "reset", "key": "phone:alone" }));
     app.next("the reset", |e| e["type"] == "library" && e["busy"] == false);
@@ -409,4 +415,12 @@ fn a_phone_made_from_its_nor_alone_starts_with_an_erased_nand() {
     lay_nand();
     app.runs(1_000_000).expect("its start with both files back");
     app.stop();
+
+    // ... and its own NAND gone after that: refused as the other was
+    std::fs::remove_file(whole.join("media/upp.nand")).unwrap();
+    let left = memory(&whole);
+    let mut app = App::new(&at, &nor);
+    app.is_for("phone:whole");
+    plainly(&app.runs(1), "reset it to its factory state");
+    assert_eq!(memory(&whole), left, "nothing was changed");
 }

@@ -24,7 +24,7 @@ use ngfxe_hostlink::frontend::inputs as host_inputs;
 use super::config::{save_recent, use_keymap};
 use super::from_memory;
 use super::media::own_card;
-use super::scan::{dir_of, nand_lost, nand_of, put_with, refresh, row, settle};
+use super::scan::{dir_of, lost_medium, nand_of, put_with, refresh, row, settle};
 use super::starts::{self, Copies};
 use super::{keeper_caught_up, now_unix, sleep_ms, store_of, zone};
 use crate::driver::{KeptSuite, Launch, Live, Phone};
@@ -592,26 +592,16 @@ pub(in crate::web) async fn power_on(
         refuse(w, vec![crate::kept::MEMORY_UNREAD.to_owned()]);
         return;
     }
-    // a die without the NAND its image has: no state of the phone's was kept, so it starts from its image, as it did
-    // before its first session
-    let half = matches!(kept, KeptDie::Die(_)) && nand_lost(&store, &die, &img_path).await;
-    let (kept, journal, newer) = if half {
-        if let Err(e) = super::files::forget_files(w, &store, &dir).await {
-            let why = plain(&die, &e);
-            refuse(
-                w,
-                vec![format!(
-                    "This phone's memory cannot be written now ({why}): try again in a moment"
-                )],
-            );
-            return;
-        }
-        // an error, as a card that can't be read is: news is not shown in a phone's window
-        notice(w, Notice::error(crate::kept::NAND_LOST));
-        (KeptDie::None, None, Vec::new())
-    } else {
-        (kept, journal, newer)
-    };
+    // a part of its memory lost: said before a file of this start is made, and what is left stays
+    if o.keep_state
+        && matches!(kept, KeptDie::Die(_))
+        && matches!(from, RestartFrom::Kept)
+        && let Some(slot) = Box::pin(lost_medium(&store, &dir)).await
+    {
+        let image = img_path != die;
+        refuse(w, vec![crate::kept::lost(slot, DieFrom::Kept { image })]);
+        return;
+    }
     let record = format!("{}/{}", dir.path, kept::FILE);
     let record = match newer.iter().find(|(p, _)| *p == record) {
         Some((_, b)) => Some(b.clone()),
@@ -768,19 +758,12 @@ pub(in crate::web) async fn power_on(
     // since the session would name files
     let from = match (&snap, from_kept_die) {
         (Some(_), _) => DieFrom::Snapshot,
-        (None, true) => DieFrom::Kept,
+        (None, true) => DieFrom::Kept { image: img_path != die },
         (None, false) => DieFrom::Image {
             without: without.as_deref(),
         },
     };
     if let Err(why) = crate::kept::lay_missing(&mut inputs, from) {
-        // the phone whose first session was cut short (`nand_lost`), its image gone too
-        let image_gone = from == DieFrom::Kept && img_path == die;
-        let why = if image_gone {
-            crate::kept::NAND_LOST_IMAGE_TOO.to_owned()
-        } else {
-            why
-        };
         w.borrow_mut().opening = None;
         refuse(w, vec![why]);
         return;

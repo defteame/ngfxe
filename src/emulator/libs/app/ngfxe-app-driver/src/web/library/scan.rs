@@ -67,11 +67,17 @@ pub(in crate::web) fn nand_of(die: &str) -> String {
     ngfxe_emu_session::open::media::beside(die, crate::kept::NAND)
 }
 
-/// Whether the kept die `die` lies there without its NAND, which the image `image` its phone was made from has beside
-/// it: a first session of ngfxe 0.4.6 or before, whose page was closed before the NAND was written. It is no memory.
-pub(in crate::web) async fn nand_lost(store: &Store, die: &str, image: &str) -> bool {
-    let [own, from] = [die, image].map(nand_of);
-    own != from && store.exists(&from).await && store.missing(&own).await == Ok(true)
+/// The medium of its board the kept memory of the phone in `dir` is without, by slot (the 6230's NAND), only by the
+/// storage's word: it was kept with all of them, and lost that one.
+pub(in crate::web) async fn lost_medium(store: &Store, dir: &PhoneDir) -> Option<&'static str> {
+    let record = record_of(store, dir).await?;
+    for slot in ngfxe_app_shell::phones::beside_image(&record) {
+        let path = ngfxe_emu_session::open::media::beside(&dir.die(), slot);
+        if store.missing(&path).await == Ok(true) {
+            return Some(slot);
+        }
+    }
+    None
 }
 
 /// Why the file `path`, which is there and was waited for, does not open: the storage's words (another tab has it

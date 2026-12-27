@@ -171,6 +171,14 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str, snapshot: Option<&st
         Ok(f) => f,
         Err(why) => return not_duplicated(w, &why),
     };
+    // all of its memory or no copy; one made from a snapshot takes none of it
+    let there = |path: &str| newer.iter().any(|(p, _)| p == path);
+    if memory.is_none()
+        && there(&from.die())
+        && let Err(why) = crate::kept::whole_memory(&ops::beside_image(&old), |slot| there(&beside(&from.die(), slot)))
+    {
+        return not_duplicated(w, &why);
+    }
     // the files a duplicate takes (both hosts' one rule, `ngfxe_app_shell::cards::duplicated`, with the starts its
     // snapshots need)
     let all: Vec<&str> = files.iter().map(String::as_str).collect();
@@ -279,7 +287,7 @@ async fn kept_files(
     let mut newer = Vec::new();
     let [die, nand] = [from.die(), library::nand_of(&from.die())];
     let Some(s) = state else {
-        // no memory of its own: a die without its NAND is none
+        // no memory of its own: a NAND without its die is none
         files.retain(|rel| ![&die, &nand].contains(&&format!("{}/{rel}", from.path)));
         return Ok((files, newer));
     };
