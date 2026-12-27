@@ -1,6 +1,6 @@
 # RH-12's boards' machine digests (ngfxe_catalogue::machine_digest; docs/formats/hash-folds.md#the-machine-digest),
 # pinned beside them: `board<TAB>16 hex digits`. Written by `cargo xtask new-product RH-12 --pin`; a row moves only with
 # a value that reaches the machine, named in its commit (`--pin --repin`).
-rh12-0660	8e60e81cb40e21ac
-rh12-0700	8e60e81cb40e21ac
-rh12-0720	faff5cb8b0d26203
+rh12-0660	4daccacd51deed4d
+rh12-0700	4daccacd51deed4d
+rh12-0720	d0b071164a2dbb7c
