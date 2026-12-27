@@ -55,6 +55,7 @@ mod clocks;
 pub mod dsp;
 mod dsp_side;
 mod irq;
+pub mod meter;
 mod ports;
 mod regs;
 mod report;

@@ -98,6 +98,17 @@ impl Rig {
         v as u16
     }
 
+    /// The MCU's write.
+    fn mcu_wr(&mut self, off: u32, v: u16) {
+        let a = Access {
+            master: MasterId(0),
+            space: AddrSpace::Data,
+            ..self.access(off, AccessKind::Write)
+        };
+        self.ctsi.write_with(&a, u32::from(v), &mut self.cx.fx, &mut ());
+        self.drain();
+    }
+
     /// The device phase at `now`, its raises applied.
     fn tick(&mut self, now: u64) {
         self.now = now;
@@ -871,4 +882,101 @@ fn an_idle_tick_changes_nothing() {
     assert_eq!(u64::from(r.rd(FTC)), 60, "a read projects FTC at its tick");
     let fired = r.run_until_pending(6, 1 << 1, (base + 200) * QB);
     assert_eq!(fired, Some((base + 100) * QB), "GPFTCITR1 fires at FTC = 100");
+}
+
+// the sleep clock's meter: the registers and the values of the modem software that uses it (`ctsi::meter`)
+const SCFMR: u32 = 0x122;
+const SCFMTR: u32 = 0x124;
+const MCUCCSR2: u32 = 0x034;
+const MCUCCCR2: u32 = 0x036;
+const METER_CLOCK: u16 = 0x0200;
+/// Source `0x410`: group 3 bit 8.
+const METER: (usize, u16) = (3, 1 << 8);
+
+/// The self-test's measurement, started at any phase of the sleep clock: the result is one period in system clocks
+/// (395 to 398 pass), the source is raised at the second edge, and the register reads 0 until then. The meter stops
+/// there: no second interrupt comes. On a sleep clock 1% fast the result is outside the window (the negative control).
+#[test]
+fn the_sleep_clock_s_meter_counts_one_period() {
+    let period = MACHINE_HZ / 32_768;
+    for (hz, pass) in [(32_768, true), (33_100, false)] {
+        for phase in [0, 1, 399, 792, 793] {
+            let mut r = Rig::with(hz, true);
+            r.run_to(10 * period + phase);
+            r.mcu_wr(SCFMTR, 2);
+            r.mcu_wr(MCUCCSR2, METER_CLOCK);
+            assert_eq!(r.rd(SCFMR), 0, "it runs");
+            let from = r.now;
+            let at = r
+                .run_until_pending(METER.0, METER.1, from + 10 * period)
+                .expect("the meter's interrupt");
+            assert!(
+                at - from > period - 8 && at - from <= 2 * period + 2,
+                "{} ticks",
+                at - from
+            );
+            let n = r.rd(SCFMR);
+            assert_eq!((395..=398).contains(&n), pass, "{hz} Hz, phase {phase}: {n}");
+            // the handler's acknowledgement and its stop
+            r.mcu_wr(
+                dsp::ROWS
+                    .iter()
+                    .find(|x| x.name == "CTSIIIDR4")
+                    .map(|x| u32::from(x.off))
+                    .unwrap(),
+                METER.1,
+            );
+            r.mcu_wr(MCUCCCR2, METER_CLOCK);
+            assert_eq!(r.run_until_pending(METER.0, METER.1, at + 10 * period), None);
+            assert_eq!(r.rd(SCFMR), n, "the result stays");
+        }
+    }
+}
+
+/// The meter runs by its clock and its count alone: the other bits of the register other builds write start nothing, a
+/// count without the clock nothing, the clock without a count nothing, and the clock turned off stops a measurement.
+#[test]
+fn the_sleep_clock_s_meter_stops_with_its_clock() {
+    let writes: [&[(u32, u16)]; 4] = [
+        &[(SCFMTR, 2), (MCUCCSR2, 0x1100)],
+        &[(SCFMTR, 2)],
+        &[(MCUCCSR2, METER_CLOCK)],
+        &[(SCFMTR, 2), (MCUCCSR2, METER_CLOCK), (MCUCCCR2, METER_CLOCK)],
+    ];
+    for w in writes {
+        let mut r = Rig::new();
+        r.run_to(5_000);
+        for &(off, v) in w {
+            r.mcu_wr(off, v);
+        }
+        assert_eq!(r.run_until_pending(METER.0, METER.1, 200_000), None, "{w:x?}");
+        assert_eq!(r.rd(SCFMR), 0, "{w:x?}");
+    }
+}
+
+/// A measurement saved while it runs ends as the uninterrupted one, and the phases predicted quiet stop before its end.
+#[test]
+fn the_sleep_clock_s_meter_is_saved_and_never_skipped() {
+    let mut a = Rig::new();
+    a.init_frame(1_000);
+    a.mcu_wr(SCFMTR, 2);
+    a.mcu_wr(MCUCCSR2, METER_CLOCK);
+    let upp = save(ctsi::SECTION.name, &mut a.ctsi).unwrap();
+    let half = save(dsp::SECTION.name, a.ctsi.dsp_half_mut().unwrap()).unwrap();
+    let mut b = Rig::new();
+    load(ctsi::SECTION.name, &mut b.ctsi, &upp).unwrap();
+    load(dsp::SECTION.name, b.ctsi.dsp_half_mut().unwrap(), &half).unwrap();
+    b.now = a.now;
+    let mut dues = [0u64; 64];
+    let (n, next) = a.ctsi.quiet_ticks(a.ctsi.tick_due(), u64::MAX, 0, u64::MAX, &mut dues);
+    let (x, y) = (
+        a.run_until_pending(METER.0, METER.1, 100_000).unwrap(),
+        b.run_until_pending(METER.0, METER.1, 100_000).unwrap(),
+    );
+    assert_eq!((x, a.rd(SCFMR)), (y, b.rd(SCFMR)));
+    assert!(
+        dues[..n].iter().all(|&t| t < x) && next <= x,
+        "{:?} {next} {x}",
+        &dues[..n]
+    );
 }

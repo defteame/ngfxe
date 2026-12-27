@@ -193,7 +193,9 @@ impl Ctsi {
             fx.raise(NetId(IRQ_MCU_TIMER as u16));
         }
         if self.lle.is_some() {
-            self.scc_advance_lle(self.edges_done.wrapping_sub(p.edges), p.edges, fx, ports);
+            let done = self.edges_done.wrapping_sub(p.edges);
+            self.meter_advance(done, p.edges, fx);
+            self.scc_advance_lle(done, p.edges, fx, ports);
             self.tdma_sync(now, fx);
         } else {
             self.scc_advance(p.edges, fx, ports);
@@ -293,11 +295,12 @@ impl Ctsi {
         due
     }
 
-    /// The next tick at which a tick acts, for a node that skips the ticks between (the TIKU node; the UPP's ticks every
-    /// input edge, [`Ctsi::tick_due`]): the input edge at which the MCU timer matches (`project`'s count) or the sleep
-    /// clock arrives at RET or loads, the call timer's period while it runs, the timing engine's next event (LLE mode).
-    /// A tick before it only takes input edges, which raise nothing another model or a processor sees at once; such a
-    /// node takes them as their own ticks would have ([`Ctsi::settle`]) before each tick and each save.
+    /// The next tick at which a tick acts, for a node that skips the ticks between (the TIKU node; the UPP's ticks
+    /// every input edge, [`Ctsi::tick_due`]): the input edge at which the MCU timer matches (`project`'s count) or the
+    /// sleep clock arrives at RET or loads, the call timer's period while it runs, the timing engine's next event and
+    /// the sleep clock meter's end (LLE mode). A tick before it only takes input edges, which raise nothing another
+    /// model or a processor sees at once; such a node takes them as their own ticks would have ([`Ctsi::settle`])
+    /// before each tick and each save.
     #[must_use]
     pub fn acting_due(&self) -> u64 {
         // the edges, counted from the last taken, to the timer's next match: its first increment after MTPCR + 1, each
@@ -317,7 +320,8 @@ impl Ctsi {
                 d => (u64::from(d), u64::MAX),
             },
         };
-        let mut due = self.edge_at(self.edges_done.saturating_add(r_match.min(to_arrival).min(to_load)));
+        let acts = r_match.min(to_arrival).min(to_load).min(self.meter_left());
+        let mut due = self.edge_at(self.edges_done.saturating_add(acts));
         if self.ct_running {
             due = due.min(self.ct_next);
         }
@@ -439,8 +443,9 @@ impl Ctsi {
         };
         // the sleep clock's next arrival or load
         let (to_arrival, to_load) = self.scc_distances(&h.tdma);
-        // the first tick at which the timer or the sleep clock acts, or the call timer's period
-        let mut acts = self.edge_at(self.edges_done.saturating_add(r_match.min(to_arrival).min(to_load)));
+        // the first tick at which the timer, the sleep clock or its meter acts, or the call timer's period
+        let edges = r_match.min(to_arrival).min(to_load).min(self.meter_left());
+        let mut acts = self.edge_at(self.edges_done.saturating_add(edges));
         if self.ct_running {
             acts = acts.min(self.ct_next);
         }

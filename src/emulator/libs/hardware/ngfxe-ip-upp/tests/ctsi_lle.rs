@@ -184,7 +184,7 @@ fn the_hle_table_is_the_recorded_one_and_both_tables_are_pinned() {
     assert_eq!(table_digest(&ctsi::REGS), 0x46B3_58F2_FA48_B705, "HLE mode's table");
     assert_eq!(
         table_digest(&dsp::REGS_LLE),
-        0x21BB_67A4_AE78_5C21,
+        0x98B4_15EA_20E9_864E,
         "LLE mode's table (the timing engine's rows L2 with its handlers)"
     );
     let mut f = Fab::new(false);

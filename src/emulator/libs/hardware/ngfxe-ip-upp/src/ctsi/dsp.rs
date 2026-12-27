@@ -214,9 +214,9 @@ const EV_DMAR: &str = "name [C]; DMA-request routing [D]; a latch [S]; reset [S]
 const EV_MCU_V3: &str = "name [C]; the MCU writes it [C]; a latch [S]; reset [S] (the list's)";
 const EV_UNKNOWN: &str = "name [C]; neither master's census names it: a latch [S], whose it is [U]; reset [S] (the \
                           list's)";
-const EV_METER: &str = "name [C]; a sleep-clock frequency meter by its name [S]; no reached code of the six builds \
-                        reads or writes it, the DSP measuring the sleep clock with the timing captures instead \
-                        (ctsi::tdma) [C]: its result reads the reset value";
+const EV_METER: &str = "name [C]; the sleep clock's meter (ctsi::meter): a two-node phone's modem measures one period \
+                        with it in its power-up self-test [C:fw]; no other build read writes it, the DSP measuring the \
+                        sleep clock with the timing captures instead (ctsi::tdma) [C]";
 
 const fn r(off: u16, name: &'static str, owner: Owner, rule: Rule, reset: Option<u16>, ev: &'static str) -> Row {
     Row {
@@ -514,7 +514,11 @@ impl DspHalf {
             }
         };
         match row.rule {
-            Rule::Latch { .. } | Rule::ReadOnly => self.latch.get((off >> 1) as usize).map(|&v| u32::from(v)),
+            Rule::Latch { .. } => self.latch.get((off >> 1) as usize).map(|&v| u32::from(v)),
+            Rule::ReadOnly => self
+                .latch
+                .get((off >> 1) as usize)
+                .map(|&v| u32::from(super::meter::result(v))),
             Rule::Counter => Some(u32::from(if off == tdma::FC { self.tdma.fc } else { self.tdma.ftc })),
             Rule::Capture => self
                 .tdma
@@ -844,8 +848,8 @@ regs! {
         0x002E CTSISFSCR         L1 off          rw(Ctsi::sfs_rd, Ctsi::sfs_clr);
         0x0030 CTSIMCUCCSR1      L1 off          rw(Ctsi::cc1_rd, Ctsi::cc1_set);
         0x0032 CTSIMCUCCCR1      L1 off          rw(Ctsi::cc1_rd, Ctsi::cc1_clr);
-        0x0034 CTSIMCUCCSR2      L0 off          rw(Ctsi::cc2_rd, Ctsi::cc2_set);
-        0x0036 CTSIMCUCCCR2      L0 off          rw(Ctsi::cc2_rd, Ctsi::cc2_clr);
+        0x0034 CTSIMCUCCSR2      L0 off          rw(Ctsi::cc2_rd, Ctsi::cc2_set_lle);
+        0x0036 CTSIMCUCCCR2      L0 off          rw(Ctsi::cc2_rd, Ctsi::cc2_clr_lle);
         0x0038 CTSISCCHR         L3 off          r(Ctsi::scchr_rd);
         0x003A CTSISCCLR         L3 off          r(Ctsi::scclr_rd);
         0x003C CTSIDSPDMAIRSR1   L0 off          rw(Ctsi::lat_rd, Ctsi::lat_wr);
@@ -963,8 +967,8 @@ regs! {
         0x011C CTSITASTR         L2 off          rw(Ctsi::tdma_rd, Ctsi::tdma_wr);
         0x011E CTSIFC2ITR        L2 off          rw(Ctsi::tdma_rd, Ctsi::tdma_wr);
         0x0120 CTSIFMCFR         L0 off          rw(Ctsi::lat_rd, Ctsi::lat_wr);
-        0x0122 CTSISCFMR         L0 off          r(Ctsi::lat_rd);
-        0x0124 CTSISCFMTR        L0 off          rw(Ctsi::lat_rd, Ctsi::lat_wr);
+        0x0122 CTSISCFMR         L2 off          r(Ctsi::scfmr_rd);
+        0x0124 CTSISCFMTR        L1 off          rw(Ctsi::lat_rd, Ctsi::lat_wr);
     }
 }
 

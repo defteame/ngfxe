@@ -75,8 +75,8 @@
 //!   338 frames back in dedicated mode, and the phone lost its channel\].
 //!
 //! Limits: the system clock does not stop in a deep sleep, so the engine, like the call timer, keeps counting (its
-//! known-limitations row, `ngfxe-ip-upp::ctsi`). SCFMR/SCFMTR are not modelled: no reached code of the six builds reads
-//! or writes them \[C\]; the DSP measures the sleep clock with the captures above (the `F2/03 → F2/04` exchange).
+//! known-limitations row, `ngfxe-ip-upp::ctsi`). The DSP measures the sleep clock with the captures above (the
+//! `F2/03 → F2/04` exchange), not with the meter of [`super::meter`].
 
 use ngfxe_emu_core::{Access, Effects};
 use ngfxe_emu_state::Visit;
