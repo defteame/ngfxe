@@ -551,6 +551,20 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       set({ route: "home", sheet: null, ask: null, flow: { ...get().flow, configuring: false }, lastImport: null });
     },
 
+    startOver() {
+      set({
+        dialog: null,
+        palette: false,
+        filesOpen: null,
+        exportOpen: null,
+        instanceOpen: null,
+        cardOpen: null,
+        cardAsk: null,
+        cardMissing: null,
+      });
+      get().goHome();
+    },
+
     openModel(product) {
       const f = get().flow;
       // the same model's page again keeps its answers (the revision; the files offered for a build go as the page is

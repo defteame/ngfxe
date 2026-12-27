@@ -48,6 +48,8 @@ import { phoneName } from "../store/phones";
 import { useDrop } from "./useDrop";
 import { browserCounts, watchCounts } from "../store/counts";
 import { countsUrl } from "../model/counts/counts";
+import { PageBoundary } from "./PageBoundary";
+import { PageFailure } from "./PageFailure";
 import { StartFailure } from "./StartFailure";
 import { Starting } from "./Starting";
 
@@ -93,8 +95,12 @@ const InstanceDialog = chunk(loadInstanceDialog);
 const MemoryCardDialog = chunk(loadMemoryCardDialog);
 const CardAsks = chunk(loadCardAsks);
 
+/** What stands in the place of a part of the page that failed as it was drawn. */
+const failed = (again: () => void) => <PageFailure again={again} />;
+
 /** The page in its appearance: the theme's provider over the store's mode and hue (the commands, the palette and the
- *  menus read and set them there), with density and theme kept per device. */
+ *  menus read and set them there), with density and theme kept per device. A failure of the page as it is drawn that its
+ *  view's own boundary does not hold ends here, never in an empty page. */
 export function App() {
   const store = useAppStore();
   const mode = useApp((s) => s.mode);
@@ -111,7 +117,9 @@ export function App() {
       }}
     >
       <ShellProvider host={inDesktop() ? "desktop" : "web"}>
-        <AppBody />
+        <PageBoundary instead={failed}>
+          <AppBody />
+        </PageBoundary>
       </ShellProvider>
     </ThemeProvider>
   );
@@ -243,26 +251,28 @@ function AppBody() {
     );
   return (
     <TooltipProvider>
-      {running ? (
-        <PhoneScreen />
-      ) : trying ? (
-        <TryIt />
-      ) : (
-        <>
-          {editing !== null ? (
-            <Suspense fallback={<EditorOnItsWay />}>
-              <SkinEditor key={editing} />
-            </Suspense>
-          ) : route === "model" ? (
-            <ModelPage />
-          ) : route === "skins" ? (
-            <Skins />
-          ) : (
-            <Home />
-          )}
-          <KeymapEditor />
-        </>
-      )}
+      <PageBoundary key={running ? "phone" : trying ? "try" : route} instead={failed}>
+        {running ? (
+          <PhoneScreen />
+        ) : trying ? (
+          <TryIt />
+        ) : (
+          <>
+            {editing !== null ? (
+              <Suspense fallback={<EditorOnItsWay />}>
+                <SkinEditor key={editing} />
+              </Suspense>
+            ) : route === "model" ? (
+              <ModelPage />
+            ) : route === "skins" ? (
+              <Skins />
+            ) : (
+              <Home />
+            )}
+            <KeymapEditor />
+          </>
+        )}
+      </PageBoundary>
       <CommandPalette />
       {creditsOpen ? (
         <Suspense fallback={null}>

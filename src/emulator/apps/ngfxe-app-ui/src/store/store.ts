@@ -835,6 +835,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       selected: null,
       draft: defaultOptions(),
       message: null,
+      errorSaid: false,
       report: null,
       lastImport: null,
       phone: null,
@@ -1648,7 +1649,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       },
 
       say(text, error = false) {
-        set({ message: { text, error } });
+        set({ message: { text, error }, ...(error ? { errorSaid: true } : {}) });
       },
 
       copyText(text, what) {
@@ -1668,6 +1669,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       },
       showNotice(n) {
         diag.notices.push({ at: diagNow(), text: n.text, error: n.error });
+        if (n.error) set({ errorSaid: true });
         // Stop's snapshot failing: its dialog says so, once
         if (n.error && get().stopSaving) return;
         // a phone or an image not deleted, or a phone not reset: what waits for the core says why, once, in its name

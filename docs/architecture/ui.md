@@ -764,6 +764,10 @@ region, so what comes is read out.
 
 On a phone turned on its side the page leads with its content: a tighter column and a compact head.
 
+A view that fails as it is drawn leaves a card in its place, never an empty page (`app/PageBoundary.tsx`,
+`PageFailure.tsx`). The card leads Home or loads the page again. A running phone goes on behind it: the card shows the
+phone again, or stops it as Stop does.
+
 ## The rules
 
 The rules are held by `@ngfxe/ui-kit/lint/kit-rules` (a UI's `npm run static`) and the end-to-end audits:

@@ -392,6 +392,8 @@ export interface PhonesSlice {
 
   /** Home. */
   goHome(): void;
+  /** Home with nothing open over it: no dialog, no files' window, no palette. */
+  startOver(): void;
   /** A model's page (the revision a build is for: its first that runs). */
   openModel(product: string): void;
   /** A firmware image's *Start* (`image`): the new phone's dialog over the page. */
@@ -1097,6 +1099,9 @@ export interface AppState
   /** The options shown for the selected phone or image (what Power on uses). */
   draft: PhoneOptions;
   message: Message | null;
+  /** An error was said since the page was loaded, a save refused among them: what would say that all is kept as it was
+   *  asks this first (`../app/PageFailure.tsx`). */
+  errorSaid: boolean;
   /** The last import's report; null before any. */
   report: ImportReport | null;
   /** The last import of images, for the page that asked: the images it brought or changed (their keys: its model's
