@@ -101,6 +101,11 @@ pub fn broken_off(pc: &mut Box<Service>, ups: &[(LinkId, Update)]) {
         Update::Service { service, .. } => Some(service.0.clone()),
         _ => None,
     });
+    stopped(pc, had);
+}
+
+/// The same, `had` the last the job told of what the PC has.
+pub fn stopped(pc: &mut Box<Service>, had: Option<Box<Service>>) {
     if let Some(had) = had {
         *pc = had;
     }

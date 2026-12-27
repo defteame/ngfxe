@@ -17,6 +17,7 @@ use ngfxe_hostlink::frontend::guest_of;
 use ngfxe_pc::bluetooth::{Event, Station};
 use ngfxe_pc::irda::lap::SNRM;
 use ngfxe_pc::job::JobError;
+use ngfxe_pc::sync::Standing;
 use ngfxe_pc::{Arrival, Job, JobId, Outcome, Pc, Transport, Update};
 
 /// The virtual PC as the flow asks it.
@@ -43,6 +44,8 @@ pub struct Computer {
     on: Transport,
     /// How each job ended.
     pub ended: Vec<Result<Outcome, JobError>>,
+    /// What a synchronisation has so far ([`Update::Service`]), since the last job was given.
+    pub stood: Option<Standing>,
     /// The files the phone sent by itself, and those that broke off.
     pub came: Vec<Arrival>,
     /// What the flow and the jobs said, in order.
@@ -91,6 +94,7 @@ impl Computer {
             flow: Flow::with(caps, opts),
             on,
             ended: Vec::new(),
+            stood: None,
             came: Vec::new(),
             said: Vec::new(),
             calls: Vec::new(),
@@ -143,7 +147,15 @@ impl Computer {
     /// The job is another link's.
     pub fn job(&mut self, job: Job) {
         let what = job.what();
+        self.stood = None;
         assert!(self.pc.push(job).is_ok(), "no link for {what}");
+    }
+
+    /// Stops the job that runs, as *Cancel* does.
+    pub fn stop(&mut self) {
+        if let Some(id) = self.pc.running() {
+            self.pc.stop(id, CANCELLED);
+        }
     }
 
     /// The headset beside it: its button.
@@ -181,6 +193,7 @@ impl Computer {
             match u {
                 Update::Note { text, .. } => self.said.push(text),
                 Update::Finished { result, .. } => self.ended.push(result),
+                Update::Service { service, .. } => self.stood = Some(service),
                 Update::Headset(e) => self.calls.push(e),
                 Update::Arrival(a) => {
                     self.said.push(a.to_string());
