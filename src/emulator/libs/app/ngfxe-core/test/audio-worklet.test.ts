@@ -12,7 +12,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CAPACITY, IN_RATE, TARGET } from "../src/audio-ring.ts";
-import { WORKLET_CARRY, WORKLET_COUNTER, WORKLET_REPORT } from "../src/generated/protocol.ts";
+import { GAP_KINDS, WORKLET_CARRY, WORKLET_COUNTER, WORKLET_REPORT } from "../src/generated/protocol.ts";
 import { AHEAD, PAGE_PORT } from "../src/motor.ts";
 
 const RATE = 48_000;
@@ -806,13 +806,74 @@ describe("an adaptive queue", () => {
   });
 });
 
+describe("a soft place in a sound that goes on", () => {
+  // what is played after three loud seconds and before a key cuts the queue, then, seconds of loud sound later, before
+  // three loud seconds more, 24 ms a letter (`L` loud, `s` soft, `1` the softest there is, `0` silence, `x` silence with
+  // a stray sample, `d` 120 ms in which nothing comes), and how many sounds wait for their queue after the key: the rows
+  // of the desktop's output's test and of the driver's model's (`native::audio`, `driver::census`)
+  const ROWS: [string, number, string, number][] = [
+    // a soft place plays on, however soft
+    ["", 1, "ssssssssssssssss", 0],
+    ["", 1, "1111111111111111", 0],
+    // a silence is one, a stray sample in it or not, before a loud sound and before a soft beginning
+    ["", 1, "0000000000000000", 1],
+    ["", 1, "0000000x00000000", 1],
+    ["", 1, "0000000000000000ssssssssssssssss", 1],
+    // two run drys are a hiccup; three, or a held cushion short, and the machine fell behind: a soft place buys one
+    ["", 1, "LLLLdLLLLdLLLLssssssssssssssss", 0],
+    ["", 1, "LLLLdLLLLdLLLLdLLLLssssssssssssssss", 1],
+    ["dL", 1, "ssssssssssssssss", 1],
+    // the sound after a later silence queues, but not where the machine had kept up: in step from the soft place on
+    ["", 1, "ssssssssssssssssLLLL0000000000000000", 1],
+    ["", 11, "ssssssssssssssssLLLL0000000000000000", 0],
+  ];
+  const LEVEL: Record<string, number> = { L: 1000, s: 100, "1": 1 };
+
+  for (const [before, seconds, between, waits] of ROWS) {
+    it(`${between}${before && " after a stretch short of sound"}, ${seconds} s after a key: ${waits} wait(s)`, () => {
+      const { p, render } = sink(1.5);
+      let nothing = 0;
+      const watched = (n: number) => {
+        for (let k = 0; k < n; k++) nothing = render().out.every((v) => v === 0) ? nothing + 1 : 0;
+      };
+      const play = (script: string) => {
+        for (const c of script) {
+          if (c === "d") {
+            watched(45);
+            continue;
+          }
+          for (let at = 0; at < 384; at += 128) {
+            const buf = new ArrayBuffer(16 + 2 * 128);
+            const s = new Int16Array(buf, 16);
+            for (let i = 0; i < s.length; i++) {
+              if (c === "x" && at + i === 200) s[i] = 65;
+              else s[i] = (LEVEL[c] ?? 0) * (i % 2 === 0 ? 1 : -1);
+            }
+            send(p, buf);
+            watched(3);
+          }
+        }
+      };
+      play("0".repeat(16) + "L".repeat(126) + before);
+      send(p, "key");
+      p.port.posted.length = 0;
+      play("L".repeat(42 * seconds) + between + "L".repeat(126));
+      const gaps = (p.port.posted as Float64Array[]).filter((m) => m[0] === WORKLET_REPORT.gaps);
+      const kinds = gaps.flatMap((m) => [...m].slice(1).filter((_, i) => i % 3 === 2));
+      expect(kinds.filter((k) => k === GAP_KINDS.queue_wait)).toHaveLength(waits);
+      expect(nothing, "it plays again").toBe(0);
+    });
+  }
+});
+
 describe("an output put in place of another", () => {
   /** Where the ring it goes on from stands, as the core says it, then the sound still to play. */
-  const carry = (p: Processor, queued: number, goal: number, sinceLoud = 0, calm = false) => {
+  const carry = (p: Processor, queued: number, goal: number, sinceLoud = 0, calm = false, rested = sinceLoud > 0) => {
     const v = new Float64Array(Object.keys(WORKLET_CARRY).length);
     v[WORKLET_CARRY.goal] = goal;
     v[WORKLET_CARRY.since_loud] = sinceLoud;
     v[WORKLET_CARRY.calm] = calm ? 1 : 0;
+    v[WORKLET_CARRY.rested] = rested ? 1 : 0;
     send(p, v);
     pcm(p, queued, sinceLoud > 0 ? 0 : 8000);
   };
@@ -861,6 +922,18 @@ describe("an output put in place of another", () => {
       expect(behind(p, render)).toBeLessThan(3 * TARGET * 1.2);
     });
   }
+
+  it("goes on over a soft place the change fell in", () => {
+    for (const rested of [false, true]) {
+      const { p, render } = sink(1.5);
+      carry(p, TARGET, TARGET, 6000, false, rested);
+      const at = now();
+      const s = seen();
+      live(p, render, 2 * IN_RATE, 8000, s);
+      if (rested) expect(s.sound - at).toBeGreaterThan(1.4 * RATE);
+      else expect(s.sound - at).toBeLessThan(3 * TARGET * 1.2);
+    }
+  });
 
   it("goes on filling a queue begun, no shorter than it was chosen", () => {
     const { p, render } = sink(1.5);

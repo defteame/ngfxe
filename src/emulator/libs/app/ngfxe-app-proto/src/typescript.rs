@@ -219,16 +219,18 @@ pub fn protocol_ts() -> String {
         use crate::protocol::sound_ring::{self, carry, report};
         out.push_str(&format!(
             "\n/** The sound's ring before the speakers, every host's rules (`protocol::sound_ring`): its input's rate \
-             (Hz), the fill it aims at (ms), a sample under `quiet` (of 32,768) is silence, the silence before a loud \
+             (Hz), the fill it aims at (ms), a sample of `quiet` (of 32,768) and more is loud, one under it no silence \
+             once `soft` of them were other than 0 (16 kHz samples), the silence before a loud \
              sample that makes it an onset (16 kHz samples), no onset this long after a key (ms), what a key leaves \
              queued of a held cushion (ms), the cushion an adaptive queue arms (ms), and the queue's \
              cushion let go once the machine kept up this long (ms), past this much of a silence (16 kHz samples), \
-             the fill within these percents of a held cushion's goal while it keeps up. */\nexport const SOUND_RING \
-             = {} as const;\n",
+             the fill within these percents of a held cushion's goal while it keeps up; so many run drys in that long \
+             and it fell behind. */\nexport const SOUND_RING = {} as const;\n",
             object(&[
                 ("rate", u64::from(sound_ring::RATE)),
                 ("target_ms", u64::from(sound_ring::TARGET_MS)),
                 ("quiet", u64::from(sound_ring::QUIET)),
+                ("soft", u64::from(sound_ring::SOFT)),
                 ("onset_quiet", sound_ring::ONSET_QUIET),
                 ("key_holdoff_ms", sound_ring::KEY_HOLDOFF_US / 1_000),
                 ("key_floor_ms", u64::from(sound_ring::KEY_FLOOR_MS)),
@@ -237,6 +239,7 @@ pub fn protocol_ts() -> String {
                 ("drain_silence", sound_ring::DRAIN_SILENCE),
                 ("steady_low_pct", u64::from(sound_ring::STEADY_BAND_PCT.0)),
                 ("steady_high_pct", u64::from(sound_ring::STEADY_BAND_PCT.1)),
+                ("behind_dries", sound_ring::BEHIND_DRIES as u64),
             ])
         ));
         let queues: Vec<String> = sound_ring::QUEUES_MS.iter().map(u32::to_string).collect();
@@ -269,6 +272,7 @@ pub fn protocol_ts() -> String {
                 ("since_loud", carry::SINCE_LOUD as u64),
                 ("calm", carry::CALM as u64),
                 ("adaptive", carry::ADAPTIVE as u64),
+                ("rested", carry::RESTED as u64),
             ])
         ));
     }
@@ -1144,7 +1148,9 @@ mod tests {
             "export const SOUND_RING = {",
             "  target_ms: 50,",
             "  quiet: 256,",
+            "  soft: 320,",
             "  onset_quiet: 4800,",
+            "  behind_dries: 3,",
             "  key_holdoff_ms: 300,",
             "  key_floor_ms: 50,",
             "  adaptive_armed_ms: 1500,",

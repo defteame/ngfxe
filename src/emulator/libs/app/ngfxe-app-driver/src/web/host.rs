@@ -205,6 +205,7 @@ impl Services {
         v[carry::SINCE_LOUD] = c.since_loud as f64;
         v[carry::CALM] = f64::from(u8::from(c.calm));
         v[carry::ADAPTIVE] = f64::from(u8::from(c.adaptive));
+        v[carry::RESTED] = f64::from(u8::from(c.rested));
         let _ = port.post_message(&Float64Array::from(v.as_slice()));
         let (first, samples, side) = self.posted.last(c.queued);
         self.post_sound(first, &samples, &side);

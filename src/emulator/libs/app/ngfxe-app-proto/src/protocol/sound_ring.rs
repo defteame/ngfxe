@@ -16,9 +16,12 @@ pub const RATE: u32 = 16_000;
 /// The fill the ring aims at, milliseconds of 16 kHz sound (measured `[C]`: a 30 ms target left 0.1 ms of margin under
 /// load; `native::resample`).
 pub const TARGET_MS: u32 = 50;
-/// A sample under this is silence for the queue's onsets (of 32,768: -42 dBFS), so a stray low sample in a call's setup
-/// does not hold off the onset after it.
+/// A sample this high is loud (of 32,768: -42 dBFS); one under it is silence for the queue's onsets, so a stray low
+/// sample in a call's setup does not hold off the onset after it, but for [`SOFT`].
 pub const QUIET: u16 = 256;
+/// A sample under [`QUIET`] is no silence either once this many have been other than 0, those that were 0 taken off,
+/// 16 kHz samples (20 ms): music at a low volume, a call's hum ([`Hearing`]).
+pub const SOFT: u32 = 320;
 /// The silence before a loud sample that makes it an onset, 16 kHz samples (300 ms).
 pub const ONSET_QUIET: u64 = 4_800;
 /// No onset this long after a key on the wall clock, in microseconds.
@@ -41,6 +44,8 @@ pub const KEY_FLOOR_MS: u32 = TARGET_MS;
 pub const DRAIN_CALM_US: u64 = 10_000_000;
 /// The fill a held cushion keeps while the machine keeps up, percent of the goal: lower and higher, unsteady.
 pub const STEADY_BAND_PCT: (u32, u32) = (75, 125);
+/// The machine fell behind lately if it ran dry this often within [`DRAIN_CALM_US`] ([`Behind`]).
+pub const BEHIND_DRIES: usize = 3;
 /// The silence kept whole before the cushion's drain starts, 16 kHz samples (1 s): a rest shorter than this, inside a
 /// tune or between words, keeps its length.
 pub const DRAIN_SILENCE: u64 = 16_000;
@@ -53,6 +58,90 @@ pub const ADAPTIVE_ARMED_MS: u32 = 1_500;
 /// The queue lengths offered, milliseconds: off, then four lengths. One launcher setting (the desktop's `audio.toml`,
 /// the browser's storage); the ring's room is sized for the longest.
 pub const QUEUES_MS: [u32; 5] = [0, 400, 800, 1_500, 2_000];
+
+/// Tells a silence from a soft place in a sound that goes on, sample by sample as they come: only a silence makes the
+/// loud sample after it an onset, unless the machine fell behind lately ([`Behind`]). The worklet's `hears` is its twin.
+#[derive(Copy, Clone, Debug)]
+pub struct Hearing {
+    /// The samples other than 0, less those that were 0, from 0 to twice [`SOFT`].
+    soft: u32,
+    /// The samples since the last one that was no silence.
+    silent: u64,
+    /// A silence of [`ONSET_QUIET`] came since the last loud sample.
+    rested: bool,
+}
+
+impl Default for Hearing {
+    fn default() -> Self {
+        Hearing {
+            soft: 0,
+            silent: 0,
+            rested: true,
+        }
+    }
+}
+
+impl Hearing {
+    /// The next sample came in, `level` its magnitude (of two channels the larger).
+    pub fn sample(&mut self, level: u16) {
+        self.soft = if level == 0 {
+            self.soft.saturating_sub(1)
+        } else {
+            (self.soft + 1).min(2 * SOFT)
+        };
+        if level >= QUIET || (level != 0 && self.soft >= SOFT) {
+            self.silent = 0;
+        } else {
+            self.silent += 1;
+            self.rested |= self.silent >= ONSET_QUIET;
+        }
+    }
+
+    /// That sample was loud: whether a silence came since the last loud one.
+    pub fn loud(&mut self) -> bool {
+        std::mem::replace(&mut self.rested, false)
+    }
+
+    /// Whether a silence came since the last loud sample.
+    #[must_use]
+    pub fn rested(&self) -> bool {
+        self.rested
+    }
+}
+
+/// Whether the machine fell behind lately: [`BEHIND_DRIES`] run drys within [`DRAIN_CALM_US`], or a held cushion so short
+/// that it would have run dry at the target. A soft place then counts as a silence, for its wait buys a cushion that
+/// saves more run drys. Microseconds, by any one clock.
+#[derive(Copy, Clone, Debug, Default)]
+pub struct Behind {
+    /// The last run drys, the oldest first.
+    dries: [Option<u64>; BEHIND_DRIES],
+}
+
+impl Behind {
+    /// The ring ran dry.
+    pub fn ran_dry(&mut self, at: u64) {
+        self.dries.rotate_left(1);
+        self.dries[BEHIND_DRIES - 1] = Some(at);
+    }
+
+    /// A held cushion was short of its goal by more than the target.
+    pub fn short(&mut self, at: u64) {
+        self.dries = [Some(at); BEHIND_DRIES];
+    }
+
+    /// Since when it counts as behind.
+    #[must_use]
+    pub fn since(&self) -> Option<u64> {
+        self.dries[0]
+    }
+
+    /// Whether it fell behind in the time before `now`.
+    #[must_use]
+    pub fn lately(since: Option<u64>, now: u64) -> bool {
+        since.is_some_and(|at| now.saturating_sub(at) < DRAIN_CALM_US)
+    }
+}
 
 pub mod report {
     //! The audio worklet's reports on its port, a `Float64Array` each, told apart by the first number: its counters
@@ -102,6 +191,8 @@ pub mod carry {
     pub const CALM: usize = 2;
     /// 1: the queue is adaptive.
     pub const ADAPTIVE: usize = 3;
+    /// 1: a silence came since the last loud sample.
+    pub const RESTED: usize = 4;
     /// The numbers in all.
-    pub const LEN: usize = 4;
+    pub const LEN: usize = 5;
 }

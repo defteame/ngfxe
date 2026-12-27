@@ -45,6 +45,11 @@
 // next brings the sound still to play, so the sound is heard at once, with the cushion it had and no further behind the
 // picture. Where the machine hasn't kept up the core says nothing: the sound queues as after a silence.
 //
+// A soft place in a sound that goes on (music at a low volume, a call's hum: samples too low to be loud, but not 0) is
+// heard, and a wait in it too, so it is no silence: the sound plays on, and from there in step (calm, as above) where the
+// machine kept up for 10 s. Only if the machine fell behind lately, three run drys in 10 s or a held cushion short by
+// more than the target, does a soft place count as a silence: its wait saves more run drys than it costs.
+//
 // A "vibra-on" counts as a loud sample (`loud`). After 300 ms of silence it is the onset and queues like sound, so the
 // sound after it keeps the machine's spacing however late it reaches the sink. Otherwise it restarts the 300 ms quiet
 // count, so no later onset leaves it behind. A start with no sound after it waits the queue too.
@@ -85,10 +90,11 @@ interface ParamDescriptor {
 /** The processor's name; audio.ts repeats it (it cannot import this module, which only a worklet can run). */
 const WORKLET_NAME = "ngfxe-pcm";
 
-// Below this a sample is silence for the queue's onsets (-42 dBFS: a lone sample of 65 during a call's setup held off
-// the onset after it); the quiet that makes a loud sample an onset (300 ms of input); and no onset this soon after a
-// key. Every host's rules (`SOUND_RING`).
+// A sample this high is loud (-42 dBFS: a lone sample of 65 during a call's setup held off the onset after it), one under
+// it no silence once so many of them were other than 0 (20 ms); the quiet that makes a loud sample an onset (300 ms of
+// input); and no onset this soon after a key. Every host's rules (`SOUND_RING`).
 const QUIET = SOUND_RING.quiet / 32768;
+const SOFT = SOUND_RING.soft;
 const ONSET_QUIET = SOUND_RING.onset_quiet;
 const KEY_HOLDOFF_MS = SOUND_RING.key_holdoff_ms;
 const KEY_HOLDOFF_SAMPLES = (KEY_HOLDOFF_MS * IN_RATE) / 1000;
@@ -99,6 +105,8 @@ const DRAIN_CALM_MS = SOUND_RING.drain_calm_ms;
 const DRAIN_SILENCE = SOUND_RING.drain_silence;
 const STEADY_LOW = SOUND_RING.steady_low_pct / 100;
 const STEADY_HIGH = SOUND_RING.steady_high_pct / 100;
+// run dry this often in the drain's 10 s, the machine fell behind lately (module head)
+const BEHIND_DRIES = SOUND_RING.behind_dries;
 const MAX_STEER = 0.005;
 const GAIN = 0.01;
 const SMOOTHING = 0.05;
@@ -135,6 +143,11 @@ class NgfxePcm extends AudioWorkletProcessor {
   private adaptive = false; // the node's `adaptive` parameter: calm (in step) from the start and after a flush
   private goal = TARGET; // the fill the ring primes to and steers toward: TARGET, or a queued sound's
   private sinceLoud = 1 << 30; // input samples since the last loud one
+  private soft = 0; // the input samples other than 0, less those that were 0, up to twice `SOFT`
+  private silent = 0; // input samples since the last one heard, loud or in soft music (`hears`)
+  private rested = true; // a silence of 300 ms came since the last loud sample
+  // Date.now() of the last run drys, the oldest first
+  private readonly dries: number[] = Array<number>(BEHIND_DRIES).fill(-Infinity);
   private keyLeft = 0; // samples left in the key interval, including any silence the sink lets go
   private keyAt = 0; // Date.now() of the last key the core said
   private onsets = 0;
@@ -200,6 +213,7 @@ class NgfxePcm extends AudioWorkletProcessor {
     this.sinceLoud = ring[WORKLET_CARRY.since_loud] ?? 0;
     this.calm = ring[WORKLET_CARRY.calm] === 1;
     this.adaptive = ring[WORKLET_CARRY.adaptive] === 1;
+    this.rested = ring[WORKLET_CARRY.rested] === 1;
     this.steadyFrom = Date.now() - DRAIN_CALM_MS;
   }
 
@@ -248,6 +262,11 @@ class NgfxePcm extends AudioWorkletProcessor {
     this.calm = false;
   }
 
+  // The machine fell behind lately (module head).
+  private behind(now: number): boolean {
+    return now - (this.dries[0] ?? -Infinity) < DRAIN_CALM_MS;
+  }
+
   private flush(): void {
     this.unsteady();
     this.calm = this.adaptive; // adaptive: in step again after a pause or a restore, until a slowdown arms the queue
@@ -289,7 +308,12 @@ class NgfxePcm extends AudioWorkletProcessor {
       this.sinceLoud >= this.count
     ) {
       const now = Date.now();
-      if (now - this.keyAt > KEY_HOLDOFF_MS && offset >= this.keyLeft) {
+      if (now - this.keyAt <= KEY_HOLDOFF_MS || offset < this.keyLeft) {
+        this.logGap(now, 0, GAP_KINDS.key_at_once);
+      } else if (!this.rested && !this.behind(now)) {
+        // a soft place in a sound that goes on: it plays on, in step where the machine kept up
+        this.calm = now - this.steadyFrom >= DRAIN_CALM_MS;
+      } else {
         // an open run dry was silence (nothing loud for 300 ms): nobody heard it, and the queue starts here
         this.gapStart = 0;
         this.gapSamples = 0;
@@ -304,12 +328,18 @@ class NgfxePcm extends AudioWorkletProcessor {
         this.goal = goal;
         this.onsets++;
         this.onsetAt = now;
-      } else {
-        this.logGap(now, 0, GAP_KINDS.key_at_once);
       }
     }
     this.sinceLoud = 0;
+    this.rested = false;
     this.draining = false; // a sound ends a silence being let go (module head)
+  }
+
+  // Whether the next input sample is heard, `level` its magnitude, of two channels the larger (the twin of
+  // `sound_ring::Hearing`).
+  private hears(level: number): boolean {
+    this.soft = level === 0 ? Math.max(0, this.soft - 1) : Math.min(2 * SOFT, this.soft + 1);
+    return level >= QUIET || (level > 0 && this.soft >= SOFT);
   }
 
   private push(buffer: unknown): void {
@@ -324,7 +354,13 @@ class NgfxePcm extends AudioWorkletProcessor {
     for (let i = 0; i < n; i++) {
       const l = (samples[two ? 2 * i : i] ?? 0) / 32768;
       const r = two ? (samples[2 * i + 1] ?? 0) / 32768 : l;
-      if (Math.max(Math.abs(l), Math.abs(r)) >= QUIET) {
+      const level = Math.max(Math.abs(l), Math.abs(r));
+      if (this.hears(level)) {
+        this.silent = 0;
+      } else if (++this.silent >= ONSET_QUIET) {
+        this.rested = true;
+      }
+      if (level >= QUIET) {
         this.loud(i);
       } else {
         this.sinceLoud++;
@@ -415,6 +451,10 @@ class NgfxePcm extends AudioWorkletProcessor {
     this.lastRender = now;
     // the cushion let go: while a silence's rest is let go, the goal follows the fill down as it plays (module head)
     if (this.draining && this.goal > TARGET) this.goal = Math.min(this.goal, Math.max(TARGET, this.count));
+    // a held cushion this short would have run dry at the target: the machine fell behind (module head)
+    if (this.goal > TARGET && this.primed && !this.draining && this.count < this.goal - TARGET) {
+      this.dries.fill(now);
+    }
     // a held cushion's fill out of its band: the machine fell behind, or is catching up (module head)
     if (
       this.goal > TARGET &&
@@ -492,6 +532,8 @@ class NgfxePcm extends AudioWorkletProcessor {
     }
     if (starved) {
       this.underrunEvents++;
+      this.dries.shift();
+      this.dries.push(now);
       this.underrunSamples += missing;
       this.primed = false;
       this.goal = TARGET; // the cushion spent: primed again at the target, no gap longer than without a queue

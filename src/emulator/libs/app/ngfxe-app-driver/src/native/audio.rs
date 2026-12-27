@@ -26,7 +26,8 @@ use crate::native::output::{Output, Outputs};
 use crate::native::resample::{Heard, RING_MS, Steered, resync_excess};
 use ngfxe_app_proto::protocol::AudioGap;
 use ngfxe_app_proto::protocol::sound_ring::{
-    DRAIN_CALM_US, DRAIN_SILENCE, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET, QUIET, STEADY_BAND_PCT, TARGET_MS,
+    Behind, DRAIN_CALM_US, DRAIN_SILENCE, Hearing, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET, QUIET,
+    STEADY_BAND_PCT, TARGET_MS,
 };
 
 /// The phone's mixer rate.
@@ -123,6 +124,8 @@ pub(crate) struct AudioShared {
     /// Since when the machine has kept up, µs since [`Self::origin`]: the callback's last run dry, resync's trim, stall
     /// or flush.
     pub(crate) steady_from_us: AtomicU64,
+    /// Since when the machine counts as behind, µs since [`Self::origin`] (the callback's [`Behind`]; 0: it does not).
+    pub(crate) behind_us: AtomicU64,
     /// The cushion let go in a long silence ([`DRAIN_CALM_US`]; the producer's): no onset queues until the callback
     /// finds the machine no longer keeping up and clears it.
     pub(crate) calm: AtomicBool,
@@ -166,10 +169,19 @@ impl AudioShared {
         }
     }
 
+    /// `at` as the shared clock has it, µs since [`Self::origin`].
+    fn us(&self, at: Instant) -> u64 {
+        u64::try_from(at.saturating_duration_since(self.origin).as_micros()).unwrap_or(u64::MAX)
+    }
+
+    /// Since when the machine counts as behind, as the producer reads it.
+    fn fell_behind(&self, behind: &Behind) {
+        self.behind_us.store(behind.since().map_or(0, |at| at.max(1)), Relaxed);
+    }
+
     /// The machine stopped keeping up at `at` (a run dry, a resync's trim, a stall, a flush): the queue armed again.
     fn unsteady(&self, at: Instant) {
-        let us = u64::try_from(at.saturating_duration_since(self.origin).as_micros()).unwrap_or(u64::MAX);
-        self.steady_from_us.store(us, Relaxed);
+        self.steady_from_us.store(self.us(at), Relaxed);
         self.calm.store(false, Relaxed);
     }
 
@@ -246,6 +258,7 @@ impl Default for AudioShared {
             onset_done: AtomicU64::new(0),
             held: AtomicBool::new(false),
             steady_from_us: AtomicU64::new(0),
+            behind_us: AtomicU64::new(0),
             calm: AtomicBool::new(false),
             draining: AtomicBool::new(false),
         }
@@ -263,6 +276,8 @@ pub(crate) struct AudioSink {
     kept: Vec<[i16; 2]>,
     /// Count incoming samples even when the drain lets them go or the ring is full.
     key_left: usize,
+    /// Tells a silence from a soft place in a sound that goes on.
+    hearing: Hearing,
 }
 
 impl AudioSink {
@@ -281,6 +296,12 @@ impl AudioSink {
     /// Pushes samples: `pcm` the mean of the two channels, `side` half the left less the right for each, or empty for
     /// one channel ([`crate::driver::host::Host::pcm`]). What does not fit is dropped and counted (overflow).
     pub(crate) fn push(&mut self, pcm: &[i16], side: &[i16]) {
+        let now = self.shared.us(Instant::now());
+        self.push_at(now, pcm, side);
+    }
+
+    /// The same at `now`, µs since the shared clock's origin.
+    fn push_at(&mut self, now: u64, pcm: &[i16], side: &[i16]) {
         if pcm.is_empty() {
             return;
         }
@@ -291,7 +312,6 @@ impl AudioSink {
         let s = &self.shared;
         let written = s.written.load(Relaxed);
         let mut since = s.since_loud.load(Relaxed);
-        let now = u64::try_from(s.origin.elapsed().as_micros()).unwrap_or(u64::MAX);
         let key = s.key_at_us.load(Relaxed);
         let keyed = key != 0 && now.saturating_sub(key) <= KEY_HOLDOFF_US;
         // the cushion's drain: past the silence kept whole, the machine keeping up and a queued sound's cushion held (or
@@ -300,6 +320,8 @@ impl AudioSink {
         let held = s.held.load(Relaxed);
         let mut calm = s.calm.load(Relaxed);
         let mut draining = s.draining.load(Relaxed);
+        let behind = Some(s.behind_us.load(Relaxed)).filter(|&at| at != 0);
+        let queued = s.queue.load(Relaxed) > 0;
         // the samples not yet played: an onset only where they are all silence (a rest inside a sound is no onset)
         let unread = written.saturating_sub(s.read.load(Relaxed));
         let key_left = self.key_left;
@@ -308,9 +330,18 @@ impl AudioSink {
         for (i, &v) in pcm[..room].iter().enumerate() {
             let at = self.kept.len() as u64;
             let half = side.get(i).copied().unwrap_or(0);
-            if v.unsigned_abs().max(half.unsigned_abs()) >= QUIET {
+            let level = v.unsigned_abs().max(half.unsigned_abs());
+            self.hearing.sample(level);
+            if level >= QUIET {
+                let rested = self.hearing.loud();
                 if since >= ONSET_QUIET && since >= unread + at && !keyed && i >= key_left && !calm {
-                    s.onset_at.store(written + at, Relaxed);
+                    if rested || Behind::lately(behind, now) {
+                        s.onset_at.store(written + at, Relaxed);
+                    } else if queued && !held && steady {
+                        // a soft place in a sound that goes on: it plays on, in step where the machine kept up
+                        calm = true;
+                        s.calm.store(true, Relaxed);
+                    }
                 }
                 since = 0;
                 draining = false;
@@ -368,6 +399,7 @@ pub(crate) fn start() -> (AudioSink, Output) {
         shared: Arc::clone(&shared),
         kept: Vec::new(),
         key_left: 0,
+        hearing: Hearing::default(),
     };
     (sink, Output::start(Arc::new(speakers), shared, Instant::now()))
 }
@@ -445,6 +477,8 @@ fn filler(
     // not playing yet (its wait logged, kind 13)
     let mut goal = TARGET;
     let mut onset_wait: Option<Instant> = None;
+    // whether the machine fell behind lately, for the producer
+    let mut behind = Behind::default();
     // the last key this callback acted on (`AudioShared::key_at_us`'s)
     let mut key_seen = 0u64;
     move |out: &mut [Heard], now: Instant| {
@@ -569,6 +603,11 @@ fn filler(
                 resampler.set_target(goal);
             }
         }
+        // a held cushion this short would have run dry at the target: the machine fell behind
+        if goal > TARGET && resampler.primed() && !draining && fill + TARGET < goal {
+            behind.short(counters.us(now));
+            counters.fell_behind(&behind);
+        }
         // a held cushion's fill out of its band: the machine fell behind, or is catching up (a pacing debt
         // paid back)
         let (low, high) = STEADY_BAND_PCT;
@@ -600,6 +639,8 @@ fn filler(
             goal = TARGET;
             resampler.set_target(goal);
             counters.unsteady(now);
+            behind.ran_dry(counters.us(now));
+            counters.fell_behind(&behind);
             counters.underrun_events.fetch_add(1, Relaxed);
             counters.underrun_samples.fetch_add(done.missing as u64, Relaxed);
             let missing = done.missing as u64;
@@ -685,6 +726,7 @@ mod tests {
                 shared: Arc::clone(&shared),
                 kept: Vec::new(),
                 key_left: 0,
+                hearing: Hearing::default(),
             };
             // The wall clock has crossed the key interval before the phone hands over the sound.
             sink.key(1);
@@ -727,6 +769,7 @@ mod tests {
             shared: Arc::clone(&shared),
             kept: Vec::new(),
             key_left: 0,
+            hearing: Hearing::default(),
         };
         sink.push(&[100, 0, 32_000, 7], &[20, 900, 32_000, 0]);
         sink.push(&[-5], &[]);
@@ -761,6 +804,7 @@ mod tests {
                 shared,
                 kept: Vec::new(),
                 key_left: 0,
+                hearing: Hearing::default(),
             };
             sink.push(&[0; 6_400], &[]);
             Rig {
@@ -805,6 +849,80 @@ mod tests {
                 }
             }
             panic!("not heard within 5 s");
+        }
+    }
+
+    /// What is played after three loud seconds and before a key cuts the queue, then, seconds of loud sound later, before
+    /// three loud seconds more, 24 ms a letter (`L` loud, `s` soft, `1` the softest there is, `0` silence, `x` silence
+    /// with a stray sample, `d` 120 ms in which nothing comes), and how many sounds wait for their queue after the key.
+    /// The rows of the driver's model's test and of the worklet's (`driver::census`, `audio-worklet.test.ts`).
+    const SOFT_PLACES: [(&str, usize, &str, usize); 10] = [
+        // a soft place plays on, however soft
+        ("", 1, "ssssssssssssssss", 0),
+        ("", 1, "1111111111111111", 0),
+        // a silence is one, a stray sample in it or not, before a loud sound and before a soft beginning
+        ("", 1, "0000000000000000", 1),
+        ("", 1, "0000000x00000000", 1),
+        ("", 1, "0000000000000000ssssssssssssssss", 1),
+        // two run drys are a hiccup; three, or a held cushion short, and the machine fell behind: a soft place buys one
+        ("", 1, "LLLLdLLLLdLLLLssssssssssssssss", 0),
+        ("", 1, "LLLLdLLLLdLLLLdLLLLssssssssssssssss", 1),
+        ("dL", 1, "ssssssssssssssss", 1),
+        // the sound after a later silence queues, but not where the machine had kept up: in step from the soft place on
+        ("", 1, "ssssssssssssssssLLLL0000000000000000", 1),
+        ("", 11, "ssssssssssssssssLLLL0000000000000000", 0),
+    ];
+
+    /// The samples of a letter of [`SOFT_PLACES`].
+    fn letter(c: char) -> Vec<i16> {
+        (0..384)
+            .map(|i| match (c, i) {
+                ('L', _) => [1_000, -1_000][i % 2],
+                ('s', _) => [100, -100][i % 2],
+                ('1', _) => [1, -1][i % 2],
+                ('x', 200) => 65,
+                _ => 0,
+            })
+            .collect()
+    }
+
+    /// A soft place in a sound that goes on makes no onset, unless the machine fell behind lately.
+    #[test]
+    fn a_soft_place_waits_for_no_queue_unless_the_machine_fell_behind() {
+        for (before, seconds, between, waits) in SOFT_PLACES {
+            let mut r = Rig::new(1_500, false);
+            r.open(48_000);
+            let (fill, _) = r.stream.as_mut().expect("open");
+            let shared = Arc::clone(r.sink.shared());
+            let second = "L".repeat(42);
+            let (three, some) = (second.repeat(3), second.repeat(seconds));
+            let script = ["0000000000000000", &three, before, "K", &some, between, &three].concat();
+            let mut now = shared.origin;
+            let mut gaps = 0;
+            let mut out = vec![[0.0; 2]; 1_152];
+            fill(&mut out, now);
+            for c in script.chars() {
+                match c {
+                    'K' => {
+                        r.sink.key(shared.us(now));
+                        shared.gaps_since(&mut gaps);
+                    }
+                    'd' => {
+                        for _ in 0..5 {
+                            now += Duration::from_millis(24);
+                            fill(&mut out, now);
+                        }
+                    }
+                    _ => {
+                        now += Duration::from_millis(24);
+                        r.sink.push_at(shared.us(now), &letter(c), &[]);
+                        fill(&mut out, now);
+                    }
+                }
+            }
+            let heard = shared.gaps_since(&mut gaps);
+            let n = heard.iter().filter(|g| g.2 == AudioGap::QUEUE_WAIT).count();
+            assert_eq!(n, waits, "{before}, {seconds} s, {between}: {heard:?}");
         }
     }
 
@@ -949,6 +1067,7 @@ mod tests {
             shared: Arc::clone(&shared),
             kept: Vec::new(),
             key_left: 0,
+            hearing: Hearing::default(),
         };
         sink.push(&[0; 5_000], &[]);
         sink.push(&[0, 0, 900, 900], &[]);
@@ -1000,6 +1119,7 @@ mod tests {
             shared: Arc::clone(&shared),
             kept: Vec::new(),
             key_left: 0,
+            hearing: Hearing::default(),
         };
         sink.push(&[0; 5_000], &[]);
         sink.push(&[900; 100], &[]);
@@ -1053,6 +1173,7 @@ mod tests {
             shared: Arc::clone(&shared),
             kept: Vec::new(),
             key_left: 0,
+            hearing: Hearing::default(),
         };
         sink.push(&[0; 5_000], &[]);
         sink.push(&[900], &[]);
@@ -1084,6 +1205,7 @@ mod tests {
             shared: Arc::clone(&shared),
             kept: Vec::new(),
             key_left: 0,
+            hearing: Hearing::default(),
         };
         sink.key(1);
         sink.push(&[0; 1_600], &[]);

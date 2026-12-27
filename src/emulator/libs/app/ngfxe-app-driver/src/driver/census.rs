@@ -21,7 +21,8 @@ use ngfxe_app_proto::protocol::{AudioGap, TraceRow};
 // the queue's rules, the worklet's and `cpal`'s
 use super::takes::RATE;
 use ngfxe_app_proto::protocol::sound_ring::{
-    DRAIN_CALM_US, DRAIN_SILENCE, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET, QUIET, STEADY_BAND_PCT, TARGET_MS,
+    Behind, DRAIN_CALM_US, DRAIN_SILENCE, Hearing, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET, QUIET,
+    STEADY_BAND_PCT, TARGET_MS,
 };
 
 /// A row's length, wall microseconds.
@@ -93,6 +94,8 @@ pub struct RingCarry {
     pub calm: bool,
     /// The queue is adaptive.
     pub adaptive: bool,
+    /// A silence came since the last loud sample.
+    pub rested: bool,
 }
 
 /// The worklet's ring as a model, 16 kHz samples and wall microseconds.
@@ -114,6 +117,8 @@ struct ModelRing {
     adaptive: bool,
     /// The input samples since the last loud one.
     since_loud: u64,
+    /// Tells a silence from a soft place in a sound that goes on.
+    hearing: Hearing,
     /// The last key, wall microseconds.
     key_at: Option<u64>,
     /// How many incoming samples remain in the last key interval.
@@ -126,6 +131,8 @@ struct ModelRing {
     /// The end of the last wait the machine was behind in ([`ModelRing::late`]): nothing runs dry in one, so
     /// `steady_from` doesn't know. Read where an output is put in place of another ([`ModelRing::carry`]), nowhere else.
     late_at: Option<u64>,
+    /// Whether the machine fell behind lately.
+    behind: Behind,
     /// The cushion let go in a long silence ([`DRAIN_CALM_US`]): no sound after a silence queues until the machine stops
     /// keeping up.
     calm: bool,
@@ -146,11 +153,13 @@ impl Default for ModelRing {
             floor: MODEL_TARGET,
             adaptive: false,
             since_loud: u64::MAX / 2,
+            hearing: Hearing::default(),
             key_at: None,
             key_left: 0,
             onset_at: None,
             steady_from: None,
             late_at: None,
+            behind: Behind::default(),
             calm: false,
             draining: false,
         }
@@ -179,6 +188,7 @@ impl ModelRing {
                 self.dry = Some(at);
                 self.goal = MODEL_TARGET;
                 self.steady_from = Some(at);
+                self.behind.ran_dry(at);
                 self.calm = false;
             } else {
                 self.fill -= need;
@@ -195,7 +205,9 @@ impl ModelRing {
         let key_left = self.key_left;
         self.key_left = key_left.saturating_sub(pcm.len());
         for (i, &v) in pcm.iter().enumerate() {
+            self.hearing.sample(v.unsigned_abs());
             if v.unsigned_abs() >= QUIET {
+                let rested = self.hearing.loud();
                 // an onset: nothing but silence queued (dropped), no queue held, not calm; a run dry still open was
                 // silence
                 if self.queue > 0.0
@@ -210,6 +222,9 @@ impl ModelRing {
                             len: 0,
                             kind: AudioGap::MODEL_KEY_AT_ONCE,
                         });
+                    } else if !rested && !Behind::lately(self.behind.since(), now) {
+                        // a soft place in a sound that goes on: it plays on, in step where the machine kept up
+                        self.calm = steady;
                     } else {
                         self.dry = None;
                         self.fill = 0.0;
@@ -259,6 +274,10 @@ impl ModelRing {
         // jump, which would trim the sound still queued before the silence)
         if self.draining && self.goal > MODEL_TARGET {
             self.goal = self.goal.min(self.fill.max(MODEL_TARGET));
+        }
+        // a held cushion this short would have run dry at the target: the machine fell behind
+        if self.goal > MODEL_TARGET && self.primed && !self.draining && self.fill < self.goal - MODEL_TARGET {
+            self.behind.short(now);
         }
         // a held cushion's fill out of its band: the machine fell behind, or is catching up (a pacing debt paid back)
         let (low, high) = STEADY_BAND_PCT;
@@ -354,6 +373,7 @@ impl ModelRing {
             since_loud: self.since_loud.saturating_sub(queued as u64),
             calm: self.calm,
             adaptive: self.adaptive,
+            rested: self.hearing.rested(),
         })
     }
 
@@ -794,6 +814,71 @@ mod tests {
         for _ in 0..n {
             t.pcm(*now, &pcm);
             *now += 40_000;
+        }
+    }
+
+    /// What is played after three loud seconds and before a key cuts the queue, then, seconds of loud sound later, before
+    /// three loud seconds more, 24 ms a letter (`L` loud, `s` soft, `1` the softest there is, `0` silence, `x` silence
+    /// with a stray sample, `d` 120 ms in which nothing comes), and how many sounds wait for their queue after the key.
+    /// The rows of the desktop's output's test and of the worklet's (`native::audio`, `audio-worklet.test.ts`).
+    const SOFT_PLACES: [(&str, usize, &str, usize); 10] = [
+        // a soft place plays on, however soft
+        ("", 1, "ssssssssssssssss", 0),
+        ("", 1, "1111111111111111", 0),
+        // a silence is one, a stray sample in it or not, before a loud sound and before a soft beginning
+        ("", 1, "0000000000000000", 1),
+        ("", 1, "0000000x00000000", 1),
+        ("", 1, "0000000000000000ssssssssssssssss", 1),
+        // two run drys are a hiccup; three, or a held cushion short, and the machine fell behind: a soft place buys one
+        ("", 1, "LLLLdLLLLdLLLLssssssssssssssss", 0),
+        ("", 1, "LLLLdLLLLdLLLLdLLLLssssssssssssssss", 1),
+        ("dL", 1, "ssssssssssssssss", 1),
+        // the sound after a later silence queues, but not where the machine had kept up: in step from the soft place on
+        ("", 1, "ssssssssssssssssLLLL0000000000000000", 1),
+        ("", 11, "ssssssssssssssssLLLL0000000000000000", 0),
+    ];
+
+    /// The samples of a letter of [`SOFT_PLACES`].
+    fn letter(c: char) -> Vec<i16> {
+        (0..384)
+            .map(|i| match (c, i) {
+                ('L', _) => [1_000, -1_000][i % 2],
+                ('s', _) => [100, -100][i % 2],
+                ('1', _) => [1, -1][i % 2],
+                ('x', 200) => 65,
+                _ => 0,
+            })
+            .collect()
+    }
+
+    /// A soft place in a sound that goes on makes no onset, unless the machine fell behind lately.
+    #[test]
+    fn a_soft_place_waits_for_no_queue_unless_the_machine_fell_behind() {
+        for (before, seconds, between, waits) in SOFT_PLACES {
+            let mut t = Timeline::default();
+            t.queue(1_500);
+            let second = "L".repeat(42);
+            let (three, some) = (second.repeat(3), second.repeat(seconds));
+            let script = ["0000000000000000", &three, before, "K", &some, between, &three].concat();
+            let mut now = 0;
+            let mut cut = 0;
+            for c in script.chars() {
+                match c {
+                    'K' => {
+                        t.key(now);
+                        cut = now;
+                    }
+                    'd' => now += 120_000,
+                    _ => {
+                        t.pcm(now, &letter(c));
+                        now += 24_000;
+                    }
+                }
+            }
+            let heard = t.latest().1;
+            let after = heard.iter().filter(|g| g.t > cut);
+            let n = after.filter(|g| g.kind == AudioGap::MODEL_QUEUE_WAIT).count();
+            assert_eq!(n, waits, "{before}, {seconds} s, {between}: {heard:?}");
         }
     }
 

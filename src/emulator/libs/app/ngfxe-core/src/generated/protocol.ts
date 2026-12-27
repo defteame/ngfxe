@@ -8190,11 +8190,12 @@ export const BLOB_HEADER = 8;
 /** The first request id of the worker's own layers (`protocol::envelope::LAYER_REQS`): a page's ids, the envelope's `req`, are below it. */
 export const LAYER_REQS = 2147483648;
 
-/** The sound's ring before the speakers, every host's rules (`protocol::sound_ring`): its input's rate (Hz), the fill it aims at (ms), a sample under `quiet` (of 32,768) is silence, the silence before a loud sample that makes it an onset (16 kHz samples), no onset this long after a key (ms), what a key leaves queued of a held cushion (ms), the cushion an adaptive queue arms (ms), and the queue's cushion let go once the machine kept up this long (ms), past this much of a silence (16 kHz samples), the fill within these percents of a held cushion's goal while it keeps up. */
+/** The sound's ring before the speakers, every host's rules (`protocol::sound_ring`): its input's rate (Hz), the fill it aims at (ms), a sample of `quiet` (of 32,768) and more is loud, one under it no silence once `soft` of them were other than 0 (16 kHz samples), the silence before a loud sample that makes it an onset (16 kHz samples), no onset this long after a key (ms), what a key leaves queued of a held cushion (ms), the cushion an adaptive queue arms (ms), and the queue's cushion let go once the machine kept up this long (ms), past this much of a silence (16 kHz samples), the fill within these percents of a held cushion's goal while it keeps up; so many run drys in that long and it fell behind. */
 export const SOUND_RING = {
   rate: 16000,
   target_ms: 50,
   quiet: 256,
+  soft: 320,
   onset_quiet: 4800,
   key_holdoff_ms: 300,
   key_floor_ms: 50,
@@ -8203,6 +8204,7 @@ export const SOUND_RING = {
   drain_silence: 16000,
   steady_low_pct: 75,
   steady_high_pct: 125,
+  behind_dries: 3,
 } as const;
 
 /** The sound's queues offered, milliseconds (`sound_ring::QUEUES_MS`): off, then the lengths. */
@@ -8249,6 +8251,7 @@ export const WORKLET_CARRY = {
   since_loud: 1,
   calm: 2,
   adaptive: 3,
+  rested: 4,
 } as const;
 
 /** The content kinds' names (`ngfxe_app_model::content::KINDS`: `ngfxe_content::sniff`'s kinds): what a drop is routed by on both hosts. */
