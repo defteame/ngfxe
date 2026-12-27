@@ -356,6 +356,12 @@ A landmark (the address of a routine the emulator watches, found by the software
 [signatures](../formats/signatures.md)) may be unknown to the version that saved a snapshot. The snapshot then holds 0
 for it and restores, and the phone goes on with the address this version knows. Two that differ refuse.
 
+The timeslots of packet data and their coding scheme (`--net slots=` and `cs=`) are the snapshot's after a load,
+whatever the run's own options say: the phone sends on the timeslot it was given, and what is under way was begun in
+that scheme. A snapshot taken after that holds them again, and the phone gets the options' own when it is next started
+without one. Two cells of one timeslot and of two are the exception and refuse each other's: their uplink is on the
+same timeslot, and the section does not say which it is. No app gives a phone two.
+
 Two facts of the boards changed after snapshots had been saved with them. A snapshot the machine refuses is tried
 once more with the fact from before, and that try checks everything the first did (`ngfxe-catalogue`'s `corrections`,
 `ngfxe-emu-session`'s `die_ids`):

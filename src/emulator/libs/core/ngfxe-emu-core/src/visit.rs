@@ -369,6 +369,26 @@ impl dyn Visitor + '_ {
             self.fact(live, what);
         }
     }
+
+    /// A build fact that a snapshot may hold another value of: saved as every fact is ([`Visitor::fact`]), and a load
+    /// takes the snapshot's where `takes` it, else refuses it as [`Visitor::fact`] does. Returns what the machine goes on
+    /// with: `live` while saving and after a refusal, else what the snapshot holds.
+    pub fn fact_or(&mut self, live: u64, what: &str, takes: impl Fn(u64) -> bool) -> u64 {
+        if !self.loading() {
+            self.fact(live, what);
+            return live;
+        }
+        let mut was = live;
+        self.u64(&mut was);
+        if !self.ok() {
+            live
+        } else if was == live || takes(was) {
+            was
+        } else {
+            differs(self, was, live, what);
+            live
+        }
+    }
 }
 
 /// A model's state visit: one function, both directions. Written by hand where the saved layout is not a straight

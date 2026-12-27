@@ -663,8 +663,9 @@ impl Node for TikuNode {
             Sec::RfNet => f.d.radio.net.visit(v),
             Sec::Net(key) => f.d.net.visit_section(key, v),
             Sec::NetAir => {
-                if let Some(c) = f.d.radio.cell.as_deref_mut() {
-                    c.bts.visit(v);
+                let d = &mut *f.d;
+                if let Some(c) = d.radio.cell.as_deref_mut() {
+                    c.bts.visit_with(&mut *d.net, v);
                 }
             }
             Sec::Gprscip => f.d.gprscip.visit(v),

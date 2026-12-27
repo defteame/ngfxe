@@ -191,8 +191,8 @@ fn sound(v: &mut dyn Visitor, c: &mut SoundContent) {
     }
 }
 
-/// The blocks only the DSP reaches, as the node's sections have them.
-fn side(v: &mut dyn Visitor, l: &mut DspSide) {
+/// The blocks only the DSP reaches, as the node's sections have them, with the network `net` its radio hears.
+fn side(v: &mut dyn Visitor, l: &mut DspSide, net: &mut dyn Network) {
     l.mfi.visit(v);
     l.mfi.rx.visit(v);
     l.mfi.fsm.visit(v);
@@ -201,7 +201,7 @@ fn side(v: &mut dyn Visitor, l: &mut DspSide) {
     if let Some(c) = l.cell.as_deref_mut() {
         c.rx.visit(v);
         c.tx.visit(v);
-        c.bts.visit(v);
+        c.bts.visit_with(net, v);
     }
     if let Some(d) = l.rx_delay.as_deref_mut() {
         d.visit(v);
@@ -272,7 +272,7 @@ impl Wired for Twin {
         if let Some(h) = t.ctsi.dsp_half_mut() {
             h.visit(v);
         }
-        side(v, &mut t.side);
+        side(v, &mut t.side, &mut *t.net);
         t.mmi.visit(v);
         t.dspmif.visit(v);
         if let Some(l) = t.dspmif.lle.as_deref_mut() {

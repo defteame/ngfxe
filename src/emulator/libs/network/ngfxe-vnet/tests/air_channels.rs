@@ -622,6 +622,86 @@ impl Engine for Schemes {
     }
 }
 
+/// A front end goes on in the cell and the scheme it was kept with, and saves them again: one timeslot in CS-1 loaded
+/// where a new one has three in CS-4, and the other way round. The network behind it is told the scheme. A cell with
+/// GPRS and one without, or a timeslot another channel has, refuse.
+#[test]
+fn a_load_goes_on_on_the_timeslots_and_in_the_scheme_of_the_snapshot() {
+    let of = |tn: Option<u8>, more: u8, cs: Cs| {
+        let l = Layout {
+            pdch_tn: tn,
+            pdch_more: more,
+            ..air::layout()
+        };
+        let cfg = AirConfig {
+            cs,
+            pdchs: 1 + more.count_ones() as u8,
+            ..AirConfig::default()
+        };
+        let mut bts = Bts::new(&l, &cfg);
+        let mut net = Toy::new(l, 7);
+        let mut fx = Effects::default();
+        for k in 0..60 {
+            bts.advance(&mut net, &mut fx, air::tick(&l, k));
+        }
+        bts
+    };
+    let section = ngfxe_bts::state::SECTION.name;
+    let one = || of(Some(3), 0, Cs::Cs1);
+    let three = || of(Some(4), 0b10_1000, Cs::Cs4);
+    let four = || of(Some(5), 0b101_1000, Cs::Cs4);
+    let with = |slots: u8| match slots {
+        1 => one(),
+        3 => three(),
+        _ => four(),
+    };
+    for (old, new) in [(1, 3), (3, 1), (4, 3), (1, 4)] {
+        let (mut old, mut new) = (with(old), with(new));
+        let bytes = ngfxe_emu_state::save(section, &mut old).unwrap();
+        ngfxe_emu_state::load(section, &mut new, &bytes).unwrap_or_else(|e| panic!("{}", e.why));
+        assert_eq!((new.layout(), new.config()), (old.layout(), old.config()));
+        for tn in 0..8 {
+            assert_eq!(new.burst(tn), old.burst(tn), "timeslot {tn}");
+        }
+        assert_eq!(
+            ngfxe_emu_state::save(section, &mut new).unwrap(),
+            bytes,
+            "kept again as it runs"
+        );
+    }
+    for (mut old, mut new) in [(of(None, 0, Cs::Cs1), one()), (one(), of(None, 0, Cs::Cs1))] {
+        let bytes = ngfxe_emu_state::save(section, &mut old).unwrap();
+        let why = ngfxe_emu_state::load(section, &mut new, &bytes).unwrap_err().why;
+        assert!(why.contains("the cell's PDCH timeslot (--net gprs)"), "{why}");
+    }
+    let bytes = ngfxe_emu_state::save(section, &mut of(Some(2), 0, Cs::Cs1)).unwrap();
+    let why = ngfxe_emu_state::load(section, &mut three(), &bytes).unwrap_err().why;
+    assert!(why.contains("the cell's PDCH timeslot (--net gprs) is 2"), "{why}");
+
+    // the network's own copy of the scheme, which it does not save
+    let cell = ngfxe_vnet::VnetCell {
+        gprs: true,
+        stream: true,
+        internet: ngfxe_emu_core::net_options::Internet::Operator,
+        ..ngfxe_vnet::VnetCell::default()
+    };
+    let mut net = ngfxe_vnet::Vnet::new(&ngfxe_vnet::NetConfig {
+        cs: Cs::Cs4,
+        ..ngfxe_vnet::NetConfig::new(cell.with_pdchs(3), 26_000_000)
+    });
+    let clip = net.user_plane.ip.stream_mut().map(|s| s.clip.mode());
+    let bytes = ngfxe_emu_state::save(section, &mut one()).unwrap();
+    let mut v = ngfxe_emu_state::Loader::new(section, &bytes);
+    three().visit_with(&mut net, &mut v);
+    assert!(v.into_error().is_none());
+    assert_eq!(net.pdch_cs, Cs::Cs1);
+    assert_ne!(
+        net.user_plane.ip.stream_mut().map(|s| s.clip.mode()),
+        clip,
+        "the clip's mode with it"
+    );
+}
+
 /// PDCH blocks in each coding scheme. Down, the engine's block is coded in its scheme (named by the stealing flags) and
 /// read back from the bursts; up, a block is decoded, handed to the engine in its scheme and counted.
 #[test]

@@ -1026,7 +1026,7 @@ impl Node for Wd2Node {
                         }
                         Sec::NetAir => {
                             if let Some(c) = l.cell.as_deref_mut() {
-                                c.bts.visit(v);
+                                c.bts.visit_with(&mut *f.d.net, v);
                             }
                         }
                         Sec::Scu => l.scu.visit(v),

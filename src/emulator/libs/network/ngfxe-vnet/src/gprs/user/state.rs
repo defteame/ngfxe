@@ -177,7 +177,7 @@ impl Visit for UserPlane {
         v.bool(&mut self.ul_resolved);
         v.field("u.chreq_wait");
         v.u8(&mut self.chreq_wait);
-        // only a cell with more than one PDCH has it, and such a cell is a fact of the `net` section
+        // only a cell with more than one PDCH has it, and the `net` section before this one says which cell it is
         if let Some(m) = &mut self.multi {
             v.field("u.multi.class");
             v.u8(&mut m.class);

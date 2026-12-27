@@ -167,6 +167,12 @@ impl VnetCell {
         }
     }
 
+    /// How many timeslots of packet data a cell has whose uplink's is `tn` ([`VnetCell::with_pdchs`]): one where a cell
+    /// with one and a cell with two have the same; `None` where no cell has it there.
+    pub(crate) fn pdchs_at(tn: u64) -> Option<u8> {
+        (1..=4).find(|&n| u64::from(VnetCell::default().with_pdchs(n).pdch_tn) == tn)
+    }
+
     /// Sets the network's names (`--net name= short=`) as `strcpy` would: the bytes and a NUL, cut to fit, the tail
     /// past the NUL kept. A name shorter than the default keeps the default's stale tail, which the snapshot hashes.
     pub fn set_names(&mut self, long: &str, short: &str) {

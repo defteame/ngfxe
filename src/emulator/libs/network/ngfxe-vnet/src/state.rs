@@ -6,8 +6,8 @@
 //! counts decide how much of a queue is saved, a load is checked at fixed points of the stream (its refusals' words
 //! kept; an enum field's are `visit_enum`'s, naming the field), and the host script's position is derived.
 //!
-//! **The layout.** The cell as build facts (the A3/A8 skipped as wiring), the machine clock and ticks per frame as
-//! facts; the access grants (`agch_n`, then that many 23-octet blocks and their frames); mark `NET\x01`; the nine
+//! **The layout.** The cell as build facts (the A3/A8 skipped as wiring), of which a load takes the timeslots of packet
+//! data from the snapshot, the machine clock and ticks per frame as facts; the access grants (`agch_n`, then that many 23-octet blocks and their frames); mark `NET\x01`; the nine
 //! dedicated channels, each with its two LAPDm links; mark `NET\x02`; the subscriber; the call; the short messages held
 //! (`mt_n`, then that many); paging; the service centre's waiting (the subscriber marked not reachable, its next try,
 //! its tries); mark `NET\x03`; the packet side (the uplink TBF with its LLC frame's live octets; the downlink TBF with
@@ -28,6 +28,7 @@ use ngfxe_emu_core::ResultCode;
 use ngfxe_emu_core::visit::visit_enum;
 use ngfxe_emu_state::{Fact, Visit, Visitor, Wire};
 
+use crate::gprs::multislot::Multi;
 use crate::gprs::sgsn::{GmmState, Sgsn};
 use crate::gprs::{CS, CTLQ, DLQ, DlState, Gprs, LLC_MAX, SENT, whole_octets};
 use crate::smsc::FromPhone;
@@ -79,11 +80,27 @@ fn cell_facts(c: &VnetCell, v: &mut dyn Visitor) {
     v.fact(c.gprs.fact_bits(), "whether the cell offers GPRS (--net)");
     v.field("c->rac");
     v.fact(c.rac.fact_bits(), "the cell's routing area code (--net)");
+}
+
+/// The cell's timeslots of packet data, and what the downlink has of them. A load takes the snapshot's, whatever a new
+/// network has: the handset sends on the timeslot it was given, so it goes on in the cell it was in. A cell with one
+/// saves no count, and one with two has its uplink on the same timeslot, so these two refuse each other's.
+fn pdchs(c: &mut VnetCell, multi: &mut Option<Multi>, v: &mut dyn Visitor) {
     v.field("c->pdch_tn");
-    v.fact(c.pdch_tn.fact_bits(), "the cell's PDCH timeslot");
-    if c.pdchs > 1 {
+    let known = |tn| VnetCell::pdchs_at(tn).is_some();
+    let tn = v.fact_or(c.pdch_tn.fact_bits(), "the cell's PDCH timeslot", known);
+    let n = if tn == c.pdch_tn.fact_bits() {
+        c.pdchs
+    } else {
+        VnetCell::pdchs_at(tn).unwrap_or(c.pdchs)
+    };
+    if n > 1 {
         v.field("c->pdchs");
-        v.fact(c.pdchs.fact_bits(), "the cell's PDCH timeslots (--net slots)");
+        v.fact(n.fact_bits(), "the cell's PDCH timeslots (--net slots)");
+    }
+    if v.loading() && v.ok() && n != c.pdchs {
+        *c = c.with_pdchs(n);
+        *multi = (n > 1).then(Multi::default);
     }
 }
 
@@ -363,6 +380,7 @@ impl Visit for Vnet {
             }
         }
         cell_facts(&self.cell, v);
+        pdchs(&mut self.cell, &mut self.user_plane.multi, v);
         v.field("n->machine_hz");
         v.fact(self.machine_hz, "the machine clock");
         v.field("n->ticks_per_frame");

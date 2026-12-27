@@ -443,8 +443,9 @@ pub struct Vnet {
     pub codec: Codec,
     /// The coding scheme of the PDCH's RLC data blocks both ways (45.003 §5.1), commanded in uplink assignments
     /// (CHANNEL_CODING_COMMAND). A build fact from LLE mode's air settings ([`NetConfig::cs`], from
-    /// `ngfxe_bts::AirConfig::cs`), not in `net`; HLE mode, whose layer 1 exchanges 23-octet blocks, keeps CS-1.
-    /// Control blocks are always CS-1.
+    /// `ngfxe_bts::AirConfig::cs`), not in `net`: after a load it is the scheme `net.air` holds
+    /// ([`ngfxe_bts::Network::set_coding`]). HLE mode, whose layer 1 exchanges 23-octet blocks, keeps CS-1. Control
+    /// blocks are always CS-1.
     pub pdch_cs: Cs,
     /// The cell is on the air for the handset's radio ([`NetConfig::on_air`]): a build fact, not in `net`. With
     /// `--net off` the network still runs and saves its sections; the radio hears none of it.
@@ -685,6 +686,17 @@ impl Vnet {
             on_air: c.on_air,
             log: c.lines.trace,
             out: c.lines.host,
+        }
+    }
+
+    /// Goes on with the PDCH's data blocks in `cs`, the streaming server's clip in the mode it carries.
+    pub(crate) fn goes_on_in(&mut self, cs: Cs) {
+        if cs == self.pdch_cs {
+            return;
+        }
+        self.pdch_cs = cs;
+        if let Some(s) = self.user_plane.ip.stream_mut() {
+            s.clip = crate::stream::clip_for(cs);
         }
     }
 

@@ -13,6 +13,7 @@ use ngfxe_bts::speech::{FarForm, Plan};
 use ngfxe_emu_core::Leaf;
 use ngfxe_emu_core::surface::SoundContent;
 use ngfxe_emu_state::Visitor;
+use ngfxe_um::Cs;
 
 use crate::{CallState, NetSection, Vnet};
 
@@ -66,6 +67,10 @@ impl Network for Vnet {
         if let Some(s) = NetSection::of_key(key) {
             Vnet::visit_section(self, s, v);
         }
+    }
+
+    fn set_coding(&mut self, cs: Cs) {
+        self.goes_on_in(cs);
     }
 
     fn twin(&self) -> Option<Box<dyn Network>> {

@@ -3,7 +3,8 @@
 //! The burst front end's section, [`SECTION`] version [`STATE_VERSION`]: LLE only, beside `net` (the node registers it
 //! with the burst front end; HLE mode never lists it).
 //!
-//! **Layout.** The layout and settings as build facts; whether a frame was pushed, the next frame's count, the frame on
+//! **Layout.** The layout and settings as build facts, of which a load takes the timeslots of packet data and their
+//! coding scheme from the snapshot; whether a frame was pushed, the next frame's count, the frame on
 //! the air; mark `AIR\x01`; the nine held blocks (content, block, octets, the PDCH block whole in its scheme, the four
 //! bursts' coded bits); mark `AIR\x02`; the TCH/F (up, interleaver, deinterleaver, uplink group, where the block the
 //! next group completes began); the nine uplink gatherers; mark `AIR\x03`; the far end (frames heard with their tags,
@@ -24,13 +25,18 @@ use ngfxe_um::{Cs, UmBlock, UmChan, level};
 
 use super::schedule;
 use super::speech::SEQ_MAX;
-use super::{Bts, Carried, Gather, OnAir};
+use super::{Bts, Carried, Gather, Network, OnAir};
 
 /// The section's leaf (`net.air` on the UPP node). Version 4 names its fields and saves the same bytes as 3, so it
 /// reads 3's sections as its own (0.4.5's snapshots).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("net.air", STATE_VERSION).reading_from(3);
 /// The section's version.
 pub const STATE_VERSION: u32 = 4;
+
+/// How a cell without GPRS saves its PDCH's timeslot.
+const NO_PDCH: u64 = 0xFFFF;
+/// The timeslot of the PDCH of a cell with one (`ngfxe-vnet`'s `VnetCell::with_pdchs`).
+const ONE_PDCH: u64 = 3;
 
 /// Refuses the load with `why`.
 fn refuse(v: &mut dyn Visitor, why: &str) {
@@ -125,6 +131,44 @@ fn visit_gather(v: &mut dyn Visitor, g: &mut Gather) {
 }
 
 impl Bts {
+    /// Visits the section with the network `net` behind the front end, which goes on in the coding scheme a load took: it
+    /// saves none of its own.
+    pub fn visit_with(&mut self, net: &mut dyn Network, v: &mut dyn Visitor) {
+        self.visit(v);
+        if v.loading() && v.ok() {
+            net.set_coding(self.cfg.cs);
+        }
+    }
+
+    /// The cell's timeslots of packet data. A load takes the snapshot's, as `net` does: the handset sends on the one it
+    /// was given. A cell with one saves none further, and has it on [`ONE_PDCH`]; of several the uplink's is that one
+    /// only on a cell with two, so these two refuse each other's.
+    fn pdchs(&mut self, v: &mut dyn Visitor) {
+        let l = self.layout;
+        let free = |tn: u64| tn < 8 && ![0, u64::from(l.sdcch_tn), u64::from(l.tch_tn)].contains(&tn);
+        let own = l.pdch_tn.map_or(NO_PDCH, u64::from);
+        v.field("layout.pdch_tn");
+        let tn = v.fact_or(own, "the cell's PDCH timeslot (--net gprs)", |tn| {
+            own != NO_PDCH && free(tn)
+        });
+        let mut more = u64::from(l.pdch_more);
+        if tn != own {
+            more = if tn == ONE_PDCH { 0 } else { more.max(1) };
+        }
+        if more != 0 {
+            v.field("layout.pdch_more");
+            let beside = |m: u64| m != 0 && m < 0x100 && (0..8).all(|k| m >> k & 1 == 0 || free(k) && k != tn);
+            more = v.fact_or(more, "the cell's further PDCH timeslots (--net slots)", |m| {
+                tn != own && beside(m)
+            });
+        }
+        if v.loading() && v.ok() && tn != own {
+            self.layout.pdch_tn = Some(tn as u8);
+            self.layout.pdch_more = more as u8;
+            self.cfg.pdchs = 1 + self.layout.pdch_more.count_ones() as u8;
+        }
+    }
+
     /// Rebuilds the bursts on the air from the held blocks without asking the engine (every block of this frame's
     /// bursts was taken at or before it).
     fn rebuild_air(&mut self) {
@@ -162,18 +206,7 @@ impl Visit for Bts {
         v.fact(l.sdcch_tn.fact_bits(), "the cell's SDCCH timeslot");
         v.field("layout.tch_tn");
         v.fact(l.tch_tn.fact_bits(), "the cell's TCH timeslot");
-        v.field("layout.pdch_tn");
-        v.fact(
-            l.pdch_tn.map_or(0xFFFF, u64::from),
-            "the cell's PDCH timeslot (--net gprs)",
-        );
-        if l.pdch_more != 0 {
-            v.field("layout.pdch_more");
-            v.fact(
-                l.pdch_more.fact_bits(),
-                "the cell's further PDCH timeslots (--net slots)",
-            );
-        }
+        self.pdchs(v);
         v.field("layout.rxlev_dbm");
         v.fact(l.rxlev_dbm.fact_bits(), "the cell's level (--net)");
         v.field("layout.ticks_per_frame");
@@ -192,11 +225,19 @@ impl Visit for Bts {
         );
         v.field("cfg.noise_floor");
         v.fact(c.noise_floor.fact_bits(), "the noise floor");
+        // the scheme too: what is under way was begun in it. The network is told it ([`Bts::visit_with`])
         v.field("cfg.cs");
-        v.fact(
+        let cs = v.fact_or(
             Cs::ALL.iter().position(|&x| x == c.cs).unwrap_or(0) as u64,
             "the PDCH's coding scheme (--net cs)",
+            |cs| cs < Cs::ALL.len() as u64,
         );
+        if v.loading()
+            && v.ok()
+            && let Some(&cs) = Cs::ALL.get(cs as usize)
+        {
+            self.cfg.cs = cs;
+        }
         v.field("started");
         v.bool(&mut self.started);
         v.field("next");

@@ -245,6 +245,12 @@ pub trait Network: Engine + Any + Send {
     /// Visits the state of section `key`; an unknown key visits nothing.
     fn visit_section(&mut self, key: u8, v: &mut dyn Visitor);
 
+    /// Goes on with the PDCH's data blocks in `cs`, the scheme of the snapshot just loaded ([`Bts::visit_with`]). The
+    /// default does nothing: a network without packet data.
+    fn set_coding(&mut self, cs: Cs) {
+        let _ = cs;
+    }
+
     /// The network as it stands, copied, for a radio that hears it ahead of the phone's; `None` where it cannot be.
     fn twin(&self) -> Option<Box<dyn Network>> {
         None
@@ -271,7 +277,7 @@ pub trait Network: Engine + Any + Send {
 }
 
 /// The burst front end's settings, from the network options `ber`, `seed`, `speech`, `codec`, `cs` and `slots` (build
-/// facts).
+/// facts; a snapshot's `cs` and `slots` take their place when it is loaded, [`state`]).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AirConfig {
     /// Raw bit errors on the downlink's coded bits, parts per million (`--net ber=`, 0..=1,000,000); RXQUAL measures

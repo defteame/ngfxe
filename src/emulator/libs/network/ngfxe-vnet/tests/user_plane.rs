@@ -1572,28 +1572,83 @@ fn a_downlink_from_the_ccch_gets_its_timeslots_on_its_pacch() {
     );
 }
 
+/// The two sections of a network that say which timeslots it has and what is under way on them.
+fn saved(n: &mut Vnet) -> [Vec<u8>; 2] {
+    [
+        ngfxe_emu_state::save(ngfxe_vnet::SECTION.name, n).unwrap(),
+        ngfxe_emu_state::save(ngfxe_vnet::gprs::user::SECTION.name, &mut *n.user_plane).unwrap(),
+    ]
+}
+
+/// A new network of the cell `c`, with `bytes` ([`saved`]) loaded into it.
+fn restored(c: VnetCell, bytes: &[Vec<u8>; 2]) -> Result<Vnet, String> {
+    let mut n = Vnet::new(&NetConfig::new(c, HZ));
+    ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut n, &bytes[0]).map_err(|e| e.why)?;
+    ngfxe_emu_state::load(ngfxe_vnet::gprs::user::SECTION.name, &mut *n.user_plane, &bytes[1]).map_err(|e| e.why)?;
+    Ok(n)
+}
+
 /// A cell with several timeslots of packet data saves the downlink's, and reads them back; a cell with one saves what
-/// it always did, and neither takes the other's.
+/// it always did.
 #[test]
 fn the_further_timeslots_are_saved_with_their_cell() {
-    let save = |ms: &mut Ms| {
-        [
-            ngfxe_emu_state::save(ngfxe_vnet::SECTION.name, &mut ms.n).unwrap(),
-            ngfxe_emu_state::save(ngfxe_vnet::gprs::user::SECTION.name, &mut *ms.n.user_plane).unwrap(),
-        ]
-    };
     let mut three = download(3, 6, LONG, None).ms;
-    let bytes = save(&mut three);
-    let mut twin = Vnet::new(&NetConfig::new(three.n.cell, HZ));
-    ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut twin, &bytes[0]).unwrap_or_else(|e| panic!("{}", e.why));
-    ngfxe_emu_state::load(ngfxe_vnet::gprs::user::SECTION.name, &mut *twin.user_plane, &bytes[1])
-        .unwrap_or_else(|e| panic!("{}", e.why));
+    let bytes = saved(&mut three.n);
+    let twin = restored(three.n.cell, &bytes).unwrap();
     assert_eq!(twin.user_plane.multi, three.n.user_plane.multi);
     assert!(twin.user_plane.multi.unwrap().n_blocks > 0);
+    assert_eq!(on_slots(1).n.cell, on_slots(0).n.cell);
+}
 
-    let mut one = on_slots(1);
-    assert_eq!(one.n.cell, on_slots(0).n.cell);
-    let of_one = save(&mut one);
-    assert!(ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut one.n, &bytes[0]).is_err());
-    assert!(ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut three.n, &of_one[0]).is_err());
+/// A phone goes on on the timeslots it was kept with, whatever a new network has, and is kept again with them. Two and
+/// one, whose uplink is on the same timeslot, refuse each other's; so does a timeslot no cell has.
+#[test]
+fn a_load_goes_on_on_the_timeslots_of_the_snapshot() {
+    for (was, now) in [(1, 3), (1, 4), (3, 1), (4, 1), (3, 4), (4, 3), (2, 3), (2, 4), (3, 2)] {
+        let mut old = on_slots(was);
+        let bytes = saved(&mut old.n);
+        let new = on_slots(now).n.cell;
+        assert_ne!(old.n.cell, new);
+        let got = restored(new, &bytes);
+        if was == 2 {
+            let why = got.expect_err("a cell with two");
+            assert!(why.contains("(--net)") || why.contains("machine clock"), "{why}");
+            continue;
+        }
+        let mut got = got.unwrap_or_else(|why| panic!("{was} on {now}: {why}"));
+        assert_eq!(got.cell, old.n.cell, "{was} on {now}");
+        assert_eq!(got.user_plane.multi, old.n.user_plane.multi, "{was} on {now}");
+        let again = saved(&mut got);
+        assert_eq!(again, bytes, "{was} on {now}: kept again as it runs");
+        assert_eq!(
+            restored(new, &again).unwrap().cell,
+            old.n.cell,
+            "{was} on {now}: and once more"
+        );
+    }
+    let mut odd = on_slots(1);
+    odd.n.cell.pdch_tn = 6;
+    let bytes = saved(&mut odd.n);
+    let why = restored(on_slots(1).n.cell, &bytes).unwrap_err();
+    assert!(why.contains("the cell's PDCH timeslot is 6"), "{why}");
+}
+
+/// A download that was under way on one timeslot comes whole in a network that has three.
+#[test]
+fn a_download_goes_on_after_a_load_into_a_cell_of_more_timeslots() {
+    let mut ms = on_slots(1);
+    let frame: Vec<u8> = (0..590u32).map(|i| (i * 7) as u8).collect();
+    ms.n.gprs.dl.state = ngfxe_vnet::DlState::Data;
+    ms.n.gprs.dl.tfi = 1;
+    ms.n.gprs.dlq[0][..frame.len()].copy_from_slice(&frame);
+    ms.n.gprs.dlq_len[0] = frame.len() as u16;
+    ms.n.gprs.dlq_n = 1;
+    ms.n.user_plane.dl.heard_at = u64::from(ms.fn_) * TPF; // the watch's start
+    ms.listen(9);
+    assert!(ms.frames.is_empty() && !ms.part.is_empty(), "in the middle of it");
+    let bytes = saved(&mut ms.n);
+    ms.n = restored(on_slots(3).n.cell, &bytes).unwrap();
+    ms.listen(40);
+    assert_eq!(ms.frames.first(), Some(&frame));
+    assert!(ms.more.is_empty(), "one timeslot alone");
 }
