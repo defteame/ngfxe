@@ -321,4 +321,9 @@ pub mod words {
     pub const STOPPED: &str = "Cancelled. The list shows what is left.";
     /// The phone stopped answering.
     pub const SILENT: &str = "The phone didn't answer. The list shows what is left.";
+    /// The phone takes no notice of the cable for now: it may be asking its person something first.
+    pub const FIRST: &str = "If the phone asks for the time and the date, answer that first.";
+    /// It took no notice until the end.
+    pub const UNNOTICED: &str =
+        "The phone didn't answer. If it asks for the time and the date, answer that first, then try again.";
 }

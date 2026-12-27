@@ -67,6 +67,12 @@ function refusedSays(i: ItemView, s: Refused): Says {
       return bad("The phone is off", "Switch it on, then send it again.");
     case "no_answer":
       return bad("The phone didn't answer", "Wait until it has started, then send it again.");
+    case "unnoticed":
+      // looked for longer than a phone takes to start
+      return bad(
+        "The phone didn't answer",
+        "If it asks for the time and the date, answer that first, then send it again.",
+      );
     case "no_room":
       return bad(
         "No room for it on the phone",
@@ -125,6 +131,8 @@ export function says(i: ItemView): Says {
       return { tone: "quiet", line: "Waiting its turn" };
     case "connecting":
       return { tone: "quiet", line: "Looking for the phone…" };
+    case "unnoticed":
+      return step("If it asks for the time and the date, answer that first.");
     case "waiting_link":
       return s.step
         ? step(wayWords(s.words), { note: "The file goes by itself once it is on." })
@@ -207,6 +215,8 @@ export function brief(i: ItemView): string {
       return "Waiting";
     case "connecting":
       return "Starting";
+    case "unnoticed":
+      return "On the phone";
     case "name_taken":
       return "Name taken";
     case "sending":

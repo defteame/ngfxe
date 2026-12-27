@@ -288,6 +288,50 @@ fn bluetooth_is_asked_for_only_by_what_has_no_other_way() {
     );
 }
 
+/// A phone at its first start asks for the time and the date, and takes notice of no cable until it has them.
+#[test]
+fn a_phone_that_takes_no_notice_of_the_cable_may_be_asking_something_first() {
+    let mut b = Bench::new(Pc {
+        off: vec![AIR],
+        ..Pc::default()
+    });
+    b.flow.unnoticed();
+    assert_eq!(b.view().stage, Stage::Unnoticed);
+    b.fails(silent());
+    assert_eq!(b.why(), Some(RefusedWhy::Unnoticed));
+
+    // answered in time: the file goes, and what stops it then is another matter
+    b.flow.command(QueueCmd::Retry { item: b.item });
+    b.pump();
+    b.flow.unnoticed();
+    b.end(drives());
+    let id = b.id();
+    b.flow.update(
+        USB,
+        &Update::Started {
+            id,
+            what: String::new(),
+        },
+    );
+    assert_eq!(b.view().stage, Stage::Connecting);
+    b.flow.unnoticed();
+    assert_eq!(b.view().stage, Stage::Connecting, "the phone answered");
+    b.fails(silent());
+    assert_eq!(b.why(), Some(RefusedWhy::NoAnswer));
+
+    // cancelled meanwhile, it only says that
+    b.flow.command(QueueCmd::Retry { item: b.item });
+    b.pump();
+    b.flow.command(QueueCmd::Cancel { item: b.item });
+    b.flow.unnoticed();
+    assert_eq!(b.view().stage, Stage::Cancelling);
+
+    // over the air nobody looks at the cable
+    let mut b = Bench::inbox(&[]);
+    b.flow.unnoticed();
+    assert_eq!(b.view().stage, Stage::Connecting);
+}
+
 /// Into the folders of the phone's own drive that are a person's, and into no other of it, whatever was asked for.
 #[test]
 fn a_file_goes_into_a_person_s_folder_alone() {
@@ -602,4 +646,45 @@ fn the_pc_module_takes_the_link_that_is_on() {
     assert!(m.busy(), "the machine goes on saying what is on");
     assert_eq!(slice(&mut m, 2, &[0, 2]), [false, false, true, false]);
     assert_eq!(m.view().items[0].stage, Stage::Connecting);
+}
+
+/// The cable goes in, and out and in again every three seconds of the phone's: once is nothing to speak of, as a cable that
+/// was in while the phone started needs it. From the second time on the item says what the person may have to do first.
+#[test]
+fn the_second_time_in_vain_the_row_says_what_to_do_on_the_phone() {
+    let mut m = PcModule::new(&PcIdent {
+        product: String::from("RH-51"),
+        version: String::from("4.0421.4"),
+        links: [true, false, true, true],
+    });
+    let _ = m.add(vec![ContentFile::new("Lake.gif", synth::gif())]);
+    let mut slice = |tenths: u64| {
+        let seen: [Seen; LINKS] = std::array::from_fn(|k| Seen {
+            live: k == 3,
+            held: k == 3,
+            ..Seen::default()
+        });
+        let x = m.exchange(Duration::from_millis(100 * tenths), tenths, &seen, true);
+        (x.cable_again, m.view().items[0].stage.clone())
+    };
+    let (mut turns, mut said, mut end) = (Vec::new(), None, None);
+    for t in 1..1_000 {
+        let (again, stage) = slice(t);
+        if again {
+            turns.push(t);
+        }
+        if stage == Stage::Unnoticed {
+            said = said.or(Some(t));
+        } else if stage != Stage::Connecting {
+            end = Some((t, stage));
+            break;
+        }
+    }
+    assert_eq!(turns[..3], [turns[0], turns[0] + 30, turns[0] + 60]);
+    assert_eq!(said, Some(turns[1]));
+    let Some((t, Stage::Refused { why, .. })) = end else {
+        panic!("{end:?}")
+    };
+    assert_eq!(why, RefusedWhy::Unnoticed);
+    assert!((600..620).contains(&t), "{t}");
 }

@@ -195,8 +195,8 @@ pub struct PcModule {
     steps: u64,
     /// The jobs given outside the flow ([`PcModule::job`]) not ended yet: their ends are said too.
     own: Vec<(Transport, JobId)>,
-    /// Since when a job looks for the phone on the USB cable.
-    looks: Option<Duration>,
+    /// Since when a job looks for the phone on the USB cable, and whether the cable went out and in again for it already.
+    looks: Option<(Duration, bool)>,
     /// The links that were on in the phone when the page was last told ([`ContentView::on`]).
     told_on: Vec<Via>,
 }
@@ -517,6 +517,7 @@ impl PcModule {
     }
 
     /// Whether a job looks for the phone on the USB cable in vain for [`NOTICES`], and each time it has for as long again.
+    /// From the second time on the phone may be asking its person something first, which what looks for it says.
     fn unnoticed(&mut self) -> bool {
         let looks = |pc: &Pc| pc.running().is_some() && pc.connected() != Some(true);
         if !self.engines.pcs[index(Transport::Usb)].as_deref().is_some_and(looks) {
@@ -524,12 +525,16 @@ impl PcModule {
             return false;
         }
         let now = self.engines.now;
-        let since = *self.looks.get_or_insert(now);
-        let again = now.saturating_sub(since) >= NOTICES;
-        if again {
-            self.looks = Some(now);
+        let (since, before) = *self.looks.get_or_insert((now, false));
+        if now.saturating_sub(since) < NOTICES {
+            return false;
         }
-        again
+        self.looks = Some((now, true));
+        if before {
+            self.flow.unnoticed();
+            self.changes.unnoticed();
+        }
+        true
     }
 
     /// The jobs' updates to the log's lines and to the flow; what the phone sends by itself to the files it sent.

@@ -69,6 +69,8 @@ pub struct Changes {
     next: Option<(Doing, Vec<FileStep>)>,
     /// Work began since [`Changes::take_begun`].
     begun: bool,
+    /// The phone took no notice of the USB cable for the job under way ([`Changes::unnoticed`]).
+    unnoticed: bool,
     deleting: Option<FilesDeleting>,
     became: FilesDeleted,
     moved: bool,
@@ -210,6 +212,7 @@ impl Changes {
         };
         match port.run(job) {
             Ok(id) => {
+                self.unnoticed = false;
                 self.running = Some((id, doing));
                 Some((on, id))
             }
@@ -218,6 +221,15 @@ impl Changes {
                 self.failed(&doing, words::NO_CABLE);
                 None
             }
+        }
+    }
+
+    /// The phone took no notice of the USB cable though it went in again, and may be asking its person something first: a
+    /// change whose first look at the phone waits says so, and once more where it ends for it.
+    pub fn unnoticed(&mut self) {
+        if let Some((_, Doing::Into { .. } | Doing::Looks { .. })) = self.running {
+            self.unnoticed = true;
+            self.waits(Some(words::FIRST));
         }
     }
 
@@ -299,6 +311,7 @@ impl Changes {
                 return;
             }
             Err(JobError::Stopped(_)) => return self.failed(&doing, words::STOPPED),
+            _ if self.unnoticed => return self.failed(&doing, words::UNNOTICED),
             _ => return self.failed(&doing, words::SILENT),
         };
         match doing {

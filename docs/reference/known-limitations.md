@@ -99,7 +99,8 @@ What is missing:
 
 - Over its USB cable a PC reaches its files alone, not its modem, contacts or calendar.
 - Its software takes notice of a USB cable only as it goes in. One that is in while the phone starts is found once it is
-  taken out and put in again.
+  taken out and put in again. While its first start asks for the time and the date it takes no notice of any: answer
+  both, then send the file.
 - Over Bluetooth it finds no other devices than those two. Two emulated phones do not find each other.
 - Bluetooth sometimes stays Off when you switch it on. Choose On again.
 - If Bluetooth is off when you send something and you let the phone switch it on, the phone can go back without sending.

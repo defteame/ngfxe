@@ -54,6 +54,19 @@ describe("a file on its way to the phone", () => {
     for (const ask of [{ what: "list" } as const, null]) expect(asked(ask)).toMatchObject({ tone: "quiet" });
   });
 
+  it("says what to do first on a phone that takes no notice, and promises nothing of the file", () => {
+    expect(at({ stage: "unnoticed" })).toEqual({
+      tone: "step",
+      line: "On the phone",
+      step: "If it asks for the time and the date, answer that first.",
+    });
+    expect(no("unnoticed")).toEqual({
+      tone: "bad",
+      line: "The phone didn't answer",
+      note: "If it asks for the time and the date, answer that first, then send it again.",
+    });
+  });
+
   it("names a file's kind as a file from the phone has it, without an article or a format in brackets", () => {
     for (const [kind, words] of [
       ["a JPEG picture", "JPEG picture"],
@@ -160,6 +173,7 @@ describe("a file on its way to the phone", () => {
     for (const [why, line] of [
       ["phone_off", "The phone is off"],
       ["no_answer", "The phone didn't answer"],
+      ["unnoticed", "The phone didn't answer"],
       ["no_room", "No room for it on the phone"],
       ["installer_open", "The phone is still installing something else"],
       ["declined", "Not accepted on the phone"],
@@ -191,6 +205,7 @@ describe("a file on its way to the phone", () => {
     const every: Stage[] = [
       { stage: "checked" },
       { stage: "connecting" },
+      { stage: "unnoticed" },
       { stage: "name_taken", name: "Bomber.sis" },
       { stage: "sent", ask: null, late: true },
       { stage: "sent", ask: { what: "inbox" }, late: false },
@@ -204,6 +219,7 @@ describe("a file on its way to the phone", () => {
         [
           "phone_off",
           "no_answer",
+          "unnoticed",
           "no_room",
           "not_taken",
           "installer_open",

@@ -10,6 +10,7 @@ use ngfxe_app_model::content::changes::Changes;
 use ngfxe_app_model::content::flow::PcPort;
 use ngfxe_app_model::files::{FileHeld, FilesDeleted, FolderHeld, FolderMade, words};
 use ngfxe_app_model::personal::words::RESTORED as WENT_BACK;
+use ngfxe_pc::error::Error;
 use ngfxe_pc::files::{Entry, FileAnswer, FileStep, Service, split};
 use ngfxe_pc::job::{JobError, Outcome};
 use ngfxe_pc::virtual_pc::RESTORED;
@@ -288,6 +289,42 @@ fn a_stop_a_snapshot_and_silence_end_a_delete() {
     b.end(Ok(Outcome::Reset));
     assert_eq!(ended(&mut b).as_deref(), Some(words::SILENT));
     assert!(!b.c.busy() && b.has("C:\\Nokia\\Images\\Own.jpg"));
+}
+
+/// A phone at its first start's questions takes no notice of the cable: a change says what to do first, while it waits and
+/// once it ended. One the phone answered says what it always did.
+#[test]
+fn a_phone_that_takes_no_notice_of_the_cable_may_be_asking_something_first() {
+    let one = || vec![file("Nokia/Images", "Own.jpg", 6, false)];
+    let ended = |b: &mut Bench| b.c.take_deleted().remove(0).error;
+    let silent = || Err(JobError::Link(Error::Timeout("nothing on the cable".into())));
+    let mut b = bench();
+    b.c.delete(one(), Vec::new());
+    assert!(b.begin());
+    b.c.unnoticed();
+    assert_eq!(
+        b.c.deleting_changed().and_then(|d| d.why).as_deref(),
+        Some(words::FIRST)
+    );
+    b.end(silent());
+    assert_eq!(ended(&mut b).as_deref(), Some(words::UNNOTICED));
+
+    b.c.make(folder("", true), "Later".into());
+    assert!(b.begin());
+    b.c.unnoticed();
+    b.end(silent());
+    assert_eq!(b.c.take_made(), [FolderMade::not(words::UNNOTICED)]);
+
+    // it answered the first look: the delete is under way
+    b.c.delete(one(), Vec::new());
+    assert!(b.begin());
+    let steps = b.phone.jobs.last().cloned().unwrap();
+    let answers = steps.iter().map(|s| b.phone.step(s)).collect();
+    b.end(Ok(Outcome::Files(answers)));
+    assert!(b.begin());
+    b.c.unnoticed();
+    b.end(silent());
+    assert_eq!(ended(&mut b).as_deref(), Some(words::SILENT));
 }
 
 /// The phone's own files and folders stay, whatever is asked for: no job is made of it.

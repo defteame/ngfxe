@@ -32,6 +32,10 @@
 //! came up is not made up for by asking for one that does. An item whose person chose Bluetooth goes by it alone, and
 //! waits until the phone has it on.
 //!
+//! A phone that takes no notice of the USB cable though it went in twice ([`Flow::unnoticed`]) may be asking its person
+//! something first: the item says so while the phone is looked for ([`Stage::Unnoticed`]), and once that was in vain
+//! ([`RefusedWhy::Unnoticed`]).
+//!
 //! A program put on a drive and opened there by the phone keeps its link until its person is done with the phone's installer
 //! ([`PhoneAsk::Install`]): the phone runs one at a time. That it is installed is seen on the drive, as the phone then
 //! deletes the file. One the phone was left alone with ([`QueueCmd::Listed`], not there) leaves the link to the next item;
@@ -1215,6 +1219,7 @@ impl Flow {
                 why: match why_of(cur.why.unwrap_or(cur.install.why())) {
                     // the phone answered until then
                     RefusedWhy::NoAnswer if sent(&self.items[k].stage) => RefusedWhy::Stopped,
+                    RefusedWhy::NoAnswer if self.items[k].stage == Stage::Unnoticed => RefusedWhy::Unnoticed,
                     why => why,
                 },
                 left: cur.install.left(),
@@ -1232,6 +1237,18 @@ impl Flow {
             self.items[k].tried[lane(on)] = true;
             let on = self.on(&*port);
             self.way(k, on);
+        }
+    }
+
+    /// The phone took no notice of the USB cable though it went in again: the item that looks for it there says so. One
+    /// the phone answered already looks for nothing.
+    pub fn unnoticed(&mut self) {
+        let Some(cur) = self.current[lane(Transport::Usb)].as_ref().filter(|c| !c.met) else {
+            return;
+        };
+        let looks = |e: &Entry| e.id == cur.item && e.stage == Stage::Connecting;
+        if let Some(k) = self.items.iter().position(looks) {
+            self.stays(k, Stage::Unnoticed);
         }
     }
 

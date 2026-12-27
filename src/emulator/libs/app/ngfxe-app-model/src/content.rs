@@ -329,6 +329,9 @@ pub enum RefusedWhy {
     PhoneOff,
     /// The phone did not answer.
     NoAnswer,
+    /// The phone never took notice of the USB cable: it may be asking its person something first, as for the time and
+    /// the date at its first start.
+    Unnoticed,
     /// No room for it where it goes.
     NoRoom,
     /// The phone does not take a file of this kind.
@@ -375,6 +378,9 @@ pub enum Stage {
     Checked,
     /// The PC looks for the phone: nothing for the person to do.
     Connecting,
+    /// The PC still looks for the phone, which took no notice of the USB cable as it went in, nor as it went in again: it
+    /// may be asking its person something first, as for the time and the date at its first start.
+    Unnoticed,
     /// Waiting for the link: why (the person's step; a PC tool holding the cable).
     WaitingLink {
         /// The words.
@@ -488,6 +494,7 @@ impl Stage {
         match self {
             Stage::Checked => "waiting".to_owned(),
             Stage::Connecting => "connecting".to_owned(),
+            Stage::Unnoticed => "the phone takes no notice of the USB cable".to_owned(),
             Stage::WaitingLink { words, .. } => format!("waiting for the link: {words}"),
             Stage::Sending { done, total } => {
                 format!("sending: {} % ({done} of {total} bytes)", self.percent().unwrap_or(0))

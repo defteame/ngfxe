@@ -5899,7 +5899,7 @@ export type RefusedBy = "check" | "phone" | "link" | "stopped";
 /**
  * Why an item was refused, for a frontend that says it in its own words and with what helps.
  */
-export type RefusedWhy = "phone_off" | "no_answer" | "no_room" | "not_taken" | "installer_open" | "declined" | "wrong_code" | "stopped" | "other";
+export type RefusedWhy = "phone_off" | "no_answer" | "unnoticed" | "no_room" | "not_taken" | "installer_open" | "declined" | "wrong_code" | "stopped" | "other";
 
 /**
  * One change of a host's list of registries ([`crate::protocol::Command::ImageOffer`]'s `change`).
@@ -7062,7 +7062,7 @@ on: boolean, };
 /**
  * Where an item stands.
  */
-export type Stage = { "stage": "checked" } | { "stage": "connecting" } | { "stage": "waiting_link",
+export type Stage = { "stage": "checked" } | { "stage": "connecting" } | { "stage": "unnoticed" } | { "stage": "waiting_link",
 /**
  * The words.
  */

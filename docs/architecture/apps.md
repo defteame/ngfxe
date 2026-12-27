@@ -503,7 +503,8 @@ comes out for it, and the person is told. Once nothing needs the cable (`Exchang
 was there goes back in. A cable that a person put in stays. One that they pull out stays out until the next work begins,
 and a headset that they put in themselves is left alone. The 7610 never notices a cable that was in while it started, so
 while a job looks for the phone in vain, the cable goes out for a second and in again every few seconds
-(`Exchanged::cable_again`).
+(`Exchanged::cable_again`). While its first start asks for the time and the date it notices no cable at all, so from the
+second time on the file's row says to answer that first (`unnoticed`).
 
 The 6230's USB cable goes where the FBUS cable would, and a PC on the FBUS cable gets no answer while it is in. The FBUS
 link is then not live (`Seen::live`), and the PC module gives the FBUS cable's jobs to the USB cable (`Job::OnUsb`), where
