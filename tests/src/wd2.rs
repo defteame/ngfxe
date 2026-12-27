@@ -560,10 +560,11 @@ pub const EXTENSIONS_WALK: u32 = 0x5032_7CF4;
 /// writes; D: report 2026-12-10 §4.2\].
 pub const TICK_PERIOD: u32 = 0x75C75;
 /// The instructions the node runs from reset to the kernel's first thread switch, its reschedule routine's store of a
-/// new thread \[C:run: `wd2_boot`\]: 87,902,433 into the kernel's start, called from the cellular software's start. No
-/// TLB lockdown access comes before it: the cellular software's pair at `0x528A3AC4`, which Unicorn's TI925T takes as a
-/// no-op where the core reads back its lockdown, is not reached on the way, nor on to the node's stop \[C:run\].
-pub const NODE_STEPS_TO_SWITCH: u64 = 414_793_010;
+/// new thread \[C:run: `wd2_boot`\]: 87,902,383 into the kernel's start, called from the cellular software's start; 50
+/// more before the USB controller was modelled ([`KERNEL_CATCH`]). No TLB lockdown access comes before it: the cellular
+/// software's pair at `0x528A3AC4`, which Unicorn's TI925T takes as a no-op where the core reads back its lockdown, is
+/// not reached on the way, nor on to the node's stop \[C:run\].
+pub const NODE_STEPS_TO_SWITCH: u64 = 414_792_960;
 /// The thread the kernel switches to first, its reschedule routine's choice \[C:run: `wd2_boot`\].
 pub const SWITCH_THREAD: u32 = 0x8030_9890;
 /// Where a Thumb `BX PC` at a halfword address runs from reset to the kernel's first thread switch, in order, none in
@@ -591,7 +592,7 @@ pub const NODE_STEPS_TO_STOP: u64 = 1_015_201_214;
 /// for `0x15C0`, `MTC_STATE_INFO_IND`, whose action byte `0x0C` calls the variant's setter with 3, `0x52A420CC`\].
 pub const NOS_READY_TEXT: &str = "EKIFTask_RecvMessage: MTC_STATE_INFO_IND";
 /// The instruction its close followed \[C:run: `wd2_boot`\].
-pub const NOS_READY_AT: u64 = 414_399_375;
+pub const NOS_READY_AT: u64 = 414_399_317;
 /// The ISA tap's frame lines a session prints in its budget, the last at 206.1 M node ticks \[C:run: `wd2_boot`, behaviour
 /// 31; the CLI on the laid die, 14 alike to 330 M\]. Under behaviour 30 there were 16, the last at 157.7 M: the same
 /// lines in the same order, and two more, resource `0x09`'s indications (message `0xEF`) to the Symbian side's object
@@ -716,16 +717,16 @@ pub const ISA_VERSION_REQ: u8 = 0x01;
 pub const ISA_VERSION: u8 = 0x5B;
 /// STI at the bound: `STICR0`'s reads and the halfwords \[C:run: `wd2_boot`\].
 pub const STI_AT_BOUND: (u64, [u16; 11]) = (1, [2, 0x300, 0x205, 0, 0, 0, 0, 0, 0, 0, 0]);
-/// The kernel's software interrupts, IRQs and FIQs past the switch to that bound \[C:run: `wd2_boot`, behaviour 44\].
-pub const EXCEPTIONS_TO_STOP: (u64, u64, u64) = (773_098, 687, 133);
+/// The kernel's software interrupts, IRQs and FIQs past the switch to that bound \[C:run: `wd2_boot`, behaviour 45\].
+pub const EXCEPTIONS_TO_STOP: (u64, u64, u64) = (773_098, 686, 133);
 /// The register accesses past the switch to the bound, by row, (row, reads, writes) \[C:run: `wd2_boot`,
-/// behaviour 44\]: Symbian's start among them, the display port's driver and the card's; the display driver's DMA
+/// behaviour 45\]: Symbian's start among them, the display port's driver and the card's; the display driver's DMA
 /// transfers (`SDMA`), each completion served, and what its driver does after them (`TESTIF`, `GPIO`); the cellular
 /// software's SIM server (`SIMIF`).
 pub const AFTER_SWITCH_ROWS: [(&str, u64, u64); 17] = [
-    ("CTSI", 251_209, 984),
-    ("ICV", 2_529_211, 440),
-    ("TIMER", 637_122, 832_603),
+    ("CTSI", 251_214, 984),
+    ("ICV", 2_529_225, 440),
+    ("TIMER", 637_127, 832_611),
     ("TRACE", 0, 1889),
     ("TESTIF", 246, 246),
     ("PUP", 2, 4),
@@ -734,7 +735,7 @@ pub const AFTER_SWITCH_ROWS: [(&str, u64, u64); 17] = [
     ("API", 19, 19),
     ("SIMIF", 880, 720),
     ("BRAIN", 133, 97_962),
-    ("FICV", 2_526_919, 4),
+    ("FICV", 2_526_937, 4),
     ("GPIO", 177, 119),
     ("TC", 13, 13),
     ("MMC", 64, 108),
@@ -766,7 +767,7 @@ pub const KERNEL_LINES: usize = 14;
 pub const KERNEL_TEXT: [(u64, &str); 3] = [
     (329_068_402, "TRtcQueue::Add: 2"),
     (329_231_645, "PMM memory mapping end -----------------------"),
-    (408_290_546, "TRtcQueue::Add: 4"),
+    (408_290_480, "TRtcQueue::Add: 4"),
 ];
 /// Four of the cellular software's messages, its text type `0xC3`, each with the instruction its close followed and
 /// its port \[C:run: `wd2_boot`\]: its first, its MTC server's start (`MTC:SU` its start-up's); its start-up task's
@@ -775,8 +776,8 @@ pub const KERNEL_TEXT: [(u64, &str); 3] = [
 pub const NOS_TEXT: [(u64, u8, &str); 4] = [
     (329_595_490, 0xEF, "MTC:SU:main()"),
     (355_815_190, 0x6B, "MTC:SU:RUN_SELFTESTS"),
-    (408_295_460, 0x60, "EKIFTask_Activate: No midnight alarm"),
-    (414_399_375, 0x60, "EKIFTask_RecvMessage: MTC_STATE_INFO_IND"),
+    (408_295_394, 0x60, "EKIFTask_Activate: No midnight alarm"),
+    (414_399_317, 0x60, "EKIFTask_RecvMessage: MTC_STATE_INFO_IND"),
 ];
 /// The cellular software's binary blocks to the bound, each with the instruction its close followed and its port
 /// \[C:run: `wd2_boot`\]: the accessory server's (its task's port `0x4C`), each after its own text line, its ACI pin's
@@ -800,7 +801,7 @@ pub const STI_AT_SWITCH: ([u16; 11], [u64; 3]) = ([2, 0x300, 0x205, 0, 0, 0, 0, 
 pub const INIT_THREADS: [u32; 2] = [0x8030_3CF0, 0x8030_4FC0];
 /// The register accesses from the kernel's entry to its first switch, by row of the die's SoC table in the order first
 /// reached, (row, reads, writes) \[C:run: `wd2_boot`\].
-pub const KERNEL_ROWS: [(&str, u64, u64); 20] = [
+pub const KERNEL_ROWS: [(&str, u64, u64); 19] = [
     ("TIMER", 115, 140),
     ("BRAIN", 9, 12),
     ("CTSI", 6847, 145),
@@ -820,17 +821,19 @@ pub const KERNEL_ROWS: [(&str, u64, u64); 20] = [
     ("SIMIF", 4, 30),
     ("ACCIF", 9, 12),
     ("API", 381, 206),
-    ("USB", 1, 3),
 ];
 /// The rows no model answers that the kernel's start reaches to its first switch: (row, reads, writes) \[C:run:
-/// `wd2_boot`\]. The trace window, STI, the DSP memory window, LEAD3MMI, the API RAM, TESTIF and PUP are no longer
-/// among them: the OSMO part takes the window's stores, the UPP's STI window STI's 3 reads and 7 writes, the DSP's large
-/// RAM the DSP start's 9,732 halfwords, the UPP's latches LEAD3MMI's 5 writes, the API RAM's store the MDI's accesses,
-/// WD2's TESTIF its 117 reads and 75 writes, the UPP's PUP its 60 and 76, TIKU's GPIO bank its 9 and 11 and the UPP's
-/// SIMIF its 4 and 30.
-pub const KERNEL_CATCH: [(&str, u64, u64); 1] = [("USB", 1, 3)];
+/// `wd2_boot`\]: none. The trace window, STI, the DSP memory window, LEAD3MMI, the API RAM, TESTIF and PUP are no
+/// longer among them: the OSMO part takes the window's stores, the UPP's STI window STI's 3 reads and 7 writes, the
+/// DSP's large RAM the DSP start's 9,732 halfwords, the UPP's latches LEAD3MMI's 5 writes, the API RAM's store the
+/// MDI's accesses, WD2's TESTIF its 117 reads and 75 writes, the UPP's PUP its 60 and 76, TIKU's GPIO bank its 9 and 11
+/// and the UPP's SIMIF its 4 and 30. The USB controller is not among them either: no cable is in, its `VBUSDET_N`
+/// (GenIO 2) is high, and `eusbcc.dll` then leaves its registers alone \[C:fw: 4.0421.4's `0x503F57DC` and
+/// `0x503F58A8`\]. While nothing drove that pin it read low, a cable in, and the driver read the chip's mode and wrote
+/// it back without its pull-up bit (`0x503F4C28`): 1 read and 3 writes \[C:run: `wd2_boot`\].
+pub const KERNEL_CATCH: [(&str, u64, u64); 0] = [];
 /// The unknown accesses of the kernel's start to its first switch, (reads, writes) \[C:run: `wd2_boot`\].
-pub const KERNEL_UNKNOWN: (u64, u64) = (11, 8);
+pub const KERNEL_UNKNOWN: (u64, u64) = (10, 5);
 /// The DSP program in flash: its first count, the halfword before its first boot block \[C:fw: report 2026-12-10 §5.6;
 /// C:run: `wd2_boot`\].
 pub const DSP_PROGRAM: usize = 0xA000;
@@ -873,25 +876,26 @@ pub const SYSTEM_SELECT: [(u64, u32, u32); 4] = [
     (0x2E, 0x0C15_0004, 0x80),
     (329_528_282, 0x0C15_0002, 0x40),
     (352_608_283, 0x0C15_0002, 2),
-    (356_111_865, 0x0C15_0002, 1),
+    (356_111_847, 0x0C15_0002, 1),
 ];
 /// The rows no model answers the DSP reaches through its I/O view, (row, reads, writes) \[C:run: `wd2_boot`\]: the
-/// megacell's private pages (the spans between RHEA and LEAD3MMI, DSPDMA and DSPPLL: ports `0x0801`, `0x2802`,
-/// `0x3802`). TESTIF, PUP and the DSP's own DMA are no longer among them: their models take the DSP's pin selects, its
-/// direction register's write and the DMA's set-up.
-pub const DSP_CATCH: [(&str, u64, u64); 2] = [("RHEA..LEAD3MMI", 0, 1), ("DSPDMA..DSPPLL", 0, 2)];
+/// megacell's private pages (the spans between RHEA and LEAD3MMI, DSPDMA and DSPSIO: ports `0x0801`, `0x2802`).
+/// TESTIF, PUP, the DSP's serial port (`0x3802`) and its own DMA are no longer among them: their models take the DSP's
+/// pin selects, its direction register's write, the port's write and the DMA's set-up.
+pub const DSP_CATCH: [(&str, u64, u64); 2] = [("RHEA..LEAD3MMI", 0, 1), ("DSPDMA..DSPSIO", 0, 1)];
 /// The DSP's first record, its words as it lays them in the d2m ring \[C:run: `wd2_boot`\]: the sender, device `0x7C`,
 /// in its second word's high byte, the resource `0xD0` in its low byte, the length 1 \[C: the UPP's Lead3 announces
 /// itself so, `ngfxe-dsp-hle-mdi`'s evidence\].
 pub const DSP_FIRST_D2M: [u16; 4] = [0x1200, 0x7CD0, 0x0001, 0x0400];
-/// The DSP's instructions from its reset to its idle at the kernel's first switch \[C:run: `wd2_boot`, behaviour 44\].
-pub const DSP_TO_IDLE: u64 = 500_252;
-/// Its `IDLE`s to then: its first, and one after each of the interrupts it takes \[C:run: `wd2_boot`, behaviour 44\].
-pub const DSP_IDLES: u64 = 16;
+/// The DSP's instructions from its reset to its idle at the kernel's first switch \[C:run: `wd2_boot`, behaviour 45\].
+pub const DSP_TO_IDLE: u64 = 501_152;
+/// Its `IDLE`s to then: its first, and one after each of the interrupts it takes \[C:run: `wd2_boot`, behaviour 45\].
+pub const DSP_IDLES: u64 = 18;
 /// The interrupts it takes to then, through the routes its handlers serve: the step the trial's watch counts and the
 /// vector, the frame timing's (10, group 6), the MCU's mail's (14, the MDI's m2d source) and the codec interface's (4)
-/// \[C:run: `wd2_boot`, behaviour 44\]. The codec's frame comes as the cellular software powers the sound's converter
-/// to check for accessories; it has switched the interface's clock on right before (`ngfxe_node_wd2`'s `codec`).
+/// \[C:run: `wd2_boot`, behaviour 45\]. The codec's frames come as the cellular software powers the sound's converter
+/// to check for accessories; it has switched the interface's clock on right before (`ngfxe_node_wd2`'s `codec`). There
+/// are two since the DSP holds that clock on while its handler serves the first.
 pub const DSP_TAKEN: &[(u64, u8)] = &[
     (464_043, 10),
     (471_049, 14),
@@ -901,14 +905,15 @@ pub const DSP_TAKEN: &[(u64, u8)] = &[
     (481_715, 10),
     (482_655, 14),
     (482_711, 10),
-    (483_965, 14),
-    (484_013, 10),
-    (485_451, 14),
-    (485_507, 10),
-    (486_115, 10),
-    (493_121, 14),
-    (494_249, 4),
-    (494_983, 10),
+    (483_983, 14),
+    (484_039, 10),
+    (485_477, 14),
+    (485_533, 10),
+    (486_141, 10),
+    (493_147, 14),
+    (494_275, 4),
+    (495_009, 4),
+    (495_743, 10),
 ];
 /// The API RAM, the SoC table's `API` row: its base and size, the MDI's memory in the DSP's order
 /// (`ngfxe_node_wd2::api`).
@@ -935,7 +940,7 @@ pub const API_TO_SWITCH: [(u32, u32, u32, u64, u64); 11] = [
 ];
 /// The instruction of the MDI reset's last API RAM access, right before its write of the system select's bit 0 \[C:run:
 /// `wd2_boot`\].
-pub const API_RESET_END: u64 = 356_109_908;
+pub const API_RESET_END: u64 = 356_109_890;
 /// The MDI's four cursors at the switch (m2d head, m2d tail, d2m head, d2m tail) \[C:run: `wd2_boot`\]: the MCU's 17
 /// records taken by the DSP (118 words), the DSP's 17 taken by the MCU (189 words).
 pub const MDI_AT_SWITCH: [u16; 4] = [118, 118, 189, 189];
