@@ -1091,6 +1091,40 @@ fn two_idle_nodes_hand_off_seldom() {
     assert_eq!(m.nodes()[1].ape().now, m.clock().now.0);
 }
 
+/// The record of what the nodes gave their links: every item, with its node and the time it left, a latency before the
+/// other node was given it; the run is the same with it, and it goes with the next call or once it is switched off.
+#[test]
+fn the_record_holds_every_send_at_its_time() {
+    let mut whole = busy();
+    assert_eq!(whole.run(&mut Watch::default(), END), RunStop::Reached);
+    let mut m = busy();
+    assert!(m.take_link_record().is_empty(), "none is kept unasked");
+    m.record_links(true);
+    assert_eq!(m.run(&mut Watch::default(), END / 2), RunStop::Reached);
+    let mut sends = m.take_link_record();
+    assert_eq!(m.run(&mut Watch::default(), END), RunStop::Reached);
+    sends.extend(m.take_link_record());
+    assert_eq!(
+        m.save().expect("a save at a top"),
+        whole.save().expect("a save at a top")
+    );
+    let (cmt, ape) = logs(&m);
+    // the node beside the step node is given each item at its due time, the step node at the first top at or after
+    let from = |n: u8| sends.iter().filter(move |s| s.node == NodeId(n));
+    let due: Vec<_> = from(0).map(|s| (Time(s.at.0 + LATENCY), s.port, s.item)).collect();
+    assert_eq!(due[..ape.len()], ape[..]);
+    let due: Vec<_> = from(1)
+        .map(|s| (Time((s.at.0 + LATENCY).next_multiple_of(TPS)), s.port, s.item))
+        .collect();
+    assert_eq!(due[..cmt.len()], cmt[..]);
+    // the few past those were in flight at the end
+    assert!(sends.len() - ape.len() - cmt.len() <= 4, "{} sends", sends.len());
+
+    m.record_links(false);
+    assert_eq!(m.run(&mut Watch::default(), 2 * END), RunStop::Reached);
+    assert!(m.take_link_record().is_empty());
+}
+
 /// The links' section is the machine's last but the runner's, and the `machine` section counts the link.
 #[test]
 fn the_links_are_saved_with_the_machine() {

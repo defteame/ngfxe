@@ -63,6 +63,19 @@ use crate::runner::{MachineEvent, Runner};
 /// delivered, before the machine takes it as stuck ([`RunStop::NodeHalted`] with its last exit).
 const STUCK_RETURNS: u32 = 64;
 
+/// An item a node gave its links, as the record of them holds it ([`Machine::record_links`]).
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct LinkSend {
+    /// The node.
+    pub node: NodeId,
+    /// Its port.
+    pub port: PortId,
+    /// When it left the node.
+    pub at: Time,
+    /// The item.
+    pub item: LinkItem,
+}
+
 /// What a joined machine adds to a machine of one node: the other nodes' entry points and the links.
 pub(crate) struct Joined<N> {
     /// The board's links: what is in flight is theirs.
@@ -88,9 +101,24 @@ pub(crate) struct Joined<N> {
     /// A node's halt ended the run in its words: no node runs on, so each shows where it stood. Not state.
     halted: bool,
     fault: Option<LinkFault>,
+    /// The record of what the nodes gave the links, while one is kept. Not state.
+    record: Option<Vec<LinkSend>>,
 }
 
 impl<N> Joined<N> {
+    /// Gives node `node`'s taken sends to the links, stamped `at`: how many went, or the first a link refused, which
+    /// drops the rest.
+    fn give(&mut self, node: NodeId, at: Time) -> Result<usize, LinkFault> {
+        let n = self.sends.len();
+        for (port, item) in self.sends.drain(..) {
+            if let Some(r) = &mut self.record {
+                r.push(LinkSend { node, port, at, item });
+            }
+            self.links.send(node, port, at, item)?;
+        }
+        Ok(n)
+    }
+
     /// After a load at the top of step `steps`: its sends taken, nothing latched.
     pub(crate) fn loaded(&mut self, steps: u64) {
         self.taken = steps;
@@ -129,6 +157,7 @@ impl<N: StepNode + NodeRun> Machine<N> {
             halt: None,
             halted: false,
             fault: None,
+            record: None,
         }));
         m.window = 0;
         Ok(m)
@@ -139,6 +168,23 @@ impl<N: StepNode> Machine<N> {
     /// The link count the `machine` section records: 0 but in a joined machine.
     pub(crate) fn link_count(&self) -> u64 {
         self.joined.as_ref().map_or(0, |j| j.links.count() as u64)
+    }
+
+    /// Keeps a record of what the nodes give the links from here on, what no link carries too, or with `on` false stops
+    /// and drops it. An instrument: the run is the same with it. A machine of one node keeps none.
+    pub fn record_links(&mut self, on: bool) {
+        if let Some(j) = self.joined.as_deref_mut() {
+            j.record = on.then(Vec::new);
+        }
+    }
+
+    /// The record since the last call. Each node's items are in the order it sent them; one node's may stand before
+    /// another's earlier ones, as one runs ahead of the other.
+    pub fn take_link_record(&mut self) -> Vec<LinkSend> {
+        self.joined
+            .as_deref_mut()
+            .and_then(|j| j.record.as_mut())
+            .map_or_else(Vec::new, core::mem::take)
     }
 
     /// The step node's sends since the last top, stamped with its time now, once a top ([`Joined::taken`]). Called at
@@ -157,10 +203,7 @@ impl<N: StepNode> Machine<N> {
             return Ok(());
         }
         self.stats.link_sends += j.sends.len() as u64;
-        for (port, item) in j.sends.drain(..) {
-            j.links.send(NodeId(0), port, c.now, item)?;
-        }
-        Ok(())
+        j.give(NodeId(0), c.now).map(|_| ())
     }
 
     /// A joined machine's work at the run loop's top: the step node's sends, then, where its window ends, the hand-off.
@@ -404,21 +447,17 @@ impl<N: StepNode> Machine<N> {
             return Some(0);
         };
         self.nodes[i].take_sends(&mut j.sends);
-        let sent = j.sends.len();
-        let mut refused = None;
-        for (port, item) in j.sends.drain(..) {
-            if let Err(f) = j.links.send(NodeId(i as u8), port, at, item) {
-                refused = Some(f);
-                break;
+        match j.give(NodeId(i as u8), at) {
+            Ok(sent) => {
+                self.stats.link_sends += sent as u64;
+                Some(sent)
+            }
+            Err(f) => {
+                j.fault.get_or_insert(f);
+                self.window = 0;
+                None
             }
         }
-        if let Some(f) = refused {
-            j.fault.get_or_insert(f);
-            self.window = 0;
-            return None;
-        }
-        self.stats.link_sends += sent as u64;
-        Some(sent)
     }
 
     /// Latches a node's stop for the next top.
