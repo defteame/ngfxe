@@ -22,6 +22,7 @@ import { pageStorage } from "@ngfxe/ui-kit/storage";
 import type { ImageCard, PhoneCard } from "../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { HOME_BEFORE } from "../../model/privacy/seen";
+import { STATUS_ROOM } from "../../shared/layout/barHeights";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { HomeBar, StorageSilent, usePageColumn } from "../chrome";
 import { useApp, useAppStore, usePicks } from "../../store/context";
@@ -306,13 +307,13 @@ export function Home() {
     </section>
   );
   return (
-    <div className="@container/page flex h-full flex-col bg-background">
+    <div className="@container/page relative flex h-full flex-col bg-background">
       {/* Privacy among the bar's links here too, with the website and the source, as on every page's bar */}
       <HomeBar />
       <main
         ref={scroller}
         {...focusRoom}
-        className="min-h-0 flex-1 [scrollbar-gutter:stable] overflow-auto overscroll-contain"
+        className={cn("min-h-0 flex-1 [scrollbar-gutter:stable] overflow-auto overscroll-contain", STATUS_ROOM.into)}
         // a scroll into view (keyboard focus) stops clear of the offer
         style={room > 0 ? { scrollPaddingBottom: room } : undefined}
       >

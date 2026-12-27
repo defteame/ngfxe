@@ -17,10 +17,12 @@ import { Callout } from "@ngfxe/ui-kit/components/form";
 import { SectionHead } from "@ngfxe/ui-kit/components/section-label";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { focusRoom } from "@ngfxe/ui-kit/focus-room";
+import { cn } from "@ngfxe/ui-kit/utils";
 
 import { HomeBar, HomeWay, usePageColumn, useWordsShown } from "../chrome";
 import { HomeStatusLine } from "../home";
 import { flagOn, pageFlags } from "../../core/flags";
+import { STATUS_ROOM } from "../../shared/layout/barHeights";
 import { hostCan } from "../../store/can";
 import { useApp, useAppStore, usePicks } from "../../store/context";
 import { modelNames, offers } from "../../model/library/models";
@@ -256,7 +258,7 @@ export function Skins() {
     };
   };
   return (
-    <div className="@container/page flex h-full flex-col bg-background">
+    <div className="@container/page relative flex h-full flex-col bg-background">
       {/* no door to this page in its own bar: the way back is its door */}
       <HomeBar skins={false} title="Skin editor">
         <HomeWay
@@ -267,7 +269,7 @@ export function Skins() {
       </HomeBar>
       <main
         {...focusRoom}
-        className="min-h-0 flex-1 overflow-auto overscroll-contain"
+        className={cn("min-h-0 flex-1 overflow-auto overscroll-contain", STATUS_ROOM.into)}
         // its scrollbar's room kept whether or not it scrolls, so the column stays put as cards come and go
         style={{ scrollbarGutter: "stable" }}
       >

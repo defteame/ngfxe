@@ -768,8 +768,9 @@ parts away until it fits, before the frame is drawn. A bar the window brought to
 there. What runs past its end meanwhile is cut at the bar, so it never gives the page scrollbars.
 
 These pages' status bar stands only while it has something to say (the core's news, *Loading…*, an error, a
-development build's diagnostics mark), at every window and in both densities. Its row is at the window's foot then, the
-page keeping its own bottom padding meanwhile, so nothing above it moves. While it is away its words are still a live
+development build's diagnostics mark), at every window and in both densities. It stands over the page's foot then, in
+room the page keeps under its last row whether or not the bar is there (`barHeights.ts`'s `STATUS_ROOM`): nothing moves
+as it comes and goes, scrolled or not, and it hides nothing one can press. While it is away its words are still a live
 region, so what comes is read out.
 
 On a phone turned on its side the page leads with its content: a tighter column and a compact head.

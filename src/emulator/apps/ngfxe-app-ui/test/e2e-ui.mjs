@@ -20,7 +20,7 @@
 //   the immersive view and the size steps;
 // - `rings`: the keyboard's focus ring in each theme and mode (2 px at least, at 3:1 on its ground) on Home's top bar,
 //   a dialog's buttons, a menu's items, the rail and the sheet's tabs;
-// - `ring-room`, `offer-room`, `narrower`, `scheme`, `press-fill`: see their functions.
+// - `ring-room`, `offer-room`, `line-room`, `narrower`, `scheme`, `press-fill`: see their functions.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -1789,6 +1789,171 @@ export function uiScenes({ page, opt, url, withQuery }) {
     };
   }
 
+  /** `line-room`: the status line of Home, a model's page and the Skins page (*Loading…*, the core's news) moves nothing
+   *  as it comes and goes, and hides nothing at the page's end, in Chrome: on a phone's window (a finger) and a desktop's
+   *  (a mouse), each page at its top and scrolled to its end. The list read again, as when a tab is shown again: every
+   *  control of the page is where it was, at the moment the line stands and after it. The line held: the same, the
+   *  page's last control clear of it, itself at its centre, and so when the keyboard's focus brings it into view. Its
+   *  words are a live region all the while. */
+  async function lineRoom() {
+    const windows = {
+      phone: { viewport: PHONE },
+      desktop: { viewport: { ...DESK, width: 1280, height: 640 }, extra: [MOUSE] },
+    };
+    // what the page's measures share: the controls of its scroller, their boxes, the line and the last control
+    const TOOLS = `(() => {
+      const main = () => document.querySelector("main");
+      const bar = () => document.querySelector("footer[data-status-bar]");
+      const controls = () =>
+        [...main().querySelectorAll("button, a[href], input, select, summary")].filter(
+          (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible",
+        );
+      const r2 = (v) => Math.round(v * 100) / 100;
+      const named = (e) => (e.getAttribute("aria-label") || e.textContent || e.tagName).trim().replace(/\\s+/g, " ").slice(0, 40);
+      const places = () => {
+        const m = main();
+        return {
+          boxes: controls().map((e) => {
+            const r = e.getBoundingClientRect();
+            return [named(e), r2(r.left), r2(r.top), r2(r.width), r2(r.height)];
+          }),
+          scroll: [r2(m.scrollTop), m.scrollHeight - m.clientHeight],
+          stands: !bar().hasAttribute("data-status-bar-away"),
+          live: !!bar().querySelector('[role="status"][aria-live="polite"]'),
+        };
+      };
+      const last = () => {
+        const e = controls().at(-1);
+        const r = e.getBoundingClientRect();
+        const b = bar().getBoundingClientRect();
+        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { name: named(e), clear: r2(b.top - r.bottom), hit: !!at && (at === e || e.contains(at)) };
+      };
+      // the list read again as a window focused again reads it, and the controls as the line stands
+      const read = () =>
+        new Promise((done) => {
+          let during = null;
+          const seen = new MutationObserver(() => {
+            const now = places();
+            if (now.stands) during = now;
+            else if (during !== null) {
+              seen.disconnect();
+              done(during);
+            }
+          });
+          seen.observe(bar(), { attributes: true });
+          setTimeout(() => {
+            seen.disconnect();
+            done(during);
+          }, 5000);
+          window.dispatchEvent(new Event("focus"));
+        });
+      const hold = () => {
+        const mark = document.createElement("span");
+        mark.id = "ngfxe-line-held";
+        mark.textContent = "Held";
+        bar().querySelector("[data-diag-slot]").append(mark);
+      };
+      window.__line = { places, last, read, hold, main, controls };
+      return true;
+    })()`;
+    /** The controls that moved between two readings, at most four said. */
+    const moved = (a, b) => {
+      if (a.boxes.length !== b.boxes.length) return [`${a.boxes.length} controls, then ${b.boxes.length}`];
+      return a.boxes
+        .map((box, i) => [box, b.boxes[i]])
+        .filter(([x, y]) => x.some((v, i) => (typeof v === "number" ? Math.abs(v - y[i]) > 0.5 : v !== y[i])))
+        .slice(0, 4)
+        .map(([x, y]) => `${x[0]}: ${x.slice(1).join(" ")} to ${y.slice(1).join(" ")}`);
+    };
+    const cases = [];
+    const errorsSeen = [];
+    let product = null;
+    for (const [name, how] of Object.entries(windows)) {
+      const phone = name === "phone";
+      const { b, p, errors } = await page({ at: demo({ still: "1" }), ...how });
+      product = b.product;
+      const look = async (where) => {
+        await p.eval("document.fonts.ready.then(() => true)");
+        await p.eval(TOOLS);
+        for (const end of [false, true]) {
+          const row = { window: name, page: where, at: end ? "end" : "top" };
+          const why = [];
+          await p.eval(
+            `(() => { const m = window.__line.main(); m.scrollTop = ${end ? "m.scrollHeight" : "0"}; return true; })()`,
+          );
+          // past the least time between two readings (`../src/app/libraryWatch.ts`'s `READ_GAP_MS`)
+          await sleep(2300);
+          const before = await p.eval("window.__line.places()");
+          row.scrolls = before.scroll[1] > 0;
+          const during = await p.eval("window.__line.read()");
+          await sleep(100);
+          const after = await p.eval("window.__line.places()");
+          if (before.stands || after.stands) why.push("the line stands with nothing to say");
+          if (during === null) why.push("the line never stood while the list was read");
+          else why.push(...moved(before, during).map((m) => `as the list was read: ${m}`));
+          why.push(...moved(before, after).map((m) => `after it was read: ${m}`));
+          await p.eval("window.__line.hold(); true");
+          await until(
+            async () => ((await p.eval("window.__line.places()")).stands ? true : null),
+            5000,
+            "the line held",
+          );
+          const held = await p.eval("window.__line.places()");
+          why.push(...moved(before, held).map((m) => `the line held: ${m}`));
+          if (![before, during ?? held, after, held].every((r) => r.live)) why.push("no live region");
+          await keep(p, `line-${name}-${where}-${row.at}`);
+          if (end) row.last = await p.eval("window.__line.last()");
+          else {
+            // the last control brought into view by the keyboard's focus, the line standing
+            await p.eval("window.__line.controls().at(-1).focus(); true");
+            await sleep(300);
+            row.last = await p.eval("window.__line.last()");
+            await p.eval("document.activeElement.blur(); true");
+          }
+          if (!(row.last.clear >= 0)) why.push(`${row.last.name} under the line: ${String(row.last.clear)} px`);
+          if (row.last.hit !== true) why.push(`${row.last.name} not at its own centre`);
+          await p.eval(`document.getElementById("ngfxe-line-held").remove(); true`);
+          await until(
+            async () => ((await p.eval("window.__line.places()")).stands ? null : true),
+            5000,
+            "the line gone",
+          );
+          row.ok = why.length === 0;
+          if (!row.ok) row.why = why;
+          cases.push(row);
+        }
+      };
+      try {
+        await until(() => has(p, PHONE_ROWS), 30000, "Home's phones");
+        await look("home");
+        await press(p, phone, 'button[data-product="AB-12"]');
+        await until(() => has(p, "[data-images]"), 15000, "the model's images");
+        await look("model");
+        await press(p, phone, "header button", "Home");
+        await until(() => has(p, PHONE_ROWS), 15000, "Home again");
+        await press(p, phone, 'button[aria-label="Skin editor"]');
+        await until(() => has(p, '[data-skin-package="demo-phone"] [data-skin-tile] img'), 15000, "a skin's tile");
+        await look("skins");
+      } catch (e) {
+        cases.push({ window: name, ok: false, why: [String(e instanceof Error ? e.message : e)] });
+      } finally {
+        errorsSeen.push(...errors);
+        await b.close();
+      }
+    }
+    // Home is longer than either window: its end is one that a scroll reaches
+    const scrolled = Object.keys(windows).every((w) =>
+      cases.some((r) => r.window === w && r.page === "home" && r.at === "end" && r.scrolls),
+    );
+    const checks = {
+      still: cases.length === 12 && cases.every((r) => r.ok),
+      scrolled,
+      no_errors: errorsSeen.length === 0,
+    };
+    return { ok: Object.values(checks).every(Boolean), browser: product, checks, cases, errors: errorsSeen };
+  }
+
   /** `narrower`: a window over Home on a phone, the phone's own window made narrower under it (393 px to 360, as a
    *  foldable or a split screen makes it), in Chrome. For a frame Home's top bar needs more room than it has, the page
    *  is laid out wider than the window and the dialog with it, until the bar gives a word away: the page says no error
@@ -2006,6 +2171,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
     scheme,
     pressFill,
     offerRoom,
+    lineRoom,
     narrower,
     otherEmulators,
   };

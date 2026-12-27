@@ -16,19 +16,23 @@ export const BAR_GROUND = cn(
 );
 
 /** The status bar; `joined`: something stands at its end (`StatusBarEnd`), which keeps the window's edge. Its first
- *  words start where the top bar's wordmark does. `away`: it has nothing to say, so it is out of sight and takes no
- *  room, its words still read by assistive technology (a live region that is there before its words come says them). */
+ *  words start where the top bar's wordmark does. `over`: it stands over its page's foot, in the room the page keeps
+ *  there (`STATUS_ROOM`), and takes none of the page's own, so nothing moves as it comes and goes. `away`: it has
+ *  nothing to say, so it is out of sight and takes no room, its words still read by assistive technology (a live region
+ *  that is there before its words come says them). */
 export function StatusBar({
   children,
   className,
   ref,
   joined = false,
+  over = false,
   away = false,
 }: {
   children: ReactNode;
   className?: string;
   ref?: Ref<HTMLElement>;
   joined?: boolean;
+  over?: boolean;
   away?: boolean;
 }) {
   return (
@@ -40,6 +44,7 @@ export function StatusBar({
           : [
               BAR_GROUND,
               "gap-3",
+              over && "absolute inset-x-0 bottom-0 z-(--z-chrome)",
               "pl-[max(0.75rem,calc(env(safe-area-inset-left,0px)+0.25rem))]",
               joined ? "pr-0.5" : "pr-[max(0.75rem,env(safe-area-inset-right,0px))]",
             ],

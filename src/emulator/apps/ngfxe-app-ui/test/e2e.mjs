@@ -22,8 +22,8 @@
 // The scenes (the `all` table at the foot), by what they need. Scenes in a module of their own are documented there.
 //
 // On the demo core (`?core=demo`, the query replaced; no die):
-//   kit, audit, touch-ui, jank, toasts, motion, rings, scheme, press-fill, ring-room, offer-room, narrower  the design
-//            system (`./e2e-ui.mjs`)
+//   kit, audit, touch-ui, jank, toasts, motion, rings, scheme, press-fill, ring-room, offer-room, line-room, narrower
+//            the design system (`./e2e-ui.mjs`)
 //   other-emulators  *Try other projects*' dialog by a click, a key and a finger, its links (`./e2e-ui.mjs`)
 //   bar-widths  (--names, --pages, --rounds) the top bar at every width of the window with the phones' names, on Home
 //            and over a running phone: settled in one round at each (`./bar-widths.mjs`)
@@ -5708,6 +5708,7 @@ const all = {
   rings: design.rings,
   "ring-room": design.ringRoom,
   "offer-room": design.offerRoom,
+  "line-room": design.lineRoom,
   narrower: design.narrower,
   "other-emulators": design.otherEmulators,
   "bar-widths": () => barWidths({ page, url, opt }),

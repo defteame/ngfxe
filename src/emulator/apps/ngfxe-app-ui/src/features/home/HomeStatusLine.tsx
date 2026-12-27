@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The status bar of Home, a model's page and the Skins page: the app's line. It stands only while it has something to
-// say (the core's news, Loading…, an error, a development build's diagnostics mark), at every window: its row at the
-// window's foot then, the page keeping its own bottom padding meanwhile, so nothing above it moves
-// (`docs/architecture/ui.md`).
+// say (the core's news, Loading…, an error, a development build's diagnostics mark), at every window: at the window's
+// foot then, over the room the page keeps there all the while (`../../shared/layout/barHeights.ts`'s `STATUS_ROOM`), so
+// nothing above it moves (`docs/architecture/ui.md`).
 
 import { useRef } from "react";
 
@@ -19,7 +19,7 @@ export function HomeStatusLine() {
   const bar = useRef<HTMLElement>(null);
   const marked = useDiagMarked(bar);
   return (
-    <StatusBar ref={bar} away={!message && !busy && !marked}>
+    <StatusBar ref={bar} over away={!message && !busy && !marked}>
       <div role="status" aria-live="polite" className="flex min-w-0 flex-1 items-center gap-2 truncate">
         {busy ? <Spinner size="note" /> : null}
         {message ? (

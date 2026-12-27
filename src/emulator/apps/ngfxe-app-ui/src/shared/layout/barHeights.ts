@@ -8,6 +8,7 @@
 // from the theme's `--chrome-top-bar`, `--chrome-status-bar` or `--chrome-phone-bar`, which no bar draws.
 
 import { tokenPx } from "@ngfxe/ui-kit/tokens";
+import { cn } from "@ngfxe/ui-kit/utils";
 
 /** The top bar's height, in the spacing's steps (`--spacing`, a quarter of a rem: 12 are 48 px). */
 export const TOP_STEPS = 12;
@@ -23,6 +24,17 @@ export const BAR_HEIGHT = {
   /** A phone's bar hidden: its row the home indicator's safe area alone, the stage taking the rest (a padding, the
    *  bar's face and tab standing absolute in it). */
   lineStowed: "pb-[env(safe-area-inset-bottom,0px)]",
+} as const;
+
+/** The room a page keeps for a status bar that comes and goes over its foot (`StatusBar`'s `over`), there whether or
+ *  not the bar is: `end` under its content, the bar's height and a gap, so its last row stands clear of it; `into`
+ *  under what a scroll into view brings, so a control the keyboard reaches does. */
+export const STATUS_ROOM = {
+  end: cn(
+    "pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+0.5rem+env(safe-area-inset-bottom,0px))]",
+    "@3xl/page:pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+0.5rem+env(safe-area-inset-bottom,0px))]",
+  ),
+  into: "scroll-pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+env(safe-area-inset-bottom,0px))]",
 } as const;
 
 /** The spacing's step in pixels: the page's `--spacing`, else a quarter of the root's type size (a document without

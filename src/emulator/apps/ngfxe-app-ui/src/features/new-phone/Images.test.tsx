@@ -3,7 +3,7 @@
 // `../../model/library/images.test.ts`), its rows' Start, download, icon buttons and removal asks, and what an import
 // brings, listed as Imported and lit a moment.
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
@@ -371,6 +371,24 @@ describe("Upload image", () => {
       expect(document.querySelector('li[data-key="images/mine.nor"]')).toHaveAttribute("data-highlight");
     });
     expect(document.querySelector('li[data-key="images/mine.nor"]')).toHaveAttribute("data-kind", "imported");
+  });
+
+  it("shows a ring in its icon's place while files are read, its button as it is", async () => {
+    const { h } = await modelPage();
+    const zone = document.querySelector<HTMLElement>("[data-drop-zone]");
+    if (!zone) throw new Error("no uploader");
+    const button = within(zone).getByRole("button", { name: "Choose a file…" });
+    const drawn = () => [zone.querySelectorAll("svg").length, zone.querySelectorAll("svg.animate-spin").length];
+    act(() => {
+      h.store.setState({ scanning: false });
+    });
+    expect(drawn()).toEqual([1, 0]);
+    act(() => {
+      h.store.setState({ scanning: true });
+    });
+    expect(drawn()).toEqual([1, 1]);
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button.querySelector("svg")).toBeNull();
   });
 
   it("says the next import where the last one's words were, never two of them", async () => {

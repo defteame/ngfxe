@@ -440,6 +440,26 @@ fn homes_last_row_stands_clear_of_the_install_offer() {
     }
 }
 
+/// The status line of Home, a model's page and the Skins page (*Loading…*, the core's news) stands over the page's foot:
+/// as it comes and goes nothing on the page moves, at its top or its end, and at its end the last control is clear of
+/// it, on a phone's window and a desktop's (`e2e-ui.mjs`'s `line-room`). Chrome only, for the DevTools' viewport.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn the_status_line_moves_nothing_and_hides_nothing() {
+    let test = "web_app::the_status_line_moves_nothing_and_hides_nothing";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for r in e2e(&node, &serve(&dist), &[], &["line-room"]) {
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {r}");
+    }
+}
+
 /// A phone's window made narrower (393 px to 360) under a dialog open over Home (*Phone content…*): the page says no
 /// error meanwhile, the dialog ends as wide as the window, and it still answers (`e2e-ui.mjs`'s `narrower`). Chrome
 /// only, for the DevTools' viewport.

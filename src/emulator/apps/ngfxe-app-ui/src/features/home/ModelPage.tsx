@@ -22,6 +22,7 @@ import { focusRoom } from "@ngfxe/ui-kit/focus-room";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { Build, Images, RegistryBanner, Upload } from "../new-phone";
 import { HomeBar, HomeWay, usePageColumn } from "../chrome";
+import { STATUS_ROOM } from "../../shared/layout/barHeights";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../store/context";
 import { VIEW_WORDS, type ModelView } from "../../model/library/views";
@@ -108,7 +109,7 @@ export function ModelPage() {
   // on a phone turned on its side the head is compact, so the first flash images show without a scroll
   const turned = useShellLayout().turned;
   return (
-    <div className="@container/page flex h-full flex-col bg-background">
+    <div className="@container/page relative flex h-full flex-col bg-background">
       <HomeBar title={o.model}>
         {/* on a phone-sized window the way back is its arrow alone (the model's name is the page's heading) */}
         <HomeWay
@@ -117,7 +118,10 @@ export function ModelPage() {
           }}
         />
       </HomeBar>
-      <main {...focusRoom} className="min-h-0 flex-1 [scrollbar-gutter:stable] overflow-auto overscroll-contain">
+      <main
+        {...focusRoom}
+        className={cn("min-h-0 flex-1 [scrollbar-gutter:stable] overflow-auto overscroll-contain", STATUS_ROOM.into)}
+      >
         <div className={pageColumn}>
           <header className={cn("flex items-center", turned ? "gap-3" : "gap-5")}>
             <ModelPicture skin={o.skin} product={o.product} size={turned ? 72 : 132} />

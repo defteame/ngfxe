@@ -7,6 +7,7 @@ import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
+import { STATUS_ROOM } from "../../shared/layout/barHeights";
 import { renderIn, started, wordsAre } from "../../test/harness";
 import { HomeStatusLine } from "./HomeStatusLine";
 
@@ -61,13 +62,17 @@ describe("Home's status line", () => {
     expect(bar).toHaveAttribute("data-status-bar-away");
     expect(bar).toHaveClass("sr-only");
     expect(bar?.querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
-    // the page keeps its own bottom padding meanwhile, clear of the home indicator
-    expect(document.querySelector("main > div")?.className).toContain("pb-[max(1rem,env(safe-area-inset-bottom,0px))]");
+    // the page keeps the bar's room under its last row, there or not
+    const column = document.querySelector("main > div")?.className;
+    expect(column).toContain(STATUS_ROOM.end.split(" ")[0]);
     act(() => {
       h.store.setState({ message: { text: "Everyday phone is deleted", error: false } });
     });
     expect(bar).not.toHaveAttribute("data-status-bar-away");
     expect(within(bar as HTMLElement).getByRole("status")).toHaveTextContent("Everyday phone is deleted");
+    // over the page's foot, in that room: out of the page's flow, so the page is as it was
+    expect(bar).toHaveClass("absolute", "bottom-0");
+    expect(document.querySelector("main > div")?.className).toBe(column);
     // Loading… too
     act(() => {
       h.store.setState({ message: null, scanning: true });

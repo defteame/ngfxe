@@ -7,6 +7,7 @@ import { UploadIcon } from "lucide-react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
+import { Spinner } from "@ngfxe/ui-kit/components/form";
 import type { ImageCard } from "../../core/types";
 import { twoMemories, whyNot } from "../../model/library/families";
 import { leftOutLines } from "../../model/library/importWords";
@@ -67,15 +68,19 @@ export function Upload({ product }: { product: string }) {
       >
         {/* the icon beside the first line, the button wrapping under the words on a narrow row */}
         <span className="inline-flex items-start gap-3 text-body text-muted-foreground">
-          <span className="flex h-(--text-body--line-height) shrink-0 items-center" aria-hidden="true">
-            <UploadIcon className="size-icon" />
+          <span
+            className="flex h-(--text-body--line-height) w-icon shrink-0 items-center justify-center"
+            aria-hidden="true"
+          >
+            {/* while files are read a ring in the icon's box: the button beside it stays as wide as it is */}
+            {scanning ? <Spinner /> : <UploadIcon className="size-icon" />}
           </span>
           Drop a flash image here, or
         </span>
         {picks ? (
           <Button
             variant="outline"
-            loading={scanning}
+            aria-busy={scanning || undefined}
             onClick={() => {
               store.getState().pick("images");
             }}
