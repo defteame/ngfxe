@@ -17,8 +17,8 @@
 //! not restore this tree's, so the base's bench runs the build from power-on by the presses kept beside this tree's
 //! snapshot to the same step, with every option the maker's run was given, its preparation's (`--call-in`) among them.
 //! A state made with an option the base's `run` refuses (`--call-in`, which a bench's `run` takes since its TIKU machine
-//! is the session's) the base cannot reach: its class is measured on this tree's side alone ([`BaseOwn::Refused`]),
-//! and the report says so; it never reaches another state silently. One exception, by the base's exact words: a base
+//! is the session's, and of a TIKU die alone) the base cannot reach: its class is measured on this tree's side alone
+//! ([`BaseOwn::Refused`]), and the report says so; it never reaches another state silently. One exception, by the base's exact words: a base
 //! from before the network's time refuses `--net time=off` (its bench's `--net` knows no time), and its network gives
 //! no time, as the option asks, so it makes its own and runs without the pair ([`BaseOwn::MadeWithoutTime`]), and the
 //! report says so too.
@@ -389,20 +389,18 @@ pub(crate) fn base_held_snapshot(
         no_time = true;
     }
     let out = if no_time { out_no_time } else { out };
-    if !o.status.success()
-        && let Some(opt) = refused_option(&String::from_utf8_lossy(&o.stderr))
-    {
-        log(&format!(
-            "held, the base's own: its run takes no `{opt}`, so it cannot reach this state"
-        ));
-        return Ok(BaseOwn::Refused(opt));
-    }
-    held::outcome(
+    let refused = base_outcome(
         &a,
         o.status.code().unwrap_or(-1),
         String::from_utf8_lossy(&o.stdout).into_owned(),
         &String::from_utf8_lossy(&o.stderr),
     )?;
+    if let Some(opt) = refused {
+        log(&format!(
+            "held, the base's own: its run takes no `{opt}`, so it cannot reach this state"
+        ));
+        return Ok(BaseOwn::Refused(opt));
+    }
     if !work.is_file() {
         return Err(format!("{} wrote no snapshot to {}", base.display(), work.display()));
     }
@@ -428,9 +426,14 @@ pub(crate) const TIME_OFF_REFUSED: &str = "--net time=off: the bench takes off, 
 /// Whether a base's `run` failed on [`TIME_OFF_REFUSED`] alone: a line of its error output that is its words with the
 /// bench's prefix, nothing looser.
 fn refuses_time_off(stderr: &str) -> bool {
+    says(stderr, TIME_OFF_REFUSED)
+}
+
+/// Whether a line of a bench's error output is `words` with the bench's prefix, nothing looser.
+fn says(stderr: &str, words: &str) -> bool {
     stderr
         .lines()
-        .any(|l| l.trim_end().strip_prefix("ngfxe-bench: ") == Some(TIME_OFF_REFUSED))
+        .any(|l| l.trim_end().strip_prefix("ngfxe-bench: ") == Some(words))
 }
 
 /// Whether the state's options hold the pair `--net time=off`.
@@ -464,11 +467,35 @@ pub(crate) enum BaseOwn {
     Refused(String),
 }
 
-/// The option a bench's `run` refused, as its error names it (unknown argument `--call-in`).
-fn refused_option(stderr: &str) -> Option<String> {
-    let (_, rest) = stderr.split_once("unknown argument `")?;
-    let (opt, _) = rest.split_once('`')?;
-    Some(opt.to_owned())
+/// The options a bench's `run` takes of a TIKU die alone.
+const TIKU_ASKS: [&str; 3] = ["--call-in", "--mic", "--sounds"];
+
+/// The option a bench's `run` with `args` refused, as its error names it: one it does not know (unknown argument
+/// `--call-in`), or the first of [`TIKU_ASKS`] among `args`, on another die ([`machine::ASKS_REFUSED`]).
+fn refused_option(stderr: &str, args: &[String]) -> Option<String> {
+    if let Some((_, rest)) = stderr.split_once("unknown argument `") {
+        let (opt, _) = rest.split_once('`')?;
+        return Some(opt.to_owned());
+    }
+    if !says(stderr, machine::ASKS_REFUSED) {
+        return None;
+    }
+    args.iter().find(|a| TIKU_ASKS.contains(&a.as_str())).cloned()
+}
+
+/// What a base's finished `run` with `args` came to: none, or the option it refused ([`refused_option`]), which leaves
+/// the class to this tree's side.
+///
+/// # Errors
+///
+/// Any other failure: the base's run is broken, and the report ends on it.
+fn base_outcome(args: &[String], code: i32, stdout: String, stderr: &str) -> Result<Option<String>, String> {
+    if code != 0
+        && let Some(opt) = refused_option(stderr, args)
+    {
+        return Ok(Some(opt));
+    }
+    held::outcome(args, code, stdout, stderr).map(|_| None)
 }
 
 #[cfg(test)]
@@ -515,14 +542,45 @@ mod tests {
         );
     }
 
-    /// A base whose `run` refuses an option the state is made with names that option; any other failure names none.
+    /// 0.4.6's refusal of a call on a die that is no TIKU one, its words exactly.
+    const TIKU_ALONE: &str = "ngfxe-bench: --call-in and --mic: a TIKU machine's here (the session's machine); this \
+                              die's is the bench's own\n";
+
+    /// A base whose `run` refuses an option the state is made with leaves the class to this side and names the option,
+    /// whether it does not know it or takes it of a TIKU die alone.
     #[test]
     fn a_base_that_refuses_an_option_names_it() {
-        assert_eq!(
-            refused_option("ngfxe-bench: unknown argument `--call-in`\n"),
-            Some(String::from("--call-in"))
-        );
-        assert_eq!(refused_option("ngfxe-bench: ab12-0100: no such build"), None);
+        let a = args("run ab12-0100 --call-in 800M:+1 --dsp hle --steps 9");
+        for refusal in [
+            "ngfxe-bench: unknown argument `--call-in`\n",
+            TIKU_ALONE,
+            &format!("POLL pc=0\n{TIKU_ALONE}"),
+        ] {
+            assert_eq!(
+                base_outcome(&a, 1, String::new(), refusal),
+                Ok(Some(String::from("--call-in"))),
+                "{refusal}"
+            );
+        }
+    }
+
+    /// A base whose `run` fails otherwise is broken: the report ends on it, with a call among its options too.
+    #[test]
+    fn a_base_whose_run_fails_ends_the_report() {
+        let a = args("run ab12-0100 --call-in 800M:+1 --dsp hle --steps 9");
+        for (code, failure) in [
+            (1, "ngfxe-bench: ab12-0100: no such build"),
+            (1, "ngfxe-bench: --call-in 800M:+1: STEP:FROM"),
+            (1, "ngfxe-bench: --call-in and --mic: a TIKU machine's here"),
+            (101, "thread 'main' panicked at src/machine.rs:1:1"),
+            (-1, ""),
+        ] {
+            let e = base_outcome(&a, code, String::new(), failure).unwrap_err();
+            assert!(e.contains(&format!("exited {code}: {failure}")), "{e}");
+        }
+        // the refusal's words without such an option in the run: not a refusal of this state's
+        assert!(base_outcome(&args("run ab12-0100 --steps 9"), 1, String::new(), TIKU_ALONE).is_err());
+        assert_eq!(base_outcome(&a, 0, String::new(), TIKU_ALONE), Ok(None));
     }
 
     /// The keys' run, whose snapshot is kept, logs beside it; the scenario's runs log nothing.

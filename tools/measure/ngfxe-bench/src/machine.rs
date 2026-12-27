@@ -336,6 +336,11 @@ fn tiku_switches(list: &mut Vec<(String, bool)>, on: bool, names: &str) -> Resul
     Ok(())
 }
 
+/// The refusal of a TIKU machine's asks ([`TikuAsks`]) on another die. A later bench knows this one's refusal by these
+/// words (`prep.rs`), so they stay as they are.
+pub(crate) const ASKS_REFUSED: &str =
+    "--call-in and --mic: a TIKU machine's here (the session's machine); this die's is the bench's own";
+
 /// A TIKU machine's asks (`--call-in STEP:FROM`, `--mic none`, `--sounds none`) into `o`'s [`TikuAsks`]: whether `a`
 /// was one. A function of its own, as [`carry_opt`]: [`opts`]' frame stays under clippy's stack-size threshold.
 ///
@@ -779,9 +784,7 @@ fn build_one(
         return finish(a, o, None, false);
     }
     if o.asks.is_some() {
-        return Err(String::from(
-            "--call-in and --mic: a TIKU machine's here (the session's machine); this die's is the bench's own",
-        ));
+        return Err(String::from(ASKS_REFUSED));
     }
     // the die opened as the session opens it: the board its identity resolves to, the media laid
     let spec = Spec::flash("final.nor", die);
