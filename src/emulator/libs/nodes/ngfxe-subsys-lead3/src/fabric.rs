@@ -10,7 +10,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-/// Foreign bank accesses a side announces on stderr before it only counts them.
+/// Foreign bank accesses a side announces on stderr before it only counts them, and the DSP's bus errors at a place.
 pub const ANNOUNCE: u32 = 8;
 
 /// Why the fabric could not be laid out.

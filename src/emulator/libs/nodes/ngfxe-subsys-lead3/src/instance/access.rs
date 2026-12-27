@@ -209,16 +209,27 @@ impl Lead3Instance {
         }
     }
 
-    /// The bus error `e` DSP `who`'s core raised and goes on from: a line each, counted by its place for the report,
-    /// and an event, which ends the core's run in its step.
+    /// The bus error `e` DSP `who`'s core raised and goes on from: counted by its place for the report, the first
+    /// [`ANNOUNCE`] at a place a line each (a program may meet one over and over), and an event, which ends the core's
+    /// run in its step.
     #[cold]
     pub fn bus_error(&mut self, fx: &mut ngfxe_emu_core::Effects, who: &str, e: &ngfxe_cpu_c55x::BusError) {
         self.events += 1;
-        match self.bus_errors.iter_mut().find(|(pc, _)| *pc == e.pc) {
-            Some((_, n)) => *n += 1,
-            None => self.bus_errors.push((e.pc, 1)),
+        let n = match self.bus_errors.iter_mut().find(|(pc, _)| *pc == e.pc) {
+            Some((_, n)) => {
+                *n += 1;
+                *n
+            }
+            None => {
+                self.bus_errors.push((e.pc, 1));
+                1
+            }
+        };
+        let last = u64::from(ANNOUNCE);
+        if n <= last {
+            let more = if n == last { "; more here are only counted" } else { "" };
+            fx.print(Stream::Stderr, format_args!("lead3     {who} {e}{more}"));
         }
-        fx.print(Stream::Stderr, format_args!("lead3     {who} {e}"));
     }
 
     /// Replaces the I/O view with `io` (a node's RHEA dual view, attached once) and forgets both views' remembered

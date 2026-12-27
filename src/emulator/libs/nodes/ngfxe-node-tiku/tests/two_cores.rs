@@ -896,8 +896,8 @@ fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
     ways.iter().map(|w| of(w)).collect()
 }
 
-/// Each bus error either core goes on from is a line of the machine's, once and in its step: the A-DSP, out, comes home
-/// before the step, which the machine takes.
+/// Each bus error either core goes on from is counted by the machine, the first eight a line in their step: the A-DSP,
+/// out, comes home before the step, which the machine takes.
 fn bus_errors_are_said_in_their_step(ways: &[usize]) {
     let turn = |n: u32| {
         let mut p = Vec::new();
@@ -917,7 +917,13 @@ fn bus_errors_are_said_in_their_step(ways: &[usize]) {
             .filter(|l| l.contains(&format!("{who} bus error at ")))
             .count()
     };
-    assert!(of("cdsp") > 20 && of("adsp") > 20, "{lines:?}");
+    assert_eq!([of("cdsp"), of("adsp")], [8, 8], "{lines:?}");
+    let met = one.fab().dsps.iter().map(|d| d.bus_errors.clone());
+    assert!(
+        met.clone().all(|m| matches!(m[..], [(_, 21..)])),
+        "{:?}",
+        met.collect::<Vec<_>>()
+    );
     for (k, s) in same_of(&w, ways) {
         assert!(s.homes[4] > 0, "{:?}: {s:?}", WAYS[k]);
     }
