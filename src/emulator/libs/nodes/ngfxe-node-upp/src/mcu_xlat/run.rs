@@ -24,7 +24,7 @@ impl UppNode {
     #[inline(always)]
     pub(super) fn xlat_refused_by(&mut self, lines: impl FnOnce(&mut Fab) -> (bool, bool)) -> Option<usize> {
         // 2-6: the lead's reasons too
-        if let Err(why) = self.mcu_may_run_alone(lines) {
+        if let Err(why) = self.mcu_may_run_alone(false, lines) {
             return Some(why);
         }
         let cpsr = self.cpu.cpsr();

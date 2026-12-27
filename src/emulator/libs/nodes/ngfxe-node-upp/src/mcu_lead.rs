@@ -32,7 +32,15 @@
 //! A write of the MCU's to a bank still ends its lead: the DSP could read it too early.
 //!
 //! A lead starts at the top of an interleaved step whose DSP runs, when `lead_calm` holds, and covers at most the
-//! steps to the next device phase's due, the batch's bound and an adaptive cap (`lead_adapt`).
+//! steps to the next device phase's due, the batch's bound, the NOR die's next edge and an adaptive cap (`lead_adapt`).
+//!
+//! While the die programs, erases or is suspended, its driver runs in the MCU's RAM and reads the die's status until the
+//! work is done. Up to the die's next edge its answers move by commands alone, but for the toggle bits its reads move
+//! (`ngfxe_part_mem::nor::Nor::poll_key`), and the DSP reads the array beside the device, never the status. So a lead
+//! starts beside the busy die too and keeps the MCU's reads of it (`Fab::lead_chip`): the toggle bits and the reads'
+//! counts are put back at a set-back past them, and the poll detector is told of the reads kept at the lead's end. A
+//! command is a write to a device and ends the lead, refused. Where that edge is no further than the longest lead, leads
+//! hold the whole wait (`UppNode::lead_holds_the_wait`): no waiting loop is recorded there, and none ends a lead.
 //!
 //! Not state: the marks, the journal and the counts are this process's, and every lead leaves the MCU where the steps
 //! it passed leave it, before the step's end. The switch is `UppNode::set_mcu_lead` (on as built).
@@ -42,8 +50,12 @@ use alloc::vec::Vec;
 use ngfxe_cpu_arm::StepResult;
 use ngfxe_cpu_arm::mgba::{Binding, LeadMark};
 use ngfxe_emu_bus::kind;
-use ngfxe_emu_core::{AgentId, RunExit, StepNode, StoreId, Time, Width};
+use ngfxe_emu_core::{Access, AccessKind, AgentId, Origin, RunExit, StepNode, StoreId, Time, Width};
+use ngfxe_emu_instruments::polldet::PollRead;
+use ngfxe_emu_instruments::probe::Probe;
+use ngfxe_part_mem::nor::ReadMark;
 
+use crate::devs::id;
 use crate::fabric::{Fab, in_rom};
 use crate::node::{UppNode, ticks};
 
@@ -61,6 +73,14 @@ pub(crate) struct Undo {
     old: [u8; 4],
 }
 
+/// A read of the busy NOR die a lead made: what it moved, as it was before it, and the read as the poll detector is told
+/// of it.
+#[derive(Copy, Clone, Debug)]
+struct ChipRead {
+    before: ReadMark,
+    read: PollRead,
+}
+
 /// The fabric's part of the lead, on while the MCU runs ahead. Not state.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LeadWatch {
@@ -70,6 +90,10 @@ pub(crate) struct LeadWatch {
     pub(crate) foul: bool,
     /// The bytes the lead's writes replaced, oldest first.
     pub(crate) journal: Vec<Undo>,
+    /// The NOR die is busy past the lead's end, and the MCU's reads of it are kept.
+    busy: bool,
+    /// Those reads, oldest first.
+    chip: Vec<ChipRead>,
     /// The last region found readable: its base and size (a cache).
     rd: Option<(u32, u32)>,
     /// The last region found writable plain memory: its base and size, its backing's store and the offset of its base.
@@ -77,11 +101,13 @@ pub(crate) struct LeadWatch {
 }
 
 impl LeadWatch {
-    /// Starts a lead, forgetting the caches (the view may have changed since).
-    pub(crate) fn begin(&mut self) {
+    /// Starts a lead, `busy` beside the busy NOR die, forgetting the caches (the view may have changed since).
+    pub(crate) fn begin(&mut self, busy: bool) {
         self.on = true;
         self.foul = false;
         self.journal.clear();
+        self.busy = busy;
+        self.chip.clear();
         self.rd = None;
         self.wr = None;
     }
@@ -110,6 +136,8 @@ impl Fab {
                 self.lead.rd = Some((r.base, r.size));
                 true
             }
+            // the full path keeps it (`Fab::lead_chip`)
+            Some(r) if self.lead.busy && r.kind == kind::MMIO && r.dev == Some(id::NOR) => true,
             // not kept in the cache: the window shows banks the DSP holds beside it
             Some(_) if self.held_banks().is_some() && self.held_at(pa).is_some() => true,
             Some(_) => {
@@ -166,6 +194,70 @@ impl Fab {
         Some((b.store, b.offset.wrapping_add(a.wrapping_sub(r.base))))
     }
 
+    /// The lead's read of `w` at `pa` through the full path, `ctx` its origin: made and kept where the NOR die answers it
+    /// and is busy past the lead's end. `None` for any other access, and where a probe looks at such reads or the poll
+    /// detector may have a line to say, which belongs to the read's own step.
+    #[inline(never)]
+    pub(crate) fn lead_chip(&mut self, pa: u32, w: Width, ctx: &Origin) -> Option<u32> {
+        if !self.lead.busy {
+            return None;
+        }
+        let r = self.view.region(self.view.region_at(pa)?)?;
+        let n = u32::try_from(self.lead.chip.len()).ok()?.saturating_add(1);
+        if r.kind != kind::MMIO
+            || r.dev != Some(id::NOR)
+            || !r.accepts(w)
+            || self.obs.probe.get().is_some_and(Probe::wants_mmio)
+            || !self.obs.poll.read_may_wait(ctx.pc, pa, n)
+        {
+            return None;
+        }
+        let a = Access::new(
+            &self.cpu_ac(ctx),
+            self.view.space(),
+            pa.wrapping_sub(r.base),
+            w,
+            AccessKind::Read,
+        );
+        let before = self.d.nor.read_mark();
+        // the lead's start is the read's time: the die answers the same at any before its next edge
+        let value = self.d.nor.read(&a, &self.stores, &mut self.cx.fx) & w.value_mask();
+        self.view.counters_mut().n_reads += 1;
+        self.lead.chip.push(ChipRead {
+            before,
+            read: PollRead {
+                pc: ctx.pc,
+                addr: pa,
+                value,
+                size: w.bytes(),
+            },
+        });
+        Some(value)
+    }
+
+    /// Takes back the lead's reads of the die down to `len`.
+    fn lead_chip_undo(&mut self, len: usize) {
+        if let Some(r) = self.lead.chip.get(len) {
+            let before = r.before;
+            self.d.nor.take_back(&before);
+            self.lead.chip.truncate(len);
+        }
+    }
+
+    /// The lead's reads of the die as its steps leave them: the poll detector told, and counted as the quiet reads they
+    /// are. Returns how many.
+    fn lead_chip_end(&mut self) -> u64 {
+        let n = self.lead.chip.len() as u64;
+        for i in 0..self.lead.chip.len() {
+            let r = self.lead.chip[i].read;
+            // it says nothing, by the check before the read was made
+            self.obs.poll.read(&mut self.cx.fx, r.pc, r.addr, r.value, r.size, 0);
+        }
+        self.lead.chip.clear();
+        self.mcu_quiet_reads += n;
+        n
+    }
+
     /// Puts the journal back down to `len` entries, newest first.
     fn lead_undo(&mut self, len: usize) {
         while self.lead.journal.len() > len {
@@ -201,6 +293,12 @@ pub struct McuLeadStats {
     pub set_back: u64,
     /// Instructions those set-backs dropped.
     pub dropped: u64,
+    /// Leads beside the busy NOR die.
+    pub busy: u64,
+    /// The steps they covered.
+    pub busy_steps: u64,
+    /// The MCU's reads of the die kept in them.
+    pub chip_reads: u64,
 }
 
 /// The MCU lead. Not state.
@@ -210,14 +308,16 @@ pub(crate) struct McuLead {
     start: Binding,
     /// The marks: `marks[0]` the core at the lead's start, `marks[i]` after its `i`-th instruction.
     marks: Vec<LeadMark>,
-    /// Beside each mark: the MCU view's reads and writes, the journal's length.
-    side: Vec<(u64, u64, usize)>,
+    /// Beside each mark: the MCU view's reads and writes, the journal's length, the reads of the die kept.
+    side: Vec<(u64, u64, usize, usize)>,
     /// The poll detector at the start: its blocks seen, asleep.
     poll: (u64, bool),
     /// The view's reads and writes when the MCU stopped.
     end: (u64, u64),
     /// The longest lead (adaptive).
     cap: u64,
+    /// A lead may start beside the busy NOR die ([`UppNode::set_mcu_lead_busy_chip`]).
+    busy_chip: bool,
     /// The counts.
     pub stats: McuLeadStats,
 }
@@ -231,6 +331,7 @@ impl Default for McuLead {
             poll: (0, false),
             end: (0, 0),
             cap: 64,
+            busy_chip: true,
             stats: McuLeadStats::default(),
         }
     }
@@ -263,6 +364,11 @@ impl UppNode {
     /// every step's top is the same either way.
     pub fn set_mcu_lead(&mut self, on: bool) {
         self.mcu_lead_on = on;
+    }
+
+    /// Lets the MCU lead start beside the busy NOR die (as built), or not. A run-time switch, not state.
+    pub fn set_mcu_lead_busy_chip(&mut self, on: bool) {
+        self.mcu_lead.busy_chip = on;
     }
 
     /// Turns the MCU's decoded block cache on or off (`ngfxe_cpu_arm::mgba::blocks`; off as built), only where every
@@ -308,20 +414,28 @@ impl UppNode {
         n: &mut u64,
         halt: &mut Option<(AgentId, RunExit)>,
     ) -> Lead {
-        if !self.lead_calm(events) || (WAIT && self.mcu_wait.recording()) {
+        let busy = !self.fab.d.nor.transparent() || self.fab.nor_busy();
+        if (busy && !self.lead_beside_busy_chip())
+            || !self.lead_calm(events, busy)
+            || (WAIT && self.mcu_wait.recording())
+        {
             return Lead::No;
         }
         let f = &*self.fab;
-        let s = f.cx.steps;
-        // the steps s..s+k-1: no device phase due at the end of any but the last, below the batch's bound
+        let (s, now) = (f.cx.steps, f.cx.now);
+        // the steps s..s+k-1: no device phase due at the end of any but the last, below the batch's bound, the die
+        // steady through them
+        let edge = f.d.nor.nor.next_edge(now).map_or(u64::MAX, |e| e.saturating_sub(now));
         let k = until_step
             .saturating_sub(s)
-            .min(f.st.quiet_until.saturating_sub(f.cx.now))
+            .min(f.st.quiet_until.saturating_sub(now))
+            .min(edge)
             .min(self.mcu_lead.cap);
         if k < LEAD_MIN {
             return Lead::No;
         }
-        let (led, stop) = self.lead_mcu::<WAIT>(k);
+        let through = busy && edge <= LEAD_MAX;
+        let (led, stop) = self.lead_mcu::<WAIT>(k, busy, through);
         let st = &mut self.mcu_lead.stats;
         st.leads += 1;
         match stop {
@@ -382,6 +496,13 @@ impl UppNode {
         if kept < led || stop == Stop::Impure {
             self.lead_set_back(s, kept);
         }
+        if busy {
+            let n = self.fab.lead_chip_end();
+            let st = &mut self.mcu_lead.stats;
+            st.busy += 1;
+            st.busy_steps += kept;
+            st.chip_reads += n;
+        }
         if kept < led {
             let st = &mut self.mcu_lead.stats;
             st.set_back += 1;
@@ -417,14 +538,38 @@ impl UppNode {
         Lead::Continue
     }
 
-    /// Whether a lead may start: run-ahead is on, nothing observes the DSP, `mcu_may_run_alone` holds, the fetch window
-    /// is plain memory no other master writes, and no event point holds.
-    fn lead_calm(&mut self, events: &[u16]) -> bool {
+    /// Whether a lead may start while the NOR die is out of its array: its answers move by its reads and its next edge
+    /// alone, and those reads are quiet (`crate::quiet`).
+    fn lead_beside_busy_chip(&self) -> bool {
+        let f = &*self.fab;
+        let die = &f.d.nor.nor;
+        self.mcu_lead.busy_chip
+            && f.quiet_ports
+            && !matches!(f.d.dsp, crate::slot::DspSlot::Shadow(_))
+            && die.poll_key().is_some()
+            && die.next_edge(f.cx.now).is_none_or(|e| e > f.cx.now)
+    }
+
+    /// Whether leads hold the wait for the busy NOR die up to its next edge, so that no waiting loop is to be recorded in
+    /// it (one whose recording is under way goes on).
+    pub(crate) fn lead_holds_the_wait(&self) -> bool {
+        let f = &*self.fab;
+        f.d.nor
+            .nor
+            .next_edge(f.cx.now)
+            .is_some_and(|e| e.saturating_sub(f.cx.now) <= LEAD_MAX)
+            && self.lead_beside_busy_chip()
+            && !self.mcu_wait.recording()
+    }
+
+    /// Whether a lead may start, `busy` beside the busy NOR die: run-ahead is on, nothing observes the DSP,
+    /// `mcu_may_run_alone` holds, the fetch window is plain memory no other master writes, and no event point holds.
+    fn lead_calm(&mut self, events: &[u16], busy: bool) -> bool {
         if !self.run_ahead || self.lle.as_deref().is_some_and(|a| a.observer.is_some()) {
             return false;
         }
         // the lines read by the cache's own reader, as the next step's delivery reads them
-        if self.mcu_may_run_alone(Fab::lines).is_err() {
+        if self.mcu_may_run_alone(busy, Fab::lines).is_err() {
             return false;
         }
         let own = self
@@ -436,17 +581,22 @@ impl UppNode {
     }
 
     /// Whether the MCU may run on its own from this step's top: `Err` with the first reason it may not, as an index
-    /// into `crate::mcu_xlat`'s `NO` (2 [`Fab::nothing_waits`] fails, 3 the die is out of its array, 4 an interrupt
+    /// into `crate::mcu_xlat`'s `NO` (2 [`Fab::nothing_waits`] fails, 3 the die is out of its array and not `busy`, a
+    /// caller that sees to it, 4 an interrupt
     /// line is up and unmasked, 5 the I-bit observer's last look is not the I bit as it stands, 6 a prefetch abort is
     /// latched or an injection due). `lines` reads the lines: [`Fab::lines`], or one that leaves the cache as it is
     /// (the lockstep's look at a hop).
     #[inline(always)]
-    pub(crate) fn mcu_may_run_alone(&mut self, lines: impl FnOnce(&mut Fab) -> (bool, bool)) -> Result<(), usize> {
+    pub(crate) fn mcu_may_run_alone(
+        &mut self,
+        busy: bool,
+        lines: impl FnOnce(&mut Fab) -> (bool, bool),
+    ) -> Result<(), usize> {
         let f = &mut *self.fab;
         if !f.nothing_waits() {
             return Err(2);
         }
-        if !f.d.nor.transparent() || f.nor_busy() {
+        if !busy && (!f.d.nor.transparent() || f.nor_busy()) {
             return Err(3);
         }
         let (irq, fiq) = lines(f);
@@ -467,8 +617,9 @@ impl UppNode {
     }
 
     /// Runs the MCU alone from the current step, `k` steps at most, with a mark after each kept instruction; returns
-    /// the steps kept and how it stopped. The node's count and time do not move; the MCU's own count does.
-    fn lead_mcu<const WAIT: bool>(&mut self, k: u64) -> (u64, Stop) {
+    /// the steps kept and how it stopped. The node's count and time do not move; the MCU's own count does. `busy`: the
+    /// NOR die is out of its array, its reads kept; `through`: no waiting loop's head ends it.
+    fn lead_mcu<const WAIT: bool>(&mut self, k: u64, busy: bool, through: bool) -> (u64, Stop) {
         let (cpu, f) = (&mut self.cpu, &mut *self.fab);
         let l = &mut *self.mcu_lead;
         let s = f.cx.steps;
@@ -480,8 +631,8 @@ impl UppNode {
         l.side.clear();
         cpu.lead_mark(&mut l.marks, 0);
         let c = f.view.counters();
-        l.side.push((c.n_reads, c.n_writes, 0));
-        f.lead.begin();
+        l.side.push((c.n_reads, c.n_writes, 0, 0));
+        f.lead.begin(busy);
         let ev0 = cpu.lead_events();
         const IF: u32 = ngfxe_cpu_arm::psr::I | ngfxe_cpu_arm::psr::F;
         let masks = cpu.cpsr() & IF;
@@ -495,7 +646,7 @@ impl UppNode {
             if j != 0 && (f.panic.at(pc) || cpu.pabt_due(n)) {
                 break Stop::Before;
             }
-            if !f.obs.poll.counts_only(pc) || (WAIT && self.mcu_wait.lead_stop(cpu, f, pc)) {
+            if !f.obs.poll.counts_only(pc) || (WAIT && !through && self.mcu_wait.lead_stop(cpu, f, pc)) {
                 break Stop::Before;
             }
             f.obs.poll.block(pc);
@@ -511,7 +662,7 @@ impl UppNode {
             {
                 l.stats.insns += 1;
                 // put its writes back now and forget their watch hits (none was waiting at the start): the DSP's
-                // part runs before the MCU is set back
+                // part runs before the MCU is set back (which takes its reads of the die back: the DSP sees none)
                 f.lead_undo(l.side[j as usize].2);
                 if f.stores.has_hits() {
                     f.stores.take_hits(|_| {});
@@ -525,7 +676,8 @@ impl UppNode {
             j += 1;
             cpu.lead_mark(&mut l.marks, j as usize);
             let c = f.view.counters();
-            l.side.push((c.n_reads, c.n_writes, f.lead.journal.len()));
+            l.side
+                .push((c.n_reads, c.n_writes, f.lead.journal.len(), f.lead.chip.len()));
         };
         f.lead.on = false;
         l.stats.insns += j;
@@ -542,7 +694,7 @@ impl UppNode {
         let l = &*self.mcu_lead;
         let i = kept as usize;
         cpu.lead_set(&l.start, &l.marks, i, (s + kept).wrapping_sub(1));
-        let (r, w, jlen) = l.side[i];
+        let (r, w, jlen, chip) = l.side[i];
         let v = f.view.counters_mut();
         v.n_reads = v.n_reads.wrapping_sub(l.end.0.wrapping_sub(r));
         v.n_writes = v.n_writes.wrapping_sub(l.end.1.wrapping_sub(w));
@@ -552,6 +704,7 @@ impl UppNode {
             p.asleep = if kept == 0 { l.poll.1 } else { false };
         }
         f.lead_undo(jlen);
+        f.lead_chip_undo(chip);
         f.lead.journal.clear();
     }
 

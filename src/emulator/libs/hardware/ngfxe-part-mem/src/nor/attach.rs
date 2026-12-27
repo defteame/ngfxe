@@ -89,6 +89,15 @@ pub enum NorFetch {
     Status = 2,
 }
 
+/// What reads of the die move while no command and no edge of its comes ([`NorAttach::read_mark`]).
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct ReadMark {
+    /// The toggle bits, DQ6 and DQ2.
+    toggles: (u8, u8),
+    /// The reads that reached the device, the accesses timed as bursts, the array's reads through the device.
+    counts: (u64, u64, u64),
+}
+
 /// The die attached to a view.
 #[derive(Clone, Debug)]
 pub struct NorAttach {
@@ -477,6 +486,22 @@ impl NorAttach {
         if self.transparent() {
             self.n_array_reads_via_device = self.n_array_reads_via_device.wrapping_add(n);
         }
+    }
+
+    /// What a read of the die moves while its key stands ([`Nor::poll_key`]) and its next edge is to come, for
+    /// [`NorAttach::take_back`]: the toggle bits and the reads' counts.
+    #[must_use]
+    pub const fn read_mark(&self) -> ReadMark {
+        ReadMark {
+            toggles: (self.nor.dq6, self.nor.dq2),
+            counts: (self.n_read, self.n_access_burst_timed, self.n_array_reads_via_device),
+        }
+    }
+
+    /// Takes back the reads since `m`: no command and no edge of the die's came since.
+    pub const fn take_back(&mut self, m: &ReadMark) {
+        (self.nor.dq6, self.nor.dq2) = m.toggles;
+        (self.n_read, self.n_access_burst_timed, self.n_array_reads_via_device) = m.counts;
     }
 
     /// A write: counted, the die's command cycle, the burst enable's rising edge noted, then the reconciliation.

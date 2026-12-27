@@ -22,9 +22,9 @@ use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_tiku::levers::{
     DSP_BATCH, DSP_CODE_OWN, DSP_MOVES, DSP_PLAIN_FETCH, DSP_WAITS, DSP_XLAT, DSPS_APART, DSPS_APART_BACK,
     DSPS_APART_FALL_BACK, DSPS_APART_FIRST_BLOCKS, DSPS_APART_RADIO, DSPS_APART_READS, DSPS_APART_RECENT, MCU_LEAD,
-    MCU_LEAD_BACK, MCU_LEAD_BARE, MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK,
-    MCU_LEAD_LONE_WRITES, MCU_LEAD_MASK_CHECK, MCU_LEAD_PAIR_WRITES, MCU_LEAD_QUIET_DEVICES, MCU_LEAD_WAIT_CHECK,
-    MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT, QUIET_WRITES,
+    MCU_LEAD_BACK, MCU_LEAD_BARE, MCU_LEAD_BUSY_CHIP, MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS,
+    MCU_LEAD_LAZY_MASK, MCU_LEAD_LONE_WRITES, MCU_LEAD_MASK_CHECK, MCU_LEAD_PAIR_WRITES, MCU_LEAD_QUIET_DEVICES,
+    MCU_LEAD_WAIT_CHECK, MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT, QUIET_WRITES,
 };
 use ngfxe_node_tiku::mail::{DSPS, MAIL};
 use ngfxe_node_tiku::map::{TRACE_BASE, TRACE_STRIDE};
@@ -1209,9 +1209,9 @@ fn lead_same_built(built: &dyn Fn() -> TikuNode, xlat: bool, extra: &[&str], off
     [on, back, both]
 }
 
-/// Program the last bank while running code from the first. Each pass writes two words in RAM and then reads the
-/// busy sector. A read on or after the completion edge can retire the program.
-fn programming_node(both: bool) -> TikuNode {
+/// Program the last bank for `takes` steps while running code from the first. Each pass counts `rounds` times in RAM and
+/// then reads the busy sector. A read on or after the completion edge can retire the program.
+fn programming_node(both: bool, rounds: u32, takes: u64) -> TikuNode {
     use ngfxe_part_mem::nor::Cmdset;
 
     let n = build([&[], &[]]);
@@ -1245,7 +1245,7 @@ fn programming_node(both: bool) -> TikuNode {
     }
     a.op(0xE1C3_40B0) // STRH r4, [r3] releases the processors
         .label("poll")
-        .op(0xE3A0_5010) // MOV r5, #16
+        .op(0xE3A0_5000 | rounds) // MOV r5, #rounds
         .label("work")
         .op(0xE596_2000) // LDR r2, [r6]
         .op(0xE282_2001) // ADD r2, r2, #1
@@ -1259,14 +1259,15 @@ fn programming_node(both: bool) -> TikuNode {
     work(&mut c, 50);
     again(&mut c);
     let mut n = build_with(&a.done(), &[], [&c, &c]);
-    n.fab_mut().d.nor.nor.cfg.t_program = 5001;
+    n.fab_mut().d.nor.nor.cfg.t_program = takes;
     assert!(n.set_speed(MCU_WAIT, false));
     n
 }
 
+/// The lead goes on beside the busy chip, one DSP awake or both, the MCU's reads of its status kept in it, and ends at the
+/// chip's edge; set back past such a read or not, every section is the steps' one by one.
 #[test]
-fn a_program_lead_keeps_the_flash_edge_and_the_ram_writes() {
-    use ngfxe_node_tiku::levers::MCU_LEAD_PROGRAM;
+fn a_lead_beside_the_busy_chip_keeps_its_edge_and_its_status_reads() {
     use ngfxe_part_mem::nor::die::op;
     for (both, enabled, back, direct) in [
         (false, true, false, false),
@@ -1274,10 +1275,13 @@ fn a_program_lead_keeps_the_flash_edge_and_the_ram_writes() {
         (false, true, false, true),
         (false, false, false, false),
         (true, true, false, false),
+        (true, true, true, false),
+        (true, false, false, false),
     ] {
-        let mut slow = programming_node(both);
-        let mut fast = programming_node(both);
-        assert!(fast.set_speed(MCU_LEAD_PROGRAM, enabled));
+        let who = format!("both {both}, enabled {enabled}, back {back}, direct {direct}");
+        let mut slow = programming_node(both, 16, 5001);
+        let mut fast = programming_node(both, 16, 5001);
+        assert!(fast.set_speed(MCU_LEAD_BUSY_CHIP, enabled));
         assert!(fast.set_speed(MCU_LEAD_BACK, back));
         assert!(fast.set_speed(MCU_LEAD_DIRECT_STEP, direct));
         let mut lines = [Vec::new(), Vec::new()];
@@ -1288,14 +1292,19 @@ fn a_program_lead_keeps_the_flash_edge_and_the_ram_writes() {
         let edge = d.busy_until;
         assert!(edge > 2001);
         let stats = fast.mcu_lead_stats();
-        assert_eq!(stats.steps > 0, enabled && !both, "{stats:?}");
+        // 1,963 to 1,965 of the 2,001 steps, 8 reads
+        assert_eq!(
+            [stats.steps > 1_000, stats.devices[5] > 0, stats.both_steps > 1_000],
+            [enabled, enabled, enabled && both],
+            "{who}: {stats:?}"
+        );
         assert_eq!(stats.xlat_runs, 0);
         for p in [2001, edge - 1, edge, edge + 1, edge + 2001] {
             run(&mut slow, p, &mut lines[0]);
             run_beside(&mut fast, p, &mut lines[1]);
             assert_eq!(lines[0], lines[1]);
             for (want, got) in state(&mut slow).iter().zip(state(&mut fast)) {
-                assert!(*want == got, "section {} at {p}, back {back}, direct {direct}", want.0);
+                assert!(*want == got, "section {} at {p}, {who}", want.0);
             }
         }
         assert_eq!(fast.fab().d.nor.nor.op, op::NONE);
@@ -1303,38 +1312,86 @@ fn a_program_lead_keeps_the_flash_edge_and_the_ram_writes() {
     }
 }
 
+/// In each state of the busy chip the lead goes on, and every section is the steps' one by one; where a bank answers its
+/// identifier, whose reads are reported, none starts.
 #[test]
-fn a_program_lead_requires_a_stable_running_operation() {
-    use ngfxe_node_tiku::levers::MCU_LEAD_PROGRAM;
+fn a_lead_beside_the_busy_chip_in_each_of_its_states() {
     use ngfxe_part_mem::nor::die::{fault, mode, op, pend};
     for case in [
-        "plain", "suspend", "failure", "fault", "unlock", "command", "status", "erase", "bank",
+        "plain",
+        "suspend",
+        "failure",
+        "fault",
+        "unlock",
+        "command",
+        "status",
+        "erase",
+        "identifier",
+        "bank",
     ] {
-        let mut n = programming_node(false);
-        let mut lines = Vec::new();
-        run_beside(&mut n, 2001, &mut lines);
-        let d = &mut n.fab_mut().d.nor.nor;
-        assert_eq!(d.op, op::PROGRAM);
-        match case {
-            "plain" => {}
-            "suspend" => d.suspended = true,
-            "failure" => d.op_failed = true,
-            "fault" => d.fault = fault::ERASE,
-            "unlock" => d.unlock = 1,
-            "command" => d.pending = pend::AMD_PROGRAM,
-            "status" => d.mode = mode::STATUS,
-            "erase" => d.op = op::ERASE,
-            "bank" => d.bank_modes = 1,
-            _ => unreachable!(),
+        let mut nodes = [false, true].map(|lead| {
+            let mut n = programming_node(false, 16, 5001);
+            let mut lines = Vec::new();
+            run(&mut n, 2001, &mut lines);
+            let d = &mut n.fab_mut().d.nor.nor;
+            assert_eq!(d.op, op::PROGRAM);
+            match case {
+                "plain" => {}
+                "suspend" => d.suspended = true,
+                "failure" => d.op_failed = true,
+                "fault" => d.fault = fault::ERASE,
+                "unlock" => d.unlock = 1,
+                "command" => d.pending = pend::AMD_PROGRAM,
+                "status" => d.mode = mode::STATUS,
+                "erase" => d.op = op::ERASE,
+                "identifier" => d.mode = mode::ID,
+                "bank" => d.bank_modes = u64::from(mode::ID),
+                _ => unreachable!(),
+            }
+            let before = n.mcu_lead_stats();
+            if lead {
+                run_beside(&mut n, 2401, &mut lines);
+            } else {
+                run(&mut n, 2401, &mut lines);
+            }
+            let after = n.mcu_lead_stats();
+            let leads = lead && !matches!(case, "identifier" | "bank");
+            assert_eq!(after.steps > before.steps, leads, "{case}: {after:?}");
+            assert_eq!(after.no[3] > before.no[3], lead && !leads, "{case}: {after:?}");
+            (state(&mut n), lines)
+        });
+        let (got, lines) = nodes[1].clone();
+        let (want, said) = core::mem::take(&mut nodes[0]);
+        assert_eq!(said, lines, "{case}");
+        for (w, g) in want.iter().zip(got) {
+            assert!(*w == g, "{case}: section {}", w.0);
         }
-        assert!(n.set_speed(MCU_LEAD_PROGRAM, true));
-        let before = n.mcu_lead_stats();
-        run_beside(&mut n, 2401, &mut lines);
-        let after = n.mcu_lead_stats();
-        assert_eq!(after.steps > before.steps, case == "plain", "{case}: {after:?}");
-        if case != "plain" {
-            assert!(after.no[3] > before.no[3], "{case}");
+    }
+}
+
+/// The poll detector's line of a site belongs to the step of the read that brings it: the lead leaves that read to the
+/// step by step run, one DSP awake or both.
+#[test]
+fn a_lead_beside_the_busy_chip_leaves_the_poll_detector_its_line() {
+    for both in [false, true] {
+        let mut slow = programming_node(both, 1, 60_001);
+        let mut fast = programming_node(both, 1, 60_001);
+        let mut lines = [Vec::new(), Vec::new()];
+        for p in [2_001, 20_011, 40_009, 59_999] {
+            run(&mut slow, p, &mut lines[0]);
+            run_beside(&mut fast, p, &mut lines[1]);
+            assert_eq!(lines[0], lines[1], "the lines by step {p}, both {both}");
+            for (want, got) in state(&mut slow).iter().zip(state(&mut fast)) {
+                assert!(*want == got, "section {} at {p}, both {both}", want.0);
+            }
         }
+        assert_eq!(fast.fab().obs.poll.n_d1, 1, "the site said, both {both}");
+        let stats = fast.mcu_lead_stats();
+        // 59,961 or 59,962 of the 59,999 steps, 3,197 reads
+        assert!(
+            stats.steps > 30_000 && stats.devices[5] > 1_000,
+            "both {both}: {stats:?}"
+        );
     }
 }
 
@@ -1481,13 +1538,13 @@ fn devices_kept(both: bool, xlat: bool, prints: bool, kept: bool, off: &[&str]) 
 fn the_quiet_device_accesses_are_kept(both: bool, prints: [bool; 2]) {
     let [without, ..] = devices_kept(both, false, false, false, &[]);
     let old = without.mcu_lead_stats();
-    assert_eq!(old.devices, [0; 5], "off");
+    assert_eq!(old.devices, [0; 6], "off");
     for (xlat, prints) in [false, true].into_iter().zip(prints) {
         let what = format!("both {both}, xlat {xlat}, prints {prints}");
         let [on, back, _] = devices_kept(both, xlat, prints, true, &[]);
         let s = on.mcu_lead_stats();
         assert!(on.core().gpr(5) > 40, "{what}: {} turns", on.core().gpr(5));
-        assert!(s.devices.iter().all(|&n| n > 40), "{what}: {s:?}");
+        assert!(s.devices[..5].iter().all(|&n| n > 40), "{what}: {s:?}");
         assert!(s.refused[0] < old.refused[0] / 2, "{what}: {s:?}, without {old:?}");
         assert!(s.refused[0] > 10, "a line that moves is refused, {what}: {s:?}");
         assert!(s.steps > old.steps, "{what}: {s:?}, without {old:?}");
@@ -1522,7 +1579,7 @@ fn a_quiet_row_that_is_off_is_not_kept_in_a_lead() {
     for (k, row) in rows.into_iter().enumerate() {
         let [on, ..] = devices_kept(false, false, false, true, &[row]);
         let n = on.mcu_lead_stats().devices;
-        for (i, n) in n.into_iter().enumerate() {
+        for (i, &n) in n[..5].iter().enumerate() {
             assert_eq!(n == 0, i == k, "{row} off, kind {i}: {n}");
         }
     }
@@ -1758,7 +1815,7 @@ fn the_lockstep_checks_each_translated_lead() {
                 "set back always {back}: {s:?}\n{}",
                 lock.mcu_lead_lines().join("\n")
             );
-            assert!(!devices || s.devices.iter().all(|&n| n > 40), "{s:?}");
+            assert!(!devices || s.devices[..5].iter().all(|&n| n > 40), "{s:?}");
             // the lockstep's verdict counts the leads' checks
             assert_eq!(lock.mcu_xlat_checks(), Some((s.checks.0, 0)));
         }

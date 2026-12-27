@@ -450,8 +450,8 @@ pub struct McuLeadStats {
     pub window_meets: [u64; 2],
     /// The MCU's quiet device accesses kept in leads (`mcu-lead.quiet-devices`): the interrupt controllers' reads
     /// (those of dropped steps among them), their depths written, the trace window's writes, the MCU timer's reads, the
-    /// serial bus's status reads.
-    pub devices: [u64; 5],
+    /// serial bus's status reads, the busy NOR die's reads (`mcu-lead.busy-chip`).
+    pub devices: [u64; 6],
 }
 
 impl McuLeadStats {
@@ -528,8 +528,9 @@ impl McuLeadStats {
             ),
             format!(
                 "mcu-lead  quiet device accesses kept: {} read(s) of an interrupt controller, {} depth(s) written, {} \
-                 write(s) into the trace window, {} read(s) of the MCU timer, {} of the serial bus's status",
-                s.devices[0], s.devices[1], s.devices[2], s.devices[3], s.devices[4]
+                 write(s) into the trace window, {} read(s) of the MCU timer, {} of the serial bus's status, {} of \
+                 the busy NOR",
+                s.devices[0], s.devices[1], s.devices[2], s.devices[3], s.devices[4], s.devices[5]
             ),
         ]
     }
@@ -620,29 +621,27 @@ impl TikuNode {
         }
     }
 
-    /// A running program operation can finish at its next edge. The bound in `mcu_lead_step` ends the lead there.
-    /// Require each window to send data accesses to the device, so the lead stops before a status read, a command or
-    /// a table walk can reach the die. The MCU interpreter still fetches from the existing executable backing.
-    fn lead_during_program(&self, k: usize) -> bool {
+    /// Whether the NOR die, answering something else than its array, answers as it does now until its next edge, which
+    /// bounds a lead (`mcu_lead_step`) and a window of the two DSPs (`crate::dsps_apart`): its answers move by commands
+    /// alone, but for the toggle bits its reads move (`ngfxe_part_mem::nor::Nor::poll_key`). A command is a write to a
+    /// device, which no lead keeps and no DSP makes; a DSP reads the array beside the device, and where that is refused
+    /// its private run ends before it. `false` with [`crate::levers::MCU_LEAD_BUSY_CHIP`] off.
+    pub(crate) fn chip_stays_busy(&self) -> bool {
+        let f = &*self.fab;
+        let die = &f.d.nor.nor;
+        f.levers.lead_busy_chip && die.poll_key().is_some() && die.next_edge(f.cx.now).is_none_or(|e| e > f.cx.now)
+    }
+
+    /// Whether a lead may start while the NOR die answers something else than its array: the lead's steps meet the die
+    /// as its first step does ([`TikuNode::chip_stays_busy`]), and so do the DSPs after them. Each window must send data
+    /// accesses to the device: a status read is kept as one (`crate::lead_device`), and a table walk stops the lead. The
+    /// MCU fetches from the executable backing as in any step.
+    fn lead_beside_busy_chip(&self) -> bool {
         use ngfxe_emu_bus::kind;
-        use ngfxe_part_mem::nor::die::{fault, mode, op, pend};
 
         let f = &*self.fab;
         let flash = &f.d.nor;
-        let die = &flash.nor;
-        if !f.levers.lead_program
-            || self.lead_dsp() != Some(k)
-            || die.op != op::PROGRAM
-            || die.mode != mode::ARRAY
-            || die.bank_modes != 0
-            || die.pending != pend::NONE
-            || die.unlock != 0
-            || die.fault != fault::NONE
-            || die.suspended
-            || die.op_failed
-            || die.busy_until <= f.cx.now
-            || die.next_edge(f.cx.now) != Some(die.busy_until)
-        {
+        if !self.chip_stays_busy() {
             return false;
         }
         let device = |id: ngfxe_emu_core::RegionId| {
@@ -661,7 +660,7 @@ impl TikuNode {
 
     /// Why a lead may not start at this step's top, by [`McuLeadStats::no`]'s index past the bound's; `None` where it may:
     /// the MCU runs and no interrupt is due to it (1), nothing waits at the step's end and no instrument looks at a step
-    /// (2), the NOR answers its array or meets the program rule (3), the DSP is not behind the clock (4)
+    /// (2), the NOR answers its array or `lead_beside_busy_chip` holds (3), the DSP is not behind the clock (4)
     /// (`run_dsp_to`). Stale lines were worked out at this top, as the MCU's run would first.
     fn lead_calm(&self, k: usize) -> Option<usize> {
         let (cpu, f) = (&*self.cpu, &*self.fab);
@@ -687,7 +686,7 @@ impl TikuNode {
         {
             return Some(2);
         }
-        if !f.d.nor.transparent() && !self.lead_during_program(k) {
+        if !f.d.nor.transparent() && !self.lead_beside_busy_chip() {
             return Some(3);
         }
         (self.dsp_step(k) < f.cx.now).then_some(4)
@@ -954,9 +953,14 @@ impl TikuNode {
         // rule's, the translator's stops) and after an interpreted branch back over at most two instructions
         let closed = self.fab.levers.closed_loops;
         let mut probe = closed;
-        // the translator, the first step's top, the step and the lead's end, where the lead's runs may use it
+        // the translator, the first step's top, the step and the lead's end, where the lead's runs may use it (none runs
+        // beside a busy NOR die: `crate::mcu_xlat`)
         #[cfg(mcu_xlat)]
-        let mut xl = self.lead_xlat(n0, kk);
+        let mut xl = if self.fab.d.nor.transparent() {
+            self.lead_xlat(n0, kk)
+        } else {
+            None
+        };
         // a run offered before the next instruction: at the lead's start, at a branch's target, after a run, and after
         // the one instruction a run left to the interpreter
         #[cfg(mcu_xlat)]

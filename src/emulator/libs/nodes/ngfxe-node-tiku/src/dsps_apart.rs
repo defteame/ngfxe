@@ -893,7 +893,7 @@ impl TikuNode {
         {
             return Some(1);
         }
-        if !f.d.nor.transparent() {
+        if !f.d.nor.transparent() && !self.chip_stays_busy() {
             return Some(2);
         }
         if self.dsp_step(0) < f.cx.now || self.dsp_step(1) < f.cx.now {

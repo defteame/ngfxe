@@ -460,6 +460,19 @@ impl PollDet {
             }
     }
 
+    /// Whether the detector, told later of `n` reads in their order, the last of them at `(pc, addr)`, has nothing to
+    /// say of that one: its site reaches no level. Reads only.
+    #[must_use]
+    pub fn read_may_wait(&self, pc: u32, addr: u32, n: u32) -> bool {
+        !self.enabled
+            || match self.site(pc, addr) {
+                Some(s) if s.level >= PollLevel::D1 as u8 => true,
+                // the other reads may be its site's too, or push it out: it has as many as this at most
+                Some(s) => s.reads.saturating_add(n) < self.k,
+                None => n < self.k,
+            }
+    }
+
     /// Notes in `m` what quiet reads ([`PollDet::read_is_quiet`]) move, for [`PollDet::set_reads`].
     pub fn mark_reads(&self, m: &mut ReadsMark) {
         m.site.clone_from(&self.site);
@@ -968,6 +981,51 @@ mod tests {
         assert!(!d.read_is_quiet(pc, addr), "the next reaches a level");
         d.set_reads(&m);
         assert!(d == before);
+    }
+
+    /// Reads told later in their order, each asked after beforehand ([`PollDet::read_may_wait`]), say nothing then and
+    /// leave the detector as if each had been told at once: over sites that fill the table and push others out, a few of
+    /// them read often. A site's own read that brings its line is never one of them.
+    #[test]
+    fn reads_that_may_wait_say_nothing_when_told_later() {
+        let (mut at_once, mut later) = (PollDet::new(), PollDet::new());
+        (at_once.k, later.k) = (9, 9);
+        let (mut said, mut none) = (Vec::new(), Vec::new());
+        let mut waiting: Vec<(u32, u32)> = Vec::new();
+        let (mut waited, mut longest, mut x) = (0, 0, 1_u32);
+        for _ in 0..60_000 {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            let site = if x & 7 < 5 { (x >> 8) % 6 } else { (x >> 8) % 400 };
+            // the sites change with time, so that more come to their line
+            let (pc, value) = (0x1000 + 4 * site + ((waited / 400) << 12), x >> 30);
+            let quiet = later.read_may_wait(pc, 0x0600_9000, waiting.len() as u32 + 1);
+            if quiet {
+                waiting.push((pc, value));
+                waited += 1;
+                longest = longest.max(waiting.len());
+            } else {
+                for (pc, value) in waiting.drain(..) {
+                    assert_eq!(later.read(&mut none, pc, 0x0600_9000, value, 2, 0), PollLevel::None);
+                }
+                assert!(none.is_empty(), "{:?}", lines(&none));
+            }
+            let level = at_once.read(&mut said, pc, 0x0600_9000, value, 2, 0);
+            if quiet {
+                assert_eq!(level, PollLevel::None);
+            } else {
+                later.read(&mut Vec::new(), pc, 0x0600_9000, value, 2, 0);
+                assert!(at_once == later);
+            }
+        }
+        assert!(waited > 30_000 && longest > 15, "{waited} waited, {longest} at once");
+        assert!(
+            said.len() > 20 && at_once.n_evicted > 1_000,
+            "{} lines, {} pushed out",
+            said.len(),
+            at_once.n_evicted
+        );
     }
 
     /// Every site is found by its key and none that is gone, as a look through the table finds them: over reads that

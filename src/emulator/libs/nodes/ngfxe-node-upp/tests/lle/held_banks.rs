@@ -8,9 +8,9 @@ use ngfxe_node_upp::inspect::Insides as _;
 use super::*;
 
 /// `DSP_DMIfCtrlR2`'s bank bits with bank 7 the MCU's and the others the DSP's.
-const KEEPS_7: u32 = 0x017C;
+pub(super) const KEEPS_7: u32 = 0x017C;
 /// ... and with every bank the DSP's.
-const ALL_DSP: u32 = 0x01FC;
+pub(super) const ALL_DSP: u32 = 0x01FC;
 
 /// Bank 7: its first MCU byte, its first DSP program byte and its size.
 fn bank7(bf: &BoardFacts) -> (u32, u32, u32) {
@@ -122,7 +122,7 @@ fn a_bank_that_changes_hands_is_a_window_while_the_dsp_holds_it() {
 
 /// A DSP that runs `body` over and over from the boot window: the reset vector to its byte 4, the instructions, the
 /// branch back to the first.
-fn over_and_over(body: &[u8]) -> Vec<u8> {
+pub(super) fn over_and_over(body: &[u8]) -> Vec<u8> {
     let mut c = vec![0x6A, 0xFF, 0xFF, 0x04];
     c.extend_from_slice(body);
     let back = body.len() as u32 + 2;
@@ -132,7 +132,7 @@ fn over_and_over(body: &[u8]) -> Vec<u8> {
 }
 
 /// Appends `MOV #v, *(#word)` (`at` [`ABS23`]) or `MOV #v, port(#word)` ([`PORT16`]), then `nops` times `NOP`.
-fn mov_then_nops(body: &mut Vec<u8>, at: u32, word: u32, v: u32, nops: usize) {
+pub(super) fn mov_then_nops(body: &mut Vec<u8>, at: u32, word: u32, v: u32, nops: usize) {
     ins(body, MOV_K16_SMEM, &[(b'M', at), (b'K', v)], Some(word));
     body.resize(body.len() + nops, 0x20);
 }
@@ -166,7 +166,7 @@ fn reader(bf: &BoardFacts, code: &[u8], at: u32, lead: bool) -> UppNode {
 
 /// Runs `a` (the lead on) and `b` (off) side by side, 64 times `k` steps, each line and every section the same after
 /// each; returns what `a`'s leads did.
-fn lead_as_step_by_step(a: &mut UppNode, b: &mut UppNode, k: u64) -> ngfxe_node_upp::McuLeadStats {
+pub(super) fn lead_as_step_by_step(a: &mut UppNode, b: &mut UppNode, k: u64) -> ngfxe_node_upp::McuLeadStats {
     let lines = |n: &mut UppNode| {
         let mut l = Vec::new();
         n.take_diags(&mut l);

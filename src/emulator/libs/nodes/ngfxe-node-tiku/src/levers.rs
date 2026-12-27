@@ -72,6 +72,9 @@
 //!   [`MCU_LEAD_QUIET_DEVICES`] (on as built): the MCU's quiet accesses to the interrupt controllers, the trace
 //!   window, the CTSI's MCU timer and the serial bus's status are kept in a lead (`crate::lead_device`); off, each ends
 //!   the MCU's part of the lead, refused.
+//!   [`MCU_LEAD_BUSY_CHIP`] (on as built): a lead, and a window of the two DSPs, starts while the NOR die programs,
+//!   erases or is suspended too, and the lead keeps the MCU's reads of its status; off, those steps are taken one by
+//!   one.
 //!   [`MCU_LEAD_PAIR_WRITES`]: where both DSPs run in the lead, a DSP's write to its own block runs on in it
 //!   (`crate::quiet_writes`); [`MCU_LEAD_LONE_WRITES`]: where one does.
 //! - [`DSPS_APART`]: in the DSP batch, the steps in which both DSPs run as windows, each DSP through a window alone, the
@@ -174,8 +177,10 @@ pub const MCU_LEAD: &str = "mcu-lead";
 pub const MCU_LEAD_BACK: &str = "mcu-lead.always-back";
 /// Take the step of a refused access directly when the whole preceding lead was kept. Off as built.
 pub const MCU_LEAD_DIRECT_STEP: &str = "mcu-lead.direct-step";
-/// Allow a plain lead beside one DSP up to the end of a flash program operation. Off as built.
-pub const MCU_LEAD_PROGRAM: &str = "mcu-lead.program";
+/// A lead, and a window of the two DSPs, while the NOR die is busy, up to the die's next edge, the MCU's reads of its
+/// status kept in the lead (`crate::lead_device`); off, neither starts until the die answers its array again. On as
+/// built.
+pub const MCU_LEAD_BUSY_CHIP: &str = "mcu-lead.busy-chip";
 /// The MCU's part of a lead translated where it can (`crate::mcu_xlat`'s `lead`), on as built.
 pub const MCU_LEAD_XLAT: &str = "mcu-lead.xlat";
 /// End the lead at a held loop's head only if the recorded registers match (`crate::mcu_wait`). On as built.
@@ -359,8 +364,8 @@ pub struct Levers {
     pub lead_back: bool,
     /// [`MCU_LEAD_DIRECT_STEP`] is on.
     pub lead_direct_step: bool,
-    /// [`MCU_LEAD_PROGRAM`] is on.
-    pub lead_program: bool,
+    /// [`MCU_LEAD_BUSY_CHIP`] is on.
+    pub lead_busy_chip: bool,
     /// [`MCU_LEAD_XLAT`] is on.
     pub lead_xlat: bool,
     /// [`MCU_LEAD_WAIT_CHECK`] is on.
@@ -442,7 +447,7 @@ impl Default for Levers {
             mcu_lead: true,
             lead_back: false,
             lead_direct_step: false,
-            lead_program: false,
+            lead_busy_chip: true,
             lead_xlat: true,
             lead_wait_check: true,
             lead_bare: false,
@@ -624,8 +629,8 @@ impl TikuNode {
                 self.fab.levers.lead_direct_step = on;
                 true
             }
-            MCU_LEAD_PROGRAM => {
-                self.fab.levers.lead_program = on;
+            MCU_LEAD_BUSY_CHIP => {
+                self.fab.levers.lead_busy_chip = on;
                 true
             }
             MCU_LEAD_XLAT => {

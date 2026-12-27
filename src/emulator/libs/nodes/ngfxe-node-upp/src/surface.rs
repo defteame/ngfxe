@@ -91,6 +91,8 @@ pub mod speed {
     pub const MCU_COUNT: &str = "mcu-count";
     /// The MCU run ahead of the DSP over its pure stretches ([`crate::UppNode::set_mcu_lead`]).
     pub const MCU_LEAD: &str = "mcu-lead";
+    /// ... beside the busy NOR die too ([`crate::UppNode::set_mcu_lead_busy_chip`]).
+    pub const MCU_LEAD_BUSY_CHIP: &str = "mcu-lead.busy-chip";
     /// The MCU's decoded block cache ([`crate::UppNode::set_mcu_blocks`]; off as the node is built).
     pub const MCU_BLOCKS: &str = "mcu-blocks";
     /// The MCU's code translated ([`crate::UppNode::set_mcu_xlat`]): on as the node is built natively (measured ahead
@@ -101,7 +103,7 @@ pub mod speed {
     /// as the node is built).
     pub const XLAT_MAKINGS: &str = "xlat-makings";
     /// Every one, in this order.
-    pub const ALL: [&str; 13] = [
+    pub const ALL: [&str; 14] = [
         DSP_BATCH,
         INTERLEAVE,
         RUN_AHEAD,
@@ -112,6 +114,7 @@ pub mod speed {
         MCU_WAIT,
         MCU_COUNT,
         MCU_LEAD,
+        MCU_LEAD_BUSY_CHIP,
         MCU_BLOCKS,
         MCU_XLAT,
         XLAT_MAKINGS,
@@ -694,6 +697,7 @@ impl PhoneIo for UppNode {
             speed::MCU_WAIT => self.set_mcu_wait(on),
             speed::MCU_COUNT => self.set_mcu_count(on),
             speed::MCU_LEAD => self.set_mcu_lead(on),
+            speed::MCU_LEAD_BUSY_CHIP => self.set_mcu_lead_busy_chip(on),
             speed::MCU_BLOCKS => self.set_mcu_blocks(on),
             speed::MCU_XLAT => {
                 let mode = if on {

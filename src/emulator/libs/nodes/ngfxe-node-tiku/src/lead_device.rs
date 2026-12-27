@@ -23,6 +23,13 @@
 //! - a read of the serial bus's status: a transfer starts by a write of the MCU's, refused, and ends in a device phase.
 //!   The read's own counts are put back at a set-back past it.
 //!
+//! - a read of the NOR die while it is busy (`mcu-lead.busy-chip`; a lead that starts while the die answers its array
+//!   reads that as plain memory): until the die's next edge, at which the lead ends, it moves the toggle bits and the
+//!   reads' counts alone (`ngfxe_part_mem::nor::NorAttach::read_mark`), and those are put back at a set-back past it. A
+//!   DSP reads the array beside the device and never the status, so it moves none of them and sees none. The poll
+//!   detector is told of the read at the lead's end; one it may have a line to say of is refused, for the line belongs
+//!   to the read's own step.
+//!
 //! None of them touches the step or marks a line stale, as outside a lead with the rule on; each row of
 //! `crate::mcu_quiet` that is off leaves its accesses refused here. Each access that is put back, held back or made
 //! again takes a place of its own in the lead's journal, an entry with nothing to put back, so the journal's length says
@@ -34,8 +41,11 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_bus::DevId;
 use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, AccessKind, MasterId, Origin, Time, Width};
+use ngfxe_emu_instruments::polldet::PollRead;
+use ngfxe_emu_instruments::probe::Probe;
 use ngfxe_ip_upp::ctsi::{MTCR, MTPCR, MTPLR};
 use ngfxe_ip_wd2::icv::{BANK, Icv, MAX_BANKS, reg};
+use ngfxe_part_mem::nor::ReadMark;
 use ngfxe_part_trace::osmo::CMD_PORT;
 
 use crate::devs::{Devs, id};
@@ -77,6 +87,9 @@ pub(crate) enum Kept {
     },
     /// A read of the serial bus's status, made: the busy reads counted before it, all and this transfer's.
     Bus { polls: u64, txn: u32 },
+    /// A read of the busy NOR die, made: what it moved, as it was before it, and the read as the poll detector is told
+    /// of it.
+    Chip { before: ReadMark, read: PollRead },
 }
 
 /// The device accesses a lead kept, and those kept so far.
@@ -87,9 +100,9 @@ pub(crate) struct LeadDevices {
     /// Each with its index in the lead's journal, in order.
     pub(crate) kept: Vec<(u32, Kept)>,
     /// The controllers' reads answered in leads, those of dropped steps included; the depths written, the trace
-    /// window's writes, the MCU timer's reads and the serial bus's status reads in steps kept (this process's work, not
-    /// state).
-    pub(crate) counts: [u64; 5],
+    /// window's writes, the MCU timer's reads, the serial bus's status reads and the busy NOR die's reads in steps kept
+    /// (this process's work, not state).
+    pub(crate) counts: [u64; 6],
 }
 
 /// The controller of device `dev`, whether it is the FIQ's.
@@ -160,6 +173,7 @@ impl Fab {
         let row = crate::mcu_quiet::row(dev, off, false).filter(|r| self.d.mcu_quiet & r.bit() != 0)?;
         let step = self.lead_now;
         match row {
+            Row::Nor => return self.lead_chip(pa, dev, off, w, origin),
             Row::Icv => {
                 if !matches!(
                     off % BANK,
@@ -191,6 +205,32 @@ impl Fab {
             _ => return None,
         }
         Some(self.lead_read_now(dev, off, w, *origin, step))
+    }
+
+    /// The lead's read of `w` at `pa`, offset `off` of the NOR die, where the die is busy past this step: made, and kept.
+    /// `None` with the switch off, where a probe looks at each such access, or the poll detector may have a line to say.
+    #[inline(never)]
+    fn lead_chip(&mut self, pa: u32, dev: DevId, off: u32, w: Width, origin: &Origin) -> Option<u32> {
+        let (step, die) = (self.lead_now, &self.d.nor.nor);
+        let n = u32::try_from(self.lead_devices.kept.len()).ok()?.saturating_add(1);
+        if !self.levers.lead_busy_chip
+            || die.poll_key().is_none()
+            || die.next_edge(step).is_some_and(|e| e <= step)
+            || self.obs.probe.get().is_some_and(Probe::wants_mmio)
+            || !self.obs.poll.read_may_wait(origin.pc, pa, n)
+        {
+            return None;
+        }
+        let before = self.d.nor.read_mark();
+        let value = self.lead_read_now(dev, off, w, *origin, step);
+        let read = PollRead {
+            pc: origin.pc,
+            addr: pa,
+            value,
+            size: w.bytes(),
+        };
+        self.lead_keep(Kept::Chip { before, read });
+        Some(value)
     }
 
     /// The read of `w` at byte offset `off` of device `dev`, made as step `step`'s.
@@ -275,6 +315,7 @@ impl Fab {
                     let c = &mut self.d.uif.cbus;
                     (c.n_busy_polls, c.txn_polls) = (polls, txn);
                 }
+                Kept::Chip { before, .. } => self.d.nor.take_back(&before),
                 Kept::Trace { .. } | Kept::Timer { .. } => {}
             }
         }
@@ -310,6 +351,11 @@ impl Fab {
                     3
                 }
                 Kept::Bus { .. } => 4,
+                Kept::Chip { read: r, .. } => {
+                    // it says nothing, by the check before the read was made
+                    self.obs.poll.read(&mut self.cx.fx, r.pc, r.addr, r.value, r.size, 0);
+                    5
+                }
             };
             self.lead_devices.counts[kind] += 1;
         }

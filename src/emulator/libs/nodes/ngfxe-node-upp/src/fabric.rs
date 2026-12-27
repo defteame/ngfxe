@@ -349,7 +349,7 @@ mod reset;
 impl Fab {
     /// The access context of the CPU's own access.
     #[inline]
-    fn cpu_ac(&self, c: &Origin) -> AccessCtx {
+    pub(crate) fn cpu_ac(&self, c: &Origin) -> AccessCtx {
         AccessCtx {
             master: crate::masters::MCU,
             origin: *c,
@@ -416,8 +416,11 @@ impl Fab {
     /// A CPU load through the bus's full path (the core asks [`ArmBus::read_plain`] first).
     #[inline(never)]
     fn cpu_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
-        // the MCU lead: a full-path access is refused, not made
+        // the MCU lead: a full-path access is refused, not made, but for a read of the busy NOR die
         if self.lead.on {
+            if let Some(v) = self.lead_chip(pa, w, ctx) {
+                return Data::ok(v);
+            }
             self.lead.foul = true;
             return Data::ok(0);
         }

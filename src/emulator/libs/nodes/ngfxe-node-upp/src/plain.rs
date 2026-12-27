@@ -149,7 +149,9 @@ impl UppNode {
             if once.landmark(pc) || self.cpu.pabt_due(s) {
                 break;
             }
-            if WAIT && self.mcu_wait.top(&self.cpu, &mut self.fab, pc) && self.mcu_wait_enter(events) {
+            // no loop is recorded where a lead holds the whole wait for the busy die (`crate::mcu_lead`)
+            let held = LEAD && seen.nor_busy && seen.gate_open && self.lead_holds_the_wait();
+            if WAIT && !held && self.mcu_wait.top(&self.cpu, &mut self.fab, pc) && self.mcu_wait_enter(events) {
                 seen = Seen::STALE;
                 continue;
             }
