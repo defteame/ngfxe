@@ -214,7 +214,14 @@ static VOLUME: [VolumeRef; 3] = [
 /// The FM radio on the loudspeaker, device 2's `0x15` 0x38C0 and `0x17` 0x0FDF, and on a headset, its `0x16` 0xF8E7.
 static RADIO: [RadioRef; 2] = [
     volume::radio_loudspeaker(SoundOutput::Pa, 14, 15, 0),
-    volume::radio_headset(7, 0),
+    // through the receiver's own input: out on HF, the attenuator at its loudest
+    RadioRef {
+        name: "the radio on a headset",
+        output: SoundOutput::Hf,
+        input: None,
+        code: Fact::c(7, volume::RADIO_RUN),
+        below_db: Fact::s(0, volume::RADIO_LEVEL),
+    },
 ];
 
 /// The board's UEMEK setup: the family's scenario and levels ([`shared::uem`]), as on the 3220, and DLIGHT on both LED

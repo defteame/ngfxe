@@ -60,10 +60,11 @@ pub const fn call(code: u8) -> VolumeRef {
 }
 
 /// Where the radio's rows were read.
-const RADIO_RUN: &str = "ngfxe:tests/tests/headset_trial.rs (the radio at its ten volumes, the power chip's audio \
-                         registers logged) [C:run]";
+pub(crate) const RADIO_RUN: &str = "ngfxe:tests/tests/headset_trial.rs (the radio at its ten volumes, the power \
+                                    chip's audio registers logged) [C:run]";
 /// How loud a station starts.
-const RADIO_LEVEL: &str = "ngfxe:docs/architecture/sound.md (the room the louder settings have under full scale) [S]";
+pub(crate) const RADIO_LEVEL: &str =
+    "ngfxe:docs/architecture/sound.md (the room the louder settings have under full scale) [S]";
 
 /// The FM radio on the loudspeaker as it starts: through the microphone input's second amplifier at `input` and out on
 /// `output` at `code`, `below_db` dB under its file.
@@ -72,18 +73,6 @@ pub const fn radio_loudspeaker(output: SoundOutput, input: u8, code: u8, below_d
         name: "the radio on the loudspeaker",
         output,
         input: Some(Fact::c(input, RADIO_RUN)),
-        code: Fact::c(code, RADIO_RUN),
-        below_db: Fact::s(below_db, RADIO_LEVEL),
-    }
-}
-
-/// The FM radio on a headset as it starts, through the receiver's own input: out on HF, the attenuator at `code`,
-/// `below_db` dB under its file.
-pub const fn radio_headset(code: u8, below_db: u8) -> RadioRef {
-    RadioRef {
-        name: "the radio on a headset",
-        output: SoundOutput::Hf,
-        input: None,
         code: Fact::c(code, RADIO_RUN),
         below_db: Fact::s(below_db, RADIO_LEVEL),
     }
