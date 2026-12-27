@@ -5,7 +5,8 @@
 // running: *Save all* of *All files* is one zip, the export another. The dialog's last row is the file system, ticked,
 // with the letters of the drives; the export has a folder for each, as many files and bytes as the row says, and they are
 // the files *Save all* has. A running phone writes its system's files meanwhile: what differs is counted, and what was
-// left out is named in the README. `seen` has the figures by drive.
+// left out is named in the README. The lists ticked (a new phone has one text message) are there each time. `seen` has
+// the figures by drive.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,6 +27,13 @@ const WALL_MS = 20 * 60_000;
 const SAVE_MS = 300_000;
 const TOP = "File system";
 const DRIVES = ["C", "E", "Z"];
+/** The file of each list. */
+const LISTS = {
+  contacts: /^Contacts\.csv$/,
+  messages: /^Messages\/Messages\.csv$/,
+  calendar: /^(Calendar\.ics$|Notes\/)/,
+  calls: /^Calls\/Calls\.csv$/,
+};
 
 /** The files of `zip` by drive: each one's path below its drive's letter, with its bytes' digest and length. `under`: the
  *  folder the letters are in. */
@@ -104,6 +112,9 @@ export async function drivesExport(h, { shots, files }) {
         ticked: last.getAttribute("aria-checked"),
         words: last.closest('[data-slot="check-row"]').textContent,
         note: document.querySelector("[data-not-included]").textContent,
+        lists: boxes
+          .filter((b) => b.dataset.exportKind.startsWith("list ") && b.getAttribute("aria-checked") === "true")
+          .map((b) => b.dataset.exportKind.slice("list ".length)),
       };
     })()`);
     await shot(`${name}-export`);
@@ -119,15 +130,16 @@ export async function drivesExport(h, { shots, files }) {
     await shot(`${name}-exported`);
     await escape("[data-export-dialog]");
     const [a, x] = [byDrive(all.bytes, ""), byDrive(exported.bytes, `${TOP}/`)];
-    const readme = zipEntries(exported.bytes)
-      .find((e) => e.name === "README.txt")
-      ?.data.toString("utf8");
+    const entries = zipEntries(exported.bytes);
+    const readme = entries.find((e) => e.name === "README.txt")?.data.toString("utf8");
     return {
       row,
       said,
       ms: { all: all.ms, exported: exported.ms },
       zip: { all: all.bytes.length, exported: exported.bytes.length },
       drives: Object.fromEntries(DRIVES.map((d) => [d, held(a[d], x[d])])),
+      // the lists ticked whose file is not there
+      without: row.lists.filter((l) => !entries.some((e) => LISTS[l].test(e.name))),
       // what the README names as left out of the drives
       left: [...(readme ?? "").matchAll(/^ {2}([CEZ]:\/.*): /gm)].map((m) => m[1]),
       readme: readme?.split("\r\n").filter((l) => l.includes(TOP) || l.includes("passwords")),
@@ -187,6 +199,7 @@ export async function drivesExport(h, { shots, files }) {
       // the phone may make and delete files between the two saves; what the export left out it names
       running_the_phone_s_own_there_or_named: r.drives.C.missing.filter((n) => !named.has(`C/${n}`)).length <= 5,
       running_as_many_as_the_row_says: Math.abs(total(r).files + r.left.length - rowSays(r)) <= 5,
+      the_lists_ticked_are_there: [s, r].every((x) => x.row.lists.length > 0 && x.without.length === 0),
       no_errors: errors.length === 0,
     };
     return { ok: Object.values(checks).every(Boolean), checks, seen, errors };

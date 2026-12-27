@@ -15,7 +15,7 @@ import { DEFAULT_SORT } from "../model/files/order";
 import { partsOf } from "../model/files/personal";
 import { CARD_STOPPED, CARD_WAITS, CARD_WRITES, exportShort, folderPlace, unitsKept } from "../model/files/words";
 import { errorText } from "../shared/lib/text";
-import { addsByCard, cardIn, faceOf, foldersOver, isOver } from "./can";
+import { addsByCard, cardIn, faceOf, foldersOver, isOver, keepsInFiles } from "./can";
 import { keptData } from "./kept";
 import { cardOf } from "./phones";
 import type { AppState, CardAsk, FilesBusy, FilesSlice, PhoneFilesState } from "./state";
@@ -382,10 +382,11 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
       const busy: FilesBusy = { what: "export", ids: [], done: 0, of: 0, waiting: [] };
       const none: FilesSaved = { key, name: "", cancelled: true, files: 0, bytes: 0 };
       let short: readonly string[] = [];
-      const byCard = addsByCard(get(), key);
-      const done = await run(key, lists.length === 0 || byCard ? busy : { ...busy, reads: lists }, async () => {
+      // where the dialog has them from: in the phone's files, also of one that shows its drives over a link
+      const inFiles = keepsInFiles(get(), key);
+      const done = await run(key, lists.length === 0 || inFiles ? busy : { ...busy, reads: lists }, async () => {
         if (lists.length === 0) return work(key, what);
-        if (byCard) {
+        if (inFiles) {
           const personal = keptData(get().phoneFiles[key]?.view ?? null, lists);
           short = exportShort(personal);
           return work(key, { ...what, personal });

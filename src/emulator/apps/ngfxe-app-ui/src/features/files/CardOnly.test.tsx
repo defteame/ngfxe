@@ -298,6 +298,22 @@ describe("The file system of such a phone in an export", () => {
     expect(out.mock.calls[0]?.[1]).not.toHaveProperty("drives");
   });
 
+  it("goes with the lists in the phone's files, also of one that shows its drives over a link", async () => {
+    const { h, user, dialog } = await exporting({ drives: true });
+    const out = vi.spyOn(h.core, "exportFiles").mockReturnValue(new Promise(() => undefined));
+    const read = vi.spyOn(h.core, "readPersonal");
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    await waitFor(() => {
+      expect(out).toHaveBeenCalledOnce();
+    });
+    expect(read).not.toHaveBeenCalled();
+    const found = out.mock.calls[0]?.[1].personal?.found;
+    expect(found?.contacts).not.toHaveLength(0);
+    expect(found?.messages).not.toHaveLength(0);
+    expect(found?.calls).not.toHaveLength(0);
+    expect(found?.calendar?.events).not.toHaveLength(0);
+  });
+
   it("has the letters of the drives there are", async () => {
     const { row } = await exporting({ card: "none" });
     expect(row).toHaveAccessibleName(expect.stringContaining("File system (C: and Z:)") as string);
