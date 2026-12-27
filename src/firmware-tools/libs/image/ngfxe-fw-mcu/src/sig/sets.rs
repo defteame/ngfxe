@@ -6,14 +6,21 @@
 //! recipe without the corpus. A set's module is listed here by hand, with its constant in [`BUILTIN`].
 
 mod dct4;
+mod dct4_0620;
 mod dct4_0622;
 mod dct4_uem;
 
 pub use dct4::DCT4;
+pub use dct4_0620::DCT4_0620;
 pub use dct4_0622::DCT4_0622;
 pub use dct4_uem::DCT4_UEM;
 
 use super::SetDef;
 
 /// Every built-in set, by its recipe's name.
-pub const BUILTIN: &[(&str, &SetDef<'static>)] = &[("dct4", &DCT4), ("dct4_uem", &DCT4_UEM), ("dct4_0622", &DCT4_0622)];
+pub const BUILTIN: &[(&str, &SetDef<'static>)] = &[
+    ("dct4", &DCT4),
+    ("dct4_uem", &DCT4_UEM),
+    ("dct4_0622", &DCT4_0622),
+    ("dct4_0620", &DCT4_0620),
+];

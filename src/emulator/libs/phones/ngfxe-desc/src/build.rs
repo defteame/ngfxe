@@ -317,7 +317,7 @@ pub struct DspProgram {
 }
 
 /// A landmark set's key in the tools' built-in sets (`ngfxe_fw_mcu::sig::BUILTIN`: `"dct4"`, `"dct4_uem"`,
-/// `"dct4_0622"`).
+/// `"dct4_0622"`, `"dct4_0620"`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct SetKey(pub &'static str);
 

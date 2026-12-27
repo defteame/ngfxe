@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-26): the 8310's 06.20 on a landmark set of its own (dct4_0620). The DCT-4 set's windows match
+# neither 06.20's reset routine nor its wait for the CBUS, so a run resolved 2 of its 6 landmarks there and caught no
+# unplanned reset. With its own set a run resolves four, hw_reset_generate at 0x012D7454 among them; an assertion that
+# ends the software is caught there too, with the code 0x0D. The set leaves out the assert handler, which can return,
+# and cp15_veneer isn't in that software. No machine behaviour changes and no die moves: only the line a run prints of
+# what it resolved, and the snapshot's `panic` section, which keeps the landmarks.
+#
+# Fails without it: tests/tests/session_landmarks.rs (nhm7-v0620 resolves 2 of 6) and tests/tests/snapshot_plans.rs
+# (its rewind case: run A writes no capture).
+expect boot/nhm7-v0620/boot.out
+expect boot/nhm7-v0620/*.snap#panic
+expect dsp/nhm7-v0620/dsp.out
+expect dr4t/nhm7-v0620/dr4t.out
+expect scenarios/*/nhm7-v0620/*/run.out
+expect scenarios/starts/nhm7-v0620/*/*.snap#panic
+expect scenarios/starts/nhm7-v0620/*/maker-*.txt
+
+# The snapshot plans of the long A/B run the same software: the same line in their outputs, the same section in their
+# snapshots.
+expect plans/erase/nhm7-v0620/*.out
+expect plans/erase/nhm7-v0620/*/*.snap#panic
+expect plans/life/nhm7-v0620/*.out
+expect plans/life/nhm7-v0620/*/*.snap#panic
+expect plans/rewind-scenario/nhm7-v0620/*.out
+expect plans/rewind-scenario/nhm7-v0620/*/*.snap#panic
+expect plans/scenario/nhm7-v0620/*.out
+expect plans/scenario/nhm7-v0620/*/*.snap#panic
+
+# The rewind plan. The 8310's capture is now written and its restored runs run. Its reset comes at step 361,839, before
+# a ring of four states every 100,000 steps has let its first go, so the plan's ring takes one every 50,000 steps now.
+# Both sides of an A/B run the plans of the tree under test, so no other build's runs differ.
+expect plans/rewind/nhm7-v0620/**

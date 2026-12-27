@@ -372,7 +372,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
 | Accessories | works | a basic headset plugged in while the phone runs; its button answers and ends a call |
 | Snapshots | works | restored exactly in a new process ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
-| Rewind | partial | the capture after a failed script reaches the same failure again. A reset or a failed assertion of the phone's own software is not recognised, so no capture is written for it ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | works | the capture after a failure reaches the same failure again ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | The phone's own extras | works | the voice recorder; a saved voice tag dials its number, and a voice command switches the profile |
 
 ## Nokia 6020 (RM-30)

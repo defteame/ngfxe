@@ -25,7 +25,7 @@ use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::decode_replay;
 use ngfxe_emu_proto::options::DspChoice;
 use ngfxe_emu_session::{GuestDuration, Session};
-use ngfxe_fw_mcu::sig::{DCT4, DCT4_0622, SetDef};
+use ngfxe_fw_mcu::sig::{DCT4, DCT4_0620, DCT4_0622, SetDef};
 use ngfxe_node_upp::config::DspSetup;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
@@ -36,13 +36,18 @@ use ngfxe_tests::session::{in_process, sections_differing};
 /// they resolve (then the build's line has all six, and its row here goes).
 const KNOWN: &[(&str, &[&str], &str)] = &[(
     "nhm7-v0620",
-    &["assert_fail", "hw_reset_generate", "hw_cbus_ready", "cp15_veneer"],
-    "the DCT-4 set is read from later firmware, and this one, of April 2003, has those four compiled otherwise",
+    &["assert_fail", "cp15_veneer"],
+    "its set leaves the assert handler out, which can return, and catches an assertion at the reset it ends in; this \
+     software has no veneer that drains the write buffer",
 )];
 
 /// The builds whose product file names a set of their own; every other build resolves its pairing's, the DCT-4
 /// set.
-const OWN_SETS: &[(&str, &SetDef<'static>)] = &[("rh37-v0622", &DCT4_0622), ("rm30-v0522", &DCT4_0622)];
+const OWN_SETS: &[(&str, &SetDef<'static>)] = &[
+    ("nhm7-v0620", &DCT4_0620),
+    ("rh37-v0622", &DCT4_0622),
+    ("rm30-v0522", &DCT4_0622),
+];
 
 /// The identity of the set `build` resolves.
 fn set_identity(build: &str) -> [u8; 32] {

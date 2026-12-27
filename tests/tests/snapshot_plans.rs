@@ -46,12 +46,7 @@ const SWITCH: &str = "NGFXE_SNAPSHOT_PLANS";
 
 /// Plans that fail on a build for the reason given, until it is gone: each still runs, and passes only by failing
 /// with exactly the failure given; a pass fails, to take it off.
-const KNOWN: &[(&str, &str, &str, &str)] = &[(
-    "nhm7-v0620",
-    "rewind",
-    "run A wrote no capture: the run did not fail, or the ring said nothing",
-    "no landmark of the built-in set finds this firmware's reset, so the ring has no failure to write at",
-)];
+const KNOWN: &[(&str, &str, &str, &str)] = &[];
 
 /// The checker's patterns.
 struct Rules {

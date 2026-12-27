@@ -408,7 +408,9 @@ pub static V0620: Build = Build {
     variants: &[&EURO_C_DARK],
     content: Some(&content::NHM7_0620),
     pins: Some(&PINS_0620),
-    landmarks: None,
+    // its own landmark set: the DCT-4 set's windows don't match its reset routine (0x012D7454), which every assertion
+    // that ends this software goes through; its assert handler can return, so the set leaves it out [C:fw]
+    landmarks: Some(SetKey("dct4_0620")),
     dsp: None,
     dsp_programs: &[shared::dsp::program(
         "3988c9bb4999e206c9a115ab0caccd3c72aeca65668a6b25ed5b5d55303eec5c",

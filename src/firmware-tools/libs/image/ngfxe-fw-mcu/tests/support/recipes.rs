@@ -6,6 +6,8 @@
 
 #[path = "recipes/dct4.rs"]
 mod dct4;
+#[path = "recipes/dct4_0620.rs"]
+mod dct4_0620;
 #[path = "recipes/dct4_0622.rs"]
 mod dct4_0622;
 #[path = "recipes/dct4_uem.rs"]
@@ -14,4 +16,9 @@ mod dct4_uem;
 use crate::recipe::SigRecipe;
 
 /// Every recipe, in the order the generator writes the sets.
-pub(crate) const ALL: &[&SigRecipe<'static>] = &[&dct4::DCT4, &dct4_uem::DCT4_UEM, &dct4_0622::DCT4_0622];
+pub(crate) const ALL: &[&SigRecipe<'static>] = &[
+    &dct4::DCT4,
+    &dct4_uem::DCT4_UEM,
+    &dct4_0622::DCT4_0622,
+    &dct4_0620::DCT4_0620,
+];

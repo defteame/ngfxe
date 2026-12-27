@@ -140,7 +140,7 @@ pub const REWIND: [RewindCase; 2] = [
     RewindCase {
         name: "rewind",
         args: &["--bootrom-legacy"],
-        ring: "100K:4",
+        ring: "50K:4",
         steps: 10_000_000,
         rc: 0,
         what: "",
@@ -544,7 +544,7 @@ mod tests {
                 "rewind",
                 "run --flash <dir>/die.img --bootrom-legacy --dsp hle",
                 10_000_000,
-                "100K:4",
+                "50K:4",
             ),
             (
                 "rewind-scenario",
