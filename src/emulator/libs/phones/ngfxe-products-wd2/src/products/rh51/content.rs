@@ -2,14 +2,16 @@
 
 //! What RH-51's build takes as content (`ngfxe_desc::content`): the form of the operator's settings and its browser's
 //! way to the operator's home page, as its runs measured them, and the files and programs it takes over the USB cable
-//! (`crate::content::drives`). Its files are not read from its flash.
+//! (`crate::content::drives`) and into its Inbox over Bluetooth (`crate::content::inbox`), and the link it sends files
+//! by. Its files are not read from its flash.
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentLimits, JavaPlatform, Route, SettingsNote, SettingsOta, Transport, TransportCaps,
+    ContentCaps, ContentLimits, JavaPlatform, Route, SendCaps, SettingsNote, SettingsOta, Transport, TransportCaps,
+    UserStep,
 };
 use ngfxe_desc::{Ev, Fact, SwVersion};
 
-use crate::content::drives;
+use crate::content::{drives, inbox};
 
 /// The runs that measured the settings' form: the build's factory die on the network's GPRS cell, the internet through
 /// the host, at its first start.
@@ -49,21 +51,77 @@ const APPS: &str = "run: V 4.0421.4's factory die, a .jar and a .sis put into C:
 const FILES: &str = "run: V 4.0421.4's factory die, a file of 40,000 bytes written over the USB cable, listed, read back \
                      equal and deleted; the folders are the ones the phone makes at its first start";
 
+/// Bluetooth, and how it goes on.
+const BLUETOOTH: &str = "run: V 4.0421.4's factory die, Menu, Connect., Bluetooth: the first time it asks for the phone's name \
+                         (OK), then Bluetooth: On, with the phone shown to all; found by the virtual PC's search, and \
+                         pushed to by the channel its service records name";
+
+/// What came into the Inbox over Bluetooth.
+const PUSHED: &str = "run: V 4.0421.4's factory die, a file of each kind pushed over Bluetooth, each once \"Receive message \
+                      via Bluetooth from ngfxe PC?\" was answered with Yes: each came as \"1 new message\" into \
+                      Messaging, Inbox. A JPEG, a GIF, a PNG, a BMP and a WBMP opened as pictures (Options, Save: \"File \
+                      saved to Gallery\"; the BMP's Save wasn't pressed), a MIDI tone and an AMR recording in the music \
+                      player (Options, Save, then a folder of the Gallery); a card's Options saved it to Contacts, an \
+                      entry's to the Calendar";
+
+/// How a Symbian app is opened, counted.
+const SYMBIAN: &str = "run: V 4.0421.4's factory die, a Symbian app pushed into the empty Inbox and opened by Show half a \
+                       second to two seconds after it came: four of four at the installer's question, as a Java app";
+
 /// What no run has met.
 const NO_BOUND: &str = "not measured: no bound was met over the USB cable, a program of 145 KB the largest file sent";
 
-static TRANSPORTS: [TransportCaps; 1] = [TransportCaps {
-    transport: Transport::Usb,
-    // nothing: the PC puts the cable in, and the phone needs no menu for it
-    before: &[],
-    ev: Ev::c(CABLE),
+static BT_ON: [UserStep; 1] = [UserStep {
+    text: "Turn on Bluetooth: Menu › Connect. › Bluetooth › Bluetooth: On",
+    ev: Ev::c(BLUETOOTH),
 }];
 
-static ROUTES: [Route; 14] = drives(Transport::Usb, (Ev::c(APPS), Ev::c(FILES)));
+static SYMBIAN_AFTER: [UserStep; 1] = [UserStep {
+    text: "At \"1 new message\", press Show, then answer its questions",
+    ev: Ev::c(SYMBIAN),
+}];
+
+static TRANSPORTS: [TransportCaps; 2] = [
+    TransportCaps {
+        transport: Transport::Usb,
+        // nothing: the PC puts the cable in, and the phone needs no menu for it
+        before: &[],
+        ev: Ev::c(CABLE),
+    },
+    TransportCaps {
+        transport: Transport::Bluetooth,
+        before: &BT_ON,
+        ev: Ev::c(BLUETOOTH),
+    },
+];
+
+/// Each kind over the cable, then each over Bluetooth: business cards and calendar entries go that way alone.
+static ROUTES: [Route; 25] = {
+    let (usb, bt) = (
+        drives(Transport::Usb, (Ev::c(APPS), Ev::c(FILES))),
+        inbox(Transport::Bluetooth, Ev::c(PUSHED), &SYMBIAN_AFTER),
+    );
+    let mut all = [usb[0]; 25];
+    let mut k = 0;
+    while k < all.len() {
+        all[k] = if k < usb.len() { usb[k] } else { bt[k - usb.len()] };
+        k += 1;
+    }
+    all
+};
+
+/// The run in which it sent a file to a PC that was there for it.
+const SENDS: &[SendCaps] = &[SendCaps {
+    transport: Transport::Bluetooth,
+    ev: Ev::c(
+        "run: V 4.0421.4's factory die beside a PC with its Bluetooth on: a contact (Contacts, Options, Send, Via \
+         Bluetooth, the PC picked from \"Devices found\") arrived whole, and the phone said \"Data sent\"",
+    ),
+}];
 
 /// 7610, V 4.0421.4. The operator's settings as authenticated client provisioning, one message for the internet and the
 /// picture messages, saved from the Inbox \[C:run\]; the home page is the browser's first bookmark \[C:run\]. Files and
-/// programs over the USB cable \[C:run\].
+/// programs over the USB cable, and into the Inbox over Bluetooth \[C:run\].
 pub static RH51_4_0421_4: ContentCaps = ContentCaps {
     id: "rh51-v4.0421.4",
     title: "Nokia 7610 (RH-51), V 4.0421.4",
@@ -78,7 +136,7 @@ pub static RH51_4_0421_4: ContentCaps = ContentCaps {
         "builds.yaml: the build 77f655a15db6f4f3c3c36e56ac370f25a35790d56c1e2e02c77a3260d14e17b1 (V 4.0421.4)",
     ),
     transports: &TRANSPORTS,
-    sends: &[],
+    sends: SENDS,
     routes: &ROUTES,
     folders: &[],
     limits: ContentLimits {

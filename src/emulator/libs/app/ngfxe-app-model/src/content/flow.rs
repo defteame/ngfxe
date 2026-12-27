@@ -28,7 +28,8 @@
 //! ([`ContentCaps::in_order`]), and an item's view has the one it goes by. Of those that a person switches on in the
 //! phone it is the first that is on; with none on, the item asks for its first, and goes by whichever comes on. The
 //! next is tried only where the one before never came up: once the phone answered, asked its person or took a part, the
-//! item stops there and isn't sent again by another way. An item whose person chose Bluetooth goes by it alone, and
+//! item stops there and isn't sent again by another way. A link that needs nothing of its person (a cable) and never
+//! came up is not made up for by asking for one that does. An item whose person chose Bluetooth goes by it alone, and
 //! waits until the phone has it on.
 //!
 //! A program put on a drive and opened there by the phone keeps its link until its person is done with the phone's installer
@@ -673,9 +674,14 @@ impl Flow {
     }
 
     /// The item `k` goes by the first of its routes whose link is on in the phone (`on`), one that was tried in vain left
-    /// out; an item the phone answered to, by its own alone. With none on it asks for the first. Where every one was tried
-    /// it stays as it is.
+    /// out; an item the phone answered to, by its own alone. With none on it asks for the first. Where every one was tried,
+    /// or one that needs nothing of its person, it stays as it is.
     fn way(&mut self, k: usize, on: [bool; LANES.len()]) {
+        let caps = self.caps;
+        let by_itself = |r: &Route| {
+            caps.and_then(|c| c.transport(r.transport))
+                .is_some_and(|t| t.before.is_empty())
+        };
         let e = &mut self.items[k];
         // a link that went off may be switched on again
         for (tried, on) in e.tried.iter_mut().zip(on) {
@@ -684,7 +690,8 @@ impl Flow {
         let link = |n: usize| lane(transport_of(e.routes[n].transport));
         let mut open = (0..e.routes.len()).filter(|&n| !e.tried[link(n)] && (!e.met || e.route == Some(n)));
         let is_on = |&n: &usize| on[link(n)];
-        let (n, off) = match (open.clone().find(is_on), open.next()) {
+        let asks = !(0..e.routes.len()).any(|n| e.tried[link(n)] && by_itself(e.routes[n]));
+        let (n, off) = match (open.clone().find(is_on), open.next().filter(|_| asks)) {
             (Some(n), _) => (n, false),
             (None, Some(n)) => (n, true),
             (None, None) => return,

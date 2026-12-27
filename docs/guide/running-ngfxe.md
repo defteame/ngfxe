@@ -211,7 +211,8 @@ anything is sent: *Cable*, *Infrared*, *Bluetooth*, or *Best for each file* (eac
 
 The 7610 and the 6600 have no *Send by*: the file goes by what the phone has on, and its row says which way.
 
-- The 7610 takes the USB cable, with nothing to turn on.
+- The 7610 takes the USB cable, with nothing to turn on. A business card or a calendar entry goes over Bluetooth: the row
+  asks you to turn it on.
 - The 6600 takes infrared or Bluetooth, whichever is on in the phone, and infrared if both are. With neither on, the row
   asks for infrared; turn Bluetooth on instead, and the file goes that way.
 - Over Bluetooth the phone asks whether the file from "ngfxe PC" may come.
@@ -242,8 +243,8 @@ real PC. The card beside the phone opens with the file's name and size, and a sm
 - A contact or a calendar entry is saved as the file the phone sent (`.vcf`, `.vcs`).
 - Files you have not saved are kept until the phone is closed.
 - The 6610i sends a contact this way (*Send bus. card*). *Send* in its Gallery makes a picture message instead.
-- On these phones the menu's entry is *Send and receive files*, for both ways. They are the phones with infrared: the
-  6220, 6610i, 5140, 7250i, 8310, 6020, 6230 and 6600.
+- On these phones the menu's entry is *Send and receive files*, for both ways. They are the phones with infrared (the
+  6220, 6610i, 5140, 7250i, 8310, 6020, 6230 and 6600) and, over Bluetooth, the 7610.
 
 ### The phone's content
 

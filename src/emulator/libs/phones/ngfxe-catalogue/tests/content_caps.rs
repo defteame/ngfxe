@@ -46,7 +46,12 @@ fn the_wd2_builds_take_the_operator_s_settings_files_and_programs() {
     use ngfxe_desc::content::{InstallRecipe, SettingsOta};
     // the links that carry files to each
     for (designator, version, id, links) in [
-        ("RH-51", "4.0421.4", "rh51-v4.0421.4", &[Transport::Usb][..]),
+        (
+            "RH-51",
+            "4.0421.4",
+            "rh51-v4.0421.4",
+            &[Transport::Usb, Transport::Bluetooth][..],
+        ),
         (
             "NHL-10",
             "5.53.0",
@@ -164,6 +169,7 @@ fn the_builds_that_send_files_are_the_ones_seen_to() {
         ),
         ("rh20-0408", true, vec![Transport::Irda]),
         ("rh20-0634", true, vec![Transport::Irda]),
+        ("rh51-v4.0421.4", cfg!(feature = "wd2"), vec![Transport::Bluetooth]),
         ("rm30-v0522", true, vec![Transport::Irda]),
         ("rm37-0310", true, vec![Transport::Irda]),
         ("rm37-0410", true, vec![Transport::Irda]),

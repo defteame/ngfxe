@@ -18,21 +18,28 @@ const fn step(text: &'static str, ev: Ev) -> [UserStep; 1] {
 
 /// How Series 60 says that a file came, and how it is opened, in the phone's words.
 const OPENED: &str = "run: V 5.53.0's factory die, files pushed over infrared: on the idle screen \"1 new message\", Show \
-                      opens it; with a program open only the envelope sign comes, and the file waits in Messaging, Inbox";
+                      opens it, or the Inbox with the newest first in its list (seen with two unread, and with one); with \
+                      a program open only the envelope sign comes, and the file waits in Messaging, Inbox. V 4.0421.4's, \
+                      pushed over Bluetooth: the same note; Show opened the file in 11 of 15 cases, and in 4 brought the \
+                      Inbox, the file the first in its list";
 
 static APP_AFTER: [UserStep; 1] = step(
     "At \"1 new message\", press Show, then answer its questions",
     Ev::c(OPENED),
 );
 static CARD_AFTER: [UserStep; 1] = step(
-    "At \"1 new message\", press Show, then Options › Save business card",
+    "At \"1 new message\", press Show, then Options › Save business card. If the Inbox opens instead, open its first \
+     message",
     Ev::c(OPENED),
 );
 static ENTRY_AFTER: [UserStep; 1] = step(
-    "At \"1 new message\", press Show, then Options › Save to Calendar",
+    "At \"1 new message\", press Show, then Options › Save to Calendar. If the Inbox opens instead, open its first message",
     Ev::c(OPENED),
 );
-static FILE_AFTER: [UserStep; 1] = step("At \"1 new message\", press Show; its Options save it", Ev::c(OPENED));
+static FILE_AFTER: [UserStep; 1] = step(
+    "At \"1 new message\", press Show; its Options save it. If the Inbox opens instead, open its first message",
+    Ev::c(OPENED),
+);
 
 /// Where a file waits.
 const INBOX: &str = "Messaging › Inbox";

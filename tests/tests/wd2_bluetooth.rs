@@ -72,6 +72,12 @@ fn nothing_moves(c: &mut Checks) -> Result<(), Failed> {
     near::nothing_moves(c, &Media::from(read_image(BUILD)?), [false, true, true, false], START)
 }
 
+/// The PC near a 7610 that has nothing on the air: it has no infrared.
+fn nothing_moves_7610(c: &mut Checks) -> Result<(), Failed> {
+    let media = Media::from(read_image(BUILD_7610)?);
+    near::nothing_moves(c, &media, [false, false, true, false], START)
+}
+
 /// The computer beside the phone.
 fn computer(p: &Phone) -> Result<&Computer, Failed> {
     p.pc.as_deref().ok_or_else(|| fail("no computer"))
@@ -243,6 +249,12 @@ fn main() {
             BUILD,
             false,
             nothing_moves,
+        ),
+        trial::on_die(
+            "wd2: a 7610 whose Bluetooth is off starts the same with the PC near and without it",
+            BUILD_7610,
+            false,
+            nothing_moves_7610,
         ),
         trial::on_die(
             "wd2: the 6600's Bluetooth takes a picture from a computer once its person says yes and sends it back",

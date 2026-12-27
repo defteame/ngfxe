@@ -87,7 +87,8 @@ fn the_words_as_they_read() {
         ));
         want.push((
             "rh51-v4.0421.4",
-            "Java and Symbian apps, music, video clips, ringtones, recordings and pictures",
+            "Java and Symbian apps, music, video clips, ringtones, recordings, pictures, business cards and calendar \
+             entries",
         ));
     }
     for (id, said) in want {

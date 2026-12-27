@@ -2,8 +2,8 @@
 
 //! A build with USB and Bluetooth takes its links in the order of its routes, nobody asked (`ngfxe_app_model::content::flow`):
 //! the next is tried only where the one before never came up. Once the phone answered, asked its person or took a part, the
-//! item stops, and sent again it goes by the same link. The build is made of two: the 7610's routes over its cable, and
-//! after them the 6600's into its Inbox, over Bluetooth.
+//! item stops, and sent again it goes by the same link: the 7610, its files over the cable, and into its Inbox over
+//! Bluetooth.
 //!
 //! Of links that are turned on in the phone, the 6600's infrared and Bluetooth, an item goes by the first that is on, and
 //! asks for one where none is.
@@ -36,24 +36,7 @@ fn caps(product: &str, version: &str) -> &'static ContentCaps {
 }
 
 fn build() -> &'static ContentCaps {
-    let (usb, inbox) = (caps("RH-51", "4.0421.4"), caps("NHL-10", "5.53.0"));
-    let ev = Ev::d("a build of the test's own");
-    let over = |transport| TransportCaps {
-        transport,
-        before: &[],
-        ev,
-    };
-    let on_air = |r: &Route| Route {
-        transport: Link::Bluetooth,
-        ..*r
-    };
-    let first = usb.routes.iter().filter(|r| r.transport == Link::Usb).copied();
-    let then = inbox.routes.iter().filter(|r| r.transport == Link::Irda).map(on_air);
-    Box::leak(Box::new(ContentCaps {
-        transports: Box::leak(Box::new([over(Link::Usb), over(Link::Bluetooth)])),
-        routes: Vec::leak(first.chain(then).collect()),
-        ..*usb
-    }))
+    caps("RH-51", "4.0421.4")
 }
 
 /// The 6600, both of whose links go into its Inbox.
@@ -272,6 +255,33 @@ fn sent_again_it_goes_the_way_the_phone_knows_it_by() {
     b.flow.command(QueueCmd::Retry { item: b.item });
     b.pump();
     assert_eq!(b.by(), [USB, AIR, USB]);
+}
+
+/// The cable needs nothing of its person: where it never came up, nobody is asked for Bluetooth in its place. What goes over
+/// Bluetooth alone asks for it.
+#[test]
+fn bluetooth_is_asked_for_only_by_what_has_no_other_way() {
+    let mut b = Bench::new(Pc {
+        off: vec![AIR],
+        ..Pc::default()
+    });
+    b.fails(silent());
+    assert_eq!(b.by(), [USB]);
+    assert_eq!(b.why(), Some(RefusedWhy::NoAnswer));
+    assert!(!b.flow.busy());
+
+    let card = synth::vcard("Iris", "Tester", "+15550099");
+    b.flow.add(vec![ContentFile::new("Iris.vcf", card)]);
+    b.pump();
+    assert_eq!(b.by(), [USB]);
+    assert_eq!(step(&b.flow.view().items[1]), Some(turns_on(build(), Link::Bluetooth)));
+    b.pc.off.clear();
+    b.pump();
+    assert_eq!(b.by(), [USB, AIR]);
+    assert_eq!(
+        way(&b.flow.view().items[1]),
+        (Via::Bluetooth, "Contacts, over Bluetooth")
+    );
 }
 
 /// Into the folders of the phone's own drive that are a person's, and into no other of it, whatever was asked for.
