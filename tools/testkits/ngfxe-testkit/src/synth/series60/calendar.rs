@@ -2,7 +2,7 @@
 
 //! A Series 60 phone's calendar with its to-do list ([`calendar`]), and its notes ([`notes`]).
 
-use super::{Cell, LONG_TEXT, TIME, Table, WHEN, WORD, compressed, count, database, store, text};
+use super::{Cell, LONG_TEXT, TIME, Table, WHEN, WORD, compressed, count, database, store_again, text};
 
 /// The first day of 2004, a Thursday, as the calendar numbers it.
 pub const NEW_YEAR: u16 = 8766;
@@ -171,10 +171,17 @@ fn planned(p: &Planned<'_>, place: u32, kept: u32, apart: u32) -> Vec<u8> {
 /// A calendar whose entries are these, the ones in a stream together.
 #[must_use]
 pub fn calendar(streams: &[&[Planned<'_>]]) -> Vec<u8> {
+    calendar_again(streams, 0)
+}
+
+/// The same, whose entries are in streams with numbers that were used `times` before, by entries deleted since.
+#[must_use]
+pub fn calendar_again(streams: &[&[Planned<'_>]], times: u8) -> Vec<u8> {
     const FIRST: u32 = 15;
+    let used = u32::from(times) << 24;
     let numbers = |w: &[u32]| w.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>();
     let list = |of: &[u32]| [count(of.len()), numbers(of)].concat();
-    let with: Vec<u32> = (FIRST..).take(streams.len()).collect();
+    let with: Vec<u32> = (FIRST..).take(streams.len()).map(|n| n | used).collect();
     let mut all = vec![
         list(&[11]),
         list(&[]),
@@ -199,7 +206,7 @@ pub fn calendar(streams: &[&[Planned<'_>]]) -> Vec<u8> {
         let mut b = vec![if again { 1 } else { 2 }, entries.len() as u8];
         for ((p, n), kept) in entries.iter().zip(0u32..).zip(&mut kept) {
             let next = FIRST + (streams.len() + long.len()) as u32;
-            b.extend(planned(p, n << 28 | of, kept, next));
+            b.extend(planned(p, n << 28 | used | of, kept, used | next));
             if !said(p.text).1 {
                 long.push(apart(p.text));
             }
@@ -225,8 +232,10 @@ pub fn calendar(streams: &[&[Planned<'_>]]) -> Vec<u8> {
         }
         all.push(b);
     }
+    let long_ones = long.len();
     all.extend(long);
-    store(&all, 13, 2)
+    let changed = if times == 0 { 2 } else { streams.len() + long_ones };
+    store_again(&all, 13, changed, times)
 }
 
 /// The database of the notes `notes`, the first one's number 0.

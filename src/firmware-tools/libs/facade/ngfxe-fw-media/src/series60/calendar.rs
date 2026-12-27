@@ -280,9 +280,9 @@ pub(super) fn read(file: &[u8]) -> Option<Kept<Planned>> {
     let (mut all, mut lost) = (Vec::new(), 0usize);
     let mut seen = BTreeSet::new();
     for _ in 0..v.count()? {
-        // each once, by the part of a number that a store goes by
-        let number = v.u32()? & 0x00FF_FFFF;
-        if !seen.insert(number) {
+        // each once, by the part of a number that a store goes by; its highest octet counts how often that was used again
+        let number = v.u32()?;
+        if !seen.insert(number & 0x00FF_FFFF) {
             continue;
         }
         let bytes = store.stream(number).unwrap_or_default();

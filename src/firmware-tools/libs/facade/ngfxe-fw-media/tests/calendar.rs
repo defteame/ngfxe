@@ -152,6 +152,26 @@ fn an_entry_with_kinds_and_guests_is_read() {
     assert!(c.events.iter().all(|e| e.text == "Lunch" && e.end == at(1, 1, 13, 0)));
 }
 
+/// The phone gives the number of a deleted entry's stream to the next one, with a count in it: that one is read as any
+/// other.
+#[test]
+fn an_entry_whose_streams_number_was_used_before_is_read() {
+    let long = "Buy stamps ".repeat(20);
+    let entries: [&[Planned<'_>]; 2] = [
+        &[
+            Planned::new(Is::Meeting([NEW_YEAR, 480, NEW_YEAR, 540]), "Boat"),
+            Planned::new(Is::Memo([NEW_YEAR, NEW_YEAR]), "Market"),
+        ],
+        &[Planned::new(Is::Todo(NEW_YEAR, 2, None), &long)],
+    ];
+    let new = planned(&entries);
+    assert_eq!((new.0.events.len(), new.0.todos.len(), new.1), (2, 1, 0));
+    for times in [1, 15] {
+        let file = series60::calendar_again(&entries, times);
+        assert_eq!(read(&[(CALENDAR, &file)]).unwrap(), new);
+    }
+}
+
 /// The ways the phone's own list has, their last day and the days taken out; another way is counted.
 #[test]
 fn an_entry_comes_again_as_the_phone_says() {

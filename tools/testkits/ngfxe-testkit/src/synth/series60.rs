@@ -10,7 +10,7 @@
 mod calendar;
 mod multimedia;
 
-pub use calendar::{Again, Is, NEW_YEAR, Planned, calendar, notes};
+pub use calendar::{Again, Is, NEW_YEAR, Planned, calendar, calendar_again, notes};
 pub use multimedia::{Attached, Multimedia, mailbox};
 
 /// A permanent file store's first word.
@@ -74,6 +74,11 @@ fn frame(file: &mut Vec<u8>, kind: u16, bytes: &[u8]) -> u32 {
 /// the last of them are in a list of what changed since the list of the others.
 #[must_use]
 pub fn store(streams: &[Vec<u8>], root: u32, changed: usize) -> Vec<u8> {
+    store_again(streams, root, changed, 0)
+}
+
+/// The same, whose changed streams have numbers that were used `times` before: a number's highest byte counts it.
+fn store_again(streams: &[Vec<u8>], root: u32, changed: usize, times: u8) -> Vec<u8> {
     let mut file = PERMANENT.to_le_bytes().to_vec();
     file.resize(0x1E, 0);
     let places: Vec<u32> = streams.iter().map(|s| frame(&mut file, DATA, s)).collect();
@@ -90,7 +95,7 @@ pub fn store(streams: &[Vec<u8>], root: u32, changed: usize) -> Vec<u8> {
             .concat();
         b.extend([0, 0, changed as u8]);
         for (n, p) in since.iter().enumerate() {
-            b.extend(((before.len() + n + 1) as u32).to_le_bytes());
+            b.extend(((before.len() + n + 1) as u32 | u32::from(times) << 24).to_le_bytes());
             b.extend(p.to_le_bytes());
         }
         list = frame(&mut file, LIST, &b);
