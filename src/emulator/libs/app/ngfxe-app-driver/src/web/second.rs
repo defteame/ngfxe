@@ -104,11 +104,15 @@ impl FarLine for FarPage {
     }
 }
 
-/// The line the hook gives, once its worker runs; `None` before, and without a hook.
+/// The line the hook gives, once its worker runs; `None` before, and without a hook. The hook is handed this module as
+/// the engine compiled it, for its worker to run.
 fn near() -> Option<Box<dyn NearLine>> {
     let hook = Reflect::get(&js_sys::global(), &"ngfxeSecondCore".into()).ok()?;
     let f: Function = Reflect::get(&hook, &"near".into()).ok()?.dyn_into().ok()?;
-    let v = f.call0(&hook).ok().filter(JsValue::is_object)?;
+    let v = f
+        .call1(&hook, &wasm_bindgen::module())
+        .ok()
+        .filter(JsValue::is_object)?;
     Some(Box::new(NearPage(v.unchecked_into())))
 }
 

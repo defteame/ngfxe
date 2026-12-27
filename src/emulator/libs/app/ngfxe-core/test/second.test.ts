@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ringWriter } from "../src/maker-ring.ts";
 import type { XlatMaker } from "../src/maker.ts";
-import { FarEnd, NearEnd, ownMaker, secondCore } from "../src/second.ts";
+import { FarEnd, NearEnd, ownMaker, runSecondWorker, secondCore, type SecondStart } from "../src/second.ts";
 
 /** `x`, which is there. */
 function must<T>(x: T | null | undefined): T {
@@ -11,13 +11,16 @@ function must<T>(x: T | null | undefined): T {
   return x;
 }
 
+/** The machine's module, compiled: the shortest there is. */
+const MODULE = new WebAssembly.Module(Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0));
+
 /** A page's worker scope with `cores` processor cores, isolated or not, and the workers it started. */
-function scope(cores: number, isolated = true): { sent: SharedArrayBuffer[]; spawn: () => Worker } {
-  const sent: SharedArrayBuffer[] = [];
+function scope(cores: number, isolated = true): { sent: SecondStart[]; spawn: () => Worker } {
+  const sent: SecondStart[] = [];
   class Fake {
     onerror: (() => void) | null = null;
-    postMessage(sab: SharedArrayBuffer): void {
-      sent.push(sab);
+    postMessage(start: SecondStart): void {
+      sent.push(start);
     }
   }
   vi.stubGlobal("Worker", Fake);
@@ -37,11 +40,11 @@ const READY = 13;
 function line(): { near: NearEnd; far: FarEnd; h: Int32Array; end: () => void } {
   const { sent, spawn } = scope(8);
   const hook = secondCore(spawn);
-  expect(hook?.near()).toBeUndefined();
-  const sab = must(sent[0]);
+  expect(hook?.near(MODULE)).toBeUndefined();
+  const { sab } = must(sent[0]);
   const h = new Int32Array(sab);
   h[READY] = 1;
-  return { near: must(hook?.near()), far: new FarEnd(sab), h, end: () => (h[GONE] = 1) };
+  return { near: must(hook?.near(MODULE)), far: new FarEnd(sab), h, end: () => (h[GONE] = 1) };
 }
 
 afterEach(() => {
@@ -54,16 +57,44 @@ describe("the second worker", () => {
     const { sent, spawn } = scope(4);
     const hook = must(secondCore(spawn));
     expect(sent.length).toBe(0);
-    expect(hook.near()).toBeUndefined();
-    expect(hook.near()).toBeUndefined();
+    expect(hook.near(MODULE)).toBeUndefined();
+    expect(hook.near(MODULE)).toBeUndefined();
     expect(sent.length).toBe(1);
-    new Int32Array(must(sent[0]))[READY] = 1;
-    const one = hook.near();
+    new Int32Array(must(sent[0]).sab)[READY] = 1;
+    const one = hook.near(MODULE);
     expect(one).toBeInstanceOf(NearEnd);
-    expect(hook.near()).toBeUndefined();
+    expect(hook.near(MODULE)).toBeUndefined();
     must(one).close();
-    expect(hook.near()).toBeInstanceOf(NearEnd);
+    expect(hook.near(MODULE)).toBeInstanceOf(NearEnd);
     expect(sent.length).toBe(1);
+  });
+
+  it("runs the module it is handed, and loads none: the browser would hand it every compiled copy to keep", async () => {
+    const { sent, spawn } = scope(4);
+    must(secondCore(spawn)).near(MODULE);
+    const start = must(sent[0]);
+    expect(start.module).toBe(MODULE);
+
+    const far = {} as { onmessage: (ev: { data: SecondStart }) => Promise<void> };
+    vi.stubGlobal("self", far);
+    const load = vi.fn();
+    vi.stubGlobal("fetch", load);
+    const ran: unknown[] = [];
+    const glue = {
+      default: (given: unknown) => Promise.resolve(ran.push(given)),
+      second_serve: (end: FarEnd) => {
+        expect(end).toBeInstanceOf(FarEnd);
+        ran.push(new Int32Array(start.sab)[READY]);
+        return false;
+      },
+    };
+    runSecondWorker(glue, () => {
+      throw new Error("no maker here");
+    });
+    await far.onmessage({ data: start });
+    expect(ran).toEqual([{ module_or_path: MODULE }, 1]);
+    expect(load).not.toHaveBeenCalled();
+    expect(new Int32Array(start.sab)[GONE]).toBe(1);
   });
 
   it("is not there without shared memory, nor on a computer with few processor cores", () => {

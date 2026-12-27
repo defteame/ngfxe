@@ -2,6 +2,9 @@
 // A second worker that runs one of the phone's processors ahead (the 6230's audio DSP, `ngfxe-node-tiku`'s `line`):
 // this module's memory is not shared, so the machine module instantiated again there runs the DSP on copies of its own,
 // and the two talk through one shared buffer: orders and a DSP's state as bytes, what the DSP did as words down a ring.
+// The second worker is handed the module as the machine's worker compiled it and loads none itself: Chrome hands the
+// worker that loaded a module a new copy of the compiled code, some 10 MB, each time it has optimised more of it, for
+// its cache, and a worker that serves, which takes no turn of its event loop, would keep every one of them.
 // The module finds the hook this file leaves on the worker's global scope, `ngfxeSecondCore`: `near()` gives the
 // machine's end once the second worker runs, `undefined` before, and where there can be none (no shared memory, a
 // computer with few processor cores). The phone does the same with it or without.
@@ -229,9 +232,15 @@ export class FarEnd {
   }
 }
 
-/** What the module asks (module head). */
+/** What the module asks (module head), handing over itself, compiled. */
 export interface SecondCore {
-  near(): NearEnd | undefined;
+  near(module: WebAssembly.Module): NearEnd | undefined;
+}
+
+/** What the second worker is started with: the line's buffer and the module it runs. */
+export interface SecondStart {
+  sab: SharedArrayBuffer;
+  module: WebAssembly.Module;
 }
 
 /** Leaves the hook on this scope: the second worker is started by `spawn` when a phone first asks for it. */
@@ -240,7 +249,7 @@ export function secondCore(spawn: () => Worker): SecondCore | null {
   let sab: SharedArrayBuffer | null = null;
   let given = false;
   const hook: SecondCore = {
-    near() {
+    near(module) {
       if (sab === null) {
         sab = new SharedArrayBuffer(BYTES);
         const h = new Int32Array(sab, 0, WORDS);
@@ -249,7 +258,7 @@ export function secondCore(spawn: () => Worker): SecondCore | null {
           w.onerror = () => {
             Atomics.store(h, GONE, 1);
           };
-          w.postMessage(sab);
+          w.postMessage({ sab, module } satisfies SecondStart);
         } catch {
           Atomics.store(h, GONE, 1);
         }
@@ -268,7 +277,7 @@ export function secondCore(spawn: () => Worker): SecondCore | null {
 
 /** A module that runs a processor of a phone ahead: a family's machine module's glue. */
 export interface SecondGlue {
-  default: () => Promise<unknown>;
+  default: (given: { module_or_path: WebAssembly.Module }) => Promise<unknown>;
   second_serve: (far: FarEnd) => boolean;
 }
 
@@ -295,12 +304,13 @@ export function ownMaker(spawn: () => Worker): Promise<void> {
 /** Runs this worker as the second one over `glue`, its maker started by `maker`: it serves until its line ends, and
  *  answers no message meanwhile. */
 export function runSecondWorker(glue: SecondGlue, maker: () => Worker): void {
-  self.onmessage = async (ev: MessageEvent<SharedArrayBuffer>) => {
-    const h = new Int32Array(ev.data, 0, WORDS);
+  self.onmessage = async (ev: MessageEvent<SecondStart>) => {
+    const { sab, module } = ev.data;
+    const h = new Int32Array(sab, 0, WORDS);
     try {
-      await Promise.all([glue.default(), ownMaker(maker)]);
+      await Promise.all([glue.default({ module_or_path: module }), ownMaker(maker)]);
       Atomics.store(h, READY, 1);
-      const far = new FarEnd(ev.data);
+      const far = new FarEnd(sab);
       while (glue.second_serve(far));
     } finally {
       for (const k of [GONE, GOT, TAIL, CAME]) {
