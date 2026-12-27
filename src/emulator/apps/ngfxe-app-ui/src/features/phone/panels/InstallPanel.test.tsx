@@ -150,6 +150,34 @@ describe("Send by", () => {
     expect(told(undefined, [sent])).toBe(true);
   });
 
+  it("asks for the way's step once: in the head, or on the row of the file that waits for it", async () => {
+    const STEP = "Turn on Bluetooth: Menu › Bluetooth";
+    const { h } = await panel([...WAYS, { via: "bluetooth", before: [STEP] }]);
+    fireEvent.change(screen.getByLabelText("Send by"), { target: { value: "bluetooth" } });
+    const routes: ItemView["routes"] = [{ via: "bluetooth", words: "", before: [STEP], after: [] }];
+    const file = (id: number, stage: ItemView["stage"]): ItemView => ({ ...CARD, id, routes, stage });
+    const waits = file(1, { stage: "waiting_link", words: STEP, step: true });
+    const said = (...items: ItemView[]) => {
+      act(() => {
+        const view: ContentView = { phone: "Demo Phone", items };
+        h.store.setState({ content: { ...h.store.getState().content, view } });
+      });
+      return screen.queryAllByText(/turn on Bluetooth: Menu/i).map((e) => e.closest("[data-item]") !== null);
+    };
+    // before anything is sent, and while a file has not come to it: the head's
+    expect(said()).toEqual([false]);
+    expect(said(file(1, { stage: "checked" }))).toEqual([false]);
+    // the file at the step: its row's alone, whatever waits behind it
+    expect(said(waits)).toEqual([true]);
+    expect(said(waits, file(2, { stage: "checked" }))).toEqual([true]);
+    // nothing left to go: the head's again, for the next file
+    expect(said(file(1, { stage: "sent", ask: null, late: false }))).toEqual([false]);
+    // a file that waits for another way's step says nothing of the chosen one
+    const other = file(3, { stage: "waiting_link", words: "Turn on infrared", step: true });
+    other.routes = [{ via: "infrared", words: "", before: ["Turn on infrared"], after: [] }];
+    expect(said(other, file(2, { stage: "checked" }))).toEqual([false]);
+  });
+
   it("is not offered where the phone has only USB or Bluetooth: it goes by the first that comes up, which its card says", async () => {
     const words = "Gallery › Images, over the USB cable";
     const { h, queue } = await panel(

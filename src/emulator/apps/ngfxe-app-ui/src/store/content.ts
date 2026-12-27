@@ -230,12 +230,14 @@ export function otherWayWords(i: ItemView, chosen: Via | null): string | null {
 export const firstWords = (before: readonly string[]): string =>
   `First, ${before.map((s) => s.charAt(0).toLowerCase() + wayWords(s.slice(1))).join("; ")}`;
 
-/** Whether the chosen way's step on the phone is to be done: not once it is on there (`on`: the links the phone has on),
- *  nor while all that is still to go goes another way. */
+/** Whether the chosen way's step on the phone is to be said over the queue: not once it is on there (`on`: the links the
+ *  phone has on), nor while all that is still to go goes another way, nor while a file's own row says it. */
 export function stepStands(items: readonly ItemView[], chosen: Via | null, on: readonly Via[] = []): boolean {
   if (chosen !== null && on.includes(chosen)) return false;
   const left = items.filter((i) => !ended(i));
-  return left.length === 0 || left.some((i) => i.routes[i.route ?? 0]?.via === chosen);
+  const its = left.filter((i) => i.routes[i.route ?? 0]?.via === chosen);
+  if (its.some(({ stage: s }) => s.stage === "waiting_link" && s.step)) return false;
+  return left.length === 0 || its.length > 0;
 }
 
 export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], get: () => AppState): ContentSlice {
