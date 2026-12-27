@@ -126,6 +126,14 @@ pub enum PhoneCommand {
         /// page's address and its name.
         content: String,
     },
+    /// Somebody asks the network where the phone is: the phone's user accepts or refuses it on the phone, and a notice
+    /// says what the answer was.
+    Position {
+        /// Who asks: a number or a name (`ngfxe_emu_proto::sms::sender`).
+        from: String,
+        /// No answer on the phone allows it; else it refuses it.
+        allows: bool,
+    },
     /// A call for the phone.
     Call {
         /// The caller's number.
@@ -356,6 +364,10 @@ impl PhoneCommand {
                 from: from.clone(),
                 kind: *kind,
                 content: content.clone(),
+            },
+            PhoneCommand::Position { from, allows } => PhoneCmd::Position {
+                from: from.clone(),
+                allows: *allows,
             },
             PhoneCommand::Call { from } => PhoneCmd::Call { from: from.clone() },
             PhoneCommand::Hangup { from } => PhoneCmd::Hangup { from: from.clone() },

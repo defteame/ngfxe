@@ -251,6 +251,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
             options_not_kept: e.options_not_kept ?? null,
             not_deleted: e.not_deleted ?? null,
             old_snapshot: e.old_snapshot ?? null,
+            late: e.late ?? false,
           });
         });
         const b = ng.on("error", (e) => {

@@ -141,6 +141,10 @@ pub struct PhoneStatus {
     /// Its other party.
     #[serde(default)]
     pub other_call_peer: String,
+    /// Whether the network can ask the phone where it is (*Position request*): false where it sends no such request, or
+    /// the phone told it that its software takes none; `None` until the phone told.
+    #[serde(default)]
+    pub takes_positions: Option<bool>,
     /// Machine time since the session opened, milliseconds.
     pub guest_ms: u64,
     /// The step count.

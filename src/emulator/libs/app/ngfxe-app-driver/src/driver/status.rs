@@ -16,7 +16,9 @@
 //! `upp.audio`); 0 when none is named, which the page shows as "playing".
 
 use ngfxe_emu_proto::payload::PowerState;
-use ngfxe_emu_session::surface::{Call, Inspection, Light, LightKind, Network, Panel, SimHolder, names};
+use ngfxe_emu_session::surface::{
+    Call, Inspection, Light, LightKind, Network, Panel, PositionRequest, SimHolder, names,
+};
 use ngfxe_emu_session::{Session, Status};
 
 use ngfxe_app_model::command::Notice;
@@ -80,6 +82,25 @@ fn call_view(c: Call) -> CallView {
         Call::Held => CallView::Held,
         Call::Clearing => CallView::Clearing,
     }
+}
+
+/// What the app says when a position request is over: `now` is what became of it, `before` what it was at the last look.
+/// Only one that waited ends: a phone just opened, or restored, tells what it kept.
+pub(super) fn position_said(before: PositionRequest, now: PositionRequest) -> Option<Notice> {
+    if before != PositionRequest::Waits {
+        return None;
+    }
+    let said = match now {
+        PositionRequest::None | PositionRequest::Waits => return None,
+        PositionRequest::Allowed => Notice::info("Position request: allowed on the phone"),
+        PositionRequest::Refused => Notice::info("Position request: refused on the phone"),
+        PositionRequest::Shown => Notice::info("Position request: shown on the phone"),
+        PositionRequest::NobodyAllowed => Notice::info("Position request: nobody answered, so it was allowed"),
+        PositionRequest::NobodyRefused => Notice::info("Position request: nobody answered, so it was refused"),
+        PositionRequest::Unreached => Notice::error("The position request did not reach the phone"),
+        PositionRequest::NotTaken => Notice::error("The phone's software takes no position requests"),
+    };
+    Some(said.as_late())
 }
 
 /// The status of the machine behind `s`; the pacing fields (`speed_pct`, `paused`, `fast`) and the keys down are the
@@ -211,8 +232,12 @@ fn status_of(
             out.call_peer = n.peer;
             out.other_call = call_view(n.other);
             out.other_call_peer = n.other_peer;
+            out.takes_positions = n.takes_positions;
         }
-        _ => out.net = NetView::Off,
+        _ => {
+            out.net = NetView::Off;
+            out.takes_positions = Some(false);
+        }
     }
     out
 }
@@ -269,9 +294,9 @@ mod tests {
             peer: String::from("+15551234"),
             other: Call::Held,
             other_peer: String::from("+15559999"),
-            takes_positions: Some(true),
-            position: ngfxe_emu_session::surface::PositionRequest::Waits,
             calls_lost: 0,
+            takes_positions: Some(true),
+            position: PositionRequest::Waits,
         }
     }
 
@@ -317,6 +342,35 @@ mod tests {
         assert_eq!((call_lost(2, 2), call_lost(2, 0)), (None, None));
     }
 
+    /// A request that waited is said once when it is over, and nothing else is.
+    #[test]
+    fn a_position_request_is_said_when_it_ends() {
+        use PositionRequest as P;
+        let said = |a, b| position_said(a, b).map(|n| (n.text, n.error, n.late));
+        for (now, words, error) in [
+            (P::Allowed, "Position request: allowed on the phone", false),
+            (P::Refused, "Position request: refused on the phone", false),
+            (
+                P::NobodyAllowed,
+                "Position request: nobody answered, so it was allowed",
+                false,
+            ),
+            (
+                P::NobodyRefused,
+                "Position request: nobody answered, so it was refused",
+                false,
+            ),
+            (P::Unreached, "The position request did not reach the phone", true),
+            (P::NotTaken, "The phone's software takes no position requests", true),
+        ] {
+            assert_eq!(said(P::Waits, now), Some((String::from(words), error, true)));
+            assert_eq!(said(now, now), None);
+            assert_eq!(said(P::None, now), None);
+        }
+        assert_eq!(said(P::None, P::Waits), None);
+        assert_eq!(said(P::Waits, P::Waits), None);
+    }
+
     /// Each surface part is read on its own: a phone whose nodes answer nothing of the outputs (power, a light, the
     /// vibra, the tone) still shows its supply, headset and network; what is not answered stays as the session's status
     /// has it.
@@ -347,6 +401,7 @@ mod tests {
             (s.other_call, s.other_call_peer.as_str()),
             (CallView::Held, "+15559999")
         );
+        assert_eq!(s.takes_positions, Some(true));
         assert_eq!((s.steps, s.guest_ms), (7, 5));
     }
 

@@ -4455,7 +4455,12 @@ not_deleted?: NotDeleted | null,
  * the phone runs on as it was, and a phone of its own can be made from the memory in it (`copy_phone` with it). None
  * on every other notice.
  */
-old_snapshot?: OldSnapshot | null, };
+old_snapshot?: OldSnapshot | null,
+/**
+ * The answer to a command the person gave, come in the phone's own time (what its user said to a position
+ * request): shown as the answer to a command is.
+ */
+late?: boolean, };
 
 /**
  * The group of the list a [`VariantOffer`] is of.
@@ -4971,7 +4976,15 @@ kind: SmartKind,
  * What it holds (`ngfxe_emu_proto::smart::smart`): a file's text, a picture's dots in hexadecimal digits, or a
  * page's address and its name.
  */
-content: string, } | { "cmd": "call",
+content: string, } | { "cmd": "position",
+/**
+ * Who asks: a number or a name (`ngfxe_emu_proto::sms::sender`).
+ */
+from: string,
+/**
+ * No answer on the phone allows it; else it refuses it.
+ */
+allows: boolean, } | { "cmd": "call",
 /**
  * The caller's number.
  */
@@ -5516,6 +5529,11 @@ other_call: CallView,
  * Its other party.
  */
 other_call_peer: string,
+/**
+ * Whether the network can ask the phone where it is (*Position request*): false where it sends no such request, or
+ * the phone told it that its software takes none; `None` until the phone told.
+ */
+takes_positions: boolean | null,
 /**
  * Machine time since the session opened, milliseconds.
  */

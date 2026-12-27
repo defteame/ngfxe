@@ -3,9 +3,10 @@
 //! The network's text messages and calls as the apps report them: what *Incoming text message…* and *Incoming call…*
 //! send and answer. The network takes a text from a number or a name, in at most [`PARTS_MAX`] messages, a service
 //! message with a page's address ([`ngfxe_emu_proto::push`]), a broadcast on a topic
-//! ([`ngfxe_emu_proto::broadcast`]), and a call from a number ([`ngfxe_emu_proto::sms`]). The page checks the same
-//! before it sends (`@ngfxe/core`'s `sms.ts`, the twin of the rules); the core checks again for anything else that
-//! asks, so it never says a text is on its way that the network will not take.
+//! ([`ngfxe_emu_proto::broadcast`]), a request for the phone's position, and a call from a number
+//! ([`ngfxe_emu_proto::sms`]). The page checks the same before it sends (`@ngfxe/core`'s `sms.ts`, the twin of the
+//! rules); the core checks again for anything else that asks, so it never says a text is on its way that the network
+//! will not take.
 
 use ngfxe_emu_proto::broadcast::{NoBroadcast, TOPIC_MAX, broadcast};
 use ngfxe_emu_proto::push::{NoService, SERVICE_MAX, service};
@@ -33,7 +34,8 @@ pub struct Asked {
     pub registered: bool,
     /// The calls the phone has now.
     pub calls: u8,
-    /// The network puts a second call through to a phone in a call (`--net services=on`).
+    /// The network answers the subscriber's services (`--net services=on`): it puts a second call through to a phone in
+    /// a call, and asks a phone for its position.
     pub second: bool,
 }
 
@@ -159,6 +161,23 @@ pub fn smart_in(a: &Asked, from: &str, kind: Smart, content: &str) -> (bool, Not
             not("a bookmark has a name, and an address that starts with http:// or https:// and has no spaces")
         }
         (Err(NoSmart::Long), _) => not("too long for a text"),
+    }
+}
+
+/// Whether somebody's request for the phone's position goes to the network, and what the command answers. A request is of
+/// the moment: the network keeps none for a phone it does not have yet. What the phone's user says to it comes as a late
+/// notice ([`crate::command::Notice::late`]).
+#[must_use]
+pub fn position_in(a: &Asked, from: &str) -> (bool, Notice) {
+    if !a.cell || !a.second {
+        return (false, Notice::error(NO_NETWORK_TEXT));
+    }
+    if !a.registered {
+        return (false, Notice::error("Not sent: the phone is not on the network yet"));
+    }
+    match sender_of(from) {
+        Ok(_) => (true, Notice::info(format!("Position request from {from} on its way"))),
+        Err(no) => (false, Notice::error(format!("Not sent: {}", no_sender(no)))),
     }
 }
 
@@ -322,6 +341,28 @@ mod tests {
         for kind in Smart::ALL {
             let (sent, words) = said(smart_in(&ON, "Ann", kind, ""));
             assert!(!sent && words.starts_with("Not sent: "), "{words}");
+        }
+    }
+
+    #[test]
+    fn a_position_request_comes_from_a_number_or_a_name() {
+        let on = Asked { second: true, ..ON };
+        assert_eq!(
+            said(position_in(&on, "Ann")),
+            (true, String::from("Position request from Ann on its way"))
+        );
+        let (sent, words) = said(position_in(&on, ""));
+        assert!(!sent && words.starts_with("Not sent: "), "{words}");
+        let early = Asked {
+            registered: false,
+            ..on
+        };
+        assert_eq!(
+            said(position_in(&early, "Ann")),
+            (false, String::from("Not sent: the phone is not on the network yet"))
+        );
+        for a in [Asked { cell: false, ..on }, ON] {
+            assert_eq!(said(position_in(&a, "1")), (false, String::from(NO_NETWORK_TEXT)));
         }
     }
 

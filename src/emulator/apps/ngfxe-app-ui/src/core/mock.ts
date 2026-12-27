@@ -1474,6 +1474,7 @@ function status0(o: PhoneOptions): PhoneStatus {
     call_peer: "",
     other_call: "none",
     other_call_peer: "",
+    takes_positions: o.network,
     guest_ms: 0,
     steps: 0,
     speed_pct: 0,
@@ -3126,6 +3127,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           break;
         case "broadcast":
           notice(`Cell broadcast on topic ${String(c.topic)} on its way (the demo machine shows nothing of it)`);
+          break;
+        case "position":
+          notice(`Position request from ${c.from} on its way (the demo machine shows nothing of it)`);
           break;
         case "smart":
           notice(`Special text from ${c.from} on its way (the demo machine shows nothing of it)`);

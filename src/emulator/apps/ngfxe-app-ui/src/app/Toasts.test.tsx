@@ -60,6 +60,14 @@ describe("the toasts", () => {
     expect(await screen.findByText(answer)).toBeTruthy();
   });
 
+  it("show the phone's own answer to a command when it comes", async () => {
+    const h = await phone();
+    act(() => {
+      h.store.getState().showNotice({ text: "Position request: allowed on the phone", error: false, late: true });
+    });
+    expect(await screen.findByText("Position request: allowed on the phone")).toBeTruthy();
+  });
+
   it("show the operator's settings answer whole, never cut, and keep it to read again", async () => {
     // the message word for word, as the core answers Send all settings on a phone that takes client
     // provisioning (`ngfxe-app-model`'s settings.rs)

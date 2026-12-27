@@ -250,6 +250,7 @@ export const IDLE: PhoneStatus = {
   call_peer: "",
   other_call: "none",
   other_call_peer: "",
+  takes_positions: null,
   guest_ms: 0,
   steps: 0,
   speed_pct: 0,

@@ -760,6 +760,10 @@ impl PhoneCommand {
                 kind: f.unit("kind", &Smart::ALL.map(|k| (k.name(), k)))?,
                 content: f.string("content")?,
             },
+            "position" => PhoneCommand::Position {
+                from: f.string("from")?,
+                allows: f.boolean("allows")?,
+            },
             "call" => PhoneCommand::Call {
                 from: f.string("from")?,
             },

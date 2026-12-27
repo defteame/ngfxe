@@ -113,7 +113,8 @@ use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{PlugAction, PlugAt};
 use ngfxe_emu_proto::options::{DspChoice, Rewind, SessionOptions};
 use ngfxe_emu_proto::payload::{Mailbox, RunEnd};
-use ngfxe_emu_session::surface::BuzzerTone;
+use ngfxe_emu_proto::position::Notice as PositionNotice;
+use ngfxe_emu_session::surface::{BuzzerTone, PositionRequest};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_host::pace::{PaceRule, Pacer};
 use ngfxe_hostlink::frontend::guest_of;
@@ -352,6 +353,8 @@ pub struct Phone<E: Opens> {
     drawn: status::Drawn,
     /// The calls the network gave up, as last looked at (`status::call_lost`).
     calls_lost: u32,
+    /// The last position request, as last looked at (`status::position_said`).
+    position: PositionRequest,
     /// The lights' envelope over the window since the last report (`lights`).
     lights: lights::Envelope,
     last_stats_at: u64,
@@ -577,6 +580,7 @@ impl<E: Opens> Phone<E> {
             last_status_at: 0,
             drawn: status::Drawn::default(),
             calls_lost: 0,
+            position: PositionRequest::None,
             lights: lights::Envelope::new(&s.lights(), s.steps()),
             last_stats_at: 0,
             last_slice_end: None,
@@ -983,6 +987,18 @@ impl<E: Opens> Phone<E> {
                 }
                 Self::notice(h, notice);
             }
+            PhoneCmd::Position { from, allows } => {
+                let (send, notice) = ngfxe_app_model::sms::position_in(&self.asked(), &from);
+                if send {
+                    let notice = if allows {
+                        PositionNotice::AskElseYes
+                    } else {
+                        PositionNotice::AskElseNo
+                    };
+                    self.s.command(Command::PositionIn { notice, from });
+                }
+                Self::notice(h, notice);
+            }
             PhoneCmd::Smart { from, kind, content } => {
                 let (send, notice) = ngfxe_app_model::sms::smart_in(&self.asked(), &from, kind, &content);
                 if send {
@@ -1253,6 +1269,8 @@ impl<E: Opens> Phone<E> {
             .collect();
         self.handle_events(h, events);
         if restored {
+            // what the snapshot kept of a position request is no answer to one of before
+            self.position = PositionRequest::None;
             let steps = self.s.steps();
             self.log(h, vec![format!("restored  {path} at step {steps} (the window)")]);
             Self::notice(h, Notice::info("Snapshot loaded"));
@@ -1574,6 +1592,15 @@ impl<E: Opens> Phone<E> {
         self.ended = true;
     }
 
+    /// Says how a position request ended, once.
+    fn say_position<H: Host>(&mut self, h: &mut H) {
+        let now = self.s.network().map_or(PositionRequest::None, |n| n.position);
+        let before = std::mem::replace(&mut self.position, now);
+        if let Some(n) = status::position_said(before, now) {
+            Self::notice(h, n);
+        }
+    }
+
     fn publish_status<H: Host>(&mut self, h: &mut H, force: bool) {
         // stopped: what the page last heard stands, paused or not ([`Phone::settle_begin`])
         if self.settling() {
@@ -1583,6 +1610,7 @@ impl<E: Opens> Phone<E> {
         if let Some(n) = status::call_lost(std::mem::replace(&mut self.calls_lost, lost), lost) {
             Self::notice(h, n);
         }
+        self.say_position(h);
         let mut st = phone_status(&self.s);
         let frame = self.s.frames().into_iter().next().map(|f| (f.generation, f.rgb));
         let epoch = self.s.status().epoch;

@@ -286,6 +286,11 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
 - A flash message is a text the phone shows as soon as it comes. The list has it where the phone does so.
 - It also sends what phones sent each other as special texts: a business card, a calendar entry, a ringtone, a logo,
   a picture message or a bookmark. The list has those the phone takes.
+- *Position request*, in the same window, asks where the phone is, for a number or a name. The phone shows who asks, you
+  accept or refuse on the phone, and ngfxe says what the phone answered; no position is measured or given. *If nobody
+  answers* is what counts when nobody does within 20 seconds. A phone tells the network with its first message or call
+  whether its software takes such requests. Until then *Send* waits. The kind isn't in the list for a phone whose
+  software refuses them, as the 6600's does.
 
 The 7610, the 6600, the 6230, the 6220, the 5140, the 3220 and the 6020 have an e-mail program. Their mailbox is inside
 ngfxe and reaches nobody else. *Incoming e-mail…*, under *Network*, puts an e-mail with a file into it, and the phone

@@ -405,6 +405,10 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             kind: Smart::GroupLogo,
             content: "0f".into(),
         },
+        PhoneCommand::Position {
+            from: "Ann".into(),
+            allows: true,
+        },
         PhoneCommand::Call { from: "+200".into() },
         PhoneCommand::Hangup { from: String::new() },
         PhoneCommand::Hangup { from: "+200".into() },
@@ -514,6 +518,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             | PhoneCommand::Service { .. }
             | PhoneCommand::Broadcast { .. }
             | PhoneCommand::Smart { .. }
+            | PhoneCommand::Position { .. }
             | PhoneCommand::Call { .. }
             | PhoneCommand::Hangup { .. }
             | PhoneCommand::Settings { .. }

@@ -4,7 +4,8 @@
 //   since the browser says nothing of what became of it (it may ask where, or refuse);
 // - an error the launcher's line or the phone's hint line says while the person looks elsewhere;
 // - the core's answer to a command just given (a text message, a call, a hang-up, the operator's settings), for as long
-//   as its words take to read; news that answers nothing is left to a phone's window, whose bar keeps its live status;
+//   as its words take to read, or the phone's own answer to one, which comes later (what its user said to a position
+//   request); news that answers nothing is left to a phone's window, whose bar keeps its live status;
 // - a multimedia message or an e-mail the phone sent, with *Show* opening the sent ones;
 // - how the phone's synchronisation ended, with *Show* opening its dialog;
 // - the site's gateway failing a phone that uses it (busy, used up, not answering, offline), at most one in 30 s, and

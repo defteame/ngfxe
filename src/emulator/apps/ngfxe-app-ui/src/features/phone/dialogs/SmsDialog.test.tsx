@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Incoming text message…* on the demo core: a text, and what the phone's description says it takes besides, a service
-// message, a cell broadcast, the special texts, each sent as the phone's command; what the network would not take is said
-// under its field, and Send waits.
+// message, a cell broadcast, a position request, the special texts, each sent as the phone's command; what the network
+// would not take is said under its field, and Send waits.
 
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import type { PhoneStatus } from "../../../core/types";
 import { runningPhone } from "../../../test/app";
 
 const phone = () => runningPhone("dies/ab12-0100/r3/final.nor");
@@ -165,6 +166,75 @@ describe("Incoming text message", () => {
     expect(h.store.getState().notice).toMatchObject({ answers: true, error: false });
   });
 
+  /** What ends each phone's `told`. */
+  const tells = new WeakMap<Phone, () => void>();
+
+  /**
+   * The phone with what its status says of the network and of position requests. The demo core reports its own status
+   * again and again, so what was told is put back after each report.
+   */
+  const told = (h: Phone, status: Partial<Pick<PhoneStatus, "net" | "takes_positions">>) => {
+    const tell = () => {
+      const p = h.store.getState().phone;
+      if (!p) return;
+      const now = { ...p.status, ...status };
+      if (now.net === p.status.net && now.takes_positions === p.status.takes_positions) return;
+      h.store.setState({ phone: { ...p, status: now } });
+    };
+    tells.get(h)?.();
+    act(tell);
+    tells.set(h, h.store.subscribe(tell));
+  };
+
+  it("asks the phone where it is", async () => {
+    const h = await phone();
+    told(h, { net: "registered", takes_positions: true });
+    const user = userEvent.setup();
+    const cmd = vi.spyOn(h.core, "command");
+    const dialog = await dialogOf(h);
+    await user.selectOptions(kinds(dialog), "Position request");
+    expect(within(dialog).getByText(/You accept or refuse on the phone/)).toBeVisible();
+    expect(within(dialog).queryByRole("textbox", { name: "Text" })).toBeNull();
+    type(dialog, "From", "");
+    expect(within(dialog).getByRole("button", { name: "Send" })).toBeDisabled();
+    type(dialog, "From", "Ann");
+    await user.click(within(dialog).getByRole("radio", { name: "Allowed" }));
+    await user.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(cmd).toHaveBeenCalledWith({ cmd: "position", from: "Ann", allows: true });
+  });
+
+  it("asks only a phone that is on the network and told that it takes position requests", async () => {
+    const h = await phone();
+    told(h, { net: "searching", takes_positions: null });
+    const dialog = await dialogOf(h);
+    await userEvent.setup().selectOptions(kinds(dialog), "Position request");
+    expect(within(dialog).getByText("The phone is not on the network yet")).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "Send" })).toBeDisabled();
+    told(h, { net: "registered", takes_positions: null });
+    expect(within(dialog).getByText(/send it a text message first/)).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "Send" })).toBeDisabled();
+    // the open window follows what the phone tells
+    told(h, { net: "registered", takes_positions: true });
+    expect(within(dialog).queryByText(/send it a text message first/)).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Send" })).toBeEnabled();
+  });
+
+  it("says in the open window that the phone takes no position requests, and offers none after it", async () => {
+    const h = await phone();
+    told(h, { net: "registered", takes_positions: null });
+    const user = userEvent.setup();
+    const dialog = await dialogOf(h);
+    await user.selectOptions(kinds(dialog), "Position request");
+    told(h, { net: "registered", takes_positions: false });
+    expect(kinds(dialog)).toHaveValue("position");
+    expect(within(dialog).getByText("This phone's software takes no position requests")).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    const again = await dialogOf(h);
+    expect(kinds(again)).toHaveValue("text");
+    expect(within(kinds(again)).queryByRole("option", { name: "Position request" })).toBeNull();
+  });
+
   it("says when a broadcast is too long", async () => {
     const h = await phone();
     const dialog = await dialogOf(h);
@@ -249,6 +319,7 @@ describe("Incoming text message", () => {
   it("offers a phone what it takes", async () => {
     const h = await phone();
     without(h, "broadcast_menu", "special_texts", "flash_texts");
+    told(h, { takes_positions: false });
     const dialog = await dialogOf(h);
     expect(
       within(kinds(dialog))
@@ -260,6 +331,7 @@ describe("Incoming text message", () => {
   it("gives a phone that takes none of them texts alone, and no choice", async () => {
     const h = await phone();
     without(h, "browser", "broadcast_menu", "special_texts", "flash_texts");
+    told(h, { takes_positions: false });
     networkOff(h);
     const dialog = await dialogOf(h);
     expect(within(dialog).queryByRole("combobox")).toBeNull();

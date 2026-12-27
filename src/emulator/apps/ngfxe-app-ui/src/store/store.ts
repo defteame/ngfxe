@@ -261,6 +261,7 @@ const ANSWERED: ReadonlySet<PhoneCommand["cmd"]> = new Set([
   "sms",
   "service",
   "broadcast",
+  "position",
   "smart",
   "mms_in",
   "mail_in",
@@ -1728,8 +1729,9 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           return;
         }
         noticeId++;
-        const answers = deps.now() <= answerUntil;
-        answerUntil = 0;
+        // the phone's own answer to an earlier command is one too, and takes no other command's place
+        const answers = n.late === true || deps.now() <= answerUntil;
+        if (n.late !== true) answerUntil = 0;
         set({ notice: { ...n, id: noticeId, until: deps.now() + noticeMs(n.text, answers), answers } });
       },
 

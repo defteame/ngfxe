@@ -102,6 +102,13 @@ pub enum PhoneCmd {
         /// What it holds.
         content: String,
     },
+    /// Somebody asks the network where the phone is, which asks the phone's user.
+    Position {
+        /// Who asks: a number or a name.
+        from: String,
+        /// No answer on the phone allows it; else it refuses it.
+        allows: bool,
+    },
     /// A call for the phone.
     Call {
         /// The caller's number.
@@ -300,6 +307,11 @@ pub struct Notice {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub old_snapshot: Option<Box<OldSnapshot>>,
+    /// The answer to a command the person gave, come in the phone's own time (what its user said to a position
+    /// request): shown as the answer to a command is.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub late: bool,
 }
 
 /// A delete the core refused ([`Notice::not_deleted`]): a phone instance, a flash image or a phone's kept state, and why.
@@ -325,6 +337,7 @@ impl Notice {
             options_not_kept: None,
             not_deleted: None,
             old_snapshot: None,
+            late: false,
         }
     }
 
@@ -337,6 +350,7 @@ impl Notice {
             options_not_kept: None,
             not_deleted: None,
             old_snapshot: None,
+            late: false,
         }
     }
 
@@ -349,6 +363,7 @@ impl Notice {
             options_not_kept: Some(key.to_owned()),
             not_deleted: None,
             old_snapshot: None,
+            late: false,
         }
     }
 
@@ -366,6 +381,7 @@ impl Notice {
             options_not_kept: None,
             not_deleted: Some(what),
             old_snapshot: None,
+            late: false,
         }
     }
 
@@ -394,6 +410,12 @@ impl Notice {
             ))
         }
     }
+
+    /// This notice as the late answer to a command ([`Notice::late`]).
+    #[must_use]
+    pub fn as_late(self) -> Notice {
+        Notice { late: true, ..self }
+    }
 }
 
 #[cfg(test)]
@@ -405,6 +427,8 @@ mod tests {
         // every other notice as it was on the wire, and read as before from one that has no such field
         let plain = serde_json::to_string(&Notice::error("A phone runs already")).unwrap();
         assert_eq!(plain, r#"{"text":"A phone runs already","error":true}"#);
+        let late = serde_json::to_string(&Notice::info("Allowed").as_late()).unwrap();
+        assert_eq!(late, r#"{"text":"Allowed","error":false,"late":true}"#);
         let read: Notice = serde_json::from_str(r#"{"text":"Saved","error":false}"#).unwrap();
         assert_eq!(read, Notice::info("Saved"));
         let n = Notice::options_not_kept("phone:a", "the disk is full");
