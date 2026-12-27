@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! Links: wiring between two pins. Inside a node, a link joins the SoC and a companion (the board nets the self-tests
-//! close); a board link joins two nodes (an XBUS UART, an XABUS PCM link, a delayed reset net). The modelled boards
-//! have node links only.
+//! close); a board link joins two nodes (an XBUS UART with its flow and wake lines, an XABUS PCM link, a delayed reset
+//! net).
 
 use crate::digest::{DigestRecord, DigestWriter, Key, digest_fields, digest_keys, digest_record};
 use crate::fact::{Ev, Fact, FactValue};
@@ -30,6 +30,11 @@ pub enum LinkKind {
     Xbus,
     /// The inter-processor PCM link of a two-node board.
     Xabus,
+    /// A request-to-send line of the inter-processor UART: from `a`, whose receiver it speaks for, to `b`'s
+    /// clear-to-send.
+    Rts,
+    /// A line by which the node at `a` wakes the one at `b`.
+    Wake,
     /// A net whose far end sees the near end's edges late (the APE's delayed reset).
     NetDelay {
         /// The delay, in ns.
@@ -92,6 +97,8 @@ impl DigestRecord for LinkKind {
             LinkKind::GenIo => w.variant("genio"),
             LinkKind::Xbus => w.variant("xbus"),
             LinkKind::Xabus => w.variant("xabus"),
+            LinkKind::Rts => w.variant("rts"),
+            LinkKind::Wake => w.variant("wake"),
             LinkKind::NetDelay { ns } => {
                 w.variant("net-delay");
                 w.field("ns", ns);

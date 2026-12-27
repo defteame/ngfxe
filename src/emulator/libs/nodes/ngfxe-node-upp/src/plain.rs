@@ -10,7 +10,8 @@
 //! the CPU tripwire, the instruction, the I-bit observer, the count and the delivery. The horizon (item 19) keeps item
 //! 17 out of the batch.
 //!
-//! The batch stops before a step that is not plain, and after one whose end needs the tail (item 20, [`Plain::tail`]).
+//! The batch stops before a step that is not plain, and after one whose end needs the tail (item 20, [`Plain::tail`])
+//! or that sent on a link.
 //! The node does not know the rewind ring, so it stops on any watchdog starvation; a tail with nothing to do is a
 //! no-op, so the state is the same.
 //!

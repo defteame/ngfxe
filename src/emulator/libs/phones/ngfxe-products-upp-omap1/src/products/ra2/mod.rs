@@ -27,7 +27,6 @@
 //! - Which node consumes the sleep clock: a clock names its source, not its sink.
 //! - The application engine's 12 MHz crystal, read but with no role to write it in (a node's own reference is none of
 //!   `ClockRole`'s).
-//! - The XBUS's two GPIOs per side, whose pins the documents do not name (an endpoint's pin is a bare label).
 //! - The application engine's keys: the cover keypad on the OMAP's 6 × 5 matrix and the QWERTY keyboard behind a COP8
 //!   controller on I²C. The matrix's positions are not read, and no `KeyWire` names a key behind a controller.
 //! - The COP8, the WLAN, the Bluetooth chip and the camera, all on the application engine.
@@ -280,8 +279,26 @@ pub static APE: Node = Node {
 
 // --- the board -------------------------------------------------------------------------------------------------------
 
+/// One of XBUS's lines, driven at `a` and read at `b`.
+const fn line(kind: LinkKind, a: (&'static Node, &'static str), b: (&'static Node, &'static str)) -> Link {
+    Link {
+        kind,
+        a: Endpoint::Node(a.0, a.1),
+        b: Endpoint::Node(b.0, b.1),
+        ev: XBUS_LINES,
+    }
+}
+
+/// Which pins XBUS's lines use: the documents count them, the two sides' drivers name them.
+const XBUS_LINES: Ev = Ev::c(
+    "survey:9500 (the modem software's xbus_drv.c, V 4.55.01: GenIO 21 low while its DMA waits for bytes, GenIO 18 on \
+     GenIO interrupt line 3 at either edge, UIF port 1's line 1 pulsed high before a message, its line 3's rise the \
+     wake-up; GenIO 19 and 20 are the UART's own; the application engine's XbusDma.pdd: GPIO8 pulsed low before a \
+     message, MPUIO3's rise the wake-up, UART2's CTS in its modem status) [C:fw]",
+);
+
 /// The board links between the two nodes, in the order a machine builds them.
-static BOARD_LINKS: [Link; 3] = [
+static BOARD_LINKS: [Link; 7] = [
     // XBUS: the CMT's LPRF UART (Bluetooth's on phones) to the APE's UART2, through a 1.8 V -> 2.8 V level shifter
     Link {
         kind: LinkKind::Xbus,
@@ -289,6 +306,11 @@ static BOARD_LINKS: [Link; 3] = [
         b: Endpoint::Node(&APE, "UART2"),
         ev: Ev::c(LINKS),
     },
+    // its flow lines, each a request to send at the other side's clear to send, and its two wake lines
+    line(LinkKind::Rts, (&CMT, "GENIO21"), (&APE, "UART2.CTS")),
+    line(LinkKind::Rts, (&APE, "UART2.RTS"), (&CMT, "GENIO18")),
+    line(LinkKind::Wake, (&CMT, "GENIO41"), (&APE, "MPUIO3")),
+    line(LinkKind::Wake, (&APE, "GPIO8"), (&CMT, "GENIO43")),
     // XABUS: PCM audio, the UPP's DSPSIO to the OMAP's MCSI_2
     Link {
         kind: LinkKind::Xabus,

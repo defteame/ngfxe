@@ -34,9 +34,9 @@ use ngfxe_cpu_arm::{Arm7tdmiBe32, StepResult};
 use ngfxe_dsp::MailboxModel;
 use ngfxe_emu_bus::{Bus, SpaceState};
 use ngfxe_emu_core::{
-    AgentId, AgentInfo, Ctx, Diag, DiagEvent, GateReasons, Jump, Leaf, Node, NodeClock, Place, Plain, PowerMode,
-    PowerNote, PowerWake, Processor, ResetKind, ResetNote, RunExit, SectionDecl, SectionTable, StepNode, Stream, Time,
-    TimeBase,
+    AgentId, AgentInfo, Ctx, Diag, DiagEvent, GateReasons, Jump, Leaf, LinkItem, Node, NodeClock, Place, Plain, PortId,
+    PowerMode, PowerNote, PowerWake, Processor, ResetKind, ResetNote, RunExit, SectionDecl, SectionTable, StepNode,
+    Stream, Time, TimeBase,
 };
 use ngfxe_emu_instruments::observer::Observer;
 use ngfxe_emu_instruments::panic::{self, PanicRegs};
@@ -231,6 +231,10 @@ pub(crate) enum Sec {
     Brain,
     Resetpath,
     Accif,
+    /// The accessory block's third port, on a board that wires it to another node.
+    AccifLport,
+    /// What the node last told the links at that port and its lines.
+    Xbus,
     Ebusc,
     Lead3mmi,
     Dspmif,

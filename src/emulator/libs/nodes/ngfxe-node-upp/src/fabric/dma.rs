@@ -38,6 +38,12 @@ impl DreqDue for Lines<'_> {
         if !to_io && io == RBRXR {
             return if d.accif.ir_rx_dreq() { 0 } else { u64::MAX };
         }
+        if to_io && io == LRBTXR {
+            return d.accif.l_tx_dreq_due(since);
+        }
+        if !to_io && io == LRBRXR {
+            return if d.accif.l_rx_dreq() { 0 } else { u64::MAX };
+        }
         if to_io && io == CRDB {
             return d.wave.as_deref().map_or(u64::MAX, UifWave::dreq_due);
         }
@@ -103,6 +109,12 @@ impl BrainPort for DmaPort<'_, '_> {
         }
         if !to_io && io == RBRXR {
             return d.accif.ir_rx_dreq();
+        }
+        if to_io && io == LRBTXR {
+            return d.accif.l_tx_dreq_take(since, now);
+        }
+        if !to_io && io == LRBRXR {
+            return d.accif.l_rx_dreq();
         }
         if to_io && io == CRDB {
             return d.wave.as_deref_mut().is_some_and(UifWave::dreq_take);

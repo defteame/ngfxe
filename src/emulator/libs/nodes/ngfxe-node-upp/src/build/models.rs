@@ -154,6 +154,7 @@ fn models(
     if d.accline.is_some() && d.tuner.is_some() && (bf.headset_amp.is_some() || d.uem.uemek().is_some()) {
         d.stereo = Some(crate::headset::Stereo::new(bf.headset_amp, &d.pup, &d.audio));
     }
+    d.xbus = bf.xbus.map(|pins| Box::new(crate::xbus::Xbus::new(pins)));
     // the phone's sounds at their defaults, against which the mix plays the codec's sound
     d.volume = bf.volume.clone();
     // and its radio at the volume it starts with
@@ -307,6 +308,12 @@ fn chip_b(bf: &BoardFacts, o: &UppOptions, cx: &mut Ctx, uem: &mut Uem) -> Resul
             _ => {}
         }
     }
+    if let Some(x) = bf.xbus {
+        // the far end's request high and its wake line high, which latches its rise as a key's line does
+        pup.set_input(u32::from(x.cts), true, true);
+        uif.attach_lines();
+        port_keys[usize::from(x.wake_in.0)] |= 1 << x.wake_in.1;
+    }
     // port line keys, on those lines alone: a set IER bit latches the line's rise, and the keyboard's acknowledge
     // clears that latch with the matrix's [C:run: 06.22 on the 3220: the keypad handler (`0x0120277A`) sets a line
     // key's IER bit after the press (Left `P1IER` <- 0x0020, Right `P0IER` <- 0x0001), clears it after the release
@@ -337,7 +344,18 @@ fn chip_b(bf: &BoardFacts, o: &UppOptions, cx: &mut Ctx, uem: &mut Uem) -> Resul
         .map(|b| Scratch::new(b.name, b.base, b.size.min(scratch::SCRATCH_MAX as u32)))
         .collect();
     let mif = DspMifConfig { asic_id: bf.asic_id };
-    let accif = wiring::accif(hz);
+    let accif = {
+        let cfg = wiring::accif(hz);
+        let mut a = if lle {
+            Accif::with_lle(&cfg, LLE_DSP)
+        } else {
+            Accif::new(&cfg)
+        };
+        if bf.xbus.is_some() {
+            a.wire_lport();
+        }
+        a
+    };
     Ok(Box::new(ChipB {
         uif,
         pup,
@@ -348,11 +366,7 @@ fn chip_b(bf: &BoardFacts, o: &UppOptions, cx: &mut Ctx, uem: &mut Uem) -> Resul
         } else {
             ResetPath::new()
         },
-        accif: if lle {
-            Accif::with_lle(&accif, LLE_DSP)
-        } else {
-            Accif::new(&accif)
-        },
+        accif,
         ebusc: Ebusc::new(),
         mmi: if lle {
             Lead3Mmi::with_lle(LLE_DSP)
@@ -771,6 +785,7 @@ fn devs(
         lle: None,
         wave: None,
         speaker_amp: None,
+        xbus: None,
         volume: Box::default(),
         radio: Box::default(),
     })

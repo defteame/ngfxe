@@ -122,6 +122,16 @@ impl Node for UppNode {
             Sec::Brain => f.brain.visit(v),
             Sec::Resetpath => f.d.resetpath.visit(v),
             Sec::Accif => f.d.accif.visit(v),
+            Sec::AccifLport => {
+                if let Some(p) = f.d.accif.wired.as_deref_mut() {
+                    p.visit(v);
+                }
+            }
+            Sec::Xbus => {
+                if let Some(x) = f.d.xbus.as_deref_mut() {
+                    x.visit(v);
+                }
+            }
             Sec::Ebusc => f.d.ebusc.visit(v),
             Sec::Lead3mmi => f.d.mmi.visit(v),
             Sec::Dspmif => f.d.dspmif.visit(v),
@@ -464,6 +474,14 @@ impl Node for UppNode {
         if !self.fab.d.lines.is_empty() || self.fab.cx.fx.has_diags() {
             self.take_diags_out(out);
         }
+    }
+
+    fn take_sends(&mut self, out: &mut Vec<(PortId, LinkItem)>) {
+        crate::xbus::sends(&mut self.fab.d, out);
+    }
+
+    fn deliver(&mut self, port: PortId, item: LinkItem) {
+        self.link_in(port, item);
     }
 
     fn machine_sections_at(&self) -> usize {

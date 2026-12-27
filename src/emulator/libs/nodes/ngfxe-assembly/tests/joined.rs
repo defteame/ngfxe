@@ -11,10 +11,11 @@ use ngfxe_assembly::{AnyNode, Assembled, AssemblyError, BasicRunner, LaidImage, 
 use ngfxe_catalogue::{CATALOGUE, FirmwareIdentity, Resolved};
 use ngfxe_desc::{Board, Endpoint, Ev, Link, LinkKind, Node, SiliconRev, SocKind};
 use ngfxe_emu_core::build::LaidMedia;
-use ngfxe_emu_core::{Node as _, NodeRun as _};
+use ngfxe_emu_core::{LinkItem, Node as _, NodeRun as _};
 use ngfxe_emu_machine::{Machine, RunStop, SectionOwner};
 use ngfxe_emu_state::d4sn;
 use ngfxe_emu_testkit::synthetic::synthetic_image;
+use ngfxe_node_upp::xbus::port;
 
 /// The board the synthetic trial runs on.
 const BOARD: &str = "rm37";
@@ -52,21 +53,30 @@ fn two(links: &'static [Link]) -> Resolved {
     Resolved { board, ..r }
 }
 
-/// A link from the step node to the node `far`: a UART, as a two-node board's.
+/// The links from the step node to the node `far`: a UART with its flow and wake lines, as a two-node board's.
 fn xbus(far: &'static str) -> &'static [Link] {
     let near = one().node;
     let far: &'static Node = Box::leak(Box::new(Node { id: far, ..*near }));
-    Box::leak(Box::new([Link {
-        kind: LinkKind::Xbus,
-        a: Endpoint::Node(near, "LPRF UART"),
-        b: Endpoint::Node(far, "UART2"),
+    let link = |kind, a, b| Link {
+        kind,
+        a,
+        b,
         ev: Ev::c("design:architecture: a two-node board's link"),
-    }]))
+    };
+    let (n, f) = (|pin| Endpoint::Node(near, pin), |pin| Endpoint::Node(far, pin));
+    Box::leak(Box::new([
+        link(LinkKind::Xbus, n("LPRF UART"), f("UART2")),
+        link(LinkKind::Rts, n("GENIO21"), f("UART2.CTS")),
+        link(LinkKind::Rts, f("UART2.RTS"), n("GENIO18")),
+        link(LinkKind::Wake, n("GENIO41"), f("MPUIO3")),
+        link(LinkKind::Wake, f("GPIO8"), n("GENIO43")),
+    ]))
 }
 
 /// The synthetic program's machine on `r`'s board, without the nodes `absent`.
 fn machine(r: Resolved, absent: &[&str]) -> Result<Assembled, AssemblyError> {
-    let facts = ngfxe_node_upp::board::board_facts(r.board, r.node, r.silicon, r.companion).expect("the board's facts");
+    let o = one();
+    let facts = ngfxe_node_upp::board::board_facts(o.board, o.node, o.silicon, o.companion).expect("the board's facts");
     let image = synthetic_image();
     let mut die = vec![0xFFu8; facts.flash_bytes as usize];
     die[..image.len()].copy_from_slice(&image);
@@ -146,15 +156,68 @@ fn a_node_declared_absent_changes_nothing_in_the_step_node() {
     assert!((cadences..=cadences + 4).contains(&sb.handoffs), "{cadences}: {sb:?}");
 }
 
-/// A link that ends at the absent node is not built: the machine is the one of the board without it, and saves alike.
+/// A link that ends at the absent node is not built: the step node, whose end of it stands idle, runs as on the board
+/// without it, section for section, but for that end. Its own sections are there; the accessory block holds the wired
+/// port's status as at reset, in its two status registers, and the PUP has the far end's request high, in the pin's
+/// level and in its bit of the pins the board drives.
 #[test]
 fn a_link_to_an_absent_node_carries_nothing() {
     let (mut a, mut b) = (built(two(&[]), &["ape"]), built(two(xbus("ape")), &["ape"]));
     let mut r = BasicRunner::default();
     run(&mut a.machine, &mut r, 250_000);
     run(&mut b.machine, &mut r, 250_000);
-    let (sa, sb) = (a.machine.save().expect("saves"), b.machine.save().expect("saves"));
-    assert!(sa == sb, "the link changed the machine");
+    let of_upp = |m: &mut Machine<AnyNode>| -> Vec<(String, Vec<u8>)> {
+        let buf = m.save().expect("the machine saves");
+        let payloads =
+            ngfxe_emu_state::Framing::new(&buf).map(|s| buf[s.expect("a well-framed registry").range].to_vec());
+        let names = m.registry().entries().iter().map(|e| e.name.as_str().to_owned());
+        names.zip(payloads).filter(|(n, _)| n.starts_with("upp.")).collect()
+    };
+    let (sa, mut sb) = (of_upp(&mut a.machine), of_upp(&mut b.machine));
+    for end in ["upp.accif.lport", "upp.uif.lines", "upp.xbus"] {
+        let at = sb
+            .iter()
+            .position(|(n, _)| n == end)
+            .unwrap_or_else(|| panic!("no {end}"));
+        sb.remove(at);
+    }
+    let names = |s: &[(String, Vec<u8>)]| -> Vec<String> { s.iter().map(|(n, _)| n.clone()).collect() };
+    assert!(sa.len() > 20);
+    assert_eq!(names(&sa), names(&sb));
+    // each section that differs, with the bytes that do
+    let differ: Vec<(&str, usize)> = sa
+        .iter()
+        .zip(&sb)
+        .filter(|(x, y)| x != y)
+        .map(|((n, x), (_, y))| {
+            assert_eq!(x.len(), y.len(), "{n}");
+            (n.as_str(), x.iter().zip(y).filter(|(p, q)| p != q).count())
+        })
+        .collect();
+    assert_eq!(
+        differ,
+        [("upp.pup", 2), ("upp.accif", 4)],
+        "the link changed the step node"
+    );
+}
+
+/// The assembled node is the machine's way to its link ports: what the node sends comes out, first its lines' idle
+/// levels and the time a character must take, and what is delivered goes in.
+#[test]
+fn the_step_node_s_link_ports_answer_through_the_assembled_node() {
+    let mut a = built(two(xbus("ape")), &["ape"]);
+    let mut sent = Vec::new();
+    a.machine.node_mut(0).take_sends(&mut sent);
+    let ports: Vec<_> = sent.iter().map(|(p, _)| *p).collect();
+    assert_eq!(ports, [port::RTS, port::WAKE_OUT, port::DATA], "{sent:?}");
+    assert_eq!(
+        (sent[0].1, sent[1].1),
+        (LinkItem::Level(true), LinkItem::Level(false)),
+        "idle"
+    );
+    let before = sections(&mut a.machine);
+    a.machine.node_mut(0).deliver(port::CTS, LinkItem::Level(false));
+    assert!(before != sections(&mut a.machine), "the clear to send reaches its pin");
 }
 
 /// The machine's save names each node's sections under its id, and it runs on from it as if uninterrupted.

@@ -16,11 +16,13 @@ mod dsp;
 mod keys;
 mod parts;
 mod wiring;
+mod xbus;
 
 use dsp::dsp_map;
 use keys::keys;
 use parts::{camera, compass, fm, headset_amp, ir, lights, memory, outputs, pack, panels, rf, speaker_amp};
 use wiring::wiring;
+use xbus::xbus;
 
 use alloc::boxed::Box;
 use alloc::format;
@@ -123,6 +125,19 @@ pub struct IrFacts {
     pub sd_genio: u8,
     /// Whether SD = 1 shuts it down.
     pub sd_active_high: bool,
+}
+
+/// The inter-processor UART's lines at the node.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct XbusPins {
+    /// The request to send: the GenIO pin the node drives low while it can receive.
+    pub rts: u8,
+    /// The clear to send: the GenIO pin on the far end's request.
+    pub cts: u8,
+    /// The line that wakes the far end: a UIF port and its bit.
+    pub wake_out: (u8, u8),
+    /// The line the far end wakes the node by: a UIF port and its bit.
+    pub wake_in: (u8, u8),
 }
 
 /// A loudspeaker amplifier on a GenIO line, with the level the mix plays its path at.
@@ -412,6 +427,8 @@ pub struct BoardFacts {
     /// The FM radio on the ways out through the companion's microphone input, at the volume it starts with
     /// (`ngfxe_desc::companion::uem::RadioRef`); on a way that is not here the radio is not heard.
     pub radio: Box<[level::RadioRef]>,
+    /// The inter-processor UART on the accessory block's third port, on a two-node board that wires it here.
+    pub xbus: Option<XbusPins>,
     /// The power-up self-tests' wiring; `None` when the node has no self-test nets, and TESTIF stays scratch.
     pub wiring: Option<PinWiring>,
     /// The FM tuner, if fitted.
@@ -701,6 +718,7 @@ pub fn board_facts(
         == Some(ngfxe_desc::companion::uem::FmInput::Mic3);
     let wiring = wiring(node, u, companion, backup)?;
     let fm = fm(node)?;
+    let xbus = xbus(board, node)?;
     let keys = keys(board, node)?;
 
     Ok(BoardFacts {
@@ -779,6 +797,7 @@ pub fn board_facts(
         buzzer,
         volume,
         radio,
+        xbus,
         wiring,
         fm,
         rf: rf(node).map_err(Box::new),

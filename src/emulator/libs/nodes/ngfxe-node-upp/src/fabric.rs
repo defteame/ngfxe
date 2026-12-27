@@ -784,7 +784,8 @@ impl Fab {
     }
 
     /// Whether the step's end needs the tail (item 20): a model's stop pending or, after a step that `moved` a model, a
-    /// watchdog starvation since `wd0`, the supervisor off, a reset latched, or (with `clock`) the MCU's clock stopped.
+    /// watchdog starvation since `wd0`, the supervisor off, a reset latched, (with `clock`) the MCU's clock stopped, or
+    /// something to tell the node's links, which the machine takes at the next top.
     #[inline(always)]
     pub(crate) fn tail_due(&self, moved: bool, wd0: u64, clock: bool) -> bool {
         self.cx.fx.pending_abort().is_some()
@@ -792,7 +793,8 @@ impl Fab {
                 && (self.d.uem.n_wd_starvations != wd0
                     || self.d.uem.power_mode() != ngfxe_pmic_uem::mode::PWR_ON
                     || self.d.resetpath.latch.pending
-                    || (clock && !self.d.ctsi.mcu_clock_on())))
+                    || (clock && !self.d.ctsi.mcu_clock_on())
+                    || crate::xbus::pending(&self.d)))
     }
 
     /// Whether the plain steps may run (`docs/architecture/machine.md#the-fast-variants`): no per-step instrument is
@@ -842,11 +844,13 @@ struct Lines<'a> {
     d: &'a Devs,
 }
 
-/// The five request lines' addresses (`hw_dma`'s peripherals 6, 5, 1 and 4).
+/// The request lines' addresses (`hw_dma`'s peripherals 6, 5, 1 and 4, and the third port's 10).
 pub(crate) const LCDTDR: u32 = ngfxe_ip_upp::uif::BASE + ngfxe_ip_upp::uif::LCDTDR;
 const CAMRDR: u32 = ngfxe_ip_upp::uif::BASE + ngfxe_ip_upp::uif::CAMRDR;
 const RBTXR: u32 = ngfxe_ip_upp::accif::BASE + ngfxe_ip_upp::accif::RBTXR;
 const RBRXR: u32 = ngfxe_ip_upp::accif::BASE + ngfxe_ip_upp::accif::RBRXR;
+const LRBTXR: u32 = ngfxe_ip_upp::accif::BASE + ngfxe_ip_upp::accif::LRBTXR;
+const LRBRXR: u32 = ngfxe_ip_upp::accif::BASE + ngfxe_ip_upp::accif::LRBRXR;
 /// The earpiece's words: only a die whose main processor sends sound asks for them (`ngfxe_ip_upp::uif::wave`).
 const CRDB: u32 = ngfxe_ip_upp::uif::BASE + ngfxe_ip_upp::uif::CRDB;
 

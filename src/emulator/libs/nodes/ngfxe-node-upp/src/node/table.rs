@@ -126,6 +126,12 @@ impl UppNode {
         if f.d.accif.lle.is_some() {
             t.add(Sec::AccifLle, &ngfxe_ip_upp::accif::LLE_SECTION);
         }
+        if f.d.accif.wired.is_some() {
+            t.add(Sec::AccifLport, &ngfxe_ip_upp::accif::wired::SECTION);
+        }
+        if f.d.xbus.is_some() {
+            t.add(Sec::Xbus, &crate::xbus::SECTION);
+        }
         t.add(Sec::Ebusc, &ngfxe_ip_upp::ebusc::SECTION);
         t.add(Sec::Lead3mmi, &ngfxe_ip_upp::lead3mmi::SECTION);
         if f.d.mmi.lle.is_some() {

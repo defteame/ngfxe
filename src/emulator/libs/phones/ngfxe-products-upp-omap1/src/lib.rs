@@ -163,12 +163,14 @@ mod tests {
             .iter()
             .map(|l| match l.kind {
                 LinkKind::Xbus => "xbus",
+                LinkKind::Rts => "rts",
+                LinkKind::Wake => "wake",
                 LinkKind::Xabus => "xabus",
                 LinkKind::NetDelay { .. } => "delay",
                 _ => "other",
             })
             .collect();
-        assert_eq!(kinds, ["xbus", "xabus", "delay"]);
+        assert_eq!(kinds, ["xbus", "rts", "rts", "wake", "wake", "xabus", "delay"]);
         assert_eq!(
             slots(&ra2::MEDIA),
             [

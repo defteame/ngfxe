@@ -24,9 +24,9 @@ use ngfxe_emu_core::surface::{
     ReportSection, RtcBackup, SoundStream, SurfaceParts, Switch,
 };
 use ngfxe_emu_core::{
-    AgentId, AgentInfo, DiagEvent, FrameSource, Inspect, Inspection, InspectorInfo, Jump, MediaView, Node, NodeClock,
-    PhoneIo, Plain, PowerMode, PowerNote, PowerWake, ResetNote, RunExit, SectionDecl, StepNode, Time, TraceCounts,
-    TraceStart, XlatCaches,
+    AgentId, AgentInfo, DiagEvent, FrameSource, Inspect, Inspection, InspectorInfo, Jump, LinkItem, MediaView, Node,
+    NodeClock, PhoneIo, Plain, PortId, PowerMode, PowerNote, PowerWake, ResetNote, RunExit, SectionDecl, StepNode,
+    Time, TraceCounts, TraceStart, XlatCaches,
 };
 #[cfg(any(feature = "node-tiku", feature = "node-wd2"))]
 use ngfxe_emu_machine::Layout;
@@ -168,6 +168,12 @@ impl Node for AnyNode {
     }
     fn take_diags(&mut self, out: &mut Vec<DiagEvent>) {
         each!(self, n => n.take_diags(out));
+    }
+    fn take_sends(&mut self, out: &mut Vec<(PortId, LinkItem)>) {
+        each!(self, n => n.take_sends(out));
+    }
+    fn deliver(&mut self, port: PortId, item: LinkItem) {
+        each!(self, n => n.deliver(port, item));
     }
     fn machine_sections_at(&self) -> usize {
         each!(self, n => n.machine_sections_at())

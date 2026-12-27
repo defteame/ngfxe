@@ -66,6 +66,7 @@ pub mod slot;
 mod sounds;
 pub mod surface;
 pub mod wiring;
+pub mod xbus;
 mod xlat_caches;
 
 pub use build::boot_state;

@@ -146,6 +146,8 @@ pub struct Devs {
     pub(crate) mmi: Lead3Mmi,
     /// The MCU's side of the DSP.
     pub(crate) dspmif: DspMif,
+    /// The inter-processor UART at the links, on a board that wires it here ([`crate::xbus`]).
+    pub(crate) xbus: Option<Box<crate::xbus::Xbus>>,
     /// The unmodelled blocks, in the block table's order.
     pub(crate) scratch: Vec<Scratch>,
     /// The NOR die and its two windows.

@@ -11,7 +11,7 @@ pub(crate) mod net;
 pub(crate) mod tone;
 
 use ngfxe_catalogue::{FirmwareIdentity, resolve};
-use ngfxe_emu_core::build::{Accel, BootState, LaidMedia, NodeBuildOptions};
+use ngfxe_emu_core::build::{Accel, BootState, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_emu_core::{AgentId, Node, SectionName, StepNode, Time};
 use ngfxe_emu_state::{Visit, VisitError, Visitor};
 use ngfxe_node_upp::UppNode;
@@ -31,8 +31,21 @@ pub(crate) fn node_from(bf: &BoardFacts, o: &UppOptions, entry: u32) -> UppNode 
     node_on(bf, o, net::Quiet::on(), entry)
 }
 
+/// Why the node refuses `bf`.
+pub(crate) fn refused(bf: &BoardFacts, entry: u32) -> String {
+    built(bf, &UppOptions::default(), net::Quiet::on(), entry)
+        .err()
+        .expect("the node refuses the board")
+        .to_string()
+}
+
 /// A node from `bf` on a blank die, handed the network `net`, the CPU reset at `entry`.
 pub(crate) fn node_on(bf: &BoardFacts, o: &UppOptions, net: Box<net::Quiet>, entry: u32) -> UppNode {
+    built(bf, o, net, entry).expect("the node builds")
+}
+
+/// The same, or why the node refuses it.
+fn built(bf: &BoardFacts, o: &UppOptions, net: Box<net::Quiet>, entry: u32) -> Result<UppNode, NodeRefusal> {
     let die = vec![0xFFu8; bf.flash_bytes as usize].into_boxed_slice();
     UppNode::build(
         bf,
@@ -46,7 +59,6 @@ pub(crate) fn node_on(bf: &BoardFacts, o: &UppOptions, net: Box<net::Quiet>, ent
         BootState::at(entry),
         &Accel::default(),
     )
-    .expect("the node builds")
 }
 
 /// A node on `board` with the default options, the CPU reset at `entry`.

@@ -11,11 +11,12 @@ use ngfxe_catalogue::CATALOGUE;
 use ngfxe_desc::companion::uem::{UemCond, UemFacts, UemLoop};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
-    Attach, Board, Companion, CompanionFacts, CompanionPart, CompanionSetup, Ev, Fact, Fitment, Key, KeyWire, Keypad,
-    LinkKind, MemPackage, ModelKey, Node, NorDie, Part, PartRef, PmicInput, RamDie, RamKind, SiliconRev, SocFacts,
+    Attach, Board, Companion, CompanionFacts, CompanionPart, CompanionSetup, Endpoint, Ev, Fact, Fitment, Key, KeyWire,
+    Keypad, Link, LinkKind, MemPackage, ModelKey, Node, NorDie, Part, PartRef, PmicInput, RamDie, RamKind, SiliconRev,
+    SocFacts,
 };
 
-use super::{FmModel, KeyLine, Missing, NOR_MAX_REGIONS, board_facts};
+use super::{FmModel, KeyLine, Missing, NOR_MAX_REGIONS, XbusPins, board_facts};
 
 /// A resolved board: the board, its step node, the node's silicon, its first companion.
 type Resolved = (&'static Board, &'static Node, &'static SiliconRev, &'static Companion);
@@ -566,5 +567,89 @@ fn keys_on_pins_and_lines_are_built_and_past_the_die_refused() {
     assert_eq!(
         board_facts(with_keys(b, alloc::vec![key("lid", &THEIRS)]), n, s, c).map(|f| f.keys),
         Ok(Vec::new())
+    );
+}
+
+/// One link of a two-node board, from pin `a` to pin `b`.
+fn link(kind: LinkKind, a: (&'static Node, &'static str), b: (&'static Node, &'static str)) -> Link {
+    Link {
+        kind,
+        a: Endpoint::Node(a.0, a.1),
+        b: Endpoint::Node(b.0, b.1),
+        ev: Ev::s("a test"),
+    }
+}
+
+/// The inter-processor UART and its four lines come from the board's links at this node, whichever end is written
+/// first; a board without the UART has none, and one that wires it elsewhere, or a line badly, is refused.
+#[test]
+fn the_inter_processor_uart_takes_the_boards_links() {
+    let (b, n, s, c) = base();
+    let far: &'static Node = leak(Node { id: "far", ..*n });
+    let facts = |links: Vec<Link>| {
+        let board = leak(Board {
+            links: Box::leak(links.into_boxed_slice()),
+            ..*b
+        });
+        board_facts(board, n, s, c).map(|f| f.xbus)
+    };
+    let good = || {
+        alloc::vec![
+            link(LinkKind::Xbus, (n, "LPRF UART"), (far, "UART2")),
+            link(LinkKind::Rts, (n, "GENIO21"), (far, "CTS")),
+            link(LinkKind::Rts, (far, "RTS"), (n, "GENIO18")),
+            link(LinkKind::Wake, (n, "GENIO41"), (far, "IN")),
+            link(LinkKind::Wake, (far, "OUT"), (n, "GENIO43")),
+        ]
+    };
+    let pins = Some(XbusPins {
+        rts: 21,
+        cts: 18,
+        wake_out: (1, 1),
+        wake_in: (1, 3),
+    });
+    assert_eq!(facts(good()), Ok(pins));
+    let mut turned = good();
+    turned[0] = link(LinkKind::Xbus, (far, "UART2"), (n, "LPRF UART"));
+    assert_eq!(facts(turned), Ok(pins));
+    assert_eq!(facts(Vec::new()), Ok(None));
+    // a UART between two other nodes is not this one's
+    assert_eq!(
+        facts(alloc::vec![link(LinkKind::Xbus, (far, "A"), (far, "B"))]),
+        Ok(None)
+    );
+
+    let refused = |at: usize, with: Option<Link>| {
+        let mut links = good();
+        match with {
+            Some(l) => links[at] = l,
+            None => drop(links.remove(at)),
+        }
+        facts(links).unwrap_err().to_string()
+    };
+    let what = "the inter-processor UART: ";
+    assert_eq!(
+        refused(0, Some(link(LinkKind::Xbus, (n, "FBUS"), (far, "UART2")))),
+        alloc::format!("{what}it is wired to 'FBUS', and the node joins only 'LPRF UART'")
+    );
+    assert_eq!(
+        refused(2, None),
+        alloc::format!("{what}the board does not wire the clear to send")
+    );
+    assert_eq!(
+        refused(2, Some(link(LinkKind::Rts, (n, "GENIO20"), (far, "CTS")))),
+        alloc::format!("{what}two links carry the request to send at node '{}'", n.id)
+    );
+    assert_eq!(
+        refused(1, Some(link(LinkKind::Rts, (n, "GENIO41"), (far, "CTS")))),
+        alloc::format!("{what}the request to send is on GenIO 41, not one of the PUP's")
+    );
+    assert_eq!(
+        refused(4, Some(link(LinkKind::Wake, (far, "OUT"), (n, "GENIO18")))),
+        alloc::format!("{what}the wake line in is on GenIO 18, not one of the UIF's")
+    );
+    assert_eq!(
+        refused(3, Some(link(LinkKind::Wake, (n, "IRRX"), (far, "IN")))),
+        alloc::format!("{what}the wake line out is on 'IRRX', not a GenIO pin")
     );
 }
