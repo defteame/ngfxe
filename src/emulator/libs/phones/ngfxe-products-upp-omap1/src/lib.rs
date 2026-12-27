@@ -64,7 +64,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     dsps: &[DspKind::Lead3],
     companions: &[CompanionLineage::Uem],
     battery_charge: &[SocKind::Upp],
-    models: &[ModelKey("uemk-edge"), ModelKey("helgo")],
+    models: &[ModelKey("uemk-edge"), ModelKey("helgo"), ModelKey("zocus")],
     bands: &[Band::Egsm900, Band::Dcs1800, Band::Pcs1900],
     max_nodes: 2,
     ev: Ev::c(

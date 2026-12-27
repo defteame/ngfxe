@@ -38,7 +38,7 @@ use ngfxe_part_camera::CamHwa;
 use ngfxe_part_display::Lcd;
 use ngfxe_part_input::Cover;
 use ngfxe_part_mem::nor::{NorAttach, NorDev};
-use ngfxe_part_power::{Battery, BatteryWire};
+use ngfxe_part_power::{Battery, BatteryWire, Zocus};
 use ngfxe_part_trace::Osmo;
 use ngfxe_pmic_uem::Uem;
 
@@ -166,6 +166,8 @@ pub struct Devs {
     pub(crate) accline: Option<Box<crate::accline::AccLineFit>>,
     /// The compass's converter on the CBUS, if fitted.
     pub(crate) magic: Option<Box<ngfxe_part_sensor::Magic>>,
+    /// The current gauge on the CBUS, if fitted.
+    pub(crate) gauge: Option<Box<Zocus>>,
     /// The FM tuner, if fitted.
     pub(crate) tuner: Option<TunerPins>,
     /// The SIM card, in the holder or out of it.

@@ -186,8 +186,8 @@ impl UppNode {
             t.add(Sec::SimCard, &ngfxe_part_sim::card::SECTION);
             t.add(Sec::MiniSim, &ngfxe_part_sim::minisim::SECTION);
         }
-        // the cover and the Pop-Port accessory are chosen when the phone is made; the board fits the compass and the
-        // FM tuner
+        // the cover and the Pop-Port accessory are chosen when the phone is made; the board fits the compass, the
+        // current gauge and the FM tuner
         if f.d.cover.is_some() {
             t.add(Sec::Cover, &ngfxe_part_input::cover::SECTION);
         }
@@ -199,6 +199,9 @@ impl UppNode {
         }
         if f.d.magic.is_some() {
             t.add(Sec::Magic, &ngfxe_part_sensor::magic::SECTION);
+        }
+        if f.d.gauge.is_some() {
+            t.add(Sec::Zocus, &ngfxe_part_power::zocus::SECTION);
         }
         match f.d.tuner.as_ref().map(|part| &part.tuner) {
             Some(crate::ports::FmTuner::Tea5757 { .. }) => t.add(Sec::Tuner, &ngfxe_part_wireless::tea5757::SECTION),

@@ -168,6 +168,7 @@ impl Fab {
                 uem: &mut d.uem,
                 ports: uem_peers!(d, self.obs.probe.get_mut()),
                 magic: d.magic.as_deref_mut(),
+                gauge: d.gauge.as_deref_mut(),
             };
             let mut sink = Fabric {
                 ctsi: &mut d.ctsi,

@@ -54,7 +54,7 @@ use ngfxe_part_camera::{CamConfig, CamHwa, Scene, cam_part};
 use ngfxe_part_display::{Lcd, panel::panel_by_name};
 use ngfxe_part_input::Cover;
 use ngfxe_part_mem::nor::{NorAttach, NorAttachConfig, NorConfig, NorTiming};
-use ngfxe_part_power::{Battery, BatteryConfig, BatteryWire};
+use ngfxe_part_power::{Battery, BatteryConfig, BatteryWire, Zocus, ZocusConfig};
 use ngfxe_part_trace::Osmo;
 use ngfxe_pmic_uem::{BoardLevels, Uem};
 
@@ -286,6 +286,7 @@ struct Parts {
     cover: Option<Box<Cover>>,
     accline: Option<Box<crate::accline::AccLineFit>>,
     magic: Option<Box<ngfxe_part_sensor::Magic>>,
+    gauge: Option<Box<Zocus>>,
     tuner: Option<TunerPins>,
     card: Option<Box<Card>>,
     battery: Option<Battery>,

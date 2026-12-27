@@ -414,6 +414,7 @@ fn parts(
     let cover = fun_shell(bf, o, &mut b.pup)?;
     let accline = identified(bf, o, &b.pup, &a.uem)?;
     let magic = compass(bf)?;
+    let gauge = gauge(bf)?;
     // the FM tuner on its GenIO pins, as the PUP's latch stands at power-on
     let tuner = bf.fm.map(|f| TunerPins::new(f, &mut b.pup));
     match bf.ir {
@@ -488,6 +489,7 @@ fn parts(
         cover,
         accline,
         magic,
+        gauge,
         tuner,
         card,
         battery,
@@ -596,6 +598,29 @@ fn compass(bf: &BoardFacts) -> Result<Option<Box<ngfxe_part_sensor::Magic>>, Nod
             ticks_per_second: ngfxe_ip_upp::clock::SYSCLK_HZ,
         },
     ))))
+}
+
+/// The current gauge the board fits, or none. Its interrupt is not wired on any UPP board: the software polls it.
+///
+/// # Errors
+///
+/// A part whose model is not `ngfxe-part-power`'s ZOCUS.
+#[inline(never)]
+fn gauge(bf: &BoardFacts) -> Result<Option<Box<Zocus>>, NodeRefusal> {
+    let Some(g) = bf.gauge else {
+        return Ok(None);
+    };
+    if g.model != ngfxe_part_power::zocus::MODEL_KEY {
+        return Err(err(format!(
+            "the current gauge {}: no model for its key {:?} in this build",
+            g.part, g.model
+        )));
+    }
+    Ok(Some(Box::new(Zocus::build(&ZocusConfig {
+        device: g.device,
+        id: g.id,
+        interrupt: false,
+    }))))
 }
 
 /// The DSP program's MDI layout (`UppOptions::mailbox`), checked, or the first layout. The HLE writes the first
@@ -762,6 +787,7 @@ fn devs(
         cover: p.cover,
         accline: p.accline,
         magic: p.magic,
+        gauge: p.gauge,
         tuner: p.tuner,
         card: p.card,
         battery: p.battery,

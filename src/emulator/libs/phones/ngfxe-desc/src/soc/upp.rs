@@ -140,6 +140,13 @@ pub enum UppPoint {
         /// Its CBUS device number.
         device: Fact<u8>,
     },
+    /// A current gauge, a target of the CBUS master beside the power chip whose identity the phone's software tests.
+    Gauge {
+        /// Its CBUS device number.
+        device: Fact<u8>,
+        /// What its identity register reads.
+        id: Fact<u16>,
+    },
     /// Three GenIO lines driving a three-wire bus (the FM receiver's W/R, clock and data).
     Genio3Wire {
         /// W/R (write/read select).
@@ -215,6 +222,7 @@ impl UppPoint {
             UppPoint::RfBus { .. } | UppPoint::RfBusNoReset => Role::RfBus,
             UppPoint::Genio3Wire { .. } | UppPoint::FmWithStatus { .. } => Role::Fm,
             UppPoint::Cbus { .. } => Role::Sensor,
+            UppPoint::Gauge { .. } => Role::CbusSlave,
             UppPoint::Amplifier { .. } | UppPoint::HeadsetAmp { .. } => Role::Amplifier,
         }
     }
@@ -302,6 +310,11 @@ impl DigestRecord for UppPoint {
             UppPoint::Cbus { device } => {
                 w.variant("cbus");
                 w.field("device", device);
+            }
+            UppPoint::Gauge { device, id } => {
+                w.variant("gauge");
+                w.field("device", device);
+                w.field("id", id);
             }
             UppPoint::Amplifier { shutdown_genio } => {
                 w.variant("amplifier");

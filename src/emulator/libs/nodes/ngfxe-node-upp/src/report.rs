@@ -70,6 +70,9 @@ impl UppNode {
         if let Some(t) = &d.tuner {
             t.report(f)?;
         }
+        if let Some(z) = &d.gauge {
+            z.report(f)?;
+        }
         d.simif.report(&mut f)?;
         self.fab.brain.report(&mut f)?;
         d.ebusc.report(&mut f)?;

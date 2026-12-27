@@ -353,6 +353,11 @@ impl Node for UppNode {
                     m.visit(v);
                 }
             }
+            Sec::Zocus => {
+                if let Some(z) = f.d.gauge.as_mut() {
+                    z.visit(v);
+                }
+            }
             Sec::Tuner => match f.d.tuner.as_mut().map(|part| &mut part.tuner) {
                 Some(crate::ports::FmTuner::Tea5757 { tuner, .. }) => tuner.visit(v),
                 Some(crate::ports::FmTuner::Tea5767(tuner)) => tuner.chip.visit(v),

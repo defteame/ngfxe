@@ -33,7 +33,7 @@ use ngfxe_part_wireless::{Tea5767, TunerConfig, air, tea5757::Tea5757};
 use crate::accline::{AccLineFit, Vout};
 use crate::board::{FmFacts, FmModel};
 use crate::headset::HeadsetAmp;
-use ngfxe_part_power::{Battery, BatteryWire};
+use ngfxe_part_power::{Battery, BatteryWire, Zocus};
 use ngfxe_part_sim::{MiniSim, SimCard};
 use ngfxe_pmic_uem::{ChargeSwitch, Transfer, Uem, UemPorts};
 
@@ -552,7 +552,8 @@ impl UemPorts for UemPeers<'_> {
 }
 
 /// The UEM as CBUS device 1 and a UEMEK's second device as device 2, and a compass's converter at its own device where
-/// the board fits one (the 5140's MagIC at device 7), which answers before the UEM.
+/// the board fits one (the 5140's MagIC at device 7), which answers before the UEM; so does a current gauge at its own
+/// (the 9500's, at device 4).
 pub struct UemOnCbus<'a> {
     /// The UEM.
     pub uem: &'a mut Uem,
@@ -560,6 +561,8 @@ pub struct UemOnCbus<'a> {
     pub ports: UemPeers<'a>,
     /// The compass's converter, where the board fits one.
     pub magic: Option<&'a mut ngfxe_part_sensor::Magic>,
+    /// The current gauge, where the board fits one.
+    pub gauge: Option<&'a mut Zocus>,
 }
 
 const fn transfer(t: &CbusTransfer) -> Transfer {
@@ -576,15 +579,26 @@ impl UemOnCbus<'_> {
     fn magic_at(&mut self, device: u8) -> Option<&mut ngfxe_part_sensor::Magic> {
         self.magic.as_deref_mut().filter(|m| m.device() == device)
     }
+
+    /// The current gauge, where it answers at `device`.
+    fn gauge_at(&mut self, device: u8) -> Option<&mut Zocus> {
+        self.gauge.as_deref_mut().filter(|z| z.device() == device)
+    }
 }
 
 impl CbusTarget for UemOnCbus<'_> {
     fn attached(&self, device: u8) -> bool {
-        self.magic.as_deref().is_some_and(|m| m.device() == device) || self.uem.answers(device)
+        self.magic.as_deref().is_some_and(|m| m.device() == device)
+            || self.gauge.as_deref().is_some_and(|z| z.device() == device)
+            || self.uem.answers(device)
     }
     fn read<S: EffectSink + ?Sized>(&mut self, cx: &mut Ctx, sink: &mut S, t: &CbusTransfer) -> u32 {
         if let Some(m) = self.magic_at(t.device) {
             return u32::from(m.read(t.reg));
+        }
+        if let Some(z) = self.gauge_at(t.device) {
+            // the node gives the gauge no current: 0 mA
+            return u32::from(z.read(t.reg, 0));
         }
         self.uem.cbus_read(cx, sink, &mut self.ports, &transfer(t))
     }
@@ -592,6 +606,10 @@ impl CbusTarget for UemOnCbus<'_> {
         let now = cx.now;
         if let Some(m) = self.magic_at(t.device) {
             m.write(t.reg, value as u16, now);
+            return;
+        }
+        if let Some(z) = self.gauge_at(t.device) {
+            z.write(t.reg, value as u16);
             return;
         }
         self.uem.cbus_write(cx, sink, &mut self.ports, &transfer(t), value);

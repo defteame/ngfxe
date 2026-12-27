@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The parts' facts: memory on the external bus, battery pack, lights, panels, camera, infrared, compass, radio and FM
-//! tuner.
+//! The parts' facts: memory on the external bus, battery pack, lights, panels, camera, infrared, compass, current
+//! gauge, radio and FM tuner.
 
 use super::*;
 
@@ -394,6 +394,28 @@ pub(super) fn compass(node: &Node) -> Result<Option<CompassFacts>, Missing> {
             counts_per_mgauss: need(&c.counts_per_mgauss, "the compass's counts per milligauss")?,
         })),
         Some(_) => Err(missing(COMPASS, "the part on the CBUS is not a compass")),
+    }
+}
+
+/// The current gauge on the CBUS; `None` when none is fitted.
+pub(super) fn gauge(node: &Node) -> Result<Option<GaugeFacts>, Missing> {
+    const GAUGE: &str = "the current gauge";
+    let Some((part, (device, id))) = at(node, GAUGE, |p| match p {
+        UppPoint::Gauge { device, id } => Some((*device, *id)),
+        _ => None,
+    })?
+    else {
+        return Ok(None);
+    };
+    match fitted(part, GAUGE)? {
+        None => Ok(None),
+        Some(PartRef::CurrentGauge(g)) => Ok(Some(GaugeFacts {
+            part: g.name,
+            model: need(&g.model, "the current gauge's model")?.0,
+            device: need(&device, "the current gauge's CBUS device")?,
+            id: need(&id, "the current gauge's identity register")?,
+        })),
+        Some(_) => Err(missing(GAUGE, "the part at its point is not a current gauge")),
     }
 }
 

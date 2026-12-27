@@ -23,7 +23,6 @@
 //!
 //! **Not written**:
 //! - The SB-018 boards.
-//! - The current gauge N2070 (LM3820, "Zocus-C") on the modem's CBUS: the UPP node crate has no model of it.
 //! - Which node consumes the sleep clock: a clock names its source, not its sink.
 //! - The application engine's 12 MHz crystal, read but with no role to write it in (a node's own reference is none of
 //!   `ClockRole`'s).
@@ -92,6 +91,31 @@ static N7500: Part = Part {
 /// Why the RF die's reset line is GenIO 6.
 const RESET_LINE: &str = "survey:dsp (GenIO 6 on every other GSM UPP8M board, high to reset); this board's GenIO is \
                           not named";
+
+/// N2070, ZOCUS-C, the battery-current gauge on the UEM's CBUS lines.
+static N2070: Part = Part {
+    refdes: Fact::c(
+        "N2070",
+        folder!("parts.power: 'CMT: N2070 current gauge on CBUS' (the parts list p. 31)"),
+    ),
+    fit: Fitment::One(PartRef::CurrentGauge(&power::ZOCUS_C_4341705)),
+    attach: &[Attach::Upp(UppPoint::Gauge {
+        device: Fact::c(
+            4,
+            "survey:9500 (the modem software, V 4.55.01: its gauge accessors address CBUS device 4, `0x011A17B0`) \
+             [C:fw]",
+        ),
+        id: Fact::s(
+            0x0400,
+            "survey:9500 (the modem's self-test ST_CURRENT_GAUGE_IF_TEST, `0x01191CDA`, passes on 4 in bits 11 to 8 \
+             [C:fw]; the other bits, which nothing tests, read 0)",
+        ),
+    })],
+    ev: Ev::c(folder!(
+        "parts.power: 'N2070 current gauge on CBUS (text \"LM3819 (= Zocus-C)\", parts list \"CURRENT SENS LM3820\", \
+         4341705)'"
+    )),
+};
 
 /// What stands in for the levels of this board's power chip: the 6220's, whose UEMK generation it fits.
 const LEVELS: &str = "survey:boards (the 6220's levels, on the same power chip generation): this board's are not read";
@@ -202,7 +226,7 @@ pub static CMT: Node = Node {
         part: &uem::UEMK_EDGE_LF,
         setup: CompanionSetup::Uem(&CMT_UEM_SETUP),
     }],
-    parts: &[&D3000, &N7500],
+    parts: &[&D3000, &N7500, &N2070],
     links: &SELFTEST_NETS,
     lights: &[],
 };

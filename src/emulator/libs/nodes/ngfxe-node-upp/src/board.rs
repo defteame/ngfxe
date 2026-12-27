@@ -20,7 +20,7 @@ mod xbus;
 
 use dsp::dsp_map;
 use keys::keys;
-use parts::{camera, compass, fm, headset_amp, ir, lights, memory, outputs, pack, panels, rf, speaker_amp};
+use parts::{camera, compass, fm, gauge, headset_amp, ir, lights, memory, outputs, pack, panels, rf, speaker_amp};
 use wiring::wiring;
 use xbus::xbus;
 
@@ -173,6 +173,19 @@ pub struct CompassFacts {
     pub id: u16,
     /// Counts per milligauss of field on an axis.
     pub counts_per_mgauss: u16,
+}
+
+/// A current gauge on the CBUS master beside the power chip.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct GaugeFacts {
+    /// Its parts-list name.
+    pub part: &'static str,
+    /// Its model key (`zocus`).
+    pub model: &'static str,
+    /// Its CBUS device number.
+    pub device: u8,
+    /// What its identity register reads.
+    pub id: u16,
 }
 
 /// The RF die on the SCU's bus, which LLE mode builds.
@@ -400,6 +413,8 @@ pub struct BoardFacts {
     pub headset_amp: Option<crate::headset::HeadsetAmpFacts>,
     /// The compass on the CBUS, if fitted.
     pub compass: Option<CompassFacts>,
+    /// The current gauge on the CBUS, if fitted.
+    pub gauge: Option<GaugeFacts>,
     /// The functional cover's `SCL`, `SDA`, `INT` and `VOUT` lines on this node's GenIO pins, if the board has the
     /// connector.
     pub cover: Option<crate::ports::CoverPins>,
@@ -782,6 +797,7 @@ pub fn board_facts(
         speaker_amp: speaker_amp(node)?,
         headset_amp: headset_amp(node)?,
         compass: compass(node)?,
+        gauge: gauge(node)?,
         cover,
         pop_port,
         lights_display,

@@ -302,6 +302,7 @@ pub(crate) enum Sec {
     /// The headset's amplifier (`crate::headset`).
     HeadsetAmp,
     Magic,
+    Zocus,
     /// The FM tuner chip's registers and counts.
     Tuner,
     /// The FM tuner's three-wire bus decoder.

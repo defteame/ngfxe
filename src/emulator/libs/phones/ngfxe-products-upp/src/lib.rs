@@ -131,6 +131,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("mjoelner"),
         ModelKey("hugin"),
         ModelKey("magic"),
+        ModelKey("zocus"),
         ModelKey("amplifier"),
         ModelKey("lm4855"),
     ],

@@ -615,7 +615,7 @@ items:
     lands_in: "ngfxe-pmic-ccont: CCONT alone, on the MAD's serial bus beside the display (design:architecture; at the family's start)"
   - id: "zocus"
     status: "modelled"
-    model: "ngfxe-part-power::zocus at CBUS device 4, on the TIKU node (the 6230) and on the WD2 node (the 7610): the register file the firmware's driver names, its counters a fixed zero current; where the board wires its interrupt (the 7610's GPIO 8), its periods' ends, its status cleared by a 1 and the interrupt"
+    model: "ngfxe-part-power::zocus at CBUS device 4, on the TIKU node (the 6230), on the WD2 node (the 7610) and on the UPP node (the 9500): the register file the firmware's driver names, its counters a fixed zero current; where the board wires its interrupt (the 7610's GPIO 8), its periods' ends, its status cleared by a 1 and the interrupt"
     lands_in: null
     code:
       - "ngfxe-parts::power::ZOCUS_C_4341705"

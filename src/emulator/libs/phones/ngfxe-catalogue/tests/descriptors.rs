@@ -1026,6 +1026,10 @@ impl Walker {
                 self.fact(&format!("{what}.ir.sd_active_high"), sd_active_high);
             }
             UppPoint::Cbus { device } => self.fact(&format!("{what}.cbus.device"), device),
+            UppPoint::Gauge { device, id } => {
+                self.fact(&format!("{what}.gauge.device"), device);
+                self.fact(&format!("{what}.gauge.id"), id);
+            }
             UppPoint::Amplifier { shutdown_genio } => {
                 self.fact(&format!("{what}.amplifier.shutdown_genio"), shutdown_genio);
             }
