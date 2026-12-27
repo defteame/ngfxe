@@ -111,8 +111,9 @@ export class PhoneFiles {
   bytes(id: string, max?: number | null): FileBytes;
   /** Begins a save of files, and of personal data beside them (the protocol's `PersonalData`, JSON). */
   save(ids: string[], personal: string | undefined, today: string): void;
-  /** Begins an export of kinds, with the phone's personal data (the protocol's `PersonalData`, JSON). */
-  export(groups: string[], prebuilt: boolean, personal: string | undefined, today: string): void;
+  /** Begins an export of kinds, with the phone's drives whole where `drives`, and with its personal data (the protocol's
+   *  `PersonalData`, JSON). */
+  export(groups: string[], prebuilt: boolean, drives: boolean, personal: string | undefined, today: string): void;
   /** The save's next step. */
   next(): SaveStep;
   /** The files still being written are left out. */

@@ -55,6 +55,9 @@ const SYSTEM: Readonly<Record<DriveName, readonly Folder[]>> = {
   ],
 };
 
+/** Each drive's folder in an export. */
+const LETTERS: Readonly<Record<DriveName, string>> = { phone: "C", card: "E", built_in: "Z" };
+
 /** A name's kind, for the few the demo has. */
 const KINDS: readonly (readonly [RegExp, DriveFile["kind"]])[] = [
   [/\.mid$/i, "midi"],
@@ -146,6 +149,20 @@ export function demoDrives(
   return {
     views,
     list: (id: string) => lists.get(id),
+    /** The files of the lists, each in its drive's folder: a person's of `files` as they are known there. */
+    all: (): PhoneFile[] =>
+      [...lists.values()].flatMap(({ drive, folders }) =>
+        folders.flatMap(({ path, files: own }) =>
+          own.map((f): PhoneFile => {
+            const { marks, group } = files.find((x) => `@${x.id}` === f.id) ?? {
+              marks: drive === "built_in" ? (["prebuilt"] as const) : [],
+              group: "other",
+            };
+            const folder = ["File system", LETTERS[drive], ...path];
+            return { ...f, kind_by: "extension", marks: [...marks], group, folder };
+          }),
+        ),
+      ),
     /** The file `id` of a list that is not a person's, as a save takes it. */
     file(id: string): PhoneFile | undefined {
       for (const { folders } of lists.values())

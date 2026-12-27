@@ -666,6 +666,7 @@ fn phone_files(f: &Fields<'_>) -> Result<Command, JsonError> {
             key,
             groups: f.serde("groups")?,
             prebuilt: f.boolean("prebuilt")?,
+            drives: f.opt_boolean("drives")?.unwrap_or_default(),
             zip: f.opt_boolean("zip")?.unwrap_or_default(),
             personal: f.opt_serde("personal")?,
         },

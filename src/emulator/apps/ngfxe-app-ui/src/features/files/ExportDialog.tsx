@@ -26,9 +26,20 @@ import {
   tally,
   type ExportRow,
 } from "../../model/files/listing";
+import { drivesTally, fileSystemName } from "../../model/files/fileSystem";
 import { onCard } from "../../model/files/memoryCard";
 import { heldOf } from "../../model/files/personal";
-import { heldWords, listingWords, NOT_INCLUDED, OTHERS, START_TO_INCLUDE, staysWords } from "../../model/files/words";
+import {
+  heldWords,
+  listingWords,
+  NOT_INCLUDED,
+  ONLY_IN_SYSTEM,
+  onlyThose,
+  OTHERS,
+  START_TO_INCLUDE,
+  staysWords,
+  SYSTEM_HOLDS,
+} from "../../model/files/words";
 import { sentence } from "../../shared/lib/text";
 import { faceOf, hostCan, keepsInFiles } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
@@ -37,6 +48,9 @@ import { cardOf } from "../../store/phones";
 import { ExportReading } from "./ExportReading";
 import { PrebuiltSwitch } from "./PrebuiltSwitch";
 import { Saving } from "./Saving";
+
+/** How many of the files left out are named here; the README names them all. */
+const NAMED = 20;
 
 /** What an export did: what was written and where, what of the phone's lists is not in it, and each file left out with why. */
 function Done({ done }: { done: FilesSaved & { short: readonly string[] } }) {
@@ -63,11 +77,12 @@ function Done({ done }: { done: FilesSaved & { short: readonly string[] } }) {
         <div className="flex flex-col gap-1" role="note">
           <p className="text-body">{count(left.length, "file")} left out:</p>
           <ul className="flex flex-col gap-0.5 text-note text-muted-foreground">
-            {left.map((l) => (
+            {left.slice(0, NAMED).map((l) => (
               <li key={`${l.name} ${l.why}`} className="wrap-anywhere">
                 {l.name}: {sentence(l.why)}
               </li>
             ))}
+            {left.length > NAMED ? <li>{left.length - NAMED} more, named in README.txt.</li> : null}
           </ul>
         </div>
       )}
@@ -75,8 +90,8 @@ function Done({ done }: { done: FilesSaved & { short: readonly string[] } }) {
   );
 }
 
-/** What can be ticked: a kind of files, or a list of personal data. */
-type Ticked = FileGroup | `list ${PersonalList}`;
+/** What can be ticked: a kind of files, a list of personal data, or the phone's drives whole. */
+type Ticked = FileGroup | `list ${PersonalList}` | "file_system";
 
 /** A list's name beside the kinds of files, which have the multimedia messages among them. */
 const listTitle = (list: PersonalList): string =>
@@ -146,11 +161,12 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
   const done = state?.exported ?? null;
   const ready = view?.state === "ready";
   const known = view?.prebuilt === true;
+  const whole = prebuilt || !known;
   const messages = tally(view?.messages ?? []);
   const rows: ExportRow[] = !ready
     ? []
     : [
-        ...exportRows(view.files, view.apps ?? [], prebuilt || !known),
+        ...exportRows(view.files, view.apps ?? [], whole),
         ...(messages.files === 0 ? [] : [{ group: "messages", ...messages, written: messages.files } as const]),
       ];
   const taken = rows.filter((r) => r.files > 0 && !out.has(r.group));
@@ -159,13 +175,27 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
   const can = (l: PersonalList) => reads || (inFiles(l) ?? 0) > 0;
   const has = byCard ? LISTS : given;
   const lists = has.filter((l) => can(l) && !out.has(`list ${l}`));
-  const files = taken.reduce((n, r) => n + r.written, 0);
-  const bytes = taken.reduce((n, r) => n + r.bytes, 0);
-  const nothing = files === 0 && lists.length === 0;
-  const others = lists.length > 0 || taken.some((r) => r.group === "messages");
+  // the drives, where the phone has them; how much is on them without what came with it, once their lists say it
+  const drives = ready ? view.drives : undefined;
+  useEffect(() => {
+    if (open && !whole && drives !== undefined) void store.getState().readDrives(phone);
+  }, [store, phone, open, whole, drives]);
+  const driveLists = state?.drives;
+  const onDrives = useMemo(
+    () => (view?.drives === undefined ? null : drivesTally(view, driveLists ?? {}, whole)),
+    [view, driveLists, whole],
+  );
+  const canSystem = drives !== undefined && onDrives?.files !== 0;
+  const system = canSystem && !out.has("file_system");
+  const files = taken.reduce((n, r) => n + r.written, system ? (onDrives?.files ?? 0) : 0);
+  const bytes = taken.reduce((n, r) => n + r.bytes, system ? (onDrives?.bytes ?? 0) : 0);
+  const counted = !system || onDrives !== null;
+  const nothing = files === 0 && lists.length === 0 && !system;
+  // the phone keeps its contacts and messages in files of its system
+  const others = system || lists.length > 0 || taken.some((r) => r.group === "messages");
   const why = !ready
     ? null
-    : rows.length === 0 && !has.some(can)
+    : rows.length === 0 && !has.some(can) && !canSystem
       ? "There is nothing to export yet."
       : nothing
         ? "Tick something to export."
@@ -178,7 +208,9 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
       description={name === "" ? "In open formats, with a README." : `All of ${name}, in open formats, with a README.`}
       footerStart={
         why === null && ready && done === null && busy === null ? (
-          <span className="tabular-nums">{files === 0 ? null : `${count(files, "file")} · ${formatSize(bytes)}`}</span>
+          <span className="tabular-nums">
+            {files === 0 || !counted ? null : `${count(files, "file")} · ${formatSize(bytes)}`}
+          </span>
         ) : (
           (why ?? undefined)
         )
@@ -202,7 +234,8 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
                   phone,
                   {
                     groups: taken.map((r) => r.group),
-                    prebuilt: prebuilt || !known,
+                    prebuilt: whole,
+                    ...(system ? { drives: true } : {}),
                     ...(zip ? { zip } : {}),
                   },
                   lists,
@@ -232,9 +265,7 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
             {view.error === undefined ? null : (
               <p className="text-body text-destructive" role="alert" data-export-card-only="">
                 {/* a running phone's files as last read are there beside the reason */}
-                {view.files.every(onCard)
-                  ? "Of the phone's files, only those on its memory card can be exported. "
-                  : null}
+                {view.files.every(onCard) ? `${onlyThose(view)} ` : null}
                 {sentence(view.error)}
               </p>
             )}
@@ -266,6 +297,16 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
                   onChange={setOut}
                 />
               ))}
+              {drives === undefined ? null : (
+                <Kind
+                  id="file_system"
+                  name={fileSystemName(view, whole)}
+                  held={onDrives === null ? null : heldWords(onDrives)}
+                  can={canSystem}
+                  out={out}
+                  onChange={setOut}
+                />
+              )}
               {reads || byCard ? null : <p className="text-note text-muted-foreground">{START_TO_INCLUDE}</p>}
               {stays === null ? null : (
                 <p className="text-note text-muted-foreground" data-lists-stay="">
@@ -273,9 +314,9 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
                 </p>
               )}
             </div>
-            {rows.length === 0 && !has.some(can) ? null : (
+            {rows.length === 0 && !has.some(can) && drives === undefined ? null : (
               <div className="flex flex-col gap-1 border-t pt-3">
-                {!known || reads || view.files.some(isPrebuilt) ? (
+                {!known || reads || drives !== undefined || view.files.some(isPrebuilt) ? (
                   <PrebuiltSwitch known={known} on={prebuilt} onChange={setPrebuilt} />
                 ) : null}
                 {folders ? (
@@ -295,7 +336,7 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
         )}
         <p className="text-note text-muted-foreground" data-not-included="">
           {others ? `${OTHERS} ` : ""}
-          {NOT_INCLUDED}
+          {system ? `${SYSTEM_HOLDS} ${ONLY_IN_SYSTEM}` : NOT_INCLUDED}
         </p>
       </div>
     </Dialog>

@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use ngfxe_app_proto::protocol::{DriveFile, DriveFolder, DriveList, DriveName, DriveView};
 use ngfxe_fw_media::{Card, DriveNode, EntryId, PhoneTime, Piece};
 use ngfxe_media::Kind;
-use ngfxe_media::names::{display_name, drive_file_name, own_file_name};
+use ngfxe_media::names::{display_name, drive_file_name, folder_name, own_file_name};
 
 use crate::reader::time_text;
 
@@ -88,6 +88,25 @@ impl OnDrive {
             DriveName::BuiltIn => own_file_name(&self.name),
             DriveName::Phone | DriveName::Card => drive_file_name(&self.name),
         }
+    }
+
+    /// Where it is saved: its folders from the one at `from` on (0: its drive's letter) and its name, `/`-separated safe names.
+    #[must_use]
+    pub fn path(&self, from: usize) -> String {
+        let folders = self.folder.get(from..).unwrap_or_default().iter();
+        let names = folders.map(|f| folder_name(f)).chain([self.saved_as()]);
+        names.collect::<Vec<_>>().join("/")
+    }
+
+    /// Its whole name for a person: `C:/System/Data/Logs.dat`.
+    #[must_use]
+    pub fn whole(&self) -> String {
+        let (drive, folders) = self
+            .folder
+            .split_first()
+            .map_or(("", &[][..]), |(d, f)| (d.as_str(), f));
+        let names = folders.iter().map(|f| shown(f)).chain([self.shown()]);
+        format!("{drive}:/{}", names.collect::<Vec<_>>().join("/"))
     }
 
     /// The places of its bytes in the phone's flash image; none of a card's.
@@ -282,6 +301,16 @@ impl Drive {
     /// Its list as JSON, where `id` is that of the list as it is now.
     pub(crate) fn list(&self, id: &str) -> Option<&[u8]> {
         (self.view.list == id).then_some(self.list.as_slice())
+    }
+
+    /// Its files, each with its id, in the order of its list.
+    pub(crate) fn files(&self) -> Vec<(&str, &OnDrive)> {
+        let mut files: Vec<(&str, &OnDrive)> = self.files.iter().map(|(id, f)| (id.as_str(), f)).collect();
+        files.sort_by_cached_key(|(_, f)| {
+            let folder: Vec<String> = f.folder.iter().map(|n| shown(n).to_lowercase()).collect();
+            (folder, f.shown().to_lowercase())
+        });
+        files
     }
 
     /// The file `id` of its list.

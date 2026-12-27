@@ -29,6 +29,8 @@ class FakeFiles {
   static traps = false;
   /** The personal data the last export was given. */
   static personal: string | undefined;
+  /** Whether it was to take the phone's drives. */
+  static drives = false;
   /** How long the SIM card's file was, each time one came. */
   static sims: number[] = [];
   private names: string[] = [];
@@ -109,7 +111,8 @@ class FakeFiles {
   save(ids: string[]): void {
     this.batch = { left: [...ids], done: 0, of: ids.length, only: ids.length === 1, left_out: [] };
   }
-  export(_groups: string[], _prebuilt: boolean, personal?: string): void {
+  export(_groups: string[], _prebuilt: boolean, drives: boolean, personal?: string): void {
+    FakeFiles.drives = drives;
     FakeFiles.personal = personal;
     this.save(this.names.map((n) => n.toLowerCase()));
     if (this.batch) this.batch.only = false;
@@ -402,6 +405,17 @@ describe("a phone's files in the page", () => {
     p.ports.get("phone:x")?.postMessage(flash("a"));
     expect(await done).toMatchObject({ files: 1 });
     expect(JSON.parse(FakeFiles.personal ?? "null")).toEqual(personal);
+  });
+
+  it("has an export take the phone's drives only where it is asked to", async () => {
+    const p = page();
+    for (const drives of [true, undefined]) {
+      const what = { groups: [], prebuilt: true, ...(drives === undefined ? {} : { drives }) };
+      const done = p.files.export("phone:x", what);
+      p.ports.get("phone:x")?.postMessage(flash("a"));
+      await done;
+      expect(FakeFiles.drives).toBe(drives ?? false);
+    }
   });
 
   it("goes on with a save whose files were closed, then lets them go", async () => {

@@ -34,10 +34,13 @@ export function overAt(place: Place): string {
   return place.at === "folder" && driveAt(place) !== null ? place.path.slice(0, -1).join(" › ") : "";
 }
 
+/** The letter in a drive's name: `C:`. */
+export const letterIn = (name: string): string | undefined => /\(([A-Z]:)\)$/.exec(name)?.[1];
+
 /** A way of folders with a drive's letter alone in place of its name, as a row says where its file is. */
 export function byLetter(path: readonly string[]): string {
   const [top, ...rest] = path;
-  const letter = /\(([A-Z]:)\)$/.exec(Object.values(DRIVES).find((name) => name === top) ?? "")?.[1];
+  const letter = letterIn(Object.values(DRIVES).find((name) => name === top) ?? "");
   return (letter === undefined ? path : [letter, ...rest]).join(" › ");
 }
 

@@ -294,7 +294,7 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
         });
       } else if (m.type === "export") {
         begin(m.id, (f) => {
-          f.export(m.groups, m.prebuilt, personalOf(m.personal), m.today);
+          f.export(m.groups, m.prebuilt, m.drives, personalOf(m.personal), m.today);
         });
       } else {
         try {

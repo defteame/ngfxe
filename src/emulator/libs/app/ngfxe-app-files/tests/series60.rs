@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use ngfxe_app_files::card::{Given, SECTORS_32_MB, new_card};
 use ngfxe_app_files::reader::{BLOCK, Head, MadeFrom, QUIET_US, Reader};
-use ngfxe_app_files::{About, Batch, Next, PhoneTime};
+use ngfxe_app_files::{About, Batch, Chosen, Next, PhoneTime};
 use ngfxe_app_proto::protocol::{DriveList, DriveName, FileGroup, FileMark, FilesState, PhoneFile, Space};
 use ngfxe_testkit::synth::lffs::{Drive, LIST};
 use ngfxe_testkit::synth::wd2;
@@ -571,27 +571,39 @@ fn only_the_drive_s_blocks_are_read_again() {
     assert!(r.rows().iter().all(|r| r.settled));
 }
 
+/// The files an export of a person's kinds writes, and its README.
 fn export(r: &Reader, prebuilt: bool) -> (Vec<String>, String) {
-    let groups = [
-        FileGroup::Photos,
-        FileGroup::Pictures,
-        FileGroup::Sounds,
-        FileGroup::Apps,
-    ];
+    let (files, readme) = exported(r, prebuilt, false);
+    (files.into_iter().map(|(path, _)| path).collect(), readme)
+}
+
+/// The files an export writes, each with its bytes, with the drives or without, and its README.
+fn exported(r: &Reader, prebuilt: bool, drives: bool) -> (Vec<(String, Vec<u8>)>, String) {
+    let chosen = Chosen {
+        groups: vec![
+            FileGroup::Photos,
+            FileGroup::Pictures,
+            FileGroup::Sounds,
+            FileGroup::Apps,
+        ],
+        prebuilt,
+        drives,
+        personal: None,
+    };
     let about = About {
         name: "My 7610".into(),
         model: "Nokia 7610 (RH-51)".into(),
         firmware: "V 5.0509".into(),
         today: "2026-12-25".into(),
     };
-    let mut b = Batch::export(r, "k", &groups, prebuilt, None, &about);
-    let (mut paths, mut readme) = (Vec::new(), String::new());
+    let mut b = Batch::export(r, "k", &chosen, &about);
+    let (mut files, mut readme) = (Vec::new(), String::new());
     loop {
         match b.next(r) {
-            Next::File(i, _) => paths.push(i.path),
+            Next::File(i, d) => files.push((i.path, d.into_owned())),
             Next::Made(f) => readme = String::from_utf8(f.bytes).expect("text"),
-            Next::Waiting => panic!("nothing is being written"),
-            Next::Done => return (paths, readme),
+            Next::Waiting => b.give_up(r),
+            Next::Done => return (files, readme),
         }
     }
 }
@@ -748,9 +760,111 @@ fn a_save_of_a_drive_s_files_keeps_their_folders() {
     let two = [&c["Nokia/Note.gif"], &z["Nokia/Sounds/Digital/Nokia tune.mid"]];
     let paths: Vec<String> = saved(&r, &two).into_keys().collect();
     assert_eq!(paths, ["C/Nokia/Note.gif", "Z/Nokia/Sounds/Digital/Nokia tune.mid"]);
-    // an export has a person's files alone
-    let (paths, _) = export(&r, true);
-    assert!(paths.iter().all(|p| !p.contains("Contacts")), "{paths:?}");
+}
+
+/// An export has the drives whole beside a person's files by their kinds: the files a save of all of them has, as many and
+/// as large as the listing says.
+#[test]
+fn an_export_has_the_drives_whole_where_they_are_chosen() {
+    let mut r = Reader::new("k");
+    r.flash(whole(false, 0), phone(&drive()));
+    r.card(Some(&card_of(&ON_CARD)), 0);
+    let ids: Vec<String> = [DriveName::Phone, DriveName::Card, DriveName::BuiltIn]
+        .into_iter()
+        .flat_map(|d| on(&r, d).into_values())
+        .collect();
+    let all: BTreeMap<String, Vec<u8>> = (saved(&r, &ids.iter().collect::<Vec<_>>()).into_iter())
+        .map(|(path, d)| (format!("File system/{path}"), d))
+        .collect();
+    let system = |files: Vec<(String, Vec<u8>)>| -> BTreeMap<String, Vec<u8>> {
+        (files.into_iter())
+            .filter(|(p, _)| p.starts_with("File system/"))
+            .collect()
+    };
+    let (files, readme) = exported(&r, true, true);
+    let (kinds, _) = exported(&r, true, false);
+    assert_eq!(files.len(), kinds.len() + all.len());
+    assert!(kinds.iter().all(|f| files.contains(f)), "the kinds are as they were");
+    let got = system(files);
+    assert_eq!(got, all);
+    for drive in ["C", "E", "Z"] {
+        assert!(got.keys().any(|p| p.starts_with(&format!("File system/{drive}/"))));
+    }
+    assert_eq!(got["File system/C/System/Data/Contacts.cdb"], b"the phone's own");
+    let v = r.view();
+    let (n, bytes) = (v.drives.iter()).fold((0, 0), |(n, b), d| (n + d.files as usize, b + d.bytes));
+    let written = got.values().map(|d| d.len() as u64).sum::<u64>();
+    assert_eq!((got.len(), written), (n, bytes));
+    for words in [
+        "  File system/ - every file of the phone's drives, the system's too, by each drive's letter: ",
+        "This holds other people's names and numbers.\r\nSystem files may hold saved passwords.\r\n",
+        "composed tunes: only in File system, in the phone's own formats.",
+    ] {
+        assert!(readme.contains(words), "{words}\n{readme}");
+    }
+    // not chosen: how many there are
+    let (_, readme) = exported(&r, true, false);
+    assert!(
+        readme.contains(&format!("  File system: {n} files, not chosen.\r\n")),
+        "{readme}"
+    );
+    assert!(!readme.contains("passwords"), "{readme}");
+}
+
+/// Without what came with the phone: no Z:, and of C: what the listing marks is left out.
+#[test]
+fn an_export_s_drives_leave_out_what_came_with_the_phone() {
+    let mut r = Reader::new("k");
+    let mut d = drive();
+    let image = phone(&d);
+    d.next_block();
+    d.file_at("Nokia/Images/New.jpg", &jpeg(5));
+    d.list();
+    r.flash(whole(false, 0), phone(&d));
+    r.prebuilt_of(&image, MadeFrom::Factory).expect("its files");
+    let v = r.view();
+    let c = on(&r, DriveName::Phone);
+    let came: Vec<&PhoneFile> = v
+        .files
+        .iter()
+        .filter(|f| f.view.marks.contains(&FileMark::Prebuilt))
+        .collect();
+    // of the listing's files that came with the phone, those that are not in the ROM are on C:
+    let rom = on(&r, DriveName::BuiltIn);
+    let own = |f: &&&PhoneFile| !rom.values().any(|id| *id == format!("@{}", f.view.id));
+    let left = came.iter().filter(own).count();
+    assert!(left > 0 && left < came.len(), "{left} of {}", came.len());
+    let (files, readme) = exported(&r, false, true);
+    let paths: Vec<&String> = files
+        .iter()
+        .map(|(p, _)| p)
+        .filter(|p| p.starts_with("File system/"))
+        .collect();
+    assert_eq!(paths.len(), c.len() - left);
+    assert!(paths.iter().all(|p| p.starts_with("File system/C/")), "{paths:?}");
+    assert!(paths.iter().any(|p| p.ends_with("/Nokia/Images/New.jpg")), "{paths:?}");
+    // each file left out is counted once, whether it is of a kind or on a drive alone
+    let said = format!("  Pre-built content: {} files that came", left + rom.len());
+    assert!(readme.contains(&said), "{said}\n{readme}");
+}
+
+/// A running phone writes on: what it has not let be is left out by its whole name, and the rest is there.
+#[test]
+fn an_export_names_the_system_s_files_it_left_out() {
+    let mut r = Reader::new("k");
+    let mut d = drive();
+    r.flash(whole(true, 0), phone(&d));
+    r.flash(later(QUIET_US), Vec::new());
+    d.next_block();
+    d.file_at("System/Data/New.dat", b"new");
+    d.list();
+    let (head, bytes) = changed(&phone(&d), 2 * QUIET_US);
+    r.flash(head, bytes);
+    let (files, readme) = exported(&r, true, true);
+    assert!(files.iter().any(|(p, _)| p.starts_with("File system/Z/")));
+    assert!(files.iter().all(|(p, _)| !p.ends_with("/New.dat")));
+    let said = "  C:/System/Data/New.dat: the phone is still writing it\r\n";
+    assert!(readme.contains(said), "{readme}");
 }
 
 #[test]

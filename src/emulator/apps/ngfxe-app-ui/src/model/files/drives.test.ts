@@ -16,7 +16,8 @@ import {
   overAt,
   takesFiles,
 } from "./drives";
-import { ALL_FILES, folderAt, listAt, placeName } from "./listing";
+import { drivesTally, fileSystemName } from "./fileSystem";
+import { ALL_FILES, folderAt, isPrebuilt, listAt, placeName, tally } from "./listing";
 
 const photo: PhoneFile = {
   id: "1-aa",
@@ -121,6 +122,28 @@ describe("the drives of a phone in All files", () => {
     expect(lake).toEqual({ ...photo, id: "@1-aa", folder: [DRIVES.card, "Images"] });
     expect(dll?.marks).toEqual(["prebuilt"]);
     expect(files.map(bare)).toEqual([true, false, true, true]);
+  });
+
+  it("are counted as All files shows them, without what came with the phone once the ROM's list tells it", () => {
+    // one that came with the phone in its memory, and one of the ROM's: the listing has both
+    const own: PhoneFile = { ...photo, id: "2-bb", size: 7, marks: ["prebuilt"], folder: ["Phone memory"] };
+    const now: FilesView = { ...view, files: [photo, own, { ...own, id: "3-cc", size: 10 }] };
+    expect(drivesTally(now, {}, true)).toEqual({ files: 4, bytes: 47 });
+    expect(drivesTally(now, {}, false)).toBeNull();
+    const { built_in } = lists;
+    const without = drivesTally(now, built_in === undefined ? {} : { built_in }, false);
+    expect(without).toEqual({ files: 1, bytes: 10 });
+    expect(without).toEqual(tally(filesOnDrives(now, lists).filter((f) => !isPrebuilt(f))));
+    expect(drivesTally(view, {}, false)).toEqual({ files: 2, bytes: 17 });
+  });
+
+  it("are named in an export by the letters of those it takes", () => {
+    const on = (...names: string[]) => ({ ...view, drives: view.drives?.filter((d) => names.includes(d.drive)) ?? [] });
+    expect(fileSystemName(view, true)).toBe("File system (C:, E: and Z:)");
+    expect(fileSystemName(view, false)).toBe("File system (C: and E:)");
+    expect(fileSystemName(on("phone", "built_in"), true)).toBe("File system (C: and Z:)");
+    expect(fileSystemName(on("built_in"), true)).toBe("File system (Z:)");
+    expect(fileSystemName(on("built_in"), false)).toBe("File system (Z:)");
   });
 
   it("take files where the card's listing does", () => {

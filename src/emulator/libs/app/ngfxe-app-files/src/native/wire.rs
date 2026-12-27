@@ -7,11 +7,12 @@
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
 
-use ngfxe_app_proto::protocol::{FileGroup, FilesSaved, FilesSaving, FilesSource, FilesState, FilesView, PersonalData};
+use ngfxe_app_proto::protocol::{FilesSaved, FilesSaving, FilesSource, FilesState, FilesView, PersonalData};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use super::disk::To;
+use crate::batch::Chosen;
 use crate::reader::CARD_MAX;
 
 /// The most bytes of a frame's JSON text.
@@ -46,8 +47,8 @@ pub struct Flash {
 pub enum What {
     /// The files of these ids, and personal data beside them.
     Files(Vec<String>, Option<Box<PersonalData>>),
-    /// Everything of these kinds, with the files that came with the phone or without, and the phone's personal data.
-    Everything(Vec<FileGroup>, bool, Option<Box<PersonalData>>),
+    /// Everything chosen.
+    Everything(Chosen),
 }
 
 /// What the app asks.

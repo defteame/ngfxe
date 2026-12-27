@@ -105,6 +105,9 @@
 //   usb-cable  (--shots DIR, --card-files PICTURE,TEXT,JAVA,SYMBIAN, --devices desktop,iphone; --die: a 7610's) the USB
 //            cable put in and out by a person's hand, four files added over it while the phone runs, both apps installed
 //            by the phone's own installer, a folder made and deleted, the cable in and out by itself (`./usb-cable.mjs`)
+//   drives-export  (--shots DIR, --card-files PICTURE,TEXT; --die: a 7610's or a 6600's) Export all content… of a phone
+//            with drives, nothing unticked, stopped and running: its file system in three folders, the same files as Save
+//            all of All files has, as many as the dialog's row says (`./drives-export.mjs`)
 //   tiku-home  --die a 6230 die (its final.nand beside it) brought in on Home: at `?flag.models.early=on` its two
 //            files picked, its folder picked and its folder dropped, each on a fresh page (the family's module loads,
 //            the image is listed as the 6230's); without the flag its two files picked (left out as the 6230's flash
@@ -227,6 +230,7 @@ import { ownerDelete } from "./owner-delete.mjs";
 import { exportNames } from "./import-names.mjs";
 import { cardContentScene } from "./card-content.mjs";
 import { cardExport } from "./card-export.mjs";
+import { drivesExport } from "./drives-export.mjs";
 import { cardDeleteScene } from "./card-delete.mjs";
 import { cardHandsOn } from "./card-handson.mjs";
 import { barWidths } from "./bar-widths.mjs";
@@ -5618,6 +5622,7 @@ const needsDie = new Set([
   "card-delete",
   "card-content",
   "usb-cable",
+  "drives-export",
   "install-cancel",
   "export-image",
   "import",
@@ -5786,6 +5791,11 @@ const all = {
         files: opt("--card-files")?.split(","),
         devices: opt("--devices", "desktop,iphone").split(","),
       },
+    ),
+  "drives-export": () =>
+    drivesExport(
+      { page, importDie, downloads, at: withQuery(url, "flag.models.early", "on") },
+      { shots: opt("--shots", null), files: opt("--card-files")?.split(",") },
     ),
   "install-cancel": () =>
     cardDeleteScene({ page, die }, { shots: opt("--shots", null), mp3s: opt("--card-mp3").split(","), cancel: true }),

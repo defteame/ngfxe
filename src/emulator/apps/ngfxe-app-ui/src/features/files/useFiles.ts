@@ -32,6 +32,7 @@ import {
   takesFiles,
   DRIVES,
 } from "../../model/files/drives";
+import { drivesTally } from "../../model/files/fileSystem";
 import {
   addsAt,
   fileMark,
@@ -321,16 +322,14 @@ export function useFiles(phone: string): Files {
   const onDrives = state?.drives ?? NO_LISTS;
   const byDrive = view?.drives !== undefined;
   const inFolders = kept.at === "folder";
-  // what is left out of them is counted from their lists too
+  // what is left out of them is told by their lists too
   const readsDrives = inFolders || !prebuilt;
   useEffect(() => {
     if (readsDrives && view?.drives !== undefined) void store.getState().readDrives(phone);
   }, [store, phone, readsDrives, view?.drives]);
   const everything = useMemo(() => {
     if (!view || !byDrive) return tally(files);
-    if (!prebuilt)
-      return drivesRead(view, onDrives) ? tally(filesOnDrives(view, onDrives).filter((x) => !isPrebuilt(x))) : null;
-    return driveRows(view, true).reduce((n, d) => ({ files: n.files + d.files, bytes: n.bytes + d.bytes }), tally([]));
+    return drivesTally(view, onDrives, prebuilt);
   }, [view, byDrive, onDrives, files, prebuilt]);
   const tree = useMemo(
     () =>

@@ -12,6 +12,8 @@ export interface FilesExport {
   groups: FileGroup[];
   /** The files that came with the phone too. */
   prebuilt: boolean;
+  /** The phone's drives whole, the system's files too, where its listing has them. */
+  drives?: boolean;
   /** A zip where the host would write a folder (the desktop). */
   zip?: boolean;
   /** Its contacts, messages, calendar and calls, as `readPersonal` gave them, without what the person did not choose. */

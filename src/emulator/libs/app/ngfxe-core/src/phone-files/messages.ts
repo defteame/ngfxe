@@ -98,7 +98,15 @@ export type FilesIn =
   | { type: "start"; about: About; port: MessagePort }
   | { type: "bytes"; id: number; file: string; max?: number }
   | { type: "save"; id: number; ids: string[]; personal?: PersonalData; today: string }
-  | { type: "export"; id: number; groups: FileGroup[]; prebuilt: boolean; personal?: PersonalData; today: string }
+  | {
+      type: "export";
+      id: number;
+      groups: FileGroup[];
+      prebuilt: boolean;
+      drives: boolean;
+      personal?: PersonalData;
+      today: string;
+    }
   /** A memory card made, by a worker of its own. */
   | { type: "card"; card: NewMemoryCard }
   /** A memory card's file changed, by a worker of its own: answered as a card made is. */

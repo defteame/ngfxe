@@ -771,7 +771,8 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
           else after(50, look);
         };
         if (hold) look();
-        else if (files.length > 1) after(40, ok);
+        // a phone's drives have hundreds: no more than two seconds in all
+        else if (files.length > 1 && out.length % Math.ceil(files.length / 50) === 0) after(40, ok);
         else ok();
       });
       if (cancelled.has(key)) return null;
@@ -854,6 +855,9 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
           (f) => what.groups.includes(f.group) && (what.prebuilt || !f.marks.includes("prebuilt")),
         ),
         ...(what.groups.includes("messages") ? MULTIMEDIA.flatMap((m) => filesIn(m.id)) : []),
+        ...(what.drives === true ? (drives?.all() ?? []) : []).filter(
+          (f) => what.prebuilt || !f.marks.includes("prebuilt"),
+        ),
       ];
       return save(key, files, `${host.phone(key)?.name ?? "Phone"} ${today()}.zip`, false);
     },

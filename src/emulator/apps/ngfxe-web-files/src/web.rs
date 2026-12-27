@@ -7,7 +7,7 @@ use js_sys::{Array, Object, Reflect, Uint8Array};
 use ngfxe_app_files::card::{
     Given, Image, Picked, add_files, add_folder, delete_files, delete_folders, new_card_of, too_much,
 };
-use ngfxe_app_files::{About, Batch, Head, MadeFrom, Next, PhoneTime, Reader, ZipOut};
+use ngfxe_app_files::{About, Batch, Chosen, Head, MadeFrom, Next, PhoneTime, Reader, ZipOut};
 use ngfxe_app_proto::protocol::{FileGroup, FilesSource, FilesState, PersonalData};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
@@ -325,7 +325,8 @@ impl PhoneFiles {
     }
 
     /// Begins an export of the kinds `groups` (their names on the wire), with the files that came with the phone where
-    /// `prebuilt` and the phone's `personal` data (the protocol's `PersonalData` as JSON), on the person's day `today`.
+    /// `prebuilt`, its drives whole where `drives`, and the phone's `personal` data (the protocol's `PersonalData` as JSON),
+    /// on the person's day `today`.
     ///
     /// # Errors
     /// A kind that is none, or personal data that is not what the protocol says.
@@ -333,23 +334,23 @@ impl PhoneFiles {
         &mut self,
         groups: Vec<String>,
         prebuilt: bool,
+        drives: bool,
         personal: Option<String>,
         today: &str,
     ) -> Result<(), JsError> {
-        let personal = personal_of(personal)?;
+        let personal = personal_of(personal)?.map(Box::new);
         self.about.today = today.to_owned();
         let groups = groups
             .iter()
             .map(|g| named::<FileGroup>(g))
             .collect::<Result<Vec<_>, _>>()?;
-        let b = Batch::export(
-            &self.reader,
-            self.reader.key(),
-            &groups,
+        let chosen = Chosen {
+            groups,
             prebuilt,
-            personal.as_ref(),
-            &self.about,
-        );
+            drives,
+            personal,
+        };
+        let b = Batch::export(&self.reader, self.reader.key(), &chosen, &self.about);
         self.batch = Some((b, ZipOut::new()));
         Ok(())
     }

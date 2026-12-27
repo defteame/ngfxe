@@ -4,8 +4,11 @@
 
 mod support;
 
+use std::collections::BTreeSet;
+
+use ngfxe_app_files::card::{Given, SECTORS_32_MB, new_card};
 use ngfxe_app_files::reader::{Head, MadeFrom, QUIET_US, Reader};
-use ngfxe_app_files::{About, Batch, Next};
+use ngfxe_app_files::{About, Batch, Chosen, Next, PhoneTime};
 use ngfxe_app_proto::protocol::{FileGroup, FilesState, PersonalData};
 use ngfxe_media::personal::{Calendar, Call, CallList, Contact, NoSim, Note, Number, Personal, TextMessage};
 use support::{File, block_of_page, die, file, gif, jar, jpeg, mms};
@@ -41,6 +44,17 @@ fn read(files: &[File]) -> Reader {
         die(files),
     );
     r
+}
+
+/// An export of the kinds `groups` of `r`, and of its drives where it has any.
+fn export(r: &Reader, groups: &[FileGroup], prebuilt: bool, personal: Option<&PersonalData>) -> Batch {
+    let chosen = Chosen {
+        groups: groups.to_vec(),
+        prebuilt,
+        drives: true,
+        personal: personal.cloned().map(Box::new),
+    };
+    Batch::export(r, "k", &chosen, &about())
 }
 
 /// The ids of the files `names`, in that order.
@@ -142,7 +156,7 @@ fn a_message_goes_into_a_folder_of_its_own_by_its_day() {
     let (got, _) = take(&mut b, &r);
     assert_eq!(got, [("sun.gif".to_owned(), gif())]);
     // an export has them all, and its README says whose names it holds; without them it says how many there are
-    let mut b = Batch::export(&r, "k", &ALL, true, None, &about());
+    let mut b = export(&r, &ALL, true, None);
     let (got, _) = take(&mut b, &r);
     assert_eq!(got[1].0, "Messages/Multimedia/2026-09-21 1/sun.gif");
     let readme = String::from_utf8_lossy(&got.last().expect("a README").1).into_owned();
@@ -155,7 +169,7 @@ fn a_message_goes_into_a_folder_of_its_own_by_its_day() {
         "{readme}"
     );
     assert!(!readme.contains("+1555"), "{readme}");
-    let mut b = Batch::export(&r, "k", &[FileGroup::Photos], true, None, &about());
+    let mut b = export(&r, &[FileGroup::Photos], true, None);
     let (got, _) = take(&mut b, &r);
     let readme = String::from_utf8_lossy(&got[0].1).into_owned();
     assert!(readme.contains("  Multimedia messages: 2, not chosen."), "{readme}");
@@ -190,7 +204,7 @@ fn an_export_keeps_the_phones_folders_and_says_what_is_not_in_it() {
         file("java/games/sn_en_de", "sn.jad", 0x10005, jad),
         file("PBookImg", "face.jpg", 0x20001, &jpeg(2)),
     ]);
-    let mut b = Batch::export(&r, "k", &ALL, true, None, &about());
+    let mut b = export(&r, &ALL, true, None);
     assert_eq!(b.name, "6220 export 2026-12-07");
     let (got, end) = take(&mut b, &r);
     assert_eq!(end, "done");
@@ -223,14 +237,7 @@ fn an_export_keeps_the_phones_folders_and_says_what_is_not_in_it() {
         MadeFrom::Factory,
     )
     .expect("the image's files");
-    let mut b = Batch::export(
-        &r,
-        "k",
-        &[FileGroup::Photos, FileGroup::Pictures],
-        false,
-        None,
-        &about(),
-    );
+    let mut b = export(&r, &[FileGroup::Photos, FileGroup::Pictures], false, None);
     let (got, _) = take(&mut b, &r);
     assert_eq!(
         paths(&got),
@@ -348,7 +355,7 @@ fn an_export_holds_the_personal_data_the_page_read() {
         lost: 2,
     };
     let r = read(&[file("Gallery/Images", "Image001.jpg", 0x20001, &jpeg(1))]);
-    let mut b = Batch::export(&r, "k", &ALL, false, Some(&data), &about());
+    let mut b = export(&r, &ALL, false, Some(&data));
     assert_eq!(b.of(), 5);
     let (got, end) = take(&mut b, &r);
     assert_eq!(end, "done");
@@ -388,7 +395,7 @@ fn an_export_holds_the_personal_data_the_page_read() {
     ] {
         let texts = with.found.messages.as_mut().expect("read");
         texts.extend(message.then(TextMessage::default));
-        let (got, _) = take(&mut Batch::export(&r, "k", &[], true, Some(&with), &about()), &r);
+        let (got, _) = take(&mut export(&r, &[], true, Some(&with)), &r);
         let readme = String::from_utf8(got.last().expect("the README").1.clone()).expect("text");
         let line = format!("  Messages/Conversations.html - {words}\r\n");
         assert!(
@@ -408,7 +415,7 @@ fn an_export_holds_the_personal_data_the_page_read() {
             no_sim: Some(why),
             ..data.clone()
         };
-        let (got, _) = take(&mut Batch::export(&r, "k", &[], false, Some(&short), &about()), &r);
+        let (got, _) = take(&mut export(&r, &[], false, Some(&short)), &r);
         let readme = String::from_utf8(got.last().expect("the README").1.clone()).expect("text");
         assert!(
             readme.contains(&format!("  What the SIM card keeps: {words}.\r\n")),
@@ -417,7 +424,7 @@ fn an_export_holds_the_personal_data_the_page_read() {
     }
 
     // one that could not be written is said, and not counted
-    let mut b = Batch::export(&r, "k", &[], false, Some(&data), &about());
+    let mut b = export(&r, &[], false, Some(&data));
     let Next::Made(f) = b.next(&r) else {
         panic!("the contacts")
     };
@@ -444,7 +451,7 @@ fn a_phone_without_files_is_exported_by_its_lists() {
     r.dropped(FilesState::Ready);
     let (got, end) = take(&mut Batch::save(&r, "k", &[], Some(&data), &about()), &r);
     assert_eq!((paths(&got), end), (vec!["Contacts.vcf", "Contacts.csv"], "done"));
-    let (got, end) = take(&mut Batch::export(&r, "k", &ALL, true, Some(&data), &about()), &r);
+    let (got, end) = take(&mut export(&r, &ALL, true, Some(&data)), &r);
     assert_eq!(
         (paths(&got), end),
         (vec!["Contacts.vcf", "Contacts.csv", "README.txt"], "done")
@@ -454,9 +461,7 @@ fn a_phone_without_files_is_exported_by_its_lists() {
 /// Of a phone whose own memory can't be read an export has its card's files, and the README says why it has no others.
 #[test]
 fn an_export_of_the_card_s_files_alone_says_why() {
-    use ngfxe_app_files::card::{Given, SECTORS_32_MB, new_card};
-
-    let now = ngfxe_app_files::PhoneTime::new(2004, [6, 1, 12, 0, 0]).unwrap();
+    let now = PhoneTime::new(2004, [6, 1, 12, 0, 0]).unwrap();
     let picture = Given {
         path: "Images/a.gif".to_owned(),
         data: Some(gif()),
@@ -473,7 +478,7 @@ fn an_export_of_the_card_s_files_alone_says_why() {
         let mut r = Reader::new("k");
         r.card(Some(&card), 0);
         r.failed(why);
-        let (got, end) = take(&mut Batch::export(&r, "k", &ALL, true, None, &about()), &r);
+        let (got, end) = take(&mut export(&r, &ALL, true, None), &r);
         assert_eq!(
             (paths(&got), end),
             (vec!["Memory card/Images/a.gif", "README.txt"], "done")
@@ -498,7 +503,7 @@ fn a_jar_from_outside_the_apps_is_not_one_a_computer_runs() {
         file("Gallery/Received files", "a.jar", 0x0010_0001, &jar),
         file("java/games/a", "a.jar", 0x0010_0001, &jar),
     ]);
-    let mut b = Batch::export(&r, "k", &ALL, true, None, &about());
+    let mut b = export(&r, &ALL, true, None);
     let (got, _) = take(&mut b, &r);
     assert_eq!(
         paths(&got)[..2],
@@ -565,7 +570,7 @@ fn an_export_s_app_folders_are_the_apps_names() {
         file("java/games/bk_old", "bk.jar", 0x0010_0001, &jar("MIDlet-Name: back\n")),
         file("java/games/none", "none.jar", 0x0010_0001, b"PK\x03\x04 cut"),
     ]);
-    let mut b = Batch::export(&r, "k", &[FileGroup::Apps], true, None, &about());
+    let mut b = export(&r, &[FileGroup::Apps], true, None);
     let (got, _) = take(&mut b, &r);
     let mut at = paths(&got);
     at.sort_unstable();
@@ -602,4 +607,71 @@ fn an_export_s_app_folders_are_the_apps_names() {
         at.sort_unstable();
         assert_eq!(at, want);
     }
+}
+
+/// A phone without drives: an export of every kind has each file *All files* shows, the memory card's under its name, and
+/// beside them the multimedia messages alone.
+#[test]
+fn an_export_has_every_file_of_a_phone_without_drives() {
+    let mut r = read(&[
+        file("Gallery/Images", "Image001.jpg", 0x20001, &jpeg(1)),
+        file("Gallery/Tones", "Mine.amr", 0x40006, &support::amr()),
+        file(
+            "java/games/sn_en_de",
+            "sn.jar",
+            0x10005,
+            &jar("MIDlet-Name: Snake EX\r\n"),
+        ),
+        file("PBookImg", "face.jpg", 0x20001, &jpeg(2)),
+        file("Messages/INBOX", "19", 1, &mms("At the lake", 1_790_000_000)),
+    ]);
+    let now = PhoneTime::new(2004, [6, 1, 12, 0, 0]).expect("a time");
+    let paths = [
+        "Music/Song.mp3",
+        "Images/Trip/a.gif",
+        "b.gif",
+        "Notes.txt",
+        "Other/Thing.xyz",
+    ];
+    let given: Vec<Given> = (paths.iter())
+        .map(|p| Given {
+            path: (*p).to_owned(),
+            data: Some(gif()),
+            time: None,
+        })
+        .collect();
+    r.card(
+        Some(&new_card(SECTORS_32_MB, now, &given).expect("a card").to_file()),
+        0,
+    );
+    let v = r.view();
+    assert!(v.drives.is_empty());
+    let shown: BTreeSet<String> = v.files.iter().map(|f| f.view.id.clone()).collect();
+    assert_eq!(
+        v.files.iter().filter(|f| f.folder[0] == "Memory card").count(),
+        paths.len()
+    );
+    let parts: BTreeSet<String> = (r.messages().iter())
+        .flat_map(|m| [&m.facts].into_iter().chain(&m.parts))
+        .map(|p| p.id.clone())
+        .collect();
+    let mut b = export(&r, &ALL, true, None);
+    let (mut got, mut on_card) = (BTreeSet::new(), 0);
+    loop {
+        match b.next(&r) {
+            Next::File(i, _) => {
+                on_card += usize::from(i.path.starts_with("Memory card/"));
+                assert!(got.insert(i.id), "once");
+            }
+            Next::Made(f) => {
+                let readme = String::from_utf8(f.bytes).expect("text");
+                assert!(!readme.contains("File system"), "{readme}");
+            }
+            Next::Waiting => panic!("nothing is being written"),
+            Next::Done => break,
+        }
+    }
+    assert_eq!(on_card, paths.len());
+    assert!(!parts.is_empty() && got.is_superset(&parts));
+    assert_eq!(&got - &parts, shown);
 }

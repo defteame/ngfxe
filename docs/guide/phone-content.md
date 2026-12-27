@@ -204,7 +204,7 @@ asked first.
 *Phone memory (C:)*, *Memory card (E:)* and *Built-in files (Z:)*, its ROM, which counts as pre-built content. Each can
 be saved, and a folder or a drive as a whole with its folders. D: is the phone's working memory and is not listed.
 Programs on Z: are saved as they are in the ROM. Some system files hold saved passwords, so do not pass them on. The
-kinds and *Export all content…* have your own files and leave out the system's.
+kinds have your own files and leave out the system's. *Export all content…* has the drives too, as *File system*.
 
 The contacts and the messages, the phone's own and those on its SIM card, the calendar with the to-do list and the notes,
 and the lists of missed, received and dialled calls are shown whether it runs or not. The messages are those that came,
@@ -216,7 +216,8 @@ birthday and a label you gave a number are left out.
 To export:
 
 1. Choose *Export all content…*, at the top of *Phone content* or in the phone's menu on Home.
-2. Untick what you do not want. *Include pre-built content* is on at first, whatever the lists show.
+2. Untick what you do not want. *Include pre-built content* is on at first, whatever the lists show. Without it Z: is
+   left out.
 3. Choose *Export* (*Export…* in the desktop app). A running phone's contacts, messages, calendar and calls are read
    first; the 7610's and the 6600's come with their files.
 
@@ -232,6 +233,7 @@ A browser downloads one zip. The desktop app makes a new folder where you say, o
 | `Calendar.ics`, `Notes/` | the calendar and the to-do list, and each note as a text |
 | `Messages/` | the text messages and the templates as a page and a table, and each multimedia message in a folder of its own |
 | `Calls/Calls.csv` | the calls |
+| `File system/` | the 7610's and the 6600's drives with every file, the system's too, in `C/`, `E/` and `Z/` |
 | `README.txt` | what is here, and what is not |
 
 Notes:
@@ -239,7 +241,10 @@ Notes:
 - An export holds other people's names and numbers. Think before you pass it on.
 - An export of the 8310 has only its contacts, text messages, calendar, to-do list and calls, and one of the 1600, the
   2300 or the 1100 only the phone's own contacts.
-- Settings and profiles, voice tags, the wallet, bookmarks and composed tunes are not in an export.
+- With *File system* your own files are in an export twice: by their kinds, and in their places on the drives. System
+  files may hold saved passwords. Untick it before you pass an export on.
+- Settings and profiles, voice tags, the wallet, bookmarks and composed tunes are only in `File system/`, in the
+  phone's own formats. An export of another phone does not have them.
 
 *Export all content…* is not *Export phone instance…*, which saves the whole phone for ngfxe to take back
 ([keeping your phones](running-ngfxe.md#keeping-your-phones)). Before you give that zip to someone else, tick
@@ -255,7 +260,7 @@ instance's zip or a memory card's file or image. It has the files and the multim
 ```sh
 ngfxe files list SOURCE                                  # --json for one object a line
 ngfxe files save SOURCE Image001.jpg "Gallery/Tones" --out photos
-ngfxe files export SOURCE --out exports --zip            # --kinds photos,sounds for some
+ngfxe files export SOURCE --out exports --zip            # --kinds photos,sounds for some, file-system for the drives
 ```
 
 `ngfxe card new CARD.mmc FILES…` makes a memory card with files and folders on it, and `ngfxe card image CARD.mmc CARD.img` writes

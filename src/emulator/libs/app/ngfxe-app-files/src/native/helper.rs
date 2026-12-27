@@ -113,9 +113,7 @@ impl<W: Write> Helper<W> {
         let key = self.reader.key().to_owned();
         match what {
             What::Files(ids, personal) => Batch::save(&self.reader, &key, ids, personal.as_deref(), &self.about),
-            What::Everything(groups, prebuilt, personal) => {
-                Batch::export(&self.reader, &key, groups, *prebuilt, personal.as_deref(), &self.about)
-            }
+            What::Everything(chosen) => Batch::export(&self.reader, &key, chosen, &self.about),
         }
     }
 

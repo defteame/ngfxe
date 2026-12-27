@@ -6,7 +6,7 @@
 //! refused characters, never an ending but its kind's or one that names data, short enough for every file system, the same
 //! when saved again, and in a batch never the same path twice.
 
-use ngfxe_app_files::{Batch, Head, Next, Reader, ZipOut};
+use ngfxe_app_files::{Batch, Chosen, Head, Next, Reader, ZipOut};
 use ngfxe_app_proto::protocol::{FileGroup, FilesState};
 use ngfxe_fw_media::{DriveNode, MAX_DEPTH, MAX_ENTRIES, Mark, Media, PrebuiltSet, Rom};
 use ngfxe_media::kind::extension_of;
@@ -519,13 +519,19 @@ fn exported(r: &Reader) {
     for i in view.apps.iter().filter_map(|a| a.icon.as_ref()) {
         assert!(r.bytes(&i.id, None).is_ok_and(|(b, _)| b.len() as u64 == i.size));
     }
-    let mut b = Batch::export(r, "", &GROUPS, true, None, &ngfxe_app_files::About::default());
+    let chosen = Chosen {
+        groups: GROUPS.to_vec(),
+        prebuilt: true,
+        drives: true,
+        personal: None,
+    };
+    let mut b = Batch::export(r, "", &chosen, &ngfxe_app_files::About::default());
     safe(&b.name);
     let (mut zip, mut out, mut files) = (ZipOut::new(), Vec::new(), 0);
     loop {
         let (path, bytes, time) = match b.next(r) {
             Next::File(i, d) => {
-                assert!(r.row(&i.id).is_some_and(|row| row.settled), "taken before it is whole");
+                assert!(r.held(&i.id).is_some_and(|h| h.settled), "taken before it is whole");
                 (i.path, d.to_vec(), i.time)
             }
             Next::Made(m) => (m.path, m.bytes, None),

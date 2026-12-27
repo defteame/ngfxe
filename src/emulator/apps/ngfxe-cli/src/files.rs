@@ -18,7 +18,7 @@ use ngfxe_app_files::card::{Image, told};
 use ngfxe_app_files::native::disk::{self, Meanwhile, To};
 use ngfxe_app_files::native::{listed, read_flash};
 use ngfxe_app_files::reader::{CARD_MAX, MadeFrom, NAND, Row, time_text};
-use ngfxe_app_files::{About, Batch, Head, Reader};
+use ngfxe_app_files::{About, Batch, Chosen, Head, Reader};
 use ngfxe_app_model::folder::{CARD_FILE, MEDIA_DIR, NOR_FILE, PREBUILT_FILE, PhoneRecord, RECORD_FILE};
 use ngfxe_app_proto::protocol::{FileGroup, FilesSaved};
 use ngfxe_app_shell::image::{PhoneImage, firmware_words, identify_bytes, model_words};
@@ -99,10 +99,12 @@ pub(crate) enum Kind {
     Messages,
     /// Everything else
     Other,
+    /// The drives whole, the system's files too, where the phone has them (an export's)
+    FileSystem,
 }
 
 impl Kind {
-    const ALL: [Kind; 8] = [
+    const ALL: [Kind; 9] = [
         Kind::Photos,
         Kind::Pictures,
         Kind::Sounds,
@@ -111,10 +113,12 @@ impl Kind {
         Kind::Themes,
         Kind::Messages,
         Kind::Other,
+        Kind::FileSystem,
     ];
 
-    const fn group(self) -> FileGroup {
-        match self {
+    /// The kind of a person's files it is; `None` of the drives.
+    const fn group(self) -> Option<FileGroup> {
+        Some(match self {
             Kind::Photos => FileGroup::Photos,
             Kind::Pictures => FileGroup::Pictures,
             Kind::Sounds => FileGroup::Sounds,
@@ -123,7 +127,8 @@ impl Kind {
             Kind::Themes => FileGroup::Themes,
             Kind::Messages => FileGroup::Messages,
             Kind::Other => FileGroup::Other,
-        }
+            Kind::FileSystem => return None,
+        })
     }
 }
 
@@ -485,8 +490,13 @@ pub(crate) fn main(cmd: &Cmd, con: &mut Console) -> u8 {
             kinds,
         } => {
             let kinds = if kinds.is_empty() { &Kind::ALL[..] } else { kinds };
-            let groups: Vec<FileGroup> = kinds.iter().map(|k| k.group()).collect();
-            let b = Batch::export(&p.reader, "", &groups, !source.no_prebuilt, None, &p.about);
+            let chosen = Chosen {
+                groups: kinds.iter().filter_map(|k| k.group()).collect(),
+                prebuilt: !source.no_prebuilt,
+                drives: kinds.contains(&Kind::FileSystem),
+                personal: None,
+            };
+            let b = Batch::export(&p.reader, "", &chosen, &p.about);
             if let Err(e) = std::fs::create_dir_all(out) {
                 return refused(con, &format!("{}: {e}", out.display()));
             }

@@ -10,7 +10,9 @@ use ngfxe_app_files::reader::MadeFrom;
 use ngfxe_app_shell::zip::Zip;
 use ngfxe_cli::exit;
 use ngfxe_testkit::scratch::TempDir;
+use ngfxe_testkit::synth::lffs::Drive;
 use ngfxe_testkit::synth::phone::{FileSpec, PhoneSpec, phone};
+use ngfxe_testkit::synth::wd2;
 use serde_json::Value;
 
 mod support;
@@ -208,6 +210,41 @@ fn everything_is_exported_with_a_readme_as_a_folder_or_a_zip() {
         "{said}"
     );
     assert_eq!(names(&out).len(), 2);
+}
+
+/// A phone with drives: an export has them whole where no kinds are named, and by their own name among those that are.
+#[test]
+fn an_export_has_the_drives_of_a_phone_that_has_them() {
+    let scratch = TempDir::new("cli-files-drives").expect("a scratch directory");
+    let d = scratch.path();
+    let mut c = Drive::new(8);
+    c.file_at("Nokia/Images/Photo.gif", &gif(1));
+    c.file_at("System/Data/Contacts.cdb", b"the phone's own");
+    c.list();
+    let rom: [(&str, &[u8]); 1] = [("System/Libs/Tool.dll", b"a program")];
+    let image = d.join("phone.nor");
+    std::fs::write(&image, wd2::phone(&wd2::core(7), &rom, &c.bytes)).expect("an image");
+    let export = |to: &str, kinds: &[&str]| {
+        let out = d.join(to);
+        let (image, out_dir) = (s(&image), s(&out));
+        let args = ["files", "export", image.as_str(), "--out", out_dir.as_str()];
+        let (code, _, err) = ngfxe(&[&args[..], kinds].concat());
+        assert_eq!(code, exit::OK, "{err}");
+        let made = out.join(&names(&out)[0]);
+        let readme = std::fs::read_to_string(made.join("README.txt")).expect("the README");
+        (names(&made), made, readme)
+    };
+    let (tops, made, _) = export("all", &[]);
+    assert_eq!(tops, ["File system", "Phone memory", "README.txt"]);
+    let system = made.join("File system");
+    assert_eq!(names(&system), ["C", "Z"]);
+    let own = std::fs::read(system.join("C/System/Data/Contacts.cdb")).expect("the phone's own file");
+    assert_eq!(own, b"the phone's own");
+    let (tops, _, _) = export("drives", &["--kinds", "file-system"]);
+    assert_eq!(tops, ["File system", "README.txt"]);
+    let (tops, _, readme) = export("some", &["--kinds", "pictures"]);
+    assert_eq!(tops, ["Phone memory", "README.txt"]);
+    assert!(readme.contains("  File system: 3 files, not chosen."), "{readme}");
 }
 
 #[test]

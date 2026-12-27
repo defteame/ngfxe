@@ -875,6 +875,16 @@ impl Reader {
         self.drives().find_map(|d| d.file(id))
     }
 
+    /// Every file of the drives with its id in its drive's list, drive by drive, and whether it came with the phone: all of
+    /// the ROM's did.
+    pub fn on_drives(&self) -> impl Iterator<Item = (&str, &OnDrive, bool)> {
+        self.drives().flat_map(Drive::files).map(move |(id, f)| {
+            let listed = || self.row(drives::listed(id).unwrap_or(id));
+            let came = f.drive() == DriveName::BuiltIn || listed().is_some_and(|r| r.prebuilt);
+            (id, f, came)
+        })
+    }
+
     /// The drives as they are listed.
     fn drives(&self) -> impl Iterator<Item = &Drive> {
         let ready = self.state == FilesState::Ready;

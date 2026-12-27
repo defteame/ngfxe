@@ -41,6 +41,20 @@ impl About {
     }
 }
 
+/// What *Export all content…* takes.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "native", derive(serde::Serialize, serde::Deserialize))]
+pub struct Chosen {
+    /// The kinds.
+    pub groups: Vec<FileGroup>,
+    /// The files that came with the phone too.
+    pub prebuilt: bool,
+    /// The phone's drives whole, where it has them: the system's files too.
+    pub drives: bool,
+    /// The phone's personal data, where the page has read it.
+    pub personal: Option<Box<PersonalData>>,
+}
+
 /// A file to write.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
@@ -118,6 +132,8 @@ struct Readme {
     unchosen: Vec<(FileGroup, u32)>,
     /// The multimedia messages left out by the person.
     messages: usize,
+    /// The files of the phone's drives left out by the person.
+    drives: u32,
     /// The files that came with the phone left out by the person.
     prebuilt: u32,
     /// The personal data's files, each with what it holds.
@@ -261,6 +277,8 @@ const OTHER: &str = "Other files";
 const MESSAGES: &str = "Messages";
 /// Where in it a multimedia message's own folder is.
 const MULTIMEDIA: &str = "Messages/Multimedia/";
+/// The top folder of an export the phone's drives go into, each in a folder by its letter.
+const FILE_SYSTEM: &str = "File system";
 
 /// The kind a part of a message is named by: never one a computer runs.
 const fn saved_as(kind: Kind) -> Kind {
@@ -290,18 +308,8 @@ impl Batch {
         for id in ids {
             if let Some(f) = reader.on_drive(id) {
                 groups.push(FileGroup::Other);
-                let folders = f.folder().get(shared..).unwrap_or_default().iter();
-                let path = folders
-                    .map(|f| folder_name(f))
-                    .chain([f.saved_as()])
-                    .collect::<Vec<_>>();
-                b.left.push_back(Item {
-                    id: id.clone(),
-                    path: taken.free(&path.join("/")),
-                    kind: f.kind(),
-                    time: f.time,
-                    name: f.shown(),
-                });
+                b.left
+                    .push_back(on_drive(id, f, taken.free(&f.path(shared)), f.shown()));
                 continue;
             }
             if let Some(m) = reader.messages().iter().find(|m| m.row.id == *id) {
@@ -360,17 +368,17 @@ impl Batch {
         b
     }
 
-    /// Everything of `groups` in `reader`, with the files that came with the phone where `prebuilt`, the phone's personal
-    /// data where the page has read it, and a README.
+    /// Everything `chosen` in `reader`, and a README. With the drives a person's own files are there twice, by their kinds
+    /// and in their places on the drives.
     #[must_use]
-    pub fn export(
-        reader: &Reader,
-        key: &str,
-        groups: &[FileGroup],
-        prebuilt: bool,
-        personal: Option<&PersonalData>,
-        about: &About,
-    ) -> Batch {
+    pub fn export(reader: &Reader, key: &str, chosen: &Chosen, about: &About) -> Batch {
+        let Chosen {
+            groups,
+            prebuilt,
+            drives,
+            personal,
+        } = chosen;
+        let prebuilt = *prebuilt;
         let mut taken = Taken::default();
         // the README's own name is the batch's
         let _ = taken.free(README);
@@ -428,6 +436,18 @@ impl Batch {
         } else {
             readme.messages = reader.messages().len();
         }
+        for (id, f, came) in reader.on_drives() {
+            if !drives {
+                readme.drives += 1;
+            } else if came && !prebuilt {
+                // one of a kind that was chosen is counted there
+                let listed = drives::listed(id).and_then(|id| reader.row(id));
+                readme.prebuilt += u32::from(listed.is_none_or(|r| !groups.contains(&r.group)));
+            } else {
+                let path = taken.free(&format!("{FILE_SYSTEM}/{}", f.path(0)));
+                b.left.push_back(on_drive(id, f, path, f.whole()));
+            }
+        }
         b.of = u32::try_from(b.left.len() + b.made.len()).unwrap_or(u32::MAX);
         b.readme = Some(readme);
         b
@@ -463,13 +483,14 @@ impl Batch {
             self.bytes += m.bytes.len() as u64;
             return Next::Made(m);
         }
-        // files waited for that have settled meanwhile
-        let waiting = std::mem::take(&mut self.waiting);
-        for i in waiting {
-            if reader.held(&i.id).is_some_and(|r| !r.settled) {
-                self.waiting.push(i);
-            } else {
-                self.left.push_back(i);
+        // files waited for that have settled meanwhile, once the others are written: there may be thousands of both
+        if self.left.is_empty() {
+            for i in std::mem::take(&mut self.waiting) {
+                if reader.held(&i.id).is_some_and(|r| !r.settled) {
+                    self.waiting.push(i);
+                } else {
+                    self.left.push_back(i);
+                }
             }
         }
         while let Some(i) = self.left.pop_front() {
@@ -571,9 +592,13 @@ impl Batch {
         } else {
             line(&mut t, &format!("Its files, taken {}.", a.today));
         }
-        if !r.records.is_empty() || self.tops.contains_key(MESSAGES) {
+        let system = self.tops.contains_key(FILE_SYSTEM);
+        if system || !r.records.is_empty() || self.tops.contains_key(MESSAGES) {
             line(&mut t, "");
             line(&mut t, "This holds other people's names and numbers.");
+        }
+        if system {
+            line(&mut t, "System files may hold saved passwords.");
         }
         line(&mut t, "");
         line(&mut t, "What is here");
@@ -590,6 +615,7 @@ impl Batch {
                 MESSAGES => "the phone's multimedia messages, each in its own folder",
                 PHONE_MEMORY => "the files in the phone's own memory, in the phone's folders",
                 CARD => "the files on the memory card, in the card's folders",
+                FILE_SYSTEM => "every file of the phone's drives, the system's too, by each drive's letter",
                 _ => "the phone's Gallery, in the phone's own folders",
             };
             line(&mut t, &format!("  {top}/ - {what}: {}, {}", files(*n), size(*bytes)));
@@ -605,15 +631,21 @@ impl Batch {
         for a in &r.absent {
             line(&mut t, &format!("  {a}"));
         }
-        line(
-            &mut t,
-            "  The phone's settings and profiles, voice tags, wallet, bookmarks and composed tunes: ngfxe reads none.",
-        );
+        let settings = "The phone's settings and profiles, voice tags, wallet, bookmarks and composed tunes";
+        let why = if system {
+            "only in File system, in the phone's own formats"
+        } else {
+            "ngfxe reads none"
+        };
+        line(&mut t, &format!("  {settings}: {why}."));
         for (g, n) in &r.unchosen {
             line(&mut t, &format!("  {}: {}, not chosen.", capital(words(*g)), files(*n)));
         }
         if r.messages > 0 {
             line(&mut t, &format!("  Multimedia messages: {}, not chosen.", r.messages));
+        }
+        if r.drives > 0 {
+            line(&mut t, &format!("  {FILE_SYSTEM}: {}, not chosen.", files(r.drives)));
         }
         if r.prebuilt > 0 {
             line(
@@ -692,6 +724,17 @@ fn piece(m: &Message, p: &Piece, path: String) -> Item {
         kind: p.kind.kind,
         time: m.row.entry.time,
         name: p.name.clone(),
+    }
+}
+
+/// The file `f` of a drive's list, which goes to `path` and is called `name` where it is left out.
+fn on_drive(id: &str, f: &OnDrive, path: String, name: String) -> Item {
+    Item {
+        id: id.to_owned(),
+        path,
+        kind: f.kind(),
+        time: f.time,
+        name,
     }
 }
 

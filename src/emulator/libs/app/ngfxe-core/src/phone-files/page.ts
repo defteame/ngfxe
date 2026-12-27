@@ -160,8 +160,8 @@ export class PageFiles implements PhoneFilesHost {
       this.link.emit("files_saved", { type: "files_saved", ...saved });
       return saved;
     }
-    const { groups, prebuilt, personal } = what;
-    const of = { groups, prebuilt, ...(personal === undefined ? {} : { personal }) };
+    const { groups, prebuilt, drives = false, personal } = what;
+    const of = { groups, prebuilt, drives, ...(personal === undefined ? {} : { personal }) };
     return this.ask<FilesSaved>(o, (id) => ({ type: "export", id, ...of, today: today() }), true);
   }
 

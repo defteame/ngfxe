@@ -234,6 +234,108 @@ describe("Phone content of a phone whose files go on its memory card", () => {
   });
 });
 
+describe("The file system of such a phone in an export", () => {
+  const SYSTEM = /^File system/;
+  const exporting = async (mock: MockOptions = {}, change?: (core: Core) => void) => {
+    const { h, user } = await section(mock, change);
+    act(() => {
+      h.store.getState().showExport("");
+    });
+    const box = await screen.findByRole("dialog", { name: "Export all content" });
+    const dialog = within(box);
+    const row = await dialog.findByRole("checkbox", { name: SYSTEM });
+    /** What the foot says it comes to; null where it says nothing. */
+    const sum = () => dialog.queryByText(/^\d+ files · /)?.textContent ?? null;
+    /** The row whole, with how much there is at its end. */
+    const words = () => row.closest('[data-slot="check-row"]')?.textContent;
+    return { h, user, box, dialog, row, sum, words };
+  };
+
+  it.each([
+    ["with what came with the phone", true, "File system (C:, E: and Z:)"],
+    ["without it", false, "File system (C: and E:)"],
+  ])(
+    "is the last row, ticked, and counts what is written, %s",
+    async (_, prebuilt, name) => {
+      const { h, user, box, dialog, row, sum } = await exporting();
+      expect(
+        within(dialog.getByRole("group", { name: "What to export" }))
+          .getAllByRole("checkbox")
+          .at(-1),
+      ).toBe(row);
+      if (!prebuilt) await user.click(dialog.getByRole("switch", { name: "Include pre-built content" }));
+      expect(row).toBeChecked();
+      expect(row).toHaveAccessibleName(expect.stringContaining(name) as string);
+      // the lists and the messages are written as files of other numbers
+      for (const other of ["list contacts", "list messages", "list calendar", "list calls", "messages"]) {
+        const box1 = box.querySelector(`[data-export-kind="${other}"]`);
+        if (box1 !== null) await user.click(box1);
+      }
+      await waitFor(() => {
+        expect(sum()).not.toBeNull();
+      });
+      const said = sum();
+      const out = vi.spyOn(h.core, "exportFiles");
+      await user.click(dialog.getByRole("button", { name: "Export" }));
+      expect(out.mock.calls[0]?.[1]).toMatchObject({ prebuilt, drives: true });
+      expect(await dialog.findByText(`Exported ${String(said)}`, {}, { timeout: 20_000 })).toBeInTheDocument();
+    },
+    30_000,
+  );
+
+  it("is said to hold what no other row has, and left out once it is unticked", async () => {
+    const { h, user, dialog, row, sum } = await exporting();
+    const only =
+      /names and numbers\. System files may hold saved passwords\. Settings and .* are only in the file system/;
+    expect(dialog.getByText(only)).toBeInTheDocument();
+    const all = sum();
+    await user.click(row);
+    expect(dialog.queryByText(/passwords/)).toBeNull();
+    expect(dialog.getByText(/Settings and profiles.* are not included\.$/)).toBeInTheDocument();
+    expect(sum()).not.toBe(all);
+    const out = vi.spyOn(h.core, "exportFiles").mockReturnValue(new Promise(() => undefined));
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    expect(out.mock.calls[0]?.[1]).not.toHaveProperty("drives");
+  });
+
+  it("has the letters of the drives there are", async () => {
+    const { row } = await exporting({ card: "none" });
+    expect(row).toHaveAccessibleName(expect.stringContaining("File system (C: and Z:)") as string);
+  });
+
+  it("is given no number until the drives' lists say what came with the phone", async () => {
+    let give: (() => void) | undefined;
+    const held = new Promise<void>((ok) => {
+      give = ok;
+    });
+    const { user, dialog, sum, words } = await exporting({}, (core) => {
+      const read = core.fileBytes;
+      if (read)
+        core.fileBytes = async (key, id) => {
+          if (id.startsWith("drive-")) await held;
+          return read(key, id);
+        };
+    });
+    expect(words()).toMatch(/^File system \(C:, E: and Z:\)\d+ · [\d.]+ MB$/);
+    await user.click(dialog.getByRole("switch", { name: "Include pre-built content" }));
+    expect(words()).toBe("File system (C: and E:)");
+    expect(sum()).toBeNull();
+    give?.();
+    await waitFor(() => {
+      expect(words()).toMatch(/^File system \(C: and E:\)\d+ · /);
+    });
+    expect(sum()).not.toBeNull();
+  });
+
+  it("is what is left beside the card where the phone's own memory can't be read", async () => {
+    const { dialog, row } = await exporting({ phoneFiles: "unread" });
+    expect(row).toHaveAccessibleName(expect.stringContaining("File system (E: and Z:)") as string);
+    expect(dialog.getByRole("alert")).toHaveTextContent(
+      "Of the phone's files, only the built-in ones and those on its memory card can be exported. This phone's memory can't be read.",
+    );
+  });
+});
+
 describe("The lists such a phone keeps in its files", () => {
   const card = "There is no SIM card in the phone. This is what the phone itself keeps.";
 

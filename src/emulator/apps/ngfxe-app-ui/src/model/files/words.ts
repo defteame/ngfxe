@@ -6,6 +6,7 @@ import { count } from "@ngfxe/ui-kit/format";
 
 import type {
   CalendarEvent,
+  DriveName,
   FileFrom,
   FileGroup,
   FilesSaving,
@@ -98,6 +99,13 @@ export const recoverable = (cards: number): string =>
   cards === 0
     ? RECOVERABLE
     : `Files deleted on the phone can still be recovered from its memory and its memory ${cards === 1 ? "card" : "cards"}.`;
+/** Of a phone whose own memory can't be read: what of its files an export still has. */
+export function onlyThose({ drives = [] }: Pick<FilesView, "drives">): string {
+  const on = (drive: DriveName) => drives.some((d) => d.drive === drive);
+  const card = "those on its memory card";
+  const which = !on("built_in") ? card : on("card") ? `the built-in ones and ${card}` : "the built-in ones";
+  return `Of the phone's files, only ${which} can be exported.`;
+}
 /** What a search leaves empty. */
 export const NOTHING_FOUND = "Nothing found.";
 /** The filter of what is shown, and what a list says that it leaves empty. */
@@ -110,6 +118,10 @@ export const PREBUILT_UNKNOWN = "Pre-built files can't be told apart on this pho
 export const NOT_INCLUDED =
   "Settings and profiles, voice tags, the wallet, bookmarks and composed tunes are not included.";
 export const OTHERS = "This holds other people's names and numbers.";
+/** The same with the phone's file system in it, and what that may hold beside. */
+export const ONLY_IN_SYSTEM =
+  "Settings and profiles, voice tags, the wallet, bookmarks and composed tunes are only in the file system, in the phone's own formats.";
+export const SYSTEM_HOLDS = "System files may hold saved passwords.";
 /** Where a phone that does not run has no way to its personal data. */
 export const START_FOR_LISTS = "Start the phone to include contacts, text messages, calendar and calls.";
 export const START_TO_INCLUDE = "Start the phone to include them.";

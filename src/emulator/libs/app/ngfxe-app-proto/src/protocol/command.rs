@@ -1406,6 +1406,11 @@ pub enum Command {
         groups: Vec<FileGroup>,
         /// The files that came with the phone too (*Include pre-built content*).
         prebuilt: bool,
+        /// The phone's drives whole, the system's files too, each under its letter, where its listing has them
+        /// ([`crate::protocol::FilesView::drives`]).
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        drives: bool,
         /// A zip where the host would write a folder.
         #[serde(default, skip_serializing_if = "core::ops::Not::not")]
         #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]

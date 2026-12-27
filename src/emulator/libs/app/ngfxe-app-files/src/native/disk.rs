@@ -497,7 +497,7 @@ fn ended(b: &Batch, sink: Sink, wrote: Option<PathBuf>, cancelled: bool) -> File
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::batch::About;
+    use crate::batch::{About, Chosen};
     use crate::reader::Head;
     use ngfxe_app_proto::protocol::FileGroup;
     use ngfxe_testkit::scratch::TempDir;
@@ -526,7 +526,12 @@ mod tests {
         }
 
         fn export(&self) -> Batch {
-            Batch::export(&self.0, "", &[FileGroup::Pictures], true, None, &About::default())
+            let chosen = Chosen {
+                groups: vec![FileGroup::Pictures],
+                prebuilt: true,
+                ..Chosen::default()
+            };
+            Batch::export(&self.0, "", &chosen, &About::default())
         }
     }
 

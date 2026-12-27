@@ -32,7 +32,7 @@ pub mod places;
 pub mod reader;
 pub mod zip;
 
-pub use batch::{About, Batch, Item, Made, Next};
+pub use batch::{About, Batch, Chosen, Item, Made, Next};
 /// A time the phone gave a file, as its store keeps it; what keeps a file.
 pub use ngfxe_fw_media::{PhoneTime, Store};
 pub use reader::{Head, MadeFrom, Reader};

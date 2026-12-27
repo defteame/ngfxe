@@ -19,7 +19,7 @@ use ngfxe_app_files::PhoneTime;
 use ngfxe_app_files::native::disk::{Meanwhile, To, save, write_new};
 use ngfxe_app_files::native::wire::{self, Answer, Ask, Flash, What};
 use ngfxe_app_files::reader::{Head, QUIET_US, Reader};
-use ngfxe_app_files::{About, Batch};
+use ngfxe_app_files::{About, Batch, Chosen};
 use ngfxe_app_proto::protocol::{FileGroup, FilesSaved, FilesSource, FilesState};
 use ngfxe_testkit::scratch::TempDir;
 use support::{block_of_page, die, file, gif, jpeg};
@@ -116,6 +116,15 @@ fn a_batch_of_awkward_names_is_as_many_files_none_a_device() {
     assert_eq!(names(scratch.path()), ["in"], "nothing beside the folder chosen");
 }
 
+/// Everything of `groups`.
+fn chosen(groups: &[FileGroup]) -> Chosen {
+    Chosen {
+        groups: groups.to_vec(),
+        prebuilt: true,
+        ..Chosen::default()
+    }
+}
+
 #[test]
 fn an_export_is_a_new_folder_or_a_zip_in_the_phones_folders() {
     let dir = TempDir::new("files-export").expect("a scratch folder");
@@ -123,9 +132,9 @@ fn an_export_is_a_new_folder_or_a_zip_in_the_phones_folders() {
         file("Gallery/Images", "Image001.jpg", 0x20001, &jpeg(1)),
         file("Gallery/Graphics", "Dot.gif", 0x20005, &gif()),
     ]));
-    let all = [FileGroup::Photos, FileGroup::Pictures];
+    let all = chosen(&[FileGroup::Photos, FileGroup::Pictures]);
     let mut export = |to: To| {
-        let mut b = Batch::export(&m.0, "k", &all, true, None, &about());
+        let mut b = Batch::export(&m.0, "k", &all, &about());
         save(&mut b, &to, false, &mut m).expect("exported")
     };
     let a = export(To::NewFolder(dir.path().to_owned()));
@@ -180,10 +189,11 @@ fn a_zip_being_written_has_no_name_of_its_own() {
     }
     let dir = TempDir::new("files-zip-name").expect("a scratch folder");
     let to = To::Zip(dir.path().join("all.zip"));
+    let photos = chosen(&[FileGroup::Photos]);
     for goes_on in [false, true] {
         let one = still(die(&[file("Gallery/Images", "Image001.jpg", 0x20001, &jpeg(1))]));
         let mut m = Looks(one, dir.path(), Vec::new(), goes_on);
-        let mut b = Batch::export(&m.0.0, "k", &[FileGroup::Photos], true, None, &about());
+        let mut b = Batch::export(&m.0.0, "k", &photos, &about());
         let s = save(&mut b, &to, false, &mut m).expect("no error");
         assert_eq!(s.cancelled, !goes_on);
         let during = &m.2[0];
@@ -545,7 +555,7 @@ fn a_flash_that_comes_as_a_save_begins_to_wait_is_the_one_it_waits_for() {
         });
         let save = Ask::Save {
             id: 1,
-            what: What::Everything(vec![FileGroup::Photos], true, None),
+            what: What::Everything(chosen(&[FileGroup::Photos])),
             to: To::NewFolder(dir.path().to_owned()),
         };
         for f in [

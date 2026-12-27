@@ -489,6 +489,21 @@ export function filesScreens({ start, section }) {
         await d.wait("[data-export-unread]", 10000);
         await d.shot("export-unread");
       });
+      // a phone with drives: its file system as the last row, and the note under it
+      const drives = { card: "songs", cardonly: "1" };
+      for (const [state, query, press] of [
+        ["export-drives", drives, null],
+        ["export-drives-unticked", drives, '[data-export-kind="file_system"]'],
+        ["export-drives-own", drives, '[data-prebuilt="on"]'],
+        ["export-drives-no-card", { cardonly: "1" }, null],
+      ])
+        await d.state(state, async () => {
+          await open(query);
+          if (press !== null) await d.press(press);
+          await d.ctx.page.eval(`document.querySelector("[data-not-included]").scrollIntoView({ block: "end" })`);
+          await sleep(600);
+          await d.shot(state);
+        });
     },
 
     // a stopped phone's files in a window over Home, with its preview over it

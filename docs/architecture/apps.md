@@ -618,6 +618,11 @@ phone out of its lists, and an export has its own switch.
   its list. The page asks for the list by that id, as for a file's bytes, once the drives are shown, and again once the id
   is another. A list is made of the folders' entries. A file's bytes are read when it is saved, and the page looks into
   none of the system's. The ROM drive is read once for a flash image, however often the phone writes.
+- *Export all content…* has the drives too unless its person unticks them (`ExportFiles.drives`), under `File system/` in
+  a folder by each drive's letter, with the names a save of a drive gives them. What the page counts for them is what is
+  written: without the pre-built content the ROM is left out, and of C: the files the listing marks. The files a running
+  phone is still writing are looked at again once all others are written. The README and the dialog name what was left
+  out by its whole path.
 - A save never writes over a file. A name already there gets a number. A file keeps the date the phone gave it. On
   Windows a file from an imported phone, and a JAR or a web page from any, is marked as from the internet.
 - On the desktop a file or a zip is written beside its place as `.ngfxe-saving-<16 lower-case hexadecimal digits>.part`

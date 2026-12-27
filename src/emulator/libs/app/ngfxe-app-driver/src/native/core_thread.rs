@@ -23,6 +23,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::time::{Duration, Instant};
 
+use ngfxe_app_files::Chosen;
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState};
 use ngfxe_app_model::files::FolderHeld;
 use ngfxe_app_model::keymap;
@@ -925,9 +926,18 @@ impl Core {
                 key,
                 groups,
                 prebuilt,
+                drives,
                 zip,
                 personal,
-            } => self.export_files(&key, What::Everything(groups, prebuilt, personal), zip),
+            } => {
+                let chosen = Chosen {
+                    groups,
+                    prebuilt,
+                    drives,
+                    personal,
+                };
+                self.export_files(&key, What::Everything(chosen), zip);
+            }
             Command::CancelFiles { key } => self.cancel_files(&key),
             // the host's window: the page's answer to `close_asked`, the phone stopped; and its close held while
             // the page finishes what a close would lose
