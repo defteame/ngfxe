@@ -214,9 +214,10 @@ pub const FIRST_BLOCKS_AFTER_STEPS: u32 = 16;
 /// nodes by turns on one thread, `two-cores.stay` keeps it out on a host with no processor core to spare,
 /// `two-cores.deaf` home while the phone listens to its microphone, `two-cores.silent` has it go out for its work
 /// though the phone sends nothing, `two-cores.load.N` where the three cores run N instructions a step over 1 ms, and
-/// `two-cores.idle` wherever it can, where it does nothing too. Three are on as built: without `two-cores.transfers`
-/// each move of its transfer block brings it home, without `two-cores.moves-in` each that reads the SDRAM, and without
-/// `two-cores.heavy` its work is worth its steps alone where the split is weighed (`crate::gain`).
+/// `two-cores.idle` wherever it can, where it does nothing too. Four are on as built: without `two-cores.transfers`
+/// each move of its transfer block brings it home, without `two-cores.moves-in` each that reads the SDRAM, without
+/// `two-cores.heavy` its work is worth its steps alone where the split is weighed (`crate::gain`), and without
+/// `two-cores.early` its own work sends it out only once the three cores' together does.
 pub const TWO_CORES: &str = "two-cores";
 
 /// A DSP's writes into the memory both DSPs reach left out of the other's decoded code (`crate::dsp_bus`'s peer

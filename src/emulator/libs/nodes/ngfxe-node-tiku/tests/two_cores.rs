@@ -921,6 +921,36 @@ fn a_line_the_host_lends_is_taken() {
     assert_eq!(*asked.lock().unwrap(), 3);
 }
 
+/// An A-DSP with much work goes out for it within some 60 ms, though the phone sends nothing and its other cores sleep;
+/// without that part only the three cores' work together sends it, looked at every 250 ms.
+#[test]
+fn its_own_work_sends_it_out_soon() {
+    let mut c = Vec::new();
+    stacks(&mut c);
+    idle(&mut c);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    // one repeat, which needs no fetch: an instruction a cycle
+    ins(&mut a, "0000110E kkkkkkkk kkkkkkkk", &[(b'k', 60_000)], None);
+    nops(&mut a, 1);
+    a.extend_from_slice(&far(CODE));
+    let w = Work::of(c, a);
+    let outs = |early: bool| {
+        let mut n = w.build();
+        // the DSPs' clock at which this loop runs some five instructions a step, as a film's decoder does
+        let pll = n.fab_mut().d.pll[0].lle.as_deref_mut().expect("the PLL's DSP side");
+        (pll.rate_num, pll.rate_den) = (5 * u64::from(pll.ref_hz), 1);
+        for (part, on) in [("turns", true), ("early", early)] {
+            assert!(n.set_speed(&format!("{TWO_CORES}.{part}"), on), "{part}");
+        }
+        assert!(n.set_speed(TWO_CORES, true));
+        run(&mut n, 1_700_000, &mut Vec::new());
+        n.two_cores_stats().outs
+    };
+    let (with, without) = (outs(true), outs(false));
+    assert!(with > 0 && without == 0, "out {with} and {without} time(s)");
+}
+
 /// A host whose second node cannot be made, for want of memory or anything else: the A-DSP never goes out, and the
 /// phone runs on one core.
 #[test]

@@ -73,6 +73,10 @@ const LOAD_LOOK: u64 = 6_500_000;
 const LOAD: u64 = 3;
 /// How long such a look counts, one second of the phone's time.
 const LOADED: u64 = 26_000_000;
+/// The same for the A-DSP's own instructions, looked at every 31 ms of the phone's time: a film's decoder runs 4 to 5 a
+/// step from its first frame on, the A-DSP in a call 1.3. What it runs before it goes out is made into blocks here and
+/// then again there, so the sooner the better.
+const ALONE: (u64, u64) = (812_500, 3);
 
 /// Whether the phone sends, by its bursts.
 #[derive(Copy, Clone, Debug, Default)]
@@ -403,6 +407,10 @@ pub(crate) struct Beside {
     due: u64,
     sends: Sends,
     loaded: Loaded,
+    /// The A-DSP's own work ([`ALONE`]).
+    alone: Loaded,
+    /// The A-DSP goes out for its own work at once ([`ALONE`]).
+    early: bool,
     /// How often [`Loaded`] looks, and the instructions a step it looks for.
     load: (u64, u64),
     /// It goes out for its work though the phone sends nothing and has little to do (a test's).
@@ -470,6 +478,8 @@ impl Beside {
             look: None,
             sends: Sends::default(),
             loaded: Loaded::default(),
+            alone: Loaded::default(),
+            early: true,
             load: (LOAD_LOOK, LOAD),
             silent: false,
             idle: false,
@@ -884,8 +894,8 @@ impl TikuNode {
 
     /// Whether the A-DSP has work enough to go out for, at home: by its instructions over the last [`LOOK`] steps, and
     /// only where one processor core is not enough: while the phone sends, for it rings and is in a call then, and
-    /// where its three cores have much to do at once ([`LOAD`]). A tone, a tune or the camera's picture would cost the
-    /// host more on two cores and gain nothing, and so would an idle core.
+    /// where its three cores have much to do at once ([`LOAD`]) or the A-DSP alone has ([`ALONE`]). A tone, a tune or
+    /// the camera's picture would cost the host more on two cores and gain nothing, and so would an idle core.
     fn beside_works(&mut self) -> bool {
         let bursts = self.fab.d.radio.net.n_tx_bursts;
         let mcu = self.cpu.counts().steps;
@@ -904,7 +914,8 @@ impl TikuNode {
         b.look = Some((now, done));
         let all = mcu.wrapping_add(d[0].agent.core().instret()).wrapping_add(done);
         let (sends, loaded) = (b.sends.at(now, bursts), b.loaded.at(now, all, b.load));
-        (sends || loaded || b.silent) && done.saturating_sub(from).saturating_mul(WORKS) >= steps
+        let alone = b.alone.at(now, done, ALONE) && b.early;
+        (sends || loaded || alone || b.silent) && done.saturating_sub(from).saturating_mul(WORKS) >= steps
     }
 
     /// Whether the A-DSP may go out now, at a step's top.
@@ -1392,6 +1403,7 @@ impl TikuNode {
             ("transfers", None) => b.transfers = on,
             ("moves-in", None) => b.moves_in = on,
             ("heavy", None) => b.heavy = on,
+            ("early", None) => b.early = on,
             _ => return false,
         }
         b.part();
@@ -1408,6 +1420,7 @@ impl TikuNode {
             b.look = None;
             b.sends = Sends::default();
             b.loaded = Loaded::default();
+            b.alone = Loaded::default();
             self.fab.a_out = false;
             // the NOR may be another
             b.flash = None;
