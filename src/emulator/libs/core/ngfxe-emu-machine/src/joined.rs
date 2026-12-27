@@ -48,6 +48,7 @@
 //! [`StepNode::run_plain`]: ngfxe_emu_core::StepNode::run_plain
 
 use alloc::boxed::Box;
+use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_emu_core::{LinkFault, LinkItem, Links, NodeId, NodeRun, PortId, RunExit, StepNode, Time};
@@ -64,10 +65,11 @@ const STUCK_RETURNS: u32 = 64;
 pub(crate) struct Joined<N> {
     /// The board's links: what is in flight is theirs.
     pub(crate) links: Box<dyn Links + Send>,
-    /// [`NodeRun::now`] and [`NodeRun::run_to`] of the machine's node type, kept so the step, written over any
-    /// [`StepNode`], reaches them.
+    /// [`NodeRun::now`], [`NodeRun::run_to`] and [`NodeRun::take_halt`] of the machine's node type, kept so the step,
+    /// written over any [`StepNode`], reaches them.
     now: fn(&N) -> Time,
     run_to: fn(&mut N, Time) -> RunExit,
+    take_halt: fn(&mut N) -> Option<String>,
     /// Each node's earliest send, as last computed, and the time it cannot fall behind.
     es: Vec<Time>,
     floor: Vec<Time>,
@@ -81,6 +83,8 @@ pub(crate) struct Joined<N> {
     /// A stop met where the run cannot stop (inside a cadence's sync, at a stop of the run), reported at the next top:
     /// a node's halt, a link's refusal. Not state.
     halt: Option<(NodeId, RunExit)>,
+    /// A node's halt ended the run in its words: no node runs on, so each shows where it stood. Not state.
+    halted: bool,
     fault: Option<LinkFault>,
 }
 
@@ -89,6 +93,7 @@ impl<N> Joined<N> {
     pub(crate) fn loaded(&mut self, steps: u64) {
         self.taken = steps;
         self.halt = None;
+        self.halted = false;
         self.fault = None;
     }
 }
@@ -113,12 +118,14 @@ impl<N: StepNode + NodeRun> Machine<N> {
             links,
             now: <N as NodeRun>::now,
             run_to: <N as NodeRun>::run_to,
+            take_halt: <N as NodeRun>::take_halt,
             es: alloc::vec![Time::ZERO; n],
             floor: alloc::vec![Time::ZERO; n],
             sends: Vec::new(),
             due: Vec::new(),
             taken,
             halt: None,
+            halted: false,
             fault: None,
         }));
         m.window = 0;
@@ -408,29 +415,42 @@ impl<N: StepNode> Machine<N> {
         None
     }
 
-    /// A stop latched since the last top: a link's refusal ends the run as a model's stop; a node's halt stops it.
+    /// A stop latched since the last top: a link's refusal ends the run as a model's stop, and so does a node's stop
+    /// that says why ([`NodeRun::take_halt`]); any other node's halt stops it.
     fn latched<R: Runner<N> + ?Sized>(&mut self, runner: &mut R) -> Option<RunStop> {
         let j = self.joined.as_deref_mut()?;
         if let Some(f) = j.fault.take() {
             return Some(self.link_stop(runner, &f));
         }
-        j.halt.take().map(|(node, exit)| RunStop::NodeHalted { node, exit })
+        let (node, exit) = j.halt.take()?;
+        if exit == RunExit::Stop
+            && let Some(why) = self.nodes.get_mut(usize::from(node.0)).and_then(j.take_halt)
+        {
+            j.halted = true;
+            return Some(self.stop_in_words(runner, &why));
+        }
+        Some(RunStop::NodeHalted { node, exit })
     }
 
     /// A link refused an item: the run ends as at a model's stop (item 20e), the report naming the link.
     pub(crate) fn link_stop<R: Runner<N> + ?Sized>(&mut self, runner: &mut R, f: &LinkFault) -> RunStop {
+        self.stop_in_words(runner, &f.why)
+    }
+
+    /// The run ends as at a model's stop, its report `why`.
+    fn stop_in_words<R: Runner<N> + ?Sized>(&mut self, runner: &mut R, why: &str) -> RunStop {
         let s = self.nodes[0].clock().steps;
-        runner.event(&MachineEvent::ModelStop {
-            step: s,
-            report: &f.why,
-        });
+        runner.event(&MachineEvent::ModelStop { step: s, report: why });
         runner.rewind_failure("model stop", s);
         RunStop::ModelStop
     }
 
     /// A sync point: every node beside the step node brought to the step node's time (before a cadence, at a stop of
-    /// the run). A stop met meanwhile is latched for the next top.
+    /// the run). A stop met meanwhile is latched for the next top. Once a node's halt ended the run, none moves.
     pub(crate) fn sync_beside<R: Runner<N> + ?Sized>(&mut self, runner: &mut R) {
+        if self.joined.as_deref().is_some_and(|j| j.halted) {
+            return;
+        }
         let now = self.nodes[0].clock().now;
         let _ = self.advance_beside(runner, now);
     }

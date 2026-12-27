@@ -321,6 +321,8 @@ struct Ape {
     sends: Vec<(PortId, LinkItem)>,
     /// A breakpoint: it stops once when its time reaches this; not state.
     stop_at: u64,
+    /// The stop there is a stop in these words instead; not state.
+    stop_why: Option<String>,
     /// Whether it raises a level at once on each character it is given, as a receiver's flow-control line moves; not
     /// state.
     ack: bool,
@@ -339,6 +341,7 @@ impl Ape {
             got: Vec::new(),
             sends: Vec::new(),
             stop_at: u64::MAX,
+            stop_why: None,
             ack: false,
             info: [AgentInfo {
                 id: AgentId(0),
@@ -382,6 +385,9 @@ impl Ape {
         loop {
             if self.now >= self.stop_at {
                 self.stop_at = u64::MAX;
+                if self.stop_why.is_some() {
+                    return RunExit::Stop;
+                }
                 return RunExit::Breakpoint { pc: self.now };
             }
             if let Some(item) = self.act() {
@@ -645,6 +651,10 @@ impl NodeRun for Toy {
 
     fn run_to(&mut self, h: Time) -> RunExit {
         self.ape_mut().run_to(h.0)
+    }
+
+    fn take_halt(&mut self) -> Option<String> {
+        self.ape_mut().stop_why.take()
     }
 }
 
@@ -994,6 +1004,18 @@ fn a_node_halts_where_it_stopped_and_runs_on() {
     assert_eq!(m.nodes()[1].ape().now, 1_234_567);
     assert_eq!(m.run(&mut Watch::default(), END), RunStop::Reached);
     assert_eq!(m.save().expect("a save at a top"), want);
+}
+
+/// A node that stops and says why ends the run as a model's stop, the report its words.
+#[test]
+fn a_node_that_says_why_it_stopped_ends_the_run_in_its_words() {
+    let mut m = busy();
+    m.node_mut(1).ape_mut().stop_at = 1_234_567;
+    m.node_mut(1).ape_mut().stop_why = Some(String::from("no reset is modelled"));
+    let mut w = Watch::default();
+    assert_eq!(m.run(&mut w, END), RunStop::ModelStop);
+    assert_eq!(w.stops, ["no reset is modelled"]);
+    assert_eq!(m.nodes()[1].ape().now, 1_234_567);
 }
 
 /// A character faster than the link is declared for stops the run as a model's stop, the report naming the link.

@@ -374,6 +374,12 @@ pub trait NodeRun: Node {
     /// or for a reason of its own (C6). It never returns [`RunExit::Gated`]: a gated node's time moves on to `h`. A
     /// breakpoint, watchpoint or stop ends the machine's run, with the node at its time.
     fn run_to(&mut self, h: Time) -> RunExit;
+
+    /// Why the node returned [`RunExit::Stop`], in words, taken: the machine reports it as a model's stop. `None`: it
+    /// has nothing to say, and the machine reports the exit.
+    fn take_halt(&mut self) -> Option<String> {
+        None
+    }
 }
 
 /// The step-clock node's step count and time ([`StepNode::clock`]): the context's `steps` and `now`.
