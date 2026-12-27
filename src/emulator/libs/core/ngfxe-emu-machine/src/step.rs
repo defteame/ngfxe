@@ -369,7 +369,8 @@ impl<N: StepNode> Machine<N> {
         {
             next = at;
         }
-        if self.cad.window {
+        // the other nodes' run is looked at a frame at a time: it may end
+        if self.cad.window || self.others_live() {
             next = next.min(s.saturating_add(clock.frame_steps()));
         }
         if runner.scenario_running() {
@@ -413,6 +414,7 @@ impl<N: StepNode> Machine<N> {
                     && !runner.scenario_running()
                     && self.nodes[0].power_mode() == PowerMode::Off
                     && self.next_wake().is_none()
+                    && !self.others_live()
                 {
                     runner.event(&MachineEvent::NothingWakes { step: s });
                     return Some(RunStop::PoweredOff);
@@ -685,6 +687,8 @@ impl<N: StepNode> Machine<N> {
                 OffThen::Window
             } else if runner.scenario_running() {
                 OffThen::Scenario
+            } else if self.others_live() {
+                OffThen::Others
             } else {
                 OffThen::RunEnds {
                     what: wake.map(|(_, w)| w),

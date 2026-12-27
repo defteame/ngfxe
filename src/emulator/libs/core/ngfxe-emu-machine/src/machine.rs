@@ -111,7 +111,8 @@ pub enum RunStop {
     Point(PointId),
     /// Item 3: the rewind capture is due; the caller captures and sets the next due.
     Rewind,
-    /// The phone is off and nothing can switch it on inside the target (items 4 and 20b): the run ends.
+    /// The phone is off and nothing can switch it on inside the target (items 4 and 20b), nor has another node of a
+    /// joined machine anything left to do: the run ends.
     PoweredOff,
     /// A runner cadence returned [`Flow::End`](crate::Flow::End). The machine stands mid-step, after item 17.
     Ended,

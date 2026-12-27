@@ -180,6 +180,8 @@ pub enum OffThen {
     Window,
     /// Off; the scenario goes on.
     Scenario,
+    /// Off; the nodes beside it run on (a joined machine), and the run ends once none has anything left to do.
+    Others,
     /// The run ends here.
     RunEnds {
         /// A wake that falls past the budget.

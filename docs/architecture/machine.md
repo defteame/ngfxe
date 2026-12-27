@@ -138,7 +138,8 @@ a PCM link's words. Each link declares its latency, at least 2 master ticks.
   faster than its link was declared for stops the run as a model's stop.
 
 So a run does not depend on how it is sliced or where it is saved; `tests/joined.rs` checks this on two toy nodes.
-While the step node is off, what reaches it waits for the next off-branch iteration. The links' sections (`link.<id>`)
+While the step node is off, what reaches it waits for the next off-branch iteration; with nothing to switch it on, the
+run ends only once no other node runs, waits for a time of its own or is due an item. The links' sections (`link.<id>`)
 follow the nodes', and the `machine` section counts the links.
 
 ## Timed models and events

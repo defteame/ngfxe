@@ -215,7 +215,8 @@ struct Cmt {
     /// Whether it raises a level at once on each character it is given, as a receiver's flow-control line moves; not
     /// state.
     ack: bool,
-    /// The step at whose top its program switches it off, and the step its alarm switches it on at; not state.
+    /// The step at whose top its program switches it off, and the step its alarm switches it on at (`u64::MAX`: it has
+    /// none); not state.
     off: Option<(u64, u64)>,
     /// Whether it has power.
     on: bool,
@@ -613,9 +614,10 @@ impl StepNode for Toy {
     }
 
     fn power_wake(&self) -> PowerWake {
-        self.cmt()
-            .off
-            .map_or(PowerWake::Never, |o| PowerWake::Alarm(Time(o.1 * TPS)))
+        match self.cmt().off {
+            Some((_, on)) if on != u64::MAX => PowerWake::Alarm(Time(on * TPS)),
+            _ => PowerWake::Never,
+        }
     }
 
     fn off_tick(&mut self) -> Option<&'static str> {
@@ -967,6 +969,41 @@ fn what_reaches_the_step_node_while_it_is_off_reaches_it_off() {
         assert_eq!(logs(m), (cmt.clone(), ape.clone()), "{what}");
         assert_eq!(m.save().expect("a save at a top"), want, "{what}");
     }
+}
+
+/// The step node switched off for good: the machine is off only once the node beside it has nothing left to do either.
+/// One with a timer of its own runs on to the run's target; one owed an answer gives it and the run ends within a
+/// frame; with neither the run ends there.
+#[test]
+fn a_machine_is_off_when_every_node_is() {
+    const OFF: u64 = 5_000;
+    const LONG: u64 = 5_000_000;
+    let run = |plan: &[u64], period: u64, delay: u64| {
+        let mut cmt = Cmt::new(plan, 7, true);
+        cmt.off = Some((OFF, u64::MAX));
+        let mut m = joined(cmt, Ape::new(period, delay));
+        let mut w = Watch::default();
+        let stop = m.run(&mut w, LONG);
+        assert_eq!(w.power, [(OFF + 1, false)]);
+        (stop, m)
+    };
+    // nothing is left to do anywhere
+    let (stop, m) = run(&[37], 0, 3_000);
+    assert_eq!((stop, m.clock().steps), (RunStop::PoweredOff, OFF + 1));
+    // a timer
+    let (stop, m) = run(&[37], 7_777, 3_000);
+    assert_eq!((stop, m.clock().steps), (RunStop::Reached, LONG));
+    assert_eq!(m.nodes()[1].ape().now, LONG * TPS);
+    assert!(m.nodes()[0].cmt().lost > 50_000, "{}", m.nodes()[0].cmt().lost);
+    // a character on its way when the step node goes off, and the answer to it
+    let (stop, m) = run(&[OFF - 2], 0, 3_000);
+    assert_eq!(stop, RunStop::PoweredOff);
+    assert!(
+        (OFF + 2..=OFF + 1 + 2 * HZ / 60).contains(&m.clock().steps),
+        "{}",
+        m.clock().steps
+    );
+    assert_eq!((logs(&m).1.len(), m.nodes()[0].cmt().lost), (1, 1));
 }
 
 /// Every cadence and every stop finds the node beside the step node at the step node's time.

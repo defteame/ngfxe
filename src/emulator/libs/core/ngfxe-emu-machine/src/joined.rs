@@ -38,7 +38,9 @@
 //! **While the step node is off** (item 4), the switched-off jump is not bounded by the others. After it, before the
 //! always-on part looks, they are brought to its time and what is due to the step node by then is delivered to it off:
 //! nothing that reached it without power waits for its power-on. How many iterations the time off takes is the
-//! caller's, so what such a delivery does to a node may not depend on its time ([`Node::deliver`]).
+//! caller's, so what such a delivery does to a node may not depend on its time ([`Node::deliver`]). With no wake to
+//! come the run ends only once no other node has anything left to do: none runs, waits for a time of its own or is due
+//! an item.
 //!
 //! So, as the step node stamps its sends with its tops' times and a node beside it returns at each send, a run does not
 //! depend on how the caller slices it or where it is saved: only where the hand-offs fall does.
@@ -227,6 +229,19 @@ impl<N: StepNode> Machine<N> {
     pub(crate) fn deliver_off<R: Runner<N> + ?Sized>(&mut self, runner: &mut R) {
         self.sync_beside(runner);
         self.deliver_step(self.nodes[0].clock().now);
+    }
+
+    /// Whether a node beside the step node has anything left to do: an agent of it runs, it is due at a time of its
+    /// own, or an item is on its way to it. False in a machine of one node.
+    pub(crate) fn others_live(&self) -> bool {
+        let Some(j) = self.joined.as_deref() else {
+            return false;
+        };
+        self.nodes.iter().enumerate().skip(1).any(|(i, n)| {
+            n.agents().iter().any(|a| a.gate().is_open())
+                || !n.next_due().is_never()
+                || !j.links.next_due(NodeId(i as u8)).is_never()
+        })
     }
 
     /// How far the nodes beside the step node may run before the step node gets there: its next sync point (the next

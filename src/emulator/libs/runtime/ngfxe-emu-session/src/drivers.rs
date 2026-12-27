@@ -382,6 +382,7 @@ mod tests {
                 " -- off; the phone's power key or the charger switches it on",
             ),
             (OffThen::Scenario, " -- off; the scenario goes on"),
+            (OffThen::Others, " -- off; the phone's other processor runs on"),
             (OffThen::RunEnds { what: None }, " -- the run ends here"),
             (
                 OffThen::RunEnds {

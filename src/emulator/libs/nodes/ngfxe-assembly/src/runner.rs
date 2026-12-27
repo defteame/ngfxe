@@ -149,6 +149,7 @@ pub fn machine_event_line(e: &MachineEvent<'_>) -> String {
                 OffThen::Until { step: w, what } => format!(" -- off until {what} at step {w}"),
                 OffThen::Window => String::from(" -- off; the phone's power key or the charger switches it on"),
                 OffThen::Scenario => String::from(" -- off; the scenario goes on"),
+                OffThen::Others => String::from(" -- off; the phone's other processor runs on"),
                 OffThen::RunEnds { what } => match what {
                     Some(w) => format!(" -- the run ends here ({w} falls past --steps)"),
                     None => String::from(" -- the run ends here"),
