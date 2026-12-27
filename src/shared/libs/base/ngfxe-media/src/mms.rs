@@ -102,6 +102,13 @@ pub mod status {
     pub const DEFERRED: u8 = 0x83;
     /// Unrecognised.
     pub const UNRECOGNISED: u8 = 0x84;
+    /// Indeterminate: it is not known whether the message arrived (this and the next two: OMA-TS-MMS_ENC V1.3 §7.3.54,
+    /// after MMS 1.0).
+    pub const INDETERMINATE: u8 = 0x85;
+    /// Forwarded.
+    pub const FORWARDED: u8 = 0x86;
+    /// Unreachable.
+    pub const UNREACHABLE: u8 = 0x87;
 
     /// The name of status `s`.
     #[must_use]
@@ -112,6 +119,9 @@ pub mod status {
             REJECTED => "rejected",
             DEFERRED => "deferred",
             UNRECOGNISED => "unrecognised",
+            INDETERMINATE => "indeterminate",
+            FORWARDED => "forwarded",
+            UNREACHABLE => "unreachable",
             _ => "an unknown status",
         }
     }

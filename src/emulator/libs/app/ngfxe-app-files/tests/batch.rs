@@ -162,6 +162,25 @@ fn a_message_goes_into_a_folder_of_its_own_by_its_day() {
     assert!(!readme.contains("other people"), "{readme}");
 }
 
+/// A delivery report is saved as any message of the phone: its facts, and its file as the phone has it.
+#[test]
+fn a_delivery_report_is_saved_as_the_phone_keeps_it() {
+    use ngfxe_media::mms::{delivery, status};
+    let kept = delivery("m1@mmsc", "+15550100", 1_790_000_000, status::RETRIEVED);
+    let r = read(&[file("Messages/INBOX", "19", 1, &kept)]);
+    let ids = [r.messages()[0].row.id.clone()];
+    let facts = b"To: +15550100\r\nDate: 2026-09-21 14:13:20 UTC\r\nFolder: Inbox\r\n";
+    let (got, end) = take(&mut Batch::save(&r, "k", &ids, None, &about()), &r);
+    assert_eq!(end, "done");
+    assert_eq!(
+        got,
+        [
+            ("Message 2026-09-21 1/message.txt".to_owned(), facts.to_vec()),
+            ("Message 2026-09-21 1/Message.mms".to_owned(), kept),
+        ]
+    );
+}
+
 #[test]
 fn an_export_keeps_the_phones_folders_and_says_what_is_not_in_it() {
     let jad = b"MIDlet-Name: Snake EX\r\nMIDlet-Version: 1.0\r\nMIDlet-Vendor: N\r\nMIDlet-Jar-URL: s.jar\r\nMIDlet-Jar-Size: 9\r\n";

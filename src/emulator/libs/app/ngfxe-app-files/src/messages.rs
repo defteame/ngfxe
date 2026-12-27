@@ -3,14 +3,15 @@
 //! The multimedia messages of a phone's own store ([`Message`]). The phone keeps each as the network sent it, in a file
 //! whose name holds the sender's number, so a person sees the message: who it is from, its subject, its parts. A part is
 //! a file of its own here, with an id of its own; a message that does not read is its file, as its only part. A Series 60
-//! phone keeps a message taken apart, in files of its system's, and it is shown the same.
+//! phone keeps a message taken apart, in files of its system's, and it is shown the same. A Series 40 phone keeps a
+//! delivery report among its messages: it is shown as what it says, from the number it is about, and saved as the rest.
 
 use std::collections::BTreeMap;
 
 use ngfxe_app_proto::protocol::{FileView, MultimediaMessage, MultimediaPart};
 use ngfxe_fw_media::Multimedia;
 use ngfxe_media::kind::Class;
-use ngfxe_media::mms::{self, Part, Pdu};
+use ngfxe_media::mms::{self, Part, Pdu, status, ty};
 use ngfxe_media::names::display_name;
 use ngfxe_media::personal::When;
 use ngfxe_media::{By, Hint, Kind, Sniffed, sniff};
@@ -60,6 +61,8 @@ pub struct Message {
     to: Vec<String>,
     cc: Vec<String>,
     subject: Option<String>,
+    /// What it says, of a delivery report.
+    report: Option<String>,
     /// When it was sent, by the network's clock, seconds since 1970.
     sent: Option<u32>,
     /// What the phone calls the folder it is in.
@@ -90,6 +93,22 @@ fn folder(name: &str) -> String {
         _ => return display_name(name),
     };
     known.to_owned()
+}
+
+/// What a delivery report of `status` says ([`status`]); of one the standard doesn't have, only what it is.
+fn report_words(status: u8) -> String {
+    let what = match status {
+        status::EXPIRED => "expired",
+        status::RETRIEVED => "delivered",
+        status::REJECTED => "rejected",
+        status::DEFERRED => "deferred",
+        status::UNRECOGNISED => "not recognised",
+        status::INDETERMINATE => "result not known",
+        status::FORWARDED => "forwarded",
+        status::UNREACHABLE => "recipient not reachable",
+        _ => return "Delivery report".to_owned(),
+    };
+    format!("Delivery report: {what}")
 }
 
 /// The date and time `s` seconds after 1970 began, in UTC.
@@ -203,6 +222,7 @@ impl Message {
             to: addresses(&p.to),
             cc: addresses(&p.cc),
             subject: shown(&p.subject),
+            report: (p.kind == ty::DELIVERY_IND).then(|| report_words(p.status)),
             sent: (p.date > 0).then_some(p.date),
             folder,
             size,
@@ -250,22 +270,31 @@ impl Message {
         self.parts.iter().chain([&self.facts]).find(|p| p.id == id)
     }
 
-    /// The message as the page shows it, with the marks its file has.
+    /// The message as the page shows it, with the marks its file has. A delivery report is from the number it is about
+    /// and is what it says, without a part: its file has nothing else to show.
     pub(crate) fn view(&self, file: FileView) -> MultimediaMessage {
+        let (from, to, subject, parts) = match &self.report {
+            Some(words) => (self.to.first(), &[][..], Some(words), &[][..]),
+            None => (
+                self.from.as_ref(),
+                self.to.as_slice(),
+                self.subject.as_ref(),
+                self.parts.as_slice(),
+            ),
+        };
         MultimediaMessage {
             id: file.id,
             folder: self.folder.clone(),
-            from: self.from.clone(),
-            to: self.to.clone(),
+            from: from.cloned(),
+            to: to.to_vec(),
             cc: self.cc.clone(),
-            subject: self.subject.clone(),
+            subject: subject.cloned(),
             at: self.sent.map(|s| u64::from(s) * 1_000),
             time: file.time,
             size: self.size,
             marks: file.marks,
             crc: self.row.entry.crc16,
-            parts: self
-                .parts
+            parts: parts
                 .iter()
                 .map(|p| MultimediaPart {
                     view: FileView {

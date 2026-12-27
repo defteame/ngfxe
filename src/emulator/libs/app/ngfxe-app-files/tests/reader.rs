@@ -7,6 +7,7 @@ mod support;
 use ngfxe_app_files::reader::{BEGUN_US, BLOCK, Head, MadeFrom, QUIET_US, Reader};
 use ngfxe_app_proto::protocol::{AppKind, FileFrom, FileGroup, FileMark, FilesSource, FilesState, PhoneApp, PhoneFile};
 use ngfxe_media::Kind;
+use ngfxe_media::mms::{self as pdu, status};
 use support::{PNG, amr, block_of_page, die, file, gif, jar, jpeg, mms};
 
 fn at_rest() -> Head {
@@ -137,6 +138,75 @@ fn a_multimedia_message_is_a_message_with_its_parts_and_never_its_files_name() {
     assert_eq!(
         r.bytes(&raw.parts[0].view.id, None),
         Ok((b"no message at all".as_slice().into(), None))
+    );
+}
+
+/// A delivery report the phone keeps among its messages is known by its type, whatever its file is called, and is shown
+/// as received from the number it is about, with what it says. Its file stays as the phone has it.
+#[test]
+fn a_delivery_report_is_shown_as_what_it_says() {
+    let t = 1_790_000_000;
+    let report = |status| pdu::delivery("m1@mmsc", "+15550100", t, status);
+    let says = [
+        (status::EXPIRED, "Delivery report: expired"),
+        (status::RETRIEVED, "Delivery report: delivered"),
+        (status::REJECTED, "Delivery report: rejected"),
+        (status::DEFERRED, "Delivery report: deferred"),
+        (status::UNRECOGNISED, "Delivery report: not recognised"),
+        (status::INDETERMINATE, "Delivery report: result not known"),
+        (status::FORWARDED, "Delivery report: forwarded"),
+        (status::UNREACHABLE, "Delivery report: recipient not reachable"),
+        // not the standard's: nothing is said of it
+        (0x88, "Delivery report"),
+    ];
+    for (status, words) in says {
+        let mut r = Reader::new("");
+        let kept = report(status);
+        r.flash(at_rest(), die(&[file("Messages/INBOX", "6F19", 1, &kept)]));
+        let v = r.view();
+        let [m] = v.messages.as_slice() else {
+            panic!("{} messages", v.messages.len())
+        };
+        assert_eq!(
+            (m.from.as_deref(), m.subject.as_deref()),
+            (Some("+15550100"), Some(words)),
+            "{status:#x}"
+        );
+        assert!(m.to.is_empty() && m.parts.is_empty(), "{status:#x}");
+        assert_eq!((m.folder.as_str(), m.at), ("Inbox", Some(t * 1_000)));
+        assert_eq!(m.size, kept.len() as u64);
+        assert_eq!(r.bytes(&format!("{}.0", m.id), None), Ok((kept.into(), None)));
+    }
+    // beside it, one that came and one that was sent are what they were
+    let words = pdu::Part {
+        content_type: "text/plain".into(),
+        name: "words.txt".into(),
+        content_id: String::new(),
+        data: b"Hello".to_vec(),
+    };
+    let sent = pdu::send_req("t", &["+15550100".to_owned()], "", &[words]);
+    let mut r = Reader::new("");
+    r.flash(
+        at_rest(),
+        die(&[
+            file("Messages/INBOX", "6F19", 1, &report(status::RETRIEVED)),
+            file("Messages/INBOX", "6F1A", 1, &mms("Sunrise", t + 30)),
+            file("Messages/SENT", "6F1B", 1, &sent),
+        ]),
+    );
+    let v = r.view();
+    let shown: Vec<_> = v
+        .messages
+        .iter()
+        .map(|m| (m.from.as_deref(), m.to.len(), m.subject.as_deref(), m.parts.len()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (None, 1, None, 1),
+            (Some("+15550100"), 0, Some("Delivery report: delivered"), 0),
+            (Some("+15550100"), 1, Some("Sunrise"), 4),
+        ]
     );
 }
 
