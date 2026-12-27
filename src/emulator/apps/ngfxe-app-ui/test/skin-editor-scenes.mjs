@@ -2295,7 +2295,7 @@ const structureSelect = scene("skin-structure-select", async (c) => {
   c.check(
     "the package's row selected: the properties its details",
     s.pkg.find((r) => r.node === "package")?.selected === true &&
-      /The package/i.test(s.properties ?? "") &&
+      /The skin/i.test(s.properties ?? "") &&
       /=Demo curves\b/.test(s.properties ?? ""),
     s.properties,
   );
