@@ -3212,6 +3212,31 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the 7610 and ngfxe's own PC synchronised over the USB cable: entries both ways, one deleted with the phone's keys,
+    // the cable pulled out in the middle, a snapshot there, an empty PC, the session's log replayed (needs the die in
+    // NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so, without it)
+    Row::new(
+        "features-wd2-sync",
+        "a WD2 phone and a PC keep the same contacts, calendar and notes (wd2_sync)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_sync",
+                "--locked",
+            ],
+            "a WD2 phone no longer synchronises with a PC: an entry that did not go over, one doubled after the cable \
+             was out or from a snapshot, or the session's log does not replay to its end",
+        ),
+    )
+    .of("wd2"),
     // the desktop's core with each phone's die started again: files put on the running phone's memory card and deleted from
     // it, the phone switched off for it and on again; and every file of its drives saved as the die has it (needs the dies in
     // NGFXE_CACHE, which features-wd2-factory makes; it skips a phone, and says so, without its die)

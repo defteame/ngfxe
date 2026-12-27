@@ -348,6 +348,11 @@ harness = false             # the 7610 on a USB cable: files both ways, two appl
 required-features = ["wd2"]
 
 [[test]]
+name = "wd2_sync"
+harness = false             # the 7610 and a PC keep the same contacts, calendar and notes over USB, the log replayed
+required-features = ["wd2"]
+
+[[test]]
 name = "wd2_panel"
 harness = false             # a program in 4,096 colours is on each phone's screen as it draws it
 required-features = ["wd2"]

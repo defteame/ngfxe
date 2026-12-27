@@ -1408,6 +1408,7 @@ features-wd2-infrared long wd2
 features-wd2-bluetooth long wd2
 features-wd2-headset long wd2
 features-wd2-usb long wd2
+features-wd2-sync long wd2
 features-wd2-app-card long wd2
 features-wd2-mrouter long wd2
 features-wd2-modem long wd2
@@ -1765,6 +1766,7 @@ parity-tier-ab parity
             "wd2_headset",
             "wd2_mrouter",
             "wd2_usb",
+            "wd2_sync",
             "tiku_usb",
             "wd2_modem",
             "tiku_sync",

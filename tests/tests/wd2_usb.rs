@@ -21,36 +21,27 @@
 //! one of them with the DSP on a processor core of its own: each ends in the same machine by the same records. No
 //! firmware byte is kept.
 
+use std::ops::{Deref, DerefMut};
 use std::path::Path;
 use std::time::Duration;
 
 use ngfxe_assembly::any::AnyNode;
 use ngfxe_content::fixture;
-use ngfxe_digest::sha256_hex;
-use ngfxe_emu_core::build::Spawner;
-use ngfxe_emu_factory::procedure::dct4_wd2;
 use ngfxe_emu_proto::api::Command;
-use ngfxe_emu_proto::common::{PlugAction, PlugAt};
-use ngfxe_emu_proto::options::SessionOptions;
-use ngfxe_emu_session::SessionInputs;
+use ngfxe_emu_proto::common::PlugAction;
 use ngfxe_hostlink::frontend::guest_of;
 use ngfxe_hostlink::virtual_pc::{Job, Outcome};
 use ngfxe_pc::Transport;
 use ngfxe_pc::files::{Entry, FileAnswer, FileStep, Service};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::fail;
-use ngfxe_tests::session::{self, Linked, Logged};
+use ngfxe_tests::session::{self, Logged};
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::{ASKED_SHA256, BUILD};
+use ngfxe_tests::wd2::BUILD;
+use ngfxe_tests::wd2::cabled::{Cabled, LONGEST, PANE, configured};
 
 /// The DSP on a processor core of its own, and there wherever it can be.
 const APART: [&str; 2] = [ngfxe_node_wd2::levers::TWO_CORES, "two-cores.idle"];
-/// The steps between two looks at the display.
-const LOOK: u64 = SECOND / 20;
-/// The longest the phone is waited for.
-const LONGEST: u64 = 60 * SECOND;
-/// The rows of the display between S60's status pane and its soft keys.
-const PANE: core::ops::Range<usize> = 60..188;
 /// Where the applications are handed over: the phone deletes one here once it is installed.
 const INSTALLS: &str = "C:\\Nokia";
 /// A folder for any file.
@@ -62,74 +53,24 @@ const NOT_FOUND: u32 = 0xC4;
 const CONFLICT: u32 = 0xC9;
 const NOT_SUPPORTED: u32 = 0xCF;
 
-/// How the phone is opened: its key held as it starts, its SIM card in, the apps' switches on and those of `more`, and a
-/// processor core for each part that asks for one.
-fn configured(o: &mut SessionOptions, i: &mut SessionInputs, more: &[&str]) {
-    o.machine.power_hold = Some(dct4_wd2::POWER_PRESS);
-    o.sim.spec = String::from(dct4_wd2::SIM);
-    for s in ngfxe_node_wd2::levers::ALL.iter().chain(more) {
-        i.speed.push(((*s).to_owned(), true));
+/// The phone and the PC.
+struct Walk(Cabled);
+
+impl Deref for Walk {
+    type Target = Cabled;
+
+    fn deref(&self) -> &Cabled {
+        &self.0
     }
-    i.core = Some(Spawner::new(|job| {
-        std::thread::spawn(job);
-    }));
 }
 
-/// The phone and the PC.
-struct Walk {
-    l: Linked,
+impl DerefMut for Walk {
+    fn deref_mut(&mut self) -> &mut Cabled {
+        &mut self.0
+    }
 }
 
 impl Walk {
-    /// The phone started for the first time, at its idle screen.
-    fn start(die: &Path) -> Result<Walk, Failed> {
-        let l = Linked::open("wd2_usb", die, |o, i| configured(o, i, &[]));
-        let mut w = Walk { l };
-        for asked in ASKED_SHA256[0] {
-            w.until("the first start's question", |w| w.rows(0..208) == asked)?;
-            w.on(SECOND / 2);
-            w.l.press("lsk");
-        }
-        w.on(12 * SECOND);
-        Ok(w)
-    }
-
-    fn on(&mut self, steps: u64) {
-        let to = self.l.s.steps() + steps;
-        self.l.run_to(to);
-    }
-
-    /// The SHA-256 of the display's `rows`.
-    fn rows(&self, rows: core::ops::Range<usize>) -> String {
-        self.l.s.frames().first().map_or_else(String::new, |f| {
-            let row = f.rgb.len() / usize::from(f.height);
-            sha256_hex(&f.rgb[rows.start * row..rows.end * row]).to_string()
-        })
-    }
-
-    /// Runs until `is`, a look every 50 ms, [`LONGEST`] at most.
-    fn until(&mut self, what: &str, mut is: impl FnMut(&mut Walk) -> bool) -> Result<(), Failed> {
-        let by = self.l.s.steps() + LONGEST;
-        while !is(self) {
-            if self.l.s.steps() >= by {
-                return Err(fail(format!(
-                    "{what} is not there after {}: the display's middle is {}",
-                    secs(LONGEST),
-                    self.rows(PANE)
-                )));
-            }
-            self.on(LOOK);
-        }
-        Ok(())
-    }
-
-    fn cable(&mut self, action: PlugAction) {
-        self.l.command(Command::Plug {
-            what: PlugAt::new("pop-port", "usb-cable"),
-            action,
-        });
-    }
-
     /// `step` as a job of its own; the phone's answer.
     fn step(&mut self, step: FileStep) -> Result<FileAnswer, Failed> {
         let (_, r) = self.l.job(job(step), Duration::from_secs(300));
@@ -328,7 +269,7 @@ fn pulled_out(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
     };
     w.on(SECOND / 2);
     w.cable(PlugAction::Out);
-    let over = |w: &Walk| {
+    let over = |w: &Cabled| {
         w.l.ups[n..].iter().find_map(|(_, u)| match u {
             ngfxe_pc::Update::Finished { id: i, result } if *i == id => Some(result.is_ok()),
             _ => None,
@@ -348,7 +289,7 @@ fn pulled_out(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
 
 /// The whole walk: its log's file and its end.
 fn whole(c: &mut Checks, die: &Path) -> Result<(Vec<u8>, Logged), Failed> {
-    let mut w = Walk::start(die)?;
+    let mut w = Walk(Cabled::start("wd2_usb", die)?);
     let t0 = std::time::Instant::now();
     w.cable(PlugAction::In);
     c.eq(
