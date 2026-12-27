@@ -218,15 +218,17 @@ describe("the toasts", () => {
     act(() => {
       h.store.setState({ downloads: [...h.store.getState().downloads, { name: "snap-000002.snap", size: 900 }] });
     });
-    expect(await screen.findByText("Saved snap-000002.snap")).toBeTruthy();
+    expect(await screen.findByText("snap-000002.snap · 900 B")).toBeTruthy();
+    expect(screen.getByText("Sent to your downloads")).toBeTruthy();
     expect(h.store.getState().notice).toBeNull();
     // a screenshot: the file, then the core's notice
     const scale = h.store.getState().phone?.scale ?? 0;
     act(() => {
       h.store.getState().runCommand("screenshot");
     });
-    expect(await screen.findByText(/^Saved screen-.*\.png$/)).toBeTruthy();
-    expect(screen.getByText(new RegExp(`· the screen at ${String(scale)}×$`))).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(`^screen-.*\\.png · .* · the screen at ${String(scale)}×$`)),
+    ).toBeTruthy();
     await waitFor(() => {
       expect(said.some((t) => t.startsWith("Screenshot"))).toBe(true);
     });
@@ -240,21 +242,21 @@ describe("the toasts", () => {
     act(() => {
       h.store.setState({ downloads: [...h.store.getState().downloads, { name: "snap-000777.snap", size: 900 }] });
     });
-    const saved = (await screen.findByText("Saved snap-000777.snap")).closest("[data-sonner-toast]");
-    expect(saved).toHaveTextContent("900 B");
+    const sent = (await screen.findByText("snap-000777.snap · 900 B")).closest("[data-sonner-toast]");
+    expect(sent).toHaveTextContent("Sent to your downloads");
     // a file of another kind keeps its own toast
     act(() => {
       h.store.setState({ downloads: [...h.store.getState().downloads, { name: "screen-000777.png", size: 800 }] });
     });
-    expect(await screen.findByText("Saved screen-000777.png")).toBeTruthy();
+    expect(await screen.findByText(/^screen-000777\.png · 800 B/)).toBeTruthy();
     const refused = "The snapshot went only to your downloads: this browser's storage is full";
     act(() => {
       h.store.getState().showNotice({ text: refused, error: true });
     });
     const said = (await screen.findByText(refused)).closest("[data-sonner-toast]");
-    expect(screen.queryByText("Saved snap-000777.snap")).toBeNull();
+    expect(screen.queryByText("snap-000777.snap · 900 B")).toBeNull();
     expect(said?.textContent).toBe(refused);
-    expect(screen.getByText("Saved screen-000777.png")).toBeTruthy();
+    expect(screen.getByText(/^screen-000777\.png · 800 B/)).toBeTruthy();
   });
 
   it("say that the phone failed and what can be done, one press from the capture, and let go as it starts again", async () => {

@@ -666,8 +666,8 @@ function Toasts({ store }: { store: StudioStore }) {
     () =>
       store.subscribe((s: StudioState, before: StudioState) => {
         if (s.downloaded && s.downloaded !== before.downloaded) {
-          notify.success(`Saved ${s.downloaded.name}`, {
-            description: `${human(s.downloaded.size)}, in your downloads`,
+          notify.success("Sent to your downloads", {
+            description: `${s.downloaded.name} · ${human(s.downloaded.size)}`,
           });
         }
         if (s.error && s.error !== before.error) notify.error(s.error.message);

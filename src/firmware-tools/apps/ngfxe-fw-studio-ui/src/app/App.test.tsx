@@ -575,6 +575,17 @@ describe("the studio's page", () => {
     expect(screen.queryByText("Downloaded y", { selector: "[data-sonner-toast] *" })).toBeNull();
   });
 
+  it("says that a file went to the downloads, with its name and size, not that it is saved", async () => {
+    const { store } = rig();
+    render(<StudioApp store={store} />);
+    act(() => {
+      store.setState({ downloaded: { name: "mcu.bin", size: 4096, at: 1 } });
+    });
+    const said = (await screen.findByText("Sent to your downloads")).closest("[data-sonner-toast]");
+    expect(said?.textContent).toMatch(/mcu\.bin · 4/);
+    expect(said?.textContent).not.toMatch(/saved/i);
+  });
+
   it("keeps the view's preferences per browser, never a path", () => {
     const kept = new Map<string, string>();
     const { store } = rig(undefined, kept);

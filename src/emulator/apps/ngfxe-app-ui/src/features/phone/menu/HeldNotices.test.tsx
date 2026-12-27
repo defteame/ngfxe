@@ -31,7 +31,7 @@ describe("the quiet notices", () => {
     setToastRoom(room(true));
     render(<Count />);
     act(() => {
-      notify.success("Saved screen-000001.png", { description: "2.8 KB, in your downloads" });
+      notify.success("Sent to your downloads", { description: "screen-000001.png · 2.8 KB" });
       notify.info("The phone sent multimedia message 3", { action: { label: "Show", onClick: shown } });
     });
     expect(screen.getByTestId("unseen").textContent).toBe("2");
@@ -46,7 +46,7 @@ describe("the quiet notices", () => {
     render(<HeldNotices />);
     const items = screen.getAllByRole("listitem").map((li) => li.textContent);
     expect(items[0]).toContain("multimedia message 3");
-    expect(items[1]).toContain("2.8 KB, in your downloads");
+    expect(items[1]).toContain("screen-000001.png · 2.8 KB");
     expect(screen.getByTestId("unseen").textContent).toBe("0");
     fireEvent.click(screen.getByRole("button", { name: "Show" }));
     expect(shown).toHaveBeenCalledOnce();
@@ -59,8 +59,8 @@ describe("the quiet notices", () => {
     setToastRoom(room(true));
     render(<Count />);
     act(() => {
-      notify.success("Saved snap-000001.snap", { id: "snapshot" });
-      notify.success("Saved screen-000001.png");
+      notify.success("Sent to your downloads", { id: "snapshot", description: "snap-000001.snap · 900 B" });
+      notify.success("Sent to your downloads", { description: "screen-000001.png · 2.8 KB" });
     });
     expect(screen.getByTestId("unseen").textContent).toBe("2");
     act(() => {
@@ -69,7 +69,7 @@ describe("the quiet notices", () => {
     expect(screen.getByTestId("unseen").textContent).toBe("1");
     render(<HeldNotices />);
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      expect.stringContaining("Saved screen-000001.png"),
+      expect.stringContaining("screen-000001.png · 2.8 KB"),
     ]);
   });
 
@@ -77,7 +77,7 @@ describe("the quiet notices", () => {
     setToastRoom(room(false));
     render(<Count />);
     act(() => {
-      notify.success("Saved screen-000002.png");
+      notify.success("Sent to your downloads", { description: "screen-000002.png · 2.8 KB" });
     });
     expect(screen.getByTestId("unseen").textContent).toBe("0");
   });

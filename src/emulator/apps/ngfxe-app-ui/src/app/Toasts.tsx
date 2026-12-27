@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Toasts, for what would otherwise pass unseen:
-// - a file handed to the browser to save (a snapshot, a screenshot, an exported phone);
+// - a file handed to the browser (a snapshot, a screenshot, an exported phone): *Sent to your downloads*, never *Saved*,
+//   since the browser says nothing of what became of it (it may ask where, or refuse);
 // - an error the launcher's line or the phone's hint line says while the person looks elsewhere;
 // - the core's answer to a command just given (a text message, a call, a hang-up, the operator's settings), for as long
 //   as its words take to read; news that answers nothing is left to a phone's window, whose bar keeps its live status;
@@ -28,7 +29,7 @@
 // and a live camera's or microphone's notice of working again takes away the error that said it could not
 // (`../model/status/noticeSubject.ts`).
 //
-// One channel an event: a file saved is its toast, and the core's notice of it (`ONE_EVENT_MS`, `SAME_STEP_MS`) leaves
+// One channel an event: a file sent is its toast, and the core's notice of it (`ONE_EVENT_MS`, `SAME_STEP_MS`) leaves
 // the status line. A snapshot the browser's storage refused after its file was saved says so in the file's place, never
 // beside it. An error the open dialog states (the stop dialog's problem) is neither a toast nor on the status line. A
 // multimedia message sent while the sent messages are open shows in their list, with no toast.
@@ -93,6 +94,9 @@ const ONE_EVENT_MS = 1000;
 
 /** How long before a file saved a notice is its notice, ms (the demo core says the snapshot's first). */
 const SAME_STEP_MS = 250;
+
+/** A file handed to the browser: its toast's first line. */
+const SENT = "Sent to your downloads";
 
 /** A screenshot's file, as the core names it. */
 const SCREENSHOT = /^screen-.*\.png$/;
@@ -180,8 +184,8 @@ export function Toasts() {
         const d = s.downloads.at(-1);
         if (d && d !== before.downloads.at(-1)) {
           const scale = SCREENSHOT.test(d.name) && s.phone ? ` · the screen at ${String(s.phone.scale)}×` : "";
-          toast.success(`Saved ${d.name}`, {
-            description: `${formatSize(d.size)}${scale}`,
+          toast.success(SENT, {
+            description: `${d.name} · ${formatSize(d.size)}${scale}`,
             // the storage may refuse it yet: said in this one's place
             ...(SNAPSHOT.test(d.name) ? { id: subjectToast("snapshot") } : {}),
           });

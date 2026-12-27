@@ -388,7 +388,7 @@ describe("Stop's dialog", () => {
     });
     // where the snapshot is, is said by its notice alone, in the place of its file's
     expect(await screen.findByText(ONLY_DOWNLOADED)).toBeInTheDocument();
-    expect(screen.queryByText(/^Saved snap-/)).toBeNull();
+    expect(screen.queryByText(/^snap-.* · /)).toBeNull();
   });
 
   it("always has a way to stop a phone that isn't being saved, its snapshot refused too", async () => {
@@ -452,7 +452,7 @@ describe("Stop's dialog", () => {
       expect(h.store.getState().message?.text).toBe("Stopped: Everyday phone is saved");
     });
     expect(await screen.findByText(ONLY_DOWNLOADED)).toBeInTheDocument();
-    expect(screen.queryByText(/^Saved snap-/)).toBeNull();
+    expect(screen.queryByText(/^snap-.* · /)).toBeNull();
   });
 
   it("has its usual choices again once the phone is saved again", async () => {
