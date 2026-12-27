@@ -284,6 +284,9 @@ impl<E: Opens> Phone<E> {
                     self.input.forget();
                     self.start_input_clock();
                     h.audio_flush();
+                    // the pages and connections asked for before are not this phone's: its own requests come after this
+                    self.net.flush(h);
+                    self.net.links_gone(&self.s);
                     self.anchor(h);
                     // a sound kept whole ends where the machine went back
                     self.close_take(h);

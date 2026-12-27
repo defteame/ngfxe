@@ -22,7 +22,8 @@
 //! | a suite offered over the air | [`World::ota_offer`] |
 //!
 //! The network as a person sees it (the cell, the registration, the call) is [`AnyNode::network`]; whether the phone has
-//! yet to get the operator's settings is [`AnyNode::settings_due`].
+//! yet to get the operator's settings is [`AnyNode::settings_due`]; the phone's own connections that the host carries are
+//! [`AnyNode::relay_links`].
 //!
 //! The pump prints its lines (`NET …`, `VNET …`) into the node's own stream, through the effects the node lends with
 //! its network.
@@ -469,5 +470,12 @@ impl AnyNode {
     #[must_use]
     pub fn settings_due(&self) -> Option<bool> {
         self.bound()?.0.settings_due()
+    }
+
+    /// The relay's links that the host carries for the phone on this node, by id (`Vnet::relay_links`); none without a
+    /// relay.
+    #[must_use]
+    pub fn relay_links(&self) -> Vec<u32> {
+        self.bound().map(|(net, _)| net.relay_links()).unwrap_or_default()
     }
 }

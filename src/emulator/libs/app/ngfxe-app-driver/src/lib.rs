@@ -18,6 +18,9 @@
 //! browser's `fetch`, `crypto.subtle` and `DecompressionStream`) and installs a die through this core's `import`. The
 //! module gives it the two versions a die is judged by, `factory_revision()` and `machine_behaviour()`.
 
+// the internet's answers in the web core, for the run that asked: the web core's alone, built natively for its tests
+#[cfg(any(target_arch = "wasm32", test))]
+mod answers;
 pub mod display;
 pub mod driver;
 pub mod dsp;

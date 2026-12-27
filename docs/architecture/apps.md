@@ -815,6 +815,11 @@ events. The answers come back as commands, logged whole at their step, so a repl
 `ngfxe-host-fetch` answers the requests. Each part's state is a section of its own, registered only when the part is
 there.
 
+An answer goes to the run of the phone that asked, and to no later one. When a phone stops, starts or goes back to a
+snapshot, the app drops what was asked before, answers still on their way too, and closes the phone's own connections
+(the driver's `Host::network_flush`). A phone that goes on from a snapshot asks again for the pages it waits for, and is
+told at once that the connections it had open are gone.
+
 In the app, *Emulate operator network* (`--net gprs=1,internet=operator`) brings the operator's own services.
 *Enable internet* brings the internet beyond it (`internet=host`): through ngfxe's gateway in a browser, directly from
 this computer in the desktop app. A new phone has both on. The session's and the command line's defaults are off.

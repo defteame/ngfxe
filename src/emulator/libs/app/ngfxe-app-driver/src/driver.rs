@@ -476,6 +476,8 @@ impl<E: Opens> Phone<E> {
     /// # Errors
     /// The session's refusal: the lines it printed, then its refusal's (the window shows them).
     pub fn open<H: Host>(launch: Launch, h: &mut H) -> Result<Phone<E>, NotOpened> {
+        // what the phone before asked of the internet is not answered to this one
+        h.network_flush();
         let Launch {
             mut options,
             mut inputs,
@@ -616,6 +618,9 @@ impl<E: Opens> Phone<E> {
             s,
         };
         p.s.keep_live_inputs(p.live.media_kept());
+        if restoring {
+            p.net.links_gone(&p.s);
+        }
         if let Some(path) = replay {
             p.open_log(path, h);
         }

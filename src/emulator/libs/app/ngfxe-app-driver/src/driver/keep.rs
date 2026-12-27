@@ -935,6 +935,8 @@ impl<E: Opens> Phone<E> {
         self.closed = true;
         self.s.end();
         self.drain(h);
+        // its connections end with it
+        self.net.flush(h);
         // the motor's state no longer on the sound's way (`vibra`)
         self.vibra_none(h);
         self.close_take(h);

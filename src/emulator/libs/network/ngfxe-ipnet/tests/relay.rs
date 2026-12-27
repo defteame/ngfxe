@@ -43,6 +43,7 @@ fn a_tcp_link_opens_carries_and_closes() {
     let mut now = MS;
     n.input(now, &tcp_to(FAR, 7000, 1025, 5000, 0, flag::SYN, &[]));
     // asked for and the SYN kept: nothing to the phone
+    assert!(n.relay().unwrap().carried().is_empty(), "the ask is not taken yet");
     assert_eq!(
         n.relay_take_asks(),
         [Ask::Open {
@@ -504,6 +505,11 @@ fn five_tunnels() -> (Network, Vec<u8>, u32) {
     let next = handset::ask_proxy(&mut n, TUNNEL + 4, &req);
     assert!(n.relay_take_asks().is_empty(), "the host has no link free");
     assert_eq!(n.relay().unwrap().links[4].state, State::Waiting);
+    assert_eq!(
+        n.relay().unwrap().carried(),
+        [1, 2, 3, 4],
+        "the host has not heard of the fifth"
+    );
     (n, req, next)
 }
 

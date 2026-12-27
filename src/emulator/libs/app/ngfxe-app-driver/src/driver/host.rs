@@ -197,6 +197,12 @@ pub trait Host {
     fn relay_answers(&mut self, out: &mut Vec<ngfxe_emu_proto::payload::RelayAnswer>) {
         let _ = out;
     }
+    /// Another run begins, or this one ends: a phone opened, gone back to a snapshot, or closed. What was asked before of
+    /// the internet and the relay is awaited no more: no answer to it comes out of [`Host::internet_answers`] or
+    /// [`Host::relay_answers`], one still on its way neither, and the relay's links close. A phone's network numbers its
+    /// requests and links itself, so another run's answer would pass for one of its own. Nothing by default (a host
+    /// without either).
+    fn network_flush(&mut self) {}
     /// Where the host's pages come from, for people: [`ngfxe_app_model::internet::THROUGH_HOST`] by default (natively),
     /// a relay's in the browser.
     fn internet_through(&self) -> &'static str {

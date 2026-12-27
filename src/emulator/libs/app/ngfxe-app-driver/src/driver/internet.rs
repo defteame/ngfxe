@@ -40,6 +40,25 @@ impl NetDue {
         self.internet.as_ref()
     }
 
+    /// Another run of the phone: what was asked before is answered no more ([`Host::network_flush`]). A phone gone back to
+    /// a snapshot asks again for what that waits for.
+    pub(super) fn flush<H: Host>(&mut self, h: &mut H) {
+        self.internet_due.clear();
+        self.relay_due.clear();
+        h.network_flush();
+    }
+
+    /// The connections the phone has open in the snapshot that `s` goes on from: the host has none of them, which the
+    /// phone is told at the next slice's top. It would wait for each until its idle limit.
+    pub(super) fn links_gone(&mut self, s: &Session) {
+        let gone = s.relay_links().into_iter().map(|id| RelayAnswer::Failed {
+            id,
+            why: RelayFailure::Gone,
+            detail: String::from("open when the snapshot was saved"),
+        });
+        self.relay_due.extend(gone);
+    }
+
     /// The internet port's request, to the host; a host that cannot fetch it has it answered at the next slice's top
     /// with its reason.
     pub(super) fn internet_ask<H: Host>(&mut self, h: &mut H, r: NetRequest) {

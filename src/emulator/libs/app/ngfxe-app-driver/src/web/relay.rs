@@ -7,10 +7,10 @@
 //!
 //! Offered when the page's environment names a gateway, the page holds its access code, and the gateway's status names
 //! the relay (`"relay": [1]`, asked at `hello`); otherwise the capability is unavailable, with the reason
-//! ([`Relay::off`]). One socket per phone: opened at its first ask, its asks held until it is open, closed when the
-//! phone is released. The worker's own WebSocket carries the access code's cookie to `gw.` (same-site); the page's CSP
-//! names the gateway's `wss://` origin beside its `https://` one (`ngfxe_app_model::env::EnvFile::connect_origins`). A
-//! socket that closes under open links fails them (*past a limit* when the gateway closed it with `1013`, its words;
+//! ([`Relay::off`]). One socket per run of a phone: opened at its first ask, its asks held until it is open, closed when
+//! the phone is released or goes back to a snapshot. The worker's own WebSocket carries the access code's cookie to
+//! `gw.` (same-site); the page's CSP names the gateway's `wss://` origin beside its `https://` one
+//! (`ngfxe_app_model::env::EnvFile::connect_origins`). A socket that closes under open links fails them (*past a limit* when the gateway closed it with `1013`, its words;
 //! else *gone*); a new one opens at the next link's ask after a wait that doubles with each consecutive close (1, 2, 4
 //! … 30 s, jittered; longer if a `1013`'s words name more), and a link asked before then fails at once, as it does
 //! while the way to the gateway fails ([`super::internet::Gateway`]). For a socket the gateway would not open (the
@@ -97,7 +97,7 @@ impl Relay {
             .or_else(|| self.gateway.borrow().relay_off().map(str::to_owned))
     }
 
-    /// The phone was let go: its socket closed, its links forgotten.
+    /// The phone was let go, or went back to a snapshot: its socket closed, its links forgotten.
     pub(super) fn close(&mut self) {
         self.socket = None;
         self.live.clear();

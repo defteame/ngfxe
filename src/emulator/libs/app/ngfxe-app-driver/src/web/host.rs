@@ -21,6 +21,7 @@ use super::live::LiveMic;
 use super::makers::{compile_us, makings, makings_done};
 use super::run::{kick_keeper, media_type, post_download};
 use super::{Port, Shared, console_error, internet, post_on, relay};
+use crate::answers::Answers;
 use crate::display::Screen;
 use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, PcIn, PcOut, Persist, Phone, RingCarry};
 use crate::posted::Posted;
@@ -128,9 +129,9 @@ pub(super) struct Services {
     pub(super) sound_hook: Option<Function>,
     /// The sounds the layer gave, for the next slice ([`Host::sound_answers`]).
     pub(super) sounds_ready: Rc<RefCell<VecDeque<ngfxe_emu_proto::payload::SoundAnswer>>>,
-    /// The internet through this computer: the relay's answers that have come, for the driver
-    /// ([`Host::internet_answers`]) …
-    internet: Rc<RefCell<VecDeque<ngfxe_emu_proto::payload::NetAnswer>>>,
+    /// The internet through this computer: the relay's answers that have come to what this run of the phone asked, for
+    /// the driver ([`Host::internet_answers`]) …
+    internet: Answers,
     /// … and why the page has none, when it has none (no relay, or no access code for it; found at `hello`) …
     pub(super) internet_off: Option<String>,
     /// … and the way to the gateway its requests go to (the page's `hello`, from its `env.json`), kept graceful.
@@ -160,7 +161,7 @@ impl Services {
             pc_hook: None,
             sound_hook: None,
             sounds_ready: Rc::default(),
-            internet: Rc::default(),
+            internet: Answers::default(),
             internet_off: Some(ngfxe_app_model::internet::NO_SITE_RELAY.to_owned()),
             gateway: Rc::clone(&gateway),
             relay: relay::Relay::new(
@@ -524,17 +525,19 @@ impl Host for Services {
         {
             return Err(why);
         }
-        let q = Rc::clone(&self.internet);
+        let asked = self.internet.asked();
         let g = Rc::clone(&self.gateway);
-        wasm_bindgen_futures::spawn_local(async move {
-            let a = internet::fetch(&g, &r).await;
-            q.borrow_mut().push_back(a);
-        });
+        wasm_bindgen_futures::spawn_local(async move { asked.came(internet::fetch(&g, &r).await) });
         Ok(())
     }
 
     fn internet_answers(&mut self, out: &mut Vec<ngfxe_emu_proto::payload::NetAnswer>) {
-        out.extend(self.internet.borrow_mut().drain(..));
+        self.internet.take(out);
+    }
+
+    fn network_flush(&mut self) {
+        self.internet.flush();
+        self.relay.close();
     }
 
     fn internet_through(&self) -> &'static str {

@@ -221,6 +221,18 @@ impl Relay {
         crate::dns::keep(&mut self.names, name, addr, until, NAMES_MAX);
     }
 
+    /// The links the host carries, by id: open, or asked for. One that waits, or whose ask the host has not taken, is
+    /// none of them. After a load the host has none of these ([`Failure::Gone`]).
+    #[must_use]
+    pub fn carried(&self) -> Vec<u32> {
+        let untaken = |id| {
+            let mut asks = self.asks.iter().filter(|a| a.id() == id);
+            asks.any(|a| matches!(a, Ask::Open { .. } | Ask::Datagram { .. }))
+        };
+        let links = self.links.iter().filter(|l| l.state != State::Waiting);
+        links.map(|l| l.id).filter(|&id| !untaken(id)).collect()
+    }
+
     /// Writes the relay's line of the report.
     ///
     /// # Errors

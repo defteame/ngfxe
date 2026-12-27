@@ -46,6 +46,12 @@ impl Vnet {
         self.ip_out().relay_answer(now, a)
     }
 
+    /// The relay's links the host carries, by id ([`ngfxe_ipnet::relay::Relay::carried`]); none without the relay.
+    #[must_use]
+    pub fn relay_links(&self) -> Vec<u32> {
+        self.user_plane.ip.relay().map(|r| r.carried()).unwrap_or_default()
+    }
+
     /// The push-to-talk link's frames for the host, oldest first, each once; none without the service (`--net poc=on`)
     /// or before the far side's hello.
     pub fn poc_frames(&mut self) -> Vec<Vec<u8>> {

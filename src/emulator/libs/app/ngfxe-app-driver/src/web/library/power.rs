@@ -986,8 +986,6 @@ pub(in crate::web) async fn power_on(
     display_blank(w, Some(&face));
     let opened = {
         let mut wb = w.borrow_mut();
-        // a new phone, a new relay socket
-        wb.services.relay.close();
         Phone::open(launch, &mut wb.services)
     };
     match opened {

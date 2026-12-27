@@ -80,6 +80,15 @@ impl Session {
             .unwrap_or(self.options.net.cell.settings)
     }
 
+    /// The phone's own connections that the host carries (`Event::RelayAsk`), by id, as the machine has them now. After a
+    /// load, or a start from a snapshot, the host has none of them: a frontend answers each with
+    /// `RelayFailure::Gone`, or the phone waits for it until its idle limit.
+    #[must_use]
+    pub fn relay_links(&self) -> Vec<u32> {
+        let nodes = self.assembled.machine.nodes().iter();
+        nodes.flat_map(AnyNode::relay_links).collect()
+    }
+
     /// The phone's sound streams, each with its name and format, in the order the session renders them.
     #[must_use]
     pub fn sounds(&self) -> Vec<SoundStream> {

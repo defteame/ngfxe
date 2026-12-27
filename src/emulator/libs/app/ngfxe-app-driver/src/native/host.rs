@@ -105,13 +105,13 @@ pub(super) struct Services {
     pub(super) send_by: Option<Via>,
     /// A phone is opening: the host's camera, microphone and virtual PC are not its until it runs (`live_open`).
     opening: bool,
-    /// The internet through this computer: the fetcher's port, opened at a phone's first request and kept (its threads
-    /// idle between phones).
+    /// The internet through this computer: the fetcher's port, opened at the first request of each run of a phone, whose
+    /// answers alone come out of it.
     internet: Option<ngfxe_host_fetch::Port>,
     /// The built-in sounds: the folder beside the program (or the repository's), and answers waiting for the next
     /// slice.
     sounds: SoundsHere,
-    /// The relay: this computer's sockets, opened at a phone's first ask and kept.
+    /// The relay: this computer's sockets, opened at the first ask of each run of a phone and closed with it.
     relay: Option<ngfxe_host_fetch::relay::Relay>,
 }
 
@@ -400,6 +400,12 @@ impl Host for Services {
             out.extend(r.take());
         }
     }
+
+    // the port and the relay with all they hold: an answer still on its way has nowhere to go, the links' sockets close
+    fn network_flush(&mut self) {
+        self.internet = None;
+        self.relay = None;
+    }
 }
 
 /// What `pc` has to say of the deletes since it was last asked.
@@ -414,9 +420,12 @@ pub(super) fn deletes(pc: &mut PcModule) -> Vec<Event> {
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
+    use std::sync::mpsc::{Receiver, Sender, channel};
 
     use super::*;
     use crate::native::blob_parts;
+    use ngfxe_emu_proto::payload::{NetAnswer, NetAsk, NetFailure, NetRequest, RelayAnswer, RelayAsk};
+    use ngfxe_host_fetch::{Internet, Port, failed, relay};
     use serde_json::{Value, json};
 
     /// The page, as the core's messages reach it.
@@ -455,5 +464,74 @@ mod tests {
         );
         assert_eq!(bytes, [1, 2, 3, 4]);
         assert!(page.events.lock().unwrap().is_empty(), "no other word to the page");
+    }
+
+    /// A slow internet: it says which request it has begun with, and answers it when told to.
+    struct Slow {
+        begun: Mutex<Sender<u32>>,
+        go: Mutex<Receiver<()>>,
+    }
+
+    impl Internet for Slow {
+        fn answer(&self, r: &NetRequest) -> NetAnswer {
+            let _ = self.begun.lock().unwrap().send(r.id);
+            let _ = self.go.lock().unwrap().recv();
+            failed(r.id, NetFailure::NoSuchName, "")
+        }
+    }
+
+    #[test]
+    fn what_one_run_of_a_phone_asked_for_is_not_answered_to_the_next() {
+        let page = Arc::new(Page::default());
+        let keeper = Keeper::start(page.clone(), || {}).unwrap();
+        let mut s = Services::new(page, keeper);
+        let answers = |s: &mut Services| {
+            let (mut pages, mut links) = (Vec::new(), Vec::new());
+            s.internet_answers(&mut pages);
+            s.relay_answers(&mut links);
+            (pages.iter().map(|a| a.id).collect::<Vec<_>>(), links)
+        };
+        // an internet with one thread: it begins with a request once the answer to the one before is given
+        let (begun, begins) = channel();
+        let (go, told) = channel();
+        let slow = Slow {
+            begun: Mutex::new(begun),
+            go: Mutex::new(told),
+        };
+        s.internet = Some(Port::new(Arc::new(slow), 1));
+        s.relay = Some(relay::Relay::echo());
+        for id in 1..=3 {
+            let name = String::from("wap.test");
+            s.internet(NetRequest {
+                id,
+                ask: NetAsk::Resolve { name },
+            })
+            .unwrap();
+        }
+        let open = RelayAsk::Open {
+            id: 1,
+            addr: [1, 2, 3, 4],
+            port: 7,
+        };
+        s.relay(open).unwrap();
+        assert_eq!(begins.recv(), Ok(1));
+        go.send(()).unwrap();
+        assert_eq!(begins.recv(), Ok(2), "the first is answered, the second under way");
+        assert_eq!(
+            answers(&mut s),
+            (vec![1], vec![RelayAnswer::Opened { id: 1 }]),
+            "the run that asked"
+        );
+
+        // the phone stops: the second's answer comes after it, and data for its link
+        let data = vec![1, 2];
+        s.relay(RelayAsk::Send { id: 1, data }).unwrap();
+        s.network_flush();
+        go.send(()).unwrap();
+        assert!(
+            begins.recv().is_err(),
+            "the second is answered, and nobody waits for the third"
+        );
+        assert_eq!(answers(&mut s), (Vec::new(), Vec::new()), "another run");
     }
 }
