@@ -56,6 +56,11 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         }
     }
 
+    /// The makings away at once at most ([`DispatchOptions::makings`]), if any count is kept.
+    fn most_away(&self, caps: &Caps) -> Option<usize> {
+        (caps.answers_soon && self.opts.makings != 0).then_some(self.opts.makings as usize)
+    }
+
     /// **Hands off a warm start's makings ahead** ([`DispatchOptions::warm_ahead`]): the profile's next entries, each
     /// from the state its entry names, while fewer than the option's makings are in flight, and one at a time where they
     /// are to come apart ([`DispatchOptions::warm_every`]). Entries the cache holds, gave up on or has no room for are
@@ -63,7 +68,11 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     /// run hands off its next.
     pub(super) fn warm_ahead<B: C55xBus + Ram + 'static>(&mut self, core: &mut Lead3<B>, bus: &mut B) {
         let caps = self.exec.caps();
-        let cap = caps.warm_ahead.unwrap_or(self.opts.warm_ahead) as usize;
+        let mut cap = caps.warm_ahead.unwrap_or(self.opts.warm_ahead) as usize;
+        if let Some(most) = self.most_away(&caps) {
+            // room left for the run's own
+            cap = cap.min(most / 2);
+        }
         if cap == 0 || !(self.exec_away && self.opts.away && caps.makes_away) {
             self.warm_go = false;
             return;
@@ -131,6 +140,12 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             self.sync(core);
             self.warm_pcs(r);
             return Ok(r);
+        }
+        if self
+            .most_away(&self.exec.caps())
+            .is_some_and(|most| self.jobs.len() >= most)
+        {
+            return Err(self.put_off(pc, key));
         }
         let m = Making {
             pc,

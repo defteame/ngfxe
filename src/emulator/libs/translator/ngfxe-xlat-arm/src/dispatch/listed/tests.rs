@@ -6,7 +6,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use ngfxe_xlat::exec::{Caps, Ctx, Executor, Job, MadeBack, Safe};
+use ngfxe_xlat::exec::{Caps, Ctx, Executor, Job, LATER, MAKINGS, MadeBack, Safe};
 use ngfxe_xlat::ir::Func;
 
 use super::super::tests::{count_loop, dispatcher};
@@ -158,6 +158,8 @@ fn the_bytes_read_back_whole() {
 #[derive(Default)]
 struct Away {
     safe: Safe,
+    /// The answers come late ([`Caps::answers_soon`]).
+    late: bool,
     jobs: Vec<(u64, Job<Block>)>,
 }
 
@@ -168,6 +170,7 @@ impl Executor<Arm7> for Away {
         Caps {
             makes_away: true,
             resumes: true,
+            answers_soon: !self.late,
             ..Caps::PLAIN
         }
     }
@@ -224,6 +227,68 @@ fn a_listed_key_past_one_in_the_making_asks_again() {
     assert_eq!((d.stats.listed, d.in_flight()), (2, 1), "made at once");
     d.collect(&c);
     assert!(d.find(0x2006, true, &c).is_some());
+}
+
+/// No more makings are away at once than the option says ([`DispatchOptions::makings`]): a key just hot beyond them, by its
+/// meetings or by the list, is asked for again [`LATER`] meetings on. Without the option, or where the answers come late,
+/// each is made at once.
+#[test]
+fn a_key_waits_its_turn_while_enough_are_being_made() {
+    const HOT: u32 = 100;
+    // two loops, too far apart for one making to hold both
+    let mut c = thumb_code(0x2000, &[0x3801, 0xD1FD, 0x4770]);
+    c.lay(0x4000, &[0x3902, 0xD1FD, 0x4770].map(u16::to_be_bytes).concat());
+    let of = |makings, late| {
+        let opts = DispatchOptions {
+            hot: HOT,
+            makings,
+            ..DispatchOptions::default()
+        };
+        Dispatcher::<_, Arm7>::new(
+            Away {
+                late,
+                ..Away::default()
+            },
+            opts,
+        )
+    };
+    let with = |makings| of(makings, false);
+    let meet = |d: &mut Dispatcher<Away>, pc: u32, n: u32| {
+        for _ in 0..n {
+            assert!(d.find(pc, true, &c).is_none());
+        }
+        (d.in_flight(), d.stats.put_off)
+    };
+    for mut free in [with(0), of(1, true)] {
+        meet(&mut free, 0x2000, HOT);
+        assert_eq!(meet(&mut free, 0x4000, HOT), (2, 0), "no limit");
+    }
+    assert_eq!(DispatchOptions::default().makings, MAKINGS, "as built");
+
+    let mut d = with(1);
+    assert_eq!(meet(&mut d, 0x2000, HOT), (1, 0));
+    assert_eq!(meet(&mut d, 0x4000, HOT), (1, 1), "put off");
+    assert_eq!(meet(&mut d, 0x4000, LATER - 1), (1, 1), "asked for no sooner");
+    assert_eq!(meet(&mut d, 0x4000, 1), (1, 2));
+    d.collect(&c);
+    assert!(d.find(0x2000, true, &c).is_some());
+    assert_eq!(meet(&mut d, 0x4000, LATER), (1, 2), "its turn");
+
+    // hot at once by an earlier session's list
+    let mut first = with(0);
+    first.keep_list(&[]);
+    for pc in [0x2000, 0x4000] {
+        meet(&mut first, pc, HOT);
+        first.collect(&c);
+    }
+    let mut d = with(1);
+    d.keep_list(&first.list());
+    assert_eq!(meet(&mut d, 0x2000, 1), (1, 0));
+    assert_eq!(meet(&mut d, 0x4000, 1), (1, 1));
+    assert_eq!(d.stats.listed, 1, "one made by the list");
+    d.collect(&c);
+    assert_eq!(meet(&mut d, 0x4000, LATER - 1), (0, 1));
+    assert_eq!(meet(&mut d, 0x4000, 1), (1, 1), "its turn");
 }
 
 /// A list's blocks made ahead: handed off in the list's order while fewer than so many makings are away, the run's own

@@ -111,6 +111,12 @@ pub trait Blocks<B: C55xBus> {
         0
     }
 
+    /// Has its blocks made away from the machine's thread a few at a time from now on, or as many at once as are hot.
+    /// It decides when blocks come, never what they do. Nothing by default.
+    fn few_makings(&mut self, on: bool) {
+        let _ = on;
+    }
+
     /// The blocks it holds (a report's count). None by default.
     fn blocks(&self) -> usize {
         0

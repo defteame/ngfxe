@@ -181,6 +181,10 @@ pub struct Caps {
     /// brings (the browser's second worker, answered only between slices): each making then has one round, its block
     /// ending before a bundle its copies lack.
     pub rounds_away: bool,
+    /// Whether the answer to a making away can come while a run goes on. Where answers come only between the runs (a
+    /// browser's page without shared memory), a dispatcher hands over all it has to make: a count of makings at once
+    /// (its option `makings`) would be all that a run brings.
+    pub answers_soon: bool,
     /// How many of a warm start's makings may be in flight before their first meeting (`DispatchOptions::warm_ahead`);
     /// `None`: the option's.
     pub warm_ahead: Option<u32>,
@@ -201,10 +205,21 @@ impl Caps {
         makes_away: false,
         makes_from_copies: false,
         rounds_away: true,
+        answers_soon: true,
         warm_ahead: None,
         ask_every: 1,
     };
 }
+
+/// The blocks a dispatcher has made away from the machine's thread at once, at most, as built (its option `makings`).
+/// The browser makes the blocks of all of a phone's translators on one worker, in turn: whatever waits there is ahead of
+/// the place met most a moment later. Two, a block being made and one behind it, would keep that worker busy; what is
+/// more leaves room for the way there and back.
+pub const MAKINGS: u32 = 4;
+
+/// The meetings more after which a dispatcher asks again for a block it put off because enough others were being made
+/// (its option `makings`).
+pub const LATER: u32 = 64;
 
 /// An executor of guest `G`'s blocks: compiles the IR to something it runs, and runs it.
 pub trait Executor<G: Guest> {

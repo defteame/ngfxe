@@ -249,6 +249,7 @@ fn quiet_accesses_leave_the_machine_as_the_rule_off() {
                 follow: 2,
                 resumes: true,
                 decline: 0,
+                makings: 0,
             };
             on.set_mcu_xlat_with(McuXlatMode::On, setup).unwrap();
         } else {

@@ -151,6 +151,11 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
         self.exec.settle(budget_us)
     }
 
+    /// [`DispatchOptions::makings`](super::DispatchOptions::makings) from now on: [`MAKINGS`] or no limit.
+    fn few_makings(&mut self, on: bool) {
+        self.opts.makings = if on { MAKINGS } else { 0 };
+    }
+
     /// Records kept of the blocks made from now on ([`Dispatcher::record`]).
     fn keep_records(&mut self, on: bool) {
         self.record(on);
@@ -213,11 +218,12 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
         if s.jobs != 0 {
             writeln!(
                 out,
-                "xlat      made off the machine's thread: {} block(s) from {} making(s) ({} made again with more bundles),                  {} after a flush dropped, {} away now",
+                "xlat      made off the machine's thread: {} block(s) from {} making(s) ({} made again with more bundles),                  {} after a flush dropped, {} put off, {} away now",
                 s.made_away,
                 s.jobs - s.rounds,
                 s.rounds,
                 s.stale_jobs,
+                s.put_off,
                 self.jobs.len()
             )?;
         }

@@ -38,16 +38,24 @@ fn ins(p: &mut Vec<u8>, bits: &str, fields: &[(u8, u32)]) {
 }
 
 /// `ADD #k, AC0`.
-fn add(p: &mut Vec<u8>, k: u32) {
+pub(super) fn add(p: &mut Vec<u8>, k: u32) {
     ins(p, ADD_K4, &[(b'k', k), (b'D', 0)]);
 }
 
 /// A branch back to the program's start, then two NOPs (the memory's bytes after it never read as its parallel
 /// second).
-fn back(p: &mut Vec<u8>) {
+pub(super) fn back(p: &mut Vec<u8>) {
     let l = -(p.len() as i32 + 3);
     ins(p, B_L16, &[(b'L', l as u32 & 0xFFFF)]);
     p.extend_from_slice(&[0x20, 0x20]);
+}
+
+/// A branch over 80 one-byte NOPs: more than the bundles a making copies and holds from its start (72), so that what
+/// follows keeps its own counters while it is away.
+pub(super) fn far_on(p: &mut Vec<u8>) {
+    const FAR: u32 = 80;
+    ins(p, B_L16, &[(b'L', FAR)]);
+    p.resize(p.len() + FAR as usize, 0x20);
 }
 
 /// The program's byte address `at` bytes from its start.
@@ -56,11 +64,11 @@ fn pc(at: usize) -> u32 {
 }
 
 /// Both cores and their buses: the interpreter's, the translator's (as [`lockstep`] takes them).
-type Cores = (Box<Lead3<SynthBus>>, Box<Lead3<SynthBus>>, SynthBus, SynthBus);
+pub(super) type Cores = (Box<Lead3<SynthBus>>, Box<Lead3<SynthBus>>, SynthBus, SynthBus);
 
 /// Both cores and buses of [`loop_case`]'s state with `code` at `synth::CODE` instead, AR1 at [`SLOW_WORD`] (page 0,
 /// linear), run 300 bundles by the interpreter first (the tripwires' ages saturated: one key a pc).
-fn case_of(code: &[u8]) -> Cores {
+pub(super) fn case_of(code: &[u8]) -> Cores {
     let (mut a, mut b, mut ba, _) = loop_case(1);
     let at = synth::CODE as usize;
     ba.ram[at..at + code.len()].copy_from_slice(code);
@@ -141,6 +149,8 @@ fn short_blocks_tried<E: Executor<C55x>>(exec: E, away: bool, close_trial: bool)
         exec,
         DispatchOptions {
             away,
+            // every start's making handed off at once
+            makings: 0,
             close_trial,
             front: FrontOptions {
                 max_bundles: 2,

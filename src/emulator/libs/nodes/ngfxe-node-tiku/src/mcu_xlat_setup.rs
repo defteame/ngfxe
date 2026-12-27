@@ -30,6 +30,9 @@ pub struct McuXlatSetup {
     pub resumes: bool,
     /// A key whose runs average fewer instructions than this is left to the interpreter for a while; 0: never.
     pub decline: u16,
+    /// The blocks being made off the machine's thread at once, at most
+    /// (`ngfxe_xlat_arm::dispatch::DispatchOptions::makings`); 0: no limit.
+    pub makings: u32,
 }
 
 impl Default for McuXlatSetup {
@@ -41,6 +44,7 @@ impl Default for McuXlatSetup {
             follow: 2,
             resumes: true,
             decline: 0,
+            makings: 0,
         }
     }
 }

@@ -228,6 +228,8 @@ struct Asked {
     wide_checks: bool,
     /// The dispatcher's own ways on followed in the executor's run ([`crate::levers::DSP_LOOK`]).
     look: bool,
+    /// The blocks being made at once, at most ([`crate::levers::XLAT_MAKINGS`]).
+    makings: u32,
     /// The port whose polls are left to the core, which passes them as time ([`crate::levers::DSP_WAITS`]).
     waits: Option<u16>,
 }
@@ -277,6 +279,7 @@ fn translator<E: Executor<C55x<DspRam>>>(
             close_trial: asked.close_trial,
             wide_checks: asked.wide_checks,
             look_far: asked.look,
+            makings: asked.makings,
             ..DispatchOptions::default()
         },
     );
@@ -314,6 +317,7 @@ impl TikuNode {
                 failing_pass: self.fab.levers.dsp_failing_pass,
                 wide_checks: self.fab.levers.dsp_wide_checks,
                 look: self.fab.levers.dsp_look,
+                makings: self.fab.levers.xlat_makings.dsps,
                 waits: (k == crate::dsp_views::CDSP && self.fab.levers.dsp_waits)
                     .then(|| crate::dsps_apart::devices::waits::counter_port(d))
                     .flatten(),
@@ -362,6 +366,18 @@ impl TikuNode {
     /// MCU's translator and the DSPs' begin anew where theirs change. Whether they are as asked.
     pub(crate) fn set_stands(&mut self, to: crate::levers::Stands) -> bool {
         let was = core::mem::replace(&mut self.fab.levers.xlat_stands, to);
+        self.counts_moved(was, to)
+    }
+
+    /// Sets the blocks each translator has made at once at most (`xlat-makings`), as [`TikuNode::set_stands`] does the
+    /// steps.
+    pub(crate) fn set_makings(&mut self, to: crate::levers::Stands) -> bool {
+        let was = core::mem::replace(&mut self.fab.levers.xlat_makings, to);
+        self.counts_moved(was, to)
+    }
+
+    /// The translators whose count moved from `was` to `to` begun anew; whether they are.
+    fn counts_moved(&mut self, was: crate::levers::Stands, to: crate::levers::Stands) -> bool {
         let mode = self.mcu_xlat_mode();
         let mcu = was.mcu == to.mcu || {
             let off = self.set_mcu_xlat(crate::mcu_xlat_setup::McuXlatMode::Off);

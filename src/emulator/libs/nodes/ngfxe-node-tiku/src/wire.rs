@@ -121,6 +121,7 @@ impl Make {
         v.bool(&mut self.xlat.look);
         v.bool(&mut self.xlat.moves);
         v.u32(&mut self.xlat.stands);
+        v.u32(&mut self.xlat.makings);
         v.u64(&mut self.how.every);
         v.bool(&mut self.how.idle);
         v.bool(&mut self.how.transfers);
@@ -143,6 +144,7 @@ impl Make {
                 look: false,
                 moves: false,
                 stands: 0,
+                makings: 0,
             },
             how: How {
                 every: 0,

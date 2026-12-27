@@ -100,6 +100,15 @@ impl UppNode {
         }
     }
 
+    /// Has each translator's blocks made a few at a time, the places met most first (as built), or as many at once as
+    /// are hot. Not state.
+    pub fn set_xlat_makings(&mut self, on: bool) {
+        self.mcu_xlat_makings(on);
+        if let Some(x) = self.lle.as_deref_mut().and_then(|a| a.xlat.as_deref_mut()) {
+            x.few_makings(on);
+        }
+    }
+
     /// How many records its translators hold for a store, counted without making them.
     #[must_use]
     pub fn xlat_records(&self) -> usize {

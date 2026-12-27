@@ -229,6 +229,8 @@ impl Executor<Dsp> for Away {
     fn caps(&self) -> Caps {
         Caps {
             makes_away: true,
+            // no limit on the makings at once, which the run's own would fill here
+            answers_soon: false,
             ..Executor::<Dsp>::caps(&self.safe)
         }
     }

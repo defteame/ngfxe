@@ -25,7 +25,7 @@ use core::cell::Cell;
 
 use ngfxe_xlat::blocks::{Blocks, Ref};
 use ngfxe_xlat::build::{ExitKind, ExitSite};
-use ngfxe_xlat::exec::{AGAIN, Ctx, Executor, KeyCheck, Left, Link, Lookup, Made, MadeBack};
+use ngfxe_xlat::exec::{AGAIN, Ctx, Executor, KeyCheck, LATER, Left, Link, Lookup, MAKINGS, Made, MadeBack};
 use ngfxe_xlat::frame::Frame;
 use ngfxe_xlat::frame::{INSTR, NCTR, STEPS};
 use ngfxe_xlat::guest::{Block as _, Guest};
@@ -180,6 +180,10 @@ pub struct DispatchOptions {
     /// A key whose last [`DECLINE_RUNS`] runs averaged fewer steps than this is left to the interpreter for a wait
     /// ([`DECLINE_WAIT`]), then weighed again on probation ([`Dispatcher::ran_from`]). 0: never.
     pub decline: u16,
+    /// The makings away at most, those handed off [`ahead`](Dispatcher::ahead) among them: a key just hot beyond them
+    /// asks again after [`LATER`] meetings more, so of many hot at once those met most come first. 0: no limit, nor
+    /// where the answers come late ([`Caps::answers_soon`](ngfxe_xlat::exec::Caps::answers_soon)).
+    pub makings: u32,
 }
 
 impl Default for DispatchOptions {
@@ -194,6 +198,7 @@ impl Default for DispatchOptions {
             split: false,
             resumes: false,
             decline: 0,
+            makings: MAKINGS,
         }
     }
 }
@@ -304,6 +309,8 @@ pub struct Stats {
     pub resumed: u64,
     /// Makings put off: their key just past one in flight ([`DispatchOptions::resumes`]).
     pub deferred: u64,
+    /// Makings put off: enough of them away ([`DispatchOptions::makings`]).
+    pub put_off: u64,
     /// Makings at a key's first meeting, for its place on the list ([`listed`]).
     pub listed: u64,
     /// Of them, those handed off before it ([`Dispatcher::ahead`]).
@@ -955,7 +962,18 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
             }
             self.stats.listed += 1;
         }
-        if self.exec.caps().makes_away {
+        let caps = self.exec.caps();
+        if caps.makes_away {
+            if caps.answers_soon && self.opts.makings != 0 && self.away.len() >= self.opts.makings as usize {
+                self.stats.put_off += 1;
+                self.stats.listed -= u64::from(listed);
+                let hs = &mut self.hc[hc_slot(k)];
+                // a listed key whose slot counts another asks again at its next meeting
+                if hs.key == k {
+                    hs.met = u16::try_from(self.opts.hot.saturating_sub(LATER)).unwrap_or(u16::MAX);
+                }
+                return None;
+            }
             // with resume points, a key just past one in the making (same state, within its copies' bytes) likely
             // lies in that block: it waits half a hot count, then enters it at a resume point or is made
             if self.behind_one_away(k) {

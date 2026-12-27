@@ -160,6 +160,7 @@ const SOON: McuXlatSetup = McuXlatSetup {
     follow: 2,
     resumes: true,
     decline: 0,
+    makings: 0,
 };
 
 /// `code` on the step-by-step machine and on the fast ones, the same at every point; the counts of register `reg`'s

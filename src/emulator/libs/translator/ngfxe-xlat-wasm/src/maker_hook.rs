@@ -4,9 +4,9 @@
 //! [`crate::maker`]'s). A worker script that started one leaves a hook on the global scope, `ngfxeXlatMaker`:
 //! `open(tag)` gives an executor a channel of its own and `close(channel)` drops it as the executor goes; `post(id,
 //! job, channel)` hands a job over (whether it was taken), `take(channel)` gives an answer back (`[id, bytes]`, `bytes`
-//! null for a making it can no longer answer) or `undefined`; `alive` says whether the maker still works, and the
-//! optional `rounds` and `warmAhead` override whether a making may ask for a further round and how many of a warm
-//! start's makings may be in flight ahead. The host then offers the maker to the executor
+//! null for a making it can no longer answer) or `undefined`; `alive` says whether the maker still works, `ring` whether
+//! its answers can be taken within a slice, and the optional `rounds` and `warmAhead` override whether a making may ask
+//! for a further round and how many of a warm start's makings may be in flight ahead. The host then offers the maker to the executor
 //! ([`Host::maker`](crate::exec::Host::maker)); without one, blocks are made in this worker.
 //!
 //! **A channel for each executor** (all the worker's translators share the makers): a host opens one as it is made, its
@@ -111,6 +111,11 @@ impl MakerHook {
     /// Whether a making may ask for a further round (`rounds`).
     pub(crate) fn rounds(&self) -> bool {
         Reflect::get(&self.obj, &"rounds".into()).is_ok_and(|v| v.is_truthy())
+    }
+
+    /// Whether the answers come through shared memory, taken within a slice (`ring`).
+    pub(crate) fn ring(&self) -> bool {
+        Reflect::get(&self.obj, &"ring".into()).is_ok_and(|v| v.is_truthy())
     }
 
     /// How many of a warm start's makings may be in flight ahead (`warmAhead`), when the hook says.

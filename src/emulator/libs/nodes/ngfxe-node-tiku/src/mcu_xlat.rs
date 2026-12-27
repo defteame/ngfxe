@@ -189,6 +189,7 @@ impl McuXlat {
             follow: setup.follow,
             resumes: setup.resumes,
             decline: setup.decline,
+            makings: setup.makings,
             ..DispatchOptions::default()
         };
         let mut x = McuXlat {
@@ -470,6 +471,7 @@ impl TikuNode {
         }
         let setup = McuXlatSetup {
             stands: self.fab.levers.xlat_stands.mcu,
+            makings: self.fab.levers.xlat_makings.mcu,
             ..McuXlatSetup::default()
         };
         self.set_mcu_xlat_with(mode, setup)

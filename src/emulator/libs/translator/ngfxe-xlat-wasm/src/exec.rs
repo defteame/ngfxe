@@ -134,6 +134,11 @@ pub trait Host<G: Guest> {
         false
     }
 
+    /// Whether the second worker's answers can be taken within a slice ([`Caps::answers_soon`]). True by default.
+    fn maker_soon(&self) -> bool {
+        true
+    }
+
     /// The host's count of a warm start's makings ahead of their first meeting ([`Caps::warm_ahead`]); `None` by
     /// default (the dispatcher's option).
     fn maker_warm_ahead(&self) -> Option<u32> {
@@ -1225,6 +1230,7 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
             makes_away: maker,
             makes_from_copies: maker,
             rounds_away: self.host.maker_rounds(),
+            answers_soon: self.host.maker_soon(),
             warm_ahead: self.host.maker_warm_ahead().or(self.opts.warm_ahead),
             ask_every: ASK_EVERY,
             ..Caps::PLAIN

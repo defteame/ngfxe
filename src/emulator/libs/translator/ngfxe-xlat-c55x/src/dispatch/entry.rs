@@ -47,6 +47,18 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         }
     }
 
+    /// Puts off the making of (`pc`, `key`), just hot: hot again after [`LATER`] meetings more.
+    pub(super) fn put_off(&mut self, pc: u32, key: Key) -> Miss {
+        self.stats.put_off += 1;
+        let back = u16::try_from(self.opts.hot.saturating_sub(LATER)).unwrap_or(u16::MAX);
+        self.heat[Self::heat_slot(pc, key)] = back;
+        let c = &mut self.filter.cold[cold_slot(pc)];
+        if *c == HOT_PC {
+            *c = back.min(COUNTS_BELOW - 1);
+        }
+        Miss::Later
+    }
+
     /// Sets the entry record of (`pc`, `key`) to `seen`, with the variant's entry-check and I/O flags and no handle yet.
     /// Where it names a different block-start variant than the pair's record did, the old one is kept as [`Rec::alt`].
     pub(super) fn put_entry(&mut self, pc: u32, key: Key, seen: Seen) {
@@ -409,6 +421,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             // a fetch that would leave a trace now may not later: try again
             Err(Miss::Loud) => Seen::Empty,
             Err(Miss::Making) => Seen::Making,
+            Err(Miss::Later) => Seen::Cold,
             Err(Miss::Failed(why)) => self.failed(why),
         };
         self.put_entry(pc, key, seen);
@@ -416,5 +429,33 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             self.stats.firsts[3] += 1;
         }
         made.map(|r| (r, 0)).map_err(Miss::why)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ngfxe_cpu_c55x::Regs;
+    use ngfxe_xlat::exec::Safe;
+
+    /// A place put off is hot again after [`LATER`] meetings, by its own count where a block of another key lies at its
+    /// pc, and by its pc's count in the cold filter where none does.
+    #[test]
+    fn a_place_put_off_is_hot_again_after_its_meetings() {
+        const PC: u32 = 0x2_0000;
+        let options = DispatchOptions {
+            hot: 128,
+            ..DispatchOptions::default()
+        };
+        let mut d = Dispatcher::new(Safe::new(), options);
+        let key = Key::of(&Regs::zero());
+        for (mark, after) in [(HOT_PC, 128 - LATER as u16), (BLOCK_PC, BLOCK_PC)] {
+            d.preheat(PC, key);
+            d.filter.cold[cold_slot(PC)] = mark;
+            assert!(matches!(d.put_off(PC, key), Miss::Later));
+            assert_eq!(d.filter.cold[cold_slot(PC)], after, "the pc's count");
+            assert_eq!((1..1_000).find(|_| d.heated(PC, key)), Some(LATER), "its own count");
+        }
+        assert_eq!(d.stats.put_off, 2);
     }
 }

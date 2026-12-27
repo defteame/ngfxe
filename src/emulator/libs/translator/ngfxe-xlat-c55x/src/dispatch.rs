@@ -33,7 +33,7 @@ use crate::frame::{CODE, Cells, Frame, Geometry, Ram64K, SAVE, SLOW};
 use crate::front::{self, Key, entry_state};
 use crate::{C55x, Ctx, Job, Made};
 use ngfxe_xlat::build::ExitKind;
-use ngfxe_xlat::exec::{Executor, Link};
+use ngfxe_xlat::exec::{Caps, Executor, LATER, Link, MAKINGS};
 use ngfxe_xlat::util::FxMap;
 use records::{K_BLOCK, K_COLD, K_DIRECT, K_EMPTY, K_FAILED, K_MAKING, Looker, R_CHECKS, R_IO, RECS, Rec, rec_slot};
 
@@ -122,6 +122,10 @@ pub struct DispatchOptions {
     /// Blocks made off the machine's thread, from copies, when the executor runs jobs there
     /// ([`Caps::makes_away`](ngfxe_xlat::exec::Caps::makes_away)); the interpreter runs meanwhile.
     pub away: bool,
+    /// The makings away at most ([`DispatchOptions::away`]): a place just hot beyond them is asked again after [`LATER`]
+    /// meetings more, so of many places hot at once those met most come first. A warm start makes thousands hot from the
+    /// start, and one maker takes them in turn. 0: no limit, nor where the answers come late ([`Caps::answers_soon`]).
+    pub makings: u32,
     /// A diagnostic: the report names this many hottest blocks, with their IR ([`DispatchOptions::keep_ir`]).
     pub dump_hot: u32,
     /// A warm start's blocks made ahead, after the run's first making, where the executor makes blocks away: at most
@@ -202,6 +206,7 @@ impl Default for DispatchOptions {
             follow_sides: true,
             links_in_code: true,
             away: true,
+            makings: MAKINGS,
             dump_hot: 0,
             warm_ahead: 32,
             warm_every: 0,
@@ -281,6 +286,8 @@ pub struct Stats {
     pub made_away: u64,
     /// Makings that came back after a flush of the core's code (dropped).
     pub stale_jobs: u64,
+    /// Makings put off, enough of them away ([`DispatchOptions::makings`]).
+    pub put_off: u64,
     /// Blocks taken from a store ([`Dispatcher::preload`]), compiled and held to be checked at their first entry.
     pub loaded: u64,
     /// A store's records it could not read back (another build's bytes): left to be made as they turn hot.
@@ -444,6 +451,8 @@ const ROUNDS: u8 = 4;
 const RUN: u32 = 72;
 /// Why no block ran: it is being made off the machine's thread.
 const MAKING: &str = "block being made off the machine's thread";
+/// Why no block ran: enough blocks are being made, and this one's turn comes later.
+const LATER_WHY: &str = "put off: enough blocks being made";
 /// Why no block ran: the pc is not hot yet.
 const NOT_HOT: &str = "not hot yet";
 /// Why no block ran: the core is mid-step (`Lead3::block_ready`).
@@ -454,6 +463,8 @@ const NOT_READY: &str = "not enterable: core mid-step (stop, pending reset or st
 enum Miss {
     /// Its block being made off the machine's thread ([`MAKING`]).
     Making,
+    /// Put off, enough others being made ([`DispatchOptions::makings`]).
+    Later,
     /// Its first bundle cannot be fetched quietly now ([`front::LOUD`]): tried again later.
     Loud,
     /// Its translation failed, for this reason.
@@ -474,6 +485,7 @@ impl Miss {
     const fn why(self) -> &'static str {
         match self {
             Miss::Making => MAKING,
+            Miss::Later => LATER_WHY,
             Miss::Loud => front::LOUD,
             Miss::Failed(why) => why,
         }

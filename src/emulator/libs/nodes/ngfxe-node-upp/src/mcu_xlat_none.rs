@@ -60,6 +60,11 @@ impl UppNode {
         0
     }
 
+    /// No translator to make blocks.
+    pub(crate) const fn mcu_xlat_makings(&mut self, on: bool) {
+        let _ = on;
+    }
+
     /// No translator to keep records.
     pub(crate) const fn mcu_xlat_record(&mut self, on: bool) {
         let _ = on;

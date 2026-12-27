@@ -97,8 +97,11 @@ pub mod speed {
     /// or level on every class) and in the web core's LLE module (the page's `?mcuxlat=off` turns it off). It runs in
     /// LLE mode only, and stays off in HLE mode and in a build without it (the web core's machine module).
     pub const MCU_XLAT: &str = "mcu-xlat";
+    /// The translators' blocks made a few at a time, the places met most first ([`crate::UppNode::set_xlat_makings`]; on
+    /// as the node is built).
+    pub const XLAT_MAKINGS: &str = "xlat-makings";
     /// Every one, in this order.
-    pub const ALL: [&str; 12] = [
+    pub const ALL: [&str; 13] = [
         DSP_BATCH,
         INTERLEAVE,
         RUN_AHEAD,
@@ -111,6 +114,7 @@ pub mod speed {
         MCU_LEAD,
         MCU_BLOCKS,
         MCU_XLAT,
+        XLAT_MAKINGS,
     ];
 }
 
@@ -701,6 +705,7 @@ impl PhoneIo for UppNode {
                 // elsewhere the switch stays off, as `mcu-blocks` does without `MemoryMap::OneFabric`
                 let _ = self.set_mcu_xlat(mode);
             }
+            speed::XLAT_MAKINGS => self.set_xlat_makings(on),
             _ => return false,
         }
         true

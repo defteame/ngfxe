@@ -265,6 +265,46 @@ fn the_mcu_s_translator_report_is_listed_while_one_is_set() {
     assert!(!listed(&n), "switched off: not listed");
 }
 
+/// The switch `xlat-makings` reaches both translators: the DSP's is told, and the MCU's keeps the count as built or
+/// none.
+#[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]
+#[test]
+fn both_translators_have_a_few_blocks_made_at_a_time_or_all() {
+    use ngfxe_cpu_c55x::xlat::Blocks;
+    use ngfxe_cpu_c55x::{C55xBus, Lead3};
+    use ngfxe_emu_core::surface::PhoneIo as _;
+    use ngfxe_node_upp::mcu_xlat::McuXlatMode;
+    use ngfxe_node_upp::surface::speed;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// Keeps what it was told last: 1 all at once, 2 a few.
+    struct Told(Arc<AtomicU32>);
+    impl<B: C55xBus> Blocks<B> for Told {
+        fn run_blocks(&mut self, _: &mut Lead3<B>, _: &mut B, _: u64, _: u64) -> u64 {
+            0
+        }
+        fn few_makings(&mut self, on: bool) {
+            self.0.store(1 + u32::from(on), Ordering::Relaxed);
+        }
+    }
+    let mut n = running_mcu(&facts(BOARD), None);
+    n.set_mcu_xlat(McuXlatMode::On).expect("a translator in LLE mode");
+    let told = Arc::new(AtomicU32::new(0));
+    let _ = n.set_dsp_xlat(Some(Box::new(Told(told.clone()))));
+    let most = ngfxe_xlat::exec::MAKINGS;
+    let has = |n: &UppNode, count: u32| {
+        let r = n.mcu_xlat_report().expect("a report");
+        assert!(r.contains(&format!(" more with {count} away at most")), "{r}");
+    };
+    has(&n, most);
+    for (on, count) in [(false, 0), (true, most)] {
+        assert!(n.set_speed(speed::XLAT_MAKINGS, on));
+        has(&n, count);
+        assert_eq!(told.load(Ordering::Relaxed), 1 + u32::from(on));
+    }
+}
+
 /// The MCU's translator takes a board with a small NOR as it takes the others: the 3100's 8 MiB NOR with the RAMs made an
 /// arena of 16 MiB, which the translator, whose span is 32 MiB, refused; its arena spans the translator's span now.
 #[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]

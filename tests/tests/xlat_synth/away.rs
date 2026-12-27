@@ -377,6 +377,8 @@ struct Hook {
     asked: u32,
     /// How many there were at once, after each post.
     at_once: Vec<usize>,
+    /// Its answers come between the runs alone.
+    late: bool,
 }
 
 impl Hook {
@@ -388,6 +390,7 @@ impl Hook {
             answers: Vec::new(),
             asked: 0,
             at_once: Vec::new(),
+            late: false,
         }))
     }
 
@@ -454,6 +457,10 @@ impl Host<C55x> for HookHost {
         true
     }
 
+    fn maker_soon(&self) -> bool {
+        !self.hook.borrow().late
+    }
+
     fn make(&mut self, id: u64, job: Vec<u8>) -> bool {
         self.hook.borrow_mut().post(self.channel, id, &job);
         true
@@ -474,20 +481,24 @@ fn hook_translator(hook: &Rc<RefCell<Hook>>) -> HookTranslator {
 
 /// ... with the executor's options `wasm`, a warm start's blocks ahead `every` ticks apart.
 fn hook_translator_of(hook: &Rc<RefCell<Hook>>, wasm: WasmOptions, every: u64) -> HookTranslator {
+    let options = DispatchOptions {
+        hot: 1,
+        warm_every: every,
+        // the executor's count alone
+        makings: 0,
+        ..DispatchOptions::default()
+    };
+    hook_translator_with(hook, wasm, options)
+}
+
+/// ... with the dispatcher's options `options`.
+fn hook_translator_with(hook: &Rc<RefCell<Hook>>, wasm: WasmOptions, options: DispatchOptions) -> HookTranslator {
     let channel = hook.borrow_mut().open(<C55x>::TAG.id);
     let host = HookHost {
         hook: Rc::clone(hook),
         channel,
     };
-    Dispatcher::new(
-        WasmExec::new(host, wasm),
-        DispatchOptions {
-            hot: 1,
-            away: true,
-            warm_every: every,
-            ..DispatchOptions::default()
-        },
-    )
+    Dispatcher::new(WasmExec::new(host, wasm), DispatchOptions { away: true, ..options })
 }
 
 /// Two translators of one guest share the maker, as two DSPs of one kind on a worker would: the same pc, other code
@@ -715,4 +726,94 @@ fn a_warm_start_s_blocks_ahead_come_apart_in_the_machine_s_time() {
         assert!(w[1].1 - w[0].0 >= EVERY, "{k}: {w:?}");
     }
     assert!(at[7].0 < EVERY, "none held back by the clock set back: {:?}", at[7]);
+}
+
+/// No more blocks are away at once than the dispatcher's option says ([`DispatchOptions::makings`]), a warm start's made
+/// ahead taking half of them at most. A place put off asks again 64 meetings on, not at each, and gets its block
+/// once there is room; without the option, or where the answers come late, all are away at once.
+#[test]
+fn a_block_waits_its_turn_while_enough_are_being_made() {
+    const FAR: u32 = 12;
+    // the bundles before any answer, and those after the last
+    const FIRST: u64 = 40_000;
+    const LAST: u64 = 600;
+    let bytes = never_met(FAR);
+    // a loop of five parts, each needing a block of its own and far from the next one's
+    let mut p = Vec::new();
+    for part in 1..=5 {
+        links::add(&mut p, part);
+        links::add(&mut p, part);
+        if part < 5 {
+            links::far_on(&mut p);
+        }
+    }
+    links::back(&mut p);
+    let run = |makings: u32, hot: u32, ahead: u32, late: bool| {
+        let hook = Hook::new(true);
+        hook.borrow_mut().late = late;
+        let (mut a, mut b, mut ba, mut bb) = links::case_of(&p);
+        let wasm = WasmOptions {
+            warm_ahead: Some(ahead),
+            ..WasmOptions::default()
+        };
+        let options = DispatchOptions {
+            hot,
+            makings,
+            ..DispatchOptions::default()
+        };
+        let mut xl = hook_translator_with(&hook, wasm, options);
+        if ahead != 0 {
+            assert!(Blocks::<SynthBus>::warm_from(&mut xl, &bytes));
+        }
+        // no answer comes
+        for _ in 0..200 {
+            lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, FIRST / 200).unwrap();
+        }
+        let (most, off) = (hook.borrow().at_once.iter().copied().max(), xl.stats.put_off);
+        for _ in 0..3_000 {
+            hook.borrow_mut().tick();
+            lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 6).unwrap();
+        }
+        let after = hook.borrow().at_once.iter().copied().max();
+        let in_blocks = lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, LAST).unwrap();
+        println!(
+            "xlat_synth {makings} makings at most, hot at {hot}, {ahead} ahead: {most:?} then {after:?} at once, {off} \
+             put off, {in_blocks} of the last {LAST} bundles in blocks"
+        );
+        // the makings away as each of the last six was handed off
+        let last = hook.borrow().at_once.iter().rev().take(6).copied().max();
+        (most, after, off, (xl.stats.warm_ahead, last), in_blocks)
+    };
+    for hot in [1, 128] {
+        let (most, _, off, _, all) = run(0, hot, 0, false);
+        assert!(all > LAST / 2, "hot at {hot}: the loop runs in blocks: {all}");
+        assert!(most > Some(2) && off == 0, "hot at {hot}: {most:?}, {off}");
+        let (late, _, off, ..) = run(1, hot, 0, true);
+        assert_eq!((late, off), (most, 0), "hot at {hot}: answers that come late");
+        for makings in [1, 2] {
+            let (few, after, off, _, in_blocks) = run(makings, hot, 0, false);
+            assert_eq!((few, after), (Some(makings as usize), Some(makings as usize)));
+            assert!(off > 0, "some waited");
+            assert!(
+                in_blocks * 10 >= all * 9,
+                "each has its block in the end: {in_blocks} of {all}"
+            );
+            assert!(
+                hot == 1 || off <= FIRST / u64::from(ngfxe_xlat::exec::LATER),
+                "{off} asked in {FIRST} bundles"
+            );
+        }
+    }
+    // half the room is the run's own
+    let (_, after, _, (ahead, last), _) = run(4, 128, 32, false);
+    assert_eq!((after, ahead, last), (Some(4), u64::from(FAR), Some(2)));
+    let (most, ..) = run(4, u32::MAX, 32, false);
+    assert_eq!(most, None, "nothing is made ahead before the run's first making");
+    // as built, and by the node's switch
+    let mut d = Dispatcher::new(Safe::new(), DispatchOptions::default());
+    assert_eq!(d.opts.makings, ngfxe_xlat::exec::MAKINGS);
+    for (on, count) in [(false, 0), (true, ngfxe_xlat::exec::MAKINGS)] {
+        Blocks::<SynthBus>::few_makings(&mut d, on);
+        assert_eq!(d.opts.makings, count);
+    }
 }

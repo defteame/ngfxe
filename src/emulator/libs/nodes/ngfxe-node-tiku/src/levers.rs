@@ -134,6 +134,18 @@ pub const DSP_MOVES: &str = "dsp-moves";
 pub const XLAT_STANDS: &str = "xlat-stands";
 /// [`XLAT_STANDS`]'s steps as built and where the switch names none.
 pub const XLAT_STANDS_STEPS: u32 = 4_096;
+/// The blocks each translator has made off the machine's thread at once, at most: a place just hot beyond them waits
+/// (`ngfxe_xlat_c55x::dispatch::DispatchOptions::makings` and the ARM's), so the places met most come first where many
+/// are hot together, as at the start of a phone whose blocks are known from the time before. `xlat-makings.mcu`,
+/// `xlat-makings.dsps` and `.N` as [`XLAT_STANDS`] has them, of [`XLAT_MAKINGS_MOST`]; off, no limit. On as built.
+pub const XLAT_MAKINGS: &str = "xlat-makings";
+/// [`XLAT_MAKINGS`]'s count as built and where the switch names none.
+pub const XLAT_MAKINGS_MOST: u32 = 4;
+#[cfg(dsp_xlat)]
+const _: () = assert!(
+    XLAT_MAKINGS_MOST == ngfxe_xlat::exec::MAKINGS,
+    "as every phone's translators"
+);
 /// The MCU's waiting and delay loops passed over.
 pub const MCU_WAIT: &str = "mcu-wait";
 /// ... those that poll the busy NOR die or an interrupt controller among them (`crate::mcu_wait`); off, such a read
@@ -261,8 +273,8 @@ pub const ALL: [&str; 15] = [
     DSPS_APART,
 ];
 
-/// The steps waiting blocks' stand-ins run before their blocks are compiled at once ([`XLAT_STANDS`]), by translator; 0:
-/// never.
+/// A count by translator: the steps waiting blocks' stand-ins run before their blocks are compiled at once
+/// ([`XLAT_STANDS`]; 0: never), the blocks being made at once ([`XLAT_MAKINGS`]; 0: no limit).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Stands {
     /// The MCU's.
@@ -272,9 +284,10 @@ pub struct Stands {
 }
 
 impl Stands {
-    /// These with the switch's part `part` (what follows [`XLAT_STANDS`]) on or off; `None` for none it has.
+    /// These with the switch's part `part` (what follows its name) on, at `built` where it names no count, or off;
+    /// `None` for none it has.
     #[cfg(dsp_xlat)]
-    fn named(self, part: &str, on: bool) -> Option<Stands> {
+    fn named(self, part: &str, on: bool, built: u32) -> Option<Stands> {
         let (mcu, dsps, steps) = if let Some(r) = part.strip_prefix(".mcu") {
             (true, false, r)
         } else if let Some(r) = part.strip_prefix(".dsps") {
@@ -284,7 +297,7 @@ impl Stands {
         };
         let steps = match steps.strip_prefix('.') {
             Some(n) => n.parse().ok()?,
-            None if steps.is_empty() => XLAT_STANDS_STEPS,
+            None if steps.is_empty() => built,
             None => return None,
         };
         let steps = if on { steps } else { 0 };
@@ -322,6 +335,8 @@ pub struct Levers {
     pub dsp_moves: bool,
     /// [`XLAT_STANDS`]'s steps.
     pub xlat_stands: Stands,
+    /// [`XLAT_MAKINGS`]'s counts.
+    pub xlat_makings: Stands,
     /// [`MCU_WAIT`]'s rows that are on (`crate::mcu_wait::Row::bit`); none: off.
     pub mcu_wait: u8,
     /// [`MCU_WAIT_POLLS`] is on.
@@ -411,6 +426,10 @@ impl Default for Levers {
             xlat_stands: Stands {
                 mcu: XLAT_STANDS_STEPS,
                 dsps: XLAT_STANDS_STEPS,
+            },
+            xlat_makings: Stands {
+                mcu: XLAT_MAKINGS_MOST,
+                dsps: XLAT_MAKINGS_MOST,
             },
             mcu_wait: crate::mcu_wait::ALL_ROWS,
             mcu_wait_polls: true,
@@ -525,8 +544,17 @@ impl TikuNode {
             }
             #[cfg(dsp_xlat)]
             _ if name.starts_with(XLAT_STANDS) => {
-                match self.fab.levers.xlat_stands.named(&name[XLAT_STANDS.len()..], on) {
+                let part = &name[XLAT_STANDS.len()..];
+                match self.fab.levers.xlat_stands.named(part, on, XLAT_STANDS_STEPS) {
                     Some(to) => self.set_stands(to),
+                    None => false,
+                }
+            }
+            #[cfg(dsp_xlat)]
+            _ if name.starts_with(XLAT_MAKINGS) => {
+                let part = &name[XLAT_MAKINGS.len()..];
+                match self.fab.levers.xlat_makings.named(part, on, XLAT_MAKINGS_MOST) {
+                    Some(to) => self.set_makings(to),
                     None => false,
                 }
             }
@@ -782,18 +810,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_stand_ins_steps_go_by_translator() {
+    fn the_counts_go_by_translator() {
+        const N: u32 = XLAT_STANDS_STEPS;
         let built = Levers::default().xlat_stands;
         let of = |mcu, dsps| Some(Stands { mcu, dsps });
         assert_eq!(Some(built), of(4_096, 4_096), "on as built");
-        assert_eq!(built.named("", false), of(0, 0));
-        assert_eq!(built.named(".mcu", false), of(0, 4_096));
-        assert_eq!(built.named(".dsps", false), of(4_096, 0));
-        assert_eq!(built.named(".1", true), of(1, 1));
-        assert_eq!(built.named(".mcu.16", true), of(16, 4_096));
-        assert_eq!(built.named(".dsps.16", true), of(4_096, 16));
+        assert_eq!(built.named("", false, N), of(0, 0));
+        assert_eq!(built.named(".mcu", false, N), of(0, 4_096));
+        assert_eq!(built.named(".dsps", false, N), of(4_096, 0));
+        assert_eq!(built.named(".1", true, N), of(1, 1));
+        assert_eq!(built.named(".mcu.16", true, N), of(16, 4_096));
+        assert_eq!(built.named(".dsps.16", true, N), of(4_096, 16));
         for none in ["s", ".", ".none", ".mcu.", ".mcus", ".dsps.none", ".mcu.dsps"] {
-            assert_eq!(built.named(none, true), None, "{none}");
+            assert_eq!(built.named(none, true, N), None, "{none}");
         }
+        // the makings': the same names, with a count of their own
+        let most = Levers::default().xlat_makings;
+        assert_eq!(Some(most), of(XLAT_MAKINGS_MOST, XLAT_MAKINGS_MOST), "on as built");
+        assert_eq!(most.named(".dsps", false, XLAT_MAKINGS_MOST), of(XLAT_MAKINGS_MOST, 0));
+        let off = Stands { mcu: 0, dsps: 0 };
+        assert_eq!(off.named(".mcu", true, XLAT_MAKINGS_MOST), of(XLAT_MAKINGS_MOST, 0));
     }
 }

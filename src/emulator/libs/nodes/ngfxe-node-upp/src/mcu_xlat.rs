@@ -311,6 +311,7 @@ impl McuXlat {
             split: setup.split,
             resumes: setup.resumes,
             decline: setup.decline,
+            makings: ngfxe_xlat::exec::MAKINGS,
         };
         let mut x = McuXlat {
             dispatcher: Dispatcher::new(exec, opts),
@@ -452,7 +453,7 @@ impl McuXlat {
         let s = &self.dispatcher.stats;
         let x = &self.stats;
         let mut out = alloc::format!(
-            "mcuxlat   {} block(s) made ({} away, {} instruction(s), {} of IR, {} round(s), {} entered at a resume point, {} put off, {} stale, {} refused), {} run(s) over {} \
+            "mcuxlat   {} block(s) made ({} away, {} instruction(s), {} of IR, {} round(s), {} entered at a resume point, {} put off, {} more with {} away at most, {} stale, {} refused), {} run(s) over {} \
              step(s), {} hop(s) ({} by the lookup), {} link(s), {} side exit(s) ({} at a run's first instruction), {} \
              dropped ({} through a new stop); {} cold, {} declined ({} decline(s) of a key whose runs made under {} step(s) each); TLB {} fill(s), {} refused; {} code write(s), {} flush(es), {} \
              code epoch(s) moved ({} block(s) checked by content, {} changed, {} held back, {} given up, {} carried in, {} \
@@ -467,6 +468,8 @@ impl McuXlat {
             s.rounds,
             s.resumed,
             s.deferred,
+            s.put_off,
+            self.dispatcher.opts.makings,
             s.stale,
             s.failed,
             s.runs,
@@ -663,6 +666,13 @@ impl UppNode {
         });
         x.stop_buf = stops;
         left
+    }
+
+    /// The MCU's translator has its blocks made a few at a time from now on, or as many at once as are hot.
+    pub(crate) fn mcu_xlat_makings(&mut self, on: bool) {
+        if let Some(x) = self.mcu_xlat.as_deref_mut() {
+            x.dispatcher.opts.makings = if on { ngfxe_xlat::exec::MAKINGS } else { 0 };
+        }
     }
 
     /// The MCU's translator keeps a record of each block it makes from now on, for a store kept between runs (or

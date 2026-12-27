@@ -379,6 +379,10 @@ impl<G: Guest> Host<G> for JsHost<G> {
         self.maker.as_ref().is_some_and(MakerHook::rounds)
     }
 
+    fn maker_soon(&self) -> bool {
+        self.maker.as_ref().is_none_or(MakerHook::ring)
+    }
+
     fn maker_warm_ahead(&self) -> Option<u32> {
         self.maker.as_ref().and_then(MakerHook::warm_ahead)
     }

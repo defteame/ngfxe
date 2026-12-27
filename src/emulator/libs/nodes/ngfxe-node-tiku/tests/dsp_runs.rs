@@ -1152,6 +1152,7 @@ const SOON: McuXlatSetup = McuXlatSetup {
     follow: 2,
     resumes: true,
     decline: 0,
+    makings: 0,
 };
 
 /// [`lead_same`], with `xlat` the three nodes with the lead running the MCU's translated blocks in it

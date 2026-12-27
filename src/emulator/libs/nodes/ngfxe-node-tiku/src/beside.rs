@@ -202,6 +202,7 @@ pub(crate) struct XlatAsk {
     pub(crate) look: bool,
     pub(crate) moves: bool,
     pub(crate) stands: u32,
+    pub(crate) makings: u32,
 }
 
 /// The second node, by turns on the machine's own thread or on one of its own.
@@ -968,6 +969,7 @@ impl TikuNode {
         twin.fab.levers.dsp_look = xlat.look;
         twin.fab.levers.dsp_moves = xlat.moves;
         twin.fab.levers.xlat_stands.dsps = xlat.stands;
+        twin.fab.levers.xlat_makings.dsps = xlat.makings;
         if xlat.on {
             let _ = twin.set_dsp_xlat(true);
         }
@@ -985,6 +987,7 @@ impl TikuNode {
             look: self.fab.levers.dsp_look,
             moves: self.fab.levers.dsp_moves,
             stands: self.fab.levers.xlat_stands.dsps,
+            makings: self.fab.levers.xlat_makings.dsps,
         };
         let nor = self.fab.stores.bytes(self.fab.ids.nor).len();
         if !b.turns

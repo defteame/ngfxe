@@ -179,8 +179,11 @@ Staying exact:
   accumulator in two halves.
 - In the browser a block's module is compiled on another worker, and the core's worker takes it in between two of its
   turns. A slower stand-in runs the block until then. On TIKU `xlat-stands`, on by default, compiles blocks at once in
-  the core's worker when the stand-ins have run 4,096 steps, for the MCU's translator and the DSPs'. The machine's
-  state never depends on when a block is ready.
+  the core's worker when the stand-ins have run 4,096 steps, for the MCU's translator and the DSPs'. Blocks are made one
+  after another on that worker. A session that knows its blocks from the time before (`Session::take_xlat_caches`, a
+  kept list) finds many of them hot at once, and so does a phone's start. So a translator has at most a few of them made
+  at a time (`xlat-makings` on TIKU and UPP, on by default), and a place just hot beyond those asks again 64 meetings
+  later. The places met most then get their blocks first. The machine's state never depends on when a block is ready.
 
 A session can pass its translators and compiled code to a later session in the same process or browser worker
 (`Session::take_xlat_caches`, `SessionInputs::xlat_caches`). Each block is checked as after a load.
