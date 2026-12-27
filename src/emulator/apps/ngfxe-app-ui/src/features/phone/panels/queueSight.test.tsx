@@ -4,7 +4,7 @@
 // shown whole; what a screen reader is told; and where the keyboard goes as a row leaves. The rows are laid out here by
 // hand, one under the other: the browser scenes have the real ones.
 
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
@@ -47,6 +47,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -160,6 +161,15 @@ describe("files added", () => {
     await waitFor(() => {
       expect(said()).toBe("1 file cancelled");
     });
+  });
+
+  it("are told no more once the card has gone", async () => {
+    const { gives } = await card();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    gives(queue(3), [1, 2, 3]);
+    expect(vi.getTimerCount()).toBe(1);
+    cleanup();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

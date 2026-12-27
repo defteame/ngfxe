@@ -191,10 +191,21 @@ const SAY_MS = 100;
 /** What a screen reader is told of the queue: how many files were added, how each ended, how many were taken back. */
 export function useQueueSaid(items: readonly ItemView[], added: ReadonlySet<number> | null): string {
   const [said, setSaid] = useState("");
+  const waiting = useRef(new Set<ReturnType<typeof setTimeout>>());
   const say = useCallback((words: string) => {
-    setTimeout(() => {
+    const at = setTimeout(() => {
+      waiting.current.delete(at);
       setSaid(words);
     }, SAY_MS);
+    waiting.current.add(at);
+  }, []);
+  // nothing is said once the card has gone
+  useEffect(() => {
+    const left = waiting.current;
+    return () => {
+      for (const at of left) clearTimeout(at);
+      left.clear();
+    };
   }, []);
   useEffect(() => {
     if (added !== null) say(addedWords(added.size));
