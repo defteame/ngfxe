@@ -3,11 +3,12 @@
 // them, as Chrome does on a full disk or when a person clears the site's data (the DevTools' own deletion here). The
 // phone goes on past its next saves and its page says that its state is not kept; then its *Stop* brings Home and is
 // done with the phone's files, or another page, which had asked for the phone before, takes it over: the first page's
-// phone stops, says so and lets the phone go, and the other's start ends. Chrome never comes back from closing a file
-// it has deleted, so a phone that closed one would stand still for good, and a stop that closed one would never be
-// done. The page and the die's phone are the harness's (`h`); the driving is drive.mjs's.
+// phone stops, says so and lets the phone go, and the other's start ends. Either way Home names the phone whose files
+// are gone, over a reload too, until its note is closed. Chrome never comes back from closing a file it has deleted, so
+// a phone that closed one would stand still for good, and a stop that closed one would never be done. The page and the
+// die's phone are the harness's (`h`); the driving is drive.mjs's.
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { powerOn, pressTaken, showPhone, startTaken, state, stop } from "./drive.mjs";
+import { click, powerOn, pressTaken, showPhone, startTaken, state, stop } from "./drive.mjs";
 import { committed, openApp, TOASTS, toasts } from "./owner.mjs";
 
 /** How long the phone runs before the deletion, ms of its own time. */
@@ -20,6 +21,30 @@ const STANDS_MS = 15_000;
 const ENDS_MS = 3_000;
 /** How long a stopped phone may take to be done with its files, on any computer, ms. */
 const CLOSES_MS = 60_000;
+
+/** What a site keeps as files, which is what Chrome deletes when the disk is full: not its `localStorage`. */
+const FILES = "file_systems,indexeddb,cache_storage";
+
+/** Home's note of the phones whose files the browser deleted; none: null. */
+const goneNote = (p) => p.eval(`document.querySelector("[data-gone-phones] [data-words]")?.textContent ?? null`);
+
+/** The page `p` loaded again, its phones listed: Home's note then, and once it is closed and the page loaded again. */
+async function reloaded(p) {
+  const home = async () => {
+    await p.reload();
+    const ready = async () => {
+      const s = await state(p);
+      return s?.phase === "ready" && !s.model.scanning ? true : null;
+    };
+    await until(ready, 120_000, "Home after the reload");
+    await sleep(1000);
+    return goneNote(p);
+  };
+  const again = await home();
+  if (again === null) return { again, closed: null };
+  await click(p, "[data-gone-phones] button", "Close");
+  return { again, closed: await home() };
+}
 
 /** Who holds the lock of the phone `key` now, which its page's core lets go once it is done with the phone's files; none:
  *  `null`. */
@@ -62,7 +87,7 @@ export function clearedScenes(h) {
       }
       await (pb ?? a).send("Page.bringToFront");
       const owner = await holder(a, made.key);
-      await a.send("Storage.clearDataForOrigin", { origin: new URL(h.at).origin, storageTypes: "all" });
+      await a.send("Storage.clearDataForOrigin", { origin: new URL(h.at).origin, storageTypes: FILES });
       const ran = pb === null ? await watched(a, WATCHED_MS) : null;
       const said = await toasts(a);
       const marked = await a.eval(`document.querySelector("[data-not-kept]") !== null`);
@@ -78,7 +103,8 @@ export function clearedScenes(h) {
         // what Home shows then: the list read anew, and the line of the stop
         await sleep(3000);
         const home = await state(a);
-        after.home = { listed: home.phones.map((x) => x.name), message: home.message ?? null };
+        after.home = { listed: home.phones.map((x) => x.name), message: home.message ?? null, note: await goneNote(a) };
+        after.reloaded = await reloaded(a);
       } else {
         const t0 = Date.now();
         await pressTaken(pb, "[data-held-ask] button", "Take it over here", {
@@ -105,12 +131,17 @@ export function clearedScenes(h) {
           "the end of B's start",
         );
         after.b = { ended_ms: since - t0, state: was, listed: end.phones.map((x) => x.name), said: await toasts(pb) };
+        after.b.note = await goneNote(pb);
       }
       const checks = {
         goes_on: ran === null || (ran.stood < STANDS_MS && ran.went_on > 0),
         said: ran === null || said.some((t) => /could not be kept|deleted this phone's files/.test(t)),
         closed: pb === null ? after.closed : owner !== null && after.let_go,
         b_ended: pb === null || !/^running/.test(after.b.state),
+        named: (pb === null ? after.home.note : after.b.note)?.startsWith(
+          `The browser deleted the files of ${made.name}. `,
+        ),
+        named_until_closed: pb !== null || (after.reloaded.again === after.home.note && after.reloaded.closed === null),
         a_told: pb === null || (await toasts(a)).some((t) => /taken over in another tab/.test(t)),
       };
       return { ok: Object.values(checks).every(Boolean), then, checks, ran, marked, after, said, errors };

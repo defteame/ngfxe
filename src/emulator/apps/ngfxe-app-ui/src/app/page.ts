@@ -6,6 +6,7 @@
 
 import type { CameraPreview, Core, DspMode, Face, VibraHeard } from "../core/types";
 import { createPickers } from "../core/files";
+import { foldersGone } from "../core/folders";
 import { base64OfBytes } from "@ngfxe/core";
 import { saveDownload } from "@ngfxe/host-web/download";
 import { renderBuzz } from "../core/buzz";
@@ -207,6 +208,7 @@ export function pageDeps(store: () => AppStore): Deps & { dispose(): void } {
     ...(cams ? { media: cams } : {}),
     haptics,
     library,
+    foldersGone: (keys) => foldersGone(keys),
     dispose() {
       for (const stop of themeWatches) stop();
       library.dispose();

@@ -369,7 +369,10 @@ export function StorageDialog() {
               onClick={() => {
                 if (ask === "clear")
                   run(
-                    () => core.clearData(),
+                    () => {
+                      store.getState().forgetPhones();
+                      return core.clearData();
+                    },
                     (r) => {
                       if (r.use.busy != null) return;
                       if (r.reload === true) window.location.reload();

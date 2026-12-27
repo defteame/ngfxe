@@ -131,6 +131,9 @@ export interface Deps {
   onTheme?(f: () => void): void;
   /** The list of phones' changes outside this tab (`../app/libraryWatch.ts`); none: the list is read when asked. */
   library?: LibraryWatch;
+  /** Whether every phone of `keys` has lost its folder in this browser's files (`../core/folders.ts`); none: never
+   *  asked. */
+  foldersGone?(keys: readonly string[]): Promise<boolean>;
 }
 
 /** The list of phones kept current with no Refresh: what may have changed it outside this tab, and the way to tell the
@@ -952,6 +955,17 @@ export interface ClosedPageSlice {
   dismissClosed(): void;
 }
 
+// Home's note of the phones whose files the browser deleted (`./gonePhones.ts`)
+
+export interface GonePhonesSlice {
+  /** Their names; empty: nothing to say. */
+  gonePhones: string[];
+  /** Takes the note away. */
+  closeGone(): void;
+  /** The person deletes every phone (*Clear all data…*): none of them is one the browser deleted. */
+  forgetPhones(): void;
+}
+
 // The session's log (`./log.ts`)
 
 /** The slice's fields and actions. */
@@ -1086,6 +1100,7 @@ export interface AppState
     PrivacySlice,
     VoteCardSlice,
     ClosedPageSlice,
+    GonePhonesSlice,
     LogSlice,
     FeelSlice,
     SkinsSlice,

@@ -950,6 +950,23 @@ const SCREENS = {
     await d.state("home-empty", () => d.shot("home-empty"));
   },
 
+  // Home as the browser deleted the phones' files: one phone named, and more than the note names
+  async "home-gone"(d) {
+    for (const [state, names] of [
+      ["home-gone", ["Nokia 6230"]],
+      ["home-gone-many", ["Nokia 6230 V 05.50", "Everyday phone", "Nokia 7610", "Nokia 6600", "Nokia 6220"]],
+    ])
+      await d.state(state, async () => {
+        const noted = JSON.stringify({ phones: [], gone: names });
+        await d.ctx.page.send("Page.addScriptToEvaluateOnNewDocument", {
+          source: `try { localStorage.setItem("ngfxe.phones", ${JSON.stringify(noted)}); } catch {}`,
+        });
+        await d.go({ storage: "gone" });
+        await d.wait("[data-gone-phones]", 5000);
+        await d.shot(state);
+      });
+  },
+
   // Home's Files no phone can run, which the demo core fills only when asked (a die no demo phone takes, in a die
   // cache read in place: `unrunnable=1`): an import never keeps such a file
   async "home-unrunnable"(d) {

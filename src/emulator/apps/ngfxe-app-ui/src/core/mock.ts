@@ -353,8 +353,9 @@ export interface MockOptions {
   skins?: "none" | "draft" | "long" | "curves" | "svg" | "turned" | "poses" | "library";
   /** The browser's count for the site wrong (`storage=wrong`): read back as nearly 4 GiB, as Chrome reads a count that
    *  went below zero; *Storage…* never shows it. Without it the count is what *Storage…* finds. `storage=silent`: the
-   *  browser's database answers nothing, as the web core says it once it has waited, and a phone never starts. */
-  storage?: "wrong" | "silent";
+   *  browser's database answers nothing, as the web core says it once it has waited, and a phone never starts.
+   *  `storage=gone`: the phones are files of the browser's, which it deleted before the page came. */
+  storage?: "wrong" | "silent" | "gone";
   /** The Demo phone with a compass and a thermometer (`compass=measuring|calibrating`): its face lists the 5140's world
    *  settings; `calibrating`: the compass calibrates from power-on until the page has turned it a full circle. Without
    *  it the demo's phones sense nothing. */
@@ -1827,7 +1828,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     memory: false,
     snapshots: [],
   });
-  if (opts.noPhones === true) phones.clear();
+  if (opts.noPhones === true || opts.storage === "gone") phones.clear();
   // nothing of the registry's Demo Phone firmware here: neither its image nor the phone made from it
   if (opts.ready === "none") {
     rows.splice(
@@ -2591,7 +2592,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         );
       return Promise.resolve({
         kind: "demo",
-        storage: "nothing kept (the demo core)",
+        storage: opts.storage === "gone" ? "OPFS (the demo core)" : "nothing kept (the demo core)",
         persisted: null,
         links: "none",
         dims: false,

@@ -619,7 +619,8 @@ The desktop app connects directly and sends no counts.
 
 ### Keeping your phones
 
-A browser may clear its storage, so keep your phones:
+A browser may clear its storage, as Chrome does when the disk is full; Home then names the phones that are gone. So keep
+your phones:
 
 - *Export phone instance…*, in a phone's menu, saves a zip of its memory, settings, snapshots and the Java apps
   offered to it over the air. With its history it also holds the replay logs, which say when and in which time zone

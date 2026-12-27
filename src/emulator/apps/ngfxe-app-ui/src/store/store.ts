@@ -84,6 +84,7 @@ import { mmsSlice } from "./mms";
 import { premadeSlice } from "./premade";
 import { privacySlice } from "./privacy";
 import { closedPageSlice } from "./closedPage";
+import { phoneNotes } from "./gonePhones";
 import { voteCardSlice } from "./voteCard";
 import { tryItSlice } from "./tryIt";
 import { COUNTS_KEY } from "./counts";
@@ -723,8 +724,21 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         if (now && persisted !== null) set({ info: { ...now, persisted } });
       });
     };
+    /** The listed phones noted, so that Home can name those whose files the browser deleted (`./gonePhones.ts`). */
+    const goneNotes = phoneNotes(
+      deps.prefs,
+      (keys) => deps.foldersGone?.(keys) ?? Promise.resolve(false),
+      (gone) => {
+        if (gone.join("\n") !== get().gonePhones.join("\n")) set({ gonePhones: gone });
+      },
+    );
+    /** Whether the phones are in this browser's files, which `foldersGone` can look at (not in IndexedDB, nor on the
+     *  desktop app's disk). */
+    const inFolders = () => deps.foldersGone !== undefined && get().info?.storage.startsWith("OPFS") === true;
+
     /** A library listed: a phone in it the page had not seen is one made or brought in. */
     const notePhones = (lib: Library) => {
+      if (inFolders()) void goneNotes.listed(lib);
       const keys = lib.phones.map((p) => p.key);
       const fresh = phonesSettled && keys.some((k) => !seenPhones.has(k));
       for (const k of keys) seenPhones.add(k);
@@ -828,6 +842,13 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       ...privacySlice(deps.prefs),
       ...voteCardSlice(set, deps.prefs),
       ...closedPageSlice(set),
+      gonePhones: [],
+      closeGone() {
+        goneNotes.closed();
+      },
+      forgetPhones() {
+        goneNotes.deleted();
+      },
       ...logSlice(set, get, deps),
       ...uiSlice(set, get, core, deps.prefs),
       ...skinsSlice(core, set, get),
@@ -998,6 +1019,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
 
       remove(key) {
         set({ scanning: true, selected: get().selected === key ? null : get().selected });
+        if (inFolders()) goneNotes.deleted(key);
         core.remove(key);
       },
 
@@ -1070,6 +1092,10 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         if (k !== get().selected) get().select(k);
         const s = get();
         const panel = panelOf(s.library, k);
+        if (k.startsWith("phone:") && cardOf(s, k) === undefined) {
+          s.say("This phone is gone: its files were deleted", true);
+          return;
+        }
         if (!panel?.face || panel.why !== null) {
           s.say(
             panel?.why != null ? `This flash image cannot run: ${panel.why}.` : "That flash image cannot run",
