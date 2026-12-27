@@ -6,7 +6,7 @@
 // card of 32 MB by default), started; its Configuration's row and *All files* with the card; an MP3 (`--card-mp3`) put on
 // the running phone's card (asked, the phone off and on again; what the page said meanwhile kept as a timeline), then
 // played by the phone's music player (Menu › Media › Music player, then Play: the track heard, the player's screen
-// moving); the file in *All files* and in its kind; at a phone's width under a finger, a note put on the card beside it
+// moving; the MP3 has to sound from its start, which is looked at first: a silent one says nothing about the phone); the file in *All files* and in its kind; at a phone's width under a finger, a note put on the card beside it
 // (meanwhile nothing in the list chosen, saved or added), the toast that says so as the menu's sheet closes, the hit
 // areas of the card's controls, and a film more than the card holds (its refusal, a toast that stays, as the sheet
 // opens and closes, dismissed with the sheet open); both files deleted over the cable, the card's room given back once
@@ -50,6 +50,8 @@ const WALL_MS = 30 * 60_000;
 const WALK = ["end", "select", "6", "down", "down", "select"];
 /** The sound tap's windows of 100 ms the track must be heard in: a second of it. */
 const HEARD_WINDOWS = 10;
+/** An MP3's windows of 100 ms looked at for a sound of its own before it is played: its first three seconds. */
+const SOUNDING_WINDOWS = 30;
 /** The scene's steps: all of them passed is the scene passed. */
 const STEPS = 13;
 /** A phone's window, as the shot matrix's (CSS pixels), under a finger. */
@@ -140,6 +142,25 @@ const PAGE_NOW = `JSON.stringify([
   window.__ngfxe.state().phone?.session ?? null,
   [...document.querySelectorAll("li[data-file]")].map((l) => l.getAttribute("aria-label")).join(","),
 ])`;
+
+/** How many of an MP3's first `SOUNDING_WINDOWS` windows sound, by the browser's own decoder: over −40 dBFS, as the
+ *  sound tap counts what it hears. */
+async function sounding(p, mp3) {
+  // enough of it at 320 kbit/s
+  const head = readFileSync(mp3).subarray(0, 200_000).toString("base64");
+  return p.eval(`(async () => {
+    const bytes = Uint8Array.from(atob("${head}"), (c) => c.charCodeAt(0));
+    const sound = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes.buffer);
+    const samples = sound.getChannelData(0);
+    const n = Math.round(sound.sampleRate / 10);
+    let loud = 0;
+    for (let w = 0; w < ${SOUNDING_WINDOWS}; w++) {
+      const part = samples.subarray(w * n, (w + 1) * n);
+      if (Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / n) > 0.01) loud++;
+    }
+    return loud;
+  })()`);
+}
 
 export async function cardHandsOn(h, { shots, mp3 }) {
   const desk = { dsp: null, extra: [DESK], preload: h.SOUND_TAP };
@@ -419,6 +440,10 @@ export async function cardHandsOn(h, { shots, mp3 }) {
     });
     // played by the phone's music player: Menu › Media › Music player (its track list), then Play
     await step("played", async () => {
+      const own = await sounding(p, mp3);
+      if (own < 2 * HEARD_WINDOWS) {
+        throw new Error(`--card-mp3 is silent at its start: ${own} of its first ${SOUNDING_WINDOWS} windows sound`);
+      }
       await keysToPhone();
       // a key that only wakes the screen where its saver shows first (the first key there does nothing else), then
       // the menu, Media and down its list to the Music player, as a person scrolls to it; the screen after each key
