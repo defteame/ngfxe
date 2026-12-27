@@ -6,7 +6,7 @@
 use ngfxe_cpu_arm::arch::{SECTION, STATE_VERSION};
 use ngfxe_cpu_arm::{
     Ack, Arm, Arm7tdmiLe, ArmBus, CoreVariant, Data, Endian, FIQ_LINE, FetchRegion, IRQ_LINE, LR, MmuRegisters, PC,
-    SectionMmu, SourceBuf, StepResult, Ti915tLe, Ti925tCp15, Ti925tLe, WaitStates, mode, psr,
+    SectionMmu, SourceBuf, StepResult, Ti915tLe, Ti925tCp15, Ti925tLe, Ti925tPagesLe, WaitStates, mode, psr,
 };
 use ngfxe_emu_core::{ClockDomain, IrqInputs, Origin, Processor, ResultCode, RunExit, RunOn, Time};
 use ngfxe_emu_state::{Visit, load, save};
@@ -390,11 +390,12 @@ fn an_arm_state_bx_ignores_bit_1() {
 }
 
 /// `MSR` of the flags with bit 27 (ARMv5TE's Q) set, as the 7610's EUser makes one (a descriptor's type and length
-/// laid into the flags, `0x50389A20`): the TI915T keeps ARMv4T's bits alone, in the CPSR and in the SPSR; every other
-/// variant, the 6230's TI925T among them, keeps every bit of the field, as before.
+/// laid into the flags, `0x50389A20`): the TI915T and the OMAP1510's TI925T keep ARMv4T's bits alone, in the CPSR and
+/// in the SPSR; every other variant, the 6230's TI925T among them, keeps every bit of the field, as before.
 #[test]
 fn the_ti915t_s_msr_keeps_armv4t_s_bits() {
     assert_eq!(msr_q::<Ti915tLe>(), (0x2000_0000 | mode::SUPERVISOR, 0x2000_0000));
+    assert_eq!(msr_q::<Ti925tPagesLe>(), (0x2000_0000 | mode::SUPERVISOR, 0x2000_0000));
     assert_eq!(msr_q::<Ti925tLe>(), (0x2800_0000 | mode::SUPERVISOR, 0x2800_0000));
     assert_eq!(Ti915tLe::PSR_BITS, ngfxe_cpu_arm::PSR_ARMV4T);
     assert_eq!((Ti925tLe::PSR_BITS, Arm7tdmiLe::PSR_BITS), (u32::MAX, u32::MAX));
@@ -474,11 +475,13 @@ fn crossing<V: CoreVariant<Mmu: MmuRegisters>>() -> (Arm<V, Ram>, Ram) {
 
 /// A regime lag of 2, the ARM9TDMI's: the two instructions after a control write that switches the MMU run as fetched
 /// under the old translation and the third under the new, the MMU coming on and going off alike. Each regime lag test
-/// runs on the TI925T with the lag stated ([`Ti925tLag`]) and on the TI915T, whose variant states it ([`Ti915tLe`]).
+/// runs on the TI925T with the lag stated ([`Ti925tLag`]) and on the two variants that state it: the TI915T
+/// ([`Ti915tLe`]) and the OMAP1510's TI925T ([`Ti925tPagesLe`]).
 #[test]
 fn a_regime_lag_runs_the_next_two_under_the_old_translation() {
     runs_the_next_two_under_the_old_translation::<Ti925tLag>();
     runs_the_next_two_under_the_old_translation::<Ti915tLe>();
+    runs_the_next_two_under_the_old_translation::<Ti925tPagesLe>();
 }
 
 fn runs_the_next_two_under_the_old_translation<V: CoreVariant<Mmu: MmuRegisters>>() {
@@ -513,6 +516,7 @@ fn without_a_regime_lag_the_next_fetch_takes_the_new_translation() {
 fn a_branch_or_an_exception_ends_the_regime_lag() {
     a_branch_or_an_exception_ends_it::<Ti925tLag>();
     a_branch_or_an_exception_ends_it::<Ti915tLe>();
+    a_branch_or_an_exception_ends_it::<Ti925tPagesLe>();
 }
 
 fn a_branch_or_an_exception_ends_it<V: CoreVariant<Mmu: MmuRegisters>>() {
@@ -546,6 +550,7 @@ fn a_branch_or_an_exception_ends_it<V: CoreVariant<Mmu: MmuRegisters>>() {
 fn a_control_write_among_the_kept_instructions_keeps_them() {
     a_control_write_among_them_keeps_them::<Ti925tLag>();
     a_control_write_among_them_keeps_them::<Ti915tLe>();
+    a_control_write_among_them_keeps_them::<Ti925tPagesLe>();
 }
 
 fn a_control_write_among_them_keeps_them<V: CoreVariant<Mmu: MmuRegisters>>() {
@@ -580,6 +585,7 @@ fn a_control_write_among_them_keeps_them<V: CoreVariant<Mmu: MmuRegisters>>() {
 fn a_regime_lag_fetches_past_a_section_under_the_old_translation() {
     fetches_past_a_section_under_the_old_translation::<Ti925tLag>();
     fetches_past_a_section_under_the_old_translation::<Ti915tLe>();
+    fetches_past_a_section_under_the_old_translation::<Ti925tPagesLe>();
     // without the lag both come from the flat RAM
     let (mut cpu, mut bus) = crossing::<Ti925tLe>();
     run_n(&mut cpu, &mut bus, 4);
@@ -614,6 +620,7 @@ fn fetches_past_a_section_under_the_old_translation<V: CoreVariant<Mmu: MmuRegis
 fn a_table_base_write_reaches_the_next_fetch_with_a_regime_lag_too() {
     a_table_base_write_reaches_the_next_fetch::<Ti925tLag>();
     a_table_base_write_reaches_the_next_fetch::<Ti915tLe>();
+    a_table_base_write_reaches_the_next_fetch::<Ti925tPagesLe>();
 }
 
 fn a_table_base_write_reaches_the_next_fetch<V: CoreVariant<Mmu: MmuRegisters>>() {
@@ -635,6 +642,7 @@ fn a_table_base_write_reaches_the_next_fetch<V: CoreVariant<Mmu: MmuRegisters>>(
 fn the_state_section_holds_what_the_regime_lag_keeps() {
     the_section_holds_what_it_keeps::<Ti925tLag>();
     the_section_holds_what_it_keeps::<Ti915tLe>();
+    the_section_holds_what_it_keeps::<Ti925tPagesLe>();
 }
 
 fn the_section_holds_what_it_keeps<V: CoreVariant<Mmu: MmuRegisters + Visit>>()

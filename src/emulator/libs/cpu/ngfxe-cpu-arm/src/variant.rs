@@ -47,16 +47,16 @@ impl Endian {
 pub trait CoreVariant: 'static {
     /// The fetch byte order.
     const ENDIAN: Endian;
-    /// The regime lag: how many instructions after a control-register write that moves the fetch's translation run as
-    /// a pipeline fetched them before it, under the old translation (the architecture core's rule:
-    /// [`arch`](crate::arch)). 0, the default and every variant here but [`Ti915tLe`], fetches each instruction as it
-    /// executes; an ARM9TDMI's pipeline holds 2 \[D\]; at most [`REGIME_LAG_MAX`]. The mGBA core runs no variant with
-    /// one.
+    /// The regime lag: how many instructions after a control-register write that moves the fetch's translation run as a
+    /// pipeline fetched them before it, under the old translation (the architecture core's rule:
+    /// [`arch`](crate::arch)). 0, the default and every variant here but [`Ti915tLe`] and [`Ti925tPagesLe`], fetches
+    /// each instruction as it executes; an ARM9TDMI's pipeline holds 2 \[D\]; at most [`REGIME_LAG_MAX`]. The mGBA core
+    /// runs no variant with one.
     const REGIME_LAG: u8 = 0;
     /// The program status registers' bits an `MSR` writes, of the fields it names (the architecture core's rule:
-    /// [`arch`](crate::arch)). Every bit, the default and every variant here but [`Ti915tLe`], whose ARMv4T keeps only
-    /// the bits the architecture defines for it, the flags N, Z, C and V, the masks I and F, T and the mode
-    /// ([`PSR_ARMV4T`]). The mGBA core keeps its own masks.
+    /// [`arch`](crate::arch)). Every bit, the default and every variant here but [`Ti915tLe`] and [`Ti925tPagesLe`],
+    /// whose ARMv4T keeps only the bits the architecture defines for it, the flags N, Z, C and V, the masks I and F, T
+    /// and the mode ([`PSR_ARMV4T`]). The mGBA core keeps its own masks.
     const PSR_BITS: u32 = u32::MAX;
     /// The MMU.
     type Mmu: Mmu;
@@ -121,19 +121,36 @@ impl CoreVariant for Ti915tLe {
     type Cp15 = Ti925tCp15<Ti915tIds>;
 }
 
+/// The TI925T of the OMAP1510, the application engine of the two-node DCT-4 phones, on the architecture core
+/// ([`Arm`](crate::Arm)): [`Ti925tLe`]'s core and CP15 with the page MMU, as Symbian OS maps its memory in coarse
+/// tables of small pages beside sections \[C:fw\], and with [`Ti915tLe`]'s two statements of the same pipeline and
+/// architecture version: the regime lag 2, and program status registers that keep ARMv4T's bits alone \[D\]. No
+/// recorded machine holds it to [`Ti925tLe`]'s zero lag.
+#[derive(Copy, Clone, Debug, Default)]
+pub struct Ti925tPagesLe;
+
+impl CoreVariant for Ti925tPagesLe {
+    const ENDIAN: Endian = Endian::Little;
+    const REGIME_LAG: u8 = 2;
+    const PSR_BITS: u32 = PSR_ARMV4T;
+    type Mmu = PageMmu;
+    type Cp15 = Ti925tCp15;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn only_the_ti915t_states_a_regime_lag() {
-        // a regime lag is a die's statement: the TI915T states its pipeline's two, with no recorded machine to keep;
-        // every other variant here fetches as it executes
+    fn the_variants_with_a_regime_lag_are_the_two_with_no_recorded_machine() {
+        // a regime lag is a die's statement: the TI915T and the OMAP1510's TI925T state their pipeline's two, with no
+        // recorded machine to keep; every other variant here fetches as it executes
         const {
             assert!(Arm7tdmiBe32::REGIME_LAG == 0);
             assert!(Arm7tdmiLe::REGIME_LAG == 0);
             assert!(Ti925tLe::REGIME_LAG == 0);
             assert!(Ti915tLe::REGIME_LAG == REGIME_LAG_MAX);
+            assert!(Ti925tPagesLe::REGIME_LAG == REGIME_LAG_MAX);
         };
     }
 }
