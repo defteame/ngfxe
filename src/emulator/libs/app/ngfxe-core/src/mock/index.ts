@@ -66,6 +66,7 @@ import type {
   Event,
   Face,
   FilesDeleted,
+  FolderMade,
   FilesSaved,
   FirmwareFile,
   ImageCard,
@@ -465,6 +466,10 @@ export class MockCore implements NgfxeCore {
 
   deleteFiles(): Promise<FilesDeleted> {
     return Promise.resolve({ files: 0, error: "the mock's phones have no files" });
+  }
+
+  makeFolder(): Promise<FolderMade> {
+    return Promise.resolve({ error: "the mock's phones have no files" });
   }
 
   stopDelete(): void {

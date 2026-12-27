@@ -30,7 +30,7 @@ import { onCard } from "../../model/files/memoryCard";
 import { heldOf } from "../../model/files/personal";
 import { heldWords, listingWords, NOT_INCLUDED, OTHERS, START_TO_INCLUDE, staysWords } from "../../model/files/words";
 import { sentence } from "../../shared/lib/text";
-import { addsByCard, faceOf, hostCan } from "../../store/can";
+import { faceOf, hostCan, keepsInFiles } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import { keptLists } from "../../store/kept";
 import { cardOf } from "../../store/phones";
@@ -129,7 +129,7 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
   const name = useApp((s) => cardOf(s, phone === "" ? (s.phone?.key ?? null) : phone)?.name ?? "");
   const { readPersonal } = useCore();
   // a phone that keeps its lists in its files has those that are read there
-  const byCard = useApp((s) => addsByCard(s, phone));
+  const byCard = useApp((s) => keepsInFiles(s, phone));
   const reads = phone === "" && readPersonal !== undefined && !byCard;
   const face = useApp((s) => faceOf(s, phone));
   const given = useMemo(() => listsGiven(face), [face]);

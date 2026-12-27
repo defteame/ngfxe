@@ -368,14 +368,18 @@ export interface MockOptions {
   /** The demo phones with a slot for a memory card, and what is in it at the start (`card=…`, `./mockFiles.ts`'s
    *  `CARD_DEMOS`). Without it they have no slot. */
   card?: CardDemo;
-  /** How long a change of the card takes, ms (`cardwait=…`): the wait while a running phone is off for it. */
+  /** How long a change of the card takes, ms (`cardwait=…`): the wait while a running phone is off for it, and that for a
+   *  folder made over a link. */
   cardWait?: number;
   /** The demo phones' battery empty (`battery=empty`): a phone started stays dark, as a real one does whose battery is
    *  under what it starts at. Its charger in, it stays dark a while longer, then shows its battery as it charges; its
    *  power key starts it once it has enough. Without it the battery is the options'. */
   battery?: "empty";
-  /** The demo phones take files on that card alone (`cardonly=1`), none over a link, as the 7610 and the 6600. */
+  /** The demo phones take files on that card alone (`cardonly=1`), none over a link, as the 6600. */
   cardOnly?: boolean;
+  /** Such phones (`cardOnly`) show their drives over a link while they run (`drives=1`), as the 7610 over its USB cable: files
+   *  and folders on them are changed with the phone on. */
+  drives?: boolean;
   /** The demo phones' own files in another state (`phonefiles=…`, `./mockFiles.ts`'s `FILES_STATES`). Without it they are
    *  read, with what came with the phone told apart. */
   phoneFiles?: FilesDemo;
@@ -864,6 +868,14 @@ const withCardOnly = (f: Face): Face => ({
   send_ways: [],
   card_menu: "Menu › Tools › File mngr., then press right to reach the memory card",
   abilities: { ...f.abilities, content: false, folders: false },
+});
+
+/** The face of such a phone that shows its drives over a link while it runs (`drives=1`): that takes content too. */
+const withDrives = (f: Face): Face => ({
+  ...f,
+  send_ways: [{ via: "usb", before: [] }],
+  takes: "Java and Symbian apps, music, video clips, ringtones, recordings and pictures",
+  abilities: { ...f.abilities, content: true, drives: true },
 });
 
 /** How far the page turns a calibrating demo compass before it measures, tenths of a degree: a full circle. */
@@ -1550,7 +1562,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     const contacts = opts.phoneFiles === "contacts";
     const own =
       baseFace !== null && (opts.phoneFiles === "none" || contacts) ? withoutFiles(baseFace, contacts) : baseFace;
-    const card = own !== null && opts.cardOnly === true ? withCardOnly(own) : own;
+    const alone = own !== null && opts.cardOnly === true ? withCardOnly(own) : own;
+    const card = alone !== null && opts.cardOnly === true && opts.drives === true ? withDrives(alone) : alone;
     const both = opts.send !== undefined || opts.came !== undefined;
     const ways = card !== null && both ? { ...card, send_ways: SEND_DEMO_WAYS } : card;
     const f = ways !== null && opts.headset !== undefined ? { ...ways, bluetooth: true } : ways;
@@ -2450,6 +2463,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       state: opts.phoneFiles,
       card: opts.card,
       cardOnly: opts.cardOnly,
+      drives: opts.drives,
       personal: opts.personal,
       held: opts.saveHeld,
       asks: opts.desktop,
@@ -3918,7 +3932,11 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     stopPersonal: () => {
       ownPersonal.stop();
     },
-    deleteFiles: (files) => ownFiles.delete(files),
+    deleteFiles: (files, folders) => ownFiles.delete(files, folders),
+    makeFolder: async (into, name) => {
+      await cardTakes();
+      return ownFiles.makeFolder(into, name);
+    },
     // the desktop's dialog gives the demo nothing: a browser's page gives its files
     pickCardFiles: () => Promise.resolve(false),
     cardAdd: async (key, folder, files) => {

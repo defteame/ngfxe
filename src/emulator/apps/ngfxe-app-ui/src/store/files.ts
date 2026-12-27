@@ -9,13 +9,13 @@ import type { StoreApi } from "zustand/vanilla";
 
 import type { Core, DriveList, FilesSaved, LeftOut, MadeCard, PhoneFolder } from "../core/types";
 import { filesOf, idsOf } from "../model/files/apps";
-import { filesOnDrives, foldersOnDrives, takesFiles } from "../model/files/drives";
+import { allIn, filesOnDrives, foldersOnDrives, listedId, takesFiles } from "../model/files/drives";
 import { fileMark, folderAt, KINDS } from "../model/files/listing";
 import { DEFAULT_SORT } from "../model/files/order";
 import { partsOf } from "../model/files/personal";
-import { CARD_STOPPED, CARD_WAITS, CARD_WRITES, exportShort, unitsKept } from "../model/files/words";
+import { CARD_STOPPED, CARD_WAITS, CARD_WRITES, exportShort, folderPlace, unitsKept } from "../model/files/words";
 import { errorText } from "../shared/lib/text";
-import { addsByCard, cardIn, faceOf } from "./can";
+import { addsByCard, cardIn, drivesReached, faceOf } from "./can";
 import { keptData } from "./kept";
 import { cardOf } from "./phones";
 import type { AppState, CardAsk, FilesBusy, FilesSlice, PhoneFilesState } from "./state";
@@ -186,6 +186,52 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     else await changed();
     set({ cardBusy: false, cardDoing: null });
     if (told.wrong !== null) cardWrong(told.wrong);
+  };
+
+  /** The running phone's files `ids` were deleted: its listing says so a moment later. */
+  const wentAway = (ids: readonly string[]) => {
+    const now = get().phoneFiles[""];
+    if (!now) return;
+    const all = new Set(ids.map(listedId));
+    const marks = (now.view?.files ?? []).filter((f) => all.has(f.id)).map(fileMark);
+    patch("", { gone: new Set([...now.gone, ...marks]) });
+  };
+
+  /** A folder `name` made in `into` of the running phone over a link, the phone on meanwhile. */
+  const makeOver = async (into: PhoneFolder, name: string) => {
+    const work = core.makeFolder;
+    if (!work || get().cardBusy) return;
+    const where = folderPlace(into.held.card === true);
+    set({ cardBusy: true, cardDoing: `Creating the folder ${name} ${where}…`, cardWrong: null });
+    let wrong: string | null;
+    try {
+      wrong = (await work(into, name)).error ?? null;
+    } catch (e) {
+      wrong = errorText(e);
+    }
+    set({ cardBusy: false, cardDoing: null });
+    if (wrong !== null) cardWrong(wrong);
+    else set({ filesSaid: { text: `Created the folder ${name} ${where}`, left: false } });
+  };
+
+  /** A folder of the running phone deleted over a link with all there is in it, the phone on meanwhile. */
+  const deleteOver = async (folder: PhoneFolder) => {
+    const work = core.deleteFiles;
+    const now = get().phoneFiles[""];
+    if (!work || !now?.view) return;
+    const { files, folders } = allIn(now.view, now.drives, folder);
+    const busy = { what: "delete", ids: [], done: 0, of: files.length + folders.length, waiting: [] } as const;
+    const done = await run("", busy, () => work(files, folders));
+    if (done === null) return;
+    const left = done.left_out ?? [];
+    // ended early, or with something left in it, only the listing can say what is gone
+    if (done.error !== undefined) get().say(done.error, true);
+    else if (left.length === 0) {
+      wentAway(files.map((f) => f.id));
+      const from = folder.held.card === true ? "the memory card" : "the phone";
+      set({ filesSaid: { text: `Deleted the folder ${folder.folder.at(-1) ?? ""} from ${from}`, left: false } });
+    }
+    if (left.length > 0) sayLeft(left, "deleted");
   };
 
   /** The files of a phone that does not run, where they are shown, read anew with the card it has now, or none. */
@@ -397,17 +443,18 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
       if (done.error !== undefined) get().say(done.error, true);
       else {
         const names = new Set(left.map((l) => l.name));
-        const ids = new Set(idsOf(files.filter((f) => !names.has(f.name ?? ""))));
-        const now = get().phoneFiles[""];
-        const marks = (now?.view?.files ?? []).filter((f) => ids.has(f.id)).map(fileMark);
-        if (now) patch("", { gone: new Set([...now.gone, ...marks]) });
+        wentAway(idsOf(files.filter((f) => !names.has(f.name ?? ""))));
       }
       if (left.length > 0) sayLeft(left, "deleted");
     },
 
     async makeFolder(into, name, key = "") {
-      const work = core.cardFolder;
       const at = key === "" ? (get().phone?.key ?? "") : key;
+      if (drivesReached(get(), at)) {
+        await makeOver(into, name);
+        return;
+      }
+      const work = core.cardFolder;
       if (!work) return;
       await changeCard(
         at,
@@ -421,8 +468,12 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     },
 
     async deleteFolder(folder, key = "") {
-      const work = core.cardDelete;
       const at = key === "" ? (get().phone?.key ?? "") : key;
+      if (drivesReached(get(), at)) {
+        await deleteOver(folder);
+        return;
+      }
+      const work = core.cardDelete;
       if (!work) return;
       const name = folder.folder.at(-1) ?? "";
       await changeCard(

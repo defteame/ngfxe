@@ -20,7 +20,7 @@ export function ListReading({
   list,
   read,
 }: {
-  f: Pick<Files, "byCard" | "phone">;
+  f: Pick<Files, "inFiles" | "phone">;
   list: PersonalList;
   read: ListRead;
 }) {
@@ -39,7 +39,7 @@ export function ListReading({
           size="sm"
           onClick={() => {
             const s = store.getState();
-            if (f.byCard) s.refreshFiles(f.phone);
+            if (f.inFiles) s.refreshFiles(f.phone);
             else void s.readPersonal(readsFor(list, s.personal));
           }}
         >

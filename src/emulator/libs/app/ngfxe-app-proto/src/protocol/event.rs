@@ -26,7 +26,7 @@ use ngfxe_app_model::content::ContentView;
 use ngfxe_app_model::content::headset::HeadsetView;
 use ngfxe_app_model::content::received::ReceivedView;
 use ngfxe_app_model::files::FolderHeld;
-use ngfxe_app_model::files::{FilesDeleted, FilesDeleting};
+use ngfxe_app_model::files::{FilesDeleted, FilesDeleting, FolderMade};
 use ngfxe_app_model::personal::{PersonalFound, PersonalView};
 
 /// What the core sends a page: `{ type: … }` on the wire.
@@ -456,6 +456,9 @@ pub enum Event {
     FilesDeleting(Box<FilesDeleting>),
     /// What a delete did. The listing ([`Event::Files`]) follows once the phone has kept it.
     FilesDeleted(Box<FilesDeleted>),
+    /// What became of a folder to make on the running phone ([`Command::MakeFolder`]). The listing follows once the phone
+    /// has kept it.
+    FolderMade(Box<FolderMade>),
     /// The host's window was asked to close (the desktop's close button) while a phone runs: the page asks as its Stop
     /// asks and sends [`Command::CloseWindow`] once the phone has stopped; if the person keeps the phone, the window
     /// stays (the page sends nothing). Also sent while the page holds the close ([`Command::HoldClose`]) with no phone

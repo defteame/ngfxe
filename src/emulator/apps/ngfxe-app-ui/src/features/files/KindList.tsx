@@ -117,7 +117,7 @@ export function KindList({ f }: { f: Files }) {
             name={f.lists === null ? groupName("messages") : listName(list)}
             // what is in its files is known with them
             end={
-              f.byCard && !known ? null : f.lists !== null ? heldIn(f, list) : known ? held(f, tally(messages)) : null
+              f.inFiles && !known ? null : f.lists !== null ? heldIn(f, list) : known ? held(f, tally(messages)) : null
             }
             onOpen={() => {
               f.go({ at: "personal", list });

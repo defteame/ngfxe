@@ -5,13 +5,14 @@
 import { formatSize } from "@ngfxe/ui-kit/format";
 
 import type { CardFrom, CardSlot, NewMemoryCard, PhoneFile, Space } from "../../core/types";
+import { DRIVES } from "./drives";
 
 /** The folder the memory card's files are listed in, beside the phone memory's (`ngfxe_app_files::places::CARD`). */
 export const CARD_FOLDER = "Memory card";
 
-/** Whether a file lies on the memory card. */
+/** Whether a file lies on the memory card, as a kind's list names the card or as the drives do. */
 export function onCard(f: Pick<PhoneFile, "folder">): boolean {
-  return f.folder[0] === CARD_FOLDER;
+  return f.folder[0] === CARD_FOLDER || f.folder[0] === DRIVES.card;
 }
 
 /** What a memory card's files and folders take, in words: tenths of a megabyte, never rounded up (a card reads full only

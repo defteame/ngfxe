@@ -38,6 +38,7 @@ import type {
   ContentView,
   Event,
   FilesDeleted,
+  FolderMade,
   FilesDeleting,
   FilesSaved,
   HeadsetCmd,
@@ -75,7 +76,9 @@ export interface VirtualPc {
   stop_personal(): void;
   personal(): string | undefined;
   personal_found(): string[];
-  delete_files(files: string): void;
+  delete_files(files: string, folders: string): void;
+  make_folder(into: string, name: string): void;
+  folders_made(): string[];
   stop_delete(): void;
   deleting(): string | undefined;
   deleted(): string[];
@@ -123,10 +126,10 @@ const IDLE = {
   want: 0,
   there: 0,
   cable_in: false,
+  cable_again: false,
   cable_free: true,
   lines: [] as string[],
   busy: false,
-  cable_again: false,
 };
 
 /** The hook's links, in its bits' order. */
@@ -240,7 +243,7 @@ export class Content {
       return true;
     }
     if (c?.type === "delete_files") {
-      const ask = { files: JSON.stringify(c.files) };
+      const ask = { files: JSON.stringify(c.files), folders: JSON.stringify(c.folders ?? []) };
       this.removals.add(ask);
       this.queue(() => this.remove(ask));
       return true;
@@ -249,6 +252,11 @@ export class Content {
       const cmd = c.cmd as HeadsetCmd;
       if (cmd.op === "near") this.near = cmd.on;
       this.queue(() => this.headset(cmd));
+      return true;
+    }
+    if (c?.type === "make_folder" && typeof c.name === "string") {
+      const { folder, name } = c;
+      this.queue(() => this.makeFolder(JSON.stringify(folder), name));
       return true;
     }
     const req = (data as { req?: unknown }).req;
@@ -465,6 +473,9 @@ export class Content {
     for (const f of this.pc?.deleted() ?? []) {
       this.ended(JSON.parse(f) as FilesDeleted);
     }
+    for (const f of this.pc?.folders_made() ?? []) {
+      this.post({ type: "folder_made", ...(JSON.parse(f) as FolderMade) });
+    }
     const r = this.pc?.received();
     if (r !== undefined) {
       this.post({ type: "received", ...(JSON.parse(r) as ReceivedView) });
@@ -570,8 +581,21 @@ export class Content {
     this.core.pc_wake();
   }
 
-  /** Files of the phone to delete (JSON), asked for; why not is their answer. */
-  private async remove(ask: { files: string }): Promise<void> {
+  /** A folder to make on the phone; why not is its answer. */
+  private async makeFolder(into: string, name: string): Promise<void> {
+    const pc = await this.virtualPc((why, noPhone) => {
+      this.post({ type: "folder_made", error: noPhone === true ? NO_PHONE_TO_CHANGE : why });
+    });
+    if (!pc) {
+      return;
+    }
+    pc.make_folder(into, name);
+    this.flush();
+    this.core.pc_wake();
+  }
+
+  /** Files and folders of the phone to delete (JSON), asked for; why not is their answer. */
+  private async remove(ask: { files: string; folders: string }): Promise<void> {
     if (!this.removals.has(ask)) {
       return;
     }
@@ -581,7 +605,7 @@ export class Content {
     if (!this.removals.delete(ask) || !pc) {
       return;
     }
-    pc.delete_files(ask.files);
+    pc.delete_files(ask.files, ask.folders);
     this.deletes = true;
     this.flush();
     this.core.pc_wake();

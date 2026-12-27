@@ -308,7 +308,8 @@ impl Command {
             "catalog" | "fetch_image" | "cancel_image" | "install" | "content" | "pick" | "drop" | "drop_into"
             | "open_folder" | "save_sound" | "save_text" | "devices" | "close_window" | "hold_close" | "dsp"
             | "audio_queue" | "online" | "storage" | "remove_leftovers" | "clear_data" | "clear_cache"
-            | "read_personal" | "stop_personal" | "delete_files" | "stop_delete" | "clear_received" | "headset" => {
+            | "read_personal" | "stop_personal" | "delete_files" | "make_folder" | "stop_delete" | "clear_received"
+            | "headset" => {
                 return services(&f);
             }
             "make_phone" | "edit_phone" | "copy_phone" | "snapshots" | "name_snapshot" | "remove_snapshot"
@@ -531,6 +532,11 @@ fn services(f: &Fields<'_>) -> Result<Command, JsonError> {
         "stop_personal" => Command::StopPersonal,
         "delete_files" => Command::DeleteFiles {
             files: f.serde("files")?,
+            folders: f.opt_serde("folders")?.unwrap_or_default(),
+        },
+        "make_folder" => Command::MakeFolder {
+            folder: f.serde("folder")?,
+            name: f.string("name")?,
         },
         "stop_delete" => Command::StopDelete,
         "clear_received" => Command::ClearReceived { ids: f.strings("ids")? },

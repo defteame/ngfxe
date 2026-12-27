@@ -24,6 +24,7 @@ import {
   CARD_DELETE_GO,
   CARD_DELETE_WHY,
   DELETED_ON_PHONE,
+  DELETED_RUNNING,
   deletedKept,
   deletedKinds,
   deleteWords,
@@ -57,7 +58,7 @@ export function DeleteAsk({
     off ? CARD_DELETE_WHY : null,
     savedGoes(held),
     deletedKept(held),
-    f.byCard && left.length > 0 ? DELETED_ON_PHONE : undeletable(left),
+    f.byCard && left.length > 0 ? (f.reachable ? DELETED_RUNNING : DELETED_ON_PHONE) : undeletable(left),
   ];
   // the row after the deleted ones, or before them where they were the last
   const next = useRef<string | null>(null);

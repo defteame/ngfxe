@@ -541,6 +541,21 @@ describe("Such a phone with a link that takes content, none into its folders", (
 });
 
 describe("The same phone, stopped", () => {
+  it("has its host put what is dropped on a folder of its card there over a link that shows its drives", async () => {
+    const into = vi.fn();
+    const { h } = await section({ desktop: true, queue: true, drives: true }, (core) => {
+      core.dropInto = into;
+    });
+    expect(into).not.toHaveBeenCalledWith(null, true);
+    act(() => {
+      h.store.getState().goFiles("", { at: "folder", path: ["Memory card (E:)", "Sounds"] });
+    });
+    // never as what waits for the phone to be switched off
+    await waitFor(() => {
+      expect(into.mock.lastCall).toMatchObject([{ held: { path: ["Sounds"] } }, false]);
+    });
+  });
+
   it("shows the lists in its files too", async () => {
     const h = await started({ tickMs: 20, card: "songs", cardOnly: true });
     renderIn(h, <App />);

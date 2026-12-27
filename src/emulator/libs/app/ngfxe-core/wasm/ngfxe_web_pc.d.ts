@@ -76,8 +76,13 @@ export class VirtualPc {
   personal(): string | undefined;
   /** The lists read since the last call (each the protocol's `PersonalFound`, JSON). */
   personal_found(): string[];
-  /** Deletes files of the phone (the protocol's `FileHeld`s, JSON). Throws when they do not read. */
-  delete_files(files: string): void;
+  /** Deletes files and folders of the phone (the protocol's `FileHeld`s and `FolderHeld`s, JSON). Throws when they do not
+   *  read. */
+  delete_files(files: string, folders: string): void;
+  /** Makes a folder `name` in one of the phone's (the protocol's `FolderHeld`, JSON). Throws when it does not read. */
+  make_folder(into: string, name: string): void;
+  /** What became of the folders to make since the last call (each the protocol's `FolderMade`, JSON). */
+  folders_made(): string[];
   /** Stops the delete. */
   stop_delete(): void;
   /** The delete that waits or is under way (the protocol's `FilesDeleting`, JSON) when it moved since the last call. */

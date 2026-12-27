@@ -695,6 +695,24 @@ impl Core {
         )]))));
     }
 
+    /// Takes a row out of Home: a skin, a phone with all of it, a die of this ngfxe's cache, or an image from the list.
+    fn remove(&mut self, key: &str) {
+        match RowKey::parse(key) {
+            RowKey::Skin(id) => self.remove_skin(id),
+            RowKey::Phone(_) => self.remove_phone(key),
+            RowKey::Image(_) if self.remove_die(key) => {}
+            RowKey::Image(_) => {
+                let windows = self.windows;
+                self.recent.remove(key, windows);
+                self.found
+                    .images
+                    .retain(|i| !(path_same(&i.path.display().to_string(), key, windows) && !i.from_cache));
+                self.save_recent();
+                self.library();
+            }
+        }
+    }
+
     fn command(&mut self, c: Command) {
         match c {
             Command::Hello { protocol, macos, .. } => self.hello(protocol, macos),
@@ -703,21 +721,7 @@ impl Core {
                 self.library();
             }
             Command::Import { purpose, .. } => self.import_by_path(purpose),
-            Command::Remove { key } => match RowKey::parse(&key) {
-                RowKey::Skin(id) => self.remove_skin(id),
-                // a phone, all of it; a die of this ngfxe's cache
-                RowKey::Phone(_) => self.remove_phone(&key),
-                RowKey::Image(_) if self.remove_die(&key) => {}
-                RowKey::Image(_) => {
-                    let windows = self.windows;
-                    self.recent.remove(&key, windows);
-                    self.found
-                        .images
-                        .retain(|i| !(path_same(&i.path.display().to_string(), &key, windows) && !i.from_cache));
-                    self.save_recent();
-                    self.library();
-                }
-            },
+            Command::Remove { key } => self.remove(&key),
             Command::Reset { key } => self.reset(&key),
             Command::Export { key, without_history } => self.export(&key, !without_history),
             Command::ExportImage { key, name, snapshot } => self.export_image(&key, &name, snapshot.as_deref()),
@@ -858,7 +862,8 @@ impl Core {
             Command::Content { cmd } => self.content_command(cmd),
             Command::ReadPersonal { lists } => self.read_personal(&lists),
             Command::StopPersonal => self.stop_personal(),
-            Command::DeleteFiles { files } => self.delete_files(files),
+            Command::DeleteFiles { files, folders } => self.delete_files(files, folders),
+            Command::MakeFolder { folder, name } => self.make_folder(folder, name),
             Command::StopDelete => self.stop_delete(),
             Command::Pick { what, folder } => self.pick(what, folder),
             Command::Drop { paths } => self.drop_paths(paths.into_iter().map(PathBuf::from).collect()),

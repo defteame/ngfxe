@@ -110,13 +110,14 @@ export async function createCore(
       // The demo phones with a slot for a memory card, and what is in it; a change of the card taking its time
       ...(isCardDemo(card) ? { card } : {}),
       ...(Number(q.get("cardwait") ?? "0") > 0 ? { cardWait: Math.min(120_000, Number(q.get("cardwait"))) } : {}),
-      // Their files going on that card alone
+      // Their files going on that card alone, or while they run over a link that shows their drives
       cardOnly: q.get("cardonly") === "1",
       // The demo phones' battery empty: they stay dark
       ...(q.get("battery") === "empty" ? { battery: "empty" as const } : {}),
       // The Demo phone's navigation key with a middle key, or a small stick with one (`nav=middle|stick`)
       ...(nav === "middle" || nav === "stick" ? { keys: ["select"] } : {}),
       ...(nav === "stick" ? { nav } : {}),
+      drives: q.get("drives") === "1",
       // Its contacts and messages read in another state
       ...(isPersonalDemo(personal) ? { personal } : {}),
       saveHeld: q.get("save") === "held",

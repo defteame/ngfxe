@@ -153,15 +153,17 @@ fn a_phone_at_rest_is_listed_as_its_file_manager_shows_it() {
         FileGroup::Apps,
     ];
     assert_eq!(groups, want);
-    // the ROM's tone came with the phone, and nothing here is deleted from outside it
+    // the ROM's tone came with the phone
     let badges: Vec<bool> = v
         .files
         .iter()
         .map(|f| f.view.marks.contains(&FileMark::Prebuilt))
         .collect();
     assert_eq!(badges, [false, false, false, true, false]);
-    assert!(v.files.iter().all(|f| f.held.is_none()));
-    assert!(v.folders.is_empty() && v.messages.is_empty());
+    // a person's files can be named to the phone; not that tone, nor an installed app's
+    let named: Vec<bool> = v.files.iter().map(|f| f.held.is_some()).collect();
+    assert_eq!(named, [true, true, true, false, false]);
+    assert!(v.messages.is_empty());
     assert_eq!(v.apps.len(), 1);
     assert_eq!((v.apps[0].name.as_str(), v.apps[0].held.is_none()), ("Snake EX", true));
     let Some(Space { used, size }) = v.memory else {
@@ -248,13 +250,58 @@ fn a_card_s_folders_have_the_phone_s_names_too() {
         .find(|f| f.view.name.as_deref() == Some("a.gif"))
         .unwrap();
     assert_eq!(a.held.as_ref().unwrap().folder, ["Sounds", "Trip"]);
-    let words: Vec<&str> = v.folders.iter().map(|f| f.held.words.as_str()).collect();
+    let of_card = v.folders.iter().filter(|f| f.held.card);
+    let words: Vec<&str> = of_card.map(|f| f.held.words.as_str()).collect();
     let want = [
         "Memory card",
         "Memory card › Sound clips",
         "Memory card › Sound clips › Trip",
     ];
     assert_eq!(words, want);
+}
+
+/// What a computer may change in the phone's own memory: the folders in `Nokia`, the ones the phone counts on kept, and the
+/// files in them that are whole. Not the system's, an installed app, or a tone of the ROM that has the same folder.
+#[test]
+fn a_person_s_files_and_folders_on_the_phone_s_drive_are_named() {
+    let mut d = drive();
+    d.file_at("Nokia/Images/Trip/Sea.jpg", &jpeg(2));
+    d.file_at("Others/Else.gif", &gif());
+    d.list();
+    let mut r = Reader::new("k");
+    r.flash(whole(false, 0), phone(&d));
+    let v = r.view();
+    let folders: Vec<(String, bool)> = v.folders.iter().map(|f| (f.held.path.join("/"), f.stays)).collect();
+    let named = |all: &[(&str, bool)]| all.iter().map(|&(p, s)| (p.to_owned(), s)).collect::<Vec<_>>();
+    let mut sorted = folders;
+    sorted.sort();
+    assert_eq!(
+        sorted,
+        named(&[
+            ("Nokia", true),
+            ("Nokia/Images", true),
+            ("Nokia/Images/Trip", false),
+            ("Nokia/Sounds", true),
+            ("Nokia/Sounds/Digital", false),
+        ])
+    );
+    assert!(v.folders.iter().all(|f| !f.held.card && f.held.id.is_none()));
+    let mut held: Vec<String> = v
+        .files
+        .iter()
+        .filter_map(|f| f.held.as_ref())
+        .map(|h| format!("{}/{}", h.folder.join("/"), h.name))
+        .collect();
+    held.sort();
+    assert_eq!(
+        held,
+        [
+            "Nokia/Images/Photo.jpg",
+            "Nokia/Images/Trip/Sea.jpg",
+            "Nokia/Note.gif",
+            "Nokia/Sounds/Digital/Clip.amr",
+        ]
+    );
 }
 
 /// What the phone itself puts on a card is not a person's: the system's folder but for installed Java apps, and the small
@@ -279,7 +326,8 @@ fn the_phone_s_own_files_on_a_card_are_left_out() {
     let v = r.view();
     let want = ["Memory card/Images/b.gif", "Memory card/System2/c.gif"];
     assert_eq!(listed(&v.files)[PHONE.len()..], want);
-    let words: Vec<&str> = v.folders.iter().map(|f| f.held.words.as_str()).collect();
+    let of_card = v.folders.iter().filter(|f| f.held.card);
+    let words: Vec<&str> = of_card.map(|f| f.held.words.as_str()).collect();
     assert_eq!(words, ["Memory card", "Memory card › Images", "Memory card › System2"]);
     // an app the phone installed there is listed as one, and not deleted from outside the phone
     let now = PhoneTime::new(2004, [6, 1, 12, 0, 0]).unwrap();
@@ -287,7 +335,7 @@ fn the_phone_s_own_files_on_a_card_are_left_out() {
     r.card(Some(&card), 0);
     let v = r.view();
     assert_eq!(listed(&v.files)[PHONE.len()..], ["Memory card/Java apps/Snake.jar"]);
-    assert!(v.files.iter().all(|f| f.held.is_none()) && v.apps.len() == 2);
+    assert!(v.files[PHONE.len()..].iter().all(|f| f.held.is_none()) && v.apps.len() == 2);
     // the files it is installed from are no apps: they are listed by their names, and deleted as files
     let given = |path: &str| Given {
         path: path.to_owned(),

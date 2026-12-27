@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { FilesView, PhoneFile } from "../../core/types";
 import {
+  allIn,
   bare,
   byLetter,
   driveAt,
@@ -131,6 +132,35 @@ describe("the drives of a phone in All files", () => {
     expect(into(DRIVES.phone, "System")).toBeNull();
     expect(into(DRIVES.built_in)).toBeNull();
     expect(into()).toBeNull();
+  });
+
+  it("name all there is in a folder for a delete, what the listing leaves out by its folder's entry", () => {
+    const images = { path: ["Nokia", "Images"], files: [row("@5-ee", "Sea.jpg", 9)] };
+    const small = { path: ["Nokia", "Images", "_PAlbTN"], files: [row("@6-ff", "Sea.jpg_0", 3)] };
+    const beside = { path: ["Nokia", "Images 2"], files: [row("@7-aa", "Sky.jpg", 4)] };
+    const sea: PhoneFile = {
+      ...photo,
+      id: "5-ee",
+      name: "Sea.jpg",
+      size: 9,
+      folder: ["Images"],
+      held: { folder: ["Nokia", "Images"], name: "Sea.jpg", size: 9, time: "2004-12-05T10:00:00" },
+    };
+    const own = { path: ["Nokia", "Images"], words: "Images" };
+    const now: FilesView = { ...view, files: [sea], folders: [{ folder: ["Images"], held: own, stays: true }] };
+    const c: DriveLists = {
+      ...lists,
+      phone: { id: "c1", list: { drive: "phone", folders: [images, small, beside] } },
+    };
+    const folder = takesFiles(folderAt(foldersOnDrives(now, c), at(DRIVES.phone, "Nokia", "Images")));
+    expect(folder).toEqual({ folder: [DRIVES.phone, "Nokia", "Images"], held: own, stays: true });
+    if (folder === null) return;
+    const all = allIn(now, c, folder);
+    expect(all.files.map((f) => f.held)).toEqual([
+      sea.held,
+      { folder: ["Nokia", "Images", "_PAlbTN"], name: "Sea.jpg_0", size: 3 },
+    ]);
+    expect(all.folders.map((f) => f.held.path)).toEqual([images.path, small.path]);
   });
 
   it("name the way to a folder over its own name", () => {

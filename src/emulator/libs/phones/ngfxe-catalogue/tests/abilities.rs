@@ -25,6 +25,7 @@ const ALL: FaceAbilities = FaceAbilities {
     lists: CableLists::ALL,
     content: true,
     folders: true,
+    drives: false,
     camera: true,
     packet_data: true,
     battery_charge: true,
@@ -151,6 +152,7 @@ fn a_face_carries_its_model_s_abilities() {
         lists: CableLists::ALL,
         content: false,
         folders: false,
+        drives: false,
         camera: false,
         // its radio has GPRS
         packet_data: true,
@@ -196,6 +198,23 @@ fn folders_are_reached_where_a_route_writes_into_them() {
             .any(|r| r.recipe.into_folders());
         assert_eq!(p.opens_folders(), into, "{}", p.designator);
         assert!(p.takes_content() || !into, "{}", p.designator);
+    }
+}
+
+/// Drives are reached where a route writes onto them: the 7610's over its USB cable. The 6600's infrared fills its Inbox
+/// alone.
+#[cfg(feature = "wd2")]
+#[test]
+fn drives_are_reached_where_a_route_writes_onto_them() {
+    let on: Vec<&str> = CATALOGUE
+        .products()
+        .filter(|p| p.opens_drives())
+        .map(|p| p.designator)
+        .collect();
+    assert_eq!(on, ["RH-51"]);
+    for b in product("RH-51").boards {
+        let a = board_face(&CATALOGUE, b).map(|f| f.abilities);
+        assert!(a.is_ok_and(|a| a.drives && !a.folders && a.content), "{}", b.id);
     }
 }
 
@@ -299,6 +318,7 @@ fn what_is_not_known_is_offered() {
         face.abilities,
         FaceAbilities {
             folders: false,
+            drives: false,
             camera: false,
             // a family that models nothing runs no battery
             battery_charge: false,

@@ -3169,12 +3169,13 @@ pub(super) static STEPS: &[Row] = &[
                 "every_file_of_a_phones_drives",
                 "a_picture_sent_from_the_phone",
                 "a_running_phone_takes_files_and_programs",
+                "a_running_phone_s_folders_change",
             ],
             "files no longer go on the memory card of a running phone of the wd2 family through the desktop's core: the \
              phone not switched off for it once it had written, not on again after it, or a file added not listed, not \
              read or not deleted, a file of the phone's drives is not saved as its flash image has it, a picture the \
              phone sends over infrared does not come to the page whole, or a WD2 phone takes no file or program over its \
-             USB cable",
+             USB cable, or its folders are not made and deleted over it",
         ),
     )
     .of("wd2"),

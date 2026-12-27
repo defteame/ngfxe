@@ -6,7 +6,7 @@
 
 import type { FileKind } from "@ngfxe/preview";
 
-import { demoDrives } from "./mockDrives";
+import { demoDrives, PERSONS, personsPlace } from "./mockDrives";
 import { clipArt, houseBmp, iconPng, photo, ringWbmp, sunGif } from "./mockPictures";
 import { keptPersonal, type PersonalDemo } from "./mockPersonal";
 import { storedZip } from "./mockZip";
@@ -18,6 +18,7 @@ import type {
   FileGroup,
   FilesSaved,
   FilesView,
+  FolderMade,
   MultimediaMessage,
   PersonalData,
   PhoneApp,
@@ -467,6 +468,9 @@ export interface DemoFilesOptions {
   /** Files go on that card alone (`cardonly=1`): the phone's own can't be deleted from here, its folders take none, and its
    *  lists come with its files, as `personal` has them. */
   cardOnly?: boolean | undefined;
+  /** Of such a phone (`cardOnly`): the running one shows its drives over a link (`drives=1`), so a person's files and folders
+   *  on it and on its card are changed while it runs. */
+  drives?: boolean | undefined;
   personal?: PersonalDemo | undefined;
   /** A save stops half way. */
   held?: boolean | undefined;
@@ -529,6 +533,8 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   /** The folders made on it, their paths from its top. */
   const made = new Set<string>();
   let cardMade = 0;
+  /** The folders of a person's in the phone's own memory, where its drives are reached, and whether the phone counts on each. */
+  const persons = new Map<string, boolean>(o.drives === true ? PERSONS : []);
   const fill = (files: DemoCardHeld["files"]) => {
     card.splice(0, card.length);
     made.clear();
@@ -583,7 +589,9 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   const filesOf = (): PhoneFile[] => {
     const all = FILES.map((f, i) => {
       const { held, ...rest } = listed(f, i);
-      return held === undefined || o.cardOnly === true ? rest : { ...rest, held };
+      if (o.cardOnly !== true) return held === undefined ? rest : { ...rest, held };
+      const folder = o.drives === true ? personsPlace(f.folder) : null;
+      return folder === null ? rest : { ...rest, held: { folder, name: f.name, size: f.size } };
     }).filter((f) => !deleted.has(f.id));
     if (o.state === "empty" || noFileSystem) return [];
     if (o.state === "unread") return [...card];
@@ -602,12 +610,24 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
             const folder = ["Memory card", ...shownAs(path)];
             return { folder, held: { path, words: folder.join(" › "), card: true } };
           });
+  /** The folders of a person's in the phone's own memory, as the core lists them. */
+  const ownFolders = (): PhoneFolder[] =>
+    [...persons].map(([p, stays]) => {
+      const path = p.split("/");
+      const folder = path.length === 1 ? ["Phone memory"] : shownAs(path.slice(1));
+      return { folder, held: { path, words: folder.join(" › ") }, ...(stays ? { stays } : {}) };
+    });
   /** The drives of a phone that has them (Series 60: one whose files go onto its card alone), as last listed. */
   let drives: ReturnType<typeof demoDrives> | null = null;
   const send = (key: string, state: FilesView["state"], files: PhoneFile[]) => {
     drives =
       o.cardOnly === true && state === "ready"
-        ? demoDrives(files, { card: cardMb !== null, phone: o.state !== "unread", folders: [...made] })
+        ? demoDrives(files, {
+            card: cardMb !== null,
+            phone: o.state !== "unread",
+            folders: [...made],
+            own: [...persons.keys()],
+          })
         : null;
     const p = host.phone(key);
     const running = key === "";
@@ -634,8 +654,8 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       )
         .sort()
         .map((f) => f.split("/"))
-        .map((folder) => ({ folder, held: { path: folder, words: folder.join(" › ") } }))
-        .concat(cardFolders()),
+        .map((folder): PhoneFolder => ({ folder, held: { path: folder, words: folder.join(" › ") } }))
+        .concat(ownFolders(), cardFolders()),
       ...(drives === null ? {} : { drives: drives.views }),
       ...(cardMb !== null ? { card: cardSpace() } : {}),
       ...(o.state === "card" || o.state === "damaged" || (o.card !== undefined && o.state !== "unread")
@@ -836,17 +856,24 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
     cancel(key: string) {
       cancelled.add(key);
     },
-    /** The running phone deletes files, one by one; held half way where a save is. */
-    async delete(files: readonly (PhoneFile | PhoneApp)[]): Promise<FilesDeleted> {
+    /** The running phone deletes files and folders, one by one; held half way where a save is. */
+    async delete(
+      files: readonly (PhoneFile | PhoneApp)[],
+      folders: readonly PhoneFolder[] = [],
+    ): Promise<FilesDeleted> {
       cancelled.delete("");
       const all = open.get("") ?? [];
-      for (const [done] of files.entries()) {
-        host.emit("filesDeleting", { done, of: files.length });
+      const of = files.length + folders.length;
+      for (let done = 0; done < of; done++) {
+        host.emit("filesDeleting", { done, of });
         while (o.held === true && done > 0 && !cancelled.has("")) await new Promise<void>((ok) => after(50, ok));
         if (o.still !== true) await new Promise<void>((ok) => after(150, ok));
         if (cancelled.has("")) return { files: done, error: "Deleting was stopped." };
       }
-      for (const f of files) for (const id of "files" in f ? f.files : [f.id]) deleted.add(id);
+      for (const f of files) for (const id of "files" in f ? f.files : [f.id]) deleted.add(id.replace(/^@/, ""));
+      for (const { held } of folders) (held.card === true ? made : persons).delete(held.path.join("/"));
+      const onIt = card.filter((f) => !deleted.has(f.id));
+      card.splice(0, card.length, ...onIt);
       const left = all.filter((f) => !deleted.has(f.id));
       open.set("", left);
       // the listing follows once the phone's memory is kept again
@@ -854,6 +881,16 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
         if (open.has("")) send("", "ready", left);
       });
       return { files: files.length };
+    },
+    /** A folder `name` made in `into` of the running phone, over its link. */
+    makeFolder({ held }: PhoneFolder, name: string): FolderMade {
+      const path = [...held.path, name].join("/");
+      if (held.card === true) made.add(path);
+      else persons.set(path, false);
+      after(o.still === true ? 0 : 900, () => {
+        if (open.has("")) send("", "ready", open.get("") ?? []);
+      });
+      return { path: `${held.card === true ? "E:" : "C:"}/${path}` };
     },
     /** Files put on the memory card of a phone that does not run, into `folder` (its names from the card's top; null: each
      *  where its kind goes): where each went. */

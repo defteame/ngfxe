@@ -575,7 +575,7 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 | Infrared | not on this phone | |
 | Bluetooth | partial | a business card comes from *ngfxe PC* and goes back to it. A call rings at *ngfxe Headset*, whose button takes it and ends it, and both ends are heard. A Java app finds *ngfxe PC*, its name and its services |
 | The cable (FBUS) and PC tools | partial | FBUS is on the board's test pads alone: the phone's broadcast at its start received, its start-up reason read and its power-off answered. PC tools are untested. Over a USB cable ngfxe's own PC copies files both ways, and a `.sis` and a `.jar` it hands over are installed |
-| Phone content | partial | its files are listed and saved, and files are put on its memory card and deleted from it, outside the gate. Its contacts and messages, the SIM card's too, its calendar, to-do list and notes, and its lists of calls are read ([phone content](../guide/phone-content.md#the-7610-and-the-6600)) |
+| Phone content | partial | its files are listed and saved, and files are put on its memory card and deleted from it, and over its USB cable in its own memory too, outside the gate. Its contacts and messages, the SIM card's too, its calendar, to-do list and notes, and its lists of calls are read ([phone content](../guide/phone-content.md#the-7610-and-the-6600)) |
 | SIM | works | the built-in test SIM: the phone registers on the built-in network with it, and a network is searched for and chosen by hand. Its directory is opened from the contacts. The phone also starts with no SIM card |
 | Battery and charger | untested | a charger gives it another phone's readings |
 | Accessories | untested | a headset gives it another phone's readings |

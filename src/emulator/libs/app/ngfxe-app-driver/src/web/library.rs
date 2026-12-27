@@ -294,6 +294,7 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
         | Command::ReadPersonal { .. }
         | Command::StopPersonal
         | Command::DeleteFiles { .. }
+        | Command::MakeFolder { .. }
         | Command::StopDelete
         | Command::ClearReceived { .. }
         | Command::Headset { .. }

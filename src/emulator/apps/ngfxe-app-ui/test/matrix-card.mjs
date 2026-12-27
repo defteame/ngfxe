@@ -11,7 +11,8 @@
 // question, the wait until it has written, the wait while it is off, where an app is installed), none where no card is in,
 // one that goes on writing, its own files with no Delete…, a memory that can't be read beside a card that can, its drives
 // with the system's files, and its contacts, texts and calls, whole, with some lost and not to be read, and what an export
-// says of them.
+// says of them; and one that shows its drives over a link while it runs (`drives=1`): its own folders and its card's, one made
+// and one to be deleted.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -431,6 +432,56 @@ export function cardScreens({ start, section }) {
         await d.wait("[data-delete-folder-ask]", 5000);
         await sleep(400);
         await d.shot("card-folder-delete");
+      });
+    },
+
+    // a phone that shows its drives over a link while it runs: the folder with all that is a person's in its memory, a folder
+    // to be made in it, being made and there, one to be deleted with all in it, and one of its card, the phone on throughout
+    async "card-reached"(d) {
+      await d.go({ card: "songs", cardonly: "1", drives: "1", cardwait: "6000" });
+      await start(d);
+      const at = async (...names) => {
+        await allFiles(d, section);
+        for (const name of names) {
+          await d.press(`li[data-folder="${name}"] button`);
+          await d.wait("[data-new-folder]", 10000).catch(() => undefined);
+          await sleep(200);
+        }
+      };
+      await d.state("card-reached-c", async () => {
+        await at("Phone memory (C:)", "Nokia");
+        await d.shot("card-reached-c");
+      });
+      await d.state("card-reached-new", async () => {
+        await d.press('li[data-folder="Images"] button');
+        await d.wait('li[data-file], [data-files="folder"] li', 10000);
+        await d.press("[data-new-folder]");
+        await d.wait("[data-new-folder-go]", 5000);
+        await d.type("Holiday 2004");
+        await d.shot("card-reached-new");
+      });
+      await d.state("card-reached-making", async () => {
+        await d.press("[data-new-folder-go]");
+        await d.wait("[data-card-doing]", 5000);
+        await sleep(400);
+        await d.shot("card-reached-making");
+      });
+      await d.state("card-reached-made", async () => {
+        await d.wait('li[data-folder="Holiday 2004"]', 30000);
+        await sleep(400);
+        await d.shot("card-reached-made");
+      });
+      await d.state("card-reached-delete", async () => {
+        await at("Phone memory (C:)", "Nokia", "Sounds");
+        await d.press('li[data-folder="Digital"] [data-delete-folder]');
+        await d.wait("[data-delete-folder-ask]", 5000);
+        await sleep(400);
+        await d.shot("card-reached-delete");
+        await d.escape();
+      });
+      await d.state("card-reached-e", async () => {
+        await at("Memory card (E:)");
+        await d.shot("card-reached-e");
       });
     },
 

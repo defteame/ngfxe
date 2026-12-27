@@ -16,10 +16,11 @@ export const DRIVES: Readonly<Record<DriveName, string>> = {
 /** The lists read, each with its id. */
 export type DriveLists = Readonly<Partial<Record<DriveName, { id: string; list: DriveList }>>>;
 
-/** A folder of *All files*; `held`: files can be put into it. */
+/** A folder of *All files*; `held`: files can be put into it; `stays`: the phone counts on it, so it is not deleted. */
 export interface FolderAt {
   folder: readonly string[];
   held?: FolderHeld;
+  stays?: boolean;
 }
 
 /** The drive a place is on; null elsewhere, and where every drive is. */
@@ -53,6 +54,9 @@ export const drivesRead = (view: FilesView, lists: DriveLists): boolean =>
 /** What the id of a file in a drive's list begins with; the rest is its id in the listing. */
 const ON_DRIVE = "@";
 
+/** A file's id in the listing, from the one it has in its drive's list. */
+export const listedId = (id: string): string => (id.startsWith(ON_DRIVE) ? id.slice(ON_DRIVE.length) : id);
+
 /** Whether a file is known by its folder's entry alone: a phone's own, whose bytes nothing here looks into. */
 export const bare = (f: Pick<PhoneFile, "id" | "kind_by">): boolean =>
   f.id.startsWith(ON_DRIVE) && f.kind_by === "extension";
@@ -73,19 +77,47 @@ export function filesOnDrives(view: FilesView, lists: DriveLists): PhoneFile[] {
   );
 }
 
-/** The folders of the drives, those with nothing in them too, a drive's top before what is in it. A folder of the memory card
- *  that takes files is the listing's. */
+/** A folder's place among those of its drive, for a look-up. */
+const key = (drive: DriveName, path: readonly string[]) => [drive, ...path].join("/");
+
+/** The folders of the drives, those with nothing in them too, a drive's top before what is in it. A folder that takes files,
+ *  of the memory card or a person's own in the phone's memory, is the listing's. */
 export function foldersOnDrives(view: FilesView, lists: DriveLists): FolderAt[] {
-  const takes = new Map((view.folders ?? []).filter((f) => f.held.card).map((f) => [f.held.path.join("/"), f.held]));
+  const takes = new Map((view.folders ?? []).map((f) => [key(f.held.card ? "card" : "phone", f.held.path), f]));
   return (view.drives ?? []).flatMap(({ drive }) =>
     (lists[drive]?.list.folders ?? []).map(({ path }) => {
       const folder = [DRIVES[drive], ...path];
-      const held = drive === "card" ? takes.get(path.join("/")) : undefined;
-      return held === undefined ? { folder } : { folder, held };
+      const own = takes.get(key(drive, path));
+      return own === undefined ? { folder } : { folder, held: own.held, ...(own.stays ? { stays: true } : {}) };
     }),
   );
 }
 
 /** `f` as a folder files are put into; null where it takes none. */
 export const takesFiles = (f: FolderAt | null): PhoneFolder | null =>
-  f?.held === undefined ? null : { folder: [...f.folder], held: f.held };
+  f?.held === undefined ? null : { folder: [...f.folder], held: f.held, ...(f.stays ? { stays: true } : {}) };
+
+/** A folder of a drive with all there is in it, each as a delete over a link names it: what the listing leaves out (the small
+ *  pictures the phone makes of the others) by its folder's entry. */
+export function allIn(
+  view: FilesView,
+  lists: DriveLists,
+  { folder, held: { card } }: PhoneFolder,
+): { files: PhoneFile[]; folders: PhoneFolder[] } {
+  const inside = (at: readonly string[]) => folder.every((name, i) => at[i] === name);
+  const on = card === true ? { card } : {};
+  return {
+    files: filesOnDrives(view, lists)
+      .filter((f) => inside(f.folder))
+      .map((f) => ({
+        ...f,
+        held: f.held ?? { folder: f.folder.slice(1), name: f.name ?? "", size: f.size, ...on },
+      })),
+    folders: foldersOnDrives(view, lists)
+      .filter((f) => inside(f.folder))
+      .map((f) => {
+        const path = f.folder.slice(1);
+        return { folder: [...f.folder], held: f.held ?? { path, words: f.folder.join(" › "), ...on } };
+      }),
+  };
+}

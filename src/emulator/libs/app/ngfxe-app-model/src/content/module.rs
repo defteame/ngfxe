@@ -23,14 +23,15 @@
 use std::time::Duration;
 
 use crate::content::cable::{self, Exchanged, PcIdent, Seen};
-use crate::content::flow::{CANCELLED, Flow, FlowOptions, OnCable, PcPort};
+use crate::content::changes::Changes;
+use crate::content::flow::{CANCELLED, Flow, FlowOptions, OnCable, PcPort, transport_of};
 use crate::content::headset::{HeadsetCmd, HeadsetView};
 use crate::content::received::{Received, ReceivedView};
 use crate::content::tasks::Tasks;
 use crate::content::{ContentFile, ContentView, QueueCmd, Via};
-use crate::files::{FileHeld, FilesDeleted, FilesDeleting, FolderHeld};
+use crate::files::{FileHeld, FilesDeleted, FilesDeleting, FolderHeld, FolderMade};
 use crate::personal::{PersonalFound, PersonalList, PersonalView, words};
-use ngfxe_desc::content::Transport as Link;
+use ngfxe_desc::content::{InstallRecipe, Route, Transport as Link};
 use ngfxe_pc::bluetooth::{Event as Air, Heard};
 use ngfxe_pc::virtual_pc::{RESTORED, SEED};
 use ngfxe_pc::{Arrival, Job, JobId, Pc, Transport, Update};
@@ -117,6 +118,8 @@ impl PcPort for Engines {
 pub struct PcModule {
     flow: Flow,
     tasks: Tasks,
+    /// What a person changes in the folders of a phone that shows its drives.
+    changes: Changes,
     /// The files the phone sent.
     received: Received,
     /// How the headset stands.
@@ -142,11 +145,14 @@ impl PcModule {
     #[must_use]
     pub fn new(phone: &PcIdent) -> PcModule {
         let caps = ngfxe_catalogue::content_caps(&phone.product, &phone.version);
-        let links = CAPS_LINKS
+        let links: Vec<Link> = CAPS_LINKS
             .into_iter()
             .zip(phone.links)
             .filter_map(|(l, has)| has.then_some(l))
             .collect();
+        let drives = |r: &&Route| matches!(r.recipe, InstallRecipe::PcSuiteFile { .. }) && links.contains(&r.transport);
+        let over = caps.and_then(|c| c.routes.iter().find(drives));
+        let changes = Changes::over(over.map(|r| transport_of(r.transport)));
         let mut pcs = [const { None }; cable::LINKS];
         let mut received = Received::default();
         for (k, l) in CAPS_LINKS.into_iter().enumerate() {
@@ -166,6 +172,7 @@ impl PcModule {
                 },
             ),
             tasks: Tasks::default(),
+            changes,
             received,
             headset: HeadsetView::default(),
             headset_moved: false,
@@ -286,25 +293,48 @@ impl PcModule {
         self.tasks.take_found()
     }
 
-    /// Files to delete from the phone ([`Tasks::delete`]).
-    pub fn delete_files(&mut self, files: Vec<FileHeld>) {
-        self.tasks.delete(files);
+    /// Files to delete from the phone, and folders of one that shows its drives ([`Changes::delete`], [`Tasks::delete`]).
+    pub fn delete_files(&mut self, files: Vec<FileHeld>, folders: Vec<FolderHeld>) {
+        if self.changes.there() {
+            self.changes.delete(files, folders);
+        } else {
+            self.tasks.delete(files);
+        }
+    }
+
+    /// A folder to make on a phone that shows its drives ([`Changes::make`]).
+    pub fn make_folder(&mut self, into: FolderHeld, name: String) {
+        self.changes.make(into, name);
     }
 
     /// The person stopped the delete.
     pub fn stop_delete(&mut self) {
+        if let Some((t, id)) = self.changes.stop_delete()
+            && let Some(pc) = self.engines.pcs[index(t)].as_mut()
+        {
+            pc.stop(id, "stopped by the person");
+        }
         let id = self.tasks.stop_delete();
         self.stop(id);
     }
 
     /// The delete that waits or is under way, when it moved since the last call.
     pub fn files_deleting(&mut self) -> Option<FilesDeleting> {
-        self.tasks.deleting_changed()
+        self.tasks
+            .deleting_changed()
+            .or_else(|| self.changes.deleting_changed())
     }
 
     /// The deletes that ended since the last call.
     pub fn files_deleted(&mut self) -> Vec<FilesDeleted> {
-        self.tasks.take_deleted()
+        let mut ended = self.tasks.take_deleted();
+        ended.extend(self.changes.take_deleted());
+        ended
+    }
+
+    /// What became of the folders to make since the last call.
+    pub fn folders_made(&mut self) -> Vec<FolderMade> {
+        self.changes.take_made()
     }
 
     fn stop(&mut self, id: Option<JobId>) {
@@ -331,6 +361,7 @@ impl PcModule {
             self.task_last = true;
             self.own.push((Transport::Fbus, id));
         }
+        self.own.extend(self.changes.pump(&mut self.engines));
     }
 
     /// A job of its own outside the flow (the driver's test: `tests/tests/virtual_pc.rs`) on its link's engine; returns
@@ -384,11 +415,13 @@ impl PcModule {
         self.updates(core::mem::take(&mut ups));
         if back || seen.iter().any(|s| s.replugged) {
             self.tasks.restored();
+            self.changes.restored();
             self.flow.restored(RESTORED);
         }
         self.turns(card);
+        let begun = self.changes.take_begun() && self.changes.over_usb();
         let mut x = Exchanged {
-            cable_in: self.flow.take_begun(Transport::Usb),
+            cable_in: self.flow.take_begun(Transport::Usb) || begun,
             ..Exchanged::default()
         };
         for (k, s) in seen.iter().enumerate() {
@@ -406,11 +439,27 @@ impl PcModule {
             ups.extend(u.into_iter().map(|u| (LINKS[k], u)));
         }
         self.updates(ups);
-        x.cable_free = !self.flow.needs(Transport::Usb);
         x.cable_again = self.unnoticed();
+        x.cable_free = !(self.flow.needs(Transport::Usb) || self.changes.busy() && self.changes.over_usb());
         self.take_flow_lines();
         x.lines = core::mem::take(&mut self.lines);
         x
+    }
+
+    /// Whether a job looks for the phone on the USB cable in vain for [`NOTICES`], and each time it has for as long again.
+    fn unnoticed(&mut self) -> bool {
+        let looks = |pc: &Pc| pc.running().is_some() && pc.connected() != Some(true);
+        if !self.engines.pcs[index(Transport::Usb)].as_deref().is_some_and(looks) {
+            self.looks = None;
+            return false;
+        }
+        let now = self.engines.now;
+        let since = *self.looks.get_or_insert(now);
+        let again = now.saturating_sub(since) >= NOTICES;
+        if again {
+            self.looks = Some(now);
+        }
+        again
     }
 
     /// The jobs' updates to the log's lines and to the flow; what the phone sends by itself to the files it sent.
@@ -426,6 +475,7 @@ impl PcModule {
             self.note(t, &u);
             self.flow.update(t, &u);
             self.tasks.update(t, &u, self.engines.now);
+            self.changes.update(t, &u);
         }
     }
 
@@ -447,22 +497,6 @@ impl PcModule {
         };
         self.lines
             .push(format!("PC        step {} {}: {said}", self.steps, t.name()));
-    }
-
-    /// Whether a job looks for the phone on the USB cable in vain for [`NOTICES`], and each time it has for as long again.
-    fn unnoticed(&mut self) -> bool {
-        let looks = |pc: &Pc| pc.running().is_some() && pc.connected() != Some(true);
-        if !self.engines.pcs[index(Transport::Usb)].as_deref().is_some_and(looks) {
-            self.looks = None;
-            return false;
-        }
-        let now = self.engines.now;
-        let since = *self.looks.get_or_insert(now);
-        let again = now.saturating_sub(since) >= NOTICES;
-        if again {
-            self.looks = Some(now);
-        }
-        again
     }
 
     /// A job's step as the native session thread logs it (`PC        step N FBUS job #1: …`,
@@ -517,6 +551,7 @@ impl PcModule {
     pub fn busy(&self) -> bool {
         self.flow.busy()
             || self.tasks.busy()
+            || self.changes.busy()
             || self
                 .engines
                 .pcs

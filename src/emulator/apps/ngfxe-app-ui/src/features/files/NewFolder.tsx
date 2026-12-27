@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// *New folder…* on a phone's memory card: the folder's name is asked. The card is under the phone's battery, so a running
-// phone is switched off for it and starts again, which the question says.
+// *New folder…* on a phone's memory card, and among a person's own files in the memory of a phone whose drives are reached:
+// the folder's name is asked. Over a link the phone stays on. Else the card is changed as it lies under the phone's battery,
+// so a running phone is switched off for it and starts again, which the question says.
 
 import { FolderPlusIcon } from "lucide-react";
 import { useId, useState } from "react";
@@ -49,6 +50,7 @@ function NewFolderForm({ f, into, onClose }: { f: Files; into: PhoneFolder; onCl
   const store = useAppStore();
   const [name, setName] = useState("");
   const fid = useId();
+  const off = f.running && !f.reached;
   // what is there by now, whatever a search or a filter leaves of it
   const wrong = folderNameWrong(name, f.taken);
   return (
@@ -56,7 +58,7 @@ function NewFolderForm({ f, into, onClose }: { f: Files; into: PhoneFolder; onCl
       open
       onClose={onClose}
       title="New folder"
-      description={f.running ? CARD_FOLDER_WHY : `In ${into.folder.join(" › ")}.`}
+      description={off ? CARD_FOLDER_WHY : `In ${into.folder.join(" › ")}.`}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -68,7 +70,7 @@ function NewFolderForm({ f, into, onClose }: { f: Files; into: PhoneFolder; onCl
             disabled={name.trim() === "" || wrong !== null || f.cardBusy}
             data-new-folder-go=""
           >
-            {f.running ? CARD_FOLDER_GO : "Create"}
+            {off ? CARD_FOLDER_GO : "Create"}
           </Button>
         </>
       }

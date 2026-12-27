@@ -6,7 +6,7 @@
 //! - *Add files…* into a folder of the card (`pick_card_files`, then `card_add`): the files the host's dialog gave go on the
 //!   card's file as a card reader puts them, beside a file of the same name one with a number; with no folder named each goes
 //!   into its kind's own; `card_folder` makes a folder and `card_delete` takes files and folders off again; each answered
-//!   with `memory_card`;
+//!   with `memory_card`; what is not on the card is refused, and the phone's own memory stays as it is;
 //! - *Export phone instance* of the phone with that card in its slot, one taken out and a snapshot: the zip holds them as
 //!   the folder keeps them, the one taken out and the snapshot only with the history;
 //! - the zip taken in by another core (dropped on its window), and by the import rule a browser's page takes a zip in by
@@ -285,6 +285,72 @@ fn files_go_on_the_card_and_come_off_it_with_the_phone_off() {
         "{failed}"
     );
     assert_eq!(std::fs::read(&file).unwrap(), before);
+    app.stop();
+}
+
+#[test]
+fn a_stopped_phone_s_own_memory_is_never_changed() {
+    let test = "native_card (the phone's own memory)";
+    let Some(die) = die_or_skip(test) else { return };
+    let scratch = TempDir::new("native-card-own").expect("a scratch directory");
+    let d = scratch.path();
+    let song = d.join("Song.mp3");
+    std::fs::write(&song, b"ID3 a song").unwrap();
+    let answers = Arc::new(Answers {
+        out: d.to_path_buf(),
+        files: Mutex::new(vec![song]),
+    });
+    let card = card_with(32, &[("Music files/Song.mp3", b"a song")]);
+    let app = App::start(&d.join("app"), answers, |phones| {
+        lay_phone(phones, "desk", &die, &[("upp.mmc", card)]);
+    });
+    let key = "phone:desk";
+    let media = app.phones.join("desk").join("media");
+    let kept = || {
+        let mut all: Vec<(PathBuf, Vec<u8>)> = std::fs::read_dir(&media)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .map(|p| (p.clone(), std::fs::read(p).unwrap()))
+            .collect();
+        all.sort();
+        all
+    };
+    let before = kept();
+    // a folder and a file of its memory, as a phone that shows its drives over a link names them
+    let folder = json!({ "path": ["Nokia", "Images"], "words": "Phone memory › Nokia › Images" });
+    let file = json!({ "folder": ["Nokia", "Images"], "name": "Lake.jpg", "size": 5 });
+    assert_eq!(app.card(json!({ "type": "pick_card_files" }), "")["done"], true);
+    for (asked, why) in [
+        (json!({ "type": "card_add", "key": key, "folder": folder }), "folder"),
+        (
+            json!({ "type": "card_folder", "key": key, "folder": folder, "name": "Mine" }),
+            "folder",
+        ),
+        (json!({ "type": "card_delete", "key": key, "files": [file] }), "file"),
+        (
+            json!({ "type": "card_delete", "key": key, "files": [], "folders": [folder] }),
+            "folder",
+        ),
+    ] {
+        app.send(asked);
+        let failed = app.next("the refusal", |e| e["type"] == "failed");
+        assert_eq!(
+            failed["message"],
+            format!("Memory card: that {why} is not on it"),
+            "{test}"
+        );
+    }
+    // and over a link there is none without a running phone
+    app.send(json!({ "type": "make_folder", "folder": folder, "name": "Mine" }));
+    let made = app.next("no folder", |e| e["type"] == "folder_made");
+    assert!(
+        made["error"].is_string() && made.get("path").is_none(),
+        "{test}: {made}"
+    );
+    app.send(json!({ "type": "delete_files", "files": [file], "folders": [folder] }));
+    let gone = app.next("no delete", |e| e["type"] == "files_deleted");
+    assert!(gone["error"].is_string() && gone["files"] == 0, "{test}: {gone}");
+    assert_eq!(kept(), before, "{test}");
     app.stop();
 }
 

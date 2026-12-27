@@ -20,6 +20,7 @@ import {
   ADD_RUNNING,
   BUILT_IN,
   DELETED_ON_PHONE,
+  DELETED_RUNNING,
   listingWords,
   putWords,
 } from "../../model/files/words";
@@ -118,7 +119,11 @@ function Notes({ f }: { f: Files }) {
     !top || (!f.byCard && (f.running || f.unread))
       ? null
       : f.byCard
-        ? ADD_CARD_ALONE
+        ? f.reachable
+          ? f.view.card === undefined
+            ? ADD_RUNNING
+            : ADD_CARD
+          : ADD_CARD_ALONE
         : f.view.card === undefined
           ? ADD_RUNNING
           : ADD_CARD;
@@ -132,7 +137,7 @@ function Notes({ f }: { f: Files }) {
       ) : null}
       {kept ? (
         <p className="text-note text-muted-foreground" data-deleted-on-phone="">
-          {DELETED_ON_PHONE}
+          {f.reachable ? DELETED_RUNNING : DELETED_ON_PHONE}
         </p>
       ) : null}
     </>

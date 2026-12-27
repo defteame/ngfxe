@@ -17,6 +17,7 @@ use ngfxe_app_model::content::cable::{LINKS, PcIdent, Seen};
 use ngfxe_app_model::content::flow::{Flow, FlowOptions, PcPort};
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::{ContentFile, ItemView, QueueCmd, RefusedWhy, Stage, Via};
+use ngfxe_app_model::files::FolderHeld;
 use ngfxe_content::fixture as synth;
 use ngfxe_desc::Ev;
 use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Route, Transport as Link, TransportCaps, UserStep};
@@ -271,6 +272,39 @@ fn sent_again_it_goes_the_way_the_phone_knows_it_by() {
     b.flow.command(QueueCmd::Retry { item: b.item });
     b.pump();
     assert_eq!(b.by(), [USB, AIR, USB]);
+}
+
+/// Into the folders of the phone's own drive that are a person's, and into no other of it, whatever was asked for.
+#[test]
+fn a_file_goes_into_a_person_s_folder_alone() {
+    for (path, card, taken) in [
+        (vec!["Nokia", "Images", "Trip"], false, true),
+        (vec!["Nokia"], false, true),
+        (vec!["System", "Apps"], false, false),
+        (vec![], false, false),
+        (vec!["Nokia", "..", "System"], false, false),
+        (vec!["System", "Apps"], true, true),
+    ] {
+        let into = FolderHeld {
+            id: None,
+            words: path.join(" › "),
+            path: path.iter().map(|p| (*p).to_owned()).collect(),
+            card,
+        };
+        let mut flow = Flow::with(
+            Some(build()),
+            FlowOptions {
+                links: vec![Link::Usb],
+                ..FlowOptions::default()
+            },
+        );
+        flow.add_into(vec![ContentFile::new("Lake.gif", synth::gif())], Some(&into));
+        let i = &flow.view().items[0];
+        assert_eq!(i.stage == Stage::Checked, taken, "{path:?}: {:?}", i.stage);
+        let mut pc = Pc::default();
+        flow.pump(&mut pc, Duration::ZERO);
+        assert_eq!(pc.jobs.len(), usize::from(taken), "{path:?}");
+    }
 }
 
 #[test]

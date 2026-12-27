@@ -9,6 +9,7 @@ import type {
   ImageOffer,
   ContentView,
   FilesDeleted,
+  FolderMade,
   FilesSaved,
   FirmwareFile,
   Support,
@@ -596,8 +597,12 @@ export interface NgfxeCore {
    *  and `apps`; one without `held` cannot be deleted and is passed over). The phone asks nobody: ask the person first. Each
    *  is compared with what was listed, and another in its place is left alone. An app goes with all its files, what it saved
    *  too, and counts as one. `files_deleting` events say how far it is. Resolves with what became of them, why it ended early
-   *  too; the listing follows. One delete at a time. */
-  deleteFiles(files: readonly (PhoneFile | PhoneApp)[]): Promise<FilesDeleted>;
+   *  too; the listing follows. One delete at a time. On a phone that shows its drives over a link, `folders` go too: each
+   *  with every folder in it named here and every file in them among `files`; one that holds anything else is left whole. */
+  deleteFiles(files: readonly (PhoneFile | PhoneApp)[], folders?: readonly PhoneFolder[]): Promise<FilesDeleted>;
+  /** Makes a folder `name` in the folder `into` of the running phone, where it shows its drives over a link. Resolves with
+   *  its path, or why it was not made; the listing follows. */
+  makeFolder(into: PhoneFolder, name: string): Promise<FolderMade>;
   /** Stops the delete; the files before it stay deleted, and an app that was begun is finished. */
   stopDelete(): void;
   /** The firmware this ngfxe runs and builds, per model and hardware revision: the factory's own table, with the

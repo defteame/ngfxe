@@ -1080,6 +1080,140 @@ fn a_running_phone_takes_files_and_programs_over_its_usb_cable() {
     app.stop();
 }
 
+/// Folders on a running 7610's drives, over its USB cable: one made in the phone's memory and one on its card, a picture
+/// dropped into each while the page shows it, and each deleted again with what is in it, the phone never started anew. The
+/// cable is in from the phone's start, which the phone does not notice by itself. The system's folders take none, and the
+/// ones the phone keeps for each kind stay.
+#[cfg(feature = "wd2")]
+#[test]
+#[ignore = "a firmware trial: the long tier's features-wd2-app-card step (cargo xtask validate --tier long)"]
+fn a_running_phone_s_folders_change_over_its_usb_cable() {
+    let Some(die) = support::die_of("rh51-v4.0421.4", "a_running_phone_s_folders_change") else {
+        return;
+    };
+    let app = App::start("native-files-folders", &die);
+    std::fs::write(app.out.join("Lake.gif"), ngfxe_content::fixture::gif()).unwrap();
+    let (phone, options) = app.made(&die.display().to_string(), "Folders", "lle");
+    for (c, at) in [
+        (json!({ "type": "make_card", "from": "empty", "mb": 32 }), ""),
+        (json!({ "type": "insert_card", "key": phone, "from": "empty" }), &*phone),
+    ] {
+        app.send(c);
+        let (e, _) = app.next("the memory card's answer", |e| {
+            assert!(e["type"] != "failed", "{e}");
+            e["type"] == "memory_card" && e["key"] == at
+        });
+        assert_eq!(e["done"], true, "{e}");
+    }
+    app.send(json!({ "type": "open", "key": phone, "options": options, "from": "kept", "dsp": "lle" }));
+    let face = app.next("opened", |e| e["type"] == "opened").0["face"].clone();
+    assert_eq!(face["abilities"]["drives"], true, "{}", face["abilities"]);
+    app.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
+    let at = |ms: u64| {
+        let (st, _) = app.next("the phone's time", |e| {
+            e["type"] == "status" && e["guest_ms"].as_u64().is_some_and(|t| t >= ms)
+        });
+        st["guest_ms"].as_u64().expect("its time")
+    };
+    let lsk = || {
+        let names = face["names"].as_array().expect("its keys");
+        let k = names.iter().position(|n| n == "lsk").expect("a left soft key");
+        app.send(json!({ "type": "phone", "cmd": "hold", "key": k, "ms": 100 }));
+    };
+    // in from the start on: the phone does not notice such a cable, so it goes out and in again for the first folder
+    app.send(json!({ "type": "phone", "cmd": "plug", "connector": "pop-port", "accessory": "usb-cable" }));
+    // the first start's two questions
+    at(45_000);
+    lsk();
+    at(50_000);
+    lsk();
+    at(65_000);
+
+    app.send(json!({ "type": "open_files", "key": "" }));
+    let folder = |v: &Value, card: bool, path: &[&str]| {
+        let all = v["folders"].as_array()?;
+        let is = |f: &&Value| f["held"]["path"] == json!(path) && f["held"]["card"].as_bool().unwrap_or(false) == card;
+        all.iter().find(is).cloned()
+    };
+    let make = |into: &Value, name: &str| {
+        app.send(json!({ "type": "make_folder", "folder": into, "name": name }));
+        app.next("the folder's answer", |e| e["type"] == "folder_made").0
+    };
+    let delete = |files: &[Value], folders: &[Value]| {
+        app.send(json!({ "type": "delete_files", "files": files, "folders": folders }));
+        app.next("the delete's answer", |e| e["type"] == "files_deleted").0
+    };
+    let v = app.files("the folder for pictures", |e| {
+        e["state"] == "ready" && folder(e, false, &["Nokia", "Images"]).is_some()
+    });
+    let images = folder(&v, false, &["Nokia", "Images"]).expect("listed");
+    assert_eq!(images["stays"], true);
+    let card = folder(&v, true, &[]).expect("the card's top");
+
+    for (into, path) in [(&images, &["Nokia", "Images", "Trip"][..]), (&card, &["Trip"][..])] {
+        let on_card = into["held"]["card"] == true;
+        let made = make(&into["held"], "Trip");
+        assert_eq!(made["path"], path.join("/"), "{made}");
+        // one of that name is there already, whatever its letters' case
+        let again = make(&into["held"], "TRIP");
+        assert_eq!(
+            again["error"], "There is a file or folder named TRIP already.",
+            "{again}"
+        );
+        let v = app.files("the new folder", |e| folder(e, on_card, path).is_some());
+        let trip = folder(&v, on_card, path).expect("listed");
+        assert!(trip.get("stays").is_none(), "{trip}");
+
+        app.send(json!({ "type": "drop_into", "folder": trip["held"] }));
+        app.send(json!({ "type": "drop", "paths": [app.out.join("Lake.gif")] }));
+        app.next("the picture is there", |e| {
+            let last = e["items"].as_array().and_then(|i| i.last());
+            let stage = last.map_or(&Value::Null, |i| &i["stage"]["stage"]);
+            assert!(stage != "refused" && e["type"] != "card_files", "{e}");
+            e["type"] == "content" && stage == "installed"
+        });
+        app.send(json!({ "type": "content", "cmd": { "op": "clear" } }));
+        let lake = |e: &Value| {
+            let there = |f: &&Value| f["held"]["folder"] == json!(path) && f["held"]["name"] == "Lake.gif";
+            e["files"].as_array()?.iter().find(there).cloned()
+        };
+        let v = app.files("the picture in it", |e| lake(e).is_some());
+        let lake = lake(&v).expect("listed");
+        // named without what is in it, the folder stays whole
+        let left = delete(&[], &[trip["held"].clone()]);
+        assert_eq!((&left["files"], left["error"].is_string()), (&json!(0), true), "{left}");
+        let gone = delete(&[lake["held"].clone()], &[trip["held"].clone()]);
+        assert_eq!((&gone["files"], &gone["folders"]), (&json!(1), &json!(1)), "{gone}");
+        assert!(gone.get("error").is_none() && gone.get("left_out").is_none(), "{gone}");
+        app.files("neither of them", |e| {
+            e["state"] == "ready" && folder(e, on_card, path).is_none()
+        });
+        eprintln!("native_files: a folder made, filled and deleted at {path:?}, on the card: {on_card}");
+    }
+
+    // what is the phone's own
+    let system = json!({ "path": ["System"], "words": "System" });
+    assert_eq!(make(&system, "Mine")["error"], "No folder can be made there.");
+    for (files, folders) in [
+        (vec![], vec![images["held"].clone()]),
+        (vec![], vec![system]),
+        (
+            vec![json!({ "folder": ["System", "Data"], "name": "Applications.dat" })],
+            vec![],
+        ),
+    ] {
+        let kept = delete(&files, &folders);
+        assert_eq!(
+            (&kept["files"], &kept["error"]),
+            (
+                &json!(0),
+                &json!("These are the phone's own files, so they stay as they are.")
+            )
+        );
+    }
+    app.stop();
+}
+
 /// A picture the 6600's person takes with its camera and sends over infrared (Options, Send, Via infrared): this computer
 /// is there for the phone from its start, the page is told the file with its name and length, nothing is written before
 /// it is saved, and it is saved as it came.

@@ -807,7 +807,7 @@ export interface FilesSlice {
   /** A card is being made, put in, taken out or saved: one thing at a time. */
   cardBusy: boolean;
   /** What is being done to a phone's memory card while it is, in words (`Putting Summer.mp3 on the memory card…`): said
-   *  in *Phone content* while the phone is off for it. */
+   *  in *Phone content* while the phone is off for it, and while a folder is made on a running phone over a link. */
   cardDoing: string | null;
   /** What went wrong with it, said in the dialog. */
   cardWrong: string | null;
@@ -840,10 +840,11 @@ export interface FilesSlice {
    *  cable, a stopped phone's on its memory card as a card reader deletes them; so too those of a running phone that takes
    *  files on its card alone, switched off and on again once for all of them. */
   deleteFiles(files: readonly Listed[], key?: string): Promise<void>;
-  /** Makes a folder `name` in the folder `into` of the memory card of the phone `key` (`""`, the default: the running phone's,
-   *  switched off and on again for it), the person asked. */
+  /** Makes a folder `name` in the folder `into` of the phone `key` (`""`, the default: the running phone), the person asked:
+   *  over a link where one reaches its drives, the phone on; else on its memory card, a running phone switched off and on
+   *  again for it. */
   makeFolder(into: PhoneFolder, name: string, key?: string): Promise<void>;
-  /** Deletes the folder of that card with all there is in it, in the same way. */
+  /** Deletes the folder with all there is in it, in the same way. */
   deleteFolder(folder: PhoneFolder, key?: string): Promise<void>;
   /** Adds files to the running phone through its install queue, into a folder of its Gallery or (none) each where the phone
    *  keeps its kind: those given, or those picked in the host's own dialog. On a phone that takes files on its memory card

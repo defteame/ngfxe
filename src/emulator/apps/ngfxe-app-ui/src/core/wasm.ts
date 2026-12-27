@@ -743,7 +743,8 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     stopPersonal: () => {
       ng.stopPersonal();
     },
-    deleteFiles: (files) => ng.deleteFiles(files),
+    deleteFiles: (files, folders) => ng.deleteFiles(files, folders),
+    makeFolder: (into, name) => ng.makeFolder(into, name),
     stopDelete: () => {
       ng.stopDelete();
     },

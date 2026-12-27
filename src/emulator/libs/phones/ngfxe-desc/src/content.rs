@@ -233,10 +233,15 @@ pub enum InstallRecipe {
 impl FactValue for InstallRecipe {}
 
 impl InstallRecipe {
-    /// Whether the apps count it as reaching the phone's folders ([`Product::opens_folders`]). An inbox gets a message,
-    /// and the phonebook an entry. [`InstallRecipe::PcSuiteFile`] does write into a folder a person chose, but isn't
-    /// counted yet: a phone counted here has its folders changed and its personal data read over the link, and one with
-    /// that route has both done on its files and its card.
+    /// Whether it writes onto the drives of a phone that shows them to a computer: folders are made and deleted there over
+    /// the same link, on the phone's own drive and on its memory card.
+    pub const fn onto_drives(self) -> bool {
+        matches!(self, InstallRecipe::PcSuiteFile { .. })
+    }
+
+    /// Whether it writes into the folders of a phone's Gallery, whose phone gives its personal data over the same link
+    /// ([`Product::opens_folders`]). An inbox gets a message, and the phonebook an entry; a phone that shows its drives is
+    /// told apart ([`InstallRecipe::onto_drives`]).
     ///
     /// [`Product::opens_folders`]: crate::product::Product::opens_folders
     pub const fn into_folders(self) -> bool {
@@ -563,13 +568,13 @@ mod tests {
     fn an_inbox_and_the_phonebook_are_no_folders() {
         assert!(!InstallRecipe::ObexInbox { mime: "image/jpeg" }.into_folders());
         assert!(!InstallRecipe::PhonebookWrite.into_folders());
-        // written into, but not counted: its folders are changed on the card
         let suite = InstallRecipe::PcSuiteFile {
             card: None,
             phone: "Nokia",
             open: false,
         };
-        assert!(!suite.into_folders());
+        assert!(suite.onto_drives() && !suite.into_folders());
+        assert!(!InstallRecipe::FsPathInto.onto_drives());
         assert!(InstallRecipe::FsPathInto.into_folders());
         let folder = FsFolder::Photos;
         assert!(InstallRecipe::FsPathFile { folder }.into_folders());

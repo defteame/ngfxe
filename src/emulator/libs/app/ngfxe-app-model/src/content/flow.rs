@@ -49,7 +49,7 @@ use ngfxe_pc::{JobId, Transport, Update, irda};
 
 use super::tasks::BETWEEN;
 use super::{ContentFile, ContentView, ItemView, PhoneAsk, QueueCmd, RefusedBy, RefusedWhy, RouteView, Stage, Via};
-use crate::files::FolderHeld;
+use crate::files::{FolderHeld, series60};
 
 /// The virtual PC as the flow sees it: natively the frontend's host links and the session (`ngfxe_hostlink`'s
 /// `Links::job`, the `Command::OpenLink` it may hand back given to the session), in the browser the PC module.
@@ -217,7 +217,7 @@ const fn lane(t: Transport) -> usize {
 }
 
 /// The link a route goes by.
-const fn transport_of(l: Link) -> Transport {
+pub(super) const fn transport_of(l: Link) -> Transport {
     match l {
         Link::Fbus => Transport::Fbus,
         Link::Irda => Transport::Irda,
@@ -597,6 +597,17 @@ impl Flow {
             e.stage = Stage::not_taken(no_route(caps, content.kind(), "which this phone has not"));
             return;
         };
+        // of the phone's own drive, a person's folders alone take files
+        let drive = matches!(route.recipe, InstallRecipe::PcSuiteFile { .. });
+        if drive
+            && e.into
+                .as_ref()
+                .is_some_and(|i| !i.card && !series60::is_persons(&i.path))
+        {
+            e.plan = None;
+            e.stage = Stage::not_taken(String::from("no file is put into this folder: it is the phone's own"));
+            return;
+        }
         let opts = Options {
             transports: &self.opts.links,
             chunk: self.opts.chunk,

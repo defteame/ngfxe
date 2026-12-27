@@ -197,16 +197,35 @@ impl VirtualPc {
         found.iter().filter_map(|f| serde_json::to_string(f).ok()).collect()
     }
 
-    /// Deletes files of the phone (the protocol's `FileHeld`s as JSON), between the installs.
+    /// Deletes files and folders of the phone (the protocol's `FileHeld`s and `FolderHeld`s as JSON), between the installs.
     ///
     /// # Errors
-    /// The files do not read.
-    pub fn delete_files(&mut self, files: &str) -> Result<(), JsValue> {
+    /// They do not read.
+    pub fn delete_files(&mut self, files: &str, folders: &str) -> Result<(), JsValue> {
         // the reason without the text it was found in: that has a person's names
-        let files: Vec<FileHeld> =
-            serde_json::from_str(files).map_err(|_| JsValue::from_str("the files to delete did not read"))?;
-        self.m.delete_files(files);
+        let unread = |_| JsValue::from_str("the files to delete did not read");
+        let files: Vec<FileHeld> = serde_json::from_str(files).map_err(unread)?;
+        let folders: Vec<FolderHeld> = serde_json::from_str(folders).map_err(unread)?;
+        self.m.delete_files(files, folders);
         Ok(())
+    }
+
+    /// Makes a folder `name` in a folder of the phone's (the protocol's `FolderHeld` as JSON).
+    ///
+    /// # Errors
+    /// The folder does not read.
+    pub fn make_folder(&mut self, into: &str, name: String) -> Result<(), JsValue> {
+        let into: FolderHeld =
+            serde_json::from_str(into).map_err(|_| JsValue::from_str("the folder to make one in did not read"))?;
+        self.m.make_folder(into, name);
+        Ok(())
+    }
+
+    /// What became of the folders to make since the last call (each the protocol's `FolderMade` as JSON).
+    #[must_use]
+    pub fn folders_made(&mut self) -> Vec<String> {
+        let made = self.m.folders_made();
+        made.iter().filter_map(|m| serde_json::to_string(m).ok()).collect()
     }
 
     /// Stops the delete.

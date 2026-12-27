@@ -65,6 +65,10 @@ name = "cable_tasks"
 required-features = ["content"]
 
 [[test]]
+name = "folder_changes"
+required-features = ["content"]
+
+[[test]]
 name = "links_in_order"
 required-features = ["content", "wd2"]
 

@@ -398,6 +398,7 @@ pub(super) fn deletes(pc: &mut PcModule) -> Vec<Event> {
     let mut out: Vec<Event> = Vec::new();
     out.extend(pc.files_deleting().map(|d| Event::FilesDeleting(Box::new(d))));
     out.extend(pc.files_deleted().into_iter().map(|d| Event::FilesDeleted(Box::new(d))));
+    out.extend(pc.folders_made().into_iter().map(|m| Event::FolderMade(Box::new(m))));
     out
 }
 

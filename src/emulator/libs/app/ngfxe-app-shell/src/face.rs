@@ -242,6 +242,7 @@ fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities {
         lists: lists_of(a.lists),
         content: a.content,
         folders: a.folders,
+        drives: a.drives,
         camera: a.camera,
         packet_data: a.packet_data,
         battery_charge: a.battery_charge,

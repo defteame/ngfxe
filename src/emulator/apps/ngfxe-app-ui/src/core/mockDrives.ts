@@ -71,6 +71,21 @@ const PLACES: Readonly<Record<string, string>> = {
   Themes: "System/Themes",
 };
 
+/** Where such a phone keeps a person's file of the demo's `folder`, its path on C:; null where the system keeps it. */
+export function personsPlace(folder: readonly string[]): string[] | null {
+  const path = PLACES[folder.at(-1) ?? ""];
+  return path?.startsWith("Nokia/") === true ? path.split("/") : null;
+}
+
+/** The folders of a person's on such a phone's C: at the start, and whether the phone counts on each. */
+export const PERSONS: readonly (readonly [path: string, stays: boolean])[] = [
+  ["Nokia", true],
+  ["Nokia/Images", true],
+  ["Nokia/Sounds", true],
+  ["Nokia/Sounds/Digital", false],
+  ["Nokia/Videos", true],
+];
+
 /** A number for a text, another for almost any other. */
 const mark = (text: string) => {
   let n = 7;
@@ -78,11 +93,11 @@ const mark = (text: string) => {
   return n;
 };
 
-/** What `files` (a person's) and the made-up system are on the drives; without a card no E:, and no C: where the phone's
- *  memory can't be read. */
+/** What `files` (a person's) and the made-up system are on the drives, with the folders made on the card (`folders`) and in
+ *  the phone's memory (`own`); without a card no E:, and no C: where the phone's memory can't be read. */
 export function demoDrives(
   files: readonly PhoneFile[],
-  has: { card: boolean; phone: boolean; folders?: readonly string[] },
+  has: { card: boolean; phone: boolean; folders?: readonly string[]; own?: readonly string[] },
 ) {
   const names: DriveName[] = [
     ...(has.phone ? ["phone" as const] : []),
@@ -111,11 +126,14 @@ export function demoDrives(
       const card = f.held?.card === true;
       if (drive === "built_in" || card !== (drive === "card")) continue;
       const folder = f.folder.at(-1) ?? "";
-      const path = card ? (f.held?.folder ?? []).join("/") : (PLACES[folder] ?? `System/Apps/${folder}`);
+      const path = card
+        ? (f.held?.folder ?? []).join("/")
+        : (f.held?.folder.join("/") ?? PLACES[folder] ?? `System/Apps/${folder}`);
       const { id, name = "", size, kind, crc, time } = f;
       into(path).push({ id: `@${id}`, name, size, kind, crc, ...(time === undefined ? {} : { time }) });
     }
     if (drive === "card") for (const path of has.folders ?? []) into(path);
+    if (drive === "phone") for (const path of has.own ?? []) into(path);
     const folders = [...at]
       .sort(([a], [b]) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1))
       .map(([path, own]) => ({ path: path === "" ? [] : path.split("/"), files: own }));

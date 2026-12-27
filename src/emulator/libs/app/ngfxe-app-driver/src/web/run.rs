@@ -112,6 +112,7 @@ pub(super) fn command(w: &Shared, c: Command, x: Extras) {
         | Command::ReadPersonal { .. }
         | Command::StopPersonal
         | Command::DeleteFiles { .. }
+        | Command::MakeFolder { .. }
         | Command::StopDelete
         | Command::ClearReceived { .. }
         | Command::Headset { .. } => post(

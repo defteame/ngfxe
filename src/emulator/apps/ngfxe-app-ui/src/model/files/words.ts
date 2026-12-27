@@ -60,6 +60,8 @@ export const CARD_STOPPED = "The phone was stopped, so its memory card was not c
 /** Under the top of a phone's ROM drive. */
 export const BUILT_IN = "Built into the phone. Programs are saved as they are in its ROM.";
 export const DELETED_ON_PHONE = "To delete files in the phone's memory, use the phone's own menus.";
+/** The same of a phone that shows its drives over a link, while it does not run. */
+export const DELETED_RUNNING = "Files in the phone's memory can be deleted while it runs.";
 export const EXPORT_INSTANCE = "Export phone instance";
 /** Under the lists of a phone without a file system: what else saves what is on it. */
 export const NO_FILE_SYSTEM = `This phone has no file system, so there are no files to save. ${EXPORT_INSTANCE}… saves the whole phone, Screenshot saves its screen, and Captured sounds keeps what it plays.`;
@@ -293,11 +295,17 @@ export function deletedKinds(all: readonly Asked[]): string | null {
   return kinds.length < 2 ? null : `${andList(kinds)}.`;
 }
 
-/** What goes with a folder of the memory card, and that it can still be recovered. */
-export const folderHolds = ({ files }: { files: number }): string =>
+/** What goes with a folder, and that it can still be recovered from where it was (`card`: the memory card). */
+export const folderHolds = ({ files }: { files: number }, card = true): string =>
   files === 0
     ? "There are no files in it."
-    : `${count(files, "file")} in it ${files === 1 ? "goes" : "go"} too. Snapshots taken before keep ${files === 1 ? "it, and it" : "them, and they"} can still be recovered from the memory card.`;
+    : `${count(files, "file")} in it ${files === 1 ? "goes" : "go"} too. Snapshots taken before keep ${files === 1 ? "it, and it" : "them, and they"} can still be recovered from ${RECOVERED_FROM[card ? "card" : "phone"]}.`;
+
+/** What a folder is deleted from. */
+export const folderFrom = (card: boolean): string => FROM[card ? "card" : "phone"];
+
+/** Where a folder is made. */
+export const folderPlace = (card: boolean): string => (card ? "on the memory card" : "on the phone");
 
 /** What keeps them after: the snapshots, and where they lie. */
 export const deletedKept = (all: readonly Asked[]): string =>

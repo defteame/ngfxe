@@ -257,6 +257,31 @@ mod tests {
         }
     }
 
+    /// The folders a Series 60 phone keeps for the kinds are the ones named here, and stay; what is in them, and beside
+    /// them in `Nokia`, is a person's. The card's folders are told by their own flag.
+    #[test]
+    fn a_series_60_phone_s_own_folders_stay() {
+        use ngfxe_app_proto::protocol::series60::{KINDS, is_persons, stays};
+        assert_eq!(SERIES60.map(|(raw, _)| raw), KINDS);
+        for (path, theirs, stay) in [
+            ("Nokia", true, true),
+            ("nokia/images", true, true),
+            ("Nokia/Others", true, true),
+            ("Nokia/Trip", true, false),
+            ("Nokia/Images/Trip", true, false),
+            ("Nokia/Images/Images", true, false),
+            ("NokiaX/Images", false, false),
+            ("System/Data", false, false),
+            ("Memory card/Nokia", false, false),
+            ("Memory card/Nokia/Images", false, false),
+            ("Nokia/../System", false, false),
+            ("Nokia/Images\\..\\..\\System", false, false),
+            ("", false, false),
+        ] {
+            assert_eq!((is_persons(&f(path)), stays(&f(path))), (theirs, stay), "{path}");
+        }
+    }
+
     #[test]
     fn an_app_is_a_game_by_its_folder() {
         for (path, want) in [

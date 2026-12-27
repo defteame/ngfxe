@@ -637,6 +637,12 @@ phone out of its lists, and an export has its own switch.
   be named.
 - *Add files…* is an install, into the folder shown where that is one of the Gallery's. A drop does the same. The
   desktop's window takes it itself, so the page tells the core the folder it shows (`Command::DropInto`).
+- A phone whose PC Suite service shows its drives (`Abilities::drives`: the 7610, over USB) has folders made and deleted
+  too (`ngfxe_app_model::content::changes`, `Command::MakeFolder`, `Command::DeleteFiles` with `folders`), on both its
+  drives. In its own memory only what is in `Nokia` can be named, and `Nokia` and its folder for each kind stay
+  (`files::series60`). The core holds to that, whatever the page asks for. A folder goes only while it holds what was
+  listed: all of it is looked at before the first file is deleted.
+- With such a phone off, its memory card alone is changed. A command that names anything of its own memory is refused.
 - A Java app is deleted by its folder (`PhoneApp.held`), with every file in it. What it saved lies there too. The
   phone's own *Delete* leaves the same files and the same free memory on the 6220, the 6610i and the 7250i.
 - All of an app is compared before its first file goes. Its descriptor goes first and its JAR last. A delete that

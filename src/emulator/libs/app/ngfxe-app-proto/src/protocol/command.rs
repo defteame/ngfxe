@@ -505,6 +505,10 @@ pub const PROGRAM_FOLDER: &str = "program:";
 /// What a page asks of the core: `{ type: … }` on the wire.
 // Deserialize only: pages write commands and the core reads them (`Command::from_json`). The desktop's drop, the one
 // command a host writes, has its own envelope (`envelope::drop_json`).
+#[allow(
+    clippy::large_stack_frames,
+    reason = "the derived Debug has a place for every field of every command; only tests and a log print one"
+)]
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -1403,6 +1407,19 @@ pub enum Command {
     DeleteFiles {
         /// The files ([`super::PhoneFile::held`]) and the apps ([`super::PhoneApp::held`]).
         files: Vec<FileHeld>,
+        /// Folders ([`super::PhoneFolder::held`]) of a phone that shows its drives over a link: each, with every folder in
+        /// it named too and every file in them in `files`. A folder that holds anything else by now is left whole.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<FolderHeld>>", optional))]
+        folders: Vec<FolderHeld>,
+    },
+    /// Makes a folder on the running phone, of a phone that shows its drives over a link, as a PC does.
+    /// [`Event::FolderMade`] answers.
+    MakeFolder {
+        /// The folder it goes into ([`super::PhoneFolder::held`]).
+        folder: FolderHeld,
+        /// Its name.
+        name: String,
     },
     /// Stops the delete that waits or is under way ([`Event::FilesDeleted`] says so).
     StopDelete,

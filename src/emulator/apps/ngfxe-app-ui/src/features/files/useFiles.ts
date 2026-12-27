@@ -28,6 +28,7 @@ import {
   type FolderAt,
   filesOnDrives,
   foldersOnDrives,
+  listedId,
   takesFiles,
   DRIVES,
 } from "../../model/files/drives";
@@ -71,7 +72,7 @@ import {
   type Text,
 } from "../../model/files/personal";
 import { staysWords } from "../../model/files/words";
-import { addsByCard, faceOf, hostCan, keepsFiles, runningInstalls } from "../../store/can";
+import { addsByCard, drivesReached, faceOf, hostCan, keepsFiles, keepsInFiles, runningInstalls } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import { keptLists } from "../../store/kept";
 import type { FilesBusy, ListRead, PersonalSlice } from "../../store/state";
@@ -99,9 +100,14 @@ export interface Files {
   running: boolean;
   /** It keeps files; one without a file system has its lists alone. */
   keeps: boolean;
-  /** Files go on its memory card, wherever they are added, and only its card's files are deleted; its lists are those in its
-   *  files, whether it runs or not. */
+  /** Files go on its memory card, wherever they are added, and only its card's files are deleted. */
   byCard: boolean;
+  /** It runs, and its drives are reached over a link: files and folders of its memory and its card are changed with the phone
+   *  on. `reachable`: they would be, once it runs. */
+  reached: boolean;
+  reachable: boolean;
+  /** Its lists are those in its files, whether it runs or not. */
+  inFiles: boolean;
   view: FilesView | null;
   /** The files shown: without what came with the phone where that is left out. */
   files: readonly PhoneFile[];
@@ -164,10 +170,12 @@ export interface Files {
   deletable: (file: Listed) => boolean;
   asked: readonly Listed[] | null;
   askDelete: (files: readonly Listed[] | null) => void;
-  /** A folder shown as what a change of the card names it by, where it can be deleted: one of the memory card's that takes
-   *  files (none of a phone's own system folders on it); null for any other. */
+  /** A folder shown as what a delete names it by, where it can be deleted: one of the memory card's that takes files (none of a
+   *  phone's own system folders on it), or a person's own in the memory of a phone whose drives are reached; null for any
+   *  other. */
   folderHeld: (folder: FolderRow) => PhoneFolder | null;
-  /** The folder shown, where a folder can be made in it: one of the memory card's; null elsewhere. */
+  /** The folder shown, where a folder can be made in it: one of the memory card's, or a person's in the memory of a phone whose
+   *  drives are reached; null elsewhere. */
   makes: PhoneFolder | null;
   /** The names in the folder shown, whatever a search leaves of them. */
   taken: readonly string[];
@@ -280,6 +288,9 @@ export function useFiles(phone: string): Files {
   const byCard = useApp((s) => addsByCard(s, phone));
   const face = useApp((s) => faceOf(s, phone));
   const given = useMemo(() => listsGiven(face), [face]);
+  const reached = useApp((s) => drivesReached(s, phone));
+  const reachable = useApp((s) => faceOf(s, phone)?.abilities.drives === true);
+  const inFiles = useApp((s) => keepsInFiles(s, phone));
   const cardBusy = useApp((s) => s.cardBusy);
   const view = state?.view ?? null;
   const listed = view?.files ?? NO_FILES;
@@ -309,8 +320,13 @@ export function useFiles(phone: string): Files {
     return driveRows(view, true).reduce((n, d) => ({ files: n.files + d.files, bytes: n.bytes + d.bytes }), tally([]));
   }, [view, byDrive, onDrives, files, prebuilt]);
   const tree = useMemo(
-    () => (inFolders && view && byDrive ? filesOnDrives(view, onDrives) : all),
-    [inFolders, view, byDrive, onDrives, all],
+    () =>
+      inFolders && view && byDrive
+        ? filesOnDrives(view, onDrives).filter(
+            (x) => gone.size === 0 || !gone.has(fileMark({ ...x, id: listedId(x.id) })),
+          )
+        : all,
+    [inFolders, view, byDrive, onDrives, all, gone],
   );
   const shownTree = useMemo(() => (prebuilt ? tree : tree.filter((x) => !isPrebuilt(x))), [tree, prebuilt]);
   const folders = useMemo(() => {
@@ -344,7 +360,7 @@ export function useFiles(phone: string): Files {
   const chosen = useMemo(() => stillThere(here.chosen, listing.files), [here.chosen, listing]);
 
   const [asked, askDelete] = useState<readonly Listed[] | null>(null);
-  const { pictures, readPersonal, deleteFiles, cardAdd, cardFolder, cardDelete } = useCore();
+  const { pictures, readPersonal, deleteFiles, makeFolder, cardAdd, cardFolder, cardDelete } = useCore();
   const installs = useApp(runningInstalls);
   const thumbs = useMemo(
     () => new Thumbs({ bytes: (f) => store.getState().fileBytes(phone, f.id), decoder: pictures?.decode ?? null }),
@@ -352,8 +368,8 @@ export function useFiles(phone: string): Files {
   );
   const icons = useMemo(() => iconsOf((f) => store.getState().fileBytes(phone, f.id), ROW_ICON), [store, phone]);
   const personal = useApp((s) => s.personal);
-  const inFiles = useMemo(() => (byCard ? keptLists(view) : null), [byCard, view]);
-  const lists = inFiles ?? (phone === "" && readPersonal !== undefined ? personal : null);
+  const ownLists = useMemo(() => (inFiles ? keptLists(view) : null), [inFiles, view]);
+  const lists = ownLists ?? (phone === "" && readPersonal !== undefined ? personal : null);
   const texts = lists?.messages.found?.found.messages ?? null;
   const messages = view?.messages ?? NO_MESSAGES;
   const talks = useMemo(() => talksOf(texts ?? [], messages), [texts, messages]);
@@ -381,6 +397,9 @@ export function useFiles(phone: string): Files {
     running: phone === "",
     keeps,
     byCard,
+    reached,
+    reachable,
+    inFiles,
     view,
     files,
     groups,
@@ -436,11 +455,11 @@ export function useFiles(phone: string): Files {
     icons,
     pictures,
     lists,
-    has: byCard ? LISTS : lists === null ? ["messages"] : given,
-    stays: byCard || lists === null ? null : staysWords(given),
+    has: inFiles ? LISTS : lists === null ? ["messages"] : given,
+    stays: inFiles || lists === null ? null : staysWords(given),
     talks,
     templates,
-    deletes: phone === "" && deleteFiles !== undefined && !byCard,
+    deletes: phone === "" && deleteFiles !== undefined && !inFiles,
     deletable: (x) =>
       phone === "" && !byCard
         ? x.held !== undefined && deleteFiles !== undefined
@@ -449,9 +468,11 @@ export function useFiles(phone: string): Files {
     askDelete,
     folderHeld: (folder) => {
       const held = read ? takesFiles(folderAt(folders, { at: "folder", path: folder.path })) : null;
-      return held?.held.card === true && held.held.path.length > 0 && cardDelete !== undefined ? held : null;
+      if (held === null || held.stays === true || held.held.path.length === 0) return null;
+      const can = reached ? deleteFiles !== undefined : held.held.card === true && cardDelete !== undefined;
+      return can ? held : null;
     },
-    makes: shown?.held.card === true && cardFolder !== undefined ? shown : null,
+    makes: (reached ? makeFolder !== undefined : shown?.held.card === true && cardFolder !== undefined) ? shown : null,
     taken: names,
     adds:
       (takes && addsAt(place, into)) || into?.held.card === true || (byCard && cardAdd !== undefined && !onOwnDrive),

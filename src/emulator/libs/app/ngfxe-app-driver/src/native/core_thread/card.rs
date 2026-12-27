@@ -22,6 +22,9 @@ use super::{Core, In};
 
 /// What is said of a phone that runs: its battery lies over the card.
 const RUNS: &str = "Memory card: the phone runs: stop it first";
+/// What is said of a change that names what is not on the card: a phone's own memory is never written from outside.
+const FOLDER_ELSEWHERE: &str = "Memory card: that folder is not on it";
+const FILE_ELSEWHERE: &str = "Memory card: that file is not on it";
 /// What is said of a phone that is not there, or has no slot.
 const NONE: &str = "Memory card: that phone is no longer here, or has no slot for one";
 
@@ -165,8 +168,12 @@ impl Core {
     /// its kind's own (`Command::CardAdd`).
     pub(super) fn card_add(&mut self, key: &str, folder: Option<&FolderHeld>) {
         let paths = std::mem::take(&mut self.card_files);
-        if paths.is_empty() || folder.is_some_and(|f| !f.card) {
+        if paths.is_empty() {
             self.failed("Memory card: no files to put on it");
+            return;
+        }
+        if folder.is_some_and(|f| !f.card) {
+            self.failed(FOLDER_ELSEWHERE);
             return;
         }
         self.change_card(key, |image| {
@@ -178,7 +185,7 @@ impl Core {
     /// A folder `name` made in `folder` of the card of the phone `key`, which does not run (`Command::CardFolder`).
     pub(super) fn card_folder(&mut self, key: &str, folder: &FolderHeld, name: &str) {
         if !folder.card {
-            self.failed("Memory card: that folder is not on it");
+            self.failed(FOLDER_ELSEWHERE);
             return;
         }
         self.change_card(key, |image| Ok(vec![add_folder(image, &folder.path, name, now()?)?]));
@@ -187,12 +194,16 @@ impl Core {
     /// `files`, and `folders` with all there is in them, deleted from the card of the phone `key`, which does not run
     /// (`Command::CardDelete`).
     pub(super) fn card_delete(&mut self, key: &str, files: &[FileHeld], folders: &[FolderHeld]) {
-        let named: Vec<(Vec<String>, String)> = files
-            .iter()
-            .filter(|f| f.card)
-            .map(|f| (f.folder.clone(), f.name.clone()))
-            .collect();
-        let folders: Vec<Vec<String>> = folders.iter().filter(|f| f.card).map(|f| f.path.clone()).collect();
+        if files.iter().any(|f| !f.card) {
+            self.failed(FILE_ELSEWHERE);
+            return;
+        }
+        if folders.iter().any(|f| !f.card) {
+            self.failed(FOLDER_ELSEWHERE);
+            return;
+        }
+        let named: Vec<(Vec<String>, String)> = files.iter().map(|f| (f.folder.clone(), f.name.clone())).collect();
+        let folders: Vec<Vec<String>> = folders.iter().map(|f| f.path.clone()).collect();
         self.change_card(key, |image| {
             delete_files(image, &named)?;
             delete_folders(image, &folders)?;

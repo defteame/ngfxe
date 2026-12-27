@@ -57,9 +57,15 @@ impl DriveTo {
     /// The folder of `path`, its names from the top of the memory card (`card`), else of the phone's own drive.
     #[must_use]
     pub fn folder(card: bool, path: &[String]) -> DriveTo {
-        let top = String::from(if card { CARD } else { OWN });
-        DriveTo::Folder(path.iter().fold(top, |at, name| join(&at, name)))
+        DriveTo::Folder(path_on(card, path))
     }
+}
+
+/// `path`, its names from the top of the memory card (`card`), else of the phone's own drive, as the phone writes it.
+#[must_use]
+pub fn path_on(card: bool, path: &[String]) -> String {
+    let top = String::from(if card { CARD } else { OWN });
+    path.iter().fold(top, |at, name| join(&at, name))
 }
 
 /// What comes after a job.

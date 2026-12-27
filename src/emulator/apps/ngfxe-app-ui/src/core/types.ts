@@ -12,6 +12,7 @@ import type {
   DragGuess,
   FilesDeleted,
   FolderHeld,
+  FolderMade,
   FilesDeleting,
   FilesExport,
   FilesSaved,
@@ -84,6 +85,7 @@ export type {
   FileRole,
   FilesDeleted,
   FilesDeleting,
+  FolderMade,
   FilesExport,
   FilesSaved,
   FilesSaving,
@@ -719,8 +721,13 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   readPersonal?: (lists: readonly PersonalList[]) => Promise<PersonalData>;
   stopPersonal?: () => void;
   /** Has the running phone delete files of its Gallery over its cable (`held` ones; the person was asked): each only while
-   *  it is the one listed. Resolves with what became of them, the listing following; one delete at a time. */
-  deleteFiles?: (files: readonly (PhoneFile | PhoneApp)[]) => Promise<FilesDeleted>;
+   *  it is the one listed. Resolves with what became of them, the listing following; one delete at a time. Where the phone
+   *  shows its drives over a link, `folders` go too, each with every folder in it named and every file in them among
+   *  `files`. */
+  deleteFiles?: (files: readonly (PhoneFile | PhoneApp)[], folders?: readonly PhoneFolder[]) => Promise<FilesDeleted>;
+  /** `NgfxeCore.makeFolder`: a folder made on the running phone, where it shows its drives over a link. Resolves with its
+   *  path, or why it was not made; the listing follows. */
+  makeFolder?: (into: PhoneFolder, name: string) => Promise<FolderMade>;
   stopDelete?: () => void;
   /** The host's decoder of the pictures the page has none for, and the kinds it is for; absent: the page's own alone. */
   pictures?: { readonly kinds: readonly FileKindShown[]; readonly decode: Decoder };

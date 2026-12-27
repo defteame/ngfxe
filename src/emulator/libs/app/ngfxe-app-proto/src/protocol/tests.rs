@@ -229,7 +229,13 @@ fn page_json(c: &Command) -> serde_json::Value {
         }),
         Command::ReadPersonal { lists } => json!({"type": "read_personal", "lists": lists}),
         Command::StopPersonal => json!({"type": "stop_personal"}),
-        Command::DeleteFiles { files } => json!({"type": "delete_files", "files": files}),
+        Command::DeleteFiles { files, folders } if folders.is_empty() => {
+            json!({"type": "delete_files", "files": files})
+        }
+        Command::DeleteFiles { files, folders } => {
+            json!({"type": "delete_files", "files": files, "folders": folders})
+        }
+        Command::MakeFolder { folder, name } => json!({"type": "make_folder", "folder": folder, "name": name}),
         Command::StopDelete => json!({"type": "stop_delete"}),
         Command::ClearReceived { ids } => json!({"type": "clear_received", "ids": ids}),
         Command::Headset { cmd } => json!({"type": "headset", "cmd": cmd}),
@@ -580,6 +586,15 @@ fn every_files_command() -> Vec<Command> {
                     ..held()
                 },
             ],
+            folders: Vec::new(),
+        },
+        Command::DeleteFiles {
+            files: Vec::new(),
+            folders: vec![folder()],
+        },
+        Command::MakeFolder {
+            folder: folder(),
+            name: "Holiday".into(),
         },
         Command::StopDelete,
         Command::ClearReceived {
@@ -1363,6 +1378,7 @@ fn every_command() -> Vec<Command> {
             | Command::ReadPersonal { .. }
             | Command::StopPersonal
             | Command::DeleteFiles { .. }
+            | Command::MakeFolder { .. }
             | Command::StopDelete
             | Command::ClearReceived { .. }
             | Command::Headset { .. }
@@ -2204,6 +2220,7 @@ fn a_phones_files_are_written_as_a_page_reads_them() {
         folders: vec![PhoneFolder {
             folder: vec!["Gallery".into(), "Images".into()],
             held: folder(),
+            stays: false,
         }],
         apps: vec![PhoneApp {
             id: "fm-70".into(),
@@ -2333,12 +2350,21 @@ fn a_phones_files_are_written_as_a_page_reads_them() {
     );
     let deleted = Event::FilesDeleted(Box::new(FilesDeleted {
         files: 2,
+        folders: 0,
         left_out: vec![LeftOut::new("a.jpg", "why")],
         error: None,
     }));
     assert_eq!(
         deleted.to_json().unwrap(),
         r#"{"type":"files_deleted","files":2,"left_out":[{"name":"a.jpg","why":"why"}]}"#
+    );
+    let made = Event::FolderMade(Box::new(FolderMade {
+        path: Some("Images/Holiday".into()),
+        error: None,
+    }));
+    assert_eq!(
+        made.to_json().unwrap(),
+        r#"{"type":"folder_made","path":"Images/Holiday"}"#
     );
     let saved = Event::FilesSaved(Box::new(FilesSaved {
         key: "phone:p1".into(),

@@ -49,8 +49,8 @@ export function PersonalView({ f, list }: { f: Files; list: PersonalList }) {
   const unread = f.lists?.[list].row === null;
   useEffect(() => {
     const s = store.getState();
-    if (reads && runs && unread && !f.byCard) void s.readPersonal(readsFor(list, s.personal));
-  }, [store, reads, runs, unread, list, f.byCard]);
+    if (reads && runs && unread && !f.inFiles) void s.readPersonal(readsFor(list, s.personal));
+  }, [store, reads, runs, unread, list, f.inFiles]);
   const found = f.lists?.[list].found ?? null;
   // under what is shown already, it stands at the foot
   const read = holdsAt(f) ? null : readAt(f);

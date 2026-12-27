@@ -153,6 +153,11 @@ it("a delete asks by the names of a few files or by how many of each kind, and s
     "Delete Song.mp3 and Image001.jpg from the phone and its memory card?",
     "Snapshots taken before keep them, and they can still be recovered from the phone's memory and its memory card.",
   ]);
+  // the same of a phone that shows its drives
+  expect([
+    deleteWords([{ ...song, folder: ["Memory card (E:)"] }]),
+    deleteWords([{ ...photo, folder: ["Phone memory (C:)", "Nokia"] }]),
+  ]).toEqual(["Delete Song.mp3 from the memory card?", "Delete Image001.jpg from the phone?"]);
   const left: Listed = { ...f("a"), id: "a", kind_by: "magic", size: 1, marks: [], folder: [], crc: 1 };
   expect([undeletable([]), savedGoes([left])]).toEqual([null, null]);
   expect(undeletable([left, left])).toMatch(/^2 files can't be deleted/);

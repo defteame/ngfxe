@@ -41,6 +41,8 @@ class FakePc implements VirtualPc {
   static made: FakePc[] = [];
   added: { names: string[]; bytes: number[][]; folder?: string }[] = [];
   removed: string[] = [];
+  folders: string[] = [];
+  made: string[] = [];
   busy: string | undefined;
   ends: string[] = [];
   commands: string[] = [];
@@ -135,9 +137,18 @@ class FakePc implements VirtualPc {
     return this.found.splice(0).map((f) => JSON.stringify(f));
   }
 
-  delete_files(files: string): void {
+  delete_files(files: string, folders: string): void {
     this.removed.push(files);
+    this.folders.push(folders);
     this.busy = JSON.stringify({ done: 0, of: (JSON.parse(files) as unknown[]).length });
+  }
+
+  make_folder(into: string, name: string): void {
+    this.made.push(JSON.stringify({ path: `${(JSON.parse(into) as { path: string[] }).path.join("/")}/${name}` }));
+  }
+
+  folders_made(): string[] {
+    return this.made.splice(0);
   }
 
   stop_delete(): void {
@@ -683,6 +694,29 @@ describe("the content layer", () => {
     expect(none.seen).toEqual([
       { type: "files_deleted", files: 0, error: "Start the phone first: its files are changed while it runs." },
     ]);
+  });
+
+  it("has a folder made and one deleted with what is in it", async () => {
+    FakePc.made = [];
+    const { load } = loader();
+    const { seen, say } = started(load);
+    const folder = { path: ["Images"], words: "Images" };
+    say({ type: "make_folder", folder, name: "Holiday" });
+    await settle();
+    await settle();
+    expect(seen).toEqual([{ type: "folder_made", path: "Images/Holiday" }]);
+    const files = [{ folder: ["Images"], name: "a.jpg" }];
+    say({ type: "delete_files", files, folders: [folder] });
+    await settle();
+    const pc = had(FakePc.made[0], "PC module");
+    expect([pc.removed, pc.folders]).toEqual([[JSON.stringify(files)], [JSON.stringify([folder])]]);
+    const none = started(load);
+    none.state.phone = null;
+    none.say({ type: "make_folder", folder, name: "Holiday" });
+    await settle();
+    await settle();
+    const error = "Start the phone first: its files are changed while it runs.";
+    expect(none.seen).toEqual([{ type: "folder_made", error }]);
   });
 
   it("gives and saves what the phone sent, by its own ids, only when the page asks", async () => {

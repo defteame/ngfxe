@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::{self, QueueCmd};
-use ngfxe_app_model::files::{FileHeld, FilesDeleted, FolderHeld, words as deletes};
+use ngfxe_app_model::files::{FileHeld, FilesDeleted, FolderHeld, FolderMade, words as deletes};
 use ngfxe_app_model::folder;
 use ngfxe_app_model::personal::{PersonalList, PersonalView, words};
 use ngfxe_app_model::store::layout::{self, Place};
@@ -679,11 +679,13 @@ impl Core {
 
     /// Content dropped onto the window: onto the memory card where a folder of it is shown, or where the phone takes content
     /// by its card (kept for the page's `Command::CardAdd`, which switches a running phone off and on again for it, the
-    /// person asked), else installed, into the folder shown where there is one.
+    /// person asked), else installed, into the folder shown where there is one: a folder of the card too, where a link reaches
+    /// the phone's drives.
     fn dropped_content(&mut self, content: Vec<PathBuf>) {
         let folder = self.drop_into.clone();
+        let reached = self.phone.as_ref().is_some_and(|p| p.face().abilities.drives);
         match folder {
-            f if self.drop_on_card || f.as_ref().is_some_and(|f| f.card) => {
+            f if self.drop_on_card || (!reached && f.as_ref().is_some_and(|f| f.card)) => {
                 self.card_files = content;
                 self.post(&Event::CardFiles {
                     folder: f.filter(|f| f.card),
@@ -1339,22 +1341,32 @@ impl Core {
         }
     }
 
-    /// Files of the running phone deleted over its cable (`Command::DeleteFiles`).
-    pub(super) fn delete_files(&mut self, files: Vec<FileHeld>) {
+    /// The PC's module of the running phone, for a change to its files; `false`: no phone runs.
+    fn changes(&mut self, change: impl FnOnce(&mut PcModule)) -> bool {
         let running = self.phone.as_mut().filter(|p| matches!(p.state(), PhoneState::Running));
-        let Some(p) = running else {
-            let d = FilesDeleted::ended(deletes::NO_PHONE);
-            self.post(&Event::FilesDeleted(Box::new(d)));
-            return;
-        };
+        let Some(p) = running else { return false };
         let ident = p.pc_ident();
-        self.services
-            .pc
-            .get_or_insert_with(|| Box::new(PcModule::new(&ident)))
-            .delete_files(files);
+        change(self.services.pc.get_or_insert_with(|| Box::new(PcModule::new(&ident))));
         p.pc_wake();
         self.said_of_deletes();
         self.pace = Pace::Run;
+        true
+    }
+
+    /// Files and folders of the running phone deleted over its cable (`Command::DeleteFiles`).
+    pub(super) fn delete_files(&mut self, files: Vec<FileHeld>, folders: Vec<FolderHeld>) {
+        if !self.changes(|pc| pc.delete_files(files, folders)) {
+            let d = FilesDeleted::ended(deletes::NO_PHONE);
+            self.post(&Event::FilesDeleted(Box::new(d)));
+        }
+    }
+
+    /// A folder made on the running phone (`Command::MakeFolder`).
+    pub(super) fn make_folder(&mut self, folder: FolderHeld, name: String) {
+        if !self.changes(|pc| pc.make_folder(folder, name)) {
+            let m = FolderMade::not(deletes::NO_PHONE);
+            self.post(&Event::FolderMade(Box::new(m)));
+        }
     }
 
     /// The person stopped the delete (`Command::StopDelete`).

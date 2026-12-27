@@ -461,10 +461,22 @@ describe("the ready-made images", () => {
     fake.send({ type: "files_deleted", files: 1 });
     expect(await p).toEqual({ files: 1 });
     const gone = core.deleteFiles([listed]);
+    await fake.next("delete_files");
     core.stopDelete();
     await fake.next("stop_delete");
     fake.send({ type: "state", state: "closed" });
     expect(await gone).toMatchObject({ files: 0, error: "The phone was stopped." });
+
+    const card = { path: ["Images"], words: "Memory card › Images", card: true };
+    const images = { folder: ["Memory card", "Images"], held: card };
+    const whole = core.deleteFiles([listed], [images]);
+    expect((await fake.next("delete_files")).command).toEqual({ type: "delete_files", files: [held], folders: [card] });
+    fake.send({ type: "files_deleted", files: 1, folders: 1 });
+    expect(await whole).toEqual({ files: 1, folders: 1 });
+    const made = core.makeFolder(images, "Holiday");
+    expect((await fake.next("make_folder")).command).toEqual({ type: "make_folder", folder: card, name: "Holiday" });
+    fake.send({ type: "folder_made", path: "Images/Holiday" });
+    expect(await made).toEqual({ path: "Images/Holiday" });
 
     const folder = { path: ["Gallery", "Images"], words: "Gallery › Images" };
     core.install([{ name: "a.gif", bytes: new Uint8Array([1]) }], { folder: folder.path, held: folder });
@@ -825,6 +837,21 @@ describe("the client", () => {
     const stopped = core.finishWriting();
     fake.send({ type: "state", state: "closed" });
     expect(await stopped).toBe(true);
+  });
+
+  it("changes nothing on a memory card for a file or a folder that is not on it", async () => {
+    const { core, fake } = await started();
+    const folder = { folder: ["Phone memory", "Nokia"], held: { path: ["Nokia"], words: "Phone memory › Nokia" } };
+    const file = { held: { folder: ["Nokia"], name: "Lake.jpg", size: 5 } } as unknown as PhoneFile;
+    const none = "Memory card: that folder is not on it";
+    await expect(core.cardAdd("phone:a", folder, [])).rejects.toThrow(none);
+    await expect(core.cardFolder("phone:a", folder, "Mine")).rejects.toThrow(none);
+    await expect(core.cardDelete("phone:a", [], [folder])).rejects.toThrow(none);
+    await expect(core.cardDelete("phone:a", [file])).rejects.toThrow("Memory card: that file is not on it");
+    core.stopDelete();
+    await fake.next("stop_delete");
+    // the stop came, and nothing was asked for before it
+    expect(fake.got.filter((r) => r.command.type.includes("card"))).toEqual([]);
   });
 
   it("has a folder made on a memory card, and one deleted with what is in it", async () => {

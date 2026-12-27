@@ -136,6 +136,10 @@ pub struct PhoneFolder {
     pub folder: Vec<String>,
     /// What an install names it by ([`Command::Install`], [`Command::Pick`]): files put here go into it.
     pub held: FolderHeld,
+    /// The phone counts on it: it takes files, and is not deleted.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub stays: bool,
 }
 
 /// A part of a multimedia message: a file of its own, previewed and saved by its own id.

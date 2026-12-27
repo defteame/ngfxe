@@ -39,7 +39,7 @@ pub mod versit;
 pub mod why;
 pub mod zip;
 
-pub use drive::DriveTo;
+pub use drive::{DriveTo, path_on};
 pub use install::{FolderPut, Install, JobOptions, Next};
 /// What [`sniff()`] gives.
 pub use ngfxe_media::Kind;

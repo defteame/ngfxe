@@ -1362,7 +1362,20 @@ lists: Array<PersonalList>, } | { "type": "stop_personal" } | { "type": "delete_
 /**
  * The files ([`super::PhoneFile::held`]) and the apps ([`super::PhoneApp::held`]).
  */
-files: Array<FileHeld>, } | { "type": "stop_delete" } | { "type": "cancel_files",
+files: Array<FileHeld>,
+/**
+ * Folders ([`super::PhoneFolder::held`]) of a phone that shows its drives over a link: each, with every folder in
+ * it named too and every file in them in `files`. A folder that holds anything else by now is left whole.
+ */
+folders?: Array<FolderHeld>, } | { "type": "make_folder",
+/**
+ * The folder it goes into ([`super::PhoneFolder::held`]).
+ */
+folder: FolderHeld,
+/**
+ * Its name.
+ */
+name: string, } | { "type": "stop_delete" } | { "type": "cancel_files",
 /**
  * The phone's key, or empty.
  */
@@ -2251,7 +2264,7 @@ total?: number,
 /**
  * Why there are no bytes.
  */
-error?: string, } | { "type": "files_saving" } & FilesSaving | { "type": "files_saved" } & FilesSaved | { "type": "personal" } & PersonalView | { "type": "personal_found" } & PersonalFound | { "type": "files_deleting" } & FilesDeleting | { "type": "files_deleted" } & FilesDeleted | { "type": "close_asked" };
+error?: string, } | { "type": "files_saving" } & FilesSaving | { "type": "files_saved" } & FilesSaved | { "type": "personal" } & PersonalView | { "type": "personal_found" } & PersonalFound | { "type": "files_deleting" } & FilesDeleting | { "type": "files_deleted" } & FilesDeleted | { "type": "folder_made" } & FolderMade | { "type": "close_asked" };
 
 /**
  * The phone as the window draws it.
@@ -2455,6 +2468,11 @@ content: boolean,
  * and deleted there alone, and its lists are read from its files.
  */
 folders: boolean,
+/**
+ * A computer reaches its drives over a link while it runs, its own memory and its memory card: files are put onto
+ * them, folders are made, and both are deleted, with the phone on. Its lists are still read from its files.
+ */
+drives?: boolean,
 /**
  * It has a camera.
  */
@@ -2827,6 +2845,10 @@ export type FilesDeleted = {
  * The files deleted, a Java app one of them.
  */
 files: number,
+/**
+ * The folders deleted.
+ */
+folders?: number,
 /**
  * The files left as they are, each with why.
  */
@@ -3222,6 +3244,19 @@ words: string,
  * It is on the memory card.
  */
 card?: boolean, };
+
+/**
+ * What became of a folder to make on a running phone.
+ */
+export type FolderMade = {
+/**
+ * Its path from its drive's top, once it is there.
+ */
+path?: string,
+/**
+ * Why it is not.
+ */
+error?: string, };
 
 /**
  * A form a firmware package comes in, and whether a build takes it ([`Support::forms`]).
@@ -5079,7 +5114,11 @@ folder: Array<string>,
 /**
  * What an install names it by ([`Command::Install`], [`Command::Pick`]): files put here go into it.
  */
-held: FolderHeld, };
+held: FolderHeld,
+/**
+ * The phone counts on it: it takes files, and is not deleted.
+ */
+stays?: boolean, };
 
 /**
  * A phone's options.
@@ -8875,6 +8914,10 @@ export const PARAMS: readonly AddressParam[] = [
   {
     "name": "cardonly",
     "what": "the demo core: the demo phones take files on their memory card alone (`1`, with `card`), as a phone whose links take none"
+  },
+  {
+    "name": "drives",
+    "what": "the demo core: such phones (`cardonly=1`) show their drives over a link while they run (`1`), and files and folders on them are changed with the phone on"
   },
   {
     "name": "battery",

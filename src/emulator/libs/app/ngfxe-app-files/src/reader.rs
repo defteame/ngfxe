@@ -35,7 +35,7 @@ use std::ops::Range;
 
 use ngfxe_app_proto::protocol::{
     AppHeld, DriveName, FileFrom, FileGroup, FileHeld, FileMark, FileView, FilesSource, FilesState, FilesView,
-    FolderHeld, PersonalKept, PhoneFile, PhoneFolder, Space,
+    FolderHeld, PersonalKept, PhoneFile, PhoneFolder, Space, series60,
 };
 use ngfxe_media::Kind;
 use ngfxe_media::names::display_name;
@@ -260,7 +260,28 @@ fn gallery_folder(f: &Folder) -> Option<PhoneFolder> {
         path,
         card: false,
     };
-    Some(PhoneFolder { folder, held })
+    Some(PhoneFolder {
+        folder,
+        held,
+        stays: false,
+    })
+}
+
+/// A person's folder in the own memory of a Series 60 phone, as the page lists it; `None` for another.
+fn own_folder(f: &Folder) -> Option<PhoneFolder> {
+    let path = path_of(f);
+    if f.store != Store::Drive || !series60::is_persons(&path) || !is_persons(&f.folder, &f.name, true) {
+        return None;
+    }
+    let folder = places::on_series60(&path);
+    let stays = series60::stays(&path);
+    let held = FolderHeld {
+        id: None,
+        words: folder.join(" › "),
+        path,
+        card: false,
+    };
+    Some(PhoneFolder { folder, held, stays })
 }
 
 /// What a phone was made from, which says what of the image came with it ([`Reader::prebuilt_of`]).
@@ -291,7 +312,11 @@ fn card_folders(
             path,
             card: true,
         };
-        PhoneFolder { folder, held }
+        PhoneFolder {
+            folder,
+            held,
+            stays: false,
+        }
     };
     let mut out: Vec<PhoneFolder> = std::iter::once(folder_of(Vec::new()))
         .chain(
@@ -704,7 +729,8 @@ impl Reader {
         self.spans = blocks_of(media.spans());
         self.memory = media.volume_space().map(|(used, size)| Space { used, size });
         self.drives[0] = self.series60.then(|| Drive::of_nodes(DriveName::Phone, media.nodes()));
-        self.folders = media.folders().iter().filter_map(gallery_folder).collect();
+        let kept = if self.series60 { own_folder } else { gallery_folder };
+        self.folders = media.folders().iter().filter_map(kept).collect();
         self.folders.sort_by(|a, b| a.folder.cmp(&b.folder));
         let listed = media.entries().iter().any(|e| places::list_of_apps(&e.folder, &e.name));
         let of_an_app = |f: &&Folder| !listed && f.store == Store::FileManager && places::one_app(&path_of(f));
@@ -1025,6 +1051,10 @@ impl Reader {
                     card: true,
                     ..held(&r.entry, &r.data)
                 }),
+                // on a drive with folders of a person's; the ROM's tones have the same names
+                Place::Other if r.entry.store == Store::Drive && r.settled && series60::is_persons(&r.entry.folder) => {
+                    Some(held(&r.entry, &r.data))
+                }
                 _ => None,
             },
         }

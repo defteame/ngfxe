@@ -143,6 +143,10 @@ pub struct FilesDeleting {
 pub struct FilesDeleted {
     /// The files deleted, a Java app one of them.
     pub files: u32,
+    /// The folders deleted.
+    #[serde(default, skip_serializing_if = "none")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<u32>", optional))]
+    pub folders: u32,
     /// The files left as they are, each with why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<LeftOut>>", optional))]
@@ -158,7 +162,7 @@ impl FilesDeleted {
     #[must_use]
     pub fn dealt_with(&self) -> u32 {
         let left = u32::try_from(self.left_out.len()).unwrap_or(u32::MAX);
-        self.files.saturating_add(left)
+        self.files.saturating_add(self.folders).saturating_add(left)
     }
 
     /// A delete that ended for `why`.
@@ -171,6 +175,71 @@ impl FilesDeleted {
     }
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's `skip_serializing_if` gives a reference"
+)]
+const fn none(n: &u32) -> bool {
+    *n == 0
+}
+
+/// What became of a folder to make on a running phone.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FolderMade {
+    /// Its path from its drive's top, once it is there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub path: Option<String>,
+    /// Why it is not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub error: Option<String>,
+}
+
+impl FolderMade {
+    /// It was not made, for `why`.
+    #[must_use]
+    pub fn not(why: &str) -> FolderMade {
+        FolderMade {
+            path: None,
+            error: Some(why.to_owned()),
+        }
+    }
+}
+
+/// What a computer may change in the own memory of a Series 60 phone (its C:) while the phone runs, by the names of a folder
+/// from the drive's top. The page offers nothing else, and whatever carries a change out asks here again. A phone that does
+/// not run has its memory left alone.
+pub mod series60 {
+    /// The folder with all that is a person's.
+    const TOP: &str = "Nokia";
+    /// The folders in it that the phone keeps for each kind of file.
+    pub const KINDS: [&str; 6] = ["Images", "Sounds", "Videos", "Games", "Installs", "Others"];
+
+    /// Whether `name` is one name, and not a way to somewhere else.
+    #[must_use]
+    pub fn plain(name: &str) -> bool {
+        !name.is_empty() && name != "." && name != ".." && !name.contains(['\\', '/', ':'])
+    }
+
+    /// Whether files and folders may be put into `folder` and deleted from it: `Nokia` and all in it.
+    #[must_use]
+    pub fn is_persons(folder: &[String]) -> bool {
+        folder.first().is_some_and(|top| top.eq_ignore_ascii_case(TOP)) && folder.iter().all(|f| plain(f))
+    }
+
+    /// Whether `folder` is one the phone counts on, which is not deleted: `Nokia`, and its folder for a kind.
+    #[must_use]
+    pub fn stays(folder: &[String]) -> bool {
+        match folder {
+            [top] => top.eq_ignore_ascii_case(TOP),
+            [top, kind] => top.eq_ignore_ascii_case(TOP) && KINDS.iter().any(|k| k.eq_ignore_ascii_case(kind)),
+            _ => false,
+        }
+    }
+}
+
 /// What a person is told of a file that was not deleted, and of a delete that ended early.
 pub mod words {
     /// It is gone.
@@ -179,12 +248,22 @@ pub mod words {
     pub const CHANGED: &str = "It changed since it was listed, so it was left as it is.";
     /// The phone refused.
     pub const REFUSED: &str = "The phone did not delete it.";
+    /// The phone has it open.
+    pub const IN_USE: &str = "The phone has it open. Close it there, then try again.";
+    /// A folder has something in it that was not listed.
+    pub const FOLDER_CHANGED: &str = "The folder changed since it was listed, so nothing was deleted.";
+    /// The phone refused a new folder.
+    pub const NOT_MADE: &str = "The phone did not make the folder.";
+    /// No folder can be made there, or by that name.
+    pub const NOT_THERE: &str = "No folder can be made there.";
     /// The phone refused once some of an app was gone.
     pub const PART: &str = "The phone deleted only a part of it. The list shows what is left.";
     /// No phone runs.
     pub const NO_PHONE: &str = "Start the phone first: its files are changed while it runs.";
     /// This phone's cable does not do it.
     pub const NO_CABLE: &str = "This phone's files can't be changed.";
+    /// They are not a person's to change ([`super::series60`]).
+    pub const OWN: &str = "These are the phone's own files, so they stay as they are.";
     /// One is under way.
     pub const BUSY: &str = "Other files are being deleted. Try again when that is done.";
     /// The person cancelled it.

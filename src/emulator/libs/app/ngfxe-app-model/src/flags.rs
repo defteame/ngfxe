@@ -604,6 +604,11 @@ pub const PARAMS: &[Param] = &[
                whose links take none",
     },
     Param {
+        name: "drives",
+        what: "the demo core: such phones (`cardonly=1`) show their drives over a link while they run (`1`), and files \
+               and folders on them are changed with the phone on",
+    },
+    Param {
         name: "battery",
         what: "the demo core: the demo phones' battery empty (`empty`), so that a phone stays dark when it is started",
     },

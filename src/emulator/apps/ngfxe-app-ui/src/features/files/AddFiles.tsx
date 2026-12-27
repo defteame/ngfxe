@@ -20,8 +20,9 @@ export function AddFiles({ f }: { f: Files }) {
   const store = useAppStore();
   const input = useRef<HTMLInputElement>(null);
   const folder = f.into;
-  // on the memory card: into the folder of it that is shown, or each where the phones keep its kind
-  const card = f.byCard || folder?.held.card === true;
+  // on the memory card: into the folder of it that is shown, or each where the phones keep its kind. A phone whose drives are
+  // reached takes them over its link, into a folder of its card too
+  const card = f.byCard || (folder?.held.card === true && !f.reached);
   return (
     <>
       <Button

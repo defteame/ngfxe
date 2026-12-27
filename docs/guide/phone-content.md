@@ -84,7 +84,7 @@ let you send on.
 ## Adding files, and deleting them
 
 Both need the phone to run, and are done as a PC does them: deleting over its cable, adding by cable or by infrared.
-[The 7610 and the 6600](#the-7610-and-the-6600) take files on their memory card instead.
+[The 7610 and the 6600](#the-7610-and-the-6600) do it in ways of their own.
 
 *Add files…* is at the top of *Phone content*, of its kinds except *Music*, and of a folder of the Gallery. It is the
 same as *Install content…*. The files go through the same queue
@@ -164,7 +164,20 @@ phones keep their own system files in on the card have no *Delete…*.
 
 ## The 7610 and the 6600
 
-These two take files on their memory card alone.
+### A 7610 that runs
+
+Its files are changed over its USB cable, with the phone on. The cable goes in for it and comes out again after.
+
+- *Add files…* puts a file where the phone keeps its kind, on the memory card if one is in and has room, else in the
+  phone's memory. An app is opened on the phone, which asks you whether to install it.
+- In *All files* you can add files to a folder, make one with *New folder…*, and delete files and folders with *Delete…*:
+  in the folder *Nokia* of *Phone memory (C:)*, which has everything of yours, and on the memory card.
+- *Nokia* and the folders in it that the phone keeps for each kind (*Images*, *Sounds*, *Videos*, *Games*, *Installs* and
+  *Others*) can't be deleted. Everything else in the phone's memory is the phone's own: you can save it, not change it.
+
+### A 6600, and a 7610 that is off
+
+They take files on their memory card alone.
 
 *Add files…* is at the top of *Phone content*, of every kind, of *All files* and of the memory card's folders, and among
 the phone's *Actions*. It takes any file, and so does the page when you drop files on it. The card lies under the
@@ -180,7 +193,9 @@ asked first.
   is gone from the menu.
 - With no card in the phone, *Add files…* says so and offers *Memory card…*.
 - *Delete…* deletes the files of the card, with the phone switched off for it, several in one go. To delete files in the
-  phone's own memory, use the phone's own menus.
+  6600's own memory, use the phone's own menus; those in the 7610's can be deleted while it runs.
+
+### Their drives, contacts and messages
 
 *All files* has every file of these phones, the system's and the hidden ones too, on the drives the phone knows them by:
 *Phone memory (C:)*, *Memory card (E:)* and *Built-in files (Z:)*, its ROM, which counts as pre-built content. Each can

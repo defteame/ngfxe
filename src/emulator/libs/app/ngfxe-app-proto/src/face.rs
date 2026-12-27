@@ -354,6 +354,11 @@ pub struct FaceAbilities {
     /// messages, calendar and calls are read over it. Otherwise a phone with a slot for a memory card has files added
     /// and deleted there alone, and its lists are read from its files.
     pub folders: bool,
+    /// A computer reaches its drives over a link while it runs, its own memory and its memory card: files are put onto
+    /// them, folders are made, and both are deleted, with the phone on. Its lists are still read from its files.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub drives: bool,
     /// It has a camera.
     pub camera: bool,
     /// It has packet data, so it reaches the internet: its browser, its Java apps, its multimedia messages. One without
@@ -421,6 +426,7 @@ impl Default for FaceAbilities {
             lists: CableLists::default(),
             content: true,
             folders: true,
+            drives: false,
             camera: true,
             packet_data: true,
             battery_charge: true,

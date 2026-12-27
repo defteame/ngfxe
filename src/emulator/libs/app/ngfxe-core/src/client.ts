@@ -71,6 +71,7 @@ import type {
   Event,
   Face,
   FilesDeleted,
+  FolderMade,
   FilesSaved,
   FirmwareFile,
   ImportFor,
@@ -133,6 +134,11 @@ function fileOf(v: Blob | ArrayBuffer | Uint8Array): Blob | ArrayBuffer {
  *  letters kept (`Song.mp3`, `MP3`), as the core joins a card's (`ngfxe_app_driver`'s `after_colon`). */
 function afterColon(why: string): string {
   return /^[A-Z][a-z']*$/.test(why.split(" ")[0] ?? "") ? why.charAt(0).toLowerCase() + why.slice(1) : why;
+}
+
+/** Refuses a change of a memory card that names anything not on it: a phone's own memory is never written from outside. */
+function onCard(held: readonly { readonly card?: boolean }[], what: "file" | "folder"): void {
+  if (held.some((h) => h.card !== true)) throw new Error(`Memory card: that ${what} is not on it`);
 }
 
 /** What a memory card's change in a page's files worker comes to, its failure said as the core says a card's. */
@@ -793,6 +799,7 @@ export class Client implements NgfxeCore {
   }
 
   async cardAdd(key: string, folder: PhoneFolder | null, files: readonly File[] = []): Promise<readonly string[]> {
+    if (folder !== null) onCard([folder.held], "folder");
     const host = this.phoneFiles;
     if (host.changeCard === undefined) {
       const into = folder === null ? {} : { folder: folder.held };
@@ -807,6 +814,7 @@ export class Client implements NgfxeCore {
   }
 
   async cardFolder(key: string, folder: PhoneFolder, name: string): Promise<void> {
+    onCard([folder.held], "folder");
     const host = this.phoneFiles;
     if (host.changeCard === undefined) {
       await this.cardMoved({ type: "card_folder", key, folder: folder.held, name });
@@ -820,14 +828,16 @@ export class Client implements NgfxeCore {
   async cardDelete(key: string, files: readonly PhoneFile[], folders: readonly PhoneFolder[] = []): Promise<void> {
     const held = files.flatMap((f) => (f.held === undefined ? [] : [f.held]));
     const whole = folders.map((f) => f.held);
+    onCard(held, "file");
+    onCard(whole, "folder");
     const host = this.phoneFiles;
     if (host.changeCard === undefined) {
       const beside = whole.length === 0 ? {} : { folders: whole };
       await this.cardMoved({ type: "card_delete", key, files: held, ...beside });
       return;
     }
-    const gone = held.filter((h) => h.card === true).map((h) => ({ folder: h.folder, name: h.name }));
-    const paths = whole.filter((h) => h.card === true).map((h) => h.path);
+    const gone = held.map((h) => ({ folder: h.folder, name: h.name }));
+    const paths = whole.map((h) => h.path);
     const read = await this.readCard(key);
     const changed = await cardSaid(host.changeCard(read.card, { delete: gone, folders: paths }));
     await this.cardMoved({ type: "write_card", key, digest: read.digest }, new File([changed.card], "card"));
@@ -1742,9 +1752,9 @@ export class Client implements NgfxeCore {
     this.send({ type: "stop_personal" });
   }
 
-  deleteFiles(files: readonly (PhoneFile | PhoneApp)[]): Promise<FilesDeleted> {
+  deleteFiles(files: readonly (PhoneFile | PhoneApp)[], folders: readonly PhoneFolder[] = []): Promise<FilesDeleted> {
     const held = files.flatMap((f) => (f.held === undefined ? [] : [f.held]));
-    if (held.length === 0) {
+    if (held.length + folders.length === 0) {
       return Promise.resolve({ files: 0 });
     }
     const done = this.race<FilesDeleted>((ok) => [
@@ -1755,7 +1765,21 @@ export class Client implements NgfxeCore {
         if (e.state !== "running") ok({ files: 0, error: "The phone was stopped." });
       }),
     ]);
-    this.send({ type: "delete_files", files: held });
+    const inside = folders.length === 0 ? {} : { folders: folders.map((f) => f.held) };
+    this.send({ type: "delete_files", files: held, ...inside });
+    return done;
+  }
+
+  makeFolder(into: PhoneFolder, name: string): Promise<FolderMade> {
+    const done = this.race<FolderMade>((ok) => [
+      this.events.on("folder_made", ({ type: _, ...m }) => {
+        ok(m);
+      }),
+      this.events.on("state", (e) => {
+        if (e.state !== "running") ok({ error: "The phone was stopped." });
+      }),
+    ]);
+    this.send({ type: "make_folder", folder: into.held, name });
     return done;
   }
 
