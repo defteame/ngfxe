@@ -63,6 +63,22 @@ describe("the note of the listed phones", () => {
     expect(n.said).toEqual(["A"]);
   });
 
+  it("keeps a phone's name while its files are deleted one by one, its record before its folder", async () => {
+    const n = noted();
+    const phone = (name: string) => ({ busy: false, phones: [{ key: "phone:nokia-1", name }] }) as unknown as Library;
+    await n.listed(phone("Nokia 1"));
+    // a name a person gave is noted; the folder's, all the core has without the record, is not
+    await n.listed(phone("My phone"));
+    await n.listed(phone("nokia-1"));
+    await n.listed(listing([]));
+    expect(n.said).toEqual(["My phone"]);
+    // a phone that never had another is called by its folder
+    n.closed();
+    await n.listed(phone("nokia-1"));
+    await n.listed(listing([]));
+    expect(n.said).toEqual(["nokia-1"]);
+  });
+
   it("names none that a person deleted, nor one of several that is no longer listed", async () => {
     const n = noted();
     await n.listed(listing(["A", "B"]));

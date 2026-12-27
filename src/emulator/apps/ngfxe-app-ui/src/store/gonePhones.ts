@@ -7,6 +7,9 @@
 // browser that deleted them: it deletes all of a site's files at once. A phone that a person deletes is forgotten before
 // the core is asked to delete it, in this tab, so no other tab takes it for one. Where the preferences go with the files
 // (a person clears the site's data), nothing is said.
+//
+// The browser deletes the files one after another. A listing meanwhile may find a phone's folder without its record: the
+// core calls it by its folder then, and the note keeps the name it had.
 
 import { getJson, setJson } from "@ngfxe/ui-kit/storage";
 
@@ -46,6 +49,9 @@ function notedIn(prefs: Prefs): Noted {
   };
 }
 
+/** Whether the core calls `p` by its folder, as it does a phone without a record (its key: `phone:<folder>`). */
+const byFolder = (p: Phone): boolean => p.key === `phone:${p.name}`;
+
 /** The note of the listed phones. */
 export interface PhoneNotes {
   /** The library was listed. */
@@ -83,7 +89,8 @@ export function phoneNotes(
       // read again: a phone may have been deleted meanwhile, or another tab may have noted the same
       const { phones: were, gone } = notedIn(prefs);
       const names = lost ? were.map((p) => p.name).filter((n) => !gone.includes(n)) : [];
-      keep({ phones, gone: [...gone, ...names] });
+      const named = phones.map((p) => (byFolder(p) ? (were.find((w) => w.key === p.key) ?? p) : p));
+      keep({ phones: named, gone: [...gone, ...names] });
     },
     deleted(key) {
       const noted = notedIn(prefs);
