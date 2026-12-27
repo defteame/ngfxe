@@ -20,6 +20,8 @@
 // after a later session too.
 // `--case older`: a snapshot as another version of ngfxe took it: refused by the state the page offers a phone from, with
 // nothing of its phone changed; the phone made from it has the memory in the snapshot, not the first one's of today.
+// `--case whose`: a snapshot loaded into another phone, or into its own in a later run: refused in words that name the
+// phones, and the phone runs on.
 // `--case captures` (images whose phone fails again and again): a phone keeps the newest two captures from before its
 // failures, each named for when it failed; the oldest goes once the new one is stored, and the image kept for it alone
 // with it, but not one that a snapshot saved in the same session needs, which starts; one an earlier version left,
@@ -47,10 +49,10 @@ if (
   !second ||
   !oldId ||
   !newId ||
-  !["whole", "full", "cut", "copied", "own", "older", "captures"].includes(which)
+  !["whole", "full", "cut", "copied", "own", "older", "whose", "captures"].includes(which)
 ) {
   console.error(
-    "usage: node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied|own|older|captures",
+    "usage: node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied|own|older|whose|captures",
   );
   process.exit(2);
 }
@@ -421,6 +423,36 @@ if (which === "whole") {
   check("runs_on", (core.status?.steps ?? 0) > steps, core.status?.steps);
   await closed();
   same("its_memory_starts", await failure(ran(one)), "");
+} else if (which === "whose") {
+  await again((m) => {
+    written(m, one, 1);
+  });
+  /** What the running phone says of the snapshot `path` it does not take. */
+  const says = async (path: string): Promise<string> => {
+    const said: string[] = [];
+    const off = core.on("notice", (e) => {
+      if (e.error) said.push(e.text);
+    });
+    core.command({ cmd: "load_snapshot", path });
+    await until(() => said.length > 0);
+    off();
+    return said.join(" | ");
+  };
+  await core.open(one.key, options);
+  const later = await saved("Later");
+  same(
+    "an_earlier_run",
+    await says(oneSnap),
+    "Snapshot not loaded: it is from an earlier run of One. Restore it from Snapshots",
+  );
+  await closed();
+  await core.open(two.key, options);
+  await until(() => (core.status?.steps ?? 0) > 0);
+  same("another_phone", await says(later), "Snapshot not loaded: it belongs to One, not to Two");
+  const steps = core.status?.steps ?? 0;
+  await until(() => (core.status?.steps ?? 0) > steps);
+  check("runs_on", (core.status?.steps ?? 0) > steps, core.status?.steps);
+  await closed();
 } else if (which === "captures") {
   /** A session of `p` from what it kept, which fails: its capture's file, once the list after it came, and that list's
    *  files. `full`: no room for the capture. `name`: a snapshot is saved too. */

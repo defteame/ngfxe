@@ -1952,6 +1952,17 @@ fn another_versions_snapshot_gives_a_new_phone_its_memory() {
     );
 }
 
+/// A snapshot of another phone, or of an earlier run of the one that runs (`opfs-update.ts`, `whose`): refused in words
+/// that name the phones, and the phone runs on.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn a_snapshot_of_another_phone_or_run_says_whose_it_is() {
+    flash_image_updates(
+        "web_core::a_snapshot_of_another_phone_or_run_says_whose_it_is",
+        &["whose"],
+    );
+}
+
 /// A phone that fails again and again (`opfs-update.ts`, `captures`) keeps the newest two captures from before its
 /// failures: the oldest goes once the new one is stored, with the image kept for it alone, but not one that a snapshot
 /// the person saved needs.

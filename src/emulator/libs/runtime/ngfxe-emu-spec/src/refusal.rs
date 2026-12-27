@@ -20,6 +20,19 @@ pub enum TakenBy {
     Mode(&'static str),
 }
 
+/// What a snapshot's identities say of the session that refused it: whose it is, or what was otherwise then.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Apart {
+    /// Its firmware is another: another phone's. Or this one's from another run, where the firmware's identity is taken
+    /// over the phone's memory too, as the 8310's is (its header names no end of the software): the host tells them apart
+    /// by the flash each phone's runs started on.
+    Phone,
+    /// The same firmware on another start of the flash: another phone's of the kind, or this one's from another run.
+    Die,
+    /// This phone's, under other machine options.
+    Options,
+}
+
 /// Why `open` refused: the first check that fails, in [`OpenStage`] order, with the run's text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpenError {

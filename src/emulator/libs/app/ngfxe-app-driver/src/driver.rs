@@ -408,6 +408,7 @@ fn open_session(options: SessionOptions, inputs: SessionInputs) -> Result<Box<Se
         NotOpened {
             lines,
             taken_by: e.taken_by,
+            apart: None,
         }
     })
 }
@@ -419,11 +420,25 @@ pub struct NotOpened {
     pub lines: Vec<String>,
     /// The snapshot it was to go on from is another version of ngfxe's or the other DSP's, and that is why: which.
     pub taken_by: Option<ngfxe_emu_session::TakenBy>,
+    /// The snapshot was to load into the running phone, and by its identities it isn't of this run of it: whose, or what
+    /// was otherwise.
+    pub apart: Option<ngfxe_emu_session::Apart>,
+}
+
+impl NotOpened {
+    /// Whether what is said of it depends on whose the snapshot is.
+    pub(crate) fn asks_whose(&self) -> bool {
+        use ngfxe_emu_session::Apart;
+        self.apart == Some(Apart::Phone) || self.taken_by.is_none() && self.apart.is_some()
+    }
 }
 
 impl From<Vec<String>> for NotOpened {
     fn from(lines: Vec<String>) -> NotOpened {
-        NotOpened { lines, taken_by: None }
+        NotOpened {
+            lines,
+            ..NotOpened::default()
+        }
     }
 }
 
@@ -1198,6 +1213,7 @@ impl<E: Opens> Phone<E> {
             refused = Some(NotOpened {
                 lines: why,
                 taken_by: self.s.load_taken_by(),
+                apart: self.s.load_apart(),
             });
         }
         self.publish_frame(h, Show::Always);

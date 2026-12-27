@@ -20,7 +20,7 @@ use ngfxe_assembly::{OptionsText, options_text};
 use ngfxe_digest::fnv::{fnv1a64, fnv1a64_of};
 use ngfxe_emu_core::{ResultCode, VisitError};
 use ngfxe_emu_proto::options::{DspChoice, JedecId, SessionOptions, Watchdog};
-use ngfxe_emu_spec::TakenBy;
+use ngfxe_emu_spec::{Apart, TakenBy};
 use ngfxe_emu_state::Registry;
 use ngfxe_emu_state::d4sn::{self, SnapId};
 
@@ -153,7 +153,7 @@ pub(crate) fn written_by(file: &[u8], behaviour: u32, registry: &Registry) -> Op
 /// Which other version of ngfxe took the snapshot `file` of this phone, where that is why `refused` was said of it under
 /// the identity `id`: it was written by another ([`written_by`]), its board is described otherwise here, or a section is
 /// missing in it or one too many. `None` where it is the phone that is another now (its options, its flash image), or
-/// the file is damaged.
+/// the file is damaged. Another phone's reads as another version's too: whose it is, the host knows ([`Apart::Phone`]).
 #[must_use]
 pub(crate) fn taken_by(
     file: &[u8],
@@ -171,6 +171,20 @@ pub(crate) fn taken_by(
     let its = d4sn::read_header(file, "").ok()?.id;
     let same_phone = (its.firmware, its.options, its.die) == (id.firmware, id.options, id.die);
     (its.machine_config != id.machine_config || same_phone).then_some(TakenBy::Earlier)
+}
+
+/// What the identities of the snapshot `file` say of a session under `id` that refused it. `None` where they are the
+/// session's, or the file is no snapshot this build reads.
+#[must_use]
+pub(crate) fn apart(file: &[u8], id: &SnapId) -> Option<Apart> {
+    let its = d4sn::read_header(file, "").ok()?.id;
+    if its.firmware != id.firmware {
+        Some(Apart::Phone)
+    } else if its.die != id.die {
+        Some(Apart::Die)
+    } else {
+        (its.options != id.options).then_some(Apart::Options)
+    }
 }
 
 /// This phone's own snapshot `file` of the `--dsp` mode `mode`, where the session under `id` runs `mine`; `None` for one
@@ -199,6 +213,60 @@ mod tests {
     use ngfxe_emu_proto::options::BootromDiscovery;
 
     use super::*;
+
+    /// Whose a refused snapshot is, by its header's identities alone, the firmware's first, and which version took it,
+    /// told of another phone's too.
+    #[test]
+    fn a_refused_snapshot_is_told_apart_by_its_identities() {
+        let mine = SnapId {
+            machine_config: 1,
+            firmware: 2,
+            options: 3,
+            die: 4,
+        };
+        let file = |id: SnapId| {
+            let info = d4sn::SnapInfo {
+                id,
+                tick: 0,
+                steps: 0,
+                payload_len: 0,
+            };
+            d4sn::write_v(d4sn::VERSION_3, &info, &[])
+        };
+        let no = VisitError {
+            code: ResultCode::ErrMismatch,
+            why: String::new(),
+        };
+        for (its, whose, by) in [
+            (mine, None, Some(TakenBy::Earlier)),
+            (SnapId { options: 9, ..mine }, Some(Apart::Options), None),
+            (SnapId { die: 9, ..mine }, Some(Apart::Die), None),
+            (
+                SnapId {
+                    machine_config: 9,
+                    die: 9,
+                    ..mine
+                },
+                Some(Apart::Die),
+                Some(TakenBy::Earlier),
+            ),
+            (
+                SnapId {
+                    machine_config: 9,
+                    firmware: 9,
+                    options: 9,
+                    die: 9,
+                },
+                Some(Apart::Phone),
+                Some(TakenBy::Earlier),
+            ),
+        ] {
+            let f = file(its);
+            assert_eq!(apart(&f, &mine), whose);
+            assert_eq!(taken_by(&f, &mine, 1, &Registry::default(), &no), by);
+        }
+        assert_eq!(apart(b"no snapshot", &mine), None);
+    }
 
     /// The identity's default camera spelling is the assembly's default (a copy by the copy rule: the assembly
     /// reaches no protocol crate), so a machine made with the defaults restores under either.

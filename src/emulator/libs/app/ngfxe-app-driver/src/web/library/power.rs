@@ -33,7 +33,7 @@ use crate::kept::DieFrom;
 use crate::web::host::{Kept, plain};
 use crate::web::owner;
 use crate::web::{Shared, answer, display_blank, failed, kick_keeper, notice, schedule, serve_requests};
-use ngfxe_app_model::store::layout::PhoneDir;
+use ngfxe_app_model::store::layout::{PHONES, PhoneDir};
 use ngfxe_app_shell::cards::{RowKey, phone_key};
 use ngfxe_app_shell::journal::{Commit, Journal, Media, Recovered, State, With};
 use ngfxe_app_shell::kept;
@@ -270,8 +270,54 @@ pub(super) async fn snapshot_starts(store: &Store, dir: &PhoneDir) -> (Vec<start
 
 /// Whether the snapshot at `snap` names the die it was taken on: it reads, and is one.
 async fn names_a_die(store: &Store, snap: &str) -> bool {
-    let head = store.head(snap, snapshot::HEAD).await.ok().flatten();
-    head.is_some_and(|h| h.get(..snapshot::HEAD).and_then(snapshot::die_of).is_some())
+    die_named(store, snap).await.is_some()
+}
+
+/// The die the snapshot at `snap` names by its hash, if it reads.
+async fn die_named(store: &Store, snap: &str) -> Option<u64> {
+    let head = store.head(snap, snapshot::HEAD).await.ok().flatten()?;
+    snapshot::die_of(head.get(..snapshot::HEAD)?)
+}
+
+/// Whether a run of the phone in `dir` started on the die whose hash is `die`: a replay folder names it, or the image is
+/// kept for the phone's snapshots. The snapshots themselves say nothing here: a picked one of another phone may lie
+/// among them.
+async fn started_on(store: &Store, dir: &PhoneDir, die: u64) -> bool {
+    let root = dir.replays();
+    for n in replay_numbers(store, &root).await {
+        if start_hash(store, &format!("{root}/{n}")).await == Some(die) {
+            return true;
+        }
+    }
+    let kept = store.list(&format!("{root}/{}", startdie::KEPT_IMAGES)).await;
+    let image = startdie::kept_file(die, "nor");
+    kept.unwrap_or_default().iter().any(|(name, _)| *name == image)
+}
+
+/// Whose the snapshot `snap` is, which the running phone in `dir` did not take: this phone's from an earlier run, or
+/// another's of the phones here, by the start dies each folder keeps. A file picked is among the phone's own snapshots
+/// by now, so an earlier run's starts from there.
+async fn whose(w: &Shared, store: &Store, dir: &PhoneDir, snap: &str) -> crate::snapshot_memory::Whose {
+    use crate::snapshot_memory::{Owner, Whose};
+    let image = Box::pin(row(w, store, &phone_key(dir.slug()))).await;
+    let image = image.map_or_else(|| dir.die(), |(img, _)| img.path.display().to_string());
+    let this = record_of(store, dir).await.map(|r| r.name).unwrap_or_default();
+    let mut owner = Owner::Unknown;
+    if Box::pin(snapshot_start(store, dir, snap, &image)).await.is_some() {
+        owner = Owner::This { listed: true };
+    } else if let Some(die) = die_named(store, snap).await {
+        for (slug, is_dir) in store.list(PHONES).await.unwrap_or_default() {
+            let other = PhoneDir::of(&slug);
+            if !is_dir || slug == dir.slug() || !started_on(store, &other, die).await {
+                continue;
+            }
+            if let Some(r) = record_of(store, &other).await {
+                owner = Owner::Other(r.name);
+                break;
+            }
+        }
+    }
+    Whose { this, owner }
 }
 
 /// A replay folder's start as a snapshot restores onto it (`startdie::Start`): its die's hash ([`start_hash`]) and the
@@ -1530,7 +1576,12 @@ pub(in crate::web) async fn load_snapshot(w: &Shared, path: Option<String>) {
                 }
                 None => None,
             };
-            notice(w, crate::snapshot_memory::not_loaded(e, &key, &path, memory));
+            let whose = if e.asks_whose() {
+                Box::pin(whose(w, &store, &dir, &path)).await
+            } else {
+                crate::snapshot_memory::Whose::default()
+            };
+            notice(w, crate::snapshot_memory::not_loaded(e, &key, &path, memory, &whose));
         }
         _ => notice(w, Notice::error(format!("Snapshot not loaded: {path}: cannot read it"))),
     }

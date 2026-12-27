@@ -55,6 +55,7 @@ impl Session {
     /// ([`Session::load_taken_by`]).
     pub(super) fn load(&mut self, bytes: &[u8], steps: u64, epoch: u32) {
         self.load_taken_by = None;
+        self.load_apart = None;
         let mut x = ScnSection(self.drivers.scenario.as_deref_mut());
         match crate::restore::restore(&self.options, &mut self.assembled, bytes, "the snapshot", &mut x) {
             Ok(words) => {
@@ -101,6 +102,7 @@ impl Session {
             }
             Err(NotRestored { error, by }) => {
                 self.load_taken_by = by;
+                self.load_apart = crate::identity::apart(bytes, &self.assembled.id);
                 self.drivers
                     .events
                     .push(line_event(steps, Stream::Stderr, format!("{error}")));

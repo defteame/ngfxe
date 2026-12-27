@@ -488,7 +488,41 @@ impl Core {
         let offered = e.taken_by.is_some() && Self::snapshot_in(&dir, file);
         let memory = offered.then(|| self.memory_of(&dir, file).ok()).flatten();
         let key = cards::phone_key(&dir.slug());
-        self.notice(crate::snapshot_memory::not_loaded(e, &key, file, memory));
+        let whose = if e.asks_whose() {
+            self.whose(&dir, file)
+        } else {
+            crate::snapshot_memory::Whose::default()
+        };
+        self.notice(crate::snapshot_memory::not_loaded(e, &key, file, memory, &whose));
+    }
+
+    /// Whose the snapshot `file` is, which the running phone in `dir` did not take: this phone's from an earlier run, or
+    /// another's of the phones here, by the start dies each folder keeps.
+    fn whose(&self, dir: &PhoneDir, file: &str) -> crate::snapshot_memory::Whose {
+        use crate::snapshot_memory::{Owner, Whose};
+        let slug = dir.slug();
+        let name = |slug: &str| {
+            let f = self.folders.iter().find(|f| f.slug == slug)?;
+            f.record.as_ref().map(|r| r.name.clone())
+        };
+        let this = name(&slug).unwrap_or_default();
+        let image = self.phone_row(&cards::phone_key(&slug));
+        let image = image.map_or_else(|| dir.die(), |(img, _)| img.path);
+        let owner = if snapshot_named(dir, Path::new(file), &image).is_some() {
+            Owner::This {
+                listed: Self::snapshot_in(dir, file),
+            }
+        } else {
+            let others = self.folders.iter().filter(|f| f.slug != slug);
+            die_named(Path::new(file))
+                .and_then(|die| {
+                    others
+                        .filter(|f| started_on(&PhoneDir::of(&self.roots, &f.slug), die))
+                        .find_map(|f| name(&f.slug))
+                })
+                .map_or(Owner::Unknown, Owner::Other)
+        };
+        Whose { this, owner }
     }
 
     /// Where the flash image the phone's snapshot `file` holds is read from, if it is one of that phone's.
@@ -590,6 +624,24 @@ fn starts_kept(dir: &PhoneDir, wanted: &[startdie::Start]) -> Vec<(u64, startdie
 /// beside it, or with none.
 pub(super) fn snapshot_named(dir: &PhoneDir, snap: &Path, image: &Path) -> Option<PathBuf> {
     snapshot_start(dir, snap, image).map(|(p, _)| p)
+}
+
+/// The die the snapshot `snap` names by its hash, if it reads.
+fn die_named(snap: &Path) -> Option<u64> {
+    use std::io::Read as _;
+    let mut head = [0u8; snapshot::HEAD];
+    std::fs::File::open(snap).ok()?.read_exact(&mut head).ok()?;
+    snapshot::die_of(&head)
+}
+
+/// Whether a run of the phone in `dir` started on the die whose hash is `die`: a replay folder names it, or the image is
+/// kept for the phone's snapshots. The snapshots themselves say nothing here: a picked one of another phone may lie
+/// among them.
+fn started_on(dir: &PhoneDir, die: u64) -> bool {
+    let root = dir.replays();
+    let image = root.join(startdie::KEPT_IMAGES).join(startdie::kept_file(die, "nor"));
+    let mut replays = launch::replay_numbers_in(&root).into_iter();
+    image.is_file() || replays.any(|n| launch::start_hash(&root.join(n.to_string())) == Some(die))
 }
 
 /// [`snapshot_named`]'s start die, with its bytes as laid.

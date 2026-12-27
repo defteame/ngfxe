@@ -321,6 +321,7 @@ impl Session {
             paused: false,
             broken: None,
             load_taken_by: None,
+            load_apart: None,
             dropped_ups: 0,
             trace: Vec::new(),
             lst1: Vec::new(),

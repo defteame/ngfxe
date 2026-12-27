@@ -1898,6 +1898,98 @@ fn a_snapshot_of_the_other_dsp_names_it_and_gives_a_new_phone_its_memory() {
     p.core.stop();
 }
 
+/// A snapshot of another phone, or of an earlier run of this one, loaded into the running phone: refused in words that
+/// name the phones, with no command line's options, and the phone runs on. A phone whose firmware's identity changes with
+/// its memory (the header names no end of the software) is told its own from another's by the flash its runs started on.
+/// No firmware: the image is the synthetic phone's.
+#[test]
+fn a_snapshot_of_another_phone_or_run_says_whose_it_is() {
+    let scratch = TempDir::new("desktop-core-whose-snapshot").expect("a scratch directory");
+    let d = scratch.path();
+    let image = d.join("mine.nor");
+    std::fs::write(&image, ngfxe_tests::premade::running_die(1)).unwrap();
+    let mut p = start_with(d, Some(&image), None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let lib = identified(&mut p);
+    let mut options = lib["defaults"].clone();
+    options["keep_state"] = json!(true);
+    let phone = |p: &mut Page, name: &str| {
+        p.send(json!({ "type": "make_phone", "image": lib["images"][0]["key"], "name": name, "options": options, "dsp": "hle" }));
+        made(p).0
+    };
+    let (one, two) = (phone(&mut p, "One"), phone(&mut p, "Two"));
+    let says = |p: &mut Page, snap: &Path| {
+        p.send(json!({ "type": "phone", "cmd": "load_snapshot", "path": snap }));
+        let e = p.until("the load refused", T, |e| e["type"] == "notice" && e["error"] == true);
+        assert!(e["old_snapshot"].is_null(), "{e}");
+        e["text"].as_str().unwrap().to_owned()
+    };
+    power_on(&mut p, &one, &options, json!("kept"), "hle");
+    let first = saved_snapshot(&mut p, "First run");
+    close(&mut p);
+    let folder = d.join("data").join("phones").join(one.trim_start_matches("phone:"));
+    written_to(&folder, 1);
+    power_on(&mut p, &one, &options, json!("kept"), "hle");
+    let second = saved_snapshot(&mut p, "Second run");
+    assert_eq!(
+        says(&mut p, Path::new(&first)),
+        "Snapshot not loaded: it is from an earlier run of One. Restore it from Snapshots"
+    );
+    // a copy of it from elsewhere is not among the phone's snapshots
+    let elsewhere = d.join("elsewhere.snap");
+    std::fs::copy(&first, &elsewhere).unwrap();
+    assert_eq!(
+        says(&mut p, &elsewhere),
+        "Snapshot not loaded: it is from an earlier run of One"
+    );
+    // the first run's firmware as another identity (the header's second), as the memory was another then
+    let mut bytes = std::fs::read(&first).unwrap();
+    bytes[16] ^= 1;
+    std::fs::write(&first, &bytes).unwrap();
+    assert_eq!(
+        says(&mut p, Path::new(&first)),
+        "Snapshot not loaded: it is from an earlier run of One. Restore it from Snapshots"
+    );
+    // and another version's (its board described otherwise: the first): said so, with a phone of its memory on offer
+    bytes[8] ^= 1;
+    std::fs::write(&first, &bytes).unwrap();
+    p.send(json!({ "type": "phone", "cmd": "load_snapshot", "path": first }));
+    let e = p.until("the load refused", T, |e| e["type"] == "notice" && e["error"] == true);
+    assert_eq!(
+        e["text"],
+        "This snapshot can't be loaded: it was made with an older version of ngfxe"
+    );
+    assert_eq!(e["old_snapshot"]["file"], json!(first), "{e}");
+    close(&mut p);
+    power_on(&mut p, &two, &options, json!("kept"), "hle");
+    assert_eq!(
+        says(&mut p, Path::new(&second)),
+        "Snapshot not loaded: it belongs to One, not to Two"
+    );
+    // and only that, where another version took it and its firmware reads as another
+    let mut bytes = std::fs::read(&second).unwrap();
+    bytes[8] ^= 1;
+    bytes[16] ^= 1;
+    std::fs::write(&elsewhere, bytes).unwrap();
+    assert_eq!(
+        says(&mut p, &elsewhere),
+        "Snapshot not loaded: it belongs to One, not to Two"
+    );
+    // of a phone that isn't here: its firmware and its flash are others (the header's second and fourth identities)
+    let mut bytes = std::fs::read(&second).unwrap();
+    bytes[16] ^= 1;
+    bytes[32] ^= 1;
+    std::fs::write(&elsewhere, bytes).unwrap();
+    assert_eq!(
+        says(&mut p, &elsewhere),
+        "Snapshot not loaded: it belongs to another phone, not to Two"
+    );
+    let _ = saved_snapshot(&mut p, "Still running");
+    close(&mut p);
+    p.core.stop();
+}
+
 /// A phone made from a person's own firmware file, which a session lays on its board's memory: a snapshot of its first
 /// session starts and exports after later ones too. It names the die as it was laid, which the file's own bytes are
 /// not. No firmware: the file is the synthetic phone's.
