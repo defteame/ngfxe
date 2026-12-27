@@ -158,8 +158,12 @@ impl Vnet {
     }
 
     /// The next message held, on the connection that delivered one, on the network's next transaction (24.011 s5.4:
-    /// short message transfers concatenated on one RR connection); with nothing held, CHANNEL RELEASE.
+    /// short message transfers concatenated on one RR connection); with nothing held, CHANNEL RELEASE. A request of the
+    /// phone's that waited for the text goes before the next one, which stays held.
     fn sms_mt_next(&mut self, fx: &mut Effects, di: usize) {
+        if self.request_answered(fx, di) {
+            return;
+        }
         if !self.sms_due() {
             self.ded[di].sms = SmsState::Idle;
             self.rr_done(fx, di);
@@ -348,7 +352,35 @@ impl Vnet {
         self.identify(fx, di);
     }
 
+    /// The text on `di` is over, delivered or not, or its time is up: the phone's request that waited for it is acted
+    /// on now, as it would have been at once without the text. False if none waited.
+    pub(crate) fn request_answered(&mut self, fx: &mut Effects, di: usize) -> bool {
+        let d = &mut self.ded[di];
+        if !d.request_waits() {
+            return false;
+        }
+        d.sms = SmsState::Idle;
+        d.idle_blocks = 0;
+        if d.wait == Wait::AuthResp {
+            return true; // its identity is being checked already (an emergency call, which doesn't wait)
+        }
+        if d.purpose == Purpose::MoCall && self.call.state != CallState::Null {
+            // a call to the phone has come meanwhile: 24.008 10.5.3.6's cause 34, temporarily out of order
+            self.send0(di, &[PD_MM, mm::CM_SERV_REJECT, 34]);
+            self.say(fx, "CM SERVICE REJECT");
+            self.rr_release(fx, di);
+        } else {
+            self.identify(fx, di);
+        }
+        true
+    }
+
     /// CM SERVICE REQUEST, 24.008 s9.2.9: `[PD][MT][CKSN | type][classmark 2][identity]`.
+    ///
+    /// **A text on its way to the phone is finished first**, and the request answered then ([`Self::request_answered`]):
+    /// the phone keeps the text as soon as it has it whole, and accepted at once the request would take the connection
+    /// from its RP-ACK, so the service centre would send the text again. \[S\] 24.008 s4.5.1.1 names no time for the
+    /// answer. An emergency call never waits.
     fn on_cm_service_request(&mut self, fx: &mut Effects, di: usize, m: &[u8]) {
         if m.len() < 4 || !self.identity_after_classmark(di, m, 3) {
             self.say(fx, "malformed CM SERVICE REQUEST");
@@ -364,7 +396,8 @@ impl Vnet {
         );
         let call = ty == mm::CM_SERV_CALL || ty == mm::CM_SERV_EMERGENCY;
         let service = ty == mm::CM_SERV_SS && self.services.is_some();
-        if service && self.ded[di].purpose != Purpose::None {
+        let waits = self.ded[di].takes_text() && ty != mm::CM_SERV_EMERGENCY;
+        if service && self.ded[di].purpose != Purpose::None && !waits {
             // beside the call or the text on this connection, whose phone is known (24.008 s4.5.1.1)
             self.send0(di, &[PD_MM, mm::CM_SERV_ACCEPT]);
             self.say(fx, "CM SERVICE ACCEPT");
@@ -393,6 +426,11 @@ impl Vnet {
             _ => Purpose::MoSms,
         };
         self.sc_alert(fx, "a CM service request");
+        if waits {
+            self.ded[di].idle_blocks = 0;
+            self.say(fx, "the request waits for the text on its way");
+            return;
+        }
         self.identify(fx, di);
     }
 
@@ -465,6 +503,9 @@ impl Vnet {
                 let what = self.mt[0].what();
                 vout!(self, fx, "NET  {what} refused by the phone (RP cause {cause}); dropped");
                 self.mt_drop();
+            }
+            if self.request_answered(fx, di) {
+                return;
             }
             self.ded[di].sms = SmsState::Idle;
             self.rr_release(fx, di);
@@ -553,13 +594,19 @@ impl Vnet {
                 "NET  sms: CP-ERROR from the phone (cause {})",
                 if len >= 3 { m[2] } else { 0 }
             );
+            if self.request_answered(fx, di) {
+                return;
+            }
             self.ded[di].sms = SmsState::Idle;
             self.rr_release(fx, di);
         }
     }
 
-    /// The link the network asked for on `sapi` is up (UA), or was refused.
+    /// The link the network asked for on `sapi` is up (UA), or was refused or taken down.
     pub(crate) fn msc_link(&mut self, fx: &mut Effects, di: usize, sapi: u8, up: bool) {
+        if sapi == 3 && !up && self.request_answered(fx, di) {
+            return;
+        }
         if sapi != 3 || self.ded[di].sms != SmsState::MtLink {
             return;
         }

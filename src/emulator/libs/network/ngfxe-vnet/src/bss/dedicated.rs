@@ -8,7 +8,8 @@ use super::*;
 impl Vnet {
     /// The main signalling channel's next downlink block: on an SDCCH SAPI 0, else SAPI 3 (short messages), else the
     /// fill frame; on a TCH/F SAPI 0 only, stealing a speech block (FACCH). Frees the channel once the MS has
-    /// disconnected and our UA is out, or a released MS stays quiet past the guard. Returns whether a block went out.
+    /// disconnected and our UA is out, or a released MS stays quiet past the guard. A request that waits for a text is
+    /// answered after [`REQUEST_WAIT_BLOCKS`] of them at the latest. Returns whether a block went out.
     pub(super) fn ded_dl(&mut self, fx: &mut Effects, di: usize, out: &mut L2Block) -> bool {
         let d = &mut self.ded[di];
         let tch = d.chan == CHAN_TCHF;
@@ -27,6 +28,13 @@ impl Vnet {
             })
         {
             self.ded_free(fx, di);
+        }
+        let d = &mut self.ded[di];
+        if d.request_waits() {
+            d.idle_blocks = d.idle_blocks.wrapping_add(1);
+            if d.idle_blocks >= REQUEST_WAIT_BLOCKS {
+                self.request_answered(fx, di); // the text isn't over yet: it stays held, and is sent again
+            }
         }
         sent
     }

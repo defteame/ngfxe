@@ -697,3 +697,227 @@ fn the_phones_parts_are_told_as_one_text() {
     assert_eq!(t.n.n_sms_mo, 6);
     roundtrip(&mut t);
 }
+
+/// CM SERVICE REQUEST of type `ty` (1 a call, 2 an emergency call, 4 a text, 8 a supplementary service).
+const fn request(ty: u8) -> [u8; 16] {
+    [
+        0x05,
+        0x24,
+        0x70 | ty,
+        0x03,
+        0x33,
+        0x19,
+        0xA2,
+        0x08,
+        0x09,
+        0x10,
+        0x10,
+        0x10,
+        0x32,
+        0x54,
+        0x76,
+        0x98,
+    ]
+}
+
+/// CM SERVICE ACCEPT.
+const ACCEPT: [u8; 2] = [0x05, 0x21];
+
+/// The handset with a text whole and its CP-ACK sent, the RP-ACK still to come, and then a request of its own of type
+/// `ty` on the same connection.
+struct Halfway {
+    t: Box<T>,
+    fn_: u32,
+    /// The text's RP message reference.
+    mr: u8,
+}
+
+impl Halfway {
+    fn new(cell: &VnetCell, ty: u8) -> Halfway {
+        let mut h = Halfway {
+            t: Box::new(T::fresh(Some(cell))),
+            fn_: 0,
+            mr: 0,
+        };
+        h.t.register_ms(cell.auth.is_some(), true);
+        assert!(h.t.n.sms_to_ms(&mut h.t.fx, b"+15551234", "Hi there"));
+        h.t.ms_access(0x80, 51 * 43 + 5, &PAGING_RESPONSE, &mut h.fn_);
+        if cell.auth.is_some() {
+            h.proves_itself();
+        }
+        assert_eq!(h.t.ms_wait(3, &mut h.fn_), Err(()), "the network's SABM on SAPI 3");
+        let l3 = h.t.ms_wait(3, &mut h.fn_).unwrap();
+        assert_eq!(l3[..2], [0x09, 0x01], "CP-DATA");
+        h.mr = l3[4];
+        h.sends(3, &[0x89, 0x04]); // CP-ACK
+        h.sends(0, &request(ty));
+        h
+    }
+
+    fn sends(&mut self, sapi: u8, l3: &[u8]) {
+        self.t.ms_i(sapi, l3, self.fn_ + 15);
+        self.fn_ += 51;
+    }
+
+    /// The AUTHENTICATION REQUEST and the handset's right answer.
+    fn proves_itself(&mut self) {
+        assert_eq!(self.hears()[..2], [0x05, 0x12], "AUTHENTICATION REQUEST");
+        self.sends(0, &[0x05, 0x14, 0x5A, 0x5A, 0x5A, 0x5A]);
+    }
+
+    /// The text's RP-ACK, or an RP-ERROR with `cause`.
+    fn ends_the_text(&mut self, cause: Option<u8>) {
+        let mr = self.mr;
+        match cause {
+            None => self.sends(3, &[0x89, 0x01, 0x02, 0x02, mr]),
+            Some(c) => self.sends(3, &[0x89, 0x01, 0x04, 0x04, mr, 0x01, c]),
+        }
+    }
+
+    /// The next message on the main link.
+    fn hears(&mut self) -> Vec<u8> {
+        self.t.ms_wait(0, &mut self.fn_).unwrap()
+    }
+
+    /// `blocks` downlink blocks go by without a message.
+    fn hears_nothing(&mut self, blocks: u32) {
+        for i in 0..blocks {
+            let mut b = [0u8; 23];
+            self.fn_ += 51;
+            assert!(self.t.dl(UmChan::Sdcch, 1, self.t.sub, self.fn_, &mut b));
+            assert!(b[1] & 0x01 != 0, "block {i}: a message, {b:02X?}");
+        }
+    }
+
+    /// The texts delivered and those still held.
+    fn texts(&self) -> (u32, usize) {
+        (self.t.n.n_sms_mt, self.t.n.mt_n as usize)
+    }
+}
+
+const PAGING_RESPONSE: [u8; 16] = [
+    0x06, 0x27, 0x07, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
+];
+
+fn with_services() -> VnetCell {
+    VnetCell {
+        services: true,
+        ..VnetCell::default()
+    }
+}
+
+/// Send pressed, a text sent or a service code dialled while a text comes: the request is accepted once the text's
+/// RP-ACK is in, so the text is delivered once and what was asked for goes on. (Accepted at once, it took the
+/// connection from the RP-ACK, and the text came a second time.)
+#[test]
+fn a_request_during_a_text_is_answered_after_it() {
+    for (ty, call) in [(1, CallState::MoInitiated), (4, CallState::Null), (8, CallState::Null)] {
+        let mut h = Halfway::new(&with_services(), ty);
+        h.hears_nothing(6);
+        roundtrip(&mut h.t);
+        h.ends_the_text(None);
+        assert_eq!(h.texts(), (1, 0), "type {ty}: delivered, and nothing held");
+        assert_eq!(h.hears(), ACCEPT, "type {ty}");
+        assert_eq!(h.t.ms_wait(3, &mut h.fn_).unwrap(), [0x09, 0x04], "the RP-ACK's CP-ACK");
+        assert_eq!(h.t.n.call.state, call, "type {ty}");
+        h.hears_nothing(40);
+        roundtrip(&mut h.t);
+    }
+}
+
+/// Of two texts held the request waits for the one on its way only; the other stays held.
+#[test]
+fn a_request_goes_before_the_next_text() {
+    let mut h = Halfway::new(&VnetCell::default(), 1);
+    assert!(h.t.n.sms_to_ms(&mut h.t.fx, b"+15551234", "And another"));
+    h.ends_the_text(None);
+    assert_eq!(h.hears(), ACCEPT);
+    assert_eq!(h.texts(), (1, 1));
+}
+
+/// The phone refuses the text, its memory full (RP cause 22): its request is answered then.
+#[test]
+fn a_request_is_answered_after_a_text_refused() {
+    let mut h = Halfway::new(&VnetCell::default(), 1);
+    h.hears_nothing(3);
+    h.ends_the_text(Some(22));
+    assert_eq!(h.hears(), ACCEPT);
+    assert_eq!(h.texts(), (0, 0));
+    assert_eq!(h.t.n.call.state, CallState::MoInitiated);
+    // the same with a CP-ERROR (cause 111, protocol error), after which the text stays held
+    let mut h = Halfway::new(&VnetCell::default(), 1);
+    h.sends(3, &[0x89, 0x10, 0x6F]);
+    assert_eq!(h.hears(), ACCEPT);
+    assert_eq!(h.texts(), (0, 1));
+}
+
+/// A text the phone never acknowledges holds its request up for 34 downlink blocks, 8.0 s, and no longer.
+#[test]
+fn a_request_waits_for_a_text_eight_seconds_at_most() {
+    let mut h = Halfway::new(&VnetCell::default(), 1);
+    h.hears_nothing(33);
+    let from = h.fn_;
+    assert_eq!(h.hears(), ACCEPT);
+    assert!((h.fn_ - from) / 51 <= 2, "in the block after the thirty-fourth");
+    assert_eq!(h.t.n.call.state, CallState::MoInitiated);
+    assert_eq!(h.texts(), (0, 1), "the text stays held");
+    // the call goes on: the SETUP is taken
+    h.sends(
+        0,
+        &[0x03, 0x45, 0x04, 0x01, 0xA0, 0x5E, 0x05, 0x81, 0x55, 0x15, 0x32, 0xF4],
+    );
+    assert_eq!(h.t.n.call.state, CallState::MoProceeding);
+}
+
+/// The text's link goes down, or the whole channel: the request is answered at once, on the channel it is made on.
+#[test]
+fn a_request_is_answered_when_the_text_s_link_is_lost() {
+    let mut h = Halfway::new(&VnetCell::default(), 1);
+    h.t.ms_send(3, 0x53, &[], h.fn_ + 15); // DISC on SAPI 3
+    let from = h.fn_;
+    assert_eq!(h.hears(), ACCEPT);
+    assert!((h.fn_ - from) / 51 <= 2);
+    assert_eq!(h.texts(), (0, 1));
+
+    let mut h = Halfway::new(&VnetCell::default(), 1);
+    let rach = h.fn_ + 51 * 3 + 5;
+    h.t.ms_access(0xE0, rach, &request(1), &mut h.fn_);
+    let from = h.fn_;
+    assert_eq!(h.hears(), ACCEPT);
+    assert!((h.fn_ - from) / 51 <= 2);
+    assert_eq!(h.texts(), (0, 1));
+}
+
+/// An emergency call never waits for a text; with authentication the text may end while the phone proves itself, and the
+/// connection stays the call's.
+#[test]
+fn an_emergency_call_waits_for_no_text() {
+    let mut h = Halfway::new(&VnetCell::default(), 2);
+    let from = h.fn_;
+    assert_eq!(h.hears(), ACCEPT);
+    assert!((h.fn_ - from) / 51 <= 2);
+    assert_eq!(h.t.n.call.state, CallState::MoInitiated);
+
+    let cell = VnetCell {
+        auth: Some(ngfxe_vnet::Auc(a3a8_5a)),
+        ..VnetCell::default()
+    };
+    let mut h = Halfway::new(&cell, 2);
+    h.ends_the_text(None);
+    h.proves_itself();
+    assert_eq!(h.hears(), ACCEPT);
+    assert_eq!(h.texts(), (1, 0));
+    assert_eq!(h.t.n.call.state, CallState::MoInitiated);
+}
+
+/// A call to the phone that comes while its own waits for the text goes first: the request is refused with cause 34, as
+/// one made during a call is, and the caller is still there.
+#[test]
+fn a_call_to_the_phone_goes_before_one_that_waits() {
+    let mut h = Halfway::new(&VnetCell::default(), 1);
+    assert!(h.t.n.call_to_ms(&mut h.t.fx, b"+15551234"));
+    h.ends_the_text(None);
+    assert_eq!(h.hears(), [0x05, 0x22, 34]);
+    assert_eq!(h.hears(), [0x06, 0x0D, 0x00], "CHANNEL RELEASE");
+    assert_eq!(h.t.n.call.state, CallState::MtPaging);
+}

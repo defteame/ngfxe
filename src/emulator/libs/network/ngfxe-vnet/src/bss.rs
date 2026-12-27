@@ -37,6 +37,9 @@ const BSC_ASSIGN_DELAY_FRAMES: i64 = 8;
 /// Downlink blocks after which a released connection whose MS sends no DISC is freed (of the order of 44.018's
 /// T3109).
 const RELEASE_GUARD_BLOCKS: u32 = 20;
+/// **\[S\]** Downlink blocks a request of the phone's waits at most for the end of the text on its way
+/// ([`Dedicated::request_waits`]): 8.0 s, about half of the phone's own wait for the answer (24.008's T3230, 15 s).
+const REQUEST_WAIT_BLOCKS: u32 = 34;
 
 /// The cell's CCCH, as its SI3 Control Channel Description says (44.018 10.5.2.11): one non-combined CCCH on TS0, nine
 /// blocks a multiframe (45.002 §6.5.1), of which `BS_AG_BLKS_RES` are kept for access grants, and a paging cycle of
@@ -206,7 +209,7 @@ pub struct Dedicated {
     pub ra: u8,
     /// Its frame.
     pub rach_fn: u32,
-    /// Downlink blocks with nothing to say.
+    /// Downlink blocks with nothing to say on a released connection, or those a request has waited for a text.
     pub idle_blocks: u32,
     /// SACCH blocks sent (SI5/SI6 alternate).
     pub sacch_n: u32,
@@ -259,6 +262,16 @@ impl Dedicated {
         self.sms = SmsState::Idle;
         self.sms_ti = 0;
         self.sms_mr = 0;
+    }
+
+    /// A text is on its way to the phone: its RP-DATA is sent, and its RP-ACK still to come.
+    pub(crate) fn takes_text(&self) -> bool {
+        matches!(self.sms, SmsState::MtCpAck | SmsState::MtRpAck)
+    }
+
+    /// A request of the phone's waits until the text on its way is over; [`Self::purpose`] names it already.
+    pub(crate) fn request_waits(&self) -> bool {
+        self.takes_text() && matches!(self.purpose, Purpose::MoSms | Purpose::MoCall | Purpose::MoService)
     }
 }
 
