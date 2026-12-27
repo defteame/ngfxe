@@ -21,9 +21,6 @@
  },
  "alarm": {
   "*": {
-   "date": [
-    "B2B5738C695722D8"
-   ],
    "extras": [
     "6C99A7241E038E05"
    ],
@@ -41,22 +38,13 @@
    ],
    "rings": [
     "F1C525C6F03C9CB9"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ]
   }
  },
  "boot-idle": {
   "*": {
-   "date": [
-    "B2B5738C695722D8"
-   ],
    "idle": [
     "743EAB488A15103F"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ]
   }
  },
@@ -67,9 +55,6 @@
    ],
    "aerial": [
     "6402F5CF40ADD165"
-   ],
-   "date": [
-    "B2B5738C695722D8"
    ],
    "home": [
     "2CC1FECEFF0124A7"
@@ -112,9 +97,6 @@
    ],
    "settings-message": [
     "7591D890EFD0075C"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ]
   }
  },
@@ -122,9 +104,6 @@
   "*": {
    "converter": [
     "638BC56883B26F40"
-   ],
-   "date": [
-    "B2B5738C695722D8"
    ],
    "extras": [
     "6C99A7241E038E05"
@@ -149,9 +128,6 @@
    ],
    "rate-set": [
     "638BC56883B26F40"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ]
   }
  },
@@ -159,9 +135,6 @@
   "*": {
    "calendar": [
     "D66E7022FBA80A5F"
-   ],
-   "date": [
-    "B2B5738C695722D8"
    ],
    "idle": [
     "743EAB488A15103F"
@@ -193,9 +166,6 @@
    "options": [
     "1DAF2B8934512175"
    ],
-   "time": [
-    "9DDBAA8F252220DD"
-   ],
    "two-there": [
     "93409A36CBA5902A"
    ],
@@ -209,9 +179,6 @@
  },
  "call-in": {
   "*": {
-   "date": [
-    "B2B5738C695722D8"
-   ],
    "idle": [
     "743EAB488A15103F"
    ],
@@ -220,17 +187,11 @@
    ],
    "ringing": [
     "236940CD695F3EE0"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ]
   }
  },
  "clock-settings": {
   "*": {
-   "date": [
-    "B2B5738C695722D8"
-   ],
    "extras": [
     "6C99A7241E038E05"
    ],
@@ -241,7 +202,7 @@
     "743EAB488A15103F"
    ],
    "idle-date": [
-    "DFC25088E4A9A205"
+    "F7E2CF82987FB295"
    ],
    "menu": [
     "CF2308A1B86E5AA1"
@@ -250,13 +211,10 @@
     "A6CC8E66D3372BDD"
    ],
    "on-form": [
-    "A7A81960BDD51CBC"
+    "B2A3FBE91BCB3DD2"
    ],
    "other-form": [
     "6D990C1DD1F037D4"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ]
   }
  },
@@ -270,9 +228,6 @@
    ],
    "contacts": [
     "F19058C9D2CCA994"
-   ],
-   "date": [
-    "B2B5738C695722D8"
    ],
    "delete": [
     "B691214F366C29BF"
@@ -292,9 +247,6 @@
    "options": [
     "6B0204B8BD378BC3"
    ],
-   "time": [
-    "9DDBAA8F252220DD"
-   ],
    "two": [
     "A15B7BBD05ADC4C8"
    ]
@@ -302,9 +254,6 @@
  },
  "files": {
   "*": {
-   "date": [
-    "B2B5738C695722D8"
-   ],
    "delete": [
     "1BFD5441251E9E1B"
    ],
@@ -338,9 +287,6 @@
    "renamed": [
     "362EC60DA8FE3C3F"
    ],
-   "time": [
-    "9DDBAA8F252220DD"
-   ],
    "tools": [
     "2EE4A76F85855140"
    ]
@@ -348,9 +294,6 @@
  },
  "menu-order": {
   "*": {
-   "date": [
-    "B2B5738C695722D8"
-   ],
    "idle": [
     "743EAB488A15103F"
    ],
@@ -365,9 +308,6 @@
    ],
    "options": [
     "5F408D8D01E342FE"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ]
   }
  },
@@ -375,9 +315,6 @@
   "*": {
    "contacts": [
     "F19058C9D2CCA994"
-   ],
-   "date": [
-    "B2B5738C695722D8"
    ],
    "extras": [
     "6C99A7241E038E05"
@@ -421,9 +358,6 @@
    "settings": [
     "9E218DD0E5D21F16"
    ],
-   "time": [
-    "9DDBAA8F252220DD"
-   ],
    "tools": [
     "2EE4A76F85855140"
    ]
@@ -433,9 +367,6 @@
   "*": {
    "by-hand": [
     "8B5481C39AE41F7C"
-   ],
-   "date": [
-    "B2B5738C695722D8"
    ],
    "found": [
     "CEAC5721F2F6A20D"
@@ -455,19 +386,35 @@
    "settings": [
     "9E218DD0E5D21F16"
    ],
-   "time": [
-    "9DDBAA8F252220DD"
-   ],
    "ways": [
     "D37931DDBC193288"
    ]
   }
  },
+ "network-time": {
+  "*": {
+   "by-itself": [
+    "B7771FAAC27F0364"
+   ],
+   "idle": [
+    "743EAB488A15103F"
+   ],
+   "idle-date": [
+    "2C808374EFD04975"
+   ],
+   "menu": [
+    "CF2308A1B86E5AA1"
+   ],
+   "on-date": [
+    "8E71627A8DD0AAC2"
+   ],
+   "settings": [
+    "9E218DD0E5D21F16"
+   ]
+  }
+ },
  "notes": {
   "*": {
-   "date": [
-    "B2B5738C695722D8"
-   ],
    "extras": [
     "6C99A7241E038E05"
    ],
@@ -499,10 +446,7 @@
     "1B0D63A1A839B598"
    ],
    "there": [
-    "6556B73060C1ED35"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
+    "45B93F24E7AACE07"
    ],
    "ways": [
     "13F386578DDC26B5"
@@ -511,9 +455,6 @@
  },
  "profiles": {
   "*": {
-   "date": [
-    "B2B5738C695722D8"
-   ],
    "delete": [
     "22520CFCEC8E1512"
    ],
@@ -552,9 +493,6 @@
    ],
    "there": [
     "9945F15A433B12A7"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ]
   }
  },
@@ -565,9 +503,6 @@
    ],
    "contacts": [
     "F19058C9D2CCA994"
-   ],
-   "date": [
-    "B2B5738C695722D8"
    ],
    "idle": [
     "743EAB488A15103F"
@@ -580,17 +515,11 @@
    ],
    "sim-directory": [
     "8C71F67176B14BE6"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ]
   }
  },
  "sms-in": {
   "*": {
-   "date": [
-    "B2B5738C695722D8"
-   ],
    "idle": [
     "743EAB488A15103F"
    ],
@@ -599,9 +528,6 @@
    ],
    "received": [
     "129504A9E9398EF6"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ]
   }
  },
@@ -609,9 +535,6 @@
   "*": {
    "create": [
     "B6DD679ED69B10CF"
-   ],
-   "date": [
-    "B2B5738C695722D8"
    ],
    "idle": [
     "743EAB488A15103F"
@@ -633,9 +556,6 @@
    ],
    "sent-text": [
     "C2231567EF7982DE"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ]
   }
  },
@@ -643,9 +563,6 @@
   "*": {
    "applied": [
     "85B527459A0E8971"
-   ],
-   "date": [
-    "B2B5738C695722D8"
    ],
    "idle": [
     "743EAB488A15103F"
@@ -666,7 +583,7 @@
     "2A9F015D00B444A6"
    ],
    "second-idle": [
-    "CCE98F054601875A"
+    "51EF3A28F137BCD3"
    ],
    "second-keys": [
     "6EC9A83CD3F4051A"
@@ -676,17 +593,11 @@
    ],
    "themes": [
     "8588B8A26178CE32"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ]
   }
  },
  "todo": {
   "*": {
-   "date": [
-    "B2B5738C695722D8"
-   ],
    "delete": [
     "93800F9055A7F6F5"
    ],
@@ -694,7 +605,7 @@
     "0D619941B5E80E0D"
    ],
    "high": [
-    "68E31372661BD69F"
+    "45235614FB637C41"
    ],
    "idle": [
     "743EAB488A15103F"
@@ -712,13 +623,10 @@
     "4CC39F416F08F2AE"
    ],
    "priorities": [
-    "25DC370B44168687"
+    "BDBA9A213FFF7169"
    ],
    "there": [
     "69B834E34EA92E67"
-   ],
-   "time": [
-    "9DDBAA8F252220DD"
    ],
    "todo": [
     "0DA352C077FA24BA"

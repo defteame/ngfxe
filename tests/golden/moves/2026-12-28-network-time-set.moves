@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-28): the recorded runs of the 6230 and the 7610 on new flash images. No machine changes with
+# it.
+#
+# The factory now makes both phones as they take their time from the network: the 6230's Auto-update of date and time
+# and the 7610's Auto time update are On, and the 7610 has answered its first questions for the time and the date. So
+# a picture that shows a time, a date or that setting is another one, the steps that answered the questions or
+# switched the setting on are gone, and each phone has a new run that holds its time to the network's.
+#
+# [C:run] Every run of both phones, both tiers, on the new images against the old values: 166 of the 6230's 173 and 15
+# of the 7610's 20 met them. The others were recorded twice, both times alike, and their pictures looked at. Then
+# every run once more against the new values: all met.
+#
+# The A/B runs both sides on the same dies, so it sees none of this: no line here.
+#
+# Re-recorded, old -> new (a picture's hash):
+#
+# tests/golden/scenarios/tiku/bringup/rh12-v0550.json:
+#   call-missed missed-list: 3788F950AC9955F1 -> 1366DA4295E833F5
+#   call-received received-list: 0221F1678EA406E6 -> A175C1AE2BB881BA
+#   call-register dialled-list: 49704487E4B2C6F0 -> CB328DF93775E674
+#   held-others held-right: E750419AC9607BB6 -> 810AAAC28223A57B
+#   network-time au-on: 1B64199E76D414F2, gone
+#   network-time au-values: 079CEA441BF47F92, gone
+#   network-time idle-au: 1190A6737DC99781, gone
+#   network-time-ask au-values: 079CEA441BF47F92 -> 1B64199E76D414F2
+#   network-time-on au-off: new, 079CEA441BF47F92
+#   network-time-on au-on: new, 1B64199E76D414F2
+#   network-time-on au-values: new, 079CEA441BF47F92
+#   network-time-on idle-au: new, 1190A6737DC99781
+#   network-time-on menu: new, 98B8E9722DA8106C
+#   network-time-on settings: new, 5540477F1773442F
+#   network-time-on settings-item: new, 69E69CEEE8AE23C0
+#   network-time-on time-set: new, 408D3B06871AE866
+#   redial redial-list: D46F110D6298B351 -> 8EC0EC01811FA78D
+#
+# tests/golden/scenarios/wd2/bringup/rh51-v4.0421.4.json:
+#   clock-settings idle-date: DFC25088E4A9A205 -> F7E2CF82987FB295
+#   clock-settings on-form: A7A81960BDD51CBC -> B2A3FBE91BCB3DD2
+#   network-time by-itself: new, B7771FAAC27F0364
+#   network-time idle: new, 743EAB488A15103F
+#   network-time idle-date: new, 2C808374EFD04975
+#   network-time menu: new, CF2308A1B86E5AA1
+#   network-time on-date: new, 8E71627A8DD0AAC2
+#   network-time settings: new, 9E218DD0E5D21F16
+#   notes there: 6556B73060C1ED35 -> 45B93F24E7AACE07
+#   theme second-idle: CCE98F054601875A -> 51EF3A28F137BCD3
+#   todo high: 68E31372661BD69F -> 45235614FB637C41
+#   todo priorities: 25DC370B44168687 -> BDBA9A213FFF7169
+#   time, the question of the first start, gone in 19 runs, 9DDBAA8F252220DD:
+#     alarm, boot-idle, browser-home, calculator, calendar, call-in, clock-settings, contacts, files, menu-order,
+#     menu-tour, network-by-hand, notes, profiles, sim-memory, sms-in, sms-out, theme, todo
+#   date, the question of the first start, gone in 19 runs, B2B5738C695722D8:
+#     alarm, boot-idle, browser-home, calculator, calendar, call-in, clock-settings, contacts, files, menu-order,
+#     menu-tour, network-by-hand, notes, profiles, sim-memory, sms-in, sms-out, theme, todo
+#   the other values: not touched

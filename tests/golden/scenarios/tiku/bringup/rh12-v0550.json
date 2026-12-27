@@ -1144,7 +1144,7 @@
  "call-missed": {
   "*": {
    "missed-list": [
-    "3788F950AC9955F1"
+    "1366DA4295E833F5"
    ],
    "missed-note": [
     "86D1E0C724011FAE"
@@ -1253,7 +1253,7 @@
     "98B8E9722DA8106C"
    ],
    "received-list": [
-    "0221F1678EA406E6"
+    "A175C1AE2BB881BA"
    ],
    "received-options": [
     "FB5B270354058A10"
@@ -1303,7 +1303,7 @@
     "AB4C2405E13366B4"
    ],
    "dialled-list": [
-    "49704487E4B2C6F0"
+    "CB328DF93775E674"
    ],
    "dialled-options": [
     "0CDB3D445744BC26"
@@ -2529,7 +2529,7 @@
     "ED1EF261315EC11E"
    ],
    "held-right": [
-    "E750419AC9607BB6"
+    "810AAAC28223A57B"
    ],
    "held-rsk": [
     "DA199047C10ED33E"
@@ -3780,15 +3780,6 @@
  },
  "network-time": {
   "*": {
-   "au-on": [
-    "1B64199E76D414F2"
-   ],
-   "au-values": [
-    "079CEA441BF47F92"
-   ],
-   "idle-au": [
-    "1190A6737DC99781"
-   ],
    "menu": [
     "98B8E9722DA8106C"
    ],
@@ -3812,7 +3803,7 @@
     "310B91B0B19296C5"
    ],
    "au-values": [
-    "079CEA441BF47F92"
+    "1B64199E76D414F2"
    ],
    "idle-au": [
     "1190A6737DC99781"
@@ -3828,6 +3819,34 @@
    ],
    "time-set": [
     "9A87B8457EA4E91E"
+   ]
+  }
+ },
+ "network-time-on": {
+  "*": {
+   "au-off": [
+    "079CEA441BF47F92"
+   ],
+   "au-on": [
+    "1B64199E76D414F2"
+   ],
+   "au-values": [
+    "079CEA441BF47F92"
+   ],
+   "idle-au": [
+    "1190A6737DC99781"
+   ],
+   "menu": [
+    "98B8E9722DA8106C"
+   ],
+   "settings": [
+    "5540477F1773442F"
+   ],
+   "settings-item": [
+    "69E69CEEE8AE23C0"
+   ],
+   "time-set": [
+    "408D3B06871AE866"
    ]
   }
  },
@@ -4264,7 +4283,7 @@
     "D57FF8C9C72CD910"
    ],
    "redial-list": [
-    "D46F110D6298B351"
+    "8EC0EC01811FA78D"
    ]
   }
  },
