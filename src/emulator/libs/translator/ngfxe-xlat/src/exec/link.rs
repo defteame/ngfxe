@@ -383,14 +383,24 @@ impl LinkHead {
     #[must_use]
     pub fn holds<G: Guest>(&self, rest: &HeldLink, regs: &G::Regs, frame: &Frame<G::Part>, unit: u8) -> bool {
         within(self.generation, self.need, self.edge_need, &frame.head, unit)
-            && self
-                .words
-                .iter()
-                .zip(&self.compares)
-                .take_while(|(w, _)| **w != NO_WORD)
-                .all(|(w, c)| G::state_word(regs, frame, *w, c.mask, &rest.instr) == c.value)
+            && self.words_hold::<G>(rest, regs, frame)
             && (self.n == 0 || rest.checks_hold::<G>(regs, frame))
             && (self.nf == 0 || rest.fetched_hold::<G>(frame))
+    }
+
+    /// Whether the comparisons hold: a plain loop, which a build for size takes into the hop's own code (the iterators'
+    /// form stayed a call a hop in the browser).
+    #[inline(always)]
+    fn words_hold<G: Guest>(&self, rest: &HeldLink, regs: &G::Regs, frame: &Frame<G::Part>) -> bool {
+        for (w, c) in self.words.iter().zip(&self.compares) {
+            if *w == NO_WORD {
+                break;
+            }
+            if G::state_word(regs, frame, *w, c.mask, &rest.instr) != c.value {
+                return false;
+            }
+        }
+        true
     }
 
     /// Whether the executor's run follows the link now (every linking executor's rule; `rest` is read only for what
