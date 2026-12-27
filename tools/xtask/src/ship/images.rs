@@ -5,8 +5,10 @@
 //! never share one; a port in use runs nothing) with a key made for the run and handed over in the environment (never
 //! on a command line, never written down), its data in memory (`tmpfs`). Then, against it: `ngfxe-images-publish`'s
 //! trial `objects` (a die content-addressed, the squatted key, the index entry, read back cross-origin, a build
-//! server's links) and `ngfxe-cli`'s `publish_s3` (`factory publish --s3`, `--upload`, `--from`, `presign`). The
-//! container is this command's own (named with its process id), removed whatever happened.
+//! server's links) and `ngfxe-cli`'s `publish_s3` (`factory publish --s3`, `--upload`, `--from`, `presign`), built with
+//! the WD2 family, whose images bring a translator's profile. `publish_s3` takes a real image of each kind the whole way
+//! where `NGFXE_CACHE` holds one, and says so where it doesn't. The container is this command's own (named with its
+//! process id), removed whatever happened.
 
 use std::hash::{BuildHasher, Hasher};
 use std::net::{TcpListener, TcpStream};
@@ -19,8 +21,11 @@ use crate::util::args::value;
 
 const USAGE: &str = "usage: cargo xtask images s3-trial --port FIRST | images seed|due|links|catalogue …";
 
-/// The tests run against the stand-in: `(package, test target)`.
-const TRIALS: [(&str, &str); 2] = [("ngfxe-images-publish", "objects"), ("ngfxe-cli", "publish_s3")];
+/// The tests run against the stand-in: `(package, test target, what else cargo is told)`.
+const TRIALS: [(&str, &str, &[&str]); 2] = [
+    ("ngfxe-images-publish", "objects", &[]),
+    ("ngfxe-cli", "publish_s3", &["--features", "wd2"]),
+];
 
 /// The stand-in's port inside its container.
 const INNER: &str = "7070"; // not-a-model-name: a port
@@ -108,9 +113,10 @@ fn trials(root: &Path, port: u16, key: &str, secret: &str) -> Result<bool> {
     }
     println!("images s3-trial: the stand-in answers on 127.0.0.1:{port}");
     let mut ok = true;
-    for (package, test) in TRIALS {
+    for (package, test, more) in TRIALS {
         let status = crate::util::process::cargo()
             .args(["test", "--locked", "-p", package, "--test", test])
+            .args(more)
             .env("NGFXE_S3_TRIAL", format!("http://127.0.0.1:{port}"))
             .env("NGFXE_S3_TRIAL_KEY", key)
             .env("NGFXE_S3_TRIAL_SECRET", secret)

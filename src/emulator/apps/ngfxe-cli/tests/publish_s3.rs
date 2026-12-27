@@ -8,16 +8,17 @@
 //! the member and stamp under `files/` by their SHA-256, the index entry, the same again); a squatted key failing the
 //! publish by name; a build server's way (links minted where the key is, the folder sent through them without it, the
 //! staged folder read back where the key is and refused, not being its build's recorded image); and, where this
-//! computer's cache holds a recorded image of this ngfxe, the whole way to the store.
+//! computer's cache holds a recorded image of this ngfxe, the whole way to the store: one image alone, and one with its
+//! translator's profile, which is then read back from there.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use ngfxe_cli::exit;
 use ngfxe_digest::sha256_hex;
-use ngfxe_emu_factory::{FACTORY_REV, MACHINE_BEHAVIOUR};
-use ngfxe_images::manifest::image_id;
-use ngfxe_images_publish::objects::{index_key, member_key, stand_in};
+use ngfxe_emu_factory::{BuildRecipe, FACTORY_REV, MACHINE_BEHAVIOUR};
+use ngfxe_images::manifest::{Profile, image_id};
+use ngfxe_images_publish::objects::{index_key, member_key, profile_index_key, profile_key, stand_in};
 use ngfxe_images_publish::s3::{Bucket, Credentials, Put};
 use ngfxe_testkit::trial::say;
 
@@ -305,8 +306,16 @@ fn a_die_of_the_cache_published_to_a_store() {
 }
 
 /// A build server's way through the CLI: links minted, the folder sent without a key, the staged folder published.
-/// The code of the last step and its output.
-fn through_links(url: &str, creds: &Credentials, r: &[String], out: &Path, run: &str, build: &str) -> (u8, String) {
+/// `what` is the build and how many files its image is. The code of the last step and its output.
+fn through_links(
+    url: &str,
+    creds: &Credentials,
+    r: &[String],
+    out: &Path,
+    run: &str,
+    what: (&str, usize),
+) -> (u8, String) {
+    let (build, files) = what;
     let staging = format!("{url}/{run}/staging/run-1");
     bucket(&format!("{url}/{run}"), creds).create().unwrap();
     let links = out.with_extension("links.json");
@@ -324,7 +333,10 @@ fn through_links(url: &str, creds: &Credentials, r: &[String], out: &Path, run: 
         None,
     );
     assert_eq!(code, exit::OK, "{o}{e}");
-    assert!(o.contains("upload: 3 files") && o.contains("manifest.json last"), "{o}");
+    assert!(
+        o.contains(&format!("upload: {files} files")) && o.contains("manifest.json last"),
+        "{o}"
+    );
     // where the key is: the staged folder, every byte checked, the die held to its build's die of record
     let (files_url, index_url) = (format!("{url}/{run}-files"), format!("{url}/{run}/index"));
     stand_in(&bucket(&files_url, creds), &bucket(&index_url, creds)).unwrap();
@@ -346,7 +358,7 @@ fn a_build_server_publishes_through_links() {
     let dies = cache_with(d, &synthetic_die("t0.09"));
     let r = roots(d, &dies);
     // a synthetic die is no build's die of record: staged and sent, then refused where the key is
-    let (code, o) = through_links(&url, &creds, &r, &d.join("out"), &format!("synth-{run}"), BUILD);
+    let (code, o) = through_links(&url, &creds, &r, &d.join("out"), &format!("synth-{run}"), (BUILD, 3));
     assert_eq!(code, exit::FAILURE, "{o}");
     assert!(o.contains("die of record") && o.contains("1 failed"), "{o}");
     // the folder on disk is held to the same
@@ -365,38 +377,55 @@ fn a_build_server_publishes_through_links() {
     );
     assert_eq!(code, exit::FAILURE, "{o}{e}");
 
-    // the whole way through, where this machine's die cache holds a die of record of this ngfxe
+    // the whole way through, where this machine's die cache holds a die of record of this ngfxe: an image alone, and one
+    // that brings a translator's profile (a WD2 image, with the family's feature)
     let cache = std::env::var("NGFXE_CACHE").ok().filter(|v| !v.is_empty());
     let real = cache.map(|c| PathBuf::from(c).join("dies"));
-    let found = real.as_ref().and_then(|dies| {
-        ngfxe_emu_factory::recipes(&ngfxe_emu_factory::NoLibrary)
-            .into_iter()
-            .filter(|rec| rec.die().is_some())
-            .find(|rec| {
-                let stamp = dies.join(ngfxe_emu_factory::stamp_path(&rec.build));
-                std::fs::read(stamp)
-                    .ok()
-                    .and_then(|b| ngfxe_emu_factory::Stamp::from_json(&b))
-                    .is_some_and(|st| {
-                        (st.key.factory, st.key.machine) == (FACTORY_REV, MACHINE_BEHAVIOUR)
-                            && Some(st.die.image.sha256.as_str()) == rec.die()
-                    })
-            })
-            .map(|rec| (dies.clone(), rec.build))
-    });
-    match found {
-        None => say(
-            "SKIP publish_s3: the whole way through: NGFXE_CACHE's dies hold no die of record of this ngfxe's factory \
-             revision and machine behaviour",
-        ),
-        Some((dies, build)) => {
-            let r = roots(d, &dies);
-            let (code, o) = through_links(&url, &creds, &r, &d.join("real"), &format!("real-{run}"), &build);
-            assert_eq!(code, exit::OK, "{o}");
-            assert!(
-                o.contains("PUBLISHED") && o.contains("wrote the member, the stamp, the index entry"),
-                "{o}"
-            );
+    for brings in [false, true] {
+        let Some((dies, rec)) = real.as_ref().and_then(|d| Some((d, of_record(d, brings)?))) else {
+            let with = if brings { " with a translator's profile" } else { "" };
+            say(&format!(
+                "SKIP publish_s3: the whole way through{with}: NGFXE_CACHE's dies hold no die of record of this ngfxe's \
+                 factory revision and machine behaviour{with}"
+            ));
+            continue;
+        };
+        let (build, at) = (&rec.build, format!("real{}-{run}", u8::from(brings)));
+        let (files, more) = if brings {
+            (4, ", the translator's profile")
+        } else {
+            (3, "")
+        };
+        let (code, o) = through_links(&url, &creds, &roots(d, dies), &d.join(&at), &at, (build, files));
+        assert_eq!(code, exit::OK, "{o}");
+        let wrote = format!("(wrote the member, the stamp, the index entry{more})");
+        assert!(o.contains("PUBLISHED") && o.contains(&wrote), "{o}");
+        if brings {
+            let (factory, machine) = ngfxe_emu_factory::pair_of(&rec).expect("this ngfxe makes it");
+            let entry = profile_index_key(&image_id(build, factory, machine));
+            let entry = bucket(&format!("{url}/{at}/index"), &creds).get(&entry).unwrap();
+            let p: Profile = serde_json::from_slice(&entry.expect("the profile's entry")).expect("json");
+            let file = bucket(&format!("{url}/{at}-files"), &creds).get(&profile_key(&p.file.sha256));
+            let got = ngfxe_images::verify::open_profile(&p, &file.unwrap().expect("its file")).expect("whole");
+            let own = std::fs::read(dies.join(ngfxe_emu_factory::profile_path(build))).expect("the cache's");
+            assert!(got == own, "{build}: the profile in the store is not the cache's");
         }
     }
+}
+
+/// The first registered build of whose die `dies` holds this ngfxe's die of record: of a procedure whose images bring a
+/// translator's profile, and with one beside it (`brings`), or of another.
+fn of_record(dies: &Path, brings: bool) -> Option<BuildRecipe> {
+    let held = |rec: &BuildRecipe| {
+        let stamp = std::fs::read(dies.join(ngfxe_emu_factory::stamp_path(&rec.build))).ok()?;
+        let stamp = ngfxe_emu_factory::Stamp::from_json(&stamp)?;
+        let ours = ngfxe_emu_factory::pair_of(rec) == Some((stamp.key.factory, stamp.key.machine));
+        Some(ours && rec.die() == Some(stamp.die.image.sha256.as_str()))
+    };
+    let beside = |rec: &BuildRecipe| dies.join(ngfxe_emu_factory::profile_path(&rec.build)).exists();
+    ngfxe_catalogue::CATALOGUE
+        .builds()
+        .filter_map(|(_, b)| ngfxe_emu_factory::find(b.id))
+        .filter(|rec| ngfxe_emu_proto::factory::brings_profile(rec.procedure.0) == brings)
+        .find(|rec| held(rec) == Some(true) && (!brings || beside(rec)))
 }
