@@ -45,6 +45,9 @@ const back = async (user: User) => {
 const add = () => within(region()).getByRole("button", { name: "Add files…" });
 const input = () => screen.getByLabelText<HTMLInputElement>("Files for the memory card");
 const KEPT = "To delete files in the phone's memory, use the phone's own menus.";
+/** How long the end of an export is waited for. With the drives it has some 570 files, each shown as it is saved: 7 to
+ *  11 s in ordinary runs, some 30 s where a thread had a quarter of a core. One that never ends is red after it. */
+const EXPORTED = { timeout: 60_000 };
 
 describe("Phone content of a phone whose files go on its memory card", () => {
   it("adds from anywhere, any file, and lists what its files hold", async () => {
@@ -278,9 +281,9 @@ describe("The file system of such a phone in an export", () => {
       const out = vi.spyOn(h.core, "exportFiles");
       await user.click(dialog.getByRole("button", { name: "Export" }));
       expect(out.mock.calls[0]?.[1]).toMatchObject({ prebuilt, drives: true });
-      expect(await dialog.findByText(`Exported ${String(said)}`, {}, { timeout: 20_000 })).toBeInTheDocument();
+      expect(await dialog.findByText(`Exported ${String(said)}`, {}, EXPORTED)).toBeInTheDocument();
     },
-    30_000,
+    90_000,
   );
 
   it("is said to hold what no other row has, and left out once it is unticked", async () => {
@@ -326,8 +329,8 @@ describe("The file system of such a phone in an export", () => {
     await user.click(dialog.getByRole("checkbox", { name: SYSTEM }));
     await user.click(dialog.getByRole("button", { name: "Export" }));
     expect(dialog.queryByRole("alert")).toBeNull();
-    expect(await dialog.findByText(/^Exported \d+ files/, {}, { timeout: 20_000 })).toBeInTheDocument();
-  }, 30_000);
+    expect(await dialog.findByText(/^Exported \d+ files/, {}, EXPORTED)).toBeInTheDocument();
+  }, 90_000);
 
   it("has the letters of the drives there are", async () => {
     const { row } = await exporting({ card: "none" });
@@ -462,7 +465,8 @@ describe("The lists such a phone keeps in its files", () => {
     const row = await dialog.findByRole("checkbox", { name: /^Contacts/ });
     expect(row).toBeChecked();
     await user.click(dialog.getByRole("button", { name: "Export" }));
-    expect(await dialog.findByText(/There is no SIM card in the phone, so what the card keeps/)).toBeInTheDocument();
+    const noSim = /There is no SIM card in the phone, so what the card keeps/;
+    expect(await dialog.findByText(noSim, {}, EXPORTED)).toBeInTheDocument();
     expect(out.mock.calls[0]?.[1].personal).toMatchObject({ no_sim: "out", lost: 2 });
     expect(out.mock.calls[0]?.[1].personal?.found.contacts).toHaveLength(11);
     expect(out.mock.calls[0]?.[1].personal?.found.calls).toHaveLength(6);
@@ -480,7 +484,7 @@ describe("The lists such a phone keeps in its files", () => {
     expect(await dialog.findByRole("checkbox", { name: /^Contacts/ })).toBeDisabled();
     expect(dialog.getAllByText("Can't be read")).toHaveLength(4);
     await user.click(dialog.getByRole("button", { name: "Export" }));
-    expect(await dialog.findByText(/^Exported \d+ files/)).toBeInTheDocument();
+    expect(await dialog.findByText(/^Exported \d+ files/, {}, EXPORTED)).toBeInTheDocument();
     for (const list of ["Contacts", "Text messages", "Calendar, to-do list and notes", "Calls"])
       expect(dialog.getByText(`${list} could not be read.`)).toBeInTheDocument();
     // the README names them too
