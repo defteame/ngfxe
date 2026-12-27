@@ -144,6 +144,63 @@ static FLAGS: [u8; N] = {
     f
 };
 
+/// What a row's address phase does alone, beside its pointers' steps ([`crate::unit::p::xcc::address_only`]): a push.
+pub(crate) const PUSH: u8 = 1;
+/// A pop.
+pub(crate) const POP: u8 = 2;
+/// The push or pop moves two words: a pair of operands or a long word.
+pub(crate) const TWO_WORDS: u8 = 4;
+/// `PSHBOTH`, `POPBOTH`: one word on or off each stack.
+pub(crate) const BOTH: u8 = 8;
+/// A register-bit operand (`Baddr`), one bit.
+pub(crate) const BIT: u8 = 16;
+/// `BTSTP`'s bit pair.
+pub(crate) const BIT_PAIR: u8 = 32;
+/// Its dual operands are long words.
+pub(crate) const LONG_DUAL: u8 = 64;
+
+const fn address_step(s: &str) -> u8 {
+    let mut f = 0u8;
+    let (push, pop) = (starts(s, "PSH "), starts(s, "POP "));
+    if push || pop {
+        f |= if push { PUSH } else { POP };
+        if contains(s, "dbl(") || contains(s, ", ") {
+            f |= TWO_WORDS;
+        }
+    } else if starts(s, "PSHBOTH") {
+        f |= PUSH | BOTH;
+    } else if starts(s, "POPBOTH") {
+        f |= POP | BOTH;
+    }
+    if starts(s, "BSET {M}") || starts(s, "BCLR {M}") || starts(s, "BNOT {M}") || starts(s, "BTST {M}") {
+        f |= BIT;
+    }
+    if starts(s, "BTSTP {M}") {
+        f |= BIT_PAIR;
+    }
+    if contains(s, "dbl({m})") {
+        f |= LONG_DUAL;
+    }
+    f
+}
+
+static STEPS: [u8; N] = {
+    let mut f = [0u8; N];
+    let mut i = 0;
+    while i < N {
+        f[i] = address_step(ROWS[i].syntax);
+        i += 1;
+    }
+    f
+};
+
+/// What `row`'s address phase does alone ([`PUSH`] and the flags after it).
+#[inline]
+#[must_use]
+pub(crate) fn address_steps(row: RowId) -> u8 {
+    STEPS.get(usize::from(row)).copied().unwrap_or(0)
+}
+
 /// Whether `o` runs wholly in the address phase: an [`AD_PHASE`] row, except the `SWAP` codes that exchange
 /// accumulators (`SWAP AC0, AC2` and `SWAP AC1, AC3`, p. 5-493; `SWAPP AC0, AC2`, p. 5-498; codes 00h, 01h, 10h). Those
 /// run in the execute phase on the D unit's swap operator (Table 4-1's Pipe column: X, DU_SWAP, where the others read
@@ -158,22 +215,16 @@ pub(crate) fn address_phase_only<B: crate::bus::C55xBus>(o: &crate::predecode::O
 /// as for SP if in the 32-bit stack mode") among the registers the address phase reads and modifies \[C:doc\].
 #[must_use]
 pub(crate) fn stack_step(row: RowId) -> Option<(i16, bool)> {
-    if !has(row, STACK) {
-        return None;
-    }
-    let s = ROWS.get(usize::from(row))?.syntax;
-    let sign = if starts(s, "PSH") {
-        -1
-    } else if starts(s, "POP") {
-        1
-    } else {
-        return None;
+    let f = address_steps(row);
+    let sign = match f & (PUSH | POP) {
+        0 => return None,
+        PUSH => -1,
+        _ => 1,
     };
-    if contains(s, "BOTH") {
+    if f & BOTH != 0 {
         return Some((sign, true));
     }
-    let words = if contains(s, "dbl(") || contains(s, ", ") { 2 } else { 1 };
-    Some((sign * words, false))
+    Some((if f & TWO_WORDS != 0 { 2 * sign } else { sign }, false))
 }
 
 /// Whether `o` loads XSP (SPH:SP) or XSSP (SPH:SSP), an SP or SSP update for §2.2's pairing rule known by operand,
@@ -213,10 +264,45 @@ pub(crate) fn nonrepeatable(row: RowId, insn: &Insn) -> bool {
 mod tests {
     use ngfxe_isa_c55x::encode::row_of;
 
-    use super::{AD_PHASE, CONTROL, LONG, NO_PAIR, NO_REPEAT, REPEATS_NEXT, flags};
+    use super::{
+        AD_PHASE, BIT, BIT_PAIR, BOTH, CONTROL, LONG, LONG_DUAL, NO_PAIR, NO_REPEAT, POP, PUSH, REPEATS_NEXT, ROWS,
+        TWO_WORDS, address_steps, flags, stack_step,
+    };
 
     fn f(bits: &str) -> u8 {
         flags(row_of(bits).unwrap_or_else(|| panic!("{bits}")) as u16)
+    }
+
+    #[test]
+    fn a_row_s_address_phase_follows_its_syntax() {
+        let mut met = 0;
+        for (i, r) in ROWS.iter().enumerate() {
+            let (s, f) = (r.syntax, address_steps(i as u16));
+            let both = s.starts_with("PSHBOTH") || s.starts_with("POPBOTH");
+            let stack = s.starts_with("PSH ") || s.starts_with("POP ") || both;
+            assert_eq!(f & PUSH != 0, stack && s.starts_with("PSH"), "{s}");
+            assert_eq!(f & POP != 0, stack && s.starts_with("POP"), "{s}");
+            assert_eq!(f & BOTH != 0, both, "{s}");
+            let two = stack && !both && (s.contains("dbl(") || s.contains(", "));
+            assert_eq!(f & TWO_WORDS != 0, two, "{s}");
+            let bit = ["BSET {M}", "BCLR {M}", "BNOT {M}", "BTST {M}"];
+            assert_eq!(f & BIT != 0, bit.iter().any(|p| s.starts_with(p)), "{s}");
+            assert_eq!(f & BIT_PAIR != 0, s.starts_with("BTSTP {M}"), "{s}");
+            assert_eq!(f & LONG_DUAL != 0, s.contains("dbl({m})"), "{s}");
+            let sign = if s.starts_with("PSH") { -1 } else { 1 };
+            let step = match (s.starts_with("PSH") || s.starts_with("POP"), both) {
+                (false, _) => None,
+                (true, true) => Some((sign, true)),
+                (true, false) => Some((if two { 2 * sign } else { sign }, false)),
+            };
+            assert_eq!(stack_step(i as u16), step, "{s}");
+            met |= f;
+        }
+        assert_eq!(
+            met,
+            PUSH | POP | TWO_WORDS | BOTH | BIT | BIT_PAIR | LONG_DUAL,
+            "each met"
+        );
     }
 
     #[test]

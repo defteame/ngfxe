@@ -175,18 +175,18 @@ where
     if rows::address_phase_only(o) {
         return crate::exec::RunOp::run_op(x, o);
     }
-    let s = o.row().syntax;
-    let (push, pop) = (s.starts_with("PSH "), s.starts_with("POP "));
-    if push || pop {
-        // two words for a pair of operands or a long word: PSH src1, src2; PSH dbl(...); PSH src, Smem
-        let words: i16 = if s.contains("dbl(") || s.contains(", ") { 2 } else { 1 };
-        x.move_sp(if push { -words } else { words });
-    } else if s.starts_with("PSHBOTH") || s.starts_with("POPBOTH") {
+    let s = rows::address_steps(o.row);
+    let push = s & rows::PUSH != 0;
+    if s & rows::BOTH != 0 {
         // one word on or off each stack, SP and SSP both whatever the configuration (pp. 5-372, 5-362)
-        let d: u16 = if s.starts_with("PSHBOTH") { 0xFFFF } else { 1 };
+        let d: u16 = if push { 0xFFFF } else { 1 };
         let (sp, ssp) = (x.live().sp(), x.live().ssp());
         x.put_sp(sp.wrapping_add(d));
         x.put_ssp(ssp.wrapping_add(d));
+    } else if s & (rows::PUSH | rows::POP) != 0 {
+        // two words for a pair of operands or a long word: PSH src1, src2; PSH dbl(...); PSH src, Smem
+        let words: i16 = if s & rows::TWO_WORDS != 0 { 2 } else { 1 };
+        x.move_sp(if push { -words } else { words });
     }
     if o.has_xy() || o.has_c() {
         return ea::address_phase(x, o, f & rows::LONG != 0);
@@ -197,14 +197,11 @@ where
     }
     // a register-bit operand (`Baddr`, SPRU371F §6.8) steps its pointer as the bit operation does, by 2 for BTSTP's
     // bit pair
-    if ["BSET {M}", "BCLR {M}", "BNOT {M}", "BTST {M}"]
-        .iter()
-        .any(|p| s.starts_with(p))
-    {
+    if s & rows::BIT != 0 {
         ea::baddr(x, o, ea::Size::Word)?;
         return Ok(());
     }
-    if s.starts_with("BTSTP {M}") {
+    if s & rows::BIT_PAIR != 0 {
         ea::baddr(x, o, ea::Size::Long)?;
         return Ok(());
     }

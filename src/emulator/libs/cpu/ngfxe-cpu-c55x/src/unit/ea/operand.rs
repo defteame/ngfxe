@@ -4,6 +4,7 @@
 //! address phase, bytes, the next word in a page.
 
 use super::*;
+use crate::unit::p::rows;
 
 /// A direct operand (SPRU371F §6.3, §6.6.2, §6.9.2) \[C:doc\].
 fn direct<B: C55xBus, const P: bool>(x: &Exec<'_, B, P>, d: u16, q: Quals) -> Result<Ea, Stop> {
@@ -524,7 +525,7 @@ pub fn address_phase<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, op: &Op<
     let size = if long { Size::Long } else { Size::Word };
     let coefficient = op.has_c();
     if op.has_xy() {
-        let dsize = if op.row().syntax.contains("dbl({m})") {
+        let dsize = if rows::address_steps(op.row) & rows::LONG_DUAL != 0 {
             Size::Long
         } else {
             Size::Word
