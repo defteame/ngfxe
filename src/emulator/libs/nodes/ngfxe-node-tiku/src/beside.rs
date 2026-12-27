@@ -198,6 +198,7 @@ pub(crate) struct XlatAsk {
     pub(crate) plain_fetch: bool,
     pub(crate) close_trial: bool,
     pub(crate) failing_pass: bool,
+    pub(crate) look: bool,
     pub(crate) stands: u32,
 }
 
@@ -961,6 +962,7 @@ impl TikuNode {
         twin.fab.levers.dsp_plain_fetch = xlat.plain_fetch;
         twin.fab.levers.dsp_close_trial = xlat.close_trial;
         twin.fab.levers.dsp_failing_pass = xlat.failing_pass;
+        twin.fab.levers.dsp_look = xlat.look;
         twin.fab.levers.xlat_stands.dsps = xlat.stands;
         if xlat.on {
             let _ = twin.set_dsp_xlat(true);
@@ -975,6 +977,7 @@ impl TikuNode {
             plain_fetch: self.fab.levers.dsp_plain_fetch,
             close_trial: self.fab.levers.dsp_close_trial,
             failing_pass: self.fab.levers.dsp_failing_pass,
+            look: self.fab.levers.dsp_look,
             stands: self.fab.levers.xlat_stands.dsps,
         };
         let nor = self.fab.stores.bytes(self.fab.ids.nor).len();

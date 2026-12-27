@@ -128,9 +128,9 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         // the code is ready: fill the handle of the entry record the chain came by
         if self.fill_handle != usize::MAX {
             let i = core::mem::replace(&mut self.fill_handle, usize::MAX);
-            if at == 0
+            if (at == 0 || self.opts.look_far)
                 && let (Some(s), Some(v)) = (self.recs.get(i), self.cache.get(r))
-                && s.seen() == Seen::Block(r, 0)
+                && s.seen() == Seen::Block(r, at)
             {
                 let h = u32::try_from(self.exec.handle(&v.code)).unwrap_or(0);
                 if let Some(s) = self.recs.get_mut(i) {
@@ -143,6 +143,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             "a linked entry outside the steady state"
         );
         // the hot path: one look at the variant -- its code run, its exit's kind and link, its counts
+        let first_only = self.first_only();
         let frame = &mut *self.frame;
         let unit = match self.opts.front.unit {
             front::Unit::Bundles => STEPS,
@@ -192,10 +193,13 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         let looker = Looker {
             cache: &self.cache,
             recs: &self.recs,
-            first: r,
+            first: (r, at),
             writes: epoch,
             unit,
+            far: self.opts.look_far,
+            first_only,
             found: core::cell::Cell::new(0),
+            aside: core::cell::Cell::new(0),
         };
         let lookup = self.exec_chains && self.opts.chain && self.opts.links_in_code;
         {
@@ -225,6 +229,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             frame.guest.far_page(p, core.code_pages());
         }
         self.stats.lookups += looker.found.get();
+        self.stats.side_follows += looker.aside.get();
+        self.stats.side_looks += looker.aside.get();
         // where the run ended: the block entered or, when the blocks' code followed links, the last one a link led to
         // (every link set in the code is one of `tokens`)
         let hops = frame.head.hops;

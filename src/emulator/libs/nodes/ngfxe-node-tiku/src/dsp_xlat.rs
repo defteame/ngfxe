@@ -220,6 +220,8 @@ struct Asked {
     close_trial: bool,
     /// A conditional repeat's failing pass made in the code ([`crate::levers::DSP_FAILING_PASS`]).
     failing_pass: bool,
+    /// The dispatcher's own ways on followed in the executor's run ([`crate::levers::DSP_LOOK`]).
+    look: bool,
 }
 
 /// A translator over `exec` for a DSP core of knobs `cfg`, the words `slow` marked slow: run-ahead's budget in cycles, a port
@@ -264,6 +266,7 @@ fn translator<E: Executor<C55x<DspRam>>>(
             },
             hot,
             close_trial: asked.close_trial,
+            look_far: asked.look,
             ..DispatchOptions::default()
         },
     );
@@ -299,6 +302,7 @@ impl TikuNode {
                 plain_fetch: self.fab.levers.dsp_plain_fetch,
                 close_trial: self.fab.levers.dsp_close_trial,
                 failing_pass: self.fab.levers.dsp_failing_pass,
+                look: self.fab.levers.dsp_look,
             },
         ));
         a.xlat = Some(x);
@@ -323,6 +327,13 @@ impl TikuNode {
     /// beginning anew. Whether they are as asked.
     pub(crate) fn set_failing_pass(&mut self, on: bool) -> bool {
         self.fab.levers.dsp_failing_pass = on;
+        self.dsp_xlat_anew()
+    }
+
+    /// Turns the run loop's wider lookup (`dsp-xlat.look`) on or off, the DSPs' translators beginning anew. Whether they
+    /// are as asked.
+    pub(crate) fn set_dsp_look(&mut self, on: bool) -> bool {
+        self.fab.levers.dsp_look = on;
         self.dsp_xlat_anew()
     }
 

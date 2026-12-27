@@ -86,16 +86,28 @@ pub fn cross_in<G: Guest>(frame: &mut Frame<G::Part>, ports: &mut G::Ports<'_>, 
 /// none holds, the run asks the dispatcher's entry records for the block the state's (pc, key) leads to and runs it
 /// next. The dispatcher answers only where it would enter that block itself.
 pub trait Lookup<G: Guest> {
-    /// The handle ([`Executor::handle`]) of the block to run after the one that left at chain point exit `site` (the
-    /// frame's [`Head::last`], or the entered block while that is 0). Once `ready` agrees, the counters, the pc and the
-    /// frame are set as a link sets them; `None` changes nothing.
+    /// The handle ([`Executor::handle`]) of the block to run after the one that left at exit `site` (the frame's
+    /// [`Head::last`], or the entered block while that is 0), as `left` says. Once `ready` agrees, the counters, the pc
+    /// and the frame are set as a link sets them; `None` changes nothing.
     fn next(
         &self,
+        left: Left,
         site: u16,
         regs: &mut G::Regs,
         frame: &mut Frame<G::Part>,
         ready: &mut dyn FnMut(u64) -> bool,
     ) -> Option<u64>;
+}
+
+/// How a block left, for the run loop's lookup ([`Lookup::next`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Left {
+    /// At a chain point: every way holds a link of this generation, and none of them this state.
+    Linked,
+    /// At a chain point with a way free: the dispatcher sets a link there, unless the code can't hold it.
+    Free,
+    /// At an exit that is no chain point.
+    Aside,
 }
 
 /// What a block runs over.

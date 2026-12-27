@@ -5,10 +5,14 @@
 use super::Seen;
 use crate::C55x;
 use crate::cache::{Cache, Ref};
+use crate::field::C55xFields as _;
 use crate::frame::{Frame, Geometry};
 use crate::front::Key;
 use ngfxe_xlat::build::ExitKind;
-use ngfxe_xlat::exec::Lookup;
+use ngfxe_xlat::exec::{Left, Lookup};
+use ngfxe_xlat::field::Field;
+use ngfxe_xlat::frame::{INSTR, STEPS};
+use ngfxe_xlat::guest::Guest as _;
 
 /// The entry records' index bits (4 MB, of which a chain's start reads only its own lines): 2^16 records leave a third
 /// as many first looks with no record as 2^14.
@@ -98,38 +102,49 @@ impl Rec {
     }
 }
 
-/// The run loop's lookup ([`Lookup`]): at a chain point none of whose links in the code holds, the executor's run reads
-/// the entry record of the state's (pc, key) and runs the block it names, without a way out to the dispatcher.
+/// The run loop's lookup ([`Lookup`]): at a chain point none of whose links in the code holds, or at a side exit, the
+/// executor's run reads the entry record of the state's (pc, key) and runs the block it names, without a way out to the
+/// dispatcher.
 pub(crate) struct Looker<'a, C> {
     /// The cache.
     pub(crate) cache: &'a Cache<C>,
     /// The entry records.
     pub(crate) recs: &'a [Rec],
-    /// The block the dispatcher entered (the one that left while the frame names none).
-    pub(crate) first: Ref,
+    /// The block the dispatcher entered (the one that left while the frame names none), and where.
+    pub(crate) first: (Ref, u16),
     /// The code epoch's writes now (a block verified at another is left to the dispatcher).
     pub(crate) writes: u64,
     /// The budget counter's index.
     pub(crate) unit: usize,
+    /// The dispatcher's further ways on too ([`crate::dispatch::DispatchOptions::look_far`]).
+    pub(crate) far: bool,
+    /// Only a block's first bundle is held to the step's edge ([`crate::dispatch::DispatchOptions::edge_first`]).
+    pub(crate) first_only: bool,
     /// The blocks it found.
     pub(crate) found: core::cell::Cell<u64>,
+    /// Those after a side exit.
+    pub(crate) aside: core::cell::Cell<u64>,
 }
 
-impl<C, R: Geometry> Lookup<C55x<R>> for Looker<'_, C> {
-    /// The dispatcher's own rule after an end ([`crate::dispatch::Dispatcher::next_linked`]), **exact by construction**:
-    /// it goes on only to a block the dispatcher's own lookup could have chosen. The block that left reaches no I/O and
-    /// left at an end; the budget is not spent; the state's key (with the tripwires' ages as the run made them) and
-    /// pc match the record whole; the record names a live block's start with no entry checks of its own, no I/O, a
-    /// ready handle, verified at this code epoch, its need within the budget. Entered as a link enters it.
-    fn next(
+impl<C> Looker<'_, C> {
+    /// **The dispatcher's own rule** after an end or a side exit ([`crate::dispatch::Dispatcher::next_linked`]), exact by
+    /// construction: it goes on only to a block the dispatcher's own lookup could have chosen. The block that left
+    /// reaches no I/O; the budget is not spent; the state's key (with the tripwires' ages as the run made them) and pc
+    /// match the record whole; the record names a live block with a ready handle, verified at this code epoch, not on
+    /// trial, its need within the budget. Without [`Looker::far`] the block that left did so at an end and the record
+    /// names a block's start with no entry checks of its own and no I/O; with it, the entry checks are made here
+    /// ([`Looker::holds`]), a resume point is entered as a link enters it, and a block that reaches the I/O space before
+    /// the step's edge.
+    fn after<R: Geometry>(
         &self,
+        left: Left,
         site: u16,
         regs: &mut ngfxe_cpu_c55x::Regs,
         frame: &mut Frame<R>,
         ready: &mut dyn FnMut(u64) -> bool,
     ) -> Option<u64> {
-        let src = if frame.head.last != 0 {
-            Ref::from_bits(frame.head.last)
+        let (src, from) = if frame.head.last != 0 {
+            (Ref::from_bits(frame.head.last), frame.head.entry as u16)
         } else {
             self.first
         };
@@ -138,8 +153,26 @@ impl<C, R: Geometry> Lookup<C55x<R>> for Looker<'_, C> {
             return None;
         }
         let ex = v.exits.get(usize::from(site))?;
-        if ex.kind != ExitKind::End {
+        if left == Left::Aside {
+            if !self.far {
+                return None;
+            }
+            // a side exit the block reached past the bundle it was entered at: it ran a bundle, so a chain of them ends
+            let ran = match from {
+                0 => ex.counts[STEPS] != 0,
+                e => matches!(v.resumes.get(usize::from(e) - 1), Some(Some(p)) if ex.pc != Some(p.pc)),
+            };
+            if ex.kind != ExitKind::Side || ex.pc.is_none() || !ran {
+                return None;
+            }
+        } else if ex.kind != ExitKind::End {
             return None;
+        } else if left == Left::Free {
+            // a way free: the dispatcher sets the link, unless it tried one there and the code can't hold it
+            let point = v.chains.binary_search(&site).ok()?;
+            if !self.far || v.code_links.get(point)?.tried.0 != frame.head.link_gen {
+                return None;
+            }
         }
         let counter = frame
             .head
@@ -149,30 +182,85 @@ impl<C, R: Geometry> Lookup<C55x<R>> for Looker<'_, C> {
             return None;
         }
         let pc = ex.pc.unwrap_or(regs.pc);
+        let n = u64::from(ex.counts[INSTR]);
         let key = {
-            let n = u64::from(ex.counts[ngfxe_xlat::frame::INSTR]);
             let age = |k: usize| frame.head.age(k, n) as u8;
             Key::of_ages(regs, [age(0), age(1), age(2)])
         };
         let s = self.recs.get(rec_slot(pc, key))?;
-        if !(s.is(key.tag(pc)) && s.kind == K_BLOCK && s.at == 0 && s.flags == 0 && s.handle != 0) {
+        if !(s.is(key.tag(pc)) && s.kind == K_BLOCK && s.handle != 0) {
             return None;
         }
         let t = Ref::from_bits(s.target);
         let tv = self.cache.get(t)?;
-        if tv.verified != self.writes
-            || tv.io
-            || tv.trial
-            || counter.wrapping_add(u64::from(tv.need)) > frame.head.budget
-        {
+        if tv.verified != self.writes {
             return None;
         }
-        if !ready(u64::from(s.handle)) {
+        let (need, owed) = if s.at == 0 {
+            let plain = s.flags == 0 && !tv.io;
+            if tv.trial || !(plain || self.far) {
+                return None;
+            }
+            if tv.io && !(self.first_only && counter < frame.head.edge) {
+                return None;
+            }
+            if s.flags & R_CHECKS != 0 && !self.holds(&tv.checks, regs, frame, n) {
+                return None;
+            }
+            (tv.need, None)
+        } else {
+            let Some(Some(p)) = tv.resumes.get(usize::from(s.at) - 1) else {
+                return None;
+            };
+            if !self.far
+                || (tv.io && !self.first_only)
+                || !p.key.matches(key, p.mask)
+                || !super::holds(frame, &p.fetched)
+                || !self.holds(&p.checks, regs, frame, n)
+            {
+                return None;
+            }
+            (p.need, Some(&p.counts))
+        };
+        if counter.wrapping_add(u64::from(need)) > frame.head.budget || !ready(u64::from(s.handle)) {
             return None;
         }
         regs.pc = pc;
-        frame.head.enter_hop(ex.counts.map(i64::from), 0, 0, t.bits());
+        let mut delta = ex.counts.map(i64::from);
+        for (d, o) in delta.iter_mut().zip(owed.into_iter().flatten()) {
+            *d -= o;
+        }
+        frame.head.enter_hop(delta, u64::from(s.at), 0, t.bits());
         self.found.set(self.found.get() + 1);
+        self.aside.set(self.aside.get() + u64::from(left == Left::Aside));
         Some(u64::from(s.handle))
+    }
+
+    /// Whether the state passes `checks`, a block's or a resume point's own: the ages as the run has made them, `n`
+    /// instructions past its counter; a field held in the frame otherwise is the dispatcher's to read.
+    fn holds<R: Geometry>(
+        &self,
+        checks: &[(Field, i64)],
+        regs: &ngfxe_cpu_c55x::Regs,
+        frame: &Frame<R>,
+        n: u64,
+    ) -> bool {
+        checks.iter().all(|&(f, x)| match C55x::<R>::age_index(f) {
+            Some(k) => frame.head.age(k, n) == x,
+            None => !f.in_frame() && crate::field::get(regs, frame, f) == x,
+        })
+    }
+}
+
+impl<C, R: Geometry> Lookup<C55x<R>> for Looker<'_, C> {
+    fn next(
+        &self,
+        left: Left,
+        site: u16,
+        regs: &mut ngfxe_cpu_c55x::Regs,
+        frame: &mut Frame<R>,
+        ready: &mut dyn FnMut(u64) -> bool,
+    ) -> Option<u64> {
+        self.after(left, site, regs, frame, ready)
     }
 }

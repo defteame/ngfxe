@@ -334,12 +334,23 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             }
         };
         let need = self.cache.get(target.0)?.need_at(target.1)?;
-        // record the target so the run loop's next lookup finds it
+        // record the target so the run loop's next lookup finds it: a block's start; with `look_far` a resume point too,
+        // where the pair's record names no block (a start made since goes first, as in the cache's own lookups)
+        let key = Key::of(core.regs());
+        let i = rec_slot(pc, key);
+        let (mine, seen) = (self.recs[i].is(key.tag(pc)), self.recs[i].seen());
+        let to = Seen::Block(target.0, target.1);
         if target.1 == 0 {
-            let key = Key::of(core.regs());
-            let i = rec_slot(pc, key);
-            if !(self.recs[i].is(key.tag(pc)) && self.recs[i].seen() == Seen::Block(target.0, 0)) {
-                self.put_entry(pc, key, Seen::Block(target.0, 0));
+            if !(mine && seen == to) {
+                self.put_entry(pc, key, to);
+            }
+            if self.recs[i].handle == 0 {
+                self.fill_handle = i;
+            }
+        } else if self.opts.look_far {
+            let kept = mine && matches!(seen, Seen::Block(r, _) if self.cache.get(r).is_some());
+            if !kept {
+                self.put_entry(pc, key, to);
             }
             if self.recs[i].handle == 0 {
                 self.fill_handle = i;

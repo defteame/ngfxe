@@ -23,7 +23,7 @@ use core::marker::PhantomData;
 use core::ops::Range;
 
 use ngfxe_xlat::exec::abi::{chain_exit, chain_point};
-use ngfxe_xlat::exec::{self as xe, Caps, Ctx, Executor, HeldLink, Job, Link, LinkHead, Made, Safe};
+use ngfxe_xlat::exec::{self as xe, Caps, Ctx, Executor, HeldLink, Job, Left, Link, LinkHead, Made, Safe};
 use ngfxe_xlat::field::W;
 use ngfxe_xlat::frame::STEPS;
 use ngfxe_xlat::guest::{Block as _, Guest};
@@ -1034,6 +1034,25 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         self.stats.lazy_safe += 1;
     }
 
+    /// The run loop's lookup over the dispatcher's entry records ([`ngfxe_xlat::exec::Lookup`]): a block in the table,
+    /// with its function and its entry there.
+    #[inline]
+    fn look(&mut self, left: Left, site: u16, ctx: &mut Ctx<'_, G>) -> Option<(usize, u32, u32)> {
+        let slots = &self.slots;
+        let h = ctx.lookup?.next(left, site, ctx.regs, ctx.frame, &mut |h| {
+            matches!(
+                h.checked_sub(1).and_then(|s| slots.get(usize::try_from(s).ok()?)),
+                Some(Slot::Ready(..))
+            )
+        })?;
+        let to = usize::try_from(h - 1).unwrap_or(usize::MAX);
+        let Some(&Slot::Ready(index, entry)) = self.slots.get(to) else {
+            unreachable!("a block the lookup found ready is in the table")
+        };
+        self.stats.lookups += 1;
+        Some((to, index, entry))
+    }
+
     /// Notes a run of block `i`'s safe code, `steps` of it in loops.
     fn stood_in(&mut self, i: usize, steps: u64) {
         let steps = steps.saturating_add(ENTRY_STEPS);
@@ -1316,7 +1335,11 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
                     }
                     let (site, point) = chain_point(r);
                     if point == 0 {
-                        return site;
+                        let Some(n) = self.look(Left::Aside, site, ctx) else {
+                            return site;
+                        };
+                        (i, index, entry) = n;
+                        continue;
                     }
                     // the first of the point's links that holds, their heads read side by side
                     let ways = self.ways();
@@ -1356,23 +1379,11 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
                         }
                         // the run loop's lookup over the dispatcher's entry records: a block in the table
                         None => {
-                            let slots = &self.slots;
-                            let Some(h) = ctx.lookup.filter(|_| set).and_then(|lk| {
-                                lk.next(site, ctx.regs, ctx.frame, &mut |h| {
-                                    matches!(
-                                        h.checked_sub(1).and_then(|s| slots.get(usize::try_from(s).ok()?)),
-                                        Some(Slot::Ready(..))
-                                    )
-                                })
-                            }) else {
+                            let left = if set { Left::Linked } else { Left::Free };
+                            let Some(n) = self.look(left, site, ctx) else {
                                 return site;
                             };
-                            let to = usize::try_from(h - 1).unwrap_or(usize::MAX);
-                            let Some(&Slot::Ready(ti, te)) = self.slots.get(to) else {
-                                unreachable!("a block the lookup found ready is in the table")
-                            };
-                            self.stats.lookups += 1;
-                            (to, ti, te)
+                            n
                         }
                     };
                     (i, index, entry) = n;

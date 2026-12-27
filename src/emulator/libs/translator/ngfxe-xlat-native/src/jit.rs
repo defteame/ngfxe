@@ -39,7 +39,7 @@ use cranelift_module::{FuncId, Linkage, Module, ModuleError, ModuleResult};
 use core::marker::PhantomData;
 
 use ngfxe_xlat::exec::abi::{Cb, chain_point};
-use ngfxe_xlat::exec::{Caps, Ctx, Executor, HeldLink, Job, Link, LinkHead, Lookup, Made, MadeBack};
+use ngfxe_xlat::exec::{Caps, Ctx, Executor, HeldLink, Job, Left, Link, LinkHead, Lookup, Made, MadeBack};
 use ngfxe_xlat::frame::Frame;
 use ngfxe_xlat::guest::{Block as _, Guest};
 use ngfxe_xlat::ir::{Func, Inst};
@@ -622,13 +622,14 @@ impl<G: Guest> Native<G> {
     #[inline]
     fn look(
         &self,
+        left: Left,
         site: u16,
         lookup: Option<&dyn Lookup<G>>,
         regs: &mut G::Regs,
         frame: &mut Frame<G::Part>,
     ) -> Option<usize> {
         let slots = &self.slots;
-        let h = lookup?.next(site, regs, frame, &mut |h| {
+        let h = lookup?.next(left, site, regs, frame, &mut |h| {
             h.checked_sub(1)
                 .and_then(|i| slots.get(usize::try_from(i).ok()?))
                 .is_some_and(|s| s.code != 0)
@@ -739,7 +740,11 @@ impl<G: Guest> Executor<G> for Native<G> {
             // a chain point: the first of its links that holds, the successor's code called next (two a point)
             let (site, point) = chain_point(r);
             if point == 0 {
-                return site;
+                match self.look(Left::Aside, site, ctx.lookup, ctx.regs, ctx.frame) {
+                    Some(to) => i = to,
+                    None => return site,
+                }
+                continue;
             }
             if usize::from(s.hint) != point
                 && let Some(t) = self.slots.get_mut(i)
@@ -768,11 +773,8 @@ impl<G: Guest> Executor<G> for Native<G> {
                 taken = Some(h.to as usize);
                 break;
             }
-            match taken.or_else(|| {
-                (set == ways)
-                    .then(|| self.look(site, ctx.lookup, ctx.regs, ctx.frame))
-                    .flatten()
-            }) {
+            let left = if set == ways { Left::Linked } else { Left::Free };
+            match taken.or_else(|| self.look(left, site, ctx.lookup, ctx.regs, ctx.frame)) {
                 Some(to) => i = to,
                 None => return site,
             }

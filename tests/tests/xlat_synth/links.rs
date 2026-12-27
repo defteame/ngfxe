@@ -405,6 +405,77 @@ fn a_memoized_miss_is_looked_up_again_only_once_a_block_is_placed_at_its_pc() {
     assert_eq!(xl.stats.misses[0], at_u[0], "found, not missed: {:?}", xl.stats.misses);
 }
 
+/// **A side exit is followed inside the run, and never to a block that is gone or was made of other code**
+/// (`DispatchOptions::look_far`): a loop of ninety `ADD #k, AC0` run by budgets that end inside its blocks' later
+/// segments, whose guards then lead to the block made at that bundle before. Between the runs a bundle is written over
+/// with another `k` (the block that holds it, a side exit's target among them, made anew at its next use) or a block is
+/// dropped. Every bundle is the interpreter's; without the option no side exit is followed inside a run.
+#[test]
+fn a_side_exit_is_followed_to_the_block_that_stands_there_now() {
+    let mut aside = [0; 2];
+    for (look_far, aside) in [false, true].into_iter().zip(&mut aside) {
+        let mut p = Vec::new();
+        for _ in 0..90 {
+            add(&mut p, 1);
+        }
+        back(&mut p);
+        let (mut a, mut b, mut ba, mut bb) = case_of(&p);
+        let mut xl = Dispatcher::new(
+            native(),
+            DispatchOptions {
+                away: false,
+                look_far,
+                ..DispatchOptions::default()
+            },
+        );
+        // the code at `at` changed, as both cores learn it
+        let changed = |a: &mut Lead3<SynthBus>, b: &mut Lead3<SynthBus>, at: usize| {
+            for c in [a, b] {
+                c.invalidate_code(ngfxe_emu_core::AddrRange {
+                    start: at as u64,
+                    end: at as u64 + 2,
+                });
+            }
+        };
+        let (code, tail) = (synth::CODE as usize, synth::CODE as usize + p.len());
+        let (mut rng, mut gone, mut anew) = (0x7825_51DEu32, 0, 0);
+        for round in 0..6_000 {
+            rng = rng.wrapping_mul(0x0019_660D).wrapping_add(0x3C6E_F35F);
+            let (what, n) = (rng >> 29, (rng >> 8) as usize % 90);
+            // three quiet rounds of four: the blocks are met again
+            if round & 3 == 0 && what < 3 {
+                let (at, k) = (code + 2 * n, 1 + (rng >> 20 & 7));
+                for ram in [&mut ba.ram, &mut bb.ram] {
+                    ram[at + 1] = (k << 4) as u8;
+                }
+                changed(&mut a, &mut b, at);
+                anew += 1;
+            } else if round & 3 == 0 && what == 3 {
+                let live: Vec<_> = (0..256).filter_map(|s| xl.cache.at_slot(s)).collect();
+                if let Some(&r) = live.get(n % live.len().max(1)) {
+                    // the links in the code go with the epoch, the entry records keep naming it
+                    xl.cache.drop_variant(r, true);
+                    changed(&mut a, &mut b, tail);
+                    gone += 1;
+                }
+            }
+            let steps = 9 + u64::from(rng >> 16 & 63);
+            lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, steps)
+                .unwrap_or_else(|e| panic!("round {round}, look_far {look_far}: {e}"));
+        }
+        assert!(
+            gone > 100 && anew > 300,
+            "{gone} blocks dropped, {anew} bundles written over"
+        );
+        *aside = xl.stats.side_looks;
+        assert!(xl.stats.side_follows > 1_000, "{:?}", xl.stats);
+    }
+    assert!(
+        aside[0] == 0 && aside[1] > 500,
+        "side exits followed inside a run: {aside:?}"
+    );
+}
+
 /// **A link into a block that reads a port is followed only before the step's end**, whichever bundle of whichever block
 /// the step ends at ([`ngfxe_xlat_testkit::steps`]): on the desktop executor, whose run follows the links, and on the
 /// safe one, whose links are the dispatcher's.

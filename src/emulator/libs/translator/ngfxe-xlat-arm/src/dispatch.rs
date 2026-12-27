@@ -25,7 +25,7 @@ use core::cell::Cell;
 
 use ngfxe_xlat::blocks::{Blocks, Ref};
 use ngfxe_xlat::build::{ExitKind, ExitSite};
-use ngfxe_xlat::exec::{AGAIN, Ctx, Executor, KeyCheck, Link, Lookup, Made, MadeBack};
+use ngfxe_xlat::exec::{AGAIN, Ctx, Executor, KeyCheck, Left, Link, Lookup, Made, MadeBack};
 use ngfxe_xlat::frame::Frame;
 use ngfxe_xlat::frame::{INSTR, NCTR, STEPS};
 use ngfxe_xlat::guest::Block as _;
@@ -417,11 +417,16 @@ struct Looker<'a, C> {
 impl<G: ArmGuest, C> Lookup<G> for Looker<'_, C> {
     fn next(
         &self,
+        left: Left,
         site: u16,
         regs: &mut G::Regs,
         frame: &mut Frame<()>,
         ready: &mut dyn FnMut(u64) -> bool,
     ) -> Option<u64> {
+        // the dispatcher sets a link where a way is free, and follows every other exit itself
+        if left != Left::Linked {
+            return None;
+        }
         let src = if frame.head.last != 0 {
             Ref::from_bits(frame.head.last)
         } else {

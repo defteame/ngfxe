@@ -138,6 +138,11 @@ pub struct DispatchOptions {
     pub relink_closed: bool,
     /// A block about to be dropped as useless is first tried with every pass counted (`close`).
     pub close_trial: bool,
+    /// The run loop's lookup (`records::Looker`) goes on wherever the dispatcher would from the entry records: after
+    /// a side exit at a known pc, to a resume point, to a block with entry checks of its own, to one that reaches the
+    /// I/O space before the step's edge, and at a chain point whose link the code can't hold; off, only at an end whose
+    /// ways are all set, to a plain block's start.
+    pub look_far: bool,
 }
 
 /// What an offer's checks made (`Dispatcher::offer`): the state's key, and whether every key at the pc is hot
@@ -199,6 +204,7 @@ impl Default for DispatchOptions {
             warm_every: 0,
             min_start: 8,
             relink_closed: true,
+            look_far: true,
             close_trial: false,
         }
     }
@@ -227,8 +233,11 @@ pub struct Stats {
     pub links_set: u64,
     /// Links made with checks of the state (the exit leaves their target's key open).
     pub dynamic: u64,
-    /// Side exits the dispatcher followed to the variant the entry record held ([`DispatchOptions::follow_sides`]).
+    /// Side exits followed to the variant the entry record held, by the dispatcher ([`DispatchOptions::follow_sides`])
+    /// or in the run ([`DispatchOptions::look_far`]).
     pub side_follows: u64,
+    /// Those followed in the run.
+    pub side_looks: u64,
     /// Lookups of an exit's successor that found nothing, and those not made again: the exit's last found nothing for
     /// the same key and pc, with nothing placed at the pc and the code epoch the same since (`miss_mark`).
     pub misses: [u64; 2],
