@@ -34,8 +34,9 @@ const TUNE_QUIET = [
   [85_600, 86_300],
   [132_400, TUNE_MS],
 ];
-/** The presses of the volume key up that bring the 6220's radio to that level: it starts 12 dB below its file. */
-const STATION_LOUDER = 4;
+/** The presses of the volume key up that bring the radio of the 6220 and the 6610i to that level: it starts 12 dB below
+ *  its file. */
+export const STATION_LOUDER = 4;
 /** The furthest the tune is heard behind the phone, ms: the longest queue offered. */
 const BEHIND_MS = 2000;
 /** How long the tap may hear nothing where the tune is loud, ms: the ring filled again to its target, and the tap's own

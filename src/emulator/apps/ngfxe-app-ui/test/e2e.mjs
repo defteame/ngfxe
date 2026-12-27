@@ -210,7 +210,7 @@ import { pngPixels } from "../../../../../tools/browser/png.mjs";
 import { fbusFrame, freePort, tcpClient } from "./links.mjs";
 import { linksReachScenes } from "./links-reach.mjs";
 import { newPhoneScenes } from "./e2e-new-phone.mjs";
-import { soundScenes } from "./sound.mjs";
+import { STATION_LOUDER, soundScenes } from "./sound.mjs";
 import { usbCableScene } from "./usb-cable.mjs";
 import { vibraScenes } from "./vibra-heard.mjs";
 import { popPort } from "./pop-port.mjs";
@@ -5183,7 +5183,7 @@ async function startedRunning(p, from) {
   return { ...soundStart(windows), sound };
 }
 
-/** Heard: most of the page's output windows over −40 dBFS. */
+/** Heard: most of the page's output windows over −40 dBFS, the station played at its file's level (`STATION_LOUDER`). */
 function audible(m) {
   return m.windows > 0 && m.loud * 2 > m.windows && m.rms_max > 0.01;
 }
@@ -5209,7 +5209,8 @@ async function test_radio_journey() {
     const startUp = await heard(p, t0);
     const run = await startedRunning(p, t0);
     const sign = await soundItem(p);
-    const road = await toStation(p, row.product, { idle: first, note: takesSettingsNote(row.product) });
+    const idle = { idle: first, note: takesSettingsNote(row.product) };
+    const road = await toStation(p, row.product, idle, false, STATION_LOUDER);
     return {
       ok:
         fetched.end.kind === "done" &&
@@ -5270,7 +5271,8 @@ async function test_radio_try() {
       30000,
       "the page saying how to hear the sound",
     ).catch(() => p.eval(said));
-    const road = await toStation(p, "RH-20", { idle: first, note: takesSettingsNote("RH-20") }, finger);
+    const idle = { idle: first, note: takesSettingsNote("RH-20") };
+    const road = await toStation(p, "RH-20", idle, finger, STATION_LOUDER);
     // let through by the first touch itself (a finger's tap carries the activation at its end)
     const after = { first: road.afterOpen, contexts: road.afterTap, run: road.touch_run, item: await soundItem(p) };
     return {
