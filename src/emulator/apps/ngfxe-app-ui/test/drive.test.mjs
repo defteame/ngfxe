@@ -22,7 +22,9 @@
 //   once in the page's words; a `once` press made once;
 // - `askImage`, `clickImage`: a registry image's download in the row before the new-phone dialog, pressed once; a
 //   refused one leaves no dialog and its button's words as they were;
-// - `clickSettled`: a press made once the target is still and at its centre, never on a toast over it.
+// - `clickSettled`: a press made once the target is still and at its centre, never on a toast over it;
+// - `makePhone`: made once the image is listed by the module that runs it, never before; its card in its slot listed a
+//   moment later waited for; none in it, or no slot listed, a failure saying so; a model without a slot asked nothing.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
@@ -37,6 +39,7 @@ import {
   clockSaid,
   keptRunning,
   lostTo,
+  makePhone,
   middleShape,
   otherShape,
   pressTaken,
@@ -799,4 +802,65 @@ test("a settled press whose target stays covered fails, saying what is at its ce
     return true;
   });
   assert.equal(p.presses.length, 0);
+});
+
+/** A flash image kept here, as `makePhone` is given it. */
+const KEPT = { key: "dies/zz-0100/r3/final.nor", model: "Demo Phone", product: "ZZ-1" };
+
+/** A fake page on `KEPT`'s model, its module loading for the first `loading` reads of its state (the image listed with
+ *  its slot not known, `slot` once it is loaded). The phone it makes is listed with `cardSlot(reads)`, `reads` counted
+ *  since it was made. `made` holds, for each phone made, whether the module was loaded. */
+function modelPage({ loading = 0, slot = true, cardSlot = () => ({ card: 32 << 20 }) } = {}) {
+  let reads = 0;
+  let since = null;
+  const made = [];
+  const loaded = () => reads > loading;
+  return {
+    made,
+    eval: async (expr) => {
+      if (expr.startsWith("window.__ngfxe.make(")) {
+        made.push(loaded());
+        since = 0;
+        return "phone:made";
+      }
+      assert.equal(expr, "window.__ngfxe ? window.__ngfxe.state() : null");
+      reads += 1;
+      if (since !== null) since += 1;
+      return {
+        route: "model",
+        flow: { product: KEPT.product, error: null },
+        dspBusy: !loaded(),
+        firmwareImages: [{ ...KEPT, card_slot: loaded() ? slot : null }],
+        phones: since === null ? [] : [{ key: "phone:made", name: "Made", card_slot: cardSlot(since) }],
+        diag: { notices: since === null ? [] : [{ at: 1, text: "Created Made", error: false }] },
+      };
+    },
+  };
+}
+
+test("a phone is made once its module has listed the image, not before: it has its memory card", async () => {
+  const p = modelPage({ loading: 4 });
+  const made = await makePhone(p, KEPT);
+  assert.deepEqual(p.made, [true]);
+  assert.deepEqual(made.card_slot, { card: 32 << 20 });
+});
+
+test("a memory card listed a moment after its phone is waited for", async () => {
+  const p = modelPage({ cardSlot: (reads) => (reads > 3 ? { card: 32 << 20 } : {}) });
+  assert.deepEqual((await makePhone(p, KEPT)).card_slot, { card: 32 << 20 });
+});
+
+test("a phone made with its memory card's slot empty, or listed with none, fails saying so and the page's notices", async () => {
+  for (const cardSlot of [() => ({}), () => null]) {
+    await assert.rejects(
+      makePhone(modelPage({ cardSlot }), KEPT),
+      /^Error: Made was made without a memory card: the Demo Phone has a slot.*\["Created Made"\]/,
+    );
+  }
+});
+
+test("a phone of a model without a memory card's slot is made with no question of a card", async () => {
+  const p = modelPage({ slot: false, cardSlot: () => null });
+  assert.equal((await makePhone(p, KEPT)).card_slot, null);
+  assert.deepEqual(p.made, [true]);
 });

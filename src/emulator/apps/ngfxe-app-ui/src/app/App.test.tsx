@@ -375,6 +375,29 @@ describe("the page", () => {
     expect(s.phone.keys_down).toBe(0);
   });
 
+  it("tells the test drivers which phones and images have a memory card's slot, and the card in it", async () => {
+    type Slots = {
+      phones: { key: string; card_slot: { card?: number } | null }[];
+      firmwareImages: { key: string; card_slot: boolean | null }[];
+    };
+    const image = "dies/ab12-0100/r3/final.nor";
+    const h = await started({ card: "none" });
+    const key = await h.store.getState().makeNew(image, false, "With a card");
+    const s = testState(h.store.getState(), h.core) as Slots;
+    expect(s.firmwareImages.find((i) => i.key === image)?.card_slot).toBe(true);
+    expect(s.phones.find((p) => p.key === key)?.card_slot?.card).toBeGreaterThan(0);
+    // an image the core has no description of: not known; a board without a slot, and its phone: none
+    const lib = h.store.getState().library;
+    if (lib === null) throw new Error("no library");
+    const unread = { ...lib, panels: lib.panels.map(([k, p]) => [k, { ...p, face: null }] as [string, typeof p]) };
+    const of = (library: typeof lib) => testState({ ...h.store.getState(), library }, h.core) as Slots;
+    expect(of(unread).firmwareImages.find((i) => i.key === image)?.card_slot).toBeNull();
+    const plain = await started();
+    const none = testState(plain.store.getState(), plain.core) as Slots;
+    expect(none.firmwareImages.find((i) => i.key === image)?.card_slot).toBe(false);
+    expect(none.phones.every((p) => p.card_slot === null)).toBe(true);
+  });
+
   it("lets the test drivers alone give the next context an output latency hint: a positive number of seconds, else none", async () => {
     const h = await started();
     installTestHooks(h.store, h.core);

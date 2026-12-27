@@ -1141,12 +1141,25 @@ async function chooseDsp(p, dsp) {
   await until(() => p.eval(`${chosen} || null`), 10000, `DSP › ${dsp.toUpperCase()} chosen`);
 }
 
+/** How long a phone just made has to be listed with its memory card, ms (put in before the page said it was made). */
+const CARD_LISTED_MS = 5000;
+
 /** A flash image kept here made into a phone, not started, for a scene whose subject is not making it
  *  (`window.__ngfxe.make`; the scenes that test making press the page's buttons: `create`): its card on its model's
- *  page. Its DSP is the page's, as the scenes were written (a new phone's own default is LLE). */
+ *  page. Its DSP is the page's, as the scenes were written (a new phone's own default is LLE). Made once the module
+ *  that runs it has listed the image, as the page's own buttons wait for it: before that the page knows of no memory
+ *  card's slot and makes the phone without a card. A phone whose model has a slot and that shows no card in it fails,
+ *  saying so. */
 export async function makePhone(p, image, name = null) {
   await toModel(p, image.product);
-  const before = (await state(p)).phones.map((ph) => ph.key);
+  const slotOf = (s) => s.firmwareImages.find((i) => i.key === image.key)?.card_slot;
+  const ready = await stateWhen(
+    p,
+    (s) => !s.dspBusy && slotOf(s) !== null,
+    120000,
+    `the ${image.model}'s flash image (${image.key}) listed by the module that runs it`,
+  );
+  const before = ready.phones.map((ph) => ph.key);
   const key = await p.eval(
     `window.__ngfxe.make(${JSON.stringify(image.key)}, ${JSON.stringify(name ?? "")}, window.__ngfxe.state().dsp)`,
   );
@@ -1160,7 +1173,23 @@ export async function makePhone(p, image, name = null) {
     "the new phone on its model's page",
   );
   current = made.name;
-  return made;
+  if (slotOf(ready) !== true) return made;
+  let seen = null;
+  const withCard = await until(
+    async () => {
+      seen = await state(p);
+      return seen?.phones.find((ph) => ph.key === key && ph.card_slot?.card) ?? null;
+    },
+    CARD_LISTED_MS,
+    "its memory card",
+  ).catch(() => null);
+  if (withCard === null) {
+    const notices = (seen?.diag?.notices ?? []).slice(-4).map((n) => n.text);
+    throw new Error(
+      `${made.name} was made without a memory card: the ${image.model} has a slot, and a new phone comes with a card in it (the page's last notices: ${JSON.stringify(notices)})`,
+    );
+  }
+  return withCard;
 }
 
 /** A phone to start: the page's first that can, else one made from its first runnable flash image (the mock core has

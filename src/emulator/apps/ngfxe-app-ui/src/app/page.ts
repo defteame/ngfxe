@@ -4,7 +4,7 @@
 // and microphones (`getUserMedia`, secure pages only), what this device can feel (`../core/haptics.ts`) and what
 // changes the list of phones outside this tab (`./libraryWatch.ts`). Also the test drivers' hooks (`window.__ngfxe`).
 
-import type { CameraPreview, Core, DspMode, VibraHeard } from "../core/types";
+import type { CameraPreview, Core, DspMode, Face, VibraHeard } from "../core/types";
 import { createPickers } from "../core/files";
 import { base64OfBytes } from "@ngfxe/core";
 import { saveDownload } from "@ngfxe/host-web/download";
@@ -241,6 +241,10 @@ function previewFigures(pv: CameraPreview): { size: string; mean: number[]; spre
   };
 }
 
+/** Whether the phone of a flash image has a memory card's slot, by the image's `face`; null where the core has none for
+ *  it (an image it cannot read, as another family's before that family's module runs). */
+const slotOfImage = (face: Face | null | undefined): boolean | null => (face ? face.card_slot === true : null);
+
 /** The page's state as the test drivers read it (JSON-able). */
 export function testState(s: AppState, core: Core): unknown {
   const p = s.phone;
@@ -343,6 +347,8 @@ export function testState(s: AppState, core: Core): unknown {
       why: whyNot(p, s),
       // where its memory came from, as its panel says (`unknown (imported from …)`: an imported phone folder)
       source: panelOf(s.library, p.key)?.rows.find(([label]) => label === "Source")?.[1] ?? null,
+      // its memory card's slot, as the core lists it: the card in it, none where it is empty (null: no slot)
+      card_slot: p.card_slot ?? null,
     })),
     firmwareImages: (s.library?.images ?? []).map((i) => ({
       key: i.key,
@@ -356,6 +362,8 @@ export function testState(s: AppState, core: Core): unknown {
       used_by: i.used_by,
       why: whyNot(i, s),
       variant: i.variant ?? null,
+      // whether its phone has a memory card's slot (null: not known, the core running another family's module)
+      card_slot: slotOfImage(panelOf(s.library, i.key)?.face),
     })),
     flow: {
       product: s.flow.product,
