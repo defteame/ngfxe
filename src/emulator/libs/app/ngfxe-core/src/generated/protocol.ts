@@ -1379,7 +1379,17 @@ folder: FolderHeld,
 /**
  * Its name.
  */
-name: string, } | { "type": "stop_delete" } | { "type": "cancel_files",
+name: string, } | { "type": "stop_delete" } | { "type": "synchronise",
+/**
+ * The person agreed to the restart the phone needs first (`PcSync`'s `needs_restart`): it gets what it lacks and
+ * switches itself off. The page switches it on, and asks again without this.
+ */
+restart?: boolean,
+/**
+ * The phone's own Sync program is to synchronise, over the network (a face whose `sync` is `sent_alone`): the phone
+ * is only made ready for the settings. `PcSync`'s `ready` says that it is, and the page then asks for them.
+ */
+air?: boolean, } | { "type": "stop_synchronise" } | { "type": "cancel_files",
 /**
  * The phone's key, or empty.
  */
@@ -2273,7 +2283,7 @@ total?: number,
 /**
  * Why there are no bytes.
  */
-error?: string, } | { "type": "files_saving" } & FilesSaving | { "type": "files_saved" } & FilesSaved | { "type": "personal" } & PersonalView | { "type": "personal_found" } & PersonalFound | { "type": "files_deleting" } & FilesDeleting | { "type": "files_deleted" } & FilesDeleted | { "type": "folder_made" } & FolderMade | { "type": "close_asked" };
+error?: string, } | { "type": "files_saving" } & FilesSaving | { "type": "files_saved" } & FilesSaved | { "type": "personal" } & PersonalView | { "type": "personal_found" } & PersonalFound | { "type": "files_deleting" } & FilesDeleting | { "type": "files_deleted" } & FilesDeleted | { "type": "folder_made" } & FolderMade | { "type": "pc_sync" } & PcSync | { "type": "close_asked" };
 
 /**
  * The phone as the window draws it.
@@ -2384,6 +2394,16 @@ sends?: SendsFiles,
  * ringtones, pictures and business cards`). Omitted where the build's are not known.
  */
 takes?: string,
+/**
+ * The way its contacts and calendar are synchronised with a computer ([`crate::protocol::Command::Synchronise`]), with
+ * what the person does on the phone first. Omitted where the build was not seen to.
+ */
+sync_way?: SendWay,
+/**
+ * Why its own Sync program is not used over the network ([`FaceAbilities::sync`] is then `no`), in whole sentences.
+ * Omitted where it is, or where it has none.
+ */
+sync_off?: string,
 /**
  * Its own files can be read from its flash (*Phone content*, *Export all content…*).
  */
@@ -2724,7 +2744,7 @@ next: Array<number>, };
  * A program of the phone's own that uses a service on the network ([`FaceAbilities::mail`],
  * [`FaceAbilities::stream`], [`FaceAbilities::sync`]).
  */
-export type FaceProgram = "no" | "typed" | "sent";
+export type FaceProgram = "no" | "typed" | "sent" | "sent_alone";
 
 /**
  * A setting of the phone's world ([`Face::sensors`]): its name, the session's sensor id, its unit and its range.
@@ -4634,6 +4654,30 @@ memory: boolean,
  * The phone's number since the core started.
  */
 phone: number, };
+
+/**
+ * How a synchronisation of the phone with the computer beside it goes, over a cable or infrared, as a page shows it. What
+ * it changed is the Sync service's to say, as after one over the air.
+ */
+export type PcSync = {
+/**
+ * Where it stands.
+ */
+stage: PcSyncStage,
+/**
+ * What it waits for, or why it failed, in whole sentences.
+ */
+why?: string,
+/**
+ * It is the phone's own Sync program that will synchronise, over the network: the computer only makes the phone ready
+ * for that. Left out where not.
+ */
+air?: boolean, };
+
+/**
+ * Where a synchronisation with the computer beside the phone stands ([`PcSync`]).
+ */
+export type PcSyncStage = "none" | "waiting" | "running" | "needs_restart" | "restarting" | "ready" | "done" | "failed";
 
 /**
  * What was read of a phone's personal data. A part that was not asked for is `None`; one that was and holds nothing is
