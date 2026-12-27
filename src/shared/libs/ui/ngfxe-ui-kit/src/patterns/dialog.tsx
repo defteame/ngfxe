@@ -23,6 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/dialog";
+import { useOpenerFocus } from "../opener-focus";
 
 interface DialogProps {
   open: boolean;
@@ -43,7 +44,7 @@ interface DialogProps {
   grows?: ComponentProps<typeof DialogContent>["grows"];
   /** No close button, no Escape, no click outside: a choice must be made. */
   blocking?: boolean;
-  /** Where the focus goes when it closes, instead of the control that opened it. */
+  /** Where the focus goes when it closes, instead of the control that opened it (`../opener-focus.ts`). */
   onCloseFocus?: () => void;
   /** The control the focus starts on as it opens, instead of its first (where it is there). */
   initialFocus?: () => HTMLElement | null;
@@ -53,6 +54,7 @@ interface DialogProps {
 
 export function Dialog(p: DialogProps) {
   const body = Children.toArray(p.children).length > 0;
+  const giveBack = useOpenerFocus(p.open);
   return (
     <DialogRoot
       open={p.open}
@@ -83,6 +85,9 @@ export function Dialog(p: DialogProps) {
           if (p.onCloseFocus) {
             e.preventDefault();
             p.onCloseFocus();
+          } else if (document.activeElement === null || document.activeElement === document.body) {
+            // no one's yet: the page may have moved it on as the window closed
+            giveBack(e);
           }
         }}
         {...(p.description === undefined ? { "aria-describedby": undefined } : {})}

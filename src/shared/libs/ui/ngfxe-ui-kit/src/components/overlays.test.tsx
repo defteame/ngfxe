@@ -5,6 +5,7 @@
 // toasts clear of it.
 
 import { act, cleanup, render, screen } from "@testing-library/react";
+import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { Dialog as PatternDialog } from "../patterns/dialog";
@@ -140,6 +141,59 @@ describe("the one frame", () => {
       </PatternDialog>,
     );
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "From" }));
+  });
+
+  it("gives the keyboard back to what opened it as it closes, or where its page says or has moved it", async () => {
+    const other = () => {
+      screen.getByText("Other").focus();
+    };
+    function Page({ says, moves }: { says?: () => void; moves?: () => void }) {
+      const [open, setOpen] = useState<boolean | null>(null);
+      useEffect(() => {
+        if (open === false) moves?.();
+      }, [open, moves]);
+      return (
+        <>
+          <button
+            onClick={() => {
+              setOpen(true);
+            }}
+          >
+            About
+          </button>
+          <button>Other</button>
+          <PatternDialog
+            open={open === true}
+            onClose={() => {
+              setOpen(false);
+            }}
+            title="Version"
+            {...(says === undefined ? {} : { onCloseFocus: says })}
+          />
+        </>
+      );
+    }
+    for (const [page, after] of [
+      [<Page key="opener" />, "About"],
+      [<Page key="says" says={other} />, "Other"],
+      [<Page key="moves" moves={other} />, "Other"],
+    ] as const) {
+      render(page);
+      const opener = screen.getByRole("button", { name: "About" });
+      act(() => {
+        opener.focus();
+        opener.click();
+      });
+      expect(slot("dialog-content")?.contains(document.activeElement)).toBe(true);
+      act(() => {
+        screen.getAllByRole("button", { name: "Close" })[0]?.click();
+      });
+      // the focus comes back a task after the window is gone
+      await act(() => new Promise((done) => setTimeout(done, 20)));
+      expect(slot("dialog-content")).toBeNull();
+      expect(document.activeElement?.textContent).toBe(after);
+      cleanup();
+    }
   });
 
   it("sets a pair of buttons side by side on a phone, halves of one row", () => {
