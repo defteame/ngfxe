@@ -886,6 +886,10 @@ impl C55xBus for Fab {
         lead3::pass_nops(self)
     }
 
+    fn pass_moves(&mut self) -> bool {
+        self.levers.dsp_moves
+    }
+
     /// The timing engine's counter alone, read by the C-DSP (`crate::dsps_apart::devices::waits`).
     fn port_steady(&mut self, port: u16) -> Option<(u16, u64)> {
         self.counter_steady(port)

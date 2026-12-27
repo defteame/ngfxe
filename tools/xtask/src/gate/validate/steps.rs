@@ -3461,6 +3461,22 @@ pub(super) static STEPS: &[Row] = &[
         }),
     )
     .of("wd2"),
+    // the ways of the fast tier's tests that run the program again for each place they are set back at, none left out
+    Row::new(
+        "two-cores-heavy",
+        "both DSPs' copies with the A-DSP on a processor core of its own, set back at every place (two_cores)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-node-tiku",
+            tests: &["two_cores"],
+            args: &["--ignored"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    )
+    .of("tiku"),
     Row::new("fuzz-smoke", "fuzz smoke (cargo-fuzz)", In::Long, Run::Check(crate::linux::fuzz::gate)),
     Row::new(
         "guard-history",

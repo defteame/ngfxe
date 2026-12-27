@@ -131,6 +131,13 @@ pub trait C55xBus: StepCrossing {
         false
     }
 
+    /// The repeated move ([`crate::movepass`]): whether this run may make a repeated copy's or fill's iterations in one
+    /// loop, each with the calls an interpreted one makes. Asked once a run, with [`C55xBus::pass_nops`], whose
+    /// conditions hold for it too; `false` (the default) interprets every iteration.
+    fn pass_moves(&mut self) -> bool {
+        false
+    }
+
     /// The poll wait ([`crate::pollwait`]): `Some((v, t))` when
     /// - a read of I/O `port` answers `v` now and at every master tick before `t` (the core's local time) by time
     ///   alone, so only an access (an event, which ends a run) could move it sooner; and

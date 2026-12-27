@@ -20,9 +20,9 @@ use ngfxe_ip_wd2::brain::{self, Row};
 use ngfxe_ip_wd2::{icv, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_tiku::levers::{
-    DSP_BATCH, DSP_CODE_OWN, DSP_PLAIN_FETCH, DSP_WAITS, DSP_XLAT, DSPS_APART, DSPS_APART_BACK, DSPS_APART_FALL_BACK,
-    DSPS_APART_FIRST_BLOCKS, DSPS_APART_RADIO, DSPS_APART_READS, DSPS_APART_RECENT, MCU_LEAD, MCU_LEAD_BACK,
-    MCU_LEAD_BARE, MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK,
+    DSP_BATCH, DSP_CODE_OWN, DSP_MOVES, DSP_PLAIN_FETCH, DSP_WAITS, DSP_XLAT, DSPS_APART, DSPS_APART_BACK,
+    DSPS_APART_FALL_BACK, DSPS_APART_FIRST_BLOCKS, DSPS_APART_RADIO, DSPS_APART_READS, DSPS_APART_RECENT, MCU_LEAD,
+    MCU_LEAD_BACK, MCU_LEAD_BARE, MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK,
     MCU_LEAD_LONE_WRITES, MCU_LEAD_MASK_CHECK, MCU_LEAD_PAIR_WRITES, MCU_LEAD_QUIET_DEVICES, MCU_LEAD_WAIT_CHECK,
     MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT, QUIET_WRITES,
 };
@@ -2518,7 +2518,9 @@ fn ways_same_at(new: &dyn Fn() -> TikuNode, ways: &[(&str, &[&str])], points: &[
         n
     };
     let mut slow = make(&[]);
-    assert!(slow.set_speed(DSP_BATCH, false) && slow.set_speed(DSP_XLAT, false) && slow.set_speed(DSP_WAITS, false));
+    for l in [DSP_BATCH, DSP_XLAT, DSP_WAITS, DSP_MOVES] {
+        assert!(slow.set_speed(l, false));
+    }
     let mut nodes: Vec<TikuNode> = ways.iter().map(|(_, l)| make(l)).collect();
     let mut said = Vec::new();
     let mut says = vec![Vec::new(); ways.len()];
@@ -3405,6 +3407,72 @@ fn the_c_dsp_s_waits_on_the_counter_end_where_the_a_dsp_loads_it() {
     }
     again(&mut a);
     counter_waits_beside(&a, true);
+}
+
+/// `n` words copied from data word `from` to `to` by a repeated `MOV *AR2+, *AR5+`, the pages MDP05 and MDP67.
+fn copying(p: &mut Vec<u8>, from: u32, to: u32, n: u32) {
+    pages(p, from >> 16, to >> 16);
+    // MOV #from, AR2; MOV #to, AR5
+    for (x, word) in [(0xA, from & 0xFFFF), (0xD, to & 0xFFFF)] {
+        ins(
+            p,
+            "01110110 KKKKKKKK KKKKKKKK DDDD10xx",
+            &[(b'K', word), (b'D', x)],
+            None,
+        );
+    }
+    ins(p, "0000110E kkkkkkkk kkkkkkkk", &[(b'k', n - 1)], None);
+    ins(p, "10000000 mmmmmmnn nnnn01xx", &[(b'm', 0x11), (b'n', 0x29)], None);
+    pages(p, 0, 0);
+}
+
+/// `MOV #from, MDP05` and `MOV #to, MDP67`: the pages of AR0 to AR4 and of AR5 to AR7.
+fn pages(p: &mut Vec<u8>, from: u32, to: u32) {
+    ins(p, "0001011E xxxxxkkk kkkk0001", &[(b'k', from)], None);
+    ins(p, "0001011E xxxxxkkk kkkk0010", &[(b'k', to)], None);
+}
+
+/// `n` words from data word `to` on filled with AR2 by a repeated `MOV AR2, *AR5+`, its page MDP67.
+fn filling(p: &mut Vec<u8>, to: u32, n: u32) {
+    pages(p, 0, to >> 16);
+    ins(
+        p,
+        "01110110 KKKKKKKK KKKKKKKK DDDD10xx",
+        &[(b'K', to & 0xFFFF), (b'D', 0xD)],
+        None,
+    );
+    ins(p, "0000110E kkkkkkkk kkkkkkkk", &[(b'k', n - 1)], None);
+    let through = ngfxe_isa_c55x::operand::ar_indirect(5, 1);
+    ins(p, "1100SSSS MMMMMMMM", &[(b'S', 0xA), (b'M', through)], None);
+    pages(p, 0, 0);
+}
+
+/// **The DSPs' repeated copies and fills made in one loop of the core** (`dsp-moves`): both DSPs copy and fill where
+/// they share memory, each from words the other counts in while it copies, at work between. With the windows' first run
+/// interpreted and in its blocks, set back where the A-DSP reaches it or in every window: every section the steps' one
+/// by one, whose every iteration is a step of its own.
+#[test]
+fn repeated_copies_and_fills_are_made_as_their_steps() {
+    let mut c = Vec::new();
+    stacks(&mut c);
+    let round = IN_RAM + c.len() as u32;
+    copying(&mut c, 0x6000, SHARED + 0x100, 90);
+    copying(&mut c, SHARED + 0x100, SHARED + 0x300, 150);
+    filling(&mut c, SHARED + 0x500, 100);
+    count(&mut c, 0x120);
+    work(&mut c, 3);
+    c.extend_from_slice(&far(round));
+    let mut a = Vec::new();
+    work(&mut a, 20);
+    count(&mut a, 0x180);
+    copying(&mut a, SHARED + 0x300, SHARED + 0x700, 130);
+    filling(&mut a, SHARED + 0x900, 70);
+    again(&mut a);
+    let nodes = ways_same_at(&|| granules_node(&c, &a), &FIRST_WAYS, &POINTS);
+    for ((who, _), n) in FIRST_WAYS.iter().zip(&nodes) {
+        let made = [0, 1].map(|k| n.dsp_agents().unwrap()[k].agent.core().move_passes().iterations);
+        assert!(made.iter().all(|&n| n > 5_000), "{who}: {made:?} iterations");
+    }
 }
 
 /// [`private_reads_beside`] an A-DSP that ends windows.

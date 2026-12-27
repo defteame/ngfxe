@@ -123,6 +123,9 @@ pub const DSP_LOOK: &str = "dsp-xlat.look";
 /// (`ngfxe_cpu_c55x::pollwait`; the bus's side is `crate::dsps_apart::devices::waits`); off, each read is made. On as
 /// built.
 pub const DSP_WAITS: &str = "dsp-waits";
+/// The DSPs' repeated copies and fills that no block runs, made in one loop of the core (`ngfxe_cpu_c55x::movepass`);
+/// off, each iteration is a step of its own. On as built.
+pub const DSP_MOVES: &str = "dsp-moves";
 /// In the browser, blocks whose stand-ins have run many steps while their code is made on another worker compiled at once
 /// (`ngfxe_xlat_wasm::exec::WasmOptions::here_after`): a finished module is taken in between the worker's turns only.
 /// `xlat-stands.mcu` and `xlat-stands.dsps` are the MCU's translator and the DSPs' alone; `.N` behind any of the three
@@ -315,6 +318,8 @@ pub struct Levers {
     pub dsp_look: bool,
     /// [`DSP_WAITS`] is on.
     pub dsp_waits: bool,
+    /// [`DSP_MOVES`] is on.
+    pub dsp_moves: bool,
     /// [`XLAT_STANDS`]'s steps.
     pub xlat_stands: Stands,
     /// [`MCU_WAIT`]'s rows that are on (`crate::mcu_wait::Row::bit`); none: off.
@@ -402,6 +407,7 @@ impl Default for Levers {
             dsp_wide_checks: true,
             dsp_look: true,
             dsp_waits: true,
+            dsp_moves: true,
             xlat_stands: Stands {
                 mcu: XLAT_STANDS_STEPS,
                 dsps: XLAT_STANDS_STEPS,
@@ -504,6 +510,10 @@ impl TikuNode {
             DSP_WIDE_CHECKS => self.set_wide_checks(on),
             #[cfg(dsp_xlat)]
             DSP_LOOK => self.set_dsp_look(on),
+            DSP_MOVES => {
+                self.fab.levers.dsp_moves = on;
+                true
+            }
             DSP_WAITS => {
                 self.fab.levers.dsp_waits = on;
                 // the C-DSP's translator leaves such a loop to the core, or not: it begins anew

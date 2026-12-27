@@ -119,6 +119,7 @@ impl Make {
         v.bool(&mut self.xlat.failing_pass);
         v.bool(&mut self.xlat.wide_checks);
         v.bool(&mut self.xlat.look);
+        v.bool(&mut self.xlat.moves);
         v.u32(&mut self.xlat.stands);
         v.u64(&mut self.how.every);
         v.bool(&mut self.how.idle);
@@ -140,6 +141,7 @@ impl Make {
                 failing_pass: false,
                 wide_checks: false,
                 look: false,
+                moves: false,
                 stands: 0,
             },
             how: How {

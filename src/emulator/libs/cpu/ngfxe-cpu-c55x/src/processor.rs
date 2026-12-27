@@ -22,6 +22,7 @@ use ngfxe_emu_state::{Visit, Visitor};
 
 use crate::bus::C55xBus;
 use crate::cpu::{Boundary, Lead3, Pending, Step};
+use crate::movepass::Moved;
 use crate::regs::{AC_MASK, PAGE_MASK, PROG_MASK, REG_NAMES};
 
 /// The NMI request line.
@@ -96,6 +97,7 @@ impl<B: C55xBus> Lead3<B> {
         let mut spin = (edge < limit.0 && self.run.bps.is_empty() && bus.quiet().is_some())
             .then(|| crate::spin::Spin::new(self.core.regs));
         let nops = bus.pass_nops();
+        let moves = nops && bus.pass_moves();
         // the step's frame on its fast path: the bus said no to yielding after the last bundle (or block) and nothing
         // since can change that (a crossing changes nothing it answers; a poll's visit asks only `port_steady`; no wait
         // passed, no loop skipped), so the next offer need not ask again
@@ -220,6 +222,19 @@ impl<B: C55xBus> Lead3<B> {
                     continue;
                 }
             }
+            // the repeated move (`crate::movepass`): a copy or a fill the translator declined
+            if moves && !bounded && self.core.regs.loop_ctx & crate::regs::loop_ctx::SINGLE != 0 {
+                match self.try_move(bus, limit.0, edge) {
+                    Moved::No => {}
+                    Moved::Bounded => bounded = true,
+                    Moved::On(e) => {
+                        edge = e;
+                        said_no = true;
+                        continue;
+                    }
+                    Moved::Exit(exit) => return exit,
+                }
+            }
             let ran = if bounded { self.bundle(bus) } else { self.step(bus) };
             match ran {
                 Step::Ran => {}
@@ -250,7 +265,7 @@ impl<B: C55xBus> Lead3<B> {
     /// may pass; `false` when it took an interrupt or changed something, the bundle at the pc running next with no
     /// boundary before it.
     #[inline(always)]
-    fn wait_boundary(&mut self, bus: &mut B) -> Result<bool, RunExit> {
+    pub(crate) fn wait_boundary(&mut self, bus: &mut B) -> Result<bool, RunExit> {
         let before = (self.core.regs, self.core.trips);
         match self.boundary(bus) {
             Boundary::Stopped => Err(RunExit::Stop),

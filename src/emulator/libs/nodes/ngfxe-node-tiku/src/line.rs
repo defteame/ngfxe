@@ -558,9 +558,10 @@ mod tests {
             failing_pass: i == 3,
             wide_checks: i == 4,
             look: i == 5,
-            stands: if i == 6 { 4_097 } else { 0 },
+            moves: i == 6,
+            stands: if i == 7 { 4_097 } else { 0 },
         };
-        for i in 0..7 {
+        for i in 0..8 {
             let mut bytes = Vec::new();
             let make = Make {
                 board: String::from("a board"),
@@ -586,6 +587,7 @@ mod tests {
                 failing_pass: false,
                 wide_checks: false,
                 look: false,
+                moves: false,
                 stands: 0,
             };
             let line = Burst {
@@ -618,6 +620,7 @@ mod tests {
                     failing_pass: false,
                     wide_checks: false,
                     look: false,
+                    moves: false,
                     stands: 0,
                 },
                 how: HOW,

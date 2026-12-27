@@ -62,6 +62,19 @@ impl<B: C55xBus> Lead3<B> {
     /// due there (rule 2).
     #[must_use]
     pub fn nop_wait(&self) -> Option<NopWait> {
+        if !self.plain_repeat() || !self.cache.peek(self.core.regs.pc).is_some_and(lone_nop) {
+            return None;
+        }
+        Some(NopWait {
+            left: self.core.regs.rptc,
+            cycles: u64::from(self.core.cfg.cost.of(CostClass::Plain)),
+        })
+    }
+
+    /// Whether the core stands before an iteration of a plain single repeat, not the last, with nothing left of the
+    /// bundle before and nothing pending (rule 1, whatever the bundle repeated).
+    #[inline]
+    pub(crate) fn plain_repeat(&self) -> bool {
         let r = &self.core.regs;
         if r.loop_ctx & (SINGLE | COND) != SINGLE
             || r.rptc == 0
@@ -73,26 +86,16 @@ impl<B: C55xBus> Lead3<B> {
             || !self.run.predecode
             || self.planted()
         {
-            return None;
+            return false;
         }
         let f = &r.flow;
-        if f.rpt_new
+        !(f.rpt_new
             || f.xcc != 0
             || f.loop_back != 0
             || f.branch_cat != 0
             || f.st3_bit
             || f.brc_seen != r.brc
-            || f.mpnmc_seen != self.mode(crate::Mode::Mpnmc)
-        {
-            return None;
-        }
-        if !self.cache.peek(r.pc).is_some_and(lone_nop) {
-            return None;
-        }
-        Some(NopWait {
-            left: r.rptc,
-            cycles: u64::from(self.core.cfg.cost.of(CostClass::Plain)),
-        })
+            || f.mpnmc_seen != self.mode(crate::Mode::Mpnmc))
     }
 
     /// A candidate whose next boundary is known to take and change nothing (rule 2): the core stands where a pass left

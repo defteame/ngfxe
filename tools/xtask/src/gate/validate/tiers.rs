@@ -1422,6 +1422,7 @@ long-hle-speech long upp
 long-hle-audio long upp
 differential-heavy long
 timer-stores-heavy long wd2
+two-cores-heavy long tiku
 fuzz-smoke long
 guard-history long
 archive archive

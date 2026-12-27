@@ -32,7 +32,7 @@ use ngfxe_ip_upp::pup;
 use ngfxe_ip_wd2::brain::{self, Row};
 use ngfxe_ip_wd2::{icv, sdma, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
-use ngfxe_node_tiku::levers::TWO_CORES;
+use ngfxe_node_tiku::levers::{DSP_MOVES, TWO_CORES};
 use ngfxe_node_tiku::line::{ITEM_WORDS, serve};
 use ngfxe_node_tiku::mail::{DSPS, HEAD, MAIL, TAIL, TOOK};
 use ngfxe_node_tiku::map::ADSP_LO;
@@ -841,6 +841,8 @@ fn same_of(w: &Work, ways: &[usize]) -> Vec<(usize, TwoCoresStats)> {
 
 fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
     let mut one = w.build();
+    // each iteration of a repeated copy a step of its own
+    assert!(one.set_speed(DSP_MOVES, false));
     let mut said = Vec::new();
     let want: Vec<_> = (w.points.iter())
         .map(|&p| {
@@ -999,6 +1001,80 @@ fn a_standstill_ends_with_the_a_dsp_at_home() {
     assert_eq!(s[0].homes[10], 0, "said again: {:?}", s[0]);
     assert_eq!(s[1].homes[10], 1, "given home: {:?}", s[1]);
 }
+
+/// `n` words copied from data word `from` to `to` by a repeated `MOV *AR2+, *AR5+`, the pages MDP05 and MDP67.
+fn copying(p: &mut Vec<u8>, from: u32, to: u32, n: u32) {
+    pages(p, from >> 16, to >> 16);
+    // MOV #from, AR2; MOV #to, AR5
+    for (x, word) in [(0xA, from & 0xFFFF), (0xD, to & 0xFFFF)] {
+        ins(
+            p,
+            "01110110 KKKKKKKK KKKKKKKK DDDD10xx",
+            &[(b'K', word), (b'D', x)],
+            None,
+        );
+    }
+    ins(p, "0000110E kkkkkkkk kkkkkkkk", &[(b'k', n - 1)], None);
+    ins(p, "10000000 mmmmmmnn nnnn01xx", &[(b'm', 0x11), (b'n', 0x29)], None);
+    pages(p, 0, 0);
+}
+
+/// `MOV #from, MDP05` and `MOV #to, MDP67`: the pages of AR0 to AR4 and of AR5 to AR7.
+fn pages(p: &mut Vec<u8>, from: u32, to: u32) {
+    ins(p, "0001011E xxxxxkkk kkkk0001", &[(b'k', from)], None);
+    ins(p, "0001011E xxxxxkkk kkkk0010", &[(b'k', to)], None);
+}
+
+/// Both DSPs copy where they share memory by a repeated instruction, each from words the other counts in while it
+/// copies: each core makes the copies in one loop, and ends where every iteration a step of its own ends. The two ways
+/// that run most of it again and again are thinned: they go back at every 23rd place, over the whole run.
+fn both_dsps_copy_what_the_other_changes(ways: &[usize]) {
+    both_dsps_copy(ways, true);
+}
+
+/// The same with no way thinned: set back at every place, and at every fifth with the second node far ahead.
+#[test]
+#[ignore = "the full size: the long tier's two-cores-heavy step (cargo xtask validate --tier long)"]
+fn both_dsps_copy_what_the_other_changes_at_every_place() {
+    both_dsps_copy(&[2, 10], false);
+}
+
+fn both_dsps_copy(ways: &[usize], thinned: bool) {
+    let program = |mine: u32, others: u32| {
+        let mut p = Vec::new();
+        stacks(&mut p);
+        copying(&mut p, SHARED + others, SHARED + mine, 100);
+        count(&mut p, SHARED + mine + 0x40);
+        work(&mut p, 2);
+        copying(&mut p, SHARED + mine, 0x3000, 40);
+        p.extend_from_slice(&far(CODE));
+        p
+    };
+    let mut w = Work::of(program(0x1000, 0x1200), program(0x1200, 0x1000));
+    // every copy made more than once by then
+    w.points = vec![2_001, 8_009];
+    let names: Vec<Vec<&str>> = (ways.iter())
+        .map(|&k| {
+            let thin = |n| match n {
+                "back.1" | "back.5" if thinned => "back.23",
+                n => n,
+            };
+            WAYS[k].iter().copied().map(thin).collect()
+        })
+        .collect();
+    let names: Vec<&[&str]> = names.iter().map(Vec::as_slice).collect();
+    for (way, s) in names.iter().zip(same_in(&w, &names)) {
+        let forced: u64 = s.backs[3..].iter().sum();
+        // set back at every nth place, n times the count is about the number of places: 9,586 where none is left out,
+        // 9,568 at every 23rd
+        if let Some(n) = way.iter().find_map(|n| n.strip_prefix("back.")) {
+            let n: u64 = n.parse().unwrap();
+            assert!(n * forced > 9_000, "{way:?}: set back {forced} times");
+        }
+    }
+}
+
+in_every_group!(both_dsps_copy_what_the_other_changes);
 
 /// A line that is full at every item: what follows a set-back comes a word at a time, and how far the second node was
 /// before it says nothing of the records after it.

@@ -21,6 +21,7 @@
 //! | [`cost`] | cycles per instruction class, a parameter table \[S\] | SPRU374G's Cycles columns |
 //! | [`icache`] | the Lead3's instruction cache, for time only: what a fetch from cacheable memory costs | US 6,658,578 §14 \[R\] |
 //! | [`spin`] | the run-ahead's wait-loop skip: a waiting loop fast-forwarded, its counts advanced exactly | `docs/architecture/machine.md#where-it-lives` |
+//! | [`movepass`] | the repeated move: a single repeat of a lone copy or fill made in one loop | run-ahead |
 //! | [`nopwait`] | the repeated-NOP wait: a single repeat of a lone `NOP` passed as time, in closed form | run-ahead |
 //! | [`pollwait`] | the poll wait: a two-bundle loop testing a port the bus holds steady, passed as time | run-ahead |
 //! | [`tripwire`] | the pipeline-visible effects a sequential ISS does not reproduce | SPRU371F |
@@ -63,6 +64,7 @@ pub mod fault;
 pub mod harness;
 pub mod icache;
 pub mod mmr;
+pub mod movepass;
 pub mod nopwait;
 pub mod pollwait;
 pub mod predecode;
@@ -90,6 +92,7 @@ pub use crate::facts::{CoreFacts, LineFall, MmapHigh, MmrPages, St2High, VectorR
 #[cfg(any(test, feature = "harness"))]
 pub use crate::harness::BareBus;
 pub use crate::icache::{ICache, ICacheModel};
+pub use crate::movepass::MovePasses;
 pub use crate::nopwait::{NopWait, NopWaits};
 pub use crate::pollwait::{PollWait, PollWaits};
 pub use crate::processor::{NMI_LINE, int_line};

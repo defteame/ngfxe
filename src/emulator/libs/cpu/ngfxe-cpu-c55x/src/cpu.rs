@@ -108,6 +108,8 @@ pub(crate) struct RunState {
     pub(crate) nop_at: Option<(u64, u64)>,
     /// The poll wait's counts ([`crate::pollwait`]).
     pub(crate) polls: crate::pollwait::PollWaits,
+    /// The repeated moves' counts ([`crate::movepass`]).
+    pub(crate) moves: crate::movepass::MovePasses,
 }
 
 impl Default for RunState {
@@ -123,6 +125,7 @@ impl Default for RunState {
             nops: crate::nopwait::NopWaits::default(),
             nop_at: None,
             polls: crate::pollwait::PollWaits::default(),
+            moves: crate::movepass::MovePasses::default(),
         }
     }
 }
@@ -439,7 +442,7 @@ impl<B: C55xBus> Lead3<B> {
 
     #[cold]
     #[inline(never)]
-    fn latch(&mut self, pc: u32, stop: Stop, insn: Option<ngfxe_isa_c55x::Insn>) -> Step {
+    pub(crate) fn latch(&mut self, pc: u32, stop: Stop, insn: Option<ngfxe_isa_c55x::Insn>) -> Step {
         self.run.stop = Some(StopReport {
             pc,
             stop,
