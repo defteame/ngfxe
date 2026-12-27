@@ -49,7 +49,7 @@ pub(crate) enum Why {
     Flash,
     /// A port of a block that is not with it.
     Port,
-    /// An access refused or stalled.
+    /// An access refused or stalled, or a bus error.
     Access,
 }
 
@@ -354,7 +354,7 @@ impl Fab {
 
     /// The core cannot take this step here.
     #[cold]
-    fn second_home(&mut self, why: Why, at: u32) {
+    pub(crate) fn second_home(&mut self, why: Why, at: u32) {
         if let Some(d) = self.dsp.as_deref_mut() {
             d.events += 1;
         }

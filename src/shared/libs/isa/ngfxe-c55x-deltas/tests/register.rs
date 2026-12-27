@@ -171,6 +171,19 @@ fn the_rows_added_since_are_there() {
             "L3-MOV-HI-TA: no {source} [{tag:?}]"
         );
     }
+    // a soft-dual packet's second member reading an MMR through its Ymem: the bus error, the packet gone on from --
+    // both documents' bus and the WD2 build's tone routine; the word given is the core's choice
+    let ymem = entry("L3-SD-YMEM-MMR").expect("L3-SD-YMEM-MMR");
+    assert_eq!(
+        (ymem.kind, ymem.standing, ymem.tag),
+        (Kind::Behaviour, Standing::Adopted, Tag::D)
+    );
+    for source in ["US6658578", "SPRU371F", "wd2-firmware"] {
+        assert!(
+            ymem.evidence.iter().any(|f| f.source == source),
+            "L3-SD-YMEM-MMR: no {source}"
+        );
+    }
     // MMR 0x05 reads 0 -- the patent's and the manual's reserved word, read through the speech encoder's null table
     // pointer; the value chosen, a write still stopping
     let m05 = entry("L3-MMR-05").expect("L3-MMR-05");

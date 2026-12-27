@@ -13,6 +13,7 @@ use ngfxe_emu_state::{Visitor, save};
 use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
 use ngfxe_ip_wd2::systimer::{self, COUNT, MODE, PERIOD, RELOAD, STATE, STRIDE};
 use ngfxe_isa_c55x::encode::encode_bits;
+use ngfxe_isa_c55x::soft_dual::encode_memory;
 use ngfxe_node_wd2::dsp_views::{FLASH_WINDOW, LARGE_RAM, MCU_WINDOW_AT, RESET_IN_RAM, SDRAM_WINDOW, SDRAM_WINDOW_AT};
 use ngfxe_node_wd2::levers;
 use ngfxe_node_wd2::{ENTRY, MMC_SLOT, NOR_SLOT, TIME_BASE, Wd2Builder, Wd2Node, Wd2Options, board_facts};
@@ -113,6 +114,16 @@ pub(crate) fn add_one(p: &mut Vec<u8>, word: u32) {
         &[(b'M', ABS23), (b'K', 1)],
         Some(word),
     );
+}
+
+/// `MOV #3, AR2`, then `MOV *AR2, T0 || MOV *AR2, T1`: the second member's `Ymem` at an MMR, a bus error the core goes
+/// on from (`ngfxe_cpu_c55x::BusError`). The packet's place.
+pub(crate) fn bus_error(p: &mut Vec<u8>) -> u32 {
+    ins(p, "0011110E kkkkDDDD", &[(b'k', 3), (b'D', 10)], None);
+    let at = CODE + p.len() as u32;
+    let load = |t| encode_bits("1010DDDD MMMMMMMM", &[(b'D', t)], false, None, &[]).unwrap();
+    p.extend_from_slice(encode_memory(&load(4), &load(5), 2 << 3, 2 << 3).unwrap().bytes());
+    at
 }
 
 /// `MOV *(#from), AR1`, then AR1 to `*(#to)`.
@@ -568,6 +579,17 @@ pub(crate) fn run(n: &mut Wd2Node, until: u64) {
     reports(n, until);
 }
 
+/// ... and the lines the machine printed meanwhile, each with the step after which it was there.
+pub(crate) fn said(n: &mut Wd2Node, until: u64) -> Vec<(u64, String)> {
+    let mut lines = Vec::new();
+    run_looking(n, until, &mut |n, _| {
+        let mut out = Vec::new();
+        n.take_diags(&mut out);
+        lines.extend(out.iter().map(|d| (n.clock().steps, d.to_string())));
+    });
+    lines
+}
+
 /// ... and the steps after which the machine had something to report.
 pub(crate) fn reports(n: &mut Wd2Node, until: u64) -> Vec<u64> {
     let mut at = Vec::new();
@@ -745,6 +767,25 @@ pub(crate) fn same<const N: usize>(make: &dyn Fn() -> Wd2Node, more: [&[&str]; N
     same_doing(make, more, points, &[])
 }
 
+/// `n` with the app's switches and those of `more` ([`same`]).
+pub(crate) fn switched(mut n: Wd2Node, more: &[&str]) -> Wd2Node {
+    let left_out = |all: &str| {
+        all == levers::DSP_XLAT
+            || more
+                .iter()
+                .any(|m| m.strip_prefix(all).is_some_and(|row| row.starts_with('.')))
+    };
+    for &name in levers::ALL.iter().filter(|all| !left_out(all)).chain(more) {
+        let set = match name {
+            LINE => n.lend_line(line(&[])),
+            BLOCKS => n.use_dsp_executor(Safe::new(), 1),
+            _ => n.set_speed(name, true),
+        };
+        assert!(set, "{name}");
+    }
+    n
+}
+
 /// What the host does to a node, and at which step.
 pub(crate) type Deed<'a> = (u64, &'a dyn Fn(&mut Wd2Node));
 
@@ -765,24 +806,7 @@ pub(crate) fn same_doing<const N: usize>(
         run(n, until);
     };
     let mut slow = make();
-    let mut fast = more.map(|more| {
-        let mut n = make();
-        let left_out = |all: &str| {
-            all == levers::DSP_XLAT
-                || more
-                    .iter()
-                    .any(|m| m.strip_prefix(all).is_some_and(|row| row.starts_with('.')))
-        };
-        for &name in levers::ALL.iter().filter(|all| !left_out(all)).chain(more) {
-            let set = match name {
-                LINE => n.lend_line(line(&[])),
-                BLOCKS => n.use_dsp_executor(Safe::new(), 1),
-                _ => n.set_speed(name, true),
-            };
-            assert!(set, "{name}");
-        }
-        n
-    });
+    let mut fast = more.map(|more| switched(make(), more));
     for &p in points {
         run(&mut slow, p);
         let want = state(&mut slow);

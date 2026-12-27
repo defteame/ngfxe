@@ -119,6 +119,7 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
         assert!(P, "a pair runs in a pair's context");
         self.in_pair = true;
         self.xmem_mmr = false;
+        self.ymem_mmr = None;
         let s = &mut *self.core.scratch;
         s.writes = [MemberWrites::default(); 2];
         s.nstaged = 0;
@@ -128,28 +129,31 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
         s.nover = 0;
     }
 
-    /// A soft-dual member's dual operand reached an MMR, a word's (`word`) or a long word's. Which buses a Lead3
+    /// A soft-dual member's dual operand reached MMR `mmr`, a word's (`word`) or a long word's. Which buses a Lead3
     /// soft-dual's operands take is open, but both readings give the first member's Xmem read the D bus: US 6,658,578
     /// (Table 47) for a soft-dual's, SPRU371F (Table 6-20) for revision 2's dual instructions, where the D bus reaches
     /// the MMRs; the A-DSP's video player reads AC2L so (the delta register's `L3-SD-XMEM-MMR`) \[D\]. So the first's
-    /// word access goes through and is noted, and a write through it stops ([`Exec::write16`]); a long word (which
-    /// takes both read buses, the C bus among them) and the second's Ymem stop (`L3-SD-UNDECIDED` (8)) \[U\].
+    /// word access goes through and is noted, and a write through it stops ([`Exec::write16`]).
+    ///
+    /// The second member's Ymem is read on the C bus by both readings, which reaches no MMR: its word read raises the
+    /// bus error and goes on ([`Exec::ymem_bus_error`]), as the core of US 6,658,578 (section 6) and SPRU371F's Table
+    /// 6-20 have it and as the firmware meets it (`L3-SD-YMEM-MMR`) \[D\]; a write through it stops, as the Xmem's
+    /// does. A long word (which takes both read buses) stops (`L3-SD-UNDECIDED` (8)) \[U\].
     ///
     /// # Errors
     /// [`Stop::Invalid`] for the accesses the evidence leaves open.
-    pub(crate) fn soft_dual_mmr(&mut self, word: bool) -> Result<(), Stop> {
-        if self.member != 0 {
-            return Err(Stop::Invalid(
-                "an MMR reached through a soft-dual packet's Ymem: the bus it takes is open (L3-SD-UNDECIDED) [U]",
-            ));
-        }
+    pub(crate) fn soft_dual_mmr(&mut self, mmr: u8, word: bool) -> Result<(), Stop> {
         if !word {
             return Err(Stop::Invalid(
-                "an MMR's long word reached through a soft-dual packet's Xmem: a long read takes the C bus too, and \
-                 the buses a long write takes are open (L3-SD-UNDECIDED) [U]",
+                "an MMR's long word reached through a soft-dual packet's Xmem or Ymem: a long read takes both read \
+                 buses, and the buses a long write takes are open (L3-SD-UNDECIDED) [U]",
             ));
         }
-        self.xmem_mmr = true;
+        if self.member == 0 {
+            self.xmem_mmr = true;
+        } else {
+            self.ymem_mmr = Some(mmr);
+        }
         Ok(())
     }
 
@@ -689,5 +693,9 @@ where
     if pa.cross(&pb) {
         x.trip(Trip::PairSameDestination);
     }
-    x.end_pair().map_err(|s| (b.pc, s))
+    x.end_pair().map_err(|s| (b.pc, s))?;
+    if soft && let Some(mmr) = x.ymem_mmr {
+        x.tell_bus_error(a.pc, mmr).map_err(|s| (a.pc, s))?;
+    }
+    Ok(())
 }

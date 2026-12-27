@@ -32,6 +32,7 @@ use ngfxe_ip_upp::pup;
 use ngfxe_ip_wd2::brain::{self, Row};
 use ngfxe_ip_wd2::{icv, sdma, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
+use ngfxe_isa_c55x::soft_dual::encode_memory;
 use ngfxe_node_tiku::levers::{DSP_MOVES, TWO_CORES};
 use ngfxe_node_tiku::line::{ITEM_WORDS, serve};
 use ngfxe_node_tiku::mail::{DSPS, HEAD, MAIL, TAIL, TOOK};
@@ -139,6 +140,14 @@ fn port16(p: &mut Vec<u8>, port: u32, v: u32) {
 fn read_port(p: &mut Vec<u8>, port: u32, word: u32) {
     ins(p, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', PORT16)], Some(port));
     ins(p, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', ABS23)], Some(word));
+}
+
+/// `MOV #3, AR2`, then `MOV *AR2, T0 || MOV *AR2, T1`: the second member's `Ymem` at an MMR, a bus error the core goes
+/// on from (`ngfxe_cpu_c55x::BusError`).
+fn bus_error(p: &mut Vec<u8>) {
+    ins(p, "0011110E kkkkDDDD", &[(b'k', 3), (b'D', 10)], None);
+    let load = |t| encode_bits("1010DDDD MMMMMMMM", &[(b'D', t)], false, None, &[]).unwrap();
+    p.extend_from_slice(encode_memory(&load(4), &load(5), 2 << 3, 2 << 3).unwrap().bytes());
 }
 
 /// `n` `NOP`s.
@@ -886,6 +895,34 @@ fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
     };
     ways.iter().map(|w| of(w)).collect()
 }
+
+/// Each bus error either core goes on from is a line of the machine's, once and in its step: the A-DSP, out, comes home
+/// before the step, which the machine takes.
+fn bus_errors_are_said_in_their_step(ways: &[usize]) {
+    let turn = |n: u32| {
+        let mut p = Vec::new();
+        work(&mut p, n);
+        bus_error(&mut p);
+        count(&mut p, 0x3000);
+        p.extend_from_slice(&far(CODE));
+        p
+    };
+    let w = Work::of(turn(25), turn(40));
+    let mut one = w.build();
+    let mut lines = Vec::new();
+    w.run(&mut one, POINTS[3], &mut lines);
+    let of = |who: &str| {
+        lines
+            .iter()
+            .filter(|l| l.contains(&format!("{who} bus error at ")))
+            .count()
+    };
+    assert!(of("cdsp") > 20 && of("adsp") > 20, "{lines:?}");
+    for (k, s) in same_of(&w, ways) {
+        assert!(s.homes[4] > 0, "{:?}: {s:?}", WAYS[k]);
+    }
+}
+in_every_group!(bus_errors_are_said_in_their_step);
 
 /// A host that lends lines and no thread: it is asked where the A-DSP may go out, again where it had none to lend yet,
 /// and not once there is one.

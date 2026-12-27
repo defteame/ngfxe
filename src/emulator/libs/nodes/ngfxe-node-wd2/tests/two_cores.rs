@@ -169,6 +169,7 @@ in_every_group! {
     its_mail_is_waited_for
     its_mail_is_found_in_the_ring
     a_time_it_sets_is_met
+    its_bus_errors_are_said_in_their_step
     its_ports_wait_as_the_bridge_is_set
     its_serial_port_goes_along
 }
@@ -272,6 +273,43 @@ fn both_find(ways: &[&[&str]], code: &[u32], both: bool) {
             let met = s.backs[10] > 0;
             assert!(met == both || both && !sure, "the register both have: {s:?}");
         });
+    }
+}
+
+/// Each bus error its core goes on from is a line of the machine's, once and after its step: where the DSP was out, it
+/// came home before the step, which the machine takes.
+fn its_bus_errors_are_said_in_their_step(ways: &[&[&str]]) {
+    const UNTIL: u64 = 60_009;
+    let mut p = Vec::new();
+    work(&mut p, 90);
+    let at = bus_error(&mut p);
+    turn(&mut p);
+    p.extend_from_slice(&far(CODE));
+    let make = || stacked(build(&mcu_meets(4_001, 30, Meets::Taken, false), &p), CODE);
+    let errors = |n: &mut Wd2Node| -> Vec<(u64, String)> {
+        let lines = said(n, UNTIL);
+        lines.into_iter().filter(|(_, l)| l.contains("bus error")).collect()
+    };
+    let mut slow = make();
+    let want = errors(&mut slow);
+    let turns = usize::from(own(&slow, 0x3000));
+    assert!(
+        turns > 40 && (turns..=turns + 1).contains(&want.len()),
+        "{turns}: {want:?}"
+    );
+    let place = format!("lead3     dsp bus error at {at:06X}h after ");
+    assert!(
+        want.iter().all(|(_, l)| l.starts_with(&place) && l.contains("MMR 03h")),
+        "{want:?}"
+    );
+    assert_eq!(slow.fab().dsp.as_deref().unwrap().bus_errors, [(at, want.len() as u64)]);
+    let end = state(&mut slow);
+    for &way in ways {
+        let mut n = switched(make(), way);
+        assert_eq!(errors(&mut n), want, "{way:?}");
+        assert!(state(&mut n) == end, "{way:?}");
+        let s = n.two_cores_stats();
+        assert!(s.outs > 0 && s.homes[4] > 0 && s.late == 0, "{way:?}: {s:?}");
     }
 }
 

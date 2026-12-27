@@ -66,7 +66,7 @@ pub(crate) enum Why {
     Sdram,
     /// Its transfer block started, where its moves are the machine's node's ([`How::transfers`], [`How::moves_in`]).
     Transfer,
-    /// An access refused, stalled or past the shared RAM's reach.
+    /// An access refused, stalled or past the shared RAM's reach, or a bus error.
     Access,
     /// The core stopped.
     Stop,

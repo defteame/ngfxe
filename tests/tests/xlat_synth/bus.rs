@@ -81,6 +81,7 @@ impl SynthBus {
             cache: None,
             word_wait: 0,
             copr: None,
+            bus_errors: Vec::new(),
         }
     }
 
@@ -135,6 +136,11 @@ impl C55xBus for SynthBus {
 
     fn io_write(&mut self, port: u16, value: u16, at: Origin) -> Result<(), BusFault> {
         self.mem.io_write(port, value, at.pc);
+        Ok(())
+    }
+
+    fn bus_error(&mut self, e: &ngfxe_cpu_c55x::BusError) -> Result<(), BusFault> {
+        self.bus_errors.push(*e);
         Ok(())
     }
 

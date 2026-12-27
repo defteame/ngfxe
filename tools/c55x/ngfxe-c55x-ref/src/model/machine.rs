@@ -40,8 +40,8 @@
 //!   `L3-DUAL-ONE-MOD` applies across them; with a MAR second the `mar()` row runs whole there on the registers before
 //!   the packet and the first's execute stage reads what it wrote (`L3-SD-MAR`) -- then both execute stages; one write
 //!   a phase, the memory writes held to the packet's end, every stop at the packet's address. An MMR reached through a
-//!   memory second's packet's operand stops (`L3-SD-UNDECIDED` (8)) but for the first member's word read
-//!   (`L3-SD-XMEM-MMR`).
+//!   memory second's packet's operand stops (`L3-SD-UNDECIDED` (8)) but for the first member's word read, which
+//!   reaches it (`L3-SD-XMEM-MMR`), and the second's, a bus error the packet goes on from (`L3-SD-YMEM-MMR`).
 //! - **Single repeats** (pp. 5-357..5-369): RPTC is decremented in the decode phase of each iteration while it is
 //!   not 0; the iteration that finds it 0 is the last. The conditional repeat tests its condition before each
 //!   iteration; a false condition leaves in RPTC(7-0) the iterations not performed and in CSR the table's value
@@ -75,7 +75,7 @@ mod rules;
 mod stages;
 mod writes;
 
-use rules::{decode_stop, field, member, qualifier, soft_mmr, soft_mmr_written, vec_of, writes_sp};
+use rules::{BERRINTF, decode_stop, field, member, qualifier, soft_mmr, soft_mmr_done, vec_of, writes_sp};
 use writes::{apply, conflicts, side_effects, stack_loads};
 
 use alloc::vec::Vec;
@@ -498,7 +498,7 @@ impl Reference {
             if !m.x {
                 continue;
             }
-            soft_mmr(&self.cfg, i == 0, m, &ops[i], pc)?;
+            soft_mmr(&self.cfg, i == 0, m, &mut ops[i], pc)?;
             let mut c = Ctx {
                 cfg: &self.cfg,
                 st: &mid,
@@ -512,7 +512,7 @@ impl Reference {
             };
             sem::run(&mut c)?;
             port_direction(&ops[i], &logs[i], pc)?;
-            soft_mmr_written(&self.cfg, m, &ops[i], &logs[i], pc)?;
+            soft_mmr_done(&self.cfg, m, &ops[i], &mut logs[i], pc)?;
         }
         conflicts(self.cfg.model, &logs, Phase::X, pc)?;
         conflicts(self.cfg.model, &logs, Phase::W, pc)?;

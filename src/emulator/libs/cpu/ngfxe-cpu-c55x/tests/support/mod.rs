@@ -113,6 +113,9 @@ impl<B: C55xBus> C55xBus for Recorder<B> {
     fn io_write(&mut self, port: u16, value: u16, at: Origin) -> Result<(), BusFault> {
         self.inner.io_write(port, value, at)
     }
+    fn bus_error(&mut self, e: &ngfxe_cpu_c55x::BusError) -> Result<(), BusFault> {
+        self.inner.bus_error(e)
+    }
     fn irq_inputs(&mut self) -> Option<IrqInputs> {
         self.inner.irq_inputs()
     }

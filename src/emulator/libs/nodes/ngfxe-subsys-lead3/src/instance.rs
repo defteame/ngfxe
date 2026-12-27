@@ -328,6 +328,9 @@ pub struct Lead3Instance {
     pub n_flash_fetch_busy: u64,
     /// Data reads of the die while it answered anything but its array: refused as faults.
     pub n_flash_read_busy: u64,
+    /// The bus errors the core raised and went on from (`ngfxe_cpu_c55x::BusError`), by place: the packet's address and
+    /// how many. Not state.
+    pub bus_errors: Vec<(u32, u64)>,
     /// The code the node owes the DSP's core.
     pub dsp_code: CodeWrites,
     /// The code the node owes the ARM (handed over after every step).
@@ -350,7 +353,7 @@ pub struct Lead3Instance {
     /// API RAM accesses the rings' gate stalled, each attempt of an undone bundle counted.
     pub n_stalled: u64,
     /// Events the DSP's bus met (`docs/architecture/machine.md#the-rule`): I/O accesses, shared-store writes, foreign
-    /// bank accesses, faults and stalls. Not state.
+    /// bank accesses, faults, the core's bus errors and stalls. Not state.
     pub events: u64,
     /// The run-ahead run in progress, while the bus crosses the machine's steps for the core. Not state: set and
     /// cleared within one item 16b.

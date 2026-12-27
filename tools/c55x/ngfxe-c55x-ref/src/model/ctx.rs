@@ -98,8 +98,11 @@ pub struct Log {
     pub st1_alias: bool,
     /// The instruction read a word of I/O space through its port qualifier ([`port_direction`] judges it).
     pub io_read: core::cell::Cell<bool>,
-    /// The instruction wrote an MMR through a memory operand (a soft-dual's Xmem's write: `L3-SD-UNDECIDED` (8)).
+    /// The instruction wrote an MMR through a memory operand (a soft-dual's Xmem's or Ymem's write: `L3-SD-UNDECIDED`
+    /// (8)).
     pub mmr_write: bool,
+    /// The instruction read an MMR through an operand whose bus reaches none ([`Ops::bus_error`]).
+    pub bus_error: core::cell::Cell<bool>,
 }
 
 /// The port qualifiers' directions, judged per instruction once it ran: `readport()` may qualify "any instruction
@@ -144,6 +147,9 @@ pub struct Ops {
     pub c: Option<Resolved>,
     /// The qualifiers.
     pub qual: Qual,
+    /// The addressing-byte operand is a soft-dual's Ymem at an MMR: a word read of it is a bus error
+    /// (`L3-SD-YMEM-MMR`).
+    pub bus_error: bool,
 }
 
 /// The context of one instruction in one stage.
@@ -366,6 +372,12 @@ impl Ctx<'_> {
     pub fn rd(&self, t: Target) -> R<u16> {
         match t {
             Target::Data(a) => match self.mmr_of(a) {
+                Some(_) if self.ops.bus_error && self.ops.smem.is_some_and(|s| s.target == t) => {
+                    // the C bus reaches no MMR (SPRU371F Table 6-20): the bus error, and no value the documents
+                    // assure; 0, as the core gives [S]
+                    self.log.bus_error.set(true);
+                    Ok(0)
+                }
                 Some(off) => {
                     self.rptc_in_repeat(off, false)?;
                     mmr::read(self.st, self.cfg.model, off).ok_or(Stop::UnknownMmr { pc: self.pc, addr: a })

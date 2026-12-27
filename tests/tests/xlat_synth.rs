@@ -111,6 +111,8 @@ struct SynthBus {
     word_wait: u32,
     /// The coprocessor beside the core (TI's hardware extensions, `copr()`), when it has one.
     copr: Option<copr::Coproc>,
+    /// The bus errors the core went on from, since last taken.
+    bus_errors: Vec<ngfxe_cpu_c55x::BusError>,
 }
 
 /// The master ticks a cache fill of `bytes` at `addr` keeps the core waiting: varies with the address and is not

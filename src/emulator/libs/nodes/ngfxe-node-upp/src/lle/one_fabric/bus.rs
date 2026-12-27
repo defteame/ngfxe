@@ -27,7 +27,7 @@
 //! `tests/lle/bus_copy.rs` holds the two equal.
 
 use ngfxe_cpu_c55x::regs::PROG_MASK;
-use ngfxe_cpu_c55x::{BusFault, C55xBus, Quiet, VectorReturn};
+use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, Quiet, VectorReturn};
 use ngfxe_emu_bus::{
     Bus, BusFault as PartFault, BusFaultKind, BusObserver, DevId, DeviceSet, Region, Stores, kind, words,
 };
@@ -656,6 +656,14 @@ impl C55xBus for Fab {
     fn may_stall(&mut self) -> bool {
         let sssr = self.d.ctsi.system_select();
         self.dsp.as_deref().is_some_and(|d| d.rings_stall(sssr))
+    }
+
+    /// A line of the machine's.
+    fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
+        if let Some(d) = self.dsp.as_deref_mut() {
+            d.bus_error(&mut self.cx.fx, "dsp", e);
+        }
+        Ok(())
     }
 }
 

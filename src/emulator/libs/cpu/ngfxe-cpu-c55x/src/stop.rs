@@ -6,6 +6,8 @@
 //!
 //! A stop inside an instruction leaves what the instruction did before the failing access (a pointer post-modified, a
 //! register written); nothing continues from that state.
+//!
+//! A bus error the core raises and goes on from, as the chip does, is no stop but is told all the same ([`BusError`]).
 
 use core::fmt;
 
@@ -127,6 +129,30 @@ impl fmt::Display for Stop {
             Stop::Invalid(what) => write!(f, "invalid operands: {what}"),
             Stop::Copr(what) => write!(f, "copr(): {what}"),
         }
+    }
+}
+
+/// A bus error the core raised and went on from: a word read of an MMR through a soft-dual packet's `Ymem`, whose bus
+/// reaches none (the delta register's `L3-SD-YMEM-MMR`). The core tells its bus of each
+/// ([`crate::C55xBus::bus_error`]), whose node writes it to the log.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BusError {
+    /// The packet's address.
+    pub pc: u32,
+    /// The MMR.
+    pub mmr: u8,
+    /// Instructions retired before it.
+    pub instret: u64,
+}
+
+impl fmt::Display for BusError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "bus error at {:06X}h after {} instructions: read of MMR {:02X}h through a soft-dual packet's Ymem, which \
+             reaches no MMR; the read gives 0 (L3-SD-YMEM-MMR)",
+            self.pc, self.instret, self.mmr
+        )
     }
 }
 

@@ -223,7 +223,12 @@ where
         x.restore(&before);
         crate::exec::run_pair(x, &bundle.a, b, (true, true), true, |x, o, _| crate::cpu::op(x, o))
             .map_err(|(_, s)| s)?;
+        // the packet's accesses were made, so a bus error one of them raised stands, as any iteration's does [S]
+        let bus_error = x.ymem_mmr.is_some();
         x.restore(&ad);
+        if bus_error {
+            x.raise_bus_error();
+        }
         return Ok(());
     }
     xcc::address_only(x, &bundle.a)?;

@@ -4,8 +4,9 @@
 //! register through an AR that does not move (an accumulator's or a T register's word, `L3-SD-XMEM-MMR`), in straight
 //! runs and local block repeats, run in lockstep against the interpreter. A block that holds such a packet takes the
 //! pointer at its entry value (checked there) and maps the read to its register, so the packets run in the blocks; on
-//! the old guarded path every one of them left its block. The accesses the interpreter stops at (the second member's
-//! `Ymem` at an MMR, a write through the first's `Xmem`) stop alike.
+//! the old guarded path every one of them left its block. A word read through the second member's `Ymem` is a bus error
+//! the packet goes on from (`L3-SD-YMEM-MMR`): such a packet leaves its block, and both sides raise it alike, its
+//! interrupt taken or masked. The accesses the interpreter stops at (a write through either operand) stop alike.
 
 use super::*;
 
@@ -27,19 +28,26 @@ const B_L16: &str = "0000011E LLLLLLLL LLLLLLLL";
 const BRC0_K12: &str = "0001011E kkkkkkkk kkkk1001";
 /// `RPTBLOCAL pmad` (the offset of the body's last bundle from its start).
 const RPTBLOCAL: &str = "0100101E 1lllllll";
+/// `RETI`.
+const RETI: &str = "0100100E xxxxx101";
+/// The bus error's vector and its bit in IER1 and IFR1.
+const BERR: (u32, u16) = (24, 1 << 8);
 
 /// The MMRs read through AR0: T0-T3, AC2's and AC3's low and high words.
 const READ: [u32; 8] = [0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x28, 0x29];
-/// Those AR1 points at for the accesses the interpreter stops at: T2, T3, AC3's low and high words, AR5.
+/// Those AR1 points at, for the bus errors and the accesses the interpreter stops at: T2, T3, AC3's low and high words,
+/// AR5.
 const OTHER: [u32; 5] = [0x22, 0x23, 0x28, 0x29, 0x15];
 /// The RAM the other members move through (AR2, AR3), past the program and its stack.
 const DATA: [u32; 2] = [0x9000, 0xA400];
 
 /// A packet's access to an MMR.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Kind {
     /// The first member's `Xmem` read: the block's.
     XmemRead,
+    /// The second member's `Ymem` read: a bus error.
+    YmemRead,
     /// The second member's `Ymem` write: the interpreter stops.
     YmemWrite,
     /// The first member's `Xmem` write: the interpreter stops.
@@ -72,6 +80,7 @@ impl Prog {
         let (x0, x1) = (dual_indirect(0, 0) as u8, dual_indirect(1, 0) as u8);
         let p = match kind {
             Kind::XmemRead => soft_dual::encode_memory(&load, &store, x0, ram),
+            Kind::YmemRead => soft_dual::encode_memory(&store, &load, ram, x1),
             Kind::YmemWrite => soft_dual::encode_memory(&load, &store, ram, x1),
             Kind::XmemWrite => soft_dual::encode_memory(&store, &load, x1, ram),
         };
@@ -86,8 +95,12 @@ fn bit(rng: &mut Rng) -> u32 {
 
 /// A main program: AR0 at an MMR to read, AR1 at another, AR2 and AR3 in the RAM; then straight runs of packets that
 /// read through AR0 and local block repeats over one to three of them, among plain instructions, and with `last` one
-/// packet of that kind; then a branch back to the start.
+/// packet of that kind (a bus error's in one of four of the others' places too); then a branch back to the start.
 fn mmr_main(rng: &mut Rng, last: Option<Kind>) -> (Vec<u8>, u32) {
+    let kind = |rng: &mut Rng| match last {
+        Some(Kind::YmemRead) if rng.chance(1, 4) => Kind::YmemRead,
+        _ => Kind::XmemRead,
+    };
     let mut p = Prog::default();
     p.ins(
         MOV_K16,
@@ -104,16 +117,19 @@ fn mmr_main(rng: &mut Rng, last: Option<Kind>) -> (Vec<u8>, u32) {
         match rng.below(4) {
             0 => {
                 for _ in 0..1 + rng.below(3) {
-                    p.packet(rng, Kind::XmemRead);
+                    let k = kind(rng);
+                    p.packet(rng, k);
                 }
             }
             1 | 2 => {
                 let mut body = Prog::default();
                 for _ in 0..rng.below(3) {
-                    body.packet(rng, Kind::XmemRead);
+                    let k = kind(rng);
+                    body.packet(rng, k);
                 }
                 let l = body.bytes.len() as u32;
-                body.packet(rng, Kind::XmemRead);
+                let k = kind(rng);
+                body.packet(rng, k);
                 p.ins(BRC0_K12, &[(b'k', 4 + rng.below(28) as u32)]);
                 p.ins(RPTBLOCAL, &[(b'l', l)]);
                 p.bytes.extend_from_slice(&body.bytes);
@@ -140,6 +156,9 @@ struct MmrTally {
     translated: u64,
     stopped: u64,
     packets: u64,
+    /// The bus errors raised, and their interrupts taken.
+    bus_errors: u64,
+    taken: u64,
     stops: std::collections::BTreeMap<String, u64>,
     mismatches: Vec<String>,
 }
@@ -161,7 +180,8 @@ fn mmr_translator<E: Executor<C55x>>(k: u32, exec: E) -> Dispatcher<E> {
     Dispatcher::of(exec, o)
 }
 
-/// Case `k` of `seed` over `exec`, `steps` bundles in lockstep; `last` a packet the interpreter stops at.
+/// Case `k` of `seed` over `exec`, `steps` bundles in lockstep; `last` a packet whose access is a bus error, its
+/// interrupt let through in one case of two, or one the interpreter stops at.
 fn mmr_case<E: Executor<C55x>>(seed: u64, k: u32, steps: u32, last: Option<Kind>, exec: E, t: &mut MmrTally) {
     let cfg = RefConfig::new(RefModel::Lead3Mdp);
     let cs = case_seed(seed, &[0x3A3B, u64::from(k)]);
@@ -176,6 +196,13 @@ fn mmr_case<E: Executor<C55x>>(seed: u64, k: u32, steps: u32, last: Option<Kind>
     st.dph = 0;
     let mut mem = synth::memory(&mut rng, cfg.model, &st);
     mem.put_prog(synth::CODE, &main);
+    if last == Some(Kind::YmemRead) {
+        let [_, a, b, c] = synth::ISR.to_be_bytes();
+        let at = (u32::from(synth::VEC_PTR) << 8) + BERR.0 * 8;
+        mem.put_prog(at, &[0x00, a, b, c, synth::NOP, synth::NOP, synth::NOP, synth::NOP]);
+        let reti = encode_bits(RETI, &[], false, None, &[]).unwrap();
+        mem.put_prog(synth::ISR, &[reti.bytes(), &[synth::NOP; 8]].concat());
+    }
     let ccfg = ngfxe_c55x_kit::core_config(&cfg);
     let mut regs = ngfxe_c55x_kit::regs_of(&st, RefModel::Lead3Mdp);
     regs.mdp05 = 0;
@@ -183,6 +210,12 @@ fn mmr_case<E: Executor<C55x>>(seed: u64, k: u32, steps: u32, last: Option<Kind>
     regs.dph = 0;
     // every pointer linear
     regs.st[2] &= !0x1FF;
+    if last == Some(Kind::YmemRead) {
+        // the interrupt let through, or masked by INTM or by IER1
+        let lead3 = ngfxe_cpu_c55x::StatusLayout::Lead3;
+        ngfxe_cpu_c55x::status::set(lead3, &mut regs, ngfxe_cpu_c55x::Mode::Intm, k % 4 == 1);
+        regs.ier = [0, if k % 4 == 3 { 0 } else { BERR.1 }];
+    }
     let mut a: Box<Lead3<SynthBus>> = Box::new(Lead3::new(ccfg));
     let mut b: Box<Lead3<SynthBus>> = Box::new(Lead3::new(ccfg));
     for core in [&mut a, &mut b] {
@@ -206,6 +239,7 @@ fn mmr_case<E: Executor<C55x>>(seed: u64, k: u32, steps: u32, last: Option<Kind>
             ran as u32
         } else {
             let (sa, sb) = (a.step(&mut ba), b.step(&mut bb));
+            t.taken += u64::from(b.last().entry.is_some_and(|e| u32::from(e.0) == BERR.0));
             if sa != sb {
                 t.mismatches
                     .push(format!("case {k} seed {cs:#x} step {i}: outcomes {sa:?} / {sb:?}"));
@@ -229,7 +263,10 @@ fn mmr_case<E: Executor<C55x>>(seed: u64, k: u32, steps: u32, last: Option<Kind>
             }
             1
         };
-        if a.regs() != b.regs()
+        let [ea, eb] = [&mut ba, &mut bb].map(|x| core::mem::take(&mut x.bus_errors));
+        t.bus_errors += eb.len() as u64;
+        if ea != eb
+            || a.regs() != b.regs()
             || a.instret() != b.instret()
             || a.cycles() != b.cycles()
             || a.local() != b.local()
@@ -238,8 +275,8 @@ fn mmr_case<E: Executor<C55x>>(seed: u64, k: u32, steps: u32, last: Option<Kind>
             || (ba.reads, ba.writes) != (bb.reads, bb.writes)
         {
             t.mismatches.push(format!(
-                "case {k} seed {cs:#x} step {i} ({}): {:?}; instret {}/{} cycles {}/{}; memory the same {}; data \
-                 reads {}/{} writes {}/{}",
+                "case {k} seed {cs:#x} step {i} ({}): {:?}; bus errors {eb:?}/{ea:?}; instret {}/{} cycles {}/{}; \
+                 memory the same {}; data reads {}/{} writes {}/{}",
                 if ran > 0 { "after a block" } else { "after a step" },
                 ngfxe_xlat_testkit::replay::regs_diff(b.regs(), a.regs()),
                 b.instret(),
@@ -262,11 +299,13 @@ fn mmr_case<E: Executor<C55x>>(seed: u64, k: u32, steps: u32, last: Option<Kind>
 /// What a run did, as a line.
 fn said(what: &str, t: &MmrTally) -> String {
     format!(
-        "xlat_synth mmr {what}: {} cases ({} stopped), {} packets reaching an MMR, {} steps, {} run translated; stops \
-         {:?}; {} mismatches",
+        "xlat_synth mmr {what}: {} cases ({} stopped), {} packets reaching an MMR, {} bus errors ({} interrupts), {} \
+         steps, {} run translated; stops {:?}; {} mismatches",
         t.cases,
         t.stopped,
         t.packets,
+        t.bus_errors,
+        t.taken,
         t.steps,
         t.translated,
         t.stops,
@@ -319,8 +358,40 @@ fn mmr_pointers_in_soft_dual_packets_run_in_blocks_on_the_desktop_executor() {
     held("the desktop executor", &t);
 }
 
-/// A packet whose second member's `Ymem` reaches an MMR, or whose first member writes one through its `Xmem`, stops
-/// the core where the interpreter stops on its own, with the same stop.
+/// A packet whose second member reads an MMR through its `Ymem` raises the bus error where the interpreter does on its
+/// own, the same flag and the same word, its interrupt taken at the same boundary or masked, over both executors.
+#[test]
+fn bus_errors_of_soft_dual_packets_are_raised_alike() {
+    use ngfxe_xlat_native::{Native, NativeOptions};
+    let (mut safe, mut native) = (MmrTally::default(), MmrTally::default());
+    for k in 0..80 {
+        mmr_case(0x3A3B_0004, k, 1_200, Some(Kind::YmemRead), Safe::new(), &mut safe);
+        let exec = Native::new(NativeOptions {
+            log_writes: true,
+            ..NativeOptions::default()
+        })
+        .unwrap();
+        mmr_case(0x3A3B_0004, k, 1_200, Some(Kind::YmemRead), exec, &mut native);
+    }
+    for (what, t) in [
+        ("the safe executor's bus errors", &safe),
+        ("the desktop executor's", &native),
+    ] {
+        let said = said(what, t);
+        println!("{said}");
+        exact(t);
+        assert_eq!(t.stopped, 0, "a case stopped: {said}");
+        assert!(
+            t.bus_errors > 1_000 && t.taken > 500 && t.bus_errors > t.taken,
+            "{said}"
+        );
+        assert!(t.translated > t.steps / 4, "too few bundles in blocks: {said}");
+    }
+    assert_eq!((safe.bus_errors, safe.taken), (native.bus_errors, native.taken));
+}
+
+/// A packet that writes an MMR through its second member's `Ymem` or its first member's `Xmem` stops the core where the
+/// interpreter stops on its own, with the same stop.
 #[test]
 fn mmr_accesses_the_interpreter_stops_at_stop_alike() {
     let mut t = MmrTally::default();

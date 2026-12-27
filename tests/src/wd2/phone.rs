@@ -126,6 +126,9 @@ pub struct Start {
     /// The operator's GPRS with its own internet, in the coding scheme the apps give the phone, without the message that
     /// brings the operator's settings: its note would stand over the idle screen.
     pub packet_data: bool,
+    /// The network answers the phone's service codes and menus, and brings it what others ask of it
+    /// (`--net services=on`).
+    pub services: bool,
 }
 
 /// A line the trials follow.
@@ -137,6 +140,8 @@ pub enum Said {
     Software(String),
     /// The network's.
     Net(String),
+    /// The DSP's core: its bus errors, and its stop.
+    Dsp(String),
 }
 
 /// A phone in a session, with what it said of its power and its start.
@@ -243,6 +248,7 @@ fn session(what: &str, die: Vec<u8>, start: Start) -> Result<Session, Failed> {
     o.snapshots.restore = start.snapshot.is_some().then(|| HostPath(String::from("idle.snap")));
     o.battery.cell = start.battery.map(String::from);
     o.rtc.file = start.clock.is_some().then(|| HostPath(String::from("rtc.txt")));
+    o.net.cell.services = start.services;
     if start.packet_data {
         o.net.cell.gprs = true;
         o.net.cell.internet = Internet::Operator;
@@ -341,6 +347,9 @@ impl Phone {
                 said.push((o.step, Said::Software(o.line.text.clone())));
             }
             Event::Net(n) => said.push((n.step, Said::Net(n.line.text.clone()))),
+            Event::Diagnostic(d) if d.line.text.starts_with("lead3     dsp ") => {
+                said.push((d.step, Said::Dsp(d.line.text.clone())));
+            }
             Event::SoundRequest { sha256 } => asked.push(*sha256),
             _ => {}
         });

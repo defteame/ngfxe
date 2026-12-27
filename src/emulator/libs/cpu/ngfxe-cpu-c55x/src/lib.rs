@@ -42,7 +42,9 @@
 //!
 //! Unknowns stop: an unassigned or undecoded form, an MMR the page model does not declare, an access nothing decodes
 //! or a row with no semantics ends the run with a [`StopReport`] naming the pc and the form, never a no-op. I/O ports
-//! are the bus's to log and latch; BERR on an undecoded access is a knob ([`Unmapped`]).
+//! are the bus's to log and latch; BERR on an undecoded access is a knob ([`Unmapped`]). One access raises the bus
+//! error as the chip does and goes on, a word read of an MMR through a soft-dual packet's `Ymem`; the bus is told of
+//! each, for the node's log ([`BusError`]).
 //!
 //! `no_std` + `alloc`; no host access, no global state, no floating point, no `usize` in state.
 
@@ -101,7 +103,7 @@ pub use crate::save::C55xSave;
 pub use crate::spin::Spun;
 pub use crate::state::{LEAD3_SECTION, LEAD3_STATE_VERSION};
 pub use crate::status::{Mode, Place};
-pub use crate::stop::{Stop, StopReport};
+pub use crate::stop::{BusError, Stop, StopReport};
 pub use crate::tripwire::{Trip, Tripwires};
 pub use crate::unit::p::vector_address;
 

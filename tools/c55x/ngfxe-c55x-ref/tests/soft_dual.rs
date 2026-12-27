@@ -653,8 +653,9 @@ fn one_word_both_members_write_with_one_value_is_written_once() {
 
 /// An MMR through a memory operand (`T0 = *AR2 || T1 = *AR3`, `8A 41 84 A5`; 0010h is the MMR of AR0 in every page under
 /// the Lead3): the first member's word read reaches it (`L3-SD-XMEM-MMR`: AR2 = 0010h, T0 = AR0); the Ymem's read (AR3
-/// = 0010h) and the Xmem's write (`*AR2 = T0 || *AR3 = T1`, `8C 41 84 C5`) stop (`L3-SD-UNDECIDED` (8)); a MAR second's
-/// first reads an MMR as its row does alone (`T0 = *AR2 || mar(T1 + #1)`, `8A 41 54 14 01`: T0 = AR0).
+/// = 0010h) is a bus error, IFR1's bit 8 set and the word 0 (`L3-SD-YMEM-MMR`); the Xmem's and the Ymem's writes (`*AR2
+/// = T0 || *AR3 = T1`, `8C 41 84 C5`) stop (`L3-SD-UNDECIDED` (8)); a MAR second's first reads an MMR as its row does
+/// alone (`T0 = *AR2 || mar(T1 + #1)`, `8A 41 54 14 01`: T0 = AR0).
 #[test]
 fn an_mmr_through_a_memory_operand() {
     let mut st = state(L3);
@@ -664,8 +665,11 @@ fn an_mmr_through_a_memory_operand() {
     st.ar[3] = 0x0010;
     let mut mm = Memory::new(7);
     mm.set_data(0x01_0500, 0x0777);
-    let s = stops(st.clone(), mm.clone(), &[0x8A, 0x41, 0x84, 0xA5]);
-    assert!(unspecified(s).contains("L3-SD-UNDECIDED"));
+    st.t[1] = 0x5555;
+    let m = run(st.clone(), mm.clone(), &[0x8A, 0x41, 0x84, 0xA5]);
+    assert_eq!((m.st.t[0], m.st.t[1], m.st.ifr[1]), (0x0777, 0, 0x0100));
+    let s = stops(st.clone(), mm.clone(), &[0x8C, 0x41, 0x84, 0xC5]);
+    assert!(unspecified(s).contains("written through a soft-dual packet's Xmem or Ymem"));
     let mut x = st.clone();
     (x.ar[2], x.ar[3]) = (0x0010, 0x0500);
     let m = run(x.clone(), mm.clone(), &[0x8A, 0x41, 0x84, 0xA5]);

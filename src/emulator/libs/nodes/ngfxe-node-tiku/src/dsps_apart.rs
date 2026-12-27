@@ -85,7 +85,8 @@ pub const APART_START: u64 = 16;
 pub const APART_MAX: u64 = 4_096;
 
 /// What a first run met and stopped before: a port, a write another master reads (the RAM the DSPs share, the API
-/// RAM), a write into the SDRAM window, a write the bus refuses or counts, a read the bus refuses, stalls or counts.
+/// RAM), a write into the SDRAM window, a write the bus refuses or counts, a read the bus refuses, stalls or counts or
+/// that raises a bus error.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Meet {
     Port = 0,

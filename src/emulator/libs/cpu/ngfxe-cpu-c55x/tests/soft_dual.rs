@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The soft-dual packets (the delta register's `L3-SD-FAMILY`, `L3-SD-MEM`, `L3-SD-MAR`, `L3-SD-UNDECIDED`): two
+//! The soft-dual packets (the delta register's `L3-SD-FAMILY`, `L3-SD-MEM`, `L3-SD-MAR`, `L3-SD-XMEM-MMR`,
+//! `L3-SD-YMEM-MMR`, `L3-SD-UNDECIDED`): two
 //! instructions in one encoding, run as a parallel pair by the pipeline's phases. Both address stages work on the
 //! registers before the packet, both execute stages on what the address stage leaves, with one write a phase. Cases are
 //! hand-derived from SPRU374G §2.2/§2.4 and SPRU371F's phases; `ngfxe_isa_c55x::soft_dual`'s encoder builds them.
 
 mod support;
 
-use ngfxe_cpu_c55x::{Config, Mode, Stop, Trip};
+use ngfxe_cpu_c55x::{BusError, Config, Lead3, Mode, Step, Stop, Trip};
 use ngfxe_isa_c55x::decode::Unknown;
 use ngfxe_isa_c55x::encode::{Encoded, encode_bits};
 use ngfxe_isa_c55x::soft_dual::{encode_mar, encode_memory};
 use support::Asm;
 use support::a_unit::{self, MOV_SMEM_DST, MOV_SRC_SMEM, core, set, step, stop};
+use support::p_unit;
 
 /// `SUB Smem, src, dst`.
 const SUB_SMEM: &str = "11010111 MMMMMMMM DDDDSSSS";
@@ -20,6 +22,8 @@ const SUB_SMEM: &str = "11010111 MMMMMMMM DDDDSSSS";
 const MPYM_T: &str = "11010011 MMMMMMMM Urddu1tt";
 /// `MOV[40] dbl(Lmem), ACx`.
 const MOV_DBL_AC: &str = "11101101 MMMMMMMM xxdd100g";
+/// `AND #k16, Smem`, which reads and writes its operand.
+const AND_K16_SMEM: &str = "11110100 MMMMMMMM kkkkkkkk kkkkkkkk";
 /// `AMAR Smem`.
 const AMAR: &str = "10110100 MMMMMMMM";
 /// `MOV CDP, Smem`.
@@ -370,17 +374,19 @@ fn the_first_members_word_read_reaches_an_mmr() {
     assert_eq!(c.regs().ac[0], 0x0567, "AC2L, through its MMR");
     assert_eq!(bus.writes, [(0x05_0100, 0x0ABC)]);
     assert!(bus.reads.is_empty(), "no memory read: the word is the register's");
+    assert_eq!((c.regs().ifr[1], bus.inner.bus_errors.len()), (0, 0), "no bus error");
 }
 
 #[test]
 fn an_mmr_through_the_other_operands_stops() {
-    // the buses the evidence leaves open stop (L3-SD-UNDECIDED (8)): the Ymem at an MMR's offset (read, the C bus,
-    // which reaches none under revision 2; or written), the Xmem written there (the E bus by US 6,658,578, the F bus,
-    // which reaches none, by revision 2's dual writes), and a long word through the Xmem (a long read takes the C bus
-    // too)
+    // the buses the evidence leaves open stop (L3-SD-UNDECIDED (8)): the Ymem written at an MMR's offset (after a read
+    // of it too), the Xmem written there (the E bus by US 6,658,578, the F bus, which reaches none, by revision 2's
+    // dual writes), and a long word through either (a long read takes both read buses)
     let packets = [
-        // MOV *AR2, AC0 || MOV *AR3, AC1, the Ymem at an MMR
-        (MOV_SMEM_DST, (b'D', 0), MOV_SMEM_DST, (b'D', 1), (0x0100, 0x0012)),
+        // MOV *AR2, AC0 || AND #1, *AR3, the Ymem at an MMR
+        (MOV_SMEM_DST, (b'D', 0), AND_K16_SMEM, (b'k', 1), (0x0100, 0x0012)),
+        // MOV AC1, *AR2 || MOV dbl(*AR3), AC0, the Ymem at an MMR
+        (MOV_SRC_SMEM, (b'S', 1), MOV_DBL_AC, (b'd', 0), (0x0100, 0x0024)),
         // MOV AC0, *AR2 || MOV AC1, *AR3, the Ymem at an MMR
         (MOV_SRC_SMEM, (b'S', 0), MOV_SRC_SMEM, (b'S', 1), (0x0100, 0x0012)),
         // the same, the Xmem at an MMR
@@ -393,8 +399,212 @@ fn an_mmr_through_the_other_operands_stops() {
         let (mut c, mut bus) = core(Config::lead3(), &program(&p));
         c.regs_mut().mdp05 = 0x05;
         (c.regs_mut().ar[2], c.regs_mut().ar[3]) = (a2, a3);
-        assert!(matches!(stop(&mut c, &mut bus), Stop::Invalid(_)), "packet {i}");
+        assert!(
+            matches!(stop(&mut c, &mut bus), Stop::Invalid(w) if w.contains("L3-SD-UNDECIDED")),
+            "packet {i}"
+        );
         assert!(bus.writes.is_empty(), "packet {i}: nothing written");
+    }
+}
+
+/// `MOV *AR2, AC0 || MOV *AR3, AC1`, four bytes, then `NOP`s.
+fn two_loads() -> Asm {
+    let p = encode_memory(
+        &enc(MOV_SMEM_DST, &[(b'D', 0)]),
+        &enc(MOV_SMEM_DST, &[(b'D', 1)]),
+        xy(2, 0),
+        xy(3, 0),
+    )
+    .unwrap();
+    assert_eq!(p.bytes().len(), 4);
+    let mut a = program(&p);
+    a.bytes.extend_from_slice(&[0x20; 8]);
+    a
+}
+
+/// What [`two_loads`]' core tells its bus of its first packet with AR3 at MMR `mmr`.
+const fn told(mmr: u8) -> BusError {
+    BusError {
+        pc: support::CODE,
+        mmr,
+        instret: 0,
+    }
+}
+
+/// IFR1's bus-error flag, vector 24's (SPRU371F Figure 2-13).
+const BERRINTF: u16 = 1 << 8;
+
+#[test]
+fn the_second_members_word_read_of_an_mmr_is_a_bus_error_the_packet_goes_on_from() {
+    // the Ymem is read on the C bus, which reaches no MMR (US 6,658,578 Table 47, SPRU371F Table 6-20): BERRINTF set,
+    // the packet whole, the word 0, which no document assures (L3-SD-YMEM-MMR)
+    for page in [0x00u8, 0x05, 0x16] {
+        for mmr in [0x03u8, 0x12, 0x24, 0x5F] {
+            let (mut c, mut bus) = core(Config::lead3(), &two_loads());
+            let r = c.regs_mut();
+            r.mdp05 = page;
+            (r.ar[2], r.ar[3]) = (0x0100, u16::from(mmr));
+            (r.ac[1], r.ac[2]) = (0x00_7654_3210, 0x00_1234_0567);
+            r.ifr = [0x0040, 0x0005];
+            bus.inner.put_words(u32::from(page) << 16 | 0x0100, &[0x0777]);
+            let before = (*c.regs(), *c.tripwires());
+            step(&mut c, &mut bus);
+            let mut want = before.0;
+            want.ifr[1] |= BERRINTF;
+            (want.ac[0], want.ac[1]) = (0x0777, 0);
+            want.pc = support::CODE + 4;
+            assert_eq!(*c.regs(), want, "page {page:02X}h, MMR {mmr:02X}h");
+            assert_eq!(*c.tripwires(), before.1);
+            assert_eq!(c.instret(), 2);
+            assert_eq!(bus.reads, [u32::from(page) << 16 | 0x0100], "the Xmem's word alone");
+            assert!(bus.writes.is_empty());
+            assert_eq!(bus.inner.bus_errors, [told(mmr)]);
+        }
+    }
+    let said = told(3).to_string();
+    assert!(
+        said.contains("001000h") && said.contains("MMR 03h") && said.contains("L3-SD-YMEM-MMR"),
+        "{said}"
+    );
+    // the control: the Ymem at the first word past the MMRs is memory's
+    let (mut c, mut bus) = core(Config::lead3(), &two_loads());
+    let r = c.regs_mut();
+    r.mdp05 = 0x05;
+    (r.ar[2], r.ar[3]) = (0x0100, 0x0060);
+    bus.inner.put_words(0x05_0060, &[0x0999]);
+    step(&mut c, &mut bus);
+    assert_eq!((c.regs().ac[1], c.regs().ifr[1]), (0x0999, 0));
+    assert_eq!(bus.inner.bus_errors, []);
+}
+
+#[test]
+fn both_operands_at_an_mmr_read_the_register_and_a_bus_error() {
+    // the first member's Xmem reaches the register (L3-SD-XMEM-MMR) in the packet whose Ymem's read is the bus error:
+    // at two registers, and both at one, as the tone routine's packet has them
+    for ymem in [0x0012u16, 0x0024] {
+        let (mut c, mut bus) = core(Config::lead3(), &two_loads());
+        let r = c.regs_mut();
+        r.mdp05 = 0x05;
+        (r.ar[2], r.ar[3]) = (0x0024, ymem);
+        (r.ac[1], r.ac[2]) = (0x00_7654_3210, 0x00_1234_0567);
+        step(&mut c, &mut bus);
+        let r = c.regs();
+        assert_eq!((r.ac[0], r.ac[1], r.ifr[1]), (0x0567, 0, BERRINTF), "AC2L, and 0");
+        assert!(bus.reads.is_empty());
+        assert_eq!(bus.inner.bus_errors, [told(ymem as u8)], "one, the Ymem's");
+    }
+}
+
+#[test]
+fn an_address_phase_second_at_an_mmr_is_no_bus_error() {
+    // MOV *AR2, AC0 || AMAR *AR3+: the second reads nothing, so nothing reaches the bus; it runs first, and the first
+    // member reads its register all the same
+    let p = encode_memory(&enc(MOV_SMEM_DST, &[(b'D', 0)]), &enc(AMAR, &[]), xy(2, 0), xy(3, 1)).unwrap();
+    let (mut c, mut bus) = core(Config::lead3(), &program(&p));
+    let r = c.regs_mut();
+    r.mdp05 = 0x05;
+    (r.ar[2], r.ar[3]) = (0x0024, 0x0012);
+    r.ac[2] = 0x00_1234_0567;
+    step(&mut c, &mut bus);
+    let r = c.regs();
+    assert_eq!((r.ac[0], r.ar[3], r.ifr[1]), (0x0567, 0x0013, 0));
+    assert_eq!(bus.inner.bus_errors, []);
+}
+
+/// [`two_loads`] with AR3 at MMR 12h on a core whose interrupts can be taken, every handler a `RETI`.
+fn bus_error_core() -> (Lead3<ngfxe_cpu_c55x::BareBus>, ngfxe_cpu_c55x::BareBus) {
+    let (mut c, mut bus) = support::core_with(Config::lead3(), &two_loads().bytes);
+    p_unit::ready(&mut c, &mut bus);
+    let r = c.regs_mut();
+    r.mdp05 = 0;
+    (r.ar[2], r.ar[3]) = (0x0100, 0x0012);
+    (c, bus)
+}
+
+#[test]
+fn an_enabled_bus_error_interrupt_is_taken_after_the_packet() {
+    let (mut c, mut bus) = bus_error_core();
+    assert_eq!(c.step(&mut bus), Step::Ran);
+    assert_eq!(c.last().entry, None);
+    assert_eq!((c.regs().pc, c.regs().ifr[1]), (support::CODE + 4, BERRINTF));
+    // the next boundary enters vector 24, the flag cleared; its RETI goes back to the instruction after the packet
+    assert_eq!(c.step(&mut bus), Step::Ran);
+    assert_eq!(c.last().entry, Some((24, support::CODE + 4)));
+    assert_eq!(c.last().bundle, Some(p_unit::handler(24)));
+    assert_eq!((c.regs().pc, c.regs().ifr[1]), (support::CODE + 4, 0));
+    assert_eq!(c.step(&mut bus), Step::Ran);
+    assert_eq!((c.last().entry, c.regs().pc), (None, support::CODE + 5));
+    assert_eq!(bus.bus_errors, [told(0x12)]);
+}
+
+#[test]
+fn a_masked_bus_error_leaves_its_flag_and_the_program_goes_on() {
+    // by IER1's bit 8, and by INTM
+    for by_intm in [false, true] {
+        let (mut c, mut bus) = bus_error_core();
+        if by_intm {
+            p_unit::set(&mut c, Mode::Intm, true);
+        } else {
+            c.regs_mut().ier[1] &= !BERRINTF;
+        }
+        for k in 0..4 {
+            assert_eq!(c.step(&mut bus), Step::Ran);
+            assert_eq!(c.last().entry, None);
+            assert_eq!((c.regs().pc, c.regs().ifr[1]), (support::CODE + 4 + k, BERRINTF));
+        }
+        assert_eq!(bus.bus_errors, [told(0x12)], "one read, told once");
+        // the flag waits: let through, the interrupt is taken
+        p_unit::set(&mut c, Mode::Intm, false);
+        c.regs_mut().ier[1] |= BERRINTF;
+        assert_eq!(c.step(&mut bus), Step::Ran);
+        assert_eq!(c.last().entry, Some((24, support::CODE + 7)));
+        assert_eq!(c.regs().ifr[1], 0);
+    }
+}
+
+/// A repeated packet raises the bus error in each iteration, the iteration whose `RPTCC` condition fails included: its
+/// accesses are made (p. 5-409), only its registers are left as its address phase leaves them.
+#[test]
+fn a_repeated_packet_raises_the_bus_error_in_every_iteration() {
+    // RPTCC #7, T0 != #0 then MOV *AR5+, T0 || MOV *AR3, T1 over the words 1, 0: two iterations performed, the third
+    // fails; and with T0 = 0 from the start, where the failing iteration is the only one
+    for (t0, performed) in [(5, 2), (0, 0)] {
+        let mut a = Asm::default();
+        a.ins("0000000E xCCCCCCC kkkkkkkk", &[(b'C', 0x14), (b'k', 7)], None, &[]); // cond 001 0100: T0 != #0
+        let at = a.here(support::CODE);
+        let p = encode_memory(
+            &enc(MOV_SMEM_DST, &[(b'D', tc(0))]),
+            &enc(MOV_SMEM_DST, &[(b'D', tc(1))]),
+            xy(5, 1),
+            xy(3, 0),
+        )
+        .unwrap();
+        a.bytes.extend_from_slice(p.bytes());
+        a.bytes.extend_from_slice(&[0x20, 0x20]);
+        let (mut c, mut bus) = core(Config::lead3(), &a);
+        let r = c.regs_mut();
+        r.mdp05 = 0x05;
+        (r.ar[5], r.ar[3]) = (0x0100, 0x0012);
+        (r.t[0], r.t[1]) = (t0, 5);
+        bus.inner.put_words(0x05_0100, &[1, 0, 9, 9, 9, 9, 9, 9, 9]);
+        for _ in 0..=performed + 1 {
+            step(&mut c, &mut bus);
+        }
+        let want: Vec<BusError> = (0..=performed)
+            .map(|k| BusError {
+                pc: at,
+                mmr: 0x12,
+                instret: 1 + 2 * k,
+            })
+            .collect();
+        assert_eq!(bus.inner.bus_errors, want);
+        let r = c.regs();
+        assert_eq!((r.ifr[1], r.pc), (BERRINTF, at + 4));
+        assert_eq!(
+            r.t[1],
+            if performed == 0 { 5 } else { 0 },
+            "a failing iteration loads nothing"
+        );
     }
 }
 

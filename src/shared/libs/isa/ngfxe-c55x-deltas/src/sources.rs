@@ -94,7 +94,8 @@ pub const SOURCES: &[Source] = &[
                Table 22's ST1 layout, whose mode order (SATD, M40, FRCT, RDM, SMUL, SATA from bit 1) the register \
                takes as its [S] reading of ST1_55 bits 1-6 (L3-ST1-LAYOUT); FIG. 47 and section 5.7 (Tables 39, \
                43-47), the soft-dual encoding and its address generation, read from the published PDF's drawing sheet \
-               30 (L3-SD-FAMILY)",
+               30 (L3-SD-FAMILY); section 6 and Table 60, which interrupt a dual access to the MMR bank raises \
+               (L3-SD-YMEM-MMR)",
     },
     Source {
         id: "US6363470",
@@ -197,6 +198,13 @@ pub const SOURCES: &[Source] = &[
         sha256: "",
         note: "the A-DSP's and the C-DSP's programs as their loaders leave them, and their flash in place; sites from \
                a linear sweep of clean code and from the run-time memory of two sessions, not executions",
+    },
+    Source {
+        id: "wd2-firmware",
+        title: "the WD2 builds' DSP program, read at test time (never in the tree)",
+        at: "NGFXE_CACHE/dies",
+        sha256: "",
+        note: "the program as its loader leaves it, and its run-time memory in the runs a row's evidence names",
     },
     Source {
         id: "firmware",

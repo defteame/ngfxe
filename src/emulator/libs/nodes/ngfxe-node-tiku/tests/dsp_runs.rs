@@ -2700,6 +2700,33 @@ fn two_dsps_apart_meet_at_ports_and_mail() {
     assert!(m[0].n_in > 4 && m[1].n_in > 4, "the mails' lines rose: {m:?}");
 }
 
+/// Both DSPs meeting bus errors their cores go on from (`ngfxe_cpu_c55x::BusError`): each a line in its step, the
+/// C-DSP's first runs ended before theirs, the A-DSP's ending its run.
+#[test]
+fn two_dsps_apart_say_their_bus_errors_in_their_steps() {
+    let turn = |n: u32| {
+        let mut p = Vec::new();
+        work(&mut p, n);
+        ins(&mut p, "0011110E kkkkDDDD", &[(b'k', 3), (b'D', 10)], None); // MOV #3, AR2
+        // MOV *AR2, T0 || MOV *AR2, T1: the second member's Ymem at an MMR
+        let load = |t| encode_bits("1010DDDD MMMMMMMM", &[(b'D', t)], false, None, &[]).unwrap();
+        let packet = ngfxe_isa_c55x::soft_dual::encode_memory(&load(4), &load(5), 2 << 3, 2 << 3).unwrap();
+        p.extend_from_slice(packet.bytes());
+        again(&mut p);
+        p
+    };
+    let nodes = apart_same([&turn(20), &turn(27)], &|_| {});
+    let s = census(&nodes, 1);
+    assert!(s.windows > 50 && s.first[4] > 0 && s.second[8] > 0, "{s:?}");
+    for n in &nodes {
+        let d = &n.fab().dsps;
+        assert!(
+            d.iter().all(|d| matches!(d.bus_errors[..], [(_, 50..)])),
+            "both met them"
+        );
+    }
+}
+
 /// Wherever a batch with the DSPs apart ends, the machine is as the steps one by one leave it there: a snapshot may be
 /// taken at any step's top.
 #[test]

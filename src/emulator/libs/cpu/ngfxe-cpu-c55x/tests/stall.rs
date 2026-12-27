@@ -8,7 +8,7 @@
 
 mod support;
 
-use ngfxe_cpu_c55x::{BareBus, BusFault, C55xBus, Config, LEAD3_SECTION, Lead3, Mode, Step, Stop, int_line};
+use ngfxe_cpu_c55x::{BareBus, BusError, BusFault, C55xBus, Config, LEAD3_SECTION, Lead3, Mode, Step, Stop, int_line};
 use ngfxe_emu_core::{IrqInputs, Origin, Processor, Time};
 use ngfxe_emu_state::{load, save};
 use ngfxe_isa_c55x::operand::ar_indirect as ar;
@@ -18,6 +18,8 @@ use support::{Asm, CODE, core_with};
 const WINDOW: (u32, u32) = (0x2001, 0x2100);
 /// A word inside it.
 const IN: u32 = 0x2010;
+/// A word before it, which no bus here holds.
+const OUT: u32 = 0x2000;
 
 const NOP: &str = "0010000E";
 const MOV_SMEM_DST: &str = "1010DDDD MMMMMMMM";
@@ -37,6 +39,8 @@ struct Gate {
     unannounced: bool,
     undoes: bool,
     kept: Vec<(u32, u16)>,
+    /// A bus error heard is kept, not answered with a stall.
+    tells: bool,
 }
 
 impl Gate {
@@ -84,6 +88,12 @@ impl C55xBus for Gate {
     fn undoes_writes(&self) -> bool {
         self.undoes
     }
+    fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
+        if !self.tells {
+            return Err(self.stall());
+        }
+        self.inner.bus_error(e)
+    }
 }
 
 impl Gate {
@@ -113,6 +123,7 @@ fn gated(code: &[u8]) -> (Lead3<Gate>, Gate) {
             unannounced: false,
             undoes: false,
             kept: Vec::new(),
+            tells: true,
         },
     )
 }
@@ -155,6 +166,50 @@ fn a_held_read_is_undone_and_runs_again_whole_once_let_through() {
     assert_eq!((r.pc, r.ar[1]), (after, IN as u16 + 1), "the whole bundle, once");
     assert_eq!(c.instret(), 1);
     assert_eq!(c.step(&mut bus), Step::Ran, "and on");
+}
+
+/// `MOV T1, *AR2 || MOV *AR3, T0` with AR3 at MMR 12h, whose read is a bus error (`L3-SD-YMEM-MMR`), and AR2 at `to`.
+fn stores_beside_a_bus_error(to: u32) -> (Lead3<Gate>, Gate) {
+    use ngfxe_isa_c55x::encode::encode_bits;
+    let store = encode_bits("1100SSSS MMMMMMMM", &[(b'S', 5)], false, None, &[]).unwrap();
+    let load = encode_bits(MOV_SMEM_DST, &[(b'D', 4)], false, None, &[]).unwrap();
+    let p = ngfxe_isa_c55x::soft_dual::encode_memory(&store, &load, 2 << 3, 3 << 3).unwrap();
+    let (mut c, bus) = gated(&[p.bytes(), &[0x20, 0x20]].concat());
+    let r = c.regs_mut();
+    (r.ar[2], r.ar[3]) = (to as u16, 0x0012);
+    (r.t[0], r.t[1]) = (0x0AAA, 0x0BBB);
+    (c, bus)
+}
+
+/// Such a packet's bundle stalled twice, nothing of it left, then let through: the bus told of one bus error.
+fn a_bus_error_undone_and_told_once(c: &mut Lead3<Gate>, bus: &mut Gate, to: u32) {
+    for _ in 0..2 {
+        assert_eq!(c.step(bus), Step::Idle);
+        assert!(c.stalled() && bus.inner.bus_errors.is_empty());
+        assert_eq!((c.regs().ifr[1], c.regs().t[0]), (0, 0x0AAA));
+        assert_ne!(bus.inner.word(to), Some(0x0BBB));
+    }
+    (bus.held, bus.tells) = (false, true);
+    assert_eq!(c.step(bus), Step::Ran);
+    assert_eq!((c.regs().ifr[1], c.regs().t[0]), (1 << 8, 0));
+    assert_eq!(bus.inner.word(to), Some(0x0BBB));
+    let e = &bus.inner.bus_errors;
+    assert_eq!(e.len(), 1, "once: {e:?}");
+    assert_eq!((e[0].pc, e[0].mmr, e[0].instret), (CODE, 0x12, 0));
+}
+
+#[test]
+fn a_bus_error_of_a_held_bundle_is_told_once_it_runs() {
+    let (mut c, mut bus) = stores_beside_a_bus_error(IN);
+    a_bus_error_undone_and_told_once(&mut c, &mut bus, IN);
+}
+
+/// A bus that has the bundle run again as it is told, its write already made: a first run apart's (`ngfxe-node-tiku`).
+#[test]
+fn a_bus_may_hold_the_bundle_as_it_hears_of_its_bus_error() {
+    let (mut c, mut bus) = stores_beside_a_bus_error(OUT);
+    (bus.undoes, bus.tells) = (true, false);
+    a_bus_error_undone_and_told_once(&mut c, &mut bus, OUT);
 }
 
 #[test]

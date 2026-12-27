@@ -73,7 +73,7 @@ use crate::regs::{
     DP_FIELD, FlowState, INTM_FLIP, IR0_MASK, IR1_MASK, PAGE_MASK, PDP_MASK, PROG_MASK, Reg, Regs, StackMode,
 };
 use crate::status::{self, Mode, Place};
-use crate::stop::Stop;
+use crate::stop::{BusError, Stop};
 use crate::tripwire::{FETCHED_WINDOW, Trip, Tripwires};
 use crate::unit::ea::Ptr;
 
@@ -566,6 +566,8 @@ pub struct Exec<'a, B: C55xBus, const P: bool = false> {
     /// A soft-dual packet's first member reached an MMR through its Xmem, which only a word read may take
     /// ([`Exec::soft_dual_mmr`]).
     xmem_mmr: bool,
+    /// The MMR its second member reached through its Ymem: a word read raises the bus error, a write stops.
+    pub(crate) ymem_mmr: Option<u8>,
     /// A pair's context: the semantics monomorphised for a pair ([`RunOp`]); `None` in a lone bundle's.
     pairs: Option<&'a crate::unit::Table<B, true>>,
 }
@@ -648,6 +650,7 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
             loop_start,
             committed: false,
             xmem_mmr: false,
+            ymem_mmr: None,
             pairs,
         }
     }

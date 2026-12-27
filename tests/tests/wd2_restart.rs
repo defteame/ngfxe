@@ -18,6 +18,12 @@
 //!   text is there, in the note of new messages the phone shows as it starts.
 //! - *a restart*: with a charger in, a phone switched off by its key asks for a reset of the chip instead (reason `0x0C`)
 //!   and comes up charging. The power key then starts it whole, to its idle screen and the network.
+//! - *asked where it is*: off and on again, and no key pressed since, so its DSP has sounded no tone. Somebody asks the
+//!   7610 for its position, and the alert begins with a rest. For a rest too the DSP's tone routine reads a table,
+//!   through a pointer that only a tone sets: without one it points at the DSP's own registers, which that operand
+//!   cannot reach \[C:fw\]. The core raises the bus error (`L3-SD-YMEM-MMR`), the machine says so, and the routine goes
+//!   on: the request stands on the display, and the network has the answer to it. Every speed switch off gives the same
+//!   lines and the same snapshot. The 6600's software takes no such request.
 //! - *a night off*: the software has the chip's clock wake a phone that is off at every midnight, to count the day
 //!   \[C:fw\]. It is on for some seconds, silent, its lights off and its display blank, and switches itself off. Off, the
 //!   machine steps over the time. The power key starts it to its idle screen with the time and the date of the day after,
@@ -35,6 +41,7 @@ use ngfxe_emu_factory::procedure::dct4_wd2;
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_proto::common::{PlugAction, PlugAt};
 use ngfxe_emu_proto::payload::PowerKind;
+use ngfxe_emu_proto::position::Notice;
 use ngfxe_emu_session::open::wd2::named;
 use ngfxe_testkit::synth::wd2 as syn;
 use ngfxe_testkit::trial::{self, Checks, Failed, Trial, say};
@@ -55,6 +62,10 @@ const NOTE_SHA256: [&str; 2] = [
     "d35400877e847279cb128cab2bd78dc0c29a70ecec4d579d0146dfa9acf4caf9",
     "413fd476caf7302c4ee73dba6ff6a3d2d53fe7bec1aa82c8bd5b1864a6c11e64",
 ];
+/// "Accept", "Reject": the 7610's soft keys under a request for its position \[C:run\].
+const REQUEST_SHA256: &str = "cf22d7374e524032e133178eea1f9d94865169bf47737a63fcf7d047f8422e82";
+/// How long the phone stands at its idle screen before it is asked.
+const RESTS: u64 = 5 * SECOND;
 
 /// Longer than a phone that is off is on at midnight \[C:run: 3.4 s on both\].
 const MIDNIGHT_BY: u64 = 6 * SECOND;
@@ -208,6 +219,70 @@ fn off_and_on(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
         p.at()
     ));
     c.ok("on, and nothing more said of its power", p.power(from).len() == 1)
+}
+
+/// What the DSP's core said, each line with its step.
+fn dsp_said(p: &Phone) -> Vec<(u64, String)> {
+    let lines = p.said.iter().filter_map(|(at, s)| match s {
+        Said::Dsp(line) => Some((*at, line.clone())),
+        _ => None,
+    });
+    lines.collect()
+}
+
+/// Asked for its position before it has sounded a tone (the module's text).
+fn asked_where(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
+    let what = format!("wd2_restart {build}: asked where it is");
+    let start = |snapshot, plain| Start {
+        services: true,
+        snapshot,
+        plain,
+        ..Start::default()
+    };
+    let asked = |p: &mut Phone| {
+        p.give(Command::PositionIn {
+            notice: Notice::AskElseNo,
+            from: String::from("Taxi"),
+        });
+    };
+    let allowed = |s: &Said| matches!(s, Said::Net(l) if l == "NET  position request: allowed on the phone");
+    let die = read_image(build)?;
+    let mut p = Phone::open(&what, die.clone(), start(None, false))?;
+    p.answers(build)?;
+    let keys = p.rows(SOFT_KEYS);
+    p.falls()?;
+    p.on(3 * SECOND)?;
+    p.press("power", dct4_wd2::POWER_PRESS)?;
+    p.registers()?;
+    p.until_drawn("the idle screen", STARTED_BY, SOFT_KEYS, &keys)?;
+    p.on(RESTS)?;
+
+    let (from, saved) = (p.at(), p.save()?);
+    asked(&mut p);
+    p.until_drawn("the request", ASKED_BY, SOFT_KEYS, REQUEST_SHA256)?;
+    let shown = p.at();
+    p.press("lsk", HOLD)?;
+    p.until("the answer", ASKED_BY, |p| p.heard(shown, allowed))?;
+    p.on(RESTS)?;
+    let (told, end) = (dsp_said(&p), p.at());
+    c.ok(
+        &format!("the DSP's core says its bus errors, none before the request at step {from}, and no stop: {told:?}"),
+        !told.is_empty()
+            && told
+                .iter()
+                .all(|(at, l)| *at >= from && l.contains(" bus error at ") && l.ends_with("(L3-SD-YMEM-MMR)")),
+    )?;
+    panel_took_all(c, &p.f.s)?;
+    let saved_at_end = p.save()?;
+    drop(p);
+
+    let mut p = Phone::open(&what, die, start(Some(saved), true))?;
+    asked(&mut p);
+    p.run_to(shown)?;
+    p.press("lsk", HOLD)?;
+    p.run_to(end)?;
+    c.eq("every speed switch off, the same lines", dsp_said(&p), told)?;
+    same(c, "every speed switch off, the end", &p.save()?, &saved_at_end)
 }
 
 /// The restart the software asks for (the module's text).
@@ -541,6 +616,16 @@ fn main() {
             c.finish()
         }),
     ];
+    let (build, phone) = PHONES[0];
+    trials.push(trial::on_die(
+        &format!(
+            "wd2: the {phone} is asked for its position before it has sounded a tone since its start: its DSP goes on \
+             from the bus errors of the alert's first rest, each one said, and the request is shown and allowed"
+        ),
+        build,
+        true,
+        move |c| asked_where(c, build),
+    ));
     for (build, phone) in PHONES {
         trials.push(trial::on_die(
             &format!(

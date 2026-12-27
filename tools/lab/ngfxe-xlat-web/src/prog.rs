@@ -4,7 +4,7 @@
 //! program; for the front end's legs (`mmr`, `rptcc`) a bus of the A-DSP's RAM alone and the lockstep of a case over the
 //! browser executor against a shadow interpreter, after every block and step.
 
-use ngfxe_cpu_c55x::{BusFault, C55xBus, Lead3, Step};
+use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, Lead3, Step};
 use ngfxe_emu_core::Origin;
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_isa_c55x::table::Qual;
@@ -50,11 +50,17 @@ pub(crate) fn ins(out: &mut Vec<u8>, bits: &str, fields: &[(u8, u32)], e: bool, 
 pub(crate) struct RamBus {
     pub(crate) ram: Vec<u8>,
     ports: NoPorts,
+    /// The bus errors the core went on from, since last taken.
+    pub(crate) bus_errors: Vec<BusError>,
 }
 
 impl RamBus {
     pub(crate) fn new(ram: Vec<u8>) -> RamBus {
-        RamBus { ram, ports: NoPorts }
+        RamBus {
+            ram,
+            ports: NoPorts,
+            bus_errors: Vec::new(),
+        }
     }
 }
 
@@ -88,6 +94,10 @@ impl C55xBus for RamBus {
     fn io_write(&mut self, _: u16, _: u16, _: Origin) -> Result<(), BusFault> {
         Err(BusFault::Unmapped)
     }
+    fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
+        self.bus_errors.push(*e);
+        Ok(())
+    }
 }
 
 impl Ram for RamBus {
@@ -108,12 +118,14 @@ pub(crate) struct Tally {
     pub(crate) in_blocks: u64,
     /// The cases that stopped (alike on both sides).
     pub(crate) stopped: u64,
+    /// The bus errors raised (alike on both sides).
+    pub(crate) bus_errors: u64,
 }
 
 /// Case `k` (its core and bus from `world`, made twice: the shadow's and the translator's) over the browser executor for
 /// `steps` bundles, in lockstep with the interpreter: where no block runs both step; after every block and step the
-/// registers, the counts, the cycles, the local time, the tripwires and the memory compared. A stop ends the case, the
-/// same stop on both sides. The dispatcher's options vary by case as the native suites vary them.
+/// registers, the counts, the cycles, the local time, the tripwires, the memory and the bus errors compared. A stop
+/// ends the case, the same stop on both sides. The dispatcher's options vary by case as the native suites vary them.
 pub(crate) fn lockstep(
     k: u64,
     steps: u64,
@@ -168,7 +180,10 @@ pub(crate) fn lockstep(
             }
         }
         i += ran.max(1);
-        if a.regs() != b.regs()
+        let [ea, eb] = [&mut ba, &mut bb].map(|x| core::mem::take(&mut x.bus_errors));
+        t.bus_errors += eb.len() as u64;
+        if ea != eb
+            || a.regs() != b.regs()
             || a.instret() != b.instret()
             || a.cycles() != b.cycles()
             || a.local() != b.local()
@@ -177,7 +192,7 @@ pub(crate) fn lockstep(
         {
             return Err(format!(
                 "case {k}: parted from the interpreter at bundle {i}, pc {:06X} ({}): {:?}; instret {}/{}, cycles \
-                 {}/{}, the memory the same: {}",
+                 {}/{}, the memory the same: {}, bus errors {eb:?}/{ea:?}",
                 b.regs().pc,
                 if ran > 0 { "after a block" } else { "after a step" },
                 regs_diff(b.regs(), a.regs()),

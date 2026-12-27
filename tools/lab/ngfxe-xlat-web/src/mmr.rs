@@ -6,8 +6,9 @@
 //! runs this module and called through its function table (`JsHost<C55x<Ram80K>>`, the A-DSP's geometry), each held to
 //! a shadow interpreter after every block and step ([`crate::prog::lockstep`]). A block takes the pointer at its entry
 //! value, checked there, and maps the read to its register, so nearly every bundle runs in blocks; on the guarded path
-//! every such packet left its block. The accesses the interpreter stops at (the second member's `Ymem` at an MMR, a
-//! write through the first's `Xmem`) stop alike. The programs are those of the native suite (`xlat_synth`'s `mmr`),
+//! every such packet left its block. A word read through the second member's `Ymem` is a bus error the packet goes on
+//! from (`L3-SD-YMEM-MMR`): it leaves its block, and both sides raise it alike. The accesses the interpreter stops at
+//! (a write through either operand) stop alike. The programs are those of the native suite (`xlat_synth`'s `mmr`),
 //! built with the encoder: no firmware, no recorded world.
 
 use ngfxe_cpu_c55x::{Config, Lead3, Mode, StatusLayout};
@@ -25,6 +26,8 @@ const STEPS: u64 = 1_200;
 /// The cases whose packets read MMRs, and those ending in an access the interpreter stops at.
 const CASES: u64 = 48;
 const STOPPING: u64 = 16;
+/// The cases with a packet whose access is a bus error.
+const BUS_ERRORS: u64 = 16;
 
 /// Where the program lies (program bytes).
 const CODE: u32 = 0x8000;
@@ -55,6 +58,8 @@ const DATA: [u32; 2] = [0x9000, 0xA400];
 enum Kind {
     /// The first member's `Xmem` read: the block's.
     XmemRead,
+    /// The second member's `Ymem` read: a bus error.
+    YmemRead,
     /// The second member's `Ymem` write: the interpreter stops.
     YmemWrite,
     /// The first member's `Xmem` write: the interpreter stops.
@@ -73,6 +78,7 @@ fn packet(rng: &mut Rng, kind: Kind, out: &mut Vec<u8>) {
     let (x0, x1) = (dual_indirect(0, 0) as u8, dual_indirect(1, 0) as u8);
     let p = match kind {
         Kind::XmemRead => soft_dual::encode_memory(&load, &store, x0, ram),
+        Kind::YmemRead => soft_dual::encode_memory(&store, &load, ram, x1),
         Kind::YmemWrite => soft_dual::encode_memory(&load, &store, ram, x1),
         Kind::XmemWrite => soft_dual::encode_memory(&store, &load, x1, ram),
     };
@@ -168,8 +174,8 @@ fn world(seed: u64, k: u64, last: Option<Kind>) -> (Box<Lead3<RamBus>>, RamBus) 
 }
 
 /// The cases over the wasm executor, as a JSON line `{"kind":"mmr","ok":…,"lines":[…],"failed":…}`: exact, none of
-/// the reading cases stopped and at least 95 % of their bundles in blocks; every case of an access the interpreter
-/// stops at stopped, alike.
+/// the reading cases stopped and at least 95 % of their bundles in blocks; no case of a bus error stopped; every case
+/// of an access the interpreter stops at stopped, alike.
 #[wasm_bindgen]
 #[allow(unreachable_pub, reason = "a wasm-bindgen export: the module's, not the crate's")]
 #[must_use]
@@ -196,6 +202,25 @@ pub fn mmr_gate() -> String {
         "soft-dual packets reading MMRs through a pointer: {} cases exact; {} of {} bundles in blocks",
         reads.cases, reads.in_blocks, reads.steps
     ));
+    if failed.is_none() {
+        let mut errors = Tally::default();
+        for k in 0..BUS_ERRORS {
+            if let Err(why) = lockstep(k, STEPS, &|| world(0x3A3B_0105, k, Some(Kind::YmemRead)), &mut errors) {
+                failed = Some(why);
+                break;
+            }
+        }
+        if failed.is_none() && (errors.stopped != 0 || errors.bus_errors < errors.cases) {
+            failed = Some(format!(
+                "{} of {} cases of a bus error stopped, {} raised",
+                errors.stopped, errors.cases, errors.bus_errors
+            ));
+        }
+        lines.push(format!(
+            "packets whose Ymem reads an MMR: {} cases exact, {} bus errors; {} of {} bundles in blocks",
+            errors.cases, errors.bus_errors, errors.in_blocks, errors.steps
+        ));
+    }
     let mut stops = Tally::default();
     if failed.is_none() {
         for k in 0..STOPPING {

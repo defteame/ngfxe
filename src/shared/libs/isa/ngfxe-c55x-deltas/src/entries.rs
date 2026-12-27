@@ -591,8 +591,9 @@ pub const ENTRIES: &[Entry] = &[
                      or DELAY or MACM[R]Z; (7) a member that changes the flow -- BCC L16, ARn_mod != #0, the one \
                      memory-head row that branches (the patent's P_MOD class; no build uses it in a packet); (8) an \
                      MMR reached through a memory-class operand (which buses a Lead3 soft-dual's operands take is \
-                     open), but for the first member's word read, which both readings put on the D bus \
-                     (L3-SD-XMEM-MMR): the Ymem read or written, the Xmem written, a long word through either. The \
+                     open), but for the members' word reads, which both readings put on one bus each, the first's on \
+                     the D bus (L3-SD-XMEM-MMR), the second's on the C bus (L3-SD-YMEM-MMR): the Xmem or the Ymem \
+                     written, a long word through either. The \
                      decoder reports (1)-(7) as the head's unknown form. Open and not modelled: SPRU374G section 2.3's \
                      resource conflicts -- two coef(Cmem) members, a long-word access beside another in its direction, \
                      an operator twice -- which a packet runs through as its members' combined effect, as any pair \
@@ -639,11 +640,55 @@ pub const ENTRIES: &[Entry] = &[
         ],
         hypothesis: "a word read through a soft-dual's first member's Xmem at an MMR's offset reads the register, as \
             revision 2's dual instructions' Xmem read on the D bus does and the patent's soft-dual reads do; a write \
-            through the Xmem, a long word through it (a long read takes the C bus too) and any access through the \
-            Ymem stay stops (L3-SD-UNDECIDED (8))",
-        test: "the core's tests/soft_dual.rs (a first member's word read of AC2L; the Ymem, an Xmem write and an Xmem \
-            long word stop) and the reference's tests/soft_dual.rs (T0 = *AR2 with AR2 at AR0's MMR; the Ymem and an \
-            Xmem write stop); the TIKU devices trial plays a recorded clip",
+            through the Xmem and a long word through it (a long read takes the C bus too) stay stops \
+            (L3-SD-UNDECIDED (8)); the Ymem's read is L3-SD-YMEM-MMR's",
+        test: "the core's tests/soft_dual.rs (a first member's word read of AC2L; an Xmem write and an Xmem long word \
+            stop) and the reference's tests/soft_dual.rs (T0 = *AR2 with AR2 at AR0's MMR; an Xmem write stops); the \
+            TIKU devices trial plays a recorded clip",
+        knob: "",
+    },
+    Entry {
+        id: "L3-SD-YMEM-MMR",
+        kind: Kind::Behaviour,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "a soft-dual packet's second member reading a memory-mapped register through its Ymem is a bus error",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::R,
+                "US6658578",
+                "section 5.7 and Table 47: a soft-dual's Ymem is read on the C bus; section 6 and Table 60: a dual \
+                access to the memory-mapped registers is an error the CPU follows, its flag in IFR1 and its interrupt \
+                taken where enabled, and the access completes",
+            ),
+            ev(
+                Tag::C,
+                "SPRU371F",
+                "section 6.7 and Table 6-20: the C bus, which carries a dual read's Ymem, cannot reach an MMR; the CPU \
+                generates a bus-error interrupt and does not assure what the instruction does",
+            ),
+            ev(
+                Tag::C,
+                "wd2-firmware",
+                "the DSP's program enables vector 24, and its handler writes a record and returns: the program goes on",
+            ),
+            ev(
+                Tag::D,
+                "wd2-firmware",
+                "the routine that ends a tone reads its fade's step through the pointer the last tone set, by \
+                MOV *AR2 << #-1, AC0 || MOV *AR2, T1. A tone message that starts with a rest ends a tone before the \
+                first has begun: the pointer is still 0 and the packet reads MMR 03h. The value is used only while a \
+                tone sounds, and the next tone sets the pointer first",
+            ),
+        ],
+        hypothesis: "a word read through a soft-dual's second member's Ymem at an MMR's offset sets IFR1's bit 8, whose \
+            interrupt the core takes where IER1 and INTM let it, and the packet completes; the word read is 0 [S], \
+            which no source assures; the core tells its bus of each, for the log. A write through the Ymem and a long \
+            word stay stops (L3-SD-UNDECIDED (8))",
+        test: "the core's tests/soft_dual.rs (the interrupt taken, the interrupt masked, the value, a stalled packet, a \
+            conditional repeat's end) and the reference's tests/soft_dual.rs; xlat_synth's mmr cases in lockstep; \
+            wd2_restart's phone asked for its position before it has sounded a tone",
         knob: "",
     },
     Entry {

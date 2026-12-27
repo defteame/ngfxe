@@ -93,6 +93,51 @@ fn the_interleaved_batch_leaves_the_general_steps_state() {
     assert!(!c.plain_interleaves(), "the switch off");
 }
 
+/// The DSP meeting bus errors its core goes on from (`ngfxe_cpu_c55x::BusError`): each a line, in the batch as in the
+/// general steps, counted for the report, and every section the same.
+#[test]
+fn the_interleaved_batch_says_the_dsps_bus_errors() {
+    const K: u64 = 3_000;
+    let bf = facts(BOARD);
+    let mut code = vec![0x6A, 0xFF, 0xFF, 0x04];
+    let from = code.len();
+    // BRC0 = 1; RPTB over 16 NOPs; MOV #3, AR2; MOV *AR2, T0 || MOV *AR2, T1, the second member's Ymem at an MMR
+    ins(&mut code, "0001011E kkkkkkkk kkkk1001", &[(b'k', 1)], None);
+    ins(&mut code, "0000111E llllllll llllllll", &[(b'l', 15)], None);
+    code.extend_from_slice(&[0x20; 16]);
+    ins(&mut code, "0011110E kkkkDDDD", &[(b'k', 3), (b'D', 10)], None);
+    let load = |t| encode_bits("1010DDDD MMMMMMMM", &[(b'D', t)], false, None, &[]).unwrap();
+    // its place in the window as the DSP sees it
+    let at = 0x00FF_FF00 + code.len() as u32;
+    let packet = ngfxe_isa_c55x::soft_dual::encode_memory(&load(4), &load(5), 2 << 3, 2 << 3).unwrap();
+    code.extend_from_slice(packet.bytes());
+    let back = (code.len() - from + 2) as u32;
+    ins(&mut code, "0100101E 0LLLLLLL", &[(b'L', 0x80 - back)], None);
+    let (mut a, mut b) = (running_mcu(&bf, Some(&code)), running_mcu(&bf, Some(&code)));
+    let (mut la, mut lb) = (Vec::new(), Vec::new());
+    let events = a.fab().dsp_fabric().expect("the one fabric").events;
+    let batched = interleaved_said(&mut a, K, &mut la);
+    gated_steps(&mut b, K);
+    b.take_diags(&mut lb);
+    assert!(batched > K / 2, "{batched} of {K} steps batched");
+    let [la, lb] = [la, lb].map(|lines| -> Vec<String> {
+        let lines = lines.iter().map(ToString::to_string);
+        lines.filter(|l| l.contains("bus error")).collect()
+    });
+    assert_eq!(la, lb);
+    let place = format!("lead3     dsp bus error at {at:06X}h after ");
+    assert!(la.len() > 10 && la.iter().all(|l| l.starts_with(&place)), "{la:?}");
+    let dsp = a.fab().dsp_fabric().expect("the one fabric");
+    assert_eq!(dsp.bus_errors, [(at, la.len() as u64)]);
+    // its other accesses are plain reads
+    assert_eq!(
+        dsp.events - events,
+        la.len() as u64,
+        "each ends a run-ahead run in its step"
+    );
+    assert!(sections_of(&mut a) == sections_of(&mut b));
+}
+
 /// An MCU address in bank 7 (shared with the DSP, executed by the MCU in the PDRAM; bank 8's move never shows another
 /// bank there), past its first 256 bytes, and the DSP data word that writes the same byte.
 fn shared_code(n: &UppNode) -> (u32, u32) {

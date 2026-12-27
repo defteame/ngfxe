@@ -15,7 +15,7 @@
 //! memory between masters), the lines quiet once drained.
 
 use ngfxe_cpu_c55x::regs::PROG_MASK;
-use ngfxe_cpu_c55x::{BusFault, C55xBus, CoreFacts, LineFall, Quiet};
+use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, CoreFacts, LineFall, Quiet};
 use ngfxe_emu_bus::{Bus, NoObserver, Stores, words};
 use ngfxe_emu_core::{AccessAttrs, AccessCtx, Origin, StepCrossing, StoreId, Stream, Time};
 use ngfxe_subsys_lead3::bus::{self as lead3, Lead3Host, Lead3Side, Parts, PartsRef};
@@ -25,6 +25,7 @@ use crate::devs::Devs;
 use crate::dsp_views::{fetched, in_sdram};
 use crate::fabric::{Fab, TPS, ticks};
 use crate::quiet::Moves;
+use crate::second::Why;
 
 impl Fab {
     /// Whether program byte `b` lies in the DSP's flash window.
@@ -498,6 +499,16 @@ impl C55xBus for Fab {
             self.lead_bundle();
         }
         self.lead.live
+    }
+
+    /// A line of the machine's; in the DSP's own node its core goes home, for the machine's to take the step.
+    fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
+        if self.second.is_some() {
+            self.second_home(Why::Access, e.pc);
+        } else if let Some(d) = self.dsp.as_deref_mut() {
+            d.bus_error(&mut self.cx.fx, "dsp", e);
+        }
+        Ok(())
     }
 
     /// Stopped before an access that waits for the MCU, the bundle's writes are put back first (`crate::lead`).

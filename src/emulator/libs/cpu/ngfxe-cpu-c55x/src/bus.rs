@@ -22,6 +22,7 @@
 use ngfxe_emu_core::{IrqInputs, Origin, StepCrossing};
 
 use crate::facts::{CoreFacts, VectorReturn};
+use crate::stop::BusError;
 
 /// Why the bus refused an access.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -104,6 +105,17 @@ pub trait C55xBus: StepCrossing {
     /// # Errors
     /// [`BusFault`] when the node refuses the port.
     fn io_write(&mut self, port: u16, value: u16, at: Origin) -> Result<(), BusFault>;
+
+    /// The core raised the bus error `e` and goes on from it: told at its packet's end, after the packet's accesses,
+    /// for the node's log. Nothing by default.
+    ///
+    /// # Errors
+    /// [`BusFault::Stall`] from a bus that puts back what the packet wrote ([`C55xBus::undoes_writes`]): the packet
+    /// runs again whole, and tells it again.
+    fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
+        let _ = e;
+        Ok(())
+    }
 
     /// The interrupt inputs at an instruction boundary, as the part's interrupt fabric drives them now. `None` (the
     /// default): the lines last given through [`ngfxe_emu_core::Processor::set_irq_inputs`].

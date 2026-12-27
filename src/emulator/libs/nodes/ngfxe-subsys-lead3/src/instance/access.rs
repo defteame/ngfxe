@@ -209,6 +209,18 @@ impl Lead3Instance {
         }
     }
 
+    /// The bus error `e` DSP `who`'s core raised and goes on from: a line each, counted by its place for the report,
+    /// and an event, which ends the core's run in its step.
+    #[cold]
+    pub fn bus_error(&mut self, fx: &mut ngfxe_emu_core::Effects, who: &str, e: &ngfxe_cpu_c55x::BusError) {
+        self.events += 1;
+        match self.bus_errors.iter_mut().find(|(pc, _)| *pc == e.pc) {
+            Some((_, n)) => *n += 1,
+            None => self.bus_errors.push((e.pc, 1)),
+        }
+        fx.print(Stream::Stderr, format_args!("lead3     {who} {e}"));
+    }
+
     /// Replaces the I/O view with `io` (a node's RHEA dual view, attached once) and forgets both views' remembered
     /// regions.
     pub fn set_io_view(&mut self, io: View<Be32>) {

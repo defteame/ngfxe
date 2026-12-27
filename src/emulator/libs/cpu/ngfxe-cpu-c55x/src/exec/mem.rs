@@ -26,12 +26,48 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
                 fault,
             }),
             Unmapped::Berr => {
-                let v = self.core.regs.ifr[1] | 1 << 8;
-                self.put_ifr(1, v);
-                self.set_mode(Mode::Cberr, true);
+                self.raise_bus_error();
                 Ok(())
             }
         }
+    }
+
+    /// Raises the bus-error interrupt: IFR1's BERRINTF (bit 8, vector 24) and, where the layout has it, CBERR set. The
+    /// next boundary takes the interrupt if IER1 enables it and INTM lets it; masked, the flag waits (SPRU371F §6.7)
+    /// \[C:doc\].
+    pub(crate) fn raise_bus_error(&mut self) {
+        let v = self.core.regs.ifr[1] | 1 << 8;
+        self.put_ifr(1, v);
+        self.set_mode(Mode::Cberr, true);
+    }
+
+    /// The word a soft-dual packet's second member reads at an MMR through its `Ymem` ([`Exec::soft_dual_mmr`]):
+    /// the bus error raised, and 0. No document assures a value (SPRU371F Table 6-20 leaves open what the instruction
+    /// does then); 0 is this core's choice, what its other refused reads give \[S\]. The packet's end tells the bus
+    /// ([`Exec::tell_bus_error`]).
+    #[cold]
+    #[inline(never)]
+    fn ymem_bus_error(&mut self) -> u16 {
+        self.raise_bus_error();
+        0
+    }
+
+    /// Tells the bus, whose node has the log, of the bus error the packet at `pc` raised at MMR `mmr` and the core goes
+    /// on from.
+    ///
+    /// # Errors
+    /// The stall of a bus that has the bundle run again ([`C55xBus::bus_error`]).
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn tell_bus_error(&mut self, pc: u32, mmr: u8) -> Result<(), Stop> {
+        let e = BusError {
+            pc,
+            mmr,
+            instret: self.core.instret,
+        };
+        self.bus
+            .bus_error(&e)
+            .map_err(|_| self.stalled(AddrSpace::Data, u32::from(mmr), false))
     }
 
     /// The stop a stalled access ends the bundle with: the stall itself, which the core undoes
@@ -75,6 +111,9 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
     pub fn read16(&mut self, ea: Ea) -> Result<u16, Stop> {
         match ea {
             Ea::Mmr(a) => {
+                if P && self.ymem_mmr.is_some() && self.member != 0 {
+                    return Ok(self.ymem_bus_error());
+                }
                 let Some(r) = mmr::decode(self.core.cfg.page, a) else {
                     return Err(Stop::UnknownMmr { addr: a, write: false });
                 };
@@ -131,6 +170,12 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
                     // revision 2's dual writes ([`Exec::soft_dual_mmr`])
                     return Err(Stop::Invalid(
                         "an MMR written through a soft-dual packet's Xmem: the bus it takes is open (L3-SD-UNDECIDED) \
+                         [U]",
+                    ));
+                }
+                if self.ymem_mmr.is_some() && self.member != 0 {
+                    return Err(Stop::Invalid(
+                        "an MMR written through a soft-dual packet's Ymem: the bus it takes is open (L3-SD-UNDECIDED) \
                          [U]",
                     ));
                 }

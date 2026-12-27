@@ -5,9 +5,9 @@
 use super::*;
 
 impl Lead3Instance {
-    /// The fabric's end-of-run lines: the DSP's accesses by view, the flash while busy, its timing, the rings' gate,
-    /// the banks it reached that the MCU held, and what it met that nothing decodes. The ports no model declares are
-    /// the RHEA latch's line, in the SoC's report.
+    /// The fabric's end-of-run lines: the DSP's accesses by view, the flash while busy, its bus errors, its timing, the
+    /// rings' gate, the banks it reached that the MCU held, and what it met that nothing decodes. The ports no model
+    /// declares are the RHEA latch's line, in the SoC's report.
     ///
     /// # Errors
     ///
@@ -33,6 +33,9 @@ impl Lead3Instance {
             self.n_flash_fetch_busy,
             self.n_flash_read_busy
         )?;
+        for (pc, n) in &self.bus_errors {
+            writeln!(f, "dsp-mem   {n} bus error(s) at pc 0x{pc:06X}, gone on from")?;
+        }
         let t = self.timing;
         writeln!(
             f,

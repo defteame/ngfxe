@@ -31,8 +31,8 @@
 
 use ngfxe_cpu_c55x::regs::PROG_MASK;
 use ngfxe_cpu_c55x::{
-    BusFault, C55xBus, CoprOp, CoprResult, CoreFacts, LineFall, MmapHigh, MmrPages, Quiet, St2High, VectorReturn,
-    VectorSlot,
+    BusError, BusFault, C55xBus, CoprOp, CoprResult, CoreFacts, LineFall, MmapHigh, MmrPages, Quiet, St2High,
+    VectorReturn, VectorSlot,
 };
 use ngfxe_emu_bus::{Bus, BusObserver, Region, Stores, words};
 use ngfxe_emu_core::trace::tag as trace_tag;
@@ -979,6 +979,21 @@ impl C55xBus for Fab {
     /// (`crate::dsps_apart`).
     fn undoes_writes(&self) -> bool {
         self.apart.on
+    }
+
+    /// A line of the machine's: a first run apart ends before the packet, which the batch's step runs, and the A-DSP's
+    /// second node sends its core home, for the machine's to take the step.
+    fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
+        if self.apart.on {
+            return Err(self.apart_meet(Meet::Read));
+        }
+        if self.second.is_some() {
+            self.second_home(crate::second::Why::Access, e.pc);
+            return Ok(());
+        }
+        let k = self.dsp_index();
+        self.dsps[k].bus_error(&mut self.cx.fx, crate::AGENTS[1 + k], e);
+        Ok(())
     }
 }
 

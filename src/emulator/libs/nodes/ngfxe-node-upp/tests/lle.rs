@@ -35,7 +35,7 @@ mod timing;
 mod xlat;
 
 use ngfxe_emu_core::build::{Accel, BootState, LaidMedia, NodeBuildOptions};
-use ngfxe_emu_core::{AgentId, GateReasons, MasterId, Node, RunExit, StepNode, Time};
+use ngfxe_emu_core::{AgentId, DiagEvent, GateReasons, MasterId, Node, RunExit, StepNode, Time};
 use ngfxe_emu_instruments::trace::{self, Header};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_mdi::mdit;
@@ -296,6 +296,11 @@ fn running_mcu_with(bf: &BoardFacts, code: Option<&[u8]>, o: &UppOptions) -> Upp
 /// `k` steps of `n` as the machine takes them when the node interleaves: item 5's plain batch (the MCU's and agent 1's
 /// steps), or the general step where the node declines one. Returns how many steps the batches took.
 fn interleaved_steps(n: &mut UppNode, k: u64) -> u64 {
+    interleaved_said(n, k, &mut Vec::new())
+}
+
+/// ... and what the machine printed meanwhile.
+fn interleaved_said(n: &mut UppNode, k: u64, lines: &mut Vec<DiagEvent>) -> u64 {
     let to = n.clock().steps + k;
     let mut batched = 0;
     while n.clock().steps < to {
@@ -305,8 +310,7 @@ fn interleaved_steps(n: &mut UppNode, k: u64) -> u64 {
         if p.steps == 0 {
             gated_steps(n, 1);
         }
-        let mut lines = Vec::new();
-        n.take_diags(&mut lines);
+        n.take_diags(lines);
     }
     batched
 }

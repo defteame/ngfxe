@@ -76,13 +76,14 @@ impl Reference {
             let adw: Vec<Wr> = logs.iter().flat_map(|l| l.regs.iter().copied()).collect();
             let mut mid = pre.clone();
             apply(self.cfg.model, &mut mid, &adw)?;
+            let mut bus_error = false;
             if k == 0 && knobs.rptcc_exit_store {
                 let mut xlogs: Vec<Log> = ms.iter().map(|_| Log::default()).collect();
                 for (i, m) in ms.iter().enumerate() {
                     if !m.x {
                         continue;
                     }
-                    soft_mmr(&self.cfg, i == 0, m, &ops[i], pc)?;
+                    soft_mmr(&self.cfg, i == 0, m, &mut ops[i], pc)?;
                     let mut c = Ctx {
                         cfg: &self.cfg,
                         st: &mid,
@@ -96,14 +97,19 @@ impl Reference {
                     };
                     sem::run(&mut c)?;
                     port_direction(&ops[i], &xlogs[i], pc)?;
-                    soft_mmr_written(&self.cfg, m, &ops[i], &xlogs[i], pc)?;
+                    soft_mmr_done(&self.cfg, m, &ops[i], &mut xlogs[i], pc)?;
                 }
                 for l in &xlogs {
                     w.mem.extend(l.mem.iter().copied());
+                    // its accesses were made: a bus error one of them raised stands [S]
+                    bus_error |= l.bus_error.get();
                 }
             }
             side_effects(self.cfg.model, &pre, &mut mid, &logs, &adw, &[], pc)?;
             mid.stack_init |= stack_loads(&ms, &logs);
+            if bus_error {
+                mid.ifr[1] |= BERRINTF as u16;
+            }
             *st = mid;
         }
         // the failing iteration's stores are the packet's writes: one word twice is undefined, as in any packet

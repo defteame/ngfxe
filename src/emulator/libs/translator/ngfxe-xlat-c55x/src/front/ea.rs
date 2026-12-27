@@ -333,8 +333,9 @@ pub(super) fn smem<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated<
 fn locate<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated<(Option<Stage>, Val)> {
     // a soft-dual member: its dual operand stands for its operand byte (`L3-SD-MEM`), Table 6-2's MMM codes. The first
     // member's word reaches an MMR as a single operand's does, where its offset or its pointer's entry value puts it
-    // there (`L3-SD-XMEM-MMR`: the D bus; a write through it then stops, `Tx::write`); the second's `Ymem` and a long
-    // word are open (`L3-SD-UNDECIDED`): the fast path's guard leaves the block, and the interpreter stops there
+    // there (`L3-SD-XMEM-MMR`: the D bus; a write through it then stops, `Tx::write`). The second's `Ymem` reaches none
+    // (`L3-SD-YMEM-MMR`) and a long word is open (`L3-SD-UNDECIDED`): the fast path's guard leaves the block, and the
+    // interpreter raises the bus error or stops there
     if let Some(code) = o.dual_code() {
         let (p, m) = dual_ptr(code);
         let circ = circular(t, qcirc(o)?, p)?;

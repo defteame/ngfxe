@@ -24,6 +24,7 @@ use ngfxe_emu_core::Origin;
 
 use crate::bus::{BusFault, C55xBus};
 use crate::facts::VectorReturn;
+use crate::stop::BusError;
 
 pub mod periph;
 
@@ -98,6 +99,8 @@ pub struct BareBus {
     rule_state: Vec<RuleState>,
     /// The die's return for the Lead3's vector bits `10`, where it was told one ([`BareBus::with_vector_return`]).
     vector_return: Option<VectorReturn>,
+    /// The bus errors the core went on from, in order.
+    pub bus_errors: Vec<BusError>,
 }
 
 impl BareBus {
@@ -312,6 +315,11 @@ impl C55xBus for BareBus {
 
     fn io_write(&mut self, port: u16, value: u16, at: Origin) -> Result<(), BusFault> {
         self.io(port, Some(value), at.pc);
+        Ok(())
+    }
+
+    fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
+        self.bus_errors.push(*e);
         Ok(())
     }
 }
