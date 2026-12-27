@@ -129,8 +129,8 @@ const USB_LINES: &str = concat!(
     "doc:rh51/Schematics 5.0 sheets A-3 and A-2 (D440's _INT, _RESET, SUSPEND, WAKEUP and _VBUSON on GenIO16, 27, 13, 28 ",
     "and 2, its A0 on the address line 16) [C]; ",
     builds!(
-        "(eusbcc.dll sets GenIO2 and 13 as inputs and 27 and 28 as outputs at 0x503F5190, routes GenIO interrupt line 2 to ",
-        "GenIO16, falling, and line 6 to GenIO2, both edges, and pulses GenIO27 low at 0x503F5B5C) [C:fw]"
+        "(eusbcc.dll sets GenIO2 and 13 as inputs and 27 and 28 as outputs at 0x503F4190, routes GenIO interrupt line 2 to ",
+        "GenIO16, falling, and line 6 to GenIO2, both edges, and pulses GenIO27 low at 0x503F4B5C) [C:fw]"
     )
 );
 

@@ -4,15 +4,15 @@
 //! data port of eight bits on the flash bus, one interrupt line, and sixteen endpoints with buffers of their own.
 //!
 //! No data sheet of the ISP1182 was found. Its sibling's, the ISP1183's (rev. 01), names every command the 7610's
-//! driver sends, with the same bytes and the same order \[C:doc\] \[C:fw: `eusbcc.dll` 4.0421.4 at `0x503F0BF0`\]; this
+//! driver sends, with the same bytes and the same order \[C:doc\] \[C:fw: `eusbcc.dll` 4.0421.4 at `0x503EFBF0`\]; this
 //! is that chip, on its eight-bit bus and without its DMA.
 //!
 //! What the driver does \[C:fw\]. A command goes to address A0 high, its data bytes to and from A0 low, the low byte
-//! first (`0x503F67DC`, `0x503F68A8`). To start it pulses `RESET_N`, writes the endpoint configurations, enables the
+//! first (`0x503F57DC`, `0x503F58A8`). To start it pulses `RESET_N`, writes the endpoint configurations, enables the
 //! interrupts of a reset, a resume, a suspend and endpoint 0 (`0x307`), and turns on the interrupt line and the pull-up
-//! together (`Mode` 9, `0x503F5D80`). Its interrupt routine reads `Interrupt` once, then the status of each endpoint
-//! that has its bit there (`0x503F6480`). A packet is read as two bytes of length and the data, a SETUP packet
-//! acknowledged, the buffer cleared (`0x503F6974`); one is sent the same way round and validated (`0x503F6CEC`).
+//! together (`Mode` 9, `0x503F4D80`). Its interrupt routine reads `Interrupt` once, then the status of each endpoint
+//! that has its bit there (`0x503F5480`). A packet is read as two bytes of length and the data, a SETUP packet
+//! acknowledged, the buffer cleared (`0x503F5974`); one is sent the same way round and validated (`0x503F5CEC`).
 //!
 //! Not modelled: DMA, the start-of-frame interrupts and the frame number (nothing of the driver uses them), the pulsed
 //! interrupt line, isochronous packets of more than 64 bytes, the clock's own suspend. A command of those is counted

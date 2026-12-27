@@ -28,7 +28,7 @@ pub static ISP1182_4342163: UsbControllerPart = UsbControllerPart {
         ModelKey("isp1182"),
         wd2_builds!(
             "(eusbcc.dll of 4.0421.4 sends the commands of the ISP1183's data sheet, the same bytes in the same order: \
-             its register access at 0x503F67DC and 0x503F68A8, its buffers' at 0x503F6974 and 0x503F6CEC) [C:fw]"
+             its register access at 0x503F57DC and 0x503F58A8, its buffers' at 0x503F5974 and 0x503F5CEC) [C:fw]"
         ),
     ),
 };
