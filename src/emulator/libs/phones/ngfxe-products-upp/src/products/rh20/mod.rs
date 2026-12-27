@@ -38,6 +38,7 @@ use crate::shared;
 use crate::shared::builds::{self, Verified};
 use crate::shared::volume;
 
+pub mod accessory_ids;
 pub mod content;
 
 /// The external RAM chip select's base, on every board of this product.
@@ -497,7 +498,7 @@ pub static B0408: Build = Verified {
     pins: &PINS_0408,
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0408, DSP_BYTES)],
-    accessory_ids: &shared::accessory_ids::RH20_0408,
+    accessory_ids: &accessory_ids::RH20_0408,
     die: "17180df39d3f91cb1aac7a4561605851084ff2083a2831143a8ed5a5e260da98",
     bare_die: Some("9a166f7d79bfb812a250bbce01980c3dd836fe3fdd98bcd28cda6c02f3f45411"),
     shard: builds::SHARD_RH20,
@@ -518,7 +519,7 @@ pub static B0634: Build = Verified {
     pins: &PINS_0634,
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0634, DSP_BYTES)],
-    accessory_ids: &shared::accessory_ids::RH20_0634,
+    accessory_ids: &accessory_ids::RH20_0634,
     die: "8cfc899ab2033bbe7fa34b6cfa9222cbbfa740177bd46f485088c0d8544e8854",
     bare_die: Some("ade71dacf6760d777c4136312053ef560cbfdaae6ef336550d7a78f6606d7f05"),
     shard: builds::SHARD_RH20,

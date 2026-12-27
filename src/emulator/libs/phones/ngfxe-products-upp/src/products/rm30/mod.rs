@@ -37,6 +37,7 @@ use ngfxe_parts::{camera, combo, ir, panels, power, rf, uem, upp};
 use crate::shared;
 use crate::shared::volume;
 
+pub mod accessory_ids;
 pub mod content;
 pub mod keypad;
 
@@ -389,7 +390,7 @@ pub static V0522: Build = Build {
             596_476,
             shared::dsp::MAILBOX_RINGS_250_500,
         )],
-        accessory_ids: &shared::accessory_ids::RM30_0522,
+        accessory_ids: &accessory_ids::RM30_0522,
         die: "edea9c6abeb3340086400f0ddc922650d85b796c6ceb2ae875c361d151478357",
         bare_die: None,
         shard: shared::builds::SHARD_RM30,
@@ -422,7 +423,7 @@ pub static V0352: Build = Build {
         594_172,
         shared::dsp::MAILBOX_RINGS_250_500,
     )],
-    accessory_ids: Some(&shared::accessory_ids::RM30_0352),
+    accessory_ids: Some(&accessory_ids::RM30_0352),
     status: BuildStatus::Bringup {
         die: Some("7fb0534eb793c09b0b3e39eafd5d3b7523401c3b952d87e1db924eda6d72e6f1"),
         bare_die: None,

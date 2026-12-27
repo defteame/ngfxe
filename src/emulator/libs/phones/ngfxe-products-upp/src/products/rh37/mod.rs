@@ -40,6 +40,7 @@ use crate::shared;
 use crate::shared::builds::{self, Verified};
 use crate::shared::volume;
 
+pub mod accessory_ids;
 pub mod content;
 pub mod keypad;
 
@@ -483,7 +484,7 @@ pub static V0622: Build = Build {
             596_476,
             shared::dsp::MAILBOX_RINGS_250_500,
         )],
-        accessory_ids: &shared::accessory_ids::RH37_0622,
+        accessory_ids: &accessory_ids::RH37_0622,
         die: "4b37cb1bdd8fa7e461d9d7c296d77b44dcc16f5634a17d763db03047d2a42df8",
         bare_die: None,
         shard: builds::SHARD_RH37,
