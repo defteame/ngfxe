@@ -991,10 +991,14 @@ pub fn mail() -> Vec<Vec<u8>> {
         multipart/mixed; boundary=x\r\n\r\n--x\r\nContent-Type: multipart/alternative; boundary=\"y\"\r\n\r\n--y\r\n\
         \r\nplain\r\n--y\r\nContent-Type: text/html\r\n\r\n<p>plain\r\n--y--\r\n--x\r\nContent-Type: image/gif; \
         name=a.gif\r\nContent-Transfer-Encoding: base64\r\n\r\nR0lGODlh\r\n--x--\r\n";
+    let heads = b"From: \"\\\"B, C\\\"\" (note) <\"b c\"@d.org>\r\nTo: Team: <e@[IPv6:1::2]>, f@;,\r\n \
+        =?utf-8?Q?=3D?a?Q?g?=\r\n =?a?B?Zw==?= <g@h>\r\nCc: lone\r\nContent-Type: text/plain; name=\"\\\"i\\\".txt\"\r\n\
+        Content-Disposition: attachment;\r\n filename*=utf-8''%C3%A9.txt\r\n\r\n\xC3\x83\xC2\xA1\r\n";
     vec![
         ngfxe_media::mail::write(&a_mail(), "1@operator", 1_790_000_000),
         latin.to_vec(),
         nested.to_vec(),
+        heads.to_vec(),
     ]
 }
 

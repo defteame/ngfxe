@@ -72,6 +72,67 @@ impl Address {
             format!("{}@{}", self.mailbox, self.host)
         }
     }
+
+    /// The address as a person reads it: `Name <address>`, or the address alone.
+    fn shown(&self) -> String {
+        if self.name.is_empty() {
+            self.addr()
+        } else {
+            format!("{} <{}>", self.name, self.addr())
+        }
+    }
+
+    /// An address of these words in the one form that reads the same after it was written: the name without quotes
+    /// around it, no `@` at the address's end, no space beside the one that parts it, and in it neither a character of
+    /// control nor one that means something between `<` and `>`. None where nothing is left.
+    fn settled(name: &str, addr: &str) -> Option<Address> {
+        let mut name = one_line(name).trim().to_owned();
+        while let Some(inner) = unquoted(&name) {
+            name = inner.trim().to_owned();
+        }
+        let addr = one_line(addr).replace(['"', '(', '<', '>'], "");
+        let addr = addr
+            .trim_start()
+            .trim_end_matches(|c: char| c == '@' || c.is_whitespace());
+        if addr.is_empty() {
+            return None;
+        }
+        let (mailbox, host) = addr.rsplit_once('@').unwrap_or((addr, ""));
+        Some(Address {
+            name,
+            mailbox: mailbox.trim_end().to_owned(),
+            host: host.trim_start().to_owned(),
+        })
+    }
+
+    /// The address a person gives or [`read()`] shows, settled. The name is all that stands before the last `<`, a comma
+    /// or a bracket in it too. Without a name it is the first address of a list, or the whole text where that would be
+    /// no address (`e@[IPv6:1::2]`).
+    fn given(text: &str) -> Option<Address> {
+        let once = |text: &str| {
+            let text = one_line(text);
+            let text = text.trim();
+            let parts = text.strip_suffix('>').and_then(|t| t.rsplit_once('<'));
+            let (name, addr) = parts.unwrap_or(("", text));
+            let named = Address::settled(name, addr).filter(|a| !a.name.is_empty());
+            named.or_else(|| {
+                addresses(addr)
+                    .iter()
+                    .find_map(|a| Address::settled(&a.name, &a.addr()))
+                    .filter(|a| !a.host.is_empty() || !addr.contains('@'))
+                    .or_else(|| Address::settled("", addr))
+            })
+        };
+        // each round takes something away or is the last
+        let mut a = once(text)?;
+        loop {
+            let next = once(&a.shown())?;
+            if next == a {
+                return Some(a);
+            }
+            a = next;
+        }
+    }
 }
 
 /// The days of the week from 1 January 1970, a Thursday.
@@ -178,7 +239,7 @@ fn one_line(text: &str) -> String {
 /// `text` as an unstructured field's value or a name: as it is in ASCII, else as RFC 2047's encoded words.
 fn words(text: &str) -> String {
     let text = one_line(text);
-    if text.is_ascii() && !text.contains("=?") {
+    if is_plain(&text) {
         return text;
     }
     let mut out = String::new();
@@ -217,21 +278,42 @@ fn quoted(s: &str) -> String {
     out
 }
 
+/// What a quoted string holds, where `s` is one from its first character to its last.
+fn unquoted(s: &str) -> Option<String> {
+    let mut chars = s.strip_prefix('"')?.chars();
+    let mut out = String::new();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => return chars.next().is_none().then_some(out),
+            '\\' => out.extend(chars.next()),
+            c => out.push(c),
+        }
+    }
+    None
+}
+
+/// Whether `text` goes into a head as it is: ASCII, with nothing a reader takes for an encoded word.
+fn is_plain(text: &str) -> bool {
+    text.is_ascii() && !text.contains("=?")
+}
+
 /// An address given as text, as a head writes it.
 fn address_text(given: &str) -> String {
-    let given = one_line(given);
-    let Some(a) = addresses(&given).into_iter().next() else {
+    let Some(a) = Address::given(given) else {
         return String::new();
     };
-    if a.name.is_empty() {
-        return a.addr();
-    }
-    let name = if a.name.is_ascii() {
+    let addr = a.addr();
+    let name = if !a.name.is_empty() && is_plain(&a.name) {
         quoted(&a.name)
     } else {
         words(&a.name)
     };
-    format!("{name} <{}>", a.addr())
+    match name.as_str() {
+        // these end an address or a group's name in a list
+        "" if addr.contains([',', ';', ':']) => format!("<{addr}>"),
+        "" => addr,
+        name => format!("{name} <{addr}>"),
+    }
 }
 
 fn address_list(all: &[String]) -> String {
@@ -240,14 +322,14 @@ fn address_list(all: &[String]) -> String {
 }
 
 /// A name parameter, `key="name"`; a name outside ASCII in RFC 2231's form beside an encoded word, as mail programs
-/// of the phones' day wrote and read it.
+/// of the phones' day wrote and read it. One with an encoded word in it goes as such a word alone: a reader looks for
+/// words in either form.
 fn name_param(key: &str, name: &str) -> String {
-    let name = one_line(name);
-    if name.is_ascii() {
-        return format!(";\r\n {key}={}", quoted(&name));
+    if is_plain(name) {
+        return format!(";\r\n {key}={}", quoted(name));
     }
     let word = format!("=?utf-8?B?{}?=", base64(name.as_bytes()));
-    if key == "filename" {
+    if key == "filename" && !name.contains("=?") {
         let mut star = String::new();
         for b in name.bytes() {
             if b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_') {
@@ -266,8 +348,9 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
     text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l))
 }
 
-/// Text as its charset, transfer encoding and encoded octets.
+/// Text as its charset, transfer encoding and encoded octets. CRs after its last line end nothing and are left out.
 fn encode_text(text: &str) -> (&'static str, &'static str, Vec<u8>) {
+    let text = text.trim_end_matches('\r');
     let short = lines(text).all(|l| l.len() <= PLAIN_LINE && !l.starts_with("--=_") && !l.ends_with(' '));
     let plain = |c: char| c.is_ascii() && (!c.is_ascii_control() || matches!(c, '\n' | '\r' | '\t'));
     if short && text.chars().all(plain) {
@@ -281,8 +364,9 @@ fn encode_text(text: &str) -> (&'static str, &'static str, Vec<u8>) {
         return ("us-ascii", "7bit", out);
     }
     let latin: Option<Vec<u8>> = text.chars().map(|c| u8::try_from(u32::from(c)).ok()).collect();
-    // C1's codes are no characters of ISO 8859-1 text
-    match latin.filter(|b| !b.iter().any(|b| (0x80..0xA0).contains(b))) {
+    // C1's codes are no characters of ISO 8859-1 text, and octets that are UTF-8 as well would be read as that
+    let latin = latin.filter(|b| !b.iter().any(|b| (0x80..0xA0).contains(b)));
+    match latin.filter(|b| b.is_ascii() || core::str::from_utf8(b).is_err()) {
         Some(b) => ("iso-8859-1", "quoted-printable", quoted_printable(&b)),
         None => ("utf-8", "quoted-printable", quoted_printable(text.as_bytes())),
     }
@@ -336,7 +420,8 @@ fn put_part(out: &mut Vec<u8>, p: &Part, own: bool) {
     } else {
         "application/octet-stream".to_owned()
     };
-    let name = if p.name.is_empty() { "attachment" } else { &p.name };
+    let name = file_name(p);
+    let name = if name.is_empty() { "attachment" } else { &name };
     out.extend_from_slice(
         format!(
             "Content-Type: {media}{}\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment{}\r\n\r\n",
@@ -363,9 +448,14 @@ fn is_media(s: &str) -> bool {
     s.split_once('/').is_some_and(|(a, b)| token(a) && token(b))
 }
 
+/// Part `p`'s name as a head holds it: no character of control, no space around it.
+fn file_name(p: &Part) -> String {
+    one_line(&p.name).trim().to_owned()
+}
+
 /// Whether part `p` is a message's own text.
 fn own_text(p: &Part) -> bool {
-    p.name.is_empty() && p.media() == "text/plain"
+    file_name(p).is_empty() && p.media() == "text/plain"
 }
 
 /// The message `m` in octets, its `Date` `seconds` after 1970-01-01 00:00 UTC, its `Message-ID` `<id>`.
@@ -817,13 +907,7 @@ pub fn read(raw: &[u8]) -> Mail {
         head.iter()
             .filter(|f| f.name.eq_ignore_ascii_case(name))
             .flat_map(|f| addresses(&f.value))
-            .map(|a| {
-                if a.name.is_empty() {
-                    a.addr()
-                } else {
-                    format!("{} <{}>", a.name, a.addr())
-                }
-            })
+            .map(|a| a.shown())
             .collect()
     };
     let mut parts = Vec::new();

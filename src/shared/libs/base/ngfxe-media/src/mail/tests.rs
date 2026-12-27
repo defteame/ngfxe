@@ -225,6 +225,85 @@ fn address_lists() {
     assert_eq!(got, want.map(|(a, b)| (a.to_owned(), b.to_owned())));
 }
 
+/// What `raw` reads as after it was written once: written again, it reads the same.
+fn settled(raw: &[u8]) -> Mail {
+    let once = read(&write(&read(raw), "1@operator", 0));
+    assert_eq!(read(&write(&once, "1@operator", 0)), once);
+    once
+}
+
+/// An address full of characters of control, as a fuzzer made it: it is written without the space after its first `@`
+/// and without the lone ones at its end.
+#[test]
+fn an_address_of_control_characters() {
+    let raw = b"From: \"B, C\" <b@\x95.org>\r\nTo: phone@oprt/a\xff\xff\xff\xff\xff\xff\xff\x02ve; bouot<b@\
+        \x15\x15\x15\x15\x15\x15\x15\x15\x15b\0\0\0\0\0\0\0\0`\0\0\0\0\0\0nam:@\0@\
+        \0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\r\nSubjeb:0 ?eo-Version: 1.0\r\n\
+        Conten--\r\xa5--dX@e.org\r\nMIME-Version: 0.0\r\nConten--e64\r\n\r\nR0lGO\rDlh\r\n--x--\r\n";
+    assert_eq!(raw.len(), 219);
+    let m = settled(raw);
+    assert_eq!(m.from, "B, C <b@.org>");
+    assert_eq!(m.to, ["phone@oprt/aÿÿÿÿÿÿÿ ve", "bouot <b@b ` nam:>"]);
+}
+
+/// Addresses with anything in them that a head's own marks are made of have one form from the first writing on.
+#[test]
+fn addresses_stay_as_they_are_written() {
+    for (list, want) in [
+        ("a@b.org", "a@b.org"),
+        ("\"Ann Other\" <ann@example.org>", "Ann Other <ann@example.org>"),
+        ("\"Ann (work)\" <ann@example.org>", "Ann (work) <ann@example.org>"),
+        (
+            "=?iso-8859-1?Q?M=FCller=2C_J=F6rg?= <o'neil+x@example.org>",
+            "Müller, Jörg <o'neil+x@example.org>",
+        ),
+        (
+            "+380501234567/TYPE=PLMN@mms.example.org",
+            "+380501234567/TYPE=PLMN@mms.example.org",
+        ),
+        ("<e@[IPv6:1::2]>", "e@[IPv6:1::2]"),
+        ("a@", "a"),
+        ("Ann <b@c @ @>", "Ann <b@c>"),
+        ("b @ c", "b@c"),
+        ("\"\\\"B, C\\\"\" <b@c>", "B, C <b@c>"),
+        ("\"a <b>\" <c@d>", "a <b> <c@d>"),
+        ("\"\" <c@d>", "c@d"),
+        ("<\"b (c)\"@d>", "b@d"),
+        ("\"b,c\"@d", "b,c@d"),
+        ("\"a@b,c\"@d", "a@b"),
+        ("=?utf-8?Q?=3D=3Fa=3FQ=3Fg=3F=3D?= <g@h>", "=?a?Q?g?= <g@h>"),
+    ] {
+        assert_eq!(settled(format!("To: {list}\r\n\r\n").as_bytes()).to, [want], "{list}");
+    }
+    assert!(settled(b"To: <@ @>, \"\x01\", @\r\n\r\n").to.is_empty());
+    // as a person types them: a name's comma without quotes, two addresses at once
+    let mut m = mail(vec![]);
+    m.to = vec!["Müller, Jörg <j@example.org>".to_owned(), "a@b, c@d".to_owned()];
+    assert_eq!(read(&write(&m, "1@m", 0)).to, ["Müller, Jörg <j@example.org>", "a@b"]);
+}
+
+/// Parts' names and texts that a reader could take for something else come back as they were, however often.
+#[test]
+fn names_and_texts_stay_as_they_are_read() {
+    let names = ["=?a?Q?g?=.txt", "é =?utf-8?Q?=C3=A9?=", " a\r\nb ", "\u{1}"];
+    let parts = names.map(|n| file(n, "image/gif", b"GIF89a")).to_vec();
+    let m = settled(&write(&mail(parts), "1@m", 0));
+    let got: Vec<&str> = m.parts.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(got, ["=?a?Q?g?=.txt", "é =?utf-8?Q?=C3=A9?=", "a b", "attachment"]);
+
+    // octets of ISO 8859-1 that are UTF-8 too, and CRs that end no line
+    let texts = ["Ã©", "a\r\r", "é\r\r\r", "a\r\r\nb"];
+    let m = settled(&write(&mail(texts.map(text).to_vec()), "1@m", 0));
+    let got: Vec<&[u8]> = m.parts.iter().map(|p| p.data.as_slice()).collect();
+    assert_eq!(got, ["Ã©", "a", "é", "a\r\r\nb"].map(str::as_bytes));
+    // a text whose name is no more than a space is the message's own
+    let m = settled(b"Content-Type: text/plain; name=\" \"\r\n\r\nHello\r\n");
+    assert_eq!(
+        (m.parts[0].name.as_str(), m.parts[0].data.as_slice()),
+        ("", &b"Hello\r\n"[..])
+    );
+}
+
 /// A file's name in RFC 2231's form.
 #[test]
 fn a_parameter_in_its_extended_form() {
