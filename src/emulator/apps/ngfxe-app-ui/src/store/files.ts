@@ -15,7 +15,7 @@ import { DEFAULT_SORT } from "../model/files/order";
 import { partsOf } from "../model/files/personal";
 import { CARD_STOPPED, CARD_WAITS, CARD_WRITES, exportShort, folderPlace, unitsKept } from "../model/files/words";
 import { errorText } from "../shared/lib/text";
-import { addsByCard, cardIn, drivesReached, faceOf } from "./can";
+import { addsByCard, cardIn, faceOf, foldersOver, isOver } from "./can";
 import { keptData } from "./kept";
 import { cardOf } from "./phones";
 import type { AppState, CardAsk, FilesBusy, FilesSlice, PhoneFilesState } from "./state";
@@ -450,7 +450,7 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
 
     async makeFolder(into, name, key = "") {
       const at = key === "" ? (get().phone?.key ?? "") : key;
-      if (drivesReached(get(), at)) {
+      if (isOver(foldersOver(get(), at), into)) {
         await makeOver(into, name);
         return;
       }
@@ -469,7 +469,7 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
 
     async deleteFolder(folder, key = "") {
       const at = key === "" ? (get().phone?.key ?? "") : key;
-      if (drivesReached(get(), at)) {
+      if (isOver(foldersOver(get(), at), folder)) {
         await deleteOver(folder);
         return;
       }

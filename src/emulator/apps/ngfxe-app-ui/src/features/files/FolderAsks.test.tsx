@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { MockOptions } from "../../core/mock";
+import { foldersOver } from "../../store/can";
 import { dropWords, INTO_THE_FOLDER } from "../../store/content";
 import { folderShown } from "../../store/files";
 import { runningPhone } from "../../test/app";
@@ -212,5 +213,49 @@ describe("the folders of a phone whose drives a link shows", () => {
       expect(given).toHaveBeenCalledTimes(1);
     });
     expect(h.store.getState().cardAsk).toBeNull();
+  });
+});
+
+describe("the folders of a phone's Gallery", () => {
+  const button = (name: string) => within(region()).queryByRole("button", { name });
+
+  it("are made and deleted over the cable while it runs, the ones it came with not deleted", async () => {
+    const { h, user } = await drive({}, "Gallery");
+    const off = [vi.spyOn(h.store.getState(), "restart"), vi.spyOn(h.core, "cardFolder")];
+    const makes = vi.spyOn(h.core, "makeFolder");
+    const deletes = vi.spyOn(h.core, "deleteFiles");
+    expect(button("New folder…")).toBeNull();
+    expect(button("Delete…: Graphics")).toBeNull();
+    await user.click(within(region()).getByRole("button", { name: "Delete…: Music" }));
+    const sure = within(await screen.findByRole("alertdialog", { name: "Delete the folder Music from the phone?" }));
+    expect(sure.getByText("There are no files in it.")).toBeVisible();
+    await user.click(sure.getByRole("button", { name: "Delete" }));
+    await waitFor(() => {
+      expect(button("Delete…: Music")).toBeNull();
+    });
+    expect(deletes.mock.calls[0]?.[1]?.map((f) => f.held.path)).toEqual([["Gallery", "Music"]]);
+    await user.click(await within(region()).findByRole("button", { name: /^Graphics/ }));
+    await user.click(within(region()).getByRole("button", { name: "New folder…" }));
+    const ask = within(await screen.findByRole("dialog", { name: "New folder" }));
+    expect(ask.getByText("In Gallery › Graphics.")).toBeVisible();
+    await user.type(ask.getByRole("textbox", { name: "Name" }), "Trip");
+    await user.click(ask.getByRole("button", { name: "Create" }));
+    await waitFor(() => {
+      expect(names()).toContain("Trip");
+    });
+    expect(makes.mock.calls.map(([into, name]) => [into.held.path, name])).toEqual([[["Gallery", "Graphics"], "Trip"]]);
+    expect(button("Delete…: Trip")).toBeVisible();
+    for (const call of off) expect(call).not.toHaveBeenCalled();
+  });
+
+  it("stay as they are while it does not run", async () => {
+    const { h } = await drive({}, "Gallery");
+    const now = h.store.getState();
+    expect([foldersOver(now), foldersOver(now, now.phone?.key), foldersOver(now, "phone:other")]).toEqual([
+      "own",
+      "own",
+      "none",
+    ]);
+    expect(foldersOver({ ...now, phone: null })).toBe("none");
   });
 });

@@ -23,7 +23,7 @@ use ngfxe_pc::virtual_pc::RESTORED;
 use ngfxe_pc::{JobId, Transport, Update};
 
 use super::flow::PcPort;
-use crate::files::{FileHeld, FilesDeleted, FilesDeleting, FolderHeld, FolderMade, LeftOut, series60, words};
+use crate::files::{FileHeld, FilesDeleted, FilesDeleting, FolderHeld, FolderMade, LeftOut, plain, series60, words};
 use crate::personal::words::{RESTORED as WENT_BACK, TOOL};
 
 /// How long a job looks for the phone, of the phone's own time: it may still be starting.
@@ -94,7 +94,7 @@ fn above(f: &FolderHeld) -> String {
 /// Whether something may be put into the folder `path` or deleted from it: on the memory card (`card`) into any.
 fn open(card: bool, path: &[String]) -> bool {
     if card {
-        path.iter().all(|f| series60::plain(f))
+        path.iter().all(|f| plain(f))
     } else {
         series60::is_persons(path)
     }
@@ -102,9 +102,7 @@ fn open(card: bool, path: &[String]) -> bool {
 
 /// Whether a person may delete all of `files` and `folders`.
 fn theirs(files: &[FileHeld], folders: &[FolderHeld]) -> bool {
-    files
-        .iter()
-        .all(|f| open(f.card, &f.folder) && series60::plain(&f.name))
+    files.iter().all(|f| open(f.card, &f.folder) && plain(&f.name))
         && folders
             .iter()
             .all(|f| open(f.card, &f.path) && !f.path.is_empty() && (f.card || !series60::stays(&f.path)))
@@ -140,7 +138,7 @@ impl Changes {
     pub fn make(&mut self, into: FolderHeld, name: String) {
         if !self.there() {
             self.made.push(FolderMade::not(words::NO_CABLE));
-        } else if !open(into.card, &into.path) || !series60::plain(&name) {
+        } else if !open(into.card, &into.path) || !plain(&name) {
             self.made.push(FolderMade::not(words::NOT_THERE));
         } else {
             self.left.push_back(Change::Make { into, name });
@@ -308,9 +306,7 @@ impl Changes {
                 let there =
                     |a: &FileAnswer| matches!(a, FileAnswer::Entries(e) if e.iter().any(|e| same(&e.name, &name)));
                 if answers.first().is_some_and(there) {
-                    self.made.push(FolderMade::not(&format!(
-                        "There is a file or folder named {name} already."
-                    )));
+                    self.made.push(FolderMade::taken(&name));
                     return;
                 }
                 let mut at = into.path;

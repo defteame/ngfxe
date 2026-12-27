@@ -118,7 +118,7 @@ impl PcPort for Engines {
 pub struct PcModule {
     flow: Flow,
     tasks: Tasks,
-    /// What a person changes in the folders of a phone that shows its drives.
+    /// What a person changes in the folders of a phone that shows its drives over OBEX.
     changes: Changes,
     /// The files the phone sent.
     received: Received,
@@ -293,18 +293,22 @@ impl PcModule {
         self.tasks.take_found()
     }
 
-    /// Files to delete from the phone, and folders of one that shows its drives ([`Changes::delete`], [`Tasks::delete`]).
+    /// Files and folders to delete from the phone ([`Changes::delete`], [`Tasks::delete`]).
     pub fn delete_files(&mut self, files: Vec<FileHeld>, folders: Vec<FolderHeld>) {
         if self.changes.there() {
             self.changes.delete(files, folders);
         } else {
-            self.tasks.delete(files);
+            self.tasks.delete(files, folders);
         }
     }
 
-    /// A folder to make on a phone that shows its drives ([`Changes::make`]).
+    /// A folder to make on the phone ([`Changes::make`], [`Tasks::make`]).
     pub fn make_folder(&mut self, into: FolderHeld, name: String) {
-        self.changes.make(into, name);
+        if self.changes.there() {
+            self.changes.make(into, name);
+        } else {
+            self.tasks.make(into, name);
+        }
     }
 
     /// The person stopped the delete.
@@ -334,7 +338,9 @@ impl PcModule {
 
     /// What became of the folders to make since the last call.
     pub fn folders_made(&mut self) -> Vec<FolderMade> {
-        self.changes.take_made()
+        let mut made = self.tasks.take_made();
+        made.extend(self.changes.take_made());
+        made
     }
 
     fn stop(&mut self, id: Option<JobId>) {

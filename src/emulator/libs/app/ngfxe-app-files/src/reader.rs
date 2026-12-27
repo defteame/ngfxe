@@ -35,7 +35,7 @@ use std::ops::Range;
 
 use ngfxe_app_proto::protocol::{
     AppHeld, DriveName, FileFrom, FileGroup, FileHeld, FileMark, FileView, FilesSource, FilesState, FilesView,
-    FolderHeld, PersonalKept, PhoneFile, PhoneFolder, Space, series60,
+    FolderHeld, PersonalKept, PhoneFile, PhoneFolder, Space, predefined, series60,
 };
 use ngfxe_media::Kind;
 use ngfxe_media::names::display_name;
@@ -247,12 +247,14 @@ fn path_of(f: &Folder) -> Vec<String> {
     path
 }
 
-/// A folder of the Gallery as the page lists it; `None` for another, and for the Gallery itself, which holds folders.
+/// A folder of the Gallery as the page lists it; `None` for another, and for the Gallery itself, which holds folders. Those
+/// the phone made for itself stay.
 fn gallery_folder(f: &Folder) -> Option<PhoneFolder> {
     let path = path_of(f);
     if path.len() < 2 || places::place(&path) != Place::Gallery {
         return None;
     }
+    let stays = f.attrs.system() || f.attrs.hidden() || predefined::is(&f.name) || predefined::unnamed(&path);
     let folder: Vec<String> = path.iter().map(|f| places::shown(f)).collect();
     let held = FolderHeld {
         id: (f.store == Store::FileManager).then_some(f.id.0),
@@ -260,11 +262,7 @@ fn gallery_folder(f: &Folder) -> Option<PhoneFolder> {
         path,
         card: false,
     };
-    Some(PhoneFolder {
-        folder,
-        held,
-        stays: false,
-    })
+    Some(PhoneFolder { folder, held, stays })
 }
 
 /// A person's folder in the own memory of a Series 60 phone, as the page lists it; `None` for another.

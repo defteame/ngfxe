@@ -257,6 +257,22 @@ mod tests {
         }
     }
 
+    /// The predefined folders with a name here are the ones a menu names; any other is the phone's, with all in it.
+    #[test]
+    fn a_predefined_folder_no_menu_names_is_the_phone_s_with_all_in_it() {
+        use ngfxe_app_proto::protocol::predefined::{NAMED, unnamed};
+        assert_eq!(ALIASES.map(|(alias, _)| alias), NAMED);
+        for (path, want) in [
+            ("predefgallery/predefthemeactive/themes_setup2", true),
+            ("predefgallery/predefthemepreview", true),
+            ("predefgallery/predefgraphics/Holiday", false),
+            ("predefgallery/PredefPhotos", false),
+            ("Gallery/Images/Holiday", false),
+        ] {
+            assert_eq!(unnamed(&f(path)), want, "{path}");
+        }
+    }
+
     /// The folders a Series 60 phone keeps for the kinds are the ones named here, and stay; what is in them, and beside
     /// them in `Nokia`, is a person's. The card's folders are told by their own flag.
     #[test]

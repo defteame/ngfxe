@@ -533,8 +533,8 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   /** The folders made on it, their paths from its top. */
   const made = new Set<string>();
   let cardMade = 0;
-  /** The folders of a person's in the phone's own memory, where its drives are reached, and whether the phone counts on each. */
-  const persons = new Map<string, boolean>(o.drives === true ? PERSONS : []);
+  /** The folders of a person's in the phone's own memory that a link reaches, and whether the phone counts on each. */
+  const persons = new Map<string, boolean>(o.drives === true ? PERSONS : [["Gallery/Music", false]]);
   const fill = (files: DemoCardHeld["files"]) => {
     card.splice(0, card.length);
     made.clear();
@@ -614,9 +614,20 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   const ownFolders = (): PhoneFolder[] =>
     [...persons].map(([p, stays]) => {
       const path = p.split("/");
-      const folder = path.length === 1 ? ["Phone memory"] : shownAs(path.slice(1));
+      const folder = o.cardOnly !== true ? path : path.length === 1 ? ["Phone memory"] : shownAs(path.slice(1));
       return { folder, held: { path, words: folder.join(" › ") }, ...(stays ? { stays } : {}) };
     });
+  /** The folders of the phone's own memory that take files: those it came with, which stay, and a person's. */
+  const galleryFolders = (): PhoneFolder[] => {
+    if (o.cardOnly === true) return ownFolders();
+    if (noFileSystem || o.state === "unread") return [];
+    const own = new Set(FILES.filter((f) => f.folder[0] === "Gallery").map((f) => f.folder.join("/")));
+    return [...own]
+      .map((f) => f.split("/"))
+      .map((folder): PhoneFolder => ({ folder, held: { path: folder, words: folder.join(" › ") }, stays: true }))
+      .concat(ownFolders())
+      .sort((a, b) => (a.held.path.join("/") < b.held.path.join("/") ? -1 : 1));
+  };
   /** The drives of a phone that has them (Series 60: one whose files go onto its card alone), as last listed. */
   let drives: ReturnType<typeof demoDrives> | null = null;
   const send = (key: string, state: FilesView["state"], files: PhoneFile[]) => {
@@ -648,14 +659,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       ...(files.some((f) => f.group === "apps")
         ? { apps: appsOf(files, o.state !== "applist" && o.cardOnly !== true) }
         : {}),
-      folders: (noFileSystem || o.state === "unread" || o.cardOnly === true
-        ? []
-        : [...new Set(FILES.filter((f) => f.folder[0] === "Gallery").map((f) => f.folder.join("/"))), "Gallery/Music"]
-      )
-        .sort()
-        .map((f) => f.split("/"))
-        .map((folder): PhoneFolder => ({ folder, held: { path: folder, words: folder.join(" › ") } }))
-        .concat(ownFolders(), cardFolders()),
+      folders: galleryFolders().concat(cardFolders()),
       ...(drives === null ? {} : { drives: drives.views }),
       ...(cardMb !== null ? { card: cardSpace() } : {}),
       ...(o.state === "card" || o.state === "damaged" || (o.card !== undefined && o.state !== "unread")

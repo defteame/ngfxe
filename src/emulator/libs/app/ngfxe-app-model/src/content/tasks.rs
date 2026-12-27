@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What a person asks of a phone's cable besides installs, as the PC module runs it ([`Tasks`]): lists of its personal
-//! data read, and files deleted, one job each, one after another, between the install queue's items and never inside one.
-//! The phone is asked first whether it is there (`Job::Present`), one short request at a time with the cable let go
-//! between them, so a phone that is still starting is not slowed by a PC that waits for it. A list the SIM card keeps a
-//! part of waits in the same way until the phone has got to the card, and what needs no card goes on meanwhile. So does a
-//! list the phone refuses while it starts: it may not have got to it yet.
+//! data read, files and folders deleted, and folders made, one job each, one after another, between the install queue's
+//! items and never inside one. The phone is asked first whether it is there (`Job::Present`), one short request at a time
+//! with the cable let go between them, so a phone that is still starting is not slowed by a PC that waits for it. A list
+//! the SIM card keeps a part of waits in the same way until the phone has got to the card, and what needs no card goes on
+//! meanwhile. So does a list the phone refuses while it starts: it may not have got to it yet.
 
 use std::collections::VecDeque;
 use std::time::Duration;
 
 use ngfxe_media::names::display_name;
-use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
+use ngfxe_pc::fbus::files::{At, Deleted, FOLDER, FileDone, FileRef, FolderDone};
 use ngfxe_pc::fbus::personal::List;
 use ngfxe_pc::job::{Job, JobError, Outcome};
 use ngfxe_pc::virtual_pc::RESTORED;
 use ngfxe_pc::{JobId, Transport, Update, fbus};
 
 use super::flow::PcPort;
-use crate::files::{self, FileHeld, FilesDeleted, FilesDeleting, LeftOut};
+use crate::files::{self, FileHeld, FilesDeleted, FilesDeleting, FolderHeld, FolderMade, LeftOut};
 use crate::personal::{NoSim, PersonalFound, PersonalList, PersonalRow, PersonalState, PersonalView, words};
 
 /// How long a starting phone is asked again before its silence is an answer, of its own time.
@@ -40,30 +40,95 @@ fn refused(result: &Result<Outcome, JobError>) -> bool {
     matches!(result, Err(JobError::Fbus(fbus::Error::NotServed(_))))
 }
 
-/// How many of `files` one job deletes: an app has one of its own, so a person who stops never leaves half of it.
-fn one_job(files: &[FileHeld]) -> usize {
-    match files.iter().position(|f| f.app.is_some()) {
-        Some(0) => 1,
-        Some(before) => before,
-        None => files.len(),
+/// One thing a delete takes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Goes {
+    /// A file, or an app.
+    File(FileHeld),
+    /// A folder, with the files and the folders that were listed in it.
+    Folder {
+        folder: FolderHeld,
+        files: Vec<FileHeld>,
+        folders: Vec<FolderHeld>,
+    },
+}
+
+impl Goes {
+    /// `files` and `folders`, a folder with all of them that are in it.
+    fn all(mut files: Vec<FileHeld>, mut folders: Vec<FolderHeld>) -> Vec<Goes> {
+        // a folder comes before those in it
+        folders.sort_by_key(|f| f.path.len());
+        let mut whole = Vec::new();
+        while !folders.is_empty() {
+            let top = folders.remove(0);
+            let inside = |card: bool, at: &[String]| card == top.card && at.starts_with(&top.path);
+            let (within, rest) = files.into_iter().partition(|f| inside(f.card, &f.folder));
+            let (inner, other) = folders.into_iter().partition(|f| inside(f.card, &f.path));
+            (files, folders) = (rest, other);
+            whole.push(Goes::Folder {
+                folder: top,
+                files: within,
+                folders: inner,
+            });
+        }
+        files.into_iter().map(Goes::File).chain(whole).collect()
+    }
+
+    /// Whether it goes in a job of its own: a person who stops never leaves half of it.
+    const fn alone(&self) -> bool {
+        match self {
+            Goes::File(f) => f.app.is_some(),
+            Goes::Folder { .. } => true,
+        }
+    }
+
+    /// The PC engine's.
+    fn chosen(&self) -> FileRef {
+        match self {
+            Goes::File(f) => ref_of(f),
+            Goes::Folder { folder, files, folders } => folder_ref(folder, files, folders),
+        }
+    }
+
+    /// Its name, as it may be shown.
+    fn name(&self) -> String {
+        match self {
+            Goes::File(f) => f.app.as_ref().map_or_else(|| display_name(&f.name), |a| a.name.clone()),
+            Goes::Folder { folder, .. } => display_name(folder.path.last().map_or("", String::as_str)),
+        }
     }
 }
 
-/// What a delete of `files` did, for people, after what it did before (`out`).
-fn what_became(out: &mut FilesDeleted, files: &[FileHeld], d: &Deleted) {
-    for (f, done) in files.iter().zip(&d.files) {
+/// How many of `all` one job deletes.
+fn one_job(all: &[Goes]) -> usize {
+    match all.iter().position(Goes::alone) {
+        Some(0) => 1,
+        Some(before) => before,
+        None => all.len(),
+    }
+}
+
+/// What a delete of `all` did, for people, after what it did before (`out`).
+fn what_became(out: &mut FilesDeleted, all: &[Goes], d: &Deleted) {
+    for (g, done) in all.iter().zip(&d.files) {
+        let folder = matches!(g, Goes::Folder { .. });
         let why = match done {
             FileDone::Deleted => {
-                out.files += 1;
+                let (n, of_folders) = match g {
+                    Goes::File(_) => (1, 0),
+                    Goes::Folder { files, folders, .. } => (files.len(), 1 + folders.len()),
+                };
+                out.files += few(n as u64);
+                out.folders += few(of_folders as u64);
                 continue;
             }
             FileDone::Gone => files::words::GONE,
+            FileDone::Changed if folder => files::words::FOLDER_CHANGED,
             FileDone::Changed => files::words::CHANGED,
             FileDone::Refused(_) => files::words::REFUSED,
             FileDone::Part(_) => files::words::PART,
         };
-        let name = f.app.as_ref().map_or_else(|| display_name(&f.name), |a| a.name.clone());
-        out.left_out.push(LeftOut::new(name, why));
+        out.left_out.push(LeftOut::new(g.name(), why));
     }
 }
 
@@ -77,20 +142,47 @@ const fn list_of(l: PersonalList) -> List {
     }
 }
 
+/// Where the file or folder `name` in `folder` is.
+fn at(id: Option<u32>, card: bool, folder: &[String], name: &str) -> At {
+    let folder: Vec<&str> = folder.iter().map(String::as_str).collect();
+    match id {
+        Some(id) => At::Id(id),
+        None if card => At::on_card(&folder, name),
+        None => At::path(&folder, name),
+    }
+}
+
+/// The PC engine's folder, with those of `files` and `folders` that are in it.
+fn folder_ref(f: &FolderHeld, files: &[FileHeld], folders: &[FolderHeld]) -> FileRef {
+    let (name, above) = f
+        .path
+        .split_last()
+        .map_or(("", &[][..]), |(n, above)| (n.as_str(), above));
+    let theirs = files.iter().filter(|x| x.folder == f.path).map(ref_of);
+    let inner = folders
+        .iter()
+        .filter(|x| x.path.split_last().is_some_and(|(_, above)| above == f.path))
+        .map(|x| folder_ref(x, files, folders));
+    FileRef {
+        at: at(f.id, f.card, above, name),
+        name: name.to_owned(),
+        parent: None,
+        store_type: Some(FOLDER),
+        size: None,
+        time: None,
+        crc: None,
+        holds: theirs.chain(inner).collect(),
+    }
+}
+
 /// The PC engine's file.
 fn ref_of(f: &FileHeld) -> FileRef {
-    let folder: Vec<&str> = f.folder.iter().map(String::as_str).collect();
-    let at = match f.id {
-        Some(id) => At::Id(id),
-        None if f.card => At::on_card(&folder, &f.name),
-        None => At::path(&folder, &f.name),
-    };
     let inside = |x: &FileHeld| FileRef {
         parent: f.id,
         ..ref_of(x)
     };
     FileRef {
-        at,
+        at: at(f.id, f.card, &f.folder, &f.name),
         name: f.name.clone(),
         parent: None,
         store_type: f.store_type,
@@ -106,8 +198,10 @@ fn ref_of(f: &FileHeld) -> FileRef {
 enum Task {
     /// A list read.
     List(PersonalList),
-    /// Files deleted: those that are left to.
-    Delete(Vec<FileHeld>),
+    /// Files and folders deleted: those that are left to.
+    Delete(Vec<Goes>),
+    /// A folder of this name made in the folder.
+    Make(FolderHeld, String),
 }
 
 /// A task, and since when it waits for the SIM card.
@@ -137,6 +231,7 @@ pub struct Tasks {
     became: FilesDeleted,
     stops: bool,
     deleted: Vec<FilesDeleted>,
+    made: Vec<FolderMade>,
     moved: bool,
     running: Option<Running>,
     /// The phone has answered since these lists were asked for.
@@ -185,25 +280,44 @@ impl Tasks {
         self.changed = true;
     }
 
-    /// Deletes `files`, each only while it is the file that was listed. One delete at a time: another is refused in its
-    /// answer.
-    pub fn delete(&mut self, files: Vec<FileHeld>) {
+    /// Makes a folder `name` in `into`.
+    pub fn make(&mut self, into: FolderHeld, name: String) {
+        if !files::plain(&name) {
+            self.made.push(FolderMade::not(files::words::NOT_THERE));
+            return;
+        }
+        self.anew();
+        let task = Task::Make(into, name);
+        self.left.push_back(Waiting { task, card: None });
+    }
+
+    /// Deletes `files` and `folders`, each only while it is what was listed, a folder with all of them that are in it. One
+    /// delete at a time: another is refused in its answer.
+    pub fn delete(&mut self, files: Vec<FileHeld>, folders: Vec<FolderHeld>) {
         if self.deleting.is_some() {
             self.deleted.push(FilesDeleted::ended(files::words::BUSY));
             return;
         }
+        // a drive's top is no one's to delete, nor is a folder of the phone's own that it doesn't mark
+        if folders
+            .iter()
+            .any(|f| f.path.is_empty() || files::predefined::unnamed(&f.path))
+        {
+            self.deleted.push(FilesDeleted::ended(files::words::OWN));
+            return;
+        }
         self.anew();
         self.deleting = Some(FilesDeleting {
-            of: few(files.len() as u64),
+            of: few((files.len() + folders.len()) as u64),
             ..FilesDeleting::default()
         });
         self.moved = true;
-        let task = Task::Delete(files);
+        let task = Task::Delete(Goes::all(files, folders));
         self.left.push_back(Waiting { task, card: None });
     }
 
     /// The person stopped the delete: the job to stop, where it runs. The file under way is done with first or not at all;
-    /// an app that was begun is finished.
+    /// an app or a folder that was begun is finished.
     pub fn stop_delete(&mut self) -> Option<JobId> {
         let waiting = self.left.len();
         self.left.retain(|w| !matches!(w.task, Task::Delete(_)));
@@ -211,10 +325,10 @@ impl Tasks {
             self.delete_ended(Some(files::words::STOPPED));
         }
         let r = self.running.as_ref()?;
-        let Task::Delete(files) = &r.task.as_ref()?.task else {
+        let Task::Delete(all) = &r.task.as_ref()?.task else {
             return None;
         };
-        if r.started && files.first().is_some_and(|f| f.app.is_some()) {
+        if r.started && all.first().is_some_and(Goes::alone) {
             self.stops = true;
             return None;
         }
@@ -248,7 +362,7 @@ impl Tasks {
         // a phone asked whether it is there for a list that is no longer wanted may be asked for a delete
         let wanted = |r: &&Running| match r.task.as_ref().map(|w| &w.task) {
             Some(Task::List(_)) => true,
-            Some(Task::Delete(_)) => false,
+            Some(Task::Delete(_) | Task::Make(..)) => false,
             None => self.left.is_empty(),
         };
         self.running.as_ref().filter(wanted).map(|r| r.id)
@@ -303,6 +417,7 @@ impl Tasks {
                     self.changed = true;
                 }
             }
+            Task::Make(..) => {}
         }
     }
 
@@ -347,9 +462,16 @@ impl Tasks {
                 wait: self.card && card.is_none_or(|(since, _)| now.saturating_sub(since) < CARD),
             },
             Some(Waiting {
-                task: Task::Delete(files),
+                task: Task::Delete(all),
                 ..
-            }) => Job::FsDelete(files[..one_job(files)].iter().map(ref_of).collect()),
+            }) => Job::FsDelete(all[..one_job(all)].iter().map(Goes::chosen).collect()),
+            Some(Waiting {
+                task: Task::Make(into, name),
+                ..
+            }) => Job::FsMakeFolder {
+                into: Box::new(folder_ref(into, &[], &[])),
+                name: name.clone(),
+            },
             // one attempt: a starting phone is asked again after a pause
             None => Job::Present,
         };
@@ -382,12 +504,13 @@ impl Tasks {
         }
     }
 
-    /// Everything left fails: the lists for `list`, a delete for `delete`.
+    /// Everything left fails: the lists for `list`, a delete or a folder to make for `delete`.
     fn fail_all(&mut self, list: &str, delete: &str) {
         for w in std::mem::take(&mut self.left) {
             match w.task {
                 Task::List(l) => self.end(l, PersonalState::Failed, Some(list)),
                 Task::Delete(_) => self.delete_ended(Some(delete)),
+                Task::Make(..) => self.made.push(FolderMade::not(delete)),
             }
         }
     }
@@ -458,9 +581,13 @@ impl Tasks {
                         task: Task::List(l), ..
                     }) => self.read_ended(l, result),
                     Some(Waiting {
-                        task: Task::Delete(files),
+                        task: Task::Delete(all),
                         ..
-                    }) => self.deleted_ended(files, result),
+                    }) => self.deleted_ended(all, result),
+                    Some(Waiting {
+                        task: Task::Make(into, name),
+                        ..
+                    }) => self.make_ended(&into, &name, result),
                 }
             }
             _ => {}
@@ -539,12 +666,35 @@ impl Tasks {
         }
     }
 
-    /// The job that deleted the first of `files` ended: the rest is the next one's.
-    fn deleted_ended(&mut self, mut files: Vec<FileHeld>, result: &Result<Outcome, JobError>) {
+    /// The job that was to make the folder `name` in `into` ended.
+    fn make_ended(&mut self, into: &FolderHeld, name: &str, result: &Result<Outcome, JobError>) {
+        let made = match result {
+            Ok(Outcome::FolderMade(FolderDone::Made)) => FolderMade {
+                path: Some(format!("{}/{name}", into.path.join("/"))),
+                error: None,
+            },
+            Ok(Outcome::FolderMade(FolderDone::Taken)) => FolderMade::taken(name),
+            Ok(Outcome::FolderMade(FolderDone::Gone)) => FolderMade::not(files::words::INTO_GONE),
+            Ok(_) => FolderMade::not(files::words::NOT_MADE),
+            Err(JobError::Stopped(why)) if why == RESTORED => {
+                self.fail_all(words::RESTORED, words::RESTORED);
+                FolderMade::not(words::RESTORED)
+            }
+            Err(JobError::Stopped(_)) => FolderMade::not(files::words::STOPPED),
+            Err(_) => {
+                self.silent();
+                FolderMade::not(files::words::SILENT)
+            }
+        };
+        self.made.push(made);
+    }
+
+    /// The job that deleted the first of `all` ended: the rest is the next one's.
+    fn deleted_ended(&mut self, mut all: Vec<Goes>, result: &Result<Outcome, JobError>) {
         let why = match result {
             Ok(Outcome::Deleted(d)) => {
-                let rest = files.split_off(one_job(&files));
-                what_became(&mut self.became, &files, d);
+                let rest = all.split_off(one_job(&all));
+                what_became(&mut self.became, &all, d);
                 if rest.is_empty() {
                     None
                 } else if self.stops {
@@ -582,6 +732,11 @@ impl Tasks {
     /// The deletes that ended since the last call.
     pub fn take_deleted(&mut self) -> Vec<FilesDeleted> {
         core::mem::take(&mut self.deleted)
+    }
+
+    /// What became of the folders to make since the last call.
+    pub fn take_made(&mut self) -> Vec<FolderMade> {
+        core::mem::take(&mut self.made)
     }
 
     /// How far the reads are, when that changed since the last call.

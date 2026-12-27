@@ -2463,9 +2463,9 @@ lists: CableLists,
  */
 content: boolean,
 /**
- * A computer reaches its folders over a link while it runs: files are put into them and deleted, and its contacts,
- * messages, calendar and calls are read over it. Otherwise a phone with a slot for a memory card has files added
- * and deleted there alone, and its lists are read from its files.
+ * A computer reaches its folders over a link while it runs: files are put into them, folders are made, and both are
+ * deleted, and its contacts, messages, calendar and calls are read over it. Otherwise a phone with a slot for a memory
+ * card has files added and deleted there alone, and its lists are read from its files.
  */
 folders: boolean,
 /**

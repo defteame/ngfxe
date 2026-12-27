@@ -72,7 +72,17 @@ import {
   type Text,
 } from "../../model/files/personal";
 import { staysWords } from "../../model/files/words";
-import { addsByCard, drivesReached, faceOf, hostCan, keepsFiles, keepsInFiles, runningInstalls } from "../../store/can";
+import {
+  addsByCard,
+  drivesReached,
+  faceOf,
+  foldersOver,
+  hostCan,
+  isOver,
+  keepsFiles,
+  keepsInFiles,
+  runningInstalls,
+} from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import { keptLists } from "../../store/kept";
 import type { FilesBusy, ListRead, PersonalSlice } from "../../store/state";
@@ -106,6 +116,8 @@ export interface Files {
    *  on. `reachable`: they would be, once it runs. */
   reached: boolean;
   reachable: boolean;
+  /** Whether the folder is made or deleted over a link, with the phone on. */
+  over: (folder: PhoneFolder) => boolean;
   /** Its lists are those in its files, whether it runs or not. */
   inFiles: boolean;
   view: FilesView | null;
@@ -171,11 +183,11 @@ export interface Files {
   asked: readonly Listed[] | null;
   askDelete: (files: readonly Listed[] | null) => void;
   /** A folder shown as what a delete names it by, where it can be deleted: one of the memory card's that takes files (none of a
-   *  phone's own system folders on it), or a person's own in the memory of a phone whose drives are reached; null for any
-   *  other. */
+   *  phone's own system folders on it), or a person's own in the memory of a running phone whose folders are reached; null for
+   *  any other. */
   folderHeld: (folder: FolderRow) => PhoneFolder | null;
-  /** The folder shown, where a folder can be made in it: one of the memory card's, or a person's in the memory of a phone whose
-   *  drives are reached; null elsewhere. */
+  /** The folder shown, where a folder can be made in it: one of the memory card's, or one that takes files in the memory of a
+   *  running phone whose folders are reached; null elsewhere. */
   makes: PhoneFolder | null;
   /** The names in the folder shown, whatever a search leaves of them. */
   taken: readonly string[];
@@ -289,6 +301,7 @@ export function useFiles(phone: string): Files {
   const face = useApp((s) => faceOf(s, phone));
   const given = useMemo(() => listsGiven(face), [face]);
   const reached = useApp((s) => drivesReached(s, phone));
+  const overLink = useApp((s) => foldersOver(s, phone));
   const reachable = useApp((s) => faceOf(s, phone)?.abilities.drives === true);
   const inFiles = useApp((s) => keepsInFiles(s, phone));
   const cardBusy = useApp((s) => s.cardBusy);
@@ -399,6 +412,7 @@ export function useFiles(phone: string): Files {
     byCard,
     reached,
     reachable,
+    over: (folder) => isOver(overLink, folder),
     inFiles,
     view,
     files,
@@ -469,10 +483,16 @@ export function useFiles(phone: string): Files {
     folderHeld: (folder) => {
       const held = read ? takesFiles(folderAt(folders, { at: "folder", path: folder.path })) : null;
       if (held === null || held.stays === true || held.held.path.length === 0) return null;
-      const can = reached ? deleteFiles !== undefined : held.held.card === true && cardDelete !== undefined;
+      const can = isOver(overLink, held)
+        ? deleteFiles !== undefined
+        : held.held.card === true && cardDelete !== undefined;
       return can ? held : null;
     },
-    makes: (reached ? makeFolder !== undefined : shown?.held.card === true && cardFolder !== undefined) ? shown : null,
+    makes:
+      shown !== null &&
+      (isOver(overLink, shown) ? makeFolder !== undefined : shown.held.card === true && cardFolder !== undefined)
+        ? shown
+        : null,
     taken: names,
     adds:
       (takes && addsAt(place, into)) || into?.held.card === true || (byCard && cardAdd !== undefined && !onOwnDrive),

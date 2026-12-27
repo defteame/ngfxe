@@ -433,8 +433,12 @@ fn the_gallery_s_files_and_folders_can_be_named_to_the_phone() {
     assert_eq!(empty.view.marks, [FileMark::CutShort]);
     assert_eq!(empty.held.map(|h| h.crc), Some(None));
     assert!(of("a.jar").held.is_none() && of("User Content Package").held.is_none());
-    let folders: Vec<_> = v.folders.iter().map(|f| f.held.words.as_str()).collect();
-    assert_eq!(folders, ["Gallery › Images", "Gallery › Images › Holiday"]);
+    let folders: Vec<_> = v.folders.iter().map(|f| (f.held.words.as_str(), f.stays)).collect();
+    // the phone's own stays, a person's can be deleted
+    assert_eq!(
+        folders,
+        [("Gallery › Images", true), ("Gallery › Images › Holiday", false)]
+    );
     assert_eq!(v.folders[0].folder, first.folder);
     assert!(v.folders.iter().all(|f| f.held.id.is_some()));
     // a file the phone is writing cannot be named

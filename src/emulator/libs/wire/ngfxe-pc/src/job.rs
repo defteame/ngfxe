@@ -24,7 +24,7 @@ use crate::bluetooth::session::{self as bt, Found, Offered};
 use crate::bluetooth::{Device, Event, Radio, Station};
 use crate::error::Error;
 use crate::fbus::decode::PhonebookEntry;
-use crate::fbus::files::{self, Deleted, FileRead, FileRef};
+use crate::fbus::files::{self, Deleted, FileRead, FileRef, FolderDone};
 use crate::fbus::link::closing_frame;
 use crate::fbus::packets::Packets;
 use crate::fbus::personal::{self, List, PersonalRead};
@@ -175,6 +175,13 @@ pub enum Job {
     },
     /// Files deleted, each only while it is the one that was chosen.
     FsDelete(Vec<FileRef>),
+    /// A folder made.
+    FsMakeFolder {
+        /// The folder it goes into, while it is the one that was chosen (boxed: a job stays small).
+        into: Box<FileRef>,
+        /// Its name.
+        name: String,
+    },
     /// A job of the FBUS cable's done over the USB cable, where the phone gives the same services
     /// ([`crate::fbus::packets`]). The probes of FBUS itself ([`Job::Conformance`]) have nothing to ask there.
     OnUsb {
@@ -280,7 +287,8 @@ impl Job {
             | Job::Script(_)
             | Job::ReadPersonal { .. }
             | Job::FsRead { .. }
-            | Job::FsDelete(_) => Transport::Fbus,
+            | Job::FsDelete(_)
+            | Job::FsMakeFolder { .. } => Transport::Fbus,
             Job::Discover { .. } | Job::ObexConnect { .. } | Job::FolderPut(_) | Job::ObexReceive { .. } => {
                 Transport::Irda
             }
@@ -314,6 +322,7 @@ impl Job {
             Job::ReadPersonal { list, .. } => format!("read the phone's {}", list.name()),
             Job::FsRead { file, .. } => format!("read {}", file.at),
             Job::FsDelete(f) => format!("delete {} file(s)", f.len()),
+            Job::FsMakeFolder { .. } => String::from("make a folder"),
             Job::OnUsb { job, .. } => format!("{}, over USB", job.what()),
             Job::Discover { .. } => String::from("find the phone over infrared"),
             Job::ObexConnect { .. } => String::from("open an OBEX session with the phone"),
@@ -369,6 +378,8 @@ pub enum Outcome {
     File(FileRead),
     /// What became of files to be deleted.
     Deleted(Deleted),
+    /// What became of a folder to be made.
+    FolderMade(FolderDone),
     /// The phone, found.
     Discovered(Discovery),
     /// An OBEX session, opened and closed.
@@ -998,6 +1009,12 @@ fn session(l: &mut Link, job: Job) -> Waiting<'_, Result<Outcome, JobError>> {
             files::delete(l, &list)
                 .await
                 .map(Outcome::Deleted)
+                .map_err(JobError::Fbus)
+        }),
+        Job::FsMakeFolder { into, name } => Box::pin(async move {
+            files::make_folder(l, &into, &name)
+                .await
+                .map(Outcome::FolderMade)
                 .map_err(JobError::Fbus)
         }),
         job => Box::pin(async move { Err(not_there(&job)) }),

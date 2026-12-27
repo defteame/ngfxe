@@ -198,6 +198,12 @@ pub struct FolderMade {
 }
 
 impl FolderMade {
+    /// There is something named `name` already.
+    #[must_use]
+    pub fn taken(name: &str) -> FolderMade {
+        FolderMade::not(&format!("There is a file or folder named {name} already."))
+    }
+
     /// It was not made, for `why`.
     #[must_use]
     pub fn not(why: &str) -> FolderMade {
@@ -208,20 +214,63 @@ impl FolderMade {
     }
 }
 
+/// Whether `name` is one name, and not a way to somewhere else.
+#[must_use]
+pub fn plain(name: &str) -> bool {
+    !name.is_empty() && name != "." && name != ".." && !name.contains(['\\', '/', ':'])
+}
+
+/// The folders that a by-path file system came with (the 3220's, the 6020's), which all have a name of one kind. The phone
+/// marks most of them as its own, and its mark is asked for before a folder is deleted. Whatever deletes one asks here for
+/// the rest.
+pub mod predefined {
+    /// The ones that a menu of the phone names.
+    pub const NAMED: [&str; 17] = [
+        "predefgallery",
+        "predefphotos",
+        "predefvideos",
+        "predefmusic",
+        "predefgraphics",
+        "predefclipart",
+        "predefcliparts",
+        "predeftones",
+        "predefrecordings",
+        "predefthemes",
+        "predeffilereceived",
+        "predeffilerecieved",
+        "predefreceived",
+        "predefmessages",
+        "predefjava",
+        "predefplaylist",
+        "predefhiddenfolder",
+    ];
+
+    /// Whether the folder `name` is one of them.
+    #[must_use]
+    pub fn is(name: &str) -> bool {
+        name.get(..6).is_some_and(|n| n.eq_ignore_ascii_case("predef"))
+    }
+
+    /// Whether the folder at `path` (its raw names from the top) is, or lies in, one that no menu names: the phone's software
+    /// alone puts anything there, and it does not mark every folder in it \[C:run: `themes_setup2` in the 3220's and the
+    /// 6020's `predefthemeactive`\].
+    #[must_use]
+    pub fn unnamed(path: &[String]) -> bool {
+        let named = |name: &str| NAMED.iter().any(|n| n.eq_ignore_ascii_case(name));
+        path.iter().any(|name| is(name) && !named(name))
+    }
+}
+
 /// What a computer may change in the own memory of a Series 60 phone (its C:) while the phone runs, by the names of a folder
 /// from the drive's top. The page offers nothing else, and whatever carries a change out asks here again. A phone that does
 /// not run has its memory left alone.
 pub mod series60 {
+    use super::plain;
+
     /// The folder with all that is a person's.
     const TOP: &str = "Nokia";
     /// The folders in it that the phone keeps for each kind of file.
     pub const KINDS: [&str; 6] = ["Images", "Sounds", "Videos", "Games", "Installs", "Others"];
-
-    /// Whether `name` is one name, and not a way to somewhere else.
-    #[must_use]
-    pub fn plain(name: &str) -> bool {
-        !name.is_empty() && name != "." && name != ".." && !name.contains(['\\', '/', ':'])
-    }
 
     /// Whether files and folders may be put into `folder` and deleted from it: `Nokia` and all in it.
     #[must_use]
@@ -254,6 +303,8 @@ pub mod words {
     pub const FOLDER_CHANGED: &str = "The folder changed since it was listed, so nothing was deleted.";
     /// The phone refused a new folder.
     pub const NOT_MADE: &str = "The phone did not make the folder.";
+    /// The folder a new one was to go into is gone.
+    pub const INTO_GONE: &str = "The folder to make it in is no longer on the phone.";
     /// No folder can be made there, or by that name.
     pub const NOT_THERE: &str = "No folder can be made there.";
     /// The phone refused once some of an app was gone.
@@ -262,7 +313,7 @@ pub mod words {
     pub const NO_PHONE: &str = "Start the phone first: its files are changed while it runs.";
     /// This phone's cable does not do it.
     pub const NO_CABLE: &str = "This phone's files can't be changed.";
-    /// They are not a person's to change ([`super::series60`]).
+    /// They are not a person's to change ([`super::series60`], [`super::predefined`]).
     pub const OWN: &str = "These are the phone's own files, so they stay as they are.";
     /// One is under way.
     pub const BUSY: &str = "Other files are being deleted. Try again when that is done.";

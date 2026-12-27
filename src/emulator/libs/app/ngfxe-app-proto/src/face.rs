@@ -350,9 +350,9 @@ pub struct FaceAbilities {
     /// It takes content a person installs from a computer (*Install content…*, a dropped file): some build of its model
     /// has a way in for some kind.
     pub content: bool,
-    /// A computer reaches its folders over a link while it runs: files are put into them and deleted, and its contacts,
-    /// messages, calendar and calls are read over it. Otherwise a phone with a slot for a memory card has files added
-    /// and deleted there alone, and its lists are read from its files.
+    /// A computer reaches its folders over a link while it runs: files are put into them, folders are made, and both are
+    /// deleted, and its contacts, messages, calendar and calls are read over it. Otherwise a phone with a slot for a memory
+    /// card has files added and deleted there alone, and its lists are read from its files.
     pub folders: bool,
     /// A computer reaches its drives over a link while it runs, its own memory and its memory card: files are put onto
     /// them, folders are made, and both are deleted, with the phone on. Its lists are still read from its files.

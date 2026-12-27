@@ -163,6 +163,44 @@ describe("the drives of a phone in All files", () => {
     expect(all.folders.map((f) => f.held.path)).toEqual([images.path, small.path]);
   });
 
+  it("of a phone without them are told by the folders' own names, the card's apart", () => {
+    const of = (name: string, folder: string[], card?: true): PhoneFile => ({
+      ...photo,
+      id: name,
+      name,
+      held: { folder, name, ...(card ? { card } : {}) },
+    });
+    const at = (path: string[], card?: true) => ({
+      folder: path,
+      held: { path, words: path.join(" › "), ...(card ? { card } : {}) },
+    });
+    const trip = ["predefgallery", "predefphotos", "Trip"];
+    const { drives, ...flat } = view;
+    expect(drives).toBeDefined();
+    const { held, ...half } = of("Half.jpg", trip);
+    expect(held).toBeDefined();
+    const now: FilesView = {
+      ...flat,
+      files: [
+        of("Hill.jpg", trip),
+        of("Lake.jpg", [...trip, "Day 2"]),
+        of("Sky.jpg", trip.slice(0, 2)),
+        of("Card.jpg", trip, true),
+        half,
+      ],
+      folders: [
+        at(trip.slice(0, 2)),
+        at(trip),
+        at([...trip, "Day 2"]),
+        at([...trip.slice(0, 2), "Trip 2"]),
+        at(trip, true),
+      ],
+    };
+    const all = allIn(now, {}, at(trip));
+    expect(all.files.map((f) => f.name)).toEqual(["Hill.jpg", "Lake.jpg"]);
+    expect(all.folders.map((f) => f.held.path)).toEqual([trip, [...trip, "Day 2"]]);
+  });
+
   it("name the way to a folder over its own name", () => {
     const deep = at(DRIVES.phone, "System", "Data");
     expect([placeName(deep), overAt(deep), driveAt(deep)]).toEqual(["Data", "Phone memory (C:) › System", "phone"]);

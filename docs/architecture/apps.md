@@ -643,6 +643,9 @@ phone out of its lists, and an export has its own switch.
   (`files::series60`). The core holds to that, whatever the page asks for. A folder goes only while it holds what was
   listed: all of it is looked at before the first file is deleted.
 - With such a phone off, its memory card alone is changed. A command that names anything of its own memory is refused.
+- The other phones with a Gallery (`Abilities::folders`) have folders made and deleted in it by the file system's own
+  requests, by number or by path (`Job::FsMakeFolder`, `Job::FsDelete`). The phone marks the folders it made for itself,
+  and one of these is never deleted, whatever was asked for: the phone would refuse it only once its files are gone.
 - A Java app is deleted by its folder (`PhoneApp.held`), with every file in it. What it saved lies there too. The
   phone's own *Delete* leaves the same files and the same free memory on the 6220, the 6610i and the 7250i.
 - All of an app is compared before its first file goes. Its descriptor goes first and its JAR last. A delete that

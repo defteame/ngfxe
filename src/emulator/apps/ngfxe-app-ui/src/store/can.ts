@@ -3,7 +3,7 @@
 // choice it keeps) because the host announced it (`ready`'s capabilities), never because of which host it is. A service
 // not announced yet is not assumed (unlike `useCan`'s pickers, shown while the core starts).
 
-import type { Capability, CoreInfo, Face, Library, PhoneCard } from "../core/types";
+import type { Capability, CoreInfo, Face, Library, PhoneCard, PhoneFolder } from "../core/types";
 import { isEarly } from "../model/library/families";
 import { modelName } from "../model/library/models";
 import type { ContentState } from "./state";
@@ -73,6 +73,19 @@ export function drivesReached(s: Phones, key = ""): boolean {
   const { phone } = s;
   return phone !== null && (key === "" || key === phone.key) && phone.face.abilities.drives === true;
 }
+
+/** The folders of the phone `key` (`""`: the running one) that are made and deleted over a link, with the phone on: all of a
+ *  phone whose drives are reached; of one whose folders are, those of its own memory (its card is changed as a card reader
+ *  does); none of a phone that does not run. */
+export function foldersOver(s: Phones, key = ""): "all" | "own" | "none" {
+  if (drivesReached(s, key)) return "all";
+  const { phone } = s;
+  return phone !== null && (key === "" || key === phone.key) && phone.face.abilities.folders ? "own" : "none";
+}
+
+/** Whether that is so of the folder `f`. */
+export const isOver = (which: ReturnType<typeof foldersOver>, f: PhoneFolder): boolean =>
+  which === "all" || (which === "own" && f.held.card !== true);
 
 /** Whether files for the phone `key` (`""`: the running one) go on its memory card, wherever *Phone content* adds them, and
  *  are deleted there alone: no link of its own reaches its folders (one into its Inbox alone does not), or it does not

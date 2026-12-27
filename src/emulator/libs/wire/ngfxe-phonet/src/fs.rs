@@ -78,6 +78,10 @@ pub const PATH_READ: u8 = 0x5E;
 pub const PATH_CRC: u8 = 0x66;
 /// By path: a file deleted (answer `0x63`).
 pub const PATH_REMOVE: u8 = 0x62;
+/// By path: a folder made (answer `0x65`).
+pub const PATH_MAKE_FOLDER: u8 = 0x64;
+/// By path: an empty folder deleted (answer `0x6B`).
+pub const PATH_REMOVE_FOLDER: u8 = 0x6A;
 /// By path: the open file closed (answer `0x75`).
 pub const CLOSE: u8 = 0x74;
 /// [`OPEN`]'s mode that makes the file, replacing one of that name (measured on 06.22).
@@ -93,6 +97,12 @@ pub const CARD_DRIVE: &str = "B:";
 /// The longest path in characters, since its byte count is one byte (06.22 took a 98-character name in a 29-character
 /// folder path \[C:run\]).
 pub const PATH_MAX: usize = 127;
+/// The byte of an object that is 1 where the phone made it for itself \[C:run\].
+const OWN: usize = 0xE1;
+/// An entry's attributes by path, byte 29: FAT's bits for a folder, and for what the system keeps \[C:run\].
+const PATH_FOLDER: u8 = 0x10;
+/// The system keeps it.
+const PATH_OWN: u8 = 0x04;
 /// A listing's result while more entries follow.
 pub const MORE: u8 = 0x0D;
 /// A listing's result for no entry: an empty folder, or no file of that path.
@@ -260,6 +270,27 @@ pub fn list(path: &str) -> Vec<u8> {
     path_request(LIST, &[0], path, 3)
 }
 
+/// `0x68`: the entries of the folder at `path`, an answer each: all but the last with the result [`MORE`], and [`NONE`]
+/// alone for a folder with nothing in it.
+#[must_use]
+pub fn list_in(path: &str) -> Vec<u8> {
+    let mut all = alloc::string::String::from(path);
+    all.push_str("\\*");
+    list(&all)
+}
+
+/// `0x64`: a folder made at `path`.
+#[must_use]
+pub fn path_make_folder(path: &str) -> Vec<u8> {
+    path_request(PATH_MAKE_FOLDER, &[0], path, 2)
+}
+
+/// `0x6A`: the folder at `path` deleted.
+#[must_use]
+pub fn path_remove_folder(path: &str) -> Vec<u8> {
+    path_request(PATH_REMOVE_FOLDER, &[0], path, 2)
+}
+
 /// `0x72`: the file at `path` opened, made ([`OPEN_MAKE`]).
 #[must_use]
 pub fn open_new(path: &str) -> Vec<u8> {
@@ -360,6 +391,8 @@ pub enum Answer {
         parent: u32,
         /// The children's ids (drive 1).
         children: Vec<u32>,
+        /// The phone made it for itself, as the folders it came with: it deletes none of those.
+        own: bool,
     },
     /// `0x69`: one entry by path.
     Listed {
@@ -372,6 +405,10 @@ pub enum Answer {
         time: Option<When>,
         /// The name.
         name: alloc::string::String,
+        /// It is a folder.
+        folder: bool,
+        /// The phone made it for itself, as the folders it came with.
+        own: bool,
     },
     /// `0x0F`, `0x5F`: bytes of a file.
     Read {
@@ -392,7 +429,8 @@ pub enum Answer {
         /// The handle: the six bytes after the message id as they came, the result first.
         handle: [u8; 6],
     },
-    /// `0x59`, `0x63`, `0x75`: a write's, a delete's or the close's result, by its message id.
+    /// `0x59`, `0x63`, `0x65`, `0x6B`, `0x75`: a write's, a delete's, a made or a deleted folder's or the close's result,
+    /// by its message id.
     Path {
         /// The answer's message id.
         msg: u8,
@@ -445,6 +483,7 @@ pub fn answer(p: &[u8]) -> Option<Answer> {
                     time: None,
                     parent: 0,
                     children: Vec::new(),
+                    own: false,
                 });
             }
             let o = p.get(10..10 + OBJECT)?;
@@ -472,6 +511,7 @@ pub fn answer(p: &[u8]) -> Option<Answer> {
                 time: pbk::time(o.get(0xC8..)?),
                 parent: be_u32(o, 0xDC)?,
                 children,
+                own: o[OWN] == 1,
             }
         }
         0x69 => {
@@ -481,6 +521,8 @@ pub fn answer(p: &[u8]) -> Option<Answer> {
                     size: 0,
                     time: None,
                     name: alloc::string::String::new(),
+                    folder: false,
+                    own: false,
                 });
             }
             let n = usize::from(p[31]);
@@ -489,13 +531,15 @@ pub fn answer(p: &[u8]) -> Option<Answer> {
                 size: be_u32(p, 10)?,
                 time: pbk::time(p.get(14..)?),
                 name: text::ucs2_to_nul(p.get(32..32 + 2 * n).unwrap_or(&[])),
+                folder: p[29] & PATH_FOLDER != 0,
+                own: p[29] & PATH_OWN != 0,
             }
         }
         0x73 => Answer::Opened {
             result,
             handle: p.get(4..10)?.try_into().ok()?,
         },
-        0x59 | 0x63 | 0x75 => Answer::Path { msg, result },
+        0x59 | 0x63 | 0x65 | 0x6B | 0x75 => Answer::Path { msg, result },
         m => Answer::Other(m),
     })
 }
@@ -646,6 +690,17 @@ mod tests {
             [0, 1, 0, 0x58, 0, 0, 0, 0, 0, 0x23, 0, 0, 0, 2, 7, 8]
         );
         assert_eq!(close(h), [0, 1, 0, 0x74, 0, 0, 0, 0, 0, 0x23]);
+        // folders: listed, made and deleted
+        assert_eq!(list_in("A:\\x"), list("A:\\x\\*"));
+        let folder = [0, b'A', 0, b':', 0, b'\\', 0, b'x'];
+        assert_eq!(
+            path_make_folder("A:\\x"),
+            [&[0, 1, 0, 0x64, 0, 8][..], &folder, &[0, 0]].concat()
+        );
+        assert_eq!(
+            path_remove_folder("A:\\x"),
+            [&[0, 1, 0, 0x6A, 0, 8][..], &folder, &[0, 0]].concat()
+        );
         // a path past PATH_MAX characters is cut there
         assert_eq!(list(&"x".repeat(200))[5], 254);
     }
@@ -682,7 +737,9 @@ mod tests {
                 result: 0,
                 size: 72,
                 time: When::new(2007, 1, 1, 12, 30, 5),
-                name: alloc::string::String::from("Ng")
+                name: alloc::string::String::from("Ng"),
+                folder: false,
+                own: false,
             })
         );
         assert_eq!(
@@ -691,7 +748,9 @@ mod tests {
                 result: NONE,
                 size: 0,
                 time: None,
-                name: alloc::string::String::new()
+                name: alloc::string::String::new(),
+                folder: false,
+                own: false,
             })
         );
         assert_eq!(

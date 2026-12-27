@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What a person asks of a phone's cable besides installs (`ngfxe_app_model::content::tasks`) over a port that only
-//! counts: the lists asked for read one after another once the phone has answered; files deleted, and what became of
-//! each; a phone still starting asked again after a pause with no job held, and one that has not got to its SIM card or
-//! refuses the list as yet; what is waited for, stopped and failed, in words; the PC module giving the cable to installs
-//! and tasks in turn, and what goes by infrared holding none of them up.
+//! counts: the lists asked for read one after another once the phone has answered; files and folders deleted, folders
+//! made, and what became of each; a phone still starting asked again after a pause with no job held, and one that has not
+//! got to its SIM card or refuses the list as yet; what is waited for, stopped and failed, in words; the PC module giving
+//! the cable to installs and tasks in turn, and what goes by infrared holding none of them up.
 
 use std::time::Duration;
 
@@ -13,11 +13,11 @@ use ngfxe_app_model::content::flow::PcPort;
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::tasks::Tasks;
 use ngfxe_app_model::content::{ContentFile, Stage};
-use ngfxe_app_model::files::{AppHeld, FileHeld, words as deletes};
+use ngfxe_app_model::files::{AppHeld, FileHeld, FilesDeleted, FolderHeld, words as deletes};
 use ngfxe_app_model::personal::PersonalList::{Calls, Contacts, Messages};
 use ngfxe_app_model::personal::{NoSim, Personal, PersonalState, words};
 use ngfxe_content::fixture as synth;
-use ngfxe_pc::fbus::files::{At, Deleted, FileDone};
+use ngfxe_pc::fbus::files::{At, Deleted, FOLDER, FileDone, FolderDone};
 use ngfxe_pc::fbus::personal::PersonalRead;
 use ngfxe_pc::job::{JobError, Outcome};
 use ngfxe_pc::virtual_pc::RESTORED;
@@ -462,17 +462,20 @@ fn files_are_deleted_and_what_became_of_each_is_said() {
     b.pump();
     b.end(up());
     b.pump();
-    b.r.delete(vec![
-        held("a.jpg", Some(7)),
-        held("b.jpg", None),
-        held("c.jpg", Some(9)),
-        FileHeld {
-            folder: vec!["Music files".into()],
-            card: true,
-            ..held("e.mp3", None)
-        },
-    ]);
-    b.r.delete(vec![held("d.jpg", Some(8))]);
+    b.r.delete(
+        vec![
+            held("a.jpg", Some(7)),
+            held("b.jpg", None),
+            held("c.jpg", Some(9)),
+            FileHeld {
+                folder: vec!["Music files".into()],
+                card: true,
+                ..held("e.mp3", None)
+            },
+        ],
+        Vec::new(),
+    );
+    b.r.delete(vec![held("d.jpg", Some(8))], Vec::new());
     assert_eq!(
         b.r.take_deleted()[0].error.as_deref(),
         Some(deletes::BUSY),
@@ -518,6 +521,150 @@ fn files_are_deleted_and_what_became_of_each_is_said() {
     );
 }
 
+fn folder(path: &[&str], id: Option<u32>) -> FolderHeld {
+    FolderHeld {
+        id,
+        path: path.iter().map(|f| String::from(*f)).collect(),
+        words: path.join(" › "),
+        card: false,
+    }
+}
+
+/// A drive's top, and a folder in one that the phone came with and no menu of its names, are the phone's own: nothing of
+/// such a delete is asked of it.
+#[test]
+fn a_folder_of_the_phone_s_own_is_not_asked_for() {
+    let own = ["predefgallery", "predefthemeactive", "themes_setup2"];
+    for path in [&[][..], &own[..2], &own[..]] {
+        let mut b = Bench::default();
+        b.r.delete(vec![held("a.jpg", None)], vec![folder(path, None)]);
+        assert_eq!(b.r.take_deleted(), [FilesDeleted::ended(deletes::OWN)], "{path:?}");
+        assert!(b.pump().is_none() && b.port.0.is_empty() && !b.r.busy(), "{path:?}");
+    }
+}
+
+/// A folder goes after the files beside it, in a job of its own, with the files and the folders that were listed in it.
+#[test]
+fn a_folder_is_deleted_with_all_that_was_listed_in_it() {
+    let trip = ["predefgallery", "predefphotos", "Trip"];
+    let day = ["predefgallery", "predefphotos", "Trip", "Day 2"];
+    let within = |path: &[&str], name: &str, id| FileHeld {
+        folder: folder(path, None).path,
+        ..held(name, id)
+    };
+    for ids in [true, false] {
+        let id = |n: u32| ids.then_some(n);
+        let files = vec![
+            within(&day, "lake.jpg", id(12)),
+            held("a.jpg", id(7)),
+            within(&trip, "hill.jpg", id(11)),
+        ];
+        // in any order
+        let folders = vec![folder(&day, id(21)), folder(&trip, id(20))];
+        let mut b = Bench::default();
+        b.r.delete(files, folders);
+        assert_eq!(b.r.deleting_changed().map(|d| (d.done, d.of)), Some((0, 5)));
+        b.pump();
+        b.end(up());
+        b.pump().expect("the file beside them");
+        let of = |b: &Bench| match b.port.0.last() {
+            Some(Job::FsDelete(f)) => f.clone(),
+            j => panic!("{j:?}"),
+        };
+        let one = of(&b);
+        assert_eq!((one.len(), one[0].name.as_str()), (1, "a.jpg"));
+        let became = |d: FileDone| Ok(Outcome::Deleted(Deleted { files: vec![d] }));
+        b.end(became(FileDone::Deleted));
+        let job = b.pump().expect("the folder");
+        let whole = of(&b);
+        assert_eq!(
+            (whole.len(), whole[0].name.as_str(), whole[0].store_type),
+            (1, "Trip", Some(FOLDER))
+        );
+        let at = |n: u32, path: &str| {
+            if ids {
+                At::Id(n)
+            } else {
+                At::Path(format!("A:\\predefgallery\\predefphotos\\{path}"))
+            }
+        };
+        assert_eq!(whole[0].at, at(20, "Trip"));
+        let holds: Vec<_> = whole[0].holds.iter().map(|f| (f.at.clone(), f.store_type)).collect();
+        assert_eq!(
+            holds,
+            [(at(11, "Trip\\hill.jpg"), None), (at(21, "Trip\\Day 2"), Some(FOLDER))]
+        );
+        assert_eq!(whole[0].holds[1].holds[0].at, at(12, "Trip\\Day 2\\lake.jpg"));
+        // a folder that was begun is done with first
+        b.say(Update::Started {
+            id: job,
+            what: String::new(),
+        });
+        assert_eq!(b.r.stop_delete(), None);
+        b.end(became(FileDone::Deleted));
+        let d = b.r.take_deleted().remove(0);
+        assert_eq!((d.files, d.folders, d.left_out, d.error), (3, 2, Vec::new(), None));
+        for (done, why) in [
+            (FileDone::Changed, deletes::FOLDER_CHANGED),
+            (FileDone::Gone, deletes::GONE),
+            (FileDone::Refused(0x11), deletes::REFUSED),
+            (FileDone::Part(0x11), deletes::PART),
+        ] {
+            let mut b = Bench::default();
+            b.r.delete(Vec::new(), vec![folder(&trip, id(20))]);
+            b.pump();
+            b.end(up());
+            b.pump().expect("the folder");
+            b.end(became(done));
+            let d = b.r.take_deleted().remove(0);
+            assert_eq!((d.files, d.folders), (0, 0));
+            assert_eq!((d.left_out[0].name.as_str(), d.left_out[0].why.as_str()), ("Trip", why));
+        }
+    }
+}
+
+/// A folder is made between the lists, and what became of it is said once.
+#[test]
+fn a_folder_is_made_and_what_became_of_it_is_said() {
+    let into = || folder(&["predefgallery", "predefphotos"], None);
+    let made = |d: FolderDone| Ok(Outcome::FolderMade(d));
+    for (end, want) in [
+        (made(FolderDone::Made), None),
+        (
+            made(FolderDone::Taken),
+            Some("There is a file or folder named Trip already."),
+        ),
+        (made(FolderDone::Gone), Some(deletes::INTO_GONE)),
+        (made(FolderDone::Refused(8)), Some(deletes::NOT_MADE)),
+        (Err(JobError::Stopped(RESTORED.into())), Some(words::RESTORED)),
+    ] {
+        let mut b = Bench::default();
+        b.r.read(&[Contacts]);
+        b.r.make(into(), "Trip".into());
+        b.pump();
+        b.end(up());
+        b.pump();
+        b.end(found());
+        b.pump().expect("the folder");
+        let Some(Job::FsMakeFolder { into, name }) = b.port.0.last() else {
+            panic!("{:?}", b.port.0.last())
+        };
+        assert_eq!(into.at, At::Path("A:\\predefgallery\\predefphotos".into()));
+        assert_eq!((into.name.as_str(), name.as_str()), ("predefphotos", "Trip"));
+        b.end(end);
+        let m = b.r.take_made().remove(0);
+        assert_eq!(m.error.as_deref(), want);
+        assert_eq!(m.path.is_some(), want.is_none());
+        assert!(!b.r.busy());
+    }
+    let mut b = Bench::default();
+    for name in ["", "..", "a\\b", "a/b"] {
+        b.r.make(into(), name.into());
+        assert_eq!(b.r.take_made()[0].error.as_deref(), Some(deletes::NOT_THERE));
+        assert!(!b.r.busy());
+    }
+}
+
 /// An app's folder `id` with two files in it.
 fn app(name: &str, id: u32) -> FileHeld {
     FileHeld {
@@ -536,13 +683,16 @@ fn app(name: &str, id: u32) -> FileHeld {
 #[test]
 fn an_app_is_deleted_whole_and_a_stop_waits_for_its_end() {
     let start = |b: &mut Bench| {
-        b.r.delete(vec![
-            held("a.jpg", Some(7)),
-            held("b.jpg", Some(8)),
-            app("golf", 20),
-            app("chess", 30),
-            held("c.jpg", Some(9)),
-        ]);
+        b.r.delete(
+            vec![
+                held("a.jpg", Some(7)),
+                held("b.jpg", Some(8)),
+                app("golf", 20),
+                app("chess", 30),
+                held("c.jpg", Some(9)),
+            ],
+            Vec::new(),
+        );
         b.pump();
         b.end(up());
         b.pump().expect("the first files")
@@ -615,7 +765,7 @@ fn an_app_is_deleted_whole_and_a_stop_waits_for_its_end() {
     let d = b.r.take_deleted().remove(0);
     assert_eq!((d.files, d.error.as_deref()), (0, Some(words::RESTORED)));
     // the last one, and nothing is left to stop
-    b.r.delete(vec![app("golf", 20)]);
+    b.r.delete(vec![app("golf", 20)], Vec::new());
     b.pump();
     b.end(up());
     let id = b.pump().expect("the app");
@@ -635,10 +785,10 @@ fn an_app_is_deleted_whole_and_a_stop_waits_for_its_end() {
 fn a_delete_is_stopped_and_the_reads_go_on() {
     let mut b = Bench::default();
     b.r.read(&[Contacts]);
-    b.r.delete(vec![held("a.jpg", Some(7))]);
+    b.r.delete(vec![held("a.jpg", Some(7))], Vec::new());
     assert!(b.r.stop_delete().is_none(), "it had not begun");
     assert_eq!(b.r.take_deleted()[0].error.as_deref(), Some(deletes::STOPPED));
-    b.r.delete(vec![held("a.jpg", Some(7))]);
+    b.r.delete(vec![held("a.jpg", Some(7))], Vec::new());
     b.pump();
     assert!(b.r.stop_reads().is_none(), "the phone is still asked, for the delete");
     b.end(up());
@@ -651,7 +801,7 @@ fn a_delete_is_stopped_and_the_reads_go_on() {
         (JobError::Stopped(RESTORED.into()), words::RESTORED),
         (silence(), deletes::SILENT),
     ] {
-        b.r.delete(vec![held("a.jpg", Some(7))]);
+        b.r.delete(vec![held("a.jpg", Some(7))], Vec::new());
         b.pump();
         b.end(up());
         b.pump();
@@ -671,7 +821,7 @@ fn a_delete_on_a_phone_that_answered_is_not_said_to_wait_for_it() {
         card: true,
         ..held("a.mp3", None)
     };
-    b.r.delete(vec![card]);
+    b.r.delete(vec![card], Vec::new());
     assert_eq!(b.r.deleting_changed().map(|d| d.why), Some(None));
     b.pump();
     b.end(silent());

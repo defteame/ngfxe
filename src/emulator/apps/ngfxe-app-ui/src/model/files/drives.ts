@@ -97,13 +97,22 @@ export function foldersOnDrives(view: FilesView, lists: DriveLists): FolderAt[] 
 export const takesFiles = (f: FolderAt | null): PhoneFolder | null =>
   f?.held === undefined ? null : { folder: [...f.folder], held: f.held, ...(f.stays ? { stays: true } : {}) };
 
-/** A folder of a drive with all there is in it, each as a delete over a link names it: what the listing leaves out (the small
- *  pictures the phone makes of the others) by its folder's entry. */
+/** A folder with all there is in it, each as a delete over a link names it: on a drive what the listing leaves out (the small
+ *  pictures the phone makes of the others) by its folder's entry; on a phone without drives what the phone itself finds
+ *  there beside them keeps the folder. */
 export function allIn(
   view: FilesView,
   lists: DriveLists,
-  { folder, held: { card } }: PhoneFolder,
+  { folder, held: { card, path: top } }: PhoneFolder,
 ): { files: PhoneFile[]; folders: PhoneFolder[] } {
+  if (view.drives === undefined) {
+    const within = (on: boolean | undefined, at: readonly string[]) =>
+      (on === true) === (card === true) && top.every((name, i) => at[i] === name);
+    return {
+      files: view.files.filter((f) => f.held !== undefined && within(f.held.card, f.held.folder)),
+      folders: (view.folders ?? []).filter((f) => within(f.held.card, f.held.path)),
+    };
+  }
   const inside = (at: readonly string[]) => folder.every((name, i) => at[i] === name);
   const on = card === true ? { card } : {};
   return {

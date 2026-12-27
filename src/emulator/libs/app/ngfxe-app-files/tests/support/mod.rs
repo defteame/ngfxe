@@ -114,7 +114,8 @@ pub(crate) fn jar(manifest: &str) -> Vec<u8> {
 const PAGES: u32 = 0x01A0_0000;
 const SECTOR: u32 = 0x1_0000;
 
-/// A die with `files`, each folder made once, object ids in order.
+/// A die with `files`, each folder made once, object ids in order. The folders of the two upper levels (`Gallery/Images`)
+/// are the phone's own, those in them a person's.
 pub(crate) fn die(files: &[File]) -> Vec<u8> {
     let mut folders: Vec<(String, u16)> = vec![(String::new(), 1)];
     let mut pages: Vec<Vec<RecSpec>> = vec![vec![RecSpec::live(157, 1, &object("root", 2, 0x0FFF_FFFF, 0, 0, &[]))]];
@@ -131,11 +132,9 @@ pub(crate) fn die(files: &[File]) -> Vec<u8> {
                 None => {
                     let id = next;
                     next += 1;
-                    pages[0].push(RecSpec::live(
-                        157,
-                        id,
-                        &object(part, 2, 0x0001_0000 | u32::from(parent), 0, 0, &[]),
-                    ));
+                    let mut o = object(part, 2, 0x0001_0000 | u32::from(parent), 0, 0, &[]);
+                    o[0xE1] = u8::from(path.matches('/').count() <= 2);
+                    pages[0].push(RecSpec::live(157, id, &o));
                     folders.push((path.clone(), id));
                     id
                 }

@@ -394,7 +394,7 @@ fn a_file_on_the_card_is_deleted_over_the_cable_by_its_path() {
     );
     let Some(mut d) = phone(test, Some(&card)) else { return };
     let at = d.s.steps();
-    d.pump.tasks.delete(vec![held]);
+    d.pump.tasks.delete(vec![held], Vec::new());
     let end = guest_of(&d.s) + Duration::from_secs(60);
     let done = loop {
         if let Some(done) = d.pump.tasks.take_deleted().pop() {
@@ -448,7 +448,7 @@ fn a_large_file_on_the_card_is_deleted_over_the_cable_and_the_phone_stays_on() {
         .expect("the MP3, named for a delete");
     let Some(mut d) = phone(test, Some(&card)) else { return };
     let at = guest_of(&d.s);
-    d.pump.tasks.delete(vec![held]);
+    d.pump.tasks.delete(vec![held], Vec::new());
     let done = loop {
         if let Some(done) = d.pump.tasks.take_deleted().pop() {
             break done;

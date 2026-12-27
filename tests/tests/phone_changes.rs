@@ -10,6 +10,8 @@
 //! - A file that is gone, and one at whose place another is now, are left alone and said.
 //! - A file that was made and never written, as an interrupted write leaves one, is listed as cut short, and deleted the
 //!   same way; one that has something in it by then is left alone.
+//! - A folder is made in that one, and a second of its name is not. It is deleted with the file and the folder put into it,
+//!   and with nothing but what was listed; a folder that came with the phone is not, and nothing in it either.
 //! - What an install made before it stopped is deleted again, its folder too.
 //! - A Java app is deleted with its folder: one that was installed and played, with what it saved, and every game and
 //!   application that came with the phone. The phone has as much free memory as before the install, and takes the same app
@@ -26,7 +28,7 @@ use std::time::Duration;
 use ngfxe_app_files::reader::{Head, Reader};
 use ngfxe_app_model::content::flow::PcPort;
 use ngfxe_app_model::content::tasks::Tasks;
-use ngfxe_app_model::files::{FileHeld, FilesDeleted, FolderHeld, words};
+use ngfxe_app_model::files::{FileHeld, FilesDeleted, FolderHeld, FolderMade, predefined, words};
 use ngfxe_app_proto::protocol::{AppKind, FileMark, FilesView, PhoneApp, PhoneFile};
 use ngfxe_content::{Install, Item, JobOptions, Next, Options, PutInto, fixture, plan_all};
 use ngfxe_desc::content::Transport as Link;
@@ -156,16 +158,35 @@ impl Phone {
         self.fs(fs::close(handle));
     }
 
-    /// Deletes `files` as the apps' queue does.
-    fn delete(&mut self, files: Vec<FileHeld>) -> FilesDeleted {
-        let (mut tasks, mut port) = (Tasks::default(), Port::default());
-        tasks.delete(files);
+    /// Runs what the apps' queue was asked for, to its end.
+    fn run(&mut self, tasks: &mut Tasks) {
+        let mut port = Port::default();
         while let Some(id) = tasks.pump(&mut port, Duration::ZERO, None, true) {
             let job = port.0.last().cloned().expect("a job");
             let (_, result) = self.d.job(job, Duration::from_secs(600));
             tasks.update(Transport::Fbus, &Update::Finished { id, result }, Duration::ZERO);
         }
+    }
+
+    /// Deletes `files` as the apps' queue does.
+    fn delete(&mut self, files: Vec<FileHeld>) -> FilesDeleted {
+        self.delete_all(files, Vec::new())
+    }
+
+    /// Deletes `files` and `folders` as the apps' queue does.
+    fn delete_all(&mut self, files: Vec<FileHeld>, folders: Vec<FolderHeld>) -> FilesDeleted {
+        let mut tasks = Tasks::default();
+        tasks.delete(files, folders);
+        self.run(&mut tasks);
         tasks.take_deleted().remove(0)
+    }
+
+    /// Makes the folder `name` in `into` as the apps' queue does.
+    fn make(&mut self, into: &FolderHeld, name: &str) -> FolderMade {
+        let mut tasks = Tasks::default();
+        tasks.make(into.clone(), name.to_owned());
+        self.run(&mut tasks);
+        tasks.take_made().remove(0)
     }
 
     /// Installs `item` as the apps' queue does, into `folder` where one is given; before a job runs, `tamper` may change
@@ -444,6 +465,80 @@ fn cut_short(p: &mut Phone, folder: &FolderHeld, bytes: &[u8]) {
     assert_eq!(p.delete(vec![held(orphan)]).files, 1, "{test}");
 }
 
+/// Folders made in `into` and deleted (module head). In a frame of its own, as [`on_the_heap`].
+#[inline(never)]
+fn folders(p: &mut Phone, into: &FolderHeld, item: &Item) {
+    let test = p.test.clone();
+    let paths = |v: &FilesView| -> Vec<Vec<String>> { v.folders.iter().map(|f| f.held.path.clone()).collect() };
+    let at = |v: &FilesView, name: &str| {
+        let made = v.folders.iter().find(|f| f.held.path.last().is_some_and(|n| n == name));
+        let made = made.unwrap_or_else(|| panic!("{test}: no {name} in {:?}", v.folders));
+        assert!(!made.stays, "{test}: {made:?}");
+        made.held.clone()
+    };
+    let (_, first) = p.files();
+    let made = p.make(into, "Trip");
+    assert_eq!(made.error, None, "{test}");
+    assert_eq!(p.make(into, "Trip"), FolderMade::taken("Trip"), "{test}");
+    let (_, v) = p.files();
+    let trip = at(&v, "Trip");
+    assert_eq!(trip.path[..trip.path.len() - 1], into.path, "{test}");
+    assert_eq!(p.make(&trip, "Day 2").error, None, "{test}");
+    let end = p.install(item, Some(&trip), |_, j| j);
+    assert!(matches!(end, Next::Done(_)), "{test}: {end:?}");
+
+    // not with what was not listed in it
+    let done = p.delete_all(Vec::new(), vec![trip.clone()]);
+    assert_eq!(
+        (done.files, done.folders, done.left_out[0].why.as_str()),
+        (0, 0, words::FOLDER_CHANGED),
+        "{test}"
+    );
+    let (_, v) = p.files();
+    let inside: Vec<FileHeld> = v
+        .files
+        .iter()
+        .filter_map(|f| f.held.clone())
+        .filter(|h| h.folder == trip.path)
+        .collect();
+    assert_eq!(inside.len(), 1, "{test}: {inside:?}");
+    let done = p.delete_all(inside, vec![trip, at(&v, "Day 2")]);
+    let all = FilesDeleted {
+        files: 1,
+        folders: 2,
+        ..FilesDeleted::default()
+    };
+    assert_eq!(done, all, "{test}");
+
+    // the phone's own: each stays, with all that is in it
+    for own in first.folders.iter().filter(|f| f.stays && !f.held.card) {
+        let below = |path: &[String]| path.starts_with(&own.held.path);
+        let files = first.files.iter().filter_map(|f| f.held.clone());
+        let files = files.filter(|h| !h.card && below(&h.folder)).collect();
+        let inner = first.folders.iter().map(|f| f.held.clone());
+        let inner: Vec<FolderHeld> = inner.filter(|h| !h.card && below(&h.path)).collect();
+        // told by its name, or by one's in it, where the phone itself does not mark every one
+        let named = inner.iter().any(|h| predefined::unnamed(&h.path));
+        let done = p.delete_all(files, inner);
+        assert_eq!(
+            (done.files, done.folders),
+            (0, 0),
+            "{test}: {:?}: {done:?}",
+            own.held.path
+        );
+        let why = if named {
+            assert_eq!(done.left_out.len(), 0, "{test}: {done:?}");
+            (done.error.as_deref(), words::OWN)
+        } else {
+            (done.left_out.first().map(|l| l.why.as_str()), words::REFUSED)
+        };
+        assert_eq!(why.0, Some(why.1), "{test}: {:?}", own.held.path);
+    }
+    let (_, last) = p.files();
+    assert_eq!(paths(&last), paths(&first), "{test}: the folders of before");
+    assert_eq!(others(&last, &[]), others(&first, &[]), "{test}: and the files");
+}
+
 /// [`Phone::open`]'s phone on the heap, made in a frame of its own: the trial's stays under clippy's stack threshold.
 #[inline(never)]
 fn on_the_heap(test: &str, build: &str, die: &std::path::Path) -> Box<Phone> {
@@ -577,11 +672,13 @@ fn trial(build: &str) {
     assert_eq!(done.left_out[0].why, words::CHANGED, "{test}: {done:?}");
 
     cut_short(&mut p, &camera.held, &gif.bytes);
+    folders(&mut p, &camera.held, &gif);
     let apps = java_apps(&mut p, build);
 
     half_made(&mut p, &test);
     say(&format!(
-        "{test}: PASS (put into {}, deleted with {}a file of {}; {apps}; a half-made app taken back)",
+        "{test}: PASS (put into {}, deleted with {}a file of {}; folders made and deleted there; {apps}; a half-made app \
+         taken back)",
         camera.held.words,
         if camera_on { "a photo and " } else { "" },
         came.folder.join("/"),

@@ -95,6 +95,8 @@ its kind. In a folder of the Gallery, pictures and tones go into that folder. Fi
 first. *Cancel* at the foot ends a delete: what was deleted by then stays deleted, and the list shows what is left.
 
 - It deletes files in the Gallery's folders. The phone's own files, and one it is still writing, are left.
+- *New folder…* in a folder of the Gallery makes one there, and *Delete…* beside such a folder deletes it with all there
+  is in it. The folders the phone came with can't be deleted.
 - On the 6220, the 6610i, the 7250i and the 3100, *Delete…* also deletes games and applications, the pre-built ones
   too. An app goes with everything it saved.
 - The 5140, the 3220 and the 6020 keep a list of their apps that only the phone can change. Delete an app there in

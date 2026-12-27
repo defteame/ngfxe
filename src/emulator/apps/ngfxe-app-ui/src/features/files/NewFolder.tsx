@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// *New folder…* on a phone's memory card, and among a person's own files in the memory of a phone whose drives are reached:
-// the folder's name is asked. Over a link the phone stays on. Else the card is changed as it lies under the phone's battery,
+// *New folder…* on a phone's memory card, and in the folders of a running phone's memory that a link reaches: the folder's
+// name is asked. Over a link the phone stays on. Else the card is changed as it lies under the phone's battery,
 // so a running phone is switched off for it and starts again, which the question says.
 
 import { FolderPlusIcon } from "lucide-react";
@@ -50,7 +50,7 @@ function NewFolderForm({ f, into, onClose }: { f: Files; into: PhoneFolder; onCl
   const store = useAppStore();
   const [name, setName] = useState("");
   const fid = useId();
-  const off = f.running && !f.reached;
+  const off = f.running && !f.over(into);
   // what is there by now, whatever a search or a filter leaves of it
   const wrong = folderNameWrong(name, f.taken);
   return (

@@ -485,6 +485,37 @@ export function cardScreens({ start, section }) {
       });
     },
 
+    // a phone whose Gallery a cable reaches: the folders in it, those it came with to stay; one made there, and one of a
+    // person's to be deleted
+    async "gallery-folders"(d) {
+      await d.go({});
+      await start(d);
+      await d.state("gallery-folders", async () => {
+        await allFiles(d, section);
+        await d.press('li[data-folder="Gallery"] button');
+        await d.wait('li[data-folder="Music"] [data-delete-folder]', 10000);
+        await sleep(200);
+        await d.shot("gallery-folders");
+      });
+      await d.state("gallery-folder-made", async () => {
+        await d.press('li[data-folder="Graphics"] button');
+        await d.wait("[data-new-folder]", 10000);
+        await d.press("[data-new-folder]");
+        await d.wait("[data-new-folder-go]", 5000);
+        await d.type("Holiday 2004");
+        await d.press("[data-new-folder-go]");
+        await d.wait('li[data-folder="Holiday 2004"]', 30000);
+        await sleep(400);
+        await d.shot("gallery-folder-made");
+      });
+      await d.state("gallery-folder-delete", async () => {
+        await d.press('li[data-folder="Holiday 2004"] [data-delete-folder]');
+        await d.wait("[data-delete-folder-ask]", 5000);
+        await sleep(400);
+        await d.shot("gallery-folder-delete");
+      });
+    },
+
     // a phone whose files go on its card alone: what it lists, with no lists it can't read; its own files with no Delete…,
     // and why; its Actions; its card's file to be deleted; a game added from the kinds, the question, the wait while the
     // phone is off, and where the game is installed
