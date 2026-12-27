@@ -1225,17 +1225,24 @@ impl Flow {
                 _ => Stage::Installed { words },
             },
             Next::Stopped(words) if cur.cancelled => Stage::Cancelled { words },
-            Next::Stopped(words) => Stage::Refused {
-                words,
-                by,
-                why: match why_of(cur.why.unwrap_or(cur.install.why())) {
+            Next::Stopped(words) => {
+                let why = match why_of(cur.why.unwrap_or(cur.install.why())) {
                     // the phone answered until then
                     RefusedWhy::NoAnswer if sent(&self.items[k].stage) => RefusedWhy::Stopped,
                     RefusedWhy::NoAnswer if self.items[k].stage == Stage::Unnoticed => RefusedWhy::Unnoticed,
                     why => why,
-                },
-                left: cur.install.left(),
-            },
+                };
+                Stage::Refused {
+                    words,
+                    // the phone answered again since, and gave up what it had
+                    by: match by {
+                        RefusedBy::Phone if why == RefusedWhy::Stopped => RefusedBy::Link,
+                        by => by,
+                    },
+                    why,
+                    left: cur.install.left(),
+                }
+            }
         };
         let (met, unmet) = (cur.met, cur.unmet && matches!(end, Stage::Refused { .. }));
         let e = &mut self.items[k];

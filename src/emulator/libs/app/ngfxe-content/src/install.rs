@@ -275,6 +275,7 @@ impl Install {
             self.measured(file, result);
             return Next::Run(self.clean_up());
         }
+        let at = self.wait;
         match self.judge(result) {
             Ok(()) => self.advance(),
             // a phone that answered takes back what was written: a file cut short would stand in the Gallery, and a
@@ -282,6 +283,17 @@ impl Install {
             Err(why) if result.is_ok() && !self.wrote.is_empty() => {
                 self.stops = Some(why);
                 Next::Run(self.clean_up())
+            }
+            // the USB cable came out on the way. The FBUS cable is in its place at once, and over it the phone gives up what
+            // it has
+            Err(why)
+                if self.plan.transport == Transport::Fbus
+                    && matches!(result, Err(JobError::Link(_)))
+                    && (!self.wrote.is_empty() || at == Some(Wait::Opened)) =>
+            {
+                self.why = Why::Stopped;
+                self.stops = Some(why);
+                self.take_off(at)
             }
             Err(why) => {
                 self.left = !self.wrote.is_empty();
@@ -439,9 +451,7 @@ impl Install {
     }
 
     /// The person cancelled the install, the job under way stopped first (its result is not handed to
-    /// [`Install::next`]): what was written is taken off the phone, as for a refusal. A file cut short is measured first
-    /// (by path closed, then its entry read; by number its details), so the delete knows it as the phone holds it, the
-    /// first bytes of the plan's file, and deletes it only while it is that. Each job's result goes to
+    /// [`Install::next`]): what was written is taken off the phone, as for a refusal. Each job's result goes to
     /// [`Install::next`]. It ends [`Next::Stopped`] with what the phone still keeps of it in words, empty where it keeps
     /// nothing.
     pub fn cancel(&mut self) -> Next {
@@ -462,6 +472,14 @@ impl Install {
             (Some(Wait::Folder(_)), Some(PcOp::FsMakeFolder { name, .. })) => Some(name.clone()),
             _ => None,
         };
+        self.take_off(wait)
+    }
+
+    /// Takes what was written off the phone after the job that awaited `wait` ended half way. A file cut short is measured
+    /// first (by path closed, then its entry read; by number its details), so the delete knows it as the phone holds it,
+    /// the first bytes of the plan's file, and deletes it only while it is that. By path a file stays open in the phone
+    /// after its cable came out, and an open one is not deleted \[C:run: the 6230\].
+    fn take_off(&mut self, wait: Option<Wait>) -> Next {
         // a file being made when the job stopped may be there, empty: by path it is known by its place
         if wait == Some(Wait::Opened)
             && let Some(PcOp::FsPathWriteFile { path, .. }) = self.plan.ops.get(self.k)

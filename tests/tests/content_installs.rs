@@ -15,6 +15,7 @@ use ngfxe_catalogue::caps;
 use ngfxe_content::{FolderPut, Install, InstallPlan, Item, JobOptions, Next, Options, PutInto, Why, plan_all};
 use ngfxe_desc::Ev;
 use ngfxe_desc::content::{ContentCaps, ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, Transport};
+use ngfxe_pc::error::Error as LinkError;
 use ngfxe_pc::fbus::decode::PhonebookEntry;
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::seq::{Exchange, Script, ScriptResult, WriteResult};
@@ -59,6 +60,8 @@ struct Fs {
     dirs: BTreeMap<String, String>,
     files: BTreeMap<String, Vec<u8>>,
     handles: BTreeMap<[u8; 6], String>,
+    /// Those not closed yet: the phone deletes none of them.
+    open: Vec<String>,
     /// Every write by path stored a byte short.
     short: bool,
     /// The writes by path still taken; the rest are refused.
@@ -128,6 +131,7 @@ impl Fs {
             dirs,
             files: BTreeMap::new(),
             handles: BTreeMap::new(),
+            open: Vec::new(),
             short: false,
             room: None,
         }
@@ -157,6 +161,7 @@ impl Fs {
                 }
                 let h = [0, 0, 0, 0, 0, 0x23 + self.handles.len() as u8];
                 self.files.insert(p.clone(), Vec::new());
+                self.open.push(p.clone());
                 self.handles.insert(h, p);
                 vec![0x01, 0x3F, 0x00, 0x73, h[0], h[1], h[2], h[3], h[4], h[5]]
             }
@@ -176,7 +181,11 @@ impl Fs {
                 self.files.get_mut(&self.handles[&h]).unwrap().extend_from_slice(&data);
                 vec![0x01, 0x3F, 0x00, 0x59, 0x00, 0x00]
             }
-            phonet::CLOSE => vec![0x01, 0x3F, 0x00, 0x75, 0x00, 0x00],
+            phonet::CLOSE => {
+                let h: [u8; 6] = req[4..10].try_into().unwrap();
+                self.open.retain(|p| self.handles.get(&h) != Some(p));
+                vec![0x01, 0x3F, 0x00, 0x75, 0x00, 0x00]
+            }
             phonet::PATH_REMOVE => {
                 let there = self.files.remove(&path_at(req, 5)).is_some();
                 vec![0x01, 0x3F, 0x00, 0x63, if there { 0 } else { phonet::NONE }, 0x00]
@@ -309,6 +318,9 @@ impl Fs {
             };
             if !is {
                 return FileDone::Changed;
+            }
+            if matches!(&f.at, At::Path(p) if self.open.contains(p)) {
+                return FileDone::Refused(0x03);
             }
             match &f.at {
                 At::Id(id) => drop(self.objects.remove(id)),
@@ -994,6 +1006,12 @@ fn a_file_goes_into_the_folder_a_person_chose() {
 /// Runs `inst`'s scripts on `fs` up to the first that `at` picks; the phone answers its first `take` requests, then the
 /// person cancels (the job stopped, its result never handed on): what the install does next.
 fn cancelled_at(inst: &mut Install, fs: &mut Fs, at: impl Fn(&Script) -> bool, take: usize) -> Next {
+    stopped_at(inst, fs, at, take);
+    inst.cancel()
+}
+
+/// Runs `inst`'s scripts on `fs` up to the first that `at` picks, of which the phone answers the first `take` requests.
+fn stopped_at(inst: &mut Install, fs: &mut Fs, at: impl Fn(&Script) -> bool, take: usize) {
     let mut n = inst.start();
     loop {
         let Next::Run(Job::Script(s)) = n else { panic!("{n:?}") };
@@ -1001,7 +1019,7 @@ fn cancelled_at(inst: &mut Install, fs: &mut Fs, at: impl Fn(&Script) -> bool, t
             for st in s.steps.iter().take(take) {
                 let _ = fs.answer(&st.payload);
             }
-            return inst.cancel();
+            return;
         }
         let o = fs.run(&s);
         n = inst.next(&Ok(o));
@@ -1019,10 +1037,45 @@ fn held(fs: &Fs, name: &str) -> Option<Vec<u8>> {
     by_id.or(by_path)
 }
 
+/// The USB cable comes out mid-file: over the FBUS cable the phone gives up what it got, by path once it is closed. The end
+/// is the cable's all the same. Where the phone doesn't answer there either, what was sent is there.
+#[test]
+fn a_file_whose_usb_cable_came_out_is_taken_off_the_phone() {
+    let bmp = synth::bmp(64, 64);
+    let pic = [Item::new("b.bmp", &bmp)];
+    let by_id = caps::by_id("rh20-0408").unwrap();
+    let left = || JobError::Link(LinkError::Timeout(String::from("the phone left the USB cable")));
+    for c in [by_id, by_path(by_id)] {
+        for answers in [true, false] {
+            let mut fs = Fs::of(c);
+            let mut inst = Install::new(one(&pic, c, FBUS), JobOptions::default());
+            stopped_at(&mut inst, &mut fs, |s| s.total > 0, 2);
+            assert_eq!(held(&fs, "b.bmp").as_deref(), Some(&bmp[..2 * 4096]), "{}", c.id);
+            let mut n = inst.next(&Err(left()));
+            if answers {
+                n = drive_from(&mut inst, &mut fs, n, |_, _| {}).1;
+            }
+            while let Next::Run(_) = n {
+                let silent = FbusError::NoAnswer(String::from("no answer of type 6D"));
+                n = inst.next(&Err(JobError::Fbus(silent)));
+            }
+            let words = String::from("writing b.bmp: the phone left the USB cable");
+            assert_eq!(n, Next::Stopped(words), "{}", c.id);
+            assert_eq!((inst.why(), inst.left()), (Why::Stopped, !answers), "{}", c.id);
+            assert_eq!(held(&fs, "b.bmp").is_none(), answers, "{}", c.id);
+        }
+    }
+    // out before anything was made: nothing to take back
+    let mut inst = Install::new(one(&pic, by_id, FBUS), JobOptions::default());
+    assert!(matches!(inst.start(), Next::Run(_)));
+    assert!(matches!(inst.next(&Err(left())), Next::Stopped(_)));
+    assert!(!inst.left());
+}
+
 /// A person cancels an install mid-file: the file cut short is measured (by path closed first) and deleted while it
 /// holds the first bytes sent, by number and by path; one a person changed meanwhile stays, said in words. Cancelled
 /// before anything was made, nothing is asked of the phone; while a file was being made by number, whether it is there
-/// is not known, and the words say so.
+/// is not known, and the words say so; by path it is there, open, and nobody has the handle that closes it.
 #[test]
 fn a_cancel_mid_file_takes_back_what_was_written() {
     let bmp = synth::bmp(64, 64);
@@ -1091,7 +1144,7 @@ fn a_cancel_mid_file_takes_back_what_was_written() {
             "b.bmp may be on the phone, empty: delete it in Phone content"
         ))
     );
-    // by path its place is known: the empty file made is deleted
+    // by path its place is known, the handle that closes it isn't: the phone keeps the empty file, and the words say so
     let c = by_path(by_id);
     let mut fs = Fs::of(c);
     let mut inst = Install::new(one(&pic, c, FBUS), JobOptions::default());
@@ -1099,6 +1152,7 @@ fn a_cancel_mid_file_takes_back_what_was_written() {
     let n = cancelled_at(&mut inst, &mut fs, opening, 1);
     assert_eq!(held(&fs, "b.bmp"), Some(Vec::new()));
     let (jobs, end) = drive_from(&mut inst, &mut fs, n, |_, _| {});
-    assert_eq!((jobs.len(), end), (0, Next::Stopped(String::new())));
-    assert_eq!(held(&fs, "b.bmp"), None);
+    let words = String::from("b.bmp is still on the phone: delete it in Phone content");
+    assert_eq!((jobs.len(), end), (0, Next::Stopped(words)));
+    assert_eq!(held(&fs, "b.bmp"), Some(Vec::new()));
 }

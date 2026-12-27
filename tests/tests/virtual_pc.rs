@@ -32,7 +32,8 @@
 //! with *Send by* set to it, a picture and a business card go to the phone once its person accepts, are saved there, and
 //! come back when sent from the phone; a refused file says so, and a Java app takes the cable. With the USB cable in the
 //! connector it shares with the FBUS cable, its lists are read and a picture is installed over USB, as it starts and at
-//! rest; with the plug out all goes over the FBUS cable again.
+//! rest; with the plug out all goes over the FBUS cable again. A music file whose plug comes out on the way is taken off
+//! the phone, so the same file goes when it is sent again.
 //!
 //! Firmware trials (`--ignored`, the default tier's `gate` profile); an absent die is a loud skip. `NGFXE_BUILDS`
 //! narrows the builds; `NGFXE_VPC_KEEP=DIR` keeps each build's log and snapshots in `DIR/<build>`, emptied first
@@ -1364,6 +1365,32 @@ fn asked_over_usb(build: &str) {
     assert_eq!(of_card(&found), (3, 2), "{test}: the card's texts and contacts");
     let old = picture(&mut page, "Over FBUS.gif");
     assert_eq!(opened(&mut page), [true, false], "{test}: all over FBUS");
+
+    // the plug goes in the middle of a music file: nothing of it stays, and it goes whole when it is sent again
+    cable(&mut page, true);
+    page.pc().command(QueueCmd::Clear);
+    let music = include_bytes!("../media/tone660-info.mp3").repeat(12);
+    let item = page.pc().add(vec![ContentFile::new("Broken.mp3", music)])[0];
+    let _ = page.stage_of(
+        0,
+        Duration::from_secs(60),
+        |s| matches!(s, Stage::Sending { done, total } if *done > total / 4),
+    );
+    cable(&mut page, false);
+    let s = page.stage_of(0, Duration::from_secs(60), Stage::ended);
+    say(&format!("{test}: the plug out in the middle of a file: {s:?}"));
+    let taken_back = matches!(
+        s,
+        Stage::Refused {
+            why: RefusedWhy::Stopped,
+            left: false,
+            ..
+        }
+    );
+    assert!(taken_back, "{test}: {s:?}: {:?}", page.h.log);
+    page.pc().command(QueueCmd::Retry { item });
+    let s = page.stage_of(0, Duration::from_secs(120), Stage::ended);
+    assert!(matches!(s, Stage::Installed { .. }), "{test}: sent again: {s:?}");
     say(&format!(
         "{test}: PASS (over USB the lists from the start in {first:.1?} ({said:?}) and a picture in {put:.1?}; over \
          FBUS after it a picture in {old:.1?})"
