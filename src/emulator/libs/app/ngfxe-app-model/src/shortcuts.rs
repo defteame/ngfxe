@@ -107,7 +107,7 @@ impl ShortcutCmd {
             ShortcutCmd::PowerHold => "Switch on or off",
             ShortcutCmd::Pause => "Pause or resume",
             ShortcutCmd::Speed => "Speed: Realtime or Unlimited",
-            ShortcutCmd::Sms => "Incoming text message",
+            ShortcutCmd::Sms => "Incoming message",
             ShortcutCmd::Call => "Incoming call",
             ShortcutCmd::Hangup => "The caller hangs up",
             ShortcutCmd::SnapSave => "Save a snapshot",

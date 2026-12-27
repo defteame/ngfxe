@@ -66,11 +66,11 @@ async function textRead(p) {
     p,
     async () =>
       (await p.eval(
-        `[...document.querySelectorAll("[data-menu-scroll] button")].some((b) => b.textContent.startsWith("Incoming text message") && !b.disabled) || null`,
+        `[...document.querySelectorAll("[data-menu-scroll] button")].some((b) => b.textContent.startsWith("Incoming message") && !b.disabled) || null`,
       )) && (await state(p)),
     "the phone on the network",
   );
-  await clickSettled(p, "[data-menu-scroll] button", "Incoming text message");
+  await clickSettled(p, "[data-menu-scroll] button", "Incoming message");
   await clickSettled(p, 'textarea[name="text"]', "");
   await p.send("Input.insertText", { text: TEXT });
   await clickSettled(p, '[role="dialog"] button[type="submit"]', "Send");

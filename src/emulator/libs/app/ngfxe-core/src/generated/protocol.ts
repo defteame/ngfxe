@@ -7992,7 +7992,7 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "code": "KeyT",
       "mods": 5,
       "command": "sms",
-      "what": "Incoming text message",
+      "what": "Incoming message",
       "text": "Alt+Shift+T"
     },
     {

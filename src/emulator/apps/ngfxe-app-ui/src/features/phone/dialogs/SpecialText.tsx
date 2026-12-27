@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// The fields of a special text in *Incoming text message…*: a file, a picture, or a page and its name. A picture is
+// The fields of a special text in *Incoming message…*: a file, a picture, or a page and its name. A picture is
 // drawn in black and white in the page as it is chosen (`./dots.ts`), so the preview is what goes. Whether a file holds
 // what its kind takes the core answers, in a notice.
 

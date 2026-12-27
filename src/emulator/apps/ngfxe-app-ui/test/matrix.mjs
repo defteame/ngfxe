@@ -773,7 +773,7 @@ const IOS_SAFARI =
 
 /** The phone's dialogs the palette opens while it runs, by the command's words and the shot's name. */
 const PHONE_DIALOGS = [
-  ["Incoming text message", "dialog-sms"],
+  ["Incoming message", "dialog-sms"],
   ["Incoming multimedia message", "dialog-mms"],
   ["Incoming e-mail", "dialog-mail"],
   ["Synchronisation", "dialog-sync"],
@@ -1986,10 +1986,10 @@ const SCREENS = {
         await d.escape();
         await sleep(200);
       });
-    // the text message's window for what else a phone takes
+    // the message's window for what a phone takes besides a text
     for (const kind of ["flash", "service", "broadcast", "position", "card", "picture", "bookmark"])
       await d.state(`dialog-sms-${kind}`, async () => {
-        await d.command("Incoming text message");
+        await d.command("Incoming message");
         await d.choose('[role="dialog"] select[name="kind"]', kind);
         // a special text's fields come with a script of their own
         await d.wait(

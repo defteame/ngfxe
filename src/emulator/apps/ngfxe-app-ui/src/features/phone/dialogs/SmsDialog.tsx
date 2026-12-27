@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Incoming text message (the network's commands): a text from a number or a name; a service message, the operator's word
+// Incoming message (the network's commands): a text from a number or a name; a service message, the operator's word
 // of a page, which the phone shows with a text or opens by itself; a cell broadcast, a text on a topic; a flash message,
 // a text the phone shows as it comes; a position request, which the phone asks its user about; and the special texts,
 // which the phone takes for what they hold: a business card, a calendar entry, a tone, a logo, a picture, a bookmark
@@ -42,7 +42,7 @@ const SpecialText = chunk<SpecialTextProps>(() => import("./SpecialText").then((
 type Kind = "text" | "flash" | "service" | "broadcast" | "position" | SmartKind;
 
 const KINDS: readonly [Exclude<Kind, SmartKind>, string][] = [
-  ["text", "Text"],
+  ["text", "Text message"],
   ["flash", "Flash message"],
   ["service", "Service message"],
   ["broadcast", "Cell broadcast"],
@@ -170,7 +170,7 @@ export function SmsDialog() {
         if (first instanceof HTMLInputElement) first.select();
         return first;
       }}
-      title="Incoming text message"
+      title="Incoming message"
       grows="form"
       footer={
         <>

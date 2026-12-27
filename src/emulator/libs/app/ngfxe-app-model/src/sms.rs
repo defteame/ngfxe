@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The network's text messages and calls as the apps report them: what *Incoming text message…* and *Incoming call…*
+//! The network's text messages and calls as the apps report them: what *Incoming message…* and *Incoming call…*
 //! send and answer. The network takes a text from a number or a name, in at most [`PARTS_MAX`] messages, a service
 //! message with a page's address ([`ngfxe_emu_proto::push`]), a broadcast on a topic
 //! ([`ngfxe_emu_proto::broadcast`]), a request for the phone's position, and a call from a number

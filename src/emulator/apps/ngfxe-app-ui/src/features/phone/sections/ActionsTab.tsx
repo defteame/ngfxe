@@ -422,7 +422,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
       <Group title="Network" name="network">
         <Rows>
           <ActionButton icon={<MessageSquareIcon />} onClick={run("sms")}>
-            Incoming text message…
+            Incoming message…
           </ActionButton>
           {multimedia ? (
             <>

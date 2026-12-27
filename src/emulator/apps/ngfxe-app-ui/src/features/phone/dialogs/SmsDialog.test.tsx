@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// *Incoming text message…* on the demo core: a text, and what the phone's description says it takes besides, a service
+// *Incoming message…* on the demo core: a text, and what the phone's description says it takes besides, a service
 // message, a cell broadcast, a position request, the special texts, each sent as the phone's command; what the network
 // would not take is said under its field, and Send waits.
 
@@ -17,7 +17,7 @@ async function dialogOf(h: Phone): Promise<HTMLElement> {
   act(() => {
     h.store.getState().openDialog("sms");
   });
-  return screen.findByRole("dialog", { name: "Incoming text message" });
+  return screen.findByRole("dialog", { name: "Incoming message" });
 }
 
 /** The running phone without its operator network. */
@@ -43,7 +43,7 @@ async function choose(dialog: HTMLElement, f: File): Promise<void> {
   if (input) fireEvent.change(input, { target: { files: [f] } });
 }
 
-describe("Incoming text message", () => {
+describe("Incoming message", () => {
   it("sends a text from a number or a name", async () => {
     const h = await phone();
     const cmd = vi.spyOn(h.core, "command");
@@ -325,7 +325,7 @@ describe("Incoming text message", () => {
       within(kinds(dialog))
         .getAllByRole("option")
         .map((r) => r.textContent),
-    ).toEqual(["Text", "Service message"]);
+    ).toEqual(["Text message", "Service message"]);
   });
 
   it("gives a phone that takes none of them texts alone, and no choice", async () => {

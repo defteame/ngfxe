@@ -146,7 +146,7 @@ describe("a phone that takes no content", () => {
     act(() => {
       h.store.getState().setMenu(true, "actions");
     });
-    expect(await screen.findByRole("button", { name: "Incoming text message…" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Incoming message…" })).toBeInTheDocument();
     for (const name of ["Install content…", "Install queue"]) expect(screen.queryByRole("button", { name })).toBeNull();
     expect(document.querySelector("[data-installable]")).toBeNull();
   });

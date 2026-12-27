@@ -50,15 +50,17 @@ ngfxe builds its flash image from Nokia's package.
   *+15550123 hangs up*.
 - *Incoming call…* right after a multimedia message could come to nothing, without a word. The network now tries to reach
   the phone for 15 seconds instead of 4, and ngfxe says so if a call didn't reach it.
-- *Incoming text message…* also sends a service message: a page's address with a text, which the phone shows and whose
+- *Incoming text message…* is now *Incoming message…*, as it sends more than text messages. A text message is still the
+  first of its kinds.
+- *Incoming message…* also sends a service message: a page's address with a text, which the phone shows and whose
   page it opens when asked, or a page it opens by itself if its settings allow it.
-- *Incoming text message…* also sends a cell broadcast: a text on a topic for every phone in the cell. The phone shows it
+- *Incoming message…* also sends a cell broadcast: a text on a topic for every phone in the cell. The phone shows it
   once its own menu has the topic turned on.
-- *Incoming text message…* also sends the special texts a phone takes for what they hold: a business card, a calendar
+- *Incoming message…* also sends the special texts a phone takes for what they hold: a business card, a calendar
   entry, a ringtone, an operator's or a caller group's logo, a picture message, a bookmark. A picture is drawn in
   black and white as you choose it.
-- *Incoming text message…* also sends a flash message, a text the phone shows as soon as it comes.
-- *Incoming text message…* also sends a position request: somebody asks the network where the phone is. The phone shows
+- *Incoming message…* also sends a flash message, a text the phone shows as soon as it comes.
+- *Incoming message…* also sends a position request: somebody asks the network where the phone is. The phone shows
   who asks, you accept or refuse on the phone, and ngfxe says what the phone answered. No position is measured or given.
 - On the command line, `--port-in STEP:FROM:PORT:TEXT` sends a text to a Java program that waits for one (at
   `sms://:PORT`), `--flash-in STEP:FROM:TEXT` a flash text, which the phone shows as it comes, and

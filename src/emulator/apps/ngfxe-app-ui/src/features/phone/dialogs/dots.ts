@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// A picture for a logo or a picture message (*Incoming text message…*), drawn in the page in black and white at the size
+// A picture for a logo or a picture message (*Incoming message…*), drawn in the page in black and white at the size
 // the phone takes: its shape kept, in the middle, on white. What goes is its dots, a bit each, in hexadecimal digits; the
 // preview is the same dots.
 

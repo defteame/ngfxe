@@ -599,7 +599,7 @@ describe("the menus and dialogs", () => {
     act(() => {
       h.store.getState().runCommand("sms");
     });
-    const dialog = await screen.findByRole("dialog", { name: "Incoming text message" });
+    const dialog = await screen.findByRole("dialog", { name: "Incoming message" });
     await user.type(within(dialog).getByLabelText("Text"), "hello");
     await user.click(within(dialog).getByRole("button", { name: "Send" }));
     expect(cmd).toHaveBeenCalledWith({ cmd: "sms", from: "+15550100", text: "hello" });
@@ -615,7 +615,7 @@ describe("the menus and dialogs", () => {
     act(() => {
       h.store.getState().runCommand("sms");
     });
-    const dialog = await screen.findByRole("dialog", { name: "Incoming text message" });
+    const dialog = await screen.findByRole("dialog", { name: "Incoming message" });
     const from = within(dialog).getByLabelText("From");
     const send = within(dialog).getByRole("button", { name: "Send" });
     expect(from).toBeValid();
@@ -691,7 +691,7 @@ describe("the menus and dialogs", () => {
     act(() => {
       h.store.getState().runCommand("sms");
     });
-    const dialog = await screen.findByRole("dialog", { name: "Incoming text message" });
+    const dialog = await screen.findByRole("dialog", { name: "Incoming message" });
     const field = within(dialog).getByLabelText("Text");
     const write = (text: string) => {
       fireEvent.change(field, { target: { value: text } });
@@ -1611,7 +1611,7 @@ describe("where typing goes (a glow round the phone, not a border)", () => {
     act(() => {
       h.store.getState().runCommand("sms");
     });
-    const dialog = await screen.findByRole("dialog", { name: "Incoming text message" });
+    const dialog = await screen.findByRole("dialog", { name: "Incoming message" });
     await waitFor(() => {
       expect(stage).not.toHaveAttribute("data-typing");
     });

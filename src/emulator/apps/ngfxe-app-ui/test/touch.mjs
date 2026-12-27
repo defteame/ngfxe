@@ -399,12 +399,7 @@ export async function touchApp({ page, url, devices: ids, shots }) {
         well,
         "flick",
       );
-      await scrollFrom(
-        "Menu: scrolled from a button",
-        '[data-menu-group="network"] button',
-        "Incoming text message",
-        well,
-      );
+      await scrollFrom("Menu: scrolled from a button", '[data-menu-group="network"] button', "Incoming message", well);
       await scrollFrom(
         "Menu: a scroll that stops on a connector (SIM)",
         '[data-menu-group="connectors"] [data-key="simout"]',
@@ -731,7 +726,7 @@ export async function touchApp({ page, url, devices: ids, shots }) {
         if (k5.dialogs > 0) await escape();
         await viewGone().catch(() => null);
       }
-      // a dialog: Actions' Incoming call…, closed by a tap outside (Incoming text message… takes a phone's whole
+      // a dialog: Actions' Incoming call…, closed by a tap outside (Incoming message… takes a phone's whole
       // height, its form growing, so nothing of the page stands outside it to tap)
       await openMenu();
       await tab("actions");

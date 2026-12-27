@@ -535,7 +535,7 @@ describe("the phone's shell", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Menu" }));
     const sheet = await screen.findByRole("dialog", { name: "Menu" });
-    for (const name of ["Incoming call…", "Incoming text message…"]) {
+    for (const name of ["Incoming call…", "Incoming message…"]) {
       const row = within(sheet).getByRole("button", { name });
       row.focus();
       await user.keyboard("{Enter}");

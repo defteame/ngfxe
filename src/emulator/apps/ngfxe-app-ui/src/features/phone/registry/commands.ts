@@ -227,8 +227,9 @@ const PHONE: readonly PhoneRegistration[] = [
       return [
         {
           id: "sms",
-          words: "Incoming text message…",
+          words: "Incoming message…",
           icon: MessageSquareIcon,
+          keywords: ["text message", "sms", "text"],
           shortcut: sc(ctx, "sms"),
           run: run(ctx, "sms"),
         },

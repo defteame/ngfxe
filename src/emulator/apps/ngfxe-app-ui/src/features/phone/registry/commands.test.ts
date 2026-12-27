@@ -80,6 +80,15 @@ describe("the commands' registry", () => {
     expect(words({ pc: "ngfxe PC", files: [] })).toEqual(["Send and receive files", "Send and receive files"]);
   });
 
+  it("finds the network's messages to the phone by the text message", async () => {
+    const s = await phone();
+    const sms = itemsFor("palette", ctx(s))
+      .flatMap((g) => g.items)
+      .find((i) => i.id === "sms");
+    expect(sms?.words).toBe("Incoming message…");
+    expect(sms?.keywords).toContain("text message");
+  });
+
   it("feeds each placement it names from one registration: the same words, the same action", async () => {
     const s = await phone();
     const c = ctx(s);

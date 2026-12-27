@@ -3231,7 +3231,7 @@ scenes.phones = async (srv, theme) => {
           await until(() => p.eval(`!!document.querySelector('[data-menu="sheet"]')`), 5000, "the menu's sheet");
           await sleep(500);
           await log(p, "menu-side");
-          await touchOn(p, '[data-menu="sheet"] button', "Incoming text message");
+          await touchOn(p, '[data-menu="sheet"] button', "Incoming message");
         } else {
           const titles = shell === "tablet" ? "[data-tablet-menus] button" : '[role="menubar"] [role="menuitem"]';
           for (const title of ["Phone", "View"]) {
@@ -3248,7 +3248,7 @@ scenes.phones = async (srv, theme) => {
           }
           await touchOn(p, titles, "Phone");
           await until(() => p.eval(`!!document.querySelector('[role="menu"]')`), 5000, "the Phone menu");
-          await touchOn(p, '[role="menu"] [role="menuitem"]', "Incoming text message");
+          await touchOn(p, '[role="menu"] [role="menuitem"]', "Incoming message");
         }
         await until(() => p.eval(`!!document.querySelector('[role="dialog"] input')`), 5000, "the message's dialog");
         await log(p, "sms");

@@ -1127,7 +1127,7 @@ async function test_phone_size() {
     await tapAt(await centre(p, '[data-menu-toggle="controls"]'));
     await until(() => p.eval(`!!document.querySelector('[data-menu="sheet"]')`), 5000, "the menu's sheet");
     await sleep(500);
-    await tapAt(await centre(p, '[data-menu="sheet"] button', "Incoming text message"));
+    await tapAt(await centre(p, '[data-menu="sheet"] button', "Incoming message"));
     await until(() => p.eval(`!!document.querySelector('[role="dialog"] input')`), 5000, "the message's dialog");
     const fields =
       await p.eval(`[...document.querySelectorAll('[role="dialog"] input:not([type="checkbox"]), [role="dialog"] textarea')]
@@ -3996,7 +3996,7 @@ async function test_lle() {
     );
     const dspItem = await p.eval(`document.querySelector("footer [data-dsp]")?.dataset.dsp ?? null`);
     await click(p, '[role="menuitem"]', "Phone");
-    const smsGreyed = await menuItemDisabled(p, "Incoming text message");
+    const smsGreyed = await menuItemDisabled(p, "Incoming message");
     const callGreyed = await menuItemDisabled(p, "Incoming call");
     const callHint = await p.eval(`(() => {
       const el = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.includes("Incoming call"));

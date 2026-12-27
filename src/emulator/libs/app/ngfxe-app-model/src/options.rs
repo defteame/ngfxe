@@ -620,7 +620,7 @@ impl PhoneOptions {
             }
             // the operator's push-to-talk service
             o.net.cell.poc = self.poc;
-            // the operator's push server and the cell's broadcasts: Incoming text message… sends both
+            // the operator's push server and the cell's broadcasts: Incoming message… sends both
             o.net.cell.push = true;
             o.net.cell.broadcast = true;
             // the direct connections: with the internet beyond the operator only
