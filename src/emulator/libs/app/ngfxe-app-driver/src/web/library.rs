@@ -11,6 +11,7 @@ mod files;
 mod kept_images;
 mod power;
 mod scan;
+mod starts;
 
 pub(super) use self::config::check_keymap;
 pub(super) use self::files::{Kept, KeptState, kept_state, memory_in};

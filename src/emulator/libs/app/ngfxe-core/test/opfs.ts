@@ -141,6 +141,20 @@ const never = <T>(): Promise<T> => new Promise<T>(() => undefined);
 /** One turn of the event loop later (the storage thread's). */
 const turn = (): Promise<void> => new Promise((ok) => setImmediate(ok));
 
+/** `b` with its bytes, and those of its parts, given on a later turn of the event loop, as a browser gives them. Node
+ *  gives them on the same turn: a core that reads a file a part at a time would take no message between two of them. */
+function readLater<B extends Blob>(b: B): B {
+  const bytes = b.arrayBuffer.bind(b);
+  const part = b.slice.bind(b);
+  return Object.assign(b, {
+    arrayBuffer: async () => {
+      await turn();
+      return bytes();
+    },
+    slice: (from?: number, to?: number, type?: string) => readLater(part(from, to, type)),
+  });
+}
+
 const LOCKED =
   "Failed to execute 'createSyncAccessHandle' on 'FileSystemFileHandle': Access Handles cannot be created if there is " +
   "another open Access Handle or Writable stream associated with the same file.";
@@ -327,7 +341,7 @@ export class FileSystemFileHandle extends FileSystemHandle {
     if (n.gone) {
       throw new DOMException("A requested file or directory could not be found.", "NotFoundError");
     }
-    return new File([n.data.slice(0, n.size)], this.#name, { lastModified: n.modified });
+    return readLater(new File([n.data.slice(0, n.size)], this.#name, { lastModified: n.modified }));
   }
 
   /** Moves the file over `name` in `dir` (or renames it in its folder: `move(name)`), as Chrome 153 does ([C],
@@ -657,6 +671,7 @@ export function installOpfs(
     bytesRead: toldOfRead = () => undefined,
     askedOpen: answer = () => Promise.resolve(),
     aged = false,
+    quota = 2 ** 34,
     webkit = false,
   }: {
     unreadable?: (path: string, lookup: boolean, tab: string) => boolean;
@@ -675,6 +690,8 @@ export function installOpfs(
     slowLookup?: (path: string, create: boolean, tab: string) => Late;
     /** The files given last written an hour ago (a browser's storage from a session before). */
     aged?: boolean;
+    /** The quota `estimate()` says, bytes: it refuses nothing by itself. */
+    quota?: number;
     /** WebKit's answers where they differ from Chrome's (module head). */
     webkit?: boolean;
   } = {},
@@ -734,7 +751,7 @@ export function installOpfs(
     async estimate(): Promise<{ usage: number; quota: number; usageDetails: { fileSystem: number } }> {
       await turn();
       const fs = tally.saved < 0 ? 2 ** 32 + tally.saved : tally.saved;
-      return { usage: fs, quota: 2 ** 34, usageDetails: { fileSystem: fs } };
+      return { usage: fs, quota, usageDetails: { fileSystem: fs } };
     },
   };
   const nav = (g.navigator ?? {}) as Record<string, unknown>;

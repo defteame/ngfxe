@@ -167,6 +167,8 @@ pub struct Core {
     writing: Vec<(String, std::rc::Weak<owner::Owned>)>,
     /// The phone another tab took over from this one last, and when (`Date.now`): that tab is starting it.
     taken: Option<(PhoneDir, f64)>,
+    /// Whether the copies the phones' sessions started from are being packed, or wait for it (`library::starts`).
+    packing: bool,
     keeping: bool,
     /// The keeper's appends (`crate::keeper::keeper_due`): when it last started on some (`Performance::now`, ms), and
     /// whether the next kick writes them regardless of time (a stop, a pause, the page hidden).

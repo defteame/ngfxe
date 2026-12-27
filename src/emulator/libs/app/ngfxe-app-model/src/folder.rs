@@ -56,7 +56,8 @@ pub const REPLAY_LOG: &str = "session.ngrl";
 /// A replay folder's copy of the die its session started from (`replays/<n>/start.nor`), where one was made: a session
 /// from the kept die or a snapshot opens from it, so its log names a file that stays (`ngfxe_app_shell::startdie`).
 /// The copy is kept as a gzip member beside that name (`start.nor.gz`, [`GZ`]), as is each medium copied beside it
-/// (`start.nand.gz`, `start.sim.gz`); a folder an earlier version wrote holds `start.nor` itself, read as it is.
+/// (`start.nand.gz`, `start.sim.gz`); `start.nor` itself, read as it is, lies in a folder an earlier version wrote, and
+/// in the browser until the phone has stopped (`ngfxe_app_shell::startdie::kept_as_is`).
 pub const START_DIE: &str = "start.nor";
 /// The ending of a replay folder's copies kept compressed: one gzip member each, read back whole wherever the plain
 /// name is asked for.

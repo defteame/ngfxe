@@ -160,12 +160,16 @@ leftover: *Remove leftovers* removes it, and a phone deleted takes its stores wi
 Each session of a phone writes its replay log in a folder of its own, `replays/<n>/`, beside a copy of the media it
 started from where it opened from the kept die or restored a snapshot onto a whole die, so the log names files that
 stay: `start.nor` and the media beside it, each kept as one gzip member beside that name (`start.nor.gz`, written at
-DEFLATE's fastest level as the session opens, a tenth of a second for a 16 MB die), with the die's hash (`start.hash`).
-Readers take the plain name first, as a folder an earlier version wrote holds it, then the packed copy; so does
-`ngfxe run --replay`. A phone keeps the newest three sessions, counting the one starting, and any older one whose
-start die a snapshot it keeps was taken on, by the hashes alone (`ngfxe_app_shell::launch::needed`): a snapshot
-restores only onto that die, and the folder holds at most one such copy per die, which goes at the first start after
-its last snapshot is deleted.
+DEFLATE's fastest level), with the die's hash (`start.hash`). The desktop packs them as the session opens, a tenth of a
+second for a 16 MB die. In a browser that takes a start several times as long, so there a copy of a megabyte or more is
+written as it is, where the storage has four times its size left, and packed a second after the phone has stopped, or a
+few seconds after the page is next open (`ngfxe_app_driver`'s `web::library::starts`): a part at a time in the core's
+worker, given up for a phone that starts and for any request, the packed copy whole in its place before the plain one
+goes. Where the phone's memory then finds no room, the copies are packed at once. Readers take the plain name first,
+then the packed copy; so does `ngfxe run --replay`. *Storage…* counts both with the phone. A phone keeps the newest
+three sessions, counting the one starting, and any older one whose start die a snapshot it keeps was taken on, by the
+hashes alone (`ngfxe_app_shell::launch::needed`): a snapshot restores only onto that die, and the folder holds at most
+one such copy per die, which goes at the first start after its last snapshot is deleted.
 
 A phone's first session starts from the library's flash image itself and copies nothing, so a snapshot taken in it needs
 that image. Before another image takes its place (an update, a build, a file taken in) or it is deleted, both apps keep

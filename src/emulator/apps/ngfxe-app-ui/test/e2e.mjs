@@ -69,6 +69,8 @@
 //            are kept in files (`./storage-silent.mjs`)
 //   phone-files  the phone's own files listed, previewed, saved and exported, running and stopped (`./phone-files.mjs`)
 //   phone-lists  the lists the phone gives a computer, read and exported, the others named (`./phone-lists.mjs`)
+//   start-copy-cut  a page closed while it writes the copy of what its phone starts from, or packs it: the phone starts
+//            from its own memory, whole (`./start-copy.mjs`)
 //   stopped-save  a phone stopped the moment it says it has a picture, and started again at once: the picture is whole
 //            (`./stopped-save.mjs`)
 //   cleared-stop, cleared-taken  the browser deletes the site's files while the phone runs: it goes on, and stops, or
@@ -213,6 +215,7 @@ import { cableTurnsScene } from "./cable-turns.mjs";
 import { phoneFilesScene } from "./phone-files.mjs";
 import { phoneListsScene } from "./phone-lists.mjs";
 import { stoppedSave } from "./stopped-save.mjs";
+import { startCopyCut } from "./start-copy.mjs";
 import { ownerScenes } from "./owner.mjs";
 import { ownerDelete } from "./owner-delete.mjs";
 import { exportNames } from "./import-names.mjs";
@@ -5586,6 +5589,7 @@ const needsDie = new Set([
   "cable-turns",
   "phone-files",
   "phone-lists",
+  "start-copy-cut",
   "stopped-save",
   "kept-cut",
   "core-gone",
@@ -5717,6 +5721,7 @@ const all = {
   "cable-turns": () => cableTurnsScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "phone-files": () => phoneFilesScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "phone-lists": () => phoneListsScene({ page, importDie, downloads, shots: opt("--shots", null) }),
+  "start-copy-cut": () => startCopyCut({ page, importDie, at: url }),
   "stopped-save": () => stoppedSave({ page, importDie, downloads, withoutNetwork, dragAndDrop, steps }),
   "kept-cut": () => keptCut({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
   "core-gone": () => coreGone({ page, importDie, heard, livePill, FAKE_DEVICES, SOUND_TAP }),

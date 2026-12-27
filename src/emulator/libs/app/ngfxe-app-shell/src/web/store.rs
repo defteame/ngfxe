@@ -1191,6 +1191,28 @@ impl Store {
         }
     }
 
+    /// Whether a whole file takes its place at once here and leaves at once ([`Store::remove_whole`]): OPFS where the
+    /// engine moves files.
+    #[must_use]
+    pub const fn moves_files(&self) -> bool {
+        matches!(self, Store::Opfs(o) if o.moves)
+    }
+
+    /// How many more bytes the browser lets this origin keep, by its own estimate (`navigator.storage.estimate`: its
+    /// quota less the use it counts); `None` where the engine says nothing. A storage may be full before that.
+    pub async fn room(&self) -> Option<u64> {
+        let storage = Store::global(&["navigator", "storage"])?;
+        let ask: Function = Reflect::get(&storage, &JsValue::from_str("estimate"))
+            .ok()?
+            .dyn_into()
+            .ok()?;
+        let said = JsFuture::from(ask.call0(&storage).ok()?.dyn_into::<Promise>().ok()?)
+            .await
+            .ok()?;
+        let number = |name: &str| Reflect::get(&said, &JsValue::from_str(name)).ok()?.as_f64();
+        Some((number("quota")? - number("usage")?).max(0.0) as u64)
+    }
+
     async fn dir(
         root: &FileSystemDirectoryHandle,
         parts: &[&str],
@@ -1569,6 +1591,15 @@ impl Store {
         Ok(Some((Uint8Array::new(&buf).to_vec(), file.size() as u64)))
     }
 
+    /// The file at `path` as the browser hands it out, to be read in parts beside other work: no handle is asked for,
+    /// so it is in nobody's way, and once the file is written to or gone it no longer reads. `None` outside OPFS, or
+    /// where there is none.
+    pub async fn as_file(&self, path: &str) -> Option<web_sys::File> {
+        let Store::Opfs(o) = self else { return None };
+        let fh = Store::file(&o.root, path, false).await.ok()?;
+        Self::file_of(&fh).await.ok()
+    }
+
     /// An open file that already exists (in OPFS, shared if open); `None` when it does not, or cannot be opened.
     pub async fn open_existing(&self, path: &str) -> Option<SyncFile> {
         match self {
@@ -1745,6 +1776,24 @@ impl Store {
             }
             Store::Memory(m) => m.remove(path).await,
         }
+    }
+
+    /// Removes the file `path` at once: a page closed meanwhile leaves it whole or not there, never the empty file
+    /// [`Store::remove`] may leave for a moment. In OPFS where files move ([`Store::moves_files`]) it goes to the
+    /// temporaries first, which a later start removes if this one is cut off.
+    ///
+    /// # Errors
+    /// The storage's: the file is then as it was, or a temporary.
+    pub async fn remove_whole(&self, path: &str) -> Result<(), String> {
+        let Store::Opfs(o) = self else {
+            return self.remove(path).await;
+        };
+        if !o.moves {
+            return self.remove(path).await;
+        }
+        let tmp = o.temp();
+        o.rename_plain(path, &tmp).await?;
+        Box::pin(o.remove_emptied(&tmp)).await
     }
 
     /// Moves the file `from` to `to`, over a file there (its folders made), at once where this storage can: in OPFS the

@@ -1716,6 +1716,47 @@ fn a_page_that_slept_before_a_write_does_not_write_into_a_phone_taken_over_meanw
     }
 }
 
+/// A 6230's page (`rh12-v0550`), in OPFS and IndexedDB, closed in the middle of writing the copy of the memory its
+/// phone starts from, and in the middle of packing it: in the page opened next the phone starts from its own memory,
+/// whole, and no part of a copy lies among the copies ([`start_copy_cut`]).
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_6230_starts_whole_after_its_page_closed_in_the_middle_of_a_copy() {
+    start_copy_cut(
+        "web_app::a_6230_starts_whole_after_its_page_closed_in_the_middle_of_a_copy",
+        "rh12-v0550",
+    );
+}
+
+/// The same with a 7610 (`rh51-v4.0421.4`).
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_7610_starts_whole_after_its_page_closed_in_the_middle_of_a_copy() {
+    start_copy_cut(
+        "web_app::a_7610_starts_whole_after_its_page_closed_in_the_middle_of_a_copy",
+        "rh51-v4.0421.4",
+    );
+}
+
+/// The scene `start-copy-cut` with the die of `build`, in both storages.
+fn start_copy_cut(test: &str, build: &str) {
+    let Some(die) = ngfxe_tests::die_or_skip(test, build) else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else {
+        return;
+    };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for query in ["?flag.models.early=on", "?flag.models.early=on&store=idb"] {
+        on_this_die(test, &dist, &die, &node, query, &[], &["start-copy-cut"]);
+    }
+}
+
 /// Page A runs a 6230 (`rh12-v0550`) with a memory card, in OPFS and IndexedDB: page B's *Memory card…* neither takes the
 /// card out nor puts another in, and says why; the card's files stay as they were, byte for byte; B's *Phone content* says
 /// that the phone runs in another tab. Once A's phone has stopped, B takes out the card as A left it.

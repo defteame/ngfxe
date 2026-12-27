@@ -8,10 +8,13 @@
 //! refuses). A session opened from a snapshot keeps its own start die in its replay (`start.nor`), as one from the kept
 //! die does, so the snapshots taken in it find theirs.
 //!
-//! A replay keeps its start die packed beside that name (`start.nor.gz`; a folder an earlier version wrote holds
-//! `start.nor` itself) with the die's hash beside it (`start.hash`, [`hash_text`]): a host reads only the copy whose
-//! hash is the snapshot's, and the folder keeps the replays its snapshots need by their hashes alone
-//! (`crate::launch::needed`). A folder without the hash has it written at its first need.
+//! A replay keeps its start die packed beside that name (`start.nor.gz`) with the die's hash beside it (`start.hash`,
+//! [`hash_text`]): a host reads only the copy whose hash is the snapshot's, and the folder keeps the replays its
+//! snapshots need by their hashes alone (`crate::launch::needed`). A folder without the hash has it written at its
+//! first need. `start.nor` itself lies in a folder an earlier version wrote, and in the browser in the folder of a
+//! phone that runs or has just stopped: packing a die takes a start longer than writing it, so there the copy is
+//! written as it is where the storage has room ([`kept_as_is`]) and packed once the phone has stopped
+//! ([`packed_later`]).
 //!
 //! A phone's first session starts from the library's flash image itself, and its replay keeps no copy of it: the image
 //! is there. So before an image of the library gives way to another (an update of a ready-made one, a build) or is
@@ -148,6 +151,30 @@ pub fn starts_duplicated<'a>(files: &[&'a str], keys: &[(u64, Start)], wanted: &
         })
     };
     files.iter().copied().filter(|f| goes(f)).collect()
+}
+
+/// The smallest copy of a start's medium worth packing later, bytes: a smaller one (a SIM card's) is packed at once.
+const AS_IS_FROM: u64 = 1 << 20;
+
+/// How many times a copy's size a storage must still have for the copy to be written as it is: the phone's own memory,
+/// its snapshots and its other media want room after it.
+const AS_IS_ROOM: u64 = 4;
+
+/// Whether a start's copy of `len` bytes is written as it is, in a storage with `room` bytes left, and packed once the
+/// phone has stopped ([`packed_later`]); else it is packed at once.
+#[must_use]
+pub const fn kept_as_is(len: u64, room: u64) -> bool {
+    len >= AS_IS_FROM && room / AS_IS_ROOM >= len
+}
+
+/// Whether the file `name` of a replay folder is a start's copy that waits for its packing ([`kept_as_is`]): a medium
+/// by its plain name. The memory card's stays as it is, packed or not it is the same size ([`SHARED_CARDS`]).
+#[must_use]
+pub fn packed_later(name: &str) -> bool {
+    name != ngfxe_app_model::folder::START_HASH
+        && name
+            .strip_prefix("start.")
+            .is_some_and(|medium| !medium.contains('.') && medium != ngfxe_desc::media::slot::MMC)
 }
 
 /// The folder in a phone's `replays/` that keeps the flash images of the library its snapshots were taken on, once the
@@ -379,6 +406,32 @@ mod tests {
             taken(&unshared, &[start(7, card)]),
             ["replays/4/start.hash", "replays/4/start.mmc", "replays/4/start.nor.gz"]
         );
+    }
+
+    #[test]
+    fn a_start_is_copied_as_it_is_where_there_is_room() {
+        let mb = |n: u64| n << 20;
+        assert!(kept_as_is(mb(16), mb(64)));
+        assert!(!kept_as_is(mb(16), mb(64) - 4), "the phone's own memory wants room too");
+        assert!(!kept_as_is(mb(16), 0));
+        assert!(!kept_as_is(1000, mb(1000)), "a small one is packed at once");
+    }
+
+    #[test]
+    fn a_starts_plain_copies_are_packed_later() {
+        for name in ["start.nor", "start.nand", "start.sim"] {
+            assert!(packed_later(name), "{name}");
+        }
+        for name in [
+            "start.nor.gz",
+            "start.nor.gz.tmp",
+            "start.hash",
+            "start.mmc",
+            "session.ngrl",
+            "start",
+        ] {
+            assert!(!packed_later(name), "{name}");
+        }
     }
 
     #[test]

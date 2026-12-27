@@ -31,6 +31,7 @@
 
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
+import { gunzipSync } from "node:zlib";
 
 import type { NgfxeCore } from "../src/api.ts";
 import type { PhoneOptions } from "../src/generated/protocol.ts";
@@ -173,12 +174,16 @@ const images = (p: Phone): string[] =>
     .filter((f) => f.startsWith(p.folder + KEPT))
     .map((f) => f.slice((p.folder + KEPT).length))
     .sort();
-/** Every file of the phone, by its path, with its bytes' SHA-256. */
-const files = (p: Phone): [string, string][] =>
-  [...opfsFiles()]
-    .filter(([f]) => f.startsWith(`${p.folder}/`))
-    .map(([f, b]) => [f, sha(b)] as [string, string])
-    .sort();
+/** Every file of the phone, by its path, with its bytes' SHA-256; a copy of what a session started from by its plain
+ *  name and bytes, whether it is packed by now or not. */
+const files = (p: Phone): [string, string][] => {
+  const all = [...opfsFiles()].filter(([f]) => f.startsWith(`${p.folder}/`));
+  const plain = all.map(([f, b]): [string, string] => {
+    const copy = /^(.*\/replays\/\d+\/start\.\w+)\.gz$/.exec(f)?.[1];
+    return copy === undefined ? [f, sha(b)] : [copy, sha(gunzipSync(b))];
+  });
+  return [...new Map(plain)].sort();
+};
 const phonesBytes = async (): Promise<number> =>
   (await core.storage()).parts.find((x) => x.kind === "phones")?.bytes ?? 0;
 /** The image `p`'s snapshot `file` was taken on, exported: its SHA-256, or what was said. */
@@ -325,7 +330,7 @@ if (which === "whole") {
       files(copy)
         .map(([f]) => f.slice(copy.folder.length + 1))
         .filter((f) => f.startsWith("replays/")),
-      ["replays/2/start.hash", "replays/2/start.nor.gz", "replays/2/start.sim.gz"],
+      ["replays/2/start.hash", "replays/2/start.nor", "replays/2/start.sim"],
     );
     core.remove(from.key);
     await until(() => files(from).length === 0);

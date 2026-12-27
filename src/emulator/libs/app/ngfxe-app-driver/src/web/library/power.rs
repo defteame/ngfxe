@@ -24,6 +24,7 @@ use ngfxe_hostlink::frontend::inputs as host_inputs;
 use super::config::{save_recent, use_keymap};
 use super::media::own_card;
 use super::scan::{dir_of, nand_lost, nand_of, put_with, refresh, row, settle};
+use super::starts::{self, Copies};
 use super::{keeper_caught_up, now_unix, sleep_ms, store_of, zone};
 use crate::driver::{KeptSuite, Launch, Live, Phone};
 use crate::dsp;
@@ -201,25 +202,14 @@ async fn sweep_cards(store: &Store, dir: &PhoneDir) {
     }
 }
 
-/// Keeps `bytes` as a replay folder's copy by the name its session's log gives (`copy`), packed beside that name
-/// ([`GZ`]): a folder holds about half of a die or less for each session it keeps.
-///
-/// # Errors
-/// The storage's.
-pub(super) async fn keep_copy(store: &Store, copy: &str, bytes: &[u8]) -> Result<(), String> {
-    store
-        .write(&format!("{copy}{GZ}"), &ngfxe_host::gzip::pack(bytes))
-        .await
-}
-
-/// Keeps `die`, the die a session starts from, as its replay folder's copy ([`keep_copy`]: `replay`'s `start.nor`) with
-/// its hash beside it ([`START_HASH`]), and gives the copy's name.
+/// Keeps `die`, the die a session starts from, as its replay folder's copy ([`Copies::keep`]: `replay`'s `start.nor`)
+/// with its hash beside it ([`START_HASH`]), and gives the copy's name.
 ///
 /// # Errors
 /// The copy's write (the hash's is no matter: it is written again at its first need).
-async fn keep_start(store: &Store, replay: &str, die: &[u8]) -> Result<String, String> {
+async fn keep_start(store: &Store, copies: &mut Copies, replay: &str, die: &[u8]) -> Result<String, String> {
     let copy = format!("{replay}/{START_DIE}");
-    keep_copy(store, &copy, die).await?;
+    copies.keep(store, &copy, die).await?;
     let hash = startdie::hash_text(startdie::die_hash(die));
     let _ = store.write(&format!("{replay}/{START_HASH}"), hash.as_bytes()).await;
     Ok(copy)
@@ -470,7 +460,7 @@ fn refuse(w: &Shared, lines: Vec<String>) {
     not_opened(w, PhoneState::Refused(lines));
 }
 
-/// [`refuse`] with the state that says why.
+/// [`refuse`] with the state that says why. The copies the start had made by then are packed as after a stop.
 fn not_opened(w: &Shared, state: PhoneState) {
     {
         let mut wb = w.borrow_mut();
@@ -481,6 +471,7 @@ fn not_opened(w: &Shared, state: PhoneState) {
         }
     }
     answer(w, Event::State { state });
+    starts::pack_soon(w, starts::STOPPED_MS);
 }
 
 /// Starts a row's phone: the plan both hosts make (`ngfxe_app_shell::launch`: the session's options, the snapshot a
@@ -739,11 +730,12 @@ pub(in crate::web) async fn power_on(
     };
     // a session from the kept die opens from the replay's copy of it, so its log names a file that stays; so does one
     // from a snapshot, so the snapshots taken in it find their die (`ngfxe_app_shell::startdie`). The copy is kept
-    // packed beside the name the log gives, with its hash
+    // by the name the log gives, or packed beside it (`starts`), with its hash
+    let mut copies = Copies::new(&store).await;
     let own_card = own_card(&dir);
     let card = whole && store.exists(&own_card).await;
     if plan::copies_start(from_kept_die, snap.is_some(), whole, card)
-        && let Ok(copy) = keep_start(&store, &replay, &bytes).await
+        && let Ok(copy) = keep_start(&store, &mut copies, &replay, &bytes).await
     {
         so.media.image = Some(ImageSource::Flash(HostPath(copy)));
     }
@@ -770,7 +762,7 @@ pub(in crate::web) async fn power_on(
         });
     }
     let own = snap.is_none().then_some(own_card.as_str());
-    let card_job = super::media::read_beside(&store, &so, &start_from, own, &newer, &mut inputs).await;
+    let card_job = super::media::read_beside(&store, &so, &start_from, own, &newer, &mut inputs, &mut copies).await;
     // a medium that is not there is laid erased where the phone never had it; lost, the start is refused in plain words,
     // since the session would name files
     let from = match (&snap, from_kept_die) {
@@ -966,7 +958,14 @@ pub(in crate::web) async fn power_on(
                 }
                 let with = p.kept_with(now_unix());
                 let media = (&*p.kept_medium(), &*p.kept_nand());
-                let opened = Box::pin(open_kept(&store, &dir, media, &with, as_kept, journal)).await;
+                let mut opened = Box::pin(open_kept(&store, &dir, media, &with, as_kept, journal)).await;
+                // a full storage: once more, with the copies of this start packed
+                if opened.is_err()
+                    && Box::pin(copies.make_room(&store)).await
+                    && let Ok(held) = settle(&store, &dir, 0.0).await
+                {
+                    opened = Box::pin(open_kept(&store, &dir, media, &with, as_kept, held)).await;
+                }
                 match opened {
                     Ok(Some(k)) => {
                         w.borrow_mut().services.keep = Some(k);
@@ -1462,6 +1461,7 @@ fn closed_as(w: &Shared, taken: bool) {
             }
             refresh(&w2).await;
         }
+        starts::pack_soon(&w2, starts::STOPPED_MS);
     });
     // what was asked while the phone finished what it writes
     serve_requests(w);

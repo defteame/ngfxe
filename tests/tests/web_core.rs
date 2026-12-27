@@ -1062,6 +1062,48 @@ fn a_phone_s_sim_card_is_read_as_another_tab_kept_it() {
     assert_eq!(r["ok"], true, "{test}: {r}");
 }
 
+/// The copy of the memory a session started from, which its replay log and its snapshots need (`opfs-start-copies.ts`,
+/// over the browser's storage as `opfs.ts` keeps it): written as it is at the start and packed once the phone has
+/// stopped, given up for a phone that starts (`packed`); a page gone at any moment of the packing leaves a copy that
+/// reads, and the next one packs it (`cut`); where the storage has little room it is packed at the start (`little`),
+/// and where it then has none for the phone's memory, before that is kept (`full`).
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_starts_copy_is_packed_once_the_phone_has_stopped() {
+    let test = "web_core::a_starts_copy_is_packed_once_the_phone_has_stopped";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    for (case, wanted) in [("packed", 13), ("cut", 13), ("little", 6), ("full", 11)] {
+        let out = Command::new(&node)
+            .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-start-copies.ts"))
+            .arg("--wasm")
+            .arg(&dist)
+            .arg("--image")
+            .arg(&die)
+            .args(["--case", case])
+            .output()
+            .expect("node runs");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+            panic!(
+                "{test} ({case}): no answer from opfs-start-copies.ts: {text} {}",
+                String::from_utf8_lossy(&out.stderr)
+            )
+        });
+        let r: serde_json::Value =
+            serde_json::from_str(line).unwrap_or_else(|e| panic!("{test} ({case}): {e}: {line}"));
+        say(&format!("{test} ({case}): {r}"));
+        assert_eq!(r["ok"], true, "{test} ({case}): {r}");
+        let checks = r["checks"].as_object().map_or(0, serde_json::Map::len);
+        assert_eq!(checks, wanted, "{test} ({case}): the checks it made: {r}");
+    }
+}
+
 /// A phone taken in to the browser's storage (`opfs-import.ts`), as a zip whose options are spelled another way and as a
 /// folder with none, over defaults with the links to PC tools, the camera and the microphone on: its links are off and it
 /// asks for the camera and the microphone again. One whose flash image the storage refuses leaves nothing, and can be tried

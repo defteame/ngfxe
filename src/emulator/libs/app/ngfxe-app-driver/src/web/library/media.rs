@@ -4,8 +4,8 @@
 //! start: each from beside the die it starts from (a kept phone's `upp.sim` and `upp.nand`, a die cache's `final.nand`,
 //! a replay's `start.sim`, or its copy kept packed beside that name), by the session's rule
 //! (`ngfxe_emu_session::open::media`), and kept beside the replay folder's copy of the die where the session opens from
-//! that copy, packed as the copy is, so its log names files that stay. The running phone keeps them with its kept die
-//! (the driver's `crate::kept`).
+//! that copy, as the copy is (`super::starts`), so its log names files that stay. The running phone keeps them with its
+//! kept die (the driver's `crate::kept`).
 
 use js_sys::wasm_bindgen::JsValue;
 use ngfxe_app_model::command::Notice;
@@ -21,6 +21,7 @@ use ngfxe_emu_session::SessionInputs;
 use ngfxe_emu_session::inputs::InputError;
 use ngfxe_emu_session::open::media::{MMC, beside, media_beside};
 
+use super::starts::Copies;
 use crate::kept::Own;
 use crate::web::{Shared, answer, failed, owner};
 use ngfxe_app_shell::web::store::Store;
@@ -42,6 +43,7 @@ pub(super) async fn read_beside(
     card: Option<&str>,
     held: &[(String, Vec<u8>)],
     inputs: &mut SessionInputs,
+    copies: &mut Copies,
 ) -> Option<CardJob> {
     let Some(ImageSource::Flash(image)) = &so.media.image else {
         return None;
@@ -74,7 +76,7 @@ pub(super) async fn read_beside(
             }
             Ok(Some(b)) => {
                 if src != at && copied {
-                    let _ = super::power::keep_copy(store, &at, &b).await;
+                    let _ = copies.keep(store, &at, &b).await;
                 }
                 Ok(b)
             }

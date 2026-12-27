@@ -189,6 +189,8 @@ pub(super) async fn hello(
     Box::pin(refresh(w)).await;
     Box::pin(crate::web::skins::library(w)).await;
     kick_keeper(w);
+    // what a page closed before left unpacked
+    super::starts::pack_soon(w, super::starts::OPENED_MS);
 }
 
 /// Reads key-map text as the web reads it, checked against `targets` (the running phone's keys), and uses it when it

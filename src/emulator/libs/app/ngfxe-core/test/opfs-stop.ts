@@ -246,11 +246,14 @@ async function again(dir: string, key: string, n: number): Promise<Record<string
   );
   await sleep(300);
   const replays = `ngfxe/phones/${key.slice("phone:".length)}/replays/`;
-  const files = opfsFiles((p) => p.startsWith(replays) && /start\.(nor|nand)\.gz$/.test(p));
+  const files = opfsFiles((p) => p.startsWith(replays) && /start\.(nor|nand)(\.gz)?$/.test(p));
   const newest = Math.max(0, ...[...files.keys()].map((p) => Number(p.slice(replays.length).split("/")[0])));
   const part = (m: string) => {
-    const b = files.get(`${replays}${String(newest)}/start.${m}.gz`);
-    return b ? sha(gunzipSync(b)) : "none";
+    // as it is while the phone runs, or packed
+    const at = `${replays}${String(newest)}/start.${m}`;
+    const b = files.get(at);
+    const gz = files.get(`${at}.gz`);
+    return b ? sha(b) : gz ? sha(gunzipSync(gz)) : "none";
   };
   const from = newest === 0 ? "image" : `${part("nor")} ${part("nand")}`;
   return { why: card ? card.why : "no card", opened, from, notices };

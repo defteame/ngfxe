@@ -220,12 +220,14 @@ try {
   const since = seen.slice(from);
   const holds = since.findIndex((x) => x.tab === "B" && x.what === "holds");
   const after = since.slice(holds + 1).filter((x) => x.tab === "A");
-  // the copy B's start kept of the memory it runs (`replays/<n>/start.nor.gz`), against the folder's
+  // the copy B's start kept of the memory it runs (`replays/<n>/start.nor`, or packed), against the folder's
   const files = opfsFiles();
-  const copies = [...files.keys()].filter((p) => /\/replays\/\d+\/start\.nor\.gz$/.test(p) && file(p) !== null);
+  const copies = [...files.keys()].filter((p) => /\/replays\/\d+\/start\.nor(\.gz)?$/.test(p) && file(p) !== null);
   copies.sort((x, y) => Number(/replays\/(\d+)/.exec(x)?.[1]) - Number(/replays\/(\d+)/.exec(y)?.[1]));
   const kept = files.get(`${folder}/media/upp.nor`) ?? new Uint8Array(0);
-  const ran = gunzipSync(files.get(copies.at(-1) ?? "") ?? new Uint8Array(0));
+  const copy = copies.at(-1) ?? "";
+  const bytes = files.get(copy) ?? new Uint8Array(0);
+  const ran = copy.endsWith(".gz") ? gunzipSync(bytes) : bytes;
   let differ = 0;
   for (let i = 0; i < Math.max(ran.length, kept.length); i += 0x2_0000) {
     if (Buffer.compare(ran.subarray(i, i + 0x2_0000), kept.subarray(i, i + 0x2_0000)) !== 0) differ++;
