@@ -12,5 +12,6 @@ pub mod mpuio;
 pub mod rtc;
 pub mod timer;
 pub mod timer32k;
+pub mod uart;
 pub mod ulpd;
 pub mod watchdog;
