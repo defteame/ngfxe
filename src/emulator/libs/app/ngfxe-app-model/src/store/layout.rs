@@ -131,6 +131,12 @@ impl PhoneDir {
         format!("{}/{}", self.path, folder::OPTIONS_FILE)
     }
 
+    /// The phone's record.
+    #[must_use]
+    pub fn record_path(&self) -> String {
+        format!("{}/{}", self.path, folder::RECORD_FILE)
+    }
+
     /// The source image's record.
     #[must_use]
     pub fn stamp_path(&self) -> String {

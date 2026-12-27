@@ -22,6 +22,7 @@ use ngfxe_emu_session::snapshot;
 use ngfxe_hostlink::frontend::inputs as host_inputs;
 
 use super::config::{save_recent, use_keymap};
+use super::from_memory;
 use super::media::own_card;
 use super::scan::{dir_of, nand_lost, nand_of, put_with, refresh, row, settle};
 use super::starts::{self, Copies};
@@ -867,9 +868,14 @@ pub(in crate::web) async fn power_on(
         let why = plain(&dir.options_path(), &e);
         w.borrow_mut().services.refusals.file(why);
     }
+    let mut own = vec![(dir.options_path(), o.to_toml().into_bytes())];
     if !is_phone && o.keep_state {
-        let _ = store.write(&dir.stamp_path(), img.stamp().to_toml().as_bytes()).await;
+        let stamp = img.stamp().to_toml().into_bytes();
+        let _ = store.write(&dir.stamp_path(), &stamp).await;
+        own.push((dir.stamp_path(), stamp));
     }
+    let card_out = is_phone && super::media::card_out(&store, &dir).await;
+    from_memory::begins(w, own, card_out);
     {
         let mut wb = w.borrow_mut();
         wb.recent.defaults = o.clone();
@@ -1002,6 +1008,7 @@ pub(in crate::web) async fn power_on(
             if is_phone {
                 let record = record_of(&store, &dir).await;
                 let r = ngfxe_app_shell::phones::started(record, &img, now_unix());
+                from_memory::more(w, dir.record_path(), r.to_toml().into_bytes());
                 let _ = write_record(&store, &dir, &r).await;
             }
             // taken over by another tab while it was opening: stopped before it runs, its files let go

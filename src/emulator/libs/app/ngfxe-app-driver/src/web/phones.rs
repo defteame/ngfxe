@@ -110,8 +110,9 @@ pub(super) async fn edit(w: &Shared, key: &str, name: Option<String>, dsp: Optio
     if let Some(d) = dsp {
         r.set_dsp(ops::dsp_word(d));
     }
-    if let Err(e) = write_record(&store, &dir, &r).await {
-        notice(w, Notice::error(format!("The phone was not changed: {e}")));
+    match write_record(&store, &dir, &r).await {
+        Ok(()) => library::written(w, &dir.record_path(), r.to_toml().as_bytes()),
+        Err(e) => notice(w, Notice::error(format!("The phone was not changed: {e}"))),
     }
     drop(files);
     Box::pin(refresh(w)).await;

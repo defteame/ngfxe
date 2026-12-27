@@ -75,6 +75,8 @@
 //            (`./stopped-save.mjs`)
 //   cleared-stop, cleared-taken  the browser deletes the site's files while the phone runs: it goes on, and stops, or
 //            another page takes it over (`./cleared.mjs`)
+//   cleared-export  (--gone-zip, --gone-file; --shots DIR) the browser deletes them, and the running phone, exported from its
+//            own memory, comes back whole after a reload (`./cleared-export.mjs`)
 //   card-handson  (--shots DIR, --card-mp3 FILE; --die: a 6230's) a person's tasks with the 6230's memory card, a shot after
 //            each: a new phone instance and its card, an MP3 put on the running phone's card and played (heard), found,
 //            deleted, the instance exported and imported in a fresh browser (`./card-handson.mjs`)
@@ -226,6 +228,7 @@ import { cardHandsOn } from "./card-handson.mjs";
 import { barWidths } from "./bar-widths.mjs";
 import { bfcacheScenes } from "./bfcache.mjs";
 import { clearedScenes } from "./cleared.mjs";
+import { clearedExport } from "./cleared-export.mjs";
 import { closedPage } from "./closed-page.mjs";
 import { immersive } from "./immersive.mjs";
 import { storageSilent } from "./storage-silent.mjs";
@@ -5567,7 +5570,7 @@ const needsDie = new Set([
   ...["owner-card", "owner-delete", "owner-late-list", "owner-late-write", "owner-take-over", "owner-wait"],
   "owner-restored",
   ...["kept-refused", "kept-unopened"],
-  ...["cleared-stop", "cleared-taken"],
+  ...["cleared-stop", "cleared-taken", "cleared-export"],
   ...["bfcache-return", "bfcache-return-touch"],
   "closed-page",
   "storage-silent",
@@ -5727,6 +5730,11 @@ const all = {
   "core-gone": () => coreGone({ page, importDie, heard, livePill, FAKE_DEVICES, SOUND_TAP }),
   ...ownerScenes({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
   ...clearedScenes({ page, importDie, at: withQuery(url, "dsp", "hle") }),
+  "cleared-export": () =>
+    clearedExport(
+      { page, downloads, at: url },
+      { zip: opt("--gone-zip"), file: opt("--gone-file", null), shots: opt("--shots", null) },
+    ),
   "owner-delete": () => ownerDelete({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   ...bfcacheScenes({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   "closed-page": () => closedPage({ page, importDie, shots: opt("--shots", null) }),

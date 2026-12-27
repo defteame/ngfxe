@@ -11,7 +11,7 @@ use ngfxe_app_model::recent::Recent;
 use ngfxe_app_proto::protocol::{Capability, Event, PROTOCOL, StorageSilence, StoreChoice, envelope};
 
 use super::scan::{phone_dir, refresh, row};
-use super::store_of;
+use super::{store_of, written};
 use crate::dsp;
 use crate::web::{Extras, Shared, answer_to, kick_keeper, notice, owner, post, post_on, take_audio_port};
 use ngfxe_app_model::store::layout::{self, KEYMAP_FILE, LAUNCHER_FILE};
@@ -39,6 +39,10 @@ const NOT_OURS: &str = "This phone is open in another tab now. Change its option
 /// phone's lock ([`crate::web::owner::claim`]), and the options would be written after that listing has read them.
 pub(super) async fn remember(w: &Shared, key: &str, options: PhoneOptions) {
     let Some(store) = store_of(w) else { return };
+    // the running phone's own, whatever its folder takes or whether it is there
+    if let Some(d) = phone_dir(key) {
+        written(w, &d.options_path(), options.to_toml().as_bytes());
+    }
     let dir = match phone_dir(key) {
         Some(d) if record_of(&store, &d).await.is_some() => Some(d),
         _ => Box::pin(row(w, &store, key)).await.map(|(_, d)| d),

@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { inflateRawSync } from "node:zlib";
 
 import type { CoreOptions, NgfxeCore } from "../src/api.ts";
 import { Client } from "../src/client.ts";
@@ -167,6 +168,24 @@ export async function ranAMoment(core: NgfxeCore, key: string, options: PhoneOpt
   core.close();
   await closed;
   await core.refresh();
+}
+
+/** A zip's files, by their paths under its one folder. */
+export async function unzipped(zip: Blob): Promise<Map<string, Uint8Array>> {
+  const b = Buffer.from(await zip.arrayBuffer());
+  const out = new Map<string, Uint8Array>();
+  const end = b.lastIndexOf("PK\x05\x06", undefined, "latin1");
+  let at = b.readUInt32LE(end + 16);
+  for (let i = 0; i < b.readUInt16LE(end + 10); i++) {
+    const [name, extra, comment] = [b.readUInt16LE(at + 28), b.readUInt16LE(at + 30), b.readUInt16LE(at + 32)];
+    const local = b.readUInt32LE(at + 42);
+    const from = local + 30 + b.readUInt16LE(local + 26) + b.readUInt16LE(local + 28);
+    const raw = b.subarray(from, from + b.readUInt32LE(at + 20));
+    const path = b.toString("utf8", at + 46, at + 46 + name).replace(/^[^/]*\//, "");
+    out.set(path, new Uint8Array(b.readUInt16LE(at + 10) === 0 ? raw : inflateRawSync(raw)));
+    at += 46 + name + extra + comment;
+  }
+  return out;
 }
 
 /** The run's JSON line printed, then the core ended and the process with it: exit 0 where `result.ok` holds. A held

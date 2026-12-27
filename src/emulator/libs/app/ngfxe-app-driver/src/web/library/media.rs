@@ -276,6 +276,12 @@ pub(super) fn own_card(dir: &PhoneDir) -> String {
     card
 }
 
+/// Whether a memory card taken out of the phone in `dir` lies there.
+pub(super) async fn card_out(store: &Store, dir: &PhoneDir) -> bool {
+    let [_, out, _] = card_places(&dir.path);
+    store.missing(&out).await == Ok(false)
+}
+
 /// Whether the snapshot `snap` was taken with the memory card beside the die `die`, or with none where there is none.
 pub(super) async fn card_fits(store: &Store, snap: &[u8], die: &str) -> bool {
     // a replay's card is kept packed beside its name, as its die is

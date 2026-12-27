@@ -692,6 +692,11 @@ the paths of this computer. One tick leaves out its history:
 
 The phone's memory goes as it is, so what was deleted and not written over since can be recovered from it.
 
+An export has every file it should have, or there is none: a file that does not read ends it with the reason. Where a
+browser has deleted the files of the phone that runs (`library::from_memory`), the zip is made from the session: each
+memory, the cards that are in, the clock, and the phone's record and options as the core last wrote them. The history
+is gone with the folder, and so is a memory card taken out before.
+
 An import is settled once its folder is all there, by the names this computer opens its files by. The phone's links
 for PC tools are written as off, it asks again for the camera and the microphone, none of its options names a path,
 and its list of pre-built files is made anew. An option a file lacks is read from the phone started last, so these

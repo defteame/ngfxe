@@ -20,10 +20,9 @@
 //   node export-unread.ts --wasm DIR --image FILE
 
 import { createHash } from "node:crypto";
-import { inflateRawSync } from "node:zlib";
 
 import type { Notice } from "../src/generated/protocol.ts";
-import { finish, madePhone, opt, ranAMoment, startNodeCore } from "./node-core.ts";
+import { finish, madePhone, opt, ranAMoment, startNodeCore, unzipped } from "./node-core.ts";
 import { clearOpfs, installOpfs, opfsFiles } from "./opfs.ts";
 
 const wasm = opt("--wasm");
@@ -82,24 +81,6 @@ function recordOf(file: Uint8Array): JournalRecord | null {
 function newest(files: ReadonlyMap<string, Uint8Array>, folder: string): JournalRecord | null {
   const all = ["die.j0", "die.j1"].map((n) => recordOf(files.get(`${folder}/${n}`) ?? new Uint8Array(0)));
   return all.reduce((a, r) => (a === null || (r !== null && r.seq > a.seq) ? r : a), null);
-}
-
-/** A zip's files, by their paths under its one folder. */
-async function unzipped(zip: Blob): Promise<Map<string, Uint8Array>> {
-  const b = Buffer.from(await zip.arrayBuffer());
-  const out = new Map<string, Uint8Array>();
-  const end = b.lastIndexOf("PK\x05\x06", undefined, "latin1");
-  let at = b.readUInt32LE(end + 16);
-  for (let i = 0; i < b.readUInt16LE(end + 10); i++) {
-    const [name, extra, comment] = [b.readUInt16LE(at + 28), b.readUInt16LE(at + 30), b.readUInt16LE(at + 32)];
-    const local = b.readUInt32LE(at + 42);
-    const from = local + 30 + b.readUInt16LE(local + 26) + b.readUInt16LE(local + 28);
-    const raw = b.subarray(from, from + b.readUInt32LE(at + 20));
-    const path = b.toString("utf8", at + 46, at + 46 + name).replace(/^[^/]*\//, "");
-    out.set(path, new Uint8Array(b.readUInt16LE(at + 10) === 0 ? raw : inflateRawSync(raw)));
-    at += 46 + name + extra + comment;
-  }
-  return out;
 }
 
 // the first session: the phone run until a commit that wrote blocks into its die, its folder taken then

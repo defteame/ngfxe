@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // The browser deletes the site's files while a phone runs from them, as Chrome does on a full disk or when a person
 // clears the site's data: the web core under Node on the OPFS stand-in (test/opfs.ts, `clearOpfs`). The phone goes on
-// and its page is told that its state is not kept; then it is stopped (`--then stop`), after an export of it that ends
-// in words and gives no zip, or another tab that still lists it takes it over (`--then taken`). No file the browser has deleted is closed: Chrome never comes back from that, and
-// the phone would stand still for good.
+// and its page is told that its state is not kept; then it is stopped (`--then stop`), after an export made from the
+// phone itself, which a page loaded anew takes in and starts; or another tab that still lists it takes it over (`--then
+// taken`). No file the browser has deleted is closed: Chrome never comes back from that, and the phone would stand still
+// for good.
 //
 // The core asks for a file before it closes it. Where nothing is deleted and the browser refuses that (`--then
 // refused`), or takes two seconds over it (`--then late`), every save of the running phone is kept as ever, and once it
@@ -11,9 +12,11 @@
 //
 //   node opfs-cleared.ts --wasm DIR --image FILE [--then stop|taken|refused|late]
 
+import { statSync } from "node:fs";
+
 import type { NgfxeCore } from "../src/api.ts";
 import { installLocks } from "./locks.ts";
-import { finish, madePhone, opt, startNodeCore } from "./node-core.ts";
+import { finish, madePhone, opt, startNodeCore, unzipped } from "./node-core.ts";
 import { asTab, clearOpfs, installOpfs } from "./opfs.ts";
 
 const wasm = opt("--wasm");
@@ -69,6 +72,14 @@ a.on("status", (s) => (guest = s.guest_ms));
 a.on("stats", (s) => (saves = s.persists));
 a.on("state", ({ state }) => (closed = state === "closed"));
 const phone = await madePhone(a, image, "Cleared", { sound: false, keep_state: true });
+if (then === "stop") {
+  // a memory card was taken out of it before: its file lies beside the phone's memory
+  let dir = await navigator.storage.getDirectory();
+  for (const part of `${phone.folder}/media`.split("/")) dir = await dir.getDirectoryHandle(part, { create: true });
+  const card = await (await dir.getFileHandle("upp.mmc.out", { create: true })).createWritable();
+  await card.write(new Uint8Array(512));
+  await card.close();
+}
 const b = then === "stop" ? null : await tab("B");
 await b?.refresh();
 
@@ -89,15 +100,22 @@ try {
     const from = saves;
     await until(`${String(SAVES)} saves more`, () => saves >= from + SAVES);
   }
+  let zip: File | null = null;
   if (then === "stop") {
-    // its open files still read, but its record and its options went: no whole phone
-    const ended = await a.exportPhone("").then(
-      (e) => `saved ${e.name}`,
-      (e: unknown) => (e instanceof Error ? e.message : String(e)),
-    );
-    result.export = ended;
-    checks.not_exported =
-      ended === "Export: the phone's files are no longer in this browser's storage: nothing exported";
+    // its files went with its folder: its memory, its cards and its clock from the phone, its name and options from the core
+    const given = await a.exportPhone("");
+    if (!("blob" in given)) throw new Error("no zip was given");
+    zip = new File([given.blob], given.name);
+    const files = await unzipped(zip);
+    result.export = [...files].map(([name, b]) => `${name} ${String(b.length)}`);
+    const text = (name: string) => Buffer.from(files.get(name) ?? []).toString("utf8");
+    checks.exported_whole = files.get("media/upp.nor")?.length === statSync(image).size && files.has("media/upp.sim");
+    checks.exported_as_it_was =
+      /^name = "Cleared"$/m.test(text("phone.toml")) && /^sound = false$/m.test(text("options.toml"));
+    checks.exported_no_history = ![...files.keys()].some((f) => /^(snapshots|replays|screenshots|sounds)\//.test(f));
+    // said once the page has the zip
+    const lacks = "without its snapshots, screenshots, captured sounds and the memory card that was taken out.";
+    await until("what is not in it said", () => words.some((w) => w.endsWith(lacks)));
   }
   asked.length = 0;
   if (then === "taken") {
@@ -116,6 +134,20 @@ try {
     await sleep(1000);
     checks.none_closed = tally.stuck.length === 0;
     checks.told = then === "stop" || words.includes("This phone was taken over in another tab.");
+    if (zip !== null) {
+      const c = await tab("C");
+      const { phones } = await c.refresh();
+      checks.gone_from_the_list = phones.length === 0;
+      let runs = false;
+      c.on("status", (s) => (runs ||= s.guest_ms > 0));
+      const { report } = await c.import([{ file: zip, path: zip.name }]);
+      const back = (await c.refresh()).phones[0];
+      checks.taken_in = report.phones === 1 && back?.name === "Cleared";
+      await c.open(back?.key ?? "", phone.options);
+      await until("the phone taken in running", () => runs);
+      checks.starts_again = true;
+      c.dispose();
+    }
   } else if (b !== null) {
     checks.every_save_kept = !unkept();
     trouble = false;

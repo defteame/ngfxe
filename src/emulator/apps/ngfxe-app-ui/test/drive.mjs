@@ -1207,6 +1207,9 @@ export async function powerOn(p, atLeast = 1, name = current) {
   await showPhone(p, phone);
   // the session before (none when no phone runs): the wait below is on the new one's steps, never a last one's
   const before = (await state(p))?.phone.session ?? null;
+  // no Start takes a press while a module loads (a phone brought in may need another than the page runs)
+  const start = byText("button", `Start ${phone}`);
+  await until(() => p.eval(`${start}?.disabled !== true || null`), 60000, `${phone}'s Start to be pressed`);
   // pressed where it stands still and is what is at its centre (Home's cards move while its skins come in), taken
   await pressTaken(p, "button", `Start ${phone}`, { what: `${phone}'s Start`, taken: startTaken, refusal: true });
   const asked = await until(

@@ -557,12 +557,31 @@ impl<E: Opens> Phone<E> {
         let Some((die_path, rtc_path)) = self.kept.paths.as_ref().or(self.kept.wanted.as_ref()) else {
             return Vec::new();
         };
+        let mut with = self.clock_and_record(rtc_path, unix).to_vec();
+        with.extend(crate::kept::card(&self.s, die_path));
+        with
+    }
+
+    /// The clock at the time `unix`, for its file `rtc_path`, and what the folder says of the state.
+    fn clock_and_record(&self, rtc_path: &str, unix: i64) -> [(String, Vec<u8>); 2] {
         let cell = ngfxe_hostlink::frontend::inputs::backup_cell(&self.s.rtc());
         let rtc = ngfxe_host::rtc::to_native_text(&ngfxe_host::rtc::format(&cell, unix));
         let record = format!("{}/{}", self.dir, ngfxe_app_shell::kept::FILE);
-        let mut with = vec![(rtc_path.clone(), rtc), (record, self.kept_record().into_bytes())];
-        with.extend(crate::kept::card(&self.s, die_path));
-        with
+        [(rtc_path.to_owned(), rtc), (record, self.kept_record().into_bytes())]
+    }
+
+    /// The phone as the session holds it now, at the time `unix`, each file of its folder's that is made from it given to
+    /// `give` by its path in storage: its memories, its cards ([`crate::kept::whole`]), its clock and what the folder says of
+    /// the state. All of one moment, and the same whether the folder is there, or the state is kept in it, or not.
+    ///
+    /// # Errors
+    /// What does not read, or `give`'s words.
+    #[cfg(target_arch = "wasm32")]
+    pub fn whole(&self, unix: i64, give: &mut crate::kept::Give<'_>) -> Result<(), String> {
+        let dir = ngfxe_app_model::store::layout::PhoneDir { path: self.dir.clone() };
+        crate::kept::whole(&self.s, &dir.die(), give)?;
+        let small = self.clock_and_record(&dir.rtc(), unix);
+        small.iter().try_for_each(|(path, b)| give(path, b))
     }
 
     /// Keeps nothing from now on (`why`: the bar's mark and the status's `not_kept` show it): the host could not open

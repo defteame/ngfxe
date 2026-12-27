@@ -630,6 +630,9 @@ A browser may clear its storage, so keep your phones:
 - An imported one opens no port for PC tools until you turn one on, and asks before it uses your camera or
   microphone.
 
+If the browser deletes the files of a phone while it runs, export it before you stop it. The export then holds the
+phone as it is at that moment, with its memory card, but without its snapshots, screenshots and captured sounds.
+
 ### Storage
 
 *Settings › Storage…* shows what ngfxe keeps here, with sizes.

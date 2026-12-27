@@ -5,7 +5,7 @@
 //! phone's name and a free folder for it ([`place`]). What each phone operation writes is both hosts'
 //! ([`crate::phones`]); the web core's requests over them are the session driver's.
 
-use ngfxe_app_model::folder::{self, PhoneRecord};
+use ngfxe_app_model::folder::PhoneRecord;
 use ngfxe_app_model::store::layout::{PHONES, PhoneDir};
 
 use super::store::Store;
@@ -13,7 +13,7 @@ use crate::phones as ops;
 
 /// A phone folder's record, when it has one that reads.
 pub async fn record_of(store: &Store, dir: &PhoneDir) -> Option<PhoneRecord> {
-    match store.read(&format!("{}/{}", dir.path, folder::RECORD_FILE)).await {
+    match store.read(&dir.record_path()).await {
         Ok(Some(b)) => PhoneRecord::from_toml(&String::from_utf8_lossy(&b)),
         _ => None,
     }
@@ -24,9 +24,7 @@ pub async fn record_of(store: &Store, dir: &PhoneDir) -> Option<PhoneRecord> {
 /// # Errors
 /// The storage's.
 pub async fn write_record(store: &Store, dir: &PhoneDir, r: &PhoneRecord) -> Result<(), String> {
-    store
-        .write(&format!("{}/{}", dir.path, folder::RECORD_FILE), r.to_toml().as_bytes())
-        .await
+    store.write(&dir.record_path(), r.to_toml().as_bytes()).await
 }
 
 /// The phones' names, and the folders' slugs taken.

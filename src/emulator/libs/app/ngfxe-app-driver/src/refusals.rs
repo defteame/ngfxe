@@ -55,6 +55,23 @@ pub(crate) fn exported_older(ago: i64) -> String {
     )
 }
 
+/// What *Export phone instance* says where the browser had deleted the running phone's files, so that the zip is made from
+/// the phone's own memory: what is not in it, of the history where that was asked for too (`history`), and the memory card
+/// that was taken out, where there was one (`card_out`). `None`: the zip has all that was asked for.
+#[cfg(any(target_arch = "wasm32", test))]
+#[must_use]
+pub(crate) fn exported_from_memory(history: bool, card_out: bool) -> Option<String> {
+    let missing = match (history, card_out) {
+        (true, true) => "its snapshots, screenshots, captured sounds and the memory card that was taken out",
+        (true, false) => "its snapshots, screenshots and captured sounds",
+        (false, true) => "the memory card that was taken out",
+        (false, false) => return None,
+    };
+    Some(format!(
+        "The browser deleted this phone's files. The export holds the phone as it is now, without {missing}."
+    ))
+}
+
 /// The files besides the kept state a storage refuses now.
 #[derive(Debug, Default)]
 pub(crate) struct Refusals {
@@ -166,6 +183,27 @@ mod tests {
         ] {
             assert_eq!(after_colon(why), said, "{why}");
         }
+    }
+
+    #[test]
+    fn an_export_from_the_phones_own_memory_says_what_is_not_in_it() {
+        let said = |history, card_out| {
+            exported_from_memory(history, card_out)
+                .map(|s| s.split_once(" as it is now, without ").unwrap().1.to_owned())
+        };
+        assert_eq!(said(false, false), None, "it has all that was asked for");
+        assert_eq!(
+            said(true, false).as_deref(),
+            Some("its snapshots, screenshots and captured sounds.")
+        );
+        assert_eq!(
+            said(false, true).as_deref(),
+            Some("the memory card that was taken out.")
+        );
+        assert_eq!(
+            said(true, true).as_deref(),
+            Some("its snapshots, screenshots, captured sounds and the memory card that was taken out.")
+        );
     }
 
     #[test]

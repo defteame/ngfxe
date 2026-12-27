@@ -1691,6 +1691,78 @@ fn a_phone_runs_on_and_stops_after_the_browser_deleted_its_files() {
     }
 }
 
+/// The whole way of a phone whose files the browser deletes while it runs, once a 6220 (`rh20-0408`), a 6230
+/// (`rh12-v0550`) and a 7610 (`rh51-v4.0421.4`), the last two with a file on their memory card: a contact is written on its
+/// keys, the files are deleted, a text comes in. *Export phone instance…* gives a zip made from the phone itself; after a
+/// reload Home has no phone, and the one imported from the zip has the contact, the text and the card's file.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_whose_files_the_browser_deleted_is_exported_from_its_own_memory() {
+    let test = "web_app::a_phone_whose_files_the_browser_deleted_is_exported_from_its_own_memory";
+    for (build, takes_a_card) in [("rh20-0408", false), ("rh12-v0550", true), ("rh51-v4.0421.4", true)] {
+        let Some(die) = ngfxe_tests::die_or_skip(test, build) else {
+            continue;
+        };
+        let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+            return;
+        };
+        let Some(node) = node_or_skip(test) else {
+            return;
+        };
+        if !chrome_or_skip(test) {
+            return;
+        }
+        let scratch = TempDir::new("web-gone").unwrap_or_else(|e| panic!("{test}: a scratch directory: {e}"));
+        let d = scratch.path();
+        let mut zip = ngfxe_app_shell::zip::Zip::new();
+        let mut add = |name: &str, bytes: &[u8]| {
+            zip.add(&format!("gone-phone/{name}"), bytes, 1_790_000_000)
+                .unwrap_or_else(|e| panic!("{test}: {name} into the zip: {e}"));
+        };
+        let nor = std::fs::read(&die).unwrap_or_else(|e| panic!("{test}: {}: {e}", die.display()));
+        add("media/upp.nor", &nor);
+        if let Ok(nand) = std::fs::read(die.with_extension("nand")) {
+            add("media/upp.nand", &nand);
+        }
+        let mut extra = Vec::new();
+        if takes_a_card {
+            let now = ngfxe_app_files::PhoneTime::new(2005, [1, 1, 12, 0, 0]).expect("a time");
+            let music: Vec<u8> = (0..300_000_u32).map(|n| (n * 7 % 251) as u8).collect();
+            let at = d.join("Long.mp3");
+            std::fs::write(&at, &music).expect("the card's file");
+            let given = [ngfxe_app_files::card::Given {
+                path: String::from("Music files/Long.mp3"),
+                data: Some(music),
+                time: None,
+            }];
+            let card = ngfxe_app_files::card::new_card(ngfxe_app_files::card::SIZES[0].1, now, &given).expect("a card");
+            add("media/upp.mmc", &card.to_file());
+            extra.extend([String::from("--gone-file"), at.display().to_string()]);
+        }
+        let zip_at = d.join("gone-phone.zip");
+        std::fs::write(&zip_at, zip.finish().expect("a zip")).expect("the zip's file");
+        extra.extend([String::from("--gone-zip"), zip_at.display().to_string()]);
+        if let Some(shots) = shots_kept(&format!("cleared-export/{build}")) {
+            extra.extend([String::from("--shots"), shots]);
+        }
+        let extra: Vec<&str> = extra.iter().map(String::as_str).collect();
+        on_this_die(
+            test,
+            &dist,
+            &die,
+            &node,
+            "?flag.models.early=on",
+            &extra,
+            &["cleared-export"],
+        );
+    }
+}
+
+/// Where a scene's pictures are kept, `name` below the folder `NGFXE_SHOTS_KEEP` names; `None`: nowhere.
+fn shots_kept(name: &str) -> Option<String> {
+    std::env::var_os("NGFXE_SHOTS_KEEP").map(|k| PathBuf::from(k).join(name).display().to_string())
+}
+
 /// Page A runs a 6230 (`rh12-v0550`), in OPFS and IndexedDB, and stands still in the middle of its step, right before
 /// it writes the phone's state, as a page the system puts to sleep; page B takes the phone over. What A does once it
 /// goes on changes nothing of what B keeps: both memory files, the memory card (in IndexedDB A's write has it whole,
@@ -3400,8 +3472,7 @@ fn the_sound_comes_back_after_the_page_returns_from_the_background() {
     let images = scratch.path().join("images");
     let id = premade::publish_build(&images, "rh20-0634", &std::fs::read(&die).expect("the die"));
     let url = format!("{}/app/", premade::serve(Some(&dist), &images));
-    let shots =
-        std::env::var_os("NGFXE_SHOTS_KEEP").map(|k| PathBuf::from(k).join("sound-return").display().to_string());
+    let shots = shots_kept("sound-return");
     for extra in [&[][..], &["--finger", "on"][..]] {
         let mut args = vec!["--good", id.as_str()];
         args.extend_from_slice(extra);

@@ -43,6 +43,42 @@ pub fn nand(s: &ngfxe_emu_session::Session) -> Cow<'_, [u8]> {
         .unwrap_or_default()
 }
 
+/// Takes a file, by its path in storage.
+#[cfg(target_arch = "wasm32")]
+pub(crate) type Give<'a> = dyn FnMut(&str, &[u8]) -> Result<(), String> + 'a;
+
+/// Each memory a phone's folder keeps, whole, as the session `s` holds it now, given to `give` by its file beside the kept
+/// die `die_path`: the die first, then what lies beside it (the 6230's NAND), the memory card that is in and the SIM card.
+///
+/// # Errors
+/// The memory that does not read, by its slot (the rest without it would be another phone), or `give`'s words.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn whole(s: &ngfxe_emu_session::Session, die_path: &str, give: &mut Give<'_>) -> Result<(), String> {
+    use ngfxe_emu_session::open::media::{MMC, beside};
+    let mut die = true;
+    for (slot, m) in s.media() {
+        // the card's file is made from its sectors, below
+        if is_card(m.name) {
+            continue;
+        }
+        let bytes = m
+            .whole()
+            .map_err(|e| format!("its memory ({}) did not read: {e}", own(&slot.0)))?;
+        if core::mem::take(&mut die) {
+            give(die_path, &bytes)?;
+        } else {
+            give(&beside(die_path, own(&slot.0)), &bytes)?;
+        }
+    }
+    if die {
+        return Err("it has no memory that reads".to_owned());
+    }
+    if let Some(card) = s.memory_card() {
+        give(&beside(die_path, MMC), &card.to_file())?;
+    }
+    card(s, die_path).map_or(Ok(()), |(path, b)| give(&path, &b))
+}
+
 /// The machine-behaviour number a kept phone is judged by: its board's node kind's
 /// (`ngfxe_emu_session::behaviour_of_board`), read off its image's facts; the reference boards'
 /// (`ngfxe_emu_session::MACHINE_BEHAVIOUR`) where the image names no board this build registers (an unidentified image
