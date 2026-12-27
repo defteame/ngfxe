@@ -596,12 +596,13 @@ Beside a leading MCU, a DSP's write to its own block does not end its run, with 
 The A-DSP can also run on a processor core of its own (`two-cores`, off as built, on in the apps). A second node runs it
 up to 65,000 steps ahead, on copies of the blocks it reaches. The machine's node makes each of its accesses on the real
 blocks, in the access's own step, and compares what was read. At the first difference the A-DSP goes back to a kept
-point and runs again, so a wrong guess costs time and changes nothing. It goes out only while it has work and either the
-phone sends (from before the first ring to the end of a call, and with data on the air) or the three cores together run
-three instructions a step for a quarter of a second, as while a game with sound is loaded and played. Whatever needs the
-whole machine, a saved state for one, brings it home first. Where the split gains nothing, as on a busy computer, it
-stays home for some seconds of the phone's time. Its translator there begins anew once its tables are full, for they
-keep a place for every link of every block it ever made.
+point and runs again, so a wrong guess costs time and changes nothing. Its transfer block's moves are made there too.
+One that reads the SDRAM takes the words as they last were, and the first that differs sets the A-DSP back once. It goes
+out only while it has work and either the phone sends (from before the first ring to the end of a call, and with data on
+the air) or the three cores together run three instructions a step for a quarter of a second, as while a game with sound
+is loaded and played. Whatever needs the whole machine, a saved state for one, brings it home first. Where the split
+gains nothing, as on a busy computer, it stays home for some seconds of the phone's time. Its translator there begins
+anew once its tables are full, for they keep a place for every link of every block it ever made.
 
 The WD2 node's DSP can do the same (`two-cores`, off as built, on in the apps), up to 130,000 steps ahead. It goes out
 whenever it has work and stays until it has had none for ten milliseconds of the phone's time. With it goes a copy of

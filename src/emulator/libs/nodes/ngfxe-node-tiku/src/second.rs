@@ -22,6 +22,7 @@ use ngfxe_emu_core::surface::SoundContent;
 use ngfxe_emu_core::{AddrRange, Effects, IrqInputs, Leaf, RunExit, StoreId, Time};
 use ngfxe_emu_state::Visitor;
 use ngfxe_ip_tiku::hwe::Hwe;
+use ngfxe_ip_tiku::xfer::Xfer;
 use ngfxe_subsys_lead3::agent::{AgentSave, Inputs};
 use ngfxe_subsys_lead3::instance::{Foreign, IO, MEM};
 use ngfxe_um::{AirClock, AirL2, L2Block, NOISE_DBM, UmBlock};
@@ -63,7 +64,7 @@ pub(crate) enum Why {
     Page = 1,
     /// Code fetched from the SDRAM.
     Sdram,
-    /// Its transfer block started.
+    /// Its transfer block started, where its moves are the machine's node's ([`How::transfers`], [`How::moves_in`]).
     Transfer,
     /// An access refused, stalled or past the shared RAM's reach.
     Access,
@@ -114,7 +115,7 @@ pub(crate) struct Truth {
     pub(crate) mmi: ngfxe_ip_upp::lead3mmi::Lead3Mmi,
     pub(crate) api: ngfxe_ip_lead3::api::Api,
     pub(crate) rhea: ngfxe_ip_lead3::rhea::Rhea,
-    pub(crate) xfer: ngfxe_ip_tiku::xfer::Xfer,
+    pub(crate) xfer: Xfer,
     pub(crate) latch: crate::rhea_latch::RheaLatch,
     pub(crate) mail: crate::mail::MailLines,
     pub(crate) dsps_mail: crate::mail::DspsLines,
@@ -183,6 +184,10 @@ pub(crate) struct Log {
     undo: VecDeque<(StoreId, u32, [u8; 2])>,
     undo_base: u64,
     home: Option<(Why, u32)>,
+    /// [`How::transfers`].
+    pub(crate) transfers: bool,
+    /// [`How::moves_in`].
+    pub(crate) moves_in: bool,
     /// The sampling in progress follows a run.
     pub(crate) after: bool,
     audio: u16,
@@ -209,6 +214,8 @@ struct Kept {
     iram: Vec<u8>,
     counts: Counts,
     hwe: Hwe,
+    /// Its transfer block: over known records a channel moves its words again.
+    xfer: Xfer,
 }
 
 /// What it did.
@@ -229,6 +236,10 @@ pub(crate) struct How {
     pub(crate) every: u64,
     /// It stays out where the A-DSP has nothing to do too.
     pub(crate) idle: bool,
+    /// Its transfer block moves its words there; else each move brings it home.
+    pub(crate) transfers: bool,
+    /// Those that read the SDRAM too.
+    pub(crate) moves_in: bool,
     /// The places its translator may take before it begins anew ([`PLACES`]).
     pub(crate) places: u32,
 }
@@ -398,13 +409,14 @@ impl Fab {
         d.n_flash_read_busy = c.read_busy;
     }
 
-    /// The blocks as the A-DSP finds them now, with the SDRAM's page around data word `word` where one is named.
-    pub(crate) fn truth(&self, word: Option<u32>) -> Truth {
+    /// The blocks as the A-DSP finds them now, with the SDRAM's pages around `n` data words from `word` on where they are
+    /// named.
+    pub(crate) fn truth(&self, read: Option<(u32, u32)>) -> Truth {
         let d = &*self.d;
-        let page = word
-            .map(words::byte_of)
-            .filter(|b| in_sdram(*b))
-            .map(|b| sdram_byte(b) & !(PAGE - 1));
+        let pages = read
+            .map(|(word, n)| (words::byte_of(word), words::byte_of(word.wrapping_add(n.max(1) - 1))))
+            .filter(|&(a, b)| a <= b && in_sdram(a) && in_sdram(b))
+            .map(|(a, b)| (sdram_byte(a) & !(PAGE - 1), (sdram_byte(b) & !(PAGE - 1)) + PAGE));
         Truth {
             step: self.cx.now,
             ctsi: d.ctsi.clone(),
@@ -422,11 +434,8 @@ impl Fab {
             audio: d.codec_control(),
             api_ram: self.stores.bytes(self.ids.api_a).to_vec(),
             shared: self.stores.bytes(self.ids.dsp_shared).to_vec(),
-            sdram: page.map_or((0, Vec::new()), |p| {
-                (
-                    p,
-                    self.stores.bytes(self.ids.sdram)[p as usize..(p + PAGE) as usize].to_vec(),
-                )
+            sdram: pages.map_or((0, Vec::new()), |(p, end)| {
+                (p, self.stores.bytes(self.ids.sdram)[p as usize..end as usize].to_vec())
             }),
         }
     }
@@ -682,6 +691,8 @@ impl Second {
             undo: VecDeque::new(),
             undo_base: 0,
             home: None,
+            transfers: how.transfers,
+            moves_in: how.moves_in,
             after: false,
             audio: 0,
             ears: Ears::default(),
@@ -837,6 +848,7 @@ impl Second {
             iram,
             counts: f.a_counts(),
             hwe: f.d.hwe.clone(),
+            xfer: f.d.xfer.clone(),
         };
         self.kept.push_back(k);
         self.work.kept += 1;
@@ -990,6 +1002,7 @@ impl Second {
         agent.agent.restore(&k.agent);
         f.set_a_counts(&k.counts);
         f.d.hwe = k.hwe.clone();
+        f.d.xfer = k.xfer.clone();
         f.dsps[A].wait = 0;
         f.cx.now = k.step;
         f.stop = None;

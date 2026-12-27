@@ -16,17 +16,33 @@
 //! time (the known-limitations row `ngfxe-ip-tiku::xfer`).
 
 use ngfxe_cpu_c55x::C55xBus;
+use ngfxe_emu_bus::words;
 use ngfxe_emu_core::{Origin, Stream};
 
+use crate::dsp_bus::in_sdram;
 use crate::fabric::Fab;
+use crate::second::Why;
 use crate::wiring;
 
 impl Fab {
     /// Runs the channels the running A-DSP's port write started, each at once, then ends each.
+    ///
+    /// In the A-DSP's second node (`crate::second`) the words that others see go on its record, after the port write, and
+    /// so do those read where others write. The SDRAM's are as it last had them: the camera's picture, new in each move,
+    /// sets it back once, and the machine's node hands it all the words the move still reads (`Beside::moves`). It goes
+    /// home for a move that ends early.
     pub(crate) fn xfer_started(&mut self, pc: u32) {
         while let Some(ch) = self.d.xfer.take_started() {
             let t = self.d.xfer.transfer(ch);
             let (from, to) = t.from_to();
+            if self
+                .second
+                .as_deref()
+                .is_some_and(|s| !s.transfers || (!s.moves_in && in_sdram(words::byte_of(from))))
+            {
+                self.second_home(Why::Transfer, from);
+                return;
+            }
             let at = Origin { pc, lr: 0, mode: 0 };
             let mut moved = 0u64;
             for i in 0..u32::from(t.count) {
@@ -45,10 +61,26 @@ impl Fab {
                 }
                 moved += 1;
             }
-            self.d.xfer.finished(ch, moved);
-            self.d.raise(wiring::ADSP_XFER_END);
-            self.lines_stale = true;
-            self.levers.dsp_stale = true;
+            self.xfer_ends(ch, moved);
         }
+    }
+
+    /// The same where the A-DSP is out: its own node has moved all the words, and those others see are the records that
+    /// follow the port write's (`crate::beside`). A move that ends early is not on the record.
+    pub(crate) fn xfer_moved(&mut self) {
+        while let Some(ch) = self.d.xfer.take_started() {
+            let t = self.d.xfer.transfer(ch);
+            if let Some(b) = self.beside.as_deref_mut() {
+                b.moves = (t.from_to().0, u32::from(t.count));
+            }
+            self.xfer_ends(ch, u64::from(t.count));
+        }
+    }
+
+    fn xfer_ends(&mut self, ch: usize, moved: u64) {
+        self.d.xfer.finished(ch, moved);
+        self.d.raise(wiring::ADSP_XFER_END);
+        self.lines_stale = true;
+        self.levers.dsp_stale = true;
     }
 }

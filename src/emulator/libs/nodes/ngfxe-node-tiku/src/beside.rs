@@ -41,7 +41,7 @@ use crate::line::{Lined, Watch};
 use crate::map;
 use crate::node::TikuNode;
 use crate::second::{
-    BLOCKS_OUT, Body, How, Kind, NoNet, PLACES, Place, Rec, Second, Start, Why, flash_window, put, seen_at,
+    BLOCKS_OUT, Body, How, Kind, NoNet, PLACES, Place, Rec, Second, Start, Truth, Why, flash_window, put, seen_at,
 };
 
 /// The A-DSP's index.
@@ -249,7 +249,7 @@ impl Peer {
         }
     }
 
-    fn back(&mut self, at: u64, last: Option<Rec>, place: Place, truth: crate::second::Truth) {
+    fn back(&mut self, at: u64, last: Option<Rec>, place: Place, truth: Truth) {
         match self {
             Peer::Line(p) => p.back(at, last, place, truth),
             Peer::Turns(p, _) => p.back(at, last, place, truth),
@@ -409,6 +409,13 @@ pub(crate) struct Beside {
     silent: bool,
     /// It goes out wherever it can and stays there, idle or not (a test's).
     idle: bool,
+    /// [`How::transfers`].
+    transfers: bool,
+    /// [`How::moves_in`].
+    moves_in: bool,
+    /// The data words its transfer block's last move read: the first, and how many. A set-back at one of them gives the
+    /// second node all that follow.
+    pub(crate) moves: (u32, u32),
     rest: u64,
     pause: u64,
     since: u64,
@@ -464,6 +471,9 @@ impl Beside {
             load: (LOAD_LOOK, LOAD),
             silent: false,
             idle: false,
+            transfers: true,
+            moves_in: true,
+            moves: (0, 0),
             due: u64::MAX,
             rest: 0,
             pause: PAUSE,
@@ -484,6 +494,8 @@ impl Beside {
         How {
             every: self.every,
             idle: self.idle,
+            transfers: self.transfers,
+            moves_in: self.moves_in,
             places: self.places,
         }
     }
@@ -628,6 +640,32 @@ fn pll_marks(f: &Fab) -> PllMarks {
 
 fn nor_marks(f: &Fab) -> (u64, u64) {
     (f.d.nor.nor.n_program, f.d.nor.nor.n_erase)
+}
+
+/// The machine's blocks as the A-DSP starts out with them, the SDRAM it reads among them.
+#[inline(never)]
+fn start_truth(f: &Fab) -> Truth {
+    let mut truth = f.truth(None);
+    let at = crate::dsp_views::SDRAM_WINDOW_AT;
+    truth.sdram = (
+        at,
+        f.stores.bytes(f.ids.sdram)[at as usize..(at + crate::dsp_views::SDRAM_WINDOW_BYTES) as usize].to_vec(),
+    );
+    truth
+}
+
+/// The A-DSP itself as it starts out: its core `agent`, its memory, its coprocessor, its counts.
+#[inline(never)]
+fn start_body(f: &Fab, agent: AgentSave, blocks: Vec<u8>) -> Body {
+    Body {
+        agent,
+        iram: f.stores.bytes(f.ids.adsp_iram).to_vec(),
+        block: f.stores.bytes(f.ids.adsp).to_vec(),
+        counts: f.a_counts(),
+        hwe: f.d.hwe.clone(),
+        blocks,
+        places: (0, 0),
+    }
 }
 
 /// Whether `bytes` bytes at `pa` meet the A-DSP's block in the MCU's space.
@@ -1013,27 +1051,14 @@ impl TikuNode {
             b.flash = Some((off, nor));
             Some((off, flash_window(f, off)))
         };
-        let mut truth = f.truth(None);
-        let at = crate::dsp_views::SDRAM_WINDOW_AT;
-        truth.sdram = (
-            at,
-            f.stores.bytes(f.ids.sdram)[at as usize..(at + crate::dsp_views::SDRAM_WINDOW_BYTES) as usize].to_vec(),
-        );
+        let truth = start_truth(f);
         let ears = f.ears(b.stretch);
         b.hears = ears.good_for();
         b.lines = agent.agent.lines();
         b.pll = pll_marks(f);
         b.nor = nor;
         Box::new(Start {
-            body: Body {
-                agent: agent.agent.save(),
-                iram: f.stores.bytes(f.ids.adsp_iram).to_vec(),
-                block: f.stores.bytes(f.ids.adsp).to_vec(),
-                counts: f.a_counts(),
-                hwe: f.d.hwe.clone(),
-                blocks,
-                places: (0, 0),
-            },
+            body: start_body(f, agent.agent.save(), blocks),
             truth,
             scr: [f.d.brain.out[ngfxe_ip_wd2::brain::Row::Scr as usize]],
             steps: f.cx.steps,
@@ -1126,7 +1151,9 @@ impl TikuNode {
             f.d.running = 0;
             if !write && (u64::from(v) != r.value || forced) {
                 let why = if u64::from(v) == r.value { 3 } else { 0 };
-                let truth = f.truth((r.kind == Kind::Read).then_some(r.at));
+                let (from, n) = f.beside.as_deref().map_or((0, 0), |b| b.moves);
+                let more = r.at.checked_sub(from).filter(|&i| i < n).map_or(1, |i| n - i);
+                let truth = f.truth((r.kind == Kind::Read).then_some((r.at, more)));
                 let b = self.fab.beside.as_deref_mut().expect("the A-DSP is out");
                 b.count.backs[why] += 1;
                 b.count.ears[1] += u64::from(why == 0 && r.kind == Kind::PortRead && r.at == crate::ears::WORD);
@@ -1358,6 +1385,8 @@ impl TikuNode {
             ("deaf", None) => b.deaf = on,
             ("silent", None) => b.silent = on,
             ("idle", None) => b.idle = on,
+            ("transfers", None) => b.transfers = on,
+            ("moves-in", None) => b.moves_in = on,
             _ => return false,
         }
         b.part();

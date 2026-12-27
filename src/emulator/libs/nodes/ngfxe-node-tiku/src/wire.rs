@@ -120,6 +120,8 @@ impl Make {
         v.u32(&mut self.xlat.stands);
         v.u64(&mut self.how.every);
         v.bool(&mut self.how.idle);
+        v.bool(&mut self.how.transfers);
+        v.bool(&mut self.how.moves_in);
         v.u32(&mut self.how.places);
     }
 
@@ -138,6 +140,8 @@ impl Make {
             how: How {
                 every: 0,
                 idle: false,
+                transfers: false,
+                moves_in: false,
                 places: 0,
             },
         };

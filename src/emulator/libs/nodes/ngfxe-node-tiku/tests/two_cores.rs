@@ -25,6 +25,7 @@ use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_core::{AccessCtx, AgentId, Node, Plain, StepNode, Time};
 use ngfxe_emu_state::{Loader, Visitor, save};
 use ngfxe_ip_lead3::dspsio::{DRR, DXR, SPC};
+use ngfxe_ip_tiku::xfer::{self, Xfer, reg};
 use ngfxe_ip_upp::ctsi::dsp::RTC_TX;
 use ngfxe_ip_upp::ctsi::tdma::LINE_TX;
 use ngfxe_ip_upp::pup;
@@ -759,14 +760,15 @@ fn line_with(lost: u32, room: usize, gone: Gone) -> Box<dyn NearLine> {
 
 const POINTS: [u64; 4] = [2_001, 10_007, 10_008, 20_011];
 
-/// How the second node is driven: by turns and on a thread as built; set back at every place, at every third, at places
-/// two seeds choose; home again and again; hardly ahead at all, with its kept points close; home for a rest again and
-/// again, as on a full host; far ahead, with its kept points far apart and the microphone's sound a few samples at a
-/// time; at the far end of a line; and with its translator begun anew as often as it can be.
+/// How the second node is driven: by turns and on a thread as built; set back at every place, less far ahead, for each
+/// set-back runs all of that again; at every third, at places two seeds choose; home again and again; hardly ahead at
+/// all, with its kept points close; home for a rest again and again, as on a full host; far ahead, with its kept points
+/// far apart and the microphone's sound a few samples at a time; at the far end of a line; and with its translator begun
+/// anew as often as it can be.
 const WAYS: [&[&str]; 17] = [
     &["turns"],
     &["stay"],
-    &["turns", "back.1", "every.300"],
+    &["turns", "back.1", "every.300", "lead.13000"],
     &["stay", "back.3", "every.1000"],
     &["stay", "random.1", "every.1000"],
     &["stay", "random.77", "home.31", "every.700"],
@@ -860,7 +862,8 @@ fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
                 two.lend_line(line_with(lost, room, Gone::Never));
                 continue;
             }
-            assert!(two.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
+            let (part, on) = name.strip_prefix('-').map_or((*name, true), |off| (off, false));
+            assert!(two.set_speed(&format!("{TWO_CORES}.{part}"), on), "{name}");
         }
         // so that it is out from the first step on
         let out = !way.contains(&HOME_IDLE);
@@ -1191,6 +1194,117 @@ fn code_another_master_writes_is_run_at_home() {
         s.iter().all(|s| s.homes[7] + s.homes[8] > 0),
         "and a write into it: {s:?}"
     );
+}
+
+/// `n` words moved by channel `ch` of the A-DSP's transfer block, as its transfer task starts it: between the internal
+/// RAM's data word `internal` (from `0x8000` on) and data word `external`, out of the internal RAM or into it.
+fn transfer(p: &mut Vec<u8>, ch: usize, n: u32, internal: u32, external: u32, out: bool) {
+    let way = if out { xfer::TO_EXTERNAL } else { 0 };
+    let at = |r| u32::from(Xfer::channel_port(ch, r));
+    port16(p, at(reg::COUNT), n);
+    port16(p, at(reg::CONTROL), u32::from(way));
+    port16(p, at(reg::INTERNAL), internal - 0x8000);
+    port16(p, at(reg::EXTERNAL_HI), external >> 16);
+    port16(p, at(reg::EXTERNAL_LO), external & 0xFFFF);
+    port16(p, at(reg::CONTROL), u32::from(way | xfer::START));
+}
+
+/// Where the ways of a program that moves words are compared: a set-back moves them all again, so it runs less far.
+const MOVED: [u64; 3] = [2_001, 5_003, 8_009];
+
+/// The A-DSP's transfer block while it is out: words into the SDRAM, a table from the flash, and words from the RAM the
+/// C-DSP writes in the same steps. The A-DSP counts in the words it sends, so a set-back moves them again, and the
+/// channels' ports are set anew each time, so it moves what the channel stood for then.
+fn its_transfer_block_moves_words_out_there(ways: &[usize]) {
+    let mut c = Vec::new();
+    count(&mut c, SHARED + 0x1000);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    for turn in 0..2 {
+        count(&mut a, 0x3000);
+        copy(&mut a, 0x3000, 0xB000 + turn);
+        work(&mut a, 10);
+        copy(&mut a, SHARED + 0x1000, 0xB002);
+        transfer(&mut a, 0, 24 + turn, 0xB000 + turn, 0x60_1000 + 0x100 * turn, true);
+        transfer(&mut a, 1, 12, 0xB100, 0x70_0000 + 8 * turn, false);
+        transfer(&mut a, 0, 5, 0xB202, SHARED + 0x1000 - turn, false);
+        copy(&mut a, 0xB203, 0xB003);
+        copy(&mut a, 0xB101, SHARED + 0x1003);
+        read_port(&mut a, u32::from(xfer::port::DONE), 0xB004);
+        copy(&mut a, 0xB004, SHARED + 0x1004);
+    }
+    a.extend_from_slice(&far(CODE));
+    let mut w = Work::of(c, a);
+    w.points = MOVED.to_vec();
+    for (k, s) in same_of(&w, ways) {
+        assert_eq!(s.homes[3], 0, "{:?}: it stays out: {s:?}", WAYS[k]);
+        assert!(s.backs[0] > 20, "{:?}: values set it back: {s:?}", WAYS[k]);
+    }
+}
+
+in_every_group!(its_transfer_block_moves_words_out_there);
+
+/// The same moves with the switch off: each is the machine's.
+#[test]
+fn without_its_part_each_transfer_brings_it_home() {
+    let mut a = Vec::new();
+    count(&mut a, 0x3000);
+    copy(&mut a, 0x3000, 0xB000);
+    transfer(&mut a, 0, 4, 0xB000, 0x60_1000, true);
+    work(&mut a, 10);
+    a.extend_from_slice(&far(CODE));
+    let mut c = Vec::new();
+    copy(&mut c, 0x60_1000, SHARED + 0x1001);
+    c.extend_from_slice(&far(CODE));
+    let s = same_in(&Work::of(c, a), &[&["turns"], &["turns", "-transfers"]]);
+    assert_eq!(s[0].homes[3], 0, "{s:?}");
+    assert!(s[1].homes[3] > 0, "{s:?}");
+}
+
+/// Words the C-DSP writes to the SDRAM in the same steps, one on each side of a page's edge a move crosses, and one the
+/// A-DSP wrote there itself before the move: what the move read shows in the RAM the two share.
+fn moves_from_the_sdram() -> Work {
+    let mut c = Vec::new();
+    for word in [0x60_107D, 0x60_1081] {
+        count(&mut c, word);
+    }
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    for turn in 0..2 {
+        work(&mut a, 10);
+        count(&mut a, 0x3000);
+        copy(&mut a, 0x3000, 0x60_107C);
+        transfer(&mut a, 2, 7 + turn, 0xB000, 0x60_107C, false);
+        for (from, to) in [(0xB000, 0x1000), (0xB001, 0x1001), (0xB005, 0x1002)] {
+            copy(&mut a, from, SHARED + to + 8 * turn);
+        }
+        // the words moved go out again
+        transfer(&mut a, 0, 7, 0xB000, 0x60_2000 + 0x100 * turn, true);
+    }
+    a.extend_from_slice(&far(CODE));
+    let mut w = Work::of(c, a);
+    w.points = MOVED.to_vec();
+    w
+}
+
+/// The A-DSP's transfer block reads the SDRAM while it is out: the words others wrote set it back, and it stays out.
+fn its_transfer_block_reads_the_sdram_out_there(ways: &[usize]) {
+    for (k, s) in same_of(&moves_from_the_sdram(), ways) {
+        assert_eq!(s.homes[3], 0, "{:?}: it stays out: {s:?}", WAYS[k]);
+        // where every place sets it back, it reads each word again before one can differ
+        let every = WAYS[k].contains(&"back.1");
+        assert!(every || s.backs[0] > 20, "{:?}: words set it back: {s:?}", WAYS[k]);
+    }
+}
+
+in_every_group!(its_transfer_block_reads_the_sdram_out_there);
+
+/// The same with the switch off: such a move is the machine's.
+#[test]
+fn without_its_part_a_move_from_the_sdram_brings_it_home() {
+    let s = same_in(&moves_from_the_sdram(), &[&["turns"], &["turns", "-moves-in"]]);
+    assert_eq!(s[0].homes[3], 0, "{s:?}");
+    assert!(s[1].homes[3] > 0, "{s:?}");
 }
 
 /// The MCU holds the A-DSP and releases it in turns: a hold is the machine's, and brings it home.

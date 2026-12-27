@@ -516,12 +516,13 @@ impl Fab {
             self.ends.port(k, class, false, before);
             return Some(v);
         }
-        // the A-DSP's transfer block: a channel its store started moves now (`crate::xfer`); no quiet port starts one
-        if k == 1 && value.is_some() {
-            if self.second.is_none() {
+        // the A-DSP's transfer block: a channel its store started moves now (`crate::xfer`), the second node's once the
+        // store is on its record; no quiet port starts one
+        if k == 1 && value.is_some() && self.second.is_none() {
+            if self.a_out {
+                self.xfer_moved();
+            } else {
                 self.xfer_started(pc);
-            } else if self.d.xfer.take_started().is_some() {
-                self.second_home(crate::second::Why::Transfer, u32::from(port));
             }
         }
         self.ends.port(k, class, true, before);
@@ -867,6 +868,7 @@ impl C55xBus for Fab {
         self.apart_made(fell_back);
         if self.second.is_some() {
             let _ = self.second_access(crate::second::Kind::PortWrite, u32::from(port), value, at.pc);
+            self.xfer_started(at.pc);
         }
         lead3::io_write_done(self, port, value);
         Ok(())

@@ -508,6 +508,8 @@ mod tests {
     const HOW: How = How {
         every: 1,
         idle: false,
+        transfers: true,
+        moves_in: true,
         places: 1,
     };
 
