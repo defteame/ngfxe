@@ -424,6 +424,39 @@ describe("the groups", () => {
     ]);
   });
 
+  it("say what is left to do on the phone once for files of a kind, and to a screen reader for each", async () => {
+    const SAVE = "Press Show; its Options save it";
+    const CARD = "Press Show, then save the card";
+    const sent = (id: number, name: string, after: string, stage: ItemView["stage"] = SENT): ItemView => ({
+      ...file(id, name, stage),
+      routes: [{ via: "infrared", words: "Messaging › Inbox", before: [], after: [after] }],
+    });
+    const all = [
+      sent(1, "1.gif", SAVE),
+      sent(2, "2.gif", SAVE),
+      sent(3, "3.vcf", CARD),
+      sent(4, "4.gif", SAVE, DECLINED),
+      sent(5, "5.gif", SAVE, DECLINED),
+      sent(6, "6.gif", SAVE),
+      sent(7, "7.gif", SAVE),
+      sent(8, "8.gif", SAVE),
+    ];
+    const { show } = await panel(WAYS, queueOf(...all));
+    /** The rows whose hint is in sight, down the list. */
+    const inSight = () =>
+      screen
+        .getAllByText(/^On the phone: Press Show|Send it again, and accept it/)
+        .filter((p) => !p.classList.contains("sr-only"))
+        .map((p) => p.closest("li")?.getAttribute("aria-label"));
+    expect(inSight()).toEqual(["4.gif", "5.gif", "8.gif", "3.vcf", "2.gif"]);
+    for (const { title } of all.filter((i) => i.stage === SENT)) {
+      expect(row(title).getAllByText(/^On the phone: Press Show/)).toHaveLength(1);
+    }
+    // the newest is removed: the next one shows it
+    show(...all.slice(0, -1));
+    expect(inSight()).toEqual(["4.gif", "5.gif", "7.gif", "3.vcf", "2.gif"]);
+  });
+
   it("say once what happened to a file that did not go, and what to do", async () => {
     await panel(WAYS, queueOf(file(4, "d.gif", DECLINED)));
     expect(rowOf("d.gif")).toHaveTextContent(/Not accepted on the phone\. Send it again, and accept it on the phone\./);

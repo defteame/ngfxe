@@ -26,7 +26,7 @@ import { cn } from "@ngfxe/ui-kit/utils";
 
 import type { ItemView, ReceivedFile } from "../../../core/types";
 import { howItComes, queueWords } from "../../../model/content/came";
-import { cancelCmds, DONE, NOT_SENT, sorted, WAITING } from "../../../model/content/queue";
+import { cancelCmds, DONE, hintsAbove, NOT_SENT, sorted, WAITING } from "../../../model/content/queue";
 import { says } from "../../../model/content/says";
 import { choosesWay, sendVia } from "../../../store/content";
 import { useApp, useAppStore, useCore } from "../../../store/context";
@@ -98,6 +98,7 @@ export function InstallPanel({ at = "column" }: { at?: "column" | "band" | "low"
   const items = content.view?.items ?? NO_ITEMS;
   const files = content.came?.files ?? NO_FILES;
   const { now, notSent, waiting, done } = useMemo(() => sorted(items), [items]);
+  const above = useMemo(() => hintsAbove(done, now), [done, now]);
   const low = at === "low";
   const box = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -121,6 +122,7 @@ export function InstallPanel({ at = "column" }: { at?: "column" | "band" | "low"
       chosen={chosen}
       thumbs={thumbs}
       now={atWork}
+      above={!atWork && above.has(item.id)}
       open={opened === item.id}
       onOpen={setOpened}
       lit={!atWork && lit.has(item.id)}

@@ -102,6 +102,14 @@ export function rowSays(i: ItemView): RowSays {
   }
 }
 
+/** The items of one group whose hint (`more`) stands right over them already: of rows in a row with the same one only the
+ *  first says it. `over`: the file over the list, whose own words are read just before the group's first row. A file that
+ *  failed always says its own. */
+export function hintsAbove(items: readonly ItemView[], over: ItemView | null): ReadonlySet<number> {
+  const hints = [over, ...items].map((i) => (i !== null && isDone(i) ? rowSays(i).more : undefined));
+  return new Set(items.filter((_, k) => hints[k + 1] !== undefined && hints[k + 1] === hints[k]).map((i) => i.id));
+}
+
 /** A file's facts: what it is and its size (a card written into Contacts sends no file). `way`, where its row says the
  *  one it takes, stands for what it is, which its symbol shows. */
 export function itemFacts(i: ItemView, way: string | null = null): string[] {

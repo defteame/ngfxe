@@ -80,6 +80,7 @@ export function ItemRow({
   chosen,
   thumbs,
   now = false,
+  above = false,
   open,
   onOpen,
   lit,
@@ -89,6 +90,8 @@ export function ItemRow({
   chosen: Via | null;
   thumbs: Thumbs;
   now?: boolean;
+  /** What is left to do with it stands in the row above already. */
+  above?: boolean;
   open: boolean;
   onOpen: (id: number | null) => void;
   lit: boolean;
@@ -191,6 +194,7 @@ export function ItemRow({
       tip={tip}
       why={standing ? undefined : row.why}
       more={standing ? undefined : row.more}
+      above={above}
       // the way chosen does not take its kind: said in whole where it is at work
       notes={now && !done && other !== null ? [...item.warnings, other] : item.warnings}
       opens={opens}

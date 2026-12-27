@@ -15,6 +15,12 @@ const STEP_WORDS = "Turn on infrared: Menu › Connect. › Infrared. It goes of
 /** The longest step a phone has its person do with a program that came. */
 const OPEN_WORDS = 'At "1 new message", press Exit. Open it in Messaging › Inbox, then answer its questions';
 const INSTALLED_WORDS = "in the phone's menu";
+/** What a phone that keeps files in its Inbox has its person do with an app, a card and any other file. */
+const SHOW_APP = 'At "1 new message", press Show, then answer its questions';
+const SHOW_CARD =
+  'At "1 new message", press Show, then Options › Save business card. If the Inbox opens instead, open its first message';
+const SHOW_FILE =
+  'At "1 new message", press Show; its Options save it. If the Inbox opens instead, open its first message';
 
 /** The stand-in phone's one way: nothing to choose. */
 const ONE_WAY: SendWay[] = [{ via: "infrared", before: [STEP_WORDS] }];
@@ -39,6 +45,7 @@ const asks = (ask: Extract<Stage, { stage: "waiting_phone" }>["ask"]): Stage => 
   ask,
 });
 const no = (why: Why, words = "", left = false): Stage => ({ stage: "refused", by: "phone", why, words, left });
+const IN_INBOX: Stage = { stage: "sent", ask: { what: "inbox" }, late: false };
 const SENT = [checked, connecting, sending(0.1), sending(0.43), sending(0.8)];
 
 /** Each state's way there: its last is where the item stays. */
@@ -53,7 +60,7 @@ const WAYS = {
   sending: [checked, connecting, sending(0.1), sending(0.43)],
   saving: [...SENT, asks(null)],
   install: [...SENT, asks({ what: "install" })],
-  inbox: [...SENT, { stage: "sent", ask: { what: "inbox" }, late: false }],
+  inbox: [...SENT, IN_INBOX],
   list: [...SENT, asks({ what: "install" }), asks({ what: "list" })],
   installed: [
     ...SENT,
@@ -118,6 +125,12 @@ const byUsb = (id: number, [name, title, kind, bytes]: Given, stage: Stage, word
   routes: [{ via: "usb", words: `${words}, over the USB cable`, before: [], after: [] }],
 });
 
+/** `given` in `stage`, over infrared to the phone's Inbox, where its person does `after` with it. */
+const toInbox = (id: number, [name, title, kind, bytes]: Given, after: string, stage: Stage = IN_INBOX): ItemView => ({
+  ...item(id, name, title, kind, bytes, stage),
+  routes: [{ via: "infrared", words: "Messaging › Inbox", before: [STEP_WORDS], after: [after] }],
+});
+
 const SIS = "a Symbian app (SIS)";
 const JAR = "a Java app (MIDlet suite)";
 const JPEG = "a JPEG picture";
@@ -146,7 +159,8 @@ const MORE: Given[] = [
 ];
 
 /** The queues: in `several` one of four is sent, in `many` the first of fifteen has its person's step, `more` adds two
- *  to fifteen whose first has the longest, `mixed` has some in every group, and in `ways` a phone with a way to choose sends by two at once. */
+ *  to fifteen whose first has the longest, `mixed` has some in every group, and in `ways` a phone with a way to choose
+ *  sends by two at once. In `pictures` seventeen of one kind are in the phone's Inbox, in `kinds` files of several. */
 const QUEUES = {
   several: (): ItemView[] => [
     item(1, "Bomber.sis", "Bomber 2", "a Symbian app", TOTAL, { stage: "installed", words: INSTALLED_WORDS }),
@@ -170,6 +184,25 @@ const QUEUES = {
       [nth(10), checked, "Gallery › Images"],
     ];
     return at.map(([given, stage, words], i) => byUsb(i + 1, given, stage, words));
+  },
+  pictures: (): ItemView[] =>
+    Array.from({ length: 17 }, (_, i) => {
+      const name = `Harbour ${String(i + 1)}.jpg`;
+      return toInbox(i + 1, [name, name, JPEG, 61_200 + 1_730 * i], SHOW_FILE);
+    }),
+  kinds: (): ItemView[] => {
+    const at: [given: Given, after: string, stage?: Stage][] = [
+      [nth(9), SHOW_FILE],
+      [nth(10), SHOW_FILE],
+      [nth(7), SHOW_APP],
+      [nth(4), SHOW_APP],
+      [nth(12), SHOW_FILE, no("declined")],
+      [nth(14), SHOW_CARD],
+      [nth(11), SHOW_FILE],
+      [MORE[1] ?? nth(9), SHOW_FILE],
+      [nth(13), SHOW_FILE, { stage: "sending", done: 322_460, total: 734_100 }],
+    ];
+    return at.map(([given, after, stage], i) => toInbox(i + 1, given, after, stage));
   },
   ways: (): ItemView[] => {
     const two = (i: ItemView, route: number): ItemView => ({

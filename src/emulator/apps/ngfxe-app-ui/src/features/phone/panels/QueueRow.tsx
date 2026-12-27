@@ -43,6 +43,7 @@ export function QueueRow({
   bar,
   why,
   more,
+  above = false,
   notes = [],
   end,
   opens = null,
@@ -64,6 +65,8 @@ export function QueueRow({
   bar?: ReactNode;
   why?: string | undefined;
   more?: string | undefined;
+  /** `more` stands in the row above already: here it is there for a screen reader alone. */
+  above?: boolean;
   /** What it warns of, always in sight. */
   notes?: readonly string[];
   end: ReactNode;
@@ -109,8 +112,9 @@ export function QueueRow({
       ) : null}
     </>
   );
+  const hint = above ? undefined : more;
   const under =
-    why !== undefined || more !== undefined || notes.length > 0 || (opens?.open === true && opens.body !== undefined);
+    why !== undefined || hint !== undefined || notes.length > 0 || (opens?.open === true && opens.body !== undefined);
   return (
     <li
       className={cn(
@@ -152,6 +156,7 @@ export function QueueRow({
             {/* over the opener's reach, as is what the row opens */}
             <div className="relative flex shrink-0 items-center">{end}</div>
           </div>
+          {above && more !== undefined ? <p className="sr-only">{more}</p> : null}
           {under ? (
             <div
               className={cn(
@@ -159,10 +164,10 @@ export function QueueRow({
                 hasFacts && "pt-1",
               )}
             >
-              {why === undefined && more === undefined ? null : (
+              {why === undefined && hint === undefined ? null : (
                 <p>
                   {why === undefined ? null : <span className={cn("font-medium", TONES[tone])}>{why} </span>}
-                  {more}
+                  {hint}
                 </p>
               )}
               {notes.map((n) => (

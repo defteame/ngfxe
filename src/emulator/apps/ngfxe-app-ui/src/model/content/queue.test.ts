@@ -10,6 +10,7 @@ import {
   againHelps,
   cancelCmds,
   endedWords,
+  hintsAbove,
   itemFacts,
   ownNames,
   rowSays,
@@ -110,6 +111,33 @@ describe("a row of the list", () => {
       more: "The phone doesn't list it yet. To install it, open the message in the phone's Inbox.",
     });
     expect(at({ stage: "sent", ask: null, late: false }, PICTURE)).toEqual({ tone: "good", lead: "Sent" });
+  });
+
+  it("has its hint in the row above where that is the same, but for a file that failed", () => {
+    const SENT: Stage = { stage: "sent", ask: null, late: false };
+    const after = (id: number, words: string, stage: Stage = SENT, i = PICTURE): ItemView => ({
+      ...i,
+      id,
+      routes: [{ via: "infrared", words: "", before: [], after: words === "" ? [] : [words] }],
+      stage,
+    });
+    const above = (items: ItemView[], over: ItemView | null = null) => [...hintsAbove(items, over)];
+    const SAVE = "Press Show; its Options save it";
+    const CARD = "Press Show, then save the card";
+    const seventeen = Array.from({ length: 17 }, (_, k) => after(17 - k, SAVE));
+    // of one kind: the newest alone, and once that is removed the next one
+    expect(above(seventeen)).toEqual(Array.from({ length: 16 }, (_, k) => 16 - k));
+    expect(above(seventeen.slice(1))).toEqual(Array.from({ length: 15 }, (_, k) => 15 - k));
+    // another hint is said, and so is the first one again after it, or after a row without any
+    expect(
+      above([after(6, SAVE), after(5, CARD), after(4, CARD), after(3, SAVE), after(2, ""), after(1, SAVE)]),
+    ).toEqual([4]);
+    // the file over the list says its own just before the first row
+    const app = (id: number) => after(id, "Press Show, then answer its questions", INBOX, APP);
+    expect(above([app(2), app(1)], app(3))).toEqual([2, 1]);
+    expect(above([app(2), app(1)], after(3, "", SENDING))).toEqual([1]);
+    // each that failed says why and what helps
+    expect(above([after(2, "", no("declined")), after(1, "", no("declined"))])).toEqual([]);
   });
 
   it("says why a file did not go and what helps, and of a waiting one only what its heading doesn't", () => {
