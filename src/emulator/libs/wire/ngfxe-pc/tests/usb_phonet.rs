@@ -46,7 +46,7 @@ struct Plug {
     /// The setting of Nokia's data interface.
     open: bool,
     frame: Vec<u8>,
-    /// What came to its endpoint and is no whole message yet; every message that came.
+    /// What came to its endpoint and is no whole transfer yet; every message that came.
     got: Vec<u8>,
     heard: Vec<(u8, Vec<u8>)>,
     answers: Answers,
@@ -131,7 +131,10 @@ impl Plug {
                 assert_eq!((pipe.endpoint, self.open), (3, true), "Nokia's function, open");
                 self.end(3, End::Done, data.len(), &[]);
                 self.got.extend_from_slice(data);
-                self.work();
+                // it reads a transfer to its end, a packet that isn't full
+                if data.is_empty() || !data.len().is_multiple_of(64) {
+                    self.work();
+                }
             }
             Request::In { pipe, most } => {
                 assert_eq!(pipe.endpoint, 0x83);
@@ -307,6 +310,22 @@ fn a_script_runs_message_by_message() {
                 ..
             }
         )));
+    }
+}
+
+/// A message that fills its last packet is answered as any other: the phone sees its end by an empty packet.
+#[test]
+fn messages_that_fill_their_last_packet() {
+    for n in [63, 64, 65, 128, 384, 2048] {
+        let mut plug = Plug::new(Box::new(phone));
+        // six bytes of head and the four of a step's request before its data
+        let job = Job::Script(Script {
+            steps: vec![step(0x20, &vec![7; n - 10])],
+            total: 0,
+        });
+        let (_, result) = run(&mut plug, job);
+        assert!(matches!(result, Ok(Outcome::Script(_))), "{n} bytes: {result:?}");
+        assert_eq!(plug.heard.len(), 1);
     }
 }
 

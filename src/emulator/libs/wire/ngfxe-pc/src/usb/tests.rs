@@ -11,11 +11,12 @@ use core::time::Duration;
 use ngfxe_usb::cable::{self, Outcome, Report, Request};
 
 use super::descriptor::{self, Configuration, Device};
+use super::pipe::Pair;
 use super::serial::Serial;
 use super::session;
 use crate::Error;
 use crate::files::{FileAnswer, FileStep, Service};
-use crate::io::{Io, Task};
+use crate::io::{Io, Line as _, Task};
 use crate::testing::Phone;
 
 const DEVICE: [u8; 18] = [18, 1, 0, 2, 2, 0, 0, 64, 0x21, 4, 0x11, 4, 0, 1, 1, 2, 0, 1];
@@ -79,6 +80,8 @@ struct Plug {
     /// The first control transfers that get no answer.
     deaf: usize,
     frame: Vec<u8>,
+    /// The length of each request to an endpoint, in order.
+    outs: Vec<(u8, usize)>,
     /// What has come to the endpoint of each number, and what waits for the PC.
     got: [Vec<u8>; 5],
     gives: [Vec<u8>; 5],
@@ -100,6 +103,7 @@ impl Plug {
             seen: Vec::new(),
             deaf: 0,
             frame: Vec::new(),
+            outs: Vec::new(),
             got: Default::default(),
             gives: Default::default(),
             wanted: [0; 5],
@@ -175,8 +179,12 @@ impl Plug {
             Request::Out { pipe, data } => {
                 assert_eq!(pipe.address, self.address);
                 self.end(pipe.endpoint, Outcome::Done, data.len(), &[]);
+                self.outs.push((pipe.endpoint, data.len()));
                 self.got[usize::from(pipe.endpoint)].extend_from_slice(data);
-                self.work();
+                // its programs read a transfer to its end, a packet that isn't full
+                if data.is_empty() || !data.len().is_multiple_of(64) {
+                    self.work();
+                }
             }
             Request::In { pipe, most } => {
                 self.wanted[usize::from(pipe.endpoint & 15)] = most.into();
@@ -249,6 +257,14 @@ impl Plug {
             }
         }
     }
+}
+
+/// An OBEX packet of `n` bytes that nobody knows.
+fn message(n: usize) -> Vec<u8> {
+    let [h, l] = (n as u16).to_be_bytes();
+    let mut b = vec![0x82, h, l];
+    b.resize(n, 0x55);
+    b
 }
 
 /// Runs `t` against `plug` until it ends, the clock moved to each deadline.
@@ -383,4 +399,95 @@ fn the_modem_as_a_serial_port() {
     assert!(matches!(refused, Err(Error::Protocol(e)) if e.contains("ERROR")));
     let state = plug.seen.iter().filter(|s| s[1] == 0x22).map(|s| s[2]);
     assert_eq!(state.collect::<Vec<_>>(), [3, 0], "opened and closed");
+}
+
+/// A message that fills its last packet has an empty one behind it, wherever the cable's requests cut it, and the next
+/// message waits for that; each is answered.
+#[test]
+fn each_message_ends_with_a_packet_that_is_not_full() {
+    let io = Io::new(Duration::ZERO);
+    let mut plug = Plug::new();
+    let on = io.clone();
+    let lengths = [63, 64, 65, 127, 128, 129, 384, 2047, 2048, 2049, 4096];
+    let t = Task::new(async move {
+        let (host, phone) = session::connect(&on, LOOK).await?;
+        let f = phone.configuration.functions(descriptor::OBEX).next().expect("an OBEX");
+        let mut pair = Pair::open(host, &phone, &f).await?.of_messages();
+        for n in lengths {
+            pair.send(&message(n))?;
+            assert_eq!(pair.receive(on.now() + LOOK).await?, [0xD3, 0, 3], "{n} bytes");
+        }
+        // one behind the other
+        for n in [64, 65, 384] {
+            pair.send(&message(n))?;
+        }
+        let mut said = Vec::new();
+        while said.len() < 9 {
+            said.extend(pair.receive(on.now() + LOOK).await?);
+        }
+        pair.close(&phone, &f).await.map(|_| said)
+    });
+    assert_eq!(drive(&io, &mut plug, t).unwrap(), [0xD3, 0, 3].repeat(3));
+    let outs: Vec<usize> = plug.outs.iter().map(|(_, n)| *n).collect();
+    let alone = [
+        63, 64, 0, 65, 127, 128, 0, 129, 384, 0, 2047, 2048, 0, 2048, 1, 2048, 2048, 0,
+    ];
+    assert_eq!(outs, [&alone[..], &[64, 0, 65, 384, 0]].concat());
+}
+
+/// Files whose last packet is at the edge, each way.
+#[test]
+fn files_that_fill_their_last_packet() {
+    let io = Io::new(Duration::ZERO);
+    let mut plug = Plug::new();
+    for n in [63, 64, 65, 127, 128, 129, 384] {
+        // a PUT's last packet has six bytes before the file's
+        let data = vec![n as u8; n - 6];
+        let a = files(&io, &mut plug, vec![write("E:/Images/a.jpg", &data)]).unwrap();
+        assert_eq!(a, [FileAnswer::Done]);
+        assert!(plug.outs.contains(&(4, n)), "{n} bytes: {:?}", plug.outs);
+        let a = files(&io, &mut plug, vec![read("E:/Images/a.jpg")]).unwrap();
+        assert_eq!(a, [FileAnswer::Bytes(data)]);
+    }
+}
+
+/// A command that fills its last packet has an empty one behind it as well.
+#[test]
+fn a_command_that_fills_a_packet() {
+    let io = Io::new(Duration::ZERO);
+    let mut plug = Plug::new();
+    let on = io.clone();
+    let t = Task::new(async move {
+        let (host, phone) = session::connect(&on, LOOK).await?;
+        let mut port = Serial::open(host, phone).await?;
+        let refused = port.command(&"A".repeat(63)).await;
+        port.close().await.map(|_| refused)
+    });
+    assert!(matches!(drive(&io, &mut plug, t), Ok(Err(Error::Protocol(_)))));
+    assert_eq!(plug.outs, [(2, 64), (2, 0)]);
+}
+
+/// The modem's bytes are a stream: what waits behind a full packet goes on in the empty one's place.
+#[test]
+fn a_stream_goes_on_behind_a_full_packet() {
+    let io = Io::new(Duration::ZERO);
+    let mut plug = Plug::new();
+    let on = io.clone();
+    let t = Task::new(async move {
+        let (host, phone) = session::connect(&on, LOOK).await?;
+        let f = phone
+            .configuration
+            .functions(descriptor::MODEM)
+            .next()
+            .expect("a modem");
+        let mut pair = Pair::open(host, &phone, &f).await?;
+        for bytes in [&[b'A'; 64][..], b"A", b"\r"] {
+            pair.send(bytes)?;
+        }
+        let said = pair.receive(on.now() + LOOK).await?;
+        pair.close(&phone, &f).await.map(|_| said)
+    });
+    let said = drive(&io, &mut plug, t).unwrap();
+    assert!(said.ends_with(b"\r\nERROR\r\n"), "{said:?}");
+    assert_eq!(plug.outs, [(2, 64), (2, 2)]);
 }

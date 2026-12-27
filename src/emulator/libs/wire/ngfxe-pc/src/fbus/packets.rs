@@ -88,7 +88,7 @@ impl Packets {
         let function =
             function.ok_or_else(|| Error::Protocol(String::from("the phone has no service of its own on its USB")))?;
         Ok(Packets {
-            pair: Pair::open(host, &phone, &function).await?,
+            pair: Pair::open(host, &phone, &function).await?.of_messages(),
             phone,
             function,
             part: Vec::new(),

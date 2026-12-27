@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A function's two bulk endpoints as a plain way of bytes ([`Pair`]): what OBEX and the modem's commands run over.
+//!
+//! What is sent is a transfer, which ends with a packet that isn't full \[C:doc: USB 2.0, 5.8.3\]: one that fills its
+//! last packet has an empty one behind it. Each message of OBEX or Phonet is a transfer of its own. The modem's bytes are
+//! a stream: more of them that wait go on in the empty one's place.
 
+use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 use core::time::Duration;
 
@@ -18,10 +23,13 @@ pub struct Pair {
     host: Host,
     to_phone: Pipe,
     from_phone: Pipe,
-    /// The bytes that wait for their turn.
-    queue: Vec<u8>,
+    /// The bytes that wait for their turn: the messages, or the stream in one piece. One with none left is its empty
+    /// packet.
+    queue: VecDeque<Vec<u8>>,
     /// Those of the request under way.
-    under_way: usize,
+    under_way: Option<usize>,
+    /// What is sent is a message each time.
+    messages: bool,
     /// The phone has been asked for its next bytes.
     asked: bool,
 }
@@ -57,10 +65,18 @@ impl Pair {
             host,
             to_phone,
             from_phone,
-            queue: Vec::new(),
-            under_way: 0,
+            queue: VecDeque::new(),
+            under_way: None,
+            messages: false,
             asked: false,
         })
+    }
+
+    /// The pair for a program that reads messages: each [`Line::send`] is one, a transfer of its own.
+    #[must_use]
+    pub const fn of_messages(mut self) -> Pair {
+        self.messages = true;
+        self
     }
 
     /// Closes it, `f` at rest again, and gives the port back.
@@ -84,14 +100,20 @@ impl Pair {
 
     /// The next requests, where none is under way.
     fn next(&mut self) {
-        if self.under_way == 0 && !self.queue.is_empty() {
-            let n = self.queue.len().min(DATA_MAX);
+        if self.under_way.is_none()
+            && let Some(first) = self.queue.front_mut()
+        {
+            let n = first.len().min(DATA_MAX);
             self.host.ask(&Request::Out {
                 pipe: self.to_phone,
-                data: &self.queue[..n],
+                data: &first[..n],
             });
-            self.queue.drain(..n);
-            self.under_way = n;
+            first.drain(..n);
+            let full = n > 0 && n.is_multiple_of(self.to_phone.packet.into());
+            if first.is_empty() && !full {
+                self.queue.pop_front();
+            }
+            self.under_way = Some(n);
         }
         if !self.asked {
             self.asked = true;
@@ -109,7 +131,11 @@ impl Line for Pair {
     }
 
     fn send(&mut self, bytes: &[u8]) -> Result<(), Error> {
-        self.queue.extend_from_slice(bytes);
+        match self.queue.back_mut() {
+            _ if bytes.is_empty() => {}
+            Some(last) if !self.messages => last.extend_from_slice(bytes),
+            _ => self.queue.push_back(bytes.to_vec()),
+        }
         self.next();
         Ok(())
     }
@@ -125,7 +151,7 @@ impl Line for Pair {
             match end {
                 None => return Ok(Vec::new()),
                 Some(e) if e.endpoint == to => {
-                    self.under_way = 0;
+                    self.under_way = None;
                     done(&e, "take data")?;
                 }
                 Some(e) => {
@@ -140,6 +166,6 @@ impl Line for Pair {
     }
 
     fn waiting(&self) -> usize {
-        self.queue.len() + self.under_way
+        self.queue.iter().map(Vec::len).sum::<usize>() + self.under_way.unwrap_or(0)
     }
 }

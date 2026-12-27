@@ -38,7 +38,7 @@ async fn obex(host: Host, phone: &Phone, service: &Service, max: u16) -> Result<
     let mut host = host;
     let mut why = Error::Protocol(String::from("the phone has no OBEX on its USB"));
     for f in phone.configuration.functions(OBEX) {
-        let mut pair = Pair::open(host, phone, &f).await?;
+        let mut pair = Pair::open(host, phone, &f).await?.of_messages();
         match Client::connect(&mut OnLine::new(&mut pair), target(service), max).await {
             Ok(client) => return Ok((pair, f, client)),
             // this one is for something else, or for nobody

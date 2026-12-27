@@ -8,7 +8,7 @@
 //! own PC Suite service (`ngfxe_pc::files`), each held to what the phone answers:
 //!
 //! - *files*: one of 40,000 bytes is written with its date, listed with its length and the date, read back equal, left
-//!   alone under its taken name, and deleted;
+//!   alone under its taken name, and deleted; so are small ones whose last message fills its last packet on the bus;
 //! - *what it refuses*: opening a file that is no application, and one that is not there;
 //! - *a Java app and a Symbian one*, both made here: written, then opened as PC Suite's installer does it. The phone's
 //!   Installer comes up by itself; while it asks, the phone refuses a second one. A "No" leaves the file where it is.
@@ -258,6 +258,21 @@ fn files(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
         FileAnswer::Done,
     )?;
     c.ok("it is gone from the list", w.listed(OTHERS, "ngfxe.bin")?.is_none())?;
+    // with the six bytes before a file's in a PUT's last message: one, two and six packets of 64
+    for n in [58, 122, 378] {
+        let data = noise(n);
+        c.eq(
+            &format!("a file of {n} bytes written"),
+            w.write(&path, &data)?,
+            FileAnswer::Done,
+        )?;
+        c.ok(
+            "read back equal",
+            matches!(w.read(&path)?, FileAnswer::Bytes(b) if b == data),
+        )?;
+        let a = w.step(FileStep::Delete { path: path.clone() })?;
+        c.eq("deleted", a, FileAnswer::Done)?;
+    }
     let a = w.open(&format!("{INSTALLS}\\nothing.sis"))?;
     c.eq("a file that is not there opened", refused(&a), Some(NOT_FOUND))
 }
