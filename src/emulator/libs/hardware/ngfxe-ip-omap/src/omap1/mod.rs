@@ -4,10 +4,12 @@
 //! manual, SPRS197\].
 
 pub mod clocks;
+pub mod dma;
 pub mod down;
 pub mod gpio;
 pub mod intc;
 pub mod latches;
+pub mod lcd;
 pub mod mpuio;
 pub mod rtc;
 pub mod timer;

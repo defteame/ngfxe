@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The system DMA.
+
+use ngfxe_device_bench::{Bench, NoDevices, round_trip};
+use ngfxe_emu_bus::{Backing, Bus, DecodeGeometry, Le, NoObserver, Region, Stores, View, kind};
+use ngfxe_emu_core::{
+    AccessAttrs, AccessCtx, AddrSpace, ClockDomain, Ctx, MasterId, NetId, Origin, Time, Timed, ViewId, Width,
+};
+use ngfxe_ip_omap::omap1::dma::{Burst, Dma, ELEMENT_CLOCKS, GCR, LCD, LINES, STRIDE, ccr, event, lcd, reg};
+
+/// The nets of the interrupt lines: 1 to 7.
+fn dma(b: &mut Bench) -> Dma {
+    let mut d = Dma::new(core::array::from_fn::<_, LINES, _>(|n| Some(NetId(n as u16 + 1))));
+    d.clock = ClockDomain::new(1, 1);
+    b.drain();
+    d
+}
+
+/// Channel `n` set to copy `frames` frames of `elements` elements of `2^kind` bytes, with every interrupt on.
+#[derive(Clone, Copy)]
+struct Copy {
+    n: u32,
+    kind: u32,
+    src: u32,
+    dst: u32,
+    elements: u32,
+    frames: u32,
+}
+
+/// `CCR`'s addressing modes: both ends post-incremented.
+const INCREMENT: u32 = 1 << 12 | 1 << 14;
+
+impl Copy {
+    fn set(self, b: &mut Bench, d: &mut Dma, ccr: u32) {
+        let base = self.n * STRIDE;
+        for (r, v) in [
+            (reg::CSDP, self.kind),
+            (reg::CICR, 0x3F),
+            (reg::CSSA_L, self.src & 0xFFFF),
+            (reg::CSSA_L + 2, self.src >> 16),
+            (reg::CSSA_L + 4, self.dst & 0xFFFF),
+            (reg::CSSA_L + 6, self.dst >> 16),
+            (reg::CSSA_L + 8, self.elements),
+            (reg::CSSA_L + 10, self.frames),
+        ] {
+            b.wr16(d, base + r, v);
+        }
+        b.wr16(d, base + reg::CCR, ccr);
+    }
+}
+
+/// A burst's elements, as addresses.
+fn elements(mut burst: Burst) -> Vec<(u32, u32)> {
+    let mut out = Vec::new();
+    while burst.count != 0 {
+        let (s, d, _) = burst.element();
+        out.push((s, d));
+        burst.step();
+    }
+    out
+}
+
+/// The next piece moved at `t` without a bus.
+fn work(b: &mut Bench, d: &mut Dma) -> Vec<(u32, u32)> {
+    let mut burst = d.next_burst().expect("work");
+    let all = elements(burst);
+    while burst.count != 0 {
+        burst.step();
+    }
+    d.done(&burst, false, Time(b.t), &mut b.cx.fx);
+    b.drain();
+    all
+}
+
+const ONE: Copy = Copy {
+    n: 3,
+    kind: 1,
+    src: 0x1000_0100,
+    dst: 0x1000_0800,
+    elements: 4,
+    frames: 2,
+};
+
+#[test]
+fn a_channel_without_a_request_runs_through_its_frames() {
+    let mut b = Bench::new("omap1");
+    let mut d = dma(&mut b);
+    ONE.set(&mut b, &mut d, INCREMENT | u32::from(ccr::EN));
+    assert!(d.has_work());
+    assert_eq!(
+        work(&mut b, &mut d),
+        [(0x100, 0x800), (0x102, 0x802), (0x104, 0x804), (0x106, 0x806)]
+            .map(|(s, t)| (0x1000_0000 + s, 0x1000_0000 + t))
+    );
+    assert!(!d.has_work(), "the piece takes its time");
+    assert_eq!(d.next_due(), Time(4 * ELEMENT_CLOCKS));
+    let due = d.next_due().0;
+    b.advance(&mut d, due);
+    assert_eq!(
+        b.rd16(&mut d, 3 * STRIDE + reg::CSR),
+        u32::from(event::HALF | event::FRAME)
+    );
+    assert_eq!(work(&mut b, &mut d)[0], (0x1000_0108, 0x1000_0808));
+    let due = d.next_due().0;
+    b.advance(&mut d, due);
+    assert!(b.fab.is_pending(4), "channel 3's line");
+    assert_eq!(
+        b.rd16(&mut d, 3 * STRIDE + reg::CSR),
+        u32::from(event::HALF | event::FRAME | event::LAST | event::BLOCK)
+    );
+    assert!(!b.fab.is_pending(4), "a read of the status clears it");
+    assert_eq!(
+        b.rd16(&mut d, 3 * STRIDE + reg::CCR) & u32::from(ccr::EN),
+        0,
+        "done, it turns itself off"
+    );
+    assert!(!d.has_work());
+    let mut twin = dma(&mut b);
+    round_trip("dma", &mut d, &mut twin);
+}
+
+#[test]
+fn a_request_moves_an_element_or_with_fs_a_frame() {
+    let mut b = Bench::new("omap1");
+    for (fs, moved) in [(0, 1), (u32::from(ccr::FS), 4)] {
+        let mut d = dma(&mut b);
+        ONE.set(&mut b, &mut d, INCREMENT | u32::from(ccr::EN) | fs | 17);
+        assert!(!d.has_work(), "it waits for its line");
+        d.request(16, Time(b.t), &mut b.cx.fx);
+        assert!(!d.has_work(), "another line's request");
+        d.request(17, Time(b.t), &mut b.cx.fx);
+        assert_eq!(b.rd16(&mut d, 3 * STRIDE + reg::CSR), u32::from(event::SYNC));
+        assert_eq!(work(&mut b, &mut d).len(), moved);
+        // what the piece fed asks before the piece's end: kept; one more is lost
+        d.request(17, Time(b.t), &mut b.cx.fx);
+        assert_eq!(b.rd16(&mut d, 3 * STRIDE + reg::CSR) & u32::from(event::DROP), 0);
+        d.request(17, Time(b.t), &mut b.cx.fx);
+        assert_ne!(b.rd16(&mut d, 3 * STRIDE + reg::CSR) & u32::from(event::DROP), 0);
+        assert!(!d.has_work(), "the piece takes its time");
+        let due = d.next_due().0;
+        b.advance(&mut d, due);
+        assert_eq!(work(&mut b, &mut d)[0].0, 0x1000_0100 + 2 * moved as u32);
+        let due = d.next_due().0;
+        b.advance(&mut d, due);
+        assert!(!d.has_work(), "one request, one piece");
+    }
+}
+
+#[test]
+fn a_channel_that_is_off_keeps_its_lines_last_request() {
+    let mut b = Bench::new("omap1");
+    let mut d = dma(&mut b);
+    let one = Copy {
+        elements: 1,
+        frames: 1,
+        ..ONE
+    };
+    // never set to a line, it hears none
+    d.request(7, Time(b.t), &mut b.cx.fx);
+    one.set(&mut b, &mut d, INCREMENT | u32::from(ccr::EN) | 7);
+    assert!(!d.has_work());
+    d.request(7, Time(b.t), &mut b.cx.fx);
+    work(&mut b, &mut d);
+    let due = d.next_due().0;
+    b.advance(&mut d, due);
+    assert_eq!(
+        b.rd16(&mut d, 3 * STRIDE + reg::CCR) & u32::from(ccr::EN),
+        0,
+        "the block ended"
+    );
+    // the port asks for the word after the last
+    d.request(7, Time(b.t), &mut b.cx.fx);
+    assert!(!d.has_work());
+    let mut twin = dma(&mut b);
+    round_trip("dma", &mut d, &mut twin);
+    // set again without its enable, then enabled: the request is still there, once
+    one.set(&mut b, &mut d, INCREMENT | 7);
+    one.set(&mut b, &mut d, INCREMENT | u32::from(ccr::EN) | 7);
+    assert_eq!(work(&mut b, &mut d).len(), 1);
+    let due = d.next_due().0;
+    b.advance(&mut d, due);
+    d.request(7, Time(b.t), &mut b.cx.fx);
+    one.set(&mut b, &mut d, INCREMENT | u32::from(ccr::EN) | 8);
+    assert!(!d.has_work(), "another line, another request");
+}
+
+#[test]
+fn an_index_counts_from_the_elements_last_byte_and_the_frames_from_its_last() {
+    let mut b = Bench::new("omap1");
+    let mut d = dma(&mut b);
+    // two frames of two words: an element index of 1 is the next word, a frame index of 5 leaves one out
+    let c = Copy {
+        n: 1,
+        kind: 2,
+        src: 0,
+        dst: 0x4000,
+        elements: 2,
+        frames: 2,
+    };
+    b.wr16(&mut d, STRIDE + reg::CSSA_L + 12, 5);
+    b.wr16(&mut d, STRIDE + reg::CEI, 1);
+    c.set(&mut b, &mut d, 3 << 12 | 1 << 14 | u32::from(ccr::EN));
+    assert_eq!(work(&mut b, &mut d), [(0, 0x4000), (4, 0x4004)]);
+    let due = d.next_due().0;
+    b.advance(&mut d, due);
+    assert_eq!(work(&mut b, &mut d), [(12, 0x4008), (16, 0x400C)]);
+}
+
+#[test]
+fn auto_init_starts_again_at_once_with_repeat_or_waits_for_end_prog() {
+    let mut b = Bench::new("omap1");
+    let mut d = dma(&mut b);
+    let one = Copy { frames: 1, ..ONE };
+    let auto = INCREMENT | u32::from(ccr::EN | ccr::AUTO_INIT);
+    one.set(&mut b, &mut d, auto);
+    work(&mut b, &mut d);
+    // the next block's source, taken when the software says so
+    b.wr16(&mut d, 3 * STRIDE + reg::CSSA_L, 0x0200);
+    let due = d.next_due().0;
+    b.advance(&mut d, due);
+    assert!(!d.has_work());
+    b.wr16(&mut d, 3 * STRIDE + reg::CCR, auto | u32::from(ccr::END_PROG));
+    assert_eq!(work(&mut b, &mut d)[0].0, 0x1000_0200);
+    b.wr16(&mut d, 3 * STRIDE + reg::CCR, auto | u32::from(ccr::REPEAT));
+    let due = d.next_due().0;
+    b.advance(&mut d, due);
+    assert_eq!(work(&mut b, &mut d)[0].0, 0x1000_0200);
+}
+
+#[test]
+fn channels_that_share_a_line_have_one_status_word_at_either_ones_address() {
+    let block = u32::from(event::BLOCK);
+    // the channel that ends, the one at whose address the status is read, and how far up its half lies
+    for (n, at, up) in [(6, 0, 7), (6, 6, 7), (1, 1, 0), (1, 7, 0), (7, 7, 7), (2, 8, 0)] {
+        let mut b = Bench::new("omap1");
+        let mut d = dma(&mut b);
+        let c = Copy {
+            n,
+            frames: 1,
+            elements: 1,
+            ..ONE
+        };
+        c.set(&mut b, &mut d, INCREMENT | u32::from(ccr::EN));
+        work(&mut b, &mut d);
+        let due = d.next_due().0;
+        b.advance(&mut d, due);
+        let line = n as u16 % 6 + 1;
+        assert!(b.fab.is_pending(line), "{n}");
+        let ended = b.rd16(&mut d, at * STRIDE + reg::CSR) & (block | block << 7);
+        assert_eq!(ended, block << up, "{n} at {at}");
+        assert!(!b.fab.is_pending(line), "{n}");
+        let other = if at < 6 { at + 6 } else { at - 6 };
+        for at in [at, other] {
+            assert_eq!(
+                b.rd16(&mut d, at * STRIDE + reg::CSR),
+                0,
+                "a read of either clears both"
+            );
+        }
+    }
+}
+
+#[test]
+fn channels_take_turns() {
+    let mut b = Bench::new("omap1");
+    let mut d = dma(&mut b);
+    for n in [2, 5] {
+        Copy { n, ..ONE }.set(&mut b, &mut d, INCREMENT | u32::from(ccr::EN));
+    }
+    let mut order = Vec::new();
+    while d.has_work() || d.next_due() != Time::NEVER {
+        while let Some(burst) = d.next_burst() {
+            order.push(burst.channel);
+            work(&mut b, &mut d);
+        }
+        let due = d.next_due().0;
+        b.advance(&mut d, due);
+    }
+    assert_eq!(order, [2, 5, 2, 5]);
+}
+
+#[test]
+fn the_lcds_channel_holds_the_frames_and_interrupts_at_their_ends() {
+    let mut b = Bench::new("omap1");
+    let mut d = dma(&mut b);
+    for (k, v) in [0x0000, 0x1000, 0x3E7E, 0x1002, 0x0000, 0x1004, 0x3E7E, 0x1006]
+        .into_iter()
+        .enumerate()
+    {
+        b.wr16(&mut d, LCD + 2 + 2 * k as u32, v);
+    }
+    assert_eq!(d.lcd_frame(0), (0x1000_0000, 0x1002_3E7E));
+    assert_eq!(d.lcd_frame(1), (0x1004_0000, 0x1006_3E7E));
+    assert!(!d.lcd_dual());
+    b.wr16(&mut d, LCD, u32::from(lcd::FRAME_MODE | lcd::FRAME_IT_IE));
+    assert!(d.lcd_dual());
+    d.lcd_frame_end(1, &mut b.cx.fx);
+    b.drain();
+    assert!(b.fab.is_pending(7));
+    assert_ne!(b.rd16(&mut d, LCD) & u32::from(lcd::FRAME_2), 0);
+    assert!(!b.fab.is_pending(7));
+    assert_eq!(b.rd16(&mut d, GCR), 1 << 3);
+}
+
+/// Where the test's memory is.
+const RAM: u32 = 0x1000_0000;
+
+#[test]
+fn a_burst_moves_its_elements_through_the_bus() {
+    let mut stores = Stores::new();
+    let store = stores.add("ram", vec![0u8; 0x1000].into_boxed_slice());
+    let mut view = [View::<Le>::with_geometry(
+        ViewId(0),
+        AddrSpace::Data,
+        DecodeGeometry::new(1, 0x2000_0000).expect("a geometry"),
+    )];
+    let ram = Region {
+        backing: Some(Backing { store, offset: 0 }),
+        ..Region::new("ram", RAM, 0x1000, kind::RAM)
+    };
+    view[0].add(ram, &stores).expect("a region");
+    let mut ctx = Ctx::new("omap1-dma");
+    let mut bus = Bus {
+        views: &mut view,
+        view: 0,
+        stores: &mut stores,
+        devs: &mut NoDevices,
+        ctx: &mut ctx,
+        obs: &mut NoObserver,
+    };
+    let ac = AccessCtx {
+        master: MasterId(1),
+        origin: Origin { pc: 0, lr: 0, mode: 0 },
+        attrs: AccessAttrs::DMA,
+        time: Time::ZERO,
+    };
+    for (kind, width) in [(0, Width::W8), (1, Width::W16), (2, Width::W32)] {
+        for k in 0..16 {
+            bus.write8(&ac, RAM + 0x100 + k, 0x40 + k as u8);
+            bus.write8(&ac, RAM + 0x800 + k, 0);
+        }
+        let mut b = Bench::new("omap1");
+        let mut d = dma(&mut b);
+        Copy { kind, frames: 1, ..ONE }.set(&mut b, &mut d, INCREMENT | u32::from(ccr::EN));
+        let mut burst = d.next_burst().expect("work");
+        assert_eq!(burst.element().2, width);
+        burst.run(&mut bus, &ac);
+        d.done(&burst, false, Time::ZERO, &mut b.cx.fx);
+        let bytes = 4 * u32::from(width.bytes());
+        for k in 0..16 {
+            let want = if k < bytes { 0x40 + k as u8 } else { 0 };
+            assert_eq!(bus.read8(&ac, RAM + 0x800 + k), want, "{width:?}, byte {k}");
+        }
+        assert_eq!(d.n_elements, 4);
+    }
+}

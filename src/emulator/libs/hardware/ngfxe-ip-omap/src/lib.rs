@@ -10,6 +10,9 @@
 //! no host access.
 
 #![no_std]
+// `regs!` expands one line per step: the DMA controller's table has 127 rows (`omap1::dma::REGS`), the default limit is
+// 128
+#![recursion_limit = "256"]
 
 pub mod omap1;
 pub mod w2fc;

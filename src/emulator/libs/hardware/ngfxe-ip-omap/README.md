@@ -18,4 +18,6 @@ a node places them: the TIKU node (`ngfxe-node-tiku`) beside Nokia's own blocks,
 - `clocks`: the clock manager and DPLL1; `ulpd`: the 48 MHz clock and the gauge of the sleep clock.
 - `gpio`, `mpuio`: the pins, and the keyboard's rows and columns.
 - `uart`: the three UARTs, one model.
+- `dma`: the system DMA's nine channels and the display's, which moves its bursts through the node's bus.
+- `lcd`: the display controller's timing; the picture is the DMA's.
 - `latches`: the blocks that only keep what software writes.
