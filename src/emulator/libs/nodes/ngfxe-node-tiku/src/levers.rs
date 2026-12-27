@@ -170,7 +170,7 @@ pub const MCU_LEAD_LONE_WRITES: &str = "mcu-lead.lone-writes";
 /// reads and depths, the trace window's writes, the MCU timer's reads, the serial bus's status. On as built.
 pub const MCU_LEAD_QUIET_DEVICES: &str = "mcu-lead.quiet-devices";
 /// A counted delay loop the MCU's part of a lead meets at a known head taken in closed form over the lead's steps, as the
-/// waiting rule's stretch takes it (`crate::mcu_lead`); off as built until it is proved.
+/// waiting rule's stretch takes it (`crate::mcu_lead`). On as built.
 pub const MCU_LEAD_CLOSED_LOOPS: &str = "mcu-lead.closed-loops";
 
 /// The two DSPs apart.
@@ -358,7 +358,7 @@ pub struct Levers {
 impl Default for Levers {
     /// Every switch on but the tests' own (`mcu-lead.always-back`, `mcu-lead.bare`, `mcu-lead.mask-check`,
     /// `dsps-apart.always-back`, `dsps-apart.fall-back`, `dsps-apart.idle-reaches`, `dsp-code.own`),
-    /// `dsps-apart.first-blocks.after`, and the lead's closed loops, off until proved. The DSPs stale.
+    /// and `dsps-apart.first-blocks.after`, off until proved. The DSPs stale.
     fn default() -> Levers {
         Levers {
             dsp_sample: true,
@@ -391,7 +391,7 @@ impl Default for Levers {
             window_writes: true,
             pair_writes: true,
             lone_writes: true,
-            closed_loops: false,
+            closed_loops: true,
             lead_devices: true,
             dsps_apart: true,
             apart_back: false,

@@ -2298,17 +2298,17 @@ fn working_beside() -> [Vec<u8>; 2] {
     [c, a]
 }
 
-/// The delay loop's turns in the leads taken in closed form ([`MCU_LEAD_CLOSED_LOOPS`], [`delays_beside`]): every section
-/// and line the steps' one by one at every point, the leads' MCU part interpreted and translated, on, set back a step
-/// short (into the loops' steps) and beside the waiting rule; loops taken in closed form, over many steps. Translated with
-/// the waiting rule off the loop's block runs its turns itself, its head no stop, so beside the rule is where they are
-/// taken there.
+/// The delay loop's turns in the leads taken in closed form, as the node is built ([`MCU_LEAD_CLOSED_LOOPS`],
+/// [`delays_beside`]): every section and line the steps' one by one at every point, the leads' MCU part interpreted and
+/// translated, on, set back a step short (into the loops' steps) and beside the waiting rule; loops taken in closed
+/// form, over many steps. Translated with the waiting rule off the loop's block runs its turns itself, its head no stop,
+/// so beside the rule is where they are taken there.
 #[test]
 fn a_delay_loop_in_a_lead_is_taken_in_closed_form() {
     let code = delays_beside();
     let [c, a] = working_beside();
     for xlat in [false, true] {
-        let nodes = lead_same_with(&code, [&c, &a], xlat, &[MCU_LEAD_CLOSED_LOOPS]);
+        let nodes = lead_same_with(&code, [&c, &a], xlat, &[]);
         for (who, n) in ["on", "set back", "beside the rule"].iter().zip(&nodes) {
             let s = n.mcu_lead_stats();
             if !xlat || *who == "beside the rule" {
