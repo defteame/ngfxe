@@ -247,8 +247,7 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
   /** The queue shown beside the phone: a menu that stands over the page goes, or it would cover it. */
   const show = () => {
     patch({ open: true });
-    const { menu } = get();
-    if (menu.at === "sheet" && menu.sheetOpen) get().setSheet(false);
+    get().showPhone();
   };
   /** That the running phone takes no content yet, where the person looks. */
   const sayNone = () => {

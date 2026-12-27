@@ -568,6 +568,54 @@ describe("the phone's shell", () => {
     });
   });
 
+  it("shows the phone, with the keyboard, once a window or a row has the network bring it something", async () => {
+    mediaLists();
+    viewport(390, 844);
+    const h = await phone();
+    const user = userEvent.setup();
+    const gone = async () => {
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+      expect(h.store.getState().menu.sheetOpen).toBe(false);
+      await waitFor(() => {
+        expect(screen.getByRole("application")).toHaveFocus();
+      });
+    };
+    const sends: [row: string, send?: string][] = [
+      ["Incoming call…", "Call the phone"],
+      ["Incoming message…", "Send"],
+      ["Send internet settings"],
+    ];
+    for (const [name, send] of sends) {
+      await user.click(await screen.findByRole("button", { name: "Menu" }));
+      const sheet = await screen.findByRole("dialog", { name: "Menu" });
+      await user.click(within(sheet).getByRole("button", { name }));
+      if (send !== undefined) {
+        const window = await screen.findByRole("dialog", { name: name.slice(0, -1) });
+        await user.click(within(window).getByRole("button", { name: send }));
+      }
+      await gone();
+    }
+    // by the keyboard alone too: not back to the button that opened the menu
+    screen.getByRole("button", { name: "Menu" }).focus();
+    await user.keyboard("{Enter}");
+    within(await screen.findByRole("dialog", { name: "Menu" }))
+      .getByRole("button", { name: "Incoming call…" })
+      .focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("dialog", { name: "Incoming call" });
+    await user.keyboard("{Enter}");
+    await gone();
+    // docked beside the phone it stays
+    act(() => {
+      h.store.getState().setMenuAt("panel");
+      h.store.getState().setPanel(true);
+      h.store.getState().phoneCommand({ cmd: "settings", what: "internet" });
+    });
+    expect(h.store.getState().menu.panelOpen).toBe(true);
+  });
+
   it("under a finger alone has the same five tabs, the logs and the key map the ⋯'s, opened in the sheet as from every other way in", async () => {
     // a phone's own pointer: coarse, none that hovers, no fine one
     mediaLists({ "(pointer: coarse)": true, "(hover: hover)": false, "(any-pointer: fine)": false });

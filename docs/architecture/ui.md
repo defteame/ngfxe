@@ -723,6 +723,9 @@ the panel leaves it on the button that closed it; a drawer or a sheet gives it b
 stage keep the same rule (`features/phone/menu/useBarMenu.ts`), and a window opened from one of their rows gives the
 keyboard back as its menu would have. The phone's own windows (a call, a message) always leave it on the phone.
 
+A menu that stands over the page goes once something is sent to the phone from it: a file, a message, a call, the
+operator's settings (`showPhone`). What the phone shows of it, or asks, is in view.
+
 *Fit* keeps every key and screen clear of what each shell floats on the stage, measured as it is drawn
 (`shared/layout/occluders.ts`). The restart card and the install queue stand beside the phone instead, never over it nor
 over each other. The phone is laid out in the room they leave (`StageArea.tsx`'s docks).

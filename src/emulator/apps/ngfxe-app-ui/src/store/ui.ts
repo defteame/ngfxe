@@ -99,6 +99,8 @@ export interface MenuState {
   panelOpen: boolean;
   /** The sheet open over the page, for this page's life. */
   sheetOpen: boolean;
+  /** The sheet went for the phone (`showPhone`): the keyboard goes to it, whatever opened the sheet. */
+  toPhone: boolean;
   /** Where the menu stands now (the shell's). */
   at: MenuAt;
   /** The section open in it (none: all closed): Actions when a phone is powered on, then as chosen, a restart too. */
@@ -225,6 +227,8 @@ export interface UiSlice extends UiState {
   setPanel(open: boolean, section?: MenuSection, group?: string): void;
   /** Opens or closes the menu's sheet over the page, at a section as `setMenu`. */
   setSheet(open: boolean, section?: MenuSection, group?: string): void;
+  /** The phone in view with the keyboard, for what comes to it now: a menu that stands over the page goes. */
+  showPhone(): void;
   /** Where the menu stands now (the running phone's shell says it); moving closes its sheet. */
   setMenuAt(at: MenuAt): void;
   /** A section's own header: opens it, closing the one open before, or closes it where it is open, leaving none open
@@ -279,7 +283,7 @@ export function uiSlice(
     set({
       menu: {
         ...m,
-        ...(where === "panel" ? { panelOpen: open } : { sheetOpen: open }),
+        ...(where === "panel" ? { panelOpen: open } : { sheetOpen: open, toPhone: false }),
         section: section ?? m.section,
         asked: open && section !== undefined ? m.asked + 1 : m.asked,
         group: section !== undefined ? (group ?? null) : m.group,
@@ -291,6 +295,7 @@ export function uiSlice(
     menu: {
       panelOpen: menuOpenOf(prefs.get(MENU_KEY), prefs.get(INSPECTOR_KEY)),
       sheetOpen: false,
+      toPhone: false,
       at: "panel",
       section: "actions",
       asked: 0,
@@ -339,6 +344,11 @@ export function uiSlice(
       // a section the menu does not have (the developer's, its options hidden) is not opened
       if (!menuSections(get().developer, runningFiles(get())).includes(section)) return;
       set({ menu: { ...m, section: m.section === section ? null : section, group: null } });
+    },
+
+    showPhone() {
+      const { menu } = get();
+      if (menu.at === "sheet" && menu.sheetOpen) set({ menu: { ...menu, sheetOpen: false, toPhone: true } });
     },
 
     setPalette(open) {

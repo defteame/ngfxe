@@ -516,6 +516,7 @@ describe("the launcher's state", () => {
     expect(h.store.getState().menu).toEqual({
       panelOpen: true,
       sheetOpen: false,
+      toPhone: false,
       at: "panel",
       section: "actions",
       asked: 0,
@@ -532,6 +533,7 @@ describe("the launcher's state", () => {
     expect(h.store.getState().menu).toEqual({
       panelOpen: true,
       sheetOpen: false,
+      toPhone: false,
       at: "panel",
       section: "logs",
       asked: 1,
@@ -543,6 +545,7 @@ describe("the launcher's state", () => {
     expect(h.store.getState().menu).toEqual({
       panelOpen: false,
       sheetOpen: false,
+      toPhone: false,
       at: "panel",
       section: "logs",
       asked: 1,
@@ -554,6 +557,7 @@ describe("the launcher's state", () => {
     expect(h.store.getState().menu).toEqual({
       panelOpen: true,
       sheetOpen: false,
+      toPhone: false,
       at: "panel",
       section: "logs",
       asked: 1,
@@ -591,6 +595,7 @@ describe("the launcher's state", () => {
     expect(h.store.getState().menu).toEqual({
       panelOpen: false,
       sheetOpen: true,
+      toPhone: false,
       at: "sheet",
       section: "keyboard",
       asked: 1,
@@ -619,6 +624,7 @@ describe("the launcher's state", () => {
     expect(h.store.getState().menu).toEqual({
       panelOpen: true,
       sheetOpen: false,
+      toPhone: false,
       at: "panel",
       section: "status",
       asked: 0,
@@ -629,6 +635,7 @@ describe("the launcher's state", () => {
     expect(h.store.getState().menu).toEqual({
       panelOpen: true,
       sheetOpen: false,
+      toPhone: false,
       at: "panel",
       section: null,
       asked: 0,
@@ -658,6 +665,7 @@ describe("the launcher's state", () => {
     expect(h.store.getState().menu).toEqual({
       panelOpen: true,
       sheetOpen: false,
+      toPhone: false,
       at: "panel",
       section: "actions",
       asked: 0,
@@ -667,6 +675,7 @@ describe("the launcher's state", () => {
     expect(h.store.getState().menu).toEqual({
       panelOpen: true,
       sheetOpen: false,
+      toPhone: false,
       at: "panel",
       section: "actions",
       asked: 0,

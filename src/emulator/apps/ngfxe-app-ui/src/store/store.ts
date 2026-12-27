@@ -275,6 +275,11 @@ const ANSWERED: ReadonlySet<PhoneCommand["cmd"]> = new Set([
  *  command, so its notice is the next one the page hears. */
 const ANSWER_MS = 1500;
 
+/** The windows whose commands have the network bring the phone something, answered or read on the phone: a menu that
+ *  stands over it goes with the command (`showPhone`), as it does for a file sent (`./content.ts`) and for the
+ *  operator's settings. */
+const BRINGS: ReadonlySet<AppState["dialog"]> = new Set(["sms", "mms", "mms-sent", "mail", "mail-sent", "call", "ota"]);
+
 /** How long a notice stands on the hint line, and as a toast where it answers a command: six seconds, or as long as
  *  its words take to read (60 ms a character; the settings' answers are 180 to 260). */
 export function noticeMs(text: string, answers: boolean): number {
@@ -1564,6 +1569,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         if (c.cmd === "full_speed") patchPhone({ status: { ...p.status, fast: c.on } });
         if (ANSWERED.has(c.cmd)) answerUntil = deps.now() + ANSWER_MS;
         core.command(c);
+        const { dialog } = get();
+        if (c.cmd === "settings" || BRINGS.has(dialog)) get().showPhone();
       },
 
       choosePopPort(want) {
