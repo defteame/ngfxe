@@ -678,7 +678,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         let w = if thumb { 2 } else { 4 };
         let uses = |op: u32| {
             if thumb {
-                arm9::thumb_uses(op as u16, THUMB_CLASSES[(op >> 6) as usize & 0x3FF])
+                arm9::thumb_uses_of(op as u16)
             } else {
                 arm9::arm_uses(op, ARM_CLASSES[ngfxe_isa_arm::arm_index(op) as usize & 0xFFF])
             }

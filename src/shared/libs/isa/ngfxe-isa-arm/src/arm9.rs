@@ -361,6 +361,83 @@ pub const fn thumb_uses(op: u16, class: ThumbClass) -> Uses {
     }
 }
 
+/// [`thumb_uses`] for the 64 instructions of one Thumb index (`thumb_index`): which of the two register fields below the
+/// index are read or written, and what is read or written whatever they hold.
+#[derive(Copy, Clone)]
+struct ThumbForm {
+    /// The registers read whatever the fields hold.
+    reads: u16,
+    /// 1 where bits 5..3 name a register read, 0x100 where they name one of the upper eight, else 0.
+    rs: u16,
+    /// The same of bits 2..0.
+    rd: u16,
+    /// [`Uses::plain`]'s register: itself up to 16, [`FORM_RD`] with 0 or 8 to add to bits 2..0, or [`FORM_NOT_PLAIN`].
+    plain: u8,
+}
+
+/// In [`ThumbForm::plain`]: the register is bits 2..0's, and 8 more with bit 3 set.
+const FORM_RD: u8 = 0x20;
+/// In [`ThumbForm::plain`]: not a one-cycle data operation.
+const FORM_NOT_PLAIN: u8 = 0xFF;
+
+impl ThumbForm {
+    /// Index `i`'s form, from [`thumb_uses`] with the fields at `v` and `7 - v` for each `v`: a field is read where its
+    /// register is, whichever it is.
+    const fn of(i: u16) -> ThumbForm {
+        let class = ThumbClass::of_index(i);
+        let (mut fixed, mut rs, mut rd) = (0xFFFFu16, [true; 2], [true; 2]);
+        let mut v = 0;
+        while v < 8 {
+            let r = thumb_uses(i << 6 | v << 3 | (7 - v), class).reads;
+            fixed &= r;
+            let (s, d) = (r >> v, r >> (7 - v));
+            rs = [rs[0] && s & 1 != 0, rs[1] && s & 0x100 != 0];
+            rd = [rd[0] && d & 1 != 0, rd[1] && d & 0x100 != 0];
+            v += 1;
+        }
+        let (w0, w1) = (thumb_uses(i << 6, class).plain, thumb_uses(i << 6 | 1, class).plain);
+        ThumbForm {
+            reads: fixed,
+            rs: rs[0] as u16 | (rs[1] as u16) << 8,
+            rd: rd[0] as u16 | (rd[1] as u16) << 8,
+            plain: match (w0, w1) {
+                (Some(a), Some(b)) if a == b => a,
+                (Some(a), _) => FORM_RD | a,
+                (None, _) => FORM_NOT_PLAIN,
+            },
+        }
+    }
+}
+
+/// The forms, by index.
+static THUMB_FORMS: [ThumbForm; 0x400] = {
+    let mut t = [ThumbForm::of(0); 0x400];
+    let mut i = 1;
+    while i < 0x400 {
+        t[i] = ThumbForm::of(i as u16);
+        i += 1;
+    }
+    t
+};
+
+/// [`thumb_uses`] of `op`, from a table: for a core that asks at every load it runs.
+#[inline]
+#[must_use]
+pub fn thumb_uses_of(op: u16) -> Uses {
+    let f = &THUMB_FORMS[usize::from(op >> 6)];
+    let (rd, rs) = (op & 7, op >> 3 & 7);
+    let w = if f.plain & 0xE0 == FORM_RD {
+        (f.plain & 8) + rd as u8
+    } else {
+        f.plain
+    };
+    Uses {
+        reads: f.reads | f.rs << rs | f.rd << rd,
+        // a write of the PC is a branch
+        plain: if w == 15 || w == FORM_NOT_PLAIN { None } else { Some(w) },
+    }
+}
+
 /// A load's interlock ([`interlock`]): its register, and the cycles a use costs by the next instruction and by the
 /// one after it.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -566,6 +643,18 @@ mod tests {
             assert_eq!((multiplier(rs, true), multiplier(rs, false)), (s, u), "{rs:#X}");
         }
         assert!(signed(MulOp::Smull) && signed(MulOp::Mla) && !signed(MulOp::Umlal));
+    }
+
+    /// The table's answer is the function's, for every Thumb instruction.
+    #[test]
+    fn the_table_of_thumb_uses_says_what_the_function_does() {
+        for op in 0..=u16::MAX {
+            assert_eq!(
+                thumb_uses_of(op),
+                thumb_uses(op, ThumbClass::of_opcode(op)),
+                "{op:#06X}"
+            );
+        }
     }
 
     /// The interlocks: a word load used next, a byte load used next and second next, a load multiple's last register,
