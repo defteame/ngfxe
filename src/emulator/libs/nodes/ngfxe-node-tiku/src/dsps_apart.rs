@@ -445,7 +445,7 @@ impl Fab {
             self.apart_w.stats.bridge += 1;
             return Ok(v);
         }
-        if let Some(r) = self.apart_device(port, value, pc) {
+        if let Some(r) = self.apart_device(port, value, pc, false) {
             return r;
         }
         let latch = self.dsps[k].io_region(words::byte_of(u32::from(port))).is_none();
@@ -637,6 +637,8 @@ pub struct DspsApartStats {
     pub private_reads: u64,
     /// The same in runs again after a set-back.
     pub retry_reads: u64,
+    /// Those of both known quiet before they were made, so without a copy for their bundle's stall.
+    pub sure_reads: u64,
     /// Each DSP's writes to its own block that ran on in a lead (`mcu-lead.pair-writes`, `mcu-lead.lone-writes`), those
     /// later undone too.
     pub block_writes: [u64; 2],
@@ -761,8 +763,8 @@ impl DspsApartStats {
         }
         if s.private_reads > 0 || s.retry_reads > 0 {
             out.push(format!(
-                "dsps-apart timing reads in blocks {}, {} in runs again",
-                s.private_reads, s.retry_reads
+                "dsps-apart timing reads in blocks {}, {} in runs again; {} known quiet beforehand",
+                s.private_reads, s.retry_reads, s.sure_reads
             ));
         }
         if s.block_writes != [0; 2] {

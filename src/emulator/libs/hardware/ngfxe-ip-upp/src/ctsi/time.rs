@@ -334,6 +334,18 @@ impl Ctsi {
         self.lle.as_deref().map_or(u64::MAX, |h| h.tdma.due(&h.latch))
     }
 
+    /// The block's next acting tick where a read of a timing register at tick `now` is known quiet before it is made,
+    /// for a node whose quiet window ends at tick `end`: the timing engine runs (the block's first access starts it; never in
+    /// HLE mode), and nothing acts by `now` nor before `end`, by the due the node goes by (`acting`:
+    /// [`Ctsi::acting_due`], else [`Ctsi::tick_due`]). The read's sync then takes edges that raise nothing and move no
+    /// output, and the due stays.
+    #[must_use]
+    pub fn read_quiet_until(&self, acting: bool, now: u64, end: u64) -> Option<u64> {
+        let due = if acting { self.acting_due() } else { self.tick_due() };
+        let runs = self.lle.as_deref().is_some_and(|h| h.tdma.started());
+        (runs && due > now && due >= end).then_some(due)
+    }
+
     /// The first input edge after tick `now`, whether or not the edges by then are taken: where the sleep of a machine
     /// ends that takes a tick at every edge, for a node whose quiet window passes over them ([`Ctsi::acting_due`]).
     #[must_use]

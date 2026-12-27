@@ -3268,9 +3268,13 @@ fn private_reads_beside(timed: bool, which: &[usize]) {
     for (&i, n) in which.iter().zip(&nodes) {
         let s = n.dsps_apart_stats();
         if i < 2 {
-            assert_eq!((s.private_reads, s.retry_reads), (0, 0));
+            assert_eq!((s.private_reads, s.retry_reads, s.sure_reads), (0, 0, 0));
         } else {
             assert!(s.private_reads > 100, "timed {timed}, way {i}: {s:?}");
+            assert!(
+                s.sure_reads > 100,
+                "timed {timed}, way {i}: known quiet beforehand: {s:?}"
+            );
             assert_eq!(s.replay_differs, 0);
             if i == 4 && timed {
                 assert!(s.a_fell_back > 5, "{s:?}");

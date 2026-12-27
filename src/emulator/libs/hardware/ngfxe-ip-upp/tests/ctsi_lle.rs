@@ -663,6 +663,37 @@ fn a_block_ticked_at_its_acting_ticks_saves_as_one_ticked_at_every_edge() {
     }
 }
 
+/// A read of a timing register is known quiet beforehand from the timing engine's start on, while the block acts on
+/// nothing by the read nor before the window's end, by either due ([`Ctsi::read_quiet_until`]): made at the last such
+/// tick it leaves the outputs and the due as they were.
+#[test]
+fn a_timing_read_is_known_quiet_up_to_the_block_s_next_act() {
+    let known = |f: &Fab, now, end| [false, true].map(|acting| f.chip.ctsi.read_quiet_until(acting, now, end));
+    let mut f = Fab::new(true);
+    assert_eq!(known(&f, 0, 1), [None; 2], "the first access starts the engine");
+    f.mcu_wr(ctsi::MTPLR, 2);
+    f.mcu_wr(ctsi::MTITR, 7);
+    let _ = f.dsp_rd(ctsi::tdma::FTC);
+    let dues = [f.chip.ctsi.tick_due(), f.chip.ctsi.acting_due()];
+    assert!(dues[0] < dues[1], "an input edge comes before the timer's match");
+    assert_eq!(known(&f, dues[0] - 1, dues[0]), dues.map(Some));
+    assert_eq!(known(&f, dues[0], dues[0]), [None, Some(dues[1])], "at its due");
+    assert_eq!(
+        known(&f, dues[0] - 1, dues[0] + 1),
+        [None, Some(dues[1])],
+        "a window past its due"
+    );
+    assert_eq!(known(&f, dues[1] - 1, dues[1]), [None, Some(dues[1])]);
+    assert_eq!(known(&f, dues[1], dues[1]), [None; 2]);
+    assert_eq!(known(&f, dues[1] - 1, dues[1] + 1), [None; 2]);
+    let was = f.chip.ctsi.outputs();
+    f.now = dues[1] - 1;
+    let _ = f.dsp_rd(ctsi::tdma::FTC);
+    assert!(f.chip.ctsi.outputs() == was && f.chip.ctsi.acting_due() == dues[1]);
+    let h = Fab::new(false);
+    assert_eq!(known(&h, 0, 1), [None; 2], "no engine in HLE mode");
+}
+
 /// Settled across the MCU timer's match, the block raises it once, as the tick at its edge does, and saves the same
 /// bytes; the match's edge is the next acting tick before it.
 #[test]

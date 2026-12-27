@@ -173,6 +173,10 @@ pub fn mfi_latch(off: u32) -> bool {
 /// two-sided `CTSIDSPCCSR1/CCCR1`.
 #[must_use]
 pub fn ctsi_port(off: u32, write: bool) -> Option<Moves> {
+    // first the timing engine's, which a DSP asks the time again and again; none of them is one of the others
+    if off == ctsi::dsp::RTCSR || off == ctsi::dsp::RTCCR || (tdma::owns(off) && off != 0x0F0) {
+        return Some(Moves::Ctsi);
+    }
     let mask = (tiku::cdsp_imsr(0)..=tiku::cdsp_imsr(6) + 2).contains(&off)
         || (tiku::cdsp_imsr(7)..=tiku::cdsp_imsr(8) + 2).contains(&off)
         || (tiku::adsp_imsr(0)..=tiku::adsp_imsr(8) + 2).contains(&off);
@@ -182,8 +186,6 @@ pub fn ctsi_port(off: u32, write: bool) -> Option<Moves> {
         Some(if write { Moves::Lines } else { Moves::Nothing })
     } else if (iidr || ostcr) && !write {
         Some(Moves::Nothing)
-    } else if off == ctsi::dsp::RTCSR || off == ctsi::dsp::RTCCR || (tdma::owns(off) && off != 0x0F0) {
-        Some(Moves::Ctsi)
     } else {
         None
     }

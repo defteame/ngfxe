@@ -694,7 +694,7 @@ impl Fab {
         };
         let old_port = self.apart.port;
         self.apart_bundle();
-        match self.apart_device(port, value, pc)? {
+        match self.apart_device(port, value, pc, true)? {
             Ok(v) => {
                 match value {
                     None => ngfxe_subsys_lead3::bus::io_read_done(self, port, v),
@@ -720,8 +720,14 @@ impl Fab {
     /// A private run's access to port `port` (`value` `None` reads) at `pc`, where it is a quiet port of MFI, the coder
     /// or the SCU on the C-DSP (the module doc): the value it read or wrote where it stands; the stall where it was no
     /// quiet one, what it did put back. `None` where the port is no such one or the access may not be made here, nothing
-    /// done.
-    pub(crate) fn apart_device(&mut self, port: u16, value: Option<u16>, pc: u32) -> Option<Result<u16, BusFault>> {
+    /// done. `last` says that nothing after it can stall its bundle.
+    pub(crate) fn apart_device(
+        &mut self,
+        port: u16,
+        value: Option<u16>,
+        pc: u32,
+        last: bool,
+    ) -> Option<Result<u16, BusFault>> {
         let k = self.dsp_index();
         // a run again after the A-DSP's fallback: each access there the one played, its value taken
         if k == 0
@@ -786,6 +792,18 @@ impl Fab {
         if self.d.radio.helgo.is_none() {
             parts &= !DIE;
         }
+        // A timing register read while the CTSI acts on nothing by now nor before the window's end is quiet before it is
+        // made: its sync takes edges that raise nothing and move no output, and the due stays; not before the timing
+        // engine runs, which the first such read starts. Where nothing after it can stall its bundle either, it needs no
+        // copy for that.
+        let sure = last && !write && moves == crate::quiet::Moves::Ctsi && {
+            let (now, end) = (ngfxe_ip_upp::clock::ticks(ac.time), self.window());
+            self.d
+                .ctsi
+                .ctsi
+                .read_quiet_until(self.levers.ctsi_edges, now, end)
+                .is_some()
+        };
         // the copies: a part's first change in the run journaled, a later bundle's first kept for its stall
         let c = &mut self.apart.copies;
         let first = parts & !c.top.held();
@@ -800,14 +818,15 @@ impl Fab {
         if later != 0 {
             c.bundle.take(&self.d, later);
         }
-        if ctsi {
+        if ctsi && !sure {
             c.ctsi_keep(&self.d.ctsi, parts);
         }
         let ctsi_counts = counts_of(&self.d.ctsi);
         #[cfg(debug_assertions)]
         let was = (ctsi && parts == 0).then(|| self.d.ctsi.clone());
         // the access as the bus makes it, what it queues left undrained
-        let marks = crate::quiet::marks(moves, &self.d);
+        let judged = !sure || cfg!(debug_assertions);
+        let marks = judged.then(|| crate::quiet::marks(moves, &self.d));
         let counters = *self.cx.fx.counters();
         let touched = self.cx.fx.touched();
         let view = &mut self.dsps[k].views[IO];
@@ -837,11 +856,14 @@ impl Fab {
                 "a read at {off:#x} of the CTSI moved more than its counts"
             );
         }
-        let quiet = !self.cx.fx.is_live()
-            && self.cx.fx.counters() == &counters
-            && crate::quiet::marks(moves, &self.d) == marks
-            && crate::quiet::due(moves, &self.d, self.levers.ctsi_edges) >= self.window()
-            && self.nothing_pending();
+        let quiet = marks.is_none_or(|marks| {
+            !self.cx.fx.is_live()
+                && self.cx.fx.counters() == &counters
+                && crate::quiet::marks(moves, &self.d) == marks
+                && crate::quiet::due(moves, &self.d, self.levers.ctsi_edges) >= self.window()
+                && self.nothing_pending()
+        });
+        debug_assert!(quiet || !sure, "a read at {off:#x} of the CTSI, known quiet, was not");
         if !touched {
             let _ = self.cx.fx.take_touched();
         }
@@ -868,6 +890,7 @@ impl Fab {
             let events = self.dsps[k].events;
             self.ends.port(k, crate::run_ends::class(port, write), false, events);
             self.apart_w.stats.devices[row as usize] += 1;
+            self.apart_w.stats.sure_reads += u64::from(sure);
             return Some(Ok(v));
         }
         // no quiet one: what it queued dropped, the context's counts and diagnostics as they were; its parts, the
