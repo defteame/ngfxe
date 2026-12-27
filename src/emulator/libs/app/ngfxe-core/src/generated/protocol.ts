@@ -1350,6 +1350,11 @@ groups: Array<FileGroup>,
  */
 prebuilt: boolean,
 /**
+ * The phone's drives whole, the system's files too, each under its letter, where its listing has them
+ * ([`crate::protocol::FilesView::drives`]).
+ */
+drives?: boolean,
+/**
  * A zip where the host would write a folder.
  */
 zip?: boolean,
@@ -1389,7 +1394,11 @@ restart?: boolean,
  * The phone's own Sync program is to synchronise, over the network (a face whose `sync` is `sent_alone`): the phone
  * is only made ready for the settings. `PcSync`'s `ready` says that it is, and the page then asks for them.
  */
-air?: boolean, } | { "type": "stop_synchronise" } | { "type": "cancel_files",
+air?: boolean,
+/**
+ * The link, one of [`crate::face::Face::sync_way`]'s and [`crate::face::Face::sync_also`]'s; none: the first.
+ */
+over?: Via, } | { "type": "stop_synchronise" } | { "type": "cancel_files",
 /**
  * The phone's key, or empty.
  */
@@ -2399,6 +2408,16 @@ takes?: string,
  * what the person does on the phone first. Omitted where the build was not seen to.
  */
 sync_way?: SendWay,
+/**
+ * The further ways, each the person's to choose instead ([`crate::protocol::Command::Synchronise`]'s `over`).
+ * Omitted where there are none.
+ */
+sync_also?: Array<SendWay>,
+/**
+ * It shows nothing at the end of such a synchronisation, and takes the next one at once: no result is to be
+ * acknowledged on it.
+ */
+sync_quiet?: boolean,
 /**
  * Why its own Sync program is not used over the network ([`FaceAbilities::sync`] is then `no`), in whole sentences.
  * Omitted where it is, or where it has none.
@@ -4656,8 +4675,8 @@ memory: boolean,
 phone: number, };
 
 /**
- * How a synchronisation of the phone with the computer beside it goes, over a cable or infrared, as a page shows it. What
- * it changed is the Sync service's to say, as after one over the air.
+ * How a synchronisation of the phone with the computer beside it goes, over a cable, infrared or Bluetooth, as a page
+ * shows it. What it changed is the Sync service's to say, as after one over the air.
  */
 export type PcSync = {
 /**
@@ -4672,7 +4691,11 @@ why?: string,
  * It is the phone's own Sync program that will synchronise, over the network: the computer only makes the phone ready
  * for that. Left out where not.
  */
-air?: boolean, };
+air?: boolean,
+/**
+ * The link the person chose for it. Left out where they chose none, and it goes over the phone's first.
+ */
+over?: Via, };
 
 /**
  * Where a synchronisation with the computer beside the phone stands ([`PcSync`]).
@@ -7352,9 +7375,13 @@ deleted: number,
  */
 sent: number,
 /**
- * Changes it refused.
+ * Changes it refused, without the deletions.
  */
-refused: number, };
+refused: number,
+/**
+ * Deletions it answered with an error.
+ */
+deletions: number, };
 
 /**
  * What the Sync service keeps ([`SyncView`]).
@@ -7382,6 +7409,11 @@ unsure: Array<string>,
  * What the phone didn't take in the last synchronisation, by name: it isn't there, or not as it is here.
  */
 refused: Array<string>,
+/**
+ * What was deleted here and the phone answered with an error in the last synchronisation, by name: it may be gone
+ * there all the same.
+ */
+deletions: Array<string>,
 /**
  * The phone went off in the middle of a synchronisation and no longer knows what is new or changed on it: what is here
  * may lack some of its contacts.
