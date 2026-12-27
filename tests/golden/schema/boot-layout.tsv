@@ -42,6 +42,11 @@
 # A write to the power chip that waits for its data (2026-12-27, MACHINE_BEHAVIOUR 38, 26 and 44): the section
 # `upp.cbus` (`tiku.cbus` on the 6230), version 2, one row more at every point. All 224 lines, re-recorded with
 # NGFXE_TRIAL_RECORD.
+# The 6230's USB port, its Bluetooth module as the 7610's model, the audio DSP's serial port and the receive delay of
+# its radio chain (2026-12-27, MACHINE_BEHAVIOUR 27): the sections `tiku.w2fc`, `tiku.usbport`, `tiku.lead3.pcm.adsp`
+# and `tiku.mfi.delay` more, 112 in all, `tiku.bluecore2` in place of `tiku.bc213143a`, and other rows of
+# `tiku.latches` (version 2), `tiku.space` and `tiku.adsp.lead3.io`. Its 16 of 224 lines, re-recorded with
+# NGFXE_TRIAL_RECORD; the other 13 builds' hold.
 rh20-0408	s-25000000	sections 39 rows 6135 layout 68708f9f745f559b
 nhl4jx-v0541	s-25000000	sections 39 rows 6123 layout 135d4e3ac7d5807b
 rh20-0408	s-50000000	sections 39 rows 6130 layout 803bf14c655caf9a
@@ -250,19 +255,19 @@ rh18-v0811	s-325000000	sections 38 rows 6093 layout 129639b52a7f0fee
 rh18-v0811	s-350000000	sections 38 rows 6093 layout 129639b52a7f0fee
 rh18-v0811	s-375000000	sections 38 rows 6093 layout 129639b52a7f0fee
 rh18-v0811	s-400000000	sections 38 rows 6093 layout 129639b52a7f0fee
-rh12-v0550	s-25000000	sections 108 rows 7754 layout 346c14feab50a1f6
-rh12-v0550	s-50000000	sections 108 rows 7749 layout 7e9daabeeb079af1
-rh12-v0550	s-75000000	sections 108 rows 7749 layout 7e9daabeeb079af1
-rh12-v0550	s-100000000	sections 108 rows 7806 layout 0e949f1ee971f8bc
-rh12-v0550	s-125000000	sections 108 rows 7817 layout 71dcb2e0ffea91f8
-rh12-v0550	s-150000000	sections 108 rows 7827 layout 010f688c0f54b231
-rh12-v0550	s-175000000	sections 108 rows 7833 layout a4f7db94fd862688
-rh12-v0550	s-200000000	sections 108 rows 7841 layout 86f8678e5f15ace9
-rh12-v0550	s-225000000	sections 108 rows 7864 layout cd8a9ba176f6a4f4
-rh12-v0550	s-250000000	sections 108 rows 7852 layout af582ed0d13a82a4
-rh12-v0550	s-275000000	sections 108 rows 7854 layout cae6ae5af950a35d
-rh12-v0550	s-300000000	sections 108 rows 7883 layout 755a87b701147bee
-rh12-v0550	s-325000000	sections 108 rows 7863 layout c4e12a501767dbc9
-rh12-v0550	s-350000000	sections 108 rows 7862 layout b64bc447ac45dc85
-rh12-v0550	s-375000000	sections 108 rows 7859 layout ce2593de64cb786f
-rh12-v0550	s-400000000	sections 108 rows 7867 layout 0109f28fe011ea46
+rh12-v0550	s-25000000	sections 112 rows 8286 layout 9bee686adee1e339
+rh12-v0550	s-50000000	sections 112 rows 8281 layout e63445def8a94672
+rh12-v0550	s-75000000	sections 112 rows 8281 layout e63445def8a94672
+rh12-v0550	s-100000000	sections 112 rows 8286 layout 9bee686adee1e339
+rh12-v0550	s-125000000	sections 112 rows 8299 layout 829246681ee573be
+rh12-v0550	s-150000000	sections 112 rows 8301 layout 68d8b1f4317b6a89
+rh12-v0550	s-175000000	sections 112 rows 8309 layout 21e9d6f796b9e593
+rh12-v0550	s-200000000	sections 112 rows 8313 layout 613c87f9d164f4cd
+rh12-v0550	s-225000000	sections 112 rows 8313 layout 613c87f9d164f4cd
+rh12-v0550	s-250000000	sections 112 rows 8301 layout 68d8b1f4317b6a89
+rh12-v0550	s-275000000	sections 112 rows 8314 layout 126766d3b9db84ad
+rh12-v0550	s-300000000	sections 112 rows 8314 layout 126766d3b9db84ad
+rh12-v0550	s-325000000	sections 112 rows 8314 layout 126766d3b9db84ad
+rh12-v0550	s-350000000	sections 112 rows 8319 layout 189b2ed66db3898d
+rh12-v0550	s-375000000	sections 112 rows 8314 layout 126766d3b9db84ad
+rh12-v0550	s-400000000	sections 112 rows 8314 layout 126766d3b9db84ad
