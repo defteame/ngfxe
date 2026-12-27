@@ -5,10 +5,13 @@
 mod clocks;
 mod dma;
 mod gpio;
+mod i2c;
 mod intc;
 mod lcd;
 mod mpuio;
+mod ports;
 mod rtc;
 mod timers;
 mod uart;
 mod ulpd;
+mod uwire;
