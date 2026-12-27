@@ -71,9 +71,9 @@ describe("Home's bar with a way back", () => {
   it("keeps the way back's room, and gives nothing way where the bar holds it all", async () => {
     await modelPage();
     const back = screen.getByRole("button", { name: "Home" });
-    // the part beside the name: never narrower than the way back's own control
+    // the part beside the name: never narrower than the way back, its word whole
     const part = back.parentElement;
-    expect(part?.className).toContain("min-w-control-sm");
+    expect(part).toHaveClass("min-w-min", "grid-cols-[max-content_minmax(0,1fr)]");
     expect(part?.className).not.toContain("min-w-0");
     expect(back.className).toContain("shrink-0");
     // the tests' page lays nothing out: the bar's content no wider than its room, nothing gives way

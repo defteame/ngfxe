@@ -29,14 +29,21 @@ export function BarCrumb({
     <>
       {/* none on a phone-sized window, where what follows is the way back's arrow alone */}
       <Separator length="short" orientation="vertical" className="mx-1.5 @max-[30rem]/page:hidden" />
-      {/* what is beside the name gives way first on a narrow window (its title whole or not at all), never its way back
-          (the part keeps the arrow's width, `min-w-control-sm`) */}
+      {/* what is beside the name gives way first on a narrow window (its title whole or not at all), never its way back:
+          beside a title the part is a grid whose least width is the way back's own (`min-w-min`), its word whole
+          wherever it shows; the bar's other parts give way for it. A way back alone keeps the arrow's width at least */}
       <div
-        className={cn("flex min-w-control-sm items-center gap-1.5 overflow-hidden", kept ? "shrink-0" : "shrink")}
+        className={cn(
+          "items-center overflow-hidden",
+          title === undefined
+            ? "flex min-w-control-sm gap-1.5"
+            : "grid min-w-min grid-cols-[max-content_minmax(0,1fr)]",
+          kept ? "shrink-0" : "shrink",
+        )}
         data-bar-crumb=""
       >
         {children}
-        {title === undefined ? null : <BarTitle className={away}>{title}</BarTitle>}
+        {title === undefined ? null : <BarTitle className={cn("ml-1.5", away)}>{title}</BarTitle>}
       </div>
     </>
   );

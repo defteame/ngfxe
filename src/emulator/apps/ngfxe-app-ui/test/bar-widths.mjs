@@ -2,7 +2,7 @@
 // e2e.mjs's `bar-widths` scene: what gives way in the top bar (`../src/features/chrome/giveWay.ts`) at every width from
 // 320 to 1600 px, on the demo core: Home's bar, a model's page's with the names of the phones the app draws (put in the
 // title's place) and a running phone's. At each width the bar settles in one round, which only takes parts away, and
-// holds the same parts whether it came there wider or narrower; nothing runs past its end.
+// holds the same parts whether it came there wider or narrower; nothing runs past its end, and the way back is whole.
 //
 // `walk`: the page itself made each width in turn and told so, all in one go, each width with another name at each
 // pixel ratio: 1, 1.1, 1.25, 1.5 and 1.75 under the mouse, else 1 and 1.25; in a window under 1024 px and in a wide
@@ -77,6 +77,12 @@ const BAR = `
       e.scrollWidth - e.clientWidth,
     );
   const level = (e) => Number(e.dataset.giveWay);
+  // how far the way back's word is cut by the part that holds it, px
+  const cut = (e) => {
+    const back = e.querySelector("[data-bar-crumb] [data-way-home]");
+    if (back === null) return 0;
+    return back.getBoundingClientRect().right - back.closest("[data-bar-crumb]").getBoundingClientRect().right;
+  };
 `;
 
 /** The page made every width from `from` to `to` and, every third, back, the bar read at once after each: what is
@@ -87,7 +93,7 @@ const walk = (from, to, parts, names, shift) => `(() => {
   const root = document.getElementById("root");
   const names = ${JSON.stringify(names)};
   const title = document.querySelector("[data-bar-title] > :last-child");
-  const wrong = { empty: [], unsteady: [], differs: [], over: [] };
+  const wrong = { empty: [], unsteady: [], differs: [], over: [], cut: [] };
   const levels = new Map();
   const seen = new MutationObserver(() => {});
   seen.observe(bar(), { attributes: true, attributeFilter: ["data-give-way"] });
@@ -111,6 +117,7 @@ const walk = (from, to, parts, names, shift) => `(() => {
     if ((levels.get(w) ?? level(e)) !== level(e)) wrong.differs.push(w);
     levels.set(w, level(e));
     if (past(e) > 0.25) wrong.over.push(w);
+    if (cut(e) > 0.25) wrong.cut.push(w);
   }
   seen.disconnect();
   root.style.width = "";
