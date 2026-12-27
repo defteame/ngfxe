@@ -7,7 +7,8 @@
 //! nothing is pressed for it. Then, each held to what the phone answers:
 //!
 //! - *its Gallery over OBEX* (`ngfxe_pc::files`): its six folders; a music file is written, listed with its length, read
-//!   back equal, left alone under its taken name, and deleted;
+//!   back equal, left alone under its taken name, and deleted; files whose last message fills a USB packet, or nearly does,
+//!   go there and back in one session;
 //! - *Nokia's own function* (`Job::OnUsb`): the jobs of the FBUS cable, unchanged: the install flow puts the same music
 //!   file into the Gallery and a Java app, made here, among the phone's apps;
 //! - *the cable pulled out* in the middle of a file: the job ends with an error, and with the cable in again the next one
@@ -46,6 +47,8 @@ const SECOND: u64 = 26_000_000;
 const LONGEST: Duration = Duration::from_secs(120);
 /// How long a job looks for the phone on its cable.
 const LOOK: Duration = Duration::from_secs(30);
+/// Lengths of messages around a full USB packet of 64 bytes: one that fills its last packet needs an empty one behind it.
+const EDGES: [usize; 7] = [63, 64, 65, 127, 128, 129, 384];
 /// A folder of the Gallery.
 const MUSIC: &str = "Music files";
 
@@ -159,7 +162,7 @@ impl Walk {
 
     /// `step` as a job of its own; the phone's answer.
     fn step(&mut self, step: FileStep) -> Result<FileAnswer, Failed> {
-        match self.l.job(files_job(step), LONGEST).1 {
+        match self.l.job(files_job(vec![step]), LONGEST).1 {
             Ok(Outcome::Files(mut a)) if a.len() == 1 => Ok(a.remove(0)),
             other => Err(fail(format!("the job ended with {other:?}"))),
         }
@@ -201,11 +204,11 @@ impl Walk {
     }
 }
 
-fn files_job(step: FileStep) -> Job {
+fn files_job(steps: Vec<FileStep>) -> Job {
     Job::Files {
         on: Transport::Usb,
         service: Service::PcSuite,
-        steps: vec![step],
+        steps,
         obex_max: 0x2000,
         timeout: LOOK,
     }
@@ -254,6 +257,44 @@ fn gallery(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
     )
 }
 
+/// Files whose last message has the lengths of [`EDGES`], each written, read back and deleted. A PUT's last message and
+/// the phone's answer to a GET have six bytes before the file's.
+fn edges(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
+    let files = EDGES.map(|n| (format!("{MUSIC}/edge{n}.mp3"), &MP3[..n - 6]));
+    let steps = files.iter().flat_map(|(path, data)| {
+        [
+            FileStep::Write {
+                path: path.clone(),
+                data: data.to_vec(),
+                make: false,
+                replace: true,
+                modified: None,
+            },
+            FileStep::Read {
+                path: path.clone(),
+                limit: 1 << 20,
+            },
+            FileStep::Delete { path: path.clone() },
+        ]
+    });
+    let job = files_job(steps.collect());
+    let done = match w.l.job(job, 2 * LONGEST).1 {
+        Ok(Outcome::Files(a)) => a,
+        other => {
+            return Err(fail(format!(
+                "files at the edge of a packet: the job ended with {other:?}"
+            )));
+        }
+    };
+    let whole = files
+        .iter()
+        .flat_map(|(_, data)| [FileAnswer::Done, FileAnswer::Bytes(data.to_vec()), FileAnswer::Done]);
+    c.ok(
+        "files whose last message fills a packet, or nearly does, go there and back",
+        done.into_iter().eq(whole),
+    )
+}
+
 fn services(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
     let (_, r) = w.l.job(on_usb(Job::Present), LONGEST);
     c.ok(
@@ -290,7 +331,7 @@ fn pulled_out(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
     for (what, job, after) in [
         (
             "a file whose cable was pulled out",
-            files_job(write("half.mp3")),
+            files_job(vec![write("half.mp3")]),
             SECOND / 2,
         ),
         (
@@ -343,6 +384,7 @@ fn whole(c: &mut Checks, die: &Path) -> Result<(Vec<u8>, Logged), Failed> {
     w.on(2 * SECOND);
     w.shot("cable");
     gallery(c, &mut w)?;
+    edges(c, &mut w)?;
     services(c, &mut w)?;
     pulled_out(c, &mut w)?;
     beside_fbus(&mut w);
