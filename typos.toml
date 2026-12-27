@@ -88,6 +88,10 @@ ADN = "ADN"
 Ned = "Ned"
 # the first greeting command of SMTP (RFC 5321)
 HELO = "HELO"
+# the OMAP1510's register names: a UART's transmit holding register, an inhibit bit
+THR = "THR"
+thr = "thr"
+INH = "INH"
 
 [default.extend-identifiers]
 # 44.060 s12.24 / 44.018 SI 13 rest octets: the field's own name

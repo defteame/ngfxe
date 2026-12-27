@@ -3,9 +3,12 @@
 //! The first OMAP line's blocks \[C:doc: TI's OMAP5910 reference guides, SPRU671 to SPRU689 and SPRU890, and its data
 //! manual, SPRS197\].
 
+pub mod clocks;
 pub mod down;
 pub mod intc;
+pub mod latches;
 pub mod rtc;
 pub mod timer;
 pub mod timer32k;
+pub mod ulpd;
 pub mod watchdog;
