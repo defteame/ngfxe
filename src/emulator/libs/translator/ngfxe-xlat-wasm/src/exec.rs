@@ -393,6 +393,8 @@ pub struct Stats {
     pub here: u64,
     /// The modules that took.
     pub here_modules: u64,
+    /// Blocks of [`Stats::here`] lowered for it again, their code not kept.
+    pub here_again: u64,
     /// The hot blocks' placements ([`WasmOptions::regroup_after`]).
     pub regroups: u64,
     /// The blocks they placed.
@@ -1108,14 +1110,32 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         let mut others: Vec<_> = away.filter_map(|p| ran(p.0)).collect();
         others.retain(|o| o.0 >= self.opts.here_after / 8);
         others.sort_unstable_by_key(|o| (core::cmp::Reverse(o.0), o.1));
-        let (mut slots, mut codes, mut chains) = (Vec::new(), Vec::new(), Vec::new());
+        // each block's code as lowered for its batch, or lowered again where that is not kept
+        let (mut slots, mut again) = (Vec::new(), Vec::new());
         for (_, s, f) in core::iter::once(first).chain(others).take(HERE_MOST) {
-            let Some(f) = f.read::<G>() else { continue };
+            let kept = self.kept.get(s as usize).is_some_and(Option::is_some);
+            again.push(if kept {
+                None
+            } else {
+                let Some(f) = f.read::<G>() else { continue };
+                Some((frag::<G>(&f, self.opts.lowering), f.chains.clone()))
+            });
             slots.push(s);
-            codes.push(frag::<G>(&f, self.opts.lowering));
-            chains.push(f.chains.clone());
         }
-        let (bytes, places, n) = self.module_of(&slots, &codes.iter().collect::<Vec<_>>(), &chains);
+        self.stats.here_again += again.iter().flatten().count() as u64;
+        let (kept, sites) = (core::mem::take(&mut self.kept), core::mem::take(&mut self.sites));
+        let (codes, chains): (Vec<&Frag>, Vec<Vec<u16>>) = slots
+            .iter()
+            .zip(&again)
+            .filter_map(|(&s, a)| match a {
+                Some((f, ch)) => Some((f, ch.clone())),
+                None => Some((kept[s as usize].as_ref()?, sites[s as usize].clone())),
+            })
+            .unzip();
+        let (bytes, places, n) = self.module_of(&slots, &codes, &chains);
+        drop(codes);
+        self.kept = kept;
+        self.sites = sites;
         let t1 = self.host.now();
         let r = self.host.instantiate(&bytes, n);
         self.stats.lower_s += t1 - t0;
@@ -1490,7 +1510,7 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
             "xlat      wasm: {} block(s) lowered into {} module(s) of {} function(s) ({} bytes, the largest {} \
              block(s)), {} failed, {} over JavaScriptCore's optimising limit; {:.3} s lowering, {:.3} s in the \
              engine's compile; {} entries while waiting ({} still waiting; {} safe stand-in(s) made at a first entry, \
-             {} step(s) in them; {} block(s) compiled here meanwhile in {} module(s)); links set {} time(s) in a function's code, {} across functions; {} link(s) followed by the run, {} block(s) \
+             {} step(s) in them; {} block(s) compiled here meanwhile in {} module(s), {} of them lowered again); links set {} time(s) in a function's code, {} across functions; {} link(s) followed by the run, {} block(s) \
              it went on to from the entry records",
             s.blocks,
             s.modules,
@@ -1507,6 +1527,7 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
             s.stood_in,
             s.here,
             s.here_modules,
+            s.here_again,
             s.in_function,
             s.across,
             s.run_hops,
@@ -1981,7 +2002,7 @@ mod tests {
             (1, &[1][..]),
             "the batch is away"
         );
-        assert_eq!((x.stats.here, x.stats.here_modules), (2, 1));
+        assert_eq!((x.stats.here, x.stats.here_modules, x.stats.here_again), (2, 1, 2));
         assert_eq!(x.stats.stood_in, LONG + ENTRY_STEPS - 1);
         cells_hold(&x);
         runs(&mut x, codes[2], LONG - 1);
@@ -2062,6 +2083,7 @@ mod tests {
                 runs(&mut x, *c, LONG);
                 assert!(x.ready(c));
             }
+            assert_eq!((x.stats.here, x.stats.here_again), (2, 0), "from their code as kept");
             x.heat[..2].fill(100);
             x.counted = 1;
             x.regroup();
