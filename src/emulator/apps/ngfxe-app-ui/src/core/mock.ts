@@ -2808,6 +2808,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
             file: from.snapshot,
             later: false,
             without_card: opts.card !== undefined && opts.card !== "none",
+            with_sim: options.sim !== "none",
             lines: [words],
           },
         });
@@ -3197,6 +3198,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
                       file,
                       later: false,
                       without_card: opts.card !== undefined && opts.card !== "none",
+                      with_sim: true,
                       lines: ["The snapshot is of another machine behaviour"],
                     },
             });

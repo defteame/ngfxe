@@ -1754,8 +1754,13 @@ fn another_versions_snapshot_gives_a_new_phone_its_memory() {
     });
     let old = &e["state"]["old_snapshot"];
     assert_eq!(
-        (&old["key"], &old["file"], &old["later"], &old["without_card"]),
-        (&json!(key), &json!(snap), &json!(false), &json!(false)),
+        (&old["key"], &old["file"], &old["later"]),
+        (&json!(key), &json!(snap), &json!(false)),
+        "{e}"
+    );
+    assert_eq!(
+        (&old["without_card"], &old["with_sim"]),
+        (&json!(false), &json!(true)),
         "{e}"
     );
     let lines = old["lines"].as_array().unwrap();
@@ -1778,6 +1783,8 @@ fn another_versions_snapshot_gives_a_new_phone_its_memory() {
         "{c}"
     );
     assert!(nor(&copy) == that_day, "the memory in the snapshot");
+    let sim = |key: &str| std::fs::read(folder(key).join("media").join("upp.sim")).unwrap();
+    assert!(sim(&copy) == sim(&key), "the first one's SIM card as it is now");
     let asked: Vec<&Value> = lib["kept_behaviours"]
         .as_array()
         .unwrap()
@@ -1849,12 +1856,19 @@ fn a_snapshot_of_the_other_dsp_names_it_and_gives_a_new_phone_its_memory() {
         std::fs::read(folder.join("media").join("upp.nor")).unwrap()
     };
     let that_day = nor(&key);
+    // a phone kept by a version that had no file for the SIM card
+    let sim = |key: &str| {
+        let folder = d.join("data").join("phones").join(key.trim_start_matches("phone:"));
+        folder.join("media").join("upp.sim")
+    };
+    std::fs::remove_file(sim(&key)).unwrap();
     p.send(json!({ "type": "open", "key": key, "options": options, "from": { "snapshot": snap }, "dsp": "lle" }));
     let e = p.until("the state of a start that is not one", T, |e| {
         e["type"] == "state" && e["state"].is_object()
     });
     let old = &e["state"]["old_snapshot"];
     assert_eq!((&old["file"], &old["lle"]), (&json!(snap), &json!(false)), "{e}");
+    assert_eq!(old["with_sim"], false, "no SIM card comes along: {e}");
     let why = old["lines"].as_array().unwrap().last().unwrap().as_str().unwrap();
     assert!(
         why.contains("was taken with --dsp hle; this session runs --dsp lle"),
@@ -1863,6 +1877,7 @@ fn a_snapshot_of_the_other_dsp_names_it_and_gives_a_new_phone_its_memory() {
     p.send(json!({ "type": "copy_phone", "key": key, "name": "", "snapshot": old["file"] }));
     let (copy, _) = made(&mut p);
     assert!(nor(&copy) == that_day, "the memory in the snapshot");
+    assert!(!sim(&copy).exists(), "a new SIM card at its first start");
 
     power_on(&mut p, &key, &options, json!("kept"), "lle");
     p.send(json!({ "type": "phone", "cmd": "load_snapshot", "path": snap }));

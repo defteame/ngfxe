@@ -1525,7 +1525,7 @@ describe("an older version's snapshot loaded into the running phone", () => {
     };
     const dialog = await load();
     expect(within(dialog).getByRole("alert")).toHaveTextContent(
-      "It was made with an older version of ngfxe. You can make a new phone from it: its memory is as it was that day.",
+      "It was made with an older version of ngfxe. You can make a new phone from it: its memory is as it was that day. The SIM card is as it is now.",
     );
     expect(dialog).toHaveTextContent("This phone runs on as it is.");
     expect(dialog).not.toHaveTextContent("behaviour");
@@ -1546,13 +1546,21 @@ describe("an older version's snapshot loaded into the running phone", () => {
   it("names the DSP of one from the phone's other DSP, and the way back to it where the phone has that DSP", async () => {
     const h = await runningPhone("phone:everyday", { mock: { tickMs: 20 } });
     const image = h.store.getState().library?.phones.find((p) => p.key === "phone:everyday")?.image;
-    const old = { key: "phone:everyday", file: "a.snap", later: false, lle: false, without_card: false, lines: [] };
+    const old = {
+      key: "phone:everyday",
+      file: "a.snap",
+      later: false,
+      lle: false,
+      without_card: false,
+      with_sim: true,
+      lines: [],
+    };
     act(() => {
       h.store.setState({ oldSnapshot: old });
     });
     const dialog = await screen.findByRole("dialog", { name: "This snapshot can't be loaded" });
     expect(within(dialog).getByRole("alert")).toHaveTextContent(
-      "It was made with the HLE DSP, and this phone has the LLE DSP now. To load it, set DSP to HLE in the phone's configuration, then start the phone from this snapshot. Or make a new phone from it: its memory is as it was that day.",
+      "It was made with the HLE DSP, and this phone has the LLE DSP now. To load it, set DSP to HLE in the phone's configuration, then start the phone from this snapshot. Or make a new phone from it: its memory is as it was that day. The SIM card is as it is now.",
     );
     act(() => {
       const library = h.store.getState().library;
@@ -1561,7 +1569,7 @@ describe("an older version's snapshot loaded into the running phone", () => {
       h.store.setState({ library: { ...library, images } });
     });
     expect(within(dialog).getByRole("alert")).toHaveTextContent(
-      "It was made with the HLE DSP, and this phone has the LLE DSP now. You can make a new phone from it: its memory is as it was that day.",
+      "It was made with the HLE DSP, and this phone has the LLE DSP now. You can make a new phone from it: its memory is as it was that day. The SIM card is as it is now.",
     );
   });
 });

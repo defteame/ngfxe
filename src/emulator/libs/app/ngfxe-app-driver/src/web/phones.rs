@@ -334,7 +334,11 @@ pub(super) async fn memory_of(
 ) -> Result<crate::snapshot_memory::Memory, String> {
     let row = Box::pin(library::row(w, store, key)).await;
     let image = row.map_or_else(|| from.die(), |(img, _)| img.path.display().to_string());
-    within(STAGE_MS, Box::pin(library::memory_in(store, from, file, &image)))
+    let base = w.borrow().recent.defaults.clone();
+    let sim = ngfxe_app_shell::web::library::phone_options(store, from, &base)
+        .await
+        .sim;
+    within(STAGE_MS, Box::pin(library::memory_in(store, from, (file, &image), sim)))
         .await
         .unwrap_or_else(|| Err(not_answered("reading the snapshot")))
 }

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use ngfxe_app_model::command::{NotDeleted, Notice, PhoneCmd};
 use ngfxe_app_model::folder::{self, PhoneRecord};
-use ngfxe_app_model::options::PhoneOptions;
+use ngfxe_app_model::options::{PhoneOptions, SimChoice};
 use ngfxe_app_model::recent::path_same;
 use ngfxe_app_model::store::layout::ORIGIN_FILE;
 use ngfxe_app_proto::library::{ImageSource, SnapshotInfo};
@@ -476,7 +476,7 @@ impl Core {
     fn memory_of(&self, dir: &PhoneDir, file: &str) -> Result<crate::snapshot_memory::Memory, String> {
         let row = self.phone_row(&cards::phone_key(&dir.slug()));
         let image = row.map_or_else(|| dir.die(), |(img, _)| img.path);
-        memory_in(dir, Path::new(file), &image)
+        memory_in(dir, Path::new(file), &image, dir.options(&self.recent.defaults).sim)
     }
 
     /// The snapshot `file` did not load into the running phone: why, with the memory in another version's snapshot of it
@@ -617,16 +617,23 @@ fn snapshot_start(dir: &PhoneDir, snap: &Path, image: &Path) -> Option<(PathBuf,
 }
 
 /// The memory in the snapshot `snap` of the phone folder `dir`, whose flash image is `image`: read over the start die it
-/// names, with the memory card kept beside that die (`crate::snapshot_memory`).
+/// names, with the memory card kept beside that die (`crate::snapshot_memory`). `sim`: what the phone's options have in
+/// its SIM card holder.
 ///
 /// # Errors
 /// In words: the snapshot or its start die does not read.
-pub(super) fn memory_in(dir: &PhoneDir, snap: &Path, image: &Path) -> Result<crate::snapshot_memory::Memory, String> {
-    use ngfxe_emu_session::open::media::{MMC, beside};
+pub(super) fn memory_in(
+    dir: &PhoneDir,
+    snap: &Path,
+    image: &Path,
+    sim: SimChoice,
+) -> Result<crate::snapshot_memory::Memory, String> {
+    use ngfxe_emu_session::open::media::{MMC, SIM, beside};
     let file = std::fs::read(snap).map_err(|e| format!("{}: {e}", snap.display()))?;
     let (start, laid) = snapshot_start(dir, snap, image).ok_or_else(|| startdie::NO_START_DIE.to_owned())?;
     let card = launch::read_from(Path::new(&beside(&start.display().to_string(), MMC))).ok();
-    crate::snapshot_memory::memory(&file, &laid, card.as_deref(), dir.card().is_file())
+    let with_sim = sim != SimChoice::None && Path::new(&beside(&dir.die().to_string_lossy(), SIM)).is_file();
+    crate::snapshot_memory::memory(&file, &laid, card.as_deref(), dir.card().is_file(), with_sim)
 }
 
 /// The start the snapshot `snap` was taken on (`ngfxe_app_shell::startdie::Start`): the die its head names

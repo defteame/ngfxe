@@ -1804,12 +1804,13 @@ fn events_write_the_json_a_page_reads() {
             later: false,
             lle: None,
             without_card: true,
+            with_sim: false,
             lines: vec!["why".into()],
         }),
     };
     assert_eq!(
         e.to_json().unwrap(),
-        r#"{"type":"state","state":{"old_snapshot":{"key":"phone:a","file":"a.snap","later":false,"without_card":true,"lines":["why"]}}}"#
+        r#"{"type":"state","state":{"old_snapshot":{"key":"phone:a","file":"a.snap","later":false,"without_card":true,"with_sim":false,"lines":["why"]}}}"#
     );
     let n = Event::Notice(Notice::info("x"));
     assert_eq!(n.to_json().unwrap(), r#"{"type":"notice","text":"x","error":false}"#);

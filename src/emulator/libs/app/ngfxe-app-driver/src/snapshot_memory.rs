@@ -17,19 +17,31 @@ pub(crate) struct Memory {
     pub(crate) files: Vec<(String, Vec<u8>)>,
     /// There was a memory card in the phone then, or there is one now, and none is among the files.
     pub(crate) without_card: bool,
+    /// The phone has a SIM card, which a phone made from this gets as it is now (`cards::taken_beside_a_snapshot`).
+    pub(crate) with_sim: bool,
 }
 
 /// The memory in the snapshot `snap`, taken on the die `laid` with the memory card `card` beside it, as its file;
-/// `has_card`: the phone has one in now.
+/// `has_card`: the phone has one in now, `with_sim`: and a SIM card of its own.
 ///
 /// # Errors
 /// In words: no snapshot this build reads, or not taken on `laid`.
-pub(crate) fn memory(snap: &[u8], laid: &[u8], card: Option<&[u8]>, has_card: bool) -> Result<Memory, String> {
+pub(crate) fn memory(
+    snap: &[u8],
+    laid: &[u8],
+    card: Option<&[u8]>,
+    has_card: bool,
+    with_sim: bool,
+) -> Result<Memory, String> {
     let mut files = crate::image_export::of_media(NOR_FILE, snapshot::media(snap, laid)?);
     let its = snapshot::memory_card(snap, card);
     let without_card = its.is_none() && (has_card || snapshot::card_of(snap).is_some());
     files.extend(its.map(|c| (CARD_FILE.to_owned(), c)));
-    Ok(Memory { files, without_card })
+    Ok(Memory {
+        files,
+        without_card,
+        with_sim,
+    })
 }
 
 /// The state of a phone that did not open: from the snapshot `file` of the phone `key`, where another version of ngfxe or
@@ -68,6 +80,7 @@ fn old(by: TakenBy, lines: Vec<String>, key: &str, file: &str, memory: &Memory) 
             TakenBy::Earlier | TakenBy::Later => None,
         },
         without_card: memory.without_card,
+        with_sim: memory.with_sim,
         lines,
     }
 }
@@ -86,6 +99,7 @@ mod tests {
             Some(Memory {
                 files: Vec::new(),
                 without_card,
+                with_sim: !without_card,
             })
         };
         let refusal = PhoneState::Refused(vec!["why".to_owned()]);
@@ -103,8 +117,8 @@ mod tests {
             };
             assert_eq!((s.key.as_str(), s.file.as_str()), ("phone:a", "a.snap"));
             assert_eq!(
-                (s.later, s.lle, s.without_card, s.lines),
-                (later, lle, without_card, vec!["why".to_owned()])
+                (s.later, s.lle, s.without_card, s.with_sim, s.lines),
+                (later, lle, without_card, !without_card, vec!["why".to_owned()])
             );
         }
         assert!(memory_of_nothing().is_err());
@@ -120,12 +134,16 @@ mod tests {
             Some(Memory {
                 files: Vec::new(),
                 without_card: true,
+                with_sim: true,
             })
         };
         let n = not_loaded(e(Some(TakenBy::Earlier)), "phone:a", "a.snap", memory());
         let old = *n.old_snapshot.clone().unwrap();
         assert_eq!((old.key.as_str(), old.file.as_str()), ("phone:a", "a.snap"));
-        assert_eq!((old.later, old.without_card, old.lines.len()), (false, true, 2));
+        assert_eq!(
+            (old.later, old.without_card, old.with_sim, old.lines.len()),
+            (false, true, true, 2)
+        );
         assert_eq!(n, Notice::old_snapshot(false, Some(old)));
         assert_eq!(
             not_loaded(e(Some(TakenBy::Later)), "phone:a", "a.snap", None),
@@ -142,6 +160,6 @@ mod tests {
     }
 
     fn memory_of_nothing() -> Result<Memory, String> {
-        memory(b"no snapshot", &[], None, false)
+        memory(b"no snapshot", &[], None, false, false)
     }
 }

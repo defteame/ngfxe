@@ -1068,7 +1068,9 @@ pub(in crate::web) async fn power_on(
             // another version's snapshot: the memory in it is offered as a phone of its own
             let file = snap.filter(|_| e.taken_by.is_some()).unwrap_or_default();
             let memory = match e.taken_by {
-                Some(_) => Box::pin(super::memory_in(&store, &dir, &file, &img_path)).await.ok(),
+                Some(_) => Box::pin(super::memory_in(&store, &dir, (&file, &img_path), o.sim))
+                    .await
+                    .ok(),
                 None => None,
             };
             let key = phone_key(dir.slug());

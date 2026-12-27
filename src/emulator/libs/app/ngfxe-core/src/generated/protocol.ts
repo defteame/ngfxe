@@ -4505,6 +4505,10 @@ lle?: boolean | null,
  */
 without_card: boolean,
 /**
+ * A phone made from it gets this phone's SIM card, as the card is now: the snapshot's is not a file.
+ */
+with_sim: boolean,
+/**
  * The lines the session printed, then its refusal, for a log and a report.
  */
 lines: Array<string>, };

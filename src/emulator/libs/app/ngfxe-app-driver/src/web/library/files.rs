@@ -8,6 +8,7 @@ use std::path::Path;
 
 use ngfxe_app_model::command::{NotDeleted, Notice, PhoneCmd};
 use ngfxe_app_model::folder::RECORD_FILE;
+use ngfxe_app_model::options::SimChoice;
 use ngfxe_app_proto::protocol::{Event, ImportReport, LeftOut};
 use wasm_bindgen::JsValue;
 
@@ -30,7 +31,7 @@ use ngfxe_app_model::travel;
 use ngfxe_app_proto::protocol::ImportFor;
 use ngfxe_app_shell::cards::{RowKey, phone_key};
 use ngfxe_app_shell::intake;
-use ngfxe_app_shell::journal::{Committed, MediaRead, With, part_let_go};
+use ngfxe_app_shell::journal::{Committed, FolderReads as _, MediaRead, With, part_let_go};
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::startdie::NO_START_DIE;
 use ngfxe_app_shell::storage::Storage as _;
@@ -1052,15 +1053,16 @@ async fn image_in(w: &Shared, store: &Store, key: &str, file: &str) -> Result<Ve
 }
 
 /// The memory in the snapshot `file` of the phone folder `dir`, whose flash image is `image`: read over the start die it
-/// names, with the memory card kept beside that die (`crate::snapshot_memory`).
+/// names, with the memory card kept beside that die (`crate::snapshot_memory`). `sim`: what the phone's options have in
+/// its SIM card holder.
 ///
 /// # Errors
 /// In words: the snapshot or its start die does not read.
 pub(in crate::web) async fn memory_in(
     store: &Store,
     dir: &PhoneDir,
-    file: &str,
-    image: &str,
+    (file, image): (&str, &str),
+    sim: SimChoice,
 ) -> Result<crate::snapshot_memory::Memory, String> {
     use ngfxe_emu_session::open::media::{MMC, beside};
     let snap = store.read(file).await?.ok_or_else(|| format!("{file} is gone"))?;
@@ -1069,7 +1071,23 @@ pub(in crate::web) async fn memory_in(
         .ok_or_else(|| NO_START_DIE.to_owned())?;
     let card = read_kept(store, &beside(&start, MMC)).await.ok().flatten();
     let has_card = store.exists(&super::media::own_card(dir)).await;
-    crate::snapshot_memory::memory(&snap, &laid, card.as_deref(), has_card)
+    let with_sim = sim != SimChoice::None && has_sim(store, dir).await;
+    crate::snapshot_memory::memory(&snap, &laid, card.as_deref(), has_card, with_sim)
+}
+
+/// Whether the phone in `dir` has a SIM card of its own kept: its file, or the journal's, which has it first
+/// ([`kept_with`]).
+async fn has_sim(store: &Store, dir: &PhoneDir) -> bool {
+    let card = ngfxe_emu_session::open::media::beside(&dir.die(), ngfxe_emu_session::open::media::SIM);
+    if store.exists(&card).await {
+        return true;
+    }
+    let journal = within(FILE_MS, Kept { store, dir }.journal()).await;
+    let Some(Ok(journal)) = journal else { return false };
+    journal
+        .iter()
+        .filter_map(|b| ngfxe_app_shell::journal::parse(b))
+        .any(|r| r.with.iter().any(|(rel, _)| format!("{}/{rel}", dir.path) == card))
 }
 
 /// A stored file's SHA-256 and size (the running phone's kept die read through its open handle: `store`'s owners).

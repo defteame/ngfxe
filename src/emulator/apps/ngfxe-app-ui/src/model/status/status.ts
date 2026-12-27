@@ -307,7 +307,7 @@ export function oldSnapshot(state: PhoneState): OldSnapshot | undefined {
 
 /** Why such a snapshot isn't gone on from, and what it still gives; `back`: the phone can be set to the DSP it was made
  *  with, which is the other way on. */
-export function oldSnapshotWords({ later, lle, without_card }: OldSnapshot, back: boolean): string {
+export function oldSnapshotWords({ later, lle, without_card, with_sim }: OldSnapshot, back: boolean): string {
   const [its, now] = lle === true ? ["LLE", "HLE"] : ["HLE", "LLE"];
   const other = lle != null;
   return [
@@ -317,6 +317,7 @@ export function oldSnapshotWords({ later, lle, without_card }: OldSnapshot, back
     other && back
       ? `To load it, set DSP to ${its} in the phone's configuration, then start the phone from this snapshot. Or make a new phone from it: its memory is as it was that day.`
       : "You can make a new phone from it: its memory is as it was that day.",
+    ...(with_sim ? ["The SIM card is as it is now."] : []),
     ...(without_card ? ["The memory card isn't in the snapshot, so the new phone has none."] : []),
   ].join(" ");
 }

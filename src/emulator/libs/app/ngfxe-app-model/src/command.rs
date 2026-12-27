@@ -262,6 +262,8 @@ pub struct OldSnapshot {
     pub lle: Option<bool>,
     /// A phone made from it has no memory card, though this one has or had one: the card is not in the snapshot.
     pub without_card: bool,
+    /// A phone made from it gets this phone's SIM card, as the card is now: the snapshot's is not a file.
+    pub with_sim: bool,
     /// The lines the session printed, then its refusal, for a log and a report.
     pub lines: Vec<String>,
 }
@@ -430,6 +432,7 @@ mod tests {
             later: false,
             lle: None,
             without_card: true,
+            with_sim: true,
             lines: vec!["why".to_owned()],
         };
         let n = Notice::old_snapshot(false, Some(old.clone()));
@@ -437,7 +440,8 @@ mod tests {
             serde_json::to_string(&n).unwrap(),
             concat!(
                 r#"{"text":"This snapshot can't be loaded: it was made with an older version of ngfxe","error":true,"#,
-                r#""old_snapshot":{"key":"phone:a","file":"a.snap","later":false,"without_card":true,"lines":["why"]}}"#
+                r#""old_snapshot":{"key":"phone:a","file":"a.snap","later":false,"without_card":true,"#,
+                r#""with_sim":true,"lines":["why"]}}"#
             )
         );
         assert_eq!(n.old_snapshot.as_deref(), Some(&old));
@@ -459,7 +463,7 @@ mod tests {
             concat!(
                 r#"{"text":"This snapshot can't be loaded: it was made with the HLE DSP, and this phone has the LLE DSP now","#,
                 r#""error":true,"old_snapshot":{"key":"phone:a","file":"a.snap","later":false,"lle":false,"#,
-                r#""without_card":true,"lines":["why"]}}"#
+                r#""without_card":true,"with_sim":true,"lines":["why"]}}"#
             )
         );
     }

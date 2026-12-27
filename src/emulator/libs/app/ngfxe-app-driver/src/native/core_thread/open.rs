@@ -448,7 +448,7 @@ impl Core {
                 card_back(&dir, &card);
                 // another version's snapshot: the memory in it is offered as a phone of its own
                 let file = snap.as_deref().filter(|_| e.taken_by.is_some());
-                let memory = file.and_then(|s| phones::memory_in(&dir, s, &img.path).ok());
+                let memory = file.and_then(|s| phones::memory_in(&dir, s, &img.path, o.sim).ok());
                 let file = file.map(slash).unwrap_or_default();
                 let key = cards::phone_key(&dir.slug());
                 self.not_opened(crate::snapshot_memory::refused(e, &key, &file, memory));

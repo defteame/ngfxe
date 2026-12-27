@@ -376,7 +376,14 @@ if (which === "whole") {
   const said = await refusal(one, oneSnap);
   off();
   same("old_snapshot", states.at(-1), {
-    old_snapshot: { key: one.key, file: oneSnap, later: false, without_card: false, lines: said.split("\n") },
+    old_snapshot: {
+      key: one.key,
+      file: oneSnap,
+      later: false,
+      without_card: false,
+      with_sim: true,
+      lines: said.split("\n"),
+    },
   });
   same("nothing_of_it_changed", its(one), before);
   check("no_such_snapshot", (await failure(core.copyPhone(one.key, "", "phones/none.snap"))) !== "");
