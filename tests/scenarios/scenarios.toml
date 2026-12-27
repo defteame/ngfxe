@@ -1733,7 +1733,7 @@ row         = "internet"
 # The internet row's page, on every build the trials run on, under each DSP it offers. mix.test's deck from the canned
 # internet (--internet-from internet/), typed after "http://": the WML deck passed (WAP 2.0, through the proxy) or
 # compiled (WAP 1.x), the WBMP passed and the 160-pixel GIF scaled to 120. The row sets each cell's step budget (its
-# measured end and 2 guest seconds) and the wall-clock cap; this budget is for a recording.
+# measured end and 2 guest seconds) and the packet data the apps give the phone; this budget is for a recording.
 args = ["--net", "gprs=1,internet=host,content=adapted", "--internet-from", "{defs}/internet", "--net", "time=off"]
 steps = 8_000_000_000
 log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/? -> 200 OK \(the internet: (passed|compiled), [0-9]+ octets\)$',

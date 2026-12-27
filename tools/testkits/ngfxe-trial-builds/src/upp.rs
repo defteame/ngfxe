@@ -738,8 +738,9 @@ pub struct SideKeys {
 // --- the internet row ---------------------------------------------------------------------------------------------
 
 /// Where the internet row's cells end on one DSP (`internet_row`): the step each scenario's run passes at on the
-/// build's die (its `SCN result PASS step=`), measured by the scenario runner. The row's budget for a cell is its end
-/// and two guest seconds, less than one TCP retransmission stall.
+/// build's die (its `SCN result PASS step=`), with the packet data the apps give the phone (`--net cs=4,slots=` as the
+/// row says), as the row prints it. The row's budget for a cell is its end and two guest seconds, less than one TCP
+/// retransmission stall; for Net test's connections nine more.
 #[derive(Clone, Copy, Debug)]
 pub struct InternetEnds {
     /// `internet-deck`: mix.test's deck, the content adapted.
@@ -931,10 +932,10 @@ pub static NHL4JX_0541: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 3_247_177_728,
-            served: 3_273_392_128,
-            java: Some([2_977_693_696, 3_524_001_792, 3_524_001_792]),
-            jnet: Some(4_014_211_072),
+            deck: 3_202_088_960,
+            served: 3_217_293_312,
+            java: Some([2_935_750_656, 3_474_980_864, 3_474_980_864]),
+            jnet: Some(4_106_223_616),
         },
     }),
     snapshot_plans: true,
@@ -949,8 +950,8 @@ pub static NHM7_0620: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 2_666_528_768,
-            served: 2_686_189_568,
+            deck: 2_623_275_008,
+            served: 2_646_605_824,
             java: None,
             jnet: None,
         },
@@ -977,10 +978,10 @@ pub static NPL5_0317: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 2_664_955_904,
-            served: 2_691_432_448,
-            java: Some([2_677_014_528, 2_934_964_224, 2_934_964_224]),
-            jnet: Some(3_459_252_224),
+            deck: 2_571_370_496,
+            served: 2_584_739_840,
+            java: Some([2_599_419_904, 2_858_942_464, 2_858_942_464]),
+            jnet: Some(3_322_675_200),
         },
     }),
     snapshot_plans: true,
@@ -1007,10 +1008,15 @@ pub static RH19_0631: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 2_903_506_944,
-            served: 2_929_721_344,
-            java: Some([2_634_285_056, 3_175_612_416, 3_175_612_416]),
-            jnet: Some(3_503_292_416),
+            deck: 2_858_156_032,
+            served: 2_873_622_528,
+            java: Some([2_593_652_736, 3_132_358_656, 3_132_358_656]),
+            // This end moves by 7 s with any change that shifts the walk by some ms. The suite's first question is
+            // awaited without the G of the browser's connection, and by the moment of the key that picture has settled
+            // 6.3 to 6.5 s after it or 13.4 to 13.6 s. The question itself is up 0.6 to 0.7 s after the key in both
+            // cases, so nothing is slower. The borders lie some 10 to 30 ms from the key [C:run: the key at each ms
+            // from 30 before the picture to 60 after it].
+            jnet: Some(3_612_606_464),
         },
     }),
     snapshot_plans: true,
@@ -1024,10 +1030,10 @@ pub static RH19_0310: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 2_912_944_128,
-            served: 2_939_158_528,
-            java: Some([2_573_467_648, 3_186_622_464, 3_186_622_464]),
-            jnet: Some(4_570_480_640),
+            deck: 2_869_428_224,
+            served: 2_884_632_576,
+            java: Some([2_529_951_744, 3_142_320_128, 3_142_320_128]),
+            jnet: Some(4_404_019_200),
         },
     }),
     snapshot_plans: true,
@@ -1163,10 +1169,10 @@ pub static RH20_0408: Facts = Facts {
             jnet: Some(3_641_442_304),
         }),
         lle: InternetEnds {
-            deck: 3_047_686_144,
-            served: 3_072_851_968,
-            java: Some([3_331_588_096, 3_342_073_856, 3_342_073_856]),
-            jnet: Some(3_829_661_696),
+            deck: 2_892_234_752,
+            served: 2_901_409_792,
+            java: Some([3_175_088_128, 3_169_583_104, 3_169_583_104]),
+            jnet: Some(3_590_586_368),
         },
     }),
     search_at: None,
@@ -1284,10 +1290,10 @@ pub static RH20_0634: Facts = Facts {
             jnet: Some(3_616_538_624),
         }),
         lle: InternetEnds {
-            deck: 3_010_723_840,
-            served: 3_027_763_200,
-            java: Some([3_375_628_288, 3_255_566_336, 3_253_469_184]),
-            jnet: Some(3_758_358_528),
+            deck: 2_910_060_544,
+            served: 2_928_410_624,
+            java: Some([3_253_993_472, 3_178_758_144, 3_178_758_144]),
+            jnet: Some(3_602_907_136),
         },
     }),
     search_at: None,
@@ -1351,10 +1357,10 @@ pub static RH37_0622: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 2_707_161_088,
-            served: 2_732_064_768,
-            java: Some([2_722_365_440, 2_991_849_472, 2_996_043_776]),
-            jnet: Some(3_386_376_192),
+            deck: 2_609_381_376,
+            served: 2_621_702_144,
+            java: Some([2_639_265_792, 2_912_681_984, 2_912_681_984]),
+            jnet: Some(3_241_410_560),
         },
     }),
     search_at: None,
@@ -1391,10 +1397,10 @@ pub static RM30_0522: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 2_681_470_976,
-            served: 2_706_636_800,
-            java: Some([2_691_956_736, 2_967_207_936, 2_967_470_080]),
-            jnet: Some(3_646_423_040),
+            deck: 2_584_215_552,
+            served: 2_596_012_032,
+            java: Some([2_612_002_816, 2_880_438_272, 2_880_438_272]),
+            jnet: Some(3_518_234_624),
         },
     }),
     ..Facts::unmeasured("rm30-v0522", 0x2142, 0x50FC)
@@ -1489,10 +1495,10 @@ pub static RM37_0310: Facts = Facts {
             jnet: Some(3_884_449_792),
         }),
         lle: InternetEnds {
-            deck: 3_246_129_152,
-            served: 3_272_343_552,
-            java: Some([2_970_877_952, 3_519_021_056, 3_519_021_056]),
-            jnet: Some(4_013_948_928),
+            deck: 3_202_088_960,
+            served: 3_217_293_312,
+            java: Some([2_922_643_456, 3_474_194_432, 3_474_194_432]),
+            jnet: Some(4_105_961_472),
         },
     }),
     search_at: None,
@@ -1564,14 +1570,14 @@ pub static RM37_0410: Facts = Facts {
         hle: Some(InternetEnds {
             deck: 3_138_650_112,
             served: 3_164_864_512,
-            java: Some([2_867_855_360, 3_419_668_480, 3_419_668_480]),
+            java: Some([2_867_593_216, 3_419_668_480, 3_419_668_480]),
             jnet: Some(3_884_449_792),
         }),
         lle: InternetEnds {
-            deck: 3_221_225_472,
-            served: 3_247_177_728,
-            java: Some([2_946_498_560, 3_493_068_800, 3_493_068_800]),
-            jnet: Some(3_989_045_248),
+            deck: 3_202_088_960,
+            served: 3_217_293_312,
+            java: Some([2_922_643_456, 3_474_194_432, 3_474_194_432]),
+            jnet: Some(4_105_961_472),
         },
     }),
     search_at: None,
@@ -1647,10 +1653,10 @@ pub static RM37_0420: Facts = Facts {
             jnet: Some(3_884_711_936),
         }),
         lle: InternetEnds {
-            deck: 3_223_322_624,
-            served: 3_249_537_024,
-            java: Some([2_949_382_144, 3_499_622_400, 3_499_622_400]),
-            jnet: Some(3_989_045_248),
+            deck: 3_202_088_960,
+            served: 3_217_555_456,
+            java: Some([2_935_750_656, 3_474_980_864, 3_474_980_864]),
+            jnet: Some(4_106_223_616),
         },
     }),
     search_at: None,
@@ -1721,15 +1727,15 @@ pub static RM37_0440: Facts = Facts {
     internet: Some(Internet {
         hle: Some(InternetEnds {
             deck: 3_139_174_400,
-            served: 3_165_126_656,
+            served: 3_165_388_800,
             java: Some([2_868_117_504, 3_420_717_056, 3_420_717_056]),
             jnet: Some(3_884_711_936),
         }),
         lle: InternetEnds {
-            deck: 3_223_322_624,
-            served: 3_249_537_024,
-            java: Some([2_949_382_144, 3_499_622_400, 3_499_622_400]),
-            jnet: Some(3_989_045_248),
+            deck: 3_202_088_960,
+            served: 3_217_293_312,
+            java: Some([2_935_750_656, 3_474_980_864, 3_474_980_864]),
+            jnet: Some(4_106_223_616),
         },
     }),
     search_at: None,

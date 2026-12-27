@@ -274,7 +274,8 @@ To verify a build:
    - with Java, `ota-hello` and `app-hello`, an app taken over the air from the operator and from a site;
    - with Java, `app-jnet`, Net test taken from a site and let on the network as often as it asks.
 
-   The row's trial holds each cell to the step it was measured to end at (`ngfxe-trial-builds`' `src/upp.rs`).
+   The row's trial gives the phone the packet data the apps give it, and holds each cell to the step it was measured
+   to end at (`ngfxe-trial-builds`' `src/upp.rs`).
 7. Its test facts: a row in the trials' build table, `tools/testkits/ngfxe-trial-builds/src/upp.rs`, each fact with
    where it was measured. A trial that needs a fact nobody measured skips the build.
 8. The recordable goldens (such as `tests/golden/build-table.tsv`):

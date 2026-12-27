@@ -259,7 +259,8 @@ pub fn factory_variant_of(bytes: &[u8]) -> Option<String> {
 
 /// On how many timeslots the operator network carries the downloads of the phone on `board_id`: as many as its product
 /// says ([`ngfxe_desc::Abilities::download_slots`]), one where it says nothing.
-pub(crate) fn slots_of_board(board_id: &str) -> PdchSlots {
+#[must_use]
+pub fn slots_of_board(board_id: &str) -> PdchSlots {
     ngfxe_catalogue::CATALOGUE
         .product_of(board_id)
         .and_then(|p| p.abilities.download_slots.value())

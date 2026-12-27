@@ -17,13 +17,17 @@
 //! built suites the Java cells skip, saying so. A cell whose scenario is pending on the build (`pending` in
 //! `scenarios.toml`) is listed with why and not run.
 //!
+//! The phones run on the packet data the apps give them ([`air`]): CS-4, the downloads on as many timeslots as the
+//! phone's product names. The stand-in carries CS-1 on one timeslot whatever the network has.
+//!
 //! A cell passes when its run passes as the scenario runner judges one (every checkpoint on its golden hash, no reset,
 //! no starvation; `ngfxe_scenarios::report::run_problems`), its log patterns are met (the gateway's 200 OK lines, with
 //! the content setting's own words for a page), and it ends within its step budget and its cap. The budget is the
-//! cell's own end, measured on the build's die (`ngfxe_trial_builds::upp::Internet`), and [`MARGIN`]: less than one TCP
-//! retransmission stall, so a fetch that stalls fails its cell however the screens come out. The scripts end when the
-//! page or the app is in, with no fixed wait after it. The cap ([`cap`]) bounds the processor time the emulator takes
-//! for those steps; how long the computer keeps the cell waiting, busy with other work, fails nothing.
+//! cell's own end, measured on the build's die (`ngfxe_trial_builds::upp::Internet`), and [`margin`]: less than one TCP
+//! retransmission stall, so a fetch that stalls fails its cell however the screens come out; more for the app's own
+//! connections, whose start the phone may put off ([`APP_START`]). The scripts end when the page or the app is in, with
+//! no fixed wait after it. The cap ([`cap`]) bounds the processor time the emulator takes for those steps; how long the
+//! computer keeps the cell waiting, busy with other work, fails nothing.
 //!
 //! The cells are `--ignored` trials named `internet_row <dsp> <build> <cell>`, which `cargo xtask validate`'s row
 //! `internet` runs in the default tier, built in the `gate` profile: a cell takes 15 to 55 s on either DSP. They run
@@ -33,8 +37,11 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use ngfxe_app_model::options::{BoardTraits, PhoneOptions};
+use ngfxe_app_shell::image::slots_of_board;
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_desc::FamilyStatus;
+use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_scenarios::defs::Status;
 use ngfxe_scenarios::job::decode;
 use ngfxe_scenarios::{defs, midlets, report, shards};
@@ -84,6 +91,34 @@ const STEPS_PER_S: u64 = 26_000_000;
 /// A cell's budget over its measured end: two guest seconds. One TCP retransmission stall costs the phone 3 s and more
 /// (the 6220 04.08's under the DSP's own code, before its GPRS fix, two of them a fetch: about 9 s).
 const MARGIN: u64 = 2 * STEPS_PER_S;
+
+/// How much later the cell of a suite opened from *Saved* may end. The phone ends the browser's connection then, and
+/// the suite's first question is recorded without the connection's sign, the G in the corner. By the moment of the key
+/// the sign goes 2 to 5 s or 9 to 11 s after it, nothing on the air meanwhile. The question itself doesn't wait: on the
+/// 3100 it is up 0.6 to 0.7 s after the key in both cases. Both are seen on the 3100 and the 6610i in CS-4 on three
+/// timeslots, on the 7250i in CS-1 on one as well \[C:run: the key pressed 0 to 3 s after the picture\].
+const APP_START: u64 = 9 * STEPS_PER_S;
+
+/// A cell's budget over its measured end: [`MARGIN`], and [`APP_START`] for the suite the walk opens from *Saved* and
+/// lets on the network.
+fn margin(scenario: &str) -> u64 {
+    if scenario == JNET.0 { MARGIN + APP_START } else { MARGIN }
+}
+
+/// The packet data an app's network gives `b`, as `--net` takes it (`ngfxe_app_model::options`).
+fn air(b: &TestBuild) -> String {
+    let mut o = SessionOptions::default();
+    let packet_slots = b.board().map(|d| slots_of_board(d.id)).unwrap_or_default();
+    PhoneOptions::default().apply(
+        &mut o,
+        BoardTraits {
+            packet_slots,
+            ..BoardTraits::default()
+        },
+    );
+    let a = &o.net.cell.air;
+    format!("cs={},slots={}", a.cs.number(), a.slots.number())
+}
 
 /// The cargo profiles the cells run in: the optimised builds, `gate` (as validate builds the trials), `firmware` (the
 /// firmware trials' build) and `release`. In another an unoptimised emulator can outlast a cell's cap though the cell
@@ -249,13 +284,14 @@ fn suite(name: &str) -> Result<PathBuf, String> {
     }
 }
 
-/// One cell: `scenario` on `build` under `dsp`, ending by `budget`; a Java cell's suite is `suite` (its descriptor).
+/// One cell: `scenario` on `build` under `dsp`, its packet data `air`, measured to end at `end`; a Java cell's suite is
+/// `suite` (its descriptor).
 fn cell(
     name: &str,
     build: &str,
-    dsp: &str,
+    (dsp, air): (&str, &str),
     scenario: &str,
-    budget: u64,
+    end: u64,
     suite: Option<&Path>,
     c: &mut Checks,
 ) -> Result<(), Failed> {
@@ -295,7 +331,9 @@ fn cell(
         die: &die,
         dir: dir.path(),
         dsp,
-        budget,
+        air,
+        end,
+        budget: end + margin(scenario),
         menus: &menus,
         build,
         internet: &internet,
@@ -310,6 +348,10 @@ struct Run<'a> {
     die: &'a Path,
     dir: &'a Path,
     dsp: &'a str,
+    /// The network's packet data, as `--net` takes it.
+    air: &'a str,
+    /// Where it was measured to end.
+    end: u64,
     budget: u64,
     menus: &'a str,
     build: &'a str,
@@ -353,7 +395,7 @@ impl Run<'_> {
             a.replace("{defs}/internet", &path(self.internet))
                 .replace("{defs}", &path(&defs_dir))
         }));
-        argv.extend(["--dsp".into(), self.dsp.to_owned()]);
+        argv.extend(["--net", self.air, "--dsp", self.dsp].map(String::from));
         argv.extend(extra.iter().cloned());
         let (t0, c0) = (Instant::now(), thread_cpu_ns());
         let (code, out, err) = in_process(&argv);
@@ -393,7 +435,7 @@ impl Run<'_> {
              time, the cap {} s; {:.1} s of wall time; tcp {tcp}",
             if why.is_empty() { "passed" } else { "failed" },
             at.map_or_else(|| String::from("-"), |n| n.to_string()),
-            MARGIN as f64 / STEPS_PER_S as f64,
+            (budget - self.end) as f64 / STEPS_PER_S as f64,
             cap.as_secs(),
             wall.as_secs_f64()
         ));
@@ -480,15 +522,15 @@ fn main() {
                 }
             };
             let end = end_of(&b, &dsp, scenario);
-            let n = name.clone();
+            let (n, air) = (name.clone(), air(&b));
             trials.push(trial::on_die(&name, build, true, move |c| {
                 let end = end.ok_or_else(|| {
                     fail(format!(
                         "{n}: no measured end (ngfxe-trial-builds' src/upp.rs, `internet`): run the cell's scenario \
-                         and pin the step it passes at"
+                         with `--net {air}` and pin the step it passes at"
                     ))
                 })?;
-                cell(&n, build, &dsp, scenario, end + MARGIN, suite.as_deref(), c)
+                cell(&n, build, (&dsp, &air), scenario, end, suite.as_deref(), c)
             }));
         }
     }

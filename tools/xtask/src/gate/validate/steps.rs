@@ -1564,7 +1564,8 @@ pub(super) static STEPS: &[Row] = &[
     // the internet row (internet_row): on each DSP it offers, every build loads mix.test's deck from the canned internet,
     // the content adapted and as served, and where it runs Java takes Hello over the air from the operator and from a
     // site of the internet in both settings, and runs Net test's own connections to the canned echo, each cell within
-    // its measured end and 2 guest seconds; 90 cells of 15 to 100 s each
+    // its measured end and 2 guest seconds (Net test's 11), on the packet data the apps give the phone; 90 cells of 15
+    // to 100 s each
     Row::new(
         "internet",
         "internet row (every product's page in both content settings on each DSP, a Java app over the air and its own \
