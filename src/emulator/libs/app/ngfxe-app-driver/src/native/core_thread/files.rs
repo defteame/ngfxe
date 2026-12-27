@@ -39,7 +39,7 @@ use std::path::{Path, PathBuf};
 
 use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_app_model::content::module::PcModule;
-use ngfxe_app_model::content::{self, QueueCmd};
+use ngfxe_app_model::content::{self, QueueCmd, Via};
 use ngfxe_app_model::files::{FileHeld, FilesDeleted, FolderHeld, FolderMade, words as deletes};
 use ngfxe_app_model::folder;
 use ngfxe_app_model::personal::{PersonalList, PersonalView, words};
@@ -1397,8 +1397,8 @@ impl Core {
     }
 
     /// The running phone synchronised with the PC (`Command::Synchronise`).
-    pub(super) fn synchronise(&mut self, restart: bool, air: bool) {
-        if self.changes(|pc| pc.synchronise(restart, air)) {
+    pub(super) fn synchronise(&mut self, restart: bool, air: bool, over: Option<Via>) {
+        if self.changes(|pc| pc.synchronise(restart, air, over)) {
             self.said_of_sync();
         } else {
             self.post(&Event::PcSync(Box::new(PcSync::failed(syncs::NO_PHONE))));

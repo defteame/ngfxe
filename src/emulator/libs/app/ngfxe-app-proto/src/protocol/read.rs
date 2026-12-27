@@ -543,6 +543,7 @@ fn services(f: &Fields<'_>) -> Result<Command, JsonError> {
         "synchronise" => Command::Synchronise {
             restart: f.opt_boolean("restart")?.unwrap_or_default(),
             air: f.opt_boolean("air")?.unwrap_or_default(),
+            over: f.opt_serde("over")?,
         },
         "stop_synchronise" => Command::StopSynchronise,
         "clear_received" => Command::ClearReceived { ids: f.strings("ids")? },

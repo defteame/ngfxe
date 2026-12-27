@@ -103,9 +103,10 @@ export class VirtualPc {
   deleting(): string | undefined;
   /** The deletes that ended since the last call (each the protocol's `FilesDeleted`, JSON). */
   deleted(): string[];
-  /** Synchronises the phone's contacts and calendar with its operator's Sync service, over its cable or infrared.
-   *  `restart`: the person agreed to the restart it needs first. `air`: it is only made ready for its own Sync program. */
-  synchronise(restart: boolean, air: boolean): void;
+  /** Synchronises the phone's contacts and calendar with its operator's Sync service, over its cable, infrared or
+   *  Bluetooth. `restart`: the person agreed to the restart it needs first. `air`: it is only made ready for its own Sync
+   *  program. `over`: the link they chose (the protocol's `Via`). */
+  synchronise(restart: boolean, air: boolean, over?: string): void;
   /** Stops that. */
   stop_synchronise(): void;
   /** How it goes (the protocol's `PcSync`, JSON) when that changed since the last call. */

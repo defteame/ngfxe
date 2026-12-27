@@ -33,9 +33,13 @@ const OVER: Record<Via, string> = {
 /** The button that synchronises the phone with the computer, by its link; `pc`, how the last one went: where the phone needs
  *  a restart first, the button is the person's yes to that. No `via`: the phone synchronises over the network alone. */
 export function syncOver(via: Via | undefined, pc: PcSync): string {
-  if (pc.stage !== "needs_restart") return `Synchronise${via === undefined ? "" : ` ${OVER[via]}`}`;
+  if (pc.stage !== "needs_restart") return synchroniseOver(via);
   return pc.air === true || via === "infrared" ? "Restart the phone" : "Restart and synchronise";
 }
+
+/** The button for one of its further links. */
+export const synchroniseOver = (via: Via | undefined): string =>
+  `Synchronise${via === undefined ? "" : ` ${OVER[via]}`}`;
 
 /** In place of how it went, where the phone is off. */
 export const SYNC_OFF = "The phone is off. Switch it on, then synchronise again: nothing is doubled.";
@@ -239,7 +243,7 @@ export function lastSync(
   at: string | null,
   powered: boolean,
 ): SyncLine | null {
-  const via = face?.sync_way?.via;
+  const via = s.pc.over ?? face?.sync_way?.via;
   if (s.pc.stage === "failed" || s.pc.stage === "needs_restart") {
     const why = powered && s.pc.why === SYNC_OFF ? SYNC_WAS_OFF : s.pc.why;
     return { tone: "stopped", text: besideUnsure(s, why ?? "The phone was not synchronised.") };

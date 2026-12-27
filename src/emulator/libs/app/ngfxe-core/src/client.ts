@@ -99,6 +99,7 @@ import type {
   SkinSvgImported,
   Support,
   DspMode,
+  Via,
 } from "./generated/protocol.ts";
 import { Held, attachKeys, onMac, runShortcut, verdict } from "./keys.ts";
 import { noneTakenIn, reportOf } from "./report.ts";
@@ -1787,8 +1788,13 @@ export class Client implements NgfxeCore {
     this.send({ type: "stop_delete" });
   }
 
-  synchronise({ restart = false, air = false }: { restart?: boolean; air?: boolean } = {}): void {
-    this.send({ type: "synchronise", ...(restart ? { restart } : {}), ...(air ? { air } : {}) });
+  synchronise({ restart = false, air = false, over }: { restart?: boolean; air?: boolean; over?: Via } = {}): void {
+    this.send({
+      type: "synchronise",
+      ...(restart ? { restart } : {}),
+      ...(air ? { air } : {}),
+      ...(over === undefined ? {} : { over }),
+    });
   }
 
   stopSynchronise(): void {

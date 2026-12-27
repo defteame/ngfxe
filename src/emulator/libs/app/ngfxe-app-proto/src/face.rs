@@ -281,6 +281,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub sync_way: Option<SendWay>,
+    /// The further ways, each the person's to choose instead ([`crate::protocol::Command::Synchronise`]'s `over`).
+    /// Omitted where there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<SendWay>>", optional))]
+    pub sync_also: Vec<SendWay>,
     /// It shows nothing at the end of such a synchronisation, and takes the next one at once: no result is to be
     /// acknowledged on it.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]

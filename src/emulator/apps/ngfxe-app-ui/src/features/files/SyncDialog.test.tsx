@@ -254,6 +254,56 @@ describe("Synchronisation", () => {
     expect(within(dialog).getByRole("button", { name: "Synchronise over the USB cable" })).toBeEnabled();
   });
 
+  it("offers a phone's further links under the first, and says which it goes over", async () => {
+    const { h, core, dialog } = await opened();
+    const user = userEvent.setup();
+    const [begin, stop] = [vi.fn(), vi.fn()];
+    [h.core.synchronise, h.core.stopSynchronise] = [begin, stop];
+    const buttons = () => within(dialog).queryAllByRole("button", { name: /^Synchronise|^Restart/ });
+    const named = () => buttons().map((b) => b.textContent.trim());
+    expect(named()).toEqual(["Synchronise over the USB cable"]);
+    act(() => {
+      h.store.setState(({ phone }) => {
+        if (phone === null) return {};
+        const before = ["Turn on Bluetooth: Menu › Bluetooth: On"];
+        return { phone: { ...phone, face: { ...phone.face, sync_also: [{ via: "bluetooth" as const, before }] } } };
+      });
+    });
+    expect(named()).toEqual(["Synchronise over the USB cable", "Synchronise over Bluetooth"]);
+    expect(
+      within(dialog).getByText(
+        "First turn on Bluetooth: Menu › Bluetooth: On. Set its clock too, and leave it at its start screen.",
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Synchronise over Bluetooth" }));
+    expect(begin.mock.calls).toEqual([[{ over: "bluetooth" }]]);
+    const line = within(dialog).getByRole("status");
+    act(() => {
+      core.emitPcSync({ stage: "running", over: "bluetooth" });
+    });
+    expect(line).toHaveTextContent("Synchronising over Bluetooth…");
+    expect(named()).toEqual([]);
+    // what the phone asks
+    const why = "If the phone asks for a code, enter 1234. It waits only a short time.";
+    act(() => {
+      core.emitPcSync({ stage: "waiting", why, over: "bluetooth" });
+    });
+    expect(line).toHaveTextContent(why);
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(stop).toHaveBeenCalledOnce();
+    act(() => {
+      core.emitPcSync({ stage: "failed", why: "The phone was not found.", over: "bluetooth" });
+    });
+    expect(named()).toHaveLength(2);
+    // a restart it needs first is for the link that was asked for
+    act(() => {
+      core.emitPcSync({ stage: "needs_restart", why: "The phone has to restart once.", over: "bluetooth" });
+    });
+    expect(named()).toEqual(["Restart and synchronise"]);
+    await user.click(within(dialog).getByRole("button", { name: "Restart and synchronise" }));
+    expect(begin.mock.calls[1]).toEqual([{ restart: true, air: false, over: "bluetooth" }]);
+  });
+
   it("says why a version's synchronisation is left out, and only gives back what is kept", async () => {
     const { h, core, dialog } = await opened();
     const buttons = () =>

@@ -11,6 +11,7 @@ use ngfxe_media::personal::{self, Calendar, Contact, Note, When};
 use serde::{Deserialize, Serialize};
 
 use crate::command::Notice;
+use crate::content::Via;
 
 /// The octets of the files a person adds at once, at most: what the service keeps altogether (`ngfxe_syncml`'s
 /// `OCTETS_MAX`, which this layer does not reach; `tests/tests/operator_bounds.rs` holds it equal).
@@ -36,8 +37,8 @@ pub const NO_SERVICE: &str = "Nothing was added: turn on Emulate operator networ
 /// The answer while the computer beside the phone has the service (`content::syncs`).
 pub const AT_IT: &str = "Nothing was added: the phone is synchronising. Add it when that is done.";
 
-/// How a synchronisation of the phone with the computer beside it goes, over a cable or infrared, as a page shows it. What
-/// it changed is the Sync service's to say, as after one over the air.
+/// How a synchronisation of the phone with the computer beside it goes, over a cable, infrared or Bluetooth, as a page
+/// shows it. What it changed is the Sync service's to say, as after one over the air.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PcSync {
@@ -52,6 +53,10 @@ pub struct PcSync {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub air: bool,
+    /// The link the person chose for it. Left out where they chose none, and it goes over the phone's first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub over: Option<Via>,
 }
 
 impl PcSync {
@@ -62,6 +67,7 @@ impl PcSync {
             stage: PcSyncStage::Failed,
             why: Some(why.to_owned()),
             air: false,
+            over: None,
         }
     }
 }
@@ -105,6 +111,15 @@ pub mod words {
     pub const SILENT: &str = "The phone didn't answer. It may still be starting. If it isn't, switch it off and on.";
     /// Nobody answered over infrared.
     pub const NOT_FOUND: &str = "The phone was not found. Turn on its infrared, then try again.";
+    /// Nobody answered over Bluetooth.
+    pub const NOT_ON_AIR: &str = "The phone was not found. Turn on its Bluetooth, then try again.";
+    /// Over Bluetooth it asks its person whether the computer may connect.
+    pub const ACCEPT: &str = "If the phone asks, let “ngfxe PC” connect.";
+    /// Its person said no to that, or nothing.
+    pub const NOT_ACCEPTED: &str = "The connection was not accepted on the phone. Try again, and press Yes there.";
+    /// The code entered on it is not the computer's.
+    pub const WRONG_CODE: &str = "The code entered on the phone was a different one. Try again, and enter the code \
+                                  shown here.";
     /// It refuses before it begins.
     pub const NOT_NOW: &str = "The phone isn't ready. Set its clock, go to the start screen, press OK on any message.";
     /// It has to start again before it can ([`super::PcSyncStage::NeedsRestart`]).
@@ -121,6 +136,12 @@ pub mod words {
                                  phone, then try again. If the phone doesn't answer, switch it off and on.";
     /// The person stopped it.
     pub const STOPPED: &str = "Cancelled. Synchronise again when you like: nothing is doubled.";
+}
+
+/// What a page says while the phone asks its person for the computer's `code`.
+#[must_use]
+pub fn enter(code: &str) -> String {
+    format!("If the phone asks for a code, enter {code}. It waits only a short time.")
 }
 
 /// The entries in `files`, each its name and its octets. `notes`: a `.txt` file of UTF-8 is a note. An app leaves it

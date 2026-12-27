@@ -292,7 +292,7 @@ pub struct SendCaps {
 }
 
 /// A transport a PC keeps the phone's contacts and calendar the same as its own by (SyncML over OBEX): the PC begins, and
-/// the phone's software is the client.
+/// the phone's software is the client. A build's first is the one used where the person chooses none.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct SyncCaps {

@@ -72,7 +72,7 @@ const fn index(t: Transport) -> usize {
 }
 
 /// A link as the page names it.
-const fn via(t: Transport) -> Via {
+pub(super) const fn via(t: Transport) -> Via {
     match t {
         Transport::Fbus => Via::Cable,
         Transport::Irda => Via::Infrared,
@@ -225,14 +225,16 @@ impl PcModule {
         let drives = |r: &&Route| matches!(r.recipe, InstallRecipe::PcSuiteFile { .. }) && links.contains(&r.transport);
         let over = caps.and_then(|c| c.routes.iter().find(drives));
         let changes = Changes::over(over.map(|r| transport_of(r.transport)));
-        let over = caps.and_then(|c| c.syncs.iter().find(|s| links.contains(&s.transport)));
-        let names = over.and_then(|s| s.names).map(|n| ngfxe_syncml::Names {
-            service: n.pc,
-            stores: n.stores,
+        let ways = caps.iter().flat_map(|c| c.syncs);
+        let ways = ways.filter(|s| links.contains(&s.transport));
+        let version = ways.clone().next().and_then(|s| s.version);
+        let syncs = ways.fold(Syncs::default().of_board(version), |all, s| {
+            let names = s.names.map(|n| ngfxe_syncml::Names {
+                service: n.pc,
+                stores: n.stores,
+            });
+            all.over(transport_of(s.transport), s.notes, names.unwrap_or_default())
         });
-        let syncs = Syncs::over(over.map(|s| (transport_of(s.transport), s.notes)))
-            .of_board(over.and_then(|s| s.version))
-            .under(names.unwrap_or_default());
         let mut pcs = [const { None }; cable::LINKS];
         let mut received = Received::default();
         for (k, l) in CAPS_LINKS.into_iter().enumerate() {
@@ -437,9 +439,9 @@ impl PcModule {
     }
 
     /// Synchronises the phone with the PC, or makes it ready to do so over the `air`, after a `restart` the person agreed
-    /// to ([`Syncs::ask`]).
-    pub fn synchronise(&mut self, restart: bool, air: bool) {
-        self.syncs.ask(restart, air);
+    /// to, over the link they chose ([`Syncs::ask`]).
+    pub fn synchronise(&mut self, restart: bool, air: bool, over: Option<Via>) {
+        self.syncs.ask(restart, air, over);
     }
 
     /// The person stopped that.

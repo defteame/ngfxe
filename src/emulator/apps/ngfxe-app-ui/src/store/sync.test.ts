@@ -51,6 +51,15 @@ function alone(via: Via) {
 }
 
 describe("a phone that restarts before it synchronises", () => {
+  it("is synchronised over the link that was asked for", () => {
+    const { synchronise, tell } = alone("infrared");
+    tell("pcSync", { stage: "restarting", over: "bluetooth" });
+    tell("status", { powered: false, guest_ms: 1_000 });
+    tell("status", { powered: true, guest_ms: 2_000 });
+    tell("status", { powered: true, guest_ms: 2_000 + START_SCREEN_MS });
+    expect(synchronise.mock.calls).toEqual([[{ over: "bluetooth" }]]);
+  });
+
   it("is switched on once it went off, and synchronised at its start screen", () => {
     const { synchronise, phoneCommand, tell } = alone("usb");
     const status = (powered: boolean, guest_ms: number) => tell("status", { powered, guest_ms });

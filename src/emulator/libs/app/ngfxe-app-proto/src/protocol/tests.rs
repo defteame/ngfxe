@@ -237,8 +237,11 @@ fn page_json(c: &Command) -> serde_json::Value {
         }
         Command::MakeFolder { folder, name } => json!({"type": "make_folder", "folder": folder, "name": name}),
         Command::StopDelete => json!({"type": "stop_delete"}),
-        Command::Synchronise { restart, air } => {
+        Command::Synchronise { restart, air, over } => {
             let mut v = json!({"type": "synchronise"});
+            if let Some(over) = over {
+                v["over"] = json!(over);
+            }
             for (said, name) in [(restart, "restart"), (air, "air")] {
                 if *said {
                     v[name] = json!(true);
@@ -606,14 +609,22 @@ fn every_files_command() -> Vec<Command> {
         Command::Synchronise {
             restart: false,
             air: false,
+            over: None,
         },
         Command::Synchronise {
             restart: true,
             air: false,
+            over: None,
         },
         Command::Synchronise {
             restart: false,
             air: true,
+            over: None,
+        },
+        Command::Synchronise {
+            restart: false,
+            air: false,
+            over: Some(Via::Bluetooth),
         },
         Command::StopSynchronise,
         Command::DeleteFiles {
@@ -2418,7 +2429,12 @@ fn a_phones_files_are_written_as_a_page_reads_them() {
         made.to_json().unwrap(),
         r#"{"type":"folder_made","path":"Images/Holiday"}"#
     );
-    let ends = |stage, air| PcSync { stage, why: None, air };
+    let ends = |stage, air| PcSync {
+        stage,
+        why: None,
+        air,
+        over: None,
+    };
     for (view, json) in [
         (ends(PcSyncStage::Done, false), r#"{"type":"pc_sync","stage":"done"}"#),
         (

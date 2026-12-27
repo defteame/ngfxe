@@ -35,6 +35,7 @@ import {
   SYNC_START,
   SYNC_TITLE,
   syncFirst,
+  synchroniseOver,
   syncGoes,
   syncOver,
   syncDeletions,
@@ -122,6 +123,9 @@ export function SyncDialog() {
   // the phone is made ready for its own Sync program, or has to restart for that
   const air = sync.pc.air === true && (goes || sync.pc.stage === "needs_restart");
   const nothing = keepsNothing(kept);
+  const { over } = sync.pc;
+  // its further links, while it is at none
+  const also = air || sync.pc.stage === "needs_restart" || syncGoes(sync) ? [] : (face?.sync_also ?? []);
   return (
     <Dialog
       open={open}
@@ -205,7 +209,10 @@ export function SyncDialog() {
                   disabled={!network || (sync.stage === "running" && !goes)}
                   onClick={() => {
                     if (goes) store.getState().stopSynchronise();
-                    else store.getState().synchronise({ restart: sync.pc.stage === "needs_restart", air });
+                    else {
+                      const restart = sync.pc.stage === "needs_restart";
+                      store.getState().synchronise({ restart, air, ...(restart && over ? { over } : {}) });
+                    }
                   }}
                 >
                   {goes ? (
@@ -221,6 +228,20 @@ export function SyncDialog() {
                 )}
               </div>
             )}
+            {also.map(({ via, before }) => (
+              <div key={via} className="flex flex-col items-start gap-1.5">
+                <Button
+                  variant="outline"
+                  disabled={!network}
+                  onClick={() => {
+                    store.getState().synchronise({ over: via });
+                  }}
+                >
+                  <RefreshCwIcon /> {synchroniseOver(via)}
+                </Button>
+                <p className="text-note text-muted-foreground">{syncFirst(before)}</p>
+              </div>
+            ))}
             {/* always there, so what comes into it is said */}
             <p role="status" className="flex items-start gap-2 text-body empty:hidden" data-sync-line={line?.tone}>
               {line === null ? null : (

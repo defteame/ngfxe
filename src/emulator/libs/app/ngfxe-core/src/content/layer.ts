@@ -87,7 +87,7 @@ export interface VirtualPc {
   stop_delete(): void;
   deleting(): string | undefined;
   deleted(): string[];
-  synchronise(restart: boolean, air: boolean): void;
+  synchronise(restart: boolean, air: boolean, over?: string): void;
   stop_synchronise(): void;
   synchronised(): string | undefined;
   received(): string | undefined;
@@ -261,8 +261,9 @@ export class Content {
     }
     if (c?.type === "synchronise") {
       const [restart, air] = [c.restart === true, c.air === true];
+      const over = LINKS.find((l) => l === c.over);
       this.syncAsked = true;
-      this.queue(() => this.synchronise(restart, air));
+      this.queue(() => this.synchronise(restart, air, over));
       return true;
     }
     if (c?.type === "stop_synchronise") {
@@ -472,9 +473,9 @@ export class Content {
     return asked;
   }
 
-  /** The phone synchronised with the PC, or made ready to do so over the `air`, after a `restart` the person agreed to; why
-   *  not is its answer. */
-  private async synchronise(restart: boolean, air: boolean): Promise<void> {
+  /** The phone synchronised with the PC, `over` the link the person chose, or made ready to do so over the `air`, after a
+   *  `restart` the person agreed to; why not is its answer. */
+  private async synchronise(restart: boolean, air: boolean, over: Via | undefined): Promise<void> {
     if (!this.syncAsked) {
       return;
     }
@@ -484,7 +485,7 @@ export class Content {
     if (!this.takeSyncAsked() || !pc) {
       return;
     }
-    pc.synchronise(restart, air);
+    pc.synchronise(restart, air, over);
     this.flush();
     this.core.pc_wake();
   }

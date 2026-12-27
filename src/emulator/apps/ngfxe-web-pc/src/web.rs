@@ -291,10 +291,12 @@ impl VirtualPc {
         ended.iter().filter_map(|d| serde_json::to_string(d).ok()).collect()
     }
 
-    /// Synchronises the phone's contacts and calendar with its operator's Sync service, over its cable or infrared.
-    /// `restart`: the person agreed to the restart it needs first. `air`: it is only made ready for its own Sync program.
-    pub fn synchronise(&mut self, restart: bool, air: bool) {
-        self.m.synchronise(restart, air);
+    /// Synchronises the phone's contacts and calendar with its operator's Sync service, over its cable, infrared or
+    /// Bluetooth. `restart`: the person agreed to the restart it needs first. `air`: it is only made ready for its own Sync
+    /// program. `over`: the link they chose (the protocol's `Via`).
+    pub fn synchronise(&mut self, restart: bool, air: bool, over: Option<String>) {
+        let over = over.and_then(|v| serde_json::from_value(serde_json::Value::String(v)).ok());
+        self.m.synchronise(restart, air, over);
     }
 
     /// Stops that.

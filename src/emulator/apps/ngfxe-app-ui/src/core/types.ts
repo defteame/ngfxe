@@ -40,6 +40,7 @@ import type {
   StorageUse,
   MadeCard,
   NewMemoryCard,
+  Via,
 } from "@ngfxe/core";
 import type { Decoder, FileView } from "@ngfxe/preview";
 
@@ -748,11 +749,11 @@ export interface Core extends CoreAsIs, CoreWhereHad {
    *  path, or why it was not made; the listing follows. */
   makeFolder?: (into: PhoneFolder, name: string) => Promise<FolderMade>;
   stopDelete?: () => void;
-  /** Synchronises the running phone with what the operator's Sync service keeps, over its face's `sync_way`: `pcSync`
-   *  events say how it goes, and a `sync` event at its end what changed. `restart`: the person agreed to the restart the
+  /** Synchronises the running phone with what the operator's Sync service keeps, over its face's `sync_way`, or `over` one
+   *  of its `sync_also`: `pcSync` events say how it goes, and a `sync` event at its end what changed. `restart`: the person agreed to the restart the
    *  phone needs first (`needs_restart`). `air`: the phone is only made ready for its own Sync program (a face whose `sync`
    *  is `sent_alone`), whose settings can be sent once it is (`ready`). */
-  synchronise?: (how?: { restart?: boolean; air?: boolean }) => void;
+  synchronise?: (how?: { restart?: boolean; air?: boolean; over?: Via }) => void;
   stopSynchronise?: () => void;
   /** The host's decoder of the pictures the page has none for, and the kinds it is for; absent: the page's own alone. */
   pictures?: { readonly kinds: readonly FileKindShown[]; readonly decode: Decoder };

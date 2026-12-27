@@ -43,13 +43,17 @@ fn view(stage: PcSyncStage, why: Option<&str>) -> Option<PcSync> {
         stage,
         why: why.map(str::to_owned),
         air: false,
+        over: None,
     })
 }
 
 /// One asked for and begun over USB: the phone at it.
 fn under_way() -> (Syncs, Port) {
-    let (mut s, mut port) = (Syncs::over(Some((Transport::Usb, true))), Port::default());
-    s.ask(false, false);
+    let (mut s, mut port) = (
+        Syncs::default().over(Transport::Usb, true, Names::default()),
+        Port::default(),
+    );
+    s.ask(false, false, None);
     assert!(s.turn(true).asks);
     s.lent(&service().octets());
     assert_eq!(s.pump(&mut port), Some((Transport::Usb, JOB)));
@@ -68,9 +72,12 @@ fn ends(s: &mut Syncs, result: Result<Outcome, JobError>) {
 
 #[test]
 fn the_service_is_borrowed_and_given_back() {
-    let (mut s, mut port) = (Syncs::over(Some((Transport::Usb, false))), Port::default());
+    let (mut s, mut port) = (
+        Syncs::default().over(Transport::Usb, false, Names::default()),
+        Port::default(),
+    );
     assert_eq!((s.busy(), s.view_changed()), (false, None));
-    s.ask(false, false);
+    s.ask(false, false, None);
     assert!(s.busy() && s.take_begun() && !s.take_begun());
     assert_eq!(s.view_changed(), view(PcSyncStage::Waiting, None));
     // an install has the link: the copy is taken after it
@@ -94,7 +101,7 @@ fn the_service_is_borrowed_and_given_back() {
     assert_eq!(stores, ["contacts", "calendar"]);
     assert_eq!(*names, Names::default());
     // a second request changes nothing
-    s.ask(false, false);
+    s.ask(false, false, None);
     assert_eq!(s.pump(&mut port), None);
 
     let mut after = service();
@@ -114,8 +121,8 @@ fn a_phone_is_asked_under_its_names() {
         service: "Desk",
         stores: ["People", "Dates", "Jottings"],
     };
-    let (mut s, mut port) = (Syncs::over(Some((Transport::Usb, true))).under(names), Port::default());
-    s.ask(false, false);
+    let (mut s, mut port) = (Syncs::default().over(Transport::Usb, true, names), Port::default());
+    s.ask(false, false, None);
     s.lent(&service().octets());
     s.pump(&mut port);
     assert!(matches!(port.jobs.pop(), Some(Job::Sync { names: n, stores, .. }) if *n == names && stores.len() == 3));
@@ -178,17 +185,17 @@ fn nothing_goes_back_where_nothing_was_begun() {
 
 #[test]
 fn one_that_cannot_begin_says_why() {
-    let mut s = Syncs::over(None);
-    s.ask(false, false);
+    let mut s = Syncs::default();
+    s.ask(false, false, None);
     assert_eq!(s.view_changed(), view(PcSyncStage::Failed, Some(words::NO_LINK)));
     assert!(!s.busy());
 
-    let mut s = Syncs::over(Some((Transport::Irda, false)));
-    s.ask(false, false);
+    let mut s = Syncs::default().over(Transport::Irda, false, Names::default());
+    s.ask(false, false, None);
     s.lent(&[]);
     assert_eq!(s.view_changed(), view(PcSyncStage::Failed, Some(words::NO_SERVICE)));
 
-    s.ask(false, false);
+    s.ask(false, false, None);
     s.lent(&service().octets());
     let mut port = Port {
         none: true,
@@ -200,16 +207,16 @@ fn one_that_cannot_begin_says_why() {
 
 #[test]
 fn a_stop_and_a_snapshot_end_one_that_waits() {
-    let mut s = Syncs::over(Some((Transport::Usb, true)));
+    let mut s = Syncs::default().over(Transport::Usb, true, Names::default());
     assert_eq!(s.stop(), None);
     assert_eq!(s.view_changed(), None);
-    s.ask(false, false);
+    s.ask(false, false, None);
     assert_eq!((s.stop(), s.busy()), (None, false));
     assert_eq!(s.view_changed(), view(PcSyncStage::Failed, Some(words::STOPPED)));
     // the copy asked for before it comes too late
     s.lent(&service().octets());
     assert!(!s.busy());
-    s.ask(false, false);
+    s.ask(false, false, None);
     s.lent(&service().octets());
     s.restored();
     assert_eq!((s.turn(true), s.busy()), (SyncTurn::default(), false));
@@ -240,15 +247,18 @@ fn it_waits_for_a_tool_that_has_the_link() {
 
 /// One whose phone needs a restart first, agreed to: the phone gets the version of its board, over `on`.
 fn restarts(on: Transport) -> (Syncs, Transport, Job) {
-    let (mut s, mut port) = (Syncs::over(Some((on, true))).of_board(Some("0660")), Port::default());
-    s.ask(false, false);
+    let (mut s, mut port) = (
+        Syncs::default().over(on, true, Names::default()).of_board(Some("0660")),
+        Port::default(),
+    );
+    s.ask(false, false, None);
     s.lent(&service().octets());
     assert_eq!(s.pump(&mut port), Some((on, JOB)));
     let result = Ok(Outcome::Synced(Synced::NoVersion));
     s.update(on, &Update::Finished { id: JOB, result });
     assert_eq!(s.view_changed(), view(PcSyncStage::NeedsRestart, Some(words::RESTART)));
     assert_eq!((s.turn(true), s.busy()), (SyncTurn::default(), false));
-    s.ask(true, false);
+    s.ask(true, false, None);
     let (over, id) = s.pump(&mut port).expect("a job");
     assert_eq!((id, s.busy(), s.turn(true)), (JobId(2), true, SyncTurn::default()));
     assert_eq!(s.stop(), Some((over, id)));
@@ -273,7 +283,7 @@ fn a_phone_without_a_version_gets_one_once_the_person_agrees() {
     ends(&mut s, over, Ok(Outcome::Version(Given::GoesOff)));
     // it is off, and the PC is done: the page asks again once it is on
     assert_eq!((s.view_changed(), s.busy()), (None, false));
-    s.ask(false, false);
+    s.ask(false, false, None);
     assert!(s.turn(true).asks);
 
     let (mut s, over, job) = restarts(Transport::Irda);
@@ -312,8 +322,8 @@ fn a_phone_is_made_ready_for_its_own_program() {
     let ends = |s: &mut Syncs, id, result| s.update(Transport::Fbus, &Update::Finished { id, result });
     // the 3220's way: it synchronises with no computer
     let begun = || {
-        let (mut s, mut port) = (Syncs::over(None), Port::default());
-        s.ask(false, true);
+        let (mut s, mut port) = (Syncs::default(), Port::default());
+        s.ask(false, true, None);
         assert_eq!(s.view_changed(), air(PcSyncStage::Waiting, None));
         assert_eq!(s.turn(true), SyncTurn::default(), "the service stays with the network");
         assert_eq!(s.pump(&mut port), Some((Transport::Fbus, JOB)));
@@ -327,7 +337,7 @@ fn a_phone_is_made_ready_for_its_own_program() {
     let (mut s, mut port) = begun();
     ends(&mut s, JOB, Ok(Outcome::HasVersion(false)));
     assert_eq!(s.view_changed(), air(PcSyncStage::NeedsRestart, Some(words::RESTART)));
-    s.ask(true, true);
+    s.ask(true, true, None);
     let (_, id) = s.pump(&mut port).expect("a job");
     assert!(matches!(port.jobs.pop(), Some(Job::GiveVersion(v)) if v == ASSUMED));
     s.update(
@@ -353,4 +363,104 @@ fn a_phone_is_made_ready_for_its_own_program() {
         ends(&mut s, JOB, result);
         assert_eq!(s.view_changed(), air(PcSyncStage::Failed, Some(why)));
     }
+}
+
+/// One the person chose Bluetooth for, begun, of a phone whose first link is the USB cable.
+fn on_air() -> (Syncs, Port) {
+    let desk = Names {
+        service: "Desk",
+        stores: ["People", "Dates", "Jottings"],
+    };
+    let s = Syncs::default().over(Transport::Usb, true, Names::default());
+    let (mut s, mut port) = (s.over(Transport::Bluetooth, false, desk), Port::default());
+    assert_eq!(s.link(), Some(Transport::Usb));
+    s.ask(false, false, Some(Via::Bluetooth));
+    assert_eq!(s.link(), Some(Transport::Bluetooth));
+    assert_eq!(s.view_changed(), by_air(PcSyncStage::Waiting, None));
+    s.lent(&service().octets());
+    assert_eq!(s.pump(&mut port), Some((Transport::Bluetooth, JOB)));
+    (s, port)
+}
+
+fn by_air(stage: PcSyncStage, why: Option<&str>) -> Option<PcSync> {
+    view(stage, why).map(|v| PcSync {
+        over: Some(Via::Bluetooth),
+        ..v
+    })
+}
+
+#[test]
+fn the_link_is_the_person_s_to_choose() {
+    let (mut s, mut port) = on_air();
+    assert!(matches!(
+        port.jobs.pop(),
+        Some(Job::Sync { on: Transport::Bluetooth, stores, names, .. }) if stores.len() == 2 && names.service == "Desk"
+    ));
+    let result = Ok(Outcome::Synced(Synced::Done(Box::new(service()))));
+    s.update(Transport::Bluetooth, &Update::Finished { id: JOB, result });
+    assert_eq!(s.view_changed(), by_air(PcSyncStage::Done, None));
+    // one chosen is not kept for the next
+    s.ask(false, false, None);
+    assert_eq!(s.link(), Some(Transport::Usb));
+    assert_eq!(s.view_changed(), view(PcSyncStage::Waiting, None));
+    s.stop();
+    s.view_changed();
+    // a link it has not
+    s.ask(false, false, Some(Via::Infrared));
+    assert!(!s.busy());
+    assert_eq!(s.view_changed().and_then(|v| v.why).as_deref(), Some(words::NO_LINK));
+}
+
+#[test]
+fn what_the_phone_asks_over_bluetooth_is_said() {
+    let (mut s, _) = on_air();
+    let asks = |what| Update::Asks { id: JOB, what };
+    let code = Ask::Code(String::from("1234"));
+    for (what, stage, why) in [
+        (
+            Some(code),
+            PcSyncStage::Waiting,
+            Some("If the phone asks for a code, enter 1234. It waits only a short time."),
+        ),
+        (None, PcSyncStage::Running, None),
+        (Some(Ask::Accept), PcSyncStage::Waiting, Some(words::ACCEPT)),
+        (None, PcSyncStage::Running, None),
+    ] {
+        s.update(Transport::Bluetooth, &asks(what));
+        assert_eq!(s.view_changed(), by_air(stage, why));
+    }
+}
+
+#[test]
+fn a_phone_that_does_not_let_the_computer_in_says_why() {
+    for (t, why) in [
+        (Trouble::NotFound, words::NOT_ON_AIR),
+        (Trouble::NotTaken, words::NOT_ON_AIR),
+        (Trouble::NotAccepted, words::NOT_ACCEPTED),
+        (Trouble::NotPaired, words::NOT_ACCEPTED),
+        (Trouble::WrongCode, words::WRONG_CODE),
+        (Trouble::NoService, words::NO_LINK),
+    ] {
+        let (mut s, _) = on_air();
+        let result = Err(JobError::Link(Error::Bluetooth(t)));
+        s.update(Transport::Bluetooth, &Update::Finished { id: JOB, result });
+        assert_eq!(s.view_changed(), by_air(PcSyncStage::Failed, Some(why)));
+        assert_eq!((s.turn(true), s.busy()), (SyncTurn::default(), false), "{why}");
+    }
+    // one that had said something keeps it, though no cable says that the phone was there
+    let (mut s, _) = on_air();
+    let mut now = service();
+    (now.session.messages, now.session.stage) = (2, Stage::Results);
+    let standing = Standing(Box::new(now));
+    s.update(
+        Transport::Bluetooth,
+        &Update::Service {
+            id: JOB,
+            service: standing,
+        },
+    );
+    let result = Err(JobError::Link(Error::Timeout(String::from("it left"))));
+    s.update(Transport::Bluetooth, &Update::Finished { id: JOB, result });
+    assert_eq!(s.view_changed(), by_air(PcSyncStage::Failed, Some(words::ENDED)));
+    assert!(s.turn(true).back.is_some());
 }

@@ -79,7 +79,7 @@ export function syncSlice(
     if (pc.stage === "ready") sendSettings();
   });
   core.on("status", (status) => {
-    const { stage, air, why } = get().sync.pc;
+    const { stage, air, why, over } = get().sync.pc;
     if (!status.powered && !off && (stage === "waiting" || stage === "running")) {
       off = true;
       core.stopSynchronise?.();
@@ -102,9 +102,9 @@ export function syncSlice(
       sendSettings();
     }
     // its infrared is off after a start, and only its person turns it on
-    else if (get().phone?.face.sync_way?.via === "infrared")
+    else if ((over ?? get().phone?.face.sync_way?.via) === "infrared")
       set({ sync: { ...get().sync, pc: { stage: "failed", why: SYNC_INFRARED_AGAIN } } });
-    else core.synchronise?.();
+    else core.synchronise?.(over === undefined ? undefined : { over });
   });
   return {
     sync: NO_SYNC,

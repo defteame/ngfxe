@@ -18,8 +18,8 @@ use crate::face::{Face, KeyFunction};
 use crate::library::RestartFrom;
 use crate::premade::RegistryChange;
 use ngfxe_app_model::command::{PhoneCmd, hold_ms};
-use ngfxe_app_model::content::QueueCmd;
 use ngfxe_app_model::content::headset::HeadsetCmd;
+use ngfxe_app_model::content::{QueueCmd, Via};
 use ngfxe_app_model::files::{FileHeld, FolderHeld};
 use ngfxe_app_model::folder::CardFrom;
 use ngfxe_app_model::keycode::{Code, Mods};
@@ -1449,9 +1449,9 @@ pub enum Command {
     },
     /// Stops the delete that waits or is under way ([`Event::FilesDeleted`] says so).
     StopDelete,
-    /// Synchronises the running phone's contacts and calendar with what its operator's Sync service keeps, over a cable or
-    /// infrared, as a PC does ([`crate::face::Face::sync_way`]): [`Event::PcSync`] says how it goes, [`Event::Sync`] what
-    /// changed. One at a time.
+    /// Synchronises the running phone's contacts and calendar with what its operator's Sync service keeps, over a cable,
+    /// infrared or Bluetooth, as a PC does ([`crate::face::Face::sync_way`]): [`Event::PcSync`] says how it goes,
+    /// [`Event::Sync`] what changed. One at a time.
     Synchronise {
         /// The person agreed to the restart the phone needs first (`PcSync`'s `needs_restart`): it gets what it lacks and
         /// switches itself off. The page switches it on, and asks again without this.
@@ -1463,6 +1463,10 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "core::ops::Not::not")]
         #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
         air: bool,
+        /// The link, one of [`crate::face::Face::sync_way`]'s and [`crate::face::Face::sync_also`]'s; none: the first.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        over: Option<Via>,
     },
     /// Stops the synchronisation that waits or is under way ([`Event::PcSync`] answers). Nothing is lost or doubled: the
     /// next one compares everything.

@@ -865,7 +865,7 @@ impl Core {
             Command::DeleteFiles { files, folders } => self.delete_files(files, folders),
             Command::MakeFolder { folder, name } => self.make_folder(folder, name),
             Command::StopDelete => self.stop_delete(),
-            Command::Synchronise { restart, air } => self.synchronise(restart, air),
+            Command::Synchronise { restart, air, over } => self.synchronise(restart, air, over),
             Command::StopSynchronise => self.stop_synchronise(),
             Command::Pick { what, folder } => self.pick(what, folder),
             Command::Drop { paths } => self.drop_paths(paths.into_iter().map(PathBuf::from).collect()),

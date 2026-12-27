@@ -759,9 +759,9 @@ export interface SyncSlice {
   sync: SyncShown;
   /** Contacts and calendar files put into the service (`sync_in`), or a word why not. */
   addToSync(files: readonly File[]): Promise<void>;
-  /** The phone synchronised with the computer over its face's `sync_way`, or for its own Sync program (`air`) made ready and
-   *  sent that program's settings, after the `restart` it needs where the person agreed to that; and that stopped. */
-  synchronise(how?: { restart?: boolean; air?: boolean }): void;
+  /** The phone synchronised with the computer over its face's `sync_way`, or `over` another, or for its own Sync program
+   *  (`air`) made ready and sent that program's settings, after the `restart` it needs where the person agreed to that; and that stopped. */
+  synchronise(how?: { restart?: boolean; air?: boolean; over?: Via }): void;
   stopSynchronise(): void;
   /** The entries that may be at the phone already (`SyncKept.unsure`) go to it with the next synchronisation. */
   sendUnsure(): void;

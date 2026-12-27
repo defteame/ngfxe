@@ -45,6 +45,7 @@ import type {
   SkinSvgImported,
   SpeedSwitch,
   StoreChoice,
+  Via,
 } from "./generated/protocol.ts";
 import type { FilesExport } from "./phone-files/files.ts";
 import type { NewMemoryCard } from "./phone-files/messages.ts";
@@ -612,13 +613,13 @@ export interface NgfxeCore {
   /** Stops the delete; the files before it stay deleted, and an app that was begun is finished. */
   stopDelete(): void;
   /** Synchronises the running phone's contacts and calendar with what its operator's Sync service keeps (the `sync`
-   *  event's), over a cable or infrared as a PC does: for a phone whose face has `sync_way`. `pc_sync` events say how it
-   *  goes, and a `sync` event what it changed. One at a time. At the stage `needs_restart` nothing began: once the person
+   *  event's), over a cable, infrared or Bluetooth as a PC does: for a phone whose face has `sync_way`, or `over` one of
+   *  its `sync_also`. `pc_sync` events say how it goes, and a `sync` event what it changed. One at a time. At the stage `needs_restart` nothing began: once the person
    *  agrees, asked for with `restart`, the phone gets what it lacks and switches itself off (`restarting`); switch it on,
    *  and ask again without it. `air`: the phone's own Sync program is to do it, over the network (a face whose `sync` is
    *  `sent_alone`): the phone is only made ready for the settings, in the same steps, and at the stage `ready` they can be
    *  sent. */
-  synchronise(how?: { restart?: boolean; air?: boolean }): void;
+  synchronise(how?: { restart?: boolean; air?: boolean; over?: Via }): void;
   /** Stops it. Nothing is lost or doubled: the next one compares everything. */
   stopSynchronise(): void;
   /** The firmware this ngfxe runs and builds, per model and hardware revision: the factory's own table, with the

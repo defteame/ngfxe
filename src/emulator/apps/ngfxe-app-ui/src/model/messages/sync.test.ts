@@ -140,6 +140,17 @@ describe("synchronisation's words", () => {
     expect(line(true)).toBe("Synchronised at 16:42. To the phone: 1 contact.");
   });
 
+  it("names the link one goes over, the phone's first where nobody chose another", () => {
+    const line = (over?: "bluetooth") =>
+      lastSync(
+        { stage: "none", counts: [], pc: { stage: "running", ...(over === undefined ? {} : { over }) }, at: null },
+        { sync_way: { via: "usb", before: [] } },
+        null,
+        true,
+      )?.text;
+    expect([line(), line("bluetooth")]).toEqual(["Synchronising over the USB cable…", "Synchronising over Bluetooth…"]);
+  });
+
   it("promises nothing about doubled entries above those the phone may have", () => {
     const line = (stage: SyncStage, why: string | null, powered: boolean, unsure: string[]) =>
       lastSync(

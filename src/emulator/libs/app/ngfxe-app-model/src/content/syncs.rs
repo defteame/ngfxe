@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The phone's contacts, calendar and notes made the same as the ones the operator's Sync service keeps, with the
-//! computer at the phone in the place of the network ([`ngfxe_pc::sync`]): over a cable or infrared, the computer
-//! beginning ([`Syncs`]).
+//! computer at the phone in the place of the network ([`ngfxe_pc::sync`]): over a cable, infrared or Bluetooth, the
+//! computer beginning ([`Syncs`]).
 //!
 //! The service is the running phone's network's, and the computer only borrows it. It asks for a copy with one exchange
 //! and has it with the next ([`Syncs::lent`]); what became of the copy goes back once the phone is done
@@ -21,17 +21,19 @@
 use std::time::Duration;
 
 use ngfxe_content::JobOptions;
-use ngfxe_pc::job::{Job, JobError, Outcome};
+use ngfxe_pc::job::{Ask, Job, JobError, Outcome};
 use ngfxe_pc::sync::Synced;
 use ngfxe_pc::sync::version::{ASSUMED, Given};
 use ngfxe_pc::virtual_pc::RESTORED;
-use ngfxe_pc::{Error, JobId, Transport, Update};
+use ngfxe_pc::{Error, JobId, Transport, Trouble, Update};
 use ngfxe_syncml::{Names, Service};
 
+use super::Via;
 use super::cable::SyncTurn;
 use super::flow::PcPort;
+use super::module::via;
 use crate::personal::words::RESTORED as WENT_BACK;
-use crate::sync::{PcSync, PcSyncStage, words};
+use crate::sync::{PcSync, PcSyncStage, enter, words};
 
 /// How long a job looks for the phone, of the phone's own time: it may still be starting.
 const LOOKS: Duration = Duration::from_secs(60);
@@ -63,15 +65,26 @@ enum At {
     Off,
 }
 
+/// A link the phone synchronises over with a computer.
+#[derive(Debug)]
+struct Way {
+    link: Transport,
+    /// The stores it does.
+    stores: Vec<String>,
+    /// What the computer calls itself and its stores to this phone.
+    names: Names,
+}
+
 /// The synchronisations a person asked for (module head).
 #[derive(Debug, Default)]
 pub struct Syncs {
-    /// The link the phone synchronises over with a computer, and the stores it does; `None`: it does not.
-    over: Option<(Transport, Vec<String>)>,
+    /// The links the phone synchronises over with a computer; none: it does not.
+    ways: Vec<Way>,
+    /// The one of them the last was asked for over, and whether the person chose it.
+    way: usize,
+    chosen: Option<Via>,
     /// The hardware version of its board, where one is known.
     version: Option<&'static str>,
-    /// What the computer calls itself and its stores to this phone.
-    names: Names,
     /// What was asked for last is for the phone's own Sync program.
     air: bool,
     at: At,
@@ -86,14 +99,17 @@ pub struct Syncs {
 }
 
 impl Syncs {
-    /// The synchronisations over `link`, of the `notes` too.
+    /// These over `link` too, of the `notes` too, of a phone that goes by the `names` the computer begins with there. The
+    /// first link is the one used where the person chooses none.
     #[must_use]
-    pub fn over(link: Option<(Transport, bool)>) -> Syncs {
-        let stores = |notes| STORES[..if notes { 3 } else { 2 }].iter().map(|s| (*s).to_owned());
-        Syncs {
-            over: link.map(|(t, notes)| (t, stores(notes).collect())),
-            ..Syncs::default()
-        }
+    pub fn over(mut self, link: Transport, notes: bool, names: Names) -> Syncs {
+        let stores = STORES[..if notes { 3 } else { 2 }].iter();
+        self.ways.push(Way {
+            link,
+            stores: stores.map(|s| (*s).to_owned()).collect(),
+            names,
+        });
+        self
     }
 
     /// These, for a phone whose board has the hardware `version`; `None`: it is not known, and [`ASSUMED`] serves.
@@ -102,27 +118,24 @@ impl Syncs {
         Syncs { version, ..self }
     }
 
-    /// These, for a phone that goes by the `names` the computer begins with.
-    #[must_use]
-    pub fn under(self, names: Names) -> Syncs {
-        Syncs { names, ..self }
-    }
-
-    /// The link, where the phone synchronises over one.
+    /// The link of the one asked for last, or the first; none where the phone synchronises over none.
     #[must_use]
     pub fn link(&self) -> Option<Transport> {
-        self.over.as_ref().map(|(t, _)| *t)
+        self.ways.get(self.way).map(|w| w.link)
     }
 
     /// Synchronises the phone. One at a time: another request while it waits or runs changes nothing. `restart`: the
     /// person agreed to the restart that [`PcSyncStage::NeedsRestart`] is about, and that comes first. `air`: the phone's
-    /// own program is to synchronise, and the computer only makes the phone ready for it.
-    pub fn ask(&mut self, restart: bool, air: bool) {
+    /// own program is to synchronise, and the computer only makes the phone ready for it. `over`: the link the person
+    /// chose.
+    pub fn ask(&mut self, restart: bool, air: bool, over: Option<Via>) {
         if self.busy() {
             return;
         }
-        self.air = air;
-        if self.over.is_none() && !air {
+        (self.air, self.chosen) = (air, over);
+        let way = self.ways.iter().position(|w| over.is_none_or(|o| o == via(w.link)));
+        self.way = way.unwrap_or_default();
+        if way.is_none() && !air {
             return self.says(PcSyncStage::Failed, Some(words::NO_LINK));
         }
         self.at = match (restart, air) {
@@ -192,12 +205,12 @@ impl Syncs {
     pub fn pump(&mut self, port: &mut dyn PcPort) -> Option<(Transport, JobId)> {
         let job = match &self.at {
             At::Lent(service) => {
-                let (on, stores) = self.over.as_ref()?;
+                let way = self.ways.get(self.way)?;
                 Job::Sync {
-                    on: *on,
+                    on: way.link,
                     service: service.clone(),
-                    stores: stores.clone(),
-                    names: Box::new(self.names),
+                    stores: way.stores.clone(),
+                    names: Box::new(way.names),
                     obex_max: JobOptions::default().obex_max,
                     timeout: LOOKS,
                 }
@@ -228,7 +241,7 @@ impl Syncs {
 
     /// A job at the phone's version service: a phone on the USB cable has it there, any other on the FBUS cable.
     fn on_its_cable(&self, job: Job) -> Job {
-        if self.link() == Some(Transport::Usb) {
+        if self.ways.iter().any(|w| w.link == Transport::Usb) {
             Job::OnUsb {
                 job: Box::new(job),
                 timeout: LOOKS,
@@ -261,6 +274,8 @@ impl Syncs {
         }
         match u {
             Update::Service { id, service } if *id == own => {
+                // it is there, whatever its link says of that
+                self.met = true;
                 if let At::Runs(_, now) = &mut self.at {
                     now.clone_from(&service.0);
                 }
@@ -268,7 +283,14 @@ impl Syncs {
             Update::Note { id, text } if *id == own && text.starts_with("waiting") => {
                 self.says(PcSyncStage::Waiting, Some(words::TOOL));
             }
-            Update::Started { id, .. } | Update::Note { id, .. } if *id == own => self.says(stage, None),
+            // over Bluetooth the phone asks its person before it lets the computer in
+            Update::Asks { id, what: Some(what) } if *id == own => match what {
+                Ask::Accept => self.says(PcSyncStage::Waiting, Some(words::ACCEPT)),
+                Ask::Code(code) => self.says(PcSyncStage::Waiting, Some(&enter(code))),
+            },
+            Update::Started { id, .. } | Update::Note { id, .. } | Update::Asks { id, what: None } if *id == own => {
+                self.says(stage, None);
+            }
             Update::Finished { id, result } if *id == own => match core::mem::take(&mut self.at) {
                 At::Runs(_, now) => self.finished(now, result),
                 At::Asks(..) => self.looked(result),
@@ -326,6 +348,16 @@ impl Syncs {
             Err(JobError::Link(Error::Timeout(_))) if !self.met => {
                 return self.says(PcSyncStage::Failed, Some(words::SILENT));
             }
+            // it was not let in, and nothing was begun
+            Err(JobError::Link(Error::Bluetooth(t))) => {
+                let why = match t {
+                    Trouble::NotFound | Trouble::NotTaken => words::NOT_ON_AIR,
+                    Trouble::NotAccepted | Trouble::NotPaired => words::NOT_ACCEPTED,
+                    Trouble::WrongCode => words::WRONG_CODE,
+                    Trouble::NoService => words::NO_LINK,
+                };
+                return self.says(PcSyncStage::Failed, Some(why));
+            }
             Err(JobError::Stopped(_)) => words::STOPPED,
             Err(JobError::Link(_)) if self.gone => words::CABLE_OUT,
             _ => words::ENDED,
@@ -341,6 +373,7 @@ impl Syncs {
             stage,
             why: why.map(str::to_owned),
             air: self.air,
+            over: self.chosen,
         };
         if v != self.view {
             (self.view, self.moved) = (v, true);

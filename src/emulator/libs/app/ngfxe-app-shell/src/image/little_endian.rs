@@ -13,7 +13,9 @@ use ngfxe_catalogue::FirmwareIdentity;
 use ngfxe_fw_mcu::ident::IdentError;
 use ngfxe_fw_mcu::tiku::header;
 
-use super::{ImageMachine, ResolveError, send_ways, sends_files, special_texts, sync_quiet, sync_way, takes};
+use super::{
+    ImageMachine, ResolveError, send_ways, sends_files, special_texts, sync_also, sync_quiet, sync_way, takes,
+};
 
 /// Where these images are linked: flash address 0.
 const LINK_BASE: u32 = 0;
@@ -84,6 +86,7 @@ fn resolved(
         sends: content.and_then(sends_files),
         takes: content.and_then(takes),
         sync_way: content.and_then(sync_way),
+        sync_also: content.map(sync_also).unwrap_or_default(),
         sync_quiet: content.is_some_and(sync_quiet),
         sync_off: r.sync_off().map(|s| s.why),
         files: content.is_some(),
