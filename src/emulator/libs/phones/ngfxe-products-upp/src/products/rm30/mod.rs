@@ -38,6 +38,7 @@ use crate::shared;
 use crate::shared::volume;
 
 pub mod content;
+pub mod keypad;
 
 /// Cites a cell of the 6020's catalog folder.
 macro_rules! folder {
@@ -260,7 +261,7 @@ pub static RM30_R1: Board = Board {
     bands: BANDS,
     step_node: &NODE,
     ui_node: &NODE,
-    keys: &shared::keypad::KEYPAD_RM30,
+    keys: &keypad::KEYPAD_RM30,
     // 760 mAh, as the system module chapter rates it (p.21)
     battery: Some(&power::BL5B),
     draw_ma: shared::uem::DRAW_MA,

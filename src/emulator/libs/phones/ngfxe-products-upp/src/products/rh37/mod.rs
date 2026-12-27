@@ -41,6 +41,7 @@ use crate::shared::builds::{self, Verified};
 use crate::shared::volume;
 
 pub mod content;
+pub mod keypad;
 
 /// Cites a cell of the 3220's catalog folder.
 macro_rules! folder {
@@ -368,7 +369,7 @@ pub static RH37_6253: Board = Board {
     bands: BANDS,
     step_node: &NODE_6253,
     ui_node: &NODE_6253,
-    keys: &shared::keypad::KEYPAD_RH37,
+    keys: &keypad::KEYPAD_RH37,
     battery: Some(&power::BL5B),
     draw_ma: shared::uem::DRAW_MA,
     legality: &[],

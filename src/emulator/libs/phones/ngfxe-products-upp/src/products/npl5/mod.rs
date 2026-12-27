@@ -44,6 +44,7 @@ use crate::shared::builds::{self, Verified};
 use crate::shared::volume;
 
 pub mod content;
+pub mod keypad;
 pub mod profile;
 
 /// Cites a cell of the 5140's catalog folder.
@@ -368,7 +369,7 @@ pub static NPL5_R1: Board = Board {
     bands: BANDS,
     step_node: &NODE,
     ui_node: &NODE,
-    keys: &shared::keypad::KEYPAD_NPL5,
+    keys: &keypad::KEYPAD_NPL5,
     // 760 mAh, as the general chapter rates it
     battery: Some(&power::BL5B),
     draw_ma: shared::uem::DRAW_MA,

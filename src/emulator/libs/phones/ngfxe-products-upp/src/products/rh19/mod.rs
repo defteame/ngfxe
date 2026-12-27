@@ -48,6 +48,7 @@ use ngfxe_parts::{combo, panels, power, rf, uem, upp};
 use crate::shared::{self, builds, volume};
 
 pub mod content;
+pub mod keypad;
 
 /// Cites a cell of the 3100's catalog folder.
 macro_rules! folder {
@@ -224,7 +225,7 @@ pub static RH19_2701: Board = Board {
     bands: BANDS,
     step_node: &NODE,
     ui_node: &NODE,
-    keys: &shared::keypad::KEYPAD_RH19,
+    keys: &keypad::KEYPAD_RH19,
     // 850 mAh, as the baseband chapter rates it (p.13)
     battery: Some(&power::BL5C_UPP),
     draw_ma: shared::uem::DRAW_MA,
