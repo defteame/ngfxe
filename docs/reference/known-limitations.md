@@ -224,6 +224,7 @@ Both run the same core, so a phone behaves the same in each. What differs is wha
 | Camera and microphone | the browser's, as it allows | the computer's, which the app asks once per phone |
 | The DSP stand-in | a second module: switching restarts the core, the phone stopped | one core runs both |
 | The DSP's own code | translated to WebAssembly; a call's first seconds are slower on a page that is not cross-origin isolated | translated to native code |
+| Short stops in the sound | with *Sound buffer* on, as it is at first, a call can stop for a second or two at a pause in the speech after a key; when the computer fell behind shortly before, at any pause in the speech, and the FM radio in a soft passage | the same, but *Sound buffer* is off at first |
 | Snapshots | kept in the browser's storage, each also downloaded | files |
 | The 6230, the 7610 and the 6600 | modules of their own, one for the 6230 and one for the other two, downloaded on a page that holds or makes one | in the same program |
 
