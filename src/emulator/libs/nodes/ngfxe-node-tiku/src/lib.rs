@@ -74,6 +74,7 @@ mod idle;
 mod infrared;
 mod keys;
 mod latches;
+mod lead_device;
 mod lead_window;
 pub mod levers;
 pub mod line;

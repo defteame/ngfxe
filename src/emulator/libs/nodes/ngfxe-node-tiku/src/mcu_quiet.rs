@@ -14,6 +14,7 @@
 //! | `tc` | TC, the memory controller's words, either way | a line, for a copy start it refuses |
 //! | `icv` | the IRQ and FIQ controllers, read | nothing: every register reads as it stands |
 //! | `ctsi` | the CTSI's rows the UPP's block holds (its timer's and its sleep clock's counts, the masks, the `IIDR`s, the latches), read | the CTSI's outputs (`crate::quiet::Marks`: the pending words, the DSP's requests, the MCU's lines and clock, the system select, the window bits, the engine's strobes) and its due: a read brings the timer, the sleep clock and the timing engine to the access first |
+//! | `cbus` | the UIF's `CBAR`, read: whether the serial bus's transfer is under way | nothing: a transfer ends at its due, in a device phase; the read counts itself |
 //! | `icv-nest` | the IRQ and FIQ controllers' `FORBID`, `PERMIT` and `NESTCOUNT`, written | the controller's line, which bank 0's depth gates (`ngfxe_ip_wd2::icv::Icv::line`) |
 //!
 //! The node's dispatch declares an access of a row quiet (`Devs`'s `DeviceSet` impl) when the effects' mark after it is
@@ -55,6 +56,8 @@ pub enum Row {
     Ctsi,
     /// The IRQ and FIQ controllers' depths, written.
     IcvNest,
+    /// The serial bus's address and status register, read.
+    Cbus,
 }
 
 impl Row {
@@ -66,18 +69,24 @@ impl Row {
 }
 
 /// Every row, by its name (`mcu-quiet.ROW`).
-pub const ROWS: [(&str, Row); 6] = [
+pub const ROWS: [(&str, Row); 7] = [
     ("nor", Row::Nor),
     ("osmo", Row::Osmo),
     ("tc", Row::Tc),
     ("icv", Row::Icv),
     ("ctsi", Row::Ctsi),
     ("icv-nest", Row::IcvNest),
+    ("cbus", Row::Cbus),
 ];
 
 /// Every row on.
-pub const ALL_ROWS: u8 =
-    Row::Nor.bit() | Row::Osmo.bit() | Row::Tc.bit() | Row::Icv.bit() | Row::Ctsi.bit() | Row::IcvNest.bit();
+pub const ALL_ROWS: u8 = Row::Nor.bit()
+    | Row::Osmo.bit()
+    | Row::Tc.bit()
+    | Row::Icv.bit()
+    | Row::Ctsi.bit()
+    | Row::IcvNest.bit()
+    | Row::Cbus.bit();
 
 /// The row of an access to device `dev` at byte offset `off`, a write where `write`; `None` for an access the rule
 /// leaves out.
@@ -91,6 +100,7 @@ pub fn row(dev: DevId, off: u32, write: bool) -> Option<Row> {
             Answer::Icv | Answer::Ficv if !write => Some(Row::Icv),
             Answer::Ctsi if !write && ctsi_shared(off) => Some(Row::Ctsi),
             Answer::Icv | Answer::Ficv if write && depth(off) => Some(Row::IcvNest),
+            Answer::Uif if !write && off == ngfxe_ip_upp::uif::cbus::CBAR => Some(Row::Cbus),
             _ => None,
         },
     }

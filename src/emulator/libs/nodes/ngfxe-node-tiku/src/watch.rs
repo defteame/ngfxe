@@ -7,9 +7,9 @@
 //!   its bytes ([`Access`]); a full access (a device, a window onto a DSP's memory, the API RAM) fouls the recording and
 //!   acts as ever.
 //! - [`WatchMode::Lead`]: the MCU runs ahead of a DSP (`crate::mcu_lead`). A plain write the DSPs can read and every full
-//!   access foul the lead and are refused before they act; the bytes each plain write replaces are journaled, to be put
-//!   back if the lead is set back past it. A fetch that faults fouls it too, and the MMU's walk may not leave the plain
-//!   path.
+//!   access but the quiet ones `crate::lead_device` keeps foul the lead and are refused before they act; the bytes each
+//!   plain write replaces are journaled, to be put back if the lead is set back past it. A fetch that faults fouls it
+//!   too, and the MMU's walk may not leave the plain path.
 //!
 //! The MMU's table walk is not watched (`Fab::table_read`): the TLB is not state and the walk is not counted. A full
 //! access the watch refuses acts on nothing and reads 0, with no abort. Not state.

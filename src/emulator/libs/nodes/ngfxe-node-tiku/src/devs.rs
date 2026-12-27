@@ -385,7 +385,7 @@ impl Devs {
     }
 
     /// One read of device `dev`.
-    fn read_dev(&mut self, dev: DevId, a: &Access, stores: &mut Stores, fx: &mut Effects) -> u32 {
+    pub(crate) fn read_dev(&mut self, dev: DevId, a: &Access, stores: &mut Stores, fx: &mut Effects) -> u32 {
         match dev {
             id::OSMO => return self.osmo.as_mut().map_or(0, |o| Device::read(o, a, fx)),
             id::NOR => {
@@ -470,7 +470,7 @@ impl Devs {
     }
 
     /// One write to device `dev`.
-    fn write_dev(&mut self, dev: DevId, a: &Access, value: u32, stores: &mut Stores, fx: &mut Effects) {
+    pub(crate) fn write_dev(&mut self, dev: DevId, a: &Access, value: u32, stores: &mut Stores, fx: &mut Effects) {
         match dev {
             id::OSMO => {
                 if let Some(o) = self.osmo.as_mut() {

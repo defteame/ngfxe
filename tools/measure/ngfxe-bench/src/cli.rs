@@ -78,6 +78,8 @@ usage: ngfxe-bench classes (--aa | --base EXE | --wasm DIR [--node EXE] [--call 
                         on as the node is built), dsps-apart.first-blocks.after[.N] (that run in its blocks only once it
                         is still going N steps past the window's top, 16 by default), mcu-lead.closed-loops (a counted
                         delay loop the MCU's part of a lead meets taken in closed form over the lead's steps, off as the
+                        node is built), mcu-lead.quiet-devices (the MCU's quiet accesses to the interrupt controllers,
+                        the trace window, the CTSI's MCU timer and the serial bus's status kept in a lead, on as the
                         node is built), mcu-lead.mask-check[.N] (every translated run's TLB checked against the TLB with
                         no masking, the masking turned at random between runs, N its seed; `mcuxlat` counts any that
                         differ); both options may be repeated and add up, a name turned both on and off refused

@@ -43,7 +43,8 @@
 //!   every such phase is full.
 //! - [`MCU_QUIET`]: an MCU load or store whose device accesses change nothing a step's end looks at leaves the step as
 //!   touched as it was and marks nothing stale (`crate::mcu_quiet`): the NOR's, the trace window's and TC's accesses,
-//!   the interrupt controllers' reads and their depths written, and the CTSI's reads of the rows the UPP's block holds.
+//!   the interrupt controllers' reads and their depths written, the reads of the serial bus's status, and the CTSI's
+//!   reads of the rows the UPP's block holds.
 //!   Off, every such access touches the step. Each row of the rule has its own name, `mcu-quiet.ROW`
 //!   ([`crate::mcu_quiet::ROWS`]), for the tests.
 //! - [`QUIET_WRITES`]: a DSP's write into memory another master sees (the SDRAM window, its API RAM, its block where
@@ -68,6 +69,9 @@
 //!   random between runs; `mcu-lead.mask-check.N` seeds the random choices with N. [`MCU_LEAD_WINDOW_WRITES`] (on as
 //!   built): the MCU's writes into the SDRAM the DSPs' window shows are kept in a lead beside one DSP, each with its
 //!   step (`crate::lead_window`); off, such a write ends the MCU's part of the lead, refused.
+//!   [`MCU_LEAD_QUIET_DEVICES`] (on as built): the MCU's quiet accesses to the interrupt controllers, the trace
+//!   window, the CTSI's MCU timer and the serial bus's status are kept in a lead (`crate::lead_device`); off, each ends
+//!   the MCU's part of the lead, refused.
 //!   [`MCU_LEAD_PAIR_WRITES`]: where both DSPs run in the lead, a DSP's write to its own block runs on in it
 //!   (`crate::quiet_writes`); [`MCU_LEAD_LONE_WRITES`]: where one does.
 //! - [`DSPS_APART`]: in the DSP batch, the steps in which both DSPs run as windows, each DSP through a window alone, the
@@ -162,6 +166,9 @@ pub const MCU_LEAD_WINDOW_WRITES: &str = "mcu-lead.window-writes";
 pub const MCU_LEAD_PAIR_WRITES: &str = "mcu-lead.pair-writes";
 /// [`MCU_LEAD_PAIR_WRITES`] where one DSP runs in the lead. On as built.
 pub const MCU_LEAD_LONE_WRITES: &str = "mcu-lead.lone-writes";
+/// The MCU's quiet device accesses no DSP can see kept in a lead (`crate::lead_device`): the interrupt controllers'
+/// reads and depths, the trace window's writes, the MCU timer's reads, the serial bus's status. On as built.
+pub const MCU_LEAD_QUIET_DEVICES: &str = "mcu-lead.quiet-devices";
 /// A counted delay loop the MCU's part of a lead meets at a known head taken in closed form over the lead's steps, as the
 /// waiting rule's stretch takes it (`crate::mcu_lead`); off as built until it is proved.
 pub const MCU_LEAD_CLOSED_LOOPS: &str = "mcu-lead.closed-loops";
@@ -323,6 +330,8 @@ pub struct Levers {
     pub lone_writes: bool,
     /// [`MCU_LEAD_CLOSED_LOOPS`] is on.
     pub closed_loops: bool,
+    /// [`MCU_LEAD_QUIET_DEVICES`] is on.
+    pub lead_devices: bool,
     /// [`DSPS_APART`] is on.
     pub dsps_apart: bool,
     /// [`DSPS_APART_BACK`] is on.
@@ -383,6 +392,7 @@ impl Default for Levers {
             pair_writes: true,
             lone_writes: true,
             closed_loops: false,
+            lead_devices: true,
             dsps_apart: true,
             apart_back: false,
             apart_fall_back: false,
@@ -562,6 +572,10 @@ impl TikuNode {
             }
             MCU_LEAD_CLOSED_LOOPS => {
                 self.fab.levers.closed_loops = on;
+                true
+            }
+            MCU_LEAD_QUIET_DEVICES => {
+                self.fab.levers.lead_devices = on;
                 true
             }
             DSPS_APART => {

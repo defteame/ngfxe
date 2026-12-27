@@ -2,11 +2,12 @@
 
 //! The device phases' speed rules on a program made here: the MCU's quiet device accesses (`ngfxe_node_tiku::mcu_quiet`)
 //! and the blocks' kept dues (`ngfxe_node_tiku::dues`). A loop reads the IRQ and FIQ controllers, takes the IRQ
-//! controller one deeper and back, writes and reads TC, writes a trace message, reads the CTSI's MCU timer, gives the
-//! NOR die commands that leave it in read array, reads a running timer (no quiet access) and closes the trace message
-//! now and then. Every section's bytes are the same at each of several points with each rule on and off, and with each
-//! row of the first off in turn; with the first on, each row's accesses touched nothing, and the steps they were in took
-//! no device phase of their own; the kept dues are the ones worked out at every phase.
+//! controller one deeper and back, writes and reads TC, writes a trace message, reads the CTSI's MCU timer and the serial
+//! bus's status, gives the NOR die commands that leave it in read array, reads a running timer (no quiet access), and now
+//! and then closes the trace message and starts a transfer on the serial bus. Every section's bytes are the same at each
+//! of several points with each rule on and off, and with each row of the first off in turn; with the first on, each row's
+//! accesses touched nothing, and the steps they were in took no device phase of their own; the kept dues are the ones
+//! worked out at every phase.
 
 mod support;
 
@@ -17,6 +18,7 @@ use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
 use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_core::{AgentId, Node, StepNode, Time};
 use ngfxe_emu_state::{Visitor, save};
+use ngfxe_ip_upp::uif::cbus;
 use ngfxe_node_tiku::levers::{KEPT_DUES, KEPT_DUES_CHECK, MCU_QUIET, MCU_XLAT};
 use ngfxe_node_tiku::mcu_xlat::{McuXlatMode, McuXlatSetup};
 use ngfxe_node_tiku::{ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, board_facts};
@@ -37,6 +39,9 @@ const TRACE_PORT_1: u32 = 0x0C40_0400;
 const TRACE_CMD: u32 = 0x0C40_0000 + 0xFD * 0x400;
 /// The CTSI's rows from 0x100 on (`ngfxe_ip_upp::ctsi`): the MCU timer's `MTPCR` at 0x112, `MTCR` at 0x116.
 const CTSI_100: u32 = 0x0C34_8100;
+/// The UIF's `CBAR` (`ngfxe_ip_upp::uif::cbus`), and a word there that starts a read of the power chip's register 0.
+const CBAR: u32 = 0x0C34_8400 + cbus::CBAR;
+const CBUS_READ: u32 = (cbus::AR_START_READ | 1 << cbus::AR_DEV_SHIFT) as u32;
 /// Timer0: its mode at 4, its count at 0x10 (`ngfxe_ip_wd2::timer`).
 const TIMER0: u32 = 0x0C3C_0000;
 
@@ -92,8 +97,8 @@ fn nor() -> (u32, Cmdset) {
 }
 
 /// The loop: the controllers read, the IRQ controller one deeper and back, TC written and read, a trace byte, the CTSI's
-/// MCU timer read, the NOR's commands that leave it in read array, the timer read, the trace message closed every 64th
-/// round, and a delay.
+/// MCU timer and the serial bus's status read, the NOR's commands that leave it in read array, the timer read, the trace
+/// message closed and a transfer started every 64th round, and a delay.
 fn program() -> Vec<u32> {
     let (base, set) = nor();
     let mut a = Asm::default();
@@ -106,10 +111,14 @@ fn program() -> Vec<u32> {
         .lit(10, base + 0x0554)
         .lit(13, TRACE_CMD)
         .lit(11, CTSI_100)
+        .lit(12, CBAR)
+        .lit(14, CBUS_READ)
         .lit(3, 0x00FF_FFFF)
         .op(0xE588_3010) // STR r3, [r8, #0x10]: the timer's count
         .op(0xE3A0_3001) // MOV r3, #1
         .op(0xE588_3004) // STR r3, [r8, #4]: it runs
+        .op(0xE3A0_100F) // MOV r1, #15
+        .op(0xE14C_10B2) // STRH r1, [r12, #-2]: CBDLR, transfers of 16 bits
         .op(0xE3A0_2000) // MOV r2, #0
         .label("loop")
         .op(0xE594_1010) // LDR r1, [r4, #0x10]: ATTN
@@ -123,6 +132,7 @@ fn program() -> Vec<u32> {
         .op(0xE5C6_2000) // STRB r2, [r6]: a trace byte
         .op(0xE1DB_11B2) // LDRH r1, [r11, #0x12]: the CTSI's MTPCR
         .op(0xE1DB_11B6) // LDRH r1, [r11, #0x16]: its MTCR
+        .op(0xE1DC_10B0) // LDRH r1, [r12]: the serial bus's status
         .op(0xE3A0_10FF) // MOV r1, #0xFF
         .op(0xE1C7_10B0); // STRH r1, [r7]: read array (a reset on an AMD die)
     if set == Cmdset::Amd {
@@ -138,6 +148,7 @@ fn program() -> Vec<u32> {
         .op(0xE312_003F) // TST r2, #0x3F
         .op(0x03A0_1001) // MOVEQ r1, #1
         .op(0x05CD_1000) // STRBEQ r1, [r13]: the message on port 1 closed
+        .op(0x01CC_E0B0) // STRHEQ r14, [r12]: a transfer
         .op(0xE3A0_0028) // MOV r0, #40
         .label("delay")
         .op(0xE250_0001) // SUBS r0, r0, #1
@@ -265,7 +276,9 @@ fn quiet_accesses_leave_the_machine_as_the_rule_off() {
             "{is} phases on a touched step with the rule, {was} without"
         );
     }
-    assert_eq!(off.fab().ends.mcu_quiet, [0; 6], "the rule off");
+    assert_eq!(off.fab().ends.mcu_quiet, [0; 7], "the rule off");
+    let bus = &off.fab().d.uif.cbus;
+    assert!(bus.n_busy_polls > 10, "the status read busy: {}", bus.n_busy_polls);
 }
 
 /// Each row off in turn (`mcu-quiet.ROW`), the others on: the same machine, and that row's accesses touching again.

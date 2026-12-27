@@ -146,6 +146,8 @@ pub struct Fab {
     pub(crate) lead_window_on: bool,
     /// The writes it kept.
     pub(crate) lead_window: crate::lead_window::LeadWindow,
+    /// The MCU's quiet device accesses it keeps (`crate::lead_device`).
+    pub(crate) lead_devices: crate::lead_device::LeadDevices,
     /// What the cores last took in (`crate::marks`): the MCU's lines at its last look, the DSPs' inputs at their last
     /// sampling. Not state: a load marks both stale.
     pub seen: crate::marks::Seen,
@@ -291,6 +293,7 @@ impl Fab {
             lead_now: 0,
             lead_window_on: false,
             lead_window: crate::lead_window::LeadWindow::default(),
+            lead_devices: crate::lead_device::LeadDevices::default(),
             seen: crate::marks::Seen::default(),
             grid_point: false,
             long: false,
@@ -440,8 +443,13 @@ impl Fab {
     /// A CPU load through the bus's full path.
     #[inline(never)]
     fn cpu_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
-        if self.watch.mode != WatchMode::Off && !self.watched_full(pa, false) {
-            return Data::ok(0);
+        if self.watch.mode != WatchMode::Off {
+            if let Some(v) = self.lead_device_read(pa, w, ctx) {
+                return Data::ok(v);
+            }
+            if !self.watched_full(pa, false) {
+                return Data::ok(0);
+            }
         }
         self.meets_block(pa, u32::from(w.bytes()));
         let ac = self.cpu_ac(ctx);
@@ -468,7 +476,9 @@ impl Fab {
     /// A CPU store through the bus's full path.
     #[inline(never)]
     fn cpu_write(&mut self, pa: u32, w: Width, value: u32, ctx: &Origin) -> Ack {
-        if self.watch.mode != WatchMode::Off && !self.watched_full(pa, true) {
+        if self.watch.mode != WatchMode::Off
+            && (self.lead_device_write(pa, w, value, ctx) || !self.watched_full(pa, true))
+        {
             return Ack::OK;
         }
         self.meets_block(pa, u32::from(w.bytes()));

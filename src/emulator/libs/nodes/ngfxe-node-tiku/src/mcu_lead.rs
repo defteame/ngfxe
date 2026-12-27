@@ -20,11 +20,11 @@
 //!
 //! While the MCU runs ahead (the fabric's watch in its lead mode, `crate::watch`), these are refused before they act,
 //! and the step holding the instruction is not kept: an access through the full path (a device, the API RAM, the NAND,
-//! anything not plain), a plain write the DSPs can read (the SDRAM their window shows; the windows onto their blocks
-//! never take the plain path), a fetch that faults. Nor is a step kept whose instruction moved an event (an exception,
-//! the mode, the wait, a coprocessor write: `ngfxe_cpu_arm::arch::ArchEvents`), or after whose instruction an
-//! interrupt line that is up would be taken: the core's lines are held down while it runs ahead, and no interrupt is
-//! entered in a lead.
+//! anything not plain; with `mcu-lead.quiet-devices` the quiet ones `crate::lead_device` names are kept), a plain write
+//! the DSPs can read (the SDRAM their window shows; the windows onto their blocks never take the plain path), a fetch
+//! that faults. Nor is a step kept whose instruction moved an event (an exception, the mode, the wait, a coprocessor
+//! write: `ngfxe_cpu_arm::arch::ArchEvents`), or after whose instruction an interrupt line that is up would be taken:
+//! the core's lines are held down while it runs ahead, and no interrupt is entered in a lead.
 //!
 //! The MCU's part does not move the node's clock; the DSP's part runs from the lead's first step with its own
 //! (`TikuNode::run_dsp_to`). A set-back puts the core back from its whole at the lead's start (`ArchSave`) and its mark
@@ -92,6 +92,16 @@ impl Undo {
             off,
             n,
             old: old.to_le_bytes(),
+        }
+    }
+
+    /// An entry with nothing to put back, in `store`: the place of a device access (`crate::lead_device`).
+    pub(crate) const fn nothing(store: StoreId) -> Undo {
+        Undo {
+            store,
+            off: 0,
+            n: 0,
+            old: [0; 4],
         }
     }
 
@@ -253,8 +263,10 @@ impl Fab {
     }
 
     /// Puts the journal back down to `len` entries, newest first. The window's writes the lead kept past it are marked
-    /// changed (a DSP or the MCU may have decoded code from them since) and forgotten (`crate::lead_window`).
+    /// changed (a DSP or the MCU may have decoded code from them since) and forgotten (`crate::lead_window`), its device
+    /// accesses undone (`crate::lead_device`).
     pub(crate) fn lead_undo(&mut self, len: usize) {
+        self.lead_devices_undo(len);
         while self.watch.journal.len() > len {
             let Some(u) = self.watch.journal.pop() else { break };
             u.put_back(&mut self.stores);
@@ -436,6 +448,10 @@ pub struct McuLeadStats {
     /// The DSP parts' data reads and fetches of the SDRAM window that met a kept MCU write of a later step
     /// (`mcu-lead.window-writes`), each taken back first (`Fab::lead_window_meet`).
     pub window_meets: [u64; 2],
+    /// The MCU's quiet device accesses kept in leads (`mcu-lead.quiet-devices`): the interrupt controllers' reads
+    /// (those of dropped steps among them), their depths written, the trace window's writes, the MCU timer's reads, the
+    /// serial bus's status reads.
+    pub devices: [u64; 5],
 }
 
 impl McuLeadStats {
@@ -510,6 +526,11 @@ impl McuLeadStats {
                 "mcu-lead  counted loops in closed form: {} over {} step(s), {} instruction(s) passed over",
                 s.closed, s.closed_steps, s.closed_insns
             ),
+            format!(
+                "mcu-lead  quiet device accesses kept: {} read(s) of an interrupt controller, {} depth(s) written, {} \
+                 write(s) into the trace window, {} read(s) of the MCU timer, {} of the serial bus's status",
+                s.devices[0], s.devices[1], s.devices[2], s.devices[3], s.devices[4]
+            ),
         ]
     }
 }
@@ -576,6 +597,7 @@ impl TikuNode {
     pub fn mcu_lead_stats(&self) -> McuLeadStats {
         McuLeadStats {
             window_meets: self.fab.lead_meets,
+            devices: self.fab.lead_devices.counts,
             ..self.mcu_lead.stats
         }
     }
@@ -583,7 +605,7 @@ impl TikuNode {
     /// The leads' report: their counts' lines ([`McuLeadStats::lines`]) and the lockstep's first differences.
     #[must_use]
     pub fn mcu_lead_lines(&self) -> Vec<String> {
-        let mut out = self.mcu_lead.stats.lines();
+        let mut out = self.mcu_lead_stats().lines();
         out.push(self.fab.lead_refusals.line());
         out.extend(self.mcu_lead.first.iter().map(|d| format!("mcu-lead    {d}")));
         out
@@ -734,6 +756,8 @@ impl TikuNode {
         // the window's writes kept in a lead beside one DSP (`crate::lead_window`), refused in one over both
         self.fab.lead_window.clear();
         self.fab.lead_window_on = self.fab.levers.window_writes && k.is_some();
+        // the quiet device accesses kept in either (`crate::lead_device`)
+        self.fab.lead_devices_start(self.fab.levers.lead_devices);
         let (led, stop) = self.lead_mcu(kk);
         #[cfg(mcu_xlat)]
         let (led, stop) = self.lead_check((led, stop), kk);
@@ -754,6 +778,7 @@ impl TikuNode {
             self.mcu_lead.stats.empty += 1;
             self.fab.watch.journal.clear();
             self.lead_window_end();
+            self.fab.lead_devices_end();
             self.mcu_lead.check = None;
             return Lead::No;
         }
@@ -816,6 +841,7 @@ impl TikuNode {
         }
         self.fab.watch.journal.clear();
         self.lead_window_end();
+        self.fab.lead_devices_end();
         self.fab.dsp_writes.clear();
         self.mcu_lead.check = None;
         if kept < want {
@@ -876,6 +902,7 @@ impl TikuNode {
         }
         self.fab.watch.journal.clear();
         self.lead_window_end();
+        self.fab.lead_devices_end();
         self.fab.dsp_writes.clear();
         self.mcu_lead.check = None;
         if kept < want {
@@ -1230,6 +1257,7 @@ impl TikuNode {
         let lines = self.cpu.irq_lines();
         Processor::set_irq_inputs(&mut *self.cpu, IrqInputs::NONE);
         self.fab.watch_lead_on();
+        let devices = self.fab.lead_devices_pause();
         #[cfg(mcu_xlat)]
         let mut x = if self.fab.levers.lead_xlat {
             self.mcu_xlat.take()
@@ -1264,6 +1292,7 @@ impl TikuNode {
             self.mcu_xlat = Some(x);
         }
         let f = &mut *self.fab;
+        f.lead_devices_resume(devices);
         f.watch_lead(false);
         f.note_code();
         f.stop = None;
@@ -1309,7 +1338,7 @@ impl TikuNode {
         let (marks, starts) = (core::mem::take(&mut l.marks), core::mem::take(&mut l.starts));
         let counts = core::mem::take(&mut l.counts);
         let core = (self.cpu.save(), self.cpu.mark());
-        let wrote = self.lead_bytes();
+        let (wrote, devices) = (self.lead_bytes(), self.fab.lead_devices.kept.clone());
         // back to the lead's start (its first mark is the core's) and the MCU's part again, interpreted
         self.mcu_lead.marks = alloc::vec![marks[0]];
         self.lead_set_back(0);
@@ -1339,6 +1368,9 @@ impl TikuNode {
         }
         if self.lead_bytes_differ(&wrote) {
             d.push_str(" the bytes written");
+        }
+        if devices != self.fab.lead_devices.kept {
+            d.push_str(" the device accesses");
         }
         self.lead_checked("the MCU's part", &d);
         self.mcu_lead.check = Some((marks, starts));
@@ -1432,13 +1464,14 @@ impl TikuNode {
         }
     }
 
-    /// The places the lead's journal holds and their bytes now.
+    /// The places the lead's journal holds and their bytes now (an entry for a device access holds none).
     #[cfg(mcu_xlat)]
     fn lead_bytes(&self) -> Vec<(StoreId, u32, u8, Vec<u8>)> {
         let f = &*self.fab;
         f.watch
             .journal
             .iter()
+            .filter(|u| u.n != 0)
             .map(|u| {
                 let at = u.off as usize..u.off as usize + usize::from(u.n);
                 let b = f.stores.bytes(u.store).get(at).map_or_else(Vec::new, <[u8]>::to_vec);

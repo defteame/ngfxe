@@ -15,6 +15,7 @@ use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
 use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_core::{AgentId, Node, Plain, StepNode, Time};
 use ngfxe_emu_state::{Visitor, save};
+use ngfxe_ip_upp::ctsi;
 use ngfxe_ip_wd2::brain::{self, Row};
 use ngfxe_ip_wd2::{icv, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
@@ -22,12 +23,14 @@ use ngfxe_node_tiku::levers::{
     DSP_BATCH, DSP_CODE_OWN, DSP_PLAIN_FETCH, DSP_XLAT, DSPS_APART, DSPS_APART_BACK, DSPS_APART_FALL_BACK,
     DSPS_APART_FIRST_BLOCKS, DSPS_APART_RADIO, DSPS_APART_READS, DSPS_APART_RECENT, MCU_LEAD, MCU_LEAD_BACK,
     MCU_LEAD_BARE, MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK,
-    MCU_LEAD_LONE_WRITES, MCU_LEAD_MASK_CHECK, MCU_LEAD_PAIR_WRITES, MCU_LEAD_WAIT_CHECK, MCU_LEAD_WINDOW_WRITES,
-    MCU_LEAD_XLAT, MCU_WAIT, QUIET_WRITES,
+    MCU_LEAD_LONE_WRITES, MCU_LEAD_MASK_CHECK, MCU_LEAD_PAIR_WRITES, MCU_LEAD_QUIET_DEVICES, MCU_LEAD_WAIT_CHECK,
+    MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT, QUIET_WRITES,
 };
 use ngfxe_node_tiku::mail::{DSPS, MAIL};
+use ngfxe_node_tiku::map::{TRACE_BASE, TRACE_STRIDE};
 use ngfxe_node_tiku::mcu_xlat::{McuXlatMode, McuXlatSetup};
 use ngfxe_node_tiku::{ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, board_facts};
+use ngfxe_part_trace::osmo::CMD_PORT;
 use ngfxe_products_tiku::products::rh12::RH12_0660;
 use ngfxe_subsys_lead3::instance::{MEM, Role};
 use ngfxe_xlat_c55x::cache::{ProfileEntry, parse_profiles};
@@ -41,6 +44,8 @@ const CODE: u32 = 0x0080_0100;
 const VECTOR_IN_BLOCK: usize = 0xFF00;
 /// The CTSI through the MCU's window.
 const CTSI: u32 = 0x0C34_8000;
+/// The UIF.
+const UIF: u32 = 0x0C34_8400;
 /// The cursor of the C-DSP's mail to the MCU, as a data word of its API RAM.
 const HEAD: u32 = 0x1_6000 + MAIL[0].cursors + ngfxe_node_tiku::mail::HEAD;
 /// Timer4's count: some 3,800 steps from a start to its interrupt.
@@ -1042,7 +1047,7 @@ fn mcu_beside_with(inner: u32, both: bool, trace: bool, regimes: bool) -> Vec<u3
     lit(&mut w, 9, sd + WINDOW_AT + 0x100);
     lit(&mut w, 11, sd + WINDOW_AT + 2 * WRITTEN);
     if trace {
-        lit(&mut w, 0, ngfxe_node_tiku::map::TRACE_BASE);
+        lit(&mut w, 0, TRACE_BASE);
     }
     let outer = w.len();
     // `inner` rounds of plain work, twice, the mode changed between them and changed back
@@ -1136,10 +1141,15 @@ fn lead_same_with(code: &[u32], programs: [&[u8]; 2], xlat: bool, extra: &[&str]
 
 /// [`lead_same_with`], with the switches `off` off in the three nodes too.
 fn lead_same_switched(code: &[u32], programs: [&[u8]; 2], xlat: bool, extra: &[&str], off: &[&str]) -> [TikuNode; 3] {
-    let mut slow = build_with(code, &[], programs);
+    lead_same_built(&|| build_with(code, &[], programs), xlat, extra, off)
+}
+
+/// [`lead_same_switched`] of the nodes `built` gives.
+fn lead_same_built(built: &dyn Fn() -> TikuNode, xlat: bool, extra: &[&str], off: &[&str]) -> [TikuNode; 3] {
+    let mut slow = built();
     assert!(slow.set_speed(MCU_WAIT, false) && slow.set_speed(DSPS_APART, false));
     let led = || {
-        let mut n = build_with(code, &[], programs);
+        let mut n = built();
         assert!(n.set_speed(MCU_LEAD, true));
         if xlat {
             n.set_mcu_xlat_with(McuXlatMode::On, SOON).unwrap();
@@ -1340,6 +1350,162 @@ fn a_refused_access_beside_both_dsps_needs_no_second_lead() {
     a_refused_access_beside(true);
 }
 
+/// The MCU at its quiet device accesses beside the C-DSP (with `both` the A-DSP released too), plain work before and
+/// between them, interrupts masked: the IRQ controller's depth one deeper and read back; a byte, a word and a halfword
+/// into the trace window's port 1; one shallower twice, the second a stray one; bank 1's depth; the requests, the CTSI's
+/// MCU timer and the serial bus's status read; then from depth 1 the three depth registers in one store, the last of
+/// which opens the line. Every fourth turn port 1's message is closed; every eighth Timer4's count is set again, its
+/// request acknowledged, a transfer started on the serial bus, and a word stored where the C-DSP reads. Timer4 comes
+/// round sooner, so for part of the time a request stands and the writes that open and shut the line move it. r5 counts
+/// the turns.
+fn mcu_at_devices(both: bool) -> Vec<u32> {
+    let mut a = Asm::default();
+    let release: &[(u32, u32)] = if both {
+        &[(0x0C30_5504, 0x0400), (0x0C34_5504, 0x0400), (CTSI + 2, 0x0401)]
+    } else {
+        &[(0x0C30_5504, 0x0400), (CTSI + 2, 0x0001)]
+    };
+    for &(at, v) in release {
+        a.lit(0, at).lit(1, v).op(0xE1C0_10B0); // STRH r1, [r0]
+    }
+    let trace = TRACE_BASE;
+    a.lit(0, sdram() + WINDOW_AT + 0x100)
+        .lit(2, sdram() + 0x1000)
+        .lit(3, timer::base(timer::TICK))
+        .lit(4, icv::IRQ_BASE)
+        .lit(6, 0x80) // Timer4's bit of bank 0
+        .lit(8, trace + TRACE_STRIDE * u32::from(CMD_PORT))
+        .lit(9, trace + TRACE_STRIDE)
+        .lit(10, TICK)
+        .lit(11, icv::IRQ_BASE + icv::reg::FORBID)
+        .lit(13, UIF)
+        .op(0xE3A0_100F) // MOV r1, #15
+        .op(0xE1CD_12B0) // STRH r1, [r13, #0x20]: CBDLR, transfers of 16 bits
+        .op(0xE3A0_1001) // MOV r1, #1
+        .op(0xE3A0_C000) // MOV r12, #0
+        .op(0xE584_6008) // STR r6, [r4, #8]: enabled
+        .op(0xE583_A010) // STR r10, [r3, #0x10]: the count
+        .op(0xE583_1004) // STR r1, [r3, #4]: it runs
+        .label("turn");
+    let work = |a: &mut Asm, name: &'static str| {
+        a.op(0xE3A0_E00C) // MOV r14, #12
+            .label(name)
+            .op(0xE592_7000) // LDR r7, [r2]
+            .op(0xE287_7001) // ADD r7, r7, #1
+            .op(0xE582_7000) // STR r7, [r2]
+            .op(0xE25E_E001) // SUBS r14, r14, #1
+            .b(0x1A, name);
+    };
+    work(&mut a, "first");
+    a.op(0xE1DD_72B2) // LDRH r7, [r13, #0x22]: the serial bus's status
+        .op(0xE582_7018) // STR r7, [r2, #24]
+        .op(0xE584_1020) // STR r1, [r4, #0x20]: FORBID
+        .op(0xE594_7028) // LDR r7, [r4, #0x28]: NESTCOUNT
+        .op(0xE582_7008) // STR r7, [r2, #8]
+        .op(0xE5C9_5000); // STRB r5, [r9]: port 1
+    work(&mut a, "second");
+    a.op(0xE589_5000) // STR r5, [r9]
+        .op(0xE1C9_50B0) // STRH r5, [r9]
+        .op(0xE584_1024) // STR r1, [r4, #0x24]: PERMIT
+        .op(0xE584_1024) // again, a stray one
+        .op(0xE584_1060) // STR r1, [r4, #0x60]: bank 1's FORBID
+        .op(0xE594_7010) // LDR r7, [r4, #0x10]: ATTN
+        .op(0xE582_700C); // STR r7, [r2, #12]
+    for off in [ctsi::MTPCR, ctsi::MTPLR, ctsi::MTCR] {
+        a.lit(7, CTSI + off)
+            .op(0xE1D7_70B0) // LDRH r7, [r7]: the MCU timer
+            .op(0xE5A2_7010); // STR r7, [r2, #16]!
+    }
+    a.op(0xE242_2030) // SUB r2, r2, #48
+        .op(0xE1DD_72B2) // LDRH r7, [r13, #0x22]: the serial bus's status
+        .op(0xE582_7010); // STR r7, [r2, #16]
+    work(&mut a, "third");
+    a.op(0xE584_1020) // STR r1, [r4, #0x20]: FORBID
+        .op(0xE88B_100A) // STMIA r11, {r1, r3, r12}: FORBID, PERMIT, NESTCOUNT 0
+        .op(0xE285_5001) // ADD r5, r5, #1
+        .op(0xE315_0003) // TST r5, #3
+        .op(0x05C8_1000) // STRBEQ r1, [r8]: OSMOCMD, port 1 closed
+        .op(0xE315_0007) // TST r5, #7
+        .op(0x0583_A010) // STREQ r10, [r3, #0x10]: the count again
+        .op(0x0584_6010) // STREQ r6, [r4, #0x10]: ATTN acknowledged
+        .op(0x0580_5000) // STREQ r5, [r0]
+        .op(0x03A0_7E12) // MOVEQ r7, #0x120: a read of the power chip's register 0
+        .op(0x01CD_72B2) // STRHEQ r7, [r13, #0x22]: started
+        .b(0xEA, "turn");
+    a.done()
+}
+
+/// The MCU at its quiet device accesses ([`mcu_at_devices`]) beside the C-DSP, or both DSPs, with those accesses kept in
+/// its leads (`mcu-lead.quiet-devices`) and the switches `off` off, the trace window printing its messages where
+/// `prints`: [`lead_same_built`].
+fn devices_kept(both: bool, xlat: bool, prints: bool, kept: bool, off: &[&str]) -> [TikuNode; 3] {
+    let code = mcu_at_devices(both);
+    let (c, a) = (dsp_beside(), counting(13, 0x1001, 0x1000));
+    let built = || {
+        let mut n = build_with(&code, &[], [&c, &a]);
+        n.fab_mut().d.osmo.as_mut().unwrap().print = prints;
+        n
+    };
+    let mut off = off.to_vec();
+    if !kept {
+        off.push(MCU_LEAD_QUIET_DEVICES);
+    }
+    lead_same_built(&built, xlat, &[], &off)
+}
+
+/// The MCU's quiet device accesses in its leads beside the C-DSP, or both DSPs: each kind kept, the leads fewer and
+/// longer, every section and line the steps' at every point, whether a lead is set back past them or not, interpreted and
+/// translated, the trace window printing in the one that `prints` says.
+fn the_quiet_device_accesses_are_kept(both: bool, prints: [bool; 2]) {
+    let [without, ..] = devices_kept(both, false, false, false, &[]);
+    let old = without.mcu_lead_stats();
+    assert_eq!(old.devices, [0; 5], "off");
+    for (xlat, prints) in [false, true].into_iter().zip(prints) {
+        let what = format!("both {both}, xlat {xlat}, prints {prints}");
+        let [on, back, _] = devices_kept(both, xlat, prints, true, &[]);
+        let s = on.mcu_lead_stats();
+        assert!(on.core().gpr(5) > 40, "{what}: {} turns", on.core().gpr(5));
+        assert!(s.devices.iter().all(|&n| n > 40), "{what}: {s:?}");
+        assert!(s.refused[0] < old.refused[0] / 2, "{what}: {s:?}, without {old:?}");
+        assert!(s.refused[0] > 10, "a line that moves is refused, {what}: {s:?}");
+        assert!(s.steps > old.steps, "{what}: {s:?}, without {old:?}");
+        assert!(back.mcu_lead_stats().dropped > 100, "{what}");
+        let d = &on.fab().d;
+        assert!(d.icv.n_stray_permits > 10 && d.icv.nest[1] > 40, "{what}: {:?}", d.icv);
+        assert!(d.osmo.as_ref().unwrap().n_messages > 10, "{what}");
+        assert!(d.uif.cbus.n_busy_polls > 4, "{what}: {}", d.uif.cbus.n_busy_polls);
+    }
+}
+
+#[test]
+fn the_lead_beside_the_c_dsp_keeps_the_quiet_device_accesses() {
+    the_quiet_device_accesses_are_kept(false, [false, true]);
+}
+
+#[test]
+fn the_lead_beside_both_dsps_keeps_the_quiet_device_accesses() {
+    the_quiet_device_accesses_are_kept(true, [true, false]);
+}
+
+/// Each row of the MCU's quiet accesses that is off leaves its own refused in the leads.
+#[test]
+fn a_quiet_row_that_is_off_is_not_kept_in_a_lead() {
+    let rows = [
+        "mcu-quiet.icv",
+        "mcu-quiet.icv-nest",
+        "mcu-quiet.osmo",
+        "mcu-quiet.ctsi",
+        "mcu-quiet.cbus",
+    ];
+    for (k, row) in rows.into_iter().enumerate() {
+        let [on, ..] = devices_kept(false, false, false, true, &[row]);
+        let n = on.mcu_lead_stats().devices;
+        for (i, n) in n.into_iter().enumerate() {
+            assert_eq!(n == 0, i == k, "{row} off, kind {i}: {n}");
+        }
+    }
+}
+
 /// The MCU and the C-DSP side by side: most of the steps in leads, each kind of end met.
 #[test]
 fn the_mcu_s_lead_ends_where_the_steps_do() {
@@ -1534,12 +1700,14 @@ fn the_mcu_s_translated_lead_beside_the_spin_at_each_switch_moment() {
 /// The lockstep over leads: with the MCU's translator checking, each lead whose MCU part ran blocks is run again
 /// interpreted and compared (how it ended, its marks taken from the core, its end, the bytes written), and each set-back
 /// to a top inside a translated run runs the MCU again from the run's start and is compared with the interpreted run's
-/// mark: none differs, every lead set back or not, and every section is the reference's at every point.
+/// mark: none differs, every lead set back or not, and every section is the reference's at every point. So with the quiet
+/// device accesses kept.
 #[test]
 fn the_lockstep_checks_each_translated_lead() {
-    for (code, c) in [
-        (mcu_beside(40, false), dsp_beside()),
-        (mcu_reading(true), dsp_writing()),
+    for (code, c, devices) in [
+        (mcu_beside(40, false), dsp_beside(), false),
+        (mcu_reading(true), dsp_writing(), false),
+        (mcu_at_devices(false), dsp_beside(), true),
     ] {
         let mut a = Vec::new();
         idle(&mut a);
@@ -1552,7 +1720,7 @@ fn the_lockstep_checks_each_translated_lead() {
             assert!(lock.set_speed(MCU_WAIT, false) && lock.set_speed(MCU_LEAD, true));
             assert!(!back || lock.set_speed(MCU_LEAD_BACK, true));
             lock.set_mcu_xlat_with(McuXlatMode::Check, SOON).unwrap();
-            assert!(lock.set_speed(MCU_LEAD_XLAT, true));
+            assert!(lock.set_speed(MCU_LEAD_XLAT, true) && lock.set_speed(MCU_LEAD_QUIET_DEVICES, devices));
             let mut lines = [Vec::new(), Vec::new()];
             for &p in &POINTS {
                 run(&mut slow, p, &mut lines[0]);
@@ -1568,6 +1736,7 @@ fn the_lockstep_checks_each_translated_lead() {
                 "set back always {back}: {s:?}\n{}",
                 lock.mcu_lead_lines().join("\n")
             );
+            assert!(!devices || s.devices.iter().all(|&n| n > 40), "{s:?}");
             // the lockstep's verdict counts the leads' checks
             assert_eq!(lock.mcu_xlat_checks(), Some((s.checks.0, 0)));
         }
@@ -2895,7 +3064,7 @@ fn on_air(n: &mut TikuNode) {
     let (addr, data) = helgo::synth_transfer((hz * Band::Gsm900.vco_multiple() / COMPARISON_HZ) as u32);
     let _ = h.transfer(addr, 16, data);
     assert_eq!(h.tuned(), Some((Band::Gsm900, 62)));
-    f.d.ctsi.ctsi.dsp_half_mut().expect("the CTSI's DSP half").rtc |= ngfxe_ip_upp::ctsi::dsp::RTC_RX;
+    f.d.ctsi.ctsi.dsp_half_mut().expect("the CTSI's DSP half").rtc |= ctsi::dsp::RTC_RX;
     let r = &mut f.d.mfi.rx;
     (r.open, r.start, r.blocks, r.windows) = (true, 0, 0, 1);
 }
