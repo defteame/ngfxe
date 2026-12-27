@@ -38,8 +38,8 @@ use ngfxe_desc::{
     Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, CableLists, Clock,
     ClockGraph, ClockRole, ClockSource, CodeId, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, DspPlace,
     DspProgram, Endpoint, Ev, Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole,
-    ImageVersion, LcdView, Link, LinkKind, NetProgram, NetRole, Node, PackageForm, PackageRule, Part, PartRef,
-    ProcedureId, Product, RadioSystem, SlotPath, Variant, VariantBy,
+    ImageVersion, LcdView, Link, LinkKind, MadePayload, MadeRecord, NetProgram, NetRole, Node, PackageForm,
+    PackageRule, Part, PartRef, ProcedureId, Product, RadioSystem, SlotPath, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, camera, fm, ir, nand, nor, panels, power, ram, rf, tiku, uem, usb, wireless};
 
@@ -785,6 +785,27 @@ pub static EURO_A: Variant = Variant {
     ),
 };
 
+/// The home page of the tenth web connection set, `http://` and no more: what the package's own empty web settings
+/// (`empty.ws2`, which the variant 0521739 gets) write there. The texts of a connection set are records of id 39, 19 a
+/// set, the home page the first, 16-bit characters.
+///
+/// The phone keeps 161 connection sets. At each start it adds up the bytes of all their texts, and where there are none
+/// it takes the sets for missing and writes every one of them anew: 71,300 words of flash, five seconds of the start.
+/// The first variant's settings hold no web set, so its phone does that until a connection setting is saved; the factory
+/// set leaves the texts empty. With one text in them the phone keeps the sets it has.
+static WEB_SET_10: [MadeRecord; 1] = [MadeRecord {
+    id: 39,
+    sub: 9 * 19,
+    payload: MadePayload::Words(&[0x68, 0x74, 0x74, 0x70, 0x3A, 0x2F, 0x2F]),
+}];
+
+/// Why the text is written: the evidence of [`PINS_0550`]'s `settings`.
+const WEB_SET_10_WHY: &str = "ngfxe:ngfxe-fw extract of 05.50's packages (empty.ws2, the web settings of 0521739: each \
+                              set's home page http://, the other texts empty); the start with and without a text in the \
+                              sets, the words written to the flash counted [C:run]. Auto-update of date and time stays \
+                              Off, Nokia's default (record 96/0, twelve words after the factory set, item 8 3, Off \
+                              [C:run])";
+
 /// What 05.50's die is made from: DP 174.0 (the later of its two packages: the earlier's product codes and four more),
 /// its members for product code 0509077, and no product file.
 static PINS_0550: BuildPins = BuildPins {
@@ -808,11 +829,7 @@ static PINS_0550: BuildPins = BuildPins {
         sha256: "1c72832b24ed1261cffabe9c5ef426d2f3a6486a273ccd771296173c4f88ba08",
     }),
     board: &RH12_0660,
-    settings: Fact::Unknown(
-        "the factory writes a record again only in the DCT-4's big-endian store; the 6230's is little-endian, so \
-         Auto-update of date and time stays Off, Nokia's default (record 96/0 holds twelve words after the factory \
-         set, item 8 3, Off [C:run])",
-    ),
+    settings: Fact::c(&WEB_SET_10, WEB_SET_10_WHY),
     ev: Ev::c(folder!(
         "builds.yaml (the build's two packages, their sizes and \
          SHA-256s; doc:rh12/SB-034: DP 174.0 adds a product code); ngfxe:ngfxe-fw extract of both packages (DP 172.0's \
@@ -913,7 +930,7 @@ pub static V0550: Build = Build {
     ),
     accessory_ids: Some(&accessories::V0550),
     status: BuildStatus::Bringup {
-        die: Some("ce53866179a7a9fd540e57e5941634b9a3a806b8e3f26198a29c7768bdacfafa"),
+        die: Some("78102887f76832f584b7eb2943cf9c34b35b534ce9d4318698a74f5bfd7160fc"),
         bare_die: None,
     },
     ev: Ev::c(folder!(

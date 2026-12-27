@@ -56,7 +56,9 @@ and finds the emulator's own *ngfxe PC* and *ngfxe Headset*, and no other device
 to the PC and come from it, and the phone asks before it takes one; a call goes to the headset, whose
 button takes it and ends it, and both ends are heard. Its factory image comes from the package's first boot without the
 variant's own settings (wallpaper, bookmarks, download links, menu shortcuts, certificates): the phone keeps its
-firmware's. The apps offer it marked *Early* only where set for it: the web app with the flag `models.early` (on in
+firmware's. One text is added, `http://` as the home page of the tenth web connection set, which Nokia's empty web
+settings hold too: while all its connection sets are empty the phone writes them anew at every start, five seconds
+longer. The apps offer it marked *Early* only where set for it: the web app with the flag `models.early` (on in
 dev and in a local build), the desktop app built with `--features tiku`. Both make its image from a person's own
 installer by the same first boot, which takes a few minutes (about four and a half in Chrome on a busy computer), or
 download it from a registry that has one. The 6230's ready-made image is listed on dev alone. Its two flash memories

@@ -20,6 +20,7 @@ use crate::board::Board;
 use crate::content::ContentCaps;
 use crate::fact::{Ev, Fact, FactValue};
 use crate::product::{ImageRole, SwVersion};
+use crate::silicon::Endian;
 
 /// What a build is among a product's releases: an outlier is never "the latest".
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -405,7 +406,7 @@ pub struct MadeRecord {
 /// A made record's payload, as the record holds it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MadePayload {
-    /// 16-bit words, written big-endian.
+    /// 16-bit words, written in the phone's byte order ([`MadeRecord::bytes_in`]).
     Words(&'static [u16]),
     /// Bytes as they are (an odd-length record, or one the firmware reads as bytes).
     Bytes(&'static [u8]),
@@ -416,13 +417,24 @@ impl FactValue for MadeRecord {}
 impl FactValue for MadePayload {}
 
 impl MadeRecord {
-    /// The payload's bytes, as the record holds them.
+    /// The payload's bytes, as a big-endian phone's record holds them.
     pub fn bytes(&self) -> impl Iterator<Item = u8> + '_ {
+        self.bytes_in(Endian::Be32)
+    }
+
+    /// The payload's bytes, as the record of a phone whose core is `endian` holds them.
+    pub fn bytes_in(&self, endian: Endian) -> impl Iterator<Item = u8> + '_ {
         let (words, bytes): (&[u16], &[u8]) = match self.payload {
             MadePayload::Words(w) => (w, &[]),
             MadePayload::Bytes(b) => (&[], b),
         };
-        words.iter().flat_map(|w| w.to_be_bytes()).chain(bytes.iter().copied())
+        words
+            .iter()
+            .flat_map(move |w| match endian {
+                Endian::Be32 => w.to_be_bytes(),
+                Endian::Le => w.to_le_bytes(),
+            })
+            .chain(bytes.iter().copied())
     }
 
     /// The payload's length in bytes.
@@ -596,5 +608,23 @@ impl Build {
         } else {
             self.bare_die()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MadePayload, MadeRecord};
+    use crate::silicon::Endian;
+
+    /// A made record's words are written in the phone's byte order, its bytes as they are.
+    #[test]
+    fn a_made_record_s_bytes() {
+        let made = |payload| MadeRecord { id: 1, sub: 0, payload };
+        let words = made(MadePayload::Words(&[0x0102, 0x0304]));
+        assert!(words.bytes().eq([1, 2, 3, 4]));
+        assert!(words.bytes_in(Endian::Be32).eq([1, 2, 3, 4]));
+        assert!(words.bytes_in(Endian::Le).eq([2, 1, 4, 3]));
+        let bytes = made(MadePayload::Bytes(&[1, 2, 3]));
+        assert!(bytes.bytes_in(Endian::Le).eq([1, 2, 3]));
     }
 }

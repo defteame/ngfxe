@@ -7,12 +7,15 @@
 
 use std::collections::BTreeMap;
 
-use ngfxe_fw_mcu::pmdir::PmmGeometry;
+use ngfxe_bytes::endian::Order;
+use ngfxe_fw_mcu::pmdir::{PmmGeometry, link_base};
 use ngfxe_fw_write::again::{Again, AgainRefusal, write_again};
 use ngfxe_fw_write::pmm::{self, Options, PmAreas};
 use ngfxe_testkit::reference::mcu_checksum;
+use ngfxe_testkit::synth::little;
 use ngfxe_testkit::synth::mcu::{McuSpec, image};
-use ngfxe_testkit::synth::pmm::{TablesSpec, lay_tables};
+use ngfxe_testkit::synth::phone::PhoneSpec;
+use ngfxe_testkit::synth::pmm::{RecSpec, TablesSpec, lay_tables};
 
 /// The flash base.
 const BASE: u32 = 0x0100_0000;
@@ -117,6 +120,53 @@ fn a_new_record_goes_to_the_roomiest_active_page() {
     );
     let n = at(p2 + 12 + 26);
     assert_eq!(changed(&before, &die), [(n + 1, n + 6), (n + 8, n + 20)]);
+}
+
+/// On a little-endian phone's flash (the 6230's shape: linked at 0, each number turned) the same record goes to the same
+/// place, its header's numbers and the old copy's status in that order, the payload as given.
+#[test]
+fn a_little_endian_store_s_record_is_written_in_its_order() {
+    let mut die = little::image(
+        &PhoneSpec {
+            records: vec![RecSpec::live(158, 0x0701, b"abc")],
+            ..PhoneSpec::default()
+        },
+        &[],
+    );
+    let before = die.clone();
+    let geom = PmmGeometry::from_image_in(Order::Little, &die[..0x2_0000]).unwrap();
+    let got = write_again(&mut die, link_base(Order::Little), &geom, (158, 0x0701), b"wxyz1").unwrap();
+    let Again::Written {
+        addr,
+        old: Some(old),
+        total: 22,
+        ..
+    } = got
+    else {
+        panic!("{got:?}");
+    };
+    let (n, o) = (addr as usize, old as usize);
+    assert_eq!(
+        &die[n..n + 22],
+        &[
+            0x30, 0xFF, 158, 0, 0x01, 0x07, 0xFF, 0xFF, 5, 0, 0, 0, 22, 0, 0, 0, b'w', b'x', b'y', b'z', b'1', 0xFF
+        ]
+    );
+    assert_eq!(
+        (&before[o..o + 2], &die[o..o + 2]),
+        (&[0x30, 0xFF][..], &[0x30, 0xCC][..])
+    );
+    let outside = |b: &[u8]| {
+        let mut b = b.to_vec();
+        b[n..n + 22].fill(0);
+        b[o + 1] = 0;
+        b
+    };
+    assert!(outside(&before) == outside(&die), "nothing else touched");
+    assert_eq!(
+        write_again(&mut die, 0, &geom, (158, 0x0701), b"wxyz1").unwrap(),
+        Again::Same { addr }
+    );
 }
 
 /// Each refusal: an id the directory does not declare; a copy half replaced (`FC30`); no page with room; bytes not

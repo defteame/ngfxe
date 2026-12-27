@@ -6,13 +6,16 @@
 
 use std::collections::BTreeMap;
 
+use ngfxe_fmt_pm::geometry::Form;
 use ngfxe_fmt_pm::store::{Fate, dead};
 use ngfxe_fmt_pm::{Geometry, Space, scan};
-use ngfxe_fw_facade::pm::{self, Again};
+use ngfxe_fw_facade::pm::{self, Again, Order};
 use ngfxe_fw_write::pmm::{self as writer, Options, PmAreas};
 use ngfxe_testkit::reference::mcu_checksum;
+use ngfxe_testkit::synth::little;
 use ngfxe_testkit::synth::mcu::{McuSpec, image};
-use ngfxe_testkit::synth::pmm::{TablesSpec, lay_tables};
+use ngfxe_testkit::synth::phone::{FileSpec, PhoneSpec};
+use ngfxe_testkit::synth::pmm::{RecSpec, TablesSpec, lay_tables};
 
 const BASE: u32 = 0x0100_0000;
 
@@ -43,8 +46,13 @@ type Reading = (Vec<(u16, u16, Vec<u8>)>, Vec<String>, Vec<(u16, u16, Fate)>);
 
 /// The die as the reader reads it.
 fn read(die: &[u8]) -> Reading {
-    let geom = Geometry::locate(&die[..0x2_0000]).unwrap();
-    let space = Space::flat(BASE, die);
+    read_as(Form::BIG, BASE, die)
+}
+
+/// The die of `form`, its flash linked at `base`, as the reader reads it.
+fn read_as(form: Form, base: u32, die: &[u8]) -> Reading {
+    let geom = Geometry::locate_as(form, &die[..0x2_0000]).unwrap();
+    let space = Space::of(form.order, base, die);
     let s = scan(&space, &geom, 0);
     let mut live: Vec<(u16, u16, Vec<u8>)> = s
         .records
@@ -65,7 +73,7 @@ fn the_reader_reads_a_record_written_again() {
     let (live0, codes0, gone0) = read(&d);
     assert!(gone0.is_empty());
     assert!(live0.contains(&(3, 0, b"abc".to_vec())));
-    let got = pm::write_again(&mut d, (3, 0), b"wxyz1").unwrap();
+    let got = pm::write_again(&mut d, Order::Big, (3, 0), b"wxyz1").unwrap();
     assert!(
         matches!(
             got,
@@ -78,7 +86,7 @@ fn the_reader_reads_a_record_written_again() {
         "{got:?}"
     );
     assert!(matches!(
-        pm::write_again(&mut d, (2, 1), &[7; 4]).unwrap(),
+        pm::write_again(&mut d, Order::Big, (2, 1), &[7; 4]).unwrap(),
         Again::Written { old: None, .. }
     ));
     let (live, codes, gone) = read(&d);
@@ -94,7 +102,45 @@ fn the_reader_reads_a_record_written_again() {
     assert_eq!(codes, codes0, "no new finding");
     assert_eq!(gone, [(3, 0, Fate::Superseded)]);
     assert!(matches!(
-        pm::write_again(&mut d, (3, 0), b"wxyz1").unwrap(),
+        pm::write_again(&mut d, Order::Big, (3, 0), b"wxyz1").unwrap(),
         Again::Same { .. }
     ));
+}
+
+/// The same on a little-endian phone's die (the 6230's shape), whose geometry is found in its own order: the reader's
+/// little-endian form reads the new copy, a new record too, and every other record as it was. Asked for the other order,
+/// the writer finds no tables and leaves the die as it was.
+#[test]
+fn the_reader_reads_a_little_endian_die_s_record_written_again() {
+    let mut d = little::image(
+        &PhoneSpec {
+            files: vec![FileSpec::new("Gallery/Images/a.jpg", 0x21, b"a picture")],
+            records: vec![RecSpec::live(158, 0x0701, b"abc")],
+            ..PhoneSpec::default()
+        },
+        &[],
+    );
+    let read = |d: &[u8]| read_as(Form::LITTLE, 0, d);
+    let (live0, codes0, gone0) = read(&d);
+    assert!(live0.contains(&(158, 0x0701, b"abc".to_vec())));
+    assert!(gone0.is_empty());
+    let before = d.clone();
+    assert!(pm::write_again(&mut d, Order::Big, (158, 0x0701), b"wxyz1").is_err());
+    assert!(d == before, "a refusal writes nothing");
+    for (sub, payload) in [(0x0701, &b"wxyz1"[..]), (0x0702, &[7; 4])] {
+        assert!(matches!(
+            pm::write_again(&mut d, Order::Little, (158, sub), payload).unwrap(),
+            Again::Written { .. }
+        ));
+    }
+    let (live, codes, gone) = read(&d);
+    let mut want: Vec<_> = live0
+        .into_iter()
+        .filter(|(id, sub, _)| (*id, *sub) != (158, 0x0701))
+        .chain([(158, 0x0701, b"wxyz1".to_vec()), (158, 0x0702, vec![7; 4])])
+        .collect();
+    want.sort();
+    assert_eq!(live, want);
+    assert_eq!(codes, codes0, "no new finding");
+    assert_eq!(gone, [(158, 0x0701, Fate::Superseded)]);
 }

@@ -3477,6 +3477,7 @@ dependencies = [
 name = "ngfxe-fw-write"
 version = "0.4.6"
 dependencies = [
+ "ngfxe-bytes",
  "ngfxe-digest",
  "ngfxe-fw-core",
  "ngfxe-fw-mcu",

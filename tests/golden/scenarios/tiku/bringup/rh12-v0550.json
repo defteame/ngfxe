@@ -14,10 +14,10 @@
   "rh12-v0550"
  ],
  "_dies": {
-  "rh12-v0550": "f2ea7e7183729bf4edfe6ff5a8908b440b4ce3852ba6761e1d0decdd4b7111ad"
+  "rh12-v0550": "78102887f76832f584b7eb2943cf9c34b35b534ce9d4318698a74f5bfd7160fc"
  },
  "_behaviour": {
-  "rh12-v0550": 26
+  "rh12-v0550": 27
  },
  "access-point": {
   "*": {
@@ -3799,7 +3799,7 @@
     "69E69CEEE8AE23C0"
    ],
    "time-set": [
-    "6A9489B208B055D2"
+    "408D3B06871AE866"
    ]
   }
  },
@@ -3827,7 +3827,7 @@
     "69E69CEEE8AE23C0"
    ],
    "time-set": [
-    "6235B8CECD47E31E"
+    "9A87B8457EA4E91E"
    ]
   }
  },
@@ -4982,7 +4982,7 @@
     "47F982C1F8CEC0A9"
    ],
    "report-2": [
-    "2076DF8D9B21A25A"
+    "CC1A21B33BD645CC"
    ],
    "reports": [
     "2F01C7F23F5662FD"

@@ -39,6 +39,8 @@
 //! 64 KiB \[C\]). An image the reference reads, with three categories, is read as the reference reads it, so every
 //! recorded flat PMM comes out byte for byte. `ngfxe-fmt-pm`'s `Geometry` is a
 //! separate reading, anchored on the page table, which `tests/tests/pm_readings.rs` holds equal to this one.
+//! [`PmmGeometry::from_image_in`] reads a little-endian image's tables too (the 6230's, whose flash is linked at 0): the
+//! same layout with every number turned.
 //! [`find_sw_type`] reads the SW type the image's own validity test expects, which the writer provisions as record
 //! `4/15`.
 
@@ -46,7 +48,7 @@ use alloc::collections::BTreeSet;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use ngfxe_bytes::endian::{be_u16, be_u32};
+use ngfxe_bytes::endian::{Order, be_u16, be_u32};
 
 use crate::thumb;
 
@@ -141,17 +143,17 @@ fn desc_run(data: &[u8], off: usize, max_cat: u8) -> usize {
 /// terminator, so they are all in range exactly when `cnt − 1 ≤ valid` (the in-range halfwords running back from the
 /// terminator); a smaller `cnt` puts the first id inside that run, where it is not 0. So only `cnt = valid + 1` passes.
 fn candidate(data: &[u8], i: usize, run: usize, min_run: usize, max_id: u16) -> Option<(usize, usize)> {
-    list_before(data, i.checked_sub(2)?, min_run, max_id).filter(|&(_, count)| count <= run)
+    list_before(Order::Big, data, i.checked_sub(2)?, min_run, max_id).filter(|&(_, count)| count <= run)
 }
 
 /// The id list that ends right before `end` (exclusive): the in-range halfwords running back from it, preceded by the
 /// list's first id `0`. `(ids_at, count)` when the count is at least `min_run` and the ids are distinct.
-fn list_before(data: &[u8], end: usize, min_run: usize, max_id: u16) -> Option<(usize, usize)> {
+fn list_before(order: Order, data: &[u8], end: usize, min_run: usize, max_id: u16) -> Option<(usize, usize)> {
     let in_range = |v: u16| v != 0 && v <= max_id;
     let mut first = end; // the offset of the first valid id of the run behind the end
     let mut valid = 0usize;
     while let Some(p) = first.checked_sub(2) {
-        match be_u16(data, p) {
+        match order.u16(data, p) {
             Some(v) if in_range(v) => {
                 first = p;
                 valid = valid.saturating_add(1);
@@ -164,12 +166,12 @@ fn list_before(data: &[u8], end: usize, min_run: usize, max_id: u16) -> Option<(
         return None;
     }
     let ids_at = first.checked_sub(2)?;
-    if be_u16(data, ids_at)? != 0 {
+    if order.u16(data, ids_at)? != 0 {
         return None;
     }
     let mut seen = BTreeSet::new();
     for k in 0..valid {
-        if !seen.insert(be_u16(data, first.checked_add(k.checked_mul(2)?)?)?) {
+        if !seen.insert(order.u16(data, first.checked_add(k.checked_mul(2)?)?)?) {
             return None;
         }
     }
@@ -206,7 +208,7 @@ pub fn find_with(data: &[u8], min_run: usize, max_id: u16) -> Option<PmDirectory
         }
         i = i.saturating_add(4);
     }
-    directory(data, best?)
+    directory(Order::Big, data, best?)
 }
 
 /// The later images' directory: an id list with or without its terminator, descriptors of categories 0–3, at any
@@ -218,18 +220,23 @@ pub fn find_with(data: &[u8], min_run: usize, max_id: u16) -> Option<PmDirectory
 /// skip past such a run would pass the true table by.
 #[must_use]
 pub fn find_later(data: &[u8]) -> Option<PmDirectory> {
+    find_later_in(Order::Big, data)
+}
+
+/// [`find_later`] in an image whose numbers are in `order`.
+fn find_later_in(order: Order, data: &[u8]) -> Option<PmDirectory> {
     let reach = MIN_RUN.checked_mul(DESC_LEN)?;
     let mut best: Option<(usize, usize, usize)> = None;
     let mut i = 4usize;
     while i.checked_add(reach).is_some_and(|e| e < data.len()) {
-        let end = match i.checked_sub(2).and_then(|t| be_u16(data, t)) {
+        let end = match i.checked_sub(2).and_then(|t| order.u16(data, t)) {
             // terminated: the list ends before its terminator
             Some(0) => i.checked_sub(2),
             // unterminated: the halfword before the descriptors is the list's last id
             Some(v) if v <= MAX_ID => Some(i),
             _ => None,
         };
-        if let Some((ids_at, count)) = end.and_then(|e| list_before(data, e, MIN_RUN, MAX_ID))
+        if let Some((ids_at, count)) = end.and_then(|e| list_before(order, data, e, MIN_RUN, MAX_ID))
             && desc_ok(data, i, MAX_CATEGORY_LATER)
             && count <= desc_run(data, i, MAX_CATEGORY_LATER)
             && best.is_none_or(|b| count > b.2)
@@ -238,7 +245,7 @@ pub fn find_later(data: &[u8]) -> Option<PmDirectory> {
         }
         i = i.saturating_add(2);
     }
-    directory(data, best?)
+    directory(order, data, best?)
 }
 
 /// The directory of an image: the reference's reading ([`find`]), else the later images' ([`find_later`]). The PMM
@@ -248,16 +255,26 @@ pub fn locate(data: &[u8]) -> Option<PmDirectory> {
     find(data).or_else(|| find_later(data))
 }
 
+/// The directory of an image whose numbers are in `order`: [`locate`]'s for a big-endian one, the later images' reading
+/// for a little-endian one (the 6230's), which the reference tool does not read.
+#[must_use]
+pub fn locate_in(order: Order, data: &[u8]) -> Option<PmDirectory> {
+    match order {
+        Order::Big => locate(data),
+        Order::Little => find_later_in(order, data),
+    }
+}
+
 /// The directory `(descriptors_at, ids_at, count)` names in `data`.
-fn directory(data: &[u8], (descriptors_at, ids_at, count): (usize, usize, usize)) -> Option<PmDirectory> {
+fn directory(order: Order, data: &[u8], (descriptors_at, ids_at, count): (usize, usize, usize)) -> Option<PmDirectory> {
     let entries = (0..count)
         .map(|k| {
             let d = descriptors_at.checked_add(k.checked_mul(DESC_LEN)?)?;
             Some(PmRecordType {
-                id: be_u16(data, ids_at.checked_add(k.checked_mul(2)?)?)?,
-                quota: be_u32(data, d)?,
-                count_a: be_u16(data, d.checked_add(4)?)?,
-                count_b: be_u16(data, d.checked_add(6)?)?,
+                id: order.u16(data, ids_at.checked_add(k.checked_mul(2)?)?)?,
+                quota: order.u32(data, d)?,
+                count_a: order.u16(data, d.checked_add(4)?)?,
+                count_b: order.u16(data, d.checked_add(6)?)?,
                 category: *data.get(d.checked_add(8)?)?,
             })
         })
@@ -308,8 +325,24 @@ pub enum GeometryError {
     },
 }
 
-/// The flash the page table's addresses lie in: the 16 MiB from the DCT-4 link base, the DCT-4 boards' NOR.
-const PAGE_WINDOW: core::ops::Range<u32> = crate::DCT4_LINK_BASE..0x0200_0000;
+/// The flash address of the first byte of an image whose numbers are in `order`: the DCT-4 link base for a big-endian
+/// one, 0 for a little-endian one (the 6230's \[C:fw\]).
+#[must_use]
+pub const fn link_base(order: Order) -> u32 {
+    match order {
+        Order::Big => crate::DCT4_LINK_BASE,
+        Order::Little => 0,
+    }
+}
+
+/// The flash addresses a page may have: the 16 MiB from [`link_base`], the boards' NOR. A little-endian image's first
+/// block is its boot code's, never a page's, so a run of zero words is no table.
+const fn page_window(order: Order) -> core::ops::Range<u32> {
+    match order {
+        Order::Big => link_base(order)..0x0200_0000,
+        Order::Little => 0x0001_0000..0x0100_0000,
+    }
+}
 /// The window before the page table searched for device records.
 const DEVICE_WINDOW: usize = 64;
 /// The string the SW-type self-test is named by.
@@ -330,6 +363,8 @@ const CATEGORIES_OF_RECORD: usize = 3;
 /// The PMM geometry, as read out of the MCU image.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PmmGeometry {
+    /// The byte order of the tables, and of the pages the phone keeps by them.
+    pub order: Order,
     /// The type directory.
     pub directory: PmDirectory,
     /// The page table's image offset.
@@ -415,17 +450,26 @@ fn devices_of(img: &[u8], table_off: usize, n_pages: usize, n_cats: usize) -> Op
 }
 
 impl PmmGeometry {
-    /// Reads the geometry out of `img`, a decrypted MCU image (index 0 = the flash base).
+    /// Reads the geometry out of `img`, a decrypted big-endian MCU image (index 0 = the flash base).
     ///
     /// # Errors
     /// [`GeometryError`]: no directory, no page table, no device records, a bad size class.
     pub fn from_image(img: &[u8]) -> Result<PmmGeometry, GeometryError> {
-        let directory = locate(img).ok_or(GeometryError::NoDirectory)?;
+        PmmGeometry::from_image_in(Order::Big, img)
+    }
+
+    /// [`PmmGeometry::from_image`] of an image whose numbers are in `order`.
+    ///
+    /// # Errors
+    /// As [`PmmGeometry::from_image`].
+    pub fn from_image_in(order: Order, img: &[u8]) -> Result<PmmGeometry, GeometryError> {
+        let directory = locate_in(order, img).ok_or(GeometryError::NoDirectory)?;
+        let window = page_window(order);
         let mut off = directory.ids_at;
         let mut pages = Vec::new();
         while let Some(p) = off.checked_sub(4) {
-            match be_u32(img, p) {
-                Some(v) if PAGE_WINDOW.contains(&v) && v & 0x1FFF == 0 => {
+            match order.u32(img, p) {
+                Some(v) if window.contains(&v) && v & 0x1FFF == 0 => {
                     pages.push(v);
                     off = p;
                 }
@@ -450,7 +494,7 @@ impl PmmGeometry {
         let mut class_size = Vec::with_capacity(5);
         for k in 0..5usize {
             let at = class_size_off.saturating_add(k.saturating_mul(4));
-            let size = be_u32(img, at);
+            let size = order.u32(img, at);
             match size {
                 Some(s) if u64::from(s).saturating_add(14) == 1u64 << (13usize.saturating_add(k)) => class_size.push(s),
                 // no 128 KiB class: the first four alone, where no page needs a fifth
@@ -464,6 +508,7 @@ impl PmmGeometry {
             }
         }
         Ok(PmmGeometry {
+            order,
             directory,
             page_table_off: off,
             pages,

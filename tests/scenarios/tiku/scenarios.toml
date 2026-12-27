@@ -14,13 +14,15 @@
 # "Options"; the right one "Names", "Back" or "Exit". The main menu: 1 Messages, 2 Call register, 3 Contacts,
 # 4 Settings, 5 Gallery, 6 Media, 7 Organiser, 8 Applications, 9 Web, 10 Net monitor.
 #
-# The first line is the same everywhere, so that the runs share one boot. It names its hash, that of the labels "Go to",
-# "Menu" and "Names": before them the display stands blank and then shows the start-up picture for longer than a settle.
+# The first line is the same everywhere, so that the runs share one boot. It names its hash, that of the operator's name
+# in the idle screen's middle: before it the display stands blank, shows the start-up picture for longer than a settle,
+# and then the idle screen without a network for a few seconds.
 
 shared = "../scenarios.toml"
 
 [regions]
 softkeys = "0,112,128,16"     # the soft-key labels: idle is "Go to  Menu  Names"
+operator = "40,28,48,17"      # the operator's name on the idle screen
 
 [macros]
 # set-clock: Applications asks for the clock first: the time, 10:00, the zone, GMT, the first offered, the date,
@@ -45,7 +47,7 @@ screen clk-idle region={softkeys} new
 """
 # welcome: the operator's settings arrive, are shown and saved
 welcome = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen received settle=30M timeout=2500M new
 key lsk
 screen received-options new
@@ -287,14 +289,14 @@ key select
 
 [scenario.boot-idle]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen idle settle=100M timeout=1500M
 end
 """
 
 [scenario.menu-scroll]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu-1 new
 key down
@@ -312,7 +314,7 @@ end
 [scenario.menu-tour]
 args = ["--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen m01-first new
@@ -379,7 +381,7 @@ end
 
 [scenario.gallery-picture]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*4
@@ -402,7 +404,7 @@ end
 
 [scenario.java-game]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -433,7 +435,7 @@ end
 [scenario.service-codes]
 title = "service codes typed at the idle: *#0000#, the speech codec codes"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key star
 key hash
 key 0*4
@@ -448,7 +450,7 @@ end
 [scenario.service-code-restart]
 title = "the service code *#7230#: its note, and the phone starts again by itself"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key star
 key hash
 key 7
@@ -458,7 +460,7 @@ key 0
 key hash
 screen pccch-off new
 wait 60M
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 end
 """
 
@@ -466,7 +468,7 @@ end
 [[scenario.settings-persist.phase]]
 args = ["--nor-out", "{work}/nor.bin"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -500,7 +502,7 @@ end
 
 [scenario.power-off]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key power
 screen profiles new
 key select
@@ -513,7 +515,7 @@ log = []
 [[scenario.rtc-clock.phase]]
 args = ["--rtc", "{work}/rtc.txt", "--nor-out", "{work}/nor.bin", "--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 mark idle-set
 key power hold=40M
@@ -524,7 +526,7 @@ flash = "{work}/nor.bin"
 args = ["--rtc", "{work}/rtc.txt", "--net", "time=off"]
 rtc-offset = 3_600
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 mark idle-hour-later
 key select
 screen menu new
@@ -540,14 +542,14 @@ title = "with Auto-update of date and time on, the phone shows the network's dat
 [[scenario.network-time.phase]]
 args = ["--nor-out", "{work}/nor.bin"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use net-time-on
 use net-time-end
 """
 [[scenario.network-time.phase]]
 flash = "{work}/nor.bin"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 wait 600M
 mark idle-time
 use time-date
@@ -558,7 +560,7 @@ end
 [scenario.network-time-ask]
 [[scenario.network-time-ask.phase]]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use net-time-ask
 use net-time-end
 """
@@ -575,7 +577,7 @@ end
 
 [scenario.sms-in]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen received new timeout=1500M
 key select
 screen message new timeout=1500M
@@ -584,7 +586,7 @@ end
 
 [scenario.cable]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen received new timeout=1500M
 wait 180M
 screen received
@@ -614,7 +616,7 @@ end
 
 [scenario.soak]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu-1 new
 key down
@@ -635,7 +637,7 @@ end
 
 [scenario.camera]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*5
@@ -667,7 +669,7 @@ end
 
 [scenario.charger]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 press charger
 screen charging region=0,0,100,112 still=0,0,100,112 timeout=600M new
 screen idle-charging region=0,0,118,128 still=0,0,118,128 timeout=1500M new
@@ -680,7 +682,7 @@ end
 [scenario.headset-settings]
 args = []
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 plug headset
 screen idle-headset settle=50M timeout=1500M new
 key select
@@ -702,12 +704,12 @@ end
 
 [scenario.power-on]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key power hold=40M
 off timeout=1000M
 screen dark new
 key power hold=26M
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 end
 """
 
@@ -725,7 +727,7 @@ screen pin-prompt new
 type 1234
 screen pin-typed region={softkeys} still={softkeys} new
 key select
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 end
 """
 
@@ -735,7 +737,7 @@ log = []
 steps = 9_000_000_000
 title = "the alarm clock switches the phone on, rings, and after Stop and Yes the phone stays on"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -783,7 +785,7 @@ end
 
 [scenario.sms-out]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key select
@@ -809,7 +811,7 @@ end
 
 [scenario.call-in]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
 mark ringing-view
 key send
@@ -821,7 +823,7 @@ end
 
 [scenario.call-vibra]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
 wait 300M
 mark ringing-view
@@ -834,7 +836,7 @@ end
 
 [scenario.volume-keys]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
 key send
 screen in-call timeout=1500M new
@@ -851,7 +853,7 @@ end
 
 [scenario.call-far-end]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
 key send
 screen in-call timeout=1500M new
@@ -861,7 +863,7 @@ end
 
 [scenario.call-out]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 type 5551234
 screen dialled region={softkeys} still={softkeys} timeout=1500M new
 mark dialled-view
@@ -875,7 +877,7 @@ end
 
 [scenario.call-echo-test]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 type 5550100
 screen dialled region={softkeys} still={softkeys} timeout=1500M new
 mark dialled-view
@@ -889,7 +891,7 @@ end
 
 [scenario.call-hold-music]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 type 5550102
 screen dialled region={softkeys} still={softkeys} timeout=1500M new
 mark dialled-view
@@ -903,7 +905,7 @@ end
 
 [scenario.call-register]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 type 5551234
 screen dialled region={softkeys} still={softkeys} timeout=1500M new
 mark dialled-view
@@ -940,7 +942,7 @@ end
 
 [scenario.call-received]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
 key send
 screen in-call timeout=1500M new
@@ -964,7 +966,7 @@ end
 
 [scenario.call-missed]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
 screen missed-note timeout=1500M new
 key select
@@ -978,7 +980,7 @@ end
 
 [scenario.sms-reply]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen received new timeout=1500M
 key select
 screen message new timeout=1500M
@@ -1001,7 +1003,7 @@ end
 
 [scenario.sms-delete]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen received new timeout=1500M
 key select
 screen message new timeout=1500M
@@ -1030,7 +1032,7 @@ end
 
 [scenario.sms-templates]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key select
@@ -1050,7 +1052,7 @@ end
 
 [scenario.voice-mailbox]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key select
@@ -1080,7 +1082,7 @@ end
 
 [scenario.profile-silent]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -1104,7 +1106,7 @@ end
 
 [scenario.colour-scheme]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -1132,7 +1134,7 @@ end
 
 [scenario.factory-settings]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -1165,7 +1167,7 @@ end
 
 [scenario.caller-groups]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -1181,7 +1183,7 @@ end
 
 [scenario.contacts]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -1226,7 +1228,7 @@ end
 [scenario.countdown]
 args = ["--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -1263,7 +1265,7 @@ end
 [scenario.wallet]
 args = ["--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -1506,7 +1508,7 @@ end
 
 [scenario.gprs-settings]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -1535,7 +1537,7 @@ end
 [scenario.radio]
 log = ["^tea5767: write-frames=[0-9]+ short=[0-9]+ read-frames=[0-9]+ ignored=[0-9]+ enabled=[01] reg=29 D4 ", "^audio     source fm       tones=0 offs=0 clips=[1-9][0-9]+ "]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 press headset
 screen idle-headset timeout=1500M new
 key select
@@ -1556,7 +1558,7 @@ end
 [scenario.radio-search]
 log = ["^tea5767: write-frames=[0-9]+ short=[0-9]+ read-frames=[0-9]+ ignored=[0-9]+ enabled=[01] reg=2B BD ", "^audio     source fm       tones=0 offs=0 clips=[1-9][0-9]+ "]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 press headset
 screen idle-headset timeout=1500M new
 key select
@@ -1575,10 +1577,13 @@ wait 200M
 end
 """
 
+# One block fails its check, the first on the channel of the registration: the phone tests its infrared transceiver once
+# at each start, here from 4.711 to 4.756 s after its power key, and reads the network's channel assignment of 4.750 s
+# only after it, too late to fill that block. Its content would have been an empty frame, which nothing waits for.
 [scenario.idle-minute]
-log = ["^vnet: cell 001-01 .* lu-accept=1 ", "^mfi.cell  the uplink: .* 0 lost; .* 0 failed their check; "]
+log = ["^vnet: cell 001-01 .* lu-accept=1 ", "^mfi.cell  the uplink: .* 0 lost; .*, 1 failed their check; "]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 wait 300M
 screen idle-bars region=0,12,128,116 settle=100M timeout=1500M
 wait 1400M
@@ -1588,7 +1593,7 @@ end
 
 [scenario.java-game-2]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -1613,7 +1618,7 @@ end
 
 [scenario.services]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -1636,7 +1641,7 @@ end
 
 [scenario.todo]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -1667,7 +1672,7 @@ end
 [scenario.calculator]
 args = ["--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -1695,7 +1700,7 @@ end
 [scenario.stopwatch]
 args = ["--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -1730,7 +1735,7 @@ end
 log = ["^NET  sms from the phone to 5551234 via "]
 title = "Organiser > Notes: a note is written, kept in the list and sent as a text message"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -1776,7 +1781,7 @@ end
 
 [scenario.java-apps]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -1801,7 +1806,7 @@ end
 
 [scenario.speed-dial]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -1858,7 +1863,7 @@ end
 
 [scenario.business-card]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -1905,7 +1910,7 @@ end
 
 [scenario.sim-memory]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -1961,7 +1966,7 @@ end
 
 [scenario.calendar]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -1980,7 +1985,7 @@ end
 
 [scenario.calendar-reminder]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -2024,7 +2029,7 @@ end
 args = ["--camera", "{scene}", "--mic", "{word}"]
 log = []
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*5
@@ -2052,7 +2057,7 @@ end
 [scenario.camera-portrait]
 log = []
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*5
@@ -2074,7 +2079,7 @@ end
 args = ["--mic", "{word}"]
 log = []
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*5
@@ -2101,7 +2106,7 @@ end
 
 [scenario.voice-recorder-built-in]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*5
@@ -2130,7 +2135,7 @@ end
 log = []
 args = ["--mic", "{word-twice}"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -2168,7 +2173,7 @@ end
 [scenario.voice-tag-silent]
 log = []
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -2209,7 +2214,7 @@ args = ["--mic", "{word-twice}"]
 log = []
 title = "Personal shortcuts > Voice commands: a word for the profile General is recorded"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -2239,7 +2244,7 @@ end
 [scenario.gallery-tone]
 log = []
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*4
@@ -2264,7 +2269,7 @@ end
 [scenario.gallery-tones]
 log = []
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*4
@@ -2280,7 +2285,7 @@ end
 [scenario.gallery-tones-stop]
 log = []
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*4
@@ -2310,7 +2315,7 @@ end
 # January 2016, and its first opening looks at the date.
 [scenario.sweep-messages]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -2397,7 +2402,7 @@ end
 
 [scenario.sweep-call-register]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -2513,7 +2518,7 @@ end
 
 [scenario.sweep-contacts]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -2640,7 +2645,7 @@ end
 
 [scenario.sweep-settings]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -2779,7 +2784,7 @@ end
 
 [scenario.sweep-gallery]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -2856,7 +2861,7 @@ end
 
 [scenario.sweep-media]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -2936,7 +2941,7 @@ end
 
 [scenario.sweep-organiser]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -3014,7 +3019,7 @@ end
 [scenario.sweep-applications]
 title = "the menu sweep: every item of Applications, opened and left"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -3056,7 +3061,7 @@ end
 [scenario.sweep-games]
 title = "the menu sweep: every item of Applications > Games, opened and left"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -3104,7 +3109,7 @@ end
 [scenario.sweep-extras]
 title = "the menu sweep: every item of Applications > Extras, opened and left"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -3158,7 +3163,7 @@ end
 [scenario.sweep-services]
 title = "the menu sweep: every item of Web, opened and left"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -3264,7 +3269,7 @@ end
 [scenario.sweep-profiles]
 title = "the menu sweep: every item of Settings > Profiles, opened and left"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -3340,7 +3345,7 @@ end
 [scenario.sweep-connectivity]
 title = "the menu sweep: every item of Settings > Connectivity, opened and left"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -3395,7 +3400,7 @@ title = "the menu sweep: every item of Settings > Tone settings, opened and left
 long = true
 args = ["--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -3549,7 +3554,7 @@ title = "the menu sweep: every item of Settings > Display settings, opened and l
 long = true
 args = ["--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -3638,7 +3643,7 @@ title = "the menu sweep: every item of Settings > Personal shortcuts, opened and
 long = true
 args = ["--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -3678,7 +3683,7 @@ title = "the menu sweep: every item of Settings > Call settings, opened and left
 long = true
 args = ["--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -3798,7 +3803,7 @@ title = "the menu sweep: every item of Settings > Phone settings, opened and lef
 long = true
 args = ["--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -3968,7 +3973,7 @@ title = "the menu sweep: every item of Settings > Security settings, opened and 
 long = true
 args = ["--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -4056,7 +4061,7 @@ end
 [scenario.wallpaper]
 title = "Display settings > Wallpaper: a picture from Graphics is set and stands behind the idle screen"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -4091,7 +4096,7 @@ end
 [scenario.menu-view]
 title = "Display settings > Menu view > Grid: the main menu as nine icons, moved in both ways"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -4127,7 +4132,7 @@ end
 [scenario.tone-settings]
 title = "Tone settings: the alert, the ringing tone, its volume and the vibrating alert are changed, and the list shows them"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -4182,7 +4187,7 @@ end
 [scenario.keyguard-automatic]
 title = "Automatic keyguard, ten seconds: the keys lock by themselves, and Unlock and * open them"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -4222,7 +4227,7 @@ end
 [scenario.keyguard-code]
 title = "Security keyguard: the keys lock, and open with Unlock, * and the security code"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -4270,7 +4275,7 @@ end
 args = ["--net", "time=off"]
 title = "the alarm sounds at its time while the phone is on, and is answered"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -4303,7 +4308,7 @@ args = []
 log = ['^NET  call cleared by the phone after (?:.*\n)*NET  call cleared by the phone after ']
 title = "the call key at the idle screen shows the dialled numbers, and pressed again calls the last one"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 type 5551234
 screen dialled region={softkeys} still={softkeys} timeout=1500M new
 mark dialled-view
@@ -4326,7 +4331,7 @@ end
 args = []
 title = "Call register > Delete recent call lists > All: the dialled number is gone"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 type 5551234
 screen dialled region={softkeys} still={softkeys} timeout=1500M new
 mark dialled-view
@@ -4361,7 +4366,7 @@ end
 [scenario.screen-saver]
 title = "Display settings > Screen saver: a picture is chosen, comes up when no key is pressed, and goes at a key"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -4402,7 +4407,7 @@ end
 [scenario.right-key]
 title = "Personal shortcuts > Right selection key: Set the time, which the key then opens at the idle screen"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -4433,7 +4438,7 @@ log = ["^NET  sms from the phone to 5551234 via .* in 2 parts: "]
 args = []
 title = "a text of 161 characters, a letter and five times a template, goes out in two parts"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key select
@@ -4514,7 +4519,7 @@ log = ["^NET  sms from the phone to 5551234 via .* in 3 parts: "]
 args = []
 title = "a picture message by text message: one of the phone's pictures is put in and sent"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key select
@@ -4550,7 +4555,7 @@ end
 args = []
 title = "Text messages > My folders: a folder is added"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key select
@@ -4577,7 +4582,7 @@ log = ["^NET  sms from the phone to 5551234 via "]
 args = []
 title = "Text messages > Distribution lists: a list is made, a contact added to it and a text sent to the list"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -4658,7 +4663,7 @@ end
 title = "a text message of two parts arrives, is put together and read to its end"
 args = ["--sms-in", "600M:+15551234:one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five twenty-six"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen received new timeout=1500M
 wait 200M
 key select
@@ -4675,7 +4680,7 @@ end
 args = ["--call-in", "2200M:5551234"]
 title = "a contact is put into the caller group Family, and its call shows the group's logo"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -4723,7 +4728,7 @@ end
 args = ["--call-in", "2600M:5551234"]
 title = "a contact gets a picture from the Gallery, and its call shows it"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -4777,7 +4782,7 @@ end
 args = []
 title = "a contact's number is changed"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -4820,7 +4825,7 @@ end
 args = []
 title = "Contacts > Copy: a contact is copied from the phone to the SIM card, and from there to the phone"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -4899,7 +4904,7 @@ end
 args = ["--net", "time=off"]
 title = "the profile Meeting until 10:02: it stands at the idle screen, and General comes back at its time"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -4934,7 +4939,7 @@ end
 [scenario.equaliser]
 title = "Media equaliser: Rock is activated"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*5
@@ -4960,7 +4965,7 @@ args = ["--call-in", "1400M:+15551234"]
 log = ["^NET  the phone answers: call active$"]
 title = "Anykey answer on: a digit key answers a call"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -4992,7 +4997,7 @@ end
 title = "the PIN code request is turned on and the PIN changed"
 [[scenario.pin-request.phase]]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -5042,7 +5047,7 @@ end
 [scenario.welcome-note]
 title = "the welcome note is written, and the phone shows it when it is switched on"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -5075,14 +5080,14 @@ wait 230M
 mark start-hands
 wait 110M
 mark start-note
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 end
 """
 
 [scenario.gallery-folder]
 title = "Gallery: a folder is added and renamed"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*4
@@ -5122,7 +5127,7 @@ args = ["--net", "services=on"]
 log = ["^NET  the phone sends the tone 1$", "^NET  the phone sends the tone 2$", "^NET  the phone sends the tone 3$"]
 title = "digits sent in a call as tones: the network takes each"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 type 5550102
 key send
 wait 200M
@@ -5149,7 +5154,7 @@ args = ["--net", "services=on"]
 log = []
 title = "delivery reports are turned on, a text is sent, and its report arrives and is read"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key select
@@ -5221,7 +5226,7 @@ end
 args = []
 title = "the power key pressed shortly: the profiles and Switch off!, which switches the phone off"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key power hold=4M
 screen power-list new
 key up
@@ -5237,7 +5242,7 @@ end
 args = ["--call-in", "700M:+15551234"]
 title = "a call refused with the end key is listed with the received calls"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
 key end
 screen idle-after region={softkeys} timeout=1500M new
@@ -5259,7 +5264,7 @@ end
 args = ["--net", "time=off"]
 title = "a calendar note with its alarm: the phone shows it at its time"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -5308,7 +5313,7 @@ end
 args = []
 title = "the camera's settings: the longest film and no sounds"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*5
@@ -5349,7 +5354,7 @@ end
 args = ["--net", "time=off"]
 title = "Applications > Collection: an app's details, and the app deleted"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -5444,7 +5449,7 @@ args = ["--sms-in", "600M:+15551234:Hello from the network"]
 log = ["^NET  sms from the phone to 5551234 via "]
 title = "a received text is forwarded to a number"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 screen received new timeout=1500M
 key select
 screen message new timeout=1500M
@@ -5472,7 +5477,7 @@ end
 args = []
 title = "a text is written with the English dictionary: a key once for each letter, and the next word of the same keys"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key select
@@ -5518,7 +5523,7 @@ end
 args = ["--net", "time=off"]
 title = "a calendar entry for a call is repeated every week, stands a week later, and is deleted there alone"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -5614,7 +5619,7 @@ end
 args = []
 title = "Settings > Connectivity > GPRS: the modem's access point gets a name and an address, typed by hand"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -5726,7 +5731,7 @@ title = "the menu sweep: every item of Settings > Time and date settings, opened
 long = true
 args = ["--net", "time=off"]
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -5788,7 +5793,7 @@ end
 args = ["--net", "gprs=1", "--net", "time=off"]
 title = "GPRS connection: always online puts the G on the idle screen, when needed takes it away"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -5887,7 +5892,7 @@ args = []
 log = ["^SIM       step [0-9]+ card out of the holder", "^SIM       step [0-9]+ card back in the holder", "^NET  call active"]
 title = "the SIM card taken out and put back, then the phone switched off and on: it calls"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 press simout
 screen insert-sim new timeout=1500M
 press simout
@@ -5916,7 +5921,7 @@ log = []
 steps = 9_000_000_000
 title = "as alarm, but No: the phone switches off again"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use set-clock
 key select
 screen menu new
@@ -5964,7 +5969,7 @@ args = ["--net", "services=on", "--call-in", "850M:+15551231"]
 log = []
 title = "every call diverted to the voice mailbox: a caller leaves a message, the phone tells of it and calls the mailbox"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key star
 wait 30M
 type *21*5550103
@@ -5994,7 +5999,7 @@ args = ["--net", "services=on"]
 log = []
 title = "a closed user group: a call to a number outside it is refused, and the phone says so"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -6036,7 +6041,7 @@ args = ["--net", "services=on"]
 log = []
 title = "automatic redial: a busy number is called again by itself until Cancel"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -6076,7 +6081,7 @@ args = ["--net", "services=on"]
 log = []
 title = "a call is held, a second one made from the call's options, the two are swapped, and all are ended at once"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 type 5550123
 wait 40M
 key send
@@ -6122,7 +6127,7 @@ args = ["--net", "services=on"]
 log = []
 title = "two calls are joined, one of the two is spoken to alone, and each is ended"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 type 5550123
 wait 40M
 key send
@@ -6165,7 +6170,7 @@ args = []
 log = []
 title = "the summary after a call is switched on and shows how long the call was"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -6206,7 +6211,7 @@ args = ["--net", "services=on"]
 log = []
 title = "outgoing calls are barred with the network's password, a call is refused, the status is asked, and the bar is taken away"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -6339,7 +6344,7 @@ args = []
 log = []
 title = "a contact gets a second number and a note"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -6425,7 +6430,7 @@ args = []
 log = []
 title = "a contact is deleted, one by one"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -6486,7 +6491,7 @@ args = []
 log = []
 title = "a contact's number is deleted"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*2
@@ -6530,7 +6535,7 @@ args = ["--sms-in", "600M:+15551234:Привет! Γειά σου. Žluťoučký
 log = []
 title = "a text in Cyrillic, Greek, Czech and Polish letters is received, read and sent on"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 wait 300M
 wait 20M
 screen received-0 region=0,0,96,64 still=0,0,96,64 timeout=600M new
@@ -6662,7 +6667,7 @@ args = []
 log = []
 title = "the network is chosen by hand from the list, and a call goes out"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -6708,7 +6713,7 @@ args = []
 log = []
 title = "Web > Settings > Security: an authority's certificate is opened and read"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*8
@@ -6765,7 +6770,7 @@ args = []
 log = []
 title = "the digit keys, * and # held at the idle screen"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key 1 hold=60M
 wait 150M
 screen held-1 region={prompt} still={prompt} timeout=600M new
@@ -6827,7 +6832,7 @@ args = []
 log = []
 title = "the soft keys, the five-way key, the volume keys, Send and End held at the idle screen"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key lsk hold=60M
 wait 100M
 screen held-lsk timeout=600M new
@@ -6913,7 +6918,7 @@ args = []
 log = []
 title = "a phone that is switched off is charged: the battery's bars move"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key power hold=40M
 off timeout=1500M
 wait 100M
@@ -6934,7 +6939,7 @@ log = []
 steps = 9_000_000_000
 title = "voice calls are diverted to a number set in the menu, and the idle screen shows the arrow"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -6992,7 +6997,7 @@ log = []
 steps = 9_000_000_000
 title = "a divert set, asked for and taken off by the network's codes, typed at the idle screen"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key star
 wait 30M
 type *21*5550103
@@ -7043,7 +7048,7 @@ log = []
 steps = 6_000_000_000
 title = "*100# shows the operator's menu"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key star
 wait 30M
 type 100
@@ -7067,7 +7072,7 @@ log = []
 steps = 6_000_000_000
 title = "a call goes out with the phone's own number held back, as chosen in the settings"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -7112,7 +7117,7 @@ steps = 14_000_000_000
 long = true
 title = "the PIN request is switched on and the PIN changed; both hold over a restart, and the next start asks nothing once it is off"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3
@@ -7216,7 +7221,7 @@ steps = 14_000_000_000
 long = true
 title = "a number is put on the card's list, fixed dialling is on: that number is called, another refused; off again, the other is called"
 script = """
-screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 key select
 screen menu new
 key down*3

@@ -28,7 +28,7 @@
 //! item 8 of record 96/0 in ten words, but only from the first time the setting is changed: 06.20 writes the record's
 //! first copy then, in its store's one page, each other word its own default \[C:run: the store after the setting is
 //! changed in the menus, against a run that opens the setting and leaves it\]. The factory writes that first copy, On.
-//! The 6230 keeps Nokia's Off: its store is little-endian.
+//! The 6230 keeps Nokia's Off.
 //!
 //! The 8310's card of the voice tags, none yet. 06.20 keeps the serial number of the SIM card whose names have the
 //! phone's voice tags in record 66/26, ten bytes as EF_ICCID holds them, and compares it with the card in the phone. It

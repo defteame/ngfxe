@@ -750,8 +750,8 @@ An image's facts and writers, their analysis and the library census.
 |---|---|---|---|---|---|
 | [`ngfxe-fw-analyze`](../../src/firmware-tools/libs/image/ngfxe-fw-analyze/) | `fw-runtime` · std-h | 2.0k | The Lead3 DSP image analysed: descent, coverage, port and MMR census, call graph, jump and function tables, TIKU's programs | fw-mcu, isa-c55x, regs | — |
 | [`ngfxe-fw-census`](../../src/firmware-tools/libs/image/ngfxe-fw-census/) | `fw-runtime` · std-h | 8.7k | The library census: a fact record per DCT-4, BB5 and DCT-3 image and package, read from the firmware, and its roll-up | bytes, digest, fw-core, fw-kb, fw-mcu, isa-arm; (dev) testkit | `probe` 3.6k, `rollup` 2.0k, `record` 1.1k |
-| [`ngfxe-fw-mcu`](../../src/firmware-tools/libs/image/ngfxe-fw-mcu/) | `fw-domain` · ns | 8.9k | MCU image facts for the tools and the emulator: header, identity, entry, checksum, landmarks, the PM directory, the DSP image | bytes, digest, fw-core, isa-arm, isa-c55x; (dev) testkit | `tiku` 2.5k, `sig` 2.1k, `dsp` 1.8k |
-| [`ngfxe-fw-write`](../../src/firmware-tools/libs/image/ngfxe-fw-write/) | `fw-domain` · ns | 3.8k | Writers: the die layout, the laid die with its recorded lines and refusals, the PMM writer, the static die builder | digest, fw-core, fw-mcu; (dev) testkit | — |
+| [`ngfxe-fw-mcu`](../../src/firmware-tools/libs/image/ngfxe-fw-mcu/) | `fw-domain` · ns | 11.9k | MCU image facts for the tools and the emulator: header, identity, entry, checksum, landmarks, the PM directory, the DSP image | bytes, digest, fw-core, isa-arm, isa-c55x; (dev) testkit | `tiku` 3.2k, `dsp` 2.5k, `sig` 1.9k |
+| [`ngfxe-fw-write`](../../src/firmware-tools/libs/image/ngfxe-fw-write/) | `fw-domain` · ns | 3.8k | Writers: the die layout, the laid die with its recorded lines and refusals, the PMM writer, the static die builder | bytes, digest, fw-core, fw-mcu; (dev) testkit | — |
 
 ### `src/hosting/apps/` — 1 crate, layer `apps`
 

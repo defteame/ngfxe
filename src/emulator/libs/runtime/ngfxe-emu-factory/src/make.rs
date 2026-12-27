@@ -31,11 +31,13 @@
 //! Each stage is its own function (a machine's options and a session are large; the library's frames stay small).
 
 use ngfxe_bytes::hex::HexSpaced;
+use ngfxe_desc::Endian;
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_proto::factory;
 use ngfxe_emu_proto::options::DspChoice;
 use ngfxe_emu_session::SessionInputs;
 use ngfxe_fw_facade::die::{Area, Nor, Spec};
+use ngfxe_fw_facade::pm::Order;
 
 use ngfxe_emu_core::{Fidelity, Rung};
 
@@ -604,16 +606,26 @@ pub(crate) enum Store {
 
 /// ngfxe's own settings (`BuildRecipe::settings`) written on the die stage C left into its `store`, each over the
 /// record of its id and sub-index, as the phone writes a record again: after the factory set, which writes the user's
-/// settings back to the firmware's own (Auto-update of date and time Off), so the die keeps them.
+/// settings back to the firmware's own (Auto-update of date and time Off), so the die keeps them. The records are in the
+/// byte order of the phone's main core, as its board describes it.
 ///
 /// # Errors
-/// [`FactoryError::Failed`] at stage C, naming the record, when the store refuses it.
+/// [`FactoryError::Failed`] at stage C, naming the record, when the store refuses it, or when the board doesn't say its
+/// core's byte order.
 pub(crate) fn settings(r: &BuildRecipe, die: &mut [u8], store: Store, say: &mut Say<'_>) -> Result<(), FactoryError> {
+    if r.settings.is_empty() {
+        return Ok(());
+    }
+    let endian = byte_order(r)?;
+    let order = match endian {
+        Endian::Be32 => Order::Big,
+        Endian::Le => Order::Little,
+    };
     for m in r.settings {
-        let payload: Vec<u8> = m.bytes().collect();
+        let payload: Vec<u8> = m.bytes_in(endian).collect();
         let what = format!("{}/{}", m.id, m.sub);
         let got = match store {
-            Store::Pmm => ngfxe_fw_facade::pm::write_again(die, (m.id, m.sub), &payload),
+            Store::Pmm => ngfxe_fw_facade::pm::write_again(die, order, (m.id, m.sub), &payload),
             Store::Pmmcat(a) => {
                 let last = u32::try_from(a.end().saturating_sub(1)).unwrap_or(u32::MAX);
                 ngfxe_fw_facade::pm::write_again_pmmcat(die, (a.base, last), (m.id, m.sub), &payload)
@@ -640,6 +652,17 @@ pub(crate) fn settings(r: &BuildRecipe, die: &mut [u8], store: Store, say: &mut 
         });
     }
     Ok(())
+}
+
+/// The byte order of the recipe's phone: its main core's, the first of its board's step node.
+fn byte_order(r: &BuildRecipe) -> Result<Endian, FactoryError> {
+    let core = r.board.step_node.silicon.cores.first();
+    core.and_then(|c| c.endian.value()).ok_or_else(|| {
+        FactoryError::failed(
+            Stage::StageC,
+            format!("board {}: its main core's byte order is not known", r.board.id),
+        )
+    })
 }
 
 /// Stage C's run's lines once its answers were found, and what it left.

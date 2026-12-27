@@ -13,6 +13,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+ngfxe-bytes = { workspace = true }
 ngfxe-digest = { workspace = true }
 # the foundation's `Verdict`; never the knowledge base (repo-policy.toml's [layers.forbidden])
 ngfxe-fw-core = { workspace = true }

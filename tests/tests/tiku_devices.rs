@@ -455,6 +455,13 @@ struct Start {
     battery: Option<&'static str>,
 }
 
+/// The options of an app's session: interactive, until stopped.
+fn as_an_app() -> SessionOptions {
+    let mut o = SessionOptions::default();
+    o.run.interactive = true;
+    o
+}
+
 impl Phone {
     /// The phone switched on and run to its idle screen.
     fn idle(test: &str, media: Media) -> Result<Phone, Failed> {
@@ -475,9 +482,9 @@ impl Phone {
     /// The phone in a session of its own, begun as `start` says.
     fn open(test: &str, media: Media, start: Start) -> Result<Phone, Failed> {
         let Start { from, plain, battery } = start;
-        let mut o = SessionOptions::default();
+        let mut o = as_an_app();
         o.battery.cell = battery.map(String::from);
-        Phone::made(test, media, None, o, from, plain, 0)
+        Phone::made(test, media, None, o, from, plain)
     }
 
     /// The phone switched on, or going on from the save `from`, with every speed switch off where `plain`, the run
@@ -485,7 +492,16 @@ impl Phone {
     /// asleep is left where its sleep's jump lands, past the step asked for, and that is another one with the speed
     /// switches off.
     fn open_for(test: &str, media: Media, from: Option<Vec<u8>>, plain: bool, steps: u64) -> Result<Phone, Failed> {
-        Phone::made(test, media, None, SessionOptions::default(), from, plain, steps)
+        let mut o = as_an_app();
+        o.run.steps = steps;
+        Phone::made(test, media, None, o, from, plain)
+    }
+
+    /// The phone going on from the save `from` in a session that is no app's, whose every run stops at the step asked
+    /// for: a sleeping phone is left past the step asked for when the speed switches are on ([`Phone::open_for`]), so
+    /// keys given one after the other would come at other steps than with the switches off.
+    fn exact(test: &str, media: Media, from: Vec<u8>, plain: bool) -> Result<Phone, Failed> {
+        Phone::made(test, media, None, SessionOptions::default(), Some(from), plain)
     }
 
     /// [`Phone::open_for`] with the file of a kept SIM card, `card`, laid on the one in the holder, and the options `o`.
@@ -496,11 +512,8 @@ impl Phone {
         mut o: SessionOptions,
         from: Option<Vec<u8>>,
         plain: bool,
-        steps: u64,
     ) -> Result<Phone, Failed> {
         o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
-        o.run.interactive = true;
-        o.run.steps = steps;
         o.snapshots.restore = from.is_some().then(|| HostPath(String::from("from.snap")));
         let off = if plain { &ngfxe_node_tiku::levers::ALL[..] } else { &[] };
         let inputs = SessionInputs {
@@ -946,7 +959,9 @@ fn plugs(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
 
     p.plug("charger-jack", "charger", PlugAction::In)?;
     p.expect(c, &CHARGING, 3 * SECOND)?;
-    let closed = p.until(4 * SECOND, |p| p.charger() == (true, true))?;
+    // the note is always there after half a second; the switch closes 1.4 s after the plug at nine moments of ten, up to
+    // 7.5 s after it at the others [C:run: 05.50, plugged in at 50 moments 0.2 s apart]
+    let closed = p.until(8 * SECOND, |p| p.charger() == (true, true))?;
     c.ok("the phone closes its charge switch", closed.is_some())?;
     p.plug("charger-jack", "charger", PlugAction::Out)?;
     c.eq("the charger out", p.charger(), (false, false))?;
@@ -988,15 +1003,7 @@ fn old_card() -> Vec<u8> {
 /// The phone with [`old_card`] in its holder: the voice key held, then Names, Search, the first name's number and its
 /// Options. A tag is recorded for it with the built-in sample, up to the tone after it, which ends with its output.
 fn voice_tags(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
-    let mut p = Phone::made(
-        "voice tags",
-        media_of(fw)?,
-        Some(old_card()),
-        SessionOptions::default(),
-        None,
-        false,
-        0,
-    )?;
+    let mut p = Phone::made("voice tags", media_of(fw)?, Some(old_card()), as_an_app(), None, false)?;
     p.run_to(IDLE_AT)?;
     p.press("rsk", 60_000_000, 0)?;
     p.expect(c, &NO_TAGS, SECOND)?;
@@ -1017,9 +1024,9 @@ fn voice_tags(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
 /// The phone made as the apps make it, with its Pop-Port's accessory line: each accessory that names itself plugged in at
 /// the idle screen, left in, its button pressed when the phone rings, a call to the echo test, and pulled out.
 fn accessories(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
-    let mut o = SessionOptions::default();
+    let mut o = as_an_app();
     o.board.fitted.push(Fitted::new("pop-port", "empty"));
-    let mut p = Phone::made("accessories", media_of(fw)?, None, o, None, false, 0)?;
+    let mut p = Phone::made("accessories", media_of(fw)?, None, o, None, false)?;
     p.run_to(IDLE_AT)?;
     let idle = p.part(BETWEEN);
     for (id, icon, button) in &NAMED {
@@ -1529,9 +1536,9 @@ fn off_and_on(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
-/// Holds a stretch to itself: `there` is the phone's save on the way in it, which goes on in a session of its own for
-/// `rest` steps, and `plain` the saves there and at the stretch's end with every speed switch off.
-fn same_every_way(c: &mut Checks, media: Media, there: Vec<u8>, rest: u64, plain: &[Vec<u8>; 2]) -> Result<(), Failed> {
+/// Holds a stretch to itself: `there` is the phone's save on the way in it, `p` the phone that goes on from it in a
+/// session of its own for `rest` steps, and `plain` the saves there and at the stretch's end with every speed switch off.
+fn same_every_way(c: &mut Checks, there: &[u8], mut p: Phone, rest: u64, plain: &[Vec<u8>; 2]) -> Result<(), Failed> {
     let mut same = |what: &str, got: &[u8], want: &[u8]| {
         let why = if got == want {
             String::new()
@@ -1540,28 +1547,31 @@ fn same_every_way(c: &mut Checks, media: Media, there: Vec<u8>, rest: u64, plain
         };
         c.ok(&format!("{what}{why}"), got == want)
     };
-    same("every speed switch off, on the way", &plain[0], &there)?;
-    let mut p = Phone::open_for("from the save", media, Some(there), false, rest)?;
+    same("every speed switch off, on the way", &plain[0], there)?;
     p.run_to(p.f.s.steps() + rest)?;
     same("from the save, at the end", &p.save()?, &plain[1])
 }
 
 /// A restart the phone makes itself ([`RESTART_CODE`]): its software asks for a reset of the chip, and the phone starts
 /// again by itself, as a real one does. It reads why it runs in the CTSI; a phone that finds no cause there switches
-/// itself off. The save on the way up is the one with every speed switch off, and goes on to that run's end.
+/// itself off. The save on the way up is the one with every speed switch off, and goes on to that run's end. The code's
+/// keys come at the same steps in both ([`Phone::exact`]).
 fn restarts(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     let media = media_of(fw)?;
     let mut p = Phone::idle("restart", media.clone())?;
     c.eq("steady up to here: power-offs, resets", p.offs_and_resets(), (0, 0))?;
     let (idle, words) = (p.save()?, p.part(SOFT_KEYS));
+    drop(p);
+    let mut p = Phone::exact("restart", media.clone(), idle.clone(), false)?;
     let [on_the_way, _] = p.restart(c)?;
     c.eq("one reset, never off", p.offs_and_resets(), (0, 1))?;
     c.eq("on", p.f.s.assembled().machine.nodes()[0].powered(), true)?;
     c.eq("the idle screen again", p.part(SOFT_KEYS), words)?;
     drop(p);
     let plain = "restart, every speed switch off";
-    let plain = Phone::open_for(plain, media.clone(), Some(idle), true, UP_AGAIN)?.restart(c)?;
-    same_every_way(c, media, on_the_way, UP_AGAIN - ON_THE_WAY_UP, &plain)
+    let plain = Phone::exact(plain, media.clone(), idle, true)?.restart(c)?;
+    let from = Phone::exact("from the save", media, on_the_way.clone(), false)?;
+    same_every_way(c, &on_the_way, from, UP_AGAIN - ON_THE_WAY_UP, &plain)
 }
 
 /// An alarm on a phone that is switched off ([`SET_CLOCK`], [`SET_ALARM`]): the power chip's clock reaches it and starts
@@ -1579,7 +1589,9 @@ fn alarm(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     drop(p);
     let plain = "alarm, every speed switch off";
     let plain = Phone::open_for(plain, media.clone(), Some(set), true, RINGING)?.off_until_alarm(c)?;
-    same_every_way(c, media, starting, RINGING - STARTING, &plain)
+    let rest = RINGING - STARTING;
+    let from = Phone::open_for("from the save", media, Some(starting.clone()), false, rest)?;
+    same_every_way(c, &starting, from, rest, &plain)
 }
 
 /// The PC near a phone whose infrared and Bluetooth are off.

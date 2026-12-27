@@ -4,6 +4,7 @@
 //! a decrypted MCU image lays out (`ngfxe-fw-write::pmm`), and the virgin PMM. An explicit `.pm` input is the caller's
 //! consent to use its values (`pm import`); they reach the flat image and no report.
 
+pub use ngfxe_bytes::endian::Order;
 use ngfxe_fmt_pm::PmFile;
 use ngfxe_fw_core::{Error, PrivacyPolicy};
 pub use ngfxe_fw_write::pmm::{Options as ImportOptions, PmAreas, SwType, VirginIdentity, Written};
@@ -84,22 +85,36 @@ pub use ngfxe_fw_write::again::Again;
 
 /// Writes `payload` as record `id`/`sub` again on `die`, a die whose phone has run (from the flash base, its MCU first):
 /// the new copy at the free end of a page of the record's category, the old one retired, as the phone itself leaves
-/// it (`ngfxe-fw-write`'s `again`). The geometry is the die's own MCU's.
+/// it (`ngfxe-fw-write`'s `again`). The geometry is the die's own MCU's, its numbers and the store's in `order`, the
+/// phone's byte order.
 ///
 /// # Errors
 /// [`Error::Mismatch`]: no PMM geometry in the die's MCU, or the writer's refusal (the id not in the directory, the record
 /// half written, no room, bytes not erased), in its words.
-pub fn write_again(die: &mut [u8], rec: (u16, u16), payload: &[u8]) -> Result<Again, Error> {
+pub fn write_again(die: &mut [u8], order: Order, rec: (u16, u16), payload: &[u8]) -> Result<Again, Error> {
     let mismatch = |what: String| Error::Mismatch {
         node: None,
         what: what.into(),
     };
     let geom = {
-        let facts = ngfxe_fw_mcu::image_facts(die);
-        ngfxe_fw_mcu::pmdir::PmmGeometry::from_image(facts.mcu(die)).map_err(|e| mismatch(e.to_string()))?
+        let mcu = match order {
+            Order::Big => ngfxe_fw_mcu::image_facts(die).mcu(die),
+            Order::Little => little_endian_mcu(die),
+        };
+        ngfxe_fw_mcu::pmdir::PmmGeometry::from_image_in(order, mcu).map_err(|e| mismatch(e.to_string()))?
     };
-    ngfxe_fw_write::again::write_again(die, ngfxe_fw_mcu::DCT4_LINK_BASE, &geom, rec, payload)
+    ngfxe_fw_write::again::write_again(die, ngfxe_fw_mcu::pmdir::link_base(order), &geom, rec, payload)
         .map_err(|e| mismatch(e.to_string()))
+}
+
+/// The MCU software of `die`, a little-endian phone's: up to its header's window's end, all of it where the header names
+/// none.
+fn little_endian_mcu(die: &[u8]) -> &[u8] {
+    ngfxe_fw_mcu::tiku::header::parse(die)
+        .window
+        .and_then(|[_, end]| usize::try_from(end).ok())
+        .and_then(|end| die.get(..end))
+        .unwrap_or(die)
 }
 
 /// Writes `payload` as record `id`/`sub` again on `die` (from the flash base) in the older store, whose pages open with

@@ -446,8 +446,13 @@ fn install(test: &str, build: &str, die: &std::path::Path) {
     ];
     let (code, out, err) = in_process(&save);
     assert_eq!(code, 0, "{test}: {out}\n{err}");
-    // what the phone keeps for itself from its first start after the factory's
-    let own = |name: &String| [ngfxe_tests::tiku::BUILD, "rm30-v0352"].contains(&build) && name == "FIM_perm_id";
+    // what the phone keeps for itself from its first start after the factory's; the 6230 also its register of Java
+    // programs, which it makes 10 to 17 s after its power key
+    let own = |name: &String| match name.as_str() {
+        "FIM_perm_id" => [ngfxe_tests::tiku::BUILD, "rm30-v0352"].contains(&build),
+        "ÂÂjavaÂmidletÂregÂsuiteÂattribÂfileÂÂ" => build == ngfxe_tests::tiku::BUILD,
+        _ => false,
+    };
     let mut saved: Vec<String> = std::fs::read_dir(d.join("out"))
         .expect("the folder")
         .map(|e| e.expect("a file").file_name().to_string_lossy().into_owned())

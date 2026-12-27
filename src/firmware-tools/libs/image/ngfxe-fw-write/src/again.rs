@@ -13,9 +13,13 @@
 //! shared with the reader, and the tests re-read what this writes with it. Only bits are cleared and only erased bytes
 //! written, as on the flash itself. The record's quota is not checked: the phone's own copy of 96/0 on RH-20 06.34 and
 //! the 3220 is 24 B against a directory quota of 22 \[C:run\].
+//!
+//! The numbers are in the geometry's byte order: a little-endian phone (the 6230) keeps the same pages and records with
+//! each number turned, the fragment link and the byte after it as they are \[C:run: 05.50's own store\].
 
 use alloc::vec::Vec;
 
+use ngfxe_bytes::endian::Order;
 use ngfxe_fw_mcu::pmdir::{GeometryError, PmmGeometry};
 
 /// The page magic.
@@ -143,14 +147,20 @@ struct Page {
     active: bool,
 }
 
-fn be16(b: &[u8], at: usize) -> Option<u16> {
-    let s = b.get(at..at.checked_add(2)?)?;
-    Some(u16::from_be_bytes([*s.first()?, *s.get(1)?]))
+/// `v` as the store of `order` holds it.
+const fn half(order: Order, v: u16) -> [u8; 2] {
+    match order {
+        Order::Big => v.to_be_bytes(),
+        Order::Little => v.to_le_bytes(),
+    }
 }
 
-fn be32(b: &[u8], at: usize) -> Option<u32> {
-    let s = b.get(at..at.checked_add(4)?)?;
-    Some(u32::from_be_bytes([*s.first()?, *s.get(1)?, *s.get(2)?, *s.get(3)?]))
+/// `v` as the store of `order` holds it.
+const fn word(order: Order, v: u32) -> [u8; 4] {
+    match order {
+        Order::Big => v.to_be_bytes(),
+        Order::Little => v.to_le_bytes(),
+    }
 }
 
 /// Writes `payload` as record `id`/`sub` again on `die`, the flash from `base` on, whose store `geom` lays out (device
@@ -166,6 +176,7 @@ pub fn write_again(
     (id, sub): (u16, u16),
     payload: &[u8],
 ) -> Result<Again, AgainRefusal> {
+    let order = geom.order;
     let t = geom.directory.get(id).ok_or(AgainRefusal::NotInDirectory { id })?;
     let cat = t.category;
     let len = u32::try_from(payload.len()).map_err(|_| AgainRefusal::Wide {
@@ -197,19 +208,19 @@ pub fn write_again(
         if e > die.len() {
             return Err(AgainRefusal::Outside { page: p, addr });
         }
-        if be16(die, o) != Some(PAGE_MAGIC) {
+        if order.u16(die, o) != Some(PAGE_MAGIC) {
             continue; // erased, or no page: nothing in it
         }
-        let pstate = be16(die, o.saturating_add(6)).map_or(0, state);
+        let pstate = order.u16(die, o.saturating_add(6)).map_or(0, state);
         let mut at = addr.saturating_add(PAGE_HDR_LEN);
         // to the first erased status, or the page's end
         while let Some(a) = off(at).filter(|_| at.saturating_add(REC_HDR_LEN) <= end)
-            && let Some(st) = be16(die, a).filter(|s| *s != 0xFFFF)
+            && let Some(st) = order.u16(die, a).filter(|s| *s != 0xFFFF)
         {
-            let (rid, rsub) = (be16(die, a.saturating_add(2)), be16(die, a.saturating_add(4)));
+            let (rid, rsub) = (order.u16(die, a.saturating_add(2)), order.u16(die, a.saturating_add(4)));
             let frag = die.get(a.saturating_add(6)).copied();
-            let rlen = be32(die, a.saturating_add(8)).unwrap_or(u32::MAX);
-            let total = be32(die, a.saturating_add(12)).unwrap_or(0);
+            let rlen = order.u32(die, a.saturating_add(8)).unwrap_or(u32::MAX);
+            let total = order.u32(die, a.saturating_add(12)).unwrap_or(0);
             let whole = rlen
                 .checked_add(REC_HDR_LEN)
                 .and_then(|n| n.checked_add(rlen & 1))
@@ -278,12 +289,12 @@ pub fn write_again(
         return Err(AgainRefusal::NotErased { addr: at });
     }
     let mut rec = Vec::with_capacity(need as usize);
-    rec.extend_from_slice(&STATUS_LIVE.to_be_bytes());
-    rec.extend_from_slice(&id.to_be_bytes());
-    rec.extend_from_slice(&sub.to_be_bytes());
+    rec.extend_from_slice(&half(order, STATUS_LIVE));
+    rec.extend_from_slice(&half(order, id));
+    rec.extend_from_slice(&half(order, sub));
     rec.extend_from_slice(&[FRAGLINK_SIMPLE, 0xFF]);
-    rec.extend_from_slice(&len.to_be_bytes());
-    rec.extend_from_slice(&need.to_be_bytes());
+    rec.extend_from_slice(&word(order, len));
+    rec.extend_from_slice(&word(order, need));
     rec.extend_from_slice(payload);
     rec.resize(need as usize, 0xFF); // the odd pad byte stays erased
     span.copy_from_slice(&rec);
@@ -291,8 +302,8 @@ pub fn write_again(
     if let Some(o) = old.and_then(off)
         && let Some(s) = die.get_mut(o..o.saturating_add(2))
     {
-        let w = u16::from_be_bytes([*s.first().unwrap_or(&0), *s.get(1).unwrap_or(&0)]) & STATUS_WRITTEN_AGAIN;
-        s.copy_from_slice(&w.to_be_bytes());
+        let w = order.u16(s, 0).unwrap_or(0) & STATUS_WRITTEN_AGAIN;
+        s.copy_from_slice(&half(order, w));
     }
     Ok(Again::Written {
         page: page.index,
