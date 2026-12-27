@@ -240,6 +240,8 @@ pub(crate) struct How {
     pub(crate) transfers: bool,
     /// Those that read the SDRAM too.
     pub(crate) moves_in: bool,
+    /// Its work is worth its instructions too, not its steps alone (`crate::gain`).
+    pub(crate) heavy: bool,
     /// The places its translator may take before it begins anew ([`PLACES`]).
     pub(crate) places: u32,
 }
@@ -737,6 +739,11 @@ impl Second {
     /// Every step below it is done, its records made, and the lines at its top given.
     pub(crate) fn front(&self) -> u64 {
         self.front
+    }
+
+    /// The front and the core's instructions so far.
+    pub(crate) fn work(&self) -> (u64, u64) {
+        (self.front, if self.how.heavy { self.done() } else { 0 })
     }
 
     /// The core cannot go on here: its last record says why.

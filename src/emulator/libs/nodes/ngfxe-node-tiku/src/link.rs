@@ -200,10 +200,10 @@ fn serve(mut s: Second, l: &Line) {
                 (looks, still) = (0, 0);
                 let from = Instant::now();
                 let ns = || from.elapsed().as_nanos() as u64;
-                let mut meter = Meter::new(s.front(), 0);
+                let mut meter = Meter::new(s.work(), 0);
                 s.run(limit, |s| {
                     if meter.due(s.front()) {
-                        meter.look(s.front(), ns());
+                        meter.look(s.work(), ns());
                     }
                     let (taken, passed) = (l.taken.load(Ordering::Acquire), l.passed.load(Ordering::Acquire));
                     // looked at after them: a set-back asked for goes below what was passed since
@@ -215,7 +215,7 @@ fn serve(mut s: Second, l: &Line) {
                 });
                 full = !l.publish(&s, &mut made, epoch);
                 spent(0, from, &s);
-                l.worth.fetch_add(meter.look(s.front(), ns()), Ordering::Relaxed);
+                l.worth.fetch_add(meter.look(s.work(), ns()), Ordering::Relaxed);
                 continue;
             }
         }

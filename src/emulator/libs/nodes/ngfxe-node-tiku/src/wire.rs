@@ -122,6 +122,7 @@ impl Make {
         v.bool(&mut self.how.idle);
         v.bool(&mut self.how.transfers);
         v.bool(&mut self.how.moves_in);
+        v.bool(&mut self.how.heavy);
         v.u32(&mut self.how.places);
     }
 
@@ -142,6 +143,7 @@ impl Make {
                 idle: false,
                 transfers: false,
                 moves_in: false,
+                heavy: false,
                 places: 0,
             },
         };

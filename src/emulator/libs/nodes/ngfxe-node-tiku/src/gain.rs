@@ -9,11 +9,13 @@ use crate::TIME_BASE;
 
 /// Steps between two looks at the clock while the second node runs.
 const LOOK: u64 = 1_024;
-/// The most the work between two looks is taken for, in nanoseconds: so much, and so much a step, some four times the
-/// phone's own time. What is over is no work of its own: a host with no core to spare gave its core to another thread,
-/// for some milliseconds at the least.
+/// The most the work between two looks is taken for, in nanoseconds: so much, so much a step, some four times the
+/// phone's own time, and as much again an instruction, for a clip's decoder runs four or five of them a step, first
+/// one by one while its blocks are made. What is over is no work of its own: a host with no core to spare gave its core
+/// to another thread, for some milliseconds at the least.
 const AT_MOST: u64 = 100_000;
 const A_STEP: u64 = 150;
+const AN_INSTRUCTION: u64 = 150;
 /// The split's account, in nanoseconds: what it saves goes in, what it loses out, and one part in [`PARTS`] of the
 /// phone's time goes in besides, for so much it may cost on a host that is full for good. The A-DSP comes home where the
 /// account is so far below nothing, and goes out again once the time has made it up. The most there may be on it: a
@@ -25,15 +27,17 @@ const PARTS: u64 = 30;
 /// What a run of the second node is worth on the machine's thread, by looks at the clock on the way.
 pub(crate) struct Meter {
     step: u64,
+    done: u64,
     at: u64,
     worth: u64,
 }
 
 impl Meter {
-    /// A run from `step` on, begun at `now`.
-    pub(crate) fn new(step: u64, now: u64) -> Meter {
+    /// A run from `step` on, the core's instructions `done` so far, begun at `now`.
+    pub(crate) fn new((step, done): (u64, u64), now: u64) -> Meter {
         Meter {
             step,
+            done,
             at: now,
             worth: 0,
         }
@@ -44,11 +48,11 @@ impl Meter {
         step >= self.step + LOOK
     }
 
-    /// The run is at `step` at time `now`: what it was worth up to here.
-    pub(crate) fn look(&mut self, step: u64, now: u64) -> u64 {
-        let most = AT_MOST + step.saturating_sub(self.step) * A_STEP;
+    /// The run is at `step` at time `now`, the core's instructions `done`: what it was worth up to here.
+    pub(crate) fn look(&mut self, (step, done): (u64, u64), now: u64) -> u64 {
+        let most = AT_MOST + step.saturating_sub(self.step) * A_STEP + done.saturating_sub(self.done) * AN_INSTRUCTION;
         self.worth += now.saturating_sub(self.at).min(most);
-        (self.step, self.at) = (step, now);
+        (self.step, self.done, self.at) = (step, done, now);
         self.worth
     }
 }
@@ -95,13 +99,22 @@ mod tests {
 
     /// A run of `looks` looks, `ns` each; one in `every` waits `turn` for its core besides: its worth and its time.
     fn run(looks: u64, ns: u64, every: u64, turn: u64) -> (u64, u64) {
-        let (mut m, mut now, mut worth) = (Meter::new(0, 0), 0, 0);
+        let (mut m, mut now, mut worth) = (Meter::new((0, 0), 0), 0, 0);
         for k in 1..=looks {
             now += ns + if every != 0 && k % every == 0 { turn } else { 0 };
             assert!(m.due(k * 1_024) && !m.due(k * 1_024 - 1));
-            worth = m.look(k * 1_024, now);
+            worth = m.look((k * 1_024, k * 1_024), now);
         }
         (worth, now)
+    }
+
+    /// A clip's decoder as its blocks are made: 1,024 steps of 4,700 instructions, one by one in 600 us. Such work is
+    /// worth what it takes; the same time for a core with little to do is mostly another thread's.
+    #[test]
+    fn heavy_work_is_worth_what_it_takes() {
+        let mut m = Meter::new((0, 0), 0);
+        assert_eq!(m.look((1_024, 4_700), 600_000), 600_000);
+        assert!(m.look((2_048, 4_710), 1_200_000) < 900_000);
     }
 
     /// Steps in a millisecond.

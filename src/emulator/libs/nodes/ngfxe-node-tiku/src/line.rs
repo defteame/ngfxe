@@ -422,10 +422,10 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
             if s.front() + lead / 4 < limit {
                 let (mut next, mut order) = (0, false);
                 let from = l.clock();
-                let mut meter = Meter::new(s.front(), from);
+                let mut meter = Meter::new(s.work(), from);
                 s.run(limit, |s| {
                     if meter.due(s.front()) {
-                        meter.look(s.front(), l.clock());
+                        meter.look(s.work(), l.clock());
                     }
                     if s.front() < next {
                         return false;
@@ -442,7 +442,7 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
                     !words.is_empty()
                 });
                 let now = l.clock();
-                spent = (spent.0 + meter.look(s.front(), now), spent.1 + now.saturating_sub(from));
+                spent = (spent.0 + meter.look(s.work(), now), spent.1 + now.saturating_sub(from));
                 if !order {
                     gather(&s, &mut made, &mut words, core::mem::take(&mut spent));
                 }
@@ -510,6 +510,7 @@ mod tests {
         idle: false,
         transfers: true,
         moves_in: true,
+        heavy: true,
         places: 1,
     };
 

@@ -416,6 +416,8 @@ pub(crate) struct Beside {
     /// The data words its transfer block's last move read: the first, and how many. A set-back at one of them gives the
     /// second node all that follow.
     pub(crate) moves: (u32, u32),
+    /// [`How::heavy`].
+    heavy: bool,
     rest: u64,
     pause: u64,
     since: u64,
@@ -474,6 +476,7 @@ impl Beside {
             transfers: true,
             moves_in: true,
             moves: (0, 0),
+            heavy: true,
             due: u64::MAX,
             rest: 0,
             pause: PAUSE,
@@ -496,6 +499,7 @@ impl Beside {
             idle: self.idle,
             transfers: self.transfers,
             moves_in: self.moves_in,
+            heavy: self.heavy,
             places: self.places,
         }
     }
@@ -1387,6 +1391,7 @@ impl TikuNode {
             ("idle", None) => b.idle = on,
             ("transfers", None) => b.transfers = on,
             ("moves-in", None) => b.moves_in = on,
+            ("heavy", None) => b.heavy = on,
             _ => return false,
         }
         b.part();
