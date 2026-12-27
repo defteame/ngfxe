@@ -297,6 +297,11 @@ pub struct RouteView {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
     pub listed: bool,
+    /// Whether it only puts the file into the folder a person chose: the phone keeps it there and opens nothing, so a
+    /// program is saved and not installed. Left out where it does not.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    pub kept: bool,
 }
 
 /// Who said no.

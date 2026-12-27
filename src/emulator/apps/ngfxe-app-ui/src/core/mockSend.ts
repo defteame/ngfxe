@@ -2,9 +2,9 @@
 // The demo core's stand-in for a phone that takes files while it runs (`queue=<state>`): a program waits in the install
 // queue as the phone starts and goes through the states a real one does, one after the other, up to the state asked
 // for, where it stays. Held still (`still=1`) it stands there at once, for the shot matrix. The queue's commands work on
-// it as on a real one, and a file given to it goes the same way.
+// it as on a real one, and a file given to it goes the same way; one put into a folder is only saved there.
 
-import type { ContentView, ItemView, QueueCmd, SendWay } from "@ngfxe/core";
+import type { ContentView, ItemView, PhoneFolder, QueueCmd, SendWay } from "@ngfxe/core";
 
 type Stage = ItemView["stage"];
 type Why = Extract<Stage, { stage: "refused" }>["why"];
@@ -91,13 +91,27 @@ function item(id: number, name: string, title: string, kind: string, bytes: numb
   };
 }
 
+/** `i` put into the folder of these `words`: the phone keeps it there and opens nothing. */
+const keptIn = (i: ItemView, words: string): ItemView => ({
+  ...i,
+  routes: [{ via: "infrared", words, before: [], after: [], kept: true }],
+});
+
+/** The way of a file given: installed, or saved in the folder it was put into. */
+function wayOf(i: ItemView): Stage[] {
+  const route = i.routes[0];
+  if (route?.kept !== true) return WAYS.installed;
+  return [...SENT, asks(null), { stage: "installed", words: `${i.title}: in ${route.words}` }];
+}
+
 const ended = (i: ItemView) => ["installed", "sent", "refused", "cancelled"].includes(i.stage.stage);
 
 /** The stand-in phone's queue. */
 export interface SendQueue {
   /** The phone runs: the demo's file begins. */
   start(): void;
-  install(files: File[]): void;
+  /** `folder`: the phone's that they are put into. */
+  install(files: File[], folder?: PhoneFolder): void;
   command(cmd: QueueCmd): void;
 }
 
@@ -165,10 +179,12 @@ export function sendQueue(demo: SendDemo, still: boolean, post: (view: ContentVi
       ];
       say();
     },
-    install(files) {
-      const given = files.map((f) => item(next++, f.name, f.name, "a file", f.size, checked));
+    install(files, folder) {
+      const given = files
+        .map((f) => item(next++, f.name, f.name, "a file", f.size, checked))
+        .map((i) => (folder ? keptIn(i, folder.held.words) : i));
       items = [...items, ...given];
-      for (const i of given) go(i.id, WAYS.installed);
+      for (const i of given) go(i.id, wayOf(i));
     },
     command(cmd) {
       switch (cmd.op) {
@@ -188,12 +204,12 @@ export function sendQueue(demo: SendDemo, still: boolean, post: (view: ContentVi
           find(cmd.item)
             .filter(ended)
             .forEach((i) => {
-              go(i.id, WAYS.installed);
+              go(i.id, wayOf(i));
             });
           return;
         case "name":
           find(cmd.item).forEach((i) => {
-            go(i.id, WAYS.installed.slice(2));
+            go(i.id, wayOf(i).slice(2));
           });
           return;
         case "listed":

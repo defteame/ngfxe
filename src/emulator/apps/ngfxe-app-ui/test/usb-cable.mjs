@@ -6,10 +6,10 @@
 // row, taken out and put in again by its PC key, and shown by the row under Actions. Then `--card-files
 // PICTURE,TEXT,JAVA,SYMBIAN` are added while the phone runs: the install queue sends each over the cable, the phone's own
 // installer comes up for the two apps, and its questions are answered with the left selection key. A folder is made in the
-// phone's memory, the text added into it, and the folder deleted with it. The person's cable stays in through all of it.
-// Taken out, it goes in by itself for a delete and comes out again; with a headset in, the headset makes room and is back
-// afterwards. The phone must be on all along. A shot after each step (`--shots DIR`: PNGs by the device, and
-// `usb-cable.json` with what the page said).
+// phone's memory, the text and the Java app added into it, both only saved there, and the folder deleted with them. The
+// person's cable stays in through all of it. Taken out, it goes in by itself for a delete and comes out again; with a
+// headset in, the headset makes room and is back afterwards. The phone must be on all along. A shot after each step
+// (`--shots DIR`: PNGs by the device, and `usb-cable.json` with what the page said).
 
 import { writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -318,18 +318,36 @@ async function walk(p, { device, files, shots, start }) {
     const made = await changed("the folder made", async () => (await folders()).includes(MADE));
     await shot("folder-made");
     await into(MADE);
-    await p.setFiles("ngfxe_add", [files[1]]);
+    const two = [files[1], files[2]];
+    await p.setFiles("ngfxe_add", two);
     // the queue comes up, and on a phone's window the menu goes away for it
     await until(
-      async () => (!(await has('[data-menu="sheet"]')) && (await p.eval(QUEUE)).length > files.length ? true : null),
+      async () =>
+        !(await has('[data-menu="sheet"]')) && (await p.eval(QUEUE)).length === files.length + two.length ? true : null,
       15_000,
-      "the file in the queue",
+      "the files in the queue",
     );
     await toNokia();
     await into(MADE);
-    const filled = await changed("the file in the folder", async () => (await rows()).includes(text));
+    const filled = await changed("the files in the folder", async () => {
+      const there = await rows();
+      return there.includes(text) && there.length === two.length;
+    });
     await sleep(500);
     await shot("folder-filled");
+    // a program put into a folder is a file there like the text: nothing installs it, and the queue doesn't say so
+    await menuAway(p);
+    const kept = await until(
+      async () => {
+        const done = (await p.eval(QUEUE)).slice(files.length).filter((q) => q.stage === "installed");
+        return done.length === two.length ? done.map((q) => q.words) : null;
+      },
+      60_000,
+      "both files done in the queue",
+    );
+    await shot("folder-saved");
+    if (kept.some((w) => !w.includes("Saved") || /install/i.test(w)))
+      throw new Error(`in the queue: ${kept.join("; ")}`);
     await toNokia();
     await clickSettled(p, `li[data-folder=${JSON.stringify(MADE)}] [data-delete-folder]`, "");
     await until(() => has("[data-delete-folder-ask]"), 10_000, "the delete's question");
@@ -340,7 +358,7 @@ async function walk(p, { device, files, shots, start }) {
     const gone = await changed("the folder deleted", async () => !(await folders()).includes(MADE));
     await shot("folder-deleted");
     await attached(CABLE);
-    return { made, filled, asked, gone, left: await folders() };
+    return { made, filled, kept, asked, gone, left: await folders() };
   });
   /** `picture` deleted from the phone's pictures. */
   const deleted = async (name) => {

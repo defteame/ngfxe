@@ -221,6 +221,7 @@ import type {
   ImageSource,
   ModelSupport,
   PhoneCard,
+  PhoneFolder,
   SnapshotInfo,
   Support,
   Trial,
@@ -3289,8 +3290,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     builtinKeymap: builtinKeymapText,
     ...(sends
       ? {
-          install(files: File[]) {
-            sends.install(files);
+          install(files: File[], folder?: PhoneFolder) {
+            sends.install(files, folder);
           },
           queue(cmd: QueueCmd) {
             sends.command(cmd);

@@ -95,6 +95,23 @@ describe("a file on its way to the phone", () => {
     );
   });
 
+  it("calls a program saved that was put into a folder, as nothing installs it there", () => {
+    const words = "Memory card, over the USB cable";
+    const kept: ItemView = {
+      ...APP,
+      files: ["Game.jar"],
+      title: "Game",
+      routes: [{ via: "usb", words, before: [], after: [], kept: true }],
+      route: 0,
+      stage: { stage: "installed", words: "Game: in Memory card" },
+    };
+    expect(says(kept)).toEqual({ tone: "good", line: "Saved in Memory card" });
+    expect(brief(kept)).toBe("Saved");
+    expect(brief({ ...kept, stage: { stage: "refused", by: "phone", why: "no_room", words: "", left: false } })).toBe(
+      "Not sent",
+    );
+  });
+
   it("has the phone's own way to open a program that came into its Inbox", () => {
     const inbox: Stage = { stage: "sent", ask: { what: "inbox" }, late: false };
     const by = (own: string) =>

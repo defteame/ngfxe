@@ -195,6 +195,11 @@ describe("Send by", () => {
       ["a MIDI tone", "MIDI tones go over the cable."],
     ] as const)
       expect(otherWayWords({ ...CARD, kind }, "infrared")).toBe(words);
+    // a program is installed over its way; one put into a folder only goes there
+    const game: ItemView = { ...CARD, files: ["Game.jar"], title: "Game", kind: "a Java app (MIDlet suite)" };
+    const kept = game.routes.map((r) => ({ ...r, kept: true }));
+    expect(otherWayWords(game, "infrared")).toBe("Java apps are installed over the cable.");
+    expect(otherWayWords({ ...game, routes: kept }, "infrared")).toBe("Java apps go over the cable.");
     expect(otherWayWords(CARD, "cable")).toBeNull();
     expect(otherWayWords(CARD, null)).toBeNull();
     expect(sendVia("infrared", WAYS)).toBe("infrared");
@@ -241,6 +246,21 @@ describe("Cancel", () => {
     expect(queue).toHaveBeenLastCalledWith({ op: "cancel", item: 1 });
     fireEvent.click(screen.getByRole("button", { name: "Cancel all" }));
     expect(queue).toHaveBeenLastCalledWith({ op: "cancel_all" });
+  });
+
+  it("offers to send a program again that was only put into a folder, and to install one again", async () => {
+    const stage: ItemView["stage"] = { stage: "installed", words: "" };
+    const route: ItemView["routes"][number] = { via: "cable", words: "", before: [], after: [] };
+    const app: ItemView = { ...TONE, id: 7, files: ["Game.jar"], title: "Game", stage };
+    const items: ItemView[] = [
+      { ...app, routes: [route] },
+      { ...app, id: 8, title: "Chess", routes: [{ ...route, kept: true }] },
+    ];
+    await panel(WAYS, { phone: "Demo Phone", items });
+    expect(card("Game").getByRole("status")).toHaveTextContent("Installed");
+    expect(card("Game").getByRole("button", { name: "Install again" })).toBeInTheDocument();
+    expect(card("Chess").getByRole("status")).toHaveTextContent("Saved");
+    expect(card("Chess").getByRole("button", { name: "Send again" })).toBeInTheDocument();
   });
 
   it("says a cancel under way and what the phone keeps; nothing left to cancel, Cancel all is off", async () => {

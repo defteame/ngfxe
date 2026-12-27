@@ -25,8 +25,10 @@ export interface Says {
   note?: string;
 }
 
-/** Whether the item is a program the phone installs, by its files' names: the phone asks about those alone. */
-export const isApp = (i: ItemView) => i.files.some((f) => /\.(?:sisx?|jar|jad)$/i.test(f));
+/** Whether the item is a program the phone installs, by its files' names: the phone asks about those alone. One put into a
+ *  folder a person chose is a file like any other there: the phone keeps it and installs nothing. */
+export const isApp = (i: ItemView) =>
+  i.routes[i.route ?? 0]?.kept !== true && i.files.some((f) => /\.(?:sisx?|jar|jad)$/i.test(f));
 
 /** An item's kind as its line has it, in the form a file from the phone has (*JPEG picture*, `@ngfxe/preview`): "a calendar
  *  entry (vCalendar)" is "Calendar entry". */

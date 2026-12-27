@@ -182,9 +182,14 @@ impl Entry {
             .is_some_and(|r| self.lists(r))
     }
 
-    /// Whether it would by `route`: not a file for a folder a person chose, which the phone doesn't open.
+    /// Whether it would by `route`: not one the phone only keeps.
     fn lists(&self, route: &Route) -> bool {
-        route.listed() && !(self.into.is_some() && goes_into(&route.recipe))
+        route.listed() && !self.keeps(route)
+    }
+
+    /// Whether `route` puts it into the folder a person chose, where the phone doesn't open it ([`RouteView::kept`]).
+    fn keeps(&self, route: &Route) -> bool {
+        self.into.is_some() && goes_into(&route.recipe)
     }
 }
 
@@ -1270,6 +1275,7 @@ impl Flow {
                                 .unwrap_or_default(),
                             after: r.after.iter().map(|s| s.text.to_owned()).collect(),
                             listed: e.lists(r),
+                            kept: e.keeps(r),
                         })
                         .collect(),
                     route: if one { e.route.map(|_| 0) } else { e.route },

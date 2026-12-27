@@ -6076,7 +6076,12 @@ after: Array<string>,
  * Whether it ends in [`Stage::Sent`] until the phone's own list has the program ([`QueueCmd::Listed`]): its person
  * installs it there. Left out where it does not.
  */
-listed?: boolean, };
+listed?: boolean,
+/**
+ * Whether it only puts the file into the folder a person chose: the phone keeps it there and opens nothing, so a
+ * program is saved and not installed. Left out where it does not.
+ */
+kept?: boolean, };
 
 /**
  * A way the phone takes content by, as its face says it before anything is queued: the link, and what the person

@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use ngfxe_app_model::content::flow::{CANCELLED, Flow, FlowOptions, PcPort};
 use ngfxe_app_model::content::{ContentFile, PhoneAsk, QueueCmd, RefusedBy, RefusedWhy, Stage, Via};
+use ngfxe_app_model::files::FolderHeld;
 use ngfxe_bytes::endian::be_u32;
 use ngfxe_catalogue::caps;
 use ngfxe_desc::Ev;
@@ -1205,6 +1206,38 @@ fn a_program_is_given_to_the_phone_s_installer() {
     pass(&mut flow, &mut port, &mut drives, at(14));
     assert_eq!(stage(&flow, 1), installed("Two"));
     assert!(drives.files.is_empty() && !flow.busy());
+}
+
+/// A program put into a folder its person chose is a file there: the phone is asked to open nothing, its list isn't waited
+/// for, and the view says that it is only kept.
+#[test]
+fn a_program_put_into_a_folder_is_kept_there_and_not_opened() {
+    let mut flow = over_usb(with_drives());
+    let one = || vec![file("One.jar", synth::jar("One", 0x00FF00, ""))];
+    let card = FolderHeld {
+        id: None,
+        path: Vec::new(),
+        words: String::from("Memory card"),
+        card: true,
+    };
+    flow.add_into(one(), Some(&card));
+    let mut drives = Drives {
+        card: true,
+        ..Drives::default()
+    };
+    pass(&mut flow, &mut Port::default(), &mut drives, Duration::ZERO);
+    let item = &flow.view().items[0];
+    let words = String::from("One: in Memory card");
+    assert_eq!(item.stage, Stage::Installed { words });
+    assert_eq!((item.routes[0].kept, item.routes[0].listed), (true, false));
+    assert_eq!(drives.files.keys().collect::<Vec<_>>(), ["E:\\One.jar"]);
+    assert!(drives.asks.is_none() && !flow.busy());
+
+    // with no folder chosen it is the installer's
+    flow.command(QueueCmd::Clear);
+    flow.add(one());
+    let route = &flow.view().items[0].routes[0];
+    assert_eq!((route.kept, route.listed), (false, true));
 }
 
 /// The person said No on the phone, which tells nobody: the file stays there until they send it again or clear the list. A
