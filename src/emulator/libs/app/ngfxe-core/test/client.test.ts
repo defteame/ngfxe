@@ -1003,17 +1003,18 @@ describe("the client", () => {
     expect(notices).toEqual(["Export: nothing is not in this browser's storage"]);
   });
 
-  it("goes on past a file the core left out of the zip: its words said, the zip the export's", async () => {
+  it("goes on past what the core says of the zip: its words said, the zip the export's", async () => {
     const { fake, core } = await started();
     const notices: string[] = [];
     core.on("notice", (n) => notices.push(n.text));
     const p = core.exportPhone("images/a.nor");
     const ex = await fake.next("export");
-    // the web core reports each file it could not read and hands over the zip with the rest
-    fake.send({ type: "notice", text: "Export: replay/1.log left out: no such file", error: true });
+    // the core says that the zip holds an older state, and hands it over
+    const older = "Export holds this phone as last kept, 40 s ago: what it did since could not be kept.";
+    fake.send({ type: "notice", text: older, error: true });
     fake.answer(ex, { type: "download", name: "a.zip" }, new Blob(["zip"]));
     expect((await p).name).toBe("a.zip");
-    expect(notices).toEqual(["Export: replay/1.log left out: no such file"]);
+    expect(notices).toEqual([older]);
   });
 
   it("gives up an export whose core says nothing for 90 s, in words, where the zip is a download", async () => {
@@ -1153,7 +1154,7 @@ describe("the client", () => {
     // an image's export failing meanwhile (its own id), a skin's words, an export's own non-fatal words: not this one's
     fake.answer(im, { type: "failed", message: "Export flash image: images/x.nor is not in this browser's storage" });
     fake.send({ type: "notice", text: "Export skin: the package was not written", error: true });
-    fake.send({ type: "notice", text: "Export: x.log left out: no such file", error: true });
+    fake.send({ type: "notice", text: "Export holds this phone as last kept, 40 s ago", error: true });
     await expect(image).rejects.toThrow("Export flash image: images/x.nor is not in this browser's storage");
     fake.answer(ex, { type: "download", name: "a.zip" }, new Blob(["zip"]));
     expect((await q).name).toBe("a.zip");

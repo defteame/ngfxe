@@ -103,7 +103,18 @@ struct App {
     rx: Receiver<Value>,
     /// The phones' folder.
     at: PathBuf,
+    /// Where an export goes.
+    zip: PathBuf,
     open: Value,
+}
+
+/// Every dialog answered with the one file `0` (a save dialog's).
+struct SaveTo(PathBuf);
+
+impl ngfxe_app_shell::native::dialogs::Dialogs for SaveTo {
+    fn ask(&self, _: &ngfxe_app_shell::native::dialogs::Ask) -> Vec<PathBuf> {
+        vec![self.0.clone()]
+    }
 }
 
 impl App {
@@ -115,11 +126,14 @@ impl App {
         let (tx, rx) = channel();
         let mut options = Options::new(roots, false);
         options.image = Some(die.to_path_buf());
+        let zip = at.join("exported.zip");
+        options.dialogs = Arc::new(SaveTo(zip.clone()));
         let core = NativeCore::start(options, Arc::new(Tap(Mutex::new(tx)))).unwrap();
         let mut app = App {
             core,
             rx,
             at: phones,
+            zip,
             open: Value::Null,
         };
         app.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
@@ -371,6 +385,14 @@ fn a_phone_made_from_its_nor_alone_starts_with_an_erased_nand() {
     app.is_for("phone:alone");
     plainly(&app.runs(1), "reset it to its factory state");
     assert_eq!(memory(&dir), left, "nothing was changed");
+    // its export ends without a file: taken in again, the rest would never start
+    app.send(json!({ "type": "export", "key": "phone:alone" }));
+    let why = app.next("the export's end", |e| e["type"] == "failed" || e["type"] == "saved");
+    assert_eq!(
+        why["message"],
+        "Export: a part of the phone's memory is missing, its NAND"
+    );
+    assert!(!app.zip.exists(), "no zip of a part");
     // reset, it is as it was made
     app.send(json!({ "type": "reset", "key": "phone:alone" }));
     app.next("the reset", |e| e["type"] == "library" && e["busy"] == false);

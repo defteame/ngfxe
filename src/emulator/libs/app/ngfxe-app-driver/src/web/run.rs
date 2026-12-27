@@ -674,12 +674,17 @@ pub(super) fn try_download(w: &Shared, name: &str, bytes: &[u8], kind: &str) -> 
 }
 
 /// [`try_download`] of several files answering one request (*Export flash image…*'s image and the NAND beside it), in
-/// order: every file is made first, then each posted, so none is handed over unless all are. Else the name of the first
-/// the browser makes no file of (the caller reports it in its own words).
-pub(super) fn try_downloads(w: &Shared, files: &[(String, Vec<u8>)], kind: &str) -> Result<(), String> {
+/// order: every file is made first and [`whole`], then each posted, so none is handed over unless all are. Else the name
+/// of the first the browser makes no file of (the caller reports it in its own words).
+pub(super) async fn try_downloads(w: &Shared, files: &[(String, Vec<u8>)], kind: &str) -> Result<(), String> {
     let mut made = Vec::with_capacity(files.len());
     for (name, bytes) in files {
         made.push((name, blob_of(bytes, kind).ok_or_else(|| name.clone())?));
+    }
+    for (name, b) in &made {
+        if !whole(b).await {
+            return Err((*name).clone());
+        }
     }
     let (port, req) = {
         let wb = w.borrow();
@@ -691,13 +696,25 @@ pub(super) fn try_downloads(w: &Shared, files: &[(String, Vec<u8>)], kind: &str)
     Ok(())
 }
 
-/// [`try_download`] of a file whose bytes are `parts`, `Uint8Array`s one after another.
-pub(super) fn try_download_parts(w: &Shared, name: &str, parts: &Array, kind: &str) -> bool {
+/// Whether the browser has all of the file `b`: it takes the bytes in after it made the file, and where it finds no room
+/// for them the file does not read.
+async fn whole(b: &web_sys::Blob) -> bool {
+    match b.slice_with_f64((b.size() - 1.0).max(0.0)) {
+        Ok(end) => wasm_bindgen_futures::JsFuture::from(end.array_buffer()).await.is_ok(),
+        Err(_) => false,
+    }
+}
+
+/// [`try_download`] of a file whose bytes are `parts`, `Uint8Array`s one after another, once it is [`whole`].
+pub(super) async fn try_download_parts(w: &Shared, name: &str, parts: &Array, kind: &str) -> bool {
     let opts = web_sys::BlobPropertyBag::new();
     opts.set_type(kind);
     let Ok(b) = web_sys::Blob::new_with_u8_array_sequence_and_options(parts, &opts) else {
         return false;
     };
+    if !whole(&b).await {
+        return false;
+    }
     let (port, req) = {
         let wb = w.borrow();
         (wb.services.port.clone(), wb.serving)

@@ -625,6 +625,11 @@ fn error_name(e: &JsValue) -> Option<String> {
         .and_then(|n| n.as_string())
 }
 
+/// Whether the storage says with `e` that what was asked for is not there.
+fn not_found(e: &JsValue) -> bool {
+    error_name(e).is_some_and(|n| n == "NotFoundError")
+}
+
 /// Why `path` did not open, for the error `e`: a file another context has open ([`HELD`]) in the same words whatever
 /// the browser says of it.
 fn unopened(path: &str, held: bool, e: &JsValue) -> String {
@@ -649,7 +654,7 @@ async fn sleep_ms(ms: i32) {
 async fn is_there(file: &FileSystemFileHandle) -> bool {
     match JsFuture::from(file.get_file()).await {
         Ok(_) => true,
-        Err(e) => error_name(&e).as_deref() != Some("NotFoundError"),
+        Err(e) => !not_found(&e),
     }
 }
 
@@ -699,6 +704,44 @@ struct Connection {
     claims: RefCell<Vec<Rc<Mark>>>,
     /// What it marks them with: its own, so that what it still writes of an earlier claim is not another's.
     context: String,
+    /// The browser closed the connection by itself, and has no such database any more: it deleted the site's files.
+    deleted: Cell<bool>,
+}
+
+impl Connection {
+    /// Why no transaction begins, for the browser's error `e`: it says of a database it deleted only that the connection
+    /// is closed.
+    fn refused(&self, e: &JsValue) -> String {
+        if self.deleted.get() {
+            "the database could not be found: the browser deleted it".to_owned()
+        } else {
+            js_err(e)
+        }
+    }
+
+    /// Has the browser's own closing of `db` looked into ([`Connection::deleted`]): it closes one it deletes, and one
+    /// whose files fail it.
+    fn watch(self: &Rc<Self>, db: &IdbDatabase, factory: &IdbFactory) {
+        let (on, factory) = (Rc::clone(self), factory.clone());
+        let closed = wasm_bindgen::closure::Closure::once_into_js(move || {
+            wasm_bindgen_futures::spawn_local(async move {
+                on.deleted.set(has_none(&factory).await.unwrap_or(false));
+            });
+        });
+        db.set_onclose(Some(closed.unchecked_ref()));
+    }
+}
+
+/// Whether the browser has no database of the core's now; `None` where it does not say.
+async fn has_none(factory: &IdbFactory) -> Option<bool> {
+    let ask: Function = Reflect::get(factory, &JsValue::from_str("databases"))
+        .ok()?
+        .dyn_into()
+        .ok()?;
+    let all = ask.call0(factory).ok()?.dyn_into::<Promise>().ok()?;
+    let all = Array::from(&JsFuture::from(all).await.ok()?);
+    let name = |d: JsValue| Reflect::get(&d, &JsValue::from_str("name")).ok()?.as_string();
+    Some(!all.iter().any(|d| name(d).as_deref() == Some(IDB_NAME)))
 }
 
 /// A folder's mark: which context writes into it.
@@ -845,7 +888,7 @@ impl Idb {
         let t = self
             .db
             .transaction_with_str_and_mode(IDB_STORE, mode)
-            .map_err(|e| js_err(&e))?;
+            .map_err(|e| self.on.refused(&e))?;
         let files = t.object_store(IDB_STORE).map_err(|e| js_err(&e))?;
         if let Some(m) = &mark {
             m.look(&self.on, &files)?;
@@ -1170,15 +1213,15 @@ impl Store {
             js_sys::Date::now() as u64,
             (js_sys::Math::random() * 1e15) as u64
         );
-        Ok(Store::Idb(Idb {
-            db,
-            on: Rc::new(Connection {
-                heard,
-                turns: RefCell::default(),
-                claims: RefCell::default(),
-                context,
-            }),
-        }))
+        let on = Rc::new(Connection {
+            heard,
+            turns: RefCell::default(),
+            claims: RefCell::default(),
+            context,
+            deleted: Cell::default(),
+        });
+        on.watch(&db, &factory);
+        Ok(Store::Idb(Idb { db, on }))
     }
 
     /// Which storage, for people.
@@ -1229,6 +1272,22 @@ impl Store {
                 .map_err(|_| "not a directory handle".to_owned())?;
         }
         Ok(d)
+    }
+
+    /// The folder `ps` under `root`; `None` only where the storage itself says that there is none.
+    async fn folder(
+        root: &FileSystemDirectoryHandle,
+        ps: &[&str],
+    ) -> Result<Option<FileSystemDirectoryHandle>, String> {
+        let mut d = root.clone();
+        for p in ps {
+            match JsFuture::from(d.get_directory_handle(p)).await {
+                Ok(h) => d = h.dyn_into().map_err(|_| "not a directory handle".to_owned())?,
+                Err(e) if not_found(&e) => return Ok(None),
+                Err(e) => return Err(js_err(&e)),
+            }
+        }
+        Ok(Some(d))
     }
 
     async fn file(root: &FileSystemDirectoryHandle, path: &str, create: bool) -> Result<FileSystemFileHandle, String> {
@@ -1616,16 +1675,23 @@ impl Store {
         }
     }
 
-    /// A folder's entries: each name and whether it is a folder; empty when the folder does not exist.
+    /// A folder's entries: each name and whether it is a folder; empty when the folder does not exist, or cannot be
+    /// looked up now ([`Storage::list_sure`] tells the two apart).
     ///
     /// # Errors
     /// The storage's.
     pub async fn list(&self, dir: &str) -> Result<Vec<(String, bool)>, String> {
+        self.entries(dir, false).await
+    }
+
+    /// [`Store::list`]; where `sure`, a folder that cannot be looked up is an error.
+    async fn entries(&self, dir: &str, sure: bool) -> Result<Vec<(String, bool)>, String> {
         match self {
             Store::Opfs(o) => {
-                let root = &o.root;
-                let Ok(d) = Store::dir(root, &parts(dir), false).await else {
-                    return Ok(Vec::new());
+                let d = match Store::folder(&o.root, &parts(dir)).await {
+                    Ok(Some(d)) => d,
+                    Err(e) if sure => return Err(e),
+                    Ok(None) | Err(_) => return Ok(Vec::new()),
                 };
                 let it = d.values();
                 let mut out = Vec::new();
@@ -1702,25 +1768,14 @@ impl Store {
         if o.owners.borrow().users(path) > 0 {
             return Ok(false);
         }
-        let none = |e: &JsValue| {
-            let name = Reflect::get(e, &JsValue::from_str("name"));
-            name.ok()
-                .and_then(|n| n.as_string())
-                .is_some_and(|n| n == "NotFoundError")
-        };
         let ps = parts(path);
         let (name, dirs) = ps.split_last().ok_or("an empty path")?;
-        let mut d = o.root.clone();
-        for p in dirs {
-            match JsFuture::from(d.get_directory_handle(p)).await {
-                Ok(h) => d = h.dyn_into().map_err(|_| "not a directory handle".to_owned())?,
-                Err(e) if none(&e) => return Ok(true),
-                Err(e) => return Err(js_err(&e)),
-            }
-        }
+        let Some(d) = Store::folder(&o.root, dirs).await? else {
+            return Ok(true);
+        };
         match JsFuture::from(d.get_file_handle(name)).await {
             Ok(_) => Ok(false),
-            Err(e) if none(&e) => Ok(true),
+            Err(e) if not_found(&e) => Ok(true),
             Err(e) => Err(js_err(&e)),
         }
     }
@@ -1882,6 +1937,10 @@ impl Storage for Store {
 
     async fn list(&self, dir: &str) -> Result<Vec<(String, bool)>, String> {
         Store::list(self, dir).await
+    }
+
+    async fn list_sure(&self, dir: &str) -> Result<Vec<(String, bool)>, String> {
+        self.entries(dir, true).await
     }
 
     async fn remove(&self, path: &str) -> Result<(), String> {

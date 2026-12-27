@@ -2,9 +2,9 @@
 // A phone made from one of its two flash memories, the NOR: the web core under Node on the OPFS stand-in (test/opfs.ts),
 // whose page says that the Gallery, in the NAND, starts empty. Its first start lays that NAND erased; the phone formats
 // it, and it is kept with its NOR. It starts again from what it kept, and from the snapshot of its first session, whose
-// start had no NAND. With the kept NAND gone it is refused in plain words and nothing of it changes; reset, it starts as
-// it was made. A phone made from both files whose image's NAND is gone before its first start is refused as well, and
-// starts once both files are back. Prints one JSON line; exits 0 when it passed.
+// start had no NAND. With the kept NAND gone it is refused in plain words, nothing of it changes, and its export ends
+// without a file; reset, it starts as it was made. A phone made from both files whose image's NAND is gone before its
+// first start is refused as well, and starts once both files are back. Prints one JSON line; exits 0 when it passed.
 //
 //   node opfs-nor-alone.ts --wasm DIR --image FILE --nand FILE [--family NAME]
 
@@ -124,6 +124,10 @@ try {
   const lost = await start(key);
   if (lost === "running") await stopped();
   const after = media(key);
+  const exported = await core.exportPhone(key).then(
+    () => "exported",
+    (e: unknown) => (e instanceof Error ? e.message : String(e)),
+  );
   core.reset(key);
   await core.refresh();
   const reset = await start(key);
@@ -141,7 +145,7 @@ try {
   const both = await start(whole);
   if (both === "running") await stopped();
 
-  Object.assign(result, { again, back, lost, reset, beside, half, both, nand: kept.nand?.length ?? null });
+  Object.assign(result, { again, back, lost, exported, reset, beside, half, both, nand: kept.nand?.length ?? null });
   const plain = (why: string, wayOn: string) =>
     why.includes("its NAND, so it wasn't started and nothing was changed") &&
     why.includes(wayOn) &&
@@ -153,6 +157,7 @@ try {
     from_its_snapshot: back === "running",
     lost_refused: plain(lost, "reset it to its factory state"),
     nothing_changed: same(before.nor, after.nor) && after.nand === undefined,
+    lost_not_exported: exported === "Export: a part of the phone's memory is missing, its NAND: nothing exported",
     reset_starts: reset === "running",
     one_beside: beside.length === 1,
     half_refused: plain(half, "Add both files of the image together"),

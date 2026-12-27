@@ -1209,7 +1209,8 @@ fn export_never_hangs_whatever_stage_the_storage_holds_back() {
 /// Export and Duplicate of a phone whose journal or die the storage refuses to read (`export-unread.ts`), its folder as a
 /// commit cut after its record left it: refused for good, each ends after 10 s with one error naming the file, no zip and
 /// no copy, never the die without its record or the flash image in its place; refused for 3 s, the zip holds the record's
-/// state.
+/// state. An export ends the same way where the phone's options or a folder of its files do not read, and makes no zip
+/// once the browser has deleted the files.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_phone_whose_journal_does_not_read_is_never_exported_without_it() {

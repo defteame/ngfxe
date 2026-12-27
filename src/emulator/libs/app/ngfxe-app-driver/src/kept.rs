@@ -153,6 +153,21 @@ pub(crate) fn first_medium(record: &PhoneRecord, board: &[&str], name: &str) -> 
     Ok(None)
 }
 
+/// An export of a phone whose memory is kept has each medium of its `board` ([`first_medium`]) beside its die: `there` says
+/// whether its folder does, by slot.
+///
+/// # Errors
+/// In a person's words: which one is missing. An import of the rest would be a phone that never starts.
+pub(crate) fn whole_memory(board: &[&str], there: impl Fn(&str) -> bool) -> Result<(), String> {
+    match board.iter().find(|slot| !there(slot)) {
+        Some(slot) => Err(format!(
+            "a part of the phone's memory is missing, its {}",
+            slot.to_uppercase()
+        )),
+        None => Ok(()),
+    }
+}
+
 /// What a start is refused with whose medium `name` was lost: the phone's own (`kept`), or its flash image's.
 fn lost(name: &str, kept: bool) -> String {
     let name = name.to_uppercase();
@@ -528,7 +543,9 @@ mod tests {
     use ngfxe_emu_session::SessionInputs;
     use ngfxe_emu_session::inputs::InputError;
 
-    use super::{Beside, CARD_QUIET_US, Changed, DieFrom, Last, NAND, at_start, first_medium, lay_missing};
+    use super::{
+        Beside, CARD_QUIET_US, Changed, DieFrom, Last, NAND, at_start, first_medium, lay_missing, whole_memory,
+    };
 
     /// A start's inputs with the slot `name` as it was read.
     fn with(name: &str, read: Result<Vec<u8>, InputError>) -> SessionInputs {
@@ -584,6 +601,17 @@ mod tests {
         assert!(!blank.is_empty() && blank.iter().all(|&b| b == 0xFF));
         assert!(first_medium(&whole, &[NAND], NAND).unwrap_err().contains(NAND));
         assert_eq!(first_medium(&whole, &[], NAND), Ok(None));
+    }
+
+    /// The export of a phone that ran has all of its memory, or there is none.
+    #[test]
+    fn a_phone_that_lost_a_part_of_its_memory_is_not_exported() {
+        assert_eq!(whole_memory(&[NAND], |_| true), Ok(()));
+        assert_eq!(whole_memory(&[], |_| false), Ok(()), "a board of one medium");
+        assert_eq!(
+            whole_memory(&[NAND], |_| false).unwrap_err(),
+            "a part of the phone's memory is missing, its NAND"
+        );
     }
 
     /// A card is taken for whole once the phone has not written to it for a while, and at once where it never did.

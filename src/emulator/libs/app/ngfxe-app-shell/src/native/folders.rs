@@ -247,7 +247,22 @@ fn make_writable(path: &Path) -> std::io::Result<()> {
 /// the first the host listed; the caller reports it). A folder that does not read holds none.
 #[must_use]
 pub fn walk(dir: &Path, top: &str, max: usize) -> Vec<(String, PathBuf)> {
+    walked(dir, top, max).0
+}
+
+/// Every file under `dir` as [`walk`] lists them, all of them.
+///
+/// # Errors
+/// The first folder that does not read, unless it went meanwhile.
+pub fn walk_all(dir: &Path, top: &str) -> Result<Vec<(String, PathBuf)>, String> {
+    let (files, unread) = walked(dir, top, usize::MAX);
+    unread.map_or(Ok(files), Err)
+}
+
+/// [`walk`], with why the first folder of those that did not read did not.
+fn walked(dir: &Path, top: &str, max: usize) -> (Vec<(String, PathBuf)>, Option<String>) {
     let mut out = Vec::new();
+    let mut unread = None;
     let mut entered = 0;
     let mut todo = vec![(top.to_owned(), dir.to_path_buf())];
     while let Some((rel, d)) = todo.pop() {
@@ -255,12 +270,29 @@ pub fn walk(dir: &Path, top: &str, max: usize) -> Vec<(String, PathBuf)> {
             break;
         }
         entered += 1;
-        let Ok(rd) = std::fs::read_dir(&d) else { continue };
-        for e in rd.flatten() {
+        let mut refused = |e: std::io::Error| {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                unread.get_or_insert_with(|| format!("{}: {e}", d.display()));
+            }
+        };
+        let rd = match std::fs::read_dir(&d) {
+            Ok(rd) => rd,
+            Err(e) => {
+                refused(e);
+                continue;
+            }
+        };
+        for e in rd {
             if out.len() >= max {
                 break;
             }
-            let Ok(kind) = e.file_type() else { continue };
+            let (e, kind) = match e.and_then(|e| e.file_type().map(|kind| (e, kind))) {
+                Ok(e) => e,
+                Err(e) => {
+                    refused(e);
+                    continue;
+                }
+            };
             let name = e.file_name();
             let name = name.to_string_lossy();
             let r = if rel.is_empty() {
@@ -277,7 +309,7 @@ pub fn walk(dir: &Path, top: &str, max: usize) -> Vec<(String, PathBuf)> {
         }
     }
     out.sort();
-    out
+    (out, unread)
 }
 
 /// Opens a folder or a file with the system's own program (the file manager, the editor), as the desktop app opens its
@@ -641,6 +673,29 @@ mod tests {
             walk(&d.join("absent"), "", usize::MAX).is_empty(),
             "a folder that does not read holds none"
         );
+    }
+
+    /// All of a folder, or why not: one inside that does not read is an error, which [`walk`] takes for an empty one.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_is_walked_whole_or_not_at_all() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let scratch = TempDir::new("core-folders-whole").unwrap();
+        let d = scratch.path();
+        let shut = d.join("media");
+        std::fs::create_dir_all(&shut).unwrap();
+        write_atomic(&shut.join("die.nor"), b"x").unwrap();
+        write_atomic(&d.join("a.txt"), b"x").unwrap();
+        assert_eq!(walk_all(d, "").unwrap(), walk(d, "", usize::MAX));
+        assert!(walk_all(&d.join("absent"), "").unwrap().is_empty());
+        std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // the superuser reads it all the same
+        if std::fs::read_dir(&shut).is_err() {
+            let why = walk_all(d, "").unwrap_err();
+            assert!(why.starts_with(&shut.display().to_string()), "{why}");
+            assert_eq!(walk(d, "", usize::MAX).len(), 1);
+        }
+        std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o700)).unwrap();
     }
 
     /// A link at `link` to the folder `to`: a symbolic link.

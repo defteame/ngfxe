@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Export and Duplicate of a phone whose kept state does not read: the web core under Node on the OPFS stand-in
+// Export and Duplicate of a phone whose files do not all read: the web core under Node on the OPFS stand-in
 // (test/opfs.ts). A phone is made and run, and its folder taken as a page that went away mid-commit left it: the newest
 // record whole in the journal, its first block not yet right in the die. A new core over that storage then exports the
 // phone while the stand-in refuses (`installOpfs`'s `unreadable`):
@@ -9,10 +9,13 @@
 //   die        the die's lookup, for good
 //   duplicate  as `read`, the phone duplicated
 //   while      the journal's files, for 3 s
+//   options    its options, for good
+//   folder     the lookup of the folder its memory is in, for good
 //
 // Each refusal for good ends in an error naming the file, said once, after the 10 s it is asked for again: no zip, no
-// copy, never the die without its record or the flash image in its place. After the 3 s the zip comes, its die, card and
-// clock those of the record. Prints one JSON line; exits 0 when it passed.
+// copy, never the die without its record or the flash image in its place, and never a zip that lacks a file of the
+// phone's. After the 3 s the zip comes, its die, card and clock those of the record. At last the browser deletes the
+// site's files: no zip. Prints one JSON line; exits 0 when it passed.
 //
 //   node export-unread.ts --wasm DIR --image FILE
 
@@ -21,7 +24,7 @@ import { inflateRawSync } from "node:zlib";
 
 import type { Notice } from "../src/generated/protocol.ts";
 import { finish, madePhone, opt, ranAMoment, startNodeCore } from "./node-core.ts";
-import { installOpfs, opfsFiles } from "./opfs.ts";
+import { clearOpfs, installOpfs, opfsFiles } from "./opfs.ts";
 
 const wasm = opt("--wasm");
 const image = opt("--image");
@@ -133,14 +136,17 @@ const cut = committed.slice();
 cut.fill(0x5a, torn.at, torn.at + torn.bytes.length);
 kept.set(diePath, cut);
 
-/** What the stand-in refuses now. The journal from the start: a listing would finish the cut commit. */
-let refusing: "read" | "lookup" | "die" | null = "read";
+/** What the stand-in refuses now. The journal or the die until the zip of its record is made: a listing that reads both
+ *  finishes the cut commit. */
+let refusing: "read" | "lookup" | "die" | "options" | "folder" | null = "read";
 installOpfs(kept, {
   aged: true,
-  unreadable: (path, lookup) =>
-    refusing === "die"
-      ? lookup && path === diePath
-      : /\/die\.j[01]$/.test(path) && refusing === (lookup ? "lookup" : "read"),
+  unreadable: (path, lookup) => {
+    if (refusing === "die") return lookup && path === diePath;
+    if (refusing === "options") return !lookup && path === `${folder}/options.toml`;
+    if (refusing === "folder") return lookup && path === `${folder}/media`;
+    return /\/die\.j[01]$/.test(path) && refusing === (lookup ? "lookup" : "read");
+  },
 });
 const core = await startNodeCore(wasm, { store: "opfs" });
 const notices: Notice[] = [];
@@ -161,13 +167,16 @@ try {
     });
   };
   checks.the_cut_commit_waits = untouched();
-  const cases = {
+  const refused = {
     read: ["read", /^Export: the phone's memory did not read: die\.j0: .+: nothing exported$/],
     lookup: ["lookup", /^Export: the phone's memory did not read: die\.j0: .+: nothing exported$/],
     die: ["die", /^Export: the phone's memory did not read: upp\.nor: .+: nothing exported$/],
     duplicate: ["read", /^The phone was not duplicated: the phone's memory did not read: die\.j0: .+$/],
+    options: ["options", /^Export: options\.toml did not read: .+: nothing exported$/],
+    folder: ["folder", /^Export: the phone's files were not listed: .+: nothing exported$/],
   } as const;
-  for (const [name, [what, words]] of Object.entries(cases)) {
+  const refuses = async (name: keyof typeof refused) => {
+    const [what, words] = refused[name];
     refusing = what;
     const from = notices.length;
     const t0 = performance.now();
@@ -185,7 +194,8 @@ try {
     checks[`${name}_refused_in_words`] = ended.how === "refused" && words.test(ended.text);
     checks[`${name}_after_its_time`] = ms >= REFUSED_MS;
     checks[`${name}_said_once`] = said.length === 1 && said[0]?.text === ended.text;
-  }
+  };
+  for (const name of ["read", "lookup", "die", "duplicate"] as const) await refuses(name);
   checks.no_zip = zips.length === 0;
   const others = [...opfsFiles().keys()].filter((p) => p.startsWith("ngfxe/phones/") && !p.startsWith(`${folder}/`));
   checks.no_copy = others.length === 0;
@@ -202,6 +212,18 @@ try {
   checks.while_the_records_files =
     record.files.size > 0 && [...record.files].every(([name, bytes]) => same(files.get(name), bytes));
   checks.while_no_journal = ![...files.keys()].some((n) => n.startsWith("die.j"));
+  const given = zips.length;
+  for (const name of ["options", "folder"] as const) await refuses(name);
+  checks.no_zip_after = zips.length === given;
+  refusing = null;
+  clearOpfs();
+  const gone = await core.exportPhone(key).then(
+    () => "made",
+    (e: unknown) => (e instanceof Error ? e.message : String(e)),
+  );
+  result.gone = gone;
+  checks.gone_refused_in_words = /^Export: .+ in this browser's storage: nothing exported$/.test(gone);
+  checks.gone_no_zip = zips.length === given;
   result.checks = checks;
   result.ok = Object.values(checks).every(Boolean);
 } catch (e) {

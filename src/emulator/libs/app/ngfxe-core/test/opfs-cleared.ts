@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The browser deletes the site's files while a phone runs from them, as Chrome does on a full disk or when a person
 // clears the site's data: the web core under Node on the OPFS stand-in (test/opfs.ts, `clearOpfs`). The phone goes on
-// and its page is told that its state is not kept; then it is stopped (`--then stop`), or another tab that still lists
-// it takes it over (`--then taken`). No file the browser has deleted is closed: Chrome never comes back from that, and
+// and its page is told that its state is not kept; then it is stopped (`--then stop`), after an export of it that ends
+// in words and gives no zip, or another tab that still lists it takes it over (`--then taken`). No file the browser has deleted is closed: Chrome never comes back from that, and
 // the phone would stand still for good.
 //
 // The core asks for a file before it closes it. Where nothing is deleted and the browser refuses that (`--then
@@ -73,6 +73,7 @@ const b = then === "stop" ? null : await tab("B");
 await b?.refresh();
 
 const result: Record<string, unknown> = { ok: false, then };
+const checks: Record<string, boolean> = {};
 const unkept = () => words.some((w) => /could not be kept|deleted this phone's files/.test(w));
 try {
   await a.open(phone.key, phone.options);
@@ -88,6 +89,16 @@ try {
     const from = saves;
     await until(`${String(SAVES)} saves more`, () => saves >= from + SAVES);
   }
+  if (then === "stop") {
+    // its open files still read, but its record and its options went: no whole phone
+    const ended = await a.exportPhone("").then(
+      (e) => `saved ${e.name}`,
+      (e: unknown) => (e instanceof Error ? e.message : String(e)),
+    );
+    result.export = ended;
+    checks.not_exported =
+      ended === "Export: the phone's files are no longer in this browser's storage: nothing exported";
+  }
   asked.length = 0;
   if (then === "taken") {
     // the page's take-over (`core/owner.ts`): the phone's lock stolen
@@ -99,7 +110,7 @@ try {
     a.close();
   }
   await until("the phone closed", () => closed);
-  const checks: Record<string, boolean> = { asked: asked.length > 0 };
+  checks.asked = asked.length > 0;
   if (deleted) {
     // what is left to close is closed once its file was asked for
     await sleep(1000);

@@ -165,7 +165,15 @@ pub trait Storage {
         Ok(self.read(path).await?.map(|b| b.len() as u64))
     }
 
-    /// Every file under `dir`, as paths below it (`media/upp.nor`), sorted.
+    /// [`Storage::list`], where a folder that cannot be looked up is an error and none that is not there.
+    ///
+    /// # Errors
+    /// The storage's.
+    async fn list_sure(&self, dir: &str) -> Result<Vec<(String, bool)>, String> {
+        self.list(dir).await
+    }
+
+    /// Every file under `dir`, as paths below it (`media/upp.nor`), sorted: all of them, or an error.
     ///
     /// # Errors
     /// The storage's.
@@ -178,7 +186,7 @@ pub trait Storage {
             } else {
                 format!("{dir}/{rel}")
             };
-            for (name, is_dir) in self.list(&here).await? {
+            for (name, is_dir) in self.list_sure(&here).await? {
                 let p = if rel.is_empty() { name } else { format!("{rel}/{name}") };
                 if is_dir {
                     todo.push(p);

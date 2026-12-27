@@ -433,13 +433,24 @@ fn zip_into(dir: &Path, at: &Path, history: bool, first: &[(String, Vec<u8>)]) -
     let mut out = std::fs::File::create(at).map_err(refused)?;
     let unix = folders::unix_now();
     let mut zip = ngfxe_app_shell::zip::Stream::new();
-    for (rel, p) in walk(dir) {
+    let files = folders::walk_all(dir, &name_of(dir))?;
+    let memory = format!("{}/{}", folder::MEDIA_DIR, folder::NOR_FILE);
+    let own = files.iter().filter_map(|(rel, _)| Some(rel.split_once('/')?.1));
+    if !own.chain(first.iter().map(|(f, _)| f.as_str())).any(|f| f == memory) {
+        return Err(NO_MEMORY.to_owned());
+    }
+    for (rel, p) in files {
         let own = rel.split_once('/').map_or(rel.as_str(), |(_, own)| own);
         // a file `first` stands in for goes once, as `first` has it: never two of one name in the zip
         if !travel::goes(own, history) || first.iter().any(|(f, _)| f == own) {
             continue;
         }
-        let bytes = std::fs::read(&p).map_err(|e| format!("{rel} does not read: {e}"))?;
+        let bytes = match std::fs::read(&p) {
+            Ok(b) => b,
+            // gone since the walk (a replay pruned as the phone runs)
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && travel::past(own) => continue,
+            Err(e) => return Err(format!("{rel} does not read: {e}")),
+        };
         let Some(b) = travel::given_out(own, &bytes, history) else {
             continue;
         };
@@ -451,8 +462,13 @@ fn zip_into(dir: &Path, at: &Path, history: bool, first: &[(String, Vec<u8>)]) -
             .map_err(refused)?;
         out.write_all(b).map_err(refused)?;
     }
-    out.write_all(&zip.finish()?).map_err(refused)
+    out.write_all(&zip.finish()?).map_err(refused)?;
+    // on the disk before it is said to be: a full one, or a folder elsewhere, may refuse it only now
+    out.sync_all().map_err(refused)
 }
+
+/// Why there is no zip of a phone's folder that holds no memory.
+const NO_MEMORY: &str = "the phone's memory is not in its folder";
 
 /// What the zip of a phone that never ran adds, by its path in the folder: the memory it would start with, its flash
 /// image laid as its first die (`ngfxe_app_shell::startdie::first_die`), and each medium lying beside the image (a
@@ -461,15 +477,24 @@ fn zip_into(dir: &Path, at: &Path, history: bool, first: &[(String, Vec<u8>)]) -
 /// that image. Nothing for a phone with a memory of its own.
 ///
 /// # Errors
-/// Its image or a medium beside it does not read, or the image does not lay: an export without it would not bring the
-/// phone back as it would start.
+/// A part of its own memory is gone, it has no memory and no image named, its image or a medium beside it does not read, or the image does not lay: an export
+/// without it would not bring the phone back as it would start.
 fn first_memory(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     let d = folders::PhoneDir::new(dir.to_path_buf());
+    let record = super::phones::record_of(&d);
     if d.has_die() {
+        let board = record.as_ref().map(ngfxe_app_shell::phones::beside_image);
+        crate::kept::whole_memory(&board.unwrap_or_default(), |slot| {
+            Path::new(&ngfxe_emu_session::open::media::beside(
+                &d.die().to_string_lossy(),
+                slot,
+            ))
+            .is_file()
+        })?;
         return Ok(Vec::new());
     }
-    let Some(record) = super::phones::record_of(&d).filter(|r| !r.image.is_empty()) else {
-        return Ok(Vec::new());
+    let Some(record) = record.filter(|r| !r.image.is_empty()) else {
+        return Err(NO_MEMORY.to_owned());
     };
     let image = Path::new(&record.image);
     let bytes = std::fs::read(image).map_err(|e| {
@@ -1816,5 +1841,12 @@ mod tests {
             1,
             "no temporary left"
         );
+        // without its memory it would bring no phone back: no zip, and the one there stays
+        let was = std::fs::read(&to).unwrap();
+        std::fs::remove_file(p.join(folder::MEDIA_DIR).join(folder::NOR_FILE)).unwrap();
+        assert_eq!(first_memory(&p).unwrap_err(), NO_MEMORY);
+        assert_eq!(zip_folder(&p, &to, true, &[]).unwrap_err(), NO_MEMORY);
+        assert_eq!(std::fs::read(&to).unwrap(), was);
+        assert_eq!(std::fs::read_dir(d.join("out")).unwrap().count(), 1);
     }
 }

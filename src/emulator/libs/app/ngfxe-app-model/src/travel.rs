@@ -191,14 +191,20 @@ fn is_replay(rel: &str) -> bool {
     p.next() == Some(REPLAYS_DIR) && p.next().is_some() && p.next() == Some(REPLAY_LOG) && p.next().is_none()
 }
 
+/// Whether the file `rel` (`/`-separated, in the phone's folder) is of the phone's history, which an export may leave out
+/// (module docs).
+#[must_use]
+pub fn past(rel: &str) -> bool {
+    let top = rel.split('/').next().unwrap_or_default();
+    HISTORY.contains(&top) || card_aside(rel)
+}
+
 /// Whether the file `rel` (`/`-separated, in the phone's folder) goes into an export, before it is read; `history`: the
 /// snapshots, the replay logs, the screenshots, the captured sounds, the sent messages and a SIM card moved aside too.
 #[must_use]
 pub fn goes(rel: &str, history: bool) -> bool {
-    let top = rel.split('/').next().unwrap_or_default();
     // the last session's log names this computer's folders and, with the PC tools' traffic in it, what they read
-    let past = HISTORY.contains(&top) || card_aside(rel);
-    travels(rel) && own(rel) != Some(SESSION_LOG) && (history || !past)
+    travels(rel) && own(rel) != Some(SESSION_LOG) && (history || !past(rel))
 }
 
 /// The file `rel` as an export holds it; `None`: left out.

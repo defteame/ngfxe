@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use ngfxe_app_model::command::{NotDeleted, Notice, PhoneCmd};
+use ngfxe_app_model::folder::RECORD_FILE;
 use ngfxe_app_proto::protocol::{Event, ImportReport, LeftOut};
 use wasm_bindgen::JsValue;
 
@@ -622,17 +623,17 @@ async fn kept_with(store: &Store, dir: &PhoneDir, with: &[With], path: &str) -> 
 /// image laid as its first die (`ngfxe_app_shell::startdie::first_die`), and each medium lying beside the image (a
 /// 6230's NAND, `layout::MEDIA_BESIDE_IMAGE`) beside that die, where a session reads it, erased where the phone was made
 /// of an image without it (`crate::kept::first_medium`), so the zip brings the phone back, whole, in a browser without
-/// that image. Nothing for a phone with no image named.
+/// that image.
 ///
 /// # Errors
-/// Its image or a medium beside it does not read, or the image does not lay: an export without it would not bring the
-/// phone back as it would start.
+/// No image is named, its image or a medium beside it does not read, or the image does not lay: an export without it
+/// would not bring the phone back as it would start.
 async fn first_memory(store: &Store, dir: &PhoneDir) -> Result<Vec<(String, Vec<u8>)>, String> {
     let Some(record) = ngfxe_app_shell::web::phones::record_of(store, dir)
         .await
         .filter(|r| !r.image.is_empty())
     else {
-        return Ok(Vec::new());
+        return Err("the phone's memory is not in this browser's storage".to_owned());
     };
     let bytes = match read_any(store, &record.image).await {
         Ok(Some(b)) => b,
@@ -676,6 +677,42 @@ fn unanswered(stage: &str) -> String {
     format!("Export: {}: nothing exported", not_answered(stage))
 }
 
+/// The files of the phone's folder `dir` for its zip.
+///
+/// # Errors
+/// Why nothing is exported: the folder does not list, asked again for up to [`REFUSED_MS`], or there is no phone in it,
+/// neither its record nor its memory, as after the browser deleted the site's files (a running phone's too, whose open
+/// files still read).
+async fn listed(store: &Store, dir: &PhoneDir) -> Result<Vec<String>, String> {
+    let walk = async {
+        let start = js_sys::Date::now();
+        loop {
+            match store.walk(&dir.path).await {
+                Err(_) if js_sys::Date::now() - start < REFUSED_MS => super::sleep_ms(REFUSED_AGAIN_MS).await,
+                r => return r,
+            }
+        }
+    };
+    let files = within(STAGE_MS, walk)
+        .await
+        .ok_or_else(|| unanswered("listing the phone's files"))?
+        .map_err(|e| match crate::refusals::browser(&e) {
+            // the whole database's word (IndexedDB)
+            crate::driver::GONE => FILES_GONE.to_owned(),
+            _ => format!("Export: the phone's files were not listed: {e}: nothing exported"),
+        })?;
+    let die = dir.die();
+    let phone = |f: &String| f == RECORD_FILE || format!("{}/{f}", dir.path) == die;
+    if files.iter().any(phone) {
+        Ok(files)
+    } else {
+        Err(FILES_GONE.to_owned())
+    }
+}
+
+/// Why there is no zip of a phone whose files the browser deleted.
+const FILES_GONE: &str = "Export: the phone's files are no longer in this browser's storage: nothing exported";
+
 /// The flash image the snapshots of the phone in `dir` were taken on, where only the library has it, for its zip
 /// ([`kept_images::for_export`]); `key`: the phone's row, empty for the one that runs.
 ///
@@ -706,9 +743,11 @@ async fn image_of_the_history(
 /// written first. The zip holds the folder's state as last committed (its die read between two agreeing reads of its
 /// journal, with the journal's newest record laid over it, [`Kept`]; never the journal itself), so never a mix of two
 /// moments, whether the phone runs here, in another tab or nowhere; if the running phone's state could not be kept
-/// since, it says the zip holds the older one. It never fails silently: a stage the storage does not answer in time
-/// ([`STAGE_MS`]; the keeper's wait: [`crate::keeper_wait`]), a folder not listed, a memory that does not read
-/// ([`REFUSED_MS`]) or a zip not made each ends it with an error naming what, exporting nothing.
+/// since, it says the zip holds the older one. The zip holds every file the folder listed or there is none: only a file of
+/// the history may go meanwhile ([`travel::past`]), as a running phone's oldest do. It never fails silently: a stage the
+/// storage does not answer in time ([`STAGE_MS`]; the keeper's wait: [`crate::keeper_wait`]), a folder not listed, or with
+/// no phone in it ([`listed`]: the browser deleted the site's files), a file that does not read ([`REFUSED_MS`]) or a
+/// zip not made, or not taken in whole by the browser, each ends it with an error naming what, exporting nothing.
 pub(super) async fn export(w: &Shared, key: &str, history: bool) {
     let Some(store) = store_of(w) else {
         failed(w, format!("Export: {NO_STORE}: nothing exported"));
@@ -753,17 +792,10 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
         failed(w, words);
         return;
     }
-    let files = match within(STAGE_MS, store.walk(&dir.path)).await {
-        Some(Ok(files)) => files,
-        Some(Err(e)) => {
-            failed(
-                w,
-                format!("Export: the phone's files were not listed: {e}: nothing exported"),
-            );
-            return;
-        }
-        None => {
-            failed(w, unanswered("listing the phone's files"));
+    let files = match listed(&store, &dir).await {
+        Ok(files) => files,
+        Err(why) => {
+            failed(w, why);
             return;
         }
     };
@@ -793,6 +825,14 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
         }
     };
     let with = state.as_ref().map_or(&[][..], |s| s.with.as_slice());
+    if let Some(s) = &state {
+        let record = Box::pin(ngfxe_app_shell::web::phones::record_of(store, dir)).await;
+        let board = record.as_ref().map(ngfxe_app_shell::phones::beside_image);
+        crate::kept::whole_memory(&board.unwrap_or_default(), |slot| {
+            slot != crate::kept::NAND || !s.nand.is_empty()
+        })
+        .map_err(|e| format!("Export: {e}: nothing exported"))?;
+    }
     // a phone that never ran (no memory kept, none committed) carries the memory it would start with
     let first = if state.is_none() {
         // boxed: its reads' future is large and would otherwise sit in this frame
@@ -821,11 +861,15 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
             }
         }
     }
-    // those the folder has no file of yet
+    // the memory's, whatever the listing said, and those the folder has no file of yet
     let mut files = files;
-    for (rel, _) in with {
-        if !files.contains(rel) {
-            files.push(rel.clone());
+    let media = state.iter().flat_map(|s| [(&die_path, &s.die), (&nand_path, &s.nand)]);
+    let media = media
+        .filter(|(_, b)| !b.is_empty())
+        .filter_map(|(p, _)| p.strip_prefix(&dir.path)?.strip_prefix('/'));
+    for rel in media.chain(with.iter().map(|(rel, _)| rel.as_str())) {
+        if !files.iter().any(|f| f == rel) {
+            files.push(rel.to_owned());
         }
     }
     // the archive's pieces, kept by the browser as they are made: never whole in this module's memory
@@ -865,10 +909,14 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
                 b
             }
             // gone since the walk (a replay pruned)
-            Ok(None) => continue,
+            Ok(None) if travel::past(&rel) => continue,
+            Ok(None) => {
+                failed(w, format!("Export: {rel} went as it was read: nothing exported"));
+                return;
+            }
             Err(e) => {
-                notice(w, Notice::error(format!("Export: {rel} left out: {e}")));
-                continue;
+                failed(w, format!("Export: {rel} did not read: {e}: nothing exported"));
+                return;
             }
         };
         let Some(b) = travel::given_out(&rel, &b, history) else {
@@ -897,12 +945,19 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
             }
         }
     }
+    // a browser that deletes a site's files deletes them all, and an open one still reads: the phone is looked for again,
+    // so that none of the files that went meanwhile passes for one of the history
+    if let Err(why) = listed(&store, &dir).await {
+        failed(w, why);
+        return;
+    }
     match zip.finish() {
         // handed to the page as a file, else said in Export's words (the page waits for those)
         Ok(b) => {
             give(&b);
             let name = format!("{slug}.zip");
-            if !crate::web::try_download_parts(w, &name, &parts, "application/zip") {
+            let given = crate::web::try_download_parts(w, &name, &parts, "application/zip");
+            if !within(STAGE_MS, given).await.unwrap_or(false) {
                 failed(
                     w,
                     format!("Export: the browser would not make a file of {name}: nothing exported"),
@@ -943,10 +998,14 @@ pub(super) async fn export_image(w: &Shared, key: &str, name: &str, snapshot: Op
         None => Box::pin(kept_image(&store, key, name)).await,
     };
     let why = match files {
-        Ok(files) => match crate::web::try_downloads(w, &files, "application/octet-stream") {
-            Ok(()) => return,
-            Err(refused) => format!("the browser would not make a file of {refused}"),
-        },
+        Ok(files) => {
+            let given = crate::web::try_downloads(w, &files, "application/octet-stream");
+            match within(STAGE_MS, given).await {
+                Some(Ok(())) => return,
+                Some(Err(refused)) => format!("the browser would not make a file of {refused}"),
+                None => not_answered("making the file"),
+            }
+        }
         Err(why) => why,
     };
     failed(w, format!("Export flash image: {why}: nothing exported"));

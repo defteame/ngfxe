@@ -526,6 +526,7 @@ export class FileSystemDirectoryHandle extends FileSystemHandle {
     }
     await turn();
     this.#check();
+    checkRead(this.#child(name), true, this.tab);
     let n = this.#node.entries.get(name);
     if (!n) {
       if (!options.create) {
