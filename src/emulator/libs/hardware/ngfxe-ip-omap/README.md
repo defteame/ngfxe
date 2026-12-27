@@ -16,4 +16,5 @@ a node places them: the TIKU node (`ngfxe-node-tiku`) beside Nokia's own blocks,
   (`down`).
 - `rtc`: the real-time clock, on the sleep clock too.
 - `clocks`: the clock manager and DPLL1; `ulpd`: the 48 MHz clock and the gauge of the sleep clock.
+- `gpio`, `mpuio`: the pins, and the keyboard's rows and columns.
 - `latches`: the blocks that only keep what software writes.

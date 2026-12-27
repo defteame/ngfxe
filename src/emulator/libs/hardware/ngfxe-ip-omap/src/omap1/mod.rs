@@ -5,8 +5,10 @@
 
 pub mod clocks;
 pub mod down;
+pub mod gpio;
 pub mod intc;
 pub mod latches;
+pub mod mpuio;
 pub mod rtc;
 pub mod timer;
 pub mod timer32k;

@@ -3,7 +3,9 @@
 //! The OMAP1 blocks against TI's descriptions, a module a block.
 
 mod clocks;
+mod gpio;
 mod intc;
+mod mpuio;
 mod rtc;
 mod timers;
 mod ulpd;
