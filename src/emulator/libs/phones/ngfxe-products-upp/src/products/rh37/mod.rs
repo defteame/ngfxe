@@ -41,6 +41,7 @@ use crate::shared::builds::{self, Verified};
 use crate::shared::volume;
 
 pub mod accessory_ids;
+pub mod connectors;
 pub mod content;
 pub mod keypad;
 
@@ -377,7 +378,7 @@ pub static RH37_6253: Board = Board {
     bulletins: &[],
     // the Pop-Port (no USB) and the charger plug of the folder's `parts.connector` (the system module chapter p.10,
     // p.36), the SIM holder, and the cover's contacts
-    connectors: &shared::connectors::CONNECTORS_COVER,
+    connectors: &connectors::CONNECTORS_RH37,
 };
 
 /// How an RH-37 build's package is read: a Data Package whose members Phoenix's resolver names for a product code, laid

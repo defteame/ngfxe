@@ -5,12 +5,13 @@
 //! `pop-port`, `charger-jack`, `sim`.
 //!
 //! The RH-20's and the RM-37's system module chapters give the same DC connector (pin 1 VCHAR, pin 2 CHGND) and the
-//! same 14-pin Pop-Port (`survey:content`: the same connector on all six), and both boards take the ACP-12 charger.
-//! The 7250i's three boards take [`CONNECTORS`] too \[D\]: their folder's `parts.connector` cell names the Pop-Port,
-//! and RM-37's manual, which serves the 7250 line, gives the same DC connector and Pop-Port. The 3220 and the 5140, on
-//! the UEMEK, take [`POP_PORT_UEMEK`] with the jack and the holder, and each adds its cover's contacts on the same four
-//! GenIO lines. A new board takes [`CONNECTORS`] where its `parts.connector` cell, or a manual that serves it, names a
-//! Pop-Port and a charging plug, else [`POP_PORT`] and [`SIM`] alone.
+//! same 14-pin Pop-Port (`survey:content`: the same connector on all six), and both boards take the ACP-12 charger. The
+//! 7250i's three boards take [`CONNECTORS`] too \[D\]: their folder's `parts.connector` cell names the Pop-Port, and
+//! RM-37's manual, which serves the 7250 line, gives the same DC connector and Pop-Port. The 3220, the 5140 and the
+//! 6020, on the UEMEK, take [`POP_PORT_UEMEK`] with the jack and the holder, each in its own list
+//! (`products/<slug>/connectors.rs`); the 3220 and the 5140 add their covers' contacts there. A new board takes
+//! [`CONNECTORS`] where its `parts.connector` cell, or a manual that serves it, names a Pop-Port and a charging plug,
+//! else [`POP_PORT`] and [`SIM`] alone.
 //!
 //! They are in a frontend's order: the charger, the headset, the SIM card.
 
@@ -164,7 +165,7 @@ pub const SIM: Connector = Connector {
 };
 
 /// A line to a GenIO pin of the node's SoC.
-const fn genio(line: &'static str, pin: u8, ev: Ev) -> ConnectorPoint {
+pub(crate) const fn genio(line: &'static str, pin: u8, ev: Ev) -> ConnectorPoint {
     ConnectorPoint {
         line,
         node: UPP,
@@ -173,63 +174,5 @@ const fn genio(line: &'static str, pin: u8, ev: Ev) -> ConnectorPoint {
     }
 }
 
-/// The traced lines of the cover's contacts.
-const COVER_LINES: &str = "survey:dossiers (the five pads J2412 GND, J2413 INT, J2414 SCL, J2415 SDA, J2416 \
-                           VOUT on the schematic's sheet A-6, the IP4501 between them and the UPP's GenIO pins); \
-                           survey:content, measured on 06.22";
-
-/// The 3220's functional-cover contacts, behind the IP4501 interface chip (the pull-ups are the phone's): a bus the
-/// phone bit-bangs (SCL on GenIO 2, SDA on GenIO 22), the interrupt (FCINT on GenIO 25) and the cover's supply switch
-/// (VOUT on GenIO 18). The Fun Shell fits here when the phone is made (`--fit cover=fun-shell`); none by default.
-pub const COVER: Connector = Connector {
-    id: "cover",
-    kind: ConnectorKind::FunctionalCover,
-    points: &[
-        genio("SCL", 2, Ev::c(COVER_LINES)),
-        genio("SDA", 22, Ev::c(COVER_LINES)),
-        genio("INT", 25, Ev::c(COVER_LINES)),
-        genio("VOUT", 18, Ev::c(COVER_LINES)),
-    ],
-    options: &[&accessory::FUN_SHELL],
-    default: None,
-    ev: Ev::c(
-        "survey:dossiers (five contacts for a functional cover on the battery side, under the \
-         C-cover; the CC-140D Fun Shell fits them); survey:content",
-    ),
-};
-
-/// The 5140's functional-cover contacts: the 3220's four lines on the same GenIOs, five pads on the UI board for an
-/// active bottom cover, behind an FCI interface chip. The GPS shell fits here when the phone is made
-/// (`--fit cover=gps-shell`); none by default.
-pub const COVER_5140: Connector = Connector {
-    id: "cover",
-    kind: ConnectorKind::FunctionalCover,
-    points: &[
-        genio("SCL", 2, Ev::c(COVER_LINES_5140)),
-        genio("SDA", 22, Ev::c(COVER_LINES_5140)),
-        genio("INT", 25, Ev::c(COVER_LINES_5140)),
-        genio("VOUT", 18, Ev::c(COVER_LINES_5140)),
-    ],
-    options: &[&accessory::GPS_SHELL],
-    default: None,
-    ev: Ev::c(
-        "survey:dossiers (the service manual's FCI section, table 13 and figure 11: five contact pads, the FCI ASIP; \
-         the 3220's bus code on the same four lines in 3.17)",
-    ),
-};
-
-/// The 5140's cover lines.
-const COVER_LINES_5140: &str = "survey:dossiers (SDA on GenIO 22, SCL on GenIO 2, the interrupt on GenIO 25, VOUT \
-                                switched by GenIO 18: the service manual's FCI section [C:fw])";
-
 /// The family's boards' connectors: the DC jack, the Pop-Port, the SIM holder.
 pub static CONNECTORS: [Connector; 3] = [CHARGER_JACK, POP_PORT, SIM];
-
-/// An UEMEK board's without a cover (the 6020's): the jack, [`POP_PORT_UEMEK`] and the SIM holder.
-pub static CONNECTORS_UEMEK: [Connector; 3] = [CHARGER_JACK, POP_PORT_UEMEK, SIM];
-
-/// The 3220's: the jack, [`POP_PORT_UEMEK`], the SIM holder and [`COVER`].
-pub static CONNECTORS_COVER: [Connector; 4] = [CHARGER_JACK, POP_PORT_UEMEK, SIM, COVER];
-
-/// The 5140's: the jack, [`POP_PORT_UEMEK`], the SIM holder and [`COVER_5140`].
-pub static CONNECTORS_5140: [Connector; 4] = [CHARGER_JACK, POP_PORT_UEMEK, SIM, COVER_5140];

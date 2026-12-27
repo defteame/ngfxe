@@ -38,6 +38,7 @@ use crate::shared;
 use crate::shared::volume;
 
 pub mod accessory_ids;
+pub mod connectors;
 pub mod content;
 pub mod keypad;
 
@@ -268,7 +269,7 @@ pub static RM30_R1: Board = Board {
     draw_ma: shared::uem::DRAW_MA,
     legality: &[],
     bulletins: &[],
-    connectors: &shared::connectors::CONNECTORS_UEMEK,
+    connectors: &connectors::CONNECTORS_RM30,
 };
 
 /// How an RM-30 build's package is read: a Data Package whose members Phoenix's resolver names for a product code, laid

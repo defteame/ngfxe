@@ -406,8 +406,9 @@ jedec: Fact::Candidates {
 A `Connector { id, kind, points, options, default, ev }` (`src/emulator/libs/phones/ngfxe-desc/src/connector.rs`)
 says where each line of a socket lands: a power-chip pin, a host port (`fbus`) or a GenIO pin.
 
-- The family's connectors (`charger-jack`, `pop-port`, `sim`, `cover`) are in
-  `src/emulator/libs/phones/ngfxe-products-upp/src/shared/connectors.rs`.
+- The family's connectors (`charger-jack`, `pop-port`, `sim`) are in
+  `src/emulator/libs/phones/ngfxe-products-upp/src/shared/connectors.rs`. One that a single phone has is in its
+  folder's `connectors.rs`: the 3220's and the 5140's `cover`.
 - Their ids are final. Replay logs, scenarios and the apps name them.
 - `new-product` names a board's connectors from its folder's `parts.connector` cell.
 

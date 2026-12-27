@@ -44,6 +44,7 @@ use crate::shared::builds::{self, Verified};
 use crate::shared::volume;
 
 pub mod accessory_ids;
+pub mod connectors;
 pub mod content;
 pub mod keypad;
 pub mod profile;
@@ -377,7 +378,7 @@ pub static NPL5_R1: Board = Board {
     legality: &[],
     bulletins: &[SB_013],
     // the Pop-Port and DC jack of the folder's `parts.connector`, the SIM holder, and the cover's contacts
-    connectors: &shared::connectors::CONNECTORS_5140,
+    connectors: &connectors::CONNECTORS_NPL5,
 };
 
 /// The records the factory makes for a die laid without a product file: PM record 1's receive tuning for the DSP's own
