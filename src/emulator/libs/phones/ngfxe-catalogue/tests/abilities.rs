@@ -202,10 +202,10 @@ fn a_face_carries_its_model_s_abilities() {
         ..none
     };
     for (designator, want) in [
-        ("RH-20", with(NetProgram::SentAlone)),
+        ("RH-20", with(NetProgram::SENT_ALONE_BESIDE)),
         ("RM-37", with(NetProgram::Sent)),
         ("NHL-4JX", with(NetProgram::Sent)),
-        ("NPL-5", with(NetProgram::SentAlone)),
+        ("NPL-5", with(NetProgram::SENT_ALONE_BESIDE)),
         (
             "RH-37",
             FaceAbilities {

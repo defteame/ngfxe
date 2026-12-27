@@ -1028,6 +1028,7 @@ impl<E: Opens> Phone<E> {
                     sync: self.has_sync(),
                     sync_taken: self.s.handset().sync,
                     sync_alone: self.s.handset().sync_alone,
+                    sync_once_saved: self.s.sync_once_saved(),
                     phone: self.settings_form(),
                     note: self.s.settings_note().map(|n| NoteWords {
                         received: n.received,

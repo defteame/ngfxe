@@ -539,21 +539,41 @@ pub enum NetProgram {
     /// says them.
     SentWith(&'static str),
     /// As [`Self::Sent`], by a phone that has to have a hardware version before the program runs: without one the phone
-    /// starts again or goes off in the middle. So these settings go by themselves alone, once an app has seen to that.
+    /// starts again or goes off in the middle. So where its image has none, these settings go by themselves alone, once
+    /// an app has seen to that.
     SentAlone,
+    /// As [`Self::SentAlone`], and what a person does on the phone once they are saved beside others, in whole
+    /// sentences: an app says them.
+    SentAloneWith(&'static str),
 }
 
 impl NetProgram {
     /// Whether it takes the operator's settings over the air.
     #[must_use]
     pub const fn sent(self) -> bool {
-        matches!(self, NetProgram::Sent | NetProgram::SentWith(_) | NetProgram::SentAlone)
+        matches!(self, NetProgram::Sent | NetProgram::SentWith(_)) || self.alone()
     }
 
-    /// Whether they go to it by themselves alone.
+    /// Whether they go by themselves alone to a phone without a hardware version.
     #[must_use]
     pub const fn alone(self) -> bool {
-        matches!(self, NetProgram::SentAlone)
+        matches!(self, NetProgram::SentAlone | NetProgram::SentAloneWith(_))
+    }
+
+    /// [`Self::SentAloneWith`] for a phone that keeps new Sync settings beside its first ones, which stay the active
+    /// ones, and doesn't ask.
+    pub const SENT_ALONE_BESIDE: NetProgram = NetProgram::SentAloneWith(
+        "If its Sync then says \"Check sync settings\", choose the new ones there: Settings, Active Internet sync \
+         settings, the last ngfxe.",
+    );
+
+    /// What a person does on the phone once they are saved beside others, where there is something.
+    #[must_use]
+    pub const fn once_saved(self) -> Option<&'static str> {
+        match self {
+            NetProgram::SentAloneWith(what) => Some(what),
+            _ => None,
+        }
     }
 
     /// What a person has to know at its first opening, where there is something.

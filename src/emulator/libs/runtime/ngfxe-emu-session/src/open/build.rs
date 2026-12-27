@@ -13,6 +13,7 @@ fn machine(
     l: &Late,
     dsp: DspSetup,
     image: &mut Opened,
+    handset: Handset,
     shots: bool,
 ) -> Result<Box<Assembled>, AssemblyError> {
     let scenario_given = o.scripts.scenario.is_some();
@@ -24,7 +25,7 @@ fn machine(
     let mut req = image.request();
     let line = image.resolution.resolved.node.silicon.soc;
     req.knobs = NodeKnobs::of_line(line, upp_options(o, l, inputs, dsp, asks));
-    req.world = world_options(o, &image.resolution.resolved);
+    req.world = world_options(o, handset);
     req.accel = Accel::new(inputs.spawn.clone())
         .with_core(inputs.core.clone())
         .with_line(inputs.line.clone());
@@ -134,7 +135,9 @@ pub(super) fn build<'o>(o: &'o SessionOptions, inputs: &SessionInputs) -> Result
     let mut opened = image.lines.clone();
     opened.extend(machine_lines);
     // --- the machine -----------------------------------------------------------------------------------------------
-    let mut a = match machine(o, inputs, &l, dsp, &mut image, shots) {
+    let flash = image.media.media.first().map(|m| &*m.bytes);
+    let handset = handset(&image.resolution.resolved, flash);
+    let mut a = match machine(o, inputs, &l, dsp, &mut image, handset, shots) {
         Ok(a) => a,
         Err(e) => return Err(h.refuse_with(assembly_error(&e))),
     };
@@ -156,6 +159,7 @@ pub(super) fn build<'o>(o: &'o SessionOptions, inputs: &SessionInputs) -> Result
         opened,
         pmm_line,
         ident,
+        handset,
         l,
         pad,
         script_keys,

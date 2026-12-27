@@ -286,6 +286,8 @@ struct Built<'o> {
     pmm_line: Option<String>,
     /// The image's identity block, as the opener read it, when it carries one.
     ident: Option<FwIdent>,
+    /// The phone as the network's operator knows it.
+    handset: Handset,
     l: Box<Late>,
     pad: Option<&'static ngfxe_desc::Keypad>,
     script_keys: Vec<spec::ScriptKey>,

@@ -1202,11 +1202,12 @@ pub static PRODUCT: Product = Product {
              four timeslots and in 59 s on one, the operator's home page as fast [C:run]",
         ),
         sync: Fact::c(
-            NetProgram::SentAlone,
+            NetProgram::SENT_ALONE_BESIDE,
             "survey:firmware: 05.50's Organiser has Synchronisation, SyncML 1.1 over HTTP; w5 is among the applications it \
              takes settings for [C:fw]; with a hardware version and the operator's settings saved, contacts and \
              calendar then the same as the service's, new ones in both directions, twice; without a hardware version the \
-             phone switches itself off as a session begins [C:run]",
+             phone switches itself off as a session begins; settings that come beside an earlier set are kept as a \
+             second one, and the first stays the active one [C:run]",
         ),
     },
     legality: &[],

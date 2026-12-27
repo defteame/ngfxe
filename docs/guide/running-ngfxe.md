@@ -316,11 +316,14 @@ note. To delete an entry, delete it on the phone: the next synchronisation takes
 
 The phone's menu has it under *Synchronisation* in *Organiser* or *Extras*, and under *Connect.* on the 7610 and the
 6600. Choose *Synchronise*; on the 3220 and the 6020 it is under *Server sync*. If the phone asks what to synchronise,
-mark *Contacts* and *Calendar*, press *Done*, then *Yes* or *OK*. The 6230 asks for the time and date first. The 6230, the
-5140, the 3220 and the 6020 get their Sync settings from the *Synchronisation* window alone: choose *send them first*
+mark *Contacts* and *Calendar*, press *Done*, then *Yes* or *OK*. The 6230 asks for the time and date first.
+
+The Sync settings come with all the others, but not to a new 5140, 3220 or 6020, a 6220 built without a product file,
+or a 6230 kept from an earlier version: these get them from the *Synchronisation* window. Choose *send them first*
 there. If the phone has to restart once before that, the window asks you first. Save the settings when they arrive; on
 the 3220 and the 6020, answer *Yes* when the phone asks to activate them, and press *Done*. If one of these two says
-"Selected settings invalid" later, answer *Yes* and choose *ngfxe* there.
+"Selected settings invalid" later, answer *Yes* and choose *ngfxe* there. If the 6220, the 5140 or the 6230 says "Check
+sync settings", open *Settings* beside *Synchronise*, then *Active Internet sync settings*, and choose the last *ngfxe*.
 
 The 6230, 3220 and 6020 also synchronise with a computer over their cable, and the 6220 and 5140 by infrared, which you
 turn on first. Set the phone's clock, leave it at its start screen, and choose *Synchronise over the cable* (over the

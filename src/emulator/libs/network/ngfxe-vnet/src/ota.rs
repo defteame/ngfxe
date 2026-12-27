@@ -238,7 +238,7 @@ pub struct Handset {
     pub port_wait_s: u8,
     /// It has a Sync program that does.
     pub sync: bool,
-    /// … and that is sent them by themselves alone, not with all the others ([`ngfxe_desc::NetProgram::SentAlone`]).
+    /// … and that is sent them by themselves alone, not with all the others (`NetProgram::SentAlone`).
     pub sync_alone: bool,
 }
 

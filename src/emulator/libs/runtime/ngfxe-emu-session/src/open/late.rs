@@ -360,15 +360,14 @@ pub(super) fn upp_options(
     }
 }
 
-/// What the world is made of, from the session's network options and the phone `r` resolves: the cell (none on the
-/// air with `--net off`), the host's script, each event as the network takes it, and the phone as the operator knows it
-/// ([`handset`]).
-pub(super) fn world_options(o: &SessionOptions, r: &Resolved) -> WorldOptions {
+/// What the world is made of, from the session's network options: the cell (none on the air with `--net off`), the
+/// host's script, each event as the network takes it, and the phone as the operator knows it ([`handset()`]).
+pub(super) fn world_options(o: &SessionOptions, handset: Handset) -> WorldOptions {
     let c = &o.net.cell;
     WorldOptions {
         cell: c.on.then(|| cell_of(c)),
         host_events: o.net.host.iter().map(net_event).collect(),
-        handset: handset(r),
+        handset,
     }
 }
 
@@ -378,8 +377,12 @@ pub(super) fn world_options(o: &SessionOptions, r: &Resolved) -> WorldOptions {
 /// Push to talk › Switch PTT on registers \[C:run\]), and an e-mail program, a streaming player and a Sync program that
 /// take their settings from the operator (`Abilities::mail`, `stream`, `sync`), and how long its programs take to be up
 /// after it registers (`Abilities::port_wait_s`).
-pub fn handset(r: &Resolved) -> Handset {
+///
+/// A Sync program that needs the phone to have a hardware version is sent its settings with all the others where the
+/// image has one: `flash`, the medium its MCU starts from, as the phone is opened. Otherwise they go by themselves alone.
+pub fn handset(r: &Resolved, flash: Option<&[u8]>) -> Handset {
     let browser = r.product.and_then(|p| p.abilities.browser.value());
+    let sync = r.product.and_then(|p| p.abilities.sync.value()).unwrap_or_default();
     let sent = |of: fn(&ngfxe_desc::Abilities) -> ngfxe_desc::Fact<ngfxe_desc::NetProgram>| {
         r.product
             .and_then(|p| of(&p.abilities).value())
@@ -403,14 +406,8 @@ pub fn handset(r: &Resolved) -> Handset {
         mail: sent(|a| a.mail),
         stream: sent(|a| a.stream),
         port_wait_s: r.product.and_then(|p| p.abilities.port_wait_s.value()).unwrap_or(0),
-        sync: r
-            .product
-            .and_then(|p| p.abilities.sync.value())
-            .is_some_and(ngfxe_desc::NetProgram::sent),
-        sync_alone: r
-            .product
-            .and_then(|p| p.abilities.sync.value())
-            .is_some_and(ngfxe_desc::NetProgram::alone),
+        sync: sync.sent(),
+        sync_alone: sync.alone() && !flash.is_some_and(ngfxe_fw_mcu::hwversion::has_hardware_version),
     }
 }
 

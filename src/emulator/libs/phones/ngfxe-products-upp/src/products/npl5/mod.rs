@@ -561,10 +561,11 @@ pub static PRODUCT: Product = Product {
              SMTP, at a date in 2026 too [C:run]",
         ),
         Fact::c(
-            NetProgram::SentAlone,
+            NetProgram::SENT_ALONE_BESIDE,
             "survey:runs: 03.17: Organiser, Synchronisation: the settings saved from the operator's message; contacts \
              and calendar then the same as the service's, new ones in both directions, twice [C:run]; without a \
-             hardware version the phone starts again as a session begins, with one it goes through [C:run]",
+             hardware version the phone starts again as a session begins, with one it goes through; settings that \
+             come beside an earlier set are kept as a second one, and the first stays the active one [C:run]",
         ),
     ),
     legality: &[],

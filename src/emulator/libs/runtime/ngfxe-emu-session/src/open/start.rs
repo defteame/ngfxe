@@ -143,8 +143,8 @@ impl Session {
         let sim_made = b.assembled.machine.nodes().iter().find_map(PhoneIo::sim_card);
         let scn = header(&mut b, &o, &inputs)?;
         let (a, h, pad, keys, fbus) = (b.assembled, b.h, b.pad, b.script_keys, b.fbus_script.cloned());
-        let (scene, ident) = (b.l.scene.take(), b.ident.take());
-        let mut s = Session::start(o, &inputs, (a, ident), h, (pad, keys, fbus, scene), scn)?;
+        let (scene, ident, handset) = (b.l.scene.take(), b.ident.take(), b.handset);
+        let mut s = Session::start(o, &inputs, (a, ident, handset), h, (pad, keys, fbus, scene), scn)?;
         s.sim_made = sim_made;
         Ok(s)
     }
@@ -154,7 +154,7 @@ impl Session {
     fn start(
         o: Box<SessionOptions>,
         inputs: &SessionInputs,
-        (mut a, ident): (Box<Assembled>, Option<FwIdent>),
+        (mut a, ident, handset): (Box<Assembled>, Option<FwIdent>, Handset),
         mut h: Header,
         scripts: (
             Option<&'static ngfxe_desc::Keypad>,
@@ -313,6 +313,7 @@ impl Session {
             options: o,
             assembled: a,
             ident,
+            handset,
             drivers: drv,
             live,
             start_steps,

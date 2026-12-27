@@ -96,6 +96,8 @@ pub struct Asked {
     pub sync_taken: bool,
     /// … by themselves alone, not with all the others.
     pub sync_alone: bool,
+    /// What a person does on the phone once those are saved beside others, where there is something.
+    pub sync_once_saved: Option<&'static str>,
     /// What its firmware takes.
     pub phone: SettingsForm,
     /// Its note in its own words, where they were read on its build.
@@ -213,6 +215,9 @@ pub fn settings(a: &Asked) -> (bool, Notice) {
         if mail_sent && a.mail_first {
             answer = format!("{answer} {}", crate::mail::FIRST_OPENING);
         }
+        if let Some(then) = a.sync_once_saved.filter(|_| a.what == SettingsKind::Sync) {
+            answer = format!("{answer} {then}");
+        }
         (true, Notice::info(answer))
     };
     let words = match a.phone {
@@ -271,6 +276,7 @@ mod tests {
         sync: false,
         sync_taken: false,
         sync_alone: false,
+        sync_once_saved: None,
         phone: SettingsForm::Ota,
         note: Some(OTA),
         what: SettingsKind::Internet,
@@ -480,6 +486,21 @@ mod tests {
             "{}",
             n.text
         );
+        // and what the phone wants then, with these alone
+        let then = Asked {
+            sync_once_saved: Some("Choose the new ones there."),
+            ..alone
+        };
+        assert_eq!(settings(&then), settings(&alone));
+        let (_, n) = settings(&Asked {
+            what: SettingsKind::Sync,
+            ..then
+        });
+        assert_eq!(
+            n.text,
+            "The operator sends its Sync settings: on \"Connection settings received\", press Options, then Save. \
+             Choose the new ones there."
+        );
         let ptt = Asked {
             poc: true,
             ptt: true,
@@ -666,7 +687,8 @@ mod tests {
                         stream_taken: true,
                         sync: cell && internet,
                         sync_taken: true,
-                        sync_alone: false,
+                        sync_alone: true,
+                        sync_once_saved: Some("Choose the new ones there."),
                         poc,
                         ptt: true,
                         phone,

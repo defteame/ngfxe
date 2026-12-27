@@ -11,13 +11,30 @@ use ngfxe_emu_session::open::handset;
 
 /// The phone an image of `product` at `version` resolves to, as the operator knows it.
 fn of(product: &str, version: &str) -> Handset {
+    of_flash(product, version, None)
+}
+
+/// ... with what its flash holds.
+fn of_flash(product: &str, version: &str, flash: Option<&[u8]>) -> Handset {
     let id = ngfxe_catalogue::FirmwareIdentity {
         product: Some(product),
         version: Some(version),
         product_type: None,
         key: None,
     };
-    handset(&ngfxe_catalogue::resolve(&id, None).expect("a machine"))
+    handset(&ngfxe_catalogue::resolve(&id, None).expect("a machine"), flash)
+}
+
+/// A flash of 64 KiB whose permanent memory holds one record, the hardware version.
+fn with_hardware_version() -> Vec<u8> {
+    let page = [
+        0xF0F0, 0x0002, 0xFFFF, 0xFFCC, 0, 0, 0xFF30, 4, 9, 0xFFFF, 0, 5, 0, 22, 0x3036, 0x3630, 0x00FF,
+    ];
+    let mut flash = vec![0xFF; 0x1_0000];
+    for (at, w) in flash[0x8000..].chunks_exact_mut(2).zip(page) {
+        at.copy_from_slice(&u16::to_be_bytes(w));
+    }
+    flash
 }
 
 #[test]
@@ -87,6 +104,34 @@ fn each_phone_is_sent_the_form_its_build_takes() {
             ..cp(false, true, true)
         };
         assert_eq!(of("RH-12", "05.50"), want);
+    }
+    // the Sync settings go with the others to a phone whose image has its hardware version, whichever phone it is
+    for (product, version) in [
+        ("RH-20", "6.34"),
+        ("RH-37", "6.22"),
+        ("RM-30", "5.22"),
+        ("NPL-5", "3.17"),
+        ("RH-12", "5.50"),
+    ] {
+        if !ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == product) {
+            continue;
+        }
+        let without = of(product, version);
+        assert_eq!(
+            of_flash(product, version, Some(&vec![0xFF; 0x1_0000])),
+            without,
+            "{product}"
+        );
+        let with = of_flash(product, version, Some(&with_hardware_version()));
+        assert!(with.sync && !with.sync_alone, "{product}");
+        assert_eq!(
+            Handset {
+                sync_alone: without.sync_alone,
+                ..with
+            },
+            without,
+            "{product}"
+        );
     }
     // a build with no table of content (an early phone's): no form known, so the operator sends its own, the OTA settings
     assert_eq!(of("NHM-7", "6.20").takes, None);

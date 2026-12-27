@@ -92,6 +92,8 @@ pub struct Session {
     pub(crate) assembled: Box<Assembled>,
     /// The identity block of the opened image, as its opener read it, when it carries one.
     pub(crate) ident: Option<FwIdent>,
+    /// The phone as the network's operator knows it, by the image as opened.
+    pub(crate) handset: ngfxe_assembly::config::Handset,
     pub(crate) drivers: Box<Drivers>,
     /// The live camera and microphone.
     pub(crate) live: Box<Live>,
@@ -282,11 +284,19 @@ impl Session {
         product.and_then(|p| p.abilities.mail.value())?.first_opening()
     }
 
+    /// What a person does on the phone once its Sync program's settings are saved, where it takes more than that
+    /// ([`ngfxe_desc::NetProgram::once_saved`]).
+    #[must_use]
+    pub fn sync_once_saved(&self) -> Option<&'static str> {
+        let product = self.assembled.resolved.product;
+        product.and_then(|p| p.abilities.sync.value())?.once_saved()
+    }
+
     /// The phone as the network's operator knows it: the form of settings it takes and whether it has a push-to-talk
     /// client, which decide the settings it is sent.
     #[must_use]
     pub fn handset(&self) -> ngfxe_assembly::config::Handset {
-        crate::open::handset(&self.assembled.resolved)
+        self.handset
     }
 
     /// The title of the accessory `accessory` among those the board's connector `connector` takes, both by id; `None`
