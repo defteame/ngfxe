@@ -812,8 +812,8 @@ pub(crate) struct DspsApart {
     rest_until: u64,
     /// The rest the next short window sets, in steps.
     rest: u64,
-    /// The census.
-    pub(crate) stats: DspsApartStats,
+    /// The census (boxed: no build frame holds it by value).
+    pub(crate) stats: Box<DspsApartStats>,
     /// The ports the C-DSP's first runs stopped before, by port.
     ports: BTreeMap<u16, u64>,
 }
@@ -824,7 +824,7 @@ impl Default for DspsApart {
             cap: APART_START,
             rest_until: 0,
             rest: 1,
-            stats: DspsApartStats::default(),
+            stats: Box::default(),
             ports: BTreeMap::new(),
         }
     }
@@ -840,7 +840,7 @@ impl TikuNode {
     /// The windows' census.
     #[must_use]
     pub fn dsps_apart_stats(&self) -> DspsApartStats {
-        self.fab.apart_w.stats
+        *self.fab.apart_w.stats
     }
 
     /// The census's line of the ports the C-DSP's first runs stopped before, the most met first, each with the runs

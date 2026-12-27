@@ -230,6 +230,23 @@ fn counts_of(c: &TikuCtsi) -> [u64; 3] {
         .map_or([0; 3], |h| [h.n_dsp_reads, h.n_dsp_writes, h.n_foreign])
 }
 
+/// The DSP half's access counts and what its accesses to the other side's registers were: all a CTSI read that changes
+/// no part ([`parts_of`]) moves.
+type Counted = ([u64; 3], [u32; 5]);
+
+/// `c`'s ([`Counted`]).
+fn counted_of(c: &TikuCtsi) -> Counted {
+    (counts_of(c), c.ctsi.dsp_half().map_or([0; 5], |h| h.foreign_seen))
+}
+
+/// `c`'s set to `counted` ([`counted_of`]).
+fn set_counted(c: &mut TikuCtsi, (counts, seen): Counted) {
+    if let Some(h) = c.ctsi.dsp_half_mut() {
+        [h.n_dsp_reads, h.n_dsp_writes, h.n_foreign] = counts;
+        h.foreign_seen = seen;
+    }
+}
+
 /// Copies of parts of the devices, those [`DevsCopy::held`] names standing (not state).
 #[derive(Debug, Default)]
 pub(crate) struct DevsCopy {
@@ -393,8 +410,10 @@ pub(crate) struct Copies {
     replay: Option<(usize, usize)>,
     /// The A-DSP's bundle beside the window has made an access, a write or a coprocessor's operation.
     pub(crate) a_committed: bool,
-    /// The CTSI whole as it stood at the bundle's first access to it, while [`Copies::ctsi_held`]: put back if the
-    /// bundle stalls (only the C-DSP runs then).
+    /// The CTSI's counts as they stood at the bundle's first access to it, put back if the bundle stalls (only the
+    /// C-DSP runs then); and the CTSI whole as it stood there, while [`Copies::ctsi_held`]: from the bundle's first
+    /// access that can change more than the counts.
+    ctsi_counted: Option<Counted>,
     ctsi: Option<Box<TikuCtsi>>,
     ctsi_held: bool,
     /// What the run's passed CTSI accesses added to the DSP half's counts ([`counts_of`]), which the A-DSP's add to
@@ -415,7 +434,7 @@ impl Copies {
         self.played.clear();
         self.played_bundle = 0;
         self.replay = None;
-        self.ctsi_held = false;
+        self.ctsi_let_go();
         self.counts = [0; 3];
         self.counts_bundle = [0; 3];
     }
@@ -426,7 +445,7 @@ impl Copies {
         self.bundle.clear();
         self.new = 0;
         self.played_bundle = self.played.len();
-        self.ctsi_held = false;
+        self.ctsi_let_go();
         self.counts = [0; 3];
         self.counts_bundle = [0; 3];
     }
@@ -447,8 +466,32 @@ impl Copies {
         self.bundle.clear();
         self.new = 0;
         self.played_bundle = self.played.len();
-        self.ctsi_held = false;
+        self.ctsi_let_go();
         self.counts_bundle = self.counts;
+    }
+
+    /// The CTSI's copies of the bundle let go.
+    fn ctsi_let_go(&mut self) {
+        self.ctsi_counted = None;
+        self.ctsi_held = false;
+    }
+
+    /// Keeps `c` for the bundle's stall before an access to it that can change `parts`: its counts at the bundle's
+    /// first, all of it at the first that can change more.
+    fn ctsi_keep(&mut self, c: &TikuCtsi, parts: u8) {
+        let counted = *self.ctsi_counted.get_or_insert_with(|| counted_of(c));
+        if self.ctsi_held || parts == 0 {
+            return;
+        }
+        let k = match &mut self.ctsi {
+            Some(k) => {
+                (**k).clone_from(c);
+                k
+            }
+            none => none.insert(Box::new(c.clone())),
+        };
+        set_counted(k, counted);
+        self.ctsi_held = true;
     }
 
     /// The bundle in progress stalls: the parts it changed first in this bundle that an earlier bundle had changed put
@@ -463,8 +506,10 @@ impl Copies {
             && let Some(c) = self.ctsi.as_mut()
         {
             core::mem::swap(&mut d.ctsi, &mut **c);
-            self.ctsi_held = false;
+        } else if let Some(counted) = self.ctsi_counted {
+            set_counted(&mut d.ctsi, counted);
         }
+        self.ctsi_let_go();
         self.counts = self.counts_bundle;
     }
 
@@ -750,19 +795,17 @@ impl Fab {
             self.apart.journal.push(Was::Devs(first));
         }
         let c = &mut self.apart.copies;
-        // the CTSI whole for the bundle's stall, its parts' later bundles' copies besides
+        // the CTSI for the bundle's stall by itself, its parts' later bundles' copies besides
         let later = parts & !c.new & !c.bundle.held() & !(CT_MASK | CT_TIME);
         if later != 0 {
             c.bundle.take(&self.d, later);
         }
-        if ctsi && !c.ctsi_held {
-            match &mut c.ctsi {
-                Some(k) => (**k).clone_from(&self.d.ctsi),
-                None => c.ctsi = Some(Box::new(self.d.ctsi.clone())),
-            }
-            c.ctsi_held = true;
+        if ctsi {
+            c.ctsi_keep(&self.d.ctsi, parts);
         }
         let ctsi_counts = counts_of(&self.d.ctsi);
+        #[cfg(debug_assertions)]
+        let was = (ctsi && parts == 0).then(|| self.d.ctsi.clone());
         // the access as the bus makes it, what it queues left undrained
         let marks = crate::quiet::marks(moves, &self.d);
         let counters = *self.cx.fx.counters();
@@ -786,6 +829,14 @@ impl Fab {
             None => DeviceSet::read(&mut *self.d, dev, &a, &mut self.stores, &mut self.cx.fx) as u16,
         };
         let _ = self.cx.fx.leave_callback(cb);
+        #[cfg(debug_assertions)]
+        if let Some(mut was) = was {
+            set_counted(&mut was, counted_of(&self.d.ctsi));
+            assert!(
+                was == self.d.ctsi,
+                "a read at {off:#x} of the CTSI moved more than its counts"
+            );
+        }
         let quiet = !self.cx.fx.is_live()
             && self.cx.fx.counters() == &counters
             && crate::quiet::marks(moves, &self.d) == marks
