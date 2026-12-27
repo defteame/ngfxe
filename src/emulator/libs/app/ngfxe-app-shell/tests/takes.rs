@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What the app says of what a phone takes from a computer (`image::takes`), held against every build's content caps: a kind
-//! is said where the build has a route that gives it a place on the phone, and nowhere else.
+//! is said where the build has a route that gives it a place on the phone, and nowhere else. So is what a way chosen
+//! under *Send by* does not take (`image::send_ways`), with the way it goes instead.
 
-use ngfxe_app_shell::image::takes;
+use ngfxe_app_shell::image::{send_ways, takes};
 use ngfxe_catalogue::caps;
-use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe};
+use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Transport};
 
 /// The words a kind is said by, one or more of them a kind; none for a file that no app of the phone's is known to open.
 fn words(kind: ContentKind) -> Option<&'static str> {
@@ -94,4 +95,59 @@ fn the_words_as_they_read() {
     for (id, said) in want {
         assert_eq!(caps::by_id(id).and_then(takes).as_deref(), Some(said), "{id}");
     }
+}
+
+#[test]
+fn what_a_way_does_not_take_is_said_with_the_way_it_goes() {
+    let mut said = 0;
+    for c in caps::all() {
+        for (way, t) in send_ways(c).iter().zip(by_send_way(c)) {
+            // the words of the kinds that no route of this link gives a place, and of those that one does
+            let kept = |by: bool| {
+                let routes = c.routes.iter();
+                let routes = routes.filter(|r| !matches!(r.recipe, InstallRecipe::FsPathInto));
+                let of = routes.filter(|r| (r.transport == t) == by);
+                of.filter_map(|r| words(r.kind)).collect::<Vec<_>>()
+            };
+            let taken = kept(true);
+            let all = way.others.join(" ");
+            for w in kept(false) {
+                let there = all.to_lowercase().contains(&w.to_lowercase());
+                assert_eq!(there, !taken.contains(&w), "{} by {:?}: {w} in {all:?}", c.id, way.via);
+            }
+            for w in taken {
+                assert!(
+                    !all.to_lowercase().contains(&w.to_lowercase()),
+                    "{}: {w} in {all:?}",
+                    c.id
+                );
+            }
+            for one in &way.others {
+                assert!(
+                    one.starts_with(char::is_uppercase) && one.ends_with('.'),
+                    "{}: {one}",
+                    c.id
+                );
+            }
+            said += way.others.len();
+        }
+    }
+    assert!(said > 0, "no build has a kind that a way of its own does not take");
+}
+
+/// The build's links as `send_ways` has them: the FBUS cable first.
+fn by_send_way(caps: &ContentCaps) -> Vec<Transport> {
+    let mut links: Vec<Transport> = caps.transports.iter().map(|t| t.transport).collect();
+    links.sort_by_key(|t| *t != Transport::Fbus);
+    links
+}
+
+/// The 6230 by infrared: it takes the files its Gallery keeps, and no app.
+#[cfg(feature = "tiku")]
+#[test]
+fn an_app_that_infrared_does_not_take_is_installed_over_the_cable() {
+    use ngfxe_app_model::content::Via;
+    let ways = send_ways(caps::by_id("rh12-v0550").expect("a build of the catalogue"));
+    let by = |via: Via| ways.iter().find(|w| w.via == via).expect("a way of its own");
+    assert_eq!(by(Via::Infrared).others, ["Java apps are installed over the cable."]);
 }

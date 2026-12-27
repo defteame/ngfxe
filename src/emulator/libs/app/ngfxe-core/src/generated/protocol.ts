@@ -6085,7 +6085,12 @@ via: Via,
 /**
  * What the person does on the phone first, in its build's words.
  */
-before: Array<string>, };
+before: Array<string>,
+/**
+ * The kinds that it does not take, a sentence for each other way they go (`Java apps are installed over the
+ * cable.`). Left out where it takes every kind the phone does.
+ */
+others?: Array<string>, };
 
 /**
  * How the phone sends files to a computer that is there for it, as its face says it: this app's is, on these links,

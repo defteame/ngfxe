@@ -308,9 +308,9 @@ export interface MockOptions {
   /** An install queue that installs nothing (`queue=1`): *Phone › Install queue* opens it, and a file given to it is
    *  refused in words. Without it the demo core has no queue. */
   queue?: boolean;
-  /** A business card waiting in that queue as the phone starts (`queue=card`), a kind the demo takes by the cable
-   *  alone: its row says so where Send by chooses infrared. */
-  queueCard?: boolean;
+  /** What is in that queue as the phone starts, a kind the demo takes by the cable alone, which its row says where Send by
+   *  chooses another: a business card that waits (`queue=card`), or a Java app on its way (`queue=app`). */
+  queued?: "card" | "app";
   /** A phone that takes files while it runs (`queue=<state>`, `./mockSend.ts`): a program goes to it as it starts, up to
    *  the state named. */
   send?: SendDemo;
@@ -495,14 +495,36 @@ function attachedOf(s: PhoneStatus, line: string | null = null): (string | null)
   return [s.charger ? "charger" : null, line ?? inPort, s.sim === "in" ? "sim-card" : null];
 }
 
-/** The ways the demo board takes content by, as a build's content caps give them: the cable, and infrared after the
- *  person's step on the phone. */
+/** The ways the demo board takes content by, as a build's content caps give them: the cable, and infrared and Bluetooth
+ *  after the person's step on the phone. */
 export const DEMO_WAYS: SendWay[] = [
   { via: "cable", before: [] },
-  { via: "infrared", before: ["Turn on infrared: Menu › Connectivity › Infrared"] },
+  {
+    via: "infrared",
+    before: ["Turn on infrared: Menu › Connectivity › Infrared"],
+    others: ["Java apps and business cards go over the cable."],
+  },
+  {
+    via: "bluetooth",
+    before: ["Turn on Bluetooth: Menu › Settings › Connectivity › Bluetooth › Bluetooth: On"],
+    others: ["Java apps and business cards go over the cable."],
+  },
 ];
 
-/** The card waiting in the demo's queue (`MockOptions.queueCard`): a kind the demo takes by the cable alone. */
+/** The app on its way in the demo's queue (`MockOptions.queued`). */
+const DEMO_APP: ItemView = {
+  id: 1,
+  files: ["Demo.jar"],
+  title: "Demo",
+  kind: "a Java app (MIDlet suite)",
+  bytes: 148_230,
+  routes: [{ via: "cable", words: "Applications › Games (cable)", before: [], after: [] }],
+  route: 0,
+  stage: { stage: "sending", done: 63_739, total: 148_230 },
+  warnings: [],
+};
+
+/** The card waiting there. */
 const DEMO_CARD: ItemView = {
   id: 1,
   files: ["Ada Lovelace.vcf"],
@@ -2836,8 +2858,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
               ev.emit("rewind", c);
             }, FAIL_AFTER_MS);
           }
-          // a card waiting in the install queue, where asked
-          if (opts.queueCard === true) ev.emit("content", { phone: "Demo Phone", items: [DEMO_CARD] });
+          // a card or an app in the install queue, where asked
+          if (opts.queued !== undefined)
+            ev.emit("content", { phone: "Demo Phone", items: [opts.queued === "app" ? DEMO_APP : DEMO_CARD] });
           sends?.start();
           came?.start();
           // the sounds it kept before, offered as an LLE phone's are: none where it keeps none (a browser's host let

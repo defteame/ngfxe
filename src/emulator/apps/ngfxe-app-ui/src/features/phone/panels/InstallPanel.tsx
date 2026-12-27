@@ -32,7 +32,17 @@ import type { ItemView, QueueCmd, Via } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { brief, inTurn, isApp, percent, says, type Says } from "../../../model/content/says";
 import { FROM_THE_PHONE, howItComes, queueWords } from "../../../model/content/came";
-import { cancellable, choosesWay, EACH_OWN, ended, otherWayWords, sendVia, VIA_WORDS } from "../../../store/content";
+import {
+  cancellable,
+  choosesWay,
+  EACH_OWN,
+  ended,
+  firstWords,
+  otherWayWords,
+  sendVia,
+  stepStands,
+  VIA_WORDS,
+} from "../../../store/content";
 import { useApp, useAppStore } from "../../../store/context";
 import { Received } from "./Received";
 import { SaveAllCame } from "./SaveAllCame";
@@ -282,7 +292,10 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
   // Send by: the ways the phone takes content by, chosen before anything is sent, kept with the phone
   const ways = phone?.face.send_ways ?? [];
   const chosen = phone ? sendVia(phone.options.send_by, ways) : null;
-  const before = ways.find((w) => w.via === chosen)?.before ?? [];
+  const way = ways.find((w) => w.via === chosen);
+  const before = stepStands(items, chosen) ? (way?.before ?? []) : [];
+  // what it doesn't take, before a file is there: from then on each file's own row says it
+  const others = items.length === 0 ? (way?.others ?? []) : [];
   // nothing but files from the phone: the card is theirs
   const fromPhone = items.length === 0 && came > 0;
   const title = fromPhone ? FROM_THE_PHONE : queueWords(content.came);
@@ -359,9 +372,14 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
           {/* the person's step before anything goes by it (turning infrared on) */}
           {before.length > 0 ? (
             <span className="text-note text-warning" data-send-first="">
-              First, on the phone: {before.join("; ")}
+              {firstWords(before)}
             </span>
           ) : null}
+          {others.map((o) => (
+            <span key={o} className="text-note text-muted-foreground" data-send-others="">
+              {o}
+            </span>
+          ))}
         </div>
       ) : null}
       {fromPhone ? (

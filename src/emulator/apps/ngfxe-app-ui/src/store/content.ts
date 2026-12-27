@@ -17,6 +17,7 @@ import type { StoreApi } from "zustand/vanilla";
 
 import type { SendWay } from "@ngfxe/core";
 import type { Core, ImportFile, ItemView, PhoneFolder, Via } from "../core/types";
+import { isApp, wayWords } from "../model/content/says";
 import { NO_CARD_TITLE } from "../model/files/words";
 import type { DragGuess } from "../model/input/dropRoute";
 import { addsByCard, cardIn, installsByCard, runningEarly, runningInstalls } from "./can";
@@ -186,12 +187,12 @@ export const VIA_WORDS: Record<Via, string> = {
   usb: "USB cable",
 };
 
-/** The same in a sentence: "it goes by infrared". */
+/** The same at a sentence's end: "it goes by infrared". */
 const VIA_IN_WORDS: Record<Via, string> = {
-  cable: "cable",
-  infrared: "infrared",
-  bluetooth: "Bluetooth",
-  usb: "USB cable",
+  cable: "over the cable",
+  infrared: "by infrared",
+  bluetooth: "over Bluetooth",
+  usb: "over the USB cable",
 };
 
 /** Send by's choice that keeps each kind's own first way (nothing kept). */
@@ -211,12 +212,28 @@ export function sendVia(sendBy: string, ways: readonly SendWay[]): Via | null {
   return inOrder(ways) ? null : (ways.find((w) => w.via === sendBy)?.via ?? null);
 }
 
-/** Why an item goes another way than the one chosen: the chosen way does not take its kind (null where it does, or
- *  none is chosen). */
+/** An item's kind as many of them, at a sentence's head: "a calendar entry (vCalendar)" is "Calendar entries". */
+function kindWords(kind: string): string {
+  const one = kind.replace(/^an? /, "").replace(/ \(.*\)$/, "");
+  return one.charAt(0).toUpperCase() + (one.endsWith("y") ? `${one.slice(1, -1)}ies` : `${one.slice(1)}s`);
+}
+
+/** How an item goes where the way chosen does not take its kind: "Java apps are installed over the cable." (null where it
+ *  does, or none is chosen). So nobody waits for the phone to ask over the chosen way. */
 export function otherWayWords(i: ItemView, chosen: Via | null): string | null {
   if (chosen === null || i.routes.length === 0 || i.routes.some((r) => r.via === chosen)) return null;
   const way = i.routes[i.route ?? 0];
-  return way ? `${VIA_WORDS[chosen]} doesn't take this kind: it goes by ${VIA_IN_WORDS[way.via]}.` : null;
+  return way ? `${kindWords(i.kind)} ${isApp(i) ? "are installed" : "go"} ${VIA_IN_WORDS[way.via]}.` : null;
+}
+
+/** The chosen way's steps on the phone, as one sentence before anything is sent: "First, turn on ...". */
+export const firstWords = (before: readonly string[]): string =>
+  `First, ${before.map((s) => s.charAt(0).toLowerCase() + wayWords(s.slice(1))).join("; ")}`;
+
+/** Whether the chosen way's step on the phone is to be done: not while all that is still to go goes another way. */
+export function stepStands(items: readonly ItemView[], chosen: Via | null): boolean {
+  const left = items.filter((i) => !ended(i));
+  return left.length === 0 || left.some((i) => i.routes[i.route ?? 0]?.via === chosen);
 }
 
 export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], get: () => AppState): ContentSlice {

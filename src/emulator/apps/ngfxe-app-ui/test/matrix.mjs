@@ -2497,6 +2497,28 @@ const SCREENS = {
       await d.shot("phone-install-queue-infrared");
       await d.escape();
     });
+    // Send by Bluetooth: its step, and what goes over the cable all the same
+    await d.state("phone-install-queue-bluetooth", async () => {
+      await d.command("Install queue");
+      await d.wait("[data-install-panel] [data-send-by]", 5000);
+      await sendBy(d, "bluetooth");
+      d.undo(() => sendBy(d, ""));
+      await d.wait("[data-send-others]", 5000);
+      await d.shot("phone-install-queue-bluetooth");
+      await d.escape();
+    });
+    // an app on its way over the cable with Bluetooth chosen: its row says so, and no step is asked for
+    await d.go({ queue: "app" });
+    await startDemo(d);
+    await d.state("phone-install-queue-app", async () => {
+      await d.command("Install queue");
+      await d.wait("[data-install-panel] [data-send-by]", 5000);
+      await sendBy(d, "bluetooth");
+      d.undo(() => sendBy(d, ""));
+      await d.wait("[data-other-way]", 5000);
+      await d.shot("phone-install-queue-app");
+      await d.escape();
+    });
     // a card waiting whose kind infrared does not take: its row says it goes by the cable
     await d.go({ queue: "card" });
     await startDemo(d);

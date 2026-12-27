@@ -202,7 +202,8 @@ anything is sent: *Cable*, *Infrared*, *Bluetooth*, or *Best for each file* (eac
 - The phone keeps the choice, and an export takes it along.
 - With *Infrared* or *Bluetooth*, the queue says first what to do on the phone (turn it on). What goes by Bluetooth
   waits until it is on.
-- A file the chosen way does not take goes by the way that does, and its row says so.
+- A file the chosen way does not take goes by the way that does. The queue says before which kinds those are, and the
+  file's row says it too. The 6230, for example, installs Java apps over the cable alone.
 - A row waiting its turn can still change its way.
 - What waits for infrared does not hold up what goes by cable.
 - *Cancel* on a row that waits or is being sent takes it out of the queue, and the next one goes on. What the phone

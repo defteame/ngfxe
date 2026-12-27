@@ -45,7 +45,7 @@ export function percent(i: ItemView): number | null {
 }
 
 /** A menu's way in words that wrap after its arrows, never before one. */
-const wayWords = (s: string) => s.replaceAll(" › ", "\u00a0› ");
+export const wayWords = (s: string) => s.replaceAll(" › ", "\u00a0› ");
 
 /** A step in the phone's own words, as a sentence with the page's quotation marks. */
 const ownWords = (s: string) => `${wayWords(s).replaceAll(/"([^"]*)"/g, "“$1”")}${s.endsWith(".") ? "" : "."}`;

@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use ngfxe_catalogue::card::BoardCard;
 use ngfxe_catalogue::network::{PhoneNetwork, network_of};
 use ngfxe_catalogue::{FirmwareIdentity, Refusal, RefusalKind};
-use ngfxe_desc::content::{ContentCaps, ContentKind, Transport};
+use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Transport};
 use ngfxe_desc::{ImageRole, Product};
 use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
 use ngfxe_fw_write::lay::{Content, Input as LayInput};
@@ -405,7 +405,7 @@ pub fn special_texts(product: &Product) -> Option<Vec<Smart>> {
 }
 
 /// The ways a build's content caps take content by, the cable first, each with the person's steps on the phone first
-/// (turning infrared or Bluetooth on): what the face offers the install queue's *Send by*.
+/// (turning infrared or Bluetooth on), and what goes another way: what the face offers the install queue's *Send by*.
 #[must_use]
 pub fn send_ways(caps: &ContentCaps) -> Vec<SendWay> {
     let mut ways: Vec<SendWay> = caps
@@ -414,6 +414,7 @@ pub fn send_ways(caps: &ContentCaps) -> Vec<SendWay> {
         .map(|t| SendWay {
             via: via(t.transport),
             before: t.before.iter().map(|s| s.text.to_owned()).collect(),
+            others: others(caps, t.transport),
         })
         .collect();
     ways.sort_by_key(|w| w.via != Via::Cable);
@@ -443,13 +444,21 @@ const fn via(t: Transport) -> Via {
 /// kind the phone has a place of its own for ([`ContentCaps::has_a_place_for`]). `None` where there is none.
 #[must_use]
 pub fn takes(caps: &ContentCaps) -> Option<String> {
+    in_words(|kinds| kinds.iter().any(|k| caps.has_a_place_for(*k)))
+}
+
+/// The kinds that are apps, each by itself.
+const APPS: [ContentKind; 2] = [ContentKind::MidletSuite, ContentKind::SymbianApp];
+
+/// The kinds that `has` says yes to, in the page's words, as a sentence begins; it is asked of those that share a word
+/// together. `None` where there is none.
+fn in_words(has: impl Fn(&[ContentKind]) -> bool) -> Option<String> {
     use ContentKind as K;
-    let has = |k: &K| caps.has_a_place_for(*k);
-    let apps = match (has(&K::MidletSuite), has(&K::SymbianApp)) {
-        (true, true) => Some("Java and Symbian apps"),
-        (true, false) => Some("Java apps"),
-        (false, true) => Some("Symbian apps"),
-        (false, false) => None,
+    let apps = match APPS.map(|k| has(&[k])) {
+        [true, true] => Some("Java and Symbian apps"),
+        [true, false] => Some("Java apps"),
+        [false, true] => Some("Symbian apps"),
+        [false, false] => None,
     };
     let files: [(&[K], &str); 7] = [
         (&[K::Mp3, K::Aac], "music"),
@@ -460,7 +469,7 @@ pub fn takes(caps: &ContentCaps) -> Option<String> {
         (&[K::VCard], "business cards"),
         (&[K::VCalendar], "calendar entries"),
     ];
-    let files = files.iter().filter(|(kinds, _)| kinds.iter().any(has));
+    let files = files.iter().filter(|(kinds, _)| has(kinds));
     let mut said: Vec<&str> = apps.into_iter().chain(files.map(|(_, words)| *words)).collect();
     let last = said.pop()?;
     let mut text = if said.is_empty() {
@@ -473,6 +482,35 @@ pub fn takes(caps: &ContentCaps) -> Option<String> {
         first.make_ascii_uppercase();
     }
     Some(text)
+}
+
+/// What goes another way than by `chosen`, a sentence for each way: the kinds with a place on the phone that no route
+/// takes by it. Each goes by its first route, as in the queue.
+fn others(caps: &ContentCaps, chosen: Transport) -> Vec<String> {
+    let instead = |kinds: &[ContentKind]| {
+        let routes = kinds.iter().flat_map(|k| caps.routes_of(*k));
+        let kept = routes.filter(|r| !matches!(r.recipe, InstallRecipe::FsPathInto));
+        let mut links = kept.map(|r| r.transport);
+        let first = links.next()?;
+        (first != chosen && !links.any(|l| l == chosen)).then_some(first)
+    };
+    let sentence = |link: Transport| {
+        let over = match link {
+            Transport::Fbus => "over the cable",
+            Transport::Irda => "by infrared",
+            Transport::Bluetooth => "over Bluetooth",
+            Transport::Usb => "over the USB cable",
+        };
+        let said = in_words(|kinds| instead(kinds) == Some(link))?;
+        let apps = in_words(|kinds| kinds.iter().any(|k| APPS.contains(k)) && instead(kinds) == Some(link));
+        let go = match said.as_str() {
+            _ if apps.as_ref() == Some(&said) => "are installed",
+            "Music" => "goes",
+            _ => "go",
+        };
+        Some(format!("{said} {go} {over}."))
+    };
+    caps.transports.iter().filter_map(|t| sentence(t.transport)).collect()
 }
 
 /// Why an image resolves to no machine.

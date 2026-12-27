@@ -11,7 +11,7 @@ import type { ContentView, ItemView, ReceivedFile, SendWay } from "@ngfxe/core";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import { renderIn, running, started } from "../../../test/harness";
 import { stageWords } from "../../../model/content/says";
-import { EACH_OWN, otherWayWords, sendVia } from "../../../store/content";
+import { EACH_OWN, firstWords, otherWayWords, sendVia } from "../../../store/content";
 import { InstallPanel } from "./InstallPanel";
 
 const WAYS: SendWay[] = [
@@ -69,12 +69,14 @@ describe("Send by", () => {
     );
     expect(queue).toHaveBeenLastCalledWith({ op: "prefer", via: "infrared" });
     const head = screen.getByRole("complementary", { name: "Install queue" });
-    expect(within(head).getByText(/^First, on the phone: Turn on infrared/)).toBeInTheDocument();
+    expect(within(head).getByText(/^First, turn on infrared: Menu/)).toBeInTheDocument();
+    // a line never begins with a menu's arrow
+    expect(firstWords(WAYS[1]?.before ?? [])).toBe("First, turn on infrared: Menu\u00a0› Connectivity\u00a0› Infrared");
     // back to each kind's own: nothing kept, no step
     fireEvent.change(box, { target: { value: "" } });
     expect(h.store.getState().phone?.options.send_by).toBe("");
     expect(queue).toHaveBeenLastCalledWith({ op: "prefer", via: null });
-    expect(within(head).queryByText(/^First, on the phone/)).toBeNull();
+    expect(within(head).queryByText(/^First, /)).toBeNull();
   });
 
   it("is not offered where the phone takes content one way, or its ways are not known", async () => {
@@ -91,6 +93,39 @@ describe("Send by", () => {
     expect([...box.options].map((o) => o.textContent)).toEqual([EACH_OWN, "Cable", "Infrared", "Bluetooth"]);
     fireEvent.change(box, { target: { value: "bluetooth" } });
     expect(queue).toHaveBeenLastCalledWith({ op: "prefer", via: "bluetooth" });
+  });
+
+  it("says what a way does not take before a file is there, and an app's row the same while it goes", async () => {
+    const STEP = "Turn on Bluetooth: Menu › Bluetooth";
+    const others = ["Java apps and recordings go over the cable."];
+    const { h } = await panel([...WAYS, { via: "bluetooth", before: [STEP], others }]);
+    expect(screen.queryByText(others[0] ?? "")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Send by"), { target: { value: "bluetooth" } });
+    expect(screen.getByText(others[0] ?? "")).toBeInTheDocument();
+    expect(screen.getByText(/^First, turn on Bluetooth: Menu/)).toBeInTheDocument();
+    // the app goes over the cable: it says so in each state, and nobody is sent to the phone's Bluetooth
+    const app: ItemView = { ...CARD, files: ["Demo.jar"], title: "Demo", kind: "a Java app (MIDlet suite)" };
+    const show = (...items: ItemView[]) => {
+      act(() => {
+        h.store.setState({ content: { ...h.store.getState().content, view: { phone: "Demo Phone", items } } });
+      });
+    };
+    const stages: ItemView["stage"][] = [
+      { stage: "checked" },
+      { stage: "sending", done: 40, total: 120 },
+      { stage: "installed", words: "" },
+    ];
+    for (const stage of stages) {
+      show({ ...app, stage });
+      expect(screen.getByText("Java apps are installed over the cable.")).toBeInTheDocument();
+      expect(screen.queryByText(others[0] ?? "")).toBeNull();
+      expect(screen.queryByText(/^First, /) === null).toBe(stage.stage !== "installed");
+    }
+    // a picture beside it does go by Bluetooth
+    const routes: ItemView["routes"] = [{ via: "bluetooth", words: "Gallery (Bluetooth)", before: [STEP], after: [] }];
+    show({ ...app, stage: { stage: "sending", done: 40, total: 120 } }, { ...CARD, id: 9, title: "Lake.jpg", routes });
+    expect(screen.getByText(/^First, turn on Bluetooth: Menu/)).toBeInTheDocument();
+    expect(screen.getAllByText("Java apps are installed over the cable.")).toHaveLength(1);
   });
 
   it("is not offered where the phone has only USB or Bluetooth: it goes by the first that comes up, which its card says", async () => {
@@ -128,9 +163,16 @@ describe("Send by", () => {
 
   it("says on an item's card that the way chosen does not take its kind, and the way it goes by", async () => {
     await panel(WAYS, { phone: "Demo Phone", items: [CARD] });
-    expect(screen.queryByText(/doesn't take this kind/)).toBeNull();
+    expect(screen.queryByText(/over the cable/)).toBeNull();
     fireEvent.change(screen.getByLabelText("Send by"), { target: { value: "infrared" } });
-    expect(screen.getByText("Infrared doesn't take this kind: it goes by cable.")).toBeInTheDocument();
+    expect(screen.getByText("Business cards go over the cable.")).toBeInTheDocument();
+    // the queue's own words for a kind, one of it
+    for (const [kind, words] of [
+      ["a calendar entry (vCalendar)", "Calendar entries go over the cable."],
+      ["an AMR recording", "AMR recordings go over the cable."],
+      ["a MIDI tone", "MIDI tones go over the cable."],
+    ] as const)
+      expect(otherWayWords({ ...CARD, kind }, "infrared")).toBe(words);
     expect(otherWayWords(CARD, "cable")).toBeNull();
     expect(otherWayWords(CARD, null)).toBeNull();
     expect(sendVia("infrared", WAYS)).toBe("infrared");

@@ -67,9 +67,9 @@ export async function createCore(
       ...(q.get("start") === "held" ? { start: "held" as const } : {}),
       // A pre-built image's download slow, or failing part way
       ...(fetching === "slow" || fetching === "fail" ? { fetch: fetching } : {}),
-      // The install queue's corner beside the size control, with a card waiting in it as the phone starts
-      queue: q.get("queue") === "1" || q.get("queue") === "card",
-      queueCard: q.get("queue") === "card",
+      // The install queue's corner beside the size control, with a card or an app in it as the phone starts
+      queue: queue === "1" || queue === "card" || queue === "app",
+      ...(queue === "card" || queue === "app" ? { queued: queue } : {}),
       // A program on its way to the phone, up to a state
       ...(isSendDemo(queue) ? { send: queue } : {}),
       // Files the phone sent to the PC

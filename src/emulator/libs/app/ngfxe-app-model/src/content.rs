@@ -173,6 +173,11 @@ pub struct SendWay {
     pub via: Via,
     /// What the person does on the phone first, in its build's words.
     pub before: Vec<String>,
+    /// The kinds that it does not take, a sentence for each other way they go (`Java apps are installed over the
+    /// cable.`). Left out where it takes every kind the phone does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<String>>"))]
+    pub others: Vec<String>,
 }
 
 /// How the phone sends files to a computer that is there for it, as its face says it: this app's is, on these links,
