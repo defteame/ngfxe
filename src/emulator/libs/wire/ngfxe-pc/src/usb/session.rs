@@ -10,7 +10,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::time::Duration;
 
-use super::descriptor::{Function, OBEX};
+use super::descriptor::{Function, OBEX, PHONET};
 use super::host::{Host, Phone};
 use super::pipe::Pair;
 use crate::error::{Error, timed_out};
@@ -74,9 +74,12 @@ pub async fn files(
 }
 
 /// The phone, looked for up to `timeout`, once it has said over its own function that it has a hardware version;
-/// `None`: it has none.
+/// `None`: it has none. One without that function on its cable has nothing to say it with, and isn't asked.
 async fn versioned(io: &Io, timeout: Duration) -> Result<Option<(Host, Phone)>, Error> {
     let (host, phone) = connect(io, timeout).await?;
+    if phone.configuration.functions(PHONET).next().is_none() {
+        return Ok(Some((host, phone)));
+    }
     let until = io.now() + secs(5.0);
     let mut own = Packets::on(host, phone.clone()).await?;
     own.send(sync::PN_PHONE_INFO, &sync::ASK_VERSION)?;
@@ -96,7 +99,7 @@ async fn versioned(io: &Io, timeout: Duration) -> Result<Option<(Host, Phone)>, 
 }
 
 /// Synchronises `stores` of `service` with the phone, looked for up to `timeout`, once it has said that it has a
-/// hardware version.
+/// hardware version, where it is asked.
 ///
 /// # Errors
 ///
@@ -115,7 +118,7 @@ pub async fn synchronise(
     }
 }
 
-/// [`synchronise`] with `phone`, which has a hardware version.
+/// [`synchronise`] with `phone`, which has a hardware version, or no function to say so.
 async fn synchronise_with(
     host: Host,
     phone: &Phone,

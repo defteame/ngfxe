@@ -42,6 +42,8 @@ type Answers = Box<dyn FnMut(u8, &[u8]) -> Vec<(u8, Vec<u8>)>>;
 /// The phone and the port it is plugged into.
 struct Plug {
     here: bool,
+    /// It has Nokia's function; else one of a kind nobody knows stands there.
+    own: bool,
     address: u8,
     /// The setting of Nokia's data interface.
     open: bool,
@@ -63,6 +65,7 @@ impl Plug {
     fn new(answers: Answers) -> Plug {
         Plug {
             here: true,
+            own: true,
             address: 0,
             open: false,
             frame: Vec::new(),
@@ -153,7 +156,13 @@ impl Plug {
     fn control(&mut self, s: [u8; 8]) -> Option<Vec<u8>> {
         Some(match s {
             [0x80, 6, _, 1, ..] => DEVICE.to_vec(),
-            [0x80, 6, _, 2, ..] => CONFIGURATION.to_vec(),
+            [0x80, 6, _, 2, ..] => {
+                let mut c = CONFIGURATION;
+                if !self.own {
+                    c[24] = 0x7F;
+                }
+                c.to_vec()
+            }
             [0x80, 6, 0, 3, ..] => vec![4, 3, 9, 4],
             [0x80, 6, _, 3, ..] => vec![4, 3, b'P', 0],
             [0x80, 8, ..] => vec![u8::from(self.address != 0)],
@@ -399,4 +408,18 @@ fn a_phone_without_a_hardware_version_is_not_synchronised() {
         "{result:?}"
     );
     assert_eq!((plug.heard.as_slice(), plug.open), (&asked[..], false));
+}
+
+/// A phone without Nokia's function has nothing to say its version with: it isn't asked, and the synchronisation goes on
+/// to its OBEX.
+#[test]
+fn a_phone_without_nokias_function_is_not_asked_for_its_version() {
+    let mut plug = Plug::new(Box::new(phone));
+    plug.own = false;
+    let (_, result) = work(&mut plug, synchronisation());
+    assert!(
+        matches!(&result, Err(JobError::Link(Error::Protocol(w))) if w.contains("no OBEX")),
+        "{result:?}"
+    );
+    assert_eq!((plug.heard, plug.open), (vec![], false));
 }
