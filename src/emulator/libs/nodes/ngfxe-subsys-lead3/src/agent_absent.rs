@@ -143,6 +143,11 @@ impl<B: C55xBus> Agent<B> {
         let _ = s;
         match self.0 {}
     }
+    /// Its counts.
+    pub fn visit_stats(&mut self, v: &mut dyn Visitor) {
+        let _ = v;
+        match self.0 {}
+    }
 }
 
 /// An agent's state in a build without LLE mode: no value.

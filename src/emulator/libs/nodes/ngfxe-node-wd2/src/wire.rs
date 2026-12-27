@@ -63,6 +63,7 @@ impl Wire {
         }
         Processor::visit(self.spare.core_mut(), v);
         Visit::visit(&mut self.spare, v);
+        self.spare.visit_stats(v);
         if v.loading() {
             self.spare.loaded();
             *a = self.spare.save();

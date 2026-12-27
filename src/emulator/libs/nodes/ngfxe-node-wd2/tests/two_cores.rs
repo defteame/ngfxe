@@ -519,6 +519,30 @@ fn a_save_finds_it_at_home() {
     assert!(outs[0] > 1 && outs[1] == outs[0] && outs[2] > outs[1], "{outs:?}");
 }
 
+/// How often the DSP slept and woke is for the report alone: a node loaded with another's state counts from nothing, and
+/// from there on every section's bytes are the same.
+#[test]
+fn how_often_it_slept_is_nothing_to_the_phone() {
+    let code = mcu_meets(4_001, 30, Meets::Waited, false);
+    let make = || sounding(&code, &at_the_codec_with(CODE, 300, &turn));
+    let (mut one, mut two) = (make(), make());
+    run(&mut one, 20 * FRAME_STEPS + 7);
+    mcu::restore(&mut two, &mcu::state(&mut one));
+    let [before, none] = [&one, &two].map(slept);
+    assert!(
+        before[0] > 10 && before[1] > 10 && none == [0; 3],
+        "{before:?} {none:?}"
+    );
+    for until in [21 * FRAME_STEPS, 60 * FRAME_STEPS + 7] {
+        run(&mut one, until);
+        run(&mut two, until);
+        assert!(state(&mut one) == state(&mut two), "at {until}");
+    }
+    let [all, since] = [&one, &two].map(slept);
+    assert!(since[0] > 30, "{since:?}");
+    assert_eq!(all, [0, 1, 2].map(|k| before[k] + since[k]), "each counts what it saw");
+}
+
 /// The copy engine takes words the DSP counts in, of the API RAM and of its large RAM, into the SDRAM: each as it stands
 /// in that step.
 fn a_copy_finds_what_the_dsp_wrote(ways: &[&[&str]]) {

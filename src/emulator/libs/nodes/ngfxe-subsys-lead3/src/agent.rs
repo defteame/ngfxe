@@ -303,14 +303,34 @@ impl<B: C55xBus> Agent<B> {
             core: self.core.save(),
             gate: self.gate,
             lines: self.lines,
+            stats: self.stats,
         }
     }
 
-    /// Puts the agent back to `s` ([`Lead3::restore`] for its core). The counts stay this process's.
+    /// Puts the agent back to `s` ([`Lead3::restore`] for its core), its counts too: what it does again from there counts
+    /// once, and what it did in another node counts where it comes back to.
     pub fn restore(&mut self, s: &AgentSave) {
         self.core.restore(&s.core);
         self.gate = s.gate;
         self.lines = s.lines;
+        self.stats = s.stats;
+    }
+
+    /// Its counts, on the way to the same agent in another node or back. No part of a snapshot, which starts them anew.
+    pub fn visit_stats(&mut self, v: &mut dyn Visitor) {
+        let s = &mut self.stats;
+        for n in [
+            &mut s.releases,
+            &mut s.holds,
+            &mut s.resets,
+            &mut s.idles,
+            &mut s.wakes,
+            &mut s.runs,
+            &mut s.stops,
+            &mut s.stalls,
+        ] {
+            v.u64(n);
+        }
     }
 }
 
@@ -320,6 +340,7 @@ pub struct AgentSave {
     core: C55xSave,
     gate: GateReasons,
     lines: IrqInputs,
+    stats: AgentStats,
 }
 
 impl<B: C55xBus> Visit for Agent<B> {

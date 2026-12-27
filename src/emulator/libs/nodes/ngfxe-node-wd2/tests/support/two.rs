@@ -673,6 +673,12 @@ pub(crate) fn state(n: &mut Wd2Node) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
+/// How often the DSP went to sleep, woke and was stopped: counts for the report, in no section.
+pub(crate) fn slept(n: &Wd2Node) -> [u64; 3] {
+    let s = n.dsp().lead3().expect("the DSP").agent.stats();
+    [s.idles, s.wakes, s.stops]
+}
+
 /// How many instructions of the DSP's ran in blocks, of how many, and how many blocks were made.
 pub(crate) fn ran(n: &Wd2Node) -> (u64, u64, u64) {
     let r = n.dsp_xlat_report().expect("a translator");
@@ -784,6 +790,9 @@ pub(crate) fn same_doing<const N: usize>(
             run(n, p);
             for (w, g) in want.iter().zip(state(n)) {
                 assert!(*w == g, "section {} differs at step {p}, run {i} {:?}", w.0, more[i]);
+            }
+            if slow.dsp().lead3().is_some() {
+                assert_eq!(slept(&slow), slept(n), "its sleeps at step {p}, run {i} {:?}", more[i]);
             }
             let [a, b] = [&slow, &*n].map(|n| &n.fab().obs.poll);
             assert!(

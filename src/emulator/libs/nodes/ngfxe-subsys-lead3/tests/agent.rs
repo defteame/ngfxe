@@ -243,6 +243,23 @@ fn gate() -> Gate {
     Gate { inner: b, held: true }
 }
 
+/// Set back to an earlier point, what the agent does again from there counts once.
+#[test]
+fn what_it_does_again_counts_once() {
+    let mut b = bus();
+    let mut a: Agent<BareBus> = Agent::new(Config::lead3());
+    stacks(&mut a);
+    a.sample(&released(), Time(0));
+    let before = a.save();
+    assert_eq!(a.run(&mut b, Time(100_000)), RunExit::Gated);
+    let once = *a.stats();
+    assert_eq!((once.releases, once.idles), (1, 1));
+    a.restore(&before);
+    assert_eq!(a.stats().idles, 0);
+    assert_eq!(a.run(&mut b, Time(100_000)), RunExit::Gated);
+    assert_eq!(*a.stats(), once);
+}
+
 /// An access to a held word gates the agent by [`STALL`] (not `IDLE`; no line wakes it) until the bus lets it through;
 /// the wait is then charged as whole cycles and the bundle reruns. A reset pulse abandons the access; the section
 /// carries a stall.

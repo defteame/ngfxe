@@ -35,7 +35,8 @@ impl Inputs {
     };
 }
 
-/// What the agent did: the process's counts, not state.
+/// What the agent did: the process's counts, not state. Nothing the phone reads, a snapshot holds or a recording checks
+/// depends on them. They go along where a node sets the agent back or hands it to another node (`Agent::restore`).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct AgentStats {
     /// The hold dropped (a start).
