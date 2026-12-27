@@ -198,8 +198,20 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
   const [byCard, byCable] = phone.cable ? [not, step] : [step, not];
   const byCardAlone = phone.usb ? not : byCard;
   const has = (selector) => p.eval(`!!document.querySelector(${JSON.stringify(selector)}) || null`);
-  const words = (selector) =>
-    p.eval(`document.querySelector(${JSON.stringify(selector)})?.textContent.replace(/\\s+/g, " ").trim() ?? null`);
+  const wordsOf = (selector) =>
+    `(document.querySelector(${JSON.stringify(selector)})?.textContent.replace(/\\s+/g, " ").trim() ?? null)`;
+  const words = (selector) => p.eval(wordsOf(selector));
+  /** From here on the page writes down itself what it says while the card is changed (`changed`): on a fast PC that
+   *  stands shorter than the time between two looks. */
+  const noteSaid = () =>
+    p.eval(`(() => {
+      window.__cardSaid = [];
+      const look = () => {
+        const now = ${wordsOf("[data-card-doing]")};
+        if (now !== null && window.__cardSaid.at(-1) !== now) window.__cardSaid.push(now);
+      };
+      new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true });
+    })()`);
   const ran = async (ms) => {
     const from = (await state(p)).phone.guest_ms;
     await untilMachine(
@@ -278,21 +290,20 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
   const folders = () => p.eval(`[...document.querySelectorAll("li[data-folder]")].map((l) => l.dataset.folder)`);
   /** What the page says while the card is changed, and the phone on and running after it. */
   const changed = async (name) => {
-    const said = [];
     let off = false;
-    await until(
+    const said = await until(
       async () => {
-        const now = await words("[data-card-doing]");
-        if (now !== null && said.at(-1) !== now) said.push(now);
+        const { all, now } = await p.eval(`({ all: window.__cardSaid, now: ${wordsOf("[data-card-doing]")} })`);
         if (now?.startsWith("Phone off") && !off) {
           off = true;
           await shot(`${name}-off`);
         }
-        return said.length > 0 && now === null ? true : null;
+        return all.length > 0 && now === null ? all : null;
       },
       600000,
       `${name}: the card changed`,
     );
+    await p.eval("void (window.__cardSaid = [])");
     await until(async () => ((await state(p)).phone.state === "running" ? true : null), 120000, "the phone running");
     await ran(3000);
     if (!(await state(p)).phone.powered) throw new Error(`${name}: the phone is off`);
@@ -418,6 +429,7 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
   let bare = null;
   await step("new-phone", async () => {
     await start();
+    await noteSaid();
     if (phone.cable) {
       // its operator's settings kept, so that their note is over no later screen
       await ran(NOTE_UP_MS);
