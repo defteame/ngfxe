@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The logarithm and exponential without 128-bit divisions (quotients in 64 bits where they fit, `pow10_cdb`'s division
-//! by 1000 split) equal their wide forms, with every quotient in 128 bits, value for value.
+//! by 1000 split) equal their wide forms, with every quotient in 128 bits, value for value; and the noise's radius by a
+//! table equals the root of the whole logarithm.
 
 use ngfxe_testkit::Rng;
 use ngfxe_um::fixed::{self, LN2_Q60, LN10_Q60};
@@ -85,6 +86,51 @@ fn ln_is_its_wide_form() {
             assert_eq!(fixed::ln(x, frac), ln_wide(x, frac), "ln({x}, {frac})");
         }
     }
+}
+
+/// `fixed::radius` for the words `us`: the root of −2 ln U by the whole logarithm.
+fn radius_is_the_root(us: impl Iterator<Item = u32>) {
+    for u in us {
+        let want = ((-2 * fixed::ln(2 * u64::from(u) + 1, 33)) as u64).isqrt() as i64;
+        assert_eq!(fixed::radius(u), want, "radius({u:#010x})");
+    }
+}
+
+/// The noise's radius: every word near a power of two, at both ends and at a stride, and those where the radius takes
+/// its next value, each with its neighbours (there an error of the quick logarithm would show).
+#[test]
+fn the_noises_radius_is_the_root_of_the_whole_logarithm() {
+    let near = |u: u32| (0..64).flat_map(move |d| [u.wrapping_add(d), u.wrapping_sub(d)]);
+    radius_is_the_root((0..32).flat_map(|k| near(1 << k)));
+    radius_is_the_root(near(0));
+    radius_is_the_root((0..1u32 << 20).map(|k| k * 4_093));
+    // the radius falls as the word grows: the first word with a radius below `r`, by bisection
+    for r in (1..430_000u32).step_by(23) {
+        let r = i64::from(r);
+        let (mut lo, mut hi) = (0u32, u32::MAX);
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            if fixed::radius(mid) < r {
+                hi = mid;
+            } else {
+                lo = mid + 1;
+            }
+        }
+        radius_is_the_root((0..4).flat_map(|d| [lo.saturating_add(d), lo.saturating_sub(d)]));
+    }
+}
+
+/// All 2^32 of them (minutes on every processor of a large machine: run by name).
+#[test]
+#[ignore = "2^32 logarithms: minutes"]
+fn the_noises_radius_is_the_root_for_every_word() {
+    let n = std::thread::available_parallelism().map_or(4, |n| n.get() as u64);
+    std::thread::scope(|s| {
+        for k in 0..n {
+            let (lo, hi) = ((k << 32) / n, ((k + 1) << 32) / n);
+            s.spawn(move || radius_is_the_root((lo..hi).map(|u| u as u32)));
+        }
+    });
 }
 
 #[test]

@@ -41,12 +41,12 @@ const SALT_NOISE: u64 = 0x4E4F_4953_4530_0003;
 /// The counter-based generator's draw for `(seed, salt, a, b)`: the counters mixed in turn, each through SplitMix64's
 /// output (its finaliser over `key + γ`).
 const fn keyed(seed: u64, salt: u64, a: u64, b: u64) -> u64 {
-    splitmix64(
-        splitmix64(seed ^ salt)
-            .wrapping_add(a)
-            .wrapping_mul(0xD1B5_4A32_D192_ED03)
-            ^ b,
-    )
+    drawn(splitmix64(seed ^ salt), a, b)
+}
+
+/// [`keyed`] from its first mix, that of the seed and the salt.
+const fn drawn(mix: u64, a: u64, b: u64) -> u64 {
+    splitmix64(mix.wrapping_add(a).wrapping_mul(0xD1B5_4A32_D192_ED03) ^ b)
 }
 
 /// A hearing's samples, counted by what they held.
@@ -67,6 +67,19 @@ fn tau_of(ticks: u64, tpf: u64) -> Option<u64> {
         Some(n) => Some(n / tpf),
         None => u64::try_from(u128::from(ticks) * u128::from(TAU_PER_FRAME) / u128::from(tpf)).ok(),
     }
+}
+
+/// How many of at most `most` samples, `step` ticks apart, the first `ticks` into its frame of `tpf` ticks, come before
+/// both the frame's end and τ `end` (at least 1).
+fn samples_before(end: u64, ticks: u64, step: u64, tpf: u64, most: usize) -> usize {
+    // the first tick whose τ is `end` or more: ⌈end · tpf / TAU_PER_FRAME⌉
+    let stop = u128::from(end) * u128::from(tpf);
+    let stop = stop.div_ceil(u128::from(TAU_PER_FRAME)).min(u128::from(tpf)) as u64;
+    if step == 0 {
+        return most.max(1);
+    }
+    let n = stop.saturating_sub(ticks).div_ceil(step);
+    usize::try_from(n).unwrap_or(usize::MAX).clamp(1, most.max(1))
 }
 
 impl Bts {
@@ -93,6 +106,10 @@ impl Bts {
         } else {
             0
         };
+        let noise = Noise {
+            sigma,
+            mix: splitmix64(seed ^ SALT_NOISE),
+        };
         let on_air = self.frame_count().filter(|_| arfcn == self.layout.arfcn);
         let flip = flip_of_ppm(self.cfg.ber_ppm);
         let tau_step = gmsk::TAU_PER_SYMBOL / i32::from(fmt.osr.max(1));
@@ -106,19 +123,9 @@ impl Bts {
                     let tau = tau_of(t - frame * tpf, tpf).unwrap_or(0);
                     let tn = (tau / TAU_PER_SLOT).min(7);
                     let u = tau - tn * TAU_PER_SLOT;
-                    // how many more samples stay in this timeslot of this frame
+                    // how many samples stay in this timeslot of this frame
                     let slot_end = (tn + 1) * TAU_PER_SLOT;
-                    let mut n = 1;
-                    while k + n < out.len() {
-                        let t2 = t0.wrapping_add(step.wrapping_mul((k + n) as u64));
-                        if t2 / tpf != frame {
-                            break;
-                        }
-                        if tau_of(t2 - frame * tpf, tpf).unwrap_or(u64::MAX) >= slot_end {
-                            break;
-                        }
-                        n += 1;
-                    }
+                    let n = samples_before(slot_end, t - frame * tpf, step, tpf, out.len() - k);
                     (n, Some(tn as u8), u)
                 }
                 Some(_) => {
@@ -167,7 +174,7 @@ impl Bts {
                         );
                         for (m, c) in chunk[..len].iter().enumerate() {
                             let ts = t0.wrapping_add(step.wrapping_mul((k + j + m) as u64));
-                            seg[j + m] = sample(fmt, i64::from(c.re), i64::from(c.im), sigma, seed, ts);
+                            seg[j + m] = sample(fmt, i64::from(c.re), i64::from(c.im), &noise, ts);
                         }
                         j += len;
                     }
@@ -175,7 +182,7 @@ impl Bts {
                 None => {
                     for (m, o) in seg.iter_mut().enumerate() {
                         let ts = t0.wrapping_add(step.wrapping_mul((k + m) as u64));
-                        *o = sample(fmt, 0, 0, sigma, seed, ts);
+                        *o = sample(fmt, 0, 0, &noise, ts);
                     }
                 }
             }
@@ -185,15 +192,22 @@ impl Bts {
     }
 }
 
-/// A sample: the signal `(re, im)` (Q8 LSB) plus the noise floor's draw for tick `t` (σ Q8 LSB a component), rounded
-/// to `fmt`'s word.
-fn sample(fmt: &IqFormat, re: i64, im: i64, sigma: i64, seed: u64, t: u64) -> Iq {
+/// The noise floor of one hearing.
+struct Noise {
+    /// σ a component, Q8 LSB; 0: none.
+    sigma: i64,
+    /// Its draws' first mix ([`drawn`]).
+    mix: u64,
+}
+
+/// A sample: the signal `(re, im)` (Q8 LSB) plus the noise floor's draw for tick `t`, rounded to `fmt`'s word.
+fn sample(fmt: &IqFormat, re: i64, im: i64, noise: &Noise, t: u64) -> Iq {
     let (mut re, mut im) = (re, im);
-    if sigma != 0 {
-        let w = keyed(seed, SALT_NOISE, t, 0);
+    if noise.sigma != 0 {
+        let w = drawn(noise.mix, t, 0);
         let (zi, zq) = fixed::gauss_pair((w >> 32) as u32, w as u32);
-        re += (sigma * i64::from(zi) + (1 << 15)) >> 16;
-        im += (sigma * i64::from(zq) + (1 << 15)) >> 16;
+        re += (noise.sigma * i64::from(zi) + (1 << 15)) >> 16;
+        im += (noise.sigma * i64::from(zq) + (1 << 15)) >> 16;
     }
     let q = |x: i64| fmt.clamp(((x + 128) >> 8).clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32);
     Iq { i: q(re), q: q(im) }
@@ -202,6 +216,35 @@ fn sample(fmt: &IqFormat, re: i64, im: i64, sigma: i64, seed: u64, t: u64) -> Iq
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The samples of one timeslot counted at once are those counted one by one.
+    #[test]
+    fn a_timeslots_samples_are_counted_at_once() {
+        for tpf in [1u64, 7, 80_000, 120_000, 120_001, 10_800_000] {
+            for step in [1u64, 3, 74, 75, 119, 40_000, 200_000] {
+                for tn in 0..8 {
+                    let end = (tn + 1) * TAU_PER_SLOT;
+                    // from the timeslot's first ticks, its middle and its last
+                    let (lo, hi) = (tn * tpf / 8, (tn + 1) * tpf / 8);
+                    for ticks in [lo, lo + 1, (lo + hi) / 2, hi.saturating_sub(1), hi] {
+                        if ticks >= tpf || tau_of(ticks, tpf).is_none_or(|u| u / TAU_PER_SLOT != tn) {
+                            continue;
+                        }
+                        for most in [1usize, 2, 60, 700] {
+                            let one = (1..most)
+                                .find(|&n| {
+                                    let t = ticks + n as u64 * step;
+                                    t >= tpf || tau_of(t, tpf).unwrap_or(u64::MAX) >= end
+                                })
+                                .unwrap_or(most);
+                            let at_once = samples_before(end, ticks, step, tpf, most);
+                            assert_eq!(at_once, one, "{tpf} {step} {tn} {ticks} {most}");
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn tau_in_64_bits_is_the_128_bit_quotient() {

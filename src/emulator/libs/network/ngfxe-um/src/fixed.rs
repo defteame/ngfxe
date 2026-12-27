@@ -296,12 +296,62 @@ pub fn amplitude_cdb(cdb: i32) -> u64 {
     (p << 32).isqrt() as u64
 }
 
+/// The intervals of [1, 2) in [`NEAR`].
+const NEARS: usize = 256;
+
+/// For each interval of m ∈ [1, 2), 1/256 wide: c near 1/m in its middle, in Q30, and −ln c in Q40, rounded. So
+/// ln m = −ln c + ln(m·c), with m·c within 2^−9 of 1.
+static NEAR: [(u32, i64); NEARS] = {
+    let mut t = [(0u32, 0i64); NEARS];
+    let mut i = 0;
+    while i < NEARS {
+        // the middle is (513 + 2i)/512
+        let d = 513 + 2 * i as i128;
+        let c = ((512 << 30) + d / 2) / d;
+        // −ln c = 2 atanh((1 − c)/(1 + c)), c in Q30
+        let one = 1i128 << 30;
+        let l = 2 * atanh_q60(((one - c) << 60) / (one + c));
+        t[i] = (c as u32, ((l + (1 << 19)) >> 20) as i64);
+        i += 1;
+    }
+    t
+};
+
+/// How far [`radius`]'s quick logarithm may lie from [`ln`]'s, in Q32's units of −2 ln U: the two roundings (1 and 2),
+/// the series' floors and the table's (below ½ together), with room.
+const NEARLY: i64 = 8;
+
+/// sqrt(−2 ln U) in Q16 with U = (u + ½)/2^32: the root of [`ln`]'s value, floored. The channel's noise asks for one a
+/// sample, so the logarithm comes from `NEAR` and four terms of its series in 64 bits; where that value lies within
+/// `NEARLY` of a square, the one place where its error could change the root, [`ln`] decides.
+#[must_use]
+pub fn radius(u: u32) -> i64 {
+    let x = 2 * u64::from(u) + 1;
+    let e = 63 - x.leading_zeros(); // x = m·2^e, m ∈ [1, 2), e ≤ 32
+    let m = x << (32 - e); // Q32
+    let (c, l) = NEAR[(m >> 24) as usize & (NEARS - 1)];
+    // z = m·c − 1 in Q62, then Q40: |z| < 2^−9
+    let z = ((m * u64::from(c)) as i64 - (1 << 62)) >> 22;
+    let z2 = (z * z) >> 40;
+    let z3 = (z2 * z) >> 40;
+    let z4 = (z3 * z) >> 40;
+    let ln_m = l + z - z2 / 2 + z3 / 3 - z4 / 4;
+    const LN2_Q40: i64 = ((LN2_Q60 + (1 << 19)) >> 20) as i64;
+    // −2 ln U, Q40 then Q32
+    let near = (2 * (i64::from(33 - e) * LN2_Q40 - ln_m) + (1 << 7)) >> 8;
+    let r = near.max(0).unsigned_abs().isqrt() as i64;
+    if near - r * r >= NEARLY && (r + 1) * (r + 1) - near > NEARLY {
+        return r;
+    }
+    let l = -2 * ln(x, 33); // −2 ln U, Q32, ≥ 0
+    (l as u64).isqrt() as i64
+}
+
 /// A pair of independent standard normal samples in Q16 from two uniform words, by the Box–Muller transform:
 /// sqrt(−2 ln U1)·(cos 2πU2, sin 2πU2) with U1 = (u1 + ½)/2^32 (never 0).
 #[must_use]
 pub fn gauss_pair(u1: u32, u2: u32) -> (i32, i32) {
-    let l = -2 * ln(2 * u64::from(u1) + 1, 33); // −2 ln U1, Q32, ≥ 0
-    let r = (l as u64).isqrt() as i64; // sqrt in Q16
+    let r = radius(u1); // sqrt(−2 ln U1) in Q16
     let (c, s) = cis(u2);
     let f = |v: i32| ((r * i64::from(v) + (1 << 29)) >> 30) as i32;
     (f(c), f(s))
