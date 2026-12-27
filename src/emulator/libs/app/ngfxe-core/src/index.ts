@@ -11,7 +11,7 @@ import { Factory } from "./factory/host.ts";
 import { LazyTransport, inDesktop } from "@ngfxe/host-web/transport";
 import { PROTOCOL } from "./generated/protocol.ts";
 import { workerName, type WorkerConfig } from "./worker/config.ts";
-import { familyCoreWorker, familyFactoryWorker, secondOnAndroid } from "./families.ts";
+import { familyCoreWorker, familyFactoryWorker, secondIn } from "./families.ts";
 import { errorText } from "./images/rust-str.ts";
 import type { FilesIn } from "./phone-files/messages.ts";
 import { fetchModule } from "./worker/stall.ts";
@@ -155,7 +155,7 @@ function coreWorker(options: CoreOptions): Worker {
 
 /** Whether a processor of the core's phones may have a second worker (`CoreOptions.secondCore`). */
 function mayHaveSecond({ secondCore, family }: CoreOptions): boolean {
-  return secondCore === "android" ? secondOnAndroid(family) : secondCore !== false;
+  return typeof secondCore === "string" ? secondIn(family, secondCore) : secondCore !== false;
 }
 
 /** The built-in sounds' folder (`CoreOptions.sounds`): the one named, else `sounds/` beside the page (none without a

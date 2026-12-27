@@ -4,6 +4,8 @@
 
 import { afterEach, expect, it, vi } from "vitest";
 
+import type { CoreOptions } from "../src/index.ts";
+
 /** The workers the page started. */
 const started: Fake[] = [];
 
@@ -39,18 +41,20 @@ async function page(family: string): Promise<(message: string) => { second: bool
   };
 }
 
-it("is there for every family or for none, and on Android for those that have one there", async () => {
+it("is there for every family or for none, and in the places a family names for that family alone", async () => {
   vi.stubGlobal("Worker", Fake);
   vi.resetModules();
   const { createCore } = await import("../src/index.ts");
-  const second = (family: string, secondCore?: boolean | "android") => {
+  const second = (family: string, secondCore?: CoreOptions["secondCore"]) => {
     createCore({ family, sounds: false, ...(secondCore === undefined ? {} : { secondCore }) });
     return started.at(-1)?.name.split(" ").includes("nosecond") === false;
   };
-  const both = (secondCore?: boolean | "android") => [second("tiku", secondCore), second("wd2", secondCore)];
+  const both = (secondCore?: CoreOptions["secondCore"]) => [second("tiku", secondCore), second("wd2", secondCore)];
   expect(both()).toEqual([true, true]);
   expect(both(true)).toEqual([true, true]);
   expect(both("android")).toEqual([true, false]);
+  expect(both("safari")).toEqual([true, false]);
+  expect(both("ios")).toEqual([false, false]);
   expect(both(false)).toEqual([false, false]);
 });
 

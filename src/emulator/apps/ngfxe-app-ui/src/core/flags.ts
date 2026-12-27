@@ -8,7 +8,7 @@
 // flag changes what an emulated phone does: those that reach the core do so as host switches (`hostSwitches`, the
 // Rust's `flags::switches`), which the session documents as not state.
 
-import { FLAG_PREFIX, FLAGS, FLAGS_STORED, type EnvFile, type Flag, type FlagKey } from "@ngfxe/core";
+import { FLAG_PREFIX, FLAGS, FLAGS_STORED, type EnvFile, type Flag, type FlagKey, type SecondPlace } from "@ngfxe/core";
 import { getJson, pageStorage } from "@ngfxe/ui-kit/storage";
 
 /** The flags' registry (`@ngfxe/core`'s, generated from the Rust), for listing every flag (Diagnostics). */
@@ -125,13 +125,20 @@ export function asked(flags: Flags, key: FlagKey): boolean {
 }
 
 /** Whether a processor of the phone may run on a second worker (`CoreOptions.secondCore`): as the flag was set; where
- *  nobody set it, in Chromium alone. In no other engine (Safari and every browser on an iPhone, Firefox) has the phone
- *  been run that way, to show the same state and more speed. There it runs in the core's worker, as before;
- *  `?secondcore=on` tries it. On Android the phone's family says (`@ngfxe/core`'s `Family.secondOnAndroid`). */
-export function secondCoreOn(flags: Flags, chromium: boolean, android: boolean): boolean | "android" {
+ *  nobody set it, as the browser is. In a computer's Chromium, yes. In Chromium on Android, in Safari and in every
+ *  browser on an iPhone or iPad (`apple`), the phone's family says (`@ngfxe/core`'s `Family.secondIn`, with what has
+ *  been run where). In any other, Firefox among them, no phone has been run that way: it runs in the core's worker, and
+ *  `?secondcore=on` tries it. */
+export function secondCoreOn(
+  flags: Flags,
+  chromium: boolean,
+  android: boolean,
+  apple: Exclude<SecondPlace, "android"> | null,
+): boolean | SecondPlace {
   const { value, source } = flags["core.second"];
   if (source !== "default" || value !== true) return value === true;
-  return chromium && android ? "android" : chromium;
+  if (chromium) return android ? "android" : true;
+  return apple ?? false;
 }
 
 /** The text or word of the flag `key` (empty for another type). */

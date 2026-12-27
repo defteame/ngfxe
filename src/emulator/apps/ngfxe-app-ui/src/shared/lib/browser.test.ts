@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from "vitest";
 
-import { androidBrowser, chromiumBrowser } from "./browser";
+import { androidBrowser, appleBrowser, chromiumBrowser } from "./browser";
 
 describe("the browser's engine", () => {
   it("is Chromium by its brands, else by its user agent; an iPhone's Chrome is WebKit", () => {
@@ -34,5 +34,26 @@ describe("the browser's system", () => {
     expect(android(linux, "Linux x86_64", "Linux")).toBe(false);
     expect(android(linux.replace("X11; Linux x86_64", "Windows NT 10.0; Win64; x64"), "Win32", "Windows")).toBe(false);
     expect(android(linux.replace("X11; Linux x86_64", "Macintosh; Intel Mac OS X 10_15_7"), "MacIntel")).toBe(false);
+  });
+
+  it("is a Mac's Safari or an iPhone's or iPad's browser by its user agent and touch points, or neither", () => {
+    const apple = (userAgent: string, maxTouchPoints: number) => appleBrowser({ userAgent, maxTouchPoints });
+    const webkit = "AppleWebKit/605.1.15 (KHTML, like Gecko)";
+    const mac = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${webkit}`;
+    const iphone = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) ${webkit}`;
+    expect(apple(`${mac} Version/18.6 Safari/605.1.15`, 0)).toBe("safari");
+    // an app's web view
+    expect(apple(mac, 0)).toBe("safari");
+    // an iPad, or an iPhone that asks for a computer's pages
+    expect(apple(`${mac} Version/18.6 Safari/605.1.15`, 5)).toBe("ios");
+    for (const name of ["Version/18.6", "CriOS/140.0.0.0", "FxiOS/140.0", "EdgiOS/140.0.0.0"]) {
+      expect(apple(`${iphone} ${name} Mobile/15E148 Safari/604.1`, 5)).toBe("ios");
+    }
+    expect(apple(iphone.replaceAll("iPhone", "iPad"), 5)).toBe("ios");
+    const chrome = "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+    expect(apple(`Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${chrome}`, 0)).toBe(null);
+    expect(apple(`Mozilla/5.0 (Linux; Android 10; K) ${chrome}`, 5)).toBe(null);
+    expect(apple("Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:140.0) Gecko/20100101 Firefox/140.0", 0)).toBe(null);
+    expect(apple(`Mozilla/5.0 (X11; Linux x86_64) ${webkit} Version/18.0 Safari/605.1.15`, 0)).toBe(null);
   });
 });

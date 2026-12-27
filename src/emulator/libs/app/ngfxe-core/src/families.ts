@@ -12,6 +12,7 @@ import marks from "./generated/family-marks.json" with { type: "json" };
 import tiku from "./generated/firmware-tiku.json" with { type: "json" };
 import wd2 from "./generated/firmware-wd2.json" with { type: "json" };
 import lays from "./generated/lays.json" with { type: "json" };
+import type { SecondPlace } from "./api.ts";
 import type { Support } from "./generated/protocol.ts";
 import type { Lay } from "./images/rules.ts";
 import { workerName, type WorkerConfig } from "./worker/config.ts";
@@ -25,16 +26,18 @@ export interface Family {
   /** Whether its phones have a second flash memory, a NAND kept beside the image (the 6230's, with the Gallery); a
    *  phone of the others has its whole flash in the image (the 7610's die: its two NOR dies end to end). */
   readonly nand: boolean;
-  /** Whether its phones have a second worker for one of their processors on Android too, where the page leaves that to
-   *  the family (`CoreOptions.secondCore`). Not a 7610 or 6600: theirs takes about 220 MB of the handset's memory, and
-   *  no such phone has been run that way there yet. */
-  readonly secondOnAndroid: boolean;
+  /** Where else than in a computer's Chromium its phones have a second worker for one of their processors, of the
+   *  places the page leaves to the family (`CoreOptions.secondCore`). A place is named once a phone of the family has
+   *  been run that way there. The 6230 has been in Safari's WebKit on a Mac: the same state at the end, and a call in
+   *  real time that one worker does not hold. Nowhere yet for a 7610 or 6600: theirs takes about 220 MB of memory. On an
+   *  iPhone or iPad (`"ios"`) no phone has been run that way yet. */
+  readonly secondIn: readonly SecondPlace[];
 }
 
 /** The families, in the catalogue's order. */
 export const FAMILIES: readonly Family[] = [
-  { name: "tiku", table: tiku as Support, nand: true, secondOnAndroid: true },
-  { name: "wd2", table: wd2 as Support, nand: false, secondOnAndroid: false },
+  { name: "tiku", table: tiku as Support, nand: true, secondIn: ["android", "safari"] },
+  { name: "wd2", table: wd2 as Support, nand: false, secondIn: [] },
 ];
 
 /** The family of the model `product` (a type designator), null for one of today's. */
@@ -79,9 +82,9 @@ export function laysOf(offered: readonly string[]): readonly Lay[] {
     .map(({ procedure, factory, machine_behaviour }) => ({ procedure, factory, machine_behaviour }));
 }
 
-/** Whether `family`'s phones have a second worker on Android (`Family.secondOnAndroid`). */
-export function secondOnAndroid(family: string | undefined): boolean {
-  return FAMILIES.some((f) => f.name === family && f.secondOnAndroid);
+/** Whether `family`'s phones have a second worker in `place` (`Family.secondIn`). */
+export function secondIn(family: string | undefined, place: SecondPlace): boolean {
+  return FAMILIES.some((f) => f.name === family && f.secondIn.includes(place));
 }
 
 /** Whether `name` is one of the families. */

@@ -257,6 +257,11 @@ export interface KeyboardOptions {
   persistOnHide?: boolean;
 }
 
+/** A kind of browser where a second worker for one of the phone's processors is left to the phone's family
+ *  (`CoreOptions.secondCore`): Chromium on Android; Safari's WebKit on a Mac; any browser on an iPhone or iPad, all of
+ *  them WebKit. */
+export type SecondPlace = "android" | "safari" | "ios";
+
 /** How to make a core. */
 export interface CoreOptions {
   /** Where the phones are kept: `auto` (OPFS, else IndexedDB, else memory; the default), `opfs`, `idb`, `memory`. */
@@ -301,8 +306,8 @@ export interface CoreOptions {
   xlatRing?: boolean;
   /** `false` keeps every processor of the phone in the core's worker, where the 6230's audio DSP and the 7610's and
    *  6600's DSP else run on a second one on an isolated page and a computer with four processor cores (the app's
-   *  `?secondcore=off`, for diagnosis); `"android"`, so for the families that have none there (`Family`). */
-  secondCore?: boolean | "android";
+   *  `?secondcore=off`, for diagnosis); a place, so for the families that have none there (`Family`). */
+  secondCore?: boolean | SecondPlace;
   /** The built-in sounds' folder (radio stations, a call's far end, the microphone's sample), the site's copy of
    *  `modules/ngfxe-assets/sounds/`: a URL relative to the page (default `sounds/`); `false`: none, every sound silent. */
   sounds?: string | false;

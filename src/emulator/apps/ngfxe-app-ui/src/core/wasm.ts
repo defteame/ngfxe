@@ -30,7 +30,7 @@ import { keymapInfo, shortcutsOf } from "./bindings";
 import { MOTOR } from "./buzz";
 import { imagesOf, inDesktop, internetOf, linksOf, loadEnv } from "./env";
 import { flagOn, flagText, hostSwitches, readStored, resolveFlags, secondCoreOn, type Flags } from "./flags";
-import { androidBrowser, chromiumBrowser } from "../shared/lib/browser";
+import { androidBrowser, appleBrowser, chromiumBrowser } from "../shared/lib/browser";
 import { diag, diagNow } from "../shared/lib/diag";
 import { asError, errorText } from "../shared/lib/text";
 import { browserUse, clearBrowser } from "./browserStorage";
@@ -847,7 +847,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
  *    start's blocks at their first meeting only, `?xlatmakers=N` starts N makers (measurements).
  *  - `?xlatring=off`: the maker answers by messages on a cross-origin isolated page (the ring's A/B).
  *  - `?secondcore=on|off`: a processor of the phone on a second worker (the 6230's audio DSP), or every one in the
- *    core's (a diagnosis and A/B); left out, on in Chromium and off in another engine.
+ *    core's (a diagnosis and A/B); left out, as the browser and the phone's family are (`secondCoreOn`).
  *  - `?mcuxlat=on|off`: the node's speed switch `mcu-xlat`, the MCU's translator (LLE module; a measurement and a
  *    diagnosis; left out, the node as built).
  *  - `?trace-ports=on`: the firmware trace transport's message-port traffic (ports 0xED and 0xEE) kept in the phone's
@@ -887,7 +887,7 @@ export async function createWasmCore(
   if (mk === "rounds" || mk === "warm0") options.xlatMaker = mk;
   if (flags["dsp.xlat_makers"].source !== "default") options.xlatMakers = Number(flags["dsp.xlat_makers"].value);
   if (!flagOn(flags, "dsp.xlat_ring")) options.xlatRing = false;
-  options.secondCore = secondCoreOn(flags, chromiumBrowser(), androidBrowser());
+  options.secondCore = secondCoreOn(flags, chromiumBrowser(), androidBrowser(), appleBrowser());
   const store = flagText(flags, "debug.store");
   if (
     flags["debug.store"].source !== "default" &&
