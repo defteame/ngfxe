@@ -51,6 +51,11 @@ const ROOT: &str = "ngfxe";
 /// IndexedDB's database and object store.
 const IDB_NAME: &str = "ngfxe";
 const IDB_STORE: &str = "files";
+/// The first part of the key of a folder's mark ([`Store::claim`]): beside the files' keys, which are strings, so no
+/// listing, copy or count of a folder's files has it, in no version of the core.
+const IDB_MARK: &str = "mark";
+/// Why a write is refused into a folder another context marked as its own.
+const MARKED: &str = "the folder is another tab's now";
 
 /// The names of a refusal to open a file (OPFS) that another context has open: the specification's, which Chrome gives,
 /// and WebKit's (its `FileSystemStorageHandle::createSyncAccessHandle`), so Safari's. The second has other causes too:
@@ -683,8 +688,75 @@ async fn answer_within(promise: &Promise, ms: i32) -> Option<Result<JsValue, JsV
 #[derive(Clone)]
 pub struct Idb {
     db: IdbDatabase,
+    on: Rc<Connection>,
+}
+
+/// What every copy of an [`Idb`] shares.
+struct Connection {
     heard: Heard,
-    turns: Rc<RefCell<Turns<Waiting>>>,
+    turns: RefCell<Turns<Waiting>>,
+    /// The folders this context marked as its own.
+    claims: RefCell<Vec<Rc<Mark>>>,
+    /// What it marks them with: its own, so that what it still writes of an earlier claim is not another's.
+    context: String,
+}
+
+/// A folder's mark: which context writes into it.
+struct Mark {
+    folder: String,
+    /// A file outside the folder that is written for what runs in it.
+    beside: String,
+    /// Another was found there, or none: the folder was given to another context, or removed.
+    lost: Cell<bool>,
+    /// Told so, once, while the folder is claimed.
+    told: Cell<Option<Box<dyn FnOnce()>>>,
+}
+
+impl Mark {
+    /// Its key.
+    fn key(folder: &str) -> JsValue {
+        Array::of2(&JsValue::from_str(IDB_MARK), &JsValue::from_str(folder)).into()
+    }
+
+    /// Whether a write of `path` is the folder's.
+    fn covers(&self, path: &str) -> bool {
+        path == self.beside || under(path, &self.folder)
+    }
+
+    /// Has the transaction of `files`, a writing one whose first request this makes, look at the mark: where it is no
+    /// longer that of the context `on`, all that the transaction writes is undone.
+    fn look(self: &Rc<Self>, on: &Rc<Connection>, files: &IdbObjectStore) -> Result<(), String> {
+        let asked = files.get(&Mark::key(&self.folder)).map_err(|e| js_err(&e))?;
+        let (mark, on, t, answer) = (Rc::clone(self), Rc::clone(on), files.transaction(), asked.clone());
+        let looked = wasm_bindgen::closure::Closure::once_into_js(move || {
+            let there = answer.result().ok().and_then(|v| v.as_string());
+            if there.as_ref() != Some(&on.context) {
+                mark.lost.set(true);
+                let _ = t.abort();
+            }
+        });
+        asked.set_onsuccess(Some(looked.unchecked_ref()));
+        Ok(())
+    }
+}
+
+/// A folder marked as this context's own ([`Store::claim`]), until this is dropped.
+pub struct Claim {
+    on: Rc<Connection>,
+    mark: Rc<Mark>,
+}
+
+impl Drop for Claim {
+    fn drop(&mut self) {
+        self.mark.told.take();
+        self.on.claims.borrow_mut().retain(|m| !Rc::ptr_eq(m, &self.mark));
+    }
+}
+
+/// Whether `path` is `folder` or in it.
+fn under(path: &str, folder: &str) -> bool {
+    path.strip_prefix(folder)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 /// What waits for its turn: its place among the unanswered, and what begins it.
@@ -692,7 +764,7 @@ type Waiting = (Asked, Box<dyn FnOnce(Turn)>);
 
 /// A turn at the database ([`Idb`]): the next one's begins as it is dropped.
 struct Turn {
-    turns: Rc<RefCell<Turns<Waiting>>>,
+    on: Rc<Connection>,
     /// Unanswered from the asking for the turn to its end, so a transaction that never ends is heard of
     /// ([`Silence`]) by what waits behind it.
     _asked: Asked,
@@ -700,17 +772,17 @@ struct Turn {
 
 impl Drop for Turn {
     fn drop(&mut self) {
-        let next = self.turns.borrow_mut().over();
+        let next = self.on.turns.borrow_mut().over();
         if let Some(next) = next {
-            Turn::begin(&self.turns, next);
+            Turn::begin(&self.on, next);
         }
     }
 }
 
 impl Turn {
-    fn begin(turns: &Rc<RefCell<Turns<Waiting>>>, (asked, begin): Waiting) {
+    fn begin(on: &Rc<Connection>, (asked, begin): Waiting) {
         begin(Turn {
-            turns: Rc::clone(turns),
+            on: Rc::clone(on),
             _asked: asked,
         });
     }
@@ -720,11 +792,12 @@ impl Idb {
     /// Has `begin` called with its turn: now where no transaction is under way, else once those asked before have ended.
     fn ask(&self, begin: impl FnOnce(Turn) + 'static) {
         let now = self
+            .on
             .turns
             .borrow_mut()
-            .ask((self.heard.asked(), Box::new(begin) as Box<dyn FnOnce(Turn)>));
+            .ask((self.on.heard.asked(), Box::new(begin) as Box<dyn FnOnce(Turn)>));
         if let Some(now) = now {
-            Turn::begin(&self.turns, now);
+            Turn::begin(&self.on, now);
         }
     }
 
@@ -747,28 +820,47 @@ impl Idb {
         got.take().ok_or_else(|| "no turn at the database".to_owned())
     }
 
+    /// The mark a write of one of `paths` is held to: that of the folder they are in, where this context marked it.
+    fn mark_of(&self, paths: &[&str]) -> Option<Rc<Mark>> {
+        let claims = self.on.claims.borrow();
+        claims.iter().rev().find(|m| paths.iter().any(|p| m.covers(p))).cloned()
+    }
+
     /// The files in a transaction of their own, which has `turn` until the browser has ended it; `ended` is told then,
-    /// with why where it was aborted (as one that fails is).
+    /// with why where it was aborted (as one that fails is). One that writes is held to the mark it was asked with, if
+    /// any: in the same transaction, so no other context's mark can come between the look and the write.
     fn begin(
         &self,
-        write: bool,
+        what: Access,
         turn: Turn,
         ended: impl FnOnce(Result<(), String>) + 'static,
     ) -> Result<IdbObjectStore, String> {
-        let mode = if write {
-            IdbTransactionMode::Readwrite
-        } else {
-            IdbTransactionMode::Readonly
+        let (mode, mark) = match what {
+            Access::Read => (IdbTransactionMode::Readonly, None),
+            Access::Write(mark) => (IdbTransactionMode::Readwrite, mark),
         };
+        if mark.as_ref().is_some_and(|m| m.lost.get()) {
+            return Err(MARKED.to_owned());
+        }
         let t = self
             .db
             .transaction_with_str_and_mode(IDB_STORE, mode)
             .map_err(|e| js_err(&e))?;
         let files = t.object_store(IDB_STORE).map_err(|e| js_err(&e))?;
+        if let Some(m) = &mark {
+            m.look(&self.on, &files)?;
+        }
         // one of the two comes, once: a listener of its own for each would leave the other one's behind every time
         let over = wasm_bindgen::closure::Closure::once_into_js(move |e: JsValue| {
             let of = |v: &JsValue, name: &str| Reflect::get(v, &JsValue::from_str(name)).unwrap_or_default();
-            ended(if of(&e, "type") == "abort" {
+            let lost = mark.filter(|m| m.lost.get());
+            // the phone stops before anything it asked for is answered
+            if let Some(told) = lost.as_ref().and_then(|m| m.told.take()) {
+                told();
+            }
+            ended(if lost.is_some() {
+                Err(MARKED.to_owned())
+            } else if of(&e, "type") == "abort" {
                 Err(abort_words(&of(&e, "target")))
             } else {
                 Ok(())
@@ -780,22 +872,31 @@ impl Idb {
         Ok(files)
     }
 
-    /// The files in a transaction of their own, begun once those asked before have ended.
-    async fn files(&self, write: bool) -> Result<IdbObjectStore, String> {
+    /// The files to be read, in a transaction of their own, begun once those asked before have ended.
+    async fn files(&self) -> Result<IdbObjectStore, String> {
         let turn = self.turn().await?;
-        self.begin(write, turn, |_| ())
+        self.begin(Access::Read, turn, |_| ())
     }
 
-    /// Puts `files` in `turn`, all of them or none; `told` hears what became of them, unless this is refused at once.
+    /// [`Idb::files`], to write `paths` or what is in them.
+    async fn files_of(&self, paths: &[&str]) -> Result<IdbObjectStore, String> {
+        let mark = self.mark_of(paths);
+        let turn = self.turn().await?;
+        self.begin(Access::Write(mark), turn, |_| ())
+    }
+
+    /// Puts `files` in `turn`, all of them or none, held to `mark`; `told` hears what became of them, unless this is
+    /// refused at once.
     fn put<F: FnOnce(Result<(), String>) + 'static>(
         &self,
         turn: Turn,
+        mark: Option<Rc<Mark>>,
         files: &[(String, Uint8Array)],
         told: F,
     ) -> Result<(), String> {
         let hears: Rc<Cell<Option<F>>> = Rc::default();
         let hearer = Rc::clone(&hears);
-        let st = self.begin(true, turn, move |r| {
+        let st = self.begin(Access::Write(mark), turn, move |r| {
             if let Some(told) = hearer.take() {
                 told(r);
             }
@@ -809,6 +910,13 @@ impl Idb {
         hears.set(Some(told));
         Ok(())
     }
+}
+
+/// What a transaction is for ([`Idb::begin`]).
+enum Access {
+    Read,
+    /// To write, held to a folder's mark.
+    Write(Option<Rc<Mark>>),
 }
 
 /// Why the browser aborted the transaction `t`: the error's words, else its name (a quota's `QuotaExceededError` may come with none).
@@ -1057,10 +1165,19 @@ impl Store {
             .dyn_into()
             .map_err(|_| "not a database".to_owned())?;
         drop(opens);
+        let context = format!(
+            "{:x}-{:x}",
+            js_sys::Date::now() as u64,
+            (js_sys::Math::random() * 1e15) as u64
+        );
         Ok(Store::Idb(Idb {
             db,
-            heard,
-            turns: Rc::default(),
+            on: Rc::new(Connection {
+                heard,
+                turns: RefCell::default(),
+                claims: RefCell::default(),
+                context,
+            }),
         }))
     }
 
@@ -1125,7 +1242,7 @@ impl Store {
                 }
             }
             Store::Idb(db) => {
-                let st = db.files(false).await?;
+                let st = db.files().await?;
                 let v = idb_wait(&st.get(&JsValue::from_str(path)).map_err(|e| js_err(&e))?).await?;
                 Ok(v.dyn_ref::<Uint8Array>().map(Uint8Array::to_vec))
             }
@@ -1196,7 +1313,7 @@ impl Store {
         let Some(((path, bytes), rest)) = files.split_first() else {
             return Ok(());
         };
-        let f = IdbFile::new(db, path, bytes.to_vec());
+        let f = IdbFile::new(db, path, db.mark_of(&[path]), bytes.to_vec());
         let mut told = None;
         let answered = Promise::new(&mut |ok, fail| told = Some((ok, fail)));
         f.put_later(rest, move |r| {
@@ -1208,6 +1325,53 @@ impl Store {
             }
         });
         JsFuture::from(answered).await.map(|_| ()).map_err(|e| js_err(&e))
+    }
+
+    /// Marks `folder` as this context's own, for as long as what it gives is kept, in place of whichever context's mark
+    /// was there: every write into it from then on that was asked for here (and of the file `beside`) is refused once
+    /// another context has marked it, whatever that context has read by then, and `lost` is told, once. Where files are
+    /// held open (OPFS), and where no other context reaches (memory), there is no mark: the browser keeps two from one
+    /// file.
+    ///
+    /// Two tabs know from each other by a lock who runs a phone; the one it is taken from hears of it only once its
+    /// step is over, and a page the system puts to sleep stands still in the middle of one for as long as it likes.
+    ///
+    /// # Errors
+    /// The storage's: there is no mark then, and no write is held to one.
+    pub async fn claim(
+        &self,
+        folder: &str,
+        beside: &str,
+        lost: impl FnOnce() + 'static,
+    ) -> Result<Option<Claim>, String> {
+        let Store::Idb(db) = self else {
+            return Ok(None);
+        };
+        let turn = db.turn().await?;
+        let mut told = None;
+        let answered = Promise::new(&mut |ok, fail| told = Some((ok, fail)));
+        let st = db.begin(Access::Write(None), turn, move |r| {
+            if let Some((ok, fail)) = told {
+                let _ = match r {
+                    Ok(()) => ok.call0(&JsValue::NULL),
+                    Err(why) => fail.call1(&JsValue::NULL, &JsValue::from_str(&why)),
+                };
+            }
+        })?;
+        st.put_with_key(&JsValue::from_str(&db.on.context), &Mark::key(folder))
+            .map_err(|e| js_err(&e))?;
+        JsFuture::from(answered).await.map_err(|e| js_err(&e))?;
+        let mark = Rc::new(Mark {
+            folder: folder.to_owned(),
+            beside: beside.to_owned(),
+            lost: Cell::new(false),
+            told: Cell::new(Some(Box::new(lost))),
+        });
+        db.on.claims.borrow_mut().push(Rc::clone(&mark));
+        Ok(Some(Claim {
+            on: Rc::clone(&db.on),
+            mark,
+        }))
     }
 
     /// Begins a whole file at `path`: written into [`Whole::file`], made the file at `path` all at once by
@@ -1234,7 +1398,7 @@ impl Store {
         let file = match self {
             // written whole, so what it held is not read: the read would wait for every write before it, and a phone taken
             // over by another tab meanwhile would still be written to
-            Store::Idb(db) => SyncFile::Idb(Rc::new(IdbFile::new(db, path, Vec::new()))),
+            Store::Idb(db) => SyncFile::Idb(Rc::new(IdbFile::new(db, path, db.mark_of(&[path]), Vec::new()))),
             _ => self.open(path).await?,
         };
         if let Err(e) = file.truncate(0) {
@@ -1300,8 +1464,9 @@ impl Store {
         match self {
             Store::Opfs(o) => o.handle(path, true).await?.ok_or_else(|| format!("{path}: not made")),
             Store::Idb(db) => {
-                let data = self.read(path).await?.unwrap_or_default();
-                Ok(SyncFile::Idb(Rc::new(IdbFile::new(db, path, data))))
+                let mark = db.mark_of(&[path]);
+                let data = Box::pin(self.read(path)).await?.unwrap_or_default();
+                Ok(SyncFile::Idb(Rc::new(IdbFile::new(db, path, mark, data))))
             }
             Store::Memory(m) => {
                 if parts(path).is_empty() {
@@ -1409,8 +1574,9 @@ impl Store {
         match self {
             Store::Opfs(o) => o.handle(path, false).await.ok().flatten(),
             Store::Idb(db) => {
-                let data = self.read(path).await.ok()??;
-                Some(SyncFile::Idb(Rc::new(IdbFile::new(db, path, data))))
+                let mark = db.mark_of(&[path]);
+                let data = Box::pin(self.read(path)).await.ok()??;
+                Some(SyncFile::Idb(Rc::new(IdbFile::new(db, path, mark, data))))
             }
             Store::Memory(m) => m.get(path).map(|_| SyncFile::Memory {
                 store: m.clone(),
@@ -1460,7 +1626,7 @@ impl Store {
                 } else {
                     format!("{dir}/")
                 };
-                let st = db.files(false).await?;
+                let st = db.files().await?;
                 let keys = idb_wait(&st.get_all_keys().map_err(|e| js_err(&e))?).await?;
                 let mut out: Vec<(String, bool)> = Vec::new();
                 for k in Array::from(&keys).iter() {
@@ -1560,11 +1726,17 @@ impl Store {
             }
             Store::Idb(db) => {
                 let prefix = format!("{path}/");
-                let st = db.files(true).await?;
+                let st = db.files_of(&[path]).await?;
                 let keys = idb_wait(&st.get_all_keys().map_err(|e| js_err(&e))?).await?;
                 for k in Array::from(&keys).iter() {
-                    if let Some(s) = k.as_string()
-                        && (s == path || s.starts_with(&prefix))
+                    // a folder's mark goes with it
+                    let marks = || {
+                        let k = k.dyn_ref::<Array>()?;
+                        (k.get(0) == IDB_MARK).then(|| k.get(1).as_string())?
+                    };
+                    if k.as_string()
+                        .or_else(marks)
+                        .is_some_and(|s| s == path || s.starts_with(&prefix))
                     {
                         let _ = st.delete(&k);
                     }
@@ -1591,7 +1763,7 @@ impl Store {
                 Box::pin(o.move_into(from, to)).await
             }
             Store::Idb(db) => {
-                let st = db.files(true).await?;
+                let st = db.files_of(&[from, to]).await?;
                 let key = JsValue::from_str(from);
                 let v = idb_wait(&st.get(&key).map_err(|e| js_err(&e))?).await?;
                 if v.is_undefined() || v.is_null() {
@@ -1738,16 +1910,20 @@ pub struct IdbFile {
     answers: Rc<RefCell<VecDeque<Result<(), String>>>>,
     /// Its puts that wait for their turn are not begun any more ([`SyncFile::keep_off`]).
     off: Rc<Cell<bool>>,
+    /// The mark its folder had here as it was opened, before it was read: what is written through it is held to that
+    /// one.
+    mark: Option<Rc<Mark>>,
 }
 
 impl IdbFile {
-    fn new(db: &Idb, path: &str, data: Vec<u8>) -> IdbFile {
+    fn new(db: &Idb, path: &str, mark: Option<Rc<Mark>>, data: Vec<u8>) -> IdbFile {
         IdbFile {
             db: db.clone(),
             path: path.to_owned(),
             data: RefCell::new(data),
             answers: Rc::default(),
             off: Rc::default(),
+            mark,
         }
     }
 
@@ -1760,7 +1936,7 @@ impl IdbFile {
     fn put_later(&self, also: &[(&str, &[u8])], told: impl FnOnce(Result<(), String>) + 'static) {
         let mut files = vec![self.record()];
         files.extend(also.iter().map(|(p, b)| ((*p).to_owned(), Uint8Array::from(*b))));
-        let (db, off) = (self.db.clone(), Rc::clone(&self.off));
+        let (db, off, mark) = (self.db.clone(), Rc::clone(&self.off), self.mark.clone());
         self.db.ask(move |turn| {
             if off.get() {
                 return;
@@ -1772,7 +1948,7 @@ impl IdbFile {
                     told(r);
                 }
             };
-            if let Err(why) = db.put(turn, &files, tell)
+            if let Err(why) = db.put(turn, mark, &files, tell)
                 && let Some(told) = told.take()
             {
                 told(Err(why));
@@ -1897,7 +2073,7 @@ impl SyncFile {
             return self.flush();
         };
         let turn = f.db.turn().await?;
-        f.db.put(turn, &[f.record()], |_| ())
+        f.db.put(turn, f.mark.clone(), &[f.record()], |_| ())
     }
 
     /// The file is another tab's from now on: what this one gave IndexedDB and has had no turn yet is not written.

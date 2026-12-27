@@ -16,7 +16,12 @@ pub(crate) fn browser(raw: &str) -> &'static str {
         "this browser's storage is full"
     } else if says(&["not found", "not be found", "can be found", "is not open", "is gone"]) {
         crate::driver::GONE
-    } else if says(&["access handle", "locked", "modifications are not allowed"]) {
+    } else if says(&[
+        "access handle",
+        "locked",
+        "modifications are not allowed",
+        "another tab",
+    ]) {
         "another tab holds its files"
     } else {
         "this browser's storage refused it"
@@ -137,6 +142,7 @@ mod tests {
                 "phones/a/die.j0: another tab has it open (The object is in an invalid state.)",
                 "another tab holds its files",
             ),
+            ("the folder is another tab's now", "another tab holds its files"),
             ("UnknownError", "this browser's storage refused it"),
             ("", "this browser's storage refused it"),
         ] {

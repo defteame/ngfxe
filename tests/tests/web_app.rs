@@ -1691,6 +1691,31 @@ fn a_phone_runs_on_and_stops_after_the_browser_deleted_its_files() {
     }
 }
 
+/// Page A runs a 6230 (`rh12-v0550`), in OPFS and IndexedDB, and stands still in the middle of its step, right before
+/// it writes the phone's state, as a page the system puts to sleep; page B takes the phone over. What A does once it
+/// goes on changes nothing of what B keeps: both memory files, the memory card (in IndexedDB A's write has it whole,
+/// and B took it out meanwhile), the SIM card and the clock. In OPFS B waits for the files A has open.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_page_that_slept_before_a_write_does_not_write_into_a_phone_taken_over_meanwhile() {
+    let test = "web_app::a_page_that_slept_before_a_write_does_not_write_into_a_phone_taken_over_meanwhile";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh12-v0550") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else {
+        return;
+    };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for query in ["?flag.models.early=on", "?flag.models.early=on&store=idb"] {
+        on_this_die(test, &dist, &die, &node, query, &[], &["owner-late-write"]);
+    }
+}
+
 /// Page A runs a 6230 (`rh12-v0550`) with a memory card, in OPFS and IndexedDB: page B's *Memory card…* neither takes the
 /// card out nor puts another in, and says why; the card's files stay as they were, byte for byte; B's *Phone content* says
 /// that the phone runs in another tab. Once A's phone has stopped, B takes out the card as A left it.

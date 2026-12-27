@@ -974,6 +974,8 @@ pub(in crate::web) async fn power_on(
                     }
                     // a phone with no medium the session can read keeps none
                     Ok(None) => {}
+                    // refused because another tab took the phone over: given up below
+                    Err(_) if stolen(w) => {}
                     // said once, and marked while it lasts; tried again now and then (`keep_later`)
                     Err(e) => {
                         let why = plain("the kept state", &e);

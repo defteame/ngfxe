@@ -22,6 +22,13 @@
 //!   it from its first look at the folder until the phone runs ([`acquire`]). So a write already on its way when another
 //!   tab takes the phone over ends before that tab's start reads the folder, and none begins after. Within a tab the
 //!   lock is shared: its own writes keep their own order.
+//! - The tab a phone is taken from hears of it only once its step is over, and the system can put a page to sleep in
+//!   the middle of one. What the phone writes in that step, and what a woken tab goes on with, is held to the folder's
+//!   mark where no open file keeps the two apart (IndexedDB:
+//!   [`Store::claim`](ngfxe_app_shell::web::store::Store::claim)): a start marks the folder as its tab's before it
+//!   reads anything there ([`acquire`]), and no write of another tab goes in after that. The tab refused learns by it
+//!   that the phone was taken over, if it has not heard yet. A tab with a version of the app from before the mark
+//!   neither leaves one nor looks for it.
 //!
 //! An engine without Web Locks runs the phone unowned.
 
@@ -30,7 +37,8 @@ use std::rc::{Rc, Weak};
 
 use js_sys::{Function, Object, Promise, Reflect};
 use ngfxe_app_model::command::Notice;
-use ngfxe_app_model::store::layout::PhoneDir;
+use ngfxe_app_model::store::layout::{self, PhoneDir};
+use ngfxe_app_shell::web::store::Claim;
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::JsFuture;
 
@@ -71,6 +79,8 @@ pub(super) struct Owned {
     request: Option<Promise>,
     /// Taken over by another tab ([`Owned::stolen`]).
     stolen: Rc<Cell<bool>>,
+    /// The phone's folder marked as this tab's ([`acquire`]).
+    mark: Option<Claim>,
 }
 
 impl Owned {
@@ -81,6 +91,7 @@ impl Owned {
             release: RefCell::new(None),
             request: None,
             stolen: Rc::default(),
+            mark: None,
         }
     }
 
@@ -231,6 +242,7 @@ async fn try_once(
         release: RefCell::new(held.borrow_mut().take()),
         request: Some(req),
         stolen: Rc::clone(flag),
+        mark: None,
     }))
 }
 
@@ -282,12 +294,15 @@ pub(super) async fn acquire(w: &Shared, dir: &PhoneDir) -> Result<Start, String>
     let flag: Rc<Cell<bool>> = Rc::default();
     let flag2 = Rc::clone(&flag);
     let dir2 = dir.clone();
+    // heard once, of the lock or by the folder's mark, whichever comes first
     let stolen: Rc<dyn Fn()> = Rc::new(move || {
-        flag2.set(true);
+        if flag2.replace(true) {
+            return;
+        }
         w2.borrow_mut().taken = Some((dir2.clone(), js_sys::Date::now()));
         super::library::taken_over(&w2);
     });
-    let Some(own) = within(&dir.lock(), (WAIT_MS, AGAIN_MS), &stolen, &flag).await? else {
+    let Some(mut own) = within(&dir.lock(), (WAIT_MS, AGAIN_MS), &stolen, &flag).await? else {
         return Ok(Start::Runs);
     };
     let mut files = hold(w, dir, SAY_MS).await;
@@ -298,6 +313,14 @@ pub(super) async fn acquire(w: &Shared, dir: &PhoneDir) -> Result<Start, String>
     let Some(files) = files else {
         return Ok(Start::Writes);
     };
+    // nothing of another tab's is written there after this; a storage too full for the mark starts the phone without
+    if let Some(store) = super::library::store_of(w) {
+        let beside = layout::config_file(layout::LAUNCHER_FILE);
+        match store.claim(&dir.path, &beside, move || stolen()).await {
+            Ok(mark) => own.mark = mark,
+            Err(e) => super::host::noted("the phone's mark", &e),
+        }
+    }
     // this tab's own again
     if !own.stolen() && taken(w, dir) {
         w.borrow_mut().taken = None;

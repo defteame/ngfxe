@@ -31,7 +31,20 @@ import {
   zipNames,
 } from "./drive.mjs";
 import { committedIn, zipEntry } from "./kept.mjs";
-import { heldList, holdList, loggedWrites, logWrites, startHeld, writesOnceTaken } from "./writes.mjs";
+import {
+  hearsLate,
+  heldList,
+  holdList,
+  loggedWrites,
+  logWrites,
+  startHeld,
+  startHolds,
+  stillAt,
+  writesOnceTaken,
+} from "./writes.mjs";
+
+/** How long a running phone goes between two writes of its state (the driver's `PERSIST_EVERY_US`), ms. */
+const WRITES_EVERY_MS = 10_000;
 
 /** Every notice the core gives the page, kept as it comes (a preloaded script: each `notice` event of the core's
  *  worker, shown as the page's notice or as a toast). */
@@ -299,9 +312,13 @@ export async function openApp(b, at, errors) {
   const log = (l) => {
     if (l.startsWith("exception") || l.startsWith("console.error")) errors.push(l);
   };
-  const p = await openPage(b.cdp, "about:blank", log, { windowErrors: true });
-  await p.send("Page.addScriptToEvaluateOnNewDocument", { source: TOASTS });
-  await p.send("Page.navigate", { url: at });
+  const p = b.cdp
+    ? await openPage(b.cdp, "about:blank", log, { windowErrors: true })
+    : await b.open(at, { preload: TOASTS, log });
+  if (b.cdp) {
+    await p.send("Page.addScriptToEvaluateOnNewDocument", { source: TOASTS });
+    await p.send("Page.navigate", { url: at });
+  }
   await until(
     async () => {
       const s = await state(p);
@@ -326,9 +343,41 @@ export const committed = (p, n = 1) =>
 
 /** Presses the phone instance `name`'s Start on Home as a person does: where it stands still and is what is at its
  *  centre (a page just opened moves its cards while its skins load), checked to have taken (`pressTaken`). */
-async function startCard(p, name) {
+export async function startCard(p, name) {
   await showPhone(p, name);
   await pressTaken(p, "button", `Start ${name}`, { what: `${name}'s Start`, taken: startTaken, refusal: true });
+}
+
+/** Whether the open *Memory card…* has a card in the phone: "" for none, null while it does not say. */
+const cardIn = (p) => p.eval(`document.querySelector("[data-card-in]")?.dataset.cardIn ?? null`);
+
+/** *Memory card…* of the phone `name`, opened anew (what was said before gone), and `sel` pressed there. */
+async function choose(p, name, sel) {
+  await phoneMenu(p, name, "Memory card…", { done: `!!document.querySelector("[data-memory-card]")` });
+  await clickSettled(p, sel, "");
+}
+
+/** The dialog `sel` closed by Escape, and gone. */
+async function away(p, sel = "[data-memory-card]") {
+  for (const down of [true, false]) await p.key({ key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, down);
+  await until(() => p.eval(`!document.querySelector(${JSON.stringify(sel)}) || null`), 10000, `${sel} closed`);
+}
+
+/** A card in the slot of the phone `name`: the one a phone new here comes with, or an empty one put in. */
+async function withCard(p, name) {
+  await phoneMenu(p, name, "Memory card…", { done: `!!document.querySelector("[data-memory-card]")` });
+  if ((await cardIn(p)) === "") await clickSettled(p, '[data-card-from="empty"]', "");
+  await until(async () => ((await cardIn(p)) ? true : null), 60000, "a card in the phone");
+  await away(p);
+}
+
+/** Page `p` in front of the browser's others. */
+const front = (p) => p.send("Page.bringToFront");
+
+/** Page `p`'s phone stopped, all of its files written. */
+async function stopped(p) {
+  await stop(p);
+  await until(async () => (await state(p))?.closing === false, 150000, "the stopped phone's files written");
 }
 
 /** Sets the origin's quota (`bytes`) or lifts it (`null`): the browser itself refuses what passes it. */
@@ -822,6 +871,147 @@ export function ownerScenes(h) {
     }
   }
 
+  /** `owner-late-write` (--die: a phone's that has a second memory file, `upp.nand`, and a slot for a memory card):
+   *  page A's worker stands still in the middle of its step, right before a write of its phone's state (`stillAt`), as
+   *  when the system puts a page to sleep. In IndexedDB that write has the whole memory card in it: the storage refused
+   *  the one before. Page B takes the phone over. In IndexedDB it runs there meanwhile, is stopped, its card taken out,
+   *  and runs again, paused, its state kept; in OPFS it waits for A's files. Then A goes on. What it does then changes
+   *  nothing of the state B's phone runs from: each memory file, the card, the SIM card and the clock stay as B keeps
+   *  them, A's phone stops, and A is told once. B's phone started from the last state A's kept, both memory files of
+   *  it: in IndexedDB the one before the stop, in OPFS the last one A wrote as it went on. There A slept longer than it
+   *  goes between two writes, and hears late that its phone was taken, so it writes twice at least. */
+  async function lateWrite() {
+    const { b, p: a, errors } = await h.page({ preload: TOASTS });
+    const [card, out] = ["media/upp.mmc", "media/upp.mmc.out"];
+    const names = ["media/upp.nor", "media/upp.nand", card, out, "media/upp.sim", "rtc.txt"];
+    try {
+      if (b.cdp) hearsLate(a, b.cdp, 1000);
+      const made = await h.importDie(a);
+      const name = made.name;
+      await withCard(a, name);
+      const runA = await powerOn(a, 1);
+      const folder = runA.phone.folder.replace(/^this browser's /, "");
+      const idb = String(runA.storage ?? "").includes("IndexedDB");
+      // without a debugger, as long as B needs meanwhile: in OPFS not the 30 s a start waits for another page's open
+      // files
+      const still = await stillAt(a, b.cdp, idb ? 120_000 : 25_000);
+      const pb = await openApp(b, h.at, errors);
+      const kept = async () => {
+        const all = {};
+        for (const x of names) all[x] = await fileAt(pb, `${folder}/${x}`, idb);
+        return all;
+      };
+      const locks = () => pb.eval(`navigator.locks.query().then((q) => q.held.map((l) => l.name))`);
+      // a stop while a file of A's is on its way too would have B wait for that one: the next write then
+      let stood = null;
+      for (let tries = 0; stood === null && tries < 6; tries++) {
+        if (idb) await still.refuse();
+        await still.arm();
+        stood = await until(() => still.at(), 90000, "page A still before a write of its phone's state");
+        if ((await locks()).includes(`ngfxe-change:${folder}`)) {
+          await still.go();
+          stood = null;
+        }
+      }
+      const atStop = await kept();
+      await front(pb);
+      await startCard(pb, name);
+      await until(async () => ((await state(pb))?.dialog === "held" ? true : null), 30000, "B asked");
+      const tookOver = Date.now();
+      await pressTaken(pb, "[data-held-ask] button", "Take it over here", {
+        what: "Take it over here",
+        taken: (s) => s?.dialog !== "held" || null,
+      });
+      const runsB = (ms) =>
+        until(
+          async () => {
+            const s = await state(pb);
+            return s?.phone.state === "running" ? s : null;
+          },
+          ms,
+          "B's phone running",
+        );
+      // B's phone running, paused at once: its state is kept then, and nothing of it is written until it goes on
+      const pausedB = async () => {
+        await told(pb, runsB(90000));
+        await altShift(pb, KEYS.p);
+        await until(
+          async () => {
+            const s = await state(pb);
+            return s?.phone.paused && (s.core.stats?.persists ?? 0) > 0 ? s : null;
+          },
+          30000,
+          "B's phone paused, its state kept",
+        );
+        await sleep(2000);
+      };
+      const meanwhile = await runsB(idb ? 90000 : 8000).then(
+        () => true,
+        () => false,
+      );
+      // what B's phone began with: the state before the stop, or what A wrote as it went on
+      const whole = () => ["nor", "nand"].map((file) => ({ file, at: 0, ...atStop[`media/upp.${file}`] }));
+      let [before, from] = [null, null];
+      if (meanwhile) {
+        await committed(pb);
+        from = await startHolds(pb, folder, idb, whole());
+        await stopped(pb);
+        await choose(pb, name, "[data-card-out]");
+        await until(async () => ((await cardIn(pb)) === "" ? true : null), 30000, "the card out of B's phone");
+        await away(pb);
+        await startCard(pb, name);
+        await pausedB();
+        before = await kept();
+      }
+      if (!idb) await sleep(Math.max(0, stood + WRITES_EVERY_MS + 1000 - Date.now()));
+      const wentOn = Date.now();
+      await still.go();
+      await until(async () => ((await state(a))?.phone.open === false ? true : null), 30000, "A's phone stopped");
+      if (!meanwhile) await pausedB();
+      const atB = before ?? (await kept());
+      await sleep(3000);
+      const now = await kept();
+      const { on, after } = await still.after();
+      const late = idb ? [] : await still.late(atStop["media/upp.nor"]?.size);
+      from ??= await startHolds(pb, folder, idb, late);
+      const said = await toasts(a);
+      const changed = folderChanges(atB, now);
+      const hadCard = atStop[card]?.sha256;
+      const checks = {
+        stood_still: stood !== null && on !== null && on >= wentOn,
+        b_waits_for_open_files: meanwhile === idb,
+        both_memories: atB["media/upp.nor"] !== null && atB["media/upp.nand"] !== null,
+        a_wrote_twice: idb || !b.cdp || after.length >= 2,
+        a_s_write_has_the_card: !idb || after.some((x) => x.what === `${folder}/${card}`),
+        b_from_a_s_last_state: from.other.length === 0 && from.nor + from.nand > 0,
+        card_as_b_has_it:
+          hadCard !== undefined && atB[idb ? out : card]?.sha256 === hadCard && atB[idb ? card : out] === null,
+        state_untouched: Object.keys(changed).length === 0,
+        a_told_once: count(said, "This phone was taken over in another tab") === 1,
+        b_paused_still: (await state(pb))?.phone.paused === true,
+        plain_words: plain(said),
+        no_errors: errors.length === 0,
+      };
+      return {
+        ok: Object.values(checks).every(Boolean),
+        checks,
+        storage: runA.storage,
+        ms: { stood: stood - tookOver, on: wentOn - tookOver },
+        a_wrote: after.map((x) => ({ ...x, t: x.t - tookOver })),
+        a_wrote_anew: late.filter((x) => x.again).length,
+        changed,
+        b_from: from,
+        at_stop: atStop,
+        at_b: atB,
+        said,
+        said_b: await toasts(pb),
+        errors,
+      };
+    } finally {
+      await b.close();
+    }
+  }
+
   /** `owner-card` (--die: a phone's that has a slot for a memory card): page A runs its phone with a card in it (the one a
    *  new phone comes with, or an empty one put in) and pauses it, so nothing of it is written meanwhile. Page B's
    *  *Memory card…* then takes the card out, and puts another in: each is refused, its dialog says why, and the card's
@@ -829,27 +1019,10 @@ export function ownerScenes(h) {
    *  on, keeps its state and stops; B's *Take out* then takes out the card as A left it. */
   async function card() {
     const { b, p: a, errors } = await h.page({ preload: TOASTS });
-    const front = (p) => b.cdp.send("Target.activateTarget", { targetId: p.targetId });
-    const cardIn = (p) => p.eval(`document.querySelector("[data-card-in]")?.dataset.cardIn ?? null`);
     const wrong = (p) => p.eval(`document.querySelector('[data-memory-card] [role="alert"]')?.textContent ?? null`);
-    // *Memory card…* of the phone `name`, opened anew (what was said before gone), and `sel` pressed there
-    const choose = async (p, name, sel) => {
-      await phoneMenu(p, name, "Memory card…", { done: `!!document.querySelector("[data-memory-card]")` });
-      await clickSettled(p, sel, "");
-    };
-    // the dialog `sel` closed by Escape, and gone
-    const away = async (p, sel = "[data-memory-card]") => {
-      const esc = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
-      for (const type of ["keyDown", "keyUp"]) await p.send("Input.dispatchKeyEvent", { type, ...esc });
-      await until(() => p.eval(`!document.querySelector(${JSON.stringify(sel)}) || null`), 10000, `${sel} closed`);
-    };
     try {
       const made = await h.importDie(a);
-      // a phone new here comes with a card in its slot; one without gets an empty one
-      await phoneMenu(a, made.name, "Memory card…", { done: `!!document.querySelector("[data-memory-card]")` });
-      if ((await cardIn(a)) === "") await clickSettled(a, '[data-card-from="empty"]', "");
-      await until(async () => ((await cardIn(a)) ? true : null), 60000, "a card in the phone");
-      await away(a);
+      await withCard(a, made.name);
       const runA = await powerOn(a, 1);
       const folder = runA.phone.folder.replace(/^this browser's /, "");
       const idb = String(runA.storage ?? "").includes("IndexedDB");
@@ -892,8 +1065,7 @@ export function ownerScenes(h) {
       const n = (await state(a)).core.stats?.persists ?? 0;
       await altShift(a, KEYS.p);
       const on = await committed(a, n + 1);
-      await stop(a);
-      await until(async () => (await state(a))?.closing === false, 150000, "the stopped phone's files written");
+      await stopped(a);
       const left = await cardFiles(a, folder, idb);
       await front(pb);
       await choose(pb, made.name, "[data-card-out]");
@@ -929,6 +1101,7 @@ export function ownerScenes(h) {
   return {
     "owner-card": card,
     "owner-late-list": lateList,
+    "owner-late-write": lateWrite,
     "owner-take-over": takeOver,
     "owner-wait": waitForTab,
     "owner-restored": restored,

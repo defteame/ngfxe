@@ -6,8 +6,10 @@
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import { altShift, clickSettled, KEYS, phoneMenu, powerOn, state } from "./drive.mjs";
 import { committed, openApp, TOASTS } from "./owner.mjs";
+import { loggedWrites, logWrites } from "./writes.mjs";
 
-/** Every file the core keeps, by its path: its size and SHA-256, read in the page from the origin's OPFS or IndexedDB. */
+/** Every file the core keeps, by its path: its size and SHA-256, read in the page from the origin's OPFS or IndexedDB;
+ *  in IndexedDB the mark of a phone's folder too (`Store::claim`), as `mark:<folder>`. */
 function allFiles(p, idb) {
   return p.eval(`(async () => {
     const out = {};
@@ -24,7 +26,10 @@ function allFiles(p, idb) {
       if (db.objectStoreNames.contains("files")) {
         const files = db.transaction("files").objectStore("files");
         const [names, values] = await Promise.all([asked(files.getAllKeys()), asked(files.getAll())]);
-        for (const [i, name] of names.entries()) await add(name, values[i]);
+        for (const [i, name] of names.entries()) {
+          if (typeof name === "string") await add(name, values[i]);
+          else out[name.join(":")] = { mark: values[i] };
+        }
       }
       db.close();
       return out;
@@ -38,6 +43,36 @@ function allFiles(p, idb) {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe").catch(() => null);
     if (root) await walk(root, "");
     return out;
+  })()`);
+}
+
+/** Whether the core keeps a file at `path`, read in the page from the origin's OPFS or IndexedDB. Its bytes are not read:
+ *  a file the phone is writing would refuse it. */
+function isKept(p, path, idb) {
+  return p.eval(`(async () => {
+    const path = ${JSON.stringify(path)};
+    if (${JSON.stringify(idb)}) {
+      const asked = (r) => new Promise((ok, no) => {
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => no(r.error);
+      });
+      const db = await asked(indexedDB.open("ngfxe"));
+      const there = db.objectStoreNames.contains("files");
+      const n = there ? await asked(db.transaction("files").objectStore("files").count(path)) : 0;
+      db.close();
+      return n > 0;
+    }
+    const dirs = ["ngfxe", ...path.split("/")];
+    const name = dirs.pop();
+    try {
+      let d = await navigator.storage.getDirectory();
+      for (const x of dirs) d = await d.getDirectoryHandle(x);
+      await d.getFileHandle(name);
+      return true;
+    } catch (e) {
+      if (e.name === "NotFoundError") return false;
+      throw e;
+    }
   })()`);
 }
 
@@ -109,6 +144,10 @@ export async function ownerDelete(h) {
     const idb = String(runA.storage ?? "").includes("IndexedDB");
     const lock = `ngfxe-phone:${folder}`;
     await committed(a);
+    const workers = await logWrites(a);
+    // a phone new in a page has its state kept once more as the page reads which files came with it, paused or not
+    const list = `${folder}/prebuilt.tsv`;
+    await until(() => isKept(a, list, idb), 60000, "A's list of the files of a new phone");
     await altShift(a, KEYS.p);
     await until(async () => ((await state(a))?.phone.paused ? true : null), 10000, "A's phone paused");
     const pb = await openApp(b, h.at, errors);
@@ -120,6 +159,7 @@ export async function ownerDelete(h) {
 
     // while A runs it: each refused, and nothing gone
     const before = await allFiles(pb, idb);
+    const since = Date.now();
     await answered(pb, made.name, "Delete phone instance…", "Delete it");
     const deleted = await saidIn(pb, /was not deleted: /);
     await until(listed, 30000, "the phone listed after its deletion was refused");
@@ -141,6 +181,8 @@ export async function ownerDelete(h) {
     const changed = state0.filter(
       (f) => JSON.stringify(before[`${folder}/${f}`]) !== JSON.stringify(after[`${folder}/${f}`]),
     );
+    // what page A wrote meanwhile, for a failure's words
+    const wrote = (await loggedWrites(a, workers)).filter((x) => x.t >= since);
     const still = await listed();
 
     // A's phone on again: it keeps its state
@@ -193,7 +235,8 @@ export async function ownerDelete(h) {
       lock_goes_with_its_page: goneIn !== null,
       reset_waits_for_a_lock_that_goes: afresh !== null && afresh.ms >= 500,
       reset_after: reset1[`${folder}/media/upp.nor`] === undefined,
-      deleted_after: away !== null && !Object.keys(deleted1).some((f) => f.startsWith(`${folder}/`)),
+      deleted_after:
+        away !== null && !Object.keys(deleted1).some((f) => f.startsWith(`${folder}/`) || f === `mark:${folder}`),
       cleared_after: left.length === 0,
       no_errors: soFar.length === 0,
     };
@@ -205,6 +248,7 @@ export async function ownerDelete(h) {
       lock_gone_ms: goneIn,
       gone,
       changed,
+      a_wrote: wrote.slice(0, 10).map((x) => ({ ...x, t: x.t - since })),
       left,
       errors,
     };

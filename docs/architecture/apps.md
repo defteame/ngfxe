@@ -133,12 +133,15 @@ answered in that time (`ngfxe_app_shell::storage::Silence`), the core posts `sto
 the storage doesn't answer and that a new tab helps: at its start, on Home, over a phone that starts, and of a running
 phone that it isn't being saved. The first answer takes the words away. With OPFS the core never says it.
 
-In a browser one tab owns a phone (a Web Lock per phone folder). Another tab's *Start* asks first, and
-*Take it over here* stops the phone in the tab that ran it. What that tab had begun to write into the folder is written
-first: the new start waits for it before it reads anything there, says so after 3 s and gives up after 30 s, and none of
-the old tab's writes comes later. While a tab runs the phone no other one changes its memory card, deletes it or resets
-it, *Clear all data* deletes nothing and names it, and a listing leaves its folder as it is. A tab the browser ended
-loses its locks with it: each of these waits up to 2 s for that before it refuses.
+In a browser one tab owns a phone (a Web Lock per phone folder). Another tab's *Start* asks first, and *Take it over
+here* stops the phone in the tab that ran it. What that tab had begun to write into the folder is written first: the new
+start waits for it before it reads anything there, says so after 3 s and gives up after 30 s, and none of the old tab's
+writes comes later. That holds for a tab too that the system put to sleep right before a write and that wakes after the
+phone runs elsewhere: with OPFS its open files keep the new start waiting, and in IndexedDB each start leaves a mark in
+the database that every write of the phone is checked against in its own transaction (`Store::claim`); a tab of a
+version before the mark doesn't look for it. While a tab runs the phone no other one changes its memory card, deletes it
+or resets it, *Clear all data* deletes nothing and names it, and a listing leaves its folder as it is. A tab the browser
+ended loses its locks with it: each of these waits up to 2 s for that before it refuses.
 
 The blocks a phone's code translators made can be kept apart from its folder: for each phone a store,
 `xlat/<phone>+<version>+<time>.store` under the storage's root (`ngfxe_app_shell::xlat_store`), written as the phone
