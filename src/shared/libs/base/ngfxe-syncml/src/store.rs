@@ -335,8 +335,10 @@ impl Store {
                 Alike::Kin if e.gone && changes => to = Some(e.id),
                 _ if e.gone => return (e.id, None),
                 Alike::Same if !stands || equal(&e.data, &data) => {
+                    // a date comes back in the phone's own words after a session broken off, though nobody changed it
+                    let other = changes && i == 0 && e.data != data;
                     self.agree(e.id, kind, data, owed);
-                    return (e.id, None);
+                    return (e.id, other.then_some(1));
                 }
                 Alike::Same | Alike::Kin if stands => return (e.id, None),
                 Alike::Same | Alike::Kin => to = Some(e.id),

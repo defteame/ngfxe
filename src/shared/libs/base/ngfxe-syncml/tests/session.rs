@@ -1083,6 +1083,43 @@ fn a_contact_both_had_keeps_the_numbers_of_both() {
     );
 }
 
+/// A number or a note that the phone's person adds to a contact, writes anew or takes out of it is a change, though the
+/// contact is the same one. The same text once more is none, nor is a to-do that comes back in the phone's own words.
+#[test]
+fn a_contact_changed_in_part_at_the_phone_counts() {
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    let ann = |more: &str| card("Weber;Ann", "100").replace("END:", &format!("{more}END:"));
+    p.put(1, &ann(""));
+    assert_eq!(p.sync(&mut s, 200, 10).0, 201);
+    for (more, changed) in [
+        ("TEL:200\r\n", 1),
+        ("TEL:200\r\nNOTE:Milk\r\n", 1),
+        ("TEL:200\r\nNOTE:Bread\r\n", 1),
+        ("TEL:200\r\nNOTE:Bread\r\n", 0),
+        ("", 1),
+    ] {
+        p.put(1, &ann(more));
+        s.take_told();
+        assert_eq!(p.sync(&mut s, 200, 10).0, 200);
+        assert_eq!(s.take_told(), told(0, changed, 0, 0), "{more:?}");
+        assert_eq!(held(&s), [ann(more)]);
+    }
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    p.keeps = 1;
+    for more in ["", "CLASS:PUBLIC\r\n"] {
+        p.put(
+            1,
+            &format!("BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nSUMMARY:Stamps\r\n{more}END:VTODO\r\nEND:VCALENDAR\r\n"),
+        );
+        s.take_told();
+        p.sync(&mut s, 200, 10);
+    }
+    assert!(
+        s.take_told().iter().all(|t| t.changed == 0),
+        "a to-do in the phone's own words"
+    );
+}
+
 /// A contact put on both sides since they last met is one, with the numbers of both. What the phone has twice is one
 /// here, and changes there twice.
 #[test]
