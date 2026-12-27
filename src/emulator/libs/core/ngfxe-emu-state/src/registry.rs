@@ -117,7 +117,8 @@ impl Registry {
     }
 
     /// Registers a model that reads the sections of versions `reads_from` to `version` as its own (a version raised
-    /// where the saved bytes stayed the same); `optional` as [`Registry::register_optional`].
+    /// where the saved bytes stayed the same, or whose visit asks [`Visitor::saved_version`]); `optional` as
+    /// [`Registry::register_optional`].
     ///
     /// # Errors
     ///
@@ -257,9 +258,11 @@ impl Registry {
     pub fn load<S: SectionSource + ?Sized>(&self, m: &mut S, input: &[u8]) -> Result<(), VisitError> {
         let found = self.index(input)?;
         for (i, e) in self.entries.iter().enumerate() {
-            let Some((range, _)) = found[i].clone() else { continue };
+            let Some((range, version)) = found[i].clone() else {
+                continue;
+            };
             let payload = &input[range];
-            let mut l = Loader::new(&e.name, payload);
+            let mut l = Loader::new(&e.name, payload).of_version(version);
             m.visit_section(i, &mut l);
             let left = l.remaining();
             if let Some(f) = l.into_error() {

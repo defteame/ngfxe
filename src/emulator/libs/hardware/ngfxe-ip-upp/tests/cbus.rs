@@ -662,6 +662,26 @@ fn test_state_roundtrip_in_flight() {
     );
 }
 
+/// A section of version 1 (0.4.6's snapshots) lacks one byte, whether the data register holds data: it loads, and the
+/// write under way goes out at its deadline.
+#[test]
+fn test_version_1_section_loads() {
+    let mut a = fx_init();
+    let mut b = fx_init();
+    a.issue_write(UEM, 0x16, 0x0F, 0xAAA0);
+    a.advance(BIT_TICKS);
+    round_trip_bytes("ctx", &mut a.f.cx, &mut b.f.cx);
+    let mut then = ngfxe_emu_state::save("upp.cbus", &mut a.cbus).unwrap();
+    // after the five registers
+    assert_eq!(then.remove(10), 1);
+    let mut l = ngfxe_emu_state::Loader::new("upp.cbus", &then).of_version(1);
+    ngfxe_emu_state::Visit::visit(&mut b.cbus, &mut l);
+    assert_eq!((l.remaining(), l.into_error()), (0, None));
+    assert_eq!(a.cbus, b.cbus);
+    assert_eq!(a.poll_ready(), b.poll_ready());
+    assert_eq!((b.slave.n_writes, b.slave.last_val), (1, 0xAAA0));
+}
+
 // --- WD2's form ------------------------------------------------------------------------------------------------------
 
 /// The 7610's boot code's CBUS write (`0x3E38`): the length, the address, the data, then READY polled.

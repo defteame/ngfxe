@@ -161,7 +161,7 @@ pub struct Leaf {
     /// The section's version, raised when the saved shape changes.
     pub version: u32,
     /// The oldest version whose files this one reads as its own ([`Leaf::reading_from`]); [`Leaf::version`] unless
-    /// raised for a shape whose bytes did not change.
+    /// the leaf says so.
     pub reads_from: u32,
     /// The module that declares the leaf (`ngfxe_ip_upp::ctsi`).
     pub owner: &'static str,
@@ -180,9 +180,10 @@ impl Leaf {
         }
     }
 
-    /// This leaf reading the files of versions `oldest` to its own as its own: for a version raised where the saved
-    /// bytes stayed the same (its fields named, say), so that the snapshots saved before still load. A load refuses
-    /// any other version as before.
+    /// This leaf reading the files of versions `oldest` to its own as its own, so that the snapshots saved before still
+    /// load: for a version raised where the saved bytes stayed the same (its fields named, say), or where the visit gives
+    /// a field the older one did not save its value ([`Visitor::saved_version`](crate::Visitor::saved_version)). A load
+    /// refuses any other version as before.
     #[must_use]
     pub const fn reading_from(mut self, oldest: u32) -> Leaf {
         self.reads_from = oldest;

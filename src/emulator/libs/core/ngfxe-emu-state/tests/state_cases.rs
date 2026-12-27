@@ -464,3 +464,29 @@ fn context_events_by_stable_id_and_only_at_a_boundary() {
     assert_eq!((e.code, e.why.as_str()), (ResultCode::ErrState, "an abort is pending"));
     assert_eq!(CTX_STATE_VERSION, 2);
 }
+
+/// A model that keeps the version it is told its section was saved under.
+struct Told {
+    version: Option<u32>,
+    x: u32,
+}
+
+impl Visit for Told {
+    fn visit(&mut self, v: &mut dyn Visitor) {
+        self.version = v.saved_version();
+        v.u32(&mut self.x);
+    }
+}
+
+#[test]
+fn a_load_is_told_the_version_it_reads_and_a_save_none() {
+    let (mut then, mut now) = (Registry::new(), Registry::new());
+    then.register("a", 1).unwrap();
+    now.register_reading("a", 2, 1, false).unwrap();
+    let mut m = Told { version: Some(9), x: 5 };
+    let buf = then.save(&mut [&mut m as &mut dyn Visit][..]).unwrap();
+    assert_eq!(m.version, None);
+    m.x = 0;
+    now.load(&mut [&mut m as &mut dyn Visit][..], &buf).unwrap();
+    assert_eq!((m.version, m.x), (Some(1), 5));
+}

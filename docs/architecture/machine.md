@@ -338,17 +338,19 @@ left there where nothing was.
 
 ### Versions and the behaviour number
 
-A section of another version is refused, never migrated. The one exception: a version raised where the saved bytes stayed
-the same (a section's fields named, or a field that gained values, which moves its shape) reads the version before it as
-its own (`Leaf::reading_from`), so the snapshots saved before still load: `net.air` 4 reads 3, `net.services` 2 reads 1.
+A section of another version is refused, never migrated. The one exception is a version that reads the one before it as
+its own (`Leaf::reading_from`), so that the snapshots saved before still load. `net.air` 4 reads 3 and `net.services` 2
+reads 1: fields got names or more values, which moves the shape and no byte. `upp.cbus` 2 reads 1, which lacks one
+value, whether the data register holds data no write has sent: it is read as held, as that version took it.
 
 A section may be optional, so that a snapshot without it still restores: a scenario's section, the Pop-Port's accessory
 line (`accline`), and what plays the FM radio in stereo on a phone with that line (`lm4855`, the headset's amplifier,
 and `audio.side`, the second mixer). A snapshot of a phone made without the line, or before the radio's stereo, lacks
 them. The node then makes each as a phone made with it would have it: nothing on the line, and the amplifier silent
 until the phone next sets it, so a radio playing in the snapshot is heard in mono until then. So may the sections of the
-subscriber's services (`net.services`) and of the position requests beside them (`net.position`): the network then keeps
-them as a new one does, nothing diverted or barred.
+subscriber's services (`net.services`), of the position requests beside them (`net.position`), of cell broadcast
+(`net.broadcast`), of the mail service (`net.mail`) and of the Sync service (`net.sync`): the network then keeps them as
+a new one does, nothing diverted or barred, the mailbox empty and nothing kept for the phone's next synchronisation.
 
 A landmark (the address of a routine the emulator watches, found by the software's
 [signatures](../formats/signatures.md)) may be unknown to the version that saved a snapshot. The snapshot then holds 0

@@ -5,9 +5,11 @@
 
 use super::*;
 
+use ngfxe_bts::Network as _;
 use ngfxe_emu_core::mms::{MmsMessage, MmsPart};
 use ngfxe_ipnet::mail::{MAILBOX, PORT_SMTP};
 use ngfxe_ipnet::tcp::{Conn, State};
+use ngfxe_vnet::NetSection;
 
 fn cell() -> VnetCell {
     VnetCell {
@@ -84,6 +86,37 @@ fn test_the_mailbox_is_kept_between_two_starts() {
         inbox.iter().map(|h| h.uid).collect::<Vec<_>>(),
         [kept.next - 1, kept.next]
     );
+}
+
+/// A snapshot of a version without the mail and Sync services has no sections for them: the mailbox is empty then, and
+/// the Sync service, there as the phone was started with it, keeps nothing and knows no phone, whatever the two held
+/// before the load.
+#[test]
+fn a_snapshot_without_mail_and_sync_opens_with_a_new_networks() {
+    let start = || Vnet::new(&NetConfig::new(VnetCell { sync: true, ..cell() }, 26_000_000));
+    let keys = |n: &Vnet| -> Vec<u8> {
+        let later = |s: &NetSection| matches!(s, NetSection::Mail | NetSection::Sync);
+        n.sections().filter(later).map(NetSection::key).collect()
+    };
+    let (mut saved, mut n, new) = (start(), start(), start());
+    assert_eq!(keys(&n).len(), 2);
+    assert!(keys(&n).iter().all(|&k| n.may_lack(k)));
+    n.mail_in(&lunch()).unwrap();
+    let ann = b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:Ann\r\nTEL:5551234\r\nEND:VCARD\r\n".to_vec();
+    let entry = ngfxe_emu_core::sync::SyncEntry {
+        content_type: String::from("text/x-vcard"),
+        data: ann,
+    };
+    assert_eq!(n.user_plane.ip.sync_mut().unwrap().put(&[entry], false), Ok(1));
+    let ip = |n: &Vnet| (n.user_plane.ip.mail().cloned(), n.user_plane.ip.sync().cloned());
+    assert_ne!(ip(&n), ip(&new));
+    let net = ngfxe_emu_state::save(ngfxe_vnet::SECTION.name, &mut saved).unwrap();
+    ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut n, &net).unwrap();
+    assert_eq!(ip(&n), ip(&new));
+    assert!(n.user_plane.ip.mail().unwrap().inbox.is_empty());
+    let sync = n.user_plane.ip.sync().unwrap();
+    assert!(sync.service.stores.iter().all(|s| s.entries.is_empty()));
+    assert_eq!(sync.stage(), ngfxe_emu_core::sync::SyncStage::None);
 }
 
 /// Without the option, GPRS or the operator's internet there is no mail service: a mail is refused with a reason.

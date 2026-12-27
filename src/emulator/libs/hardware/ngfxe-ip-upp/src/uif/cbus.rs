@@ -87,8 +87,9 @@ pub const CB_COMPLETE_NAME: &str = "cbus-complete";
 
 /// The section's version.
 pub const STATE_VERSION: u32 = 2;
-/// The section leaf (`upp.cbus` on the UPP node).
-pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("cbus", STATE_VERSION);
+/// The section leaf (`upp.cbus` on the UPP node). It reads version 1, the snapshots of 0.4.6 and earlier, which lacks
+/// [`Cbus::loaded`] alone.
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("cbus", STATE_VERSION).reading_from(1);
 
 /// [`Cbus::completes_at`] of a write that waits for its data.
 const WAITS_FOR_DATA: u64 = u64::MAX;
@@ -100,6 +101,21 @@ pub const fn bit_ticks(tick_hz: u64, cbus_hz: u32) -> u32 {
         return 0;
     }
     (tick_hz / cbus_hz as u64) as u32
+}
+
+/// Whether UIFCBLDR holds data that no write has sent yet. A section of version 1 does not say: it is read as so, and
+/// the write under way then sends what the register holds at its deadline, as it did.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Loaded(pub bool);
+
+impl ngfxe_emu_state::Visit for Loaded {
+    fn visit(&mut self, v: &mut dyn ngfxe_emu_state::Visitor) {
+        if v.saved_version() == Some(1) {
+            self.0 = true;
+        } else {
+            v.bool(&mut self.0);
+        }
+    }
 }
 
 /// The access context of the store that set the start bit, as `upp.cbus` saves it, replayed to the target at
@@ -254,7 +270,7 @@ pub struct Cbus {
     pub cbccr: u16,
     /// UIFCBLDR holds data that no write has sent yet.
     #[state]
-    pub loaded: bool,
+    pub loaded: Loaded,
     /// A transfer is in flight (READY clear).
     #[state]
     pub busy: bool,
@@ -349,7 +365,7 @@ impl Cbus {
             cbhdr: 0,
             cbldr: 0,
             cbccr: 0,
-            loaded: false,
+            loaded: Loaded(false),
             busy: false,
             started: 0,
             completes_at: 0,
@@ -488,7 +504,7 @@ impl Cbus {
                 let t = self.transfer();
                 target.write(cx, sink, &t, data);
             }
-            self.loaded = false;
+            self.loaded = Loaded(false);
             self.n_writes += 1;
         } else {
             data = if had {
@@ -547,7 +563,7 @@ impl Cbus {
             return;
         }
         if self.busy && now >= self.completes_at {
-            if self.txn_is_write && !self.loaded {
+            if self.txn_is_write && !self.loaded.0 {
                 self.completes_at = WAITS_FOR_DATA;
             } else {
                 self.retire(cx, sink, target);
@@ -675,7 +691,7 @@ impl Cbus {
     /// no start bit.
     fn wr_cbldr(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.cbldr = v as u16;
-        self.loaded = true;
+        self.loaded = Loaded(true);
         if self.busy && self.completes_at == WAITS_FOR_DATA {
             let now = self.now(a);
             self.post(now, fx);
@@ -708,7 +724,7 @@ impl Cbus {
         self.cbhdr = 0;
         self.cbldr = 0;
         self.cbccr = 0;
-        self.loaded = false;
+        self.loaded = Loaded(false);
         self.busy = false;
         self.started = 0;
         self.completes_at = 0;

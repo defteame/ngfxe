@@ -102,6 +102,7 @@ pub struct Loader<'a> {
     pos: usize,
     err: Option<VisitError>,
     section: String,
+    version: Option<u32>,
 }
 
 impl<'a> Loader<'a> {
@@ -113,7 +114,15 @@ impl<'a> Loader<'a> {
             pos: 0,
             err: None,
             section: section.into(),
+            version: None,
         }
+    }
+
+    /// The same loader, its payload saved under `version` ([`Visitor::saved_version`]).
+    #[must_use]
+    pub const fn of_version(mut self, version: u32) -> Loader<'a> {
+        self.version = Some(version);
+        self
     }
 
     /// Bytes not yet consumed.
@@ -141,6 +150,9 @@ impl Visitor for Loader<'_> {
     }
     fn section(&self) -> &str {
         &self.section
+    }
+    fn saved_version(&self) -> Option<u32> {
+        self.version
     }
     fn raw(&mut self, buf: &mut [u8]) {
         if self.err.is_some() {

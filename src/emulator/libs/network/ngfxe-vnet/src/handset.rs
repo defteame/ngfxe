@@ -52,7 +52,13 @@ impl Network for Vnet {
     fn may_lack(&self, key: u8) -> bool {
         matches!(
             NetSection::of_key(key),
-            Some(NetSection::Services | NetSection::Broadcast | NetSection::Position)
+            Some(
+                NetSection::Services
+                    | NetSection::Broadcast
+                    | NetSection::Mail
+                    | NetSection::Sync
+                    | NetSection::Position
+            )
         )
     }
 

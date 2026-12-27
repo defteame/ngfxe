@@ -65,6 +65,12 @@ pub trait Visitor {
     fn fail(&mut self, code: ResultCode, why: String);
     /// The section being visited, for messages (`"?"` when none).
     fn section(&self) -> &str;
+    /// The version the section being loaded was saved under, as the registry tells its loader; `None` on a save and for
+    /// a payload alone. A model that reads an older version than its own ([`Leaf::reading_from`](crate::Leaf::reading_from))
+    /// asks it for a field that version did not save.
+    fn saved_version(&self) -> Option<u32> {
+        None
+    }
     /// Raw bytes: saving appends `buf`; loading fills it from the section, or fails. A no-op once failed.
     fn raw(&mut self, buf: &mut [u8]);
     /// The rest of the section, any length (the opaque codec): saving appends `buf`; loading replaces it with every
