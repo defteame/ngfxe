@@ -3264,7 +3264,7 @@ pub(super) static STEPS: &[Row] = &[
                 "a_picture_sent_from_the_phone",
                 "a_running_phone_takes_files_and_programs",
                 "a_running_phone_s_folders_change",
-                "a_file_sent_at_the_first_start",
+                "a_file_sent_while_the_phone_asks",
             ],
             "files no longer go on the memory card of a running phone of the wd2 family through the desktop's core: the \
              phone not switched off for it once it had written, not on again after it, or a file added not listed, not \

@@ -231,6 +231,25 @@ pub struct FirstBoot {
     pub off_at: u64,
     /// Why: the power chip's reason.
     pub off_reason: String,
+    /// The SHA-256 of the die it left.
+    pub sha256: String,
+}
+
+/// The first start with a person's part (`dct4-wd2`): the first boot's die started again, S60's questions answered and
+/// the network's time switched on in its menu, on which the phone restarted itself, then switched off at the PC's
+/// request.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirstStart {
+    /// How many keys were pressed.
+    pub keys: u32,
+    /// The step the phone restarted itself at.
+    pub restart_at: u64,
+    /// Its answers on the FBUS cable: the power-off's.
+    pub answers: Vec<AnswerStamp>,
+    /// The step the phone switched itself off at.
+    pub off_at: u64,
+    /// Why: the power chip's reason.
+    pub off_reason: String,
     /// The SHA-256 of the die it left: the die.
     pub sha256: String,
 }
@@ -316,6 +335,10 @@ pub struct Stamp {
     /// on the stack in many places.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub first_boot: Option<Box<FirstBoot>>,
+    /// The first start after the first boot (`dct4-wd2`); absent from every other die's stamp, and from a die whose
+    /// phone did not go the way its keys mean.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_start: Option<Box<FirstStart>>,
     /// A bring-up die's mark; absent from every other die's stamp.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bringup: Option<BringupStamp>,

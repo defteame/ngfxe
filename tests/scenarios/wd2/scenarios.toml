@@ -9,8 +9,8 @@
 # the options, the tier, the step budget) it takes from there.
 #
 # The phones' menus are Series 60's: `select` is the centre of the navigation key, `lsk` and `rsk` the soft keys
-# ("Options" and "Exit" or "Back"), `menu` the menu key, `clear` C, `edit` the pencil key. The first start asks for the
-# time and the date, and the operator's settings arrive as a message.
+# ("Options" and "Exit" or "Back"), `menu` the menu key, `clear` C, `edit` the pencil key. A new phone comes
+# to its idle screen by itself, with the network's time, and the operator's settings arrive as a message.
 
 shared = "../scenarios.toml"
 
@@ -84,7 +84,8 @@ args = []
 title = "the alarm clock is set, changed, rings and is stopped"
 long = true
 steps = 9000000000
-args = []
+# 08:59:30: the phone shows nine as the alarm is set for 09:03
+args = ["--net", "clock=1767257970"]
 
 [scenario.profiles]
 title = "a profile's settings are looked at; a profile is made and deleted, or another one put in use"
@@ -97,6 +98,11 @@ title = "a folder is made and deleted"
 long = true
 steps = 12000000000
 args = []
+
+[scenario.network-time]
+# The factory switched Auto time update on in the phone's own menu; the idle screen's date is the network's, the last
+# row of Date and time shows the setting.
+steps = 6000000000
 
 [scenario.clock-settings]
 title = "the date's form is changed, the idle screen follows"

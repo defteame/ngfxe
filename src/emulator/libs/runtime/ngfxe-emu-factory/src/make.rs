@@ -890,6 +890,7 @@ pub(crate) fn stamp(
             sha256: sha256_hex(&c.die).to_string(),
         }),
         first_boot: None,
+        first_start: None,
         bringup: stages.bringup,
         die: DieStamp {
             image: fingerprint(die),

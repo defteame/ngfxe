@@ -322,6 +322,7 @@ static PACKAGE: PackageRule = PackageRule {
          its store: its DSP keeps its own level tables [C:run])",
     ),
     settings: None,
+    first_start: None,
     procedure: ProcedureId("dct4-s30"),
     content_id: None,
     ev: Ev::c(

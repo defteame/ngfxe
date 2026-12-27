@@ -6,10 +6,10 @@
 //! it.
 //!
 //! The die its build pins, started again as a session runs it with a card of 32 MB made here in its slot, one file on it, no
-//! cell on the air, the DSP's own code running (LLE mode), the power key pressed as the factory's procedure presses it. S60's
-//! two questions at its first start (the time, the date) are answered with OK; then, by the phone's own menus, its File
-//! manager copies the card's file into the phone's memory. The flash goes to the reader as it goes to the page's: whole, then
-//! the blocks that changed, every [`EVERY`] of the phone's own time. The trial holds:
+//! cell on the air, the DSP's own code running (LLE mode), the power key pressed as the factory's procedure presses it.
+//! From the idle screen, by the phone's own menus, its File manager copies the card's file into the phone's memory. The
+//! flash goes to the reader as it goes to the page's: whole, then the blocks that changed, every [`EVERY`] of the
+//! phone's own time. The trial holds:
 //!
 //! - before the copy: the phone's memory reads whole, the tones of its ROM and the files it copied out of it at its first
 //!   start are all there as pre-built, and no system file is listed;
@@ -32,7 +32,8 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::Frontend;
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
+use ngfxe_tests::wd2::PHONES;
+use ngfxe_tests::wd2::phone::{idles, to_idle};
 use ngfxe_tests::{fail, read_image};
 
 /// Steps a slice runs at most before the trial looks at the session's events.
@@ -43,8 +44,6 @@ const HOLD: u64 = 3_000_000;
 const LOOK: u64 = 1_000_000;
 /// How long a screen stands unchanged before the walk takes it as drawn.
 const STILL: u64 = SECOND / 2;
-/// How long the walk waits for S60's first question from the start.
-const ASKED_BY: u64 = 60 * SECOND;
 /// How long the walk waits for a key's answer on the screen.
 const DRAWN_BY: u64 = 10 * SECOND;
 /// The steps between two hand-overs of the flash to the reader.
@@ -236,10 +235,10 @@ fn begun(c: &mut Checks, build: &'static str, phone: usize, bytes: &[u8]) -> Res
     let now = PhoneTime::new(2004, [1, 1, 9, 0, 0]).ok_or_else(|| fail("a time"))?;
     let card = new_card(SECTORS_32_MB, now, &[given]).map_err(|e| fail(format!("the card: {e}")))?;
     let mut p = Phone::open(die, card.to_file())?;
-    for (asked, what) in ASKED_SHA256[phone].into_iter().zip(["the time", "the date"]) {
-        p.until(&format!("S60's question, {what}"), ASKED_BY, |now| now == asked)?;
-        p.moves("lsk", "what follows the question")?;
-    }
+    to_idle(|steps| {
+        p.run_to(p.f.s.steps() + steps)?;
+        Ok(idles(&p.f.s, phone))
+    })?;
     p.run_to(p.f.s.steps() + 5 * SECOND)?;
 
     p.hand_over()?;

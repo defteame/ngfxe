@@ -252,6 +252,7 @@ static PACKAGE: PackageRule = PackageRule {
          goldens: nothing is made [C:run]",
     ),
     settings: None,
+    first_start: None,
     procedure: ProcedureId("dct4"),
     content_id: None,
     ev: Ev::c(

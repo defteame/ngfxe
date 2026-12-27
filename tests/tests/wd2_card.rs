@@ -16,8 +16,8 @@
 //! - its first sector read through the DMA, a block of the card's;
 //! - nothing written to it: a blank card is the phone's to format, and it is not asked to.
 //!
-//! *With none*: the same die started with nothing in its slot and the default cell on the air, S60's two questions
-//! answered, then from the menu Extras and Memory. The view has to say "(no memory card inserted)": the driver's first
+//! *With none*: the same die started with nothing in its slot and the default cell on the air, then from the idle
+//! screen's menu Extras and Memory. The view has to say "(no memory card inserted)": the driver's first
 //! command has no response and ends without an error, its next gets none in time, and by that the phone knows the empty
 //! slot. An error at the first command reads as a corrupted card the phone wants to format.
 //!
@@ -37,8 +37,8 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::{Frontend, steady};
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::phone::panel_took_all;
-use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
+use ngfxe_tests::wd2::PHONES;
+use ngfxe_tests::wd2::phone::{idles, panel_took_all, to_idle};
 use ngfxe_tests::{fail, knob, read_image};
 
 /// The run's bound: 60 s of phone time.
@@ -196,10 +196,10 @@ impl Empty {
 fn knows_the_empty_slot(c: &mut Checks, place: usize) -> Result<(), Failed> {
     let build = PHONES[place].0;
     let mut p = Empty::open(build, read_image(build)?)?;
-    for asked in ASKED_SHA256[place] {
-        p.stands("a question of the first start", 0..208, SECOND / 2, Some(asked))?;
-        p.press("lsk")?;
-    }
+    to_idle(|steps| {
+        p.on(steps)?;
+        Ok(idles(&p.f.s, place))
+    })?;
     p.stands("the idle screen", 0..208, 3 * SECOND, None)?;
     for &(key, times) in TO_MEMORY[place] {
         for _ in 0..times {

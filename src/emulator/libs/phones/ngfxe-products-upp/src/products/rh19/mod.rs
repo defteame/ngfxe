@@ -269,6 +269,7 @@ static PACKAGE: PackageRule = PackageRule {
          06.31's and 03.10's dies register by 175 M steps, inside the scenario tier's timeouts [C:run, D]",
     ),
     settings: None,
+    first_start: None,
     procedure: ProcedureId("dct4-areas"),
     content_id: Some(Fact::c(
         "x?1",

@@ -964,12 +964,7 @@ fn a_running_phone_takes_files_and_programs_over_its_usb_cable() {
         );
     };
 
-    // the first start's two questions
-    status(45_000);
-    key("lsk");
-    wait(4_000);
-    key("lsk");
-    wait(12_000);
+    status(61_000);
     // the operator's settings came as a message, whose note would take the installer's keys: Exit
     let note = screens.pane();
     screens.keep("note");
@@ -1080,17 +1075,18 @@ fn a_running_phone_takes_files_and_programs_over_its_usb_cable() {
     app.stop();
 }
 
-/// Files sent to a new 7610 while its first start's questions stand: it takes notice of no cable before it has its answers.
-/// The queue says so as the cable goes out and in again for the second time, and from then on it stays in. The file waits for
-/// longer than one job looks for the phone, and goes by itself after the answers. One that is
-/// cancelled while it waits never goes. A file sent as the phone starts, its questions answered long ago, goes too.
+/// Files sent to a 7610 while it asks for the time and the date: it takes notice of no cable before it has its answers.
+/// It asks at a start whose clock is lost, as one an old version kept without the chip's registers. The queue says so
+/// as the cable goes out and in again for the second time, and from then on it stays in. The file waits for longer than
+/// one job looks for the phone, and goes by itself after the answers. One that is cancelled while it waits never goes.
+/// A file sent as the phone starts, its questions answered long ago, goes too.
 #[cfg(feature = "wd2")]
 #[test]
 #[ignore = "a firmware trial: the long tier's features-wd2-app-card step (cargo xtask validate --tier long)"]
-fn a_file_sent_at_the_first_start_s_questions_waits_for_the_answers() {
+fn a_file_sent_while_the_phone_asks_for_the_time_waits_for_the_answers() {
     use std::cell::{Cell, RefCell};
 
-    let Some(die) = support::die_of("rh51-v4.0421.4", "a_file_sent_at_the_first_start") else {
+    let Some(die) = support::die_of("rh51-v4.0421.4", "a_file_sent_while_the_phone_asks") else {
         return;
     };
     let app = App::start("native-files-first", &die);
@@ -1098,6 +1094,10 @@ fn a_file_sent_at_the_first_start_s_questions_waits_for_the_answers() {
         std::fs::write(app.out.join(name), ngfxe_content::fixture::gif()).unwrap();
     }
     let (phone, options) = app.made(&die.display().to_string(), "First", "lle");
+    let now = ngfxe_host::clock::unix_now().expect("after 1970");
+    let clock = format!("seconds=32400\nrtcmar=0x00\nrtchar=0x00\nrtccalr=0x00\nsaved_unix={now}\n");
+    let slug = phone.strip_prefix("phone:").expect("a phone's key");
+    std::fs::write(app.data.join(slug).join("rtc.txt"), clock).unwrap();
     app.send(json!({ "type": "open", "key": phone, "options": options, "from": "kept", "dsp": "lle" }));
     let face = app.next("opened", |e| e["type"] == "opened").0["face"].clone();
     app.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
@@ -1183,9 +1183,12 @@ fn a_file_sent_at_the_first_start_s_questions_waits_for_the_answers() {
     give("Boat.gif");
     until(2, "installed", 60);
 
-    // once it has stored its clock it asks no more: a file sent as it starts goes without anybody doing anything
+    // once it has stored its clock it asks no more: a file sent as it starts goes without anybody doing anything. It stores
+    // it as the network's time comes (cut off 17.5 to 21 s after a start it asked at the next one, 8 times of 8, at 21.5 s
+    // no more) and once more at its first full minute after that, by 85 s at the latest: each close here comes after both
     wait(95_000);
     for (after, name) in [(0, "Hill.gif"), (2_000, "Tree.gif"), (4_000, "Kite.gif")] {
+        status(95_000);
         app.send(json!({ "type": "phone", "cmd": "close" }));
         app.next("closed", |e| e["type"] == "state" && e["state"] == "closed");
         queue.replace(Value::Null);
@@ -1240,18 +1243,8 @@ fn a_running_phone_s_folders_change_over_its_usb_cable() {
         });
         st["guest_ms"].as_u64().expect("its time")
     };
-    let lsk = || {
-        let names = face["names"].as_array().expect("its keys");
-        let k = names.iter().position(|n| n == "lsk").expect("a left soft key");
-        app.send(json!({ "type": "phone", "cmd": "hold", "key": k, "ms": 100 }));
-    };
     // in from the start on: the phone does not notice such a cable, so it goes out and in again for the first folder
     app.send(json!({ "type": "phone", "cmd": "plug", "connector": "pop-port", "accessory": "usb-cable" }));
-    // the first start's two questions
-    at(45_000);
-    lsk();
-    at(50_000);
-    lsk();
     at(65_000);
 
     app.send(json!({ "type": "open_files", "key": "" }));
@@ -1359,10 +1352,7 @@ fn a_picture_sent_from_the_phone_comes_to_the_page_and_is_saved() {
     app.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
 
     let mut walk = Walk::on(&app, &face);
-    // the first start's two questions, the time and the date, and the network
-    walk.at(45_000);
-    walk.keys("lsk lsk");
-    walk.wait(25_000);
+    walk.at(75_000);
     // the operator's settings came as a message, whose note takes the keys: Exit
     walk.keys("rsk");
     // Menu, Connect., Infrared

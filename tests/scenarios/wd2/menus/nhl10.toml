@@ -5,14 +5,10 @@
 # Go to, Themes / To-do, Help, Connect. / Extras, Tools, Games / Log. The cursor starts on Messaging.
 
 [macros]
-# the first start: the time and the date confirmed
+# the first start: the idle screen, which comes by itself
 first-nhl10 = """
 wait 700M
-screen time region={softkeys} still={softkeys} timeout=3000M
-key lsk
-screen date region={main} still={main} new
-key lsk
-screen idle region={softkeys} still={softkeys} new
+screen idle region={softkeys} still={softkeys} timeout=3000M
 """
 # a contact, Anna Berg, 5550123
 contact-nhl10 = """
@@ -372,7 +368,7 @@ screen idle region={softkeys} still={softkeys} new
 end
 """
 
-# the clock was set to nine as the time was confirmed; past three minutes past it rings
+# the operator's time is about nine; past three minutes past it rings
 [scenario.alarm]
 script-nhl10 = """
 use first
@@ -403,7 +399,7 @@ key lsk
 screen _changed region={main} still={main} new
 key end
 screen idle region={softkeys} still={softkeys} new
-wait 4121M
+wait 4500M
 screen rings region={softkeys} still={softkeys} timeout=1000M new
 key lsk
 screen idle region={softkeys} still={softkeys} new
@@ -482,6 +478,28 @@ key lsk
 screen folder-gone region={main} still={main} new
 key end
 screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.network-time]
+script-nhl10 = """
+use first
+screen idle-date region={date} still={date}
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*5
+key right
+key select
+screen tools region={main} still={main} new
+key select
+screen settings region={main} still={main} new
+key down*3
+screen on-date region={main} still={main} new
+key select
+screen _times region={main} still={main} new
+key down*8
+screen by-itself region={main} still={main} new
 end
 """
 

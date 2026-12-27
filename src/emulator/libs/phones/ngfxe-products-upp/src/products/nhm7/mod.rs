@@ -350,6 +350,7 @@ static PACKAGE: PackageRule = PackageRule {
          network's time and call by the voice tag of a name on the card; 06.04 without them does neither, and its \
          full factory set writes both in the same form; 05.57 writes 66/26 itself, the same [C:run]",
     )),
+    first_start: None,
     procedure: ProcedureId("dct4-ppm"),
     content_id: None,
     ev: Ev::c(

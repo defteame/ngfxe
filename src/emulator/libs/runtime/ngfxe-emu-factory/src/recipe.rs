@@ -21,8 +21,8 @@
 //! [`recipe`] takes either die id.
 
 use ngfxe_desc::{
-    Board, Build, BuildPins, Digest, FilePin, FirmwarePairing, ImageRole, MadeRecord, PmSource, ProcedureId, Product,
-    SwTypeRule,
+    Board, Build, BuildPins, Digest, Fact, FilePin, FirmwarePairing, FirstKey, ImageRole, MadeRecord, PmSource,
+    ProcedureId, Product, SwTypeRule,
 };
 use ngfxe_emu_proto::options::DspChoice;
 use serde::{Deserialize, Serialize};
@@ -113,6 +113,9 @@ pub struct BuildRecipe {
     /// and the 8310's record of its voice tags' SIM card, none yet. A version no build registers has its package rule's
     /// (`PackageRule::settings`). Empty for a build that pins none, and where the rule states none.
     pub settings: &'static [MadeRecord],
+    /// The keys pressed at the die's first start (`PackageRule::first_start`), by a procedure that starts the phone for
+    /// a person's part (`dct4-wd2`). Empty where the rule names none.
+    pub first_start: &'static [FirstKey],
     /// How far its die is trusted.
     pub trust: Trust,
     /// The board the die is laid on.
@@ -446,6 +449,7 @@ pub fn of(product: &'static Product, build: &'static Build, lib: &dyn Library) -
             &[]
         },
         settings: pins.settings.value().unwrap_or_default(),
+        first_start: rule.first_start.as_ref().and_then(Fact::value).unwrap_or_default(),
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),

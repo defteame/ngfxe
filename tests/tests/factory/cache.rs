@@ -56,6 +56,7 @@ fn plant(r: &BuildRecipe, host: &MemHost, machine: u32) -> Vec<u8> {
             sha256: String::new(),
         }),
         first_boot: None,
+        first_start: None,
         bringup: None,
         die: DieStamp {
             image: fingerprint(&die),

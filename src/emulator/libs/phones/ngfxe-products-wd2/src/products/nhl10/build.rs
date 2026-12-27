@@ -31,6 +31,7 @@ pub(super) static PACKAGE: PackageRule = PackageRule {
          it takes RH-19's records, made from the emulated board's model (rx_tuning) [D]",
     ),
     settings: None,
+    first_start: Some(Fact::c(&crate::first_start::NHL10, crate::first_start::FIRST_START)),
     procedure: ProcedureId("dct4-wd2"),
     content_id: None,
     ev: Ev::c(INI),
@@ -136,7 +137,7 @@ pub static V5_53_0: Build = Build {
     }],
     accessory_ids: None,
     status: BuildStatus::Bringup {
-        die: Some("3781ead5e47ee3e4354ae88856cf97939306b27ed808b0805ff5b9312642cbc2"),
+        die: Some("924f41880d3e894ea06fdd4e2d7dc37ed6ace2e32fd757365508094c5f2ef70d"),
         bare_die: None,
     },
     ev: Ev::c(BUILD),

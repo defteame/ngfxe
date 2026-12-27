@@ -414,6 +414,17 @@ pub enum MadePayload {
 
 impl FactValue for MadeRecord {}
 
+/// A key the factory presses at a new phone's first start, as a person would ([`PackageRule::first_start`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FirstKey {
+    /// How long after the key before it, or after the start, in the phone's milliseconds.
+    pub after_ms: u32,
+    /// The key, as the board names it.
+    pub key: &'static str,
+}
+
+impl FactValue for FirstKey {}
+
 impl FactValue for MadePayload {}
 
 impl MadeRecord {
@@ -473,6 +484,10 @@ pub struct PackageRule {
     /// ([`BuildPins::settings`]) are. `None` where no record is known to be right for a version not measured: it gets
     /// none.
     pub settings: Option<Fact<&'static [MadeRecord]>>,
+    /// The keys the factory presses at the first start: what the phone asks a person there, answered as it stands, then
+    /// the network's time switched on in its own menu, on which it restarts itself. `None` where a new phone asks
+    /// nothing at its first start, or takes the setting as a record ([`PackageRule::settings`]).
+    pub first_start: Option<Fact<&'static [FirstKey]>>,
     /// The lay procedure.
     pub procedure: ProcedureId,
     /// The id a retail content pack's file name carries, `?` in the place of the letters of the language pack it goes

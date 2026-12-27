@@ -297,7 +297,7 @@ fn what_a_computer_does(c: &mut Checks) -> Result<(), Failed> {
         ..Start::default()
     };
     let mut p = Phone::open("wd2_mrouter", read_image(BUILD)?, start)?;
-    p.answers(BUILD)?;
+    p.starts(BUILD)?;
     let pc = Computer::with_infrared(&p.f.s);
     p.meets(pc);
     for k in "menu down down down down right right select right".split(' ') {

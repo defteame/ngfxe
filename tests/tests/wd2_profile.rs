@@ -7,7 +7,7 @@
 //! The factory runs its session of the finished die and writes the profile, in its plain form and without a run of the
 //! die's bytes; beside a die that has sixteen of its bytes with four different values it is refused. Then a phone just
 //! made from the die starts twice as the apps open one, without the profile and with it, other than the factory's
-//! session did: its questions answered at other times, no text, another caller, who calls sooner. It holds:
+//! session did: no text, another caller, who calls sooner. It holds:
 //!
 //! - both end in the same state, byte for byte: a profile says when a block is made, never what the phone does;
 //! - what the call brings that no translator had met is, with the profile, at most a quarter of what it is without.
@@ -19,7 +19,7 @@ use ngfxe_emu_factory::procedure::dct4_wd2;
 use ngfxe_emu_factory::recipe::NoLibrary;
 use ngfxe_emu_factory::{Host as _, die_path, profile, profile_path};
 use ngfxe_emu_proto::api::{Command, Event};
-use ngfxe_emu_proto::common::{HostPath, KeyId};
+use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
 use ngfxe_emu_session::surface::{Inspection, names};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
@@ -59,17 +59,6 @@ fn until(s: &mut Session, what: &str, is: impl Fn(&Session, &[Event]) -> bool) -
     Err(fail(format!("{what}: not within {} s", LONGEST / SECOND)))
 }
 
-/// Presses the key `name` for a tenth of a second, then runs `after` steps.
-fn press(s: &mut Session, name: &str, after: u64) -> Result<(), Failed> {
-    let keys = s.keypad().ok_or_else(|| fail("no keypad"))?.keys;
-    let key = keys.iter().position(|k| k.name == name);
-    let key = KeyId(key.ok_or_else(|| fail("no key of that name"))? as u16);
-    s.command(Command::Key { key, down: true });
-    on(s, SECOND / 10)?;
-    s.command(Command::Key { key, down: false });
-    on(s, after)
-}
-
 /// The entries of the profile `s` would leave now: the blocks its translators know of, made or named to them.
 fn known(s: &Session) -> Result<u32, Failed> {
     s.inspect_first(names::XLAT_PROFILE, |i| match i {
@@ -95,9 +84,7 @@ fn first_call(die: &[u8], profile: Option<Vec<u8>>) -> Result<(u32, String), Fai
     };
     let mut s = Session::open_app(o, inputs).map_err(|e| fail(format!("the session: {:?}", e.lines)))?;
     until(&mut s, "registered", |s, _| s.status().network.registered)?;
-    on(&mut s, 9 * SECOND)?;
-    press(&mut s, "lsk", 4 * SECOND)?;
-    press(&mut s, "lsk", 5 * SECOND)?;
+    on(&mut s, 18 * SECOND)?;
     let before = known(&s)?;
     s.command(Command::CallIn {
         from: String::from(CALLER),

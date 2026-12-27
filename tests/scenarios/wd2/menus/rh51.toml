@@ -5,14 +5,10 @@
 # `down*6` Extras, Tools, Games.
 
 [macros]
-# the first start: the time and the date confirmed
+# the first start: the idle screen, which comes by itself
 first-rh51 = """
 wait 700M
-screen time region={softkeys} still={softkeys} timeout=3000M
-key lsk
-screen date region={main} still={main} new
-key lsk
-screen idle region={softkeys} still={softkeys} new
+screen idle region={softkeys} still={softkeys} timeout=3000M
 """
 # a contact, Anna Berg, 5550123
 contact-rh51 = """
@@ -442,7 +438,7 @@ screen idle region={softkeys} still={softkeys} new
 end
 """
 
-# the clock was set to nine as the time was confirmed; past three minutes past it rings
+# the operator's time is about nine; past three minutes past it rings
 [scenario.alarm]
 script-rh51 = """
 use first
@@ -564,6 +560,25 @@ key lsk
 screen folder-gone region={main} still={main} new
 key end
 screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.network-time]
+script-rh51 = """
+use first
+screen idle-date region={date} still={date}
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*5
+key select
+screen settings region={main} still={main} new
+key down*3
+screen on-date region={main} still={main} new
+key select
+screen _times region={main} still={main} new
+key down*8
+screen by-itself region={main} still={main} new
 end
 """
 

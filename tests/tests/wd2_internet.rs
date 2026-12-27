@@ -10,7 +10,6 @@
 //! air and the canned internet (`tests/scenarios/internet`) behind it, the DSP's own code running (LLE mode). Nothing
 //! is asked of the network by hand; a cell goes as a person does at a phone's first start:
 //!
-//! - S60's two questions (the time, the date) are answered with OK;
 //! - the operator sends its settings by itself after the first registration, one message with the internet's and the
 //!   picture messages': it is opened from its note (Show) and saved (Options, Save; the default settings: Yes);
 //! - 0 held at the idle screen opens the operator's page;
@@ -46,8 +45,8 @@ use ngfxe_testkit::corpus::repo_root;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::{self, Checks, Failed, Trial, say};
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::phone::panel_took_all;
-use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
+use ngfxe_tests::wd2::PHONES;
+use ngfxe_tests::wd2::phone::{idles, panel_took_all, to_idle};
 use ngfxe_tests::{fail, read_image};
 
 /// The canned internet's site the phone opens: a deck with two pictures and links to a page in XHTML Mobile Profile and
@@ -67,8 +66,6 @@ const STILL: u64 = SECOND;
 /// How long a page stands unchanged before it is taken as whole: its last picture still comes over the air for seconds
 /// after the gateway has handed it over, and nothing on the screen moves meanwhile \[C:run\].
 const WHOLE: u64 = 8 * SECOND;
-/// How long the walk waits for each of S60's questions from the start.
-const ASKED_BY: u64 = 60 * SECOND;
 /// How long the operator's settings may take: 15 s after the registration, then a few seconds a message.
 const SETTINGS_BY: u64 = 60 * SECOND;
 /// How long a key's view may take to stand.
@@ -388,10 +385,10 @@ fn walk(c: &mut Checks, p: &mut Phone, dir: &TempDir, at: usize, cell: usize, di
     let (build, _) = PHONES[at];
     let (_, name, words) = CONTENTS[cell];
     let t0 = std::time::Instant::now();
-    for asked in ASKED_SHA256[at] {
-        p.stands(&format!("the question {asked}"), STILL, ASKED_BY, |now| now == asked)?;
-        p.hold("lsk", HOLD)?;
-    }
+    to_idle(|steps| {
+        p.on(steps)?;
+        Ok(idles(&p.s, at))
+    })?;
     // the operator's settings, unasked: Show, Options, Save, as the default ones
     p.says(&["NET  settings delivered to the phone"], SETTINGS_BY, last_message)?;
     p.shows("the note of a new message", &NOTE, at, DRAWN_BY)?;

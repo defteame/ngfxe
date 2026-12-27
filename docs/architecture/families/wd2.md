@@ -39,8 +39,8 @@ desktop. The node's switch `two-cores` turns that on: off as built, on in the ap
 
 A die is one file: its board's boot slot, the NOR dies end to end (the 7610's 40 MiB, the 6600's 32). A page without
 the family's modules tells the two apart by that length. The factory lays a die from the installer and boots it for
-its factory state and its first boot; `ngfxe factory publish` publishes it, its stamp naming what the lay leaves out,
-so a hosted pre-built image can be offered.
+its factory state, its first boot and its first start; `ngfxe factory publish` publishes it, its stamp naming what the
+lay leaves out, so a hosted pre-built image can be offered.
 
 ## The chip
 
@@ -104,6 +104,16 @@ key doesn't wait for that. A phone switched off in between asks for the time and
 the power chip holds: the memory of six moments around that minute was started with the chip of each, and the memory
 alone decides [C:run: both phones].
 
+A phone as Nokia made it asks for both at its first start, and *Auto time update* is Off. The factory's first start
+answers them as they stand (09:00, 1 January 2004), and past that minute sets *Auto time update* to On in the phone's
+own menu, for which the phone restarts itself (`PackageRule::first_start`). A phone started from this memory asks
+nothing, its chip's clock new, kept, ahead or behind, and shows the network's date and time at its first idle screen,
+some 20 s after power-on [C:run: both phones].
+
+It stores its clock as the network's time comes and once more at its first full minute after that. A phone cut off in
+between the writes of one of them asks for both at its next start: the 7610 from 17.5 to 21 s after its start, not at 17
+or 21.5 s [C:run]. The second falls within about a minute and a half of the start.
+
 With no alarm set the software leaves the clock's alarm at midnight, to count the day. A phone that is off then is on
 for 3.4 s, with no light, sound or picture, and switches itself off; the apps show it as running for that time [C:run:
 both phones]. Its clock driver writes the power chip's day counter (`RTCDR`) back as it read it and waits until it reads
@@ -162,9 +172,8 @@ The table lists them in the order a bring-up needs them, with what must work fir
 The products crate registers two boards with the UPP_WD2 v3.2E die. The 6600 uses four 8 MiB flash dies and
 runs its MCU at 104 MHz. The 7610 uses two 16 MiB dies and one 8 MiB die, with a 123.5 MHz MCU. Each board's
 system timers count at a quarter of the MCU rate \[D: both kernels' tick periods at their programmed rates\].
-The 6600's global core and its Euro-A variant, each from a package of its own, are the test pair. Its first start asks
-for the time and the date; then it registers on the built-in network, shows its idle screen and sleeps between the
-network's pages.
+The 6600's global core and its Euro-A variant, each from a package of its own, are the test pair. A new phone
+registers on the built-in network, shows its idle screen with the network's time and sleeps between the network's pages.
 
 The 6600's Bluetooth module is not on the accessory interface's port as the 7610's is, but on the CBUS, with an
 interrupt on GenIO 22: `ngfxe-part-wireless::lrb5`. Behind both is the same controller (`controller`). Without an answer

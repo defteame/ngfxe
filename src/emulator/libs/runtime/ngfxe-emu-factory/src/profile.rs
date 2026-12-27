@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The translator's profile an image brings where its lay procedure's do (`ngfxe_emu_proto::factory::brings_profile`),
-//! made by [`make`]: the finished die started once as a phone's first session opens it, through its registration, its
-//! first questions, a text, a call and the menu. What the translators made blocks of meanwhile is the profile
+//! made by [`make`]: the finished die started once as a phone's first session opens it, through its registration, a
+//! text, a call and the menu. What the translators made blocks of meanwhile is the profile
 //! (`ngfxe_emu_proto::factory::PROFILE`, beside the die), and the first session of a phone just downloaded makes those
 //! blocks at their first meeting.
 //!
@@ -135,7 +135,7 @@ fn session(die: Vec<u8>) -> Result<Vec<u8>, String> {
     .ok_or_else(|| "no translator ran".to_owned())
 }
 
-/// The session: the start, its questions answered with their proposals, a text, a call taken and ended, the menu.
+/// The session: the start, a text, a call taken and ended, the menu.
 fn runs(s: &mut Session) -> Result<(), String> {
     while !s.status().network.registered {
         if s.steps() >= REGISTERS {
@@ -143,9 +143,7 @@ fn runs(s: &mut Session) -> Result<(), String> {
         }
         on(s, SECOND / 2)?;
     }
-    on(s, 12 * SECOND)?;
-    press(s, "lsk", 5 * SECOND)?;
-    press(s, "lsk", 10 * SECOND)?;
+    on(s, 27 * SECOND)?;
     s.command(Command::SmsIn {
         from: PEER.to_owned(),
         text: "Hello".to_owned(),

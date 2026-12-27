@@ -54,7 +54,7 @@ fn phone(build: &str) -> Result<Phone, Failed> {
         ..Start::default()
     };
     let mut p = Phone::open("wd2_modem", read_image(build)?, start)?;
-    p.answers(build)?;
+    p.starts(build)?;
     Ok(p)
 }
 

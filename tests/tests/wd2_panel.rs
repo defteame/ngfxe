@@ -149,7 +149,7 @@ fn ramps(c: &mut Checks, place: usize, build: &'static str) -> Result<(), Failed
         ..Start::default()
     };
     let mut p = Phone::open(&what, read_image(build)?, start)?;
-    p.answers(build)?;
+    p.starts(build)?;
     p.press("menu", HOLD)?;
     p.on(2 * SECOND)?;
     for key in std::iter::repeat_n("down", TO_THE_PROGRAM[place]).chain(["right", "select"]) {

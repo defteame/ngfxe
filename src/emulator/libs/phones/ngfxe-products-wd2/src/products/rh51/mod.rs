@@ -836,6 +836,7 @@ static PACKAGE: PackageRule = PackageRule {
         ),
     ),
     settings: None,
+    first_start: Some(Fact::c(&crate::first_start::RH51, crate::first_start::FIRST_START)),
     procedure: ProcedureId("dct4-wd2"),
     content_id: None,
     ev: Ev::c(concat!(
@@ -997,7 +998,7 @@ pub static V4_0421_4: Build = Build {
     }],
     accessory_ids: None,
     status: BuildStatus::Bringup {
-        die: Some("68cf7a7ca1223bbb781eaee53540b1fdb3ae52ccd729a2f18ab43451097fc353"),
+        die: Some("39a63578539fad52a55ffcb7fe630a41a61bf5950e61b39c9b9aac636e06df23"),
         bare_die: None,
     },
     ev: Ev::c(folder!(

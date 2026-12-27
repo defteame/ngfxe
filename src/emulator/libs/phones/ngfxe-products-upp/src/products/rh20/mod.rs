@@ -383,6 +383,7 @@ static PACKAGE: PackageRule = PackageRule {
          typical AFC values (survey:boards), each value's basis in shared::tuning [C:run, D, R]",
     ),
     settings: None,
+    first_start: None,
     procedure: ProcedureId("dct4"),
     content_id: None,
     ev: Ev::c(

@@ -6,9 +6,9 @@
 //!
 //! The die its build pins, started again as a session runs it, no cell on the air, the DSP's own code running (LLE
 //! mode), the power key pressed as the factory's procedure presses it, the microphone hearing [`tones`] (as
-//! `--mic FILE.wav`). S60's two questions at its first start (the time, the date) answered with OK, then from the idle
-//! screen: Menu, Extras, Recorder ([`WALKS`]), Record; after [`RECORD`], Stop; then Play, the recorder's first button.
-//! Each key waits for the screen it is meant for, never for a count of steps: a view S60 hasn't drawn whole drops keys.
+//! `--mic FILE.wav`). From the idle screen: Menu, Extras, Recorder ([`WALKS`]), Record; after [`RECORD`], Stop; then
+//! Play, the recorder's first button. Each key waits for the screen it is meant for, never for a count of steps: a view
+//! S60 hasn't drawn whole drops keys.
 //!
 //! Record waits for one thing more, so that the phone searches for a network while it records: with no cell on the air
 //! it searches again and again, 3.4 s each: every 14 s at first on the 7610, every 24 s on the 6600 \[C:run\]. Record
@@ -56,8 +56,8 @@ use ngfxe_mdi::transcript::Dir;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::{Frontend, sections_differing, steady};
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::phone::panel_took_all;
-use ngfxe_tests::wd2::{ASKED_SHA256, IDLE_SHA256, PHONES};
+use ngfxe_tests::wd2::PHONES;
+use ngfxe_tests::wd2::phone::{idles, panel_took_all, to_idle};
 use ngfxe_tests::{fail, read_image};
 
 /// Steps a slice runs at most before the trial looks at the session's events.
@@ -83,16 +83,12 @@ const STILL: u64 = SECOND / 2;
 /// How long the recorder's view stands unchanged before the walk takes the recording as stopped: while it records, the
 /// view's clock moves every second.
 const STOPPED_STILL: u64 = 2 * SECOND;
-/// How long the walk waits for S60's first question from the start \[C:run: it stands by 580 M steps\].
-const ASKED_BY: u64 = 60 * SECOND;
 /// How long the walk waits for a key's answer on the screen.
 const DRAWN_BY: u64 = 10 * SECOND;
 
 /// A phone's way from its idle screen to the recorder: the screens the walk waits for, each as the RGB888 SHA-256 of
 /// the session's frame.
 struct Walk {
-    /// The idle screen after the two questions.
-    idle: &'static str,
     /// The main menu drawn whole, its first entry chosen. It stands 39 M to 76 M steps after Menu's key, and a key
     /// before it is lost \[C:run: two of six downs lost where the walk gave the 7610's menu 40 M steps\].
     menu: &'static str,
@@ -118,7 +114,6 @@ struct Walk {
 /// 35, and its idle screen, whose wallpaper is the variant's, on the Euro-A die under 43\].
 const WALKS: [Walk; 2] = [
     Walk {
-        idle: IDLE_SHA256,
         menu: "a68b6fda9c5fe5cc77ce562de270c4a721506c6802d98861e51d61fa4ab0f616",
         to_extras: 6,
         extras: "94beb6fae62e556bf041c7928ff30d63d97d3666104a50ed113caf2553a5c5b7",
@@ -128,7 +123,6 @@ const WALKS: [Walk; 2] = [
         headset_call: 12.59,
     },
     Walk {
-        idle: "6d05608aa761629c34bb460fcf767124e7d033924228b1aa45f42b7067cfbbd3",
         menu: "e4b02f62143359bd9fbc1d8450267b3aaac9514eb282df29782347c9de197d7d",
         to_extras: 5,
         extras: "23f4f5cc0bfe12bdce5b62333bf68223e6d51b0a9831f6c638c04d75133fd15f",
@@ -414,6 +408,14 @@ impl Phone {
             .map_or_else(String::new, |f| sha256_hex(f.rgb).to_string())
     }
 
+    /// The phone, the `at`-th of [`PHONES`], runs to its idle screen.
+    fn starts(&mut self, at: usize) -> Result<(), Failed> {
+        to_idle(|steps| {
+            self.run_to(self.f.s.steps() + steps)?;
+            Ok(idles(&self.f.s, at))
+        })
+    }
+
     /// Runs until the screen has changed from `was` and stood `still` steps.
     fn until_new(&mut self, what: &str, was: &str, stands: u64) -> Result<(), Failed> {
         self.until(what, DRAWN_BY, |now, still| now != was && still >= stands)
@@ -666,12 +668,7 @@ fn cut_off(c: &mut Checks, at: usize) -> Result<(), Failed> {
         }
         p.run_to(p.f.s.steps() + SLICE)?;
     }
-    let [time, date] = ASKED_SHA256[at];
-    p.until_screen("S60's first question, the time", time, ASKED_BY)?;
-    p.press("lsk", 0)?;
-    p.until_screen("its second, the date", date, DRAWN_BY)?;
-    p.press("lsk", 0)?;
-    p.until_new("the idle screen", date, 2 * SECOND)?;
+    p.starts(at)?;
     // the screens carry the network's signs here, so each is known by its change and its standing still
     let opens = |p: &mut Phone, key: &str| {
         let was = p.screen();
@@ -728,12 +725,7 @@ fn voice_recorder(c: &mut Checks, at: usize) -> Result<(), Failed> {
     let die = pinned_die(c, build)?;
     let t0 = std::time::Instant::now();
     let mut p = Phone::open_hearing("voice recorder", die, tones())?;
-    let [time, date] = ASKED_SHA256[at];
-    p.until_screen("S60's first question, the time", time, ASKED_BY)?;
-    p.press("lsk", 0)?;
-    p.until_screen("its second, the date", date, DRAWN_BY)?;
-    p.press("lsk", 0)?;
-    p.until_screen("the idle screen", walk.idle, DRAWN_BY)?;
+    p.starts(at)?;
     p.press("menu", 0)?;
     p.until_screen("the main menu", walk.menu, DRAWN_BY)?;
     p.moves("down", walk.to_extras, "the main menu's next row")?;

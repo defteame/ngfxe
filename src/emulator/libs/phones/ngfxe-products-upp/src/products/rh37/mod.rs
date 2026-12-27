@@ -407,6 +407,7 @@ static PACKAGE: PackageRule = PackageRule {
          board's model (shared::tuning) [C:run, D]",
     ),
     settings: None,
+    first_start: None,
     procedure: ProcedureId("dct4-image"),
     content_id: None,
     ev: Ev::c(

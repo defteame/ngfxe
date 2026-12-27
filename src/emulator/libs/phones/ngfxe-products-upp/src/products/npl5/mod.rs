@@ -430,6 +430,7 @@ static PACKAGE: PackageRule = PackageRule {
          default chooses the 5140b's (profile) [C, C:run]",
     ),
     settings: None,
+    first_start: None,
     procedure: ProcedureId("dct4-areas"),
     content_id: None,
     ev: Ev::c(

@@ -293,6 +293,7 @@ static PACKAGE: PackageRule = PackageRule {
          builds do; made from the emulated board's model, shared::tuning)",
     ),
     settings: None,
+    first_start: None,
     procedure: ProcedureId("dct4-image"),
     content_id: None,
     ev: Ev::c(

@@ -743,6 +743,7 @@ static PACKAGE: PackageRule = PackageRule {
     ),
     made: Fact::Unknown("what a die laid without a product file lacks is a trial's to say"),
     settings: None,
+    first_start: None,
     procedure: ProcedureId("dct4-tiku"),
     content_id: None,
     ev: Ev::c(
@@ -799,9 +800,9 @@ const WEB_SET_10: MadeRecord = MadeRecord {
     payload: MadePayload::Words(&[0x68, 0x74, 0x74, 0x70, 0x3A, 0x2F, 0x2F]),
 };
 
-/// *Auto-update of date and time* On, so that a new phone takes the network's time as it registers, ngfxe's choice as on
-/// the DCT-4 phones (`ngfxe-products-upp`'s settings); the factory set leaves it Off. It is item 8 of record 96/0, the
-/// phone's time and date settings: Off 3, On 1, Confirm first 2.
+/// *Auto-update of date and time* On, so that a new phone takes the network's time as it registers, ngfxe's choice as
+/// on the DCT-4 phones (`ngfxe-products-upp`'s settings); the factory set leaves it Off. It is item 8 of record 96/0,
+/// the phone's time and date settings: Off 3, On 1, Confirm first 2.
 const AUTO_UPDATE: MadeRecord = MadeRecord {
     id: 96,
     sub: 0,

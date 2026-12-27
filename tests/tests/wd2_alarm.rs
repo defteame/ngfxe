@@ -5,11 +5,11 @@
 //! nhl10-v5.53.0` makes them): a loud skip of the phone without it.
 //!
 //! The die its build pins, started again as a session runs it with the built-in SIM card in and the default cell on the
-//! air, the DSP's own code running (LLE mode), the power key pressed as the factory's procedure presses it. S60's two
-//! questions at its first start (the time, the date) answered with OK; once the network has the phone, from the idle
-//! screen: Menu, Extras ([`TO_EXTRAS`] rows down), Clock (Extras' fifth), Options, its first line (Set alarm), the time
-//! of the second whole minute from then, OK, and out to the idle screen. There the phone is left alone: its cellular
-//! software sleeps, and wakes for the alarm by the time it kept itself. The trial holds:
+//! air, whose clock is at nine in the morning, the DSP's own code running (LLE mode), the power key pressed as the
+//! factory's procedure presses it. The phone comes to its idle screen by itself; once the network has it and has given
+//! it the time: Menu, Extras ([`TO_EXTRAS`] rows down), Clock (Extras' fifth), Options, its first line (Set alarm), the
+//! time of the second whole minute from then, OK, and out to the idle screen. There the phone is left alone: its
+//! cellular software sleeps, and wakes for the alarm by the time it kept itself. The trial holds:
 //!
 //! - no stop: no reset of the chip, no power-off, nothing the machine's models do not answer;
 //! - left alone at the idle screen, the phone sleeps: its MCU is stopped at most looks;
@@ -30,8 +30,8 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::{Frontend, steady};
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::phone::panel_took_all;
-use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
+use ngfxe_tests::wd2::PHONES;
+use ngfxe_tests::wd2::phone::{MORNING, idles, panel_took_all, to_idle};
 use ngfxe_tests::{fail, read_image};
 
 /// Steps a slice runs at most before the trial looks at the session's events.
@@ -44,9 +44,7 @@ const RATE: u64 = ngfxe_part_audio::AUDIO_RATE as u64;
 const LOOK: u64 = 1_000_000;
 /// How long a screen stands unchanged before the walk takes it as drawn.
 const STILL: u64 = SECOND / 2;
-/// How long the walk waits for S60's first question from the start \[C:run: it stands by 580 M steps\].
-const ASKED_BY: u64 = 60 * SECOND;
-/// How long the walk waits for the network's acceptance after the questions \[C:run: about 25 s after power-on\].
+/// How long the walk waits for the network's acceptance after the idle screen \[C:run: about 25 s after power-on\].
 const REGISTERED_BY: u64 = 40 * SECOND;
 /// How long the walk waits for a key's answer on the screen.
 const DRAWN_BY: u64 = 10 * SECOND;
@@ -89,6 +87,7 @@ impl Phone {
         o.run.interactive = true;
         o.machine.power_hold = Some(dct4_wd2::POWER_PRESS);
         o.sim.spec = String::from(dct4_wd2::SIM);
+        o.net.cell.time = MORNING;
         let inputs = SessionInputs {
             image: Some(Ok(die)),
             ..SessionInputs::default()
@@ -140,11 +139,6 @@ impl Phone {
         let was = self.screen();
         self.press(name)?;
         self.until(what, DRAWN_BY, |now, still| now != was && still >= STILL)
-    }
-
-    /// Runs until the screen is `pin` and has stood [`STILL`] steps, for at most `within` steps from now.
-    fn until_screen(&mut self, what: &str, pin: &str, within: u64) -> Result<(), Failed> {
-        self.until(what, within, |now, still| now == pin && still >= STILL)
     }
 
     /// Runs [`LOOK`] steps at a time until `drawn` holds for the screen and the steps it has stood unchanged, for at
@@ -230,11 +224,10 @@ fn alarm(c: &mut Checks, at: usize) -> Result<(), Failed> {
     )?;
     let t0 = std::time::Instant::now();
     let mut p = Phone::open("alarm", die)?;
-    let [time, date] = ASKED_SHA256[at];
-    p.until_screen("S60's first question, the time", time, ASKED_BY)?;
-    p.press("lsk")?;
-    p.until_screen("its second, the date", date, DRAWN_BY)?;
-    p.moves("lsk", "the idle screen")?;
+    to_idle(|steps| {
+        p.run_to(p.f.s.steps() + steps)?;
+        Ok(idles(&p.f.s, at))
+    })?;
     let by = p.f.s.steps() + REGISTERED_BY;
     while !p.f.s.status().network.registered && p.f.s.steps() < by {
         p.run_to(p.f.s.steps() + LOOK)?;
@@ -257,7 +250,7 @@ fn alarm(c: &mut Checks, at: usize) -> Result<(), Failed> {
     let due = (set / MINUTE + 2) * MINUTE;
     let due_at = set_at + (due - set) * US;
     let (hour, minute) = (due % DAY / (60 * MINUTE), due / MINUTE % 60);
-    // the time asked says "am", which stands: the phone starts at nine in the morning
+    // the time asked says "am", which stands: the network's clock is at nine in the morning
     c.ok(
         &format!("the alarm's time is in the morning ({hour:02}:{minute:02})"),
         hour < 12,

@@ -10,12 +10,12 @@
 //! but for the last few, are filled as a file leaves them that was copied to the phone and deleted ([`lay_dead`]).
 //!
 //! The die is then started as a session runs it, the DSP's own code running (LLE mode), a cell on the air and the
-//! built-in card in, the power key pressed as the factory's procedure presses it. The run goes on until S60's first
-//! question stands, [`ERASES`] blocks have been erased and the drive is whole with no erase under way, at most
+//! built-in card in, the power key pressed as the factory's procedure presses it. The run goes on until S60's idle
+//! screen stands, [`ERASES`] blocks have been erased and the drive is whole with no erase under way, at most
 //! [`LONGEST`]: while the driver cleans a block, its entries lie in two and no block is spare. It holds:
 //!
 //! - no stop: no reset of the chip, no power-off, nothing the machine's models do not answer;
-//! - S60's first question, as a drive with room gives it;
+//! - S60's idle screen, as a drive with room gives it;
 //! - the driver erased blocks of the drive;
 //! - the drive is whole: every block's header, every number once, one spare, every entry's sum and its data's
 //!   ([`faults`]);
@@ -38,8 +38,8 @@ use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::phone::panel_took_all;
-use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
+use ngfxe_tests::wd2::PHONES;
+use ngfxe_tests::wd2::phone::{idles, panel_took_all};
 use ngfxe_tests::{fail, read_image};
 
 /// The run's bound: two minutes of phone time.
@@ -70,14 +70,15 @@ const FIRST_LAID: usize = START + 2 * ENTRY;
 /// The bytes of a laid entry's data, and the entries laid in a block.
 const LAID: (usize, usize) = (512, 120);
 
-/// Where a phone's drive lies, and which of its blocks the trial fills.
+/// Where a phone's drive lies, and how far the trial fills it: from the first block that the procedure left blank
+/// ([`first_blank`]).
 struct Drive {
     /// Its place in the die's file.
     image: Range<usize>,
     /// The chip that holds it, and its place there.
     chip: (usize, usize),
-    /// The blocks filled: from the first that the procedure left blank.
-    filled: Range<usize>,
+    /// The block after the last one filled.
+    filled_to: usize,
 }
 
 /// The drives of [`PHONES`], in their order \[C:fw: the partitions each one's media driver gives the file server\].
@@ -85,12 +86,12 @@ const DRIVES: [Drive; 2] = [
     Drive {
         image: 0x0200_0000..0x0280_0000,
         chip: (2, 0),
-        filled: 7..111,
+        filled_to: 111,
     },
     Drive {
         image: 0x00A0_0000..0x0100_0000,
         chip: (1, 0x0020_0000),
-        filled: 9..85,
+        filled_to: 85,
     },
 ];
 
@@ -127,6 +128,12 @@ fn entry(words: [u32; 4], data: (u16, u16), data_sum: u32) -> Vec<u8> {
     e.extend_from_slice(&data_sum.to_le_bytes());
     e.extend_from_slice(&entry_sum(&e).to_le_bytes());
     e
+}
+
+/// The drive's first block with no more than the two entries each block begins with.
+fn first_blank(d: &[u8]) -> Option<usize> {
+    d.chunks_exact(BLOCK)
+        .position(|b| b.iter().skip(FIRST_LAID).all(|x| *x == 0xFF))
 }
 
 /// Fills the drive's blocks `filled` as a file leaves them that was copied to it and deleted: each block [`LAID`]'s
@@ -309,20 +316,10 @@ fn chip_of<T>(s: &Session, d: &Drive, read: impl FnOnce(Chip, &[u8]) -> T) -> Op
     Some((chip, read(chip, bytes)))
 }
 
-/// The screen: the RGB888 SHA-256 of the session's frame.
-fn screen(s: &Session) -> String {
-    s.frames()
-        .first()
-        .map_or_else(String::new, |f| sha256_hex(f.rgb).to_string())
-}
-
 /// The die started with its drive used up but for the last blocks (the module's text).
 fn uses_its_drive_again(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     let phone = PHONES.iter().position(|(b, _)| *b == build);
-    let (Some(drive), Some(asked)) = (
-        phone.and_then(|k| DRIVES.get(k)),
-        phone.and_then(|k| ASKED_SHA256.get(k)).and_then(|a| a.first()),
-    ) else {
+    let (Some(drive), Some(at)) = (phone.and_then(|k| DRIVES.get(k)), phone) else {
         return Err(fail("no such phone"));
     };
     let mut die = read_image(build)?;
@@ -342,7 +339,12 @@ fn uses_its_drive_again(c: &mut Checks, build: &'static str) -> Result<(), Faile
         Vec::<String>::new(),
         faults(d),
     )?;
-    lay_dead(d, drive.filled.clone())?;
+    let first = first_blank(d).ok_or_else(|| fail("no blank block in the drive"))?;
+    c.ok(
+        &format!("the drive's blocks {first} to {} are filled", drive.filled_to - 1),
+        first < drive.filled_to,
+    )?;
+    lay_dead(d, first..drive.filled_to)?;
     c.eq("faults of the drive as laid", Vec::<String>::new(), faults(d))?;
 
     let mut o = SessionOptions::default();
@@ -355,7 +357,7 @@ fn uses_its_drive_again(c: &mut Checks, build: &'static str) -> Result<(), Faile
     };
     let mut s = Session::open(o, inputs).map_err(|e| fail(format!("the session: {:?}", e.lines)))?;
     let t0 = std::time::Instant::now();
-    let (mut seen, mut asked_at) = (0, None);
+    let (mut seen, mut idle_at) = (0, None);
     let (stop, chip, found, gone) = loop {
         let stop = s.run(GuestDuration::Steps(CHUNK));
         let steps = s.steps();
@@ -374,13 +376,13 @@ fn uses_its_drive_again(c: &mut Checks, build: &'static str) -> Result<(), Faile
             ));
             seen = chip.erases;
         }
-        if asked_at.is_none() && screen(&s) == *asked {
-            asked_at = Some(steps);
+        if idle_at.is_none() && idles(&s, at) {
+            idle_at = Some(steps);
         }
         let last = !matches!(stop, RunStop::Budget) || steps >= LONGEST;
         match read {
             Some((found, gone)) => {
-                let whole = asked_at.is_some() && chip.erases >= ERASES && found.is_empty();
+                let whole = idle_at.is_some() && chip.erases >= ERASES && found.is_empty();
                 if last || whole || !gone.is_empty() {
                     break (stop, chip, found, gone);
                 }
@@ -398,8 +400,8 @@ fn uses_its_drive_again(c: &mut Checks, build: &'static str) -> Result<(), Faile
     };
     let steps = s.steps();
     say(&format!(
-        "wd2_flash {build}: the run ended at step {steps} ({}; {stop:?}) after {:.0} s of host time; S60's first \
-         question by step {asked_at:?}; {} erase(s), {} word(s) programmed, {} suspend(s); {} entries lost, {} \
+        "wd2_flash {build}: the run ended at step {steps} ({}; {stop:?}) after {:.0} s of host time; its idle \
+         screen by step {idle_at:?}; {} erase(s), {} word(s) programmed, {} suspend(s); {} entries lost, {} \
          fault(s) of the drive",
         secs(steps),
         t0.elapsed().as_secs_f64(),
@@ -427,7 +429,7 @@ fn uses_its_drive_again(c: &mut Checks, build: &'static str) -> Result<(), Faile
         Vec::<String>::new(),
         found.into_iter().take(12).collect(),
     )?;
-    c.ok("S60's first question, the time", asked_at.is_some())?;
+    c.ok("S60's idle screen", idle_at.is_some())?;
     panel_took_all(c, &s)
 }
 
@@ -435,7 +437,7 @@ fn main() {
     let phone = |(build, phone): (&'static str, &'static str)| {
         let name = format!(
             "wd2: the {phone} erases its drive's blocks and uses them again: started with the drive used up but for its \
-             last blocks, it asks S60's first question and its drive is whole"
+             last blocks, it comes to its idle screen and its drive is whole"
         );
         trial::on_die(&name, build, false, move |c| uses_its_drive_again(c, build))
     };

@@ -17,11 +17,10 @@
 //!   at the network's frames;
 //! - the burst coder checked the blocks the DSP received, every one good, and encoded the ones it sent.
 //!
-//! S60's two questions at its first start (the time, the date) are then answered with OK, each once it stands on the
-//! screen, and the phone idles for a minute and a few seconds at its idle screen, the cellular software asleep between
-//! the network's pages, and holds:
+//! The phone, with the network's time, then idles for a minute and a few seconds at its idle screen, the cellular
+//! software asleep between the network's pages, and holds:
 //!
-//! - the frame it broadcasts on its MBUS once the questions are answered has gone out and none waits: with no cable on
+//! - the frame it broadcasts on its MBUS once its time is set has gone out and none waits: with no cable on
 //!   the bus nobody answers it. While one waits the phone does not sleep;
 //! - its clock keeps the machine's time: over a minute the kernel's count of ticks and the machine's steps agree within
 //!   one tick, 15.625 ms. A sleep is counted at its end, so what is compared is the least the count is behind in the
@@ -54,7 +53,8 @@ use ngfxe_node_wd2::Wd2Node;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::steady;
 use ngfxe_tests::soak::SECOND;
-use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
+use ngfxe_tests::wd2::PHONES;
+use ngfxe_tests::wd2::phone::{idles, to_idle};
 use ngfxe_tests::{fail, read_image};
 
 /// The run's bound: 40 s of phone time, past the location update's 16 s with room \[C:run\].
@@ -77,11 +77,6 @@ const MBUS: [(u32, u32); 2] = [(0x8000_ACA5, 0x800C_58B4), (0x8000_A989, 0x800C_
 const IDLE: u64 = 60 * SECOND;
 /// See [`IDLE`].
 const READ: u64 = 5 * SECOND;
-/// How long the trial waits for each of S60's questions: the 6600 asks the first some 4 s after its registration
-/// \[C:run\].
-const ASKED_BY: u64 = 30 * SECOND;
-/// How long a question stands unchanged on the screen before it is answered.
-const STANDS: u64 = SECOND / 2;
 /// The longest a text may take to be delivered and a call to ring: a page, its answer and what follows \[S\].
 const ANSWERS: u64 = 10 * SECOND;
 /// How long the call is held, from [`SETTLES`] after its answer.
@@ -308,35 +303,15 @@ fn lines(s: &mut Session, ear: &mut Ear, steps: u64) -> Result<Vec<String>, Fail
     Ok(said)
 }
 
-/// Runs until the question `asked` (its frame's RGB888 SHA-256) has stood [`STANDS`] on the screen, then answers it with
-/// OK.
-fn answers(s: &mut Session, asked: &str) -> Result<(), Failed> {
-    let (by, mut stood) = (s.steps() + ASKED_BY, 0);
-    while stood < STANDS {
-        let step = SECOND / 20;
-        on(s, step)?;
-        let frame = s.frames().first().map(|f| sha256_hex(f.rgb).to_string());
-        stood = if frame.as_deref() == Some(asked) {
-            stood + step
-        } else {
-            0
-        };
-        if s.steps() >= by {
-            return Err(fail(format!(
-                "by step {by} the screen is not the question {asked}: {frame:?}"
-            )));
-        }
-    }
-    press(s, "lsk", 0)
-}
-
 /// The registered phone's minute of idle, a key, a text and a call (the module's text).
-fn idles(c: &mut Checks, s: &mut Session, ear: &mut Ear, build: &str) -> Result<(), Failed> {
+fn idles_a_minute(c: &mut Checks, s: &mut Session, ear: &mut Ear, build: &str) -> Result<(), Failed> {
     let t0 = std::time::Instant::now();
     let phone = PHONES.iter().position(|&(b, _)| b == build);
-    for asked in ASKED_SHA256[phone.ok_or_else(|| fail("no such phone"))?] {
-        answers(s, asked)?;
-    }
+    let at = phone.ok_or_else(|| fail("no such phone"))?;
+    to_idle(|steps| {
+        on(s, steps)?;
+        Ok(idles(s, at))
+    })?;
     on(s, 4 * SECOND)?;
     let from = s.steps();
     let (first, a, of_a) = behind(s, READ)?;
@@ -604,7 +579,7 @@ fn registers(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
         ),
         r.checked > 0 && r.good == r.checked && r.encoded >= u64::from(r.taken),
     )?;
-    idles(c, &mut s, &mut ear, build)?;
+    idles_a_minute(c, &mut s, &mut ear, build)?;
     calls_out(c, &mut s, &mut ear, die)
 }
 

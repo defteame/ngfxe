@@ -14,17 +14,19 @@
 //!   factory set, the start-up reason and the receive tuning its rule makes written by the PERM server and read back,
 //!   the power-off) and the phone switching itself off; then its first boot, the reason asked and found, the C: drive
 //!   formatted and set up by the phone's own code, the phone's own write of the reason once its factory settings are
-//!   restored read back (100), the power-off once the drive has settled answered and the phone off; the die the one
-//!   the build pins, a bring-up die, its permanent memory and its C: drive written. The die is made once and kept in
-//!   the die cache (`NGFXE_CACHE`, as `ngfxe factory build` keeps it; about 40 minutes natively). Started again, the
-//!   die mounts its C: drive and keeps it: no question of the reason at EStart's point, its first question the start's
-//!   later read, which finds 100, no block of the drive's die erased, no start-up note, the screen S60's first
-//!   question, the time. The installer's table offering its `.02` (Euro-A) as the reference variant and its `.26`
-//!   (Russia), the measured unit's, as another, both complete.
+//!   restored read back (100), the power-off once the drive has settled answered and the phone off; then its first
+//!   start, S60's questions answered and the network's time switched on, the phone restarting itself on the last key,
+//!   the power-off answered and the phone off; the die the one the build pins, a bring-up die, its permanent memory and
+//!   its C: drive written. The die is made once and kept in the die cache (`NGFXE_CACHE`, as `ngfxe factory build`
+//!   keeps it; about 40 minutes natively). Started again, the die mounts its C: drive and keeps it: no question of the
+//!   reason at EStart's point, its first question the start's later read, which finds 100, no block of the drive's die
+//!   erased, no start-up note, the screen the idle screen, no question for the time before it. The installer's table
+//!   offering its `.02` (Euro-A) as the reference variant and its `.26` (Russia), the measured unit's, as another, both
+//!   complete.
 //! - The same trial, shorter, of the 6600's build, `nhl10-v5.53.0`, from its two installers, EUR 5.0 with the core
 //!   and EUR 5.06 with the Euro-A variant: its lay the one recorded, both digests matching over it on the board's four
-//!   dies; its factory state and its first boot answered and the phone off at the steps recorded; the die the one the
-//!   build pins (about 22 minutes natively).
+//!   dies; its factory state, its first boot and its first start answered and the phone off at the steps recorded; the
+//!   die the one the build pins (about 22 minutes natively).
 //!
 //! No firmware byte is kept.
 
@@ -33,7 +35,7 @@ use ngfxe_desc::{BuildPins, FilePin};
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_factory::inputs::Files;
 use ngfxe_emu_factory::procedure::dct4_wd2::{self, FlashView};
-use ngfxe_emu_factory::{BuildRecipe, Host, NoLibrary, Options, Trust, die_path, ensure};
+use ngfxe_emu_factory::{BuildRecipe, Host, NoLibrary, Options, Stamp, Trust, die_path, ensure};
 use ngfxe_emu_proto::api::Event;
 use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
@@ -112,7 +114,15 @@ const FIRST_BOOT: (u64, u64, [u64; 2], u64, &str) = (
     5_721_529_579,
     "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
 );
-/// The next boot's budget: past S60's start to its first question, the time, which stands from about 500 M \[C:run\].
+/// The first boot's die, the first start's input \[C:run: behaviour 45\].
+const FIRST_BOOT_DIE: &str = "68cf7a7ca1223bbb781eaee53540b1fdb3ae52ccd729a2f18ab43451097fc353";
+/// The first start as recorded: how many keys, the step the phone restarted itself at, the power-off's answer, the
+/// phone off, and the bytes its C: drive's die then holds \[C:run: behaviour 45\].
+const FIRST_START: (u32, u64, u64, u64, u64) = (23, 4_064_729_482, 5_080_534_016, 5_099_276_640, 756_103);
+/// The power chip's reason as the phone goes off after it: its clock runs by then, its alarm at midnight.
+const FIRST_START_OFF: &str = "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here (the RTC alarm falls \
+                               past --steps)";
+/// The next boot's budget: past S60's start to its idle screen, which stands from about 450 M \[C:run\].
 const NEXT_TICKS: u64 = 1_000_000_000;
 /// Where EStart asks the start-up reason after a failed mount of the C: drive: at about 101 M steps (the first boot's
 /// question) \[C:run: behaviour 44\]. The start's own first read comes at about 133 M once the SIM card is modelled
@@ -120,12 +130,13 @@ const NEXT_TICKS: u64 = 1_000_000_000;
 const NEXT_ESTART: u64 = 110_000_000;
 /// The next boot's questions of the start-up reason, all past EStart's point: the first the start's later read, which
 /// finds the phone's own 100, so no restore of factory settings follows, and how many in all \[C:run: behaviour 45\].
-const NEXT_REASONS: (u64, usize) = (133_087_295, 6);
+const NEXT_REASONS: (u64, usize) = (132_965_413, 8);
 /// The start-up note's screen, "Phone start-up failed. Contact the retailer.", by its digest (`tests/src/wd2.rs`'s
 /// `SCREEN_SHA256`).
 const START_UP_NOTE: &str = ngfxe_tests::wd2::SCREEN_SHA256;
-/// The next boot's screen at its budget, by the digest of its RGB888 rows: S60's question for the time \[C:run\].
-const NEXT_SCREEN: &str = "cc96ec3c57307816627d87eac9f24636d46a5e54b3eef59a64ef816c91dbe035";
+/// The next boot's screen at its budget, by the digest of its RGB888 rows: the idle screen of a phone no cell answers
+/// \[C:run\].
+const NEXT_SCREEN: &str = "42323a34b597a8b44ab72ff2974fd1104bf390531ae3e67be33bc63083b238fc";
 /// The shelf archive and its EA 1.0 installer.
 const SHELF: &str = "7610 RH-51.zip";
 const MEMBER: &str = "7610 RH-51/RH-51_dp_EA_v_1_0_MCU4_0421_4-Jun03-115058.exe";
@@ -146,6 +157,9 @@ const FACTORY_STATE_6600: (u64, &str) = (
 /// steps of the read-back of its own reason and of the power-off's answer, and the phone off \[C:run: behaviour 44\].
 const FIRST_BOOT_6600: (u64, u64, [u64; 2], u64) =
     (106_178_408, 476_954, [5_600_195_328, 5_700_134_400], 5_719_625_686);
+/// Its first boot's die, the first start's input, and its first start, as [`FIRST_START`] \[C:run: behaviour 45\].
+const FIRST_BOOT_DIE_6600: &str = "3781ead5e47ee3e4354ae88856cf97939306b27ed808b0805ff5b9312642cbc2";
+const FIRST_START_6600: (u32, u64, u64, u64, u64) = (25, 4_936_186_865, 5_954_134_528, 5_972_257_892, 945_447);
 /// Its C: drive in the boot slot: from the first whole block past the variant's extension ROM to the second die's end.
 const C_DRIVE_6600: std::ops::Range<usize> = 0x0094_0000..0x0100_0000;
 
@@ -218,6 +232,7 @@ fn synthetic_recipe() -> BuildRecipe {
         sw_type: None,
         made: &[],
         settings: &[],
+        first_start: &[],
         trust: Trust::Unverified,
         board: first_board(),
         dsp: DspChoice::Lle,
@@ -328,8 +343,8 @@ fn installer_or_skip(test: &str, pin: &FilePin, shelf: &str, member: &str) -> Op
 
 #[test]
 #[ignore = "a firmware trial: the 7610's first build from NGFXE_FIRMWARES"]
-fn the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boot() {
-    let test = "wd2_factory::the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boot";
+fn the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_start() {
+    let test = "wd2_factory::the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_start";
     let Some(installer) = installer_or_skip(test, &pins_of(BUILD).package, SHELF, MEMBER) else {
         return;
     };
@@ -373,7 +388,7 @@ fn the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boo
         "{test}"
     );
     assert_eq!(sha256_hex(&laid).to_string(), LAID, "{test}: the lay recorded");
-    // the die: the lay booted for its factory state, then its first boot
+    // the die: the lay booted for its factory state, then its first boot, then its first start
     let started = std::time::Instant::now();
     let ready = ensure(&r, &host, &Options::default()).expect("the die made");
     say(&format!(
@@ -450,14 +465,9 @@ fn the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boo
     );
     let die = host.read(&die_path(&r.build)).expect("the die in the cache");
     assert_eq!(sha256_hex(&die).to_string(), s.die.image.sha256);
-    assert_eq!(f.sha256, s.die.image.sha256, "{test}: the first boot's die is the die");
+    assert_eq!(f.sha256, FIRST_BOOT_DIE, "{test}: the first boot's die as recorded");
     assert_eq!(die.len(), 0x0280_0000, "{test}: the boot slot");
-    let c_drive = &die[0x0200_0000..];
-    assert_eq!(
-        c_drive.iter().filter(|x| **x != 0xFF).count() as u64,
-        f.written,
-        "{test}: the C: drive's die written by the phone, where the lay left it erased"
-    );
+    first_start(test, &ready.stamp, &die[0x0200_0000..], FIRST_START);
     assert!(laid[0x0200_0000..].iter().all(|x| *x == 0xFF));
     // the permanent memory, the second die's top 256 KiB in the slot: written by the phone, where the lay left it erased
     let pmm = 0x0100_0000 + (0x02FC_0000 - 0x0200_0000)..0x0200_0000;
@@ -482,8 +492,40 @@ fn the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boo
     ));
 }
 
-/// The 6600's build, made as the 7610's is: laid on its board's four dies, then booted for its factory state and its
-/// first boot, into the die it pins.
+/// The first start in the stamp `s`, held to `recorded` ([`FIRST_START`]): the questions answered, the network's time
+/// switched on, the phone's own restart on the last key, its power-off answered and the phone off by its own hand; the
+/// die it left the die, with that many bytes written on its C: drive, `c_drive`.
+fn first_start(test: &str, s: &Stamp, c_drive: &[u8], recorded: (u32, u64, u64, u64, u64)) {
+    let f = s.first_start.as_ref().expect("its first start");
+    let answered: Vec<(&str, u64, &str)> = f
+        .answers
+        .iter()
+        .map(|a| (a.what.as_str(), a.at, a.bytes.as_str()))
+        .collect();
+    let written = c_drive.iter().filter(|x| **x != 0xFF).count() as u64;
+    say(&format!(
+        "{test}: the first start: {} keys, the phone's own restart at {}; {answered:?}; off at {} ({}); {written} \
+         bytes written on the C: drive",
+        f.keys, f.restart_at, f.off_at, f.off_reason
+    ));
+    let (keys, restart_at, off, off_at, bytes) = recorded;
+    assert_eq!(
+        (f.keys, f.restart_at, answered, f.off_at, f.off_reason.as_str(), written),
+        (
+            keys,
+            restart_at,
+            vec![("power off: 68 00", off, "01 24 00 68 00 00")],
+            off_at,
+            FIRST_START_OFF,
+            bytes
+        ),
+        "{test}: the first start as recorded"
+    );
+    assert_eq!(f.sha256, s.die.image.sha256, "{test}: the first start's die is the die");
+}
+
+/// The 6600's build, made as the 7610's is: laid on its board's four dies, then booted for its factory state, its first
+/// boot and its first start, into the die it pins.
 #[test]
 #[ignore = "a firmware trial: the 6600's build from NGFXE_FIRMWARES"]
 fn the_6600s_build_is_laid_and_booted_into_the_die_it_pins() {
@@ -579,10 +621,10 @@ fn the_6600s_build_is_laid_and_booted_into_the_die_it_pins() {
     assert_eq!(sha256_hex(&die).to_string(), s.die.image.sha256);
     assert!(laid[C_DRIVE_6600].iter().all(|x| *x == 0xFF));
     assert_eq!(
-        die[C_DRIVE_6600].iter().filter(|x| **x != 0xFF).count() as u64,
-        f.written,
-        "{test}: the C: drive written by the phone"
+        f.sha256, FIRST_BOOT_DIE_6600,
+        "{test}: the first boot's die as recorded"
     );
+    first_start(test, &ready.stamp, &die[C_DRIVE_6600], FIRST_START_6600);
     assert_eq!(
         Some(s.die.image.sha256.as_str()),
         b.reference_die(),
@@ -594,11 +636,11 @@ fn the_6600s_build_is_laid_and_booted_into_the_die_it_pins() {
     ));
 }
 
-/// The phone started again from the first boot's die, as a session runs it: its C: drive mounted on flash, so the
+/// The phone started again from the die, as a session runs it: its C: drive mounted on flash, so the
 /// kernel side asks no start-up reason at EStart's point (it asks only after a failed mount), the reason never "not
 /// found", its first question the start's later read, which finds the phone's own 100; the drive kept, no block of its
-/// die erased (no format, no restore of factory settings); the start-up note gone from the screen, which shows S60's
-/// question for the time, by its digest.
+/// die erased (no format, no restore of factory settings); the start-up note gone from the screen, which shows the idle
+/// screen and no question, by its digest.
 fn next_boot(test: &str, die: Vec<u8>) {
     let mut o = SessionOptions::default();
     o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));

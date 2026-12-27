@@ -4,11 +4,11 @@
 //! `--features wd2` and each phone's die in the die cache (`NGFXE_CACHE`; `ngfxe factory build rh51-v4.0421.4
 //! nhl10-v5.53.0` makes them): a loud skip of the phone without it.
 //!
-//! The die started for the first time, S60's two questions answered as they stand (09:00 on 1 January 2004), the phone
-//! switched off by its key once its time's first minute is over: it can load its chip's clock with whole minutes alone, so
-//! it loads it again at that minute, some seconds behind until then \[C:run\]. The session leaves what an app keeps of it,
-//! the flash and the power chip's clock, and the next one starts from these, the clock a day and some hours on as the app
-//! puts it. Held:
+//! The die started for the first time, the phone's time the network's, the phone switched off by its key once its time's
+//! first minute is over: it can load its chip's clock with whole minutes alone, so it loads it again at that minute, some
+//! seconds behind until then \[C:run\]. The session leaves what an app keeps of it, the flash and the power chip's clock,
+//! and the next one starts from these, the clock a day and some hours on as the app puts it, on a network that sends no
+//! time. Held:
 //!
 //! - the clock it leaves has the phone's own time of day;
 //! - the phone comes to its idle screen with no question, and its own time, as its kernel keeps it, is the first
@@ -16,7 +16,7 @@
 //! - the second session's log, whose header holds the clock it started with, replays to the same machine, with the
 //!   messages between its processors printed (`--dsp-log`) as without;
 //! - a phone kept by an older build, whose clock was saved as 0 with its registers, takes it as lost and asks for the time
-//!   and the date once more; from then on it has them.
+//!   and the date once more; from then on it has the ones answered, on the same network without time.
 //!
 //! It prints times, never a byte of the phones' memory. No firmware byte is kept.
 
@@ -29,7 +29,7 @@ use ngfxe_tests::read_image;
 use ngfxe_tests::session::{Logged, in_process, replay_and_hold};
 use ngfxe_tests::soak::SECOND;
 use ngfxe_tests::wd2::PHONES;
-use ngfxe_tests::wd2::phone::{MINUTE_OVER, Phone, SOFT_KEYS, Start, panel_took_all};
+use ngfxe_tests::wd2::phone::{MINUTE_OVER, NO_TIME, Phone, SOFT_KEYS, Start, panel_took_all};
 
 /// Microseconds a second.
 const US: u64 = 1_000_000;
@@ -101,6 +101,7 @@ fn kept(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     };
     let start = Start {
         clock: Some(given(left)),
+        time: NO_TIME,
         ..Start::default()
     };
     let mut p = Phone::open(&format!("{what}: kept"), die.clone(), start)?;
@@ -134,6 +135,7 @@ fn kept(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
 fn asked_again(c: &mut Checks, build: &'static str, die: Vec<u8>, clock: RtcState) -> Result<(), Failed> {
     let start = Start {
         clock: Some(clock),
+        time: NO_TIME,
         ..Start::default()
     };
     let mut p = Phone::open(&format!("wd2_clock {build}: kept by an older build"), die, start)?;

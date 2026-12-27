@@ -137,7 +137,7 @@ fn start(near: bool) -> Result<(u64, String, String), Failed> {
         pc.listen(true);
         p.meets(pc);
     }
-    p.answers(BUILD)?;
+    p.starts(BUILD)?;
     let mut sound = Vec::new();
     p.f.s.drain_audio(&mut sound);
     let sound: Vec<u8> = sound.iter().flat_map(|s| s.to_le_bytes()).collect();

@@ -117,7 +117,7 @@ fn a_call(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
         ..Start::default()
     };
     let mut p = Phone::open("wd2_headset", read_image(build)?, start)?;
-    p.answers(build)?;
+    p.starts(build)?;
     p.on(SETTLED)?;
     let pc = Computer::with_headset(&p.f.s);
     p.meets(pc);

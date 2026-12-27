@@ -181,6 +181,7 @@ impl Walker {
                     pm_sources,
                     made,
                     settings,
+                    first_start,
                     procedure: _,
                     content_id,
                     ev,
@@ -197,6 +198,13 @@ impl Walker {
                 self.fact(&format!("{designator}.package.made"), made);
                 if let Some(s) = settings {
                     self.fact(&format!("{designator}.package.settings"), s);
+                }
+                if let Some(k) = first_start {
+                    self.fact(&format!("{designator}.package.first_start"), k);
+                    assert!(
+                        k.value().is_some_and(|k| !k.is_empty()),
+                        "{designator}: a first start with no key"
+                    );
                 }
                 self.ev(&format!("{designator}.package"), ev);
             }

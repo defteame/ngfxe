@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The WD2 procedure (`dct4-wd2`): the die of a WD2 build (the 7610's) laid from its package's core and variant, then
-//! booted for its factory state and its first boot.
+//! booted for its factory state, its first boot and its first start.
 //!
 //! The package's flashing steps \[C:fw: the product's flashing file, `RH_51.ini`, and the product codes' files\], and
 //! where each is done:
@@ -12,7 +12,7 @@
 //! | 2 | the variant (the product code's `PpmId`), its erase areas | its areas cleared and its records laid over the core's, those in the core's window deciphered with the core's key |
 //! | 3 | after the flash: the variant's version read (`AfterFlashDelay` 5 s), a change to mode 5 (35 s), the factory set at level 0 (`FactorySetTimeOut` 120 s) | stage C, the factory state ([`factory_state`]): the laid die booted on the DSP's own code, the factory set (Full, `43 01`) once S60's start is done, the start-up reason and the receive tuning written by the PERM server and read back, then the power-off at the PC's request, the run ending as the phone switches itself off; the version read and the mode change left out (row `ngfxe-emu-factory::mode-change`) |
 //! | 4 | the product code's restore: its product profile (`default.pp`) | not done (row `ngfxe-emu-factory::product-profile`) |
-//! | 5 | the phone's first start: it formats its C: drive and runs S60's start, whose questions (the time, then the date \[C:fw: `Startup.app`\]) a person answers, then is switched off | the first boot ([`first_boot`]): the factory state's die started, the C: drive formatted by the phone's own code on the start-up reason, its own write of the reason once it has restored its factory settings read back, S60's start run on until the drive has settled, then the power-off at the PC's request; Startup's questions are not answered (row `ngfxe-emu-factory::startup-questions`) |
+//! | 5 | the phone's first start: it formats its C: drive and runs S60's start, whose questions (the time, then the date \[C:fw: `Startup.app`\]) a person answers, then is switched off | the first boot ([`first_boot`]): the factory state's die started, the C: drive formatted by the phone's own code on the start-up reason, its own write of the reason once it has restored its factory settings read back, S60's start run on until the drive has settled, then the power-off at the PC's request; then the first start ([`first_start`]): the questions answered with a person's keys as they stand, the network's time switched on in the phone's menu, ngfxe's own choice, on which the phone restarts itself, the power-off again |
 //!
 //! The die is the board's boot slot: its NOR dies, as the board's description gives them
 //! (`ngfxe_catalogue::media::flash_dies`), end to end in base order, as the line's node crate lays them \[C:
@@ -34,6 +34,11 @@
 //! answered in the trace, the C: drive written, and the phone's own write of the reason, read back
 //! ([`first_boot_check`]).
 //!
+//! The keys of the first start are the phone's package rule's (`PackageRule::first_start`). The phone restarts itself
+//! on the last of them and on nothing else it is asked there, so the restart in its time proves the whole way
+//! ([`first_start_check`]). A phone that went another way (a variant or a version whose menu differs) keeps the first
+//! boot's die, and asks its person as before.
+//!
 //! The receive tuning is each phone's own, measured when it is made or repaired; a package holds none. At each start
 //! the DSP's own code asks the PERM server for it, the permanent memory's record 1, and without it keeps the gain of
 //! every step of its receiver zero \[C:run\], so each level it works out is off by that gain \[C:fw\]. The records the
@@ -43,19 +48,20 @@
 //! Each start presses the power key for two seconds ([`POWER_PRESS`]): the boot reads the key once, after its first
 //! second, and switches the phone off where it has been let go.
 //!
-//! Pinned machine options: the built-in SIM ([`SIM`]) and no network in both stages (a phone in a factory fixture camps
+//! Pinned machine options: the built-in SIM ([`SIM`]) and no network in every stage (a phone in a factory fixture camps
 //! on no cell, so the die does not depend on the virtual cell), each named in the stage's options, so a change of the
 //! session's defaults does not move the dies.
 //!
 //! Its recipe ([`recipe`]) is a registered build's whose package rule names this procedure, made by name only (`ngfxe
 //! factory build <build>`), never among the reference recipes ([`crate::recipes`]): its key names the procedure and
 //! its revision ([`REVISION`]) and the DSP's own code. Its stamp carries `bringup`, what the lay leaves out ([`LACKS`]),
-//! and `ngfxe factory publish` publishes the die with it: it was booted for its factory state and its first boot.
+//! and `ngfxe factory publish` publishes the die with it: it was booted for its factory state, its first boot and its
+//! first start.
 
 use ngfxe_bytes::hex::HexSpaced;
 use ngfxe_bytes::{Extent, IoError, ReadAt};
 use ngfxe_catalogue::media::FlashDie;
-use ngfxe_desc::{Build, ImageRole, MadeRecord, ProcedureId, Product};
+use ngfxe_desc::{Build, Fact, FirstKey, ImageRole, MadeRecord, ProcedureId, Product};
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_core::{Fidelity, Rung};
 use ngfxe_emu_proto::common::HostPath;
@@ -79,7 +85,7 @@ use crate::inputs::{At, Files, Inputs, McuHow, Members};
 use crate::make::{self, Options, Say, Stages};
 use crate::recipe::{BuildRecipe, Library, Trust, installers};
 use crate::stages::{self, Answer, Run};
-use crate::stamp::{AnswerStamp, BringupStamp, FirstBoot, Key, LayStamp, Stamp, fingerprint};
+use crate::stamp::{AnswerStamp, BringupStamp, FirstBoot, FirstStart, Key, LayStamp, Stamp, fingerprint};
 
 /// The procedure's id (a package rule's `procedure`).
 pub const PROCEDURE: ProcedureId = ProcedureId("dct4-wd2");
@@ -104,8 +110,8 @@ pub(crate) const ROW: super::Procedure = super::Procedure {
 
 /// What a die of this procedure leaves out, as its stamp names it, then in `the NAND` what the stamp says of the board's
 /// other media.
-pub const LACKS: &str = "S60's start-up questions unanswered on its first start; no product profile restored, no \
-                         mode change before the factory set, the start-up reason a stand-in";
+pub const LACKS: &str = "no product profile restored, no mode change before the factory set, the start-up reason a \
+                         stand-in";
 
 /// The procedure's stand-ins and the package's steps it leaves out, each a known-limitations row (`cargo xtask
 /// check-debt` reads them).
@@ -130,13 +136,6 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L0,
         target: Rung::L1,
     },
-    // the first boot answers none of S60's start-up questions: no keys pressed, so its start stands at the first of
-    // them, the time
-    Fidelity {
-        device: "startup-questions",
-        rung: Rung::L0,
-        target: Rung::L1,
-    },
     // the power key pressed for two seconds at each start, a length chosen past the boot's check of the key, the
     // board's own press too (`start_hold_ms` of its key set), which a session takes where it is told none
     Fidelity {
@@ -154,7 +153,7 @@ const DEBT: &[Fidelity] = &[
 /// own press the same (row `ngfxe-emu-factory::power-press`): a session told no press holds the key as long.
 pub const POWER_PRESS: u64 = 2 * dct4::MACHINE_HZ;
 
-/// The SIM card in the holder in both stages, as `--sim` spells it: the built-in test card, no PIN asked, the one the
+/// The SIM card in the holder in every stage, as `--sim` spells it: the built-in test card, no PIN asked, the one the
 /// other procedures' phones start with. Its subscriber is the same for every die.
 pub const SIM: &str = "mini";
 
@@ -495,6 +494,76 @@ pub fn first_boot() -> SessionOptions {
     stage_options(FACTORY, F2_STEPS, first_boot_messages())
 }
 
+/// The first boot's die, which the first start begins from: a work file's name.
+pub const BOOTED: &str = "booted.nor";
+/// How long each key of the first start is held: 120 ms.
+pub const KEY_HELD: u64 = 3_120_000;
+/// How long after its last key, the Yes to "Phone will restart. Continue?", the phone may take to restart itself: it
+/// does within a second \[C:run\].
+pub const F3_RESTARTS: u64 = 5 * dct4::MACHINE_HZ;
+/// When the first start asks the phone to power off, after its last key: S60's start is done and its idle screen drawn
+/// some 16 s after the restart, its C: drive settled \[C:run\].
+pub const F3_OFF_AFTER: u64 = 40 * dct4::MACHINE_HZ;
+/// The first start's budget after that request: S60's shutdown switches the phone off within 2 s, the cellular
+/// software's timer after 10 s where Symbian sends no word ([`F2_STEPS`]).
+pub const F3_OFF_WITHIN: u64 = 20 * dct4::MACHINE_HZ;
+
+/// The keys of the first start as a scripted user presses them (`STEP:KEY:HOLD`), and the step of the last.
+fn pressed(keys: &[FirstKey]) -> (String, u64) {
+    let mut at = 0;
+    let all: Vec<String> = keys
+        .iter()
+        .map(|k| {
+            at += u64::from(k.after_ms) * (dct4::MACHINE_HZ / 1_000);
+            format!("{at}:{}:{KEY_HELD}", k.key)
+        })
+        .collect();
+    (all.join(","), at)
+}
+
+/// The first start's messages: the power-off, once the phone has restarted itself after `last` and stands idle.
+fn first_start_messages(last: u64) -> Vec<Message> {
+    vec![Message::power_off(last + F3_OFF_AFTER)]
+}
+
+/// The first start's options: the first boot's die, the built-in SIM ([`SIM`]) and no network, the DSP's own code, the
+/// power key's press ([`POWER_PRESS`]), `keys` pressed, then the power-off at the PC's request; the run ends when the
+/// phone switches itself off.
+#[must_use]
+pub fn first_start(keys: &[FirstKey]) -> SessionOptions {
+    let (keys, last) = pressed(keys);
+    let mut o = stage_options(BOOTED, last + F3_OFF_AFTER + F3_OFF_WITHIN, first_start_messages(last));
+    o.scripts.keys = Some(keys);
+    o
+}
+
+/// The first start held to the phone's own signals: it restarted itself once, on the last of `keys`
+/// ([`F3_RESTARTS`]); no "not found" of the start-up reason, so its C: drive was mounted; the power-off answered
+/// `68 00`, then the phone off after the request. Returns the restart's step, the answers, and the phone's off step and
+/// reason.
+///
+/// # Errors
+/// [`FactoryError::Failed`] at the first boot, naming the first signal missing or wrong.
+pub fn first_start_check(run: &Run, keys: &[FirstKey]) -> Result<(u64, Vec<Answer>, u64, String), FactoryError> {
+    let failed = |why: String| FactoryError::failed(Stage::FirstBoot, why);
+    let (_, last) = pressed(keys);
+    let restart_at = match run.started_again.as_slice() {
+        [(at, _)] if (last..=last + F3_RESTARTS).contains(at) => *at,
+        [] => return Err(failed(String::from("the phone did not restart itself on the last key"))),
+        [(_, line), ..] => return Err(failed(format!("the phone started again at another time: {line}"))),
+    };
+    if run.lines.iter().any(|l| l.text.contains(REASON_NOT_FOUND)) {
+        return Err(failed(String::from(
+            "the start-up reason was not found: the phone took a RAM drive for its C: drive",
+        )));
+    }
+    let answers = answers(run, &first_start_messages(last), Stage::FirstBoot)?;
+    match &run.power_off {
+        Some((at, why)) if *at >= last + F3_OFF_AFTER => Ok((restart_at, answers, *at, why.clone())),
+        _ => Err(failed(String::from("the phone did not switch itself off"))),
+    }
+}
+
 /// The step of a trace line, as the trace window stamps it (`OSMO ts=<step> …`).
 fn trace_step(line: &str) -> Option<u64> {
     let ts = line.split_whitespace().find_map(|w| w.strip_prefix("ts="))?;
@@ -595,19 +664,81 @@ fn run_first_boot(
     let record = FirstBoot {
         reason_at,
         written,
-        answers: answers
-            .iter()
-            .map(|x| AnswerStamp {
-                what: String::from(x.what),
-                at: x.at,
-                bytes: HexSpaced(&x.bytes).to_string(),
-            })
-            .collect(),
+        answers: stamped(&answers),
         off_at,
         off_reason,
         sha256: sha256_hex(&run.die).to_string(),
     };
     Ok((record, run.die))
+}
+
+/// `answers` as a stamp keeps them.
+fn stamped(answers: &[Answer]) -> Vec<AnswerStamp> {
+    answers
+        .iter()
+        .map(|x| AnswerStamp {
+            what: String::from(x.what),
+            at: x.at,
+            bytes: HexSpaced(&x.bytes).to_string(),
+        })
+        .collect()
+}
+
+/// The first start's run on the first boot's die `booted` ([`first_start`]), held to the phone's signals
+/// ([`first_start_check`]), its lines said; its record and the die it left. Where the recipe names no keys, or the
+/// phone went another way than they mean, no record and `booted` as it is: its phone asks its person.
+fn run_first_start(
+    r: &BuildRecipe,
+    host: &dyn Host,
+    opts: &Options,
+    booted: Vec<u8>,
+    say: &mut Say<'_>,
+) -> Result<(Option<Box<FirstStart>>, Vec<u8>), FactoryError> {
+    if r.first_start.is_empty() {
+        return Ok((None, booted));
+    }
+    say.line(format!(
+        "first start: S60's questions answered as they stand and the network's time switched on in the phone's menu, \
+         {} keys",
+        r.first_start.len()
+    ));
+    let run = stages::run(
+        Stage::FirstBoot,
+        make::with_dsp(first_start(r.first_start), r),
+        SessionInputs {
+            image: Some(Ok(booted.clone())),
+            builtin_signatures: false,
+            ..SessionInputs::default()
+        },
+    )?;
+    if opts.keep_work {
+        make::write(host, &make::work(&r.build, "firstStart.log"), run.log().as_bytes())?;
+    }
+    let (restart_at, answers, off_at, off_reason) = match first_start_check(&run, r.first_start) {
+        Ok(seen) => seen,
+        Err(why) => {
+            say.line(format!(
+                "first start: left out, the phone asks for its time at its next start: {why}"
+            ));
+            return Ok((None, booted));
+        }
+    };
+    say.line(format!(
+        "first start: the phone restarted itself on the last key, at step {restart_at}"
+    ));
+    for x in &answers {
+        say.line(format!("  {:<54} at step {}  ({})", x.what, x.at, HexSpaced(&x.bytes)));
+    }
+    say.line(format!("  {:<54} at step {off_at}  ({off_reason})", "the phone off"));
+    let record = FirstStart {
+        keys: u32::try_from(r.first_start.len()).unwrap_or(u32::MAX),
+        restart_at,
+        answers: stamped(&answers),
+        off_at,
+        off_reason,
+        sha256: sha256_hex(&run.die).to_string(),
+    };
+    Ok((Some(Box::new(record)), run.die))
 }
 
 /// The recipe of `product`'s `build`, its files where `lib` keeps them; `None` for a build without pins, an MCU version
@@ -640,8 +771,9 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         sw_type: None,
         // the receive tuning, written through the phone in its factory state
         made: rule.made.value().unwrap_or_default(),
-        // ngfxe writes no setting of its own on this die
+        // ngfxe writes no setting of its own on this die: the phone sets it itself, at its first start
         settings: &[],
+        first_start: rule.first_start.as_ref().and_then(Fact::value).unwrap_or_default(),
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),
@@ -1016,8 +1148,9 @@ fn run_factory_state(
     Ok(make::answered(run, answers, (off_at, off_reason), say))
 }
 
-/// Lays the die of `r` from its core and variant, checks it as the boot does, boots it for its factory state (F1) and
-/// its first boot (F2), and writes the die the phone left, the work files and the stamp to the cache.
+/// Lays the die of `r` from its core and variant, checks it as the boot does, boots it for its factory state (F1), its
+/// first boot (F2) and its first start (F3), and writes the die the phone left, the work files and the stamp to the
+/// cache.
 #[inline(never)]
 pub(crate) fn build(
     r: &BuildRecipe,
@@ -1039,7 +1172,12 @@ pub(crate) fn build(
         make::write(host, &make::work(b, FACTORY), &c.die)?;
     }
     make::check_cancel(host, Stage::FirstBoot)?;
-    let (first, die) = run_first_boot(r, host, opts, &c.die, &lay.unwritten, &mut say)?;
+    let (first, booted) = run_first_boot(r, host, opts, &c.die, &lay.unwritten, &mut say)?;
+    if opts.keep_work {
+        make::write(host, &make::work(b, BOOTED), &booted)?;
+    }
+    make::check_cancel(host, Stage::FirstBoot)?;
+    let (start, die) = run_first_start(r, host, opts, booted, &mut say)?;
     let die_sha = sha256_hex(&die).to_string();
     let golden = make::say_die(r, &die_sha, &mut say);
     let mut stamp = make::stamp(
@@ -1062,6 +1200,7 @@ pub(crate) fn build(
         t0,
     );
     stamp.first_boot = Some(Box::new(first));
+    stamp.first_start = start;
     make::finish(host, b, &say, &die, &[], None, stamp)
 }
 
@@ -1492,6 +1631,98 @@ mod tests {
         on.power_off = None;
         let e = first_boot_check(&on, &c).expect_err("on").to_string();
         assert!(e.contains("did not switch itself off"), "{e}");
+    }
+
+    /// Three keys of a first start, the last at 34 s.
+    const KEYS: [FirstKey; 3] = [
+        FirstKey {
+            after_ms: 30_000,
+            key: "lsk",
+        },
+        FirstKey {
+            after_ms: 400,
+            key: "down",
+        },
+        FirstKey {
+            after_ms: 3_600,
+            key: "lsk",
+        },
+    ];
+    /// The step of the last of [`KEYS`].
+    const LAST: u64 = 34 * dct4::MACHINE_HZ;
+
+    /// The first start's run: the first boot's die, the DSP's own code, the built-in SIM and no network, each key at
+    /// the sum of the waits before it, the power-off asked once after the last; no end but the phone's.
+    #[test]
+    fn the_first_start_presses_its_keys_then_powers_the_phone_off() {
+        let o = first_start(&KEYS);
+        assert_eq!(
+            o.scripts.keys.as_deref(),
+            Some("780000000:lsk:3120000,790400000:down:3120000,884000000:lsk:3120000")
+        );
+        assert_eq!(o.machine.dsp, DspChoice::Lle);
+        assert_eq!((o.sim.spec.as_str(), o.net.cell.on), ("mini", false));
+        assert_eq!(o.machine.power_hold, Some(POWER_PRESS));
+        assert_eq!(o.media.image, Some(ImageSource::Flash(HostPath::from(BOOTED))));
+        assert_eq!(o.run.steps, LAST + F3_OFF_AFTER + F3_OFF_WITHIN);
+        let f = o.links.fbus_script.as_ref().expect("its script");
+        assert_eq!(
+            f.sends
+                .iter()
+                .map(|s| (s.at, s.msg_type, s.payload.clone()))
+                .collect::<Vec<_>>(),
+            [(LAST + F3_OFF_AFTER, dct4::PN_MTC, dct4::MTC_POWER_OFF.to_vec())]
+        );
+        assert!(f.until.is_none() && f.walk.is_none());
+    }
+
+    /// A first start's run: restarted on its last key, the power-off answered, the phone off.
+    fn started_run() -> Run {
+        let off = LAST + F3_OFF_AFTER;
+        Run {
+            lines: vec![line("panel ...")],
+            rx: vec![rx(off + 1, dct4::PN_MTC, &[0x01, 0x24, 0x00, 0x68, 0x00, 0x00])],
+            power_off: Some((off + 9, String::from("the firmware wrote WDR = 0"))),
+            started_again: vec![(LAST + 26_000, reset_line().1)],
+            steps: off + 9,
+            ..booted_run()
+        }
+    }
+
+    /// The first start is held to the phone's own signals: one restart, on the last key, its C: drive mounted, the
+    /// power-off answered and the phone off after it; no restart, one at another time, a second one, a "not found" of
+    /// the start-up reason, no answer or the phone still on fails it in words.
+    #[test]
+    fn the_first_start_is_held_to_the_phone_s_signals() {
+        let (restart, answers, off, why) = first_start_check(&started_run(), &KEYS).expect("started");
+        assert_eq!(
+            (restart, off, why.as_str()),
+            (LAST + 26_000, LAST + F3_OFF_AFTER + 9, "the firmware wrote WDR = 0")
+        );
+        assert_eq!(answers.iter().map(|a| a.what).collect::<Vec<_>>(), ["power off: 68 00"]);
+        let fails = |change: fn(&mut Run), says: &str| {
+            let mut r = started_run();
+            change(&mut r);
+            let e = first_start_check(&r, &KEYS).expect_err(says).to_string();
+            assert!(e.contains(says), "{e}");
+        };
+        fails(|r| r.started_again.clear(), "did not restart itself");
+        fails(|r| r.started_again[0].0 = LAST - 1, "started again at another time");
+        fails(
+            |r| r.started_again[0].0 = LAST + F3_RESTARTS + 1,
+            "started again at another time",
+        );
+        fails(|r| r.started_again.push(reset_line()), "started again at another time");
+        fails(
+            |r| r.lines.push(line(&traced(91_217_887, REASON_NOT_FOUND))),
+            "took a RAM drive",
+        );
+        fails(|r| r.rx.clear(), "power off");
+        fails(|r| r.power_off = None, "did not switch itself off");
+        fails(
+            |r| r.power_off = Some((LAST + 1, String::from("off"))),
+            "did not switch itself off",
+        );
     }
 
     /// A registered build whose package rule names this procedure has a recipe: its pins' package, core and variant,

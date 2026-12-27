@@ -35,8 +35,8 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::{Frontend, steady};
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::phone::panel_took_all;
-use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
+use ngfxe_tests::wd2::PHONES;
+use ngfxe_tests::wd2::phone::{idles, panel_took_all, to_idle};
 use ngfxe_tests::{fail, read_image};
 
 /// Steps a slice runs at most before the trial looks at the session's events.
@@ -47,10 +47,6 @@ const HOLD: u64 = 3_000_000;
 const LOOK: u64 = 1_000_000;
 /// How long a screen stands unchanged before the walk takes it as drawn.
 const STILL: u64 = SECOND / 2;
-/// How long the idle screen stands before Camera's key: S60 draws a view in parts, and a key before it stands is lost.
-const DRAWN: u64 = 2 * SECOND;
-/// How long the walk waits for S60's first question from the start \[C:run: it stands by 580 M steps\].
-const ASKED_BY: u64 = 60 * SECOND;
 /// How long the walk waits for a key's answer on the screen \[C:run: the viewfinder about 170 M steps after Camera's
 /// key, the empty slot's note first; the picture taken's view about 100 M steps after the joystick's press\].
 const DRAWN_BY: u64 = 10 * SECOND;
@@ -225,11 +221,6 @@ impl Phone {
         self.run_to(to)
     }
 
-    /// Runs until the screen is `pin` and has stood [`STILL`] steps, for at most `within` steps from now.
-    fn until_screen(&mut self, what: &str, pin: &str, within: u64) -> Result<(), Failed> {
-        self.until(what, within, |_, now, still| Ok(now == pin && still >= STILL))
-    }
-
     /// Runs [`LOOK`] steps at a time until `drawn` holds for the phone, its screen and the steps the screen has stood
     /// unchanged, for at most `within` steps from now: `what` names the screen awaited.
     fn until(
@@ -355,15 +346,11 @@ fn pinned(c: &mut Checks, build: &str) -> Result<Vec<u8>, Failed> {
     Ok(die)
 }
 
-/// Answers S60's two questions and waits for the idle screen.
-fn to_idle(p: &mut Phone, at: usize) -> Result<(), Failed> {
-    for (question, asked) in ["the time", "the date"].into_iter().zip(ASKED_SHA256[at]) {
-        p.until_screen(&format!("S60's question for {question}"), asked, ASKED_BY)?;
-        p.press("lsk", 0)?;
-    }
-    let date = ASKED_SHA256[at][1];
-    p.until("the idle screen", DRAWN_BY, |_, now, still| {
-        Ok(now != date && still >= DRAWN)
+/// Waits for the idle screen.
+fn starts(p: &mut Phone, at: usize) -> Result<(), Failed> {
+    to_idle(|steps| {
+        p.run_to(p.f.s.steps() + steps)?;
+        Ok(idles(&p.f.s, at))
     })
 }
 
@@ -371,7 +358,7 @@ fn to_idle(p: &mut Phone, at: usize) -> Result<(), Failed> {
 fn settings(c: &mut Checks, at: usize) -> Result<(), Failed> {
     let (build, phone) = PHONES[at];
     let mut p = Phone::open("camera settings", pinned(c, build)?)?;
-    to_idle(&mut p, at)?;
+    starts(&mut p, at)?;
     p.press("lsk", 0)?;
     p.until("Camera's viewfinder with the card's eight bars", DRAWN_BY, |p, _, _| {
         Ok(p.middle_bars()? == BARS.len())
@@ -432,7 +419,7 @@ fn camera(c: &mut Checks, at: usize) -> Result<(), Failed> {
     let die = pinned(c, build)?;
     let t0 = std::time::Instant::now();
     let mut p = Phone::open("camera", die)?;
-    to_idle(&mut p, at)?;
+    starts(&mut p, at)?;
     let (before, early) = (p.pictures(), p.changes.clone());
     p.press("lsk", 0)?;
     p.until(

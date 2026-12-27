@@ -12,7 +12,7 @@ use ngfxe_digest::sha256_hex;
 use ngfxe_emu_factory::procedure::dct4_wd2;
 use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{HostPath, LinkId, MediaSlot, RtcState};
-use ngfxe_emu_proto::options::{ImageSource, Internet, PdchCoding, SessionOptions};
+use ngfxe_emu_proto::options::{ImageSource, Internet, NetTime, PdchCoding, SessionOptions};
 use ngfxe_emu_proto::payload::PowerKind;
 use ngfxe_emu_session::open::media::SIM;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
@@ -43,6 +43,24 @@ const DRAWN_BY: u64 = 20 * SECOND;
 /// How long the trial waits for each of S60's questions, and for the network to have the phone \[C:run: 16 s after
 /// power-on\].
 pub const ASKED_BY: u64 = 60 * SECOND;
+/// How long the trial waits for the idle screen from the start \[C:run: it stands by 25 s\], and how long that stands
+/// before a key: S60 draws a view in parts, and a key before it stands is lost.
+const IDLE: [u64; 2] = [60 * SECOND, 2 * SECOND];
+/// A network that sends no time (`--net time=off`): the phone goes by its own clock.
+pub const NO_TIME: NetTime = NetTime {
+    on: false,
+    clock: None,
+    zone_q: 0,
+    dst: 0,
+};
+/// A network whose clock is at nine in the morning on 1 January 2026, UTC, as the phone starts: the day's first hours are
+/// over, midnight is far, and the clock of twelve hours offers an alarm's time as one of the morning.
+pub const MORNING: NetTime = NetTime {
+    on: true,
+    clock: Some(1_767_258_000),
+    zone_q: 0,
+    dst: 0,
+};
 /// How long the power key is held at most to switch the phone off \[C:run: about 2.4 s\].
 const OFF_BY: u64 = 6 * SECOND;
 /// How long the Bluetooth view is read before On, clear of the timer that can keep a 7610's Bluetooth off: one that runs
@@ -64,6 +82,8 @@ pub const MINUTE_OVER: u64 = 100 * SECOND;
 
 /// What S60 writes over the soft keys, by the SHA-256 of their rows ([`SOFT_KEYS`]).
 pub struct Soft {
+    /// "Camera", "Go to": the idle screen. No clock, date or sign changes these rows.
+    pub idle: &'static str,
     /// "OK", "Cancel": a line to enter stands there.
     pub ok: &'static str,
     /// "Cancel" alone: nothing is entered in it yet.
@@ -81,6 +101,7 @@ pub struct Soft {
 /// Each of [`PHONES`]' soft keys.
 pub const SOFT: [Soft; 2] = [
     Soft {
+        idle: "4320ec875147fa5059df589ede3d40f11d6a34664340c67836be6377af785710",
         ok: "ae532c7325a28bd87c741be4fb1cd174c0d414156cf5012c7eb8c0e0b8be3f23",
         empty: "07258feb407e0604060d731588dd259b99f980038f2dc7a27c5b9c7f5be67768",
         yes: "f0d1e601cd527995877c472ce03a15d0615fa024b72e1a73660600e55d726f97",
@@ -89,6 +110,7 @@ pub const SOFT: [Soft; 2] = [
         found: "1000711e78347dc23249a549487f5ebf8b96b96b492061cb9b98a61659bd5ed1",
     },
     Soft {
+        idle: "63922e2016e923a238aee48eca43b1bf8e2694d7a35a1fbdce5f5a0caa7bca7c",
         ok: "06ae91cca0f705ac2f466475b3036be83b22aed57df56f772c018aa987bb1b00",
         empty: "b544a9f9a7e675ddc2543a1bf311ef6f6fe6a7b7cc8139ea193aa22d959e16c5",
         yes: "b8d76cfb2232548675db3804d091087f788cb93ccdce4d56da7d58b523fb71d5",
@@ -129,6 +151,8 @@ pub struct Start {
     /// The network answers the phone's service codes and menus, and brings it what others ask of it
     /// (`--net services=on`).
     pub services: bool,
+    /// The network's time (`--net time=`, `clock=`).
+    pub time: NetTime,
 }
 
 /// A line the trials follow.
@@ -223,6 +247,33 @@ pub fn panel_took_all(c: &mut Checks, s: &Session) -> Result<(), Failed> {
     )
 }
 
+/// Whether the phone of `s`, the `at`-th of [`PHONES`], shows its idle screen ([`Soft::idle`]).
+#[must_use]
+pub fn idles(s: &Session, at: usize) -> bool {
+    s.frames().first().is_some_and(|f| {
+        let row = f.rgb.len() / usize::from(f.height);
+        sha256_hex(&f.rgb[SOFT_KEYS.start * row..SOFT_KEYS.end * row]) == SOFT[at].idle
+    })
+}
+
+/// Runs a phone from its start to its idle screen, which comes by itself ([`IDLE`]): `on` runs it so many steps and
+/// says whether that stands ([`idles`]).
+///
+/// # Errors
+///
+/// `on`'s, or it does not come.
+pub fn to_idle(mut on: impl FnMut(u64) -> Result<bool, Failed>) -> Result<(), Failed> {
+    let ([by, stands], mut ran, mut stood) = (IDLE, 0, 0);
+    while stood < stands {
+        if ran >= by {
+            return Err(fail(format!("the idle screen does not stand after {}", secs(by))));
+        }
+        stood = if on(LOOK)? { stood + LOOK } else { 0 };
+        ran += LOOK;
+    }
+    Ok(())
+}
+
 /// S60's frame buffer in `s`'s phone, `build`'s, a halfword a pixel.
 ///
 /// # Errors
@@ -249,6 +300,7 @@ fn session(what: &str, die: Vec<u8>, start: Start) -> Result<Session, Failed> {
     o.battery.cell = start.battery.map(String::from);
     o.rtc.file = start.clock.is_some().then(|| HostPath(String::from("rtc.txt")));
     o.net.cell.services = start.services;
+    o.net.cell.time = start.time;
     if start.packet_data {
         o.net.cell.gprs = true;
         o.net.cell.internet = Internet::Operator;
@@ -300,19 +352,35 @@ impl Phone {
         Ok(p)
     }
 
-    /// `build`'s `die` started for the first time, as [`Phone::answers`] leaves it.
+    /// `build`'s `die` started for the first time, as [`Phone::starts`] leaves it.
     ///
     /// # Errors
     ///
-    /// As [`Phone::answers`]'s.
+    /// As [`Phone::starts`]'s.
     pub fn first_start(what: &str, build: &str, die: Vec<u8>) -> Result<Phone, Failed> {
         let mut p = Phone::open(what, die, Start::default())?;
-        p.answers(build)?;
+        p.starts(build)?;
         Ok(p)
     }
 
-    /// The phone, `build`'s, answers S60's two questions of a first start as they stand (09:00 on 1 January 2004), the
-    /// network has it, and it stands five seconds at its idle screen.
+    /// The phone, `build`'s, comes to its idle screen by itself, the network has it and gives it the time, and it
+    /// stands five seconds there.
+    ///
+    /// # Errors
+    ///
+    /// One of these does not come.
+    pub fn starts(&mut self, build: &str) -> Result<(), Failed> {
+        let at = place(build)?;
+        to_idle(|steps| {
+            self.on(steps)?;
+            Ok(idles(&self.f.s, at))
+        })?;
+        self.registers()?;
+        self.on(5 * SECOND)
+    }
+
+    /// The phone, `build`'s, one that lost its clock, answers S60's two questions as they stand (09:00 on 1 January
+    /// 2004), the network has it, and it stands five seconds at its idle screen.
     ///
     /// # Errors
     ///

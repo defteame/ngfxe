@@ -139,7 +139,7 @@ fn open(what: &str, build: &str, die: Vec<u8>, sim: Vec<u8>, first: bool) -> Res
     };
     let mut p = Phone::open(what, die, start)?;
     if first {
-        p.answers(build)?;
+        p.starts(build)?;
     } else {
         p.registers()?;
         p.on(20 * SECOND)?;

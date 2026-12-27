@@ -9,8 +9,9 @@
 //!
 //! The others are firmware trials (`--ignored`) on each phone's die in the die cache (`NGFXE_CACHE`; `ngfxe factory build
 //! rh51-v4.0421.4 nhl10-v5.53.0` makes them), a loud skip of the phone without it. Each starts from the idle screen of
-//! the die started once: the built-in SIM card in, the default cell on the air, S60's first questions answered, the DSP's
-//! own code running (LLE mode).
+//! the die started once: the built-in SIM card in, the default cell on the air, the phone's time the network's, nine in the
+//! morning, the DSP's own code running (LLE mode). From there on the network sends no time, so what a phone knows of it
+//! after a fall is its own.
 //!
 //! - *off and on*: a text comes in, and the power key is held a second later until the phone switches itself off. A tap
 //!   of the key leaves it off: the boot looks for the key about a second after the power is back \[C:fw\]. The key held
@@ -48,7 +49,9 @@ use ngfxe_testkit::trial::{self, Checks, Failed, Trial, say};
 use ngfxe_tests::session::{sections_differing, steady};
 use ngfxe_tests::soak::{SECOND, secs};
 use ngfxe_tests::wd2::PHONES;
-use ngfxe_tests::wd2::phone::{ASKED_BY, HOLD, MINUTE_OVER, Phone, SOFT_KEYS, Said, Start, panel_took_all, place};
+use ngfxe_tests::wd2::phone::{
+    ASKED_BY, HOLD, MINUTE_OVER, MORNING, NO_TIME, Phone, SOFT_KEYS, Said, Start, panel_took_all, place,
+};
 use ngfxe_tests::{fail, read_image};
 
 /// How long the trial waits for the idle screen or a note after a start.
@@ -102,11 +105,12 @@ const ALARM_SHA256: [[&str; 2]; 2] = [
     ],
 ];
 
-/// `p` goes on from `snapshot`, at the idle screen, with every speed switch on, or off where `plain`.
+/// `p` goes on from `snapshot`, at the idle screen, by its own clock, with every speed switch on, or off where `plain`.
 fn from(what: &str, die: Vec<u8>, snapshot: Vec<u8>, plain: bool) -> Result<Phone, Failed> {
     let start = Start {
         snapshot: Some(snapshot),
         plain,
+        time: NO_TIME,
         ..Start::default()
     };
     Phone::open(what, die, start)
@@ -152,7 +156,12 @@ fn idle(build: &'static str) -> Result<(Vec<u8>, Vec<u8>, String), Failed> {
     static IDLE: [OnceLock<Idle>; 2] = [const { OnceLock::new() }; 2];
     let die = read_image(build)?;
     let made = IDLE[place(build)?].get_or_init(|| {
-        let mut p = Phone::first_start(&format!("wd2_restart {build}: the first start"), build, die.clone())
+        let start = Start {
+            time: MORNING,
+            ..Start::default()
+        };
+        let mut p = Phone::open(&format!("wd2_restart {build}: the first start"), die.clone(), start)
+            .and_then(|mut p| p.starts(build).map(|()| p))
             .and_then(|p| steady(&p.f.s).map(|()| p))
             .map_err(|e| format!("{e:?}"))?;
         let keys = p.rows(SOFT_KEYS);
@@ -248,7 +257,7 @@ fn asked_where(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     let allowed = |s: &Said| matches!(s, Said::Net(l) if l == "NET  position request: allowed on the phone");
     let die = read_image(build)?;
     let mut p = Phone::open(&what, die.clone(), start(None, false))?;
-    p.answers(build)?;
+    p.starts(build)?;
     let keys = p.rows(SOFT_KEYS);
     p.falls()?;
     p.on(3 * SECOND)?;
@@ -443,18 +452,22 @@ enum Hand {
     Power(bool),
 }
 
-/// A fall for the states' trial: its inputs, and where its snapshots are taken: before it, behind it, on the way up and
-/// at the end. No key is held at any of them.
+/// A fall for the states' trial: its inputs, and where its snapshots are taken: before it, behind it ([`Fall::met`]), on
+/// the way up and at the end. No key is held at any of them.
 struct Fall {
     name: &'static str,
     hands: &'static [(u64, Hand)],
     marks: [u64; 4],
     /// The power-offs and the resets counted behind it.
     falls: (u64, u64),
+    /// How much later than the second mark says a phone has it behind it: that mark and all after it move by this.
+    late: u64,
 }
 
 /// Half a second, the grid of [`FALLS`].
 const HALF: u64 = SECOND / 2;
+/// The latest a fall may be, against its second mark.
+const LATEST: u64 = 10 * HALF;
 const FALLS: [Fall; 2] = [
     Fall {
         name: "off and on",
@@ -466,6 +479,7 @@ const FALLS: [Fall; 2] = [
         ],
         marks: [4 * HALF, 10 * HALF, 17 * HALF, 24 * HALF],
         falls: (1, 0),
+        late: 0,
     },
     Fall {
         name: "a restart",
@@ -476,26 +490,52 @@ const FALLS: [Fall; 2] = [
         ],
         marks: [12 * HALF, 13 * HALF, 16 * HALF, 24 * HALF],
         falls: (0, 1),
+        late: 0,
     },
 ];
 
+/// The power-offs and the resets `p` has counted.
+fn falls(p: &Phone) -> (u64, u64) {
+    let st = p.f.s.assembled().machine.stats();
+    (st.power_offs, st.resets)
+}
+
 impl Fall {
+    /// This fall as `p` takes it from `t0`: as late, in half seconds, as `p` has it behind it. How long the software
+    /// takes to it, with its files to write, is each phone's own.
+    fn met(&self, p: &mut Phone, t0: u64) -> Result<Fall, Failed> {
+        self.of(p, t0, 1)?;
+        let mut late = 0;
+        while falls(p) != self.falls && late < LATEST {
+            late += HALF;
+            p.run_to(t0 + self.marks[1] + late)?;
+        }
+        Ok(Fall { late, ..*self })
+    }
+
+    /// The step from `t0` that `at` of its inputs or marks stands for.
+    fn step(&self, at: u64) -> u64 {
+        if at < self.marks[1] { at } else { at + self.late }
+    }
+
     /// Runs `p` on through the fall, `t0` its start, to its mark `to`: the snapshots at the marks passed.
     fn of(&self, p: &mut Phone, t0: u64, to: usize) -> Result<Vec<Vec<u8>>, Failed> {
         let mut saves = Vec::new();
         let from = p.at();
         for (i, &mark) in self.marks[..=to].iter().enumerate() {
             for &(at, hand) in self.hands {
-                if t0 + at >= p.at() && at < mark && (i == 0 || at >= self.marks[i - 1]) {
-                    p.run_to(t0 + at)?;
+                let step = t0 + self.step(at);
+                if step >= p.at() && at < mark && (i == 0 || at >= self.marks[i - 1]) {
+                    p.run_to(step)?;
                     match hand {
                         Hand::Charger => charger(p),
                         Hand::Power(down) => p.key("power", down),
                     }
                 }
             }
-            if t0 + mark > from {
-                p.run_to(t0 + mark)?;
+            let step = t0 + self.step(mark);
+            if step > from {
+                p.run_to(step)?;
                 saves.push(p.save()?);
             }
         }
@@ -517,12 +557,10 @@ fn same(c: &mut Checks, what: &str, got: &[u8], want: &[u8]) -> Result<(), Faile
 fn states(c: &mut Checks, build: &'static str, fall: &Fall) -> Result<(), Failed> {
     let (die, idle, _) = idle(build)?;
     let what = format!("wd2_restart {build}: {}, its states", fall.name);
-    let falls = |p: &Phone| {
-        let st = p.f.s.assembled().machine.stats();
-        (st.power_offs, st.resets)
-    };
     let mut p = from(&what, die.clone(), idle.clone(), false)?;
     let t0 = p.at();
+    let fall = &fall.met(&mut from(&what, die.clone(), idle.clone(), false)?, t0)?;
+    say(&format!("{what}: behind it by {}", secs(fall.step(fall.marks[1]))));
     // a phone of its own from `saved`, to the last mark
     let alone = |saved: &Vec<u8>, plain| fall.of(&mut from(&what, die.clone(), saved.clone(), plain)?, t0, 3);
     let before = fall.of(&mut p, t0, 0)?;
@@ -560,7 +598,7 @@ fn states(c: &mut Checks, build: &'static str, fall: &Fall) -> Result<(), Failed
     let plain = alone(&idle, true)?;
     say(&format!(
         "{what}: {} with every speed switch off in {:.0} s of host time",
-        secs(fall.marks[3]),
+        secs(fall.step(fall.marks[3])),
         t.elapsed().as_secs_f64()
     ));
     for (i, (got, want)) in plain.iter().zip(&saves).enumerate() {

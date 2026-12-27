@@ -14,7 +14,7 @@ use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_session::SessionInputs;
 use ngfxe_testkit::trial::Failed;
 
-use super::ASKED_SHA256;
+use super::phone::idles;
 use crate::fail;
 use crate::session::Linked;
 use crate::soak::{SECOND, secs};
@@ -50,15 +50,11 @@ impl Cabled {
     ///
     /// # Errors
     ///
-    /// It does not ask what it asks then.
+    /// It does not come to it.
     pub fn start(test: &str, die: &Path) -> Result<Cabled, Failed> {
         let l = Linked::open(test, die, |o, i| configured(o, i, &[]));
         let mut w = Cabled { l };
-        for asked in ASKED_SHA256[0] {
-            w.until("the first start's question", |w| w.rows(0..208) == asked)?;
-            w.on(SECOND / 2);
-            w.l.press("lsk");
-        }
+        w.until("the idle screen", |w| idles(&w.l.s, 0))?;
         w.on(12 * SECOND);
         Ok(w)
     }

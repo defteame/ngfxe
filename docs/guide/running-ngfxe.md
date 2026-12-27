@@ -418,11 +418,18 @@ first minute).
 With *Emulate operator network* on, the network sends the phone its date and time each time the phone starts, as real
 networks do. In the apps it is your computer's clock and time zone. The phone takes it if its own setting says so:
 Settings › Time and date settings › Auto-update of date & time. On the 8310, the 2300 and the 1100 it is under Settings ›
-Time settings, on the 1600 under Clock › Time settings.
+Time settings, on the 1600 under Clock › Time settings. On the 7610 it is Settings › Date and time › Auto time update,
+on the 6600 the same under Tools › Settings.
 
 - A new phone has it On and sets its clock as it finds the network. Nokia's phones left the factory with it Off, and
   a phone you already have keeps the setting it has.
-- A Nokia 6230 kept from an earlier version has it Off. Switch it on in the phone's own menu.
+- A Nokia 6230, 7610 or 6600 kept from an earlier version has it Off. Switch it on in the phone's own menu. The 7610
+  and the 6600 restart for it.
+- After a full reset (`*#7370#`) the 7610 and the 6600 ask for the time and the date again, and the setting is Off.
+  Switch it on again and answer *Yes* to the restart. The 7610 then asks once more: press *OK* twice, and the network's
+  time takes their place.
+- A 7610 or 6600 that is closed or switched off within about a minute and a half of its start can ask for the time and
+  date once more at its next start. Press *OK* twice, and the network's time takes their place.
 - Confirm first asks "Update date and time of the phone?" each time. Off takes nothing.
 - The idle screen shows the clock only once Clock › Show clock is on.
 

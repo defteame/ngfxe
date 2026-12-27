@@ -417,6 +417,7 @@ static PACKAGE: PackageRule = PackageRule {
          [C:run])",
     ),
     settings: None,
+    first_start: None,
     procedure: ProcedureId("dct4-s30"),
     content_id: None,
     ev: Ev::c(
