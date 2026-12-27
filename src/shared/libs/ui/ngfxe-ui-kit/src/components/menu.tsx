@@ -21,6 +21,7 @@ import {
 } from "react";
 
 import { usePresentation } from "../layout";
+import { useMenuGives } from "../opener-focus";
 import { BottomSheet, BottomSheetContent, BottomSheetTitle, BottomSheetTrigger } from "../patterns/bottom-sheet";
 import { cn } from "../utils";
 import {
@@ -144,6 +145,7 @@ function MenuContent({
   onCloseAutoFocus?: (e: Event) => void;
 }) {
   const { as, close } = useContext(Ctx);
+  const gives = useMenuGives(onCloseAutoFocus);
   if (as === "popover")
     return (
       <DropdownMenuContent
@@ -180,6 +182,7 @@ function MenuContent({
         </BottomSheetTitle>
         {/* in a short window the list scrolls, its edges fading where it hides more (a row cut there reads as more) */}
         <div
+          ref={gives}
           role="menu"
           aria-label={title}
           className="flex min-h-0 scroll-fade flex-col overflow-y-auto overscroll-contain"

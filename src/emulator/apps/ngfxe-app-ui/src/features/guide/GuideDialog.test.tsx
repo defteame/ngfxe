@@ -83,7 +83,7 @@ describe("the quick guide", () => {
     });
   });
 
-  it("opens from a running phone's Help menu, first in it, and gives the keyboard back to the menu's button", async () => {
+  it("opens from a running phone's Help menu, first in it, and gives the keyboard back to the phone", async () => {
     const h = await runningPhone();
     const user = userEvent.setup();
     const help = screen.getByRole("menuitem", { name: "Help" });
@@ -106,7 +106,22 @@ describe("the quick guide", () => {
     });
     expect(h.store.getState().dialog).toBeNull();
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Help" }));
+      expect(document.activeElement?.matches("[data-phone-keys]")).toBe(true);
+    });
+    // the menu opened and its row chosen by the keyboard: back to its title
+    act(() => {
+      help.focus();
+    });
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menu", { name: "Help" });
+    await user.keyboard("{Home}{Enter}");
+    await guide();
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(help);
     });
   });
 

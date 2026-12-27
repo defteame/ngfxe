@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // A dialog a menu's row opened gives the keyboard back to the menu's button, the row being gone with its menu; where the
 // button is gone too, to the first control of its card; where the menu was gone before the dialog opened, still to its
-// button; and for a menu in a sheet, named by its own title, to the button that controls the sheet.
+// button; for a menu in a sheet, named by its own title, to the button that controls the sheet; and where the menu's
+// page says the keyboard goes elsewhere, there.
 
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { useOpenerFocus } from "./opener-focus";
+import { useMenuGives, useOpenerFocus } from "./opener-focus";
 
 afterEach(() => {
   cleanup();
@@ -103,6 +104,32 @@ describe("the keyboard given back to a menu's opener", () => {
     sheet.remove();
     expect(close(h.result.current)).toBe(true);
     expect(focused()).toBe("Settings");
+  });
+
+  it("is where the menu's page gives it as the menu closes, by what the page says then; else the menu's button", () => {
+    card();
+    const h = renderHook(({ open }) => useOpenerFocus(open), { initialProps: { open: false } });
+    const phone = document.createElement("button");
+    phone.textContent = "Phone";
+    document.body.append(phone);
+    let byPointer = true;
+    const says = renderHook(() =>
+      useMenuGives((e) => {
+        if (!byPointer) return;
+        e.preventDefault();
+        phone.focus();
+      }),
+    );
+    for (const to of ["Phone", "Actions"]) {
+      const m = menu();
+      says.result.current(m);
+      h.rerender({ open: true });
+      m.remove();
+      expect(close(h.result.current)).toBe(true);
+      expect(focused()).toBe(to);
+      h.rerender({ open: false });
+      byPointer = false;
+    }
   });
 
   it("is the menu's button where the menu was gone as the dialog opened", () => {

@@ -719,7 +719,9 @@ Each shell is the kit's `AppFrame` filled (`features/phone/shell/DesktopShell.ts
 
 Closed with the pointer, the menu gives the keyboard back to the phone, whose keys come next. Closed with the keyboard,
 the panel leaves it on the button that closed it; a drawer or a sheet gives it back to the button that a key opened it at
-(`features/phone/menu/useMenuClosed.ts`).
+(`features/phone/menu/useMenuClosed.ts`). The menus of the top bar and of the bar under the
+stage keep the same rule (`features/phone/menu/useBarMenu.ts`), and a window opened from one of their rows gives the
+keyboard back as its menu would have. The phone's own windows (a call, a message) always leave it on the phone.
 
 *Fit* keeps every key and screen clear of what each shell floats on the stage, measured as it is drawn
 (`shared/layout/occluders.ts`). The restart card and the install queue stand beside the phone instead, never over it nor

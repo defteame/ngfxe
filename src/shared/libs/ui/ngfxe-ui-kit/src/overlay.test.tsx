@@ -51,6 +51,26 @@ describe("the overlays open", () => {
     expect(overlayOpen()).toBe(false);
   });
 
+  it("know what opened over them while drawn, and since they closed: never themselves while drawn again", () => {
+    const sheet = overlayRef<HTMLElement>("menu");
+    const window = overlayRef<HTMLElement>("dialog");
+    const under = overlayRef<HTMLElement>("dialog");
+    const el = () => document.createElement("div");
+    under(el());
+    for (let times = 0; times < 2; times += 1) {
+      sheet(el());
+      expect(sheet.openedOver()).toBe(false);
+      window(el());
+      expect(sheet.openedOver()).toBe(true);
+      expect(window.openedOver()).toBe(false);
+      sheet(null);
+      expect([sheet.openedOver(), sheet.openedSinceClose()]).toEqual([true, true]);
+      window(null);
+      expect([sheet.openedOver(), sheet.openedSinceClose()]).toEqual([false, false]);
+    }
+    under(null);
+  });
+
   it("tell their readers as they come and go", () => {
     const f = vi.fn();
     const off = onOverlays(f);

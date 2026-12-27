@@ -173,7 +173,13 @@ function BottomSheetContent({
           data-slot={slots?.surface ?? "drawer"}
           {...data}
           {...(initialFocus === undefined ? {} : { initialFocus })}
-          {...(finalFocus === undefined ? {} : { finalFocus })}
+          {...(finalFocus === undefined
+            ? {}
+            : {
+                // a page's own say gives way to a window opened since, which has the keyboard (as `closeFocus`; the
+                // sheet asks while it is still drawn)
+                finalFocus: typeof finalFocus === "function" ? () => !ref.openedOver() && finalFocus() : finalFocus,
+              })}
           className={cn(
             "relative flex w-full max-w-lg [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] flex-col transition-transform duration-(--dur-panel) ease-(--ease-spring) outline-none data-[ending-style]:[transform:translateY(100%)] data-[ending-style]:duration-(--dur-panel-out) data-[ending-style]:ease-(--ease-in) data-[starting-style]:[transform:translateY(100%)] data-[swiping]:duration-0 data-[swiping]:select-none phone:max-w-none",
             panel

@@ -46,6 +46,7 @@ import {
 import { useFingerOpens } from "../fingerOpens";
 import { outsidePress } from "../outsidePress";
 import { usePortalContainer } from "../layout";
+import { useMenuGives } from "../opener-focus";
 import { closeFocus, useOverlayRef } from "../overlay";
 // what last moved the page, on its root (`data-input`): a row the pointer moved to shows no ring
 import "../open-focus";
@@ -164,12 +165,14 @@ function DropdownMenuContent({
   // the menu's title by its id, as its content names it (Radix's `aria-labelledby`), kept from its drawing to its
   // close and found then: a title drawn again meanwhile (its column moved) is still found
   const title = useRef<string | null>(null);
+  const gives = useMenuGives(onCloseAutoFocus);
   const mine = useMemo(
     () => (el: HTMLDivElement | null) => {
       if (el !== null) title.current = el.getAttribute("aria-labelledby");
+      gives(el);
       return own(el);
     },
-    [own],
+    [own, gives],
   );
   return (
     <DropdownMenuPrimitive.Portal container={container}>

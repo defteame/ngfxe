@@ -798,6 +798,54 @@ describe("a tablet's shell", () => {
     expect(within(size).getByRole("menuitemradio", { name: /^Fit/ })).toBeInTheDocument();
   });
 
+  it("gives the keyboard back to the phone as a menu a finger opened closes, and as a window its row opened does", async () => {
+    mediaLists({ "(hover: hover)": false, "(pointer: coarse)": true, "(any-pointer: fine)": false });
+    viewport(820, 1180);
+    await phone();
+    const user = userEvent.setup();
+    const help = within(must(document.querySelector<HTMLElement>("[data-tablet-menus]"))).getByRole("button", {
+      name: "Help",
+    });
+    const settings = within(screen.getByRole("banner")).getByRole("button", { name: "Settings" });
+    const back = async (to: HTMLElement) => {
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+      await waitFor(() => {
+        expect(to).toHaveFocus();
+      });
+    };
+    const keys = must(document.querySelector<HTMLElement>("[data-phone-keys]"));
+    for (const button of [help, settings]) {
+      keys.focus();
+      await user.click(button);
+      await screen.findByRole("menu");
+      await user.keyboard("{Escape}");
+      await back(keys);
+    }
+    // a window, twice: its code is loaded at the first opening, the menu gone by then
+    for (let times = 0; times < 2; times += 1) {
+      await user.click(help);
+      await user.click(within(await screen.findByRole("menu", { name: "Help" })).getByText("Quick guide"));
+      const guide = await screen.findByRole("dialog", { name: "Quick guide" });
+      // the sheet gone for good: the keyboard is the window's still
+      await waitFor(() => {
+        expect(document.querySelector('[data-slot="menu-sheet"]')).toBeNull();
+      });
+      await waitFor(() => {
+        expect(guide.contains(document.activeElement)).toBe(true);
+      });
+      await user.keyboard("{Escape}");
+      await back(keys);
+    }
+    // by a keyboard alone: back to the menu's button
+    help.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menu", { name: "Help" });
+    await user.keyboard("{Escape}");
+    await back(help);
+  });
+
   it("opens its menu as a drawer beside the rail, below the top bar: the panel's width, no second rail, its × in the head", async () => {
     mediaLists({ "(hover: hover)": false, "(pointer: coarse)": true, "(any-pointer: fine)": false });
     viewport(820, 1180);
@@ -818,6 +866,47 @@ describe("a tablet's shell", () => {
     expect(within(drawer).getAllByRole("button", { name: "Close" })).toEqual([
       within(head).getByRole("button", { name: "Close" }),
     ]);
+  });
+});
+
+describe("the top bar's menus under a mouse", () => {
+  it("give the keyboard back to the phone: one pressed, the next the mouse moved to, Settings, a window a row opened", async () => {
+    mediaLists();
+    await phone();
+    const user = userEvent.setup();
+    const keys = must(document.querySelector<HTMLElement>("[data-phone-keys]"));
+    const title = (name: string) => within(screen.getByRole("menubar")).getByRole("menuitem", { name });
+    const back = async (to: HTMLElement) => {
+      await waitFor(() => {
+        expect(screen.queryByRole("menu")).toBeNull();
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+      await waitFor(() => {
+        expect(to).toHaveFocus();
+      });
+    };
+    keys.focus();
+    await user.click(title("Phone"));
+    await screen.findByRole("menu", { name: "Phone" });
+    await user.hover(title("Help"));
+    await screen.findByRole("menu", { name: "Help" });
+    await user.keyboard("{Escape}");
+    await back(keys);
+    await user.click(within(screen.getByRole("banner")).getByRole("button", { name: "Settings" }));
+    await screen.findByRole("menu", { name: "Settings" });
+    await user.keyboard("{Escape}");
+    await back(keys);
+    await user.click(title("Phone"));
+    await user.click(await screen.findByRole("menuitem", { name: /^Export all content/ }));
+    await screen.findByRole("dialog", { name: /^Export all content/ });
+    await user.keyboard("{Escape}");
+    await back(keys);
+    // by the keyboard alone: back to the title it walked to
+    title("Phone").focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menu", { name: "Phone" });
+    await user.keyboard("{Escape}");
+    await back(title("Phone"));
   });
 });
 

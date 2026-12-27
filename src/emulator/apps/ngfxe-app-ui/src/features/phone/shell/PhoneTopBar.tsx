@@ -31,6 +31,7 @@ import { BarCrumb, Brand, HomeWay, ProjectLinks, TopBar, useGiveWay, usePaletteH
 import { ThemeMenu } from "../../theme";
 import { Menu, MenuContent, MenuTrigger } from "@ngfxe/ui-kit/components/menu";
 import { MenuBar } from "../menu/MenuBar";
+import { useBarMenu } from "../menu/useBarMenu";
 import { MENUS } from "../registry/commands";
 import { PlacedItems } from "./PlacedItems";
 import { StatusBadge } from "@ngfxe/ui-kit/components/status";
@@ -193,16 +194,17 @@ function useNameRoom(
 /** A tablet's menus: the same menus as titles, each opening a sheet (the kit's menu as an action sheet under a finger);
  *  no menu bar. */
 function TouchMenus() {
+  const bar = useBarMenu();
   return (
     <span className="flex items-center gap-0.5" data-tablet-menus="">
       {MENUS.map((m, i) => (
         <Menu key={m}>
           <MenuTrigger>
-            <Button variant="ghost" size="sm" {...(i === 0 ? { "data-tablet-commands": "" } : {})}>
+            <Button variant="ghost" size="sm" {...(i === 0 ? { "data-tablet-commands": "" } : {})} {...bar.button}>
               {m}
             </Button>
           </MenuTrigger>
-          <MenuContent title={m} align="start">
+          <MenuContent title={m} align="start" onCloseAutoFocus={bar.onCloseAutoFocus}>
             <PlacedItems placement="menubar" menu={m} />
           </MenuContent>
         </Menu>
@@ -244,6 +246,7 @@ export function PhoneTopBar({
   const cell = useRef<HTMLDivElement>(null);
   const shows = useNameRoom(lead, trail, cell);
   const hint = usePaletteHint();
+  const settings = useBarMenu();
   // the toasts' band in the bar (`../stage/toastBands.ts`): where it stands, or would stand when back in the immersive
   // view
   const bar = useRef<HTMLElement>(null);
@@ -306,7 +309,7 @@ export function PhoneTopBar({
         <span className={cn("flex", away >= 4 && "hidden")}>
           <PaletteHint {...hint} from="7xl" />
         </span>
-        <ThemeMenu />
+        <ThemeMenu bar={settings} />
       </div>
     </TopBar>
   );

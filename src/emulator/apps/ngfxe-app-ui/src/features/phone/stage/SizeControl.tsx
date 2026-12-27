@@ -40,6 +40,7 @@ import type { Presenter } from "../../../model/skin/presenter";
 import { realNear, realStep, sizeWords, WHEEL_STEP, type RealStep } from "../../../model/skin/size";
 import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
+import { closedEscape, useBarMenu } from "../menu/useBarMenu";
 import { letGoAll, usePhoneUi, type PhoneUi } from "../PhoneUi";
 import type { SizeMotion } from "./sizeMotion";
 
@@ -214,8 +215,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
   const exact = useApp((s) => s.monitorDpi !== null);
   const words = sizeWords(phone.size, phone.scale, real);
   const act = () => store.getState();
-  // a menu opened by a pointer gives the keyboard back to the phone as it closes; by the keyboard, to its trigger
-  const byPointer = useRef(false);
+  const bar = useBarMenu();
   const tip = (what: string, key: string | undefined) => (key === undefined ? what : `${what} (${key})`);
   const value = phone.size === "fit" || phone.size === "real" ? phone.size : "";
   return (
@@ -224,13 +224,8 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
       aria-label="Screen size"
       data-size-control=""
       className="flex shrink-0 items-center gap-0.5"
-      onPointerDown={() => {
-        byPointer.current = true;
-      }}
       onKeyDown={(e) => {
-        byPointer.current = false;
-        // Escape on the closed control gives the keyboard back to the phone (an open menu takes its own first)
-        if (e.key === "Escape" && (e.target as HTMLElement).getAttribute("aria-expanded") !== "true") {
+        if (closedEscape(e)) {
           e.preventDefault();
           ui.focusStage();
         }
@@ -263,22 +258,13 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
             aria-label={`Size: ${words}${phone.size === "fit" ? ` (${phone.scale}×)` : ""}`}
             data-size-words={words}
             data-size-compact={compact ? "" : undefined}
+            {...bar.button}
           >
             <span className="tabular-nums">{words}</span>
             <ChevronDownIcon aria-hidden="true" />
           </Button>
         </MenuTrigger>
-        <MenuContent
-          title="Screen size"
-          side="top"
-          align="end"
-          onCloseAutoFocus={(e) => {
-            if (byPointer.current) {
-              e.preventDefault();
-              ui.focusStage();
-            }
-          }}
-        >
+        <MenuContent title="Screen size" side="top" align="end" onCloseAutoFocus={bar.onCloseAutoFocus}>
           {compact ? (
             <>
               {/* folded: the steps here, first in the menu */}

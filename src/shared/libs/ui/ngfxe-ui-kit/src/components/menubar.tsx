@@ -46,6 +46,7 @@ import {
 
 import { useFingerOpens } from "../fingerOpens";
 import { outsidePress } from "../outsidePress";
+import { useMenuGives } from "../opener-focus";
 import { closeFocus, useOverlayRef } from "../overlay";
 // what last moved the page, on its root (`data-input`): a row the pointer moved to shows no ring
 import "../open-focus";
@@ -215,6 +216,14 @@ function MenubarContent({
   const own = useOverlayRef("menu", ref);
   const bar = useContext(Open);
   const mine = useContext(MenuValue);
+  const gives = useMenuGives(onCloseAutoFocus);
+  const drawn = useMemo(
+    () => (el: HTMLDivElement | null) => {
+      gives(el);
+      return own(el);
+    },
+    [own, gives],
+  );
   return (
     <MenubarPrimitive.Portal>
       <MenubarPrimitive.Content
@@ -240,7 +249,7 @@ function MenubarContent({
         onCloseAutoFocus={(e) => {
           closeFocus(e, own, onCloseAutoFocus);
         }}
-        ref={own}
+        ref={drawn}
       />
     </MenubarPrimitive.Portal>
   );

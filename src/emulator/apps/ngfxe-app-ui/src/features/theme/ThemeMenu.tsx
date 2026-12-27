@@ -89,12 +89,19 @@ function Counts() {
   );
 }
 
+/** What a bar's rule for the keyboard gives its menus (`../phone/menu/useBarMenu.ts`): the button's part, the menu's. */
+interface BarRule {
+  button: { onPointerDown: () => void; onKeyDown: () => void };
+  onCloseAutoFocus: (e: Event) => void;
+}
+
 /** The Settings menu (`className`: its button's own, a bar's finger size where it has one; `links`: the project's links
- *  its bar has no room for). */
+ *  its bar has no room for; `bar`: the phone's bar's rule for the keyboard as its menus close). */
 export function ThemeMenu({
   className,
   links,
-}: { className?: string | undefined; links?: AwayLinks | undefined } = {}) {
+  bar,
+}: { className?: string | undefined; links?: AwayLinks | undefined; bar?: BarRule | undefined } = {}) {
   // the one test of what the page can send, the privacy texts' too
   const offered = countsOffered();
   // 4 px below the top bar's edge, read once laid out and as the density changes
@@ -117,12 +124,17 @@ export function ThemeMenu({
             className={className}
             aria-label="Settings"
             data-popup-open={open ? "" : undefined}
+            {...bar?.button}
           >
             <Settings2Icon />
           </Button>
         </MenuTrigger>
       </Tip>
-      <MenuContent title="Settings" sideOffset={offset}>
+      <MenuContent
+        title="Settings"
+        sideOffset={offset}
+        {...(bar === undefined ? {} : { onCloseAutoFocus: bar.onCloseAutoFocus })}
+      >
         <Appearance />
         {offered ? <Counts /> : null}
         <UpdateSettings />

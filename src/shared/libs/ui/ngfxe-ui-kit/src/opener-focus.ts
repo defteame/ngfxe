@@ -9,9 +9,11 @@
 // A dialog a menu's row opened goes back to the menu's button, since the row is gone with its menu (the menu is named
 // by its button: `aria-labelledby`; a menu in a sheet, a phone-shaped window's, is named by its own title, and its
 // button is the one that controls the sheet: `aria-controls`); where that button is gone too, to the first control of
-// its card (the list item it stood in).
+// its card (the list item it stood in). A menu whose page gives the keyboard elsewhere as it closes (a bar's menu
+// pressed with the pointer: back to what had it) says so with `useMenuGives`, and a window its row opened gives it back
+// the same way.
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 /** The element that last took the keyboard: a menu's row, gone with its menu by the time a dialog opens where the menu
  *  closes at once (no closing motion). */
@@ -44,16 +46,35 @@ function buttonOf(menu: Element): Element | null {
   return null;
 }
 
+/** Where a page gives the keyboard as its menu closes (the menu's `onCloseAutoFocus`), if it says. */
+type Gives = { readonly current: ((e: Event) => void) | undefined };
+
+/** Each menu's, by its element: read after the menu is gone, as a window its row opened closes. */
+const gives = new WeakMap<Element, Gives>();
+
+/** Keeps `theirs`, a menu's `onCloseAutoFocus`, for the windows its rows open; the answer takes the menu's element. */
+export function useMenuGives(theirs: ((e: Event) => void) | undefined): (menu: Element | null) => void {
+  const latest = useRef(theirs);
+  useLayoutEffect(() => {
+    latest.current = theirs;
+  });
+  return useCallback((menu: Element | null) => {
+    if (menu !== null) gives.set(menu, latest);
+  }, []);
+}
+
 /** The control that stands for `el` once its menu is gone: a menu's row stands for the menu's button (outward through
- *  submenus); anything else for itself. */
-function standIn(el: Element): HTMLElement | null {
+ *  submenus), with where that menu gives the keyboard; anything else for itself. */
+function standIn(el: Element): { control: HTMLElement; gives: Gives | undefined } | null {
   let at = el;
+  let by: Gives | undefined;
   for (let menu = at.closest('[role="menu"]'); menu !== null; menu = at.closest('[role="menu"]')) {
     const button = buttonOf(menu);
     if (button === null || menu.contains(button)) return null;
+    by = gives.get(menu);
     at = button;
   }
-  return at instanceof HTMLElement ? at : null;
+  return at instanceof HTMLElement ? { control: at, gives: by } : null;
 }
 
 const CONTROLS =
@@ -62,7 +83,7 @@ const CONTROLS =
 /** A dialog's `onCloseAutoFocus`, given `open`. Read as it opens, before the dialog's own focus moves into it (Radix's,
  *  in an effect after this layout effect). */
 export function useOpenerFocus(open: boolean): (e: Event) => void {
-  const opener = useRef<HTMLElement | null>(null);
+  const opener = useRef<ReturnType<typeof standIn>>(null);
   const card = useRef<Element | null>(null);
   useEffect(() => {
     watch(document);
@@ -73,14 +94,23 @@ export function useOpenerFocus(open: boolean): (e: Event) => void {
     // the keyboard on the body: a row gone with its menu, if that is where it was
     const from = a instanceof HTMLElement && a !== document.body ? a : last?.isConnected === false ? last : null;
     opener.current = from === null ? null : standIn(from);
-    card.current = opener.current?.closest("li") ?? null;
+    card.current = opener.current?.control.closest("li") ?? null;
   }, [open]);
   return (e) => {
     const o = opener.current;
     const c = card.current;
     opener.current = null;
     card.current = null;
-    const to = o?.isConnected ? o : c?.isConnected ? c.querySelector<HTMLElement>(CONTROLS) : null;
+    if (o?.control.isConnected && o.gives?.current !== undefined) {
+      // the menu's own say first
+      const asked = new Event("closeAutoFocus", { cancelable: true });
+      o.gives.current(asked);
+      if (asked.defaultPrevented) {
+        e.preventDefault();
+        return;
+      }
+    }
+    const to = o?.control.isConnected ? o.control : c?.isConnected ? c.querySelector<HTMLElement>(CONTROLS) : null;
     if (!to) return;
     e.preventDefault();
     to.focus();

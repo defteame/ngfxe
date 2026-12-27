@@ -156,7 +156,7 @@ describe("Try other projects", () => {
     });
   });
 
-  it("opens from a running phone's bar and its Help menu (the menu's button gets the keyboard back), and from the palette (the phone does)", async () => {
+  it("opens from a running phone's bar and its Help menu, and from the palette (the phone gets the keyboard back from both)", async () => {
     const h = await runningPhone();
     const user = userEvent.setup();
     const button = within(screen.getByRole("banner")).getByRole("button", { name: "Try other projects" });
@@ -185,7 +185,7 @@ describe("Try other projects", () => {
     await user.click(x);
     await closed();
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Help" }));
+      expect(document.activeElement?.matches("[data-phone-keys]")).toBe(true);
     });
     // the palette's: its row gone with it, so the phone
     act(() => {

@@ -4,7 +4,7 @@
 // and kept when it settles, and nothing written at the defaults. (The developer options and the dither:
 // `../../developer/Developer.test.tsx`.)
 
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -173,6 +173,48 @@ describe("the stage's row of the Configuration section", () => {
     await user.click(stageView());
     await user.click(await screen.findByRole("menuitem", { name: "Strength and saturation…" }));
     expect(h.store.getState().menu).toMatchObject({ panelOpen: true, section: "config" });
+  });
+
+  it("gives the keyboard back to the phone as a menu under the stage that the mouse opened closes, whatever picked its row", async () => {
+    await phone();
+    const user = userEvent.setup();
+    const keys = document.querySelector("[data-phone-keys]");
+    for (const [at, row] of [
+      ["[data-stage-view]", "Minimal"],
+      ["[data-size-words]", /^Fit/],
+    ] as const) {
+      const button = document.querySelector<HTMLElement>(`[data-status-bar-end] ${at}`);
+      if (button === null) throw new Error(`no ${at}`);
+      const pick = async () => {
+        (await screen.findByRole("menuitemradio", { name: row })).focus();
+        await user.keyboard("{Enter}");
+        await waitFor(() => {
+          expect(screen.queryByRole("menu")).toBeNull();
+        });
+      };
+      await user.click(button);
+      await pick();
+      await waitFor(() => {
+        expect(keys).toHaveFocus();
+      });
+      // opened from the keyboard: back to its button
+      button.focus();
+      await user.keyboard("{Enter}");
+      await pick();
+      await waitFor(() => {
+        expect(button).toHaveFocus();
+      });
+      // Escape closes the open menu alone; on its closed button it goes to the phone
+      await user.keyboard("{Enter}");
+      await screen.findByRole("menuitemradio", { name: row });
+      await user.keyboard("{Escape}");
+      await waitFor(() => {
+        expect(screen.queryByRole("menu")).toBeNull();
+      });
+      expect(button).toHaveFocus();
+      await user.keyboard("{Escape}");
+      expect(keys).toHaveFocus();
+    }
   });
 
   it("puts the kept light on a stage as it is made", async () => {

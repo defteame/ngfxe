@@ -118,8 +118,11 @@ function give<T>(ref: Ref<T> | undefined, el: T | null): (() => void) | undefine
 const BESIDE: readonly OverlayKind[] = ["menu", "popover"];
 
 /** An overlay content's ref, and whether an overlay has opened since this one last closed (including this content
- *  opened again; false before it ever closed). */
-export type OverlayRef<T extends Element> = RefCallback<T> & { openedSinceClose: () => boolean };
+ *  opened again; false before it ever closed), or, while this one is still drawn, over it. */
+export type OverlayRef<T extends Element> = RefCallback<T> & {
+  openedSinceClose: () => boolean;
+  openedOver: () => boolean;
+};
 
 /** The ref an overlay's content takes: the overlay is open from its element's drawing until its removal; `forwarded`,
  *  the content's own ref, gets the element too. */
@@ -149,7 +152,10 @@ export function overlayRef<T extends Element>(kind: OverlayKind, forwarded?: Ref
     theirs = give(forwarded, el);
     return gone;
   };
-  return Object.assign(ref, { openedSinceClose: () => open.some((o) => o.at > closed) });
+  return Object.assign(ref, {
+    openedSinceClose: () => open.some((o) => o.at > closed),
+    openedOver: () => open.some((o) => o !== mine && o.at > (mine?.at ?? closed)),
+  });
 }
 
 /** `overlayRef` kept while `forwarded` is the same (one registration for the content's life). */
