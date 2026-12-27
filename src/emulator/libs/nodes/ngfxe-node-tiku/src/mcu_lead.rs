@@ -39,14 +39,14 @@
 //!
 //! With `mcu-lead.xlat` on, the MCU's part runs the translator's blocks where it can (`crate::mcu_xlat`, its `lead`
 //! part): they journal their writes, and the node marks where each run starts, not each step's top inside it (on the
-//! PLL a top falls every few instructions). A set-back to a top inside a run puts the core back at the run's start and
-//! runs the MCU again to that top. Before the DSP's part that is the same run; after it, the only thing the MCU could
-//! read differently in the DSP's part's last step `t` is what the DSP wrote there that the MCU can read (every such
-//! write is an event, which ends the DSP's part in its step, so none comes earlier): the DSP's writes into its SDRAM
-//! window during the lead's DSP part are kept with their old bytes, set back while the MCU runs again, and put back
-//! after it, the DSP's write coming after the MCU's part of its step. A step's top falls every `step` eighths of the
-//! core's cycle, a whole number (on the PLL 38), else the lead runs interpreted. An instruction the blocks leave to the
-//! interpreter runs as above, its accesses watched.
+//! PLL a top falls every few instructions): the tops a run crosses take one mark, their counts even. A set-back to a
+//! top inside a run puts the core back at the run's start and runs the MCU again to that top. Before the DSP's part
+//! that is the same run; after it, the only thing the MCU could read differently in the DSP's part's last step `t` is
+//! what the DSP wrote there that the MCU can read (every such write is an event, which ends the DSP's part in its step,
+//! so none comes earlier): the DSP's writes into its SDRAM window during the lead's DSP part are kept with their old
+//! bytes, set back while the MCU runs again, and put back after it, the DSP's write coming after the MCU's part of its
+//! step. A step's top falls every `step` eighths of the core's cycle, a whole number (on the PLL 38), else the lead
+//! runs interpreted. An instruction the blocks leave to the interpreter runs as above, its accesses watched.
 //!
 //! Not state: the marks, the journal and the counts are this process's, and every lead leaves the machine where its
 //! steps leave it, at a step's top.
@@ -134,12 +134,81 @@ enum Mark {
     /// Inside a translated run: the run's start (`McuLead::starts`, by index) and the count at the top.
     #[cfg_attr(
         not(mcu_xlat),
-        expect(dead_code, reason = "a translated run's mark: the translator's alone")
+        allow(dead_code, reason = "no run is translated without the translator")
     )]
     Rerun(u32, u64),
     /// Inside a counted loop taken in closed form: the loop (`McuLead::counts`, by index) and the count at the top, where
     /// the core stands as the loop leaves it at the first boundary at or past that count.
     Count(u32, u64),
+}
+
+/// The core at the tops of `n` of the lead's steps in a row, from its step `j` on. One where a mark was taken from the
+/// core; inside one translated run or one counted loop, as many as it crosses, `step` counts apart.
+#[derive(Copy, Clone, Debug, PartialEq)]
+struct Tops {
+    j: u64,
+    n: u64,
+    /// The first one's.
+    mark: Mark,
+    step: u64,
+}
+
+impl Tops {
+    /// The one top of step `j`.
+    const fn one(j: u64, mark: Mark) -> Self {
+        Self::run(j, 1, mark, 0)
+    }
+
+    /// The `n` tops from step `j`'s on, `step` counts apart, inside the run or the loop of the first one's `mark`.
+    const fn run(j: u64, n: u64, mark: Mark, step: u64) -> Self {
+        Self { j, n, mark, step }
+    }
+
+    /// The mark `k` tops on from the first.
+    const fn at(&self, k: u64) -> Mark {
+        match self.mark {
+            Mark::Core(..) => self.mark,
+            Mark::Rerun(si, to) => Mark::Rerun(si, to + k * self.step),
+            Mark::Count(ci, to) => Mark::Count(ci, to + k * self.step),
+        }
+    }
+}
+
+/// The mark at the top of the lead's step `j` in `marks`, which hold every step's from 0 on in order; `None` past the
+/// last.
+fn mark_of(marks: &[Tops], j: u64) -> Option<Mark> {
+    let t = &marks[marks.partition_point(|t| t.j <= j).checked_sub(1)?];
+    let k = j - t.j;
+    (k < t.n).then(|| t.at(k))
+}
+
+/// Where every step of a lead is the same whole number of the core's eighths: the count at the lead's first step's top,
+/// and that number.
+#[derive(Copy, Clone, Debug)]
+struct Even {
+    c0: u64,
+    step: u64,
+}
+
+impl Even {
+    /// The `kk` steps from the one whose top is at the count `c0` on, the next one's at `c1` and the last one's end at
+    /// `end`, where each is the same whole number of eighths: where the first one's times `kk` are them all. The tops'
+    /// counts are the whole part of a value that grows evenly, so with both ends even each top between lies a step after
+    /// the last.
+    fn of(c0: u64, c1: u64, end: u64, kk: u64) -> Option<Self> {
+        let step = c1.wrapping_sub(c0);
+        (step != 0 && u32::try_from(step).is_ok() && end.wrapping_sub(c0) == kk * step).then_some(Self { c0, step })
+    }
+
+    /// The count at the top of the lead's step `j`.
+    const fn top(self, j: u64) -> u64 {
+        self.c0 + j * self.step
+    }
+
+    /// The steps that end at the count `at` or before it.
+    const fn whole(self, at: u64) -> u64 {
+        at.saturating_sub(self.c0) / self.step
+    }
 }
 
 /// A counted delay loop the lead took in closed form ([`TikuNode::lead_count`]): the loop at its head, and the [`Side`]
@@ -441,6 +510,11 @@ pub struct McuLeadStats {
     pub closed_steps: u64,
     /// See `closed`.
     pub closed_insns: u64,
+    /// The step tops the MCU's parts marked, and the marks they took: one for all the tops a translated run or a loop
+    /// in closed form crosses.
+    pub tops: u64,
+    /// See `tops`.
+    pub marks: u64,
     /// The lockstep over leads (the MCU's translator checking, `mcu-lead.xlat` on): leads whose MCU part ran blocks
     /// run again interpreted, and set-backs run again from a run's start against the interpreted run's mark, checked;
     /// those that differ.
@@ -523,8 +597,9 @@ impl McuLeadStats {
                 s.window_meets[0], s.window_meets[1]
             ),
             format!(
-                "mcu-lead  counted loops in closed form: {} over {} step(s), {} instruction(s) passed over",
-                s.closed, s.closed_steps, s.closed_insns
+                "mcu-lead  counted loops in closed form: {} over {} step(s), {} instruction(s) passed over; {} step \
+                 top(s) in {} mark(s)",
+                s.closed, s.closed_steps, s.closed_insns, s.tops, s.marks
             ),
             format!(
                 "mcu-lead  quiet device accesses kept: {} read(s) of an interrupt controller, {} depth(s) written, {} \
@@ -541,14 +616,14 @@ impl McuLeadStats {
 pub(crate) struct McuLead {
     /// The core whole at the lead's start.
     save: ArchSave,
-    /// `marks[j]`: the core at the top of the lead's step `j`.
-    marks: Vec<Mark>,
+    /// The core at the top of each of the lead's steps, from its first on, in order ([`mark_of`]).
+    marks: Vec<Tops>,
     /// The translated runs' starts, by index (`Mark::Rerun`).
     starts: Vec<RunStart>,
     /// The counted loops taken in closed form, by index (`Mark::Count`).
     counts: Vec<CountAt>,
     /// In a check: the translated run's marks and starts, beside the interpreted run's that stand.
-    check: Option<(Vec<Mark>, Vec<RunStart>)>,
+    check: Option<(Vec<Tops>, Vec<RunStart>)>,
     /// The MCU view's reads and writes when the MCU's part ended.
     end: (u64, u64),
     /// The longest lead (adaptive).
@@ -947,17 +1022,19 @@ impl TikuNode {
             l.starts.clear();
             l.counts.clear();
             let c = f.view.counters();
-            l.marks.push(Mark::Core(cpu.mark(), (c.n_reads, c.n_writes, 0)));
+            l.marks
+                .push(Tops::one(0, Mark::Core(cpu.mark(), (c.n_reads, c.n_writes, 0))));
         }
+        let even = self.lead_even(n0, kk);
         // a counted delay loop looked for at the lead's start, at a known head a translated run ended at (the waiting
         // rule's, the translator's stops) and after an interpreted branch back over at most two instructions
         let closed = self.fab.levers.closed_loops;
         let mut probe = closed;
-        // the translator, the first step's top, the step and the lead's end, where the lead's runs may use it (none runs
-        // beside a busy NOR die: `crate::mcu_xlat`)
+        // the translator and the lead's steps, where its runs may use it (none runs beside a busy NOR die:
+        // `crate::mcu_xlat`)
         #[cfg(mcu_xlat)]
         let mut xl = if self.fab.d.nor.transparent() {
-            self.lead_xlat(n0, kk)
+            self.lead_xlat(even)
         } else {
             None
         };
@@ -978,14 +1055,14 @@ impl TikuNode {
             if j == kk {
                 break Stop::Bound;
             }
-            let last = self.cpu.count_by(Time(ticks(n0 + j + 1)));
+            let last = self.lead_top(even, n0, j + 1);
             while self.cpu.count() < last {
                 if held && self.wait_lead_stop() {
                     break 'steps Stop::Refused(3);
                 }
                 if probe {
                     probe = false;
-                    match self.lead_count(n0, &mut j, kk, (fiq, irq)) {
+                    match self.lead_count(even, &mut j, kk, (fiq, irq)) {
                         Counted::No => {}
                         Counted::Exit => {
                             #[cfg(mcu_xlat)]
@@ -1001,7 +1078,7 @@ impl TikuNode {
                 // step an event met (its end decides)
                 #[cfg(mcu_xlat)]
                 if offer
-                    && let Some((x, c0, step, end)) = xl.as_mut()
+                    && let Some((x, even)) = xl.as_mut()
                     && self.cpu.events() == ev0
                 {
                     let (cpu, f, l) = (&*self.cpu, &*self.fab, &mut *self.mcu_lead);
@@ -1010,18 +1087,19 @@ impl TikuNode {
                         mark: cpu.mark(),
                         side: (c.n_reads, c.n_writes, f.watch.journal.len()),
                     });
-                    let (c0, step, end) = (*c0, u64::from(*step), *end);
-                    let r = self.xlat_lead_run(x, end);
+                    let r = self.xlat_lead_run(x, even.top(kk));
                     let l = &mut *self.mcu_lead;
                     let si = (l.starts.len() - 1) as u32;
                     if let Some(r) = r {
                         retry = r.side;
                         if r.insns != 0 {
                             insns += r.insns;
-                            let now = self.cpu.count();
-                            while j < kk && c0 + (j + 1) * step <= now {
-                                j += 1;
-                                l.marks.push(Mark::Rerun(si, c0 + j * step));
+                            // the tops it came to or past, to the lead's end at most
+                            let to = even.whole(self.cpu.count()).min(kk);
+                            if to > j {
+                                let mark = Mark::Rerun(si, even.top(j + 1));
+                                l.marks.push(Tops::run(j + 1, to - j, mark, even.step));
+                                j = to;
                             }
                             offer = !r.side;
                             probe = closed && !r.side && x.is_stop(self.cpu.pc(), self.cpu.is_thumb());
@@ -1096,11 +1174,13 @@ impl TikuNode {
             j += 1;
             let (cpu, f, l) = (&*self.cpu, &*self.fab, &mut *self.mcu_lead);
             let c = f.view.counters();
-            l.marks
-                .push(Mark::Core(cpu.mark(), (c.n_reads, c.n_writes, f.watch.journal.len())));
+            l.marks.push(Tops::one(
+                j,
+                Mark::Core(cpu.mark(), (c.n_reads, c.n_writes, f.watch.journal.len())),
+            ));
         };
         #[cfg(mcu_xlat)]
-        if let Some((x, ..)) = xl {
+        if let Some((x, _)) = xl {
             self.mcu_xlat = Some(x);
         }
         let f = &mut *self.fab;
@@ -1111,6 +1191,8 @@ impl TikuNode {
         Processor::set_irq_inputs(&mut *self.cpu, lines);
         let l = &mut *self.mcu_lead;
         l.stats.insns += insns;
+        l.stats.tops += j + 1;
+        l.stats.marks += l.marks.len() as u64;
         let c = self.fab.view.counters();
         l.end = (c.n_reads, c.n_writes);
         (j, stop)
@@ -1134,14 +1216,16 @@ impl TikuNode {
     /// ([`Fab::lead_undo_beneath`]); or, a top inside a translated run, from the run's start, the MCU run again to the top
     /// ([`TikuNode::lead_rerun`]).
     fn lead_set_back(&mut self, kept: u64) {
-        let i = kept as usize;
         #[cfg(mcu_xlat)]
         if let Some((marks, starts)) = self.mcu_lead.check.take() {
-            self.lead_set_back_checked(i, &marks, &starts);
+            self.lead_set_back_checked(kept, &marks, &starts);
             self.mcu_lead.check = Some((marks, starts));
             return;
         }
-        match self.mcu_lead.marks[i] {
+        let Some(mark) = mark_of(&self.mcu_lead.marks, kept) else {
+            unreachable!("a step kept past the lead's last")
+        };
+        match mark {
             Mark::Core(m, (r, w, len)) => {
                 let (cpu, f, l) = (&mut *self.cpu, &mut *self.fab, &mut *self.mcu_lead);
                 cpu.restore(&l.save);
@@ -1178,7 +1262,7 @@ impl TikuNode {
     /// up that the core leaves unmasked (the lead stops after the next instruction), nor in the boot ROM (the waiting
     /// rule's limit too). The loop reads and writes nothing and nothing else runs meanwhile, so no access, event or
     /// interrupt falls in it, and every step it crosses ends as its instructions leave it.
-    fn lead_count(&mut self, n0: u64, j: &mut u64, kk: u64, (fiq, irq): (bool, bool)) -> Counted {
+    fn lead_count(&mut self, even: Option<Even>, j: &mut u64, kk: u64, (fiq, irq): (bool, bool)) -> Counted {
         let cpsr = self.cpu.cpsr();
         if (fiq && cpsr & psr::F == 0)
             || (irq && cpsr & psr::I == 0)
@@ -1186,6 +1270,7 @@ impl TikuNode {
         {
             return Counted::No;
         }
+        let Some(even) = even else { return Counted::No };
         let Some(cl) = self.cpu.count_loop(&mut self.fab) else {
             return Counted::No;
         };
@@ -1199,24 +1284,21 @@ impl TikuNode {
         let (cpu, l) = (&mut *self.cpu, &mut *self.mcu_lead);
         let ci = l.counts.len() as u32;
         l.counts.push(at);
-        let (base, j0) = (cl.base().since, *j);
-        let (out, m) = loop {
-            let last = cpu.count_by(Time(ticks(n0 + *j + 1)));
-            let m = cl.boundary(last.saturating_sub(base));
-            if m == cl.insns() {
-                let exit = cl.mark_after(m);
-                if exit.since < last {
-                    // past its exit inside this step: the step goes on from there
-                    cpu.set_mark(&exit);
-                    break (Counted::Exit, m);
-                }
-            }
-            *j += 1;
-            l.marks.push(Mark::Count(ci, last));
-            if *j == kk {
-                cpu.set_mark(&cl.mark_after(m));
-                break (Counted::Bound, m);
-            }
+        // the steps that end at the loop's exit or before it are crossed whole, to the lead's end at most
+        let (exit, j0) = (cl.mark_after(cl.insns()), *j);
+        *j = even.whole(exit.since).clamp(j0, kk);
+        if *j > j0 {
+            l.marks
+                .push(Tops::run(j0 + 1, *j - j0, Mark::Count(ci, even.top(j0 + 1)), even.step));
+        }
+        let (out, m) = if *j < kk {
+            // past its exit inside the next step: that goes on from there
+            cpu.set_mark(&exit);
+            (Counted::Exit, cl.insns())
+        } else {
+            let m = cl.boundary(even.top(kk).saturating_sub(cl.base().since));
+            cpu.set_mark(&cl.mark_after(m));
+            (Counted::Bound, m)
         };
         let st = &mut l.stats;
         st.closed += 1;
@@ -1303,26 +1385,35 @@ impl TikuNode {
         Processor::set_irq_inputs(&mut *self.cpu, lines);
     }
 
-    /// The MCU's translator for a lead of `kk` steps from step `n0` (`mcu-lead.xlat`), taken while the lead runs, with
-    /// the count at the lead's first step's top, the eighths of the core's cycle a step is and the count at the lead's
-    /// end: where every step of the lead is the same whole number of them (the first step's eighths times `kk` the
-    /// lead's), else `None` and the lead runs interpreted. Each step's top lies a step after the last.
+    /// The lead's `kk` steps from step `n0` on, where each is the same whole number of eighths of the core's cycle
+    /// ([`Even::of`]), as on both of the MCU's clocks.
+    fn lead_even(&self, n0: u64, kk: u64) -> Option<Even> {
+        let c = |n: u64| self.cpu.count_by(Time(ticks(n)));
+        Even::of(c(n0), c(n0 + 1), c(n0 + kk), kk)
+    }
+
+    /// The count at the top of step `j` of the lead from step `n0` on.
+    #[inline]
+    fn lead_top(&self, even: Option<Even>, n0: u64, j: u64) -> u64 {
+        let by = |n| self.cpu.count_by(Time(ticks(n)));
+        match even {
+            Some(e) => {
+                debug_assert_eq!(e.top(j), by(n0 + j), "an even lead's top");
+                e.top(j)
+            }
+            None => by(n0 + j),
+        }
+    }
+
+    /// The MCU's translator for a lead of `even` steps (`mcu-lead.xlat`), taken while the lead runs, with them; `None`,
+    /// and the lead runs interpreted, with the switch off, no translator, or steps that are not even.
     #[cfg(mcu_xlat)]
-    #[allow(
-        clippy::type_complexity,
-        reason = "the lead's own tuple, taken apart where it is made"
-    )]
-    fn lead_xlat(&mut self, n0: u64, kk: u64) -> Option<(alloc::boxed::Box<crate::mcu_xlat::McuXlat>, u64, u32, u64)> {
+    fn lead_xlat(&mut self, even: Option<Even>) -> Option<(alloc::boxed::Box<crate::mcu_xlat::McuXlat>, Even)> {
         if !self.fab.levers.lead_xlat {
             return None;
         }
-        let c = |n: u64| self.cpu.count_by(Time(ticks(n)));
-        let (c0, c1, end) = (c(n0), c(n0 + 1), c(n0 + kk));
-        let step = u32::try_from(c1.wrapping_sub(c0)).ok().filter(|&e| e != 0)?;
-        if end.wrapping_sub(c0) != kk * u64::from(step) {
-            return None;
-        }
-        Some((self.mcu_xlat.take()?, c0, step, end))
+        let even = even?;
+        Some((self.mcu_xlat.take()?, even))
     }
 
     /// The lockstep over leads (the MCU's translator checking, `mcu-lead.xlat` on): a lead's MCU part `ran` that ran
@@ -1357,15 +1448,13 @@ impl TikuNode {
             d.push_str(&format!(" ended {ran:?}/{again:?}"));
         }
         let l = &*self.mcu_lead;
-        if let Some(i) = (0..marks.len().min(l.marks.len())).find(|&i| {
-            let ours = mark_core(&marks[i], &counts);
-            ours.is_some() && ours != mark_core(&l.marks[i], &l.counts)
-        }) {
-            d.push_str(&format!(
-                " the mark of step {i}: {:x?}/{:x?}",
-                mark_core(&marks[i], &counts),
-                l.marks[i]
-            ));
+        let both = (0..).map_while(|i| Some((i, mark_of(&marks, i)?, mark_of(&l.marks, i)?)));
+        for (i, ours, theirs) in both {
+            let ours = mark_core(&ours, &counts);
+            if ours.is_some() && ours != mark_core(&theirs, &l.counts) {
+                d.push_str(&format!(" the mark of step {i}: {ours:x?}/{theirs:x?}"));
+                break;
+            }
         }
         if core != (self.cpu.save(), self.cpu.mark()) {
             d.push_str(" the core at the end");
@@ -1386,8 +1475,8 @@ impl TikuNode {
     /// compared: the core, the view's counts, the journal's length and the bytes the MCU wrote from the start on and the
     /// DSP's set aside. The translated way's result stands.
     #[cfg(mcu_xlat)]
-    fn lead_set_back_checked(&mut self, i: usize, marks: &[Mark], starts: &[RunStart]) {
-        let Mark::Core(m, (r, w, len)) = self.mcu_lead.marks[i] else {
+    fn lead_set_back_checked(&mut self, i: u64, marks: &[Tops], starts: &[RunStart]) {
+        let Some(Mark::Core(m, (r, w, len))) = mark_of(&self.mcu_lead.marks, i) else {
             return;
         };
         {
@@ -1400,7 +1489,7 @@ impl TikuNode {
             l.end = (r, w);
             f.lead_undo_beneath(len);
         }
-        let Some(&Mark::Rerun(si, to)) = marks.get(i) else {
+        let Some(Mark::Rerun(si, to)) = mark_of(marks, i) else {
             return;
         };
         let s = starts[si as usize];
@@ -1529,5 +1618,55 @@ impl Fab {
             || fx.pending_abort().is_some()
             || !self.d.lines.is_empty()
             || self.stop.is_some())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Even, Mark, Tops, mark_of};
+
+    /// The mark at each step's top out of marks for runs of steps: a step's own, or its run's or loop's at its count,
+    /// the first and the last of each among them; none past the last step.
+    #[test]
+    fn each_step_s_top_is_found_in_its_run_s_mark() {
+        let even = Even { c0: 1_000, step: 38 };
+        let marks = [
+            Tops::one(0, Mark::Rerun(9, 7)),
+            Tops::run(1, 3, Mark::Rerun(0, even.top(1)), even.step),
+            Tops::one(4, Mark::Count(5, 11)),
+            Tops::run(5, 2, Mark::Count(1, even.top(5)), even.step),
+        ];
+        let want = [
+            Mark::Rerun(9, 7),
+            Mark::Rerun(0, 1_038),
+            Mark::Rerun(0, 1_076),
+            Mark::Rerun(0, 1_114),
+            Mark::Count(5, 11),
+            Mark::Count(1, 1_190),
+            Mark::Count(1, 1_228),
+        ];
+        for (j, m) in (0..).zip(want) {
+            assert_eq!(mark_of(&marks, j), Some(m), "step {j}");
+        }
+        assert_eq!(mark_of(&marks, 7), None);
+        assert_eq!(mark_of(&[], 0), None);
+    }
+
+    /// The steps a count has passed whole: one that stands at a top has, an eighth before it hasn't.
+    #[test]
+    fn a_step_is_whole_at_its_end_s_count() {
+        let even = Even { c0: 1_000, step: 38 };
+        let whole = [999, 1_000, 1_037, 1_038, 1_075, 1_076].map(|at| even.whole(at));
+        assert_eq!(whole, [0, 0, 0, 1, 1, 2]);
+    }
+
+    /// Steps are even where the last one's end lies as many of the first one's counts on as there are steps: 4 of 38 are,
+    /// and 4 of 38.4, whose first is 38 too, are not; nor are steps that take no count at all.
+    #[test]
+    fn steps_are_even_where_the_last_one_s_end_says_so() {
+        let of = |c1, end| Even::of(1_000, c1, end, 4).map(|e| (e.c0, e.step));
+        assert_eq!(of(1_038, 1_152), Some((1_000, 38)));
+        assert_eq!(of(1_038, 1_153), None);
+        assert_eq!(of(1_000, 1_000), None);
     }
 }

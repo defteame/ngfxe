@@ -1878,6 +1878,22 @@ fn the_window_s_writes_are_masked_in_the_lead_s_runs_alone() {
     }
 }
 
+/// The step tops a translated run crosses in a lead take one mark for them all: fewer than two marks for three tops here,
+/// where a mark for each would be as many. A lead set back a step short finds each top's count in them.
+#[test]
+fn a_translated_run_s_step_tops_take_one_mark() {
+    let (code, c) = (mcu_beside(40, false), dsp_beside());
+    let mut a = Vec::new();
+    idle(&mut a);
+    again(&mut a);
+    let nodes = lead_same_switched(&code, [&c, &a], true, &[], &[]);
+    for (who, n) in ["on", "set back", "beside the rule"].iter().zip(&nodes) {
+        let s = n.mcu_lead_stats();
+        assert!(s.marks > 1_000 && s.marks * 3 < s.tops * 2, "{who}: {s:?}");
+    }
+    assert!(nodes[1].mcu_lead_stats().reruns > 100);
+}
+
 /// Lazily, the window's writes are masked once for many of the lead's runs, not around each: masked far fewer times
 /// than the leads ran blocks, where with the switch off they are masked at every run. The window's entries are masked
 /// as the writes are (none yet at the first lead here) or as they are filled while masked.
@@ -2393,6 +2409,11 @@ fn a_delay_loop_in_a_lead_is_taken_in_closed_form() {
             if !xlat || *who == "beside the rule" {
                 assert!(
                     s.closed > 100 && s.closed_steps > 2 * s.closed,
+                    "{who}, xlat {xlat}: {s:?}"
+                );
+                // the tops a loop crosses take one mark, not one each
+                assert!(
+                    s.marks <= s.tops - s.closed_steps + s.closed,
                     "{who}, xlat {xlat}: {s:?}"
                 );
             }
