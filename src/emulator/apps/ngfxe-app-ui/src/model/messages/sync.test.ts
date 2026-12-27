@@ -10,6 +10,8 @@ import {
   lastSync,
   SYNC_OFF,
   SYNC_WAS_OFF,
+  syncDeletions,
+  syncDeletionsWhy,
   syncFirst,
   syncLine,
   syncRefusedWhy,
@@ -25,6 +27,7 @@ const counts = (store: SyncCounts["store"], some: Partial<SyncCounts>): SyncCoun
   deleted: 0,
   sent: 0,
   refused: 0,
+  deletions: 0,
   ...some,
 });
 
@@ -44,6 +47,12 @@ describe("synchronisation's words", () => {
       "It is not on the phone",
       "They are not on the phone",
     ]);
+    expect([syncDeletions(1), syncDeletions(2)]).toEqual([
+      "Not certain whether this is gone from the phone",
+      "Not certain whether these are gone from the phone",
+    ]);
+    expect(syncDeletionsWhy(1)).toMatch(/Look on the phone: if it is still there, delete it there\.$/);
+    expect(syncDeletionsWhy(2)).toMatch(/Look on the phone: if they are still there, delete them there\.$/);
   });
 
   it("count what the phone did here, what went to it, and what it did not take", () => {
@@ -63,6 +72,10 @@ describe("synchronisation's words", () => {
     ];
     expect(changesWords(all)).toBe(
       "From the phone: 1 note added. The phone did not take 1 contact, 2 calendar entries and 3 notes.",
+    );
+    expect(changesWords([counts("notes", { deletions: 1 })])).toBe("The phone answered with an error to 1 deletion.");
+    expect(changesWords([counts("notes", { deletions: 2 }), counts("contacts", { refused: 1, deletions: 1 })])).toBe(
+      "The phone did not take 1 contact. The phone answered with an error to 3 deletions.",
     );
     expect(changesWords([counts("contacts", {})])).toBe("");
     // the phone began with its calendar

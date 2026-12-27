@@ -123,8 +123,11 @@ impl<E: Opens> Phone<E> {
         use ngfxe_app_proto::protocol::{MailFile, SyncCounts, SyncKept, SyncStage, SyncStore, SyncView};
         use ngfxe_emu_proto::payload;
         let unix = u64::try_from(h.unix()).unwrap_or(0);
-        let kept = r.entries.map(|entries| {
-            let k = sync::kept(&entries);
+        let (refused, deleted) = sync::deletions(r.entries.as_deref().unwrap_or(&r.refused), &r.refused);
+        let deletions = |store| deleted.iter().map(|e| u32::from(sync::store(e) == store)).sum::<u32>();
+        let names = |all: &[&payload::SyncEntry]| all.iter().map(|e| sync::name(e)).collect();
+        let kept = r.entries.as_ref().map(|entries| {
+            let k = sync::kept(entries);
             let at = |i: &u32| usize::try_from(*i).ok().and_then(|i| entries.get(i));
             let unsure = r.unsure.iter().filter_map(at).map(sync::name).collect();
             let files = sync::files(&k, unix);
@@ -139,7 +142,8 @@ impl<E: Opens> Phone<E> {
                 contacts: k.contacts,
                 calendar: k.calendar,
                 unsure,
-                refused: r.refused.iter().map(sync::name).collect(),
+                refused: names(&refused),
+                deletions: names(&deleted),
                 short: r.short,
             }
         });
@@ -154,7 +158,8 @@ impl<E: Opens> Phone<E> {
             counts: r
                 .counts
                 .iter()
-                .map(|c| SyncCounts {
+                .map(|c| (c, deletions(c.store)))
+                .map(|(c, deletions)| SyncCounts {
                     store: match c.store {
                         payload::SyncStore::Contacts => SyncStore::Contacts,
                         payload::SyncStore::Calendar => SyncStore::Calendar,
@@ -164,7 +169,8 @@ impl<E: Opens> Phone<E> {
                     changed: c.changed,
                     deleted: c.deleted,
                     sent: c.sent,
-                    refused: c.refused,
+                    refused: c.refused.saturating_sub(deletions),
+                    deletions,
                 })
                 .collect(),
             kept,

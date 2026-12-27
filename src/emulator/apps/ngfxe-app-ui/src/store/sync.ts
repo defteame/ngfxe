@@ -26,6 +26,7 @@ export const NO_SYNC: SyncShown = {
     files: [],
     unsure: [],
     refused: [],
+    deletions: [],
     short: false,
   },
   at: null,

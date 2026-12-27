@@ -37,6 +37,8 @@ import {
   syncFirst,
   syncGoes,
   syncOver,
+  syncDeletions,
+  syncDeletionsWhy,
   syncRefusedWhy,
   syncUnsure,
   syncUnsureSend,
@@ -224,7 +226,9 @@ export function SyncDialog() {
               {line === null ? null : (
                 <>
                   <span className="flex h-(--text-body--line-height) w-icon-sm shrink-0 items-center justify-center">
-                    {line.tone === "done" && kept.refused.length > 0 ? MARK.stopped : MARK[line.tone]}
+                    {line.tone === "done" && kept.refused.length + kept.deletions.length > 0
+                      ? MARK.stopped
+                      : MARK[line.tone]}
                   </span>
                   <span className="min-w-0 wrap-anywhere tabular-nums">{line.text}</span>
                 </>
@@ -258,6 +262,16 @@ export function SyncDialog() {
                   row={({ name, k }) => <EntryRow key={k} icon={TriangleAlertIcon} text={name || NO_NAME} />}
                 />
                 <p className="text-note text-muted-foreground">{syncRefusedWhy(kept.refused.length)}</p>
+              </div>
+            )}
+            {kept.deletions.length === 0 || leftOut ? null : (
+              <div className="flex flex-col gap-1.5" data-sync-deletions="">
+                <Part
+                  name={syncDeletions(kept.deletions.length)}
+                  all={kept.deletions.map((name, k) => ({ name, k }))}
+                  row={({ name, k }) => <EntryRow key={k} icon={CircleHelpIcon} text={name || NO_NAME} />}
+                />
+                <p className="text-note text-muted-foreground">{syncDeletionsWhy(kept.deletions.length)}</p>
               </div>
             )}
             {kept.short && !leftOut ? (

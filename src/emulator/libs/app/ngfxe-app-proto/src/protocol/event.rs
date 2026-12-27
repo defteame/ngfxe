@@ -579,8 +579,10 @@ pub struct SyncCounts {
     pub deleted: u32,
     /// Changes the phone took.
     pub sent: u32,
-    /// Changes it refused.
+    /// Changes it refused, without the deletions.
     pub refused: u32,
+    /// Deletions it answered with an error.
+    pub deletions: u32,
 }
 
 /// What the Sync service keeps ([`SyncView`]).
@@ -599,6 +601,9 @@ pub struct SyncKept {
     pub unsure: Vec<String>,
     /// What the phone didn't take in the last synchronisation, by name: it isn't there, or not as it is here.
     pub refused: Vec<String>,
+    /// What was deleted here and the phone answered with an error in the last synchronisation, by name: it may be gone
+    /// there all the same.
+    pub deletions: Vec<String>,
     /// The phone went off in the middle of a synchronisation and no longer knows what is new or changed on it: what is here
     /// may lack some of its contacts.
     pub short: bool,

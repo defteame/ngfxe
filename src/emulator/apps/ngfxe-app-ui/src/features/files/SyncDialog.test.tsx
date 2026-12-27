@@ -37,10 +37,11 @@ const kept = (contacts: Contact[]): SyncKept => ({
   files: [FILE],
   unsure: [],
   refused: [],
+  deletions: [],
   short: false,
 });
 
-const NONE = { added: 0, changed: 0, deleted: 0, sent: 0, refused: 0 };
+const NONE = { added: 0, changed: 0, deleted: 0, sent: 0, refused: 0, deletions: 0 };
 
 async function opened(): Promise<{ h: Harness; core: DemoCore; dialog: HTMLElement }> {
   const h = await runningPhone("dies/ab12-0100/r3/final.nor");
@@ -310,7 +311,9 @@ describe("Synchronisation", () => {
 
   it("names what the phone did not take", async () => {
     const { core, dialog } = await opened();
-    const counts = [{ store: "contacts" as const, added: 0, changed: 0, deleted: 0, sent: 0, refused: 1 }];
+    const counts = [
+      { store: "contacts" as const, added: 0, changed: 0, deleted: 0, sent: 0, refused: 1, deletions: 0 },
+    ];
     act(() => {
       core.emitSync({ stage: "done", counts, kept: { ...kept([contact(1, "Ann")]), refused: ["Ann"] } });
     });
@@ -326,6 +329,25 @@ describe("Synchronisation", () => {
     });
     expect(within(dialog).getByText(/^The phone went off in the middle/)).toBeTruthy();
     expect(mark()).toBe(false);
+  });
+
+  it("says that a deletion was answered with an error, not that the entry was not taken", async () => {
+    const { core, dialog } = await opened();
+    const counts = [{ store: "notes" as const, added: 0, changed: 0, deleted: 0, sent: 0, refused: 0, deletions: 1 }];
+    act(() => {
+      core.emitSync({ stage: "done", counts, kept: { ...kept([contact(1, "Ann")]), deletions: ["Milk and bread"] } });
+    });
+    const status = within(dialog).getByRole("status");
+    expect(status.textContent).toContain("The phone answered with an error to 1 deletion.");
+    expect(status.querySelector("svg")?.classList.contains("text-warning")).toBe(true);
+    const part = within(dialog).getByRole("region", { name: "Not certain whether this is gone from the phone (1)" });
+    expect(
+      within(part)
+        .getAllByRole("listitem")
+        .map((n) => n.textContent),
+    ).toEqual(["Milk and bread"]);
+    expect(within(dialog).getByText(/if it is still there, delete it there\.$/)).toBeTruthy();
+    expect(within(dialog).queryByText(/not taken/i)).toBeNull();
   });
 
   it("adds the files chosen and saves all it keeps", async () => {

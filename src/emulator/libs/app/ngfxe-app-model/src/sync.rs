@@ -5,7 +5,7 @@
 //! *Synchronisation…* answers. The service (`ngfxe-ipnet`'s `sync`) keeps them the same as the phone's whenever the
 //! phone's own Sync program synchronises. Notes come from a phone that synchronises them.
 
-use ngfxe_emu_proto::payload::SyncEntry;
+use ngfxe_emu_proto::payload::{SyncEntry, SyncStore};
 use ngfxe_media::kind::Kind;
 use ngfxe_media::personal::{self, Calendar, Contact, Note, When};
 use serde::{Deserialize, Serialize};
@@ -218,6 +218,25 @@ pub fn name(e: &SyncEntry) -> String {
     contact.or_else(|| said.filter_map(line).next()).unwrap_or_default()
 }
 
+/// What the phone didn't take, `refused`, and apart from it what was deleted here: `kept`, all the service keeps, has
+/// it no more. A phone may answer a deletion with an error and delete the entry all the same \[C:run\].
+#[must_use]
+pub fn deletions<'a>(kept: &[SyncEntry], refused: &'a [SyncEntry]) -> (Vec<&'a SyncEntry>, Vec<&'a SyncEntry>) {
+    refused.iter().partition(|e| kept.contains(e))
+}
+
+/// The store an entry is in.
+#[must_use]
+pub fn store(e: &SyncEntry) -> SyncStore {
+    if e.content_type.eq_ignore_ascii_case("text/x-vcard") {
+        SyncStore::Contacts
+    } else if e.content_type.eq_ignore_ascii_case(NOTE) {
+        SyncStore::Notes
+    } else {
+        SyncStore::Calendar
+    }
+}
+
 /// What the service keeps as files, made `unix` seconds after 1970: the contacts and the calendar as address books and
 /// calendars of today import them (vCard 3.0, iCalendar 2.0), none for a list with nothing in it, and a text for each
 /// note. Each file is its name, its media type and its text.
@@ -302,6 +321,21 @@ mod tests {
             (String::from("day.ics"), DAY.to_vec()),
         ];
         entries(&files, false).unwrap()
+    }
+
+    #[test]
+    fn a_refused_entry_that_is_kept_no_more_was_deleted_here() {
+        let all = both();
+        let note = SyncEntry {
+            content_type: String::from("text/plain"),
+            data: b"Milk and bread".to_vec(),
+        };
+        let refused = [all[0].clone(), note.clone()];
+        assert_eq!(deletions(&all, &refused), (vec![&all[0]], vec![&note]));
+        assert_eq!(deletions(&all, &all).1, Vec::<&SyncEntry>::new());
+        let stores: Vec<_> = refused.iter().chain(&all[1..]).map(store).collect();
+        let (contacts, calendar) = (SyncStore::Contacts, SyncStore::Calendar);
+        assert_eq!(stores, [contacts, SyncStore::Notes, calendar, calendar]);
     }
 
     #[test]

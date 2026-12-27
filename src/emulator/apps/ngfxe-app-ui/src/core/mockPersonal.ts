@@ -249,6 +249,7 @@ export const DEMO_SYNCED: SyncKept = {
   ],
   unsure: [],
   refused: [],
+  deletions: [],
   short: false,
 };
 const NONE: Personal = { contacts: null, messages: null, calendar: null, calls: null };

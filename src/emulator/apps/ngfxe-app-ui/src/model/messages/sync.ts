@@ -79,6 +79,14 @@ export const syncRefusedWhy = (n: number): string =>
     ? "It is not on the phone, or not as it is here. Synchronise once more. If it is still named here, change it on the phone by hand."
     : "They are not on the phone, or not as they are here. Synchronise once more. If some are still named here, change them on the phone by hand.";
 
+/** Above the names of the entries deleted here that the phone answered with an error, and under them. */
+export const syncDeletions = (n: number): string =>
+  n === 1 ? "Not certain whether this is gone from the phone" : "Not certain whether these are gone from the phone";
+export const syncDeletionsWhy = (n: number): string =>
+  n === 1
+    ? "The phone answered with an error when it was to be deleted. Look on the phone: if it is still there, delete it there."
+    : "The phone answered with an error when they were to be deleted. Look on the phone: if they are still there, delete them there.";
+
 /** After a phone went off in the middle of one: its own part of the list may not be whole. */
 export const SYNC_SHORT =
   "The phone went off in the middle of a synchronisation and no longer knows which of its contacts are new, changed or deleted. A new or changed one comes here once it is changed on the phone again. One deleted there stays here.";
@@ -143,16 +151,21 @@ function fromPhone(c: SyncCounts): string | null {
   return did.map(([n, verb], k) => `${k === 0 ? counted(c.store, n) : n} ${verb}`).join(", ");
 }
 
-/** What a synchronisation changed: here, on the phone, and what the phone did not take. Empty where nothing did. */
+/** What a synchronisation changed: here, on the phone, what the phone did not take, and the deletions it answered with
+ *  an error. Empty where nothing did. */
 export function changesWords(all: readonly SyncCounts[]): string {
   const counts = inOrder(all);
   const here = counts.map(fromPhone).filter((x) => x !== null);
   const there = counts.filter((c) => c.sent > 0).map((c) => counted(c.store, c.sent));
   const refused = counts.filter((c) => c.refused > 0).map((c) => counted(c.store, c.refused));
+  const deletions = counts.reduce((n, c) => n + c.deletions, 0);
   return [
     here.length === 0 ? null : `From the phone: ${here.join("; ")}.`,
     there.length === 0 ? null : `To the phone: ${there.join(", ")}.`,
     refused.length === 0 ? null : `The phone did not take ${listed(refused)}.`,
+    deletions === 0
+      ? null
+      : `The phone answered with an error to ${deletions} ${deletions === 1 ? "deletion" : "deletions"}.`,
   ]
     .filter((x) => x !== null)
     .join(" ");

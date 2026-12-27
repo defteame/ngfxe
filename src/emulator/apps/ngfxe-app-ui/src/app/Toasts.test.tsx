@@ -473,7 +473,9 @@ describe("the toasts", () => {
   it("say how the phone's synchronisation ended, unless its dialog does", async () => {
     const h = await phone();
     const core = h.core as DemoCore;
-    const counts = [{ store: "contacts" as const, added: 2, changed: 0, deleted: 0, sent: 0, refused: 0 }];
+    const counts = [
+      { store: "contacts" as const, added: 2, changed: 0, deleted: 0, sent: 0, refused: 0, deletions: 0 },
+    ];
     act(() => {
       core.emitSync({ stage: "running", counts: [], kept: null });
       core.emitSync({ stage: "done", counts, kept: null });

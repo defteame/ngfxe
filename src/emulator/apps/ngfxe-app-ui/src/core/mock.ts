@@ -4114,7 +4114,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       ev.emit("pcSync", { stage: "running" });
       synchronising = setTimeout(() => {
         ev.emit("pcSync", { stage: "done" });
-        const nothing = { changed: 0, deleted: 0, sent: 0, refused: 0 };
+        const nothing = { changed: 0, deleted: 0, sent: 0, refused: 0, deletions: 0 };
         const counts = [{ store: "contacts" as const, added: DEMO_SYNCED.contacts.length, ...nothing }];
         ev.emit("sync", { stage: "done", counts, kept: DEMO_SYNCED });
       }, tickMs * 40);
