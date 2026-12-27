@@ -188,11 +188,12 @@ pub struct TwoCoresStats {
 }
 
 /// The DSP translator's switches as the machine's node has them, for the second one's.
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct XlatAsk {
     pub(crate) on: bool,
     pub(crate) plain_fetch: bool,
     pub(crate) close_trial: bool,
+    pub(crate) failing_pass: bool,
     pub(crate) stands: u32,
 }
 
@@ -906,6 +907,7 @@ impl TikuNode {
         let _ = spawn;
         twin.fab.levers.dsp_plain_fetch = xlat.plain_fetch;
         twin.fab.levers.dsp_close_trial = xlat.close_trial;
+        twin.fab.levers.dsp_failing_pass = xlat.failing_pass;
         twin.fab.levers.xlat_stands.dsps = xlat.stands;
         if xlat.on {
             let _ = twin.set_dsp_xlat(true);
@@ -919,6 +921,7 @@ impl TikuNode {
             on: self.dsps.as_deref().is_some_and(|d| d[A].xlat.is_some()),
             plain_fetch: self.fab.levers.dsp_plain_fetch,
             close_trial: self.fab.levers.dsp_close_trial,
+            failing_pass: self.fab.levers.dsp_failing_pass,
             stands: self.fab.levers.xlat_stands.dsps,
         };
         let nor = self.fab.stores.bytes(self.fab.ids.nor).len();

@@ -167,9 +167,10 @@ Staying exact:
   visible through DSP windows. This routes the writes to the interpreter so the node can record them in step
   order or end the lead. With `mcu-lead.lazy-mask` enabled, the mask stays until the next translated run outside
   the lead. TLB updates preserve the mask. The `mcu-lead.mask-check` switch checks it against an unmasked TLB.
-- On TIKU two switches of the DSPs' translator are on by default. With `dsp-xlat.plain-fetch` a block charges the
+- On TIKU three switches of the DSPs' translator are on by default. With `dsp-xlat.plain-fetch` a block charges the
   wait of an uncached fetch from the DSP's own memory itself. With `dsp-xlat.close-trial` a block about to be dropped
-  because it leaves at its first bundle first counts every pass.
+  because it leaves at its first bundle first counts every pass. With `dsp-xlat.failing-pass` a conditional repeat
+  (`RPTCC`) also ends in its block: the pass whose condition fails still stores and steps the pointers.
 - In the browser a block's module is compiled on another worker, and the core's worker takes it in between two of its
   turns. A slower stand-in runs the block until then. On TIKU `xlat-stands`, on by default, compiles blocks at once in
   the core's worker when the stand-ins have run 4,096 steps, for the MCU's translator and the DSPs'. The machine's

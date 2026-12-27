@@ -274,7 +274,7 @@ pub(super) fn call_main(rng: &mut Rng, dec: &Decoder, model: RefModel) -> (Vec<u
 }
 
 /// An AR-indirect addressing byte with no extension.
-fn indirect_byte(rng: &mut Rng) -> u32 {
+pub(super) fn indirect_byte(rng: &mut Rng) -> u32 {
     loop {
         let a = (rng.bits(7) as u32) << 1 | 1;
         if a & 0x1E != 0x10 && a & 0x1E != 0x0C && a & 0x1E != 0x0E {

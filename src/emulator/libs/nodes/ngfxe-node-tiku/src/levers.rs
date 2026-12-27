@@ -108,6 +108,9 @@ pub const DSP_PLAIN_FETCH: &str = "dsp-xlat.plain-fetch";
 /// (`ngfxe_xlat_c55x::dispatch::DispatchOptions::close_trial`); off, only the runs the dispatcher enters count. On as
 /// built.
 pub const DSP_CLOSE_TRIAL: &str = "dsp-xlat.close-trial";
+/// The pass of a conditional repeat (`RPTCC`) whose condition no longer holds made in translated code
+/// (`ngfxe_xlat_c55x::front::BusRules::FAILING_PASS`); off, the interpreter makes it. On as built.
+pub const DSP_FAILING_PASS: &str = "dsp-xlat.failing-pass";
 /// In the browser, blocks whose stand-ins have run many steps while their code is made on another worker compiled at once
 /// (`ngfxe_xlat_wasm::exec::WasmOptions::here_after`): a finished module is taken in between the worker's turns only.
 /// `xlat-stands.mcu` and `xlat-stands.dsps` are the MCU's translator and the DSPs' alone; `.N` behind any of the three
@@ -286,6 +289,8 @@ pub struct Levers {
     pub dsp_plain_fetch: bool,
     /// [`DSP_CLOSE_TRIAL`] is on.
     pub dsp_close_trial: bool,
+    /// [`DSP_FAILING_PASS`] is on.
+    pub dsp_failing_pass: bool,
     /// [`XLAT_STANDS`]'s steps.
     pub xlat_stands: Stands,
     /// [`MCU_WAIT`]'s rows that are on (`crate::mcu_wait::Row::bit`); none: off.
@@ -367,6 +372,7 @@ impl Default for Levers {
             dsp_batch: true,
             dsp_plain_fetch: true,
             dsp_close_trial: true,
+            dsp_failing_pass: true,
             xlat_stands: Stands {
                 mcu: XLAT_STANDS_STEPS,
                 dsps: XLAT_STANDS_STEPS,
@@ -462,6 +468,8 @@ impl TikuNode {
             DSP_PLAIN_FETCH => self.set_plain_fetch(on),
             #[cfg(dsp_xlat)]
             DSP_CLOSE_TRIAL => self.set_close_trial(on),
+            #[cfg(dsp_xlat)]
+            DSP_FAILING_PASS => self.set_failing_pass(on),
             #[cfg(dsp_xlat)]
             _ if name.starts_with(XLAT_STANDS) => {
                 match self.fab.levers.xlat_stands.named(&name[XLAT_STANDS.len()..], on) {

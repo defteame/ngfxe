@@ -218,6 +218,8 @@ struct Asked {
     plain_fetch: bool,
     /// A useless block tried before it is dropped ([`crate::levers::DSP_CLOSE_TRIAL`]).
     close_trial: bool,
+    /// A conditional repeat's failing pass made in the code ([`crate::levers::DSP_FAILING_PASS`]).
+    failing_pass: bool,
 }
 
 /// A translator over `exec` for a DSP core of knobs `cfg`, the words `slow` marked slow: run-ahead's budget in cycles, a port
@@ -233,11 +235,15 @@ fn translator<E: Executor<C55x<DspRam>>>(
     asked: &Asked,
 ) -> Dispatcher<E, DspRam> {
     let hot = hot.or(exec.caps().hot).unwrap_or(HOT);
-    let rules = if asked.plain_fetch {
-        BusRules::ALL.with(BusRules::PLAIN_FETCH)
-    } else {
-        BusRules::ALL
-    };
+    let mut rules = BusRules::ALL;
+    for (on, rule) in [
+        (asked.plain_fetch, BusRules::PLAIN_FETCH),
+        (asked.failing_pass, BusRules::FAILING_PASS),
+    ] {
+        if on {
+            rules = rules.with(rule);
+        }
+    }
     let mut x = Dispatcher::of(
         exec,
         DispatchOptions {
@@ -292,6 +298,7 @@ impl TikuNode {
                 apart: k == crate::dsp_views::CDSP,
                 plain_fetch: self.fab.levers.dsp_plain_fetch,
                 close_trial: self.fab.levers.dsp_close_trial,
+                failing_pass: self.fab.levers.dsp_failing_pass,
             },
         ));
         a.xlat = Some(x);
@@ -309,6 +316,13 @@ impl TikuNode {
     /// beginning anew. Whether they are as asked.
     pub(crate) fn set_close_trial(&mut self, on: bool) -> bool {
         self.fab.levers.dsp_close_trial = on;
+        self.dsp_xlat_anew()
+    }
+
+    /// Turns a conditional repeat's failing pass in the code (`dsp-xlat.failing-pass`) on or off, the DSPs' translators
+    /// beginning anew. Whether they are as asked.
+    pub(crate) fn set_failing_pass(&mut self, on: bool) -> bool {
+        self.fab.levers.dsp_failing_pass = on;
         self.dsp_xlat_anew()
     }
 

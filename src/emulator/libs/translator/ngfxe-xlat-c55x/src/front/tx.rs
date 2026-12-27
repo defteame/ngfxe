@@ -101,6 +101,9 @@ pub(crate) struct Tx {
     /// The loop's last bundle being made has its BRC tripwire guarded before it (`loops::loop_end` under
     /// [`Tx::io_at_loop_end`]): its commit takes no such guard, so none follows a read of the I/O space.
     pub(super) lasts_ahead: bool,
+    /// The pass of a conditional repeat whose condition no longer holds is being made (`loops::failing_pass`): how
+    /// often the bundle's address phase runs (a value).
+    pub(super) failing: Option<Val>,
     /// The budget checks' static bundles, in placeholder order ([`ngfxe_xlat::build::BUDGET_MARK`]); the segments'
     /// marks among them.
     pub(super) budget_checks: Vec<u32>,
@@ -137,6 +140,8 @@ pub(super) struct BundleState {
     pub(super) next: u32,
     /// The fields the bundle committed.
     pub(super) last_written: Vec<Field>,
+    /// The bundle steps a pointer other than by adding (a circular buffer, a reversed carry).
+    pub(super) bent: bool,
     /// The bundle loaded BRC0, BRC1.
     pub(super) brc_set: [bool; 2],
     /// The bundle set up a repeat (`Exec::set_up_repeat`: a flow effect, one a packet).
@@ -290,6 +295,7 @@ impl Tx {
             long_far: false,
             single_at_end: false,
             lasts_ahead: false,
+            failing: None,
             budget_checks: Vec::new(),
             marks: Vec::new(),
             static_cycles: Vec::new(),

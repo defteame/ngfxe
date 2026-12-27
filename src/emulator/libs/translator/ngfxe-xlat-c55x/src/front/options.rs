@@ -106,10 +106,15 @@ impl BusRules {
     /// them. The port's refusal then has to take the read back, so its access says so ([`crate::READ_BESIDE`]). Off by
     /// default: such a bundle is the interpreter's.
     pub const PORT_BESIDE_READ: BusRules = BusRules(32);
+    /// **A conditional repeat's failing pass made in the block** (`loops::failing_pass`): the repeated bundle's stores
+    /// and the pointers' steps where `RPTCC`'s condition no longer holds, for a bundle that does no more than that. Off
+    /// by default: the block leaves before that pass, and the interpreter makes it.
+    pub const FAILING_PASS: BusRules = BusRules(64);
     /// Every rule both of TIKU's DSPs take (not [`BusRules::PRIVATE_RUNS`], the C-DSP's alone).
     pub const ALL: BusRules = BusRules(7);
     /// Every rule there is: the bits [`BusRules::from_bits`] takes.
-    const KNOWN: u8 = Self::ALL.0 | Self::PRIVATE_RUNS.0 | Self::PLAIN_FETCH.0 | Self::PORT_BESIDE_READ.0;
+    const KNOWN: u8 =
+        Self::ALL.0 | Self::PRIVATE_RUNS.0 | Self::PLAIN_FETCH.0 | Self::PORT_BESIDE_READ.0 | Self::FAILING_PASS.0;
 
     /// This and `other`'s rules.
     #[must_use]
@@ -214,8 +219,10 @@ mod tests {
         assert!(!every.has(BusRules::PLAIN_FETCH));
         assert_eq!(BusRules::from_bits(32), Some(BusRules::PORT_BESIDE_READ));
         assert!(!every.has(BusRules::PORT_BESIDE_READ));
+        assert_eq!(BusRules::from_bits(64), Some(BusRules::FAILING_PASS));
+        assert!(!every.has(BusRules::FAILING_PASS));
         for byte in 0..=u8::MAX {
-            let valid = (byte < 64).then_some(byte);
+            let valid = (byte < 128).then_some(byte);
             assert_eq!(BusRules::from_bits(byte).map(BusRules::bits), valid, "{byte:#x}");
         }
     }

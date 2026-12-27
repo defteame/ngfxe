@@ -164,6 +164,7 @@ pub(super) fn stage(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> 
     };
     let t1 = t.rd_ad(Field::T[1]);
     let w16 = |t: &mut Tx, x: Val| t.b.zext(x, 16);
+    t.bundle.bent |= circ || matches!(m, Modifier::PostAddT0B | Modifier::PostSubT0B);
     if !circ {
         let add = |t: &mut Tx, a: Val, b: Val| {
             let s = t.b.add(a, b);

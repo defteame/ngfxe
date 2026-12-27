@@ -548,33 +548,25 @@ mod tests {
     /// The second node's translator is asked for with every switch as the machine's node has it.
     #[test]
     fn the_second_node_s_translator_is_the_first_one_s() {
-        for (on, plain_fetch, close_trial, stands) in [
-            (true, false, false, 0),
-            (false, true, false, 0),
-            (false, false, true, 0),
-            (false, false, false, 4_097),
-        ] {
-            let xlat = XlatAsk {
-                on,
-                plain_fetch,
-                close_trial,
-                stands,
-            };
+        let at = |i: usize| XlatAsk {
+            on: i == 0,
+            plain_fetch: i == 1,
+            close_trial: i == 2,
+            failing_pass: i == 3,
+            stands: if i == 4 { 4_097 } else { 0 },
+        };
+        for i in 0..5 {
             let mut bytes = Vec::new();
             let make = Make {
                 board: String::from("a board"),
                 nor: 5,
-                xlat,
+                xlat: at(i),
                 how: HOW,
             };
             Wire::new(Config::default()).order(&mut Order::Make(make), &mut bytes);
             let m = Make::of(&bytes).expect("an order for a second node");
             assert_eq!((m.board.as_str(), m.nor), ("a board", 5));
-            let x = m.xlat;
-            assert_eq!(
-                (x.on, x.plain_fetch, x.close_trial, x.stands),
-                (on, plain_fetch, close_trial, stands)
-            );
+            assert_eq!(m.xlat, at(i));
         }
     }
 
@@ -586,6 +578,7 @@ mod tests {
                 on: false,
                 plain_fetch: false,
                 close_trial: false,
+                failing_pass: false,
                 stands: 0,
             };
             let line = Burst {
@@ -615,6 +608,7 @@ mod tests {
                     on: false,
                     plain_fetch: false,
                     close_trial: false,
+                    failing_pass: false,
                     stands: 0,
                 },
                 how: HOW,

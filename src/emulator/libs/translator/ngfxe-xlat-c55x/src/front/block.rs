@@ -240,9 +240,13 @@ impl Tx {
         }
     }
 
-    /// The builder and the counters rolled back to `sp`.
+    /// The builder and the counters rolled back to `sp`, between two bundles: the writes a refused bundle's members hold
+    /// go too, for a read would find them ([`Tx::rd`]).
     pub(super) fn roll(&mut self, sp: &SavePoint) {
         self.b.rollback(&sp.cp);
+        self.m.clear();
+        self.cur = 0;
+        self.pre_view.clear();
         (self.bundles, self.instrs) = (sp.bundles, sp.instrs);
         self.rows.truncate(sp.rows);
         let b = self.bundles;

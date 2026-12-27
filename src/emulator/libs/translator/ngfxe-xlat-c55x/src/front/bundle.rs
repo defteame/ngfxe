@@ -53,6 +53,9 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
     // ... or by the block, where the options say the bus carries one ([`FrontOptions::copr`])
     #[cfg(feature = "copr")]
     let copr = if bd.holds_copr() { Some(copr_of(t, bd)?) } else { None };
+    if t.failing.is_some() {
+        only_stores_and_steps(t, bd)?;
+    }
     // program addresses 000000h-0000BFh are the MMR block's: a fetch there stops (`Lead3::bundle`)
     if bd.a.pc < 0xC0 {
         return Err(no(
@@ -312,8 +315,75 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
         t.cur = 0;
         t.wr(Field::XCC, Val::C(0));
     }
+    failing_writes(t)?;
     commit(t, bd, pair.is_some(), lc)
 }
+
+/// A bundle whose pass under a failed `RPTCC` condition the block may make ([`Tx::failing`]): members that access memory
+/// or compute, no conditional execution, no program control, no stack, no address-phase row, no coprocessor.
+fn only_stores_and_steps<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>) -> Translated<()> {
+    let plain = |o: &Op<B>| {
+        core_x::row_flags(o.row) & (core_x::CONTROL | core_x::STACK) == 0
+            && !core_x::address_phase_only(o)
+            && !core_x::is_xcc(o)
+    };
+    if bd.xcc
+        || bd.holds_copr()
+        || t.xcc_next.is_some()
+        || !plain(&bd.a)
+        || !bd.b().is_none_or(plain)
+        || t.mode(Mode::C54cm)?
+    {
+        return Err(no(FAILING));
+    }
+    Ok(())
+}
+
+/// The held writes of a conditional repeat's failing pass ([`Tx::failing`], `rpt::failing_iteration`): the stores to
+/// memory stay, each pointer moves as often as the address phase runs, and nothing the execute phase leaves in a
+/// register stays. A step is an addition here, so so many of them are one.
+fn failing_writes(t: &mut Tx) -> Translated<()> {
+    let Some(times) = t.failing else { return Ok(()) };
+    let s = &t.bundle;
+    if s.bent || s.flush || s.repeat_set || s.end_after || s.brc_set != [false; 2] || s.xmem_mmr {
+        return Err(no(FAILING));
+    }
+    for k in 0..t.m.len() {
+        let m = core::mem::take(&mut t.m[k]);
+        if m.jump.is_some() {
+            return Err(no(FAILING));
+        }
+        let mut writes = Vec::new();
+        for (i, w) in m.writes.iter().enumerate() {
+            match *w {
+                Wr::Mem(..) => writes.push(*w),
+                Wr::Reg(f, v) if m.ad_idx.contains(&i) => {
+                    if !(Field::AR.contains(&f) || f == Field::CDP) {
+                        return Err(no(FAILING));
+                    }
+                    let was = t.b.ld(f);
+                    let step = t.b.sub(v, was);
+                    let all = t.b.mul(step, times);
+                    let to = t.b.add(was, all);
+                    let to = t.b.zext(to, 16);
+                    writes.push(Wr::Reg(f, to));
+                }
+                Wr::Reg(..) => {}
+                Wr::Port(..) | Wr::Far(..) => return Err(no(FAILING)),
+            }
+        }
+        t.m[k] = Member {
+            writes,
+            reads: m.reads,
+            ad: m.ad,
+            ..Member::default()
+        };
+    }
+    Ok(())
+}
+
+/// Why a conditional repeat's failing pass is left to the interpreter.
+const FAILING: &str = "a conditional repeat's failing pass that does more than store and step pointers";
 
 /// The `copr()` operation of a bundle that holds one of TI's hardware extensions' encodings, where the block may make
 /// it: the bus carries the coprocessor ([`FrontOptions::copr`]), and no conditional execution decides the bundle (a
@@ -517,6 +587,7 @@ fn soft<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, lc: i64) -> Translated<Next> {
     if t.m[0].jump.is_some() || t.m[1].jump.is_some() {
         return Err(no("a flow change in a soft-dual packet"));
     }
+    failing_writes(t)?;
     commit(t, bd, true, lc)
 }
 

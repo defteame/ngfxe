@@ -15,8 +15,8 @@ pub(super) fn innermost(lc: u8) -> Option<usize> {
 /// fields it writes are forgotten (they change between iterations); each iteration checks the budget, runs the bundle
 /// and counts; a side exit leaves between iterations where the interpreter would stand. Under `RPTCC` (the loop
 /// context's COND) RPTC's low byte counts and each iteration first tests the condition in RPTC's high byte: where it
-/// fails the block leaves before the iteration, and the interpreter makes the failing one (`rpt::failing_iteration`)
-/// and ends the repeat.
+/// fails the block makes the failing pass and ends the repeat ([`failing_pass`]), or leaves before the iteration, and
+/// the interpreter does both (`rpt::failing_iteration`).
 ///
 /// A plain repeat's bundle may be the innermost block-repeat loop's last: the loop decides only before the repeat's
 /// last iteration (`unit::p::gate`), so that iteration is peeled off the others and made as the loop's end
@@ -148,6 +148,16 @@ fn repeat_inner<B: C55xBus>(
     if cond.is_some() {
         writes.push(Field::CSR);
     }
+    // whether the block can make the pass where the condition fails: a dry run of it
+    let ends_here = cond.is_some() && !io && t.opts.bus.has(BusRules::FAILING_PASS) && {
+        let sp = t.save_point();
+        let io_before = t.io_bundles;
+        let r = failing_pass(t, bd, ctx, &writes);
+        t.roll(&sp);
+        t.io_bundles = io_before;
+        r.is_ok()
+    };
+    let steps = ends_here.then(|| writes.clone());
     t.b.loop_begin(writes);
     loop_budget(t, bd.a.pc);
     if let Some(l) = at_end {
@@ -192,7 +202,11 @@ fn repeat_inner<B: C55xBus>(
         t.b.if_(
             fails,
             |b| {
-                b.exit_with(ExitKind::Side, Val::C(pc), |_| {});
+                if ends_here {
+                    b.emit(ngfxe_xlat::ir::Inst::Break(0));
+                } else {
+                    b.exit_with(ExitKind::Side, Val::C(pc), |_| {});
+                }
             },
             |_| {},
         );
@@ -235,10 +249,60 @@ fn repeat_inner<B: C55xBus>(
     t.bundle.io.wait = waited;
     t.waited_exit(bd.a.pc);
     t.b.loop_end();
+    if let Some(writes) = steps {
+        failing_pass(t, bd, ctx, &writes)?;
+    }
     // the only way out but an exit: the repeat ended
     t.b.assume(Field::LOOP_CTX, after);
     t.bundle.io.wait = waited;
     t.waited_exit(bd.next);
+    Ok(())
+}
+
+/// The pass of a conditional repeat's bundle `bd` whose condition no longer holds (`rpt::iteration`), after the loop of
+/// the passes before it (which writes `writes`): the bundle's stores, its address phase once for that pass and once for
+/// each of the up to four behind it in the pipeline, then CSR as many as those, RPTC's low byte the passes not made and
+/// the loop context `ctx` without the repeat. Nothing where the repeat ended by its count: the loop context says which,
+/// so the code is a loop that runs once or not at all.
+fn failing_pass<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, ctx: i64, writes: &[Field]) -> Translated<()> {
+    let mut writes = writes.to_vec();
+    writes.push(Field::LOOP_CTX);
+    t.b.forget_fields(&writes);
+    t.b.loop_begin(writes);
+    let c = t.b.ld(Field::LOOP_CTX);
+    let single = t.b.and(c, Val::C(i64::from(SINGLE)));
+    let ended = t.b.eqz(single);
+    t.b.if_(
+        ended,
+        |b| {
+            b.emit(ngfxe_xlat::ir::Inst::Break(0));
+        },
+        |_| {},
+    );
+    t.b.assume(Field::LOOP_CTX, ctx);
+    loop_budget(t, bd.a.pc);
+    let count = t.b.ld(Field::RPTC);
+    let count = t.b.copy(count);
+    let left = t.b.and(count, Val::C(0xFF));
+    let many = t.b.gts(left, Val::C(4));
+    let behind = t.b.select(many, Val::C(4), left);
+    let behind = t.b.copy(behind);
+    t.failing = Some(t.b.add(behind, Val::C(1)));
+    let r = bundle(t, bd, None);
+    t.failing = None;
+    match r? {
+        Next::Fall => {}
+        Next::Exit | Next::Goto(_) => return Err(no("a flow change repeated")),
+    }
+    t.b.materialize();
+    let not_made = t.b.add(left, Val::C(1));
+    let not_made = t.b.and(not_made, Val::C(0xFF));
+    let code = t.b.and(count, Val::C(0xFF00));
+    let rptc = t.b.or(code, not_made);
+    t.b.st(Field::RPTC, rptc);
+    t.b.st(Field::CSR, behind);
+    t.b.st(Field::LOOP_CTX, Val::C(ctx & !i64::from(SINGLE | COND)));
+    t.b.loop_end();
     Ok(())
 }
 
