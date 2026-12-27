@@ -616,7 +616,7 @@ pub(in crate::web) async fn row(w: &Shared, store: &Store, key: &str) -> Option<
                 return Some((i.img.clone(), d));
             }
         }
-        if !matches!(kept_die(store, &d.die()).await, KeptDie::Die(_)) {
+        if !matches!(Box::pin(kept_die(store, &d.die())).await, KeptDie::Die(_)) {
             return None;
         }
         let mut img = Box::pin(identify(w, store, &d.die())).await;

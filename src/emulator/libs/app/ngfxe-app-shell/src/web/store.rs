@@ -658,24 +658,35 @@ async fn is_there(file: &FileSystemFileHandle) -> bool {
     }
 }
 
+/// A timer and its handler, which is hardly ever called: both go when this is dropped (a handler made by
+/// `Closure::once_into_js` is freed by its call alone, so each one never called would stay, with what it holds).
+struct Timer {
+    id: JsValue,
+    _rings: wasm_bindgen::closure::Closure<dyn FnMut()>,
+}
+
+impl Drop for Timer {
+    fn drop(&mut self) {
+        super::clear_timeout(&self.id);
+    }
+}
+
 /// `promise`'s answer, or `None` when it has none within `ms` (the timer is cleared when it answers; under Node it
 /// holds nothing open).
 async fn answer_within(promise: &Promise, ms: i32) -> Option<Result<JsValue, JsValue>> {
     let late = JsValue::from_str("ngfxe: no answer");
-    let mut timer = JsValue::UNDEFINED;
+    let mut timer = None;
     let timeout = Promise::new(&mut |ok, _| {
         let late = late.clone();
-        timer = super::set_timeout(
-            &wasm_bindgen::closure::Closure::once_into_js(move || {
-                let _ = ok.call1(&JsValue::NULL, &late);
-            })
-            .unchecked_into(),
-            ms,
-        );
-        super::unref(&timer);
+        let rings = wasm_bindgen::closure::Closure::once(move || {
+            let _ = ok.call1(&JsValue::NULL, &late);
+        });
+        let id = super::set_timeout(rings.as_ref().unchecked_ref(), ms);
+        super::unref(&id);
+        timer = Some(Timer { id, _rings: rings });
     });
     let r = JsFuture::from(Promise::race(&Array::of2(promise, &timeout))).await;
-    super::clear_timeout(&timer);
+    drop(timer);
     match r {
         Ok(v) if v == late => None,
         r => Some(r),
@@ -771,7 +782,11 @@ impl Mark {
     fn look(self: &Rc<Self>, on: &Rc<Connection>, files: &IdbObjectStore) -> Result<(), String> {
         let asked = files.get(&Mark::key(&self.folder)).map_err(|e| js_err(&e))?;
         let (mark, on, t, answer) = (Rc::clone(self), Rc::clone(on), files.transaction(), asked.clone());
-        let looked = wasm_bindgen::closure::Closure::once_into_js(move || {
+        // for both answers, as in `idb_wait`; a look that fails ends its transaction by itself
+        let looked = wasm_bindgen::closure::Closure::once_into_js(move |e: JsValue| {
+            if failed(&e) {
+                return;
+            }
             let there = answer.result().ok().and_then(|v| v.as_string());
             if there.as_ref() != Some(&on.context) {
                 mark.lost.set(true);
@@ -779,6 +794,7 @@ impl Mark {
             }
         });
         asked.set_onsuccess(Some(looked.unchecked_ref()));
+        asked.set_onerror(Some(looked.unchecked_ref()));
         Ok(())
     }
 }
@@ -1053,20 +1069,26 @@ impl Drop for Asked {
     }
 }
 
+/// Whether the event `e` says that a request of IndexedDB failed.
+fn failed(e: &JsValue) -> bool {
+    Reflect::get(e, &JsValue::from_str("type")).is_ok_and(|t| t == "error")
+}
+
 /// An IndexedDB request's result.
 async fn idb_wait(r: &IdbRequest) -> Result<JsValue, String> {
-    let r2 = r.clone();
     let p = Promise::new(&mut |ok, fail| {
-        let ok2 = ok.clone();
-        let r3 = r2.clone();
-        let on_ok = wasm_bindgen::closure::Closure::once_into_js(move || {
-            let _ = ok2.call1(&JsValue::NULL, &r3.result().unwrap_or(JsValue::UNDEFINED));
+        let asked = r.clone();
+        // one of the two comes, once: a handler of its own for each would leave the other one's behind every time, and
+        // with it the promise and the whole file read
+        let answered = wasm_bindgen::closure::Closure::once_into_js(move |e: JsValue| {
+            let _ = if failed(&e) {
+                fail.call1(&JsValue::NULL, &JsValue::from_str("an IndexedDB request failed"))
+            } else {
+                ok.call1(&JsValue::NULL, &asked.result().unwrap_or(JsValue::UNDEFINED))
+            };
         });
-        let on_err = wasm_bindgen::closure::Closure::once_into_js(move || {
-            let _ = fail.call1(&JsValue::NULL, &JsValue::from_str("an IndexedDB request failed"));
-        });
-        r2.set_onsuccess(Some(on_ok.unchecked_ref()));
-        r2.set_onerror(Some(on_err.unchecked_ref()));
+        r.set_onsuccess(Some(answered.unchecked_ref()));
+        r.set_onerror(Some(answered.unchecked_ref()));
     });
     JsFuture::from(p).await.map_err(|e| js_err(&e))
 }

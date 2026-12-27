@@ -69,6 +69,7 @@
 //   closed-page  the page ended by its browser while the phone ran: Home's line (`./closed-page.mjs`)
 //   storage-silent  the browser's database answers nothing: said where the phones are kept there, and never where they
 //            are kept in files (`./storage-silent.mjs`)
+//   storage-held  nothing kept of the files read from the browser's database (`./storage-held.mjs`)
 //   phone-files  the phone's own files listed, previewed, saved and exported, running and stopped (`./phone-files.mjs`)
 //   phone-lists  the lists the phone gives a computer, read and exported, the others named (`./phone-lists.mjs`)
 //   start-copy-cut  a page closed while it writes the copy of what its phone starts from, or packs it: the phone starts
@@ -242,6 +243,7 @@ import { clearedExport } from "./cleared-export.mjs";
 import { closedPage } from "./closed-page.mjs";
 import { imageFacts } from "./image-facts.mjs";
 import { immersive } from "./immersive.mjs";
+import { storageHeld } from "./storage-held.mjs";
 import { storageSilent } from "./storage-silent.mjs";
 import { quietLogs } from "./logs.mjs";
 import { touchApp } from "./touch.mjs";
@@ -5598,6 +5600,7 @@ const needsDie = new Set([
   ...["bfcache-return", "bfcache-return-touch"],
   "closed-page",
   "storage-silent",
+  "storage-held",
   "ask-granted",
   "ask-denied",
   "ask-pending",
@@ -5766,6 +5769,7 @@ const all = {
   "owner-delete": () => ownerDelete({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   ...bfcacheScenes({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   "closed-page": () => closedPage({ page, importDie, shots: opt("--shots", null) }),
+  "storage-held": () => storageHeld({ page, importDie, idb: withQuery(url, "store", "idb") }),
   "storage-silent": () =>
     storageSilent({
       page,

@@ -2125,6 +2125,19 @@ fn stop_and_delete_keeps_nothing_of_the_phone_and_leaves_its_firmware_image() {
     }
 }
 
+/// The core keeps nothing of the files it reads from the browser's database, where the phones are kept there: an image
+/// imported, its phone started and stopped twice, and once the engine has cleared what nobody holds none is left.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn nothing_read_from_the_browser_s_database_is_held_after_its_use() {
+    checked(
+        "web_app::nothing_read_from_the_browser_s_database_is_held_after_its_use",
+        "",
+        "storage-held",
+        &["files_read", "none_still_held", "no_errors"],
+    );
+}
+
 /// The RH-20 04.08 die imported, exported from its row (its bytes as kept, named after its firmware) and imported
 /// again: the same bytes, so the image already kept, said plainly ("… was already imported") and counted as no new
 /// image, its SHA-256 in storage the die's, listed as *Imported*.
