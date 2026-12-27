@@ -24,7 +24,6 @@ use anyhow::{Context, Result};
 use regex::Regex;
 use serde::Deserialize;
 
-use crate::checks::chip_names::ts_comments;
 use crate::util::args::has;
 use crate::util::lex::{self, Class};
 use crate::util::policy::{self, Homes};
@@ -108,13 +107,9 @@ pub(crate) struct Count {
 /// The hits: by pattern, by file, each hit's line.
 type Hits = BTreeMap<String, BTreeMap<String, Vec<usize>>>;
 
-/// A source with its comments blanked (lines kept): Rust by the lints' lexer, the rest by [`ts_comments`].
+/// A source with its comments blanked (lines kept), by its language's lexer ([`lex::classify_at`]).
 fn without_comments(path: &str, src: &str) -> String {
-    let b = if path.ends_with(".rs") {
-        lex::blank(src, |c| c != Class::Comment)
-    } else {
-        lex::blank_marked(src, &ts_comments(src), |comment| !comment)
-    };
+    let b = lex::blank_marked(src, &lex::classify_at(path, src), |c| c != Class::Comment);
     String::from_utf8_lossy(&b).into_owned()
 }
 

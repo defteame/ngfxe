@@ -189,47 +189,9 @@ pub(crate) struct Hit {
     pub(crate) kind: &'static str,
 }
 
-/// A source with its comments blanked: Rust by the lints' lexer, TypeScript by [`ts_comments`].
+/// A source with its comments blanked, by its language's lexer ([`lex::classify_at`]).
 fn blanked(path: &str, src: &str) -> Vec<u8> {
-    if path.ends_with(".rs") {
-        lex::blank(src, |c| c != Class::Comment)
-    } else {
-        lex::blank_marked(src, &ts_comments(src), |comment| !comment)
-    }
-}
-
-/// Which bytes of a TypeScript source are comments: `//` to the line's end and `/* … */`, outside the three string
-/// forms (escapes passed over; a template literal is taken whole).
-pub(crate) fn ts_comments(src: &str) -> Vec<bool> {
-    let b = src.as_bytes();
-    let mut c = vec![false; b.len()];
-    let mut i = 0;
-    while i < b.len() {
-        match b[i] {
-            q @ (b'"' | b'\'' | b'`') => {
-                i += 1;
-                while i < b.len() && b[i] != q && (q == b'`' || b[i] != b'\n') {
-                    i += if b[i] == b'\\' { 2 } else { 1 };
-                }
-                i += 1;
-            }
-            b'/' if b.get(i + 1) == Some(&b'/') => {
-                while i < b.len() && b[i] != b'\n' {
-                    c[i] = true;
-                    i += 1;
-                }
-            }
-            b'/' if b.get(i + 1) == Some(&b'*') => {
-                let end = src[i + 2..].find("*/").map_or(b.len(), |k| i + 2 + k + 2);
-                for x in c.iter_mut().take(end).skip(i) {
-                    *x = true;
-                }
-                i = end;
-            }
-            _ => i += 1,
-        }
-    }
-    c
+    lex::blank_marked(src, &lex::classify_at(path, src), |c| c != Class::Comment)
 }
 
 /// The hits of one source: every word of its code and strings one of whose parts is a name (the first such part

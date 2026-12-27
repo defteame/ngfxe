@@ -20,7 +20,6 @@ use std::path::Path;
 use anyhow::Result;
 use regex::Regex;
 
-use crate::checks::chip_names::ts_comments;
 use crate::util::lex::{self, Class};
 use crate::util::policy::{self, Copies};
 use crate::util::report::{Check, Report};
@@ -68,11 +67,7 @@ fn words() -> Vec<(&'static str, Regex)> {
 
 /// A source with everything but its comments blanked (lines kept).
 fn comments(path: &str, src: &str) -> String {
-    let b = if path.ends_with(".rs") {
-        lex::blank(src, |c| c == Class::Comment)
-    } else {
-        lex::blank_marked(src, &ts_comments(src), |comment| comment)
-    };
+    let b = lex::blank_marked(src, &lex::classify_at(path, src), |c| c == Class::Comment);
     String::from_utf8_lossy(&b).into_owned()
 }
 

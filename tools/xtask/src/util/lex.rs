@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A small Rust lexer for the lints: classifies every byte of a source as code, string or comment.
+//! A small Rust lexer for the lints, and a smaller TypeScript one: each classifies every byte of a source as code,
+//! string or comment.
 //!
-//! It knows line and nested block comments, string and byte-string literals with escapes, raw strings with any number
-//! of `#`, and char literals (told apart from lifetimes): enough to say whether a byte is inside a comment or a string.
+//! The Rust one ([`classify`]) knows line and nested block comments, string and byte-string literals with escapes, raw
+//! strings with any number of `#`, and char literals (told apart from lifetimes): enough to say whether a byte is
+//! inside a comment or a string. What the TypeScript one knows is said at [`classify_ts`].
 //!
 //! [`inclusions`] reads with it what a source compiles in from elsewhere: `include_str!`, `include_bytes!`, `include!`
 //! and `#[path = …]` with a literal path in its code. `check-layers` holds the ones that leave their package, and the
 //! parity and GUI paths and the A/B tool's version count them as the crate's files.
+
+use std::ops::Range;
 
 /// What a byte of the source is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -120,6 +124,95 @@ pub(crate) fn classify(src: &str) -> Vec<Class> {
         }
     }
     c
+}
+
+/// One class per byte of a TypeScript source: `//` and `/* … */` comments, strings with their escapes (one in `"` or
+/// `'` ends with its line at the latest), and template literals, the code of each `${…}` in them told apart.
+///
+/// **Does not know** a regular expression or a JSX element's text: both read as code, a quote in them as a string's
+/// start.
+pub(crate) fn classify_ts(src: &str) -> Vec<Class> {
+    /// A template's text from `j`: marked, to its closing backtick or a `${`; the byte after, and whether code follows.
+    fn template(b: &[u8], c: &mut [Class], mut j: usize) -> (usize, bool) {
+        while j < b.len() {
+            let len = match (b[j], b.get(j + 1)) {
+                (b'\\', Some(_)) | (b'$', Some(b'{')) => 2,
+                _ => 1,
+            };
+            c[j..j + len].fill(Class::Str);
+            match b[j] {
+                b'`' => return (j + 1, false),
+                b'$' if len == 2 => return (j + 2, true),
+                _ => j += len,
+            }
+        }
+        (j, false)
+    }
+    let b = src.as_bytes();
+    let mut c = vec![Class::Code; b.len()];
+    // the `${…}` the scan stands in, the innermost last: each its open braces
+    let mut within: Vec<usize> = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        let text = match (b[i], within.last_mut()) {
+            (b'`', _) => true,
+            (b'}', Some(0)) => {
+                within.pop();
+                true
+            }
+            (b'{', Some(n)) => {
+                *n += 1;
+                false
+            }
+            (b'}', Some(n)) => {
+                *n -= 1;
+                false
+            }
+            _ => false,
+        };
+        if text {
+            c[i] = Class::Str;
+            let (end, code) = template(b, &mut c, i + 1);
+            if code {
+                within.push(0);
+            }
+            i = end;
+            continue;
+        }
+        let end = match (b[i], b.get(i + 1)) {
+            (q @ (b'"' | b'\''), _) => {
+                let mut j = i + 1;
+                while j < b.len() && b[j] != q && b[j] != b'\n' {
+                    j += if b[j] == b'\\' { 2 } else { 1 };
+                }
+                let end = (j + 1).min(b.len());
+                c[i..end].fill(Class::Str);
+                end
+            }
+            (b'/', Some(b'/')) => {
+                let end = b[i..].iter().position(|&x| x == b'\n').map_or(b.len(), |k| i + k);
+                c[i..end].fill(Class::Comment);
+                end
+            }
+            (b'/', Some(b'*')) => {
+                let end = find(b, b"*/", i + 2).map_or(b.len(), |k| k + 2);
+                c[i..end].fill(Class::Comment);
+                end
+            }
+            _ => i + 1,
+        };
+        i = end;
+    }
+    c
+}
+
+/// One class per byte of the source at `path`: a Rust file's by [`classify`], any other's by [`classify_ts`].
+pub(crate) fn classify_at(path: &str, src: &str) -> Vec<Class> {
+    if path.ends_with(".rs") {
+        classify(src)
+    } else {
+        classify_ts(src)
+    }
 }
 
 fn is_raw_start(b: &[u8], i: usize) -> bool {
@@ -346,12 +439,12 @@ pub(crate) fn matching(b: &[u8], open: usize) -> Option<usize> {
     None
 }
 
-/// `code` (comments and strings already blanked: [`code_only`]) with every `#[cfg(test)]` item blanked too, its lines kept: from the
-/// attribute to the end of the item's first body (`{…}`) or its `;`, whichever comes first.
-pub(crate) fn without_test_items(code: &str) -> String {
+/// Where the `#[cfg(test)]` items of `code` stand (comments and strings already blanked: [`code_only`]), in order: each
+/// from the attribute to the end of the item's first body (`{…}`) or its `;`, whichever comes first.
+pub(crate) fn test_items(code: &str) -> Vec<Range<usize>> {
     const ATTR: &str = "#[cfg(test)]";
     let b = code.as_bytes();
-    let mut out = b.to_vec();
+    let mut out = Vec::new();
     let mut from = 0;
     while let Some(at) = code[from..].find(ATTR).map(|k| k + from) {
         let mut j = at + ATTR.len();
@@ -363,12 +456,22 @@ pub(crate) fn without_test_items(code: &str) -> String {
         } else {
             (j + 1).min(b.len())
         };
-        for c in &mut out[at..end] {
+        out.push(at..end);
+        from = end;
+    }
+    out
+}
+
+/// `code` (comments and strings already blanked: [`code_only`]) with its `#[cfg(test)]` items ([`test_items`]) blanked
+/// too, its lines kept.
+pub(crate) fn without_test_items(code: &str) -> String {
+    let mut out = code.as_bytes().to_vec();
+    for item in test_items(code) {
+        for c in &mut out[item] {
             if *c != b'\n' {
                 *c = b' ';
             }
         }
-        from = end;
     }
     // the blanked runs begin and end at ASCII bytes, so the text stays UTF-8
     String::from_utf8(out).unwrap_or_else(|_| code.to_owned())
@@ -413,7 +516,10 @@ pub(crate) fn without_test_modules(code: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Class, blank, blank_marked, classify, code_only, included_by, joined, without_comments};
+    use super::{
+        Class, blank, blank_marked, classify, classify_at, classify_ts, code_only, included_by, joined, test_items,
+        without_comments,
+    };
 
     #[test]
     fn classes() {
@@ -436,6 +542,52 @@ mod tests {
         let rc = classify(r);
         assert_eq!(rc[r.find("// b").unwrap_or(0)], Class::Str);
         assert_eq!(rc[r.find("fn f").unwrap_or(0)], Class::Code);
+    }
+
+    #[test]
+    fn typescript_classes() {
+        let s = "const a = \"// no\"; // 'c'\nconst b = `t ${f({ x: '}' /* c2 */, y: `u ${1} v` })} /* t2 */ \\` w`; /* c3\n */ z";
+        let c = classify_ts(s);
+        let at = |needle: &str| s.find(needle).map(|i| c[i]);
+        for (needle, class) in [
+            ("const a", Class::Code),
+            ("// no", Class::Str),
+            ("// 'c'", Class::Comment),
+            ("const b", Class::Code),
+            ("`t ", Class::Str),
+            ("f({", Class::Code),
+            ("}' /*", Class::Str),
+            ("/* c2", Class::Comment),
+            ("y: ", Class::Code),
+            ("u $", Class::Str),
+            ("1}", Class::Code),
+            ("} v", Class::Str),
+            (")} /*", Class::Code),
+            ("/* t2", Class::Str),
+            ("w`", Class::Str),
+            ("/* c3", Class::Comment),
+        ] {
+            assert_eq!(at(needle), Some(class), "{needle:?}");
+        }
+        assert_eq!(c[s.len() - 1], Class::Code);
+        // a quote that is none, in an element's text, ends with its line; what never closes ends with the source
+        let jsx = "<p>don't</p>\n// c";
+        assert_eq!(classify_ts(jsx)[jsx.len() - 1], Class::Comment);
+        for open in ["`a", "`a ${b", "\"a\\", "/* a", "`\\", "`a $"] {
+            assert_eq!(classify_ts(open).len(), open.len(), "{open:?}");
+        }
+        assert_eq!(classify_at("a.rs", "'a // b")[3], Class::Comment, "a lifetime in Rust");
+        assert_eq!(classify_at("a.tsx", "'a // b")[3], Class::Str, "a string in TypeScript");
+    }
+
+    #[test]
+    fn test_items_are_found_whole() {
+        let s = "fn a() {}\n#[cfg(test)]\nmod tests { fn b() { {} } }\n#[cfg(test)]\nuse c;\nfn d() {}";
+        let items: Vec<&str> = test_items(s).into_iter().map(|r| &s[r]).collect();
+        assert_eq!(
+            items,
+            ["#[cfg(test)]\nmod tests { fn b() { {} } }", "#[cfg(test)]\nuse c;"]
+        );
     }
 
     #[test]
