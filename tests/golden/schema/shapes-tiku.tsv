@@ -1,14 +1,15 @@
 # TIKU section shapes at reset on synthetic MCU images. Columns and order as in shapes.tsv.
 # Modes are null, lle and lle+all (GPRS, host internet, push to talk, relay, streaming, services,
-# broadcast, mail and Sync).
+# broadcast, mail and Sync), and lle+port, what the Pop-Port's accessory line adds to lle.
 # Re-record with NGFXE_TRIAL_RECORD and the tiku feature on tests/tests/section_shapes.rs.
 -	-	machine	-	machine	-	-	3	ngfxe_emu_machine	32	047f89edb33a4699	*	*
 -	-	runner	-	runner	-	-	2	ngfxe_emu_machine	5	401e0e1e2d9d35c6	*	*
 tiku	-	tiku.accif	-	accif	-	-	3	ngfxe_ip_upp::accif	63	6e873c522e3948f7	*	*
+tiku	-	tiku.accline	-	accline	-	-	2	ngfxe_subsys_accline	30	f3d29ecd18548d5c	*	lle+port
 tiku	-	tiku.adsp.c55x	adsp	c55x	-	-	6	ngfxe_cpu_c55x::state	105	a7eeb785af6402f4	*	*
 tiku	-	tiku.adsp.c55x.agent	adsp	c55x	-	agent	1	ngfxe_subsys_lead3::agent	3	efd68070acd1b29c	*	*
 tiku	-	tiku.adsp.hwe	adsp	hwe	-	-	1	ngfxe_ip_tiku::hwe	20	3c83beaa4a62a3b5	*	*
-tiku	-	tiku.adsp.lead3.io	adsp	lead3.io	-	-	1	ngfxe_subsys_lead3::instance::state	231	65ea8ffad3a1d8a5	*	*
+tiku	-	tiku.adsp.lead3.io	adsp	lead3.io	-	-	1	ngfxe_subsys_lead3::instance::state	240	8cc5365b4986ea25	*	*
 tiku	-	tiku.adsp.lead3.mem	adsp	lead3.mem	-	-	1	ngfxe_subsys_lead3::instance::state	218	d5c80c990d2ed137	*	*
 tiku	-	tiku.adsp.mail	adsp	mail	-	-	1	ngfxe_node_tiku::mail	3	4d4937ea1df1f012	*	*
 tiku	-	tiku.adsp.mail.dsps	adsp	mail.dsps	-	-	1	ngfxe_node_tiku::mail	2	cc3b561981b70673	*	*
@@ -17,7 +18,7 @@ tiku	-	tiku.adsp.shared.past	adsp	shared.past	-	-	1	ngfxe_node_tiku::dsp_bus	2	8
 tiku	-	tiku.adsp.xfer	adsp	xfer	-	-	1	ngfxe_ip_tiku::xfer	4	72424aff259ea028	*	*
 tiku	-	tiku.audio	-	audio	-	-	1	ngfxe_part_audio::mixer	313	aa4fc66c8270a1a1	*	*
 tiku	-	tiku.audio.side	-	audio	-	side	1	ngfxe_node_tiku::codec	313	aa4fc66c8270a1a1	*	*
-tiku	-	tiku.bc213143a	-	bc213143a	-	-	1	ngfxe_part_wireless::bc213143a	28	a2de70fb38a725e5	*	*
+tiku	-	tiku.bluecore2	-	bluecore2	-	-	1	ngfxe_part_wireless::bluecore2	196	9a74477bec4ab4ad	*	*
 tiku	-	tiku.brain	-	brain	-	-	1	ngfxe_ip_wd2::brain	3	5ae8f3cca9a93f74	*	*
 tiku	-	tiku.c349	-	c349	-	-	1	ngfxe_ip_tiku::unnamed_c349	4	5706d7f79cb522c3	*	*
 tiku	-	tiku.camera	-	camera	-	-	1	ngfxe_node_tiku::camera	2	1f81b86bbafe7734	*	*
@@ -47,7 +48,7 @@ tiku	-	tiku.gprscip	-	gprscip	-	-	1	ngfxe_ip_tiku::gprscip	2	12fd7cf579e134cd	*	
 tiku	-	tiku.i2c	-	i2c	-	-	1	ngfxe_emu_core::pins::i2c	11	ad66df3ae32a1c6f	*	*
 tiku	-	tiku.icv.ficv	-	icv	ficv	-	1	ngfxe_ip_wd2::icv	9	9f48556e01dc19b2	*	*
 tiku	-	tiku.icv.icv	-	icv	icv	-	1	ngfxe_ip_wd2::icv	9	9f48556e01dc19b2	*	*
-tiku	-	tiku.latches	-	latches	-	-	1	ngfxe_node_tiku::latches	161	1997ca0cb28a3879	*	*
+tiku	-	tiku.latches	-	latches	-	-	2	ngfxe_node_tiku::latches	30	114b18b1683877e1	*	*
 tiku	-	tiku.lcd	-	lcd	-	-	1	ngfxe_part_display::state	48	067bbb2d58bf1599	*	*
 tiku	-	tiku.lcd.bus	-	lcd.bus	-	-	1	ngfxe_part_display::parallel	6	d5d68f52ff22461a	*	*
 tiku	-	tiku.lcd.te	-	lcd.te	-	-	1	ngfxe_part_display::state	2	968bac39307141bc	*	*
@@ -55,6 +56,7 @@ tiku	-	tiku.lead3.api.adsp	-	lead3.api	adsp	-	1	ngfxe_ip_lead3::api	5	4c92899df4
 tiku	-	tiku.lead3.api.cdsp	-	lead3.api	cdsp	-	1	ngfxe_ip_lead3::api	5	4c92899df427801c	*	*
 tiku	-	tiku.lead3.dspsio.cdsp	-	lead3.dspsio	cdsp	-	1	ngfxe_ip_lead3::dspsio	7	dc390c310962b59b	*	*
 tiku	-	tiku.lead3.dsptimer.cdsp	-	lead3.dsptimer	cdsp	-	1	ngfxe_ip_lead3::dsptimer	7	dc390c310962b59b	*	*
+tiku	-	tiku.lead3.pcm.adsp	-	lead3.pcm	adsp	-	1	ngfxe_ip_lead3::pcm	14	5cab640e9bfc0c1c	*	*
 tiku	-	tiku.lead3.rhea.adsp	-	lead3.rhea	adsp	-	1	ngfxe_ip_lead3::rhea	15	3a3a6f22a6e118a8	*	*
 tiku	-	tiku.lead3.rhea.cdsp	-	lead3.rhea	cdsp	-	1	ngfxe_ip_lead3::rhea	15	3a3a6f22a6e118a8	*	*
 tiku	-	tiku.lead3mmi.adsp	-	lead3mmi	adsp	-	1	ngfxe_ip_upp::lead3mmi	2	076c04b8ce3c3324	*	*
@@ -64,6 +66,7 @@ tiku	-	tiku.mcu.arm	mcu	arm	-	-	2	ngfxe_cpu_arm::arch::state	99	db683a6b575fa97c
 tiku	-	tiku.medium.nand	-	medium	nand	-	1	ngfxe_emu_bus::medium	2	191ecdad70f8f5a2	*	*
 tiku	-	tiku.mfi.air	-	mfi.air	-	-	1	ngfxe_subsys_lead3::rx	2	26d150d8df41555a	*	*
 tiku	-	tiku.mfi.cell	-	mfi.cell	-	-	1	ngfxe_node_tiku::radio	12	424da993eec06694	*	*
+tiku	-	tiku.mfi.delay	-	mfi.delay	-	-	1	ngfxe_subsys_radio::delay	6	c6a2763c11743fbe	*	*
 tiku	-	tiku.mfi.fsm	-	mfi	-	fsm	3	ngfxe_ip_upp::mfi::fsm	31	0f92cb3716445fc9	*	*
 tiku	-	tiku.mfi.lle	-	mfi	-	lle	1	ngfxe_ip_upp::mfi	55	a94da667a89b7def	*	*
 tiku	-	tiku.mfi.rx	-	mfi	-	rx	2	ngfxe_ip_upp::mfi	17	02e632f6189d845f	*	*
@@ -79,10 +82,11 @@ tiku	-	tiku.net.mail	-	net.mail	-	-	1	ngfxe_ipnet::mail::state	153	5cf05f06d4c46
 tiku	-	tiku.net.mms	-	net.mms	-	-	1	ngfxe_ipnet::mms::state	10	e1752ea9c08c1865	*	lle+all
 tiku	-	tiku.net.ota	-	net.ota	-	-	1	ngfxe_vnet::ota::state	11	fd294565764a9e89	*	lle+all
 tiku	-	tiku.net.poc	-	net.poc	-	-	2	ngfxe_ipnet::poc::state	23	6df5eea6986f92da	*	lle+all
+tiku	-	tiku.net.position	-	net.position	-	-	1	ngfxe_vnet::position	2	19cfff5060386738	*	lle+all
 tiku	-	tiku.net.relay	-	net.relay	-	-	1	ngfxe_ipnet::relay::state	11	4463298c62a58a89	*	lle+all
-tiku	-	tiku.net.services	-	net.services	-	-	1	ngfxe_vnet::services	115	89386d5dff9fb3bd	*	lle+all
+tiku	-	tiku.net.services	-	net.services	-	-	2	ngfxe_vnet::services	115	f332c5844afd5398	*	lle+all
 tiku	-	tiku.net.stream	-	net.stream	-	-	1	ngfxe_ipnet::stream	17	e148e62fba73e640	*	lle+all
-tiku	-	tiku.net.sync	-	net.sync	-	-	1	ngfxe_ipnet::sync::state	41	0ae52370ede773ad	*	lle+all
+tiku	-	tiku.net.sync	-	net.sync	-	-	1	ngfxe_ipnet::sync::state	53	cb73135a412acbfa	*	lle+all
 tiku	-	tiku.nor	-	nor	-	-	1	ngfxe_part_mem::nor::state	70	88946a9ca823f210	*	*
 tiku	-	tiku.osmo	-	osmo	-	-	1	ngfxe_part_trace::osmo	1801	cadef0725e6a3ddb	*	*
 tiku	-	tiku.pll.ACCPLL	-	pll	ACCPLL	-	2	ngfxe_ip_upp::pll	14	8468f46dbb0475c6	*	*
@@ -99,7 +103,7 @@ tiku	-	tiku.sdma	-	sdma	-	-	1	ngfxe_ip_wd2::sdma	2	a8ae0ce6844344ef	*	*
 tiku	-	tiku.sim.card	-	sim.card	-	-	1	ngfxe_part_sim::card	21	d837c5ac150fdde0	*	*
 tiku	-	tiku.sim.minisim	-	sim.minisim	-	-	1	ngfxe_part_sim::minisim	200	446eb63836dc7a72	*	*
 tiku	-	tiku.simif	-	simif	-	-	1	ngfxe_ip_upp::simif	34	404cb5330732b0e8	*	*
-tiku	-	tiku.space	-	space	-	-	1	ngfxe_emu_bus::state	659	b380a7c4640e378d	*	*
+tiku	-	tiku.space	-	space	-	-	1	ngfxe_emu_bus::state	668	980dde91ab92835d	*	*
 tiku	-	tiku.sti	-	sti	-	-	1	ngfxe_ip_upp::sti::tiku	5	58693b9d00d09ab8	*	*
 tiku	-	tiku.stwire	-	stwire	-	-	2	ngfxe_ip_upp::stwire	4	7ac838d4ac46e2e7	*	*
 tiku	-	tiku.tc	-	tc	-	-	1	ngfxe_ip_tiku::tc	2	f94e7d360286128e	*	*
@@ -120,6 +124,9 @@ tiku	-	tiku.uif	-	uif	-	-	1	ngfxe_ip_upp::uif	52	84df937e558c83ce	*	*
 tiku	-	tiku.uif.codec	-	uif	-	codec	2	ngfxe_ip_upp::uif::codec	30	660f3dfaa19e448f	*	*
 tiku	-	tiku.uif.lines	-	uif	-	lines	1	ngfxe_ip_upp::uif	2	49dbe3b93fe948c7	*	*
 tiku	-	tiku.uif.stereo	-	uif	-	stereo	2	ngfxe_node_tiku::codec	9	b632486589739105	*	*
+tiku	-	tiku.usbport	-	usbport	-	-	1	ngfxe_part_usb::port	133	0bc0a2b2b8b5d4e8	*	*
+tiku	-	tiku.w2fc	-	w2fc	-	-	1	ngfxe_ip_omap::w2fc	320	78c31f15fa61381c	*	*
 tiku	-	tiku.zocus	-	zocus	-	-	1	ngfxe_part_power::zocus	6	82f5ff6f74803461	*	*
-order	*	lle+all	119	machine tiku.ctx tiku.space tiku.ctsi tiku.ctsi.tiku tiku.resetlatch tiku.pll.DSPPLL tiku.pll.MCUPLL tiku.pll.ACCPLL tiku.pll.DSPPLL.lle tiku.cbus tiku.uem tiku.uem.uemek tiku.zocus tiku.tea5767 tiku.three_wire tiku.uif tiku.uif.lines tiku.uif.codec tiku.uif.stereo tiku.audio tiku.audio.side tiku.pup tiku.simif tiku.accif tiku.bc213143a tiku.lport tiku.sti tiku.dspmif.cdsp tiku.lead3mmi.cdsp tiku.lead3.api.cdsp tiku.lead3.rhea.cdsp tiku.dspmif.adsp tiku.lead3mmi.adsp tiku.lead3.api.adsp tiku.lead3.rhea.adsp tiku.adsp.xfer tiku.adsp.hwe tiku.lead3.dsptimer.cdsp tiku.lead3.dspsio.cdsp tiku.funcif tiku.stwire tiku.tc tiku.c349 tiku.mfi.lle tiku.mfi.rx tiku.mfi.fsm tiku.mfi.tx tiku.uem.dbus tiku.scu.lle tiku.coder.lle tiku.coder.unit tiku.mfi.air tiku.mfi.cell tiku.rf.helgo tiku.tiku.rf tiku.net tiku.net.ota tiku.net.ip tiku.net.inet tiku.net.poc tiku.net.mms tiku.net.relay tiku.net.stream tiku.net.services tiku.net.broadcast tiku.net.mail tiku.net.sync tiku.net.air tiku.gprscip tiku.brain tiku.icv.icv tiku.icv.ficv tiku.sdma tiku.timer.timer0 tiku.timer.timer1 tiku.timer.timer2 tiku.timer.timer3 tiku.timer.timer4 tiku.rtc.rtc0 tiku.rtc.rtc1 tiku.gpio.0 tiku.gpio.1 tiku.mmc tiku.ccp tiku.tcm8100 tiku.i2c tiku.camera tiku.dif tiku.lcd tiku.lcd.bus tiku.tearing tiku.lcd.te tiku.sim.card tiku.sim.minisim tiku.latches tiku.nor tiku.nand tiku.medium.nand tiku.osmo tiku.mcu.arm tiku.cdsp.lead3.mem tiku.cdsp.lead3.io tiku.cdsp.rhea.latch tiku.cdsp.shared.past tiku.cdsp.mail tiku.cdsp.mail.dsps tiku.ctsi.dsp tiku.cdsp.c55x tiku.cdsp.c55x.agent tiku.adsp.lead3.mem tiku.adsp.lead3.io tiku.adsp.rhea.latch tiku.adsp.shared.past tiku.adsp.mail tiku.adsp.mail.dsps tiku.adsp.c55x tiku.adsp.c55x.agent runner
-order	*	lle,null	108	machine tiku.ctx tiku.space tiku.ctsi tiku.ctsi.tiku tiku.resetlatch tiku.pll.DSPPLL tiku.pll.MCUPLL tiku.pll.ACCPLL tiku.pll.DSPPLL.lle tiku.cbus tiku.uem tiku.uem.uemek tiku.zocus tiku.tea5767 tiku.three_wire tiku.uif tiku.uif.lines tiku.uif.codec tiku.uif.stereo tiku.audio tiku.audio.side tiku.pup tiku.simif tiku.accif tiku.bc213143a tiku.lport tiku.sti tiku.dspmif.cdsp tiku.lead3mmi.cdsp tiku.lead3.api.cdsp tiku.lead3.rhea.cdsp tiku.dspmif.adsp tiku.lead3mmi.adsp tiku.lead3.api.adsp tiku.lead3.rhea.adsp tiku.adsp.xfer tiku.adsp.hwe tiku.lead3.dsptimer.cdsp tiku.lead3.dspsio.cdsp tiku.funcif tiku.stwire tiku.tc tiku.c349 tiku.mfi.lle tiku.mfi.rx tiku.mfi.fsm tiku.mfi.tx tiku.uem.dbus tiku.scu.lle tiku.coder.lle tiku.coder.unit tiku.mfi.air tiku.mfi.cell tiku.rf.helgo tiku.tiku.rf tiku.net tiku.net.air tiku.gprscip tiku.brain tiku.icv.icv tiku.icv.ficv tiku.sdma tiku.timer.timer0 tiku.timer.timer1 tiku.timer.timer2 tiku.timer.timer3 tiku.timer.timer4 tiku.rtc.rtc0 tiku.rtc.rtc1 tiku.gpio.0 tiku.gpio.1 tiku.mmc tiku.ccp tiku.tcm8100 tiku.i2c tiku.camera tiku.dif tiku.lcd tiku.lcd.bus tiku.tearing tiku.lcd.te tiku.sim.card tiku.sim.minisim tiku.latches tiku.nor tiku.nand tiku.medium.nand tiku.osmo tiku.mcu.arm tiku.cdsp.lead3.mem tiku.cdsp.lead3.io tiku.cdsp.rhea.latch tiku.cdsp.shared.past tiku.cdsp.mail tiku.cdsp.mail.dsps tiku.ctsi.dsp tiku.cdsp.c55x tiku.cdsp.c55x.agent tiku.adsp.lead3.mem tiku.adsp.lead3.io tiku.adsp.rhea.latch tiku.adsp.shared.past tiku.adsp.mail tiku.adsp.mail.dsps tiku.adsp.c55x tiku.adsp.c55x.agent runner
+order	*	lle+all	124	machine tiku.ctx tiku.space tiku.ctsi tiku.ctsi.tiku tiku.resetlatch tiku.pll.DSPPLL tiku.pll.MCUPLL tiku.pll.ACCPLL tiku.pll.DSPPLL.lle tiku.cbus tiku.uem tiku.uem.uemek tiku.zocus tiku.tea5767 tiku.three_wire tiku.uif tiku.uif.lines tiku.uif.codec tiku.uif.stereo tiku.audio tiku.audio.side tiku.pup tiku.simif tiku.accif tiku.bluecore2 tiku.lport tiku.lead3.pcm.adsp tiku.sti tiku.dspmif.cdsp tiku.lead3mmi.cdsp tiku.lead3.api.cdsp tiku.lead3.rhea.cdsp tiku.dspmif.adsp tiku.lead3mmi.adsp tiku.lead3.api.adsp tiku.lead3.rhea.adsp tiku.adsp.xfer tiku.adsp.hwe tiku.lead3.dsptimer.cdsp tiku.lead3.dspsio.cdsp tiku.funcif tiku.stwire tiku.tc tiku.c349 tiku.mfi.lle tiku.mfi.rx tiku.mfi.fsm tiku.mfi.tx tiku.uem.dbus tiku.scu.lle tiku.coder.lle tiku.coder.unit tiku.mfi.air tiku.mfi.cell tiku.mfi.delay tiku.rf.helgo tiku.tiku.rf tiku.net tiku.net.ota tiku.net.ip tiku.net.inet tiku.net.poc tiku.net.mms tiku.net.relay tiku.net.stream tiku.net.services tiku.net.broadcast tiku.net.mail tiku.net.sync tiku.net.position tiku.net.air tiku.gprscip tiku.brain tiku.icv.icv tiku.icv.ficv tiku.sdma tiku.w2fc tiku.usbport tiku.timer.timer0 tiku.timer.timer1 tiku.timer.timer2 tiku.timer.timer3 tiku.timer.timer4 tiku.rtc.rtc0 tiku.rtc.rtc1 tiku.gpio.0 tiku.gpio.1 tiku.mmc tiku.ccp tiku.tcm8100 tiku.i2c tiku.camera tiku.dif tiku.lcd tiku.lcd.bus tiku.tearing tiku.lcd.te tiku.sim.card tiku.sim.minisim tiku.latches tiku.nor tiku.nand tiku.medium.nand tiku.osmo tiku.mcu.arm tiku.cdsp.lead3.mem tiku.cdsp.lead3.io tiku.cdsp.rhea.latch tiku.cdsp.shared.past tiku.cdsp.mail tiku.cdsp.mail.dsps tiku.ctsi.dsp tiku.cdsp.c55x tiku.cdsp.c55x.agent tiku.adsp.lead3.mem tiku.adsp.lead3.io tiku.adsp.rhea.latch tiku.adsp.shared.past tiku.adsp.mail tiku.adsp.mail.dsps tiku.adsp.c55x tiku.adsp.c55x.agent runner
+order	*	lle+port	113	machine tiku.ctx tiku.space tiku.ctsi tiku.ctsi.tiku tiku.resetlatch tiku.pll.DSPPLL tiku.pll.MCUPLL tiku.pll.ACCPLL tiku.pll.DSPPLL.lle tiku.cbus tiku.uem tiku.uem.uemek tiku.zocus tiku.tea5767 tiku.three_wire tiku.uif tiku.uif.lines tiku.uif.codec tiku.uif.stereo tiku.audio tiku.audio.side tiku.pup tiku.simif tiku.accif tiku.bluecore2 tiku.lport tiku.lead3.pcm.adsp tiku.accline tiku.sti tiku.dspmif.cdsp tiku.lead3mmi.cdsp tiku.lead3.api.cdsp tiku.lead3.rhea.cdsp tiku.dspmif.adsp tiku.lead3mmi.adsp tiku.lead3.api.adsp tiku.lead3.rhea.adsp tiku.adsp.xfer tiku.adsp.hwe tiku.lead3.dsptimer.cdsp tiku.lead3.dspsio.cdsp tiku.funcif tiku.stwire tiku.tc tiku.c349 tiku.mfi.lle tiku.mfi.rx tiku.mfi.fsm tiku.mfi.tx tiku.uem.dbus tiku.scu.lle tiku.coder.lle tiku.coder.unit tiku.mfi.air tiku.mfi.cell tiku.mfi.delay tiku.rf.helgo tiku.tiku.rf tiku.net tiku.net.air tiku.gprscip tiku.brain tiku.icv.icv tiku.icv.ficv tiku.sdma tiku.w2fc tiku.usbport tiku.timer.timer0 tiku.timer.timer1 tiku.timer.timer2 tiku.timer.timer3 tiku.timer.timer4 tiku.rtc.rtc0 tiku.rtc.rtc1 tiku.gpio.0 tiku.gpio.1 tiku.mmc tiku.ccp tiku.tcm8100 tiku.i2c tiku.camera tiku.dif tiku.lcd tiku.lcd.bus tiku.tearing tiku.lcd.te tiku.sim.card tiku.sim.minisim tiku.latches tiku.nor tiku.nand tiku.medium.nand tiku.osmo tiku.mcu.arm tiku.cdsp.lead3.mem tiku.cdsp.lead3.io tiku.cdsp.rhea.latch tiku.cdsp.shared.past tiku.cdsp.mail tiku.cdsp.mail.dsps tiku.ctsi.dsp tiku.cdsp.c55x tiku.cdsp.c55x.agent tiku.adsp.lead3.mem tiku.adsp.lead3.io tiku.adsp.rhea.latch tiku.adsp.shared.past tiku.adsp.mail tiku.adsp.mail.dsps tiku.adsp.c55x tiku.adsp.c55x.agent runner
+order	*	lle,null	112	machine tiku.ctx tiku.space tiku.ctsi tiku.ctsi.tiku tiku.resetlatch tiku.pll.DSPPLL tiku.pll.MCUPLL tiku.pll.ACCPLL tiku.pll.DSPPLL.lle tiku.cbus tiku.uem tiku.uem.uemek tiku.zocus tiku.tea5767 tiku.three_wire tiku.uif tiku.uif.lines tiku.uif.codec tiku.uif.stereo tiku.audio tiku.audio.side tiku.pup tiku.simif tiku.accif tiku.bluecore2 tiku.lport tiku.lead3.pcm.adsp tiku.sti tiku.dspmif.cdsp tiku.lead3mmi.cdsp tiku.lead3.api.cdsp tiku.lead3.rhea.cdsp tiku.dspmif.adsp tiku.lead3mmi.adsp tiku.lead3.api.adsp tiku.lead3.rhea.adsp tiku.adsp.xfer tiku.adsp.hwe tiku.lead3.dsptimer.cdsp tiku.lead3.dspsio.cdsp tiku.funcif tiku.stwire tiku.tc tiku.c349 tiku.mfi.lle tiku.mfi.rx tiku.mfi.fsm tiku.mfi.tx tiku.uem.dbus tiku.scu.lle tiku.coder.lle tiku.coder.unit tiku.mfi.air tiku.mfi.cell tiku.mfi.delay tiku.rf.helgo tiku.tiku.rf tiku.net tiku.net.air tiku.gprscip tiku.brain tiku.icv.icv tiku.icv.ficv tiku.sdma tiku.w2fc tiku.usbport tiku.timer.timer0 tiku.timer.timer1 tiku.timer.timer2 tiku.timer.timer3 tiku.timer.timer4 tiku.rtc.rtc0 tiku.rtc.rtc1 tiku.gpio.0 tiku.gpio.1 tiku.mmc tiku.ccp tiku.tcm8100 tiku.i2c tiku.camera tiku.dif tiku.lcd tiku.lcd.bus tiku.tearing tiku.lcd.te tiku.sim.card tiku.sim.minisim tiku.latches tiku.nor tiku.nand tiku.medium.nand tiku.osmo tiku.mcu.arm tiku.cdsp.lead3.mem tiku.cdsp.lead3.io tiku.cdsp.rhea.latch tiku.cdsp.shared.past tiku.cdsp.mail tiku.cdsp.mail.dsps tiku.ctsi.dsp tiku.cdsp.c55x tiku.cdsp.c55x.agent tiku.adsp.lead3.mem tiku.adsp.lead3.io tiku.adsp.rhea.latch tiku.adsp.shared.past tiku.adsp.mail tiku.adsp.mail.dsps tiku.adsp.c55x tiku.adsp.c55x.agent runner
