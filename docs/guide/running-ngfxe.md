@@ -282,6 +282,10 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
   from a number.
 - *Incoming multimedia message…* sends a text with a picture, a sound or a video. When the phone refuses one, ngfxe says
   so, with the message's size. The 7610 and the 6600 show nothing themselves when a video is too large for them.
+- A phone can ask for a delivery report of a multimedia message it sends: *Delivery reports* in its multimedia message
+  settings, *Receive report* on the 7610 and the 6600. It comes about ten seconds after the message. If the phone is off
+  by then, it comes about a minute after it is on again. It stays in the phone's Inbox, on the 7610 and the 6600 under
+  *Reports* in *Messaging*.
 - *Incoming call…* works during a call too: the second caller waits, and the phone can answer, hold and swap the two.
   Each call has an item that ends it from the other side, such as *+15550123 hangs up*.
 - Calls can be diverted to the voice mailbox, 555 0103, in the phone's own call settings. The caller leaves a message
@@ -346,19 +350,23 @@ the 3220 and the 6020, answer *Yes* when the phone asks to activate them, and pr
 "Selected settings invalid" later, answer *Yes* and choose *ngfxe* there. If the 6220, the 5140 or the 6230 says "Check
 sync settings", open *Settings* beside *Synchronise*, then *Active Internet sync settings*, and choose the last *ngfxe*.
 
-The 6230, 3220 and 6020 also synchronise with a computer over their cable, and the 6220 and 5140 by infrared, which you
-turn on first. Set the phone's clock, leave it at its start screen, and choose *Synchronise over the cable* (over the
-USB cable on the 6230) or *Synchronise by infrared* in the same window: it needs no Sync settings, and the entries are
-the same ones. At the end the phone shows a result; press OK there before the next time. If the phone stops halfway,
-choose it again: nothing is doubled. The 5140, the 3220 and the 6020 have to restart once before the first time, and the
-window asks you before it does that.
+The 7610, 6230, 3220 and 6020 also synchronise with a computer over their cable, and the 6220, the 5140 and a 6020 with
+software 3.52 by infrared, which you turn on first. Set the phone's clock, leave it at its start screen, and choose
+*Synchronise over the cable* (over the USB cable on the 7610 and the 6230) or *Synchronise by infrared* in the same
+window: it needs no Sync settings, and the entries are the same ones. At the end the phone shows a result; press OK
+there before the next time. The 7610 shows none. If the phone stops halfway, choose it again: nothing is doubled. The
+5140, the 3220 and the 6020 have to restart once before the first time, and the window asks you before it does that.
+
+The 7610 can do it over Bluetooth too. Turn its Bluetooth on, set its clock, leave it at its start screen and choose
+*Synchronise over Bluetooth*. The first time, the phone asks for a code: enter 1234. Each time, it asks whether
+*ngfxe PC* may connect: answer *Yes*.
 
 Of the 6220, only software 6.34 synchronises here. With 4.08, a phone switched off in the middle of a synchronisation
 may not synchronise its contacts again until they are all deleted; other versions are treated the same.
 
-Let a synchronisation come to its end, or stop it with *Quit*. A phone switched off in the middle of one no longer says
-which of its contacts are new, changed or deleted. A new or changed one comes once it is changed on the phone again. One
-deleted there stays here, and does not go back to the phone by itself.
+Let a synchronisation come to its end, or stop it with *Quit*. A phone switched off in the middle of one (any but the
+7610 and the 6600) no longer says which of its contacts are new, changed or deleted. A new or changed one comes once it
+is changed on the phone again. One deleted there stays here, and does not go back to the phone by itself.
 
 New contacts and calendar entries can be added at any time. If a file has entries that the phone has too, add it before
 the first synchronisation: added later, they show up twice, in the window at once and on the phone after the next
