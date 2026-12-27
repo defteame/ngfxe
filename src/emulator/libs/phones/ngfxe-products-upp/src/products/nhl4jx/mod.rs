@@ -544,6 +544,7 @@ pub static PRODUCT: Product = Product {
     abilities: shared::content::all_abilities(
         "the product catalog, its folder dct4/7250i-nhl4jx, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
         "the product catalog, its folder dct4/7250i-nhl4jx, spec.media: a browser for WML and XHTML pages [W]",
+        3,
     ),
     legality: &[],
 };

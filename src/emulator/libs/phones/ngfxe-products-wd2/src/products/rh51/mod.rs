@@ -1089,6 +1089,12 @@ pub static PRODUCT: Product = Product {
             "survey:runs: the notice of a multimedia message, a business card and a service message are taken and \
              lost up to 20.0 s after the power key, 4 s after it registers, and kept from 23.8 s on [C:run]",
         ),
+        download_slots: Fact::c(
+            1,
+            "survey:wd2-7610: 4.0421.4, multislot class 6, in coding scheme CS-4: its browser now and then ends after a \
+             page of 122 KB as its site sends it, on one timeslot in 3 of 20 trials, on three in 7 of the same 20; the \
+             page came whole in all of them, in 68 s and in 20 s [C:run]",
+        ),
     },
     legality: &[],
 };

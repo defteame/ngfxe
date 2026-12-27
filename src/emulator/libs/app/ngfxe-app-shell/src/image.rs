@@ -18,7 +18,6 @@
 use std::path::{Path, PathBuf};
 
 use ngfxe_catalogue::card::BoardCard;
-use ngfxe_catalogue::network::{PhoneNetwork, network_of};
 use ngfxe_catalogue::{FirmwareIdentity, Refusal, RefusalKind};
 use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Transport};
 use ngfxe_desc::{ImageRole, Product};
@@ -34,7 +33,7 @@ use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::library::ImageRefusal;
 use ngfxe_catalogue::held::{HeldBack, held_back};
 use ngfxe_emu_proto::factory::{self, rev_number};
-use ngfxe_emu_proto::options::{PdchCoding, PdchSlots};
+use ngfxe_emu_proto::options::PdchSlots;
 use ngfxe_emu_proto::smart::Smart;
 
 /// The largest file the machine stages (the laying's, [`ngfxe_fw_write::lay::STAGE_MAX`]).
@@ -258,11 +257,14 @@ pub fn factory_variant_of(bytes: &[u8]) -> Option<String> {
         .or_else(|| Some(String::from("another variant")))
 }
 
-/// What the operator network gives the phone on `board_id` beyond its defaults ([`ngfxe_catalogue::network`]); `None`:
-/// nothing.
-pub(crate) fn network_of_board(board_id: &str) -> Option<PhoneNetwork> {
-    let phone = ngfxe_catalogue::CATALOGUE.product_of(board_id)?;
-    network_of(phone.designator)
+/// On how many timeslots the operator network carries the downloads of the phone on `board_id`: as many as its product
+/// says ([`ngfxe_desc::Abilities::download_slots`]), one where it says nothing.
+pub(crate) fn slots_of_board(board_id: &str) -> PdchSlots {
+    ngfxe_catalogue::CATALOGUE
+        .product_of(board_id)
+        .and_then(|p| p.abilities.download_slots.value())
+        .and_then(|n| PdchSlots::from_number(i64::from(n)))
+        .unwrap_or_default()
 }
 
 /// The variant of an image whose build had another reference variant when it was made, by the stamp's own record of the
@@ -311,7 +313,6 @@ fn machine_info(facts: &BoardCard, config: String, ident: Option<(&str, &str, &s
     if let Some(p) = facts.panels.first() {
         fitted.push_str(&format!(", panel {p}"));
     }
-    let own = network_of_board(facts.board_id);
     MachineInfo {
         board_id: facts.board_id.to_owned(),
         board_title: facts.board_title.to_owned(),
@@ -326,14 +327,9 @@ fn machine_info(facts: &BoardCard, config: String, ident: Option<(&str, &str, &s
             cover: facts.cover,
             cover_shell: facts.cover_shell,
             pop_port: facts.pop_port,
-            packet_coding: own
-                .and_then(|n| PdchCoding::from_number(i64::from(n.coding)))
-                .unwrap_or_default(),
             mail: face.abilities.mail != ngfxe_app_proto::face::FaceProgram::No,
-            packet_slots: own
-                .and_then(|n| PdchSlots::from_number(i64::from(n.slots)))
-                .unwrap_or_default(),
             stream: face.abilities.stream != ngfxe_app_proto::face::FaceProgram::No,
+            packet_slots: slots_of_board(facts.board_id),
         },
         face,
     }
@@ -798,27 +794,22 @@ mod tests {
         assert!(lit > 0, "no registered board has lights that signal");
     }
 
-    /// Every registered board gets from the network what the catalogue's table names for its phone, each phone of the
-    /// table on a board of its own where this build registers it.
+    /// A registered board's downloads go on as many timeslots as its product names, on one where it names none; each
+    /// number a product names is one a cell has.
     #[test]
-    fn a_board_gets_its_phone_s_network() {
-        let mut named = std::collections::BTreeSet::new();
+    fn a_board_s_downloads_go_on_the_timeslots_its_product_names() {
         for b in ngfxe_catalogue::CATALOGUE.boards() {
             let card = ngfxe_catalogue::card::board_card(b.id).unwrap();
             let traits = machine_info(&card, String::new(), None, "synthetic").traits;
-            let phone = ngfxe_catalogue::CATALOGUE.product_of(b.id).unwrap().designator;
-            let own = network_of(phone);
-            let coding = own.map_or(PdchCoding::default().number(), |n| n.coding);
-            assert_eq!(traits.packet_coding.number(), coding, "{}", b.id);
-            let slots = own.map_or(PdchSlots::default().number(), |n| n.slots);
-            assert_eq!(traits.packet_slots.number(), slots, "{}", b.id);
-            named.extend(own.map(|_| phone));
+            let named = ngfxe_catalogue::CATALOGUE
+                .product_of(b.id)
+                .unwrap()
+                .abilities
+                .download_slots
+                .value();
+            assert_eq!(traits.packet_slots.number(), named.unwrap_or(1), "{}", b.id);
         }
-        for n in ngfxe_catalogue::network::NETWORKS {
-            let here = ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == n.product);
-            assert_eq!(named.contains(n.product), here, "{}", n.product);
-        }
-        assert_eq!(network_of_board("nope"), None);
+        assert_eq!(slots_of_board("nope"), PdchSlots::One);
     }
 
     #[test]

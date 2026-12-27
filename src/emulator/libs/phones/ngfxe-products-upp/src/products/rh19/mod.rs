@@ -468,6 +468,7 @@ pub static PRODUCT: Product = Product {
     abilities: shared::content::all_abilities(
         "the product catalog, its folder dct4/3100-rh19, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
         "the product catalog, its folder dct4/3100-rh19, spec.media: an XHTML browser [W]",
+        3,
     ),
     legality: &[],
 };

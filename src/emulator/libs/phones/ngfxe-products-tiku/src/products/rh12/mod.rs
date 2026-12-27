@@ -1196,6 +1196,11 @@ pub static PRODUCT: Product = Product {
              [C:run]",
         ),
         port_wait_s: Fact::Unknown("nobody has sent it one while it was off"),
+        download_slots: Fact::c(
+            4,
+            "survey:runs: 05.50's factory die, multislot class 10, in coding scheme CS-4: 122 KB come whole in 13.6 s on \
+             four timeslots and in 59 s on one, the operator's home page as fast [C:run]",
+        ),
     },
     legality: &[],
 };

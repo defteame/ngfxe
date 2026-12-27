@@ -357,6 +357,11 @@ pub static PRODUCT: Product = Product {
             "survey:runs: the notice of a multimedia message, a business card and a service message, each sent while \
              it was off, are fetched or in the Inbox after the power key [C:run]",
         ),
+        download_slots: Fact::c(
+            3,
+            "survey:wd2-6600: 5.53.0, multislot class 6, in coding scheme CS-4: 122 KB come whole in 19.6 s on three \
+             timeslots and in 59.5 s on one, the operator's home page as fast [C:run]",
+        ),
     },
     legality: &[],
 };

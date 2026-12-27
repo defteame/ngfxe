@@ -490,6 +490,12 @@ pub static PRODUCT: Product = Product {
             0,
             "survey:runs: a business card sent while it was off is kept after the power key [C:run]",
         ),
+        download_slots: Fact::c(
+            1,
+            "survey:runs: 06.20's factory die in coding scheme CS-4: the text of a small page is there 2.4 s after the \
+             first packet access on three timeslots and 2.1 s after it on one, the page with its pictures after 3.0 \
+             and 2.8 s (means of four starts); it has no Java app to load [C:run]",
+        ),
     },
     legality: &[],
 };

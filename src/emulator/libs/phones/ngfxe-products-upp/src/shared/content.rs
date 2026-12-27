@@ -34,8 +34,8 @@ pub(crate) const CONTACTS_ALONE: Fact<CableLists> = Fact::c(
 
 /// A model that can do all of it: multimedia messages and files, as run on its builds, Java apps and a browser for HTML.
 /// `java` is where its builds name their Java platform, `html` where its browser is named (a browser for HTML is a
-/// browser).
-pub(crate) const fn all_abilities(java: &'static str, html: &'static str) -> Abilities {
+/// browser), `slots` on how many timeslots its downloads go.
+pub(crate) const fn all_abilities(java: &'static str, html: &'static str, slots: u8) -> Abilities {
     Abilities {
         multimedia: Fact::c(
             true,
@@ -74,8 +74,17 @@ pub(crate) const fn all_abilities(java: &'static str, html: &'static str) -> Abi
             "survey:runs: the notice of a multimedia message and a business card, each sent while the phone was off, \
              are kept after the power key on the factory dies of the 6610i, 3100, 3220 and 5140 [C:run]",
         ),
+        download_slots: Fact::c(
+            slots,
+            "survey:runs: the seven models' factory dies in coding scheme CS-4 on one to four timeslots: on three a Java \
+             app of 30 KB comes in about half the time it takes on one, and a page of a few hundred octets with its \
+             pictures no later; four gain nothing clear over three [C:run]",
+        ),
     }
 }
+
+/// A model whose software has no packet data.
+pub(crate) const NO_PACKET_DATA: &str = "its software has no packet data";
 
 // --- evidence --------------------------------------------------------------------------------------------------------
 

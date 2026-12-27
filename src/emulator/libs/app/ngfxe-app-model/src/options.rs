@@ -464,14 +464,12 @@ pub struct BoardTraits {
     pub cover_shell: &'static str,
     /// The board's Pop-Port takes identified accessories on its accessory line.
     pub pop_port: bool,
-    /// The coding scheme the operator network gives the phone's packet data (`--net cs=`).
-    pub packet_coding: PdchCoding,
     /// The phone has an e-mail program: the operator's mail service runs for it.
     pub mail: bool,
-    /// How many timeslots of the operator network carry the phone's downloads (`--net slots=`).
-    pub packet_slots: PdchSlots,
     /// The phone has a streaming player: the operator's streaming server runs for it, its clip linked on the home page.
     pub stream: bool,
+    /// On how many timeslots the operator network carries the phone's downloads (`--net slots=`).
+    pub packet_slots: PdchSlots,
 }
 
 impl PhoneOptions {
@@ -592,7 +590,8 @@ impl PhoneOptions {
             // the phone's services: call divert, call waiting with a second call, call barring, service codes and
             // delivery reports
             o.net.cell.services = true;
-            o.net.cell.air.cs = board.packet_coding;
+            // packet data at the most a radio block carries without EDGE (50 octets; the session's default has 20)
+            o.net.cell.air.cs = PdchCoding::Cs4;
             o.net.cell.air.slots = board.packet_slots;
             o.net.cell.internet = if self.internet_host {
                 ngfxe_emu_proto::options::Internet::Host
@@ -1017,28 +1016,29 @@ mod tests {
         assert!(!services(false));
     }
 
-    /// The packet data goes in the scheme and on the timeslots the phone's traits name (`--net cs=4,slots=3`), in the
-    /// session's defaults without them, and in none of its own with the network off.
+    /// Every phone's packet data goes in CS-4 and its downloads on as many timeslots as its traits name (`--net
+    /// cs=4,slots=4`); the session's defaults stay with the network off.
     #[test]
-    fn packet_data_goes_as_the_phone_s_traits_say() {
-        let air = |network: bool, board: BoardTraits| {
+    fn packet_data_goes_as_fast_as_the_phone_takes_it() {
+        let air = |network: bool, packet_slots: PdchSlots| {
             let mut o = SessionOptions::default();
             PhoneOptions {
                 network,
                 ..PhoneOptions::default()
             }
-            .apply(&mut o, board);
+            .apply(
+                &mut o,
+                BoardTraits {
+                    packet_slots,
+                    ..BoardTraits::default()
+                },
+            );
             (o.net.cell.air.cs, o.net.cell.air.slots)
         };
-        let fast = BoardTraits {
-            packet_coding: PdchCoding::Cs4,
-            packet_slots: PdchSlots::Three,
-            ..BoardTraits::default()
-        };
-        let one = (PdchCoding::default(), PdchSlots::One);
-        assert_eq!(air(true, fast), (PdchCoding::Cs4, PdchSlots::Three));
-        assert_eq!(air(true, BoardTraits::default()), one);
-        assert_eq!(air(false, fast), one);
+        for slots in PdchSlots::ALL {
+            assert_eq!(air(true, slots), (PdchCoding::Cs4, slots));
+            assert_eq!(air(false, slots), (PdchCoding::default(), PdchSlots::default()));
+        }
     }
 
     /// The gateway's content setting is `--net content=served` with the operator network (with or without the internet
@@ -1234,6 +1234,7 @@ mod tests {
         // the operator network's services and internet, and the internet beyond it, set apart
         let cell = &mut base.net.cell;
         (cell.gprs, cell.services) = (true, true);
+        cell.air.cs = PdchCoding::Cs4;
         cell.internet = ngfxe_emu_proto::options::Internet::Host;
         cell.content = ngfxe_emu_proto::options::Content::Served;
         (cell.poc, cell.broadcast, cell.relay, cell.push) = (true, true, true, true);
@@ -1567,10 +1568,9 @@ mod tests {
                 cover: true,
                 pop_port: true,
                 cover_shell: "fun-shell",
-                packet_coding: PdchCoding::Cs4,
                 mail: true,
-                packet_slots: PdchSlots::Three,
                 stream: true,
+                packet_slots: PdchSlots::Three,
             },
         );
         assert_eq!(o.machine.dsp, ngfxe_emu_proto::options::DspChoice::Hle);
@@ -1607,10 +1607,9 @@ mod tests {
             cover: true,
             pop_port: true,
             cover_shell: "fun-shell",
-            packet_coding: PdchCoding::Cs4,
             mail: true,
-            packet_slots: PdchSlots::Three,
             stream: true,
+            packet_slots: PdchSlots::Three,
         };
         assert_eq!(o.fitted(whole), (o.clone(), Vec::new()), "a board with the parts");
         // a board with none of them: each left out and reported; the rest unchanged

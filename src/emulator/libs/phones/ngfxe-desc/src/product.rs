@@ -465,7 +465,7 @@ pub struct Product {
 /// What a phone's own software can do that not every phone's can, the same in every version of it. An app leaves out
 /// the actions a phone can never use, and offers those a fact is unknown for, but for e-mail, which it offers only
 /// where the program is known. No machine reads them; the network reads the browser's (a phone without one is sent no
-/// settings) and the e-mail program's (whether its settings go in the same message).
+/// settings), the e-mail program's (whether its settings go in the same message) and the downloads' timeslots.
 ///
 /// What else an app's offers go by is read where it is recorded: the board's parts (a camera), and the routes by which
 /// its builds take content ([`Product::takes_content`]).
@@ -513,6 +513,9 @@ pub struct Abilities {
     /// multimedia message) and loses it, as the program is not up yet: the network holds one sent while the phone was
     /// off that long, by the phone's own time. 0: it loses none.
     pub port_wait_s: Fact<u8>,
+    /// On how many timeslots the apps' network carries its long downloads, a short one staying on one: at most as many as
+    /// its multislot class has, and only as many as were run on it, no page slower than on one. `Unknown`: one.
+    pub download_slots: Fact<u8>,
 }
 
 /// A program of the phone's own that uses a service on the network, and how it gets its settings.
@@ -580,6 +583,7 @@ impl Abilities {
             stream: Fact::Unknown(why),
             special_texts: Fact::Unknown(why),
             port_wait_s: Fact::Unknown(why),
+            download_slots: Fact::Unknown(why),
         }
     }
 }

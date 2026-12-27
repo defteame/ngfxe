@@ -607,6 +607,7 @@ pub static PRODUCT: Product = Product {
             0,
             "survey:runs: a business card sent while it was off is kept after the power key [C:run]",
         ),
+        download_slots: Fact::Unknown(shared::content::NO_PACKET_DATA),
     },
     legality: &[],
 };

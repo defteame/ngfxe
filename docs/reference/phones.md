@@ -42,10 +42,10 @@ On this page:
 Only the three phones still being brought up, the 6230, the 7610 and the 6600, have
 [Bluetooth](../guide/running-ngfxe.md#bluetooth) and a [memory card](../guide/phone-content.md#the-memory-card).
 
-GPRS gets one packet-data timeslot ([Data](known-limitations.md#by-feature)); in the two apps the 6230's downloads have
-four and the 6600's three. The apps give the 6230, the 7610 and the 6600 coding scheme CS-4, more than twice as fast as
-CS-1, which every other phone gets. The command line uses CS-1 unless it names another scheme (`--net cs=`, with the
-DSP's own code), and can give a phone's downloads up to four timeslots (`--net slots=`).
+With the DSP's own code, the two apps give every phone with packet data coding scheme CS-4, more than twice as fast as
+CS-1. A long download goes on three timeslots ([Data](known-limitations.md#by-feature)), on four with the 6230 and on
+one with the 8310 and the 7610; a small page stays on one. The stand-in has CS-1 on one timeslot, and so does the
+command line unless it names others (`--net cs=` and `--net slots=`).
 
 What differs between the web app and the desktop app is the same on every phone. It is in the known limitations,
 under [the web app and the desktop app](known-limitations.md#the-web-app-and-the-desktop-app).
