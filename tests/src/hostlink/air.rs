@@ -1,27 +1,29 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The infrared of a phone that runs in the trial's own process, for the PC side of `ngfxe_pc_tcp`.
+//! The infrared of a phone that runs in the trial's own process, or its USB cable, for the PC side of `ngfxe_pc_tcp`.
 
 use std::collections::VecDeque;
 use std::io;
 use std::time::Duration;
 
 use ngfxe_emu_proto::api::{BlobKind, Command, Event};
-use ngfxe_emu_proto::common::LinkId;
+use ngfxe_emu_proto::common::{LinkId, PlugAction, PlugAt};
 use ngfxe_emu_proto::payload::ShotCause;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_hostlink::frontend::{guest_of, inputs};
 use ngfxe_hostlink::links::pump_steps;
 use ngfxe_pc_tcp::wire::{Recv, Wire};
 
-/// The air of a phone that runs in this process, as the PC's [`Wire`]: the phone runs while the PC waits, stands still
-/// while the PC works, and its time is the PC's clock.
+/// The air of a phone that runs in this process, or the cable in it ([`Air::cable_in`]), as the PC's [`Wire`]: the
+/// phone runs while the PC waits, stands still while the PC works, and its time is the PC's clock.
 ///
 /// A phone that sends asks again after about 43 ms without an answer, and one answer 50 ms late ends its transfer
 /// \[C:run\]. Over the socket a busy PC is that late now and then. The clock of [`super::phone_time`] doesn't help
 /// there: it makes the PC wait longer, and the phone doesn't wait for the PC.
 pub struct Air {
     phone: Session,
+    /// The link between the two.
+    link: LinkId,
     /// The steps it runs at most.
     steps: u64,
     /// What the phone sent and the PC has not read.
@@ -63,6 +65,7 @@ impl Air {
         let phone = Session::open(o, i).map_err(|e| format!("{build}: it does not open: {:?}", e.lines))?;
         let mut air = Air {
             phone,
+            link: LinkId::IR,
             steps,
             sent: VecDeque::new(),
             text: String::new(),
@@ -72,6 +75,20 @@ impl Air {
         Ok(air)
     }
 
+    /// Runs the phone to step `at` and puts a USB cable into its Pop-Port, the PC at its other end from then on.
+    pub fn cable_in(&mut self, at: u64) {
+        while !self.over && self.phone.steps() < at {
+            self.run((at - self.phone.steps()).min(1 << 22));
+        }
+        self.link = LinkId::USB;
+        self.phone.command(Command::OpenLink { link: self.link });
+        self.phone.command(Command::Plug {
+            what: PlugAt::new("pop-port", "usb-cable"),
+            action: PlugAction::In,
+        });
+        self.take();
+    }
+
     /// Runs the phone for `steps`.
     fn run(&mut self, steps: u64) {
         let stop = self.phone.run(GuestDuration::Steps(steps));
@@ -79,24 +96,25 @@ impl Air {
         self.take();
     }
 
-    /// Takes what the phone's run gave: its bytes in the air, its lines, its checkpoints' screens.
+    /// Takes what the phone's run gave: its bytes on the link, its lines, its checkpoints' screens.
     fn take(&mut self) {
         let mut events = Vec::new();
         self.phone.drain_events(&mut events);
         for e in &events {
             match e {
                 Event::LinkBytes {
-                    link: LinkId::IR,
+                    link,
                     to_phone,
                     step,
                     bytes,
                     ..
-                } => {
+                } if *link == self.link => {
                     if !to_phone {
                         self.sent.extend(bytes);
                     }
                     let way = if *to_phone { ">>" } else { "<<" };
-                    self.text.push_str(&format!("IR   {way} @{step} {bytes:02X?}\n"));
+                    let name = if self.link == LinkId::USB { "USB" } else { "IR" };
+                    self.text.push_str(&format!("{name:<4} {way} @{step} {bytes:02X?}\n"));
                 }
                 Event::Screenshot(s) => {
                     if let ShotCause::Scenario(path) = &s.cause {
@@ -135,7 +153,7 @@ impl Air {
 impl Wire for &mut Air {
     fn send(&mut self, bytes: &[u8]) -> io::Result<()> {
         self.phone.command(Command::LinkBytes {
-            link: LinkId::IR,
+            link: self.link,
             bytes: bytes.to_vec(),
         });
         Ok(())

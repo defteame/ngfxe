@@ -337,7 +337,7 @@ impl Phone {
         let (said, air, mut asked) = (&mut self.said, &mut self.air, Vec::new());
         self.f.drain_with(|e| match e {
             Event::LinkBytes {
-                link: LinkId::IR | LinkId::BT,
+                link: LinkId::IR | LinkId::BT | LinkId::USB,
                 to_phone: false,
                 bytes,
                 ..
@@ -382,8 +382,18 @@ impl Phone {
 
     /// A PC in front of its infrared begins a call through its modem.
     pub fn is_dialled(&mut self) {
-        self.give(Command::OpenLink { link: LinkId::IR });
-        self.caller = Some(Box::new(Caller::new(guest_of(&self.f.s), CALLER)));
+        self.dials(Caller::by_infrared(guest_of(&self.f.s), CALLER));
+    }
+
+    /// A PC on its USB cable begins a call through its modem.
+    pub fn is_dialled_by_usb(&mut self) {
+        self.dials(Caller::by_usb(guest_of(&self.f.s)));
+    }
+
+    /// `caller` begins its call.
+    fn dials(&mut self, caller: Caller) {
+        self.give(Command::OpenLink { link: caller.link });
+        self.caller = Some(Box::new(caller));
     }
 
     /// The bytes between it and the computer.
@@ -391,7 +401,7 @@ impl Phone {
         self.join();
         let (now, heard) = (guest_of(&self.f.s), std::mem::take(&mut self.air));
         let (link, bytes) = match (&mut self.caller, &mut self.pc) {
-            (Some(caller), _) => (LinkId::IR, caller.meet(now, &heard)),
+            (Some(caller), _) => (caller.link, caller.meet(now, &heard)),
             (None, Some(pc)) => (pc.link(), pc.meet(now, &heard)),
             (None, None) => return,
         };

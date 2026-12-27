@@ -374,7 +374,7 @@ required-features = ["wd2"]
 
 [[test]]
 name = "wd2_modem"
-harness = false             # a PC dials up through the 6600's infrared
+harness = false             # a PC dials up through the 6600's infrared and through the 7610's USB cable
 required-features = ["wd2"]
 
 [[test]]
@@ -430,7 +430,7 @@ name = "tiku_content"        # the 6230's music and clips over the cable and on 
 required-features = ["tiku"]
 
 [[test]]
-name = "tiku_usb"            # the 6230 on a USB cable: files both ways, a file and an app by Nokia's own function
+name = "tiku_usb"            # the 6230 on a USB cable: files both ways, a file and an app by Nokia's function, a modem
 harness = false
 required-features = ["tiku"]
 

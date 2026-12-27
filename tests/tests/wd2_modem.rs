@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The 6600 as a PC's modem over infrared. Needs `--features wd2` and the die in the die cache (`NGFXE_CACHE`; `ngfxe
-//! factory build nhl10-v5.53.0` makes it): a loud skip without it.
+//! The 6600 as a PC's modem over infrared, and the 7610 over its USB cable. Needs `--features wd2` and the dies in the
+//! die cache (`NGFXE_CACHE`; `ngfxe factory build nhl10-v5.53.0` and `rh51-v4.0421.4` make them): a loud skip without
+//! one.
 //!
-//! The die its build pins, started for the first time as an app starts it, with the operator's GPRS and the DSP's own
-//! code running (LLE mode). *Menu › Connect. › Modem › Connect via infrared* gives a PC the modem. The PC finds the
-//! phone, sets the access point, dials `*99***1#`, agrees a PPP link, fetches a picture of the operator's site octet for
-//! octet, and hangs up ([`Call`]). `NGFXE_LINK_KEEP=DIR` keeps the display at the call's start and end there.
+//! The die each build pins, started for the first time as an app starts it, with the operator's GPRS and the DSP's own
+//! code running (LLE mode). The 6600's *Menu › Connect. › Modem › Connect via infrared* gives a PC the modem; the 7610
+//! offers its own to the PC on the cable by itself, no key pressed. The PC finds the phone, sets the access point,
+//! dials `*99***1#`, agrees a PPP link, fetches a picture of the operator's site octet for octet, and hangs up
+//! ([`Call`]). `NGFXE_LINK_KEEP=DIR` keeps the display at the call's start and end there.
 //!
 //! [`Call`]: ngfxe_tests::dialup::call::Call
 
+use ngfxe_emu_proto::api::Command;
+use ngfxe_emu_proto::common::{PlugAction, PlugAt};
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::{self, Checks, Failed};
 use ngfxe_tests::dialup::folder;
@@ -17,9 +21,10 @@ use ngfxe_tests::soak::SECOND;
 use ngfxe_tests::wd2::phone::{HOLD, Phone, Start, panel_took_all};
 use ngfxe_tests::{fail, read_image};
 
-/// The build.
-const BUILD: &str = "nhl10-v5.53.0";
-/// The menu's way to the modem's list, and to its infrared.
+/// The builds: the 6600's and the 7610's.
+const NHL10: &str = "nhl10-v5.53.0";
+const RH51: &str = "rh51-v4.0421.4";
+/// The 6600's menu's way to the modem's list, and to its infrared.
 const TO_THE_MODEM: &str = "menu down down down down right right select down select";
 const INFRARED: &str = "select";
 /// How long the PC's whole call takes at most.
@@ -42,14 +47,14 @@ fn shot(p: &Phone, dir: &TempDir, name: &str) {
     }
 }
 
-/// The phone at its idle screen, with packet data on the air.
-fn phone() -> Result<Phone, Failed> {
+/// The phone of `build` at its idle screen, with packet data on the air.
+fn phone(build: &str) -> Result<Phone, Failed> {
     let start = Start {
         packet_data: true,
         ..Start::default()
     };
-    let mut p = Phone::open("wd2_modem", read_image(BUILD)?, start)?;
-    p.answers(BUILD)?;
+    let mut p = Phone::open("wd2_modem", read_image(build)?, start)?;
+    p.answers(build)?;
     Ok(p)
 }
 
@@ -71,8 +76,8 @@ fn called(c: &mut Checks, p: &mut Phone, dir: &TempDir) -> Result<(), Failed> {
 }
 
 fn infrared(c: &mut Checks) -> Result<(), Failed> {
-    let dir = folder(&format!("{BUILD}/infrared")).map_err(fail)?;
-    let mut p = phone()?;
+    let dir = folder(&format!("{NHL10}/infrared")).map_err(fail)?;
+    let mut p = phone(NHL10)?;
     keys(&mut p, TO_THE_MODEM)?;
     shot(&p, &dir, "modem.png");
     keys(&mut p, INFRARED)?;
@@ -82,11 +87,22 @@ fn infrared(c: &mut Checks) -> Result<(), Failed> {
     called(c, &mut p, &dir)
 }
 
+fn usb(c: &mut Checks) -> Result<(), Failed> {
+    let dir = folder(&format!("{RH51}/usb")).map_err(fail)?;
+    let mut p = phone(RH51)?;
+    p.give(Command::Plug {
+        what: PlugAt::new("pop-port", "usb-cable"),
+        action: PlugAction::In,
+    });
+    p.on(2 * SECOND)?;
+    shot(&p, &dir, "on.png");
+    p.is_dialled_by_usb();
+    called(c, &mut p, &dir)
+}
+
 fn main() {
-    trial::run(vec![trial::on_die(
-        "wd2: a PC dials up through the 6600's infrared",
-        BUILD,
-        false,
-        infrared,
-    )]);
+    trial::run(vec![
+        trial::on_die("wd2: a PC dials up through the 6600's infrared", NHL10, false, infrared),
+        trial::on_die("wd2: a PC dials up through the 7610's USB cable", RH51, false, usb),
+    ]);
 }

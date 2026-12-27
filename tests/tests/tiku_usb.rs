@@ -14,6 +14,10 @@
 //! - *the cable pulled out* in the middle of a file: the job ends with an error, and with the cable in again the next one
 //!   is served.
 //!
+//! And in a trial of its own, on a network with GPRS, *the phone's modem* ([`over_usb`]): the PC opens its port on the
+//! cable, sets the access point, dials `*99***1#` and agrees a PPP link; it fetches a picture of the operator's site
+//! octet for octet and hangs up. `NGFXE_LINK_KEEP=DIR` keeps that run's lines there.
+//!
 //! The controller has met nothing its model does not answer. The session's log, played on a phone of its own, gives the
 //! same records and the same machine; so it does with the A-DSP on a processor core of its own. No firmware byte is kept.
 
@@ -31,9 +35,15 @@ use ngfxe_emu_session::{Session, SessionInputs};
 use ngfxe_hostlink::frontend::guest_of;
 use ngfxe_hostlink::virtual_pc::{Job, JobId, Outcome, Transport, Update};
 use ngfxe_pc::files::{Entry, FileAnswer, FileStep, Service};
+use ngfxe_pc_tcp::drive::drive;
+use ngfxe_pc_tcp::engine::Io;
+use ngfxe_pc_tcp::wire::Wire as _;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_testkit::{Corpus, Root};
+use ngfxe_tests::dialup::folder;
+use ngfxe_tests::dialup::way::over_usb;
 use ngfxe_tests::fail;
+use ngfxe_tests::hostlink::air::Air;
 use ngfxe_tests::session::{self, HostLinks, Linked, Logged, Pump};
 use ngfxe_tests::tiku::{self, AT_REST};
 
@@ -43,6 +53,8 @@ const MP3: &[u8] = include_bytes!("../media/tone660-info.mp3");
 const APART: [&str; 2] = [ngfxe_node_tiku::levers::TWO_CORES, "two-cores.idle"];
 /// A second of the phone's time in steps.
 const SECOND: u64 = 26_000_000;
+/// Where the phone has registered and attached to GPRS.
+const ATTACHED: u64 = AT_REST + 10 * SECOND;
 /// The longest a job is waited for.
 const LONGEST: Duration = Duration::from_secs(120);
 /// How long a job looks for the phone on its cable.
@@ -443,11 +455,50 @@ fn walk(_: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     c.ok("the A-DSP was on its own core", outs > 0)
 }
 
+fn modem(_: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let Some(die) = tiku::die_or_skip("tiku_usb") else {
+        return Ok(());
+    };
+    let args = [
+        String::from("--flash"),
+        die.display().to_string(),
+        String::from("--net"),
+        String::from("gprs=1,internet=operator,settings=off,cs=4"),
+        String::from("--link-log"),
+    ];
+    let mut cable = Air::open(tiku::BUILD, &args, ATTACHED + 480 * SECOND)?;
+    cable.cable_in(ATTACHED);
+    let mut wire = &mut cable;
+    let io = Io::new(wire.now());
+    let mut rx = vec![0; 4096];
+    let r = drive(&mut wire, &io, &mut rx, over_usb(io.clone()));
+    folder(tiku::BUILD)
+        .and_then(|d| d.write("usb.txt", cable.text().as_bytes()))
+        .map_err(fail)?;
+    let call = r
+        .map_err(|e| fail(format!("the phone's cable: {e}")))?
+        .map_err(|e| fail(format!("the PC: {e}")))?;
+    let (line, good) = match call.judge() {
+        Ok(l) => (l, true),
+        Err(l) => (l, false),
+    };
+    say(&format!("tiku_usb: {line}"));
+    c.ok(&line, good)
+}
+
 fn main() {
-    trial::run(vec![trial::root_trial(
-        "tiku: the 6230 on a USB cable gives and takes files, and does the FBUS cable's work there",
-        Root::Firmwares,
-        &[tiku::ZIP],
-        walk,
-    )]);
+    trial::run(vec![
+        trial::root_trial(
+            "tiku: the 6230 on a USB cable gives and takes files, and does the FBUS cable's work there",
+            Root::Firmwares,
+            &[tiku::ZIP],
+            walk,
+        ),
+        trial::root_trial(
+            "tiku: a PC dials up through the 6230's USB cable",
+            Root::Firmwares,
+            &[tiku::ZIP],
+            modem,
+        ),
+    ]);
 }

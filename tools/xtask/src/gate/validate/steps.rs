@@ -2343,10 +2343,12 @@ pub(super) static STEPS: &[Row] = &[
     )
     .of("tiku"),
     // the 6230's USB cable with ngfxe's own PC at its other end: the Gallery's files both ways, a music file and a Java app
-    // by Nokia's own function, the cable pulled out in the middle, the session's log replayed (needs NGFXE_FIRMWARES)
+    // by Nokia's own function, the cable pulled out in the middle, the session's log replayed; and a PC's call through
+    // its modem, on the network with GPRS (needs NGFXE_FIRMWARES)
     Row::new(
         "features-tiku-usb",
-        "a TIKU phone on a USB cable gives and takes files and does the FBUS cable's work there (tiku_usb)",
+        "a TIKU phone on a USB cable gives and takes files, does the FBUS cable's work there and is a PC's modem \
+         (tiku_usb)",
         In::Long,
         Run::Feature(
             &[
@@ -2362,8 +2364,8 @@ pub(super) static STEPS: &[Row] = &[
                 "--locked",
             ],
             "a TIKU phone no longer serves a PC on its USB cable: a file not written, read back other than it was, a \
-             music file or an application not taken, no service after the cable was out, or the session's log does \
-             not replay to its end",
+             music file or an application not taken, no service after the cable was out, no way to the internet \
+             through its modem, or the session's log does not replay to its end",
         ),
     )
     .of("tiku"),
@@ -3272,11 +3274,12 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
-    // a PC's call through the 6600's modem by infrared, on the network with GPRS, its die started for the first time
-    // (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so, without one)
+    // a PC's call through the 6600's modem by infrared and through the 7610's by USB, on the network with GPRS, each
+    // die started for the first time (needs the dies in NGFXE_CACHE, which features-wd2-factory makes; each skips, and
+    // says so, without its own)
     Row::new(
         "features-wd2-modem",
-        "a PC dials up through a WD2 phone's infrared (wd2_modem)",
+        "a PC dials up through a WD2 phone's infrared and through one's USB cable (wd2_modem)",
         In::Long,
         Run::Feature(
             &[
