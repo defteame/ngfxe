@@ -218,7 +218,8 @@ pub struct WidthRules<'a> {
 /// exclusive or, a select or a copy the wider, a right shift by a constant `k` its operand's less `k & 63`, a zero
 /// extension its width, a count of leading zeros or of ones 7, a bit reversal 16; anything else 64. Each variable
 /// starts at 0 (a pinned one at its field's width, fixed); every bound is monotone and at most 64, so the iteration
-/// stops where none grows.
+/// stops where none grows. A definition is looked at again only when an operand's bits grew: a sum that goes round a
+/// loop grows one bit at a time.
 #[must_use]
 pub fn value_bits(
     prologue: &[Inst],
@@ -228,49 +229,96 @@ pub fn value_bits(
     field_bits: &dyn Fn(Field) -> u8,
     rules: &WidthRules<'_>,
 ) -> Vec<u8> {
-    let mut w = alloc::vec![0u8; nvars as usize];
+    let n = nvars as usize;
+    let mut w = alloc::vec![0u8; n];
     for (v, h) in rules.pinned.iter().enumerate() {
         if let (Some(f), Some(b)) = (h, w.get_mut(v)) {
             *b = field_bits(*f);
         }
     }
-    loop {
-        let mut grew = false;
-        for x in prologue.iter().chain(body).chain(epilogue) {
-            x.walk(&mut |y| {
-                // a coprocessor's operation: its two results any value, its code 0 or 1 (three definitions, where
-                // `result_bits` gives two)
-                #[cfg(feature = "copr")]
-                if let Inst::Copr { dst, dst2, ok, .. } = *y {
-                    for (d, b) in [(dst, 64), (dst2, 64), (ok, 2)] {
-                        if rules.pinned.get(d as usize).is_some_and(Option::is_some) {
-                            continue;
-                        }
-                        if let Some(c) = w.get_mut(d as usize)
-                            && b > *c
-                        {
-                            *c = b;
-                            grew = true;
-                        }
-                    }
-                    return;
+    // whether variable `d` grows to `b` bits
+    let grow = |w: &mut [u8], d: Var, b: u8| {
+        !rules.pinned.get(d as usize).is_some_and(Option::is_some)
+            && w.get_mut(d as usize).is_some_and(|c| {
+                let grew = b > *c;
+                *c = b.max(*c);
+                grew
+            })
+    };
+    // the code once: a definition bounded by its form alone is done with it, one bounded by its operands is looked at
+    // again as they grow
+    let mut open: Vec<(Var, &Inst)> = Vec::new();
+    for x in prologue.iter().chain(body).chain(epilogue) {
+        x.walk(&mut |y| {
+            // a coprocessor's operation: its two results any value, its code 0 or 1 (three definitions, where
+            // `result_bits` gives two)
+            #[cfg(feature = "copr")]
+            if let Inst::Copr { dst, dst2, ok, .. } = *y {
+                for (d, b) in [(dst, 64), (dst2, 64), (ok, 2)] {
+                    grow(&mut w, d, b);
                 }
-                for (d, b) in result_bits(y, &w, field_bits, rules).into_iter().flatten() {
-                    if rules.pinned.get(d as usize).is_some_and(Option::is_some) {
-                        continue;
-                    }
-                    if let Some(c) = w.get_mut(d as usize)
-                        && b > *c
-                    {
-                        *c = b;
-                        grew = true;
+                return;
+            }
+            let defs = result_bits(y, &w, field_bits, rules);
+            for (d, b) in defs.into_iter().flatten() {
+                grow(&mut w, d, b);
+            }
+            if let ([Some((d, _)), None], true) = (defs, follows(y).iter().any(Option::is_some)) {
+                open.push((d, y));
+            }
+        });
+    }
+    // the open definitions that read each variable, side by side: `v`'s are `readers[from[v]..from[v + 1]]`
+    let mut from = alloc::vec![0u32; n + 1];
+    let each_read = |f: &mut dyn FnMut(usize, u32)| {
+        for (k, (_, y)) in open.iter().enumerate() {
+            for v in follows(y).into_iter().flatten().filter(|v| *v < nvars) {
+                f(v as usize, k as u32);
+            }
+        }
+    };
+    each_read(&mut |v, _| from[v + 1] += 1);
+    for v in 0..n {
+        from[v + 1] += from[v];
+    }
+    let (mut at, mut readers) = (from.clone(), alloc::vec![0u32; from[n] as usize]);
+    each_read(&mut |v, k| {
+        readers[at[v] as usize] = k;
+        at[v] += 1;
+    });
+    // each open definition once more, then those whose operands grew since
+    let mut due: Vec<u32> = (0..open.len() as u32).collect();
+    let mut waits = alloc::vec![true; open.len()];
+    while !due.is_empty() {
+        for k in core::mem::take(&mut due) {
+            waits[k as usize] = false;
+            let (d, y) = open[k as usize];
+            let Some((_, b)) = result_bits(y, &w, field_bits, rules)[0] else {
+                continue;
+            };
+            if grow(&mut w, d, b) {
+                let d = d as usize;
+                for &r in &readers[from[d] as usize..from[d + 1] as usize] {
+                    if !core::mem::replace(&mut waits[r as usize], true) {
+                        due.push(r);
                     }
                 }
-            });
+            }
         }
-        if !grew {
-            return w;
-        }
+    }
+    w
+}
+
+/// The variables whose bits bound the one instruction `x` defines ([`result_bits`]); none where its form alone does.
+fn follows(x: &Inst) -> [Option<Var>; 2] {
+    let var = |v: Val| match v {
+        Val::V(x) => Some(x),
+        Val::C(_) => None,
+    };
+    match *x {
+        Inst::Set(_, a) | Inst::Un(_, Un::Zext(_), a) | Inst::Bin(_, Bin::Shl | Bin::ShrU, a, _) => [var(a), None],
+        Inst::Select(_, _, a, b) | Inst::Bin(_, Bin::And | Bin::Or | Bin::Xor | Bin::Add, a, b) => [var(a), var(b)],
+        _ => [None, None],
     }
 }
 
@@ -382,15 +430,16 @@ fn simplify(x: &mut Inst, widths: &[u8]) -> bool {
 fn merge_adds(xs: &mut [Inst], info: &[Info]) -> bool {
     let mut changed = false;
     for i in 0..xs.len() {
-        if i > 0
-            && let (Inst::Bin(x, Bin::Add, a, Val::C(c1)), Inst::Bin(_, Bin::Add, Val::V(x2), Val::C(_))) =
-                (xs[i - 1].clone(), xs[i].clone())
-            && x == x2
-            && info.get(x as usize).is_some_and(|n| n.uses == 1)
-            && let Inst::Bin(_, Bin::Add, v, Val::C(c2)) = &mut xs[i]
+        if let [
+            ..,
+            Inst::Bin(x, Bin::Add, a, Val::C(c1)),
+            Inst::Bin(_, Bin::Add, v, Val::C(c2)),
+        ] = &mut xs[..=i]
+            && *v == Val::V(*x)
+            && info.get(*x as usize).is_some_and(|n| n.uses == 1)
         {
-            *v = a;
-            *c2 = c2.wrapping_add(c1);
+            *v = *a;
+            *c2 = c2.wrapping_add(*c1);
             changed = true;
         }
         match &mut xs[i] {
@@ -454,7 +503,7 @@ fn scan(prologue: &[Inst], body: &[Inst], epilogue: &[Inst], nvars: usize) -> Ve
 
 /// Calls `f(v, false)` for every variable `x` reads and `f(v, true)` for every one it defines, its arms' and body's
 /// included (each instruction's reads before its definitions).
-fn each(x: &Inst, f: &mut dyn FnMut(Var, bool)) {
+fn each(x: &Inst, f: &mut impl FnMut(Var, bool)) {
     x.walk(&mut |y| {
         y.for_each_use(|v| f(v, false));
         y.for_each_def(|v| f(v, true));
@@ -529,7 +578,7 @@ fn drop_dead(xs: &mut Vec<Inst>, dead: &dyn Fn(Var) -> bool) -> bool {
 mod tests {
     use super::{WidthRules, clean, value_bits};
     use crate::field::Field;
-    use crate::ir::{Bin, Inst, Val};
+    use crate::ir::{Bin, Inst, Un, Val};
     use alloc::vec;
 
     /// The widths under the clean-up's rules and the browser executor's: a sum and a left shift bounded only where
@@ -584,6 +633,116 @@ mod tests {
         let b = value_bits(&pro, &body, &epi, 11, &field_bits, &lowering);
         assert_eq!(a, vec![16, 17, 20, 16, 2, 2, 60, 64, 64, 64, 1]);
         assert_eq!(b, vec![16, 64, 64, 62, 2, 64, 60, 16, 64, 64, 1]);
+    }
+
+    /// [`value_bits`] by its definition: every instruction again and again until no variable grows.
+    fn widths_by_passes(
+        code: &[Inst],
+        nvars: u32,
+        field_bits: &dyn Fn(Field) -> u8,
+        rules: &WidthRules<'_>,
+    ) -> vec::Vec<u8> {
+        let mut w = vec![0u8; nvars as usize];
+        for (v, h) in rules.pinned.iter().enumerate() {
+            if let Some(f) = h {
+                w[v] = field_bits(*f);
+            }
+        }
+        loop {
+            let was = w.clone();
+            for x in code {
+                x.walk(&mut |y| {
+                    for (d, b) in super::result_bits(y, &w, field_bits, rules).into_iter().flatten() {
+                        if !rules.pinned.get(d as usize).is_some_and(Option::is_some) {
+                            w[d as usize] = w[d as usize].max(b);
+                        }
+                    }
+                });
+            }
+            if w == was {
+                return w;
+            }
+        }
+    }
+
+    /// The widths of 4,000 made-up codes, their variables defined several times, read before they are defined and
+    /// carried round loops within loops, under both callers' rules: those of the definition's passes.
+    #[test]
+    fn the_widths_are_the_least_that_hold() {
+        let mut s = 0x9E37_79B9_7F4A_7C15u64;
+        let mut pick = |n: u64| {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            s % n
+        };
+        fn code(pick: &mut dyn FnMut(u64) -> u64, deep: u32, n: u32) -> vec::Vec<Inst> {
+            let mut out = vec![];
+            for _ in 0..1 + pick(9) {
+                let d = pick(u64::from(n)) as u32;
+                let val = |pick: &mut dyn FnMut(u64) -> u64| match pick(4) {
+                    0 => Val::C([0, 1, 5, 0xFF, 0xFFFF, -1, 1 << 40][pick(7) as usize]),
+                    _ => Val::V(pick(u64::from(n)) as u32),
+                };
+                let (a, b) = (val(pick), val(pick));
+                let ops = [
+                    Bin::Add,
+                    Bin::Add,
+                    Bin::Sub,
+                    Bin::Mul,
+                    Bin::And,
+                    Bin::Or,
+                    Bin::Xor,
+                    Bin::Shl,
+                    Bin::ShrU,
+                    Bin::ShrS,
+                    Bin::LtU,
+                ];
+                out.push(match pick(12) {
+                    0 => Inst::Set(d, a),
+                    1 => Inst::Load(d, Field::new(pick(3) as u8)),
+                    2 => Inst::Select(d, a, b, val(pick)),
+                    3 => Inst::Un(d, [Un::Zext(8), Un::Sext(8), Un::Eqz, Un::Clz][pick(4) as usize], a),
+                    4 => Inst::PortRead {
+                        dst: d,
+                        ok: pick(u64::from(n)) as u32,
+                        port: a,
+                        at: 0,
+                    },
+                    5 if deep < 3 => Inst::Loop(code(pick, deep + 1, n)),
+                    6 if deep < 3 => Inst::If(a, code(pick, deep + 1, n), code(pick, deep + 1, n)),
+                    _ => Inst::Bin(d, ops[pick(11) as usize], a, b),
+                });
+            }
+            out
+        }
+        let field_bits = |f: Field| [16, 40, 64][f.index()];
+        let mut wide = 0;
+        for k in 0..4_000 {
+            let n = 2 + pick(14) as u32;
+            let parts = [code(&mut pick, 0, n), code(&mut pick, 0, n), code(&mut pick, 0, n)];
+            let mut pinned = vec![None; n as usize];
+            if pick(2) == 0 {
+                pinned[pick(u64::from(n)) as usize] = Some(Field::new(pick(3) as u8));
+            }
+            for (bound_add_shl, port_value, pinned) in [(true, 16, &[][..]), (false, 62, &pinned[..])] {
+                let rules = WidthRules {
+                    port_value,
+                    port_write_ok: 2,
+                    bound_add_shl,
+                    pinned,
+                };
+                let all = parts.concat();
+                let want = widths_by_passes(&all, n, &field_bits, &rules);
+                assert_eq!(
+                    value_bits(&parts[0], &parts[1], &parts[2], n, &field_bits, &rules),
+                    want,
+                    "code {k}: {all:?}"
+                );
+                wide += want.iter().filter(|b| (17..64).contains(*b)).count();
+            }
+        }
+        assert!(wide > 1_000, "{wide} widths between a word's and the widest");
     }
 
     /// A copy of a constant and a copy of a once-defined value replaced, the fold made, the dead copies dropped, the

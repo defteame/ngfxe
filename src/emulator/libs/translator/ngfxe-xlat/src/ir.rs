@@ -511,8 +511,8 @@ impl Inst {
 
     /// The lists of instructions it holds: an `If`'s arms (the one taken when its condition holds first), a loop's
     /// body; none for any other.
-    pub fn arms(&self) -> impl Iterator<Item = &[Inst]> {
-        let (lists, n): ([&[Inst]; 2], usize) = match self {
+    pub fn arms<'a>(&'a self) -> impl Iterator<Item = &'a [Inst]> + use<'a> {
+        let (lists, n): ([&'a [Inst]; 2], usize) = match self {
             Inst::If(_, a, b) => ([a, b], 2),
             Inst::Loop(b) => ([b, &[]], 1),
             _ => ([&[], &[]], 0),
@@ -521,7 +521,7 @@ impl Inst {
     }
 
     /// Calls `f` with it and then, depth first, with every instruction of its arms and body ([`Inst::arms`]' order).
-    pub fn walk(&self, f: &mut impl FnMut(&Inst)) {
+    pub fn walk<'a>(&'a self, f: &mut impl FnMut(&'a Inst)) {
         f(self);
         for arm in self.arms() {
             for y in arm {
