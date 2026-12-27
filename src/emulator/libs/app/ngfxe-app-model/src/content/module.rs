@@ -517,7 +517,8 @@ impl PcModule {
     }
 
     /// Whether a job looks for the phone on the USB cable in vain for [`NOTICES`], and each time it has for as long again.
-    /// From the second time on the phone may be asking its person something first, which what looks for it says.
+    /// From the second time on the phone may be asking its person something first, which what looks for it says. A file that
+    /// waits for the answers has its cable left in from then on: the phone notices it by itself once it has them.
     fn unnoticed(&mut self) -> bool {
         let looks = |pc: &Pc| pc.running().is_some() && pc.connected() != Some(true);
         if !self.engines.pcs[index(Transport::Usb)].as_deref().is_some_and(looks) {
@@ -526,7 +527,7 @@ impl PcModule {
         }
         let now = self.engines.now;
         let (since, before) = *self.looks.get_or_insert((now, false));
-        if now.saturating_sub(since) < NOTICES {
+        if now.saturating_sub(since) < NOTICES || self.flow.waits_for_answers() {
             return false;
         }
         self.looks = Some((now, true));

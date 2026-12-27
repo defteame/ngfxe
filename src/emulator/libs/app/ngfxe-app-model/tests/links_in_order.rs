@@ -104,9 +104,14 @@ impl Bench {
     }
 
     fn pump(&mut self) {
+        self.pump_at(1);
+    }
+
+    /// The same at so many seconds of the phone's time.
+    fn pump_at(&mut self, secs: u64) {
         // a link may get its item from one after it in the queue's order of links
         for _ in 0..2 {
-            self.flow.pump(&mut self.pc, Duration::from_secs(1));
+            self.flow.pump(&mut self.pc, Duration::from_secs(secs));
         }
     }
 
@@ -297,14 +302,22 @@ fn a_phone_that_takes_no_notice_of_the_cable_may_be_asking_something_first() {
     });
     b.flow.unnoticed();
     assert_eq!(b.view().stage, Stage::Unnoticed);
-    b.fails(silent());
-    assert_eq!(b.why(), Some(RefusedWhy::Unnoticed));
+    // it waits, and the phone is looked for again
+    for n in 2..5 {
+        b.fails(silent());
+        let id = b.id();
+        let started = Update::Started {
+            id,
+            what: String::new(),
+        };
+        b.flow.update(USB, &started);
+        assert_eq!((b.by(), b.view().stage), (vec![USB; n], Stage::Unnoticed));
+        assert!(b.flow.waits_for_answers());
+    }
 
-    // answered in time: the file goes, and what stops it then is another matter
-    b.flow.command(QueueCmd::Retry { item: b.item });
-    b.pump();
-    b.flow.unnoticed();
+    // answered: the file goes, and what stops it then is another matter
     b.end(drives());
+    assert!(!b.flow.waits_for_answers());
     let id = b.id();
     b.flow.update(
         USB,
@@ -325,6 +338,30 @@ fn a_phone_that_takes_no_notice_of_the_cable_may_be_asking_something_first() {
     b.flow.command(QueueCmd::Cancel { item: b.item });
     b.flow.unnoticed();
     assert_eq!(b.view().stage, Stage::Cancelling);
+
+    // cancelled while it is looked for again, nothing goes any more
+    let mut b = Bench::new(Pc {
+        off: vec![AIR],
+        ..Pc::default()
+    });
+    b.flow.unnoticed();
+    b.fails(silent());
+    b.flow.command(QueueCmd::Cancel { item: b.item });
+    b.pump();
+    b.end(Err(JobError::Stopped(String::from("stopped by the person"))));
+    assert!(
+        matches!(b.view().stage, Stage::Cancelled { .. }),
+        "{:?}",
+        b.view().stage
+    );
+    b.pump_at(100);
+    assert_eq!((b.by(), b.flow.busy()), (vec![USB; 2], false));
+
+    // a phone that has Bluetooth on gets it by that, and is asked nothing
+    let mut b = Bench::new(Pc::default());
+    b.flow.unnoticed();
+    b.fails(silent());
+    assert_eq!((b.by(), b.view().stage), (vec![USB, AIR], Stage::Connecting));
 
     // over the air nobody looks at the cable
     let mut b = Bench::inbox(&[]);
@@ -648,8 +685,9 @@ fn the_pc_module_takes_the_link_that_is_on() {
     assert_eq!(m.view().items[0].stage, Stage::Connecting);
 }
 
-/// The cable goes in, and out and in again every three seconds of the phone's: once is nothing to speak of, as a cable that
-/// was in while the phone started needs it. From the second time on the item says what the person may have to do first.
+/// The cable goes in, and out and in again after three seconds of the phone's: nothing to speak of, as a cable that was in
+/// while the phone started needs it. The second time the item says what the person may have to do first, and from then on
+/// the cable stays in. A phone that never gets its answers is not looked for for ever.
 #[test]
 fn the_second_time_in_vain_the_row_says_what_to_do_on_the_phone() {
     let mut m = PcModule::new(&PcIdent {
@@ -668,7 +706,7 @@ fn the_second_time_in_vain_the_row_says_what_to_do_on_the_phone() {
         (x.cable_again, m.view().items[0].stage.clone())
     };
     let (mut turns, mut said, mut end) = (Vec::new(), None, None);
-    for t in 1..1_000 {
+    for t in 1..10_000 {
         let (again, stage) = slice(t);
         if again {
             turns.push(t);
@@ -680,11 +718,12 @@ fn the_second_time_in_vain_the_row_says_what_to_do_on_the_phone() {
             break;
         }
     }
-    assert_eq!(turns[..3], [turns[0], turns[0] + 30, turns[0] + 60]);
+    assert_eq!(turns, [turns[0], turns[0] + 30]);
     assert_eq!(said, Some(turns[1]));
     let Some((t, Stage::Refused { why, .. })) = end else {
         panic!("{end:?}")
     };
     assert_eq!(why, RefusedWhy::Unnoticed);
-    assert!((600..620).contains(&t), "{t}");
+    // eleven jobs of a minute each
+    assert!((6_600..6_700).contains(&t), "{t}");
 }

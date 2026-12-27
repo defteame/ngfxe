@@ -33,8 +33,8 @@
 //! waits until the phone has it on.
 //!
 //! A phone that takes no notice of the USB cable though it went in twice ([`Flow::unnoticed`]) may be asking its person
-//! something first: the item says so while the phone is looked for ([`Stage::Unnoticed`]), and once that was in vain
-//! ([`RefusedWhy::Unnoticed`]).
+//! something first: the item says so ([`Stage::Unnoticed`]) and waits, the phone looked for again and again, and goes by
+//! itself once the phone has its answers. Without them it ends after ten minutes ([`RefusedWhy::Unnoticed`]).
 //!
 //! A program put on a drive and opened there by the phone keeps its link until its person is done with the phone's installer
 //! ([`PhoneAsk::Install`]): the phone runs one at a time. That it is installed is seen on the drive, as the phone then
@@ -273,6 +273,10 @@ const ASK: Next = Next::Run(Job::Identify {
 /// How long after one look at a phone whose person installs a program comes the next, and after a step it did not take yet
 /// the same step again.
 const LOOK: Duration = Duration::from_secs(2);
+
+/// How much longer than one job's time a phone that takes no notice of the USB cable is looked for, of its own time: its
+/// person may have to answer its first start's questions \[S\].
+const ANSWERS: Duration = Duration::from_secs(600);
 
 /// What an item over the cable waits for while the phone does not answer yet.
 const STARTING: &str = "the phone is still starting";
@@ -876,6 +880,8 @@ impl Flow {
                         done: cur.sent_before,
                         total,
                     },
+                    // looked for again: what the person may have to do stays said
+                    _ if e.stage == Stage::Unnoticed && !cur.met => return,
                     // the file is there: its opening, and the looks whether its installer is done, say nothing new
                     _ if is_on && cur.sent_before > 0 => return,
                     _ if is_on => Stage::Connecting,
@@ -989,6 +995,12 @@ impl Flow {
 
     /// What can run on `link`; whether there may be more.
     fn pump_link(&mut self, link: Transport, port: &mut dyn PcPort, now: Duration) -> bool {
+        if link == Transport::Usb
+            && let Some(first) = self.looks_on(&*port, now)
+        {
+            self.follow(link, first, port, RefusedBy::Link);
+            return true;
+        }
         if let Some(cur) = self.current[lane(link)].as_mut() {
             // cancelled, its job stopped or ended: what it wrote is taken back (a job doing so already ends as it would)
             if cur.cancel && !cur.cancelled && cur.job.is_none() && !(cur.installing && cur.install.cleaning()) {
@@ -1250,6 +1262,42 @@ impl Flow {
         if let Some(k) = self.items.iter().position(looks) {
             self.stays(k, Stage::Unnoticed);
         }
+    }
+
+    /// Whether an item waits until the phone notices the USB cable ([`Flow::unnoticed`]).
+    #[must_use]
+    pub fn waits_for_answers(&self) -> bool {
+        let waits = |c: &Current| !c.met && self.items.iter().any(|e| e.id == c.item && e.stage == Stage::Unnoticed);
+        self.current[lane(Transport::Usb)].as_deref().is_some_and(waits)
+    }
+
+    /// The first job of an item anew, whose phone took no notice of the USB cable in all of its job's time: the person may
+    /// still have to answer it. Not where another link of the item's is on, which is tried next, nor after [`ANSWERS`].
+    fn looks_on(&mut self, port: &dyn PcPort, now: Duration) -> Option<Next> {
+        if !self.waits_for_answers() {
+            return None;
+        }
+        let on = self.on(port);
+        let cur = self.current[lane(Transport::Usb)].as_mut()?;
+        let e = self.items.iter().find(|e| e.id == cur.item)?;
+        let unmet = |r: &Result<Outcome, JobError>| r.as_ref().is_err_and(|e| cur.install.unmet(e));
+        if cur.cancel || !cur.result.as_ref().is_some_and(unmet) {
+            return None;
+        }
+        let other = |r: &&Route| {
+            let l = lane(transport_of(r.transport));
+            l != lane(Transport::Usb) && on[l] && !e.tried[l]
+        };
+        if e.routes.iter().any(other) || now.saturating_sub(*cur.asked.get_or_insert(now)) >= ANSWERS {
+            return None;
+        }
+        let jobs = JobOptions {
+            modified: e.modified,
+            ..self.opts.jobs
+        };
+        cur.result = None;
+        cur.install = Install::new(e.plan.clone()?, jobs);
+        Some(cur.install.start())
     }
 
     /// The item `k` goes no further until its person says so: `stage`, said once.

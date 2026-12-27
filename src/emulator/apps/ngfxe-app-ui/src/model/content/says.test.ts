@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ItemView } from "../../core/types";
-import { brief, inTurn, kindOf, says, stageWords } from "./says";
+import { brief, endSays, inTurn, kindOf, says, stageWords } from "./says";
 
 type Stage = ItemView["stage"];
 
@@ -54,11 +54,12 @@ describe("a file on its way to the phone", () => {
     for (const ask of [{ what: "list" } as const, null]) expect(asked(ask)).toMatchObject({ tone: "quiet" });
   });
 
-  it("says what to do first on a phone that takes no notice, and promises nothing of the file", () => {
+  it("says what to do first on a phone that takes no notice, and that the file goes by itself then", () => {
     expect(at({ stage: "unnoticed" })).toEqual({
       tone: "step",
       line: "On the phone",
       step: "If it asks for the time and the date, answer that first.",
+      note: "The file goes by itself after that.",
     });
     expect(no("unnoticed")).toEqual({
       tone: "bad",
@@ -247,6 +248,35 @@ describe("a file on its way to the phone", () => {
     expect(stageWords({ ...APP, stage: { stage: "cancelled", words: "Bomber.sis is still there" } })).toBe(
       "Cancelled: Bomber.sis is still there",
     );
+  });
+
+  it("says in a notice how it ended, and nothing while it is on its way or once it is cancelled", () => {
+    const end = (stage: Stage, i = APP) => endSays({ ...i, stage });
+    expect(end({ stage: "installed", words: "in Gallery" }, PICTURE)).toEqual({
+      good: true,
+      line: "Harbour.jpg is on the phone",
+      more: undefined,
+    });
+    expect(end({ stage: "sent", ask: { what: "install" }, late: false })).toEqual({
+      good: true,
+      line: "Bomber 2 is on the phone",
+      more: "Answer its questions to install it.",
+    });
+    expect(end({ stage: "sent", ask: { what: "install" }, late: true })).toEqual({
+      good: false,
+      line: "Sent, but the phone doesn't list Bomber 2 yet",
+      more: "If the phone still asks something, answer it.",
+    });
+    expect(end({ stage: "refused", by: "link", why: "unnoticed", words: "", left: false }, PICTURE)).toEqual({
+      good: false,
+      line: "Harbour.jpg is not on the phone",
+      more: "The phone didn't answer. If it asks for the time and the date, answer that first, then send it again.",
+    });
+    expect(end({ stage: "refused", by: "phone", why: "stopped", words: "", left: true })?.line).toBe(
+      "Not all of Bomber 2 is on the phone",
+    );
+    for (const on of [{ stage: "unnoticed" }, { stage: "connecting" }, { stage: "cancelled", words: "" }] as const)
+      expect(end(on)).toBeNull();
   });
 
   it("knows whose turn it is among several", () => {

@@ -132,7 +132,9 @@ export function says(i: ItemView): Says {
     case "connecting":
       return { tone: "quiet", line: "Looking for the phone…" };
     case "unnoticed":
-      return step("If it asks for the time and the date, answer that first.");
+      return step("If it asks for the time and the date, answer that first.", {
+        note: "The file goes by itself after that.",
+      });
     case "waiting_link":
       return s.step
         ? step(wayWords(s.words), { note: "The file goes by itself once it is on." })
@@ -186,6 +188,31 @@ export function says(i: ItemView): Says {
       return { tone: "quiet", line: "Cancelling…" };
     case "cancelled":
       return s.words === "" ? { tone: "quiet", line: "Cancelled" } : { tone: "warn", line: `Cancelled: ${s.words}` };
+  }
+}
+
+/** Whether the item waits for its person, for as long as it takes: for a step on the phone, or for its first questions. */
+export const waitsForPerson = ({ stage: s }: ItemView) =>
+  s.stage === "unnoticed" || (s.stage === "waiting_link" && s.step);
+
+/** How an item ended, for a notice while the queue is closed: on the phone (`good`), or why not. Null while it is on its
+ *  way, and for one its person cancelled. */
+export function endSays(i: ItemView): { good: boolean; line: string; more: string | undefined } | null {
+  const { tone, line, step: rest, note } = says(i);
+  switch (i.stage.stage) {
+    case "installed":
+    case "sent":
+      return tone === "warn"
+        ? { good: false, line, more: note }
+        : { good: true, line: `${i.title} is on the phone`, more: rest ?? note };
+    case "refused":
+      return {
+        good: false,
+        line: i.stage.left ? `Not all of ${i.title} is on the phone` : `${i.title} is not on the phone`,
+        more: note === undefined ? `${line}.` : `${line}. ${note}`,
+      };
+    default:
+      return null;
   }
 }
 

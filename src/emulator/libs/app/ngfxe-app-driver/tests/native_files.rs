@@ -1080,6 +1080,131 @@ fn a_running_phone_takes_files_and_programs_over_its_usb_cable() {
     app.stop();
 }
 
+/// Files sent to a new 7610 while its first start's questions stand: it takes notice of no cable before it has its answers.
+/// The queue says so as the cable goes out and in again for the second time, and from then on it stays in. The file waits for
+/// longer than one job looks for the phone, and goes by itself after the answers. One that is
+/// cancelled while it waits never goes. A file sent as the phone starts, its questions answered long ago, goes too.
+#[cfg(feature = "wd2")]
+#[test]
+#[ignore = "a firmware trial: the long tier's features-wd2-app-card step (cargo xtask validate --tier long)"]
+fn a_file_sent_at_the_first_start_s_questions_waits_for_the_answers() {
+    use std::cell::{Cell, RefCell};
+
+    let Some(die) = support::die_of("rh51-v4.0421.4", "a_file_sent_at_the_first_start") else {
+        return;
+    };
+    let app = App::start("native-files-first", &die);
+    for name in ["Boat.gif", "Lake.gif", "Hill.gif", "Tree.gif", "Kite.gif"] {
+        std::fs::write(app.out.join(name), ngfxe_content::fixture::gif()).unwrap();
+    }
+    let (phone, options) = app.made(&die.display().to_string(), "First", "lle");
+    app.send(json!({ "type": "open", "key": phone, "options": options, "from": "kept", "dsp": "lle" }));
+    let face = app.next("opened", |e| e["type"] == "opened").0["face"].clone();
+    app.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
+
+    // the phone's own time by its status; the queue, and how often the cable went out and in again, on the way there
+    let (queue, turns) = (RefCell::new(Value::Null), Cell::new(0));
+    let status = |ms: u64| {
+        let (st, _) = app.next("the phone's time", |e| {
+            match e["type"].as_str() {
+                Some("content") => _ = queue.replace(e.clone()),
+                Some("log") => {
+                    let lines = e["lines"].as_array().into_iter().flatten().filter_map(Value::as_str);
+                    let again = lines
+                        .filter(|l| l.contains("the USB cable goes out and in again"))
+                        .count();
+                    turns.set(turns.get() + again);
+                }
+                _ => {}
+            }
+            e["type"] == "status" && e["guest_ms"].as_u64().is_some_and(|t| t >= ms)
+        });
+        st["guest_ms"].as_u64().expect("its time")
+    };
+    let wait = |ms: u64| status(status(0) + ms);
+    let lsk = || {
+        let names = face["names"].as_array().expect("its keys");
+        let k = names.iter().position(|n| n == "lsk").expect("a left soft key");
+        app.send(json!({ "type": "phone", "cmd": "hold", "key": k, "ms": 100 }));
+    };
+    let give = |name: &str| app.send(json!({ "type": "drop", "paths": [app.out.join(name)] }));
+    let stage = |k: usize| {
+        let s = queue.borrow()["items"][k]["stage"]["stage"].clone();
+        s.as_str().unwrap_or_default().to_owned()
+    };
+    // how long the queue's `k`-th item took to its stage `to`
+    let until = |k: usize, to: &str, secs: u64| {
+        let from = status(0);
+        loop {
+            let t = wait(250);
+            if stage(k) == to {
+                return t - from;
+            }
+            assert!(t < from + secs * 1000, "{to}: {}", queue.borrow());
+        }
+    };
+
+    // the first question stands; the person cancels after longer than a job looks for the phone
+    status(30_000);
+    give("Boat.gif");
+    until(0, "unnoticed", 15);
+    wait(80_000);
+    assert_eq!(stage(0), "unnoticed", "{}", queue.borrow());
+    let item = queue.borrow()["items"][0]["id"].clone();
+    app.send(json!({ "type": "content", "cmd": { "op": "cancel", "item": item } }));
+    until(0, "cancelled", 10);
+    wait(3_000);
+
+    let before = turns.get();
+    give("Lake.gif");
+    let said = until(1, "unnoticed", 15);
+    for _ in 0..10 {
+        wait(10_000);
+        assert_eq!(stage(1), "unnoticed", "{}", queue.borrow());
+    }
+    assert_eq!(turns.get() - before, 2, "how often the cable went out and in again");
+    // after a minute the phone's screen saver stands over the question, and a key alone ends it: both answers, and a key more
+    let mut keys = 0;
+    while stage(1) == "unnoticed" {
+        assert!(keys < 5, "still waiting after {keys} keys: {}", queue.borrow());
+        lsk();
+        keys += 1;
+        wait(5_000);
+    }
+    let took = until(1, "installed", 30);
+    assert_eq!(turns.get() - before, 2, "the phone noticed the cable by itself");
+    eprintln!(
+        "native_files: said after {said} ms, waited 100 s, {keys} keys, saved {took} ms after the last one's 5 s"
+    );
+
+    // nothing came of the first: there is no file of its name yet
+    wait(20_000);
+    assert_eq!(stage(0), "cancelled");
+    give("Boat.gif");
+    until(2, "installed", 60);
+
+    // once it has stored its clock it asks no more: a file sent as it starts goes without anybody doing anything
+    wait(95_000);
+    for (after, name) in [(0, "Hill.gif"), (2_000, "Tree.gif"), (4_000, "Kite.gif")] {
+        app.send(json!({ "type": "phone", "cmd": "close" }));
+        app.next("closed", |e| e["type"] == "state" && e["state"] == "closed");
+        queue.replace(Value::Null);
+        app.send(json!({ "type": "open", "key": phone, "options": options, "from": "kept", "dsp": "lle" }));
+        app.next("opened", |e| e["type"] == "opened");
+        app.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
+        let before = turns.get();
+        let from = status(after);
+        give(name);
+        let took = until(0, "installed", 120);
+        let n = turns.get() - before;
+        assert!(n <= 2, "the cable went out and in again {n} times");
+        eprintln!(
+            "native_files: sent {from} ms after the start, saved {took} ms later, the cable out and in {n} times"
+        );
+    }
+    app.stop();
+}
+
 /// Folders on a running 7610's drives, over its USB cable: one made in the phone's memory and one on its card, a picture
 /// dropped into each while the page shows it, and each deleted again with what is in it, the phone never started anew. The
 /// cable is in from the phone's start, which the phone does not notice by itself. The system's folders take none, and the

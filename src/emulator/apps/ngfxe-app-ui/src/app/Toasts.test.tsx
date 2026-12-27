@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { clearRecentNotices, useRecentNotices } from "@ngfxe/ui-kit/components/sonner";
 
+import type { ItemView } from "../core/types";
 import type { SentMail, SentMms } from "../store/state";
 import { NOTICE_MS, noticeMs } from "../store/store";
 import { type Harness, renderIn, running, runningStore, started } from "../test/harness";
@@ -331,6 +332,78 @@ describe("the toasts", () => {
       });
     });
     expect(await screen.findByText("E-mail 4 sent")).toBeTruthy();
+  });
+
+  it("say how a file that waited for its person ended, unless the queue shows it, and lead there", async () => {
+    const h = await phone();
+    const item = (id: number, stage: ItemView["stage"]): ItemView => ({
+      id,
+      files: [`${String(id)}.jpg`],
+      title: `${String(id)}.jpg`,
+      kind: "a picture",
+      bytes: 9,
+      routes: [],
+      route: null,
+      stage,
+      warnings: [],
+    });
+    const say = (open: boolean, ...items: ItemView[]) => {
+      act(() => {
+        h.store.setState({ content: { ...h.store.getState().content, open, view: { phone: "", items } } });
+      });
+    };
+    const first: ItemView["stage"] = { stage: "unnoticed" };
+    const bluetooth: ItemView["stage"] = { stage: "waiting_link", words: "Turn on Bluetooth", step: true };
+    const sending: ItemView["stage"] = { stage: "sending", done: 0, total: 9 };
+    const saved: ItemView["stage"] = { stage: "installed", words: "in Gallery" };
+    const gone: ItemView["stage"] = { stage: "refused", by: "link", why: "unnoticed", words: "", left: false };
+    const quiet = async () => {
+      await act(async () => {
+        await new Promise((ok) => setTimeout(ok, 50));
+      });
+      // (toasts of the tests before may stand beside it)
+      const up = [...document.querySelectorAll("[data-sonner-toast]:not([data-removed=true])")];
+      expect(up.filter((t) => /\d\.jpg is /.test(t.textContent))).toEqual([]);
+    };
+    // what waited for nobody goes unsaid, and so does what the open queue shows
+    say(false, item(1, { stage: "connecting" }));
+    say(false, item(1, saved));
+    say(true, item(2, first));
+    say(true, item(2, saved));
+    say(false, item(2, saved));
+    await quiet();
+    // the one that waited, and the one behind it; nothing opens by itself
+    say(false, item(3, bluetooth), item(4, { stage: "checked" }));
+    say(false, item(3, sending), item(4, { stage: "checked" }));
+    await quiet();
+    say(false, item(3, saved), item(4, sending));
+    const went = (await screen.findByText("3.jpg is on the phone")).closest("[data-sonner-toast]");
+    // nothing to do in the queue then: its × the one button on it
+    expect([...(went?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label"))).toEqual(["Close"]);
+    say(false, item(3, saved), item(4, saved));
+    expect(await screen.findByText("4.jpg is on the phone")).toBeTruthy();
+    expect(h.store.getState().content.open).toBe(false);
+    // no answer: why, and the queue one press away
+    say(false, item(5, first));
+    say(false, item(5, gone));
+    expect(await screen.findByText("5.jpg is not on the phone")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "The phone didn't answer. If it asks for the time and the date, answer that first, then send it again.",
+      ),
+    ).toBeTruthy();
+    const warned = screen.getByText("5.jpg is not on the phone").closest("[data-sonner-toast]");
+    act(() => {
+      [...(warned?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Show")?.click();
+    });
+    expect(h.store.getState().content.open).toBe(true);
+    await waitFor(() => {
+      expect(screen.queryByText("5.jpg is not on the phone")).toBeNull();
+    });
+    // one its person cancelled
+    say(false, item(6, first));
+    say(false, item(6, { stage: "cancelled", words: "" }));
+    await quiet();
   });
 
   it("keep an answer as long as its words take to read, a short one six seconds", () => {

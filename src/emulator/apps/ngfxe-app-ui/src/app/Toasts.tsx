@@ -14,6 +14,8 @@
 // - *No sound output on this computer* (the desktop app) likewise, where no bar says it: gone when an output is back;
 // - the browser's storage answering nothing while a phone runs, which isn't being saved then: gone when an answer comes
 //   (`../model/status/storageWords.ts`);
+// - a file that waited for its person (`../model/content/says.ts`) and went, or did not (then with *Show* opening the
+//   install queue), while the queue is closed: gone once it is open or the phone stops;
 // - a phone's files saved where the host's own dialog said, and any file that could not be;
 // - the phone failing and running on (where it stops, the failure dialog says it): what can be done about it, with *Open
 //   Snapshots* leading to the capture from before the failure (`../model/status/failureWords.ts`); gone once the phone
@@ -37,7 +39,9 @@ import { formatSize } from "@ngfxe/ui-kit/format";
 import type { FailureCapture } from "../core/types";
 import type { AppState } from "../store/state";
 import { useApp, useAppStore } from "../store/context";
+import { ended } from "../store/content";
 import { noticeMs } from "../store/store";
+import { endSays, waitsForPerson } from "../model/content/says";
 import { importWords } from "../model/library/importWords";
 import { failureHint, PHONE_FAILED } from "../model/status/failureWords";
 import { type ToastMemory, relayToastFor } from "../model/status/relayWords";
@@ -69,6 +73,10 @@ export const GATEWAY_TOAST = "gateway";
 /** An import's report's toast: the next import's in its place (a NAND added to the image just imported says so where
  *  the image's own words were), never a stack of them. */
 export const IMPORT_TOAST = "import";
+
+/** The toasts of a file that waited for its person: on the phone, and not. The newest file's in the last one's place. */
+const WENT_TOAST = "content-went";
+const LEFT_TOAST = "content-left";
 
 /** A core notice's toast by its subject: its trouble's, taken away by the notice that ends it. */
 const subjectToast = (subject: string) => `notice-${subject}`;
@@ -111,6 +119,8 @@ export function Toasts() {
     let said: { id: number; at: number } | null = null;
     const errors = new Set<ReturnType<typeof setTimeout>>();
     let failing: ReturnType<typeof setTimeout> | undefined;
+    // the queue's items that wait for the person, and those behind them
+    const awaited = new Set<number>();
     /** The held sound's toast let go: at the next tap after it was shown. */
     const gone = () => {
       toast.dismiss(HELD_TOAST);
@@ -167,6 +177,35 @@ export function Toasts() {
             said = null;
             saved = null;
           } else saved = at;
+        }
+      }
+      if (s.content !== before.content) {
+        const { open, view } = s.content;
+        const items = view?.items ?? [];
+        if (items.some(waitsForPerson)) for (const i of items) if (!ended(i)) awaited.add(i.id);
+        // the queue's rows say it, or the phone they were for has stopped
+        if ((open && !before.content.open) || (view === null && before.content.view !== null)) {
+          toast.dismiss(WENT_TOAST);
+          toast.dismiss(LEFT_TOAST);
+        }
+        if (view === null) awaited.clear();
+        for (const i of items) {
+          if (!ended(i) || !awaited.delete(i.id) || open) continue;
+          const end = endSays(i);
+          if (end === null) continue;
+          if (end.good) toast.success(end.line, { id: WENT_TOAST, description: end.more });
+          else {
+            toast.warning(end.line, {
+              id: LEFT_TOAST,
+              description: end.more,
+              action: {
+                label: "Show",
+                onClick: () => {
+                  if (store.getState().phone) store.getState().showContent(true);
+                },
+              },
+            });
+          }
         }
       }
       const m = s.mmsSent.at(-1);
