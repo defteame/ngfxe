@@ -1117,7 +1117,6 @@ end
 
 [scenario.alarm]
 title       = "an alarm set on the phone powers the switched-off phone on and rings"
-pending     = {rm30-v0352 = "the RTC alarm switches 03.52 on and it starts, but its screen stays black and it switches itself off again about 63 s later; 05.22 shows its alarm in the same script"}
 args = ["--net", "time=off"]
 # Organiser > Alarm clock > Alarm time: "Set clock first", the clock to 09:00 (06.34 asks for the time zone too), the
 # alarm to 09:01. Switched off, the phone is powered on by the RTC alarm about fifty seconds later: "Alarm! 09:01"

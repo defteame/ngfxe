@@ -17,7 +17,86 @@
   "rm30-v0352": "7fb0534eb793c09b0b3e39eafd5d3b7523401c3b952d87e1db924eda6d72e6f1"
  },
  "_behaviour": {
-  "rm30-v0352": 35
+  "rm30-v0352": 38
+ },
+ "alarm": {
+  "*": {
+   "alarm": [
+    "5EB1FDAABB0E19F9"
+   ],
+   "alarm-back-1": [
+    "7CB0651CBA21EF71"
+   ],
+   "alarm-back-2": [
+    "07D546FD1E465067"
+   ],
+   "alarm-clock": [
+    "3275E7AC95EF81A1"
+   ],
+   "alarm-list": [
+    "AA1C4DE6643574AB"
+   ],
+   "alarm-on": [
+    "7CB0651CBA21EF71"
+   ],
+   "alarm-time": [
+    "50EB0BFE4376664E"
+   ],
+   "alarm-typed": [
+    "2D0B8FCA687C5B64"
+   ],
+   "clk-clock": [
+    "F192079B6666DB88"
+   ],
+   "clk-date": [
+    "98E8E58D7C2323F1"
+   ],
+   "clk-date-menu": [
+    "78E435999109E39D"
+   ],
+   "clk-date-typed": [
+    "B055402D54521727"
+   ],
+   "clk-idle": [
+    "6E1A5570D3FEB19A"
+   ],
+   "clk-settings": [
+    "75E93A9B3B0D4828"
+   ],
+   "clk-time": [
+    "6A795CD3BAB8C355"
+   ],
+   "clk-time-typed": [
+    "38BF1C4C761ACEFF"
+   ],
+   "clk-timedate": [
+    "A8E14FF53400B14A"
+   ],
+   "clk-zone": [
+    "673A95DCEDF864E6"
+   ],
+   "dark": [
+    "6E88BA72E7BB5C95"
+   ],
+   "idle": [
+    "6E1A5570D3FEB19A"
+   ],
+   "idle-alarm-set": [
+    "60EAFDFEE2DC5A98"
+   ],
+   "menu": [
+    "FC4DDD1CF3D1A56E"
+   ],
+   "organiser": [
+    "07D546FD1E465067"
+   ],
+   "organiser-item": [
+    "FA0CD653D5426C96"
+   ],
+   "switch-on": [
+    "1B42934EDE6851F9"
+   ]
+  }
  },
  "boot-idle": {
   "*": {

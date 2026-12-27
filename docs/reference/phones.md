@@ -378,8 +378,8 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 ## Nokia 6020 (RM-30)
 
 - Build tested: 05.22. The installer of 03.52, its first firmware, builds too, marked *not fully tested*: most of its
-  scenarios pass, but it files the operator's settings as an unknown file, its alarm leaves its screen black, and its
-  theme's screen saver comes on after some seconds at rest.
+  scenarios pass, but it files the operator's settings as an unknown file, and its theme's screen saver comes on after
+  some seconds at rest.
 - The DSP: its own code in full (LLE), the only mode. The stand-in does not run this phone's DSP program.
 - Java: MIDP 2.0 and CLDC 1.1, as the firmware's User-Agent names them.
 - The two apps: the push-to-talk key is on the phone's side; click it there.

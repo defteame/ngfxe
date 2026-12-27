@@ -245,6 +245,8 @@ end
 
 [scenario.alarm]
 # "Switch the phone on?" is answered No, as on the 3220, so the phone switches off again.
+# The picture is never still once the alarm shows, its bells and words move; 03.52 shows it 15M steps after the white
+# screen of the start, 05.22 35M after it. So the soft keys alone are waited for, still for longer than that screen.
 script-rm30 = """
 screen idle region={softkeys} settle=100M timeout=1500M
 use set-clock
@@ -272,8 +274,7 @@ screen idle-alarm-set region=0,0,128,12 new
 key power hold=40M
 off timeout=1000M
 screen dark new
-screen _powering region={softkeys} timeout=3000M new
-screen alarm region={softkeys} still={softkeys} timeout=1500M new
+screen alarm region={softkeys} still={softkeys} settle=100M timeout=4500M new
 mark alarm-view
 key lsk
 screen switch-on new
