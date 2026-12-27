@@ -417,7 +417,7 @@ fn open_session(options: SessionOptions, inputs: SessionInputs) -> Result<Box<Se
 pub struct NotOpened {
     /// The lines the session printed, then its refusal's.
     pub lines: Vec<String>,
-    /// The snapshot it was to go on from is another version of ngfxe's, and that is why: which.
+    /// The snapshot it was to go on from is another version of ngfxe's or the other DSP's, and that is why: which.
     pub taken_by: Option<ngfxe_emu_session::TakenBy>,
 }
 

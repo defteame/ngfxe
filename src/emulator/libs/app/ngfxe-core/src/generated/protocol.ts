@@ -4432,8 +4432,9 @@ options_not_kept?: string | null,
  */
 not_deleted?: NotDeleted | null,
 /**
- * The snapshot that did not load into the running phone is another version of ngfxe's: the phone runs on as it was,
- * and a phone of its own can be made from the memory in it (`copy_phone` with it). None on every other notice.
+ * The snapshot that did not load into the running phone is another version of ngfxe's or the phone's other DSP's:
+ * the phone runs on as it was, and a phone of its own can be made from the memory in it (`copy_phone` with it). None
+ * on every other notice.
  */
 old_snapshot?: OldSnapshot | null, };
 
@@ -4478,7 +4479,8 @@ code: string,
 group?: string | null, };
 
 /**
- * A snapshot another version of ngfxe took ([`PhoneState::OldSnapshot`], [`Notice::old_snapshot`]).
+ * A snapshot another version of ngfxe or the phone's other DSP took ([`PhoneState::OldSnapshot`],
+ * [`Notice::old_snapshot`], [`Notice::other_dsp`]).
  */
 export type OldSnapshot = {
 /**
@@ -4490,9 +4492,14 @@ key: string,
  */
 file: string,
 /**
- * A later version took it (`false`: an earlier one).
+ * A later version took it (`false`: an earlier one, or this one with the other DSP: `lle`).
  */
 later: boolean,
+/**
+ * This version could go on from it, but it was taken with the other DSP than the phone has now: with LLE (`true`)
+ * or HLE. None where another version took it.
+ */
+lle?: boolean | null,
 /**
  * A phone made from it has no memory card, though this one has or had one: the card is not in the snapshot.
  */

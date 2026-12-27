@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // A failed session: what happened and the recovery on offer: start again from the kept state (the primary action), or
-// from the last snapshot or the capture from before the failure (a row each, right under what happened, so a short window shows them
-// with the foot's buttons); the end of the emulator's log under them; or back to Home, stopped as Stop stops a failed
-// phone. A refused start (the options, an image that cannot run) says why the same way; one from another version's
-// snapshot offers a new phone made from the memory in it. On a phone's window the log is a few lines tall and the body
-// scrolls.
+// from the last snapshot or the capture from before the failure (a row each, right under what happened, so a short
+// window shows them with the foot's buttons); the end of the emulator's log under them; or back to Home, stopped as Stop
+// stops a failed phone. A refused start (the options, an image that cannot run) says why the same way; one from another
+// version's snapshot, or from one of the phone's other DSP, offers a new phone made from the memory in it. On a phone's
+// window the log is a few lines tall and the body scrolls.
 
 import { HistoryIcon, RewindIcon } from "lucide-react";
 import { useRef, useState } from "react";
@@ -18,6 +18,7 @@ import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
 import type { SnapshotInfo } from "../../../core/types";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
+import { dspBack } from "../../../store/phones";
 import { failureText, notStarted, oldSnapshot } from "../../../model/status/status";
 import { snapshotName } from "../../../model/library/words";
 import { beforeWords } from "../../../model/status/failureWords";
@@ -40,7 +41,8 @@ export function Failure() {
   const text = useRef<HTMLDivElement>(null);
   // a phone being made from the snapshot
   const [making, setMaking] = useState(false);
-  const f = phone ? failureText(phone.state) : undefined;
+  const back = useApp((s) => s.phone !== null && dspBack(s, oldSnapshot(s.phone.state)));
+  const f = phone ? failureText(phone.state, back) : undefined;
   if (!phone || !f) return null;
   const act = store.getState;
   const refused = notStarted(phone.state);

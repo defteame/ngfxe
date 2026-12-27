@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The memory a snapshot holds, as the files a phone's `media/` folder keeps, both hosts' rule: what is left of a
-//! snapshot another version of ngfxe took, which the machine cannot go on from. A phone of its own is made from it
-//! (`copy_phone` with a snapshot), and the start that was refused says so ([`refused`]), as the load into a running phone
-//! does ([`not_loaded`]); the phone whose snapshot it is stays as it is.
+//! snapshot the machine cannot go on from, taken by another version of ngfxe or with the phone's other DSP. A phone of
+//! its own is made from it (`copy_phone` with a snapshot), and the start that was refused says so ([`refused`]), as the
+//! load into a running phone does ([`not_loaded`]); the phone whose snapshot it is stays as it is.
 
 use ngfxe_app_model::command::{Notice, OldSnapshot, PhoneState};
 use ngfxe_app_model::folder::{CARD_FILE, NOR_FILE};
@@ -32,8 +32,8 @@ pub(crate) fn memory(snap: &[u8], laid: &[u8], card: Option<&[u8]>, has_card: bo
     Ok(Memory { files, without_card })
 }
 
-/// The state of a phone that did not open: from the snapshot `file` of the phone `key`, where another version of ngfxe
-/// took it and its memory can be read (`memory`), else refused in the session's words.
+/// The state of a phone that did not open: from the snapshot `file` of the phone `key`, where another version of ngfxe or
+/// the other DSP took it and its memory can be read (`memory`), else refused in the session's words.
 pub(crate) fn refused(e: NotOpened, key: &str, file: &str, memory: Option<Memory>) -> PhoneState {
     match (e.taken_by, memory) {
         (Some(by), Some(m)) => PhoneState::OldSnapshot(old(by, e.lines, key, file, &m)),
@@ -42,21 +42,31 @@ pub(crate) fn refused(e: NotOpened, key: &str, file: &str, memory: Option<Memory
 }
 
 /// What the running phone `key` says of the snapshot `file` that did not load (`e`: `Phone::load`'s): which version of
-/// ngfxe took it, and a phone from its memory on offer where that can be read (`memory`).
+/// ngfxe or which DSP took it, and a phone from its memory on offer where that can be read (`memory`).
 pub(crate) fn not_loaded(e: NotOpened, key: &str, file: &str, memory: Option<Memory>) -> Notice {
     let Some(by) = e.taken_by else {
         let why = e.lines.last().map_or("the machine refused it", String::as_str);
         return Notice::error(format!("Snapshot not loaded: {why}"));
     };
     let old = memory.map(|m| old(by, e.lines, key, file, &m));
-    Notice::old_snapshot(by == TakenBy::Later, old)
+    match by {
+        TakenBy::Mode(mode) => Notice::other_dsp(mode == LLE, old),
+        TakenBy::Earlier | TakenBy::Later => Notice::old_snapshot(by == TakenBy::Later, old),
+    }
 }
+
+/// The `--dsp` mode of the phone's own DSP code.
+const LLE: &str = "lle";
 
 fn old(by: TakenBy, lines: Vec<String>, key: &str, file: &str, memory: &Memory) -> OldSnapshot {
     OldSnapshot {
         key: key.to_owned(),
         file: file.to_owned(),
         later: by == TakenBy::Later,
+        lle: match by {
+            TakenBy::Mode(mode) => Some(mode == LLE),
+            TakenBy::Earlier | TakenBy::Later => None,
+        },
         without_card: memory.without_card,
         lines,
     }
@@ -81,15 +91,20 @@ mod tests {
         let refusal = PhoneState::Refused(vec!["why".to_owned()]);
         assert_eq!(refused(e(None), "phone:a", "a.snap", memory(false)), refusal);
         assert_eq!(refused(e(Some(TakenBy::Earlier)), "phone:a", "a.snap", None), refusal);
-        for (by, later, without_card) in [(TakenBy::Earlier, false, true), (TakenBy::Later, true, false)] {
+        for (by, later, lle, without_card) in [
+            (TakenBy::Earlier, false, None, true),
+            (TakenBy::Later, true, None, false),
+            (TakenBy::Mode("hle"), false, Some(false), false),
+            (TakenBy::Mode("lle"), false, Some(true), true),
+        ] {
             let state = refused(e(Some(by)), "phone:a", "a.snap", memory(without_card));
             let PhoneState::OldSnapshot(s) = state else {
                 panic!("{state:?}")
             };
             assert_eq!((s.key.as_str(), s.file.as_str()), ("phone:a", "a.snap"));
             assert_eq!(
-                (s.later, s.without_card, s.lines),
-                (later, without_card, vec!["why".to_owned()])
+                (s.later, s.lle, s.without_card, s.lines),
+                (later, lle, without_card, vec!["why".to_owned()])
             );
         }
         assert!(memory_of_nothing().is_err());
@@ -116,6 +131,10 @@ mod tests {
             not_loaded(e(Some(TakenBy::Later)), "phone:a", "a.snap", None),
             Notice::old_snapshot(true, None)
         );
+        let n = not_loaded(e(Some(TakenBy::Mode("hle"))), "phone:a", "a.snap", memory());
+        let old = *n.old_snapshot.clone().unwrap();
+        assert_eq!((old.later, old.lle), (false, Some(false)));
+        assert_eq!(n, Notice::other_dsp(false, Some(old)));
         assert_eq!(
             not_loaded(e(None), "phone:a", "a.snap", memory()),
             Notice::error("Snapshot not loaded: why")

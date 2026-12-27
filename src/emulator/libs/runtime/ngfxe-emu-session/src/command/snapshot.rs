@@ -12,6 +12,7 @@ use ngfxe_emu_proto::payload::{Shot, ShotCause, SnapshotCause, SnapshotTaken};
 use super::unsupported;
 use crate::drivers::line_event;
 use crate::replay::sha256;
+use crate::restore::NotRestored;
 use crate::session::{ScnSection, Session};
 
 impl Session {
@@ -54,31 +55,16 @@ impl Session {
     /// ([`Session::load_taken_by`]).
     pub(super) fn load(&mut self, bytes: &[u8], steps: u64, epoch: u32) {
         self.load_taken_by = None;
-        // a snapshot of another --dsp mode, or with a memory card in or out, is refused before the machine is touched
-        let refusal = crate::open::dsp_mode_refusal(&self.options, &self.assembled, bytes, "the snapshot")
-            .or_else(|| crate::open::card_refusal(&self.assembled, bytes, "the snapshot"));
-        if let Some(why) = refusal {
-            self.drivers
-                .events
-                .push(line_event(steps, Stream::Stderr, format!("refusing snapshot: {why}")));
-            return;
-        }
-        let id = self.assembled.id;
-        let r = {
-            let mut x = ScnSection(self.drivers.scenario.as_deref_mut());
-            // one taken when the die answered the UPP8M v3 pair's other id: tried once more with that id
-            let dsp = &self.options.machine.dsp;
-            crate::die_ids::restore_either(&mut self.assembled, dsp, &id, bytes, "the snapshot", &mut x)
-        };
-        match r {
-            Ok((_, other)) => {
+        let mut x = ScnSection(self.drivers.scenario.as_deref_mut());
+        match crate::restore::restore(&self.options, &mut self.assembled, bytes, "the snapshot", &mut x) {
+            Ok(words) => {
                 self.drivers.events.push(Event::Replay(ReplayRecord {
                     epoch,
                     step: steps,
                     entry: ReplayEntry::Load { sha256: sha256(bytes) },
                 }));
-                if let Some(t) = other {
-                    let line = format!("restored  the snapshot: {}", t.words());
+                for w in words {
+                    let line = format!("restored  the snapshot: {w}");
                     self.drivers.events.push(line_event(steps, Stream::Stdout, line));
                 }
                 self.assembled.machine.retain_inputs(|e| e.from != InputFrom::Session);
@@ -105,19 +91,19 @@ impl Session {
                 self.internet_requests();
                 self.sounds_after_load();
             }
-            Err(LoadError::Broken { refused, undo }) => {
+            Err(NotRestored {
+                error: LoadError::Broken { refused, undo },
+                ..
+            }) => {
                 let why = format!("refusing snapshot: {}; and the undo failed: {}", refused.why, undo.why);
                 self.broken = Some(why.clone());
                 self.drivers.events.push(line_event(steps, Stream::Stderr, why));
             }
-            Err(e) => {
-                if let LoadError::Refused(v) = &e {
-                    let behaviour = self.assembled.behaviour();
-                    self.load_taken_by = crate::identity::taken_by(bytes, &id, behaviour, v);
-                }
+            Err(NotRestored { error, by }) => {
+                self.load_taken_by = by;
                 self.drivers
                     .events
-                    .push(line_event(steps, Stream::Stderr, format!("{e}")));
+                    .push(line_event(steps, Stream::Stderr, format!("{error}")));
             }
         }
     }

@@ -1823,6 +1823,66 @@ fn another_versions_snapshot_gives_a_new_phone_its_memory() {
     p.core.stop();
 }
 
+/// A phone's snapshot taken with HLE, and the phone set to LLE since: the start from it names the DSP that took it and
+/// offers a phone made from its memory, and so does the load into the running phone. Set back to HLE, the phone goes on
+/// from it. No firmware: the phone is the synthetic one.
+#[test]
+fn a_snapshot_of_the_other_dsp_names_it_and_gives_a_new_phone_its_memory() {
+    let scratch = TempDir::new("desktop-core-other-dsp").expect("a scratch directory");
+    let d = scratch.path();
+    let image = d.join("mine.nor");
+    std::fs::write(&image, ngfxe_tests::premade::running_die(1)).unwrap();
+    let mut p = start_with(d, Some(&image), None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let lib = identified(&mut p);
+    let mut options = lib["defaults"].clone();
+    options["keep_state"] = json!(true);
+    p.send(json!({ "type": "make_phone", "image": lib["images"][0]["key"], "name": "Original", "options": options, "dsp": "hle" }));
+    let (key, _) = made(&mut p);
+    power_on(&mut p, &key, &options, json!("kept"), "hle");
+    let snap = saved_snapshot(&mut p, "With HLE");
+    close(&mut p);
+
+    let nor = |key: &str| {
+        let folder = d.join("data").join("phones").join(key.trim_start_matches("phone:"));
+        std::fs::read(folder.join("media").join("upp.nor")).unwrap()
+    };
+    let that_day = nor(&key);
+    p.send(json!({ "type": "open", "key": key, "options": options, "from": { "snapshot": snap }, "dsp": "lle" }));
+    let e = p.until("the state of a start that is not one", T, |e| {
+        e["type"] == "state" && e["state"].is_object()
+    });
+    let old = &e["state"]["old_snapshot"];
+    assert_eq!((&old["file"], &old["lle"]), (&json!(snap), &json!(false)), "{e}");
+    let why = old["lines"].as_array().unwrap().last().unwrap().as_str().unwrap();
+    assert!(
+        why.contains("was taken with --dsp hle; this session runs --dsp lle"),
+        "{e}"
+    );
+    p.send(json!({ "type": "copy_phone", "key": key, "name": "", "snapshot": old["file"] }));
+    let (copy, _) = made(&mut p);
+    assert!(nor(&copy) == that_day, "the memory in the snapshot");
+
+    power_on(&mut p, &key, &options, json!("kept"), "lle");
+    p.send(json!({ "type": "phone", "cmd": "load_snapshot", "path": snap }));
+    let n = p.until("the snapshot not loaded", T, |e| {
+        e["type"] == "notice" && e["error"] == true
+    });
+    assert_eq!(
+        (&n["text"], &n["old_snapshot"]["lle"]),
+        (
+            &json!("This snapshot can't be loaded: it was made with the HLE DSP, and this phone has the LLE DSP now"),
+            &json!(false)
+        ),
+        "{n}"
+    );
+    close(&mut p);
+    power_on(&mut p, &key, &options, json!({ "snapshot": snap }), "hle");
+    close(&mut p);
+    p.core.stop();
+}
+
 /// A phone made from a person's own firmware file, which a session lays on its board's memory: a snapshot of its first
 /// session starts and exports after later ones too. It names the die as it was laid, which the file's own bytes are
 /// not. No firmware: the file is the synthetic phone's.

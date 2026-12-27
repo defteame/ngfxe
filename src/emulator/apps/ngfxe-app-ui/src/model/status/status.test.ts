@@ -186,6 +186,16 @@ describe("a failed session", () => {
     expect(failureText({ old_snapshot: { ...old, later: true, without_card: true } })?.why).toBe(
       "It was made with a newer version of ngfxe. You can make a new phone from it: its memory is as it was that day. The memory card isn't in the snapshot, so the new phone has none.",
     );
+    // the phone's other DSP: back to it where the phone has it, else the new phone alone
+    expect(failureText({ old_snapshot: { ...old, lle: false } }, true)?.why).toBe(
+      "It was made with the HLE DSP, and this phone has the LLE DSP now. To load it, set DSP to HLE in the phone's configuration, then start the phone from this snapshot. Or make a new phone from it: its memory is as it was that day.",
+    );
+    expect(failureText({ old_snapshot: { ...old, lle: true } }, true)?.why).toMatch(
+      /^It was made with the LLE DSP, and this phone has the HLE DSP now\. To load it, set DSP to LLE /,
+    );
+    expect(failureText({ old_snapshot: { ...old, lle: false } }, false)?.why).toBe(
+      "It was made with the HLE DSP, and this phone has the LLE DSP now. You can make a new phone from it: its memory is as it was that day.",
+    );
     expect(failureText({ panicked: "x" })?.title).toBe("The emulator failed");
     expect(failureText({ broken: "y" })?.title).toBe("The phone stopped working");
     expect(failureText({ ended: "z" })?.title).toBe("Run ended");

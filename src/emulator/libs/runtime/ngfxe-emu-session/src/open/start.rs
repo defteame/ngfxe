@@ -3,6 +3,8 @@
 //! [`Session::open`] and its last steps: the scripts armed, the drivers built, `--snapshot-in` restored, the replay
 //! log's header made.
 
+use ngfxe_emu_machine::LoadError;
+
 use super::*;
 
 /// `--snapshot-in`: the machine's two-phase restore, the `restored` lines, and the FBUS script's cable and the host
@@ -17,66 +19,41 @@ fn restore_in(
 ) -> Result<(), OpenError> {
     if let Some(path) = &o.snapshots.restore {
         let p = path.as_str();
-        let mut before = None;
-        let mut other_id = None;
         let r = match &inputs.restore {
-            Some(Ok(bytes)) => match dsp_mode_refusal(o, a, bytes, p).or_else(|| card_refusal(a, bytes, p)) {
-                Some(why) => Err((why, None)),
-                None => {
-                    // a snapshot of this phone made before its Pop-Port's accessory line or its full SIM card: restore it
-                    // under the identity it was taken under, then set the machine's back
-                    before = crate::made_before::made_before(o, a, bytes);
-                    let id = before.as_ref().map_or(a.id, |b| b.id);
-                    if before.is_some() {
-                        a.machine
-                            .set_identity(identity_list(&id, &o.machine.dsp, a.behaviour()));
-                    }
-                    let mut x = ScnSection(drv.scenario.as_deref_mut());
-                    // one taken when the die answered the UPP8M v3 pair's other id: tried once more with that id
-                    let r = crate::die_ids::restore_either(a, &o.machine.dsp, &id, bytes, p, &mut x)
-                        .map(|(_, other)| other_id = other)
-                        .map_err(|e| match e {
-                            ngfxe_emu_machine::LoadError::Refused(v) | ngfxe_emu_machine::LoadError::NoUndo(v) => v,
-                            ngfxe_emu_machine::LoadError::Broken { refused, .. } => refused,
-                        })
-                        .map_err(|v| {
-                            let by = crate::identity::taken_by(bytes, &id, a.behaviour(), &v);
-                            (v.why, by)
-                        });
-                    if before.is_some() {
-                        a.machine
-                            .set_identity(identity_list(&a.id, &o.machine.dsp, a.behaviour()));
-                    }
-                    r
-                }
-            },
+            Some(Ok(bytes)) => {
+                let mut x = ScnSection(drv.scenario.as_deref_mut());
+                crate::restore::restore(o, a, bytes, p, &mut x).map_err(|r| {
+                    let (LoadError::Refused(v) | LoadError::NoUndo(v) | LoadError::Broken { refused: v, .. }) = r.error;
+                    (v.why, r.by)
+                })
+            }
             _ => Err((format!("cannot open {p}"), None)),
         };
-        if let Err((why, by)) = r {
-            let mut e = OpenError::new(
-                OpenStage::Restore,
-                ExitKind::SnapshotRefused,
-                format!("refusing snapshot: {why}"),
-            );
-            e.taken_by = by;
-            if drv.scenario.is_none() && taken_with_scenario(inputs) {
-                e.lines.push(String::from(
-                    "ngfxe: it was taken with a --scenario running: restore it under the same --scenario",
-                ));
+        let words = match r {
+            Ok(words) => words,
+            Err((why, by)) => {
+                let mut e = OpenError::new(
+                    OpenStage::Restore,
+                    ExitKind::SnapshotRefused,
+                    format!("refusing snapshot: {why}"),
+                );
+                e.taken_by = by;
+                if drv.scenario.is_none() && taken_with_scenario(inputs) {
+                    e.lines.push(String::from(
+                        "ngfxe: it was taken with a --scenario running: restore it under the same --scenario",
+                    ));
+                }
+                return Err(refused(h, e));
             }
-            return Err(refused(h, e));
-        }
+        };
         let steps = a.machine.steps();
         h.always(format!(
             "restored  {p} at step {steps}  audio-samples {} trace-records {}",
             sound_samples(a),
             trace_records(a)
         ));
-        for words in before.iter().flat_map(crate::made_before::MadeBefore::words) {
-            h.always(format!("restored  {p}: {words}"));
-        }
-        if let Some(t) = &other_id {
-            h.always(format!("restored  {p}: {}", t.words()));
+        for w in words {
+            h.always(format!("restored  {p}: {w}"));
         }
         if let Some(line) = drv.scenario.as_deref().and_then(Scenario::restored_line) {
             h.always(line);

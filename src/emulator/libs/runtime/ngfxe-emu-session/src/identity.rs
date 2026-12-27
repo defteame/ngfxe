@@ -21,6 +21,7 @@ use ngfxe_digest::fnv::{fnv1a64, fnv1a64_of};
 use ngfxe_emu_core::{ResultCode, VisitError};
 use ngfxe_emu_proto::options::{DspChoice, JedecId, SessionOptions, Watchdog};
 use ngfxe_emu_spec::TakenBy;
+use ngfxe_emu_state::Registry;
 use ngfxe_emu_state::d4sn::{self, SnapId};
 
 use crate::spec::panel_name;
@@ -126,36 +127,70 @@ pub(crate) fn behaviour_in(file: &[u8]) -> Option<u32> {
     u32::try_from(u64::from_le_bytes(*number)).ok()
 }
 
-/// Which other version of ngfxe took the snapshot `file` of this phone, where that is why `refused` was said of it under
-/// the identity `id` and the behaviour number `behaviour`: its board is described otherwise here, its number is another,
-/// or a section has another form. `None` where it is the phone that is another now (its options, its flash image), or
-/// the file is damaged.
+/// Which other version of ngfxe wrote the snapshot `file`, by what it holds alone: its container, the behaviour number it
+/// was taken under (`behaviour` is the machine's), or the form of a section, whichever it is, that the machine
+/// (`registry`) has too and does not read so. `None` where nothing in it says so, and for bytes that are no snapshot.
 #[must_use]
-pub(crate) fn taken_by(file: &[u8], id: &SnapId, behaviour: u32, refused: &VisitError) -> Option<TakenBy> {
-    if refused.code != ResultCode::ErrMismatch {
-        return None;
-    }
+pub(crate) fn written_by(file: &[u8], behaviour: u32, registry: &Registry) -> Option<TakenBy> {
     if d4sn::version_of(file).is_some_and(|v| v > d4sn::VERSION_4) {
         return Some(TakenBy::Later);
     }
-    let its = d4sn::read_header(file, "").ok()?.id;
-    let number = behaviour_in(file);
-    let same_phone = (its.firmware, its.options, its.die) == (id.firmware, id.options, id.die);
-    let another = its.machine_config != id.machine_config || number.is_some_and(|n| n != behaviour) || same_phone;
-    another.then_some(match number {
-        Some(n) if n > behaviour => TakenBy::Later,
-        _ => TakenBy::Earlier,
+    match behaviour_in(file) {
+        Some(n) if n > behaviour => return Some(TakenBy::Later),
+        Some(n) if n < behaviour => return Some(TakenBy::Earlier),
+        _ => {}
+    }
+    d4sn::File::parse(file, "").ok()?.sections.iter().find_map(|s| {
+        let ours = registry.entries().iter().find(|e| e.name == s.name)?;
+        if s.version > ours.version {
+            Some(TakenBy::Later)
+        } else {
+            (s.version < ours.reads_from).then_some(TakenBy::Earlier)
+        }
     })
 }
 
-/// The refusal of a snapshot whose options identity `got` is this session's under another `--dsp` mode; `None`
-/// otherwise (the general refusal then stands).
+/// Which other version of ngfxe took the snapshot `file` of this phone, where that is why `refused` was said of it under
+/// the identity `id`: it was written by another ([`written_by`]), its board is described otherwise here, or a section is
+/// missing in it or one too many. `None` where it is the phone that is another now (its options, its flash image), or
+/// the file is damaged.
 #[must_use]
-pub(crate) fn mode_refusal(modes: &[(&'static str, u64); 5], mine: &str, got: u64, label: &str) -> Option<String> {
-    modes
-        .iter()
-        .find(|(m, id)| *id == got && *m != mine)
-        .map(|(m, _)| format!("{label} was taken with --dsp {m}; this session runs --dsp {mine}"))
+pub(crate) fn taken_by(
+    file: &[u8],
+    id: &SnapId,
+    behaviour: u32,
+    registry: &Registry,
+    refused: &VisitError,
+) -> Option<TakenBy> {
+    if refused.code != ResultCode::ErrMismatch {
+        return None;
+    }
+    if let Some(by) = written_by(file, behaviour, registry) {
+        return Some(by);
+    }
+    let its = d4sn::read_header(file, "").ok()?.id;
+    let same_phone = (its.firmware, its.options, its.die) == (id.firmware, id.options, id.die);
+    (its.machine_config != id.machine_config || same_phone).then_some(TakenBy::Earlier)
+}
+
+/// This phone's own snapshot `file` of the `--dsp` mode `mode`, where the session under `id` runs `mine`; `None` for one
+/// of the same mode, and of another firmware.
+#[must_use]
+pub(crate) fn of_another_mode(file: &[u8], id: &SnapId, mode: &'static str, mine: &str) -> Option<TakenBy> {
+    let firmware = d4sn::read_header(file, "").ok()?.id.firmware;
+    (mode != mine && firmware == id.firmware).then_some(TakenBy::Mode(mode))
+}
+
+/// The mode of `modes` ([`mode_identities`]) under which the options identity is `got`.
+#[must_use]
+pub(crate) fn mode_of(modes: &[(&'static str, u64); 5], got: u64) -> Option<&'static str> {
+    modes.iter().find(|(_, id)| *id == got).map(|(m, _)| *m)
+}
+
+/// The refusal of a snapshot taken in the `--dsp` mode `its` by a session that runs `mine`; `None` for the same mode.
+#[must_use]
+pub(crate) fn mode_refusal(its: &str, mine: &str, label: &str) -> Option<String> {
+    (its != mine).then(|| format!("{label} was taken with --dsp {its}; this session runs --dsp {mine}"))
 }
 
 #[cfg(test)]
@@ -249,11 +284,12 @@ mod tests {
         assert_ne!(options_identity(&o, &BOARD), null);
         // a restore across modes names --dsp; one of the other mismatches keeps the general words
         let modes = mode_identities(&o, &BOARD);
+        let its = mode_of(&modes, null).unwrap();
         assert_eq!(
-            mode_refusal(&modes, "hle", null, "s.snap").as_deref(),
+            mode_refusal(its, "hle", "s.snap").as_deref(),
             Some("s.snap was taken with --dsp null; this session runs --dsp hle")
         );
-        assert_eq!(mode_refusal(&modes, "hle", 42, "s.snap"), None);
-        assert_eq!(mode_refusal(&modes, "null", null, "s.snap"), None, "the same mode");
+        assert_eq!(mode_of(&modes, 42), None);
+        assert_eq!(mode_refusal(its, "null", "s.snap"), None, "the same mode");
     }
 }

@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A snapshot's bytes into the session's machine: one rule for a start from a snapshot (`--snapshot-in`) and for a load
+//! into the running phone. The snapshot is compared by the options it was taken under, this phone's as it is made now
+//! or as it was made before ([`crate::made_before`]); one of another `--dsp` mode, or with a memory card in or out, is
+//! refused before the machine is touched. A refusal says what took the snapshot where that is why ([`TakenBy`]).
+
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_assembly::Assembled;
+use ngfxe_emu_core::{ResultCode, VisitError};
+use ngfxe_emu_machine::LoadError;
+use ngfxe_emu_proto::options::SessionOptions;
+use ngfxe_emu_spec::TakenBy;
+use ngfxe_emu_state::SectionSource;
+
+use crate::identity::{identity_list, of_another_mode, taken_by, written_by};
+use crate::made_before::{MadeBefore, taken};
+use crate::open::{card_refusal, dsp_mode_refusal};
+
+/// Why a snapshot was not restored.
+pub(crate) struct NotRestored {
+    pub(crate) error: LoadError,
+    /// What took it, where that is why.
+    pub(crate) by: Option<TakenBy>,
+}
+
+/// Restores the snapshot `file` (`label` names it in a refusal) into the session's machine `a`, made by the options `o`,
+/// with the caller's extra sections `x`: what the phone has now that it had not when the snapshot was taken, in words.
+///
+/// # Errors
+///
+/// [`NotRestored`]: the machine is as it was, or broken ([`LoadError::Broken`]).
+pub(crate) fn restore(
+    o: &SessionOptions,
+    a: &mut Assembled,
+    file: &[u8],
+    label: &str,
+    x: &mut dyn SectionSource,
+) -> Result<Vec<String>, NotRestored> {
+    let (dsp, behaviour) = (&o.machine.dsp, a.behaviour());
+    let taken = taken(o, a, file);
+    let mode = taken.as_ref().map(|t| t.mode);
+    let refusal = dsp_mode_refusal(dsp, mode, label).or_else(|| card_refusal(a, file, label));
+    if let Some(why) = refusal {
+        let error = LoadError::Refused(VisitError {
+            code: ResultCode::ErrMismatch,
+            why,
+        });
+        let by = written_by(file, behaviour, a.machine.registry());
+        let by = by.or_else(|| of_another_mode(file, &a.id, mode?, dsp.name()));
+        return Err(NotRestored { error, by });
+    }
+    // a snapshot of this phone made before: restored under the identity it was taken under, then the machine's set back
+    let before = taken.and_then(|t| t.before);
+    let id = before.as_ref().map_or(a.id, |b| b.id);
+    if before.is_some() {
+        a.machine.set_identity(identity_list(&id, dsp, behaviour));
+    }
+    // one taken when the die answered the UPP8M v3 pair's other id: tried once more with that id
+    let r = crate::die_ids::restore_either(a, dsp, &id, file, label, x);
+    if before.is_some() {
+        a.machine.set_identity(identity_list(&a.id, dsp, behaviour));
+    }
+    match r {
+        Ok((_, other)) => {
+            let made = before.iter().flat_map(MadeBefore::words);
+            Ok(made.chain(other.iter().map(crate::die_ids::OtherId::words)).collect())
+        }
+        Err(error) => {
+            let (LoadError::Refused(v) | LoadError::NoUndo(v) | LoadError::Broken { refused: v, .. }) = &error;
+            let by = taken_by(file, &id, behaviour, a.machine.registry(), v);
+            Err(NotRestored { error, by })
+        }
+    }
+}

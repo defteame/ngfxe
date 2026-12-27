@@ -102,7 +102,7 @@ pub struct Session {
     pub(crate) powered_off: bool,
     pub(crate) paused: bool,
     pub(crate) broken: Option<String>,
-    /// Which other version of ngfxe took the last snapshot a load refused, where that is why ([`Session::load_taken_by`]).
+    /// What took the last snapshot a load refused, where that is why ([`Session::load_taken_by`]).
     pub(crate) load_taken_by: Option<TakenBy>,
     /// Key-ups for keys the session does not hold, dropped.
     pub(crate) dropped_ups: u64,
@@ -812,8 +812,8 @@ impl Session {
         side.extend(self.drivers.sound.side.drain(..));
     }
 
-    /// Which other version of ngfxe took the snapshot the last [`Command::LoadSnapshot`] refused, where that is why. `None`
-    /// after a load that went well or was refused for something else.
+    /// Which other version of ngfxe or `--dsp` mode took the snapshot the last [`Command::LoadSnapshot`] refused, where
+    /// that is why. `None` after a load that went well or was refused for something else.
     #[must_use]
     pub fn load_taken_by(&self) -> Option<TakenBy> {
         self.load_taken_by

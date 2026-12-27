@@ -2,7 +2,7 @@
 
 //! A snapshot of this phone made before the apps made their phones as they do now. The options that make them so are in
 //! the snapshot's options identity, so it has another one than the session. A session that asks for them restores such
-//! a snapshot under the identity it was taken under and takes its own back after:
+//! a snapshot under the identity it was taken under and takes its own back after ([`crate::restore`]):
 //!
 //! - **The Pop-Port's accessory line**: the apps make every phone whose Pop-Port takes identified accessories with the
 //!   line and nothing on it (`--fit pop-port=empty`), then plug in what is kept. A phone was made without the line
@@ -20,14 +20,14 @@ use ngfxe_desc::connector::Accessory;
 use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_state::d4sn::SnapId;
 
-use crate::identity::options_identity;
+use crate::identity::{mode_identities, mode_of};
 use crate::open::identity_facts;
 use crate::spec;
 
 /// What `--fit` names for a Pop-Port made with its line and nothing on it.
 const LINE: &str = "empty";
 
-/// How such a phone was made ([`made_before`]).
+/// How such a phone was made ([`taken`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct MadeBefore {
     /// The identity to restore it under.
@@ -73,16 +73,21 @@ impl MadeBefore {
     }
 }
 
-/// The snapshot `file` read as one of this phone made before: its options identity is the one the options `o` give with
-/// the plain SIM card where they ask for the full one, or without the line of a connector (`CONNECTOR=empty`), or with one
-/// of the connector's identified accessories fitted there, or with both the card and the connector so. `None` for any other
-/// snapshot (its refusals stand).
+/// What a snapshot's options identity says of how it was taken ([`taken`]).
+pub(crate) struct Taken {
+    /// The `--dsp` mode it was taken in.
+    pub(crate) mode: &'static str,
+    /// How its phone was made, where not as the session makes it.
+    pub(crate) before: Option<MadeBefore>,
+}
+
+/// How the snapshot `file` was taken, in whichever `--dsp` mode: on this phone as the options `o` make it, or as they do
+/// with the plain SIM card where they ask for the full one, or without the line of a connector (`CONNECTOR=empty`), or
+/// with one of the connector's identified accessories fitted there, or with both the card and the connector so. `None`
+/// for one of any other options (its refusal stands).
 #[must_use]
-pub(crate) fn made_before(o: &SessionOptions, a: &Assembled, file: &[u8]) -> Option<MadeBefore> {
+pub(crate) fn taken(o: &SessionOptions, a: &Assembled, file: &[u8]) -> Option<Taken> {
     let got = ngfxe_emu_state::d4sn::read_header(file, "").ok()?.id.options;
-    if got == a.id.options {
-        return None;
-    }
     let facts = identity_facts(a);
     let line = o.board.fitted.iter().position(|f| f.accessory.0 == LINE);
     let fits = line
@@ -104,11 +109,13 @@ pub(crate) fn made_before(o: &SessionOptions, a: &Assembled, file: &[u8]) -> Opt
                 (Port::Fitted(_), Some(k)) => other.board.fitted[k].accessory.0 = String::from(id),
                 _ => {}
             }
-            (options_identity(&other, &facts) == got).then_some(MadeBefore {
+            let mode = mode_of(&mode_identities(&other, &facts), got)?;
+            let before = (port != Port::Same || plain_sim).then_some(MadeBefore {
                 id: SnapId { options: got, ..a.id },
                 port,
                 plain_sim,
-            })
+            });
+            Some(Taken { mode, before })
         })
     };
     made(o, false).or_else(|| {

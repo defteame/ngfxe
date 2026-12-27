@@ -1542,6 +1542,28 @@ describe("an older version's snapshot loaded into the running phone", () => {
     expect(h.store.getState().phone).toMatchObject({ key: "phone:everyday", state: "running" });
     expect(h.store.getState().library?.phones.some((p) => p.name === "Copy of Everyday phone")).toBe(true);
   });
+
+  it("names the DSP of one from the phone's other DSP, and the way back to it where the phone has that DSP", async () => {
+    const h = await runningPhone("phone:everyday", { mock: { tickMs: 20 } });
+    const image = h.store.getState().library?.phones.find((p) => p.key === "phone:everyday")?.image;
+    const old = { key: "phone:everyday", file: "a.snap", later: false, lle: false, without_card: false, lines: [] };
+    act(() => {
+      h.store.setState({ oldSnapshot: old });
+    });
+    const dialog = await screen.findByRole("dialog", { name: "This snapshot can't be loaded" });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "It was made with the HLE DSP, and this phone has the LLE DSP now. To load it, set DSP to HLE in the phone's configuration, then start the phone from this snapshot. Or make a new phone from it: its memory is as it was that day.",
+    );
+    act(() => {
+      const library = h.store.getState().library;
+      if (library === null) throw new Error("no library");
+      const images = library.images.map((i) => (i.key === image ? { ...i, dsp: ["lle"] } : i));
+      h.store.setState({ library: { ...library, images } });
+    });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "It was made with the HLE DSP, and this phone has the LLE DSP now. You can make a new phone from it: its memory is as it was that day.",
+    );
+  });
 });
 
 describe("where typing goes (a glow round the phone, not a border)", () => {

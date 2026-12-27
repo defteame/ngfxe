@@ -210,8 +210,9 @@ pub enum PhoneState {
     Running,
     /// The session refused to open: the lines it printed, then its refusal.
     Refused(Vec<String>),
-    /// The snapshot the phone was to go on from is another version of ngfxe's: the phone did not start and is as it was,
-    /// and a phone of its own can be made from the memory in the snapshot (`copy_phone` with it).
+    /// The snapshot the phone was to go on from is another version of ngfxe's or the phone's other DSP's: the phone did
+    /// not start and is as it was, and a phone of its own can be made from the memory in the snapshot (`copy_phone` with
+    /// it).
     OldSnapshot(OldSnapshot),
     /// The run is over (a model stopped it): why.
     Ended(String),
@@ -243,7 +244,8 @@ impl PhoneState {
     }
 }
 
-/// A snapshot another version of ngfxe took ([`PhoneState::OldSnapshot`], [`Notice::old_snapshot`]).
+/// A snapshot another version of ngfxe or the phone's other DSP took ([`PhoneState::OldSnapshot`],
+/// [`Notice::old_snapshot`], [`Notice::other_dsp`]).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct OldSnapshot {
@@ -251,8 +253,13 @@ pub struct OldSnapshot {
     pub key: String,
     /// The snapshot's file.
     pub file: String,
-    /// A later version took it (`false`: an earlier one).
+    /// A later version took it (`false`: an earlier one, or this one with the other DSP: `lle`).
     pub later: bool,
+    /// This version could go on from it, but it was taken with the other DSP than the phone has now: with LLE (`true`)
+    /// or HLE. None where another version took it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub lle: Option<bool>,
     /// A phone made from it has no memory card, though this one has or had one: the card is not in the snapshot.
     pub without_card: bool,
     /// The lines the session printed, then its refusal, for a log and a report.
@@ -276,8 +283,9 @@ pub struct Notice {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub not_deleted: Option<NotDeleted>,
-    /// The snapshot that did not load into the running phone is another version of ngfxe's: the phone runs on as it was,
-    /// and a phone of its own can be made from the memory in it (`copy_phone` with it). None on every other notice.
+    /// The snapshot that did not load into the running phone is another version of ngfxe's or the phone's other DSP's:
+    /// the phone runs on as it was, and a phone of its own can be made from the memory in it (`copy_phone` with it). None
+    /// on every other notice.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub old_snapshot: Option<Box<OldSnapshot>>,
@@ -362,6 +370,19 @@ impl Notice {
             ))
         }
     }
+
+    /// A snapshot that did not load into the running phone, taken with the DSP the phone does not have now (`lle`, else
+    /// HLE): an error that says so. `old` as [`Notice::old_snapshot`]'s.
+    #[must_use]
+    pub fn other_dsp(lle: bool, old: Option<OldSnapshot>) -> Notice {
+        let (its, now) = if lle { ("LLE", "HLE") } else { ("HLE", "LLE") };
+        Notice {
+            old_snapshot: old.map(Box::new),
+            ..Notice::error(format!(
+                "This snapshot can't be loaded: it was made with the {its} DSP, and this phone has the {now} DSP now"
+            ))
+        }
+    }
 }
 
 #[cfg(test)]
@@ -407,6 +428,7 @@ mod tests {
             key: "phone:a".to_owned(),
             file: "a.snap".to_owned(),
             later: false,
+            lle: None,
             without_card: true,
             lines: vec!["why".to_owned()],
         };
@@ -423,6 +445,22 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&Notice::old_snapshot(true, None)).unwrap(),
             r#"{"text":"This snapshot can't be loaded: it was made with a newer version of ngfxe","error":true}"#
+        );
+        // the other DSP's: both named, and which it was taken with
+        let n = Notice::other_dsp(
+            false,
+            Some(OldSnapshot {
+                lle: Some(false),
+                ..old
+            }),
+        );
+        assert_eq!(
+            serde_json::to_string(&n).unwrap(),
+            concat!(
+                r#"{"text":"This snapshot can't be loaded: it was made with the HLE DSP, and this phone has the LLE DSP now","#,
+                r#""error":true,"old_snapshot":{"key":"phone:a","file":"a.snap","later":false,"lle":false,"#,
+                r#""without_card":true,"lines":["why"]}}"#
+            )
         );
     }
 }

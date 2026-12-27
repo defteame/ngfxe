@@ -8,13 +8,16 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_proto::payload::{ExitKind, Line, OpenStage};
 
-/// Which other version of ngfxe took a snapshot this one cannot go on from ([`OpenError::taken_by`]).
+/// What took a snapshot this session cannot go on from ([`OpenError::taken_by`]): another version of ngfxe, or this
+/// phone in its other `--dsp` mode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TakenBy {
     /// One before this.
     Earlier,
     /// One after this.
     Later,
+    /// This one, or one whose snapshots it reads, in the mode of this name (`hle`).
+    Mode(&'static str),
 }
 
 /// Why `open` refused: the first check that fails, in [`OpenStage`] order, with the run's text.
@@ -29,8 +32,8 @@ pub struct OpenError {
     /// What was printed before the refusal, in order (the build's header lines on stdout up to the refusal, a note on
     /// stderr); a frontend prints them, then the refusal.
     pub printed: Vec<Line>,
-    /// The snapshot to restore is another version of ngfxe's, and that is why it is refused; `None` for every other
-    /// refusal, one of a snapshot among them.
+    /// The snapshot to restore is another version of ngfxe's or another `--dsp` mode's, and that is why it is refused;
+    /// `None` for every other refusal, one of a snapshot among them.
     pub taken_by: Option<TakenBy>,
 }
 

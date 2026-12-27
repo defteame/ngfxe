@@ -85,7 +85,7 @@ use ngfxe_fw_write::lay::{Content as LayContent, ImageFlag, Input as LayInput, L
 use crate::api::OpenError;
 use crate::command::Keys;
 use crate::drivers::{Drivers, Links, ScriptPc, SoundKeep, net_event};
-use crate::identity::{IdentityFacts, identity_list, mode_identities, mode_refusal, options_identity};
+use crate::identity::{IdentityFacts, identity_list, mode_refusal, options_identity};
 use crate::inputs::{Input, InputError, InputWhy, SessionInputs};
 use crate::live::Live;
 use crate::replay::sha256;
@@ -225,30 +225,21 @@ pub(crate) fn identity_facts(a: &Assembled) -> IdentityFacts<'_> {
     }
 }
 
-/// The refusal of a snapshot taken under another `--dsp` mode (its header's options identity is this session's under
-/// that mode); `None` for any other snapshot, whose other refusals, if any, stand.
+/// The refusal of a snapshot taken in the `--dsp` mode `mode` ([`crate::made_before::taken`]'s; `None`: its options are
+/// another machine's) by a session of another; `None` for any other snapshot, whose other refusals, if any, stand.
 ///
 /// A load into `Shadow` is refused whatever the file: the predictor depends on the MDI dialogue since power-on and
 /// cannot be rebuilt from the LLE machine a snapshot holds, and its private state stays out of D4SN v3. A `shadow`
 /// run's snapshot is LLE mode's machine in every section but the identity; a `shadow` run starts from power-on or from
 /// its replay log.
-pub(crate) fn dsp_mode_refusal(o: &SessionOptions, a: &Assembled, file: &[u8], label: &str) -> Option<String> {
-    if o.machine.dsp == DspChoice::Shadow {
+pub(crate) fn dsp_mode_refusal(dsp: &DspChoice, mode: Option<&str>, label: &str) -> Option<String> {
+    if *dsp == DspChoice::Shadow {
         return Some(format!(
             "{label}: --dsp shadow cannot restore a snapshot: the HLE predicting beside the Lead3 cannot be rebuilt \
              from the LLE machine a snapshot holds; load an LLE snapshot with --dsp lle"
         ));
     }
-    let got = ngfxe_emu_state::d4sn::read_header(file, label).ok()?.id.options;
-    if got == a.id.options {
-        return None;
-    }
-    mode_refusal(
-        &mode_identities(o, &identity_facts(a)),
-        o.machine.dsp.name(),
-        got,
-        label,
-    )
+    mode_refusal(mode?, dsp.name(), label)
 }
 
 /// The refusal of a snapshot `file` taken with a memory card in where none is in now, or the other way round; `None` for any

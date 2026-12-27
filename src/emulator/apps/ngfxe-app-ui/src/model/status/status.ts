@@ -299,16 +299,24 @@ export function failed(state: PhoneState): boolean {
   return typeof state === "object" && !("reset" in state);
 }
 
-/** Another version's snapshot the phone was to go on from, where that is why it did not start. */
+/** The snapshot of another version, or of the phone's other DSP, the phone was to go on from, where that is why it did
+ *  not start. */
 export function oldSnapshot(state: PhoneState): OldSnapshot | undefined {
   return typeof state === "object" && "old_snapshot" in state ? state.old_snapshot : undefined;
 }
 
-/** What another version's snapshot still gives. */
-export function oldSnapshotWords({ later, without_card }: OldSnapshot): string {
+/** Why such a snapshot isn't gone on from, and what it still gives; `back`: the phone can be set to the DSP it was made
+ *  with, which is the other way on. */
+export function oldSnapshotWords({ later, lle, without_card }: OldSnapshot, back: boolean): string {
+  const [its, now] = lle === true ? ["LLE", "HLE"] : ["HLE", "LLE"];
+  const other = lle != null;
   return [
-    `It was made with ${later ? "a newer" : "an older"} version of ngfxe.`,
-    "You can make a new phone from it: its memory is as it was that day.",
+    other
+      ? `It was made with the ${its} DSP, and this phone has the ${now} DSP now.`
+      : `It was made with ${later ? "a newer" : "an older"} version of ngfxe.`,
+    other && back
+      ? `To load it, set DSP to ${its} in the phone's configuration, then start the phone from this snapshot. Or make a new phone from it: its memory is as it was that day.`
+      : "You can make a new phone from it: its memory is as it was that day.",
     ...(without_card ? ["The memory card isn't in the snapshot, so the new phone has none."] : []),
   ].join(" ");
 }
@@ -318,12 +326,12 @@ export function notStarted(state: PhoneState): boolean {
   return typeof state === "object" && ("refused" in state || "old_snapshot" in state);
 }
 
-/** A failure's title and words (the phone window's failure view). */
-export function failureText(state: PhoneState): { title: string; why: string } | undefined {
+/** A failure's title and words (the phone window's failure view); `back` as in `oldSnapshotWords`. */
+export function failureText(state: PhoneState, back = false): { title: string; why: string } | undefined {
   if (typeof state !== "object" || "reset" in state) return undefined;
   if ("refused" in state) return { title: "The phone did not start", why: state.refused.join("\n") };
   if ("old_snapshot" in state)
-    return { title: "This snapshot can't be continued", why: oldSnapshotWords(state.old_snapshot) };
+    return { title: "This snapshot can't be continued", why: oldSnapshotWords(state.old_snapshot, back) };
   if ("ended" in state) return { title: "Run ended", why: state.ended };
   if ("broken" in state) return { title: "The phone stopped working", why: state.broken };
   return { title: "The emulator failed", why: state.panicked };

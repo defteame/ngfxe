@@ -16,6 +16,7 @@ import type {
   FirmwareFile,
   ImageCard,
   ImportFile,
+  OldSnapshot,
   PhoneCard,
   PhoneOptions,
   RestartFrom,
@@ -102,6 +103,13 @@ export function itemOf(id: string): ConfigItem | undefined {
 export function cardOf(s: Pick<AppState, "library">, key: string | null): PhoneCard | undefined {
   if (key === null) return undefined;
   return s.library?.phones.find((p) => p.key === key);
+}
+
+/** Whether the phone of snapshot `old` can be set to the DSP it was made with (its image offers it). */
+export function dspBack(s: Pick<AppState, "library" | "support">, old: OldSnapshot | null | undefined): boolean {
+  if (old?.lle == null) return false;
+  const its: DspMode = old.lle ? "lle" : "hle";
+  return dspAllowed(s, cardOf(s, old.key)?.image, its) === its;
 }
 
 /** A phone's firmware as its image's list names it (`firmwareOf`), whether or not the image is still here, its version

@@ -50,6 +50,7 @@ pub mod open;
 pub mod probes;
 pub(crate) mod relay;
 pub mod replay;
+pub(crate) mod restore;
 mod session;
 pub mod snapshot;
 pub(crate) mod sounds;

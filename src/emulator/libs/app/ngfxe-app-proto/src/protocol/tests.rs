@@ -1802,6 +1802,7 @@ fn events_write_the_json_a_page_reads() {
             key: "phone:a".into(),
             file: "a.snap".into(),
             later: false,
+            lle: None,
             without_card: true,
             lines: vec!["why".into()],
         }),
