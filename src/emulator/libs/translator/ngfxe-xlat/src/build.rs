@@ -985,6 +985,7 @@ impl<G: Guest, const N: usize> Builder<G, N> {
                 resumes,
                 chains: Vec::new(),
                 unit: STEPS as u8,
+                left: 0,
             },
             exits: self.exits,
             checks,

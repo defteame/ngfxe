@@ -93,6 +93,10 @@ impl<G: Guest, E: Executor<G>> Executor<G> for Counted<E> {
             }
         }
     }
+    #[inline]
+    fn whole(&mut self, on: bool) {
+        self.exec.whole(on);
+    }
     fn make_copied(&mut self, id: u64, copied: G::Copied, job: Job<G::Block>) -> bool {
         self.exec.make_copied(id, copied, job)
     }

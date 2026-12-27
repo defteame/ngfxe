@@ -671,7 +671,7 @@ fn get_inst(i: &mut In<'_>, depth: u32, fields: usize) -> Got<Inst> {
     })
 }
 
-/// Block code `f`'s message, appended to `o`.
+/// Block code `f`'s message, appended to `o` (a bare block's [`Func::left`] does not cross).
 pub fn put_func(o: &mut Out<'_>, f: &Func) {
     o.u32(f.nvars);
     put_insts(o, &f.prologue);
@@ -701,6 +701,7 @@ pub fn get_func(i: &mut In<'_>, fields: usize) -> Got<Func> {
         resumes,
         chains,
         unit: i.u8()?,
+        left: 0,
     })
 }
 
@@ -984,6 +985,7 @@ mod tests {
             resumes: alloc::vec![3],
             chains: alloc::vec![1, 3],
             unit: 2,
+            left: 0,
         };
         let out = func_bytes(&f);
         assert_eq!(func_of(&out), Ok(f));

@@ -341,10 +341,25 @@ pub struct Func {
     /// The frame's counter the run's budget counts ([`crate::frame::STEPS`] or [`crate::frame::CYCLES`]): what a chain
     /// point checks against [`crate::frame::Head::budget`].
     pub unit: u8,
+    /// Its instructions that are not here: a bare block's, whose code its executor keeps ([`Func::bare`]).
+    pub left: u32,
 }
 
 impl Func {
-    /// The instruction count, recursively.
+    /// All of it but its instructions, whose number it tells ([`Func::left`]).
+    #[must_use]
+    pub fn bare(&self) -> Func {
+        Func {
+            nvars: self.nvars,
+            resumes: self.resumes.clone(),
+            chains: self.chains.clone(),
+            unit: self.unit,
+            left: u32::try_from(self.size()).unwrap_or(u32::MAX),
+            ..Func::default()
+        }
+    }
+
+    /// The instruction count, recursively, those of a bare block's among them ([`Func::left`]).
     #[must_use]
     pub fn size(&self) -> usize {
         fn n(v: &[Inst]) -> usize {
@@ -356,7 +371,7 @@ impl Func {
                 })
                 .sum()
         }
-        n(&self.prologue) + n(&self.body) + n(&self.epilogue)
+        n(&self.prologue) + n(&self.body) + n(&self.epilogue) + self.left as usize
     }
 }
 

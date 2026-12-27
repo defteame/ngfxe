@@ -1099,6 +1099,8 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         }
         self.unasked = 0;
         let mut back = core::mem::take(&mut self.back);
+        // a record's wire bytes need the blocks' code here
+        self.exec.whole(self.recorder.is_some());
         self.exec.made(&mut back);
         for (id, made, code) in back.drain(..) {
             let Some(a) = self.away.remove(&id) else { continue };

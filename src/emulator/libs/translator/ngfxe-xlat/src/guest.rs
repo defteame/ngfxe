@@ -76,6 +76,9 @@ pub trait Block: Send + 'static {
     /// Its code.
     fn func(&self) -> &Func;
 
+    /// Its code, to take it out or put it back.
+    fn func_mut(&mut self) -> &mut Func;
+
     /// Its exit sites (site 0 its entry checks').
     fn exits(&self) -> &[ExitSite];
 

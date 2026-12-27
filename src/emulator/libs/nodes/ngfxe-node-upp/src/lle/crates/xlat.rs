@@ -406,8 +406,8 @@ mod maker_tests {
             dsp_job(true),
             dsp_job(false),
             Vec::new(),
-            vec![5, 0, 0, 9],
-            vec![5, 0, 0, 9, 1, 7],
+            vec![6, 0, 0, 9],
+            vec![6, 0, 0, 9, 1, 7],
         ] {
             let a = both.make(&j);
             assert_eq!(a, dsp.make(&j), "the DSP's maker's answer, byte for byte");

@@ -249,6 +249,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     /// kept unchecked, its pages marked again; anything else made before one is dropped.
     pub(super) fn receive<B: C55xBus + Ram + 'static>(&mut self, core: &mut Lead3<B>, bus: &mut B) {
         let mut back = core::mem::take(&mut self.back);
+        // a record's wire bytes and a report's dump need the blocks' code here
+        self.exec.whole(self.recorder.is_some() || self.opts.keep_ir);
         self.exec.made(&mut back);
         if back.is_empty() {
             self.back = back;

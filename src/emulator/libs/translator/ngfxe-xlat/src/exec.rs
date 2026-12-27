@@ -253,6 +253,12 @@ pub trait Executor<G: Guest> {
     fn made(&mut self, out: &mut Vec<MadeBack<G::Block, Self::Code>>) {
         let _ = out;
     }
+    /// Whether the blocks [`Executor::made`] gives must hold their code from now on (a record of them is kept, a report
+    /// shows it). Where not, an executor that keeps their code itself may give them bare ([`Func::bare`]). Nothing by
+    /// default: they always hold it.
+    fn whole(&mut self, on: bool) {
+        let _ = on;
+    }
     /// As [`Executor::make_away`], from `copied` (`job` is the same making as a closure). By default it hands `job` to
     /// [`Executor::make_away`].
     fn make_copied(&mut self, id: u64, copied: G::Copied, job: Job<G::Block>) -> bool {
@@ -306,6 +312,9 @@ impl<G: Guest, E: Executor<G> + ?Sized> Executor<G> for alloc::boxed::Box<E> {
     }
     fn made(&mut self, out: &mut Vec<MadeBack<G::Block, E::Code>>) {
         (**self).made(out);
+    }
+    fn whole(&mut self, on: bool) {
+        (**self).whole(on);
     }
     fn make_copied(&mut self, id: u64, copied: G::Copied, job: Job<G::Block>) -> bool {
         (**self).make_copied(id, copied, job)

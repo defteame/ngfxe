@@ -141,6 +141,10 @@ impl<E: Executor<C55x<DspRam>>> Executor<C55x<DspRam>> for Counted<E> {
             }
         }
     }
+    #[inline]
+    fn whole(&mut self, on: bool) {
+        self.exec.whole(on);
+    }
     fn make_copied(
         &mut self,
         id: u64,

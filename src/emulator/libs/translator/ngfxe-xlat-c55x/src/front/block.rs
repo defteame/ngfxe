@@ -10,6 +10,10 @@ impl ngfxe_xlat::guest::Block for Block {
         &self.func
     }
 
+    fn func_mut(&mut self) -> &mut Func {
+        &mut self.func
+    }
+
     fn exits(&self) -> &[ExitSite] {
         &self.exits
     }

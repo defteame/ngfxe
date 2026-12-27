@@ -17,6 +17,7 @@
 //! later. Hot blocks are lowered again into group functions of their own ([`WasmOptions::regroup_after`]), which go in
 //! one at a time ([`WasmOptions::regroup_every`]).
 
+use alloc::borrow::Cow;
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::marker::PhantomData;
@@ -32,6 +33,7 @@ use ngfxe_xlat::wire::Wire;
 use wasm_encoder::Function;
 
 use crate::lower::{CELL_CHECKS, Cell, Frag, GroupBlock, Lowering, frag, lower_group, module_named};
+use crate::maker::Whole;
 
 /// JavaScriptCore's `maximumOMGCandidateCost`: a function whose code passes this many bytes never leaves its baseline
 /// tier for the optimising one (WebKit's `BBQJIT` and `WasmOperations`' tier-up checks, Safari 26).
@@ -248,7 +250,7 @@ enum Slot {
     /// entries and the steps its safe code ran.
     Waiting {
         safe: Option<xe::Code>,
-        ir: Option<Box<Func>>,
+        ir: Option<Ir>,
         entries: u32,
         ran: u32,
     },
@@ -265,6 +267,24 @@ fn assemble(bodies: &[Function], names: Option<(&str, &[alloc::string::String])>
         return module_named(bodies, names);
     }
     crate::lower::module_with(bodies, names, optional)
+}
+
+/// A waiting block's IR.
+enum Ir {
+    /// A block's made here.
+    Here(Box<Func>),
+    /// In the maker's answer as it came: most blocks' is never asked for, their module in before their first entry.
+    Answer(Vec<u8>, Whole),
+}
+
+impl Ir {
+    /// It, read; `None` where the answer's bytes hold none (never one of this build's).
+    fn read<G: Guest>(&self) -> Option<Cow<'_, Func>> {
+        match self {
+            Ir::Here(f) => Some(Cow::Borrowed(f)),
+            Ir::Answer(bytes, at) => crate::maker::whole::<G>(bytes, *at).ok().map(Cow::Owned),
+        }
+    }
 }
 
 /// A link's checks as a cell holds them ([`Cell::checks`]), when a group function's code can make them: at most
@@ -425,6 +445,8 @@ pub struct WasmExec<G: Guest, H: Host<G>> {
     refs: Vec<u64>,
     /// The reasons read back from the maker's answers.
     reasons: ngfxe_xlat::wire::Reasons,
+    /// Blocks made away are given whole ([`Executor::whole`]).
+    whole: bool,
     /// Each block's code as lowered once and its chain points' exit sites, kept to place it again
     /// ([`WasmOptions::regroup_after`]; `None`/empty when not kept).
     kept: Vec<Option<Frag>>,
@@ -497,6 +519,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
             cells: Vec::new(),
             refs: Vec::new(),
             reasons: ngfxe_xlat::wire::Reasons::default(),
+            whole: false,
             kept: Vec::new(),
             sites: Vec::new(),
             parts: Vec::new(),
@@ -955,7 +978,9 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
                 Err(_) => Slot::Failed(match core::mem::replace(slot, Slot::Ready(0, 0)) {
                     Slot::Waiting { safe: Some(c), .. } => Some(c),
                     // its safe code not made yet (`WasmExec::make_safe`): made now, the interpreter's stand-in from here
-                    Slot::Waiting { ir: Some(f), .. } => Some(Executor::<G>::compile(&mut self.safe, &f)),
+                    Slot::Waiting { ir: Some(f), .. } => {
+                        f.read::<G>().map(|f| Executor::<G>::compile(&mut self.safe, &f))
+                    }
                     Slot::Waiting { .. } | Slot::Ready(..) => None,
                     Slot::Failed(safe) => safe,
                 }),
@@ -1022,11 +1047,12 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         if safe.is_some() {
             return;
         }
-        let Some(f) = ir.as_deref() else {
+        let t0 = self.host.now();
+        let Some(f) = ir.as_ref().and_then(Ir::read::<G>) else {
             return;
         };
-        let t0 = self.host.now();
-        *safe = Some(Executor::<G>::compile(&mut self.safe, f));
+        *safe = Some(Executor::<G>::compile(&mut self.safe, &f));
+        drop(f);
         if self.opts.here_after == 0 {
             *ir = None;
         }
@@ -1084,8 +1110,9 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         others.sort_unstable_by_key(|o| (core::cmp::Reverse(o.0), o.1));
         let (mut slots, mut codes, mut chains) = (Vec::new(), Vec::new(), Vec::new());
         for (_, s, f) in core::iter::once(first).chain(others).take(HERE_MOST) {
+            let Some(f) = f.read::<G>() else { continue };
             slots.push(s);
-            codes.push(frag::<G>(f, self.opts.lowering));
+            codes.push(frag::<G>(&f, self.opts.lowering));
             chains.push(f.chains.clone());
         }
         let (bytes, places, n) = self.module_of(&slots, &codes.iter().collect::<Vec<_>>(), &chains);
@@ -1112,22 +1139,19 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         Some(index)
     }
 
-    /// Block `f`'s slot, waiting for its module: its code `lowered` already (the maker's) or its IR lowered when the
-    /// module is made.
-    fn enqueue(&mut self, f: &Func, lowered: Option<Frag>) -> Code {
+    /// Block `f`'s slot, waiting for its module: its code lowered `away` already (the maker's, `f` then bare and its IR
+    /// in the answer) or its IR lowered when the module is made.
+    fn enqueue(&mut self, f: &Func, away: Option<(Frag, Ir)>) -> Code {
         let t0 = self.host.now();
-        let stand_in = self.opts.waiting == Waiting::Safe;
+        let (lowered, answered) = away.unzip();
         // a waiting block's safe code made at its first entry (`WasmExec::make_safe`): its IR kept until then
-        let (safe, ir) = if stand_in {
-            (None, Some(Box::new(f.clone())))
-        } else {
-            (None, None)
-        };
+        let ir =
+            (self.opts.waiting == Waiting::Safe).then(|| answered.unwrap_or_else(|| Ir::Here(Box::new(f.clone()))));
         self.stats.lower_s += self.host.now() - t0;
         self.stats.blocks += 1;
         let h = self.slots.len() as u32;
         self.slots.push(Slot::Waiting {
-            safe,
+            safe: None,
             ir,
             entries: 0,
             ran: 0,
@@ -1213,8 +1237,12 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
         true
     }
 
-    /// The maker's answers: a block slotted with its code lowered there; a making lost made again later
-    /// ([`Made::Lost`]).
+    fn whole(&mut self, on: bool) {
+        self.whole = on;
+    }
+
+    /// The maker's answers: a block slotted with its code lowered there, its IR left in the answer's bytes and the block
+    /// given bare, unless it is asked for whole ([`Executor::whole`]); a making lost made again later ([`Made::Lost`]).
     fn made(&mut self, out: &mut Vec<xe::MadeBack<G::Block, Code>>) {
         // those settle took in first, then the host's since, in the order they came
         let mut held = core::mem::take(&mut self.answers);
@@ -1224,16 +1252,24 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
         for (id, bytes) in held {
             let t0 = self.host.now();
             self.stats.answer_bytes += bytes.len() as u64;
-            let got = if bytes.is_empty() {
+            let mut got = if bytes.is_empty() {
                 None
             } else {
                 crate::maker::answer::<G>(&bytes, &mut self.reasons).ok()
             };
+            if self.whole
+                && let Some((Made::Block(b, _), Some((_, at)))) = &mut got
+            {
+                match crate::maker::whole::<G>(&bytes, *at) {
+                    Ok(f) => *b.func_mut() = f,
+                    Err(_) => got = None,
+                }
+            }
             self.stats.wire_s += self.host.now() - t0;
             match got {
                 Some((Made::Block(b, hash), lowered)) => {
                     self.stats.away_blocks += 1;
-                    let code = self.enqueue(b.func(), lowered);
+                    let code = self.enqueue(b.func(), lowered.map(|(f, at)| (f, Ir::Answer(bytes, at))));
                     out.push((id, Made::Block(b, hash), Some(code)));
                 }
                 Some((m, _)) => {
@@ -2174,6 +2210,82 @@ mod tests {
         };
         assert_eq!(made(false, true), made(true, false));
         assert_ne!(made(false, true), made(true, true));
+    }
+
+    /// A block made away is given bare, its IR left in the answer until its first entry asks for its safe code, the
+    /// same as of the block made here; asked for whole, it is given whole. In the table, it holds none.
+    #[test]
+    fn a_block_made_away_leaves_its_ir_in_the_answer() {
+        use ngfxe_xlat::wire::Make;
+        use ngfxe_xlat_testkit::run::Identity;
+        use ngfxe_xlat_testkit::toy::{Machine, Maker, scenario};
+        /// Modules away, blocks made by the second worker's maker at once.
+        #[derive(Default)]
+        struct Second(Away, Vec<(u64, Vec<u8>)>);
+        impl Host<Toy> for Second {
+            fn instantiate(&mut self, m: &[u8], n: u32) -> Result<u32, &'static str> {
+                self.0.instantiate(m, n)
+            }
+
+            fn submit(&mut self, m: Vec<u8>, n: u32) -> Submit {
+                self.0.submit(m, n)
+            }
+
+            fn poll(&mut self) -> Option<(u32, Result<u32, &'static str>)> {
+                self.0.poll()
+            }
+
+            fn call(&mut self, _: u32, _: u32, _: &mut Ctx<'_, Toy>) -> i64 {
+                0
+            }
+
+            fn make(&mut self, id: u64, job: Vec<u8>) -> bool {
+                self.1.push((id, crate::maker::Maker::<Toy, Maker>::new().make(&job)));
+                true
+            }
+
+            fn made(&mut self) -> Option<(u64, Vec<u8>)> {
+                self.1.pop()
+            }
+        }
+        let (program, _, _) = scenario();
+        let m = Machine::new(&program);
+        let id = Identity { at: 0x40, pc: 0x40 };
+        let Made::Block(direct, hash) = Maker.make(&m.copies(id)) else {
+            panic!("no block there")
+        };
+        let mut x = WasmExec::<Toy, Second>::new(Second::default(), WasmOptions::default());
+        for whole in [false, true] {
+            Executor::whole(&mut x, whole);
+            assert!(x.make_copied(1, m.copies(id), Box::new(|| Made::Lost)));
+            let mut back = Vec::new();
+            x.made(&mut back);
+            let (_, made, code) = back.pop().expect("an answer");
+            let (Made::Block(b, h), Some(c)) = (made, code) else {
+                panic!("no block came back")
+            };
+            assert_eq!(h, hash);
+            assert_eq!(b.func, if whole { direct.func.clone() } else { direct.func.bare() });
+            assert_eq!(b.func.size(), direct.func.size());
+            let Slot::Waiting { ir: Some(ir), .. } = &x.slots[c.0 as usize] else {
+                panic!("it waits for its module")
+            };
+            assert!(matches!(ir, Ir::Answer(..)));
+            assert_eq!(ir.read::<Toy>().as_deref(), Some(&direct.func));
+            assert!(x.ready(&c), "its safe code is made from there");
+            assert!(matches!(
+                x.slots[c.0 as usize],
+                Slot::Waiting {
+                    safe: Some(_),
+                    ir: None,
+                    ..
+                }
+            ));
+        }
+        x.flush();
+        x.host.0.ready = usize::MAX;
+        x.poll();
+        assert!(x.slots.iter().all(|s| matches!(s, Slot::Ready(..))));
     }
 
     #[test]
