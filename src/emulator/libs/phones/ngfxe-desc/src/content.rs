@@ -303,7 +303,27 @@ pub struct SyncCaps {
     /// The hardware version of its board, where a document at hand has it: for a phone that has none, which would not
     /// synchronise.
     pub version: Option<&'static str>,
+    /// What the PC has to call itself and its stores, where the phone goes by it; `None`: any names will do.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub names: Option<SyncNames>,
+    /// The phone shows nothing of it at its end: the next one can begin at once. The others show a result, and take none
+    /// until OK is pressed there.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "core::ops::Not::not"))]
+    pub quiet: bool,
     /// The runs in which the two were made the same.
+    pub ev: Ev,
+}
+
+/// The names in the message a PC begins with, of a phone whose software has the PC's service set up ready and compares
+/// them with that.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct SyncNames {
+    /// The PC.
+    pub pc: &'static str,
+    /// Its stores: contacts, the calendar and notes.
+    pub stores: [&'static str; 3],
+    /// Where the phone's software has them.
     pub ev: Ev,
 }
 

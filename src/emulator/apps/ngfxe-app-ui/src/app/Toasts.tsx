@@ -289,8 +289,7 @@ export function Toasts() {
       if (begun) toast.dismiss(subjectToast("sync"));
       // the phone's synchronisation seen to end, unless its dialog says so
       if (s.sync !== before.sync && syncGoes(before.sync) && !syncGoes(s.sync) && s.phone) {
-        const line =
-          s.dialog === "sync" ? null : lastSync(s.sync, s.phone.face.sync_way?.via, null, s.phone.status.powered);
+        const line = s.dialog === "sync" ? null : lastSync(s.sync, s.phone.face, null, s.phone.status.powered);
         if (line !== null)
           (line.tone === "done" ? toast.info : toast.warning)(line.text, {
             id: SYNC_TOAST,

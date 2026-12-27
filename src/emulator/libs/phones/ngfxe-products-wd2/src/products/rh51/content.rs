@@ -2,12 +2,12 @@
 
 //! What RH-51's build takes as content (`ngfxe_desc::content`): the form of the operator's settings and its browser's
 //! way to the operator's home page, as its runs measured them, and the files and programs it takes over the USB cable
-//! (`crate::content::drives`) and into its Inbox over Bluetooth (`crate::content::inbox`), and the link it sends files
-//! by. Its files are not read from its flash.
+//! (`crate::content::drives`) and into its Inbox over Bluetooth (`crate::content::inbox`), the link it sends files by,
+//! and how its contacts, calendar and notes are kept the same as a PC's. Its files are not read from its flash.
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentLimits, JavaPlatform, Route, SendCaps, SettingsNote, SettingsOta, Transport, TransportCaps,
-    UserStep,
+    ContentCaps, ContentLimits, JavaPlatform, Route, SendCaps, SettingsNote, SettingsOta, SyncCaps, SyncNames,
+    Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact, SwVersion};
 
@@ -119,9 +119,37 @@ const SENDS: &[SendCaps] = &[SendCaps {
     ),
 }];
 
+/// Its own profile for a PC: the first message is refused under another PC's name, and a store of another name isn't
+/// found.
+const PC_SUITE: SyncNames = SyncNames {
+    pc: "PC Suite",
+    stores: ["Contacts", "Calendar", "Notes"],
+    ev: Ev::c(
+        "survey:firmware: 4.0421.4's ready Sync profiles, NSmlDSProfileRes.r01 (0x51C28E80), .r16 (0x51CA6180) and \
+         .r93 (0x51D2C520), each have one for the server \"PC Suite\" with the stores Contacts, Calendar, Notes and \
+         Multimedia Messages; nsmldsalert.dll (0x50E70484) looks for the profile of the PC's name, nsmldsagent.dll \
+         (0x50E835A8) in it for the store's [C:fw]; run: its factory die refused the first message under another \
+         PC's name, and said \"Database not found\" to the stores' names in small letters",
+    ),
+};
+
+static SYNCS: [SyncCaps; 1] = [SyncCaps {
+    transport: Transport::Usb,
+    notes: true,
+    // its cable has no function that says one, and it synchronises without
+    version: None,
+    names: Some(PC_SUITE),
+    quiet: true,
+    ev: Ev::c(
+        "run: V 4.0421.4's factory die at its idle screen, a USB cable in its Pop-Port and nothing pressed: contacts, \
+         meetings, to-dos and notes from the PC, new, changed and deleted, and the phone's own to an empty PC",
+    ),
+}];
+
 /// 7610, V 4.0421.4. The operator's settings as authenticated client provisioning, one message for the internet and the
 /// picture messages, saved from the Inbox \[C:run\]; the home page is the browser's first bookmark \[C:run\]. Files and
-/// programs over the USB cable, and into the Inbox over Bluetooth \[C:run\].
+/// programs over the USB cable, and into the Inbox over Bluetooth, and its entries the same as a PC's over the cable
+/// \[C:run\].
 pub static RH51_4_0421_4: ContentCaps = ContentCaps {
     id: "rh51-v4.0421.4",
     title: "Nokia 7610 (RH-51), V 4.0421.4",
@@ -137,7 +165,7 @@ pub static RH51_4_0421_4: ContentCaps = ContentCaps {
     ),
     transports: &TRANSPORTS,
     sends: SENDS,
-    syncs: &[],
+    syncs: &SYNCS,
     sync_off: None,
     routes: &ROUTES,
     folders: &[],

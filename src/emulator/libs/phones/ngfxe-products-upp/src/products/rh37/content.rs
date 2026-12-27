@@ -200,6 +200,8 @@ static SYNCS_0622: [SyncCaps; 1] = [SyncCaps {
     transport: Transport::Fbus,
     notes: true,
     version: Some("6253"),
+    names: None,
+    quiet: false,
     ev: Ev::c(
         "run: 06.22's factory die, given a hardware version and started again, with its clock \
                       set, at its start screen: the PC's message taken over the cable, contacts, meetings, to-dos and \

@@ -165,6 +165,8 @@ static SYNCS_0317: [SyncCaps; 1] = [SyncCaps {
     transport: Transport::Irda,
     notes: true,
     version: None,
+    names: None,
+    quiet: false,
     ev: Ev::c(
         "run: 3.17's factory die, given a hardware version and started again, with its infrared on and its \
                       clock set, at its start screen: the PC's message taken by infrared, contacts, meetings, to-dos and notes from the PC, new, changed and \

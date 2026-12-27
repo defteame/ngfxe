@@ -219,6 +219,7 @@ fn the_builds_that_synchronise_with_a_pc_are_the_ones_seen_to() {
         ("rh12-v0550", vec![Transport::Usb], cfg!(feature = "tiku")),
         ("rh20-0634", vec![Transport::Irda], true),
         ("rh37-v0622", vec![Transport::Fbus], true),
+        ("rh51-v4.0421.4", vec![Transport::Usb], cfg!(feature = "wd2")),
         ("rm30-v0352", vec![Transport::Irda], true),
         ("rm30-v0522", vec![Transport::Fbus, Transport::Irda], true),
     ]

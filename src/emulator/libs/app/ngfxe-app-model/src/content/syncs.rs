@@ -26,7 +26,7 @@ use ngfxe_pc::sync::Synced;
 use ngfxe_pc::sync::version::{ASSUMED, Given};
 use ngfxe_pc::virtual_pc::RESTORED;
 use ngfxe_pc::{Error, JobId, Transport, Update};
-use ngfxe_syncml::Service;
+use ngfxe_syncml::{Names, Service};
 
 use super::cable::SyncTurn;
 use super::flow::PcPort;
@@ -70,6 +70,8 @@ pub struct Syncs {
     over: Option<(Transport, Vec<String>)>,
     /// The hardware version of its board, where one is known.
     version: Option<&'static str>,
+    /// What the computer calls itself and its stores to this phone.
+    names: Names,
     /// What was asked for last is for the phone's own Sync program.
     air: bool,
     at: At,
@@ -98,6 +100,12 @@ impl Syncs {
     #[must_use]
     pub fn of_board(self, version: Option<&'static str>) -> Syncs {
         Syncs { version, ..self }
+    }
+
+    /// These, for a phone that goes by the `names` the computer begins with.
+    #[must_use]
+    pub fn under(self, names: Names) -> Syncs {
+        Syncs { names, ..self }
     }
 
     /// The link, where the phone synchronises over one.
@@ -189,7 +197,7 @@ impl Syncs {
                     on: *on,
                     service: service.clone(),
                     stores: stores.clone(),
-                    names: Box::default(),
+                    names: Box::new(self.names),
                     obex_max: JobOptions::default().obex_max,
                     timeout: LOOKS,
                 }

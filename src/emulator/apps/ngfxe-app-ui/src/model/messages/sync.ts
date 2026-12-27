@@ -53,7 +53,7 @@ export function syncFirst(before: readonly string[]): string {
   return `First ${steps.charAt(0).toLowerCase()}${steps.slice(1)}. Set its clock too, and leave it at its start screen.`;
 }
 
-/** Behind such a synchronisation's result: until then the phone takes no other. */
+/** Behind such a synchronisation's result, but of a phone that shows none: until then the phone takes no other. */
 const PRESS_OK = "The phone shows a result: press OK there before the next one.";
 
 /** In place of the lists while there are none. */
@@ -217,9 +217,16 @@ export function syncGoes(s: SyncGoing): boolean {
   return s.stage === "running" || pcGoes(s.pc) || (s.pc.stage === "done" && s.at === null);
 }
 
-/** The line about the last synchronisation, of either kind: `via`, the computer's link; `at` as in `syncLine`; `powered`,
- *  whether the phone is on: one that is off has left its own, and its screen says nothing. */
-export function lastSync(s: SyncGoing, via: Via | undefined, at: string | null, powered: boolean): SyncLine | null {
+/** The line about the last synchronisation, of either kind: the phone's `face` for the computer's link and whether the phone
+ *  shows a result; `at` as in `syncLine`; `powered`, whether the phone is on: one that is off has left its own, and its
+ *  screen says nothing. */
+export function lastSync(
+  s: SyncGoing,
+  face: Pick<Face, "sync_way" | "sync_quiet"> | undefined,
+  at: string | null,
+  powered: boolean,
+): SyncLine | null {
+  const via = face?.sync_way?.via;
   if (s.pc.stage === "failed" || s.pc.stage === "needs_restart") {
     const why = powered && s.pc.why === SYNC_OFF ? SYNC_WAS_OFF : s.pc.why;
     return { tone: "stopped", text: besideUnsure(s, why ?? "The phone was not synchronised.") };
@@ -231,5 +238,6 @@ export function lastSync(s: SyncGoing, via: Via | undefined, at: string | null, 
     return { tone: "running", text: `Synchronising${via === undefined ? "" : ` ${OVER[via]}`}…` };
   if (!powered && s.stage !== "none" && s.stage !== "done") return { tone: "stopped", text: besideUnsure(s, SYNC_OFF) };
   const line = syncLine(s.stage, s.counts, at);
-  return s.pc.stage === "done" && line?.tone === "done" ? { ...line, text: `${line.text} ${PRESS_OK}` } : line;
+  const press = s.pc.stage === "done" && line?.tone === "done" && face?.sync_quiet !== true;
+  return press ? { ...line, text: `${line.text} ${PRESS_OK}` } : line;
 }

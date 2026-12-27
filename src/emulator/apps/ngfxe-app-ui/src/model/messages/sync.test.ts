@@ -106,11 +106,25 @@ describe("synchronisation's words", () => {
     const line = (powered: boolean) =>
       lastSync(
         { stage: "none", counts: [], pc: { stage: "failed", why: SYNC_OFF }, at: null },
-        "infrared",
+        { sync_way: { via: "infrared", before: [] } },
         null,
         powered,
       )?.text;
     expect([line(false), line(true)]).toEqual([SYNC_OFF, SYNC_WAS_OFF]);
+  });
+
+  it("ask for a result to be pressed away only on a phone that shows one", () => {
+    const line = (sync_quiet?: true) =>
+      lastSync(
+        { stage: "done", counts: [counts("contacts", { sent: 1 })], pc: { stage: "done" }, at: 1 },
+        { sync_way: { via: "usb", before: [] }, ...(sync_quiet === undefined ? {} : { sync_quiet }) },
+        "16:42",
+        true,
+      )?.text;
+    expect(line()).toBe(
+      "Synchronised at 16:42. To the phone: 1 contact. The phone shows a result: press OK there before the next one.",
+    );
+    expect(line(true)).toBe("Synchronised at 16:42. To the phone: 1 contact.");
   });
 
   it("promises nothing about doubled entries above those the phone may have", () => {
@@ -123,7 +137,7 @@ describe("synchronisation's words", () => {
           at: null,
           kept: { unsure },
         },
-        "usb",
+        { sync_way: { via: "usb", before: [] } },
         null,
         powered,
       )?.text;

@@ -287,6 +287,8 @@ static SYNCS_0352: [SyncCaps; 1] = [SyncCaps {
     transport: Transport::Irda,
     notes: true,
     version: None,
+    names: None,
+    quiet: false,
     ev: Ev::c(
         "run: 03.52's factory die, given a hardware version and started again, with its infrared on and its clock set, \
          at its start screen: the PC's message taken, contacts, a meeting, a to-do and a note from the PC, changes and \
@@ -297,6 +299,8 @@ const CABLE_SYNC_0522: SyncCaps = SyncCaps {
     transport: Transport::Fbus,
     notes: true,
     version: None,
+    names: None,
+    quiet: false,
     ev: Ev::c(
         "run: 05.22's factory die, given a hardware version and started again, with its clock \
                       set, at its start screen: the PC's message taken over the cable, contacts, meetings, to-dos and \
@@ -309,6 +313,8 @@ const INFRARED_SYNC_0522: SyncCaps = SyncCaps {
     transport: Transport::Irda,
     notes: true,
     version: None,
+    names: None,
+    quiet: false,
     ev: Ev::c(
         "run: 05.22's factory die, given a hardware version and started again, with its infrared on and its \
                       clock set, at its start screen: the PC's message taken by infrared, contacts, meetings, to-dos and notes from the PC, new, changed and \

@@ -226,8 +226,13 @@ impl PcModule {
         let over = caps.and_then(|c| c.routes.iter().find(drives));
         let changes = Changes::over(over.map(|r| transport_of(r.transport)));
         let over = caps.and_then(|c| c.syncs.iter().find(|s| links.contains(&s.transport)));
-        let syncs =
-            Syncs::over(over.map(|s| (transport_of(s.transport), s.notes))).of_board(over.and_then(|s| s.version));
+        let names = over.and_then(|s| s.names).map(|n| ngfxe_syncml::Names {
+            service: n.pc,
+            stores: n.stores,
+        });
+        let syncs = Syncs::over(over.map(|s| (transport_of(s.transport), s.notes)))
+            .of_board(over.and_then(|s| s.version))
+            .under(names.unwrap_or_default());
         let mut pcs = [const { None }; cable::LINKS];
         let mut received = Received::default();
         for (k, l) in CAPS_LINKS.into_iter().enumerate() {

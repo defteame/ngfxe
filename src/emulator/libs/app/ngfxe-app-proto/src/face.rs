@@ -281,6 +281,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub sync_way: Option<SendWay>,
+    /// It shows nothing at the end of such a synchronisation, and takes the next one at once: no result is to be
+    /// acknowledged on it.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub sync_quiet: bool,
     /// Why its own Sync program is not used over the network ([`FaceAbilities::sync`] is then `no`), in whole sentences.
     /// Omitted where it is, or where it has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]

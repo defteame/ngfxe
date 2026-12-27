@@ -381,6 +381,8 @@ pub struct ImageMachine {
     pub takes: Option<String>,
     /// How it is synchronised with a computer ([`sync_way`]); `None` for a build that was not seen to.
     pub sync_way: Option<SendWay>,
+    /// It shows no result of that ([`sync_quiet`]).
+    pub sync_quiet: bool,
     /// Why its own Sync program is not used over the network ([`ngfxe_catalogue::Resolved::sync_off`]).
     pub sync_off: Option<&'static str>,
     /// Its own files can be read from its flash (*Phone content*): a build whose content facts the catalogue lists and
@@ -525,6 +527,12 @@ pub fn sync_way(caps: &ContentCaps) -> Option<SendWay> {
     Some(way(t, caps.transport(t).map_or(&[], |c| c.before)))
 }
 
+/// Whether the phone shows nothing at the end of that.
+#[must_use]
+pub fn sync_quiet(caps: &ContentCaps) -> bool {
+    caps.syncs.first().is_some_and(|s| s.quiet)
+}
+
 fn way(transport: Transport, before: &[UserStep]) -> SendWay {
     SendWay {
         via: via(transport),
@@ -610,6 +618,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         sends: r.build.and_then(|b| b.content).and_then(sends_files),
         takes: r.build.and_then(|b| b.content).and_then(takes),
         sync_way: r.build.and_then(|b| b.content).and_then(sync_way),
+        sync_quiet: r.build.and_then(|b| b.content).is_some_and(sync_quiet),
         sync_off: r.sync_off().map(|s| s.why),
         // a phone that keeps none takes a card all the same
         files: r.build.and_then(|b| b.content).is_some_and(|c| !c.folders.is_empty()),
@@ -717,6 +726,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     machine.face.sends.clone_from(&res.sends);
     machine.face.takes.clone_from(&res.takes);
     machine.face.sync_way.clone_from(&res.sync_way);
+    machine.face.sync_quiet = res.sync_quiet;
     if let Some(why) = res.sync_off {
         machine.face.sync_off = Some(why.to_owned());
         machine.face.abilities.sync = ngfxe_app_proto::face::FaceProgram::No;

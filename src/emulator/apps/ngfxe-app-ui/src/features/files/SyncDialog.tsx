@@ -99,8 +99,9 @@ export function SyncDialog() {
   const open = useApp((s) => s.dialog === "sync");
   const network = useApp((s) => s.phone?.options.network === true);
   const program = useApp((s) => s.phone?.face.abilities.sync);
-  const way = useApp((s) => s.phone?.face.sync_way);
-  const off = useApp((s) => s.phone?.face.sync_off);
+  const face = useApp((s) => s.phone?.face);
+  const way = face?.sync_way;
+  const off = face?.sync_off;
   // no way to synchronise it: the dialog says why, and gives back what an earlier version kept
   const leftOut = off !== undefined && way === undefined;
   const powered = useApp((s) => s.phone?.status.powered !== false);
@@ -114,7 +115,7 @@ export function SyncDialog() {
   const contacts = useMemo(() => contactsInOrder(kept.contacts), [kept]);
   const events = useMemo(() => eventsInOrder(kept.calendar.events), [kept]);
   const todos = useMemo(() => todosInOrder(kept.calendar.todos), [kept]);
-  const line = leftOut ? null : lastSync(sync, way?.via, at === null ? null : wallTime(at).slice(11, 16), powered);
+  const line = leftOut ? null : lastSync(sync, face, at === null ? null : wallTime(at).slice(11, 16), powered);
   const goes = pcGoes(sync.pc);
   // the phone is made ready for its own Sync program, or has to restart for that
   const air = sync.pc.air === true && (goes || sync.pc.stage === "needs_restart");

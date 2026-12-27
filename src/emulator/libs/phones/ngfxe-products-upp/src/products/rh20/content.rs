@@ -216,6 +216,8 @@ static SYNCS_0634: [SyncCaps; 1] = [SyncCaps {
     transport: Transport::Irda,
     notes: false,
     version: Some("0901"),
+    names: None,
+    quiet: false,
     ev: Ev::c(
         "run: 06.34's factory die with its infrared on and its clock set, at its start screen: the PC's \
                       message taken by infrared, contacts, meetings and to-dos from the PC, new, changed and deleted, and \

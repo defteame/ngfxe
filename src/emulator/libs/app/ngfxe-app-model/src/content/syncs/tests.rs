@@ -82,13 +82,17 @@ fn the_service_is_borrowed_and_given_back() {
     assert_eq!((s.turn(true).asks, s.turn(true).out), (false, true));
     assert_eq!(s.pump(&mut port), Some((Transport::Usb, JOB)));
     let Some(Job::Sync {
-        service: given, stores, ..
+        service: given,
+        stores,
+        names,
+        ..
     }) = port.jobs.pop()
     else {
         panic!("a synchronisation");
     };
     assert_eq!(*given, service());
     assert_eq!(stores, ["contacts", "calendar"]);
+    assert_eq!(*names, Names::default());
     // a second request changes nothing
     s.ask(false, false);
     assert_eq!(s.pump(&mut port), None);
@@ -101,6 +105,20 @@ fn the_service_is_borrowed_and_given_back() {
     let turn = s.turn(true);
     assert_eq!((turn.out, turn.back), (false, Some(after.octets())));
     assert_eq!((s.turn(true), s.busy()), (SyncTurn::default(), false));
+}
+
+/// The computer begins under the names this phone goes by.
+#[test]
+fn a_phone_is_asked_under_its_names() {
+    let names = Names {
+        service: "Desk",
+        stores: ["People", "Dates", "Jottings"],
+    };
+    let (mut s, mut port) = (Syncs::over(Some((Transport::Usb, true))).under(names), Port::default());
+    s.ask(false, false);
+    s.lent(&service().octets());
+    s.pump(&mut port);
+    assert!(matches!(port.jobs.pop(), Some(Job::Sync { names: n, stores, .. }) if *n == names && stores.len() == 3));
 }
 
 #[test]
