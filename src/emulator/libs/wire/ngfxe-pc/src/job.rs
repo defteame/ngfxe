@@ -1244,6 +1244,23 @@ fn air(io: Io, radio: Radio, job: Job) -> Waiting<'static, Result<Outcome, JobEr
             Job::Calendar { steps, timeout, .. } => {
                 bt::calendar(&io, &radio, &steps, timeout).await.map(Outcome::Calendar)
             }
+            Job::Sync {
+                service,
+                stores,
+                names,
+                obex_max,
+                timeout,
+                ..
+            } => Box::pin(bt::synchronise(
+                &io,
+                &radio,
+                service,
+                (&stores, &names),
+                timeout,
+                obex_max,
+            ))
+            .await
+            .map(Outcome::Synced),
             job => return Err(not_there(&job)),
         }
         .map_err(JobError::Link)

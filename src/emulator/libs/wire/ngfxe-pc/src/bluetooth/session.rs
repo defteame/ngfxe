@@ -28,6 +28,7 @@ use crate::mrouter::contacts::{ContactAnswer, ContactStep};
 use crate::obex::client::{Client, Object, OnLine, Progress};
 use crate::obex::files::{PC_SUITE, run, target};
 use crate::obex::guess_type;
+use crate::sync::{self, Synced};
 
 /// How long a person has to answer the phone's question: whether the PC may connect, and the code.
 const PERSON: f64 = 120.0;
@@ -567,4 +568,23 @@ pub async fn files(
     client.disconnect(&mut line).await?;
     line.into_line().keep();
     Ok(done)
+}
+
+/// Synchronises `stores` of `service`, which begins under `names`, with the phone, looked for up to `timeout`.
+///
+/// # Errors
+///
+/// The phone is not there, did not let the PC connect, has no such service, or went on the way; [`sync::run`]'s.
+pub async fn synchronise(
+    io: &Io,
+    radio: &Radio,
+    service: Box<ngfxe_syncml::Service>,
+    (stores, names): (&[String], &ngfxe_syncml::Names),
+    timeout: Duration,
+    obex_max: usize,
+) -> Result<Synced, Error> {
+    connect(io, radio, timeout).await?;
+    let max = u16::try_from(obex_max).unwrap_or(u16::MAX);
+    let (mut line, client) = obex(io, radio, &sync::service(), max).await?;
+    Box::pin(sync::run(&mut line, client, service, (stores, names), obex_max)).await
 }
