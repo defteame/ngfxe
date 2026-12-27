@@ -95,7 +95,14 @@ pub(crate) struct Body {
     pub(crate) counts: Counts,
     /// What its translator took so far.
     pub(crate) taken: Taken,
+    /// The blocks its translator made, as the DSP's part of a profile: as it first goes out those the phone kept from earlier
+    /// sessions, as it comes home those made out there since it last did.
+    pub(crate) blocks: Vec<u8>,
 }
+
+/// The bytes of [`Body::blocks`] at most as it comes home: a page's line has room for no more beside the rest
+/// (`ngfxe-core`'s `src/second.ts`: `BODY_BYTES`). What is left over comes the next time.
+const BLOCKS_HOME: usize = 1 << 18;
 
 /// What a live microphone has queued ([`ngfxe_part_audio::Mic::live_queued`]); `None` where none is live.
 pub(crate) type Ears = Option<(u64, Vec<i16>)>;
@@ -707,8 +714,12 @@ impl Runner for Twin {
         self.0.second_start(start);
     }
 
-    fn body(&self) -> Body {
-        self.0.second_body()
+    fn body(&mut self) -> Body {
+        let blocks = self.0.room_made(BLOCKS_HOME);
+        Body {
+            blocks,
+            ..self.0.second_body()
+        }
     }
 
     fn tidy(&mut self) {
@@ -747,9 +758,12 @@ impl Wd2Node {
         a.agent.restore(&body.agent);
         let t = Time(ticks(self.fab.cx.now));
         self.dsp.follow(&mut self.agents[1], t);
+        if !body.blocks.is_empty() {
+            self.dsp_warm(&body.blocks);
+        }
     }
 
-    /// The DSP as it stands in the second node, for the machine's.
+    /// The DSP as it stands, for the other node.
     pub(crate) fn second_body(&self) -> Body {
         let f = &*self.fab;
         Body {
@@ -757,6 +771,7 @@ impl Wd2Node {
             memory: f.own_stores().map(|s| f.mem.stores.bytes(s).to_vec()),
             counts: f.dsp_counts().expect("the DSP"),
             taken: self.room_taken(),
+            blocks: Vec::new(),
         }
     }
 }

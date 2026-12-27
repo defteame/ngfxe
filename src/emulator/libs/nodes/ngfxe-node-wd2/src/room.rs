@@ -6,6 +6,8 @@
 //! there. Once so many places are taken ([`PLACES`]) the translator begins anew, between two runs of the core, and makes
 //! again only what is met often. The phone's state does not show it.
 
+use alloc::vec::Vec;
+
 use crate::node::Wd2Node;
 
 /// The places at which the second node's translator begins anew. In a page a worker has little memory, and a day with ten
@@ -28,6 +30,8 @@ pub(crate) struct Room {
     /// The places it may take ([`PLACES`]).
     pub(crate) places: u32,
     taken: Taken,
+    /// The blocks it made that the machine's node has been told of ([`Wd2Node::room_made`]).
+    told: usize,
 }
 
 impl Room {
@@ -35,6 +39,7 @@ impl Room {
         Room {
             places,
             taken: Taken { most: 0, anew: 0 },
+            told: 0,
         }
     }
 }
@@ -58,8 +63,17 @@ impl Wd2Node {
         r.taken.most = r.taken.most.max(n);
         if n >= r.places {
             r.taken.anew += 1;
+            r.told = 0;
             self.dsp_xlat_afresh();
         }
+    }
+
+    /// The blocks the DSP's translator made since this was last asked, for the machine's node to keep
+    /// ([`Wd2Node::keep_second`]): `most` bytes at most, what is left over the next time.
+    pub(crate) fn room_made(&mut self, most: usize) -> Vec<u8> {
+        let (made, told) = self.dsp_made_since(self.room.told, most);
+        self.room.told = told;
+        made
     }
 
     /// What the DSP's translator took so far.

@@ -47,6 +47,7 @@ use ngfxe_subsys_lead3::peer;
 
 use crate::config::Wd2Options;
 use crate::dsp_views::{LARGE_RAM_BYTES, MCU_RAM_WINDOW, MCU_WINDOW_AT, SDRAM_WINDOW_AT, SDRAM_WINDOW_BYTES};
+use crate::dsp_xlat::blocks_in;
 use crate::fabric::{Fab, ticks};
 use crate::node::Wd2Node;
 use crate::room::{PLACES, Room};
@@ -161,6 +162,9 @@ pub struct TwoCoresStats {
     pub insns: [u64; 2],
     /// Steps at home between two device phases that both found its core in its own `IDLE`, and that both found it held.
     pub shut: [u64; 2],
+    /// Blocks the phone had kept from earlier sessions that its translator out there was told of, and those made out there
+    /// that came home, for the phone to keep.
+    pub blocks: [u64; 2],
     /// The most places its translator out there had taken at once, and the times it began anew for them, as it last came
     /// home.
     pub places: [u64; 2],
@@ -173,6 +177,7 @@ type Peer = peer::Peer<Twin>;
 struct Came {
     agent: AgentSave,
     pages: Vec<(usize, u32)>,
+    blocks: Vec<u8>,
 }
 
 /// What the second node is built of.
@@ -267,6 +272,8 @@ pub(crate) struct Beside {
     stay: bool,
     /// What came home with the DSP's memory and its core still has to take ([`Wd2Node::beside_in`]).
     came: Option<Came>,
+    /// The second node's translator has not been told yet of the blocks the phone kept ([`Wd2Node::second_list`]).
+    untold: bool,
     made_of: MadeOf,
     on: bool,
     /// The next record.
@@ -334,6 +341,7 @@ impl Beside {
             turns: false,
             stay: false,
             came: None,
+            untold: false,
             made_of: (
                 *node,
                 NodeBuildOptions {
@@ -438,7 +446,7 @@ impl Beside {
              {} accesses, {} batches, late {}, live sound {}; in their step: port {} {} \
              pending {} cursor {} api {} sdram {} {}; homes: asked {} fetch {} flash {} port {} access {} input {} window \
              {} stop {} idle {} still {} busy {}; backs: port {} api {} sdram {} line {} no line {}, forced: read {} top {} tail {}, air {} \
-             audio {} block {} microphone {}; its translator {} place(s) at most, anew {} time(s); {w}{late}",
+             audio {} block {} microphone {}; its translator {} place(s) at most, anew {} time(s), told of {} block(s), {} made there came home; {w}{late}",
             c.outs,
             c.steps_out,
             c.insns[0],
@@ -481,7 +489,9 @@ impl Beside {
             c.backs[10],
             c.backs[11],
             c.places[0],
-            c.places[1]
+            c.places[1],
+            c.blocks[0],
+            c.blocks[1]
         )
     }
 
@@ -834,7 +844,12 @@ impl Fab {
             let h: Body = p.home(self, n, step);
             let pages = self.second_memory(&h);
             b.count.places = [h.taken.most, h.taken.anew].map(u64::from);
-            b.came = Some(Came { agent: h.agent, pages });
+            b.count.blocks[1] += blocks_in(&h.blocks);
+            b.came = Some(Came {
+                agent: h.agent,
+                pages,
+                blocks: h.blocks,
+            });
         }
         self.beside = Some(b);
     }
@@ -1097,6 +1112,7 @@ impl Wd2Node {
         };
         if b.peer.is_none() && b.has_core() {
             b.peer = self.beside_peer(&mut b);
+            b.untold = true;
             b.on = b.peer.is_some();
         }
         let made = match b.peer.as_mut().map(Peer::made) {
@@ -1158,8 +1174,17 @@ impl Wd2Node {
         );
         b.lines = agent.lines();
         b.pll = pll_marks(f);
+        let blocks = if core::mem::take(&mut b.untold) {
+            self.second_list()
+        } else {
+            Vec::new()
+        };
+        b.count.blocks[0] += blocks_in(&blocks);
         Some(Box::new(Start {
-            body: self.second_body(),
+            body: Body {
+                blocks,
+                ..self.second_body()
+            },
             truth,
             steps: f.cx.steps,
         }))
@@ -1392,6 +1417,7 @@ impl Wd2Node {
             }
         }
         a.agent.restore(&h.agent);
+        self.keep_second(&h.blocks);
         if let Some(d) = self.fab.dsp.as_deref_mut() {
             d.wait = 0;
         }

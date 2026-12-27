@@ -615,9 +615,10 @@ of a word the MCU wrote since the DSP last read it, and each access to the SDRAM
 brings the DSP home first, as does a reset of the chip. So does the DSP's own DMA, and the DSP stays home while a
 transfer runs. The serial port and the accessory interface's third, a Bluetooth headset's voice on the 7610 and the
 6600, go along. The DSP's translator there keeps a place for every link of every block it ever made; once so many are
-taken it begins anew. The microphone's sound goes along. A live one comes from the host in pushes, further ahead than
-the DSP runs: the second node is told each, and only a push that changes a sample it has taken already sets the DSP
-back.
+taken it begins anew. The blocks it made are kept with the phone, apart from those made at home, and it is told of them
+as the DSP first goes out in a later session: it makes them ahead or at their first meeting. The microphone's sound goes
+along. A live one comes from the host in pushes, further ahead than the DSP runs: the second node is told each, and only
+a push that changes a sample it has taken already sets the DSP back.
 
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two

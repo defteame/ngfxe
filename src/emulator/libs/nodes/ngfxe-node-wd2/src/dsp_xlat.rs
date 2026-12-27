@@ -91,6 +91,11 @@ fn dsp_executor(
     ))
 }
 
+/// The blocks a DSP's part of a profile names.
+pub(crate) fn blocks_in(list: &[u8]) -> u64 {
+    u64::from(ngfxe_xlat_c55x::phone_profile::entries_of(list))
+}
+
 /// The meetings of an address before its block is made: TIKU's DSPs'.
 const DSP_HOT: u32 = 128;
 
@@ -197,6 +202,23 @@ impl Wd2Node {
             _ => {}
         }
         Ok(())
+    }
+
+    /// What the DSP's translator has made after the first `told` of its blocks, as the DSP's part of a profile of `most`
+    /// bytes at most, and how many are told of with these; empty without a translator or a new block.
+    pub(crate) fn dsp_made_since(&self, told: usize, most: usize) -> (Vec<u8>, usize) {
+        let mut told = Some(told);
+        let x = self.dsp.lead3().and_then(|a| a.xlat.as_deref());
+        let made = x.map(|x| x.profile_since(&mut told, most)).unwrap_or_default();
+        (made, told.unwrap_or(0))
+    }
+
+    /// Warms the DSP's translator with the blocks `list` names, a DSP's part of a profile: each is made ahead, or at its
+    /// first meeting.
+    pub(crate) fn dsp_warm(&mut self, list: &[u8]) {
+        if let Some(x) = self.dsp.lead3_mut().and_then(|a| a.xlat.as_mut()) {
+            let _ = x.warm_from(list);
+        }
     }
 
     /// The places the DSP's translator has taken ([`Counted`]); of one that [`Wd2Node::use_dsp_executor`] was given, none.

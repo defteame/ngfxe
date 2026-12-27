@@ -13,9 +13,10 @@
 //! | 24..28 | the parts |
 //! | then | each part's length in bytes, then the parts, in the node's order; a translator without a profile has an empty one |
 //!
-//! Little-endian; the hashes are FNV-1a. Another firmware's file, a damaged or cut one, one of another number of parts and a
-//! single DSP's profile are not read: a cold start, never a refusal of the phone. Like the profile itself it is not state,
-//! and one that is read changes when a block is made, never what it does.
+//! Little-endian; the hashes are FNV-1a. A file of fewer parts than the node reads is one kept before the later parts were:
+//! those are empty. Another firmware's file, a damaged or cut one, one of more parts and a single DSP's profile are not read:
+//! a cold start, never a refusal of the phone. Like the profile itself it is not state, and one that is read changes when a
+//! block is made, never what it does.
 
 use alloc::vec::Vec;
 
@@ -50,7 +51,7 @@ pub fn phone_profile_bytes(firmware: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
 
 /// Each of `N` translators' profiles from the files in `bytes`, back to back as [`crate::cache::parse_profiles`] reads them: the
 /// phone's own file, then its factory's. A whole file of another firmware than the one known by `firmware` is passed over,
-/// and reading stops at bytes that are not a whole file of `N` parts. `None` where none was taken.
+/// and reading stops at bytes that are not a whole file of `N` parts or fewer. `None` where none was taken.
 #[must_use]
 pub fn phone_profile_parts<const N: usize>(bytes: &[u8], firmware: &[u8]) -> Option<[Vec<u8>; N]> {
     let firmware = fnv1a64(FNV1A64_OFFSET, firmware);
@@ -68,7 +69,7 @@ pub fn phone_profile_parts<const N: usize>(bytes: &[u8], firmware: &[u8]) -> Opt
     taken.then_some(out)
 }
 
-/// The file `r` stands at: its firmware's hash and its parts.
+/// The file `r` stands at: its firmware's hash and its parts, those it does not have empty.
 fn read<'a, const N: usize>(r: &mut Cursor<'a>) -> Option<(u64, [&'a [u8]; N])> {
     let head = r.take(HASH_AT)?;
     if head.get(..TAG.len())? != TAG {
@@ -76,11 +77,12 @@ fn read<'a, const N: usize>(r: &mut Cursor<'a>) -> Option<(u64, [&'a [u8]; N])> 
     }
     let hash = r.le_u64()?;
     let rest = *r;
-    if r.le_u32()? as usize != N {
+    let n = r.le_u32()? as usize;
+    if !(1..=N).contains(&n) {
         return None;
     }
     let mut sizes = [0usize; N];
-    for s in &mut sizes {
+    for s in &mut sizes[..n] {
         *s = r.le_u32()? as usize;
     }
     let mut parts = [&[][..]; N];
@@ -153,8 +155,20 @@ mod tests {
         assert_eq!(pcs(&a), [0x200, 0x201, 0x300]);
     }
 
-    /// Another firmware's file, one cut anywhere, one with any byte changed, one of another number of DSPs and a single
-    /// DSP's profile are not read; what came whole before one is kept.
+    /// A file kept before the later parts were: those are empty, and beside a newer one the parts are joined all the same.
+    #[test]
+    fn a_file_of_fewer_parts_is_read() {
+        let old = phone_profile_bytes(b"fw", &[part(0x100, 1)]);
+        assert_eq!(two(&old, b"fw"), Some([part(0x100, 1), vec![]]));
+        let new = phone_profile_bytes(b"fw", &[part(0x100, 1), part(0x200, 2)]);
+        for both in [[&old[..], &new], [&new, &old]] {
+            let twice = [part(0x100, 1), part(0x100, 1)].concat();
+            assert_eq!(two(&both.concat(), b"fw"), Some([twice, part(0x200, 2)]));
+        }
+    }
+
+    /// Another firmware's file, one cut anywhere, one with any byte changed, one of more parts and a single DSP's profile
+    /// are not read; what came whole before one is kept.
     #[test]
     fn what_is_not_this_phone_s_is_not_read() {
         let f = phone_profile_bytes(b"fw", &[part(0x100, 1), part(0x200, 1)]);
@@ -166,7 +180,9 @@ mod tests {
             bad[n] ^= 0x10;
             assert_eq!(two(&bad, b"fw"), None, "byte {n} changed");
         }
-        assert_eq!(two(&phone_profile_bytes(b"fw", &[part(0x100, 1)]), b"fw"), None);
+        let more = [part(0x100, 1), part(0x200, 1), part(0x300, 1)];
+        assert_eq!(two(&phone_profile_bytes(b"fw", &more), b"fw"), None);
+        assert_eq!(two(&phone_profile_bytes(b"fw", &[]), b"fw"), None);
         assert_eq!(two(&part(0x100, 3), b"fw"), None);
         assert_eq!(two(&[f.as_slice(), &f[..40]].concat(), b"fw"), two(&f, b"fw"));
     }

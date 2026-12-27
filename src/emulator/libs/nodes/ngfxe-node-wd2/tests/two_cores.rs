@@ -22,6 +22,8 @@ use ngfxe_node_wd2::levers::{APP, TWO_CORES};
 use ngfxe_node_wd2::map::SDMA_BASE;
 use ngfxe_node_wd2::{TwoCoresStats, Wd2Node, Wd2Options, wiring};
 use ngfxe_pmic_uem::uemek;
+use ngfxe_xlat_c55x::cache::{ProfileEntry, parse_profiles, profile_bytes};
+use ngfxe_xlat_c55x::phone_profile::{entries_of, phone_profile_bytes, phone_profile_parts};
 
 /// The blocks' first ports: the 2G body's CTSI, coder and MFI.
 const CTSI0: u32 = 0x8000;
@@ -631,6 +633,84 @@ fn a_full_translator_begins_anew() {
             "{way:?}: {most} of {all} places with room for {}",
             all / 2
         );
+    }
+}
+
+/// The bytes the phone's firmware is known by in a file of blocks.
+fn firmware(n: &Wd2Node) -> Vec<u8> {
+    let m = &n.fab().mem;
+    m.stores.bytes(m.banks[0].0)[..0x1_0000].to_vec()
+}
+
+/// The blocks the second node made are kept, and in the next session its translator makes them at their first meeting, where
+/// a new one waits for 128. Whatever the list names, nothing of the phone shows it: the whole, a part of it, one of blocks
+/// that are not there.
+#[test]
+fn it_is_told_of_the_blocks_it_made_before() {
+    const SOON: u64 = 10_003;
+    let code = mcu_meets(9_001, 57, Meets::Waited, false);
+    // once through the loops is some 20,000 steps, and each turns less often than a new block waits for: by `SOON`, in the
+    // first round, no block is made without a list
+    let loops = |p: &mut Vec<u8>| {
+        for k in 0..40 {
+            work(p, 30);
+            add_one(p, 0x3000 + k);
+        }
+    };
+    let make = || interrupted_at(&code, 0x1000, 0x1100, &loops);
+    for way in [
+        &[TWO_CORES, OUT, TURNS, NEAR[0], NEAR[1], BLOCKS][..],
+        &[TWO_CORES, OUT, STAY, NEAR[0], NEAR[1], BLOCKS],
+        &[LINE, TWO_CORES, OUT, STAY, NEAR[0], NEAR[1], BLOCKS],
+    ] {
+        let session = |list: Option<&[u8]>, points: &[u64]| {
+            let left = Cell::new(([0; 2], Vec::new()));
+            let with = || {
+                let mut n = make();
+                assert!(list.is_none_or(|l| n.warm_xlat(l)));
+                n
+            };
+            in_each_way(&[way], &with, points, &[], &|n, s| {
+                left.set((s.blocks, n.xlat_profile().unwrap()));
+            });
+            left.take()
+        };
+        let parts = |file: &[u8]| phone_profile_parts::<3>(file, &firmware(&make())).unwrap();
+        let ([told, made], kept) = session(None, &[SOON, 200_003]);
+        let [dsp, mcu, second] = parts(&kept);
+        assert!(told == 0 && made > 40, "{way:?}: told {told}, made {made}");
+        assert_eq!(u64::from(entries_of(&second)), made, "{way:?}: each kept once");
+        let ([told, soon], _) = session(None, &[SOON]);
+        assert_eq!([told, soon], [0; 2], "{way:?}: none without the list");
+
+        let ([told, again], after) = session(Some(&kept), &[SOON]);
+        assert_eq!(told, made, "{way:?}: the whole list");
+        assert!(again > 5, "{way:?}: {again} of {made} at the first meeting");
+        let [_, _, after] = parts(&after);
+        assert!(entries_of(&after) >= entries_of(&second), "{way:?}: none lost");
+
+        let known = parse_profiles(&second).unwrap();
+        let list = |blocks: &[ProfileEntry]| {
+            let parts = [dsp.clone(), mcu.clone(), profile_bytes(blocks)];
+            phone_profile_bytes(&firmware(&make()), &parts)
+        };
+        let half = &known[..known.len() / 2];
+        let elsewhere = |by: u32| -> Vec<ProfileEntry> {
+            let moved = |e: &ProfileEntry| ProfileEntry {
+                pc: e.pc ^ by,
+                ..e.clone()
+            };
+            known.iter().map(moved).collect()
+        };
+        // half; each a byte off, within a bundle; each far from the program
+        for blocks in [half, &elsewhere(1), &elsewhere(0x4000)] {
+            let ([told, _], _) = session(Some(&list(blocks)), &[SOON, 60_009]);
+            assert_eq!(told, blocks.len() as u64, "{way:?}");
+        }
+        // a damaged file is none
+        let mut bad = kept.clone();
+        *bad.last_mut().unwrap() ^= 1;
+        assert!(!make().warm_xlat(&bad));
     }
 }
 

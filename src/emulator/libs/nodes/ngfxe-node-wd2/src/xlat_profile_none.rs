@@ -20,6 +20,18 @@ impl Wd2Node {
         None
     }
 
+    /// No translator: the second node made no block.
+    #[allow(clippy::unused_self, reason = "the translator's own takes it")]
+    pub(crate) const fn second_list(&self) -> Vec<u8> {
+        Vec::new()
+    }
+
+    /// No translator: nothing to keep.
+    #[allow(clippy::unused_self, reason = "the translator's own takes it")]
+    pub(crate) const fn keep_second(&mut self, made: &[u8]) {
+        let _ = made;
+    }
+
     /// No translator to warm.
     pub const fn warm_xlat(&mut self, profile: &[u8]) -> bool {
         let _ = profile;

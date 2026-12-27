@@ -305,6 +305,7 @@ impl Wired for Twin {
         counts(v, &mut b.counts);
         v.u32(&mut b.taken.most);
         v.u32(&mut b.taken.anew);
+        vec_bytes(v, &mut b.blocks);
     }
 
     fn ears_bytes(v: &mut dyn Visitor, e: &mut Ears) {
@@ -317,6 +318,7 @@ impl Wired for Twin {
             memory: Default::default(),
             counts: side.dsp_counts().expect("the DSP"),
             taken: Taken::default(),
+            blocks: Vec::new(),
         }
     }
 }

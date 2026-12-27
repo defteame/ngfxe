@@ -329,8 +329,8 @@ pub trait Runner {
     fn take(&mut self, truth: Box<Self::Truth>);
     /// Takes the DSP as `start` has it, at the top of its step with its lines given.
     fn start(&mut self, start: Box<Self::Start>);
-    /// The DSP as it stands.
-    fn body(&self) -> Self::Body;
+    /// The DSP as it stands, on its way home.
+    fn body(&mut self) -> Self::Body;
     /// The phone hears `ears` from now on. What the node has taken ahead stands until it is set back.
     fn hear(&mut self, ears: Self::Ears);
     /// Between two runs of the core, as it goes out and before each kept point: the time to give memory back.

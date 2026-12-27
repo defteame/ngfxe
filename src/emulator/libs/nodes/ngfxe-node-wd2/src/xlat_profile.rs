@@ -3,24 +3,39 @@
 //! **What the translators translated**, for a later session of the same firmware to start warm from
 //! ([`Wd2Node::xlat_profile`], [`Wd2Node::warm_xlat`]): one file (`ngfxe_xlat_c55x::phone_profile`) with a part each. The
 //! DSP's names its blocks with the state each was made for, the MCU's the addresses of its two sides' blocks with a hash
-//! of the code there (`ngfxe_xlat_arm::dispatch::listed`). Neither holds code: a block it names is made at its first
-//! meeting instead of after many, from the code as it stands and checked as any other. Not state.
+//! of the code there (`ngfxe_xlat_arm::dispatch::listed`). The third is the DSP's again, of the blocks made in the second
+//! node ([`crate::second`]), whose translator is told of those alone: it makes all it is told of ahead, and each takes
+//! memory in the page's second worker, met or not. None holds code: a block it names is made at its first meeting instead
+//! of after many, from the code as it stands and checked as any other. Not state.
 
 use alloc::vec::Vec;
 
+use ngfxe_xlat_c55x::cache::{parse_profiles, profile_bytes, profile_within};
 use ngfxe_xlat_c55x::phone_profile::{phone_profile_bytes, phone_profile_parts};
 
 use crate::node::Wd2Node;
 
-/// The file's parts: the DSP's, then the MCU's.
-pub(crate) const PARTS: usize = 2;
+/// The file's parts: the DSP's, the MCU's, then the DSP's in the second node.
+pub(crate) const PARTS: usize = 3;
 pub(crate) const DSP: usize = 0;
 #[cfg(mcu_xlat)]
 pub(crate) const MCU: usize = 1;
+pub(crate) const SECOND: usize = 2;
+
+/// The bytes of the second node's list at most, some 4,400 blocks: it goes with one start, and a page's line has room for
+/// no more beside the rest (`ngfxe-core`'s `src/second.ts`: `ORDER_BYTES`).
+const SECOND_BYTES: usize = 1 << 20;
 
 /// The boot flash's first bytes, which the running firmware is known by in a profile: Nokia's ROM digests lie there
 /// (`ngfxe_fw_mcu::wd2`), and the phone writes far above them.
 const FIRMWARE_BYTES: usize = 0x1_0000;
+
+/// `parts` as the file of the firmware in the boot flash `nor`: without the second node's list where there is none, as such
+/// a file was before there was one.
+fn file(nor: &[u8], parts: &[Vec<u8>; PARTS]) -> Vec<u8> {
+    let n = if parts[SECOND].is_empty() { SECOND } else { PARTS };
+    phone_profile_bytes(known_by(nor), &parts[..n])
+}
 
 /// The bytes the firmware in the boot flash `nor` is known by ([`FIRMWARE_BYTES`]).
 fn known_by(nor: &[u8]) -> &[u8] {
@@ -38,7 +53,10 @@ pub fn plain_profile(nor: &[u8], profile: &[u8]) -> Option<Vec<u8>> {
     if !parts[MCU].is_empty() {
         parts[MCU] = ngfxe_xlat_arm::dispatch::listed::plain::<{ crate::mcu_xlat::LISTED }>(&parts[MCU])?;
     }
-    Some(phone_profile_bytes(known_by(nor), &parts))
+    if !parts[SECOND].is_empty() {
+        parts[SECOND] = ngfxe_xlat_c55x::cache::plain_profile(&parts[SECOND])?;
+    }
+    Some(file(nor, &parts))
 }
 
 impl Wd2Node {
@@ -71,7 +89,22 @@ impl Wd2Node {
                 *part = now;
             }
         }
-        Some(phone_profile_bytes(self.firmware_bytes(), &parts))
+        parts[SECOND] = self.second_list();
+        Some(file(self.firmware_bytes(), &parts))
+    }
+
+    /// The blocks the second node's translator made in this session and those it was warmed from, each once, the first ones
+    /// where they are more than [`SECOND_BYTES`]; empty where there is none.
+    pub(crate) fn second_list(&self) -> Vec<u8> {
+        match parse_profiles(&self.xlat_parts[SECOND]) {
+            Some(made) if !made.is_empty() => profile_bytes(profile_within(&made, SECOND_BYTES)),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Keeps the blocks `made` names, which the second node's translator made since it was last asked.
+    pub(crate) fn keep_second(&mut self, made: &[u8]) {
+        self.xlat_parts[SECOND].extend_from_slice(made);
     }
 
     /// Warms the translators from earlier sessions' profiles ([`Wd2Node::xlat_profile`]'s, back to back); one that is off
