@@ -82,7 +82,9 @@ async function opened(context, url, { preload = null, log = () => {} } = {}) {
     eval: (e) => tab.evaluate(e),
     state: () => tab.evaluate("window.__ngfxe ? window.__ngfxe.state() : null").catch(() => null),
     click: (x, y) => tab.mouse.click(x, y),
-    async key(k, down, { modifiers = 0 } = {}) {
+    // the keys held with it are named in `k` or in `extra`, as cdp.mjs's page takes them
+    async key(k, down, extra = {}) {
+      const { modifiers = 0 } = { ...k, ...extra };
       const held = ["Alt", "Control", "Meta", "Shift"].filter((_, i) => modifiers & (1 << i));
       for (const m of held) await tab.keyboard.down(m);
       await (down ? tab.keyboard.down(keyName(k)) : tab.keyboard.up(keyName(k)));
