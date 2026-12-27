@@ -53,6 +53,18 @@ describe("a storage worker append", () => {
     expect(saved).toEqual([0xff, 0, 0, 1, 0xff, 0x41]);
   });
 
+  it.each(["NoModificationAllowedError", "InvalidStateError"])(
+    "takes WebKit's and Chrome's %s for a held file",
+    async (name) => {
+      const request: Append = {
+        id: 1,
+        bytes: new Uint8Array([0]),
+        file: { createSyncAccessHandle: () => Promise.reject(new DOMException("held", name)) },
+      };
+      expect((await append(request)).error).toEqual({ message: "held", opening: true, held: true });
+    },
+  );
+
   it("allows a retry only when the open itself found the file held", async () => {
     const { request, calls, saved } = file("open");
     expect((await append(request)).error).toEqual({ message: "held", opening: true, held: true });

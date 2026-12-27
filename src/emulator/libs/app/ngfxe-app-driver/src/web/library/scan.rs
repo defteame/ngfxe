@@ -74,6 +74,18 @@ pub(in crate::web) async fn nand_lost(store: &Store, die: &str, image: &str) -> 
     own != from && store.exists(&from).await && store.missing(&own).await == Ok(true)
 }
 
+/// Why the file `path`, which is there and was waited for, does not open: the storage's words (another tab has it
+/// open).
+async fn unopened(store: &Store, path: &str) -> String {
+    match store.open_waiting(path, 0.0).await {
+        Ok(f) => {
+            f.close();
+            format!("{path}: it did not open in time")
+        }
+        Err(e) => e,
+    }
+}
+
 /// A phone folder's kept state as last committed (`ngfxe_app_shell::journal`): the newest whole record of its journal
 /// written into its die and its NAND, the files it has (the SIM card, the clock) into theirs, then the journal
 /// released, so a write cut short by a closed page or browser is finished before the die is read. Nothing to do where
@@ -96,7 +108,7 @@ pub(in crate::web) async fn settle(store: &Store, dir: &PhoneDir, wait: f64) -> 
         // one that is there and does not open may hold the newest record
         let why = match store.missing(p).await {
             Ok(true) => continue,
-            Ok(false) => "the journal does not open".to_owned(),
+            Ok(false) => unopened(store, p).await,
             Err(e) => e,
         };
         for (_, f) in &journal {
@@ -135,7 +147,7 @@ pub(in crate::web) async fn settle(store: &Store, dir: &PhoneDir, wait: f64) -> 
         None => match store.missing(&dir.die()).await {
             // no die: nothing a record could be written into
             Ok(true) => Ok(None),
-            Ok(false) => Err("the kept die does not open".to_owned()),
+            Ok(false) => Err(unopened(store, &dir.die()).await),
             Err(e) => Err(e),
         },
     };

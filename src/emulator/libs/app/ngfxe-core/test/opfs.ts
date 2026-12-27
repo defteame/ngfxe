@@ -32,16 +32,18 @@
 // move over a file (the last step of the core's whole-file write), or a write through an access handle, named by its
 // path and bytes (a temporary's: Chrome refuses a full storage's write there, before any move; or the file's own, which
 // the core writes in place when the move is refused), leaving the file as it was. Given `hold`, it never answers the
-// requests it names (a folder or a file looked up, a file's access handle or its `File`, a folder's listing, a
-// move), as a browser whose storage has stopped answering: how a test holds back a stage of the core's work; each
-// request held is in the tally. Given `slow`, a move or a file's access handle is answered only after the time it
-// names, or once the promise it gives settles (a storage slow to answer), and given `slowLookup`, so is a file's
-// look-up. Given `unreadable`, a file it names is there and gives neither an access handle nor its bytes, and with
-// `"lookup"` is not even looked up (`NotReadableError`, `UnknownError`: a storage that fails for a moment).
-// Two cores on one stand-in are two tabs of one browser: what `getDirectory()` gives belongs to the tab named last
-// (`asTab`), every request says whose it is, and `changed` is told of each change and its tab. `bytesRead` is told of
-// each read through an access handle. `askedOpen` answers for the `File` of a file that has an access handle open: it is
-// given once that settles, and what it throws is the browser's refusal.
+// requests it names (a folder or a file looked up, a file's access handle or its `File`, a folder's listing, a move),
+// as a browser whose storage has stopped answering: how a test holds back a stage of the core's work; each request held
+// is in the tally. Given `slow`, a move or a file's access handle is answered only after the time it names, or once the
+// promise it gives settles (a storage slow to answer), and given `slowLookup`, so is a file's look-up. Given
+// `unreadable`, a file it names is there and gives neither an access handle nor its bytes, and with `"lookup"` is not
+// even looked up (`NotReadableError`, `UnknownError`: a storage that fails for a moment). With `webkit` it is WebKit's
+// in two things, as its source has them (`FileSystemStorageHandle`, read 26 December 2026): a second access handle is
+// refused with `InvalidStateError`, and a file moves over one that has a handle open, which goes on with the file it
+// opened. Two cores on one stand-in are two tabs of one browser: what `getDirectory()` gives belongs to the tab named
+// last (`asTab`), every request says whose it is, and `changed` is told of each change and its tab. `bytesRead` is told
+// of each read through an access handle. `askedOpen` answers for the `File` of a file that has an access handle open:
+// it is given once that settles, and what it throws is the browser's refusal.
 //
 // `clearOpfs()` deletes the whole of it with files open, as Chrome does when the disk is full or a person clears the
 // site's data ([C], Chrome 159, measured): what is open can still be read and written, no folder or file asked of the
@@ -142,6 +144,9 @@ const turn = (): Promise<void> => new Promise((ok) => setImmediate(ok));
 const LOCKED =
   "Failed to execute 'createSyncAccessHandle' on 'FileSystemFileHandle': Access Handles cannot be created if there is " +
   "another open Access Handle or Writable stream associated with the same file.";
+
+/** Whether it answers as WebKit's storage does (`installOpfs`'s `webkit`). */
+let asWebkit = false;
 
 class FileNode {
   data = new Uint8Array(0);
@@ -356,7 +361,10 @@ export class FileSystemFileHandle extends FileSystemHandle {
     if (there instanceof DirNode) {
       throw new DOMException("The path supplied exists, but was not an entry of requested type.", "TypeMismatchError");
     }
-    if (this.#node.handle || (there && there !== this.#node && there.handle)) {
+    if (asWebkit && this.#node.handle) {
+      throw new DOMException("Some AccessHandle is active", "InvalidStateError");
+    }
+    if (this.#node.handle || (!asWebkit && there && there !== this.#node && there.handle)) {
       throw new DOMException(
         "Failed to execute 'move' on 'FileSystemHandle': An attempt was made to modify an object where modifications are " +
           "not allowed.",
@@ -454,7 +462,9 @@ async function accessHandle(
   if (n.gone) {
     error = new DOMException("A requested file or directory could not be found.", "NotFoundError");
   } else if (n.handle) {
-    error = new DOMException(LOCKED, "NoModificationAllowedError");
+    error = asWebkit
+      ? new DOMException("The object is in an invalid state.", "InvalidStateError")
+      : new DOMException(LOCKED, "NoModificationAllowedError");
     tally.refused.push({ path, error: `${error.name}: ${error.message}` });
   } else {
     granted = new FileSystemSyncAccessHandle(n, path, tally, tab);
@@ -647,6 +657,7 @@ export function installOpfs(
     bytesRead: toldOfRead = () => undefined,
     askedOpen: answer = () => Promise.resolve(),
     aged = false,
+    webkit = false,
   }: {
     unreadable?: (path: string, lookup: boolean, tab: string) => boolean;
     refuse?: (path: string, bytes?: Uint8Array) => boolean;
@@ -664,8 +675,11 @@ export function installOpfs(
     slowLookup?: (path: string, create: boolean, tab: string) => Late;
     /** The files given last written an hour ago (a browser's storage from a session before). */
     aged?: boolean;
+    /** WebKit's answers where they differ from Chrome's (module head). */
+    webkit?: boolean;
   } = {},
 ): OpfsTally {
+  asWebkit = webkit;
   refuseWrite = refuse;
   holdRequest = hold;
   slowRequest = slow;

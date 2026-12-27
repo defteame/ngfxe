@@ -133,6 +133,10 @@ mod tests {
                 "Access Handles cannot be created if there is another open Access Handle",
                 "another tab holds its files",
             ),
+            (
+                "phones/a/die.j0: another tab has it open (The object is in an invalid state.)",
+                "another tab holds its files",
+            ),
             ("UnknownError", "this browser's storage refused it"),
             ("", "this browser's storage refused it"),
         ] {

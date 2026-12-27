@@ -11,7 +11,7 @@
 // before, when B runs the memory its folder holds (else B's changed blocks go into another memory than they were changed
 // in), when A is told, and when B is told what it waits for. Prints one JSON line; exits 0 when it passed.
 //
-//   node opfs-take-over.ts --wasm DIR --image FILE --at list|log|options|memory|start|stopping|stopped
+//   node opfs-take-over.ts --wasm DIR --image FILE --at list|log|options|memory|start|stopping|stopped [--as webkit]
 //
 //   list     the list of the files that came with the phone, made when they are asked for
 //   log      the phone's log, written about once a second
@@ -20,6 +20,8 @@
 //   start    A's own start, its last files not written yet
 //   stopping A's phone stopped, and still finishing what it writes: it ends there, and nothing of it is written
 //   stopped  the last files of A's stopped phone
+//
+//   --as webkit the storage answers as Safari's does (test/opfs.ts)
 
 import { gunzipSync } from "node:zlib";
 
@@ -48,7 +50,7 @@ const LATE: Record<string, [file: string, step: "move" | "handle", after?: strin
 const late = LATE[at];
 if (!wasm || !image || !late) {
   console.error(
-    "usage: node opfs-take-over.ts --wasm DIR --image FILE --at list|log|options|memory|start|stopping|stopped",
+    "usage: node opfs-take-over.ts --wasm DIR --image FILE --at list|log|options|memory|start|stopping|stopped [--as webkit]",
   );
   process.exit(2);
 }
@@ -102,6 +104,7 @@ installLocks((name) => {
   }
 });
 installOpfs(new Map(), {
+  webkit: opt("--as") === "webkit",
   slow: (path, what, tab) => {
     const f = file(path);
     if (taking && !holding && tab === "B" && f !== null) {

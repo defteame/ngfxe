@@ -52,6 +52,11 @@ const ROOT: &str = "ngfxe";
 const IDB_NAME: &str = "ngfxe";
 const IDB_STORE: &str = "files";
 
+/// The names of a refusal to open a file (OPFS) that another context has open: the specification's, which Chrome gives,
+/// and WebKit's (its `FileSystemStorageHandle::createSyncAccessHandle`), so Safari's. The second has other causes too:
+/// it is taken for this one only where a file is opened, and only for as long as a file held is waited for.
+const HELD: [&str; 2] = ["NoModificationAllowedError", "InvalidStateError"];
+
 /// The folder (under the root) where a whole file is written before it is moved into place; no listing of the core's
 /// reads it.
 pub const WRITING: &str = ".writing";
@@ -254,11 +259,8 @@ impl Opfs {
             })))),
             Err(e) => {
                 self.owners.borrow_mut().failed(&share);
-                let held = Reflect::get(&e, &JsValue::from_str("name"))
-                    .ok()
-                    .and_then(|n| n.as_string())
-                    .is_some_and(|n| n == "NoModificationAllowedError");
-                Err((format!("{path}: {}", js_err(&e)), held))
+                let held = error_name(&e).is_some_and(|n| HELD.contains(&n.as_str()));
+                Err((unopened(path, held, &e), held))
             }
         }
     }
@@ -304,8 +306,9 @@ impl Opfs {
             if !flag("opening") {
                 return Err(js_err(&e));
             }
-            if !flag("held") || js_sys::Date::now() >= until {
-                return Err(format!("{path}: {}", js_err(&e)));
+            let held = flag("held");
+            if !held || js_sys::Date::now() >= until {
+                return Err(unopened(path, held, &e));
             }
             sleep_ms(25).await;
         }
@@ -615,6 +618,17 @@ fn error_name(e: &JsValue) -> Option<String> {
     Reflect::get(e, &JsValue::from_str("name"))
         .ok()
         .and_then(|n| n.as_string())
+}
+
+/// Why `path` did not open, for the error `e`: a file another context has open ([`HELD`]) in the same words whatever
+/// the browser says of it.
+fn unopened(path: &str, held: bool, e: &JsValue) -> String {
+    let raw = js_err(e);
+    if held {
+        format!("{path}: another tab has it open ({raw})")
+    } else {
+        format!("{path}: {raw}")
+    }
 }
 
 /// Waits `ms` (a worker's timer; under Node one that holds nothing open).

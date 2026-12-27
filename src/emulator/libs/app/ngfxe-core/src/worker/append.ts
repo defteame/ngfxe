@@ -22,6 +22,10 @@ export interface Answer {
   error?: { message: string; opening: boolean; held: boolean };
 }
 
+/** The names of a refusal to open a file another context has open: the specification's, which Chrome gives, and
+ *  WebKit's (the core's store, `store.rs`, knows the same two). */
+const HELD = ["NoModificationAllowedError", "InvalidStateError"];
+
 /** Keep the file handle referenced until the browser grants the request. Close even on a partial write. */
 export async function append(request: Append): Promise<Answer> {
   const { id, bytes } = request;
@@ -38,7 +42,7 @@ export async function append(request: Append): Promise<Answer> {
     }
     return { id };
   } catch (e) {
-    const held = opening && e instanceof DOMException && e.name === "NoModificationAllowedError";
+    const held = opening && e instanceof DOMException && HELD.includes(e.name);
     return { id, error: { message: errorText(e), opening, held } };
   }
 }

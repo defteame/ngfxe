@@ -2159,10 +2159,48 @@ fn pages_opened_at_once_all_have_the_phones() {
     assert_eq!(r["ok"], true, "{test}: {r}");
 }
 
-/// What a tab still writes into a phone's folder as another tab takes the phone over (`opfs-take-over.ts`): each write a
-/// page makes by itself, a start's and a stop's, on its way to a slow storage at that moment. It ends before the other
-/// tab's start reads the folder, which says that it waits; so that tab runs the memory its folder holds, never one
-/// written over since. A stopped phone that still finishes what it writes ends there, and writes nothing more.
+/// A phone's start while another tab has a file of it open (`opfs-held.ts`): it waits for one let go after a moment,
+/// and gives up on one never let go, after its wait and in plain words. Once with a storage that answers as Chrome's
+/// does, once as Safari's.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_s_start_waits_for_a_file_another_tab_has_open() {
+    let test = "web_core::a_phone_s_start_waits_for_a_file_another_tab_has_open";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    for engine in [&[][..], &["--as", "webkit"]] {
+        let out = Command::new(&node)
+            .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-held.ts"))
+            .arg("--wasm")
+            .arg(&dist)
+            .arg("--image")
+            .arg(&die)
+            .args(engine)
+            .output()
+            .expect("node runs");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+            panic!(
+                "{test} ({engine:?}): no answer from opfs-held.ts: {text} {}",
+                String::from_utf8_lossy(&out.stderr)
+            )
+        });
+        let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+        say(&format!("{test} ({engine:?}): {r}"));
+        assert_eq!(r["ok"], true, "{test} ({engine:?}): {r}");
+    }
+}
+
+/// What a tab still writes into a phone's folder as another tab takes the phone over (`opfs-take-over.ts`): each write
+/// a page makes by itself, a start's and a stop's, on its way to a slow storage at that moment. It ends before the
+/// other tab's start reads the folder, which says that it waits; so that tab runs the memory its folder holds, never
+/// one written over since. A stopped phone that still finishes what it writes ends there, and writes nothing more. Once
+/// with a storage that answers as Chrome's does, once as Safari's: they name a file another tab has open differently.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn nothing_is_written_into_a_phone_another_tab_took_over() {
@@ -2175,7 +2213,12 @@ fn nothing_is_written_into_a_phone_another_tab_took_over() {
     };
     let Some(node) = node_or_skip(test) else { return };
     let mut red = Vec::new();
-    for at in ["memory", "log", "list", "options", "start", "stopping", "stopped"] {
+    let writes = ["memory", "log", "list", "options", "start", "stopping", "stopped"];
+    // as Chrome's storage answers, and as Safari's does
+    let runs = [&[][..], &["--as", "webkit"]]
+        .into_iter()
+        .flat_map(|e| writes.map(|at| (at, e)));
+    for (at, engine) in runs {
         let out = Command::new(&node)
             .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-take-over.ts"))
             .arg("--wasm")
@@ -2183,17 +2226,18 @@ fn nothing_is_written_into_a_phone_another_tab_took_over() {
             .arg("--image")
             .arg(&die)
             .args(["--at", at])
+            .args(engine)
             .output()
             .expect("node runs");
         let text = String::from_utf8_lossy(&out.stdout);
         let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
             panic!(
-                "{test} ({at}): no answer from opfs-take-over.ts: {text} {}",
+                "{test} ({at} {engine:?}): no answer from opfs-take-over.ts: {text} {}",
                 String::from_utf8_lossy(&out.stderr)
             )
         });
         let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
-        say(&format!("{test} ({at}): {r}"));
+        say(&format!("{test} ({at} {engine:?}): {r}"));
         let checks = [
             "b_holds_the_folder",
             "b_asks_nothing_before",
@@ -2205,11 +2249,11 @@ fn nothing_is_written_into_a_phone_another_tab_took_over() {
         ];
         for name in checks {
             if r["checks"][name] != true {
-                red.push(format!("{at}: {name}"));
+                red.push(format!("{at} {engine:?}: {name}"));
             }
         }
         if r["ok"] != true && red.is_empty() {
-            red.push(format!("{at}: {r}"));
+            red.push(format!("{at} {engine:?}: {r}"));
         }
     }
     assert!(red.is_empty(), "{test}: {red:?}");
