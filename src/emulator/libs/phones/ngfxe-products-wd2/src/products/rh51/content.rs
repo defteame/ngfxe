@@ -133,22 +133,37 @@ const PC_SUITE: SyncNames = SyncNames {
     ),
 };
 
-static SYNCS: [SyncCaps; 1] = [SyncCaps {
-    transport: Transport::Usb,
-    notes: true,
-    // its cable has no function that says one, and it synchronises without
-    version: None,
-    names: Some(PC_SUITE),
-    quiet: true,
-    ev: Ev::c(
-        "run: V 4.0421.4's factory die at its idle screen, a USB cable in its Pop-Port and nothing pressed: contacts, \
-         meetings, to-dos and notes from the PC, new, changed and deleted, and the phone's own to an empty PC",
-    ),
-}];
+static SYNCS: [SyncCaps; 2] = [
+    SyncCaps {
+        transport: Transport::Usb,
+        notes: true,
+        // its cable has no function that says one, and it synchronises without
+        version: None,
+        names: Some(PC_SUITE),
+        quiet: true,
+        ev: Ev::c(
+            "run: V 4.0421.4's factory die at its idle screen, a USB cable in its Pop-Port and nothing pressed: \
+             contacts, meetings, to-dos and notes from the PC, new, changed and deleted, and the phone's own to an \
+             empty PC",
+        ),
+    },
+    SyncCaps {
+        transport: Transport::Bluetooth,
+        notes: true,
+        version: None,
+        names: Some(PC_SUITE),
+        quiet: true,
+        ev: Ev::c(
+            "run: V 4.0421.4's factory die at its idle screen with its Bluetooth on, the PC's code entered the first \
+             time and \"Accept connection request from ngfxe PC?\" answered with Yes each time: contacts, a meeting, \
+             a to-do and a note from the PC, new, changed and deleted, and the phone's own to an empty PC",
+        ),
+    },
+];
 
 /// 7610, V 4.0421.4. The operator's settings as authenticated client provisioning, one message for the internet and the
 /// picture messages, saved from the Inbox \[C:run\]; the home page is the browser's first bookmark \[C:run\]. Files and
-/// programs over the USB cable, and into the Inbox over Bluetooth, and its entries the same as a PC's over the cable
+/// programs over the USB cable, and into the Inbox over Bluetooth, and its entries the same as a PC's over either
 /// \[C:run\].
 pub static RH51_4_0421_4: ContentCaps = ContentCaps {
     id: "rh51-v4.0421.4",
