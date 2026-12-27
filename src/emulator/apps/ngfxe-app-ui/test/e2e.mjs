@@ -97,6 +97,9 @@
 //            6600's) Phone content of a phone that takes files on its card alone: four files added from the kinds, each in
 //            its folder and in the phone's own File manager, two deleted in one switching off, a folder made, filled and
 //            deleted, none taken without a card (`./card-content.mjs`)
+//   usb-cable  (--shots DIR, --card-files PICTURE,TEXT,JAVA,SYMBIAN, --devices desktop,iphone; --die: a 7610's) the USB
+//            cable put in and out by a person's hand, four files added over it while the phone runs, both apps installed
+//            by the phone's own installer, a folder made and deleted, the cable in and out by itself (`./usb-cable.mjs`)
 //   tiku-home  --die a 6230 die (its final.nand beside it) brought in on Home: at `?flag.models.early=on` its two
 //            files picked, its folder picked and its folder dropped, each on a fresh page (the family's module loads,
 //            the image is listed as the 6230's); without the flag its two files picked (left out as the 6230's flash
@@ -197,6 +200,7 @@ import { fbusFrame, freePort, tcpClient } from "./links.mjs";
 import { linksReachScenes } from "./links-reach.mjs";
 import { newPhoneScenes } from "./e2e-new-phone.mjs";
 import { soundScenes } from "./sound.mjs";
+import { usbCableScene } from "./usb-cable.mjs";
 import { vibraScenes } from "./vibra-heard.mjs";
 import { popPort } from "./pop-port.mjs";
 import { DEMO_SCENES, EDITOR_SCENES, TOUCH_SCENES } from "./skin-editor-scenes.mjs";
@@ -5590,6 +5594,7 @@ const needsDie = new Set([
   "card-handson",
   "card-delete",
   "card-content",
+  "usb-cable",
   "install-cancel",
   "export-image",
   "import",
@@ -5736,6 +5741,15 @@ const all = {
   "card-content": () =>
     cardContentScene(
       { page, importDie, downloads, at: withQuery(url, "flag.models.early", "on"), die },
+      {
+        shots: opt("--shots", null),
+        files: opt("--card-files")?.split(","),
+        devices: opt("--devices", "desktop,iphone").split(","),
+      },
+    ),
+  "usb-cable": () =>
+    usbCableScene(
+      { page, importDie, at: withQuery(url, "flag.models.early", "on") },
       {
         shots: opt("--shots", null),
         files: opt("--card-files")?.split(","),
