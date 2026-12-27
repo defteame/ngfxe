@@ -2217,6 +2217,82 @@ export async function typePhone(p, text) {
   }
 }
 
+/** The words over the soft keys of a Series 60 phone (a 7610, a 6600): the share of dark pixels in the left and in the
+ *  right third of its display's rows 191 to 206 (of 208), dark against the lightest there; 0 where no word stands. Read
+ *  from the screen as the browser shows it, so at any scale and light. The first start's questions have a left one alone
+ *  (*OK*), the idle screen (*Camera*, *Go to*) and a note over it (*Show*, *Exit*) both, each its own shares; the white
+ *  screens of the start, the screen saver and a dark display have none. */
+export async function softKeys(p) {
+  const { w, h, px } = pngPixels(Buffer.from(await screen(p), "base64"));
+  const [top, bottom] = [Math.ceil((h * 191) / 208), Math.floor((h * 207) / 208)];
+  const light = (x, y) => {
+    const i = 4 * (y * w + x);
+    return 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+  };
+  let most = 0;
+  for (let y = top; y < bottom; y++) for (let x = 0; x < w; x++) most = Math.max(most, light(x, y));
+  const word = (from, to) => {
+    let [dark, all] = [0, 0];
+    for (let y = top; y < bottom; y++) {
+      for (let x = Math.ceil(w * from); x < Math.floor(w * to); x++) {
+        all++;
+        if (light(x, y) < 0.35 * most) dark++;
+      }
+    }
+    return dark > 0.03 * all ? dark / all : 0;
+  };
+  return { left: word(0.01, 0.33), right: word(0.67, 0.99) };
+}
+
+/** Whether two looks at the soft keys (`softKeys`) saw the same words: *Show* and *Exit* are 0.035 from the idle screen's
+ *  [C:run: `rh51-v4.0421.4`, `nhl10-v5.53.0`]. */
+const sameWords = (a, b) => Math.abs(a.left - b.left) < 0.015 && Math.abs(a.right - b.right) < 0.015;
+
+/** How long a Series 60 phone is given to its first idle screen, ms of the machine's time. */
+const FIRST_IDLE_MS = 150_000;
+
+/** A new Series 60 phone (a 7610, a 6600), just started, brought to its idle screen, whether its flash image asks for the
+ *  time and the date first or not: *OK* pressed while a question stands (`softKeys`). Then left alone until `settled` ms
+ *  of its time after this began: its clock is stored, the operator's settings have come, and the note of their message
+ *  was closed as it came (*Exit*; the end key only puts it behind the idle screen). `press(key)` and `ran(ms)` are the
+ *  scene's own. The idle screen stands at the end, its light on. Returns how many questions the phone asked. */
+export async function firstIdle(p, { press, ran, settled }) {
+  const from = await guestMs(p);
+  const since = async () => (await guestMs(p)) - from;
+  let asked = 0;
+  // no key before: one that meets the start-up animation breaks the phone's start (core-gone.mjs's `STARTING_MS`)
+  await ran(25_000);
+  let idle = null;
+  while (idle === null) {
+    const before = await softKeys(p);
+    await ran(1000);
+    // S60 draws a view in parts, and a key before it stands is lost
+    const words = await softKeys(p);
+    if (sameWords(words, before) && words.left > 0) {
+      if (words.right > 0) idle = words;
+      else {
+        if (asked === 2) throw new Error("the phone asks a third question at its first start");
+        asked++;
+        await press("lsk");
+        await ran(3000);
+      }
+    }
+    if ((await since()) > FIRST_IDLE_MS) {
+      throw new Error(`no idle screen ${FIRST_IDLE_MS / 1000} s after the first start (${asked} questions answered)`);
+    }
+  }
+  while ((await since()) < settled) {
+    const words = await softKeys(p);
+    if (words.left > 0 && words.right > 0 && !sameWords(words, idle)) await press("rsk");
+    await ran(2000);
+  }
+  // the light on, the screen saver gone
+  await press("end");
+  await ran(1500);
+  if (!sameWords(await softKeys(p), idle)) throw new Error("something stands over the idle screen of a new phone");
+  return asked;
+}
+
 /** Waits until the screen is not `before` (within `guest` ms of the machine's time): the new screen, or null. */
 export async function screenMoved(p, before, guest = 6000) {
   await running(p);

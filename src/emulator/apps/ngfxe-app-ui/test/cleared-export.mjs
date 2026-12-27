@@ -14,6 +14,7 @@ import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import {
   answerExport,
   clickSettled,
+  firstIdle,
   guestMs,
   guestWait,
   menuAway,
@@ -42,18 +43,16 @@ const KEEPS_MS = 15_000;
 /** The longest a step waits on the wall, ms (the phone's own DSP code in a browser). */
 const WALL_MS = 20 * 60_000;
 
-/** On each phone's keys, by its product: what a new phone asks first, answered, and a contact written from the idle
- *  screen. `[key, ms]`: a key, and how long after it the phone is left alone, ms of its own time; `{ text }`, `{ number }`:
- *  typed. */
+/** On each phone's keys, by its product: a contact written from the idle screen. `[key, ms]`: a key, and how long after
+ *  it the phone is left alone, ms of its own time; `{ text }`, `{ number }`: typed. `settled`: a Series 60 phone's, how
+ *  long after its first start it has stored its clock (`firstIdle`). */
 const WALKS = {
   // the 6220: Menu › Contacts (the third) › Add contact (its second), the name, the number
   "RH-20": {
-    first: [],
     contact: ["lsk", "down", "down", "lsk", "down", "lsk", { text: NAME }, "lsk", { number: NUMBER }, "lsk"],
   },
   // the 6230: the same by its middle key
   "RH-12": {
-    first: [],
     contact: [
       "select",
       "down",
@@ -67,16 +66,11 @@ const WALKS = {
       "select",
     ],
   },
-  // the 7610: its place and time; Menu › Contacts (the second of its first row), New contact, the first name, the last
+  // the 7610: Menu › Contacts (the second of its first row), New contact, the first name, the last
   // name, company and job title passed by, the number, Done. The first press down may only end the name's last letter;
   // where it does not, the fifth is past the first number's field in the next one's
   "RH-51": {
-    first: [
-      ["lsk", 4000],
-      ["lsk", 22_000],
-      ["rsk", 1500],
-      ["end", 75_000],
-    ],
+    settled: 143_000,
     contact: [["menu", 4000], "right", ["select", 3000], ["lsk", 1500], ["select", 3000], { text: NAME }].concat([
       "down",
       "down",
@@ -177,8 +171,10 @@ export async function clearedExport(h, { zip, file, shots }) {
     const w = WALKS[row.product];
     if (!w) throw new Error(`${row.product}: no contact is written here (WALKS)`);
     await powerOn(p, 1, row.name);
-    await ran(RUNS_MS);
-    await walk(w.first);
+    if (w.settled) {
+      const press = (k) => tapPhone(p, k, 200, 0);
+      seen.asked = await firstIdle(p, { press, ran, settled: w.settled });
+    } else await ran(RUNS_MS);
     await shot("idle");
     await walk(w.contact);
     await ran(KEEPS_MS);

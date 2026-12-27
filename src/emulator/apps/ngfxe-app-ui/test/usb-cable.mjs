@@ -2,7 +2,7 @@
 // e2e.mjs's `usb-cable` scene: the USB cable of a phone that takes one (a 7610; `--die`, on a page that offers the models
 // still being brought up) as a person uses it, in a desktop's window and an iPhone's (`--devices desktop,iphone`).
 //
-// A new phone instance, its first start's questions answered. The cable is put into the Pop-Port by the Configuration's
+// A new phone instance, brought to its first idle screen. The cable is put into the Pop-Port by the Configuration's
 // row, taken out and put in again by its PC key, and shown by the row under Actions. Then `--card-files
 // PICTURE,TEXT,JAVA,SYMBIAN` are added while the phone runs: the install queue sends each over the cable, the phone's own
 // installer comes up for the two apps, and its questions are answered with the left selection key. A folder is made in the
@@ -18,6 +18,7 @@ import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import {
   choose,
   clickSettled,
+  firstIdle,
   key,
   menuAway,
   menuSection,
@@ -33,16 +34,9 @@ const DEVICES = {
   desktop: { extra: ["--window-size=1440,900"] },
   iphone: { viewport: { width: 390, height: 844, deviceScaleFactor: 3, mobile: true } },
 };
-/** The first start's questions: each key and how long the phone works on it, ms of its own time. */
-const FIRST = [
-  ["lsk", 4000],
-  ["lsk", 22_000],
-  ["rsk", 1500],
-  ["end", 3000],
-];
-/** How long after them the phone has stored its clock and the operator's settings have come as a message, ms of its own
- *  time. */
-const SETTLED_MS = 95_000;
+/** How long after its first start the phone has stored its clock and the operator's settings have come as a message, ms
+ *  of its own time. */
+const SETTLED_MS = 156_000;
 /** The longest a file takes from its adding to its end, with the phone's questions, ms of its own time. */
 const INSTALL_MS = 240_000;
 /** The longest one change of the phone's files takes, ms of its own time. */
@@ -245,18 +239,9 @@ async function walk(p, { device, files, shots, start }) {
 
   await step("new-phone", async () => {
     await start();
-    await ran(30_000);
-    for (const [k, ms] of FIRST) {
-      await press(k);
-      await ran(ms);
-    }
-    await ran(SETTLED_MS);
-    // the message's note (Show, Exit) lies over whatever comes next: closed, and the light on
-    for (const k of ["end", "rsk", "end"]) {
-      await press(k);
-      await ran(1500);
-    }
+    const asked = await firstIdle(p, { press, ran, settled: SETTLED_MS });
     await shot("idle");
+    return { asked };
   });
   await step("cable-in", async () => {
     await plug(CABLE, "configuration");

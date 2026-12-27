@@ -2,7 +2,7 @@
 // *Phone content* of a phone that takes files on its memory card alone (a 6600), as a person uses it: e2e.mjs's
 // `card-content` scene in the web app (on a page that offers the models still being brought up; `--die`), in a
 // desktop's window and an iPhone's (`--devices desktop,iphone`), and desktop-e2e.mjs's in the desktop app
-// (`cardContentWalk`). A new phone instance with its empty card, its first start's questions answered; its kinds and
+// (`cardContentWalk`). A new phone instance with its empty card, brought to its first idle screen; its kinds and
 // *All files*; four files (`--card-files PICTURE,TONE,APP,TEXT`) added from the kinds (asked, the phone off, the card
 // written, the phone on again) and said to be there with the way to them; each in its kind's folder of the card, the
 // app and the text at its top; the phone's own File manager opened on the card by the way the page names, the picture
@@ -32,6 +32,7 @@ import { basename, join } from "node:path";
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import {
   clickSettled,
+  firstIdle,
   menuAway,
   menuSection,
   powerOn,
@@ -51,8 +52,9 @@ const DEVICES = {
 };
 /** How long the phone runs to its idle screen after a start, ms of its own time. */
 const TO_IDLE_MS = 60_000;
-/** How long after its first start's questions the phone has stored its clock, ms of its own time. */
-const CLOCK_KEPT_MS = 75_000;
+/** How long after its first start a phone has stored its clock, ms of its own time: restarted before that, one that was
+ *  asked for the time asks again. */
+const CLOCK_KEPT_MS = 136_000;
 /** The drives, as *All files* names them. */
 const [OWN, CARD, ROM] = ["Phone memory (C:)", "Memory card (E:)", "Built-in files (Z:)"];
 /** How long after its start a phone on the network has its operator's settings note up, ms of its own time: it comes 15 s
@@ -426,19 +428,9 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
       await shot("idle");
       return;
     }
-    await ran(30_000);
-    for (const [k, ms] of [
-      ["lsk", 4000],
-      ["lsk", 22_000],
-      ["rsk", 1500],
-      ["end", 3000],
-    ]) {
-      await press(k, true);
-      await ran(ms);
-    }
-    // the phone sets its clock once more, and stores it: restarted before that, it asks for the time again
-    await ran(CLOCK_KEPT_MS);
+    const asked = await firstIdle(p, { press: (k) => press(k, true), ran, settled: CLOCK_KEPT_MS });
     await shot("idle");
+    return { asked };
   });
   await step("kinds", async () => {
     await toKinds();

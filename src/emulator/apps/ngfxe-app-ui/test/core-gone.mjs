@@ -47,10 +47,11 @@ const ENDS = {
 /** The page's console lines that `ENDS` make, and those of the module that panicked. */
 const MADE = /core-gone: |panicked at |already (mutably )?borrowed|the core's worker stopped/;
 
-/** Until when a phone starts, ms of its own time from the session's start: no key before. The 7610 asks for the time
- *  23 s after its first power-on. A key it gets between its start-up application's first look at the keys and its first
- *  drawing (some 0.1 s, about 16 s on) ends the animation from inside that drawing; the question for the time then
- *  fails ("App. closed", "Startup") and the phone goes on without a sound. That is the phone's own order of events. */
+/** Until when a phone starts, ms of its own time from the session's start: no key before. 23 s after its first power-on
+ *  the 7610 is at its idle screen, or asks for the time where its flash image has none. A key it gets between its
+ *  start-up application's first look at the keys and its first drawing (some 0.1 s, about 16 s on) ends the animation
+ *  from inside that drawing; what comes next then fails ("App. closed", "Startup") and the phone goes on without a
+ *  sound. That is the phone's own order of events. */
 const STARTING_MS = 25000;
 
 /** How long a core that the page ended may keep the phone's lock, ms. A start waits for the lock half as long, then

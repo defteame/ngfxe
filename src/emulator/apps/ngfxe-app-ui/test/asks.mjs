@@ -22,11 +22,12 @@ export const WINDOWS = {
   1440: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: true },
 };
 
-/** How long a phone is given to open its camera, ms of the machine's time: S60's first start and its two questions. */
+/** How long a phone is given to open its camera, ms of the machine's time: S60's first start, with the questions some of
+ *  its flash images ask. */
 export const CAMERA_MS = 240000;
 
-/** The phone's camera opened by `key`, pressed until it is: S60 asks for the time and the date before its first idle
- *  screen. */
+/** The phone's camera opened by `key`, pressed until it is: the first idle screen takes a while, and some flash images
+ *  of S60 ask for the time and the date before it. */
 export async function openCamera(p, key) {
   const from = await guestMs(p);
   while (!(await state(p)).live.in_use?.camera) {
