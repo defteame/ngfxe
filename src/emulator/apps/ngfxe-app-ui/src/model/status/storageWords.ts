@@ -20,7 +20,8 @@ export const notKept = (status: { not_kept?: string }): string => status.not_kep
 export interface Unsaved {
   /** Why, as a line has it in brackets. */
   why: string;
-  /** Its browser deleted its files: a snapshot doesn't bring it back, since what it goes with is gone too. */
+  /** Its browser deleted its files: a snapshot doesn't bring it back, since what it goes with is gone too; *Export phone
+   *  instance…* keeps what the running phone still holds. */
   gone: boolean;
 }
 
@@ -31,8 +32,11 @@ export function unsavedOf(status: { not_kept?: string; files_gone?: boolean }, s
   return why === "" ? null : { why, gone: status.files_gone === true };
 }
 
+/** How the words of a running phone whose files its browser deleted begin, the core's notice of it too. */
+export const FILES_DELETED = "The browser deleted this phone's files.";
+
 /** What is said of it where it runs. */
 export const unsavedWords = (u: Unsaved): string =>
   u.gone
-    ? "The browser deleted this phone's files. It runs until you stop it, then it is gone."
+    ? `${FILES_DELETED} Export the phone now to keep it, without its snapshots, screenshots and captured sounds.`
     : `This phone isn't being saved (${u.why}).`;

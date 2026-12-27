@@ -68,6 +68,11 @@ export const NO_FILE_SYSTEM = `This phone has no file system, so there are no fi
 /** The one tick of an exported instance: what the phone did, beside what it is. */
 export const LEAVE_HISTORY =
   "Leave out snapshots, replays, screenshots, captured sounds, sent multimedia messages and e-mails";
+/** Of a running phone whose files its browser deleted: what its export can't take along, and the memory card that was
+ *  taken out, whose file went with them. */
+export const NO_HISTORY =
+  "Its snapshots, replays, screenshots, captured sounds, sent multimedia messages and e-mails are not in the file.";
+export const NO_CARD_OUT = "The memory card you took out isn't in the file either: the browser deleted it.";
 /** What an exported instance holds that its person may have deleted: with its history, and always. */
 export const HOLDS_HISTORY = "Snapshots and replays keep files deleted since.";
 export const RECOVERABLE = "Files deleted on the phone can still be recovered from its memory.";

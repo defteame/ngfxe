@@ -41,7 +41,7 @@ import { keptSounds, soundsKeptOf } from "../model/options/soundsKept";
 import { within } from "../shared/lib/deadline";
 import { afterColon, errorText } from "../shared/lib/text";
 import { hostCan } from "./can";
-import type { AppState, Flow, PhonesSlice } from "./state";
+import type { AppState, Flow, PhoneSession, PhonesSlice } from "./state";
 import { refusalWords, where } from "../model/library/words";
 import { hasPowerKey } from "../model/skin/keys";
 import type { SummaryHost } from "../model/options/summary";
@@ -99,10 +99,13 @@ export function itemOf(id: string): ConfigItem | undefined {
   return item;
 }
 
-/** A phone's card by its key. */
-export function cardOf(s: Pick<AppState, "library">, key: string | null): PhoneCard | undefined {
+/** A phone's card by its key; the running one's as last listed where its files were deleted under it. */
+export function cardOf(
+  s: Pick<AppState, "library"> & { phone?: Pick<PhoneSession, "key" | "card"> | null },
+  key: string | null,
+): PhoneCard | undefined {
   if (key === null) return undefined;
-  return s.library?.phones.find((p) => p.key === key);
+  return s.library?.phones.find((p) => p.key === key) ?? (key === s.phone?.key ? s.phone.card : undefined);
 }
 
 /** Whether the phone of snapshot `old` can be set to the DSP it was made with (its image offers it). */
@@ -207,7 +210,10 @@ export function phoneSkin(s: Pick<AppState, "library" | "savesWaiting">, key: st
 
 /** The running phone's name: its card's, else (a phone started straight from its flash image, which has no card) the
  *  name a new phone of that image would get; null for neither. */
-export function phoneName(s: Pick<AppState, "library" | "support">, key: string): string | null {
+export function phoneName(
+  s: Pick<AppState, "library" | "support"> & Partial<Pick<AppState, "phone">>,
+  key: string,
+): string | null {
   return cardOf(s, key)?.name ?? (imageOf(s, key) ? newPhoneName(s, key) : null);
 }
 

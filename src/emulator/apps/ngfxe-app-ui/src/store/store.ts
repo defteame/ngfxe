@@ -497,9 +497,14 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         // the options a row chosen anew brings, unless a person is editing the draft (a phone's Configure sheet, a new
         // phone's dialog): a library that lands then (a scan done, a row's key changed) never takes back their choices
         const row = selected !== get().selected && !editingDraft(get()) ? selected : null;
+        // the running phone's row, where this listing has it no more (its browser deleted its files): it runs on, with
+        // its name and its memory card
+        const run = get().phone;
+        const card = run && cardOf({ library: lib }, run.key) === undefined ? cardOf(get(), run.key) : undefined;
         // one change: a slice watching the store sees a row chosen with its options (a link's go over them)
         set({
           library: lib,
+          ...(run && card && card !== run.card ? { phone: { ...run, card } } : {}),
           savesWaiting: saves.of,
           scanning: lib.busy,
           selected,
@@ -1471,7 +1476,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         core.focusLost();
         // the phone stops at once; its files are written after (a snapshot or a screenshot just taken among them), and
         // the core lists the library again when they are: said until then (a page reloaded meanwhile loses them)
-        const name = get().library?.phones.find((x) => x.key === p.key)?.name ?? null;
+        const name = cardOf(get(), p.key)?.name ?? null;
         const unsaved = unsavedOf(p.status, get().storageSilent);
         closedWords = {
           text: deleting

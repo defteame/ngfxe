@@ -52,6 +52,7 @@ function refusing(opts: MockOptions, downloads: boolean) {
   const core = createMockCore({ ...opts, fail: "snapshot" });
   const refusal = { why: "this browser's storage is full", gone: false };
   const files: ((d: CoreEvents["download"]) => void)[] = [];
+  const lists: ((l: CoreEvents["library"]) => void)[] = [];
   const on = core.on.bind(core);
   const command = core.command.bind(core);
   const taught: Core = Object.assign(core, {
@@ -67,6 +68,7 @@ function refusing(opts: MockOptions, downloads: boolean) {
         });
       }
       if (event === "download") files.push(cb as (d: CoreEvents["download"]) => void);
+      if (event === "library") lists.push(cb as (l: CoreEvents["library"]) => void);
       return on(event, cb);
     },
     command(c: Parameters<Core["command"]>[0]) {
@@ -75,7 +77,11 @@ function refusing(opts: MockOptions, downloads: boolean) {
       command(c);
     },
   });
-  return { core: taught, refusal };
+  /** The core lists the library as `listing`. */
+  const list = (listing: CoreEvents["library"]) => {
+    for (const f of lists) f(listing);
+  };
+  return { core: taught, refusal, list };
 }
 
 describe("Stop's dialog", () => {
@@ -413,7 +419,7 @@ describe("Stop's dialog", () => {
     expect(h.store.getState().phone).toBeNull();
   });
 
-  it("has one way to stop a phone whose files the browser deleted, the focus on Cancel", async () => {
+  it("offers the export first for a phone whose files the browser deleted, then stopping without it", async () => {
     const t = refusing({ tickMs: 20 }, true);
     t.refusal.gone = true;
     const h = await phone("phone:everyday", { tickMs: 20 }, t.core);
@@ -423,19 +429,106 @@ describe("Stop's dialog", () => {
     });
     const ask = await asked(user);
     expect(within(ask).getByRole("alert")).toHaveTextContent(
-      "The browser deleted this phone's files. It runs until you stop it, then it is gone.",
+      "The browser deleted this phone's files. Export the phone now to keep it, without its snapshots, screenshots and captured sounds.",
     );
-    expect(choices(ask)).toEqual(["Stop without saving"]);
-    expect(within(ask).queryByText("Recommended")).toBeNull();
+    expect(choices(ask)).toEqual(["Export phone instance…", "Stop without saving"]);
     await waitFor(() => {
-      expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "Cancel" }));
+      expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "Export phone instance…" }));
     });
+    // an error's toast says it too, with the same way
+    const toast = [...document.querySelectorAll<HTMLElement>("[data-sonner-toast]")].filter((t) =>
+      t.textContent.includes("The browser deleted"),
+    );
+    expect(toast.length).toBeLessThanOrEqual(1);
     // the bar's mark says the same, and advises no snapshot
     expect(document.querySelector("[data-not-kept]")).toHaveAttribute(
       "title",
-      "The browser deleted this phone's files. It runs until you stop it, then it is gone.",
+      "The browser deleted this phone's files. Export the phone now to keep it, without its snapshots, screenshots and captured sounds.",
     );
     await user.click(within(ask).getByRole("button", { name: "Stop without saving" }));
+    await waitFor(() => {
+      expect(h.store.getState().message?.text).toBe("Stopped: Everyday phone is gone, its files deleted");
+    });
+  });
+
+  it("exports a phone whose files are gone from what it holds: said while it works, the phone running on", async () => {
+    const t = refusing({ tickMs: 20 }, true);
+    t.refusal.gone = true;
+    const h = await phone("phone:everyday", { tickMs: 20 }, t.core);
+    const made: (() => void)[] = [];
+    const exported = vi.spyOn(t.core, "exportPhone").mockImplementation(
+      () =>
+        new Promise((done) => {
+          made.push(done);
+        }),
+    );
+    const user = person();
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.files_gone).toBe(true);
+    });
+    await user.click(within(await asked(user)).getByRole("button", { name: "Export phone instance…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Export phone instance" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    // nothing to leave out: what is not in the file is said
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+    expect(dialog.querySelector("[data-no-history]")).toHaveTextContent(
+      "Its snapshots, replays, screenshots, captured sounds, sent multimedia messages and e-mails are not in the file.",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Export" }));
+    expect(exported).toHaveBeenCalledExactlyOnceWith("", { history: false });
+    // it stays until the file is there, and asks for no second one
+    const working = await within(dialog).findByRole("button", { name: "Exporting…" });
+    expect(working).toHaveAttribute("aria-busy", "true");
+    await user.click(working);
+    expect(exported).toHaveBeenCalledOnce();
+    act(() => {
+      made[0]?.();
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Export phone instance" })).toBeNull();
+    });
+    // the phone runs on, the keyboard back where Stop was asked
+    expect(h.store.getState().phone?.state).toBe("running");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Home" }));
+    });
+  });
+
+  it("knows a phone whose files are gone by its name and its cards, once the list has it no more", async () => {
+    const t = refusing({ tickMs: 20 }, true);
+    t.refusal.gone = true;
+    const key = "phone:everyday";
+    const h = await phone(key, { tickMs: 20 }, t.core);
+    const user = person();
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.files_gone).toBe(true);
+    });
+    const all = h.store.getState().library;
+    if (all === null) throw new Error("no library");
+    const cards = { card: 32 << 20, out: 8 << 20 };
+    act(() => {
+      t.list({ ...all, phones: all.phones.map((p) => (p.key === key ? { ...p, card_slot: cards } : p)) });
+    });
+    // read again twice, its folder gone
+    for (let i = 0; i < 2; i++) {
+      act(() => {
+        t.list({ ...all, phones: all.phones.filter((p) => p.key !== key) });
+      });
+    }
+    expect(h.store.getState().library?.phones.some((p) => p.key === key)).toBe(false);
+    expect(document.querySelector("header")).toHaveTextContent("Everyday phone");
+    const ask = await asked(user);
+    expect(choices(ask)).toEqual(["Export phone instance…", "Stop without saving"]);
+    await user.click(within(ask).getByRole("button", { name: "Export phone instance…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Export phone instance" });
+    expect(dialog).toHaveAccessibleDescription(
+      "Everyday phone as one file, with its memory, its memory card and its settings. Import it to have the phone back.",
+    );
+    expect(dialog.querySelector("[data-no-history]")).toHaveTextContent(
+      "e-mails are not in the file. The memory card you took out isn't in the file either: the browser deleted it.",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await user.click(within(await asked(user)).getByRole("button", { name: "Stop without saving" }));
     await waitFor(() => {
       expect(h.store.getState().message?.text).toBe("Stopped: Everyday phone is gone, its files deleted");
     });

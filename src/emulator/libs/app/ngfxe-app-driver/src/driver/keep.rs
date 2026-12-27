@@ -144,7 +144,8 @@ fn files_deleted(closing: bool) -> Notice {
     Notice::error(if closing {
         "The browser deleted this phone's files. It is gone."
     } else {
-        "The browser deleted this phone's files. It runs until you stop it, then it is gone."
+        "The browser deleted this phone's files. Export the phone now to keep it, without its snapshots, screenshots \
+         and captured sounds."
     })
 }
 

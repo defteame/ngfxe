@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // Stop's choices for the phone as it is, each with its title and one line saying what is kept. Pure: the phone's facts
 // in, the rows out, in the order the dialog shows them and the keyboard walks them: the recommended one first (the
-// default, where the focus starts; none for a phone whose files are gone), the one that keeps nothing last and apart.
+// default, where the focus starts), the one that keeps nothing last and apart. Of a phone whose files are gone the first
+// is no way to stop but what keeps the phone, its export; it runs on meanwhile.
 
-export type StopChoice = "off" | "now" | "snapshot" | "delete";
+import { EXPORT_INSTANCE } from "../../model/files/words";
+
+export type StopChoice = "export" | "off" | "now" | "snapshot" | "delete";
 
 export interface StopFacts {
   /** The phone keeps its memory when it stops (its configuration's *Memory*). */
@@ -36,12 +39,19 @@ export interface StopRow {
 export function stopRows(f: StopFacts): StopRow[] {
   const rows: StopRow[] = [];
   if (f.keeps && f.unsaved === "gone") {
-    // nothing keeps any of it, a snapshot neither: one way out, and none that is recommended
+    // a snapshot keeps nothing of it, since what it goes with is gone: the running phone's own export does
     return [
+      {
+        choice: "export",
+        title: `${EXPORT_INSTANCE}…`,
+        words: "Downloads the phone as it is now, to import later.",
+        recommended: true,
+        destructive: false,
+      },
       {
         choice: "now",
         title: "Stop without saving",
-        words: "Everything in it is lost.",
+        words: "What isn't exported is lost.",
         recommended: false,
         destructive: false,
       },

@@ -15,6 +15,8 @@
 // - *No sound output on this computer* (the desktop app) likewise, where no bar says it: gone when an output is back;
 // - the browser's storage answering nothing while a phone runs, which isn't being saved then: gone when an answer comes
 //   (`../model/status/storageWords.ts`);
+// - the browser having deleted a running phone's files, with *Export phone instance…*, which keeps the phone; gone once it
+//   stops, or as the stop dialog or the export opens, which say it themselves;
 // - a file that waited for its person (`../model/content/says.ts`) and went, or did not (then with *Show* opening the
 //   install queue), while the queue is closed: gone once it is open or the phone stops;
 // - a phone's files saved where the host's own dialog said, and any file that could not be;
@@ -44,6 +46,7 @@ import { useApp, useAppStore } from "../store/context";
 import { ended } from "../store/content";
 import { noticeMs } from "../store/store";
 import { endSays, waitsForPerson } from "../model/content/says";
+import { EXPORT_INSTANCE } from "../model/files/words";
 import { importWords } from "../model/library/importWords";
 import { failureHint, PHONE_FAILED } from "../model/status/failureWords";
 import { type ToastMemory, relayToastFor } from "../model/status/relayWords";
@@ -83,10 +86,18 @@ const LEFT_TOAST = "content-left";
 /** A core notice's toast by its subject: its trouble's, taken away by the notice that ends it. */
 const subjectToast = (subject: string) => `notice-${subject}`;
 
-/** An error's toast: one with a subject in the place of that subject's last toast, without that one's second line. */
-const trouble = (text: string) => {
+/** An error's toast: one with a subject in the place of that subject's last toast, without that one's second line. The
+ *  deleted files of a phone that runs come with `exportIt`, the one thing that keeps it. */
+const trouble = (text: string, exportIt: () => void) => {
   const subject = noticeSubject(text);
-  toast.error(text, subject === null ? undefined : { id: subjectToast(subject), description: undefined });
+  if (subject === null) toast.error(text);
+  else {
+    toast.error(text, {
+      id: subjectToast(subject),
+      description: undefined,
+      ...(subject === "gone" ? { action: { label: `${EXPORT_INSTANCE}…`, onClick: exportIt } } : {}),
+    });
+  }
 };
 
 /** How long after a file saved the core's next notice is its notice, ms (the core says both in one step). */
@@ -110,6 +121,12 @@ const unheard = (s: AppState) => s.phone?.options.sound === true && s.phone.stat
 /** The capture a failure left, while the phone runs on. */
 const failedOf = (s: AppState): FailureCapture | null => (s.phone?.state === "running" ? s.phone.rewind : null);
 
+/** The stop dialog is open, or the export of an instance. */
+const exporting = (s: AppState) => s.ask?.kind === "stop" || s.instanceOpen !== null;
+
+/** A phone runs whose files its browser deleted. */
+const deleted = (s: AppState) => s.phone?.status.files_gone === true;
+
 /** A phone runs that isn't being saved: the browser's storage answers nothing. */
 const unsaved = (s: AppState) => s.storageSilent && s.phone?.state === "running";
 
@@ -131,6 +148,10 @@ export function Toasts() {
     // file's (when, and its id): each file takes one notice
     let saved: number | null = null;
     let said: { id: number; at: number } | null = null;
+    /** *Export phone instance…* of the running phone: a toast outliving it opens nothing. */
+    const exportIt = () => {
+      if (store.getState().phone) store.getState().showInstance("");
+    };
     const errors = new Set<ReturnType<typeof setTimeout>>();
     let failing: ReturnType<typeof setTimeout> | undefined;
     // the queue's items that wait for the person, and those behind them
@@ -160,6 +181,8 @@ export function Toasts() {
         if (unsaved(s)) toast.warning(STORAGE_UNSAVED, { id: STORAGE_TOAST });
         else toast.dismiss(STORAGE_TOAST);
       }
+      // the deleted files are said by the stop dialog and its way out, the export, once either is open: not beside them
+      if ((deleted(before) && !deleted(s)) || (exporting(s) && !exporting(before))) toast.dismiss(subjectToast("gone"));
       const failed = failedOf(s);
       if (failed !== failedOf(before)) {
         clearTimeout(failing);
@@ -264,7 +287,7 @@ export function Toasts() {
       if (s.skinKept !== before.skinKept && s.skinKept !== null) {
         toast.success("Kept as a draft", { description: s.skinKept.title });
       }
-      if (s.message !== before.message && s.message?.error === true) trouble(s.message.text);
+      if (s.message !== before.message && s.message?.error === true) trouble(s.message.text, exportIt);
       const n = s.notice;
       if (n !== before.notice && n !== null) {
         const subject = noticeSubject(n.text);
@@ -275,7 +298,7 @@ export function Toasts() {
             errors.delete(t);
             const now = store.getState();
             if (now.stopProblem?.includes(n.text) === true) now.clearNotice(n.id);
-            else trouble(n.text);
+            else trouble(n.text, exportIt);
           }, 0);
           errors.add(t);
         } else {

@@ -3,7 +3,7 @@
 // and red; on a short window the choices scroll between head and foot, Cancel always in sight, and why it was asked
 // again (a snapshot not saved) or that the phone is shutting down stands above them, never scrolled away.
 
-import { HistoryIcon, PowerIcon, Trash2Icon } from "lucide-react";
+import { DownloadIcon, HistoryIcon, PowerIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type Ref } from "react";
 
 import {
@@ -29,6 +29,7 @@ import { Confirm } from "./Confirm";
 
 /** A choice's icon: *Stop now*'s is the `StopIcon` every Stop has. */
 const STOP_ICONS: Record<StopChoice, ComponentType<{ className?: string }>> = {
+  export: DownloadIcon,
   off: PowerIcon,
   now: StopIcon,
   snapshot: HistoryIcon,
@@ -79,8 +80,8 @@ function StopRowButton({
  *  key held so the firmware shuts down, where the phone keeps its memory, is on and has the key), *Stop now* (as if the
  *  battery were taken out), *Save snapshot and stop*, and, apart and red, *Stop and delete this phone instance* (its
  *  flash image stays). Of a phone that isn't being saved the dialog says so and why over them, the snapshot is first and
- *  *Stop now* is *Stop without saving*, the only choice once its files are gone, the focus then on *Cancel*. The
- *  recommended one is first, marked and focused: Enter takes it. *Cancel* and Escape keep the phone running, the
+ *  *Stop now* is *Stop without saving*; once its files are gone *Export phone instance…* is first instead, which stops
+ *  nothing: its own dialog follows this one. The recommended one is first, marked and focused: Enter takes it. *Cancel* and Escape keep the phone running, the
  *  keyboard back on what asked where it still stands, else on the top bar's Home.
  *
  *  The rows are those of the moment the dialog opened: a phone that switches itself off meanwhile moves no row, so the
@@ -94,6 +95,8 @@ function StopDialog() {
   const first = useRef<HTMLButtonElement>(null);
   const choices = useRef<HTMLDivElement>(null);
   const opened = useRef(0);
+  // *Export phone instance…* chosen: its dialog opens once this one has gone and given the keyboard back
+  const exports = useRef(false);
   // the rows as the phone was when the dialog opened (each asking anew)
   const [seen, setSeen] = useState<object | null>(null);
   const [rows, setRows] = useState<StopRow[]>([]);
@@ -146,6 +149,10 @@ function StopDialog() {
   const act = store.getState;
   const choose = (c: StopChoice) => {
     switch (c) {
+      case "export":
+        exports.current = true;
+        act().openAsk(null);
+        break;
       case "off":
         void act().switchOffAndStop();
         break;
@@ -186,15 +193,19 @@ function StopDialog() {
           // given up with the phone running (Cancel, Escape): the keyboard back on what asked where it still stands
           // (a menu's item and the palette's row are gone with them), else on the top bar's Home; a choice that stops
           // the phone leaves it to the page that follows
+          const next = exports.current;
+          exports.current = false;
           if (act().phone === null) return;
           const back = opener.current;
           const to =
             back !== null && back.isConnected && back.getClientRects().length > 0
               ? back
               : document.querySelector<HTMLElement>("[data-top-bar] [data-way-home]");
-          if (to === null) return;
-          e.preventDefault();
-          to.focus({ preventScroll: true });
+          if (to !== null) {
+            e.preventDefault();
+            to.focus({ preventScroll: true });
+          }
+          if (next) act().showInstance("");
         }}
       >
         <AlertDialogHeader>

@@ -185,7 +185,7 @@ const WORDS = [
   /^This phone is open in another tab: take it over from Home, or close it there\.$/,
   /^The phone's state could not be kept \(.+\)\. Save a snapshot to keep this moment\.$/,
   /^The phone's state is kept again\.$/,
-  /^The browser deleted this phone's files\. It (runs until you stop it, then it )?is gone\.$/,
+  /^The browser deleted this phone's files\. (Export the phone now to keep it, without its snapshots, screenshots and captured sounds|It is gone)\.$/,
   /^The phone's last changes could not be kept \(.+\)\. It starts again as it was kept before them\.$/,
   /^This phone's state can't be kept here \(.+\): it runs, but nothing it does will be kept\. Save a snapshot to keep a moment: it comes as a download\.$/,
   /^This phone's state is kept from now on\.$/,

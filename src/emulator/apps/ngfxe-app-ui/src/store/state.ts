@@ -50,6 +50,7 @@ import type {
   MmsSent,
   Notice,
   OldSnapshot,
+  PhoneCard,
   PhoneCommand,
   PhoneOptions,
   PhoneState,
@@ -152,6 +153,8 @@ export interface Message {
 export interface PhoneSession {
   /** Its row in the library. */
   key: string;
+  /** That row as last listed, once a listing came without it: its browser deleted its files, and it runs on. */
+  card?: PhoneCard;
   /** Switched off for a change of its memory card, to start again after it: its state says *Off*, not *Starting*. */
   off?: boolean;
   /** The options it runs with. */

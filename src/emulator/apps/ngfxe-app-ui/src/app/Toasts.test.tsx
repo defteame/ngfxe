@@ -2,12 +2,13 @@
 // The toasts: the core's answer to a command just given is a toast beside the hint line, shown as long as its words
 // take to read; a notice that answers nothing stays on the hint line alone unless it is an error.
 
-import { act, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { clearRecentNotices, useRecentNotices } from "@ngfxe/ui-kit/components/sonner";
 
 import type { ItemView } from "../core/types";
+import { unsavedWords } from "../model/status/storageWords";
 import type { SentMail, SentMms } from "../store/state";
 import { NOTICE_MS, noticeMs } from "../store/store";
 import { type Harness, renderIn, running, runningStore, started } from "../test/harness";
@@ -257,6 +258,35 @@ describe("the toasts", () => {
     expect(screen.queryByText("snap-000777.snap · 900 B")).toBeNull();
     expect(said?.textContent).toBe(refused);
     expect(screen.getByText(/^screen-000777\.png · 800 B/)).toBeTruthy();
+  });
+
+  it("say that the browser deleted the running phone's files, with the export, until that or Stop is open", async () => {
+    clearRecentNotices();
+    const h = await phone();
+    const gone = unsavedWords({ why: "its file is gone", gone: true });
+    const say = () => {
+      act(() => {
+        h.store.getState().showNotice({ text: gone, error: true });
+      });
+    };
+    const away = () =>
+      waitFor(() => {
+        expect(screen.queryByText(gone, { selector: "[data-sonner-toast] *" })).toBeNull();
+      });
+    say();
+    await screen.findByText(gone, { selector: "[data-sonner-toast] *" });
+    fireEvent.click(screen.getByRole("button", { name: "Export phone instance…" }));
+    expect(h.store.getState().instanceOpen).toBe("");
+    await away();
+    act(() => {
+      h.store.getState().showInstance(null);
+    });
+    say();
+    await screen.findByText(gone, { selector: "[data-sonner-toast] *" });
+    act(() => {
+      h.store.getState().openAsk({ kind: "stop", key: h.store.getState().phone?.key ?? "" });
+    });
+    await away();
   });
 
   it("say that the phone failed and what can be done, one press from the capture, and let go as it starts again", async () => {

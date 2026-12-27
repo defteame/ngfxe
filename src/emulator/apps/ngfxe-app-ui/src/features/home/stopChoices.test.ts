@@ -105,13 +105,20 @@ describe("Stop's choices", () => {
     expect(stopRows({ ...RUNNING, keeps: false, unsaved: "refused" })).toEqual(stopRows({ ...RUNNING, keeps: false }));
   });
 
-  it("has one way out for a phone whose files are gone, never as the default, and offers no snapshot of it", () => {
+  it("offers the export first for a phone whose files are gone, then stopping without it, and no snapshot", () => {
     for (const powered of [true, false]) {
       expect(stopRows({ ...RUNNING, unsaved: "gone", powered })).toEqual([
         {
+          choice: "export",
+          title: "Export phone instance…",
+          words: "Downloads the phone as it is now, to import later.",
+          recommended: true,
+          destructive: false,
+        },
+        {
           choice: "now",
           title: "Stop without saving",
-          words: "Everything in it is lost.",
+          words: "What isn't exported is lost.",
           recommended: false,
           destructive: false,
         },
