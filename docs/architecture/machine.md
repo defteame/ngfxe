@@ -621,8 +621,9 @@ out only while it has work and either the phone sends (from before the first rin
 the air) or the three cores together run three instructions a step for a quarter of a second, as while a game with sound
 is loaded and played, or the A-DSP alone does for 31 ms, as a film's decoder does from its first frame on. Whatever
 needs the whole machine, a saved state for one, brings it home first. Where the split gains nothing, as on a busy
-computer, it stays home for some seconds of the phone's time. Its translator there begins anew once its tables are full,
-for they keep a place for every link of every block it ever made.
+computer, it stays home for some seconds of the phone's time. One long wait alone doesn't bring it home: then the whole
+page stood still. Its translator there begins anew once its tables are full, for they keep a place for every link of
+every block it ever made.
 
 The WD2 node's DSP can do the same (`two-cores`, off as built, on in the apps), up to 130,000 steps ahead. It goes out
 whenever it has work and stays until it has had none for ten milliseconds of the phone's time. With it goes a copy of

@@ -23,6 +23,10 @@ const AN_INSTRUCTION: u64 = 150;
 const LOSS: i64 = 100_000_000;
 const SAVED: i64 = 400_000_000;
 const PARTS: u64 = 30;
+/// The most one wait counts, in nanoseconds. A longer one is hardly the host's cores: the whole program stood still, a
+/// browser's page or the computer, and the second node with it. So one wait alone brings nothing home that had not lost
+/// something already; where long waits are the rule, each counts so much.
+const ONE_WAIT: u64 = 100_000_000;
 
 /// What a run of the second node is worth on the machine's thread, by looks at the clock on the way.
 pub(crate) struct Meter {
@@ -77,7 +81,7 @@ impl Gain {
     /// The machine's node waited, or worked for the split alone, for `ns`.
     pub(crate) fn waited(&mut self, ns: u64) {
         self.lost += ns;
-        self.now -= ns as i64;
+        self.now -= ns.min(ONE_WAIT) as i64;
     }
 
     /// All it saved and all it lost, in seconds.
@@ -205,5 +209,31 @@ mod tests {
                 assert_eq!(g.lost(step), None, "second {at}, {ms} ms");
             }
         }
+    }
+
+    /// The program halted in the midst of one wait, for 0.75 s and for ten: it stays out, whether the split had saved
+    /// something before or not.
+    #[test]
+    fn a_halt_in_one_wait_keeps_it_out() {
+        for halt in [750_000_000, 10_000_000_000] {
+            for saved in [0, 1_000_000_000] {
+                let mut g = Gain::default();
+                g.worth(saved);
+                g.waited(halt);
+                assert_eq!(g.lost(0), None, "{halt} ns, {saved} ns saved before");
+            }
+        }
+    }
+
+    /// Long waits one after another are the host's: the sixth from a full account brings it home, for six seconds.
+    #[test]
+    fn long_waits_one_after_another_bring_it_home() {
+        let mut g = Gain::default();
+        g.worth(1_000_000_000);
+        let home = (1..=10).find_map(|n| {
+            g.waited(200_000_000);
+            g.lost(0).map(|steps| (n, steps / MS))
+        });
+        assert_eq!(home, Some((6, 6_000)));
     }
 }
