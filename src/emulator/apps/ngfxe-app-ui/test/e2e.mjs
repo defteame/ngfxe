@@ -308,6 +308,7 @@ import {
   saveConfig,
   screen,
   sessionLog,
+  settingsTaken,
   settledCentre,
   sizeStep,
   soundStart,
@@ -5046,7 +5047,7 @@ async function openSection(p, id, finger) {
 const NOTE_WAIT_MS = 90000;
 
 /** The operator's settings notes a first start shows, answered where they cover the idle screen: each waited for in
- *  machine time, then answered by its keys (`note`: `takesSettingsNote`'s sequences: the 6610i's two, Options › View ›
+ *  machine time, then answered by its keys (`note`: `takesSettingsNote`'s sequences: the 6610i's three, Options ›
  *  Save; the 6220's and 5140's one, Options › Save; null: nothing). `expect.idle` is the caller's own picture of the
  *  idle screen, taken as soon as it held still (the first note comes about 24 s in, so a later picture could be the
  *  note).
@@ -5089,6 +5090,11 @@ async function answerSettings(p, expect) {
         `the operator's settings note ${n + 1} of ${note.length}: no note within ${NOTE_WAIT_MS} ms of the machine's ` +
           `time from ${from} ms`,
       );
+    }
+    // of more notes than one, all on the phone before the first is answered: one that comes under a key takes it
+    if (n === 0 && note.length > 1) {
+      await settingsTaken(p);
+      await guestWait(p, await guestMs(p), 8000);
     }
     const lit = (await state(p))?.phone.display_light ?? null;
     for (const k of keys) await pressPhone(p, k);

@@ -308,17 +308,26 @@ link on the operator's home page, plays 32 seconds of test sounds from inside ng
 7610 gets its access point with the operator's settings. On the 6600 choose it once: open RealOne, then *Options*,
 *Settings*, *Connection*, *Network*, and set *Default access point* to *ngfxe*.
 
-The same three phones have a Sync program. *Synchronisation…*, under *Network* too, holds contacts, calendar entries and
-to-dos inside ngfxe: add .vcf, .vcs or .ics files there, then synchronise on the phone, and both have the same. The
-phone's own entries come there too, its notes among them if its Sync program has them, and *Save all* saves them as
-files: what address books and calendars import, and a text for each note. To delete an entry, delete it on the phone:
-the next synchronisation takes it away here too.
+The same three phones and the 6220, 6610i, 7250i, 5140, 3220 and 6020 have a Sync program. *Synchronisation…*, under
+*Network* too, holds contacts, calendar entries and to-dos inside ngfxe: add .vcf, .vcs or .ics files there, then
+synchronise on the phone, and both have the same. The phone's own entries come there too, its notes among them if its
+Sync program has them, and *Save all* saves them as files: what address books and calendars import, and a text for each
+note. To delete an entry, delete it on the phone: the next synchronisation takes it away here too.
 
-The 6230 also synchronises with a computer over its USB cable, and the 6220, 5140 and 6020 by infrared, which you turn on
-first. Set the phone's clock, leave it at its start screen, and choose *Synchronise over the USB cable* or *Synchronise
-by infrared* in the same window: it needs no Sync settings, and the entries are the same ones. At the end the phone shows
-a result; press OK there before the next time. If the phone stops halfway, choose it again: nothing is doubled. The 5140
-and the 6020 have to restart once before the first time, and the window asks you before it does that.
+The phone's menu has it under *Synchronisation* in *Organiser* or *Extras*, and under *Connect.* on the 7610 and the
+6600. Choose *Synchronise*; on the 3220 and the 6020 it is under *Server sync*. If the phone asks what to synchronise,
+mark *Contacts* and *Calendar*, press *Done*, then *Yes* or *OK*. The 6230 asks for the time and date first. The 6230, the
+5140, the 3220 and the 6020 get their Sync settings from the *Synchronisation* window alone: choose *send them first*
+there. If the phone has to restart once before that, the window asks you first. Save the settings when they arrive; on
+the 3220 and the 6020, answer *Yes* when the phone asks to activate them, and press *Done*. If one of these two says
+"Selected settings invalid" later, answer *Yes* and choose *ngfxe* there.
+
+The 6230, 3220 and 6020 also synchronise with a computer over their cable, and the 6220 and 5140 by infrared, which you
+turn on first. Set the phone's clock, leave it at its start screen, and choose *Synchronise over the cable* (over the
+USB cable on the 6230) or *Synchronise by infrared* in the same window: it needs no Sync settings, and the entries are
+the same ones. At the end the phone shows a result; press OK there before the next time. If the phone stops halfway,
+choose it again: nothing is doubled. The 5140, the 3220 and the 6020 have to restart once before the first time, and the
+window asks you before it does that.
 
 Let a synchronisation come to its end, or stop it with *Quit*. A phone switched off in the middle of one no longer says
 which of its contacts are new, changed or deleted. A new or changed one comes once it is changed on the phone again. One
@@ -333,6 +342,10 @@ too. Any other restart (*Restart now*, *Start again*, or *Stop…* and a new sta
 what it has, and the next synchronisation brings it back here; a phone that was switched off in the middle of one may
 bring back only a few of its contacts. If some entries had not reached the phone yet, add their files again before that
 synchronisation.
+
+A 6610i or a 7250i that is switched off in the middle of a synchronisation may stop with *Run ended*. Choose *Start from
+before the failure*: the window keeps its entries then. If the phone goes off once more, switch it on. The next
+synchronisation brings the entries to the phone.
 
 Browsing, multimedia messages, e-mail, streams and synchronisation need the operator's settings. The network sends them
 to a new phone once, about 15 seconds after it first registers. Save them when the phone shows them. If the phone is

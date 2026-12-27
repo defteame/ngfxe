@@ -12,7 +12,7 @@
 
 use ngfxe_desc::content::{
     ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, JavaPlatform, Route, SettingsNote, SettingsOta,
-    Transport, TransportCaps,
+    SyncCaps, Transport, TransportCaps,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -195,6 +195,18 @@ const NOTE: SettingsNote = SettingsNote {
 const NOTE_EV: &str = "ngfxe:tests/scenarios/menus/rh37.toml (settings-in on rh37-v0622: the note with the set's name, \
                        Show, then the details' Save) [C:run]";
 
+/// Synchronised with a PC over the cable.
+static SYNCS_0622: [SyncCaps; 1] = [SyncCaps {
+    transport: Transport::Fbus,
+    notes: true,
+    version: Some("6253"),
+    ev: Ev::c(
+        "run: 06.22's factory die, given a hardware version and started again, with its clock \
+                      set, at its start screen: the PC's message taken over the cable, contacts, meetings, to-dos and \
+                      notes from the PC, new, changed and deleted, and the phone's own to an empty PC",
+    ),
+}];
+
 /// 3220, MCU 06.22.
 pub static RH37_0622: ContentCaps = ContentCaps {
     id: "rh37-v0622",
@@ -203,7 +215,7 @@ pub static RH37_0622: ContentCaps = ContentCaps {
     sw: sw(6, 22, "survey:content (the die rh37-v0622, factory revision 3)"),
     transports: &TRANSPORTS,
     sends: &[],
-    syncs: &[],
+    syncs: &SYNCS_0622,
     routes: &ROUTES_0622,
     folders: &FOLDERS_0622,
     limits: LIMITS,

@@ -543,6 +543,11 @@ pub static PRODUCT: Product = Product {
             "survey:firmware: 03.10, 04.10, 04.20 and 04.40's images name no protocol of an e-mail program (SMTP, \
              POP3, IMAP4) and no Java suite for e-mail [C:fw]",
         ),
+        Fact::c(
+            NetProgram::Sent,
+            "survey:runs: 04.40: Extras, Synchronisation: the operator's settings in the OTA settings format saved; \
+             contacts and calendar then the same as the service's, new ones in both directions, twice [C:run]",
+        ),
     ),
     legality: &[],
 };

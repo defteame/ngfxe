@@ -796,14 +796,15 @@ export async function screen(p) {
 }
 
 /** The operator's settings notes each phone the scenes start shows on its first start (ngfxe-vnet's `ota_registered`,
- *  on the app's GPRS cell), by product, and the keys that save each: the 6610i's (RM-37) two (internet and MMS
- *  settings, OTA format), each Options › View › Save; the 6220's (RH-20) and the 5140's (NPL-5) one (client
- *  provisioning), Options › Save; the 3220's (RH-37) one, Show, then Save in its details; the 6230's (RH-12) one,
- *  Options › Show, then Save in its details. */
+ *  on the app's GPRS cell), by product, and the keys that save each: the 6610i's (RM-37) three (internet, Sync and MMS
+ *  settings, OTA format), each Options, then Save, the second of its list; the 6220's (RH-20) and the 5140's (NPL-5)
+ *  one (client provisioning), Options › Save; the 3220's (RH-37) one, Show, then Save in its details; the 6230's
+ *  (RH-12) one, Options › Show, then Save in its details. */
 export const SETTINGS_NOTE = {
   "RM-37": [
-    ["lsk", "lsk", "lsk"],
-    ["lsk", "lsk", "lsk"],
+    ["lsk", "down", "lsk"],
+    ["lsk", "down", "lsk"],
+    ["lsk", "down", "lsk"],
   ],
   "RH-20": [["lsk", "down", "lsk"]],
   "NPL-5": [["lsk", "down", "select"]],
@@ -818,6 +819,35 @@ export function takesSettingsNote(product) {
     throw new Error(`${product}: whether it takes the operator's settings note is not known (takesSettingsNote)`);
   }
   return SETTINGS_NOTE[product];
+}
+
+/** The operator's settings messages in a phone's whole log (`log`: its folder's `session.log`), by the network's own
+ *  lines: `sent`, how many it queued for the phone, each in short messages of its own; `taken`, how many of them the
+ *  phone has whole. */
+export function settingsIn(log) {
+  const lines = log.split(/\r?\n/);
+  const last = (l) => /^NET\s+settings delivered to the phone \(message (\d+) of (\d+)\)$/.exec(l);
+  return {
+    sent: lines.filter((l) => /^NET\s+settings for the phone from \S.* octets in \d+ message\(s\)$/.test(l)).length,
+    taken: lines.map(last).filter((m) => m !== null && m[1] === m[2]).length,
+  };
+}
+
+/** Waits until the phone has every settings message the operator sent it, and says how many: they are queued together
+ *  as it first registers, and a note that comes while another is answered would take its keys. Read from the phone's
+ *  whole log, as the page's own (`state(p).log`) keeps only its last 40 lines; a read that meets the log being written
+ *  is made again. `guest`: the machine's time they may take. */
+export async function settingsTaken(p, guest = 120000) {
+  return untilMachine(
+    p,
+    async (s) => {
+      if (!s?.phone.key) return null;
+      const { sent, taken } = settingsIn(await sessionLog(p, s.phone.key).catch(() => ""));
+      return sent > 0 && taken >= sent ? sent : null;
+    },
+    "the operator's settings on the phone",
+    { guest },
+  );
 }
 
 /** The least spread between a screen middle's darkest and lightest (luminance, 0 to 255) that has a shape
@@ -1644,7 +1674,8 @@ export async function phoneMenu(p, name, item, { done = null } = {}) {
   }
 }
 
-/** The last session's log of the phone `key`, stopped, read from the origin's storage: no export holds it. */
+/** The log of the phone `key`'s last session, whole, over or still running, read from the origin's storage: no export
+ *  holds it. */
 export function sessionLog(p, key) {
   const folder = `phones/${key.slice("phone:".length)}`;
   return p.eval(`(async () => {
@@ -2229,24 +2260,23 @@ let stepShots = 0;
 
 /** The operator's internet and a site on it, as a person reaches them on RM-37 04.40 (the web tier's `internet` scene
  *  and the walkthrough): the phone just started on the operator network with *Enable internet* (the core's `internet`
- *  capability: a relay, or this computer's), the operator's settings saved (each of its two notes, View, Save), the
- *  clock set (the browser asks for it first where it was never set), Services › Go to address, `address` typed after
- *  the editor's `http://` by multi-tap, and the page asked for. Returns what the internet answered as the status counts
- *  it, the page's screen (one still for 3 s of machine time, not the editor's, within 90 s) and whether it held still.
- *  `snap(name)` keeps a step's screen. */
+ *  capability: a relay, or this computer's), the operator's settings saved (each of its notes, as many as the network
+ *  sent: Options, Save), the clock set (the browser asks for it first where it was never set), Services › Go to
+ *  address, `address` typed after the editor's `http://` by multi-tap, and the page asked for. Returns what the
+ *  internet answered as the status counts it, the page's screen (one still for 3 s of machine time, not the editor's,
+ *  within 90 s) and whether it held still. `snap(name)` keeps a step's screen. */
 export async function openSite(p, address, snap = async () => {}, before = async () => {}) {
-  // the operator's settings over the air (22.6 s of machine time after power-on on this build), then its MMS settings'
-  // own note (some 10 s later): each note, then View, Save
-  await guestWait(p, 0, 32000);
+  // the operator's settings over the air (the first 22.6 s of machine time after power-on on this build), all of them
+  // on the phone and the last one's note up; then each note in its turn, the next one coming up as one is saved
+  const notes = await settingsTaken(p);
+  await guestWait(p, await guestMs(p), 8000);
   await snap("0-note");
-  await step(p, "lsk", 1000);
-  await step(p, "lsk", 1000);
-  await step(p, "lsk", 8000);
-  await guestWait(p, 0, 50000);
-  await snap("0-mms-note");
-  await step(p, "lsk", 1000);
-  await step(p, "lsk", 1000);
-  await step(p, "lsk", 8000);
+  for (let i = 1; i <= notes; i++) {
+    await step(p, "lsk", 1000);
+    await step(p, "down", 1000);
+    await snap(`0-note-${i}-save`);
+    await step(p, "lsk", 8000);
+  }
   await snap("1-saved");
   // the clock (the scenarios' set-clock-rm37): the browser asks for it first where it was never set
   await step(p, "lsk", 3000);

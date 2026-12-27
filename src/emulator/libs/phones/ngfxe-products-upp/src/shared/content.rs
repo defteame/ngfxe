@@ -34,12 +34,13 @@ pub(crate) const CONTACTS_ALONE: Fact<CableLists> = Fact::c(
 
 /// A model that can do all of it: multimedia messages and files, as run on its builds, Java apps and a browser for HTML.
 /// `java` is where its builds name their Java platform, `html` where its browser is named (a browser for HTML is a
-/// browser), `slots` on how many timeslots its downloads go, `mail` its e-mail program.
+/// browser), `slots` on how many timeslots its downloads go, `mail` its e-mail program, `sync` its Sync program.
 pub(crate) const fn all_abilities(
     java: &'static str,
     html: &'static str,
     slots: u8,
     mail: Fact<NetProgram>,
+    sync: Fact<NetProgram>,
 ) -> Abilities {
     Abilities {
         multimedia: Fact::c(
@@ -85,7 +86,7 @@ pub(crate) const fn all_abilities(
              app of 30 KB comes in about half the time it takes on one, and a page of a few hundred octets with its \
              pictures no later; four gain nothing clear over three [C:run]",
         ),
-        sync: Fact::Unknown("nobody has looked for a Sync program in its menus"),
+        sync,
     }
 }
 

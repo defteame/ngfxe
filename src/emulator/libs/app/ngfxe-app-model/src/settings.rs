@@ -36,7 +36,8 @@ pub enum SettingsKind {
 /// The form of the operator's settings the running phone's firmware takes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SettingsForm {
-    /// The OTA settings format: the internet and the MMS settings each a message of its own, with a note of its own.
+    /// The OTA settings format: the internet, the MMS and the Sync settings each a message of its own, with a note of its
+    /// own.
     Ota,
     /// OMA client provisioning: one message, one note, whatever it carries.
     ClientProvisioning,
@@ -59,6 +60,9 @@ pub struct NoteWords {
 /// The note a phone that takes the OTA settings format shows when the MMS settings arrive \[C:run\] (*Options* lists
 /// *View*, *Save*, *Discard*).
 pub const NOTE_OTA_MMS: &str = "Multimedia settings received";
+
+/// And when its Sync program's arrive (*Options* lists *Details*, *Save*, *Discard*).
+pub const NOTE_OTA_SYNC: &str = "Synchronisation settings received";
 
 /// The phone and its network when the command is given.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -185,8 +189,8 @@ pub fn settings(a: &Asked) -> (bool, Notice) {
             return (false, Notice::error(crate::mail::NO_SERVICE));
         }
     }
-    // and the Sync program's
-    let sync = a.sync_taken && a.phone == SettingsForm::ClientProvisioning;
+    // the Sync program's in either form
+    let sync = a.sync_taken && matches!(a.phone, SettingsForm::ClientProvisioning | SettingsForm::Ota);
     if a.what == SettingsKind::Sync {
         if !sync {
             return (false, Notice::error(NO_SYNC));
@@ -225,8 +229,11 @@ pub fn settings(a: &Asked) -> (bool, Notice) {
     if a.phone == SettingsForm::Ota {
         match a.what {
             SettingsKind::Mms => return say(&format!("on \"{NOTE_OTA_MMS}\", press {save}.")),
-            // two notes, each answered in turn
-            SettingsKind::All if a.mms => return say(&format!("on each note, press {save}.")),
+            SettingsKind::Sync => return say(&format!("on \"{NOTE_OTA_SYNC}\", press {save}.")),
+            // two notes or three, each answered in turn
+            SettingsKind::All if a.mms || sync && a.sync && !a.sync_alone => {
+                return say(&format!("on each note, press {save}."));
+            }
             _ => {}
         }
     }
@@ -424,6 +431,54 @@ mod tests {
         assert_eq!(
             settings(&mms).1.text,
             "The operator sends its multimedia settings: on \"Multimedia settings received\", press Options, then Save."
+        );
+        let sync = Asked {
+            sync: true,
+            sync_taken: true,
+            what: SettingsKind::Sync,
+            ..ON
+        };
+        assert_eq!(
+            settings(&sync).1.text,
+            "The operator sends its Sync settings: on \"Synchronisation settings received\", press Options, then Save."
+        );
+        // among all of them, but not to a phone that is to have them by themselves
+        let all = Asked {
+            what: SettingsKind::All,
+            ..sync
+        };
+        assert_eq!(
+            settings(&all).1.text,
+            "The operator sends its internet and Sync settings: on each note, press Options, then Save."
+        );
+        let (_, one) = settings(&Asked {
+            sync_alone: true,
+            ..all
+        });
+        assert_eq!(
+            one.text,
+            "The operator sends its internet settings: on \"Service settings received\", press Options, then Save."
+        );
+        let alone = Asked {
+            sync_alone: true,
+            phone: SettingsForm::ClientProvisioning,
+            note: Some(CP),
+            ..all
+        };
+        assert!(
+            settings(&alone)
+                .1
+                .text
+                .starts_with("The operator sends its internet settings: ")
+        );
+        let (send, n) = settings(&Asked {
+            what: SettingsKind::Sync,
+            ..alone
+        });
+        assert!(
+            send && n.text.starts_with("The operator sends its Sync settings: "),
+            "{}",
+            n.text
         );
         let ptt = Asked {
             poc: true,

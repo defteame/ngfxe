@@ -170,6 +170,7 @@ fn a_model_with_folders_keeps_files() {
 /// none and give a computer their contacts alone.
 #[test]
 fn a_face_carries_its_model_s_abilities() {
+    let with = |sync| FaceAbilities { sync, ..ALL };
     let no_infrared = FaceAbilities { infrared: false, ..ALL };
     let none = FaceAbilities {
         multimedia: false,
@@ -201,11 +202,17 @@ fn a_face_carries_its_model_s_abilities() {
         ..none
     };
     for (designator, want) in [
-        ("RH-20", ALL),
-        ("RM-37", ALL),
-        ("NHL-4JX", ALL),
-        ("NPL-5", ALL),
-        ("RH-37", no_infrared),
+        ("RH-20", with(NetProgram::SentAlone)),
+        ("RM-37", with(NetProgram::Sent)),
+        ("NHL-4JX", with(NetProgram::Sent)),
+        ("NPL-5", with(NetProgram::SentAlone)),
+        (
+            "RH-37",
+            FaceAbilities {
+                sync: NetProgram::SentAlone,
+                ..no_infrared
+            },
+        ),
         (
             "RH-19",
             FaceAbilities {
@@ -327,12 +334,14 @@ fn a_face_says_which_e_mail_and_sync_programs_the_phone_has() {
         ("RH-51", true, true, false, true),
         ("NHL-10", true, true, false, true),
         ("RH-12", true, true, true, true),
-        ("RH-37", true, true, true, false),
-        ("RM-30", true, true, true, false),
-        ("NPL-5", true, true, false, false),
-        ("RH-20", true, false, false, false),
+        ("RH-37", true, true, true, true),
+        ("RM-30", true, true, true, true),
+        ("NPL-5", true, true, false, true),
+        ("RH-20", true, false, false, true),
         ("RH-18", false, false, false, false),
-        ("RM-37", false, false, false, false),
+        ("RM-37", false, false, false, true),
+        ("NHL-4JX", false, false, false, true),
+        ("RH-19", false, false, false, false),
         ("NHM-7", false, false, false, false),
     ] {
         // a build without its family lists no such phone

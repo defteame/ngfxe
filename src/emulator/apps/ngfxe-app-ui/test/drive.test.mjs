@@ -13,7 +13,8 @@
 // - `middleShape`, `otherShape`, `sameShape`, `changedShape`: the idle screen dimmed or with its bars moved is the same
 //   shape, a note or a menu over it another, a small icon the same, a flat picture none; an icon on a screen a change;
 //   `spreadAt`, a patch's luminance spread;
-// - `takesSettingsNote`: the 6610i's two notes, the 6220's one, the 5140's one, any other product unknown;
+// - `takesSettingsNote`: the 6610i's three notes, the 6220's one, the 5140's one, any other product unknown;
+// - `settingsIn`, `settingsTaken`: the settings messages the network sent and the phone has whole, by its whole log;
 // - `toHome`: a press not taken is repeated; a covered way back pressed once it is what is at its centre; one never
 //   taken fails, saying the page;
 // - `restoredIn`: a restore found past a busy trace's lines, never one from before the load;
@@ -47,6 +48,8 @@ import {
   restoredIn,
   sameShape,
   SETTINGS_NOTE,
+  settingsIn,
+  settingsTaken,
   SHAPE_FLOOR,
   soundStart,
   spreadAt,
@@ -390,10 +393,11 @@ test("a flat screen has no shape and is never another: a blank, a uniform grey, 
   assert.equal(otherShape(picture([faint]), idle), true);
 });
 
-test("the operator's settings notes a phone shows: the 6610i's two, the 6220's, the 5140's, the 3220's and the 6230's one, another not known, in words", () => {
+test("the operator's settings notes a phone shows: the 6610i's three, the 6220's, the 5140's, the 3220's and the 6230's one, another not known, in words", () => {
   assert.deepEqual(takesSettingsNote("RM-37"), [
-    ["lsk", "lsk", "lsk"],
-    ["lsk", "lsk", "lsk"],
+    ["lsk", "down", "lsk"],
+    ["lsk", "down", "lsk"],
+    ["lsk", "down", "lsk"],
   ]);
   assert.deepEqual(takesSettingsNote("RH-20"), [["lsk", "down", "lsk"]]);
   assert.deepEqual(takesSettingsNote("NPL-5"), [["lsk", "down", "select"]]);
@@ -407,6 +411,34 @@ test("the operator's settings notes a phone shows: the 6610i's two, the 6220's, 
       message: `${other}: whether it takes the operator's settings note is not known (takesSettingsNote)`,
     });
   }
+});
+
+test("the operator's settings on the phone: as many as the network sent, each one's last short message taken", async () => {
+  const sent = (octets) => `NET  settings for the phone from 1515 (browser): ${octets} octets in 2 message(s)`;
+  const part = (n) => `NET  settings delivered to the phone (message ${n} of 2)`;
+  const log = [sent(150), sent(160), sent(140)];
+  assert.deepEqual(settingsIn(""), { sent: 0, taken: 0 });
+  assert.deepEqual(settingsIn(log.join("\n")), { sent: 3, taken: 0 });
+  // a service message and a part the phone refused are neither
+  log.push(part(1), part(2), "NET  service message delivered to the phone (message 1 of 1)");
+  log.push("NET  settings refused by the phone (message 1 of 2, RP cause 22); the service centre tries again in 5 s");
+  log.push(part(1), part(2), part(1));
+  // a Windows log's line ends
+  assert.deepEqual(settingsIn(log.join("\r\n")), { sent: 3, taken: 2 });
+  // read as it grows, more of other lines in it than the page's own log keeps: the count comes once the last is whole
+  const busy = Array.from({ length: 200 }, (_, i) => traceLine(i));
+  const logs = ["", log.slice(0, 3), null, [...log, ...busy], [...log, ...busy, part(2), ...busy]];
+  let i = 0;
+  const p = {
+    eval: async (expr) => {
+      if (!expr.includes("session.log")) return { phone: { open: true, key: "phone:a", guest_ms: i * 1000 } };
+      const now = logs[Math.min(i++, logs.length - 1)];
+      if (now === null) throw new Error("the file is being written");
+      return typeof now === "string" ? now : now.join("\n");
+    },
+  };
+  assert.equal(await settingsTaken(p), 3);
+  assert.equal(i, logs.length);
 });
 
 test("one screen whatever its light: a dark reference is the lit idle screen, an icon on it another, a flat one neither", () => {

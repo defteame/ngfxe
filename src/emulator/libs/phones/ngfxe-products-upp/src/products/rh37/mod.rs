@@ -599,6 +599,12 @@ pub static PRODUCT: Product = Product {
              \"Invalid application\", and opened once with an earlier one it opens with a later one too; with the \
              operator's settings saved it fetches a mail by IMAP4, shows it and sends an answer by SMTP [C:run]",
         ),
+        Fact::c(
+            NetProgram::SentAlone,
+            "survey:runs: 06.22: Organiser, Synchronisation: the settings saved from the operator's message; contacts \
+             and calendar then the same as the service's, new ones in both directions, twice [C:run]; without a \
+             hardware version the phone starts again as a session begins, with one it goes through [C:run]",
+        ),
     ),
     legality: &[],
 };

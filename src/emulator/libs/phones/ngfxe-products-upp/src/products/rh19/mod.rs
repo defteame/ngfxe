@@ -474,6 +474,10 @@ pub static PRODUCT: Product = Product {
             "survey:firmware: 03.10 and 06.31's images name no protocol of an e-mail program (SMTP, POP3, IMAP4) and \
              no Java suite for e-mail [C:fw]",
         ),
+        Fact::c(
+            NetProgram::No,
+            "survey:firmware: the texts of 06.31's menus: none of a Sync program, which the 6220's has [C:fw]",
+        ),
     ),
     legality: &[],
 };

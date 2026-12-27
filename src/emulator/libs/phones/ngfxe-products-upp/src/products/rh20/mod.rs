@@ -584,6 +584,13 @@ pub static PRODUCT: Product = Product {
                  e-mail settings, saved, leave them empty; with a mailbox typed in it fetches a mail by IMAP4, shows \
                  it and sends an answer by SMTP, on both versions and at a date in 2026 too [C:run]",
             ),
+            Fact::c(
+                NetProgram::SentAlone,
+                "survey:runs: 06.34 and 04.08: Extras, Synchronisation: the settings saved from the operator's \
+                 message; contacts and calendar then the same as the service's, new ones in both directions, twice \
+                 [C:run]; without a hardware version, which an image made without a product file lacks, the phone \
+                 stops as a session begins [C:run]",
+            ),
         )
     },
     legality: &[],

@@ -280,17 +280,42 @@ const JAVA: JavaPlatform = JavaPlatform {
 
 // --- the builds -----------------------------------------------------------------------------------------------------
 
-/// Synchronised with a PC by infrared.
-static SYNCS_0522: [SyncCaps; 1] = [SyncCaps {
+/// Synchronised with a PC over the cable, where the phone needs nothing turned on, and by infrared.
+static SYNCS_0522: [SyncCaps; 2] = [CABLE_SYNC_0522, INFRARED_SYNC_0522];
+/// 03.52's, by infrared alone: it takes no OBEX over the cable.
+static SYNCS_0352: [SyncCaps; 1] = [SyncCaps {
+    transport: Transport::Irda,
+    notes: true,
+    version: None,
+    ev: Ev::c(
+        "run: 03.52's factory die, given a hardware version and started again, with its infrared on and its clock set, \
+         at its start screen: the PC's message taken, contacts, a meeting, a to-do and a note from the PC, changes and \
+         deletions both ways, and the phone's own to an empty PC; the version was 0000, assumed, as 05.22's",
+    ),
+}];
+const CABLE_SYNC_0522: SyncCaps = SyncCaps {
+    transport: Transport::Fbus,
+    notes: true,
+    version: None,
+    ev: Ev::c(
+        "run: 05.22's factory die, given a hardware version and started again, with its clock \
+                      set, at its start screen: the PC's message taken over the cable, contacts, meetings, to-dos and \
+                      notes from the PC, new, changed and deleted, and the phone's own to an empty PC; the version was \
+                      0000, assumed: no document at hand has its board's, and the phone only names it to the PC in its \
+                      description of itself",
+    ),
+};
+const INFRARED_SYNC_0522: SyncCaps = SyncCaps {
     transport: Transport::Irda,
     notes: true,
     version: None,
     ev: Ev::c(
         "run: 05.22's factory die, given a hardware version and started again, with its infrared on and its \
                       clock set, at its start screen: the PC's message taken by infrared, contacts, meetings, to-dos and notes from the PC, new, changed and \
-                      deleted, and the phone's own to an empty PC",
+                      deleted, and the phone's own to an empty PC; the version was 0000, assumed: no document at hand has \
+                      its board's, and the phone only names it to the PC in its description of itself",
     ),
-}];
+};
 
 /// 6020, MCU 05.22.
 pub static RM30_0522: ContentCaps = ContentCaps {
@@ -318,6 +343,7 @@ pub static RM30_0352: ContentCaps = ContentCaps {
     title: "Nokia 6020 (RM-30), MCU 03.52",
     sw: sw(3, 52, "survey:content (the die rm30-v0352, factory revision 3)"),
     sends: &SENDS_0352,
+    syncs: &SYNCS_0352,
     routes: &ROUTES_0352,
     limits: LIMITS_0352,
     settings_ota: Fact::c(SettingsOta::ClientProvisioningAppAddr, SETTINGS_0352),
