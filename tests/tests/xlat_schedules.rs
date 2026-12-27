@@ -449,7 +449,7 @@ impl<E: Executor<C55x>> Executor<C55x> for Leaky<E> {
     fn made(&mut self, out: &mut Vec<(u64, Made, Option<E::Code>)>) {
         self.inner.made(out);
     }
-    fn make_copied(&mut self, id: u64, copied: Copied, job: Job) -> bool {
+    fn make_copied(&mut self, id: u64, copied: &Copied, job: &dyn Fn() -> Made) -> bool {
         self.inner.make_copied(id, copied, job)
     }
 }

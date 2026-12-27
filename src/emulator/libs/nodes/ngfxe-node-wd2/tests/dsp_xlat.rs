@@ -6,6 +6,9 @@
 
 mod support;
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+
 use support::two::*;
 
 use ngfxe_emu_bus::View;
@@ -25,6 +28,7 @@ use ngfxe_xlat::guest::Block as _;
 use ngfxe_xlat::ir::Func;
 use ngfxe_xlat_c55x::C55x;
 use ngfxe_xlat_c55x::front::Block;
+use ngfxe_xlat_c55x::wire::{Copied, CopyBus, Maker};
 
 /// The node of `make` step by step, against the batch interpreted and in blocks, every section the same at each of
 /// `points`; the last, at least one in `share` of whose DSP's instructions ran in blocks.
@@ -217,9 +221,31 @@ fn a_kept_profile_makes_a_later_node_s_blocks_at_their_first_meeting() {
 
 /// The safe executor with makings away, each done at once and handed back when the run next asks: the blocks of a kept
 /// profile are made ahead of their first meeting, from the state it names.
+#[derive(Default)]
 struct Away {
     safe: Safe,
     back: Vec<MadeBack<Block, Code>>,
+    /// None is handed back, and they count against the limit of the makings at once.
+    kept: bool,
+    /// The makings come as their copies, made by the maker of a page's second worker.
+    copied: bool,
+    /// A making has one round: it may not come back for more bundles.
+    once: bool,
+    /// How often it was asked for its caps, and the makings it took.
+    told: Arc<[AtomicU64; 2]>,
+}
+
+impl Away {
+    /// Making `id` done, to be handed back.
+    fn take(&mut self, id: u64, made: Made<Block>) -> bool {
+        self.told[1].fetch_add(1, Relaxed);
+        let code = match &made {
+            Made::Block(b, _) => Some(Executor::<Dsp>::compile(&mut self.safe, b.func())),
+            _ => None,
+        };
+        self.back.push((id, made, code));
+        true
+    }
 }
 
 type Dsp = C55x<DspRam>;
@@ -227,10 +253,13 @@ type Dsp = C55x<DspRam>;
 impl Executor<Dsp> for Away {
     type Code = Code;
     fn caps(&self) -> Caps {
+        self.told[0].fetch_add(1, Relaxed);
         Caps {
             makes_away: true,
-            // no limit on the makings at once, which the run's own would fill here
-            answers_soon: false,
+            // else no limit on the makings at once, which the run's own would fill here
+            answers_soon: self.kept,
+            makes_from_copies: self.copied,
+            rounds_away: !self.once,
             ..Executor::<Dsp>::caps(&self.safe)
         }
     }
@@ -241,16 +270,17 @@ impl Executor<Dsp> for Away {
         self.safe.run(code, ctx)
     }
     fn make_away(&mut self, id: u64, job: Job<Block>) -> bool {
-        let made = job();
-        let code = match &made {
-            Made::Block(b, _) => Some(Executor::<Dsp>::compile(&mut self.safe, b.func())),
-            _ => None,
-        };
-        self.back.push((id, made, code));
-        true
+        assert!(!self.copied, "as its copies");
+        self.take(id, job())
+    }
+    fn make_copied(&mut self, id: u64, copied: &Copied, _: &dyn Fn() -> Made<Block>) -> bool {
+        assert!(copied.bundles.is_sorted_by(|a, b| a.pc < b.pc), "each bundle once");
+        self.take(id, Maker::<CopyBus>::new().make(copied))
     }
     fn made(&mut self, out: &mut Vec<MadeBack<Block, Code>>) {
-        out.append(&mut self.back);
+        if !self.kept {
+            out.append(&mut self.back);
+        }
     }
 }
 
@@ -292,11 +322,7 @@ fn the_blocks_of_a_kept_profile_are_the_ones_the_run_enters() {
         };
         let code = at_the_timer(4_001, 30, Meets::Waited);
         let mut n = stacked(build_set(&code, &p, None, &o), CODE);
-        let exec = Away {
-            safe: Safe::new(),
-            back: Vec::new(),
-        };
-        assert!(n.set_speed(DSP_BATCH, true) && n.use_dsp_executor(exec, 1));
+        assert!(n.set_speed(DSP_BATCH, true) && n.use_dsp_executor(Away::default(), 1));
         run(&mut n, END);
         let profile = n.xlat_profile().unwrap();
         let names = u64::from(entries(&profile));
@@ -323,10 +349,7 @@ fn the_blocks_of_a_kept_profile_are_the_ones_the_run_enters() {
 #[test]
 fn the_blocks_made_away_take_their_places() {
     let mut n = stacked(build(&at_the_timer(4_001, 30, Meets::Waited), &dsp()), CODE);
-    let (exec, places) = Counted::new(Away {
-        safe: Safe::new(),
-        back: Vec::new(),
-    });
+    let (exec, places) = Counted::new(Away::default());
     assert!(n.set_speed(DSP_BATCH, true) && n.use_dsp_executor(exec, 1));
     run(&mut n, 80_003);
     let made = ran(&n).2;
@@ -335,6 +358,64 @@ fn the_blocks_made_away_take_their_places() {
         "{} of {made}",
         places.taken()
     );
+}
+
+/// The executor is asked what it does once a making, and not at all for a place put off: in a page each asking is some
+/// calls out of the module.
+#[test]
+fn a_making_asks_the_executor_once() {
+    for kept in [false, true] {
+        let mut n = stacked(build(&at_the_timer(4_001, 30, Meets::Waited), &dsp()), CODE);
+        let exec = Away {
+            kept,
+            ..Away::default()
+        };
+        let told = Arc::clone(&exec.told);
+        let (exec, _) = Counted::new(exec);
+        assert!(n.set_speed(DSP_BATCH, true) && n.use_dsp_executor(exec, 1));
+        let before = told[0].load(Relaxed);
+        run(&mut n, 80_003);
+        let [asked, makings] = [told[0].load(Relaxed) - before, told[1].load(Relaxed)];
+        let report = n.dsp_xlat_report().unwrap();
+        // and once at the first block that came back, for its places
+        assert!(
+            makings > 1 && asked == makings + u64::from(!kept),
+            "{asked} for {makings}: {report}"
+        );
+        assert_eq!(report.contains(" 0 put off"), !kept, "{report}");
+    }
+}
+
+/// A making handed over as its copies, the way a page's goes to its second worker, gives the closure's blocks: where it
+/// may come back for more bundles, and where its one round is its last. The shorter program's makings from its middle come
+/// back for its top, and run from there into the bundles they have.
+#[test]
+fn a_making_handed_over_as_its_copies_is_the_closure_s() {
+    let mut short = Vec::new();
+    work(&mut short, 5);
+    add_one(&mut short, 0x3000);
+    work(&mut short, 2);
+    short.extend_from_slice(&far(CODE));
+    let long = dsp();
+    for (p, once) in [(&long, false), (&long, true), (&short, false), (&short, true)] {
+        let [mut closure, mut data] = [false, true].map(|copied| {
+            let mut n = stacked(build(&at_the_timer(4_001, 30, Meets::Waited), p), CODE);
+            let exec = Away {
+                copied,
+                once,
+                ..Away::default()
+            };
+            assert!(n.set_speed(DSP_BATCH, true) && n.use_dsp_executor(exec, 1));
+            run(&mut n, 80_003);
+            n
+        });
+        let (blocks, all, made) = ran(&data);
+        assert!(made > 1 && blocks > all / 2, "{blocks} of {all} in {made} blocks");
+        assert_eq!(ran(&closure), (blocks, all, made));
+        let report = data.dsp_xlat_report().unwrap();
+        assert_eq!(report.contains("(0 made again"), once, "{report}");
+        assert!(state(&mut closure) == state(&mut data));
+    }
 }
 
 /// Another firmware's profile, a damaged one and none are not taken, and the machine is the same; one taken while the

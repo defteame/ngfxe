@@ -28,6 +28,9 @@ impl Places {
 #[derive(Debug)]
 pub struct Counted<E> {
     exec: E,
+    /// The links a chain point holds ([`Caps::link_ways`]), once a block was compiled: they stay the executor's, and what
+    /// else it says of itself may cost it a look at its host.
+    ways: Option<u8>,
     places: Places,
 }
 
@@ -39,14 +42,19 @@ impl<E> Counted<E> {
         (
             Counted {
                 exec,
+                ways: None,
                 places: places.clone(),
             },
             places,
         )
     }
 
-    /// The places of `f`'s block taken, its chain points holding `ways` links each.
-    fn take(&self, f: &Func, ways: u8) {
+    /// The places of `f`'s block taken.
+    fn take<G: Guest>(&mut self, f: &Func)
+    where
+        E: Executor<G>,
+    {
+        let ways = *self.ways.get_or_insert_with(|| self.exec.caps().link_ways);
         let n = u32::try_from(1 + f.chains.len() * usize::from(ways)).unwrap_or(u32::MAX);
         self.places.0.fetch_add(n, Ordering::Relaxed);
     }
@@ -59,7 +67,7 @@ impl<G: Guest, E: Executor<G>> Executor<G> for Counted<E> {
         self.exec.caps()
     }
     fn compile(&mut self, f: &Func) -> E::Code {
-        self.take(f, self.exec.caps().link_ways);
+        self.take::<G>(f);
         self.exec.compile(f)
     }
     #[inline]
@@ -89,7 +97,7 @@ impl<G: Guest, E: Executor<G>> Executor<G> for Counted<E> {
         self.exec.made(out);
         for m in &out[n..] {
             if let (_, Made::Block(b, _), Some(_)) = m {
-                self.take(b.func(), self.exec.caps().link_ways);
+                self.take::<G>(b.func());
             }
         }
     }
@@ -97,7 +105,7 @@ impl<G: Guest, E: Executor<G>> Executor<G> for Counted<E> {
     fn whole(&mut self, on: bool) {
         self.exec.whole(on);
     }
-    fn make_copied(&mut self, id: u64, copied: G::Copied, job: Job<G::Block>) -> bool {
+    fn make_copied(&mut self, id: u64, copied: &G::Copied, job: &dyn Fn() -> Made<G::Block>) -> bool {
         self.exec.make_copied(id, copied, job)
     }
     #[inline]

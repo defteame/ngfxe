@@ -33,7 +33,7 @@ use crate::frame::{CODE, Cells, Frame, Geometry, Ram64K, SAVE, SLOW};
 use crate::front::{self, Key, entry_state};
 use crate::{C55x, Ctx, Job, Made};
 use ngfxe_xlat::build::ExitKind;
-use ngfxe_xlat::exec::{Caps, Executor, LATER, Link, MAKINGS};
+use ngfxe_xlat::exec::{Executor, LATER, Link, MAKINGS};
 use ngfxe_xlat::util::FxMap;
 use records::{K_BLOCK, K_COLD, K_DIRECT, K_EMPTY, K_FAILED, K_MAKING, Looker, R_CHECKS, R_IO, RECS, Rec, rec_slot};
 
@@ -124,7 +124,8 @@ pub struct DispatchOptions {
     pub away: bool,
     /// The makings away at most ([`DispatchOptions::away`]): a place just hot beyond them is asked again after [`LATER`]
     /// meetings more, so of many places hot at once those met most come first. A warm start makes thousands hot from the
-    /// start, and one maker takes them in turn. 0: no limit, nor where the answers come late ([`Caps::answers_soon`]).
+    /// start, and one maker takes them in turn. 0: no limit, nor where the answers come late
+    /// ([`Caps::answers_soon`](ngfxe_xlat::exec::Caps::answers_soon)).
     pub makings: u32,
     /// A diagnostic: the report names this many hottest blocks, with their IR ([`DispatchOptions::keep_ir`]).
     pub dump_hot: u32,
@@ -368,6 +369,9 @@ pub struct Dispatcher<E: Executor<C55x<R>>, R: Geometry = Ram64K> {
     /// The executor makes blocks off the machine's thread ([`DispatchOptions::away`],
     /// [`Caps::makes_away`](ngfxe_xlat::exec::Caps::makes_away)).
     exec_away: bool,
+    /// The makings away come back within a run ([`Caps::answers_soon`](ngfxe_xlat::exec::Caps::answers_soon)), as the
+    /// executor said at the last one.
+    soon: bool,
     /// The makings in flight by job id, and each (pc, key hash) to its id.
     jobs: FxMap<u64, Making>,
     making: FxMap<(u32, u64), u64>,
@@ -637,6 +641,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             end_whys: FxMap::default(),
             useless: FxMap::default(),
             exec_away,
+            soon: caps.answers_soon,
             jobs: FxMap::default(),
             making: FxMap::default(),
             next_job: 0,

@@ -410,8 +410,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             return Err("the variants spent");
         }
         let snap = *regs;
-        // ask the executor each time: a worker making blocks may stop, and then the machine's thread makes them
-        let made = if self.exec_away && self.opts.away && self.exec.caps().makes_away {
+        let made = if self.exec_away && self.opts.away {
             self.make_away(core, bus, &snap)
         } else {
             self.make(core, bus, &snap)

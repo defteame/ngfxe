@@ -25,7 +25,7 @@ use core::cell::Cell;
 
 use ngfxe_xlat::blocks::{Blocks, Ref};
 use ngfxe_xlat::build::{ExitKind, ExitSite};
-use ngfxe_xlat::exec::{AGAIN, Ctx, Executor, KeyCheck, LATER, Left, Link, Lookup, MAKINGS, Made, MadeBack};
+use ngfxe_xlat::exec::{AGAIN, Caps, Ctx, Executor, KeyCheck, LATER, Left, Link, Lookup, MAKINGS, Made, MadeBack};
 use ngfxe_xlat::frame::Frame;
 use ngfxe_xlat::frame::{INSTR, NCTR, STEPS};
 use ngfxe_xlat::guest::{Block as _, Guest};
@@ -524,6 +524,8 @@ pub struct Dispatcher<E: Executor<G>, G: ArmGuest = Arm7> {
     /// for the executor's life), and the runs since the last.
     ask_every: u32,
     unasked: u32,
+    /// The makings away come back within a run ([`Caps::answers_soon`]), as the executor said when last asked.
+    soon: bool,
     /// Spans of blocks kept since [`Dispatcher::take_fresh_spans`].
     fresh: Vec<(u32, u32)>,
     /// The decline table ([`DispatchOptions::decline`]): direct-mapped, tagged by key.
@@ -592,6 +594,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
             back: Vec::new(),
             ask_every: caps.ask_every.max(1),
             unasked: 0,
+            soon: caps.answers_soon,
             fresh: Vec::new(),
             dc: alloc::vec![NO_DECLINE; 1 << DC_BITS].into_boxed_slice(),
             exec_chains: caps.chains,
@@ -962,18 +965,19 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
             }
             self.stats.listed += 1;
         }
-        let caps = self.exec.caps();
-        if caps.makes_away {
-            if caps.answers_soon && self.opts.makings != 0 && self.away.len() >= self.opts.makings as usize {
-                self.stats.put_off += 1;
-                self.stats.listed -= u64::from(listed);
-                let hs = &mut self.hc[hc_slot(k)];
-                // a listed key whose slot counts another asks again at its next meeting
-                if hs.key == k {
-                    hs.met = u16::try_from(self.opts.hot.saturating_sub(LATER)).unwrap_or(u16::MAX);
-                }
-                return None;
+        // with so many away the executor isn't asked: they were its own to take, and what it said then stands
+        if self.soon && self.opts.makings != 0 && self.away.len() >= self.opts.makings as usize {
+            self.stats.put_off += 1;
+            self.stats.listed -= u64::from(listed);
+            let hs = &mut self.hc[hc_slot(k)];
+            // a listed key whose slot counts another asks again at its next meeting
+            if hs.key == k {
+                hs.met = u16::try_from(self.opts.hot.saturating_sub(LATER)).unwrap_or(u16::MAX);
             }
+            return None;
+        }
+        let caps = self.asked();
+        if caps.makes_away {
             // with resume points, a key just past one in the making (same state, within its copies' bytes) likely
             // lies in that block: it waits half a hot count, then enters it at a resume point or is made
             if self.behind_one_away(k) {
@@ -987,9 +991,16 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                 self.stats.listed -= u64::from(listed);
                 return None;
             }
-            return self.make_away(k, src);
+            return self.make_away(k, src, caps);
         }
         self.make_here(k, pc, thumb, src)
+    }
+
+    /// What the executor says of its makings now ([`Executor::caps`]), kept for those put off.
+    pub(super) fn asked(&mut self) -> Caps {
+        let caps = self.exec.caps();
+        self.soon = caps.answers_soon;
+        caps
     }
 
     /// Whether key `k` lies just past one in the making, in the same state and within its copies' bytes: that block may hold
@@ -1002,10 +1013,9 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                 .any(|&a| a & 1 == k & 1 && k > a && k - a < crate::copies::COPIED)
     }
 
-    /// Hands key `k`'s making away with copies of the code it may read.
-    fn make_away(&mut self, k: u32, src: &dyn Copier) -> Option<Ref> {
-        let (pc, thumb) = (k & !1, k & 1 != 0);
-        let mut copies = Copies::<G>::take(src, pc);
+    /// Hands key `k`'s making away with copies of the code it may read, to an executor that said `caps` just now.
+    fn make_away(&mut self, k: u32, src: &dyn Copier, caps: Caps) -> Option<Ref> {
+        let mut copies = Copies::<G>::take(src, k & !1);
         if self.opts.split {
             // the entries of the blocks whose keys lie in the copied pages
             let pages: Vec<u32> = copies.pages().collect();
@@ -1019,7 +1029,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
             keys.dedup();
             copies.set_entries(keys);
         }
-        self.hand_away(k, pc, thumb, copies, 0, src)
+        self.hand_away(k, copies, 0, src, caps)
     }
 
     /// Makes key `k`'s block on the machine's thread; ready or not.
@@ -1053,16 +1063,8 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
 
     /// Hands key `k`'s making to the executor as a job or as data (`Executor::make_copied`, the browser's second
     /// worker); made here when the executor takes neither.
-    fn hand_away(
-        &mut self,
-        k: u32,
-        pc: u32,
-        thumb: bool,
-        copies: Copies<G>,
-        rounds: u8,
-        src: &dyn Copier,
-    ) -> Option<Ref> {
-        let caps = self.exec.caps();
+    fn hand_away(&mut self, k: u32, copies: Copies<G>, rounds: u8, src: &dyn Copier, caps: Caps) -> Option<Ref> {
+        let (pc, thumb) = (k & !1, k & 1 != 0);
         let wins = self.win_set(copies.parts().0.to_vec());
         let mut copies = copies;
         copies.set_far(self.far.clone());
@@ -1076,8 +1078,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         let id = self.next_id;
         self.next_id += 1;
         let taken = if caps.makes_from_copies {
-            let job = making.clone();
-            self.exec.make_copied(id, making, Box::new(move || job.make()))
+            self.exec.make_copied(id, &making, &|| making.make())
         } else {
             self.exec.make_away(id, Box::new(move || making.make()))
         };
@@ -1159,7 +1160,8 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                         self.stats.rounds += 1;
                         let mut c = Copies::<G>::take(src, pc);
                         c.add(src, &addrs);
-                        let _ = self.hand_away(a.key, pc, thumb, c, a.rounds + 1, src);
+                        let caps = self.asked();
+                        let _ = self.hand_away(a.key, c, a.rounds + 1, src, caps);
                     }
                 }
                 Made::Failed(why) => self.refuse(a.key, why),

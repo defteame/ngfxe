@@ -3,15 +3,17 @@
 //! A list's tests: when a key on it is made, what other code there does to it, which entries a full one keeps, and its
 //! bytes.
 
+use alloc::boxed::Box;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use ngfxe_xlat::exec::{Caps, Ctx, Executor, Job, LATER, MAKINGS, MadeBack, Safe};
+use ngfxe_xlat::exec::{Caps, Ctx, Executor, Job, LATER, MAKINGS, Made, MadeBack, Safe};
 use ngfxe_xlat::ir::Func;
 
 use super::super::tests::{count_loop, dispatcher};
 use super::super::{Block, DispatchOptions, Dispatcher, PATIENCE, hc_slot};
 use super::{Entry, MOST, lists_bytes, lists_of, plain};
+use crate::copies::Copied;
 use crate::front::Window;
 use crate::front::tests::{Code, thumb_code};
 use crate::guest::Arm7;
@@ -160,17 +162,23 @@ struct Away {
     safe: Safe,
     /// The answers come late ([`Caps::answers_soon`]).
     late: bool,
+    /// The makings go as their copies ([`Caps::makes_from_copies`]): taken, or not.
+    copies: Option<bool>,
     jobs: Vec<(u64, Job<Block>)>,
+    /// How often it was asked for its caps.
+    asked: core::cell::Cell<u32>,
 }
 
 impl Executor<Arm7> for Away {
     type Code = <Safe as Executor<Arm7>>::Code;
 
     fn caps(&self) -> Caps {
+        self.asked.set(self.asked.get() + 1);
         Caps {
             makes_away: true,
             resumes: true,
             answers_soon: !self.late,
+            makes_from_copies: self.copies.is_some(),
             ..Caps::PLAIN
         }
     }
@@ -184,8 +192,18 @@ impl Executor<Arm7> for Away {
     }
 
     fn make_away(&mut self, id: u64, job: Job<Block>) -> bool {
+        assert!(self.copies.is_none(), "as its copies");
         self.jobs.push((id, job));
         true
+    }
+
+    fn make_copied(&mut self, id: u64, copied: &Copied, _: &dyn Fn() -> Made<Block>) -> bool {
+        let taken = self.copies == Some(true);
+        if taken {
+            let copied = copied.clone();
+            self.jobs.push((id, Box::new(move || copied.make())));
+        }
+        taken
     }
 
     fn made(&mut self, out: &mut Vec<MadeBack<Block, Self::Code>>) {
@@ -227,6 +245,32 @@ fn a_listed_key_past_one_in_the_making_asks_again() {
     assert_eq!((d.stats.listed, d.in_flight()), (2, 1), "made at once");
     d.collect(&c);
     assert!(d.find(0x2006, true, &c).is_some());
+}
+
+/// An executor that makes blocks from their copies is handed those, and the block is the one of a closure; where it takes
+/// them not, the block is made at once.
+#[test]
+fn a_making_handed_over_as_its_copies_is_the_closure_s() {
+    let c = thumb_code(0x2000, &[0x3801, 0xD1FD, 0x4770]);
+    let of = |copies| {
+        let opts = DispatchOptions {
+            hot: 1,
+            ..DispatchOptions::default()
+        };
+        let exec = Away {
+            copies,
+            ..Away::default()
+        };
+        let mut d = Dispatcher::<_, Arm7>::new(exec, opts);
+        let at_once = d.find(0x2000, true, &c).is_some();
+        d.collect(&c);
+        let r = d.find(0x2000, true, &c).expect("a block");
+        (at_once, d.stats.made_away, d.spans(r).to_vec())
+    };
+    let closure = of(None);
+    assert_eq!((closure.0, closure.1), (false, 1));
+    assert_eq!(of(Some(true)), closure);
+    assert_eq!(of(Some(false)), (true, 0, closure.2));
 }
 
 /// No more makings are away at once than the option says ([`DispatchOptions::makings`]): a key just hot beyond them, by its
@@ -273,6 +317,12 @@ fn a_key_waits_its_turn_while_enough_are_being_made() {
     d.collect(&c);
     assert!(d.find(0x2000, true, &c).is_some());
     assert_eq!(meet(&mut d, 0x4000, LATER), (1, 2), "its turn");
+    // in a page each asking is some calls out of the module
+    assert_eq!(
+        d.exec.asked.get(),
+        3,
+        "asked when set and at each making, not for one put off"
+    );
 
     // hot at once by an earlier session's list
     let mut first = with(0);
@@ -328,6 +378,8 @@ fn a_lists_blocks_are_made_ahead_in_its_order() {
         assert!(first.find(pc, true, &all).is_none());
         first.collect(&all);
     }
+    assert!(!first.ahead(&all, 9), "a list of none");
+    assert_eq!(first.exec.asked.get(), 5, "asked when set and at each making");
     let mut list = first.list();
     assert_eq!(list.iter().map(|e| e.key & !1).collect::<Vec<_>>(), AT);
     // the third one's code is another by now

@@ -88,14 +88,21 @@ pub(crate) type Places = Arc<AtomicU32>;
 /// beside the tables a place takes about a kilobyte.
 struct Counted<E> {
     exec: E,
+    /// The links a chain point holds ([`Caps::link_ways`]), asked once.
+    ways: usize,
     places: Places,
 }
 
 impl<E: Executor<C55x<DspRam>>> Counted<E> {
+    /// `exec`, which has compiled nothing yet, its places told in `places`.
+    fn new(exec: E, places: Places) -> Counted<E> {
+        let ways = usize::from(exec.caps().link_ways);
+        Counted { exec, ways, places }
+    }
+
     /// The places of `f`'s block taken.
     fn take(&self, f: &Func) {
-        let links = f.chains.len() * usize::from(self.exec.caps().link_ways);
-        let n = u32::try_from(1 + links).unwrap_or(u32::MAX);
+        let n = u32::try_from(1 + f.chains.len() * self.ways).unwrap_or(u32::MAX);
         self.places.fetch_add(n, Ordering::Relaxed);
     }
 }
@@ -148,8 +155,8 @@ impl<E: Executor<C55x<DspRam>>> Executor<C55x<DspRam>> for Counted<E> {
     fn make_copied(
         &mut self,
         id: u64,
-        copied: <C55x<DspRam> as Guest>::Copied,
-        job: Job<<C55x<DspRam> as Guest>::Block>,
+        copied: &<C55x<DspRam> as Guest>::Copied,
+        job: &dyn Fn() -> Made<<C55x<DspRam> as Guest>::Block>,
     ) -> bool {
         self.exec.make_copied(id, copied, job)
     }
@@ -406,7 +413,7 @@ impl TikuNode {
         let places = Places::default();
         self.dsp_places[k & 1] = Arc::clone(&places);
         dsp_executor(self.spawn.as_ref(), self.fab.levers.xlat_stands.dsps)
-            .is_ok_and(|exec| self.use_dsp_executor(k, Counted { exec, places }, DSP_HOT))
+            .is_ok_and(|exec| self.use_dsp_executor(k, Counted::new(exec, places), DSP_HOT))
     }
 
     /// The places DSP `k`'s translator has taken ([`Counted`]).

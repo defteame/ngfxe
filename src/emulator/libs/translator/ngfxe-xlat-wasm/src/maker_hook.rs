@@ -29,10 +29,21 @@ use alloc::vec::Vec;
 use js_sys::{Array, Function, Object, Reflect, Uint8Array, WebAssembly};
 use wasm_bindgen::{JsCast, JsValue};
 
+/// The names of the hook's fields an executor reads at every making. Each made a JavaScript string once: made anew at
+/// each read, its text is decoded out of this module's memory every time, which costs more than the read.
+struct Names {
+    alive: JsValue,
+    rounds: JsValue,
+    ring: JsValue,
+    warm_ahead: JsValue,
+    compile_ms: JsValue,
+}
+
 /// The second worker's hook `ngfxeXlatMaker`: the object, its `post`, `take` and `close`, its `warm` and `warmed` where
 /// it has them, and the channel it opened for this host.
 pub(crate) struct MakerHook {
     obj: Object,
+    names: Names,
     post: Function,
     take: Function,
     close: Option<Function>,
@@ -62,6 +73,13 @@ impl MakerHook {
             take: f("take")?,
             close: f("close"),
             warm: f("warm").zip(f("warmed")),
+            names: Names {
+                alive: "alive".into(),
+                rounds: "rounds".into(),
+                ring: "ring".into(),
+                warm_ahead: "warmAhead".into(),
+                compile_ms: "compileMs".into(),
+            },
             obj,
             channel,
         })
@@ -103,36 +121,41 @@ impl MakerHook {
         }
     }
 
+    /// Whether the hook's field `name` is set.
+    fn is(&self, name: &JsValue) -> bool {
+        Reflect::get(&self.obj, name).is_ok_and(|v| v.is_truthy())
+    }
+
     /// Whether the maker still works (`alive`).
     pub(crate) fn alive(&self) -> bool {
-        Reflect::get(&self.obj, &"alive".into()).is_ok_and(|v| v.is_truthy())
+        self.is(&self.names.alive)
     }
 
     /// Whether a making may ask for a further round (`rounds`).
     pub(crate) fn rounds(&self) -> bool {
-        Reflect::get(&self.obj, &"rounds".into()).is_ok_and(|v| v.is_truthy())
+        self.is(&self.names.rounds)
     }
 
     /// Whether the answers come through shared memory, taken within a slice (`ring`).
     pub(crate) fn ring(&self) -> bool {
-        Reflect::get(&self.obj, &"ring".into()).is_ok_and(|v| v.is_truthy())
+        self.is(&self.names.ring)
     }
 
     /// How many of a warm start's makings may be in flight ahead (`warmAhead`), when the hook says.
     pub(crate) fn warm_ahead(&self) -> Option<u32> {
-        let v = Reflect::get(&self.obj, &"warmAhead".into()).ok()?.as_f64()?;
+        let v = Reflect::get(&self.obj, &self.names.warm_ahead).ok()?.as_f64()?;
         (v >= 0.0).then_some(v as u32)
     }
 
     /// `ms` more of the engine's compiles on this thread, added to the hook's `compileMs` (what a host's timeline
     /// reads).
     pub(crate) fn compiled(&self, ms: f64) {
-        let key = JsValue::from_str("compileMs");
-        let was = Reflect::get(&self.obj, &key)
+        let key = &self.names.compile_ms;
+        let was = Reflect::get(&self.obj, key)
             .ok()
             .and_then(|v| v.as_f64())
             .unwrap_or(0.0);
-        let _ = Reflect::set(&self.obj, &key, &JsValue::from_f64(was + ms));
+        let _ = Reflect::set(&self.obj, key, &JsValue::from_f64(was + ms));
     }
 
     /// Making `id`'s `job` handed over on this host's channel (`post`): whether the maker took it.

@@ -65,7 +65,12 @@ impl<E: Executor<C55x>> Executor<C55x> for TimedExec<E> {
         self.inner.made(out);
     }
 
-    fn make_copied(&mut self, id: u64, copied: ngfxe_xlat_c55x::wire::Copied, job: ngfxe_xlat_c55x::Job) -> bool {
+    fn make_copied(
+        &mut self,
+        id: u64,
+        copied: &ngfxe_xlat_c55x::wire::Copied,
+        job: &dyn Fn() -> ngfxe_xlat_c55x::Made,
+    ) -> bool {
         self.inner.make_copied(id, copied, job)
     }
 

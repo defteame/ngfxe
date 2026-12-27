@@ -57,8 +57,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     }
 
     /// The makings away at once at most ([`DispatchOptions::makings`]), if any count is kept.
-    fn most_away(&self, caps: &Caps) -> Option<usize> {
-        (caps.answers_soon && self.opts.makings != 0).then_some(self.opts.makings as usize)
+    fn most_away(&self) -> Option<usize> {
+        (self.soon && self.opts.makings != 0).then_some(self.opts.makings as usize)
     }
 
     /// **Hands off a warm start's makings ahead** ([`DispatchOptions::warm_ahead`]): the profile's next entries, each
@@ -67,9 +67,15 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     /// skipped. Where none may be, the offers' poll ends with the last making in flight (`Dispatcher::first`) until the
     /// run hands off its next.
     pub(super) fn warm_ahead<B: C55xBus + Ram + 'static>(&mut self, core: &mut Lead3<B>, bus: &mut B) {
+        // no profile, or one that is through: the executor isn't asked
+        if self.warm_next >= self.warm_profile.len() {
+            self.warm_go = false;
+            return;
+        }
         let caps = self.exec.caps();
+        self.soon = caps.answers_soon;
         let mut cap = caps.warm_ahead.unwrap_or(self.opts.warm_ahead) as usize;
-        if let Some(most) = self.most_away(&caps) {
+        if let Some(most) = self.most_away() {
             // room left for the run's own
             cap = cap.min(most / 2);
         }
@@ -141,10 +147,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             self.warm_pcs(r);
             return Ok(r);
         }
-        if self
-            .most_away(&self.exec.caps())
-            .is_some_and(|most| self.jobs.len() >= most)
-        {
+        if self.most_away().is_some_and(|most| self.jobs.len() >= most) {
             return Err(self.put_off(pc, key));
         }
         let m = Making {
@@ -169,12 +172,23 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         bus: &mut B,
         mut m: Making,
     ) -> Result<Ref, Miss> {
-        let mut bundles: Vec<(u32, Bundle<B>)> = Vec::new();
-        let mut copies: Vec<(u32, Vec<u8>)> = Vec::new();
+        // asked at each making, once: a worker making blocks may stop, and then the machine's thread makes them
+        let caps = self.exec.caps();
+        self.soon = caps.answers_soon;
+        if !caps.makes_away {
+            self.put_back(&m.held);
+            return self.make(core, bus, &m.snap);
+        }
+        let mut bundles: Vec<(u32, Bundle<B>)> = Vec::with_capacity(RUN as usize);
+        let mut copies: Vec<(u32, Vec<u8>)> = Vec::with_capacity(m.starts.len());
         for &start in &m.starts {
             let (mut at, mut hi) = (start, u64::from(start));
+            // a run's own go up: only one before it may hold the next
+            let before = bundles.len();
             for _ in 0..RUN {
-                if bundles.iter().any(|(p, _)| *p == at) || !bus.fetch_quiet(at, at.wrapping_add(FETCH as u32)) {
+                if bundles[..before].iter().any(|(p, _)| *p == at)
+                    || !bus.fetch_quiet(at, at.wrapping_add(FETCH as u32))
+                {
                     break;
                 }
                 let bd = core.decode_quiet(bus, at);
@@ -213,38 +227,37 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         self.sync(core);
         m.epoch = core.code_epoch();
         // one round only where the executor says another costs more than it brings
-        let caps = self.exec.caps();
         let last = m.round + 1 >= ROUNDS || !caps.rounds_away;
         let (opts, snap) = (self.opts.front, m.snap);
-        // the copies as data too, for an executor that makes blocks in another worker: each bundle as the bytes its
-        // decode fetched and the bus's two answers it holds (the bus's fetch has no side effect, and these bytes passed
-        // `fetch_quiet` above)
-        let copied = caps.makes_from_copies.then(|| crate::wire::Copied {
-            page: core.config().page,
-            opts,
-            snap,
-            bundles: bundles
-                .iter()
-                .map(|(pc, bd)| {
-                    let mut buf = [0u8; FETCH];
-                    let n = bus.fetch(*pc, &mut buf).min(FETCH);
-                    crate::wire::BundleCopy {
-                        pc: *pc,
-                        bytes: buf[..n].to_vec(),
-                        fetch_wait: bd.fetch_wait,
-                        cacheable: bd.cacheable,
-                    }
-                })
-                .collect(),
-            copies: copies.clone(),
-            last,
-        });
-        let job: Job = Box::new(move || make_job(opts, &snap, &bundles, &copies, last));
         let id = self.next_job;
         self.next_job += 1;
-        let taken = match copied {
-            Some(c) => self.exec.make_copied(id, c, job),
-            None => self.exec.make_away(id, job),
+        let taken = if caps.makes_from_copies {
+            // the copies as data, for an executor that makes blocks in another worker: each bundle as the bytes its
+            // decode fetched and the bus's two answers it holds (the bus's fetch has no side effect, and these bytes
+            // passed `fetch_quiet` above)
+            let fetched = bundles.iter().map(|(pc, bd)| {
+                let mut buf = [0u8; FETCH];
+                let n = bus.fetch(*pc, &mut buf).min(FETCH);
+                crate::wire::BundleCopy {
+                    pc: *pc,
+                    bytes: buf[..n].to_vec(),
+                    fetch_wait: bd.fetch_wait,
+                    cacheable: bd.cacheable,
+                }
+            });
+            let copied = crate::wire::Copied {
+                page: core.config().page,
+                opts,
+                snap,
+                bundles: fetched.collect(),
+                copies,
+                last,
+            };
+            let job = || make_job(opts, &snap, &bundles, &copied.copies, last);
+            self.exec.make_copied(id, &copied, &job)
+        } else {
+            let job: Job = Box::new(move || make_job(opts, &snap, &bundles, &copies, last));
+            self.exec.make_away(id, job)
         };
         if !taken {
             // the executor's thread or worker is gone: make the block here, on the machine's thread

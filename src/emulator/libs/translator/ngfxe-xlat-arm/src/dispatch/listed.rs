@@ -184,7 +184,13 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
     /// window as they are now comes up again after all the others, as does one just past a making in flight, whose block
     /// may hold it.
     pub fn ahead(&mut self, src: &dyn Copier, most: usize) -> bool {
-        if self.away.len() >= most || !self.exec.caps().makes_away {
+        // the executor isn't asked where the list has no more
+        let more = |l: &List| !(l.ahead.is_empty() && l.later.is_empty());
+        if self.away.len() >= most || !self.list.as_deref().is_some_and(more) {
+            return false;
+        }
+        let caps = self.asked();
+        if !caps.makes_away {
             return false;
         }
         for _ in 0..LOOKS {
@@ -212,7 +218,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
             if self.list.as_deref_mut().is_some_and(|l| l.holds(k, src)) {
                 self.stats.listed += 1;
                 self.stats.ahead += 1;
-                let _ = self.make_away(k, src);
+                let _ = self.make_away(k, src, caps);
                 return true;
             }
             self.stats.unlike += 1;

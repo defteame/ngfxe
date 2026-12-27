@@ -175,7 +175,7 @@ pub struct Caps {
     /// front end's work as well as the compile.
     pub makes_away: bool,
     /// Whether it makes blocks from their copies as data (in another worker, where neither a closure nor a decoded
-    /// bundle can go): the dispatcher then also hands [`Executor::make_copied`] the copies ([`Guest::Copied`]).
+    /// bundle can go): the dispatcher then hands [`Executor::make_copied`] the copies ([`Guest::Copied`]).
     pub makes_from_copies: bool,
     /// Whether a making away may come back for more bundles ([`Made::More`]). False where a round costs more than it
     /// brings (the browser's second worker, answered only between slices): each making then has one round, its block
@@ -274,11 +274,12 @@ pub trait Executor<G: Guest> {
     fn whole(&mut self, on: bool) {
         let _ = on;
     }
-    /// As [`Executor::make_away`], from `copied` (`job` is the same making as a closure). By default it hands `job` to
-    /// [`Executor::make_away`].
-    fn make_copied(&mut self, id: u64, copied: G::Copied, job: Job<G::Block>) -> bool {
-        let _ = copied;
-        self.make_away(id, job)
+    /// As [`Executor::make_away`], from the making's copies as data, where the executor makes blocks from them
+    /// ([`Caps::makes_from_copies`]): whether it took them. `job` is the same making, for one that compares the two. No by
+    /// default.
+    fn make_copied(&mut self, id: u64, copied: &G::Copied, job: &dyn Fn() -> Made<G::Block>) -> bool {
+        let _ = (id, copied, job);
+        false
     }
     /// Its makings and compiles in flight: handed off and not done yet (a block's code not ready, a making not back).
     /// None by default.
@@ -331,7 +332,7 @@ impl<G: Guest, E: Executor<G> + ?Sized> Executor<G> for alloc::boxed::Box<E> {
     fn whole(&mut self, on: bool) {
         (**self).whole(on);
     }
-    fn make_copied(&mut self, id: u64, copied: G::Copied, job: Job<G::Block>) -> bool {
+    fn make_copied(&mut self, id: u64, copied: &G::Copied, job: &dyn Fn() -> Made<G::Block>) -> bool {
         (**self).make_copied(id, copied, job)
     }
     fn in_flight(&self) -> usize {

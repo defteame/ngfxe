@@ -362,12 +362,12 @@ impl<G: Wire, E: Executor<G>> Executor<G> for Scheduled<G, E> {
 
     /// Through the wire: the copies to bytes and back, made, the answer to bytes and back — what the
     /// machine gets — and the closure's making beside it, compared.
-    fn make_copied(&mut self, id: u64, copied: G::Copied, job: Job<G::Block>) -> bool {
+    fn make_copied(&mut self, id: u64, copied: &G::Copied, job: &dyn Fn() -> Made<G::Block>) -> bool {
         let Some((maker, reasons)) = self.wire.as_mut() else {
-            return self.make_away(id, job);
+            return false;
         };
         let mut bytes = Vec::new();
-        G::put_copied(&copied, &mut bytes);
+        G::put_copied(copied, &mut bytes);
         let made = match G::get_copied(&bytes) {
             Ok((c, _)) => maker.make(&c),
             Err(why) => Made::Failed(why),

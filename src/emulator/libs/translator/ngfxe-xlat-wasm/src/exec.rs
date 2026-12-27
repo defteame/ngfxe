@@ -54,6 +54,9 @@ pub const REGROUP_EVERY: u64 = 250_000;
 /// the host, and a page's come back only between the worker's turns.
 const POLL_EVERY: u32 = 64;
 
+/// The room a making's job is begun with: more than most take, so it seldom grows.
+const JOB_BYTES: usize = 4 << 10;
+
 /// How many runs go by between two looks for the maker's answers ([`Host::made`]), each a call into the host
 /// ([`Caps::ask_every`]).
 const ASK_EVERY: u32 = 16;
@@ -1248,11 +1251,10 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
     }
 
     /// The making's job to the maker ([`crate::maker::job`]): the lowering, then the copies.
-    fn make_copied(&mut self, id: u64, copied: G::Copied, job: Job<G::Block>) -> bool {
-        drop(job);
+    fn make_copied(&mut self, id: u64, copied: &G::Copied, _: &dyn Fn() -> Made<G::Block>) -> bool {
         let t0 = self.host.now();
-        let mut bytes = Vec::new();
-        crate::maker::job::<G>(self.opts.lowering, &copied, &mut bytes);
+        let mut bytes = Vec::with_capacity(JOB_BYTES);
+        crate::maker::job::<G>(self.opts.lowering, copied, &mut bytes);
         self.stats.wire_s += self.host.now() - t0;
         let n = bytes.len() as u64;
         if !self.host.make(id, bytes) {
@@ -2285,7 +2287,7 @@ mod tests {
         let mut x = WasmExec::<Toy, Second>::new(Second::default(), WasmOptions::default());
         for whole in [false, true] {
             Executor::whole(&mut x, whole);
-            assert!(x.make_copied(1, m.copies(id), Box::new(|| Made::Lost)));
+            assert!(x.make_copied(1, &m.copies(id), &|| Made::Lost));
             let mut back = Vec::new();
             x.made(&mut back);
             let (_, made, code) = back.pop().expect("an answer");
