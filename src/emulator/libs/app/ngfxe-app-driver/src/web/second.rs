@@ -27,14 +27,15 @@ extern "C" {
     #[wasm_bindgen(method)]
     fn clock(this: &Near) -> f64;
 
-    /// The second worker's end (`FarEnd`).
+    /// The second worker's end (`FarEnd`). It is told addresses in this module's memory: a slice would be a view made
+    /// anew for each call, and WebKit clears none away while the worker serves.
     pub type Far;
     #[wasm_bindgen(method)]
-    fn look(this: &Far, out: &mut [u32]);
+    fn look(this: &Far, to: *mut u32);
     #[wasm_bindgen(method, js_name = order)]
     fn next_order(this: &Far) -> Vec<u8>;
     #[wasm_bindgen(method)]
-    fn put(this: &Far, words: &[u32]) -> u32;
+    fn put(this: &Far, from: *const u32, len: usize) -> u32;
     #[wasm_bindgen(method, js_name = body)]
     fn put_body(this: &Far, body: &[u8]);
     #[wasm_bindgen(method)]
@@ -74,7 +75,7 @@ struct FarPage(Far);
 impl FarLine for FarPage {
     fn look(&mut self) -> Look {
         let mut w = [0; 4];
-        self.0.look(&mut w);
+        self.0.look(w.as_mut_ptr());
         Look {
             taken: w[0],
             step: w[1],
@@ -86,7 +87,7 @@ impl FarLine for FarPage {
         *out = self.0.next_order();
     }
     fn put(&mut self, words: &[u32]) -> usize {
-        self.0.put(words) as usize
+        self.0.put(words.as_ptr(), words.len()) as usize
     }
     fn body(&mut self, body: &[u8]) {
         self.0.put_body(body);

@@ -167,11 +167,26 @@ export class NearEnd {
   }
 }
 
-/** The second worker's end (`FarLine`). */
+/** The second worker's end (`FarLine`). It leaves nothing for the engine to clear away: a worker that serves has no turn
+ *  of its event loop, and WebKit kept every order there, a gigabyte in a minute's call. So what the module looks at and
+ *  puts is read and written in its memory by address, not through a view made for each. */
 export class FarEnd {
   #l: Line;
-  constructor(sab: SharedArrayBuffer) {
+  #memory: WebAssembly.Memory;
+  /** The words of the module's memory: another view only where that grew. */
+  #words: Uint32Array;
+  /** The order taken last. All of them use this one buffer: the module's glue copies an order into the module's memory
+   *  before the module goes on, and only `order` writes here, which the module calls when it is done with the one before. */
+  #order = new Uint8Array(ORDER_BYTES);
+  constructor(sab: SharedArrayBuffer, memory: WebAssembly.Memory) {
     this.#l = new Line(sab);
+    this.#memory = memory;
+    this.#words = new Uint32Array(memory.buffer);
+  }
+
+  #own(): Uint32Array {
+    if (this.#words.buffer !== this.#memory.buffer) this.#words = new Uint32Array(this.#memory.buffer);
+    return this.#words;
   }
 
   /** This worker's time, ms. */
@@ -179,34 +194,39 @@ export class FarEnd {
     return performance.now();
   }
 
-  look(out: Uint32Array): void {
+  /** Four words to `to`, an address in the module's memory. */
+  look(to: number): void {
     const { h } = this.#l;
-    out[0] = Atomics.load(h, TAKEN);
-    out[1] = Atomics.load(h, STEP);
-    out[2] = Atomics.load(h, WAITS);
+    const own = this.#own();
+    const at = to >>> 2;
+    own[at] = Atomics.load(h, TAKEN);
+    own[at + 1] = Atomics.load(h, STEP);
+    own[at + 2] = Atomics.load(h, WAITS);
     // last: what is passed after an order may lie past the point it goes back to
-    out[3] = Atomics.load(h, ASKED) === Atomics.load(h, GOT) ? 0 : 1;
+    own[at + 3] = Atomics.load(h, ASKED) === Atomics.load(h, GOT) ? 0 : 1;
   }
 
   order(): Uint8Array {
     const { h, orders } = this.#l;
     for (let got = Atomics.load(h, GOT); got === Atomics.load(h, ASKED);) this.#l.hold(ASKED, got, 1000);
-    const b = orders.slice(0, h[ORDER_LEN]);
+    const b = this.#order.subarray(0, h[ORDER_LEN]);
+    b.set(orders.subarray(0, b.length));
     Atomics.add(h, GOT, 1);
     Atomics.notify(h, GOT);
     return b;
   }
 
-  put(words: Uint32Array): number {
+  /** Puts the `len` words from `from` on, an address in the module's memory; how many there was room for. */
+  put(from: number, len: number): number {
     const { h, ring } = this.#l;
     const tail = Atomics.load(h, TAIL);
     const room = RING - onRing(tail, Atomics.load(h, HEAD));
-    const n = Math.min(words.length, room - (room % ITEM));
+    const n = Math.min(len, room - (room % ITEM));
     if (n === 0) return 0;
+    const own = this.#own();
     const at = tail % RING;
-    const one = Math.min(n, RING - at);
-    ring.set(words.subarray(0, one), at);
-    if (one < n) ring.set(words.subarray(one, n));
+    const first = from >>> 2;
+    for (let i = 0; i < n; i++) ring[at + i < RING ? at + i : at + i - RING] = own[first + i] ?? 0;
     Atomics.store(h, TAIL, (tail + n) % TURN);
     if (Atomics.load(h, WAITS) !== 0) Atomics.notify(h, TAIL);
     return n;
@@ -277,7 +297,7 @@ export function secondCore(spawn: () => Worker): SecondCore | null {
 
 /** A module that runs a processor of a phone ahead: a family's machine module's glue. */
 export interface SecondGlue {
-  default: (given: { module_or_path: WebAssembly.Module }) => Promise<unknown>;
+  default: (given: { module_or_path: WebAssembly.Module }) => Promise<{ readonly memory: WebAssembly.Memory }>;
   second_serve: (far: FarEnd) => boolean;
 }
 
@@ -308,9 +328,9 @@ export function runSecondWorker(glue: SecondGlue, maker: () => Worker): void {
     const { sab, module } = ev.data;
     const h = new Int32Array(sab, 0, WORDS);
     try {
-      await Promise.all([glue.default({ module_or_path: module }), ownMaker(maker)]);
+      const [{ memory }] = await Promise.all([glue.default({ module_or_path: module }), ownMaker(maker)]);
       Atomics.store(h, READY, 1);
-      const far = new FarEnd(sab);
+      const far = new FarEnd(sab, memory);
       while (glue.second_serve(far));
     } finally {
       for (const k of [GONE, GOT, TAIL, CAME]) {

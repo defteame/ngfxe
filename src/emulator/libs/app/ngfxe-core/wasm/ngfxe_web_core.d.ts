@@ -8,10 +8,11 @@ import type { PcPhone, SoundAsk } from "../src/generated/protocol.ts";
 /** What `init` accepts: the module's URL, its bytes, or a compiled module. */
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
-/** Loads and instantiates the module (fetching `ngfxe_web_core_bg.wasm` beside this file unless told otherwise). */
+/** Loads and instantiates the module (fetching `ngfxe_web_core_bg.wasm` beside this file unless told otherwise). Its
+ *  answer is what the module exports, its memory among it. */
 export default function init(
   moduleOrPath?: { module_or_path: InitInput | Promise<InitInput> } | InitInput | Promise<InitInput>,
-): Promise<unknown>;
+): Promise<{ readonly memory: WebAssembly.Memory }>;
 
 /** Instantiates the module from its bytes, at once (Node). */
 export function initSync(

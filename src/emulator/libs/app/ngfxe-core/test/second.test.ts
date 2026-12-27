@@ -36,15 +36,42 @@ const HEAD = 7;
 const GONE = 12;
 const READY = 13;
 
+/** The second worker's end as its module has it: what it looks at and puts lies in that module's memory. */
+class Far {
+  readonly memory = new WebAssembly.Memory({ initial: 1 });
+  readonly end: FarEnd;
+  constructor(sab: SharedArrayBuffer) {
+    this.end = new FarEnd(sab, this.memory);
+  }
+  look(out: Uint32Array): void {
+    this.end.look(AT);
+    out.set(new Uint32Array(this.memory.buffer, AT, 4));
+  }
+  put(words: Uint32Array): number {
+    new Uint32Array(this.memory.buffer, AT, words.length).set(words);
+    return this.end.put(AT, words.length);
+  }
+  order(): Uint8Array {
+    return this.end.order();
+  }
+  body(b: Uint8Array): void {
+    this.end.body(b);
+  }
+  rest(what: number, step: number): void {
+    this.end.rest(what, step);
+  }
+}
+const AT = 64;
+
 /** Both ends of a line whose second worker runs, its header, and what makes that worker be gone. */
-function line(): { near: NearEnd; far: FarEnd; h: Int32Array; end: () => void } {
+function line(): { near: NearEnd; far: Far; h: Int32Array; end: () => void } {
   const { sent, spawn } = scope(8);
   const hook = secondCore(spawn);
   expect(hook?.near(MODULE)).toBeUndefined();
   const { sab } = must(sent[0]);
   const h = new Int32Array(sab);
   h[READY] = 1;
-  return { near: must(hook?.near(MODULE)), far: new FarEnd(sab), h, end: () => (h[GONE] = 1) };
+  return { near: must(hook?.near(MODULE)), far: new Far(sab), h, end: () => (h[GONE] = 1) };
 }
 
 afterEach(() => {
@@ -81,7 +108,10 @@ describe("the second worker", () => {
     vi.stubGlobal("fetch", load);
     const ran: unknown[] = [];
     const glue = {
-      default: (given: unknown) => Promise.resolve(ran.push(given)),
+      default: (given: unknown) => {
+        ran.push(given);
+        return Promise.resolve({ memory: new WebAssembly.Memory({ initial: 1 }) });
+      },
       second_serve: (end: FarEnd) => {
         expect(end).toBeInstanceOf(FarEnd);
         ran.push(new Int32Array(start.sab)[READY]);
@@ -161,6 +191,30 @@ describe("the line", () => {
     expect([...far.order()]).toEqual([1, 2, 3]);
     far.body(Uint8Array.of(9, 8));
     expect([...near.body()]).toEqual([9, 8]);
+  });
+
+  it("has one buffer for all orders, and goes on in a memory that grew", () => {
+    const { near, far } = line();
+    near.order(Uint8Array.of(1, 2, 3));
+    const one = far.order();
+    near.order(Uint8Array.of(4, 5));
+    // read by now: the module's glue copied it before the module went on
+    expect([...one]).toEqual([1, 2, 3]);
+    const two = far.order();
+    expect([...two]).toEqual([4, 5]);
+    expect(two.buffer).toBe(one.buffer);
+
+    const words = Uint32Array.of(1, 2, 3, 4, 5, 6);
+    expect(far.put(words)).toBe(6);
+    far.memory.grow(1);
+    expect(far.put(words)).toBe(6);
+    near.passed(7, 8);
+    const look = new Uint32Array(4);
+    far.look(look);
+    expect([...look]).toEqual([7, 8, 0, 0]);
+    const out = new Uint32Array(12);
+    expect(near.take(out, false)).toBe(12);
+    expect([...out]).toEqual([...words, ...words]);
   });
 
   it("brings what a second worker left before it was gone, then nothing, and waits for no more", () => {
