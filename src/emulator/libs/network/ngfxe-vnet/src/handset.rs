@@ -54,7 +54,10 @@ impl Network for Vnet {
         matches!(
             NetSection::of_key(key),
             Some(
-                NetSection::Services
+                NetSection::Inet
+                    | NetSection::Poc
+                    | NetSection::Relay
+                    | NetSection::Services
                     | NetSection::Broadcast
                     | NetSection::Mail
                     | NetSection::Sync
@@ -66,6 +69,16 @@ impl Network for Vnet {
     fn visit_section(&mut self, key: u8, v: &mut dyn Visitor) {
         if let Some(s) = NetSection::of_key(key) {
             Vnet::visit_section(self, s, v);
+        }
+    }
+
+    fn gone_sections(&self, out: &mut Vec<(u8, Leaf)>) {
+        out.extend(Vnet::gone_sections(self).map(|s| (s.key(), s.leaf())));
+    }
+
+    fn visit_gone(&mut self, key: u8, v: &mut dyn Visitor) {
+        if let Some(s) = NetSection::of_key(key) {
+            Vnet::visit_gone(self, s, v);
         }
     }
 

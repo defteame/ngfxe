@@ -32,9 +32,11 @@ use crate::access::{AddrRange, MasterId, ResetKind};
 use crate::ctx::Ctx;
 use crate::diag::DiagEvent;
 use crate::net::IrqInputs;
-use crate::section::SectionDecl;
+use crate::result::ResultCode;
+use crate::section::{Leaf, SectionDecl};
 use crate::time::{ClockDomain, GateReasons, Time};
 use crate::visit::Visitor;
+use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -286,6 +288,18 @@ pub trait Node {
 
     /// Visits section `index` of [`Node::sections`].
     fn visit_section(&mut self, index: usize, v: &mut dyn Visitor);
+
+    /// The sections a snapshot may hold though this node has none: each of an option it was built without, by the key
+    /// [`Node::visit_gone`] takes, and its leaf. None by default: a section the node hasn't refuses the snapshot.
+    fn gone_sections(&self) -> Vec<(u8, Leaf)> {
+        Vec::new()
+    }
+
+    /// A load gives the node section `key` of [`Node::gone_sections`], after every section it has: it reads the state to
+    /// its end, and ends what of it still waits for the option.
+    fn visit_gone(&mut self, key: u8, v: &mut dyn Visitor) {
+        v.fail(ResultCode::ErrInval, format!("no section {key} of an option"));
+    }
 
     /// Called once every section is loaded: re-derive what is not state (interrupt inputs, cached lines, quiet windows,
     /// fetch windows). A [`StepNode`] resets the quiet window and the cached interrupt lines here, as a run from a

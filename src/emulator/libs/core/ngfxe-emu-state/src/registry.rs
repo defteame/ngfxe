@@ -8,7 +8,8 @@
 //! **A load refuses before touching any model**: an unknown, duplicated, truncated or trailing section, a model the
 //! snapshot lacks (unless optional), or another version than the model's (or an older one it reads as its own,
 //! [`Registry::register_reading`]). Then the models load **in registration order**, not file
-//! order, since a model may re-derive state from an earlier one (the CPU's fetch window from the regions). Each visit
+//! order, since a model may re-derive state from an earlier one (the CPU's fetch window from the regions), and after
+//! them the sections of options the machine is without ([`Registry::register_gone`]), which no save writes. Each visit
 //! must consume its section exactly. Bad input is a refusal, never a panic.
 //!
 //! **The machine is not in the registry**, which keeps names and versions, not `(fn, self)` pointers. The machine
@@ -49,12 +50,19 @@ pub struct Entry {
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Registry {
     entries: Vec<Entry>,
+    /// The sections a snapshot may hold though the machine has none, in the order a load gives them.
+    gone: Vec<Entry>,
 }
 
 /// What the registry visits: the machine, section by section.
 pub trait SectionSource {
     /// Visits section `index` (its registration index) with `v`.
     fn visit_section(&mut self, index: usize, v: &mut dyn Visitor);
+
+    /// A load gives section `index` of [`Registry::register_gone`]'s with `v`, after every registered one.
+    fn visit_gone(&mut self, index: usize, v: &mut dyn Visitor) {
+        v.fail(ResultCode::ErrInval, format!("no section {index} of an option"));
+    }
 
     /// Called once every section has loaded, to re-derive what is not state: a restore resets the step's caches
     /// (`quiet_until`, the cached interrupt lines, `plain_until`) and the CPU re-derives its fetch window. Not called
@@ -82,6 +90,45 @@ fn err(code: ResultCode, why: String) -> VisitError {
     VisitError { code, why }
 }
 
+/// Whether section `e` reads one saved by version `v`.
+fn reads(e: &Entry, v: u32) -> Result<(), VisitError> {
+    if (e.reads_from..=e.version).contains(&v) {
+        return Ok(());
+    }
+    Err(err(
+        ResultCode::ErrMismatch,
+        format!(
+            "'{}' was saved by version {v} of its model; this build's is {}",
+            e.name, e.version
+        ),
+    ))
+}
+
+/// Loads section `e` from `payload`, saved by version `version`, which `visit` must read to its end.
+fn load_one(e: &Entry, version: u32, payload: &[u8], visit: impl FnOnce(&mut dyn Visitor)) -> Result<(), VisitError> {
+    let mut l = Loader::new(&e.name, payload).of_version(version);
+    visit(&mut l);
+    let left = l.remaining();
+    if let Some(f) = l.into_error() {
+        return Err(err(f.code, format!("loading {}: {}", e.name, f.why)));
+    }
+    if left != 0 {
+        return Err(err(
+            ResultCode::ErrFormat,
+            format!(
+                "loading {}: {} of its {} bytes were not read -- the visit and the section disagree",
+                e.name,
+                left,
+                payload.len()
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// Where a buffer has each section: its payload's range and version, `None` for one it lacks.
+type Found = Vec<Option<(core::ops::Range<usize>, u32)>>;
+
 /// A section that refused a save.
 fn unsaved(e: &Entry, f: &VisitError) -> VisitError {
     err(f.code, format!("saving {}: {}", e.name, f.why))
@@ -91,7 +138,10 @@ impl Registry {
     /// An empty registry.
     #[must_use]
     pub const fn new() -> Registry {
-        Registry { entries: Vec::new() }
+        Registry {
+            entries: Vec::new(),
+            gone: Vec::new(),
+        }
     }
 
     /// The registered sections.
@@ -149,6 +199,19 @@ impl Registry {
         self.add(name, version, version, true)
     }
 
+    /// Registers a section a snapshot may hold though the machine has none, an option's that it is without: no save
+    /// writes it, and a load that finds it gives it to [`SectionSource::visit_gone`]. Returns its index there.
+    ///
+    /// # Errors
+    ///
+    /// As [`Registry::register`].
+    pub fn register_gone(&mut self, name: &str, version: u32, reads_from: u32) -> Result<usize, VisitError> {
+        let at = self.add(name, version, reads_from, true)?;
+        let e = self.entries.remove(at);
+        self.gone.push(e);
+        Ok(self.gone.len() - 1)
+    }
+
     fn add(&mut self, name: &str, version: u32, reads_from: u32, optional: bool) -> Result<usize, VisitError> {
         if name.is_empty() || name.len() >= NAME_MAX {
             return Err(err(
@@ -156,7 +219,7 @@ impl Registry {
                 format!("a section name must be 1..{NAME_MAX} bytes: '{name}'"),
             ));
         }
-        if self.find(name).is_some() {
+        if self.find(name).is_some() || self.gone.iter().any(|e| e.name == name) {
             return Err(err(
                 ResultCode::ErrInval,
                 format!("section '{name}' is registered twice"),
@@ -256,28 +319,15 @@ impl Registry {
     ///
     /// The refusal, with its code and text.
     pub fn load<S: SectionSource + ?Sized>(&self, m: &mut S, input: &[u8]) -> Result<(), VisitError> {
-        let found = self.index(input)?;
-        for (i, e) in self.entries.iter().enumerate() {
-            let Some((range, version)) = found[i].clone() else {
-                continue;
-            };
-            let payload = &input[range];
-            let mut l = Loader::new(&e.name, payload).of_version(version);
-            m.visit_section(i, &mut l);
-            let left = l.remaining();
-            if let Some(f) = l.into_error() {
-                return Err(err(f.code, format!("loading {}: {}", e.name, f.why)));
+        let (found, gone) = self.find_all(input)?;
+        for (i, (e, at)) in self.entries.iter().zip(found).enumerate() {
+            if let Some((range, version)) = at {
+                load_one(e, version, &input[range], |v| m.visit_section(i, v))?;
             }
-            if left != 0 {
-                return Err(err(
-                    ResultCode::ErrFormat,
-                    format!(
-                        "loading {}: {} of its {} bytes were not read -- the visit and the section disagree",
-                        e.name,
-                        left,
-                        payload.len()
-                    ),
-                ));
+        }
+        for (i, (e, at)) in self.gone.iter().zip(gone).enumerate() {
+            if let Some((range, version)) = at {
+                load_one(e, version, &input[range], |v| m.visit_gone(i, v))?;
             }
         }
         m.loaded();
@@ -293,25 +343,36 @@ impl Registry {
     /// The refusal, with its code and text.
     #[allow(clippy::type_complexity)]
     pub fn index(&self, input: &[u8]) -> Result<Vec<Option<(core::ops::Range<usize>, u32)>>, VisitError> {
-        let mut found: Vec<Option<(core::ops::Range<usize>, u32)>> = vec![None; self.entries.len()];
+        Ok(self.find_all(input)?.0)
+    }
+
+    /// [`Registry::index`], and the same of the sections the machine is without ([`Registry::register_gone`]).
+    fn find_all(&self, input: &[u8]) -> Result<(Found, Found), VisitError> {
+        let mut found: Found = vec![None; self.entries.len()];
+        let mut gone: Found = vec![None; self.gone.len()];
         for s in Framing::new(input) {
             let s = s?;
-            let Some(idx) = self.entries.iter().position(|e| e.name.as_bytes() == s.name) else {
-                return Err(err(
-                    ResultCode::ErrMismatch,
-                    format!(
-                        "the snapshot has a section '{}' this machine has no model for",
-                        s.name_lossy()
-                    ),
-                ));
+            let of = |all: &[Entry]| all.iter().position(|e| e.name.as_bytes() == s.name);
+            let at = match (of(&self.entries), of(&self.gone)) {
+                (Some(i), _) => &mut found[i],
+                (None, Some(i)) => &mut gone[i],
+                (None, None) => {
+                    return Err(err(
+                        ResultCode::ErrMismatch,
+                        format!(
+                            "the snapshot has a section '{}' this machine has no model for",
+                            s.name_lossy()
+                        ),
+                    ));
+                }
             };
-            if found[idx].is_some() {
+            if at.is_some() {
                 return Err(err(
                     ResultCode::ErrFormat,
                     format!("section '{}' appears twice", s.name_lossy()),
                 ));
             }
-            found[idx] = Some((s.range, s.version));
+            *at = Some((s.range, s.version));
         }
         for (i, e) in self.entries.iter().enumerate() {
             match &found[i] {
@@ -322,19 +383,15 @@ impl Registry {
                         format!("this machine has a model '{}' the snapshot does not carry", e.name),
                     ));
                 }
-                Some((_, v)) if !(e.reads_from..=e.version).contains(v) => {
-                    return Err(err(
-                        ResultCode::ErrMismatch,
-                        format!(
-                            "'{}' was saved by version {} of its model; this build's is {}",
-                            e.name, v, e.version
-                        ),
-                    ));
-                }
-                Some(_) => {}
+                Some((_, v)) => reads(e, *v)?,
             }
         }
-        Ok(found)
+        for (e, at) in self.gone.iter().zip(&gone) {
+            if let Some((_, v)) = at {
+                reads(e, *v)?;
+            }
+        }
+        Ok((found, gone))
     }
 }
 

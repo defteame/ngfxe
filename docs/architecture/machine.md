@@ -362,6 +362,16 @@ that scheme. A snapshot taken after that holds them again, and the phone gets th
 without one. Two cells of one timeslot and of two are the exception and refuse each other's: their uplink is on the
 same timeslot, and the section does not say which it is. No app gives a phone two.
 
+The settings a person changes under *Network and internet* are the run's own after a load, not the snapshot's. The
+network's name is saved and passed over, and so is the other side of a call (`speech=`). A call under way keeps the codec
+it was assigned to its end (`codec=`), and the next has the network's. The operator's own internet and the one through
+the host are one to the services beside them, and the sections of what is on in one of the two alone (`net.inet`,
+`net.relay`, `net.poc`) may lack or be left over. One the snapshot lacks starts as in a new network. One the network is
+without is read after every other section (`Node::gone_sections`) and ends there, as what was switched off stays off: a
+request that waited for a site is answered with the gateway's page that the network has no internet, a connection of the
+relay is reset, and push-to-talk's state is let go. A network with no internet at all (`internet=off`) is another one and
+refuses.
+
 Two facts of the boards changed after snapshots had been saved with them. A snapshot the machine refuses is tried
 once more with the fact from before, and that try checks everything the first did (`ngfxe-catalogue`'s `corrections`,
 `ngfxe-emu-session`'s `die_ids`):

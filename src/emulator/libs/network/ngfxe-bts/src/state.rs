@@ -4,7 +4,8 @@
 //! with the burst front end; HLE mode never lists it).
 //!
 //! **Layout.** The layout and settings as build facts, of which a load takes the timeslots of packet data and their
-//! coding scheme from the snapshot; whether a frame was pushed, the next frame's count, the frame on
+//! coding scheme from the snapshot, and the codec of a call under way ([`Bts::codec`]); the far end's speech is this
+//! machine's; whether a frame was pushed, the next frame's count, the frame on
 //! the air; mark `AIR\x01`; the nine held blocks (content, block, octets, the PDCH block whole in its scheme, the four
 //! bursts' coded bits); mark `AIR\x02`; the TCH/F (up, interleaver, deinterleaver, uplink group, where the block the
 //! next group completes began); the nine uplink gatherers; mark `AIR\x03`; the far end (frames heard with their tags,
@@ -24,7 +25,7 @@ use ngfxe_um::burst::{AirBurst, Link, Slot};
 use ngfxe_um::{Cs, UmBlock, UmChan, level};
 
 use super::schedule;
-use super::speech::SEQ_MAX;
+use super::speech::{Codec, SEQ_MAX, Speech};
 use super::{Bts, Carried, Gather, Network, OnAir};
 
 /// The section's leaf (`net.air` on the UPP node). Version 4 names its fields and saves the same bytes as 3, so it
@@ -137,6 +138,10 @@ impl Bts {
         self.visit(v);
         if v.loading() && v.ok() {
             net.set_coding(self.cfg.cs);
+            // assigned already, the channel up from the next traffic group on: `net` loads before this section
+            if !self.tch.active && !net.tch_active() {
+                self.call_codec = None;
+            }
         }
     }
 
@@ -217,12 +222,19 @@ impl Visit for Bts {
         v.field("cfg.seed");
         v.fact(c.seed, "the channel's seed (--net seed)");
         v.field("cfg.speech");
-        v.fact(u64::from(c.speech as u8), "the far end's speech (--net speech)");
+        let known = |s| u8::try_from(s).is_ok_and(|s| Speech::from_u8(s).is_some());
+        v.fact_or(u64::from(c.speech as u8), "the far end's speech (--net speech)", known);
+        // the snapshot's for a call under way, which goes on in the codec it was assigned
         v.field("cfg.codec");
-        v.fact(
-            u64::from(c.codec.to_u8()),
+        let of = |k| u8::try_from(k).ok().and_then(Codec::from_u8);
+        let codec = v.fact_or(
+            u64::from(self.codec().to_u8()),
             "the codec the network assigns (AirConfig::codec)",
+            |k| of(k).is_some(),
         );
+        if v.loading() && v.ok() {
+            self.call_codec = of(codec).filter(|&k| k != c.codec);
+        }
         v.field("cfg.noise_floor");
         v.fact(c.noise_floor.fact_bits(), "the noise floor");
         // the scheme too: what is under way was begun in it. The network is told it ([`Bts::visit_with`])

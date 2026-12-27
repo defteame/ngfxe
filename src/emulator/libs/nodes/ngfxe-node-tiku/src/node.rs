@@ -798,6 +798,16 @@ impl Node for TikuNode {
         self.beside_stays(on);
     }
 
+    fn gone_sections(&self) -> Vec<(u8, ngfxe_emu_core::Leaf)> {
+        let mut out = Vec::new();
+        self.fab.d.net.gone_sections(&mut out);
+        out
+    }
+
+    fn visit_gone(&mut self, key: u8, v: &mut dyn Visitor) {
+        self.fab.d.net.visit_gone(key, v);
+    }
+
     fn loaded(&mut self) {
         self.beside_forget();
         // on or off as the save's power chip says: the node's own mark is not saved

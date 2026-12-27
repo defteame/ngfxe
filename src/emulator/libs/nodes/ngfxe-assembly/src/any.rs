@@ -134,6 +134,12 @@ impl Node for AnyNode {
     fn visit_section(&mut self, index: usize, v: &mut dyn Visitor) {
         each!(self, n => n.visit_section(index, v));
     }
+    fn gone_sections(&self) -> Vec<(u8, ngfxe_emu_core::Leaf)> {
+        each!(self, n => n.gone_sections())
+    }
+    fn visit_gone(&mut self, key: u8, v: &mut dyn Visitor) {
+        each!(self, n => n.visit_gone(key, v));
+    }
     fn loaded(&mut self) {
         each!(self, n => n.loaded());
     }

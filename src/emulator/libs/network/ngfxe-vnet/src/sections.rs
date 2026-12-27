@@ -119,6 +119,33 @@ impl Vnet {
         .filter_map(|(s, on)| on.then_some(s))
     }
 
+    /// The sections a snapshot may hold though the network has none: those of the internet through the host, of
+    /// push-to-talk and of the relay, which a person turns on and off, on a network with packet data and an internet.
+    pub fn gone_sections(&self) -> impl Iterator<Item = NetSection> + use<> {
+        let ip = self.user_plane.ip.services();
+        let may = self.cell.gprs && self.ota.is_some();
+        [
+            (NetSection::Inet, ip.internet),
+            (NetSection::Poc, ip.poc),
+            (NetSection::Relay, ip.relay),
+        ]
+        .into_iter()
+        .filter_map(move |(s, on)| (may && !on).then_some(s))
+    }
+
+    /// Loads section `s` of [`Vnet::gone_sections`], the network's own loaded: what waits for the internet is answered as
+    /// this network answers, the relay's links end, and push-to-talk's state is let go.
+    pub fn visit_gone(&mut self, s: NetSection, v: &mut dyn Visitor) {
+        let now = self.now;
+        let ip = &mut self.user_plane.ip;
+        match s {
+            NetSection::Inet => ip.inet_gone(now, v),
+            NetSection::Relay => ip.relay_gone(now, v),
+            NetSection::Poc => ngfxe_ipnet::poc::Service::default().visit(v),
+            _ => {}
+        }
+    }
+
     /// Visits section `s`'s state; a section the network lacks visits nothing.
     pub fn visit_section(&mut self, s: NetSection, v: &mut dyn Visitor) {
         match s {

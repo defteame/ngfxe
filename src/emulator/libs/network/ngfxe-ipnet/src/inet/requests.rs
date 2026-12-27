@@ -97,6 +97,22 @@ impl Network {
         true
     }
 
+    /// Without the relay, a query that waits for a name's address waits for the name, and a CONNECT is answered: nothing
+    /// carries it.
+    pub(crate) fn lookups_gone(&mut self, now: u64) {
+        for mut p in core::mem::take(&mut self.inet.pending) {
+            match (&p.ask, &p.waiter) {
+                (Ask::Lookup { name }, Waiter::Dns { .. }) => p.ask = Ask::Resolve { name: name.clone() },
+                (Ask::Lookup { .. }, _) => {
+                    self.inet_none(now, &p);
+                    continue;
+                }
+                _ => {}
+            }
+            self.inet.pending.push(p);
+        }
+    }
+
     /// The requests not yet handed to the host, oldest first: each once, and after a load every one again. None
     /// without the internet port.
     pub fn take_requests(&mut self) -> Vec<Request> {

@@ -251,6 +251,21 @@ impl Network {
         }
     }
 
+    /// The internet port, the push-to-talk service and the relay as a new network has them: what a snapshot of a network
+    /// without them leaves.
+    pub fn ports_new(&mut self) {
+        self.inet = inet::Port {
+            on: self.inet.on,
+            ..inet::Port::default()
+        };
+        if let Some(p) = self.poc.as_deref_mut() {
+            *p = poc::Service::default();
+        }
+        if let Some(r) = self.relay.as_deref_mut() {
+            *r = relay::Relay::default();
+        }
+    }
+
     /// The push-to-talk service, if offered.
     pub fn poc_mut(&mut self) -> Option<&mut poc::Service> {
         self.poc.as_deref_mut()

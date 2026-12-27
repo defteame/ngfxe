@@ -702,6 +702,68 @@ fn a_load_goes_on_on_the_timeslots_and_in_the_scheme_of_the_snapshot() {
     );
 }
 
+/// A call under way goes on in the codec it was assigned, whatever the network assigns by now, and is kept again with it;
+/// the next call has the network's. With no call the network's is assigned at once. The far end's speech is the
+/// machine's own.
+#[test]
+fn a_call_goes_on_in_its_codec_and_the_next_has_the_networks() {
+    let section = ngfxe_bts::state::SECTION.name;
+    let mut net = ngfxe_vnet::Vnet::new(&ngfxe_vnet::NetConfig::new(ngfxe_vnet::VnetCell::default(), 26_000_000));
+    let l = Engine::layout(&net);
+    let of = |codec, speech| {
+        let cfg = AirConfig {
+            codec,
+            speech,
+            ..AirConfig::default()
+        };
+        Bts::new(&l, &cfg)
+    };
+    let run = |bts: &mut Bts, net: &mut ngfxe_vnet::Vnet, from: u64| {
+        let mut fx = Effects::default();
+        for k in from..from + 60 {
+            bts.advance(net, &mut fx, air::tick(&l, k));
+        }
+    };
+    let load = |bts: &mut Bts, net: &mut ngfxe_vnet::Vnet, bytes: &[u8]| {
+        let mut v = ngfxe_emu_state::Loader::new(section, bytes);
+        bts.visit_with(net, &mut v);
+        assert_eq!(v.remaining(), 0);
+        if let Some(e) = v.into_error() {
+            panic!("{}", e.why);
+        }
+    };
+    let now = Codec::Amr(Mode::Afs12_2);
+    let up = |net: &mut ngfxe_vnet::Vnet, on: bool| {
+        let d = &mut net.ded[ngfxe_vnet::SUBCH];
+        (d.active, d.chan, d.tn) = (on, ngfxe_vnet::CHAN_TCHF, l.tch_tn);
+    };
+    up(&mut net, true);
+    let mut old = of(Codec::Efr, Speech::Echo);
+    run(&mut old, &mut net, 0);
+    let kept = ngfxe_emu_state::save(section, &mut old).unwrap();
+    let mut new = of(now, Speech::Idle);
+    load(&mut new, &mut net, &kept);
+    assert_eq!((new.codec(), new.config().codec), (Codec::Efr, now));
+    assert_eq!(new.config().speech, Speech::Idle);
+    // kept again, on a network that assigns a third
+    let again = ngfxe_emu_state::save(section, &mut new).unwrap();
+    let mut third = of(Codec::Fr, Speech::Idle);
+    load(&mut third, &mut net, &again);
+    assert_eq!(third.codec(), Codec::Efr);
+    run(&mut third, &mut net, 60);
+    assert_eq!(third.codec(), Codec::Efr, "the call goes on");
+    // the call ends
+    up(&mut net, false);
+    run(&mut third, &mut net, 120);
+    assert_eq!(third.codec(), Codec::Fr);
+    // kept with no call
+    run(&mut old, &mut net, 60);
+    let kept = ngfxe_emu_state::save(section, &mut old).unwrap();
+    let mut new = of(now, Speech::Idle);
+    load(&mut new, &mut net, &kept);
+    assert_eq!(new.codec(), now);
+}
+
 /// PDCH blocks in each coding scheme. Down, the engine's block is coded in its scheme (named by the stealing flags) and
 /// read back from the bursts; up, a block is decoded, handed to the engine in its scheme and counted.
 #[test]

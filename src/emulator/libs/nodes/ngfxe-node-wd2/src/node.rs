@@ -1061,6 +1061,16 @@ impl Node for Wd2Node {
         self.beside_stays(on);
     }
 
+    fn gone_sections(&self) -> Vec<(u8, ngfxe_emu_core::Leaf)> {
+        let mut out = Vec::new();
+        self.fab.d.net.gone_sections(&mut out);
+        out
+    }
+
+    fn visit_gone(&mut self, key: u8, v: &mut dyn Visitor) {
+        self.fab.d.net.visit_gone(key, v);
+    }
+
     fn loaded(&mut self) {
         self.fab.on = self.fab.d.uem.power_mode() == ngfxe_pmic_uem::mode::PWR_ON;
         self.fab.quiet_until = 0;

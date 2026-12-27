@@ -221,7 +221,8 @@ fn tcp(t: &mut Tcp4, v: &mut dyn Visitor) {
 impl Visit for Network {
     fn visit(&mut self, v: &mut dyn Visitor) {
         v.field("n.name");
-        v.fact_bytes(
+        // the pages' name is this network's, whatever the snapshot's had
+        v.fact_bytes_own(
             &self.name[..usize::from(self.name_len)],
             "the network's name (the cell's)",
         );

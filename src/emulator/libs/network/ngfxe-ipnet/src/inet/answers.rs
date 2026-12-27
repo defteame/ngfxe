@@ -158,6 +158,36 @@ impl Network {
         None
     }
 
+    /// Reads the requests of a snapshot whose network had the internet port, on a network without it, and answers those
+    /// that wait as the operator's gateway answers for other sites: its page for one, no such name for the other.
+    pub fn inet_gone(&mut self, now: u64, v: &mut dyn Visitor) {
+        let mut was = Port::default();
+        was.visit(v);
+        if !v.ok() {
+            return;
+        }
+        for p in was.pending {
+            self.inet_none(now, &p);
+        }
+    }
+
+    /// Answers `p` at `now` without the internet.
+    pub(crate) fn inet_none(&mut self, now: u64, p: &Pending) {
+        if let Waiter::Dns { remote, rport, query } = &p.waiter {
+            self.dns_reply(*remote, *rport, query, Some(dns::Lookup::NoSuchName));
+            return;
+        }
+        let (url, method) = match &p.ask {
+            Ask::Fetch { url, method, .. } => (text(url), *method),
+            Ask::Resolve { name } | Ask::Lookup { name } => (text(name), Method::Get),
+        };
+        let lines = ["This network is not connected to the internet."];
+        let profile = self.profile_of(&p.waiter, &text(&p.accept));
+        let mut r = resp_of(notice(&profile, 502, "No internet", &lines, Some(&url)));
+        r.what = String::from(Failure::Off.name());
+        self.deliver(now, &p.waiter, method, &url, &r);
+    }
+
     /// Answers the requests whose wait ran out by `now` with the gateway's 504.
     pub(crate) fn inet_poll(&mut self, now: u64) {
         let wait = WAIT_MS * self.ticks_ms();

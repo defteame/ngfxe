@@ -370,6 +370,18 @@ impl dyn Visitor + '_ {
         }
     }
 
+    /// A build fact of bytes that a snapshot may hold others of: saved as [`Visitor::fact_bytes`] saves it, and a load
+    /// reads it and keeps this machine's.
+    pub fn fact_bytes_own(&mut self, bytes: &[u8], what: &str) {
+        if self.loading() {
+            let (mut len, mut sum) = (0, 0);
+            self.u64(&mut len);
+            self.u64(&mut sum);
+        } else {
+            self.fact_bytes(bytes, what);
+        }
+    }
+
     /// A build fact that a snapshot may hold another value of: saved as every fact is ([`Visitor::fact`]), and a load
     /// takes the snapshot's where `takes` it, else refuses it as [`Visitor::fact`] does. Returns what the machine goes on
     /// with: `live` while saving and after a refusal, else what the snapshot holds.

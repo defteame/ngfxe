@@ -8,7 +8,7 @@
 
 use ngfxe_emu_core::{CTX_STATE_VERSION, CallbackId, Ctx, ResultCode};
 use ngfxe_emu_state::d4sn::{self, SnapId, SnapInfo};
-use ngfxe_emu_state::{Loader, Registry, Saver, load, save};
+use ngfxe_emu_state::{Framing, Loader, Registry, Saver, SectionSource, load, save};
 use ngfxe_emu_state::{Visit, Visitor};
 
 /// A struct of every primitive, with a hand-written visit.
@@ -296,6 +296,83 @@ fn registry() {
         e.why,
         format!("section {} runs past the end of the snapshot", "x".repeat(39))
     );
+}
+
+/// A machine without an option some snapshots have: its one section, and what it found in the option's.
+#[derive(Default)]
+struct Without {
+    own: Prim,
+    found: Vec<(usize, u32, u32)>,
+    unread: bool,
+    loaded: usize,
+}
+
+impl SectionSource for Without {
+    fn visit_section(&mut self, _: usize, v: &mut dyn Visitor) {
+        self.own.visit(v);
+    }
+    fn visit_gone(&mut self, index: usize, v: &mut dyn Visitor) {
+        let mut p = Prim::default();
+        if !self.unread {
+            p.visit(v);
+        }
+        self.found.push((index, self.own.c, p.c));
+    }
+    fn loaded(&mut self) {
+        self.loaded += 1;
+    }
+}
+
+/// A section of an option the machine is without is read to its end after every section it has, wherever the snapshot
+/// holds it, and is never saved. Its version and its framing are checked as any section's, before a model is touched.
+#[test]
+fn a_section_of_an_option_the_machine_is_without() {
+    let prim = |c| Prim { c, ..Prim::default() };
+    let with = |version: u32| {
+        let mut r = Registry::new();
+        r.register("option", version).unwrap();
+        r.register("a", 1).unwrap();
+        r.save(&mut [&mut prim(7) as &mut dyn Visit, &mut prim(5)][..]).unwrap()
+    };
+    let mut r = Registry::new();
+    r.register("a", 1).unwrap();
+    let why = |r: &Registry, bytes: &[u8], unread: bool| {
+        let mut m = Without {
+            unread,
+            ..Without::default()
+        };
+        let e = r.load(&mut m, bytes).unwrap_err();
+        assert_eq!(m.loaded, 0);
+        (e.code, e.why, m.own.c)
+    };
+    let unknown = "the snapshot has a section 'option' this machine has no model for";
+    assert_eq!(why(&r, &with(2), false), (ResultCode::ErrMismatch, unknown.into(), 0));
+
+    assert_eq!(r.register_gone("option", 2, 1).unwrap(), 0);
+    assert_eq!(r.register_gone("option", 2, 1).unwrap_err().code, ResultCode::ErrInval);
+    assert_eq!(r.register("option", 2).unwrap_err().code, ResultCode::ErrInval);
+    assert_eq!(r.register_gone("a", 1, 1).unwrap_err().code, ResultCode::ErrInval);
+    for version in [1, 2] {
+        let mut m = Without::default();
+        r.load(&mut m, &with(version)).unwrap();
+        assert_eq!((m.own.c, &m.found[..], m.loaded), (5, &[(0, 5, 7)][..], 1));
+        let again = r.save(&mut m).unwrap();
+        assert_eq!(Framing::new(&again).count(), 1, "never saved");
+        // a snapshot without it
+        r.load(&mut m, &again).unwrap();
+        assert_eq!((m.found.len(), m.loaded), (1, 2));
+    }
+    let newer = "'option' was saved by version 3 of its model; this build's is 2";
+    assert_eq!(why(&r, &with(3), false), (ResultCode::ErrMismatch, newer.into(), 0));
+    let (code, text, _) = why(&r, &with(2), true);
+    assert_eq!(code, ResultCode::ErrFormat);
+    assert!(
+        text.starts_with("loading option: ") && text.contains("were not read"),
+        "{text}"
+    );
+    // a source that registers one takes it itself
+    let e = r.load(&mut [&mut prim(0) as &mut dyn Visit][..], &with(2)).unwrap_err();
+    assert_eq!(e.why, "loading option: no section 0 of an option");
 }
 
 /// The framing refusals and their texts, and a section a visit reads short or leaves unread.

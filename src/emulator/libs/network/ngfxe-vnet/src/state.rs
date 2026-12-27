@@ -7,7 +7,7 @@
 //! kept; an enum field's are `visit_enum`'s, naming the field), and the host script's position is derived.
 //!
 //! **The layout.** The cell as build facts (the A3/A8 skipped as wiring), of which a load takes the timeslots of packet
-//! data from the snapshot, the machine clock and ticks per frame as facts; the access grants (`agch_n`, then that many 23-octet blocks and their frames); mark `NET\x01`; the nine
+//! data from the snapshot and keeps the network's own names, the machine clock and ticks per frame as facts; the access grants (`agch_n`, then that many 23-octet blocks and their frames); mark `NET\x01`; the nine
 //! dedicated channels, each with its two LAPDm links; mark `NET\x02`; the subscriber; the call; the short messages held
 //! (`mt_n`, then that many); paging; the service centre's waiting (the subscriber marked not reachable, its next try,
 //! its tries); mark `NET\x03`; the packet side (the uplink TBF with its LLC frame's live octets; the downlink TBF with
@@ -64,9 +64,9 @@ fn cell_facts(c: &VnetCell, v: &mut dyn Visitor) {
     v.field("c->t3212");
     v.fact(c.t3212.fact_bits(), "the cell's T3212");
     v.field("c->name_long");
-    v.fact_bytes(&c.name_long, "the network's name (--net)");
+    v.fact_bytes_own(&c.name_long, "the network's name (--net)");
     v.field("c->name_short");
-    v.fact_bytes(&c.name_short, "the network's short name");
+    v.fact_bytes_own(&c.name_short, "the network's short name");
     v.field("c->smsc");
     v.fact_bytes(&c.smsc, "the service centre's number");
     v.field("c->epoch");
@@ -363,9 +363,11 @@ fn gprs_state(g: &mut Gprs, v: &mut dyn Visitor) {
 /// The `net` section (version [`STATE_VERSION`]).
 impl Visit for Vnet {
     fn visit(&mut self, v: &mut dyn Visitor) {
-        // a snapshot may lack the sections of the services, of the broadcast texts, of the mail and Sync services and of
-        // the position requests (`Network::may_lack`), which follow this one: a new network's then
+        // a snapshot may lack the sections of the internet port, push-to-talk and the relay, of the services, of the
+        // broadcast texts, of the mail and Sync services and of the position requests (`Network::may_lack`), which follow
+        // this one: a new network's then
         if v.loading() {
+            self.user_plane.ip.ports_new();
             if let Some(s) = self.services.as_deref_mut() {
                 *s = crate::services::Services::default();
             }

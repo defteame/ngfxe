@@ -42,6 +42,8 @@ pub use ngfxe_emu_core::relay::{
     Answer, Ask, CHUNK_MAX, Failure, IDLE_MS, LIFE_MS, LINKS_MAX, OCTETS_MAX, OPEN_WAIT_MS, Proto, refusal,
 };
 
+use ngfxe_emu_state::{Visit, Visitor};
+
 use crate::wire::{self, Ends};
 use crate::{GATEWAY, Network, PORT_PROXY, tcp};
 
@@ -690,6 +692,24 @@ impl Network {
             End::Failed(_) => {}
         }
         self.emit_all(out);
+    }
+
+    /// Reads the links of a snapshot whose network had the relay, on a network without it, and ends each as one the host
+    /// has lost: its connection is reset, its CONNECT answered. What waits for a name's address asks for the name alone.
+    pub fn relay_gone(&mut self, now: u64, v: &mut dyn Visitor) {
+        let mut was = alloc::boxed::Box::<Relay>::default();
+        was.visit(v);
+        if !v.ok() {
+            return;
+        }
+        let links: Vec<u32> = was.links.iter().map(|l| l.id).collect();
+        self.relay = Some(was);
+        for id in links {
+            self.relay_end(id, End::Failed(Failure::Gone));
+        }
+        self.relay = None;
+        self.lookups_gone(now);
+        self.poll_tcp(now);
     }
 
     /// Runs the relay at `now`: the limits, the data both ways and the closes.

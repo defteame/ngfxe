@@ -242,6 +242,18 @@ pub trait Network: Engine + Any + Send {
         false
     }
 
+    /// Pushes onto `out` the sections of options the network is without that a snapshot may hold all the same: each a
+    /// key for [`Network::visit_gone`] and its leaf. None by default.
+    fn gone_sections(&self, out: &mut Vec<(u8, Leaf)>) {
+        let _ = out;
+    }
+
+    /// A load gives the state of section `key` of [`Network::gone_sections`], every section the network has loaded: the
+    /// network reads it to its end and ends what waits for the option.
+    fn visit_gone(&mut self, key: u8, v: &mut dyn Visitor) {
+        let _ = (key, v);
+    }
+
     /// Visits the state of section `key`; an unknown key visits nothing.
     fn visit_section(&mut self, key: u8, v: &mut dyn Visitor);
 
@@ -527,6 +539,8 @@ pub struct Bts {
     pub(crate) air: [AirBurst; 8],
     /// The TCH/F.
     pub(crate) tch: Tch,
+    /// The codec of the call a load brought, where the network assigns another by now: this call keeps it to its end.
+    pub(crate) call_codec: Option<Codec>,
     /// The uplink blocks being gathered, per timeslot; [`SACCH_TF`] the TCH/F's SACCH/TF (boxed: 4 KB).
     pub(crate) gather: Box<[Gather; 9]>,
     /// The far end (boxed: 3 KB).
@@ -569,6 +583,7 @@ impl Bts {
             held: boxed(OnAir::default()),
             air: core::array::from_fn(|tn| AirBurst::dummy(Slot { tn: tn as u8, ..slot })),
             tch: Tch::new(false),
+            call_codec: None,
             gather: boxed(Gather::EMPTY),
             far: Box::new(FarEnd::new()),
             channel,
@@ -585,6 +600,12 @@ impl Bts {
     #[must_use]
     pub const fn config(&self) -> &AirConfig {
         &self.cfg
+    }
+
+    /// The codec speech goes in: the one the network assigns ([`AirConfig::codec`]), or that of a call a load brought.
+    #[must_use]
+    pub fn codec(&self) -> Codec {
+        self.call_codec.unwrap_or(self.cfg.codec)
     }
 
     /// The cell's layout.
@@ -855,6 +876,9 @@ impl Bts {
         if active != self.tch.active {
             self.tch = Tch::new(active);
         }
+        if !active {
+            self.call_codec = None;
+        }
         let block = UmBlock {
             arfcn: self.layout.arfcn,
             tn,
@@ -882,7 +906,7 @@ impl Bts {
             let index = schedule::group_index(first);
             // by the call's number: the engine's dial plan; an echo comes from the far end's ring
             let frame = if self.cfg.speech == Speech::Number {
-                match net.far_frame(fx, self.cfg.codec) {
+                match net.far_frame(fx, self.codec()) {
                     FarFrame::Frame(f) => f,
                     FarFrame::Echo => self.far.echo(index),
                     FarFrame::Idle => speech::IDLE,
@@ -890,7 +914,7 @@ impl Bts {
             } else {
                 self.far.next(self.cfg.speech, index)
             };
-            match self.cfg.codec {
+            match self.codec() {
                 // TCH/AFS in the assignment's single codec mode, in-band data CODEC_MODE_1 (§3.9.4)
                 Codec::Amr(mode) => tch_afs::encode_speech(mode, &frame[..mode.bits()], 0),
                 Codec::Fr | Codec::Efr => tch_fs::encode(&frame),
@@ -1087,7 +1111,7 @@ impl Bts {
                 None => inc(&mut self.stats.ul_bad),
             }
         } else {
-            let (good, frame) = match self.cfg.codec {
+            let (good, frame) = match self.codec() {
                 Codec::Amr(mode) => {
                     let d = tch_afs::decode_speech(mode, &c);
                     let mut f = speech::IDLE;

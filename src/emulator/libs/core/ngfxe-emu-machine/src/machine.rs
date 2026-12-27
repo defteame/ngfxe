@@ -311,6 +311,9 @@ pub struct Machine<N: StepNode> {
     pub(crate) registry: Registry,
     /// The caller's extra sections ([`Slot::Extra`] indexes them).
     pub(crate) extras: Vec<SectionDecl>,
+    /// Whose each section of an option is that a snapshot may hold and the machine is without, in the registry's order:
+    /// the node, and its key there ([`Node::gone_sections`](ngfxe_emu_core::Node::gone_sections)).
+    pub(crate) gone: Vec<(usize, u8)>,
     /// D4SN version 3 or 4: the `machine` section has the node table and the identity list. Version 4's mark is
     /// [`Identity::Version4`].
     pub(crate) v3: bool,
@@ -458,6 +461,19 @@ impl<N: StepNode> Machine<N> {
                 audit_slots.push(*slot);
             }
         }
+        let mut gone = Vec::new();
+        for (ni, n) in nodes.iter().enumerate() {
+            for (key, leaf) in n.gone_sections() {
+                let name = match &cfg.layout {
+                    Layout::Flat => leaf.name.to_string(),
+                    Layout::Tree { node_prefixes } => crate::config::qualified(&node_prefixes[ni], leaf.name),
+                };
+                registry
+                    .register_gone(&name, leaf.version, leaf.reads_from)
+                    .map_err(|e| BuildError::Registry(e.why))?;
+                gone.push((ni, key));
+            }
+        }
         let rs = match &cfg.step {
             Some(clock) => RunnerState::new(clock, &cfg.cadences),
             None => RunnerState::new(
@@ -480,6 +496,7 @@ impl<N: StepNode> Machine<N> {
             slots,
             registry,
             extras: cfg.extras,
+            gone,
             v3: cfg.snapshot != D4snVersion::V2,
             identity: if cfg.snapshot == D4snVersion::V4 {
                 alloc::vec![Identity::Version4]
@@ -1005,6 +1022,9 @@ impl<N: StepNode> SectionSource for With<'_, N> {
             None => v.fail(ResultCode::ErrInval, format!("no section {index}")),
         }
     }
+    fn visit_gone(&mut self, index: usize, v: &mut dyn Visitor) {
+        self.m.visit_gone(index, v);
+    }
     fn loaded(&mut self) {
         self.x.loaded();
         self.m.after_load();
@@ -1016,6 +1036,12 @@ impl<N: StepNode> SectionSource for Machine<N> {
         match self.slots.get(index).copied() {
             Some(s) => self.visit_slot(s, v),
             None => v.fail(ResultCode::ErrInval, format!("no section {index}")),
+        }
+    }
+    fn visit_gone(&mut self, index: usize, v: &mut dyn Visitor) {
+        match self.gone.get(index) {
+            Some(&(node, key)) => self.nodes[node].visit_gone(key, v),
+            None => v.fail(ResultCode::ErrInval, format!("no section {index} of an option")),
         }
     }
     fn loaded(&mut self) {

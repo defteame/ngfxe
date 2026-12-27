@@ -327,11 +327,7 @@ pub(crate) fn far_with_the_stand_in(net: &dyn Network, mic: &Mic, a: &mut Audio,
 /// The form the far end is asked for in: frames for the call's codec in LLE mode with the cell on, 8 kHz samples with
 /// the stand-in, else none.
 fn far_form(d: &Devs) -> Option<FarForm> {
-    let codec = d
-        .lle
-        .as_deref()
-        .and_then(|l| l.cell.as_deref())
-        .map(|c| c.bts.config().codec);
+    let codec = d.lle.as_deref().and_then(|l| l.cell.as_deref()).map(|c| c.bts.codec());
     match codec {
         Some(c) => Some(FarForm::Frames(c)),
         None if d.dsp.hle().is_some() => Some(FarForm::Pcm),

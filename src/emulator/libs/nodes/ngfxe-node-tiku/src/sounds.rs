@@ -35,7 +35,7 @@ fn wants_mic_sample(d: &Devs) -> bool {
 
 /// The form the far end is asked for in: frames for the call's codec with a cell on the air, else none.
 fn far_form(d: &Devs) -> Option<FarForm> {
-    d.radio.cell.as_deref().map(|c| FarForm::Frames(c.bts.config().codec))
+    d.radio.cell.as_deref().map(|c| FarForm::Frames(c.bts.codec()))
 }
 
 /// Hands a sound the host has just given to its listener at once (a call's item to the network's far end, the

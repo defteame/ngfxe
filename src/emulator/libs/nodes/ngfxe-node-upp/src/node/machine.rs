@@ -375,6 +375,16 @@ impl Node for UppNode {
         }
     }
 
+    fn gone_sections(&self) -> Vec<(u8, Leaf)> {
+        let mut out = Vec::new();
+        self.fab.d.net.gone_sections(&mut out);
+        out
+    }
+
+    fn visit_gone(&mut self, key: u8, v: &mut dyn Visitor) {
+        self.fab.d.net.visit_gone(key, v);
+    }
+
     fn loaded(&mut self) {
         // a restore starts the step's caches from zero
         self.fab.st = StepCache::default();

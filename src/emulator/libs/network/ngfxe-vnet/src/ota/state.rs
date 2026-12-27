@@ -15,7 +15,8 @@ use ngfxe_emu_state::{Fact, Visit, Visitor};
 use ngfxe_gsm::sms::UD_MAX;
 
 use super::{OTA_Q, Ota, SettingsFormat, prov};
-use crate::DED;
+use crate::cell::internet_code;
+use crate::{DED, Internet};
 
 /// The section's leaf (`net.ota` on the UPP node).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("net.ota", STATE_VERSION);
@@ -40,10 +41,11 @@ const fn format_code(f: SettingsFormat) -> u8 {
 impl Visit for Ota {
     fn visit(&mut self, v: &mut dyn Visitor) {
         v.field("o->internet");
-        v.fact(
-            crate::cell::internet_code(self.internet).fact_bits(),
-            "the network's internet option (--net internet=)",
-        );
+        // the operator's own internet and the one through the host are one service here: this network's stays
+        let own = internet_code(self.internet).fact_bits();
+        let on =
+            |i| i == internet_code(Internet::Operator).fact_bits() || i == internet_code(Internet::Host).fact_bits();
+        v.fact_or(own, "the network's internet option (--net internet=)", on);
         v.field("o->format");
         v.fact(
             format_code(self.format).fact_bits(),

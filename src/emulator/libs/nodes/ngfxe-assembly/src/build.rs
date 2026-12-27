@@ -538,8 +538,9 @@ mod tests {
     }
 
     /// On every board a snapshot may lack the sections of the subscriber's services, of cell broadcast, of the position
-    /// requests and of the mail and Sync services, so one saved before the network had them restores; the network's
-    /// others it may not.
+    /// requests and of the mail and Sync services, so one saved before the network had them restores, and those of the
+    /// internet through the host, of push-to-talk and of the relay, which a person turns on and off: a network without
+    /// these three names them for a snapshot that has them. The network's others it may not lack.
     #[test]
     fn a_snapshot_may_lack_the_services_the_network_got_later() {
         use ngfxe_emu_core::Node;
@@ -580,6 +581,30 @@ mod tests {
                 "board {}",
                 b.id
             );
+            let options = ["net.inet", "net.poc", "net.relay"];
+            let gone: alloc::vec::Vec<_> = built.node.gone_sections().iter().map(|(_, l)| l.name).collect();
+            assert_eq!(gone, options, "board {}", b.id);
+            assert!(options.iter().all(|&o| lacks(o).is_none()), "board {}", b.id);
+            let mut on = world.clone();
+            if let Some(c) = &mut on.cell {
+                (c.internet, c.poc, c.relay) = (ngfxe_emu_core::net_options::Internet::Host, true, true);
+            }
+            let (knobs, media, base) = blank(&r).expect("its blank media");
+            let built = node(
+                &r,
+                &NodeBuildOptions::default(),
+                &knobs,
+                &on,
+                media,
+                &accel,
+                (base, 0, None),
+            )
+            .unwrap_or_else(|e| panic!("board {}: {e}", b.id));
+            assert!(built.node.gone_sections().is_empty(), "board {}", b.id);
+            for leaf in options {
+                let d = built.node.sections().iter().find(|d| d.parts.leaf == leaf);
+                assert_eq!(d.map(|d| d.optional), Some(true), "board {}: {leaf}", b.id);
+            }
         }
     }
 
