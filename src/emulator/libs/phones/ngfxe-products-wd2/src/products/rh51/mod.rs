@@ -49,6 +49,22 @@ use ngfxe_desc::{
 };
 use ngfxe_parts::{camera, nor, panels, power, ram, rf, rx_tuning, uem, usb, wd2, wireless};
 
+/// Cites ngfxe's static reading of the 7610's builds and the register census of its retail build V 4.0421.4 (the
+/// catalog's `survey:wd2-7610`): `$rest` names the part read. The id is spelled here once.
+macro_rules! builds {
+    ($($rest:expr),+ $(,)?) => {
+        concat!("survey:wd2-7610 ", $($rest),+)
+    };
+}
+
+/// Cites ngfxe's measurements of one retail RH-51 on V 4.0421.4 with a probe (the catalog's `survey:rh51-handset`):
+/// `$rest` names the reading. The id is spelled here once.
+macro_rules! unit {
+    ($($rest:expr),+ $(,)?) => {
+        concat!("survey:rh51-handset ", $($rest),+)
+    };
+}
+
 pub mod connectors;
 pub mod content;
 pub mod keypad;
