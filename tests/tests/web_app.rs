@@ -2083,26 +2083,40 @@ fn a_page_its_browser_closed_says_so_on_home_and_offers_the_phone_s_start() {
 }
 
 /// The browser's database answering nothing (a transaction held open), as WebKit's may for good: with the phones kept
-/// there, a phone's Start and the page's own start say within 25 seconds, not before 15, that closing the tab helps, and
-/// go on once it answers, and a phone that runs is said not to be saved; with the phones kept in files, the same database
-/// is never spoken of.
+/// there, Home, a phone's Start and the page's own start say within 25 seconds, not before 15, that closing the tab
+/// helps, and go on once it answers, and a phone that runs is said not to be saved; on Home nothing moves or is covered
+/// meanwhile, on a desktop's window and a phone's; with the phones kept in files, the same database is never spoken of.
+/// With a phone whose DSP is the page's, which opens at once, and one whose Start has the core's other module loaded
+/// first (`apart`).
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_browser_s_database_that_answers_nothing_is_said_only_where_the_phones_are_kept_in_it() {
-    checked(
-        "web_app::a_browser_s_database_that_answers_nothing_is_said_only_where_the_phones_are_kept_in_it",
-        "",
-        "storage-silent",
-        &[
-            "said_over_the_phone",
+    let test = "web_app::a_browser_s_database_that_answers_nothing_is_said_only_where_the_phones_are_kept_in_it";
+    let Some((dist, die, node)) = die_inputs(test) else {
+        return;
+    };
+    let Some(other) = ngfxe_tests::die_or_skip(test, "rh37-v0622") else {
+        return;
+    };
+    for (die, apart) in [(die, false), (other, true)] {
+        let Some(r) = on_this_die(test, &dist, &die, &node, "", &[], &["storage-silent"]) else {
+            return;
+        };
+        for check in [
+            "said_on_home",
+            "nothing_moves_or_is_covered",
+            "said_as_the_phone_starts",
             "said_at_the_start",
             "said_of_a_running_phone",
             "after_its_seconds",
             "gone_with_the_answer",
             "silent_database_no_matter_in_files",
             "no_errors",
-        ],
-    );
+        ] {
+            assert_eq!(r[0]["checks"][check], true, "{test}: {check}: {}", r[0]);
+        }
+        assert_eq!(r[0]["apart"], apart, "{test}: {}", r[0]);
+    }
 }
 
 /// Stop's dialog: four choices in order, the recommended first and focused, the one keeping nothing last, apart and

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// What is said while the browser's database answers nothing the core asks: in place of the starting page's words, on
-// Home, over a phone that is starting, and in a toast of one that runs; gone when an answer comes, and never without the
-// core's word for it.
+// What is said while the browser's database answers nothing the core asks: in place of the starting page's words, in
+// Home's status line, over a phone that is starting, and in a toast of one that runs; gone when an answer comes, and
+// never without the core's word for it.
 
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -124,9 +124,26 @@ describe("the browser's storage silent", () => {
     renderIn(h, <App />);
     await screen.findByRole("list", { name: "Phone instances" });
     expect(screen.queryByText(WORDS)).toBeNull();
+    // in the status line, whatever that had to say, and never at the page's top, where it may be scrolled out of sight
+    act(() => {
+      h.store.setState({ message: { text: "Loading LLE…", error: false } });
+    });
+    const bar = document.querySelector<HTMLElement>("[data-status-bar]");
+    if (bar === null) throw new Error("no status bar");
     t.say(true);
-    expect(screen.getByText(WORDS)).toBeVisible();
+    expect(within(bar).getByRole("status")).toHaveTextContent(WORDS);
+    expect(bar).not.toHaveAttribute("data-status-bar-away");
+    expect(screen.getAllByText(WORDS)).toHaveLength(1);
+    expect(screen.queryByText("Loading LLE…")).toBeNull();
     t.say(false);
     expect(screen.queryByText(WORDS)).toBeNull();
+    expect(within(bar).getByRole("status")).toHaveTextContent("Loading LLE…");
+    // with nothing else to say the bar stands for them alone
+    act(() => {
+      h.store.setState({ message: null });
+    });
+    expect(bar).toHaveAttribute("data-status-bar-away");
+    t.say(true);
+    expect(bar).not.toHaveAttribute("data-status-bar-away");
   });
 });

@@ -131,8 +131,8 @@ database lies still for good when a worker ends with a reading and a writing one
 IndexedDB can also give no answer at all, neither a value nor an error: a page before this one can leave a transaction
 that never ends, and each later one of the tab then waits behind it. When a request has waited 15 s and none was
 answered in that time (`ngfxe_app_shell::storage::Silence`), the core posts `storage_silent`. The page then says that
-the storage doesn't answer and that a new tab helps: at its start, on Home, over a phone that starts, and of a running
-phone that it isn't being saved. The first answer takes the words away. With OPFS the core never says it.
+the storage doesn't answer and that a new tab helps: at its start, in the status line of Home and the pages like it,
+over a phone that starts, and of a running phone that it isn't being saved. The first answer takes the words away. With OPFS the core never says it.
 
 In a browser one tab owns a phone (a Web Lock per phone folder). Another tab's *Start* asks first, and *Take it over
 here* stops the phone in the tab that ran it. What that tab had begun to write into the folder is written first: the new

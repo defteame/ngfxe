@@ -20,6 +20,9 @@ export const STATUS_STEPS = 8;
 export const BAR_HEIGHT = {
   top: "h-[calc(var(--spacing)*12+env(safe-area-inset-top,0px))]",
   status: "h-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+env(safe-area-inset-bottom,0px))]",
+  /** The status bar whose words may need a second line (a phone's window): as tall as they are, the bar at least. Two
+   *  lines of the bar's type fit the room a page keeps for it (`STATUS_ROOM`). */
+  statusGrows: "h-auto min-h-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+env(safe-area-inset-bottom,0px))]",
   line: "h-[calc(var(--spacing-control)+env(safe-area-inset-bottom,0px))]",
   /** A phone's bar hidden: its row the home indicator's safe area alone, the stage taking the rest (a padding, the
    *  bar's face and tab standing absolute in it). */
@@ -28,13 +31,14 @@ export const BAR_HEIGHT = {
 
 /** The room a page keeps for a status bar that comes and goes over its foot (`StatusBar`'s `over`), there whether or
  *  not the bar is: `end` under its content, the bar's height and a gap, so its last row stands clear of it; `into`
- *  under what a scroll into view brings, so a control the keyboard reaches does. */
+ *  under what a scroll into view brings, so a control the keyboard reaches does. The gap is also the room of the bar's
+ *  second line (`BAR_HEIGHT.statusGrows`). */
 export const STATUS_ROOM = {
   end: cn(
     "pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+0.5rem+env(safe-area-inset-bottom,0px))]",
     "@3xl/page:pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+0.5rem+env(safe-area-inset-bottom,0px))]",
   ),
-  into: "scroll-pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+env(safe-area-inset-bottom,0px))]",
+  into: "scroll-pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+0.5rem+env(safe-area-inset-bottom,0px))]",
 } as const;
 
 /** The spacing's step in pixels: the page's `--spacing`, else a quarter of the root's type size (a document without

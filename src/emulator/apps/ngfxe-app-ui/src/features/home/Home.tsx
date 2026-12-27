@@ -24,7 +24,7 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import { HOME_BEFORE } from "../../model/privacy/seen";
 import { STATUS_ROOM } from "../../shared/layout/barHeights";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
-import { HomeBar, StorageSilent, usePageColumn } from "../chrome";
+import { HomeBar, usePageColumn } from "../chrome";
 import { useApp, useAppStore, usePicks } from "../../store/context";
 import { ClosedLine } from "./ClosedLine";
 import { GoneNote } from "./GoneNote";
@@ -288,7 +288,6 @@ function Notes() {
 export function Home() {
   const store = useAppStore();
   const banner = useApp((s) => s.banner);
-  const silent = useApp((s) => s.storageSilent);
   const act = store.getState;
   const scroller = useRef<HTMLElement>(null);
   // how much of the scroller the install offer covers at its foot while shown (0: none)
@@ -318,7 +317,6 @@ export function Home() {
         style={room > 0 ? { scrollPaddingBottom: room } : undefined}
       >
         <div className={pageColumn}>
-          {silent ? <StorageSilent /> : null}
           {banner !== null ? (
             <Callout className="flex items-start gap-3" role="status">
               <span className="flex-1">{banner}</span>
