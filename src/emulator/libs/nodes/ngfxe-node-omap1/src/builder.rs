@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! [`Omap1Builder`]: the node from its board's descriptors, its options and a loader's start.
+
+use alloc::boxed::Box;
+use alloc::format;
+
+use ngfxe_cpu_arm::Arm;
+use ngfxe_desc::ResolvedNode;
+use ngfxe_emu_bus::{Backing, DecodeGeometry, DevId, Le, Region, Stores, View, kind};
+use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
+use ngfxe_emu_core::{AddrSpace, AgentId, AgentInfo, Ctx, FaultPolicy, GateReasons, StoreId, Time, ViewId};
+
+use crate::board::{board_facts, err};
+use crate::config::Omap1Options;
+use crate::fabric::Fab;
+use crate::map::{BLOCKS, MEMORIES};
+use crate::node::{Mpu, Omap1Node};
+
+/// The view's geometry: the MPU's whole 4 GiB, a region for each block and each memory.
+const GEOMETRY: DecodeGeometry = match DecodeGeometry::new(BLOCKS.len() + MEMORIES.len() + 1, 1 << 32) {
+    Some(g) => g,
+    None => panic!("the map fits a view"),
+};
+
+/// The OMAP1 node's builder, in the shape every node crate's builder has ([`ngfxe_emu_core::build`]).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Omap1Builder;
+
+impl Omap1Builder {
+    /// The OMAP1 node of `node`. No medium is read yet: the board's DiskOnChip has no model.
+    ///
+    /// # Errors
+    ///
+    /// [`NodeRefusal`]: a fact the machine needs is unknown, or a piece of the start lies in no memory.
+    pub fn build(
+        node: &ResolvedNode,
+        machine: &NodeBuildOptions,
+        knobs: &Omap1Options,
+        media: LaidMedia,
+        accel: &Accel,
+    ) -> Result<Omap1Node, NodeRefusal> {
+        let _ = (machine, media, accel);
+        let facts = board_facts(node)?;
+        let mut cx = Ctx::new(crate::NODE);
+        cx.fx.set_fault_policy(FaultPolicy::Zero);
+        let mut stores = Stores::new();
+        let mut view = View::<Le>::with_geometry(ViewId(0), AddrSpace::Data, GEOMETRY);
+        map(&mut view, &mut stores, facts.sdram_bytes)?;
+        let mut fab = Box::new(Fab::new(view, stores, cx, Box::default(), !knobs.run.quiet));
+
+        let mut cpu: Box<Mpu> = Box::new(Arm::new());
+        cpu.set_clock(fab.tree.mpu);
+        let entry = knobs.start.as_ref().map_or(crate::ENTRY, |s| s.entry);
+        cpu.set_reset_entry(entry);
+        cpu.reset(entry);
+        if let Some(s) = &knobs.start {
+            for (at, bytes) in &s.pieces {
+                if !fab.lay(*at, bytes) {
+                    return Err(err(format!(
+                        "no memory of the chip holds the {} bytes at 0x{at:08X} the start lays",
+                        bytes.len()
+                    )));
+                }
+            }
+            for &(n, v) in &s.regs {
+                let Some(r) = cpu.regs_mut().r[..15].get_mut(usize::from(n)) else {
+                    return Err(err(format!("the start gives r{n}, which is no register of its own")));
+                };
+                *r = v;
+            }
+        }
+
+        let mpu = AgentInfo {
+            id: AgentId(0),
+            master: crate::masters::MPU,
+            domain: fab.tree.mpu,
+            local: Time::ZERO,
+        };
+        let mut dsp = AgentInfo {
+            id: AgentId(1),
+            master: crate::masters::DSP,
+            ..mpu
+        };
+        dsp.domain.gate.hold(GateReasons::HOLD);
+        Omap1Node::of(cpu, fab, [mpu, dsp])
+    }
+}
+
+/// The view's regions: the SDRAM, the chip's memories and its blocks.
+fn map(view: &mut View<Le>, stores: &mut Stores, sdram: u32) -> Result<(), NodeRefusal> {
+    let mut add = |r: Region, stores: &Stores| {
+        view.add(r, stores)
+            .map(|_| ())
+            .map_err(|e| err(format!("the view refused {}: {e:?}", r.name)))
+    };
+    let ram = |name, base, size, code, store: StoreId, offset| Region {
+        exec_ok: code,
+        backing: Some(Backing { store, offset }),
+        ..Region::new(name, base, size, kind::RAM)
+    };
+    let store = stores.add_zeroed("sdram", sdram as usize);
+    add(ram("SDRAM", crate::SDRAM_BASE, sdram, true, store, 0), stores)?;
+    for m in &MEMORIES {
+        let store = stores.add_zeroed(m.name, m.size as usize);
+        add(ram(m.name, m.base, m.size, m.code, store, 0), stores)?;
+    }
+    for (row, b) in BLOCKS.iter().enumerate() {
+        let r = Region {
+            dev: Some(DevId(row as u16)),
+            ..Region::new(b.name, b.base, b.size, kind::MMIO)
+        };
+        add(r, stores)?;
+    }
+    Ok(())
+}

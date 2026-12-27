@@ -1,0 +1,393 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! [`Omap1Node`]: the MPU on its fabric, the DSP held, the snapshot sections, and the node's run beside a step node.
+//!
+//! **The run** ([`NodeRun::run_to`]). The MPU runs until the next time a model has something due, or until right after
+//! an instruction that reached a model. The device phase then runs at that time: the due one, or the instruction's own
+//! ([`crate::fabric`]). Neither depends on how far the machine lets the node run, so the state at a time does not
+//! either; an instruction that starts before the end of the run and reaches a model after it takes the node's time
+//! past that end. A waiting MPU passes the time to the next due at once, and so does one whose clock the clock manager
+//! stopped, which goes on from the interrupt that starts it.
+//!
+//! **The DSP** is held: its memory and its peripherals answer the MPU, no instruction of it runs ([`crate::dsp`]).
+
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_cpu_arm::{Arm, Ti925tPagesLe};
+use ngfxe_emu_bus::SpaceState;
+use ngfxe_emu_core::build::NodeRefusal;
+use ngfxe_emu_core::inspect::Inspect;
+use ngfxe_emu_core::surface::{PhoneIo, ReportAsk, ReportSection};
+use ngfxe_emu_core::{
+    AgentId, AgentInfo, DiagEvent, GateReasons, IrqInputs, Jump, Leaf, Node, NodeClock, NodeRun, Place, PowerMode,
+    PowerNote, PowerWake, Processor, ResetNote, ResultCode, RunExit, RunOn, SectionDecl, SectionTable, Sections,
+    StepNode, Time,
+};
+use ngfxe_emu_state::{Visit, Visitor};
+use ngfxe_ip_omap::omap1;
+
+use crate::fabric::Fab;
+use crate::map::KEPT;
+
+/// The MPU's core.
+pub type Mpu = Arm<Ti925tPagesLe, Fab>;
+
+/// The node's snapshot sections, by role.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+enum Sec {
+    Ctx,
+    Space,
+    Level1,
+    Level2,
+    Timer(u8),
+    Timer32k,
+    Rtc,
+    Watchdog,
+    Clkm,
+    Dpll,
+    Ulpd,
+    Kept(u8),
+    Gpio,
+    Mpuio,
+    Uart(u8),
+    Dma,
+    Uwire,
+    I2c,
+    Lcd,
+    Mailbox,
+    Mcbsp(u8),
+    Cpu,
+}
+
+/// The kept blocks' section places, in [`KEPT`]'s order.
+const KEPT_PLACES: [&str; KEPT.len()] = [
+    "config",
+    "traffic",
+    "bridge-private",
+    "bridge-public",
+    "mpui",
+    "local-bus",
+    "uart-switch",
+    "dsp-clkm",
+    "jtag-id",
+    "die-id",
+];
+
+/// The section places of three of a kind.
+const THREE: [&str; 3] = ["1", "2", "3"];
+
+/// The OMAP1 node.
+pub struct Omap1Node {
+    cpu: Box<Mpu>,
+    fab: Box<Fab>,
+    agents: [AgentInfo; 2],
+    decls: Vec<SectionDecl>,
+    secs: Vec<Sec>,
+}
+
+impl Omap1Node {
+    /// The node of a built core and fabric, its sections registered.
+    pub(crate) fn of(cpu: Box<Mpu>, fab: Box<Fab>, agents: [AgentInfo; 2]) -> Result<Omap1Node, NodeRefusal> {
+        let (secs, decls) = sections()
+            .finish()
+            .map_err(|e| NodeRefusal(format!("the node's sections: {e}")))?;
+        let mut n = Omap1Node {
+            cpu,
+            fab,
+            agents,
+            decls,
+            secs,
+        };
+        n.fab.device_phase(Time::ZERO);
+        n.sync();
+        Ok(n)
+    }
+
+    /// The MPU's core.
+    #[must_use]
+    pub fn core(&self) -> &Mpu {
+        &self.cpu
+    }
+
+    /// The MPU's core, mutably, for a harness: its registers and its breakpoints.
+    pub fn core_mut(&mut self) -> &mut Mpu {
+        &mut self.cpu
+    }
+
+    /// The fabric.
+    #[must_use]
+    pub fn fab(&self) -> &Fab {
+        &self.fab
+    }
+
+    /// The fabric, mutably.
+    pub fn fab_mut(&mut self) -> &mut Fab {
+        &mut self.fab
+    }
+
+    /// What a device phase leaves for the core: its clock, its interrupt inputs; and the agents' records.
+    fn sync(&mut self) {
+        let f = &mut *self.fab;
+        if let Some(clock) = f.mpu_clock.take() {
+            self.cpu.set_clock(clock);
+        }
+        if core::mem::take(&mut f.woken) && self.cpu.local() < f.now() {
+            self.cpu.set_local(f.now());
+        }
+        Processor::set_irq_inputs(&mut *self.cpu, f.lines());
+        for a in &mut self.agents {
+            a.local = f.now();
+        }
+        let mpu = &mut self.agents[0];
+        mpu.local = self.cpu.local().max(f.now());
+        mpu.domain = f.tree.mpu;
+        if f.d.clkm.sleeps() {
+            mpu.domain.gate.hold(GateReasons::CLOCK_CONTROL);
+        }
+        // an input that stands ends the wait with the next instruction, so only a quiet one gates it
+        if self.cpu.waiting() && f.lines() == IrqInputs(0) {
+            mpu.domain.gate.hold(GateReasons::IDLE);
+        }
+    }
+
+    /// The device phase at `now` and what it leaves for the core.
+    fn phase(&mut self, now: Time) {
+        self.fab.device_phase(now);
+        self.sync();
+    }
+
+    /// The report's lines.
+    fn lines(&self) -> Vec<String> {
+        let f = &*self.fab;
+        let mut lines = alloc::vec![format!(
+            "mpu       pc 0x{:08X}, {} instruction(s){}",
+            self.cpu.regs().r[15],
+            self.cpu.counts().steps,
+            if f.d.clkm.sleeps() { ", its clock stopped" } else { "" }
+        )];
+        if f.console.n_chars != 0 {
+            lines.push(format!(
+                "uart3     {} character(s) sent{}{}",
+                f.console.n_chars,
+                if f.console.unfinished().is_empty() {
+                    ""
+                } else {
+                    "; the line under way: "
+                },
+                f.console.unfinished()
+            ));
+        }
+        lines.push(crate::dsp::line(&f.d));
+        lines.extend(f.d.catch.line());
+        lines
+    }
+}
+
+/// The sections, in their order.
+fn sections() -> SectionTable<Sec> {
+    let mut t = SectionTable::new(Sections::new());
+    let mut only = |sec: Sec, leaf: &Leaf| t.add_at(sec, Place::ONLY, leaf);
+    only(Sec::Ctx, &ngfxe_emu_core::ctx::SECTION);
+    only(Sec::Space, &ngfxe_emu_bus::SPACE_SECTION);
+    t.add_at(Sec::Level1, Place::instance("level1"), &omap1::intc::SECTION);
+    t.add_at(Sec::Level2, Place::instance("level2"), &omap1::intc::SECTION);
+    for (n, place) in THREE.into_iter().enumerate() {
+        t.add_at(Sec::Timer(n as u8), Place::instance(place), &omap1::timer::SECTION);
+    }
+    let mut only = |sec: Sec, leaf: &Leaf| t.add_at(sec, Place::ONLY, leaf);
+    only(Sec::Timer32k, &omap1::timer32k::SECTION);
+    only(Sec::Rtc, &omap1::rtc::SECTION);
+    only(Sec::Watchdog, &omap1::watchdog::SECTION);
+    only(Sec::Clkm, &omap1::clocks::CLKM_SECTION);
+    only(Sec::Dpll, &omap1::clocks::DPLL_SECTION);
+    only(Sec::Ulpd, &omap1::ulpd::SECTION);
+    only(Sec::Gpio, &omap1::gpio::SECTION);
+    only(Sec::Mpuio, &omap1::mpuio::SECTION);
+    only(Sec::Dma, &omap1::dma::SECTION);
+    only(Sec::Uwire, &omap1::uwire::SECTION);
+    only(Sec::I2c, &omap1::i2c::SECTION);
+    only(Sec::Lcd, &omap1::lcd::SECTION);
+    only(Sec::Mailbox, &omap1::mailbox::SECTION);
+    for (n, place) in THREE.into_iter().enumerate() {
+        t.add_at(Sec::Uart(n as u8), Place::instance(place), &omap1::uart::SECTION);
+        t.add_at(Sec::Mcbsp(n as u8), Place::instance(place), &omap1::mcbsp::SECTION);
+    }
+    for (n, place) in KEPT_PLACES.into_iter().enumerate() {
+        t.add_at(Sec::Kept(n as u8), Place::instance(place), &omap1::latches::SECTION);
+    }
+    t.add_at(Sec::Cpu, Place::core(crate::AGENTS[0]), &ngfxe_cpu_arm::arch::SECTION);
+    t
+}
+
+impl Node for Omap1Node {
+    fn agents(&self) -> &[AgentInfo] {
+        &self.agents
+    }
+
+    fn kind(&self) -> &'static str {
+        "omap1"
+    }
+
+    /// The MPU alone, with no device phase: a machine runs the node by [`NodeRun::run_to`].
+    fn run_agent(&mut self, a: AgentId, limit: Time) -> RunExit {
+        if a.0 != 0 || self.fab.d.clkm.sleeps() {
+            return RunExit::Gated;
+        }
+        RunOn::run(&mut *self.cpu, &mut *self.fab, limit)
+    }
+
+    fn device_phase(&mut self, now: Time) {
+        self.phase(now);
+    }
+
+    fn next_due(&self) -> Time {
+        if self.fab.cx.fx.touched() {
+            self.fab.now()
+        } else {
+            self.fab.due
+        }
+    }
+
+    fn sections(&self) -> &[SectionDecl] {
+        &self.decls
+    }
+
+    fn visit_section(&mut self, index: usize, v: &mut dyn Visitor) {
+        let Some(&s) = self.secs.get(index) else {
+            v.fail(ResultCode::ErrInval, format!("no section {index}"));
+            return;
+        };
+        let f = &mut *self.fab;
+        let d = &mut *f.d;
+        match s {
+            Sec::Ctx => f.cx.visit(v),
+            Sec::Space => SpaceState {
+                view: &mut f.view,
+                stores: &mut f.stores,
+            }
+            .visit(v),
+            Sec::Level1 => d.level1.visit(v),
+            Sec::Level2 => d.level2.visit(v),
+            Sec::Timer(n) => d.timers[usize::from(n) % 3].visit(v),
+            Sec::Timer32k => d.timer32k.visit(v),
+            Sec::Rtc => d.rtc.visit(v),
+            Sec::Watchdog => d.watchdog.visit(v),
+            Sec::Clkm => d.clkm.visit(v),
+            Sec::Dpll => d.dpll.visit(v),
+            Sec::Ulpd => d.ulpd.visit(v),
+            Sec::Kept(n) => d.kept[usize::from(n) % KEPT.len()].visit(v),
+            Sec::Gpio => d.gpio.visit(v),
+            Sec::Mpuio => d.mpuio.visit(v),
+            Sec::Uart(n) => d.uarts[usize::from(n) % 3].visit(v),
+            Sec::Dma => d.dma.visit(v),
+            Sec::Uwire => d.uwire.visit(v),
+            Sec::I2c => d.i2c.visit(v),
+            Sec::Lcd => d.lcd.visit(v),
+            Sec::Mailbox => d.mailbox.visit(v),
+            Sec::Mcbsp(n) => d.mcbsps[usize::from(n) % 3].visit(v),
+            Sec::Cpu => Processor::visit(&mut *self.cpu, v),
+        }
+    }
+
+    fn loaded(&mut self) {
+        self.fab.loaded();
+        self.cpu.set_rate(self.fab.tree.mpu);
+        self.cpu.drop_window();
+        self.sync();
+    }
+
+    fn take_diags(&mut self, out: &mut Vec<DiagEvent>) {
+        let f = &mut self.fab;
+        if f.cx.fx.has_diags() {
+            f.cx.drain_diags(|d| out.push(d));
+        }
+    }
+}
+
+impl NodeRun for Omap1Node {
+    fn now(&self) -> Time {
+        self.fab.now()
+    }
+
+    fn run_to(&mut self, h: Time) -> RunExit {
+        loop {
+            let now = self.fab.now();
+            if self.fab.stop.is_some() {
+                return RunExit::Stop;
+            }
+            if now >= h {
+                return RunExit::Limit;
+            }
+            let limit = h.min(self.fab.due.max(Time(now.0 + 1)));
+            let exit = if self.fab.d.clkm.sleeps() {
+                RunExit::Gated
+            } else {
+                RunOn::run(&mut *self.cpu, &mut *self.fab, limit)
+            };
+            match exit {
+                RunExit::Limit | RunExit::Gated => self.phase(limit),
+                // the access's own time, past `limit` where the instruction started before it: a cut moves nothing
+                RunExit::Yield => self.phase(self.fab.reached().max(now)),
+                stop => {
+                    self.phase(self.cpu.local().max(now).min(limit));
+                    return stop;
+                }
+            }
+        }
+    }
+
+    fn take_halt(&mut self) -> Option<String> {
+        self.fab.stop.take()
+    }
+}
+
+/// Nothing of the chip is the user's yet: no display, no key, no medium.
+impl PhoneIo for Omap1Node {
+    fn report(&mut self, ask: &ReportAsk<'_>, out: &mut Vec<ReportSection>) {
+        if matches!(ask, ReportAsk::Run { .. }) {
+            out.push(ReportSection::of(crate::NODE, self.lines()));
+        }
+    }
+}
+
+impl Inspect for Omap1Node {}
+
+/// The machine's node type steps, so this one has the calls; the machine makes them on its first node alone, which
+/// this one never is (the assembly refuses it).
+impl StepNode for Omap1Node {
+    fn clock(&self) -> NodeClock {
+        NodeClock {
+            steps: self.fab.cx.steps,
+            now: self.fab.now(),
+        }
+    }
+    fn end_quiet(&mut self, _lines_stale: bool) {}
+    fn may_sleep(&self) -> bool {
+        false
+    }
+    fn jump(&mut self, _k: u64, _why: Jump) {}
+    fn powered(&self) -> bool {
+        true
+    }
+    fn power_mode(&self) -> PowerMode {
+        PowerMode::On
+    }
+    fn power_wake(&self) -> PowerWake {
+        PowerWake::Never
+    }
+    fn off_tick(&mut self) -> Option<&'static str> {
+        None
+    }
+    fn power_off(&mut self) -> PowerNote {
+        PowerNote::default()
+    }
+    fn sw_reset(&mut self) -> Option<ResetNote> {
+        None
+    }
+    fn take_stop(&mut self) -> Option<String> {
+        None
+    }
+}

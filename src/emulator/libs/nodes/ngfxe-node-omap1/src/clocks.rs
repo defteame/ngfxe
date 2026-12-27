@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The chip's clocks as the clock manager, DPLL1 and the configuration module give them ([`Tree::of`]) \[C:doc:
+//! SPRU678A §2 and §4; SPRU671 table 102 for the UARTs' choice\].
+//!
+//! The MPU, the traffic controller, the LCD controller and the peripherals run from DPLL1 over their dividers. The
+//! UARTs, the MicroWire and I²C run from the 12 MHz reference, a UART from ULPD's 48 MHz where `MOD_CONF_CTRL_0` says
+//! so: that clock is always there here (known limitations, `ngfxe-ip-omap::omap1.ulpd`).
+
+use ngfxe_emu_core::ClockDomain;
+use ngfxe_ip_omap::omap1::clocks::{Clkm, Dpll, enable};
+
+/// `MOD_CONF_CTRL_0`'s bits that give UART1, UART2 and UART3 the 48 MHz clock.
+const UART_48M: [u32; 3] = [1 << 29, 1 << 30, 1 << 31];
+
+/// The clocks, `None` for one that stands.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct Tree {
+    /// The MPU's.
+    pub mpu: ClockDomain,
+    /// The traffic controller's, which the system DMA counts by.
+    pub traffic: ClockDomain,
+    /// The peripheral clock.
+    pub peripheral: Option<ClockDomain>,
+    /// The LCD controller's.
+    pub lcd: Option<ClockDomain>,
+    /// The three MPU timers'.
+    pub timers: Option<ClockDomain>,
+    /// Whether the watchdog's runs as a timer's.
+    pub watchdog: bool,
+    /// The peripherals' 12 MHz.
+    pub reference: Option<ClockDomain>,
+    /// The UARTs'.
+    pub uarts: [Option<ClockDomain>; 3],
+}
+
+/// The 12 MHz reference times `mult` over `div`.
+fn of_reference(mult: u32, div: u32) -> ClockDomain {
+    ClockDomain::new(crate::REFERENCE_TICKS * u64::from(div), u64::from(mult)).unwrap_or(crate::REFERENCE)
+}
+
+impl Tree {
+    /// The clocks the registers give, `mod_conf` in `MOD_CONF_CTRL_0`.
+    #[must_use]
+    pub fn of(m: &Clkm, pll: &Dpll, mod_conf: u32) -> Tree {
+        let (mult, div) = pll.ratio();
+        let over = |d: u32| of_reference(mult, div * d);
+        let reference = m.on(enable::XORPCK).then_some(crate::REFERENCE);
+        let fast = of_reference(4, 1);
+        Tree {
+            mpu: over(m.arm_div()),
+            traffic: over(m.tc_div()),
+            peripheral: m.on(enable::PERCK).then(|| over(m.per_div())),
+            lcd: m.on(enable::LCDCK).then(|| over(m.lcd_div())),
+            timers: m
+                .on(enable::TIMCK)
+                .then(|| if m.timers_on_dpll() { over(1) } else { crate::REFERENCE }),
+            watchdog: m.on(enable::WDTCK),
+            reference,
+            uarts: UART_48M.map(|bit| if mod_conf & bit != 0 { Some(fast) } else { reference }),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A clock's frequency.
+    fn hz(d: ClockDomain) -> u64 {
+        let (num, den) = d.ratio();
+        crate::TIME_BASE.master_hz() * den / num
+    }
+
+    #[test]
+    fn at_power_on_the_chip_runs_from_its_crystal() {
+        let t = Tree::of(&Clkm::new(), &Dpll::new(), 0);
+        assert_eq!((hz(t.mpu), hz(t.traffic)), (12_000_000, 12_000_000));
+        assert_eq!((t.timers, t.lcd, t.reference, t.uarts), (None, None, None, [None; 3]));
+    }
+
+    #[test]
+    fn the_dpll_and_the_dividers_give_the_working_clocks() {
+        // 12 MHz x 25 / 2; the traffic controller and the LCD controller over 2, the peripherals over 4
+        let mut m = Clkm::new();
+        m.ckctl = 1 << 8 | 1 << 2 | 2;
+        m.idlect2 = enable::XORPCK | enable::PERCK | enable::LCDCK | enable::TIMCK;
+        let mut pll = Dpll::new();
+        pll.ctl = 25 << 7 | 1 << 5 | 1 << 4;
+        let t = Tree::of(&m, &pll, 1 << 30);
+        assert_eq!(hz(t.mpu), 150_000_000);
+        assert_eq!(hz(t.traffic), 75_000_000);
+        assert_eq!(t.lcd.map(hz), Some(75_000_000));
+        assert_eq!(t.peripheral.map(hz), Some(37_500_000));
+        assert_eq!(t.timers, Some(crate::REFERENCE), "ARM_TIMXO 0 is the reference");
+        assert_eq!(
+            t.uarts.map(|u| u.map(hz)),
+            [Some(12_000_000), Some(48_000_000), Some(12_000_000)]
+        );
+    }
+}

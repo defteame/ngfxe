@@ -874,7 +874,7 @@ The rules behind the table:
 <!-- @generated begin coverage-lands: `cargo xtask gen emulation` -->
 | Lands in | The crate | Kinds whose items land there (items) | Items that land there on their own | Items |
 |---|---|---|---|---:|
-| `ngfxe-node-<...>` | in the workspace: `ngfxe-node-tiku`, `ngfxe-node-upp`, `ngfxe-node-wd2`; designed: `ngfxe-node-da250`, `ngfxe-node-mad`, `ngfxe-node-nomadik`, `ngfxe-node-omap1`, `ngfxe-node-omap2`, `ngfxe-node-rap` | `soc` 37, `block-table` 6 | — | 43 |
+| `ngfxe-node-<...>` | in the workspace: `ngfxe-node-omap1`, `ngfxe-node-tiku`, `ngfxe-node-upp`, `ngfxe-node-wd2`; designed: `ngfxe-node-da250`, `ngfxe-node-mad`, `ngfxe-node-nomadik`, `ngfxe-node-omap2`, `ngfxe-node-rap` | `soc` 37, `block-table` 6 | — | 43 |
 | `ngfxe-cpu-arm` | in the workspace | `core` 8 | — | 8 |
 | `ngfxe-subsys-<...>` | in the workspace: `ngfxe-subsys-accline`, `ngfxe-subsys-lead3`, `ngfxe-subsys-radio` | `dsp` 8 | — | 8 |
 | `ngfxe-links` | in the workspace | `link` 4 | — | 4 |
@@ -919,7 +919,6 @@ The designed crates — what the plans name and the workspace does not hold yet 
 | `ngfxe-node-da250` | the TMS320DA250 auxiliary DSP's node, on ngfxe-cpu-c55x | design:architecture; design:aux-nodes | 1 node, 3 items |
 | `ngfxe-node-mad` | the MAD SoC line's node | design:architecture; at the family's start | 1 family, 1 node, 4 items |
 | `ngfxe-node-nomadik` | the Nomadik STn8815 application node | design:architecture; with its first phone | 1 node, 2 items |
-| `ngfxe-node-omap1` | the OMAP1 application node: the OMAP1510 beside a UPP modem, HELEN3 (OMAP1710) beside a RAP modem | design:architecture; design:multi-node | 1 node, 8 items |
 | `ngfxe-node-omap2` | the OMAP2420 application node | design:architecture; with its first phone | 1 node, 2 items |
 | `ngfxe-node-rap` | the RAP SoC line's node: one crate, a SoC table per die line | design:architecture; at the family's start | 1 family, 1 node, 13 items |
 | `ngfxe-pmic-aem` | the AEM's register map, once it is read | design:architecture; with its phone (the 6650, the 7650) | 1 item |

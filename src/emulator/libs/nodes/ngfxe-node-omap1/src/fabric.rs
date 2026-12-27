@@ -1,0 +1,535 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The MPU's fabric ([`Fab`]): its view of the bus, the stores, the context and the models, the core's dispatch
+//! (`ArmBus`), and the device phase.
+//!
+//! **An access's time.** The core runs on past the node's time in a batch (`crate::node`), and tells the bus when the
+//! instruction that makes an access makes it; the access carries that time, to which the model it reaches catches up.
+//! The batch ends right after such an instruction, and the device phase runs at that same time.
+//!
+//! **The device phase** at a time ([`Fab::device_phase`]) carries out what the last access asked of the chip (a clock,
+//! a reset), gives each model due its turn, answers what the models sent out to the board, and moves what the system
+//! DMA has to move, until nothing is left to do at that time.
+
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::string::String;
+use core::slice;
+
+use ngfxe_cpu_arm::{Ack, ArmBus, Data, FIQ_LINE, FetchRegion, IRQ_LINE, SourceBuf, WaitStates};
+use ngfxe_emu_bus::{Bus, Fidelity, Le, Rung, Stores, View};
+use ngfxe_emu_core::{
+    AccessAttrs, AccessCtx, ClockDomain, Ctx, IrqInputs, MasterId, Origin, StepCrossing, StoreId, Stream, Time, Width,
+};
+use ngfxe_emu_instruments::observer::Observer;
+use ngfxe_ip_omap::omap1::clocks::Orders;
+use ngfxe_ip_omap::omap1::i2c::Op;
+use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ};
+use ngfxe_ip_omap::omap1::latches::MOD_CONF_CTRL_0;
+
+use crate::clocks::Tree;
+use crate::console::Console;
+use crate::devs::{Devs, Sink};
+use crate::map::CONFIG;
+
+/// The fabric's known-limitations rows.
+#[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
+const DEBT: &[Fidelity] = &[
+    // a reset of the MPU or the chip, by software or the watchdog, stops the run in words
+    Fidelity {
+        device: "chip-reset",
+        rung: Rung::L0,
+        target: Rung::L1,
+    },
+    // the system DMA moves a piece at one time, its transfer's end later
+    Fidelity {
+        device: "dma-move",
+        rung: Rung::L1,
+        target: Rung::L2,
+    },
+];
+
+/// Turns of the device phase at one time before it is called endless: more than any chain of the chip's blocks.
+const TURNS: u32 = 256;
+
+/// The last fetch region's store and offset.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+struct FetchCache {
+    id: u32,
+    store: StoreId,
+    offset: u32,
+}
+
+/// The MPU's fabric.
+pub struct Fab {
+    /// The MPU's view, the DMA's too.
+    pub view: View<Le>,
+    /// The memories.
+    pub stores: Stores,
+    /// The context; its `now` is master ticks, the node's time.
+    pub cx: Ctx,
+    /// The models.
+    pub d: Box<Devs>,
+    /// The bus's observer.
+    pub obs: Observer,
+    /// The earliest time a model changes by itself, as the last device phase left it.
+    pub due: Time,
+    /// The clocks the models have.
+    pub tree: Tree,
+    /// The MPU's clock changed and the core has not been told.
+    pub mpu_clock: Option<ClockDomain>,
+    /// The clock manager gave the MPU its clock back, and the core has not been told.
+    pub woken: bool,
+    /// Why the run stops, in words, once it must.
+    pub stop: Option<String>,
+    /// The debug port's lines.
+    pub console: Console,
+    /// Whether the models' own lines are printed.
+    pub prints: bool,
+    /// The time of the last access that took the bus, never before the node's.
+    at: Time,
+    abort_source: &'static str,
+    fetch: FetchCache,
+}
+
+impl Fab {
+    /// A fabric over a view and its stores, its models at power-on.
+    pub(crate) fn new(view: View<Le>, stores: Stores, cx: Ctx, d: Box<Devs>, prints: bool) -> Fab {
+        let mut f = Fab {
+            tree: d.tree(),
+            view,
+            stores,
+            cx,
+            d,
+            obs: Observer::new(),
+            due: Time::ZERO,
+            mpu_clock: None,
+            woken: false,
+            stop: None,
+            console: Console::default(),
+            prints,
+            at: Time::ZERO,
+            abort_source: "",
+            fetch: FetchCache {
+                id: u32::MAX,
+                store: StoreId(0),
+                offset: 0,
+            },
+        };
+        f.d.wire_clocks(&f.tree);
+        f
+    }
+
+    /// The node's time.
+    #[must_use]
+    pub const fn now(&self) -> Time {
+        Time(self.cx.now)
+    }
+
+    /// The time of the last access outside the plain memories.
+    #[must_use]
+    pub const fn reached(&self) -> Time {
+        self.at
+    }
+
+    /// The MPU's interrupt inputs: level 1's outputs.
+    #[must_use]
+    pub const fn lines(&self) -> IrqInputs {
+        let irq = if self.d.level1.out(IRQ) { IRQ_LINE.0 } else { 0 };
+        let fiq = if self.d.level1.out(FIQ) { FIQ_LINE.0 } else { 0 };
+        IrqInputs(irq | fiq)
+    }
+
+    /// `len` bytes at the physical address `pa`, if one memory holds them all.
+    #[must_use]
+    pub fn peek(&self, pa: u32, len: u32) -> Option<&[u8]> {
+        let r = self.view.region(self.view.region_at(pa)?)?;
+        let b = r.backing?;
+        let off = pa.wrapping_sub(r.base);
+        if off.checked_add(len)? > r.size {
+            return None;
+        }
+        let at = b.offset.wrapping_add(off) as usize;
+        self.stores.bytes(b.store).get(at..at.checked_add(len as usize)?)
+    }
+
+    /// Lays `bytes` at the physical address `pa`; `false` where one memory does not hold them all.
+    #[must_use]
+    pub fn lay(&mut self, pa: u32, bytes: &[u8]) -> bool {
+        let Some(r) = self.view.region_at(pa).and_then(|i| self.view.region(i)) else {
+            return false;
+        };
+        let (Some(b), off) = (r.backing, pa.wrapping_sub(r.base)) else {
+            return false;
+        };
+        if u64::from(off) + bytes.len() as u64 > u64::from(r.size) {
+            return false;
+        }
+        let at = b.offset.wrapping_add(off) as usize;
+        match self.stores.bytes_mut(b.store).get_mut(at..at + bytes.len()) {
+            Some(to) => {
+                to.copy_from_slice(bytes);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Applies the models' effects.
+    pub(crate) fn drain(&mut self) {
+        let mut sink = Sink {
+            view: &mut self.view,
+            nets: self.d.nets(),
+        };
+        self.cx.drain(&mut sink);
+    }
+
+    /// `f` on the bus.
+    fn on_bus<R>(&mut self, f: impl FnOnce(&mut Bus<'_, Devs, Observer, Le>) -> R) -> R {
+        f(&mut Bus {
+            views: slice::from_mut(&mut self.view),
+            view: 0,
+            stores: &mut self.stores,
+            devs: &mut *self.d,
+            ctx: &mut self.cx,
+            obs: &mut self.obs,
+        })
+    }
+
+    #[inline]
+    fn cpu_ac(&self, c: &Origin) -> AccessCtx {
+        AccessCtx {
+            master: MasterId::MCU,
+            origin: *c,
+            attrs: AccessAttrs::CPU,
+            time: self.at,
+        }
+    }
+
+    #[inline(never)]
+    fn cpu_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
+        let ac = self.cpu_ac(ctx);
+        let value = self.on_bus(|bus| match w {
+            Width::W8 => u32::from(bus.read8(&ac, pa)),
+            Width::W16 => u32::from(bus.read16(&ac, pa)),
+            Width::W32 => bus.read32(&ac, pa),
+        });
+        Data {
+            value,
+            abort: self.aborted(),
+        }
+    }
+
+    #[inline(never)]
+    fn cpu_write(&mut self, pa: u32, w: Width, value: u32, ctx: &Origin) -> Ack {
+        let ac = self.cpu_ac(ctx);
+        self.on_bus(|bus| match w {
+            Width::W8 => bus.write8(&ac, pa, value as u8),
+            Width::W16 => bus.write16(&ac, pa, value as u16),
+            Width::W32 => bus.write32(&ac, pa, value),
+        });
+        Ack { abort: self.aborted() }
+    }
+
+    /// Whether the bus refused the access just made, its reason kept.
+    fn aborted(&mut self) -> bool {
+        if !self.cx.fx.pending_abort().is_some_and(|a| a.bus) {
+            return false;
+        }
+        if let Some(a) = self.cx.fx.take_abort() {
+            self.abort_source = a.region;
+        }
+        true
+    }
+
+    /// Whether an access may take the plain path: no abort waits, and no instrument wants to see it.
+    #[inline(always)]
+    fn plain(&self) -> bool {
+        self.cx.fx.pending_abort().is_none() && !self.cx.fx.tracing()
+    }
+
+    const fn width(size: u8) -> Width {
+        match size {
+            1 => Width::W8,
+            2 => Width::W16,
+            _ => Width::W32,
+        }
+    }
+
+    fn fetch_backing(&self, id: u32) -> Option<(StoreId, u32)> {
+        if id == self.fetch.id {
+            return Some((self.fetch.store, self.fetch.offset));
+        }
+        let b = self.view.region(id as u8)?.backing?;
+        let (store, at) = self.stores.locate(b.store)?;
+        Some((store, b.offset.wrapping_add(at as u32)))
+    }
+
+    // --- the device phase ----------------------------------------------------------------------------------------
+
+    /// The devices brought to `now`.
+    pub fn device_phase(&mut self, now: Time) {
+        self.cx.now = now.0;
+        self.cx.steps = now.0 / crate::TIME_BASE.ticks_per_step();
+        if now < self.due && !self.cx.fx.touched() {
+            return;
+        }
+        self.orders(now);
+        let mut turns = 0;
+        loop {
+            self.d.advance(now, &mut self.view, &mut self.cx);
+            let more = self.board_side() | self.requests(now) | self.dma_moves(now);
+            if core::mem::take(&mut self.d.asked.bite) {
+                self.stops("the watchdog reset the chip");
+            }
+            if !more {
+                break;
+            }
+            turns += 1;
+            if turns == TURNS {
+                self.cx
+                    .fx
+                    .invariant("the device phase found work at one time without end (loop cut)");
+                break;
+            }
+        }
+        if self.d.clkm.sleeps() && self.d.level1.wakes() {
+            self.d.clkm.wake();
+            self.woken = true;
+        }
+        let _ = self.cx.fx.take_touched();
+        self.due = self.d.next_due();
+    }
+
+    fn stops(&mut self, what: &str) {
+        if self.stop.is_none() {
+            self.stop = Some(format!(
+                "{what}: no reset of the chip is modelled on the node, so the run stops there"
+            ));
+        }
+    }
+
+    /// What the last access asked of the clock manager and the configuration module.
+    fn orders(&mut self, now: Time) {
+        let o = self.d.clkm.take_orders();
+        if o.has(Orders::RESET_CHIP) {
+            self.stops("the software reset the chip (ARM_RSTCT1)");
+        } else if o.has(Orders::RESET_MPU) {
+            self.stops("the software reset the MPU (ARM_RSTCT1)");
+        }
+        if o.has(Orders::DSP) {
+            crate::dsp::released(&mut self.d);
+        }
+        if o.has(Orders::PERIPHERALS) && self.d.clkm.rstct2 == 0 {
+            self.d.reset_peripherals(&mut self.cx);
+            self.drain();
+        }
+        let moved = self.d.dpll.take_moved() || o.has(Orders::CLOCKS);
+        if moved || self.d.kept[CONFIG].take_written(MOD_CONF_CTRL_0) {
+            let tree = self.d.tree();
+            if tree != self.tree {
+                self.tree = tree;
+                self.d.set_clocks(&tree, now, &mut self.cx.fx);
+                self.drain();
+                self.mpu_clock = Some(tree.mpu);
+            }
+        }
+    }
+
+    /// What the models sent to the board, answered as a board with nothing on the chip's pins does. Whether anything
+    /// was sent.
+    fn board_side(&mut self) -> bool {
+        let mut sent = false;
+        for n in 0..self.d.uarts.len() {
+            while let Some(item) = self.d.uarts[n].take_out() {
+                sent = true;
+                if let ngfxe_emu_core::LinkItem::Char { data, .. } = item
+                    && n == 2
+                {
+                    self.debug_port(data as u8);
+                }
+            }
+        }
+        sent |= self.d.uwire.take_frame().is_some();
+        while let Some(op) = self.d.i2c.take_op() {
+            sent = true;
+            if op != Op::Stop {
+                self.d.i2c.answer(false, 0xFF);
+            }
+        }
+        for m in &mut self.d.mcbsps {
+            sent |= m.take_out().is_some();
+        }
+        for _ in 0..self.d.lcd.take_frames().ended {
+            sent = true;
+            self.d.dma.lcd_frame_end(0, &mut self.cx.fx);
+        }
+        self.drain();
+        sent
+    }
+
+    fn debug_port(&mut self, c: u8) {
+        if let Some(line) = self.console.put(c)
+            && self.prints
+        {
+            self.cx.fx.print(Stream::Stdout, format_args!("uart3     {line}"));
+        }
+    }
+
+    /// The DMA requests that rose. Whether any did.
+    fn requests(&mut self, now: Time) -> bool {
+        let lines = core::mem::take(&mut self.d.asked.requests);
+        for line in &lines {
+            self.d.dma.request(*line, now, &mut self.cx.fx);
+        }
+        self.drain();
+        !lines.is_empty()
+    }
+
+    /// The pieces the DMA has to move. Whether it moved one.
+    fn dma_moves(&mut self, now: Time) -> bool {
+        let mut moved = false;
+        while let Some(mut b) = self.d.dma.next_burst() {
+            moved = true;
+            let ac = AccessCtx {
+                master: crate::masters::DMA,
+                origin: Origin::default(),
+                attrs: AccessAttrs::DMA,
+                time: now,
+            };
+            self.on_bus(|bus| b.run(bus, &ac));
+            let failed = self.cx.fx.pending_abort().is_some() && self.cx.fx.take_abort().is_some();
+            self.d.dma.done(&b, failed, now, &mut self.cx.fx);
+            self.drain();
+        }
+        moved
+    }
+
+    /// After a load: the clocks are the registers', and the next device phase looks at every model.
+    pub(crate) fn loaded(&mut self) {
+        self.tree = self.d.tree();
+        self.d.wire_clocks(&self.tree);
+        self.mpu_clock = None;
+        self.woken = false;
+        self.due = Time::ZERO;
+        self.fetch.id = u32::MAX;
+    }
+}
+
+impl StepCrossing for Fab {
+    /// The core returns after an instruction that reached a model, and once the run must stop.
+    #[inline(always)]
+    fn yield_after_step(&mut self) -> bool {
+        self.cx.fx.touched() || self.stop.is_some()
+    }
+}
+
+impl ArmBus for Fab {
+    fn fetch_region(&mut self, pa: u32) -> Option<FetchRegion> {
+        let i = self.view.fetch_region(pa)?;
+        let r = self.view.region(i)?;
+        if let Some(b) = r.backing
+            && let Some((store, at)) = self.stores.locate(b.store)
+        {
+            self.fetch = FetchCache {
+                id: u32::from(i),
+                store,
+                offset: b.offset.wrapping_add(at as u32),
+            };
+        }
+        Some(FetchRegion {
+            base: r.base,
+            mask: r.size.wrapping_sub(1),
+            id: u32::from(i),
+            waits: WaitStates::from_ws(r.ws),
+        })
+    }
+
+    #[inline(always)]
+    fn fetch32(&mut self, id: u32, off: u32) -> [u8; 4] {
+        let Some((store, base)) = self.fetch_backing(id) else {
+            return [0; 4];
+        };
+        let bytes = self.stores.boxed_bytes(store);
+        let at = base.wrapping_add(off) as usize;
+        match bytes.get(at..at.wrapping_add(4)) {
+            Some(&[a, b, c, d]) => [a, b, c, d],
+            _ => core::array::from_fn(|k| bytes.get(at.wrapping_add(k)).copied().unwrap_or(0)),
+        }
+    }
+
+    #[inline(always)]
+    fn fetch16(&mut self, id: u32, off: u32) -> [u8; 2] {
+        let Some((store, base)) = self.fetch_backing(id) else {
+            return [0; 2];
+        };
+        let bytes = self.stores.boxed_bytes(store);
+        let at = base.wrapping_add(off) as usize;
+        match bytes.get(at..at.wrapping_add(2)) {
+            Some(&[a, b]) => [a, b],
+            _ => core::array::from_fn(|k| bytes.get(at.wrapping_add(k)).copied().unwrap_or(0)),
+        }
+    }
+
+    #[inline(always)]
+    fn read_plain(&mut self, pa: u32, size: u8) -> Option<u32> {
+        if !self.plain() {
+            return None;
+        }
+        self.view.read_plain(&self.stores, pa, Self::width(size))
+    }
+
+    #[inline(always)]
+    fn write_plain(&mut self, pa: u32, size: u8, value: u32) -> bool {
+        self.plain() && self.view.write_plain(&mut self.stores, pa, Self::width(size), value)
+    }
+
+    #[inline(always)]
+    fn instruction_ends(&mut self, end: impl FnOnce() -> Time) {
+        self.at = end().max(self.now());
+    }
+
+    /// A translation table's word, not counted among the MPU's reads.
+    fn table_read(&mut self, pa: u32) -> Data {
+        let reads = self.view.counters().n_reads;
+        let d = match self.read_plain(pa, 4) {
+            Some(v) => Data::ok(v),
+            None => self.read32(pa, &Origin::default()),
+        };
+        self.view.counters_mut().n_reads = reads;
+        d
+    }
+
+    fn read32(&mut self, pa: u32, ctx: &Origin) -> Data {
+        self.cpu_read(pa, Width::W32, ctx)
+    }
+
+    fn read16(&mut self, pa: u32, ctx: &Origin) -> Data {
+        self.cpu_read(pa, Width::W16, ctx)
+    }
+
+    fn read8(&mut self, pa: u32, ctx: &Origin) -> Data {
+        self.cpu_read(pa, Width::W8, ctx)
+    }
+
+    fn write32(&mut self, pa: u32, value: u32, ctx: &Origin) -> Ack {
+        self.cpu_write(pa, Width::W32, value, ctx)
+    }
+
+    fn write16(&mut self, pa: u32, value: u16, ctx: &Origin) -> Ack {
+        self.cpu_write(pa, Width::W16, u32::from(value), ctx)
+    }
+
+    fn write8(&mut self, pa: u32, value: u8, ctx: &Origin) -> Ack {
+        self.cpu_write(pa, Width::W8, u32::from(value), ctx)
+    }
+
+    fn abort_source(&mut self, out: &mut SourceBuf) {
+        out.set(self.abort_source);
+    }
+
+    fn fetch_fault_source(&mut self, pa: u32, size: u8, ctx: &Origin, out: &mut SourceBuf) {
+        let ac = self.cpu_ac(ctx);
+        out.set(self.on_bus(|bus| bus.fetch_fault(&ac, pa, size)).source);
+    }
+}

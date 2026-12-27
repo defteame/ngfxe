@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The OMAP1510's map as its MPU sees it, block by block ([`BLOCKS`]), by TI's data manual for the OMAP5910, the same
+//! chip sold to anybody \[C:doc: SPRS197 tables 3-1 to 3-6\]. The memories are [`MEMORIES`]; the SDRAM's size is the
+//! board's. An address in none of them decodes nowhere: the access is counted, a read gives 0.
+
+use ngfxe_ip_omap::omap1::{
+    clocks, dma, gpio, i2c, intc, latches, lcd, mailbox, mcbsp, mpuio, rtc, timer, timer32k, uart, ulpd, uwire,
+    watchdog,
+};
+
+/// What answers a block's registers.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Answer {
+    /// The level 1 interrupt handler.
+    Level1,
+    /// The level 2 one.
+    Level2,
+    /// An MPU timer: 0, 1 or 2.
+    Timer(u8),
+    /// The 32 kHz timer.
+    Timer32k,
+    /// The real-time clock.
+    Rtc,
+    /// The watchdog.
+    Watchdog,
+    /// The clock manager.
+    Clkm,
+    /// DPLL1.
+    Dpll,
+    /// ULPD.
+    Ulpd,
+    /// Registers kept: the place in [`KEPT`].
+    Kept(u8),
+    /// The GPIO.
+    Gpio,
+    /// MPUIO and the keyboard.
+    Mpuio,
+    /// A UART: 0, 1 or 2.
+    Uart(u8),
+    /// The system DMA.
+    Dma,
+    /// The MicroWire.
+    Uwire,
+    /// I²C.
+    I2c,
+    /// The LCD controller.
+    Lcd,
+    /// The mailboxes.
+    Mailbox,
+    /// A buffered serial port: 0, 1 or 2 for McBSP1, 2 and 3.
+    Mcbsp(u8),
+    /// No model: its accesses are logged ([`crate::catchall`]).
+    CatchAll,
+}
+
+/// A block of registers or a window.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct Block {
+    /// Its name.
+    pub name: &'static str,
+    /// Its first address.
+    pub base: u32,
+    /// Its size in bytes.
+    pub size: u32,
+    /// What answers it.
+    pub answer: Answer,
+}
+
+const fn block(name: &'static str, base: u32, size: u32, answer: Answer) -> Block {
+    Block {
+        name,
+        base,
+        size,
+        answer,
+    }
+}
+
+const fn catch_all(name: &'static str, base: u32, size: u32) -> Block {
+    block(name, base, size, Answer::CatchAll)
+}
+
+/// The blocks whose registers are kept, in the order of [`Answer::Kept`].
+pub static KEPT: [&latches::Block; 10] = [
+    &latches::CONFIG,
+    &latches::TRAFFIC,
+    &latches::BRIDGE_PRIVATE,
+    &latches::BRIDGE_PUBLIC,
+    &latches::MPUI,
+    &latches::LOCAL_BUS,
+    &latches::UART_SWITCH,
+    &latches::DSP_CLKM,
+    &latches::JTAG_ID,
+    &latches::DIE_ID,
+];
+/// The configuration module's place in [`KEPT`].
+pub const CONFIG: usize = 0;
+/// The MPU's port into the DSP's.
+pub const MPUI: usize = 4;
+
+const fn kept(n: u8) -> Block {
+    let b = KEPT[n as usize];
+    block(b.name, b.base, b.size, Answer::Kept(n))
+}
+
+/// The size of a chip select.
+const SELECT: u32 = 32 << 20;
+
+/// The blocks, in address order. The chip selects are here until a board puts something on them.
+pub static BLOCKS: &[Block] = &[
+    catch_all("chip select 0", 0x0000_0000, SELECT),
+    catch_all("chip select 1", 0x0400_0000, SELECT),
+    catch_all("chip select 2", 0x0800_0000, SELECT),
+    catch_all("chip select 3", 0x0C00_0000, SELECT),
+    kept(7),
+    block("McBSP1", mcbsp::DSP_BASES[0], mcbsp::SIZE, Answer::Mcbsp(0)),
+    catch_all("MCSI2", 0xE101_2000, 0x100),
+    catch_all("MCSI1", 0xE101_2800, 0x100),
+    block("McBSP3", mcbsp::DSP_BASES[1], mcbsp::SIZE, Answer::Mcbsp(2)),
+    block("UART1", uart::BASES[0], uart::SIZE, Answer::Uart(0)),
+    block("UART2", uart::BASES[1], uart::SIZE, Answer::Uart(1)),
+    block("McBSP2", mcbsp::BASE, mcbsp::SIZE, Answer::Mcbsp(1)),
+    block("MicroWire", uwire::BASE, uwire::SIZE, Answer::Uwire),
+    block("I2C", i2c::BASE, i2c::SIZE, Answer::I2c),
+    catch_all("USB function", 0xFFFB_4000, 0x100),
+    block("RTC", rtc::BASE, rtc::SIZE, Answer::Rtc),
+    block("MPUIO", mpuio::BASE, mpuio::SIZE, Answer::Mpuio),
+    catch_all("PWL", 0xFFFB_5800, 0x100),
+    catch_all("PWT", 0xFFFB_6000, 0x100),
+    catch_all("camera interface", 0xFFFB_6800, 0x100),
+    catch_all("MMC/SD", 0xFFFB_7800, 0x100),
+    block("32 kHz timer", timer32k::BASE, timer32k::SIZE, Answer::Timer32k),
+    block("UART3", uart::BASES[2], uart::SIZE, Answer::Uart(2)),
+    catch_all("USB host", 0xFFFB_A000, 0x100),
+    catch_all("FAC", 0xFFFB_A800, 0x100),
+    catch_all("HDQ/1-Wire", 0xFFFB_C000, 0x100),
+    kept(6),
+    catch_all("LPG1", 0xFFFB_D000, 0x100),
+    catch_all("LPG2", 0xFFFB_D800, 0x100),
+    block("GPIO", gpio::BASE, gpio::SIZE, Answer::Gpio),
+    block("mailboxes", mailbox::BASE, mailbox::SIZE, Answer::Mailbox),
+    block("level 2 interrupt handler", intc::L2_BASE, intc::SIZE, Answer::Level2),
+    block("ULPD", ulpd::BASE, ulpd::SIZE, Answer::Ulpd),
+    kept(CONFIG as u8),
+    kept(9),
+    block("LCD controller", lcd::BASE, lcd::SIZE, Answer::Lcd),
+    kept(5),
+    catch_all("local bus MMU", 0xFFFE_C200, 0x100),
+    block("MPU timer 1", timer::BASES[0], timer::SIZE, Answer::Timer(0)),
+    block("MPU timer 2", timer::BASES[1], timer::SIZE, Answer::Timer(1)),
+    block("MPU timer 3", timer::BASES[2], timer::SIZE, Answer::Timer(2)),
+    block("watchdog", watchdog::BASE, watchdog::SIZE, Answer::Watchdog),
+    kept(4),
+    kept(2),
+    block("level 1 interrupt handler", intc::L1_BASE, intc::SIZE, Answer::Level1),
+    kept(1),
+    block("clock manager", clocks::CLKM_BASE, clocks::SIZE, Answer::Clkm),
+    block("DPLL1", clocks::DPLL1_BASE, clocks::SIZE, Answer::Dpll),
+    catch_all("DSP MMU", 0xFFFE_D200, 0x100),
+    kept(3),
+    kept(8),
+    block("system DMA", dma::BASE, dma::SIZE, Answer::Dma),
+];
+
+/// A memory on the chip.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct Memory {
+    /// Its name.
+    pub name: &'static str,
+    /// Its first address.
+    pub base: u32,
+    /// Its size in bytes: a power of two where the MPU runs code from it.
+    pub size: u32,
+    /// Whether the MPU runs code from it.
+    pub code: bool,
+}
+
+/// The chip's memories: the internal SRAM's 192 KiB in two windows, one after the other; the DSP's dual-access and
+/// single-access RAMs, 160 KiB, through the MPU's port into it, whose byte order's conversions are not here \[C:doc:
+/// SPRS197 tables 3-1, 3-8 and 3-9\].
+pub static MEMORIES: [Memory; 3] = [
+    Memory {
+        name: "internal SRAM",
+        base: 0x2000_0000,
+        size: 128 << 10,
+        code: true,
+    },
+    Memory {
+        name: "internal SRAM's last third",
+        base: 0x2002_0000,
+        size: 64 << 10,
+        code: true,
+    },
+    Memory {
+        name: "DSP memory",
+        base: 0xE000_0000,
+        size: 160 << 10,
+        code: false,
+    },
+];
+
+/// The row of the block `answer` answers.
+#[must_use]
+pub fn row(answer: Answer) -> Option<usize> {
+    BLOCKS.iter().position(|b| b.answer == answer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_blocks_are_in_order_and_apart() {
+        for w in BLOCKS.windows(2) {
+            assert!(
+                u64::from(w[0].base) + u64::from(w[0].size) <= u64::from(w[1].base),
+                "{} and {}",
+                w[0].name,
+                w[1].name
+            );
+        }
+    }
+
+    #[test]
+    fn each_model_answers_one_block() {
+        for (n, b) in BLOCKS.iter().enumerate() {
+            if b.answer != Answer::CatchAll {
+                assert_eq!(row(b.answer), Some(n), "{}", b.name);
+            }
+        }
+        assert_eq!((KEPT[CONFIG].name, KEPT[MPUI].name), ("configuration", "MPUI"));
+        for n in 0..KEPT.len() as u8 {
+            assert!(row(Answer::Kept(n)).is_some(), "{}", KEPT[usize::from(n)].name);
+        }
+    }
+
+    #[test]
+    fn code_runs_from_windows_a_fetch_can_take() {
+        for m in MEMORIES.iter().filter(|m| m.code) {
+            assert!(m.size.is_power_of_two() && m.base.is_multiple_of(m.size), "{}", m.name);
+        }
+    }
+}

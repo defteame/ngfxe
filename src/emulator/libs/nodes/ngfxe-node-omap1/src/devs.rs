@@ -1,0 +1,407 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The chip's devices ([`Devs`]): their dispatch by the map's rows, and their nets into the two interrupt handlers and
+//! the system DMA ([`crate::wiring`]).
+
+use alloc::vec::Vec;
+
+use ngfxe_emu_bus::{BusFault, BusFaultKind, DevId, Device, DeviceSet, Fidelity, Le, Rung, Stores, View};
+use ngfxe_emu_core::{Access, AccessCtx, BusChange, Ctx, EffectSink, Effects, NetId, ResetKind, Time, Timed, Width};
+use ngfxe_ip_omap::omap1::clocks::{Clkm, Dpll};
+use ngfxe_ip_omap::omap1::dma::Dma;
+use ngfxe_ip_omap::omap1::gpio::Gpio;
+use ngfxe_ip_omap::omap1::i2c::{I2c, I2cNets};
+use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ, Intc};
+use ngfxe_ip_omap::omap1::latches::{Latches, MOD_CONF_CTRL_0};
+use ngfxe_ip_omap::omap1::lcd::Lcd;
+use ngfxe_ip_omap::omap1::mailbox::Mailbox;
+use ngfxe_ip_omap::omap1::mcbsp::{Mcbsp, McbspNets};
+use ngfxe_ip_omap::omap1::mpuio::Mpuio;
+use ngfxe_ip_omap::omap1::rtc::Rtc;
+use ngfxe_ip_omap::omap1::timer::MpuTimer;
+use ngfxe_ip_omap::omap1::timer32k::Timer32k;
+use ngfxe_ip_omap::omap1::uart::{Uart, UartNets};
+use ngfxe_ip_omap::omap1::ulpd::Ulpd;
+use ngfxe_ip_omap::omap1::uwire::Uwire;
+use ngfxe_ip_omap::omap1::watchdog::{self, Watchdog};
+
+use crate::catchall::CatchAll;
+use crate::clocks::Tree;
+use crate::map::{Answer, BLOCKS, CONFIG, KEPT};
+use crate::wiring::{self, Net, dma, l1, l2, level1, level2, request};
+
+/// The devices' known-limitations rows.
+#[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
+const DEBT: &[Fidelity] = &[
+    // an access no block or memory decodes: counted, a read zero, where the chip's bridges and its traffic controller
+    // end one that times out with an abort and an interrupt
+    Fidelity {
+        device: "bus-abort",
+        rung: Rung::L0,
+        target: Rung::L1,
+    },
+    // level 2's IRQ and FIQ both at level 1's source 0: TI's texts name one or the other
+    Fidelity {
+        device: "cascade",
+        rung: Rung::L1,
+        target: Rung::L2,
+    },
+];
+
+/// Runs `$body` on the model `$d` holds for `$answer`, or `$none` where the block has none.
+macro_rules! on {
+    ($d:expr, [$($r:tt)+], $answer:expr, $m:ident => $body:expr, else $none:expr) => {
+        match $answer {
+            Answer::Level1 => { let $m = $($r)+ $d.level1; $body }
+            Answer::Level2 => { let $m = $($r)+ $d.level2; $body }
+            Answer::Timer(n) => { let $m = $($r)+ $d.timers[usize::from(n) % 3]; $body }
+            Answer::Timer32k => { let $m = $($r)+ $d.timer32k; $body }
+            Answer::Rtc => { let $m = $($r)+ $d.rtc; $body }
+            Answer::Watchdog => { let $m = $($r)+ $d.watchdog; $body }
+            Answer::Clkm => { let $m = $($r)+ $d.clkm; $body }
+            Answer::Dpll => { let $m = $($r)+ $d.dpll; $body }
+            Answer::Ulpd => { let $m = $($r)+ $d.ulpd; $body }
+            Answer::Kept(n) => { let $m = $($r)+ $d.kept[usize::from(n) % KEPT.len()]; $body }
+            Answer::Gpio => { let $m = $($r)+ $d.gpio; $body }
+            Answer::Mpuio => { let $m = $($r)+ $d.mpuio; $body }
+            Answer::Uart(n) => { let $m = $($r)+ $d.uarts[usize::from(n) % 3]; $body }
+            Answer::Dma => { let $m = $($r)+ $d.dma; $body }
+            Answer::Uwire => { let $m = $($r)+ $d.uwire; $body }
+            Answer::I2c => { let $m = $($r)+ $d.i2c; $body }
+            Answer::Lcd => { let $m = $($r)+ $d.lcd; $body }
+            Answer::Mailbox => { let $m = $($r)+ $d.mailbox; $body }
+            Answer::Mcbsp(n) => { let $m = $($r)+ $d.mcbsps[usize::from(n) % 3]; $body }
+            Answer::CatchAll => $none,
+        }
+    };
+}
+
+/// Runs `$body` on each model with a time of its own, in the node's fixed order.
+macro_rules! each_timed {
+    ($d:expr, [$($r:tt)+], $m:ident => $body:expr) => {
+        for $m in $($r)+ $d.timers { $body }
+        { let $m = $($r)+ $d.timer32k; $body }
+        { let $m = $($r)+ $d.rtc; $body }
+        { let $m = $($r)+ $d.watchdog; $body }
+        { let $m = $($r)+ $d.ulpd; $body }
+        { let $m = $($r)+ $d.mpuio; $body }
+        for $m in $($r)+ $d.uarts { $body }
+        { let $m = $($r)+ $d.uwire; $body }
+        { let $m = $($r)+ $d.i2c; $body }
+        for $m in $($r)+ $d.mcbsps { $body }
+        { let $m = $($r)+ $d.lcd; $body }
+        { let $m = $($r)+ $d.dma; $body }
+    };
+}
+
+/// The models. Boxed by the fabric: no build frame holds them by value.
+pub struct Devs {
+    /// The level 1 interrupt handler, whose outputs are the MPU's IRQ and FIQ.
+    pub level1: Intc,
+    /// The level 2 one.
+    pub level2: Intc,
+    /// The MPU's three timers.
+    pub timers: [MpuTimer; 3],
+    /// The 32 kHz timer.
+    pub timer32k: Timer32k,
+    /// The real-time clock.
+    pub rtc: Rtc,
+    /// The watchdog.
+    pub watchdog: Watchdog,
+    /// The clock manager.
+    pub clkm: Clkm,
+    /// DPLL1.
+    pub dpll: Dpll,
+    /// ULPD.
+    pub ulpd: Ulpd,
+    /// The blocks whose registers are kept, as [`KEPT`] orders them.
+    pub kept: [Latches; KEPT.len()],
+    /// The GPIO.
+    pub gpio: Gpio,
+    /// MPUIO.
+    pub mpuio: Mpuio,
+    /// The three UARTs.
+    pub uarts: [Uart; 3],
+    /// The system DMA.
+    pub dma: Dma,
+    /// The MicroWire.
+    pub uwire: Uwire,
+    /// I²C.
+    pub i2c: I2c,
+    /// The LCD controller.
+    pub lcd: Lcd,
+    /// The mailboxes.
+    pub mailbox: Mailbox,
+    /// McBSP1, 2 and 3.
+    pub mcbsps: [Mcbsp; 3],
+    /// What answers the other blocks.
+    pub catch: CatchAll,
+    /// What the nets left for the fabric.
+    pub asked: Asked,
+}
+
+/// What the nets ask of the fabric, which takes it before it returns to the core: nothing between two runs.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Asked {
+    /// The DMA request lines that rose, in order.
+    pub requests: Vec<u16>,
+    /// The watchdog reset the chip.
+    pub bite: bool,
+}
+
+impl Devs {
+    /// The chip's devices at power-on.
+    #[must_use]
+    pub fn new() -> Devs {
+        let pair = |lines: [u8; 2], to: fn(u8) -> NetId| lines.map(|n| Some(to(n)));
+        let mcbsp = |irqs: [Option<NetId>; 2], asks: [u8; 2]| {
+            let [tx_dma, rx_dma] = pair(asks, request);
+            Mcbsp::new(McbspNets {
+                tx_irq: irqs[0],
+                rx_irq: irqs[1],
+                tx_dma,
+                rx_dma,
+            })
+        };
+        let uart = |n: usize, irq: NetId| {
+            let [tx_dma, rx_dma] = pair(dma::UART[n], request);
+            Uart::new(UartNets {
+                irq: Some(irq),
+                tx_dma,
+                rx_dma,
+            })
+        };
+        let slow = ngfxe_emu_core::ClockDomain::new(crate::REFERENCE_TICKS * watchdog::CLOCK_DIV, 1);
+        Devs {
+            level1: Intc::new(),
+            level2: Intc::new(),
+            timers: l1::TIMER.map(|n| MpuTimer::new(Some(level1(n)))),
+            timer32k: Timer32k::new(crate::SLEEP, Some(level2(l2::TIMER_32K))),
+            rtc: Rtc::new(crate::SLEEP, Some(level2(l2::RTC_TIMER)), Some(level2(l2::RTC_ALARM))),
+            watchdog: Watchdog::new(
+                slow.unwrap_or(crate::REFERENCE),
+                Some(level1(l1::WATCHDOG)),
+                Some(wiring::BITE),
+            ),
+            clkm: Clkm::new(),
+            dpll: Dpll::new(),
+            ulpd: Ulpd::new(crate::SLEEP, crate::REFERENCE, Some(level2(l2::ULPD))),
+            kept: KEPT.map(Latches::new),
+            gpio: Gpio::new(Some(level1(l1::GPIO))),
+            mpuio: Mpuio::new(crate::SLEEP, Some(level2(l2::KEYBOARD)), Some(level2(l2::MPUIO))),
+            uarts: [
+                uart(0, level2(l2::UART[0])),
+                uart(1, level2(l2::UART[1])),
+                uart(2, level1(l1::UART3)),
+            ],
+            dma: Dma::new(l1::DMA.map(|n| Some(level1(n)))),
+            uwire: Uwire::new(pair(l2::UWIRE, level2), Some(request(dma::UWIRE_TX))),
+            i2c: I2c::new(I2cNets {
+                irq: Some(level2(l2::I2C)),
+                tx_dma: Some(request(dma::I2C_TX)),
+                rx_dma: Some(request(dma::I2C_RX)),
+            }),
+            lcd: Lcd::new(Some(level1(l1::LCD))),
+            mailbox: Mailbox::new(pair(l1::MAILBOX, level1)),
+            mcbsps: [
+                mcbsp(pair(l2::MCBSP1, level2), dma::MCBSP1),
+                mcbsp(pair(l1::MCBSP2, level1), dma::MCBSP2),
+                mcbsp(pair(l2::MCBSP3, level2), dma::MCBSP3),
+            ],
+            catch: CatchAll::new(),
+            asked: Asked::default(),
+        }
+    }
+
+    /// The nets, apart from the models that drive them.
+    pub(crate) const fn nets(&mut self) -> Nets<'_> {
+        Nets {
+            level1: &mut self.level1,
+            level2: &mut self.level2,
+            asked: &mut self.asked,
+        }
+    }
+
+    /// The earliest time a model changes by itself.
+    #[must_use]
+    pub fn next_due(&self) -> Time {
+        let mut due = Time::NEVER;
+        each_timed!(self, [&], m => due = due.min(m.next_due()));
+        due
+    }
+
+    /// Every model with something due by `now` brought to it, its nets applied before the next one's turn.
+    pub(crate) fn advance(&mut self, now: Time, view: &mut View<Le>, cx: &mut Ctx) {
+        macro_rules! turn {
+            ($m:expr) => {
+                if $m.next_due() <= now {
+                    $m.advance(now, cx);
+                    let nets = Nets {
+                        level1: &mut self.level1,
+                        level2: &mut self.level2,
+                        asked: &mut self.asked,
+                    };
+                    cx.drain(&mut Sink { view, nets });
+                }
+            };
+        }
+        each_timed!(self, [&mut], m => turn!(m));
+    }
+
+    /// The clocks the registers give now.
+    #[must_use]
+    pub fn tree(&self) -> Tree {
+        Tree::of(&self.clkm, &self.dpll, self.kept[CONFIG].get(MOD_CONF_CTRL_0))
+    }
+
+    /// Every block's clock is `t`'s, from `at` on.
+    pub(crate) fn set_clocks(&mut self, t: &Tree, at: Time, fx: &mut Effects) {
+        for m in &mut self.timers {
+            m.set_clock(at, t.timers, fx);
+        }
+        self.watchdog.set_clocked(at, t.watchdog, fx);
+        for (m, clock) in self.uarts.iter_mut().zip(t.uarts) {
+            m.set_clock(clock, at, fx);
+        }
+        self.lcd.set_clock(t.lcd, at, fx);
+        self.give_clocks(t);
+    }
+
+    /// The same after a load, where the models' times are the section's: no time passes.
+    pub(crate) fn wire_clocks(&mut self, t: &Tree) {
+        for m in &mut self.timers {
+            m.down.clock = t.timers;
+        }
+        self.watchdog.clocked = t.watchdog;
+        self.watchdog.wire();
+        for (m, clock) in self.uarts.iter_mut().zip(t.uarts) {
+            m.clock = clock;
+        }
+        self.lcd.clock = t.lcd;
+        self.give_clocks(t);
+    }
+
+    /// The clocks of the models that take a new one with their next transfer.
+    fn give_clocks(&mut self, t: &Tree) {
+        self.dma.clock = Some(t.traffic);
+        self.uwire.clock = t.reference;
+        self.i2c.clock = t.reference;
+        for m in &mut self.mcbsps {
+            m.clock = t.peripheral;
+        }
+    }
+
+    /// The peripherals' reset by the clock manager's `PER_EN`: the blocks of the MPU's public peripherals' bus
+    /// \[C:doc: SPRU678A table 14, SPRU671 §18; of the pins' block SPRU679A §2.2\]. An operating system's start that
+    /// pulses it finds no pin's event from before \[C:fw: the 9500's core, `0x50000568` to `0x50000588`\]. The
+    /// real-time clock goes on \[C:doc: SPRU678A §3.9.4, of a warm reset\]. The GPIO and the mailboxes, which the
+    /// DSP shares, stay as they are: TI names no reset of theirs by it \[S\].
+    pub(crate) fn reset_peripherals(&mut self, cx: &mut Ctx) {
+        for m in &mut self.uarts {
+            m.reset(ResetKind::Block, cx);
+        }
+        self.uwire.reset(ResetKind::Block, cx);
+        self.i2c.reset(ResetKind::Block, cx);
+        self.mpuio.reset(ResetKind::Block, cx);
+        self.timer32k.reset(ResetKind::Block, cx);
+        self.mcbsps[1].reset(ResetKind::Block, cx);
+    }
+}
+
+impl Default for Devs {
+    fn default() -> Self {
+        Devs::new()
+    }
+}
+
+/// The two interrupt handlers and what goes to the fabric.
+pub(crate) struct Nets<'a> {
+    level1: &'a mut Intc,
+    level2: &'a mut Intc,
+    asked: &'a mut Asked,
+}
+
+impl Nets<'_> {
+    fn set(&mut self, net: NetId, high: bool) {
+        match wiring::net(net) {
+            Net::Level1(n) => self.level1.drive(n, high),
+            Net::Level2(n) => {
+                self.level2.drive(n, high);
+                self.cascade();
+            }
+            Net::Dma(n) if high => self.asked.requests.push(n),
+            Net::Bite if high => self.asked.bite = true,
+            _ => {}
+        }
+    }
+
+    /// Level 2's outputs at level 1's source.
+    fn cascade(&mut self) {
+        let high = self.level2.out(IRQ) || self.level2.out(FIQ);
+        self.level1.drive(u32::from(l1::LEVEL2), high);
+    }
+}
+
+/// Where a drain outside an access applies the models' effects.
+pub(crate) struct Sink<'a> {
+    pub(crate) view: &'a mut View<Le>,
+    pub(crate) nets: Nets<'a>,
+}
+
+impl EffectSink for Sink<'_> {
+    fn raise(&mut self, net: NetId) {
+        self.nets.set(net, true);
+    }
+
+    fn lower(&mut self, net: NetId) {
+        self.nets.set(net, false);
+    }
+
+    fn bus_change(&mut self, change: BusChange) {
+        self.view.apply(&change);
+    }
+}
+
+/// The block row `dev` names, and what answers it.
+fn answer(dev: DevId) -> (usize, Answer) {
+    let row = usize::from(dev.0);
+    (row, BLOCKS.get(row).map_or(Answer::CatchAll, |b| b.answer))
+}
+
+impl DeviceSet for Devs {
+    fn read(&mut self, dev: DevId, a: &Access, _: &mut Stores, fx: &mut Effects) -> u32 {
+        let (row, what) = answer(dev);
+        on!(self, [&mut], what, m => Device::read(m, a, fx), else self.catch.access(row, a, 0, fx))
+    }
+
+    fn write(&mut self, dev: DevId, a: &Access, value: u32, _: &mut Stores, fx: &mut Effects) {
+        let (row, what) = answer(dev);
+        on!(self, [&mut], what, m => Device::write(m, a, value, fx), else {
+            self.catch.access(row, a, value, fx);
+        });
+        if what == Answer::Level2 {
+            self.nets().cascade();
+        }
+    }
+
+    fn raise(&mut self, net: NetId) {
+        self.nets().set(net, true);
+    }
+
+    fn lower(&mut self, net: NetId) {
+        self.nets().set(net, false);
+    }
+
+    /// A fetch nothing executable backs aborts; any other fault is counted, not refused (known limitations,
+    /// `ngfxe-node-omap1::bus-abort`).
+    fn bus_fault(&mut self, kind: BusFaultKind, _: &AccessCtx, _: u32, _: u8, _: bool) -> Option<BusFault> {
+        (kind == BusFaultKind::Fetch).then_some(BusFault {
+            abort: true,
+            source: "a fetch nothing executable decodes",
+        })
+    }
+
+    fn peek(&self, dev: DevId, off: u32, width: Width) -> Option<u32> {
+        on!(self, [&], answer(dev).1, m => Device::peek(m, off, width), else None)
+    }
+}

@@ -358,7 +358,7 @@ reaches, the crates whose direct users are named, grants and files compiled in a
 | `products` | `base`, `descriptors`; reached only from `catalogue` | `ngfxe-products-sketches`, `ngfxe-products-tiku`, `ngfxe-products-upp-omap1`, `ngfxe-products-upp`, `ngfxe-products-wd2` |
 | `catalogue` | `base`, `descriptors`, `products` | `ngfxe-catalogue` |
 | `spec` | `base`, `emu-framework`, `proto`, `descriptors` | `ngfxe-emu-spec` |
-| `nodes` | `base`, `wire`, `isa`, `soc-leaf`, `emu-framework`, `instruments`, `cores`, `translator`, `models-ip`, `models-part`, `dsp`, `radio`, `subsystems`, `descriptors`, `catalogue` | `ngfxe-links`, `ngfxe-node-tiku`, `ngfxe-node-upp`, `ngfxe-node-wd2` |
+| `nodes` | `base`, `wire`, `isa`, `soc-leaf`, `emu-framework`, `instruments`, `cores`, `translator`, `models-ip`, `models-part`, `dsp`, `radio`, `subsystems`, `descriptors`, `catalogue` | `ngfxe-links`, `ngfxe-node-omap1`, `ngfxe-node-tiku`, `ngfxe-node-upp`, `ngfxe-node-wd2` |
 | `machine` | `base`, `emu-framework` | `ngfxe-emu-machine` |
 | `assembly` | `base`, `wire`, `emu-framework`, `instruments`, `cores`, `models-part`, `world`, `descriptors`, `catalogue`, `nodes`, `machine` | `ngfxe-assembly` |
 | `runtime` | `base`, `wire`, `emu-framework`, `instruments`, `proto`, `spec`, `descriptors`, `catalogue`, `machine`, `assembly`, `fw-foundation`, `fw-domain`, `fw-facade` | `ngfxe-emu-factory`, `ngfxe-emu-script`, `ngfxe-emu-session` |
@@ -462,7 +462,7 @@ The 10 files a source compiles in from outside its own package — data, by `inc
 | PMIC | `ngfxe-pmic-*` | `src/emulator/libs/hardware/` | `models-part` | `pmic-uem` | — |
 | part model | `ngfxe-part-*` | `src/emulator/libs/hardware/` | `models-part` | `part-audio`, `part-camera`, `part-display`, `part-input`, `part-mem`, `part-power`, `part-rf`, `part-sensor`, `part-sim`, `part-trace`, `part-usb`, `part-wireless` | — |
 | DSP boundary, HLE | `ngfxe-dsp\|ngfxe-dsp-*` | `src/emulator/libs/dsp/` | `dsp` | `dsp-hle-mdi`, `dsp` | — |
-| node | `ngfxe-node-*` | `src/emulator/libs/nodes/` | `nodes` | `node-tiku`, `node-upp`, `node-wd2` | — |
+| node | `ngfxe-node-*` | `src/emulator/libs/nodes/` | `nodes` | `node-omap1`, `node-tiku`, `node-upp`, `node-wd2` | — |
 | DSP subsystem | `ngfxe-subsys-*` | `src/emulator/libs/nodes/` | `subsystems` | `subsys-accline`, `subsys-lead3`, `subsys-radio` | — |
 | products | `ngfxe-products-*` | `src/emulator/libs/phones/` | `products` | `products-sketches`, `products-tiku`, `products-upp-omap1`, `products-upp`, `products-wd2` | — |
 | framework | `ngfxe-emu-core\|ngfxe-emu-bus\|ngfxe-emu-state\|ngfxe-emu-state-derive\|ngfxe-emu-machine\|ngfxe-emu-instruments` | `src/emulator/libs/core/` | — | `emu-bus`, `emu-core`, `emu-instruments`, `emu-machine`, `emu-state-derive`, `emu-state` | — |
@@ -626,7 +626,7 @@ The network a phone camps on: GSM's codecs, the radio boundary (Um), the virtual
 | [`ngfxe-um`](../../src/emulator/libs/network/ngfxe-um/) | `radio` · ns | 1.9k | The radio boundary: AirL2; below it AirBurst, the samples' format (IqFormat, Iq), the GMSK burst modem and the level model | digest, emu-core, gsm; (dev) testkit | — |
 | [`ngfxe-vnet`](../../src/emulator/libs/network/ngfxe-vnet/) | `world` · ns | 13.0k | The virtual GSM network: cell, BSC/MSC, SMSC, call control, GPRS, the host script API | bts, bytes, digest, emu-core, emu-state, gsm, ipnet, media, sounds, um; (dev) device-bench, testkit | `gprs` 2.7k, `ota` 2.5k, `bss` 1.5k |
 
-### `src/emulator/libs/nodes/` — 8 crates, layers `assembly`, `nodes`, `subsystems`
+### `src/emulator/libs/nodes/` — 9 crates, layers `assembly`, `nodes`, `subsystems`
 
 The SoC compositions (one node crate per SoC), the Lead3 DSP subsystem they compose and the assembly that turns a board into a machine.
 
@@ -634,6 +634,7 @@ The SoC compositions (one node crate per SoC), the Lead3 DSP subsystem they comp
 |---|---|---|---|---|---|
 | [`ngfxe-assembly`](../../src/emulator/libs/nodes/ngfxe-assembly/) | `assembly` · ns | 4.2k | Builds a machine from a resolved board: node instances, parts at their attachment points, links | bytes, card, catalogue, cpu-arm, desc, digest, emu-bus, emu-core, emu-instruments, emu-machine, emu-state, links (opt.), mdi, node-tiku (opt.), node-upp (opt.), node-wd2 (opt.), part-camera, part-display, part-mem, part-sim (opt.), pmic-uem (opt.), vnet; (dev) emu-testkit | `build` 935, `assemble` 732, `surface` 457 |
 | [`ngfxe-links`](../../src/emulator/libs/nodes/ngfxe-links/) | `nodes` · ns | 722 | The links between the nodes of a machine, by mechanism: a UART's characters and flow-control lines, a net's levels, a PCM link's words | emu-core; (dev) emu-state | — |
+| [`ngfxe-node-omap1`](../../src/emulator/libs/nodes/ngfxe-node-omap1/) | `nodes` · ns | 2.4k | The OMAP1 node: the composition of TI's application processors, being brought up | cpu-arm, desc, emu-bus, emu-core, emu-instruments, emu-state, ip-omap; (dev) parts | — |
 | [`ngfxe-node-tiku`](../../src/emulator/libs/nodes/ngfxe-node-tiku/) | `nodes` · ns | 25.5k | The TIKU node: the TIKU line's SoC composition | bts, card, cpu-arm, cpu-c55x, desc, emu-bus, emu-core, emu-instruments, emu-state, gsm, ip-lead3, ip-omap, ip-tiku, ip-upp, ip-wd2, part-audio, part-camera, part-display, part-mem, part-power, part-rf, part-sim, part-trace, part-usb, part-wireless, pmic-uem, sounds, subsys-accline, subsys-lead3, subsys-radio, um, usb, xlat (opt.), xlat-arm (opt.), xlat-c55x (opt.), xlat-native (opt.), xlat-wasm (opt.); (dev) bluetooth, isa-c55x, products-tiku | — |
 | [`ngfxe-node-upp`](../../src/emulator/libs/nodes/ngfxe-node-upp/) | `nodes` · ns | 25.3k | The UPP node: SoC blocks, companion and attached parts composed statically; nets, power, reset, boot ROM | bts, cpu-arm, cpu-c55x, desc, digest, dsp, dsp-hle-mdi, emu-bus, emu-core, emu-instruments, emu-state, gsm, ip-lead3, ip-upp, isa-arm, mdi, part-audio, part-camera, part-display, part-input, part-mem, part-power, part-rf, part-sensor, part-sim, part-trace, part-wireless, pmic-uem, regs, sounds, subsys-accline, subsys-lead3, subsys-radio, um, xlat (opt.), xlat-arm (opt.), xlat-c55x (opt.), xlat-native (opt.), xlat-wasm (opt.); (dev) catalogue, device-bench, isa-c55x | `lle` 2.8k |
 | [`ngfxe-node-wd2`](../../src/emulator/libs/nodes/ngfxe-node-wd2/) | `nodes` · ns | 23.8k | The WD2 node: the UPP_WD2 line's SoC composition | bts, card, cpu-arm, cpu-c55x, desc, emu-bus, emu-core, emu-instruments, emu-state, ip-lead3, ip-tiku, ip-upp, ip-wd2, mdi, part-audio, part-camera, part-display, part-mem, part-power, part-rf, part-sim, part-trace, part-usb, part-wireless, pmic-uem, sounds, subsys-lead3, subsys-radio, xlat (opt.), xlat-arm (opt.), xlat-c55x (opt.), xlat-native (opt.), xlat-wasm (opt.); (dev) bluetooth, gsm, isa-c55x, parts, regs, um | `node` 3.2k |

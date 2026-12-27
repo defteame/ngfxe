@@ -370,9 +370,11 @@ pub trait NodeRun: Node {
     /// (C2), the device phases run at the node's time up to `h`, and while every agent is gated the node's time moves
     /// over the times where nothing is due ([`Timed`]'s quiet window).
     ///
-    /// [`RunExit::Limit`]: the node's time is `h`. [`RunExit::Yield`]: it returned earlier, at its time, after a send
-    /// or for a reason of its own (C6). It never returns [`RunExit::Gated`]: a gated node's time moves on to `h`. A
-    /// breakpoint, watchpoint or stop ends the machine's run, with the node at its time.
+    /// [`RunExit::Limit`]: the node's time is `h`, or past it by what was left of an instruction that started before
+    /// `h` and reached a device after it: the device phase runs at the access's time, so the horizon moves neither the
+    /// state nor a send. [`RunExit::Yield`]: it returned at its time, after a send or for a reason of its own (C6). It
+    /// never returns [`RunExit::Gated`]: a gated node's time moves on to `h`. A breakpoint, watchpoint or stop ends the
+    /// machine's run, with the node at its time.
     fn run_to(&mut self, h: Time) -> RunExit;
 
     /// Why the node returned [`RunExit::Stop`], in words, taken: the machine reports it as a model's stop. `None`: it

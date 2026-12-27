@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The chip's own wiring: which net each block drives, and where a net goes: a source of an interrupt handler, a
+//! request line of the system DMA, the chip's reset \[C:doc: SPRS197 tables 3-73 and 3-76; SPRU674 table 9\].
+
+use ngfxe_emu_core::NetId;
+
+/// Level 1's sources.
+pub mod l1 {
+    /// Level 2's outputs.
+    pub const LEVEL2: u8 = 0;
+    /// McBSP2's transmitter and receiver.
+    pub const MCBSP2: [u8; 2] = [4, 5];
+    /// The DSP's two mailboxes to the MPU.
+    pub const MAILBOX: [u8; 2] = [10, 11];
+    /// The GPIO.
+    pub const GPIO: u8 = 14;
+    /// UART3.
+    pub const UART3: u8 = 15;
+    /// The three timers.
+    pub const TIMER: [u8; 3] = [26, 30, 16];
+    /// The system DMA's lines: channels 0 and 6, 1 and 7, 2 and 8, 3, 4, 5, the LCD's.
+    pub const DMA: [u8; 7] = [19, 20, 21, 22, 23, 24, 25];
+    /// The watchdog as a timer.
+    pub const WATCHDOG: u8 = 27;
+    /// The LCD controller.
+    pub const LCD: u8 = 31;
+}
+
+/// Level 2's sources.
+pub mod l2 {
+    /// The keyboard.
+    pub const KEYBOARD: u8 = 1;
+    /// The MicroWire's sender and receiver.
+    pub const UWIRE: [u8; 2] = [2, 3];
+    /// I²C.
+    pub const I2C: u8 = 4;
+    /// MPUIO.
+    pub const MPUIO: u8 = 5;
+    /// McBSP3's transmitter and receiver.
+    pub const MCBSP3: [u8; 2] = [10, 11];
+    /// McBSP1's.
+    pub const MCBSP1: [u8; 2] = [12, 13];
+    /// UART1 and UART2.
+    pub const UART: [u8; 2] = [14, 15];
+    /// The 32 kHz timer.
+    pub const TIMER_32K: u8 = 22;
+    /// ULPD.
+    pub const ULPD: u8 = 24;
+    /// The real-time clock's period.
+    pub const RTC_TIMER: u8 = 25;
+    /// Its alarm.
+    pub const RTC_ALARM: u8 = 26;
+}
+
+/// The system DMA's request lines, by a channel's `SYNC` field.
+pub mod dma {
+    /// I²C's receiver.
+    pub const I2C_RX: u8 = 3;
+    /// Its transmitter.
+    pub const I2C_TX: u8 = 4;
+    /// The MicroWire's sender.
+    pub const UWIRE_TX: u8 = 7;
+    /// McBSP1's transmitter and receiver.
+    pub const MCBSP1: [u8; 2] = [8, 9];
+    /// McBSP3's.
+    pub const MCBSP3: [u8; 2] = [10, 11];
+    /// UART1's transmitter and receiver, UART2's, UART3's.
+    pub const UART: [[u8; 2]; 3] = [[12, 13], [14, 15], [18, 19]];
+    /// McBSP2's transmitter and receiver.
+    pub const MCBSP2: [u8; 2] = [16, 17];
+}
+
+/// Where a net goes.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Net {
+    /// Source of level 1.
+    Level1(u32),
+    /// Source of level 2.
+    Level2(u32),
+    /// Request line of the system DMA.
+    Dma(u16),
+    /// The watchdog's reset of the chip.
+    Bite,
+    /// Nowhere.
+    Open,
+}
+
+const L2: u16 = 32;
+const DMA: u16 = 64;
+
+/// The watchdog's reset.
+pub const BITE: NetId = NetId(96);
+
+/// The net into source `n` of level 1.
+#[must_use]
+pub const fn level1(n: u8) -> NetId {
+    NetId(n as u16)
+}
+
+/// The net into source `n` of level 2.
+#[must_use]
+pub const fn level2(n: u8) -> NetId {
+    NetId(L2 + n as u16)
+}
+
+/// The net on request line `n` of the system DMA.
+#[must_use]
+pub const fn request(n: u8) -> NetId {
+    NetId(DMA + n as u16)
+}
+
+/// Where net `n` goes.
+#[must_use]
+pub const fn net(n: NetId) -> Net {
+    match n.0 {
+        n @ 0..32 => Net::Level1(n as u32),
+        n @ 32..=63 => Net::Level2((n - L2) as u32),
+        n @ 65..96 => Net::Dma(n - DMA),
+        96 => Net::Bite,
+        _ => Net::Open,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_net_goes_where_it_was_made_for() {
+        assert_eq!(net(level1(l1::LCD)), Net::Level1(31));
+        assert_eq!(net(level2(l2::ULPD)), Net::Level2(24));
+        assert_eq!(net(request(dma::UART[1][1])), Net::Dma(15));
+        assert_eq!(net(request(0)), Net::Open, "line 0 is no synchronization");
+        assert_eq!(net(BITE), Net::Bite);
+        assert_eq!(net(NetId(97)), Net::Open);
+    }
+}

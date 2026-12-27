@@ -3788,6 +3788,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ngfxe-node-omap1"
+version = "0.4.9"
+dependencies = [
+ "ngfxe-cpu-arm",
+ "ngfxe-desc",
+ "ngfxe-emu-bus",
+ "ngfxe-emu-core",
+ "ngfxe-emu-instruments",
+ "ngfxe-emu-state",
+ "ngfxe-ip-omap",
+ "ngfxe-parts",
+]
+
+[[package]]
 name = "ngfxe-node-tiku"
 version = "0.4.9"
 dependencies = [

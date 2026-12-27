@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The OMAP1 node: the composition of TI's application processors, being brought up.
+//!
+//! The first die is the OMAP1510, the application engine of the two-node DCT-4 phones.
+//!
+//! The chip holds a TI925T, the MPU, and a C55x DSP with TI's megacell around it. The crate builds the MPU's machine
+//! ([`Omap1Builder`], [`Omap1Node`]): the core on its page MMU, the SDRAM, the internal SRAM and the DSP's memory as
+//! the MPU sees it, and the chip's register blocks by TI's documents, each a model of `ngfxe-ip-omap` or a catch-all
+//! that logs its accesses ([`map`], [`catchall`]). The DSP does not run: its peripherals answer the MPU, and of its
+//! core there is its boot ROM's idle path alone ([`dsp`]).
+//!
+//! **Time.** The node's tick is the master's: the MPU runs in batches that end where a device is next due or right
+//! after an instruction that reached one, whose accesses carry that instruction's own time ([`fabric`], [`node`]). The
+//! clock manager's registers give every block its clock ([`clocks`]).
+//!
+//! **The board's side.** Nothing is wired to the chip's pins yet: no answer on I²C, MicroWire and the serial ports;
+//! what software writes to UART3, the boards' debug port, is the run's lines ([`console`]).
+//!
+//! **Start.** The MPU enters at [`ENTRY`], where a boot device's first bytes decode, or where the build's
+//! [`Start`](config::Start) says, with memory laid as a loader would leave it.
+
+#![no_std]
+
+extern crate alloc;
+
+use ngfxe_emu_core::{ClockDomain, TimeBase};
+
+mod board;
+mod builder;
+pub mod catchall;
+pub mod clocks;
+pub mod config;
+pub mod console;
+pub mod devs;
+pub mod dsp;
+pub mod fabric;
+pub mod map;
+pub mod node;
+pub mod wiring;
+
+pub use board::{BoardFacts, board_facts};
+pub use builder::Omap1Builder;
+pub use config::Omap1Options;
+pub use node::Omap1Node;
+
+/// The node's id on a board (the descriptors' `Node::id`): the application engine.
+pub const NODE: &str = "ape";
+
+/// The node's agents, in order: the MPU and the DSP.
+pub const AGENTS: [&str; 2] = ["mpu", "dsp"];
+
+/// The time base of the boards the chip shares with a UPP: a 2.34 GHz master, whose 90 ticks are the step node's step.
+pub const TIME_BASE: TimeBase = match TimeBase::new(2_340_000_000, 26_000_000) {
+    Some(t) => t,
+    None => panic!("26 MHz divides 2.34 GHz"),
+};
+
+/// Master ticks a clock of the 12 MHz reference, the chip's crystal.
+pub const REFERENCE_TICKS: u64 = 195;
+const _: () = assert!(TIME_BASE.master_hz() == 12_000_000 * REFERENCE_TICKS);
+
+/// The 12 MHz reference.
+pub const REFERENCE: ClockDomain = match ClockDomain::new(REFERENCE_TICKS, 1) {
+    Some(d) => d,
+    None => panic!("195 ticks is a clock"),
+};
+
+/// The 32,768 Hz sleep clock.
+pub const SLEEP: ClockDomain = match ClockDomain::new(9_140_625, 128) {
+    Some(d) => d,
+    None => panic!("9,140,625/128 ticks is a clock"),
+};
+const _: () = assert!(TIME_BASE.master_hz() * 128 == 32_768 * 9_140_625);
+
+/// Where the MPU starts out of reset: address 0, on the chip select a boot device sits on \[C:doc: SPRS197 §3.2.1\].
+pub const ENTRY: u32 = 0;
+
+/// The SDRAM's base \[C:doc: SPRS197 table 3-1\].
+pub const SDRAM_BASE: u32 = 0x1000_0000;
+/// The most SDRAM the chip decodes \[C:doc: SPRS197 table 3-1\].
+pub const SDRAM_MOST: u32 = 64 << 20;
+
+/// The node's bus masters.
+pub mod masters {
+    use ngfxe_emu_core::MasterId;
+
+    /// The MPU.
+    pub const MPU: MasterId = MasterId::MCU;
+    /// The DSP, agent 1.
+    pub const DSP: MasterId = MasterId(2);
+    /// The system DMA.
+    pub const DMA: MasterId = MasterId(3);
+}
+
+/// The machine-behaviour number of machines with this node. Raise it in the same commit as any change to such a
+/// machine's behaviour while the line is brought up. Keep it one `pub const` line: `cargo xtask images` reads it as
+/// text.
+pub const BEHAVIOUR: u32 = 1;

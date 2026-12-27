@@ -83,6 +83,7 @@ ngfxe-subsys-accline = { path = "src/emulator/libs/nodes/ngfxe-subsys-accline" }
 ngfxe-subsys-lead3 = { path = "src/emulator/libs/nodes/ngfxe-subsys-lead3" }
 ngfxe-subsys-radio = { path = "src/emulator/libs/nodes/ngfxe-subsys-radio" }
 ngfxe-node-tiku = { path = "src/emulator/libs/nodes/ngfxe-node-tiku" }
+ngfxe-node-omap1 = { path = "src/emulator/libs/nodes/ngfxe-node-omap1" }
 ngfxe-node-wd2 = { path = "src/emulator/libs/nodes/ngfxe-node-wd2" }
 ngfxe-assembly = { path = "src/emulator/libs/nodes/ngfxe-assembly" }
 ngfxe-links = { path = "src/emulator/libs/nodes/ngfxe-links" }

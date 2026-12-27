@@ -1,0 +1,371 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The node runs small programs, as a machine beside it would run it: the MPU over its tables, the chip's clocks,
+//! timers, interrupts, debug port and DMA together. A program's result does not depend on how the run is cut, and a
+//! saved node goes on as the one it was saved from.
+
+#![expect(clippy::unwrap_used, reason = "test code")]
+
+mod support;
+
+use ngfxe_emu_core::{DiagEvent, Node as _, NodeRun, RunExit, Time};
+use ngfxe_emu_state::{Loader, Saver};
+use ngfxe_node_omap1::config::Start;
+use ngfxe_node_omap1::{Omap1Node, SDRAM_BASE};
+use support::{bytes, ms};
+
+/// Where a program lies and starts.
+const CODE: u32 = SDRAM_BASE + 0x8000;
+/// Where it leaves its results.
+const RESULT: u32 = SDRAM_BASE + 0x1000;
+/// Its translation table.
+const TABLE: u32 = SDRAM_BASE + 0x4000;
+
+/// A node that starts at [`CODE`], `words` there and `more` laid.
+fn node(words: &[u32], more: Vec<(u32, Box<[u8]>)>) -> Omap1Node {
+    let mut pieces = vec![(CODE, bytes(words))];
+    pieces.extend(more);
+    support::node_of(Start {
+        pieces,
+        entry: CODE,
+        regs: Vec::new(),
+    })
+}
+
+/// Runs `n` to `h`.
+fn run(n: &mut Omap1Node, h: Time) {
+    while n.now() < h {
+        let exit = n.run_to(h);
+        assert!(
+            matches!(exit, RunExit::Limit | RunExit::Yield),
+            "{exit:?}: {:?}",
+            n.take_halt()
+        );
+    }
+}
+
+/// The word at `at`.
+fn word(n: &Omap1Node, at: u32) -> u32 {
+    u32::from_le_bytes(n.fab().peek(at, 4).unwrap().try_into().unwrap())
+}
+
+/// The lines it printed.
+fn printed(n: &mut Omap1Node) -> Vec<String> {
+    let mut diags = Vec::new();
+    n.take_diags(&mut diags);
+    diags.iter().map(DiagEvent::to_string).collect()
+}
+
+/// Every section's bytes.
+fn saved(n: &mut Omap1Node) -> Vec<Vec<u8>> {
+    (0..n.sections().len())
+        .map(|i| {
+            let mut w = Saver::new("a node's section");
+            n.visit_section(i, &mut w);
+            w.finish().unwrap()
+        })
+        .collect()
+}
+
+/// A program, word by word: the few instructions these need, ARM state.
+#[derive(Default)]
+struct Asm {
+    words: Vec<u32>,
+    /// Literals to lay behind the code: the instruction that loads each, its value.
+    literals: Vec<(usize, u32)>,
+}
+
+impl Asm {
+    fn op(&mut self, w: u32) -> &mut Self {
+        self.words.push(w);
+        self
+    }
+    /// `LDR rd, =v`
+    fn load(&mut self, rd: u32, v: u32) -> &mut Self {
+        self.literals.push((self.words.len(), v));
+        self.op(0xE59F_0000 | rd << 12)
+    }
+    /// `MOV rd, #v`, `v` a byte
+    fn mov(&mut self, rd: u32, v: u32) -> &mut Self {
+        assert!(v < 256);
+        self.op(0xE3A0_0000 | rd << 12 | v)
+    }
+    /// `STR rd, [rn, #off]`
+    fn str(&mut self, rd: u32, rn: u32, off: u32) -> &mut Self {
+        self.op(0xE580_0000 | rn << 16 | rd << 12 | off)
+    }
+    /// `LDR rd, [rn, #off]`
+    fn ldr(&mut self, rd: u32, rn: u32, off: u32) -> &mut Self {
+        self.op(0xE590_0000 | rn << 16 | rd << 12 | off)
+    }
+    /// `STRH rd, [rn, #off]`
+    fn strh(&mut self, rd: u32, rn: u32, off: u32) -> &mut Self {
+        assert!(off < 256);
+        self.op(0xE1C0_00B0 | rn << 16 | rd << 12 | (off & 0xF0) << 4 | off & 0xF)
+    }
+    /// `LDRH rd, [rn, #off]`
+    fn ldrh(&mut self, rd: u32, rn: u32, off: u32) -> &mut Self {
+        assert!(off < 256);
+        self.op(0xE1D0_00B0 | rn << 16 | rd << 12 | (off & 0xF0) << 4 | off & 0xF)
+    }
+    /// `STRB rd, [rn, #off]`
+    fn strb(&mut self, rd: u32, rn: u32, off: u32) -> &mut Self {
+        self.op(0xE5C0_0000 | rn << 16 | rd << 12 | off)
+    }
+    /// `value` at `[rn, #off]`, through r12.
+    fn put16(&mut self, rn: u32, off: u32, value: u32) -> &mut Self {
+        self.load(12, value).strh(12, rn, off)
+    }
+    /// `ADD rd, rd, #v`
+    fn add(&mut self, rd: u32, v: u32) -> &mut Self {
+        self.op(0xE280_0000 | rd << 16 | rd << 12 | v)
+    }
+    /// A branch to the word `to`, under condition `cond` (14 always, 0 EQ, 1 NE).
+    fn branch(&mut self, cond: u32, to: usize) -> &mut Self {
+        let off = to as i32 - self.words.len() as i32 - 2;
+        self.op(cond << 28 | 0x0A00_0000 | off as u32 & 0x00FF_FFFF)
+    }
+    /// The place of the next instruction.
+    fn here(&self) -> usize {
+        self.words.len()
+    }
+    /// The program, its literals behind it.
+    fn done(&mut self) -> Vec<u32> {
+        let mut words = core::mem::take(&mut self.words);
+        for &(at, v) in &self.literals {
+            let off = (words.len() - at - 2) * 4;
+            assert!(off < 4096);
+            words[at] |= off as u32;
+            words.push(v);
+        }
+        words
+    }
+}
+
+/// The clock manager, UART3, MPU timer 1, the level 1 handler, the MPU's port into the DSP.
+const CLKM: u32 = 0xFFFE_CE00;
+const UART3: u32 = 0xFFFB_9800;
+const TIMER1: u32 = 0xFFFE_C500;
+const LEVEL1: u32 = 0xFFFE_CB00;
+const MPUI: u32 = 0xFFFE_C900;
+
+/// The debug port from the 12 MHz reference, the divisor 6: 125,000 bit/s.
+fn debug_port(a: &mut Asm) {
+    // the peripherals' clock and the reference on
+    a.load(0, CLKM).put16(0, 8, 0x0006);
+    a.load(1, UART3);
+    // LCR's latch bit, the divisor, 8 data bits, the FIFO on, MDR1 the 16 x UART
+    for (off, v) in [(0x0C, 0x83), (0, 6), (4, 0), (0x0C, 0x03), (8, 0x01), (0x20, 0x00)] {
+        a.mov(2, v).strb(2, 1, off);
+    }
+}
+
+#[test]
+fn a_program_writes_to_the_debug_port() {
+    let mut a = Asm::default();
+    debug_port(&mut a);
+    for c in b"hello\n" {
+        a.mov(2, u32::from(*c)).strb(2, 1, 0);
+    }
+    let end = a.here();
+    a.branch(14, end);
+    let mut n = node(&a.done(), Vec::new());
+    run(&mut n, ms(2));
+    assert_eq!(printed(&mut n), ["uart3     hello"]);
+    assert_eq!(n.fab().d.catch.line(), None);
+}
+
+/// A program whose MPU waits for timer 1's interrupts and counts them, its vectors over the tables' first megabyte.
+fn ticking() -> Omap1Node {
+    // the handler, at the IRQ vector: ends the interrupt at level 1, adds one to the count
+    let mut irq = Asm::default();
+    irq.load(8, LEVEL1)
+        .ldr(9, 8, 0x10)
+        .mov(9, 1)
+        .str(9, 8, 0x18)
+        .load(8, RESULT)
+        .ldr(9, 8, 0)
+        .add(9, 1)
+        .str(9, 8, 0)
+        // SUBS pc, lr, #4
+        .op(0xE25E_F004);
+    let mut vectors = vec![0; 6];
+    vectors.extend(irq.done());
+
+    let mut a = Asm::default();
+    // the tables, every domain a manager's, the MMU on
+    a.load(0, TABLE)
+        .op(0xEE02_0F10) // MCR p15, 0, r0, c2, c0
+        .op(0xE3E0_0000) // MVN r0, #0
+        .op(0xEE03_0F10) // MCR p15, 0, r0, c3, c0
+        .op(0xEE11_0F10) // MRC p15, 0, r0, c1, c0
+        .op(0xE380_0001) // ORR r0, r0, #1
+        .op(0xEE01_0F10) // MCR p15, 0, r0, c1, c0
+        .op(0xE1A0_0000)
+        .op(0xE1A0_0000);
+    // the timers' clock on; timer 1: 12 MHz over 2, 6,000 of them, again and again
+    a.load(0, CLKM).put16(0, 8, 0x0080);
+    a.load(1, TIMER1).load(2, 5999).str(2, 1, 4).mov(2, 0x23).str(2, 1, 0);
+    // level 1: source 26 an edge, on IRQ, unmasked
+    a.load(3, LEVEL1).mov(2, 0).str(2, 3, 0x1C + 26 * 4);
+    a.load(2, !(1 << 26)).str(2, 3, 4);
+    // IRQ on in the CPSR
+    a.op(0xE3A0_2053).op(0xE121_F002); // MOV r2, #0x53; MSR cpsr_c, r2
+    let wait = a.here();
+    a.op(0xE3A0_2000).op(0xEE07_2F90); // MOV r2, #0; MCR p15, 0, r2, c7, c0, 4
+    a.branch(14, wait);
+
+    // sections: the vectors' megabyte the SDRAM's first; the SDRAM and the registers onto themselves
+    let mut table = vec![0u32; 4096];
+    let section = |pa: u32| pa & 0xFFF0_0000 | 0xC12;
+    table[0] = section(SDRAM_BASE);
+    table[0x100] = section(SDRAM_BASE);
+    table[0xFFF] = section(0xFFF0_0000);
+    node(&a.done(), vec![(SDRAM_BASE, bytes(&vectors)), (TABLE, bytes(&table))])
+}
+
+#[test]
+fn a_waiting_program_counts_its_timer_s_interrupts() {
+    let mut n = ticking();
+    run(&mut n, Time(ms(10).0 + ms(1).0 / 2));
+    assert_eq!(word(&n, RESULT), 10, "one a millisecond");
+    let steps = n.core().counts().steps;
+    assert!(steps < 1_000, "{steps} instructions: the MPU waits between them");
+}
+
+#[test]
+fn the_state_does_not_depend_on_how_the_run_is_cut() {
+    let (mut whole, mut cut) = (ticking(), ticking());
+    run(&mut whole, ms(5));
+    let mut t = 0;
+    for step in (0u64..).map(|k| 1 + (k * 7_919) % 100_003) {
+        t = (t + step).min(ms(5).0);
+        run(&mut cut, Time(t));
+        if t == ms(5).0 {
+            break;
+        }
+    }
+    let names: Vec<String> = whole.sections().iter().map(|s| s.name.to_string()).collect();
+    for ((name, a), b) in names.iter().zip(saved(&mut whole)).zip(saved(&mut cut)) {
+        assert!(a == b, "{name} differs");
+    }
+}
+
+#[test]
+fn a_saved_node_goes_on_as_the_one_it_was_saved_from() {
+    let mut a = ticking();
+    run(&mut a, Time(ms(3).0 + 12_345));
+    let state = saved(&mut a);
+    let mut b = ticking();
+    for (i, s) in state.iter().enumerate() {
+        let mut r = Loader::new("a node's section", s);
+        b.visit_section(i, &mut r);
+        assert_eq!((r.remaining(), r.into_error()), (0, None));
+    }
+    b.loaded();
+    for n in [&mut a, &mut b] {
+        run(n, ms(7));
+        assert_eq!(word(n, RESULT), 6);
+    }
+    assert_eq!(saved(&mut a), saved(&mut b));
+}
+
+#[test]
+fn a_dma_channel_copies_the_sdram_and_ends_with_an_interrupt() {
+    const DMA: u32 = 0xFFFE_D800;
+    let from = SDRAM_BASE + 0x2000;
+    let mut a = Asm::default();
+    a.load(0, DMA);
+    // channel 0: words, both ends on EMIFF, both addresses stepping, 4 frames of 16, an interrupt at the block's end
+    for (off, v) in [
+        (0x00, 0x0002),
+        (0x02, 0x5000),
+        (0x04, 0x0020),
+        (0x08, from & 0xFFFF),
+        (0x0A, from >> 16),
+        (0x0C, RESULT & 0xFFFF),
+        (0x0E, RESULT >> 16),
+        (0x10, 16),
+        (0x12, 4),
+    ] {
+        a.put16(0, off, v);
+    }
+    a.load(12, 0x5080).strh(12, 0, 0x02);
+    let poll = a.here();
+    a.ldrh(1, 0, 0x06).op(0xE311_0020).branch(0, poll); // TST r1, #0x20; BEQ
+    a.load(2, RESULT).str(1, 2, 0x100);
+    let end = a.here();
+    a.branch(14, end);
+    let data: Vec<u32> = (0..64).map(|k| 0x0101_0101 * k).collect();
+    let mut n = node(&a.done(), vec![(from, bytes(&data))]);
+    run(&mut n, ms(1));
+    for (k, v) in data.iter().enumerate() {
+        assert_eq!(word(&n, RESULT + 4 * k as u32), *v, "word {k}");
+    }
+    assert_ne!(word(&n, RESULT + 0x100) & 0x20, 0, "the block's end in CSR");
+}
+
+#[test]
+fn a_reset_the_software_asks_ends_the_run_in_words() {
+    let mut a = Asm::default();
+    a.load(0, CLKM).put16(0, 0x10, 0x0008);
+    let end = a.here();
+    a.branch(14, end);
+    let mut n = node(&a.done(), Vec::new());
+    assert_eq!(n.run_to(ms(1)), RunExit::Stop);
+    assert!(n.now() < ms(1), "at the store");
+    let why = n.take_halt().unwrap();
+    assert!(why.contains("ARM_RSTCT1"), "{why}");
+}
+
+/// The peripherals' reset puts the pins' block to its reset values, but for the two registers only the power-on resets
+/// \[C:doc: SPRU679A §2.2, SPRU678A §3.9\].
+#[test]
+fn the_peripherals_reset_reaches_the_pins_block() {
+    const MPUIO: u32 = 0xFFFB_5000;
+    // OUTPUT_REG, IO_CNTL, GPIO_INT_EDGE_REG, GPIO_MASKIT, GPIO_DEBOUNCING_REG
+    const REGISTERS: [u32; 5] = [0x04, 0x08, 0x1C, 0x2C, 0x30];
+    let after = |reset: bool| {
+        let mut a = Asm::default();
+        a.load(0, CLKM).load(1, MPUIO).load(2, RESULT);
+        a.put16(0, 0x14, 1);
+        for (off, v) in REGISTERS.into_iter().zip(0x11..) {
+            a.put16(1, off, v);
+        }
+        if reset {
+            a.put16(0, 0x14, 0).put16(0, 0x14, 1);
+        }
+        for (off, to) in REGISTERS.into_iter().zip((0..).step_by(4)) {
+            a.ldrh(3, 1, off).str(3, 2, to);
+        }
+        let end = a.here();
+        a.branch(14, end);
+        let mut n = node(&a.done(), Vec::new());
+        run(&mut n, ms(1));
+        [0, 4, 8, 12, 16].map(|at| word(&n, RESULT + at))
+    };
+    assert_eq!(after(false), [0x11, 0x12, 0x13, 0x14, 0x15]);
+    assert_eq!(after(true), [0x11, 0x12, 0, 0, 0]);
+}
+
+/// The power extension's start of the DSP, as its code writes it, and its wait \[C:fw\].
+#[test]
+fn a_dsp_let_go_in_its_idle_boot_mode_reads_as_idle() {
+    let wait = |mode: u32| {
+        let mut a = Asm::default();
+        a.load(0, CLKM).load(1, MPUI);
+        a.put16(0, 0x10, 0x0004);
+        a.load(2, mode).str(2, 1, 0x18);
+        a.put16(0, 0x10, 0x0006);
+        let poll = a.here();
+        a.ldrh(3, 0, 0x18).op(0xE313_0040).branch(0, poll); // TST r3, #0x40; BEQ
+        a.load(2, RESULT).strh(3, 2, 0);
+        let end = a.here();
+        a.branch(14, end);
+        let mut n = node(&a.done(), Vec::new());
+        run(&mut n, ms(1));
+        word(&n, RESULT) & 0x40
+    };
+    assert_eq!(wait(2), 0x40);
+    assert_eq!(wait(4), 0, "a program's start: nothing of it runs");
+}
