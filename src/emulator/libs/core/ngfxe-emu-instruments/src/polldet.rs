@@ -178,10 +178,81 @@ impl Slots {
     }
 }
 
+/// The slots in use from the least to the most recently read one. Derived from the sites' read sequence.
+#[derive(Clone, Debug, Default)]
+struct Order {
+    /// Each slot's neighbours, the one read before it and the one read after it, as a slot plus one (0: none).
+    links: Vec<[u8; 2]>,
+    oldest: u8,
+    newest: u8,
+}
+
+impl Order {
+    const fn new() -> Order {
+        Order {
+            links: Vec::new(),
+            oldest: 0,
+            newest: 0,
+        }
+    }
+
+    /// This one as `o` is, in the memory it has.
+    fn set(&mut self, o: &Order) {
+        self.links.clone_from(&o.links);
+        (self.oldest, self.newest) = (o.oldest, o.newest);
+    }
+
+    /// That of `site`; of two at one read the first counts as the older.
+    fn of(site: &[PollSite]) -> Order {
+        let mut by: Vec<usize> = (0..site.len()).collect();
+        by.sort_by_key(|&i| site[i].last_seq);
+        let mut o = Order::new();
+        o.links.resize(site.len(), [0; 2]);
+        for i in by {
+            o.add(i);
+        }
+        o
+    }
+
+    /// Slot `i`, which has no place yet, becomes the last read.
+    fn add(&mut self, i: usize) {
+        let me = i as u8 + 1;
+        self.links[i] = [self.newest, 0];
+        match usize::from(self.newest) {
+            0 => self.oldest = me,
+            was => self.links[was - 1][1] = me,
+        }
+        self.newest = me;
+    }
+
+    /// Slot `i`, which has a place, is read.
+    #[inline]
+    fn read(&mut self, i: usize) {
+        if usize::from(self.newest) == i + 1 {
+            return;
+        }
+        // not the newest, so one is newer
+        let [older, newer] = self.links[i];
+        self.links[usize::from(newer) - 1][0] = older;
+        match usize::from(older) {
+            0 => self.oldest = newer,
+            o => self.links[o - 1][1] = newer,
+        }
+        self.add(i);
+    }
+
+    /// The slots, the least recently read first.
+    fn slots(&self) -> impl Iterator<Item = usize> + '_ {
+        let slot = |n: u8| usize::from(n).checked_sub(1);
+        core::iter::successors(slot(self.oldest), move |&i| slot(self.links[i][1]))
+    }
+}
+
 /// What reads move in a detector, to be put back ([`PollDet::mark_reads`]).
 #[derive(Clone, Debug, Default)]
 pub struct ReadsMark {
     site: Vec<PollSite>,
+    order: Order,
     last_site: u32,
     seq: u64,
 }
@@ -194,6 +265,8 @@ pub struct PollDet {
     last_site: u32,
     /// Where each site is.
     slots: Slots,
+    /// Which site was read longest ago.
+    order: Order,
     /// The threshold `K` (`--poll-k`).
     pub k: u32,
     /// Executed halfword addresses since the last reset, a page per 64 KiB; `None` until the first block.
@@ -314,6 +387,7 @@ impl PollDet {
             site: Vec::new(),
             last_site: 0,
             slots: Slots::new(),
+            order: Order::new(),
             k: DEFAULT_K,
             seen: None,
             n_pages: 0,
@@ -376,6 +450,7 @@ impl PollDet {
     /// Notes in `m` what quiet reads ([`PollDet::read_is_quiet`]) move, for [`PollDet::set_reads`].
     pub fn mark_reads(&self, m: &mut ReadsMark) {
         m.site.clone_from(&self.site);
+        m.order.set(&self.order);
         m.last_site = self.last_site;
         m.seq = self.seq;
     }
@@ -387,6 +462,7 @@ impl PollDet {
             self.slots.take(i, self.site[i].pc, self.site[i].addr);
         }
         self.site.clone_from(&m.site);
+        self.order.set(&m.order);
         self.last_site = m.last_site;
         self.seq = m.seq;
     }
@@ -514,19 +590,13 @@ impl PollDet {
         }
         let i = if self.site.len() < SLOTS {
             self.site.push(PollSite::default());
+            self.order.links.push([0; 2]);
+            self.order.add(self.site.len() - 1);
             self.site.len() - 1
         } else {
-            // the least recently read site below D1, the first of equals; a finding stays
-            let mut pick: Option<usize> = None;
-            for (i, c) in self.site.iter().enumerate() {
-                if c.level == PollLevel::None as u8
-                    && !c.reported
-                    && pick.is_none_or(|p| c.last_seq < self.site[p].last_seq)
-                {
-                    pick = Some(i);
-                }
-            }
-            let Some(i) = pick else {
+            // the least recently read site below D1; a finding stays
+            let stays = |c: &PollSite| c.level != PollLevel::None as u8 || c.reported;
+            let Some(i) = self.order.slots().find(|&i| !stays(&self.site[i])) else {
                 self.n_dropped = self.n_dropped.wrapping_add(1);
                 return None;
             };
@@ -553,6 +623,7 @@ impl PollDet {
         let Some(i) = self.find_or_add(pc, addr) else {
             return PollLevel::None;
         };
+        self.order.read(i);
         self.seq = self.seq.wrapping_add(1);
         let (k, seq, quiet) = (self.k, self.seq, self.quiet);
         let s = &mut self.site[i];
@@ -711,9 +782,10 @@ impl Visit for PollDet {
         }
         if v.loading() {
             self.slots = Slots::of(&self.site);
+            self.order = Order::of(&self.site);
         }
         v.skip(Skip::Unused);
-        v.skip(Skip::Derived); // last_site, slots
+        v.skip(Skip::Derived); // last_site, slots, order
         v.field("d->k");
         v.fact(u64::from(self.k), "the poll threshold (--poll-k)");
 
@@ -879,6 +951,72 @@ mod tests {
         holds(&again);
         again.reset();
         holds(&again);
+    }
+
+    /// The site a full table gives up is the one a look through it finds, the least recently read that is no finding:
+    /// over reads among more keys than slots, some sites reaching a level, some of those begun again by new code, quiet
+    /// reads put back, and a load.
+    #[test]
+    fn the_site_pushed_out_is_the_one_a_look_through_the_table_finds() {
+        let gone = |d: &PollDet| {
+            let mut pick: Option<usize> = None;
+            for (i, c) in d.site.iter().enumerate() {
+                if c.level == PollLevel::None as u8
+                    && !c.reported
+                    && pick.is_none_or(|p| c.last_seq < d.site[p].last_seq)
+                {
+                    pick = Some(i);
+                }
+            }
+            pick.map(|i| (i, d.site[i].pc))
+        };
+        let in_order = |d: &PollDet| {
+            let mut by: Vec<usize> = (0..d.site.len()).collect();
+            by.sort_by_key(|&i| d.site[i].last_seq);
+            assert_eq!(d.order.slots().collect::<Vec<_>>(), by);
+        };
+        let mut d = PollDet::new();
+        d.k = 40;
+        let (mut out, mut x, mut m) = (Vec::new(), 7u32, ReadsMark::default());
+        let mut next = |among: u32| {
+            x = x.wrapping_mul(0x0019_660D).wrapping_add(0x3C6E_F35F);
+            (x >> 16) % among
+        };
+        let (mut pushed, mut kept) = (0, 0);
+        for turn in 0..6_000u32 {
+            // now and then one key again and again, so that sites reach their level
+            let k = if turn % 512 < 48 { turn / 512 } else { next(80) };
+            let pc = 0x0109_0000 + 2 * k;
+            if turn % 7 == 0 && d.read_is_quiet(pc, 4) {
+                d.mark_reads(&mut m);
+                d.read(&mut out, pc, 4, 0, 2, 0);
+                in_order(&d);
+                d.set_reads(&m);
+            }
+            let (full, was, n) = (d.site.len() == SLOTS && d.site(pc, 4).is_none(), gone(&d), d.n_evicted);
+            d.read(&mut out, pc, 4, 0, 2, 0);
+            in_order(&d);
+            if full {
+                assert_eq!(d.n_evicted - n, u64::from(was.is_some()));
+                if let Some((i, old)) = was {
+                    assert!(d.site[i].pc == pc && d.site(old, 4).is_none(), "turn {turn}");
+                    pushed += 1;
+                }
+                kept += d.site.iter().filter(|s| s.reported).count();
+            }
+            if turn % 640 == 639 {
+                d.block(turn); // new code: every run begins again
+            }
+            if turn % 1_500 == 1_499 {
+                let mut again = PollDet::new();
+                again.k = d.k;
+                let bytes = ngfxe_emu_state::save("test", &mut d).unwrap();
+                ngfxe_emu_state::load("test", &mut again, &bytes).unwrap();
+                in_order(&again);
+                d = again;
+            }
+        }
+        assert!(pushed > 200 && kept > 200, "{pushed} pushed out, {kept} kept");
     }
 
     #[test]
