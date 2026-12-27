@@ -46,6 +46,9 @@ const CAPS_LINKS: [Link; cable::LINKS] = [Link::Fbus, Link::Irda, Link::Bluetoot
 /// 7610 notices one that goes in within half a second, and never one that was in while it started \[C:run\].
 const NOTICES: Duration = Duration::from_secs(3);
 
+/// How long a job of the FBUS cable's looks for the phone on the USB cable, of the phone's own time.
+const LOOKS: Duration = Duration::from_secs(10);
+
 /// The cable's place in [`LINKS`].
 const CABLE: usize = index(Transport::Fbus);
 /// Bluetooth's.
@@ -80,6 +83,8 @@ struct Engines {
     links: [bool; cable::LINKS],
     /// The links the phone can be met on now ([`Seen::live`]).
     live: [bool; cable::LINKS],
+    /// The jobs of the FBUS cable's that its phone does over the USB cable, by their numbers there.
+    on_usb: Vec<JobId>,
 }
 
 impl Engines {
@@ -87,6 +92,42 @@ impl Engines {
     fn at(&mut self, k: usize) -> &mut Pc {
         let now = self.now;
         self.pcs[k].get_or_insert_with(|| Box::new(Pc::new(LINKS[k], now, SEED)))
+    }
+
+    /// Whether the USB cable is where the FBUS cable would go: the phone gives the same services over it, and a PC on the
+    /// FBUS cable gets no answer \[C:run: the 6230\].
+    fn usb_instead(&self) -> bool {
+        self.live[index(Transport::Usb)] && !self.live[CABLE]
+    }
+
+    /// Ends the job `id` on `link` for `why`, over whichever cable it goes.
+    fn end(&mut self, link: Transport, id: JobId, why: &str) {
+        let on_usb = link == Transport::Fbus && self.on_usb.contains(&id);
+        let over = if on_usb { Transport::Usb } else { link };
+        if let Some(pc) = self.pcs[index(over)].as_mut() {
+            pc.stop(id, why);
+        }
+    }
+
+    /// The link whose job `u` is of: the FBUS cable's too where its job went over the USB cable (`t`).
+    fn link_of(&mut self, t: Transport, u: &Update) -> Transport {
+        let (id, ended) = match u {
+            Update::Queued { id, .. }
+            | Update::Started { id, .. }
+            | Update::Note { id, .. }
+            | Update::Progress { id, .. }
+            | Update::Counted { id, .. }
+            | Update::Asks { id, .. } => (*id, false),
+            Update::Finished { id, .. } => (*id, true),
+            Update::Bluetooth(_) | Update::Arrival(_) | Update::Headset(_) => return t,
+        };
+        let Some(k) = self.on_usb.iter().position(|j| t == Transport::Usb && *j == id) else {
+            return t;
+        };
+        if ended {
+            self.on_usb.swap_remove(k);
+        }
+        Transport::Fbus
     }
 }
 
@@ -97,15 +138,28 @@ impl PcPort for Engines {
         if !self.links[k] {
             return Err(format!("this phone has no {} link", t.name()));
         }
-        self.at(k)
+        let on_usb = t == Transport::Fbus && self.usb_instead();
+        let (k, job) = if on_usb {
+            let job = Job::OnUsb {
+                job: Box::new(job),
+                timeout: LOOKS,
+            };
+            (index(Transport::Usb), job)
+        } else {
+            (k, job)
+        };
+        let id = self
+            .at(k)
             .push(job)
-            .map_err(|j| format!("the {} link cannot take {}", t.name(), j.what()))
+            .map_err(|j| format!("the {} link cannot take {}", t.name(), j.what()))?;
+        if on_usb {
+            self.on_usb.push(id);
+        }
+        Ok(id)
     }
 
     fn stop(&mut self, link: Transport, id: JobId) {
-        if let Some(pc) = self.pcs[index(link)].as_mut() {
-            pc.stop(id, CANCELLED);
-        }
+        self.end(link, id, CANCELLED);
     }
 
     fn live(&self, link: Transport) -> bool {
@@ -182,6 +236,7 @@ impl PcModule {
                 now: Duration::ZERO,
                 links: phone.links,
                 live: Default::default(),
+                on_usb: Vec::new(),
             },
             lines: Vec::new(),
             steps: 0,
@@ -344,8 +399,8 @@ impl PcModule {
     }
 
     fn stop(&mut self, id: Option<JobId>) {
-        if let (Some(id), Some(pc)) = (id, self.engines.pcs[CABLE].as_mut()) {
-            pc.stop(id, "stopped by the person");
+        if let Some(id) = id {
+            self.engines.end(Transport::Fbus, id, "stopped by the person");
         }
     }
 
@@ -471,6 +526,7 @@ impl PcModule {
     /// The jobs' updates to the log's lines and to the flow; what the phone sends by itself to the files it sent.
     fn updates(&mut self, ups: Vec<(Transport, Update)>) {
         for (t, u) in ups {
+            let t = self.engines.link_of(t, &u);
             if let Update::Arrival(a) = u {
                 self.arrival(t, a);
                 continue;

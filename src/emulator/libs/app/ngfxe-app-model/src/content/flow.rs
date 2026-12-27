@@ -1004,7 +1004,10 @@ impl Flow {
                     cur.installing = true;
                     cur.install.start()
                 }
-                Err(JobError::Fbus(_)) if now.saturating_sub(*cur.asked.get_or_insert(now)) < self.opts.boot => {
+                // over the FBUS cable, or the USB cable in its place
+                Err(JobError::Fbus(_) | JobError::Link(_))
+                    if now.saturating_sub(*cur.asked.get_or_insert(now)) < self.opts.boot =>
+                {
                     cur.again = Some(now + BETWEEN);
                     let item = cur.item;
                     self.waits(item, STARTING);

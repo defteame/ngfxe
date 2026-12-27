@@ -30,7 +30,9 @@
 //! only once the phone has its infrared on, as a page loads it, each is there at the same time of the phone's. Until then
 //! the phone's start, its state and its record alike, is that of a phone with no PC near. On the 6230, over Bluetooth
 //! with *Send by* set to it, a picture and a business card go to the phone once its person accepts, are saved there, and
-//! come back when sent from the phone; a refused file says so, and a Java app takes the cable.
+//! come back when sent from the phone; a refused file says so, and a Java app takes the cable. With the USB cable in the
+//! connector it shares with the FBUS cable, its lists are read and a picture is installed over USB, as it starts and at
+//! rest; with the plug out all goes over the FBUS cable again.
 //!
 //! Firmware trials (`--ignored`, the default tier's `gate` profile); an absent die is a loud skip. `NGFXE_BUILDS`
 //! narrows the builds; `NGFXE_VPC_KEEP=DIR` keeps each build's log and snapshots in `DIR/<build>`, emptied first
@@ -312,6 +314,35 @@ impl ngfxe_app_driver::driver::Host for PageHost {
 /// From the start to the idle screen, on every phone that sends here.
 const IDLE: Duration = Duration::from_secs(50);
 
+/// The board's key that is the USB cable in its connector, where it has one.
+const USB_KEY: &str = "usb";
+
+/// What a page knows of its phone: the keys' names, and that [`USB_KEY`] is a plug.
+fn face(keys: &[String]) -> ngfxe_app_proto::face::Face {
+    use ngfxe_app_model::input::KeyKind;
+    use ngfxe_app_proto::face::{Face, FaceAccessory, FaceConnector};
+    let mut kinds = vec![KeyKind::Press; keys.len()];
+    let mut connectors = Vec::new();
+    if let Some(usb) = keys.iter().position(|k| k == USB_KEY) {
+        kinds[usb] = KeyKind::Plug;
+        connectors.push(FaceConnector {
+            id: String::from("pop-port"),
+            options: vec![FaceAccessory {
+                id: String::from("usb-cable"),
+                key: u16::try_from(usb).ok(),
+                ..FaceAccessory::default()
+            }],
+            ..FaceConnector::default()
+        });
+    }
+    Face {
+        names: keys.to_vec(),
+        kinds,
+        connectors,
+        ..Face::default()
+    }
+}
+
 /// The apps' driver on a phone.
 struct Page {
     p: Box<ngfxe_app_driver::driver::Phone<TcpEndpoint>>,
@@ -344,10 +375,7 @@ impl Page {
         let launch = Launch {
             options,
             inputs,
-            face: ngfxe_app_proto::face::Face {
-                names: keys.to_vec(),
-                ..ngfxe_app_proto::face::Face::default()
-            },
+            face: face(keys),
             map: ngfxe_app_model::keymap::KeyMap::builtin(),
             dir: String::from("phone"),
             keep: None,
@@ -1256,6 +1284,92 @@ fn over_bluetooth(build: &str) {
     say(&format!("{test}: PASS"));
 }
 
+/// What a person asks of the cable while the phone's USB cable is in, and after it (module head).
+#[cfg(feature = "tiku")]
+fn asked_over_usb(build: &str) {
+    use PersonalList::{Calls, Contacts, Messages};
+    let test = format!("virtual_pc::asked_over_usb::{build}");
+    let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
+        return;
+    };
+    let scratch = TempDir::new(&format!("vpc-usb-{build}")).unwrap_or_else(|e| panic!("{test}: {e}"));
+    let left = left(&test, build, &die, true);
+    let start = left.laid(scratch.path());
+    let mut page = Page::open(&test, &start, &left.keys, |o, i| {
+        own_dsp(build, o);
+        i.media.push((MediaSlot(String::from(SIM)), Ok(left.sim.clone())));
+    });
+    // the cable goes in, or out again
+    let cable = |page: &mut Page, on: bool| {
+        page.press(&[String::from(USB_KEY)]);
+        assert_eq!(page.p.session().panel().usb, Some(on), "{test}");
+    };
+    // the links the PC opened since the last call
+    let opened = |page: &mut Page| {
+        let log = core::mem::take(&mut page.h.log);
+        ["FBUS", "USB"].map(|l| {
+            let l = format!("the {l} link opened for the virtual PC");
+            log.iter().any(|x| x.contains(&l))
+        })
+    };
+    let picture = |page: &mut Page, name: &str| {
+        page.pc().command(QueueCmd::Clear);
+        let _ = page.pc().add(vec![ContentFile::new(name, fixture::gif())]);
+        let began = page.now();
+        loop {
+            page.step();
+            let s = stages(page);
+            assert!(page.now() - began < Duration::from_secs(60), "{test}: {s:?}");
+            if s[0].1.ended() {
+                assert!(matches!(s[0].1, Stage::Installed { .. }), "{test}: {s:?}");
+                return page.now() - began;
+            }
+        }
+    };
+    cable(&mut page, true);
+    let (found, said) = lists(&mut page, &[Messages, Contacts, Calls]);
+    assert_eq!(of_card(&found), (3, 2), "{test}: the card's texts and contacts");
+    assert!(found.iter().all(|(f, _)| f.no_sim.is_none() && f.lost == 0), "{test}");
+    assert_eq!(opened(&mut page), [false, true], "{test}: all over USB");
+    let first = found.iter().map(|(_, t)| *t).max().unwrap_or_default();
+    page.run_to(625_000_000);
+    let put = picture(&mut page, "Over USB.gif");
+    let (found, _) = lists(&mut page, &[Contacts]);
+    assert!(found[0].1 < Duration::from_secs(10), "{test}: {:?}", found[0].1);
+    assert!(!opened(&mut page)[0], "{test}: nothing over FBUS");
+
+    // the plug goes in the middle of a list, which ends; what is asked then goes over the other cable
+    let state = |page: &mut Page| {
+        page.pc()
+            .personal_changed()
+            .map(|v| (v.rows[0].state, v.rows[0].why.clone()))
+    };
+    page.pc().read_personal(&[Messages]);
+    let mut at = None;
+    while !matches!(at, Some((PersonalState::Reading, _))) {
+        page.step();
+        at = state(&mut page).or(at);
+        assert!(!matches!(at, Some((PersonalState::Ready, _))), "{test}: {at:?}");
+    }
+    cable(&mut page, false);
+    let from = page.now();
+    while !matches!(at, Some((PersonalState::Failed, _))) {
+        page.step();
+        at = state(&mut page).or(at);
+        assert!(page.now() - from < Duration::from_secs(30), "{test}: {at:?}");
+    }
+    assert_eq!(at.and_then(|(_, w)| w).as_deref(), Some(words::SILENT), "{test}");
+    let _ = opened(&mut page);
+    let (found, _) = lists(&mut page, &[Messages, Contacts, Calls]);
+    assert_eq!(of_card(&found), (3, 2), "{test}: the card's texts and contacts");
+    let old = picture(&mut page, "Over FBUS.gif");
+    assert_eq!(opened(&mut page), [true, false], "{test}: all over FBUS");
+    say(&format!(
+        "{test}: PASS (over USB the lists from the start in {first:.1?} ({said:?}) and a picture in {put:.1?}; over \
+         FBUS after it a picture in {old:.1?})"
+    ));
+}
+
 /// The trial on one build; the apps' driver on rh20-0634 only.
 fn trial(build: &str) {
     let test = format!("virtual_pc::{build}");
@@ -1320,6 +1434,7 @@ asked! {
     what_is_asked_of_the_cable_on_rh12_v0550 => asked("rh12-v0550");
     what_is_sent_from_rh12_v0550 => sent_from_it("rh12-v0550");
     files_over_bluetooth_on_rh12_v0550 => over_bluetooth("rh12-v0550");
+    what_is_asked_over_usb_on_rh12_v0550 => asked_over_usb("rh12-v0550");
 }
 
 macro_rules! trials {

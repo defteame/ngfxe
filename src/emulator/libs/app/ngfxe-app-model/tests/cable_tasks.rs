@@ -26,6 +26,7 @@ use ngfxe_pc::{Job, JobId, Transport, Update, fbus};
 /// The links by their places in an exchange.
 const FBUS: usize = 0;
 const IRDA: usize = 1;
+const USB: usize = 3;
 
 /// The links `on` and no other.
 fn links(on: &[usize]) -> [bool; LINKS] {
@@ -978,4 +979,66 @@ fn an_item_lets_the_cable_go_while_the_phone_starts() {
         "{:?}",
         m.view().items[1].stage
     );
+}
+
+/// With the USB cable in the connector it shares with the FBUS cable, the same jobs go over USB: a read and an install wait
+/// for a phone that is still starting, a stopped one lets the cable go, and with the plug out all is on the FBUS cable
+/// again.
+#[test]
+fn with_the_usb_cable_in_the_jobs_go_over_usb() {
+    let mut m = PcModule::new(&PcIdent {
+        product: String::from("RH-20"),
+        version: String::from("a4.08"),
+        links: links(&[FBUS, IRDA, USB]),
+    });
+    let mut plugged = <[Seen; LINKS]>::default();
+    plugged[USB].live = true;
+    let mut held = plugged.clone();
+    held[USB].held = true;
+    m.read_personal(&[Contacts]);
+    let (mut now, mut steps) = (S, 100);
+    let mut x = m.exchange(now, steps, &plugged, true);
+    let mut on_usb = false;
+    while now < 40 * S {
+        now += S / 4;
+        steps += 100;
+        x = m.exchange(now, steps, if x.want[USB] { &held } else { &plugged }, true);
+        assert!(!x.want[FBUS], "nothing is asked where no cable fits");
+        on_usb |= x.want[USB];
+    }
+    assert!(on_usb);
+    let v = m.personal_changed().expect("a row");
+    assert_eq!(v.rows[0].why.as_deref(), Some(words::STARTING), "asked again and again");
+    // stopped while a try is under way
+    while !x.want[USB] {
+        now += S / 4;
+        x = m.exchange(now, steps, &plugged, true);
+    }
+    m.stop_personal();
+    let x = m.exchange(now + S / 4, steps, &held, true);
+    assert_eq!((x.want, m.busy()), (links(&[]), false));
+
+    // an install, the same way
+    let _ = m.add(vec![ContentFile::new("One.gif", synth::gif())]);
+    now += S;
+    let mut x = m.exchange(now, steps, &plugged, true);
+    assert_eq!(x.want, links(&[USB]));
+    while x.want[USB] {
+        now += S / 4;
+        x = m.exchange(now, steps, &held, true);
+    }
+    assert!(
+        matches!(&m.view().items[0].stage, Stage::WaitingLink { words, .. } if words == "the phone is still starting"),
+        "{:?}",
+        m.view().items[0].stage
+    );
+    // the plug is out
+    let mut out = plugged;
+    out[FBUS].live = true;
+    let mut x = m.exchange(now, steps, &out, true);
+    while !x.want[FBUS] {
+        now += S / 4;
+        x = m.exchange(now, steps, &out, true);
+        assert!(!x.want[USB] && now < 80 * S);
+    }
 }

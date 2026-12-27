@@ -152,7 +152,9 @@ impl<E: Opens> Phone<E> {
             opens: false,
         };
         for (l, id) in x.links.iter_mut().zip(IDS) {
-            l.live = self.s.link_live(id);
+            // the connector has the USB cable: the FBUS cable has no room there
+            let taken = id == IDS[0] && self.s.panel().usb == Some(true);
+            l.live = self.s.link_live(id) && !taken;
             l.held = self.links.link_ref(id).is_some_and(|link| link.endpoint().pc_holds());
             (l.bytes, l.notes, l.replugged) = self.links.cable_take(id);
         }

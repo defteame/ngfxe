@@ -505,6 +505,11 @@ and a headset that they put in themselves is left alone. The 7610 never notices 
 while a job looks for the phone in vain, the cable goes out for a second and in again every few seconds
 (`Exchanged::cable_again`).
 
+The 6230's USB cable goes where the FBUS cable would, and a PC on the FBUS cable gets no answer while it is in. The FBUS
+link is then not live (`Seen::live`), and the PC module gives the FBUS cable's jobs to the USB cable (`Job::OnUsb`), where
+the phone answers the same messages. The queue and the lists know nothing of it. Once the plug is out, the jobs go over the
+FBUS cable again. A job under way as it goes ends as one whose phone stopped answering.
+
 The phone may also send the PC a file by itself. Over Bluetooth the PC is always there for it, over infrared while it
 listens (`Pc::listen`). A job then begins at once while the phone does nothing with the PC, and otherwise after it. The
 file comes with the engine's updates (`Update::Arrival`), and nothing writes it anywhere until a person saves it.
