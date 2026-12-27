@@ -1202,6 +1202,18 @@ fn over_bluetooth(build: &str) {
     );
     let s = answered(&mut page, 0, "select");
     assert!(matches!(s, Stage::Sent { .. }), "{test}: {s:?}");
+    // the phone has it off for a moment once the connection has ended: at the pace a person sees, the page goes on having it
+    // on
+    let on = |page: &Page| page.h.pc.as_ref().expect("the module").view().on == [Via::Bluetooth];
+    page.p.command(PhoneCmd::FullSpeed(false), &mut page.h);
+    let (end, mut moments) = (page.now() + Duration::from_secs(12), 0);
+    while page.now() < end {
+        page.step();
+        moments += u32::from(!page.p.session().link_live(LinkId::BT));
+        assert!(on(&page), "{test}: the page has Bluetooth off, {moments} slices off");
+    }
+    assert!(moments > 0, "{test}: it was never off");
+    page.p.command(PhoneCmd::FullSpeed(true), &mut page.h);
     // out of the menu, where the phone says that a file came: Show, Save, and once it lists the Gallery's folders
     // Images, and the name OK
     press(&mut page, "end select select");
@@ -1282,6 +1294,16 @@ fn over_bluetooth(build: &str) {
         ),
         "{test}: {s:?}"
     );
+
+    // turned off in the same menu, and on again, with nothing queued: the page knows both
+    press(&mut page, "end end");
+    let menu = "select down down down select down down down down down select select select";
+    press(&mut page, &format!("{menu} down select"));
+    page.rest(Duration::from_secs(3));
+    assert!(!on(&page), "{test}: Bluetooth is off");
+    press(&mut page, &format!("end end {menu} up select"));
+    page.rest(Duration::from_secs(3));
+    assert!(on(&page), "{test}: Bluetooth is on again");
     say(&format!("{test}: PASS"));
 }
 

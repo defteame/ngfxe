@@ -19,6 +19,13 @@ const IDS: [LinkId; LINKS] = [LinkId::FBUS, LinkId::IR, LinkId::BT, LinkId::USB]
 /// Their names in the log.
 const NAMES: [&str; LINKS] = ["FBUS", "IrDA", "Bluetooth", "USB"];
 
+/// Those a person turns on in the phone: infrared and Bluetooth.
+const TURNED: [usize; 2] = [1, 2];
+
+/// How long one of them is off before the PC is told, guest nanoseconds. The 6230 has its Bluetooth off for some 30 ms once
+/// a connection has ended \[C:run\], and nobody turned it off then.
+const OFF_FOR: u64 = 250_000_000;
+
 /// The USB cable among a connector's accessories.
 const USB_CABLE: &str = "usb-cable";
 /// How long the cable is out where the phone has not noticed it ([`Exchanged::cable_again`]), guest nanoseconds.
@@ -100,15 +107,22 @@ impl<E: Opens> Phone<E> {
     /// The exchange with the PC's module: between a slice's events (the phone's bytes are in the cables) and its poll,
     /// which takes the PC's bytes out as the session's commands. A PC that is only there for the phone has its link opened
     /// once the phone can be met on it: until then the phone runs as with no PC, and its recording holds no more. It is told
-    /// too that a link went off in the phone.
+    /// too that a link went off in the phone, and that it is on again.
     pub(super) fn pc_exchange<H: Host>(&mut self, h: &mut H) {
-        for (n, id) in self.pc_live.iter_mut().zip(IDS) {
-            *n = if self.s.link_live(id) { n.saturating_add(1) } else { 0 };
+        for (k, id) in IDS.into_iter().enumerate() {
+            if self.s.link_live(id) {
+                self.pc_live[k] = self.pc_live[k].saturating_add(1);
+            } else if self.pc_live[k] > 0 {
+                (self.pc_live[k], self.pc_off_at[k]) = (0, self.guest_ns());
+            }
         }
         let met = (0..LINKS).any(|k| self.pc_there[k] && !self.pc_on(IDS[k]) && self.pc_live[k] >= MET);
-        let off = (0..LINKS).any(|k| self.pc_seen[k] && self.pc_live[k] == 0);
+        let off = (0..LINKS).any(|k| self.pc_seen[k] && self.pc_live[k] == 0 && !self.off_for_a_moment(k));
+        let back = TURNED
+            .into_iter()
+            .any(|k| self.pc_there[k] && !self.pc_seen[k] && self.pc_live[k] >= MET && self.pc_on(IDS[k]));
         let cable = self.made_room.is_some() || self.cable_back.is_some();
-        if !(met || off || self.pc_awake || cable || self.links.pc_busy() || self.links.pc_active()) {
+        if !(met || off || back || self.pc_awake || cable || self.links.pc_busy() || self.links.pc_active()) {
             return;
         }
         let x = PcIn {
@@ -143,9 +157,20 @@ impl<E: Opens> Phone<E> {
         None
     }
 
+    /// The phone's own time, nanoseconds.
+    fn guest_ns(&self) -> u64 {
+        u64::try_from(guest_of(&self.s).as_nanos()).unwrap_or(u64::MAX)
+    }
+
+    /// Whether the link `k`, one a person turns on, went off only just now: to the PC it is on still.
+    fn off_for_a_moment(&self, k: usize) -> bool {
+        let since = || self.guest_ns().checked_sub(self.pc_off_at[k]);
+        TURNED.contains(&k) && self.pc_seen[k] && self.pc_live[k] == 0 && since().is_some_and(|d| d < OFF_FOR)
+    }
+
     /// What the cables have for the PC since the last exchange.
     fn pc_news(&mut self) -> PcIn {
-        let guest_ns = u64::try_from(guest_of(&self.s).as_nanos()).unwrap_or(u64::MAX);
+        let guest_ns = self.guest_ns();
         let mut x = PcIn {
             guest_ns,
             steps: self.s.steps(),
@@ -159,6 +184,9 @@ impl<E: Opens> Phone<E> {
             l.live = self.s.link_live(id) && !taken;
             l.held = self.links.link_ref(id).is_some_and(|link| link.endpoint().pc_holds());
             (l.bytes, l.notes, l.replugged) = self.links.cable_take(id);
+        }
+        for k in TURNED {
+            x.links[k].live |= self.off_for_a_moment(k);
         }
         self.pc_seen = core::array::from_fn(|k| x.links[k].live);
         x
