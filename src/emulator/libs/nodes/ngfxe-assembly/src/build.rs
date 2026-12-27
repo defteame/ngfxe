@@ -169,15 +169,15 @@ impl NodeKnobs {
         }
     }
 
-    /// Whether the machine saves D4SN version 3, for a DSP other than the stand-in. A TIKU node's DSPs are held: its
-    /// sections save nothing of theirs beyond the blocks'. A WD2 node has no landmarks.
+    /// Whether the machine saves D4SN version 3, whose identity list holds its behaviour number: every machine but one
+    /// with the DSP's stand-in, which only a UPP node has.
     pub(crate) fn v3(&self) -> bool {
         match self {
             NodeKnobs::Upp(o) => !matches!(o.dsp, DspSetup::Hle),
             #[cfg(feature = "node-tiku")]
-            NodeKnobs::Tiku(_) => false,
+            NodeKnobs::Tiku(_) => true,
             #[cfg(feature = "node-wd2")]
-            NodeKnobs::Wd2(_) => false,
+            NodeKnobs::Wd2(_) => true,
         }
     }
 }
@@ -631,7 +631,7 @@ mod tests {
         assert!(node_crate_builds(SocKind::Tiku));
         assert_eq!(board_behaviour(board), Some(ngfxe_node_tiku::BEHAVIOUR));
         let (knobs, media, base) = blank(&r).expect("its blank media");
-        assert_eq!((base, knobs.upp().is_some(), knobs.v3()), (0, false, false));
+        assert_eq!((base, knobs.upp().is_some(), knobs.v3()), (0, false, true));
         let built = node(
             &r,
             &NodeBuildOptions::default(),
@@ -710,7 +710,7 @@ mod tests {
         let (knobs, media, base) = blank(&r).expect("its blank media");
         assert_eq!(
             (base, knobs.upp().is_some(), knobs.v3()),
-            (facts.flash_base, false, false)
+            (facts.flash_base, false, true)
         );
         assert!(matches!(knobs, NodeKnobs::Wd2(_)));
         let die = media.get(ngfxe_node_wd2::NOR_SLOT).expect("the NOR slot");

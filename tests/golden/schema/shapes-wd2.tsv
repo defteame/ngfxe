@@ -2,7 +2,7 @@
 # Modes are lle and lle+all (a modelled cell, GPRS, host internet, push to talk, relay, streaming,
 # services and mail).
 # Re-record with NGFXE_TRIAL_RECORD and the wd2 feature on tests/tests/section_shapes.rs.
--	-	machine	-	machine	-	-	1	ngfxe_emu_machine	2	0604f18103bcfa17	*	*
+-	-	machine	-	machine	-	-	2	ngfxe_emu_machine	19	2029a20cd5d2926f	*	*
 -	-	runner	-	runner	-	-	2	ngfxe_emu_machine	5	401e0e1e2d9d35c6	*	*
 wd2	-	wd2.accif	-	accif	-	-	3	ngfxe_ip_upp::accif	63	6e873c522e3948f7	*	*
 wd2	-	wd2.api	-	api	-	-	1	ngfxe_node_wd2::api	1	2672505aad51f421	*	*

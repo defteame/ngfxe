@@ -462,6 +462,34 @@ fn a_snapshot_gives_the_flash_of_every_die() {
     }
 }
 
+/// A snapshot holds the behaviour number it was taken under (D4SN version 3), so a machine of another number refuses it by
+/// that name, and one of the same number goes on from it.
+#[test]
+fn a_snapshot_of_another_behaviour_number_is_refused() {
+    use ngfxe_emu_state::d4sn::{self, SnapId};
+    const NUMBER: &str = "the machine's behaviour";
+    for (id, pll) in [("rh51-r1", 0x69F0), ("nhl10-8414", 0x6210)] {
+        let of = |number: u32| {
+            let mut a = start(id, pll, RELEASE);
+            a.machine.set_identity(vec![(NUMBER, u64::from(number))]);
+            a
+        };
+        let (now, same) = (ngfxe_node_wd2::BEHAVIOUR, SnapId::default());
+        let mut before = of(now - 1);
+        run(&mut before, 4_000);
+        let snap = before.machine.snapshot(same).unwrap();
+        assert_eq!(d4sn::version_of(&snap), Some(d4sn::VERSION_3), "{id}");
+        let refused = of(now).machine.restore(&snap, &same, "a.snap").unwrap_err().to_string();
+        assert!(refused.contains(NUMBER), "{id}: {refused}");
+        let mut again = of(now - 1);
+        again
+            .machine
+            .restore(&snap, &same, "a.snap")
+            .unwrap_or_else(|e| panic!("{id}: {e}"));
+        assert_eq!(again.machine.steps(), 4_000, "{id}");
+    }
+}
+
 /// The 6600's infrared, its ring opened as its driver opens it: with the transceiver's shutdown (GPIO 18) low a byte
 /// each way passes the second host port, and the CTSI's group 1 has the ring's interrupts, sent (bit 4), heard (5) and
 /// received (3); with the shutdown high, or left an input, nothing passes. The 7610 has no transceiver and no such port.
