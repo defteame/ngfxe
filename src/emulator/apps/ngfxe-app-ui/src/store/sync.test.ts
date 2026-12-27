@@ -195,6 +195,25 @@ describe("the Sync service's lists", () => {
     expect(h.store.getState().sync).toMatchObject({ stage: "running", at: null, pc: { stage: "none" } });
   });
 
+  it("keep why one with the computer broke off, as what it left comes back", async () => {
+    const h = await started();
+    const core = h.core as DemoCore;
+    await h.store.getState().powerOn();
+    await running(h);
+    const out = { stage: "failed" as const, why: "The cable was taken out before the end." };
+    for (const before of ["none", "done"] as const) {
+      core.emitSync({ stage: before, counts: [], kept: KEPT });
+      core.emitPcSync({ stage: "running" });
+      core.emitPcSync(out);
+      core.emitSync({ stage: "ended", counts: [], kept: KEPT });
+      expect(h.store.getState().sync).toMatchObject({ stage: "ended", kept: KEPT, pc: out });
+    }
+    // the phone's own that ends the same way has no reason from the computer
+    core.emitSync({ stage: "running", counts: [], kept: null });
+    core.emitSync({ stage: "ended", counts: [], kept: KEPT });
+    expect(h.store.getState().sync.pc).toEqual({ stage: "none" });
+  });
+
   it("take no more than the service keeps", async () => {
     const h = await started();
     await h.store.getState().powerOn();

@@ -56,13 +56,15 @@ export function syncSlice(
     // its end's time only where this page saw it end: a loaded snapshot tells an end of long ago
     const ended = pcs || (was.stage === "running" && e.stage !== "running");
     const same = e.stage === was.stage && e.stage !== "running";
+    // one with the computer broke off, and what it left comes back: its reason stays, the service knows none
+    const left = was.pc.stage === "failed" && was.stage !== "running" && e.stage === "ended";
     set({
       sync: {
         stage: e.stage,
         counts: e.counts,
         kept: e.kept ?? was.kept,
         at: ended ? Date.now() : same ? was.at : null,
-        pc: pcs || same ? was.pc : NO_SYNC.pc,
+        pc: pcs || same || left ? was.pc : NO_SYNC.pc,
       },
     });
   });

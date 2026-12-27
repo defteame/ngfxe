@@ -157,6 +157,40 @@ describe("Synchronisation", () => {
     expect(within(dialog).getByRole("button", { name: "Synchronise over the USB cable" })).toBeDisabled();
   });
 
+  it("says why one with the computer broke off, until the next begins", async () => {
+    const { core, dialog } = await opened();
+    const line = within(dialog).getByRole("status");
+    const why = "The cable was taken out before the end. Plug it in, then try again.";
+    const left = kept([contact(1, "Ann")]);
+    act(() => {
+      core.emitPcSync({ stage: "running" });
+    });
+    act(() => {
+      core.emitPcSync({ stage: "failed", why });
+      core.emitSync({ stage: "ended", counts: [], kept: left });
+    });
+    expect(line).toHaveTextContent(why);
+    expect(within(dialog).getByRole("region", { name: "Contacts (1)" })).toBeInTheDocument();
+    act(() => {
+      core.emitPcSync({ stage: "running" });
+    });
+    expect(line.textContent).toBe("Synchronising over the USB cable…");
+    act(() => {
+      core.emitPcSync({ stage: "done" });
+      core.emitSync({ stage: "done", counts: [], kept: left });
+    });
+    expect(line).toHaveTextContent(/^Synchronised at \d\d:\d\d\. Nothing had changed\./);
+    act(() => {
+      core.emitSync({ stage: "running", counts: [], kept: null });
+    });
+    act(() => {
+      core.emitSync({ stage: "ended", counts: [], kept: left });
+    });
+    expect(line.textContent).toBe(
+      "The phone stopped before the end. If nobody cancelled it there, its screen says why.",
+    );
+  });
+
   it("restarts a phone that needs it first only once the person agrees", async () => {
     const { h, core, dialog } = await opened();
     const user = userEvent.setup();

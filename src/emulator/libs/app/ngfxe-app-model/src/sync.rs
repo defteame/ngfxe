@@ -102,7 +102,7 @@ pub mod words {
     /// A PC tool is connected.
     pub const TOOL: &str = "A PC tool has the link. This waits until it disconnects.";
     /// It never answered on its cable.
-    pub const SILENT: &str = "The phone didn't answer. It may still be starting.";
+    pub const SILENT: &str = "The phone didn't answer. It may still be starting. If it isn't, switch it off and on.";
     /// Nobody answered over infrared.
     pub const NOT_FOUND: &str = "The phone was not found. Turn on its infrared, then try again.";
     /// It refuses before it begins.
@@ -117,7 +117,8 @@ pub mod words {
     /// It left before the end.
     pub const ENDED: &str = "The phone stopped before the end. Try again: nothing is doubled.";
     /// Its cable came out.
-    pub const CABLE_OUT: &str = "The cable was taken out before the end. Plug it in and try again.";
+    pub const CABLE_OUT: &str = "The cable was taken out before the end. Plug it in, press OK on any message on the \
+                                 phone, then try again. If the phone doesn't answer, switch it off and on.";
     /// The person stopped it.
     pub const STOPPED: &str = "Cancelled. Synchronise again when you like: nothing is doubled.";
 }
