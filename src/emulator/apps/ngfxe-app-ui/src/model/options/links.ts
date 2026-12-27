@@ -188,9 +188,9 @@ export function toolSettings(link: "fbus" | "ir", port: number): ToolSettings[] 
         tool: "Gammu",
         text: [
           // eslint-disable-next-line no-restricted-syntax -- a command to run in a terminal, not words about the page
-          `# first: ngfxe irda gateway --phonet 6101 --tcp ${port}`,
+          `# first: ngfxe irda gateway --phonet 6101 --tcp ${port}`, // not-a-model-name: a port
           "[gammu]",
-          "device = socat - TCP:127.0.0.1:6101",
+          "device = socat - TCP:127.0.0.1:6101", // not-a-model-name: a port
           "connection = proxyphonet",
         ].join("\n"),
       },
@@ -199,7 +199,7 @@ export function toolSettings(link: "fbus" | "ir", port: number): ToolSettings[] 
   return [
     {
       tool: "gnokii",
-      text: ["[global]", `port = 127.0.0.1:${port}`, "model = 6510", "connection = tcp"].join("\n"),
+      text: ["[global]", `port = 127.0.0.1:${port}`, "model = 6510", "connection = tcp"].join("\n"), // not-a-model-name: gnokii's driver
     },
     {
       tool: "Gammu",

@@ -30,7 +30,7 @@ export function designatorOf(t: string): { readonly value: string } | { readonly
   if (v === "*") return { value: v };
   return /^[A-Z0-9]+(-[A-Z0-9]+)*$/.test(v) && v.length <= 32
     ? { value: v }
-    : { error: "A type designator such as RH-20: letters and digits joined by hyphens." };
+    : { error: "A type designator such as RH-20: letters and digits joined by hyphens." }; // not-a-model-name: an example of the form
 }
 
 /** A text field of the details: taken on Enter and when it is left (`./typed.ts`), why its words are not taken said
@@ -155,7 +155,7 @@ function Fits(p: {
           id={id}
           size="sm"
           mono
-          placeholder="RH-20"
+          placeholder="RH-20" // not-a-model-name: an example of the form
           value={typed}
           aria-invalid={error === null ? undefined : true}
           aria-describedby={error === null ? undefined : `${id}-said`}

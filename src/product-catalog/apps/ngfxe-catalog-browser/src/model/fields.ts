@@ -202,7 +202,7 @@ export function productCatalogue(index: Pick<CatalogIndex, "inventory">): Catalo
       type: "text",
       origin: "summary",
       doc: sumDoc("designator"),
-      note: "Nokia's code for the product type (RM-417)",
+      note: "Nokia's code for the product type (RM-417)", // not-a-model-name: an example
       aliases: ["type", "id"],
       width: 124,
       mono: true,
@@ -616,7 +616,7 @@ export function productCatalogue(index: Pick<CatalogIndex, "inventory">): Catalo
       group: "Specification",
       type: "products",
       origin: "browser",
-      doc: "the product types the first statement of `spec.predecessor` names by designator (`the 5700 XpressMusic (RM-230)`), read by this app: what the timeline's lineage draws",
+      doc: "the product types the first statement of `spec.predecessor` names by designator (`the 5700 XpressMusic (RM-230)`), read by this app: what the timeline's lineage draws", // not-a-model-name: an example
       note: "The phones this one followed, as its specification names them",
       aliases: ["predecessors"],
       width: 130,

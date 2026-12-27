@@ -241,7 +241,7 @@ function fitsWithPicture(doc: SkinDoc, fits: readonly string[] | undefined): rea
   }
   if (fits.length > 16) return { refused: "A skin fits 16 phones at most." };
   const bad = fits.find((f) => !/^[A-Z0-9]+(-[A-Z0-9]+)*$/.test(f));
-  return bad === undefined ? fits : { refused: `${bad} is not a type designator, e.g. RH-20.` };
+  return bad === undefined ? fits : { refused: `${bad} is not a type designator, e.g. RH-20.` }; // not-a-model-name: an example of the form
 }
 
 function outlineLists(lists: readonly ListKind[]): OutlineKind[] {

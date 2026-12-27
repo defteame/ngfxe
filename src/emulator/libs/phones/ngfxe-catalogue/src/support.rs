@@ -222,9 +222,9 @@ pub const FORMS: [Form; 7] = [
         holds: None,
         instead: None,
         examples: &[
-            "RH-20_DP_ver_14_0_mcusw_06_34.exe",
-            "NPL-5_v_4_0_LTA_mcusw_3_17.exe",
-            "RH-37dp_v_10.00_mcu06.22.exe",
+            "RH-20_DP_ver_14_0_mcusw_06_34.exe", // not-a-model-name: an example of a file's name
+            "NPL-5_v_4_0_LTA_mcusw_3_17.exe",    // not-a-model-name: an example of a file's name
+            "RH-37dp_v_10.00_mcu06.22.exe",      // not-a-model-name: an example of a file's name
         ],
     },
     Form {

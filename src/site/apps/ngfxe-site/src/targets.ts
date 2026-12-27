@@ -25,7 +25,7 @@ export type Env = (typeof ENVS)[number];
 export const LOCAL_APP = "http://127.0.0.1:8431/app/";
 
 /** *Try it*'s phone under the app's root: the Nokia 6220, opened at once (the app's `try/<id>/` page). */
-const TRY_PATH = "try/6220";
+const TRY_PATH = "try/6220"; // not-a-model-name: the phone the site opens first
 
 /** Where each of the page's links goes. */
 export interface Targets {

@@ -314,7 +314,7 @@ function PictureLook({ tree, kindOf, onClose }: { tree: PackageNode; kindOf?: nu
                 <Input
                   id={`${id}-fits`}
                   mono
-                  placeholder="RH-20"
+                  placeholder="RH-20" // not-a-model-name: an example of the form
                   value={fits}
                   onChange={(e) => {
                     setFits(e.target.value);

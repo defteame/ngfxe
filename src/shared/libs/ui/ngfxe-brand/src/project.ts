@@ -23,7 +23,7 @@ export interface Contributor {
 export const CONTRIBUTORS: readonly Contributor[] = [
   {
     words:
-      "Nokia 8310 support was contributed by djr-747 ([pull request #110](https://github.com/defteame/ngfxe/pull/110)).",
+      "Nokia 8310 support was contributed by djr-747 ([pull request #110](https://github.com/defteame/ngfxe/pull/110)).", // not-a-model-name: a credit
   },
 ];
 

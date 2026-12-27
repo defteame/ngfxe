@@ -19,7 +19,7 @@ import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 import { BAND } from "../../../shared/ui/links.ts";
 
 const EXAMPLES: [written: string, means: string][] = [
-  ["6610", "Free text: names, type designators, aliases, chips, part names and numbers"],
+  ["6610", "Free text: names, type designators, aliases, chips, part names and numbers"], // not-a-model-name: an example
   ['family:upp soc:"UPP8M v3*"', "A field has a value; * is any run of characters; quote a value with a space"],
   ["family:upp,wd2", "One of several values"],
   ["has:camera -category:terminal", "Carries hardware of a kind; a leading - negates"],

@@ -26,12 +26,12 @@ export const SHIPPED_VIEWS: readonly SavedView[] = [
     query: "view=table",
   },
   {
-    name: "The 6610i's relatives with firmware",
+    name: "The 6610i's relatives with firmware", // not-a-model-name: a view of one phone's relatives
     about:
-      "the 6610i's main chip, power chip and a radio chip of its line, with builds read — the nearest by shared hardware first",
+      "the 6610i's main chip, power chip and a radio chip of its line, with builds read — the nearest by shared hardware first", // not-a-model-name: the same view's phone
     list: "products",
     query:
-      "q=soc:upp8m-v2 hw.pmic:uemk rf:hlga618a,helgo73a has:firmware&ref=RM-37&sort=-similarity&cols=designator,model,similarity,shared,main_asic,pmic,hw.rf,hw.display,year,builds",
+      "q=soc:upp8m-v2 hw.pmic:uemk rf:hlga618a,helgo73a has:firmware&ref=RM-37&sort=-similarity&cols=designator,model,similarity,shared,main_asic,pmic,hw.rf,hw.display,year,builds", // not-a-model-name: the same view's phone
   },
   {
     name: "Phones with no photo",

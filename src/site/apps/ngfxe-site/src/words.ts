@@ -21,7 +21,7 @@ export const WORDS = {
    *  project by djr-747", the project and its author each a link. */
   also: { lead: "For DCT-3 emulation, try the", name: "project", by: "by", author: DCT3_AUTHOR },
   /** The main button: a Nokia 6220 opened at once. */
-  tryIt: "Try Nokia 6220 now",
+  tryIt: "Try Nokia 6220 now", // not-a-model-name: the phone the site opens first
   /** The web app, at Home. */
   launch: "Web app",
   /** The desktop app's portable zip, the line under it (natively compiled, not WebAssembly), the release's files. */

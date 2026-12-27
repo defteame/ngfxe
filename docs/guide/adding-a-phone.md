@@ -326,7 +326,7 @@ These checks are all in [the gate](../../CONTRIBUTING.md#the-gate) (`cargo xtask
 | Check | Catches |
 |---|---|
 | `gen products --check`, `gen crates --check`, `gen ts --check` | a generated file not regenerated |
-| `check-facts`, `check-no-model-names` | a bare hardware value; a product name or HWID outside the catalogue |
+| `check-facts`, `check-no-model-names` | a bare hardware value; a product name or HWID outside the products crates, in Rust or TypeScript |
 | `ngfxe-catalogue`'s tests (`tests/product_catalog.rs`, `tests/machine_digest.rs` …) | ids, citations, the product against its catalog folder, every board pinned |
 | `ngfxe-assembly`'s `tests/boards_assemble.rs`, `tests/capabilities.rs` | every board builds its machine from what its family declares |
 | the trials (`tests/tests/build_table.rs`, the scenario tiers) | the build table and the screens against their goldens |

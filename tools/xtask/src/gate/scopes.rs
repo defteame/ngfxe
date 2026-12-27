@@ -221,6 +221,18 @@ pub(crate) fn declared(pol: &Policy) -> Vec<Scope> {
             .map(|g| scope("[model_names].exempt (check-no-model-names)", Glob, g)),
     );
     v.extend(
+        pol.model_names
+            .unit_tests
+            .iter()
+            .map(|g| scope("[model_names].unit_tests (check-no-model-names)", Glob, g)),
+    );
+    v.extend(
+        pol.model_names
+            .files
+            .iter()
+            .map(|x| scope("[model_names].files (check-no-model-names)", File, &x.path)),
+    );
+    v.extend(
         pol.compositions
             .scope
             .iter()

@@ -24,7 +24,7 @@ pub(crate) struct Policy {
     #[serde(rename = "unsafe")]
     pub(crate) unsafe_code: Allow,
     pub(crate) spdx: Spdx,
-    pub(crate) model_names: ModelNames,
+    pub(crate) model_names: Box<ModelNames>,
     pub(crate) compositions: Compositions,
     /// The deliberate copies and the tests that hold them (`crate::checks::copies`).
     pub(crate) copies: Box<Copies>,
@@ -789,11 +789,27 @@ pub(crate) struct Spdx {
     pub(crate) exempt: Vec<String>,
 }
 
+/// `[model_names]`: which sources name no product, and which may.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ModelNames {
+    /// The sources scanned (globs over the tree's paths; the Rust and TypeScript among them).
     pub(crate) scope: Vec<String>,
+    /// The crates and files left out (globs).
     pub(crate) exempt: Vec<String>,
+    /// The sources whose `#[cfg(test)]` items may name a product (globs).
+    pub(crate) unit_tests: Vec<String>,
+    /// The files in scope whose work is naming products.
+    pub(crate) files: Vec<ModelNamesFile>,
+}
+
+/// A row of [`ModelNames::files`].
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ModelNamesFile {
+    pub(crate) path: String,
+    /// Why it names a product.
+    pub(crate) why: String,
 }
 
 /// The policy of the repository at `root`, read and parsed once a process.

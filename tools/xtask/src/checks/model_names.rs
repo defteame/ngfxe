@@ -16,17 +16,25 @@
 //! [`vocabulary`]'s `entries()` — its half generated from the product catalog's three generations, the hardware
 //! matrix's beyond it.
 //!
-//! **Does not see**: anything but Rust. `[model_names] scope` is read for its `.rs` files alone (the crates' `src/` and
-//! xtask's), so a product named in TypeScript, a build script, a bench or an example passes.
+//! **TypeScript** (`.ts`, `.tsx`) is read by the same rules. There a number is a literal in code alone: in an element's
+//! text (`<b>Nokia 6220</b>`) it is a word, told by the words beside it.
+//!
+//! **What may name a product** is in the policy: `[model_names] exempt`, the crates and files the rule leaves out (the
+//! web's tests among them); `unit_tests`, the crates whose `#[cfg(test)]` items may; and `files`, a file whose work it
+//! is, each with why. A row of `files` whose file is gone, names no product any more or says no why fails too.
+//!
+//! **Does not see**: JSON and other data; what is outside `scope` (the crates' and packages' `src/`, and xtask's), so a
+//! build script, a bench or an example passes; in an element's text, a number between two signs (`(6220)`).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::path::Path;
 
 use anyhow::{Context, Result};
 use vocabulary::{Entry, Kind};
 
 use crate::util::lex::{self, Class};
-use crate::util::policy;
+use crate::util::policy::{self, ModelNames, ModelNamesFile};
 use crate::util::{self, report::Report, tree::Source, tree::any_glob};
 
 use crate::util::report::Check;
@@ -120,9 +128,59 @@ fn is_alnum(c: u8) -> bool {
 /// letters are no model number.
 const DIGEST_HEX: usize = 32;
 
-/// Scans one Rust source; comments are exempt.
-pub(crate) fn scan(src: &str, v: &Vocab) -> Vec<Hit> {
-    let cls = lex::classify(src);
+/// TypeScript's words a number may follow in code. After any other word it is an element's text.
+const BEFORE_A_NUMBER: [&str; 17] = [
+    "as",
+    "await",
+    "case",
+    "default",
+    "delete",
+    "do",
+    "else",
+    "extends",
+    "in",
+    "instanceof",
+    "is",
+    "of",
+    "return",
+    "throw",
+    "typeof",
+    "void",
+    "yield",
+];
+
+/// TypeScript's words that may follow a number in code. Before any other word it is an element's text.
+const AFTER_A_NUMBER: [&str; 6] = ["as", "extends", "in", "instanceof", "of", "satisfies"];
+
+/// Whether the number at `at` of a TypeScript source (its comments blanked) stands in an element's text, not in code: a
+/// word beside it that is none of the language's, letters at its end that no number has (`6610i`), or the element's own
+/// `>` and `<` around it.
+fn in_text(buf: &[u8], at: Range<usize>) -> bool {
+    // a character past ASCII is no code: a word's, or a text's own sign
+    let word = |c: &&u8| is_alnum(**c) || matches!(**c, b'_' | b'$') || !c.is_ascii();
+    let known = |w: &[u8], words: &[&str]| words.iter().any(|k| k.as_bytes() == w);
+    let (before, number, after) = (&buf[..at.start], &buf[at.clone()], &buf[at.end..]);
+    let trimmed = before.trim_ascii_end();
+    let last = &trimmed[trimmed.len() - trimmed.iter().rev().take_while(word).count()..];
+    let trimmed = after.trim_ascii_start();
+    let next = &trimmed[..trimmed.iter().take_while(word).count()];
+    let digits = number.iter().take_while(|c| c.is_ascii_digit() || **c == b'_').count();
+    let suffix = match &number[digits..] {
+        [] | b"n" | [b'.', ..] => false,
+        [b'x' | b'X' | b'b' | b'B' | b'o' | b'O', ..] => number[0] != b'0',
+        [b'e' | b'E', c, ..] => !c.is_ascii_digit(),
+        _ => true,
+    };
+    suffix
+        || (!last.is_empty() && !known(last, &BEFORE_A_NUMBER))
+        || (!next.is_empty() && !known(next, &AFTER_A_NUMBER))
+        || (before.last() == Some(&b'>') && after.first() == Some(&b'<'))
+}
+
+/// Scans the source at `path`, Rust or TypeScript; comments are exempt.
+pub(crate) fn scan(path: &str, src: &str, v: &Vocab) -> Vec<Hit> {
+    let rust = path.ends_with(".rs");
+    let cls = lex::classify_at(path, src);
     // blank comments, keep strings and code
     let mut buf = lex::blank_marked(src, &cls, |k| k != Class::Comment);
     let mut hits = Vec::new();
@@ -161,8 +219,20 @@ pub(crate) fn scan(src: &str, v: &Vocab) -> Vec<Hit> {
         if hex {
             j += 2;
         }
-        while j < buf.len() && (buf[j].is_ascii_alphanumeric() || buf[j] == b'_') {
-            j += 1;
+        let end_of = |mut j: usize| {
+            while j < buf.len() && (buf[j].is_ascii_alphanumeric() || buf[j] == b'_') {
+                j += 1;
+            }
+            j
+        };
+        j = end_of(j);
+        // its fraction with it: `0.2126` holds no 2126
+        if !hex && buf.get(j) == Some(&b'.') && buf.get(j + 1).is_some_and(u8::is_ascii_digit) {
+            j = end_of(j + 1);
+        }
+        if !rust && in_text(&buf, i..j) {
+            i = j;
+            continue;
         }
         let lit = String::from_utf8_lossy(&buf[i..j]).into_owned();
         let digits: String = if hex {
@@ -373,22 +443,73 @@ pub(crate) fn scan(src: &str, v: &Vocab) -> Vec<Hit> {
     hits
 }
 
-pub(crate) fn check(root: &Path) -> Result<Report> {
-    let mut r = Report::new("check-no-model-names");
-    let pol = policy::load(root)?;
-    let vocab = vocab(vocabulary::entries())?;
-    let mut n = 0;
-    let keep =
-        |p: &str| p.ends_with(".rs") && any_glob(&pol.model_names.scope, p) && !any_glob(&pol.model_names.exempt, p);
-    for f in util::tree::files_where(root, Source::Worktree, keep)? {
-        n += 1;
-        for h in scan(&String::from_utf8_lossy(&f.data), &vocab) {
+/// Whether the check reads the file at `path`: Rust or TypeScript, in the scope and not left out.
+fn reads(c: &ModelNames, path: &str) -> bool {
+    [".rs", ".ts", ".tsx"].iter().any(|e| path.ends_with(e)) && any_glob(&c.scope, path) && !any_glob(&c.exempt, path)
+}
+
+/// A Rust source with its `#[cfg(test)]` items blanked, its lines and offsets kept.
+fn without_unit_tests(src: &str) -> String {
+    let mut out = src.as_bytes().to_vec();
+    for item in lex::test_items(&lex::code_only(src)) {
+        for c in &mut out[item] {
+            if *c != b'\n' {
+                *c = b' ';
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The findings in `texts` (path, source: what [`reads`] keeps) against the policy's rows, and the rows' own; how many
+/// sources there were.
+fn judge(c: &ModelNames, v: &Vocab, texts: impl IntoIterator<Item = (String, String)>, r: &mut Report) -> usize {
+    let mut read = BTreeSet::new();
+    let mut by_file = BTreeMap::new();
+    for (path, src) in texts {
+        let hits = if any_glob(&c.unit_tests, &path) {
+            scan(&path, &without_unit_tests(&src), v)
+        } else {
+            scan(&path, &src, v)
+        };
+        if !hits.is_empty() {
+            by_file.insert(path.clone(), hits);
+        }
+        read.insert(path);
+    }
+    for row in &c.files {
+        let at = format!("[model_names] files `{}`", row.path);
+        if row.why.trim().is_empty() {
+            r.fail(format!("{at}: say why it names a product"));
+        }
+        if !read.contains(&row.path) {
             r.fail(format!(
-                "{}:{}:{}: product name `{}` in model-agnostic code (matched `{}`)",
-                f.path, h.line, h.col, h.token, h.text
+                "{at}: not among the sources scanned (moved or gone: drop or move the row)"
+            ));
+        } else if by_file.remove(&row.path).is_none() {
+            r.fail(format!("{at}: names no product any more -- drop the row"));
+        }
+    }
+    for (path, hits) in by_file {
+        for h in hits {
+            r.fail(format!(
+                "{path}:{}:{}: product name `{}` in model-agnostic code (matched `{}`)",
+                h.line, h.col, h.token, h.text
             ));
         }
     }
+    read.len()
+}
+
+pub(crate) fn check(root: &Path) -> Result<Report> {
+    let mut r = Report::new("check-no-model-names");
+    let pol = policy::load(root)?;
+    let c = &pol.model_names;
+    let vocab = vocab(vocabulary::entries())?;
+    let texts = util::tree::files_where(root, Source::Worktree, |p| reads(c, p))?
+        .into_iter()
+        .map(|f| (f.path, String::from_utf8_lossy(&f.data).into_owned()));
+    let n = judge(c, &vocab, texts, &mut r);
     for gap in catalogue_gaps(&vocab, &ngfxe_catalogue::CATALOGUE) {
         r.fail(format!(
             "the vocabulary cannot match {gap}, which the catalogue names: its product catalog folder states it, and `cargo \
@@ -591,19 +712,114 @@ pub(crate) fn self_test() -> Report {
         "let remote = 1;",
         "let s = \"a remote host\";",
     ];
-    for s in bad {
-        if scan(s, &v).is_empty() {
-            r.fail(format!("not caught: {s:?}"));
+    let bad_ts = [
+        "const TRY = \"try/6220\";",
+        "const lights = ['RH-20'];",
+        "const s = `Nokia ${n} RH-20`;",
+        "const t = { rh20: 1 };",
+        "if (model === 6220) return;",
+        "const board = { hwid: 0x0913 };",
+        // an element's text: a number is a word there
+        "<p>Nokia 6220</p>",
+        "<b>6220</b>",
+        "<p>the 6220 and more</p>",
+        "<p>\n  6220 phones\n</p>",
+        "<p>like the 3300i, a</p>",
+    ];
+    let good_ts = [
+        "// the 6220",
+        "const s = \"a\"; /* RH-20 */",
+        "const MAX = 3300;",
+        "const max = 3300 as number;",
+        "const f = () => { return 3300; };",
+        "const s = `${two(Math.floor(t / 3300))}`;",
+        "const n = 3300n + 3300e1 + 0.6220 + 1.3300;",
+        "type T = 3300 | 6220;",
+        "const s = \"6220\"; // not-a-model-name: a count",
+        "const x = 0x6220;",
+    ];
+    let cases = [("a.rs", &bad[..], &good[..]), ("a.tsx", &bad_ts[..], &good_ts[..])];
+    for (path, bad, good) in cases {
+        for s in bad {
+            if scan(path, s, &v).is_empty() {
+                r.fail(format!("{path}: not caught: {s:?}"));
+            }
+        }
+        for s in good {
+            let hits = scan(path, s, &v);
+            if !hits.is_empty() {
+                r.fail(format!(
+                    "{path}: false positive on {s:?}: {}",
+                    hits.iter().map(|h| h.text.clone()).collect::<Vec<_>>().join(", ")
+                ));
+            }
         }
     }
-    for s in good {
-        let hits = scan(s, &v);
-        if !hits.is_empty() {
-            r.fail(format!(
-                "false positive on {s:?}: {}",
-                hits.iter().map(|h| h.text.clone()).collect::<Vec<_>>().join(", ")
-            ));
-        }
-    }
+    rows_hold(&v, &mut r);
     r
+}
+
+/// The policy's rows: what each leaves out, and the ways a row of `files` fails.
+fn rows_hold(v: &Vocab, r: &mut Report) {
+    let row = |path: &str, why: &str| ModelNamesFile {
+        path: path.to_owned(),
+        why: why.to_owned(),
+    };
+    let globs = |g: &[&str]| g.iter().map(|&g| g.to_owned()).collect();
+    let policy = |files| ModelNames {
+        scope: globs(&["src/**"]),
+        exempt: globs(&["src/**/*.test.ts"]),
+        unit_tests: globs(&["src/table/**"]),
+        files,
+    };
+    let of = |files| {
+        let c = policy(files);
+        let mut found = Report::new("rows");
+        let named = "const A: &str = \"RH-20\";\n";
+        let tests = "#[cfg(test)]\nmod tests {\n    // é\n    const A: &str = \"RH-20\";\n}\n";
+        let texts = [
+            ("src/a.rs", named.to_owned()),
+            ("src/b.ts", "const b = \"RH-20\";".to_owned()),
+            ("src/b.test.ts", "const b = \"RH-20\";".to_owned()),
+            ("src/c.json", "\"RH-20\"".to_owned()),
+            ("src/d.rs", tests.to_owned()),
+            ("src/plain.rs", "const N: u8 = 1;".to_owned()),
+            ("src/table/a.rs", tests.to_owned()),
+            ("src/table/b.rs", format!("{tests}{named}")),
+        ];
+        let texts = texts
+            .into_iter()
+            .filter(|(p, _)| reads(&c, p))
+            .map(|(p, s)| (p.to_owned(), s));
+        judge(&c, v, texts, &mut found);
+        found.failures
+    };
+    let hold = |got: Vec<String>, want: &[&str], what: &str, r: &mut Report| {
+        if got.len() != want.len() || got.iter().zip(want).any(|(g, w)| !g.contains(w)) {
+            r.fail(format!("{what}: {got:?}, not {want:?}"));
+        }
+    };
+    hold(
+        of(Vec::new()),
+        &["src/a.rs:1:", "src/b.ts:1:", "src/d.rs:4:", "src/table/b.rs:6:"],
+        "a source, a web source, a crate's unit test and a table beside a unit test that may",
+        r,
+    );
+    hold(
+        of(vec![
+            row("src/a.rs", "its work"),
+            row("src/b.ts", " "),
+            row("src/d.rs", "its work"),
+            row("src/table/b.rs", "its work"),
+            row("src/plain.rs", "its work"),
+            row("src/gone.rs", "its work"),
+        ]),
+        &[
+            "`src/b.ts`: say why",
+            "`src/plain.rs`: names no",
+            "`src/gone.rs`: not among",
+        ],
+        "rows of `files`",
+        r,
+    );
 }
