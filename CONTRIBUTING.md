@@ -221,7 +221,8 @@ Dependencies pass `cargo deny` and `cargo xtask npm licences` ([LICENSING.md](LI
 
 A helper more than one crate needs has one home ([the shared helpers](docs/architecture/repo-layout.md#shared-helpers)).
 An item of another crate is taken by its one path ([public paths](docs/architecture/repo-layout.md#public-paths)).
-`cargo xtask check-homes` counts the hand-written forms of a home's helpers elsewhere, and the counts only fall.
+`cargo xtask check-homes` counts the hand-written forms of a home's helpers elsewhere, and the counts only fall. It
+also refuses an item of a products crate's `src/shared/` that fewer than two phones take.
 
 - Errors: `Display` derived with `thiserror` or written by hand, without `#[from]`, `#[source]` or `transparent`. A
   refusal's words stay byte for byte, and pages branch on a typed kind, never on the words.

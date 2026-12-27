@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! What the family's products share: literals, and the variants of one product built from their private pieces (the
-//! 3220's and the 5140's key sets from the 22's matrix, their covers' contacts from the same four GenIO lines).
+//! What two or more of the family's products take. What one phone alone takes is in its folder
+//! (`products/<slug>/`), built from the pieces here where it is a variant of theirs (the 5140's key set from the 22's
+//! matrix, the 3220's connectors from the UEMEK boards' three).
 //!
 //! Each literal names the boards that take it and the measurement that justifies the sharing: a board reuses another
 //! board's keymap or self-test wiring only with a comment naming the firmware table that proves it. An unmeasured board

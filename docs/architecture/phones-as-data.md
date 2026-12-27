@@ -151,9 +151,10 @@ A product file states:
 No machine reads the content caps or the default skin. The apps do, and so does the session's network, for the form of
 the operator's settings a build takes (`ngfxe-emu-session`'s `handset`).
 
-What a family's products share is in the products crate's `src/shared/`. Each literal there names the boards that take
-it and the measurement that justifies the sharing. An unmeasured board says so, with its tag and basis, and so does a
-stand-in nothing measures. A rule there names its source.
+What two or more of a family's products share is in the products crate's `src/shared/`; what one phone alone takes is in
+its folder (`cargo xtask check-homes` holds both). Each shared literal names the boards that take it and the measurement
+that justifies the sharing. An unmeasured board says so, with its tag and basis, and so does a stand-in nothing
+measures. A rule there names its source.
 
 | Product | Boards | Builds (status) | Lay procedure | Default skin |
 |---|---|---|---|---|

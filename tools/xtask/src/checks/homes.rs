@@ -14,8 +14,13 @@
 //! adds to the web module. The rows that say nothing are the baseline's `dependencies`: one that says why leaves the
 //! list, and no name joins it that [`QUIET_DEPENDENCIES`] does not hold.
 //!
+//! **What a family's phones share is taken by two of them** ([`shared`]): an item of a products crate's `src/shared/`
+//! that fewer phones take is a finding.
+//!
 //! **Does not see**: a pattern written another way (a helper renamed, a loop's body on the next line); whether a
 //! dependency's comment says why.
+
+mod shared;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -294,6 +299,7 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
     judge(&pol.homes, &hits, &base, &CEILINGS, &mut r);
     let manifest = std::fs::read_to_string(root.join("Cargo.toml")).context("cannot read Cargo.toml")?;
     judge_dependencies(&unexplained(&manifest), &base, QUIET_DEPENDENCIES, &mut r);
+    shared::check(root, &mut r)?;
     let total: usize = hits.values().flat_map(|f| f.values()).map(Vec::len).sum();
     r.note(format!(
         "{} patterns; {total} hits outside their homes",
@@ -334,7 +340,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     Ok(check(root)?.print())
 }
 
-/// The scopes `check-homes` holds to the tree: each pattern's files and homes, and the baseline.
+/// The scopes `check-homes` holds to the tree: each pattern's files and homes, the baseline and the shared modules.
 pub(crate) fn scopes(h: &Homes) -> Vec<(String, bool)> {
     let mut v: Vec<(String, bool)> = h
         .patterns
@@ -342,6 +348,7 @@ pub(crate) fn scopes(h: &Homes) -> Vec<(String, bool)> {
         .flat_map(|p| p.files.iter().chain(&p.homes).map(|g| (g.clone(), true)))
         .collect();
     v.push((BASELINE.to_owned(), false));
+    v.push((shared::SCOPE.to_owned(), true));
     v
 }
 
@@ -349,7 +356,7 @@ pub(crate) fn scopes(h: &Homes) -> Vec<(String, bool)> {
 /// its home or outside its files; against a baseline, an unlisted file, a grown count, a shrunk count, a spent row, a
 /// row of no pattern, a row counted twice, a pattern with no ceiling and a total above its ceiling each fail; a
 /// dependency row with no comment found, one with its own or under a heading not; an unlisted one, a listed one that
-/// says why now and a name the quiet list does not hold each fail.
+/// says why now and a name the quiet list does not hold each fail; and the shared items' ([`shared::self_test`]).
 pub(crate) fn self_test() -> Report {
     let mut r = Report::new("check-homes --self-test");
     let h: Homes = match toml::from_str(
@@ -499,5 +506,6 @@ counts = [
             bad.failures
         ));
     }
+    shared::self_test(&mut r);
     r
 }
