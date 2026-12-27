@@ -6,7 +6,8 @@
 //! A contact is a row that says its fields, and one text with what they hold, field after field. Its names and its e-mail
 //! addresses are in tables of their own, and its picture is among bytes of its own, at a place its field says. What a field
 //! is, its label with it, is said once, by the row 0 that every contact is made from: the labels are in the phone's
-//! language.
+//! language. A number that came in a business card or by a synchronisation is a field of kinds of its own, which it says
+//! itself as the row 0 does; its label is still that of the row 0's field it goes by \[C:run\].
 
 use alloc::collections::BTreeMap;
 use alloc::format;
@@ -60,8 +61,8 @@ struct Field {
     kept: u32,
 }
 
-/// A field's first word says how it is kept, whether the row 0 says what it is, and there its number, and whether its label
-/// is after it.
+/// A field's first word says how it is kept, the number of the row 0's field it goes by, whether that one says what it is,
+/// or how many kinds after the first are here, and whether its label is after it.
 const KEPT: u32 = 0x3000;
 /// A text, among the row's texts, and bytes, at a place among the row's bytes. A date is neither.
 const TEXT: u32 = 0;
@@ -74,6 +75,16 @@ fn label(v: &mut Values<'_>) -> Option<String> {
     if v.u32()? == 0 { Some(String::new()) } else { v.text() }
 }
 
+/// What the field with the first word `flags` says of itself: its number among those of its row, and what it is.
+fn kinds(v: &mut Values<'_>, flags: u32) -> Option<(u32, Vec<u32>)> {
+    let number = v.u32()?.wrapping_shr(22);
+    // what it is, and up to fifteen more
+    let is = (0..=flags.wrapping_shr(18) & 0xF)
+        .map(|_| v.u32())
+        .collect::<Option<_>>()?;
+    Some((number, is))
+}
+
 /// The fields a contact may have, by their numbers, from the row 0's.
 fn fields(row: &Row) -> Option<BTreeMap<u32, Field>> {
     let mut v = Values::new(row.bytes("CM_Header")?);
@@ -82,11 +93,7 @@ fn fields(row: &Row) -> Option<BTreeMap<u32, Field>> {
     for _ in 0..v.count()? {
         let flags = v.u32()?;
         v.take(8)?;
-        let number = v.u32()?.wrapping_shr(22);
-        // what it is, and up to fifteen more
-        let is = (0..=flags.wrapping_shr(18) & 0xF)
-            .map(|_| v.u32())
-            .collect::<Option<Vec<u32>>>()?;
+        let (number, is) = kinds(&mut v, flags)?;
         let label = label(&mut v)?;
         let kept = flags & KEPT;
         out.insert(number, Field { label, is, kept });
@@ -94,8 +101,13 @@ fn fields(row: &Row) -> Option<BTreeMap<u32, Field>> {
     (v.left() == 0).then_some(out)
 }
 
-/// A field a contact has: what it is, the label the person gave it if they did, and its text.
-type Held<'f> = (&'f Field, Option<String>, String);
+/// A field a contact has: what it is, its label, the person's own if they gave it one, and its text.
+#[derive(Debug)]
+struct Held {
+    is: Vec<u32>,
+    label: String,
+    text: String,
+}
 
 /// The bytes at the place `at` of the row's.
 fn bytes_at(row: &Row, at: u32) -> Option<&[u8]> {
@@ -108,7 +120,7 @@ fn bytes_at(row: &Row, at: u32) -> Option<&[u8]> {
 }
 
 /// The fields of the contact `row` that hold a text, and its picture.
-fn held<'f>(row: &Row, fields: &'f BTreeMap<u32, Field>) -> Option<(Vec<Held<'f>>, Vec<u8>)> {
+fn held(row: &Row, fields: &BTreeMap<u32, Field>) -> Option<(Vec<Held>, Vec<u8>)> {
     let texts = match row.value("CM_SearchableText") {
         None => "",
         Some(Value::Text(t)) => t,
@@ -120,21 +132,24 @@ fn held<'f>(row: &Row, fields: &'f BTreeMap<u32, Field>) -> Option<(Vec<Held<'f>
     let (mut out, mut picture) = (Vec::new(), Vec::new());
     for _ in 0..v.count()? {
         let flags = v.u32()?;
-        // a field of a kind of its own says so in the rest, and bytes where they are
+        // where its bytes are, or its date
         let rest = v.take(8)?;
-        let own = if flags & LABEL == 0 {
-            None
+        let by = fields.get(&flags.wrapping_shr(22));
+        let is = if flags & FROM_ROW_0 == 0 {
+            kinds(&mut v, flags)?.1
         } else {
-            Some(plain(&label(&mut v)?))
+            by.filter(|f| f.kept == flags & KEPT)?.is.clone()
         };
-        let field = fields.get(&flags.wrapping_shr(22))?;
-        let text = field.kept == TEXT;
-        if flags & FROM_ROW_0 == 0 || field.kept != flags & KEPT || text && rest != [0; 8] {
-            return None;
-        }
-        if text {
-            out.push((field, own, plain(texts.next()?)));
-        } else if field.kept == BYTES && field.is.contains(&is::PICTURE) {
+        let label = if flags & LABEL == 0 {
+            by.map(|f| f.label.clone()).unwrap_or_default()
+        } else {
+            plain(&label(&mut v)?)
+        };
+        let kept = flags & KEPT;
+        if kept == TEXT {
+            let text = plain(texts.next().filter(|_| *rest == [0; 8])?);
+            out.push(Held { is, label, text });
+        } else if kept == BYTES && is.contains(&is::PICTURE) {
             let at = u32::from_le_bytes(*rest.last_chunk()?);
             // the phone fills its picture up with zeros; one that does not read costs the contact nothing else
             let bytes = bytes_at(row, at).unwrap_or_default();
@@ -187,8 +202,8 @@ fn contact(row: &Row, tables: &Tables) -> Option<Contact> {
     };
     // at home, at work, and of no said place: each one's parts in an envelope's order
     let mut addresses: [Vec<(usize, String)>; 3] = Default::default();
-    for (field, own, text) in held {
-        let is = |kind: u32| field.is.contains(&kind);
+    for Held { is: kinds, label, text } in held {
+        let is = |kind: u32| kinds.contains(&kind);
         let text = if is(is::NAME) {
             continue;
         } else if is(is::EMAIL) {
@@ -201,7 +216,6 @@ fn contact(row: &Row, tables: &Tables) -> Option<Contact> {
         if text.is_empty() {
             continue;
         }
-        let label = own.as_ref().unwrap_or(&field.label);
         let part = is::ADDRESS.iter().position(|k| is(*k));
         if let Some(part) = part {
             let place = if is(is::HOME) {
@@ -214,7 +228,7 @@ fn contact(row: &Row, tables: &Tables) -> Option<Contact> {
             addresses.get_mut(place)?.push((part, text));
         } else if is(is::NUMBER) {
             out.numbers.push(Number {
-                kind: number_kind(&field.is),
+                kind: number_kind(&kinds),
                 number: text,
             });
         } else if is(is::EMAIL) {

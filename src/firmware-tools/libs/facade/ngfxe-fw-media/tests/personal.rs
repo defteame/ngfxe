@@ -123,6 +123,38 @@ fn a_contact_with_own_labels_and_a_birthday_is_whole() {
     );
 }
 
+/// The numbers of a card that came, or of a synchronisation, say what they are themselves, and are read as those a person
+/// typed.
+#[test]
+fn a_contact_from_a_card_is_whole() {
+    let kept = contacts(&series60::contacts(&[
+        &[
+            ("First name", "Anna"),
+            ("Last name", "Berg"),
+            ("*Tel. (home)", "5550125"),
+            ("Mobile", "+3585550123"),
+            ("*Fax (home)=Attic", "5550126"),
+            ("E-mail", "anna@example.com"),
+        ],
+        &[("*Job title", "Baker"), ("*City (home)", "Salo")],
+    ]))
+    .unwrap();
+    assert_eq!((kept.records.len(), kept.lost), (2, 0));
+    let anna = &kept.records[0];
+    assert_eq!(anna.name, "Anna Berg");
+    assert_eq!(
+        anna.numbers,
+        [
+            number(NumberKind::Home, "5550125"),
+            number(NumberKind::Mobile, "+3585550123"),
+            number(NumberKind::Fax, "5550126"),
+        ]
+    );
+    assert_eq!(anna.emails, ["anna@example.com"]);
+    assert_eq!(kept.records[1].notes, ["Job title: Baker"]);
+    assert_eq!(kept.records[1].addresses, ["Salo"]);
+}
+
 /// A contact's picture is as the phone keeps it, without the zeros it fills it up with; one that is not where the contact
 /// says it is costs it nothing else.
 #[test]

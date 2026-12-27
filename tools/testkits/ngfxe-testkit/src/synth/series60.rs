@@ -330,6 +330,8 @@ const FIELDS: [(u32, &str, &[u32]); 16] = [
     (0x30, PICTURE, &[0x1000_5DD1, 0x1000_4027]),
     (0x31, "Ringing tone", &[0x1000_6517, 0x1000_4032]),
 ];
+/// The kind of a field that says it is a voice's number, which one from a card leaves out.
+const VOICE: u32 = 0x1000_39DD;
 /// Those whose text is in a table of its own.
 const NAMES: [&str; 3] = ["Last name", "First name", "Company"];
 
@@ -342,7 +344,8 @@ const PICTURE: &str = "Picture";
 const PICTURE_AT: u32 = 4;
 
 /// A contact's fields: the label the phone gives each ([`contacts`] has those of `FIELDS`) and its text. A field with a label
-/// the person gave has it after an equals sign (`Telephone=Boat`). The `Picture`'s text is its bytes, a character each.
+/// the person gave has it after an equals sign (`Telephone=Boat`), and one that came in a business card, which says its kinds
+/// itself, an asterisk before its own (`*Tel. (home)`). The `Picture`'s text is its bytes, a character each.
 pub type Fields<'a> = &'a [(&'a str, &'a str)];
 
 /// The database of the contacts `people`, the first one's number 1.
@@ -382,9 +385,10 @@ pub fn contacts(people: &[Fields<'_>]) -> Vec<u8> {
         let id = n + 1;
         let (mut held, mut bytes, mut texts) = (words(&[4]), none.clone(), String::new());
         held.extend(count(fields.len()));
-        for (label, value) in *fields {
-            let (label, own) = label.split_once('=').map_or((*label, None), |(l, own)| (l, Some(own)));
-            let (at, ..) = FIELDS.iter().find(|(_, l, _)| *l == label).expect("a label of FIELDS");
+        for ((label, value), nth) in fields.iter().zip(0u32..) {
+            let (label, card) = label.strip_prefix('*').map_or((*label, false), |l| (l, true));
+            let (label, own) = label.split_once('=').map_or((label, None), |(l, own)| (l, Some(own)));
+            let (at, _, is) = FIELDS.iter().find(|(_, l, _)| *l == label).expect("a label of FIELDS");
             if label == BIRTHDAY {
                 held.extend(words(&[at << 22 | 0x3214, DATE[0], DATE[1]]));
                 continue;
@@ -397,7 +401,15 @@ pub fn contacts(people: &[Fields<'_>]) -> Vec<u8> {
                 bytes.extend(picture);
                 continue;
             }
-            held.extend(words(&[at << 22 | 0x214 | u32::from(own.is_some()) << 8, 0, 0]));
+            let labelled = u32::from(own.is_some()) << 8;
+            if card {
+                let is: Vec<u32> = is.iter().copied().filter(|k| *k != VOICE).collect();
+                held.extend(words(&[at << 22 | 4 | labelled | (is.len() as u32 - 1) << 18, 0, 0]));
+                held.extend(words(&[nth << 22 | 2]));
+                held.extend(words(&is));
+            } else {
+                held.extend(words(&[at << 22 | 0x214 | labelled, 0, 0]));
+            }
             if let Some(own) = own {
                 held.extend(words(&[own.chars().count() as u32]));
                 held.extend(text(own));

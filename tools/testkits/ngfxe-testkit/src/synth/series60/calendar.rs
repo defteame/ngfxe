@@ -50,6 +50,11 @@ pub struct Planned<'a> {
     pub again: Option<Again<'a>>,
     /// How many minutes before it the phone calls.
     pub alarm: Option<i32>,
+    /// The kinds it is filed under, as one from a PC can be, by the phone's numbers (4 a meeting, 6 personal), those of its
+    /// own (12) with a name.
+    pub kinds: &'a [(u8, &'a str)],
+    /// Who is asked to come, as one from a PC can say.
+    pub guests: &'a [&'a str],
 }
 
 impl<'a> Planned<'a> {
@@ -62,6 +67,8 @@ impl<'a> Planned<'a> {
             place: "",
             again: None,
             alarm: None,
+            kinds: &[],
+            guests: &[],
         }
     }
 }
@@ -71,6 +78,14 @@ fn said(text: &str) -> (Vec<u8>, bool) {
     let units = text.encode_utf16().count();
     let said = format!("{text}\u{2029}");
     ([count(units + 1), compressed(&said)].concat(), units <= 128)
+}
+
+/// The number of a text's UTF-16 units, and these.
+fn counted(text: &str) -> Vec<u8> {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let mut out = (units.len() as u32).to_le_bytes().to_vec();
+    out.extend(units.iter().flat_map(|c| c.to_le_bytes()));
+    out
 }
 
 /// The stream of a `text` that is not in its entry.
@@ -190,13 +205,23 @@ pub fn calendar(streams: &[&[Planned<'_>]]) -> Vec<u8> {
             }
         }
         for p in *entries {
-            let place: Vec<u16> = p.place.encode_utf16().collect();
-            b.extend(numbers(&[0x1100_00F2, 0, place.len() as u32]));
-            b.extend(place.iter().flat_map(|c| c.to_le_bytes()));
-            b.extend([0; 4]);
+            b.extend(numbers(&[0x1100_00F2, 0]));
+            b.extend(counted(p.place));
+            b.extend(numbers(&[p.guests.len() as u32]));
+            for guest in p.guests {
+                b.extend([0, 2, 0, 0]);
+                b.extend(counted(guest));
+            }
             b.extend(NEW_YEAR.to_le_bytes());
-            b.push(0x15);
-            b.extend([0; 16]);
+            let mut kinds = numbers(&[p.kinds.len() as u32]);
+            for (kind, name) in p.kinds {
+                kinds.push(*kind);
+                kinds.extend(counted(name));
+            }
+            kinds.extend([0; 12]);
+            // the length, with five octets before it, as far as it goes into one
+            b.push((kinds.len() + 5) as u8);
+            b.extend(kinds);
         }
         all.push(b);
     }

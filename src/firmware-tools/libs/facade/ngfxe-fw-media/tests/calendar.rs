@@ -120,6 +120,38 @@ fn each_kind_of_entry_is_read_with_its_days() {
     );
 }
 
+/// An entry from a PC can be filed under kinds, and say who is asked to come: it and those after it in its stream are read
+/// as any other.
+#[test]
+fn an_entry_with_kinds_and_guests_is_read() {
+    let lunch = Planned::new(Is::Meeting([NEW_YEAR, 720, NEW_YEAR, 780]), "Lunch");
+    let long = "Garden ".repeat(20);
+    let (c, lost) = planned(&[
+        &[
+            Planned {
+                kinds: &[(4, "")],
+                ..lunch
+            },
+            Planned {
+                kinds: &[(12, &long)],
+                ..lunch
+            },
+            Planned {
+                kinds: &[(4, ""), (12, "Club")],
+                place: "The pier",
+                guests: &["Ann <ann@example.com>", "Bob"],
+                ..lunch
+            },
+            lunch,
+        ],
+        &[Planned::new(Is::Todo(NEW_YEAR, 1, None), "Bread")],
+    ]);
+    assert_eq!((c.events.len(), c.todos.len(), lost), (4, 1, 0));
+    let places: Vec<&str> = c.events.iter().map(|e| e.detail.as_str()).collect();
+    assert_eq!(places, ["", "", "The pier", ""]);
+    assert!(c.events.iter().all(|e| e.text == "Lunch" && e.end == at(1, 1, 13, 0)));
+}
+
 /// The ways the phone's own list has, their last day and the days taken out; another way is counted.
 #[test]
 fn an_entry_comes_again_as_the_phone_says() {

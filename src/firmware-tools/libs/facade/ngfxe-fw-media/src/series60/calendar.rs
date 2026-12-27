@@ -223,6 +223,14 @@ fn entry(store: &Streams<'_>, v: &mut Values<'_>) -> Option<Option<Planned>> {
     Some(event())
 }
 
+/// A text of UTF-16 behind the number of its units.
+fn counted(v: &mut Values<'_>) -> Option<String> {
+    let units = usize::try_from(v.u32()?).ok()?;
+    let (text, _) = v.take(units.checked_mul(2)?)?.as_chunks::<2>();
+    let text: Vec<u16> = text.iter().map(|c| u16::from_le_bytes(*c)).collect();
+    String::from_utf16(&text).ok()
+}
+
 /// The entries in a stream of `store`'s; `None` where it is not one of them to its end.
 fn stream(store: &Streams<'_>, bytes: &[u8]) -> Option<Vec<Option<Planned>>> {
     let mut v = Values::new(bytes);
@@ -232,13 +240,26 @@ fn stream(store: &Streams<'_>, bytes: &[u8]) -> Option<Vec<Option<Planned>>> {
     for one in &mut all {
         v.u32().filter(|n| *n == PLACE)?;
         v.u32()?;
-        let units = usize::try_from(v.u32()?).ok()?;
-        let (place, _) = v.take(units.checked_mul(2)?)?.as_chunks::<2>();
-        let place: Vec<u16> = place.iter().map(|c| u16::from_le_bytes(*c)).collect();
+        let place = counted(&mut v)?;
         if let Some(Planned::Event(e)) = one {
-            e.detail = plain(&String::from_utf16(&place).ok()?);
+            e.detail = plain(&place);
         }
-        v.take(23)?;
+        // who is asked to come, which one that came from elsewhere may say: what each is and has answered, and the name
+        for _ in 0..v.u32()? {
+            v.take(4)?;
+            counted(&mut v)?;
+        }
+        // the day it was changed
+        v.u16()?;
+        // the length of the rest, five octets before it included, in an octet it may be too long for
+        let (length, from) = (usize::from(v.u8()?), v.left());
+        // the kinds such an entry is filed under, those of its own with their name
+        for _ in 0..v.u32()? {
+            v.u8()?;
+            counted(&mut v)?;
+        }
+        let kinds = from.wrapping_sub(v.left());
+        v.take(length.wrapping_sub(5).wrapping_sub(kinds) & 0xFF)?;
     }
     (v.left() == 0).then_some(all)
 }
