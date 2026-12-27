@@ -62,7 +62,7 @@ fn passed(req: &gate::Req, name: &str) -> Option<Vec<u8>> {
 
 impl Network {
     /// Adds a pending request for `waiter`; `false` when there is no room and the caller must answer at once.
-    pub(super) fn ask(&mut self, now: u64, ask: Ask, waiter: Waiter, page: u16, accept: Vec<u8>) -> bool {
+    pub(crate) fn ask(&mut self, now: u64, ask: Ask, waiter: Waiter, page: u16, accept: Vec<u8>) -> bool {
         if self.inet.pending.len() >= PENDING_MAX {
             self.inet.n_busy = self.inet.n_busy.wrapping_add(1);
             return false;

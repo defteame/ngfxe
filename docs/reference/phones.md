@@ -200,7 +200,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | `http://` | works | straight to the site, not through the operator's proxy ([Java apps on the web](known-limitations.md#by-feature)) |
 | `socket://` | works | |
 | `datagram://` | works | not in the web app on ngfxe.com |
-| `https://` | does not work | its own secure connection is older than today's servers accept ([Java's `https://`](known-limitations.md#by-feature)) |
+| `https://` | does not work in practice | today's sites refuse its old encryption, or the phone refuses their certificate ([Java's `https://`](known-limitations.md#by-feature)) |
 
 <!-- java-connections end: Nokia 3220 -->
 
@@ -242,7 +242,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | `http://` | works | GET and POST, through the operator's HTTP proxy ([Java apps on the web](known-limitations.md#by-feature)) |
 | `socket://` | works | |
 | `datagram://` | works | not in the web app on ngfxe.com |
-| `https://` | does not work | the operator's proxy offers no tunnel ([Java's `https://`](known-limitations.md#by-feature)) |
+| `https://` | does not work in practice | today's sites refuse its old encryption, or the phone refuses their certificate ([Java's `https://`](known-limitations.md#by-feature)) |
 
 <!-- java-connections end: Nokia 5140 -->
 
@@ -413,7 +413,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | `http://` | works | straight to the site, not through the operator's proxy ([Java apps on the web](known-limitations.md#by-feature)) |
 | `socket://` | works | |
 | `datagram://` | works | not in the web app on ngfxe.com |
-| `https://` | does not work | its own secure connection is older than today's servers accept ([Java's `https://`](known-limitations.md#by-feature)) |
+| `https://` | does not work in practice | today's sites refuse its old encryption, or the phone refuses their certificate ([Java's `https://`](known-limitations.md#by-feature)) |
 
 <!-- java-connections end: Nokia 6020 -->
 

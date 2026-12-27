@@ -124,7 +124,7 @@ helm install gw oci://ghcr.io/defteame/charts/ngfxe-gateway --version VERSION \
 | `origin` | the app's one origin, exactly (required): the gateway answers no other page |
 | `env` | `prod`, `dev` or `local`: `prod` and `dev` refuse a loopback origin and need a gate; `local` serves a loopback origin only |
 | `gate.value`, `gate.secretName` | `public` or the access code's SHA-256; or a Secret whose key `NGFXE_GW_GATE` holds it |
-| `relay` | the phones' direct connections (*Allow direct connections*: a Java app's sockets); off by default |
+| `relay` | the phones' direct connections (*Allow direct connections*: a Java app's sockets, the `https://` sites the phone opens itself); off by default |
 | `trustCloudflare` | keys each client by [Cloudflare](https://www.cloudflare.com)'s `CF-Connecting-IP`: only where nothing reaches the gateway around Cloudflare |
 | `log`, `abuse`, `stop` | the gateway's own log kept on the pod, shipped to the cluster's collector with `log.ship`; the abusers' addresses, in a folder no log shipper sees; how a stop drains |
 | `extraEnv` | any other gateway variable, such as `NGFXE_GW_OWN` (the server's own addresses, refused) |

@@ -295,21 +295,20 @@ pub struct SessionArgs {
     /// operator or host: the phone's internet through the emulated operator, its own network alone or what this
     /// computer fetches; content=adapted or served: the operator's gateway adapts a page for the phone (HTML rebuilt,
     /// long pages split, pictures converted) or hands it over as served; poc=on or off: the operator's push-to-talk
-    /// service, with its internet; relay=on or off: a phone's own connections (a Java app's socket:// and datagram://)
-    /// to the internet through this computer, with gprs=1 and internet=host -- the public internet only, never mail;
-    /// stream=on or off: the operator's streaming server (rtsp://operator), its own clip only, with gprs=1 and the
-    /// internet; mail=on or off: the operator's mail service (mail.operator by SMTP, POP3 and IMAP4), one mailbox
-    /// inside the emulated network, with gprs=1 and the internet; sync=on or off: the operator's Sync service
-    /// (sync.operator, SyncML) for the phone's contacts, calendar and tasks, with the same; settings=on or off:
-    /// with the internet, the operator sends its settings by itself after the phone first registers, or only when
-    /// asked; services=on or off: call divert, call waiting with a second call, call barring, delivery reports and
-    /// service codes such as *100#; push=on
-    /// or off: with the internet, the operator's service messages (--service-in), texts for a program's port
-    /// (--port-in), special texts (--smart-in) and flash texts (--flash-in); broadcast=on or off: cell broadcast
-    /// (--broadcast-in), whose texts every phone in the cell receives; time=on or off: the network sends its time after
-    /// each registration, from clock=SECONDS since 1970 (2026-01-01 00:00 UTC by default) in zone=+HH:MM or -HH:MM with
-    /// dst=0, 1 or 2 hours of daylight saving; for --dsp lle's burst-level network ber seed speech codec cs slots);
-    /// repeatable
+    /// service, with its internet; relay=on or off: a phone's own connections (a Java app's socket:// and datagram://,
+    /// an https:// site) to the internet through this computer, with gprs=1 and internet=host -- the public internet
+    /// only, never mail; stream=on or off: the operator's streaming server (rtsp://operator), its own clip only, with
+    /// gprs=1 and the internet; mail=on or off: the operator's mail service (mail.operator by SMTP, POP3 and IMAP4),
+    /// one mailbox inside the emulated network, with gprs=1 and the internet; sync=on or off: the operator's Sync
+    /// service (sync.operator, SyncML) for the phone's contacts, calendar and tasks, with the same; settings=on
+    /// or off: with the internet, the operator sends its settings by itself after the phone first registers, or only
+    /// when asked; services=on or off: call divert, call waiting with a second call, call barring, delivery reports and
+    /// service codes such as *100#; push=on or off: with the internet, the operator's service messages (--service-in),
+    /// texts for a program's port (--port-in), special texts (--smart-in) and flash texts (--flash-in); broadcast=on or
+    /// off: cell broadcast (--broadcast-in), whose texts every phone in the cell receives; time=on or off: the network
+    /// sends its time after each registration, from clock=SECONDS since 1970 (2026-01-01 00:00 UTC by default) in
+    /// zone=+HH:MM or -HH:MM with dst=0, 1 or 2 hours of daylight saving; for --dsp lle's burst-level network ber seed
+    /// speech codec cs slots); repeatable
     #[arg(long, value_name = "SPEC", help_heading = "The user and the world")]
     pub net: Vec<String>,
     /// The SIM: mini, none, pin:NNNN, full or full:NNNN (the card the apps give a phone: its PIN, PIN2 and fixed

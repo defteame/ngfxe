@@ -29,9 +29,10 @@
 //! With `--net sync=on` it is the operator's Sync service too: SyncML over HTTP, for a phone's contacts, calendar and
 //! tasks ([`sync`]).
 //!
-//! With `--net relay=on` the host carries a phone's own connections to addresses outside the network ([`relay`]).
-//! Otherwise such a packet gets ICMP network unreachable (RFC 792); a UDP datagram to a port nobody serves gets port
-//! unreachable, and a TCP segment a reset. [`wire`] reads and writes the packets; [`tcp`] keeps the connections.
+//! With `--net relay=on` the host carries a phone's own connections to addresses outside the network ([`relay`]), and
+//! those the phone opens through the proxy for its own TLS ([`relay::tunnel`]). Otherwise such a packet gets ICMP
+//! network unreachable (RFC 792); a UDP datagram to a port nobody serves gets port unreachable, and a TCP segment a
+//! reset. [`wire`] reads and writes the packets; [`tcp`] keeps the connections.
 //!
 //! **Time** is the machine's: every entry takes `now` in machine ticks, and timers run when [`Network::poll`] is called
 //! at or after [`Network::next_due`]. No host access, no global state, no randomness (TCP's initial sequence numbers
@@ -777,7 +778,9 @@ impl Network {
             }
             // a mail connection carries no HTTP for the internet port to take
             let mailed = mails && mail::Proto::on(self.tcp.conns[i].lport) != mail::Proto::None;
-            if !(!mailed && self.inet.on && !self.svc[i].answered && self.inet_http(now, i)) {
+            let taken =
+                !mailed && self.inet.on && !self.svc[i].answered && (self.tunnel_ask(now, i) || self.inet_http(now, i));
+            if !taken {
                 self.service(i, now);
             }
         }

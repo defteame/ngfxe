@@ -8,7 +8,10 @@ use ngfxe_emu_core::ResultCode;
 use ngfxe_emu_core::visit::{Bound, visit_bytes, visit_list};
 use ngfxe_emu_state::{Skip, Visit, Visitor};
 
-use super::{ASKS_MAX, Ask, CHUNK_MAX, DATAGRAM_MAX, DOWN_MAX, LINKS_MAX, Link, NAMES_MAX, Relay, SYN_MAX, State};
+use super::{
+    ASKS_MAX, Ask, CHUNK_MAX, DATAGRAM_MAX, DOWN_MAX, Kind, LINKS_MAX, Link, NAMES_MAX, Relay, SYN_MAX, State,
+    TURN_MAX, WAITING_MAX,
+};
 use crate::dns::{Kept, NAME_MAX};
 
 /// The section's leaf (`net.relay` on the UPP node), registered only with `--net relay=on`.
@@ -24,13 +27,33 @@ fn addr(v: &mut dyn Visitor, a: &mut [u8; 4], field: &'static str) {
 fn link(l: &mut Link, v: &mut dyn Visitor) {
     v.field("l.id");
     v.u32(&mut l.id);
+    // 0 TCP and 1 UDP; 2, a tunnel, came later in the same octet
+    let mut k = l.kind as u8;
     v.field("l.udp");
-    v.bool(&mut l.udp);
-    let mut s = l.state as u8;
+    v.u8(&mut k);
+    if v.loading() && v.ok() {
+        l.kind = match k {
+            0 => Kind::Tcp,
+            1 => Kind::Udp,
+            2 => Kind::Tunnel,
+            _ => {
+                let why = alloc::format!("section {}: a link of kind {k}", v.section());
+                v.fail(ResultCode::ErrFormat, why);
+                return;
+            }
+        };
+    }
+    // the state, and in the octet's upper half, which was 0, the turns
+    let mut s = l.state as u8 | l.turn << 4;
     v.field("l.state");
     v.u8(&mut s);
     if v.loading() {
-        l.state = if s == 1 { State::Open } else { State::Opening };
+        l.state = match s & 15 {
+            1 => State::Open,
+            2 => State::Waiting,
+            _ => State::Opening,
+        };
+        l.turn = (s >> 4).min(TURN_MAX);
     }
     addr(v, &mut l.phone, "l.phone");
     v.field("l.phone_port");
@@ -135,7 +158,7 @@ impl Visit for Relay {
         if !visit_list(
             v,
             &mut self.links,
-            LINKS_MAX,
+            LINKS_MAX + WAITING_MAX,
             "links_n",
             Bound::Of("links"),
             Link::default,

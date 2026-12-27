@@ -284,6 +284,14 @@ impl Network {
         let id = p.id;
         let (asked, method) = match &p.ask {
             Ask::Resolve { name } => return self.settle_name(now, id, name, &p.waiter, o),
+            Ask::Lookup { name } if matches!(p.waiter, Waiter::Http { .. }) => {
+                let found = match o {
+                    Outcome::Address { addr } => Ok(*addr),
+                    Outcome::Failed { why, .. } => Err(*why),
+                    _ => Err(Failure::Other),
+                };
+                return self.tunnel_found(now, id, name, &p.waiter, found);
+            }
             Ask::Lookup { name } => return self.settle_address(now, id, name, &p.waiter, o),
             Ask::Fetch { url, method, .. } => (text(url), *method),
         };

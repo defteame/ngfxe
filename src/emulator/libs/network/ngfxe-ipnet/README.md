@@ -15,7 +15,8 @@ the air. One gateway serves browsers over HTTP (origin server and proxy) and ove
 
 Two options reach outside the machine. With `--net internet=host` the host fetches the pages and names outside the
 operator's zone, and the answers go through the content rules (`ngfxe-transcode`); with `--net relay=on` it carries a
-phone's own connections.
+phone's own connections, those through the operator's proxy to an `https://` site among them (`src/relay/tunnel.rs`):
+the proxy passes the phone's own TLS on unread, on port 443 alone.
 
 The network is deterministic: all of it is state, time is the machine's, and nothing reads the host or a random
 source. The packets, TCP and the DNS messages are `ngfxe-tcpip`'s, whose TCP is plain data, so a snapshot can hold a

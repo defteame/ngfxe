@@ -9,7 +9,8 @@
 //! - **A page** outside the operator's zone (over HTTP, [`crate::http::Route::Internet`], or a WSP Get, Head or Post)
 //!   becomes an [`Ask::Fetch`]; its TCP connection or WTP transaction waits.
 //! - **A name** outside the operator's DNS becomes an [`Ask::Resolve`]. A name that exists resolves to the gateway,
-//!   whose proxy then fetches the page. Answers are kept for [`crate::dns::TTL_S`].
+//!   whose proxy then fetches the page. Answers are kept for [`crate::dns::TTL_S`]. With the relay the host is asked
+//!   for the name's address instead ([`Ask::Lookup`]), for a DNS query or for a tunnel's CONNECT.
 //!
 //! Each request goes to the host once ([`Network::take_requests`]; after a load, every pending one again). Its
 //! [`Answer`] applies at the top of a later step ([`Network::internet_answer`]): a page goes through the content rules
@@ -18,10 +19,11 @@
 //!
 //! **The content as served** ([`Content::Served`]) does only what an operator's gateway of the phones' era did: the
 //! request goes upstream as the phone made it ([`PASSED`]; the jar is not used), and the answer reaches the phone as
-//! its site served it (`ngfxe_transcode::as_served`), cookies included. An HTTP browser cannot reach `https://` this
-//! way: it sends the proxy a CONNECT, which the gateway does not serve, and RH-20 04.08 shows *No gateway reply* \[C\].
-//! A WSP browser asks for an `https://` URI itself and is served. A plain `http://` fetch that found nobody is asked
-//! once more over `https://`: old sites are plain HTTP, but a modern one may listen on 443 alone.
+//! its site served it (`ngfxe_transcode::as_served`), cookies included. An HTTP browser does not ask for an
+//! `https://` page this way: it sends the proxy a CONNECT and speaks its own TLS through it, which the relay carries
+//! ([`crate::relay::tunnel`]); without the relay the CONNECT is refused, and RH-20 04.08 shows *No gateway reply*
+//! \[C\]. A WSP browser asks for an `https://` URI itself and is served. A plain `http://` fetch that found nobody is
+//! asked once more over `https://`: old sites are plain HTTP, but a modern one may listen on 443 alone.
 //!
 //! **Determinism.** Nothing reads the host: requests are state (`net.inet`, registered only with the option), ids come
 //! from a counter, timeouts run on guest time, and each answer applies at the step its log record names, so a replay of
@@ -241,7 +243,7 @@ pub(crate) fn resp_of(a: ngfxe_transcode::Answer) -> gate::Resp {
 }
 
 /// The gateway's page for a failure `why` (the host's message `detail`) fetching `url`, for a browser of profile `p`.
-fn failure_page(p: &Profile, why: Failure, detail: &[u8], url: &str) -> gate::Resp {
+pub(crate) fn failure_page(p: &Profile, why: Failure, detail: &[u8], url: &str) -> gate::Resp {
     let (mut status, title, what) = page(why);
     // for a browser as the content rules answer one: it would show its own words for an error's status, not these
     if why == Failure::TooLarge && !p.is_app() {

@@ -274,9 +274,9 @@ fn from_sample_served(r: &Req, profile: &Profile) -> Resp {
     }
 }
 
-/// Answers `r` in the browser's markup; `wsp` for a WSP browser ([`Profile::of`]). A CONNECT, by which a browser asks for
-/// a tunnel to an `https://` site, gets the same refusal for the operator's own hosts as for any other: there is no
-/// tunnel, and a phone told `200` waits for one.
+/// Answers `r` in the browser's markup; `wsp` for a WSP browser ([`Profile::of`]). A CONNECT that comes here, by which
+/// a browser asks for a tunnel to an `https://` site, is refused, for the operator's own hosts as for any other: the
+/// relay took the ones it carries ([`crate::relay::tunnel`]), and a phone told `200` waits for a tunnel.
 #[must_use]
 pub fn handle(r: &Req, wsp: bool, ctx: &mut Ctx<'_>) -> Resp {
     let profile = Profile::of(wsp, &accept_of(r)).within(ctx.room);

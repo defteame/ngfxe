@@ -51,8 +51,10 @@ export const POC_NOTE =
  *  carried to the internet by the host. */
 export const RELAY = "Allow direct connections";
 
-/** Under it. A browser whose settings name no proxy opens each site itself, its pages not converted. */
-export const RELAY_NOTE = "Java apps' sockets and datagrams, and a browser set up without the operator's proxy";
+/** Under it. An `https://` site is the phone's own secure connection, which the operator's proxy passes on; a browser
+ *  whose settings name no proxy opens each site itself, its pages not converted. */
+export const RELAY_NOTE =
+  "Java apps' sockets and datagrams, https:// sites, and a browser set up without the operator's proxy";
 
 /** Their limits, behind the row's ⓘ: in the desktop app… */
 export const RELAY_LIMITS = "Public internet only, no mail port; up to 4 at once, 1 MB each way.";

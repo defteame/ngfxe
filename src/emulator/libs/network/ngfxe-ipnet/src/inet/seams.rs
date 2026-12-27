@@ -280,9 +280,13 @@ impl Network {
             query,
         };
         // a query for a name already asked: the newest query waits in its place
-        if let Some(p) = self.inet.pending.iter_mut().find(
-            |p| matches!(&p.ask, Ask::Resolve { name: n } | Ask::Lookup { name: n } if n.eq_ignore_ascii_case(name)),
-        ) {
+        let same = |p: &Pending| match &p.ask {
+            Ask::Resolve { name: n } | Ask::Lookup { name: n } => {
+                matches!(p.waiter, Waiter::Dns { .. }) && n.eq_ignore_ascii_case(name)
+            }
+            Ask::Fetch { .. } => false,
+        };
+        if let Some(p) = self.inet.pending.iter_mut().find(|p| same(p)) {
             p.waiter = waiter;
             return None;
         }

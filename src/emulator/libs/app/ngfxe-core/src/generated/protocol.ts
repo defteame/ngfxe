@@ -5209,9 +5209,9 @@ internet_content: ContentChoice,
 poc: boolean,
 /**
  * *Allow direct connections* (the relay, `--net relay=on`): a Java app's own `socket://` and `datagram://`
- * connections carried to the public internet by the host's sockets. Only with [`PhoneOptions::internet_host`], and
- * where the host has the relay (natively; in the browser, the site's gateway's). On for a new phone where its host
- * has the relay; a file without the key reads as off.
+ * connections, and those the phone opens to an `https://` site, carried to the public internet by the host's
+ * sockets. Only with [`PhoneOptions::internet_host`], and where the host has the relay (natively; in the browser,
+ * the site's gateway's). On for a new phone where its host has the relay; a file without the key reads as off.
  */
 relay: boolean,
 /**

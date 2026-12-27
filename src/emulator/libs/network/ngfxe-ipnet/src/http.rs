@@ -338,7 +338,7 @@ mod tests {
         );
     }
 
-    /// A CONNECT (the 5140's Java asking for `https://`) is not served; its line names the `host:port` it asked for once,
+    /// A CONNECT no tunnel took (the relay off) is refused here; its line names the `host:port` it asked for once,
     /// as an origin-form request's names its Host before its path.
     #[test]
     fn a_connects_line_names_its_host_once() {

@@ -6,12 +6,12 @@
 //! (MIDP 1.0) offer no `datagram://`, and the 3220 also reaches `http://` sites itself, from its access point's
 //! context \[C:run\].
 //!
-//! - **TCP**: a SYN to an outside address opens a link if [`refusal`] allows it and fewer than [`LINKS_MAX`] are open;
-//!   otherwise the phone is reset. The gateway keeps the SYN and asks the host to open ([`Ask::Open`]); on
-//!   [`Answer::Opened`] the SYN enters the operator's TCP ([`crate::tcp`]), so the phone's SYN-ACK comes only when the
-//!   far connection is open. [`Answer::Failed`], or no answer within [`OPEN_WAIT_MS`], resets the phone. Data goes up
-//!   in [`Ask::Send`] chunks of at most [`CHUNK_MAX`] and comes down in [`Answer::Data`] as the send buffer has room;
-//!   closes cross both ways ([`Ask::Close`]; [`Answer::Closed`], then a FIN).
+//! - **TCP**: a SYN to an outside address opens a link if [`refusal`] allows it and fewer than [`LINKS_MAX`] are open
+//!   (but see *Room*); otherwise the phone is reset. The gateway keeps the SYN and asks the host to open
+//!   ([`Ask::Open`]); on [`Answer::Opened`] the SYN enters the operator's TCP ([`crate::tcp`]), so the phone's SYN-ACK
+//!   comes only when the far connection is open. [`Answer::Failed`], or no answer within [`OPEN_WAIT_MS`], resets the
+//!   phone. Data goes up in [`Ask::Send`] chunks of at most [`CHUNK_MAX`] and comes down in [`Answer::Data`] as the
+//!   send buffer has room; closes cross both ways ([`Ask::Close`]; [`Answer::Closed`], then a FIN).
 //! - **UDP**: a datagram to an outside address opens a flow (the phone's port, the far address and port); datagrams go
 //!   whole each way ([`Ask::Datagram`], [`Answer::Datagram`]).
 //! - **DNS**: the host resolves a name outside the operator's zone ([`crate::inet`]'s `Ask::Lookup`), so the phone
@@ -19,6 +19,13 @@
 //!   access point names neither, or a WAP gateway it does not use, looks the name up and opens the site itself, past
 //!   the gateway and its content rules: a WD2 phone's with the OTA settings format's settings, which name no HTTP proxy
 //!   \[C:run\].
+//! - **A tunnel** ([`tunnel`]): an `https://` site opened through the operator's proxy, a CONNECT there and then the
+//!   phone's own TLS, is a link too, bound to the phone's connection to the proxy.
+//! - **Room**: a page's pictures ask for more than [`LINKS_MAX`] connections at once, and a server may keep one it has
+//!   answered open. HTTP lets either side close such a connection at any time (RFC 9112 §9.5), so whatever finds every
+//!   link in use has the web link idle longest closed, one the site answered [`SPARE_MS`] ago or more. Without one, a
+//!   connection to a web port ([`WEB_PORTS`]) and a tunnel wait for a link ([`State::Waiting`], [`WAIT_MS`]); any other
+//!   is refused.
 //! - **Limits**: [`OCTETS_MAX`] each way, [`IDLE_MS`] idle, [`LIFE_MS`] in all; past one the link is reset and closed.
 //!   The host applies the same limits and refusals again.
 //!
@@ -36,9 +43,10 @@ pub use ngfxe_emu_core::relay::{
 };
 
 use crate::wire::{self, Ends};
-use crate::{Network, tcp};
+use crate::{GATEWAY, Network, PORT_PROXY, tcp};
 
 mod state;
+pub mod tunnel;
 
 pub use state::{SECTION, STATE_VERSION};
 
@@ -50,29 +58,53 @@ pub const DOWN_MAX: usize = 4 * CHUNK_MAX;
 pub const FEED: usize = 8 * 1024;
 /// Names whose address is kept, at most \[S\].
 pub const NAMES_MAX: usize = 16;
+/// The web's ports: `http://`'s, `https://`'s and the one for either.
+pub const WEB_PORTS: [u16; 3] = [80, tunnel::PORT, 8080];
+/// How long a web link the site has answered is left idle before another connection may have its place \[S\].
+pub const SPARE_MS: u64 = 5_000;
+/// Connections waiting for a link, at most \[S\].
+pub const WAITING_MAX: usize = 8;
+/// How long one waits: past the time a link nobody uses is kept ([`IDLE_MS`]).
+pub const WAIT_MS: u64 = IDLE_MS + 5_000;
 /// A kept SYN's octets at most (an IPv4 header with options and a TCP header with options).
 pub const SYN_MAX: usize = 120;
 /// A datagram's octets at most, each way (a 1500-octet MTU less the IPv4 and UDP headers); a longer one is cut.
 pub const DATAGRAM_MAX: usize = 1472;
 
+/// What a link carries.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
+#[repr(u8)]
+pub enum Kind {
+    /// The phone's own TCP connection to the far address.
+    #[default]
+    Tcp = 0,
+    /// A UDP flow.
+    Udp = 1,
+    /// A tunnel ([`tunnel`]): the phone's TCP connection is to the operator's proxy.
+    Tunnel = 2,
+}
+
 /// A link's state.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
 #[repr(u8)]
 pub enum State {
-    /// TCP: the host was asked to open it; the phone's SYN is kept.
+    /// TCP and a tunnel: the host was asked to open it; the phone's SYN is kept, or its CONNECT unanswered.
     #[default]
     Opening = 0,
-    /// TCP: open, its connection in the operator's TCP; UDP: a flow.
+    /// TCP and a tunnel: open, its connection in the operator's TCP; UDP: a flow.
     Open = 1,
+    /// A tunnel, or TCP to a web port: every link is in use, and the phone's CONNECT or SYN is kept until one ends. The
+    /// host doesn't know of it yet.
+    Waiting = 2,
 }
 
-/// One link: a TCP connection or a UDP flow between the phone and an outside address.
+/// One link: a TCP connection, a UDP flow or a tunnel between the phone and an outside address.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Link {
     /// Its id, which the host's asks and answers carry.
     pub id: u32,
-    /// UDP (else TCP).
-    pub udp: bool,
+    /// What it carries.
+    pub kind: Kind,
     /// Its state.
     pub state: State,
     /// The phone's address.
@@ -83,14 +115,17 @@ pub struct Link {
     pub addr: [u8; 4],
     /// The far port.
     pub port: u16,
-    /// TCP: the connection's slot in the operator's TCP, when open.
+    /// The connection's slot in the operator's TCP: TCP's when open, a tunnel's from its CONNECT on.
     pub conn: u8,
-    /// TCP: the phone's SYN (the IPv4 packet), kept while the host opens.
+    /// TCP: the phone's SYN (the IPv4 packet), kept until the host has opened it.
     pub syn: Vec<u8>,
-    /// When it was asked for, ticks.
+    /// When it was asked for (while it waits: when its wait began), ticks.
     pub since: u64,
     /// When anything last went either way, ticks.
     pub last: u64,
+    /// To a web port, the turns taken: 0 while only the phone has spoken, one more at each change of side
+    /// ([`TURN_MAX`] at most), so odd when the far end spoke last.
+    pub turn: u8,
     /// Octets the phone sent.
     pub up: u64,
     /// Octets the far end sent.
@@ -135,6 +170,25 @@ impl Relay {
         let id = self.next_id.max(1);
         self.next_id = id.wrapping_add(1).max(1);
         id
+    }
+
+    /// Whether every link the host carries at once is in use.
+    fn full(&self) -> bool {
+        self.links.iter().filter(|l| l.state != State::Waiting).count() >= LINKS_MAX
+    }
+
+    /// Whether no other connection may wait.
+    fn crowded(&self) -> bool {
+        self.links.iter().filter(|l| l.state == State::Waiting).count() >= WAITING_MAX
+    }
+
+    /// The web link idle longest that another connection may have the place of from the tick given on ([`SPARE_MS`]).
+    fn spare(&self, tcp: &tcp::Tcp4, ms: u64) -> Option<(u32, u64)> {
+        self.links
+            .iter()
+            .filter(|l| l.answered() && tcp.conns.get(usize::from(l.conn)).is_none_or(|c| c.send.is_empty()))
+            .map(|l| (l.id, l.last + SPARE_MS * ms))
+            .min_by_key(|&(_, at)| at)
     }
 
     fn ask(&mut self, a: Ask) {
@@ -186,10 +240,42 @@ impl Relay {
     }
 }
 
+/// [`Link::turn`]'s most: from there it goes back by a pair.
+pub const TURN_MAX: u8 = 7;
+
 impl Link {
-    /// Its ends: the phone's address and port, the far address and port.
+    /// Octets went, from the far end or from the phone: a web link counts the turns.
+    fn spoke(&mut self, far: bool) {
+        if WEB_PORTS.contains(&self.port) && (self.turn % 2 == 1) != far {
+            self.turn = if self.turn == TURN_MAX {
+                TURN_MAX - 1
+            } else {
+                self.turn + 1
+            };
+        }
+    }
+
+    /// Whether it is a web link whose site has answered the phone, and nothing went since. On `https://`'s port the far
+    /// end's first two turns are the TLS handshake's (RFC 2246 §7.3), its third the answer: a phone computes for many
+    /// seconds between them. A resumed session's shorter handshake counts as unanswered.
+    fn answered(&self) -> bool {
+        let turns = if self.port == tunnel::PORT { 5 } else { 1 };
+        self.kind != Kind::Udp
+            && self.state == State::Open
+            && WEB_PORTS.contains(&self.port)
+            && self.turn % 2 == 1
+            && self.turn >= turns
+            && self.down_q.is_empty()
+    }
+
+    /// Its connection's ends in the operator's TCP: the phone's address and port, then the far ones, or the proxy's
+    /// for a tunnel.
     fn ends(&self) -> LinkEnds {
-        (self.phone, self.phone_port, self.addr, self.port)
+        let (addr, port) = match self.kind {
+            Kind::Tunnel => (GATEWAY, PORT_PROXY),
+            Kind::Tcp | Kind::Udp => (self.addr, self.port),
+        };
+        (self.phone, self.phone_port, addr, port)
     }
 }
 
@@ -207,16 +293,21 @@ fn conn_is(tcp: &tcp::Tcp4, i: usize, (phone, phone_port, addr, port): LinkEnds)
     })
 }
 
+/// What the note of a link asked for ends with when it waits.
+const WAITS: &str = "; it waits, every link is in use";
+
 // The notes below write these limits as "10 minutes" and "60 s".
 const _: () = assert!(LIFE_MS == 10 * 60_000 && IDLE_MS == 60_000);
 
 /// How a link ends.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 enum End {
-    /// The host failed it: reset the phone (the host already knows).
-    Failed,
-    /// A gateway limit: reset the phone and ask the host to close.
+    /// The host failed it: reset the phone, or answer its CONNECT (the host already knows).
+    Failed(Failure),
+    /// A gateway limit: reset the phone, or answer its CONNECT, and ask the host to close.
     Limit(&'static str),
+    /// Another connection has its place ([`Relay::spare`]): reset the phone, and ask the host to close.
+    Spare,
     /// The connection ended (the phone reset it, retransmission gave up, or both sides closed): ask the host to close
     /// unless both sides did.
     Gone,
@@ -233,27 +324,39 @@ impl Network {
             return;
         };
         let at = r.links.iter().position(|l| {
-            !l.udp && l.phone == ip.src && l.phone_port == t.src_port && l.addr == ip.dst && l.port == t.dst_port
+            l.kind == Kind::Tcp
+                && l.phone == ip.src
+                && l.phone_port == t.src_port
+                && l.addr == ip.dst
+                && l.port == t.dst_port
         });
+        let syn = t.flags & (wire::flag::SYN | wire::flag::ACK | wire::flag::RST) == wire::flag::SYN;
+        if at.is_none() && syn && refusal(ip.dst, t.dst_port, Proto::Tcp).is_none() {
+            self.relay_room(now);
+        }
+        let Some(r) = self.relay.as_deref_mut() else {
+            return;
+        };
         let mut out = Vec::new();
         let mut id = self.ip_id;
         let mut say: Option<String> = None;
         match at {
-            // a repeated SYN while the host opens: wait
-            Some(k) if r.links[k].state == State::Opening => {}
+            // a repeated SYN while the host opens, or before it is asked: wait
+            Some(k) if r.links[k].state != State::Open => {}
             Some(k) => {
                 if self.tcp.input(now, ip, &t, |_| false, &mut id, &mut out).is_some() && !t.data.is_empty() {
                     r.links[k].last = now;
                 }
             }
             None => {
-                let syn = t.flags & (wire::flag::SYN | wire::flag::ACK | wire::flag::RST) == wire::flag::SYN;
+                let full = r.full();
                 if !syn {
                     // no link (closed, or from before a load): reset, as the operator's TCP does
                     self.tcp.reset(ip, &t, &mut id, &mut out);
-                } else if let Some(why) = refusal(ip.dst, t.dst_port, Proto::Tcp)
-                    .or_else(|| (r.links.len() >= LINKS_MAX).then_some("the relay's links are all in use"))
-                {
+                } else if let Some(why) = refusal(ip.dst, t.dst_port, Proto::Tcp).or_else(|| {
+                    (full && (r.crowded() || !WEB_PORTS.contains(&t.dst_port)))
+                        .then_some("the relay's links are all in use")
+                }) {
                     r.n_refused = r.n_refused.wrapping_add(1);
                     self.tcp.reset(ip, &t, &mut id, &mut out);
                     say = Some(alloc::format!(
@@ -266,8 +369,8 @@ impl Network {
                     r.n_links = r.n_links.wrapping_add(1);
                     r.links.push(Link {
                         id: lid,
-                        udp: false,
-                        state: State::Opening,
+                        kind: Kind::Tcp,
+                        state: State::Waiting,
                         phone: ip.src,
                         phone_port: t.src_port,
                         addr: ip.dst,
@@ -277,16 +380,12 @@ impl Network {
                         last: now,
                         ..Link::default()
                     });
-                    r.ask(Ask::Open {
-                        id: lid,
-                        addr: ip.dst,
-                        port: t.dst_port,
-                    });
                     say = Some(alloc::format!(
-                        "the relay: TCP link {lid} to {}:{} asked for (the phone's port {})",
+                        "the relay: TCP link {lid} to {}:{} asked for (the phone's port {}){}",
                         Ipv4Addr::from(ip.dst),
                         t.dst_port,
-                        t.src_port
+                        t.src_port,
+                        if full { WAITS } else { "" }
                     ));
                 }
             }
@@ -296,6 +395,7 @@ impl Network {
             self.note(format_args!("{s}"));
         }
         self.emit_all(out);
+        self.links_start(now);
         self.poll(now);
     }
 
@@ -309,13 +409,23 @@ impl Network {
             return;
         };
         let at = r.links.iter().position(|l| {
-            l.udp && l.phone == ip.src && l.phone_port == u.src_port && l.addr == ip.dst && l.port == u.dst_port
+            l.kind == Kind::Udp
+                && l.phone == ip.src
+                && l.phone_port == u.src_port
+                && l.addr == ip.dst
+                && l.port == u.dst_port
         });
+        if at.is_none() && refusal(ip.dst, u.dst_port, Proto::Udp).is_none() {
+            self.relay_room(now);
+        }
+        let Some(r) = self.relay.as_deref_mut() else {
+            return;
+        };
         let k = match at {
             Some(k) => k,
             None => {
                 if let Some(why) = refusal(ip.dst, u.dst_port, Proto::Udp)
-                    .or_else(|| (r.links.len() >= LINKS_MAX).then_some("the relay's links are all in use"))
+                    .or_else(|| r.full().then_some("the relay's links are all in use"))
                 {
                     r.n_refused = r.n_refused.wrapping_add(1);
                     self.note(format_args!(
@@ -332,7 +442,7 @@ impl Network {
                 r.n_open = r.n_open.wrapping_add(1);
                 r.links.push(Link {
                     id: lid,
-                    udp: true,
+                    kind: Kind::Udp,
                     state: State::Open,
                     phone: ip.src,
                     phone_port: u.src_port,
@@ -388,19 +498,32 @@ impl Network {
         let mut id = self.ip_id;
         let mut say: Option<String> = None;
         let mut end: Option<End> = None;
+        if r.links[k].state == State::Waiting {
+            return false;
+        }
         match a {
             Answer::Opened { .. } => {
                 let l = &mut r.links[k];
-                if l.state != State::Opening || l.udp {
+                if l.state != State::Opening || l.kind == Kind::Udp {
                     return false;
                 }
+                let tunnel = l.kind == Kind::Tunnel;
                 let syn = core::mem::take(&mut l.syn);
-                let opened = match wire::parse_ipv4(&syn) {
-                    Ok(ip) => match wire::parse_tcp(&ip) {
-                        Some(t) => self.tcp.input(now, &ip, &t, |_| true, &mut id, &mut out),
-                        None => None,
-                    },
-                    Err(_) => None,
+                let opened = if tunnel {
+                    let i = usize::from(l.conn);
+                    let still = conn_is(&self.tcp, i, l.ends()) && self.tcp.conns[i].writable();
+                    still.then(|| {
+                        self.tcp.conns[i].send.extend_from_slice(tunnel::ESTABLISHED);
+                        i
+                    })
+                } else {
+                    match wire::parse_ipv4(&syn) {
+                        Ok(ip) => match wire::parse_tcp(&ip) {
+                            Some(t) => self.tcp.input(now, &ip, &t, |_| true, &mut id, &mut out),
+                            None => None,
+                        },
+                        Err(_) => None,
+                    }
                 };
                 match opened {
                     Some(i) => {
@@ -408,15 +531,24 @@ impl Network {
                         l.conn = i as u8;
                         l.last = now;
                         r.n_open = r.n_open.wrapping_add(1);
-                        say = Some(alloc::format!("the relay: link {lid} open"));
+                        say = Some(alloc::format!(
+                            "the relay: link {lid} open{}",
+                            if tunnel { ", the CONNECT answered 200" } else { "" }
+                        ));
                     }
                     None => {
-                        // the operator's TCP is full: `input` reset the phone; tell the host
+                        // the phone left its CONNECT, or the operator's TCP is full and `input` reset the phone; tell
+                        // the host
                         r.links.remove(k);
                         r.n_failed = r.n_failed.wrapping_add(1);
                         r.ask(Ask::Close { id: lid });
                         say = Some(alloc::format!(
-                            "the relay: link {lid} reset: the operator's TCP is full"
+                            "the relay: link {lid} {}",
+                            if tunnel {
+                                "closed: the phone had gone"
+                            } else {
+                                "reset: the operator's TCP is full"
+                            }
                         ));
                     }
                 }
@@ -425,11 +557,11 @@ impl Network {
                 r.n_failed = r.n_failed.wrapping_add(1);
                 let detail = String::from_utf8_lossy(&detail[..detail.len().min(200)]).into_owned();
                 say = Some(alloc::format!("the relay: link {lid} {}: {detail}", why.name()));
-                end = Some(End::Failed);
+                end = Some(End::Failed(*why));
             }
             Answer::Data { data, .. } => {
                 let l = &mut r.links[k];
-                if l.udp || l.state != State::Open || l.far_closed {
+                if l.kind == Kind::Udp || l.state != State::Open || l.far_closed {
                     return false;
                 }
                 if l.down + data.len() as u64 > OCTETS_MAX || l.down_q.len() + data.len() > DOWN_MAX {
@@ -437,6 +569,7 @@ impl Network {
                 } else {
                     l.down += data.len() as u64;
                     l.last = now;
+                    l.spoke(true);
                     l.down_q.extend_from_slice(data);
                     r.n_down = r.n_down.wrapping_add(data.len() as u64);
                 }
@@ -448,7 +581,7 @@ impl Network {
             }
             Answer::Datagram { data, .. } => {
                 let l = &mut r.links[k];
-                if !l.udp {
+                if l.kind != Kind::Udp {
                     return false;
                 }
                 let n = data.len().min(DATAGRAM_MAX);
@@ -491,23 +624,42 @@ impl Network {
             return;
         };
         let l = r.links.remove(k);
+        // the host knows nothing of a tunnel that waited
+        let known = l.state != State::Waiting;
         match how {
-            End::Failed => {}
+            End::Failed(_) => {}
             End::Limit(_) => {
                 r.n_limits = r.n_limits.wrapping_add(1);
-                r.ask(Ask::Close { id: lid });
+                if known {
+                    r.ask(Ask::Close { id: lid });
+                }
             }
+            End::Spare => r.ask(Ask::Close { id: lid }),
             End::Gone => {
-                if !(l.phone_closed && l.far_closed) {
+                if known && !(l.phone_closed && l.far_closed) {
                     r.ask(Ask::Close { id: lid });
                 }
             }
         }
         let mut out = Vec::new();
         let mut id = self.ip_id;
-        if !l.udp && how != End::Gone {
+        let i = usize::from(l.conn);
+        if l.kind == Kind::Tunnel && l.state != State::Open {
+            match how {
+                End::Failed(why) => self.tunnel_refused(&l, tunnel::status_of(why)),
+                End::Limit(_) => {
+                    let why = if known { Failure::Timeout } else { Failure::Limit };
+                    self.tunnel_refused(&l, tunnel::status_of(why));
+                }
+                End::Gone | End::Spare => {
+                    if conn_is(&self.tcp, i, l.ends()) {
+                        self.tcp.conns[i].close();
+                    }
+                }
+            }
+        } else if l.kind != Kind::Udp && how != End::Gone {
             match l.state {
-                State::Opening => {
+                State::Opening | State::Waiting => {
                     if let Ok(ip) = wire::parse_ipv4(&l.syn)
                         && let Some(t) = wire::parse_tcp(&ip)
                     {
@@ -515,7 +667,6 @@ impl Network {
                     }
                 }
                 State::Open => {
-                    let i = usize::from(l.conn);
                     if conn_is(&self.tcp, i, l.ends()) {
                         self.tcp.abort(i, &mut id, &mut out);
                     }
@@ -528,11 +679,15 @@ impl Network {
                 "the relay: link {lid} closed: {what} ({} octets up, {} down)",
                 l.up, l.down
             )),
+            End::Spare => self.note(format_args!(
+                "the relay: link {lid} closed for another: idle since its answer ({} octets up, {} down)",
+                l.up, l.down
+            )),
             End::Gone => self.note(format_args!(
                 "the relay: link {lid} closed ({} octets up, {} down)",
                 l.up, l.down
             )),
-            End::Failed => {}
+            End::Failed(_) => {}
         }
         self.emit_all(out);
     }
@@ -551,7 +706,7 @@ impl Network {
             // copied out: the link changes below
             let Link {
                 id: lid,
-                udp,
+                kind,
                 state,
                 conn,
                 since,
@@ -561,9 +716,19 @@ impl Network {
                 ..
             } = r.links[k];
             let link_ends = r.links[k].ends();
-            if state == State::Opening {
-                if now.saturating_sub(since) >= OPEN_WAIT_MS * ms {
-                    ends.push((lid, End::Limit("the host did not open it in time")));
+            let i = usize::from(conn);
+            if state != State::Open {
+                // the phone left its CONNECT before the far end was open
+                if kind == Kind::Tunnel && (!conn_is(&self.tcp, i, link_ends) || self.tcp.conns[i].peer_fin) {
+                    ends.push((lid, End::Gone));
+                    continue;
+                }
+                let (wait, what) = match state {
+                    State::Waiting => (WAIT_MS, "no link came free in time"),
+                    _ => (OPEN_WAIT_MS, "the host did not open it in time"),
+                };
+                if now.saturating_sub(since) >= wait * ms {
+                    ends.push((lid, End::Limit(what)));
                 }
                 continue;
             }
@@ -575,10 +740,9 @@ impl Network {
                 ends.push((lid, End::Limit("idle (60 s)")));
                 continue;
             }
-            if udp {
+            if kind == Kind::Udp {
                 continue;
             }
-            let i = usize::from(conn);
             // gone, or both sides closed: the link ends now and the operator's TCP finishes the rest (the last ACK,
             // TIME-WAIT), which a phone that drops its context at once never answers
             if !conn_is(&self.tcp, i, link_ends)
@@ -602,6 +766,7 @@ impl Network {
                 let lk = &mut r.links[k];
                 lk.up += recv.len() as u64;
                 lk.last = now;
+                lk.spoke(false);
                 r.n_up = r.n_up.wrapping_add(recv.len() as u64);
                 for chunk in recv.chunks(CHUNK_MAX) {
                     r.ask(Ask::Send {
@@ -622,12 +787,50 @@ impl Network {
                 0
             };
             c.send.extend(r.links[k].down_q.drain(..take));
+            if take > 0 {
+                r.links[k].last = now;
+            }
             if r.links[k].far_closed && r.links[k].down_q.is_empty() && c.writable() {
                 c.close();
             }
         }
         for (lid, how) in ends {
             self.relay_end(lid, how);
+        }
+        self.links_start(now);
+    }
+
+    /// Closes a spare link when every link is in use, for a connection about to be asked for.
+    fn relay_room(&mut self, now: u64) {
+        let ms = self.ticks_ms();
+        if let Some(r) = self.relay.as_deref()
+            && r.full()
+            && let Some((id, at)) = r.spare(&self.tcp, ms)
+            && now >= at
+        {
+            self.relay_end(id, End::Spare);
+        }
+    }
+
+    /// Asks the host to open the waiting links, oldest first, while it has one free or one can be spared.
+    fn links_start(&mut self, now: u64) {
+        while self
+            .relay
+            .as_deref()
+            .is_some_and(|r| r.links.iter().any(|l| l.state == State::Waiting))
+        {
+            self.relay_room(now);
+            let Some(r) = self.relay.as_deref_mut().filter(|r| !r.full()) else {
+                return;
+            };
+            let Some(l) = r.links.iter_mut().find(|l| l.state == State::Waiting) else {
+                return;
+            };
+            l.state = State::Opening;
+            l.since = now;
+            l.last = now;
+            let (id, addr, port) = (l.id, l.addr, l.port);
+            r.ask(Ask::Open { id, addr, port });
         }
     }
 
@@ -644,12 +847,16 @@ impl Network {
     pub fn relay_next_due(&self) -> Option<u64> {
         let r = self.relay.as_deref()?;
         let ms = self.ticks_ms();
+        let waits = r.links.iter().any(|l| l.state == State::Waiting);
+        let spare = r.spare(&self.tcp, ms).filter(|_| waits).map(|(_, at)| at);
         r.links
             .iter()
             .map(|l| match l.state {
                 State::Opening => l.since + OPEN_WAIT_MS * ms,
+                State::Waiting => l.since + WAIT_MS * ms,
                 State::Open => (l.last + IDLE_MS * ms).min(l.since + LIFE_MS * ms),
             })
+            .chain(spare)
             .min()
     }
 

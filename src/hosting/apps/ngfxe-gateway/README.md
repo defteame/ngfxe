@@ -3,11 +3,11 @@
 # ngfxe-gateway
 
 The hosted site's gateway: it fetches, for the web phone, the sites a page cannot reach itself, and with
-`NGFXE_GW_RELAY=on` it relays a phone's own connections (a Java app's `socket://` and `datagram://`). The app's worker
-posts a `NetRequest`'s bytes (`ngfxe-emu-proto`) cross-origin to `/api/internet/v1`, and the gateway fetches the page
-by `ngfxe-host-fetch`'s rules under the hosted policy, its guard checking every hop. It stores no page, cookie or body:
-only its request lines and an abuser's address, seven days each ([the log](#the-log),
-[the abuse store](#blocks-and-the-abuse-store)).
+`NGFXE_GW_RELAY=on` it relays a phone's own connections (a Java app's `socket://` and `datagram://`, an `https://` site
+the phone opens itself). The app's worker posts a `NetRequest`'s bytes (`ngfxe-emu-proto`) cross-origin to
+`/api/internet/v1`, and the gateway fetches the page by `ngfxe-host-fetch`'s rules under the hosted policy, its guard
+checking every hop. It stores no page, cookie or body: only its request lines and an abuser's address, seven days each
+([the log](#the-log), [the abuse store](#blocks-and-the-abuse-store)).
 
 Its image is the `Dockerfile` beside this page: a static `linux/amd64` musl binary on distroless, both stages pinned by
 digest; `cargo xtask gateway image` builds it and runs its tests, and `ngfxe-gateway health` (asking the admin port's
