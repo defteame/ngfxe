@@ -23,7 +23,7 @@ use crate::{CStr, CallState, Effects, Purpose, SmsState, Vnet, Wait, inc, vlog, 
 
 /// The CP header: the transaction identifier (flag in bit 8: set by the side that did not originate the transaction,
 /// 24.007 s11.2.3.1.3) and PD 9.
-fn cp_header(ti: u8, ty: u8, m: &mut [u8]) -> usize {
+pub(crate) fn cp_header(ti: u8, ty: u8, m: &mut [u8]) -> usize {
     m[0] = (ti << 4) | PD_SMS;
     m[1] = ty;
     2

@@ -458,6 +458,65 @@ fn the_context_and_a_name_through_the_user_plane() {
     );
 }
 
+/// A text message over GPRS is refused at once, each time it comes (24.011 §6.3.1), so that the handset sends it on a
+/// dedicated channel; the handset's acknowledgement of the refusal ends the transaction.
+#[test]
+fn a_text_message_over_gprs_is_refused_at_once() {
+    // CP-DATA on the handset's transactions 3 and 4: RP-DATA (reference 1) with an SMS-SUBMIT of "Gm" to 5551234, and
+    // RP-SMMA (reference 2)
+    let submit = [
+        0x39, 0x01, 0x18, 0x00, 0x01, 0x00, 0x05, 0x91, 0x51, 0x55, 0x10, 0x00, 0x0E, 0x11, 0x00, 0x07, 0x81, 0x55,
+        0x15, 0x32, 0xF4, 0x00, 0x00, 0xA7, 0x02, 0xC7, 0x36,
+    ];
+    let room_again = [0x49, 0x01, 0x02, 0x06, 0x02];
+    // CP-ACK, then CP-DATA: RP-ERROR with the message's reference, cause 69
+    let refused = |head: u8, reference: u8| vec![vec![head, 0x04], vec![head, 0x01, 0x04, 0x05, reference, 0x01, 69]];
+
+    let mut ms = Ms::new();
+    let mut say = |l3: &[u8]| {
+        let f = ms.llc(llc::SAPI_SMS, l3);
+        ms.send_one_phase(&f);
+        ms.listen_out();
+        let sms = |f: &Vec<u8>| {
+            llc::parse_ui(f)
+                .filter(|u| u.sapi == llc::SAPI_SMS)
+                .map(|u| u.info.to_vec())
+        };
+        let got: Vec<_> = ms.frames.drain(..).filter_map(|f| sms(&f)).collect();
+        (got, ms.n.n_sms_mo)
+    };
+    for _ in 0..2 {
+        assert_eq!(
+            say(&submit),
+            (refused(0xB9, 1), 0),
+            "and again when the handset repeats it"
+        );
+    }
+    assert_eq!(say(&room_again), (refused(0xC9, 2), 0));
+}
+
+/// What needs no answer on the text messages' SAPI gets none: an acknowledgement, an error, another protocol, a
+/// transaction of the network's, a message cut short.
+#[test]
+fn only_a_text_message_is_refused_over_gprs() {
+    let quiet: [&[u8]; 7] = [
+        &[0x39, 0x04],
+        &[0x39, 0x10, 97],
+        &[0x38, 0x01, 0x02, 0x06, 0x02],
+        &[0xB9, 0x01, 0x02, 0x06, 0x02],
+        &[0x39, 0x01, 0x02, 0x02, 0x01],
+        &[0x39, 0x01, 0x02, 0x00],
+        &[0x39],
+    ];
+    let mut ms = Ms::new();
+    for l3 in quiet {
+        let f = ms.llc(llc::SAPI_SMS, l3);
+        ms.send_one_phase(&f);
+        assert_eq!(ms.n.gprs.sgsn.n_llc_dl, 0, "{l3:02X?}");
+    }
+    assert_eq!((ms.n.gprs.sgsn.n_llc_ul, ms.n.gprs.sgsn.n_llc_bad), (7, 0));
+}
+
 /// A handset that deactivates its context, or leaves GPRS, has stopped the synchronisation it was in the middle of.
 #[test]
 fn a_handset_that_hangs_up_ends_its_synchronisation() {

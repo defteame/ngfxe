@@ -23,7 +23,8 @@ two modes.
   Nokia's phones left their factory with it Off, ngfxe's factory makes them with it On. The start and the zone are the
   run's input, not snapshot facts.
 - `gprs`: with `gprs=1`, RLC/MAC on a PDCH, the SGSN (LLC, GMM) and the user plane to the operator's IP network
-  (`ngfxe-ipnet`).
+  (`ngfxe-ipnet`). Text messages are not carried here: a phone set to send them over GPRS is refused at once (24.011
+  6.3.1) and sends them on a dedicated channel.
 - `ota`: with the operator's internet on, its internet, MMS, push-to-talk and e-mail settings and the MMSC's
   notifications, pushed over SMS in the form each phone takes (the session says which, `Handset`). The 6610i, 7250i,
   3100 and 8310 take the OTA settings format. The 6220, 3220, 5140 and 6230 take OMA client provisioning [C]. The

@@ -10,12 +10,17 @@
 //! routing area; the READY timer the handset asked for; a P-TMSI), and ATTACH COMPLETE registers the handset, with no
 //! authentication or identity procedure. DETACH REQUEST gets DETACH ACCEPT unless the handset is switching off;
 //! ROUTING AREA UPDATE REQUEST gets ROUTING AREA UPDATE ACCEPT with no new P-TMSI.
+//!
+//! **Text messages.** The cell carries them on dedicated channels alone. A handset that tries GPRS first is told so at
+//! once (24.011 §6.3.1), and sends the message there.
 
 use ngfxe_gsm::ie;
-use ngfxe_gsm::l3::{PD_GMM, gmm};
+use ngfxe_gsm::l3::{PD_GMM, PD_SMS, gmm};
 use ngfxe_gsm::llc;
+use ngfxe_gsm::sms::{CP_ACK, CP_DATA, RP_CAUSE_NOT_IMPLEMENTED, RP_DATA_MS, RP_ERROR_NET, RP_SMMA_MS};
 
 use crate::bss::u32_enum;
+use crate::msc::cp_header;
 use crate::{Effects, Hex, Vnet, inc, vlog};
 
 /// The P-TMSI the SGSN allocates **\[S\]**; the handset's local TLLI follows from it (23.003 §2.6: 11, then its low 30
@@ -272,6 +277,31 @@ impl Vnet {
         }
     }
 
+    /// A CP message on SAPI 7 (24.011 §5.3.2.2). Text messages over GPRS are not activated: an RP-DATA or an RP-SMMA on
+    /// a transaction of the handset's gets RP-ERROR with cause 69, and the relay layer stays idle (§6.3.1, §6.3.3.2.1),
+    /// so the handset turns to the circuit-switched domain (§2.6). Its CP-ACK of the answer, and anything else, needs
+    /// none.
+    fn sms_over_gprs(&mut self, fx: &mut Effects, m: &[u8]) {
+        let &[head, CP_DATA, len, mti, mr, ..] = m else { return };
+        let own = head & 0x8F == PD_SMS; // the transaction flag 0: the sender's own
+        let whole = len >= 2 && 3 + usize::from(len) <= m.len();
+        if !own || !whole || !matches!(mti & 7, RP_DATA_MS | RP_SMMA_MS) {
+            return;
+        }
+        vlog!(
+            self,
+            fx,
+            "VNET sgsn: a text message over GPRS: RP-ERROR, cause {RP_CAUSE_NOT_IMPLEMENTED}"
+        );
+        let ti = (head >> 4) ^ 0x8;
+        let mut a = [0u8; 7];
+        let k = cp_header(ti, CP_ACK, &mut a);
+        self.send_l3(fx, llc::SAPI_SMS, &a[..k]);
+        let k = cp_header(ti, CP_DATA, &mut a);
+        a[k..].copy_from_slice(&[4, RP_ERROR_NET, mr, 1, RP_CAUSE_NOT_IMPLEMENTED]);
+        self.send_l3(fx, llc::SAPI_SMS, &a);
+    }
+
     /// A whole LLC frame from the handset with TLLI `tlli`, assembled from its RLC data blocks.
     pub(crate) fn sgsn_llc_ul(&mut self, fx: &mut Effects, tlli: u32, frame: &[u8]) {
         vlog!(self, fx, "VNET sgsn: ul tlli={tlli:08X}:{}", Hex(frame));
@@ -285,10 +315,10 @@ impl Vnet {
         let g = &mut self.gprs.sgsn;
         inc(&mut g.n_llc_ul);
         g.tlli = tlli;
-        if u.sapi == llc::SAPI_GMM {
-            self.sapi1(fx, u.info);
-        } else {
-            self.sndcp_ul(fx, u.sapi, u.info);
+        match u.sapi {
+            llc::SAPI_GMM => self.sapi1(fx, u.info),
+            llc::SAPI_SMS => self.sms_over_gprs(fx, u.info),
+            _ => self.sndcp_ul(fx, u.sapi, u.info),
         }
     }
 }

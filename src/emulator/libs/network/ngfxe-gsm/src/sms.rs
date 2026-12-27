@@ -35,6 +35,11 @@ pub const RP_ACK_NET: u8 = 0x03;
 pub const RP_ERROR_MS: u8 = 0x04;
 /// RP-ERROR, network to mobile.
 pub const RP_ERROR_NET: u8 = 0x05;
+/// RP-SMMA, mobile to network: it has room for messages again.
+pub const RP_SMMA_MS: u8 = 0x06;
+
+/// RP cause 69: requested facility not implemented (24.011 annex E-2).
+pub const RP_CAUSE_NOT_IMPLEMENTED: u8 = 69;
 
 const TON_NPI_INTL: u8 = 0x91; // international, ISDN/E.164
 const TON_NPI_UNKNOWN: u8 = 0x81; // unknown, ISDN/E.164
