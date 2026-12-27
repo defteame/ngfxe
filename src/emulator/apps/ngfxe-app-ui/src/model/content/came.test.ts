@@ -33,7 +33,7 @@ describe("a file from the phone", () => {
   });
 
   it("says what it is once it is here, and that it is saved only then", () => {
-    expect(at({ stage: "here" })).toEqual({ tone: "quiet", facts: ["23.5 KB", "JPEG photo"] });
+    expect(at({ stage: "here" })).toEqual({ tone: "quiet", facts: ["JPEG picture", "23.5 KB"] });
     expect(at({ stage: "here" }, true)).toEqual({ tone: "good", line: "Saved", facts: ["23.5 KB"] });
   });
 

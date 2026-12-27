@@ -187,11 +187,11 @@ impl Kind {
         }
     }
 
-    /// What it is, in words (`JPEG photo`).
+    /// What it is, in words (`JPEG picture`).
     #[must_use]
     pub const fn words(self) -> &'static str {
         match self {
-            Kind::Jpeg => "JPEG photo",
+            Kind::Jpeg => "JPEG picture",
             Kind::Gif => "GIF picture",
             Kind::Png => "PNG picture",
             Kind::Bmp => "BMP picture",

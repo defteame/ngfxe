@@ -22,7 +22,7 @@ export const FROM_THE_PHONE = "Files from the phone";
 /** What the menu and the card beside the phone are called: a phone that can send to the PC has one entry for both ways. */
 export const queueWords = (came: ReceivedView | null) => (came === null ? "Install queue" : "Send and receive files");
 /** Said under them while one isn't saved. */
-export const KEPT_UNTIL = "Not saved yet: kept here until the phone is closed.";
+export const KEPT_UNTIL = "Not saved yet: kept here until the phone is stopped.";
 /** How a file gets here: `pc` is what the phone calls this PC, on the phones and the ways that ask where to. */
 export const howItComes = (pc: string) =>
   `To get a file from the phone, choose Send there. If the phone asks where to, pick “${pc}”.`;
@@ -54,6 +54,6 @@ export function came(f: ReceivedFile, saved: boolean): Came {
       // its button says Save again: the row has no room for the kind beside it
       return saved
         ? { tone: "good", line: "Saved", facts: [filesSize(f.size)] }
-        : { tone: "quiet", facts: [filesSize(f.size), kindWords(f.kind)] };
+        : { tone: "quiet", facts: [kindWords(f.kind), filesSize(f.size)] };
   }
 }

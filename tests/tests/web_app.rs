@@ -3683,9 +3683,9 @@ fn shots_arg() -> Option<String> {
 /// Asserts a dropped game: before the drop the overlay showed it installs on the phone, and it installed over the
 /// cable into Games.
 fn installed_by_drop(test: &str, r: &serde_json::Value, game: &str) {
+    assert_eq!(r["installed"]["title"], game, "{test}: {r}");
     assert_eq!(
-        r["installed"]["words"],
-        format!("Installed: {game}: in Games or Applications").as_str(),
+        r["installed"]["words"], "Installed in Games or Applications",
         "{test}: {r}"
     );
     assert_eq!(r["cable"], true, "{test}: over the cable: {r}");

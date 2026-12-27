@@ -8,7 +8,7 @@ import type { Fact, FileKind, FileMark, FileView } from "./types";
 export type Medium = "picture" | "sound" | "video" | "text" | "app" | "other";
 
 const KINDS: Record<FileKind, { words: string; medium: Medium }> = {
-  jpeg: { words: "JPEG photo", medium: "picture" },
+  jpeg: { words: "JPEG picture", medium: "picture" },
   gif: { words: "GIF picture", medium: "picture" },
   png: { words: "PNG picture", medium: "picture" },
   bmp: { words: "BMP picture", medium: "picture" },
@@ -41,7 +41,7 @@ const KINDS: Record<FileKind, { words: string; medium: Medium }> = {
   unknown: { words: "File of an unknown kind", medium: "other" },
 };
 
-/** A kind in words: *JPEG photo*, *MIDI tone*. */
+/** A kind in words: *JPEG picture*, *MIDI tone*. */
 export function kindWords(kind: FileKind): string {
   return KINDS[kind].words;
 }

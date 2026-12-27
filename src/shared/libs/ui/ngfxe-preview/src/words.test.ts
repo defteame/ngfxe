@@ -20,11 +20,11 @@ describe("a file's words", () => {
   it("say its size, kind, time and what the host adds", () => {
     expect(rowFacts(file({ time: "2004-12-07T18:03:00" }), size, ["Graphics"])).toEqual([
       "22 B",
-      "JPEG photo",
+      "JPEG picture",
       "7 Dec 2004 18:03",
       "Graphics",
     ]);
-    expect(rowFacts(file({}), size)).toEqual(["22 B", "JPEG photo"]);
+    expect(rowFacts(file({}), size)).toEqual(["22 B", "JPEG picture"]);
   });
 
   it("read the phone's time as written, in no zone, and nothing that is no time", () => {

@@ -28,6 +28,13 @@ export interface Says {
 /** Whether the item is a program the phone installs, by its files' names: the phone asks about those alone. */
 export const isApp = (i: ItemView) => i.files.some((f) => /\.(?:sisx?|jar|jad)$/i.test(f));
 
+/** An item's kind as its line has it, in the form a file from the phone has (*JPEG picture*, `@ngfxe/preview`): "a calendar
+ *  entry (vCalendar)" is "Calendar entry". */
+export function kindOf(kind: string): string {
+  const one = kind.replace(/^an? /, "").replace(/ \(.*\)$/, "");
+  return one === "" ? "Unsupported" : one.charAt(0).toUpperCase() + one.slice(1);
+}
+
 /** What the phone's person does with a file that went into its Inbox (a card saved), in the phone's words. */
 const after = (i: ItemView) => i.routes[i.route ?? 0]?.after ?? [];
 
@@ -90,7 +97,7 @@ const step = (what: string, more: Partial<Says> = {}): Says => ({
 function askSays(i: ItemView, ask: PhoneAsk): Says {
   switch (ask.what) {
     case "accept":
-      return step("If the phone asks, accept the message from “ngfxe PC”.");
+      return step("If the phone asks, accept the file from “ngfxe PC”.");
     case "code":
       return step("If the phone asks for a code, enter", {
         code: ask.code,
@@ -138,7 +145,13 @@ export function says(i: ItemView): Says {
       // what isn't a program is not installed: sent is its good end, and the phone asks its person the rest
       if (!isApp(i)) {
         const rest = after(i).join(" ");
-        return { tone: "good", line: "Sent", ...(rest === "" ? {} : { note: `On the phone: ${ownWords(rest)}` }) };
+        if (rest === "") return { tone: "good", line: "Sent" };
+        // a step that begins with what the phone says names the phone itself
+        return {
+          tone: "good",
+          line: "Sent",
+          note: `${rest.startsWith("The phone ") ? "" : "On the phone: "}${ownWords(rest)}`,
+        };
       }
       if (s.ask && !s.late) return { ...askSays(i, s.ask), line: SENT_NOW };
       return {
@@ -151,7 +164,9 @@ export function says(i: ItemView): Says {
       };
     case "installed": {
       const done = isApp(i) ? "Installed" : "Saved";
-      return { tone: "good", line: s.words === "" ? done : `${done}: ${wayWords(s.words)}` };
+      // the core's words begin with the item's title, which stands over the line: "Saved in Gallery › Graphics"
+      const where = wayWords(s.words.startsWith(`${i.title}: `) ? s.words.slice(i.title.length + 2) : s.words);
+      return { tone: "good", line: where === "" ? done : `${done}${where.startsWith("in ") ? "" : ":"} ${where}` };
     }
     case "refused": {
       const r = refusedSays(i, s);

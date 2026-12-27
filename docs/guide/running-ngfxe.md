@@ -242,7 +242,7 @@ real PC. The card beside the phone opens with the file's name and size, and a sm
 - *Save* writes it where the browser puts downloads, or where you say in the desktop app. *Save all* saves several at
   once. Nothing is written before you press it.
 - A contact or a calendar entry is saved as the file the phone sent (`.vcf`, `.vcs`).
-- Files you have not saved are kept until the phone is closed.
+- Files you have not saved are kept until the phone is stopped.
 - The 6610i sends a contact this way (*Send bus. card*). *Send* in its Gallery makes a picture message instead.
 - On these phones the menu's entry is *Send and receive files*, for both ways. They are the phones with infrared (the
   6220, 6610i, 5140, 7250i, 8310, 6020, 6230 and 6600) and, over Bluetooth, the 7610.

@@ -17,7 +17,7 @@ import type { StoreApi } from "zustand/vanilla";
 
 import type { SendWay } from "@ngfxe/core";
 import type { Core, ImportFile, ItemView, PhoneFolder, Via } from "../core/types";
-import { isApp, wayWords } from "../model/content/says";
+import { isApp, kindOf, wayWords } from "../model/content/says";
 import { NO_CARD_TITLE } from "../model/files/words";
 import type { DragGuess } from "../model/input/dropRoute";
 import { addsByCard, cardIn, installsByCard, runningEarly, runningInstalls } from "./can";
@@ -213,9 +213,9 @@ export function sendVia(sendBy: string, ways: readonly SendWay[]): Via | null {
 }
 
 /** An item's kind as many of them, at a sentence's head: "a calendar entry (vCalendar)" is "Calendar entries". */
-function kindWords(kind: string): string {
-  const one = kind.replace(/^an? /, "").replace(/ \(.*\)$/, "");
-  return one.charAt(0).toUpperCase() + (one.endsWith("y") ? `${one.slice(1, -1)}ies` : `${one.slice(1)}s`);
+function kindsOf(kind: string): string {
+  const one = kindOf(kind);
+  return one.endsWith("y") ? `${one.slice(0, -1)}ies` : `${one}s`;
 }
 
 /** How an item goes where the way chosen does not take its kind: "Java apps are installed over the cable." (null where it
@@ -223,7 +223,7 @@ function kindWords(kind: string): string {
 export function otherWayWords(i: ItemView, chosen: Via | null): string | null {
   if (chosen === null || i.routes.length === 0 || i.routes.some((r) => r.via === chosen)) return null;
   const way = i.routes[i.route ?? 0];
-  return way ? `${kindWords(i.kind)} ${isApp(i) ? "are installed" : "go"} ${VIA_IN_WORDS[way.via]}.` : null;
+  return way ? `${kindsOf(i.kind)} ${isApp(i) ? "are installed" : "go"} ${VIA_IN_WORDS[way.via]}.` : null;
 }
 
 /** The chosen way's steps on the phone, as one sentence before anything is sent: "First, turn on ...". */

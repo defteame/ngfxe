@@ -544,7 +544,7 @@ const DEMO_AIR: ItemView = {
   id: 1,
   files: ["Harbour.jpg"],
   title: "Harbour.jpg",
-  kind: "a picture (JPEG)",
+  kind: "a JPEG picture",
   bytes: 61_200,
   routes: [
     {
@@ -560,9 +560,9 @@ const DEMO_AIR: ItemView = {
 };
 const DEMO_SENT: ItemView[] = [
   DEMO_AIR,
-  { ...DEMO_APP, id: 2, stage: { stage: "installed", words: "Applications › Games" } },
+  { ...DEMO_APP, id: 2, stage: { stage: "installed", words: "Demo: in Applications › Games" } },
   { ...DEMO_AIR, id: 3, files: ["Scale.mid"], title: "Scale.mid", kind: "a MIDI tone", bytes: 4_100 },
-  { ...DEMO_AIR, id: 4, files: ["Ball.gif"], title: "Ball.gif", kind: "a picture (GIF)", bytes: 1_019 },
+  { ...DEMO_AIR, id: 4, files: ["Ball.gif"], title: "Ball.gif", kind: "a GIF picture", bytes: 1_019 },
 ];
 
 /** The demo's queues (`MockOptions.queued`). */

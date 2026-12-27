@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ItemView } from "../../core/types";
-import { brief, inTurn, says, stageWords } from "./says";
+import { brief, inTurn, kindOf, says, stageWords } from "./says";
 
 type Stage = ItemView["stage"];
 
@@ -43,7 +43,7 @@ describe("a file on its way to the phone", () => {
   });
 
   it("says what the phone may be asking, as the page can't see it", () => {
-    expect(asked({ what: "accept" }).step).toBe("If the phone asks, accept the message from “ngfxe PC”.");
+    expect(asked({ what: "accept" }).step).toBe("If the phone asks, accept the file from “ngfxe PC”.");
     expect(asked({ what: "code", code: "1234" })).toMatchObject({
       step: "If the phone asks for a code, enter",
       code: "1234",
@@ -54,6 +54,16 @@ describe("a file on its way to the phone", () => {
     for (const ask of [{ what: "list" } as const, null]) expect(asked(ask)).toMatchObject({ tone: "quiet" });
   });
 
+  it("names a file's kind as a file from the phone has it, without an article or a format in brackets", () => {
+    for (const [kind, words] of [
+      ["a JPEG picture", "JPEG picture"],
+      ["an AMR recording", "AMR recording"],
+      ["a calendar entry (vCalendar)", "Calendar entry"],
+      ["", "Unsupported"],
+    ] as const)
+      expect(kindOf(kind)).toBe(words);
+  });
+
   it("counts what is sent", () => {
     const s = at({ stage: "sending", done: 63_739, total: 148_230 });
     expect(s.line).toBe("Sending Bomber.sis…");
@@ -61,8 +71,12 @@ describe("a file on its way to the phone", () => {
   });
 
   it("calls a program installed only where the phone's list has it", () => {
-    expect(at({ stage: "installed", words: "in the phone's menu" }).line).toBe("Installed: in the phone's menu");
-    expect(at({ stage: "installed", words: "Gallery › Images" }, PICTURE).line).toBe("Saved: Gallery\u00a0› Images");
+    expect(at({ stage: "installed", words: "Bomber 2: in Menu" }).line).toBe("Installed in Menu");
+    // where it is, the name not twice: it stands over the line
+    const saved = (words: string) => at({ stage: "installed", words }, PICTURE).line;
+    expect(saved("Harbour.jpg: in Gallery › Images")).toBe("Saved in Gallery\u00a0› Images");
+    expect(saved("on the memory card")).toBe("Saved: on the memory card");
+    expect(saved("")).toBe("Saved");
     // sent, and nobody touched the phone since: not said while its person may still be answering
     const inbox: Stage = { stage: "sent", ask: { what: "inbox" }, late: false };
     expect(at(inbox)).toEqual({
@@ -110,6 +124,12 @@ describe("a file on its way to the phone", () => {
       stage: { stage: "sent", ask: null, late: false },
     });
     expect(s).toEqual({ tone: "good", line: "Sent", note: "On the phone: Show then Save." });
+    // the phone is named once
+    const after = ['The phone says "File received": Show, then Save'];
+    const own = routes.map((r) => ({ ...r, after }));
+    expect(says({ ...PICTURE, routes: own, route: 0, stage: { stage: "sent", ask: null, late: false } }).note).toBe(
+      "The phone says “File received”: Show, then Save.",
+    );
   });
 
   it("doesn't speak of installing what is no program", () => {

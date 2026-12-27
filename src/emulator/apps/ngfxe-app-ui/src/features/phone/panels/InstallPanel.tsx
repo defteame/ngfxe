@@ -30,7 +30,7 @@ import { FLOATING } from "@ngfxe/ui-kit/components/surface";
 import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
 import type { ItemView, QueueCmd, Via } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
-import { brief, inTurn, isApp, percent, says, type Says } from "../../../model/content/says";
+import { brief, inTurn, isApp, kindOf, percent, says, type Says } from "../../../model/content/says";
 import { FROM_THE_PHONE, howItComes, queueWords } from "../../../model/content/came";
 import {
   cancellable,
@@ -140,7 +140,7 @@ function Item({ item, chosen, place }: { item: ItemView; chosen: Via | null; pla
           </span>
           <span className={cn("text-note text-muted-foreground tabular-nums", FACTS[place])}>
             {file}
-            {item.kind === "" ? "unsupported" : item.kind}
+            {kindOf(item.kind)}
             {/* a card written into Contacts sends no file */}
             {item.bytes === 0 ? null : (
               <>

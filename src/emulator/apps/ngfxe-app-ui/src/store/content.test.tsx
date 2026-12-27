@@ -35,7 +35,7 @@ describe("the install queue", () => {
     expect(h.store.getState().content.open).toBe(true);
     await until(() => h.store.getState().content.view?.items[0]?.stage.stage === "installed");
     const item = h.store.getState().content.view?.items[0];
-    expect(item && stageWords(item)).toBe("Installed: Game.jar: in the mock's memory");
+    expect(item && stageWords(item)).toBe("Installed in the mock's memory");
     expect(item && ended(item)).toBe(true);
     h.store.getState().contentCommand({ op: "clear" });
     await until(() => h.store.getState().content.view?.items.length === 0);
@@ -77,7 +77,7 @@ describe("the install queue", () => {
       h.store.getState().installFiles([jar()]);
     });
     const panel = await screen.findByRole("complementary", { name: "Install queue" });
-    await until(() => within(panel).queryByText("Installed: Game.jar: in the mock's memory") !== null);
+    await until(() => within(panel).queryByText("Installed in the mock's memory") !== null);
     // the mock offers two routes: the item's choice is shown once it ended
     expect(within(panel).getByRole("combobox", { name: "How Game.jar goes to the phone" })).toBeTruthy();
     await userEvent.click(within(panel).getByRole("button", { name: /Install again/ }));

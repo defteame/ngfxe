@@ -285,7 +285,7 @@ describe("a file on its way", () => {
     const box = screen.getByText(step).closest("[data-phone-step]");
     expect(box).toHaveTextContent("On the phone");
     expect(screen.queryByLabelText("Send by")).toBeNull();
-    expect(screen.getByText(/^Bomber\.sis · a Symbian app/)).toBeInTheDocument();
+    expect(screen.getByText(/^Bomber\.sis · Symbian app/)).toBeInTheDocument();
     // one file: its own Cancel, and nothing for several
     expect(screen.getAllByRole("button").map((b) => b.textContent.trim())).toEqual(["Add files…", "", "Cancel"]);
   });
