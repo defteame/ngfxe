@@ -44,6 +44,7 @@ use crate::shared;
 use crate::shared::volume;
 
 pub mod content;
+pub mod settings;
 
 /// Cites a cell of the 2300's product catalog folder.
 macro_rules! folder {
@@ -456,10 +457,7 @@ static PINS_0811: BuildPins = BuildPins {
         sha256: "288580a4198168865989afaa6d08ceefde5f090016266bf3b0bf5f2b5a875f51",
     }),
     board: &RM4_0532,
-    settings: Fact::d(
-        &shared::settings::AUTO_UPDATE_RM4,
-        shared::settings::AUTO_UPDATE_OLDER_WHY,
-    ),
+    settings: Fact::d(&settings::AUTO_UPDATE_RM4, shared::settings::AUTO_UPDATE_OLDER_WHY),
     ev: Ev::c(
         "survey:boards (the package as the library holds it, its members for 0512113.ini; the MCU image decrypted, its \
          SHA-256 the catalog's key) [C:run]",

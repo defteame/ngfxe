@@ -24,6 +24,7 @@ use crate::shared;
 use crate::shared::volume;
 
 pub mod content;
+pub mod settings;
 
 /// Cites a cell of the 8310's product catalog folder.
 macro_rules! folder {
@@ -343,9 +344,9 @@ static PACKAGE: PackageRule = PackageRule {
          records made from the Hagar model, and the phone registers in both cases [C:run]",
     ),
     settings: Some(Fact::d(
-        &shared::settings::SETTINGS_NHM7,
+        &settings::SETTINGS_NHM7,
         "ngfxe:tests/tests/factory/unregistered.rs, early_built (06.04's image, both records in its store). Both are \
-         06.20's own (ngfxe_products_upp::shared::settings). With them 06.04, 06.01, 05.80 and 05.57 take the \
+         06.20's own (ngfxe_products_upp::products::nhm7::settings). With them 06.04, 06.01, 05.80 and 05.57 take the \
          network's time and call by the voice tag of a name on the card; 06.04 without them does neither, and its \
          full factory set writes both in the same form; 05.57 writes 66/26 itself, the same [C:run]",
     )),
@@ -389,7 +390,7 @@ static PINS_0620: BuildPins = BuildPins {
         sha256: "fc125c78f490dd7a20c8f032d95ef4cbd3420dee9a8e9fcfe333a367bc6ee45a",
     }),
     board: &NHM7_0801,
-    settings: Fact::d(&shared::settings::SETTINGS_NHM7, shared::settings::SETTINGS_NHM7_WHY),
+    settings: Fact::d(&settings::SETTINGS_NHM7, settings::SETTINGS_NHM7_WHY),
     ev: Ev::c(
         "survey:boards (the package as the library holds it, its members for 0504485.ini; the MCU image decrypted, its \
          SHA-256 the catalog's key) [C:run]",

@@ -37,6 +37,7 @@ use crate::shared;
 use crate::shared::volume;
 
 pub mod content;
+pub mod settings;
 
 /// Cites a cell of the 1600's catalog folder.
 macro_rules! folder {
@@ -366,10 +367,7 @@ static PINS_0702: BuildPins = BuildPins {
         sha256: "0f77b05b6632e30615958d51a82dd9355343c1faab82ab9d98513b06d66c0836",
     }),
     board: &RH64_R1,
-    settings: Fact::d(
-        &shared::settings::AUTO_UPDATE_RH64,
-        shared::settings::AUTO_UPDATE_OLDER_WHY,
-    ),
+    settings: Fact::d(&settings::AUTO_UPDATE_RH64, shared::settings::AUTO_UPDATE_OLDER_WHY),
     ev: Ev::c(
         "survey:firmware (the package as the library holds it, its members for 0525087.ini; the MCU image decrypted, its \
          SHA-256 the catalog's key) [C:run]",

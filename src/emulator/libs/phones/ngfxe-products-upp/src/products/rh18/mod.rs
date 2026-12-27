@@ -43,6 +43,7 @@ use crate::shared;
 use crate::shared::volume;
 
 pub mod content;
+pub mod settings;
 
 /// Cites a cell of the 1100's product catalog folder.
 macro_rules! folder {
@@ -489,10 +490,7 @@ static PINS_0811: BuildPins = BuildPins {
         sha256: "1d154cbf1337e35e2e5d3ec5c842bcf1d9c3a99ee10c071be98b4e1f4c60b49e",
     }),
     board: &RH18_0881,
-    settings: Fact::d(
-        &shared::settings::AUTO_UPDATE_RH18,
-        shared::settings::AUTO_UPDATE_OLDER_WHY,
-    ),
+    settings: Fact::d(&settings::AUTO_UPDATE_RH18, shared::settings::AUTO_UPDATE_OLDER_WHY),
     ev: Ev::c(
         "survey:boards (the package as the library holds it, its members for 0510227.ini; the MCU image decrypted, \
          its SHA-256 the catalog's key) [C:run]",
