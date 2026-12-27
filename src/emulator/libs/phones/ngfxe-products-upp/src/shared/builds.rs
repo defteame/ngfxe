@@ -22,27 +22,8 @@ pub const STAND_IN: DspDefaults = DspDefaults::All(DspImpl::Hle);
 /// The DSP every later build's goldens and dies were recorded on: the DSP's own code.
 pub const OWN_CODE: DspDefaults = DspDefaults::All(DspImpl::Lle);
 
-/// The golden shard of the menu set `rh20`: the menus the RH-20 builds' scenarios walk (`tests/scenarios/builds.toml`'s
-/// `menus`).
-pub const SHARD_RH20: &str = "tests/golden/scenarios/upp/rh20.json";
-
-/// The golden shard of the menu set `rh19` (the 3100's own menus: no camera, no radio).
-pub const SHARD_RH19: &str = "tests/golden/scenarios/upp/rh19.json";
-
 /// The golden shard of the menu set `rm37`.
 pub const SHARD_RM37: &str = "tests/golden/scenarios/upp/rm37.json";
-
-/// The golden shard of the menu set `rh37` (Series 40 second edition: the five-way key's select between the soft
-/// keys).
-pub const SHARD_RH37: &str = "tests/golden/scenarios/upp/rh37.json";
-
-/// The golden shard of the menu set `npl5` (the 5140's own menus: the five-way key's select opens the menu,
-/// Applications is its ninth item).
-pub const SHARD_NPL5: &str = "tests/golden/scenarios/upp/npl5.json";
-
-/// The golden shard of the menu set `rm30` (the 6020's own menus: the five-way key's select opens the menu, Push to
-/// talk is its seventh item, Web its tenth).
-pub const SHARD_RM30: &str = "tests/golden/scenarios/upp/rm30.json";
 
 /// A verified build's own columns: what [`Verified::build`] does not fix.
 #[derive(Clone, Copy, Debug)]
@@ -70,7 +51,7 @@ pub struct Verified {
     /// The SHA-256 of its die laid without a product file, as `tests/tests/factory.rs`'s `built_bare` pins it; `None`
     /// where that test lays none.
     pub bare_die: Option<&'static str>,
-    /// Its menu set's golden shard (a `SHARD_*`).
+    /// Its menu set's golden shard: the phone's own (its module's `SHARD`), or one here that two phones' menus share.
     pub shard: &'static str,
     /// How the build is known.
     pub ev: Ev,

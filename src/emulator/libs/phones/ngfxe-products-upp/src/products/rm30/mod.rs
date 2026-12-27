@@ -372,6 +372,10 @@ static PINS_0352: BuildPins = BuildPins {
     ev: Ev::c("survey:boards (the package, its MCU image decrypted and verifying, its members)"),
 };
 
+/// The golden shard of the menu set `rm30` (the 6020's own menus: the five-way key's select opens the menu, Push to
+/// talk is its seventh item, Web its tenth).
+const SHARD: &str = "tests/golden/scenarios/upp/rm30.json";
+
 /// MCU SW 05.22 (dated 23-05-07), the 6020's newest, verified on the DSP's own code. Its program uses the later MDI
 /// layout and, as the 3220's 06.22, its assert handler and reset routine are the landmark set `dct4_0622`'s.
 pub static V0522: Build = Build {
@@ -393,7 +397,7 @@ pub static V0522: Build = Build {
         accessory_ids: &accessory_ids::RM30_0522,
         die: "edea9c6abeb3340086400f0ddc922650d85b796c6ceb2ae875c361d151478357",
         bare_die: None,
-        shard: shared::builds::SHARD_RM30,
+        shard: SHARD,
         ev: Ev::c(folder!(
             "builds.yaml: the build 3fbf7efcaae87916b079cfc07dc850d242909ae2bcb175d4953663a8cd891d82 (MCU 5.22); \
              its scenarios recorded twice alike and their pictures looked at, on the DSP's own code [C:run]"

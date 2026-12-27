@@ -463,6 +463,10 @@ static PINS_0622: BuildPins = BuildPins {
     ),
 };
 
+/// The golden shard of the menu set `rh37` (Series 40 second edition: the five-way key's select between the soft
+/// keys).
+const SHARD: &str = "tests/golden/scenarios/upp/rh37.json";
+
 /// MCU SW 06.22, **verified**: the 3220's latest retail build, the build of its (product, die revision) that the
 /// `Verified` bar names. Its program uses the later MDI layout. Its only die is laid by `dct4-image` from the package
 /// alone (`bare_die` is `None`). On the DSP's own code, its only mode, it boots, takes keys, makes and takes calls, plays
@@ -487,7 +491,7 @@ pub static V0622: Build = Build {
         accessory_ids: &accessory_ids::RH37_0622,
         die: "4b37cb1bdd8fa7e461d9d7c296d77b44dcc16f5634a17d763db03047d2a42df8",
         bare_die: None,
-        shard: builds::SHARD_RH37,
+        shard: SHARD,
         ev: Ev::c(
             "the product catalog, its folder dct4/3220-rh37, builds.yaml: the build \
          af5c49b5f77dfe34a01f8d6e379744c86b1b233cc319e517d229e9789c05ba50 (MCU 6.22); survey:dossiers (the \

@@ -258,8 +258,9 @@ To verify a build:
 5. Its status, `BuildStatus::Verified`:
    - the dies' SHA-256s (`ngfxe factory build --json`);
    - the DSP they were recorded on;
-   - the golden shard of its menu set (the screen hashes of every build that walks those menus), named in
-     `shared/builds.rs`. The 7250i walks the 6610i's menus, `rm37`.
+   - the golden shard of its menu set (the screen hashes of every build that walks those menus), named in the
+     phone's own module. Only a set that two phones walk is named in `shared/builds.rs`: the 7250i walks the
+     6610i's menus, `rm37`.
 6. Its scenario goldens:
    1. Run `ngfxe scenario record`. It runs the menu set's scripts (`tests/scenarios/menus/`) and writes the frames
       and an `index.html` outside the tree.

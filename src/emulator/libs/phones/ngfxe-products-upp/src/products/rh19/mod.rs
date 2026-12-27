@@ -374,6 +374,9 @@ static PINS_0310: BuildPins = BuildPins {
     ev: PINS_EV,
 };
 
+/// The golden shard of the menu set `rh19` (the 3100's own menus: no camera, no radio).
+const SHARD: &str = "tests/golden/scenarios/upp/rh19.json";
+
 /// MCU SW 06.31 (dated 25-11-05), the newest, which names the phone a 3120 as well. Verified on its DSP's own code: its
 /// die is the factory's, laid with 3100.PM's store (`ngfxe factory build rh19-v0631`; without the product file
 /// `rh19-v0631-bare`, a die of its own).
@@ -394,7 +397,7 @@ pub static V0631: Build = Build {
     accessory_ids: None,
     status: BuildStatus::Verified {
         die: "41bee2c26440783049490e04c4b05761c4287ca93b3b0ff803fe4eb3a1e270d9",
-        shard: builds::SHARD_RH19,
+        shard: SHARD,
         bare_die: Some("b018f6cfb23e178d1d38bf2754929e1269f7828431c0bd73bab3094217f5d0dc"),
         dsp: builds::OWN_CODE,
     },
@@ -422,7 +425,7 @@ pub static V0310: Build = Build {
     accessory_ids: None,
     status: BuildStatus::Verified {
         die: "e64ca55ff1b12601cd81d81aff297c78489ee249116d48de78b205dea8a9a55e",
-        shard: builds::SHARD_RH19,
+        shard: SHARD,
         bare_die: None,
         dsp: builds::OWN_CODE,
     },

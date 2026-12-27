@@ -488,6 +488,10 @@ static PINS_0634: BuildPins = BuildPins {
     ),
 };
 
+/// The golden shard of the menu set `rh20`: the menus the RH-20 builds' scenarios walk (`tests/scenarios/builds.toml`'s
+/// `menus`).
+const SHARD: &str = "tests/golden/scenarios/upp/rh20.json";
+
 /// MCU SW 04.08.
 pub static B0408: Build = Verified {
     id: "rh20-0408",
@@ -501,7 +505,7 @@ pub static B0408: Build = Verified {
     accessory_ids: &accessory_ids::RH20_0408,
     die: "17180df39d3f91cb1aac7a4561605851084ff2083a2831143a8ed5a5e260da98",
     bare_die: Some("9a166f7d79bfb812a250bbce01980c3dd836fe3fdd98bcd28cda6c02f3f45411"),
-    shard: builds::SHARD_RH20,
+    shard: SHARD,
     ev: Ev::c(
         "survey:boards (the 04.08 build's identity block \"V 04.08\", RH-20); its die the goldens' \
          (tests/golden/scenarios/upp/rh20.json _dies)",
@@ -522,7 +526,7 @@ pub static B0634: Build = Verified {
     accessory_ids: &accessory_ids::RH20_0634,
     die: "8cfc899ab2033bbe7fa34b6cfa9222cbbfa740177bd46f485088c0d8544e8854",
     bare_die: Some("ade71dacf6760d777c4136312053ef560cbfdaae6ef336550d7a78f6606d7f05"),
-    shard: builds::SHARD_RH20,
+    shard: SHARD,
     ev: Ev::c(
         "survey:boards (the 06.34 build, the bench unit's); its die the goldens' \
          (tests/golden/scenarios/upp/rh20.json _dies)",

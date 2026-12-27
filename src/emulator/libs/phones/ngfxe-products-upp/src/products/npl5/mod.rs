@@ -479,6 +479,10 @@ static PINS_0317: BuildPins = BuildPins {
     )),
 };
 
+/// The golden shard of the menu set `npl5` (the 5140's own menus: the five-way key's select opens the menu,
+/// Applications is its ninth item).
+const SHARD: &str = "tests/golden/scenarios/upp/npl5.json";
+
 /// MCU SW 3.17 (dated 17-02-05), **verified**: the 5140's latest retail build. Its program is the later DSP
 /// generation's, with the later MDI layout (`MAILBOX_RINGS_250_500`: the MCU's descriptor names it, and with it the
 /// probe's dialogue completed) \[C:run\]. Its only die is laid by `dct4-areas` from the package alone (`bare_die` is
@@ -500,7 +504,7 @@ pub static V0317: Build = Verified {
     accessory_ids: &accessory_ids::NPL5_0317,
     die: "ae7db99b4b97e03055d9d349bc59ffcbb74063d328f9335116da2e2cee9fd832",
     bare_die: None,
-    shard: builds::SHARD_NPL5,
+    shard: SHARD,
     ev: Ev::c(
         "the product catalog, its folder dct4/5140-npl5, builds.yaml: the build \
          690dd5c5b12aed7b78f33dc610640cfceb4e10aae893d89939c2b11fc3f0891b (MCU 3.17); survey:dossiers (its die by \
