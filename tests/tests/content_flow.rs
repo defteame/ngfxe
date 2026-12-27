@@ -965,7 +965,12 @@ struct Drives {
     asks: Option<String>,
     /// How often it still refuses to open a file after a program was installed: its installer closes.
     closing: u8,
+    /// The step in the middle of which its cable comes out.
+    leaves: Option<Step>,
 }
+
+/// Which of a job's steps is meant.
+type Step = fn(&FileStep) -> bool;
 
 impl Drives {
     fn step(&mut self, s: &FileStep) -> FileAnswer {
@@ -1026,16 +1031,19 @@ impl Drives {
         for s in steps {
             // a list's bytes, then a file's
             let (done, total) = match s {
+                FileStep::Write { data, .. } if self.leaves.is_some() => (1, data.len() as u64),
                 FileStep::Write { data, .. } => (data.len() as u64, data.len() as u64),
                 _ => (91, 91),
             };
             ups.push(Update::Progress { id, done, total });
         }
-        let answers = steps.iter().map(|s| self.step(s)).collect();
-        ups.push(Update::Finished {
-            id,
-            result: Ok(Outcome::Files(answers)),
-        });
+        let result = if self.leaves.is_some_and(|at| steps.iter().any(at)) {
+            let left = irda::Error::Timeout(String::from("the phone left the USB cable"));
+            Err(JobError::Link(left))
+        } else {
+            Ok(Outcome::Files(steps.iter().map(|s| self.step(s)).collect()))
+        };
+        ups.push(Update::Finished { id, result });
         ups
     }
 
@@ -1307,6 +1315,77 @@ fn a_program_its_person_did_not_install_leaves_no_file() {
         }
     ));
     assert!(drives.files.is_empty(), "taken back");
+}
+
+/// The cable comes out on the way. This phone deletes by itself what it got of a file, so nothing is said to be there; a
+/// program that it had whole is. The words have the file's name, not its path.
+#[test]
+fn a_broken_send_says_what_is_known_to_be_on_the_phone() {
+    let writes = |s: &FileStep| matches!(s, FileStep::Write { .. });
+    let deletes = |s: &FileStep| matches!(s, FileStep::Delete { .. });
+    let one = || file("One.jar", synth::jar("One", 0x00FF00, ""));
+    let refused = |words: &str, why, left| Stage::Refused {
+        words: words.to_owned(),
+        by: RefusedBy::Link,
+        why,
+        left,
+    };
+    let cut = refused(
+        "writing p.gif: the phone left the USB cable",
+        RefusedWhy::Stopped,
+        false,
+    );
+    let unopened = refused(
+        "the phone stopped answering before it opened One.jar",
+        RefusedWhy::Other,
+        true,
+    );
+    let ways: [(ContentFile, Step, Stage); 2] = [
+        (file("p.gif", synth::gif()), writes, cut),
+        (one(), |s| matches!(s, FileStep::Open { .. }), unopened),
+    ];
+    let start = |f: ContentFile, leaves| {
+        let mut flow = over_usb(with_drives());
+        flow.add(vec![f]);
+        let drives = Drives {
+            leaves,
+            ..Drives::default()
+        };
+        (flow, Port::default(), drives)
+    };
+    let stage = |flow: &Flow| flow.view().items[0].stage.clone();
+    for (f, at, end) in ways {
+        let (mut flow, mut port, mut drives) = start(f, Some(at));
+        pass(&mut flow, &mut port, &mut drives, Duration::ZERO);
+        assert_eq!(stage(&flow), end);
+    }
+
+    // cancelled, and the delete doesn't reach the phone: at its installer the whole file is there
+    let (mut flow, mut port, mut drives) = start(one(), None);
+    pass(&mut flow, &mut port, &mut drives, Duration::ZERO);
+    drives.leaves = Some(deletes);
+    flow.command(QueueCmd::Cancel { item: 1 });
+    pass(&mut flow, &mut port, &mut drives, Duration::from_secs(1));
+    let words = String::from("One.jar is still on the phone: delete it in Phone content");
+    assert_eq!(stage(&flow), Stage::Cancelled { words });
+
+    // and on its way nothing is known to be
+    let (mut flow, mut port, mut drives) = start(file("p.gif", synth::gif()), Some(deletes));
+    let (t, id) = loop {
+        flow.pump(&mut port, Duration::ZERO);
+        let (t, id, job) = port.jobs.last().cloned().expect("a job");
+        if matches!(&job, Job::Files { steps, .. } if steps.iter().any(writes)) {
+            break (t, id);
+        }
+        for u in drives.job(id, &job) {
+            flow.update(t, &u);
+        }
+    };
+    flow.command(QueueCmd::Cancel { item: 1 });
+    let result = Err(JobError::Stopped(String::from(CANCELLED)));
+    flow.update(t, &Update::Finished { id, result });
+    pass(&mut flow, &mut port, &mut drives, Duration::ZERO);
+    assert_eq!(stage(&flow), Stage::Cancelled { words: String::new() });
 }
 
 /// The phone goes back to a snapshot while its installer asks: the item ends, and the queue goes on.

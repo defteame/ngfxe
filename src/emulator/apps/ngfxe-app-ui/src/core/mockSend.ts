@@ -64,7 +64,8 @@ const WAYS = {
   not_taken: [checked, connecting, no("not_taken", "It is made for another kind of phone.")],
   installer_open: [...SENT, no("installer_open")],
   declined: [...SENT, asks({ what: "install" }), no("declined")],
-  stopped: [checked, connecting, sending(0.43), no("stopped", "The phone was switched off.", true)],
+  stopped: [checked, connecting, sending(0.43), no("stopped", "", true)],
+  broken: [checked, connecting, sending(0.43), no("stopped")],
   cancelling: [checked, connecting, sending(0.43), { stage: "cancelling" }],
   cancelled: [checked, connecting, sending(0.43), { stage: "cancelling" }, { stage: "cancelled", words: "" }],
 } satisfies Record<string, Stage[]>;

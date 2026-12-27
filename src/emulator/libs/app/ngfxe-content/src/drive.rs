@@ -176,6 +176,17 @@ impl DrivePut {
         self.at == At::Look
     }
 
+    /// Whether the phone said that it has the whole file. Of one cut off on its way it may have nothing: a 7610 deletes the
+    /// part it got by itself once the link is gone \[C:run\].
+    pub(crate) fn whole(&self) -> bool {
+        matches!(self.at, At::Open | At::Look)
+    }
+
+    /// The file's name on the phone, as the page has it.
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
     /// Whether the job under way only looks where the file would go: it carries nothing of it.
     pub(crate) fn looks(&self) -> bool {
         matches!(self.at, At::Drives | At::Entries)
@@ -186,13 +197,13 @@ impl DrivePut {
         self.at == At::Write && whole == self.size
     }
 
-    /// What the next job does, for its failure's words.
+    /// What the next job does, for its failure's words: with the file's name, never its path.
     pub(crate) fn doing(&self) -> String {
         match self.at {
             At::Drives => String::from("looking for the phone's drives"),
-            At::Entries | At::Look => format!("looking into {}", self.folder),
-            At::Write => format!("writing {}", self.path()),
-            At::Open => format!("opening {}", self.path()),
+            At::Entries | At::Look => format!("looking into the folder of {}", self.name),
+            At::Write => format!("writing {}", self.name),
+            At::Open => format!("opening {}", self.name),
         }
     }
 

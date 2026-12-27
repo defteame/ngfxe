@@ -824,6 +824,7 @@ const SEND_STATES = [
   "installer_open",
   "declined",
   "stopped",
+  "broken",
   "cancelling",
   "cancelled",
   "several",

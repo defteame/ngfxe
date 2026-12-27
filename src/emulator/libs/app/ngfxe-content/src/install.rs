@@ -296,7 +296,8 @@ impl Install {
                 self.take_off(at)
             }
             Err(why) => {
-                self.left = !self.wrote.is_empty();
+                // a phone back at a snapshot may never have had it
+                self.left = !self.wrote.is_empty() && !matches!(result, Err(JobError::Stopped(_)));
                 self.finish(Next::Stopped(why))
             }
         }
@@ -385,20 +386,22 @@ impl Install {
             return Next::Person;
         };
         if undone {
-            let gone = match result {
+            // by the phone's word on the delete; without one, a file it had whole
+            self.left = match result {
                 Ok(Outcome::Files(a)) => match a.first() {
-                    Some(FileAnswer::Done) => true,
+                    Some(FileAnswer::Done) => false,
                     // the phone has none of that name (OBEX's Not Found)
-                    Some(FileAnswer::Refused { code, .. }) => code & 0x7F == 0x44,
-                    _ => false,
+                    Some(FileAnswer::Refused { code, .. }) => code & 0x7F != 0x44,
+                    Some(_) => true,
+                    None => d.whole(),
                 },
-                _ => false,
+                Err(JobError::Stopped(_)) => false,
+                _ => d.whole(),
             };
             let mut why = self.stops.take().unwrap_or_default();
-            if self.cancelled && !gone {
-                why = format!("{} is still on the phone: delete it in Phone content", d.path());
+            if self.cancelled && self.left {
+                why = format!("{} is still on the phone: delete it in Phone content", d.name());
             }
-            self.left = !gone;
             return self.finish(Next::Stopped(why));
         }
         let answers = match result {
@@ -408,8 +411,13 @@ impl Install {
             Err(e) if d.given() && !matches!(e, JobError::Stopped(_)) => return Next::Person,
             Err(e) => {
                 self.why = Why::of(e);
-                self.left = !d.given() && d.undo().is_some();
-                let why = format!("{}: {e}", d.doing());
+                self.left = d.whole() && !matches!(e, JobError::Stopped(_));
+                let mut why = format!("{}: {e}", d.doing());
+                // all of it was sent, and nothing asks its person to install it
+                if self.left && matches!(self.why, Why::NoAnswer | Why::Stopped) {
+                    self.why = Why::Other;
+                    why = format!("the phone stopped answering before it opened {}", d.name());
+                }
                 return self.finish(Next::Stopped(why));
             }
         };
@@ -563,6 +571,8 @@ impl Install {
                 .filter(|(_, done)| !matches!(done, FileDone::Deleted | FileDone::Gone))
                 .map(|(f, _)| f)
                 .collect(),
+            // back at a snapshot, the phone may never have had them
+            Err(JobError::Stopped(_)) => Vec::new(),
             _ => self.cleaning.iter().collect(),
         }
     }
@@ -775,7 +785,7 @@ impl Install {
             PcOp::FsPathWriteFile { path, file, chunk } => match self.handle {
                 None => {
                     let step = self.request(format!("make the file {path}"), phonet::open_new(&path), 0);
-                    let doing = format!("making the file {path}");
+                    let doing = format!("making the file {}", self.plan_file(file)?.name);
                     self.script(Wait::Opened, doing, alloc::vec![step], 0)
                 }
                 Some(h) => {
@@ -1012,15 +1022,15 @@ impl Install {
                             }
                         }
                         (
-                            PcOp::FsPathCheckFolder { path, name },
+                            PcOp::FsPathCheckFolder { name, .. },
                             Answer::Listed {
                                 result: 0, name: got, ..
                             },
                         ) => {
                             if got != name {
                                 return Err(format!(
-                                    "the phone's entry {path} is {got:?}, not the folder {name:?} this build's \
-                                     content caps name"
+                                    "the phone has {got:?} in the place of the folder {name:?} this build's content \
+                                     caps name"
                                 ));
                             }
                         }
@@ -1031,8 +1041,9 @@ impl Install {
                             },
                         ) => {}
                         (PcOp::FsPathFree { path }, Answer::Listed { result: 0, .. }) => {
+                            let name = path.rsplit('\\').next().unwrap_or_default();
                             return Err(format!(
-                                "{path}: a file of that name is on the phone already — it would be replaced (delete \
+                                "{name}: a file of that name is on the phone already — it would be replaced (delete \
                                  or rename it on the phone, or rename the file)"
                             ));
                         }

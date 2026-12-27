@@ -535,9 +535,12 @@ takes no such file says so before anything is sent.
 What goes into a phone's Inbox ends as `sent`: its person does the rest there, whenever they like. A program is
 `installed` once the phone's own list has it: whoever reads that list says so (`content` with `listed`). The item's
 route says beforehand that it ends this way (`listed`). A refusal says of what kind it is (`why`: no answer, no
-room, not a file for this phone) and whether something written is still on the phone (`left`). With the USB cable out
-in the middle of a file the FBUS cable is in its place at once, and over it the phone deletes what it got; the 6230 has a
-file open until it is told to close it, and deletes none that is open.
+room, not a file for this phone) and whether something written is known to be on the phone still (`left`). It is where
+the phone answered over the FBUS cable that it had made the file, and then nothing more, or that it had taken the whole
+of it. With the USB cable out in the middle of a file the FBUS cable is in its place at once, and over it the phone
+deletes what it got; the 6230 has a file open until it is told to close it, and deletes none that is open. A 7610 deletes
+by itself what it got of a file whose link ended, and a file on its way into an Inbox is not known to be there, so
+nothing is said of a part then. The words name a file as *Phone content* does, without its path.
 
 A phone whose PC Suite service shows its drives (the 7610, over USB) gets a file onto one of them: into the folder for
 its kind on the memory card, where one is in and has room, else in the phone's own memory. If the name is there already,

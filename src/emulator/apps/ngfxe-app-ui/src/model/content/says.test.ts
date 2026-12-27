@@ -23,11 +23,13 @@ const APP: ItemView = {
 const PICTURE: ItemView = { ...APP, files: ["Harbour.jpg"], title: "Harbour.jpg", kind: "a picture" };
 
 type Asked = NonNullable<Extract<Stage, { stage: "waiting_phone" }>["ask"]>;
-type Why = Extract<Stage, { stage: "refused" }>["why"];
+type Refused = Extract<Stage, { stage: "refused" }>;
+type Why = Refused["why"];
 
 const at = (stage: Stage, i = APP) => says({ ...i, stage });
 const asked = (ask: Asked | null, i = APP) => at({ stage: "waiting_phone", words: "", ask }, i);
-const no = (why: Why, words = "", left = false) => at({ stage: "refused", by: "phone", why, words, left });
+const no = (why: Why, words = "", left = false, by: Refused["by"] = "phone", i = APP) =>
+  at({ stage: "refused", by, why, words, left }, i);
 
 describe("a file on its way to the phone", () => {
   it("sets the person's step on the phone apart, and says that the rest goes by itself", () => {
@@ -197,9 +199,28 @@ describe("a file on its way to the phone", () => {
       line: "Not installed",
       note: "The phone takes no such file.",
     });
-    expect(no("stopped", "The phone was switched off.", true).note).toBe(
-      "The phone was switched off. Part of it is still on the phone.",
+  });
+
+  it("says after a send that broke off what helps, and that the phone has some of it only where that is known", () => {
+    const LEFT = "What was sent is still on the phone. Delete it in Phone content, then send it again.";
+    const cut = "writing Harbour.jpg: the phone left the USB cable";
+    const line = "Stopped before all of it was sent";
+    // nothing of how the file went, which is the log's
+    expect(no("stopped", cut, false, "link", PICTURE)).toEqual({ tone: "bad", line, note: "Send it again." });
+    expect(no("stopped", cut, true, "link", PICTURE)).toEqual({ tone: "bad", line, note: LEFT });
+    expect(no("stopped", "writing a.jpg: the phone went back to a snapshot", false, "stopped").note).toBe(
+      "The phone went back to a snapshot. Send it again.",
     );
+    expect(no("no_answer", "", true).note).toBe(LEFT);
+    expect(no("no_room", "", true).note).toBe(`It needs 148 KB. Make room on the phone first. ${LEFT}`);
+    expect(no("installer_open", "", true).note).toBe(`Finish that on the phone. ${LEFT}`);
+    // the core's words are a sentence before the next one begins, and a file's name stays as it is
+    expect(no("other", "the phone stopped answering before it opened Bomber.sis", true).note).toBe(
+      `The phone stopped answering before it opened Bomber.sis. ${LEFT}`,
+    );
+    const own = { ...PICTURE, files: ["harbour.jpg"], title: "harbour.jpg" };
+    const taken = "harbour.jpg: a file of that name is on the phone already";
+    expect(no("other", taken, false, "phone", own).note).toBe(`${taken}.`);
   });
 
   it("names no way to the phone of its own", () => {
@@ -272,9 +293,9 @@ describe("a file on its way to the phone", () => {
       line: "Harbour.jpg is not on the phone",
       more: "The phone didn't answer. If it asks for the time and the date, answer that first, then send it again.",
     });
-    expect(end({ stage: "refused", by: "phone", why: "stopped", words: "", left: true })?.line).toBe(
-      "Not all of Bomber 2 is on the phone",
-    );
+    const broke: Stage = { stage: "refused", by: "link", why: "stopped", words: "", left: true };
+    expect(end(broke, PICTURE)?.line).toBe("Not all of Harbour.jpg is on the phone");
+    expect(end(broke)?.line).toBe("Bomber 2 is not installed");
     for (const on of [{ stage: "unnoticed" }, { stage: "connecting" }, { stage: "cancelled", words: "" }] as const)
       expect(end(on)).toBeNull();
   });

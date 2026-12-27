@@ -59,9 +59,21 @@ export const wayWords = (s: string) => s.replaceAll(" › ", "\u00a0› ");
 /** A step in the phone's own words, as a sentence with the page's quotation marks. */
 const ownWords = (s: string) => `${wayWords(s).replaceAll(/"([^"]*)"/g, "“$1”")}${s.endsWith(".") ? "" : "."}`;
 
+/** The core's words for what went wrong, as a sentence; a file's name at its start stays as it is. */
+function wentWrong(i: ItemView, words: string): string {
+  if (words === "" || [i.title, ...i.files].some((n) => words.startsWith(n))) return words && ownWords(words);
+  return ownWords(words.charAt(0).toUpperCase() + words.slice(1));
+}
+
+/** What helps where the phone is known to have what was sent, a part or all of it: it may refuse another of that name. */
+const LEFT_THERE = "What was sent is still on the phone. Delete it in Phone content, then send it again.";
+
 /** Why it is not on the phone, and what helps. */
 function refusedSays(i: ItemView, s: Refused): Says {
-  const bad = (line: string, note?: string): Says => ({ tone: "bad", line, ...(note ? { note } : {}) });
+  const bad = (line: string, helps: string, why = ""): Says => {
+    const note = [why, s.left ? LEFT_THERE : helps].filter(Boolean).join(" ");
+    return { tone: "bad", line, ...(note ? { note } : {}) };
+  };
   switch (s.why) {
     case "phone_off":
       return bad("The phone is off", "Switch it on, then send it again.");
@@ -76,20 +88,30 @@ function refusedSays(i: ItemView, s: Refused): Says {
     case "no_room":
       return bad(
         "No room for it on the phone",
-        `It needs ${formatSize(i.bytes)}. Delete something on the phone, then send it again.`,
+        "Delete something on the phone, then send it again.",
+        `It needs ${formatSize(i.bytes)}.${s.left ? " Make room on the phone first." : ""}`,
       );
     case "not_taken":
-      return bad("The phone doesn't take this file", s.words);
+      return bad("The phone doesn't take this file", "", wentWrong(i, s.words));
     case "installer_open":
-      return bad("The phone is still installing something else", "Finish that on the phone, then send this again.");
+      return bad(
+        "The phone is still installing something else",
+        "Finish that on the phone, then send this again.",
+        s.left ? "Finish that on the phone." : "",
+      );
     case "declined":
       return bad("Not accepted on the phone", "Send it again, and accept it on the phone.");
     case "wrong_code":
       return bad("The code entered on the phone was a different one", "Send it again, and enter the code shown here.");
     case "stopped":
-      return bad("Stopped before all of it was sent", s.words);
+      // what it was doing then is the log's; a phone back at a snapshot is the page's own doing
+      return bad(
+        "Stopped before all of it was sent",
+        "Send it again.",
+        s.by === "stopped" ? "The phone went back to a snapshot." : "",
+      );
     case "other":
-      return bad("Not installed", s.words);
+      return bad("Not installed", "", wentWrong(i, s.words));
   }
 }
 
@@ -180,10 +202,8 @@ export function says(i: ItemView): Says {
       const where = wayWords(s.words.startsWith(`${i.title}: `) ? s.words.slice(i.title.length + 2) : s.words);
       return { tone: "good", line: where === "" ? done : `${done}${where.startsWith("in ") ? "" : ":"} ${where}` };
     }
-    case "refused": {
-      const r = refusedSays(i, s);
-      return s.left ? { ...r, note: [r.note, "Part of it is still on the phone."].filter(Boolean).join(" ") } : r;
-    }
+    case "refused":
+      return refusedSays(i, s);
     case "cancelling":
       return { tone: "quiet", line: "Cancelling…" };
     case "cancelled":
@@ -208,7 +228,11 @@ export function endSays(i: ItemView): { good: boolean; line: string; more: strin
     case "refused":
       return {
         good: false,
-        line: i.stage.left ? `Not all of ${i.title} is on the phone` : `${i.title} is not on the phone`,
+        line: isApp(i)
+          ? `${i.title} is not installed`
+          : i.stage.left
+            ? `Not all of ${i.title} is on the phone`
+            : `${i.title} is not on the phone`,
         more: note === undefined ? `${line}.` : `${line}. ${note}`,
       };
     default:

@@ -518,8 +518,13 @@ fn what_the_phone_refuses_is_said_in_words_and_ends_the_install() {
         n = inst.next(&Ok(fs.run(&s)));
     }
     let silent = FbusError::NoAnswer(String::from("no answer of type 6D"));
+    let mut back = inst.clone();
     assert!(matches!(inst.next(&Err(JobError::Fbus(silent))), Next::Stopped(_)));
     assert_eq!((inst.why(), inst.left()), (Why::NoAnswer, true));
+    // one that went back to a snapshot meanwhile is not said to have it
+    let snapshot = JobError::Stopped(String::from("the phone went back to a snapshot"));
+    assert!(matches!(back.next(&Err(snapshot)), Next::Stopped(_)));
+    assert_eq!((back.why(), back.left()), (Why::Stopped, false));
     let mut fs = Fs::of(c);
     fs.free = 100;
     let why = stopped(&mut fs);
@@ -910,7 +915,7 @@ fn a_file_by_path_is_checked_made_written_closed_and_its_entry_read() {
     let _ = drive(&mut Install::new(one(&tone, c, FBUS), JobOptions::default()), &mut fs);
     assert_eq!(
         stopped(&mut fs),
-        "A:\\predefgallery\\predeftones\\t.mid: a file of that name is on the phone already — it would be replaced \
+        "t.mid: a file of that name is on the phone already — it would be replaced \
          (delete or rename it on the phone, or rename the file)"
     );
     let mut fs = Fs::of(c);
