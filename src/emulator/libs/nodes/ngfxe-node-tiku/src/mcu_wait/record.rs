@@ -6,10 +6,11 @@
 use ngfxe_cpu_arm::arch::stretch::Stretch;
 use ngfxe_cpu_arm::arch::{ArchCountLoop, ArchMark};
 use ngfxe_cpu_arm::{Arm, FIQ_LINE, IRQ_LINE, Mmu, PC, Ti925tLe, psr};
-use ngfxe_emu_core::{IrqInputs, StepCrossing};
+use ngfxe_emu_core::{IrqInputs, StepCrossing, Time};
 
 use super::pass::{replay, transients};
 use super::*;
+use crate::fabric::ticks;
 use crate::node::TikuNode;
 use crate::watch::WatchMode;
 
@@ -53,6 +54,12 @@ pub(super) fn regime_of(cpu: &Arm<Ti925tLe, Fab>, f: &Fab) -> Regime {
         view: f.view.generation(),
         clock: cpu.clock(),
     }
+}
+
+/// The NOR die as a loop that polls it finds it now.
+fn die_of(f: &Fab) -> Die {
+    let die = &f.d.nor.nor;
+    (die.poll_key(), die.next_edge(f.cx.now))
 }
 
 /// Whether lines `l` leave a loop alone whose masks are `masks` (IRQ, FIQ): each low, or masked at every boundary.
@@ -189,6 +196,15 @@ impl Loop {
         c.r == h.r && c.cpsr == h.cpsr && c.spsr == h.spsr
     }
 
+    /// Whether the core stands at the head between the two rounds of a pass that takes the die's toggle bits back.
+    fn between_rounds(&self, cpu: &Arm<Ti925tLe, Fab>) -> bool {
+        let c = cpu.regs();
+        !self.polls.is_empty()
+            && self.phases[1..]
+                .iter()
+                .any(|p| p.mark.r == c.r && p.mark.cpsr == c.cpsr && p.mark.spsr == c.spsr)
+    }
+
     /// The memory's fold from the head to the pass's boundary `r`.
     pub(super) fn fold_at(&self, r: usize) -> u64 {
         self.phases[r].mark.fold.wrapping_sub(self.phases[0].mark.fold)
@@ -308,7 +324,18 @@ impl TikuNode {
         }
         if self.mcu_wait.held.as_ref().is_some_and(|l| l.head == key) {
             if self.wait_same(rows) {
+                if let Some(l) = self.mcu_wait.held.as_mut() {
+                    l.mid = false;
+                }
                 return self.wait_jump(last, rows);
+            }
+            // between the rounds of a pass of two: on to its head, once
+            if let Some(l) = self.mcu_wait.held.as_mut()
+                && !l.mid
+                && l.between_rounds(&self.cpu)
+            {
+                l.mid = true;
+                return None;
             }
             // not as recorded: dropped, and recorded again
             self.mcu_wait.stats.dropped += 1;
@@ -344,9 +371,13 @@ impl TikuNode {
         l.head_registers_match(&self.cpu)
             && (rows & Row::Regime.bit() == 0 || l.regime == Some(regime_of(&self.cpu, f)))
             && (rows & Row::Cells.bit() == 0 || l.cells.iter().all(|x| x.same(f)))
+            // (an operation that began or ended the regime tells as well; one put off since ends later)
+            && (rows & Row::Die.bit() == 0 || l.of_die == 0 || l.die == die_of(f))
+            && (rows & Row::Answers.bit() == 0 || l.answers.iter().all(|a| a.holds(f)))
     }
 
-    /// The held loop passed over from its head to the stretch's count, where the lines leave it alone.
+    /// The held loop passed over from its head to the stretch's count, where the lines leave it alone; one that polls
+    /// a device by whole passes, their reads of the NOR die before its next edge.
     fn wait_jump(&mut self, last: u64, rows: u8) -> Option<Stretch> {
         let w = &mut *self.mcu_wait;
         let l = w.held.as_ref()?;
@@ -355,18 +386,35 @@ impl TikuNode {
             return None;
         }
         let base = self.cpu.mark();
-        let (q, r) = l.boundary(base.since, last);
+        let (q, r) = if l.polls.is_empty() {
+            l.boundary(base.since, last)
+        } else {
+            // an instruction whose first eighth ends by the edge makes its access in a step before it
+            let edge = l.die.1.filter(|_| l.of_die != 0 && rows & Row::Die.bit() != 0);
+            let to = edge.map_or(last, |e| last.min(self.cpu.count_by(Time(ticks(e)))));
+            let q = (to.saturating_sub(base.since) / l.count).min(self.fab.obs.poll.room(&l.polls));
+            if q == 0 {
+                return None;
+            }
+            self.fab.d.nor.passed_reads(q * l.of_die);
+            self.fab.obs.poll.again(&l.polls, q);
+            w.stats.polled += q * l.polls.len() as u64;
+            (q, 0)
+        };
         let n = l.set_to(&mut self.cpu, &mut self.fab, &base, 0, q, r);
         w.stats.jumps += 1;
         w.stats.jumped += n;
-        Some(Stretch::Count)
+        (self.cpu.count() >= last).then_some(Stretch::Count)
     }
 
-    /// One pass from the head `key` recorded, interpreted instruction by instruction within the stretch's count `last`;
-    /// confirmed, the loop is held and passed over at once.
+    /// One pass from the head `key` recorded, interpreted instruction by instruction within the stretch's count `last`,
+    /// two rounds of the loop where the first moved the NOR die's toggle bits; confirmed, the loop is held and passed
+    /// over at once.
     fn wait_record(&mut self, last: u64, key: u32, rows: u8) -> Option<Stretch> {
         let e0 = self.cpu.events();
         let regime = regime_of(&self.cpu, &self.fab);
+        let die = die_of(&self.fab);
+        let mut first = true;
         self.mcu_wait.stats.recorded += 1;
         self.mcu_wait.rec.clear();
         self.fab.watch.start(WatchMode::Pass);
@@ -395,7 +443,10 @@ impl TikuNode {
                 break End::Fail;
             }
             if key_of(&self.cpu) == key {
-                break End::Back;
+                if !first || self.fab.watch.polls.is_empty() || die_of(&self.fab) == die {
+                    break End::Back;
+                }
+                first = false;
             }
         };
         self.fab.watch.stop();
@@ -403,7 +454,7 @@ impl TikuNode {
         let w = &mut *self.mcu_wait;
         match end {
             End::Back => {
-                if self.wait_confirm(key, regime) {
+                if self.wait_confirm(key, regime, die) {
                     if self.cpu.count() < last {
                         return self.wait_jump(last, rows);
                     }
@@ -427,9 +478,9 @@ impl TikuNode {
         }
     }
 
-    /// Back at the head after a recorded pass: the core and the regime as at its start, the pass checked whole, its cells
-    /// taken. Then the loop is held and its head known.
-    fn wait_confirm(&mut self, key: u32, regime: Regime) -> bool {
+    /// Back at the head after a recorded pass: the core and the regime as at its start, the NOR `die` too where the pass
+    /// read it, the pass checked whole, its cells taken. Then the loop is held and its head known.
+    fn wait_confirm(&mut self, key: u32, regime: Regime, die: Die) -> bool {
         let f = &*self.fab;
         let w = &mut *self.mcu_wait;
         let (c, h) = (self.cpu.regs(), w.rec[0].mark);
@@ -442,6 +493,9 @@ impl TikuNode {
             && c.spsr == h.spsr
             && self.cpu.count() != h.since
             && regime_of(&self.cpu, f) == regime
+            && take_answers(f, &mut l)
+            // (a die that moved in the pass, its edge within, would be found so at the next head)
+            && (l.of_die == 0 || (die.0.is_some() && die_of(f) == die))
             && replay(log, f, &mut w.keys, &mut w.vals)
             && {
                 transients(
@@ -462,13 +516,20 @@ impl TikuNode {
             return false;
         }
         let from = h.since;
+        let (mut upto, mut sum) = (0, (0, 0));
         for p in &mut l.phases {
-            (p.reads, p.writes) = counts_of(&log[..p.log]);
+            let (reads, writes) = counts_of(&log[upto..p.log]);
+            (upto, sum) = (p.log, (sum.0 + reads, sum.1 + writes));
+            (p.reads, p.writes) = sum;
             p.at = p.mark.since.wrapping_sub(from);
         }
         l.count = self.cpu.count().wrapping_sub(from);
         l.fold = self.cpu.census().fold.wrapping_sub(h.fold);
         l.per_pass = counts_of(log);
+        l.per_pass.0 += f.watch.polls.len() as u64;
+        l.polls.clone_from(&f.watch.polls);
+        l.die = die;
+        l.mid = false;
         let all = |bit: u32| l.phases.iter().all(|p| p.mark.cpsr & bit != 0);
         l.masks = (all(psr::I), all(psr::F));
         l.regime = Some(regime);
@@ -503,6 +564,37 @@ impl TikuNode {
     }
 }
 
+/// Takes what the pass's reads of devices depend on into `l`: how many the NOR die answered, and each register of an
+/// interrupt controller once. `false` when one was read in part, or shows otherwise than it answered.
+fn take_answers(f: &Fab, l: &mut Loop) -> bool {
+    l.of_die = 0;
+    l.answers.clear();
+    for r in &f.watch.polls {
+        let Some((dev, off)) = f.polled_at(r.addr) else {
+            return false;
+        };
+        if dev == f.d.nor.dev() {
+            l.of_die += 1;
+            continue;
+        }
+        let a = Answer {
+            dev,
+            off,
+            value: r.value,
+        };
+        if r.size != 4 || !a.holds(f) {
+            return false;
+        }
+        if !l.answers.contains(&a) {
+            l.answers.push(a);
+        }
+    }
+    true
+}
+
+/// An address's bits below the smallest page the MMU maps (a tiny page's 1 KiB).
+const PAGE: u32 = 0x3FF;
+
 /// Takes the pass's cells into `out`: the addresses its log reads and writes, and each instruction's and the two after
 /// it (their physical addresses, through the MMU's table). `false` when there are too many or one is not memory a region
 /// backs.
@@ -514,25 +606,50 @@ fn take_cells(
     at: &mut Vec<(u32, u8)>,
     out: &mut Vec<Cell>,
 ) -> bool {
+    // a loop's turns name the same cells: what stands in its place in `seen` is taken already
+    let mut seen = [(0, 0); 64];
+    let mut new = |a: u32, n: u8| core::mem::replace(&mut seen[(a >> 1) as usize & 63], (a, n)) != (a, n);
     at.clear();
-    at.extend(log.iter().map(|e| (e.pa, e.n)));
+    at.extend(log.iter().map(|e| (e.pa, e.n)).filter(|&(a, n)| new(a, n)));
     let mmu = cpu.mmu();
     let word = |a: u32| {
         let b = f.peek(a, 4)?;
         Some(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     };
-    // each instruction and the two after it in memory, which a load's timing may look at
+    // each instruction and the two after it in memory, which a load's timing may look at; one that follows the last
+    // adds its third alone, and the table is walked where the page changes
+    let (mut next, mut page) = ((0, 0), None);
     for p in phases {
-        let w: u8 = if p.mark.cpsr & psr::T != 0 { 2 } else { 4 };
-        for k in 0..3u32 {
-            let Some(pa) = mmu.peek_pa(p.mark.r[PC].wrapping_add(k * u32::from(w)), word) else {
-                return false;
+        let (pc, w): (u32, u8) = (p.mark.r[PC], if p.mark.cpsr & psr::T != 0 { 2 } else { 4 });
+        for k in if (pc, w) == next { 2..3 } else { 0..3u32 } {
+            let va = pc.wrapping_add(k * u32::from(w));
+            let base = match page {
+                Some((v, base)) if v == va & !PAGE => base,
+                _ => {
+                    let Some(pa) = mmu.peek_pa(va, word) else {
+                        return false;
+                    };
+                    page = Some((va & !PAGE, pa & !PAGE));
+                    pa & !PAGE
+                }
             };
-            at.push((pa, w));
+            let pa = base | (va & PAGE);
+            if new(pa, w) {
+                at.push((pa, w));
+            }
         }
+        next = (pc.wrapping_add(u32::from(w)), w);
     }
     at.sort_unstable();
     at.dedup();
+    debug_assert!(
+        phases.iter().all(|p| {
+            let (pc, w): (u32, u8) = (p.mark.r[PC], if p.mark.cpsr & psr::T != 0 { 2 } else { 4 });
+            let mut three = (0..3).map(|k| mmu.peek_pa(pc.wrapping_add(k * u32::from(w)), word));
+            three.all(|pa| pa.is_some_and(|pa| at.binary_search(&(pa, w)).is_ok()))
+        }),
+        "a word of an instruction left out"
+    );
     out.clear();
     if at.len() > MAX_CELLS {
         return false;

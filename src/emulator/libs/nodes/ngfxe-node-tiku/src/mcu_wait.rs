@@ -43,9 +43,25 @@
 //!    the clock's count by the step's top (the eighths of a cycle that end by it), where a run to the top would stop. A
 //!    loop that changes bytes and puts them back does not go virtual beside a DSP, which could read them inside a step.
 //!
+//! A busy flash chip's poll. While the NOR die programs or erases, the 6230's flash driver waits in the on-chip RAM in
+//! a loop that reads the die's status, and in an erase the interrupt controllers' `ATTN` with it, for a source to
+//! serve suspends the erase: up to 6.4 million reads a second of the phone \[C:run\], and the translator runs nothing
+//! meanwhile (`crate::mcu_xlat`). Neither read is a plain access, but a controller's register reads as it stands, and
+//! until the die's next edge ([`ngfxe_part_mem::nor::Nor::next_edge`]) a read of it moves the toggle bits of an AMD part
+//! alone. So a pass may hold such reads (`crate::watch::Watch::polls`; the switch [`crate::levers::MCU_WAIT_POLLS`]):
+//!
+//! - It is confirmed where the die would answer after it as before it ([`ngfxe_part_mem::nor::Nor::poll_key`]). Where
+//!   only the toggle bits moved, a second round is recorded with the first: the pass is both.
+//! - It is passed over whole passes at a time, to the last whose reads all fall in steps before the die's edge; at the
+//!   edge the interpreter's read ends the operation, as ever. The die's count of reads and the poll detector are told of
+//!   the reads passed over, and a pass in which the detector has a line to say is run
+//!   ([`ngfxe_emu_instruments::polldet::PollDet::room`]).
+//! - The MCU does not go virtual in it beside a DSP.
+//!
 //! The world's checks are rows ([`ROWS`]): `lines` (no interrupt the loop leaves unmasked is up), `cells` (its memory as
 //! recorded), `regime` (the MMU's and CP15's registers, the view's regions), `edge` (the virtual MCU's count at a step's
-//! top: the eighths that end by its edge; off, those that end before it). A test turns one off by its name
+//! top: the eighths that end by its edge; off, those that end before it), `die` (a poll's die as recorded, and its next
+//! edge not passed), `answers` (what the interrupt controllers answer it, as recorded). A test turns one off by its name
 //! (`mcu-wait.NAME`) to show that the edge it guards needs it; off, the rule is wrong.
 //!
 //! A failing head is passed over for `2^n` visits after its `n`-th failure. Confirmed and counted heads are the MCU
@@ -61,7 +77,10 @@ use alloc::vec::Vec;
 
 use ngfxe_cpu_arm::arch::ArchMark;
 use ngfxe_cpu_arm::cp::ti925t::Ti925tRegs;
-use ngfxe_emu_core::{ClockDomain, StoreId};
+use ngfxe_emu_bus::{DevId, DeviceSet};
+use ngfxe_emu_core::{ClockDomain, StoreId, Width};
+use ngfxe_emu_instruments::polldet::PollRead;
+use ngfxe_part_mem::nor::PollKey;
 
 use crate::fabric::Fab;
 use crate::watch::Access;
@@ -94,6 +113,10 @@ pub enum Row {
     Regime,
     /// The virtual MCU's count at a step's top: the eighths of a cycle that end by its edge.
     Edge,
+    /// The NOR die a pass polls: as recorded, and its next edge not passed.
+    Die,
+    /// What the interrupt controllers answer a pass, as recorded.
+    Answers,
 }
 
 impl Row {
@@ -105,15 +128,17 @@ impl Row {
 }
 
 /// The rows by name, for the switch's names `mcu-wait.NAME` ([`crate::levers::MCU_WAIT`]).
-pub const ROWS: [(&str, Row); 4] = [
+pub const ROWS: [(&str, Row); 6] = [
     ("lines", Row::Lines),
     ("cells", Row::Cells),
     ("regime", Row::Regime),
     ("edge", Row::Edge),
+    ("die", Row::Die),
+    ("answers", Row::Answers),
 ];
 
 /// Every row.
-pub const ALL_ROWS: u8 = 0x0F;
+pub const ALL_ROWS: u8 = 0x3F;
 
 /// One instruction boundary of a recorded pass: the core there, its clock's count since the head, and the pass's plain
 /// accesses before it.
@@ -195,6 +220,25 @@ struct Regime {
     clock: ClockDomain,
 }
 
+/// The NOR die as a loop that polls it finds it: what its reads answer from (`None`: a mode the rule leaves out), and
+/// the next tick that moves it.
+type Die = (Option<PollKey>, Option<u64>);
+
+/// What an interrupt controller answers a loop: the device, the register's byte offset, the word.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+struct Answer {
+    dev: DevId,
+    off: u32,
+    value: u32,
+}
+
+impl Answer {
+    /// Whether it answers so now.
+    fn holds(&self, f: &Fab) -> bool {
+        f.d.peek(self.dev, self.off, Width::W32) == Some(self.value)
+    }
+}
+
 /// A confirmed loop: its pass from the head, and what every later pass depends on.
 #[derive(Clone, Debug, Default)]
 struct Loop {
@@ -218,6 +262,15 @@ struct Loop {
     masks: (bool, bool),
     /// The regime it was recorded under.
     regime: Option<Regime>,
+    /// The pass's reads of devices, and how many of them the NOR die answered.
+    polls: Vec<PollRead>,
+    of_die: u64,
+    /// The die it was recorded on.
+    die: Die,
+    /// What the interrupt controllers answered it, each register once.
+    answers: Vec<Answer>,
+    /// The core was met between the pass's two rounds, and at its head not since.
+    mid: bool,
 }
 
 /// What the rule did (this process's counts, not state).
@@ -237,6 +290,8 @@ pub struct McuWaitStats {
     pub jumps: u64,
     /// The instructions passed over in them.
     pub jumped: u64,
+    /// ... and the reads of devices.
+    pub polled: u64,
     /// Counting loops taken in closed form, and their instructions.
     pub counted: u64,
     /// The instructions passed over in them.
@@ -323,8 +378,8 @@ impl McuWaitStats {
     pub fn line(&self) -> alloc::string::String {
         alloc::format!(
             "mcuwait   {} pass(es) recorded, {} confirmed, {} failed ({} fouled), {} cut; {} jump(s) over {} \
-             instruction(s); {} counting loop(s) over {} instruction(s); {} dropped, {} refused for a line; beside a \
-             DSP {} time(s) virtual over {} instruction(s), {} woken by its world",
+             instruction(s), {} read(s) of devices among them; {} counting loop(s) over {} instruction(s); {} dropped, \
+             {} refused for a line; beside a DSP {} time(s) virtual over {} instruction(s), {} woken by its world",
             self.recorded,
             self.confirmed,
             self.failed,
@@ -332,6 +387,7 @@ impl McuWaitStats {
             self.cut,
             self.jumps,
             self.jumped,
+            self.polled,
             self.counted,
             self.count_insns,
             self.dropped,

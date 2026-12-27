@@ -11,10 +11,18 @@ use crate::fabric::ticks;
 use crate::node::TikuNode;
 
 impl McuWait {
-    /// Whether a loop is held that the MCU may stand virtual in beside an awake DSP: one that puts no byte back.
+    /// Whether a loop is held that the MCU may stand virtual in beside an awake DSP: one that puts no byte back and
+    /// polls no device.
     #[inline]
     pub(crate) fn holds(&self) -> bool {
-        self.held.as_ref().is_some_and(|l| l.trans.is_empty())
+        self.held.as_ref().is_some_and(Loop::keeps_to_itself)
+    }
+}
+
+impl Loop {
+    /// Whether nothing of the loop's shows outside the core.
+    fn keeps_to_itself(&self) -> bool {
+        self.trans.is_empty() && self.polls.is_empty()
     }
 }
 
@@ -118,7 +126,7 @@ impl TikuNode {
     pub(crate) fn wait_lead_stop(&self) -> bool {
         self.mcu_wait_on()
             && self.mcu_wait.held.as_ref().is_some_and(|l| {
-                l.trans.is_empty()
+                l.keeps_to_itself()
                     && l.head == key_of(&self.cpu)
                     && (!self.fab.levers.lead_wait_check || l.head_registers_match(&self.cpu))
             })

@@ -90,7 +90,12 @@ pub(super) fn transients(
     trans.clear();
     rows.clear();
     let m = keys.len();
-    if m == 0 {
+    // nothing moves where each write laid what memory holds now
+    let lays_now = |e: &Access| {
+        let at = mem.key(e);
+        at.is_some_and(|(s, off)| (0..e.n).all(|i| mem.now((s, off.wrapping_add(u32::from(i)))) == Some(byte(e, i))))
+    };
+    if log.iter().filter(|e| e.write).all(lays_now) {
         return;
     }
     rows.extend(keys.iter().map(|&k| mem.now(k).unwrap_or(0)));

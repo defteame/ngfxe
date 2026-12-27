@@ -773,11 +773,12 @@ const SCR_SET: u32 = 0x0C3A_0004;
 /// hold the C-DSP in turns, and each hold takes a veto off; the C-DSP's mail is acknowledged, and its store of 0 over
 /// the count ends the spin at once. Each end is logged with Timer4's count, then the count is vetoed again.
 fn spinning_mcu(pad: usize) -> (Vec<u32>, Vec<(u32, u32)>) {
-    spin_on_release(pad, false)
+    spin_on_release(pad, false, false)
 }
 
-/// As [`spinning_mcu`], optionally changing a register outside the spin when the interrupt releases the DSP.
-fn spin_on_release(pad: usize, change: bool) -> (Vec<u32>, Vec<(u32, u32)>) {
+/// As [`spinning_mcu`], optionally changing a register outside the spin when the interrupt releases the DSP (`change`),
+/// or with the interrupt controller read in the spin (`polls`).
+fn spin_on_release(pad: usize, change: bool, polls: bool) -> (Vec<u32>, Vec<(u32, u32)>) {
     let mut a = Asm::default();
     for _ in 0..pad {
         a.op(0xE1A0_B00B); // MOV r11, r11
@@ -810,8 +811,11 @@ fn spin_on_release(pad: usize, change: bool) -> (Vec<u32>, Vec<(u32, u32)>) {
         .lit(7, SDRAM + 0x2000)
         .op(0xE3A0_A000) // MOV r10, #0
         .op(0xE321_F013) // MSR CPSR_c, #0x13: interrupts on
-        .label("spin")
-        .b(0xEB, "helper")
+        .label("spin");
+    if polls {
+        a.op(0xE594_3010); // LDR r3, [r4, #0x10]: ATTN
+    }
+    a.b(0xEB, "helper")
         .op(0xE5D0_2000) // LDRB r2, [r0]
         .op(0xE352_0000) // CMP r2, #0
         .b(0x1A, "spin")
@@ -921,7 +925,15 @@ fn mailing_cdsp() -> Vec<u8> {
 /// The spin beside the C-DSP, its clock switch after `pad` instructions: the rule on with `off` of its rows off, against
 /// the rule off; `Some` with the first section and step that differ, and the steps taken beside the DSP.
 fn beside(pad: usize, off: &[&str], points: &[u64]) -> (Option<String>, u64, ngfxe_node_tiku::mcu_wait::McuWaitStats) {
-    let (code, extra) = spinning_mcu(pad);
+    beside_of(spinning_mcu(pad), off, points)
+}
+
+/// ... and of the MCU's program `code` with `extra`.
+fn beside_of(
+    (code, extra): (Vec<u32>, Vec<(u32, u32)>),
+    off: &[&str],
+    points: &[u64],
+) -> (Option<String>, u64, ngfxe_node_tiku::mcu_wait::McuWaitStats) {
     let c = mailing_cdsp();
     let mut a = Vec::new();
     idle(&mut a);
@@ -982,6 +994,15 @@ fn the_mcu_s_spin_is_virtual_beside_a_working_dsp() {
     );
     let (d, ..) = beside(pad, &["cells"], &AT);
     assert!(d.is_some(), "the row cells is needed");
+}
+
+/// A spin that reads a controller makes each of its reads beside a working DSP: the MCU isn't virtual in it, and it is
+/// passed over by itself.
+#[test]
+fn a_spin_that_reads_a_controller_is_never_virtual() {
+    let (d, _, w) = beside_of(spin_on_release(0, false, true), &[], &[3_001, 45_007, 90_001]);
+    assert_eq!(d, None, "{}", w.line());
+    assert!(w.polled > 100 && w.entered == 0, "{}", w.line());
 }
 
 // --- the MCU's lead beside an awake DSP (`ngfxe_node_tiku::mcu_lead`) ------------------------------------------------
@@ -1616,7 +1637,7 @@ fn the_mcu_s_lead_beside_the_spin_at_each_switch_moment() {
 /// preserves. Returning to the same instruction can no longer make the MCU virtual with that recording.
 #[test]
 fn a_stale_wait_loop_does_not_end_the_lead() {
-    let (code, extra) = spin_on_release(0, true);
+    let (code, extra) = spin_on_release(0, true, false);
     let mut c = Vec::new();
     work(&mut c, 40);
     again(&mut c);

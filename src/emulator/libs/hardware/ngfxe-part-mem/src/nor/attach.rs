@@ -467,6 +467,18 @@ impl NorAttach {
         v
     }
 
+    /// Counts `n` reads a loop that polls the die made no more, each as one it made before: the die is as they would
+    /// leave it (`Nor::poll_key`).
+    pub fn passed_reads(&mut self, n: u64) {
+        self.n_read = self.n_read.wrapping_add(n);
+        if self.burst_ws_installed {
+            self.n_access_burst_timed = self.n_access_burst_timed.wrapping_add(n);
+        }
+        if self.transparent() {
+            self.n_array_reads_via_device = self.n_array_reads_via_device.wrapping_add(n);
+        }
+    }
+
     /// A write: counted, the die's command cycle, the burst enable's rising edge noted, then the reconciliation.
     pub fn write(&mut self, a: &Access, value: u32, stores: &mut Stores, fx: &mut Effects) {
         let was_burst = self.nor.burst_configured;

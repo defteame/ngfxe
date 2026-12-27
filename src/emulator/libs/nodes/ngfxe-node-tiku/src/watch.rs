@@ -5,7 +5,7 @@
 //!
 //! - [`WatchMode::Pass`]: a waiting loop's pass is recorded (`crate::mcu_wait`). Each plain read and write is logged with
 //!   its bytes ([`Access`]); a full access (a device, a window onto a DSP's memory, the API RAM) fouls the recording and
-//!   acts as ever.
+//!   acts as ever, but a read of the NOR die or of an interrupt controller, which is logged apart (`mcu-wait.polls`).
 //! - [`WatchMode::Lead`]: the MCU runs ahead of a DSP (`crate::mcu_lead`). A plain write the DSPs can read and every full
 //!   access but the quiet ones `crate::lead_device` keeps foul the lead and are refused before they act; the bytes each
 //!   plain write replaces are journaled, to be put back if the lead is set back past it. A fetch that faults fouls it
@@ -17,6 +17,7 @@
 use alloc::vec::Vec;
 
 use ngfxe_emu_core::Width;
+use ngfxe_emu_instruments::polldet::PollRead;
 
 /// What the watch does with the MCU's accesses.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
@@ -66,6 +67,8 @@ pub struct Watch {
     pub foul: bool,
     /// [`WatchMode::Pass`]: the plain accesses in order.
     pub log: Vec<Access>,
+    /// [`WatchMode::Pass`]: the reads the NOR die and the interrupt controllers answered, in order.
+    pub polls: Vec<PollRead>,
     /// [`WatchMode::Lead`]: the bytes the plain writes replaced, oldest first.
     pub(crate) journal: Vec<crate::mcu_lead::Undo>,
 }
@@ -76,6 +79,7 @@ impl Watch {
         self.mode = mode;
         self.foul = false;
         self.log.clear();
+        self.polls.clear();
     }
 
     /// Off.

@@ -684,6 +684,145 @@ fn a_saved_section_gives_the_die_back() {
     );
 }
 
+/// Until the next edge and the next command, what a read of the die answers follows from what a loop that polls it goes by
+/// ([`ngfxe_part_mem::nor::Nor::poll_key`]), and so does what it goes by after the read: both command sets, reads of two
+/// banks among commands, faults and time at random.
+#[test]
+fn a_poll_s_key_tells_what_a_read_answers() {
+    for set in [Cmdset::Amd, Cmdset::Intel] {
+        let mut f = Fx::new(&AMD_ROW, true, false).unwrap();
+        let cfg = &mut f.devs.nor.nor.cfg;
+        (cfg.cmdset, cfg.suspended_program) = (set, true);
+        (cfg.t_program, cfg.t_erase, cfg.t_suspend) = (30, 90, 5);
+        let mut x = 1u32;
+        let mut any = |below: u32| {
+            x = x.wrapping_mul(0x0019_660D).wrapping_add(0x3C6E_F35F);
+            (x >> 16) % below
+        };
+        let mut told = std::collections::BTreeMap::new();
+        let mut again = 0;
+        for _ in 0..60_000 {
+            let at = FLASH_BASE + [0, 2, 0x1_0000, 0x10_0000, 0x11_0002][any(5) as usize];
+            match any(40) {
+                n @ 0..2 if set == Cmdset::Amd => {
+                    f.amd_unlock(FLASH_BASE);
+                    if n == 0 {
+                        f.wr(FLASH_BASE + 0x0AAA, AMD_ERASE_SETUP);
+                        f.amd_unlock(FLASH_BASE);
+                        f.wr(at, AMD_ERASE_SECTOR);
+                    } else {
+                        f.wr(FLASH_BASE + 0x0AAA, AMD_PROGRAM);
+                        f.wr(at, any(0x1_0000) as u16);
+                    }
+                }
+                n @ 0..2 => {
+                    f.wr(at, [INTEL_ERASE_SETUP, INTEL_PROGRAM1][n as usize]);
+                    f.wr(at, INTEL_CONFIRM);
+                }
+                2 if set == Cmdset::Amd => f.wr(at, [AMD_SUSPEND, AMD_ERASE_SECTOR, AMD_RESET][any(3) as usize]),
+                2 => f.wr(at, [INTEL_SUSPEND, INTEL_CONFIRM][any(2) as usize]),
+                3 if set == Cmdset::Intel => {
+                    f.wr(
+                        at,
+                        [INTEL_READ_ARRAY, INTEL_READ_STATUS, INTEL_CLEAR_STATUS][any(3) as usize],
+                    );
+                }
+                4 => f.tick(u64::from(any(40))),
+                5 if any(4) == 0 => f.devs.nor.nor.fault = any(3),
+                _ => {
+                    let edge = f.att().nor.next_edge(f.ctx.now);
+                    let Some(key) = f.att().nor.poll_key().filter(|_| edge.is_none_or(|e| f.ctx.now < e)) else {
+                        continue;
+                    };
+                    let answer = (f.rd(at), f.att().nor.poll_key());
+                    match told.entry(format!("{at:x} {edge:?} {key:?}")) {
+                        std::collections::btree_map::Entry::Occupied(e) => {
+                            assert_eq!(e.get(), &answer, "{}", e.key());
+                            again += 1;
+                        }
+                        std::collections::btree_map::Entry::Vacant(e) => {
+                            e.insert(answer);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(again > 10_000, "{again} reads told before");
+    }
+}
+
+/// Reads of a loop that polls the die, counted and not made ([`NorAttach::passed_reads`]), leave what made ones do up to
+/// the operation's edge, where the die would answer after them as before ([`ngfxe_part_mem::nor::Nor::poll_key`]): a busy
+/// die after two reads, for one moves its toggle bits, one that answers its array after any. One that answers its
+/// identifier is left out.
+#[test]
+fn polls_counted_leave_what_made_ones_do() {
+    for (busy, burst) in [(true, false), (true, true), (false, false), (false, true)] {
+        let after = |made: bool| {
+            let mut f = Fx::new(&AMD_ROW, true, false).unwrap();
+            if !busy {
+                // every read by the device, the array's too
+                f.devs.nor.fast_reads = false;
+                f.reset(ResetKind::PowerOn);
+            }
+            if burst {
+                f.wr(FLASH_BASE + 0x2AAA, AMD_UNLOCK1);
+                f.wr(FLASH_BASE + 0x1554, AMD_UNLOCK2);
+                f.wr(FLASH_BASE + 0x2AAA, AMD_SET_CFGREG);
+            }
+            if busy {
+                f.amd_unlock(FLASH_BASE);
+                f.wr(FLASH_BASE + 0x0AAA, AMD_ERASE_SETUP);
+                f.amd_unlock(FLASH_BASE);
+                f.wr(FLASH_BASE + MAIN_SECTOR, AMD_ERASE_SECTOR);
+            }
+            let (at, key) = (FLASH_BASE + MAIN_SECTOR, f.att().nor.poll_key());
+            assert!(key.is_some());
+            let one = f.rd(at);
+            assert_eq!(f.att().nor.poll_key() != key, busy);
+            let two = f.rd(at);
+            assert_eq!((f.att().nor.poll_key(), one != two), (key, busy));
+            if made {
+                for _ in 0..3 {
+                    assert_eq!((f.rd(at), f.rd(at)), (one, two));
+                }
+            } else {
+                f.devs.nor.passed_reads(6);
+            }
+            assert!(f.att().nor.next_edge(f.ctx.now).is_some() == busy);
+            let mut reg = Registry::new();
+            reg.register("nor", 1).unwrap();
+            let mut s = sections(&mut f);
+            let saved = reg.save(&mut |_: usize, v: &mut dyn ngfxe_emu_state::Visitor| s(1, v));
+            drop(s);
+            let a = f.att();
+            (
+                saved.unwrap(),
+                a.n_read,
+                a.n_access_burst_timed,
+                a.n_array_reads_via_device,
+            )
+        };
+        let (made, counted) = (after(true), after(false));
+        assert!(made == counted, "busy {busy}, burst {burst}");
+        // a write is timed too, and setting the erase up takes six
+        let timed = if busy { 8 + 6 } else { 8 };
+        assert_eq!(
+            (made.1, made.2, made.3),
+            (8, if burst { timed } else { 0 }, if busy { 0 } else { 8 })
+        );
+    }
+    let mut f = Fx::new(&AMD_ROW, true, false).unwrap();
+    f.amd_unlock(FLASH_BASE);
+    f.wr(FLASH_BASE + 0x0AAA, AMD_AUTOSELECT);
+    assert_eq!(f.att().nor.poll_key(), None);
+    // ... nor one with a bank that does
+    let mut f = Fx::new(&INTEL_ROW, true, false).unwrap();
+    f.wr(FLASH_BASE, INTEL_READ_ID);
+    f.wr(FLASH_BASE + 0x10_0000, INTEL_READ_ARRAY);
+    assert_eq!((f.att().nor.mode, f.att().nor.poll_key()), (mode::ARRAY, None));
+}
+
 /// The machine's two sections over a fixture, in registration order.
 fn sections(f: &mut Fx) -> impl FnMut(usize, &mut dyn ngfxe_emu_state::Visitor) + '_ {
     move |i, v| match i {

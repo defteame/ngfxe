@@ -133,6 +133,9 @@ pub const XLAT_STANDS: &str = "xlat-stands";
 pub const XLAT_STANDS_STEPS: u32 = 4_096;
 /// The MCU's waiting and delay loops passed over.
 pub const MCU_WAIT: &str = "mcu-wait";
+/// ... those that poll the busy NOR die or an interrupt controller among them (`crate::mcu_wait`); off, such a read
+/// ends a pass's record as any device's does. On as built.
+pub const MCU_WAIT_POLLS: &str = "mcu-wait.polls";
 
 /// The DSPs' quiet port accesses.
 pub const QUIET_PORTS: &str = "quiet-ports";
@@ -316,6 +319,8 @@ pub struct Levers {
     pub xlat_stands: Stands,
     /// [`MCU_WAIT`]'s rows that are on (`crate::mcu_wait::Row::bit`); none: off.
     pub mcu_wait: u8,
+    /// [`MCU_WAIT_POLLS`] is on.
+    pub mcu_wait_polls: bool,
     /// [`QUIET_PORTS`]'s rows that are on (`crate::quiet::Port::bit`).
     pub quiet_rows: u8,
     /// [`QUIET_WRITES`]'s rows that are on (`crate::quiet_writes::Row::bit`); none: off.
@@ -402,6 +407,7 @@ impl Default for Levers {
                 dsps: XLAT_STANDS_STEPS,
             },
             mcu_wait: crate::mcu_wait::ALL_ROWS,
+            mcu_wait_polls: true,
             quiet_rows: crate::quiet::ALL_ROWS,
             quiet_writes: crate::quiet_writes::ALL_ROWS,
             ctsi_edges: true,
@@ -520,6 +526,11 @@ impl TikuNode {
             }
             MCU_WAIT => {
                 self.fab.levers.mcu_wait = if on { crate::mcu_wait::ALL_ROWS } else { 0 };
+                self.mcu_wait_switched();
+                true
+            }
+            MCU_WAIT_POLLS => {
+                self.fab.levers.mcu_wait_polls = on;
                 self.mcu_wait_switched();
                 true
             }

@@ -9,13 +9,14 @@ use alloc::string::String;
 use core::slice;
 
 use ngfxe_cpu_arm::{Ack, ArmBus, Data, FetchRegion, SourceBuf, WaitStates};
-use ngfxe_emu_bus::{Bus, Device, Fidelity, Le, Rung, Stores, View};
+use ngfxe_emu_bus::{Bus, DevId, Device, Fidelity, Le, Rung, Stores, View};
 use ngfxe_emu_core::{
     AccessAttrs, AccessCtx, BusChange, Ctx, MasterId, Origin, RegionId, ResetKind, StoreId, Time, Timed, Width,
 };
 use ngfxe_emu_instruments::flash_check::FlashSpace;
 use ngfxe_emu_instruments::observer::Observer;
-use ngfxe_emu_instruments::probe::Probes;
+use ngfxe_emu_instruments::polldet::PollRead;
+use ngfxe_emu_instruments::probe::{Probe, Probes};
 use ngfxe_emu_instruments::trace::{Dr4tWriter, Header};
 use ngfxe_ip_wd2::brain::{Brain, Row};
 use ngfxe_ip_wd2::icv::Icv;
@@ -447,6 +448,9 @@ impl Fab {
             if let Some(v) = self.lead_device_read(pa, w, ctx) {
                 return Data::ok(v);
             }
+            if self.watch.mode == WatchMode::Pass && self.polls(pa) {
+                return self.poll_read(pa, w, ctx);
+            }
             if !self.watched_full(pa, false) {
                 return Data::ok(0);
             }
@@ -751,6 +755,40 @@ impl Fab {
             WatchMode::Off | WatchMode::Lead => {}
         }
         true
+    }
+
+    /// Whether a read at `pa` in a recorded pass is one that the waiting loops' rule takes
+    /// ([`crate::levers::MCU_WAIT_POLLS`]): the NOR die's or an interrupt controller's, where no probe looks at each.
+    fn polls(&self, pa: u32) -> bool {
+        use crate::mcu_quiet::Row;
+        self.levers.mcu_wait_polls
+            && self
+                .polled_at(pa)
+                .and_then(|(dev, off)| crate::mcu_quiet::row(dev, off, false))
+                .is_some_and(|r| matches!(r, Row::Nor | Row::Icv))
+            && !self.obs.probe.get().is_some_and(Probe::wants_mmio)
+    }
+
+    /// The device a read at `pa` reaches, and its byte offset there.
+    pub(crate) fn polled_at(&self, pa: u32) -> Option<(DevId, u32)> {
+        let r = self.view.region(self.view.region_at(pa)?)?;
+        Some((r.dev?, pa.wrapping_sub(r.base)))
+    }
+
+    /// A recorded pass's read of such a device: made as ever, then logged as the poll detector was told of it.
+    #[cold]
+    #[inline(never)]
+    fn poll_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
+        let mode = core::mem::take(&mut self.watch.mode);
+        let d = self.cpu_read(pa, w, ctx);
+        self.watch.mode = mode;
+        self.watch.polls.push(PollRead {
+            pc: ctx.pc,
+            addr: pa,
+            value: d.value,
+            size: w.bytes(),
+        });
+        d
     }
 
     /// Before a full access at `pa` (a `write` or a read) while the watch is on: whether it acts. A recorded pass is

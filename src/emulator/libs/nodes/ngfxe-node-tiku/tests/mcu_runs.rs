@@ -14,6 +14,7 @@ use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
 use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_core::{AgentId, Node, StepNode, Time};
+use ngfxe_emu_instruments::probe::{ProbeConfig, Probes};
 use ngfxe_emu_state::{Visitor, save};
 use ngfxe_node_tiku::levers::{MCU_STRETCH, MCU_WAIT, MCU_XLAT};
 use ngfxe_node_tiku::mcu_wait::McuWaitStats;
@@ -25,6 +26,8 @@ use ngfxe_products_tiku::products::rh12::RH12_0660;
 const TPS: u64 = TIME_BASE.master_hz() / TIME_BASE.step_hz();
 /// Timer0: its mode at 4, its count at 0x10 (`ngfxe_ip_wd2::timer`).
 const TIMER0: u32 = 0x0C3C_0000;
+/// The memory interface (`ngfxe_ip_tiku::tc`).
+const TC: u32 = 0x0800_0000;
 /// BRAIN's `SCR.SET`: bit 0 selects the PLL as the MCU's clock.
 const SCR_SET: u32 = 0x0C3A_0004;
 
@@ -54,15 +57,16 @@ fn build_raw(code: &[u32]) -> TikuNode {
     build_raw_with(code, &[])
 }
 
-/// A die with `code` at the entry and each `(address, word)` of `extra` in it, the MCU on its reset clock until the
-/// code selects the PLL.
+/// A die with `code` at the entry and each `(address, word)` of `extra` in it or, past its end, in the SDRAM, the MCU on
+/// its reset clock until the code selects the PLL.
 fn build_raw_with(code: &[u32], extra: &[(u32, u32)]) -> TikuNode {
     let r = ResolvedNode::of(&RH12_0660, NODE).unwrap();
     let mut die = vec![0xFF; board_facts(&r).unwrap().nor_bytes];
     for (k, w) in code.iter().enumerate() {
         die[ENTRY as usize + 4 * k..][..4].copy_from_slice(&w.to_le_bytes());
     }
-    for &(at, w) in extra {
+    let (in_die, in_sdram): (Vec<_>, Vec<_>) = extra.iter().partition(|(at, _)| (*at as usize) < die.len());
+    for (at, w) in in_die {
         die[at as usize..][..4].copy_from_slice(&w.to_le_bytes());
     }
     let mut media = LaidMedia::default();
@@ -70,7 +74,7 @@ fn build_raw_with(code: &[u32], extra: &[(u32, u32)]) -> TikuNode {
         slot: NOR_SLOT,
         bytes: die.into_boxed_slice(),
     });
-    TikuBuilder::build(
+    let mut n = TikuBuilder::build(
         &r,
         &NodeBuildOptions::default(),
         &TikuOptions::default(),
@@ -78,7 +82,17 @@ fn build_raw_with(code: &[u32], extra: &[(u32, u32)]) -> TikuNode {
         media,
         &Accel::default(),
     )
-    .unwrap()
+    .unwrap();
+    let f = n.fab_mut();
+    // an erase within the points a program is compared at
+    f.d.nor.nor.cfg.t_erase = 40_000;
+    for (at, w) in in_sdram {
+        let r = f.view.region(f.view.region_at(at).unwrap()).unwrap();
+        let b = r.backing.unwrap();
+        let k = (b.offset + at - r.base) as usize;
+        f.stores.bytes_mut(b.store)[k..][..4].copy_from_slice(&w.to_le_bytes());
+    }
+    n
 }
 
 /// The SDRAM's address on the board.
@@ -94,8 +108,8 @@ fn sdram() -> u32 {
 }
 
 /// Runs to step `until` as the machine does: the node's plain batch, else the general step, its printed lines taken after
-/// each.
-fn run(n: &mut TikuNode, until: u64) {
+/// each: those lines.
+fn run(n: &mut TikuNode, until: u64) -> Vec<ngfxe_emu_core::DiagEvent> {
     let mut lines = Vec::new();
     while n.clock().steps < until {
         let p = n.run_plain(AgentId(0), until, &[]);
@@ -110,6 +124,7 @@ fn run(n: &mut TikuNode, until: u64) {
     }
     assert_eq!(n.clock().steps, until);
     assert_eq!(n.clock().now.0, until * TPS);
+    lines
 }
 
 /// One section of the node.
@@ -802,7 +817,117 @@ fn delays() -> Vec<u32> {
     a.done()
 }
 
-/// Every section's bytes at each point.
+/// The NOR die's address on the board.
+fn die() -> u32 {
+    let n = build(&[]);
+    let f = n.fab();
+    assert_eq!(f.d.nor.nor.cfg.cmdset, ngfxe_part_mem::nor::Cmdset::Amd);
+    let mut regions = f.view.regions().iter();
+    let r = regions.find(|r| r.backing.is_some_and(|b| b.store == f.ids.nor));
+    r.unwrap().base
+}
+
+/// The registers a command to the die at `chip` takes: a sector's start in `r0`, the unlock cycles' places in `r4` and
+/// `r11`.
+fn commanded(d: &mut Asm, chip: u32) {
+    d.lit(0, chip + 0x40_0000).lit(4, chip + 0xAAA).lit(11, chip + 0x554);
+}
+
+/// The two unlock cycles.
+fn unlock(d: &mut Asm) {
+    d.op(0xE3A0_10AA) // MOV r1, #0xAA
+        .op(0xE1C4_10B0) // STRH r1, [r4]
+        .op(0xE3A0_1055) // MOV r1, #0x55
+        .op(0xE1CB_10B0); // STRH r1, [r11]
+}
+
+/// What `first` sets up, then a loop that makes the load `load` of `r1` and keeps a bit of it, on and on. Its code is in
+/// the SDRAM, the loop's first word a page's last.
+fn reads_on(load: u32, first: impl FnOnce(&mut Asm)) -> (Vec<u32>, Vec<(u32, u32)>) {
+    let mut d = Asm::default();
+    first(&mut d);
+    d.label("on")
+        .op(load)
+        .op(0xE201_1040) // AND r1, r1, #0x40
+        .b(B, "on");
+    let at = sdram() + 0x1_0400 - (d.addr("on") - ENTRY) - 4;
+    let mut a = Asm::default();
+    a.op(0xE3A0_2040) // MOV r2, #64: some work first, which the translator takes
+        .label("work")
+        .op(0xE083_3002) // ADD r3, r3, r2
+        .op(0xE252_2001) // SUBS r2, r2, #1
+        .b(BNE, "work")
+        .lit(15, at)
+        .op(0xE1A0_0000); // NOP: a literal stands two words on at least
+    let there = d.done().into_iter().enumerate();
+    (a.done(), there.map(|(k, w)| (at + 4 * k as u32, w)).collect())
+}
+
+/// A flash driver that waits for its chip as the 6230's does, its code in the SDRAM: a sector erased, the wait a loop of
+/// the chip's status and of the interrupt controller's requests, each of which has it suspend the erase, serve and resume;
+/// then eight words programmed, each waited for by its status. The controller's line is held down (`FORBID`), as there.
+/// The timer's count is logged at each end, the erases counted in `r9` and the requests served above them.
+fn flash_waits() -> (Vec<u32>, Vec<(u32, u32)>) {
+    const PERIOD: u32 = 9_001;
+    let (chip, at) = (die(), sdram() + 0x1_0000);
+    let mut a = Asm::default();
+    a.lit(5, ICV).op(0xE585_5020); // STR r5, [r5, #0x20]: FORBID
+    timed_start(&mut a, PERIOD);
+    a.lit(15, at);
+    let mut d = Asm::default();
+    commanded(&mut d, chip);
+    d.op(0xE3A0_8000) // MOV r8, #0
+        .label("turn");
+    unlock(&mut d);
+    d.op(0xE3A0_1080).op(0xE1C4_10B0); // 0x80 at the first place: an erase
+    unlock(&mut d);
+    d.op(0xE3A0_1030)
+        .op(0xE1C0_10B0) // STRH r1, [r0]: of this sector
+        .label("erasing")
+        .op(0xE595_1010) // LDR r1, [r5, #0x10]: ATTN
+        .op(0xE351_0000) // CMP r1, #0
+        .b(BNE, "serve")
+        .op(0xE1D0_20B0) // LDRH r2, [r0]: the status
+        .op(0xE312_0080) // TST r2, #0x80
+        .b(BEQ, "erasing");
+    log_exit(&mut d);
+    d.op(0xE289_9001) // ADD r9, r9, #1
+        .op(0xE3A0_C008) // MOV r12, #8
+        .label("word")
+        .op(0xE288_8025) // ADD r8, r8, #0x25
+        .op(0xE080_308C); // ADD r3, r0, r12, LSL #1
+    unlock(&mut d);
+    d.op(0xE3A0_10A0)
+        .op(0xE1C4_10B0) // 0xA0: a word
+        .op(0xE1C3_80B0) // STRH r8, [r3]
+        .label("programming")
+        .op(0xE1D3_20B0) // LDRH r2, [r3]: the status
+        .op(0xE022_1008) // EOR r1, r2, r8
+        .op(0xE311_0080) // TST r1, #0x80
+        .b(BNE, "programming");
+    log_exit(&mut d);
+    d.op(0xE25C_C001) // SUBS r12, r12, #1
+        .b(BNE, "word")
+        .b(B, "turn")
+        .label("serve");
+    log_exit(&mut d);
+    d.op(0xE3A0_1080)
+        .op(0xE585_1010) // STR r1, [r5, #0x10]: acknowledged
+        .lit(1, PERIOD)
+        .op(0xE586_1010) // STR r1, [r6, #0x10]: the next
+        .op(0xE3A0_10B0)
+        .op(0xE1C0_10B0) // 0xB0: the erase suspended
+        .op(0xE1D0_20B0)
+        .op(0xE1D0_20B0)
+        .op(0xE3A0_1030)
+        .op(0xE1C0_10B0) // 0x30: resumed
+        .op(0xE289_9C01) // ADD r9, r9, #0x100
+        .b(B, "erasing");
+    let there = d.done().into_iter().enumerate();
+    (a.done(), there.map(|(k, w)| (at + 4 * k as u32, w)).collect())
+}
+
+/// Every section's bytes at each point, and what the machine said since the one before.
 type States = Vec<Vec<(String, Vec<u8>)>>;
 
 /// What a run of `code` (with `extra` laid) was at each of `points`: every section, and register `reg`. The rule on
@@ -827,8 +952,14 @@ fn waits(
     }
     let (mut states, mut seen) = (Vec::new(), Vec::new());
     for &p in points {
-        run(&mut n, p);
-        states.push(state(&mut n));
+        let said = run(&mut n, p);
+        let mut at = state(&mut n);
+        at.push(("lines".to_owned(), format!("{said:?}").into_bytes()));
+        at.push(("poll".to_owned(), format!("{:?}", n.fab().obs.poll).into_bytes()));
+        let nor = &n.fab().d.nor;
+        let counts = [nor.n_read, nor.n_access_burst_timed, nor.n_array_reads_via_device];
+        at.push(("the die's reads".to_owned(), format!("{counts:?}").into_bytes()));
+        states.push(at);
         seen.push(n.core().gpr(reg));
     }
     if xlat == Some(McuXlatMode::Check) {
@@ -888,6 +1019,99 @@ fn a_spin_on_a_count_an_interrupt_takes_down_is_passed_over_and_left() {
     );
     assert!(*seen.last().unwrap() >= 5, "the spin left again and again: {seen:?}");
     assert!(differs_without(&code, &extra, "cells"), "the cells' check is needed");
+}
+
+/// A flash driver's waits for its chip are passed over up to the edge at which the operation ends, and to the request that
+/// has the erase suspended, every section the same, the poll detector's lines and counts too. Without the look at the
+/// chip or at the controller's answers the waits would last on.
+#[test]
+fn a_busy_chip_s_polls_are_passed_over_to_its_edge() {
+    let (code, extra) = flash_waits();
+    let (w, seen) = wait_same(&code, &extra, 9);
+    let last = *seen.last().unwrap();
+    assert!(last & 0xFF >= 3 && last >> 8 >= 10, "erases and requests: {seen:x?}");
+    assert!(
+        w.confirmed > 20 && w.polled > 20_000 && w.jumped > 60_000,
+        "the rule at work: {}",
+        w.line()
+    );
+    assert!(differs_without(&code, &extra, "die"), "the look at the chip is needed");
+    assert!(
+        differs_without(&code, &extra, "answers"),
+        "the look at the controller is needed"
+    );
+    // cut anywhere the machine is the same, and a loop held stays held over the cuts, which leave the core in any of its
+    // two rounds
+    let node = |rule: bool| {
+        let mut n = build_with(&code, &extra);
+        assert!(n.set_speed(MCU_WAIT, rule) && n.set_speed(MCU_XLAT, false));
+        n
+    };
+    let (mut off, mut on, mut cuts) = (node(false), node(true), 0);
+    for p in (3_001..60_000).step_by(709) {
+        run(&mut off, p);
+        run(&mut on, p);
+        assert!(state(&mut off) == state(&mut on), "cut at step {p}");
+        cuts += 1;
+    }
+    let w = on.mcu_wait_stats();
+    assert!(w.jumps > cuts && w.recorded < cuts / 2, "{cuts} cuts: {}", w.line());
+    // a probe that counts the devices' accesses sees each
+    let counts = [false, true].map(|rule| {
+        let mut n = node(rule);
+        let every = ProbeConfig {
+            mmio_hist: true,
+            ..ProbeConfig::default()
+        };
+        n.fab_mut().obs.probe = Probes::arm(&every).unwrap();
+        run(&mut n, 20_003);
+        n.fab().obs.probe.get().unwrap().report(100)
+    });
+    assert_eq!(counts[0], counts[1]);
+    let (_, _, w) = waits(&code, &extra, true, &["polls"], None, 9, &WAIT_POINTS[..2]);
+    assert_eq!(w.polled, 0, "{}", w.line());
+}
+
+/// A loop that reads the chip on past its operation's end is taken anew there, though it finds at every head what the
+/// recorded one found at its own or between its two rounds. One that reads anything the rule doesn't know to stay is
+/// left to its reads: the chip's identifier, which reports each, a part of a controller's register, another device's.
+#[test]
+fn a_loop_that_reads_on_past_the_end_is_taken_anew() {
+    const STATUS: u32 = 0xE1D0_10B0; // LDRH r1, [r0]
+    let chip = die();
+    for before in [0, 1] {
+        let (code, extra) = reads_on(STATUS, |d| {
+            commanded(d, chip);
+            unlock(d);
+            d.op(0xE3A0_1080).op(0xE1C4_10B0); // 0x80 at the first place: an erase
+            unlock(d);
+            d.op(0xE3A0_1030).op(0xE1C0_10B0); // STRH r1, [r0]: of this sector
+            for _ in 0..before {
+                d.op(STATUS);
+            }
+        });
+        let (w, _) = wait_same(&code, &extra, 9);
+        assert!(
+            w.polled > 20_000 && w.jumped > 300_000,
+            "{before} reads before: {}",
+            w.line()
+        );
+    }
+    let identifier = reads_on(STATUS, |d| {
+        commanded(d, chip);
+        unlock(d);
+        d.op(0xE3A0_1090).op(0xE1C4_10B0); // 0x90
+    });
+    let part = reads_on(0xE5D5_1011, |d| {
+        d.lit(5, ICV); // LDRB r1, [r5, #0x11]: ATTN's second byte
+    });
+    let other = reads_on(0xE595_1010, |d| {
+        d.lit(5, TC); // LDR r1, [r5, #0x10]: a word of its flash settings
+    });
+    for (what, (code, extra)) in [("identifier", identifier), ("part", part), ("other", other)] {
+        let (w, _) = wait_same(&code, &extra, 9);
+        assert!(w.polled == 0 && w.jumped == 0, "{what}: {}", w.line());
+    }
 }
 
 /// Spins over a byte the MMU's table moves: each spin reads where the table puts the byte. Without the regime's check a

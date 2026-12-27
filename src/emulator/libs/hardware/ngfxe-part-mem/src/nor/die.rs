@@ -281,6 +281,16 @@ pub struct ReadsKey {
     changes: (u64, u64),
 }
 
+/// What the reads of a loop that polls the die answer from ([`Nor::poll_key`]).
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct PollKey {
+    reads: ReadsKey,
+    bank_modes: u64,
+    toggles: (u8, u8),
+    sr: u16,
+    fault: u32,
+}
+
 /// The die.
 ///
 /// Each field keeps the width its section saves. Tests set the public ones (an injected fault, a timing window), and
@@ -738,6 +748,22 @@ impl Nor {
             op_failed: self.op_failed,
             changes: (self.n_program, self.n_erase),
         }
+    }
+
+    /// What a loop that polls the die reads its answers from; `None` where a bank answers its identifier or its CFI
+    /// table, whose reads are reported. Until [`Nor::next_edge`], with no command between, a read moves the toggle bits
+    /// alone: where the key is after a pass's reads what it was before them, every later pass reads the same answers.
+    #[must_use]
+    pub fn poll_key(&self) -> Option<PollKey> {
+        let table = |m: u32| m == mode::ID || m == mode::CFI;
+        let banks = (0..BANK_MODES_MAX).any(|b| table((self.bank_modes >> (2 * b)) as u32 & 3));
+        (!table(self.mode) && !banks).then(|| PollKey {
+            reads: self.reads_key(),
+            bank_modes: self.bank_modes,
+            toggles: (self.dq6, self.dq2),
+            sr: self.sr,
+            fault: self.fault,
+        })
     }
 
     /// Whether a read of `off` at `now` would answer array data: what an instruction fetch would see on the part. Pure:

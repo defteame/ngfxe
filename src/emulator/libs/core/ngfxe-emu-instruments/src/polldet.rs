@@ -248,6 +248,19 @@ impl Order {
     }
 }
 
+/// A read of a loop's round, as the detector is told of it ([`PollDet::room`], [`PollDet::again`]).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PollRead {
+    /// The reading instruction's pc.
+    pub pc: u32,
+    /// The address read.
+    pub addr: u32,
+    /// The value.
+    pub value: u32,
+    /// Its size.
+    pub size: u8,
+}
+
 /// What reads move in a detector, to be put back ([`PollDet::mark_reads`]).
 #[derive(Clone, Debug, Default)]
 pub struct ReadsMark {
@@ -578,6 +591,11 @@ impl PollDet {
         self.restart_runs();
     }
 
+    /// Whether slot `i` holds a finding, which stays in a full table.
+    fn finding(&self, i: usize) -> bool {
+        self.site[i].level != PollLevel::None as u8 || self.site[i].reported
+    }
+
     /// The slot for `(pc, addr)`, making room if the table is full.
     fn find_or_add(&mut self, pc: u32, addr: u32) -> Option<usize> {
         let last = self.last_site as usize;
@@ -595,8 +613,7 @@ impl PollDet {
             self.site.len() - 1
         } else {
             // the least recently read site below D1; a finding stays
-            let stays = |c: &PollSite| c.level != PollLevel::None as u8 || c.reported;
-            let Some(i) = self.order.slots().find(|&i| !stays(&self.site[i])) else {
+            let Some(i) = self.order.slots().find(|&i| !self.finding(i)) else {
                 self.n_dropped = self.n_dropped.wrapping_add(1);
                 return None;
             };
@@ -692,6 +709,57 @@ impl PollDet {
             });
         }
         reached
+    }
+
+    /// How many more rounds of `round`, whose reads the detector was just told of, move counts alone: no site reaches a
+    /// level, so no line is due, and none is pushed out.
+    #[must_use]
+    pub fn room(&self, round: &[PollRead]) -> u64 {
+        if !self.enabled {
+            return u64::MAX;
+        }
+        let mut room = u64::MAX;
+        let mut full = None;
+        for r in round {
+            match self.site(r.pc, r.addr) {
+                Some(s) if s.level < PollLevel::D1 as u8 => {
+                    let times = round.iter().filter(|o| (o.pc, o.addr) == (r.pc, r.addr)).count() as u64;
+                    let left = u64::from(self.k).saturating_sub(u64::from(s.reads) + 1);
+                    room = room.min(left / times);
+                }
+                Some(_) => {}
+                // a table full of findings drops it, and drops it again
+                None if *full.get_or_insert_with(|| self.order.slots().all(|i| self.finding(i))) => {}
+                None => return 0,
+            }
+        }
+        room
+    }
+
+    /// Told of `n` more rounds of `round`, whose reads it was just told of, within [`PollDet::room`]: as
+    /// [`PollDet::read`] of each would leave it.
+    pub fn again(&mut self, round: &[PollRead], n: u64) {
+        if !self.enabled {
+            return;
+        }
+        let at = |d: &PollDet, r: &PollRead| d.slots.find(&d.site, r.pc, r.addr);
+        let told = round.iter().filter(|r| at(self, r).is_some()).count() as u64;
+        self.n_dropped = self.n_dropped.wrapping_add(n.wrapping_mul(round.len() as u64 - told));
+        self.seq = self.seq.wrapping_add(n.wrapping_mul(told));
+        for (k, r) in round.iter().enumerate() {
+            let Some(i) = at(self, r) else { continue };
+            let same = |o: &&PollRead| (o.pc, o.addr) == (r.pc, r.addr);
+            // the read of this site before it, in this round or the one before
+            let before = round[..k].iter().rev().find(same).or(round.iter().rev().find(same));
+            let s = &mut self.site[i];
+            s.reads = s.reads.wrapping_add(n as u32);
+            if before.is_some_and(|o| o.value != r.value) {
+                s.distinct_values = s.distinct_values.wrapping_add(n as u32);
+            }
+            if !round[k + 1..].iter().any(|o| same(&o)) {
+                s.last_seq = s.last_seq.wrapping_add(n.wrapping_mul(told));
+            }
+        }
     }
 
     /// The end-of-run summary: the header and a row per site, or `poll: no MMIO reads observed`.
@@ -951,6 +1019,76 @@ mod tests {
         holds(&again);
         again.reset();
         holds(&again);
+    }
+
+    /// Rounds of a loop's reads told at once leave what each read told leaves, up to the round before a line is due or a
+    /// site is pushed out, and that round is the next: over tables with findings, with room, full, and full of findings,
+    /// and rounds that read a site more than once, its value changing or not.
+    #[test]
+    fn rounds_told_at_once_are_their_reads_one_by_one() {
+        let mut x = 1u32;
+        let mut any = |below: u32| {
+            x = x.wrapping_mul(0x0019_660D).wrapping_add(0x3C6E_F35F);
+            (x >> 16) % below
+        };
+        let read = |d: &mut PollDet, out: &mut Vec<Diag>, r: &PollRead| {
+            d.read(out, r.pc, r.addr, r.value, r.size, 0);
+        };
+        let (mut told, mut full) = (0, 0);
+        for case in 0..600 {
+            let mut d = PollDet::new();
+            d.k = 2 + any(50);
+            d.enabled = case % 50 != 0;
+            let mut said = Vec::new();
+            for _ in 0..[0, 400, 8_000, 40_000][any(4) as usize] {
+                let r = PollRead {
+                    pc: 0x100 + 2 * any(70),
+                    addr: 0x0600_9000,
+                    value: any(2),
+                    size: 2,
+                };
+                read(&mut d, &mut said, &r);
+            }
+            let round: Vec<PollRead> = (0..1 + any(6))
+                .map(|_| PollRead {
+                    pc: 0x180 + 2 * any(4),
+                    addr: 0x0600_9000 + 2 * any(2),
+                    value: any(3),
+                    size: 2,
+                })
+                .collect();
+            for r in &round {
+                read(&mut d, &mut said, r);
+            }
+            let room = d.room(&round);
+            let mut one = d.clone();
+            let mut done = 0;
+            for n in [0, 1, room / 2, room].map(|n| n.min(room).min(300)) {
+                let mut out = Vec::new();
+                while done < n {
+                    round.iter().for_each(|r| read(&mut one, &mut out, r));
+                    done += 1;
+                }
+                let mut at_once = d.clone();
+                at_once.again(&round, done);
+                assert!(
+                    at_once == one && out.is_empty(),
+                    "case {case}: {done} round(s) of {round:?}"
+                );
+                assert_eq!(at_once.last_site, one.last_site);
+            }
+            if room < 300 {
+                told += u32::from(room > 0);
+                let (before, mut out) = (one.clone(), Vec::new());
+                round.iter().for_each(|r| read(&mut one, &mut out, r));
+                assert!(
+                    !out.is_empty() || one.n_evicted != before.n_evicted || one.n_d1 != before.n_d1,
+                    "case {case}: a round more than {room} of {round:?} says nothing"
+                );
+            }
+            full += u32::from(d.enabled && d.n_dropped > 0);
+        }
+        assert!(told > 100 && full > 20, "{told} {full}");
     }
 
     /// The site a full table gives up is the one a look through it finds, the least recently read that is no finding:
