@@ -10,7 +10,9 @@
 //!   line (naming the pairing's signature file, where it names one) and no set;
 //! - `ngfxe run` without `--signatures` uses the built-in set, prints the same line and logs its identity, and
 //!   `ngfxe run --replay` of that log opens again;
-//! - `ngfxe run --no-landmarks`: the `landmarks none` line, no set in the log.
+//! - `ngfxe run --no-landmarks`: the `landmarks none` line, no set in the log;
+//! - a snapshot saved without a set restores in a session with one, as one saved before a build's landmarks were known
+//!   does, and the run goes on; one saved with a set is refused where the session has none.
 //!
 //! Dies from `ngfxe factory`; a build without one is skipped.
 
@@ -19,14 +21,16 @@
 use std::path::Path;
 
 use ngfxe_emu_proto::api::{BlobKind, Event};
+use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::decode_replay;
 use ngfxe_emu_proto::options::DspChoice;
+use ngfxe_emu_session::{GuestDuration, Session};
 use ngfxe_fw_mcu::sig::{DCT4, DCT4_0622, SetDef};
 use ngfxe_node_upp::config::DspSetup;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
 use ngfxe_tests::rig::Rig;
-use ngfxe_tests::session::in_process;
+use ngfxe_tests::session::{in_process, sections_differing};
 
 /// The builds whose set leaves landmarks unresolved, each with the ones it misses and why: a known failure, until
 /// they resolve (then the build's line has all six, and its row here goes).
@@ -62,6 +66,17 @@ fn none_line(build: &str) -> String {
     }
 }
 
+/// The two the emulator intercepts, whose addresses a snapshot holds.
+const WATCHED: [&str; 2] = ["assert_fail", "hw_reset_generate"];
+
+/// The address of the landmark `name` in the built-in set's line; 0: not found.
+fn address(test: &str, line: &str, name: &str) -> u32 {
+    line.split_whitespace()
+        .find_map(|w| w.strip_prefix(&format!("{name}=0x")))
+        .and_then(|h| u32::from_str_radix(h, 16).ok())
+        .unwrap_or_else(|| panic!("{test}: no {name} in the built-in set's line: {line}"))
+}
+
 /// The built-in set's line on `build`: all six resolved, or as [`KNOWN`] says; the two the emulator intercepts each
 /// found or not as that says.
 fn holds(test: &str, build: &str, line: &str) {
@@ -74,12 +89,8 @@ fn holds(test: &str, build: &str, line: &str) {
     if !why.is_empty() {
         say(&format!("{test}: a known failure, {}: {why}", missed.join(" and ")));
     }
-    for name in ["assert_fail", "hw_reset_generate"] {
-        let at = line
-            .split_whitespace()
-            .find_map(|w| w.strip_prefix(&format!("{name}=0x")))
-            .and_then(|h| u32::from_str_radix(h, 16).ok())
-            .unwrap_or_else(|| panic!("{test}: no {name} in the built-in set's line: {line}"));
+    for name in WATCHED {
+        let at = address(test, line, name);
         assert_eq!(
             at == 0,
             missed.contains(&name),
@@ -145,6 +156,47 @@ fn rig_lines(test: &str, build: &str, die: &Path) -> [String; 2] {
     })
 }
 
+/// An app's session on `die` (its snapshots name the die) with the built-in set or without, from the snapshot `restore`
+/// where given: the session, or the refusal's lines.
+fn restored(build: &str, die: &Path, builtin: bool, restore: Option<Vec<u8>>) -> Result<Session, String> {
+    ngfxe_tests::session::open(die, |o, i| {
+        o.run.interactive = true;
+        i.builtin_signatures = builtin;
+        if own_code(build) {
+            o.machine.dsp = DspChoice::Lle;
+        }
+        if let Some(bytes) = restore {
+            o.snapshots.restore = Some(HostPath(String::from("before.snap")));
+            i.restore = Some(Ok(bytes));
+        }
+    })
+    .map_err(|e| e.message().unwrap_or_default().to_owned())
+}
+
+/// Snapshots across a set: saved without one, a snapshot restores in a session that has one, which goes on as the
+/// session without it does; saved with one that finds a watched routine (`found`), it is refused in a session without.
+fn across_a_set(test: &str, build: &str, die: &Path, found: bool) {
+    const RUN: GuestDuration = GuestDuration::Steps(100_000);
+    let save = |s: &mut Session| s.schema().unwrap_or_else(|e| panic!("{test}: no snapshot: {e}")).0;
+    let mut without = restored(build, die, false, None).unwrap_or_else(|e| panic!("{test}: {e}"));
+    let _ = without.run(RUN);
+    let bytes = save(&mut without);
+    let mut with = restored(build, die, true, Some(bytes))
+        .unwrap_or_else(|e| panic!("{test}: a snapshot saved without the set: {e}"));
+    assert_eq!(with.steps(), without.steps(), "{test}: restored at its step");
+    let known = save(&mut with);
+    let _ = (with.run(RUN), without.run(RUN));
+    let differing = sections_differing(&save(&mut without), &save(&mut with));
+    assert!(
+        differing.lines().all(|l| l.trim_start().starts_with("panic+")),
+        "{test}: the run goes on as without the set, the landmarks apart:\n  {differing}"
+    );
+    match restored(build, die, false, Some(known)) {
+        Ok(_) => assert!(!found, "{test}: a snapshot saved with the set restored without it"),
+        Err(e) => assert!(found && e.contains("landmark (--signatures) is "), "{test}: {e}"),
+    }
+}
+
 fn trial(build: &str) {
     let test = format!("session_landmarks::{build}");
     let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
@@ -167,6 +219,9 @@ fn trial(build: &str) {
         "{test}: without a set, the `landmarks none` line"
     );
     assert_eq!(no_blob, None, "{test}: without a set, no landmark blob");
+
+    let found = WATCHED.iter().any(|name| address(&test, &line, name) != 0);
+    across_a_set(&test, build, &die, found);
 
     // the rig's `landmarks` is the session's built-in choice: the same lines with the set and without (`lle_rig`
     // checks the rig's other fields on a program no set serves)

@@ -347,6 +347,10 @@ accessory line (`accline`). A snapshot of a phone made without the line lacks it
 phone made with it would have it, nothing on it. So may the section of the subscriber's services (`net.services`): the
 network then keeps them as a new one does, nothing diverted or barred.
 
+A landmark (the address of a routine the emulator watches, found by the software's
+[signatures](../formats/signatures.md)) may be unknown to the version that saved a snapshot. The snapshot then holds 0
+for it and restores, and the phone goes on with the address this version knows. Two that differ refuse.
+
 Two facts of the boards changed after snapshots had been saved with them. A snapshot the machine refuses is tried
 once more with the fact from before, and that try checks everything the first did (`ngfxe-catalogue`'s `corrections`,
 `ngfxe-emu-session`'s `die_ids`):

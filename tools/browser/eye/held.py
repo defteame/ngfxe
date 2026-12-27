@@ -3,10 +3,10 @@
 app runs every phone (its built-in signatures).
 
 The bench makes its held states with `ngfxe run --no-landmarks` (the trials' library's maker,
-`tools/testkits/ngfxe-trial-builds/src/held/make.rs`, which the bench runs), and the app refuses one where the phone's
-firmware has a landmark the snapshot lacks ("the assert landmark (--signatures) is 0 in the snapshot and ... in this
-machine": the 6220's, the 6610i's and the 7250i's builds; the 3220's 06.22 has none, so its bench states load as they
-are). This makes them as the bench does, but for the last run: the class's scenario (`--no-landmarks`, as the bench's)
+`tools/testkits/ngfxe-trial-builds/src/held/make.rs`, which the bench runs). The app loads them as they are, and
+versions up to 0.4.6 refused one where the phone's firmware has a landmark the snapshot lacks (the 6220's, the 6610i's
+and the 7250i's builds). This makes them as the bench does, but for the last run: the class's scenario
+(`--no-landmarks`, as the bench's)
 gives each press's step and the mark's; then the presses as `--keys`, the landmarks on, run to the mark, its snapshot
 kept as `held-<name>-landmarks.snap` in `--out` (plan.py's `--held` folder).
 

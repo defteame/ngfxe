@@ -4,7 +4,8 @@
 //! structurally, never by address: [`crate::landmarks`]), the arguments are captured **before** the instruction, since
 //! the sink clobbers them one instruction later. A planned reset (a mode change the firmware makes by resetting) lets
 //! the run go on; an assert or any other reset halts it and triggers the rewind. The counts and the last event are
-//! state (`panic` v1, [`Panic::visit`]); the landmarks and the halt policy are facts.
+//! state (`panic` v1, [`Panic::visit`]); the landmarks and the halt policy are facts, and a landmark the snapshot holds
+//! as unresolved is no reason to refuse it: the machine goes on with the one it has.
 //!
 //! # Where the node calls it (item 12)
 //!
@@ -427,9 +428,9 @@ impl Visit for Panic {
     /// The `panic` section, v1.
     fn visit(&mut self, v: &mut dyn Visitor) {
         v.field("p->assert_va");
-        v.fact(u64::from(self.assert_va), "the assert landmark (--signatures)");
+        v.fact_if_known(u64::from(self.assert_va), "the assert landmark (--signatures)");
         v.field("p->reset_va");
-        v.fact(u64::from(self.reset_va), "the reset landmark (--signatures)");
+        v.fact_if_known(u64::from(self.reset_va), "the reset landmark (--signatures)");
         v.field("p->halt_on_assert");
         v.fact(u64::from(self.halt_on_assert), "whether an assert halts the run");
         v.field("p->halt_on_reset");

@@ -275,16 +275,7 @@ pub trait Visitor {
         let mut v = live;
         self.u64(&mut v);
         if self.ok() && v != live {
-            let why = format!(
-                "{}: {} is {} (0x{:X}) in the snapshot and {} (0x{:X}) in this machine",
-                self.section(),
-                what,
-                v,
-                v,
-                live,
-                live
-            );
-            self.fail(ResultCode::ErrMismatch, why);
+            differs(self, v, live, what);
         }
     }
 
@@ -332,6 +323,15 @@ pub trait Visitor {
     }
 }
 
+/// The refusal of a 64-bit fact: `was` in the snapshot, `live` in this machine.
+fn differs<V: Visitor + ?Sized>(v: &mut V, was: u64, live: u64, what: &str) {
+    let why = format!(
+        "{}: {what} is {was} (0x{was:X}) in the snapshot and {live} (0x{live:X}) in this machine",
+        v.section(),
+    );
+    v.fail(ResultCode::ErrMismatch, why);
+}
+
 /// Whether this build keeps the names visits give their fields (feature `schema-names`): native builds, where the
 /// schema writer runs (`ngfxe snapshot schema`). The web module leaves them out (26 KB of strings and calls, 10 KB
 /// brotli); no snapshot byte depends on them.
@@ -346,6 +346,22 @@ impl dyn Visitor + '_ {
         self.name_field(name);
         #[cfg(not(feature = "schema-names"))]
         let _ = name;
+    }
+
+    /// A build fact that is 0 where it is unknown, as an address is that the software's signatures don't find: saved
+    /// as every fact is ([`Visitor::fact`]). A snapshot that holds 0 loads whatever this machine knows, which stays, so
+    /// one saved before the address was known still restores. One that holds a value loads where this machine has the
+    /// same.
+    pub fn fact_if_known(&mut self, live: u64, what: &str) {
+        if self.loading() {
+            let mut was = 0;
+            self.u64(&mut was);
+            if was != 0 && was != live {
+                differs(self, was, live, what);
+            }
+        } else {
+            self.fact(live, what);
+        }
     }
 }
 

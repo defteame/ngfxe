@@ -7,9 +7,9 @@ with its class's keys.
     python plan.py --cache DIR --out PLAN.json [--phones 0408,0634,0440,7250i,rh37] [--game-gs N] [--call-gs N]
                    [--ring-gs N] [--idle STEPS] [--held DIR] [--root DIR]
 
-A game's held state is `--held`'s `held-<name>-landmarks.snap` where there is one (held.py makes them: the app loads
-a bench state, made with the landmarks off, only where the phone's firmware has none of them -- the 3220's), else the
-bench's from <cache>/bench. A phone whose die or a game whose held state is missing is left out, loudly. `--root`
+A game's held state is `--held`'s `held-<name>-landmarks.snap` where there is one (held.py makes them: up to
+0.4.6 the app loads a bench state, made with the landmarks off, only where the phone's firmware has none of them), else
+the bench's from <cache>/bench. A phone whose die or a game whose held state is missing is left out, loudly. `--root`
 rewrites the paths' cache folder (a copy in WSL's home for Linux WebKit, where the measured files must not cross 9P);
 `--held`'s files are then named as there, `<root>/held/<file>`."""
 

@@ -93,9 +93,55 @@ fn panic_round_trips_and_its_landmarks_are_facts() {
     assert_eq!(q, p);
     assert_eq!(q.last.file(), "a.c");
     assert_eq!(save("panic", &mut q).unwrap(), bytes);
-    let mut other = Panic::bind(0, 0x0134_CF3C);
-    let e = load("panic", &mut other, &bytes).unwrap_err();
-    assert!(e.why.contains("the assert landmark (--signatures)"), "{}", e.why);
+    // a landmark the snapshot knew refuses where the machine has another, or none
+    for (assert_va, reset_va, which) in [
+        (
+            0,
+            0x0134_CF3C,
+            "the assert landmark (--signatures) is 20299790 (0x135C00E) in the snapshot and 0 (0x0)",
+        ),
+        (
+            0x0135_C010,
+            0x0134_CF3C,
+            "the assert landmark (--signatures) is 20299790 (0x135C00E)",
+        ),
+        (
+            0x0135_C00E,
+            0,
+            "the reset landmark (--signatures) is 20238140 (0x134CF3C) in the snapshot and 0 (0x0)",
+        ),
+        (
+            0x0135_C00E,
+            0x0134_CF3E,
+            "the reset landmark (--signatures) is 20238140 (0x134CF3C)",
+        ),
+    ] {
+        let mut other = Panic::bind(assert_va, reset_va);
+        let e = load("panic", &mut other, &bytes).unwrap_err();
+        assert_eq!(e.code, ResultCode::ErrMismatch);
+        assert!(e.why.contains(which), "{}", e.why);
+    }
+}
+
+/// A snapshot saved before the software's landmarks were known holds 0 for them: it loads, and the machine keeps the
+/// ones it has. Each of the two for itself.
+#[test]
+fn a_landmark_unknown_to_the_snapshot_does_not_refuse_it() {
+    const ASSERT: u32 = 0x0135_C00E;
+    const RESET: u32 = 0x0134_CF3C;
+    for (assert_va, reset_va) in [(0, 0), (ASSERT, 0), (0, RESET)] {
+        let mut before = Panic::bind(assert_va, reset_va);
+        (before.n_assert, before.n_reset) = (1, 3);
+        let bytes = save("panic", &mut before).unwrap();
+        let mut now = Panic::bind(ASSERT, RESET);
+        load("panic", &mut now, &bytes).unwrap();
+        assert_eq!((now.assert_va, now.reset_va), (ASSERT, RESET), "the machine's own");
+        assert_eq!((now.n_assert, now.n_reset), (1, 3), "the snapshot's state");
+        // saved again, the snapshot holds them, and loads
+        let again = save("panic", &mut now).unwrap();
+        assert_ne!(again, bytes);
+        load("panic", &mut Panic::bind(ASSERT, RESET), &again).unwrap();
+    }
 }
 
 /// The boot guard's part of `runner`, alone.
