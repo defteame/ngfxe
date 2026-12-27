@@ -123,7 +123,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         // no check of a frame field such as a tripwire's age: the register file holds the last run's, the run's own
         // is in the frame; a link checks the age at the chain point (`exec::Link::instr`)
         let mut add = |c: front::KeyCheck| {
-            let ok = n < most && !c.field.in_frame() && c.field.width().bits() <= 32;
+            let ok = n < most && !c.field.in_frame();
             if ok {
                 checks[n] = c;
                 n += 1;
@@ -145,17 +145,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                     fetched = &p.fetched;
                     for &(field, v) in &p.checks {
                         ok = ok
-                            && u32::try_from(v).is_ok()
-                            && add(front::KeyCheck {
-                                field,
-                                mask: if field.width().bits() >= 32 {
-                                    u32::MAX
-                                } else {
-                                    (1u32 << field.width().bits()) - 1
-                                },
-                                value: v as u32,
-                                ne: false,
-                            });
+                            && front::value_checks(field, v, self.opts.wide_checks)
+                                .is_some_and(|cs| cs.into_iter().flatten().all(&mut add));
                     }
                     (p.counts, p.need)
                 }
@@ -467,6 +458,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 mask: 0xFF_FFFF,
                 value: pc,
                 ne: false,
+                high: false,
             });
         }
         Some((t, checks))
@@ -490,6 +482,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 mask: if bits >= 32 { u32::MAX } else { (1u32 << bits) - 1 },
                 value,
                 ne: false,
+                high: false,
             });
         }
     }

@@ -18,6 +18,8 @@ pub struct KeyCheck {
     pub value: u32,
     /// The check holds when they differ (an age's saturation: not 255).
     pub ne: bool,
+    /// The bits are the register's upper 32 (of one wider than 32 bits, checked in two halves).
+    pub high: bool,
 }
 
 impl KeyCheck {
@@ -27,12 +29,14 @@ impl KeyCheck {
         mask: 0,
         value: 0,
         ne: false,
+        high: false,
     };
 
     /// Whether it holds of `v`, the field's value.
     #[must_use]
     pub const fn holds(self, v: u64) -> bool {
-        ((v as u32 & self.mask) == self.value) != self.ne
+        let v = if self.high { (v >> 32) as u32 } else { v as u32 };
+        ((v & self.mask) == self.value) != self.ne
     }
 }
 

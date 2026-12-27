@@ -1453,12 +1453,14 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                 mask: u32::MAX,
                 value: pc,
                 ne: false,
+                high: false,
             },
             KeyCheck {
                 field: G::THUMB,
                 mask: 1,
                 value: u32::from(thumb),
                 ne: false,
+                high: false,
             },
         ];
         let l = self.link_of(t, tr, (e, owed), from, exit, &checks);

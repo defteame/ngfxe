@@ -268,8 +268,8 @@ fn assemble(bodies: &[Function], names: Option<(&str, &[alloc::string::String])>
 }
 
 /// A link's checks as a cell holds them ([`Cell::checks`]), when a group function's code can make them: at most
-/// [`CELL_CHECKS`] (a link may make more, which the executor's run then follows), each of a register no wider than 32
-/// bits, on a mask within its width, whose four bytes from its offset lie in the register file.
+/// [`CELL_CHECKS`] (a link may make more, which the executor's run then follows), each on a mask within its register's
+/// width, whose four bytes from its offset (a wide register's upper half: from four on) lie in the register file.
 fn cell_checks<G: Guest>(h: &HeldLink) -> Option<[[u32; 4]; CELL_CHECKS]> {
     // a link that checks the instruction cache's blocks, a tripwire's age as the run made it, or the step's edge (into
     // a block that reaches the I/O space): the executor's run follows it -- the group function's link routine, on every
@@ -286,11 +286,11 @@ fn cell_checks<G: Guest>(h: &HeldLink) -> Option<[[u32; 4]; CELL_CHECKS]> {
     let mut out = [[0u32; 4]; CELL_CHECKS];
     for (o, c) in out.iter_mut().zip(&h.checks[..usize::from(h.n)]) {
         let i = G::info(c.field);
-        if i.w == W::B64 {
+        let bits = i.w.bits();
+        if c.high && i.w != W::B64 {
             return None;
         }
-        let bits = i.w.bits();
-        let off = i.offset;
+        let off = i.offset + if c.high { 4 } else { 0 };
         if i.frame || (bits < 32 && u64::from(c.mask) >> bits != 0) || off + 4 > size_of::<G::Regs>() {
             return None;
         }

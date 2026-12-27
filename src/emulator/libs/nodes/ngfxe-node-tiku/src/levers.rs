@@ -111,6 +111,9 @@ pub const DSP_CLOSE_TRIAL: &str = "dsp-xlat.close-trial";
 /// The pass of a conditional repeat (`RPTCC`) whose condition no longer holds made in translated code
 /// (`ngfxe_xlat_c55x::front::BusRules::FAILING_PASS`); off, the interpreter makes it. On as built.
 pub const DSP_FAILING_PASS: &str = "dsp-xlat.failing-pass";
+/// Links in the DSPs' translated code that check a register wider than 32 bits, an accumulator
+/// (`ngfxe_xlat_c55x::dispatch::DispatchOptions::wide_checks`); off, the dispatcher follows them itself. On as built.
+pub const DSP_WIDE_CHECKS: &str = "dsp-xlat.wide-checks";
 /// The ways on from a DSP's block that no link in the code can hold (a side exit; a resume point with many checks; a
 /// block with checks of its own) followed inside the executor's run by the dispatcher's own rule
 /// (`ngfxe_xlat_c55x::dispatch::DispatchOptions::look_far`); off, the run ends there and the dispatcher follows them. On
@@ -299,6 +302,8 @@ pub struct Levers {
     pub dsp_close_trial: bool,
     /// [`DSP_FAILING_PASS`] is on.
     pub dsp_failing_pass: bool,
+    /// [`DSP_WIDE_CHECKS`] is on.
+    pub dsp_wide_checks: bool,
     /// [`DSP_LOOK`] is on.
     pub dsp_look: bool,
     /// [`XLAT_STANDS`]'s steps.
@@ -383,6 +388,7 @@ impl Default for Levers {
             dsp_plain_fetch: true,
             dsp_close_trial: true,
             dsp_failing_pass: true,
+            dsp_wide_checks: true,
             dsp_look: true,
             xlat_stands: Stands {
                 mcu: XLAT_STANDS_STEPS,
@@ -481,6 +487,8 @@ impl TikuNode {
             DSP_CLOSE_TRIAL => self.set_close_trial(on),
             #[cfg(dsp_xlat)]
             DSP_FAILING_PASS => self.set_failing_pass(on),
+            #[cfg(dsp_xlat)]
+            DSP_WIDE_CHECKS => self.set_wide_checks(on),
             #[cfg(dsp_xlat)]
             DSP_LOOK => self.set_dsp_look(on),
             #[cfg(dsp_xlat)]

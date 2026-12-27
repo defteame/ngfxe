@@ -317,6 +317,7 @@ pub fn key_checks(key: Key, need: Key) -> Vec<KeyCheck> {
                 mask: m as u32,
                 value: (v & m) as u32,
                 ne: false,
+                high: false,
             },
             // a block repeat's addresses: the register's only while one runs
             9..=12 if lc & u64::from(BLOCK) == 0 => continue,
@@ -325,6 +326,7 @@ pub fn key_checks(key: Key, need: Key) -> Vec<KeyCheck> {
                 mask: 0xFF_FFFF,
                 value: v as u32,
                 ne: false,
+                high: false,
             },
             // an age by its saturation
             15..=17 => KeyCheck {
@@ -332,23 +334,51 @@ pub fn key_checks(key: Key, need: Key) -> Vec<KeyCheck> {
                 mask: 0xFF,
                 value: 0xFF,
                 ne: v == 0,
+                high: false,
             },
             18 => KeyCheck {
                 field,
                 mask: 1,
                 value: v as u32,
                 ne: false,
+                high: false,
             },
             _ => KeyCheck {
                 field,
                 mask: slot as u32,
                 value: v as u32,
                 ne: false,
+                high: false,
             },
         };
         out.push(check);
     }
     out
+}
+
+/// The check that `field` holds `v`, a register wider than 32 bits in two halves; `None` for a value the register can't
+/// hold, and for a wide register without `wide`.
+#[must_use]
+pub fn value_checks(field: Field, v: i64, wide: bool) -> Option<[Option<KeyCheck>; 2]> {
+    let bits = field.width().bits();
+    let check = |mask: u32, value: u32, high: bool| KeyCheck {
+        field,
+        mask,
+        value,
+        ne: false,
+        high,
+    };
+    if bits > 32 {
+        let v = v as u64;
+        return wide.then(|| {
+            [
+                Some(check(u32::MAX, v as u32, false)),
+                Some(check(u32::MAX, (v >> 32) as u32, true)),
+            ]
+        });
+    }
+    let mask = if bits >= 32 { u32::MAX } else { (1 << bits) - 1 };
+    Some([Some(check(mask, u32::try_from(v).ok()?, false)), None])
 }
 
 /// A register file to make a profile entry's variant again (the warm start): the pc, the key's fields, the steady

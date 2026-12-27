@@ -14,6 +14,7 @@
 //! | 5 | the two IBQ counts |
 //! | 6, 7 | AR0–AR3, AR4–AR7 |
 //! | 8 | BK03, BK47, BKC, SP |
+//! | 9–12 | AC0–AC3, one each |
 //!
 //! A head compares its words in this order, the pc first: a link to another place fails there.
 
@@ -28,6 +29,12 @@ const AGED: i64 = 255;
 
 /// The ages' fields, each its bit from [`AGES`] on in word 0.
 const AGE: [Field; 3] = [Field::BRC_AGE0, Field::BRC_AGE1, Field::MPNMC_AGE];
+
+/// The accumulators, a word each from [`ACS`] on.
+const AC: [Field; 4] = [Field::AC0, Field::AC1, Field::AC2, Field::AC3];
+
+/// AC0's word.
+const ACS: u8 = 9;
 
 /// The ages' lowest bit in word 0.
 const AGES: u32 = 32;
@@ -77,6 +84,14 @@ pub(crate) fn check(c: &KeyCheck) -> Option<(u8, Compare)> {
         let value = if c.ne { 0 } else { mask };
         return whole.then_some((0, Compare { mask, value }));
     }
+    if let Some(k) = AC.iter().position(|&f| f == c.field) {
+        let shift = if c.high { 32 } else { 0 };
+        let (mask, value) = (u64::from(c.mask) << shift, u64::from(c.value) << shift);
+        return (!c.ne).then_some((ACS + k as u8, Compare { mask, value }));
+    }
+    if c.high {
+        return None;
+    }
     let &(_, word, shift) = PLACES.iter().find(|p| p.0 == c.field)?;
     let bits = c.field.width().bits();
     if c.ne || (bits < 32 && c.mask >> bits != 0) {
@@ -116,7 +131,8 @@ pub(crate) fn word(r: &Regs, head: &Head, k: u8, mask: u64, instr: &u64) -> u64 
         5 => two(r.flow.ibq),
         6 => four(r.ar[0], r.ar[1], r.ar[2], r.ar[3]),
         7 => four(r.ar[4], r.ar[5], r.ar[6], r.ar[7]),
-        _ => four(r.bk[0], r.bk[1], r.bk[2], r.sp),
+        8 => four(r.bk[0], r.bk[1], r.bk[2], r.sp),
+        _ => r.ac[usize::from(k - ACS) & 3],
     };
     w & mask
 }
@@ -130,7 +146,7 @@ mod tests {
     use ngfxe_xlat::frame::{CYCLES, INSTR, NCTR};
     use ngfxe_xlat::guest::Guest;
 
-    use super::{AGE, PLACES, Regs};
+    use super::{AC, AGE, PLACES, Regs};
     use crate::field::{self, C55xFields, Field};
     use crate::frame::{Frame, Ram64K};
     use crate::front::{Key, key_checks};
@@ -167,6 +183,12 @@ mod tests {
             let v = if f == Field::STACK { (v & 0xFF) % 3 } else { v };
             field::set(&mut r, &mut fr, f, v);
         }
+        for f in AC {
+            // one of a few values, some of them alike in one half
+            let half = |g: &mut Rng| [0, 1, 0x80][g.below(3) as usize];
+            let v = half(g) << 32 | half(g);
+            field::set(&mut r, &mut fr, f, v);
+        }
         field::set(&mut r, &mut fr, Field::CDP, g.below(2) as i64);
         fr.head.link_gen = 1 + g.below(8) / 7;
         fr.head.budget = 1_000;
@@ -199,6 +221,7 @@ mod tests {
                     mask,
                     value: field::get(&r, &fr, f) as u32 & mask,
                     ne: g.below(16) == 0,
+                    high: false,
                 });
             }
         }
@@ -209,7 +232,22 @@ mod tests {
                     mask: 0xFF,
                     value: if g.below(8) == 0 { 254 } else { 0xFF },
                     ne: g.below(2) == 0,
+                    high: false,
                 });
+            }
+        }
+        for f in AC {
+            if g.below(8) == 0 {
+                let v = field::get(&r, &fr, f) as u64;
+                for high in [false, true] {
+                    out.push(KeyCheck {
+                        field: f,
+                        mask: u32::MAX,
+                        value: if high { (v >> 32) as u32 } else { v as u32 },
+                        ne: g.below(16) == 0,
+                        high,
+                    });
+                }
             }
         }
         if g.below(16) == 0 {
@@ -218,6 +256,7 @@ mod tests {
                 mask: 0xFFFF,
                 value: 1,
                 ne: false,
+                high: false,
             });
         }
         out.truncate(16);
@@ -252,8 +291,10 @@ mod tests {
             if g.below(2) == 0 {
                 for c in checks.iter().filter(|c| !AGE.contains(&c.field) && !c.ne) {
                     let mut f = Frame::<Ram64K>::new();
-                    let v = field::get(&r, &f, c.field) as u32;
-                    field::set(&mut r, &mut f, c.field, i64::from(v & !c.mask | c.value & c.mask));
+                    let shift = if c.high { 32 } else { 0 };
+                    let mask = i64::from(c.mask) << shift;
+                    let v = field::get(&r, &f, c.field);
+                    field::set(&mut r, &mut f, c.field, v & !mask | i64::from(c.value) << shift & mask);
                 }
             }
             let one = l.holds::<G>(&r, &fr, CYCLES as u8);
@@ -273,6 +314,7 @@ mod tests {
                 mask: if AGE.contains(&f) { 0xFF } else { 1 },
                 value: if AGE.contains(&f) { 0xFF } else { 1 },
                 ne: false,
+                high: false,
             };
             assert!(G::state_check(&c).is_some(), "{f:?}");
         }

@@ -138,6 +138,9 @@ pub struct DispatchOptions {
     pub relink_closed: bool,
     /// A block about to be dropped as useless is first tried with every pass counted (`close`).
     pub close_trial: bool,
+    /// Links in the code check a register wider than 32 bits (an accumulator a resume point's code takes as known), in
+    /// two halves; off, the dispatcher follows such a link itself.
+    pub wide_checks: bool,
     /// The run loop's lookup (`records::Looker`) goes on wherever the dispatcher would from the entry records: after
     /// a side exit at a known pc, to a resume point, to a block with entry checks of its own, to one that reaches the
     /// I/O space before the step's edge, and at a chain point whose link the code can't hold; off, only at an end whose
@@ -204,6 +207,7 @@ impl Default for DispatchOptions {
             warm_every: 0,
             min_start: 8,
             relink_closed: true,
+            wide_checks: true,
             look_far: true,
             close_trial: false,
         }

@@ -9,6 +9,8 @@
 use super::*;
 
 use ngfxe_isa_c55x::encode::encode_bits;
+use ngfxe_xlat::field::Field;
+use ngfxe_xlat_c55x::field::C55xFields as _;
 use ngfxe_xlat_native::{Native, NativeOptions};
 use ngfxe_xlat_testkit::sched::Order;
 
@@ -18,6 +20,14 @@ const ADD_K4: &str = "0100000E kkkkDDDD";
 const LOAD: &str = "11011101 MMMMMMMM xrddtt11";
 /// `B L16` (relative to the next instruction).
 const B_L16: &str = "0000011E LLLLLLLL LLLLLLLL";
+
+/// `MOV #K16 << #16, ACx`; `MOV src, dst` and `ADD src, dst` (ACx's code x, ARx's 8 + x); `SUB #k4, dst`.
+const MOV_K16_HI: &str = "01111010 KKKKKKKK KKKKKKKK xxdd101x";
+const MOV_REG: &str = "0010001E SSSSDDDD";
+const ADD_REG: &str = "0010010E SSSSDDDD";
+const SUB_K4: &str = "0100001E kkkkDDDD";
+/// `BCC L8, cond` (relative to the next instruction); the condition `ARx != #0`.
+const BCC_L8: &str = "0000010E xCCCCCCC LLLLLLLL";
 
 /// The data word AR1 points at in [`useless_case`], marked slow: every access there is the interpreter's.
 const SLOW_WORD: u16 = 0x9000;
@@ -403,6 +413,108 @@ fn a_memoized_miss_is_looked_up_again_only_once_a_block_is_placed_at_its_pc() {
         "W's exit linked to U"
     );
     assert_eq!(xl.stats.misses[0], at_u[0], "found, not missed: {:?}", xl.stats.misses);
+}
+
+/// A loop entered in two ways with its accumulator the same or not. `L0` sets AC1 to `k << 16`, a constant of the block
+/// made there, and `L1` adds it to AC0 in an inner loop of five passes: the block's end leads back to `L1`, a place
+/// inside it whose code takes AC1 as known. After `ROUNDS` such rounds, and then after every third, AC1 comes from AC2
+/// instead, which AC3 changes places with, and a branch leads to `L1` from outside: with `k << 16` one time, with that
+/// value and the bits `differ` changed the next. Returns the cores and buses.
+fn accumulator_case(k: u32, differ: u64) -> Cores {
+    const ROUNDS: u16 = 250;
+    let mut p = Vec::new();
+    let to = |p: &mut Vec<u8>, at: usize, ar: u32| {
+        let l = at as i32 - (p.len() as i32 + 3);
+        ins(p, BCC_L8, &[(b'C', 0x18 + ar), (b'L', l as u32 & 0xFF)]);
+    };
+    let mov = |p: &mut Vec<u8>, from: u32, to: u32| ins(p, MOV_REG, &[(b'S', from), (b'D', to)]);
+    ins(&mut p, MOV_K16_HI, &[(b'K', k), (b'd', 1)]);
+    mov(&mut p, 8 + 3, 8 + 2);
+    let l1 = p.len();
+    ins(&mut p, ADD_REG, &[(b'S', 1), (b'D', 0)]);
+    ins(&mut p, SUB_K4, &[(b'k', 1), (b'D', 8 + 2)]);
+    to(&mut p, l1, 2);
+    ins(&mut p, SUB_K4, &[(b'k', 1), (b'D', 8 + 4)]);
+    to(&mut p, 0, 4);
+    mov(&mut p, 8 + 6, 8 + 4);
+    for (from, to) in [(2, 1), (3, 2), (1, 3)] {
+        mov(&mut p, from, to);
+    }
+    mov(&mut p, 8 + 3, 8 + 2);
+    // taken always (AR3 stays 5), an exit of its block; then a branch to itself
+    to(&mut p, l1, 3);
+    ins(&mut p, B_L16, &[(b'L', 0xFFFD)]);
+    p.extend_from_slice(&[0x20, 0x20]);
+    let (mut a, mut b, mut ba, mut bb) = case_of(&p);
+    // AC1's constant as the core makes it
+    for c in [&mut a, &mut b] {
+        c.force_pc(synth::CODE);
+    }
+    let _ = (a.step(&mut ba), b.step(&mut bb));
+    let known = a.regs().ac[1];
+    for c in [&mut a, &mut b] {
+        let r = c.regs_mut();
+        (r.ac[2], r.ac[3]) = (known, known ^ differ);
+        (r.ar[2], r.ar[3], r.ar[4], r.ar[6]) = (5, 5, ROUNDS, 3);
+        c.force_pc(synth::CODE);
+    }
+    assert!(a.regs() == b.regs(), "the interpreter alike on both");
+    (a, b, ba, bb)
+}
+
+/// **A link into the middle of a block checks an accumulator whole**, in the code (`DispatchOptions::wide_checks`) or by
+/// the run loop's lookup (`DispatchOptions::look_far`): entered from outside with a value that differs from the block's
+/// in either half, by a guard bit, by the sign at the 32 bits' edge or in the lowest bit, the loop runs as in the
+/// interpreter. While the value is the block's, the run goes on without the dispatcher with either, and with neither
+/// every pass goes through it.
+#[test]
+fn a_link_into_a_block_checks_an_accumulator_whole() {
+    for k in [0x8000, 0x7FFF, 0xFFFF, 0x0001] {
+        for differ in [1 << 39, 0xFF << 32, 1 << 32, 1 << 31, 1, 0xFF_FFFF_FFFF] {
+            let mut own = [0; 4];
+            for (i, own) in own.iter_mut().enumerate() {
+                let (mut a, mut b, mut ba, mut bb) = accumulator_case(k, differ);
+                let mut xl = Dispatcher::new(
+                    native(),
+                    DispatchOptions {
+                        away: false,
+                        wide_checks: i & 1 != 0,
+                        look_far: i & 2 != 0,
+                        ..DispatchOptions::default()
+                    },
+                );
+                let name = format!("{k:#x} {differ:#x} {i}");
+                // the rounds before AC1 comes from elsewhere
+                lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 3_000).unwrap_or_else(|e| panic!("{name}: {e}"));
+                let s = &xl.stats;
+                *own = s.entries - s.hops;
+                // a link in the code to a point that takes AC1 as known
+                let checked = |t: (ngfxe_xlat::blocks::Ref, u16)| {
+                    let point = usize::from(t.1).checked_sub(1);
+                    let v = xl.cache.get(t.0);
+                    v.zip(point)
+                        .and_then(|(v, i)| v.resumes.get(i)?.as_ref())
+                        .is_some_and(|r| r.checks.iter().any(|c| c.0 == Field::AC1))
+                };
+                let inside = xl
+                    .cache
+                    .variants()
+                    .flat_map(|v| v.code_links.iter().flat_map(|c| c.ways))
+                    .any(|w| w.0 == xl.frame.head.link_gen && w.1.is_some_and(checked));
+                assert_eq!(
+                    inside,
+                    i & 1 != 0,
+                    "{name}: a link in the code into the block's middle: {s:?}"
+                );
+                assert!(i & 2 != 0 || s.lookups == 0, "{name}: {s:?}");
+                lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 5_000).unwrap_or_else(|e| panic!("{name}: {e}"));
+            }
+            assert!(
+                own[1..].iter().all(|&n| n * 4 < own[0]),
+                "{k:#x} {differ:#x}: blocks the dispatcher entered with neither, one, the other, both: {own:?}"
+            );
+        }
+    }
 }
 
 /// **A side exit is followed inside the run, and never to a block that is gone or was made of other code**

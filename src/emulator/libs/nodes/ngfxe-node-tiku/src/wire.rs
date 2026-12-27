@@ -117,6 +117,7 @@ impl Make {
         v.bool(&mut self.xlat.plain_fetch);
         v.bool(&mut self.xlat.close_trial);
         v.bool(&mut self.xlat.failing_pass);
+        v.bool(&mut self.xlat.wide_checks);
         v.bool(&mut self.xlat.look);
         v.u32(&mut self.xlat.stands);
         v.u64(&mut self.how.every);
@@ -137,6 +138,7 @@ impl Make {
                 plain_fetch: false,
                 close_trial: false,
                 failing_pass: false,
+                wide_checks: false,
                 look: false,
                 stands: 0,
             },
