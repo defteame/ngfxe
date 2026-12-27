@@ -550,9 +550,12 @@ fn holds<R: Geometry>(frame: &Frame<R>, blocks: &[(u8, u16, u8)]) -> bool {
     })
 }
 
-/// Whether bit `p` of `words` is set (the code-page bitmap: one bit per 256-byte page, the internal RAM's first).
-const fn bit(words: &[u64], p: usize) -> bool {
-    words[p / 64] & (1 << (p % 64)) != 0
+/// The pages whose bits are set in `words` (the code-page bitmap: one bit per 256-byte page, the internal RAM's first).
+fn marked(words: &[u64]) -> impl Iterator<Item = usize> {
+    let rest = |w: u64| (w != 0).then_some(w);
+    words.iter().enumerate().flat_map(move |(i, &w)| {
+        core::iter::successors(rest(w), move |w| rest(w & (w - 1))).map(move |w| i * 64 + w.trailing_zeros() as usize)
+    })
 }
 
 impl<E: Executor<C55x>> Dispatcher<E> {

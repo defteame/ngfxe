@@ -156,8 +156,11 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 }
             }
         }
-        debug_assert!((0..R::PAGES).all(|p| !bit(self.code_bits.cells(), p)
-            || self.frame.guest.attr.cells()[p * crate::frame::PAGE_GRANULES] & CODE != 0));
+        // looked at for the marked pages alone: a debug build comes here at every change of the code pages
+        debug_assert!(
+            marked(self.code_bits.cells())
+                .all(|p| self.frame.guest.attr.cells()[p * crate::frame::PAGE_GRANULES] & CODE != 0)
+        );
         // the far pages' slots too, for blocks' far writes (under that rule alone)
         if self.opts.front.bus.has(front::BusRules::FAR_WRITES) {
             self.frame.guest.far_sync(pages);
