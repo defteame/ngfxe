@@ -19,7 +19,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::alike::{Alike, alike, called, joined, said};
+use crate::alike::{Alike, alike, called, joined, said, same_day};
 
 /// An entry of a store.
 #[derive(Clone, PartialEq, Eq, Default)]
@@ -290,15 +290,14 @@ impl Store {
         }
     }
 
-    /// The entry that is the same as `data`, one the phone isn't known to have; else the one it has already, where
-    /// neither has anything besides. `i`: the store's number.
+    /// The entry that is the same as `data`, one the phone isn't known to have, or a to-do of those that is due on that
+    /// day; else the one it has already, where neither has anything besides. `i`: the store's number.
     fn same(&self, i: usize, data: &[u8]) -> Option<u32> {
-        let all = || {
-            let may = self.entries.iter().filter(|e| !e.gone || e.sent);
-            may.filter(|e| alike(i, &e.data, data) == Alike::Same)
-        };
+        let may = || self.entries.iter().filter(|e| !e.gone || e.sent);
+        let all = || may().filter(|e| alike(i, &e.data, data) == Alike::Same);
         all()
             .find(|e| !self.tied(e.id))
+            .or_else(|| may().find(|e| !self.tied(e.id) && same_day(i, &e.data, data)))
             .or_else(|| all().find(|e| equal(&e.data, data)))
             .map(|e| e.id)
     }
@@ -362,11 +361,15 @@ impl Store {
             let second = self.tied(id);
             self.tie(phone, id);
             let as_there = |e: &Entry| e.there != 0 && e.there == e.changed;
-            let e = self
-                .entry(id)
-                .map(|e| (e.gone, core::mem::take(&mut e.sent) || as_there(e)));
-            if let Some((false, had)) = e.filter(|_| !second) {
-                self.agree(id, kind, data, !had);
+            let e = self.entry(id).map(|e| {
+                let day = alike(i, &e.data, &data) != Alike::Same;
+                (e.gone, core::mem::take(&mut e.sent) || as_there(e), day)
+            });
+            match e.filter(|_| !second) {
+                // the hour stays here: another to-do of that day isn't this one
+                Some((false, _, true)) => self.confirmed(id),
+                Some((false, had, false)) => self.agree(id, kind, data, !had),
+                _ => {}
             }
             return (id, None);
         }

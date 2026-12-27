@@ -1083,6 +1083,80 @@ fn a_contact_both_had_keeps_the_numbers_of_both() {
     );
 }
 
+/// To-dos of the same words, due at these hours of one day, the service's; they went to a phone that keeps the day alone,
+/// and the service has not heard so.
+fn kept_by_the_day(hours: &[&str]) -> (Service, Phone) {
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    p.keeps = 1;
+    for h in hours {
+        assert_eq!(s.put(&[("text/x-vcalendar", stamps(h).as_bytes())]), Ok(1));
+    }
+    p.cut = Some(Cut::Ours(hours.len()));
+    p.sync(&mut s, 200, 10);
+    p.cut = None;
+    assert_eq!(p.entries.len(), hours.len());
+    p.entries.values_mut().for_each(|e| *e = stamps("000000").into_bytes());
+    (s, p)
+}
+
+fn stamps(hour: &str) -> String {
+    format!("BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nSUMMARY:Stamps\r\nDUE:20260925T{hour}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")
+}
+
+/// A to-do that went to a phone which keeps no more than the day it is due on is that phone's own then: it is there once
+/// on both sides, and the hour stays here.
+#[test]
+fn a_to_do_kept_by_its_day_is_there_once() {
+    let (mut s, mut p) = kept_by_the_day(&["120000"]);
+    for _ in 0..2 {
+        p.sync(&mut s, 200, 10);
+        assert_eq!(held_in(&s, 1), [stamps("120000")]);
+        assert_eq!(p.entries.len(), 1);
+        assert!(s.stores[1].entries.iter().all(|e| !e.sent));
+    }
+}
+
+/// One to-do here answers for one of the phone's: two of the same words and the same day stay two on both sides, two of
+/// the service's, or one of them the phone's own.
+#[test]
+fn two_to_dos_of_one_day_stay_two() {
+    let (mut s, mut p) = kept_by_the_day(&["100000", "150000"]);
+    for _ in 0..2 {
+        p.sync(&mut s, 200, 10);
+        assert_eq!(held_in(&s, 1), [stamps("100000"), stamps("150000")]);
+        assert_eq!(p.entries.len(), 2);
+    }
+    for met in [false, true] {
+        let (mut s, mut p) = kept_by_the_day(&["120000"]);
+        if met {
+            p.sync(&mut s, 200, 10);
+        }
+        p.put(9, &stamps("000000"));
+        for _ in 0..2 {
+            p.sync(&mut s, 200, 10);
+            assert_eq!(held_in(&s, 1), [stamps("000000"), stamps("120000")]);
+            assert_eq!(p.entries.len(), 2);
+            assert!(s.stores[1].entries.iter().all(|e| !e.sent));
+        }
+    }
+}
+
+/// Another hour of the same day is a change, on a phone that keeps the hour.
+#[test]
+fn another_hour_is_a_change() {
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    p.keeps = 1;
+    p.put(1, &stamps("100000"));
+    p.sync(&mut s, 200, 10);
+    for h in ["110000", "000000", "090000"] {
+        p.put(1, &stamps(h));
+        s.take_told();
+        assert_eq!(p.sync(&mut s, 200, 10).0, 200);
+        assert_eq!(s.take_told()[0].changed, 1, "{h}");
+        assert_eq!(held_in(&s, 1), [stamps(h)]);
+    }
+}
+
 /// A number or a note that the phone's person adds to a contact, writes anew or takes out of it is a change, though the
 /// contact is the same one. The same text once more is none, nor is a to-do that comes back in the phone's own words.
 #[test]

@@ -51,6 +51,19 @@ pub(crate) fn alike(i: usize, a: &[u8], b: &[u8]) -> Alike {
     }
 }
 
+/// Whether the phone's to-do `theirs` may be `ours`, of which it has kept no more of the due time than the day.
+pub(crate) fn same_day(i: usize, ours: &[u8], theirs: &[u8]) -> bool {
+    match (Entry::of(ours), Entry::of(theirs)) {
+        _ if i == NOTES => false,
+        (Entry::ToDo(a), Entry::ToDo(b)) => {
+            let day = |a: &str, b: &str| !b.contains('T') && a.split_once('T').is_some_and(|(day, _)| day == b);
+            let due = a.ends.as_deref().zip(b.ends.as_deref());
+            a.said() && texts(a.words.as_deref(), b.words.as_deref()) && due.is_some_and(|(a, b)| day(a, b))
+        }
+        _ => false,
+    }
+}
+
 /// Whether the entries `a` and `b` of the store `i` have the same name, or the same words.
 pub(crate) fn called(i: usize, a: &[u8], b: &[u8]) -> bool {
     match (Entry::of(a), Entry::of(b)) {
