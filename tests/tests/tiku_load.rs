@@ -57,6 +57,8 @@ const CARD: [(&str, &str); 8] = [
 ];
 /// The media installed over the cable beside the load.
 const INSTALL: [&str; 4] = ["rt-heavy.mid", "rt-sp.mid", "rt-tone.amr", "rt-640x480.jpg"];
+/// The network sends no time, as rt-suite.mjs's: Applications asks for the clock, which the walk to the load answers.
+const NET: [&str; 2] = ["--net", "time=off"];
 /// The walks of rt-rows.mjs, in M steps after the state they start from, `STEP:KEY[:HOLD]`.
 const GALLERY: &str = "20:select,35:5,45:select";
 const READY: (&str, u64) = (
@@ -128,6 +130,7 @@ impl Work {
     /// A run from `from` (a held state at `at`) for `steps`, its keys `walk`; more arguments after.
     fn run(&self, from: &str, at: u64, steps: u64, walk: &str, more: &[String]) -> Result<String, Failed> {
         let mut a = args(&["run", "--flash", &self.die, "--snapshot-in", &self.path(from)]);
+        a.extend(args(&NET));
         a.extend(args(&["--steps", &steps.to_string()]));
         if !walk.is_empty() {
             a.extend(args(&["--keys", &keys(walk, at)]));
@@ -331,6 +334,7 @@ fn rows() -> Result<(), Failed> {
     };
     // the base: the installs done, the idle screen
     let mut a = args(&["run", "--flash", &w.die, "--steps", &(700 * M).to_string(), "--quiet"]);
+    a.extend(args(&NET));
     for f in ["rt-load.jad", "rt-load.jar"] {
         a.extend(args(&["--install", &w.path(f)]));
     }

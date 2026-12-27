@@ -404,7 +404,7 @@ mod tests {
             "{c:?}"
         );
         // the pages come from the operator's own network, over GPRS
-        assert_eq!(c.fixed["tiku-web"].args, ["--net", "gprs=1,internet=operator"]);
+        assert_eq!(c.fixed["tiku-web"].args, ["--net", "gprs=1,internet=operator,time=off"]);
         let class = |name: &str| c.classes.iter().find(|k| k.name == name).unwrap();
         // the race: up held from the countdown's end, steered left and right
         let race = class("tiku-race").keys_spec(1_500_000_000);

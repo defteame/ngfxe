@@ -7,7 +7,8 @@
 //! The PC begins each time, over the USB cable; what a session did is held to what the phone lists of itself over the
 //! same cable (`Job::ReadPersonal`):
 //!
-//! - *not now*: with its clock not set, and with the last session's result still on its screen, the phone takes none;
+//! - *not now*: with its clock not set (the network sends no time), and with the last session's result still on its
+//!   screen, the phone takes none;
 //! - *both ways*: two contacts, a meeting, a to-do and a note go to the phone, and a note written on it comes back;
 //!   then a number changed and a to-do written with the phone's own keys come back in the session in which a contact
 //!   deleted on the PC goes from the phone;
@@ -303,7 +304,7 @@ fn walk(_: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         return Ok(());
     };
     let mut w = Walk {
-        l: Linked::open("tiku_sync", &die, |_, _| {}),
+        l: Linked::open("tiku_sync", &die, |o, _| o.net.cell.time.on = false),
         pc: Box::default(),
     };
     w.l.run_to(AT_REST + 15 * SECOND);
@@ -319,7 +320,7 @@ fn walk(_: &Corpus, c: &mut Checks) -> Result<(), Failed> {
 
 /// The log of `one` played on a phone of its own, no PC beside it: its records and its machine.
 fn replayed(c: &mut Checks, die: &Path, one: &Linked) -> Result<(), Failed> {
-    let d = session::replay_exactly("tiku_sync's replay", die, &one.log, |_, _| {})?;
+    let d = session::replay_exactly("tiku_sync's replay", die, &one.log, |o, _| o.net.cell.time.on = false)?;
     c.ok("the replay's records are the session's", d.records == one.records)?;
     let (Some((at, end)), Some((one_at, one_end))) = (d.saves.last(), one.saves.last()) else {
         return Err(fail("no snapshot"));

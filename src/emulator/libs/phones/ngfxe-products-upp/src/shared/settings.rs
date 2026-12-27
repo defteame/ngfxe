@@ -27,7 +27,7 @@
 //! The 8310 keeps the setting in a record of its own ([`crate::products::nhm7::settings`]), and each of the three older
 //! phones has its record in its folder (`products/<slug>/settings.rs`).
 //!
-//! The 6230 keeps Nokia's Off.
+//! The 6230 has the twelve words too, with its own settings in `ngfxe-products-tiku`.
 
 use ngfxe_desc::{MadePayload, MadeRecord};
 

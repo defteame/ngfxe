@@ -793,18 +793,33 @@ pub static EURO_A: Variant = Variant {
 /// it takes the sets for missing and writes every one of them anew: 71,300 words of flash, five seconds of the start.
 /// The first variant's settings hold no web set, so its phone does that until a connection setting is saved; the factory
 /// set leaves the texts empty. With one text in them the phone keeps the sets it has.
-static WEB_SET_10: [MadeRecord; 1] = [MadeRecord {
+const WEB_SET_10: MadeRecord = MadeRecord {
     id: 39,
     sub: 9 * 19,
     payload: MadePayload::Words(&[0x68, 0x74, 0x74, 0x70, 0x3A, 0x2F, 0x2F]),
-}];
+};
 
-/// Why the text is written: the evidence of [`PINS_0550`]'s `settings`.
-const WEB_SET_10_WHY: &str = "ngfxe:ngfxe-fw extract of 05.50's packages (empty.ws2, the web settings of 0521739: each \
-                              set's home page http://, the other texts empty); the start with and without a text in the \
-                              sets, the words written to the flash counted [C:run]. Auto-update of date and time stays \
-                              Off, Nokia's default (record 96/0, twelve words after the factory set, item 8 3, Off \
-                              [C:run])";
+/// *Auto-update of date and time* On, so that a new phone takes the network's time as it registers, ngfxe's choice as on
+/// the DCT-4 phones (`ngfxe-products-upp`'s settings); the factory set leaves it Off. It is item 8 of record 96/0, the
+/// phone's time and date settings: Off 3, On 1, Confirm first 2.
+const AUTO_UPDATE: MadeRecord = MadeRecord {
+    id: 96,
+    sub: 0,
+    payload: MadePayload::Words(&[
+        0x0000, 0x0001, 0x0001, 0x0001, 0x0001, 0x0001, 0x000A, 0x000A, 0x0001, 0x001E, 0x003F, 0x0064,
+    ]),
+};
+
+/// ngfxe's own settings on a new 6230.
+static SETTINGS_0550: [MadeRecord; 2] = [WEB_SET_10, AUTO_UPDATE];
+
+/// Why the two are written: the evidence of [`PINS_0550`]'s `settings`.
+const SETTINGS_0550_WHY: &str = "ngfxe:ngfxe-fw extract of 05.50's packages (empty.ws2, the web settings of 0521739: \
+                                 each set's home page http://, the other texts empty); the start with and without a \
+                                 text in the sets, the words written to the flash counted [C:run]. Auto-update of date \
+                                 and time On: the record the phone writes when it is set to On in the menu, the same \
+                                 twelve words, item 8 1; after the factory set they are the same with item 8 3, Off \
+                                 [C:run] (ngfxe:tests/scenarios/tiku/scenarios.toml, network-time)";
 
 /// What 05.50's die is made from: DP 174.0 (the later of its two packages: the earlier's product codes and four more),
 /// its members for product code 0509077, and no product file.
@@ -829,7 +844,7 @@ static PINS_0550: BuildPins = BuildPins {
         sha256: "1c72832b24ed1261cffabe9c5ef426d2f3a6486a273ccd771296173c4f88ba08",
     }),
     board: &RH12_0660,
-    settings: Fact::c(&WEB_SET_10, WEB_SET_10_WHY),
+    settings: Fact::c(&SETTINGS_0550, SETTINGS_0550_WHY),
     ev: Ev::c(folder!(
         "builds.yaml (the build's two packages, their sizes and \
          SHA-256s; doc:rh12/SB-034: DP 174.0 adds a product code); ngfxe:ngfxe-fw extract of both packages (DP 172.0's \
@@ -930,7 +945,7 @@ pub static V0550: Build = Build {
     ),
     accessory_ids: Some(&accessories::V0550),
     status: BuildStatus::Bringup {
-        die: Some("b96916a7c57e9ac9efdedc91c412a5c723550e54b84e31be98377bd87ab5be32"),
+        die: Some("09d5686c9dde52d69e416096fb6e3362c0524cc6489a47b6f48d51ab0d8819c4"),
         bare_die: None,
     },
     ev: Ev::c(folder!(

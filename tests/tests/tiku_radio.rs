@@ -323,6 +323,8 @@ impl Phone {
             }
         }
         o.net = net;
+        // the network sends no time: the walks and the screens were read on a phone whose clock is not set
+        o.net.cell.time.on = false;
         o.mic = mic.is_some().then(|| MicOptions {
             wav: HostPath(String::from("tones.wav")),
         });

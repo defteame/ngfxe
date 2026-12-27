@@ -11,6 +11,8 @@
 # Rally II, Chess Puzzle, Golf), each played with its keys; the operator's home page fetched over GPRS.
 # The FM radio needs a headset plugged in, which `ngfxe run` does not take on this phone, so it is no class here.
 # Each walk was read on the phone's screens; the phone's clock is never set, so Applications asks for it first.
+# Those walks hold with `--net time=off`: with the network's time the clock is set as the phone registers, and nothing
+# asks.
 
 [held.tiku-idle]
 build = "rh12-v0550"
@@ -68,18 +70,21 @@ keys = ["430M:select", "460M:down", "470M:down", "480M:down", "490M:down", "500M
 # list at 1,110 M), the game. Beach Rally II at its race's start screen (New game, Single player)
 [held.tiku-brally]
 build = "rh12-v0550"
+args = ["--net", "time=off"]
 steps = "1500M"
 keys = ["590M:select", "620M:8", "680M:select", "740M:select", "820M:select", "950M:select", "1000M:select", "1060M:select", "1130M:select", "1290M:down", "1320M:select", "1400M:select"]
 
 # Chess Puzzle's first puzzle, its clock running
 [held.tiku-chess]
 build = "rh12-v0550"
+args = ["--net", "time=off"]
 steps = "1450M"
 keys = ["590M:select", "620M:8", "680M:select", "740M:select", "820M:select", "950M:select", "1000M:select", "1060M:select", "1115M:down", "1130M:select", "1290M:select"]
 
 # Golf on its first hole (New game, Tournament)
 [held.tiku-golf]
 build = "rh12-v0550"
+args = ["--net", "time=off"]
 steps = "1560M"
 keys = ["590M:select", "620M:8", "680M:select", "740M:select", "820M:select", "950M:select", "1000M:select", "1060M:select", "1115M:down", "1125M:down", "1140M:select", "1320M:select", "1380M:select"]
 
@@ -90,7 +95,7 @@ keys = ["590M:select", "620M:8", "680M:select", "740M:select", "820M:select", "9
 build = "rh12-v0550"
 steps = "2440M"
 keys = ["1910M:lsk", "1945M:down", "1960M:select", "2090M:select", "2122M:down", "2134M:down", "2146M:down", "2158M:down", "2170M:down", "2182M:down", "2194M:down", "2206M:down", "2223M:select", "2255M:select", "2300M:select", "2345M:select", "2390M:select"]
-args = ["--net", "gprs=1,internet=operator"]
+args = ["--net", "gprs=1,internet=operator,time=off"]
 
 [class.tiku-menus]
 title = "menus: 6230 05.50, Messages, Call register, Contacts and Settings opened and closed in turn, then Gallery opened, 10 guest seconds"

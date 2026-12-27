@@ -488,12 +488,13 @@ impl Phone {
     }
 
     /// The phone switched on, or going on from the save `from`, with every speed switch off where `plain`, the run
-    /// `steps` long (0: until stopped). A run stops at its end to the step; before it, a phone
-    /// asleep is left where its sleep's jump lands, past the step asked for, and that is another one with the speed
-    /// switches off.
+    /// `steps` long (0: until stopped), on a network that sends no time: its clock is the one set by hand. A run stops
+    /// at its end to the step; before it, a phone asleep is left where its sleep's jump lands, past the step asked for,
+    /// and that is another one with the speed switches off.
     fn open_for(test: &str, media: Media, from: Option<Vec<u8>>, plain: bool, steps: u64) -> Result<Phone, Failed> {
         let mut o = as_an_app();
         o.run.steps = steps;
+        o.net.cell.time.on = false;
         Phone::made(test, media, None, o, from, plain)
     }
 
@@ -1578,7 +1579,8 @@ fn restarts(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
 /// the phone, which rings. The save as it starts is the one with every speed switch off, and goes on to that run's end.
 fn alarm(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     let media = media_of(fw)?;
-    let mut p = Phone::idle("alarm", media.clone())?;
+    let mut p = Phone::open_for("alarm", media.clone(), None, false, 0)?;
+    p.run_to(IDLE_AT)?;
     p.walk(SET_CLOCK)?;
     p.walk(SET_ALARM)?;
     let set = p.save()?;

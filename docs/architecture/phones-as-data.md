@@ -257,8 +257,8 @@ After the factory state is set, the factory writes ngfxe's own settings on the d
 record written as the phone writes it: the new copy at the free end of a page, any old one marked as replaced.
 There is one so far, Auto-update of date and time On, where Nokia's phones left the factory with it Off. The 8310 also
 gets a record a new phone has and its factory set does not write: which SIM card's names have voice tags, none yet.
-The 6230 gets one text in its connection sets instead, the `http://` its package's empty web settings hold: with none
-it writes all its sets anew at every start.
+The 6230 also gets one text in its connection sets, the `http://` its package's empty web settings hold: with none it
+writes all its sets anew at every start.
 A version no product lists gets them only where its phone's package rule states them (`PackageRule::settings`), as the
 8310's does.
 

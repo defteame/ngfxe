@@ -44,11 +44,11 @@
               "format": "a Windows installer (.exe): an InstallShield set, its payload in a solid .dpc"
             }
           ],
-          "die": "b96916a7c57e9ac9efdedc91c412a5c723550e54b84e31be98377bd87ab5be32",
+          "die": "09d5686c9dde52d69e416096fb6e3362c0524cc6489a47b6f48d51ab0d8819c4",
           "dies": [
             {
               "id": "rh12-v0550",
-              "sha256": "b96916a7c57e9ac9efdedc91c412a5c723550e54b84e31be98377bd87ab5be32",
+              "sha256": "09d5686c9dde52d69e416096fb6e3362c0524cc6489a47b6f48d51ab0d8819c4",
               "product_file": false,
               "runs_fully_with": null
             }

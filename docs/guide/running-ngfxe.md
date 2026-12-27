@@ -341,7 +341,7 @@ note. To delete an entry, delete it on the phone: the next synchronisation takes
 
 The phone's menu has it under *Synchronisation* in *Organiser* or *Extras*, and under *Connect.* on the 7610 and the
 6600. Choose *Synchronise*; on the 3220 and the 6020 it is under *Server sync*. If the phone asks what to synchronise,
-mark *Contacts* and *Calendar*, press *Done*, then *Yes* or *OK*. The 6230 asks for the time and date first.
+mark *Contacts* and *Calendar*, press *Done*, then *Yes* or *OK*.
 
 The Sync settings come with all the others, but not to a new 5140, 3220 or 6020, a 6220 built without a product file,
 or a 6230 kept from an earlier version: these get them from the *Synchronisation* window. Choose *send them first*
@@ -422,7 +422,7 @@ Time settings, on the 1600 under Clock › Time settings.
 
 - A new phone has it On and sets its clock as it finds the network. Nokia's phones left the factory with it Off, and
   a phone you already have keeps the setting it has.
-- The Nokia 6230 starts with it Off. On it, switch Auto-update on in the phone's own menu.
+- A Nokia 6230 kept from an earlier version has it Off. Switch it on in the phone's own menu.
 - Confirm first asks "Update date and time of the phone?" each time. Off takes nothing.
 - The idle screen shows the clock only once Clock › Show clock is on.
 

@@ -329,11 +329,10 @@ impl Driven {
 /// the time, its zone GMT, the date).
 fn open_first_game(build: &str) -> Vec<&'static str> {
     if build == ngfxe_tests::tiku::BUILD {
-        // the 6230: Menu › Applications (item 8), the time, its zone and the date as they are, Games, Select game, Open
+        // the 6230: Menu › Applications (item 8), Games, Select game, Open
         let mut k = vec!["select"];
         k.extend(["down"; 7]);
-        k.extend(["select", "rest-long", "select", "select", "select", "rest-long"]);
-        k.extend(["select", "select", "rest-long", "select"]);
+        k.extend(["select", "rest-long", "select", "select", "rest-long", "select"]);
         return k;
     }
     if matches!(menus_of(build), "rh37" | "rm30") {

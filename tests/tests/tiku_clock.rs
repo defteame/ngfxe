@@ -3,10 +3,11 @@
 //! A kept 6230's clock goes on from one session to the next. Needs `--features tiku` and the firmware
 //! (`NGFXE_FIRMWARES`; the die is made once, `ngfxe factory build rh12-v0550`): a loud skip without it.
 //!
-//! A PC on the cable sets the phone's clock and asks for it, by the phone's own messages. The session ends, and the next
-//! one starts from what an app keeps of the phone, its two flash memories and the power chip's clock, the clock a day
-//! and some hours on as the app puts it. The PC asks again: the phone's time is the one it was set to and the time that
-//! passed since. The second session's log, whose header holds the clock it started with, replays to the same machine.
+//! A PC on the cable sets the phone's clock and asks for it, by the phone's own messages, on a network that sends no
+//! time. The session ends, and the next one starts from what an app keeps of the phone, its two flash memories and the
+//! power chip's clock, the clock a day and some hours on as the app puts it. The PC asks again: the phone's time is the
+//! one it was set to and the time that passed since. The second session's log, whose header holds the clock it started
+//! with, replays to the same machine.
 
 use std::path::Path;
 
@@ -60,6 +61,7 @@ fn session(test: &str, die: &Path, clock: Option<RtcState>, set: bool) -> (Drive
         sends.insert(0, send(SET_AT, &SET));
     }
     let mut d = Driven::open(test, die, |o, i| {
+        o.net.cell.time.on = false;
         o.links.fbus_script = Some(FbusScript {
             sends,
             until: None,

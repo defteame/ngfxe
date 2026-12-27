@@ -68,9 +68,9 @@ screen settings new
 key down*3
 key select
 """
-# net-time-ask: Auto-update of date and time, the list's third item, to Confirm first; a new phone's is Off, the
-# list's last
-net-time-ask = """
+# net-time-values: Settings > Time and date settings > Auto-update of date and time, the third item: its values, On,
+# Confirm first and Off, open at the one that stands, a new phone's On
+net-time-values = """
 key select
 screen menu new
 key down*3
@@ -82,27 +82,30 @@ key select
 wait 60M
 key down*2
 key select
+"""
+# net-time-ask: to Confirm first. net-time-off: to Off, one above the first. net-time-on: from Off back to On
+net-time-ask = """
+use net-time-values
 screen au-values new
-key up
+key down
 screen au-ask new
 key select
 wait 130M
 key end
 screen idle-au region={softkeys} new
 """
-# net-time-on: the same to On
+net-time-off = """
+use net-time-values
+screen _au-values new
+key up
+screen au-off new
+key select
+wait 130M
+key end
+screen _idle-au region={softkeys} new
+"""
 net-time-on = """
-key select
-screen menu new
-key down*3
-screen settings-item new
-key select
-screen settings new
-key down*3
-key select
-wait 60M
-key down*2
-key select
+use net-time-values
 screen au-values new
 key down
 screen au-on new
@@ -538,16 +541,34 @@ end
 """
 
 [scenario.network-time]
-title = "with Auto-update of date and time on, the phone shows the network's date and time after it registers, nothing set by hand"
-[[scenario.network-time.phase]]
-args = ["--nor-out", "{work}/nor.bin"]
+script = """
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
+wait 600M
+mark idle-time
+use time-date
+screen time-set settle=5M timeout=600M new
+end
+"""
+
+[scenario.network-time-on]
+title = "a phone whose Auto-update of date and time is Off shows the network's date and time once it is switched on in its menu"
+[[scenario.network-time-on.phase]]
+args = ["--nor-out", "{work}/off.bin"]
+script = """
+screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
+use net-time-off
+use net-time-end
+"""
+[[scenario.network-time-on.phase]]
+flash = "{work}/off.bin"
+args = ["--nor-out", "{work}/on.bin"]
 script = """
 screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 use net-time-on
 use net-time-end
 """
-[[scenario.network-time.phase]]
-flash = "{work}/nor.bin"
+[[scenario.network-time-on.phase]]
+flash = "{work}/on.bin"
 script = """
 screen _idle region={operator} settle=20M timeout=2500M expect=BF701DBEB3F7A219
 wait 600M

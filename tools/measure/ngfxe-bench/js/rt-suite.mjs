@@ -33,11 +33,12 @@ const M = 1_000_000;
 /** How far a leg's end screen may be from the scene tool's for its walk to count as the row's (`screenDistance`): the
  *  rows that walked right in the window of 2026-12-11 were at most 24 from it, the ones that did not at least 35. */
 const WALK_LIMIT = 30;
-/** The options of each set's phone (`ngfxe run --net`). */
+/** The options of each set's phone (`ngfxe run --net`); the network sends no time, so Applications asks for the clock
+ *  on every image, and `java`'s walk answers it. */
 const NET = {
-  bare: [],
-  a: ["--net", "gprs=1,internet=host,content=served,poc=on,relay=on"],
-  w: ["--net", "gprs=1,internet=operator,content=served,poc=on"],
+  bare: ["--net", "time=off"],
+  a: ["--net", "gprs=1,internet=host,content=served,poc=on,relay=on,time=off"],
+  w: ["--net", "gprs=1,internet=operator,content=served,poc=on,time=off"],
 };
 const CALLER = "+15551234";
 
