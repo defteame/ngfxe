@@ -13,7 +13,8 @@
 // The `install-cancel` scene (`cardDeleteScene`'s `cancel`): on the same new phone, a large MP3 and a short one
 // (`--card-mp3 LARGE,SHORT`) added to the install queue; the large one cancelled while it is sent over the cable, the
 // short one then installed, and the large one not among the phone's music; both added again and *Cancel all* pressed
-// while the large one is sent, every row still to go cancelled. The phone must run on throughout (`cancel.json`).
+// while the large one is sent, which takes the short one off the list, then the large one cancelled by its ×. What was
+// cancelled stands under *Not sent*, to be sent again. The phone must run on throughout (`cancel.json`).
 
 import { writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -56,17 +57,20 @@ const PAGE_NOW = `JSON.stringify((() => {
     rows: [...document.querySelectorAll("li[data-file]")].map((l) => l.getAttribute("aria-label")).join(","),
     power: (s.log ?? []).filter((l) => /^(power|reset|watchdog|stop)/i.test(l)).slice(-3).join(" | "),
     queue: [...document.querySelectorAll("[data-install-panel] li[data-item]")]
-      .map((l) => l.querySelector("span[title]")?.title + ":" + l.dataset.stage)
+      .map((l) => l.getAttribute("aria-label") + ":" + l.dataset.stage)
       .join(","),
   };
 })())`;
 
-/** The install queue's rows, a page expression (JSON): each one's title, stage and words. */
+/** The install queue's rows, a page expression (JSON): each one's title, stage and all its words, the heading it stands
+ *  under (none for the one at the top), and whether it can be sent again. */
 const QUEUE = `JSON.stringify([...document.querySelectorAll("[data-install-panel] li[data-item]")].map((l) => ({
   id: l.dataset.item,
-  title: l.querySelector("span[title]")?.title ?? null,
+  title: l.getAttribute("aria-label"),
   stage: l.dataset.stage,
-  words: l.querySelector('[role="status"]')?.textContent ?? null,
+  words: l.innerText.replace(/\\s+/g, " ").trim(),
+  under: l.closest("[data-group]")?.dataset.group ?? null,
+  again: !!l.querySelector("[data-send-again]"),
 })))`;
 
 /** How long a cancel may take to end, ms of the phone's time (the link stopped, the part sent deleted). */
@@ -241,7 +245,12 @@ export async function cardDeleteScene(h, { shots, mp3s, cancel = false }) {
     return rows();
   };
   /** The percentage in a row's words while it is sent. */
-  const sent = (r) => Number(/(\d+) %/.exec(r?.words ?? "")?.[1] ?? -1);
+  const sent = (r) => (r?.stage === "sending" ? Number(/(\d+) %/.exec(r.words)?.[1] ?? -1) : -1);
+  /** A row whose file was taken back says so, with the others that did not go, and can be sent again. */
+  const saysCancelled = (r) => {
+    if (r.under !== "Not sent" || !r.words.includes("Cancelled") || !r.again)
+      throw new Error(`a cancelled row that doesn't say so: ${JSON.stringify(r)}`);
+  };
   let image = null;
   try {
     await step("new-phone", async () => {
@@ -291,6 +300,7 @@ export async function cardDeleteScene(h, { shots, mp3s, cancel = false }) {
           "the large MP3 cancelled",
         );
         await shot("cancelled");
+        saysCancelled(row(q, large));
         return { before: before.words, said, after: row(q, large).words };
       });
       await step("queue-went-on", async () => {
@@ -330,13 +340,25 @@ export async function cardDeleteScene(h, { shots, mp3s, cancel = false }) {
           300000,
           "the large MP3 sent again",
         );
+        // the short one only waits: off the list at once, the large one left alone
         await clickSettled(p, "[data-install-panel] [data-cancel-all]", "");
+        const [large2] = (
+          await queueUntil(
+            (q) => q.filter((r) => ids.includes(r.id)).length === 1,
+            30000,
+            "the waiting one off the list",
+          )
+        ).filter((r) => ids.includes(r.id));
+        if (large2.title !== large || large2.stage !== "sending")
+          throw new Error(`Cancel all touched the one being sent: ${JSON.stringify(large2)}`);
+        await clickSettled(p, `[data-install-panel] li[data-item="${large2.id}"] [data-cancel-item]`, "");
         const q = await queueUntil(
           (q) => q.filter((r) => ids.includes(r.id)).every((r) => r.stage === "cancelled"),
           CANCEL_MS,
-          "everything cancelled",
+          "the one being sent cancelled",
         );
         await shot("cancelled-all");
+        q.filter((r) => ids.includes(r.id)).forEach(saysCancelled);
         await ran(10000);
         const listed = await music();
         if (listed.filter((r) => r === large).length > 0)

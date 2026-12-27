@@ -13,6 +13,8 @@ const STATES = [
   ["install", { queue: "install", came: "empty" }, "[data-phone-step]"],
   ["installed", { queue: "installed", came: "empty" }, "[data-says]"],
   ["queue-several", { queue: "several", came: "empty" }, "[data-says]"],
+  ["queue-many", { queue: "many", came: "empty" }, "[data-group]"],
+  ["queue-open", { queue: "many", came: "empty" }, "[data-group]", "[data-open-row]", '[aria-expanded="true"]'],
   ["coming", { came: "coming" }, "[data-came]"],
   ["picture", { came: "picture" }, "[data-came]"],
   ["card", { came: "card" }, "[data-came]"],

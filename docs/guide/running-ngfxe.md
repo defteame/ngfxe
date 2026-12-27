@@ -186,17 +186,24 @@ On the command line, run `ngfxe run --install FILE…`.
 
 The phone's own firmware installs it, as from a PC ([content install](../architecture/apps.md#content-install)).
 
-The install queue opens beside the phone. It says where each file stands, and what to do on the phone when it is your
-turn:
+A card opens beside the phone: *Send and receive files*, or *Install queue* on a phone without infrared or Bluetooth.
+The file that is being sent, or waits for you, stands at its top. The others are in the list under it, as *Not sent*,
+*Waiting* and *Done*:
 
 - *On the phone* marks a step of yours, such as turning infrared on, accepting a message or entering a code. ngfxe
   doesn't see the phone's questions, so it says *if the phone asks* where it may ask nothing.
 - If the phone has a file of that name already, choose *Replace* or *Keep both*. Nothing is written until you do.
-- A file that did not go says why, and *Send again* tries once more.
-- With several files, the one that is being sent or waits for you is open on a small window. Press another's line to
-  open it.
+- Files you add go to the end of *Waiting*, and the list shows them there.
+- A file that did not go says why. *Send again* tries once more, where that can help.
+- Press a row to see the file's own name and where it goes.
+- × takes a file off the list. *Clear* does that for all of *Not sent* or *Done*. What was installed stays on the
+  phone.
+- × on a file that is being sent cancels it, and the next one goes on. What the phone already took of it is deleted
+  again. If the phone keeps any of it (a file you changed on the phone meanwhile), the row says which file to delete in
+  *Phone content*.
+- *Cancel all* is for the files under *Waiting*. The one at the top has its own ×.
 
-Where the phone takes content by more than one way, *Send by* at the top of the install queue chooses it before
+Where the phone takes content by more than one way, *Send by* at the top of the card chooses it before
 anything is sent: *Cable*, *Infrared*, *Bluetooth*, or *Best for each file* (each kind's own first way).
 
 - The phone keeps the choice, and an export takes it along.
@@ -204,13 +211,10 @@ anything is sent: *Cable*, *Infrared*, *Bluetooth*, or *Best for each file* (eac
   waits until it is on.
 - A file the chosen way does not take goes by the way that does. The queue says before which kinds those are, and the
   file's row says it too. The 6230, for example, installs Java apps over the cable alone.
-- A row waiting its turn can still change its way.
+- A waiting file can still change its way: press its row.
 - What waits for infrared does not hold up what goes by cable.
-- *Cancel* on a row that waits or is being sent takes it out of the queue, and the next one goes on. What the phone
-  already took of it is deleted again. If the phone keeps any of it (a file you changed on the phone meanwhile), the
-  row says which file to delete in *Phone content*. *Cancel all* does that for every row that waits or is being sent.
 
-The 7610 and the 6600 have no *Send by*: the file goes by what the phone has on, and its row says which way.
+The 7610 and the 6600 have no *Send by*: the file goes by what the phone has on. Press its row to see which way.
 
 - The 7610 takes the USB cable, with nothing to turn on. A business card or a calendar entry goes over Bluetooth: the row
   asks you to turn it on.
@@ -234,7 +238,7 @@ operator offered apps in 2004. To install the app from there:
 The phone keeps what it was offered (at most 8 apps, 316 KB each). It is offered again each time the phone starts, and
 *Export phone instance…* takes it along.
 
-#### Files from the phone
+#### Received from the phone
 
 A phone that sends files over infrared or Bluetooth finds *ngfxe PC*. Choose *Send* in the phone, as you would beside a
 real PC. The card beside the phone opens with the file's name and size, and a small picture if it is one.
@@ -242,7 +246,7 @@ real PC. The card beside the phone opens with the file's name and size, and a sm
 - *Save* writes it where the browser puts downloads, or where you say in the desktop app. *Save all* saves several at
   once. Nothing is written before you press it.
 - A contact or a calendar entry is saved as the file the phone sent (`.vcf`, `.vcs`).
-- Files you have not saved are kept until the phone is stopped.
+- Files you have not saved are kept until the phone is stopped. × on one asks before it is deleted.
 - To give a file to another phone in ngfxe, press *Save*. Then start the other phone and send it the saved file, in
   *Send and receive files* or *Install content…* ([installing content](#installing-content)). The phones do not reach
   each other directly.
@@ -621,7 +625,7 @@ A phone with Bluetooth finds a computer around it, *ngfxe PC*, as soon as its Bl
 and the 7610 (*Menu › Connect. › Bluetooth* on both), and the 6230 (*Menu › Settings › Connectivity › Bluetooth*).
 
 - Files go to the phone by it [as any content does](#installing-content), and come from it with *Send › Via Bluetooth*
-  ([files from the phone](#files-from-the-phone)).
+  ([received from the phone](#received-from-the-phone)).
 - If the phone asks for a passcode for *ngfxe PC*, it is 1234.
 - *Bluetooth headset*, in the phone's Configuration, puts a second device beside it, *ngfxe Headset*. Its passcode is
   0000. The phone finds it, pairs with it and connects to it as to a real one (on the 6600, *Bluetooth › Paired

@@ -797,6 +797,7 @@ const CAME_STATES = [
   ["broken", { came: "broken" }],
   ["several", { came: "several" }],
   ["desktop", { came: "several", host: "desktop" }],
+  ["asks", { came: "several" }],
   ["queue", { came: "picture", queue: "sending" }],
   ["turn", { came: "picture", queue: "inbox" }],
   ["empty", { came: "empty", queue: "1" }],
@@ -830,6 +831,9 @@ const SEND_STATES = [
   "cancelling",
   "cancelled",
   "several",
+  "many",
+  "mixed",
+  "ways",
 ];
 
 /** Send by in the install queue's head set to `via` (`""`: each file's own way), as a person's choice changes it. */
@@ -2537,15 +2541,15 @@ const SCREENS = {
       await d.wait("[data-install-panel] [data-send-by]", 5000);
       await sendBy(d, "bluetooth");
       d.undo(() => sendBy(d, ""));
-      await d.wait("[data-other-way]", 5000);
+      await d.wait("[data-queue-now] [data-note]", 5000);
       await d.shot("phone-install-queue-app");
       await d.escape();
     });
     // four files sent with the phone's Bluetooth on, all there and with the last one not accepted: no step on the phone
-    // is asked for any more, the one that did not go stands first, and what is still to do on the phone is said
+    // is asked for any more, the one that did not go stands under Not sent, and what is still to do on the phone is said
     for (const [queue, seen] of [
       ["air", '[data-item="4"][data-says="good"]'],
-      ["refused", '[data-item]:first-child[data-says="bad"]'],
+      ["refused", '[data-group="Not sent"] [data-says="bad"]'],
     ]) {
       await d.go({ queue });
       await startDemo(d);
@@ -2567,14 +2571,14 @@ const SCREENS = {
       await d.wait("[data-install-panel] [data-send-by]", 5000);
       await sendBy(d, "infrared");
       d.undo(() => sendBy(d, ""));
-      await d.wait("[data-other-way]", 5000);
+      await d.wait("[data-queue-now] [data-note]", 5000);
       await d.shot("phone-install-queue-other-way");
       await d.escape();
     });
   },
 
   // a program on its way to a phone that takes files while it runs, in each state it can stand in (`queue=<state>`,
-  // `src/core/mockSend.ts`), and a queue of four
+  // `src/core/mockSend.ts`), and queues of several
   async "phone-send"(d) {
     for (const at of SEND_STATES) {
       await d.go({ queue: at });
@@ -2584,10 +2588,16 @@ const SCREENS = {
         await d.shot(`phone-send-${at.replace("_", "-")}`);
       });
     }
+    // a waiting file's row opened, with the way it takes to choose
+    await d.state("phone-send-open", async () => {
+      await d.press('[data-item="3"] [data-open-row]');
+      await d.wait('[data-item="3"] select', 5000);
+      await d.shot("phone-send-open");
+    });
   },
 
   // files the phone sent to the PC (`came=<state>`, `src/core/mockReceived.ts`): coming, here, saved, broken off,
-  // several, beside the install queue, and the empty queue that says how one comes
+  // several, one asked about before it goes unsaved, beside the install queue, and the empty queue that says how one comes
   async "phone-came"(d) {
     for (const [name, query] of CAME_STATES) {
       await d.go(query);
@@ -2598,6 +2608,10 @@ const SCREENS = {
         if (name === "saved") {
           await d.press("[data-save-came]");
           await d.wait("[data-came][data-saved]", 5000);
+        }
+        if (name === "asks") {
+          await d.press('[data-came="received/4"] [data-clear-came]');
+          await d.wait("[data-keep-came]", 5000);
         }
         await d.shot(`phone-came-${name}`);
       });

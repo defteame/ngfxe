@@ -194,7 +194,7 @@ import { leftOutWhy } from "./mockIntake";
 import { CARD_ROOMS, demoFiles, mbDown, mbUp, type CardDemo, type DemoCardHeld, type FilesDemo } from "./mockFiles";
 import { DEMO_SYNCED, demoPersonal, type PersonalDemo } from "./mockPersonal";
 import { receivedFiles, type ReceivedDemo } from "./mockReceived";
-import { SEND_DEMO_WAYS, sendQueue, type SendDemo } from "./mockSend";
+import { sendDemoWays, sendQueue, type SendDemo } from "./mockSend";
 import { browserPictures } from "./pictures";
 import { DEMO_LIGHTS, PLAIN_LIGHTS, envelope, type LightScript } from "./mockLights";
 import { notJson } from "../shared/lib/text";
@@ -1646,7 +1646,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     const alone = own !== null && opts.cardOnly === true ? withCardOnly(own) : own;
     const card = alone !== null && opts.cardOnly === true && opts.drives === true ? withDrives(alone) : alone;
     const both = opts.send !== undefined || opts.came !== undefined;
-    const ways = card !== null && both ? { ...card, send_ways: SEND_DEMO_WAYS } : card;
+    const ways = card !== null && both ? { ...card, send_ways: sendDemoWays(opts.send) } : card;
     const f = ways !== null && opts.headset !== undefined ? { ...ways, bluetooth: true } : ways;
     rows.push({ entry, panel: panelOf(entry, f, why, kept), options: options(), ...extra });
   };

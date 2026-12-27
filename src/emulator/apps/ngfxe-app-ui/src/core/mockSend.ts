@@ -17,7 +17,17 @@ const OPEN_WORDS = 'At "1 new message", press Exit. Open it in Messaging › Inb
 const INSTALLED_WORDS = "in the phone's menu";
 
 /** The stand-in phone's one way: nothing to choose. */
-export const SEND_DEMO_WAYS: SendWay[] = [{ via: "infrared", before: [STEP_WORDS] }];
+const ONE_WAY: SendWay[] = [{ via: "infrared", before: [STEP_WORDS] }];
+/** The ways of one that takes them in order, nobody asked: its USB cable, then Bluetooth. */
+const IN_ORDER: SendWay[] = [
+  { via: "usb", before: [] },
+  { via: "bluetooth", before: ["Turn on Bluetooth: Menu › Connect. › Bluetooth"] },
+];
+/** The ways of one that leaves them to its person. */
+const TO_CHOOSE: SendWay[] = [
+  { via: "cable", before: [] },
+  { via: "infrared", before: ["Turn on infrared: Menu › Connectivity › Infrared"] },
+];
 
 const checked: Stage = { stage: "checked" };
 const connecting: Stage = { stage: "connecting" };
@@ -70,15 +80,21 @@ const WAYS = {
   cancelled: [checked, connecting, sending(0.43), { stage: "cancelling" }, { stage: "cancelled", words: "" }],
 } satisfies Record<string, Stage[]>;
 
-/** A state the demo's file goes to and stays in; `several`: a queue of four files, each in its own. */
-export type SendDemo = keyof typeof WAYS | "several";
+/** A state the demo's file goes to and stays in, or a queue of files, each in a state of its own (`QUEUES`). */
+export type SendDemo = keyof typeof WAYS | QueueDemo;
 
 /** Whether `queue=` names one of them. */
 export const isSendDemo = (s: string | null): s is SendDemo =>
-  s === "several" || (s !== null && Object.hasOwn(WAYS, s));
+  s !== null && (Object.hasOwn(QUEUES, s) || Object.hasOwn(WAYS, s));
+
+/** The ways the stand-in phone of a state takes files by. */
+export const sendDemoWays = (demo: SendDemo | undefined): SendWay[] =>
+  demo === "many" || demo === "more" || demo === "mixed" ? IN_ORDER : demo === "ways" ? TO_CHOOSE : ONE_WAY;
 
 /** How long the stand-in stays in a state on its way, ms. */
 const STAGE_MS = 900;
+/** How long after the phone's start `more` adds its two files, ms. */
+const MORE_MS = 1500;
 
 function item(id: number, name: string, title: string, kind: string, bytes: number, stage: Stage): ItemView {
   return {
@@ -93,6 +109,91 @@ function item(id: number, name: string, title: string, kind: string, bytes: numb
     warnings: [],
   };
 }
+
+type Given = [name: string, title: string, kind: string, bytes: number];
+
+/** `given` in `stage`, over the phone's USB cable. */
+const byUsb = (id: number, [name, title, kind, bytes]: Given, stage: Stage, words = "Menu"): ItemView => ({
+  ...item(id, name, title, kind, bytes, stage),
+  routes: [{ via: "usb", words: `${words}, over the USB cable`, before: [], after: [] }],
+});
+
+const SIS = "a Symbian app (SIS)";
+const JAR = "a Java app (MIDlet suite)";
+const JPEG = "a JPEG picture";
+/** Fifteen files as a person drops them at once: apps called otherwise than their files, one of them twice. */
+const FIFTEEN: Given[] = [
+  ["Harbour_Pilot_fixed.sis", "Harbour Pilot", SIS, 353_612],
+  ["Lantern Walk v1.00.S60v2.sis", "Lantern Walk", SIS, 200_704],
+  ["marsh_land-63117.sis", "Marshland", SIS, 81_510],
+  ["Lantern Walk v1.00.S60v2.sis", "Lantern Walk", SIS, 200_704],
+  ["ChessSix.jar", "Chess for Six", JAR, 118_330],
+  ["Night_Ferry_1_2_0_s60_en_full_version.sis", "Night Ferry: the last crossing before winter", SIS, 1_482_240],
+  ["Kite.jar", "Kite", JAR, 64_210],
+  ["Orchard.jar", "Orchard Keeper", JAR, 96_400],
+  ["tide-tables-2.sis", "Tide Tables", SIS, 148_230],
+  ["Harbour.jpg", "Harbour.jpg", JPEG, 61_200],
+  ["Lighthouse from the ferry, evening.jpg", "Lighthouse from the ferry, evening.jpg", JPEG, 88_420],
+  ["Scale.mid", "Scale.mid", "a MIDI tone", 4_100],
+  ["Ferry horn.mp3", "Ferry horn.mp3", "an MP3 sound", 412_800],
+  ["Boat trip.3gp", "Boat trip.3gp", "a 3GP video clip", 734_100],
+  ["Ada Lovelace.vcf", "Ada Lovelace.vcf", "a business card (vCard)", 212],
+];
+const nth = (n: number): Given => FIFTEEN[n] ?? ["file.bin", "file.bin", "a file", 1];
+const MORE: Given[] = [
+  ["Winter Garden 1.1.sis", "Winter Garden", SIS, 224_900],
+  ["Quay.jpg", "Quay.jpg", JPEG, 57_340],
+];
+
+/** The queues: in `several` one of four is sent, in `many` the first of fifteen has its person's step, `more` adds two
+ *  to fifteen whose first has the longest, `mixed` has some in every group, and in `ways` a phone with a way to choose sends by two at once. */
+const QUEUES = {
+  several: (): ItemView[] => [
+    item(1, "Bomber.sis", "Bomber 2", "a Symbian app", TOTAL, { stage: "installed", words: INSTALLED_WORDS }),
+    item(2, "Alpine.jar", "Alpine Run", "a Java app", 96_400, { stage: "sent", ask: { what: "inbox" }, late: false }),
+    item(3, "Harbour.jpg", "Harbour.jpg", "a picture", 61_200, { stage: "sending", done: 14_280, total: 61_200 }),
+    item(4, "Scale.mid", "Scale.mid", "a ringtone", 4_100, checked),
+  ],
+  many: (): ItemView[] => FIFTEEN.map((f, i) => byUsb(i + 1, f, i === 0 ? asks({ what: "install" }) : checked)),
+  more: (): ItemView[] => FIFTEEN.map((f, i) => byUsb(i + 1, f, i === 0 ? step : checked)),
+  mixed: (): ItemView[] => {
+    const at: [Given, Stage, string?][] = [
+      [nth(2), { stage: "installed", words: INSTALLED_WORDS }],
+      [nth(4), no("not_taken", "It is made for another kind of phone.")],
+      [nth(9), { stage: "installed", words: "Harbour.jpg: in Gallery › Images" }, "Gallery › Images"],
+      [nth(5), no("no_room")],
+      [nth(11), { stage: "installed", words: "Scale.mid: in Gallery › Sound clips" }, "Gallery › Sound clips"],
+      [nth(1), { stage: "sent", ask: { what: "install" }, late: true }],
+      [nth(6), no("declined")],
+      [nth(12), { stage: "sending", done: 177_504, total: 412_800 }, "Gallery › Sound clips"],
+      [nth(8), checked],
+      [nth(10), checked, "Gallery › Images"],
+    ];
+    return at.map(([given, stage, words], i) => byUsb(i + 1, given, stage, words));
+  },
+  ways: (): ItemView[] => {
+    const two = (i: ItemView, route: number): ItemView => ({
+      ...i,
+      routes: [
+        { via: "cable", words: "Gallery › Images (cable)", before: [], after: [] },
+        { via: "infrared", words: "Gallery › Images (infrared)", before: [], after: [] },
+      ],
+      route,
+    });
+    const app = byUsb(2, nth(4), { stage: "sending", done: 50_880, total: 118_330 });
+    const words = "Turn on infrared: Menu › Connectivity › Infrared";
+    return [
+      two(byUsb(1, nth(9), { stage: "waiting_link", words, step: true }), 1),
+      { ...app, routes: [{ via: "cable", words: "Applications › Games (cable)", before: [], after: [] }] },
+      two(byUsb(3, nth(10), checked), 1),
+      {
+        ...two(byUsb(4, nth(13), checked), 0),
+        warnings: ["Sending it over the cable takes about 11 minutes."],
+      },
+    ];
+  },
+} satisfies Record<string, () => ItemView[]>;
+type QueueDemo = keyof typeof QUEUES;
 
 /** `i` put into the folder of these `words`: the phone keeps it there and opens nothing. */
 const keptIn = (i: ItemView, words: string): ItemView => ({
@@ -152,7 +253,6 @@ export function sendQueue(demo: SendDemo, still: boolean, post: (view: ContentVi
     };
     on(rest);
   };
-  const way = (): Stage[] => WAYS[demo === "several" ? "installed" : demo];
   const cancel = (i: ItemView) => {
     if (!ended(i)) go(i.id, [{ stage: "cancelling" }, { stage: "cancelled", words: "" }]);
   };
@@ -160,27 +260,20 @@ export function sendQueue(demo: SendDemo, still: boolean, post: (view: ContentVi
   return {
     start() {
       if (items.length > 0) return;
-      const app = item(next++, "Bomber.sis", "Bomber 2", "a Symbian app", TOTAL, checked);
-      if (demo !== "several") {
+      if (!(demo in QUEUES)) {
+        const app = item(next++, "Bomber.sis", "Bomber 2", "a Symbian app", TOTAL, checked);
         items = [app];
-        go(app.id, way());
+        go(app.id, WAYS[demo as keyof typeof WAYS]);
         return;
       }
-      items = [
-        { ...app, stage: { stage: "installed", words: INSTALLED_WORDS } },
-        item(next++, "Alpine.jar", "Alpine Run", "a Java app", 96_400, {
-          stage: "sent",
-          ask: { what: "inbox" },
-          late: false,
-        }),
-        item(next++, "Harbour.jpg", "Harbour.jpg", "a picture", 61_200, {
-          stage: "sending",
-          done: 14_280,
-          total: 61_200,
-        }),
-        item(next++, "Scale.mid", "Scale.mid", "a ringtone", 4_100, checked),
-      ];
+      items = QUEUES[demo as QueueDemo]();
+      next = items.length + 1;
       say();
+      if (demo !== "more") return;
+      setTimeout(() => {
+        items = [...items, ...MORE.map((f) => byUsb(next++, f, checked))];
+        say();
+      }, MORE_MS);
     },
     install(files, folder) {
       const given = files
@@ -201,7 +294,8 @@ export function sendQueue(demo: SendDemo, still: boolean, post: (view: ContentVi
           items = items.filter((i) => !ended(i));
           break;
         case "remove":
-          items = items.filter((i) => i.id !== cmd.item);
+          // as the core's: not one at work
+          items = items.filter((i) => i.id !== cmd.item || !(ended(i) || i.stage.stage === "checked"));
           break;
         case "retry":
           find(cmd.item)

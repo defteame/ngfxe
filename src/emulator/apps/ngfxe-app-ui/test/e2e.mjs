@@ -31,6 +31,8 @@
 //            of their rate, the log's tail the latest lines; first, the desktop's stage and status bar (one line, its
 //            network item opening Status and its speed item Actions, the phone's box unchanged)
 //   card-still  the phone's box while files go to it and come from it (`./card-still.mjs`)
+//   card-queue  the card beside the phone with fifteen files: added, opened, cancelled, come from the phone, in a desktop's
+//            window, an upright phone's and a turned one's (`./card-queue.mjs`)
 //   quiet-logs, touch-app  (`./logs.mjs`, `./touch.mjs`)
 // On the mock core (`?core=mock`; no die):
 //   ui       Home, a model's page, a phone made and started; keys typed (NumpadMultiply is `*`), Alt+Shift+P pauses,
@@ -84,8 +86,8 @@
 //            each deleted over the cable from Phone content (one with the phone's menu open), and one again while the
 //            phone starts: each done in a minute of its time, the phone on (`./card-delete.mjs`)
 //   install-cancel  (--shots DIR, --card-mp3 LARGE,SHORT; --die: a 6230's) the large MP3 cancelled in the install queue
-//            while it is sent, the short one installed after it, nothing left of the large one; Cancel all cancels
-//            every row still to go (`./card-delete.mjs`)
+//            while it is sent, the short one installed after it, nothing left of the large one; Cancel all takes
+//            what waits off the list, and × cancels the one being sent (`./card-delete.mjs`)
 //   card-export  (--card-zip, --card-file, --card-out) a phone's zip with a memory card, the card taken out before and a
 //            snapshot comes in, its card listed in Phone content with how full it is, and all three go out again in its
 //            export (`./card-export.mjs`)
@@ -245,6 +247,7 @@ import { quietLogs } from "./logs.mjs";
 import { touchApp } from "./touch.mjs";
 import { touchKeys, twoFingers } from "./fingers.mjs";
 import { phoneSizeControl } from "./size-control.mjs";
+import { cardQueue } from "./card-queue.mjs";
 import { cardStill } from "./card-still.mjs";
 import { stageScenes } from "./stage-layers.mjs";
 import { diagScenes } from "./diag.mjs";
@@ -5696,6 +5699,7 @@ const all = {
   "phone-size": test_phone_size,
   "phone-size-control": () => phoneSizeControl({ page, sized, sizedWhen, tap }),
   "card-still": () => cardStill({ page, url }),
+  "card-queue": () => cardQueue({ page, url, browser }),
   "stage-layers": stage.test_stage_layers,
   diag: diag.test_diag,
   "photo-held": photoHeld.test_photo_held,

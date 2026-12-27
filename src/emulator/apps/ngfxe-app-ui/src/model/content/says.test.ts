@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ItemView } from "../../core/types";
-import { brief, endSays, inTurn, kindOf, says, stageWords } from "./says";
+import { brief, endSays, kindOf, says, stageWords } from "./says";
 
 type Stage = ItemView["stage"];
 
@@ -82,7 +82,7 @@ describe("a file on its way to the phone", () => {
 
   it("counts what is sent", () => {
     const s = at({ stage: "sending", done: 63_739, total: 148_230 });
-    expect(s.line).toBe("Sending Bomber.sis…");
+    expect(s.line).toBe("Sending…");
     expect(s.note).toMatch(/^43 % \(63\.7 KB of 148 KB\)$/);
   });
 
@@ -122,10 +122,6 @@ describe("a file on its way to the phone", () => {
       stage: { stage: "installed", words: "Game: in Memory card" },
     };
     expect(says(kept)).toEqual({ tone: "good", line: "Saved in Memory card" });
-    expect(brief(kept)).toBe("Saved");
-    expect(brief({ ...kept, stage: { stage: "refused", by: "phone", why: "no_room", words: "", left: false } })).toBe(
-      "Not sent",
-    );
   });
 
   it("has the phone's own way to open a program that came into its Inbox", () => {
@@ -168,8 +164,6 @@ describe("a file on its way to the phone", () => {
   it("doesn't speak of installing what is no program", () => {
     const sent: Stage = { stage: "sent", ask: null, late: false };
     expect(at(sent, PICTURE)).toEqual({ tone: "good", line: "Sent" });
-    expect(brief({ ...PICTURE, stage: sent })).toBe("Sent");
-    expect(brief({ ...PICTURE, stage: { stage: "installed", words: "" } })).toBe("Saved");
   });
 
   it("says why it is not on the phone, what helps, and what is left there", () => {
@@ -194,6 +188,9 @@ describe("a file on its way to the phone", () => {
       line: "Not accepted on the phone",
       note: "Send it again, and accept it on the phone.",
     });
+    // sending it again is no way on for a file it doesn't take
+    expect(no("not_taken", "it is made for another kind of phone").note).toBe("It is made for another kind of phone.");
+    expect(no("not_taken", "", true).note).toBe("What was sent is still on the phone. Delete it in Phone content.");
     expect(no("other", "The phone takes no such file.")).toEqual({
       tone: "bad",
       line: "Not installed",
@@ -255,8 +252,8 @@ describe("a file on its way to the phone", () => {
     for (const stage of every) {
       expect(stageWords({ ...APP, stage }), stage.stage).toMatch(/\S/);
       expect(stageWords({ ...APP, stage }), stage.stage).not.toMatch(/infrared|bluetooth|usb|cable|obex|link/i);
-      // and a word or two for its line
-      expect(brief({ ...APP, stage }), stage.stage).toMatch(/^[A-Z][\w ]{2,16}$/);
+      // and a word or two for its line, where its group's heading doesn't say it
+      expect(brief({ ...APP, stage }) ?? "Waiting", stage.stage).toMatch(/^[A-Z][\w ]{2,16}$/);
     }
   });
 
@@ -298,37 +295,5 @@ describe("a file on its way to the phone", () => {
     expect(end(broke)?.line).toBe("Bomber 2 is not installed");
     for (const on of [{ stage: "unnoticed" }, { stage: "connecting" }, { stage: "cancelled", words: "" }] as const)
       expect(end(on)).toBeNull();
-  });
-
-  it("knows whose turn it is among several", () => {
-    const queue = (...stages: Stage[]) => stages.map((stage, k) => ({ ...APP, id: k + 1, stage }));
-    const sending: Stage = { stage: "sending", done: 1, total: 2 };
-    const inbox: Stage = { stage: "sent", ask: { what: "inbox" }, late: false };
-    const done: Stage = { stage: "installed", words: "" };
-    const off: Stage = { stage: "refused", by: "link", why: "phone_off", words: "", left: false };
-    // the person's, then the one at work, the next, one that did not go
-    expect(inTurn(queue(done, sending, inbox))).toBe(3);
-    expect(inTurn(queue(done, { stage: "checked" }, sending))).toBe(3);
-    expect(inTurn(queue({ stage: "checked" }, { stage: "connecting" }))).toBe(2);
-    expect(inTurn(queue(done, off, { stage: "checked" }))).toBe(3);
-    expect(inTurn(queue(done, off, { ...inbox, late: true }))).toBe(2);
-    // all well: each a line; one alone is always open
-    expect(inTurn(queue(done, { stage: "cancelled", words: "" }))).toBeNull();
-    // but what its person still does on the phone with the last one sent stays to be read, after what did not go
-    const sent: ItemView = {
-      ...PICTURE,
-      routes: [{ via: "bluetooth", words: "", before: [], after: ['At "File received", press Show, then Save'] }],
-      route: 0,
-      stage: { stage: "sent", ask: null, late: false },
-    };
-    const three = [
-      { ...sent, id: 1 },
-      { ...sent, id: 2 },
-      { ...PICTURE, id: 3, stage: done },
-    ];
-    expect(inTurn(three)).toBe(2);
-    expect(inTurn([{ ...PICTURE, id: 4, stage: off }, ...three])).toBe(4);
-    expect(inTurn(queue(done))).toBe(1);
-    expect(inTurn([])).toBeNull();
   });
 });

@@ -18,12 +18,14 @@ export interface Came {
   facts: string[];
 }
 
-/** The heading over the files that came. */
-export const FROM_THE_PHONE = "Files from the phone";
+/** The heading over the files that came, in the list. */
+export const FROM_THE_PHONE = "Received from the phone";
 /** What the menu and the card beside the phone are called: a phone that can send to the PC has one entry for both ways. */
 export const queueWords = (came: ReceivedView | null) => (came === null ? "Install queue" : "Send and receive files");
-/** Said under them while one isn't saved. */
+/** Said under that heading while one isn't saved. */
 export const KEPT_UNTIL = "Not saved yet: kept here until the phone is stopped.";
+/** Asked in the row of a file that isn't saved, before it goes. */
+export const DELETE_UNSAVED = "Delete without saving?";
 /** How a file gets here: `pc` is what the phone calls this PC, on the phones and the ways that ask where to. */
 export const howItComes = (pc: string) =>
   `To get a file from the phone, choose Send there. If the phone asks where to, pick “${pc}”.`;
@@ -55,7 +57,7 @@ export function came(f: ReceivedFile, saved: boolean): Came {
     case "broken":
       return { tone: "bad", line: "Not all of it came. Send it again on the phone.", facts: [] };
     case "not_kept": {
-      const line = "Not kept: this list is full. Clear some files here, then send it again on the phone.";
+      const line = "Not kept: this list is full. Remove some files here, then send it again on the phone.";
       return { tone: "bad", line, facts: [] };
     }
     case "here":

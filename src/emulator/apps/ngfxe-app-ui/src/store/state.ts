@@ -536,10 +536,14 @@ export interface ContentState {
   available: boolean;
   /** The queue as the core last sent it (null before the first install on this phone). */
   view: ContentView | null;
+  /** The items added last, while the panel that opened for them is open: it shows them, lit for a moment. */
+  added: ReadonlySet<number> | null;
   /** Files given to the queue that it doesn't show yet: the file's name, or how many. */
   reading: string | null;
   /** The files the phone sent, and what it calls the PC; null while the PC doesn't listen to it. */
   came: ReceivedView | null;
+  /** The ids of those that came last, as `added` has the items. */
+  arrived: ReadonlySet<string> | null;
   /** The ids of those a person saved. */
   savedCame: ReadonlySet<string>;
   /** How the wireless headset beside the phone stands; null while the core has said nothing of one. */

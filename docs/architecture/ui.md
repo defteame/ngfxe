@@ -730,6 +730,13 @@ operator's settings (`showPhone`). What the phone shows of it, or asks, is in vi
 (`shared/layout/occluders.ts`). The restart card and the install queue stand beside the phone instead, never over it nor
 over each other. The phone is laid out in the room they leave (`StageArea.tsx`'s docks).
 
+The install queue has one layout in every window (`panels/InstallPanel.tsx`). The file at work, or the one that waits
+for its person, stands over the list and doesn't scroll away. Only a turned phone's window has no room for that, and
+scrolls all of it. The others are in groups by where they stand, and their order never changes
+(`model/content/queue.ts`). The list goes to a file just added to others, and to one that came from the phone unless
+its person is using the list (`panels/queueSight.ts`). On an upright phone's window the card is as tall in every
+state, so the phone above it keeps its size.
+
 The phone never moves under a finger or a pressed mouse button. What would move it waits until its keys have been let
 alone for a second, and isn't seen before (`useWhenQuiet`, `stage/docks.ts`). The asks (camera, microphone, compass)
 come from the phone's own keys, so it doesn't move for them at all. One stands at a time: what the browser asks about

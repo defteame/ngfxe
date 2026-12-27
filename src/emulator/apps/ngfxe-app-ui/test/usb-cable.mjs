@@ -51,12 +51,12 @@ const OWN = "Phone memory (C:)";
 const NOKIA = "Nokia";
 const MADE = "Weekend";
 
-/** The install queue's rows, a page expression. */
+/** The install queue's rows in the order the files were added, a page expression. */
 const QUEUE = `[...document.querySelectorAll("[data-install-panel] li[data-item]")].map((l) => ({
   id: l.dataset.item,
   stage: l.dataset.stage,
   words: l.innerText.replace(/\\s+/g, " ").trim(),
-}))`;
+})).sort((a, b) => a.id - b.id)`;
 
 /** The scene, once per device. */
 export async function usbCableScene({ page, importDie, at }, { shots, files, devices }) {

@@ -1,159 +1,179 @@
 // SPDX-License-Identifier: MPL-2.0
-// The files the running phone sent to the PC, in the card beside the phone (`InstallPanel.tsx`): each with a small
-// picture where it is one, its facts, *Save* and *Clear*. Nothing of them is written before a press, and the page says how
-// long they are kept.
+// The files the running phone sent to the PC, in the card beside the phone (`InstallPanel.tsx`): each a row
+// (`QueueRow.tsx`) with a small picture where it is one, its facts, *Save* and a ×. Nothing of them is written before a
+// press, the page says how long they are kept, and one that isn't saved goes only once its row has asked.
 
-import { CheckIcon, SaveIcon, XIcon } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { CheckIcon, SaveIcon } from "lucide-react";
 
-import { Thumb, Thumbs } from "@ngfxe/preview";
+import { Thumb, type Thumbs } from "@ngfxe/preview";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Progress } from "@ngfxe/ui-kit/components/form";
-import { LIST_ROW_LINE, List } from "@ngfxe/ui-kit/components/list";
-import { Tip } from "@ngfxe/ui-kit/components/tooltip";
-import { cn } from "@ngfxe/ui-kit/utils";
+import { List } from "@ngfxe/ui-kit/components/list";
 
 import type { ReceivedFile } from "../../../core/types";
-import { came, camePercent, FROM_THE_PHONE, isHere, KEPT_UNTIL, nameOfCame } from "../../../model/content/came";
+import {
+  came,
+  camePercent,
+  DELETE_UNSAVED,
+  FROM_THE_PHONE,
+  isHere,
+  KEPT_UNTIL,
+  nameOfCame,
+} from "../../../model/content/came";
 import { saveWords } from "../../../model/files/words";
 import { hostCan } from "../../../store/can";
 import { useApp, useAppStore, useCore } from "../../../store/context";
+import { QueueHead } from "./QueueHead";
+import { QueueRow } from "./QueueRow";
+import { RowX } from "./RowX";
 import { SaveAllCame } from "./SaveAllCame";
 
-const TONES = { quiet: "", good: "text-success", bad: "text-destructive" } as const;
+/** What a person has under way in the list: the row that is open, the one that asks, each by its file. */
+interface Hands {
+  opened: string | number | null;
+  onOpen: (id: string | null) => void;
+  asked: string | null;
+  onAsk: (id: string | null) => void;
+}
 
-function Row({ file, thumbs, asks, busy }: { file: ReceivedFile; thumbs: Thumbs; asks: boolean; busy: boolean }) {
+function Row({
+  file,
+  thumbs,
+  lit,
+  opened,
+  onOpen,
+  asked,
+  onAsk,
+}: { file: ReceivedFile; thumbs: Thumbs; lit: boolean } & Hands) {
   const store = useAppStore();
   const core = useCore();
   const saved = useApp((s) => s.content.savedCame.has(file.id));
+  const asks = useApp((s) => hostCan(s, "host_dialogs"));
+  const busy = useApp((s) => s.phoneFiles[""]?.busy != null);
   const name = nameOfCame(file);
   const said = came(file, saved);
   const p = camePercent(file);
   const save = saveWords(saved, asks);
   const coming = file.stage.stage === "coming";
+  const bad = said.tone === "bad";
+  const open = opened === file.id;
+  // nothing of it is anywhere else
+  const asking = asked === file.id && isHere(file) && !saved;
+  const remove = () => {
+    store.getState().clearReceived([file.id]);
+  };
   return (
-    <li
-      className={cn("flex items-center gap-2.5 px-row-x py-2", LIST_ROW_LINE)}
-      aria-label={name}
+    <QueueRow
+      // its picture once all of it is here
+      thumb={
+        <Thumb
+          file={{ ...file, kind: isHere(file) ? file.kind : "unknown", marks: [] }}
+          symbol={file.kind}
+          thumbs={thumbs}
+          version={file.stage.stage}
+          kinds={core.pictures?.kinds ?? []}
+        />
+      }
+      name={name}
+      tone={asking ? "step" : said.tone}
+      lead={asking ? DELETE_UNSAVED : bad ? undefined : said.line}
+      facts={asking ? [] : said.facts}
+      // the bytes coming in are not read out
+      live={coming ? "off" : "polite"}
+      why={bad ? said.line : undefined}
+      bar={coming && p !== null ? <Progress value={p} aria-label={`${name}: here`} /> : null}
+      opens={{
+        open,
+        choice: false,
+        toggle: () => {
+          onOpen(open ? null : file.id);
+        },
+      }}
+      lit={lit}
+      end={
+        asking ? (
+          <span className="flex gap-1">
+            <Button
+              variant="destructive-soft"
+              size="xs"
+              aria-label={`Delete ${name} without saving`}
+              data-delete-came=""
+              onClick={remove}
+            >
+              Delete
+            </Button>
+            <Button
+              variant="ghost"
+              size="xs"
+              aria-label={`Keep ${name}`}
+              data-keep-came=""
+              onClick={() => {
+                onAsk(null);
+              }}
+            >
+              Keep
+            </Button>
+          </span>
+        ) : (
+          <>
+            {isHere(file) ? (
+              <Button
+                variant={saved ? "ghost" : "outline"}
+                size="xs"
+                aria-label={`${save}: ${name}`}
+                disabled={busy}
+                data-save-came=""
+                onClick={() => {
+                  void store.getState().saveReceived([file.id]);
+                }}
+              >
+                {saved ? <CheckIcon /> : <SaveIcon />} {save}
+              </Button>
+            ) : null}
+            {coming ? null : (
+              <RowX
+                tip="Remove"
+                name={name}
+                data-clear-came=""
+                onClick={() => {
+                  if (isHere(file) && !saved) onAsk(file.id);
+                  else remove();
+                }}
+              />
+            )}
+          </>
+        )
+      }
       data-came={file.id}
       data-stage={file.stage.stage}
       data-saved={saved ? "" : undefined}
-    >
-      {/* its picture once all of it is here */}
-      <Thumb
-        file={{ ...file, kind: isHere(file) ? file.kind : "unknown", marks: [] }}
-        symbol={file.kind}
-        thumbs={thumbs}
-        version={file.stage.stage}
-        kinds={core.pictures?.kinds ?? []}
-      />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate text-body font-medium" title={name} dir="auto">
-          {name}
-        </span>
-        <span
-          className="text-note text-muted-foreground tabular-nums"
-          role="status"
-          // the bytes coming in are not read out
-          aria-live={coming ? "off" : "polite"}
-        >
-          {said.line === undefined ? null : <span className={cn("font-medium", TONES[said.tone])}>{said.line}</span>}
-          {said.line !== undefined && said.facts.length > 0 ? " · " : null}
-          {said.facts.join(" · ")}
-        </span>
-        {coming && p !== null ? <Progress value={p} aria-label={`${name}: here`} /> : null}
-      </div>
-      <div className="-mr-1 flex shrink-0 items-center">
-        {isHere(file) ? (
-          <Button
-            variant={saved ? "ghost" : "outline"}
-            size="xs"
-            aria-label={`${save}: ${name}`}
-            disabled={busy}
-            data-save-came=""
-            onClick={() => {
-              void store.getState().saveReceived([file.id]);
-            }}
-          >
-            {saved ? <CheckIcon /> : <SaveIcon />} {save}
-          </Button>
-        ) : null}
-        {coming ? null : (
-          <Tip tip="Clear">
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`Clear: ${name}`}
-              data-clear-came=""
-              onClick={() => {
-                store.getState().clearReceived([file.id]);
-              }}
-            >
-              <XIcon />
-            </Button>
-          </Tip>
-        )}
-      </div>
-    </li>
+    />
   );
 }
 
-/** The files that came, the newest first. `headed`: the card's own heading says where they are from. */
-export function Received({ headed }: { headed: boolean }) {
-  const view = useApp((s) => s.content.came);
-  const files = view?.files ?? [];
+/** The files that came, the newest first, under their heading and how long they are kept. */
+export function Received({ thumbs, lit, ...hands }: { thumbs: Thumbs; lit: ReadonlySet<string> } & Hands) {
+  const files = useApp((s) => s.content.came?.files) ?? [];
   const saved = useApp((s) => s.content.savedCame);
-  const asks = useApp((s) => hostCan(s, "host_dialogs"));
-  const busy = useApp((s) => s.phoneFiles[""]?.busy != null);
-  const store = useAppStore();
-  const { pictures } = useCore();
-  const thumbs = useMemo(
-    () => new Thumbs({ bytes: (f) => store.getState().fileBytes("", f.id), decoder: pictures?.decode ?? null }),
-    [store, pictures],
-  );
-  // a row's button pressed with the keyboard goes with its row, or is off while its file is saved: the focus stays at its
-  // place in the list
-  const box = useRef<HTMLElement>(null);
-  const pressed = useRef<{ row: number; button: string } | null>(null);
-  useEffect(() => {
-    const at = pressed.current;
-    if (at === null || busy) return;
-    if (document.activeElement !== document.body) return;
-    pressed.current = null;
-    const rows = box.current?.querySelectorAll("[data-came]") ?? [];
-    rows[Math.min(at.row, rows.length - 1)]?.querySelector<HTMLElement>(at.button)?.focus();
-  }, [view, busy]);
   if (files.length === 0) return null;
   return (
-    <section
-      ref={box}
-      className="flex shrink-0 flex-col gap-2"
-      aria-label={FROM_THE_PHONE}
-      data-came-list=""
-      onClickCapture={(e) => {
-        const of = (sel: string) => (e.target as Element).closest(sel);
-        const button = ["[data-save-came]", "[data-clear-came]"].find(of);
-        const row = of("[data-came]");
-        pressed.current =
-          e.detail === 0 && button !== undefined && row?.parentElement
-            ? { row: [...row.parentElement.children].indexOf(row), button }
-            : null;
-      }}
-    >
-      {headed ? null : (
-        <div className="flex min-h-control-sm items-center gap-2">
-          <h3 className="mr-auto text-body font-medium">{FROM_THE_PHONE}</h3>
-          <SaveAllCame />
-        </div>
-      )}
-      <List>
-        {files.toReversed().map((f) => (
-          <Row key={f.id} file={f} thumbs={thumbs} asks={asks} busy={busy} />
-        ))}
-      </List>
+    <section className="flex shrink-0 flex-col gap-1" aria-label={FROM_THE_PHONE} data-came-list="">
+      <QueueHead
+        words={FROM_THE_PHONE}
+        count={files.filter(isHere).length}
+        button={<SaveAllCame />}
+        open={files.some((f) => f.id === hands.opened)}
+      />
       {files.some((f) => isHere(f) && !saved.has(f.id)) ? (
-        <span className="text-note text-muted-foreground">{KEPT_UNTIL}</span>
+        <span className="pb-1 text-note text-muted-foreground">{KEPT_UNTIL}</span>
       ) : null}
+      <List asChild>
+        <ul>
+          {files.toReversed().map((f) => (
+            <Row key={f.id} file={f} thumbs={thumbs} lit={lit.has(f.id)} {...hands} />
+          ))}
+        </ul>
+      </List>
     </section>
   );
 }

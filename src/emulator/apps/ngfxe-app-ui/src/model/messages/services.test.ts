@@ -107,7 +107,7 @@ describe("what the phone can reach", () => {
       verb: "Upload to",
       to: "http://pictures.operator",
       literal: true,
-      what: "Pictures arrive in Files from the phone",
+      what: "Pictures arrive under “Received from the phone”",
       first:
         "Add this address on the phone first: Gallery\u00a0› Options\u00a0› Uploader. Any user name and password will do.",
     });

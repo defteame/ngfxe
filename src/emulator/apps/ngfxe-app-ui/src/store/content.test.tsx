@@ -78,7 +78,8 @@ describe("the install queue", () => {
     });
     const panel = await screen.findByRole("complementary", { name: "Install queue" });
     await until(() => within(panel).queryByText("Installed in the mock's memory") !== null);
-    // the mock offers two routes: the item's choice is shown once it ended
+    // the mock offers two routes: the item's choice is in its open row, with Install again
+    await userEvent.click(within(panel).getByRole("button", { expanded: false }));
     expect(within(panel).getByRole("combobox", { name: "How Game.jar goes to the phone" })).toBeTruthy();
     await userEvent.click(within(panel).getByRole("button", { name: /Install again/ }));
     await until(() => h.store.getState().content.view?.items[0]?.stage.stage !== "installed");

@@ -49,7 +49,7 @@ describe("a file from the phone", () => {
     const stage = { stage: "not_kept", files: 1 } as const;
     expect(at(stage)).toEqual({
       tone: "bad",
-      line: "Not kept: this list is full. Clear some files here, then send it again on the phone.",
+      line: "Not kept: this list is full. Remove some files here, then send it again on the phone.",
       facts: [],
     });
     expect(nameOfCame({ ...PHOTO, stage })).toBe("Harbour.jpg");

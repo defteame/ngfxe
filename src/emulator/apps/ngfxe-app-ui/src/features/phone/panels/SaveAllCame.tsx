@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// *Save all* over the files the running phone sent (`Received.tsx`): in the card's heading, or in the list's own.
+// *Save all*, in the heading over the files the running phone sent (`Received.tsx`).
 
 import { SaveIcon } from "lucide-react";
 
@@ -21,7 +21,7 @@ export function SaveAllCame() {
   if (here.length < 2) return null;
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       size="xs"
       disabled={busy}
       data-save-all-came=""

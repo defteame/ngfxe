@@ -123,7 +123,7 @@ export function serviceRows(
       verb: "Upload to",
       to: services.pictures.url,
       literal: true,
-      what: `Pictures arrive in ${FROM_THE_PHONE}`,
+      what: `Pictures arrive under “${FROM_THE_PHONE}”`,
       first: addFirst(face.upload_menu),
     });
   }

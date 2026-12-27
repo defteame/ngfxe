@@ -226,6 +226,14 @@ export function otherWayWords(i: ItemView, chosen: Via | null): string | null {
   return way ? `${kindsOf(i.kind)} ${isApp(i) ? "are installed" : "go"} ${VIA_IN_WORDS[way.via]}.` : null;
 }
 
+/** The way an item goes by, at its facts' end, where that tells its person something: not the way chosen, nor the first of
+ *  a phone that takes its ways in order; null where it is that one, or the phone has one way. */
+export function wayToldWords(i: ItemView, ways: readonly SendWay[], chosen: Via | null): string | null {
+  const via = i.routes[i.route ?? 0]?.via;
+  const usual = chosen ?? (inOrder(ways) ? ways[0]?.via : undefined);
+  return ways.length < 2 || via === undefined || via === usual ? null : VIA_IN_WORDS[via];
+}
+
 /** The chosen way's steps on the phone, as one sentence before anything is sent: "First, turn on ...". */
 export const firstWords = (before: readonly string[]): string =>
   `First, ${before.map((s) => s.charAt(0).toLowerCase() + wayWords(s.slice(1))).join("; ")}`;
@@ -257,7 +265,8 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
   core.on("content", (view) => {
     // a queue that grew opens the panel, for files the host took in itself (its dialog, a drop onto its window) as for
     // the page's own
-    const grew = view.items.length > (get().content.view?.items.length ?? 0);
+    const before = get().content.view?.items ?? [];
+    const grew = view.items.length > before.length;
     if (grew && get().phone && !runningInstalls(get())) {
       // the host's own files, on a phone that takes none yet: the core refused each as of a kind the phone has not
       sayNone();
@@ -265,7 +274,8 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
       return;
     }
     const { reading } = get().content;
-    patch({ view, reading: null });
+    const fresh = view.items.filter((i) => !before.some((b) => b.id === i.id)).map((i) => i.id);
+    patch({ view, reading: null, ...(grew ? { added: new Set(fresh) } : {}) });
     if (!grew) return;
     show();
     // the phone's content lies over the card: said there too
@@ -281,8 +291,9 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
   // what the phone sent: a file that begins to come opens the panel
   core.on("received", (came) => {
     const before = get().content.came?.files ?? [];
-    patch({ came });
-    if (came.files.some((f) => !before.some((b) => b.id === f.id))) show();
+    const fresh = came.files.filter((f) => !before.some((b) => b.id === f.id)).map((f) => f.id);
+    patch({ came, ...(fresh.length > 0 ? { arrived: new Set(fresh) } : {}) });
+    if (fresh.length > 0) show();
   });
   core.on("headset", (headset) => {
     patch({ headset });
@@ -291,8 +302,10 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
     content: {
       available: core.install !== undefined,
       view: null,
+      added: null,
       reading: null,
       came: null,
+      arrived: null,
       savedCame: new Set(),
       headset: null,
       open: false,
@@ -384,7 +397,7 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
 
     showContent(open) {
       if (open) show();
-      else patch({ open });
+      else patch({ open, added: null, arrived: null });
     },
 
     async saveReceived(ids) {
@@ -400,7 +413,8 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
     },
 
     forgetContent() {
-      patch({ view: null, reading: null, came: null, savedCame: new Set(), headset: null, open: false });
+      const none = { view: null, added: null, reading: null, came: null, arrived: null, headset: null };
+      patch({ ...none, savedCame: new Set(), open: false });
     },
   };
 }

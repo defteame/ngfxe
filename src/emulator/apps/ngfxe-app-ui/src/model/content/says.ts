@@ -67,11 +67,13 @@ function wentWrong(i: ItemView, words: string): string {
 
 /** What helps where the phone is known to have what was sent, a part or all of it: it may refuse another of that name. */
 const LEFT_THERE = "What was sent is still on the phone. Delete it in Phone content, then send it again.";
+/** The same where sending it again doesn't help. */
+const LEFT_FOR_GOOD = "What was sent is still on the phone. Delete it in Phone content.";
 
 /** Why it is not on the phone, and what helps. */
 function refusedSays(i: ItemView, s: Refused): Says {
-  const bad = (line: string, helps: string, why = ""): Says => {
-    const note = [why, s.left ? LEFT_THERE : helps].filter(Boolean).join(" ");
+  const bad = (line: string, helps: string, why = "", left = LEFT_THERE): Says => {
+    const note = [why, s.left ? left : helps].filter(Boolean).join(" ");
     return { tone: "bad", line, ...(note ? { note } : {}) };
   };
   switch (s.why) {
@@ -92,7 +94,7 @@ function refusedSays(i: ItemView, s: Refused): Says {
         `It needs ${formatSize(i.bytes)}.${s.left ? " Make room on the phone first." : ""}`,
       );
     case "not_taken":
-      return bad("The phone doesn't take this file", "", wentWrong(i, s.words));
+      return bad("The phone doesn't take this file", "", wentWrong(i, s.words), LEFT_FOR_GOOD);
     case "installer_open":
       return bad(
         "The phone is still installing something else",
@@ -164,7 +166,7 @@ export function says(i: ItemView): Says {
     case "sending":
       return {
         tone: "quiet",
-        line: `Sending ${i.files[0] ?? i.title}…`,
+        line: "Sending…",
         note: `${formatPercent(percent(i) ?? 0)} (${formatSize(s.done)} of ${formatSize(s.total)})`,
       };
     case "name_taken":
@@ -240,50 +242,23 @@ export function endSays(i: ItemView): { good: boolean; line: string; more: strin
   }
 }
 
-/** The item whose turn it is: the first that waits for the person, else the one at work, else the next, else one that
- *  did not go, else the last sent that its person still does something with on the phone; the queue's only item always. */
-export function inTurn(items: readonly ItemView[]): number | null {
-  const at = (is: (i: ItemView) => boolean) => items.find(is)?.id;
-  const waits = (i: ItemView) => i.stage.stage === "checked";
-  const tone = (i: ItemView) => says(i).tone;
-  return (
-    at((i) => tone(i) === "step") ??
-    at((i) => percent(i) !== null && tone(i) === "quiet") ??
-    at((i) => tone(i) === "quiet" && !waits(i) && i.stage.stage !== "cancelled") ??
-    at(waits) ??
-    at((i) => tone(i) === "bad") ??
-    items.findLast((i) => i.stage.stage === "sent" && tone(i) === "good" && says(i).note !== undefined)?.id ??
-    (items.length === 1 ? (items[0]?.id ?? null) : null)
-  );
-}
-
-/** An item's state in a word or two, for its line in a queue where another file is open. */
-export function brief(i: ItemView): string {
+/** The state of an item that is not the one at work, in a word or two, where it is more than waiting its turn (another link
+ *  sends beside the first); null where it is not. */
+export function brief(i: ItemView): string | null {
   const s = i.stage;
   switch (s.stage) {
-    case "checked":
-    case "waiting_link":
-      return "Waiting";
     case "connecting":
       return "Starting";
-    case "unnoticed":
-      return "On the phone";
     case "name_taken":
       return "Name taken";
     case "sending":
       return `Sending ${formatPercent(percent(i) ?? 0)}`;
     case "waiting_phone":
       return s.ask === null ? "Saving" : "On the phone";
-    case "sent":
-      return !isApp(i) ? "Sent" : s.late ? "Not listed yet" : "On the phone";
-    case "installed":
-      return isApp(i) ? "Installed" : "Saved";
-    case "refused":
-      return isApp(i) ? "Not installed" : "Not sent";
     case "cancelling":
       return "Cancelling";
-    case "cancelled":
-      return "Cancelled";
+    default:
+      return null;
   }
 }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The files the phone sent, in the card beside it (`./Received.tsx`): the card opens by itself when one comes, nothing is
-// saved before a press, a cancelled save is none, several are saved in one go, and what the person clears is let go.
+// saved before a press, a cancelled save is none, several are saved in one go, and one the person takes off the list is
+// let go, once its row has asked where it isn't saved.
 
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -49,7 +50,8 @@ async function phone() {
   return { h, save, clear, sends, saved };
 }
 
-const card = () => screen.queryByRole("complementary", { name: "Files from the phone" });
+const card = () => screen.queryByRole("complementary", { name: "Send and receive files" });
+const group = () => screen.getByRole("region", { name: "Received from the phone" });
 const row = (name: string) => within(screen.getByRole("listitem", { name }));
 
 describe("files from the phone", () => {
@@ -59,7 +61,7 @@ describe("files from the phone", () => {
     expect(card()).toBeNull();
     sends(COMING);
     expect(card()).not.toBeNull();
-    expect(row("Tester Ada.vcf").queryByRole("button")).toBeNull();
+    expect(row("Tester Ada.vcf").queryByRole("button", { name: /^(Save|Remove)/ })).toBeNull();
     sends(IRIS);
     expect(save).not.toHaveBeenCalled();
     expect(screen.getByText(/^Not saved yet/)).toBeInTheDocument();
@@ -100,24 +102,50 @@ describe("files from the phone", () => {
     });
   });
 
-  it("are counted in the heading once they are here, and not where they broke off or were not kept", async () => {
+  it("stand under their own heading, counted once they are here, and not where they broke off or were not kept", async () => {
     const { sends } = await phone();
-    const heading = () => within(card() ?? document.body).getByRole("heading", { level: 2 }).nextElementSibling;
+    const heading = () => within(group()).getByRole("heading", { level: 3 }).nextElementSibling;
     const broken = file(4, "Boat.jpg", { stage: "broken" });
     const full = file(5, "Lake.jpg", { stage: "not_kept", files: 3 });
     sends(IRIS, COMING, broken, full);
-    expect(heading()).toHaveTextContent(/^$/);
+    expect(heading()).toHaveTextContent(/^1$/);
+    expect(within(group()).getByText(/^Not saved yet/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save all" })).toBeNull();
     sends(IRIS, OTTO, COMING, broken, full);
-    expect(heading()).toHaveTextContent(/^2 files$/);
+    expect(heading()).toHaveTextContent(/^2$/);
     expect(screen.getByRole("button", { name: "Save all" })).toBeInTheDocument();
   });
 
-  it("stay closed once closed, until another comes; a cleared one is let go", async () => {
-    const { h, clear, sends } = await phone();
-    sends(IRIS);
-    fireEvent.click(screen.getByRole("button", { name: "Clear: Tester Iris.vcf" }));
+  it("ask in their row before one goes that isn't saved, and one that is goes at once", async () => {
+    const { clear, sends } = await phone();
+    sends(IRIS, OTTO);
+    const press = (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    };
+    press("Remove Tester Iris.vcf");
+    expect(clear).not.toHaveBeenCalled();
+    expect(row("Tester Iris.vcf").getByText("Delete without saving?")).toBeInTheDocument();
+    // one row asks at a time
+    press("Remove Tester Otto.vcf");
+    expect(row("Tester Iris.vcf").queryByText("Delete without saving?")).toBeNull();
+    press("Keep Tester Otto.vcf");
+    expect(screen.queryByText("Delete without saving?")).toBeNull();
+    expect(clear).not.toHaveBeenCalled();
+    press("Remove Tester Otto.vcf");
+    press("Delete Tester Otto.vcf without saving");
+    expect(clear).toHaveBeenCalledExactlyOnceWith(["received/2"]);
+    clear.mockClear();
+    press("Save: Tester Iris.vcf");
+    await waitFor(() => {
+      expect(row("Tester Iris.vcf").getByText("Saved")).toBeInTheDocument();
+    });
+    press("Remove Tester Iris.vcf");
     expect(clear).toHaveBeenCalledExactlyOnceWith(["received/1"]);
+  });
+
+  it("stay closed once closed, until another comes", async () => {
+    const { h, sends } = await phone();
+    sends(IRIS);
     act(() => {
       h.store.getState().showContent(false);
     });
@@ -127,19 +155,19 @@ describe("files from the phone", () => {
     expect(card()).not.toBeNull();
   });
 
-  it("say in one row that pictures were not kept, which can be cleared and not saved", async () => {
+  it("say in one row that pictures were not kept, which can be taken off the list and not saved", async () => {
     const { clear, sends } = await phone();
     sends(IRIS, { ...file(2, "Lake.jpg", { stage: "not_kept", files: 2 }), kind: "jpeg" });
     const row = screen.getByRole("listitem", { name: "2 pictures" });
     expect(row).toHaveTextContent(
-      /Not kept: this list is full\. Clear some files here, then send it again on the phone\./,
+      /Not kept: this list is full\. Remove some files here, then send it again on the phone\./,
     );
     expect(screen.queryByRole("button", { name: /^Save.*2 pictures/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Clear: 2 pictures" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove 2 pictures" }));
     expect(clear).toHaveBeenCalledExactlyOnceWith(["received/2"]);
   });
 
-  it("keep the keyboard's place in the list as they are saved and cleared", async () => {
+  it("keep the keyboard's place in the list as they are saved, asked about and taken off it", async () => {
     const { clear, sends } = await phone();
     sends(IRIS, OTTO);
     const press = (name: string) => {
@@ -152,21 +180,36 @@ describe("files from the phone", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Save again: Tester Otto.vcf" })).toHaveFocus();
     });
-    press("Clear: Tester Otto.vcf");
+    // the question has the focus on what keeps the file; Escape keeps it too, and closes nothing else
+    press("Remove Tester Iris.vcf");
+    expect(screen.getByRole("button", { name: "Keep Tester Iris.vcf" })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.queryByText("Delete without saving?")).toBeNull();
+    expect(card()).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Remove Tester Iris.vcf" })).toHaveFocus();
+    press("Remove Tester Otto.vcf");
     expect(clear).toHaveBeenCalledExactlyOnceWith(["received/2"]);
     sends(IRIS);
-    expect(screen.getByRole("button", { name: "Clear: Tester Iris.vcf" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Remove Tester Iris.vcf" })).toHaveFocus();
+    // the last one gone: the card's own button
+    press("Remove Tester Iris.vcf");
+    press("Delete Tester Iris.vcf without saving");
+    sends();
+    expect(screen.getByRole("button", { name: "Add files…" })).toHaveFocus();
     // a pointer's press leaves it alone: the phone's keys come next
     sends(IRIS, OTTO);
-    fireEvent.click(screen.getByRole("button", { name: "Clear: Tester Otto.vcf" }), { detail: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Remove Tester Otto.vcf" }), { detail: 1 });
     (document.activeElement as HTMLElement).blur();
     sends(IRIS);
     expect(document.body).toHaveFocus();
   });
 
-  it("stand in the card of both ways where files go to the phone too", async () => {
+  it("stand in the card of both ways, whatever goes to the phone", async () => {
     const { h, sends } = await phone();
     sends(IRIS);
+    const title = () => within(card() ?? document.body).getByRole("heading", { level: 2 });
+    expect(title()).toHaveTextContent(/^Send and receive files$/);
+    expect(screen.getByRole("button", { name: "Add files…" })).toBeInTheDocument();
     act(() => {
       const content = h.store.getState().content;
       const item = {
@@ -182,8 +225,8 @@ describe("files from the phone", () => {
       };
       h.store.setState({ content: { ...content, view: { phone: "Demo Phone", items: [item] } } });
     });
-    const queue = within(screen.getByRole("complementary", { name: "Send and receive files" }));
-    expect(queue.getByRole("region", { name: "Files from the phone" })).toBeInTheDocument();
-    expect(queue.getByText("Game")).toBeInTheDocument();
+    expect(title()).toHaveTextContent(/^Send and receive files$/);
+    expect(group()).toBeInTheDocument();
+    expect(row("Game").getByText(/^Java app/)).toBeInTheDocument();
   });
 });

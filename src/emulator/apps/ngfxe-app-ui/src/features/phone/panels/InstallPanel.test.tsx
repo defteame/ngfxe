@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-// The install queue's Send by (`./InstallPanel.tsx`): the ways the phone takes content by, chosen before anything is
-// sent and kept with the phone; the queue told before each install; infrared's step on the phone said in the head; an
-// item whose kind the way does not take said so on its card. Cancel: an item waiting or being sent, or all of them, and
-// what the phone keeps of a cancelled one said.
+// The card beside the phone (`./InstallPanel.tsx`). Send by: the ways the phone takes content by, chosen before anything
+// is sent and kept with the phone; the queue told before each install; infrared's step on the phone said in the head; an
+// item whose kind the way does not take said so on its row. The groups: the file at work over them, each file in the
+// one it belongs to and in its order, what each row says and opens. What takes a file back, and what is sent again.
+// What it scrolls to and where the keyboard goes is `queueSight.test.tsx`'s.
 
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -33,7 +34,7 @@ const CARD: ItemView = {
 };
 
 /** The panel open over the demo phone running, its face offering `ways`, the queue `view`. */
-async function panel(ways: SendWay[], view: ContentView | null = null, band = false) {
+async function panel(ways: SendWay[], view: ContentView | null = null, at: "column" | "band" | "low" = "column") {
   const h = await started({ tickMs: 20, still: true });
   await h.store.getState().powerOn("dies/ab12-0100/r3/final.nor");
   await running(h);
@@ -47,11 +48,46 @@ async function panel(ways: SendWay[], view: ContentView | null = null, band = fa
   renderIn(
     h,
     <TooltipProvider>
-      <InstallPanel band={band} />
+      <InstallPanel at={at} />
     </TooltipProvider>,
   );
-  return { h, queue };
+  /** The queue as the core sends it next. */
+  const show = (...items: ItemView[]) => {
+    act(() => {
+      const next: ContentView = { phone: "Demo Phone", items };
+      h.store.setState({ content: { ...h.store.getState().content, view: next } });
+    });
+  };
+  return { h, queue, show };
 }
+
+const queueOf = (...items: ItemView[]): ContentView => ({ phone: "Demo Phone", items });
+const rowOf = (name: string) => screen.getByRole("listitem", { name });
+const row = (name: string) => within(rowOf(name));
+/** A row's button that shows the rest of it. */
+const opener = (name: string) => row(name).getByRole("button", { expanded: false });
+/** A row's buttons but that one, by their names. */
+const buttons = (name: string) =>
+  row(name)
+    .getAllByRole("button")
+    .filter((b) => !b.hasAttribute("aria-expanded"))
+    .map((b) => b.getAttribute("aria-label") ?? b.textContent.trim());
+/** The items' numbers: the one over the list, then each group's. */
+const groups = () => {
+  const ids = (el: Element | null) =>
+    [...(el?.querySelectorAll("[data-item]") ?? [])].map((li) => Number(li.getAttribute("data-item")));
+  const all = [...document.querySelectorAll("[data-group]")].map((g) => [g.getAttribute("data-group"), ids(g)]);
+  return {
+    now: ids(document.querySelector("[data-queue-now]")),
+    ...(Object.fromEntries(all) as Record<string, number[]>),
+  };
+};
+/** A group's heading, with its button. */
+const headOf = (group: string) => {
+  const head = screen.getByRole("region", { name: group }).querySelector<HTMLElement>("[data-queue-head]");
+  if (head === null) throw new Error(`no heading over ${group}`);
+  return head;
+};
 
 describe("Send by", () => {
   it("is offered where the phone takes content by more than one way, each kind its own first until one is chosen", async () => {
@@ -98,18 +134,13 @@ describe("Send by", () => {
   it("says what a way does not take before a file is there, and an app's row the same while it goes", async () => {
     const STEP = "Turn on Bluetooth: Menu › Bluetooth";
     const others = ["Java apps and recordings go over the cable."];
-    const { h } = await panel([...WAYS, { via: "bluetooth", before: [STEP], others }]);
+    const { show } = await panel([...WAYS, { via: "bluetooth", before: [STEP], others }]);
     expect(screen.queryByText(others[0] ?? "")).toBeNull();
     fireEvent.change(screen.getByLabelText("Send by"), { target: { value: "bluetooth" } });
     expect(screen.getByText(others[0] ?? "")).toBeInTheDocument();
     expect(screen.getByText(/^First, turn on Bluetooth: Menu/)).toBeInTheDocument();
     // the app goes over the cable: it says so in each state, and nobody is sent to the phone's Bluetooth
     const app: ItemView = { ...CARD, files: ["Demo.jar"], title: "Demo", kind: "a Java app (MIDlet suite)" };
-    const show = (...items: ItemView[]) => {
-      act(() => {
-        h.store.setState({ content: { ...h.store.getState().content, view: { phone: "Demo Phone", items } } });
-      });
-    };
     const stages: ItemView["stage"][] = [
       { stage: "checked" },
       { stage: "sending", done: 40, total: 120 },
@@ -117,9 +148,10 @@ describe("Send by", () => {
     ];
     for (const stage of stages) {
       show({ ...app, stage });
-      expect(screen.getByText("Java apps are installed over the cable.")).toBeInTheDocument();
+      const there = stage.stage === "installed";
+      expect(screen.queryByText("Java apps are installed over the cable.") === null).toBe(there);
       expect(screen.queryByText(others[0] ?? "")).toBeNull();
-      expect(screen.queryByText(/^First, /) === null).toBe(stage.stage !== "installed");
+      expect(screen.queryByText(/^First, /) === null).toBe(!there);
     }
     // a picture beside it does go by Bluetooth
     const routes: ItemView["routes"] = [{ via: "bluetooth", words: "Gallery (Bluetooth)", before: [STEP], after: [] }];
@@ -152,16 +184,13 @@ describe("Send by", () => {
 
   it("asks for the way's step once: in the head, or on the row of the file that waits for it", async () => {
     const STEP = "Turn on Bluetooth: Menu › Bluetooth";
-    const { h } = await panel([...WAYS, { via: "bluetooth", before: [STEP] }]);
+    const { show } = await panel([...WAYS, { via: "bluetooth", before: [STEP] }]);
     fireEvent.change(screen.getByLabelText("Send by"), { target: { value: "bluetooth" } });
     const routes: ItemView["routes"] = [{ via: "bluetooth", words: "", before: [STEP], after: [] }];
     const file = (id: number, stage: ItemView["stage"]): ItemView => ({ ...CARD, id, routes, stage });
     const waits = file(1, { stage: "waiting_link", words: STEP, step: true });
     const said = (...items: ItemView[]) => {
-      act(() => {
-        const view: ContentView = { phone: "Demo Phone", items };
-        h.store.setState({ content: { ...h.store.getState().content, view } });
-      });
+      show(...items);
       return screen.queryAllByText(/turn on Bluetooth: Menu/i).map((e) => e.closest("[data-item]") !== null);
     };
     // before anything is sent, and while a file has not come to it: the head's
@@ -178,7 +207,7 @@ describe("Send by", () => {
     expect(said(other, file(2, { stage: "checked" }))).toEqual([false]);
   });
 
-  it("is not offered where the phone has only USB or Bluetooth: it goes by the first that comes up, which its card says", async () => {
+  it("is not offered where the phone has only USB or Bluetooth: it goes by the first that comes up, which its open row says", async () => {
     const words = "Gallery › Images, over the USB cable";
     const { h, queue } = await panel(
       [
@@ -188,7 +217,8 @@ describe("Send by", () => {
       { phone: "Demo Phone", items: [{ ...CARD, routes: [{ via: "usb", words, before: [], after: [] }] }] },
     );
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.getByText(words)).toBeInTheDocument();
+    fireEvent.click(opener("a.vcf"));
+    expect(screen.getByText(`Goes to ${words}`)).toBeInTheDocument();
     // a way kept from before is none of its own
     h.core.install = vi.fn();
     act(() => {
@@ -211,9 +241,11 @@ describe("Send by", () => {
     expect(h.core.install).toHaveBeenCalledOnce();
   });
 
-  it("says on an item's card that the way chosen does not take its kind, and the way it goes by", async () => {
+  it("says on an item's row that the way chosen does not take its kind, and the way it goes by", async () => {
     await panel(WAYS, { phone: "Demo Phone", items: [CARD] });
-    expect(screen.queryByText(/over the cable/)).toBeNull();
+    // each kind's own first way: its row says which
+    expect(row("a.vcf").getByText("120 B · over the cable")).toBeInTheDocument();
+    expect(screen.queryByText("Business cards go over the cable.")).toBeNull();
     fireEvent.change(screen.getByLabelText("Send by"), { target: { value: "infrared" } });
     expect(screen.getByText("Business cards go over the cable.")).toBeInTheDocument();
     // the queue's own words for a kind, one of it
@@ -236,79 +268,76 @@ describe("Send by", () => {
   });
 });
 
-describe("Cancel", () => {
-  /** The song being sent over the cable, a picture waiting its turn, a tone installed. */
-  const SONG: ItemView = {
-    ...CARD,
-    id: 1,
-    files: ["03 Gutter Vibrations.mp3"],
-    title: "03 Gutter Vibrations.mp3",
-    kind: "a music file",
-    bytes: 6_600_000,
-    routes: [{ via: "cable", words: "Gallery › Music files (cable)", before: [], after: [] }],
-    stage: { stage: "sending", done: 221_000, total: 6_600_000 },
-  };
-  const PICTURE: ItemView = { ...SONG, id: 2, files: ["p.gif"], title: "p.gif", stage: { stage: "checked" } };
-  const TONE: ItemView = { ...SONG, id: 3, files: ["t.mid"], title: "t.mid", stage: { stage: "installed", words: "" } };
-  const card = (title: string) =>
-    within(screen.getByText(title, { selector: "span[title]" }).closest("li") as HTMLElement);
+/** A song being sent over the cable, a picture waiting its turn, a tone installed. */
+const SONG: ItemView = {
+  ...CARD,
+  id: 1,
+  files: ["03 Gutter Vibrations.mp3"],
+  title: "03 Gutter Vibrations.mp3",
+  kind: "a music file",
+  bytes: 6_600_000,
+  routes: [{ via: "cable", words: "Gallery › Music files (cable)", before: [], after: [] }],
+  stage: { stage: "sending", done: 221_000, total: 6_600_000 },
+};
+const PICTURE: ItemView = { ...SONG, id: 2, files: ["p.gif"], title: "p.gif", stage: { stage: "checked" } };
+const TONE: ItemView = { ...SONG, id: 3, files: ["t.mid"], title: "t.mid", stage: { stage: "installed", words: "" } };
 
-  it("is offered on each item waiting or being sent, and Cancel all on the queue", async () => {
-    const { queue } = await panel(WAYS, { phone: "Demo Phone", items: [SONG, PICTURE, TONE] });
-    expect(
-      card(SONG.title)
-        .getAllByRole("button")
-        .map((b) => b.textContent.trim()),
-    ).toEqual(["Cancel"]);
-    expect(
-      card(PICTURE.title)
-        .getAllByRole("button")
-        .map((b) => b.textContent.trim()),
-    ).toEqual(["Cancel"]);
-    expect(
-      card(TONE.title)
-        .getAllByRole("button")
-        .map((b) => b.textContent.trim()),
-    ).toEqual(["Clear", "Send again"]);
-    fireEvent.click(card(SONG.title).getByRole("button", { name: "Cancel" }));
-    expect(queue).toHaveBeenLastCalledWith({ op: "cancel", item: 1 });
-    fireEvent.click(screen.getByRole("button", { name: "Cancel all" }));
-    expect(queue).toHaveBeenLastCalledWith({ op: "cancel_all" });
+describe("taking a file back", () => {
+  it("is a × on each one waiting or being sent; one that only waited leaves the list, one begun is cancelled", async () => {
+    const { queue } = await panel(WAYS, queueOf(SONG, PICTURE, TONE));
+    expect(buttons(SONG.title)).toEqual([`Cancel ${SONG.title}`]);
+    expect(buttons(PICTURE.title)).toEqual(["Cancel p.gif"]);
+    expect(buttons(TONE.title)).toEqual(["Remove t.mid"]);
+    fireEvent.click(screen.getByRole("button", { name: `Cancel ${SONG.title}` }));
+    expect(queue.mock.calls).toEqual([[{ op: "cancel", item: 1 }]]);
+    queue.mockClear();
+    // should its turn have come meanwhile, the first does nothing and the second cancels it
+    fireEvent.click(screen.getByRole("button", { name: "Cancel p.gif" }));
+    expect(queue.mock.calls).toEqual([[{ op: "remove", item: 2 }], [{ op: "cancel", item: 2 }]]);
   });
 
-  it("offers to send a program again that was only put into a folder, and to install one again", async () => {
-    const stage: ItemView["stage"] = { stage: "installed", words: "" };
-    const route: ItemView["routes"][number] = { via: "cable", words: "", before: [], after: [] };
-    const app: ItemView = { ...TONE, id: 7, files: ["Game.jar"], title: "Game", stage };
-    const items: ItemView[] = [
-      { ...app, routes: [route] },
-      { ...app, id: 8, title: "Chess", routes: [{ ...route, kept: true }] },
-    ];
-    await panel(WAYS, { phone: "Demo Phone", items });
-    expect(card("Game").getByRole("status")).toHaveTextContent("Installed");
-    expect(card("Game").getByRole("button", { name: "Install again" })).toBeInTheDocument();
-    expect(card("Chess").getByRole("status")).toHaveTextContent("Saved");
-    expect(card("Chess").getByRole("button", { name: "Send again" })).toBeInTheDocument();
+  it("has Cancel all for those under Waiting, the file over the list left alone, and Clear for the other groups", async () => {
+    const other: ItemView = { ...PICTURE, id: 5, title: "Other.jar", stage: { stage: "sending", done: 1, total: 4 } };
+    const failed: ItemView = {
+      ...PICTURE,
+      id: 6,
+      title: "f.gif",
+      stage: { stage: "refused", by: "phone", why: "declined", words: "", left: false },
+    };
+    const { queue } = await panel(WAYS, queueOf(SONG, PICTURE, TONE, { ...PICTURE, id: 4 }, other, failed));
+    const { now } = groups();
+    expect(now).toEqual([1]);
+    fireEvent.click(within(headOf("Waiting")).getByRole("button", { name: "Cancel all" }));
+    expect(queue.mock.calls.map(([c]) => c as unknown)).toEqual([
+      { op: "remove", item: 2 },
+      { op: "cancel", item: 2 },
+      { op: "remove", item: 4 },
+      { op: "cancel", item: 4 },
+      // another link's, on its way already
+      { op: "cancel", item: 5 },
+    ]);
+    queue.mockClear();
+    fireEvent.click(within(headOf("Done")).getByRole("button", { name: "Clear: Done" }));
+    expect(queue.mock.calls).toEqual([[{ op: "remove", item: 3 }]]);
+    queue.mockClear();
+    fireEvent.click(within(headOf("Not sent")).getByRole("button", { name: "Clear: Not sent" }));
+    expect(queue.mock.calls).toEqual([[{ op: "remove", item: 6 }]]);
   });
 
-  it("says a cancel under way and what the phone keeps; nothing left to cancel, Cancel all is off", async () => {
+  it("says a cancel under way and what the phone keeps, and has no Cancel all with nothing waiting", async () => {
     const cancelling: ItemView = { ...SONG, stage: { stage: "cancelling" } };
     const kept: ItemView = {
       ...PICTURE,
       stage: { stage: "cancelled", words: "p.gif is still on the phone, cut short: delete it in Phone content" },
     };
-    await panel(WAYS, { phone: "Demo Phone", items: [cancelling, kept, TONE] });
-    expect(card(SONG.title).getByRole("status")).toHaveTextContent("Cancelling…");
-    expect(card(SONG.title).queryAllByRole("button")).toEqual([]);
-    expect(card(PICTURE.title).getByRole("status")).toHaveTextContent(
-      "Cancelled: p.gif is still on the phone, cut short: delete it in Phone content",
+    await panel(WAYS, queueOf(cancelling, kept, TONE));
+    expect(row(SONG.title).getByRole("status")).toHaveTextContent("Cancelling…");
+    expect(row(SONG.title).queryByRole("button", { name: /^Cancel/ })).toBeNull();
+    expect(rowOf("p.gif")).toHaveTextContent(
+      /Cancelled.*p\.gif is still on the phone, cut short: delete it in Phone content/,
     );
-    expect(
-      card(PICTURE.title)
-        .getAllByRole("button")
-        .map((b) => b.textContent.trim()),
-    ).toEqual(["Clear", "Send again"]);
-    expect(screen.getByRole("button", { name: "Cancel all" })).toBeDisabled();
+    expect(buttons("p.gif")).toEqual(["Send again: p.gif", "Remove p.gif"]);
+    expect(screen.queryByRole("button", { name: "Cancel all" })).toBeNull();
     expect(stageWords({ ...SONG, stage: { stage: "cancelled", words: "" } })).toBe("Cancelled");
   });
 });
@@ -324,25 +353,25 @@ describe("a file on its way", () => {
   };
   const ONE: SendWay[] = [{ via: "cable", before: [] }];
 
-  it("sets the person's step on the phone apart, with Cancel alone, and no way to choose", async () => {
+  it("sets the person's step on the phone apart, with its × alone, and no way to choose nor a group", async () => {
     const step = "Answer its questions to install it.";
-    await panel(ONE, {
-      phone: "Demo Phone",
-      items: [{ ...APP, stage: { stage: "waiting_phone", words: "", ask: { what: "install" } } }],
-    });
+    await panel(ONE, queueOf({ ...APP, stage: { stage: "waiting_phone", words: "", ask: { what: "install" } } }));
     const box = screen.getByText(step).closest("[data-phone-step]");
     expect(box).toHaveTextContent("On the phone");
     expect(screen.queryByLabelText("Send by")).toBeNull();
-    expect(screen.getByText(/^Bomber\.sis · Symbian app/)).toBeInTheDocument();
-    // one file: its own Cancel, and nothing for several
-    expect(screen.getAllByRole("button").map((b) => b.textContent.trim())).toEqual(["Add files…", "", "Cancel"]);
+    expect(row("Bomber 2").getByText("Symbian app · 148 KB")).toBeInTheDocument();
+    // one file: nothing for several, and no list
+    expect(buttons("Bomber 2")).toEqual(["Cancel Bomber 2"]);
+    expect(groups()).toEqual({ now: [1] });
+    expect(document.querySelector("[data-install-list]")).toBeNull();
+    // the file's own name, where the program is called otherwise
+    expect(screen.queryByText("Bomber.sis")).toBeNull();
+    fireEvent.click(opener("Bomber 2"));
+    expect(screen.getByText("Bomber.sis")).toBeInTheDocument();
   });
 
   it("asks about a taken name, and gives the answer", async () => {
-    const taken: ContentView = {
-      phone: "Demo Phone",
-      items: [{ ...APP, stage: { stage: "name_taken", name: "Bomber.sis" } }],
-    };
+    const taken = queueOf({ ...APP, stage: { stage: "name_taken", name: "Bomber.sis" } });
     for (const [name, replace] of [
       ["Replace", true],
       ["Keep both", false],
@@ -356,8 +385,8 @@ describe("a file on its way", () => {
   });
 });
 
-describe("a file that did not go", () => {
-  const picture = (id: number, name: string, stage: ItemView["stage"]): ItemView => ({
+describe("the groups", () => {
+  const file = (id: number, name: string, stage: ItemView["stage"]): ItemView => ({
     ...CARD,
     id,
     files: [name],
@@ -365,6 +394,8 @@ describe("a file that did not go", () => {
     kind: "a picture",
     stage,
   });
+  const CHECKED: ItemView["stage"] = { stage: "checked" };
+  const SENDING: ItemView["stage"] = { stage: "sending", done: 1, total: 4 };
   const SENT: ItemView["stage"] = { stage: "sent", ask: null, late: false };
   const DECLINED: ItemView["stage"] = {
     stage: "refused",
@@ -373,46 +404,101 @@ describe("a file that did not go", () => {
     words: "pushing d.gif over Bluetooth: the connection was not accepted on the phone",
     left: false,
   };
-  const items = [
-    picture(1, "a.gif", SENT),
-    picture(2, "b.gif", SENT),
-    picture(3, "c.gif", SENT),
-    picture(4, "d.gif", { stage: "sending", done: 1, total: 4 }),
-  ];
-  const rows = () => [...screen.getByRole("list").children].map((li) => li.getAttribute("data-item"));
 
-  it("stands first in the list, which goes back to its top for it", async () => {
-    const { h } = await panel(WAYS, { phone: "Demo Phone", items });
-    const show = (next: ItemView[]) => {
-      act(() => {
-        h.store.setState({ content: { ...h.store.getState().content, view: { phone: "Demo Phone", items: next } } });
-      });
+  it("have each its files in the order they were added, counted, and none is there without a file", async () => {
+    const items = Array.from({ length: 6 }, (_, i) => file(i + 1, `${String(i + 1)}.gif`, CHECKED));
+    const { show } = await panel(WAYS, queueOf(...items));
+    expect(groups()).toEqual({ now: [1], Waiting: [2, 3, 4, 5, 6] });
+    expect(headOf("Waiting")).toHaveTextContent(/^Waiting5/);
+    const at = (...stages: ItemView["stage"][]) => {
+      show(...items.map((i, k) => ({ ...i, stage: stages[k] ?? CHECKED })));
+      return groups();
     };
-    const list = document.querySelector("[data-install-list]");
-    if (!list) throw new Error("no list of files");
-    expect(rows()).toEqual(["1", "2", "3", "4"]);
-    list.scrollTop = 200;
-    show(items.map((i) => (i.id === 4 ? { ...i, stage: DECLINED } : i)));
-    expect(rows()).toEqual(["4", "1", "2", "3"]);
-    expect(list.scrollTop).toBe(0);
-    // the person's turn goes before it, and the list stays where they moved it once it is cleared
-    show([
-      ...items.slice(0, 3),
-      { ...picture(4, "d.gif", DECLINED) },
-      picture(5, "e.gif", { stage: "name_taken", name: "e.gif" }),
+    expect(at(SENT, SENDING)).toEqual({ now: [2], Waiting: [3, 4, 5, 6], Done: [1] });
+    expect(at(SENT, DECLINED, SENDING)).toEqual({ now: [3], "Not sent": [2], Waiting: [4, 5, 6], Done: [1] });
+    expect(at(SENT, DECLINED, SENT, DECLINED, SENT, SENT)).toEqual({ now: [], "Not sent": [2, 4], Done: [6, 5, 3, 1] });
+    // they stand in that order down the list
+    expect([...document.querySelectorAll("[data-group]")].map((g) => g.getAttribute("data-group"))).toEqual([
+      "Not sent",
+      "Done",
     ]);
-    expect(rows()).toEqual(["5", "4", "1", "2", "3"]);
-    list.scrollTop = 90;
-    show([...items.slice(0, 3), picture(5, "e.gif", { stage: "name_taken", name: "e.gif" })]);
-    expect(list.scrollTop).toBe(90);
   });
 
-  it("says once what happened, and what to do", async () => {
-    await panel(WAYS, { phone: "Demo Phone", items: [{ ...items[3], stage: DECLINED } as ItemView] });
-    const row = screen.getByRole("listitem");
-    expect(within(row).getByText("Not accepted on the phone")).toBeInTheDocument();
-    expect(within(row).getByText("Send it again, and accept it on the phone.")).toBeInTheDocument();
-    expect(row).not.toHaveTextContent(/pushing|connection/);
+  it("say once what happened to a file that did not go, and what to do", async () => {
+    await panel(WAYS, queueOf(file(4, "d.gif", DECLINED)));
+    expect(rowOf("d.gif")).toHaveTextContent(/Not accepted on the phone\. Send it again, and accept it on the phone\./);
+    expect(rowOf("d.gif")).not.toHaveTextContent(/pushing|connection/);
+    expect(buttons("d.gif")).toEqual(["Send again: d.gif", "Remove d.gif"]);
+  });
+
+  it("offer to send one again only where that can help", async () => {
+    const no = (why: "no_room" | "not_taken"): ItemView["stage"] => ({ ...DECLINED, stage: "refused", why, words: "" });
+    const either: ItemView["routes"] = [
+      { via: "cable", words: "Gallery (cable)", before: [], after: [] },
+      { via: "infrared", words: "Gallery (infrared)", before: [], after: [] },
+    ];
+    const { queue } = await panel(
+      WAYS,
+      queueOf(
+        file(1, "a.gif", no("no_room")),
+        file(2, "b.gif", no("not_taken")),
+        { ...file(3, "c.gif", no("not_taken")), routes: either },
+        file(4, "d.gif", { stage: "cancelled", words: "" }),
+      ),
+    );
+    expect(groups()).toEqual({ now: [], "Not sent": [1, 2, 3, 4] });
+    expect(buttons("a.gif")).toContain("Send again: a.gif");
+    expect(buttons("b.gif")).toEqual(["Remove b.gif"]);
+    // another way may take it: chosen in its open row
+    fireEvent.click(opener("c.gif"));
+    fireEvent.change(row("c.gif").getByRole("combobox", { name: "How c.gif goes to the phone" }), {
+      target: { value: "1" },
+    });
+    expect(queue).toHaveBeenLastCalledWith({ op: "route", item: 3, route: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Send again: c.gif" }));
+    expect(queue).toHaveBeenLastCalledWith({ op: "retry", item: 3 });
+    expect(buttons("d.gif")).toContain("Send again: d.gif");
+  });
+
+  it("offer in an open row to send a program again that was only put into a folder, and to install one again", async () => {
+    const stage: ItemView["stage"] = { stage: "installed", words: "" };
+    const route: ItemView["routes"][number] = { via: "cable", words: "", before: [], after: [] };
+    const app: ItemView = { ...TONE, id: 7, files: ["Game.jar"], title: "Game", stage };
+    await panel(
+      WAYS,
+      queueOf({ ...app, routes: [route] }, { ...app, id: 8, title: "Chess", routes: [{ ...route, kept: true }] }),
+    );
+    expect(row("Game").getByText("Installed")).toBeInTheDocument();
+    expect(row("Chess").getByText("Saved")).toBeInTheDocument();
+    expect(buttons("Game")).toEqual(["Remove Game"]);
+    fireEvent.click(opener("Game"));
+    expect(row("Game").getByRole("button", { name: "Install again: Game" })).toBeInTheDocument();
+    // one row is open at a time
+    fireEvent.click(opener("Chess"));
+    expect(row("Chess").getByRole("button", { name: "Send again: Chess" })).toBeInTheDocument();
+    expect(row("Game").queryByRole("button", { name: "Install again: Game" })).toBeNull();
+  });
+
+  it("close an open row with Escape, and only the row", async () => {
+    const { h } = await panel(WAYS, queueOf(SONG, PICTURE, TONE));
+    fireEvent.click(opener("t.mid"));
+    const again = row("t.mid").getByRole("button", { name: "Send again: t.mid" });
+    again.focus();
+    fireEvent.keyDown(again, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Send again: t.mid" })).toBeNull();
+    expect(opener("t.mid")).toHaveFocus();
+    expect(h.store.getState().content.open).toBe(true);
+  });
+
+  it("keep the file over the list in sight, however many wait", async () => {
+    const items = Array.from({ length: 15 }, (_, i) =>
+      file(i + 1, `${String(i + 1)}.gif`, i === 0 ? SENDING : CHECKED),
+    );
+    await panel(WAYS, queueOf(...items));
+    const now = rowOf("1.gif");
+    expect(now.closest("[data-install-list]")).toBeNull();
+    expect(now.closest("[data-install-panel]")).not.toBeNull();
+    expect(rowOf("15.gif").closest("[data-install-list]")).not.toBeNull();
   });
 });
 
@@ -426,9 +512,6 @@ describe("on a phone's window", () => {
     stage,
   });
   const INBOX: ItemView["stage"] = { stage: "sent", ask: { what: "inbox" }, late: false };
-  const rows = () => [...screen.getByRole("list").children].map((li) => li.getAttribute("data-item"));
-  /** The open file's number: its row has a state's box, the others are a button each. */
-  const open = () => [...document.querySelectorAll("li[data-says]")].map((li) => li.getAttribute("data-item"));
 
   it("is as tall for every state of a file, for four files, for none and for the phone's own, so the phone keeps its size", async () => {
     const heights = new Set<string>();
@@ -453,7 +536,7 @@ describe("on a phone's window", () => {
       [],
     ];
     for (const [items, files] of queues.flatMap((q) => [[q, null] as const, [q, []] as const, [q, [sent]] as const])) {
-      const { h } = await panel(ONE, { phone: "Demo Phone", items }, true);
+      const { h } = await panel(ONE, { phone: "Demo Phone", items }, "band");
       act(() => {
         const came = files === null ? null : { pc: "ngfxe PC", files: [...files] };
         h.store.setState({ content: { ...h.store.getState().content, came } });
@@ -462,56 +545,44 @@ describe("on a phone's window", () => {
       heights.add(card.style.height);
       cleanup();
     }
-    expect([...heights]).toEqual(["332px"]);
+    expect([...heights]).toEqual(["340px"]);
   });
 
-  it("opens the file that waits for the person, first, and the others by a press on their line", async () => {
-    const view: ContentView = {
-      phone: "Demo Phone",
-      items: [
-        file(1, "a.gif", { stage: "installed", words: "Gallery" }),
-        file(2, "b.gif", { stage: "sending", done: 1, total: 4 }),
-        file(3, "c.jar", INBOX),
-        file(4, "d.gif", { stage: "checked" }),
-      ],
-    };
-    const { h } = await panel(ONE, view, true);
-    expect(rows()).toEqual(["3", "1", "2", "4"]);
-    expect(open()).toEqual(["3"]);
-    expect(screen.getByText("4 files")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { expanded: false }).map((b) => b.textContent)).toEqual([
-      "a.gifSaved",
-      "b.gifSending 25 %",
-      "d.gifWaiting",
-    ]);
-    fireEvent.click(screen.getByRole("button", { name: /^a\.gif/ }));
-    expect(open()).toEqual(["1"]);
-    // the next one's turn: it opens by itself
-    act(() => {
-      const items = view.items.map((i) =>
-        i.id === 3 ? { ...i, stage: { stage: "installed", words: "" } as const } : i,
-      );
-      h.store.setState({ content: { ...h.store.getState().content, view: { ...view, items } } });
-    });
-    expect(open()).toEqual(["2"]);
+  it("gives an open row of the list the room of Send by, on an upright one", async () => {
+    const { show } = await panel(WAYS, queueOf(SONG, PICTURE, TONE), "band");
+    const card = screen.getByRole("complementary");
+    expect(card.style.height).toBe("408px");
+    fireEvent.click(opener("p.gif"));
+    expect(screen.queryByLabelText("Send by")).toBeNull();
+    expect(card.style.height).toBe("408px");
+    fireEvent.click(row("p.gif").getByRole("button", { expanded: true }));
+    expect(screen.getByLabelText("Send by")).toBeInTheDocument();
+    // it is back once that row has gone, or is the file at work
+    fireEvent.click(opener("p.gif"));
+    show(SONG, TONE);
+    expect(screen.getByLabelText("Send by")).toBeInTheDocument();
+    fireEvent.click(opener(SONG.title));
+    expect(screen.getByLabelText("Send by")).toBeInTheDocument();
   });
 
-  it("keeps the last file sent open, so what is still to do with it on the phone is read", async () => {
-    const after = ['The phone says "File received": Show, then Save, and choose a folder'];
-    const routes: ItemView["routes"] = [{ via: "bluetooth", words: "", before: [], after }];
-    const sent = (id: number): ItemView => ({
-      ...file(id, `${id}.jpg`, { stage: "sent", ask: null, late: false }),
-      routes,
-    });
+  it("scrolls as one on a turned one, Send by and the file at work with the list", async () => {
+    await panel(WAYS, queueOf(SONG, PICTURE), "low");
+    const list = document.querySelector("[data-install-list]");
+    expect(list).toContainElement(screen.getByLabelText("Send by"));
+    expect(list).toContainElement(rowOf(SONG.title));
+    // the same name for a screen reader where the button is short
+    expect(screen.getByRole("button", { name: "Add files…" })).toHaveTextContent(/^Add…$/);
+  });
+
+  it("keeps the last file sent over the list, so what is still to do with it on the phone is read", async () => {
+    const sent = (id: number): ItemView => file(id, `${String(id)}.jar`, INBOX);
     const items = [sent(1), sent(2), file(3, "c.jar", { stage: "installed", words: "" })];
-    const { h } = await panel(ONE, { phone: "Demo Phone", items }, true);
-    expect(open()).toEqual(["2"]);
-    expect(screen.getByText(/“File received”: Show, then Save, and choose a folder\.$/)).toBeInTheDocument();
+    const { show } = await panel(ONE, queueOf(...items), "band");
+    expect(groups()).toEqual({ now: [2], Done: [3, 1] });
+    expect(row("2.jar").getByRole("status")).toHaveTextContent(/At “1 new message”, press Show/);
     // the next file at work takes its place
-    act(() => {
-      const view = { phone: "Demo Phone", items: [...items, file(4, "d.gif", { stage: "connecting" })] };
-      h.store.setState({ content: { ...h.store.getState().content, view } });
-    });
-    expect(open()).toEqual(["4"]);
+    show(...items, file(4, "d.gif", { stage: "connecting" }));
+    expect(groups()).toEqual({ now: [4], Done: [3, 2, 1] });
+    expect(rowOf("2.jar")).toHaveTextContent(/On the phone: At “1 new message”, press Show/);
   });
 });

@@ -103,7 +103,8 @@ import { TouchAreas, touchAreasAsked } from "./TouchAreas";
 /** The install card, a script of its own: most visits never open it. */
 const card = () => import("../panels/InstallPanel").then((m) => m.InstallPanel);
 const InstallColumn = chunk(() => card().then((Card) => () => <Card />));
-const InstallBand = chunk(() => card().then((Card) => () => <Card band />));
+const InstallBand = chunk(() => card().then((Card) => () => <Card at="band" />));
+const InstallLow = chunk(() => card().then((Card) => () => <Card at="low" />));
 
 /** A sideways phone's status over its controls as it stands in the corner: as wide as the widest, as tall as the column
  *  (its own box is the stage's width). */
@@ -718,11 +719,7 @@ export function StageArea({
             </div>
           </div>
           <div className={cn("mt-auto flex min-h-0 flex-col justify-end", queueWaits)} onClick={toPhone}>
-            {queueOpen ? (
-              <Suspense fallback={null}>
-                <InstallColumn />
-              </Suspense>
-            ) : null}
+            {queueOpen ? <Suspense fallback={null}>{phoneShell ? <InstallLow /> : <InstallColumn />}</Suspense> : null}
           </div>
         </div>
       )}
