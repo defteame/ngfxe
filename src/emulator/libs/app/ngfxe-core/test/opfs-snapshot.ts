@@ -10,8 +10,9 @@
 // the replay's records queue up behind the snapshot while the keeper writes) and the snapshot's move after 1.5 s. The
 // appends given after the save are merged into jobs given before it; the list still waits for the snapshot, and names
 // it.
-// `--case refused`: the storage refuses that move (`QuotaExceededError`, a full storage). "The snapshot was not saved"
-// is said, never "Snapshot saved"; the list that follows has no such snapshot, and no temporary is left.
+// `--case refused`: the storage refuses that move (`QuotaExceededError`, a full storage). "The snapshot went only
+// to your downloads" is said, never "Snapshot saved"; the list that follows has no such snapshot, and no temporary is
+// left.
 // `--case early`: asked for while the phone still opens (the storage answers the move of its record, which its start
 // writes, after 1.5 s). It is saved once the phone is open, under the name it was given.
 //
@@ -94,7 +95,7 @@ try {
   // a late notice or list, given time to come
   await sleep(1000);
   const savedSaid = said.filter((n) => n.text.startsWith("Snapshot saved"));
-  const notSaved = said.filter((n) => n.error && n.text.startsWith("The snapshot was not saved"));
+  const downloadsOnly = said.filter((n) => n.error && n.text.startsWith("The snapshot went only to your downloads: "));
   const lastList = lists.at(-1);
   const first = savedSaid.at(0);
   const checks: Record<string, boolean> =
@@ -123,8 +124,8 @@ try {
         : {
             download_at_once: download.ms !== null && download.ms < 5000,
             refused: tally.writesRefused.some((p) => snapshotMove(p)),
-            // said not saved, once; never said saved
-            said_not_saved: notSaved.length === 1,
+            // said to be in the downloads alone, once; never said saved
+            said_downloads_only: downloadsOnly.length === 1,
             never_said_saved: savedSaid.length === 0,
             // the list that follows has no snapshot, and no file or temporary of it is left
             listed_without_it: lastList?.files.length === 0,

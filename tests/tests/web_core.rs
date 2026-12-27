@@ -2030,8 +2030,8 @@ fn flash_image_updates_of(test: &str, cases: &[&'static str], die: fn(u8) -> Vec
 /// list that follows names it, however long the storage takes (`slow`: the move of its file answered after 6 s, longer
 /// than a list waits for a keeper that writes nothing) and however many appends given after it were merged into jobs
 /// given before it (`merged`: the phone at full speed, its log slow to open). One the storage refuses (`refused`) is
-/// said not saved, never saved, and the list that follows has no such snapshot. Its file goes to the page at once
-/// either way. One asked for while the phone still opens (`early`) is saved once it is open, under its name.
+/// said to be in the downloads alone, never saved, and the list that follows has no such snapshot. Its file goes to the
+/// page at once either way. One asked for while the phone still opens (`early`) is saved once it is open, under its name.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_saved_snapshot_is_said_and_listed_once_it_is_kept() {
@@ -2082,7 +2082,7 @@ fn a_saved_snapshot_is_said_and_listed_once_it_is_kept() {
             _ => &[
                 "download_at_once",
                 "refused",
-                "said_not_saved",
+                "said_downloads_only",
                 "never_said_saved",
                 "listed_without_it",
                 "no_file_left",

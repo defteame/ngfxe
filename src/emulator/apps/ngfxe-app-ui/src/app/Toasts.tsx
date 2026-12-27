@@ -29,8 +29,9 @@
 // (`../model/status/noticeSubject.ts`).
 //
 // One channel an event: a file saved is its toast, and the core's notice of it (`ONE_EVENT_MS`, `SAME_STEP_MS`) leaves
-// the status line. An error the open dialog states (the stop dialog's problem) is neither a toast nor on the status
-// line. A multimedia message sent while the sent messages are open shows in their list, with no toast.
+// the status line. A snapshot the browser's storage refused after its file was saved says so in the file's place, never
+// beside it. An error the open dialog states (the stop dialog's problem) is neither a toast nor on the status line. A
+// multimedia message sent while the sent messages are open shows in their list, with no toast.
 
 import { useEffect, useRef } from "react";
 
@@ -81,6 +82,12 @@ const LEFT_TOAST = "content-left";
 /** A core notice's toast by its subject: its trouble's, taken away by the notice that ends it. */
 const subjectToast = (subject: string) => `notice-${subject}`;
 
+/** An error's toast: one with a subject in the place of that subject's last toast, without that one's second line. */
+const trouble = (text: string) => {
+  const subject = noticeSubject(text);
+  toast.error(text, subject === null ? undefined : { id: subjectToast(subject), description: undefined });
+};
+
 /** How long after a file saved the core's next notice is its notice, ms (the core says both in one step). */
 const ONE_EVENT_MS = 1000;
 
@@ -89,6 +96,9 @@ const SAME_STEP_MS = 250;
 
 /** A screenshot's file, as the core names it. */
 const SCREENSHOT = /^screen-.*\.png$/;
+
+/** A snapshot's file, as the core names it. */
+const SNAPSHOT = /^snap-.*\.snap$/;
 
 /** A phone with its sound on, on a computer that has no sound output. */
 const unheard = (s: AppState) => s.phone?.options.sound === true && s.phone.status.no_sound !== "";
@@ -170,7 +180,11 @@ export function Toasts() {
         const d = s.downloads.at(-1);
         if (d && d !== before.downloads.at(-1)) {
           const scale = SCREENSHOT.test(d.name) && s.phone ? ` · the screen at ${String(s.phone.scale)}×` : "";
-          toast.success(`Saved ${d.name}`, { description: `${formatSize(d.size)}${scale}` });
+          toast.success(`Saved ${d.name}`, {
+            description: `${formatSize(d.size)}${scale}`,
+            // the storage may refuse it yet: said in this one's place
+            ...(SNAPSHOT.test(d.name) ? { id: subjectToast("snapshot") } : {}),
+          });
           const at = Date.now();
           if (said !== null && at - said.at <= SAME_STEP_MS) {
             store.getState().clearNotice(said.id);
@@ -246,7 +260,7 @@ export function Toasts() {
       if (s.skinKept !== before.skinKept && s.skinKept !== null) {
         toast.success("Kept as a draft", { description: s.skinKept.title });
       }
-      if (s.message !== before.message && s.message?.error === true) toast.error(s.message.text);
+      if (s.message !== before.message && s.message?.error === true) trouble(s.message.text);
       const n = s.notice;
       if (n !== before.notice && n !== null) {
         const subject = noticeSubject(n.text);
@@ -257,7 +271,7 @@ export function Toasts() {
             errors.delete(t);
             const now = store.getState();
             if (now.stopProblem?.includes(n.text) === true) now.clearNotice(n.id);
-            else toast.error(n.text, subject === null ? undefined : { id: subjectToast(subject) });
+            else trouble(n.text);
           }, 0);
           errors.add(t);
         } else {

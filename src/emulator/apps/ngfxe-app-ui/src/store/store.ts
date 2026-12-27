@@ -71,6 +71,7 @@ import { RELEASE_STAGE, stageByDefault } from "../model/stage/rule";
 import type { ThemeStage } from "@ngfxe/ui-tokens/theme";
 import { drawnAsLights } from "../model/status/wave";
 import { askAfter, startAsked } from "../model/status/emptyBattery";
+import { noticeSubject } from "../model/status/noticeSubject";
 import { emptyStatus, failed, notStarted } from "../model/status/status";
 import { relayBanner } from "../model/status/relayWords";
 import { unsavedOf } from "../model/status/storageWords";
@@ -1481,7 +1482,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
                   : unsaved === null
                     ? "is saved"
                     : unsaved.gone
-                      ? "is gone, its files deleted by the browser"
+                      ? "is gone, its files deleted"
                       : "wasn't being saved"
               }`,
           error: false,
@@ -1670,8 +1671,9 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       showNotice(n) {
         diag.notices.push({ at: diagNow(), text: n.text, error: n.error });
         if (n.error) set({ errorSaid: true });
-        // Stop's snapshot failing: its dialog says so, once
-        if (n.error && get().stopSaving) return;
+        // Stop's snapshot failing: its dialog says so, once. One the downloads have all the same stops the phone: this
+        // is said then
+        if (n.error && get().stopSaving && noticeSubject(n.text) !== "snapshot") return;
         // a phone or an image not deleted, or a phone not reset: what waits for the core says why, once, in its name
         if (n.not_deleted) return;
         // another version's snapshot not loaded: its dialog says so, with what can be made of it

@@ -625,7 +625,8 @@ async fn kept_snapshot(w: &Shared, store: &Store, path: &str, bytes: &[u8], name
             // *Load the last snapshot* does not look for it
             let _ = with_phone(w, |p, _| p.forget_snapshot(path));
             let why = plain(path, &e);
-            notice(w, Notice::error(format!("The snapshot was not saved: {why}")));
+            // its download was posted as it was taken: the page shows this in that one's place
+            notice(w, Notice::error(crate::refusals::only_downloaded(&why)));
         }
     }
     list_again(w, path);

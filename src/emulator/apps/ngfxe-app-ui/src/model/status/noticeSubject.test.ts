@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// A core notice's subject: the live camera's and the live microphone's troubles and their recoveries name it alike, and
-// nothing else does.
+// A core notice's subject: the live camera's and the live microphone's troubles and their recoveries name it alike, a
+// snapshot that is in the downloads alone is one too, and nothing else is.
 
 import { describe, expect, it } from "vitest";
 
@@ -15,5 +15,10 @@ describe("a notice's subject", () => {
     expect(noticeSubject("Live microphone: Headset")).toBe("microphone");
     expect(noticeSubject("Saved")).toBeNull();
     expect(noticeSubject("Cameraman")).toBeNull();
+  });
+
+  it("is the snapshot where the storage refused it, not where it was saved", () => {
+    expect(noticeSubject("The snapshot went only to your downloads: this browser's storage is full")).toBe("snapshot");
+    expect(noticeSubject("Snapshot saved")).toBeNull();
   });
 });

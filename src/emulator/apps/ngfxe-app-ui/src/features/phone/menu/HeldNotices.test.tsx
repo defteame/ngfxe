@@ -55,6 +55,24 @@ describe("the quiet notices", () => {
     expect(screen.queryByRole("listitem")).toBeNull();
   });
 
+  it("are let go by an error said in their place", () => {
+    setToastRoom(room(true));
+    render(<Count />);
+    act(() => {
+      notify.success("Saved snap-000001.snap", { id: "snapshot" });
+      notify.success("Saved screen-000001.png");
+    });
+    expect(screen.getByTestId("unseen").textContent).toBe("2");
+    act(() => {
+      notify.error("The snapshot went only to your downloads", { id: "snapshot" });
+    });
+    expect(screen.getByTestId("unseen").textContent).toBe("1");
+    render(<HeldNotices />);
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      expect.stringContaining("Saved screen-000001.png"),
+    ]);
+  });
+
   it("are toasts where the page is not quiet", () => {
     setToastRoom(room(false));
     render(<Count />);

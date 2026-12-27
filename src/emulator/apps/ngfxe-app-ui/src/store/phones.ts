@@ -841,15 +841,14 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       // download is what is waited for (with none it doesn't stop, since nothing else of it is kept)
       const unsaved = p.options.keep_state && unsavedOf(p.status, get().storageSilent) !== null;
       let file = false;
-      // `only`: the download is all there is of it, as far as is known
-      const { failed, only } = await new Promise<{ failed: string | null; only: boolean }>((done) => {
-        const finish = (why: string | null, alone = false) => {
+      const failed = await new Promise<string | null>((done) => {
+        const finish = (why: string | null) => {
           clearTimeout(t);
           off();
           offNotice();
           offFile();
           set({ stopSaving: false });
-          done({ failed: why, only: alone });
+          done(why);
         };
         const t = setTimeout(
           () => {
@@ -861,12 +860,12 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
           finish(null);
         });
         const offNotice = core.on("notice", (n) => {
-          if (n.error) finish(file ? null : n.text, file);
+          if (n.error) finish(file ? null : n.text);
         });
         const offFile = core.on("download", (d) => {
           if (!d.name.endsWith(".snap")) return;
           file = true;
-          if (unsaved) finish(null, true);
+          if (unsaved) finish(null);
         });
         get().saveSnapshot(`Before it stopped (${momentNow()})`);
       });
@@ -889,7 +888,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         });
         return;
       }
-      get().stop(true, only ? "The snapshot is in your downloads" : undefined);
+      get().stop(true);
     },
 
     restoreSnapshot(file) {

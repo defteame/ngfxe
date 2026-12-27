@@ -489,6 +489,13 @@ function withTime(kind: NoticeKind, title: string, opts: ExternalToast | undefin
   return { ...opts, duration: noticeStays(kind, opts) ? Infinity : read };
 }
 
+/** The notice `id` that waits or is held let go. */
+function letGo(id: string | number): void {
+  waiting = waiting.filter((w) => w.opts?.id !== id);
+  const notices = held.notices.filter((n) => n.id !== String(id));
+  if (notices.length !== held.notices.length) setHeld({ notices, unseen: Math.min(held.unseen, notices.length) });
+}
+
 function say(kind: NoticeKind, title: string, given?: ExternalToast): string | number {
   keepRecent(kind, title, given);
   const opts = withTime(kind, title, given);
@@ -513,6 +520,8 @@ function say(kind: NoticeKind, title: string, given?: ExternalToast): string | n
     setHeld({ notices: [...before, notice].slice(-HELD_MAX), unseen: Math.min(held.unseen + 1, HELD_MAX) });
     return id;
   }
+  // in the place of one under its id that waits or is held: never both
+  if (opts.id !== undefined) letGo(opts.id);
   // its words as written, a model's designator never broken at its hyphen
   return toast[kind](keepDesignators(title), opts);
 }
@@ -526,9 +535,7 @@ export const notify = {
   error: (title: string, opts?: ExternalToast) => say("error", title, opts),
   /** A notice taken back: a toast dismissed, a held one let go, a waiting one dropped. */
   dismiss: (id: string | number) => {
-    waiting = waiting.filter((w) => w.opts?.id !== id);
-    const notices = held.notices.filter((n) => n.id !== String(id));
-    if (notices.length !== held.notices.length) setHeld({ notices, unseen: Math.min(held.unseen, notices.length) });
+    letGo(id);
     toast.dismiss(id);
   },
 };

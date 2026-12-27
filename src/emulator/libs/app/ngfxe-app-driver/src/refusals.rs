@@ -55,6 +55,19 @@ pub(crate) fn exported_older(ago: i64) -> String {
     )
 }
 
+/// What is said of a snapshot the browser's storage refused for `why`, once its download is with the person: that file
+/// is all there is of it. Of a phone whose files are gone ([`crate::driver::GONE`]) it holds less than a phone needs to
+/// open again.
+#[cfg(any(target_arch = "wasm32", test))]
+#[must_use]
+pub(crate) fn only_downloaded(why: &str) -> String {
+    if why == crate::driver::GONE {
+        return "The snapshot went only to your downloads and may not open again: the browser deleted this phone's files"
+            .to_owned();
+    }
+    format!("The snapshot went only to your downloads: {why}")
+}
+
 /// What *Export phone instance* says where the browser had deleted the running phone's files, so that the zip is made from
 /// the phone's own memory: what is not in it, of the history where that was asked for too (`history`), and the memory card
 /// that was taken out, where there was one (`card_out`). `None`: the zip has all that was asked for.
@@ -183,6 +196,19 @@ mod tests {
         ] {
             assert_eq!(after_colon(why), said, "{why}");
         }
+    }
+
+    #[test]
+    fn a_snapshot_the_storage_refused_is_said_to_be_in_the_downloads_alone() {
+        assert_eq!(
+            only_downloaded(browser("QuotaExceededError")),
+            "The snapshot went only to your downloads: this browser's storage is full"
+        );
+        // the phone's files are gone: no promise that it opens again
+        assert_eq!(
+            only_downloaded(browser("A requested file or directory could not be found")),
+            "The snapshot went only to your downloads and may not open again: the browser deleted this phone's files"
+        );
     }
 
     #[test]

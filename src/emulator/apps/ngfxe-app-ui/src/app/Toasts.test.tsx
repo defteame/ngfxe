@@ -234,6 +234,29 @@ describe("the toasts", () => {
     off();
   });
 
+  it("say a snapshot the browser's storage refused in its file's place: one toast, the true one", async () => {
+    clearRecentNotices();
+    const h = await phone();
+    act(() => {
+      h.store.setState({ downloads: [...h.store.getState().downloads, { name: "snap-000777.snap", size: 900 }] });
+    });
+    const saved = (await screen.findByText("Saved snap-000777.snap")).closest("[data-sonner-toast]");
+    expect(saved).toHaveTextContent("900 B");
+    // a file of another kind keeps its own toast
+    act(() => {
+      h.store.setState({ downloads: [...h.store.getState().downloads, { name: "screen-000777.png", size: 800 }] });
+    });
+    expect(await screen.findByText("Saved screen-000777.png")).toBeTruthy();
+    const refused = "The snapshot went only to your downloads: this browser's storage is full";
+    act(() => {
+      h.store.getState().showNotice({ text: refused, error: true });
+    });
+    const said = (await screen.findByText(refused)).closest("[data-sonner-toast]");
+    expect(screen.queryByText("Saved snap-000777.snap")).toBeNull();
+    expect(said?.textContent).toBe(refused);
+    expect(screen.getByText("Saved screen-000777.png")).toBeTruthy();
+  });
+
   it("say that the phone failed and what can be done, one press from the capture, and let go as it starts again", async () => {
     const h = await phone();
     const capture = {

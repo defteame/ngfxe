@@ -43,8 +43,11 @@ function choices(dialog: HTMLElement): string[] {
   );
 }
 
+/** What a browser's core says of a snapshot its storage refused, the download being there. */
+const ONLY_DOWNLOADED = "The snapshot went only to your downloads: this browser's storage is full";
+
 /** A demo core whose phone isn't being saved for `why` while that says something, and whose storage refuses its
- *  snapshots; as in a browser, each comes as a download first where `downloads`. */
+ *  snapshots; as in a browser, each comes as a download first where `downloads`, and is said to be there alone. */
 function refusing(opts: MockOptions, downloads: boolean) {
   const core = createMockCore({ ...opts, fail: "snapshot" });
   const refusal = { why: "this browser's storage is full", gone: false };
@@ -56,6 +59,11 @@ function refusing(opts: MockOptions, downloads: boolean) {
       if (event === "status") {
         return on("status", (s) => {
           cb({ ...s, not_kept: refusal.why, files_gone: refusal.gone } as CoreEvents[K]);
+        });
+      }
+      if (event === "notice" && downloads) {
+        return on("notice", (n) => {
+          cb({ ...n, text: n.error ? ONLY_DOWNLOADED : n.text } as CoreEvents[K]);
         });
       }
       if (event === "download") files.push(cb as (d: CoreEvents["download"]) => void);
@@ -376,10 +384,11 @@ describe("Stop's dialog", () => {
     expect(h.store.getState().downloads.map((d) => d.name)).toEqual(["snap-lle-20261226-100000.snap"]);
     // and Home promises nothing either
     await waitFor(() => {
-      expect(h.store.getState().message?.text).toBe(
-        "Stopped: Everyday phone wasn't being saved. The snapshot is in your downloads",
-      );
+      expect(h.store.getState().message?.text).toBe("Stopped: Everyday phone wasn't being saved");
     });
+    // where the snapshot is, is said by its notice alone, in the place of its file's
+    expect(await screen.findByText(ONLY_DOWNLOADED)).toBeInTheDocument();
+    expect(screen.queryByText(/^Saved snap-/)).toBeNull();
   });
 
   it("always has a way to stop a phone that isn't being saved, its snapshot refused too", async () => {
@@ -428,9 +437,7 @@ describe("Stop's dialog", () => {
     );
     await user.click(within(ask).getByRole("button", { name: "Stop without saving" }));
     await waitFor(() => {
-      expect(h.store.getState().message?.text).toBe(
-        "Stopped: Everyday phone is gone, its files deleted by the browser",
-      );
+      expect(h.store.getState().message?.text).toBe("Stopped: Everyday phone is gone, its files deleted");
     });
   });
 
@@ -442,10 +449,10 @@ describe("Stop's dialog", () => {
     await user.click(within(await asked(user)).getByRole("button", { name: "Save snapshot and stop" }));
     expect(await screen.findByRole("list", { name: "Phone instances" })).toBeInTheDocument();
     await waitFor(() => {
-      expect(h.store.getState().message?.text).toBe(
-        "Stopped: Everyday phone is saved. The snapshot is in your downloads",
-      );
+      expect(h.store.getState().message?.text).toBe("Stopped: Everyday phone is saved");
     });
+    expect(await screen.findByText(ONLY_DOWNLOADED)).toBeInTheDocument();
+    expect(screen.queryByText(/^Saved snap-/)).toBeNull();
   });
 
   it("has its usual choices again once the phone is saved again", async () => {
