@@ -865,7 +865,7 @@ fn a_memory_card_is_one_more_place() {
     let flash = die(&[file("Gallery/Images", "Image001.jpg", 0x20001, &jpeg(1))]);
     r.flash(running(1_000_000), flash.clone());
     let beside = r.rows().iter().filter(|r| r.place != Place::Card).count();
-    r.card(Some(&with(&["Images/a.gif", "b.gif"])), 20_000_000);
+    r.card_file(with(&["Images/a.gif", "b.gif"]), 20_000_000);
     let settled = |r: &Reader| -> Vec<(String, bool)> {
         let on = r.rows().iter().filter(|r| r.place == Place::Card);
         on.map(|r| (r.entry.name.clone(), r.settled)).collect()

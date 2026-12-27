@@ -20,14 +20,50 @@ export interface FilesGlue {
   card_of_image: (image: Uint8Array) => Uint8Array;
 }
 
-/** The file of a save's `parts`; null where the browser has no room for it, which some say only once it is read. */
-async function fileOf(parts: BlobPart[], type: string): Promise<Blob | null> {
-  try {
-    const file = new Blob(parts, { type });
-    await file.slice(-1).arrayBuffer();
-    return file;
-  } catch {
-    return null;
+/** Gives the memory of `bytes`, which nothing reads again, back at once where the browser can: a phone's memory and a
+ *  save's files are more than it should hold until it next looks for what is no longer used. */
+function giveBack(bytes: ArrayBuffer & { transfer?: (length: number) => ArrayBuffer }): void {
+  bytes.transfer?.(0);
+}
+
+/** How many bytes of a save this worker gathers before the browser takes them. */
+export const PIECE_BYTES = 8 << 20;
+
+/** The file a save makes, handed to the browser piece by piece: made of all its parts at once, a browser holds the
+ *  whole file several times while it takes them. A piece is read back before the next is gathered: by then the browser
+ *  has it, and one that has no room for it says so. */
+class Gathered {
+  private pieces: Blob[] = [];
+  private parts: Uint8Array<ArrayBuffer>[] = [];
+  private bytes = 0;
+
+  /** More of the file; false where the browser has no room for it. */
+  async add(parts: readonly Uint8Array<ArrayBuffer>[]): Promise<boolean> {
+    for (const b of parts) {
+      this.parts.push(b);
+      this.bytes += b.length;
+    }
+    return this.bytes < PIECE_BYTES || (await this.hand());
+  }
+
+  /** The file, whole; null where the browser has no room for it. */
+  async file(type: string): Promise<Blob | null> {
+    return (await this.hand()) ? new Blob(this.pieces, { type }) : null;
+  }
+
+  private async hand(): Promise<boolean> {
+    if (this.parts.length === 0) return true;
+    try {
+      const piece = new Blob(this.parts);
+      for (const b of this.parts) giveBack(b.buffer);
+      this.parts = [];
+      this.bytes = 0;
+      await piece.slice(-1).arrayBuffer();
+      this.pieces.push(piece);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
@@ -136,7 +172,9 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
     port.onmessage = (ev: MessageEvent) => {
       then(() => {
         post({ type: "busy" });
-        feed(p, ev.data as Feed, port);
+        const m = ev.data as Feed;
+        feed(p, m, port);
+        if ("bytes" in m) giveBack(m.bytes);
         news(p);
         post({ type: "idle" });
         wake?.();
@@ -204,9 +242,9 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
       };
     });
 
-  /** A save begun in the module, to its end: the file's parts gathered into one `Blob`, what it did said. */
+  /** A save begun in the module, to its end: the file gathered, what it did said. */
   async function save(p: PhoneFiles, id: number): Promise<void> {
-    const parts: BlobPart[] = [];
+    const gathered = new Gathered();
     const until = performance.now() + writingMs;
     let said = 0;
     const say = () => {
@@ -222,7 +260,7 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
       if (s === undefined) throw new Error("the save ended twice");
       const saved = JSON.parse(s) as FilesSaved;
       const none = off || saved.files === 0;
-      const blob = none ? null : await fileOf(parts, type);
+      const blob = none ? null : await gathered.file(type);
       if (none || blob !== null) post({ type: "saved", id, saved, blob });
       else noRoom();
     };
@@ -247,7 +285,11 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
         if (s.paused || left <= 0 || !(await flashWithin(left))) p.give_up();
         continue;
       }
-      for (const b of s.parts ?? []) parts.push(b as Uint8Array<ArrayBuffer>);
+      const taken = await gathered.add((s.parts ?? []) as Uint8Array<ArrayBuffer>[]);
+      if (!taken) {
+        noRoom();
+        return;
+      }
       if (s.name !== undefined) {
         await end(s.name ?? "", s.type ?? "", false);
         return;

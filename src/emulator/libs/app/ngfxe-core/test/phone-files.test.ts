@@ -9,7 +9,7 @@ import type { Command, FilesView, PhoneFile } from "../src/generated/protocol.ts
 import { CoreFiles } from "../src/phone-files/files.ts";
 import type { Feed, FilesOut } from "../src/phone-files/messages.ts";
 import { BEGIN_MS, type FilesWorker, PageFiles, SAVE_MS } from "../src/phone-files/page.ts";
-import { type FilesGlue, runFilesWorker } from "../src/phone-files/run.ts";
+import { type FilesGlue, PIECE_BYTES, runFilesWorker } from "../src/phone-files/run.ts";
 import type { FileBytes, SaveStep } from "../wasm/ngfxe_web_files.js";
 
 const file = (id: string): PhoneFile => ({
@@ -29,6 +29,8 @@ class FakeFiles {
   static traps = false;
   /** No memory for a file's bytes. */
   static full = false;
+  /** How long each file is. */
+  static length = 1;
   /** The personal data the last export was given. */
   static personal: string | undefined;
   /** Whether it was to take the phone's drives. */
@@ -132,7 +134,7 @@ class FakeFiles {
     if (FakeFiles.full) throw new RangeError("Array buffer allocation failed");
     const [id = ""] = b.left.splice(i, 1);
     b.done += 1;
-    const parts = [new TextEncoder().encode(id)];
+    const parts = [new Uint8Array(FakeFiles.length).fill(id.charCodeAt(0))];
     return b.only ? { parts, name: `${id}.jpg`, type: "image/jpeg" } : { parts };
   }
   give_up(): void {
@@ -274,6 +276,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   FakeFiles.traps = false;
   FakeFiles.full = false;
+  FakeFiles.length = 1;
 });
 
 describe("a phone's files in the page", () => {
@@ -455,6 +458,37 @@ describe("a phone's files in the page", () => {
     expect(p.events.some((e) => e.type === "download" || e.type === "files_saved")).toBe(false);
     p.ports.get("")?.postMessage(flash("ab"));
     expect(await p.files.export("", { groups: [], prebuilt: true })).toMatchObject({ files: 2 });
+  });
+
+  it("hands a large file to the browser in pieces, each before the next is gathered", async () => {
+    const Whole = Blob;
+    const steps: (number | "read")[] = [];
+    vi.stubGlobal(
+      "Blob",
+      class extends Whole {
+        constructor(parts: BlobPart[] = [], type?: BlobPropertyBag) {
+          super(parts, type);
+          if (parts.some((b) => b instanceof Uint8Array)) steps.push(this.size);
+        }
+        override slice(from?: number, to?: number): Blob {
+          steps.push("read");
+          return super.slice(from, to);
+        }
+      },
+    );
+    // two of them are a piece
+    FakeFiles.length = PIECE_BYTES - 1;
+    const p = page();
+    const done = p.files.export("phone:x", { groups: [], prebuilt: true });
+    p.ports.get("phone:x")?.postMessage(flash("abcde"));
+    expect(await done).toMatchObject({ files: 5 });
+    const two = 2 * FakeFiles.length;
+    expect(steps).toEqual([two, "read", two, "read", FakeFiles.length + 1, "read"]);
+    const saved = p.events.find((e) => e.type === "download")?.e as CoreEvents["download"] | undefined;
+    const bytes = new Uint8Array((await saved?.blob.arrayBuffer()) ?? new ArrayBuffer());
+    expect(bytes.length).toBe(5 * FakeFiles.length + 1);
+    const at = [0, 1, 2, 3, 4].map((n) => String.fromCharCode(bytes[n * FakeFiles.length] ?? 0));
+    expect(at.join("")).toBe("abcde");
   });
 
   it("goes on with a save whose files were closed, then lets them go", async () => {

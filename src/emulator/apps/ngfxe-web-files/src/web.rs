@@ -238,8 +238,8 @@ impl PhoneFiles {
     }
 
     /// The memory card in the phone's slot, as its file; `guest_us`: the phone's own time it changed at, microseconds.
-    pub fn card(&mut self, file: &[u8], guest_us: f64) {
-        self.reader.card(Some(file), guest_us as u64);
+    pub fn card(&mut self, file: Vec<u8>, guest_us: f64) {
+        self.reader.card_file(file, guest_us as u64);
     }
 
     /// The SIM card in the phone, as its file; no bytes where there is none in.

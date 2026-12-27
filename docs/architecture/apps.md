@@ -629,8 +629,9 @@ phone out of its lists, and an export has its own switch.
   and takes its name once it is whole. What a save that was cut off left there is deleted by the next save into that
   folder, if its name is exactly such a one and nothing wrote to it for ten minutes. A zip that loses a write ends
   there: no zip, and why.
-- A browser gathers a file or a zip in memory and hands it over whole. Where it has no room for that, the page says so
-  and what helps. The files' worker is then ended with all it held, and another lists the files again.
+- A browser holds a file or a zip in memory until it is whole. It takes it in pieces of 8 MB, each before the next is
+  gathered, so that it is held about once. Where there is no room for it, the page says so and what helps. The files'
+  worker is then ended with all it held, and another lists the files again.
 - A phone stopped as it writes would cut its newest file short. Both apps let one finish first, a paused one too
   (`Phone::settle_begin`: at full speed, until its flash is quiet, fifteen seconds at most, and five where it was
   switched on less than five seconds of its own time before). Nothing is heard of it meanwhile, and its screen stands.

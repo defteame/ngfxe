@@ -487,7 +487,19 @@ impl Reader {
     /// `changed_us`: the phone's own time, microseconds, where it runs and the card just changed. A card whose files can't be
     /// read (not formatted yet, or not as a phone reads it) lists none.
     pub fn card(&mut self, file: Option<&[u8]>, changed_us: u64) {
-        let read = file.and_then(|f| Card::open(&Image::open(f).ok()?).ok());
+        self.card_image(file.and_then(|f| Image::open(f).ok()), changed_us);
+    }
+
+    /// As [`Reader::card`], of a card whose file nothing else needs: it is let go as soon as the card is read from it,
+    /// for it is as large as the card, and what is read of it is as large again.
+    pub fn card_file(&mut self, file: Vec<u8>, changed_us: u64) {
+        let image = Image::open(&file).ok();
+        drop(file);
+        self.card_image(image, changed_us);
+    }
+
+    fn card_image(&mut self, image: Option<Image>, changed_us: u64) {
+        let read = image.and_then(|i| Card::open(&i).ok());
         self.card = read.map(|c| (c, changed_us));
         self.read_card_drive();
         self.guest_us = self.guest_us.max(changed_us);
