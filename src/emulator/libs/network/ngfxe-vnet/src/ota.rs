@@ -9,7 +9,8 @@
 //!   first registration and sends them [`WELCOME_S`] later (not to a phone that has had them, [`VnetCell::settings`]
 //!   off), and settings on request ([`Vnet::settings_to_ms`] in a named form, [`Vnet::carry_to_ms`] in the form the
 //!   phone takes); [`Vnet::settings_due`] says whether the phone has had them;
-//! - **the MMSC's notifications** (`m-notification-ind`, [`crate::mms`]), to the client-provisioning push port;
+//! - **the MMSC's notifications and delivery reports** (`m-notification-ind`, `m-delivery-ind`, [`crate::mms`]), to
+//!   the client-provisioning push port;
 //! - **service messages** ([`service`]): a page's address, which the phone shows with a text or opens by itself.
 //!
 //! **The phone's form** ([`Handset`], from the build's descriptor) is what the operator knows of the phone's type, as
@@ -43,6 +44,7 @@ use core::net::Ipv4Addr;
 use ngfxe_gsm::ie::cstr;
 use ngfxe_gsm::sms::{self, UD_MAX};
 use ngfxe_ipnet::GATEWAY;
+use ngfxe_media::mms as pdu;
 
 use ngfxe_emu_core::net_options;
 use ngfxe_emu_core::push::NoService;
@@ -573,6 +575,8 @@ enum Carries {
     Settings,
     /// The MMSC's notification.
     Notification,
+    /// A delivery report on a multimedia message.
+    Report,
     /// A service message.
     Service,
 }
@@ -583,25 +587,28 @@ impl Carries {
         match self {
             Carries::Settings => "settings",
             Carries::Notification => "MMS notification",
+            Carries::Report => "MMS delivery report",
             Carries::Service => "service message",
         }
     }
 }
 
 impl OtaPart {
-    /// What it is of: a service message by its TP-DCS ([`service::DCS`], the other two have [`DCS`]), a notification by
-    /// its push.
+    /// What it is of: a service message by its TP-DCS ([`service::DCS`], the other two have [`DCS`]), a notification
+    /// and a delivery report by their push.
     fn what(&self) -> Carries {
         if self.dcs == service::DCS {
             Carries::Service
-        } else if self.notification().is_some() {
-            Carries::Notification
         } else {
-            Carries::Settings
+            match self.notification().map(pdu::kind) {
+                Some(Some(pdu::ty::DELIVERY_IND)) => Carries::Report,
+                Some(_) => Carries::Notification,
+                None => Carries::Settings,
+            }
         }
     }
 
-    /// The MMS notification it begins, as far as it goes.
+    /// The MMS notification or delivery report it begins, as far as it goes.
     fn notification(&self) -> Option<&[u8]> {
         crate::mms::notification(&self.ud[..usize::from(self.len)])
     }

@@ -7,7 +7,10 @@ use alloc::vec::Vec;
 
 use ngfxe_transcode::image::{self, Image};
 
-use super::{ECHO_DELAY_S, EXPIRY_S, INBOX_MAX, MESSAGE_MAX, Mmsc, PARTS_MAX, PICTURE, SECTION, location, tid_of};
+use super::{
+    ECHO_DELAY_S, EXPIRY_S, INBOX_MAX, MESSAGE_MAX, Mmsc, PARTS_MAX, PICTURE, PUSH_MAX, REPORT_DELAY_S, SECTION,
+    location, tid_of,
+};
 use crate::gate::{Req, Resp};
 use ngfxe_media::mms::{self as pdu, Envelope, Part, status, ty};
 
@@ -90,6 +93,27 @@ fn a_notification_is_written_as_the_specification_says() {
         (ty::NOTIFICATION_IND, "mms7", pdu::VERSION_1_0, "+15551234", "Hi", 1207)
     );
     assert_eq!(p.location, "http://mms.operator/m/7");
+}
+
+/// An `m-delivery-ind` equals octets typed from WAP-209 (§6.5's fields, §7.2's encodings, §7.3's numbers): type, version
+/// 1.0, `Message-ID`, `To`, `Date` (a long integer) and `X-Mms-Status`, retrieved or rejected.
+#[test]
+fn a_delivery_report_is_written_as_the_specification_says() {
+    for (s, octet) in [(status::RETRIEVED, 0x81), (status::REJECTED, 0x82)] {
+        let n = pdu::delivery("7@mms.operator", "+15551234", 1_790_000_000, s);
+        let mut want = alloc::vec![0x8C, 0x86, 0x8D, 0x90, 0x8B];
+        want.extend_from_slice(b"7@mms.operator\0");
+        want.push(0x97);
+        want.extend_from_slice(b"+15551234/TYPE=PLMN\0");
+        want.extend_from_slice(&[0x85, 0x04, 0x6A, 0xB1, 0x3B, 0x80, 0x95, octet]);
+        assert_eq!(n, want);
+        assert_eq!(pdu::kind(&n), Some(ty::DELIVERY_IND));
+        let p = pdu::read(&n, PARTS_MAX).unwrap();
+        assert_eq!(
+            (p.kind, p.to.as_slice(), p.date, p.status),
+            (ty::DELIVERY_IND, &[String::from("+15551234")][..], 1_790_000_000, octet)
+        );
+    }
 }
 
 /// An `m-send-req` in the 6220's form reads into its recipients and parts (\[C:run\]; built from the measured form, not
@@ -229,7 +253,7 @@ fn a_message_for_the_phone_is_notified_fetched_and_retrieved() {
         .deliver("+15551234", "Hello", alloc::vec![photo, text_part("A picture")])
         .unwrap();
     assert_eq!(id, 1);
-    let pushes = m.take_pushes(4);
+    let pushes = m.take_pushes(4, true);
     assert_eq!(pushes.len(), 1);
     let n = pdu::read(&pushes[0], PARTS_MAX).unwrap();
     assert_eq!(
@@ -295,7 +319,7 @@ fn a_notification_goes_again_when_asked_to() {
     };
     m.deliver("+15551234", "Hello", alloc::vec![text_part("a")]).unwrap();
     m.deliver("+15551234", "Hello", alloc::vec![text_part("b")]).unwrap();
-    let first = m.take_pushes(4);
+    let first = m.take_pushes(4, true);
     m.take_notes();
     // the first short message of a long one has only its beginning
     m.again(&first[1][..40], 50);
@@ -307,11 +331,11 @@ fn a_notification_goes_again_when_asked_to() {
     ngfxe_emu_state::load(SECTION.name, &mut t, &saved).unwrap();
     for m in [&mut m, &mut t] {
         m.clock = 1_790_000_049;
-        assert!(m.take_pushes(4).is_empty());
+        assert!(m.take_pushes(4, true).is_empty());
         m.clock += 1;
-        assert_eq!(m.take_pushes(4), first[1..]);
+        assert_eq!(m.take_pushes(4, true), first[1..]);
         m.clock += 3_600;
-        assert!(m.take_pushes(4).is_empty(), "once");
+        assert!(m.take_pushes(4, true).is_empty(), "once");
         assert!(m.take_notes().is_empty());
         m.serve(&get(&location(2)));
         m.again(&first[1], 50);
@@ -333,7 +357,7 @@ fn an_answered_notification_goes_no_more() {
         let mut m = Mmsc::default();
         m.deliver("+1", "", alloc::vec![text_part("x")]).unwrap();
         m.deliver("+1", "", alloc::vec![text_part("y")]).unwrap();
-        for n in m.take_pushes(4) {
+        for n in m.take_pushes(4, true) {
             m.again(&n, 50);
         }
         m.serve(&r);
@@ -352,7 +376,7 @@ fn names(clock: u64, clock_given: bool) -> (String, String, Vec<u8>, Vec<u8>) {
     };
     // the host and the log count from 1 either way
     assert_eq!(m.deliver("+1", "", alloc::vec![text_part("x")]), Ok(1));
-    let n = pdu::read(&m.take_pushes(1)[0], PARTS_MAX).unwrap();
+    let n = pdu::read(&m.take_pushes(1, true)[0], PARTS_MAX).unwrap();
     let r = m.serve(&get(&n.location));
     assert_eq!(r.what, "MMS message 1");
     let c = m.serve(&post(pdu::send_req("T", &[String::from("1")], "", &[text_part("b")])));
@@ -401,7 +425,7 @@ fn a_message_waiting_in_an_earlier_snapshot_is_still_found() {
         ..Mmsc::default()
     };
     ngfxe_emu_state::load(SECTION.name, &mut t, &saved).unwrap();
-    let n = pdu::read(&t.take_pushes(1)[0], PARTS_MAX).unwrap();
+    let n = pdu::read(&t.take_pushes(1, true)[0], PARTS_MAX).unwrap();
     assert_eq!(
         (n.tid.as_str(), n.location.as_str()),
         ("mms1", "http://mms.operator/m/1")
@@ -505,11 +529,11 @@ fn a_message_the_phone_sends_is_kept_and_echoed() {
     m.serve(&post(pdu::send_req("T2", &to, "S", &parts)));
     assert_eq!((m.inbox.len(), m.pushes.len()), (1, 1));
     // its notification waits ECHO_DELAY_S, then goes
-    assert!(m.take_pushes(4).is_empty(), "the echo's notification waits");
+    assert!(m.take_pushes(4, true).is_empty(), "the echo's notification waits");
     m.clock += ECHO_DELAY_S - 1;
-    assert!(m.take_pushes(4).is_empty());
+    assert!(m.take_pushes(4, true).is_empty());
     m.clock += 1;
-    assert_eq!(m.take_pushes(4).len(), 1, "then it goes");
+    assert_eq!(m.take_pushes(4, true).len(), 1, "then it goes");
     let w = &m.inbox[0].msg;
     assert_eq!(w.from, "5550100");
     let own = |ps: &[Part]| -> Vec<(String, String, Vec<u8>)> {
@@ -522,6 +546,113 @@ fn a_message_the_phone_sends_is_kept_and_echoed() {
         own(&parts),
         "the phone's own parts, behind the SMIL made for them"
     );
+}
+
+/// The phone's message `tid` to `to`; with `asks`, its `X-Mms-Delivery-Report` (Yes 0x80, No 0x81) after `From`.
+fn sent_by_the_phone(tid: &str, to: &[&str], asks: Option<u8>) -> Req {
+    let to: Vec<String> = to.iter().map(|t| String::from(*t)).collect();
+    let mut b = pdu::send_req(tid, &to, "S", &[text_part("Hi")]);
+    if let Some(v) = asks {
+        let from = b.windows(3).position(|w| w == [0x89, 0x01, 0x81]).unwrap() + 3;
+        b.splice(from..from, [0x86, v]);
+    }
+    post(b)
+}
+
+/// The phone gets a delivery report from each recipient with a number, by the `Message-ID` its confirmation gave, once
+/// that is there; none from an e-mail address, and none where it didn't ask. A waiting one is kept with the MMSC.
+#[test]
+fn each_recipient_with_a_number_sends_the_report_the_phone_asks_for() {
+    let mut m = Mmsc {
+        clock: 1_790_000_000,
+        clock_given: true,
+        ..Mmsc::default()
+    };
+    for asks in [None, Some(0x81)] {
+        m.serve(&sent_by_the_phone("T1", &["5550100"], asks));
+        assert!(m.pushes.is_empty(), "none asked for");
+    }
+    let to = ["5550123", "someone@mail.example", "+15550124"];
+    let a = m.serve(&sent_by_the_phone("T2", &to, Some(0x80)));
+    let conf = String::from_utf8_lossy(&a.body).into_owned();
+    m.clock += REPORT_DELAY_S - 1;
+    assert!(m.take_pushes(8, true).is_empty(), "the confirmation first");
+    let saved = ngfxe_emu_state::save(SECTION.name, &mut m.clone()).unwrap();
+    let mut twin = Mmsc::default();
+    ngfxe_emu_state::load(SECTION.name, &mut twin, &saved).unwrap();
+    twin.clock = m.clock;
+    for mut m in [m, twin] {
+        m.clock += 1;
+        let reports = m.take_pushes(8, true);
+        assert_eq!(reports.len(), 2, "one from each number");
+        for (r, to) in reports.iter().zip(["5550123", "+15550124"]) {
+            let p = pdu::read(r, PARTS_MAX).unwrap();
+            assert_eq!((p.kind, p.status), (ty::DELIVERY_IND, status::RETRIEVED));
+            assert_eq!((p.to.as_slice(), p.date), (&[String::from(to)][..], 1_790_000_000));
+            // the `Message-ID` is the third field, after the type and the version
+            let id = r[5..].split(|c| *c == 0).next().unwrap();
+            let id = core::str::from_utf8(id).unwrap();
+            assert!(id.ends_with("@mms.operator") && conf.contains(id), "{id}");
+        }
+        assert!(m.pushes.is_empty() && m.inbox.is_empty(), "each once");
+    }
+}
+
+/// A phone that is off gets its notification at the service centre and its delivery report later: that waits with the
+/// MMSC, then as long as the phone may lose it, also in one loaded meanwhile.
+#[test]
+fn a_report_waits_for_a_phone_that_is_off() {
+    let mut m = Mmsc {
+        clock: 1_790_000_000,
+        ..Mmsc::default()
+    };
+    m.serve(&sent_by_the_phone("T1", &["5550123"], Some(0x80)));
+    m.deliver("5550123", "Hi", alloc::vec![text_part("Hello")]).unwrap();
+    m.clock += 3_600;
+    let off = m.take_pushes(8, false);
+    assert_eq!(
+        (off.len(), pdu::kind(&off[0])),
+        (1, Some(ty::NOTIFICATION_IND)),
+        "the notification alone"
+    );
+    m.hold_reports(60);
+    let saved = ngfxe_emu_state::save(SECTION.name, &mut m).unwrap();
+    let mut twin = Mmsc::default();
+    ngfxe_emu_state::load(SECTION.name, &mut twin, &saved).unwrap();
+    for mut x in [m.clone(), twin] {
+        x.clock = m.clock + 59;
+        assert!(x.take_pushes(8, true).is_empty());
+        x.clock += 1;
+        let on = x.take_pushes(8, true);
+        assert_eq!((on.len(), pdu::kind(&on[0])), (1, Some(ty::DELIVERY_IND)));
+        x.clock += 3_600;
+        assert!(x.take_pushes(8, true).is_empty(), "once");
+    }
+}
+
+/// Where the notification queue has no room, a report is left out and said, and the message is taken all the same.
+#[test]
+fn a_report_past_the_queue_is_said() {
+    let mut m = Mmsc::default();
+    let to: Vec<String> = (0..5).map(|i| alloc::format!("555012{i}")).collect();
+    let to: Vec<&str> = to.iter().map(String::as_str).collect();
+    m.serve(&sent_by_the_phone("T1", &to, Some(0x80)));
+    m.take_notes();
+    let a = m.serve(&sent_by_the_phone("T2", &to, Some(0x80)));
+    assert_eq!(pdu::kind(&a.body), Some(ty::SEND_CONF));
+    assert_eq!((m.sent.len(), m.pushes.len()), (2, PUSH_MAX));
+    let left_out = |l: &String| l.contains("no delivery report on message 2") && l.contains("full");
+    assert_eq!(m.take_notes().iter().filter(|l| left_out(l)).count(), 2);
+    // a message for the phone goes before a report, and is refused only where all that waits is of messages
+    for i in 0..INBOX_MAX {
+        assert!(
+            m.deliver("5550123", "Hi", alloc::vec![text_part("Hello")]).is_ok(),
+            "{i}"
+        );
+        assert_eq!(m.pushes.len(), PUSH_MAX);
+    }
+    assert!(m.pushes.iter().all(|p| pdu::kind(&p.pdu) == Some(ty::NOTIFICATION_IND)));
+    assert!(m.deliver("5550123", "Hi", alloc::vec![text_part("Hello")]).is_err());
 }
 
 /// A part's charset reads back by name: windows-1251 (MIBenum 2251) survives the send and the echo.
@@ -544,7 +675,7 @@ fn a_parts_charset_reads_back_by_its_name() {
     m.serve(&post(s));
     assert_eq!(m.take_sent()[0].parts, one, "what the host is given");
     m.clock += ECHO_DELAY_S;
-    assert_eq!(m.take_pushes(4).len(), 1);
+    assert_eq!(m.take_pushes(4, true).len(), 1);
     let id = m.inbox[0].msg.id;
     let r = pdu::read(&m.serve(&get(&location(id))).body, PARTS_MAX).unwrap();
     let echoed = r.parts.last().unwrap();
@@ -578,14 +709,14 @@ fn the_bounds_refuse_in_words() {
     assert!(m.deliver("+1", "", alloc::vec![junk]).unwrap_err().contains("junk.png"));
     for i in 0..INBOX_MAX {
         m.deliver("+1", "", alloc::vec![text_part("x")]).unwrap();
-        let _ = m.take_pushes(1);
+        let _ = m.take_pushes(1, true);
         if i == 0 {
             m.serve(&get(&location(1)));
         }
     }
     // full: the fetched message makes room once
     m.deliver("+1", "", alloc::vec![text_part("x")]).unwrap();
-    let _ = m.take_pushes(1);
+    let _ = m.take_pushes(1, true);
     assert!(
         m.deliver("+1", "", alloc::vec![text_part("x")])
             .unwrap_err()

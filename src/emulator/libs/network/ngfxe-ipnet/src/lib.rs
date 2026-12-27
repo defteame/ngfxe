@@ -597,9 +597,19 @@ impl Network {
         true
     }
 
-    /// The MMSC's notifications for the network to push, at most `room` of them, each once.
-    pub fn mms_take_pushes(&mut self, room: usize) -> Vec<Vec<u8>> {
-        self.mms.as_deref_mut().map(|m| m.take_pushes(room)).unwrap_or_default()
+    /// The MMSC's notifications and delivery reports for the network to push, at most `room` of them, each once; no
+    /// report while the phone is off (`on`).
+    pub fn mms_take_pushes(&mut self, room: usize, on: bool) -> Vec<Vec<u8>> {
+        let m = self.mms.as_deref_mut();
+        m.map(|m| m.take_pushes(room, on)).unwrap_or_default()
+    }
+
+    /// The phone may lose what comes in the next `for_s` seconds: delivery reports wait them out
+    /// ([`mms::Mmsc::hold_reports`]).
+    pub fn mms_hold_reports(&mut self, for_s: u64) {
+        if let Some(m) = self.mms.as_deref_mut() {
+            m.hold_reports(for_s);
+        }
     }
 
     /// The phone took a notification that begins with `start`, and may lose it: once more `delay` seconds from now

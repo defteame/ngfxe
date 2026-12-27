@@ -122,7 +122,7 @@ fn a_message_for_the_phone_is_fetched_through_the_proxy_and_saved_beside_the_net
             }],
         )
         .unwrap();
-    assert_eq!(n.mms_take_pushes(8).len(), 1);
+    assert_eq!(n.mms_take_pushes(8, true).len(), 1);
     // a twin loaded from the saved section answers the same
     let mut m: Mmsc = n.mms().unwrap().clone();
     let saved = ngfxe_emu_state::save(mms::SECTION.name, &mut m).unwrap();

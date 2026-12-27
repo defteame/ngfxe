@@ -91,6 +91,89 @@ fn test_mms_notification_to_ms() {
     roundtrip(&mut t);
 }
 
+/// A registered phone on the operator's network that has sent a multimedia message and asked for a delivery report.
+fn with_a_report_due() -> T {
+    let cell = VnetCell {
+        gprs: true,
+        internet: ngfxe_emu_core::net_options::Internet::Operator,
+        ..VnetCell::default()
+    };
+    let mut t = T::with(&NetConfig {
+        lines: Lines {
+            trace: false,
+            host: true,
+        },
+        ..NetConfig::new(cell, 26_000_000)
+    });
+    t.n.ota.as_deref_mut().unwrap().welcomed = true;
+    t.register_ms(false, true);
+    let mut body = pdu::send_req("T1", &[String::from("5550123")], "", &[]);
+    let from = body.windows(3).position(|w| w == [0x89, 0x01, 0x81]).unwrap() + 3;
+    body.splice(from..from, [0x86, 0x80]);
+    let post = ngfxe_ipnet::gate::Req {
+        method: String::from("POST"),
+        url: String::from(ngfxe_ipnet::mms::URL),
+        body,
+        ..ngfxe_ipnet::gate::Req::default()
+    };
+    assert_eq!(held_at(&mut t, 1), 0);
+    assert_eq!(t.n.user_plane.ip.mms_mut().unwrap().serve(&post).status, 200);
+    t
+}
+
+/// The delivery report in the short message `tpdu`: a push as a notification's, to port 2948.
+fn the_report(tpdu: &[u8]) {
+    let push = [0x06, 0x03, 0xBE, 0xAF, 0x84];
+    let at = tpdu.windows(5).position(|w| w == push).unwrap() + 5;
+    let p = pdu::read(&tpdu[at..], PARTS_MAX).expect("an m-delivery-ind");
+    assert_eq!((p.kind, p.status), (pdu::ty::DELIVERY_IND, pdu::status::RETRIEVED));
+    assert_eq!(p.to, ["5550123"]);
+}
+
+/// The phone sends a multimedia message and asks for a delivery report: the network pushes the `m-delivery-ind` as it
+/// does a notification, in one short message, and it goes once, also in the first minute after the phone registers.
+/// `net` round-trips while it is held.
+#[test]
+fn test_mms_delivery_report_to_ms() {
+    let mut t = with_a_report_due();
+    let due = 1 + ngfxe_ipnet::mms::REPORT_DELAY_S;
+    assert_eq!(held_at(&mut t, due - 1), 0, "the phone's confirmation first");
+    assert_eq!(held_at(&mut t, due), 1, "one short message");
+    roundtrip(&mut t);
+    t.lines();
+    the_report(&t.ms_take_sms(51 * 43 + 5));
+    assert!(
+        t.lines()
+            .iter()
+            .any(|l| l == "NET  MMS delivery report delivered to the phone (message 1 of 1)")
+    );
+    for s in [70, 200, 3_600] {
+        assert_eq!(held_at(&mut t, s), 0, "{s} s: once");
+    }
+    roundtrip(&mut t);
+}
+
+/// A phone switched off before its delivery report is due gets it later, once: a minute after it has registered, when
+/// it loses nothing any more.
+#[test]
+fn test_mms_delivery_report_for_a_phone_switched_off_waits() {
+    let mut t = with_a_report_due();
+    t.n.sub.registered = false;
+    for s in [20, 150, 300] {
+        assert_eq!((held_at(&mut t, s), t.n.page_left), (0, 0), "{s} s: off");
+    }
+    t.location_update(90);
+    for s in [301, 359] {
+        assert_eq!(held_at(&mut t, s), 0, "{s} s: it may lose it");
+    }
+    roundtrip(&mut t);
+    assert_eq!(held_at(&mut t, 360), 1);
+    the_report(&t.ms_take_sms(51 * 143 + 5));
+    for s in [370, 440, 3_600] {
+        assert_eq!(held_at(&mut t, s), 0, "{s} s: once");
+    }
+}
+
 /// A registered phone on the operator's network, without its welcome settings, and a multimedia message for it.
 fn with_a_message() -> T {
     let mut t = T::fresh(Some(&VnetCell {

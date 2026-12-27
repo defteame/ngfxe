@@ -6,6 +6,7 @@
 //! | The phone | The MMSC |
 //! |---|---|
 //! | POSTs `m-send-req` (MMS 1.0) | keeps it for the host ([`Mmsc::take_sent`]), answers `m-send-conf`; echoes it back with [`Mmsc::echo`] |
+//! | asks for a delivery report in an `m-send-req` | the network pushes it an `m-delivery-ind` from each recipient with a number, [`REPORT_DELAY_S`] later |
 //! | — | keeps a message from the host ([`Mmsc::deliver`]); the network pushes its `m-notification-ind` by SMS (WAP Push, MMS user agent application id 4) |
 //! | loses the notification while it starts | sends it once more ([`Mmsc::again`]) |
 //! | GETs `X-Mms-Content-Location` | answers `m-retrieve-conf` |
@@ -14,6 +15,13 @@
 //! A message for the phone without SMIL, an echo included, gets a SMIL part (a slide for each picture or video, its
 //! text below it, its sound with it) and goes as `multipart.related`, which the 6220, 3220 and 5140 send and every
 //! measured phone takes.
+//!
+//! **Delivery reports.** A message from the phone has reached its recipients once the MMSC has it, as a text has: the
+//! host shows it, and nobody there can refuse it. So each report says Retrieved, with the time the message was taken. A
+//! recipient with an e-mail address sends none: mail has no such answer, and the 7610's and 6600's user guides say so
+//! too. A report has no answer from the phone (WAP-209 §6.5) and goes once: one for a phone that is off waits until its
+//! first minute on the network is over ([`Mmsc::hold_reports`]). The phone's own word on a message it got
+//! (`X-Mms-Report-Allowed`, *Deny report sending*) changes nothing here, as no sender asks for one.
 //!
 //! **A message's number** ([`Message::id`]) names it to the phone, in its transaction, its address and its `Message-ID`.
 //! It is never given twice, not after another start of the phone either: a phone keeps the names of what it had, and
@@ -72,6 +80,9 @@ pub const ECHO_FROM: &str = "+15550100";
 /// open the 6220 defers the fetch (04.08: about six minutes) or refuses it (06.34); at the idle screen every measured
 /// phone fetches at once \[C:run\].
 pub const ECHO_DELAY_S: u64 = 60;
+/// Seconds from a send to its delivery reports \[S\]: the phone knows a report by the `Message-ID` its `m-send-conf`
+/// gives, so that has to be there first.
+pub const REPORT_DELAY_S: u64 = 10;
 /// How the MMSC adapts a picture from the host \[S\]: GIF, JPEG, PNG or WBMP passes when it fits, else it is brought
 /// within 160 × 120 and 30,000 octets, which every measured phone draws (6610i: 37.6 KB message taken, 63.5 KB
 /// refused; 6220: 63.5 KB taken \[C:run\]).
@@ -135,13 +146,13 @@ pub struct Refused {
     pub unknown: bool,
 }
 
-/// A notification waiting for the network.
+/// A notification or a delivery report waiting for the network.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Push {
-    /// Due time by the network's clock; [`ECHO_DELAY_S`] after the send for an echo, later for one that goes again
-    /// ([`Mmsc::again`]).
+    /// Due time by the network's clock; [`ECHO_DELAY_S`] after the send for an echo, [`REPORT_DELAY_S`] for a delivery
+    /// report, later for one that goes again ([`Mmsc::again`]) or waits ([`Mmsc::hold_reports`]).
     pub due: u64,
-    /// The `m-notification-ind`.
+    /// The `m-notification-ind`, or the `m-delivery-ind`.
     pub pdu: Vec<u8>,
 }
 
@@ -156,7 +167,7 @@ pub struct Mmsc {
     pub inbox: Vec<Waiting>,
     /// Messages the phone sent, oldest first, until the host takes them.
     pub sent: Vec<Message>,
-    /// Notifications for the network to push, oldest first.
+    /// Notifications and delivery reports for the network to push, oldest first.
     pub pushes: Vec<Push>,
     /// Messages taken for the phone.
     pub n_in: u32,
@@ -370,6 +381,11 @@ fn tid_of(id: u32) -> String {
     alloc::format!("mms{id}")
 }
 
+/// Message `id`'s `Message-ID`, by which the phone knows a delivery report on it.
+fn message_id(id: u32) -> String {
+    alloc::format!("{id}@{HOST}")
+}
+
 /// Message `id`'s address at the MMSC (its notification's `X-Mms-Content-Location`).
 #[must_use]
 pub fn location(id: u32) -> String {
@@ -377,6 +393,11 @@ pub fn location(id: u32) -> String {
 }
 
 impl Push {
+    /// Whether it is a delivery report.
+    fn reports(&self) -> bool {
+        pdu::kind(&self.pdu) == Some(pdu::ty::DELIVERY_IND)
+    }
+
     /// Whether it is of message `id`.
     fn names(&self, id: u32) -> bool {
         pdu::read(&self.pdu, PARTS_MAX).is_some_and(|n| n.tid == tid_of(id))
@@ -467,7 +488,7 @@ impl Mmsc {
                 None => return Err(alloc::format!("the MMSC holds {INBOX_MAX} messages for the phone")),
             }
         }
-        if self.pushes.len() >= PUSH_MAX {
+        if !self.room_for_a_notification() {
             return Err(String::from("the MMSC's notification queue is full"));
         }
         // an echo's pictures came from the phone and fit it
@@ -512,12 +533,13 @@ impl Mmsc {
         Ok(nth)
     }
 
-    /// Takes up to `room` notifications that are due, oldest first.
-    pub fn take_pushes(&mut self, room: usize) -> Vec<Vec<u8>> {
+    /// Takes up to `room` notifications and delivery reports that are due, oldest first; no report while the phone is
+    /// off (`on`), so that one waits here ([`Mmsc::hold_reports`]).
+    pub fn take_pushes(&mut self, room: usize, on: bool) -> Vec<Vec<u8>> {
         let mut out = Vec::new();
         let mut i = 0;
         while i < self.pushes.len() && out.len() < room {
-            if self.pushes[i].due <= self.clock {
+            if self.pushes[i].due <= self.clock && (on || !self.pushes[i].reports()) {
                 out.push(self.pushes.remove(i).pdu);
             } else {
                 i += 1;
@@ -534,15 +556,65 @@ impl Mmsc {
         let Some(pdu) = self.inbox.iter().filter_map(of).find(|n| n.starts_with(start)) else {
             return;
         };
-        if self.pushes.len() < PUSH_MAX && self.pushes.iter().all(|p| p.pdu != pdu) {
+        if self.pushes.iter().all(|p| p.pdu != pdu) && self.room_for_a_notification() {
             let due = self.clock.saturating_add(delay);
             self.pushes.push(Push { due, pdu });
+        }
+    }
+
+    /// Whether the queue takes a notification. One goes before a delivery report: where the queue is full, the newest
+    /// report makes room.
+    fn room_for_a_notification(&mut self) -> bool {
+        if self.pushes.len() < PUSH_MAX {
+            return true;
+        }
+        let Some(i) = self.pushes.iter().rposition(Push::reports) else {
+            return false;
+        };
+        self.pushes.remove(i);
+        self.note(format_args!(
+            "the MMSC: a delivery report dropped to make room for a notification"
+        ));
+        true
+    }
+
+    /// The phone may lose what comes in the next `for_s` seconds, and says nothing on a delivery report it took: those
+    /// waiting go after them, once.
+    pub fn hold_reports(&mut self, for_s: u64) {
+        let until = self.clock.saturating_add(for_s);
+        for p in self.pushes.iter_mut().filter(|p| p.reports()) {
+            p.due = p.due.max(until);
         }
     }
 
     /// The phone answered message `id`'s notification: it goes no more.
     fn answered(&mut self, id: u32) {
         self.pushes.retain(|p| !p.names(id));
+    }
+
+    /// Queues the delivery reports on message `id` to `to`, which the phone asked for: each recipient with a number has
+    /// taken it now.
+    fn report(&mut self, id: u32, to: &[String]) {
+        let nth = self.order(id);
+        for to in to {
+            if to.contains('@') {
+                self.note(format_args!(
+                    "the MMSC: no delivery report on message {nth} from {to}: an e-mail address sends none"
+                ));
+            } else if self.pushes.len() >= PUSH_MAX {
+                self.note(format_args!(
+                    "the MMSC: no delivery report on message {nth} from {to}: the notification queue is full"
+                ));
+            } else {
+                self.pushes.push(Push {
+                    due: self.clock.saturating_add(REPORT_DELAY_S),
+                    pdu: pdu::delivery(&message_id(id), to, self.clock, pdu::status::RETRIEVED),
+                });
+                self.note(format_args!(
+                    "the MMSC: message {nth} has reached {to}; its delivery report queued for SMS in {REPORT_DELAY_S} s"
+                ));
+            }
+        }
     }
 
     /// The messages the phone sent since the last call, oldest first, each numbered as the log has it.
@@ -568,11 +640,10 @@ impl Mmsc {
 
     /// Message `m`'s `m-retrieve-conf`.
     fn retrieve_conf(&self, m: &Message) -> Vec<u8> {
-        let mid = alloc::format!("{}@{HOST}", m.id);
         pdu::retrieve_conf(
             &pdu::Envelope {
                 tid: &tid_of(m.id),
-                message_id: &mid,
+                message_id: &message_id(m.id),
                 date: m.date,
                 from: &m.from,
                 to: &m.to,
@@ -663,11 +734,11 @@ impl Mmsc {
                 let echo = self
                     .echo
                     .then(|| (msg.to.first().cloned(), msg.subject.clone(), msg.parts.clone()));
+                if p.report {
+                    self.report(id, &msg.to);
+                }
                 self.sent.push(msg);
-                a = gate::Resp::ok(
-                    pdu::MEDIA,
-                    pdu::send_conf(&p.tid, pdu::RESPONSE_OK, &alloc::format!("{id}@{HOST}")),
-                );
+                a = gate::Resp::ok(pdu::MEDIA, pdu::send_conf(&p.tid, pdu::RESPONSE_OK, &message_id(id)));
                 a.what = alloc::format!("MMS message {nth} sent");
                 if let Some((from, subject, parts)) = echo {
                     let from = from.unwrap_or_else(|| String::from(ECHO_FROM));

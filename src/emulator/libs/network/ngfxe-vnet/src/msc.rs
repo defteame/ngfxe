@@ -100,7 +100,7 @@ impl Vnet {
         self.send0(di, &m);
         let from_off = !core::mem::replace(&mut self.sub.registered, true);
         if from_off {
-            self.registered_at = Some(self.now);
+            self.mms_registered();
         }
         if self.ded[di].has_imsi {
             self.sub.imsi = self.ded[di].imsi;

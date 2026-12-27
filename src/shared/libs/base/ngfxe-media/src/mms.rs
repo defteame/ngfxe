@@ -62,6 +62,8 @@ pub mod field {
     pub const CONTENT_TYPE: u8 = 0x04;
     /// `Date`.
     pub const DATE: u8 = 0x05;
+    /// `X-Mms-Delivery-Report`.
+    pub const DELIVERY_REPORT: u8 = 0x06;
     /// `X-Mms-Expiry`.
     pub const EXPIRY: u8 = 0x08;
     /// `From`.
@@ -119,6 +121,8 @@ pub mod status {
 pub const VERSION_1_0: u8 = 0x90;
 /// `X-Mms-Response-Status` Ok (ENC §7.2.27).
 pub const RESPONSE_OK: u8 = 0x80;
+/// Yes in a field that says yes or no, `X-Mms-Delivery-Report` among them (WAP-209 §7.2.6).
+const YES: u8 = 0x80;
 /// `X-Mms-Message-Class` Personal (ENC §7.2.18).
 pub const CLASS_PERSONAL: u8 = 0x80;
 /// A PDU's content type (well-known WSP type [`wsp::MMS_MESSAGE`]).
@@ -294,6 +298,8 @@ pub struct Pdu {
     pub location: String,
     /// `X-Mms-Message-Size` (0: none).
     pub size: u32,
+    /// `X-Mms-Delivery-Report` Yes: the sender wants a delivery report from each recipient.
+    pub report: bool,
     /// The body's media type; empty when there is no body.
     pub content_type: String,
     /// The body's parts.
@@ -558,6 +564,10 @@ pub fn read(b: &[u8], most: usize) -> Option<Pdu> {
             field::STATUS => p.status = octet(b, &mut k)?,
             field::CONTENT_LOCATION => p.location = text(b, &mut k)?,
             field::MESSAGE_SIZE => p.size = integer(b, &mut k)?,
+            field::DELIVERY_REPORT => {
+                p.report = b.get(k) == Some(&YES);
+                skip_value(b, &mut k)?;
+            }
             field::CONTENT_TYPE => {
                 let ct = content_type(b, &mut k)?;
                 let body = b.get(k..)?;
@@ -579,6 +589,15 @@ pub fn read(b: &[u8], most: usize) -> Option<Pdu> {
         }
     }
     Some(p)
+}
+
+/// The message type of the PDU `b`, without reading the rest of it.
+#[must_use]
+pub fn kind(b: &[u8]) -> Option<u8> {
+    match b {
+        [name, kind, ..] if *name == 0x80 | field::MESSAGE_TYPE => Some(*kind),
+        _ => None,
+    }
 }
 
 /// How deep a part that is itself a multipart is taken apart.
@@ -685,6 +704,21 @@ pub fn notification(tid: &str, from: &str, subject: &str, size: u32, expiry_s: u
     o.extend(e);
     o.push(0x80 | field::CONTENT_LOCATION);
     put_text(&mut o, location);
+    o
+}
+
+/// `m-delivery-ind` (WAP-209 §6.5, table 7): what became of the sent message `message_id` at its recipient `to`, by
+/// `date` (seconds since 1970-01-01) and `status` ([`status`]). Each recipient has a report of its own.
+#[must_use]
+pub fn delivery(message_id: &str, to: &str, date: u64, status: u8) -> Vec<u8> {
+    let mut o = head(ty::DELIVERY_IND, "");
+    o.push(0x80 | field::MESSAGE_ID);
+    put_text(&mut o, message_id);
+    o.push(0x80 | field::TO);
+    put_address(&mut o, to);
+    o.push(0x80 | field::DATE);
+    put_long(&mut o, date);
+    o.extend_from_slice(&[0x80 | field::STATUS, status]);
     o
 }
 
