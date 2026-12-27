@@ -38,6 +38,8 @@ pub mod op {
     pub const USSD_REQUEST: u8 = 60;
     /// UnstructuredSS-Notify (network to MS): a text.
     pub const USSD_NOTIFY: u8 = 61;
+    /// *Location notification*, network to phone (24.080 s4.2.2.24): who asks where it is.
+    pub const LOCATION_NOTIFICATION: u8 = 116;
     /// ForwardCUG-Info: the closed user group a call is for (24.085), in its SETUP.
     pub const FORWARD_CUG_INFO: u8 = 120;
     /// SplitMPTY.
@@ -475,10 +477,17 @@ impl UssdData {
                 octets,
             };
         }
+        UssdData::gsm7(text, USSD_SEPTETS)
+    }
+
+    /// `text` in the default alphabet, a character it lacks as `?`, cut at the last one that fits in `most` septets.
+    #[must_use]
+    pub fn gsm7(text: &str, most: usize) -> UssdData {
+        let mut octets = [0u8; USSD_MAX];
         let mut n = 0usize;
         for c in text.chars() {
             let (escape, septet) = septets(sent(c)).unwrap_or((None, b'?'));
-            if n + 1 + usize::from(escape.is_some()) > USSD_SEPTETS {
+            if n + 1 + usize::from(escape.is_some()) > most.min(USSD_SEPTETS) {
                 break;
             }
             for s in escape.into_iter().chain([septet]) {
@@ -540,13 +549,19 @@ pub fn ussd_text(arg: &[u8], out: &mut [u8; USSD_UTF8]) -> Option<u32> {
             char::decode_utf16(units).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)),
         ));
     }
+    Some(packed_text(s, skip, out))
+}
+
+/// The text packed in the octets `s` (23.038 s6.1.2.3) after its first `skip` characters, into `out`, NUL-terminated;
+/// returns its octets.
+pub fn packed_text(s: &[u8], skip: usize, out: &mut [u8; USSD_UTF8]) -> u32 {
     let mut n = s.len() * 8 / 7;
     // the carriage return that fills the last octet
     if n.is_multiple_of(8) && n != 0 && s[s.len() - 1] >> 1 == b'\r' {
         n -= 1;
     }
     let skip = skip.min(n);
-    Some(gsm7_unpack(s, skip as u32, (n - skip) as u32, out))
+    gsm7_unpack(s, skip as u32, (n - skip) as u32, out)
 }
 
 /// The basic service a request is about (29.002 BasicServiceCode).

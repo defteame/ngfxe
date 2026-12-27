@@ -12,7 +12,7 @@ const CSR: [u8; 16] = [
     0x05, 0x24, 0x78, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
 ];
 /// PAGING RESPONSE.
-const PR: [u8; 16] = [
+pub(crate) const PR: [u8; 16] = [
     0x06, 0x27, 0x07, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
 ];
 /// +15551234 as an AddressString.
@@ -44,7 +44,7 @@ pub(crate) struct Phone {
     pub(crate) rach: u32,
     pub(crate) fn_: u32,
     /// The phone's flag on the transaction last asked on: 8 on one the network began (24.007 s11.2.3.1.3).
-    flag: u8,
+    pub(crate) flag: u8,
 }
 
 impl Phone {
@@ -84,7 +84,7 @@ impl Phone {
     }
 
     /// The CHANNEL RELEASE and the phone's DISC; the channel is free.
-    fn released(&mut self) {
+    pub(crate) fn released(&mut self) {
         assert_eq!(self.hear(), [0x06, 0x0D, 0x00], "CHANNEL RELEASE");
         self.t.ms_send(0, 0x53, &[], self.fn_ + 15);
         let mut b = [0u8; 23];
@@ -104,7 +104,7 @@ impl Phone {
     }
 
     /// The result of invoke `id` with `arg`, in FACILITY.
-    fn reply(&mut self, id: u8, what: u8, arg: &[u8]) {
+    pub(crate) fn reply(&mut self, id: u8, what: u8, arg: &[u8]) {
         let mut b = Ber::default();
         b.raw(arg);
         let b = b.result(id, what);
@@ -143,7 +143,7 @@ impl Phone {
     }
 
     /// The network's own request in the message it sends next: its message type, number, operation and parameter.
-    fn asked(&mut self) -> (u8, u8, u8, Vec<u8>) {
+    pub(crate) fn asked(&mut self) -> (u8, u8, u8, Vec<u8>) {
         let l3 = self.hear();
         assert_eq!(l3[0] & 0x0F, 0x0B, "{l3:02X?}");
         self.flag = (l3[0] >> 4) ^ 8;

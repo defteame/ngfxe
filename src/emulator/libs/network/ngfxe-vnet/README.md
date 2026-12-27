@@ -14,7 +14,7 @@ two modes.
 - `Vnet`: the network, behind `ngfxe_um::AirL2` (`--net` sets the cell's fields; `--net off` takes it off the air).
   Its clock advances only through `AirL2::clock`, and the session's network pump (`Vnet::pump`) fires the host
   script's events (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`,
-  `--broadcast-in`, `--port-in`, `--smart-in`, `--flash-in`).
+  `--broadcast-in`, `--port-in`, `--smart-in`, `--flash-in`, `--position-in`).
 - `msc`: after each registration, MM INFORMATION with the network's names and, unless `time=off`, its time: the local
   time zone, the universal time with it and the daylight saving (24.008 10.5.3.8, 10.5.3.9, 10.5.3.12). The network's
   clock is a start (`clock=`; 2026-01-01 00:00 UTC by default, the computer's clock in the apps) plus the machine's
@@ -43,6 +43,9 @@ two modes.
   `*100#`, and texts and questions of the network's own.
 - `second`: with `services=on`, a second call beside the first (waiting, on hold, exchanged, joined, connected without
   the phone) and what diverts and barring make of a call.
+- `position`: with `services=on`, somebody's request for the phone's position (`--position-in`, 24.030 s4.1): the phone
+  tells its user or asks, and the network hears the answer; no place is measured. The network asks no phone whose
+  classmark says that its software takes no request.
 - `broadcast`: with `broadcast=on`, cell broadcast (23.041): texts on topics that every phone in the cell receives on
   the CBCH, one page every 1.88 s, over and over. Topic 050 carries the area's name, "Area 1" [S].
 - `farend`: what a call's far end plays by its number (the echo test, music on hold), from the built-in sounds.
@@ -50,7 +53,7 @@ two modes.
   patterns from the built-in sounds, in the AMR mode the PDCH's coding scheme carries in real time.
 - `operator`, `sections`, `handset`: the operator's services as the host reaches them; the network's sections (`net`
   and, with their options, `net.ota`, `net.ip`, `net.inet`, `net.poc`, `net.mms`, `net.relay`, `net.stream`,
-  `net.services`, `net.broadcast`, `net.mail` and `net.sync`); the port the node holds.
+  `net.services`, `net.broadcast`, `net.mail`, `net.sync` and `net.position`); the port the node holds.
 
 A change to the `net` section's layout takes a new version and moves the schema goldens (`tests/golden/schema/`). The
 cell has no handover, frequency hopping or ciphering.

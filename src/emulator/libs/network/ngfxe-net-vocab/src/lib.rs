@@ -27,6 +27,7 @@ pub mod gateway;
 pub mod internet;
 pub mod net_options;
 pub mod poc;
+pub mod position;
 pub mod push;
 pub mod relay;
 pub mod smart;

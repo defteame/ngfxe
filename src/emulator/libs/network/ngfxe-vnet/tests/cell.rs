@@ -16,6 +16,8 @@ mod mail;
 mod messages;
 #[path = "cell/mms.rs"]
 mod mms;
+#[path = "cell/position.rs"]
+mod position;
 #[path = "cell/registration.rs"]
 mod registration;
 #[path = "cell/second.rs"]

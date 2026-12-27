@@ -60,6 +60,8 @@ pub use ngfxe_net_vocab::gateway;
 pub use ngfxe_net_vocab::internet;
 /// The push-to-talk link's wire facts, from `ngfxe-net-vocab`.
 pub use ngfxe_net_vocab::poc;
+/// A position request's notice, from `ngfxe-net-vocab`.
+pub use ngfxe_net_vocab::position;
 /// What a service message holds, from `ngfxe-net-vocab`.
 pub use ngfxe_net_vocab::push;
 /// What a special text holds, from `ngfxe-net-vocab`.

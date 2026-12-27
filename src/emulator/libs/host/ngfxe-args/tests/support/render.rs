@@ -104,6 +104,11 @@ pub fn to_run_args(o: &SessionOptions) -> Result<Vec<String>, Inexpressible> {
             NetHost::Call { from } => ("--call-in", HostKind::Call, format!("{}:{from}", e.at)),
             NetHost::Hangup => ("--hangup", HostKind::Hangup, format!("{}", e.at)),
             NetHost::HangupOf { peer } => ("--hangup", HostKind::Hangup, format!("{}:{peer}", e.at)),
+            NetHost::Position { notice, from } => (
+                "--position-in",
+                HostKind::Position,
+                format!("{}:{}:{from}", e.at, notice.name()),
+            ),
             NetHost::Settings { format } => (
                 "--settings-in",
                 HostKind::Settings,

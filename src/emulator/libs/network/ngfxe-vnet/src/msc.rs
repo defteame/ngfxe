@@ -310,6 +310,9 @@ impl Vnet {
         if mi + 1 + usize::from(m[mi]) > len {
             return false;
         }
+        if let Some(s) = self.services.as_deref_mut() {
+            s.positions.heard(&m[cm + 1..mi]);
+        }
         let mut tmsi = 0u32;
         let v = &m[mi + 1..mi + 1 + usize::from(m[mi])];
         self.ded[di].has_imsi = ie::mi_decode(v, Some(&mut self.ded[di].imsi), Some(&mut tmsi)) == 1;

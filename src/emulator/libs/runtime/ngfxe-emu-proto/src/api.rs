@@ -31,6 +31,7 @@ use crate::payload::{
     NetRequest, OsmoLine, OtaAnswer, PowerEvent, RelayAnswer, RelayAsk, ReportSection, RewindFailure, ScenarioEvent,
     ShadowEvent, Shot, SnapshotTaken, SoundAnswer, SyncEntry, SyncReport,
 };
+use crate::position::Notice;
 
 /// A command from the frontend to the session. Commands are applied in the order given, each in its slot.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -312,6 +313,14 @@ pub enum Command {
         from: String,
         /// The text.
         text: String,
+    },
+    /// Somebody asks where the phone is. Slot: item 17g, as `--position-in`. A network without the subscriber's
+    /// services (`--net services=on`) drops it with a line.
+    PositionIn {
+        /// What the phone does with its user.
+        notice: Notice,
+        /// Who asks: a number or a name, as a text's sender ([`crate::sms::sender`]).
+        from: String,
     },
 }
 

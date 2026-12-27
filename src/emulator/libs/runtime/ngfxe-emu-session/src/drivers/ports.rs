@@ -102,6 +102,7 @@ pub(crate) fn with_host<R>(e: &NetHostEvent, f: impl FnOnce(&HostEvent<'_>) -> R
         NetHost::Port { from, port, text } => (HostKind::Port { port: *port }, from.as_str(), text.as_str()),
         NetHost::Smart { from, kind, content } => (HostKind::Smart(*kind), from.as_str(), content.as_str()),
         NetHost::Flash { from, text } => (HostKind::Flash, from.as_str(), text.as_str()),
+        NetHost::Position { notice, from } => (HostKind::Position { notice: *notice }, from.as_str(), ""),
     };
     f(&HostEvent {
         at: e.at,

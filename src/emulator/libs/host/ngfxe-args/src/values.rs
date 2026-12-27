@@ -10,6 +10,7 @@ use ngfxe_emu_proto::options::{
     MMIO_WINDOWS_MAX, MmioWindow, NetHost, NetHostEvent, NetTime, PdchCoding, PdchSlots, REWIND_SLOTS_MAX, Rewind,
     SNAPSHOT_AT_MAX, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, WATCH_MAX,
 };
+use ngfxe_emu_proto::position::Notice;
 use ngfxe_emu_proto::sms::{PARTS_MAX, Sender, parts, port_parts, sender};
 use ngfxe_emu_proto::{broadcast, push, smart};
 use ngfxe_emu_spec::cnum;
@@ -456,7 +457,7 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
 }
 
 /// What a host event is (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`,
-/// `--broadcast-in`, `--port-in`, `--smart-in`, `--flash-in`).
+/// `--broadcast-in`, `--port-in`, `--smart-in`, `--flash-in`, `--position-in`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum HostKind {
     /// `--sms-in STEP:FROM:TEXT`.
@@ -477,6 +478,8 @@ pub enum HostKind {
     Smart,
     /// `--flash-in STEP:FROM:TEXT` (not a classic flag).
     Flash,
+    /// `--position-in STEP:NOTICE:FROM` (not a classic flag).
+    Position,
 }
 
 impl HostKind {
@@ -502,6 +505,7 @@ impl HostKind {
                 "STEP:FROM:KIND:CONTENT, KIND card (a vCard), entry (a vCalendar), tone (RTTTL, at most 120 notes), logo \
                  or group-logo (252 hexadecimal digits), picture (504 of them[ TEXT]) or bookmark (URL NAME)"
             }
+            HostKind::Position => "STEP:NOTICE:FROM, NOTICE ask, ask-else-yes or tell",
         }
     }
 }
@@ -684,6 +688,18 @@ pub fn net_host(kind: HostKind, spec: &str) -> Option<NetHostEvent> {
                     from: String::from(from),
                     kind,
                     content: String::from(content),
+                },
+            })
+        }
+        HostKind::Position => {
+            let (c1, c2) = (c1?, c2?);
+            let from = &spec[c2 + 1..];
+            sender(from)?;
+            Some(NetHostEvent {
+                at: net_steps(&b[..c1])?,
+                what: NetHost::Position {
+                    notice: Notice::from_name(&spec[c1 + 1..c2])?,
+                    from: String::from(from),
                 },
             })
         }
@@ -1319,6 +1335,25 @@ mod tests {
         assert!(net_host(HostKind::Hangup, "0").is_some());
         assert!(net_host(HostKind::Hangup, "5:").is_none());
         assert!(net_host(HostKind::Hangup, "5:MyBank").is_none());
+        for (spec, notice, from) in [
+            ("5:ask:Taxi", Notice::AskElseNo, "Taxi"),
+            ("5:ask-else-yes:+15551234", Notice::AskElseYes, "+15551234"),
+            ("5:tell:Mum", Notice::Tell, "Mum"),
+        ] {
+            let from = String::from(from);
+            let e = net_host(HostKind::Position, spec).unwrap();
+            assert_eq!((e.at, e.what), (5, NetHost::Position { notice, from }));
+        }
+        for bad in [
+            "5",
+            "5:ask",
+            "5:ask:",
+            "5:yes:Taxi",
+            "x:ask:Taxi",
+            "5:ask:More than eleven",
+        ] {
+            assert!(net_host(HostKind::Position, bad).is_none(), "{bad}");
+        }
         let of = net_host(HostKind::Hangup, "5:+15551234").unwrap();
         assert_eq!(
             (of.at, of.what),

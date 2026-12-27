@@ -39,11 +39,13 @@ pub enum NetSection {
     Mail,
     /// `net.sync`: the operator's Sync service, with its internet and `sync=on`.
     Sync,
+    /// `net.position`: whether the phone takes position requests, and the last one, with `services=on`.
+    Position,
 }
 
 impl NetSection {
     /// Every section, in the order the node registers them.
-    pub const ALL: [NetSection; 12] = [
+    pub const ALL: [NetSection; 13] = [
         NetSection::Net,
         NetSection::Ota,
         NetSection::Ip,
@@ -56,6 +58,7 @@ impl NetSection {
         NetSection::Broadcast,
         NetSection::Mail,
         NetSection::Sync,
+        NetSection::Position,
     ];
 
     /// Its key as the node registers it (`ngfxe_bts::Network::sections`): its place in [`NetSection::ALL`].
@@ -86,6 +89,7 @@ impl NetSection {
             NetSection::Broadcast => crate::broadcast::SECTION,
             NetSection::Mail => ngfxe_ipnet::mail::SECTION,
             NetSection::Sync => ngfxe_ipnet::sync::SECTION,
+            NetSection::Position => crate::position::SECTION,
         }
     }
 }
@@ -109,6 +113,7 @@ impl Vnet {
             (NetSection::Broadcast, self.broadcast.is_some()),
             (NetSection::Mail, gprs && ip.mail),
             (NetSection::Sync, gprs && ip.sync),
+            (NetSection::Position, self.services.is_some()),
         ]
         .into_iter()
         .filter_map(|(s, on)| on.then_some(s))
@@ -163,6 +168,11 @@ impl Vnet {
             NetSection::Sync => {
                 if let Some(s) = self.user_plane.ip.sync_mut() {
                     s.visit(v);
+                }
+            }
+            NetSection::Position => {
+                if let Some(s) = self.services.as_deref_mut() {
+                    s.positions.visit(v);
                 }
             }
         }
@@ -233,6 +243,9 @@ mod tests {
                     if gprs && sync && on {
                         want.push("net.sync");
                     }
+                    if services {
+                        want.push("net.position");
+                    }
                     let got: Vec<_> = n.sections().map(|s| s.leaf().name).collect();
                     assert_eq!(got, want, "{cell:?}");
                 }
@@ -264,6 +277,7 @@ mod tests {
             NetSection::Broadcast,
             NetSection::Mail,
             NetSection::Sync,
+            NetSection::Position,
         ] {
             let mut w = ngfxe_emu_state::Saver::new(s.leaf().name);
             n.visit_section(s, &mut w);

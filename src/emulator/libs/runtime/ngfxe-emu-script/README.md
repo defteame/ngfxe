@@ -10,7 +10,7 @@ through a port the session implements, so the crate knows no node and no model
 - `keys`: key edges and plugs (`--keys`, a session's, a scenario's) and their lines.
 - `scenario`: `--scenario`'s `.scn` language and engine, the screen hash, `expect=`.
 - `fbus`: the scripted PC on the FBUS cable (`--fbus-send` and its companions), framed with `ngfxe-phonet`.
-- `net`: the network's host script (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, a session's).
+- `net`: the network's host script (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--position-in`, a session's).
 - `uart`: `HostUart`, a phone's serial port seen from outside.
 
 Design: [the step](../../../../../docs/architecture/machine.md#the-step).

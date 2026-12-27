@@ -478,6 +478,11 @@ pub struct NetStatus<'a> {
     /// Calls for the phone given up since the network began, their page unanswered; one that goes on to a divert's
     /// number is none.
     pub calls_lost: u32,
+    /// Whether the phone takes a position request ([`Vnet::position_to_ms`]), as its classmark says; `None` until it
+    /// gave one, false without the subscriber's services.
+    pub takes_positions: Option<bool>,
+    /// What became of the last one.
+    pub position: crate::position::Fate,
 }
 
 /// The other of two calls, in [`NetStatus`].
@@ -722,6 +727,11 @@ impl Vnet {
             held: self.call_held(),
             other: self.other_status(),
             calls_lost: self.calls_lost,
+            takes_positions: self.takes_positions(),
+            position: self
+                .services
+                .as_deref()
+                .map_or_else(Default::default, |s| s.positions.fate),
         }
     }
 

@@ -565,6 +565,7 @@ mod tests {
                     .find(|d| d.parts.leaf == leaf)
                     .map(|d| d.optional)
             };
+            assert_eq!(lacks("net.position"), Some(true), "board {}", b.id);
             assert_eq!(
                 (lacks("net.services"), lacks("net.broadcast"), lacks("net")),
                 (Some(true), Some(true), Some(false)),

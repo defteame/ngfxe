@@ -269,6 +269,8 @@ mod tests {
             peer: String::from("+15551234"),
             other: Call::Held,
             other_peer: String::from("+15559999"),
+            takes_positions: Some(true),
+            position: ngfxe_emu_session::surface::PositionRequest::Waits,
             calls_lost: 0,
         }
     }

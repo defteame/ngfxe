@@ -19,6 +19,7 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 use crate::common::HostPath;
+use crate::position::Notice;
 use crate::saved::CellWire8;
 
 /// Everything a session is opened with, one group per concern.
@@ -559,6 +560,13 @@ pub enum NetHost {
         from: String,
         /// The text, of at most [`crate::sms::PARTS_MAX`] messages ([`crate::sms::parts`]).
         text: String,
+    },
+    /// `--position-in STEP:NOTICE:FROM`: somebody asks where the phone is (the network needs `services=on`).
+    Position {
+        /// What the phone does with its user.
+        notice: Notice,
+        /// Who asks: a number or a name, as a text's sender ([`crate::sms::sender`]).
+        from: String,
     },
 }
 

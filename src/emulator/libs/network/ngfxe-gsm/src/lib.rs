@@ -27,6 +27,7 @@ pub mod csn1;
 pub mod ie;
 pub mod l3;
 pub mod lapdm;
+pub mod lcs;
 pub mod llc;
 pub mod rlcmac;
 pub mod sm;

@@ -346,8 +346,8 @@ fn gprs_state(g: &mut Gprs, v: &mut dyn Visitor) {
 /// The `net` section (version [`STATE_VERSION`]).
 impl Visit for Vnet {
     fn visit(&mut self, v: &mut dyn Visitor) {
-        // a snapshot may lack the sections of the services and of the broadcast texts (`Network::may_lack`), which follow
-        // this one: a new network's then
+        // a snapshot may lack the sections of the services, of the broadcast texts and of the position requests
+        // (`Network::may_lack`), which follow this one: a new network's then
         if v.loading() {
             if let Some(s) = self.services.as_deref_mut() {
                 *s = crate::services::Services::default();

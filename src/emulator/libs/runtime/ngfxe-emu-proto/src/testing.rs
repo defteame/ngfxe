@@ -31,6 +31,7 @@ use crate::payload::{
     ScenarioKind, Scene, ShadowEvent, ShadowKind, Shot, ShotCause, SnapshotCause, SnapshotTaken, SoundAnswer,
     SoundData, SyncCounts, SyncEntry, SyncReport, SyncStage, SyncStore,
 };
+use crate::position::Notice;
 
 /// The seeded source of every value: `ngfxe-digest`'s SplitMix64.
 #[derive(Clone, Debug)]
@@ -189,7 +190,7 @@ pub fn options(g: &mut G) -> SessionOptions {
     o.net.cell.mailbox = g.b();
     o.net.host = g.vec(16, |g| NetHostEvent {
         at: g.u(),
-        what: match g.n(10) {
+        what: match g.n(11) {
             0 => NetHost::Sms {
                 from: g.s(),
                 text: g.s(),
@@ -222,6 +223,10 @@ pub fn options(g: &mut G) -> SessionOptions {
             8 => NetHost::Flash {
                 from: g.s(),
                 text: g.s(),
+            },
+            9 => NetHost::Position {
+                notice: g.pick(&Notice::ALL),
+                from: g.s(),
             },
             _ => NetHost::Hangup,
         },
@@ -446,8 +451,7 @@ pub fn relay_answer(g: &mut G) -> RelayAnswer {
 }
 
 /// How many variants [`Command`] has: [`command`] draws each, numbered as [`command_variant`] numbers them.
-pub const COMMAND_VARIANTS: u64 = 37;
-
+pub const COMMAND_VARIANTS: u64 = 38;
 /// A command, any of its [`COMMAND_VARIANTS`] variants.
 pub fn command(g: &mut G) -> Command {
     let key = |g: &mut G| KeyId(g.u() as u16);
@@ -571,9 +575,13 @@ pub fn command(g: &mut G) -> Command {
         },
         34 => Command::SyncBack(g.bytes(64)),
         35 => Command::MailboxBack(mailbox(g)),
-        _ => Command::FlashIn {
+        36 => Command::FlashIn {
             from: g.s(),
             text: g.s(),
+        },
+        _ => Command::PositionIn {
+            notice: g.pick(&Notice::ALL),
+            from: g.s(),
         },
     }
 }
@@ -676,6 +684,7 @@ pub fn command_variant(c: &Command) -> u64 {
         Command::SyncBack(_) => 34,
         Command::MailboxBack(_) => 35,
         Command::FlashIn { .. } => 36,
+        Command::PositionIn { .. } => 37,
     }
 }
 

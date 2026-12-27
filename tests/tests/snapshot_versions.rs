@@ -12,7 +12,8 @@
 //! versions.
 //!
 //! A section a snapshot may lack (`SectionDecl::or_absent`): the same phone, idle, saved without the subscriber's
-//! services and restored with them (`--net services=on`), goes on as without them, and they are a new network's.
+//! services and restored with them (`--net services=on`), goes on as without them, and they are a new network's. A
+//! snapshot with `net.services` 1, whose held message had fewer kinds in the same octet, goes on as one with its own.
 //!
 //! Firmware trials of the default tier, a loud skip without the die; each run is `ngfxe run` in a new process
 //! (`cli_runs`).
@@ -43,18 +44,18 @@ fn run(args: &[String], log: &Path) -> Result<(i32, String), Failed> {
     Ok((r.code, format!("{}\n{}", r.out, r.err)))
 }
 
-/// `snap` with the version of section [`SECTION`] written as `version`: the four bytes before its payload's length.
-fn with_version(snap: &[u8], version: u32) -> Result<Vec<u8>, Failed> {
-    let f = File::parse(snap, "run A's snapshot").map_err(|e| fail(e.why))?;
+/// `snap` with the version of `section` written as `version`: the four bytes before its payload's length.
+fn with_version(snap: &[u8], section: &str, version: u32) -> Result<Vec<u8>, Failed> {
+    let f = File::parse(snap, "a run's snapshot").map_err(|e| fail(e.why))?;
     let s = f
-        .section(SECTION)
-        .ok_or_else(|| fail(format!("run A's snapshot has no section {SECTION}")))?;
+        .section(section)
+        .ok_or_else(|| fail(format!("the snapshot has no section {section}")))?;
     let at = usize::try_from(s.start).map_err(fail)? - 12;
     let mut out = snap.to_vec();
     out[at..at + 4].copy_from_slice(&version.to_le_bytes());
     let check = File::parse(&out, "the rewritten snapshot").map_err(|e| fail(e.why))?;
-    if check.section(SECTION).map(|s| s.version) != Some(version) {
-        return Err(fail(format!("{SECTION}'s version was not written as {version}")));
+    if check.section(section).map(|s| s.version) != Some(version) {
+        return Err(fail(format!("{section}'s version was not written as {version}")));
     }
     Ok(out)
 }
@@ -97,7 +98,7 @@ fn trial(die: &Path, c: &mut Checks) -> Result<(), Failed> {
     )?;
     for (what, version) in [("as written", None), ("as 0.4.5 wrote it", Some(BEFORE))] {
         let snap = match version {
-            Some(v) => with_version(&at, v)?,
+            Some(v) => with_version(&at, SECTION, v)?,
             None => at.clone(),
         };
         let tag = what.replace(' ', "-").replace('.', "");
@@ -122,7 +123,7 @@ fn trial(die: &Path, c: &mut Checks) -> Result<(), Failed> {
     }
     // a version it does not read: refused before any model loads, both versions named
     let p = w.join("older.snap");
-    std::fs::write(&p, with_version(&at, BEFORE - 1)?).map_err(fail)?;
+    std::fs::write(&p, with_version(&at, SECTION, BEFORE - 1)?).map_err(fail)?;
     let mut b = base.clone();
     b.extend(["--snapshot-in".to_owned(), s(&p), "--steps".to_owned(), "1M".to_owned()]);
     let (code, out) = run(&b, &w.join("older.log"))?;
@@ -139,8 +140,8 @@ fn trial(die: &Path, c: &mut Checks) -> Result<(), Failed> {
 /// The idle phone's snapshot, and how far both runs from it go on.
 const IDLE: u64 = 780_000_000;
 const ON: u64 = 52_000_000;
-/// The section a snapshot may lack.
-const SERVICES: &str = "net.services";
+/// The sections a snapshot may lack: the subscriber's services, and the position requests beside them.
+const SERVICES: [&str; 2] = ["net.services", "net.position"];
 
 /// A run of the die for `steps` with `more`; its last snapshot.
 fn saved(die: &Path, w: &Path, tag: &str, steps: u64, more: &[&str], c: &mut Checks) -> Result<Vec<u8>, Failed> {
@@ -167,25 +168,42 @@ fn without_services(die: &Path, c: &mut Checks) -> Result<(), Failed> {
     let w = work.path();
     const WITH: [&str; 2] = ["--net", "services=on"];
     let idle = saved(die, w, "idle", IDLE, &[], c)?;
-    let lacks = sections(&idle)?.iter().all(|s| s.0 != SERVICES);
-    c.ok(
-        &format!("the snapshot of a run without them has no section {SERVICES}"),
-        lacks,
-    )?;
+    let lacks = sections(&idle)?.iter().all(|s| !SERVICES.contains(&s.0.as_str()));
+    c.ok("the snapshot of a run without them has no section of theirs", lacks)?;
     let from = w.join("idle.snap").display().to_string();
     let from = ["--snapshot-in", from.as_str()];
     let without = sections(&saved(die, w, "without", ON, &from, c)?)?;
     let mut with = sections(&saved(die, w, "with", ON, &[&from[..], &WITH].concat(), c)?)?;
-    let at = (with.iter().position(|s| s.0 == SERVICES))
-        .ok_or_else(|| fail(format!("the run with them saved no section {SERVICES}")))?;
-    let services = with.remove(at);
+    let mut services = Vec::new();
+    for name in SERVICES {
+        let at = (with.iter().position(|s| s.0 == name))
+            .ok_or_else(|| fail(format!("the run with them saved no section {name}")))?;
+        services.push(with.remove(at));
+    }
     let names = |v: &[(String, u32, Vec<u8>)]| v.iter().map(|s| (s.0.clone(), s.1)).collect::<Vec<_>>();
     c.eq("the other sections", names(&with), names(&without))?;
     for (a, b) in with.iter().zip(&without) {
         c.ok(&format!("{} as without them", a.0), a.2 == b.2)?;
     }
     let new = sections(&saved(die, w, "new", 1_000_000, &WITH, c)?)?;
-    c.ok(&format!("{SERVICES} is a new network's"), new.contains(&services))?;
+    for s in &services {
+        c.ok(&format!("{} is a new network's", s.0), new.contains(s))?;
+    }
+    // the services' version before their own, whose bytes they read
+    let new = w.join("new.snap");
+    let earlier = w.join("earlier.snap");
+    let bytes = std::fs::read(&new).map_err(fail)?;
+    std::fs::write(&earlier, with_version(&bytes, SERVICES[0], 1)?).map_err(fail)?;
+    let mut ends = Vec::new();
+    for (tag, from) in [("on", &new), ("on-earlier", &earlier)] {
+        let from = from.display().to_string();
+        let args = [&["--snapshot-in", from.as_str()][..], &WITH].concat();
+        ends.push(saved(die, w, tag, 1_000_000, &args, c)?);
+    }
+    c.ok(
+        &format!("a snapshot with {} 1 goes on as with their own", SERVICES[0]),
+        ends[0] == ends[1],
+    )?;
     work.finish(Ok(()))
 }
 
@@ -196,7 +214,10 @@ fn main() {
         let die = ngfxe_tests::die(BUILD).ok_or_else(|| fail("the die vanished"))?;
         trial(&die, c)
     });
-    let name = format!("snapshot versions: one without {SERVICES} restores with it on {BUILD}, idle");
+    let name = format!(
+        "snapshot versions: one without {} restores with it on {BUILD}, idle",
+        SERVICES[0]
+    );
     let s = trial::on_die(&name, BUILD, false, |c| {
         let die = ngfxe_tests::die(BUILD).ok_or_else(|| fail("the die vanished"))?;
         without_services(&die, c)

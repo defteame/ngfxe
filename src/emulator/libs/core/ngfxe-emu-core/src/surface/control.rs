@@ -57,6 +57,11 @@ pub enum HostKind {
     Smart(crate::smart::Smart),
     /// The network has a flash text, which the phone shows as it comes.
     Flash,
+    /// Somebody asks the network where the phone is.
+    Position {
+        /// What the phone does with its user.
+        notice: crate::position::Notice,
+    },
 }
 
 /// An event of the network's host script (`--sms-in`, `--call-in`, `--hangup`, a session's command), done by the

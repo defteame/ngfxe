@@ -88,6 +88,7 @@ pub const FLAT: &[(&str, &str)] = &[
     ("net.broadcast", "net.broadcast"),
     ("net.mail", "net.mail"),
     ("net.sync", "net.sync"),
+    ("net.position", "net.position"),
     ("net.air", "net.air"),
     // the instruments and the node's own bindings
     ("polldet", "polldet"),

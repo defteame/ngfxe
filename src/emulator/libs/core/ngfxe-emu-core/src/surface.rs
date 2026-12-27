@@ -420,6 +420,30 @@ pub enum Call {
     Clearing,
 }
 
+/// What became of the last request for the phone's position.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub enum PositionRequest {
+    /// There was none.
+    #[default]
+    None,
+    /// It waits for the phone, or for its user.
+    Waits,
+    /// The user allowed it.
+    Allowed,
+    /// The user refused it.
+    Refused,
+    /// The phone told its user.
+    Shown,
+    /// Nobody answered, which allows it.
+    NobodyAllowed,
+    /// Nobody answered, which refuses it.
+    NobodyRefused,
+    /// The phone was not reached, or went away.
+    Unreached,
+    /// The phone's software takes none.
+    NotTaken,
+}
+
 /// The network as the phone's radio has it.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Network {
@@ -441,6 +465,11 @@ pub struct Network {
     pub other_peer: String,
     /// Calls for the phone that the network gave up since it began, as the phone never answered its page.
     pub calls_lost: u32,
+    /// Whether the network can ask the phone for its position: false where it sends no such request, or the phone told
+    /// it that its software takes none; `None` until the phone told.
+    pub takes_positions: Option<bool>,
+    /// What became of the last such request.
+    pub position: PositionRequest,
 }
 
 /// The pixels a frame source holds.

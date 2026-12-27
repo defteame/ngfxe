@@ -11,7 +11,8 @@
 //! | the numbers shown (24.081) | nothing: the caller's is shown, the phone's is sent unless a call hides it | asked |
 //! | a service code (24.090) | the operator's own menu, [`MENU`] | a text, or a question the phone answers |
 //!
-//! The network also starts a service message itself ([`Vnet::ussd_to_ms`]): a text, or a question.
+//! The network also starts a dialogue itself: a service message ([`Vnet::ussd_to_ms`]), a text or a question, and a
+//! position request ([`crate::position`]).
 //!
 //! **One dialogue at a time** (`Dialogue`), as 24.090 has it: on a connection of its own (CM service type 8, or a
 //! page), or beside a call or a text on theirs, whose end leaves the connection up until the dialogue is over.
@@ -23,24 +24,27 @@ use alloc::format;
 use alloc::string::String;
 
 use ngfxe_emu_core::ResultCode;
-use ngfxe_emu_core::visit::visit_enum;
-use ngfxe_emu_state::{Visit, Visitor};
+use ngfxe_emu_core::visit::{visit_enum, visit_wire};
+use ngfxe_emu_state::{Visit, Visitor, Wire};
 use ngfxe_gsm::ie::cstr;
 use ngfxe_gsm::l3::ss as msg;
 use ngfxe_gsm::lapdm::L3_MAX;
+use ngfxe_gsm::lcs::Notice;
 use ngfxe_gsm::sms::{self, ADDR_MAX};
 use ngfxe_gsm::ss::{self, BasicService, Ber, Component, UssdData, code, error, op, tag};
 
 use crate::bss::u32_enum;
 use crate::mailbox::Mailbox;
 use crate::ota::Carry;
+use crate::position::{Fate, Positions, TAKES_NONE};
 use crate::second::Beside;
 use crate::{CStr, CallState, DED, Effects, Purpose, Vnet, vlog, vout};
 
-/// The section's leaf.
-pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("net.services", STATE_VERSION);
+/// The section's leaf. It reads version 1 as its own: a service message held for the phone was a text or a question there,
+/// in the octet that now also tells the position requests ([`Start`]).
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("net.services", STATE_VERSION).reading_from(1);
 /// The section's version.
-pub const STATE_VERSION: u32 = 1;
+pub const STATE_VERSION: u32 = 2;
 
 /// The operator's own service code.
 pub const MENU: &str = "*100#";
@@ -215,6 +219,46 @@ u32_enum! {
         Choice = 5,
         /// The answer to a service message the network started.
         Told = 6,
+        /// The answer to a position request ([`crate::position`]).
+        Located = 7,
+    }
+}
+
+u32_enum! {
+    /// What the network starts a dialogue for.
+    Start {
+        /// A text.
+        Text = 0,
+        /// A question, answered with a text.
+        Question = 1,
+        /// Somebody asks where the phone is, and it tells its user ([`Notice::Tell`]).
+        Position = 2,
+        /// It asks its user; no answer allows it.
+        PositionElseYes = 3,
+        /// It asks its user; no answer refuses it.
+        PositionElseNo = 4,
+    }
+}
+
+impl Start {
+    /// What the phone is to do with a position request; `None` for a service message.
+    pub(crate) const fn notice(self) -> Option<Notice> {
+        match self {
+            Start::Text | Start::Question => None,
+            Start::Position => Some(Notice::Tell),
+            Start::PositionElseYes => Some(Notice::AskElseYes),
+            Start::PositionElseNo => Some(Notice::AskElseNo),
+        }
+    }
+}
+
+/// One octet in a snapshot, where version 1 had the flag of a question.
+impl Wire<u8> for Start {
+    fn to_wire(&self) -> u8 {
+        *self as u8
+    }
+    fn from_wire(w: u8) -> Option<Self> {
+        Wire::<u32>::from_wire(w.into())
     }
 }
 
@@ -258,14 +302,14 @@ impl Dialogue {
     };
 }
 
-/// A service message the network holds for the phone.
+/// What the network holds for the phone, to start a dialogue with.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct Told {
     /// One is held.
     held: bool,
-    /// It wants an answer.
-    ask: bool,
-    /// The text.
+    /// What it is.
+    start: Start,
+    /// The text; of a position request, who asks.
     text: UssdData,
 }
 
@@ -292,6 +336,8 @@ pub struct Services {
     pub(crate) beside: Beside,
     /// The voice mailbox.
     pub(crate) mailbox: Mailbox,
+    /// Whether the phone takes position requests, and the last one (section `net.position`).
+    pub(crate) positions: Positions,
 }
 
 /// A divert that is on, for speech calls.
@@ -315,7 +361,7 @@ impl Default for Services {
             talk: Dialogue::NONE,
             told: Told {
                 held: false,
-                ask: false,
+                start: Start::Text,
                 text: UssdData {
                     dcs: 0,
                     len: 0,
@@ -326,6 +372,7 @@ impl Default for Services {
             call_back_at: 0,
             beside: Beside::default(),
             mailbox: Mailbox::default(),
+            positions: Positions::default(),
         }
     }
 }
@@ -620,24 +667,39 @@ impl Vnet {
     /// progress, or the phone is paged for it. False, with a line, without the services, for a phone not registered,
     /// or while another waits.
     pub fn ussd_to_ms(&mut self, fx: &mut Effects, text: &str, ask: bool) -> bool {
+        let start = if ask { Start::Question } else { Start::Text };
+        self.start_to_ms(
+            fx,
+            start,
+            UssdData::of(text),
+            &format!("service message for the phone: \"{text}\""),
+        )
+    }
+
+    /// Holds `text` for the phone, for the dialogue `start`, and calls it to the network; `line` is the host's.
+    pub(crate) fn start_to_ms(&mut self, fx: &mut Effects, start: Start, text: UssdData, line: &str) -> bool {
         let why = match self.services.as_deref() {
             None => Some("this network has no services (--net services=on)"),
             Some(_) if !self.sub.registered => Some("the phone is not registered"),
             Some(s) if s.told.held => Some("another waits for the phone"),
+            Some(_) if start.notice().is_some() && self.takes_positions() == Some(false) => Some(TAKES_NONE),
             Some(_) => None,
         };
         if let Some(why) = why {
-            vout!(self, fx, "NET  service message for the phone: {why}");
+            vout!(self, fx, "NET  {line}: not sent, {why}");
             return false;
         }
         if let Some(s) = self.services.as_deref_mut() {
             s.told = Told {
                 held: true,
-                ask,
-                text: UssdData::of(text),
+                start,
+                text,
             };
+            if start.notice().is_some() {
+                s.positions.fate = Fate::Waits;
+            }
         }
-        vout!(self, fx, "NET  service message for the phone: \"{text}\"");
+        vout!(self, fx, "NET  {line}");
         let on_call = usize::try_from(self.call.ded)
             .ok()
             .filter(|_| self.call.state == CallState::Active);
@@ -659,7 +721,14 @@ impl Vnet {
         if let Some(s) = self.services.as_deref_mut()
             && core::mem::take(&mut s.told.held)
         {
-            vout!(self, fx, "NET  service message dropped: the phone did not answer");
+            let what = match s.told.start.notice() {
+                Some(_) => {
+                    s.positions.fate = Fate::Unreached;
+                    "position request"
+                }
+                None => "service message",
+            };
+            vout!(self, fx, "NET  {what} dropped: the phone did not answer");
         }
     }
 
@@ -676,15 +745,27 @@ impl Vnet {
             return false;
         }
         s.told.held = false;
-        let (ask, text) = (s.told.ask, s.told.text);
+        let (start, text) = (s.told.start, s.told.text);
+        if start.notice().is_some() && s.positions.taken() == Some(false) {
+            s.positions.fate = Fate::NotTaken;
+            vout!(self, fx, "NET  position request: not sent, {TAKES_NONE}");
+            return false;
+        }
         s.talk = Dialogue {
             ded: di as i32,
             stage: Stage::Told,
             ..Dialogue::NONE
         };
-        let mut b = Ber::default();
-        text.write(&mut b);
-        let what = if ask { op::USSD_REQUEST } else { op::USSD_NOTIFY };
+        let (what, b) = if let Some(notice) = start.notice() {
+            s.talk.stage = Stage::Located;
+            s.talk.code = notice as u8;
+            (op::LOCATION_NOTIFICATION, crate::position::request(notice, &text))
+        } else {
+            let mut b = Ber::default();
+            text.write(&mut b);
+            let ask = start == Start::Question;
+            (if ask { op::USSD_REQUEST } else { op::USSD_NOTIFY }, b)
+        };
         self.services_ask(fx, msg::REGISTER, b, None, what);
         true
     }
@@ -703,6 +784,9 @@ impl Vnet {
         if let Some(s) = self.services.as_deref_mut()
             && s.talks_on(di)
         {
+            if s.talk.stage == Stage::Located {
+                s.positions.fate = Fate::Unreached;
+            }
             s.talk = Dialogue::NONE;
         }
     }
@@ -718,12 +802,21 @@ impl Vnet {
             s.call_back_at = 0;
         }
         if late {
-            vout!(self, fx, "NET  service request: no answer from the phone, ended");
+            match self.services_notice() {
+                Some(notice) => self.position_unanswered(fx, notice),
+                None => vout!(self, fx, "NET  service request: no answer from the phone, ended"),
+            }
             self.services_end(fx, None);
         }
         if call {
             self.call_to_ms(fx, CALL_BACK_FROM);
         }
+    }
+
+    /// What the phone was told to do with the position request in progress, if that is what the dialogue is about.
+    fn services_notice(&self) -> Option<Notice> {
+        let t = &self.services.as_deref()?.talk;
+        (t.stage == Stage::Located).then(|| Notice::of(t.code))
     }
 
     /// Sends `facility` in a message of type `ty` on the dialogue's transaction.
@@ -741,7 +834,11 @@ impl Vnet {
     /// The network's own request `what` with the parameter `b`, in a message of type `ty`; then the phone's answer is
     /// waited for.
     fn services_ask(&mut self, fx: &mut Effects, ty: u8, b: Ber, linked: Option<u8>, what: u8) {
-        let until = self.now.wrapping_add(self.ms_ticks(ANSWER_S * 1000));
+        let wait = match what {
+            op::LOCATION_NOTIFICATION => crate::position::ANSWER_S,
+            _ => ANSWER_S,
+        };
+        let until = self.now.wrapping_add(self.ms_ticks(wait * 1000));
         let Some(s) = self.services.as_deref_mut() else { return };
         s.next_id = s.next_id.wrapping_add(1) & 0x7F;
         s.talk.asked = s.next_id;
@@ -828,7 +925,12 @@ impl Vnet {
             }
             msg::RELEASE_COMPLETE => {
                 self.ss_say(fx, "RELEASE COMPLETE from the phone");
-                vout!(self, fx, "NET  service request ended by the phone");
+                match self.services_notice() {
+                    Some(notice) => {
+                        self.position_answered(fx, notice, ss::facility_of(m).and_then(ss::component));
+                    }
+                    None => vout!(self, fx, "NET  service request ended by the phone"),
+                }
                 self.services_over(fx);
             }
             _ => vlog!(self, fx, "VNET ss: message 0x{ty:02X}, ignored"),
@@ -904,6 +1006,10 @@ impl Vnet {
 
     /// The phone's answer to the network's question.
     fn services_reply(&mut self, fx: &mut Effects, c: Option<Component<'_>>) {
+        if let Some(notice) = self.services_notice() {
+            self.position_answered(fx, notice, c);
+            return self.services_end(fx, None);
+        }
         let Some(s) = self.services.as_deref_mut() else { return };
         let (stage, asked) = (s.talk.stage, s.talk.asked);
         let arg = match c {
@@ -930,7 +1036,7 @@ impl Vnet {
                 }
                 self.services_end(fx, None);
             }
-            Stage::None => self.services_end(fx, None),
+            Stage::None | Stage::Located => self.services_end(fx, None),
             _ => {
                 let answer = s.password_given(ss::find(arg, tag::DIGITS).unwrap_or_default());
                 if matches!(answer, Answer::End(_)) {
@@ -1078,8 +1184,8 @@ impl Visit for Services {
         let t = &mut self.told;
         v.field("told.held");
         v.bool(&mut t.held);
-        v.field("told.ask");
-        v.bool(&mut t.ask);
+        v.field("told.start");
+        visit_wire::<u8, _>(v, &mut t.start, "told.start");
         v.field("told.text.dcs");
         v.u8(&mut t.text.dcs);
         v.field("told.text.len");

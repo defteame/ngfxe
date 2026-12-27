@@ -14,6 +14,7 @@ use ngfxe_emu_proto::options::{
     JedecId, MicOptions, MmioWindow, NetHost, NetHostEvent, NetTime, PdchCoding, PdchSlots, Rewind, SessionOptions,
     SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, Watchdog,
 };
+use ngfxe_emu_proto::position::Notice;
 use proptest::prelude::*;
 
 /// A frontend's own flags, beside the session's.
@@ -150,7 +151,7 @@ fn host_event(r: &mut Rng) -> NetHostEvent {
         let n = r.range(1, 20);
         format!("{plus}{}", digits(r, n))
     };
-    let what = match r.below(10) {
+    let what = match r.below(11) {
         4 => NetHost::HangupOf { peer: from(r) },
         5 => {
             let opens = r.chance(30);
@@ -186,6 +187,10 @@ fn host_event(r: &mut Rng) -> NetHostEvent {
         9 => NetHost::Flash {
             from: from(r),
             text: String::from("Look up: now"),
+        },
+        10 => NetHost::Position {
+            notice: Notice::ALL[r.below(3) as usize],
+            from: from(r),
         },
         3 => NetHost::Settings {
             format: if r.chance(50) {

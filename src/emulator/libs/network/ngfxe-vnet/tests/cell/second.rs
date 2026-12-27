@@ -7,6 +7,7 @@ use super::services::{NUMBER, Phone, about, both_round_trip};
 use super::*;
 
 use ngfxe_bts::speech::{Codec, FarForm};
+use ngfxe_digest::fnv::fnv1a64_of;
 use ngfxe_gsm::ss::{self, Ber, Component, code, op};
 
 /// PAGING RESPONSE.
@@ -19,6 +20,9 @@ const CSR_CALL: [u8; 16] = [
 ];
 /// DISCONNECT's body for normal clearing.
 const NORMAL: [u8; 3] = [0x02, 0xE0, 0x90];
+const SERVICES: &str = ngfxe_vnet::services::SECTION.name;
+/// What version 1 of the services' section saved for [`with_one_held`]'s question: its length and FNV-1a.
+const VERSION_1: (usize, u64) = (559, 0x00B1_CC4A_F626_62EA);
 
 impl Phone {
     /// The network tells `from`'s call; the lines it printed.
@@ -34,7 +38,7 @@ impl Phone {
     }
 
     /// The phone's first call, from +15551234, answered: active on the TCH/F, on the network's transaction 0.
-    fn in_a_call(&mut self) {
+    pub(crate) fn in_a_call(&mut self) {
         self.called_by(b"+15551234");
         self.t.ms_access(0x80, self.rach, &PR, &mut self.fn_);
         self.rach += 51 * 40;
@@ -548,4 +552,45 @@ fn a_busy_number_is_told_so() {
     p.cc(0, 0x2D, &[]);
     assert_eq!(p.hear(), [0x83, 0x2A]);
     assert_eq!(p.t.n.call.state, CallState::Null);
+}
+
+/// The services' section with a call waiting, a text the phone has not answered yet and, behind it, a question or
+/// another text.
+fn with_one_held(ask: bool) -> (Phone, Vec<u8>) {
+    let mut p = Phone::new();
+    p.in_a_call();
+    p.one_waits();
+    assert!(p.t.n.ussd_to_ms(&mut p.t.fx, "One moment", false));
+    assert!(p.t.n.ussd_to_ms(&mut p.t.fx, "Shall we?", ask));
+    let bytes = ngfxe_emu_state::save(SERVICES, p.t.n.services.as_deref_mut().unwrap()).unwrap();
+    (p, bytes)
+}
+
+/// Version 1 of the section is read as it is: the bytes its code saved here, by their length and FNV-1a, are those saved
+/// now, and they load with everything behind the held message in its place.
+#[test]
+fn the_sections_version_1_loads() {
+    let (mut p, bytes) = with_one_held(true);
+    assert_eq!((bytes.len(), fnv1a64_of(&bytes)), VERSION_1);
+    both_round_trip(&mut p.t);
+}
+
+/// The octet of what is held has five values; another is refused, naming the field.
+#[test]
+fn what_is_held_is_one_octet() {
+    let ((_, text), (mut p, mut bytes)) = (with_one_held(false), with_one_held(true));
+    let at: Vec<usize> = (0..text.len()).filter(|&i| text[i] != bytes[i]).collect();
+    let [at] = at[..] else { panic!("{at:?}") };
+    assert_eq!((text.len(), text[at], bytes[at]), (bytes.len(), 0, 1));
+    let held = p.t.n.services.as_deref_mut().unwrap();
+    for kind in 0..=4 {
+        bytes[at] = kind;
+        ngfxe_emu_state::load(SERVICES, held, &bytes).unwrap();
+        assert_eq!(ngfxe_emu_state::save(SERVICES, held).unwrap(), bytes);
+    }
+    bytes[at] = 5;
+    assert_eq!(
+        ngfxe_emu_state::load(SERVICES, held, &bytes).unwrap_err().why,
+        "section net.services: field `told.start` reads 5, which is not one of its values"
+    );
 }

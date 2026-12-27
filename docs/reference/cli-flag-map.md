@@ -47,6 +47,7 @@ out. A value takes `--flag value` or `--flag=value`; the image is the only posit
 | `--sms-in STEP:FROM:TEXT` | A text message for the phone at STEP (repeatable) |
 | `--call-in STEP:FROM` | A call for the phone at STEP (repeatable) |
 | `--hangup STEP[:NUMBER]` | The far end clears the call at STEP; of two calls the one with NUMBER, if given (repeatable) |
+| `--position-in STEP:NOTICE:FROM` | Somebody asks at STEP where the phone is: a number or a name, FROM. NOTICE says what the phone does: ask (it asks its user, no answer refuses), ask-else-yes (no answer allows) or tell (it only tells). Repeatable; needs --net services=on |
 | `--settings-in STEP[:FORMAT]` | The operator sends the phone its internet settings at STEP, in FORMAT if given (ota, oma, oma-netwpin, oma-userpin; cp-netwpin, cp-userpin: client provisioning; cp-mms, ota-mms: the multimedia message settings; internet, mms, ptt, all: those settings in the phone's form); repeatable; needs --net internet= |
 | `--service-in STEP:show\|open:URL[ TEXT]` | The operator sends the phone a service message at STEP: show, the phone shows TEXT and opens the page URL when its user asks for it, or open, it opens the page by itself; repeatable; needs --net internet= and switches push=on |
 | `--broadcast-in STEP:TOPIC[/LANGUAGE]:TEXT` | The cell broadcasts TEXT on TOPIC (0 to 999) from STEP on, in LANGUAGE (two letters, as en) if given; a new text on a topic takes the old one's place; repeatable; switches broadcast=on |
