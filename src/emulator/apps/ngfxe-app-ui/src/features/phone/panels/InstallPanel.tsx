@@ -201,14 +201,9 @@ export function InstallPanel({ at = "column" }: { at?: "column" | "band" | "low"
             act().pick("content");
           }}
         >
-          {/* the narrow card's heading needs the room */}
-          {low ? (
-            "Add…"
-          ) : (
-            <>
-              <FileUpIcon /> {ADD}
-            </>
-          )}
+          {/* the heading is whole on a phone's window, down to 360 px across */}
+          {at === "column" ? <FileUpIcon /> : null}
+          {low ? "Add…" : ADD}
         </Button>
         <Button
           variant="ghost"
