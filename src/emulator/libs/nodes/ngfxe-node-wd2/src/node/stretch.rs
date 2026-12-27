@@ -56,6 +56,12 @@ pub(crate) struct Polls {
     pass: Vec<(u32, u32)>,
 }
 
+/// The row of a place in [`Polls`].
+#[inline]
+const fn slot(pc: u32, pa: u32) -> usize {
+    ((pc >> 1 ^ pa >> 6) & 15) as usize
+}
+
 impl Polls {
     /// A read at `now`, with `passes` repeated so far; whether the stretch ends at it.
     #[inline]
@@ -65,7 +71,7 @@ impl Polls {
             self.pass.clear();
             return true;
         }
-        let p = &mut self.at[((pc >> 1 ^ pa >> 6) & 15) as usize];
+        let p = &mut self.at[slot(pc, pa)];
         if p.pc != pc || p.pa != pa {
             *p = Poll {
                 pc,
@@ -94,6 +100,18 @@ impl Polls {
         true
     }
 
+    /// A read as [`Polls::seen`] takes it where the stretch goes on after it; `false` with nothing noted where it ends.
+    #[inline]
+    #[cfg_attr(not(mcu_xlat), allow(dead_code, reason = "the translator's"))]
+    pub(crate) fn goes_on(&mut self, pc: u32, pa: u32, now: u64, passes: u64) -> bool {
+        let p = &self.at[slot(pc, pa)];
+        let again = p.pc == pc && p.pa == pa && now.wrapping_sub(p.at) <= NEAR;
+        if self.pass.contains(&(pc, pa)) || (again && p.n + 1 >= p.need) {
+            return false;
+        }
+        !self.seen(pc, pa, now, passes)
+    }
+
     /// The places of a pass just repeated.
     pub(super) fn found(&mut self, sites: impl Iterator<Item = (u32, u32)>) {
         self.pass.clear();
@@ -120,7 +138,11 @@ pub(crate) struct Long {
     /// The core is in a stretch: the node's clock stands behind it.
     pub(crate) on: bool,
     pub(crate) leave: Leave,
-    pub(super) polls: Polls,
+    pub(crate) polls: Polls,
+    /// The interpreter's full reads that a block may make itself (`crate::mcu_xlat`'s sources): those of an empty SOURCE
+    /// register that a stretch went on after, and of the timers' words.
+    #[cfg_attr(not(mcu_xlat), allow(dead_code, reason = "the translator's"))]
+    pub(crate) plain: u64,
     /// The core's count before the instruction being run, its clock's origin and its master ticks per cycle.
     from: u64,
     origin: Time,
@@ -197,9 +219,11 @@ impl Fab {
                     self.long.leave = Leave::Poll;
                     self.poll.before();
                     self.poll.source(pc, pa);
+                } else {
+                    self.long.plain += 1;
                 }
             }
-            Some(_) => {}
+            Some(_) => self.long.plain += 1,
         }
     }
 }
@@ -347,6 +371,34 @@ mod tests {
                 assert_eq!(long.instruction_ends(), cpu.end_of(from + 1), "{num}/{den} at {from}");
             }
         }
+    }
+
+    /// A read asked first ends the stretch where one told does, with nothing noted, and is noted alike where it does not.
+    #[test]
+    fn a_read_asked_first_is_noted_where_the_stretch_goes_on() {
+        let (mut told, mut asked) = (Polls::default(), Polls::default());
+        let (mut at, mut ends) = (0, 0);
+        for i in 0u32..20_000 {
+            // three places, two in one row; now and then a long pause, a pass repeated or found
+            let pc = [0x100, 0x102, 0x120][(i % 7 % 3) as usize];
+            at += if i % 97 == 0 { NEAR + 1 } else { u64::from(i % 5) };
+            let passes = u64::from(i / 1_000);
+            if i % 1_009 == 0 {
+                for p in [&mut told, &mut asked] {
+                    p.found([(pc, 0x200)].into_iter());
+                }
+            }
+            let was = alloc::format!("{asked:?}");
+            let on = asked.goes_on(pc, 0x200, at, passes);
+            if !on {
+                assert_eq!(alloc::format!("{asked:?}"), was, "read {i}");
+                assert!(asked.seen(pc, 0x200, at, passes));
+                ends += 1;
+            }
+            assert_eq!(told.seen(pc, 0x200, at, passes), !on, "read {i}");
+            assert_eq!(alloc::format!("{asked:?}"), alloc::format!("{told:?}"), "read {i}");
+        }
+        assert!(ends > 20, "{ends}");
     }
 
     /// A place read again soon ends a stretch at its second repeat; one that led to no pass is asked again four times

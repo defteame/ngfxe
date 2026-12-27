@@ -45,7 +45,7 @@ use ngfxe_xlat::guest::Guest;
 use ngfxe_xlat::mem::TlbEntry;
 use ngfxe_xlat_arm::front::{Block, FrontOptions, ResumeSite, Src, Window};
 use ngfxe_xlat_arm::guests::ArmGuest;
-use ngfxe_xlat_arm::ti915t::Ti915t;
+use ngfxe_xlat_arm::ti915t::{Ports, Ti915t};
 use ngfxe_xlat_arm::ti925t::guest::{
     FOLDS, JCAP, JENTRY, JHOP, JPAGES, JVA, PAGE, READS, Regs, TLB_BITS, Ti925t, WRITES,
 };
@@ -71,18 +71,26 @@ trait Die: ArmGuest + Guest<Regs = Regs> {
     const NAME: &'static str;
     /// Its blocks take `MRS` and `MSR` of the CPSR and the cache operations, and hold N and Z both set.
     const STATUS: bool;
+    /// Ports that hold no device.
+    fn none(ports: &mut ()) -> &mut Self::Ports<'_>;
 }
 
 impl Die for Ti925t {
     type Core = Ti925tLe;
     const NAME: &'static str = "TI925T";
     const STATUS: bool = false;
+    fn none(ports: &mut ()) -> &mut () {
+        ports
+    }
 }
 
 impl Die for Ti915t {
     type Core = Ti915tLe;
     const NAME: &'static str = "TI915T";
     const STATUS: bool = true;
+    fn none(ports: &mut ()) -> &mut (dyn Ports + '_) {
+        ports
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -428,7 +436,7 @@ fn run_on<D: Die, E: Executor<D>>(
             regs: &mut x.regs,
             mem: &mut x.arena,
             frame: &mut frame,
-            ports: &mut (),
+            ports: D::none(&mut ()),
             writes: None,
             lookup: None,
         },

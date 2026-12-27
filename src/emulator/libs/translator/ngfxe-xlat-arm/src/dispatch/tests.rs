@@ -11,14 +11,17 @@ use alloc::vec::Vec;
 
 use ngfxe_xlat::build::ExitKind;
 use ngfxe_xlat::exec::{Caps, Ctx, Executor, Job, Made, MadeBack, Safe};
-use ngfxe_xlat::frame::STEPS;
+use ngfxe_xlat::frame::{CYCLES, STEPS};
+use ngfxe_xlat::guest::{Block as _, Guest};
 use ngfxe_xlat::ir::Func;
 use ngfxe_xlat_native::{Native, NativeOptions};
 
-use super::{Block, DispatchOptions, Dispatcher, PATIENCE, hc_slot, jc_slot, key};
-use crate::copies::Copier;
+use super::{Block, DispatchOptions, Dispatcher, PATIENCE, Probe, hc_slot, jc_slot, key};
+use crate::copies::{CodePage, Copier, page_as};
 use crate::front::tests::{Code, thumb_code};
+use crate::front::{Src, Window};
 use crate::guest::{ARENA, Arm7};
+use crate::ti915t::{Ports, Ti915t};
 
 fn native() -> Native<Arm7> {
     Native::new(NativeOptions {
@@ -254,13 +257,16 @@ struct Seldom {
     safe: Safe,
     done: Vec<(u64, Made<Block>)>,
     asked: u32,
+    /// The makings come back with their code.
+    whole: bool,
 }
 
-impl Executor<Arm7> for Seldom {
-    type Code = <Safe as Executor<Arm7>>::Code;
+impl<G: Guest<Block = Block>> Executor<G> for Seldom {
+    type Code = <Safe as Executor<G>>::Code;
 
     fn caps(&self) -> Caps {
         Caps {
+            resumes: true,
             makes_away: true,
             ask_every: 4,
             ..Caps::PLAIN
@@ -268,11 +274,11 @@ impl Executor<Arm7> for Seldom {
     }
 
     fn compile(&mut self, f: &Func) -> Self::Code {
-        Executor::<Arm7>::compile(&mut self.safe, f)
+        Executor::<G>::compile(&mut self.safe, f)
     }
 
-    fn run(&mut self, code: &Self::Code, ctx: &mut Ctx<'_, Arm7>) -> u16 {
-        self.safe.run(code, ctx)
+    fn run(&mut self, code: &Self::Code, ctx: &mut Ctx<'_, G>) -> u16 {
+        Executor::<G>::run(&mut self.safe, code, ctx)
     }
 
     fn make_away(&mut self, id: u64, job: Job<Block>) -> bool {
@@ -282,7 +288,13 @@ impl Executor<Arm7> for Seldom {
 
     fn made(&mut self, out: &mut Vec<MadeBack<Block, Self::Code>>) {
         self.asked += 1;
-        out.extend(self.done.drain(..).map(|(id, m)| (id, m, None)));
+        for (id, m) in core::mem::take(&mut self.done) {
+            let code = match &m {
+                Made::Block(b, _) if self.whole => Some(Executor::<G>::compile(self, b.func())),
+                _ => None,
+            };
+            out.push((id, m, code));
+        }
     }
 }
 
@@ -312,6 +324,188 @@ fn a_dear_asking_is_made_once_in_a_number_of_runs() {
     d.collect(&c);
     assert_eq!((d.exec.asked, d.len()), (2, 2));
     assert!((0..8).all(|_| d.again(0x2000, true).is_some()), "nothing is away");
+}
+
+/// A place that comes to ask the run's devices, or stops, takes the blocks that hold it, and the making that was away
+/// without it; the others stay.
+#[test]
+fn a_place_that_asks_the_devices_takes_its_blocks() {
+    let c = count_loop();
+    let whole = Seldom {
+        whole: true,
+        ..Seldom::default()
+    };
+    let mut d = dispatcher(whole, 1);
+    let away = |d: &mut Dispatcher<Seldom>| assert!(d.find(0x2000, true, &c).is_none(), "handed away");
+    let asked = |d: &mut Dispatcher<Seldom>| {
+        for _ in 0..4 {
+            d.collect(&c);
+        }
+        (d.stats.stale, d.len())
+    };
+    away(&mut d);
+    d.set_far(0x2002, true);
+    assert_eq!(asked(&mut d), (1, 0), "made without it");
+    away(&mut d);
+    d.set_far(0x3000, true);
+    assert_eq!(asked(&mut d), (1, 1), "another's place");
+    assert!(d.is_far(0x2002) && d.is_far(0x3000) && !d.is_far(0x2000));
+    d.set_far(0x3000, false);
+    d.set_far(0x2002, true);
+    assert_eq!(d.len(), 1, "nothing of it moved");
+    d.set_far(0x2002, false);
+    assert_eq!(d.len(), 0, "made with it");
+    away(&mut d);
+    d.set_far(0x2004, true);
+    d.set_far(0x2004, false);
+    assert_eq!(asked(&mut d), (1, 1), "as it was when it was handed away");
+}
+
+/// A code image with the TI915T's byte order.
+struct Little(Code);
+
+impl Src for Little {
+    fn code32(&self, pc: u32) -> u32 {
+        self.0.word(pc).swap_bytes()
+    }
+
+    fn code16(&self, pc: u32) -> u16 {
+        self.0.code16(pc).swap_bytes()
+    }
+
+    fn window(&self, pc: u32) -> Option<Window> {
+        self.0.window(pc)
+    }
+
+    fn windows(&self) -> Vec<Window> {
+        self.0.windows()
+    }
+
+    fn ok(&self, pc: u32) -> bool {
+        self.0.ok(pc)
+    }
+
+    fn literal(&self, a: u32) -> Option<u32> {
+        self.0.literal(a).map(u32::swap_bytes)
+    }
+}
+
+impl Copier for Little {
+    fn page(&self, a: u32) -> Option<CodePage> {
+        page_as::<Ti915t>(self, a)
+    }
+
+    fn stops(&self) -> Vec<u32> {
+        Vec::new()
+    }
+}
+
+/// A device that answers `left` reads: what each asked, and when.
+#[derive(Default)]
+struct Device {
+    before: u64,
+    left: u32,
+    asked: Vec<(u32, u32, u64)>,
+}
+
+impl Ports for Device {
+    fn starts(&mut self, before: u64) {
+        self.before = before;
+    }
+
+    fn word(&mut self, va: u32, r15: u32, now: u64) -> Option<u32> {
+        self.asked.push((va, r15, now - self.before));
+        self.left = self.left.checked_sub(1)?;
+        Some(7)
+    }
+}
+
+/// A load that is known to read a device asks the run's: its address, the r15 it reads and its time in the run, from a
+/// block's start, from a resume point and over links; what it answers is loaded, and a refusal leaves before the load.
+fn asks<E: Executor<Ti915t>>(e: E) {
+    // LDR r0, [r1, #0x14]; ADDS r2, r2, r0; ADDS r3, #1; B 0x2000
+    let c = Little(thumb_code(
+        0x2000,
+        &[0x6948u16, 0x1812, 0x3301, 0xE7FB].map(u16::swap_bytes),
+    ));
+    let options = DispatchOptions {
+        hot: 1,
+        resumes: true,
+        ..DispatchOptions::default()
+    };
+    let mut d: Dispatcher<E, Ti915t> = Dispatcher::new(e, options);
+    let mut mem = vec![0u8; crate::ti915t::ARENA];
+    d.regs.r[1] = 0x9000_0100;
+    // a making handed away is back at the asking
+    let made = |d: &mut Dispatcher<E, Ti915t>| {
+        for _ in 0..8 {
+            if let Some(r) = d.find(0x2000, true, &c) {
+                return r;
+            }
+            d.collect(&c);
+        }
+        panic!("no block")
+    };
+    let r = made(&mut d);
+    let mut dev = Device::default();
+    let ran = d.run_with(r, 0, &mut mem, &mut dev, 1 << 20);
+    assert_eq!((ran.kind, ran.pc, ran.counters[STEPS]), (ExitKind::Side, 0x2000, 0));
+    assert_eq!(dev.asked, [], "not known yet");
+    d.set_far(0x2000, true);
+    let _ = made(&mut d);
+    for (from, answers) in [(0x2000, 0), (0x2000, 3), (0x2002, 3), (0x2004, 40)] {
+        (d.regs.r[2], d.regs.r[3]) = (0, 0);
+        d.regs.r[0] = 7;
+        (dev.left, dev.asked) = (answers, Vec::new());
+        // on from where a run leaves, until one leaves at the load
+        let (mut pc, mut steps, mut time) = (from, 0, 0);
+        let mut at = Vec::new();
+        loop {
+            let Probe::Ready(r, entry) = d.probe(pc, true) else {
+                panic!("no block at {pc:#x}")
+            };
+            let met = dev.asked.len();
+            d.regs.va = 0;
+            let ran = d.run_with(r, entry, &mut mem, &mut dev, 1 << 20);
+            for a in &mut dev.asked[met..] {
+                at.push(time + a.2);
+            }
+            pc = ran.pc;
+            steps += ran.counters[STEPS];
+            time += ran.counters[CYCLES];
+            if ran.kind == ExitKind::Side {
+                break;
+            }
+        }
+        let first = u64::from(from != 0x2000) * (4 - u64::from(from - 0x2000) / 2);
+        assert_eq!((pc, steps), (0x2000, first + 4 * u64::from(answers)));
+        assert!(dev.asked.iter().all(|a| (a.0, a.1) == (0x9000_0114, 0x2004)));
+        assert_eq!(d.regs.va, 0x9000_0114);
+        assert_eq!(
+            (d.regs.r[2], d.regs.r[3]),
+            (
+                7 * (answers + u32::from(from == 0x2002)),
+                answers + u32::from(from != 0x2000)
+            )
+        );
+        // the last asked at the run's end; a turn between two
+        assert_eq!((at.len(), at.last()), (answers as usize + 1, Some(&time)));
+        let turn = at.windows(2).map(|w| w[1] - w[0]).collect::<Vec<_>>();
+        assert!(turn.iter().all(|&t| t == turn[0] && t > 4 * 8), "{turn:?}");
+    }
+}
+
+/// [`asks`] on the safe executor, on one whose blocks are made away from their copies, and on the desktop's, whose blocks
+/// follow their links.
+#[test]
+fn a_load_that_reads_a_device_asks_the_run_s() {
+    asks(Safe::new());
+    asks(Seldom::default());
+    let options = NativeOptions {
+        threads: 1,
+        ..NativeOptions::default()
+    };
+    asks(Native::<Ti915t>::new(options).expect("the desktop executor"));
 }
 
 /// Code mapped elsewhere while a making is away: the making is dropped when it comes back, though its bytes are the
@@ -627,11 +821,7 @@ fn a_block_kept_across_a_load_runs_where_its_bytes_are_the_same() {
     }
     let r = d.find(0x2000, true, &c).expect("made at the third meeting");
     d.revalidate();
-    assert_eq!(
-        d.probe(0x2000, true),
-        super::Probe::Unchecked(r, 0),
-        "unchecked until entered"
-    );
+    assert_eq!(d.probe(0x2000, true), Probe::Unchecked(r, 0), "unchecked until entered");
     assert_eq!(
         d.find(0x2000, true, &c),
         Some(r),
@@ -665,7 +855,7 @@ fn a_block_whose_window_changed_is_dropped_at_its_check() {
     let mut c = count_loop();
     let mut d = dispatcher(native(), 1);
     let r = d.find(0x2000, true, &c).expect("made");
-    c.windows.push(crate::front::Window {
+    c.windows.push(Window {
         base: 0x10_0000,
         end: 0x11_0000,
         ws: c.windows[0].ws,

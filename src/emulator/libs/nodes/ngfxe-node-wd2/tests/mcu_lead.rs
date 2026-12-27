@@ -15,7 +15,7 @@ use ngfxe_emu_core::PhoneIo;
 use ngfxe_emu_instruments::polldet::{DEFAULT_K, SLOTS};
 use ngfxe_ip_upp::coder;
 use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
-use ngfxe_ip_wd2::systimer::{self, COUNT, MODE, PERIOD, RELOAD, STRIDE};
+use ngfxe_ip_wd2::systimer::{self, COUNT, MODE, PERIOD, RELOAD, STATE, STRIDE};
 use ngfxe_ip_wd2::{mmc, sdma, sysctl};
 use ngfxe_node_wd2::dsp_views::{SDRAM_WINDOW, SDRAM_WINDOW_AT};
 use ngfxe_node_wd2::levers::{self, DSP_BATCH, MCU_LEAD, MCU_LEAD_BACK, MCU_LEAD_BLOCKS, MCU_STRETCH, QUIET_PORTS};
@@ -566,6 +566,73 @@ fn a_write_beside_a_table_of_the_code_s_ends_no_lead() {
     assert!(ran > 100 && s.leads > 100 && s.steps > 20_000, "{ran} {s:?}");
     assert_eq!(s.back[2], 0, "{s:?}");
     assert!(mcu::word(&n, table + 0x800) > 1_000);
+}
+
+/// The controller's source read at one place, now empty and now with Timer1's request: learnt beside a DSP that is held, it
+/// is read inside the MCU's blocks there, and in a lead, which notes each read for itself, by the interpreter.
+#[test]
+fn a_source_read_in_a_lead_is_the_interpreter_s() {
+    let mut m = mcu::head(CLIENTS);
+    m.lit(11, IRQ_BASE).lit(12, systimer::BASE).lit(4, 0x0A00_1100);
+    let reads = |m: &mut Asm, name: &'static str| {
+        m.op(0xE3A0_3000 | 200) // MOV r3, #200
+            .label(name)
+            .op(0xE1A0_E00F) // MOV lr, pc
+            .op(0xE1A0_F005) // MOV pc, r5
+            .op(0xE253_3001) // SUBS r3, r3, #1
+            .b(0x1A, name);
+    };
+    m.lit(5, mcu::DIE1 + 0x1000);
+    reads(&mut m, "alone");
+    release(&mut m);
+    m.op(0xE3A0_9000) // MOV r9, #0
+        .lit(1, 2_003)
+        .op(0xE58C_1000 | (STRIDE + PERIOD))
+        .op(0xE58C_1000 | (STRIDE + COUNT))
+        .op(0xE3A0_1000 | RELOAD)
+        .op(0xE58C_1000 | (STRIDE + MODE))
+        .op(0xE3A0_1002) // Timer1's source, bit 1
+        .op(0xE58B_1000 | reg::ENABLE)
+        .label("turn");
+    reads(&mut m, "beside");
+    m.op(0xE58C_9000 | (STRIDE + STATE)) // STR r9, [r12, #STATE1]
+        .op(0xE582_7020) // STR r7, [r2, #0x20]
+        .b(0xEA, "turn");
+    let mut p = Program::new(m.done());
+    let load = [
+        0xE59B_6000 | reg::SOURCE, // LDR r6, [r11, #SOURCE]
+        0xE087_7006,               // ADD r7, r7, r6
+        0xE594_6000,               // LDR r6, [r4]
+        0xE286_6001,               // ADD r6, r6, #1
+        0xE584_6000,               // STR r6, [r4]
+        0xE1A0_F00E,               // MOV pc, lr
+    ];
+    p.nor = (0..)
+        .step_by(4)
+        .zip(load)
+        .map(|(k, w)| (mcu::DIE1 + 0x1000 + k, w))
+        .collect();
+    p.dsp = dsp();
+    let set = [
+        MCU_LEAD_BACK,
+        "mcu-xlat.here",
+        "mcu-xlat.hot-4",
+        levers::MCU_XLAT,
+        MCU_LEAD,
+        MCU_LEAD_BLOCKS,
+    ];
+    for n in two::same(&|| p.build(), [&set[1..], &set], &POINTS) {
+        let (s, said) = (n.lead_stats(), n.mcu_xlat_report().unwrap());
+        let [learnt, answered] =
+            [" place(s) found to read an empty source", " of their "].map(|what| mcu::said_count(&said, what));
+        let reads = u64::from(mcu::word(&n, 0x0A00_1100));
+        assert!(s.leads > 100, "{s:?}");
+        assert!(
+            learnt == 1 && answered > 50 && reads > answered + 100,
+            "{reads} {s:?}\n{said}"
+        );
+        assert!(mcu::word(&n, 0x0A00_1020) > 100, "requests met");
+    }
 }
 
 /// The memory card's blocks, which the copy engine moves into the SDRAM by itself, while the MCU counts its looks at a

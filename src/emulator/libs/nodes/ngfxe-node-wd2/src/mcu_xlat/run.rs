@@ -11,6 +11,7 @@ use ngfxe_xlat_arm::ti925t::guest::{FOLDS, READS, WRITES};
 
 use super::check::Left;
 use super::look::{NodeSrc, entry, gone, is_code, look, own_at, shape, stops, windows, with_own};
+use super::sources::Sources;
 use super::*;
 use crate::node::stretch::End;
 
@@ -78,9 +79,17 @@ impl Wd2Node {
                 Tried::Ran if self.cpu.count() < last => continue,
                 Tried::Ran => break End::Steps,
             };
+            // a load that leaves the runs may be a place to learn
+            let place = match tried {
+                Tried::Miss(va, _) if x.sources => Some((va, self.xlat_side(&x), self.cpu.pc(), self.fab.long.plain)),
+                _ => None,
+            };
             let how = self.run_long(to, heads);
             if let Some(va) = miss {
                 self.xlat_fill(&mut x, va);
+            }
+            if let Some((va, i, pc, plain)) = place {
+                x.left_at(i, pc, va, self.fab.long.plain != plain);
             }
             self.fab.note_code();
             match how {
@@ -416,7 +425,8 @@ impl Wd2Node {
                 Err(t) => return t,
             },
         };
-        let d = &mut x.sides[i].dispatcher;
+        let side = &mut x.sides[i];
+        let d = &mut side.dispatcher;
         let lines = self.cpu.irq_lines();
         let held = if lines.any(ngfxe_cpu_arm::IRQ_LINE) { psr::I } else { 0 }
             | if lines.any(ngfxe_cpu_arm::FIQ_LINE) { psr::F } else { 0 };
@@ -443,7 +453,27 @@ impl Wd2Node {
             g.jidx = 0;
             g.lead = u32::from(led);
         }
-        let ran = d.run_at(r, entry, self.fab.mem.stores.arena_mut(x.owner), k);
+        let f = &mut *self.fab;
+        // in a lead a device is the interpreter's: the word belongs to a later step than the DSP has reached
+        let asks = x.sources && !f.lead.busy;
+        let mut sources = Sources {
+            cpu: &self.cpu,
+            context: side.contexts.get(side.at).filter(|_| asks),
+            view: &f.view,
+            devs: &f.d,
+            fx: &mut f.cx.fx,
+            obs: &mut f.obs,
+            long: &mut f.long,
+            now: f.cx.now,
+            quiet_until: f.quiet_until,
+            passes: f.levers.mcu_wait.then(|| f.poll.passes()),
+            before: 0,
+            asked: 0,
+            answered: 0,
+        };
+        let ran = d.run_with(r, entry, f.mem.stores.arena_mut(x.owner), &mut sources, k);
+        x.stats.asked += sources.asked;
+        x.stats.answered += sources.answered;
         let n = ran.counters[0];
         if led {
             x.noted(&mut self.fab, i, n);
@@ -501,13 +531,13 @@ impl Wd2Node {
             return Fill::No;
         };
         let k = tlb_index(va);
-        let tag = va & !0xFFF;
+        let page = va & !0xFFF;
         let none = &mut c.none[k & 63];
         // the interpreter's instruction between may have moved the regime: the next run takes up its context first
         if c.dacr != mmu.dacr() || (check && journal_index(k)) {
             return Fill::No;
         }
-        if *none == (tag, c.clears) {
+        if (none.va, none.clears) == (page, c.clears) {
             return Fill::Never;
         }
         let Some(held) = mmu.held_page(va, i == 1) else {
@@ -515,7 +545,11 @@ impl Wd2Node {
         };
         let Some(e) = entry(&self.fab, va, held) else {
             x.stats.unmapped += 1;
-            *none = (tag, c.clears);
+            *none = Apart {
+                va: page,
+                clears: c.clears,
+                pa: held.read.then_some(held.pa),
+            };
             return Fill::No;
         };
         let die = x.dies.of(e.read.wrapping_add(e.addend) as u32);
@@ -565,6 +599,21 @@ impl McuXlat {
                     .made(t.addend.wrapping_add(u64::from(va)) as u32, w, [o0, o1, o2, o3]);
                 l.stats.noted += 1;
             }
+        }
+    }
+
+    /// The load at `pc` on side `i` left a run at `va`, and the interpreter made it: one a block may make
+    /// itself where `plain`. The blocks that hold it are made again where that settles how it is to be read
+    /// ([`sources::Places`]).
+    fn left_at(&mut self, i: usize, pc: u32, va: u32, plain: bool) {
+        let side = &mut self.sides[i];
+        let d = &mut side.dispatcher;
+        let far = d.is_far(pc);
+        let held = d.regs.tlb[tlb_index(va)].read == u64::from(va & !0xFFF);
+        if side.places.left(pc, far, plain, held) {
+            d.set_far(pc, !far);
+            self.stats.places += u64::from(!far);
+            self.stats.given_up += u64::from(far);
         }
     }
 }

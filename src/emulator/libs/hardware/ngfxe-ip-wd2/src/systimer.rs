@@ -434,6 +434,15 @@ impl SysTimers {
         }
     }
 
+    /// The word a read at `off` gives at master time `t` where the read moves nothing: `None` where a zero has come by
+    /// then that is still to be raised, and where no register is read.
+    #[must_use]
+    pub fn quiet_word(&self, off: u32, t: Time) -> Option<u32> {
+        let (n, off) = Self::split(off);
+        let c = self.t.get(n)?;
+        (matches!(off, ID | MODE | STATE | PRESCALER | COUNT | PERIOD) && t < c.zero_time()).then(|| c.value_at(off, t))
+    }
+
     /// The counter an offset falls in, and the offset in it.
     const fn split(off: u32) -> (usize, u32) {
         ((off / STRIDE) as usize, off % STRIDE)

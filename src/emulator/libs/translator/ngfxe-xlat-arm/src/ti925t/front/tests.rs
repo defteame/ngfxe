@@ -12,6 +12,7 @@ use alloc::vec::Vec;
 use ngfxe_xlat::build::{ExitKind, ExitSite};
 use ngfxe_xlat::exec::{Ctx, Executor, Safe};
 use ngfxe_xlat::frame::{CYCLES, Frame, INSTR, NCTR, STEPS};
+use ngfxe_xlat::ir::Inst;
 use ngfxe_xlat::mem::TlbEntry;
 
 use super::{Block, FrontOptions, MAX_INSNS, ResumeSite, Src, Window, make_status, make_with};
@@ -29,6 +30,8 @@ struct Code {
     unread: Vec<u32>,
     stops: Vec<(u32, bool)>,
     entries: Vec<(u32, bool)>,
+    /// The places that read a device ([`Src::far`]).
+    far: Vec<u32>,
 }
 
 impl Code {
@@ -76,6 +79,10 @@ impl Src for Code {
 
     fn entry(&self, pc: u32, thumb: bool) -> bool {
         self.entries.contains(&(pc, thumb))
+    }
+
+    fn far(&self, pc: u32) -> bool {
+        self.far.contains(&pc)
     }
 
     fn literal(&self, a: u32) -> Option<u32> {
@@ -787,4 +794,41 @@ fn a_lead_run_s_store_to_a_page_that_reads_alone_leaves() {
         assert_eq!((ex.kind, ex.pc, n[STEPS]), (ExitKind::Side, Some(0x4004), 1));
         assert_eq!((r.regs.jidx, r.word(0x10_0000)), (u32::from(status), 0xA5A5_A5A5));
     }
+}
+
+/// A place known to read a device asks the run's with its word load alone, under a condition too: not a byte's or a
+/// halfword's, a block transfer, a literal read at translation, or a load elsewhere; and only in the TI915T's blocks.
+#[test]
+fn a_place_that_reads_a_device_asks_for_its_word() {
+    // LDR r0, [r1]; LDRNE r2, [r1, #4]!; LDRB r3, [r1]; LDRH r4, [r1]; LDMIA r1, {r5, r6}; LDR r7, [pc]; LDR r8, [r1]
+    let mut c = arm_code(
+        0x4000,
+        &[
+            0xE591_0000,
+            0x15B1_2004,
+            0xE5D1_3000,
+            0xE1D1_40B0,
+            0xE891_0060,
+            0xE59F_7000,
+            0xE591_8000,
+            0xEAFF_FFFE,
+        ],
+    );
+    c.far = (0..6).map(|k| 0x4000 + 4 * k).collect();
+    let asked = |b: Result<Block, &str>| {
+        let b = b.expect("a block");
+        assert_eq!(b.len, 8);
+        let mut at = Vec::new();
+        for x in &b.func.body {
+            x.walk(&mut |y| {
+                if let Inst::FarRead2 { at: r15, .. } = y {
+                    at.push(*r15);
+                }
+            });
+        }
+        at
+    };
+    let opts = FrontOptions::default();
+    assert_eq!(asked(make_status(&c, 0x4000, false, &opts)), [0x4008, 0x400C]);
+    assert_eq!(asked(make_with(&c, 0x4000, false, &opts)), []);
 }

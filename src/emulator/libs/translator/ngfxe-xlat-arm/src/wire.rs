@@ -71,7 +71,7 @@ macro_rules! arm_wire {
                 }
                 o.u8(follow);
                 o.bool(c.rounds);
-                let (windows, pages, stops, entries) = c.copies.parts();
+                let (windows, pages, lists) = c.copies.parts();
                 o.list(windows, |o, w| {
                     o.u32(w.base);
                     o.u32(w.end);
@@ -84,8 +84,9 @@ macro_rules! arm_wire {
                         o.0.extend_from_slice(&w.to_le_bytes());
                     }
                 });
-                o.list(stops, |o, k| o.u32(*k));
-                o.list(entries, |o, k| o.u32(*k));
+                for l in lists {
+                    o.list(l, |o, k| o.u32(*k));
+                }
             }
 
             fn get_copied(bytes: &[u8]) -> Got<(Copied<$g>, &[u8])> {
@@ -130,14 +131,13 @@ macro_rules! arm_wire {
                         ok,
                     })
                 })?;
-                let stops = i.list(In::u32)?;
-                let entries = i.list(In::u32)?;
+                let lists = [i.list(In::u32)?, i.list(In::u32)?, i.list(In::u32)?];
                 let c = Copied {
                     pc,
                     thumb,
                     opts,
                     rounds,
-                    copies: Copies::<$g>::of_parts(windows, pages, stops, entries),
+                    copies: Copies::<$g>::of_parts(windows, pages, lists),
                 };
                 Ok((c, i.0))
             }
@@ -277,6 +277,7 @@ mod tests {
         let mut copies = Copies::take(&c, 0x1000);
         copies.add(&c, &[0x2_0000]);
         copies.set_entries(alloc::vec![0x100D, 0x2_0000]);
+        copies.set_far(alloc::vec![0x2_0008, 0x1002]);
         let m = Copied {
             pc: 0x1004,
             thumb: true,
@@ -296,10 +297,10 @@ mod tests {
             (back.pc, back.thumb, back.opts, back.rounds),
             (m.pc, m.thumb, m.opts, m.rounds)
         );
-        let (w0, p0, s0, e0) = m.copies.parts();
-        let (w1, p1, s1, e1) = back.copies.parts();
-        assert_eq!((w0, s0, e0), (w1, s1, e1));
-        assert!(w0.len() == 2 && !s0.is_empty() && e0.len() == 2);
+        let (w0, p0, l0) = m.copies.parts();
+        let (w1, p1, l1) = back.copies.parts();
+        assert_eq!((w0, l0), (w1, l1));
+        assert!(w0.len() == 2 && !l0[0].is_empty() && l0[1].len() == 2 && l0[2] == [0x1002, 0x2_0008]);
         assert!(p0.len() == 2 && p0.len() == p1.len());
         for (a, b) in p0.iter().zip(p1) {
             assert_eq!((a.base, &a.bytes, a.ok), (b.base, &b.bytes, b.ok));

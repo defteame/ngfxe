@@ -4,6 +4,7 @@
 //! sections compared at points of a run.
 
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
+use ngfxe_emu_core::diag::DiagEvent;
 use ngfxe_emu_core::{AgentId, Node, PhoneIo, Plain, StepNode, Time};
 use ngfxe_emu_state::{Visitor, load, save};
 use ngfxe_node_wd2::dsp_views;
@@ -215,6 +216,11 @@ pub(crate) fn head_with(dacr: u32, ack: u32) -> Asm {
 
 /// Runs to step `until` as the machine does, batches where it would ask for one and the DSP's steps where it runs.
 pub(crate) fn run(n: &mut Wd2Node, until: u64) {
+    run_said(n, until, &mut Vec::new());
+}
+
+/// [`run`], what the node says added to `said`.
+pub(crate) fn run_said(n: &mut Wd2Node, until: u64, said: &mut Vec<DiagEvent>) {
     while n.clock().steps < until {
         let p = if n.core().waiting() || n.agents()[1].gate().is_open() {
             Plain::default()
@@ -234,7 +240,7 @@ pub(crate) fn run(n: &mut Wd2Node, until: u64) {
             p.steps == 0 || p.tail || !n.core().waiting(),
             "a batch that ends asleep asks for the step's tail"
         );
-        n.take_diags(&mut Vec::new());
+        n.take_diags(said);
     }
     assert_eq!((n.clock().steps, n.clock().now.0), (until, until * TPS));
 }
@@ -351,6 +357,26 @@ pub(crate) fn fast(p: &Program, more: &[&str]) -> Wd2Node {
     on(with(p, WAIT), more)
 }
 
+/// [`fast`] with the translator's part `off` left out.
+pub(crate) fn fast_without(p: &Program, off: &str, more: &[&str]) -> Wd2Node {
+    let mut n = with(p, WAIT);
+    assert!(n.set_speed(off, false), "{off}");
+    on(n, more)
+}
+
+/// The poll detector and the bus's counts of the MCU's side.
+pub(crate) fn seen(n: &Wd2Node) -> String {
+    let c = n.fab().view.counters();
+    format!("{:?}, {} read(s), {} write(s)", n.fab().obs.poll, c.n_reads, c.n_writes)
+}
+
+/// The number before `what` in the translator's report.
+#[track_caller]
+pub(crate) fn said_count(said: &str, what: &str) -> u64 {
+    let at = said.find(what).unwrap_or_else(|| panic!("no {what} in {said}"));
+    said[..at].rsplit(' ').next().and_then(|v| v.parse().ok()).unwrap()
+}
+
 /// The program step by step against the stretch with the translator each way, every section the same at each of
 /// `points`; the translator ran at least `least` instructions, and its lockstep found nothing. The node step by step.
 #[track_caller]
@@ -360,12 +386,14 @@ pub(crate) fn same_translated(p: &Program, points: &[u64], least: u64) -> Wd2Nod
     for &at in points {
         run(&mut slow, at);
         let want = state(&mut slow);
+        let looked = seen(&slow);
         for (i, n) in others.iter_mut().enumerate() {
             run(n, at);
             if let Some((_, differ)) = n.mcu_xlat_checks() {
                 assert_eq!(differ, 0, "{}", n.mcu_xlat_report().unwrap());
             }
             alike(&want, n, &format!("step {at}, run {i}"));
+            assert_eq!(seen(n), looked, "step {at}, run {i}");
         }
     }
     for n in &others {

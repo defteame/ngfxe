@@ -2,13 +2,16 @@
 
 //! **The TI915T's guest**: the 7610's and 6600's main processor. Its ARMv4T instructions, their times and what a block
 //! leaves to the interpreter are the TI925T's ([`crate::ti925t`]; both are the architecture core's ARM9TDMI), so its
-//! front end and register file are too. It differs in its memory: an arena of 64 MiB, where the TI925T's holds 32.
+//! front end and register file are too. It differs in its memory: an arena of 64 MiB, where the TI925T's holds 32; and
+//! in what its blocks ask of the run beside it: a load that the source knows to read a device ([`Src::far`]) asks the
+//! run's [`Ports`].
 //!
 //! The die's regime lag (`ngfxe-cpu-arm`'s `CoreVariant::REGIME_LAG`) concerns no block: a write of the system control
 //! coprocessor is the interpreter's, and the node starts no run while the core holds instructions fetched before one.
 
 use alloc::boxed::Box;
 
+use ngfxe_xlat::exec::Access;
 use ngfxe_xlat::field::{Field, FieldInfo};
 use ngfxe_xlat::frame::{Frame, NCTR};
 use ngfxe_xlat::guest::{Guest, Table, Tag};
@@ -20,6 +23,26 @@ use crate::ti925t::guest::{Regs, Ti925t};
 
 /// The arena's bytes: 64 MiB.
 pub const ARENA: usize = 1 << 26;
+
+/// The run's devices, as its blocks reach them.
+pub trait Ports {
+    /// A run begins `before` eighths of a cycle into its first block's code: the times it gives count them too.
+    fn starts(&mut self, before: u64) {
+        let _ = before;
+    }
+
+    /// The word at virtual address `va` for the instruction whose r15 reads `r15`, which begins `now` eighths of a cycle
+    /// into the run: its read made as the interpreter makes it, and its value. `None`: nothing was done, and the run
+    /// leaves before the instruction.
+    fn word(&mut self, va: u32, r15: u32, now: u64) -> Option<u32>;
+}
+
+/// No device: every load asked of it leaves the block.
+impl Ports for () {
+    fn word(&mut self, _: u32, _: u32, _: u64) -> Option<u32> {
+        None
+    }
+}
 
 /// The TI915T guest.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -33,7 +56,7 @@ impl Guest for Ti915t {
 
     type Regs = Regs;
     type Part = ();
-    type Ports<'a> = ();
+    type Ports<'a> = dyn Ports + 'a;
     type Block = Block;
     /// A making's copies as data, its code little-endian.
     type Copied = crate::copies::Copied<Ti915t>;
@@ -66,6 +89,15 @@ impl Guest for Ti915t {
     fn tlb(r: &Regs) -> &[TlbEntry] {
         Ti925t::tlb(r)
     }
+
+    /// The word at the address in `word`'s low half, its time in the high one ([`Ports::word`]).
+    #[inline]
+    fn far_read2(p: &mut (dyn Ports + '_), word: i64, at: u32) -> (i64, Access) {
+        match p.word(word as u32, at, word as u64 >> 32) {
+            Some(v) => (i64::from(v), Access::Done),
+            None => (0, Access::Refused),
+        }
+    }
 }
 
 impl ArmGuest for Ti915t {
@@ -89,6 +121,12 @@ impl ArmGuest for Ti915t {
     #[inline(always)]
     fn make(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Result<Block, &'static str> {
         crate::ti925t::front::make_status(src, pc, thumb, opts)
+    }
+
+    #[inline(always)]
+    fn ports<'s>(p: &'s mut (dyn Ports + '_), before: u64) -> &'s mut (dyn Ports + 's) {
+        p.starts(before);
+        p
     }
 
     #[inline(always)]

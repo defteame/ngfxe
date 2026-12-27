@@ -15,9 +15,7 @@ use crate::front::{Block, FrontOptions, Src};
 use crate::guest::Arm7;
 
 /// An ARM guest: blocks of ARM and Thumb code ([`Block`]), a block's identity its pc and state.
-pub trait ArmGuest:
-    for<'a> Guest<Part = (), Ports<'a> = (), Block = Block, Copied = Copied<Self>> + Copy + core::fmt::Debug + Send
-{
+pub trait ArmGuest: Guest<Part = (), Block = Block, Copied = Copied<Self>> + Copy + core::fmt::Debug + Send {
     /// The field of a computed exit's state ([`Guest::PC`] is its pc's).
     const THUMB: Field;
 
@@ -40,6 +38,10 @@ pub trait ArmGuest:
     ///
     /// Where no instruction of it translates: why the first is the interpreter's.
     fn make(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Result<Block, &'static str>;
+
+    /// The run's ports for a run that begins `before` ([`ArmGuest::UNIT`]) into a block's code: at a resume point, whose
+    /// straight-line part the run's counters hold too.
+    fn ports<'s>(p: &'s mut Self::Ports<'_>, before: u64) -> &'s mut Self::Ports<'s>;
 
     /// The word four bytes of its code make, in memory order.
     fn word(b: [u8; 4]) -> u32;
@@ -74,6 +76,11 @@ impl ArmGuest for Arm7 {
     #[inline(always)]
     fn make(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Result<Block, &'static str> {
         crate::front::make_with(src, pc, thumb, opts)
+    }
+
+    #[inline(always)]
+    fn ports(p: &mut (), _: u64) -> &mut () {
+        p
     }
 
     #[inline(always)]
@@ -115,6 +122,11 @@ impl ArmGuest for crate::ti925t::guest::Ti925t {
     #[inline(always)]
     fn make(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Result<Block, &'static str> {
         crate::ti925t::front::make_with(src, pc, thumb, opts)
+    }
+
+    #[inline(always)]
+    fn ports(p: &mut (), _: u64) -> &mut () {
+        p
     }
 
     #[inline(always)]

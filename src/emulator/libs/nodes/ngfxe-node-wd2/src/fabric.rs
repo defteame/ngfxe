@@ -28,7 +28,7 @@ use crate::battery::power_peers;
 use crate::devs::{Devs, Sink, UemOnCbus};
 use crate::wiring;
 
-mod quiet;
+pub(crate) mod quiet;
 mod reset;
 
 /// The fabric's known limitation in DMA completion.
@@ -379,6 +379,10 @@ impl Fab {
         if poll && !abort && v == 0 && !self.cx.fx.touched() {
             self.empty_source(ctx.pc, pa);
         } else if self.long.on {
+            #[cfg(mcu_xlat)]
+            if w == Width::W32 && quiet::timer(&self.view, pa).is_some() {
+                self.long.plain += 1;
+            }
             self.long_access(ctx.pc, None);
         } else if self.levers.mcu_wait {
             self.poll.reject();

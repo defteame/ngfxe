@@ -51,13 +51,6 @@ fn counts(m: &mut Asm, turns: u32, name: &'static str) {
         .b(0x1A, name);
 }
 
-/// The number before `what` in the translator's report.
-#[track_caller]
-fn said_count(said: &str, what: &str) -> u64 {
-    let at = said.find(what).unwrap_or_else(|| panic!("no {what} in {said}"));
-    said[..at].rsplit(' ').next().and_then(|v| v.parse().ok()).unwrap()
-}
-
 /// What of a die a program writes again and again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Written {
@@ -256,7 +249,8 @@ fn a_device_s_read_goes_on_with_the_last_checks_word() {
     let (p, _) = asks();
     let _ = same_translated(&p, &POINTS, 1_000);
     for elsewhere in [false, true] {
-        let mut n = fast(&p, ON);
+        // a source's read is made in the block else
+        let mut n = fast_without(&p, "mcu-xlat.sources", ON);
         assert!(!elsewhere || n.break_at(COUNTS));
         run(&mut n, POINTS[POINTS.len() - 1]);
         let said = n.mcu_xlat_report().unwrap();

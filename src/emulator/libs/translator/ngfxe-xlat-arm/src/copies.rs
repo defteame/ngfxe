@@ -75,6 +75,8 @@ pub struct Copies<G: ArmGuest = Arm7> {
     stops: Vec<u32>,
     /// Other blocks' entries in the copied pages, as keys, ascending ([`Src::entry`]).
     entries: Vec<u32>,
+    /// The places whose loads are asked of the run's devices, ascending ([`Src::far`]).
+    far: Vec<u32>,
     /// The first address read that the copies lack.
     missing: Cell<Option<u32>>,
     guest: PhantomData<G>,
@@ -89,6 +91,7 @@ impl<G: ArmGuest> Copies<G> {
             pages: Vec::new(),
             stops: c.stops(),
             entries: Vec::new(),
+            far: Vec::new(),
             missing: Cell::new(None),
             guest: PhantomData,
         };
@@ -114,24 +117,26 @@ impl<G: ArmGuest> Copies<G> {
         self.pages.iter().map(|p| p.base)
     }
 
-    /// What they hold: the windows, the pages, the stops, the other blocks' entries (for `crate::wire`).
-    pub(crate) fn parts(&self) -> (&[Window], &[CodePage], &[u32], &[u32]) {
-        (&self.windows, &self.pages, &self.stops, &self.entries)
+    /// What they hold: the windows, the pages, the stops, the other blocks' entries and the places that ask the run's
+    /// devices (for `crate::wire`).
+    pub(crate) fn parts(&self) -> (&[Window], &[CodePage], [&[u32]; 3]) {
+        (&self.windows, &self.pages, [&self.stops, &self.entries, &self.far])
     }
 
     /// The copies of these parts ([`Copies::parts`]).
     pub(crate) fn of_parts(
         windows: Vec<Window>,
         pages: Vec<CodePage>,
-        stops: Vec<u32>,
-        mut entries: Vec<u32>,
+        [stops, mut entries, mut far]: [Vec<u32>; 3],
     ) -> Copies<G> {
         entries.sort_unstable();
+        far.sort_unstable();
         Copies {
             windows,
             pages,
             stops,
             entries,
+            far,
             missing: Cell::new(None),
             guest: PhantomData,
         }
@@ -141,6 +146,12 @@ impl<G: ArmGuest> Copies<G> {
     pub fn set_entries(&mut self, mut keys: Vec<u32>) {
         keys.sort_unstable();
         self.entries = keys;
+    }
+
+    /// The places whose loads are asked of the run's devices ([`Src::far`]).
+    pub fn set_far(&mut self, mut places: Vec<u32>) {
+        places.sort_unstable();
+        self.far = places;
     }
 
     /// The first address read that the copies lack, if any.
@@ -245,6 +256,10 @@ impl<G: ArmGuest> Src for Copies<G> {
 
     fn entry(&self, pc: u32, thumb: bool) -> bool {
         self.entries.binary_search(&crate::dispatch::key(pc, thumb)).is_ok()
+    }
+
+    fn far(&self, pc: u32) -> bool {
+        self.far.binary_search(&pc).is_ok()
     }
 
     fn literal(&self, a: u32) -> Option<u32> {

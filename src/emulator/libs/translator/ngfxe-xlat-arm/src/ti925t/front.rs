@@ -288,10 +288,29 @@ impl Ix<'_, '_> {
         Ok(got)
     }
 
-    /// The value at `a`, `w` wide.
+    /// The value at `a`, `w` wide: asked of the run's devices where the source says so ([`Src::far`]).
     fn load1(&mut self, a: Val, w: W) -> Translated<Val> {
+        let pc = self.at.pcv.wrapping_sub(if self.at.thumb { 4 } else { 8 });
+        if self.at.status && w == W::B32 && self.at.src.far(pc) {
+            return self.far(a);
+        }
         let got = self.load(a, w, 1)?;
         Ok(got[0])
+    }
+
+    /// The word at `a` of the run's devices ([`crate::ti915t::Ports::word`]), leaving at the side exit where they refuse:
+    /// nothing of the instruction is counted or written yet.
+    fn far(&mut self, a: Val) -> Translated<Val> {
+        self.touch(a, W::B32)?;
+        let now = self.b.cycles_now();
+        let now = self.b.shl(now, 32);
+        let word = self.b.or(now, a);
+        let (dst, ok) = (self.b.var(), self.b.var());
+        let at = self.at.pcv;
+        self.b.emit(Inst::FarRead2 { dst, ok, word, at });
+        let bad = self.b.eqz(Val::V(ok));
+        self.guard_bad(bad)?;
+        Ok(Val::V(dst))
     }
 
     /// Writes `vals` from `first` on, in order. In a journaled block, and in a lead run ([`LEAD`] not 0), every old value

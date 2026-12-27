@@ -7,7 +7,7 @@ use ngfxe_device_bench::{Bench, round_trip};
 use ngfxe_emu_bus::Device;
 use ngfxe_emu_core::{Ctx, NetId, ResetKind, Time, Timed};
 use ngfxe_ip_wd2::systimer::{
-    self, COUNT, ID, MODE, PERIOD, PRESCALER, STATE, STRIDE, SysTimerConfig, SysTimers, TIMERS,
+    self, COUNT, DELTA, ID, MODE, PERIOD, PRESCALER, SPAN, STATE, STRIDE, SysTimerConfig, SysTimers, TIMERS,
 };
 
 /// The WD2 boards' master base: 2.34 GHz (the UPP line's).
@@ -309,6 +309,61 @@ fn id_and_period_read_back_and_other_offsets_are_unknown() {
     b.wr32(&mut t, at(6, MODE), 2);
     let (r, w, ..) = b.refused();
     assert_eq!((r - unk_r, w - unk_w), (1, 1));
+}
+
+/// A quiet word is what a read gives, and that read moves nothing; there is none where a zero has come that is still to
+/// be raised, nor where no register is read.
+#[test]
+fn a_quiet_word_is_a_read_that_moves_nothing() {
+    let mut b = Bench::new("wd2");
+    let mut t = block();
+    // reloaded, a single run, stopped, every third tick, stopped with its request up, the sleep timer
+    for (n, mode, prescaler, period, count, state) in [
+        (0, 2, 0, 1_009, 500, 0),
+        (1, 1, 0, 9, 3_001, 0),
+        (2, 0, 0, 7, 5, 0),
+        (3, 2, 2, 401, 100, 0),
+        (4, 0, 1, 0, 0, 1),
+        (5, 1, 0, 3, 2, 0),
+    ] {
+        for (off, v) in [
+            (ID, 0x100 + n),
+            (PRESCALER, prescaler),
+            (PERIOD, period),
+            (MODE, mode),
+            (COUNT, count),
+            (STATE, state),
+        ] {
+            b.wr32(&mut t, at(n, off), v);
+        }
+    }
+    let (mut quiet, mut late) = (0, 0);
+    for k in 0..4_000u64 {
+        let now = k * 1_009;
+        // the zeros raised at every fourth look alone
+        if k % 4 == 0 {
+            b.advance(&mut t, now);
+        }
+        b.t = now;
+        for off in (0..SPAN + STRIDE).step_by(4) {
+            let mut read = t.clone();
+            let refused = b.refused();
+            let value = b.rd32(&mut read, off);
+            let known = b.refused() == refused;
+            match t.quiet_word(off, Time(now)) {
+                Some(v) => {
+                    assert_eq!((v, known, &read), (value, true, &t), "{off:#x} at {now}");
+                    quiet += 1;
+                }
+                None if known => {
+                    assert_ne!(read, t, "{off:#x} at {now}");
+                    late += 1;
+                }
+                None => assert!(off >= SPAN || matches!(off % STRIDE, DELTA | 0x1C), "{off:#x}"),
+            }
+        }
+    }
+    assert!(quiet > 100_000 && late > 500, "{quiet} {late}");
 }
 
 #[test]

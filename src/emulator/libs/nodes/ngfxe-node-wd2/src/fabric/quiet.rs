@@ -4,12 +4,14 @@
 //! the controller, its drain and the observer. An empty read changes no source or count in the controller
 //! \[D: `SysIcv::source_rd` counts only a source it serves\]. It need not force an early device phase on its own.
 
-use ngfxe_emu_bus::kind;
+use ngfxe_emu_bus::{Le, View, kind};
 use ngfxe_emu_core::{Effects, Width};
 use ngfxe_ip_wd2::sysicv::{BANK, FIQ_BASE, IRQ_BASE, SIZE, reg};
+use ngfxe_ip_wd2::systimer;
 
 use super::Fab;
 use crate::answer::{Answer, of_row};
+use crate::devs::Devs;
 
 /// Check the actual mapped device as well as the register offset. A moved or aliased
 /// region must go through the ordinary device phase.
@@ -22,6 +24,16 @@ fn controller(r: &ngfxe_emu_bus::Region, w: Width) -> bool {
         (r.base, model),
         (IRQ_BASE, Some(Answer::Icv)) | (FIQ_BASE, Some(Answer::Ficv))
     )
+}
+
+/// The timers' block, looked at as [`controller`] looks at a controller's.
+#[cfg_attr(not(mcu_xlat), allow(dead_code, reason = "the translator's"))]
+fn timers(r: &ngfxe_emu_bus::Region) -> bool {
+    r.kind == kind::MMIO
+        && r.alias_delta == 0
+        && r.accepts(Width::W32)
+        && (r.base, r.size) == (systimer::BASE, systimer::SPAN)
+        && r.dev.and_then(|id| of_row(usize::from(id.0))) == Some(Answer::Timers)
 }
 
 /// An aligned word at one of the two controllers' three source registers.
@@ -44,9 +56,41 @@ fn clear(fx: &Effects) -> bool {
         && !fx.has_trace()
 }
 
+/// Whether nothing waits for the end of step `now`, and the quiet window, which ends at `until`, stands after it.
 #[inline]
-fn before(fx: &Effects, now: u64, until: u64) -> bool {
+pub(crate) fn before(fx: &Effects, now: u64, until: u64) -> bool {
     now.saturating_add(1) < until && !fx.touched() && clear(fx)
+}
+
+fn serves(view: &View<Le>, pa: u32, w: Width) -> bool {
+    view.region_at(pa)
+        .and_then(|i| view.region(i))
+        .is_some_and(|r| controller(r, w))
+}
+
+/// Whether `view` has a controller's source at `pa`.
+#[inline]
+pub(crate) fn is_source(view: &View<Le>, pa: u32, w: Width) -> bool {
+    source(pa, w) && serves(view, pa, w)
+}
+
+/// Whether the source at `pa` ([`is_source`]) names no request.
+#[inline]
+#[cfg_attr(not(mcu_xlat), allow(dead_code, reason = "the translator's"))]
+pub(crate) fn is_empty(d: &Devs, pa: u32) -> bool {
+    let (icv, off) = match pa.wrapping_sub(IRQ_BASE) {
+        off if off < SIZE => (&d.icv, off),
+        _ => (&d.ficv, pa.wrapping_sub(FIQ_BASE)),
+    };
+    icv.source((off / BANK) as usize) == 0
+}
+
+/// The place in the timers' block of the word at `pa`, where `view` has them there.
+#[inline]
+#[cfg_attr(not(mcu_xlat), allow(dead_code, reason = "the translator's"))]
+pub(crate) fn timer(view: &View<Le>, pa: u32) -> Option<u32> {
+    let r = view.region_at(pa).and_then(|i| view.region(i))?;
+    (timers(r) && pa.is_multiple_of(4)).then_some(pa.wrapping_sub(systimer::BASE))
 }
 
 impl Fab {
@@ -57,19 +101,12 @@ impl Fab {
             && before(&self.cx.fx, self.cx.now, self.quiet_until)
             && !self.halted()
             && !self.mem.stores.has_hits()
-            && self.serves(pa, w)
+            && serves(&self.view, pa, w)
     }
 
     /// Whether the word at `pa` is a controller's source.
     pub(crate) fn is_source(&self, pa: u32, w: Width) -> bool {
-        source(pa, w) && self.serves(pa, w)
-    }
-
-    fn serves(&self, pa: u32, w: Width) -> bool {
-        self.view
-            .region_at(pa)
-            .and_then(|i| self.view.region(i))
-            .is_some_and(|r| controller(r, w))
+        is_source(&self.view, pa, w)
     }
 }
 
@@ -83,12 +120,12 @@ pub(super) fn finish(fx: &mut Effects, value: u32, abort: bool) {
 
 #[cfg(test)]
 mod tests {
-    use ngfxe_emu_core::{FaultPolicy, NetId};
+    use ngfxe_emu_core::{AddrSpace, FaultPolicy, NetId, ViewId};
 
     use super::*;
     use crate::answer::answer;
     use crate::map::BLOCKS;
-    use ngfxe_emu_bus::{DevId, Region};
+    use ngfxe_emu_bus::{DecodeGeometry, DevId, Region, Stores, widths};
 
     #[test]
     fn a_moved_or_aliased_register_does_not_qualify() {
@@ -104,6 +141,39 @@ mod tests {
             r.base = if base == IRQ_BASE { FIQ_BASE } else { IRQ_BASE };
             assert!(!controller(&r, Width::W32));
         }
+    }
+
+    #[test]
+    fn a_moved_or_aliased_timer_does_not_qualify() {
+        let index = BLOCKS.iter().position(|b| answer(b) == Answer::Timers).unwrap();
+        let icv = BLOCKS.iter().position(|b| answer(b) == Answer::Icv).unwrap();
+        let mut r = Region::new("timers", systimer::BASE, systimer::SPAN, kind::MMIO);
+        assert!(!timers(&r), "no model");
+        r.dev = Some(DevId(index as u16));
+        assert!(timers(&r));
+        for change in [
+            |r: &mut Region, icv: usize| r.dev = Some(DevId(icv as u16)),
+            |r: &mut Region, _| r.alias_delta = 4,
+            |r: &mut Region, _| r.base += systimer::STRIDE,
+            |r: &mut Region, _| r.size -= systimer::STRIDE,
+            |r: &mut Region, _| r.kind = kind::RAM,
+            |r: &mut Region, _| r.widths = widths::W8 | widths::W16,
+        ] {
+            let mut other = r;
+            change(&mut other, icv);
+            assert!(!timers(&other), "{other:?}");
+        }
+        // and of the timers' own, the words alone, where they are in the view
+        let mut view = View::<Le>::with_geometry(ViewId(0), AddrSpace::Data, DecodeGeometry::DEFAULT);
+        assert_eq!(timer(&view, systimer::BASE), None);
+        view.add(r, &Stores::new()).expect("the timers' region");
+        for off in (0..systimer::SPAN + 8).chain([4u32.wrapping_neg()]) {
+            let word = off < systimer::SPAN && off % 4 == 0;
+            assert_eq!(timer(&view, systimer::BASE.wrapping_add(off)), word.then_some(off));
+        }
+        let at = view.region_at(systimer::BASE).expect("a region");
+        view.region_mut(at).expect("the timers' region").dev = Some(DevId(icv as u16));
+        assert_eq!(timer(&view, systimer::BASE), None, "another device there");
     }
 
     #[test]
@@ -128,7 +198,7 @@ mod tests {
     #[test]
     fn only_an_empty_read_leaves_the_controller_unchanged() {
         use ngfxe_emu_bus::Device;
-        use ngfxe_emu_core::{Access, AccessCtx, AccessKind, AddrSpace, Time};
+        use ngfxe_emu_core::{Access, AccessCtx, AccessKind, Time};
         use ngfxe_ip_wd2::sysicv::{BANKS, SysIcv};
 
         for bank in 0..BANKS {

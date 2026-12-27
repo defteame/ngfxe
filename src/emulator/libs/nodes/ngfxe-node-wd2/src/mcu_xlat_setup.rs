@@ -29,6 +29,8 @@ pub struct McuXlatSetup {
     /// How long, in the core's count, a program that runs from pages only its own domain opens may stay away before
     /// another's takes its place in blocks. 0: such code is the interpreter's.
     pub program: u64,
+    /// Read an interrupt controller's empty SOURCE, and a timer, without leaving a block, at the places that were seen to.
+    pub sources: bool,
     /// Count where the runs leave and why none starts, by address, for the report.
     pub sites: bool,
     /// The compiler's optimisation setting in place of the translator's own (`none`), for a comparison on the desktop.
@@ -43,6 +45,7 @@ impl Default for McuXlatSetup {
             follow: 2,
             resumes: true,
             program: 8 * crate::MCU_HZ,
+            sources: true,
             sites: false,
             opt_level: None,
         }

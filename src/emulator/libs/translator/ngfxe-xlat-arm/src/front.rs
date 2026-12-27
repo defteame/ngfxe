@@ -128,6 +128,12 @@ pub trait Src {
         let _ = pc;
         true
     }
+    /// Whether the word the instruction at `pc` loads is asked of the run's devices ([`crate::ti915t::Ports`]) and not
+    /// looked for in the TLB. None by default; only the TI915T's blocks ask.
+    fn far(&self, pc: u32) -> bool {
+        let _ = pc;
+        false
+    }
     /// A word of code memory read at translation (a PC-relative literal in the code's window): `None` where it is not
     /// plain memory that changes only with the code.
     fn literal(&self, a: u32) -> Option<u32>;

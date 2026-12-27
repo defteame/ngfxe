@@ -28,7 +28,7 @@ use ngfxe_xlat::build::{ExitKind, ExitSite};
 use ngfxe_xlat::exec::{AGAIN, Ctx, Executor, KeyCheck, Left, Link, Lookup, Made, MadeBack};
 use ngfxe_xlat::frame::Frame;
 use ngfxe_xlat::frame::{INSTR, NCTR, STEPS};
-use ngfxe_xlat::guest::Block as _;
+use ngfxe_xlat::guest::{Block as _, Guest};
 use ngfxe_xlat::util::FxMap;
 
 use crate::copies::{Copied, Copier, Copies};
@@ -280,6 +280,8 @@ struct Away {
     epoch: u64,
     /// The windows its copies hold (an index into [`Dispatcher::win_sets`]).
     wins: u16,
+    /// The places its copies hold that ask the run's devices ([`Dispatcher::set_far`]).
+    far: Vec<u32>,
 }
 
 /// What a block's check by content found ([`Dispatcher::enter`]).
@@ -493,6 +495,8 @@ pub struct Dispatcher<E: Executor<G>, G: ArmGuest = Arm7> {
     jc: Box<[(u32, u64, u16)]>,
     /// The stops' keys ([`Dispatcher::set_stops`]).
     stops: Vec<u32>,
+    /// The places whose loads are asked of the run's devices, ascending ([`Dispatcher::set_far`]).
+    far: Vec<u32>,
     /// Keys inside live blocks' code, with each one's block and entry ([`DispatchOptions::resumes`]).
     resume_at: FxMap<u32, (Ref, u16)>,
     /// The invalidations so far.
@@ -570,6 +574,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
             next_id: 1,
             jc: alloc::vec![(u32::MAX, 0, 0); 1 << JC_BITS].into_boxed_slice(),
             stops: Vec::new(),
+            far: Vec::new(),
             resume_at: FxMap::default(),
             epoch: 0,
             frame,
@@ -1041,6 +1046,8 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
     ) -> Option<Ref> {
         let caps = self.exec.caps();
         let wins = self.win_set(copies.parts().0.to_vec());
+        let mut copies = copies;
+        copies.set_far(self.far.clone());
         let making = Copied {
             pc,
             thumb,
@@ -1067,6 +1074,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                 rounds,
                 epoch: self.code_epoch,
                 wins,
+                far: self.far.clone(),
             },
         );
         self.awaiting.insert(k, id);
@@ -1100,6 +1108,11 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                 Made::Block(b, hash) => {
                     // its code as it stands: a page not marked yet takes writes the epoch never hears of
                     if a.flushes != self.stats.flushes || Copies::<G>::hash(&b.spans, src) != hash {
+                        self.stats.stale += 1;
+                        continue;
+                    }
+                    // it holds a place that came to ask the devices, or stopped, while it was away: made again
+                    if a.far != self.far && self.far_moved(&a.far, &b.spans) {
                         self.stats.stale += 1;
                         continue;
                     }
@@ -1270,17 +1283,12 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         self.blocks.get(r).map_or(&[], |b| &b.spans)
     }
 
-    /// One run from block `r` within `budget` (the guest's unit) over `mem` (the arena): the exit applied, its successor
-    /// linked.
-    pub fn run(&mut self, r: Ref, mem: &mut [u8], budget: u64) -> Ran {
-        self.run_at(r, 0, mem, budget)
-    }
-
-    /// One run from block `r`'s entry `e` (0 its start, `n` its `n`-th resume point). The frame's counters start at 0,
-    /// so a run from a resume point also counts the point's straight-line part: its budget is raised by that part and
+    /// One run from block `r`'s entry `e` (0 its start, `n` its `n`-th resume point) within `budget` (the guest's unit)
+    /// over `mem` (the arena) and the run's `ports`: the exit applied, its successor linked. The frame's counters start
+    /// at 0, so a run from a resume point also counts the point's straight-line part: its budget is raised by that part and
     /// its counters lose it at the end ([`Ran::owed`]). Starting them below 0 instead fails on an executor that does not
     /// keep the counters in the frame.
-    pub fn run_at(&mut self, r: Ref, e: u16, mem: &mut [u8], budget: u64) -> Ran {
+    pub fn run_with(&mut self, r: Ref, e: u16, mem: &mut [u8], ports: &mut G::Ports<'_>, budget: u64) -> Ran {
         let owed = self.owed(r, e);
         if e != 0 {
             self.stats.resumed += 1;
@@ -1289,7 +1297,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
             .head
             .start_run(budget.wrapping_add(owed[G::UNIT] as u64), u64::MAX, u64::from(e));
         self.stats.runs += 1;
-        let mut ports = ();
+        let ports = G::ports(ports, owed[G::UNIT] as u64);
         let looker = Looker {
             blocks: &self.blocks,
             jc: &self.jc,
@@ -1304,7 +1312,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                     regs: &mut self.regs,
                     mem,
                     frame: &mut self.frame,
-                    ports: &mut ports,
+                    ports,
                     writes: None,
                     lookup: Some(&looker),
                 },
@@ -1504,6 +1512,34 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         &self.stops
     }
 
+    /// From now on the word the instruction at `pc` loads is asked of the run's devices, or is no more ([`Src::far`]): the
+    /// blocks that hold it go, and are made again as they turn hot. A block does what the interpreter does either way.
+    pub fn set_far(&mut self, pc: u32, far: bool) {
+        match self.far.binary_search(&pc) {
+            Err(i) if far => self.far.insert(i, pc),
+            Ok(i) if !far => {
+                self.far.remove(i);
+            }
+            _ => return,
+        }
+        self.invalidate(pc, pc.wrapping_add(1));
+    }
+
+    /// Whether the load at `pc` is asked of the run's devices ([`Dispatcher::set_far`]).
+    #[must_use]
+    pub fn is_far(&self, pc: u32) -> bool {
+        self.far.binary_search(&pc).is_ok()
+    }
+
+    /// Whether `spans` hold a place that is in one of `then` and the places now, and not in the other.
+    fn far_moved(&self, then: &[u32], spans: &[(u32, u32)]) -> bool {
+        self.far
+            .iter()
+            .chain(then)
+            .filter(|p| self.is_far(**p) != then.binary_search(p).is_ok())
+            .any(|&p| spans.iter().any(|&(lo, hi)| lo <= p && p < hi))
+    }
+
     /// Drops the blocks whose spans meet `[lo, hi)` (their code written) and the refusals; with a block every link and the
     /// jump cache.
     pub fn invalidate(&mut self, lo: u32, hi: u32) {
@@ -1583,7 +1619,20 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
     }
 }
 
-/// A source that also knows the dispatcher's entries ([`Src::entry`]).
+impl<E: Executor<G>, G: ArmGuest + for<'a> Guest<Ports<'a> = ()>> Dispatcher<E, G> {
+    /// One run from block `r` ([`Dispatcher::run_at`]).
+    pub fn run(&mut self, r: Ref, mem: &mut [u8], budget: u64) -> Ran {
+        self.run_at(r, 0, mem, budget)
+    }
+
+    /// One run from block `r`'s entry `e` ([`Dispatcher::run_with`]) of a guest whose blocks reach nothing beside `mem`.
+    pub fn run_at(&mut self, r: Ref, e: u16, mem: &mut [u8], budget: u64) -> Ran {
+        self.run_with(r, e, mem, &mut (), budget)
+    }
+}
+
+/// A source that also knows the dispatcher's entries ([`Src::entry`]) and the places that ask the devices
+/// ([`Src::far`]).
 struct Entries<'a, E: Executor<G>, G: ArmGuest> {
     src: &'a dyn Src,
     dispatcher: &'a Dispatcher<E, G>,
@@ -1610,6 +1659,9 @@ impl<E: Executor<G>, G: ArmGuest> Src for Entries<'_, E, G> {
     }
     fn literal(&self, a: u32) -> Option<u32> {
         self.src.literal(a)
+    }
+    fn far(&self, pc: u32) -> bool {
+        self.dispatcher.is_far(pc)
     }
     fn entry(&self, pc: u32, thumb: bool) -> bool {
         let k = key(pc, thumb);

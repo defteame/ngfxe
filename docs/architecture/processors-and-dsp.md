@@ -101,7 +101,8 @@ The run loop's block lookup and the soft TLB follow [QEMU](https://www.qemu.org)
 run time over the core's own memory follows [v86](https://github.com/copy/v86).
 
 The IR's guest services (page attributes, the instruction cache, the ports, a far read) are optional. The DSP's front
-end uses them all. The MCU's uses none, its I/O leaving the block through the soft TLB's slow path.
+end uses them all. The MCU's uses none but WD2's a far read, for the few device words whose read moves nothing. All
+its other I/O leaves the block through the soft TLB's slow path.
 
 The core never names a translator. It offers its next bundles through its own trait (`Blocks<B>` in
 `ngfxe-cpu-c55x`). `ngfxe-node-upp` binds both translators (`src/lle/crates/xlat.rs`, `src/mcu_xlat.rs`), its cargo
@@ -118,8 +119,10 @@ is mapped. They go by virtual address, together with the page tables' words that
 those words the tables are looked at again. No block runs while the core's TLB still holds a page of code otherwise than
 the tables say it. A block's own fetches put nothing into that TLB: software that changes a page's entry and calls the
 page before it empties the TLB may run the new page where the interpreter runs the old one. The processor promises
-neither. While the MCU runs ahead of the DSP (`mcu-lead`) its code is translated too (`mcu-lead.blocks`):
-each store then notes the old value first, so that a set-back can undo it.
+neither. A load seen to read an interrupt controller's empty `SOURCE` or a timer time and again asks the node for the
+word inside its block, and leaves it where more than the value would come of the read. While the MCU runs ahead of the
+DSP (`mcu-lead`) its code is translated too (`mcu-lead.blocks`): each store then notes the old value first, so that a
+set-back can undo it, and such a load leaves its block.
 
 A program can also unpack or load code into pages of its own, which User may not read by their access bits and only
 the running program's domain opens. That code has a side of its own in the translator (`mcu-xlat.program`), for one

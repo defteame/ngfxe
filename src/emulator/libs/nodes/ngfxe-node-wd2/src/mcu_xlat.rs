@@ -150,6 +150,7 @@ const fn manager(dacr: u32, d: u8) -> bool {
 mod check;
 mod look;
 mod run;
+mod sources;
 
 /// The executor: the desktop's (Cranelift), or the browser's (wasm made at run time).
 #[cfg(not(target_arch = "wasm32"))]
@@ -224,6 +225,12 @@ struct XStats {
     die_entries: u64,
     /// Runs that took the last checks' word ([`Standing`]).
     again: u64,
+    /// The places that came to ask the run's devices, and those given up ([`sources`]); the reads asked for in a run, and
+    /// those answered.
+    places: u64,
+    given_up: u64,
+    asked: u64,
+    answered: u64,
 }
 
 /// What the checks before a run ([`Wd2Node::xlat_try`]) rest on that a run or the interpreter can move, by counts that
@@ -305,6 +312,16 @@ impl Dies {
     }
 }
 
+/// A page a context's TLB makes no entry of: a device's, a hole's, or one the regime does not let be read.
+#[derive(Clone, Copy)]
+struct Apart {
+    /// The page, and the context's count of clears when it was found.
+    va: u32,
+    clears: u32,
+    /// Where it lies, if it may be read.
+    pa: Option<u32>,
+}
+
 /// A value of the domains' register with its TLB (in a register file, the executor's one way to a TLB).
 struct Context {
     dacr: u32,
@@ -313,8 +330,8 @@ struct Context {
     stamp: Stamp,
     /// Its register file while another context's is the dispatcher's; that one's place while its own is.
     regs: Box<Regs>,
-    /// Pages with no entry to make (a device's), by the stamp's count of clears; direct-mapped.
-    none: [(u32, u32); 64],
+    /// The pages with no entry to make, direct-mapped.
+    none: [Apart; 64],
     clears: u32,
     /// The TLB's entries of the dies' pages, a bit each, and the dies that answered with the array when it was last
     /// taken up: no other die has an entry.
@@ -323,6 +340,15 @@ struct Context {
 }
 
 impl Context {
+    /// Where `va` lies, in a page found to have no entry to make and to be readable, while the context stands.
+    #[inline]
+    fn apart(&self, va: u32) -> Option<u32> {
+        let a = &self.none[tlb_index(va) & 63];
+        let page = va & !0xFFF;
+        let pa = a.pa.filter(|_| a.va == page && a.clears == self.clears)?;
+        Some(pa | (va - page))
+    }
+
     /// Follows the dies' answers to `dies`: the entries of those that stopped answering with the array dropped from
     /// `regs`, the pages found without an entry asked again where one began to. How many entries fell.
     fn follow(&mut self, regs: &mut Regs, dies: &Dies) -> u64 {
@@ -368,11 +394,15 @@ struct Side {
     at: usize,
     /// The next context to replace.
     next: usize,
+    places: sources::Places,
 }
 
 /// The translator's part of the node. Not state.
 pub(crate) struct McuXlat {
     mode: McuXlatMode,
+    /// The places that read an empty SOURCE or a timer are learnt, and read it in their blocks ([`sources`]): not in
+    /// the lockstep, which makes each of a run's reads once more.
+    sources: bool,
     /// The arena's owner (the first NOR die).
     owner: StoreId,
     /// The sides: User, the privileged modes.
@@ -466,6 +496,7 @@ impl Side {
             contexts: Vec::new(),
             at: 0,
             next: 0,
+            places: Default::default(),
         }
     }
 
@@ -482,7 +513,12 @@ impl Side {
                         ok,
                         stamp: Stamp::default(),
                         regs: Regs::boxed(),
-                        none: [(1, 0); 64],
+                        // no page begins at 1
+                        none: [Apart {
+                            va: 1,
+                            clears: 0,
+                            pa: None,
+                        }; 64],
                         clears: 0,
                         nor: [0; TLB_N / 64],
                         direct: dies.direct,
@@ -564,6 +600,7 @@ impl McuXlat {
         let check = mode == McuXlatMode::Check;
         Ok(Box::new(McuXlat {
             mode,
+            sources: setup.sources && !check,
             owner,
             sides: execs.map(|e| Side::new(e, check, setup)),
             prog: Program {
@@ -619,6 +656,7 @@ impl McuXlat {
             s.dispatcher.carried_in();
             s.forget();
         }
+        self.sources = own.sources;
         self.view_gen = u64::MAX;
         self.passed = Default::default();
         self.regime = None;
@@ -677,7 +715,8 @@ impl McuXlat {
              instruction, {} run(s) on the last checks' word; TLB {} fill(s) ({} taken up at once), {} refused; {} \
              context(s) taken up, {} emptied, {} \
              entries of a flash chip dropped alone; {} code write(s), {} table write(s), {} remap(s), {} look(s), {} \
-             page(s) of code gone, {} code epoch(s)\nmcuxlat   not tried:",
+             page(s) of code gone, {} code epoch(s); {} place(s) found to read an empty source or a timer, {} \
+             given up, {} of their {} read(s) made in a block\nmcuxlat   not tried:",
             x.cold,
             x.refused,
             x.outside,
@@ -695,6 +734,10 @@ impl McuXlat {
             x.looks,
             x.gone,
             x.revalidations,
+            x.places,
+            x.given_up,
+            x.answered,
+            x.asked,
         ));
         let p = &self.prog;
         if p.gone != 0 {
