@@ -371,25 +371,29 @@ fn fbus_probes_are_not_for_usb() {
     assert_eq!(plug.heard, []);
 }
 
+fn synchronisation() -> Job {
+    Job::Sync {
+        on: Transport::Usb,
+        service: Box::default(),
+        stores: vec![String::from("contacts")],
+        names: Box::default(),
+        obex_max: 0x2000,
+        timeout: LOOK,
+    }
+}
+
 /// A synchronisation asks for the phone's hardware version before anything else: a phone without one would start again
 /// in the middle, and hears no more. One with it is gone on with, to its OBEX, which this one doesn't have.
 #[test]
 fn a_phone_without_a_hardware_version_is_not_synchronised() {
-    let job = || Job::Sync {
-        on: Transport::Usb,
-        service: Box::default(),
-        stores: vec![String::from("contacts")],
-        obex_max: 0x2000,
-        timeout: LOOK,
-    };
     let asked = [(sync::PN_PHONE_INFO, sync::ASK_VERSION.to_vec())];
     let mut plug = Plug::new(Box::new(|_, _| vec![(0x1B, vec![0x01, 0x43, 0x00, 0x08, 0x01, 0x00])]));
-    let (_, result) = work(&mut plug, job());
+    let (_, result) = work(&mut plug, synchronisation());
     assert_eq!(result, Ok(Outcome::Synced(Synced::NoVersion)));
     assert_eq!((plug.heard.as_slice(), plug.open), (&asked[..], false));
     let answer = b"\x01\x43\x00\x08\x00\x01\x49\x0C\x00\x051234\0\0\0\0";
     let mut plug = Plug::new(Box::new(|_, _| vec![(0x1B, answer.to_vec())]));
-    let (_, result) = work(&mut plug, job());
+    let (_, result) = work(&mut plug, synchronisation());
     assert!(
         matches!(&result, Err(JobError::Link(Error::Protocol(w))) if w.contains("OBEX")),
         "{result:?}"

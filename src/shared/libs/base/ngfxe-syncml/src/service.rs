@@ -29,8 +29,6 @@ const DEVINF: &str = "./devinf11";
 const IRMC: &str = "/telecom/";
 const BOOK: usize = 500;
 
-/// The service's name for itself where it speaks first.
-const SERVICE: &str = "ngfxe";
 /// The entries a store holds, at most \[S\].
 pub const ITEMS_MAX: usize = 2_000;
 /// The octets of the entries all stores hold, at most \[S\].
@@ -69,6 +67,25 @@ const KINDS: [StoreKind; STORES] = [
         words: &["note", "memo"],
     },
 ];
+
+/// What the service calls itself and its stores where it speaks first ([`Service::notify_as`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Names {
+    /// Itself.
+    pub service: &'static str,
+    /// Its stores: contacts, the calendar and notes.
+    pub stores: [&'static str; STORES],
+}
+
+impl Default for Names {
+    /// Its own name, and its stores' addresses.
+    fn default() -> Names {
+        Names {
+            service: "ngfxe",
+            stores: KINDS.each_ref().map(|k| k.uri),
+        }
+    }
+}
 
 /// What a store is.
 struct StoreKind {
@@ -389,7 +406,16 @@ impl Service {
     /// None, and nothing changed, where the service has none of the stores.
     #[must_use]
     pub fn notify(&mut self, session: &str, stores: &[&str]) -> Option<Vec<u8>> {
-        let asked: Vec<&StoreKind> = KINDS.iter().filter(|k| stores.contains(&k.uri)).collect();
+        self.notify_as(&Names::default(), session, stores)
+    }
+
+    /// [`Self::notify`] under `names`, for a phone that takes the message from the service it has a profile of alone, and
+    /// compares the names in it with the profile's. `stores` are the stores' addresses all the same, and only this
+    /// message has the other names.
+    #[must_use]
+    pub fn notify_as(&mut self, names: &Names, session: &str, stores: &[&str]) -> Option<Vec<u8>> {
+        let all = KINDS.iter().zip(names.stores);
+        let asked: Vec<_> = all.filter(|(k, _)| stores.contains(&k.uri)).collect();
         if asked.is_empty() {
             return None;
         }
@@ -405,14 +431,14 @@ impl Service {
             commands: 0,
         };
         // the phone's own id is not known yet: `/` is whoever reads it
-        a.header(session, "/", SERVICE);
+        a.header(session, "/", names.service);
         a.w.open(tag::SYNC_BODY);
-        for k in asked {
+        for (k, name) in asked {
             a.w.open(tag::ALERT);
             a.number();
             a.w.text(tag::DATA, "206");
             a.w.open(tag::ITEM);
-            a.place(tag::SOURCE, k.uri);
+            a.place(tag::SOURCE, name);
             if let Some((kind, _)) = k.types.first() {
                 a.w.open(tag::META);
                 a.w.text(tag::TYPE, kind);

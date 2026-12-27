@@ -51,6 +51,6 @@ pub mod tag;
 pub mod wbxml;
 
 pub use self::service::{
-    ITEMS_MAX, OCTETS_MAX, Refused, STORES, Service, Session, Stage, Syncing, TYPE_WBXML, Told, Unput, Waited,
+    ITEMS_MAX, Names, OCTETS_MAX, Refused, STORES, Service, Session, Stage, Syncing, TYPE_WBXML, Told, Unput, Waited,
 };
 pub use self::store::{Entry, Old, Store};

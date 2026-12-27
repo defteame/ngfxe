@@ -692,6 +692,7 @@ pub async fn synchronise(
     p: &mut Peer,
     service: Box<ngfxe_syncml::Service>,
     stores: &[String],
+    names: &ngfxe_syncml::Names,
     timeout: Duration,
     obex_max: usize,
 ) -> Result<Synced, Error> {
@@ -702,7 +703,7 @@ pub async fn synchronise(
     }
     let mut s = obex_to(p, found, Some(sync::TARGET)).await?;
     let client = s.client.clone();
-    let done = sync::run(&mut s.over(p).0, client, service, stores, obex_max).await?;
+    let done = sync::run(&mut s.over(p).0, client, service, (stores, names), obex_max).await?;
     leave(p, &s).await?;
     Ok(done)
 }

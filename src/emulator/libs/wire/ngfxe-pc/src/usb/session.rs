@@ -105,11 +105,12 @@ pub async fn synchronise(
     io: &Io,
     service: Box<ngfxe_syncml::Service>,
     stores: &[String],
+    names: &ngfxe_syncml::Names,
     timeout: Duration,
     obex_max: usize,
 ) -> Result<Synced, Error> {
     match versioned(io, timeout).await? {
-        Some((host, phone)) => synchronise_with(host, &phone, service, stores, obex_max).await,
+        Some((host, phone)) => synchronise_with(host, &phone, service, (stores, names), obex_max).await,
         None => Ok(Synced::NoVersion),
     }
 }
@@ -119,13 +120,13 @@ async fn synchronise_with(
     host: Host,
     phone: &Phone,
     service: Box<ngfxe_syncml::Service>,
-    stores: &[String],
+    asked: (&[String], &ngfxe_syncml::Names),
     obex_max: usize,
 ) -> Result<Synced, Error> {
     let max = u16::try_from(obex_max).unwrap_or(u16::MAX);
     let (mut pair, function, client) = obex(host, phone, &sync::service(), max).await?;
     let mut line = OnLine::new(&mut pair);
-    let done = sync::run(&mut line, client, service, stores, obex_max).await?;
+    let done = sync::run(&mut line, client, service, asked, obex_max).await?;
     pair.close(phone, &function).await?;
     Ok(done)
 }

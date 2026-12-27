@@ -16,7 +16,7 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::time::Duration;
 
-use ngfxe_syncml::{Service, Stage, Store, TYPE_WBXML};
+use ngfxe_syncml::{Names, Service, Stage, Store, TYPE_WBXML};
 use serde::Serialize;
 
 use crate::error::Error;
@@ -107,8 +107,8 @@ impl fmt::Debug for Synced {
     }
 }
 
-/// Synchronises `stores` of `service`, from the open session `client` on, and closes it: OBEX packets of at most
-/// `obex_max` bytes.
+/// Synchronises `stores` of `service`, which begins under `names`, from the open session `client` on, and closes it: OBEX
+/// packets of at most `obex_max` bytes.
 ///
 /// # Errors
 ///
@@ -118,7 +118,7 @@ pub async fn run<C: Carrier>(
     c: &mut C,
     mut client: Client,
     mut service: Box<Service>,
-    stores: &[String],
+    (stores, names): (&[String], &Names),
     obex_max: usize,
 ) -> Result<Synced, Error> {
     if client.connection.is_none() {
@@ -136,8 +136,8 @@ pub async fn run<C: Carrier>(
         .wrapping_add(1)
         .max(1)
         .to_string();
-    let names: Vec<&str> = stores.iter().map(String::as_str).collect();
-    let Some(first) = service.notify(&session, &names) else {
+    let stores: Vec<&str> = stores.iter().map(String::as_str).collect();
+    let Some(first) = service.notify_as(names, &session, &stores) else {
         client.disconnect(c).await?;
         return Ok(Synced::Done(service));
     };

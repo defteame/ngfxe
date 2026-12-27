@@ -202,6 +202,7 @@ pub async fn synchronise(
     link: &mut Link,
     service: Box<ngfxe_syncml::Service>,
     stores: &[String],
+    names: &ngfxe_syncml::Names,
     timeout: Duration,
     obex_max: usize,
 ) -> Result<Synced, Error> {
@@ -212,7 +213,7 @@ pub async fn synchronise(
     let mut pipe = Pipe::open(link).await?;
     let max = u16::try_from(obex_max).unwrap_or(u16::MAX);
     let done = match Client::connect(&mut pipe, Some(sync::TARGET), max).await {
-        Ok(client) => sync::run(&mut pipe, client, service, stores, obex_max).await,
+        Ok(client) => sync::run(&mut pipe, client, service, (stores, names), obex_max).await,
         Err(e) => Err(e),
     };
     pipe.close().await;

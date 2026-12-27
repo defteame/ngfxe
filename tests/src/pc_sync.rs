@@ -9,7 +9,7 @@ use ngfxe_emu_proto::common::LinkId;
 use ngfxe_hostlink::virtual_pc::{Job, JobError, Outcome, Transport, Update};
 use ngfxe_pc::fbus::personal::List;
 use ngfxe_pc::sync::Synced;
-use ngfxe_syncml::Service;
+use ngfxe_syncml::{Names, Service};
 use ngfxe_testkit::trial::{Failed, say};
 
 use crate::fail;
@@ -58,10 +58,17 @@ pub type Did = (&'static str, [u32; 4]);
 /// The job that synchronises `stores` of `pc` over `on`.
 #[must_use]
 pub fn job(pc: &Service, on: Transport, stores: &[&str]) -> Job {
+    job_as(Names::default(), pc, on, stores)
+}
+
+/// [`job`] with a phone that goes by the PC's `names`.
+#[must_use]
+pub fn job_as(names: Names, pc: &Service, on: Transport, stores: &[&str]) -> Job {
     Job::Sync {
         on,
         service: Box::new(pc.clone()),
         stores: stores.iter().map(|s| String::from(*s)).collect(),
+        names: Box::new(names),
         obex_max: if on == Transport::Usb { 0x2000 } else { 0x400 },
         timeout: LOOK,
     }

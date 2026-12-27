@@ -269,7 +269,14 @@ fn session(way: Way, contacts: Vec<Vec<u8>>, pc: Box<Service>) -> (Result<Synced
         let client = Client::connect(&mut phone, obex::files::target(&service), 0x2000)
             .await
             .unwrap();
-        let r = run(&mut phone, client, pc, &[String::from("contacts")], 0x2000).await;
+        let r = run(
+            &mut phone,
+            client,
+            pc,
+            (&[String::from("contacts")], &Names::default()),
+            0x2000,
+        )
+        .await;
         (r, phone)
     });
     for s in 0..60 {

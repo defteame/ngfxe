@@ -189,6 +189,7 @@ impl Syncs {
                     on: *on,
                     service: service.clone(),
                     stores: stores.clone(),
+                    names: Box::default(),
                     obex_max: JobOptions::default().obex_max,
                     timeout: LOOKS,
                 }

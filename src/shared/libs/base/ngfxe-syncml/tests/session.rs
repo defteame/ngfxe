@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use ngfxe_syncml::message::{self, Command, Message};
 use ngfxe_syncml::tag;
 use ngfxe_syncml::wbxml::{self, Writer};
-use ngfxe_syncml::{ITEMS_MAX, Refused, Service, Stage, Told, Unput};
+use ngfxe_syncml::{ITEMS_MAX, Names, Refused, Service, Stage, Told, Unput};
 
 #[path = "session/phones.rs"]
 mod phones;
@@ -565,6 +565,49 @@ fn the_service_can_ask_for_a_session() {
     );
     assert_eq!((held(&s).len(), p.entries.len()), (3, 3));
     assert_eq!(s.take_told(), told(0, 0, 0, 1));
+}
+
+/// The message a service begins with, octet by octet: phones that go by no name in it have been synchronised with this
+/// one, and it stays as it is.
+#[test]
+fn the_message_a_service_begins_with() {
+    let own: [&[u8]; 5] = [
+        b"\x02\x9fSj\0mlq\x031.1\0\x01r\x03SyncML/1.1\0\x01e\x031\0\x01[\x031\0\x01nW\x03/\0\x01\x01gW\x03ngfxe\0\x01\x01\x01k",
+        b"FK\x031\0\x01O\x03206\0\x01TgW\x03contacts\0\x01\x01Z\0\x01S\x03text/x-vcard\0\x01\x01\x01\x01\0\0",
+        b"FK\x032\0\x01O\x03206\0\x01TgW\x03calendar\0\x01\x01Z\0\x01S\x03text/x-vcalendar\0\x01\x01\x01\x01\0\0",
+        b"FK\x033\0\x01O\x03206\0\x01TgW\x03notes\0\x01\x01Z\0\x01S\x03text/plain\0\x01\x01\x01\x01\0\0",
+        b"\x12\x01\x01",
+    ];
+    let all = ["contacts", "calendar", "notes"];
+    let first = Service::default().notify("1", &all).expect("its message");
+    assert_eq!(first, own.concat());
+    assert_eq!(
+        first,
+        Service::default().notify_as(&Names::default(), "1", &all).unwrap()
+    );
+}
+
+/// Under other names it differs in these alone, and the stores are asked for by their addresses all the same.
+#[test]
+fn a_service_begins_under_the_names_a_phone_goes_by() {
+    let names = Names {
+        service: "PC Suite",
+        stores: ["Contacts", "Calendar", "Notes"],
+    };
+    let own: [&[u8]; 5] = [
+        b"\x02\x9fSj\0mlq\x031.1\0\x01r\x03SyncML/1.1\0\x01e\x031\0\x01[\x031\0\x01nW\x03/\0\x01\x01gW\x03PC Suite\0\x01\x01\x01k",
+        b"FK\x031\0\x01O\x03206\0\x01TgW\x03Contacts\0\x01\x01Z\0\x01S\x03text/x-vcard\0\x01\x01\x01\x01\0\0",
+        b"FK\x032\0\x01O\x03206\0\x01TgW\x03Calendar\0\x01\x01Z\0\x01S\x03text/x-vcalendar\0\x01\x01\x01\x01\0\0",
+        b"FK\x033\0\x01O\x03206\0\x01TgW\x03Notes\0\x01\x01Z\0\x01S\x03text/plain\0\x01\x01\x01\x01\0\0",
+        b"\x12\x01\x01",
+    ];
+    let mut s = Service::default();
+    let first = s.notify_as(&names, "1", &["contacts", "calendar", "notes"]);
+    assert_eq!(first.expect("its message"), own.concat());
+    let [head, contacts, _, _, end] = own;
+    let first = s.notify_as(&names, "1", &["contacts"]);
+    assert_eq!(first.expect("its message"), [head, contacts, end].concat());
+    assert_eq!(s.notify_as(&names, "1", &["Contacts"]), None);
 }
 
 /// A phone that keeps notes has them the same as the service's: plain text, and two notes are one only where their

@@ -270,6 +270,8 @@ pub enum Job {
         service: Box<ngfxe_syncml::Service>,
         /// Those to synchronise, by their addresses (`contacts`, `calendar`).
         stores: Vec<String>,
+        /// What the PC calls itself and its stores when it begins.
+        names: Box<ngfxe_syncml::Names>,
         /// The largest OBEX packet; the phone's limit also applies.
         obex_max: usize,
         /// How long to look for the phone.
@@ -1008,10 +1010,11 @@ fn session(l: &mut Link, job: Job) -> Waiting<'_, Result<Outcome, JobError>> {
             on: Transport::Fbus,
             service,
             stores,
+            names,
             obex_max,
             timeout,
         } => Box::pin(async move {
-            pipe::synchronise(l, service, &stores, timeout, obex_max)
+            pipe::synchronise(l, service, &stores, &names, timeout, obex_max)
                 .await
                 .map(Outcome::Synced)
                 .map_err(JobError::Link)
@@ -1152,11 +1155,12 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
             on: Transport::Irda,
             service,
             stores,
+            names,
             obex_max,
             timeout,
         } => Box::pin(async move {
             let mut p = station(io, seed);
-            ir::synchronise(&mut p, service, &stores, timeout, obex_max)
+            ir::synchronise(&mut p, service, &stores, &names, timeout, obex_max)
                 .await
                 .map(Outcome::Synced)
                 .map_err(JobError::Irda)
@@ -1264,11 +1268,12 @@ fn cable(io: Io, job: Job) -> Waiting<'static, Result<Outcome, JobError>> {
         Job::Sync {
             service,
             stores,
+            names,
             obex_max,
             timeout,
             ..
         } => Box::pin(async move {
-            usb::session::synchronise(&io, service, &stores, timeout, obex_max)
+            usb::session::synchronise(&io, service, &stores, &names, timeout, obex_max)
                 .await
                 .map(Outcome::Synced)
                 .map_err(JobError::Link)
