@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use js_sys::{Array, Object, Reflect, Uint8Array};
-use ngfxe_app_model::content::cable::{LINKS, PcIdent, Seen};
+use ngfxe_app_model::content::cable::{LINKS, PcIdent, Seen, Upload};
 use ngfxe_app_model::content::headset::HeadsetCmd;
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::{ContentFile, QueueCmd};
@@ -23,6 +23,24 @@ pub fn main() {}
 /// The strings of a JavaScript array (anything else skipped).
 fn strings(a: &Array) -> Vec<String> {
     a.iter().filter_map(|v| v.as_string()).collect()
+}
+
+/// What a picture the phone uploads is told as ([`VirtualPc::exchange`]).
+fn upload(told: &Array) -> Upload {
+    let name = told.get(0).as_string().unwrap_or_default();
+    let octets = |k: u32| told.get(k).as_f64().map_or(0, |n| n as u32);
+    match (told.length(), told.get(1).dyn_into::<Uint8Array>()) {
+        (2, Ok(data)) => Upload::Here {
+            name,
+            data: data.to_vec(),
+        },
+        (3, _) => Upload::Coming {
+            name,
+            done: octets(1),
+            total: octets(2),
+        },
+        _ => Upload::Broken,
+    }
 }
 
 /// A file for the page: `{ name, mime, bytes }`, and with `saved` (how many of the phone's files it holds, and their length)
@@ -113,7 +131,9 @@ impl VirtualPc {
     /// cable the PC holds (`held`, bits); the phone's `bytes` (a `Uint8Array` a link) and the `notes` on waiting work (an
     /// array of strings a link), both in the bits' order; the links a restore re-plugged (`replugged`, bits); whether there
     /// is a SIM `card` in the phone; the phone's Sync `service`, where the last exchange asked for it (`PcModule::lent`); the
-    /// part of its flash that has its contacts (`memory`), where the last answer asked for it. Returns
+    /// part of its flash that has its contacts (`memory`), where the last answer asked for it; and the pictures it `uploads`
+    /// to the operator's picture server (an array each: name, octets here, octets in all; name, bytes; nothing: broken
+    /// off). Returns
     /// `{ out, want, there, cable_in, cable_again, cable_free, sync_asks, sync_out, sync_back, memory, lines, busy }`: the
     /// PC's bytes for each link, the links it wants and those it is there on with no work (bits), whether the USB cable goes
     /// into the phone now, whether it goes out and in again because the phone has not noticed it, whether nothing needs it
@@ -139,12 +159,16 @@ impl VirtualPc {
         card: bool,
         service: Option<Vec<u8>>,
         memory: Option<Vec<u8>>,
+        uploads: Option<Array>,
     ) -> Result<Object, JsValue> {
         if let Some(s) = service {
             self.m.lent(&s);
         }
         if let Some(memory) = &memory {
             self.m.memory(memory);
+        }
+        for u in uploads.iter().flat_map(Array::iter) {
+            self.m.uploaded(upload(&Array::from(&u)));
         }
         let seen: [Seen; LINKS] = core::array::from_fn(|k| {
             let (at, bit) = (k as u32, 1 << k);

@@ -778,6 +778,30 @@ pub struct SyncReport {
     pub short: bool,
 }
 
+/// A picture the phone uploads to the operator's picture server ([`crate::Event::Upload`]). One comes at a time: the next
+/// word is about the same picture until it is here or broken off.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Upload {
+    /// It is coming.
+    Coming {
+        /// Its file's name, as the phone gives it.
+        name: String,
+        /// The octets of its request that are here.
+        done: u32,
+        /// Of.
+        total: u32,
+    },
+    /// It is here, whole.
+    Here {
+        /// Its file's name, as the phone gives it.
+        name: String,
+        /// Its octets.
+        data: Vec<u8>,
+    },
+    /// Not all of it came: the phone stopped, or its connection ended.
+    Broken,
+}
+
 /// The result of a suite offered over the air ([`crate::Command::OtaOffer`]): its descriptor's address on the
 /// operator, or why it was not offered, and the line printed.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

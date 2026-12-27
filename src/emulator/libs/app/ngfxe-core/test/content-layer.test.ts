@@ -356,9 +356,19 @@ describe("the content layer", () => {
     await settle();
   };
   const INFRARED: SendsFiles = { pc: "a PC", by: ["infrared"] };
-  /** A slice's exchange: whether the phone opens its infrared, and what it said on it. */
-  const slice = (state: { hook: ((...args: never[]) => unknown) | null }, opens: boolean, ir: number[] = []) =>
-    had(state.hook, "hook")(...([1n, 2n, 0, 0, [NONE, new Uint8Array(ir), NONE, NONE], [], 0, true, opens] as never[]));
+  /** A slice's exchange: whether the phone opens its infrared, what it said on it, and the pictures it uploads. */
+  const slice = (
+    state: { hook: ((...args: never[]) => unknown) | null },
+    opens: boolean,
+    ir: number[] = [],
+    uploads?: unknown[],
+  ) => {
+    const said = [NONE, new Uint8Array(ir), NONE, NONE];
+    return had(
+      state.hook,
+      "hook",
+    )(...([1n, 2n, 0, 0, said, [], 0, true, undefined, undefined, uploads, opens] as never[]));
+  };
   /** The hook's answer that the PC is there on the infrared link, with nothing to do. */
   const THERE = { want: 0, there: 2, busy: false, lines: [] };
 
@@ -398,6 +408,22 @@ describe("the content layer", () => {
     event({ type: "state", state: "running" });
     await settle();
     expect([FakePc.made.length, state.wakes]).toEqual([1, 2]);
+  });
+
+  it("loads the PC's module for a picture the phone uploads, which waits for it", async () => {
+    FakePc.made = [];
+    const { load, loads } = loader();
+    const { state, event } = started(load);
+    await runs(event, INFRARED);
+    expect(slice(state, false)).toMatchObject(THERE);
+    const picture = [["Image(1).jpg", new Uint8Array([0xff, 0xd8])]];
+    // no link is open and the phone says nothing on one: the picture alone asks for the PC
+    expect(slice(state, false, [], picture)).toMatchObject({ late: true });
+    await settle();
+    await settle();
+    expect([loads(), FakePc.made.length]).toEqual([1, 1]);
+    expect(slice(state, false, [], picture)).toMatchObject({ busy: true });
+    expect(had(FakePc.made[0], "PC module").exchanges.map((x) => x.at(-2))).toEqual([picture]);
   });
 
   it("is there for the next phone without the PC of the one before", async () => {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// What the card beside the phone says of a file that came from the phone: coming, here, saved, or not all of it. Nothing
-// is on the PC before the person saves it, and none of the words name the way it came.
+// What the card beside the phone says of a file that came from the phone: coming, here, saved, not all of it, or not kept
+// because the list is full of uploaded pictures. Nothing is on the PC before the person saves it, and none of the words
+// name the way it came.
 
 import { filesSize } from "../files/memoryCard";
 import { formatPercent, formatSize } from "@ngfxe/ui-kit/format";
@@ -30,7 +31,10 @@ export const howItComes = (pc: string) =>
 /** A file that can be saved. */
 export const isHere = (f: ReceivedFile) => f.stage.stage === "here";
 
-export const nameOfCame = (f: ReceivedFile) => f.name ?? "A file without a name";
+export const nameOfCame = (f: ReceivedFile) =>
+  f.stage.stage === "not_kept" && f.stage.files > 1
+    ? `${String(f.stage.files)} pictures`
+    : (f.name ?? "A file without a name");
 
 /** The share here, percent; null where the phone didn't say how long it is. */
 export function camePercent(f: ReceivedFile): number | null {
@@ -50,6 +54,10 @@ export function came(f: ReceivedFile, saved: boolean): Came {
     }
     case "broken":
       return { tone: "bad", line: "Not all of it came. Send it again on the phone.", facts: [] };
+    case "not_kept": {
+      const line = "Not kept: this list is full. Clear some files here, then send it again on the phone.";
+      return { tone: "bad", line, facts: [] };
+    }
     case "here":
       // its button says Save again: the row has no room for the kind beside it
       return saved

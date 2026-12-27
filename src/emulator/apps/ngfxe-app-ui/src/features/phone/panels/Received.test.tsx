@@ -114,6 +114,18 @@ describe("files from the phone", () => {
     expect(card()).not.toBeNull();
   });
 
+  it("say in one row that pictures were not kept, which can be cleared and not saved", async () => {
+    const { clear, sends } = await phone();
+    sends(IRIS, { ...file(2, "Lake.jpg", { stage: "not_kept", files: 2 }), kind: "jpeg" });
+    const row = screen.getByRole("listitem", { name: "2 pictures" });
+    expect(row).toHaveTextContent(
+      /Not kept: this list is full\. Clear some files here, then send it again on the phone\./,
+    );
+    expect(screen.queryByRole("button", { name: /^Save.*2 pictures/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear: 2 pictures" }));
+    expect(clear).toHaveBeenCalledExactlyOnceWith(["received/2"]);
+  });
+
   it("keep the keyboard's place in the list as they are saved and cleared", async () => {
     const { clear, sends } = await phone();
     sends(IRIS, OTTO);

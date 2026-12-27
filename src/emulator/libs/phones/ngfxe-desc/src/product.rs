@@ -524,6 +524,9 @@ pub struct Abilities {
     pub sync: Fact<NetProgram>,
     /// It shows a flash text as it comes; false: it keeps one as any other text.
     pub flash_texts: Fact<bool>,
+    /// Where its gallery uploads pictures to a server on the network whose address its person types in there, in the menus'
+    /// words with ` › ` between them (`Gallery › Images › Options › Image uploader`).
+    pub upload_menu: Fact<&'static str>,
 }
 
 /// A program of the phone's own that uses a service on the network, and how it gets its settings.
@@ -624,6 +627,7 @@ impl Abilities {
             download_slots: Fact::Unknown(why),
             sync: Fact::Unknown(why),
             flash_texts: Fact::Unknown(why),
+            upload_menu: Fact::Unknown(why),
         }
     }
 }

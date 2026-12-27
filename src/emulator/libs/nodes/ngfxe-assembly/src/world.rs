@@ -18,6 +18,7 @@
 //! | the MMSC: messages in and out, those the phone would not take, the echo | [`World::mms_in`], [`World::mms_sent`], [`World::mms_refused`], [`World::mms_echo`] |
 //! | the mail service: mails in and out, the phone's mailbox for a host that keeps it | [`World::mail_in`], [`World::mail_sent`], [`World::mailbox_back`], [`World::mailbox`] |
 //! | the Sync service: entries in, its report | [`World::sync_in`], [`World::sync_report`] |
+//! | the pictures the phone uploads | [`World::uploads`] |
 //! | the Sync service lent to a computer, and back | [`World::sync_service`], [`World::sync_back`] |
 //! | a suite offered over the air | [`World::ota_offer`] |
 //!
@@ -38,6 +39,7 @@ use ngfxe_emu_core::mms::{MmsMessage, MmsRefused};
 use ngfxe_emu_core::relay;
 use ngfxe_emu_core::surface::{Call, HostEvent, Network};
 use ngfxe_emu_core::sync::{SyncEntry, SyncReport};
+use ngfxe_emu_core::upload::Upload;
 #[cfg(feature = "node-tiku")]
 use ngfxe_node_tiku::TikuOptions;
 #[cfg(feature = "node-upp")]
@@ -370,6 +372,13 @@ impl World<'_> {
     /// What the Sync service has to tell since the last call.
     pub fn sync_report(&mut self) -> Option<SyncReport> {
         self.0.as_mut()?.net.sync_report()
+    }
+
+    /// Pushes the pictures the phone uploads onto `out`, as far as they came since the last call.
+    pub fn uploads(&mut self, out: &mut Vec<Upload>) {
+        if let Some(l) = &mut self.0 {
+            out.extend(l.net.uploads());
+        }
     }
 
     /// Pushes the messages the phone would not take since the last call onto `out`, oldest first.

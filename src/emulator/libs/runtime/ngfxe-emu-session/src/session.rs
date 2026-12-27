@@ -466,6 +466,7 @@ impl Session {
         self.mail_sent();
         self.mailbox();
         self.sync_report();
+        self.uploads();
         self.mms_refused();
         self.sound_requests();
         self.relay_asks();
@@ -570,6 +571,15 @@ impl Session {
     pub fn sync_service(&mut self) -> Option<SyncService> {
         let mut nodes = self.assembled.machine.nodes_mut().iter_mut();
         nodes.find_map(|n| n.world().sync_service())
+    }
+
+    /// The pictures the phone uploads, as far as they came.
+    fn uploads(&mut self) {
+        let mut all = Vec::new();
+        for n in self.assembled.machine.nodes_mut() {
+            n.world().uploads(&mut all);
+        }
+        self.drivers.events.extend(all.into_iter().map(crate::upload::event));
     }
 
     /// What the operator's Sync service has to tell (nothing without one).

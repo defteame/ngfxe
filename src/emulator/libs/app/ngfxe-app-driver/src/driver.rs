@@ -323,6 +323,10 @@ pub struct Phone<E: Opens> {
     cable_back: Option<u64>,
     /// The PC module asked for the phone's contacts from its memory: the next exchange hands them over.
     pc_memory: bool,
+    /// The pictures the phone uploads, for the PC module's next exchange.
+    uploads: Vec<ngfxe_app_model::content::cable::Upload>,
+    /// The PC module was last told that one is coming.
+    uploading: bool,
     fast: bool,
     paused: bool,
     /// Guest time stops when it reaches this, µs (`PhoneCmd::RunFor`: a test driver's key held for the machine's time).
@@ -556,6 +560,8 @@ impl<E: Opens> Phone<E> {
             made_room: None,
             cable_back: None,
             pc_memory: false,
+            uploads: Vec::new(),
+            uploading: false,
             fast: false,
             paused: false,
             pause_at: None,

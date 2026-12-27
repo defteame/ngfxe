@@ -171,7 +171,7 @@ pub(crate) fn parse(values: &[String], out: Option<&str>) -> Result<Option<Box<A
 
 /// `name` as a file of `dir` that is not there yet: its characters a file system would take for a path left out, a number
 /// before its extension where it is taken.
-fn place(dir: &Path, name: &str) -> PathBuf {
+pub(super) fn place(dir: &Path, name: &str) -> PathBuf {
     let name: String = name
         .chars()
         .map(|c| {
@@ -199,7 +199,7 @@ fn place(dir: &Path, name: &str) -> PathBuf {
 }
 
 /// Writes a file a person keeps, whole or not at all, and its folder with it.
-fn write(at: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(super) fn write(at: &Path, bytes: &[u8]) -> std::io::Result<()> {
     write_atomic(at, &process_tmp(at), bytes).map_err(|e| e.error)
 }
 

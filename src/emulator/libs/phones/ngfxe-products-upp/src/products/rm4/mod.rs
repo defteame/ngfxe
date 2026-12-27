@@ -581,6 +581,7 @@ pub static PRODUCT: Product = Product {
             "survey:runs: a text of class 0 stands on the screen with its words as it comes, with no key pressed; \
              Read opens it [C:run]",
         ),
+        upload_menu: Fact::Unknown("no program that uploads pictures"),
     },
     legality: &[],
 };

@@ -29,7 +29,7 @@ use crate::options::{BatteryOptions, SessionOptions, SettingsFormat};
 use crate::payload::{
     Diagnostic, FrameFormat, HostPoint, InputKind, InputSupply, Line, Mailbox, MmsPart, NetAnswer, NetEvent,
     NetRequest, OsmoLine, OtaAnswer, PowerEvent, RelayAnswer, RelayAsk, ReportSection, RewindFailure, ScenarioEvent,
-    ShadowEvent, Shot, SnapshotTaken, SoundAnswer, SyncEntry, SyncReport,
+    ShadowEvent, Shot, SnapshotTaken, SoundAnswer, SyncEntry, SyncReport, Upload,
 };
 use crate::position::Notice;
 
@@ -489,6 +489,9 @@ pub enum Event {
         /// The phone did not know what it was asked to fetch, where it otherwise rejected the message.
         unknown: bool,
     },
+    /// A picture the phone uploads to the operator's picture server, as it comes. Emitted at the stop after some of it
+    /// came: how far it is by then, once. A replay emits it too.
+    Upload(Upload),
 }
 
 impl Event {
@@ -535,6 +538,7 @@ impl Event {
             | Event::Sync(_)
             | Event::Mailbox(_)
             | Event::MmsRefused { .. }
+            | Event::Upload(_)
             | Event::SoundRequest { .. }
             | Event::RelayAsk(_) => Vec::new(),
         }

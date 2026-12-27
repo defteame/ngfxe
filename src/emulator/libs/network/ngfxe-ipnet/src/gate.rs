@@ -176,6 +176,8 @@ pub struct Ctx<'a> {
     pub mms: Option<&'a mut crate::mms::Mmsc>,
     /// The operator's Sync service, when the network has one.
     pub sync: Option<&'a mut crate::sync::Sync>,
+    /// The operator's picture server.
+    pub pictures: &'a mut crate::pictures::Pictures,
     /// The Java apps offered over the air ([`crate::apps`]).
     pub apps: &'a crate::apps::Apps,
     /// The network has the streaming server ([`crate::stream`]): the home page links its clip.
@@ -298,6 +300,9 @@ pub fn handle(r: &Req, wsp: bool, ctx: &mut Ctx<'_>) -> Resp {
     {
         return sync.serve(r);
     }
+    if host == crate::pictures::HOST {
+        return ctx.pictures.serve(r);
+    }
     if host == crate::apps::HOST {
         return ctx.apps.serve(r).unwrap_or_else(|| Resp::not_found(m));
     }
@@ -326,6 +331,7 @@ mod tests {
             room: usize::MAX,
             mms: None,
             sync: None,
+            pictures: alloc::boxed::Box::leak(alloc::boxed::Box::default()),
             apps: &crate::apps::NONE,
             stream: false,
         }
@@ -354,6 +360,7 @@ mod tests {
             room: usize::MAX,
             mms: None,
             sync: None,
+            pictures: alloc::boxed::Box::leak(alloc::boxed::Box::default()),
             apps: &crate::apps::NONE,
             stream: false,
         };
@@ -429,6 +436,7 @@ mod tests {
             room: usize::MAX,
             mms: None,
             sync: None,
+            pictures: alloc::boxed::Box::leak(alloc::boxed::Box::default()),
             apps: &crate::apps::NONE,
             stream: false,
         };
@@ -492,6 +500,7 @@ mod tests {
             room: usize::MAX,
             mms: None,
             sync: None,
+            pictures: alloc::boxed::Box::leak(alloc::boxed::Box::default()),
             apps: &crate::apps::NONE,
             stream: false,
         };

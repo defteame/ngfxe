@@ -197,6 +197,7 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
         card_slot: true,
         card_menu: res.product.and_then(|p| p.abilities.card_menu.value()),
         broadcast_menu: res.product.and_then(|p| p.abilities.broadcast_menu.value()),
+        upload_menu: res.product.and_then(|p| p.abilities.upload_menu.value()),
         broadcast_topic_first: res.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
         special_texts: res.product.and_then(special_texts),
         flash_texts: res.product.and_then(|p| p.abilities.flash_texts.value()) == Some(true),
@@ -287,6 +288,8 @@ mod tests {
                     "{}",
                     board.id
                 );
+                assert_eq!(m.upload_menu, product.abilities.upload_menu.value(), "{}", board.id);
+                assert!(m.upload_menu.is_some(), "{}: its gallery uploads pictures", board.id);
                 let short = &die[..len - 0x1000];
                 match image_machine("short.nor", short) {
                     Some(Err(ResolveError::Other(why))) => assert!(why.starts_with("is "), "{why}"),

@@ -117,6 +117,10 @@ pub(crate) struct Front {
     /// calendar.vcs, notes.txt)
     #[arg(long, value_name = "DIR", help_heading = "ngfxe")]
     pub(super) sync_out: Option<String>,
+    /// Save each picture the phone uploads to http://pictures.operator (the image uploader in its Gallery) in DIR under
+    /// its own name (made if missing; a name that is taken gets a number)
+    #[arg(long, value_name = "DIR", help_heading = "ngfxe")]
+    pub(super) pictures_out: Option<String>,
     /// Offer a Java app over the air (FILE.jad, with the JAR its MIDlet-Jar-URL names beside it) at
     /// http://apps.operator/<name>.jad, linked from the operator's home page; repeatable; needs --net
     /// gprs=1,internet=operator (or host)

@@ -274,6 +274,7 @@ fn fold_face() -> Face {
         sensors: Vec::new(),
         browser_home: None,
         broadcast_menu: None,
+        upload_menu: None,
         broadcast_topic_first: false,
         special_texts: None,
         flash_texts: false,

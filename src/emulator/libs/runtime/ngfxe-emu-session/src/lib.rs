@@ -59,6 +59,7 @@ pub(crate) mod sounds;
 pub mod surface;
 pub(crate) mod sync;
 pub mod trace;
+pub(crate) mod upload;
 mod xlat;
 
 pub use api::{Apart, Finish, GuestDuration, OpenError, RunStop, Setting, Settings, Status, TakenBy};

@@ -29,6 +29,9 @@
 //! With `--net sync=on` it is the operator's Sync service too: SyncML over HTTP, for a phone's contacts, calendar and
 //! tasks ([`sync`]).
 //!
+//! It is the operator's picture server as well: the pictures a phone's image uploader posts go to the host
+//! ([`pictures`]).
+//!
 //! With `--net relay=on` the host carries a phone's own connections to addresses outside the network ([`relay`]), and
 //! those the phone opens through the proxy for its own TLS ([`relay::tunnel`]). Otherwise such a packet gets ICMP
 //! network unreachable (RFC 792); a UDP datagram to a port nobody serves gets port unreachable, and a TCP segment a
@@ -60,6 +63,7 @@ pub mod http;
 pub mod inet;
 pub mod mail;
 pub mod mms;
+pub mod pictures;
 pub mod poc;
 pub mod probe;
 pub mod relay;
@@ -183,6 +187,8 @@ pub struct Network {
     mail: Option<alloc::boxed::Box<mail::Service>>,
     /// The Sync service ([`sync`], `--net sync=on`), saved in `net.sync`.
     sync: Option<alloc::boxed::Box<sync::Sync>>,
+    /// The picture server ([`pictures`]), in no section: it keeps nothing the phone could ask for.
+    pictures: pictures::Pictures,
     /// The suites offered over the air ([`apps`]): content outside the phone, in no section (a restoring session
     /// offers its own).
     pub apps: apps::Apps,
@@ -230,6 +236,7 @@ impl Network {
             stream: services.stream.then(alloc::boxed::Box::default),
             mail: services.mail.then(alloc::boxed::Box::default),
             sync: services.sync.then(alloc::boxed::Box::default),
+            pictures: pictures::Pictures::default(),
             apps: apps::Apps::default(),
             notes: Vec::new(),
             say: false,
@@ -341,6 +348,7 @@ impl Network {
             room: usize::MAX,
             mms: self.mms.as_deref_mut(),
             sync: self.sync.as_deref_mut(),
+            pictures: &mut self.pictures,
             apps: &self.apps,
             stream: self.stream.is_some(),
         };
@@ -558,8 +566,28 @@ impl Network {
             .unwrap_or_default()
     }
 
-    /// The phone has closed its last data connection, or left GPRS: a synchronisation it was in the middle of has ended.
+    /// The pictures the phone uploads, as far as they came since the last call, for the host.
+    pub fn take_uploads(&mut self) -> Vec<ngfxe_emu_core::upload::Upload> {
+        self.pictures.take_news()
+    }
+
+    /// Hears from the picture server which picture's connection is gone, and moves its notes into the network's.
+    fn pictures_said(&mut self) {
+        self.pictures.settle(&self.tcp.conns);
+        for n in self.pictures.take_notes() {
+            self.note(format_args!("{n}"));
+        }
+    }
+
+    /// The phone has closed its last data connection, or left GPRS: a synchronisation it was in the middle of has ended,
+    /// and a picture has broken off, its connection let go.
     pub fn phone_left(&mut self) {
+        for i in 0..CONNS {
+            if pictures::comes(&self.tcp.conns[i]) {
+                (self.tcp.conns[i], self.svc[i]) = Default::default();
+            }
+        }
+        self.pictures_said();
         if let Some(s) = self.sync.as_deref_mut() {
             s.phone_left();
             self.sync_said();
@@ -881,6 +909,11 @@ impl Network {
             return;
         }
         if self.svc[i].answered {
+            // the rest of a request refused at its head goes nowhere, and makes room for what follows
+            let rest = &mut self.tcp.conns[i].recv;
+            if rest.len() > http::HEAD_MAX {
+                rest.clear();
+            }
             return;
         }
         let proxy = self.svc[i].proxy;
@@ -974,6 +1007,7 @@ impl Network {
             self.sync_said();
         }
         self.poll_tcp(now);
+        self.pictures_said();
         if let Some(m) = self.mail.as_deref_mut() {
             m.settle(&self.tcp.conns);
         }

@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use js_sys::{Array, Float64Array, Function, Reflect, Uint8Array};
-use ngfxe_app_model::content::cable::{Exchanged, Seen, SyncTurn};
+use ngfxe_app_model::content::cable::{Exchanged, Seen, SyncTurn, Upload};
 use ngfxe_app_proto::protocol::sound_ring::carry;
 use ngfxe_app_proto::protocol::{Event, SoundAsk};
 use ngfxe_emu_proto::PcmHeader;
@@ -584,10 +584,12 @@ impl Host for Services {
     /// `Uint8Array`s in that order), the notes on each (an array of arrays of strings), the links a restore re-plugged
     /// (bits), whether there is a SIM card in the phone, the operator's Sync service where the last answer asked for it (a
     /// `Uint8Array`, empty without one), the part of the phone's flash that has its contacts where the last answer asked for
-    /// it (else undefined), and whether a link the PC is there on is opened now ([`PcIn::opens`], which the PC module has no
-    /// use for); it answers `{ out, want, there, cable_in, cable_again, cable_free, sync_asks, sync_out, sync_back, memory,
-    /// lines, busy }` (the PC module's `VirtualPc.exchange`), or `late: true` beside them while that module is still loading
-    /// ([`PcOut::late`]). The hook calls nothing of this module: the core is borrowed while it runs.
+    /// it (else undefined), the pictures the phone uploads (an array of each's name, octets here and octets in all while it
+    /// comes, its name and its bytes once it is here, nothing where it broke off; else undefined), and whether a link the
+    /// PC is there on is opened now ([`PcIn::opens`], which the PC module has no use for); it answers `{ out, want, there,
+    /// cable_in, cable_again, cable_free, sync_asks, sync_out, sync_back, memory, lines, busy }` (the PC module's
+    /// `VirtualPc.exchange`), or `late: true` beside them while that module is still loading ([`PcOut::late`]). The hook
+    /// calls nothing of this module: the core is borrowed while it runs.
     fn pc(&mut self, x: &PcIn) -> Option<PcOut> {
         let hook = self.pc_hook.as_ref()?;
         let bits = |f: fn(&Seen) -> bool| x.links.iter().rev().fold(0, |b, l| (b << 1) | u8::from(f(l)));
@@ -607,6 +609,12 @@ impl Host for Services {
         args.push(&service.map_or(JsValue::UNDEFINED, |s| Uint8Array::from(s).into()));
         let memory = x.memory.as_deref();
         args.push(&memory.map_or(JsValue::UNDEFINED, |m| Uint8Array::from(m).into()));
+        let uploads: Array = x.uploads.iter().map(upload).collect();
+        args.push(&if x.uploads.is_empty() {
+            JsValue::UNDEFINED
+        } else {
+            uploads.into()
+        });
         args.push(&JsValue::from_bool(x.opens));
         let r = match hook.apply(&JsValue::NULL, &args) {
             Ok(r) if r.is_object() => r,
@@ -651,6 +659,16 @@ impl Host for Services {
             busy: field("busy").as_bool().unwrap_or(false),
             late: field("late").as_bool().unwrap_or(false),
         })
+    }
+}
+
+/// A picture the phone uploads, as the PC module's hook is given it ([`Host::pc`]).
+fn upload(u: &Upload) -> Array {
+    let of = |all: &[JsValue]| all.iter().collect();
+    match u {
+        Upload::Coming { name, done, total } => of(&[name.into(), (*done).into(), (*total).into()]),
+        Upload::Here { name, data } => of(&[name.into(), Uint8Array::from(data.as_slice()).into()]),
+        Upload::Broken => Array::new(),
     }
 }
 

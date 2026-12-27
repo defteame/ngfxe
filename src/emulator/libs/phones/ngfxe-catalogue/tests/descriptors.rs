@@ -237,6 +237,7 @@ impl Walker {
             download_slots,
             sync,
             flash_texts,
+            upload_menu,
         } = abilities;
         self.fact(&format!("{designator}.abilities.multimedia"), multimedia);
         self.fact(&format!("{designator}.abilities.java"), java);
@@ -259,6 +260,7 @@ impl Walker {
         self.fact(&format!("{designator}.abilities.download_slots"), download_slots);
         self.fact(&format!("{designator}.abilities.sync"), sync);
         self.fact(&format!("{designator}.abilities.flash_texts"), flash_texts);
+        self.fact(&format!("{designator}.abilities.upload_menu"), upload_menu);
         for l in *legality {
             self.legality(designator, l);
         }

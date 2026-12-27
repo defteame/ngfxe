@@ -6,6 +6,9 @@
 //! driver (`ngfxe-app-driver`, whose web build leaves `content` off) hands them over, natively to the module itself, in
 //! the browser to the PC's wasm module through its hook.
 
+/// What the operator's picture server tells of the pictures the phone uploads (`super::module::PcModule::uploaded`).
+pub use ngfxe_emu_proto::payload::Upload;
+
 /// How many links there are between a phone and the PC, and every exchange has them in one order: FBUS, IrDA, Bluetooth,
 /// USB.
 pub const LINKS: usize = 4;

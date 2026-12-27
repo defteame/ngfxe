@@ -3,7 +3,7 @@
 // Actions, *From the phone*): a row each, what to do and where ("Call 555 0100"), and what happens, in a line short
 // enough to stand on one line in the menu at every density. The numbers, the addresses and the waits are the network's
 // own (`@ngfxe/core/operator-services.json`, written by `cargo xtask gen ts` from ngfxe-vnet's dial plan and default
-// cell and ngfxe-ipnet's push-to-talk service and home page); only the words are the page's.
+// cell and ngfxe-ipnet's push-to-talk service, home page and picture server); only the words are the page's.
 
 import services from "@ngfxe/core/operator-services.json" with { type: "json" };
 
@@ -21,16 +21,25 @@ export const SERVICES_TITLE = "From the phone";
 export const NO_NETWORK =
   "No network. Turn on Emulate operator network (Configuration › Network and internet), then restart the phone.";
 
+/** A way in the phone's menus, which breaks after a ›, never before it. */
+const inMenus = (way: string) => way.replaceAll(" ›", "\u00a0›");
+
 /** What a person does first where the phone's streaming player takes no access point from the operator: the way to it in
- *  the phone's menus (`stream_menu`), which breaks after a ›, never before it. */
+ *  the phone's menus (`stream_menu`). */
 function chooseFirst(way: string): string {
-  return `First choose the access point: ${way.replaceAll(" ›", "\u00a0›")}.`;
+  return `First choose the access point: ${inMenus(way)}.`;
+}
+
+/** What a person does first where the phone uploads pictures: the server's address goes into its uploader's settings
+ *  (`upload_menu`), and the server takes any user name and password. */
+function addFirst(way: string): string {
+  return `First add it on the phone: ${inMenus(way)}, with any user name and password.`;
 }
 
 /** One thing to reach: its kind (the row's icon), what to do (`verb`) and where (`to`: a number or an address, `literal`;
  *  or words for any), what happens, and what to do first where there is something (`first`, a sentence). */
 export interface ServiceRow {
-  kind: "call" | "message" | "mail" | "stream" | "ptt";
+  kind: "call" | "message" | "mail" | "upload" | "stream" | "ptt";
   verb: string;
   to: string;
   literal: boolean;
@@ -85,11 +94,11 @@ function callRows(farEnd: string): ServiceRow[] {
   }
 }
 
-/** What the phone can reach, in order: calls, messages of the kinds the phone has, then e-mail, a stream and push to talk
- *  where the phone has them. None without the network. */
+/** What the phone can reach, in order: calls, messages of the kinds the phone has, then e-mail, the picture server, a
+ *  stream and push to talk where the phone has them. None without the network. */
 export function serviceRows(
   o: Pick<PhoneOptions, "network" | "poc" | "far_end">,
-  face: Pick<Face, "names" | "abilities" | "stream_menu">,
+  face: Pick<Face, "names" | "abilities" | "stream_menu" | "upload_menu">,
 ): ServiceRow[] {
   if (!o.network) return [];
   const rows: ServiceRow[] = [
@@ -106,6 +115,16 @@ export function serviceRows(
   if (hasMail(face)) {
     const what = "Kept under Sent e-mail: no reply";
     rows.push({ kind: "mail", verb: "E-mail", to: "any address", literal: false, what });
+  }
+  if (face.upload_menu !== undefined) {
+    rows.push({
+      kind: "upload",
+      verb: "Upload to",
+      to: services.pictures.url,
+      literal: true,
+      what: "Pictures come to the card beside the phone",
+      first: addFirst(face.upload_menu),
+    });
   }
   if (face.abilities.stream !== "no") {
     const what = "Link on the operator's home page";

@@ -26,10 +26,10 @@
 //   those links, and is called again only while the two have business. The PC's module is loaded once the phone opens
 //   such a link. What the phone says before the PC is made waits, and the phone with it (the hook answers `late`): a
 //   phone looks for a computer for a few seconds and then says that it couldn't send. It waits `WAIT_MS` at most.
-// - **What the phone sends to the PC** (over infrared) stays in the PC's module and goes to the page as `received`: which
-//   files, how far each is. Their bytes go out only when the page asks for one's (`file_bytes`) or the person saves them
-//   (`save_files`, answered by a download), by ids that no file of the phone's own has (`isReceived`); `clear_received`
-//   lets them go.
+// - **What the phone sends to the PC** (over infrared or Bluetooth, or uploaded to the operator's picture server) stays in
+//   the PC's module and goes to the page as `received`: which files, how far each is. Their bytes go out only when the page
+//   asks for one's (`file_bytes`) or the person saves them (`save_files`, answered by a download), by ids that no file of
+//   the phone's own has (`isReceived`); `clear_received` lets them go.
 // - **The headset** beside a phone with Bluetooth (`headset`) is on the phone's air with the PC, in the PC's module: how it
 //   stands goes to the page as `headset`. The phone's PC is made for it where there is none.
 // - **A synchronisation** borrows the phone's Sync service from the core: the hook's answer asks for a copy, its next
@@ -344,12 +344,13 @@ export class Content {
   }
 
   /** What the hook answers a phone that sends files while its PC is not made: that it is there on the phone's links. The
-   *  PC's module is loaded once the phone opens one of them (`opens`), and what the phone says on it waits for the PC. */
-  private beforePc(said: Uint8Array[], opens: boolean): unknown {
+   *  PC's module is loaded once the phone opens one of them (`opens`) or uploads a picture, and what the phone says on it,
+   *  and the picture, wait for the PC. */
+  private beforePc(said: Uint8Array[], uploads: boolean, opens: boolean): unknown {
     const by = this.sends?.by ?? [];
     const on = LINKS.map((via) => by.includes(via));
     const there = { ...IDLE, there: on.reduce((bits, is, k) => bits | (is ? 1 << k : 0), 0) };
-    const speaks = on.some((is, k) => is && (said[k]?.length ?? 0) > 0);
+    const speaks = uploads || on.some((is, k) => is && (said[k]?.length ?? 0) > 0);
     const now = performance.now();
     if (!this.coming && now >= this.again && (opens || speaks)) {
       this.coming = true;
@@ -692,11 +693,11 @@ export class Content {
     const pc = this.pc;
     if (pc === null) {
       // the guest time and step, the links the phone can be met on and those held; the phone's bytes on each; the notes
-      // on each, what a restore re-plugged, the SIM card, the Sync service and the contacts' memory; last, whether a
-      // link opens
+      // on each, what a restore re-plugged, the SIM card, the Sync service and the contacts' memory; last, the pictures
+      // the phone uploads and whether a link opens
       const all = args as unknown[];
-      const [said, opens] = [all[4], all.at(-1)];
-      return this.beforePc(said as Uint8Array[], opens === true);
+      const [said, uploads, opens] = [all[4], all.at(-2), all.at(-1)];
+      return this.beforePc(said as Uint8Array[], uploads !== undefined, opens === true);
     }
     try {
       const answer = pc.exchange(...args);

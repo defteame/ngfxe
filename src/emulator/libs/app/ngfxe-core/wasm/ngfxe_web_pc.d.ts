@@ -36,6 +36,10 @@ export interface PcAnswer {
   busy: boolean;
 }
 
+/** A picture the phone uploads: its name and how much of it is here, its name and its bytes once it is here, or nothing
+ *  where it broke off. */
+export type PhoneUpload = [string, number, number] | [string, Uint8Array] | [];
+
 /** A file the phone sent. */
 export interface PhoneSent {
   name: string;
@@ -74,6 +78,7 @@ export class VirtualPc {
     card: boolean,
     service: Uint8Array | undefined,
     memory: Uint8Array | undefined,
+    uploads: PhoneUpload[] | undefined,
   ): PcAnswer;
   /** The queue (the protocol's `ContentView`, JSON) when it changed since the last call. */
   view(): string | undefined;

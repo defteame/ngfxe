@@ -311,6 +311,12 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub broadcast_topic_first: bool,
+    /// Where the phone's gallery uploads pictures to a server whose address a person types in there, in the menus' words
+    /// (`Gallery › Images › Options › Image uploader`, the catalogue's fact for the model): the operator has a server for
+    /// it. Omitted for a phone without such a program.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub upload_menu: Option<String>,
     /// The way the menus reach the access point of the phone's streaming player, in the menus' words (`RealOne › Options ›
     /// Settings › Connection › Network`, the catalogue's fact for the model), where a person has to choose one before it
     /// plays. Omitted for a player that takes it from the operator, and where there is none.

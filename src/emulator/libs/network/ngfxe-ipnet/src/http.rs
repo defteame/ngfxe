@@ -9,8 +9,8 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::gate;
 use crate::tcp::Conn;
+use crate::{gate, pictures};
 
 /// Largest request head \[S\]: the TCP window.
 pub const HEAD_MAX: usize = crate::tcp::WINDOW as usize;
@@ -117,19 +117,24 @@ pub fn split_url(u: &[u8]) -> Option<(&[u8], &[u8])> {
 /// host is the internet.
 #[must_use]
 pub fn route<'a>(r: &Request<'a>) -> Route<'a> {
-    let (host, path) = match split_url(r.target) {
-        Some(hp) => hp,
-        None => {
-            let h = r.host.unwrap_or(b"");
-            let h = h.iter().position(|&c| c == b':').map_or(h, |c| &h[..c]);
-            (h, r.target)
-        }
-    };
+    let (host, path) = (host_of(r), split_url(r.target).map_or(r.target, |(_, path)| path));
     if gate::own_host(host) {
         Route::Local(path)
     } else {
         Route::Internet(host, path)
     }
+}
+
+/// The host `r` is for, without its port: its target's, or its Host header's.
+#[must_use]
+pub(crate) fn host_of<'a>(r: &Request<'a>) -> &'a [u8] {
+    split_url(r.target).map_or_else(
+        || {
+            let h = r.host.unwrap_or(b"");
+            h.iter().position(|&c| c == b':').map_or(h, |c| &h[..c])
+        },
+        |(host, _)| host,
+    )
 }
 
 /// What the service did with a connection's input, for the trace.
@@ -144,8 +149,10 @@ pub enum Served {
     Closed,
 }
 
-/// Largest request body the gateway takes \[S\] (a form, or a multimedia message sent through the proxy).
-pub const BODY_MAX: usize = crate::tcp::RECV_MAX - HEAD_MAX;
+/// Largest request body the gateway takes \[S\] (a form, or a multimedia message sent through the proxy); the picture
+/// server takes a larger one ([`pictures::BODY_MAX`]).
+pub const BODY_MAX: usize = 300 * 1024 - HEAD_MAX;
+const _: () = assert!(HEAD_MAX + pictures::BODY_MAX <= crate::tcp::RECV_MAX);
 
 /// Every header line of the head `h` as `(name, value)`.
 #[must_use]
@@ -234,25 +241,33 @@ pub fn serve(c: &mut Conn, ctx: &mut gate::Ctx<'_>) -> Served {
     let content_len = header(&hs, "content-length")
         .and_then(|v| v.trim().parse::<usize>().ok())
         .unwrap_or(0);
-    if content_len > BODY_MAX {
-        let resp = gate::Resp {
-            status: 413,
-            content_type: String::from("text/plain"),
-            headers: Vec::new(),
-            body: Vec::from(&b"too large\n"[..]),
-            what: String::new(),
+    let picture = pictures::is_for(&r);
+    if content_len > if picture { pictures::BODY_MAX } else { BODY_MAX } {
+        let resp = if picture {
+            ctx.pictures.too_large(content_len)
+        } else {
+            gate::Resp {
+                status: 413,
+                content_type: String::from("text/plain"),
+                headers: Vec::new(),
+                body: Vec::from(&b"too large\n"[..]),
+                what: String::new(),
+            }
         };
         write_resp(&mut c.send, &resp, false);
         c.close();
         return Served::Answered(
             Vec::from(r.method),
-            gate::status_text(413),
+            gate::status_text(resp.status),
             resp.body.len(),
             String::new(),
         );
     }
     let have = recv.len() - r.head_len;
     if have < content_len && !c.peer_fin {
+        if picture {
+            ctx.pictures.coming(c.iss, &recv[r.head_len..], content_len);
+        }
         c.recv = recv;
         return Served::Waiting;
     }
@@ -350,6 +365,7 @@ mod tests {
             room: usize::MAX,
             mms: None,
             sync: None,
+            pictures: &mut pictures::Pictures::default(),
             apps: &crate::apps::NONE,
             stream: false,
         };
@@ -387,6 +403,7 @@ mod tests {
             room: usize::MAX,
             mms: Some(&mut mmsc),
             sync: None,
+            pictures: &mut pictures::Pictures::default(),
             apps: &crate::apps::NONE,
             stream: false,
         };
@@ -441,6 +458,7 @@ mod tests {
             room: usize::MAX,
             mms: None,
             sync: None,
+            pictures: &mut pictures::Pictures::default(),
             apps: &crate::apps::NONE,
             stream: false,
         };

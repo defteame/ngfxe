@@ -29,7 +29,7 @@ use crate::payload::{
     NetEvent, NetFailure, NetMethod, NetOutcome, NetRequest, OsmoLine, OtaAnswer, Pcm, PowerEvent, PowerKind,
     RelayAnswer, RelayAsk, RelayFailure, ReportSection, ReportValue, RewindCapture, RewindFailure, ScenarioEvent,
     ScenarioKind, Scene, ShadowEvent, ShadowKind, Shot, ShotCause, SnapshotCause, SnapshotTaken, SoundAnswer,
-    SoundData, SyncCounts, SyncEntry, SyncReport, SyncStage, SyncStore,
+    SoundData, SyncCounts, SyncEntry, SyncReport, SyncStage, SyncStore, Upload,
 };
 use crate::position::Notice;
 
@@ -614,6 +614,21 @@ fn sync_entries(g: &mut G) -> Vec<SyncEntry> {
     })
 }
 
+fn upload(g: &mut G) -> Upload {
+    match g.u() % 3 {
+        0 => Upload::Coming {
+            name: g.s(),
+            done: g.u() as u32,
+            total: g.u() as u32,
+        },
+        1 => Upload::Here {
+            name: g.s(),
+            data: g.bytes(64),
+        },
+        _ => Upload::Broken,
+    }
+}
+
 fn sync_report(g: &mut G) -> SyncReport {
     SyncReport {
         stage: match g.u() % 5 {
@@ -725,7 +740,7 @@ pub fn report(g: &mut G) -> Report {
 }
 
 /// How many variants [`Event`] has: [`event`] draws each, numbered as [`event_variant`] numbers them.
-pub const EVENT_VARIANTS: u64 = 32;
+pub const EVENT_VARIANTS: u64 = 33;
 
 /// An event, any of its [`EVENT_VARIANTS`] variants.
 pub fn event(g: &mut G) -> Event {
@@ -863,11 +878,12 @@ pub fn event(g: &mut G) -> Event {
         },
         29 => Event::Sync(sync_report(g)),
         30 => Event::Mailbox(mailbox(g)),
-        _ => Event::MmsRefused {
+        31 => Event::MmsRefused {
             id: g.u() as u32,
             octets: g.u() as u32,
             unknown: g.b(),
         },
+        _ => Event::Upload(upload(g)),
     }
 }
 
@@ -907,6 +923,7 @@ pub fn event_variant(e: &Event) -> u64 {
         Event::Sync(_) => 29,
         Event::Mailbox(_) => 30,
         Event::MmsRefused { .. } => 31,
+        Event::Upload(_) => 32,
     }
 }
 

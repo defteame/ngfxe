@@ -1,23 +1,41 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The files the running phone sends to the PC (over infrared or Bluetooth), kept in memory from the first byte until a
-//! person clears them or the phone closes ([`Received`]), as the frontends show them ([`ReceivedView`]). Nothing here
-//! writes a file: a frontend saves one when its person says so, by the bytes [`Received::file`] lends.
+//! The files the running phone sends to the PC (over infrared or Bluetooth) and the pictures it uploads to the operator's
+//! picture server, kept in memory from the first byte until a person clears them or the phone closes ([`Received`]), as
+//! the frontends show them ([`ReceivedView`]). Nothing here writes a file: a frontend saves one when its person says so,
+//! by the bytes [`Received::file`] lends.
 //!
-//! A phone sends one file at a time on a link, and may do so on two links at once: what comes is told apart by its link.
-//! Its name and its kind are the phone's word and its bytes': a name is shown without characters that hide or turn text,
+//! A phone sends one file at a time on a link, and may do so on two links at once, and one picture at a time to the
+//! server: what comes is told apart by its way. An uploader sends as many pictures as its person marked, so the list
+//! holds [`UPLOADS_MAX`] of them and [`UPLOADS_BYTES_MAX`] bytes, and a row says that more came than that. A file's name
+//! and its kind are the phone's word and its bytes': a name is shown without characters that hide or turn text,
 //! and saved by `ngfxe_media::names`' rules.
 
 use ngfxe_media::{By, Hint, Kind, names, sniff};
 use serde::{Deserialize, Serialize};
 
 use super::Via;
+use super::cable::Upload;
 
 /// What the phones that show a PC's name call this one.
 pub const PC_NAME: &str = "ngfxe PC";
 
 /// What a received file's id begins with: no file of the phone's own has such an id.
 pub const ID: &str = "received/";
+
+/// The most uploaded pictures kept at once \[S\].
+pub const UPLOADS_MAX: usize = 500;
+/// The most bytes they have together \[S\].
+pub const UPLOADS_BYTES_MAX: usize = 128 * 1024 * 1024;
+
+/// The way a file comes: one at a time by each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Way {
+    /// A link between the phone and the PC.
+    Link(Via),
+    /// The operator's picture server.
+    Upload,
+}
 
 /// Where a file the phone sends stands.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,6 +55,11 @@ pub enum Arriving {
     Here,
     /// Not all of it came: the phone stopped, or the link ended. What came is let go.
     Broken,
+    /// All of it came, and the list was full of uploaded pictures: it is let go. One row stands for all of them.
+    NotKept {
+        /// How many pictures it stands for; the row has the last one's name.
+        files: u32,
+    },
 }
 
 /// A file the phone sent.
@@ -101,8 +124,10 @@ struct Kept {
     view: ReceivedFile,
     /// The phone's name for it, as it gave it.
     name: String,
-    /// The link it comes by, while it comes.
-    via: Option<Via>,
+    /// The way it came.
+    way: Way,
+    /// It still comes.
+    comes: bool,
     bytes: Vec<u8>,
 }
 
@@ -120,10 +145,10 @@ impl Received {
         self.changed = true;
     }
 
-    /// The file that comes by `via` now, under `name`: the one that came there before broke off if it is another.
-    fn open(&mut self, via: Via, name: &str) -> &mut Kept {
+    /// The file that comes by `way` now, under `name`: the one that came there before broke off if it is another.
+    fn open(&mut self, way: Way, name: &str) -> &mut Kept {
         self.changed = true;
-        let at = self.files.iter().position(|k| k.via == Some(via));
+        let at = self.files.iter().position(|k| k.comes && k.way == way);
         if let Some(i) = at {
             if self.files[i].name == name {
                 return &mut self.files[i];
@@ -143,7 +168,8 @@ impl Received {
                 stage: Arriving::Coming { done: 0, total: None },
             },
             name: name.to_owned(),
-            via: Some(via),
+            way,
+            comes: true,
             bytes: Vec::new(),
         });
         let i = self.files.len() - 1;
@@ -152,16 +178,24 @@ impl Received {
 
     /// `done` bytes of the file `name` have come by `via`, of `total` where the phone said it.
     pub fn coming(&mut self, via: Via, name: &str, done: u64, total: Option<u64>) {
-        let v = &mut self.open(via, name).view;
+        self.on_its_way(Way::Link(via), name, done, total);
+    }
+
+    fn on_its_way(&mut self, way: Way, name: &str, done: u64, total: Option<u64>) {
+        let v = &mut self.open(way, name).view;
         v.size = total.unwrap_or(done);
         v.stage = Arriving::Coming { done, total };
     }
 
     /// All of the file `name` has come by `via`.
     pub fn arrived(&mut self, via: Via, name: &str, bytes: Vec<u8>) {
-        let k = self.open(via, name);
+        self.whole(Way::Link(via), name, bytes);
+    }
+
+    fn whole(&mut self, way: Way, name: &str, bytes: Vec<u8>) {
+        let k = self.open(way, name);
         let s = sniff(&bytes, Hint::name(name));
-        k.via = None;
+        k.comes = false;
         k.view.kind = s.kind;
         k.view.kind_by = s.by;
         k.view.size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
@@ -171,22 +205,66 @@ impl Received {
 
     /// What came by `via` stopped before its end; nothing where nothing was coming.
     pub fn broken(&mut self, via: Via) {
-        if let Some(k) = self.files.iter_mut().find(|k| k.via == Some(via)) {
+        self.stops(Way::Link(via));
+    }
+
+    fn stops(&mut self, way: Way) {
+        if let Some(k) = self.files.iter_mut().find(|k| k.comes && k.way == way) {
             k.break_off();
             self.changed = true;
         }
     }
 
+    /// What the operator's picture server tells of the pictures the phone uploads. False where one came whole and is not
+    /// kept: the list is full of them.
+    pub fn uploaded(&mut self, u: Upload) -> bool {
+        match u {
+            Upload::Coming { name, done, total } => {
+                self.on_its_way(Way::Upload, &name, done.into(), Some(total.into()));
+            }
+            Upload::Broken => self.stops(Way::Upload),
+            Upload::Here { name, data } if self.has_room(data.len()) => self.whole(Way::Upload, &name, data),
+            Upload::Here { name, .. } => {
+                self.not_kept(&name);
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Whether another uploaded picture, of `bytes`, is kept.
+    fn has_room(&self, bytes: usize) -> bool {
+        let here = |k: &&Kept| k.way == Way::Upload && k.view.stage == Arriving::Here;
+        let of = self.files.iter().filter(here);
+        let (n, size) = of.fold((0, bytes), |(n, size), k| (n + 1, size + k.bytes.len()));
+        n < UPLOADS_MAX && size <= UPLOADS_BYTES_MAX
+    }
+
+    /// The picture `name` came and is not kept: its row stands for the ones before it too.
+    fn not_kept(&mut self, name: &str) {
+        let mut before = 0;
+        self.files.retain(|k| match k.view.stage {
+            Arriving::NotKept { files } => {
+                before = files;
+                false
+            }
+            _ => true,
+        });
+        let k = self.open(Way::Upload, name);
+        k.break_off();
+        k.view.stage = Arriving::NotKept { files: before + 1 };
+    }
+
     /// Whether something comes now.
     #[must_use]
     pub fn coming_now(&self) -> bool {
-        self.files.iter().any(|k| k.via.is_some())
+        self.files.iter().any(|k| k.comes)
     }
 
     /// The files of `ids` let go; one that is coming stays.
     pub fn clear(&mut self, ids: &[String]) {
         let n = self.files.len();
-        self.files.retain(|k| k.via.is_some() || !ids.contains(&k.view.id));
+        self.files.retain(|k| k.comes || !ids.contains(&k.view.id));
         self.changed |= self.files.len() != n;
     }
 
@@ -257,7 +335,7 @@ impl Received {
 
 impl Kept {
     fn break_off(&mut self) {
-        self.via = None;
+        self.comes = false;
         self.bytes = Vec::new();
         self.view.stage = Arriving::Broken;
     }
@@ -339,6 +417,80 @@ mod tests {
         r.clear(&["received/2".to_owned()]);
         r.arrived(Via::Infrared, "c.txt", b"c".to_vec());
         assert_eq!(r.view().files[0].id, "received/3");
+    }
+
+    fn here(name: &str, data: Vec<u8>) -> Upload {
+        Upload::Here {
+            name: name.to_owned(),
+            data,
+        }
+    }
+
+    /// A picture the phone uploads is a row like any other file's, apart from what comes by a link meanwhile.
+    #[test]
+    fn an_uploaded_picture_comes_and_is_kept() {
+        let mut r = Received::default();
+        let coming = |done| Upload::Coming {
+            name: "Lake.jpg".to_owned(),
+            done,
+            total: 900,
+        };
+        r.coming(Via::Infrared, "Lake.jpg", 1, None);
+        assert!(r.uploaded(coming(300)) && r.uploaded(coming(600)));
+        let at = |done, total| Arriving::Coming { done, total };
+        assert_eq!(stages(&r), [at(1, None), at(600, Some(900))]);
+        assert!(r.uploaded(here("Lake.jpg", vec![0xFF, 0xD8, 0xFF, 0xE0])));
+        assert_eq!(stages(&r), [at(1, None), Arriving::Here]);
+        assert_eq!(r.view().files[1].kind, Kind::Jpeg);
+        assert_eq!(r.file("received/2").map(|w| w.name), Some("Lake.jpg".to_owned()));
+        // the next breaks off, and what comes by the link does not
+        assert!(r.uploaded(coming(300)) && r.uploaded(Upload::Broken) && r.uploaded(Upload::Broken));
+        assert_eq!(stages(&r), [at(1, None), Arriving::Here, Arriving::Broken]);
+    }
+
+    /// The list holds so many uploaded pictures. One row says how many more came, a file by a link is kept all the same,
+    /// and once some are cleared the next picture is.
+    #[test]
+    fn a_full_list_says_so_and_keeps_what_comes_by_a_link() {
+        let mut r = Received::default();
+        for _ in 0..UPLOADS_MAX {
+            assert!(r.uploaded(here("a.jpg", vec![1])));
+        }
+        assert!(!r.uploaded(here("b.jpg", vec![1])));
+        let last = |r: &Received| r.view().files.pop().map(|f| (f.name.unwrap_or_default(), f.stage));
+        let none = |name: &str, files| Some((name.to_owned(), Arriving::NotKept { files }));
+        assert_eq!(last(&r), none("b.jpg", 1));
+        r.arrived(Via::Bluetooth, "c.jpg", vec![1]);
+        r.arrived(Via::Infrared, "d.jpg", vec![1]);
+        assert_eq!(last(&r), Some(("d.jpg".to_owned(), Arriving::Here)));
+        assert!(r.uploaded(Upload::Coming {
+            name: "e.jpg".to_owned(),
+            done: 1,
+            total: 2,
+        }));
+        assert!(!r.uploaded(here("e.jpg", vec![1])));
+        assert_eq!((last(&r), r.view().files.len()), (none("e.jpg", 2), UPLOADS_MAX + 3));
+        assert!(!r.coming_now());
+        let row = r.view().files.pop().map(|f| f.id).unwrap_or_default();
+        assert_eq!(r.file(&row), None);
+        r.clear(&["received/1".to_owned(), row]);
+        assert!(r.uploaded(here("f.jpg", vec![1])));
+        assert!(!r.uploaded(here("g.jpg", vec![1])));
+        assert_eq!(last(&r), none("g.jpg", 1));
+    }
+
+    /// The list holds so many bytes of uploaded pictures; a file by a link counts for none of them.
+    #[test]
+    fn uploaded_pictures_have_so_many_bytes_at_most() {
+        let mut r = Received::default();
+        r.arrived(Via::Bluetooth, "film.3gp", vec![1; 1 << 20]);
+        for _ in 0..UPLOADS_BYTES_MAX >> 20 {
+            assert!(r.uploaded(here("a.jpg", vec![1; 1 << 20])));
+        }
+        assert!(!r.uploaded(here("b.jpg", vec![1])));
+        r.clear(&["received/2".to_owned()]);
+        assert!(!r.uploaded(here("c.jpg", vec![1; (1 << 20) + 1])));
+        assert!(r.uploaded(here("d.jpg", vec![1; 1 << 20])));
     }
 
     /// The phone's name is shown and saved without what could mislead: no path, no turned text, an ending its bytes have.

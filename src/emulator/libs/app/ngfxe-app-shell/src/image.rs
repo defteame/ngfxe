@@ -393,6 +393,8 @@ pub struct ImageMachine {
     pub card_menu: Option<&'static str>,
     /// Where its menus take cell broadcasts: its product's fact too (`Abilities::broadcast_menu`).
     pub broadcast_menu: Option<&'static str>,
+    /// Where its gallery uploads pictures: its product's fact too (`Abilities::upload_menu`).
+    pub upload_menu: Option<&'static str>,
     /// It shows only what came on the air after a topic was turned on there (`Abilities::broadcast_topic_first`).
     pub broadcast_topic_first: bool,
     /// The special texts it takes ([`special_texts`]); `None` where they are not known.
@@ -614,6 +616,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         card_slot: false,
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
         broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
+        upload_menu: r.product.and_then(|p| p.abilities.upload_menu.value()),
         broadcast_topic_first: r.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
         special_texts: r.product.and_then(special_texts),
         flash_texts: r.product.and_then(|p| p.abilities.flash_texts.value()) == Some(true),
@@ -707,6 +710,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     machine.face.browser_home = res.browser_home.map(str::to_owned);
     machine.face.broadcast_menu = res.broadcast_menu.map(str::to_owned);
     machine.face.broadcast_topic_first = res.broadcast_topic_first;
+    machine.face.upload_menu = res.upload_menu.map(str::to_owned);
     machine.face.special_texts.clone_from(&res.special_texts);
     machine.face.flash_texts = res.flash_texts;
     machine.face.send_ways.clone_from(&res.send_ways);

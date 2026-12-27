@@ -3,13 +3,13 @@
 //! What the world gives the phone while it runs, from the command line: the operator's multimedia messages (`--mms-in`,
 //! `--mms-echo`, `--mms-out`: [`super::mms`]), mails (`--mail-in`, `--mail-out`: [`super::mail`]) and the mailbox kept
 //! between runs (`--mailbox`: [`super::mailbox`]), entries of the Sync service (`--sync-in`, `--sync-out`:
-//! [`super::sync`]), Java apps over the air (`--ota-offer`: [`super::ota`]) and accessories plugged in and out
-//! (`--plug`, `--unplug`: [`super::plug`]). Each is read before anything runs and given at the top of a slice: a
-//! message, a mail, entries or an accessory exactly at its step (a slice ends there), the mailbox, the echo and the apps
-//! before the first.
+//! [`super::sync`]), pictures the phone uploads (`--pictures-out`: [`super::pictures`]), Java apps over the air
+//! (`--ota-offer`: [`super::ota`]) and accessories plugged in and out (`--plug`, `--unplug`: [`super::plug`]). Each is
+//! read before anything runs and given at the top of a slice: a message, a mail, entries or an accessory exactly at its
+//! step (a slice ends there), the mailbox, the echo and the apps before the first.
 
 use ngfxe_emu_proto::options::SessionOptions;
-use ngfxe_emu_proto::payload::{Mailbox, MmsPart, SyncReport};
+use ngfxe_emu_proto::payload::{Mailbox, MmsPart, SyncReport, Upload};
 use ngfxe_emu_session::Session;
 
 use super::due::Due;
@@ -18,8 +18,8 @@ use super::mail::{self, Mail};
 use super::mailbox::{self, Kept};
 use super::mms::{self, Mms};
 use super::ota::{self, Ota};
-use super::plug;
 use super::sync::{self, Sync};
+use super::{pictures, plug};
 
 /// What is still to give.
 #[derive(Default)]
@@ -32,6 +32,8 @@ pub(super) struct World {
     mailbox: Option<Box<Kept>>,
     /// `--sync-in`, `--sync-out`.
     sync: Option<Box<Sync>>,
+    /// `--pictures-out`.
+    pictures: Option<String>,
     /// `--ota-offer`'s suites, not yet given.
     ota: Option<Box<Ota>>,
     /// `--plug` and `--unplug`, not yet given.
@@ -57,6 +59,7 @@ impl World {
             mail,
             mailbox,
             sync,
+            pictures: front.pictures_out.clone(),
             ota,
             plugs,
         })
@@ -114,5 +117,10 @@ impl World {
     /// What the Sync service tells: its entries saved under `--sync-out`, its line (or why they were not).
     pub(super) fn sync_told(&self, r: &SyncReport) -> Option<String> {
         self.sync.as_ref().and_then(|s| s.told(r))
+    }
+
+    /// A picture the phone uploads: saved under `--pictures-out`, its line (or why it was not).
+    pub(super) fn uploaded(&self, u: &Upload) -> Option<String> {
+        pictures::told(self.pictures.as_ref()?, u)
     }
 }

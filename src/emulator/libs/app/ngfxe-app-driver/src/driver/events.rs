@@ -279,6 +279,7 @@ impl<E: Opens> Phone<E> {
                     let _ = self.links.event(&e, &mut lines);
                     // what a PC still being made could not take yet is of a time the phone left
                     self.pc_late = None;
+                    self.upload_left();
                     // the lights as the restore left them: the next report says them
                     self.lights.restart(&self.s.lights(), self.s.steps());
                     self.input.forget();
@@ -295,9 +296,16 @@ impl<E: Opens> Phone<E> {
                         u.restart();
                     }
                 }
-                Event::Power(p) if p.kind == PowerKind::Off => self.persist(h, "power-off"),
-                // a reset the machine performs itself: one a PC's request brought is the firmware's refusal of it
-                Event::Power(p) if p.kind == PowerKind::Reset && self.told_lately() => self.reset = true,
+                Event::Power(p) => {
+                    // a phone that goes off or begins anew need not tell the network
+                    self.upload_left();
+                    match p.kind {
+                        PowerKind::Off => self.persist(h, "power-off"),
+                        // a reset the machine performs itself: one a PC's request brought is the firmware's refusal of it
+                        PowerKind::Reset if self.told_lately() => self.reset = true,
+                        _ => {}
+                    }
+                }
                 // the phone's camera took the live frame it had: the page's next, please
                 Event::Need(InputKind::CameraScene) => self.live.need_frame(h),
                 // the phone starts listening: it hears the microphone from now on
@@ -316,6 +324,7 @@ impl<E: Opens> Phone<E> {
                 } => self.mail_sent(h, id, to, subject, parts),
                 Event::Mailbox(now) => self.mailbox_told(h, &now),
                 Event::Sync(r) => Self::sync_told(h, r),
+                Event::Upload(u) => self.uploaded(u),
                 Event::MmsRefused { octets, unknown, .. } => {
                     Self::notice(h, ngfxe_app_model::mms::refused_notice(octets, unknown));
                 }

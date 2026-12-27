@@ -37,10 +37,9 @@ pub const SEG_MAX: usize = 1400;
 pub const FLIGHT: usize = 2;
 /// The window this side announces \[S\].
 pub const WINDOW: u16 = 8192;
-/// Most a connection holds unread \[S\]: a request head plus the largest body the operator's gateway takes, such as a
-/// multimedia message sent through the proxy (6220: 8.6 KB, 3220: 30.6 KB \[C:run\]). The announced window stays
-/// [`WINDOW`].
-pub const RECV_MAX: usize = 300 * 1024;
+/// Most a connection holds unread \[S\]: a request head plus the largest body the operator's gateway takes, a picture for
+/// its picture server. The announced window stays [`WINDOW`].
+pub const RECV_MAX: usize = 1040 * 1024;
 /// Initial retransmission timeout \[S\]; RFC 6298 §2.1 says 1 s, but a queued GPRS round trip is longer: the 6220
 /// 04.08 in LLE mode acknowledges a page's first segment 3.06 to 3.29 s after it went, its handshakes coming back in
 /// 0.5 to 1.0 s \[C:run\]. Kept only while no round trip has been timed: the handshake's sets it (§2.2).

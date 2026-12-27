@@ -79,6 +79,7 @@ pub(crate) mod open;
 mod ota;
 mod out;
 mod parts;
+mod pictures;
 mod plug;
 mod ports;
 mod replay;

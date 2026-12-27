@@ -250,6 +250,16 @@ real PC. The card beside the phone opens with the file's name and size, and a sm
 - On these phones the menu's entry is *Send and receive files*, for both ways. They are the phones with infrared (the
   6220, 6610i, 5140, 7250i, 8310, 6020, 6230 and 6600) and, over Bluetooth, the 7610.
 
+The 7610 and the 6600 also upload pictures, with the *Image uploader* of their Gallery. They go to a place inside ngfxe
+that reaches nobody else, and come to the same card. Save the operator's settings on the phone first. Then choose
+*Gallery*, *Images*, *Options*, *Image uploader*, *Settings*, take the access point *ngfxe* and type the address
+`http://pictures.operator`, with any user name and password. *Upload*, in the same menu, sends the picture you are on, or
+those you marked.
+
+- It doesn't matter which folder you choose on the phone. The name of a folder you make there isn't kept.
+- A picture can have up to 1 MB. The phone says so when it couldn't upload one.
+- The card holds 500 uploaded pictures, 128 MB together. It says when one wasn't kept because it is full.
+
 ### The phone's content
 
 *Phone content*, beside a running phone and (as *Phone content…*) in a phone's ⋯ menu on Home, shows what a phone holds:

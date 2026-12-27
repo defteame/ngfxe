@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The demo core's stand-in for a phone that sends files to the PC (`came=<state>`): what it sent stands beside the
-// install queue, coming, here or broken off. Held still (`still=1`) it stands there at once, for the shot matrix;
+// install queue, coming, here, broken off or not kept. Held still (`still=1`) it stands there at once, for the shot matrix;
 // else each file comes a while after the phone starts. Its pictures, card and note are made here, so they are shown,
 // saved and cleared as a phone's own are.
 
@@ -55,6 +55,10 @@ const STATES = {
   picture: [[HARBOUR, here]],
   card: [[CARD, here]],
   broken: [[HARBOUR, broken]],
+  full: [
+    [HARBOUR, here],
+    [SHORE, { stage: "not_kept", files: 1 }],
+  ],
   several: [
     [CARD, here],
     [NOTE, here],

@@ -15,7 +15,7 @@ const phone = (
   multimedia = true,
   mail: Face["abilities"]["mail"] = "no",
   stream: Face["abilities"]["stream"] = "no",
-): Pick<Face, "names" | "abilities"> => ({
+): Pick<Face, "names" | "abilities" | "upload_menu"> => ({
   names,
   abilities: {
     multimedia,
@@ -96,6 +96,24 @@ describe("what the phone can reach", () => {
     expect(chosen[0]?.first).toBe("First choose the access point: Player\u00a0› Settings\u00a0› Network.");
     const kinds = serviceRows(on, phone(["ptt"], true, "sent", "sent")).map((r) => r.kind);
     expect(kinds.indexOf("stream")).toBe(kinds.indexOf("mail") + 1);
+  });
+
+  it("adds the picture server on a phone that uploads pictures, after e-mail, and what to do first", () => {
+    const uploads = { ...phone(["ptt"], true, "sent", "sent"), upload_menu: "Gallery › Options › Uploader" };
+    const rows = serviceRows(on, uploads);
+    const row = rows.find((r) => r.kind === "upload");
+    expect(row).toEqual({
+      kind: "upload",
+      verb: "Upload to",
+      to: "http://pictures.operator",
+      literal: true,
+      what: "Pictures come to the card beside the phone",
+      first: "First add it on the phone: Gallery\u00a0› Options\u00a0› Uploader, with any user name and password.",
+    });
+    const kinds = rows.map((r) => r.kind);
+    expect(kinds.slice(kinds.indexOf("mail"), kinds.indexOf("mail") + 3)).toEqual(["mail", "upload", "stream"]);
+    expect(serviceRows(on, phone(["ptt"], true, "sent", "sent")).some((r) => r.kind === "upload")).toBe(false);
+    expect(serviceRows({ ...on, network: false }, uploads)).toEqual([]);
   });
 
   it("adds push to talk's test peers on a phone with its key and the service on", () => {

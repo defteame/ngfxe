@@ -374,6 +374,11 @@ pub static PRODUCT: Product = Product {
             "survey:runs: a text of class 0 opens on the screen with its sender and its words as it comes, with no \
              key pressed; after Exit it isn't in the Inbox, and Options has Save [C:run]",
         ),
+        upload_menu: Fact::c(
+            "Gallery › Images › Options › Image uploader",
+            "survey:wd2-6600: 5.53.0 uploaded one picture and two marked ones to a server of the emulated network, whose \
+             http:// address was typed into the program's settings [C:run]",
+        ),
     },
     legality: &[],
 };

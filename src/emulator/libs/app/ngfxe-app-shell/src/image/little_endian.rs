@@ -90,6 +90,7 @@ fn resolved(
         card_slot: true,
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
         broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
+        upload_menu: r.product.and_then(|p| p.abilities.upload_menu.value()),
         broadcast_topic_first: r.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
         special_texts: r.product.and_then(special_texts),
         flash_texts: r.product.and_then(|p| p.abilities.flash_texts.value()) == Some(true),

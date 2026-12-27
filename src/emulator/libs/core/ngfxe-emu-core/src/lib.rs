@@ -42,6 +42,7 @@ pub mod surface;
 pub mod sync;
 pub mod time;
 pub mod trace;
+pub mod upload;
 pub mod visit;
 pub mod xlat;
 

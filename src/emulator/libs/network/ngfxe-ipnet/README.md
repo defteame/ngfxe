@@ -4,9 +4,9 @@
 
 The operator's IP network behind the GGSN: IPv4, UDP, a deterministic TCP, DNS, the operator's gateway over HTTP and WAP
 1.x with its built-in sites, the MMSC, push-to-talk, the suites offered over the air, the internet port, the relay, the
-operator's streaming server, its mail service and its Sync service. Layer `world`, `no_std`; the virtual network's GGSN
-(`ngfxe-vnet`) hands it every packet a phone's PDP context sends, and the session's host side serves what it asks of the
-internet.
+operator's streaming server, its mail service, its Sync service and its picture server. Layer `world`, `no_std`; the
+virtual network's GGSN (`ngfxe-vnet`) hands it every packet a phone's PDP context sends, and the session's host side
+serves what it asks of the internet.
 
 The network is `10.64.0.0/16`, inside the machine, with the gateway at `10.64.0.1`. There a phone finds the
 operator's names (`home.operator`, `wap.operator`, `mms.operator`, `apps.operator` …): the home page, test pages of
@@ -41,6 +41,15 @@ With `--net sync=on` the operator has a Sync service, `http://sync.operator/` (`
 The phone's own Sync program starts every session. The host puts entries in and hears, whenever that may have changed,
 how the last session went and what the service keeps. A phone that says nothing for two minutes in the middle of a
 session has left it.
+
+## Pictures
+
+The gateway is the operator's picture server too, `http://pictures.operator` (`src/pictures.rs`), for the image uploader in
+the Gallery of the 7610 and the 6600. The address is typed into the program's settings, and any user name and password
+are taken. A picture comes in a form of its own (`multipart/form-data`), at most 1 MB of it, and goes to the host and to
+nobody else. The server keeps nothing: it has one folder, and one that the phone makes is that one under another name.
+A larger picture gets the answer at which the phone goes on with the next and says at the end how many it couldn't
+upload; at an HTTP error it would leave the others.
 
 ## Streaming
 

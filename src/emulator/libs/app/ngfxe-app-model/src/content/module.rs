@@ -27,7 +27,7 @@
 
 use std::time::Duration;
 
-use crate::content::cable::{self, Exchanged, PcIdent, Seen};
+use crate::content::cable::{self, Exchanged, PcIdent, Seen, Upload};
 use crate::content::changes::Changes;
 use crate::content::flow::{CANCELLED, Flow, FlowOptions, OnCable, PcPort, transport_of};
 use crate::content::headset::{HeadsetCmd, HeadsetView};
@@ -288,6 +288,16 @@ impl PcModule {
     /// The files the phone sent, when they changed since the last call; at first, once the PC listens, none.
     pub fn received_changed(&mut self) -> Option<ReceivedView> {
         self.received.view_changed()
+    }
+
+    /// What the operator's picture server tells of the pictures the phone uploads ([`Received::uploaded`]).
+    pub fn uploaded(&mut self, u: Upload) {
+        if !self.received.uploaded(u) {
+            self.lines.push(format!(
+                "PC        step {} a picture the phone uploaded is not kept: the list is full",
+                self.steps
+            ));
+        }
     }
 
     /// Files the phone sent, no longer kept ([`Received::clear`]).

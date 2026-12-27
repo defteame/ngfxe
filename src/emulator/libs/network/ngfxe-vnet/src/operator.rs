@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The host's access to the operator's services: internet requests and answers, relay asks and answers, push-to-talk
-//! frames, multimedia messages both ways with the MMSC's echo, mail both ways, the Sync service's entries, and Java
-//! apps offered over the air. Each enters the operator's IP network (`ngfxe_ipnet`) at the network's clock
-//! ([`Vnet::now`]); its packets, lines and notes go out at the next pump ([`Vnet::pump`]). Packets cross at the Gi
-//! reference point (`gprs::ggsn`); the MMSC's notifications reach the phone through the service centre (`crate::mms`).
+//! frames, multimedia messages both ways with the MMSC's echo, mail both ways, the Sync service's entries, the
+//! pictures the phone uploads, and Java apps offered over the air. Each enters the operator's IP network
+//! (`ngfxe_ipnet`) at the network's clock ([`Vnet::now`]); its packets, lines and notes go out at the next pump
+//! ([`Vnet::pump`]). Packets cross at the Gi reference point (`gprs::ggsn`); the MMSC's notifications reach the phone
+//! through the service centre (`crate::mms`).
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -12,6 +13,7 @@ use alloc::vec::Vec;
 use ngfxe_emu_core::mailbox::Mailbox;
 use ngfxe_emu_core::mms::{MmsMessage, MmsPart, MmsRefused};
 use ngfxe_emu_core::sync::{SyncEntry, SyncReport};
+use ngfxe_emu_core::upload::Upload;
 use ngfxe_ipnet::mms::Part;
 use ngfxe_media::mail;
 
@@ -185,6 +187,11 @@ impl Vnet {
     /// where they may have changed.
     pub fn sync_report(&mut self) -> Option<SyncReport> {
         self.user_plane.ip.sync_mut()?.take_report()
+    }
+
+    /// The pictures the phone uploads to the operator's picture server, as far as they came since the last call.
+    pub fn uploads(&mut self) -> Vec<Upload> {
+        self.user_plane.ip.take_uploads()
     }
 
     /// Turns the MMSC's echo on or off: what the phone sends comes back to it. False without an MMSC.

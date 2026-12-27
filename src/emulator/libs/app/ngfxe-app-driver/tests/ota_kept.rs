@@ -106,6 +106,7 @@ fn launch(path: &str, bytes: &[u8], dir: &str, ota: Vec<KeptSuite>, internet: bo
     let face = Face {
         browser_home: Some(String::from("Services › Home")),
         broadcast_menu: None,
+        upload_menu: None,
         special_texts: None,
         ..Face::default()
     };

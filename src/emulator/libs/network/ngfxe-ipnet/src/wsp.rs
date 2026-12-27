@@ -493,6 +493,7 @@ pub(crate) mod tests {
             room: usize::MAX,
             mms: None,
             sync: None,
+            pictures: alloc::boxed::Box::leak(alloc::boxed::Box::default()),
             apps: &crate::apps::NONE,
             stream: false,
         }

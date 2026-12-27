@@ -370,6 +370,14 @@ fn event(con: &mut Console, o: &SessionOptions, out: &mut Out, e: &Event) {
                 print.say(con, Stream::Stdout, &l);
             }
         }
+        // a picture the phone uploads: saved under --pictures-out
+        Event::Upload(u) => {
+            if let Some(l) = world.uploaded(u)
+                && !print.quiet
+            {
+                print.say(con, Stream::Stdout, &l);
+            }
+        }
         // the push-to-talk link: the service's frames to the far side
         Event::PocFrame(f) => {
             ports.poc_frame(con, print, f);

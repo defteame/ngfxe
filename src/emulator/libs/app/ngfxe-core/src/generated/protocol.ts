@@ -275,7 +275,11 @@ done: number,
 /**
  * Of, where the phone said how long it is.
  */
-total?: number, } | { "stage": "here" } | { "stage": "broken" };
+total?: number, } | { "stage": "here" } | { "stage": "broken" } | { "stage": "not_kept",
+/**
+ * How many pictures it stands for; the row has the last one's name.
+ */
+files: number, };
 
 /**
  * A gap in the sound as a listener hears it: its start (the driver's wall clock), its length and what it was.
@@ -2405,6 +2409,12 @@ broadcast_menu?: string,
  * fact for the model). Omitted where one on the air before is shown too, or it is not known.
  */
 broadcast_topic_first?: boolean,
+/**
+ * Where the phone's gallery uploads pictures to a server whose address a person types in there, in the menus' words
+ * (`Gallery › Images › Options › Image uploader`, the catalogue's fact for the model): the operator has a server for
+ * it. Omitted for a phone without such a program.
+ */
+upload_menu?: string,
 /**
  * The way the menus reach the access point of the phone's streaming player, in the menus' words (`RealOne › Options ›
  * Settings › Connection › Network`, the catalogue's fact for the model), where a person has to choose one before it

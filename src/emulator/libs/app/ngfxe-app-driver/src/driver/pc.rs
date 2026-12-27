@@ -4,7 +4,7 @@
 //! slice ([`PcIn`], [`PcOut`]).
 
 use ngfxe_app_model::accessory;
-use ngfxe_app_model::content::cable::{Exchanged, LINKS, PcIdent, Seen};
+use ngfxe_app_model::content::cable::{Exchanged, LINKS, PcIdent, Seen, Upload};
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_proto::common::{LinkId, PlugAction, PlugAt};
 use ngfxe_emu_session::surface::SimHolder;
@@ -63,6 +63,8 @@ pub struct PcIn {
     pub opens: bool,
     /// The operator's Sync service in its octets, where the PC asked for it (`SyncTurn::asks`); empty: there is none.
     pub service: Option<Vec<u8>>,
+    /// The pictures the phone uploads to the operator's picture server, as far as they came since the last exchange.
+    pub uploads: Vec<Upload>,
 }
 
 /// What the PC module answers an exchange: its bytes for the phone, the links whose cable it wants, its step lines, and
@@ -116,6 +118,21 @@ impl<E: Opens> Phone<E> {
     /// news.
     pub fn pc_wake(&mut self) {
         self.pc_awake = true;
+    }
+
+    /// A picture the phone uploads: the PC's module has it with this slice's exchange.
+    pub(super) fn uploaded(&mut self, u: Upload) {
+        self.uploading = matches!(u, Upload::Coming { .. });
+        self.uploads.push(u);
+        self.pc_wake();
+    }
+
+    /// The phone went off or began anew, or the machine went back to another time: a picture that was coming has broken
+    /// off.
+    pub(super) fn upload_left(&mut self) {
+        if self.uploading {
+            self.uploaded(Upload::Broken);
+        }
     }
 
     /// The exchange with the PC's module: between a slice's events (the phone's bytes are in the cables) and its poll,
@@ -193,6 +210,7 @@ impl<E: Opens> Phone<E> {
             memory: None,
             opens: false,
             service: None,
+            uploads: core::mem::take(&mut self.uploads),
         };
         if core::mem::take(&mut self.pc_sync.asks) {
             x.service = Some(self.s.sync_service().map_or_else(Vec::new, |s| s.octets()));

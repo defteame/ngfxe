@@ -28,8 +28,8 @@ pub const JAR_TYPE: &str = "application/java-archive";
 pub const SUITES_MAX: usize = 8;
 /// Largest descriptor, octets \[S\].
 pub const JAD_MAX: usize = 16 * 1024;
-/// Largest archive, octets \[S\]: the gateway's bound on a body ([`crate::tcp::RECV_MAX`]); GPS 1.0.28's is 127,953.
-pub const JAR_MAX: usize = crate::tcp::RECV_MAX;
+/// Largest archive, octets \[S\]; GPS 1.0.28's is 127,953.
+pub const JAR_MAX: usize = 300 * 1024;
 /// Longest file name, characters \[S\].
 pub const NAME_MAX: usize = 64;
 

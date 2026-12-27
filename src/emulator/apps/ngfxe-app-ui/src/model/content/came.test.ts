@@ -45,6 +45,17 @@ describe("a file from the phone", () => {
     });
   });
 
+  it("says what to do about pictures the list had no room for, by its name or by how many they are", () => {
+    const stage = { stage: "not_kept", files: 1 } as const;
+    expect(at(stage)).toEqual({
+      tone: "bad",
+      line: "Not kept: this list is full. Clear some files here, then send it again on the phone.",
+      facts: [],
+    });
+    expect(nameOfCame({ ...PHOTO, stage })).toBe("Harbour.jpg");
+    expect(nameOfCame({ ...PHOTO, stage: { ...stage, files: 3 } })).toBe("3 pictures");
+  });
+
   it("has a name for one without, and tells how to send one", () => {
     const { name: _, ...nameless } = PHOTO;
     expect(nameOfCame(nameless)).toBe("A file without a name");

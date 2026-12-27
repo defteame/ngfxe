@@ -208,6 +208,7 @@ const CASES: &[(&str, &[Case])] = &[
     ),
     ("sync-in", &[(&["img", "--sync-in", "100M:a.vcf"], Takes)]),
     ("sync-out", &[(&["img", "--sync-out", "d"], Takes)]),
+    ("pictures-out", &[(&["img", "--pictures-out", "d"], Takes)]),
     ("ota-offer", &[(&["img", "--ota-offer", "a.jad"], Takes)]),
     ("plug", &[(&["img", "--plug", "100M:pop-port=car-kit"], Takes)]),
     ("unplug", &[(&["img", "--unplug", "100M:pop-port=car-kit"], Takes)]),

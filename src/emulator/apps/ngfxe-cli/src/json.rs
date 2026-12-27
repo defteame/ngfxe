@@ -6,7 +6,7 @@
 //! irda`) is printed whole ([`print`]): as JSON, or its fields a line each.
 
 use ngfxe_emu_proto::api::Event;
-use ngfxe_emu_proto::payload::MmsPart;
+use ngfxe_emu_proto::payload::{MmsPart, Upload};
 use ngfxe_host::console::{Console, To};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -155,6 +155,12 @@ pub(crate) fn event(e: &Event) -> Option<Value> {
                 "sha256": ngfxe_digest::sha256_hex(&e.data).to_string(),
             })).collect::<Vec<_>>()),
         }})),
+        // a picture the phone uploads: its length and hash (`--pictures-out` saves it)
+        Event::Upload(Upload::Here { name, data }) => Some(json!({"Upload": {"Here": {
+            "name": name,
+            "bytes": data.len(),
+            "sha256": ngfxe_digest::sha256_hex(data).to_string(),
+        }}})),
         // a live input's media are personal data: its kind and its hash, never its samples or pixels
         Event::LiveInput { sha256, input } => Some(json!({"LiveInput": {
             "kind": serde_json::to_value(input.kind()).unwrap_or(Value::Null),

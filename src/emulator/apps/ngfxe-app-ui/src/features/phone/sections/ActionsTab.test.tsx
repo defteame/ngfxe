@@ -7,6 +7,26 @@ import { describe, expect, it } from "vitest";
 
 import { runningPhone } from "../../../test/app";
 
+describe("from the phone", () => {
+  it("has the picture server's address on a phone that uploads pictures, and what to do first", async () => {
+    const h = await runningPhone();
+    act(() => {
+      h.store.getState().setMenu(true, "actions");
+    });
+    const address = () => screen.queryByText("http://pictures.operator");
+    await screen.findByText("Echo test: your voice comes back");
+    expect(address()).toBeNull();
+    act(() => {
+      const p = h.store.getState().phone;
+      const upload_menu = "Gallery › Images › Options › Image uploader";
+      if (p) h.store.setState({ phone: { ...p, face: { ...p.face, upload_menu } } });
+    });
+    const row = address()?.closest("[data-service]");
+    expect(row).toHaveTextContent(/^Upload to http:\/\/pictures\.operator/);
+    expect(row).toHaveTextContent(/Image uploader, with any user name and password\./);
+  });
+});
+
 describe("the row that hangs up", () => {
   it("leaves the keyboard on Incoming call… as its call ends, and where a person took it meanwhile", async () => {
     const h = await runningPhone();
