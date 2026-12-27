@@ -26,18 +26,22 @@ function scope(cores: number, isolated = true): { sent: SharedArrayBuffer[]; spa
   return { sent, spawn: () => new Fake() as unknown as Worker };
 }
 
-/** The header's words that say the second worker runs no more, and that it runs. */
+/** The header's words that count the words put on the ring and taken off it. */
+const TAIL = 6;
+const HEAD = 7;
+/** Those that say the second worker runs no more, and that it runs. */
 const GONE = 12;
 const READY = 13;
 
-/** Both ends of a line whose second worker runs, and what makes it be gone. */
-function line(): { near: NearEnd; far: FarEnd; end: () => void } {
+/** Both ends of a line whose second worker runs, its header, and what makes that worker be gone. */
+function line(): { near: NearEnd; far: FarEnd; h: Int32Array; end: () => void } {
   const { sent, spawn } = scope(8);
   const hook = secondCore(spawn);
   expect(hook?.near()).toBeUndefined();
   const sab = must(sent[0]);
-  new Int32Array(sab)[READY] = 1;
-  return { near: must(hook?.near()), far: new FarEnd(sab), end: () => (new Int32Array(sab)[GONE] = 1) };
+  const h = new Int32Array(sab);
+  h[READY] = 1;
+  return { near: must(hook?.near()), far: new FarEnd(sab), h, end: () => (h[GONE] = 1) };
 }
 
 afterEach(() => {
@@ -159,6 +163,31 @@ describe("the line", () => {
     expect(put).toBeLessThan(400 * 6 * 170);
     expect(put % 6).toBe(0);
     expect(put - took).toBeGreaterThan(90_000);
+  });
+
+  it.each([
+    ["the words put", 6 * 900, 6 * 7],
+    ["the words taken", 6 * 7, 6 * 900],
+    ["both", 6 * 900, 6 * 900],
+  ])("carries words in order where the counts of its words begin again, in the midst of %s", (_, puts, takes) => {
+    const { near, far, h } = line();
+    // whole rings, as many as the header's words hold: src/second.ts's `TURN`
+    const turn = (6 << 14) << 14;
+    h[TAIL] = h[HEAD] = turn - 6 * 1000;
+    const out = new Uint32Array(takes);
+    let put = 0;
+    let took = 0;
+    while (took < 6 * 40_000) {
+      while (put - took < 6 * 3000) put += far.put(Uint32Array.from({ length: puts }, (_, i) => put + i));
+      for (let n = 1; n > 0;) {
+        n = near.take(out, false);
+        expect(out.subarray(0, n)).toEqual(Uint32Array.from({ length: n }, (_, i) => took + i));
+        took += n;
+      }
+      expect(took).toBe(put);
+    }
+    expect(h[TAIL]).toBe(put - 6 * 1000);
+    expect(h[HEAD]).toBe(h[TAIL]);
   });
 
   it("tells the second worker what the machine took and passed", () => {

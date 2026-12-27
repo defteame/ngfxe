@@ -18,8 +18,8 @@ const ORDER_LEN = 2;
 const TAKEN = 3; // records taken, its low word
 const STEP = 4; // the step passed, its low word
 const WAITS = 5; // the machine's worker waits for words
-const TAIL = 6; // words put on the ring
-const HEAD = 7; // words taken off it
+const TAIL = 6; // words put on the ring, below TURN
+const HEAD = 7; // words taken off it, below TURN
 const CAME = 8; // states handed over
 const BODY_LEN = 9;
 const ASLEEP = 10; // the second worker sleeps, and what for: 0 awake, else one of FOR_*
@@ -32,6 +32,11 @@ const WORDS = 64;
 /** Words of an item, and those the ring holds. */
 const ITEM = 6;
 const RING = ITEM << 14;
+/** Where the counts of the words put and taken begin at 0 again: after whole rings, for a word's place is its number's
+ *  rest by RING on both ends. At 2 ** 32, where the header's words would, no ring ends. */
+const TURN = RING << 14;
+/** The words on the ring, put and not yet taken. */
+const onRing = (tail: number, head: number) => (tail < head ? tail - head + TURN : tail - head);
 /** The longest order (a start: the DSP's memories, a window of the SDRAM and one of the flash) and the longest state. */
 const ORDER_BYTES = 6 << 20;
 const BODY_BYTES = 1 << 20;
@@ -75,7 +80,7 @@ class Line {
     if (Atomics.load(h, ASKED) !== Atomics.load(h, GOT)) return true;
     if (what === FOR_ORDER) return false;
     if (what === FOR_STEP) return ((Atomics.load(h, STEP) - Atomics.load(h, NEEDS)) | 0) >= 0;
-    return RING - ((Atomics.load(h, TAIL) - Atomics.load(h, HEAD)) | 0) >= ITEM;
+    return RING - onRing(Atomics.load(h, TAIL), Atomics.load(h, HEAD)) >= ITEM;
   }
 
   /** Wakes the second worker where it sleeps for `what` and that is there. */
@@ -129,22 +134,22 @@ export class NearEnd {
   take(out: Uint32Array, wait: boolean): number {
     const { h, ring } = this.#l;
     const head = Atomics.load(h, HEAD);
-    let n = (Atomics.load(h, TAIL) - head) | 0;
+    let n = onRing(Atomics.load(h, TAIL), head);
     if (n === 0 && wait) {
       Atomics.store(h, WAITS, 1);
       while (n === 0 && Atomics.load(h, GONE) === 0) {
         this.#l.hold(TAIL, head, 50);
-        n = (Atomics.load(h, TAIL) - head) | 0;
+        n = onRing(Atomics.load(h, TAIL), head);
       }
       Atomics.store(h, WAITS, 0);
     }
     n = Math.min(n, out.length);
     if (n === 0) return 0;
-    const at = (head >>> 0) % RING;
+    const at = head % RING;
     const one = Math.min(n, RING - at);
     out.set(ring.subarray(at, at + one));
     if (one < n) out.set(ring.subarray(0, n - one), one);
-    Atomics.store(h, HEAD, (head + n) | 0);
+    Atomics.store(h, HEAD, (head + n) % TURN);
     this.#l.wake(FOR_ROOM);
     return n;
   }
@@ -192,14 +197,14 @@ export class FarEnd {
   put(words: Uint32Array): number {
     const { h, ring } = this.#l;
     const tail = Atomics.load(h, TAIL);
-    const room = RING - ((tail - Atomics.load(h, HEAD)) | 0);
+    const room = RING - onRing(tail, Atomics.load(h, HEAD));
     const n = Math.min(words.length, room - (room % ITEM));
     if (n === 0) return 0;
-    const at = (tail >>> 0) % RING;
+    const at = tail % RING;
     const one = Math.min(n, RING - at);
     ring.set(words.subarray(0, one), at);
     if (one < n) ring.set(words.subarray(one, n));
-    Atomics.store(h, TAIL, (tail + n) | 0);
+    Atomics.store(h, TAIL, (tail + n) % TURN);
     if (Atomics.load(h, WAITS) !== 0) Atomics.notify(h, TAIL);
     return n;
   }
