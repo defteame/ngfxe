@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-ip-omap"
-description = "TI's OMAP blocks on the phones' dies: the USB function controller W2FC"
+description = "TI's OMAP blocks on the phones' dies, a module per block under the line that introduced it"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

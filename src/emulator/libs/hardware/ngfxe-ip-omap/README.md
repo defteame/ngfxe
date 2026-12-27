@@ -2,9 +2,16 @@
 
 # ngfxe-ip-omap
 
-TI's OMAP blocks on the phones' dies, a module per block. Layer `models-ip`, `no_std`; the TIKU node
-(`ngfxe-node-tiku`) places them beside Nokia's own blocks.
+TI's OMAP blocks on the phones' dies, a module per block under the line that introduced it. Layer `models-ip`, `no_std`;
+a node places them: the TIKU node (`ngfxe-node-tiku`) beside Nokia's own blocks, a node of an OMAP die as its own.
 
 - `w2fc`: the USB function controller, a full-speed device: its registers, the control endpoint and fifteen others each
   way with their FIFOs, the standard requests it answers itself, its DMA requests and its interrupt line. The bus is
   `ngfxe-usb`'s; the PC's port at the cable's other end is `ngfxe-part-usb`'s.
+
+`omap1` holds the OMAP1 generation's, the MPU's side, from TI's public manuals:
+
+- `intc`: the two interrupt handlers, one model.
+- `timer`, `timer32k`, `watchdog`: the MPU's three timers, the sleep clock's and the watchdog, over one down-counter
+  (`down`).
+- `rtc`: the real-time clock, on the sleep clock too.
