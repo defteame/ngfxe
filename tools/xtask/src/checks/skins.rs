@@ -167,10 +167,11 @@ fn derived_rules(root: &Path) -> Result<crate::util::policy::Derived> {
 }
 
 /// A board's face as the skins see it, made as the app shell's `skin::device_of` makes it (`ngfxe_skin::Device::face`):
-/// its keys with their functions in the skins' words, its screen as the display `main`, its lights and their groups
-/// (the board's: `display` and `keypad` on a board of today), its fitted accessories' drawn lights with their parts and
-/// the parts it can wear, one pose. The gate does not link the shell: its build script refuses a built-in package that
-/// is not right, so a broken package would stop this build too, and with it this check, which says what is wrong.
+/// its keys with their functions in the skins' words, its screen as the display `main`, its other displays, its lights
+/// and their groups (the board's: `display` and `keypad` on a board of today), its fitted accessories' drawn lights with
+/// their parts and the parts it can wear, its poses. The gate does not link the shell: its build script refuses a
+/// built-in package that is not right, so a broken package would stop this build too, and with it this check, which says
+/// what is wrong.
 fn device_of(f: &BoardFace) -> Device {
     let device = Device::face(
         f.id,
@@ -183,7 +184,9 @@ fn device_of(f: &BoardFace) -> Device {
         f.lights.iter().map(|l| (l.id, l.group)),
         f.drawn_lights.iter().map(|l| (l.id, l.group, l.part)),
         f.parts(),
-    );
+    )
+    .with_displays(f.displays.iter().skip(1).map(|d| (d.id, d.size)))
+    .with_poses(f.poses.iter().map(|p| (p.id, &p.displays[..], &p.keys[..])));
     match f.glass {
         Some(glass) => device.with_cell(glass.pitch_um),
         None => device,

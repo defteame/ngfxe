@@ -7,7 +7,7 @@
 
 #![cfg(feature = "upp")] // the upp family beside it, whose lines come first
 
-use ngfxe_catalogue::face::board_face;
+use ngfxe_catalogue::face::{FaceForm, board_face};
 use ngfxe_catalogue::support::table_of;
 use ngfxe_catalogue::{CATALOGUE, Catalogue, FirmwareIdentity, RefusalKind};
 use ngfxe_desc::{DspImpl, FamilyStatus, Hold, ImageRole, KeyFunction, MediaSource, Pose};
@@ -225,6 +225,26 @@ fn the_board_at_the_readers() {
     let face = board_face(&WITH_UPP_OMAP1, &ra2::RA2_R1).expect("a face");
     assert_eq!((face.product, face.lcd), ("RA-2", [640, 200]));
     assert_eq!(face.keys.len(), ra2::RA2_R1.keys.keys.len());
+    // its displays and its lid's two positions, the board's in its order: a phone closed, another machine open
+    let displays: Vec<_> = face.displays.iter().map(|d| (d.id, d.size)).collect();
+    assert_eq!(displays, [("main", [640, 200]), ("cover", [130, 130])]);
+    assert_eq!(face.form, FaceForm::Communicator);
+    let poses: Vec<_> = face
+        .poses
+        .iter()
+        .map(|p| (p.id, p.sensed, p.hold, &p.displays[..], p.keys.len(), &p.next[..]))
+        .collect();
+    assert_eq!(
+        poses,
+        [
+            ("open", true, Hold::Right, &[0][..], 4 + 71, &[1][..]),
+            ("closed", true, Hold::Upright, &[1][..], 22, &[0][..]),
+        ]
+    );
+    for (p, of) in face.poses.iter().zip(ra2::RA2_R1.poses) {
+        let names: Vec<&str> = p.keys.iter().map(|&k| face.keys[k]).collect();
+        assert_eq!(names, of.keys, "{}", p.id);
+    }
     let list = WITH_UPP_OMAP1.board_list();
     assert!(
         list.starts_with(&WITH_UPP.board_list()),

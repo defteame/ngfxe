@@ -2391,7 +2391,7 @@ displays: Array<FaceDisplay>,
  */
 form: FaceForm,
 /**
- * The phone's poses, its default first; empty for a phone of one pose.
+ * The phone's poses, its default first; empty for a phone of one shape, held upright.
  */
 poses: Array<FacePose>,
 /**
@@ -2728,6 +2728,12 @@ ink_lit: [number, number, number],
 detail: GlassDetail, };
 
 /**
+ * How a person holds the phone in a pose, from the way its usual face stands (the board's `ngfxe_desc::Hold`, as data):
+ * what an app on a small screen turns it by.
+ */
+export type FaceHold = "upright" | "right";
+
+/**
  * One of the phone's lights as its face lists it (the board's list, `ngfxe_desc::light`): its name, what it is for,
  * the group it glows with on the phone's picture, its LEDs, its colour, where it shines and whether it signals.
  */
@@ -2803,7 +2809,11 @@ keys: Array<number>,
 /**
  * The poses one switch change away (the graph's edges), by their index in [`Face::poses`].
  */
-next: Array<number>, };
+next: Array<number>,
+/**
+ * How a person holds the phone in it. Omitted where that is upright.
+ */
+hold?: FaceHold, };
 
 /**
  * A program of the phone's own that uses a service on the network ([`FaceAbilities::mail`],

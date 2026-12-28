@@ -313,10 +313,10 @@ pub fn generic() -> Skin {
 }
 
 /// A board's face as the skins see it ([`Device::face`]): its keys with their functions in the skins' words
-/// ([`KeyFunction::word`]), its screen as the display `main`, its lights and their groups, its fitted accessories'
-/// drawn lights and the parts it can wear, one pose. (`xtask`'s `skins check` reads a face by the same call without
-/// linking this crate, whose build script refuses a bad built-in package; otherwise a broken package would stop the
-/// build of the check that reports it.)
+/// ([`KeyFunction::word`]), its screen as the display `main`, its other displays, its lights and their groups, its
+/// fitted accessories' drawn lights and the parts it can wear, its poses. (`xtask`'s `skins check` reads a face by the
+/// same calls without linking this crate, whose build script refuses a bad built-in package; otherwise a broken package
+/// would stop the build of the check that reports it.)
 #[must_use]
 pub fn device_of(f: &BoardFace) -> Device {
     let device = Device::face(
@@ -333,7 +333,9 @@ pub fn device_of(f: &BoardFace) -> Device {
         f.drawn_lights.iter().map(|l| (l.id, l.group, l.part)),
         // the parts it can wear: the accessories its functional cover's contacts take
         f.parts(),
-    );
+    )
+    .with_displays(f.displays.iter().skip(1).map(|d| (d.id, d.size)))
+    .with_poses(f.poses.iter().map(|p| (p.id, &p.displays[..], &p.keys[..])));
     // a monochrome module's cells are taller than wide; a colour panel's pixels are square
     match f.glass {
         Some(glass) => device.with_cell(glass.pitch_um),

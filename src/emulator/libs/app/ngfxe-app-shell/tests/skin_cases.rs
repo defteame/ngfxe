@@ -45,7 +45,7 @@ use std::collections::BTreeMap;
 
 use ngfxe_app_model::input::KeyKind;
 use ngfxe_app_proto::face::{
-    Face, FaceAbilities, FaceForm, FacePose, KeyFunction, NavKey, SkinKind, SkinOutline, SkinView,
+    Face, FaceAbilities, FaceForm, FaceHold, FacePose, KeyFunction, NavKey, SkinKind, SkinOutline, SkinView,
 };
 use ngfxe_app_shell::face::face_of;
 use ngfxe_app_shell::skin::{Listed, PictureFile, displays_of, generic, skin_of};
@@ -257,6 +257,7 @@ fn fold_face() -> Face {
                 displays: vec![1],
                 keys: CLOSED_KEYS.iter().map(|k| index(k)).collect(),
                 next: vec![1],
+                hold: FaceHold::Upright,
             },
             FacePose {
                 id: "open".into(),
@@ -265,6 +266,7 @@ fn fold_face() -> Face {
                 displays: vec![0, 1],
                 keys: (0..FOLD_KEYS.len()).collect(),
                 next: vec![0],
+                hold: FaceHold::Upright,
             },
         ],
         skins: vec![skin, generic()],

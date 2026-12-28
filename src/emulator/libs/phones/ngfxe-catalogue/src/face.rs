@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A board's face (`docs/architecture/apps.md#phone-skins`): its id, type designator, keys ([`Board::keys`] in
-//! order, with what each is for and which are plugs), screen size, connectors, lights and sensor settings, and what the
-//! phone can do that not every phone can ([`FaceAbilities`]).
+//! order, with what each is for and which are plugs), screen size, displays, the positions a person brings it in,
+//! connectors, lights and sensor settings, and what the phone can do that not every phone can ([`FaceAbilities`]).
 //! `ngfxe skin check` and `cargo xtask skins check` fit a package to it, and every app shows it (`ngfxe-app-shell`'s
 //! `face`).
 //!
@@ -17,12 +17,14 @@ use alloc::vec::Vec;
 
 use ngfxe_desc::{
     Abilities, Board, CableLists, ConnectorKind, Fact, GlassColours, GlassGrain, GlassShadow, Key, Keypad, LcdView,
-    NetProgram, Node, Part, PartRef, Product, RadioSystem, Role,
+    NetProgram, Node, Part, PartRef, Pose, Product, RadioSystem, Role,
 };
 
 use crate::catalogue::Catalogue;
 use crate::modelled::Union;
 
+/// How a person holds the phone in a position ([`FacePose::hold`]), re-exported likewise.
+pub use ngfxe_desc::Hold;
 /// What a key is for ([`BoardFace::functions`]), re-exported so a face's readers need no other crate.
 pub use ngfxe_desc::KeyFunction;
 /// How the navigation key moves ([`BoardFace::nav`]), re-exported likewise.
@@ -56,8 +58,15 @@ pub struct BoardFace {
     /// Whether each key is a plug ([`Key::is_plug`]: the charger, a headset, the SIM out of its holder), in the same
     /// order.
     pub plugs: Vec<bool>,
-    /// Its screen's visible size, `[columns, rows]`.
+    /// Its screen's visible size, `[columns, rows]`: the main display's.
     pub lcd: [u16; 2],
+    /// Its displays, the main one first.
+    pub displays: Vec<FaceDisplay>,
+    /// What kind of body it has.
+    pub form: FaceForm,
+    /// The positions a person brings it in ([`Board::poses`]), in the board's order; none for a phone of one shape,
+    /// held upright.
+    pub poses: Vec<FacePose>,
     /// How its screen's glass looks, on a monochrome module; `None` on a colour panel.
     pub glass: Option<FaceGlass>,
     /// Its connectors, in board order ([`Board::connectors`]): what a person may attach where, which the app's menu
@@ -79,6 +88,87 @@ pub struct BoardFace {
     pub bluetooth: bool,
     /// What the phone can do that not every phone can.
     pub abilities: FaceAbilities,
+}
+
+/// One display of a phone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FaceDisplay {
+    /// Its id, final once given: what a skin's screen names ([`DISPLAY_IDS`]).
+    pub id: &'static str,
+    /// Its visible size, `[columns, rows]`.
+    pub size: [u16; 2],
+}
+
+/// The displays' ids by their place among the UI node's: the main one, and the one on a clamshell's outside.
+pub const DISPLAY_IDS: [&str; 2] = ["main", "cover"];
+
+/// What kind of body a phone has, read from the positions a person brings it in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FaceForm {
+    /// One shape.
+    #[default]
+    Bar,
+    /// It opens and closes, held the same way in both.
+    Fold,
+    /// It opens and closes, and a person holds it another way open: a phone closed, another machine open.
+    Communicator,
+}
+
+impl FaceForm {
+    /// The form of a phone of the positions `poses`.
+    fn of(poses: &[Pose]) -> FaceForm {
+        match poses {
+            [] | [_] => FaceForm::Bar,
+            [first, rest @ ..] if rest.iter().any(|p| p.hold != first.hold) => FaceForm::Communicator,
+            _ => FaceForm::Fold,
+        }
+    }
+}
+
+/// A position a person brings the phone in, as the face shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FacePose {
+    /// Its id ([`Pose::id`]).
+    pub id: &'static str,
+    /// Its name for people.
+    pub title: &'static str,
+    /// Whether a switch tells the phone's software of it.
+    pub sensed: bool,
+    /// How a person holds the phone in it.
+    pub hold: Hold,
+    /// The displays seen in it, by their index in [`BoardFace::displays`].
+    pub displays: Vec<usize>,
+    /// The keys a finger reaches in it, by their index in [`BoardFace::keys`].
+    pub keys: Vec<usize>,
+    /// The positions its switch alone leads to, by their index in [`BoardFace::poses`].
+    pub next: Vec<usize>,
+}
+
+/// The positions `poses` of a phone with the keys `keys`.
+fn poses_of(poses: &[Pose], keys: &[Key]) -> Vec<FacePose> {
+    let switch = |p: &Pose| p.at.map(|s| (s.node, s.switch));
+    poses
+        .iter()
+        .enumerate()
+        .map(|(i, p)| FacePose {
+            id: p.id,
+            title: p.title,
+            sensed: p.at.is_some(),
+            hold: p.hold,
+            displays: p.displays.iter().map(|&d| usize::from(d)).collect(),
+            keys: p
+                .keys
+                .iter()
+                .filter_map(|name| keys.iter().position(|k| k.name == *name))
+                .collect(),
+            next: poses
+                .iter()
+                .enumerate()
+                .filter(|(j, q)| *j != i && p.at.is_some() && switch(q) == switch(p))
+                .map(|(j, _)| j)
+                .collect(),
+        })
+        .collect()
 }
 
 /// What a phone can do that not every phone can: an app leaves out the actions its phone can never use. What is not
@@ -327,31 +417,45 @@ impl DisplayGap {
     }
 }
 
+/// The UI node's displays (its display roles, in part order, the main one first), each with its role's view.
+fn ui_displays(node: &Node) -> impl Iterator<Item = Result<(&'static Part, LcdView), DisplayGap>> {
+    node.roles()
+        .filter_map(|(part, role)| match role {
+            Role::Display { view } => Some((part, view)),
+            _ => None,
+        })
+        .map(|(part, view)| match view {
+            None => Err(DisplayGap::NoView(part)),
+            Some(Fact::Unknown(why)) => Err(DisplayGap::ViewUnknown(part, why)),
+            Some(view) => view.value().map(|v| (part, v)).ok_or(DisplayGap::OutOfRange(part)),
+        })
+}
+
 /// The UI node's main display (its first display role) with that role's view. The face's screen and the launcher
 /// card's display modules (`crate::card`) are read from it.
 pub(crate) fn ui_display(node: &Node) -> Result<(&'static Part, LcdView), DisplayGap> {
-    let Some((part, view)) = node.roles().find_map(|(part, role)| match role {
-        Role::Display { view } => Some((part, view)),
-        _ => None,
-    }) else {
-        return Err(DisplayGap::NoDisplay);
-    };
-    match view {
-        None => Err(DisplayGap::NoView(part)),
-        Some(Fact::Unknown(why)) => Err(DisplayGap::ViewUnknown(part, why)),
-        Some(view) => view.value().map(|v| (part, v)).ok_or(DisplayGap::OutOfRange(part)),
-    }
+    ui_displays(node).next().unwrap_or(Err(DisplayGap::NoDisplay))
 }
 
-/// The main display's visible size and its glass, or the gap as a clause after "board B's UI node 'n'", naming the
-/// display by its reference designator.
-fn screen(node: &Node) -> Result<([u16; 2], Option<FaceGlass>), String> {
-    ui_display(node)
-        .map(|(part, v)| ([v.cols, v.rows], glass_of(part)))
-        .map_err(|gap| {
-            let at = gap.part().and_then(|p| p.refdes.value()).unwrap_or("its display");
-            gap.words(at)
+/// The displays with the main one's glass, or the gap as a clause after "board B's UI node 'n'", naming the display by
+/// its reference designator.
+fn screens(node: &Node) -> Result<(FaceDisplay, Vec<FaceDisplay>, Option<FaceGlass>), String> {
+    let worded = |gap: DisplayGap| {
+        let at = gap.part().and_then(|p| p.refdes.value()).unwrap_or("its display");
+        gap.words(at)
+    };
+    let (part, _) = ui_display(node).map_err(worded)?;
+    let displays: Vec<FaceDisplay> = ui_displays(node)
+        .zip(DISPLAY_IDS)
+        .map(|(d, id)| {
+            d.map(|(_, v)| FaceDisplay {
+                id,
+                size: [v.cols, v.rows],
+            })
         })
+        .collect::<Result<_, _>>()
+        .map_err(worded)?;
+    Ok((displays[0], displays, glass_of(part)))
 }
 
 /// A board's face, its product named by `catalogue` (a test's catalogue names its own boards' products).
@@ -362,10 +466,10 @@ fn screen(node: &Node) -> Result<([u16; 2], Option<FaceGlass>), String> {
 /// board has no key (the refusal says the node "fits no keypad").
 pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardFace, String> {
     let node = board.ui_node;
-    let ((lcd, glass), pad) = match (screen(node), keypad(board)) {
-        (Ok(screen), Some(pad)) => (screen, pad),
-        (screen, pad) => {
-            let why = match (screen, pad) {
+    let ((main, displays, glass), pad) = match (screens(node), keypad(board)) {
+        (Ok(screens), Some(pad)) => (screens, pad),
+        (screens, pad) => {
+            let why = match (screens, pad) {
                 (Err(s), None) if s == "fits no display" => String::from("fits no display and no keypad"),
                 (Err(s), None) => format!("{s}, and fits no keypad"),
                 (Err(s), Some(_)) => s,
@@ -387,7 +491,10 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
         places: keys.iter().map(|k| pad.place(k.name)).collect(),
         nav: pad.nav.value().unwrap_or(NavKey::Apart),
         plugs: keys.iter().map(Key::is_plug).collect(),
-        lcd,
+        lcd: main.size,
+        displays,
+        form: FaceForm::of(board.poses),
+        poses: poses_of(board.poses, keys),
         glass,
         connectors: connectors_of(board),
         lights: ngfxe_desc::light::board_lights(board).collect(),
@@ -465,6 +572,15 @@ mod tests {
             let (_, view) = ui_display(b.ui_node).expect("a view");
             assert_eq!(f.lcd, [view.cols, view.rows], "{}", b.id);
             assert!(!f.keys.is_empty() && f.lcd[0] > 0 && f.lcd[1] > 0, "{f:?}");
+            // each display of the node has an id, the main one first; each position of the board its place
+            assert_eq!((f.displays[0].id, f.displays[0].size), ("main", f.lcd), "{}", b.id);
+            assert_eq!(f.displays.len(), ui_displays(b.ui_node).count(), "{}", b.id);
+            assert_eq!(
+                f.poses.iter().map(|p| p.id).collect::<Vec<_>>(),
+                b.poses.iter().map(|p| p.id).collect::<Vec<_>>(),
+                "{}",
+                b.id
+            );
         }
     }
 

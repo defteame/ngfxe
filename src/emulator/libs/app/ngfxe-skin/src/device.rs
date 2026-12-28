@@ -171,6 +171,40 @@ impl Device {
         self
     }
 
+    /// The device with the displays `others` beside its main one, each its id and size.
+    #[must_use]
+    pub fn with_displays<'a>(mut self, others: impl IntoIterator<Item = (&'a str, [u16; 2])>) -> Device {
+        self.displays.extend(others.into_iter().map(|(id, size)| DeviceDisplay {
+            id: id.to_owned(),
+            size,
+            cell: DeviceDisplay::SQUARE,
+        }));
+        self
+    }
+
+    /// The device with the poses a person brings it in, the default first: each its id, then the displays it shows and
+    /// the keys it reaches, by their index in the device's.
+    #[must_use]
+    pub fn with_poses<'a>(mut self, poses: impl IntoIterator<Item = (&'a str, &'a [usize], &'a [usize])>) -> Device {
+        self.poses = poses
+            .into_iter()
+            .map(|(id, displays, keys)| DevicePose {
+                id: id.to_owned(),
+                displays: displays
+                    .iter()
+                    .filter_map(|&d| self.displays.get(d))
+                    .map(|d| d.id.clone())
+                    .collect(),
+                keys: keys
+                    .iter()
+                    .filter_map(|&k| self.keys.get(k))
+                    .map(|k| k.name.clone())
+                    .collect(),
+            })
+            .collect();
+        self
+    }
+
     /// The lights of one of a face's lists ([`Device::face`]'s rule): each light's id with its group's and its part's,
     /// in the list's order — each group once, then each light that is not its own group, with its group; each with its
     /// part, if any.

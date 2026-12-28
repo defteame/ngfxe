@@ -385,8 +385,8 @@ A place on the picture that, grabbed, changes the phone's pose.
 ### Poses and moves
 
 A phone of several poses (a clamshell's closed and open, a swivel, a communicator's folded and opened) is drawn by
-views of each pose. The face lists its poses: its id, whether the phone itself senses it, the displays seen in it, the
-keys reached in it, and the poses one switch away.
+views of each pose. The face lists its poses: its id, whether the phone itself senses it, how a person holds the phone in
+it, the displays seen in it, the keys reached in it, and the poses one switch away.
 
 - On a phone of several poses, every view names its pose, or the poses it shows, and gives `scale`. On a phone of one
   pose, no view names a pose. A look has at most one view per side and pose.

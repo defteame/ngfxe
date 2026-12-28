@@ -14,8 +14,8 @@ use ngfxe_catalogue::face::{BoardFace, board_face};
 
 use ngfxe_app_model::input::KeyKind;
 use ngfxe_app_proto::face::{
-    CableLists, DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceLight, FaceLightKind,
-    FaceProgram, KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySide, NavKey, NavPart,
+    CableLists, DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceForm, FaceHold, FaceLight,
+    FaceLightKind, FacePose, FaceProgram, KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySide, NavKey, NavPart,
 };
 
 /// A key function of the descriptors as the protocol carries it: the protocol has a word for each.
@@ -64,6 +64,31 @@ const fn place_of(p: ngfxe_catalogue::face::KeyPlace) -> KeyPlace {
                 face::KeyEdge::Top => KeyEdge::Top,
             },
             slot: slot.number(),
+        },
+    }
+}
+
+/// What kind of body the phone has, as the protocol carries it.
+const fn form_of(f: ngfxe_catalogue::face::FaceForm) -> FaceForm {
+    match f {
+        ngfxe_catalogue::face::FaceForm::Bar => FaceForm::Bar,
+        ngfxe_catalogue::face::FaceForm::Fold => FaceForm::Fold,
+        ngfxe_catalogue::face::FaceForm::Communicator => FaceForm::Communicator,
+    }
+}
+
+/// A position a person brings the phone in, as the protocol carries it.
+fn pose_of(p: &ngfxe_catalogue::face::FacePose) -> FacePose {
+    FacePose {
+        id: p.id.to_owned(),
+        title: p.title.to_owned(),
+        sensed: p.sensed,
+        displays: p.displays.clone(),
+        keys: p.keys.clone(),
+        next: p.next.clone(),
+        hold: match p.hold {
+            ngfxe_catalogue::face::Hold::Upright => FaceHold::Upright,
+            ngfxe_catalogue::face::Hold::Right => FaceHold::Right,
         },
     }
 }
@@ -130,8 +155,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         }
     };
     let names: Vec<String> = f.keys.iter().map(|k| (*k).to_owned()).collect();
-    // what a skin may name of it: the device the skins are fitted to, its displays here; a bar of one pose (its form
-    // and poses the face's defaults until a board declares its body)
+    // what a skin may name of it: the device the skins are fitted to, its displays here
     let device = crate::skin::device_of(&f);
     let skins = crate::skin::fitting(&device, &crate::skin::builtin(), &[]);
     Face {
@@ -154,6 +178,8 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         title,
         about,
         displays: crate::skin::displays_of(&device, f.glass.as_ref().map(glass_of)),
+        form: form_of(f.form),
+        poses: f.poses.iter().map(pose_of).collect(),
         skins,
         connectors: f.connectors.iter().map(connector_of).collect(),
         lights: f.lights.iter().map(light_of).collect(),

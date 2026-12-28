@@ -16,7 +16,7 @@ use ngfxe_app_model::personal::{
 use ngfxe_app_model::settings::SettingsKind;
 
 use super::*;
-use crate::face::{Face, FaceAccessory, FaceConnector, FacePose, KeyFunction};
+use crate::face::{Face, FaceAccessory, FaceConnector, FaceHold, FacePose, KeyFunction};
 use crate::status::PhoneStatus;
 use ngfxe_app_model::input::KeyKind;
 use ngfxe_emu_proto::smart::Smart;
@@ -2671,6 +2671,22 @@ fn a_phone_is_opened_and_closed_where_it_can_be() {
         serde_json::to_value(status).unwrap().get("pose").cloned()
     };
     assert_eq!((wire(Some(1)), wire(None)), (Some(serde_json::json!(1)), None));
+}
+
+/// A pose says how a person holds the phone only where that is not upright.
+#[test]
+fn a_pose_held_sideways_says_so() {
+    let wire = |hold| {
+        let pose = FacePose {
+            hold,
+            ..FacePose::default()
+        };
+        serde_json::to_value(pose).unwrap().get("hold").cloned()
+    };
+    assert_eq!(
+        (wire(FaceHold::Right), wire(FaceHold::Upright)),
+        (Some(serde_json::json!("right")), None)
+    );
 }
 
 /// Captured sounds kept: a count within its range, or none at all (*Keep captured sounds* off).
