@@ -23,8 +23,11 @@
 //! hangs in the air, is 0 \[S\]. The battery, the auxiliary input and the temperature are counted and 0.
 //!
 //! **The pen line** ([`TouchController::pen_line`]) is low while the screen is touched and the last byte left the
-//! converter powered down ([`POWER`] clear). While it isn't, the line is high \[S\]. Its low pulse in the measurement
-//! of a position is not here: the data sheet has the processor mask the line around a transfer.
+//! converter powered down ([`POWER`] clear). A byte that leaves it on after a position or a voltage leaves the plates'
+//! drivers on too, and they hold the line low, touched or not \[C:doc: figure 9's second note, figure 10, page 16\]: a
+//! driver that measures all of them in a row sees one edge at the most, the rise at the end, if the pen has gone. After
+//! another channel the line is high. The drivers' going off with the chip select is not here \[S\], nor is the pulse of
+//! a measurement that powers down at its end.
 
 use ngfxe_emu_core::{Fidelity, Leaf, Rung, leaf};
 use ngfxe_emu_state::Visit;
@@ -106,9 +109,12 @@ pub struct TouchController {
     /// ... and this one down.
     #[state]
     y: u16,
-    /// The last control byte left the converter on, and the pen line off.
+    /// The last control byte left the converter on, and the pen line off ...
     #[state]
     on: bool,
+    /// ... with the plates' drivers on, which hold it low.
+    #[state]
+    driven: bool,
     /// The measurements so far.
     #[state]
     pub n_results: u64,
@@ -134,6 +140,7 @@ impl TouchController {
             x: 0,
             y: 0,
             on: false,
+            driven: false,
             n_results: 0,
             n_unmodelled: 0,
         }
@@ -145,10 +152,10 @@ impl TouchController {
         self.touched
     }
 
-    /// Its pen output: low while the screen is touched and the converter is powered down.
+    /// Its pen output: low while the screen is touched, or while the converter is on with the plates' drivers.
     #[must_use]
     pub const fn pen_line(&self) -> bool {
-        self.on || !self.touched
+        if self.on { !self.driven } else { !self.touched }
     }
 
     /// The screen is touched at the display's pixel (`x`, `y`), one past its edge taken as the edge's, or no longer.
@@ -172,6 +179,7 @@ impl TouchController {
             return 0;
         }
         self.on = byte & POWER != 0;
+        self.driven = self.on && matches!(byte & CHANNEL, X | Y | Z1 | Z2);
         let result = match byte & CHANNEL {
             X => self.position(self.x),
             Y => self.position(self.y),
@@ -307,19 +315,41 @@ mod tests {
         assert_eq!((read(&mut c, FIRST), read(&mut c, SECOND)), (0, 0xFF0));
     }
 
-    /// The pen line falls at a touch while the converter is powered down, and stays high while a byte keeps that on.
+    /// The pen line falls at a touch and stays low through the driver's measurements, whose bytes leave the plates'
+    /// drivers on; a pen that lifts among them shows when the last byte powers the converter down.
     #[test]
-    fn the_pen_line_works_while_the_converter_is_down() {
+    fn the_pen_line_stays_low_while_the_screen_is_measured() {
         let mut c = TouchController::new(CONFIG);
+        let measure = |c: &mut TouchController| {
+            for byte in [ACROSS, DOWN, FIRST, SECOND] {
+                read(c, byte);
+                assert!(!c.pen_line(), "after {byte:#X}");
+            }
+        };
         assert!(c.pen_line() && c.touch(Some((1, 2))) && !c.pen_line());
-        read(&mut c, ACROSS);
-        assert!(c.pen_line());
+        measure(&mut c);
         assert_ne!(read(&mut c, PEN), 0);
         assert!(!c.pen_line());
-        read(&mut c, ACROSS);
-        c.touch(None);
+        measure(&mut c);
+        assert!(c.touch(None) && !c.pen_line());
+        read(&mut c, PEN);
+        assert!(c.pen_line());
+        // the driver looks once more, at a screen nobody touches
+        measure(&mut c);
         read(&mut c, PEN);
         assert!(c.pen_line() && c.touch(Some((1, 2))) && !c.pen_line());
+    }
+
+    /// The battery's channel, with the converter left on, lets the pen line go high.
+    #[test]
+    fn another_channel_leaves_the_pen_line_high() {
+        const BATTERY: u16 = 0xA7;
+        let mut c = TouchController::new(CONFIG);
+        c.touch(Some((1, 2)));
+        read(&mut c, BATTERY);
+        assert!(c.pen_line());
+        read(&mut c, PEN);
+        assert!(!c.pen_line());
     }
 
     /// A touch that moves is another one; the same again is none. Past the display's edge it is on the edge.

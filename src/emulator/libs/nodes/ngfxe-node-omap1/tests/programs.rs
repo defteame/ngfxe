@@ -1054,8 +1054,7 @@ fn a_program_reads_the_touch_screen() {
         assert!(line.ends_with(" touch at (320,160)"), "{line}");
         to(&mut n, ms(4));
         assert_eq!(read(&n), [2038, 2061, 0x920, 0xDB0, 2061]);
-        let reads = word(&n, RESULT + 12);
-        assert!(reads != 0);
+        assert_eq!(word(&n, RESULT + 12), 1, "the pen line stays low");
 
         assert_eq!(
             n.input(&finger(321, 160, true)),
@@ -1068,14 +1067,12 @@ fn a_program_reads_the_touch_screen() {
         };
         assert!(line.ends_with(" touch ends"), "{line}");
         to(&mut n, ms(6));
-        let lifted = word(&n, RESULT + 12);
-        to(&mut n, ms(8));
-        assert_eq!(word(&n, RESULT + 12), lifted, "the line is quiet");
+        assert_eq!(word(&n, RESULT + 12), 1, "the line is quiet");
 
         n.input(&finger(639, 0, true));
-        to(&mut n, ms(10));
+        to(&mut n, ms(8));
         assert_eq!(read(&n)[..2], [3862, 359]);
-        assert!(word(&n, RESULT + 12) > lifted);
+        assert_eq!(word(&n, RESULT + 12), 2);
         assert_eq!(n.fab().d.touch.as_ref().unwrap().chip.n_unmodelled, 0);
         for (surface, contact) in [(GLASS + 1, 0), (GLASS, 1)] {
             let other = Input::Pointer {
