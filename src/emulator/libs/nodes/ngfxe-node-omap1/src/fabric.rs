@@ -462,6 +462,11 @@ impl Fab {
             sent = true;
             self.i2c_board(op);
         }
+        while self.d.mmc.take_op().is_some() {
+            // nobody is in the card's slot
+            sent = true;
+            self.d.mmc.answer(None, 0);
+        }
         for m in &mut self.d.mcbsps {
             sent |= m.take_out().is_some();
         }

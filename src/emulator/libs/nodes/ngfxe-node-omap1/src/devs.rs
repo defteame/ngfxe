@@ -17,7 +17,7 @@ use ngfxe_ip_omap::omap1::latches::{Latches, MOD_CONF_CTRL_0};
 use ngfxe_ip_omap::omap1::lcd::Lcd;
 use ngfxe_ip_omap::omap1::mailbox::Mailbox;
 use ngfxe_ip_omap::omap1::mcbsp::{Mcbsp, McbspNets};
-use ngfxe_ip_omap::omap1::mmc::Mmc;
+use ngfxe_ip_omap::omap1::mmc::{Mmc, MmcNets};
 use ngfxe_ip_omap::omap1::mpuio::Mpuio;
 use ngfxe_ip_omap::omap1::rtc::Rtc;
 use ngfxe_ip_omap::omap1::timer::MpuTimer;
@@ -77,7 +77,7 @@ macro_rules! on {
             Answer::Dma => { let $m = $($r)+ $d.dma; $body }
             Answer::Uwire => { let $m = $($r)+ $d.uwire; $body }
             Answer::I2c => { let $m = $($r)+ $d.i2c; $body }
-            Answer::Mmc => { let $m = $($r)+ $d.mmc; $body }
+            Answer::Mmc => { let $m = $($r)+ *$d.mmc; $body }
             Answer::Lcd => { let $m = $($r)+ $d.lcd; $body }
             Answer::Mailbox => { let $m = $($r)+ $d.mailbox; $body }
             Answer::DspMmu => { let $m = $($r)+ $d.side.mmu; $body }
@@ -100,7 +100,7 @@ macro_rules! each_timed {
         for $m in $($r)+ $d.uarts { $body }
         { let $m = $($r)+ $d.uwire; $body }
         { let $m = $($r)+ $d.i2c; $body }
-        { let $m = $($r)+ $d.mmc; $body }
+        { let $m = $($r)+ *$d.mmc; $body }
         for $m in $($r)+ $d.mcbsps { $body }
         { let $m = $($r)+ $d.lcd; $body }
         { let $m = $($r)+ $d.dma; $body }
@@ -144,7 +144,7 @@ pub struct Devs {
     /// I²C.
     pub i2c: I2c,
     /// The memory card controller, its slot empty.
-    pub mmc: Mmc,
+    pub mmc: Box<Mmc>,
     /// The LCD controller.
     pub lcd: Lcd,
     /// The mailboxes.
@@ -182,6 +182,16 @@ pub struct Asked {
     pub bite: bool,
     /// The DSP's did.
     pub dsp_bite: bool,
+}
+
+/// The memory card controller at power-on, with a block of its own: in a box, and built out of [`Devs::new`]'s frame.
+fn mmc() -> Box<Mmc> {
+    let [tx_dma, rx_dma] = dma::MMC.map(|n| Some(request(n)));
+    Box::new(Mmc::new(MmcNets {
+        irq: Some(level2(l2::MMC)),
+        tx_dma,
+        rx_dma,
+    }))
 }
 
 impl Devs {
@@ -236,7 +246,7 @@ impl Devs {
                 tx_dma: Some(request(dma::I2C_TX)),
                 rx_dma: Some(request(dma::I2C_RX)),
             }),
-            mmc: Mmc::new(Some(level2(l2::MMC))),
+            mmc: mmc(),
             lcd: Lcd::new(Some(level1(l1::LCD))),
             mailbox: Mailbox::new(pair(l1::MAILBOX, level1)),
             mcbsps: [

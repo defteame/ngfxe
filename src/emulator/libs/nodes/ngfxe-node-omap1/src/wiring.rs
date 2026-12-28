@@ -100,6 +100,8 @@ pub mod dma {
     pub const UART: [[u8; 2]; 3] = [[12, 13], [14, 15], [18, 19]];
     /// McBSP2's transmitter and receiver.
     pub const MCBSP2: [u8; 2] = [16, 17];
+    /// The memory card controller's sender and receiver.
+    pub const MMC: [u8; 2] = [21, 22];
 }
 
 /// Where a net goes.
