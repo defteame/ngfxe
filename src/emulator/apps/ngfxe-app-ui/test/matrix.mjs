@@ -2762,6 +2762,24 @@ const SCREENS = {
     });
   },
 
+  // A phone that opens (`skins=communicator`), drawn: open with its keyboard and wide display, and closed by the bar's
+  // Close with its cover's.
+  async "phone-opens"(d) {
+    await d.go({ skins: "communicator" });
+    await d.wait('button[data-product="AB-12"]');
+    await d.press('button[aria-label="Start Communicator"]');
+    await d.wait("[data-phone-keys]", 20000);
+    await d.state("phone-open", async () => {
+      await d.wait('[data-pose-switch="closed"]', 5000);
+      await d.shot("phone-open");
+    });
+    await d.state("phone-closed", async () => {
+      await d.press('[data-pose-switch="closed"]');
+      await d.wait('[data-phone-keys] [data-sub-display="cover"]', 5000);
+      await d.shot("phone-closed");
+    });
+  },
+
   // One of the phone with other settings then (`fail=settings`): which, with no start from it on offer.
   async "phone-other-settings"(d) {
     await d.go({ fail: "settings" });

@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: MPL-2.0
+// e2e.mjs's `opens` scene, on the demo core's communicator (`skins=communicator`): Close and Open
+// (`../src/features/phone/shell/PoseSwitch.tsx`) in an upright phone's window, a sideways one, a tablet's and a
+// desktop's, pressed by a finger or the mouse, on the desktop by the keyboard too. The machine's lid moves and the page
+// follows it: the other display and the other keys, the phone whole on its stage with nothing to scroll, the same
+// session of it, the move said. Open on a fine screen, it is as wide as the window has room for. The button and its
+// neighbours stand still, and the keyboard goes back to the phone after a pointer's press. Paused, a press moves
+// nothing and says to resume the phone first.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { sleep } from "../../../../../tools/browser/cdp.mjs";
+import { menuAway, menuSection, settledCentre, state, stateWhen } from "./drive.mjs";
+
+const WINDOWS = {
+  "390x844": { width: 390, height: 844, deviceScaleFactor: 3, mobile: true },
+  "844x390": { width: 844, height: 390, deviceScaleFactor: 3, mobile: true },
+  "820x1180": { width: 820, height: 1180, deviceScaleFactor: 2, mobile: true },
+  "1440x900": { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
+};
+const SWITCH = "[data-pose-switch]";
+const ENTER = { code: "Enter", key: "Enter", windowsVirtualKeyCode: 13, text: "\r" };
+const ESCAPE = { code: "Escape", key: "Escape", windowsVirtualKeyCode: 27 };
+/** Each pose: the display it shows, what its button does, and the words of the move to it. */
+const POSES = {
+  open: { display: "main", button: "Close the phone", leads: "closed", said: "The phone is open" },
+  closed: { display: "cover", button: "Open the phone", leads: "open", said: "The phone is closed" },
+};
+const RESUME = "Resume the phone first";
+
+/** The phone as the page shows it: its pose, session and displays, its keys, the button, where the bar's controls
+ *  stand, whether the phone is whole in what scrolls it, how far anything round it scrolls, and what the keyboard is
+ *  on. */
+const seen = (p) =>
+  p.eval(`(() => {
+    const phone = document.querySelector("[data-phone-keys]");
+    const shown = (s) => [...document.querySelectorAll(s)].filter((e) => !e.closest("[inert]"));
+    const button = shown(${JSON.stringify(SWITCH)});
+    const box = phone.getBoundingClientRect();
+    const room = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    const scrolls = { x: 0, y: 0 };
+    for (let e = phone.parentElement; e; e = e.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(e);
+      if (![overflowX, overflowY].some((o) => o === "auto" || o === "scroll")) continue;
+      const r = e.getBoundingClientRect();
+      room.left = Math.max(room.left, r.left);
+      room.top = Math.max(room.top, r.top);
+      room.right = Math.min(room.right, r.right);
+      room.bottom = Math.min(room.bottom, r.bottom);
+      scrolls.x = Math.max(scrolls.x, e.scrollWidth - e.clientWidth);
+      scrolls.y = Math.max(scrolls.y, e.scrollHeight - e.clientHeight);
+    }
+    scrolls.x = Math.max(scrolls.x, document.documentElement.scrollWidth - innerWidth);
+    const s = window.__ngfxe.state();
+    return {
+      pose: s.phone.pose,
+      session: s.phone.session,
+      paused: s.phone.paused,
+      displays: [
+        ...(phone.querySelector("[data-lcd]") ? ["main"] : []),
+        ...[...phone.querySelectorAll("[data-sub-display]")].map((e) => e.dataset.subDisplay),
+      ],
+      keys: [...new Set([...phone.querySelectorAll("[data-key]")].map((e) => e.dataset.key))],
+      buttons: button.map((e) => ({ leads: e.dataset.poseSwitch, name: e.getAttribute("aria-label") })),
+      bar: shown("[data-pose-switch], [data-stage-view], [data-menu-toggle]").map((e) => {
+        const r = e.getBoundingClientRect();
+        return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10);
+      }),
+      phone: [box.left, box.top, box.width, box.height].map((v) => Math.round(v * 10) / 10),
+      across: Math.round((box.width / (room.right - room.left)) * 100) / 100,
+      whole:
+        box.left >= room.left - 1 && box.top >= room.top - 1 && box.right <= room.right + 1 && box.bottom <= room.bottom + 1,
+      scrolls,
+      on: document.activeElement === phone ? "phone" : button.includes(document.activeElement) ? "button" : null,
+      said: s.diag.notices.map((n) => n.text),
+    };
+  })()`);
+
+/** The least share of a stage the open phone is as wide as, where the screen is fine: it stands between two whole sizes,
+ *  or a third to a half of an upright window would be left empty beside it, and in a sideways one it reaches into the
+ *  corner between the phone's status and its controls. */
+const ACROSS = { "390x844": 0.9, "844x390": 0.5, "820x1180": 0.9 };
+
+/** What `now` shows is the pose `id`, whole: its display alone, its button, the phone on its stage. */
+const stands = (now, id) =>
+  now.pose === id &&
+  now.displays.length === 1 &&
+  now.displays[0] === POSES[id].display &&
+  now.buttons.length === 1 &&
+  now.buttons[0].name === POSES[id].button &&
+  now.buttons[0].leads === POSES[id].leads &&
+  now.keys.length > 0 &&
+  now.whole &&
+  now.scrolls.x <= 0 &&
+  now.scrolls.y <= 0;
+
+/** The page's facts for the scene's result: the keys counted. */
+const brief = ({ keys, ...rest }) => ({ ...rest, keys: keys.length });
+
+export async function opensScene({ page, url, tap, shots }) {
+  if (shots) mkdirSync(shots, { recursive: true });
+  const windows = [];
+  const all = [];
+  for (const [w, viewport] of Object.entries(WINDOWS)) {
+    const at = new URL(url);
+    at.search = "?core=demo&skins=communicator";
+    const { b, p, errors } = await page({ viewport, at: at.href });
+    const steps = [];
+    const press = async (k) => {
+      await p.key(k, true);
+      await p.key(k, false);
+    };
+    /** A control pressed as this window's person does it: a finger, or the mouse. */
+    const point = async (selector) => {
+      const c = await settledCentre(p, selector);
+      if (viewport.mobile) await tap(p, c);
+      else await p.click(c.x, c.y);
+    };
+    const shot = async (name) => {
+      if (!shots) return;
+      const { data } = await p.send("Page.captureScreenshot", { format: "png" });
+      writeFileSync(join(shots, `opens-${w}-${steps.length + 1}-${name}.png`), Buffer.from(data, "base64"));
+    };
+    /** The button pressed by `how`: the phone in the pose `id`, said once, its keys other ones than before, the bar as
+     *  it stood, the keyboard on `on`. */
+    const move = async (name, id, how, on) => {
+      const before = await seen(p);
+      await how();
+      await stateWhen(p, (s) => s.phone.pose === id, 5000, `the phone ${id}`);
+      await sleep(400);
+      const after = await seen(p);
+      await shot(id);
+      const said = after.said.slice(before.said.length);
+      steps.push({
+        name,
+        ok:
+          stands(after, id) &&
+          after.session === before.session &&
+          (id !== "open" || after.across >= (ACROSS[w] ?? 0)) &&
+          !after.keys.some((k) => before.keys.includes(k)) &&
+          JSON.stringify(after.bar) === JSON.stringify(before.bar) &&
+          said.length === 1 &&
+          said[0] === POSES[id].said &&
+          after.on === on,
+        before: brief(before),
+        after: brief(after),
+      });
+    };
+    const byHand = () => point(SWITCH);
+    /** Pause or Resume in the menu's Actions, the menu then put away. */
+    const paused = async (yes) => {
+      await menuSection(p, "actions");
+      await point(`[data-pause="${yes ? "pause" : "resume"}"]`);
+      await stateWhen(p, (s) => s.phone.paused === yes, 5000, yes ? "the phone paused" : "the phone resumed");
+      await menuAway(p);
+      await sleep(400);
+    };
+    try {
+      await point('button[aria-label="Start Communicator"]');
+      await stateWhen(p, (s) => s.phone.open && s.phone.state === "running", 20000, "the phone running");
+      await sleep(400);
+      const first = await seen(p);
+      await shot("start");
+      // it starts open, and nothing is said of it: its picture shows it
+      const quiet = !Object.values(POSES).some((o) => first.said.includes(o.said));
+      steps.push({ name: "starts open", ok: stands(first, "open") && quiet, after: brief(first) });
+      await move("Close", "closed", byHand, "phone");
+      await move("Open", "open", byHand, "phone");
+      if (!viewport.mobile) {
+        // the keyboard alone: it stays on the button, and Escape takes it to the phone
+        const byKey = async () => {
+          await p.eval(`document.querySelector(${JSON.stringify(SWITCH)}).focus()`);
+          await press(ENTER);
+        };
+        await move("Close by the keyboard", "closed", byKey, "button");
+        await move("Open by the keyboard", "open", byKey, "button");
+        await press(ESCAPE);
+        await sleep(200);
+        const { on } = await seen(p);
+        steps.push({ name: "Escape on the button", ok: on === "phone", on });
+      }
+      await paused(true);
+      const before = await seen(p);
+      await byHand();
+      await sleep(600);
+      const after = await seen(p);
+      await shot("paused");
+      steps.push({
+        name: "Close, paused",
+        ok:
+          stands(after, "open") &&
+          after.paused &&
+          JSON.stringify(after.said.slice(before.said.length)) === JSON.stringify([RESUME]),
+        before: brief(before),
+        after: brief(after),
+      });
+      await paused(false);
+      await move("Close, resumed", "closed", byHand, "phone");
+      const { phone } = await state(p);
+      steps.push({ name: "still running", ok: phone.open && phone.state === "running", state: phone.state });
+      all.push(...errors);
+    } finally {
+      await b.close();
+    }
+    windows.push({ window: w, ok: steps.every((s) => s.ok), steps });
+  }
+  return { ok: all.length === 0 && windows.every((w) => w.ok), windows, errors: all };
+}
