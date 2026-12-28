@@ -24,6 +24,7 @@ use ngfxe_app_model::files::{FileHeld, FolderHeld};
 use ngfxe_app_model::folder::CardFrom;
 use ngfxe_app_model::keycode::{Code, Mods};
 use ngfxe_app_model::options::{BuzzerChoice, PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN};
+use ngfxe_app_model::pen::Touch;
 use ngfxe_app_model::personal::{PersonalData, PersonalList};
 use ngfxe_app_model::settings::SettingsKind;
 use ngfxe_emu_proto::payload::MmsPart;
@@ -65,6 +66,19 @@ pub enum PhoneCommand {
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         key: Option<u16>,
         /// Down, or up.
+        down: bool,
+    },
+    /// A finger or a pen on a display that takes a touch ([`crate::face::FaceDisplay::touch`]): it came down or went on to another
+    /// place, or it left. One at a time; the page sends the places as they come, and the phone is told the newest. A
+    /// place outside the display is its nearest edge; a display that takes no touch refuses it.
+    Touch {
+        /// The display, by its index in the face's `displays`.
+        display: u8,
+        /// The column, in the display's own pixels.
+        x: u16,
+        /// The row.
+        y: u16,
+        /// Touching, or gone.
         down: bool,
     },
     /// A key held for `ms` of machine time (a plug key: one press).
@@ -323,6 +337,18 @@ impl PhoneCommand {
                 key: key.map(usize::from),
                 down: *down,
             },
+            PhoneCommand::Touch { display, x, y, down } => {
+                let at = face.displays.get(usize::from(*display));
+                let Some(d) = at.filter(|d| d.touch) else {
+                    return Err("This display is not a touch screen".to_owned());
+                };
+                PhoneCmd::Touch(Touch {
+                    display: *display,
+                    x: (*x).min(d.w.saturating_sub(1)),
+                    y: (*y).min(d.h.saturating_sub(1)),
+                    down: *down,
+                })
+            }
             PhoneCommand::Hold { key, ms } => PhoneCmd::Hold {
                 key: usize::from(*key),
                 ms: u64::from(*ms),

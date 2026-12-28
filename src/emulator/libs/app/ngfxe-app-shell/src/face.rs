@@ -187,6 +187,10 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
     let names: Vec<String> = f.keys.iter().map(|k| (*k).to_owned()).collect();
     // what a skin may name of it: the device the skins are fitted to, its displays here
     let device = crate::skin::device_of(&f);
+    let mut displays = crate::skin::displays_of(&device, f.glass.as_ref().map(glass_of));
+    for (display, of) in displays.iter_mut().zip(&f.displays) {
+        display.touch = of.touch;
+    }
     let skins = crate::skin::fitting(&device, &crate::skin::builtin(), &[]);
     Face {
         kinds: f
@@ -207,7 +211,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         lcd_h: f.lcd[1],
         title,
         about,
-        displays: crate::skin::displays_of(&device, f.glass.as_ref().map(glass_of)),
+        displays,
         form: form_of(f.form),
         poses: f.poses.iter().map(pose_of).collect(),
         skins,

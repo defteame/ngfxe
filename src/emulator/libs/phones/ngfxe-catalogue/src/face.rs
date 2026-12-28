@@ -97,6 +97,8 @@ pub struct FaceDisplay {
     pub id: &'static str,
     /// Its visible size, `[columns, rows]`.
     pub size: [u16; 2],
+    /// A person touches it ([`Board::touch_display`]).
+    pub touch: bool,
 }
 
 /// The displays' ids by their place among the UI node's: the main one, and the one on a clamshell's outside.
@@ -439,18 +441,20 @@ pub(crate) fn ui_display(node: &Node) -> Result<(&'static Part, LcdView), Displa
 
 /// The displays with the main one's glass, or the gap as a clause after "board B's UI node 'n'", naming the display by
 /// its reference designator.
-fn screens(node: &Node) -> Result<(FaceDisplay, Vec<FaceDisplay>, Option<FaceGlass>), String> {
+fn screens(board: &Board) -> Result<(FaceDisplay, Vec<FaceDisplay>, Option<FaceGlass>), String> {
+    let (node, touch) = (board.ui_node, board.touch_display());
     let worded = |gap: DisplayGap| {
         let at = gap.part().and_then(|p| p.refdes.value()).unwrap_or("its display");
         gap.words(at)
     };
     let (part, _) = ui_display(node).map_err(worded)?;
     let displays: Vec<FaceDisplay> = ui_displays(node)
-        .zip(DISPLAY_IDS)
-        .map(|(d, id)| {
+        .zip((0..).zip(DISPLAY_IDS))
+        .map(|(d, (at, id))| {
             d.map(|(_, v)| FaceDisplay {
                 id,
                 size: [v.cols, v.rows],
+                touch: touch == Some(at),
             })
         })
         .collect::<Result<_, _>>()
@@ -466,7 +470,7 @@ fn screens(node: &Node) -> Result<(FaceDisplay, Vec<FaceDisplay>, Option<FaceGla
 /// board has no key (the refusal says the node "fits no keypad").
 pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardFace, String> {
     let node = board.ui_node;
-    let ((main, displays, glass), pad) = match (screens(node), keypad(board)) {
+    let ((main, displays, glass), pad) = match (screens(board), keypad(board)) {
         (Ok(screens), Some(pad)) => (screens, pad),
         (screens, pad) => {
             let why = match (screens, pad) {

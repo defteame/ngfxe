@@ -2678,6 +2678,10 @@ w: number,
  */
 h: number,
 /**
+ * A person touches it with a finger or a pen ([`Command`](crate::protocol::Command)'s `touch`). Omitted where not.
+ */
+touch?: boolean,
+/**
  * How its glass looks, on a monochrome display: the shape of its cells and its colours. Omitted on a colour one,
  * whose square pixels show the phone's own colours.
  */
@@ -5107,6 +5111,22 @@ repeat: boolean, } | { "cmd": "focus_lost" } | { "cmd": "press",
 key?: number | null,
 /**
  * Down, or up.
+ */
+down: boolean, } | { "cmd": "touch",
+/**
+ * The display, by its index in the face's `displays`.
+ */
+display: number,
+/**
+ * The column, in the display's own pixels.
+ */
+x: number,
+/**
+ * The row.
+ */
+y: number,
+/**
+ * Touching, or gone.
  */
 down: boolean, } | { "cmd": "hold",
 /**

@@ -343,7 +343,8 @@ pub fn device_of(f: &BoardFace) -> Device {
     }
 }
 
-/// The face's displays of a device: each its id and visible size, the main one first, which `glass` is of.
+/// The face's displays of a device: each its id and visible size, the main one first, which `glass` is of. Whether a
+/// person touches one is the board's to say, not a device's.
 #[must_use]
 pub fn displays_of(device: &Device, glass: Option<FaceGlass>) -> Vec<FaceDisplay> {
     device
@@ -354,6 +355,7 @@ pub fn displays_of(device: &Device, glass: Option<FaceGlass>) -> Vec<FaceDisplay
             id: d.id.clone(),
             w: d.size[0],
             h: d.size[1],
+            touch: false,
             glass: glass.filter(|_| i == 0),
         })
         .collect()
@@ -678,6 +680,7 @@ mod tests {
                     id: "main".into(),
                     w: face.lcd_w,
                     h: face.lcd_h,
+                    touch: false,
                     glass: face.displays[0].glass,
                 }],
                 "{}: one display, the screen",

@@ -106,13 +106,14 @@ use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState};
 use ngfxe_app_model::input::{Input, KeyEdge, KeyKind};
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_model::options::{BuzzerChoice, PhoneOptions};
+use ngfxe_app_model::pen::{Pen, Touch};
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::protocol::CoreStats;
 /// What a phone posts its page ([`Host::post`]): the typed protocol's event, named here for a host outside the core.
 pub use ngfxe_app_proto::protocol::Event as PageEvent;
 use ngfxe_app_proto::status::{CallView, InternetView, PhoneStatus};
 use ngfxe_emu_proto::api::{Command, Event};
-use ngfxe_emu_proto::common::{PlugAction, PlugAt};
+use ngfxe_emu_proto::common::{DisplayId, PlugAction, PlugAt};
 use ngfxe_emu_proto::options::{DspChoice, Rewind, SessionOptions};
 use ngfxe_emu_proto::payload::{Mailbox, RunEnd};
 use ngfxe_emu_proto::position::Notice as PositionNotice;
@@ -297,6 +298,8 @@ pub struct Phone<E: Opens> {
     face: Face,
     dir: String,
     input: Input,
+    /// The finger on a touch screen.
+    pen: Pen,
     pacer: Pacer,
     links: Links<Far<E>>,
     /// The PC tools' links: what the person asked for, and the ones still opening.
@@ -561,6 +564,7 @@ impl<E: Opens> Phone<E> {
         let links = Links::with([None, None], wanted.log, quiet, hz);
         let mut p = Phone {
             input: Input::new(&face.name_refs(), &face.kinds, map),
+            pen: Pen::default(),
             face,
             dir,
             pacer: Pacer::new(PaceRule::WINDOW, 1_000_000),
@@ -653,6 +657,7 @@ impl<E: Opens> Phone<E> {
         p.s.keep_live_inputs(p.live.media_kept());
         if restoring {
             p.net.links_gone(&p.s);
+            p.pen.forget(p.face.touch_screen());
         }
         if let Some(path) = replay {
             p.open_log(path, h);
@@ -1017,7 +1022,12 @@ impl<E: Opens> Phone<E> {
     /// A key can arrive before the first slice after opening or restoring a phone. Start its
     /// minimum on the session's current clock, which can have moved in either direction.
     fn start_input_clock(&mut self) {
-        self.input.tick(self.s.status().guest_us / 1_000);
+        self.tick_input(self.s.status().guest_us);
+    }
+
+    fn tick_input(&mut self, guest_us: u64) {
+        self.input.tick(guest_us / 1_000);
+        self.pen.tick(guest_us / 1_000);
     }
 
     fn give_edges(&mut self) {
@@ -1027,6 +1037,11 @@ impl<E: Opens> Phone<E> {
                 self.pressed |= matches!(c, Command::Key { down: true, .. });
                 self.s.command(c);
             }
+        }
+        for Touch { display, x, y, down } in self.pen.take() {
+            self.pressed |= down;
+            let display = DisplayId(display);
+            self.s.command(Command::Pointer { display, x, y, down });
         }
     }
 
@@ -1049,7 +1064,18 @@ impl<E: Opens> Phone<E> {
             }
             PhoneCmd::FocusLost => {
                 self.input.focus_lost();
+                self.pen.focus_lost();
                 self.give_edges();
+            }
+            PhoneCmd::Touch(t) => {
+                let was = self.pen.is_down();
+                self.pen.touch(t);
+                self.give_edges();
+                // the start and the end of a stroke, as a key's; not each place of it
+                if was != t.down {
+                    h.audio_key();
+                    self.tl.key(h.wall_us());
+                }
             }
             PhoneCmd::Pointer { key, down } => {
                 self.input.pointer(key, down);
@@ -1626,7 +1652,7 @@ impl<E: Opens> Phone<E> {
         parts.run_max_us = parts.run_max_us.max(u32::try_from(took).unwrap_or(u32::MAX));
         let guest_us = self.s.status().guest_us;
         self.beside.look(&self.s, guest_us);
-        self.input.tick(guest_us / 1_000);
+        self.tick_input(guest_us);
         self.give_edges();
         let t = h.wall_us();
         self.pcm.clear();

@@ -579,6 +579,10 @@ pub struct FaceDisplay {
     pub w: u16,
     /// Its visible rows.
     pub h: u16,
+    /// A person touches it with a finger or a pen ([`Command`](crate::protocol::Command)'s `touch`). Omitted where not.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub touch: bool,
     /// How its glass looks, on a monochrome display: the shape of its cells and its colours. Omitted on a colour one,
     /// whose square pixels show the phone's own colours.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -912,6 +916,13 @@ impl Face {
     #[must_use]
     pub fn glass(&self) -> Option<&FaceGlass> {
         self.displays.first()?.glass.as_ref()
+    }
+
+    /// The display a person touches, by its index in [`Face::displays`]; `None` on a phone without a touch screen.
+    #[must_use]
+    pub fn touch_screen(&self) -> Option<u8> {
+        let at = self.displays.iter().position(|d| d.touch)?;
+        u8::try_from(at).ok()
     }
 
     /// The names as `&str`, for the layout and the translator.

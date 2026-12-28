@@ -3,8 +3,9 @@
 //! A phone of two nodes in the app (the `upp-omap1` feature): the 9500, whose modem starts from its NOR and whose
 //! application engine from the DiskOnChip beside it. On the synthetic test program under the identity block its modem's
 //! image has (no firmware byte in git) the shell names the phone, its keys, its card slot and its display, and the
-//! driver opens it with its DiskOnChip erased. On its own die, both files of it, the driver runs it until its
-//! application engine draws; that one skips loudly without the die, and fails instead under `NGFXE_REQUIRE_CORPUS`.
+//! driver opens it with its DiskOnChip erased; the 7710 likewise, whose main display takes a touch. On the 9500's own
+//! die, both files of it, the driver runs it until its application engine draws; that one skips loudly without the die,
+//! and fails instead under `NGFXE_REQUIRE_CORPUS`.
 
 #![cfg(not(target_arch = "wasm32"))]
 #![allow(
@@ -26,6 +27,7 @@ use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keycode::{Code, Mods};
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_model::options::BuzzerChoice;
+use ngfxe_app_model::pen::Touch;
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_shell::image::{PhoneImage, identify_file};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot};
@@ -41,7 +43,10 @@ const BUILD: &str = "ra2-v4.55.01";
 /// The identity block of the modem's image: its version, its date, its designator.
 const IDENTITY: &[u8] = b"V 4.55.01\n06-10-2005\nRA-2\n(c) Nokia.\0";
 
-/// The bytes of its modem's NOR.
+/// The 7710's modem image's.
+const IDENTITY_7710: &[u8] = b"V2.300\n08-06-05\nRM-12\n7710\n(c) Nokia.\0";
+
+/// The bytes of either modem's NOR.
 const NOR: usize = 4 << 20;
 
 /// The slots of the application engine: its DiskOnChip's, and its memory card's.
@@ -60,11 +65,16 @@ const ON_S: u64 = 90;
 /// The longest its software takes to switch the main display off or on after the lid moved, seconds of the wall's.
 const LID_S: u64 = 5;
 
-/// The synthetic program with the phone's identity block after it, as long as the board's NOR: its modem's die.
+/// The synthetic program with the 9500's identity block after it, as long as the board's NOR: its modem's die.
 fn synthetic_die() -> Vec<u8> {
+    die_that_says(IDENTITY)
+}
+
+/// The synthetic program with `identity` after it, as long as either board's NOR.
+fn die_that_says(identity: &[u8]) -> Vec<u8> {
     let mut die = synthetic::synthetic_image();
     die.resize(die.len().next_multiple_of(4), 0xFF);
-    die.extend_from_slice(IDENTITY);
+    die.extend_from_slice(identity);
     die.resize(NOR, 0xFF);
     die
 }
@@ -313,6 +323,47 @@ fn the_computer_s_keys_press_the_keys_a_person_reaches() {
             assert_eq!(keys, want, "position {pose}");
         }
     }
+}
+
+/// The 7710's main display takes a touch, none of the 9500's does. A finger that lands there, moves and lifts is one
+/// touch of the phone's, where it landed.
+#[test]
+fn a_finger_reaches_the_touch_screen() {
+    let face = |identity| {
+        identified(Path::new("final.nor"), &die_that_says(identity))
+            .machine
+            .unwrap()
+            .face
+    };
+    assert_eq!(face(IDENTITY).touch_screen(), None);
+    let glass = face(IDENTITY_7710).touch_screen().expect("a touch screen");
+    assert_eq!(glass, INNER);
+
+    let dir = TempDir::new("two-nodes-touch").expect("a scratch directory");
+    let mut h = Watching::default();
+    let launch = launch(Path::new("final.nor"), die_that_says(IDENTITY_7710), None, &dir);
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    assert_eq!(h.sizes(), [(glass, 640, 320)]);
+    for (x, y, down) in [(320, 160, true), (330, 170, true), (330, 170, false)] {
+        p.command(
+            PhoneCmd::Touch(Touch {
+                display: glass,
+                x,
+                y,
+                down,
+            }),
+            &mut h,
+        );
+        for _ in 0..50 {
+            slice(&mut p, &mut h);
+        }
+    }
+    let told: Vec<&str> = h
+        .log
+        .iter()
+        .filter_map(|l| l.find(" touch ").map(|at| &l[at..]))
+        .collect();
+    assert_eq!(told, [" touch at (320,160)", " touch ends"]);
 }
 
 /// The captures a phone keeps against a failure: one node four, two nodes with a large memory two, twice as far apart.

@@ -289,6 +289,7 @@ impl<E: Opens> Phone<E> {
                     // the lights as the restore left them: the next report says them
                     self.lights.restart(&self.s.lights(), self.s.steps());
                     self.input.forget();
+                    self.pen.forget(self.face.touch_screen());
                     self.start_input_clock();
                     h.audio_flush();
                     // the pages and connections asked for before are not this phone's: its own requests come after this

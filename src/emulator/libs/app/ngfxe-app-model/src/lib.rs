@@ -28,6 +28,7 @@ pub mod mailbox;
 pub mod mms;
 pub mod options;
 pub mod ota;
+pub mod pen;
 pub mod personal;
 pub mod power;
 pub mod recent;

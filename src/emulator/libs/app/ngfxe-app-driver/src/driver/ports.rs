@@ -149,7 +149,8 @@ impl<E: Opens> Phone<E> {
     }
 
     /// What the phone does instead of its next slice while a PC tool's acknowledgement is late: the links are polled, and
-    /// the host's loop gets its turn, which in a browser is how the tool's bytes come. Never while a key is down.
+    /// the host's loop gets its turn, which in a browser is how the tool's bytes come. Never while a key is down or the
+    /// screen is touched.
     ///
     /// The same while the PC is still being made ([`Phone::pc_awaited`]).
     pub(super) fn held<H: Host>(&mut self, h: &mut H) -> Option<Next> {
@@ -160,7 +161,7 @@ impl<E: Opens> Phone<E> {
             return None;
         }
         let mut lines = Vec::new();
-        let allowed = !self.input.any_down();
+        let allowed = !self.input.any_down() && !self.pen.is_down();
         let wait = self
             .links
             .hold(self.s.steps(), self.s.tick(), h.wall_us(), allowed, &mut lines);

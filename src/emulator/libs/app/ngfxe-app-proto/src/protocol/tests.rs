@@ -10,13 +10,14 @@ use ngfxe_app_model::content::{QueueCmd, Via};
 use ngfxe_app_model::folder::CardFrom;
 use ngfxe_app_model::keycode::{Code, Mods};
 use ngfxe_app_model::options::{BuzzerChoice, PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN};
+use ngfxe_app_model::pen::Touch;
 use ngfxe_app_model::personal::{
     NoSim, PersonalData, PersonalFound, PersonalList, PersonalRow, PersonalState, PersonalView,
 };
 use ngfxe_app_model::settings::SettingsKind;
 
 use super::*;
-use crate::face::{Face, FaceAccessory, FaceConnector, FaceHold, FacePose, KeyFunction};
+use crate::face::{Face, FaceAccessory, FaceConnector, FaceDisplay, FaceHold, FacePose, KeyFunction};
 use crate::status::PhoneStatus;
 use ngfxe_app_model::input::KeyKind;
 use ngfxe_emu_proto::smart::Smart;
@@ -507,6 +508,12 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             value: 3599,
         },
         PhoneCommand::Pose { pose: 1 },
+        PhoneCommand::Touch {
+            display: 0,
+            x: 10,
+            y: 20,
+            down: true,
+        },
         PhoneCommand::KeepSounds { count: 20 },
         PhoneCommand::Buzzer {
             tone: BuzzerChoice::Softer,
@@ -552,6 +559,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             | PhoneCommand::Battery { .. }
             | PhoneCommand::Sensor { .. }
             | PhoneCommand::Pose { .. }
+            | PhoneCommand::Touch { .. }
             | PhoneCommand::KeepSounds { .. }
             | PhoneCommand::Buzzer { .. }
             | PhoneCommand::Persist
@@ -2627,6 +2635,49 @@ fn the_buzzer_s_sound_is_for_a_phone_with_a_buzzer() {
         (wire(&with), wire(&face())),
         (Some(serde_json::Value::Bool(true)), None)
     );
+}
+
+/// A touch screen takes a touch in its own pixels, one beyond its edge at the edge. A display that is none refuses it in
+/// words, and so does one the phone lacks. The face says which is one, and says nothing of another.
+#[test]
+fn a_touch_is_for_a_touch_screen() {
+    assert_eq!(face().touch_screen(), None);
+    let display = |id: &str, touch| FaceDisplay {
+        id: id.into(),
+        w: 640,
+        h: 320,
+        touch,
+        glass: None,
+    };
+    let face = Face {
+        displays: vec![display("main", true), display("cover", false)],
+        ..face()
+    };
+    assert_eq!(face.touch_screen(), Some(0));
+    let read = |display: u8, x: u16, y: u16| {
+        let json = format!(r#"{{"type":"phone","cmd":"touch","display":{display},"x":{x},"y":{y},"down":true}}"#);
+        match Command::from_json(&json) {
+            Ok(Command::Phone(c)) => c.to_cmd(&face),
+            other => panic!("{other:?}"),
+        }
+    };
+    let touch = |x, y| {
+        Ok(PhoneCmd::Touch(Touch {
+            display: 0,
+            x,
+            y,
+            down: true,
+        }))
+    };
+    assert_eq!((read(0, 10, 20), read(0, 640, 900)), (touch(10, 20), touch(639, 319)));
+    let none = Err(String::from("This display is not a touch screen"));
+    assert_eq!((read(1, 10, 20), read(2, 10, 20)), (none.clone(), none));
+    let told: Vec<_> = face
+        .displays
+        .iter()
+        .map(|d| serde_json::to_value(d).unwrap().get("touch").cloned())
+        .collect();
+    assert_eq!(told, [Some(serde_json::json!(true)), None]);
 }
 
 /// A phone that opens and closes is brought in one of its positions, by its place in the face's list. One the phone lacks

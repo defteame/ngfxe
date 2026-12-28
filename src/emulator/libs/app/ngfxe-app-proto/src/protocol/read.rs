@@ -734,6 +734,12 @@ impl PhoneCommand {
                 key: f.opt_uint("key")?,
                 down: f.boolean("down")?,
             },
+            "touch" => PhoneCommand::Touch {
+                display: f.uint("display")?,
+                x: f.uint("x")?,
+                y: f.uint("y")?,
+                down: f.boolean("down")?,
+            },
             "hold" => PhoneCommand::Hold {
                 key: f.uint("key")?,
                 ms: f.uint("ms")?,

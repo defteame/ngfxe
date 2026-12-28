@@ -383,6 +383,7 @@ mod tests {
                 id: "main".into(),
                 w: 4,
                 h: 2,
+                touch: false,
                 glass: Some(FaceGlass {
                     pitch: [320, 420],
                     round: [1300, 1900, 800, 500],
@@ -481,6 +482,7 @@ mod tests {
             id: id.into(),
             w,
             h,
+            touch: false,
             glass: None,
         };
         let face = Face {

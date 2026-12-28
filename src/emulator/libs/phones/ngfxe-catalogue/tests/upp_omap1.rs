@@ -228,6 +228,7 @@ fn the_board_at_the_readers() {
     // its displays and its lid's two positions, the board's in its order: a phone closed, another machine open
     let displays: Vec<_> = face.displays.iter().map(|d| (d.id, d.size)).collect();
     assert_eq!(displays, [("main", [640, 200]), ("cover", [130, 130])]);
+    assert!(!face.displays.iter().any(|d| d.touch));
     assert_eq!(face.form, FaceForm::Communicator);
     let poses: Vec<_> = face
         .poses

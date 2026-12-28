@@ -16,6 +16,7 @@ use ngfxe_emu_proto::payload::{MmsPart, SyncEntry};
 use crate::keycode::{Code, Mods};
 use crate::keymap::KeyMap;
 use crate::options::BuzzerChoice;
+use crate::pen::Touch;
 
 /// How long the menus hold a key, milliseconds of machine time.
 pub mod hold_ms {
@@ -52,6 +53,8 @@ pub enum PhoneCmd {
         /// Down or up.
         down: bool,
     },
+    /// A finger on a display that takes a touch, its next place, or its lift ([`crate::pen`]).
+    Touch(Touch),
     /// *Switch on or off*: the power key pressed as long and as late as [`crate::power::power_press`] says, which the
     /// driver asks with the phone's state and its board's start hold.
     Power {
