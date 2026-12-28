@@ -3,9 +3,9 @@
 //! The upp-omap1 family's products, one folder each, with their two-node boards and the family's capabilities.
 //!
 //! The family covers the DCT-4 phones of two nodes: a UPP modem (`cmt`) beside an OMAP1 application engine (`ape`). It
-//! is being brought up ([`FamilyStatus::Bringup`]). Its product is the Nokia 9500 Communicator ([`products::ra2`]): its
-//! first board with its machine digest, and its pairing. The catalogue reads this crate (the products rule), behind its
-//! feature `upp-omap1`, which no default bundle turns on.
+//! is being brought up ([`FamilyStatus::Bringup`]). Its products are the Nokia 9500 Communicator ([`products::ra2`]) and
+//! the Nokia 7710 ([`products::rm12`]): each its first board with its machine digest, and its pairing. The catalogue
+//! reads this crate (the products rule), behind its feature `upp-omap1`, which no default bundle turns on.
 //!
 //! [`CAPABILITIES`] declares what the boards need of the two node crates (`ngfxe-node-upp`, `ngfxe-node-omap1`); the
 //! assembly's `tests/capabilities.rs` holds it to their tables.
@@ -27,12 +27,14 @@ pub mod products {
     //! The products of this family, one module each: a folder (`src/products/<slug>/`), or a file where nothing is
     //! beside it (a sketch).
     pub mod ra2;
+    pub mod rm12;
 }
 
 /// Every product of this family, sorted by module name.
 #[rustfmt::skip]
 pub static PRODUCTS: &[&Product] = &[
     &products::ra2::PRODUCT,
+    &products::rm12::PRODUCT,
 ];
 
 /// Every product's boards' machine digests, pinned in its folder (`src/products/<slug>/machine-digests.tsv`), sorted
@@ -40,6 +42,7 @@ pub static PRODUCTS: &[&Product] = &[
 #[rustfmt::skip]
 pub static MACHINE_DIGESTS: &[ngfxe_desc::DigestPins] = &[
     ngfxe_desc::DigestPins::recorded(include_str!("products/ra2/machine-digests.tsv")),
+    ngfxe_desc::DigestPins::recorded(include_str!("products/rm12/machine-digests.tsv")),
 ];
 // @generated end products
 
@@ -58,7 +61,7 @@ pub static FAMILY: Family = Family {
 /// controllers and three panels, in a machine of two nodes (the assembly's `joined`).
 pub const CAPABILITIES: Capabilities = Capabilities {
     socs: &[SocKind::Upp, SocKind::Omap1],
-    silicon: &["upp8m-v3.5-pbga173", "omap1510-helen1-v1"],
+    silicon: &["upp8m-v3.5-pbga173", "upp8m-v3.5-lf", "omap1510-helen1-v1"],
     cores: &[(CoreKind::Arm7tdmi, Endian::Be32), (CoreKind::Ti925t, Endian::Le)],
     megacells: &[MegacellKind::Lead3, MegacellKind::OmapSubsystem],
     dsps: &[DspKind::Lead3, DspKind::Lead3Ph3],
@@ -86,7 +89,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
 
 #[cfg(test)]
 mod tests {
-    //! The family as data: its product, status and capabilities, and the 9500's board and pairing.
+    //! The family as data: its products, status and capabilities, and their boards and pairings.
 
     extern crate std;
 
@@ -98,14 +101,14 @@ mod tests {
     use ngfxe_desc::soc::omap1::Omap1Point;
     use ngfxe_desc::soc::upp::UppPoint;
     use ngfxe_desc::{
-        Attach, CompanionSetup, DspDefaults, DspImpl, Fact, FamilyStatus, ImageRole, KeyFunction, LcdView, LinkKind,
-        Node, PartRef, Role,
+        Attach, Board, CompanionSetup, DspDefaults, DspImpl, Endpoint, Fact, FamilyStatus, ImageRole, KeyFunction,
+        LcdView, LinkKind, Node, PartRef, Role,
     };
 
-    use super::products::ra2;
+    use super::products::{ra2, rm12};
     use super::{CAPABILITIES, FAMILY, PRODUCTS};
 
-    /// The family is in bring-up and lists the 9500: one board, pinned, and no build.
+    /// The family is in bring-up and lists the 9500 and the 7710: one board each, pinned, and no build.
     #[test]
     fn the_family_is_being_brought_up_and_lists_its_products() {
         assert_eq!((FAMILY.name, FAMILY.status), ("upp-omap1", FamilyStatus::Bringup));
@@ -115,7 +118,10 @@ mod tests {
             .iter()
             .map(|p| (p.designator, p.boards.iter().map(|b| b.id).collect(), p.builds.len()))
             .collect();
-        assert_eq!(ids, [("RA-2", std::vec!["ra2-r1"], 0)]);
+        assert_eq!(
+            ids,
+            [("RA-2", std::vec!["ra2-r1"], 0), ("RM-12", std::vec!["rm12-r1"], 0)]
+        );
         let rows: Vec<&str> = FAMILY
             .machine_digests
             .iter()
@@ -123,23 +129,23 @@ mod tests {
             .filter(|l| !l.starts_with('#'))
             .filter_map(|l| l.split('\t').next())
             .collect();
-        assert_eq!(rows, ["ra2-r1"]);
+        assert_eq!(rows, ["ra2-r1", "rm12-r1"]);
     }
 
-    /// The pairing reads the modem's image, on the first board, every node of which runs; both DSPs run their own code.
+    /// Each pairing reads the modem's image, on the first board, every node of which runs; both DSPs run their own code.
     #[test]
-    fn the_pairing_runs_the_whole_board() {
-        let [p] = ra2::PRODUCT.pairings else {
-            panic!("one pairing")
-        };
-        assert_eq!(
-            p.images.iter().map(|i| (i.role, i.designator)).collect::<Vec<_>>(),
-            [(ImageRole::Mcu, "RA-2")]
-        );
-        assert_eq!(p.boards.iter().map(|b| b.id).collect::<Vec<_>>(), ["ra2-r1"]);
-        assert!(p.absent.is_empty());
-        assert!(matches!(p.dsp, DspDefaults::All(DspImpl::Lle)));
-        assert!(p.package.is_none());
+    fn each_pairing_runs_the_whole_board() {
+        for (product, board) in [(&ra2::PRODUCT, "ra2-r1"), (&rm12::PRODUCT, "rm12-r1")] {
+            let [p] = product.pairings else { panic!("one pairing") };
+            assert_eq!(
+                p.images.iter().map(|i| (i.role, i.designator)).collect::<Vec<_>>(),
+                [(ImageRole::Mcu, product.designator)]
+            );
+            assert_eq!(p.boards.iter().map(|b| b.id).collect::<Vec<_>>(), [board]);
+            assert!(p.absent.is_empty());
+            assert!(matches!(p.dsp, DspDefaults::All(DspImpl::Lle)));
+            assert!(p.package.is_none());
+        }
     }
 
     /// A node's cores and DSPs.
@@ -155,41 +161,94 @@ mod tests {
             .collect()
     }
 
-    /// Two nodes, four agents; XBUS, XABUS and the delayed PURX between them; two media from two images and a card.
+    /// Two nodes, four agents; XBUS, XABUS and the delayed PURX between them, on the same pins of both boards; two media
+    /// from two images and a card.
     #[test]
-    fn the_board_joins_two_nodes() {
-        let b = &ra2::RA2_R1;
-        assert_eq!(
-            b.nodes.iter().map(|n| (n.id, agents(n))).collect::<Vec<_>>(),
-            [("cmt", 2), ("ape", 2)]
-        );
-        assert!(core::ptr::eq(b.step_node, &ra2::CMT), "the modem steps the machine");
-        assert!(
-            core::ptr::eq(b.ui_node, &ra2::APE),
-            "the person faces the application engine"
-        );
-        let kinds: Vec<&str> = b
-            .links
-            .iter()
-            .map(|l| match l.kind {
-                LinkKind::Xbus { .. } => "xbus",
-                LinkKind::Rts => "rts",
-                LinkKind::Wake => "wake",
-                LinkKind::Xabus => "xabus",
-                LinkKind::NetDelay { .. } => "delay",
-                _ => "other",
-            })
-            .collect();
-        assert_eq!(kinds, ["xbus", "rts", "rts", "wake", "wake", "xabus", "delay"]);
-        assert_eq!(
-            slots(&ra2::MEDIA),
-            [
-                (String::from("cmt.nor"), MediaSource::Build(ImageRole::Mcu)),
-                (String::from("ape.nand"), MediaSource::Build(ImageRole::Ape)),
-                (String::from("ape.mmc"), MediaSource::Handset),
-            ]
-        );
-        assert!(matches!(ra2::APE_MMC.kind, MediaKind::Card { .. }));
+    fn each_board_joins_two_nodes() {
+        for (b, cmt, ape, media) in [
+            (&ra2::RA2_R1, &ra2::CMT, &ra2::APE, &ra2::MEDIA),
+            (&rm12::RM12_R1, &rm12::CMT, &rm12::APE, &rm12::MEDIA),
+        ] {
+            assert_eq!(
+                b.nodes.iter().map(|n| (n.id, agents(n))).collect::<Vec<_>>(),
+                [("cmt", 2), ("ape", 2)]
+            );
+            assert!(core::ptr::eq(b.step_node, cmt), "the modem steps the machine");
+            assert!(core::ptr::eq(b.ui_node, ape), "the person faces the application engine");
+            let kinds: Vec<&str> = b
+                .links
+                .iter()
+                .map(|l| match l.kind {
+                    LinkKind::Xbus { .. } => "xbus",
+                    LinkKind::Rts => "rts",
+                    LinkKind::Wake => "wake",
+                    LinkKind::Xabus => "xabus",
+                    LinkKind::NetDelay { .. } => "delay",
+                    _ => "other",
+                })
+                .collect();
+            assert_eq!(kinds, ["xbus", "rts", "rts", "wake", "wake", "xabus", "delay"]);
+            assert_eq!(pins(b), pins(&ra2::RA2_R1));
+            assert_eq!(
+                slots(media),
+                [
+                    (String::from("cmt.nor"), MediaSource::Build(ImageRole::Mcu)),
+                    (String::from("ape.nand"), MediaSource::Build(ImageRole::Ape)),
+                    (String::from("ape.mmc"), MediaSource::Handset),
+                ]
+            );
+            assert!(matches!(media[2].kind, MediaKind::Card { .. }));
+        }
+    }
+
+    /// The pins a board's links join.
+    fn pins(b: &Board) -> Vec<[(&str, &str); 2]> {
+        let pin = |e| match e {
+            Endpoint::Node(n, pin) => (n.id, pin),
+            _ => panic!("a link of two nodes"),
+        };
+        b.links.iter().map(|l| [pin(l.a), pin(l.b)]).collect()
+    }
+
+    /// The 7710's board as its folder and its software read: one display, its commands on the uWire's chip select 3, its
+    /// reset on GPIO 13; the touch screen on chip select 0; the DiskOnChip's interrupt unwired; the door's switch; the
+    /// display's and the keys' lights on one output; the tuner on the modem.
+    #[test]
+    fn the_7710_carries_its_folder_s_facts() {
+        let displays = |n: &Node| n.roles().filter(|(_, r)| matches!(r, Role::Display { .. })).count();
+        assert_eq!((displays(&rm12::CMT), displays(&rm12::APE)), (0, 1));
+        let at = |i: usize| rm12::APE.parts[i].attach[0];
+        assert!(matches!(
+            at(0),
+            Attach::Omap1(Omap1Point::DiskOnChip { cs, irq_gpio: None }) if cs.value() == Some(0)
+        ));
+        assert!(matches!(
+            at(2),
+            Attach::Omap1(Omap1Point::Lcd { cs, reset_gpio, view })
+                if (cs.value(), reset_gpio.value()) == (Some(3), Some(13))
+                    && view.value().map(|v| (v.cols, v.rows)) == Some((640, 320))
+        ));
+        assert!(matches!(
+            at(3),
+            Attach::Omap1(Omap1Point::Touch { cs, irq_mpuio, .. }) if (cs.value(), irq_mpuio.value()) == (Some(0), Some(4))
+        ));
+        assert!(matches!(
+            at(6),
+            Attach::Omap1(Omap1Point::DoorSwitch { mpuio }) if mpuio.value() == Some(7)
+        ));
+        let Some(CompanionSetup::Uem(uem)) = rm12::CMT.companion().map(|c| c.setup) else {
+            panic!("the modem's UEM setup")
+        };
+        let one = LightRouting {
+            display: LightOutput::Dlight,
+            keypad: LightOutput::Dlight,
+        };
+        assert_eq!(uem.lights.value(), Some(one));
+        assert!(matches!(
+            rm12::CMT.parts[3].attach[0],
+            Attach::Upp(UppPoint::Genio3Wire { wr, clk, data })
+                if (wr.value(), clk.value(), data.value()) == (Some(8), Some(11), Some(12))
+        ));
     }
 
     /// The board as its catalog folder reads: both displays on the application engine (the inner one's port on the

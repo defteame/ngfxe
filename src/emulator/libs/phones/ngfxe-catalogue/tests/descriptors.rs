@@ -1715,13 +1715,15 @@ fn the_wd2_family_keeps_the_same_rules() {
 /// whatever this build enables: the same walk over their products and the family's own media slots, both nodes'.
 #[test]
 fn the_upp_omap1_family_keeps_the_same_rules() {
-    use ngfxe_products_upp_omap1::products::ra2;
+    use ngfxe_products_upp_omap1::products::{ra2, rm12};
     let mut w = Walker::default();
     for p in ngfxe_products_upp_omap1::PRODUCTS {
         w.product(p);
     }
-    for s in ra2::MEDIA {
-        w.media(&ra2::RA2_R1, s);
+    for (b, media) in [(&ra2::RA2_R1, ra2::MEDIA), (&rm12::RM12_R1, rm12::MEDIA)] {
+        for s in media {
+            w.media(b, s);
+        }
     }
     assert!(w.failures.is_empty(), "{:#?}", w.failures);
     assert!(
@@ -1801,9 +1803,14 @@ fn no_board_s_digest_holds_what_documents_a_value() {
         w.media(&rh51::RH51_R1, &rh51::MMC);
         encodings.push((format!("{}.{}", rh51::MMC.node.id, rh51::MMC.name), encoded(&rh51::MMC)));
     }
-    for s in ngfxe_products_upp_omap1::products::ra2::MEDIA {
-        w.media(&ngfxe_products_upp_omap1::products::ra2::RA2_R1, s);
-        encodings.push((format!("{}.{}", s.node.id, s.name), encoded(s)));
+    {
+        use ngfxe_products_upp_omap1::products::{ra2, rm12};
+        for (b, media) in [(&ra2::RA2_R1, ra2::MEDIA), (&rm12::RM12_R1, rm12::MEDIA)] {
+            for s in media {
+                w.media(b, s);
+                encodings.push((format!("{}.{}", s.node.id, s.name), encoded(s)));
+            }
+        }
     }
     for (b, media) in ngfxe_products_sketches::BOARDS {
         encodings.push((b.id.to_owned(), encoded(b)));

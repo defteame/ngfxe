@@ -83,9 +83,23 @@ fn every_model_of_a_family_in_bring_up_is_named() {
         })
         .collect();
     assert_eq!(HELD_BACK, products);
-    // each is told from its family's others by its image's length
+    // each is told from its family's others by its image's length, where no other's is as long
+    let as_long = |h: &HeldBack| {
+        let same = HELD_BACK
+            .iter()
+            .filter(|o| (o.family, o.image_bytes) == (h.family, h.image_bytes));
+        same.count()
+    };
+    assert_eq!(
+        HELD_BACK.iter().filter(|h| as_long(h) > 1).count(),
+        2,
+        "the two of one family's modems"
+    );
     for h in HELD_BACK {
-        assert_eq!(held_back_of_family(h.family, h.image_bytes), Some(*h));
+        assert_eq!(
+            held_back_of_family(h.family, h.image_bytes),
+            (as_long(h) == 1).then_some(*h)
+        );
         assert_eq!(held_back_of_family(h.family, h.image_bytes - 1), None);
         assert_eq!(held_back_of_family("upp", h.image_bytes), None);
     }

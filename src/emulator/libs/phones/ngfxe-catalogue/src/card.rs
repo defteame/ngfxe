@@ -221,7 +221,7 @@ mod tests {
                 0x0020_0000
             } else if matches!(b.id, "nhl10-8414" | "nhm7-0801") || b.id.starts_with("rh19-") {
                 0x0080_0000
-            } else if b.id == "rh64-r1" || b.id == "ra2-r1" {
+            } else if matches!(b.id, "rh64-r1" | "ra2-r1" | "rm12-r1") {
                 0x0040_0000
             } else {
                 0x0100_0000

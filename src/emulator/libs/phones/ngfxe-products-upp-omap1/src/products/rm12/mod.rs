@@ -1,0 +1,698 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! RM-12 (Nokia 7710): one board of two nodes, on the 9500's base, and the pairing its modem's builds run under.
+//!
+//! The modem ([`CMT`]) is a UPP8M v3.5 with its UEMK_EDGE, its NOR, its RF die, a current gauge and the FM radio's
+//! tuner. The application engine ([`APE`]) is an OMAP1510 with SDRAM, a DiskOnChip and a card. The two are joined as on
+//! the 9500: XBUS (a UART), its two wake lines, XABUS (PCM), the modem's PURX about 130 ms late, and the modem's sleep
+//! clock.
+//!
+//! What a person faces is all the application engine's: one display of 640 × 320 on the LCD controller, whose commands
+//! go over the uWire's chip select 3, a touch film over it with its controller on chip select 0, and thirteen keys on
+//! the keyboard matrix (`keypad`). The power key, the vibra, the SIM card, the charger and the headset's line are the
+//! modem's, and so is the light: its UEM's Dlight output enables the one driver behind the display's LEDs and the
+//! keys'.
+//!
+//! Every fact here is from Nokia's documents or from the phone's own software (4.10.0 with its modem's V2.300): the
+//! product catalog's folder `dct4/7710-rm12`, the service documents (`doc:rm12`) and ngfxe's reading of the images
+//! (`survey:7710`). No unit was measured. This board is the parts list's (2004). By 2007 the spare parts have UPP8M
+//! v4.2 or v4.3 beside v3.5, and the UEMC v4.4 in the UEMK_EDGE's place.
+//!
+//! **Borrowed for the modem**: no run or reading of this board gives the power chip's analogue levels or the RF die's
+//! reset line. They are the 6220's, whose UPP8M and UEMK generation the modem has \[S, D\].
+//!
+//! **Not written**:
+//! - Its boards with the later chips.
+//! - The amplifier, an LM4855 on the engine's McBSP2, the Bluetooth chip, the USB supply and the camera, all on the
+//!   application engine.
+//! - The engine's 12 MHz crystal, read but with no role to write it in (a node's own reference is none of `ClockRole`'s).
+//! - Who listens to the engine's GPIO 4, which the loader drives high once the display has started: no sheet names it.
+//! - The vibra.
+
+use ngfxe_desc::companion::uem::{
+    AdcReading, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, StatusBits, UemPin, UemSetup,
+};
+use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
+use ngfxe_desc::soc::omap1::Omap1Point;
+use ngfxe_desc::soc::upp::UppPoint;
+use ngfxe_desc::{
+    Abilities, Accessory, AccessoryKind, Attach, Band, Board, BusKind, Clock, ClockGraph, ClockRole, ClockSource,
+    Companion, CompanionPin, CompanionSetup, Connector, ConnectorKind, ConnectorPoint, DspDefaults, DspImpl, Endpoint,
+    Ev, Fact, FirmwarePairing, Fitment, ImageIdentity, ImageRole, KeyFunction, LcdView, Link, LinkKind, NetRole, Node,
+    Part, PartRef, PointAt, Product, RadioSystem, TouchFilm,
+};
+use ngfxe_parts::upp::UPP8M_V3_5_LF;
+use ngfxe_parts::{audio, fm, nor, omap1, power, rf, uem};
+
+/// A citation of this product's catalog folder at the cell `$cell`.
+macro_rules! folder {
+    ($cell:literal) => {
+        concat!("the product catalog, its folder dct4/7710-rm12, ", $cell)
+    };
+}
+
+/// The parts list, page `$page`.
+macro_rules! parts_list {
+    ($page:literal) => {
+        concat!("doc:rm12/Iss1/02-rm-12-partslist p. ", $page)
+    };
+}
+
+mod keypad;
+
+// --- the modem ------------------------------------------------------------------------------------------------------
+
+/// D3000, the modem's NOR, on the UPP's chip select 0.
+static D3000: Part = Part {
+    refdes: Fact::c("D3000", parts_list!("17")),
+    fit: Fitment::One(PartRef::Mem(&nor::NOR_S29NS032J)),
+    attach: &[Attach::Upp(UppPoint::FlashCs0)],
+    ev: Ev::c("doc:rm12/Schematics_4.0 p. 5"),
+};
+
+/// N7300, the HELGO86G on the UPP's RF control bus, its reset line the family's GenIO 6. The parts list and the spare
+/// parts have a HELGO86G; the schematics print HELGO85G.
+static N7300: Part = Part {
+    refdes: Fact::c("N7300", parts_list!("21")),
+    fit: Fitment::One(PartRef::Rf(&rf::HELGO86G_4380053)),
+    attach: &[Attach::Upp(UppPoint::RfBus {
+        reset_genio: Fact::s(6, RESET_LINE),
+        reset_active_high: Fact::s(true, RESET_LINE),
+    })],
+    ev: Ev::c(folder!(
+        "silicon.rf: 'RFBus Data/Clk/Ena1 plus Reset from the UPP to the Helgo' (doc:rm12/Iss1/\
+         06-rm-12-troubleshooting p. 34)"
+    )),
+};
+
+/// Why the RF die's reset line is GenIO 6.
+const RESET_LINE: &str = "survey:dsp (GenIO 6 on every other GSM UPP8M board, high to reset); doc:rm12/Schematics_4.0 \
+                          p. 13 (the RF sheet takes GenIO 5, 6, 7 and 9, and does not say which is the reset)";
+
+/// N2070, ZOCUS-C, the battery-current gauge on the UEM's CBUS lines.
+static N2070: Part = Part {
+    refdes: Fact::c("N2070", parts_list!("20")),
+    fit: Fitment::One(PartRef::CurrentGauge(&power::ZOCUS_C_4341705)),
+    attach: &[Attach::Upp(UppPoint::Gauge {
+        device: Fact::c(
+            4,
+            "survey:7710 (the modem software, V2.300: its gauge accessors address CBUS device 4, `0x011A15DC`, \
+             `0x011A1654`) [C:fw]",
+        ),
+        id: Fact::s(
+            0x0400,
+            "survey:7710 (the modem's self-test ST_CURRENT_GAUGE_IF_TEST, `0x01191EFA`, passes on 4 in bits 11 to 8 \
+             [C:fw]; the other bits, which nothing tests, read 0)",
+        ),
+    })],
+    ev: Ev::c(folder!(
+        "silicon.companions: 'N2070 LM3820 (\"ZOCUS\") current gauge on CBUS (CBusClk, CBusEnX, CBusDa), read by CMT \
+         SW' (doc:rm12/Iss1/07-rm-12-sysmod p. 13)"
+    )),
+};
+
+/// N6100, the FM radio's tuner in 3-wire mode on the other UPP phones' lines, its 32 kHz reference on GenIO 24. Its left
+/// and right go to the application engine's codec, not to the modem.
+static N6100: Part = Part {
+    refdes: Fact::c("N6100", parts_list!("21")),
+    fit: Fitment::One(PartRef::Fm(&fm::TEA5767HN)),
+    attach: &[Attach::Upp(UppPoint::Genio3Wire {
+        wr: Fact::c(8, "doc:rm12/Schematics_4.0 p. 9 (FMWrEn)"),
+        clk: Fact::c(11, "doc:rm12/Schematics_4.0 p. 9 (FMCtrlClk)"),
+        data: Fact::c(12, "doc:rm12/Schematics_4.0 p. 9 (FMCtrlDa)"),
+    })],
+    ev: Ev::c(folder!(
+        "parts.fm: 'controlled from the CMT: 3-wire bus on UPP GENIO lines' (doc:rm12/Iss1/07-rm-12-sysmod p. 8)"
+    )),
+};
+
+/// What stands in for the levels of this board's power chip: the 6220's, whose UEMK generation it fits.
+const LEVELS: &str = "survey:boards (the 6220's levels, on the same power chip generation): this board's are not read";
+
+/// The default scenario's readings: a charged battery and nothing in the Pop-Port. The other channels keep the model's
+/// defaults.
+static ADC: [AdcReading; 2] = [
+    AdcReading {
+        channel: 12,
+        value: 0x0300,
+        ev: Ev::s(LEVELS),
+    },
+    AdcReading {
+        channel: 5,
+        value: 0x03FF,
+        ev: Ev::s(LEVELS),
+    },
+];
+
+/// The board's setup of the modem's UEMK_EDGE: its light output read, its levels borrowed ([`LEVELS`]).
+static CMT_UEM_SETUP: UemSetup = UemSetup {
+    adc: &ADC,
+    charger: ChargerLevels {
+        vchar_in: Fact::s(0x0174, LEVELS),
+        vchar_out: Fact::s(0x0002, LEVELS),
+        ichar_on: Fact::s(0x0180, LEVELS),
+        ichar_off: Fact::s(0x0004, LEVELS),
+    },
+    headset: HeadsetLevels {
+        detect_in: Fact::s(0x0000, LEVELS),
+        detect_out: Fact::s(0x03F0, LEVELS),
+        hook_open: Fact::s(0x03F5, LEVELS),
+        hook_up: Fact::s(0x0296, LEVELS),
+        hook_down: Fact::s(0x0195, LEVELS),
+    },
+    backup: Fact::s(
+        StatusBits {
+            set: 0x0800,
+            clear: 0x0020,
+        },
+        LEVELS,
+    ),
+    lights: Fact::c(
+        LightRouting {
+            display: LightOutput::Dlight,
+            keypad: LightOutput::Dlight,
+        },
+        folder!(
+            "parts.lights: 'one LED supply for display backlight and key LEDs ... enabled by the UEM \"Dlight\" output' \
+             (doc:rm12/Iss1/07-rm-12-sysmod p. 14; doc:rm12/Schematics_4.0 p. 10)"
+        ),
+    ),
+    thermometer: None,
+    buzzer: None,
+    fm_input: None,
+    mic_gain: None,
+    earpiece_below_db: None,
+    volume: &[],
+    scale: None,
+    radio: &[],
+};
+
+/// Why a net joins a UPP pin to a UEM pin here.
+const NET_EV: Ev = Ev::d(
+    "survey:boards (the 6220's schematic: the UPP-UEM interface the UPP8M and UEMK boards share); survey:7710 (the \
+     modem software's own self-tests name these loops: EAR_DATA, TX_IDP, TX_IQ_DP, AUX_DA, SIM_CLK, SIM_IO_CTRL, \
+     SLEEP_X, SLEEPCLK_FREQ, MBUS_RX_TX) [C:fw]",
+);
+
+/// A net of `kind` from a UPP pin to a pin of the node's UEM.
+const fn net(kind: NetRole, upp: &'static str, uem: &'static str) -> Link {
+    Link {
+        kind: LinkKind::Net(kind),
+        a: Endpoint::Soc(upp),
+        b: Endpoint::Companion(0, uem),
+        ev: NET_EV,
+    }
+}
+
+/// The nets the power-up self-tests close, the last two MBUS's.
+static SELFTEST_NETS: [Link; 15] = [
+    net(NetRole::Signal, "EARDATA", "EARDATA"),
+    net(NetRole::Signal, "MICDATA", "MICDATA"),
+    net(NetRole::Signal, "TXID", "TXID"),
+    net(NetRole::Signal, "RXID", "RXID"),
+    net(NetRole::Signal, "TXQD", "TXQD"),
+    net(NetRole::Signal, "RXQD", "RXQD"),
+    net(NetRole::Signal, "AUXDA", "AUXD"),
+    net(NetRole::Signal, "UEMINT", "UEMINT"),
+    net(NetRole::Signal, "SLEEPX", "SLEEPX"),
+    net(NetRole::Signal, "SLEEPCLK", "SLEEPCLK"),
+    net(NetRole::Signal, "GENIO29", "SIMCLKI"),
+    net(NetRole::Signal, "GENIO31", "SIMIODAI"),
+    net(NetRole::Signal, "GENIO30", "SIMIOCTRL"),
+    net(NetRole::MbusTx, "MBUSTX", "MBUSTX"),
+    net(NetRole::MbusRx, "MBUSRX", "MBUSRX"),
+];
+
+/// The modem: UPP8M v3.5 LF (144 balls) with UEMK_EDGE LF. It has no display and only the power key.
+pub static CMT: Node = Node {
+    id: "cmt",
+    silicon: &UPP8M_V3_5_LF,
+    companions: &[Companion {
+        part: &uem::UEMK_EDGE_LF,
+        setup: CompanionSetup::Uem(&CMT_UEM_SETUP),
+    }],
+    parts: &[&D3000, &N7300, &N2070, &N6100],
+    links: &SELFTEST_NETS,
+    lights: &[],
+};
+
+// --- the application engine -----------------------------------------------------------------------------------------
+
+/// D5000, the DiskOnChip ("boot device and mass memory"), alone on EMIFS chip select 0. Its interrupt output reaches no
+/// pin of the engine: the sheet draws no net for it, and the software's driver binds no interrupt and touches no GPIO.
+static D5000: Part = Part {
+    refdes: Fact::c("D5000", parts_list!("17")),
+    fit: Fitment::One(PartRef::Nand(&omap1::MDOC_4347397)),
+    attach: &[Attach::Omap1(Omap1Point::DiskOnChip {
+        cs: Fact::c(0, "doc:rm12/Schematics_4.0 p. 7 (the sheet's label CS0)"),
+        irq_gpio: None,
+    })],
+    ev: Ev::c(
+        "doc:rm12/Schematics_4.0 p. 7 (no net from its IRQ output); survey:7710 (the software, 4.10.0: its \
+         DiskOnChip.dll) [C:fw]",
+    ),
+};
+
+/// D5080, the SDRAM, on EMIFF.
+static D5080: Part = Part {
+    refdes: Fact::c("D5080", parts_list!("17")),
+    fit: Fitment::One(PartRef::Mem(&omap1::SDRAM_4347183)),
+    attach: &[Attach::Omap1(Omap1Point::Emiff)],
+    ev: Ev::c("doc:rm12/Iss1/07-rm-12-sysmod p. 8 (64 Mbyte on EMIFF)"),
+};
+
+/// The display module, on the OMAP's LCD controller.
+static LCD: Part = Part {
+    refdes: Fact::Unknown(
+        "the parts list names the module among the phone's assemblies, without a position of its own",
+    ),
+    fit: Fitment::One(PartRef::Panel(&omap1::LCD_4850371)),
+    attach: &[Attach::Omap1(Omap1Point::Lcd {
+        view: Fact::c(
+            LcdView {
+                org_row: 0,
+                org_col: 0,
+                rows: 320,
+                cols: 640,
+            },
+            "doc:rm12/Iss1/06-rm-12-troubleshooting p. 67; survey:7710 (the software, 4.10.0: its Videodriver.dll sets \
+             the controller to as many lines and pixels) [C:fw]",
+        ),
+        cs: Fact::c(
+            3,
+            "doc:rm12/Schematics_4.0 p. 7, 10 (WIRE_nSCS3, 'Control interface for displays')",
+        ),
+        reset_gpio: Fact::c(
+            13,
+            "survey:7710 (the software, 4.10.0: the driver's reset pulse is on GPIO 13, a constant 0x2000 at the \
+             GPIO block) [C:fw]; doc:rm12/Schematics_4.0 p. 10 (the net's name, APE_GPIO13)",
+        ),
+    })],
+    ev: Ev::c(folder!(
+        "parts.display: 'the OMAP1510 LCD controller ... to the 30-pin connector X4423' (doc:rm12/Iss1/\
+         07-rm-12-sysmod p. 18; doc:rm12/Schematics_4.0 p. 7, 10)"
+    )),
+};
+
+/// N4400, the touch screen's controller, on the uWire's chip select 0, its pen output on MPUIO 4. Where the display lies
+/// on the film is worked out from the calibration the software starts with, before a person makes one of their own.
+static N4400: Part = Part {
+    refdes: Fact::c("N4400", parts_list!("21")),
+    fit: Fitment::One(PartRef::TouchController(&omap1::TSC2046_4346197)),
+    attach: &[Attach::Omap1(Omap1Point::Touch {
+        cs: Fact::c(0, "doc:rm12/Schematics_4.0 p. 10 (WIRE_nSCS0)"),
+        irq_mpuio: Fact::c(
+            4,
+            "doc:rm12/Schematics_4.0 p. 10 (PENIRQ on ARMIO 4); survey:7710 (the software, 4.10.0: exyin.dll takes \
+             MPUIO 4's falling edge) [C:fw]",
+        ),
+        film: Fact::d(
+            TouchFilm {
+                left: 206,
+                right: 3865,
+                top: 354,
+                bottom: 3759,
+            },
+            "survey:7710 (the software, 4.10.0: the calibration exyin.dll starts with, solved for the display's edges) \
+             [C:fw]",
+        ),
+    })],
+    ev: Ev::c(folder!(
+        "parts.unusual: 'touch screen on the APE: 4-wire resistive panel, controller N4400' (doc:rm12/Iss1/\
+         07-rm-12-sysmod p. 19)"
+    )),
+};
+
+/// N4100, the stereo codec, on the OMAP's I²C and McBSP1. The FM radio plays into its line inputs, the modem's calls
+/// into its microphone input.
+static N4100: Part = Part {
+    refdes: Fact::c("N4100", parts_list!("20")),
+    fit: Fitment::One(PartRef::Codec(&audio::TLV320AIC23B)),
+    attach: &[Attach::Omap1(Omap1Point::Codec {
+        address: Fact::c(
+            0x1A,
+            "survey:7710 (the software, 4.10.0: its codec driver asks for address 0x1A, the chip's with its CS pin low) \
+             [C:fw]; doc:TI TLV320AIC23B data manual (SLWS106H) §3.1.2",
+        ),
+    })],
+    ev: Ev::c(folder!(
+        "parts.audio: N4100, listed as 'ANALOG SN0404109ZQER'; 'the text and the schematic call it Texas Instruments \
+         TLV320AIC23B'"
+    )),
+};
+
+/// N5200, the memory card's supply, 3.0 V at the socket X5200.
+static N5200: Part = Part {
+    refdes: Fact::c("N5200", parts_list!("21")),
+    fit: Fitment::One(PartRef::MmcInterface(&power::LP3985_4341715)),
+    attach: &[Attach::Omap1(Omap1Point::CardSupply {
+        gpio: Fact::c(15, "doc:rm12/Iss1/07-rm-12-sysmod p. 13 (enabled by GPIO(15))"),
+    })],
+    ev: Ev::c(folder!(
+        "memory.card: 'VMMC 3.0 V from N5200 enabled by GPIO(15), cut after about 5 s idle'"
+    )),
+};
+
+/// N4423, the switch at the battery door, whose magnet holds its output low: how the engine learns that the card may go.
+/// The card itself has no detect line.
+static N4423: Part = Part {
+    refdes: Fact::c("N4423", parts_list!("21")),
+    fit: Fitment::One(PartRef::HallSwitch(&omap1::TLE4917)),
+    attach: &[Attach::Omap1(Omap1Point::DoorSwitch {
+        mpuio: Fact::c(
+            7,
+            "doc:rm12/Schematics_4.0 p. 7 (ball V10); survey:7710 (the software, 4.10.0: its battery and charging \
+             server's bcs.dll reads MPUIO 7, low for a closed door) [C:fw]",
+        ),
+    })],
+    ev: Ev::c(folder!(
+        "parts.sensors: 'magnet in the battery cover, pull-up R4449 to V28, 0 V = closed, 2.8 V = open, output to OMAP \
+         pin V10' (doc:rm12/Iss1/06-rm-12-troubleshooting p. 72)"
+    )),
+};
+
+/// The application engine: HELEN V1 OMAP1510. Its rails are discrete regulators the modem's UEM enables, so it lists no
+/// companion.
+pub static APE: Node = Node {
+    id: "ape",
+    silicon: &omap1::HELEN1_OMAP1510,
+    companions: &[],
+    parts: &[&D5000, &D5080, &LCD, &N4400, &N4100, &N5200, &N4423],
+    links: &[],
+    lights: &[],
+};
+
+// --- the board ------------------------------------------------------------------------------------------------------
+
+/// One of XBUS's lines, driven at `a` and read at `b`.
+const fn line(kind: LinkKind, a: (&'static Node, &'static str), b: (&'static Node, &'static str)) -> Link {
+    Link {
+        kind,
+        a: Endpoint::Node(a.0, a.1),
+        b: Endpoint::Node(b.0, b.1),
+        ev: XBUS_LINES,
+    }
+}
+
+/// Which pins XBUS's lines use: the schematics colour them, the two sides' drivers give their directions.
+const XBUS_LINES: Ev = Ev::c(
+    "doc:rm12/Schematics_4.0 p. 5, 7 (GENIO 18 to 21 at UART2, the UPP's P11 and P13 at ARMIO 3 and GPIO 8); \
+     survey:7710 (the modem software's xbus_drv.c, V2.300: UIF port 1's line 1 pulsed before a message, its line 3 the \
+     wake-up; the application engine's xbusdma.pdd, 4.10.0: GPIO 8 pulsed low before a message, MPUIO 3's edge the \
+     wake-up) [C:fw]",
+);
+
+/// Evidence for what joins the two nodes.
+const LINKS: &str = folder!(
+    "silicon.family: 'XBUS = main CMT<->APE channel', 'XABUS = synchronous serial bus for uncompressed PCM between the \
+     DSPs', 'reset: UEM PURX -> N4800 -> MPU_nRESET' (doc:rm12/Iss1/07-rm-12-sysmod p. 9, 10, 15, 18)"
+);
+
+/// The board links between the two nodes, in the order a machine builds them.
+static BOARD_LINKS: [Link; 7] = [
+    // XBUS: the CMT's LPRF UART to the APE's UART2
+    Link {
+        kind: LinkKind::Xbus {
+            baud: Fact::c(
+                1_000_000,
+                "survey:7710 (both drivers' divisors: the modem's 1.625 of 26 MHz over 16 (V2.300), the application \
+                 engine's 3 of 48 MHz over 16 (4.10.0)) [C:fw]",
+            ),
+        },
+        a: Endpoint::Node(&CMT, "LPRF UART"),
+        b: Endpoint::Node(&APE, "UART2"),
+        ev: Ev::c(LINKS),
+    },
+    // its flow lines, each a request to send at the other side's clear to send, and its two wake lines
+    line(LinkKind::Rts, (&CMT, "GENIO21"), (&APE, "UART2.CTS")),
+    line(LinkKind::Rts, (&APE, "UART2.RTS"), (&CMT, "GENIO18")),
+    line(LinkKind::Wake, (&CMT, "GENIO41"), (&APE, "MPUIO3")),
+    line(LinkKind::Wake, (&APE, "GPIO8"), (&CMT, "GENIO43")),
+    // XABUS: PCM audio, the UPP's DSPSIO to the OMAP's MCSI_2
+    Link {
+        kind: LinkKind::Xabus,
+        a: Endpoint::Node(&CMT, "DSPSIO"),
+        b: Endpoint::Node(&APE, "MCSI_2"),
+        ev: Ev::c(LINKS),
+    },
+    // PURX, from the CMT's UEM through N4800
+    Link {
+        kind: LinkKind::NetDelay {
+            ns: Fact::c(
+                130_000_000,
+                "doc:rm12/Iss1/07-rm-12-sysmod p. 9, 10 (about 130 ms after PURX, 65 to 195 ms)",
+            ),
+        },
+        a: Endpoint::Node(&CMT, "PURX"),
+        b: Endpoint::Node(&APE, "PURX"),
+        ev: Ev::c(LINKS),
+    },
+];
+
+/// The CMT's 26 MHz VCTCXO, G7200 (4510417): the reference, one period one public step.
+static VCTCXO: Clock = Clock {
+    id: "vctcxo",
+    role: ClockRole::Reference,
+    hz: Fact::c(26_000_000, parts_list!("17 (G7200, VCTCXO 26MHZ +-3PPM)")),
+    source: ClockSource::Crystal,
+};
+
+/// The sleep clock: the 32 kHz of the CMT's UEM, which reaches the APE too.
+static SLEEPCLK: Clock = Clock {
+    id: "sleepclk",
+    role: ClockRole::Sleep,
+    hz: Fact::c(
+        32_768,
+        folder!(
+            "silicon.family: 'sleep clock: UEM SleepClk 32.768 kHz -> UPP at 1.8 V, and through the UEM 1.8/2.8 V level \
+             shifter (IRIF lines) -> OMAP CLK32K_IN' (doc:rm12/Iss1/07-rm-12-sysmod p. 7, 9)"
+        ),
+    ),
+    source: ClockSource::Node(&CMT),
+};
+
+/// CBUS at 1 MHz, divided from the system clock by the UIF's CBUS master.
+static CBUS: Clock = Clock {
+    id: "cbus",
+    role: ClockRole::Bus(BusKind::Cbus),
+    hz: Fact::c(1_000_000, "doc:rm12/Iss1/07-rm-12-sysmod p. 9, 10 (CBUSClk 1 MHz)"),
+    source: ClockSource::Derived(&VCTCXO),
+};
+
+/// The clock graph. The APE's own 12 MHz crystal, B4800, is read (the folder's silicon.clocks) but not written: a node's
+/// own reference is none of `ClockRole`'s.
+static CLOCKS: ClockGraph = ClockGraph {
+    master_hz: Fact::s(
+        2_340_000_000,
+        "design:architecture's UPP base for the CMT; the APE's clocks are rational domains of it [D]",
+    ),
+    clocks: &[&VCTCXO, &CBUS, &SLEEPCLK],
+};
+
+/// The modem's NOR, laid from the modem's DCT-4 image.
+pub static CMT_NOR: MediaSlot = MediaSlot {
+    name: "nor",
+    node: &CMT,
+    kind: MediaKind::Parts(&[&D3000]),
+    source: MediaSource::Build(ImageRole::Mcu),
+    ev: Ev::c(folder!(
+        "firmware.record: 'the cellular engine's is an ordinary DCT-4 MCU image'"
+    )),
+};
+
+/// The DiskOnChip (`ape.nand`), laid from the APE's image set; the APE boots from it.
+pub static APE_MDOC: MediaSlot = MediaSlot {
+    name: "nand",
+    node: &APE,
+    kind: MediaKind::Parts(&[&D5000]),
+    source: MediaSource::Build(ImageRole::Ape),
+    ev: Ev::c(folder!(
+        "firmware.record: 'APE: partition images for the MDOC, whose boot code is factory-programmed'"
+    )),
+};
+
+/// The MMC card, in X5200 on the OMAP1510's MMC interface, one data line of it.
+pub static APE_MMC: MediaSlot = MediaSlot {
+    name: "mmc",
+    node: &APE,
+    kind: MediaKind::Card {
+        at: Attach::Omap1(Omap1Point::Mmc {
+            host: Fact::c(1, "doc:TI SPRU680 (the die has one MMC/SD host)"),
+        }),
+    },
+    source: MediaSource::Handset,
+    ev: Ev::c(folder!(
+        "memory.card: 'MMC, on the APE: OMAP1510 MMC control block, three wires (MMC_CMD, MMC_CLK, MMC_DAT0 = 1-bit)' \
+         (doc:rm12/Iss1/07-rm-12-sysmod p. 18)"
+    )),
+};
+
+/// The media slots, the CMT's first.
+pub static MEDIA: [&MediaSlot; 3] = [&CMT_NOR, &APE_MDOC, &APE_MMC];
+
+// --- the connectors on the modem --------------------------------------------------------------------------------------
+
+/// A line to a pin of the modem's power chip, its first companion.
+const fn uem_line(line: &'static str, pin: UemPin, ev: Ev) -> ConnectorPoint {
+    ConnectorPoint {
+        line,
+        node: "cmt",
+        at: PointAt::Companion {
+            index: 0,
+            pin: CompanionPin::Uem(pin),
+        },
+        ev,
+    }
+}
+
+/// A charger: the voltage on the UEM's VCHARIN.
+static CHARGER: Accessory = Accessory {
+    id: "charger",
+    title: "Charger",
+    kind: AccessoryKind::Pin(KeyFunction::Charger),
+    drawn_lights: &[],
+    ev: Ev::c(CHARGE),
+};
+
+/// A headset that does not identify itself: it pulls the accessory line to about 0 V.
+static HEADSET: Accessory = Accessory {
+    id: "headset",
+    title: "Headset",
+    kind: AccessoryKind::Pin(KeyFunction::Headset),
+    drawn_lights: &[],
+    ev: Ev::d(folder!(
+        "parts.connector: 'HEADINT and HOOKINT to the UEM = CMT' (doc:rm12/Schematics_4.0 p. 3); survey:boards (an \
+         accessory that does not identify itself pulls the line to about 0 V)"
+    )),
+};
+
+/// The SIM card in its holder: the `simout` key released.
+static SIM_CARD: Accessory = Accessory {
+    id: "sim-card",
+    title: "SIM card",
+    kind: AccessoryKind::Pin(KeyFunction::SimOut),
+    drawn_lights: &[],
+    ev: Ev::c(SIM),
+};
+
+/// Why the charging contacts of both connectors end in the UEM's charger input.
+const CHARGE: &str = folder!(
+    "parts.battery: 'charging: two-wire ... DC jack or Pop-Port charge pins, fuse F2020' (doc:rm12/Iss1/\
+     07-rm-12-sysmod p. 10; doc:rm12/Schematics_4.0 p. 3)"
+);
+
+/// Whose the SIM card is, and how its going is seen.
+const SIM: &str = folder!(
+    "parts.battery: 'SIM on the CMT ... card detect derived from BSI', connector X2700 (doc:rm12/Iss1/\
+     07-rm-12-sysmod p. 18; doc:rm12/Schematics_4.0 p. 4)"
+);
+
+/// The connectors on the modem, in a frontend's order. The Pop-Port's USB lines are not written: they end in the
+/// application engine, as its stereo audio does.
+static CONNECTORS: [Connector; 3] = [
+    Connector {
+        id: "charger-jack",
+        kind: ConnectorKind::DcJack,
+        points: &[uem_line("VCHAR", UemPin::Vchar, Ev::c(CHARGE))],
+        options: &[&CHARGER],
+        default: None,
+        ev: Ev::c(folder!("parts.connector: 'a 3.5 mm DC jack X2022'")),
+    },
+    Connector {
+        id: "pop-port",
+        kind: ConnectorKind::PopPort,
+        points: &[
+            uem_line("CHARGE", UemPin::Vchar, Ev::c(CHARGE)),
+            uem_line(
+                "ACI",
+                UemPin::HeadInt,
+                Ev::c(folder!(
+                    "parts.connector: 'HEADINT and HOOKINT to the UEM = CMT' (doc:rm12/Schematics_4.0 p. 3)"
+                )),
+            ),
+        ],
+        options: &[&HEADSET],
+        default: None,
+        ev: Ev::c(folder!(
+            "parts.connector: 'Pop-Port system connector X2021 (14 pole)' (doc:rm12/Schematics_4.0 p. 3)"
+        )),
+    },
+    Connector {
+        id: "sim",
+        kind: ConnectorKind::SimHolder,
+        points: &[uem_line("SIMCardDet", UemPin::SimCardDet, Ev::c(SIM))],
+        options: &[&SIM_CARD],
+        default: Some(&SIM_CARD),
+        ev: Ev::c(SIM),
+    },
+];
+
+/// The three bands.
+const BANDS: Fact<&[Band]> = Fact::c(
+    &[Band::Egsm900, Band::Dcs1800, Band::Pcs1900],
+    folder!("identity.radio: 'EGSM 900 / GSM 1800 / GSM 1900' (doc:rm12/Iss1/07-rm-12-sysmod p. 6)"),
+);
+
+/// What the spare parts put in the place of this board's chips.
+const SPARES: Ev = Ev::c(
+    "doc:rm12/Service_Bulletins/Spare_parts_and_SWAP_packages_levels_3_and_4_version_14.doc SB-005 (01.03.07: D2800 \
+     UPP8M v4.2/v4.3 4377013 or v3.5 LF 4377009; D2200 UEMC 4.4 LF 4376401)",
+);
+
+/// The parts list's board, 1EL_16.
+pub static RM12_R1: Board = Board {
+    id: "rm12-r1",
+    title: "Nokia 7710 (RM-12), the parts list's board (1EL_16)",
+    hwid: Fact::Unknown("no document of the type gives a HWID"),
+    nodes: &[&CMT, &APE],
+    links: &BOARD_LINKS,
+    clocks: &CLOCKS,
+    bands: BANDS,
+    step_node: &CMT,
+    ui_node: &APE,
+    keys: &keypad::KEYPAD,
+    battery: Some(&power::BP5L_1300MAH),
+    draw_ma: Fact::s(
+        15,
+        "survey:boards (the UPP boards' stand-in for an idle phone's draw; nothing measures it)",
+    ),
+    legality: &[],
+    bulletins: &[SPARES],
+    connectors: &CONNECTORS,
+};
+
+/// RM-12, the Nokia 7710, registered under the catalogue's feature `upp-omap1`.
+pub static PRODUCT: Product = Product {
+    designator: "RM-12",
+    names: &["Nokia 7710"],
+    label: Fact::c("DCT4", folder!("identity.label (its statements' label token)")),
+    parent: None,
+    aliases: &[],
+    boards: &[&RM12_R1],
+    pairings: &[FirmwarePairing {
+        images: &[ImageIdentity {
+            role: ImageRole::Mcu,
+            designator: "RM-12",
+        }],
+        boards: &[&RM12_R1],
+        package: None,
+        landmarks: None,
+        landmarks_path: None,
+        absent: &[],
+        dsp: DspDefaults::All(DspImpl::Lle),
+        ev: Ev::c(folder!(
+            "firmware.versions: each modem image's identity block gives RM-12; both DSPs run their own code \
+             (design:architecture)"
+        )),
+    }],
+    builds: &[],
+    variants: &[],
+    reference_variant: None,
+    default_skin: None,
+    radio: Fact::c(
+        &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
+        folder!("identity.radio: 'HSCSD, GPRS multislot ... and EDGE multislot' (doc:rm12/Iss1/01-rm-12-gen p. 4)"),
+    ),
+    abilities: Abilities::unread("the application engine's software gives them, and they are not read"),
+    legality: &[],
+};

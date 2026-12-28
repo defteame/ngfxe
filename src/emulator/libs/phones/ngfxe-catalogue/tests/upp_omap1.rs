@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The `upp-omap1` family at the catalogue's readers: its product registered beside the `upp` family, as feature
-//! `upp-omap1` registers it. Its board has two nodes, both modelled, and the 9500's modem image reaches it. Being brought
-//! up, it is offered in no support table. The catalogue here is the test's, whatever this build enables. The machine is
-//! the session's (`ngfxe-emu-session/tests/modem_alone.rs`).
+//! The `upp-omap1` family at the catalogue's readers: its products registered beside the `upp` family, as feature
+//! `upp-omap1` registers them. Their boards have two nodes, both modelled, and each phone's modem image reaches its
+//! board. Being brought up, they are offered in no support table. The catalogue here is the test's, whatever this build
+//! enables. The machine is the session's (`ngfxe-emu-session/tests/modem_alone.rs`).
 
 #![cfg(feature = "upp")] // the upp family beside it, whose lines come first
 
@@ -11,7 +11,7 @@ use ngfxe_catalogue::face::board_face;
 use ngfxe_catalogue::support::table_of;
 use ngfxe_catalogue::{CATALOGUE, Catalogue, FirmwareIdentity, RefusalKind};
 use ngfxe_desc::{DspImpl, FamilyStatus, ImageRole, KeyFunction, MediaSource};
-use ngfxe_products_upp_omap1::products::ra2;
+use ngfxe_products_upp_omap1::products::{ra2, rm12};
 
 #[path = "support/text.rs"]
 mod text;
@@ -45,6 +45,36 @@ fn the_9500_s_modem_image_reaches_its_board() {
     }
     let e = WITH_UPP.resolve(&modem_image(), None).expect_err("no such product");
     assert_eq!(e.kind, RefusalKind::NoPairing, "{}", e.why);
+}
+
+/// The 7710's modem image likewise, never the 9500's board: its card has the same die's size and place and its own
+/// display, its face that display's size and its own keys, and its list line its own parts.
+#[test]
+fn the_7710_s_modem_image_reaches_its_board() {
+    let image = told("RM-12", "2.300", None, None);
+    let r = WITH_UPP_OMAP1.resolve(&image, None).expect("by its image");
+    assert_eq!((r.board.id, r.paired, r.build.map(|b| b.id)), ("rm12-r1", true, None));
+    assert!(WITH_UPP_OMAP1.resolve(&image, Some("ra2-r1")).is_err());
+    assert_eq!(WITH_UPP_OMAP1.modelled(r.board), Ok(()));
+    let c = ngfxe_catalogue::card::card(&r).expect("its card");
+    assert_eq!(
+        (c.board_id, c.flash_base, c.flash_bytes),
+        ("rm12-r1", 0x0100_0000, 4 << 20)
+    );
+    assert_eq!(c.panels, ["lcd-4850371"]);
+    let face = board_face(&WITH_UPP_OMAP1, &rm12::RM12_R1).expect("a face");
+    assert_eq!((face.product, face.lcd), ("RM-12", [640, 320]));
+    assert_eq!(face.keys.len(), 18);
+    assert_eq!(
+        list_lines(&WITH_UPP_OMAP1.board_list(), "rm12-r1"),
+        Some(concat!(
+            "  rm12-r1    Nokia 7710 (RM-12), the parts list's board (1EL_16)\n",
+            "             silicon upp8m-v3.5-lf, companion uemk-edge-lf\n",
+            "             memory: cmt: NOR 4 MiB answering 0001/2A7E/0111; ape: SDRAM 65536 KiB, DiskOnChip G3 128 MiB\n",
+            "             legal for: RM-12 (its default), every build (no minimum MCU SW is documented)\n",
+        ))
+    );
+    assert_eq!(ngfxe_catalogue::connectors::check(&rm12::RM12_R1), Vec::<String>::new());
 }
 
 /// Its card, as a launcher and an opener read it from the image: the modem's die where its images are linked, and the
@@ -109,7 +139,7 @@ fn a_family_being_brought_up_reaches_no_table() {
     assert_eq!(ngfxe_products_upp_omap1::FAMILY.status, FamilyStatus::Bringup);
     let t = table_of(&WITH_UPP_OMAP1);
     assert!(!t.models.is_empty(), "the family of record's");
-    assert!(!t.models.iter().any(|m| m.product == "RA-2"));
+    assert!(!t.models.iter().any(|m| matches!(&*m.product, "RA-2" | "RM-12")));
     assert_eq!(t, table_of(&WITH_UPP));
 }
 

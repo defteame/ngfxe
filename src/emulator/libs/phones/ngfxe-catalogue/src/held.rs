@@ -56,6 +56,12 @@ pub static HELD_BACK: &[HeldBack] = &[
         family: "upp-omap1",
         image_bytes: 4 << 20,
     },
+    HeldBack {
+        product: "RM-12",
+        model: "Nokia 7710",
+        family: "upp-omap1",
+        image_bytes: 4 << 20,
+    },
 ];
 
 /// The models of a supported family the apps hold back until they are verified at real time, in the catalogue's
@@ -75,13 +81,13 @@ pub fn held_back(product: &str) -> Option<HeldBack> {
 
 /// The model of the family `family` a build may leave out ([`HELD_BACK`]) whose flash image is `bytes` long: what an
 /// image of that family is named by where a build without the family cannot read its identity (a WD2 die's is in its
-/// ROM drive). `None` where no model's image is as long.
+/// ROM drive). `None` where no model's image is as long, or the images of two are.
 #[must_use]
 pub fn held_back_of_family(family: &str, bytes: u64) -> Option<HeldBack> {
-    HELD_BACK
+    let mut models = HELD_BACK
         .iter()
-        .find(|h| h.family == family && h.image_bytes == bytes)
-        .copied()
+        .filter(|h| h.family == family && h.image_bytes == bytes);
+    models.next().filter(|_| models.next().is_none()).copied()
 }
 
 /// A version no build registers that is known not to start here.

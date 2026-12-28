@@ -210,6 +210,26 @@ fn an_image_of_a_family_whose_identity_this_build_cannot_read_says_whose_it_is()
     }
 }
 
+/// The modem images of the two phones of the `upp-omap1` family are as long as each other, so no length tells them
+/// apart: each is named by its identity block, which every build reads. One whose block says nothing gets a plain
+/// refusal (`files_that_are_no_image_are_left_out_by_their_size_or_bytes`).
+#[test]
+fn a_modem_image_of_a_phone_with_two_nodes_is_named_by_its_identity() {
+    let models = Models::read();
+    let held = ngfxe_catalogue::held::HELD_BACK.iter();
+    // a build that offers the family takes them
+    for h in held.filter(|h| h.family == "upp-omap1" && !models.runs(h.product)) {
+        let short = h.model.strip_prefix("Nokia ").unwrap_or(h.model);
+        assert_eq!(
+            judge("images/final.nor", "final.nor", &image_of(h.product)).unwrap_err(),
+            format!(
+                "final.nor: This is the {}'s flash image ({}). The {short} isn't available in this version of ngfxe yet.",
+                h.model, h.product
+            )
+        );
+    }
+}
+
 /// With the family, the same ROM dump is refused by name, in the family's reading's words, and a file with the
 /// family's marks that is no board's boot slot says so.
 #[cfg(feature = "wd2")]
