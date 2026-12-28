@@ -14,5 +14,7 @@
 // 128
 #![recursion_limit = "256"]
 
+extern crate alloc;
+
 pub mod omap1;
 pub mod w2fc;

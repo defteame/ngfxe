@@ -15,9 +15,18 @@
 //! ([`Mcbsp::answer`]). Otherwise the far side gives words ([`Mcbsp::receive`]). A word `DRR` holds unread is not
 //! replaced: `RFULL` says a word was lost.
 //!
-//! Not here: the frame generator's own rate, frames of more than one word, the companding, the channels' selection and
-//! the pins as general ones: their registers keep what software writes. A port that is not the clock's master sends
-//! nothing.
+//! **The far side as the master** ([`Far`]) drives the bit clock and the frame syncs, as an audio codec does
+//! \[C:doc: SPRU708 §3.4\]. The word in the shift register starts at the next frame sync, and that frees `DXR`; the
+//! frame's further words follow by their lengths. The port gives them out with a mark at each frame's first
+//! ([`Word::first`]). A frame that comes with nothing to send repeats the last word on the line: here it is none. For
+//! the receiver the node lays the line's bits at each frame sync ([`Mcbsp::take_frame`], [`Mcbsp::line`]) and the port
+//! cuts them into the frame's words, each received as its last bit comes. While `RFULL` stands the receiver waits, and
+//! starts again with a whole frame \[S\].
+//!
+//! Not here: the frame generator's own rate, a master's frames of more than one word, the companding, the channels'
+//! selection and the pins as general ones: their registers keep what software writes.
+
+use alloc::vec::Vec;
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
 use ngfxe_emu_core::{Access, ClockDomain, Ctx, Effects, NetId, ResetKind, Time, Timed, Width};
@@ -43,6 +52,12 @@ pub const DXR1: u32 = 0x06;
 pub const SPCR2: u32 = 0x08;
 /// `SPCR1`.
 pub const SPCR1: u32 = 0x0A;
+/// `RCR2`.
+pub const RCR2: u32 = 0x0C;
+/// `RCR1`.
+pub const RCR1: u32 = 0x0E;
+/// `XCR2`.
+pub const XCR2: u32 = 0x10;
 /// `XCR1`.
 pub const XCR1: u32 = 0x12;
 /// `SRGR2`.
@@ -64,6 +79,14 @@ pub const GRST: u16 = 1 << 6;
 pub const CLKSTP: u16 = 1 << 12;
 /// `PCR`'s `CLKXM`: the port drives the clock.
 pub const CLKXM: u16 = 1 << 9;
+/// Its `CLKRM`: the receiver's.
+pub const CLKRM: u16 = 1 << 8;
+/// Its `FSXM`: the port drives the transmitter's frame sync.
+pub const FSXM: u16 = 1 << 11;
+/// Its `FSRM`: the receiver's.
+pub const FSRM: u16 = 1 << 10;
+/// `XCR2`'s and `RCR2`'s `XPHASE` and `RPHASE`: a frame has a second phase.
+pub const PHASE: u16 = 1 << 15;
 
 /// A word as it goes out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +95,69 @@ pub struct Word {
     pub data: u32,
     /// How many.
     pub bits: u8,
+    /// The first of a frame.
+    pub first: bool,
+    /// When it starts; a frame's first at the frame's sync.
+    pub at: Time,
+}
+
+/// The clocks of a far side that is the master (wiring): `None` while one stands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Far {
+    /// The bit clock.
+    pub bit: Option<ClockDomain>,
+    /// The transmitter's frame syncs, counted from the master's time 0.
+    pub tx: Option<ClockDomain>,
+    /// The receiver's.
+    pub rx: Option<ClockDomain>,
+}
+
+/// A frame's words by its two control registers: each phase's word length and count, and the delay of the first bit.
+#[derive(Clone, Copy)]
+struct Shape {
+    one: u16,
+    two: u16,
+}
+
+impl Shape {
+    /// Word `k`'s bits; `None` past the frame's last.
+    const fn bits(self, k: u16) -> Option<u8> {
+        let first = word_count(self.one);
+        if k < first {
+            Some(word_bits(self.one))
+        } else if self.two & PHASE != 0 && k < first + word_count(self.two) {
+            Some(word_bits(self.two))
+        } else {
+            None
+        }
+    }
+
+    /// The bits from the frame's sync to word `k`'s first.
+    fn before(self, k: u16) -> u64 {
+        u64::from(self.two & 3) + (0..k).filter_map(|n| self.bits(n)).map(u64::from).sum::<u64>()
+    }
+}
+
+/// A phase's words, by a control register's `FRLEN`.
+const fn word_count(r: u16) -> u16 {
+    (r >> 8 & 0x7F) + 1
+}
+
+/// A word's bits, by a control register's `WDLEN`.
+const fn word_bits(r: u16) -> u8 {
+    match r >> 5 & 7 {
+        0 => 8,
+        1 => 12,
+        2 => 16,
+        3 => 20,
+        4 => 24,
+        _ => 32,
+    }
+}
+
+/// The first edge of `clock` after `t`.
+fn edge_after(clock: &ClockDomain, t: u64) -> u64 {
+    clock.edge_time(Time::ZERO, clock.edges_by(Time::ZERO, Time(t)) + 1).0
 }
 
 /// The nets a port pulses (wiring).
@@ -102,6 +188,9 @@ pub struct Mcbsp {
     /// The generator's input clock, `None` while it stands: the node's to give, again after a load.
     #[skip(derived)]
     pub clock: Option<ClockDomain>,
+    /// The far side's clocks, the node's to give, again after a load.
+    #[skip(derived)]
+    pub far: Far,
     /// The registers in address order, the two control registers' status bits 0.
     #[state]
     pub r: [u16; HALVES],
@@ -111,12 +200,33 @@ pub struct Mcbsp {
     /// A word is in the shift register ...
     #[state]
     pub busy: bool,
-    /// ... until this time ...
+    /// ... until this time, or to start at it where the far side is the master ...
     #[state]
     end: u64,
     /// ... and the device answers it with this.
     #[state]
     coming: u32,
+    /// The word that starts then.
+    #[state]
+    shift: u32,
+    /// The words of the transmitter's frame that have started: 0 between two frames ...
+    #[state]
+    tx_word: u16,
+    /// ... which began at this time.
+    #[state]
+    tx_frame: u64,
+    /// The receiver's frame: 0 while it waits for the sync, else one more than the words that came ...
+    #[state]
+    rx_word: u16,
+    /// ... since it began at this time ...
+    #[state]
+    rx_frame: u64,
+    /// ... the next one, or the sync, at this one ...
+    #[state]
+    rx_next: u64,
+    /// ... and the line's bits from its first, that one on top.
+    #[state]
+    line: u64,
     /// `RRDY`.
     #[state]
     pub ready: bool,
@@ -129,9 +239,12 @@ pub struct Mcbsp {
     /// Words received.
     #[state]
     pub n_rx: u64,
-    /// The word that started and the node has not taken.
+    /// The words that started and the node has not taken.
     #[skip(transient)]
-    out: Option<Word>,
+    out: Vec<Word>,
+    /// A receiver's frame began and the node has not laid the line's bits.
+    #[skip(transient)]
+    opened: bool,
 }
 
 impl Mcbsp {
@@ -144,16 +257,29 @@ impl Mcbsp {
         Mcbsp {
             nets,
             clock: None,
+            far: Far {
+                bit: None,
+                tx: None,
+                rx: None,
+            },
             r,
             waits: false,
             busy: false,
             end: 0,
             coming: 0,
+            shift: 0,
+            tx_word: 0,
+            tx_frame: 0,
+            rx_word: 0,
+            rx_frame: 0,
+            rx_next: u64::MAX,
+            line: 0,
             ready: false,
             full: false,
             n_tx: 0,
             n_rx: 0,
-            out: None,
+            out: Vec::new(),
+            opened: false,
         }
     }
 
@@ -168,28 +294,163 @@ impl Mcbsp {
         }
     }
 
+    /// Whether the transmitter's clock and frames are the far side's.
+    const fn follows(&self) -> bool {
+        self.reg(PCR) & (CLKXM | FSXM) == 0
+    }
+
     /// Whether the transmitter sends.
     #[must_use]
     pub const fn sends(&self) -> bool {
+        if self.follows() {
+            return self.reg(SPCR2) & RST != 0 && self.far.tx.is_some() && self.far.bit.is_some();
+        }
         self.reg(SPCR2) & (RST | GRST) == RST | GRST && self.reg(PCR) & CLKXM != 0 && self.clock.is_some()
     }
 
-    /// A word's bits, by `XWDLEN1`.
-    const fn bits(&self) -> u8 {
-        match self.reg(XCR1) >> 5 & 7 {
-            0 => 8,
-            1 => 12,
-            2 => 16,
-            3 => 20,
-            4 => 24,
-            _ => 32,
+    /// Whether the receiver takes the far side's frames.
+    const fn hears(&self) -> bool {
+        self.reg(SPCR1) & (RST | CLKSTP) == RST
+            && self.reg(PCR) & (CLKRM | FSRM) == 0
+            && self.far.rx.is_some()
+            && self.far.bit.is_some()
+    }
+
+    const fn tx_shape(&self) -> Shape {
+        Shape {
+            one: self.reg(XCR1),
+            two: self.reg(XCR2),
         }
     }
 
-    /// The word that started since the last call: the node gives it to the device and calls [`Mcbsp::answer`] where
-    /// that answers.
-    pub const fn take_out(&mut self) -> Option<Word> {
-        self.out.take()
+    const fn rx_shape(&self) -> Shape {
+        Shape {
+            one: self.reg(RCR1),
+            two: self.reg(RCR2),
+        }
+    }
+
+    /// The registers the clock the port drives follows from.
+    #[must_use]
+    pub const fn generator(&self) -> [u16; 3] {
+        [self.reg(PCR), self.reg(SPCR2), self.reg(SRGR1)]
+    }
+
+    /// The bit clock the port drives, by its generator.
+    #[must_use]
+    pub fn drives(&self) -> Option<ClockDomain> {
+        if self.reg(PCR) & CLKXM == 0 || self.reg(SPCR2) & GRST == 0 {
+            return None;
+        }
+        let (num, den) = self.clock?.ratio();
+        ClockDomain::new(num * (u64::from(self.reg(SRGR1) & 0xFF) + 1), den)
+    }
+
+    /// A word that started since the last call: the node gives it to the device and calls [`Mcbsp::answer`] where that
+    /// answers.
+    pub fn take_out(&mut self) -> Option<Word> {
+        (!self.out.is_empty()).then(|| self.out.remove(0))
+    }
+
+    /// Whether a frame of the far side's began for the receiver since the last call: the node answers with
+    /// [`Mcbsp::line`].
+    pub const fn take_frame(&mut self) -> bool {
+        core::mem::replace(&mut self.opened, false)
+    }
+
+    /// The line's bits from the frame's first word on, that one's first on top.
+    pub const fn line(&mut self, bits: u64) {
+        self.line = bits;
+    }
+
+    /// The far side's clocks are `far` from `t` on.
+    pub fn set_far(&mut self, far: Far, t: Time, fx: &mut Effects) {
+        if far == self.far {
+            return;
+        }
+        self.catch_up(t, fx);
+        self.far = far;
+        if self.busy && self.follows() {
+            self.end = self.starts(t);
+        }
+        self.listen(t);
+        self.start(t, fx);
+    }
+
+    /// When the word in the shift register starts, from `t` on.
+    fn starts(&self, t: Time) -> u64 {
+        let (Some(bit), Some(frames)) = (self.far.bit, self.far.tx) else {
+            return Time::NEVER.0;
+        };
+        if self.tx_word == 0 {
+            edge_after(&frames, t.0)
+        } else {
+            let bits = self.tx_shape().before(self.tx_word);
+            bit.edge_time(Time(self.tx_frame), bits).0.max(t.0)
+        }
+    }
+
+    /// The receiver waits for a frame's sync from `t` on, if it takes any.
+    fn listen(&mut self, t: Time) {
+        self.rx_word = 0;
+        self.rx_next = match self.far.rx {
+            Some(frames) if self.hears() => edge_after(&frames, t.0),
+            _ => Time::NEVER.0,
+        };
+    }
+
+    /// The word in the shift register starts, the far side the master.
+    fn go(&mut self, fx: &mut Effects) {
+        let t = self.end;
+        let shape = self.tx_shape();
+        let first = self.tx_word == 0;
+        if first {
+            self.tx_frame = t;
+        }
+        let bits = shape.bits(self.tx_word).unwrap_or(16);
+        self.tx_word = if shape.bits(self.tx_word + 1).is_some() {
+            self.tx_word + 1
+        } else {
+            0
+        };
+        self.busy = false;
+        self.n_tx = self.n_tx.wrapping_add(1);
+        self.out.push(Word {
+            data: self.shift & u32::MAX >> (32 - u32::from(bits)),
+            bits,
+            first,
+            at: Time(t),
+        });
+        self.start(Time(t), fx);
+    }
+
+    /// What the receiver waited for is there: a frame's sync, or a word's last bit.
+    fn come(&mut self, fx: &mut Effects) {
+        let t = self.rx_next;
+        let shape = self.rx_shape();
+        if self.rx_word == 0 {
+            (self.rx_frame, self.rx_word, self.opened) = (t, 1, true);
+        } else {
+            let k = self.rx_word - 1;
+            let from = shape.before(k) - shape.before(0);
+            let bits = shape.bits(k).unwrap_or(16);
+            let v = self.line.checked_shl(from as u32).unwrap_or(0) >> (64 - u32::from(bits));
+            self.receive(v as u32, fx);
+            if self.full {
+                // nothing more until the software reads
+                (self.rx_word, self.rx_next) = (0, Time::NEVER.0);
+                return;
+            }
+            if shape.bits(self.rx_word).is_none() {
+                self.listen(Time(t));
+                return;
+            }
+            self.rx_word += 1;
+        }
+        self.rx_next = match self.far.bit {
+            Some(bit) => bit.edge_time(Time(self.rx_frame), shape.before(self.rx_word)).0,
+            None => Time::NEVER.0,
+        };
     }
 
     /// The device's bits to the word taken.
@@ -221,17 +482,29 @@ impl Mcbsp {
         if !self.waits || self.busy || !self.sends() {
             return;
         }
-        let bits = self.bits();
         let data = u32::from(self.reg(DXR1)) | u32::from(self.reg(DXR2)) << 16;
+        if self.follows() {
+            if self.tx_word != 0 && self.starts(Time::ZERO) < t.0 {
+                // the frame went by without it
+                self.tx_word = 0;
+            }
+            (self.waits, self.busy, self.shift) = (false, true, data);
+            self.end = self.starts(t);
+            self.free(fx);
+            return;
+        }
+        let bits = word_bits(self.reg(XCR1));
         let clocks = u64::from(bits) * (u64::from(self.reg(SRGR1) & 0xFF) + 1);
         self.waits = false;
         self.busy = true;
         self.end = self.clock.map_or(Time::NEVER.0, |c| c.edge_time(t, clocks).0);
         self.coming = 0;
         self.n_tx = self.n_tx.wrapping_add(1);
-        self.out = Some(Word {
+        self.out.push(Word {
             data: data & u32::MAX >> (32 - u32::from(bits)),
             bits,
+            first: true,
+            at: t,
         });
         self.free(fx);
     }
@@ -245,14 +518,24 @@ impl Mcbsp {
     }
 
     fn catch_up(&mut self, t: Time, fx: &mut Effects) {
-        if !self.busy || self.end > t.0 {
-            return;
+        loop {
+            let tx = if self.busy { self.end } else { Time::NEVER.0 };
+            let due = tx.min(self.rx_next);
+            if due > t.0 || due == Time::NEVER.0 {
+                return;
+            }
+            if self.rx_next < tx {
+                self.come(fx);
+            } else if self.follows() {
+                self.go(fx);
+            } else {
+                self.busy = false;
+                if self.reg(SPCR1) & CLKSTP != 0 {
+                    self.receive(self.coming, fx);
+                }
+                self.start(Time(self.end), fx);
+            }
         }
-        self.busy = false;
-        if self.reg(SPCR1) & CLKSTP != 0 {
-            self.receive(self.coming, fx);
-        }
-        self.start(Time(self.end), fx);
     }
 
     /// The register at `off` (even), with no read's effect.
@@ -272,8 +555,12 @@ impl Mcbsp {
         self.catch_up(a.time, fx);
         let v = self.value(a.off & !1);
         if a.off & !1 == DRR1 {
+            let stood = self.full;
             self.ready = false;
             self.full = false;
+            if stood {
+                self.listen(a.time);
+            }
         }
         u32::from(v >> (8 * (a.off & 1)))
     }
@@ -297,10 +584,13 @@ impl Mcbsp {
             SPCR1 if v & RST == 0 => {
                 self.ready = false;
                 self.full = false;
+                self.listen(a.time);
             }
+            SPCR1 if was & RST == 0 => self.listen(a.time),
             SPCR2 if v & RST == 0 => {
                 self.waits = false;
                 self.busy = false;
+                self.tx_word = 0;
             }
             SPCR2 if was & RST == 0 => self.free(fx),
             _ => {}
@@ -318,9 +608,9 @@ regs! {
         0x06 DXR1  L1 off rw(Mcbsp::rd, Mcbsp::wr);
         0x08 SPCR2 L1 off rw(Mcbsp::rd, Mcbsp::wr);
         0x0A SPCR1 L1 off rw(Mcbsp::rd, Mcbsp::wr);
-        0x0C RCR2  L0 off rw(Mcbsp::rd, Mcbsp::wr);
-        0x0E RCR1  L0 off rw(Mcbsp::rd, Mcbsp::wr);
-        0x10 XCR2  L0 off rw(Mcbsp::rd, Mcbsp::wr);
+        0x0C RCR2  L1 off rw(Mcbsp::rd, Mcbsp::wr);
+        0x0E RCR1  L1 off rw(Mcbsp::rd, Mcbsp::wr);
+        0x10 XCR2  L1 off rw(Mcbsp::rd, Mcbsp::wr);
         0x12 XCR1  L1 off rw(Mcbsp::rd, Mcbsp::wr);
         0x14 SRGR2 L0 off rw(Mcbsp::rd, Mcbsp::wr);
         0x16 SRGR1 L1 off rw(Mcbsp::rd, Mcbsp::wr);
@@ -373,6 +663,7 @@ impl Device for Mcbsp {
     fn reset(&mut self, _: ResetKind, _: &mut Ctx) {
         *self = Mcbsp {
             clock: self.clock,
+            far: self.far,
             n_tx: self.n_tx,
             n_rx: self.n_rx,
             ..Mcbsp::new(self.nets)
@@ -382,7 +673,8 @@ impl Device for Mcbsp {
 
 impl Timed for Mcbsp {
     fn next_due(&self) -> Time {
-        if self.busy { Time(self.end) } else { Time::NEVER }
+        let tx = if self.busy { self.end } else { Time::NEVER.0 };
+        Time(tx.min(self.rx_next))
     }
 
     fn advance(&mut self, now: Time, cx: &mut Ctx) {
