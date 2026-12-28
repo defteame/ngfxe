@@ -26,8 +26,6 @@ export interface ModelOffer {
   images: number;
   /** Its phone instances. */
   phones: number;
-  /** Still being brought up (a family the page offers apart, `./families.ts`): marked *Early*. */
-  early: boolean;
 }
 
 /** The marketing name in a card's `Nokia 6220 (RH-20)`. */
@@ -59,7 +57,6 @@ export function modelsOf(s: ModelSources): ModelOffer[] {
         builds: 0,
         images: 0,
         phones: 0,
-        early: isEarly(product),
       };
       out.set(product, o);
     }
@@ -93,12 +90,12 @@ export function modelSkin(support: Support | null, product: string): string {
 }
 
 /** Whether the page offers the model `product`, as Home does: the core's table lists it. While the table is not known
- *  yet any may be, but for one still being brought up, whose family the page may not offer. */
+ *  yet any may be, but for one of a family apart, which the page may not offer. */
 export function offers(support: Support | null, product: string): boolean {
   return support === null ? !isEarly(product) : support.models.some((m) => m.product === product);
 }
 
-/** Whether `product` is a model still being brought up that this version does not offer (`offers`): what the core says
+/** Whether `product` is a model of a family apart that this version does not offer (`offers`): what the core says
  *  of its phones and images is a sentence of its own (`The 7610 isn't available in this version of ngfxe yet.`). */
 export function notOffered(support: Support | null, product: string): boolean {
   return isEarly(product) && !offers(support, product);
@@ -131,15 +128,9 @@ export function runs(o: ModelOffer): boolean {
 /** A chip on a model's card: its words, tone, and on *Not supported yet* why (its tooltip). */
 export interface ModelChip {
   text: string;
-  tone: "ready" | "build" | "saved" | "not" | "early";
+  tone: "ready" | "build" | "saved" | "not";
   tip?: string;
 }
-
-/** What *Early* says of a model still being brought up: its chip's tooltip. */
-export const EARLY_TIP = "Some things don't work yet, and some of it runs slower than real time.";
-
-/** The same on the model's page, under its name. */
-export const EARLY_NOTE = "Early: some things don't work yet, and some of it runs slower than real time.";
 
 /** What a command a model still being brought up does not have yet says, greyed. */
 export function notYet(model: string): string {
@@ -156,9 +147,8 @@ export function contentNotYet(model: string, shown: boolean, installed: boolean)
     : `ngfxe can't show the ${model}'s content or install any on it yet.`;
 }
 
-/** A model card's chips under *Start new*: `Early` for a model still being brought up (its tooltip says what that
- *  means), then `2 from the registry` · `Build your own` · `3 phone instances`; a model none of whose revisions runs
- *  gets `Not supported yet`, why in its tooltip. */
+/** A model card's chips under *Start new*: `2 from the registry` · `Build your own` · `3 phone instances`; a model none
+ *  of whose revisions runs gets `Not supported yet`, why in its tooltip. */
 function modelChips(o: ModelOffer): ModelChip[] {
   if (!runs(o))
     return [
@@ -169,7 +159,6 @@ function modelChips(o: ModelOffer): ModelChip[] {
       },
     ];
   const chips: ModelChip[] = [];
-  if (o.early) chips.push({ text: "Early", tone: "early", tip: EARLY_TIP });
   if (o.ready > 0) chips.push({ text: `${o.ready} from the registry`, tone: "ready" });
   if (o.builds > 0) chips.push({ text: "Build your own", tone: "build" });
   if (o.phones > 0) chips.push({ text: n(o.phones, "phone instance"), tone: "saved" });

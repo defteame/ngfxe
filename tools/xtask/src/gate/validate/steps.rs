@@ -675,7 +675,7 @@ pub(super) static STEPS: &[Row] = &[
         ),
     ),
     // the shell with the wd2 family: its reading of a die as its board's boot slot, the family's marks and its models
-    // offered as early, which the apps' web module and the desktop take
+    // offered, which the apps' web module and the desktop take
     Row::new(
         "features-shell-with-wd2",
         "check-features: the app shell's own tests with the wd2 family",

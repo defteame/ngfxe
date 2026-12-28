@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The families of models still being brought up, as the library and the gallery meet them: a model's family where the
 // page offers it, whether the library holds the family's phones or images (by model, or by the build of an image the
-// family's factory made, which today's core lists unidentified), a phone's family, and *Early* on the family's model's
-// card.
+// family's factory made, which today's core lists unidentified), a phone's family, and the family's model's card.
 
 import { describe, expect, it } from "vitest";
 
@@ -65,24 +64,24 @@ describe("the families of models still being brought up", () => {
     expect(notOffered(DEMO_SUPPORT, "RH-20")).toBe(false);
   });
 
-  it("reach Home and the quick guide only where the page's flag is on, every model of every family", () => {
-    const early = FAMILIES.flatMap((f) => f.table.models);
-    expect(early.map((m) => m.model)).toEqual(expect.arrayContaining(["Nokia 6230", "Nokia 6600", "Nokia 7610"]));
-    const shown = (flag: string) => {
-      const offered = offeredFamilies(resolveFlags(`?flag.models.early=${flag}`, null, null), false);
+  it("reach Home and the quick guide unless the page's flag is off, every model of every family", () => {
+    const apart = FAMILIES.flatMap((f) => f.table.models);
+    expect(apart.map((m) => m.model)).toEqual(expect.arrayContaining(["Nokia 6230", "Nokia 6600", "Nokia 7610"]));
+    const shown = (address: string) => {
+      const offered = offeredFamilies(resolveFlags(address, null, null), false);
       const support = withFamilies(DEMO_SUPPORT, offered);
       const home = modelsOf({ support, images: { catalog: null }, library: null });
       const guide = quickGuide(guideFacts(support, [], false, "Ctrl+K"))
         .map(partText)
         .join("\n");
-      return early.map((m) => ({
-        home: home.some((o) => o.product === m.product && o.early),
+      return apart.map((m) => ({
+        home: home.some((o) => o.product === m.product),
         guide: guide.includes(m.model.replace("Nokia ", "")),
         family: familyOfferedFor(m.product, offered) !== null,
       }));
     };
-    expect(shown("on")).toEqual(early.map(() => ({ home: true, guide: true, family: true })));
-    expect(shown("off")).toEqual(early.map(() => ({ home: false, guide: false, family: false })));
+    expect(shown("")).toEqual(apart.map(() => ({ home: true, guide: true, family: true })));
+    expect(shown("?flag.models.early=off")).toEqual(apart.map(() => ({ home: false, guide: false, family: false })));
   });
 
   it("find the family's phones and images by model, or by the build its factory made", () => {
@@ -143,12 +142,10 @@ describe("the families of models still being brought up", () => {
     expect(familyModel(null, "none")).toBe("none");
   });
 
-  it("mark the family's model Early on its card, its other chips after", () => {
+  it("show the family's model on its card as any other", () => {
     const [o] = modelsOf({ support: TABLE, images: { catalog: null }, library: null });
     if (!o) throw new Error("no model");
-    expect(o.early).toBe(true);
-    expect(modelChip(o)?.text).toBe("Early");
-    expect(modelChip(o)?.tip).toMatch(/some of it runs slower than real time/);
-    expect(modelSummary(o)).toBe("Early · Build your own");
+    expect(modelChip(o)).toEqual({ text: "Build your own", tone: "build" });
+    expect(modelSummary(o)).toBe("Build your own");
   });
 });

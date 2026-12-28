@@ -58,8 +58,8 @@ desktop:  page (React) -> @ngfxe/core -> IPC    -> ngfxe-app-driver (native)    
 A typed protocol is the boundary for both. The core's `ready` event announces what the hosts differ in, as
 capabilities (`host_audio`, `host_dialogs`, `host_links` …). The page shows what its host can do by these
 capabilities. It asks which host it runs on (`inDesktop()`) only for the shell's look, its words and links, the
-core's wiring and two defaults: whether the families still being brought up are offered, and whether a phone keeps
-its sounds.
+core's wiring and two defaults: whether the families with modules of their own are offered by a flag or by what the
+program was built with, and whether a phone keeps its sounds.
 
 What a phone can do comes with its face (`FaceAbilities`): multimedia messages, Java, files, the lists it gives a
 computer, a browser and whether it reads HTML from its product's facts, content from a computer from its builds' content
@@ -229,9 +229,9 @@ to its own size budget.
 
 #### The 6230's family
 
-The 6230's family is still being brought up. A page offers it only where the Release flag `models.early` is on (in
-dev and in a local build). Its models are listed apart (`@ngfxe/core`'s `families.ts`, from the generated
-`firmware-tiku.json`) and marked *Early*.
+The 6230's family has modules of its own, as the default web module leaves it out. A page offers it unless the Release
+flag `models.early` is off. Its models have a table of their own (`@ngfxe/core`'s `families.ts`, from the generated
+`firmware-tiku.json`), and Home lists them among the others.
 
 Opening a model page, starting a phone or listing a TIKU image or phone loads the family's module. The board in
 an imported phone's record identifies the family. For a dropped or selected image, `familyOfHead` checks the two
@@ -246,7 +246,9 @@ then wait for that module's own list of the library: a new phone's memory card a
 
 When the family is unavailable, `ngfxe_catalogue::held` still identifies the image. The app explains why it cannot
 import that phone and leaves out both files. A phone made earlier says so on Home. A visitor who never encounters the
-family downloads none of it. The desktop app includes the family when built with `--features tiku`.
+family downloads none of it. The desktop app has the family through its feature `tiku`, which `cargo xtask desktop`
+builds it with; the flag changes nothing there.
+
 A 6230's die is two flash memories: the NOR (`final.nor`) and the NAND beside it (`final.nand`), which holds the
 gallery's files. The TIKU module downloads both together from a registry
 ([`flash-image/2`](../formats/registry.md#flash-image2)). The phone keeps its NAND beside its NOR as
@@ -274,10 +276,9 @@ The die's build runs minutes of the phone's first boot, so the factory tells it 
 
 #### The 7610's family
 
-The family of the 7610 and the 6600 (WD2) is brought up the same way: offered only where `models.early` is on, its
-models listed apart (from the generated `firmware-wd2.json`) and marked *Early*, its two modules loaded only for its
-phones. A dropped or selected image is told by the family's marks at the start of its boot slot
-(`family-marks.json`). The desktop app includes the family when built with `--features wd2`.
+The family of the 7610 and the 6600 (WD2) is offered the same way, by the same flag, its models from the generated
+`firmware-wd2.json` and its two modules loaded only for its phones. A dropped or selected image is told by the family's
+marks at the start of its boot slot (`family-marks.json`). The desktop app has it through its feature `wd2`.
 
 A die of the family is one file, its board's boot slot: its NOR dies end to end (the 7610's 40 MiB, the 6600's 32),
 longer than the first die the board's card names (`ImageMachine::die_bytes` in `ngfxe-app-shell`). The shell reads
@@ -299,8 +300,8 @@ schema to the Rust reader.
 #### More of the page
 
 - Try it: `/try/<id>` opens one phone at once, made from the registry's image for that id
-  (`src/model/library/tryPhones.ts`). `/try/6230` knows its phone only where the page offers its family, and loads the
-  family's module first.
+  (`src/model/library/tryPhones.ts`). `/try/6230`, `/try/6600` and `/try/7610` know their phones only where the page
+  offers their families, and load the family's module first.
 - On a phone or a tablet the page lays out under the system's bars and keeps clear of the safe areas. Every finger
   holds its own key, and a finger presses the key whose enlarged touch area holds it. One finger
   [rocks the navigation key](#the-navigation-key) without lifting. A key's press, the phone's vibra and its lights are

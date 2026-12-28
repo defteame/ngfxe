@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// A phone still being brought up (*Early*) whose content is not shown, and which takes none yet: each place that would
+// A phone still being brought up whose content is not shown, and which takes none yet: each place that would
 // offer it says so, by the model's name, and nothing is queued. Once the core gives it a way in or reads its files, the
 // same places offer it as on every other phone.
 

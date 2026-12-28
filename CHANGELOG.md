@@ -6,8 +6,8 @@ The notable changes of each release, newest first, each under `## <version> — 
 
 ## 0.4.7 — not yet released
 
-One more phone, the Nokia 1100, in the web app, the desktop app and on the command line. It has a skin of its own, and
-ngfxe builds its flash image from Nokia's package.
+Four more phones, the Nokia 1100, the Nokia 6230, the Nokia 7610 and the Nokia 6600, in the web app, the desktop app and
+on the command line. Each has a skin of its own, and ngfxe builds the flash image of each from Nokia's package.
 
 - The Nokia 1100 (RH-18) runs its firmware 08.11: calls, text messages with predictive text, the torch, the alarm,
   Snake II. It has no browser, multimedia messages or Java, and the apps show it only what it can use.
@@ -19,6 +19,37 @@ ngfxe builds its flash image from Nokia's package.
 - The 1100 has no soft keys: the Menu key under its display confirms, and C goes back. The computer's keys for the soft
   keys and the call keys press these two.
 - *Phone content* reads the 1100's own contacts. Its firmware gives a PC nothing of its calls, messages and calendar.
+- The Nokia 6230 (RH-12) runs its firmware 05.50: calls, text and multimedia messages, the browser over GPRS, e-mail,
+  Java apps over the cable and over the air, its camera with video clips, the FM radio, the music player and the voice
+  recorder. It is the first phone here on Nokia's TIKU chip.
+- The Nokia 7610 (RH-51) runs its firmware 4.0421.4 and the Nokia 6600 (NHL-10) its firmware 5.53.0: calls, text and
+  multimedia messages, the browser over GPRS, e-mail, Java and Symbian apps, the camera with video clips and the voice
+  recorder. They are the first Symbian phones here, on Nokia's WD2 chip.
+- These three have a memory card. *Memory card…* puts in an empty one, one with files of yours or the image of a real
+  card, and *Save card image* gives it back as an image that a card reader writes to a real one.
+- They have Bluetooth. A phone finds a computer, *ngfxe PC*, which takes files from it and sends it yours, and a
+  headset, *ngfxe Headset*, for calls. It finds no other device.
+- A USB cable goes into the 7610. *Install content…* puts files and apps on the phone over it.
+- *Phone content* has their files, those on the memory card too, and their contacts, messages, calendar and calls.
+- *Export all content…* of the 7610 and the 6600 has the phone's file system too: every file of C:, E: and Z:, in a
+  folder for each drive. Untick *File system* to leave it out.
+- Their own Synchronisation programs keep contacts, calendar and to-dos the same on the phone and in the window
+  *Synchronisation…*, inside ngfxe. The 7610 does it over its USB cable or Bluetooth too, and the 6230 over its USB
+  cable, as with a PC.
+- They take their time and date from the network, so a new one doesn't ask for them. One made earlier keeps its setting:
+  switch it on in the phone's menu. On the 6230 it is Settings › Time and date settings › Auto-update of date & time, on
+  the 7610 Settings › Date and time › Auto time update, and on the 6600 the same under Tools › Settings. The 7610 and
+  the 6600 restart for it.
+- They need a faster computer than the other phones. In the desktop app, and in Chrome and Edge, they use two processor
+  cores on a computer that has four or more. In Safari on a Mac only the 6230 does. In Firefox and in every browser on
+  an iPhone or iPad they use one. With one core they can fall behind real time for a moment, for example while they
+  ring.
+- Building the flash image of one of the three from Nokia's package takes a few minutes, as the phone's first start is
+  run for it.
+- The Gallery of the 7610 and the 6600 sends pictures to a place inside ngfxe that reaches nobody else, with *Image
+  uploader* in its options. They come to the card beside the phone, where you save them. Type the address
+  `http://pictures.operator` on the phone first, with any user name and password.
+- On the command line, `--pictures-out DIR` saves them as files.
 
 ### Every phone
 
@@ -99,19 +130,6 @@ ngfxe builds its flash image from Nokia's package.
   The call now rings and can be answered.
 - Calling by voice on the 8310 finds the names on the SIM card too. Before, it found only those in the phone's own
   memory. An 8310 you already have stays as it is; a new one has it.
-
-### Project
-
-- The Nokia 7610 and the Nokia 6600 are being worked on; ngfxe.com and the Windows download do not offer them yet. In a
-  developer build a kept phone's clock now goes on while the app is closed. A phone that was switched off switches on
-  again by the power key or a charger, and a restart its software asks for goes on instead of ending the run. One that
-  is off over midnight has the right date when it is next switched on. An alarm rings on a phone that is switched
-  off. The 6600 plays its start-up tune. A program that draws in 4,096 colours, such as the 6600's game Mix Pix, no
-  longer stands still. A file the 6600 sends over infrared comes to the page, which offers to save
-  it.
-- The Nokia 6230 is being worked on; ngfxe.com and the Windows download do not offer it yet. In a developer build a kept
-  phone's clock now goes on while the app is closed, and `ngfxe run` takes `--rtc` for it. The phone starts again after a
-  restart of its own, such as the one at the end of the service code `*#7230#`; before, it switched itself off.
 
 ## 0.4.6 — 2026-12-19
 

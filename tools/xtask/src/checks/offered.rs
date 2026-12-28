@@ -2,7 +2,8 @@
 
 //! **The phones the apps offer, in the places a person reads them**: the README's table and its count, the known
 //! limitations' list, the guides, the issue form and the pre-built images' listings (`deploy/images/listings.toml`).
-//! The tests hold them to the catalogue's support table (`ngfxe_catalogue::support::table`) and to the models the apps
+//! The tests hold them to the catalogue's support table (`ngfxe_catalogue::support::table`), to the models of the
+//! families with modules of their own, where the flag [`EARLY`] offers them ([`families`]), and to the models the apps
 //! hold back (`ngfxe_catalogue::held::HELD_FROM_APPS`): a phone offered is in every place, one held back in none of
 //! them and among the README's phones in the works. So a phone is offered, or taken back, in all of them at once.
 //!
@@ -10,6 +11,11 @@
 //! ts --check`, the quick guide's words the page's test.
 
 use super::listings::{LISTINGS, Listings};
+
+/// The flag that offers the models of the families with modules of their own.
+const EARLY: &str = "models.early";
+/// The folder of those families' tables, `firmware-<family>.json` each, as `cargo xtask gen ts` writes them.
+const TABLES: &str = "src/emulator/libs/app/ngfxe-core/src/generated";
 
 /// A phone: its type designator (`ZZ-1`) and its marketing name (`Nokia 9999`).
 struct Phone {
@@ -206,12 +212,44 @@ fn places() -> Places {
     }
 }
 
+/// The phones of the families with modules of their own.
+fn families() -> Vec<Phone> {
+    let folder = crate::util::tree::repo_root().join(TABLES);
+    let mut out = Vec::new();
+    for f in std::fs::read_dir(&folder).unwrap_or_else(|e| panic!("{TABLES}: {e}")) {
+        let path = f.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if !(name.starts_with("firmware-") && name.ends_with(".json")) {
+            continue;
+        }
+        let table: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        for m in table["models"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{name}: no models"))
+        {
+            let of = |k: &str| m[k].as_str().unwrap_or_else(|| panic!("{name}: no {k}")).to_owned();
+            out.push(Phone {
+                product: of("product"),
+                model: of("model"),
+            });
+        }
+    }
+    out
+}
+
 /// The phones the apps offer, and those they hold back.
 fn phones() -> (Vec<Phone>, Vec<Phone>) {
-    let offered = ngfxe_catalogue::support::table().models.into_iter().map(|m| Phone {
+    let early = ngfxe_app_model::flags::find(EARLY).expect("the flag");
+    let own = if early.default_value() == serde_json::Value::Bool(true) {
+        families()
+    } else {
+        Vec::new()
+    };
+    let table = ngfxe_catalogue::support::table().models.into_iter().map(|m| Phone {
         product: m.product,
         model: m.model,
     });
+    let offered = table.chain(own);
     let held = ngfxe_catalogue::held::HELD_FROM_APPS.iter().map(|h| Phone {
         product: h.product.to_owned(),
         model: h.model.to_owned(),

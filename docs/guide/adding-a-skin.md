@@ -35,7 +35,7 @@ On this page:
 - A clone with its submodules ([getting the code](running-ngfxe.md#getting-the-code)).
 - Rust.
 - Node.js, to see the skin in the web app. [The web app](running-ngfxe.md#the-web-app) says how to build and start it.
-- The command line, `ngfxe`, built with `cargo build --release -p ngfxe-cli`.
+- The command line, `ngfxe`, built with `cargo build --release -p ngfxe-cli --features tiku,wd2`.
   [The command line](running-ngfxe.md#the-command-line) gives the program's path.
 - A phone ngfxe runs. A skin names its product (`RH-20`), and its displays, keys, lights and poses by that phone's
   face: `main`, `lsk`, `5`, `power`, `grip.upper-left`, `open`. The checks refuse a wrong name and list the phone's

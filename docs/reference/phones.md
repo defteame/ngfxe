@@ -34,13 +34,14 @@ On this page:
 - [Nokia 1600 (RH-64)](#nokia-1600-rh-64)
 - [Nokia 2300 (RM-4)](#nokia-2300-rm-4)
 - [Nokia 1100 (RH-18)](#nokia-1100-rh-18)
-- [Nokia 7610 (RH-51)](#nokia-7610-rh-51), still being brought up
-- [Nokia 6600 (NHL-10)](#nokia-6600-nhl-10), still being brought up
+- [Nokia 6230 (RH-12)](#nokia-6230-rh-12)
+- [Nokia 7610 (RH-51)](#nokia-7610-rh-51)
+- [Nokia 6600 (NHL-10)](#nokia-6600-nhl-10)
 
 ## On every phone
 
-Only the three phones still being brought up, the 6230, the 7610 and the 6600, have
-[Bluetooth](../guide/running-ngfxe.md#bluetooth) and a [memory card](../guide/phone-content.md#the-memory-card).
+Only the 6230, the 7610 and the 6600 have [Bluetooth](../guide/running-ngfxe.md#bluetooth) and a
+[memory card](../guide/phone-content.md#the-memory-card).
 
 With the DSP's own code, the two apps give every phone with packet data coding scheme CS-4, more than twice as fast as
 CS-1. A long download goes on three timeslots ([Data](known-limitations.md#by-feature)), on four with the 6230 and on
@@ -361,7 +362,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Calls with voice | works | in and out; the echo test ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
 | Text messages | works | received, read and written; a longer text arrives as one message for each part; picture messages, ringtones, logos, business cards and other special texts ([Text messages](known-limitations.md#by-feature)) |
 | Multimedia messages | not on this phone | |
-| The browser and GPRS | works | the operator's settings over the air; the operator's home page, a typed address and pages from the web, with page conversion on and off. It asks for the time and the date the first time |
+| The browser and GPRS | works | the operator's settings over the air; the operator's home page, a typed address and pages from the web, with page conversion on and off. With no time set, it asks for the time and the date the first time |
 | Java apps | not on this phone | |
 | Camera | not on this phone | |
 | FM radio | works | stations found by search, heard with a headset plugged in; one saved and called up by its digit; its volume by the side keys, in ten steps ([FM radio](known-limitations.md#by-feature)) |
@@ -537,15 +538,64 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Rewind | untested | |
 | The phone's own extras | partial | the torch; the calculator and the others untested |
 
-## Nokia 7610 (RH-51)
+## Nokia 6230 (RH-12)
 
-The 7610 is still being brought up. The apps offer it marked *Early* only where set for it
-([the 7610's limits](known-limitations.md#the-nokia-7610)).
+- Build tested: 05.50, on the board HWID 0660. The boards 0700 and 0720 can be built too.
+- The chip: TIKU, with two DSPs. Both run their own code in full (LLE), the only mode.
+- What it lacks here is in [the 6230's limits](known-limitations.md#the-nokia-6230).
+- The screen: colour, 128 × 128 dots.
+- It needs more of your computer than the phones above, and a second processor core where the browser gives one
+  ([Speed](known-limitations.md#by-feature)).
+- Its memory card lies under its battery. A new phone has an empty one of 32 MB
+  ([the memory card](../guide/phone-content.md#the-memory-card)).
+- A new phone takes its time and date from the network ([date and time](../guide/running-ngfxe.md#date-and-time)).
+- Its flash image is two files with one name, its NOR and its NAND, which holds the Gallery.
+- Its skin is Nokia's press photograph of the front, in graphite.
+
+| Feature | On the 6230 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched off and on, a setting kept, an alarm that switches the phone on; the items of every main menu opened one by one; contacts, calendar, to-do list, notes, calculator, stopwatch, countdown and wallet used |
+| Lights | works | the display's and the keypad's |
+| Vibra | works | on while a call rings |
+| Tones and ringtones | works | the phone's own synthesiser and sound bank; melodies played and stopped; a melody as the ringing tone |
+| Calls with voice | works | in, out and missed; the call register; a second call held and swapped, call divert and call barring; voice tags and voice commands ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
+| Text messages | works | received, read, written, replied to, forwarded and deleted; long ones, templates, a picture message, a voice message and a business card |
+| Multimedia messages | works | received and sent, one with a photo of the phone's own ([Multimedia messages](known-limitations.md#by-feature)) |
+| The browser and GPRS | works | the operator's pages and pages from the web, with page conversion on and off; bookmarks and a certificate saved. The operator's settings arrive over the air. No EDGE ([Data](known-limitations.md#by-feature)) |
+| Java apps | works | the built-in games and apps; apps installed over the cable; and over the air, from the operator and from a site with page conversion on and off; not from a memory card and not by infrared |
+| Camera | works | photos and portrait stills, and video clips recorded and played back ([Camera on the 6230](known-limitations.md#by-feature)) |
+| FM radio | works | the tuner, a station found by search, heard with a headset plugged in and on the phone's own loudspeaker ([FM radio](known-limitations.md#by-feature)) |
+| Infrared | works | content installed; ngfxe's own PC dials up through the phone ([Infrared](known-limitations.md#by-feature)) |
+| Bluetooth | partial | files go to *ngfxe PC* and come from it. A call rings at *ngfxe Headset*, whose button takes it and ends it, and both ends are heard. Nothing else is found ([Bluetooth](known-limitations.md#by-feature)) |
+| The cable (FBUS) and PC tools | works | content installed; its contacts, messages, calendar and calls read. Over a USB cable ngfxe's own PC does the same, copies files both ways, keeps the same contacts, calendar and notes as the phone, and dials up through it. Outside the gate, gnokii and Gammu know the phone; Nokia PC Suite 5.62 does not connect ([FBUS cable](known-limitations.md#by-feature)) |
+| Memory card | works | formatted by the phone, a picture moved onto it, pictures, tunes, music and video clips played from it; files deleted from it while the phone runs ([Memory card](known-limitations.md#by-feature)) |
+| Phone content | works | its files read from its flash memory and its memory card, its contacts, messages, calendar and calls over the cable, all saved and exported; files put into its Gallery and onto the card, and deleted ([phone content](../guide/phone-content.md)) |
+| SIM | works | the built-in test SIM, its PIN asked at power-on; fixed dialling; the card taken out and put back while the phone runs ([SIM](known-limitations.md#by-feature)) |
+| Battery and charger | works | its bars follow the charge you choose; charged to "Battery full"; it warns at a low battery, switches itself off at an empty one, and charges while it is off ([Battery](known-limitations.md#by-feature)) |
+| Accessories | works | a basic headset and one that names itself, a loopset, a handsfree, a car kit and a music stand, plugged in and taken out while the phone runs; the buttons of the headsets, the loopset and the music stand answer a call ([Accessories](known-limitations.md#by-feature)) |
+| Snapshots | works | restored exactly in a new process, its memory card too ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | untested | |
+| The phone's own extras | works | the voice recorder; the Music player with MP3 and AAC, from the phone's memory and from a card |
+
+<!-- java-connections begin: Nokia 6230 -->
+
+| Java's own connection | On the 6230 | Notes |
+|---|---|---|
+| `http://` | works | GET and POST, through the operator's HTTP proxy ([Java apps on the web](known-limitations.md#by-feature)) |
+| `socket://` | works | |
+| `datagram://` | works | not in the web app on ngfxe.com |
+| `https://` | does not work in practice | today's sites refuse its old encryption, or the phone refuses their certificate ([Java's `https://`](known-limitations.md#by-feature)) |
+
+<!-- java-connections end: Nokia 6230 -->
+
+## Nokia 7610 (RH-51)
 
 - Build tested: 4.0421.4, with its Euro-A languages: English, French and German. The installer's other variants, the
   Russian one among them, can be built too.
 - The DSP: its own code in full (LLE), the only mode.
-- Symbian OS 7.0s with S60. At its first start it asks for the time and the date.
+- What it lacks here is in [the 7610's limits](known-limitations.md#the-nokia-7610).
+- Symbian OS 7.0s with S60. A new phone takes its time and date from the network
+  ([date and time](../guide/running-ngfxe.md#date-and-time)).
 - The screen: colour, 176 × 208 dots.
 - Its keys: two selection keys, the Menu, Edit and C keys, the call keys, the five-way key and the keypad. It has no
   side keys.
@@ -560,7 +610,7 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 
 | Feature | On the 7610 | Notes |
 |---|---|---|
-| Start-up, menus, keys and screen | works | switched on to the idle screen, the first start's questions answered; the main menu walked from end to end and shown as a list, a theme applied; a key of each kind read by the keyboard driver |
+| Start-up, menus, keys and screen | works | switched on to the idle screen; the main menu walked from end to end and shown as a list, a theme applied; a key of each kind read by the keyboard driver |
 | Lights | untested | outside the gate, the lights of the screen and the keys go out some 25 seconds after the last key and come on with the next |
 | Vibra | untested | outside the gate, a call and a text make it vibrate |
 | Tones and ringtones | untested | outside the gate, an incoming call rings |
@@ -584,13 +634,12 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 
 ## Nokia 6600 (NHL-10)
 
-The 6600 is still being brought up. The apps offer it marked *Early* only where set for it
-([the 6600's limits](known-limitations.md#the-nokia-6600)).
-
 - Build tested: 5.53.0, on the board HWID 8414, with its Euro-A languages: English, French and German. Its image is
   built from two installers: one has the phone's software, the other these languages.
 - The DSP: its own code in full (LLE), the only mode.
-- Symbian OS 7.0s with S60. At its first start it asks for the time and the date.
+- What it lacks here is in [the 6600's limits](known-limitations.md#the-nokia-6600).
+- Symbian OS 7.0s with S60. A new phone takes its time and date from the network
+  ([date and time](../guide/running-ngfxe.md#date-and-time)).
 - The screen: colour, 176 × 208 dots.
 - Its keys: two selection keys, the Menu, Edit and C keys, the call keys, the joystick and the keypad.
 - A memory card sits in its slot from the start: a blank card made here, or a card's file beside its image. With none in,
@@ -601,7 +650,7 @@ The 6600 is still being brought up. The apps offer it marked *Early* only where 
 
 | Feature | On the 6600 | Notes |
 |---|---|---|
-| Start-up, menus, keys and screen | works | switched on to the idle screen, the first start's questions answered; the main menu walked from end to end and shown as a list, a theme applied |
+| Start-up, menus, keys and screen | works | switched on to the idle screen; the main menu walked from end to end and shown as a list, a theme applied |
 | Lights | untested | outside the gate, the lights of the screen and the keys go out a minute after the last key and come on with the next |
 | Vibra | untested | outside the gate, a call and a text make it vibrate |
 | Tones and ringtones | untested | an incoming call rings, outside the gate |

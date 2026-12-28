@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// e2e.mjs's `card-handson` scene (on a page that offers the models still being brought up: the local env.json's
-// `models.early`): a person's tasks with a 6230's memory card in the browser app on the real core, in a desktop's window
+// e2e.mjs's `card-handson` scene: a person's tasks with a 6230's memory card in the browser app on
+// the real core, in a desktop's window
 // (`DESK`: the menu beside the phone), a shot of the page after each (`--shots DIR`, PNGs, and `handson.json`: what each
 // step saw): the 6230's die (`--die`) taken in on its page; a new phone instance of it, its Memory card row (an empty
 // card of 32 MB by default), started; its Configuration's row and *All files* with the card; an MP3 (`--card-mp3`) put on
@@ -316,8 +316,7 @@ export async function cardHandsOn(h, { shots, mp3 }) {
   writeFileSync(note, "A note for the memory card.\n");
   try {
     await step("die-taken-in", async () => {
-      // on the 6230's own page (its family's module, the models still being brought up offered), as a person takes in
-      // a flash image of it
+      // on the 6230's own page (its family's module), as a person takes in a flash image of it
       await toModel(p, "RH-12");
       const before = (await state(p)).firmwareImages.map((i) => i.key);
       await p.setFiles("ngfxe_open", [h.die]);

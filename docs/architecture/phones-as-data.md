@@ -31,8 +31,8 @@ something no enabled family models (`ngfxe_catalogue::modelled`).
 | Family | Status |
 |---|---|
 | `upp` | built, on by default: the DCT-4 phones on the UPP8M chip line |
-| `tiku` | built, in no default bundle, being brought up: the 6230 (`ngfxe-products-tiku`: three boards sharing one key set), run by `ngfxe-node-tiku` over the blocks of `ngfxe-ip-tiku` and `ngfxe-ip-wd2` and those it borrows from `ngfxe-ip-upp` and `ngfxe-ip-lead3` |
-| `wd2` | built, in no default bundle, being brought up: the 7610 and the 6600 (`ngfxe-products-wd2`: a board each), run by `ngfxe-node-wd2` over the blocks of `ngfxe-ip-wd2` and those it borrows from `ngfxe-ip-upp`, `ngfxe-ip-tiku` and `ngfxe-ip-lead3`, their software on both cores to S60's idle screen |
+| `tiku` | built, in no default bundle but in both apps: the 6230 (`ngfxe-products-tiku`: three boards sharing one key set), run by `ngfxe-node-tiku` over the blocks of `ngfxe-ip-tiku` and `ngfxe-ip-wd2` and those it borrows from `ngfxe-ip-upp` and `ngfxe-ip-lead3` |
+| `wd2` | built, in no default bundle but in both apps: the 7610 and the 6600 (`ngfxe-products-wd2`: a board each), run by `ngfxe-node-wd2` over the blocks of `ngfxe-ip-wd2` and those it borrows from `ngfxe-ip-upp`, `ngfxe-ip-tiku` and `ngfxe-ip-lead3`, their software on both cores to S60's idle screen |
 | `rap` (BB5), `mad` (DCT-3) | not built: their boards exist only as [sketches](#the-sketches) |
 
 A new family adds crates: a node crate, a products crate and models for the chips the project lacks. It also adds one

@@ -14,92 +14,44 @@ The page goes from what a user meets to what a developer needs:
 
 ## The phones
 
-Eleven phones are offered in both apps and on the command line: the Nokia 6220 (RH-20), 6610i (RM-37), 3220 (RH-37),
-5140 (NPL-5), 7250i (NHL-4JX), 3100 (RH-19), 8310 (NHM-7), 6020 (RM-30), 1600 (RH-64), 2300 (RM-4) and 1100 (RH-18).
+Fourteen phones are offered in both apps and on the command line: the Nokia 6220 (RH-20), 6610i (RM-37), 3220 (RH-37),
+5140 (NPL-5), 7250i (NHL-4JX), 3100 (RH-19), 8310 (NHM-7), 6020 (RM-30), 1600 (RH-64), 2300 (RM-4), 1100 (RH-18), 6230
+(RH-12), 7610 (RH-51) and 6600 (NHL-10).
 
 The DSP stand-in (high-level emulation, `--dsp hle`) is offered only for the 6220's and the 6610i's builds. Every
 phone's default, and the only mode of the others, runs the DSP's own code (low-level emulation, LLE).
 
-Three more, the Nokia 6230, the Nokia 6600 and the Nokia 7610, are still being brought up. The README's
-[In the works](../../README.md#in-the-works) says what follows.
-
 ### The Nokia 6230
 
-The Nokia 6230 (RH-12, on the TIKU chip) is still being brought up.
+The Nokia 6230 (RH-12) is on the TIKU chip, which has two DSPs.
 
-A developer build of the command line (`--features
-tiku`) runs its firmware to the idle screen with its panel, keys and SIM, its DSPs on their own code, its sound (the
-start-up tune, key tones, a ringing tone), the FBUS cable, infrared and its radio on the virtual network: it camps,
-calls with the far end heard, sends and receives short and multimedia messages, browses over GPRS and installs Java
-apps over the air, with no EDGE. Its microphone is heard in calls (the echo test sends it back). Java apps, pictures,
-tones and cards are installed, and its content is read, saved, added and deleted as on the other phones with file storage. AMR recordings
-install into Gallery › Recordings by cable and infrared, and play. MP3 and AAC music go into Gallery › Music files and
-3GP clips into Gallery › Video clips by cable, and play; any file goes into a folder of its Gallery you choose. What
-05.50 keeps but does not play (WAV, M4A, MP4) goes into such a folder with a note, and is turned down elsewhere, in
-the phone's words. 05.50 checks every frame of an MP3 against its first. A file whose first frame is a tag frame (Info
-or Xing) with other header flags than its audio's, as ffmpeg writes it, fails that check: a short one resets the
-phone and a longer one stops after a second or so; the install says so. Files without a tag frame, or with LAME's
-own, play.
-No Java app goes by infrared or Bluetooth: by infrared the phone takes none, and over Bluetooth it keeps one as a file
-it doesn't open.
-gnokii and Gammu know it over the cable; Nokia PC Suite 5.62's request for a serial port is refused by the phone,
-as a real one's would be: its firmware has no serial port to turn the cable into, whatever the cable. The charger, a
-headset with its button and the SIM card's holder can be plugged in and out while it runs; it takes no car kit
-or loopset. Its battery starts full or with a charge you choose, and runs down and is charged from there. Its FM radio
-plays with a headset in, and its camera takes photos and video clips,
-which play back with their sound. A memory card goes in its slot while it is off, as the real one's lies under its
-battery: the phone formats it, reads and writes it at the card's pace, and a card can be made here with your files
-on it. Files go onto the card and come off it as with a card reader while the phone is off (a running phone is
-switched off and on again for them), and a running phone's are deleted over its cable. Its Bluetooth
-chip starts with the phone and sleeps as on a real one, so the phone sleeps deeply too. Bluetooth switches on and off
-and finds the emulator's own *ngfxe PC* and *ngfxe Headset*, and no other device; files, cards and calendar entries go
-to the PC and come from it, and the phone asks before it takes one; a call goes to the headset, whose
-button takes it and ends it, and both ends are heard. Its factory image comes from the package's first boot without the
-variant's own settings (wallpaper, bookmarks, download links, menu shortcuts, certificates): the phone keeps its
-firmware's. One text is added, `http://` as the home page of the tenth web connection set, which Nokia's empty web
-settings hold too: while all its connection sets are empty the phone writes them anew at every start, five seconds
-longer. The apps offer it marked *Early* only where set for it: the web app with the flag `models.early` (on in
-dev and in a local build), the desktop app built with `--features tiku`. Both make its image from a person's own
-installer by the same first boot, which takes a few minutes (about four and a half in Chrome on a busy computer), or
-download it from a registry that has one. The 6230's ready-made image is listed on dev alone. Its two flash memories
-travel together through the [staged publishing process](../formats/images-manifest.md#presigned-links).
-Each phone keeps both the NOR and the NAND (the gallery's storage). Its clock goes on while the phone is off and while
-the app is closed, an alarm switches it on, and after a restart of its own it starts again. Some tasks still run below
-real time, including start-up and video playback. The status bar shows power, battery, lights and vibra. The screen dims
-with its light.
+- It needs more of your computer than the older phones, and can fall behind real time for a moment
+  ([Speed](#by-feature)).
+- Java apps are installed over the cable and over the air alone. By infrared and from a memory card the phone takes
+  none, and over Bluetooth it keeps one as a file it doesn't open.
+- Its Music player plays MP3 and AAC. WAV, M4A and MP4 files are only kept, in a folder of its Gallery you choose, and
+  *Install content…* says so.
+- It checks every frame of an MP3 against the first. A file whose first frame is a tag frame (Info or Xing) with other
+  header flags than its audio's, as ffmpeg writes it, fails that check: a short one resets the phone and a longer one
+  stops after a second or so. The install says so. Files without a tag frame, or with LAME's own, play.
+- Nokia PC Suite 5.62 does not connect to it over the cable. The phone refuses the program's request for a serial port,
+  as a real one's would be: its firmware has no serial port to turn the cable into. As a modem your computer reaches it
+  by infrared, not over the cable.
+- Its flash image comes from the package's own first start, without the variant's own settings (wallpaper, bookmarks,
+  download links, menu shortcuts, certificates): the phone keeps its firmware's. One text is added, `http://` as the
+  home page of the tenth web connection set, which Nokia's empty web settings hold too. While all its connection sets
+  are empty the phone writes them anew at every start, five seconds longer.
+- Building that image takes a few minutes, as the phone's first start is run for it: about four and a half in Chrome on
+  a busy computer.
 
 ### The Nokia 7610
 
-The Nokia 7610 (RH-51, on the WD2 chip) is still being brought up.
+The Nokia 7610 (RH-51) is on the WD2 chip and runs Symbian.
 
-A developer build of the command line (`--features wd2`) runs:
-
-- its boot code, its kernel's start and its DSP's own code;
-- the cellular software, which finds its DSP, reports ready and passes its power-up self-tests;
-- Symbian and S60 with a SIM card in the phone: the first start's questions for the time and the date, the idle
-  screen and the main menu;
-- its screen, its keys, its lights and its sound;
-- its microphone, which hears the built-in phrase or a WAV file (`--mic`): the voice recorder records it and plays it
-  back;
-- its camera, which sees the built-in test card or a picture (`--camera`): the viewfinder shows it, and a picture
-  taken keeps it;
-- a memory card's file beside its image (`final.mmc`), which the phone reads: its memory details show what the card
-  holds;
-- its battery, full or with a charge you choose: its bars, its warnings and its charging follow it;
-- a charger and a headset plugged in while it runs, and its SIM card taken out;
-- the texts on its SIM card, listed, copied to the phone and deleted, and fixed dialling, switched on with PIN2;
-- a USB cable to a PC: the phone shows its USB sign, the PC lists its folders and copies files both ways, and a `.sis` or
-  `.jar` handed over opens its installer;
-- its power key, a charger and the clock's alarm, which start it again once it has switched itself off, and the restarts
-  its software asks for, such as after a factory reset;
-- its Bluetooth, with the emulator's own *ngfxe PC* and *ngfxe Headset* beside it: it finds them and pairs with them,
-  files and apps arrive in its Inbox, it sends its own, and a call goes to the headset;
-- the built-in network: the phone registers, shows the network's name and full bars, calls in and out hold with the
-  far end heard, and text messages and pages from the web go through.
-
-What is missing:
-
-- Over its USB cable a PC does not reach its modem.
+- It needs more of your computer than the older phones, and can fall behind real time for a moment
+  ([Speed](#by-feature)).
+- Over its USB cable go files, apps, contacts, calendar entries and notes, to and from ngfxe alone. The programs on your
+  computer can't use the cable, nor the phone as a modem.
 - If its USB cable comes out in the middle of a synchronisation, the phone's own program for it can end (*App. closed,
   Srcs*): switch the phone off and on. The next synchronisation puts nothing there twice. If many new contacts were on
   their way, it can list some as "Not certain whether these are on the phone". Look on the phone: if they are missing,
@@ -107,54 +59,29 @@ What is missing:
 - If you cancel a synchronisation over Bluetooth soon after it began, the phone can refuse the next one. Try once more:
   everything arrives, and nothing is doubled.
 - Its software takes notice of a USB cable only as it goes in. One that is in while the phone starts is found once it is
-  taken out and put in again. While its first start asks for the time and the date it takes no notice of any: a file sent
-  meanwhile waits until you have answered both.
-- Over Bluetooth it finds no other devices than those two. Two emulated phones do not find each other.
+  taken out and put in again. While it asks for the time and the date, it takes no notice of any: a file sent meanwhile
+  waits until you have answered both.
 - Bluetooth sometimes stays Off when you switch it on. Choose On again.
 - If Bluetooth is off when you send something and you let the phone switch it on, the phone can go back without sending.
   Send it again.
-- Switched off soon after its first start's questions, it can ask for the time and date again, also when you use its own
-  key: in the first seconds after you answer them, and for about four seconds at its clock's first full minute. Leave it
-  on for about a minute and a half first, or just set the time again. Switched off in those four seconds, it also misses
-  an alarm set before.
-- On a new phone's very first start, a key pressed or let go about 16 seconds in, just before the start-up animation
-  appears, can bring up the note "App. closed". OK closes the note and the phone goes on to its idle screen. It doesn't
-  ask for the time and the date then, so its clock runs from 1 January 2004, and the first message shows only an
-  envelope. This comes from the phone's own software.
 - *Phone content* changes the files in its own memory only while it runs, over its USB cable. While it is off, files go
   onto its memory card alone. It lists contacts without their birthdays.
 - Its browser can close by itself on some web pages as their sites send them, short ones too, and usually does so again
   when the page is loaded again. A new 7610 in the apps starts with *Convert pages to be viewable on the phone* on
   (*Configuration*, *Network*), and no converted page was seen to close it.
-
-Its flash image:
-
-- Its image comes from the package's own first start. The factory writes the start-up reason the phone reads (a
-  stand-in). The phone formats its C: drive itself, then writes its own start-up reason.
-- Started from that image, it mounts C: from its flash and keeps it.
-
-The apps offer it marked *Early* only where set for it: the web app with the flag `models.early` (on in dev and in a
-local build), the desktop app built with `--features wd2`. The 7610's ready-made image is listed on dev alone.
+- Its flash image comes from the package's own first start, which takes a few minutes to run. The factory writes the
+  start-up reason the phone reads for it (a stand-in): the phone then formats its C: drive itself.
 
 ### The Nokia 6600
 
-The Nokia 6600 (NHL-10, on the 7610's chip) is still being brought up, as one board, HWID 8414, with software 5.53.0.
+The Nokia 6600 (NHL-10) is on the 7610's chip and runs Symbian too.
 
-A developer build of the command line (`--features wd2`) runs its first start's questions, the idle screen and the
-menus, with its screen, keys, lights, sound, camera and memory card. On the built-in network it registers, makes and
-takes calls, sends and receives text messages, and opens pages from the web. Over infrared and Bluetooth it takes Java
-and Symbian apps, pictures, tones, recordings, business cards and calendar entries into its Inbox, and sends its own
-files. The texts on its SIM card and fixed dialling work as on the 7610.
-
-What is missing, beside what the 7610 lacks:
-
-- Most of it runs slower than real time.
+- It needs more of your computer than the older phones, and can fall behind real time for a moment
+  ([Speed](#by-feature)).
 - A Symbian app sent to it is best opened from *Messaging › Inbox*. On a phone whose Inbox was empty, *Show* at "1 new
-  message" can leave its installer standing at "Installation". *Cancel* ends it, and the app stays in the Inbox.
-  Whether a real 6600 does this too is not known.
+  message" can leave its installer standing at "Installation". *Cancel* ends it, and the app stays in the Inbox. Whether
+  a real 6600 does this too is not known.
 - PC Suite does not reach it over infrared or Bluetooth.
-- Over Bluetooth it finds the emulator's own two devices, *ngfxe PC* and, switched on, *ngfxe Headset*. Two emulated
-  phones do not find each other.
 - After a restart its *Phone and SIM* settings say *Off* for fixed dialling that is on. The page behind that line says
   *Fixed dial active*, and a number off the list is not called. This comes from the phone's own software: the card
   answers it as it answers the 7610, which says *On*.
@@ -163,15 +90,15 @@ What is missing, beside what the 7610 lacks:
   it: that installation can break off, and the app is then gone from the menu.
 - Installing a Java or Symbian app can break off without a message. It leaves nothing behind, and the same file installs
   when you open it again, with or without a restart.
-- Only its global software with its European variant (English, French and German) is tried. Its image is built from two
-  installers, one with the software and one with the variant.
+- *Phone content* puts files on its memory card and deletes them there, not in the phone's own memory. It lists contacts
+  without their birthdays.
 - Its own browser is slow with long pages. A 120 KB web page, as its site sends it, takes the phone about two minutes to
   lay out after it has loaded. If the screen saver comes on in that time, a minute after the last key, the browser
   closes some 20 seconds later. A key pressed now and then keeps it open. A new 6600 in the apps starts with *Convert
   pages to be viewable on the phone* on (*Configuration*, *Network*): pages come shortened and appear within seconds.
-
-Its image is made as the 7610's is, from the package's own first start. The apps offer it marked *Early* in the same
-places as the 7610. Its ready-made image is listed on dev alone.
+- Only software 5.53.0 on the board HWID 8414 is tried, the global software with its European variant (English, French
+  and German). Its image is built from two installers, one with the software and one with the variant.
+- Its image comes from the package's own first start, as the 7610's does, and takes a few minutes too.
 
 ### The Nokia 8310
 
@@ -231,29 +158,32 @@ that delay when a receive window closes are dropped. Whether the phone itself pa
 
 | Feature | What is missing or simplified | Phones |
 |---|---|---|
-| Calls | Speech calls only: a data call (CSD, HSCSD) or a fax is refused at once. One at a time, unless the network offers its services: then call waiting, hold, two calls at once, a conference of two callers, call divert, a voice mailbox at 5550103 where a diverted caller leaves a tune, call barring (password 0000), service codes such as `*100#` and delivery reports for text messages. The apps offer them on every phone, the command line with `--net services=on`. A third caller hears the busy tone. A call for a closed user group is refused, as the SIM is in none. The far end is ngfxe's: by the number dialled, an echo test, music on hold or a tune. | all |
+| Speed | At its start, as a call begins to ring and as it is answered, a phone can fall behind real time for a moment, and its sound can break off. The 6230, the 7610 and the 6600 need the most of your computer. They use a second processor core in the desktop app, in Chrome and in Edge on a computer that has four or more. On Android and in Safari on a Mac, only the 6230 does. In Firefox and in every browser on an iPhone or iPad they use one. With one core they fall further behind at these moments. Heavy programs for the 7610 and the 6600, such as film players of other makers, run slower than real time. | all; the 6230, 7610 and 6600 most |
+| Calls | Speech calls only: a data call (CSD, HSCSD) or a fax is refused at once. One at a time, unless the network offers its services: then call waiting, hold, two calls at once, a conference of two callers, call divert, a voice mailbox at 5550103 where a diverted caller leaves a tune, call barring (password 0000), service codes such as `*100#` and delivery reports for text messages. The apps offer them on every phone, the command line with `--net services=on`. A third caller hears the busy tone. A call for a closed user group is refused, as the SIM is in none. The network tells a phone no call charges. The far end is ngfxe's: by the number dialled, an echo test, music on hold or a tune. | all |
 | Speech in a call | With the DSP's own code, both ways through the phone's codec (full rate; EFR and AMR as options; the 6610i, the 3100 and the 8310 have no AMR); the far end sends frames for full rate, EFR and AMR 12.2 only, so AMR's other modes are silent. The streams' additional AMR modes (10.2, 7.95 and 4.75) are available only for the test patterns. With the stand-in there is no speech codec: ngfxe plays the far end's sound to the earpiece itself, and the microphone is heard only as the echo test's echo. | all; the stand-in on the 6220 and 6610i |
 | Volume | Each sound plays at the level the phone sets for it: the ringing volume, the keypad tones' level, the call's volume. How loud the loudspeaker is against the earpiece is in no document read: each sound at its default plays as the phone's DSP makes it, and on the 6230, the 7610 and the 6600 the earpiece is set 6 dB below the other outputs. Through a headset, a car kit or a loopset a sound plays by its code against the phone's own references. With the stand-in, a change of volume is heard from the mixer's next 10 ms, not from the phone's write. | all |
-| Text messages | The network sends a phone plain text of up to 6 messages (918 characters, 402 where a character is outside the GSM alphabet). The 3100, 3220, 5140 and 6020 show it as one message (the 6020 joins all 6, the most ngfxe's network sends), the 6220 joins 4 messages, the 6610i and 7250i 3, and the 8310, 2300, 1600 and 1100 show each message on its own. Business cards, ringtones, logos and other special texts go only to the phones that take them; only the 8310 takes a caller group's logo. The 7610 and the 6600 save an operator logo but don't show it here: ngfxe's network has the number 001 01, and the 7610 looks for the logo under the number without its leading zeros. The 1100, 1600 and 2300 save one too, and their idle screen goes on showing the network's name. A text sent with `--port-in` to a port that no program waits on stands in the 7610's and the 6600's Inbox like any other; the 6230 refuses it and shows nothing, and the log says so. | all |
-| Messages on their way | A message the phone hasn't received yet waits on ngfxe's network, also while the phone is switched off. It is lost when you stop the phone in ngfxe, or close the page or the app: send it again. Switched off just as a text message arrives, a 3100 with firmware 06.31 can come back on and a 6220 with firmware 06.34 can stop with *Run ended*. The text is kept. | all |
+| Text messages | The network sends a phone plain text of up to 6 messages (918 characters, 402 where a character is outside the GSM alphabet). The 3100, 3220, 5140 and 6020 show it as one message (the 6020 joins all 6, the most ngfxe's network sends), the 6220 joins 4 messages, the 6610i and 7250i 3, and the 8310, 2300, 1600 and 1100 show each message on its own. Business cards, ringtones, logos and other special texts go only to the phones that take them; only the 8310 takes a caller group's logo. The 7610 and the 6600 save an operator logo but don't show it here: ngfxe's network has the number 001 01, and the 7610 looks for the logo under the number without its leading zeros. The 1100, 1600 and 2300 save one too, and their idle screen goes on showing the network's name. None goes over GPRS: a phone set to that sends them the usual way. A text sent with `--port-in` to a port that no program waits on stands in the 7610's and the 6600's Inbox like any other; the 6230 refuses it and shows nothing, and the log says so. | all |
+| Messages on their way | A message the phone hasn't received yet waits on ngfxe's network, also while the phone is switched off. It is lost when you stop the phone in ngfxe, or close the page or the app, also when it was sent only two or three seconds before: send it again. Switched off just as a text message arrives, a 3100 with firmware 06.31 can come back on and a 6220 with firmware 06.34 can stop with *Run ended*. The text is kept. | all |
 | Position requests | The network tells the phone who asks where it is, and hears whether its user allows it. No position is measured, and none is given to whoever asks. The 3220, 5140, 6020, 6230, 7610 and the 6220 with 04.08 ask their user. The 1100, 1600, 2300, 3100, 6600, 6610i, 7250i, 8310 and the 6220 with 06.34 tell the network that their software takes no such requests, so the window doesn't offer them there. | all |
 | Voice recorder | Records silence with the stand-in. | 6220 (the stand-in's one phone with a recorder) |
 | Data | GPRS with coding schemes CS-1 to CS-4 (`--net cs=`), on one timeslot unless `--net slots=` gives the cell more. A download starts on one, runs on as many as the phone's class allows while more than about two seconds' worth waits for the phone (5,500 octets in CS-4), and goes back to one when nothing has waited for half a second, or at once when a file (more than 30,000 octets on one connection) is all there; what the phone sends stays on one. With the stand-in, one packet-data timeslot. No EDGE (EGPRS). | 6220, 3220, 5140, 6230, 6020 have EDGE on the hardware |
 | Calls and texts during data | While receiving data and for about 4 s afterwards, the phone is on the packet channel and misses pages on the common channel. A call to it fails. A text arrives within half a minute or when the phone next uses the network. | Phones using packet data |
 | Data connections | A key press can cost the phone its network for about 20 s, if the key's tone starts at one moment of a radio frame. The phone finds the network again by itself. Until then a new data connection fails ("Connection not available"), a call rings up to about 15 s late, and a text comes about half a minute later. It is rare: none of 2,424 key presses on the idle phone, 7 of 1,201 at one place in its menus, 1 of 24 just after a download. None was seen on the idle 3220 and 6020 (1,200 key presses on each build), or just after a download on the 6220, 6610i, 3220 and 7250i (64 moments). The Silent profile, which turns keypad tones off, avoids it. | 5140 |
 | Multimedia messages | With the stand-in the 6220 06.34 receives the notification of an echoed message but refuses the message about five minutes later. The 6610i 04.40 can leave an incoming message unfetched. Use the DSP's own code to fetch these messages. The 6230 names a message it receives by its clock and the sender, and until its time and date are set the clock begins again at each start: a message that comes as many seconds after the start as an unread one from the same number did is lost, and a later one isn't fetched in that session either. Set its time and date once. | 6220 06.34, 6610i 04.40, 6230 |
+| Reports of a multimedia message | A delivery report always says that the message was delivered, as the operator in ngfxe takes every message. A message to an e-mail address gets none, and one to more than eight numbers gets eight at most. | all with multimedia messages |
 | E-mail | The phones' e-mail programs use a mailbox inside ngfxe that reaches nobody else; there are no accounts at mail providers. The programs' secure connection doesn't work: it is older than any server of today accepts. | 7610, 6600, 6230, 6220, 5140, 3220, 6020 |
 | E-mail with files | Their E-mail, Nokia's own Java program, shows and sends text only, without attachments. | 6230, 6220, 5140, 3220, 6020 |
 | E-mail's first opening | The certificate the program is signed with ended in January 2016: with a later date its first opening says "Invalid file" (6230, 6020 03.52) or "Invalid application" (3220, 6020 05.22). Set the phone's date to 2015, open E-mail once, then set the date back. The 6230's then says its settings are incomplete, although they are saved: switch the phone off and on, then open it again. The real phones most likely do the same (not tried). | 6230, 3220, 6020 |
 | E-mail's settings on the 6220 | It takes none from the operator: its mailbox is typed in on the phone. The app shows what to type. | 6220 |
 | Synchronisation | The phones' Sync programs use a service inside ngfxe that reaches nobody else: it keeps contacts, calendar entries and to-dos, and notes where the phone synchronises them. Of a synchronisation that broke off, *Synchronisation…* names the entries that may be on the phone, and sends them again when asked to; it also names what the phone did not take. A phone switched off in the middle of one (any but the 7610 and the 6600) forgets which of its contacts were new, changed or deleted, and no longer takes a change to one it had: ngfxe gets a new or changed one once it is changed on the phone again, and keeps one deleted there without sending it back by itself. Entries that the phone has already are there twice if their file is added after a synchronisation, not if it is added before. The window keeps its entries when the phone is switched off and on, and snapshots keep them; any other restart (*Restart now*, *Start again*, or *Stop…* and a new start) empties it until the next synchronisation brings the phone's entries back (perhaps only a few contacts of a phone that was switched off in the middle of one). A 6610i or a 7250i may stop with *Run ended* when it is switched off in the middle of one: *Start from before the failure* keeps the entries. Of the 6220, only software 6.34 synchronises here: with 4.08, a phone switched off in the middle of one may not synchronise its contacts again until they are all deleted, and other versions are treated the same. | 7610, 6600, 6230, 6220, 6610i, 7250i, 5140, 3220, 6020 |
 | Date and time | The network sends its time once a start, as the phone registers: a change of the computer's time zone while the phone runs reaches it at its next start. A 6230, 7610 or 6600 kept from an earlier version has its own setting for it Off: switch it on in the phone's menu. A 7610 or 6600 that is closed or switched off within about a minute and a half of its start can ask for the time and date once more at its next start. | all |
-| Network | One emulated cell and operator: no handover, frequency hopping or ciphering, no neighbour cells. The stand-in reaches the network message by message, not in radio bursts, with no measurement reports. With it, a call you make in the first four seconds after a text message arrives can end with "Error in connection": call again. With the internet on, the operator sends its settings to a new phone once, 15 seconds after its first registration, and later only when asked. | all |
+| The Menu key and the screen saver | While the screen saver is on, about one press of the Menu key in twenty only ends it: the menu shows for a moment and the idle screen comes back. Press Menu again. Whether a real phone does this too is not known. | 7610, 6600 |
+| Network | One emulated cell and operator: no handover, frequency hopping or ciphering, no neighbour cells. The stand-in reaches the network message by message, not in radio bursts, with no measurement reports. With it, a call you make in the first four seconds after a text message arrives can end with "Error in connection": call again. With the internet on, the operator sends its settings to a new phone once, 15 seconds after its first registration, and later only when asked. They are its settings for the internet, multimedia messages, e-mail and synchronisation. Others, such as the voice mailbox's number, it doesn't send. | all |
 | Java apps on the web | A Java app that asks only for pictures over HTTP gets them as the browser would, fitted to the screen, when page conversion is on. | 6220, 3220, 5140 |
 | The browser's `https://` | With *Allow direct connections* on (`--net relay=on`) the phone makes its own secure connection, which ngfxe carries as it is, to port 443 only. Most of today's sites refuse the old encryption of these phones, and an address typed with `http://` goes through the operator, which fetches the secure version itself. Links in a page the operator converts go that way too; a page made for phones is passed on unchanged and keeps its `https://` links. Of a site whose certificate the phone can't check, it asks first. The operator's own pages open with `http://` only. | 6220, 3220, 5140, 6230, 6020, 7610, 6600 |
 | A secure page with plain pictures | The phone asks *Some items are unsecure. Load unsecure items?* Answered with *No* only after the last picture has arrived, the phone restarts: a fault in its own browser. *Yes*, or *No* while they are still arriving, works. | 5140, 6220 06.34 |
 | Java's `https://` | Does not work in practice on the 3220, 5140, 6230 and 6020: most of today's sites refuse the old encryption of the app's own secure connection, and these phones take only a certificate whose issuer they know, so the app gets an error. The 7610 and 6600 ask about such a certificate, and a site that still accepts the old encryption works. The 6220, 6610i, 7250i and 3100 offer Java no `https://`. | 3220, 5140, 6230, 6020, 7610, 6600 |
-| SIM | A built-in test SIM only: fixed authentication, no SIM Toolkit; a PIN or none. Its phone book has 10 names, on the 6230 100. `ngfxe run`'s card takes any code where a phone changes one, unless `--sim full` asks for the card the apps use. It answers at once, where a real card takes some time over a command. Some of its control bits are stored, not acted on. | all |
+| SIM | A built-in test SIM only: fixed authentication, no SIM Toolkit (a menu of the card's own), no security module (for signing on web pages), one line, no list of service numbers; a PIN or none. Its phone book has 10 names, on the 6230 100. `ngfxe run`'s card takes any code where a phone changes one, unless `--sim full` asks for the card the apps use. It answers at once, where a real card takes some time over a command. Some of its control bits are stored, not acted on. | all |
 | IMEI | Not emulated: `*#06#` shows question marks. | all |
 | Warranty screen | Not emulated: its fields are empty. `*#92702689#` shows zeros and no purchase date; `*#7760#` shows no production serial number, or 0. | all; `*#7760#` all but the 8310 |
 | Camera | Stills come from ngfxe's own JPEG encoder; the camera accelerator is emulated at its interface. How much night mode brightens a dark scene is chosen. | 6220, 6610i, 3220, 5140, 7250i, 6020 |
@@ -268,14 +198,16 @@ that delay when a receive window closes are dropped. Whether the phone itself pa
 | Codes that restart the phone | `*#7220#` and `*#7230#`, and on the 3100's 03.10 OK to a speech codec code, make the firmware reset the phone. The apps start it again from its memory and say so; `ngfxe run` ends. | 6610i, 7250i, 3100 |
 | Gammu's identify on the 2300 | Now and then it restarts the phone. Its SIM-lock request makes the firmware read the lock data, which ngfxe does not hold, and on that empty read the firmware frees a pointer it never set. The 3100, 3220 and 6610i take the same path, harmlessly in every run so far. | 2300 |
 | Asserts and resets | On the 3220's 06.22 and the 6020's 05.22 ngfxe finds the assert handler by its shape and its own message alone: no run there has hit an assert yet, so that one stops a run and is rewound to is inferred, not seen. An unplanned reset is caught. On the 8310 an assert is caught at the reset it ends in; one after which its software goes on is not reported. | 3220, 6020, 8310 |
-| Accessories | The stereo headset and the TTY adapter (HDA-10) are not offered: no identity is known for either. | all but the 8310 |
+| Accessories | The stereo headset and the TTY adapter (HDA-10) are not offered: no identity is known for either. The 7610 and the 6600 take the basic headset alone. As on the real ones, you say on the phone what is in: a headset, a loopset or a text phone. | all but the 8310 |
 | Functional covers | The 3220's Fun Shell: its presence, its link and the Java suite it installs; not its own software, its LEDs (the app draws them) or its motion sensor. The 5140's GPS shell: its link only, no GPS answers. | 3220, 5140 |
 | Push-to-talk | The operator's service inside the emulated network, with its test peers; two emulated phones in one group only from the command line (`--poc-link`). | 5140, 6020 |
 | Streaming | The operator's own server and its one clip, the project's test patterns, linked on the operator's home page ([streaming](../../src/emulator/libs/network/ngfxe-ipnet/README.md#streaming)); no stream from the internet. Audio alone: the 6230 refuses a stream that has video beside its audio, and no video is offered. The clip's AMR mode is the one the cell's packet channel carries in real time, 4.75 kbit/s at the default CS-1 up to 12.2 at CS-4. | 6230, 7610, 6600 |
 | Battery | The ADC converts at once. With the stand-in, the burst-timed battery sample and its interrupt never come. | all; the sample: 6220, 6610i |
-| Bluetooth, memory card | The 6230 changes cards only while off. Inserting, removing or adding files to the card restarts a running phone. Bluetooth finds no devices but the emulator's own PC and headset. | 6230 |
-| Java apps on a memory card | The 6230 does not install one: its Gallery says "File format not supported". | 6230 |
-| A memory card's size on disk | Each of the three sessions a phone keeps for its replays, and an older one a snapshot needs, keeps the card as it started, compressed: a card full of photos and music compresses little, so it makes the phone's folder larger by up to three times its size, and once more for each such snapshot. | 6230 |
+| Bluetooth | The phones find the emulator's own *ngfxe PC* and, once it is switched on, *ngfxe Headset*, and no other device: no car kit, no car phone that uses the phone's SIM card, and no other accessory. Two emulated phones do not find each other. Your computer's own Bluetooth is not used, so PC tools can't reach a phone by it, nor use one as a modem. | 6230, 7610, 6600 |
+| Memory card | The card lies under the battery, as on the real phones, so a running phone is switched off and on again when you change it. So it is when you add files to the card of a 6230 or a 6600, and when you delete some from a 6600's. The 6230 installs no Java app from a card: its Gallery says "File format not supported". | 6230, 7610, 6600 |
+| Chat and presence | The phones have menus for them, but no service answers. | all with these menus |
+| Programs with nothing to connect to | *Device manager* and *Lifeblog* on the 7610 open but have no service here. | 7610 |
+| A memory card's size on disk | Each of the three sessions a phone keeps for its replays, and an older one a snapshot needs, keeps the card as it started, compressed: a card full of photos and music compresses little, so it makes the phone's folder larger by up to three times its size, and once more for each such snapshot. | 6230, 7610, 6600 |
 | Replay logs from 0.4.3 and earlier | A log those versions recorded from power-on plays back with the chip id ngfxe now gives these phones (it was the pair's other), so after the firmware reads the id it may end elsewhere than its session did: a log names no version or chip id to tell it by. A log that starts from a snapshot plays back as recorded. | 6220, 3220, 5140 |
 | Snapshots, rewind, replays | A snapshot restores only in the DSP mode it was taken in. In LLE mode it usually can't be continued in another version of ngfxe: the apps then offer to make a new phone from the memory in it. That phone gets the SIM card as the kept phone has it now, not as it was on the day of the snapshot: the 8310 and the 3220 keep text messages on it. The kept phone starts as usual. Snapshots of the 6220 and the 6610i that 0.4.6 took in HLE mode go on in 0.4.7, with *Start from it* or *Restore*. *Load the last snapshot* and *Load snapshot file…* usually can't open a snapshot from an earlier run of the phone. Open it from *Snapshots*, with *Restore*. The apps keep a rewind ring (`--rewind 100M:4`) whose capture is offered only after a failure: there is no stepping back on demand. The apps record each session's replay log, and only `ngfxe run --replay` plays one back. A phone keeps the last three replays and the compressed starting image of each. It retains an older replay while a snapshot depends on it. After deletion of the snapshot the next start can discard that replay. | all |
 
@@ -293,7 +225,7 @@ Both run the same core, so a phone behaves the same in each. What differs is wha
 | The DSP stand-in | a second module: switching restarts the core, the phone stopped | one core runs both |
 | The DSP's own code | translated to WebAssembly; a call's first seconds are slower on a page that is not cross-origin isolated | translated to native code |
 | Snapshots | kept in the browser's storage, each also downloaded | files |
-| The 6230 (*Early*) | its own module, downloaded on a page that holds or makes one, where the page offers it | in a build with `--features tiku` |
+| The 6230, the 7610 and the 6600 | modules of their own, one for the 6230 and one for the other two, downloaded on a page that holds or makes one | in the same program |
 
 The command line (`ngfxe run`) differs from both:
 

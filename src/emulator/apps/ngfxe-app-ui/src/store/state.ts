@@ -950,12 +950,10 @@ export type TryStage =
   | { kind: "starting" }
   | { kind: "failed"; failure: TryFailure };
 
-/** A *Try it* under way: its id, the model's name (null: the id names none), whether the model is still being brought
- *  up (marked *Early*) and its stage. */
+/** A *Try it* under way: its id, the model's name (null: the id names none) and its stage. */
 export interface TryState {
   id: string;
   model: string | null;
-  early: boolean;
   stage: TryStage;
 }
 

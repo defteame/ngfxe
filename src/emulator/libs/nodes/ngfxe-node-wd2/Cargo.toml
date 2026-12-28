@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-node-wd2"
-description = "The WD2 node: the UPP_WD2 line's SoC composition, being brought up"
+description = "The WD2 node: the UPP_WD2 line's SoC composition"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

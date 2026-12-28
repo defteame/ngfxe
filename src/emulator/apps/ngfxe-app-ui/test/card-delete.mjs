@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-// e2e.mjs's `card-delete` scene (on a page that offers the models still being brought up; `--die`: a 6230's, its NAND
-// beside it): files deleted from a running 6230's memory card in Phone content, as a person does. A new phone instance
-// with its empty card of 32 MB, started; two MP3s of some megabytes each (`--card-mp3 A,B`) put on the card from its
-// folder (asked, the phone off, the card written, the phone on again); the phone left to settle at its idle screen; then
-// the first deleted by its row's bin, the second by its row chosen and *Delete…* at the foot with the phone's own menu
-// open, and the first put on the card again and deleted while the phone is still starting. Each delete must end within
-// a minute of the phone's time with the file gone from the list, the foot back to its buttons and the phone on and
-// running all along (its badge never Off, its time moving). What the page said meanwhile (the foot's words and what
-// they wait for, the badge, whether the phone is on, its time) is kept as a timeline, with a shot after each step
-// (`--shots DIR`, PNGs, and `delete.json`).
+// e2e.mjs's `card-delete` scene (`--die`: a 6230's, its NAND beside it): files deleted from a running 6230's memory
+// card in Phone content, as a person does. A new phone instance with its empty card of 32 MB, started; two MP3s of some
+// megabytes each (`--card-mp3 A,B`) put on the card from its folder (asked, the phone off, the card written, the phone
+// on again); the phone left to settle at its idle screen; then the first deleted by its row's bin, the second by its
+// row chosen and *Delete…* at the foot with the phone's own menu open, and the first put on the card again and deleted
+// while the phone is still starting. Each delete must end within a minute of the phone's time with the file gone from
+// the list, the foot back to its buttons and the phone on and running all along (its badge never Off, its time moving).
+// What the page said meanwhile (the foot's words and what they wait for, the badge, whether the phone is on, its time)
+// is kept as a timeline, with a shot after each step (`--shots DIR`, PNGs, and `delete.json`).
 //
 // The `install-cancel` scene (`cardDeleteScene`'s `cancel`): on the same new phone, a large MP3 and a short one
 // (`--card-mp3 LARGE,SHORT`) added to the install queue; the large one cancelled while it is sent over the cable, the

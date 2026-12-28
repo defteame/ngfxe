@@ -11,13 +11,14 @@ emulate is [hardware coverage](../hardware-coverage.md).
 
 ## What ngfxe builds of the family
 
-The family is being brought up. Its code:
+Its code:
 
 - its products crate `ngfxe-products-tiku` (the 6230, `RH-12`, with three boards and the library's eleven builds, each
   `Bringup`);
 - its node crate `ngfxe-node-tiku`;
 - its block crates `ngfxe-ip-tiku` and `ngfxe-ip-wd2`, and `ngfxe-ip-omap`, whose USB controller is on its die;
-- the assembly's feature `tiku`, which no default bundle turns on.
+- the assembly's feature `tiku`, which no default bundle turns on; the browser has the family in modules of its own, and
+  `cargo xtask desktop` builds the desktop app with it.
 
 The node runs the 6230's firmware to its idle screen, with both DSPs running their own code. The phone plays tones,
 camps on the virtual network, makes calls, sends and receives messages and browses over GPRS. You can install and read
@@ -29,10 +30,9 @@ A phone after the 6230 is data where its die, its parts and its lay procedure ar
 
 ### The apps
 
-In the apps the family is offered apart, marked *Early*. The browser loads the family's own two modules,
-`ngfxe_web_machine_tiku` and `ngfxe_web_factory_tiku`. It loads them only on a page that offers the family (the flag
-`models.early`) and holds or makes one of its phones. The desktop app has it when built with `--features tiku`
-([the apps](../apps.md#the-web-app)).
+Both apps offer the family's phone. The browser loads the family's own two modules, `ngfxe_web_machine_tiku` and
+`ngfxe_web_factory_tiku`, only on a page that holds or makes one ([the apps](../apps.md#the-web-app)). The flag
+`models.early` takes the family off a site.
 
 Both build a phone's image from a person's own package by its first boot. Both keep the NAND beside the NOR, the
 image's and each phone's.

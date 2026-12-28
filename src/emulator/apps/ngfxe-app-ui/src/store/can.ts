@@ -106,7 +106,7 @@ interface Running {
   phone: { key: string; face: Pick<Face, "send_ways" | "abilities"> } | null;
 }
 
-/** The running phone's model where it is still being brought up (*Early*): what it does not have yet is said by this
+/** The running phone's model where it is still being brought up: what it does not have yet is said by this
  *  name. Null for every other phone. */
 export function runningEarly(s: Running): string | null {
   const key = s.phone?.key;

@@ -811,12 +811,13 @@ mod tests {
     }
 
     #[test]
-    fn the_first_tiku_image_is_offered_only_on_dev() {
+    fn a_tiku_image_is_offered_on_dev_and_on_prod() {
         let root = crate::util::tree::repo_root();
         let file = root.join(crate::checks::listings::LISTINGS);
         let listings = Listings::parse(&std::fs::read_to_string(file).unwrap()).unwrap();
-        assert!(listings.listed("dev").any(|(name, _)| is_tiku(name)));
-        assert!(!listings.listed("prod").any(|(name, _)| is_tiku(name)));
+        for env in ["dev", "prod"] {
+            assert!(listings.listed(env).any(|(name, _)| is_tiku(name)), "{env}");
+        }
     }
 
     #[test]

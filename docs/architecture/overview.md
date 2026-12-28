@@ -18,8 +18,8 @@ DCT-4 phones are built around Nokia's system chip, the UPP, which holds two proc
 - the DSP, a Texas Instruments C55x-family core called the Lead3, which runs the radio's signal processing, the
   speech codecs and the audio.
 
-The 6230 is built around Nokia's TIKU instead, which holds a TI925T and two Lead3 DSPs. Its family is still being
-brought up.
+The 6230 is built around Nokia's TIKU instead, which holds a TI925T and two Lead3 DSPs, and the 6600 and the 7610
+around UPP_WD2, which holds an ARM9 and one Lead3 DSP.
 
 Beside the UPP sit its companion chip, the UEM (power, the audio codec, the converters), and the board's parts:
 memory, display, keys, battery, SIM. ngfxe models each of them so that the firmware sees the hardware it expects.

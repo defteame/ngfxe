@@ -20,9 +20,9 @@
 //!   ([`Overridable`] against the environment's [`Overrides`]); the environment's file (`env.json`'s `flags`); the
 //!   default, which is the fail-safe. Fixed for a page's life.
 //!
-//! The Release flags: the skin editor's (`skins.editor`, Released: on everywhere, kept as a kill switch until it
-//! expires) and the models still being brought up (`models.early`, Preview: on in dev); the phone's own DSP code is the
-//! default without a flag.
+//! The Release flags: the skin editor's (`skins.editor`) and that of the models with web modules of their own
+//! (`models.early`), both Released: on everywhere, kept as a kill switch until they expire. The phone's own DSP code is
+//! the default without a flag.
 
 use serde::{Deserialize, Serialize};
 
@@ -314,17 +314,17 @@ pub const FLAGS: &[Flag] = &[
         )
     },
     Flag {
-        stage: Some(Stage::Preview),
+        stage: Some(Stage::Released),
         overridable: Overridable::Gated,
-        description: "Models still being brought up: listed on Home marked Early, built from your own firmware files \
-                      and run on their family's own modules, which only they download. The desktop app offers what its \
+        description: "The models with web modules of their own: listed on Home, built from your own firmware files \
+                      and run on their family's modules, which only they download. The desktop app offers what its \
                       build has.",
         added: "2026-12-07",
         expires: Some("2027-06-05"),
         ..flag(
             "models.early",
             Kind::Release,
-            Value::Bool { default: false },
+            Value::Bool { default: true },
             Reach::Page,
             Carrier::Page,
         )

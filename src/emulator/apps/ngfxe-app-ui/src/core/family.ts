@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// The families of models still being brought up that the page offers (`@ngfxe/core`'s FAMILIES): in a browser where
-// the Release flag `models.early` is on, each with its own machine and factory modules; on the desktop none apart (its
-// core lists the models its build has). The family whose module the page's core runs is kept per browser, so a page
+// The families of models with web modules of their own that the page offers (`@ngfxe/core`'s FAMILIES): in a browser
+// where the Release flag `models.early` is on, each with its own machine and factory modules; on the desktop none apart
+// (its core lists the models its build has). The family whose module the page's core runs is kept per browser, so a page
 // whose storage holds such a phone starts that module at once; one that holds none starts today's.
 
 import { FAMILIES, isFamily } from "@ngfxe/core";

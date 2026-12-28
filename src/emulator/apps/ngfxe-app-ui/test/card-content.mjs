@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Phone content* of a phone that takes files on its memory card alone (a 6600), as a person uses it: e2e.mjs's
-// `card-content` scene in the web app (on a page that offers the models still being brought up; `--die`), in a
+// `card-content` scene in the web app (`--die`), in a
 // desktop's window and an iPhone's (`--devices desktop,iphone`), and desktop-e2e.mjs's in the desktop app
 // (`cardContentWalk`). A new phone instance with its empty card, brought to its first idle screen; its kinds and
 // *All files*; four files (`--card-files PICTURE,TONE,APP,TEXT`) added from the kinds (asked, the phone off, the card

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The WD2 node: the UPP_WD2 line's SoC composition, being brought up.
+//! The WD2 node: the UPP_WD2 line's SoC composition.
 //!
 //! Nokia's UPP_WD2 dies hold an ARM9 (TI's TI915T on v3.2E, its main id read on a unit) and one Lead3 DSP, with the
 //! UPP's 2G body and DSP-side blocks at new bases beside the PDA generation's blocks. The crate builds the MCU side's

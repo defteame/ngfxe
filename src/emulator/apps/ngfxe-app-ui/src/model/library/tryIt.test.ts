@@ -239,10 +239,14 @@ describe("Try it's rule", () => {
     expect(Object.keys(TRY_PHONES).length).toBeGreaterThan(0);
     // the 6220's newest build, which both hosted environments' offers list
     expect(TRY_PHONES["6220"]).toEqual({ build: "rh20-0634", model: "Nokia 6220" });
-    // the 6230's build is its family's, so a page that does not offer the family opens none
-    const early = TRY_PHONES["6230"];
-    expect(early?.model).toBe("Nokia 6230");
-    expect(FAMILIES.map((f) => f.name)).toContain(familyOfBuild(early?.build ?? ""));
+    // each model of a family with modules of its own has a page, whose build is the family's: a page that does not offer
+    // the family opens none
+    for (const f of FAMILIES)
+      for (const { model } of f.table.models) {
+        const apart = TRY_PHONES[model.replace("Nokia ", "")];
+        expect(apart?.model).toBe(model);
+        expect(familyOfBuild(apart?.build ?? "")).toBe(f.name);
+      }
     for (const [id, p] of Object.entries(TRY_PHONES)) {
       expect(isTryId(id)).toBe(true);
       expect(p.build).toMatch(/^[a-z0-9][a-z0-9.-]*$/);

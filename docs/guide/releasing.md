@@ -52,8 +52,9 @@ numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#
 
 5. The issues this release finishes are in the milestone *Next release*.
 
-   An issue goes there once its work is on `main` and the public app will have it. A phone the public app still hides
-   (`models.early`, [feature flags](../reference/flags.md)) stays out. This does it, for one issue or several:
+   An issue goes there once its work is on `main` and the public app will have it. A phone the public app hides (the flag
+   `models.early` off in `deploy/env/prod.json`, [feature flags](../reference/flags.md)) stays out. This does it, for
+   one issue or several:
 
    ```sh
    cargo xtask release note-fixed 114

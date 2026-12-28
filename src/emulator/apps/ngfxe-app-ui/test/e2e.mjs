@@ -93,7 +93,7 @@
 //            snapshot comes in, its card listed in Phone content with how full it is, and all three go out again in its
 //            export (`./card-export.mjs`)
 //   export-image  the image's file saved as kept and imported again: the same bytes, so the image kept, said so; with a
-//            6230's die (its final.nand beside it, the page at `?flag.models.early=on`) its NAND saved beside it too,
+//            6230's die (its final.nand beside it) its NAND saved beside it too,
 //            both files taken in on a fresh page and a phone of them started, and a snapshot's flash image the same way
 //   storage  Settings › Storage… with the die imported and a phone made: each kind's size, no leftovers; Clear all
 //            data, asked first, loads the page again with nothing kept (`test_storage`)
@@ -111,17 +111,16 @@
 //   drives-export  (--shots DIR, --card-files PICTURE,TEXT; --die: a 7610's or a 6600's) Export all content… of a phone
 //            with drives, nothing unticked, stopped and running: its file system in three folders, the same files as Save
 //            all of All files has, as many as the dialog's row says (`./drives-export.mjs`)
-//   tiku-home  --die a 6230 die (its final.nand beside it) brought in on Home: at `?flag.models.early=on` its two
-//            files picked, its folder picked and its folder dropped, each on a fresh page (the family's module loads,
-//            the image is listed as the 6230's); without the flag its two files picked (left out as the 6230's flash
-//            image, not in this version); nothing ever said not to be a flash image; on its page its NOR alone, then
-//            both of its files: one image, which takes its NAND, and the page's line for each; a phone made of it and
-//            exported, its zip imported on a fresh page (the family's module once the import has answered: no import
-//            said to have failed); with --upp FILE a shipped phone's image picked twice: one image, the second said
-//            plainly (`tikuHome`)
-//   wd2-home  --die a 7610 or 6600 die brought in on Home: at `?flag.models.early=on` its file picked on a fresh page
-//            (the family's module loads, the image is listed as its phone's, a phone made of it runs); without the flag
-//            its file left out as that phone's flash image, not in this version (`wd2Home`)
+//   tiku-home  --die a 6230 die (its final.nand beside it) brought in on Home: its two files picked, its folder
+//            picked and its folder dropped, each on a fresh page (the family's module loads, the image is listed as the
+//            6230's); at `?flag.models.early=off` its two files picked (left out as the 6230's flash image, not in this
+//            version); nothing ever said not to be a flash image; on its page its NOR alone, then both of its files: one
+//            image, which takes its NAND, and the page's line for each; a phone made of it and exported, its zip imported
+//            on a fresh page (the family's module once the import has answered: no import said to have failed); with
+//            --upp FILE a shipped phone's image picked twice: one image, the second said plainly (`tikuHome`)
+//   wd2-home  --die a 7610 or 6600 die brought in on Home: its file picked on a fresh page (the family's module loads,
+//            the image is listed as its phone's, a phone made of it runs); at `?flag.models.early=off` its file left out
+//            as that phone's flash image, not in this version (`wd2Home`)
 //   image-facts  --die a 7610's, a 6230's (its final.nand beside it) or another phone's: a new phone asked for while the
 //            module just started has not listed the images yet is made whole, its memory card and its options, and from
 //            either copy of an image kept twice (`./image-facts.mjs`)
@@ -1463,14 +1462,13 @@ async function test_export() {
 
 /** `export-image`: the die imported, its row's file saved (a download of its bytes as kept) and imported again: the
  *  same bytes, so the image already kept (its SHA-256 in storage), said plainly and counted as no new image, still
- *  listed as Imported. A die with a NAND beside it (a 6230's `final.nand`, on a page that offers its family): its NAND
+ *  listed as Imported. A die with a NAND beside it (a 6230's `final.nand`): its NAND
  *  saved too, a download of its own beside the image's under the same name, as kept, and taken with it again
  *  (`exportedTiku`: both files on a fresh page, and a snapshot's flash image likewise). */
 async function test_export_image() {
   const nand = join(dirname(die), "final.nand");
   const two = existsSync(nand);
-  const early = withQuery(url, "flag.models.early", "on");
-  const { b, p, errors } = await page(two ? { at: early } : {});
+  const { b, p, errors } = await page();
   const dl = await downloads(b);
   try {
     const made = await importDie(p);
@@ -1547,7 +1545,7 @@ async function test_export_image() {
       no_errors: errors.length === 0,
     };
     // both files on a fresh page, and a snapshot's flash image the same way
-    const trips = two ? await exportedTiku(p, dl, made, { file, nandFile, early }) : [];
+    const trips = two ? await exportedTiku(p, dl, made, { file, nandFile }) : [];
     return {
       ok: Object.values(checks).every(Boolean) && trips.every((t) => t.ok),
       checks,
@@ -1569,11 +1567,11 @@ async function test_export_image() {
  *  exported, and a phone made of it starts and runs. Then the phone `made` of the die on `p` is started, a snapshot
  *  saved and the phone stopped; the snapshot's *Export flash image* (its ⋯ in the phone's Snapshots) saves its NOR and
  *  its NAND beside it under the snapshot's name, which a fresh page takes in, and starts, the same way. */
-async function exportedTiku(p, dl, made, { file, nandFile, early }) {
+async function exportedTiku(p, dl, made, { file, nandFile }) {
   const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
   /** The files picked on a fresh page: the image they make, its two files as kept, a phone made of it run. */
   const fresh = async (how, nor, nandAt) => {
-    const { b: fb, p: fp, errors } = await page({ at: early });
+    const { b: fb, p: fp, errors } = await page();
     try {
       await fp.setFiles("ngfxe_open", [nor, nandAt]);
       const s = await reportIn(fp, `the import's report (${how})`);
@@ -1755,19 +1753,19 @@ async function importFolder(how) {
   }
 }
 
-/** A 6230 die brought in on Home (`tiku-home`). Where the page offers its family (`?flag.models.early=on`), today's
- *  modules read none of its images, so each way in loads the family's module first: its two files by the images'
- *  picker, its folder by the folder picker, its folder dropped on the page, each on a fresh page; the import's report,
- *  the image listed as the 6230's (RH-12) and runnable, nothing left out as not a flash image, the family's module kept
- *  for the next load. Where the page does not offer it (the flag off, as in a version that holds the 6230 back): its two
- *  files picked are left out as the 6230's flash image, not in this version, nothing said not to be a flash image. A
- *  phone made of it and exported (*Export phone instance…*), as made and after a run, its zip imported on a fresh page:
- *  listed, the family's module started once the import has answered, the phone starting and running from what its zip
- *  carries, and no error on the console (no import said to have failed). */
+/** A 6230 die brought in on Home (`tiku-home`). Today's modules read none of its images, so each way in loads the
+ *  family's module first: its two files by the images' picker, its folder by the folder picker, its folder dropped on
+ *  the page, each on a fresh page; the import's report, the image listed as the 6230's (RH-12) and runnable, nothing
+ *  left out as not a flash image, the family's module kept for the next load. Where the page does not offer it
+ *  (`?flag.models.early=off`, as in a version that holds the 6230 back): its two files picked are left out as the
+ *  6230's flash image, not in this version, nothing said not to be a flash image. A phone made of it and exported
+ *  (*Export phone instance…*), as made and after a run, its zip imported on a fresh page: listed, the family's module
+ *  started once the import has answered, the phone starting and running from what its zip carries, and no error on the
+ *  console (no import said to have failed). */
 async function tikuHome() {
   // the die's folder, as the factory leaves it: final.nor, final.nand, its stamp and log
   const folder = dirname(die);
-  const early = withQuery(url, "flag.models.early", "on");
+  const off = withQuery(url, "flag.models.early", "off");
   // the die's own files said not to be a flash image anywhere in the report (a note may name the factory's log, which is
   // none)
   const notAnImage = (r) =>
@@ -1790,7 +1788,7 @@ async function tikuHome() {
     })()`);
   const runs = [];
   for (const how of ["files", "folder", "drop", "held back"]) {
-    const { b, p, errors } = await page({ at: how === "held back" ? url : early });
+    const { b, p, errors } = await page({ at: how === "held back" ? off : url });
     try {
       if (how === "files" || how === "held back") {
         await p.setFiles("ngfxe_open", [die, join(folder, "final.nand")]);
@@ -1855,9 +1853,9 @@ async function tikuHome() {
       await b.close();
     }
   }
-  runs.push(await tikuAddedAgain(folder, early, stored));
-  runs.push(await tikuInstanceFresh(folder, early, false));
-  runs.push(await tikuInstanceFresh(folder, early, true));
+  runs.push(await tikuAddedAgain(folder, stored));
+  runs.push(await tikuInstanceFresh(folder, false));
+  runs.push(await tikuInstanceFresh(folder, true));
   // a shipped phone's image picked twice: one image, the second import said plainly (`--upp FILE`)
   const upp = opt("--upp");
   if (upp) runs.push(await sameFileTwice(upp, stored));
@@ -1867,19 +1865,18 @@ async function tikuHome() {
 /** The WD2 family's phones by the length of their flash image, their NOR dies end to end: the model and its type. */
 const WD2_PHONES = { [32 << 20]: ["6600", "NHL-10"], [40 << 20]: ["7610", "RH-51"] };
 
-/** A 7610 or 6600 die brought in on Home (`wd2-home`). Where the page offers its family (`?flag.models.early=on`), its
- *  file picked on a fresh page: today's modules read none of its images, so the family's module loads first; the image
- *  is listed as its phone's (by its length, `WD2_PHONES`) and runnable, nothing left out or said not to be a flash
- *  image, the family's module kept for the next load, and a phone made of it starts and runs. Where the page does not
- *  offer it (the flag off, as in a version that holds the family back): its file is left out as that phone's flash
- *  image, not in this version, and nothing is kept. */
+/** A 7610 or 6600 die brought in on Home (`wd2-home`), its file picked on a fresh page: today's modules read none of its
+ *  images, so the family's module loads first; the image is listed as its phone's (by its length, `WD2_PHONES`) and
+ *  runnable, nothing left out or said not to be a flash image, the family's module kept for the next load, and a phone
+ *  made of it starts and runs. Where the page does not offer it (`?flag.models.early=off`, as in a version that holds
+ *  the family back): its file is left out as that phone's flash image, not in this version, and nothing is kept. */
 async function wd2Home() {
   const [model, product] = WD2_PHONES[statSync(die).size] ?? [];
   if (!product) throw new Error(`${die}: as long as no phone's image of the family`);
-  const early = withQuery(url, "flag.models.early", "on");
+  const off = withQuery(url, "flag.models.early", "off");
   const runs = [];
   for (const how of ["file", "held back"]) {
-    const { b, p, errors } = await page({ at: how === "held back" ? url : early });
+    const { b, p, errors } = await page({ at: how === "held back" ? off : url });
     try {
       await p.setFiles("ngfxe_open", [die]);
       const s = await reportIn(p, `the import's report (${how})`);
@@ -1934,10 +1931,10 @@ async function wd2Home() {
  *  die on another page and exported from its card, as made (never run, the case people meet: its zip carries the memory
  *  it would start with, the die laid from its image and the NAND beside it, so the phone comes back on a page without
  *  that image and starts and runs) or, `ran`, run a while and stopped first (its folder holds its own memory). */
-async function tikuInstanceFresh(folder, early, ran) {
+async function tikuInstanceFresh(folder, ran) {
   // made and exported on a page of its own
   const zip = await (async () => {
-    const { b, p } = await page({ at: early });
+    const { b, p } = await page();
     const dl = await downloads(b);
     try {
       await p.setFiles("ngfxe_open", [die, join(folder, "final.nand")]);
@@ -1970,7 +1967,7 @@ async function tikuInstanceFresh(folder, early, ran) {
   // its memory in the zip, the NAND beside it as long as the die's
   const names = zipNames(readFileSync(zip)) ?? [];
   const nand = statSync(join(folder, "final.nand")).size;
-  const { b, p, errors, logs } = await page({ at: early });
+  const { b, p, errors, logs } = await page();
   try {
     await p.setFiles("ngfxe_instance", [zip]);
     // the page as it stood, for a failure's words
@@ -2047,9 +2044,9 @@ async function reportIn(p, what) {
 /** On the 6230's page: its NOR alone, then both of its files. The first leaves the Gallery out and the page's line says
  *  so and how to keep it; the second is the same image, which takes its NAND: one image, said plainly, and the line
  *  says both of its flash memories are here. */
-async function tikuAddedAgain(folder, early, stored) {
+async function tikuAddedAgain(folder, stored) {
   const line = (p) => p.eval(`document.querySelector("[data-upload-line]")?.textContent ?? null`);
-  const { b, p, errors } = await page({ at: early });
+  const { b, p, errors } = await page();
   try {
     await toModel(p, "RH-12");
     await p.setFiles("ngfxe_open", [die]);
@@ -5786,7 +5783,7 @@ const all = {
     cardDeleteScene({ page, die }, { shots: opt("--shots", null), mp3s: opt("--card-mp3").split(",") }),
   "card-content": () =>
     cardContentScene(
-      { page, importDie, downloads, at: withQuery(url, "flag.models.early", "on"), die },
+      { page, importDie, downloads, at: url, die },
       {
         shots: opt("--shots", null),
         files: opt("--card-files")?.split(","),
@@ -5795,7 +5792,7 @@ const all = {
     ),
   "usb-cable": () =>
     usbCableScene(
-      { page, importDie, at: withQuery(url, "flag.models.early", "on") },
+      { page, importDie, at: url },
       {
         shots: opt("--shots", null),
         files: opt("--card-files")?.split(","),
@@ -5820,7 +5817,7 @@ const all = {
   drop: () => importFolder("drop"),
   "tiku-home": tikuHome,
   "wd2-home": wd2Home,
-  "image-facts": () => imageFacts({ page, reportIn, die, at: withQuery(url, "flag.models.early", "on") }),
+  "image-facts": () => imageFacts({ page, reportIn, die, at: url }),
   links: test_links,
   "links-reach": reach.test_links_reach,
   install: () => installByDrop("phone"),

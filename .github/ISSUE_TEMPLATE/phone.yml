@@ -17,7 +17,7 @@ body:
     attributes:
       label: Phone
       description: The model, and its type code if you know it. It's on the label under the battery.
-      placeholder: Nokia 6230 (RH-12)
+      placeholder: Nokia 6230i (RM-72)
     validations:
       required: true
   - type: textarea

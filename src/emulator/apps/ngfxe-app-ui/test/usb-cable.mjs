@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// e2e.mjs's `usb-cable` scene: the USB cable of a phone that takes one (a 7610; `--die`, on a page that offers the models
-// still being brought up) as a person uses it, in a desktop's window and an iPhone's (`--devices desktop,iphone`).
+// e2e.mjs's `usb-cable` scene: the USB cable of a phone that takes one (a 7610; `--die`) as a person uses it, in a
+// desktop's window and an iPhone's (`--devices desktop,iphone`).
 //
 // A new phone instance, brought to its first idle screen. The cable is put into the Pop-Port by the Configuration's
 // row, taken out and put in again by its PC key, and shown by the row under Actions. Then `--card-files

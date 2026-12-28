@@ -79,7 +79,7 @@ export function tryItSlice(
       // a model still being brought up: its family, whose phones only a page that offers it runs
       const family = row === null ? null : familyOfBuild(row.build);
       const phone = family === null || (core.families?.() ?? []).includes(family) ? row : null;
-      const of = { id, model: phone?.model ?? null, early: phone !== null && family !== null };
+      const of = { id, model: phone?.model ?? null };
       set({ tryIt: { ...of, stage: { kind: "looking" } } });
       const alive = () => turn === turns && get().tryIt?.id === id;
       const stage = (s: TryStage) => {

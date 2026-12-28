@@ -30,7 +30,7 @@ import { HeldAsk } from "./HeldAsk";
 import { KeptAsk } from "./KeptAsk";
 import { HomeStatusLine } from "./HomeStatusLine";
 import { ModelPicture } from "./ModelPicture";
-import { EARLY_NOTE, modelsOf, revisionsLine, runs, typeLine, type ModelOffer } from "../../model/library/models";
+import { modelsOf, revisionsLine, runs, typeLine, type ModelOffer } from "../../model/library/models";
 import { HomeOverlays } from "./HomeOverlays";
 
 /** The tabs' words (`short`: on a phone's window). */
@@ -102,7 +102,6 @@ export function ModelPage() {
     builds: 0,
     images: 0,
     phones: 0,
-    early: false,
   };
   const revisions = revisionsLine(o);
   const pageColumn = usePageColumn();
@@ -139,7 +138,6 @@ export function ModelPage() {
             </div>
           </header>
           {!runs(o) ? <Callout variant="destructive">The {o.model} isn&apos;t supported yet.</Callout> : null}
-          {runs(o) && o.early ? <Callout data-early="">{EARLY_NOTE}</Callout> : null}
           <Tabs
             value={view}
             onValueChange={(v) => {

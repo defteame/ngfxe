@@ -10,6 +10,5 @@
   "gate": { "cookie": "__Secure-ngfxe_code_dev", "domain": "ngfxe.com", "days": 90 },
   "diag": {
     "note": "This development build sends diagnostics to ngfxe's development server: your browser and device, the emulator's speed and memory, the page's frames, errors, and a visit that ended unexpectedly, under a random id for the visit. Nothing you typed, no files, no account."
-  },
-  "flags": { "models.early": true }
+  }
 }

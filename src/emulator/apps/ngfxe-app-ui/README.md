@@ -40,9 +40,9 @@ layers of this app, the firmware studio and the catalog browser (`@ngfxe/ui-kit/
 - *Try it* (`/try/<id>`): a phone made from a pre-built image in one step.
 - The installable page, with its service worker.
 
-A phone's DSP runs its own DSP code (LLE, the default) or the stand-in (HLE), each its own core module. A model still
-being brought up (the 6230, where the flag `models.early` is on) is marked *Early*; its model's page and its phones
-switch the core to its family's own module (`src/core/family.ts`). The address
+A phone's DSP runs its own DSP code (LLE, the default) or the stand-in (HLE), each its own core module. The 6230, the
+6600 and the 7610 have modules of their own: their models' pages and their phones switch the core to them
+(`src/core/family.ts`; the flag `models.early` switches the three off). The address
 takes `?core=mock` (the fake phone) or `?core=demo`, `?dsp=hle|lle` and `?try=ID`; the feature flags' parameters are in
 [the flags](../../../../docs/reference/flags.md), and each other parameter is documented beside the code that reads it.
 Every URL the app makes is relative, so it runs from any folder.

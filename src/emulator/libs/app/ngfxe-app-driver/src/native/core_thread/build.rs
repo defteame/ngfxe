@@ -243,8 +243,8 @@ fn run(build: &str, variant: Option<&str>, paths: &[PathBuf], host: &CacheHost) 
     Ok((built, die))
 }
 
-/// The factory's table, with the models of the family being brought up where this build has one: the desktop offers
-/// them, the page marks them as early.
+/// The factory's table, with the models of the families this build has beside the default one: the desktop offers them
+/// all.
 pub(super) fn table() -> ngfxe_emu_factory::support::Support {
     #[cfg(any(feature = "tiku", feature = "wd2"))]
     {
@@ -489,6 +489,16 @@ impl Core {
 mod tests {
     use super::missing_files;
     use ngfxe_emu_factory::support::FileRole;
+
+    /// The desktop lists the table's models and those of the families this build has beside them, each once, by name.
+    #[test]
+    fn the_desktop_lists_every_model_once_by_name() {
+        let listed: Vec<_> = super::table().models.into_iter().map(|m| m.model).collect();
+        assert!(listed.is_sorted_by(|a, b| a < b), "{listed:?}");
+        for m in ngfxe_emu_factory::support::table().models {
+            assert!(listed.contains(&m.model), "{}", m.model);
+        }
+    }
 
     /// A build waits only for the files its row does not mark optional: always the installer; never the product file of
     /// a model the factory builds from the installer alone. A product file is known by its role, whatever its name's

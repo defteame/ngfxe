@@ -11,16 +11,16 @@ do yet is in [the known limitations](../../reference/known-limitations.md#the-no
 
 ## What ngfxe builds of the family
 
-The family is being brought up. Its code:
+Its code:
 
 - its products crate `ngfxe-products-wd2`, with the 7610's first board and build 4.0421.4 and the 6600's HWID 8414
-  with build 5.53.0, both in `Bringup`
+  with build 5.53.0, both `Bringup`;
 - its node crate `ngfxe-node-wd2`;
 - its block crate `ngfxe-ip-wd2`, which TIKU's node uses too, beside the UPP's blocks in `ngfxe-ip-upp`;
 - the factory's procedure `dct4-wd2`;
 - the assembly's feature `wd2`, which no default bundle turns on;
-- the feature `wd2` of the apps' crates: the shell reads a die, the browser has the family's two modules and the
-  desktop app has it when built with `--features wd2`.
+- the feature `wd2` of the apps' crates: the shell reads a die, the browser has the family's two modules, and
+  `cargo xtask desktop` builds the desktop app with it.
 
 The node runs both phones' own firmware to S60's idle screen and its main menu, with a SIM card in the phone and the DSP
 on its own code. On the built-in network the phone registers, and a call connects and holds
@@ -28,10 +28,9 @@ on its own code. On the built-in network the phone registers, and a call connect
 
 ### The apps
 
-In the apps the family's two phones are offered apart, marked *Early*, as the 6230 is. The browser loads the family's
-own two modules, `ngfxe_web_machine_wd2` and `ngfxe_web_factory_wd2`, only on a page that offers the family (the flag
-`models.early`) and holds or makes one of its phones. The desktop app has it when built with `--features wd2`
-([the apps](../apps.md#the-web-app)).
+Both apps offer the family's two phones. The browser loads the family's own two modules, `ngfxe_web_machine_wd2` and
+`ngfxe_web_factory_wd2`, only on a page that holds or makes one of them ([the apps](../apps.md#the-web-app)). The flag
+`models.early` takes the family off a site, as it does the 6230's.
 
 The DSP can have a processor core of its own: a second worker on a page that can share memory, a thread on the
 desktop. The node's switch `two-cores` turns that on: off as built, on in the apps

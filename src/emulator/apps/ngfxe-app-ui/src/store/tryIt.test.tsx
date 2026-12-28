@@ -136,26 +136,23 @@ describe("Try it", () => {
     expect(listed).not.toHaveBeenCalled();
   });
 
-  it("loads the module of a family offered apart before it asks the registry, and says the phone is early", async () => {
+  it("loads the module of a family offered apart before it asks the registry", async () => {
     const { core, asked } = withFamily([FAMILY]);
     const h = await started(undefined, core);
     renderIn(h, <App />);
-    let early = false;
     const listed: (string | null)[] = [];
     const real = h.store.getState();
     h.store.setState({
       listImages: () => {
         listed.push(h.store.getState().family);
-        early ||= document.querySelector("[data-try] [data-early]") !== null;
         return real.listImages();
       },
     });
     await act(() => h.store.getState().startTry("fam", { fam: { build: BUILD, model: "Mock Phone" } }));
     expect(asked).toEqual([FAMILY]);
     expect(new Set(listed)).toEqual(new Set([FAMILY]));
-    expect(early).toBe(true);
     // the mock's registry has no image of it
-    expect(h.store.getState().tryIt).toMatchObject({ early: true, stage: { failure: { kind: "none" } } });
+    expect(h.store.getState().tryIt).toMatchObject({ stage: { failure: { kind: "none" } } });
     // again: the module runs already
     await act(() => h.store.getState().startTry("fam", { fam: { build: BUILD, model: "Mock Phone" } }));
     expect(asked).toEqual([FAMILY]);
@@ -168,7 +165,6 @@ describe("Try it", () => {
     expect(h.store.getState().tryIt).toEqual({
       id: "fam",
       model: null,
-      early: false,
       stage: { kind: "failed", failure: { kind: "unknown" } },
     });
     expect(none.asked).toEqual([]);

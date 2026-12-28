@@ -16,11 +16,18 @@ export type TryTable = Readonly<Record<string, TryPhone>>;
  *  - `6220`: the Nokia 6220 (RH-20), MCU software 06.34 (`rh20-0634`): the newer of the model's two builds in the
  *    product catalog (`ngfxe-products-upp`'s rh20: 04.08, 06.34), and one `deploy/images/listings.toml` lists for both
  *    hosted environments.
- *  - `6230`: the Nokia 6230 (RH-12), MCU software 05.50 (`rh12-v0550`), the model's one build in the product catalog.
- *    Its family is still being brought up, so the id names a phone only on a page that offers the family. */
+ *  - `6230`: the Nokia 6230 (RH-12), MCU software 05.50 (`rh12-v0550`);
+ *  - `6600`: the Nokia 6600 (NHL-10), software 5.53.0 (`nhl10-v5.53.0`);
+ *  - `7610`: the Nokia 7610 (RH-51), software 4.0421.4 (`rh51-v4.0421.4`).
+ *
+ *  The last three are each the one build of the model whose image the listings have, for both environments too. Their
+ *  families have web modules of their own, so the id names a phone only on a page that offers the family
+ *  (`../../core/family.ts`). */
 export const TRY_PHONES: TryTable = {
   "6220": { build: "rh20-0634", model: "Nokia 6220" },
   "6230": { build: "rh12-v0550", model: "Nokia 6230" },
+  "6600": { build: "nhl10-v5.53.0", model: "Nokia 6600" },
+  "7610": { build: "rh51-v4.0421.4", model: "Nokia 7610" },
 };
 
 /** The preference that remembers the phone an id made: `ngfxe.try.<id>` → the phone's key. */

@@ -1065,6 +1065,19 @@ mod tests {
     use ngfxe_testkit::scratch::TempDir;
 
     #[test]
+    fn the_app_is_built_with_every_family_the_browser_has_a_machine_module_of() {
+        let mut modules: Vec<&str> = crate::ship::web::modules::MODULES
+            .iter()
+            .filter_map(|m| m.module.out_name.strip_prefix("ngfxe_web_machine_"))
+            .collect();
+        modules.sort_unstable();
+        let mut built: Vec<&str> = FAMILIES.split(',').collect();
+        built.sort_unstable();
+        assert!(!modules.is_empty());
+        assert_eq!(built, modules, "both list the same phones");
+    }
+
+    #[test]
     fn each_portable_zip_holds_its_program_alone() {
         let sounds = vec![
             ("CREDITS.md".to_owned(), b"credits".to_vec()),

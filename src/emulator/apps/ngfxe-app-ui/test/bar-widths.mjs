@@ -218,7 +218,7 @@ export async function barWidths({ page, url, opt }) {
   const rounds = Math.min(Number(opt("--rounds", "1")), names.length);
   const each = async (kind) => {
     const at = new URL(url);
-    at.search = kind.flagged ? "?core=demo&flag.models.early=on" : "";
+    at.search = kind.flagged ? "?core=demo&flag.models.early=off" : "";
     const view = { width: TO, height: 900, deviceScaleFactor: 1, mobile: false };
     const { b, p, errors } = await page({
       at: at.href,

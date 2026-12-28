@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// The families of models still being brought up (`@ngfxe/core`'s FAMILIES), as the library and the gallery meet them:
-// which a model is of, whether the library holds a family's phones or images, and a family's model's name for the
+// The families of models with web modules of their own (`@ngfxe/core`'s FAMILIES), as the library and the gallery meet
+// them: which a model is of, whether the library holds a family's phones or images, and a family's model's name for the
 // words.
 
 import { FAMILIES, familyOfBoard, familyOfBuild, familyOfProduct, hasNand } from "@ngfxe/core";
@@ -95,7 +95,7 @@ export function familyModel(support: Support | null, family: string | null): str
   return m?.model ?? family;
 }
 
-/** Whether the model `product` is still being brought up (of a family apart). */
+/** Whether the model `product` is of a family apart, whose web modules are its own. */
 export function isEarly(product: string): boolean {
   return familyOfProduct(product) !== null;
 }

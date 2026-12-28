@@ -8815,10 +8815,10 @@ export const FLAGS: readonly Flag[] = [
   {
     "key": "models.early",
     "kind": "release",
-    "stage": "preview",
+    "stage": "released",
     "value": {
       "type": "bool",
-      "default": false
+      "default": true
     },
     "reach": "page",
     "hosts": [
@@ -8826,7 +8826,7 @@ export const FLAGS: readonly Flag[] = [
     ],
     "carrier": "page",
     "overridable": "gated",
-    "description": "Models still being brought up: listed on Home marked Early, built from your own firmware files and run on their family's own modules, which only they download. The desktop app offers what its build has.",
+    "description": "The models with web modules of their own: listed on Home, built from your own firmware files and run on their family's modules, which only they download. The desktop app offers what its build has.",
     "owner": "the maintainers",
     "added": "2026-12-07",
     "expires": "2027-06-05"

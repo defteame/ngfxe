@@ -155,7 +155,7 @@ describe("Home with the phones of two families' modules", () => {
     }
     // the images: none among the files no phone runs, each counted for its model
     expect(screen.queryByText("Files no phone can run")).toBeNull();
-    const counted = modelsOf(h.store.getState()).filter((o) => o.early);
+    const counted = modelsOf(h.store.getState()).filter((o) => HELD.some((m) => m.product === o.product));
     expect(counted.map((o) => [o.model, o.images, o.phones])).toEqual(HELD.map((m) => [m.model, 1, 1]));
   });
 

@@ -130,9 +130,14 @@ mod tests {
         assert!(!support().models.is_empty());
     }
 
-    /// The models the gateway lists for the web app's opt-in counts are the phones the apps offer, each by its short
-    /// name (`Nokia 6220` → `6220`): a phone the list leaves out would be counted as `other`.
+    /// The models the gateway lists for the web app's opt-in counts are the phones the apps offer, those of the families
+    /// with modules of their own among them, each by its short name (`Nokia 6220` → `6220`): a phone the list leaves out
+    /// would be counted as `other`.
     #[test]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a test: it reads the families' tables from the source tree"
+    )]
     fn the_gateway_counts_every_phone_offered_by_name() {
         let contract: serde_json::Value =
             serde_json::from_str(include_str!("../../../../../hosting/apps/ngfxe-gateway/contract.json")).unwrap();
@@ -143,10 +148,25 @@ mod tests {
             .map(|m| m.as_str().unwrap())
             .collect();
         let table = support();
+        // the families with modules of their own: `firmware-<family>.json` each, beside the table's `firmware.json`
+        let tables = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ngfxe-core/src/generated");
+        let families: Vec<serde_json::Value> = std::fs::read_dir(tables)
+            .unwrap()
+            .map(|f| f.unwrap())
+            .filter(|f| f.file_name().to_string_lossy().starts_with("firmware-"))
+            .map(|f| serde_json::from_str(&std::fs::read_to_string(f.path()).unwrap()).unwrap())
+            .collect();
+        assert!(!families.is_empty(), "no family's table");
+        let own = families
+            .iter()
+            .flat_map(|t| t["models"].as_array().unwrap())
+            .map(|m| m["model"].as_str().unwrap());
         let mut offered: Vec<&str> = table
             .models
             .iter()
-            .map(|m| m.model.strip_prefix("Nokia ").unwrap_or(&m.model))
+            .map(|m| m.model.as_str())
+            .chain(own)
+            .map(|m| m.strip_prefix("Nokia ").unwrap_or(m))
             .collect();
         offered.sort_unstable();
         offered.dedup();

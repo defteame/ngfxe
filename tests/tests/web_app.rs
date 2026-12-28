@@ -1094,10 +1094,10 @@ fn a_release_build_carries_no_diagnostics() {
 }
 
 /// A finger's touch areas on each first-release phone (6220, 6610i, 7250i, 5140, 3220), the 3100, the 8310, the 6020,
-/// the 1600, the 2300, the 1100, the 6230 (its NAND beside its die), the 7610 and the 6600 (all three on a page that
-/// offers their families), photo and drawn, in an iPhone's viewport (and an Android's on the 6220): no point 1.5 mm
-/// outside a key is dead, a 3 mm finger beside each key presses it, a double tap never zooms. On the 6220, taps of 30
-/// and 60 ms, also with the CPU four times slower, register once each.
+/// the 1600, the 2300, the 1100, the 6230 (its NAND beside its die), the 7610 and the 6600, photo and drawn, in an
+/// iPhone's viewport (and an Android's on the 6220): no point 1.5 mm outside a key is dead, a 3 mm finger beside each
+/// key presses it, a double tap never zooms. On the 6220, taps of 30 and 60 ms, also with the CPU four times slower,
+/// register once each.
 #[test]
 #[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
 fn a_finger_presses_the_key_it_reaches_on_every_phone() {
@@ -1123,9 +1123,9 @@ fn a_finger_presses_the_key_it_reaches_on_every_phone() {
         ("rh64-v0702", "", &[][..]),
         ("rm4-v0811", "", &[][..]),
         ("rh18-v0811", "", &[][..]),
-        ("rh12-v0550", "?flag.models.early=on", &[][..]),
-        ("rh51-v4.0421.4", "?flag.models.early=on", &[][..]),
-        ("nhl10-v5.53.0", "?flag.models.early=on", &[][..]),
+        ("rh12-v0550", "", &[][..]),
+        ("rh51-v4.0421.4", "", &[][..]),
+        ("nhl10-v5.53.0", "", &[][..]),
     ] {
         let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
             continue;
@@ -1144,7 +1144,7 @@ fn a_finger_presses_the_key_it_reaches_on_every_phone() {
 
 /// The phone drawn without a picture (`test/drawn-keys.mjs`) has every key of the phone, once: on the 5140 (a middle key,
 /// push-to-talk at the edge), the 2300 (C and the power key on its front), the 1100 (no arrow on its Menu key, up and
-/// down beside it), the 7610 and the 6600 (the Menu, Edit and C keys, on a page that offers their family), each key
+/// down beside it), the 7610 and the 6600 (the Menu, Edit and C keys), each key
 /// pressed by the mouse, by a finger and by its PC keys has the machine hold that key alone. The 5140 first has its
 /// camera open where there is none: the page's notice of it leaves every key but the power key reachable, and doesn't
 /// move the phone.
@@ -1165,8 +1165,8 @@ fn the_drawn_phone_has_every_key_and_each_presses_its_own() {
         ("npl5-v0317", "", &["--camera", "up"][..]),
         ("rm4-v0811", "", &[][..]),
         ("rh18-v0811", "", &[][..]),
-        ("rh51-v4.0421.4", "?flag.models.early=on", &[][..]),
-        ("nhl10-v5.53.0", "?flag.models.early=on", &[][..]),
+        ("rh51-v4.0421.4", "", &[][..]),
+        ("nhl10-v5.53.0", "", &[][..]),
     ] {
         let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
             continue;
@@ -1245,14 +1245,9 @@ fn one_finger_rocks_the_navigation_key_of_real_phones() {
     }
     for (build, query, camera, extra) in [
         ("rh20-0408", "", "up", &["--walk", "yes"][..]),
-        (
-            "rh12-v0550",
-            "?flag.models.early=on",
-            "up",
-            &["--walk", "yes", "--held", "volup"][..],
-        ),
-        ("rh51-v4.0421.4", "?flag.models.early=on", "lsk", &[][..]),
-        ("nhl10-v5.53.0", "?flag.models.early=on", "lsk", &[][..]),
+        ("rh12-v0550", "", "up", &["--walk", "yes", "--held", "volup"][..]),
+        ("rh51-v4.0421.4", "", "lsk", &[][..]),
+        ("nhl10-v5.53.0", "", "lsk", &[][..]),
     ] {
         let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
             continue;
@@ -1584,11 +1579,7 @@ fn a_phone_starts_again_after_its_core_was_gone() {
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_6230_starts_again_after_its_core_was_gone() {
-    core_gone(
-        "web_app::a_6230_starts_again_after_its_core_was_gone",
-        "rh12-v0550",
-        "?flag.models.early=on",
-    );
+    core_gone("web_app::a_6230_starts_again_after_its_core_was_gone", "rh12-v0550", "");
 }
 
 /// The same with a 7610 (`rh51-v4.0421.4`).
@@ -1598,7 +1589,7 @@ fn a_7610_starts_again_after_its_core_was_gone() {
     core_gone(
         "web_app::a_7610_starts_again_after_its_core_was_gone",
         "rh51-v4.0421.4",
-        "?flag.models.early=on",
+        "",
     );
 }
 
@@ -1707,7 +1698,7 @@ fn a_phone_runs_on_and_stops_after_the_browser_deleted_its_files() {
         if !chrome_or_skip(test) {
             return;
         }
-        on_this_die(test, &dist, &die, &node, "?flag.models.early=on", &[], scenes);
+        on_this_die(test, &dist, &die, &node, "", &[], scenes);
     }
 }
 
@@ -1766,15 +1757,7 @@ fn a_phone_whose_files_the_browser_deleted_is_exported_from_its_own_memory() {
             extra.extend([String::from("--shots"), shots]);
         }
         let extra: Vec<&str> = extra.iter().map(String::as_str).collect();
-        on_this_die(
-            test,
-            &dist,
-            &die,
-            &node,
-            "?flag.models.early=on",
-            &extra,
-            &["cleared-export"],
-        );
+        on_this_die(test, &dist, &die, &node, "", &extra, &["cleared-export"]);
     }
 }
 
@@ -1803,7 +1786,7 @@ fn a_page_that_slept_before_a_write_does_not_write_into_a_phone_taken_over_meanw
     if !chrome_or_skip(test) {
         return;
     }
-    for query in ["?flag.models.early=on", "?flag.models.early=on&store=idb"] {
+    for query in ["", "?store=idb"] {
         on_this_die(test, &dist, &die, &node, query, &[], &["owner-late-write"]);
     }
 }
@@ -1844,7 +1827,7 @@ fn start_copy_cut(test: &str, build: &str) {
     if !chrome_or_skip(test) {
         return;
     }
-    for query in ["?flag.models.early=on", "?flag.models.early=on&store=idb"] {
+    for query in ["", "?store=idb"] {
         on_this_die(test, &dist, &die, &node, query, &[], &["start-copy-cut"]);
     }
 }
@@ -1868,7 +1851,7 @@ fn a_memory_card_stays_as_it_is_while_another_tab_runs_its_phone() {
     if !chrome_or_skip(test) {
         return;
     }
-    for query in ["?flag.models.early=on", "?flag.models.early=on&store=idb"] {
+    for query in ["", "?store=idb"] {
         on_this_die(test, &dist, &die, &node, query, &[], &["owner-card"]);
     }
 }

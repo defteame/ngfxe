@@ -12,11 +12,10 @@ What a phone holds can be looked at and taken off it:
 
 *Phone content* shows them and saves the ones you choose. *Export all content…* takes them all at once. Files can be
 added to a running phone, and deleted from it. All of this is in the web app and the desktop app, for the 6220, 6610i,
-7250i, 5140, 3220, 6020 and 3100. Builds that include the 6230 also handle its memory card, and those that include the
-7610 and the 6600 have [their files too](#the-7610-and-the-6600). The 8310 has no files.
-While it runs, you can look at, save and export its
-[contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls). The 1600, the 2300 and the 1100 have
-no files either, and give their own contacts alone.
+7250i, 5140, 3220, 6020, 3100 and 6230, for the 6230's memory card, and for
+[the 7610 and the 6600](#the-7610-and-the-6600). The 8310 has no files. While it runs, you can look at, save and export
+its [contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls). The 1600, the 2300 and the 1100
+have no files either, and give their own contacts alone.
 
 On this page:
 

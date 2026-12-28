@@ -223,8 +223,8 @@ pub fn removed_words(names: &[String], kept: Kept) -> String {
 // a family being brought up built in (the shell's `tiku`, `wd2`): its models among those an import keeps
 #[cfg(any(feature = "tiku", feature = "wd2"))]
 impl Models {
-    /// The support table's models and the models of the families being brought up ([`bringup_models`]), read now:
-    /// the app offers both, the latter marked as early.
+    /// The support table's models and the models of the families the table leaves out ([`bringup_models`]), read now:
+    /// the app offers both.
     #[must_use]
     pub fn read() -> Models {
         let table = ngfxe_catalogue::support::table().models.into_iter();
@@ -234,7 +234,7 @@ impl Models {
 
 /// The models of the families being brought up that this build holds, each as the support table would list it were
 /// its family offered (the table leaves such a family out: `ngfxe_catalogue::support::table_of`), in the table's
-/// order: what the app offers apart, marked as early. `@ngfxe/core`'s `generated/firmware-<family>.json` is the same
+/// order: what the app offers beside the table. `@ngfxe/core`'s `generated/firmware-<family>.json` is the same
 /// rows, which the catalogue's pair writes.
 #[cfg(any(feature = "tiku", feature = "wd2"))]
 #[must_use]

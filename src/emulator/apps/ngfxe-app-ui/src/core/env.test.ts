@@ -146,21 +146,22 @@ describe("the environment file", () => {
     return parseEnv(JSON.parse(readFileSync(file, "utf8")));
   };
 
-  it("offers the early family on dev and keeps it off prod even with an override", () => {
+  it("offers every family on dev and prod, and none on a prod whose file switches them off, whatever is asked", () => {
     const dev = read("dev");
     const prod = read("prod");
     expect(prod?.env).toBe("prod");
     expect(dev?.env).toBe("dev");
-    // the first early family, as the other shared tests name it: shared code names no chip
-    const family = FAMILIES[0];
-    const name = family?.name ?? "";
-    expect(name).not.toBe("");
-    const families = offeredFamilies(resolveFlags("", dev, null), false);
-    expect(families).toContain(name);
-    expect(family?.table.models.some((m) => m.builds.some((b) => b.die))).toBe(true);
-    expect(offeredFamilies(resolveFlags("", prod, null), false)).not.toContain(name);
-    const overridden = resolveFlags("?flag.models.early=on", prod, { "models.early": true });
-    expect(offeredFamilies(overridden, false)).not.toContain(name);
+    const every = FAMILIES.map((f) => f.name);
+    expect(every.length).toBeGreaterThan(0);
+    expect(FAMILIES.every((f) => f.table.models.some((m) => m.builds.some((b) => b.die)))).toBe(true);
+    expect(offeredFamilies(resolveFlags("", dev, null), false)).toEqual(every);
+    expect(offeredFamilies(resolveFlags("", prod, null), false)).toEqual(every);
+    // prod's own file with the one line that switches them off
+    if (prod === null) throw new Error("prod's environment file is not read");
+    const off = { ...prod, flags: { ...prod.flags, "models.early": false } };
+    expect(offeredFamilies(resolveFlags("", off, null), false)).toEqual([]);
+    const asked = resolveFlags("?flag.models.early=on", off, { "models.early": true });
+    expect(offeredFamilies(asked, false)).toEqual([]);
   });
 
   it("reads prod's registry straight from files.ngfxe.com, as dev's", () => {

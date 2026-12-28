@@ -20,8 +20,8 @@ who also contributed ngfxe's Nokia 8310 support.
 - One Rust core is behind both the web app and the desktop app.
 - ngfxe is built to take more of Nokia's hardware. Each chip is modelled on its own, with its processors and devices,
   and a phone is put together from the chips it has, so new chips can be added and combined, with several processors of
-  different kinds in one phone. The aim is to cover as many Nokia phones as possible: DCT-4 today, TIKU next, and later
-  WD2 and BB5.
+  different kinds in one phone. The aim is to cover as many Nokia phones as possible: today those on the UPP, TIKU and
+  WD2 chips, and later BB5.
 - Beside the emulator are firmware tools that read Nokia's DCT-3, DCT-4 and BB5 firmware packages, and a product
   catalog of those three generations of Nokia's phones.
 
@@ -30,10 +30,11 @@ opened but never run or installed, or the unpacked firmware files.
 
 ## What runs today
 
-ngfxe runs eleven Nokia phones today, all of the DCT-4 generation, on the UPP chip. Each is tested end to end on the
-firmware builds named below. Other builds of these phones may run too, untested.
+ngfxe runs fourteen Nokia phones today: eleven on the UPP chip, the Nokia 6230 on the TIKU chip, and the Nokia 7610 and
+the Nokia 6600, two Symbian phones, on the WD2 chip. Each is tested end to end on the firmware builds named below.
+Other builds of these phones may run too, untested.
 
-![ngfxe's desktop app at Home, the eleven phones it runs: the Nokia 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6610i, 7250i and 8310](docs/images/desktop-home.png)
+![ngfxe's desktop app at Home with eleven of the phones it runs: the Nokia 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6610i, 7250i and 8310](docs/images/desktop-home.png)
 
 | Phone | Tested builds | DSP | Also |
 |---|---|---|---|
@@ -48,6 +49,9 @@ firmware builds named below. Other builds of these phones may run too, untested.
 | Nokia 1600 (RH-64) | 07.02 | in full | colour screen; no browser |
 | Nokia 2300 (RM-4) | 08.11 | in full | black-and-white screen, FM radio; no browser |
 | Nokia 1100 (RH-18) | 08.11 | in full | black-and-white screen, torch; no browser |
+| Nokia 6230 (RH-12) | 05.50 | in full | camera, FM radio, music player, memory card, Bluetooth, infrared |
+| Nokia 7610 (RH-51) | 4.0421.4 | in full | Symbian; camera, music player, memory card, Bluetooth, USB cable |
+| Nokia 6600 (NHL-10) | 5.53.0 | in full | Symbian; camera, memory card, Bluetooth, infrared |
 
 On every one of them:
 
@@ -59,7 +63,7 @@ On all but the 1600, the 2300 and the 1100, which have no browser and where the 
 part:
 
 - the browser, over GPRS;
-- PC tools over the cable (FBUS);
+- PC tools over the cable (FBUS), which the 7610 and the 6600 don't have;
 - the phone's content: its contacts, messages, calendar and calls can be looked at, saved and exported
   ([phone content](docs/guide/phone-content.md));
 - accessories;
@@ -72,7 +76,10 @@ On all but the 8310, the 1600, the 2300 and the 1100, which have none of these:
 
 Notes:
 
-- None of these phones has Bluetooth.
+- Only the 6230, the 7610 and the 6600 have Bluetooth. They find a computer and a headset of ngfxe's own, not the
+  devices around you.
+- These three need a faster computer than the others. In Firefox, in Safari and in every browser on an iPhone they can
+  fall behind real time for a moment, for example while they ring.
 - In the web app, PC tools reach the cable and infrared through `ngfxe bridge`, a program you run on your computer
   ([how](docs/guide/running-ngfxe.md#bridge)). The desktop app needs no bridge.
 - The operator's own pages and multimedia messages always work. Pages from the web come through the hosted site's
@@ -87,19 +94,13 @@ Notes:
 
 ### In the works
 
-| Phone | Where it stands |
-|---|---|
-| Nokia 6230 (RH-12) | In progress. ngfxe's first TIKU phone. |
-| Nokia 7610 (RH-51) | After the 6230. ngfxe's first WD2 Symbian phone. |
-| Nokia 6600 (NHL-10) | With the 7610, on the same chip. |
-
-More TIKU phones, other DCT-4 phones and WD2 Symbian phones follow.
+More phones on the UPP, TIKU and WD2 chips follow.
 
 ## Roadmap and voting
 
 What's being worked on and what comes next is on [the roadmap board](https://github.com/users/defteame/projects/2).
-After the 6230 and the 7610, the next phones are chosen by votes, by how much new work each needs, and by personal
-interest: [vote for the next phone](https://strawpoll.com/r/ow8f868A). Votes guide the order; they don't decide it.
+The next phones are chosen by votes, by how much new work each needs, and by personal interest:
+[vote for the next phone](https://strawpoll.com/r/ow8f868A). Votes guide the order; they don't decide it.
 
 Found a problem or have an idea? [Open an issue](https://github.com/defteame/ngfxe/issues/new/choose), in English
 please.
