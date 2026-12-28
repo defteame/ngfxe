@@ -40,6 +40,8 @@ pub const RSTCT2: u32 = 0x14;
 /// `ARM_SYSST`.
 pub const SYSST: u32 = 0x18;
 
+/// `ARM_CKCTL`'s `EN_DSPCK`: the DSP's clock runs \[C:doc: SPRU890A §12.2\].
+pub const EN_DSPCK: u16 = 1 << 13;
 /// `ARM_CKCTL`'s `ARM_TIMXO`: the MPU timers run from DPLL1, else from the reference.
 pub const ARM_TIMXO: u16 = 1 << 12;
 /// `ARM_IDLECT1`'s `SETARM_IDLE`: the MPU sleeps.

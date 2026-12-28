@@ -22,5 +22,7 @@ a node places them: the TIKU node (`ngfxe-node-tiku`) beside Nokia's own blocks,
 - `uwire`, `i2c`: the two serial ports to the chips around.
 - `mmc`: the memory card controller, its slot empty.
 - `mailbox`: the four mailboxes to and from the DSP; `mcbsp`: the buffered serial ports.
+- `dsp`: the blocks of the DSP's own I/O space (its interrupt interface, its timers, the registers its bridge, memory
+  interface and cache keep) and its memory management unit, which the MPU programs.
 - `lcd`: the display controller's timing; the picture is the DMA's.
 - `latches`: the blocks that only keep what software writes.

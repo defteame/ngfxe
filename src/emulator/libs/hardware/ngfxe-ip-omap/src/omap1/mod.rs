@@ -6,6 +6,7 @@
 pub mod clocks;
 pub mod dma;
 pub mod down;
+pub mod dsp;
 pub mod gpio;
 pub mod i2c;
 pub mod intc;

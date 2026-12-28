@@ -119,11 +119,14 @@ pub static TRAFFIC: Block = Block {
         rw(0x28, "TIMEOUT1", 0),
         rw(0x2C, "TIMEOUT2", 0),
         rw(0x30, "TIMEOUT3", 0),
-        rw(0x34, "ENDIANISM", 0),
+        rw(ENDIANISM, "ENDIANISM", 0),
         rw(0x3C, "EMIFF_SDRAM_CONFIG_2", 3),
         rw(0x40, "EMIFS_CFG_DYN_WAIT", 0),
     ],
 };
+
+/// `ENDIANISM`'s offset in [`TRAFFIC`]: how the DSP's words lie in the MPU's memory \[C:doc: SPRU890A table 88\].
+pub const ENDIANISM: u32 = 0x34;
 
 /// A peripheral bridge's registers.
 const BRIDGE: &[Latch] = &[
@@ -157,7 +160,7 @@ pub static MPUI: Block = Block {
     base: 0xFFFE_C900,
     size: 0x100,
     rows: &[
-        rw(0x00, "CTRL_REG", 0x0003_FF1B),
+        rw(MPUI_CTRL, "CTRL_REG", 0x0003_FF1B),
         ro(0x04, "DEBUG_ADDR", 0x01FF_FFFF),
         ro(0x08, "DEBUG_DATA", u32::MAX),
         ro(0x0C, "DEBUG_FLAG", 0x0800),
@@ -167,6 +170,8 @@ pub static MPUI: Block = Block {
         rw(0x1C, "DSP_MPUI_CONFIG", 0xFFFF),
     ],
 };
+/// `CTRL_REG`'s offset in [`MPUI`].
+pub const MPUI_CTRL: u32 = 0x00;
 /// `DSP_BOOT_CONFIG`'s offset in [`MPUI`].
 pub const DSP_BOOT_CONFIG: u32 = 0x18;
 
@@ -291,6 +296,13 @@ impl Latches {
         let bit = self.row(off).map_or(0, |n| 1 << n);
         let was = self.written & bit != 0;
         self.written &= !bit;
+        was
+    }
+
+    /// Whether software wrote any of the registers since the last call, for the node that acts on them.
+    pub const fn take_any_written(&mut self) -> bool {
+        let was = self.written != 0;
+        self.written = 0;
         was
     }
 
