@@ -279,7 +279,8 @@ impl<'a> Picture<'a> {
     }
 }
 
-/// The scanned display's glass: black where the panel shows nothing or gets no picture.
+/// The scanned display's glass: black where the panel shows nothing or gets no picture. A panel that shows a small
+/// picture of its own shows that.
 impl FrameSource for Fab {
     fn size(&self) -> (u16, u16) {
         let view = self.d.screens.scanned.as_ref().map(|s| s.facts.view);
@@ -306,11 +307,21 @@ impl FrameSource for Fab {
             return false;
         };
         out.fill(0);
-        let lit = self.d.screens.scanned.as_ref().filter(|s| s.panel.lit());
-        let (Some(s), Some(p)) = (lit, self.picture()) else {
+        let Some(s) = &self.d.screens.scanned else { return true };
+        let (row, col) = (usize::from(s.facts.view.org_row), usize::from(s.facts.view.org_col));
+        if let Port::Registers(panel) = &s.panel
+            && panel.shows_small()
+        {
+            for (y, to) in out.chunks_exact_mut(cols * 3).enumerate() {
+                for (px, colours) in to.chunks_exact_mut(3).zip(panel.small_row(row + y).skip(col)) {
+                    px.copy_from_slice(&colours.map(|there| if there { 0xFF } else { 0 }));
+                }
+            }
+            return true;
+        }
+        let Some(p) = self.picture().filter(|_| s.panel.lit()) else {
             return true;
         };
-        let (row, col) = (usize::from(s.facts.view.org_row), usize::from(s.facts.view.org_col));
         for (y, to) in out.chunks_exact_mut(cols * 3).enumerate() {
             let fixed = match self.d.lcd.shows((row + y) as u32) {
                 Line::Memory => None,

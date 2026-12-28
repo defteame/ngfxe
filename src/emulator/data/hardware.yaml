@@ -1002,7 +1002,7 @@ items:
       - "ngfxe-part-display::rgb::RgbPanel"
   - id: "display-colour-640x320"
     status: "modelled"
-    model: "ngfxe-part-display::register, the command port of the 7710's module 4850371 (LCD_4850371 in ngfxe-parts), whose picture the application engine's LCD controller sends; not the small picture of its partial mode"
+    model: "ngfxe-part-display::register, the command port of the 7710's module 4850371 (LCD_4850371 in ngfxe-parts), whose picture the application engine's LCD controller sends, with the small picture of its partial mode"
     lands_in: null
     code:
       - "ngfxe-parts::omap1::LCD_4850371"

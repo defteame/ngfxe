@@ -16,11 +16,21 @@
 //! | [`ID`] | reads the panel's id, by which the driver chooses the values of `0x30` and `0x31`, others for an id it doesn't know |
 //! | [`TEST`] | reads [`TEST_WORD`]: the driver's self-test |
 //! | `0x0C`, `0x30`, `0x31`, `0x34` to `0x37`, `0x75` | set levels nothing here shows |
-//! | `0x49` to `0x4B`, `0x90` to `0x9F` | the small picture: its row, its last and its first word, and four pixels a word |
+//! | [`ROW`], [`LAST`], [`FIRST`] | the small picture's row the next pixels go to, and the last and the first word of its rows |
+//! | [`PIXELS`] | four pixels of it, three bits each in the word's low twelve, the first pixel highest |
 //!
 //! After a reset the panel is awake and shows nothing \[D: the loader lights it with no word to [`WAKE`]\]. It shows what
-//! it is told at once \[S: the driver waits 66 ms to 100 ms before it looks\]. The small picture is not kept: while it
-//! would show, the glass is black. Any other register is counted as unknown, and reads 0.
+//! it is told at once \[S: the driver waits 66 ms to 100 ms before it looks\]. Any other register is counted as unknown,
+//! and reads 0.
+//!
+//! The small picture is the phone's while it charges switched off \[C:fw: `wakeup.app`, 4.10.0\]: 640 × 48 in eight
+//! colours, red, green and blue there or not \[D: so read, that program's empty battery is red and its full one green\].
+//! It takes pixels whatever the glass shows, as the driver sends some before [`PARTIAL`]. No register the driver writes
+//! places it: it stands in the glass's first rows, where the phone's own battery sign is \[S\], the rest black \[S\].
+//! After a reset it is black and its rows are whole \[S\]; past a row's last word comes its first \[S\].
+
+use alloc::boxed::Box;
+use alloc::vec;
 
 use ngfxe_emu_core::{Fidelity, Rung};
 
@@ -63,6 +73,20 @@ pub const FULL: u8 = 0x61;
 /// Shows the panel's own small picture.
 pub const PARTIAL: u8 = 0x62;
 
+/// The row of the small picture the next pixels go to.
+pub const ROW: u8 = 0x49;
+/// The last word of the small picture's rows.
+pub const LAST: u8 = 0x4A;
+/// The first.
+pub const FIRST: u8 = 0x4B;
+/// Four pixels of the small picture: the register's low four bits are the first of the word's twelve.
+pub const PIXELS: core::ops::RangeInclusive<u8> = 0x90..=0x9F;
+
+/// The small picture's rows.
+pub const SMALL_ROWS: usize = 48;
+/// The words of each, four pixels a word.
+const SMALL_WORDS: usize = 160;
+
 /// [`STATUS`] while the picture on the lines shows.
 pub const IN_FULL: u16 = 1 << 6;
 /// While the small picture does.
@@ -94,6 +118,21 @@ pub struct RegisterPanel {
     /// The last of [`OFF`], [`FULL`] and [`PARTIAL`].
     #[state]
     pub shows: u8,
+    /// The small picture's row the next pixels go to.
+    #[state]
+    pub row: u8,
+    /// The first word of its rows.
+    #[state]
+    pub first: u8,
+    /// The last.
+    #[state]
+    pub last: u8,
+    /// The word of the row the next pixels go to.
+    #[state]
+    pub word: u8,
+    /// The small picture, [`SMALL_WORDS`] a row.
+    #[state]
+    small: Box<[u16]>,
     /// The board's reset line, active low.
     #[state]
     pub reset_pin: bool,
@@ -115,13 +154,18 @@ impl RegisterPanel {
 
     /// The panel at power-on, its reset line released.
     #[must_use]
-    pub const fn new(panel: &'static RegisterPanelDesc) -> RegisterPanel {
+    pub fn new(panel: &'static RegisterPanelDesc) -> RegisterPanel {
         RegisterPanel {
             panel,
             generation: 0,
             register: 0,
             asleep: false,
             shows: OFF,
+            row: 0,
+            first: 0,
+            last: SMALL_WORDS as u8 - 1,
+            word: 0,
+            small: vec![0; SMALL_ROWS * SMALL_WORDS].into_boxed_slice(),
             reset_pin: true,
             n_words: 0,
             n_unknown: 0,
@@ -133,13 +177,11 @@ impl RegisterPanel {
         if self.reset_pin == high {
             return;
         }
-        *self = RegisterPanel {
-            generation: self.generation.wrapping_add(1),
-            reset_pin: high,
-            n_words: self.n_words,
-            n_unknown: self.n_unknown,
-            ..RegisterPanel::new(self.panel)
-        };
+        self.generation = self.generation.wrapping_add(1);
+        self.reset_pin = high;
+        (self.register, self.asleep, self.shows) = (0, false, OFF);
+        (self.row, self.first, self.last, self.word) = (0, 0, SMALL_WORDS as u8 - 1, 0);
+        self.small.fill(0);
     }
 
     /// Whether the glass shows the picture on the panel's lines.
@@ -148,19 +190,55 @@ impl RegisterPanel {
         self.reset_pin && !self.asleep && self.shows == FULL
     }
 
+    /// Whether it shows the small picture.
+    #[must_use]
+    pub const fn shows_small(&self) -> bool {
+        self.reset_pin && !self.asleep && self.shows == PARTIAL
+    }
+
+    /// Row `y` of the small picture: whether each pixel has red, green and blue. Nothing past its last row.
+    pub fn small_row(&self, y: usize) -> impl Iterator<Item = [bool; 3]> + '_ {
+        let words = self.small.chunks_exact(SMALL_WORDS).nth(y).unwrap_or_default();
+        words
+            .iter()
+            .flat_map(|&w| [9u32, 6, 3, 0].map(|at| [4u16, 2, 1].map(|colour| w >> at & colour != 0)))
+    }
+
+    /// Four pixels of the small picture, to the next place of its row.
+    fn pixels(&mut self, four: u16) {
+        let word = usize::from(self.word);
+        let row = self.small.chunks_exact_mut(SMALL_WORDS).nth(usize::from(self.row));
+        if let Some(cell) = row.and_then(|r| r.get_mut(word)) {
+            let changed = *cell != four;
+            *cell = four;
+            if changed && self.shows_small() {
+                self.generation = self.generation.wrapping_add(1);
+            }
+        }
+        self.word = if self.word == self.last {
+            self.first
+        } else {
+            self.word.wrapping_add(1)
+        };
+    }
+
     /// A word: a register and its value.
     pub fn write(&mut self, word: u16) {
         if !self.reset_pin {
             return;
         }
         self.n_words = self.n_words.wrapping_add(1);
-        let [register, _] = word.to_be_bytes();
+        let [register, value] = word.to_be_bytes();
         self.register = register;
         let was = (self.asleep, self.shows);
         match register {
             SLEEP | WAKE => self.asleep = register == SLEEP,
             OFF | FULL | PARTIAL => self.shows = register,
-            STATUS | TEST | ID | 0x0C | 0x30 | 0x31 | 0x34..=0x37 | 0x49..=0x4B | 0x75 | 0x90..=0x9F => {}
+            ROW => (self.row, self.word) = (value, self.first),
+            LAST => self.last = value,
+            FIRST => (self.first, self.word) = (value, value),
+            r if PIXELS.contains(&r) => self.pixels(word & 0xFFF),
+            STATUS | TEST | ID | 0x0C | 0x30 | 0x31 | 0x34..=0x37 | 0x75 => {}
             _ => self.n_unknown = self.n_unknown.wrapping_add(1),
         }
         if was != (self.asleep, self.shows) {

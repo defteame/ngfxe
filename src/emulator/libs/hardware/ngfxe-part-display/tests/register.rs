@@ -52,7 +52,7 @@ fn both_starts_find_the_picture_on() {
     assert_eq!(p.n_unknown, 0);
 }
 
-/// The partial mode has its own status and doesn't show the lines' picture, whose words are taken. The stop ends in the
+/// The partial mode has its own status and doesn't show the lines' picture. The stop ends in the
 /// panel's sleep, from which the driver's start wakes it.
 #[test]
 fn the_partial_mode_and_the_stop() {
@@ -74,6 +74,47 @@ fn the_partial_mode_and_the_stop() {
     send(&mut p, &[0x0900]);
     assert!(p.lit());
     assert_eq!(p.n_unknown, 0);
+}
+
+/// The small picture as the driver sends it: the rows' first and last word, then each row's number and its pixels.
+/// What comes before the partial mode shows with it; a place past the picture takes nothing.
+#[test]
+fn the_small_picture_is_the_driver_s() {
+    let row = |p: &RegisterPanel, y: usize| p.small_row(y).map(|c| c.map(u8::from)).collect::<Vec<_>>();
+    let mut p = panel();
+    let dark = p.generation;
+    // red, white, black, blue; then green, red with blue, yellow, black
+    send(&mut p, &[0x4B9E, 0x4A9F, 0x4901, 0x99C1, 0x9570]);
+    assert_eq!((p.generation, p.shows_small()), (dark, false));
+    send(&mut p, &[0x6200]);
+    assert!(p.shows_small() && !p.lit());
+    let (one, shown) = (row(&p, 1), p.generation);
+    assert_eq!((one.len(), row(&p, 47).len(), row(&p, 48).len()), (640, 640, 0));
+    assert!(one[..632].iter().all(|c| *c == [0; 3]));
+    assert_eq!(one[632..636], [[1, 0, 0], [1, 1, 1], [0, 0, 0], [0, 0, 1]]);
+    assert_eq!(one[636..], [[0, 1, 0], [1, 0, 1], [1, 1, 0], [0, 0, 0]]);
+    // the same again changes nothing, a next row does
+    send(&mut p, &[0x4901, 0x99C1, 0x9570]);
+    assert_eq!(p.generation, shown);
+    send(&mut p, &[0x4902, 0x9FFF]);
+    assert_ne!(p.generation, shown);
+    assert_eq!(
+        row(&p, 2)[632..],
+        [[1; 3], [1; 3], [1; 3], [1; 3], [0; 3], [0; 3], [0; 3], [0; 3]]
+    );
+    // the row past the last, the word past a row's
+    let all = p.clone();
+    send(&mut p, &[0x4930, 0x9FFF, 0x4BA0, 0x4900, 0x9FFF]);
+    assert!((0..48).all(|y| row(&p, y) == row(&all, y)));
+    assert_eq!(p.n_unknown, 0);
+
+    p.reset_pin(false);
+    p.reset_pin(true);
+    send(&mut p, &[0x6200]);
+    assert!(
+        (0..48).all(|y| row(&p, y).iter().all(|c| *c == [0; 3])),
+        "black after a reset"
+    );
 }
 
 /// The self-test's word, an answer cut short, and a register the software doesn't use.
@@ -104,7 +145,7 @@ fn the_reset_line_starts_it_anew() {
 #[test]
 fn the_section_holds_the_register_to_read() {
     let mut p = panel();
-    send(&mut p, &[0x6100, 0x0A00]);
+    send(&mut p, &[0x4B9E, 0x4902, 0x9FFF, 0x6100, 0x0A00]);
     let bytes = save("lcd.register", &mut p).unwrap();
     let mut q = panel();
     load("lcd.register", &mut q, &bytes).unwrap();

@@ -13,7 +13,7 @@ the UPP and TIKU nodes fit the panel a board names, the WD2 and OMAP1 nodes thei
 - `RgbPanel` (`rgb`): the command port of a panel with no RAM, whose pixels the chip's display controller sends (the
   9500's inner display, module 4850839), with its `lcd.rgb` section.
 - `RegisterPanel` (`register`): the port of another such panel, whose words are a register and its value (the 7710's
-  display, module 4850371), with its `lcd.register` section.
+  display, module 4850371), and the small picture it shows by itself, with its `lcd.register` section.
 - `cmds`: the DCS, page-addressed monochrome, serial and parallel command tables.
 - `geometry`: the four colour display layers, the DCT4 84 × 48 constants and `LcdView`, the cells the glass shows.
 - `panel`: the panels by the names a board's part list uses (`lds172`, `x4`, `sed15g10ito`, `amazon`,
