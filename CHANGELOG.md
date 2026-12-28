@@ -4,13 +4,13 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
-## 0.4.7 — not yet released
+## 0.4.7 — 2026-12-28
 
 Four more phones, the Nokia 1100, the Nokia 6230, the Nokia 7610 and the Nokia 6600, in the web app, the desktop app and
 on the command line. Each has a skin of its own, and ngfxe builds the flash image of each from Nokia's package.
 
 - The Nokia 1100 (RH-18) runs its firmware 08.11: calls, text messages with predictive text, the torch, the alarm,
-  Snake II. It has no browser, multimedia messages or Java, and the apps show it only what it can use.
+  Snake II. It has no browser, multimedia messages or Java, and the apps show it only what it can use. (#17)
 - The 1100's torch, the white light on its top edge, lights from its Extras menu, from C at the idle screen and from a
   call's options.
 - The 1100's ringing tones play on a small buzzer, as the 8310's do.
@@ -18,6 +18,7 @@ on the command line. Each has a skin of its own, and ngfxe builds the flash imag
   its dots, their soft shadow and the grain of the glass as the 2300's.
 - The 1100 has no soft keys: the Menu key under its display confirms, and C goes back. The computer's keys for the soft
   keys and the call keys press these two.
+- Gammu identifies the 1100 over the cable, and gnokii writes and reads its phonebook.
 - *Phone content* reads the 1100's own contacts. Its firmware gives a PC nothing of its calls, messages and calendar.
 - The Nokia 6230 (RH-12) runs its firmware 05.50: calls, text and multimedia messages, the browser over GPRS, e-mail,
   Java apps over the cable and over the air, its camera with video clips, the FM radio, the music player and the voice
@@ -53,19 +54,82 @@ on the command line. Each has a skin of its own, and ngfxe builds the flash imag
 
 ### Every phone
 
+- Keep a finger on the navigation key or the joystick and slide up, down, left or right: the phone follows without your
+  lifting it. The mouse does the same with its button down. It works on every phone whose navigation key has four
+  directions. *Navigation key* in Configuration switches it off. (#77)
+- A notice about the camera, the microphone or the compass no longer moves the phone while you press its keys. The first
+  two can be closed.
 - *Phone content* reads the 2300's own contacts, where every list ended with "The phone didn't answer".
-- The 1600 gives a PC neither its calls nor its calendar, and *Phone content* showed both as empty. *Calls* now says how
-  many could not be read, and *Calendar* ends with "The phone didn't answer".
+- The 1100, the 1600 and the 2300 give a PC their contacts and none of their other lists. *Phone content* and an export
+  now offer just the contacts there. Before, the 1600's calls and calendar showed as empty, and *Messages* on the 2300
+  ended after 20 seconds with "The phone didn't answer".
+- *Export all content…* says so when a phone gives a computer no contacts from its SIM card, as the 1100, the 1600 and
+  the 2300. Before, it said that the card could not be read.
+- *Export all content…* names each list of the phone that could not be read, at its end and in the zip file's README.
+  Before, the README could say that the phone has none.
+- *New folder…* in *Phone content* makes a folder in the Gallery of a running phone, and *Delete…* beside a folder of
+  your own deletes it with all there is in it. It works on the 3100, 3220, 5140, 6020, 6220, 6610i and 7250i.
+- Opening the 1600's contacts in *Phone content*, or exporting them, could restart the phone. ngfxe now reads them from
+  the phone's memory. A PC program that asks a 1600 for them over the cable can still restart it.
+- *Phone content* showed a to-do without a day as due on 1 January 2002 on the 5140, the 6610i, the 7250i and the 6220
+  with firmware 04.08. It now shows it without a day.
 - Now and then an answer of the phone over the cable was lost, and *Phone content* said "The phone didn't answer".
 - *Start again* works after the emulator has failed; the page no longer has to be loaded anew.
+- Very rarely, a phone could stop for good while starting or reading its SIM card. It no longer does.
+- A phone could switch itself off by chance, for example while a PC tool wrote a file to it. It no longer does.
+- When a phone's software fails, the notice offers to start the phone again from some seconds before. ngfxe keeps the
+  newest two of these moments. Before, each failure left one more file of some megabytes in the phone's folder.
+- When a part of ngfxe's page fails, a card says so and leads you to *Home*, or loads the page again. A running phone
+  goes on meanwhile. Before, the whole page went empty.
+- When ngfxe refuses a start, for example from a snapshot another version made, the phone's next *Start* works at once.
+  Before, it did nothing for a minute.
+- A photo or another file the phone saved just before *Stop* is kept whole. Before, its end could be missing: in the web
+  app, and in the desktop app on a slow computer.
+- When a running phone can't be saved any more, for example because the browser's storage is full, the status bar says
+  "Not saved" and *Stop* offers to save a snapshot first. Before, *Stop* said that everything saved is kept.
+- A slider moved just before *Stop* is kept.
+- Desktop app: something plugged in or changed on a new phone's first run was lost when the phone was started again
+  right after the stop.
+- A battery that runs empty switches the phone off. Before, most phones stayed on at 0 percent.
+- When a phone stays dark because its battery is empty, the app says so and offers to plug the charger in. Once it
+  charges, the app says that too, until the phone shows its first picture.
+- A phone that is switched off with an almost empty battery charges when its charger is plugged in, and shows the moving
+  battery meanwhile. The 2300, 3100, 3220, 5140, 6020, 6220 and 7250i showed a blank screen instead and stayed empty.
+- A new 8310, 2300 or 1600 takes its date and time from the network too: its Auto-update of date & time is On. A phone
+  you already have keeps its setting.
+- 2300 and 1600: when an alarm rings on the switched-off phone and you answer *Yes* to "Switch the phone on?", the phone
+  switches on and keeps its clock. Before, it reset there. The same goes for the power key while the phone is switched
+  off and charging.
+- The Nokia 1600 builds from its loose files too, not only from Nokia's installer. It needs one file more than the other
+  phones, the NAI file, which holds its main menu; where it is missing, the app names it before you can press *Build*.
+  (#114)
+- A 1600 built from the installer of a version ngfxe has not tested has its main menu now. One you built before was made
+  without it: build it again. (#114)
+- Every retail variant of the Nokia 3100 builds from loose files, where only the tested one did. An operator's variant
+  still needs the installer.
+- The computer's T key presses the 5140's push-to-talk key, and Delete the C key of the phones that have one.
+- The computer's keys press the phone's keys again once you have closed the phone's menu with *Hide menu*, a menu of the
+  top bar, or a window opened from it. Before, they did nothing until you clicked the phone.
+- On a narrow screen the menu closes once a call, a message, an app or settings are sent, so that the phone is in view.
+- Home and a phone model's page, scrolled to their end, could jump for a moment as you came back to ngfxe's tab or
+  window, so that a click meant for *Start* landed beside it or on *Import phone instance…*. They no longer do.
+- Two quick taps on different keys both reach the phone, one after the other.
+- The 3220's middle key lights its edge while it is held.
 - The operator's internet and multimedia settings arrive once, when a phone first starts, and no longer at every start.
   *Send all settings* in the *Phone* menu sends them again.
+- Web pages and downloads come faster. On most phones a larger download also uses several of the network's channels at
+  once: a Java app of 57 KB is on the 6220 in 11 seconds instead of 66.
 - With page conversion on, a phone can download tones, sounds, videos, themes, contact cards and calendar entries. It
   got an error for each of them before. A file that is too large for the phone now ends in a page that says so.
 - When a phone runs slower than real time, its menus move more smoothly and its keys are answered sooner. Since 0.4.6
   such a phone showed far fewer pictures.
 - If the phone had fallen behind real time before a sound began, the sound was heard up to 1.5 seconds later than *Sound
   buffer* says. It now keeps to it.
+- The first multimedia message after a phone was switched off and on, or stopped and started, never came on the 3100,
+  5140, 6220, 6610i and 7250i. It comes now. On the 6220 and the 7250i, one sent in the first minute after the phone was
+  switched on could be lost as well. Such a message now comes about a minute later.
+- A multimedia message gets the delivery report the phone asks for, one from each number it went to. *Phone content*
+  lists a report the phone keeps as "Delivery report: delivered".
 - *Incoming multimedia message…* takes a sound or a video beside the picture and the text, and *Sent multimedia messages*
   saves and sends back the sounds and videos of the messages the phone sent.
 - When the phone refuses a multimedia message, ngfxe says so, with the message's size. Some phones say nothing
@@ -75,10 +139,19 @@ on the command line. Each has a skin of its own, and ngfxe builds the flash imag
   goes through the operator as before, which fetches the secure page itself.
 - In the desktop app, a flash image that is a read-only file can be exported, a phone instance's folder with read-only
   files in it can be brought in, and an instance with such files can be duplicated. All three ended with an error.
+- The phone's SIM card checks its codes. The phone can ask for the PIN when it starts, PIN and PIN2 can be changed, and
+  fixed dialling works where the phone's menus have it. The SIM card's row in *Configuration* says which PIN and PIN2 a
+  card starts with. A phone you already have gets this at its next start, and the contacts and messages on its card
+  stay.
 - The network offers its call services: a second caller waits during a call, calls can be diverted to a voice mailbox or
   barred, a text message gets the delivery report the phone asks for, and service codes such as `*100#` are answered.
 - *Incoming call…* works during a call, and the item that ends a call from the other side names the caller, such as
   *+15550123 hangs up*.
+- A text message no longer comes twice when you make a call or send a text while it is arriving.
+- A phone set to send its text messages over GPRS and to stay connected sends them within seconds. Before, a message
+  could wait almost a minute first.
+- When a phone restarted just as a text message was being delivered, no call and no message reached it any more. They
+  now do, and that message comes again.
 - *Incoming call…* right after a multimedia message could come to nothing, without a word. The network now tries to reach
   the phone for 15 seconds instead of 4, and ngfxe says so if a call didn't reach it.
 - *Incoming text message…* is now *Incoming message…*, as it sends more than text messages. A text message is still the
@@ -93,6 +166,28 @@ on the command line. Each has a skin of its own, and ngfxe builds the flash imag
 - *Incoming message…* also sends a flash message, a text the phone shows as soon as it comes.
 - *Incoming message…* also sends a position request: somebody asks the network where the phone is. The phone shows
   who asks, you accept or refuse on the phone, and ngfxe says what the phone answered. No position is measured or given.
+  The 3220, 5140, 6020 and the 6220 with firmware 04.08 take such a request.
+- The 6220, the 5140, the 3220 and the 6020 read and send e-mail with their own E-mail program, from a mailbox inside
+  ngfxe that reaches nobody else and is kept with the phone. *Incoming e-mail…* and *Sent e-mail* are under *Network*.
+- The 5140, the 3220 and the 6020 take that mailbox from the operator's settings. The 6220's is typed in on the phone,
+  and *Incoming e-mail…* shows what to type. On the 3220 and the 6020, E-mail opens for the first time only with an
+  earlier date set in the phone: the *Quick guide* has the steps.
+- The 6020's first firmware, 03.52, takes the operator's settings, so its browser, multimedia messages and Java apps
+  from the web work. Before, it filed the settings as an unknown file.
+- The 6220, 6610i, 7250i, 5140, 3220 and 6020 synchronise their contacts, calendar and to-dos with their own
+  Synchronisation program, which uses SyncML. *Synchronisation…*, under *Network*, holds the other side, inside ngfxe,
+  which reaches nobody else: add contact and calendar files there, synchronise on the phone, and save everything as
+  files.
+- The same window synchronises the 3220 and the 6020 over their cable, and the 6220, the 5140 and a 6020 with firmware
+  03.52 by infrared, as a PC does. That needs no settings in the phone.
+- The 6220 with firmware 04.08 has no synchronisation in ngfxe: switched off in the middle of one, its own software may
+  not synchronise its contacts again until they are all deleted. The same goes for any other version of the 6220 but
+  06.34. The window says so.
+- One of these phones that is switched off in the middle of a synchronisation forgets which of its contacts were new,
+  changed or deleted. A new or changed one comes to ngfxe once it is changed on the phone again. One deleted on the
+  phone stays in ngfxe, and does not go back to the phone by itself.
+- On the command line, `ngfxe irda gateway --modem PORT` gives a PC program the modem of a phone with infrared, so that
+  the PC gets on the internet through the phone. The guide has the steps.
 - On the command line, `--port-in STEP:FROM:PORT:TEXT` sends a text to a Java program that waits for one (at
   `sms://:PORT`), `--flash-in STEP:FROM:TEXT` a flash text, which the phone shows as it comes, and
   `--position-in STEP:NOTICE:FROM` a position request.
@@ -103,31 +198,115 @@ on the command line. Each has a skin of its own, and ngfxe builds the flash imag
   takes less of the phone's memory, as the menu promises, and Basic more so. High is what every photo was before.
 - The same phones' photos keep colour at the full height, as photos of a real 5140 do. Colour edges are a little finer
   and a photo is about a tenth larger.
+- The 5140 no longer restarts when its *Image sequence* takes a very noisy picture, as a webcam in a dark room makes.
 - *Picture file*, for the phone's camera, takes a JPEG too, turned the way the photo was taken.
 - A headset that names itself, or a loopset, left in the phone no longer starts voice dialling by itself on the 6220,
   the 5140, the 3220 and the 6020.
+- The radio of the 6220, 6610i, 7250i and 5140 plays two of its five stations in stereo with a headset that names itself
+  to the phone. With the basic headset it stays mono, as before.
+- The radio of the same four phones is heard through the phone's own loudspeaker too: *Options*, then *Loudspeaker*, in
+  the radio. Before, it was silent there. The volume keys change how loud it is.
+- The volume keys change how loud their radio is with a headset too. On the 6220, 6610i and 7250i it starts quieter
+  there than before: four presses up, it is as loud as it was.
 - *Headset button* also presses the button of a headset that names itself, of a loopset and of a music stand.
 - The phone notices at once when an accessory that names itself, such as a car kit, is pulled out. Before, it noticed at
   its next key press.
 - Choosing another accessory for the Pop-Port while one is in it works. The phone kept showing the first one before.
+- The desktop app brings the sound back by itself when the computer's sound output goes away, stops or changes, and the
+  phone runs on meanwhile. While there is no output, the status bar says "No sound output on this computer".
+- Desktop app: on a slow computer the phone's camera said "CAMERA BLOCKED" while Windows was still opening the
+  computer's camera. It now waits until Windows has answered.
+- The web app gives a slow sound output up to five seconds to start. Before, it started it again after less than half a
+  second, which could begin the wait anew each time. When you come back to the page, it checks that the sound keeps
+  playing, and tells you if it stops.
 - On phones and tablets, the back camera is used unless you choose another one.
 - On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
   closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.
 - A snapshot taken the first time a phone ran still starts and exports after its flash image was updated, rebuilt or
-  deleted. Before, ngfxe said that the image was no longer there. Snapshots made with 0.4.0 to 0.4.6 are covered too, as
-  long as their image hasn't been replaced yet. If there is no room to keep the old image for them, the update stops,
-  changes nothing and says what to do.
+  deleted. Before, ngfxe said that the image was no longer there. If there is no room to keep the old image, the update
+  stops, changes nothing and says what to do.
+- A snapshot made with 0.4.0 to 0.4.6 usually can't be continued in 0.4.7. ngfxe then says so and can make a new phone
+  from it: its memory is as it was that day, its SIM card as it is now. The phones themselves are kept, with their
+  contacts and messages, and start as usual. The snapshots 0.4.6 took of a 6220 or 6610i in HLE mode do go on, with
+  *Start from it* or *Restore*.
+- *Start from it* always starts the snapshot. With a phone last run by another version of ngfxe, it could start the
+  phone's own memory instead, without a word.
+- A snapshot taken while a 6220 or 6610i had its other DSP setting can't be loaded into the running phone. ngfxe now
+  says which setting it needs, and offers a new phone from the snapshot's memory. Before, it named only options of the
+  command line.
+- A phone goes on from its snapshot after you have changed a setting under *Network and internet*, all but *Emulate
+  operator network*. What you switched off stays off. Before, ngfxe said that an older version had made the snapshot.
+- When a snapshot can't be continued because the phone's network, SIM card, battery or camera is set differently now,
+  ngfxe names the setting and offers to make a phone from the snapshot. Before, it showed a long technical report.
+- A web page that was still loading when you stopped a phone or loaded a snapshot could show up later in place of the
+  page you opened next. That no longer happens. An app that had a connection open in the snapshot now learns at once
+  that it is gone. Before, it could wait up to a minute.
 - All snapshots of a phone start in its duplicate too. Before, those taken in the phone's second session or later
   didn't.
 - A phone made from your own firmware file: a snapshot taken the first time it ran still starts after the phone has run
   again.
+- At a few widths of the window a phone's page was empty, for example the 6020's and the 2300's on a screen 1600 pixels
+  wide with its scaling at 150 %. The page now stays at every width.
+- *Export phone instance…* saves nothing when a part of the phone can't be read, and says which part and why. Before, it
+  saved the phone without that part.
+- Web app: ngfxe pages opened at the same moment, as when the browser restores its tabs, all show your phones. Before,
+  one could open without them until it was loaded again.
+- Web app: a phone that is open in another tab can't be deleted or reset. ngfxe names the phone and says what to do.
+- Web app: in Safari, starting a phone failed at once while another tab still had its files open, for example a tab that
+  was just closing. The start now waits for that tab, as in other browsers.
+- Web app: a tab writes nothing more into a phone you have taken over in another tab.
+- Web app: where the browser's storage doesn't let ngfxe read a phone's newest changes, *Export* and *Duplicate* end
+  with an error that names the file. Before, they left the changes out without a word.
+- Web app: where the browser's storage stopped answering for one of a phone's files, everything asked for after it
+  waited until the page was loaded anew. It now waits 35 seconds at most.
+- Web app: when the browser closes the page by itself while a phone runs, as browsers on phones do when they need the
+  memory, Home says so when you come back, and a button starts that phone again.
+- Web app: coming back to ngfxe with the browser's Back button could show "The emulator failed" until the page had
+  loaded again. It now shows the start.
+- Web app: Chrome deletes a site's files when the disk is full or when you clear the site's data. If that happened while
+  a phone ran, *Stop* hung, and so did taking the phone over in another tab. Both work now. The phone itself is not kept
+  then, but while it still runs, *Export phone instance…* saves it as it is at that moment, without its snapshots,
+  screenshots and captured sounds.
+- Web app: on a network that takes a request and never answers it, the page stood at "Starting the emulator…". It now
+  starts after 4 seconds, or after 15 the first time.
+- Web app: on an iPhone the browser's loading bar could stay over a page that was all there, after Back or in a tab that
+  was opened again. It now goes away.
+- Web app: closing the page at the very moment a phone was stopped could mix two saved states of its memory. It no
+  longer does.
+- Web app: in a private window of some browsers, leaving the page while a phone ran could keep ngfxe from opening again:
+  it stood at its start without a word. ngfxe now uses the browser's storage in a way that avoids this. If the storage
+  still gives no answer for 15 seconds, ngfxe says so: "The browser's storage doesn't answer. Close this tab, then open
+  ngfxe in a new one."
+- Web app: when the browser has no room for the zip file of an export, ngfxe says so and what to leave out.
+- Web app: saving or exporting a lot of files takes much less of the browser's memory.
+- Web app: in a private window of Safari, calls with the microphone still use more and more of the browser's memory, but
+  less than before.
+- Web app: a snapshot saved while the phone is still starting keeps the name you gave it.
+- Desktop app: starting ngfxe twice brings the open window to the front instead of opening a second one on the same
+  phones.
+- Saving a file the phone is still writing no longer waits up to 90 seconds for nothing.
+- A PC tool that closes the cable's connection and opens it again at once is no longer refused as a second one.
+- Landing page: it says how ngfxe works and names the fourteen phones it runs. A link to it shared in a chat shows a
+  title, a description and a picture.
+- ngfxe has a new icon, a plain Nokia 6220 in one colour.
 - After a page was in the background, the browser sometimes needs a new output for the sound. The phone's sound now goes
   on at once there if the emulator kept up for the last ten seconds. Before, it stopped for as long as *Sound buffer*
   says, 1.5 seconds unless changed, and then played that much behind the picture.
 - Web app: after a key in a call, the other side could stop for 1.5 seconds at the next pause in the speech. On the 6220
   this now happens a little less often if your computer keeps up.
-- The install queue says what to do on the phone when it is your turn, and why a file did not go. In a phone's browser the
-  emulated phone keeps its size while the queue is open.
+- What a phone sends by infrared comes to ngfxe, which shows it beside the phone and offers to save it: a picture from
+  the Gallery of the 6220, 5140 and 6020, a contact's business card from the 6610i, 7250i and 8310.
+- The 8310 takes business cards by infrared, with *Install content…*.
+- In a phone's *Actions*, the words under *Install content…* name only the kinds of files that phone takes. Before, they
+  named music, video clips and recordings for every phone.
+- A damaged skin file is refused. Before, it could stop the phone that was running.
+- The new phone dialog shows all of a phone's settings also when its flash image is kept twice. Before, some were
+  missing, and a new 8310 could start with page conversion off.
+- *Send and receive files*, the former *Install queue*, says what to do on the phone when it is your turn, and why a
+  file did not go. Phones without infrared or Bluetooth keep the old name. In a phone's browser the emulated phone keeps
+  its size while it is open.
+- *Send and receive files* is tidier: the file being sent is at the top, the others are under *Received from the phone*,
+  *Not sent*, *Waiting* and *Done*, and files you add show in the list at once.
 - With a headset in and *Use text phone* on in the phone's enhancement settings, an incoming call ended the emulator.
   The call now rings and can be answered.
 - Calling by voice on the 8310 finds the names on the SIM card too. Before, it found only those in the phone's own
