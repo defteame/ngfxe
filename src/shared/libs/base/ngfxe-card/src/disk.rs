@@ -63,13 +63,16 @@ pub enum DiskError {
     /// Raw contents of a size no chip here has.
     #[error("{0} bytes are no DiskOnChip's contents (69,206,016 for each of its one or two floors)")]
     Size(u64),
+    /// A chip of another size than the one it is laid in: its bytes, and that one's.
+    #[error("{0} bytes, where the chip holds {1}")]
+    Other(u64, u64),
 }
 
 /// A block's bytes; `None`: erased.
 type Block = Option<Arc<[u8]>>;
 
-/// A DiskOnChip's blocks. Two are equal that hold the same now and were made the same.
-#[derive(Clone, Debug)]
+/// A DiskOnChip's blocks. Two are equal that hold the same now and were made the same. The default is of no chip.
+#[derive(Clone, Debug, Default)]
 pub struct Disk {
     /// The blocks as the phone was made with them.
     laid: Arc<[Block]>,

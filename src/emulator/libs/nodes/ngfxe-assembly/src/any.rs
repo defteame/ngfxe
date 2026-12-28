@@ -297,6 +297,12 @@ impl PhoneIo for AnyNode {
     fn memory_card(&self) -> Option<ngfxe_card::Image> {
         each!(self, n => PhoneIo::memory_card(&**n))
     }
+    fn disk_changes(&self) -> Option<u64> {
+        each!(self, n => PhoneIo::disk_changes(&**n))
+    }
+    fn disk(&self) -> Option<ngfxe_card::disk::Disk> {
+        each!(self, n => PhoneIo::disk(&**n))
+    }
     fn sim_card(&self) -> Option<Vec<u8>> {
         each!(self, n => PhoneIo::sim_card(&**n))
     }

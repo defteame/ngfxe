@@ -453,11 +453,11 @@ fn a_snapshot_gives_the_flash_of_every_die() {
         assert!(has[..] != image[..], "{id}: the word is not in the die");
         let snap = a.machine.snapshot(ngfxe_emu_state::d4sn::SnapId::default()).unwrap();
         let file = ngfxe_emu_state::d4sn::File::parse(&snap, "a.snap").expect("a snapshot");
-        let read = ngfxe_assembly::media::of(&file, &image).expect("its media");
+        let read = ngfxe_assembly::media::of(&file, &image, &mut |_| None).expect("its media");
         assert_eq!(read.len(), 1, "{id}");
         assert_eq!(read[0].slot, format!("{}.{NOR_SLOT}", ngfxe_node_wd2::NODE), "{id}");
         assert!(read[0].bytes == has, "{id}: another flash than the machine's");
-        let other = ngfxe_assembly::media::of(&file, &image[2..]);
+        let other = ngfxe_assembly::media::of(&file, &image[2..], &mut |_| None);
         assert_eq!(other.unwrap_err(), "it was not taken on this flash image", "{id}");
     }
 }

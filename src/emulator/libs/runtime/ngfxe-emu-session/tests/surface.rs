@@ -228,10 +228,10 @@ fn a_snapshot_is_read_through_the_session() {
     assert_eq!(ngfxe_emu_session::snapshot::die_of(head), Some(s.assembled().id.die));
     // and holds the phone's media over that die, as the session has them
     let die = &laid[0].1;
-    let read = ngfxe_emu_session::snapshot::media(&snap, die).expect("its media");
+    let read = ngfxe_emu_session::snapshot::media(&snap, die, &mut |_| None).expect("its media");
     let read: Vec<(String, Vec<u8>)> = read.into_iter().map(|m| (m.slot, m.bytes)).collect();
     assert!(read == media(&s), "{:?}", read.iter().map(|m| &m.0).collect::<Vec<_>>());
-    let other = ngfxe_emu_session::snapshot::media(&snap, &die[1..]);
+    let other = ngfxe_emu_session::snapshot::media(&snap, &die[1..], &mut |_| None);
     assert_eq!(other.expect_err("another die"), "it was not taken on this flash image");
-    assert!(ngfxe_emu_session::snapshot::media(b"no snapshot", die).is_err());
+    assert!(ngfxe_emu_session::snapshot::media(b"no snapshot", die, &mut |_| None).is_err());
 }

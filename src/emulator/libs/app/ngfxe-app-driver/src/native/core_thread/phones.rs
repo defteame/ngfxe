@@ -704,9 +704,14 @@ pub(super) fn memory_in(
     use ngfxe_emu_session::open::media::{MMC, SIM, beside};
     let file = std::fs::read(snap).map_err(|e| format!("{}: {e}", snap.display()))?;
     let (start, laid) = snapshot_start(dir, snap, image).ok_or_else(|| startdie::NO_START_DIE.to_owned())?;
-    let card = launch::read_from(Path::new(&beside(&start.display().to_string(), MMC))).ok();
+    let at_start = |slot| beside(&start.display().to_string(), slot);
+    let disk = |slot| launch::read_upto(Path::new(&at_start(slot)), ngfxe_card::disk::FILE_MAX).ok();
+    let its = crate::snapshot_memory::BesideDie {
+        card: launch::read_from(Path::new(&at_start(MMC))).ok(),
+        disk: snapshot::read_over(&file).and_then(disk),
+    };
     let with_sim = sim != SimChoice::None && Path::new(&beside(&dir.die().to_string_lossy(), SIM)).is_file();
-    crate::snapshot_memory::memory(&file, &laid, card.as_deref(), dir.card().is_file(), with_sim)
+    crate::snapshot_memory::memory(&file, &laid, its, dir.card().is_file(), with_sim)
 }
 
 /// The start the snapshot `snap` was taken on (`ngfxe_app_shell::startdie::Start`): the die its head names

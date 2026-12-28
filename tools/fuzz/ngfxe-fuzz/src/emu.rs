@@ -77,7 +77,7 @@ pub fn d4sn(data: &[u8]) {
     opaque_round_trip(data);
     let _ = d4sn::File::parse(data, "fuzz");
     let _ = diff::buffers(data, data);
-    let _ = ngfxe_emu_session::snapshot::media(data, &[]);
+    let _ = ngfxe_emu_session::snapshot::media(data, &[], &mut |_| None);
 }
 
 /// The snapshot schema (the TSV of `ngfxe_emu_state::schema`): the text before the first NUL parsed, the bytes after it

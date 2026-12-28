@@ -19,22 +19,43 @@ pub fn die_of(head: &[u8]) -> Option<u64> {
 }
 
 /// The phone's media as the snapshot `file` holds them, the one the image is laid in first. A snapshot has only what
-/// differs from the die its session started from, `laid` ([`die_of`] names it).
+/// differs from the die its session started from, `laid` ([`die_of`] names it), and of a DiskOnChip what differs from the
+/// one the phone was made with: `beside` gives the phone's file of it, asked for by its slot (`ape.nand`) where the
+/// snapshot has one, and no other medium is asked for.
 ///
 /// # Errors
-/// In words: no snapshot this build reads, or not taken on `laid`.
-pub fn media(file: &[u8], laid: &[u8]) -> Result<Vec<Medium>, String> {
+/// In words: no snapshot this build reads, not taken on `laid`, or `beside` has not the phone's file.
+pub fn media(file: &[u8], laid: &[u8], beside: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Result<Vec<Medium>, String> {
     let f = d4sn::File::parse(file, "the snapshot").map_err(|e| e.why)?;
-    ngfxe_assembly::media::of(&f, laid)
+    ngfxe_assembly::media::of(&f, laid, beside)
 }
 
 /// The phone's flash image alone ([`media`]'s first).
 ///
 /// # Errors
-/// As [`media`].
+/// In words: no snapshot this build reads, or not taken on `laid`.
 pub fn flash(file: &[u8], laid: &[u8]) -> Result<Vec<u8>, String> {
-    let first = media(file, laid)?.into_iter().next();
-    Ok(first.map(|m| m.bytes).unwrap_or_default())
+    let f = d4sn::File::parse(file, "the snapshot").map_err(|e| e.why)?;
+    ngfxe_assembly::media::flash(&f, laid).map(|m| m.bytes)
+}
+
+/// The slot whose file beside the die [`media`] asks for with the snapshot `file`: a DiskOnChip's; `None` where its phone
+/// has none, or it does not read.
+#[must_use]
+pub fn read_over(file: &[u8]) -> Option<&'static str> {
+    let f = d4sn::File::parse(file, "the snapshot").ok()?;
+    ngfxe_assembly::media::disk_made(&f).map(|_| ngfxe_desc::media::slot::NAND)
+}
+
+/// Whether the snapshot `file` loads on a phone whose DiskOnChip's file is `beside`: it holds none, or one made as that
+/// one was.
+#[must_use]
+pub fn disk_fits(file: &[u8], beside: Option<&[u8]>) -> bool {
+    let made = beside
+        .and_then(|b| ngfxe_card::disk::Disk::open(b).ok())
+        .map(|d| d.made());
+    d4sn::File::parse(file, "the snapshot")
+        .is_ok_and(|f| ngfxe_assembly::media::disk_made(&f).is_none_or(|n| Some(n) == made))
 }
 
 /// The memory card the snapshot `file` was taken with, as its session laid it: its sectors and digest, what [`card_fits`]

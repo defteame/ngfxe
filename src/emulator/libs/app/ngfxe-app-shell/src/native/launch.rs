@@ -168,11 +168,18 @@ pub fn packed(path: &Path) -> PathBuf {
 /// # Errors
 /// The file's read, in the host's words (neither there: not found); a packed copy that does not inflate, in words.
 pub fn read_from(path: &Path) -> std::io::Result<Vec<u8>> {
+    read_upto(path, crate::image::STAGE_MAX)
+}
+
+/// [`read_from`], a packed copy inflated to at most `most` bytes: a DiskOnChip's is longer than an image.
+///
+/// # Errors
+/// As [`read_from`]'s.
+pub fn read_upto(path: &Path, most: u64) -> std::io::Result<Vec<u8>> {
     match std::fs::read(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             if let Ok(gz) = std::fs::read(packed(path)) {
-                let most = usize::try_from(crate::image::STAGE_MAX).unwrap_or(usize::MAX);
-                return ngfxe_host::gzip::unpack(&gz, most)
+                return ngfxe_host::gzip::unpack(&gz, usize::try_from(most).unwrap_or(usize::MAX))
                     .map_err(|why| std::io::Error::other(format!("{}: {why}", packed(path).display())));
             }
             // a replay's card, kept once for every start that had it where its folder could not link to it

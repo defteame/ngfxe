@@ -771,6 +771,46 @@ mod tests {
         assert!(bytes.starts_with(b"lcd=lds172;sim=mini;"));
     }
 
+    /// A medium is known in a snapshot's rows by every byte it held as the run started, on every board, and only a
+    /// DiskOnChip by the chip its phone was made with.
+    #[cfg(feature = "node-upp")]
+    #[test]
+    fn a_medium_is_known_by_its_bytes_and_a_diskonchip_by_the_chip_as_made() {
+        use ngfxe_desc::{SocKind, media::slot};
+        use ngfxe_digest::fnv::{FNV1A64_OFFSET, fnv1a64};
+        use ngfxe_emu_core::surface::PhoneIo as _;
+
+        let mut seen = 0;
+        for b in ngfxe_catalogue::CATALOGUE.boards() {
+            let (m, s) = super::blank_machine(b.id).unwrap_or_else(|e| panic!("board {}: {e}", b.id));
+            for (i, n) in m.nodes().iter().enumerate() {
+                let desc = b.nodes.iter().find(|d| d.id == s.nodes()[i]).expect("its node");
+                let rows = super::media_rows(&s, (i, n), desc, true);
+                assert_eq!(rows.len(), n.media(), "board {}", b.id);
+                for (k, row) in rows.iter().enumerate() {
+                    let medium = n.medium(k).expect("its medium");
+                    assert_eq!(row.len, medium.len(), "board {}: {}", b.id, row.slot);
+                    let mut bytes = FNV1A64_OFFSET;
+                    medium
+                        .pages(1 << 16, |_, p| bytes = fnv1a64(bytes, p))
+                        .unwrap_or_else(|e| panic!("board {}: {e}", b.id));
+                    let chip = desc.silicon.soc == SocKind::Omap1 && medium.name == slot::NAND;
+                    let blocks = u32::try_from(medium.len() / ngfxe_card::disk::BLOCK as u64).expect("its blocks");
+                    let want = if chip {
+                        ngfxe_card::disk::Disk::erased(blocks)
+                            .expect("a chip of its size")
+                            .made()
+                    } else {
+                        bytes
+                    };
+                    assert_eq!(row.digest, want, "board {}: {}", b.id, row.slot);
+                    seen += 1;
+                }
+            }
+        }
+        assert!(seen >= 4, "the media of the catalogue's reference boards: {seen}");
+    }
+
     /// Without its node crate, each registered board is refused at `blank_machine` with its die and line named.
     /// `cargo xtask check-features` runs it (`--no-default-features --features ngfxe-catalogue/upp`).
     #[cfg(not(feature = "node-upp"))]

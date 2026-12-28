@@ -1049,10 +1049,20 @@ async fn image_in(w: &Shared, store: &Store, key: &str, file: &str) -> Result<Ve
     let image = Box::pin(row(w, store, &phone_key(dir.slug()))).await;
     let image = image.map_or_else(|| dir.die(), |(img, _)| img.path.display().to_string());
     let bytes = store.read(file).await?.ok_or_else(|| format!("{file} is gone"))?;
-    let (_, laid) = snapshot_start(store, &dir, file, &image)
+    let (start, laid) = snapshot_start(store, &dir, file, &image)
         .await
         .ok_or_else(|| NO_START_DIE.to_owned())?;
-    snapshot::media(&bytes, &laid)
+    let mut disk = read_over(store, &start, &bytes).await;
+    snapshot::media(&bytes, &laid, &mut |_| disk.take())
+}
+
+/// The file beside the die `start` that the snapshot `bytes` is read over (`snapshot::read_over`), where it has one.
+async fn read_over(store: &Store, start: &str, bytes: &[u8]) -> Option<Vec<u8>> {
+    let at = ngfxe_emu_session::open::media::beside(start, snapshot::read_over(bytes)?);
+    super::power::read_upto(store, &at, ngfxe_card::disk::FILE_MAX)
+        .await
+        .ok()
+        .flatten()
 }
 
 /// The memory in the snapshot `file` of the phone folder `dir`, whose flash image is `image`: read over the start die it
@@ -1072,10 +1082,13 @@ pub(in crate::web) async fn memory_in(
     let (start, laid) = snapshot_start(store, dir, file, image)
         .await
         .ok_or_else(|| NO_START_DIE.to_owned())?;
-    let card = read_kept(store, &beside(&start, MMC)).await.ok().flatten();
+    let its = crate::snapshot_memory::BesideDie {
+        card: read_kept(store, &beside(&start, MMC)).await.ok().flatten(),
+        disk: read_over(store, &start, &snap).await,
+    };
     let has_card = store.exists(&super::media::own_card(dir)).await;
     let with_sim = sim != SimChoice::None && has_sim(store, dir).await;
-    crate::snapshot_memory::memory(&snap, &laid, card.as_deref(), has_card, with_sim)
+    crate::snapshot_memory::memory(&snap, &laid, its, has_card, with_sim)
 }
 
 /// Whether the phone in `dir` has a SIM card of its own kept: its file, or the journal's, which has it first

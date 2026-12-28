@@ -1294,7 +1294,11 @@ fn the_disk_on_chip_s_medium_has_the_chip_s_size() {
     medium.read_at(medium.len() - 4, &mut last).unwrap();
     assert_eq!(last, [0xFF; 4]);
 
-    let short = LaidMedia::one(DOC_SLOT, vec![0; 528].into_boxed_slice());
-    let why = build(short).err().unwrap().0;
-    assert!(why.ends_with("528 bytes, where the chip holds 138412032"), "{why}");
+    // no chip's size, and a chip of one floor in the place of one of two
+    for bytes in [528, 69_206_016] {
+        let short = LaidMedia::one(DOC_SLOT, vec![0; bytes].into_boxed_slice());
+        let why = build(short).err().unwrap().0;
+        let want = format!("{bytes} bytes, where the chip holds 138412032");
+        assert!(why.ends_with(&want), "{why}");
+    }
 }

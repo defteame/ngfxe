@@ -5,7 +5,6 @@
 use alloc::boxed::Box;
 use alloc::format;
 
-use ngfxe_bytes::ReadAt as _;
 use ngfxe_cpu_arm::Arm;
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_bus::{Backing, DecodeGeometry, DevId, Le, Region, Stores, View, kind};
@@ -68,15 +67,9 @@ impl Omap1Builder {
                 floors: f.floors,
                 ticks_per_us: crate::TIME_BASE.master_hz() / 1_000_000,
             });
-            if let Some(medium) = media.take(crate::DOC_SLOT)
-                && !doc.array.lay(&medium)
-            {
-                return Err(err(format!(
-                    "the medium of {}: {} bytes, where the chip holds {}",
-                    f.part,
-                    medium.len(),
-                    doc.array.len()
-                )));
+            if let Some(medium) = media.take(crate::DOC_SLOT) {
+                let laid = doc.array.lay(&medium);
+                laid.map_err(|e| err(format!("the medium of {}: {e}", f.part)))?;
             }
             devs.doc = Some(doc);
             devs.doc_line = f.irq_gpio.map(u32::from);

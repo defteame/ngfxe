@@ -728,6 +728,18 @@ pub trait PhoneIo {
         None
     }
 
+    /// A number that is another after each change of the node's DiskOnChip; `None` for a node without one. It counts nothing a
+    /// machine does: a restored machine's starts again.
+    fn disk_changes(&self) -> Option<u64> {
+        None
+    }
+
+    /// The node's DiskOnChip now, whose file a kept phone has beside its other media; `None` as for
+    /// [`PhoneIo::disk_changes`]. It shares its blocks with the chip in the machine until that writes them.
+    fn disk(&self) -> Option<ngfxe_card::disk::Disk> {
+        None
+    }
+
     /// What is on the card in the SIM holder now, in the card's own form, which a kept phone saves beside its media;
     /// `None` for an empty holder, or a node without one.
     fn sim_card(&self) -> Option<Vec<u8>> {

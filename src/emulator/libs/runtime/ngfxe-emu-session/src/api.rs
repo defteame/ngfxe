@@ -80,7 +80,7 @@ pub enum RunStop {
 #[derive(Clone)]
 pub struct Finish {
     /// The media to keep, each under its slot (the die `--nor-out` writes, a kept phone's slots). Each is a handle read
-    /// on demand: a copy of the medium as the session ended.
+    /// on demand: a copy of the medium as the session ended, a DiskOnChip's its file (`ngfxe_card::disk`).
     pub media: Vec<(MediaSlot, MediaHandle)>,
     /// The RTC to keep (`--rtc`).
     pub rtc: Option<RtcState>,

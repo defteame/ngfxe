@@ -5,7 +5,8 @@
 //!
 //! `media` writes the phone's memory as the snapshot holds it, each medium a file of its slot's name (`upp.nor`), which
 //! every tool that reads a flash image reads. A snapshot has only what differs from the flash image its run started from,
-//! so that image is needed: the one `--flash` names, else the one of the phone instance's folder the snapshot lies in.
+//! so that image is needed: the one `--flash` names, else the one of the phone instance's folder the snapshot lies in. Of
+//! a DiskOnChip it has what differs from the one its phone was made with, read from the file beside that image.
 //!
 //! A schema names the fields (`schema`): the file beside the snapshot (`FILE.schema.tsv`, as `ngfxe snapshot schema`
 //! writes it) or the one `--schema` names; else, when the machine is given after `--` (`ngfxe run`'s arguments), the
@@ -280,8 +281,8 @@ fn frame<'a>(bytes: &'a [u8], path: &str) -> Result<d4sn::File<'a>, String> {
 
 /// The die `file` was taken on among those its phone instance's folder keeps, as the apps find it (a replay's copy, or
 /// the image kept for its snapshots, packed beside its name, or as it is by an earlier version:
-/// `files::read_or_packed`).
-fn started_on(file: &Path, bytes: &[u8]) -> Result<Vec<u8>, String> {
+/// `files::read_or_packed`), and where it lies.
+fn started_on(file: &Path, bytes: &[u8]) -> Result<(PathBuf, Vec<u8>), String> {
     let at = std::path::absolute(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let phone = at.parent().and_then(Path::parent).unwrap_or(&at);
     let replays = phone.join(REPLAYS_DIR);
@@ -295,7 +296,6 @@ fn started_on(file: &Path, bytes: &[u8]) -> Result<Vec<u8>, String> {
             let kept = startdie::candidates(numbers, start, image, phone.join(MEDIA_DIR).join(NOR_FILE));
             startdie::find(kept, die, |c| files::read_or_packed(&c.to_string_lossy(), None).ok())
         })
-        .map(|(_, b)| b)
         .ok_or_else(|| {
             format!(
                 "{}: the flash image it was taken on is not beside it: name it with --flash",
@@ -314,11 +314,16 @@ fn media(con: &mut Console, file: &Path, out: &Path, flash: Option<&PathBuf>) ->
     let name = file.display().to_string();
     let bytes = read(&name)?;
     frame(&bytes, &name)?;
-    let laid = match flash {
-        Some(p) => read(&p.display().to_string())?,
+    let (start, laid) = match flash {
+        Some(p) => (p.clone(), read(&p.display().to_string())?),
         None => started_on(file, &bytes)?,
     };
-    let media = snapshot::media(&bytes, &laid).map_err(|e| format!("{name}: {e}"))?;
+    let mut beside = |slot: &str| {
+        let own = slot.rsplit_once('.').map_or(slot, |(_, own)| own);
+        let at = ngfxe_emu_session::open::media::beside(&start.to_string_lossy(), own);
+        files::read_or_packed(&at, None).ok()
+    };
+    let media = snapshot::media(&bytes, &laid, &mut beside).map_err(|e| format!("{name}: {e}"))?;
     std::fs::create_dir_all(out).map_err(|e| format!("cannot make {}: {e}", out.display()))?;
     for m in media {
         let to = out.join(&m.slot);

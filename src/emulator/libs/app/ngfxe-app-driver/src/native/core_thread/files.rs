@@ -177,10 +177,16 @@ impl ImageFrom {
             ImageFrom::Snapshot { file, replays, image } => {
                 let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
                 let die = bytes.get(..snapshot::HEAD).and_then(snapshot::die_of);
-                let (_, laid) = die
+                let (start, laid) = die
                     .and_then(|die| start_die(replays, image, die, |_| true))
                     .ok_or_else(|| NO_START_DIE.to_owned())?;
-                let mut files = image_export::of_media(&name, snapshot::media(&bytes, &laid)?).into_iter();
+                // the file beside it that the snapshot is read over, where it has one
+                let mut disk = snapshot::read_over(&bytes).and_then(|slot| {
+                    let at = ngfxe_emu_session::open::media::beside(&start.display().to_string(), slot);
+                    ngfxe_app_shell::native::launch::read_upto(Path::new(&at), ngfxe_card::disk::FILE_MAX).ok()
+                });
+                let media = snapshot::media(&bytes, &laid, &mut |_| disk.take())?;
+                let mut files = image_export::of_media(&name, media).into_iter();
                 let nor = files.next().map(|(_, b)| b).unwrap_or_default();
                 files
                     .try_for_each(|(out, b)| {

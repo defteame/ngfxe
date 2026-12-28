@@ -25,20 +25,31 @@ pub(crate) struct Memory {
     pub(crate) with_sim: bool,
 }
 
-/// The memory in the snapshot `snap`, taken on the die `laid` with the memory card `card` beside it, as its file;
-/// `has_card`: the phone has one in now, `with_sim`: and a SIM card of its own.
+/// What lies beside the die a snapshot was taken on, as its files.
+#[derive(Default)]
+pub(crate) struct BesideDie {
+    /// The memory card.
+    pub(crate) card: Option<Vec<u8>>,
+    /// The medium the snapshot is read over (`snapshot::read_over`), where it has one.
+    pub(crate) disk: Option<Vec<u8>>,
+}
+
+/// The memory in the snapshot `snap`, taken on the die `laid` with `beside` beside it; `has_card`: the phone has a memory
+/// card in now, `with_sim`: and a SIM card of its own.
 ///
 /// # Errors
 /// In words: no snapshot this build reads, or not taken on `laid`.
 pub(crate) fn memory(
     snap: &[u8],
     laid: &[u8],
-    card: Option<&[u8]>,
+    beside: BesideDie,
     has_card: bool,
     with_sim: bool,
 ) -> Result<Memory, String> {
-    let mut files = crate::image_export::of_media(NOR_FILE, snapshot::media(snap, laid)?);
-    let its = snapshot::memory_card(snap, card);
+    let BesideDie { card, mut disk } = beside;
+    let media = snapshot::media(snap, laid, &mut |_| disk.take())?;
+    let mut files = crate::image_export::of_media(NOR_FILE, media);
+    let its = snapshot::memory_card(snap, card.as_deref());
     let without_card = its.is_none() && (has_card || snapshot::card_of(snap).is_some());
     files.extend(its.map(|c| (CARD_FILE.to_owned(), c)));
     Ok(Memory {
@@ -436,6 +447,6 @@ mod tests {
     }
 
     fn memory_of_nothing() -> Result<Memory, String> {
-        memory(b"no snapshot", &[], None, false, false)
+        memory(b"no snapshot", &[], BesideDie::default(), false, false)
     }
 }

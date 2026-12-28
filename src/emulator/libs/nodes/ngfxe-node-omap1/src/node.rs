@@ -728,7 +728,8 @@ impl PhoneIo for Omap1Node {
     /// The DiskOnChip, then a card in the slot.
     fn medium(&self, i: usize) -> Option<MediaView<'_>> {
         let d = &self.fab.d;
-        let doc = d.doc.as_ref().map(|x| MediaView::new(crate::DOC_SLOT, &x.array));
+        let doc = d.doc.as_ref();
+        let doc = doc.map(|x| MediaView::over(crate::DOC_SLOT, &x.array, x.array.disk().made()));
         let card = d.slot.card.as_ref();
         let card = card.map(|x| MediaView::new(crate::MMC_SLOT, x.image()));
         doc.into_iter().chain(card).nth(i)
@@ -740,6 +741,14 @@ impl PhoneIo for Omap1Node {
 
     fn memory_card(&self) -> Option<ngfxe_card::Image> {
         self.fab.d.slot.card.as_ref().map(|c| c.image().clone())
+    }
+
+    fn disk_changes(&self) -> Option<u64> {
+        self.fab.d.doc.as_ref().map(|d| d.array.changes())
+    }
+
+    fn disk(&self) -> Option<ngfxe_card::disk::Disk> {
+        self.fab.d.doc.as_ref().map(|d| d.array.disk().clone())
     }
 
     fn input(&mut self, input: &Input) -> Applied {

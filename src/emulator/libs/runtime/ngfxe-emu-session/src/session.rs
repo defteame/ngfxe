@@ -1011,6 +1011,19 @@ impl Session {
         self.assembled.machine.nodes().iter().find_map(PhoneIo::memory_card)
     }
 
+    /// A number that is another after each change of the DiskOnChip, from the first node that has one
+    /// (`PhoneIo::disk_changes`): while it stays, the chip's file is what it was. `None` on a phone without one.
+    #[must_use]
+    pub fn disk_changes(&self) -> Option<u64> {
+        self.assembled.machine.nodes().iter().find_map(PhoneIo::disk_changes)
+    }
+
+    /// The DiskOnChip now, whose file a kept phone has beside its die (`ngfxe_card::disk`). `None` on a phone without one.
+    #[must_use]
+    pub fn disk(&self) -> Option<ngfxe_card::disk::Disk> {
+        self.assembled.machine.nodes().iter().find_map(PhoneIo::disk)
+    }
+
     /// What is on the SIM card now, from the first node whose holder has one (`PhoneIo::sim_card`): what a kept phone
     /// saves beside its die ([`crate::open::media::SIM`]). `None` with the holder empty.
     #[must_use]
@@ -1031,10 +1044,18 @@ impl Session {
             media: if broken.is_some() {
                 Vec::new()
             } else {
-                // a handle to each, read on demand once the machine is gone (a medium that cannot be read is left out)
+                // a handle to each, read on demand once the machine is gone (a medium that cannot be read is left out);
+                // a DiskOnChip's as its file, which begins with the chip as the phone was made with it
+                let disk = || -> Option<io::MediaHandle> {
+                    let file = self.disk()?.to_file();
+                    Some(alloc::sync::Arc::new(ngfxe_bytes::Memory::new(file)))
+                };
                 self.media()
                     .into_iter()
-                    .filter_map(|(slot, m)| Some((slot, m.to_handle().ok()?)))
+                    .filter_map(|(slot, m)| {
+                        let handle = if m.made().is_some() { disk() } else { m.to_handle().ok() };
+                        Some((slot, handle?))
+                    })
                     .collect()
             },
             rtc: broken.is_none().then(|| self.rtc()),

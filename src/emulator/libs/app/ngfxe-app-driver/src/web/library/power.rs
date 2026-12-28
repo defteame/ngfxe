@@ -114,6 +114,14 @@ pub(super) async fn snapshot_start(
 /// # Errors
 /// The storage's, or why the packed copy does not inflate.
 pub(super) async fn read_kept(store: &Store, path: &str) -> Result<Option<Vec<u8>>, String> {
+    read_upto(store, path, ngfxe_app_shell::image::STAGE_MAX).await
+}
+
+/// [`read_kept`], a packed copy inflated to at most `most` bytes: a DiskOnChip's is longer than an image.
+///
+/// # Errors
+/// As [`read_kept`]'s.
+pub(super) async fn read_upto(store: &Store, path: &str, most: u64) -> Result<Option<Vec<u8>>, String> {
     if let Some(b) = store.read(path).await? {
         return Ok(Some(b));
     }
@@ -122,8 +130,7 @@ pub(super) async fn read_kept(store: &Store, path: &str) -> Result<Option<Vec<u8
         // a replay's card, kept once for every start that had it
         return read_shared_card(store, path).await;
     };
-    let most = usize::try_from(ngfxe_app_shell::image::STAGE_MAX).unwrap_or(usize::MAX);
-    ngfxe_host::gzip::unpack(&gz, most)
+    ngfxe_host::gzip::unpack(&gz, usize::try_from(most).unwrap_or(usize::MAX))
         .map(Some)
         .map_err(|why| format!("{packed}: {why}"))
 }

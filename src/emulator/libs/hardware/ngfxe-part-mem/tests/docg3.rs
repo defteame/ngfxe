@@ -5,7 +5,7 @@
 use ngfxe_bytes::ReadAt as _;
 use ngfxe_device_bench::{Bench, round_trip};
 use ngfxe_emu_core::{Time, Timed};
-use ngfxe_part_mem::docg3::array::{CELL, PAGES};
+use ngfxe_part_mem::docg3::array::{self, CELL, PAGES};
 use ngfxe_part_mem::docg3::ecc::{bch, hamming};
 use ngfxe_part_mem::docg3::{
     BOOT, DATA, DocG3, DocG3Config, ECC_BCH, ECC_ERROR, ECC_HAMMING, ECC_READ, ECC_WRITTEN, ERASE_US, ONE_BYTE,
@@ -525,8 +525,9 @@ fn a_medium_laid_reads_back_and_holds_only_what_is_written() {
     let mut medium = vec![0xFF; len];
     let at = 5 * PAGES * CELL + 3 * CELL + 20;
     medium[at] = 0x12;
-    assert!(!a.lay(&medium[1..]), "a medium of another size");
-    assert!(a.lay(&medium));
+    assert!(a.lay(&medium[1..]).is_err(), "a medium of another size");
+    assert!(a.lay(&[&medium[..], &medium[..]].concat()).is_err(), "another chip's");
+    a.lay(&medium).unwrap();
     assert_eq!(a.held(), 1);
     let mut cell = [0; CELL];
     a.read(5 * PAGES + 3, &mut cell);
@@ -535,4 +536,103 @@ fn a_medium_laid_reads_back_and_holds_only_what_is_written() {
     a.read_exact_at(0, &mut back).unwrap();
     assert!(back == medium);
     assert_eq!(a.read_at(len as u64, &mut cell).unwrap(), 0);
+}
+
+/// A snapshot of the array holds the blocks that differ from the chip as made, however they came to: written, erased, or
+/// written where nothing was. A block erased and written back is none of them.
+#[test]
+fn a_snapshot_holds_what_differs_from_the_chip_as_made() {
+    let mut a = DocG3::new(Doc::new(1).d.cfg).array;
+    let mut medium = vec![0xFF; a.len() as usize];
+    let block = PAGES * CELL;
+    for n in 0..40 {
+        medium[n * block..][..CELL].fill(n as u8);
+    }
+    a.lay(&medium).unwrap();
+    let mut twin = a.clone();
+    let before = round_trip("medium", &mut a, &mut twin).len();
+
+    assert!(a.erase(3) && a.program(3 * PAGES, &[3; CELL]), "written back");
+    let len = round_trip("medium", &mut a, &mut twin).len();
+    assert_eq!(len, before, "nothing differs but an erase count");
+
+    assert!(a.program(5 * PAGES + 9, &[0; CELL]) && a.erase(7) && a.program(90 * PAGES, &[1; CELL]));
+    assert_eq!((a.held(), a.erases(3), a.erases(7)), (40, 1, 1));
+    let saved = round_trip("medium", &mut a, &mut twin);
+    assert_eq!(
+        saved.len(),
+        before + 3 * 5 + 2 * block,
+        "blocks 5 and 90 whole, block 7 erased"
+    );
+    assert!(twin == a);
+
+    // a phone kept from then on, started from its file, takes a snapshot from before: what it wrote since is gone
+    let mut kept = DocG3::new(Doc::new(1).d.cfg).array;
+    kept.lay(&a.disk().to_file()).unwrap();
+    assert!(kept.disk() == a.disk());
+    let mut early = DocG3::new(Doc::new(1).d.cfg).array;
+    early.lay(&medium).unwrap();
+    let saved = ngfxe_emu_state::save("medium", &mut early).unwrap();
+    let changes = kept.changes();
+    ngfxe_emu_state::load("medium", &mut kept, &saved).unwrap();
+    assert!(kept == early && kept.changes() != changes);
+    let mut read = vec![0; medium.len()];
+    kept.read_exact_at(0, &mut read).unwrap();
+    assert!(read == medium);
+}
+
+/// A snapshot loads on a phone made with the same chip alone; on another nothing is changed. It is read over that chip's
+/// file without a machine too.
+#[test]
+fn a_snapshot_of_another_chip_is_refused() {
+    let cfg = Doc::new(1).d.cfg;
+    let mut a = DocG3::new(cfg).array;
+    let mut medium = vec![0xFF; a.len() as usize];
+    medium[7] = 0;
+    a.lay(&medium).unwrap();
+    assert!(a.program(3 * PAGES, &[0; CELL]) && a.program(4 * PAGES, &[0; CELL]));
+    let mut saved = ngfxe_emu_state::save("medium", &mut a).unwrap();
+    assert_eq!(array::made_in(&saved), Some(a.disk().made()));
+    assert!(array::disk_of(&saved, &medium).unwrap() == *a.disk());
+
+    medium[7] = 1;
+    let mut other = DocG3::new(cfg).array;
+    other.lay(&medium).unwrap();
+    assert!(other.program(PAGES, &[0; CELL]) && other.erase(2));
+    let was = other.clone();
+    let why = ngfxe_emu_state::load("medium", &mut other, &saved).unwrap_err();
+    assert!(
+        format!("{why:?}").contains("the DiskOnChip the phone was made with"),
+        "{why:?}"
+    );
+    assert!(other == was);
+    assert_eq!(
+        array::disk_of(&saved, &medium).unwrap_err(),
+        "it was not taken on a phone made with this DiskOnChip"
+    );
+    assert!(array::disk_of(&saved, &medium[1..]).is_err());
+
+    // cut short, or a block out of its place
+    for bad in [&saved[..saved.len() - 1], &saved[..20]] {
+        assert!(ngfxe_emu_state::load("medium", &mut a.clone(), bad).is_err());
+    }
+    let second = saved.len() - PAGES * CELL - 5;
+    assert_eq!(saved[second..][..4], [4, 0, 0, 0]);
+    saved[second] = 3;
+    let why = ngfxe_emu_state::load("medium", &mut a, &saved).unwrap_err();
+    assert!(format!("{why:?}").contains("out of its place"), "{why:?}");
+}
+
+/// A host is told that the array changed, and not of a write or an erase that changed nothing.
+#[test]
+fn a_host_is_told_that_the_array_changed() {
+    let mut a = DocG3::new(Doc::new(1).d.cfg).array;
+    assert!(a.program(4 * PAGES, &[0; CELL]));
+    let look = a.changes();
+    let _ = ngfxe_emu_state::save("medium", &mut a).unwrap();
+    assert!(a.program(4 * PAGES + 1, &[0xFF; CELL]) && a.erase(100));
+    assert!(!a.program(a.pages(), &[0; CELL]) && !a.erase(2048));
+    assert_eq!(a.changes(), look);
+    assert!(a.erase(4));
+    assert_ne!(a.changes(), look);
 }
