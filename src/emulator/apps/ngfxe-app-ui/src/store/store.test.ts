@@ -1452,6 +1452,49 @@ describe("the window's commands", () => {
     expect(h.deps.prefs.get(`ngfxe.size.${key}.wide`)).toBe("");
   });
 
+  it("a phone whose software is told of its lid: brought there by the machine, the page after it", async () => {
+    const h = await runningStore("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
+    const s = () => h.store.getState();
+    const command = vi.spyOn(h.core, "command");
+    expect(s().phone?.status.pose).toBe(0);
+    expect(s().phone?.pose).toBeUndefined();
+    // where it starts is no news
+    expect(s().notice?.text).not.toBe("The phone is open");
+    s().setPose(1);
+    expect(command.mock.calls).toEqual([[{ cmd: "pose", pose: 1 }]]);
+    expect(s().phone).toMatchObject({ pose: 1, status: { pose: 1 } });
+    expect(s().notice).toMatchObject({ text: "The phone is closed", error: false });
+    // there already, or no such position: nothing asked
+    s().setPose(1);
+    s().setPose(2);
+    expect(command).toHaveBeenCalledTimes(1);
+    // the core refuses: the picture stands
+    command.mockImplementation(() => undefined);
+    s().setPose(0);
+    expect(command).toHaveBeenCalledTimes(2);
+    expect(s().phone?.pose).toBe(1);
+    command.mockRestore();
+    // paused, the machine's lid cannot move
+    h.core.command({ cmd: "pause" });
+    s().setPose(0);
+    expect(s().phone?.pose).toBe(1);
+    expect(s().notice?.text).toBe("Resume the phone first");
+    h.core.command({ cmd: "resume" });
+    // the machine's own word, as after a snapshot: followed
+    h.core.command({ cmd: "pose", pose: 0 });
+    expect(s().phone?.pose).toBe(0);
+    expect(s().notice?.text).toBe("The phone is open");
+  });
+
+  it("a phone whose lid is its look's alone: shown so at once, the machine not told", async () => {
+    const h = await runningStore("phone:two-pose", { mock: { tickMs: 20, skins: "poses" } });
+    const command = vi.spyOn(h.core, "command");
+    h.store.getState().setPose(1);
+    expect(h.store.getState().phone).toMatchObject({ pose: 1 });
+    expect(h.store.getState().phone?.status.pose).toBeUndefined();
+    expect(command).not.toHaveBeenCalled();
+  });
+
   it("the size of a phone with one for each pose: each kept for its own", async () => {
     const h = await phone();
     const s = () => h.store.getState();

@@ -191,8 +191,9 @@ export interface PhoneSession {
   photo: boolean;
   /** The views whose pictures could not be loaded in this session: not shown, though the options keep them. */
   lostViews?: readonly string[];
-  /** The pose shown, by its index in `face.poses` (none: the first, the face's default), as the person chose it (a
-   *  move on a view grabbed, or *View › Pose*) for a phone of several poses. */
+  /** The pose shown, by its index in `face.poses` (none: the first, the face's default), for a phone of several poses:
+   *  the one the machine is in (`PhoneStatus.pose`), or, where the phone's software is told of none, the one the
+   *  person chose. */
   pose?: number;
   /** Counts the power-ons: each has its own screen canvas (a restarted core draws on a new one). */
   session: number;
@@ -1326,8 +1327,9 @@ export interface AppState
   /** The views of the skin shown (`PhoneOptions.views`), kept with the phone; `said`: what the notices' live region
    *  says of the change (*Showing front and back*). */
   setViews(views: readonly string[], said?: string): void;
-  /** The pose the phone is shown in (an index into `face.poses`; one it has not: nothing changes), the views of that
-   *  pose shown; the notices' live region says it (*The phone is open*). */
+  /** The phone brought in a pose (an index into `face.poses`; one it has not: nothing changes): its lid moved, where its
+   *  software is told of it, and shown so once the machine's status says it; else the views of that pose shown alone.
+   *  The notices' live region says it (*The phone is open*). */
   setPose(pose: number): void;
   photoFailed(): void;
   /** A view's picture could not be loaded: the view is not shown in this session, and the page says so once. */

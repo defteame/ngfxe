@@ -490,19 +490,25 @@ Configuration switches it off, for every phone.
 A skin and the machine meet only in the names of the device's face (`ngfxe_skin::Device`), which `ngfxe-skin` makes
 from the board's face in the catalogue (`ngfxe_catalogue::face`):
 
-- its displays (`main`);
+- its displays (`main`, a communicator's `cover`);
 - its keys by name (`lsk`, `power`);
 - its lights;
 - its poses.
 
 A skin that names something the device lacks is not offered for it, with words listing what the device has.
 
+Each display has a canvas of its own, which the page gives the core by the display's number in the face's list
+(`Command::Display`).
+
 On a phone of several poses (a clamshell's closed and open) the page shows the views of the phone's current pose. A
 view's moves are the places that, grabbed, change the phone's pose. The button in the bar takes the pose that
-the current one leads to first (`FacePose::next`). A screen's `rotate` turns a display that shows
-turned in a view. A clamshell keeps one size as it opens and closes. A communicator is a phone closed and another machine
-open: each pose is as large as it fits, with the display it shows on whole pixels and a size of its own if one is
-chosen.
+the current one leads to first (`FacePose::next`). Where the phone's software is told of the pose (`FacePose::sensed`),
+both ask the machine to move its lid (`PhoneCommand::Pose`), and the page shows the pose the machine's status names
+(`PhoneStatus::pose`), also after a snapshot. Any other pose is the look's alone, and the page changes it at once.
+
+A screen's `rotate` turns a display that shows turned in a view. A clamshell keeps one size as it opens and closes. A
+communicator is a phone closed and another machine open: each pose is as large as it fits, with the display it shows on
+whole pixels and a size of its own if one is chosen.
 
 ### Outlines
 

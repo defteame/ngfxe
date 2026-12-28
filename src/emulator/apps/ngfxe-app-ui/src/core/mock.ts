@@ -2903,6 +2903,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           ...(f.sensors?.length && opts.compass !== undefined ? { compass: opts.compass } : {}),
           live_camera: live.camera,
           live_mic: live.mic,
+          // the position its lid's switch tells, where it has one: its first
+          ...(f.poses[0]?.sensed === true ? { pose: 0 } : {}),
           ...(opts.relay === "down"
             ? {
                 internet: {
@@ -3153,6 +3155,11 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           break;
         case "power_tap":
           if (named("power") >= 0) hold(p, named("power"), 200);
+          break;
+        case "pose":
+          if (p.face.poses[c.pose]?.sensed !== true) break;
+          p.status.pose = c.pose;
+          emitStatus();
           break;
         case "headset_button":
           if (named("hook") >= 0) hold(p, named("hook"), 300);

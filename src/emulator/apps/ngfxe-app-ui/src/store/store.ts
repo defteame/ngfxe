@@ -564,7 +564,16 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       core.on("status", (status) => {
         const p = get().phone;
         const ask = p?.startAsk === undefined ? undefined : askAfter(p.face, p.status, status, p.startAsk);
-        patchPhone(ask === undefined ? { status } : { status, startAsk: ask });
+        // the position the machine is in: its lid moved, or a snapshot brought its own
+        const pose = p && status.pose !== undefined && status.pose !== shownPose(p) ? status.pose : undefined;
+        patchPhone({
+          status,
+          ...(ask === undefined ? {} : { startAsk: ask }),
+          ...(pose === undefined ? {} : { pose }),
+        });
+        const to = pose === undefined ? undefined : p?.face.poses[pose];
+        // said as it moves; where the phone starts in it, its picture says it
+        if (to !== undefined && p?.status.pose !== undefined) get().showNotice({ text: poseWords(to), error: false });
         if (status.powered && p?.wasOn !== true) patchPhone({ wasOn: true });
         // *Switch on or off*'s switching off: said until the phone is off, or until it had its time to be
         const since = p?.poweringOff;
@@ -1681,6 +1690,12 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const p = get().phone;
         const to = p?.face.poses[pose];
         if (!p || to === undefined || shownPose(p) === pose) return;
+        // a position the phone's software is told of: the machine's lid moves, and the page follows its status
+        if (to.sensed) {
+          if (p.status.paused) get().showNotice({ text: "Resume the phone first", error: false });
+          else core.command({ cmd: "pose", pose });
+          return;
+        }
         patchPhone({ pose });
         get().showNotice({ text: poseWords(to), error: false });
       },
