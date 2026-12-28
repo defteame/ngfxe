@@ -127,6 +127,16 @@ describe("the messages", () => {
     });
   });
 
+  it("say what one that is no text can be, short in the list of them and whole where it is opened", async () => {
+    const { user } = await at("Messages", { still: true });
+    const talks = within(await within(region()).findByRole("list", { name: "Conversations" }));
+    const talk = await talks.findByRole("button", { name: /15550199/ });
+    expect(talk).toHaveTextContent("Data, not text");
+    await user.click(talk);
+    const said = within(await within(region()).findByRole("list", { name: "Messages" }));
+    expect(said.getByText("Data, not text: settings, a tone, a logo or a card.")).toBeInTheDocument();
+  });
+
   const filter = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(within(region()).getByRole("button", { name: "Filter" }));
     await user.click(await screen.findByRole("menuitemcheckbox", { name: "Show pre-built content" }));

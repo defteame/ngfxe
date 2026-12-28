@@ -14,7 +14,7 @@ export function TextWords({ m }: { m: TextMessage }) {
         </p>
       ) : m.picture === null ? (
         <p className="text-body text-muted-foreground">
-          {m.data ? "Data, not text: a tone, a logo or a card." : "No text."}
+          {m.data ? "Data, not text: settings, a tone, a logo or a card." : "No text."}
         </p>
       ) : null}
     </>
