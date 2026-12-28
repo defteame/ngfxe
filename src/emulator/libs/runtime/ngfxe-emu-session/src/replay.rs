@@ -47,6 +47,7 @@ pub fn entry_of(command: &Command) -> Option<ReplayEntry> {
         | Command::Plug { .. }
         | Command::Pointer { .. }
         | Command::Sensor { .. }
+        | Command::Pose(_)
         | Command::SmsIn { .. }
         | Command::CallIn { .. }
         | Command::Hangup

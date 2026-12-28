@@ -746,6 +746,10 @@ impl PhoneIo for Omap1Node {
         self.moved(input)
     }
 
+    fn switch(&self, id: u16) -> Option<u8> {
+        self.switch_at(id)
+    }
+
     fn report(&mut self, ask: &ReportAsk<'_>, out: &mut Vec<ReportSection>) {
         if matches!(ask, ReportAsk::Run { .. }) {
             out.push(ReportSection::of(crate::NODE, self.lines()));

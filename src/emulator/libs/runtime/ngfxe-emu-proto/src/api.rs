@@ -24,7 +24,7 @@ use alloc::vec::Vec;
 
 use serde::{Deserialize, Serialize};
 
-use crate::common::{DisplayId, KeyId, LightChange, LinkId, MediaSlot, PlugAction, PlugAt, RtcState, SensorId};
+use crate::common::{DisplayId, KeyId, LightChange, LinkId, MediaSlot, PlugAction, PlugAt, PoseId, RtcState, SensorId};
 use crate::options::{BatteryOptions, SessionOptions, SettingsFormat};
 use crate::payload::{
     Diagnostic, FrameFormat, HostPoint, InputKind, InputSupply, Line, Mailbox, MmsPart, NetAnswer, NetEvent,
@@ -322,6 +322,10 @@ pub enum Command {
         /// Who asks: a number or a name, as a text's sender ([`crate::sms::sender`]).
         from: String,
     },
+    /// The phone brought in another of its positions: its lid opened or closed (`Board::poses`). A position the board
+    /// lacks is unsupported. Slot: item 17a of the next step. A log needs no word at its start that it may hold one: only
+    /// a board with positions gives it one, and no build without this command had such a board.
+    Pose(PoseId),
 }
 
 /// Something the session tells the frontend, drained in order. Every printed line is an event carrying the run's exact

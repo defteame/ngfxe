@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The key, hold, plug and sensor commands. Each is queued in the machine's input queue for the next step, on the node
-//! the board wires it to, and logged when it lands (item 17a, [`crate::drivers`]). [`Keys`] holds them in between.
+//! The key, hold, plug, sensor and pose commands. Each is queued in the machine's input queue for the next step, on the
+//! node the board wires it to, and logged when it lands (item 17a, [`crate::drivers`]). [`Keys`] holds them in between.
 
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
@@ -10,7 +10,7 @@ use ngfxe_emu_core::NodeId;
 use ngfxe_emu_core::surface::{Input, sensor};
 use ngfxe_emu_machine::{InputEvent, InputFrom};
 use ngfxe_emu_proto::api::{Command, Event, ReplayRecord};
-use ngfxe_emu_proto::common::{KeyId, PlugAction, PlugAt, SensorId};
+use ngfxe_emu_proto::common::{KeyId, PlugAction, PlugAt, PoseId, SensorId};
 use ngfxe_emu_script::keys;
 
 use super::unsupported;
@@ -245,6 +245,34 @@ impl Session {
         self.drivers.keys.owed.push(Owed {
             event: e,
             command: Command::Sensor { id, value },
+        });
+    }
+
+    /// [`Command::Pose`]: the switch that tells the phone's software of the position, at the next step, on the node the
+    /// board says has it. A phone of one shape has no switch to move.
+    pub(super) fn pose_in(&mut self, id: PoseId, steps: u64) {
+        let pose = ngfxe_desc::pose::find(self.poses(), &id.0).and_then(|(_, p)| p.at);
+        let node = |at: &ngfxe_desc::SwitchAt| self.drivers.node_ids.iter().position(|n| *n == at.node);
+        let Some((at, node)) = pose.and_then(|at| Some((at, u8::try_from(node(&at)?).ok()?))) else {
+            self.drivers
+                .events
+                .push(unsupported(steps, "a position the phone does not have"));
+            return;
+        };
+        let e = InputEvent {
+            at: steps.saturating_add(1),
+            node: NodeId(node),
+            input: Input::Switch {
+                id: at.switch,
+                position: at.position,
+            },
+            wake: None,
+            from: InputFrom::Session,
+        };
+        self.assembled.machine.push_input(e);
+        self.drivers.keys.owed.push(Owed {
+            event: e,
+            command: Command::Pose(id),
         });
     }
 }

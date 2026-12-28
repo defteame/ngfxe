@@ -17,7 +17,7 @@
 use ngfxe_emu_testkit::synthetic;
 
 use ngfxe_emu_proto::api::{Command, Event, ReplayEntry};
-use ngfxe_emu_proto::common::{HostPath, KeyId, MediaSlot, PlugAction, PlugAt, SensorId};
+use ngfxe_emu_proto::common::{HostPath, KeyId, MediaSlot, PlugAction, PlugAt, PoseId, SensorId};
 use ngfxe_emu_proto::options::{ImageSource, Internet, SessionOptions};
 use ngfxe_emu_proto::smart::Smart;
 use ngfxe_emu_session::{GuestDuration, Session, SessionInputs};
@@ -121,6 +121,23 @@ fn a_command_lands_at_the_next_step_on_its_node_and_is_logged_there() {
         "every command logged with the step it landed in, in the order given"
     );
     assert!(s.status().plugs.charger, "the plug moved on the machine");
+}
+
+/// A phone of one shape has no position to be brought in: the command is refused, with a line and no record.
+#[test]
+fn a_phone_of_one_shape_has_no_other_position() {
+    let mut s = open(None);
+    let _ = s.run(GuestDuration::Steps(1_000));
+    let _ = said(&mut s);
+    assert!(s.poses().is_empty() && s.pose().is_none());
+    s.command(Command::Pose(PoseId(String::from("closed"))));
+    let _ = s.run(GuestDuration::Steps(10));
+    let (lines, log) = said(&mut s);
+    assert_eq!(log, []);
+    assert!(
+        matches!(&lines[..], [(_, line)] if line.contains("a position the phone does not have")),
+        "{lines:?}"
+    );
 }
 
 #[test]

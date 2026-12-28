@@ -4,7 +4,7 @@
 //!
 //! | Part | Commands |
 //! |---|---|
-//! | `keys` | `Key`, `Hold`, `Plug`, `Sensor`: queued for the next step, logged when they land ([`Keys`]) |
+//! | `keys` | `Key`, `Hold`, `Plug`, `Sensor`, `Pose`: queued for the next step, logged when they land ([`Keys`]) |
 //! | `links` | `LinkBytes`, `OpenLink` |
 //! | `live` | `CameraFrame`, `MicPcm`, `Supply`: logged as what the machine takes in |
 //! | `network` | `SmsIn`, `CallIn`, `Hangup`, `SettingsIn`, `ServiceIn`, `BroadcastIn`, `PortIn`, `SmartIn`, `FlashIn`, `PositionIn` into the network's script; the other host answers |
@@ -50,6 +50,7 @@ impl Session {
             Command::Hold { key, ms } => self.hold(key, ms, steps),
             Command::Plug { what, action } => self.plug(what, action, steps),
             Command::Sensor { id, value } => self.sensor(id, value, steps),
+            Command::Pose(id) => self.pose_in(id, steps),
             Command::SmsIn { ref from, ref text } => {
                 let what = NetHost::Sms {
                     from: from.clone(),

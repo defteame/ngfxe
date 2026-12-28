@@ -16,7 +16,8 @@ pub use ngfxe_emu_core::surface::{
 };
 
 use ngfxe_assembly::AnyNode;
-use ngfxe_desc::{Connector, KeyFunction};
+use ngfxe_desc::{Connector, KeyFunction, Pose};
+use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_proto::common::MediaSlot;
 
 use crate::Session;
@@ -53,6 +54,26 @@ impl Session {
     #[must_use]
     pub fn attached(&self) -> Vec<(&'static str, Option<&'static str>)> {
         attached_on(self.connectors(), &self.panel())
+    }
+
+    /// The positions a person brings the phone in (`Board::poses`), the one it is made in first.
+    #[must_use]
+    pub fn poses(&self) -> &'static [Pose] {
+        self.assembled.resolved.board.poses
+    }
+
+    /// The position the phone is in now, by its place in [`Session::poses`]: read from the switch the machine has, so a
+    /// restored snapshot brings back its own. `None` for a phone of one shape, which has no such switch.
+    #[must_use]
+    pub fn pose(&self) -> Option<usize> {
+        let ids = self.assembled.surface.nodes();
+        self.poses().iter().position(|p| {
+            p.at.is_some_and(|at| {
+                let node = ids.iter().position(|n| *n == at.node);
+                let node = node.and_then(|n| self.assembled.machine.nodes().get(n));
+                node.and_then(|n| n.switch(at.switch)) == Some(at.position)
+            })
+        })
     }
 
     /// The phone's lights as lit now, in the board's order (such as the display's and the keypad's).

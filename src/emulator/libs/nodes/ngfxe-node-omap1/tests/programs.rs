@@ -262,6 +262,17 @@ fn the_state_does_not_depend_on_how_the_run_is_cut() {
     }
 }
 
+/// `n` with every section of `state` loaded.
+fn restored(mut n: Omap1Node, state: &[Vec<u8>]) -> Omap1Node {
+    for (i, s) in state.iter().enumerate() {
+        let mut r = Loader::new("a node's section", s);
+        n.visit_section(i, &mut r);
+        assert_eq!((r.remaining(), r.into_error()), (0, None));
+    }
+    n.loaded();
+    n
+}
+
 #[test]
 fn a_saved_node_goes_on_as_the_one_it_was_saved_from() {
     let mut a = ticking();
@@ -272,13 +283,7 @@ fn a_saved_node_goes_on_as_the_one_it_was_saved_from() {
         "its TLBs hold what it walked"
     );
     let state = saved(&mut a);
-    let mut b = ticking();
-    for (i, s) in state.iter().enumerate() {
-        let mut r = Loader::new("a node's section", s);
-        b.visit_section(i, &mut r);
-        assert_eq!((r.remaining(), r.into_error()), (0, None));
-    }
-    b.loaded();
+    let mut b = restored(ticking(), &state);
     for n in [&mut a, &mut b] {
         run(n, ms(7));
         assert_eq!(word(n, RESULT), 6);
@@ -1024,6 +1029,23 @@ fn a_touch_screen_needs_its_display_and_its_chip_select() {
     for cs in [1, 3] {
         assert!(why(cs, true).ends_with(&format!("no chip select {cs} on the MicroWire for it")));
     }
+}
+
+/// The lid is open on a new node, and where it was put last on one that was saved and loaded. A node without the
+/// keyboard's controller has no lid, and no node a second switch.
+#[test]
+fn the_lid_is_told_as_it_stands() {
+    let mut a = support::keyed_node_of(reads_the_keyboard());
+    assert_eq!((a.switch(LID), a.switch(LID + 1)), (Some(1), None));
+    run(&mut a, ms(20));
+    assert_eq!(a.switch(LID), Some(1));
+    a.input(&Input::Switch { id: LID, position: 0 });
+    assert_eq!(a.switch(LID), Some(0));
+    run(&mut a, ms(22));
+    let state = saved(&mut a);
+    let b = restored(support::keyed_node_of(reads_the_keyboard()), &state);
+    assert_eq!(b.switch(LID), Some(0));
+    assert_eq!(ticking().switch(LID), None);
 }
 
 /// With the chip's pull on its reset line the controller stays in its reset.

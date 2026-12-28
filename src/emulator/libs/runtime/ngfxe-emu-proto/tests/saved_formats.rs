@@ -18,7 +18,7 @@ use ngfxe_emu_proto::payload::{
     SyncEntry,
 };
 use ngfxe_emu_proto::{
-    BlobKind, Command, HostPath, KeyId, MediaSlot, OPTIONS_FORMAT, ProtoError, REPLAY_FORMAT, ReplayEntry,
+    BlobKind, Command, HostPath, KeyId, MediaSlot, OPTIONS_FORMAT, PoseId, ProtoError, REPLAY_FORMAT, ReplayEntry,
     ReplayHeader, ReplayRecord, RtcState, Saved, SessionOptions, decode_replay, encode_replay_header,
     encode_replay_record,
 };
@@ -1587,6 +1587,23 @@ fn a_plug_is_written_as_format_10_wrote_it() {
     );
     assert_eq!(PlugAt::new("sim", "sim-card").recorded(), Some(2));
     assert_eq!(PlugAt::new("sim", "charger").recorded(), None);
+}
+
+/// A phone brought in another position is written as the command `Pose` (38) with the position's id, behind any header:
+/// the log's format does not move.
+#[test]
+fn a_position_is_written_by_its_id() {
+    let record = ReplayRecord {
+        epoch: 0,
+        step: 4_096,
+        entry: ReplayEntry::Command(Command::Pose(PoseId(String::from("closed")))),
+    };
+    let mut bytes = vec![0x00, 0x80, 0x20, 0x00, 38, 6];
+    bytes.extend(b"closed");
+    assert_eq!(encode_replay_record(&record).unwrap(), bytes);
+    let log = log_of(&no_gprs(&kept_log().0), std::slice::from_ref(&record));
+    assert_eq!(log[4..6], 10u16.to_le_bytes(), "the oldest format");
+    assert_eq!(decode_replay(&log).expect("format 10 reads").1, [record]);
 }
 
 #[test]

@@ -6,8 +6,8 @@
 //! snapshot is taken up by another session of the same image. As a die, the image needs the DiskOnChip's file beside it.
 //! Where no build records an image, its mailbox is laid out as its own MCU's descriptor names it. (Feature `upp-omap1`.)
 
-use ngfxe_emu_proto::api::{BlobKind, Event};
-use ngfxe_emu_proto::common::{HostPath, MediaSlot};
+use ngfxe_emu_proto::api::{BlobKind, Command, Event, ReplayEntry};
+use ngfxe_emu_proto::common::{HostPath, MediaSlot, PoseId};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
 use ngfxe_emu_session::dsp::{self, DspRequest};
 use ngfxe_emu_session::open::media::media_beside;
@@ -157,6 +157,58 @@ fn its_snapshot_is_taken_up_by_another_session() {
         again.schema().expect("a snapshot").0,
     );
     assert!(a == b, "the run taken up ends elsewhere");
+}
+
+/// The phone starts with its lid open. Brought in another position, the lid moves at the next step and the replay log
+/// has it there; a snapshot brings the lid back as it stood; a position the phone does not have changes nothing.
+#[test]
+fn its_lid_is_opened_and_closed() {
+    let to = |id: &str| Command::Pose(PoseId(String::from(id)));
+    let heard = |s: &mut Session| -> (Vec<(u64, Command)>, Vec<String>) {
+        let mut ev = Vec::new();
+        s.drain_events(&mut ev);
+        let (mut log, mut refused) = (Vec::new(), Vec::new());
+        for e in ev {
+            match e {
+                Event::Replay(r) => {
+                    if let ReplayEntry::Command(c) = r.entry {
+                        log.push((r.step, c));
+                    }
+                }
+                Event::Diagnostic(d) if d.line.text.starts_with("session: ") => refused.push(d.line.text),
+                _ => {}
+            }
+        }
+        (log, refused)
+    };
+    let mut s = open(None);
+    let ids: Vec<&str> = s.poses().iter().map(|p| p.id).collect();
+    assert_eq!((ids, s.pose()), (vec!["open", "closed"], Some(0)));
+    let _ = s.run(GuestDuration::Steps(1_000));
+    let _ = heard(&mut s);
+
+    let at = s.steps() + 1;
+    s.command(to("closed"));
+    assert_eq!(s.pose(), Some(0), "nothing moves before the next step");
+    let _ = s.run(GuestDuration::Steps(10));
+    assert_eq!(s.pose(), Some(1));
+    assert_eq!(heard(&mut s), (vec![(at, to("closed"))], vec![]));
+
+    s.command(to("folded"));
+    let _ = s.run(GuestDuration::Steps(10));
+    let (log, refused) = heard(&mut s);
+    assert_eq!((log, s.pose()), (vec![], Some(1)));
+    assert!(
+        matches!(&refused[..], [line] if line.contains("a position the phone does not have")),
+        "{refused:?}"
+    );
+
+    let (at, _) = s.schema().expect("a snapshot");
+    let mut again = open(Some(at));
+    assert_eq!(again.pose(), Some(1), "closed when it was saved");
+    again.command(to("open"));
+    let _ = again.run(GuestDuration::Steps(10));
+    assert_eq!(again.pose(), Some(0));
 }
 
 #[test]

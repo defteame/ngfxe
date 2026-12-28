@@ -58,6 +58,10 @@ pub struct SensorId(pub u16);
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct AccessoryId(pub String);
 
+/// A position a person brings the phone in, by its id in `Board::poses` (`open`, `closed`). An id is final once given.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct PoseId(pub String);
+
 /// A connector of the board, by its id in `Board::connectors`. An id is final once given.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ConnectorId(pub String);

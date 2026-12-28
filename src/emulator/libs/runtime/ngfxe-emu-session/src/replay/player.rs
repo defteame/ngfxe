@@ -57,7 +57,11 @@ pub fn is_network(r: &ReplayRecord) -> bool {
 pub fn issue_step(r: &ReplayRecord, now: u64) -> Option<u64> {
     let at = match &r.entry {
         ReplayEntry::Command(
-            Command::Key { .. } | Command::Hold { .. } | Command::Plug { .. } | Command::Sensor { .. },
+            Command::Key { .. }
+            | Command::Hold { .. }
+            | Command::Plug { .. }
+            | Command::Sensor { .. }
+            | Command::Pose(_),
         ) => r.step.checked_sub(1)?,
         // any step from the pump's previous point to the one before the record's lands it at the record's
         _ if is_network(r) => now.max(r.step.saturating_sub(PUMP)),

@@ -600,6 +600,13 @@ pub trait PhoneIo {
         Applied::Unsupported
     }
 
+    /// The position of switch `id` now ([`Input::Switch`]): the machine's own state, so a snapshot brings it back. `None`
+    /// for a switch the node does not have.
+    fn switch(&self, id: u16) -> Option<u8> {
+        let _ = id;
+        None
+    }
+
     // --- the outputs' cadence and the sound (item 17) ----------------------------------------------------------------
 
     /// Brings the outputs (lights, vibra, tone) up to now: item 17's outputs, and every iteration while the phone is
@@ -995,6 +1002,7 @@ mod tests {
             (0, 0, 0)
         );
         assert!(n.port_live(0), "a cable's");
+        assert_eq!(n.switch(0), None);
         assert!(!n.sound_supply([0; 32], &SoundContent::Frames(alloc::sync::Arc::from([0u8; 1]))));
         assert!(!n.set_mic_live(0, true) && !n.mic_push(0, &[0; 8], 480));
         assert_eq!((n.rtc(), n.camera_reads(0)), (None, 0));

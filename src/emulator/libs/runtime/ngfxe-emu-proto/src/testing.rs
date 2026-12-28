@@ -17,7 +17,7 @@ use ngfxe_digest::mix::SplitMix64;
 
 use crate::api::{BlobKind, Command, Event, ReplayEntry, ReplayHeader, ReplayRecord, Report};
 use crate::common::{
-    DisplayId, HostPath, KeyId, LightChange, LinkId, MediaSlot, PlugAction, PlugAt, RtcState, SensorId, Stream,
+    DisplayId, HostPath, KeyId, LightChange, LinkId, MediaSlot, PlugAction, PlugAt, PoseId, RtcState, SensorId, Stream,
 };
 use crate::options::{
     AbortAt, AirOptions, BootromDiscovery, CellOptions, Content, DspChoice, FarSpeech, FbusScript, FbusSend, FbusUntil,
@@ -451,7 +451,7 @@ pub fn relay_answer(g: &mut G) -> RelayAnswer {
 }
 
 /// How many variants [`Command`] has: [`command`] draws each, numbered as [`command_variant`] numbers them.
-pub const COMMAND_VARIANTS: u64 = 38;
+pub const COMMAND_VARIANTS: u64 = 39;
 /// A command, any of its [`COMMAND_VARIANTS`] variants.
 pub fn command(g: &mut G) -> Command {
     let key = |g: &mut G| KeyId(g.u() as u16);
@@ -579,10 +579,11 @@ pub fn command(g: &mut G) -> Command {
             from: g.s(),
             text: g.s(),
         },
-        _ => Command::PositionIn {
+        37 => Command::PositionIn {
             notice: g.pick(&Notice::ALL),
             from: g.s(),
         },
+        _ => Command::Pose(PoseId(g.s())),
     }
 }
 
@@ -700,6 +701,7 @@ pub fn command_variant(c: &Command) -> u64 {
         Command::MailboxBack(_) => 35,
         Command::FlashIn { .. } => 36,
         Command::PositionIn { .. } => 37,
+        Command::Pose(_) => 38,
     }
 }
 

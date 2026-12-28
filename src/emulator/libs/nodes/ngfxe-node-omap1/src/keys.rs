@@ -230,6 +230,12 @@ impl Omap1Node {
         if any { Applied::Nothing } else { Applied::Unsupported }
     }
 
+    /// Where switch `id` stands: the lid's, as the keyboard's controller has it.
+    pub(crate) fn switch_at(&self, id: u16) -> Option<u8> {
+        let keyboard = self.fab().d.keyboard.as_ref().filter(|_| id == LID)?;
+        Some(u8::from(keyboard.lid_open()))
+    }
+
     /// Moves key `wire`. Whether it moved.
     fn press(&mut self, wire: KeyLine, down: bool) -> bool {
         let f = self.fab_mut();

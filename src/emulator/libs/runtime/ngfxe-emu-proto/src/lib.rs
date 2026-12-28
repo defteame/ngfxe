@@ -78,7 +78,7 @@ use serde::{Deserialize, Serialize};
 pub use api::{BlobKind, Command, Event, ReplayEntry, ReplayHeader, ReplayRecord, Report};
 pub use common::{
     AccessoryId, ConnectorId, DisplayId, HostPath, KeyId, LightChange, Lights, LinkId, MediaSlot, PlugAction, PlugAt,
-    RtcState, SensorId, Stream,
+    PoseId, RtcState, SensorId, Stream,
 };
 pub use factory::{FACTORY_REV, FACTORY_STAMP_SCHEMA, OF_FACTORY_REV};
 pub use options::SessionOptions;
