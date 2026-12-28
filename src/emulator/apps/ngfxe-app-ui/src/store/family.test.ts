@@ -12,13 +12,15 @@ import { FAMILIES } from "@ngfxe/core";
 
 import { FAMILY_KEY } from "../core/family";
 import { createMockCore } from "../core/mock";
-import type { Core, CoreEventName, ImportFile, Library } from "../core/types";
+import type { Core, CoreEventName, ImportFile, ImportReport, Library } from "../core/types";
 import { planDrop } from "../model/input/dropRoute";
 import { running, started, until, wait } from "../test/harness";
 import { catalogRows } from "./premade";
 
 const FAMILY = FAMILIES[0]?.name ?? "";
 const PRODUCT = FAMILIES[0]?.table.models[0]?.product ?? "";
+/** An import's report with nothing in it. */
+const NOTHING: ImportReport = { images: 0, phones: 0, media: 0, notes: [], left_out: [] };
 const BOARD = FAMILIES[0]?.table.models[0]?.revisions[0]?.board ?? "";
 
 /** The demo core with a family switch: the families it offers, each switch it was asked for, and a listing it tells
@@ -360,6 +362,99 @@ function asked(offered: string[]): { core: Core; order: string[] } {
   };
   return { core, order };
 }
+
+/** The 9500's two files, synthetic: its NOR is a modem's, with no marks at its head, and its disk. */
+function modem(): ImportFile[] {
+  const erased = () => new Uint8Array(0x4000).fill(0xff);
+  return [
+    { path: "final.nor", file: new File([erased()], "final.nor") },
+    { path: "final.nand", file: new File([erased()], "final.nand") },
+  ];
+}
+
+/** What a core reports of an import that left out `modem()`'s two files, the image as one of `family` (null: named by
+ *  none). */
+function leftOut(family: string | null): ImportReport {
+  const why = "This is another phone's flash image.";
+  return {
+    ...NOTHING,
+    left_out: [
+      { name: "final.nor", why, ...(family === null ? {} : { family }) },
+      { name: "final.nand", why },
+    ],
+  };
+}
+
+describe("an image without marks that the core names the family of", () => {
+  /** The demo core offering `offered`, which answers each import of images with `answers`' next report. */
+  function answering(offered: string[], answers: ImportReport[]): { core: Core; order: string[]; reports: number } {
+    const { core, order } = asked(offered);
+    const told: ((r: ImportReport) => void)[] = [];
+    const seen = { core, order, reports: 0 };
+    const on = core.on.bind(core) as (event: CoreEventName, cb: (payload: unknown) => void) => () => void;
+    core.on = ((event: CoreEventName, cb: (payload: unknown) => void) => {
+      if (event === "report") told.push(cb);
+      return on(event, cb);
+    }) as Core["on"];
+    const take = core.importFiles.bind(core);
+    core.importFiles = (files, purpose) => {
+      take(files, purpose);
+      const report = answers.shift();
+      if (report === undefined) return;
+      seen.reports += 1;
+      for (const cb of told) cb(report);
+    };
+    return seen;
+  }
+
+  it("is taken in by that family's module, with the file beside it", async () => {
+    const { core, order } = answering([FAMILY], [leftOut(FAMILY), { ...NOTHING, images: 1, media: 1 }]);
+    const h = await started({ tickMs: 20 }, core);
+    h.store.getState().importFiles(modem(), "images");
+    await until(() => h.store.getState().lastImport !== null);
+    expect(order).toEqual(["images: final.nor, final.nand", `module ${FAMILY}`, "images: final.nor, final.nand"]);
+    // the first module's words are not shown: the second took them in
+    expect(h.store.getState().lastImport?.report).toMatchObject({ images: 1, media: 1, left_out: [] });
+    expect(h.store.getState().scanning).toBe(false);
+  });
+
+  it("is tried there once: what that module leaves out is said", async () => {
+    const seen = answering([FAMILY], [leftOut(FAMILY), leftOut(FAMILY)]);
+    const h = await started({ tickMs: 20 }, seen.core);
+    h.store.getState().importFiles(modem(), "images");
+    await until(() => h.store.getState().lastImport !== null);
+    await wait(20);
+    expect(seen.reports).toBe(2);
+    expect(h.store.getState().lastImport?.report.left_out.map((l) => l.name)).toEqual(["final.nor", "final.nand"]);
+  });
+
+  it("is left out with the core's words where the page does not offer the family, or none is named", async () => {
+    for (const [offered, family] of [
+      [[], FAMILY],
+      [["another"], FAMILY],
+      [[FAMILY], null],
+    ] as const) {
+      const { core, order } = answering([...offered], [leftOut(family)]);
+      const h = await started({ tickMs: 20 }, core);
+      h.store.getState().importFiles(modem(), "images");
+      await until(() => h.store.getState().lastImport !== null);
+      expect(order).toEqual(["images: final.nor, final.nand"]);
+      expect(h.store.getState().lastImport?.report.left_out).toHaveLength(2);
+    }
+  });
+
+  it("is not taken in while a phone runs, and says why on the phone's hint line", async () => {
+    const { core, order } = answering([FAMILY], [leftOut(FAMILY)]);
+    const h = await started({ tickMs: 20 }, core);
+    await h.store.getState().powerOn();
+    await running(h);
+    h.store.getState().importFiles(modem(), "images");
+    await until(() => h.store.getState().notice?.error === true);
+    expect(h.store.getState().notice?.text).toBe("Stop the phone first to add the Nokia 6230's flash image");
+    expect(order).toEqual(["images: final.nor, final.nand"]);
+    expect(h.store.getState().scanning).toBe(false);
+  });
+});
 
 describe("a die of a family apart picked or dropped on Home", () => {
   it("picked as its two files, the NOR and the NAND, loads the family's module and is then taken in", async () => {

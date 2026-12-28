@@ -4101,7 +4101,12 @@ name: string,
 /**
  * Why.
  */
-why: string, };
+why: string,
+/**
+ * The family of phones it is of, where this build is made without that family: a page that offers the family loads
+ * its module, which takes the file in.
+ */
+family?: string, };
 
 /**
  * One light over a window, percent of its full level.

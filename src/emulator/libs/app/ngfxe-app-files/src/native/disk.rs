@@ -325,10 +325,7 @@ pub fn save_given(files: Vec<Given>, to: &To) -> Result<FilesSaved, String> {
                 out.bytes += u64::try_from(f.bytes.len()).unwrap_or(u64::MAX);
                 at = Some(p);
             }
-            Err(e) => out.left_out.push(LeftOut {
-                name: f.name,
-                why: words(&e),
-            }),
+            Err(e) => out.left_out.push(LeftOut::new(f.name, words(&e))),
         }
     }
     if let To::Folder(d) = to {

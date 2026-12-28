@@ -16,6 +16,11 @@ pub struct LeftOut {
     pub name: String,
     /// Why.
     pub why: String,
+    /// The family of phones it is of, where this build is made without that family: a page that offers the family loads
+    /// its module, which takes the file in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub family: Option<String>,
 }
 
 impl LeftOut {
@@ -25,6 +30,7 @@ impl LeftOut {
         LeftOut {
             name: name.into(),
             why: why.into(),
+            family: None,
         }
     }
 }

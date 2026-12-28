@@ -75,7 +75,11 @@ pub fn judge(models: &Models, path: &Path, name: &str, bytes: &[u8]) -> Result<P
     let mut img = PhoneImage::at(path);
     identify_file(&mut img, bytes);
     if models.unusable(&img) {
-        return Err(LeftOut::new(name, why(models, &img, name, bytes)));
+        let family = img.held.map(|h| h.family.to_owned());
+        return Err(LeftOut {
+            family,
+            ..LeftOut::new(name, why(models, &img, name, bytes))
+        });
     }
     Ok(img)
 }

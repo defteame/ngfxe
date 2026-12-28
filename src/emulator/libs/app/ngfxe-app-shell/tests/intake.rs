@@ -192,6 +192,16 @@ fn a_two_node_phone_s_image_is_told_by_its_identity() {
     assert_eq!(intake::family_of_head(&image), None);
     assert_eq!(held(&image), Some("RA-2"));
     assert_eq!(held(&image_of(NONE)), None);
+    // the family beside the words, for a page that offers it; no other file left out names one
+    let family = |bytes: &[u8]| {
+        let at = Path::new("images/final.nor");
+        intake::judge(&Models::read(), at, "final.nor", bytes)
+            .expect_err("left out")
+            .family
+    };
+    assert_eq!(family(&image).as_deref(), Some("upp-omap1"));
+    assert_eq!(family(&image_of(NONE)), None);
+    assert_eq!(family(b"no image"), None);
     assert_eq!(
         judge("images/final.nor", "final.nor", &image).unwrap_err(),
         "final.nor: This is the Nokia 9500 Communicator's flash image (RA-2). The 9500 Communicator isn't available in \

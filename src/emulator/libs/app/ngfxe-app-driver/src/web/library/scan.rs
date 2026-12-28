@@ -554,16 +554,17 @@ pub(in crate::web) async fn refresh(w: &Shared) {
 /// picked files untouched. Reported once in a notice naming them, nothing where there are none. Only `images/`: a die
 /// cache's dies are the factory's and the registry's, judged when an import brings one. An image of a family this
 /// module is built without stays: the page loads that family's module for it, and that module judges it
-/// (`intake::family_built_without`).
+/// (`PhoneImage::held`).
 async fn clean(w: &Shared, store: &Store) {
     let models = intake::Models::read();
     let mut gone = Vec::new();
     for name in images_of(store).await {
         let path = format!("{IMAGES}/{name}");
         let img = Box::pin(identify(w, store, &path)).await;
-        if !models.unusable(&img) {
+        if !models.unusable(&img) || img.held.is_some() {
             continue;
         }
+        // one of such a family that no model's length names, by its marks
         if let Ok(Some(bytes)) = store.read(&path).await
             && intake::family_built_without(&bytes).is_some()
         {

@@ -24,6 +24,7 @@ import type {
   Core,
   Face,
   ImportFile,
+  LeftOut,
   Library,
   Look,
   PhoneCommand,
@@ -451,6 +452,9 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
     };
     /** The images the library listed when an import of images began, each with its medium (null: none under way). */
     let importBase: ImagesBefore | null = null;
+    /** The files of an import of images under way, on a page that offers families apart: taken in again by the module of
+     *  the family the core names for one it left out (null: none, or taken in again already). */
+    let importing: ImportFile[] | null = null;
     const forgetLog = () => {
       logWaiting = [];
       linksWaiting = [];
@@ -525,6 +529,16 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         noteFamily(lib);
       });
       core.on("report", (report) => {
+        // an image only another family's module takes in: that module is loaded, and the import begins again
+        const files = importing;
+        importing = null;
+        const theirs = (l: LeftOut) =>
+          l.family !== undefined && l.family !== get().family && core.families?.().includes(l.family) === true;
+        const family = files === null ? undefined : report.left_out.find(theirs)?.family;
+        if (files !== null && family !== undefined) {
+          void importBy(family, files);
+          return;
+        }
         // the images an import of images brought or changed: those the library lists now that it did not before, and
         // those that took a medium beside them (the library comes before the report)
         const base = importBase;
@@ -778,38 +792,47 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       while (get().starting !== null) await new Promise((ok) => setTimeout(ok, 50));
     };
 
-    /** An import of images on a page that offers families apart, wherever it was picked or dropped: today's modules
-     *  read none of a family's images, so where one of `files` is one (the marks at its head, `familyOfFiles`), that
-     *  family's module is loaded first, as its model's page loads it, and the import follows. While a phone runs the
-     *  module cannot change: nothing is taken in, and the person is told why. */
+    /** An import of images on a page that offers families apart, wherever it was picked or dropped: a family's image is
+     *  taken in by its own module alone, so where one of `files` is one by the marks at its head (`familyOfFiles`), that
+     *  module is loaded first, as its model's page loads it, and the import follows. One without such marks is told by
+     *  the core, which leaves it out and names its family (`LeftOut.family`); then the import begins again there. */
     const importApart = async (files: ImportFile[]) => {
       const family = await familyOfFiles(files.map((f) => f.file));
       await startOver();
       if (family !== null && (core.families?.() ?? []).includes(family) && family !== get().family) {
-        const model = familyModel(get().support, family);
-        const stop = (text: string | null) => {
-          importBase = null;
-          set({ scanning: false });
-          if (text === null) return;
-          // said where the person looks: the phone's hint line while one shows (over a drop's "… added"), else Home's
-          if (get().phone) get().showNotice({ text, error: true });
-          else get().say(text, true);
-        };
-        if (get().phone) {
-          stop(`Stop the phone first to add the ${model}'s flash image`);
-          return;
-        }
-        // a module being loaded (the DSP's or a family's) first
-        const until = Date.now() + FAMILY_WAIT_MS;
-        while (get().dspBusy && Date.now() < until) await new Promise((ok) => setTimeout(ok, 50));
-        await startOver();
-        const said = get().message;
-        await get().setFamily(family);
-        if (get().family !== family) {
-          // its own words say why (a phone started meanwhile, a download running, the module not loaded)
-          stop(get().message !== said ? null : `The ${model} did not load: try again`);
-          return;
-        }
+        await importBy(family, files);
+        return;
+      }
+      importing = files;
+      core.importFiles(files, "images");
+    };
+
+    /** `files` taken in by `family`'s module, loaded first. While a phone runs the module cannot change: nothing is taken
+     *  in, and the person is told why. */
+    const importBy = async (family: string, files: ImportFile[]) => {
+      const model = familyModel(get().support, family);
+      const stop = (text: string | null) => {
+        importBase = null;
+        set({ scanning: false });
+        if (text === null) return;
+        // said where the person looks: the phone's hint line while one shows (over a drop's "… added"), else Home's
+        if (get().phone) get().showNotice({ text, error: true });
+        else get().say(text, true);
+      };
+      if (get().phone) {
+        stop(`Stop the phone first to add the ${model}'s flash image`);
+        return;
+      }
+      // a module being loaded (the DSP's or a family's) first
+      const until = Date.now() + FAMILY_WAIT_MS;
+      while (get().dspBusy && Date.now() < until) await new Promise((ok) => setTimeout(ok, 50));
+      await startOver();
+      const said = get().message;
+      await get().setFamily(family);
+      if (get().family !== family) {
+        // its own words say why (a phone started meanwhile, a download running, the module not loaded)
+        stop(get().message !== said ? null : `The ${model} did not load: try again`);
+        return;
       }
       core.importFiles(files, "images");
     };
