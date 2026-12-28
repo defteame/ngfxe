@@ -110,6 +110,9 @@ The Nokia 6600 (NHL-10) is on the 7610's chip and runs Symbian too.
   look from, as the real ones do.
 - A call takes more of your computer than on the other phones: in a browser its first seconds may run slower than real
   time.
+- The third start of a new 8310 takes longer than the others, by one to about seven seconds, depending on your computer.
+  The phone tidies its own memory then: it copies what it keeps to a free part and clears the old one. The starts after
+  it are quick again.
 - Calling by voice does not find the names on the SIM card on an 8310 made before 0.4.7: the phone keeps no voice tag
   for them. Names in the phone's own memory are found. A new 8310 finds both.
 - Its older firmware 04.04 does not start in ngfxe yet. Use 06.20 or 06.04.
