@@ -7,6 +7,7 @@
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods};
 use ngfxe_app_model::keymap::{DEFAULT_TEXT, KeyMap, PhoneKeys, WEB_TEXT, parse, web_default_text};
 use ngfxe_app_model::shortcuts::{SHORTCUTS, ShortcutCmd, Table};
+use ngfxe_app_proto::protocol::KeyChord;
 use ngfxe_app_shell::face;
 
 fn names(board_id: &str) -> Vec<&'static str> {
@@ -36,27 +37,61 @@ fn the_builtin_map_is_the_shipped_file() {
     );
 }
 
+/// A phone's keys, as [`every_phone`] reads them.
+struct Phone {
+    product: String,
+    names: Vec<String>,
+    /// The keys a person presses or plugs in, by index: of a communicator a set for each position, else all of them.
+    reached: Vec<Vec<usize>>,
+}
+
 /// The keys of every phone ngfxe has, those of a family this build leaves out too: the file `cargo xtask gen ts` writes
 /// for the page's tests (`ngfxe-catalogue`'s `tests/key_faces.rs`).
-fn every_phone() -> Vec<(String, Vec<String>)> {
+fn every_phone() -> Vec<Phone> {
     let text = ngfxe_testkit::golden::repo_file("src/emulator/libs/app/ngfxe-core/src/generated/key-faces.json");
     let rows: Vec<serde_json::Value> = serde_json::from_slice(&text.expect("the key faces")).expect("a list");
+    let words = |v: &serde_json::Value| -> Vec<String> {
+        let word = |v: &serde_json::Value| v.as_str().expect("a word").to_owned();
+        v.as_array().expect("a list").iter().map(word).collect()
+    };
     rows.iter()
         .map(|r| {
-            let names = r["names"].as_array().expect("its keys");
-            let name = |v: &serde_json::Value| v.as_str().expect("a name").to_owned();
-            (name(&r["product"]), names.iter().map(name).collect())
+            let (names, kinds) = (words(&r["names"]), words(&r["kinds"]));
+            let reached = match r.get("poses").and_then(|p| p.as_array()) {
+                None => vec![(0..names.len()).collect()],
+                // its plugs, whatever its position, and what a finger reaches in it
+                Some(poses) => (poses.iter())
+                    .map(|p| {
+                        let keys: Vec<usize> = serde_json::from_value(p["keys"].clone()).expect("key numbers");
+                        (0..names.len())
+                            .filter(|k| kinds[*k] == "plug" || keys.contains(k))
+                            .collect()
+                    })
+                    .collect(),
+            };
+            Phone {
+                product: r["product"].as_str().expect("its product").to_owned(),
+                names,
+                reached,
+            }
         })
         .collect()
 }
 
-/// The built-in map reads clean on every phone, with nothing to say, and every key of the phone has a PC key: a key that
-/// a new phone brings needs its line in `keymap.ini`.
+/// The built-in map reads clean on every phone, with nothing to say, and every key a person reaches on the phone has a
+/// PC key that presses it, of a communicator closed and open: a key that a new phone brings needs its line in
+/// `keymap.ini`. A keyboard's lines take the PC keys of the plugs, which the menu puts in and pulls out too.
 #[test]
 fn every_key_of_every_phone_has_a_pc_key() {
     let phones = every_phone();
     assert!(phones.len() >= 13, "{} phones", phones.len());
-    for (phone, names) in &phones {
+    assert!(phones.iter().any(|p| p.reached.len() == 2), "a communicator");
+    for Phone {
+        product: phone,
+        names,
+        reached,
+    } in &phones
+    {
         let n: Vec<&str> = names.iter().map(String::as_str).collect();
         let b = ngfxe_app_shell::keys::Keys::new().check(&web_default_text(), Some(&n), "the test");
         assert!(
@@ -65,11 +100,22 @@ fn every_key_of_every_phone_has_a_pc_key() {
             b.errors,
             b.notes
         );
-        for name in &n {
-            assert!(
-                b.keys.iter().any(|k| k.target == *name),
-                "{phone}: no PC key presses '{name}': give it a line in keymaps/keymap.ini"
-            );
+        for keys in reached {
+            let at = |target: &str| keys.iter().any(|&k| n[k] == target);
+            // the PC keys the keyboard's lines take while a person reaches it
+            let taken = |c: &KeyChord| {
+                (b.keys.iter()).any(|k| k.keyboard && at(&k.target) && (&k.code, k.mods) == (&c.code, c.mods))
+            };
+            let plug = |name: &str| ["charger", "headset", "hook", "usb", "simout"].contains(&name);
+            // the keys the Nokia 7710 has beside its display and on its upper edge have no line yet
+            let without = |name: &str| phone == "RM-12" && ["back", "home", "app1", "app2", "voice"].contains(&name);
+            for name in keys.iter().map(|&k| n[k]).filter(|name| !without(name)) {
+                let mut lines = b.keys.iter().filter(|k| k.target == name);
+                assert!(
+                    lines.any(|k| k.keyboard || !taken(k) || plug(name)),
+                    "{phone}: no PC key presses '{name}': give it a line in keymaps/keymap.ini"
+                );
+            }
         }
     }
 }

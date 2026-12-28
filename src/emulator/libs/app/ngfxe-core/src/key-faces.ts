@@ -14,6 +14,12 @@ export interface KeyFaceCase extends Pick<
   /** The product (`rh-20`), and the phone's name. */
   readonly product: string;
   readonly title: string;
+  /** Its positions, on a phone closed and another machine open alone: all its keys are never reached at once. */
+  readonly poses?: Face["poses"];
 }
 
-export const KEY_FACES = faces as unknown as readonly KeyFaceCase[];
+/** Every phone. */
+export const EVERY_KEY_FACE = faces as unknown as readonly KeyFaceCase[];
+
+/** The phones whose keys are all reached at once. */
+export const KEY_FACES = EVERY_KEY_FACE.filter((f) => f.poses === undefined);

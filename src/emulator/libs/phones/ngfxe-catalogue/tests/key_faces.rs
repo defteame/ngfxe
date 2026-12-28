@@ -6,16 +6,16 @@
 //! every key once (`src/emulator/apps/ngfxe-app-ui/src/model/skin/keys.test.ts`), and `tests/tests/ui_keymap.rs` finds
 //! a PC key for each. A new phone is in both by being in its family.
 //!
-//! A row is a phone, or a board of one whose keys or screen differ from the rows before it: its product's designator and
-//! first name, then its keys' names, kinds, functions, titles and places, how its navigation key moves and its screen's
-//! size, spelled as the protocol's `Face` spells them, which the protocol crate's test checks.
-//! `the_key_faces_are_current` runs with the crate's tests and writes nothing; `write_the_key_faces`, ignored, writes
-//! the file. `cargo xtask gen ts [--check]` runs the pair
-//! with the rest of `gen ts`.
+//! A row is a phone, or a board of one whose keys or screen differ from the rows before it: its product's designator
+//! and first name, then its keys' names, kinds, functions, titles and places, how its navigation key moves, its
+//! screen's size, and the positions of a communicator, whose keys are never all reached at once, spelled as the
+//! protocol's `Face` spells them, which the protocol crate's test checks. `the_key_faces_are_current` runs with the
+//! crate's tests and writes nothing; `write_the_key_faces`, ignored, writes the file. `cargo xtask gen ts [--check]`
+//! runs the pair with the rest of `gen ts`.
 
 use ngfxe_catalogue::Catalogue;
-use ngfxe_catalogue::face::{NavKey, board_face};
-use ngfxe_desc::Family;
+use ngfxe_catalogue::face::{FaceForm, FacePose, NavKey, board_face};
+use ngfxe_desc::{Family, Hold};
 use ngfxe_testkit::generated::Generator;
 use serde_json::{Value, json};
 
@@ -23,16 +23,27 @@ use serde_json::{Value, json};
 const FILE: &str = "src/emulator/libs/app/ngfxe-core/src/generated/key-faces.json";
 
 /// Every family this repository holds, those a build leaves out by its features too: the file is the same whichever
-/// features the test is built with. Not the `upp-omap1` family's phone, which has no screen and no key but the power
-/// key until its application engine runs.
-const EVERY_FAMILY: [&Family; 3] = [
+/// features the test is built with.
+const EVERY_FAMILY: [&Family; 4] = [
     &ngfxe_products_upp::FAMILY,
     &ngfxe_products_tiku::FAMILY,
     &ngfxe_products_wd2::FAMILY,
+    &ngfxe_products_upp_omap1::FAMILY,
 ];
 
+/// A position as the protocol's `FacePose` spells it: `hold` only where the phone is not held upright.
+fn pose(p: &FacePose) -> Value {
+    let mut v = json!({
+        "id": p.id, "title": p.title, "sensed": p.sensed, "displays": p.displays, "keys": p.keys, "next": p.next,
+    });
+    if p.hold == Hold::Right {
+        v["hold"] = "right".into();
+    }
+    v
+}
+
 /// A phone's row, its fields in the file's order: `titles` and `places` only where a key has one, `nav` only for a pad
-/// or a stick.
+/// or a stick, `poses` only for a communicator.
 fn rows() -> Vec<Vec<(&'static str, Value)>> {
     let catalogue = Catalogue {
         families: &EVERY_FAMILY,
@@ -64,6 +75,9 @@ fn rows() -> Vec<Vec<(&'static str, Value)>> {
                 row.push(("nav", json!(f.nav)));
             }
             row.extend([("lcd_w", json!(f.lcd[0])), ("lcd_h", json!(f.lcd[1]))]);
+            if f.form == FaceForm::Communicator {
+                row.push(("poses", f.poses.iter().map(pose).collect()));
+            }
             if !out.contains(&row) {
                 out.push(row);
             }

@@ -500,6 +500,8 @@ struct Case {
     name: &'static str,
     macos: bool,
     phone: bool,
+    /// The phone has a keyboard, and a person reaches it.
+    keyboard: bool,
     steps: Vec<Step>,
 }
 
@@ -515,7 +517,8 @@ struct Cases {
 pub fn tap_cases() -> String {
     // (name, macOS, a phone shows, the edges: code, down, repeat, a text field has the keyboard)
     type Edge = (&'static str, bool, bool, bool);
-    let plans: Vec<(&'static str, bool, bool, Vec<Edge>)> = vec![
+    type Plan = (&'static str, bool, bool, Vec<Edge>);
+    let plans: Vec<Plan> = vec![
         (
             "a phone key: NumpadMultiply presses *, kept from the browser",
             false,
@@ -640,12 +643,58 @@ pub fn tap_cases() -> String {
             ],
         ),
     ];
+    // a phone with a keyboard, its lid open
+    let typed: Vec<Plan> = vec![
+        (
+            "a phone's own Shift, Ctrl and Chr keys are held as keys, and change no other key's line",
+            false,
+            true,
+            vec![
+                ("ShiftLeft", true, false, false),
+                ("KeyA", true, false, false),
+                ("KeyA", false, false, false),
+                ("ShiftLeft", false, false, false),
+                ("ControlLeft", true, false, false),
+                ("KeyC", true, false, false),
+                ("KeyC", false, false, false),
+                ("ControlLeft", false, false, false),
+                ("AltRight", true, false, false),
+                ("Digit1", true, false, false),
+                ("Digit1", false, false, false),
+                ("AltRight", false, false, false),
+            ],
+        ),
+        (
+            "the left Alt is no key of the phone's: with it a digit opens a program",
+            false,
+            true,
+            vec![
+                ("AltLeft", true, false, false),
+                ("Digit1", true, false, false),
+                ("Digit1", false, false, false),
+                ("AltLeft", false, false, false),
+            ],
+        ),
+        (
+            "the window's shortcuts still come first",
+            false,
+            true,
+            vec![
+                ("ControlLeft", true, false, false),
+                ("KeyS", true, false, false),
+                ("KeyS", false, false, false),
+                ("ControlLeft", false, false, false),
+            ],
+        ),
+    ];
     let default = KeyBindings::web_default(false);
     let macos = KeyBindings::web_default(true);
-    let cases = plans
-        .into_iter()
-        .map(|(name, mac, phone, edges)| {
+    let cases = (plans.into_iter().map(|p| (p, false)))
+        .chain(typed.into_iter().map(|p| (p, true)))
+        .map(|((name, mac, phone, edges), keyboard)| {
             let b = if mac { &macos } else { &default };
+            let reached: &dyn Fn(&str) -> bool = &move |_| keyboard;
+            let phone_now = phone.then_some(reached);
             let mut held = ngfxe_app_model::tap::Held::default();
             let steps = edges
                 .into_iter()
@@ -654,13 +703,14 @@ pub fn tap_cases() -> String {
                     down,
                     repeat,
                     text_focus,
-                    expect: verdict(b, &mut held, code, down, repeat, phone, text_focus),
+                    expect: verdict(b, &mut held, code, down, repeat, phone_now, text_focus),
                 })
                 .collect();
             Case {
                 name,
                 macos: mac,
                 phone,
+                keyboard,
                 steps,
             }
         })

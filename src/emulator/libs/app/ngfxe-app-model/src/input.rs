@@ -13,7 +13,11 @@
 //!   the last one lets go: one down edge and one up edge however many hold it;
 //! - every pointer holds its own key: two fingers on two keys hold both, and each pointer's release names the key its
 //!   press went to (a release naming none releases every key a pointer holds);
-//! - a PC key's release goes to the phone key its press went to, whatever the modifiers are by then;
+//! - a PC key's release goes to the phone key its press went to, whatever the modifiers and the phone's position are by
+//!   then;
+//! - a phone with a keyboard has keys a person reaches in one of its positions alone: the driver says which are reached
+//!   now ([`Input::set_reached`]), and the key map's lines for the keyboard count while theirs are
+//!   ([`KeyMap::lookup_reached`]);
 //! - a plug (the charger, a headset, the SIM out of its holder) is not held: each press is one down edge, which the
 //!   session resolves against the machine's own state (plug in or pull out);
 //! - a keyboard or pointer press holds for at least [`MIN_HOLD_MS`] of machine time. The next press of that key
@@ -76,6 +80,8 @@ pub struct Input {
     names: Vec<String>,
     kinds: Vec<KeyKind>,
     map: KeyMap,
+    /// The keys a person reaches in the phone's position; `None`: every one.
+    reached: Option<Vec<usize>>,
     /// PC keys holding each phone key.
     kbd: Vec<u8>,
     /// Pointers (the mouse, fingers) holding each phone key.
@@ -120,6 +126,7 @@ impl Input {
                 .map(|i| kinds.get(i).copied().unwrap_or(KeyKind::Press))
                 .collect(),
             map,
+            reached: None,
             kbd: vec![0; n],
             ptr: vec![0; n],
             min_until: vec![0; n],
@@ -142,6 +149,14 @@ impl Input {
     /// A new key map; keys it held stay held until their PC keys come up.
     pub fn set_map(&mut self, map: KeyMap) {
         self.map = map;
+    }
+
+    /// The keys a person reaches in the position the phone is in now, by their index in the board's key set, its plugs
+    /// aside; `None` on a phone of one position. Keys held stay held until their PC keys come up.
+    pub fn set_reached(&mut self, keys: Option<&[usize]>) {
+        if self.reached.as_deref() != keys {
+            self.reached = keys.map(<[usize]>::to_vec);
+        }
     }
 
     /// The key map in use.
@@ -191,7 +206,11 @@ impl Input {
     }
 
     fn lookup(&self, key: KeySpec) -> Option<usize> {
-        let t = self.map.lookup(key)?;
+        let reached = |name: &str| {
+            let at = |k| self.kinds[k] == KeyKind::Plug || self.reached.as_ref().is_none_or(|now| now.contains(&k));
+            self.key(name).is_some_and(at)
+        };
+        let t = self.map.lookup_reached(key, reached)?;
         self.key(t)
     }
 
@@ -531,6 +550,28 @@ mod tests {
         // a release of a key no pointer holds any more is dropped
         i.pointer(Some(1), false);
         assert_eq!(log(&mut i), "5+ 5-");
+    }
+
+    /// A keyboard's line presses while a person reaches its key, the keypad's else; a key held as the phone closes comes
+    /// up by its own release.
+    #[test]
+    fn a_keyboards_key_is_pressed_while_a_person_reaches_it() {
+        let mut i = Input::new(&["5", "kb-5"], &[KeyKind::Press; 2], KeyMap::builtin());
+        let five = |i: &mut Input, down| i.pc_key(Code::Digit5, Mods::NONE, down, false);
+        i.set_reached(Some(&[1]));
+        assert!(five(&mut i, true));
+        assert_eq!(i.keys_down(), [1]);
+        run(&mut i, 100);
+        i.set_reached(Some(&[0]));
+        assert!(five(&mut i, false));
+        assert!(!i.any_down());
+        assert!(five(&mut i, true));
+        assert_eq!(i.keys_down(), [0]);
+        // a phone of one position: every key is reached
+        i.set_reached(None);
+        run(&mut i, 100);
+        assert!(five(&mut i, false) && five(&mut i, true));
+        assert!(i.is_down(1));
     }
 
     #[test]

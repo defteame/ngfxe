@@ -9,7 +9,7 @@
 
 import type { KeyboardOptions, NgfxeCore } from "./api.ts";
 import { KEY_CODES, MODS } from "./generated/protocol.ts";
-import type { KeyBindings, KeyVerdict, PhoneCommand, ShortcutName } from "./generated/protocol.ts";
+import type { Face, KeyBindings, KeyVerdict, PhoneCommand, ShortcutName } from "./generated/protocol.ts";
 
 const CODES: ReadonlySet<string> = new Set(KEY_CODES);
 
@@ -54,7 +54,12 @@ export class Held {
 
   /** The modifiers held now. */
   mods(): number {
-    return this.down.reduce((m, c) => m | modifierOf(c), 0);
+    return this.modsBut(() => false);
+  }
+
+  /** The modifiers held now, but for the keys that are the phone's own (`tap::Held::mods_but`). */
+  modsBut(own: (code: string) => boolean): number {
+    return this.down.reduce((m, c) => (own(c) ? m : m | modifierOf(c)), 0);
   }
 
   /** A key whose press was kept from the browser for the phone (a key the map binds, pressed while the phone had the
@@ -95,53 +100,74 @@ export function shortcutOf(b: KeyBindings, code: string, mods: number): string |
   return s ? s.command : null;
 }
 
+/** Whether a person reaches a key of the phone in its position now, by the key's name. */
+export type Reached = (target: string) => boolean;
+
+/** The running phone's: its plugs whatever its position, and the keys the position `pose` says are reached; on a phone
+ *  of one position, every key it has. */
+export function reachedOn(face: Pick<Face, "names" | "kinds" | "poses">, pose: number | undefined): Reached {
+  const at = face.poses[pose ?? 0]?.keys;
+  return (target) => {
+    const key = face.names.indexOf(target);
+    return key >= 0 && (at === undefined || face.kinds[key] === "plug" || at.includes(key));
+  };
+}
+
 /** The phone key a key held with `mods` presses: its line for exactly these modifiers; with Shift the only one held,
- *  the key's own line (`KeyMap::lookup`). */
-export function targetOf(b: KeyBindings, code: string, mods: number): string | null {
-  const find = (m: number) => b.keys.find((k) => k.code === code && k.mods === m);
-  const k = find(mods) ?? (mods === MODS.shift ? find(0) : undefined);
-  return k ? k.target : null;
+ *  the key's own line. A keyboard's line goes before the others where a person reaches its key
+ *  (`KeyMap::lookup_reached`). */
+export function targetOf(b: KeyBindings, code: string, mods: number, reached: Reached): string | null {
+  const line = (keyboard: boolean) => {
+    const find = (m: number) =>
+      b.keys.find((k) => (k.keyboard ?? false) === keyboard && k.code === code && k.mods === m);
+    return (find(mods) ?? (mods === MODS.shift ? find(0) : undefined))?.target ?? null;
+  };
+  const typed = line(true);
+  return typed !== null && reached(typed) ? typed : line(false);
 }
 
 const NOTHING: KeyVerdict = { prevent: false, shortcut: null, send: [] };
 
-/** What one key edge does (module head): `held` is updated. `phoneShows`: a phone runs; `textFocus`: a text
- *  field has the keyboard. */
+/** What one key edge does (module head): `held` is updated. `phone`: the running phone, by the keys a person reaches on
+ *  it, or null; `textFocus`: a text field has the keyboard. */
 export function verdict(
   b: KeyBindings,
   held: Held,
   code: string,
   down: boolean,
   repeat: boolean,
-  phoneShows: boolean,
+  phone: Reached | null,
   textFocus: boolean,
 ): KeyVerdict {
   if (!CODES.has(code)) {
     return { ...NOTHING, send: [] };
   }
   held.edge(code, down);
-  const mods = held.mods();
   if (down && !repeat) {
-    const s = shortcutOf(b, code, mods);
+    const s = shortcutOf(b, code, held.mods());
     if (s !== null) {
       return { prevent: true, shortcut: s, send: [] };
     }
   }
-  if (!phoneShows) {
+  if (phone === null) {
     if (!down) {
       held.releaseKept(code);
     }
     return { ...NOTHING, send: [] };
   }
+  // a modifier key the map gives to the phone (a keyboard's Shift, Ctrl and Chr) is held there as any key is: it changes
+  // no other key's line, and its key-up lets go of itself alone
+  const own = (c: string) => targetOf(b, c, 0, phone) !== null;
+  const mods = held.modsBut(own);
   const send: PhoneCommand[] = [];
   if (!(down && textFocus)) {
     send.push({ cmd: "key", code, mods, down, repeat });
   }
-  if (!down && (code === "MetaLeft" || code === "MetaRight" || code === "ControlLeft" || code === "ControlRight")) {
+  if (!down && (modifierOf(code) & (MODS.ctrl | MODS.meta)) !== 0 && !own(code)) {
     // Chromium drops a letter's key-up under either, and so may an OS shortcut: every held key lets go
     send.push({ cmd: "focus_lost" });
   }
-  const bound = !textFocus && targetOf(b, code, mods) !== null;
+  const bound = !textFocus && targetOf(b, code, mods, phone) !== null;
   // a key-down the map binds, pressed while the phone has the keyboard, is kept from the browser and remembered; a
   // key-up only when its press was (`Held.keep`): Space's key-up activates a focused button
   let prevent = bound;

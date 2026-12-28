@@ -5,9 +5,9 @@
 import { describe, expect, it } from "vitest";
 
 import cases from "../src/generated/tap-cases.json" with { type: "json" };
-import type { KeyBindings, KeyVerdict } from "../src/generated/protocol.ts";
+import type { Face, KeyBindings, KeyVerdict } from "../src/generated/protocol.ts";
 import { KEY_CODES, MODS, WEB_DEFAULT_KEYS } from "../src/generated/protocol.ts";
-import { Held, modifierOf, shortcutOf, targetOf, verdict } from "../src/keys.ts";
+import { Held, modifierOf, reachedOn, shortcutOf, targetOf, verdict } from "../src/keys.ts";
 
 interface Step {
   code: string;
@@ -21,6 +21,8 @@ interface Case {
   name: string;
   macos: boolean;
   phone: boolean;
+  /** The phone has a keyboard, and a person reaches it. */
+  keyboard: boolean;
   steps: Step[];
 }
 
@@ -35,8 +37,9 @@ describe("the tap's rule, as the Rust has it", () => {
     it(c.name, () => {
       const b = c.macos ? file.bindings.macos : file.bindings.default;
       const held = new Held();
+      const phone = c.phone ? () => c.keyboard : null;
       for (const [i, s] of c.steps.entries()) {
-        const got = verdict(b, held, s.code, s.down, s.repeat, c.phone, s.text_focus);
+        const got = verdict(b, held, s.code, s.down, s.repeat, phone, s.text_focus);
         expect(got, `step ${i}: ${s.code} ${s.down ? "down" : "up"}`).toEqual(s.expect);
       }
     });
@@ -61,15 +64,39 @@ describe("the rule's parts", () => {
   });
 
   it("looks keys up as the key map does", () => {
-    expect(targetOf(WEB_DEFAULT_KEYS, "NumpadMultiply", 0)).toBe("*");
-    expect(targetOf(WEB_DEFAULT_KEYS, "Digit5", MODS.shift)).toBe("5");
-    expect(targetOf(WEB_DEFAULT_KEYS, "Digit5", MODS.ctrl)).toBeNull();
-    expect(targetOf(WEB_DEFAULT_KEYS, "Escape", 0)).toBeNull();
+    const keypad = (code: string, mods: number) => targetOf(WEB_DEFAULT_KEYS, code, mods, () => false);
+    expect(keypad("NumpadMultiply", 0)).toBe("*");
+    expect(keypad("Digit5", MODS.shift)).toBe("5");
+    expect(keypad("Digit5", MODS.ctrl)).toBeNull();
+    expect(keypad("Escape", 0)).toBeNull();
     expect(shortcutOf(WEB_DEFAULT_KEYS, "KeyS", MODS.ctrl)).toBe("save");
     const mac = { ...WEB_DEFAULT_KEYS, macos: true };
     expect(shortcutOf(mac, "KeyS", MODS.meta)).toBe("save");
     expect(shortcutOf(mac, "KeyS", MODS.ctrl)).toBeNull();
     expect(KEY_CODES).toContain("NumpadMultiply");
     expect(KEY_CODES).not.toContain("Unidentified");
+  });
+
+  it("asks a keyboard's lines first, where a person reaches their keys", () => {
+    const pose = (id: string, keys: number[]) => ({ id, title: id, sensed: true, displays: [], keys, next: [] });
+    const phone = {
+      names: ["5", "kb-5", "kb-c", "charger"],
+      kinds: ["press", "press", "press", "plug"] as Face["kinds"],
+      poses: [pose("open", [1, 2]), pose("closed", [0])],
+    };
+    const at = (code: string, mods: number, pose?: number) =>
+      targetOf(WEB_DEFAULT_KEYS, code, mods, reachedOn(phone, pose));
+    expect([at("Digit5", 0), at("Digit5", 0, 0), at("Digit5", MODS.shift), at("Digit5", 0, 1)]).toEqual([
+      "kb-5",
+      "kb-5",
+      "kb-5",
+      "5",
+    ]);
+    // a key no line of the keyboard's presses here has the keypad's: the charger's C, closed
+    expect([at("KeyC", 0, 0), at("KeyC", 0, 1), at("KeyQ", 0, 0)]).toEqual(["kb-c", "charger", null]);
+    // a plug is reached in every position, and on a phone of one position each key it has
+    expect([0, 1].map((p) => reachedOn(phone, p)("charger"))).toEqual([true, true]);
+    const flat = reachedOn({ ...phone, poses: [] }, undefined);
+    expect(["5", "kb-5", "kb-tab"].map(flat)).toEqual([true, true, false]);
   });
 });

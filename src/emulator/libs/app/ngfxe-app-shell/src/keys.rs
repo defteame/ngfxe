@@ -94,7 +94,8 @@ impl Keys {
     fn parse(&self, text: &str, phone: Option<&[&str]>) -> keymap::Parsed {
         let built_in = KeyMap::builtin();
         let mut known: Vec<&str> = vocabulary();
-        known.extend(built_in.entries.iter().map(|e| e.target.as_str()));
+        let lines = built_in.entries.iter().chain(&built_in.keyboard);
+        known.extend(lines.map(|e| e.target.as_str()));
         keymap::parse(text, phone.map(|p| PhoneKeys::among(p, &known)), self.macos)
     }
 

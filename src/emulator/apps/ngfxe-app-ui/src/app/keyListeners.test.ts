@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { running, started, type Harness } from "../test/harness";
+import { running, runningStore, started, type Harness } from "../test/harness";
 import { installKeys } from "./keyListeners";
 
 let h: Harness;
@@ -200,6 +200,95 @@ describe("the page's keys", () => {
       s.store.getState().closePhone();
       s.core.dispose();
     }
+  });
+
+  describe("on a phone with a keyboard", () => {
+    let c: Harness;
+    const downs = () => {
+      const p = c.store.getState().phone;
+      return p?.status.keys_down.map((k) => p.face.names[k]);
+    };
+    const on = (platform: string) => vi.spyOn(window.navigator, "platform", "get").mockReturnValue(platform);
+    const keys = () => {
+      uninstall();
+      uninstall = installKeys(c.store, c.core, window);
+    };
+
+    beforeEach(async () => {
+      c = await runningStore("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
+      keys();
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      c.store.getState().closePhone();
+      c.core.dispose();
+    });
+
+    it("type with the computer's while it is open, and press the cover's keys once it is closed", () => {
+      expect(key(document.body, "KeyA", true).defaultPrevented).toBe(true);
+      expect(downs()).toEqual(["kb-a"]);
+      key(document.body, "KeyA", false);
+      expect(key(document.body, "Tab", true).defaultPrevented).toBe(true);
+      key(document.body, "Tab", false);
+      key(document.body, "Digit5", true);
+      expect(downs()).toEqual(["kb-5"]);
+      // closed under the finger: the key it holds comes up with it
+      c.core.command({ cmd: "pose", pose: 1 });
+      key(document.body, "Digit5", false);
+      expect(downs()).toEqual([]);
+      key(document.body, "Digit5", true);
+      expect(downs()).toEqual(["5"]);
+      key(document.body, "Digit5", false);
+      expect(key(document.body, "Tab", true).defaultPrevented).toBe(false);
+      key(document.body, "Tab", false);
+    });
+
+    it("hold its Shift, Ctrl and Chr with other keys, each up by itself", () => {
+      for (const [code, name] of [
+        ["ShiftLeft", "kb-lshift"],
+        ["ControlRight", "kb-ctrl"],
+        ["AltRight", "kb-func"],
+      ] as const) {
+        key(document.body, code, true);
+        key(document.body, "KeyC", true);
+        expect(downs(), code).toEqual(expect.arrayContaining([name, "kb-c"]));
+        key(document.body, code, false);
+        expect(downs(), code).toEqual(["kb-c"]);
+        key(document.body, "KeyC", false);
+      }
+      // the left Alt is the window's: with it the digits are the program keys
+      key(document.body, "AltLeft", true);
+      key(document.body, "Digit1", true);
+      expect(downs()).toEqual(["kb-desk"]);
+      key(document.body, "Digit1", false);
+      key(document.body, "AltLeft", false);
+    });
+
+    it("let go of the Ctrl that Windows presses with AltGr", () => {
+      on("Win32");
+      keys();
+      const altGr = (down: boolean) => {
+        key(document.body, "ControlLeft", down);
+        key(document.body, "AltRight", down, { key: "AltGraph" });
+      };
+      altGr(true);
+      expect(downs()).toEqual(["kb-func"]);
+      altGr(false);
+      expect(downs()).toEqual([]);
+    });
+
+    it("press Caps Lock once for each time a Mac's light changes", () => {
+      on("MacIntel");
+      keys();
+      const pressed = vi.spyOn(c.core, "keyboard");
+      const edges = () => pressed.mock.calls.map(([k]) => k.down);
+      key(document.body, "CapsLock", true);
+      expect([edges(), downs()]).toEqual([[true, false], []]);
+      pressed.mockClear();
+      key(document.body, "CapsLock", false);
+      expect([edges(), downs()]).toEqual([[false, true, false], []]);
+    });
   });
 
   it("let every held key go on blur, and write the kept state when hidden — never at pagehide", () => {

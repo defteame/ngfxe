@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::command::PhoneCommand;
-use ngfxe_app_model::keymap::{KeyMap, Parsed};
+use ngfxe_app_model::keymap::{Entry, KeyMap, Parsed};
 use ngfxe_app_model::shortcuts::Table;
 
 /// A PC key the key map binds to a phone key, as [`KeyBindings`] lists it.
@@ -23,6 +23,11 @@ pub struct KeyChord {
     pub target: String,
     /// As people read it (`Ctrl+S`, `5`, `NumpadMultiply`).
     pub text: String,
+    /// A line of `[keys.keyboard]`: it goes before the others while a person reaches its phone key. Left out of the
+    /// rest.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub keyboard: bool,
 }
 
 /// A window shortcut, as [`KeyBindings`] lists it.
@@ -64,16 +69,18 @@ impl KeyBindings {
     /// The bindings of `map` with the shortcut table `shortcuts` (the errors and notes of the text read after).
     #[must_use]
     pub fn of(map: &KeyMap, shortcuts: &Table, source: &str) -> KeyBindings {
+        let chord = |keyboard| {
+            move |e: &Entry| KeyChord {
+                code: e.key.code.to_string(),
+                mods: e.key.mods.bits(),
+                target: e.target.clone(),
+                text: e.key.friendly(),
+                keyboard,
+            }
+        };
         KeyBindings {
-            keys: map
-                .entries
-                .iter()
-                .map(|e| KeyChord {
-                    code: e.key.code.to_string(),
-                    mods: e.key.mods.bits(),
-                    target: e.target.clone(),
-                    text: e.key.friendly(),
-                })
+            keys: (map.entries.iter().map(chord(false)))
+                .chain(map.keyboard.iter().map(chord(true)))
                 .collect(),
             shortcuts: shortcuts
                 .entries()

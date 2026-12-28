@@ -14,6 +14,7 @@ import {
   KEEP_SOUNDS_WEB,
   MODS,
   modifierOf,
+  reachedOn,
   shortcutOf,
   targetOf,
   WEB_CAPABILITIES,
@@ -3059,15 +3060,17 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     attachMic: (_stream, name) => attach("mic", name),
     keyboard(k: KeyInput): KeyVerdict {
       heldMods.edge(k.code, k.down);
-      const mods = heldMods.mods();
       if (k.down && k.repeat !== true) {
-        const shortcut = shortcutOf(WEB_DEFAULT_KEYS, k.code, mods);
+        const shortcut = shortcutOf(WEB_DEFAULT_KEYS, k.code, heldMods.mods());
         if (shortcut !== null) return { prevent: true, shortcut };
       }
       const p = phone;
       if (p?.state !== "running") return NO;
       const text = k.textFocus === true;
-      const target = targetOf(WEB_DEFAULT_KEYS, k.code, mods);
+      // a modifier key the map gives to the phone is held there and changes no other key's line (the core's rule)
+      const reached = reachedOn(p.face, p.status.pose);
+      const own = (code: string) => targetOf(WEB_DEFAULT_KEYS, code, 0, reached) !== null;
+      const target = targetOf(WEB_DEFAULT_KEYS, k.code, heldMods.modsBut(own), reached);
       if (!k.down) {
         // a key-up is kept from the browser only when the phone holds its press (the core's rule): Space's key-up
         // activates a focused button
@@ -3076,7 +3079,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           p.pc.delete(k.code);
           if (!holds(p, held)) release(p, held);
         }
-        if ((modifierOf(k.code) & (MODS.ctrl | MODS.meta)) !== 0) core.focusLost();
+        if ((modifierOf(k.code) & (MODS.ctrl | MODS.meta)) !== 0 && !own(k.code)) core.focusLost();
         return { prevent: held !== undefined, shortcut: null };
       }
       if (target === null || text) return NO;

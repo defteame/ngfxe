@@ -101,7 +101,7 @@ import type {
   DspMode,
   Via,
 } from "./generated/protocol.ts";
-import { Held, attachKeys, onMac, runShortcut, verdict } from "./keys.ts";
+import { Held, attachKeys, onMac, reachedOn, runShortcut, verdict } from "./keys.ts";
 import { noneTakenIn, reportOf } from "./report.ts";
 import { aheadOf, heardAt, PAGE_PORT, vibraOfCode } from "./motor.ts";
 import { Pace } from "./pace.ts";
@@ -1331,7 +1331,7 @@ export class Client implements NgfxeCore {
       key.code,
       key.down,
       key.repeat ?? false,
-      this.phoneShows(),
+      this.phoneShows() && this.face !== null ? reachedOn(this.face, this.status?.pose) : null,
       key.textFocus ?? false,
     );
     for (const c of v.send) {

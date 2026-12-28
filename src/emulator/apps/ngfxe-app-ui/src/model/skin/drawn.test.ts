@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The drawn phone's geometry (`./drawn.ts`): its proportions round its display at any scale, its parts in order down
 // the body, each placed key once in its own shape, no two overlapping, all on the phone; a closed fold shorter, no
-// narrower. And every phone's keys (`@ngfxe/core/key-faces`) so: a phone whose key is drawn nowhere fails here.
+// narrower. And every phone's keys (`@ngfxe/core/key-faces`) so: a phone whose key is drawn nowhere fails here, or in
+// `./drawnWide.test.ts` where its display lies wide between them.
 
 import { KEY_FACES } from "@ngfxe/core/key-faces";
 import { describe, expect, it } from "vitest";
@@ -18,6 +19,7 @@ import {
   type DrawnLayout,
   type PlacedKey,
 } from "./drawn";
+import { isWide } from "./drawnWide";
 import { keyPlaces, placeOrder, type PlacedFace } from "./keys";
 import { contains } from "./scene";
 import { inside, overlaps } from "../../test/shapes";
@@ -197,7 +199,7 @@ describe("the drawn phone's keys", () => {
   });
 });
 
-describe.each(KEY_FACES)("the keys of the $title", (face) => {
+describe.each(KEY_FACES.filter((f) => !isWide(placed(f))))("the keys of the $title", (face) => {
   // the display's width in CSS pixels: the least a stage gives a phone, and up to the largest scale on a screen of two
   // device pixels a CSS pixel; the corners of a square theme, the default theme and a round one
   const cases = [0.5, 1, 1.5, 2, 3, 4].flatMap((s) => [0, 0.75, 1, 3].map((corner) => ({ s, corner })));

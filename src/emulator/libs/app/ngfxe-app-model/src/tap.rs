@@ -7,6 +7,10 @@
 //! with it and the translator drops the repeat. Every held phone key is released on a Meta or Control key-up (Chromium
 //! drops a letter's key-up under either, and so may an OS shortcut), and when the window loses the keyboard or is
 //! hidden.
+//!
+//! A phone with a keyboard has Shift, Ctrl and Chr keys of its own. A modifier key that the key map gives to the phone
+//! ([`TapKeys::bound`]) is held there as any key is: it changes no other key's line, and its key-up releases itself
+//! alone. A window shortcut still counts it.
 
 use crate::command::PhoneCmd;
 use crate::keycode::{Code, KeySpec, Mods};
@@ -55,6 +59,16 @@ impl Held {
             .fold(Mods::NONE, Mods::with)
     }
 
+    /// The modifiers held now, but for the keys that are the phone's own (`bound`).
+    #[must_use]
+    pub fn mods_but(&self, bound: impl Fn(Code) -> bool) -> Mods {
+        self.down
+            .iter()
+            .filter(|c| !bound(**c))
+            .filter_map(|c| modifier_of(*c))
+            .fold(Mods::NONE, Mods::with)
+    }
+
     /// A key whose press the page kept from the browser for the phone (a key the map binds, pressed while the phone
     /// had the keyboard).
     pub fn keep(&mut self, code: Code) {
@@ -77,6 +91,15 @@ impl Held {
     }
 }
 
+/// The keys a tap is judged by.
+#[derive(Clone, Copy)]
+pub struct TapKeys<'a> {
+    /// The window's shortcuts: the web's, or natively the native ones.
+    pub shortcuts: &'a Table,
+    /// Whether the key map gives a key, held with nothing, to the phone.
+    pub bound: &'a dyn Fn(Code) -> bool,
+}
+
 /// What the tap does with one key edge.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TapAction {
@@ -88,10 +111,10 @@ pub enum TapAction {
     None,
 }
 
-/// The tap's rule for a key edge with the shortcut table `shortcuts` (the web's, or natively the native one); updates
-/// `held`. `phone_shows`: a phone's window is up; `text_focus`: a text field has the keyboard.
+/// The tap's rule for a key edge by `keys`; updates `held`. `phone_shows`: a phone's window is up; `text_focus`: a text
+/// field has the keyboard.
 pub fn tap_key_in(
-    shortcuts: &Table,
+    keys: TapKeys<'_>,
     held: &mut Held,
     code: Code,
     down: bool,
@@ -100,10 +123,9 @@ pub fn tap_key_in(
     text_focus: bool,
 ) -> TapAction {
     held.edge(code, down);
-    let mods = held.mods();
     if down
         && !repeat
-        && let Some(cmd) = shortcuts.command(KeySpec::new(code, mods))
+        && let Some(cmd) = keys.shortcuts.command(KeySpec::new(code, held.mods()))
     {
         return TapAction::Shortcut(cmd);
     }
@@ -114,7 +136,7 @@ pub fn tap_key_in(
     if !(down && text_focus) {
         out.push(PhoneCmd::Key {
             code,
-            mods,
+            mods: held.mods_but(keys.bound),
             down,
             repeat,
         });
@@ -124,6 +146,7 @@ pub fn tap_key_in(
             code,
             Code::MetaLeft | Code::MetaRight | Code::ControlLeft | Code::ControlRight
         )
+        && !(keys.bound)(code)
     {
         out.push(PhoneCmd::FocusLost);
     }
@@ -138,12 +161,20 @@ pub fn tap_key_in(
 mod tests {
     use super::*;
 
+    /// The keys of a phone that has no modifier key of its own.
+    fn by(shortcuts: &Table) -> TapKeys<'_> {
+        TapKeys {
+            shortcuts,
+            bound: &|_| false,
+        }
+    }
+
     #[test]
     fn shortcuts_first_then_the_phone_and_ctrl_up_lets_go() {
         let native = Table::builtin(false);
         let mut h = Held::default();
         assert_eq!(
-            tap_key_in(&native, &mut h, Code::NumpadMultiply, true, false, true, false),
+            tap_key_in(by(&native), &mut h, Code::NumpadMultiply, true, false, true, false),
             TapAction::Phone(vec![PhoneCmd::Key {
                 code: Code::NumpadMultiply,
                 mods: Mods::NONE,
@@ -152,30 +183,30 @@ mod tests {
             }])
         );
         assert_eq!(
-            tap_key_in(&native, &mut h, Code::Pause, true, false, true, false),
+            tap_key_in(by(&native), &mut h, Code::Pause, true, false, true, false),
             TapAction::Shortcut(ShortcutCmd::Pause)
         );
-        let _ = tap_key_in(&native, &mut h, Code::ControlLeft, true, false, true, false);
+        let _ = tap_key_in(by(&native), &mut h, Code::ControlLeft, true, false, true, false);
         assert_eq!(
-            tap_key_in(&native, &mut h, Code::KeyS, true, false, true, false),
+            tap_key_in(by(&native), &mut h, Code::KeyS, true, false, true, false),
             TapAction::Shortcut(ShortcutCmd::SnapSave)
         );
-        match tap_key_in(&native, &mut h, Code::ControlLeft, false, false, true, false) {
+        match tap_key_in(by(&native), &mut h, Code::ControlLeft, false, false, true, false) {
             TapAction::Phone(v) => assert_eq!(v.last(), Some(&PhoneCmd::FocusLost)),
             other => panic!("{other:?}"),
         }
         // a text field has the keyboard: a press is not the phone's, its release is
         assert_eq!(
-            tap_key_in(&native, &mut h, Code::Digit5, true, false, true, true),
+            tap_key_in(by(&native), &mut h, Code::Digit5, true, false, true, true),
             TapAction::None
         );
         assert!(matches!(
-            tap_key_in(&native, &mut h, Code::Digit5, false, false, true, true),
+            tap_key_in(by(&native), &mut h, Code::Digit5, false, false, true, true),
             TapAction::Phone(_)
         ));
         // no phone: nothing
         assert_eq!(
-            tap_key_in(&native, &mut h, Code::Digit5, true, false, false, false),
+            tap_key_in(by(&native), &mut h, Code::Digit5, true, false, false, false),
             TapAction::None
         );
     }
@@ -207,18 +238,52 @@ mod tests {
             }],
         );
         let mut h = Held::default();
-        let _ = tap_key_in(&web, &mut h, Code::ControlLeft, true, false, true, false);
+        let _ = tap_key_in(by(&web), &mut h, Code::ControlLeft, true, false, true, false);
         assert!(matches!(
-            tap_key_in(&web, &mut h, Code::KeyT, true, false, true, false),
+            tap_key_in(by(&web), &mut h, Code::KeyT, true, false, true, false),
             TapAction::Phone(_)
         ));
-        let _ = tap_key_in(&web, &mut h, Code::KeyT, false, false, true, false);
-        let _ = tap_key_in(&web, &mut h, Code::ControlLeft, false, false, true, false);
-        let _ = tap_key_in(&web, &mut h, Code::AltLeft, true, false, true, false);
-        let _ = tap_key_in(&web, &mut h, Code::ShiftLeft, true, false, true, false);
+        let _ = tap_key_in(by(&web), &mut h, Code::KeyT, false, false, true, false);
+        let _ = tap_key_in(by(&web), &mut h, Code::ControlLeft, false, false, true, false);
+        let _ = tap_key_in(by(&web), &mut h, Code::AltLeft, true, false, true, false);
+        let _ = tap_key_in(by(&web), &mut h, Code::ShiftLeft, true, false, true, false);
         assert_eq!(
-            tap_key_in(&web, &mut h, Code::KeyT, true, false, true, false),
+            tap_key_in(by(&web), &mut h, Code::KeyT, true, false, true, false),
             TapAction::Shortcut(ShortcutCmd::Sms)
         );
+    }
+
+    /// The keyboard's Shift, Ctrl and Chr keys, which the map gives to the phone, are held there and change no other
+    /// key's line; a shortcut of the window's still counts them, and a modifier the map does not give is one.
+    #[test]
+    fn a_modifier_the_phone_has_is_a_key_of_its_own() {
+        let native = Table::builtin(false);
+        let own = |c: Code| matches!(c, Code::ShiftLeft | Code::ControlLeft | Code::AltRight);
+        let keys = TapKeys {
+            shortcuts: &native,
+            bound: &own,
+        };
+        let mut h = Held::default();
+        let mut edge = |code, down| tap_key_in(keys, &mut h, code, down, false, true, false);
+        let key = |code, mods, down| {
+            TapAction::Phone(vec![PhoneCmd::Key {
+                code,
+                mods,
+                down,
+                repeat: false,
+            }])
+        };
+        for own in [Code::ShiftLeft, Code::ControlLeft, Code::AltRight] {
+            assert_eq!(edge(own, true), key(own, Mods::NONE, true));
+            assert_eq!(edge(Code::KeyQ, true), key(Code::KeyQ, Mods::NONE, true), "{own}");
+            assert_eq!(edge(Code::KeyQ, false), key(Code::KeyQ, Mods::NONE, false));
+            assert_eq!(edge(own, false), key(own, Mods::NONE, false), "{own} alone comes up");
+        }
+        let _ = edge(Code::ControlLeft, true);
+        assert_eq!(edge(Code::KeyS, true), TapAction::Shortcut(ShortcutCmd::SnapSave));
+        let _ = edge(Code::KeyS, false);
+        let _ = edge(Code::ControlLeft, false);
+        let _ = edge(Code::AltLeft, true);
+        assert_eq!(edge(Code::Digit1, true), key(Code::Digit1, Mods::ALT, true));
     }
 }

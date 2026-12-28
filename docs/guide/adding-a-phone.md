@@ -300,7 +300,8 @@ with the picture of the phone in its user guide: every key is there, about where
 - `Keypad.nav` says how the navigation key moves: one pad for the four directions, a stick, or neither. On a pad and a
   stick one finger can go from a direction to the next [without lifting](../architecture/apps.md#the-navigation-key).
 - A key no phone had before gets a row in the page's list of keys (`src/model/skin/keys.ts`: its name, its usual place,
-  its sign or its label) and a line in `keymap.ini`.
+  its sign or its label) and a line in `keymap.ini`: under `[keys.keyboard]` for a keyboard's, which count while the
+  phone's position gives a person the key (`Pose::keys`), else under `[keys]`.
 
 A skin is a package in the assets ([adding a skin](adding-a-skin.md)). The product's `default_skin` names it
 (`nhl-4jx/green`: the package, then the look).

@@ -6,7 +6,9 @@
 // palette unless a dialog is open; it is taken before the phone's routing, so it never presses a phone key, and kept
 // from the browser (whose Ctrl K is its search). Every key runs its command by its id through the app's command service
 // (`./commands.ts`): the page's own as `PAGE_KEYS` binds them, a window command by the name the core's key map gives
-// the key.
+// the key. Two of a keyboard's keys the system reports in a way of its own, and a phone that has them gets the edges the
+// finger made: Windows presses a left Ctrl before the right Alt of a layout with AltGr, and a Mac's Caps Lock comes down
+// as its light goes on and up as it goes off.
 
 import { SHORTCUT_NAMES } from "@ngfxe/core";
 
@@ -27,6 +29,8 @@ function windowCommand(name: string): WindowCommand | undefined {
 /** Installs the listeners on a window; returns their removal. */
 export function installKeys(store: AppStore, core: Core, win: Window = window): () => void {
   const doc = win.document;
+  const { platform } = win.navigator;
+  const edge = (code: string, down: boolean) => core.keyboard({ code, down, repeat: false, textFocus: false });
 
   const onKey = (e: KeyboardEvent, down: boolean) => {
     const s = store.getState();
@@ -48,6 +52,16 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
     } else if (v.prevent && route === "phone") {
       e.preventDefault();
       action = "phone";
+      if (down && e.code === "AltRight" && e.key === "AltGraph" && /^win/i.test(platform)) edge("ControlLeft", false);
+      if (down && e.code === "CapsLock" && /^mac/i.test(platform)) edge("CapsLock", false);
+    } else if (
+      !down &&
+      e.code === "CapsLock" &&
+      /^mac/i.test(platform) &&
+      routeFor(doc.activeElement, doc) === "phone"
+    ) {
+      edge("CapsLock", true);
+      edge("CapsLock", false);
     }
     s.noteKey({ code: e.code, down, repeat: e.repeat, route, prevented: e.defaultPrevented, action });
   };

@@ -2781,16 +2781,28 @@ fn phone_commands_become_the_drivers() {
     );
 }
 
+/// A running phone whose keyboard nobody reaches: it has none, or its lid is closed.
+const KEYPAD: Option<&dyn Fn(&str) -> bool> = Some(&|_| false);
+
 #[test]
 fn the_web_defaults_bind_the_web_keys_and_shortcuts() {
     let b = KeyBindings::web_default(false);
-    assert_eq!(b.target("NumpadMultiply", 0), Some("*"));
+    let keypad = |code: &str, mods: Mods| b.target(code, mods.bits(), &|_| false);
+    let keyboard = |code: &str, mods: Mods| b.target(code, mods.bits(), &|t| t != "kb-tab");
+    assert_eq!(keypad("NumpadMultiply", Mods::NONE), Some("*"));
     assert_eq!(
-        b.target("Digit5", Mods::SHIFT.bits()),
+        keypad("Digit5", Mods::SHIFT),
         Some("5"),
         "Shift alone takes the key's own line"
     );
-    assert_eq!(b.target("Escape", 0), None, "[keys.web] unbinds Escape");
+    assert_eq!(keypad("Escape", Mods::NONE), None, "[keys.web] unbinds Escape");
+    // a keyboard's line where a person reaches its key, else the keypad's
+    assert_eq!(keyboard("Digit5", Mods::SHIFT), Some("kb-5"));
+    assert_eq!(keyboard("Digit5", Mods::ALT), Some("kb-contacts"));
+    assert_eq!(keyboard("NumpadMultiply", Mods::NONE), Some("*"));
+    assert_eq!(keyboard("Tab", Mods::NONE), None);
+    let [first, last] = [b.keys.first(), b.keys.last()].map(|k| serde_json::to_value(k).expect("a chord"));
+    assert_eq!((first.get("keyboard"), &last["keyboard"]), (None, &true.into()));
     assert!(
         b.shortcuts
             .iter()
@@ -2805,33 +2817,33 @@ fn the_web_defaults_bind_the_web_keys_and_shortcuts() {
 fn a_key_edge_goes_as_the_tap_rule_says() {
     let b = KeyBindings::web_default(false);
     let mut held = ngfxe_app_model::tap::Held::default();
-    let v = verdict(&b, &mut held, "NumpadMultiply", true, false, true, false);
+    let v = verdict(&b, &mut held, "NumpadMultiply", true, false, KEYPAD, false);
     assert!(v.prevent && v.shortcut.is_none());
     assert_eq!(v.send.len(), 1);
     // the web's pause: Alt+Shift+P
-    let _ = verdict(&b, &mut held, "AltLeft", true, false, true, false);
-    let _ = verdict(&b, &mut held, "ShiftLeft", true, false, true, false);
-    let v = verdict(&b, &mut held, "KeyP", true, false, true, false);
+    let _ = verdict(&b, &mut held, "AltLeft", true, false, KEYPAD, false);
+    let _ = verdict(&b, &mut held, "ShiftLeft", true, false, KEYPAD, false);
+    let v = verdict(&b, &mut held, "KeyP", true, false, KEYPAD, false);
     assert_eq!(v.shortcut.as_deref(), Some("pause"));
     assert!(v.prevent && v.send.is_empty());
     // Control's key-up lets every key go
     let mut held = ngfxe_app_model::tap::Held::default();
-    let _ = verdict(&b, &mut held, "ControlLeft", true, false, true, false);
-    let v = verdict(&b, &mut held, "ControlLeft", false, false, true, false);
+    let _ = verdict(&b, &mut held, "ControlLeft", true, false, KEYPAD, false);
+    let v = verdict(&b, &mut held, "ControlLeft", false, false, KEYPAD, false);
     assert_eq!(v.send.last(), Some(&PhoneCommand::FocusLost));
-    assert!(!verdict(&b, &mut held, "Fly", true, false, true, false).prevent);
+    assert!(!verdict(&b, &mut held, "Fly", true, false, KEYPAD, false).prevent);
     // a key-up is kept from the browser only when the phone holds its press: a bound key pressed while the phone has
     // the keyboard is kept, press and release; pressed while a control has it, both are the control's (Space activates
     // a focused button on its key-up)
     let mut held = ngfxe_app_model::tap::Held::default();
-    assert!(verdict(&b, &mut held, "Digit5", true, false, true, false).prevent);
-    assert!(verdict(&b, &mut held, "Digit5", false, false, true, false).prevent);
-    assert!(!verdict(&b, &mut held, "Digit5", true, false, true, true).prevent);
-    assert!(!verdict(&b, &mut held, "Digit5", false, false, true, false).prevent);
+    assert!(verdict(&b, &mut held, "Digit5", true, false, KEYPAD, false).prevent);
+    assert!(verdict(&b, &mut held, "Digit5", false, false, KEYPAD, false).prevent);
+    assert!(!verdict(&b, &mut held, "Digit5", true, false, KEYPAD, true).prevent);
+    assert!(!verdict(&b, &mut held, "Digit5", false, false, KEYPAD, false).prevent);
     // Space presses `select` while the phone has the keyboard, and a focused control keeps its Space, press and release
-    assert_eq!(b.target("Space", 0), Some("select"));
-    assert!(verdict(&b, &mut held, "Space", true, false, true, false).prevent);
-    assert!(verdict(&b, &mut held, "Space", false, false, true, false).prevent);
-    assert!(!verdict(&b, &mut held, "Space", true, false, true, true).prevent);
-    assert!(!verdict(&b, &mut held, "Space", false, false, true, false).prevent);
+    assert_eq!(b.target("Space", 0, &|_| false), Some("select"));
+    assert!(verdict(&b, &mut held, "Space", true, false, KEYPAD, false).prevent);
+    assert!(verdict(&b, &mut held, "Space", false, false, KEYPAD, false).prevent);
+    assert!(!verdict(&b, &mut held, "Space", true, false, KEYPAD, true).prevent);
+    assert!(!verdict(&b, &mut held, "Space", false, false, KEYPAD, false).prevent);
 }

@@ -12,18 +12,22 @@
 //! Errors are collected, one line each (`line 12: …`), and a text with any is not used at all: the core keeps the map
 //! it had and the page shows them. Notes are not errors: a Win32 virtual-key number is read through a US layout, with a
 //! note; a line for a key this phone lacks but another phone has ([`PhoneKeys::known`]) is left out, so one map serves
-//! phones with different key sets (a name no phone uses stays an error), with a note where the line is the person's: the
-//! built-in map's own lines are for every phone, and one a phone has no key for is nobody's slip. Where the phone has a
-//! key that does the absent one's work ([`STAND_INS`]: the Navi key and C of a phone without soft keys), the line
+//! phones with different key sets (a name no phone uses stays an error), with a note where the line is the person's:
+//! the built-in map's own lines are for every phone, and one a phone has no key for is nobody's slip. Where the phone
+//! has a key that does the absent one's work ([`STAND_INS`]: the Navi key and C of a phone without soft keys), the line
 //! presses that one.
 //!
-//! One reader ([`parse`]), the page's, on both hosts: `[keys]`, then two sections for pages, `[keys.web]` (lines over
-//! `[keys]`: `PC KEY = PHONE KEY` binds, `PC KEY =` unbinds) and `[shortcuts.web]` (the app's shortcuts,
-//! [`crate::shortcuts`], moved to other keys: `PC KEY = COMMAND`, [`crate::shortcuts::ShortcutCmd::name`]). The
-//! built-in map ships both ([`WEB_TEXT`]: Escape, F11 and F12 unbound; Ctrl+T, L, H, R, K, Pause and Alt+F4 replaced).
-//! A map is refused, with the reason, when it binds a key the browser keeps ([`BROWSER_KEYS`]: a page never sees
-//! Ctrl+N, Ctrl+T or Ctrl+W; Escape leaves full screen …) or one of the page's own shortcuts, so a key never does two
-//! things.
+//! A phone with a keyboard has two sets of keys, one with its lid closed and one open. `[keys.keyboard]`'s lines press
+//! the keyboard's, and go before `[keys]`'s while a person reaches the key they name ([`KeyMap::lookup_reached`]); a
+//! text without that section has the built-in map's, so a map a person wrote for other phones types letters there too.
+//!
+//! One reader ([`parse`]), the page's, on both hosts: `[keys]` and `[keys.keyboard]`, then two sections for pages,
+//! `[keys.web]` (lines over `[keys]`: `PC KEY = PHONE KEY` binds, `PC KEY =` unbinds) and `[shortcuts.web]` (the app's
+//! shortcuts, [`crate::shortcuts`], moved to other keys: `PC KEY = COMMAND`, [`crate::shortcuts::ShortcutCmd::name`]).
+//! The built-in map ships both ([`WEB_TEXT`]: Escape, F11 and F12 unbound; Ctrl+T, L, H, R, K, Pause and Alt+F4
+//! replaced). A map is refused, with the reason, when it binds a key the browser keeps ([`BROWSER_KEYS`]: a page never
+//! sees Ctrl+N, Ctrl+T or Ctrl+W; Escape leaves full screen …) or one of the page's own shortcuts, so a key never does
+//! two things.
 
 use crate::ini::{IniNext, IniReader};
 use crate::keycode::{Code, KeySpec, Mods, NameKind, parse_spec};
@@ -51,11 +55,13 @@ pub fn web_default_text() -> String {
 /// The SHA-256 of each earlier version's built-in map ([`web_default_text`]) that differs from today's. When the
 /// built-in map changes, the hash of the last release's joins them (`the_builtin_text_is_the_shipped_file…` pins
 /// today's).
-const EARLIER: [&str; 2] = [
+const EARLIER: [&str; 3] = [
     // 0.3.1 to 0.4.5
     "73aa6924d1c1ef163161eefafdc486293e185216417e58bc139638f3aa614cf1",
     // 0.4.6
     "077044947d4fdf21ea8f20626086d6f0161bb71866632c9abdb109688cde3b12",
+    // 0.4.7 to 0.4.9
+    "10619e6dc3eb87d436a43f54bebb7fde62934aa30b5a75ce724320e46aa836c9",
 ];
 
 /// The key map a host reads from its kept `keymap.ini`, whose text is `text`: today's built-in map where the text is an
@@ -114,7 +120,7 @@ pub fn browser_keeps(key: KeySpec) -> Option<&'static str> {
         .map(|(_, _, why)| *why)
 }
 
-/// The cap on a map's lines.
+/// The cap on a section's lines.
 pub const MAX_LINES: usize = 160;
 /// The cap on a phone key's name, bytes: a name must be shorter than 16.
 pub const TARGET_MAX: usize = 15;
@@ -133,16 +139,20 @@ pub struct Entry {
 /// A key map: its lines in order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KeyMap {
-    /// The lines.
+    /// `[keys]`'s lines, with `[keys.web]` over them.
     pub entries: Vec<Entry>,
+    /// `[keys.keyboard]`'s lines: the keyboard's keys of a phone that has one.
+    pub keyboard: Vec<Entry>,
 }
 
 /// The text's lines as read, before `[keys.web]` is laid over `[keys]` ([`parse`] does): the `[keys]` lines that were
 /// right, every error and note of the lines themselves, and the two sections' lines.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Lines {
-    /// `[keys]`'s lines that were right (the map holds them even when others were wrong).
+    /// `[keys]`'s and `[keys.keyboard]`'s lines that were right (the map holds them even when others were wrong).
     map: KeyMap,
+    /// The text has a line in `[keys.keyboard]`, right or wrong.
+    keyboard: bool,
     /// One line each, `line N: …`.
     errors: Vec<String>,
     /// One line each, `line N: …`: what was read in a way worth saying.
@@ -159,8 +169,8 @@ pub struct PhoneKeys<'a> {
     /// The phone's keys, by its board's names.
     pub phone: &'a [&'a str],
     /// The key vocabulary: every name a phone ngfxe knows calls a key (the hosts give the registered boards' keys). A
-    /// line naming one of these that `phone` lacks is left out, with a note unless the built-in map has the same line; a
-    /// name in neither is an error.
+    /// line naming one of these that `phone` lacks is left out, with a note unless the built-in map has the same line;
+    /// a name in neither is an error.
     pub known: &'a [&'a str],
 }
 
@@ -229,13 +239,14 @@ fn target_of(n: u32, value: &str, targets: Option<PhoneKeys<'_>>) -> Result<Targ
     Ok(Target::Key(target))
 }
 
-/// The note of a line left out ([`Target::Absent`]); `None` where the built-in map's `[keys]` has the same line, the
-/// same key pressing the same phone key: its lines are for every phone. `built_in` is that map, read when first needed.
-fn left_out(n: u32, key: KeySpec, value: &str, built_in: &mut Option<KeyMap>) -> Option<String> {
+/// The note of a line left out ([`Target::Absent`]); `None` where the built-in map has the same line in the same
+/// section (`keyboard`: `[keys.keyboard]`, else `[keys]`), the same key pressing the same phone key: its lines are for
+/// every phone. `built_in` is that map, read when first needed.
+fn left_out(n: u32, key: KeySpec, value: &str, keyboard: bool, built_in: &mut Option<KeyMap>) -> Option<String> {
     // with no phone's keys to judge by, nothing is absent: this reading ends here
     let own = built_in.get_or_insert_with(|| read(DEFAULT_TEXT, None).map);
     let has = own
-        .entries
+        .section(keyboard)
         .iter()
         .any(|e| e.key == key && e.target.eq_ignore_ascii_case(value));
     (!has).then(|| format!("line {n}: '{value}' is not a key of this phone: the line is left out"))
@@ -300,10 +311,12 @@ fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
             continue;
         }
         let web_keys = ln.section.eq_ignore_ascii_case("keys.web");
-        if !ln.section.is_empty() && !ln.section.eq_ignore_ascii_case("keys") && !web_keys {
+        let keyboard = ln.section.eq_ignore_ascii_case("keys.keyboard");
+        p.keyboard |= keyboard;
+        if !ln.section.is_empty() && !ln.section.eq_ignore_ascii_case("keys") && !web_keys && !keyboard {
             p.errors.push(format!(
-                "line {n}: [{}] is not a section of a keymap (only [keys] is, and on the web [keys.web] and \
-                 [shortcuts.web])",
+                "line {n}: [{}] is not a section of a keymap (only [keys] and [keys.keyboard] are, and on the web \
+                 [keys.web] and [shortcuts.web])",
                 ln.section
             ));
             continue;
@@ -330,7 +343,7 @@ fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
                 match target_of(n, value, targets) {
                     Ok(Target::Key(t)) => Some(t),
                     Ok(Target::Absent) => {
-                        p.notes.extend(left_out(n, key, value, &mut built_in));
+                        p.notes.extend(left_out(n, key, value, false, &mut built_in));
                         continue;
                     }
                     Err(e) => {
@@ -349,7 +362,7 @@ fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
         let target = match target_of(n, value, targets) {
             Ok(Target::Key(t)) => t,
             Ok(Target::Absent) => {
-                p.notes.extend(left_out(n, key, value, &mut built_in));
+                p.notes.extend(left_out(n, key, value, keyboard, &mut built_in));
                 continue;
             }
             Err(e) => {
@@ -357,12 +370,17 @@ fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
                 continue;
             }
         };
-        if let Some(first) = p.map.entries.iter().find(|e| e.key == key) {
+        let lines = if keyboard {
+            &mut p.map.keyboard
+        } else {
+            &mut p.map.entries
+        };
+        if let Some(first) = lines.iter().find(|e| e.key == key) {
             p.errors
                 .push(format!("line {n}: {key} is already mapped, on line {}", first.line));
             continue;
         }
-        if p.map.entries.len() >= MAX_LINES {
+        if lines.len() >= MAX_LINES {
             p.errors.push(format!("line {n}: more than {MAX_LINES} lines"));
             continue;
         }
@@ -372,7 +390,7 @@ fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
                 crate::keycode::name_of(key.code)
             ));
         }
-        p.map.entries.push(Entry { key, target, line: n });
+        lines.push(Entry { key, target, line: n });
     }
     p
 }
@@ -399,13 +417,13 @@ impl Parsed {
     }
 }
 
-/// Parses key-map text: `[keys]`, then `[keys.web]` over it, the shortcuts moved by `[shortcuts.web]`, on a host that
-/// is (or is not) macOS. `targets` are the phone's keys (`None`: not checked): a line naming a key the phone lacks is
-/// left out where another phone has the key ([`PhoneKeys::known`]), with a note unless the built-in map has the same
-/// line, and an error where none does. Also errors:
-/// a line that is not `KEY = VALUE`, a section other than the three, an unknown PC key or modifier, a PC key given
-/// twice, more than [`MAX_LINES`] lines, and a bound key the browser keeps ([`browser_keeps`]) or one of the page's
-/// shortcuts, each with its line and reason. A `; comment` may follow a value.
+/// Parses key-map text: `[keys]`, then `[keys.web]` over it, `[keys.keyboard]` (for a phone, the built-in map's where
+/// the text has no line of it), the shortcuts moved by `[shortcuts.web]`, on a host that is (or is not) macOS.
+/// `targets` are the phone's keys (`None`: not checked): a line naming a key the phone lacks is left out where another
+/// phone has the key ([`PhoneKeys::known`]), with a note unless the built-in map has the same line, and an error where
+/// none does. Also errors: a line that is not `KEY = VALUE`, a section other than the four, an unknown PC key or
+/// modifier, a PC key given twice in a section, more than [`MAX_LINES`] lines, and a bound key the browser keeps
+/// ([`browser_keeps`]) or one of the page's shortcuts, each with its line and reason. A `; comment` may follow a value.
 #[must_use]
 pub fn parse(text: &str, targets: Option<PhoneKeys<'_>>, macos: bool) -> Parsed {
     // `[keys]` may take a built-in shortcut that `[shortcuts.web]` moved away (Ctrl+T): only the table laid is refused
@@ -422,8 +440,13 @@ pub fn parse(text: &str, targets: Option<PhoneKeys<'_>>, macos: bool) -> Parsed 
             });
         }
     }
+    if !p.keyboard && targets.is_some() {
+        // the person's own shortcuts go before a line they never wrote
+        map.keyboard = read(DEFAULT_TEXT, targets).map.keyboard;
+        map.keyboard.retain(|e| table.takes(e.key).is_none());
+    }
     let mut errors = p.errors;
-    for e in &map.entries {
+    for e in map.entries.iter().chain(&map.keyboard) {
         if let Some(why) = browser_keeps(e.key) {
             errors.push(format!(
                 "line {}: {} {why}: the web cannot use it (unbind it in [keys.web]: {} =)",
@@ -482,38 +505,61 @@ impl KeyMap {
         parse(&web_default_text(), None, false).map
     }
 
-    /// The phone key a PC key presses: the line for exactly these modifiers, or with Shift alone held the key's own
-    /// line. `None` when neither exists.
-    #[must_use]
-    pub fn lookup(&self, key: KeySpec) -> Option<&str> {
-        if let Some(e) = self.entries.iter().find(|e| e.key == key) {
-            return Some(&e.target);
-        }
-        if key.mods == Mods::SHIFT {
-            let own = KeySpec::new(key.code, Mods::NONE);
-            return self.entries.iter().find(|e| e.key == own).map(|e| e.target.as_str());
-        }
-        None
+    /// A section's lines: `[keys.keyboard]`'s, or `[keys]`'s.
+    fn section(&self, keyboard: bool) -> &[Entry] {
+        if keyboard { &self.keyboard } else { &self.entries }
     }
 
-    /// The map as a `[keys]` section, one line per entry, in order, in W3C names: text that parses back to the same
-    /// map.
+    /// The phone key a PC key presses by `[keys]`: the line for exactly these modifiers, or with Shift alone held the
+    /// key's own line. `None` when neither exists.
+    #[must_use]
+    pub fn lookup(&self, key: KeySpec) -> Option<&str> {
+        self.line(false, key)
+    }
+
+    /// The phone key a PC key presses on a phone some of whose keys a person reaches only in one of its positions:
+    /// `[keys.keyboard]`'s line where `reached` says that a person reaches its key now, else `[keys]`'s
+    /// ([`KeyMap::lookup`]).
+    #[must_use]
+    pub fn lookup_reached(&self, key: KeySpec, reached: impl Fn(&str) -> bool) -> Option<&str> {
+        self.line(true, key).filter(|t| reached(t)).or_else(|| self.lookup(key))
+    }
+
+    /// A section's line for a PC key: for exactly these modifiers, or with Shift alone held the key's own.
+    fn line(&self, keyboard: bool, key: KeySpec) -> Option<&str> {
+        let find = |key: KeySpec| self.section(keyboard).iter().find(|e| e.key == key);
+        find(key)
+            .or_else(|| {
+                (key.mods == Mods::SHIFT)
+                    .then(|| find(KeySpec::new(key.code, Mods::NONE)))
+                    .flatten()
+            })
+            .map(|e| e.target.as_str())
+    }
+
+    /// The map as text, one line per entry, in order, in W3C names: `[keys]`, then `[keys.keyboard]` where it has
+    /// lines. It parses back to the same map.
     #[must_use]
     pub fn format(&self) -> String {
         let mut out = String::from("[keys]\n");
-        for e in &self.entries {
-            out.push_str(&format!("{} = {}\n", e.key, e.target));
+        for keyboard in [false, true] {
+            if keyboard && !self.keyboard.is_empty() {
+                out.push_str("\n[keys.keyboard]\n");
+            }
+            for e in self.section(keyboard) {
+                out.push_str(&format!("{} = {}\n", e.key, e.target));
+            }
         }
         out
     }
 
-    /// Lines in the map.
+    /// `[keys]`'s lines, counted.
     #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
-    /// No lines.
+    /// No line in `[keys]`.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
@@ -536,7 +582,7 @@ mod tests {
         // the text a page writes as its `keymap.ini`, LF line ends: its SHA-256, pinned, so the map a new user gets
         // changes only on purpose, and the hash a release had goes to `EARLIER` as it leaves here
         let hex = ngfxe_digest::sha256_hex(web_default_text().as_bytes());
-        assert_eq!(hex, "10619e6dc3eb87d436a43f54bebb7fde62934aa30b5a75ce724320e46aa836c9");
+        assert_eq!(hex, "a0579c2f681b1ab44ab6a32fed5b1573d3b128837901c2cce4aeb4da3c40d039");
         assert!(
             !EARLIER.contains(&hex.as_str()),
             "today's map is among the earlier ones"
@@ -544,8 +590,8 @@ mod tests {
         let lf = DEFAULT_TEXT.replace("\r\n", "\n");
         let p = parse(&web_default_text(), None, false);
         assert!(p.is_ok() && p.notes.is_empty(), "{:?}", p.errors);
-        // the words a person reads at the top of their first keymap.ini: the app's, on both hosts, and where the text is
-        // kept on each, never where it is in ngfxe's source
+        // the words a person reads at the top of their first keymap.ini: the app's, on both hosts, and where the text
+        // is kept on each, never where it is in ngfxe's source
         for words in [DEFAULT_TEXT, WEB_TEXT] {
             assert!(
                 !words.contains("native window") && !words.contains("data/keymaps") && !words.contains("source tree"),
@@ -568,6 +614,7 @@ mod tests {
         let earlier = [
             include_str!("../tests/fixtures/keymap-0.4.5.ini"),
             include_str!("../tests/fixtures/keymap-0.4.6.ini"),
+            include_str!("../tests/fixtures/keymap-0.4.9.ini"),
         ];
         let today = web_default_text();
         for (text, hash) in earlier.into_iter().zip(EARLIER) {
@@ -665,6 +712,78 @@ mod tests {
                 "line 3: 'select' is not a key of this phone: the line is left out",
                 "line 4: 'volup' is not a key of this phone: the line is left out"
             ]
+        );
+    }
+
+    /// A phone with a keyboard: the keyboard's lines go before `[keys]`'s while a person reaches the keys they name, by
+    /// themselves and with Shift, and the phone's other keys keep theirs.
+    #[test]
+    fn a_keyboards_lines_count_while_its_keys_are_reached() {
+        let phone = ["*", "lsk", "charger", "kb-s", "kb-c", "kb-lshift", "cba1", "kb-desk"];
+        let all = KeyMap::builtin();
+        let known: Vec<&str> = all
+            .entries
+            .iter()
+            .chain(&all.keyboard)
+            .map(|e| e.target.as_str())
+            .collect();
+        let p = parse(&web_default_text(), Some(PhoneKeys::among(&phone, &known)), false);
+        assert!(p.is_ok() && p.notes.is_empty(), "{:?} {:?}", p.errors, p.notes);
+        let at = |c, m, open: bool| {
+            p.map
+                .lookup_reached(KeySpec::new(c, m), |t| open == !matches!(t, "*" | "lsk"))
+        };
+        for (code, mods, open, closed) in [
+            (Code::KeyS, Mods::NONE, Some("kb-s"), Some("*")),
+            (Code::KeyS, Mods::SHIFT, Some("kb-s"), Some("*")),
+            (Code::F1, Mods::NONE, Some("cba1"), Some("lsk")),
+            (Code::KeyC, Mods::NONE, Some("kb-c"), Some("charger")),
+            (Code::Digit1, Mods::ALT, Some("kb-desk"), None),
+            (Code::KeyS, Mods::ALT, None, None),
+        ] {
+            assert_eq!(at(code, mods, true), open, "{code}, open");
+            assert_eq!(at(code, mods, false), closed, "{code}, closed");
+            assert_eq!(
+                p.map.lookup(KeySpec::new(code, mods)),
+                closed,
+                "{code}, by [keys] alone"
+            );
+        }
+    }
+
+    /// On a phone without a keyboard the section has no line left and says nothing. A person's map without it has the
+    /// built-in one's lines, but for a key their own shortcuts take; one with a line of it has that line alone.
+    #[test]
+    fn a_map_without_the_keyboards_lines_has_the_built_in_ones() {
+        let own = "[keys]\n1 = 1\n";
+        let known = ["1", "kb-1", "kb-desk"];
+        let plain = parse(&in_page(own), Some(PhoneKeys::among(&["1"], &known)), false);
+        assert!(plain.is_ok() && plain.notes.is_empty() && plain.map.keyboard.is_empty());
+        let judged = |text: &str| {
+            let p = parse(text, Some(PhoneKeys::among(&known, &known)), false);
+            assert!(p.is_ok() && p.notes.is_empty(), "{:?} {:?}", p.errors, p.notes);
+            let lines = p.map.keyboard.iter().map(|e| format!("{} = {}", e.key, e.target));
+            lines.collect::<Vec<_>>()
+        };
+        let all = ["Digit1 = kb-1", "Numpad1 = kb-1", "Alt+Digit1 = kb-desk"];
+        assert_eq!(judged(&in_page(own)), all);
+        assert_eq!(judged(&format!("{}\nAlt+1 = save\n", in_page(own))), all[..2]);
+        assert_eq!(
+            judged(&in_page(&format!("{own}[keys.keyboard]\nQ = kb-1\n"))),
+            ["KeyQ = kb-1"]
+        );
+        // the section's own errors
+        let bad = "[keys]\nQ = 1\n[keys.keyboard]\nQ = 1\nQ = kb-1\nCtrl+W = kb-1\n";
+        let p = parse(&in_page(bad), Some(PhoneKeys::among(&known, &known)), false);
+        assert_eq!(p.errors.len(), 2, "{:?}", p.errors);
+        assert!(p.errors[0].starts_with("line 5: KeyQ is already mapped, on line 4"));
+        assert!(p.errors[1].starts_with("line 6: Ctrl+W closes the tab"));
+        let format = parse(&web_default_text(), None, false).map.format();
+        let again = parse(&in_page(&format), None, false);
+        assert_eq!(
+            again.map.format(),
+            format,
+            "the text of a map with both sections reads as it was"
         );
     }
 

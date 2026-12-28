@@ -4013,7 +4013,12 @@ target: string,
 /**
  * As people read it (`Ctrl+S`, `5`, `NumpadMultiply`).
  */
-text: string, };
+text: string,
+/**
+ * A line of `[keys.keyboard]`: it goes before the others while a person reaches its phone key. Left out of the
+ * rest.
+ */
+keyboard?: boolean, };
 
 /**
  * An edge of the body that a key can be on, as a person holding the phone sees it.
@@ -8107,6 +8112,622 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "mods": 0,
       "target": "simout",
       "text": "I"
+    },
+    {
+      "code": "KeyA",
+      "mods": 0,
+      "target": "kb-a",
+      "text": "A",
+      "keyboard": true
+    },
+    {
+      "code": "KeyB",
+      "mods": 0,
+      "target": "kb-b",
+      "text": "B",
+      "keyboard": true
+    },
+    {
+      "code": "KeyC",
+      "mods": 0,
+      "target": "kb-c",
+      "text": "C",
+      "keyboard": true
+    },
+    {
+      "code": "KeyD",
+      "mods": 0,
+      "target": "kb-d",
+      "text": "D",
+      "keyboard": true
+    },
+    {
+      "code": "KeyE",
+      "mods": 0,
+      "target": "kb-e",
+      "text": "E",
+      "keyboard": true
+    },
+    {
+      "code": "KeyF",
+      "mods": 0,
+      "target": "kb-f",
+      "text": "F",
+      "keyboard": true
+    },
+    {
+      "code": "KeyG",
+      "mods": 0,
+      "target": "kb-g",
+      "text": "G",
+      "keyboard": true
+    },
+    {
+      "code": "KeyH",
+      "mods": 0,
+      "target": "kb-h",
+      "text": "H",
+      "keyboard": true
+    },
+    {
+      "code": "KeyI",
+      "mods": 0,
+      "target": "kb-i",
+      "text": "I",
+      "keyboard": true
+    },
+    {
+      "code": "KeyJ",
+      "mods": 0,
+      "target": "kb-j",
+      "text": "J",
+      "keyboard": true
+    },
+    {
+      "code": "KeyK",
+      "mods": 0,
+      "target": "kb-k",
+      "text": "K",
+      "keyboard": true
+    },
+    {
+      "code": "KeyL",
+      "mods": 0,
+      "target": "kb-l",
+      "text": "L",
+      "keyboard": true
+    },
+    {
+      "code": "KeyM",
+      "mods": 0,
+      "target": "kb-m",
+      "text": "M",
+      "keyboard": true
+    },
+    {
+      "code": "KeyN",
+      "mods": 0,
+      "target": "kb-n",
+      "text": "N",
+      "keyboard": true
+    },
+    {
+      "code": "KeyO",
+      "mods": 0,
+      "target": "kb-o",
+      "text": "O",
+      "keyboard": true
+    },
+    {
+      "code": "KeyP",
+      "mods": 0,
+      "target": "kb-p",
+      "text": "P",
+      "keyboard": true
+    },
+    {
+      "code": "KeyQ",
+      "mods": 0,
+      "target": "kb-q",
+      "text": "Q",
+      "keyboard": true
+    },
+    {
+      "code": "KeyR",
+      "mods": 0,
+      "target": "kb-r",
+      "text": "R",
+      "keyboard": true
+    },
+    {
+      "code": "KeyS",
+      "mods": 0,
+      "target": "kb-s",
+      "text": "S",
+      "keyboard": true
+    },
+    {
+      "code": "KeyT",
+      "mods": 0,
+      "target": "kb-t",
+      "text": "T",
+      "keyboard": true
+    },
+    {
+      "code": "KeyU",
+      "mods": 0,
+      "target": "kb-u",
+      "text": "U",
+      "keyboard": true
+    },
+    {
+      "code": "KeyV",
+      "mods": 0,
+      "target": "kb-v",
+      "text": "V",
+      "keyboard": true
+    },
+    {
+      "code": "KeyW",
+      "mods": 0,
+      "target": "kb-w",
+      "text": "W",
+      "keyboard": true
+    },
+    {
+      "code": "KeyX",
+      "mods": 0,
+      "target": "kb-x",
+      "text": "X",
+      "keyboard": true
+    },
+    {
+      "code": "KeyY",
+      "mods": 0,
+      "target": "kb-y",
+      "text": "Y",
+      "keyboard": true
+    },
+    {
+      "code": "KeyZ",
+      "mods": 0,
+      "target": "kb-z",
+      "text": "Z",
+      "keyboard": true
+    },
+    {
+      "code": "Digit0",
+      "mods": 0,
+      "target": "kb-0",
+      "text": "0",
+      "keyboard": true
+    },
+    {
+      "code": "Digit1",
+      "mods": 0,
+      "target": "kb-1",
+      "text": "1",
+      "keyboard": true
+    },
+    {
+      "code": "Digit2",
+      "mods": 0,
+      "target": "kb-2",
+      "text": "2",
+      "keyboard": true
+    },
+    {
+      "code": "Digit3",
+      "mods": 0,
+      "target": "kb-3",
+      "text": "3",
+      "keyboard": true
+    },
+    {
+      "code": "Digit4",
+      "mods": 0,
+      "target": "kb-4",
+      "text": "4",
+      "keyboard": true
+    },
+    {
+      "code": "Digit5",
+      "mods": 0,
+      "target": "kb-5",
+      "text": "5",
+      "keyboard": true
+    },
+    {
+      "code": "Digit6",
+      "mods": 0,
+      "target": "kb-6",
+      "text": "6",
+      "keyboard": true
+    },
+    {
+      "code": "Digit7",
+      "mods": 0,
+      "target": "kb-7",
+      "text": "7",
+      "keyboard": true
+    },
+    {
+      "code": "Digit8",
+      "mods": 0,
+      "target": "kb-8",
+      "text": "8",
+      "keyboard": true
+    },
+    {
+      "code": "Digit9",
+      "mods": 0,
+      "target": "kb-9",
+      "text": "9",
+      "keyboard": true
+    },
+    {
+      "code": "Numpad0",
+      "mods": 0,
+      "target": "kb-0",
+      "text": "Numpad0",
+      "keyboard": true
+    },
+    {
+      "code": "Numpad1",
+      "mods": 0,
+      "target": "kb-1",
+      "text": "Numpad1",
+      "keyboard": true
+    },
+    {
+      "code": "Numpad2",
+      "mods": 0,
+      "target": "kb-2",
+      "text": "Numpad2",
+      "keyboard": true
+    },
+    {
+      "code": "Numpad3",
+      "mods": 0,
+      "target": "kb-3",
+      "text": "Numpad3",
+      "keyboard": true
+    },
+    {
+      "code": "Numpad4",
+      "mods": 0,
+      "target": "kb-4",
+      "text": "Numpad4",
+      "keyboard": true
+    },
+    {
+      "code": "Numpad5",
+      "mods": 0,
+      "target": "kb-5",
+      "text": "Numpad5",
+      "keyboard": true
+    },
+    {
+      "code": "Numpad6",
+      "mods": 0,
+      "target": "kb-6",
+      "text": "Numpad6",
+      "keyboard": true
+    },
+    {
+      "code": "Numpad7",
+      "mods": 0,
+      "target": "kb-7",
+      "text": "Numpad7",
+      "keyboard": true
+    },
+    {
+      "code": "Numpad8",
+      "mods": 0,
+      "target": "kb-8",
+      "text": "Numpad8",
+      "keyboard": true
+    },
+    {
+      "code": "Numpad9",
+      "mods": 0,
+      "target": "kb-9",
+      "text": "Numpad9",
+      "keyboard": true
+    },
+    {
+      "code": "Equal",
+      "mods": 0,
+      "target": "kb-equals",
+      "text": "Equals",
+      "keyboard": true
+    },
+    {
+      "code": "BracketLeft",
+      "mods": 0,
+      "target": "kb-hash",
+      "text": "LeftBracket",
+      "keyboard": true
+    },
+    {
+      "code": "Semicolon",
+      "mods": 0,
+      "target": "kb-semicolon",
+      "text": "Semicolon",
+      "keyboard": true
+    },
+    {
+      "code": "Quote",
+      "mods": 0,
+      "target": "kb-quote",
+      "text": "Quote",
+      "keyboard": true
+    },
+    {
+      "code": "Comma",
+      "mods": 0,
+      "target": "kb-comma",
+      "text": "Comma",
+      "keyboard": true
+    },
+    {
+      "code": "Period",
+      "mods": 0,
+      "target": "kb-fullstop",
+      "text": "Period",
+      "keyboard": true
+    },
+    {
+      "code": "Slash",
+      "mods": 0,
+      "target": "kb-slash",
+      "text": "Slash",
+      "keyboard": true
+    },
+    {
+      "code": "Space",
+      "mods": 0,
+      "target": "kb-space",
+      "text": "Space",
+      "keyboard": true
+    },
+    {
+      "code": "Backquote",
+      "mods": 0,
+      "target": "kb-esc",
+      "text": "Backquote",
+      "keyboard": true
+    },
+    {
+      "code": "Tab",
+      "mods": 0,
+      "target": "kb-tab",
+      "text": "Tab",
+      "keyboard": true
+    },
+    {
+      "code": "Enter",
+      "mods": 0,
+      "target": "kb-enter",
+      "text": "Enter",
+      "keyboard": true
+    },
+    {
+      "code": "NumpadEnter",
+      "mods": 0,
+      "target": "kb-enter",
+      "text": "NumpadEnter",
+      "keyboard": true
+    },
+    {
+      "code": "Backspace",
+      "mods": 0,
+      "target": "kb-backspace",
+      "text": "Backspace",
+      "keyboard": true
+    },
+    {
+      "code": "CapsLock",
+      "mods": 0,
+      "target": "kb-caps",
+      "text": "CapsLock",
+      "keyboard": true
+    },
+    {
+      "code": "ShiftLeft",
+      "mods": 0,
+      "target": "kb-lshift",
+      "text": "ShiftLeft",
+      "keyboard": true
+    },
+    {
+      "code": "ShiftRight",
+      "mods": 0,
+      "target": "kb-rshift",
+      "text": "ShiftRight",
+      "keyboard": true
+    },
+    {
+      "code": "ControlLeft",
+      "mods": 0,
+      "target": "kb-ctrl",
+      "text": "ControlLeft",
+      "keyboard": true
+    },
+    {
+      "code": "ControlRight",
+      "mods": 0,
+      "target": "kb-ctrl",
+      "text": "ControlRight",
+      "keyboard": true
+    },
+    {
+      "code": "AltRight",
+      "mods": 0,
+      "target": "kb-func",
+      "text": "AltRight",
+      "keyboard": true
+    },
+    {
+      "code": "ContextMenu",
+      "mods": 0,
+      "target": "kb-menu",
+      "text": "ContextMenu",
+      "keyboard": true
+    },
+    {
+      "code": "F10",
+      "mods": 0,
+      "target": "kb-menu",
+      "text": "F10",
+      "keyboard": true
+    },
+    {
+      "code": "ArrowUp",
+      "mods": 0,
+      "target": "kb-up",
+      "text": "Up",
+      "keyboard": true
+    },
+    {
+      "code": "ArrowDown",
+      "mods": 0,
+      "target": "kb-down",
+      "text": "Down",
+      "keyboard": true
+    },
+    {
+      "code": "ArrowLeft",
+      "mods": 0,
+      "target": "kb-left",
+      "text": "Left",
+      "keyboard": true
+    },
+    {
+      "code": "ArrowRight",
+      "mods": 0,
+      "target": "kb-right",
+      "text": "Right",
+      "keyboard": true
+    },
+    {
+      "code": "KeyI",
+      "mods": 4,
+      "target": "kb-stick-up",
+      "text": "Alt+I",
+      "keyboard": true
+    },
+    {
+      "code": "KeyK",
+      "mods": 4,
+      "target": "kb-stick-down",
+      "text": "Alt+K",
+      "keyboard": true
+    },
+    {
+      "code": "KeyJ",
+      "mods": 4,
+      "target": "kb-stick-left",
+      "text": "Alt+J",
+      "keyboard": true
+    },
+    {
+      "code": "KeyL",
+      "mods": 4,
+      "target": "kb-stick-right",
+      "text": "Alt+L",
+      "keyboard": true
+    },
+    {
+      "code": "Enter",
+      "mods": 4,
+      "target": "kb-stick",
+      "text": "Alt+Enter",
+      "keyboard": true
+    },
+    {
+      "code": "F1",
+      "mods": 0,
+      "target": "cba1",
+      "text": "F1",
+      "keyboard": true
+    },
+    {
+      "code": "F2",
+      "mods": 0,
+      "target": "cba2",
+      "text": "F2",
+      "keyboard": true
+    },
+    {
+      "code": "F3",
+      "mods": 0,
+      "target": "cba3",
+      "text": "F3",
+      "keyboard": true
+    },
+    {
+      "code": "F4",
+      "mods": 0,
+      "target": "cba4",
+      "text": "F4",
+      "keyboard": true
+    },
+    {
+      "code": "Digit1",
+      "mods": 4,
+      "target": "kb-desk",
+      "text": "Alt+1",
+      "keyboard": true
+    },
+    {
+      "code": "Digit2",
+      "mods": 4,
+      "target": "kb-telephone",
+      "text": "Alt+2",
+      "keyboard": true
+    },
+    {
+      "code": "Digit3",
+      "mods": 4,
+      "target": "kb-messaging",
+      "text": "Alt+3",
+      "keyboard": true
+    },
+    {
+      "code": "Digit4",
+      "mods": 4,
+      "target": "kb-web",
+      "text": "Alt+4",
+      "keyboard": true
+    },
+    {
+      "code": "Digit5",
+      "mods": 4,
+      "target": "kb-contacts",
+      "text": "Alt+5",
+      "keyboard": true
+    },
+    {
+      "code": "Digit6",
+      "mods": 4,
+      "target": "kb-documents",
+      "text": "Alt+6",
+      "keyboard": true
+    },
+    {
+      "code": "Digit7",
+      "mods": 4,
+      "target": "kb-calendar",
+      "text": "Alt+7",
+      "keyboard": true
+    },
+    {
+      "code": "Digit8",
+      "mods": 4,
+      "target": "kb-myown",
+      "text": "Alt+8",
+      "keyboard": true
     }
   ],
   "shortcuts": [

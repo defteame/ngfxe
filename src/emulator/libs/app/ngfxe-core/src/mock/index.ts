@@ -95,7 +95,7 @@ import type {
   SkinSvgImported,
   DspMode,
 } from "../generated/protocol.ts";
-import { Held, attachKeys, onMac, runShortcut, targetOf, verdict } from "../keys.ts";
+import { Held, attachKeys, onMac, reachedOn, runShortcut, targetOf, verdict } from "../keys.ts";
 import { persistStorage, persistedStorage } from "../storage.ts";
 import { dimFactor } from "../display.ts";
 import type { TransportStats } from "@ngfxe/host-web/transport";
@@ -1083,7 +1083,7 @@ export class MockCore implements NgfxeCore {
       key.code,
       key.down,
       key.repeat ?? false,
-      this.phoneShows(),
+      this.phoneShows() && this.face !== null ? reachedOn(this.face, this.status?.pose) : null,
       key.textFocus ?? false,
     );
     for (const c of v.send) {
@@ -1150,7 +1150,7 @@ export class MockCore implements NgfxeCore {
     }
     switch (c.cmd) {
       case "key": {
-        const target = targetOf(this.keys, c.code, c.mods);
+        const target = targetOf(this.keys, c.code, c.mods, reachedOn(this.face, this.status.pose));
         if (target !== null && !c.repeat) {
           this.keyEdge(target, c.down);
         }

@@ -485,6 +485,20 @@ and on the drawn phone alike:
 The path is `src/model/input/rock.ts`'s, and where on the key a finger is `src/model/skin/nav.ts`'s. *Navigation key* in
 Configuration switches it off, for every phone.
 
+### The computer's keyboard
+
+The key map (`ngfxe-app-model`'s `keymaps/keymap.ini`) gives a key of the computer's keyboard a key of the phone. A
+phone's own keyboard has lines apart, under `[keys.keyboard]`. They go before the others while the phone's position
+gives a person the key they name, so an open communicator types, and a closed one has its cover's keys.
+
+- The keyboard's Shift, Ctrl and Chr are held on the phone as any key is, and change no other key's line. The window's
+  shortcuts still count them and come first.
+- A key map without that section, as one written for another phone, has the built-in one's lines.
+- An open phone takes Tab too. Ctrl+K (⌘K) opens the page's commands from there.
+
+The page judges each key at once, to keep it from the browser (`@ngfxe/core`'s `keys.ts`), and the driver again as it
+presses it (`ngfxe_app_model::input`), by one rule.
+
 ### Where a skin meets the machine
 
 A skin and the machine meet only in the names of the device's face (`ngfxe_skin::Device`), which `ngfxe-skin` makes

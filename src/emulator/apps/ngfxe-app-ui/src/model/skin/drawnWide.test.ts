@@ -2,8 +2,10 @@
 // The drawn phone where its display lies wide between its keys or over a keyboard (`./drawnWide.ts`): each key once,
 // clear of the others and of the display, pressed where it is drawn; the keyboard's rows and columns as its phone gives
 // them; and the demo communicator (`../../core/mockDemos.ts`) through the Generic presenter, open so and closed a bar
-// phone, each round its own display.
+// phone, each round its own display. Every phone drawn so (`@ngfxe/core/key-faces`) is held here, as the bar phones are
+// in `./drawn.test.ts`.
 
+import { KEY_FACES } from "@ngfxe/core/key-faces";
 import { describe, expect, it } from "vitest";
 
 import { communicatorOf } from "../../core/mockDemos";
@@ -47,17 +49,25 @@ const placedFront: PlacedKey[] = keyPlaces({
   places: front.names.map((n) => SEATS[n] ?? null),
 }).flatMap((place, key) => (place ? [{ key, place }] : []));
 
+/** The phones drawn so: every one whose keys are all reached at once and are not a bar phone's. */
+const WIDE = KEY_FACES.map((f): Face => ({ ...barFace(f.lcd_w, f.lcd_h), ...f })).filter((f) =>
+  isWide(genericLayout(f, 0, 1, 1).keys),
+);
+
 describe("a phone worked with its display wide", () => {
   const cases = [1 / 3, 0.5, 1, 2, 3].flatMap((s) => [0, 1, 3].map((corner) => ({ s, corner })));
 
-  it.each([
-    ["a communicator open", (s: number, corner: number) => genericLayout(face, OPEN, s, 1, corner), 75],
-    [
-      "one wide display",
-      (s: number, corner: number) => wideLayout(placedFront, 640 * s, { w: 640 * s, h: 320 * s }, corner),
-      14,
-    ],
-  ])("has each key once, clear of the others and the display, pressed where it is drawn: %s", (_, at, count) => {
+  const phones: [title: string, at: (s: number, corner: number) => DrawnLayout, count: number][] = [
+    ["a communicator open", (s, corner) => genericLayout(face, OPEN, s, 1, corner), 75],
+    ["one wide display", (s, corner) => wideLayout(placedFront, 640 * s, { w: 640 * s, h: 320 * s }, corner), 14],
+    ...WIDE.map((f): (typeof phones)[number] => [
+      `the ${f.title}`,
+      (s, corner) => genericLayout(f, 0, s, 1, corner),
+      f.names.filter((name, k) => f.kinds[k] === "press" && name !== "hook").length,
+    ]),
+  ];
+
+  it.each(phones)("has each key once, clear of the others and the display, pressed where drawn: %s", (_, at, count) => {
     for (const { s, corner } of cases) {
       const d = at(s, corner);
       const why = `${String(s)} ${String(corner)}`;
