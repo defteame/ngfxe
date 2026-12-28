@@ -460,6 +460,7 @@ pub static PRODUCT: Product = Product {
              block, whose contacts are those it gives over its cable: ngfxe:tests/tests/personal_data.rs [C:run]",
         ),
         card_menu: Fact::Unknown("no slot for a memory card"),
+        card_apps_numbered: Fact::Unknown("no slot for a memory card"),
         broadcast_menu: Fact::c(
             "Messages › Message settings › Info service",
             "survey:runs: 07.02's factory die: Menu, Messages, Message settings, Info service [C:run]",

@@ -9,10 +9,10 @@
 // what was done, and too much for the card; a card's file deleted (the question, and gone); the phone instance's export
 // with its card; a phone whose files go on its card alone (`cardonly=1`): what it lists, files added from its kinds (the
 // question, the wait until it has written, the wait while it is off, where an app is installed), none where no card is in,
-// one that goes on writing, its own files with no Delete…, a memory that can't be read beside a card that can, its drives
-// with the system's files, and its contacts, texts and calls, whole, with some lost and not to be read, and what an export
-// says of them; and one that shows its drives over a link while it runs (`drives=1`): its own folders and its card's, one made
-// and one to be deleted.
+// one that goes on writing, an app that is better installed over Bluetooth (`cardapps=1`), its own files with no
+// Delete…, a memory that can't be read beside a card that can, its drives with the system's files, and its contacts,
+// texts and calls, whole, with some lost and not to be read, and what an export says of them; and one that shows its
+// drives over a link while it runs (`drives=1`): its own folders and its card's, one made and one to be deleted.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -582,6 +582,25 @@ export function cardScreens({ start, section }) {
         await d.wait(READ, 10000);
         await sleep(300);
         await d.shot("card-only-done");
+      });
+    },
+
+    // a phone whose apps are better installed over Bluetooth than from its card: that, under the game added
+    async "card-apps"(d) {
+      await d.go({ card: "songs", cardonly: "1", cardapps: "1", queue: "1" });
+      await start(d);
+      await d.state("card-apps-done", async () => {
+        await section(d, "files");
+        await d.wait(KINDS, 10000);
+        await d.wait(READ, 10000);
+        await setFiles(d.ctx.page, "ngfxe_add", [given().game]);
+        await d.wait("[data-card-add-ask]", 5000);
+        await d.press("[data-card-add-go]");
+        await d.wait("[data-card-put]", 30000);
+        await until(() => d.has("[data-phone-keys]"), 30000, "the phone running again");
+        await d.wait(READ, 10000);
+        await sleep(300);
+        await d.shot("card-apps-done");
       });
     },
 

@@ -473,6 +473,7 @@ pub static PRODUCT: Product = Product {
         lists: shared::content::ALL_LISTS,
         contacts_in: shared::content::CONTACTS_ASKED,
         card_menu: Fact::Unknown("no slot for a memory card"),
+        card_apps_numbered: Fact::Unknown("no slot for a memory card"),
         broadcast_menu: Fact::c(
             "Messages › Info messages",
             "survey:runs: 06.20's factory die: Menu, Messages, Info messages has Info service (off at first), Topics \

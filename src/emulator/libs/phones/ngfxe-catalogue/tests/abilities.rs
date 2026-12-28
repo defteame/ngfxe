@@ -56,6 +56,12 @@ fn every_model_the_apps_offer_states_its_abilities() {
         // one that keeps files on a card has its lists read there, over no cable
         let by_files = a.card_menu.value().is_some();
         assert!(by_files || a.lists.value().is_some(), "{}: its lists", m.product);
+        // what is said of its apps on the card stands under the way there
+        assert!(
+            by_files || a.card_apps_numbered.value() != Some(true),
+            "{}: its card",
+            m.product
+        );
     }
 }
 

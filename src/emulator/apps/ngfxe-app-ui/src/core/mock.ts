@@ -395,6 +395,9 @@ export interface MockOptions {
   battery?: "empty";
   /** The demo phones take files on that card alone (`cardonly=1`), none over a link, as the 6600. */
   cardOnly?: boolean;
+  /** An app such phones (`cardOnly`) install from the card can stand under a number, and Bluetooth takes content too
+   *  (`cardapps=1`), as the 6600. */
+  cardApps?: boolean;
   /** Such phones (`cardOnly`) show their drives over a link while they run (`drives=1`), as the 7610 over its USB cable: files
    *  and folders on them are changed with the phone on. */
   drives?: boolean;
@@ -958,6 +961,15 @@ const withCardOnly = (f: Face): Face => ({
   send_ways: [],
   card_menu: "Menu › Tools › File mngr., then press right to reach the memory card",
   abilities: { ...f.abilities, content: false, folders: false },
+});
+
+/** The face of such a phone whose apps are better installed over Bluetooth (`cardapps=1`). */
+const withCardApps = (f: Face): Face => ({
+  ...f,
+  send_ways: [{ via: "bluetooth", before: ["Turn on Bluetooth: Menu › Connect. › Bluetooth"] }],
+  takes: "Java and Symbian apps, music, video clips, ringtones, recordings and pictures",
+  card_apps_numbered: true,
+  abilities: { ...f.abilities, content: true },
 });
 
 /** The face of such a phone that shows its drives over a link while it runs (`drives=1`): that takes content too. */
@@ -1658,7 +1670,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     const own =
       baseFace !== null && (opts.phoneFiles === "none" || contacts) ? withoutFiles(baseFace, contacts) : baseFace;
     const alone = own !== null && opts.cardOnly === true ? withCardOnly(own) : own;
-    const card = alone !== null && opts.cardOnly === true && opts.drives === true ? withDrives(alone) : alone;
+    const numbered = alone !== null && opts.cardOnly === true && opts.cardApps === true ? withCardApps(alone) : alone;
+    const card = numbered !== null && opts.cardOnly === true && opts.drives === true ? withDrives(numbered) : numbered;
     const both = opts.send !== undefined || opts.came !== undefined;
     const ways = card !== null && both ? { ...card, send_ways: sendDemoWays(opts.send) } : card;
     const f = ways !== null && opts.headset !== undefined ? { ...ways, bluetooth: true } : ways;

@@ -324,6 +324,11 @@ pub static PRODUCT: Product = Product {
             "Menu › Tools › File mngr., then press right to reach the memory card",
             "survey:wd2-6600: 5.53.0's menus walked with a card of files in its slot [C:run]",
         ),
+        card_apps_numbered: Fact::c(
+            true,
+            "survey:wd2-6600: 5.53.0 with four apps put on its card and opened there: 15 of 32 stood in its menu under a \
+             number, each by its name after one restart; over Bluetooth 120 of 120 by their names at once [C:run]",
+        ),
         broadcast_menu: Fact::c(
             "Messaging › Options › Cell broadcast",
             "survey:runs: V 5.53.0's factory die: Menu, Messaging, Options, Cell broadcast lists the topics; its \

@@ -497,6 +497,9 @@ pub struct Abilities {
     /// that turns to the card where one does, said whole (`Menu › Tools › File mngr., then press right to reach the
     /// memory card`): where a person opens a file an app put on the card, an app to install among them.
     pub card_menu: Fact<&'static str>,
+    /// An app that it installs from its memory card can stand in its menu under a number instead of its name until the
+    /// phone is restarted; one sent to it over Bluetooth stands there by its name. `Unknown`: none that anyone has seen.
+    pub card_apps_numbered: Fact<bool>,
     /// Where its menus turn the reception of cell broadcasts on and choose their topics, in the menus' words with
     /// ` › ` between them (`Messages › Info messages`). Every phone has the reception off at first.
     pub broadcast_menu: Fact<&'static str>,
@@ -618,6 +621,7 @@ impl Abilities {
             lists: Fact::Unknown(why),
             contacts_in: Fact::Unknown(why),
             card_menu: Fact::Unknown(why),
+            card_apps_numbered: Fact::Unknown(why),
             broadcast_menu: Fact::Unknown(why),
             broadcast_topic_first: Fact::Unknown(why),
             mail: Fact::Unknown(why),

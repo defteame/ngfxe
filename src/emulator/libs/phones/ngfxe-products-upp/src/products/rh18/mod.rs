@@ -587,6 +587,7 @@ pub static PRODUCT: Product = Product {
         lists: shared::content::CONTACTS_ALONE,
         contacts_in: shared::content::CONTACTS_ASKED,
         card_menu: Fact::Unknown("no slot for a memory card"),
+        card_apps_numbered: Fact::Unknown("no slot for a memory card"),
         broadcast_menu: Fact::c(
             "Messages › Info service",
             "survey:runs: 08.11's factory die: Menu, Messages, Info service, the twelfth item [C:run]",

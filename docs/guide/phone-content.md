@@ -191,10 +191,11 @@ asked first.
 - To install a Java app (`.jar`) or a Symbian app (`.sis`), add it, then open it on the phone:
   *Menu › Tools › File mngr.*, then press right to reach the memory card. *Phone content* tells you so after you add one.
 - Send apps to the 6600 over Bluetooth instead. An app installed from the memory card can show a number and a stand-in
-  picture in the menu until the phone is restarted. An install from the card can also break off without a message, and
-  the app is then not in the menu. Turn Bluetooth on in the running phone (*Menu › Connect. › Bluetooth*) and choose
-  *Install content…* ([installing content](running-ngfxe.md#installing-content)). At "1 new message" press *Exit*, then
-  open the message in *Messaging › Inbox*.
+  picture in the menu until the phone is restarted. *Phone content* says this too when you add an app. An install from
+  the card can also break off without a message, and the app is then not in the menu. Turn Bluetooth on in the running
+  phone (*Menu › Connect. › Bluetooth*) and choose *Install content…*
+  ([installing content](running-ngfxe.md#installing-content)). At "1 new message" press *Exit*, then open the message in
+  *Messaging › Inbox*.
 - With no card in the phone, *Add files…* says so and offers *Memory card…*.
 - *Delete…* deletes the files of the card, with the phone switched off for it, several in one go. To delete files in the
   6600's own memory, use the phone's own menus; those in the 7610's can be deleted while it runs.

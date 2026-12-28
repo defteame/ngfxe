@@ -1196,6 +1196,7 @@ pub static PRODUCT: Product = Product {
             "ngfxe:tests/tests/personal_data.rs (on 05.50: its contacts asked for over its cable) [C:run]",
         ),
         card_menu: Fact::Unknown("the way to the card's files in its Gallery is not measured"),
+        card_apps_numbered: Fact::Unknown("no app was installed from its card"),
         broadcast_menu: Fact::c(
             "Messages › Info messages",
             "survey:runs: 05.50's factory die: Menu, Messages, Info messages (the sixth item) has Info service (off \

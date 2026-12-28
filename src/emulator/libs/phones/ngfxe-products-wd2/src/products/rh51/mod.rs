@@ -1071,6 +1071,7 @@ pub static PRODUCT: Product = Product {
             "Menu › Tools › File mngr., then press right to reach the memory card",
             builds!("(V 4.0421.4's menus walked with a card of files in its slot) [C:run]"),
         ),
+        card_apps_numbered: Fact::Unknown("no series of installs from its card was looked at for it"),
         broadcast_menu: Fact::c(
             "Messaging › Options › Cell broadcast",
             "survey:runs: V 4.0421.4's factory die: Menu, Messaging, Options, Cell broadcast lists the topics; its \

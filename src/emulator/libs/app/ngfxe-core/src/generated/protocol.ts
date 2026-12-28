@@ -2464,6 +2464,11 @@ card_slot?: boolean,
  */
 card_menu?: string,
 /**
+ * An app it installs from its memory card can stand in its menu under a number until the phone is restarted, one
+ * sent over Bluetooth does not (the catalogue's fact for the model). Omitted where none has, or it is not known.
+ */
+card_apps_numbered?: boolean,
+/**
  * Where the phone's menus turn the reception of cell broadcasts on and choose their topics, in the menus' words
  * (`Messages › Info messages`, the catalogue's fact for the model): a phone with it is offered them. Omitted where
  * it is not known.
@@ -9220,6 +9225,10 @@ export const PARAMS: readonly AddressParam[] = [
   {
     "name": "cardonly",
     "what": "the demo core: the demo phones take files on their memory card alone (`1`, with `card`), as a phone whose links take none"
+  },
+  {
+    "name": "cardapps",
+    "what": "the demo core: an app such phones (`cardonly=1`) install from the card can stand under a number, and Bluetooth takes content too (`1`)"
   },
   {
     "name": "drives",

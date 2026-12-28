@@ -288,6 +288,7 @@ fn fold_face() -> Face {
         files: false,
         card_slot: false,
         card_menu: None,
+        card_apps_numbered: false,
         stream_menu: None,
         buzzer: false,
         bluetooth: false,

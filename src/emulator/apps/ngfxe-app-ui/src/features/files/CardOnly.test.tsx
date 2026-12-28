@@ -117,6 +117,8 @@ describe("Phone content of a phone whose files go on its memory card", () => {
     const said = await within(region()).findByText(
       "Game.jar is on the memory card. To install it, open it on the phone: Menu › Tools › File mngr., then press right to reach the memory card.",
     );
+    // of a phone nothing of the kind is known of, no more than that
+    expect(within(region()).queryByText(/Bluetooth/)).toBeNull();
     expect(put).toHaveBeenCalledWith(h.store.getState().phone?.key, null, [game]);
     expect(restart).toHaveBeenCalledTimes(1);
     // it stays while the phone starts again, and nothing else says it
@@ -696,6 +698,35 @@ describe("The same phone, stopped", () => {
     await waitFor(() => {
       expect(into.mock.lastCall).toMatchObject([{ held: { path: ["Sounds"] } }, false]);
     });
+  });
+
+  it("says that Bluetooth installs an app better, on a phone whose apps from the card may lack their names", async () => {
+    const { h, user } = await section({ cardApps: true });
+    act(() => {
+      h.store.setState({ content: { ...h.store.getState().content, available: true } });
+    });
+    const pick = vi.spyOn(h.store.getState(), "pick");
+    const better = "Installing over Bluetooth works better on this phone.";
+    const added = async (file: File) => {
+      await user.upload(input(), [file]);
+      const ask = await screen.findByRole("alertdialog", { name: "Switch the phone off to add to its card?" });
+      await user.click(within(ask).getByRole("button", { name: "Switch off and add" }));
+      await within(region()).findByText(new RegExp(`^${file.name} is on the memory card`));
+      await waitFor(() => {
+        expect(h.store.getState().phone?.state).toBe("running");
+      });
+    };
+    await within(region()).findByRole("group", { name: "Kinds" });
+    // a picture has nothing to install
+    await added(photo);
+    expect(within(region()).queryByText(better)).toBeNull();
+    await added(game);
+    expect(within(region()).getByText(better)).toBeInTheDocument();
+    expect(
+      within(region()).getByText("If the menu shows a number instead of the app's name, restart the phone."),
+    ).toBeInTheDocument();
+    await user.click(within(region()).getByRole("button", { name: "Install content…" }));
+    expect(pick).toHaveBeenCalledWith("content");
   });
 
   it("shows the lists in its files too", async () => {

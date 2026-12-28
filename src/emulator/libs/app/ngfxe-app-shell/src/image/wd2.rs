@@ -200,6 +200,7 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
         // every board of the family has the slot (each product's `MMC` in `ngfxe-products-wd2`)
         card_slot: true,
         card_menu: res.product.and_then(|p| p.abilities.card_menu.value()),
+        card_apps_numbered: res.product.and_then(|p| p.abilities.card_apps_numbered.value()) == Some(true),
         broadcast_menu: res.product.and_then(|p| p.abilities.broadcast_menu.value()),
         upload_menu: res.product.and_then(|p| p.abilities.upload_menu.value()),
         broadcast_topic_first: res.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
@@ -286,6 +287,12 @@ mod tests {
                 assert!(m.files, "{}: its drive is read, whatever its links take", board.id);
                 assert_eq!(m.card_menu, product.abilities.card_menu.value(), "{}", board.id);
                 assert!(m.card_menu.is_some(), "{}: the way to its card's files", board.id);
+                assert_eq!(
+                    m.card_apps_numbered,
+                    product.abilities.card_apps_numbered.value() == Some(true),
+                    "{}",
+                    board.id
+                );
                 assert_eq!(
                     m.broadcast_menu,
                     product.abilities.broadcast_menu.value(),

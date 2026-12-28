@@ -112,6 +112,7 @@ export async function createCore(
       ...(Number(q.get("cardwait") ?? "0") > 0 ? { cardWait: Math.min(120_000, Number(q.get("cardwait"))) } : {}),
       // Their files going on that card alone, or while they run over a link that shows their drives
       cardOnly: q.get("cardonly") === "1",
+      cardApps: q.get("cardapps") === "1",
       // The demo phones' battery empty: they stay dark
       ...(q.get("battery") === "empty" ? { battery: "empty" as const } : {}),
       // The Demo phone's navigation key with a middle key, or a small stick with one (`nav=middle|stick`)

@@ -67,6 +67,7 @@ pub(crate) const fn all_abilities(
         lists: ALL_LISTS,
         contacts_in: CONTACTS_ASKED,
         card_menu: Fact::Unknown("no slot for a memory card"),
+        card_apps_numbered: Fact::Unknown("no slot for a memory card"),
         broadcast_menu: Fact::c(
             "Messages › Info messages",
             "survey:runs: the seven models' factory dies: Menu, Messages, Info messages has Info service (off at \

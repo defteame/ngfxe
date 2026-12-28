@@ -310,6 +310,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub card_menu: Option<String>,
+    /// An app it installs from its memory card can stand in its menu under a number until the phone is restarted, one
+    /// sent over Bluetooth does not (the catalogue's fact for the model). Omitted where none has, or it is not known.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub card_apps_numbered: bool,
     /// Where the phone's menus turn the reception of cell broadcasts on and choose their topics, in the menus' words
     /// (`Messages › Info messages`, the catalogue's fact for the model): a phone with it is offered them. Omitted where
     /// it is not known.

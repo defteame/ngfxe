@@ -91,6 +91,13 @@ const PHONES = {
     last: Array(4).fill("down"),
   },
 };
+/** What the page says after an app went onto the card of a 6600, whose menu can show it under a number: under the way to
+ *  it, that Bluetooth installs it better, with the button for it while the phone runs, and what puts a number right. */
+const NUMBERED = [
+  "Installing over Bluetooth works better on this phone.",
+  "Install content…",
+  "If the menu shows a number instead of the app's name, restart the phone.",
+];
 /** The furthest a picture on the phone's screen is from its file (`offPicture`): a list of files is over 90 from it. */
 const SAME_PICTURE = 40;
 /** How far what the phone's screen shows is from the picture in `file`, laid across it at the height where it fits best:
@@ -205,6 +212,18 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
   const wordsOf = (selector) =>
     `(document.querySelector(${JSON.stringify(selector)})?.textContent.replace(/\\s+/g, " ").trim() ?? null)`;
   const words = (selector) => p.eval(wordsOf(selector));
+  /** What stands in the box of the files put on the card, its paragraphs and its button one by one. */
+  const putLines = () =>
+    p.eval(
+      `[...document.querySelectorAll("[data-card-put] :is(p, button)")].map((e) => e.textContent.replace(/\\s+/g, " ").trim()).filter((x) => x !== "")`,
+    );
+  /** On any other phone nothing is said of a number, nor of a better way. */
+  const notNumbered = async () => {
+    const page = await p.eval(`document.body.textContent`);
+    const said = NUMBERED.filter((x, i) => i !== 1 && page.includes(x));
+    if ((await putLines()).includes(NUMBERED[1])) said.push(NUMBERED[1]);
+    if (said.length > 0) throw new Error(`said of a phone that has the names: ${said.join(" | ")}`);
+  };
   /** From here on the page writes down itself what it says while the card is changed (`changed`): on a fast PC that
    *  stands shorter than the time between two looks. */
   const noteSaid = () =>
@@ -531,6 +550,7 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
       await toCard();
       const items = await addedRunning();
       await shot("put");
+      await notNumbered();
       await toCard();
       const top = await holds(names, "the four at the card's top");
       await shot("card");
@@ -544,9 +564,10 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await shot("ask");
     await clickSettled(p, "[data-card-add-go]", "");
     const said = await changed("added");
-    const put = await words("[data-card-put]");
+    const put = await putLines();
     await shot("put");
     if (phone.cable) {
+      await notNumbered();
       // into the folder shown, the card's top
       await toCard();
       const top = await holds(names, "the four at the card's top");
@@ -555,8 +576,11 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
       await shot("gallery-card");
       return { said, top, off: await opened(0, top) };
     }
-    const whole = `4 files are on the memory card. To install ${app}, open it on the phone: Menu › Tools › File mngr., then press right to reach the memory card.`;
-    if (put !== whole) throw new Error(`where they are: ${put}`);
+    const whole = [
+      `4 files are on the memory card. To install ${app}, open it on the phone: Menu › Tools › File mngr., then press right to reach the memory card.`,
+      ...NUMBERED,
+    ];
+    if (put.join("\n") !== whole.join("\n")) throw new Error(`where they are: ${put.join(" | ")}`);
     await toCard();
     await shot("card");
     const top = await rows();

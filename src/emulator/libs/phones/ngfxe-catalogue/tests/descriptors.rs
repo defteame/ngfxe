@@ -236,6 +236,7 @@ impl Walker {
             lists,
             contacts_in,
             card_menu,
+            card_apps_numbered,
             broadcast_menu,
             broadcast_topic_first,
             mail,
@@ -256,6 +257,10 @@ impl Walker {
         self.fact(&format!("{designator}.abilities.lists"), lists);
         self.fact(&format!("{designator}.abilities.contacts_in"), contacts_in);
         self.fact(&format!("{designator}.abilities.card_menu"), card_menu);
+        self.fact(
+            &format!("{designator}.abilities.card_apps_numbered"),
+            card_apps_numbered,
+        );
         self.fact(&format!("{designator}.abilities.broadcast_menu"), broadcast_menu);
         self.fact(
             &format!("{designator}.abilities.broadcast_topic_first"),

@@ -20,6 +20,7 @@ import {
   messagesWords,
   momentWords,
   phoneDate,
+  putApps,
   putWords,
   readingWords,
   recoverable,
@@ -360,6 +361,12 @@ describe("what was put on the memory card", () => {
     expect(said(["Notes.txt"], false)).toBe(
       "Notes.txt is on the memory card. To open it, start the phone: Menu › Files.",
     );
+  });
+
+  it("has an app in it where a Java or a Symbian one is among it", () => {
+    expect(putApps(["Images/Lake.jpg", "Chess.SIS"])).toBe(true);
+    expect(putApps(["Game.jar", "Game.jad"])).toBe(true);
+    expect(putApps(["Images/Lake.jpg", "Game.jad"])).toBe(false);
   });
 
   it("says which of it is installed there, a JAD's JAR for it", () => {

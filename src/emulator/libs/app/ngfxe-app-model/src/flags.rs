@@ -604,6 +604,11 @@ pub const PARAMS: &[Param] = &[
                whose links take none",
     },
     Param {
+        name: "cardapps",
+        what: "the demo core: an app such phones (`cardonly=1`) install from the card can stand under a number, and \
+               Bluetooth takes content too (`1`)",
+    },
+    Param {
         name: "drives",
         what: "the demo core: such phones (`cardonly=1`) show their drives over a link while they run (`1`), and files \
                and folders on them are changed with the phone on",

@@ -395,6 +395,8 @@ pub struct ImageMachine {
     /// The way its menus reach the files of its memory card: its product's fact (`Abilities::card_menu`); `None` where
     /// it is not known, or the image names no product.
     pub card_menu: Option<&'static str>,
+    /// An app installed from its card can stand under a number: its product's fact too (`Abilities::card_apps_numbered`).
+    pub card_apps_numbered: bool,
     /// Where its menus take cell broadcasts: its product's fact too (`Abilities::broadcast_menu`).
     pub broadcast_menu: Option<&'static str>,
     /// Where its gallery uploads pictures: its product's fact too (`Abilities::upload_menu`).
@@ -635,6 +637,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         files: r.build.and_then(|b| b.content).is_some_and(|c| !c.folders.is_empty()),
         card_slot: false,
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
+        card_apps_numbered: r.product.and_then(|p| p.abilities.card_apps_numbered.value()) == Some(true),
         broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
         upload_menu: r.product.and_then(|p| p.abilities.upload_menu.value()),
         broadcast_topic_first: r.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
@@ -746,6 +749,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     machine.face.files = res.files;
     machine.face.card_slot = res.card_slot;
     machine.face.card_menu = res.card_menu.map(str::to_owned);
+    machine.face.card_apps_numbered = res.card_apps_numbered;
     out.machine = Some(machine);
     out.ok = true;
 }

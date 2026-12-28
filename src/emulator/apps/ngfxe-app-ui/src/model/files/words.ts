@@ -229,6 +229,15 @@ export function staysWords(given: readonly PersonalList[]): string | null {
   return `Its ${andList(names)} ${one ? "stays" : "stay"} on the phone: it doesn't give ${one ? "it" : "them"} to a computer.`;
 }
 
+/** Whether an app is among what was put on a memory card, which is installed from there. */
+const isApp = (path: string) => /\.(jar|sis)$/i.test(path);
+export const putApps = (put: readonly string[]): boolean => put.some(isApp);
+
+/** Under that, of a phone whose apps from the card can stand in its menu under a number (its face's
+ *  `card_apps_numbered`): the way that gives them their names, and what puts a number right. */
+export const APPS_BY_BLUETOOTH = "Installing over Bluetooth works better on this phone.";
+export const APPS_NUMBERED = "If the menu shows a number instead of the app's name, restart the phone.";
+
 /** What was put on a memory card (`put`: each file from the card's top) and where a person opens it on the phone (`menu`,
  *  the way through its menus): an app is installed there. By the files' names, as the phone's own list shows them, and the
  *  card's `folders` by the phone's names for them. */
@@ -247,7 +256,7 @@ export function putWords(
     ? `${name(first)} is on the memory card${path.length === 0 ? "" : `, in ${(shown ?? path).join(" › ")}`}.`
     : `${put.length} files are on the memory card.`;
   // a JAD goes beside its JAR, which is what is opened
-  const apps = put.filter((p) => /\.(jar|sis)$/i.test(p)).map(name);
+  const apps = put.filter(isApp).map(name);
   const it = (apps.length > 0 ? apps.length === 1 : one) ? "it" : "them";
   const all = apps.length === put.length;
   const which = all ? it : apps.length <= NAMED ? andList(apps) : "the apps";

@@ -3,7 +3,7 @@
 // stopped one (`./FilesDialog.tsx`), each with its bar (`./FilesFoot.tsx`) where its own foot is. It opens on the kinds
 // of things the phone holds: its files', and its contacts, messages, calendar and calls.
 
-import { RefreshCwIcon, XIcon } from "lucide-react";
+import { PackagePlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
@@ -18,14 +18,17 @@ import {
   ADD_CARD,
   ADD_CARD_ALONE,
   ADD_RUNNING,
+  APPS_BY_BLUETOOTH,
+  APPS_NUMBERED,
   BUILT_IN,
   DELETED_ON_PHONE,
   DELETED_RUNNING,
   listingWords,
+  putApps,
   putWords,
 } from "../../model/files/words";
 import { sentence } from "../../shared/lib/text";
-import { faceOf } from "../../store/can";
+import { faceOf, runningInstalls } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { DeleteAsk } from "./DeleteAsk";
 import { DeleteFolder } from "./DeleteFolder";
@@ -80,18 +83,39 @@ function Failed({ f }: { f: Files }) {
 }
 
 /** What was last put on the phone's memory card, and the way to it on the phone; it stays, over the phone's restart, until it
- *  is closed or the card is changed again. */
+ *  is closed or the card is changed again. Of an app on a phone that installs it better over Bluetooth, that too, with the
+ *  button for it while the phone runs. */
 function CardPut({ f }: { f: Files }) {
   const store = useAppStore();
   const put = useApp((s) => (s.cardPut?.key === (f.running ? s.phone?.key : f.phone) ? s.cardPut?.put : undefined));
   const menu = useApp((s) => faceOf(s, f.phone)?.card_menu);
+  const numbered = useApp((s) => faceOf(s, f.phone)?.card_apps_numbered === true);
+  const installs = useApp((s) => f.running && runningInstalls(s));
   if (put === undefined || menu === undefined) return null;
   return (
     <Callout role="status" data-card-put="">
-      <span className="min-w-0 flex-1 wrap-anywhere">
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2 wrap-anywhere">
         {/* the way breaks after a ›, never before it */}
-        {putWords(put, menu, f.running, f.view?.folders).replaceAll(" ›", "\u00a0›")}
-      </span>
+        <p>{putWords(put, menu, f.running, f.view?.folders).replaceAll(" ›", "\u00a0›")}</p>
+        {numbered && putApps(put) ? (
+          <>
+            <p>{APPS_BY_BLUETOOTH}</p>
+            {installs ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  store.getState().pick("content");
+                }}
+              >
+                <PackagePlusIcon aria-hidden="true" />
+                Install content…
+              </Button>
+            ) : null}
+            <p>{APPS_NUMBERED}</p>
+          </>
+        ) : null}
+      </div>
       <Button
         variant="ghost"
         size="icon-sm"
