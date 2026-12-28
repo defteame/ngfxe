@@ -8,6 +8,7 @@ use alloc::string::{String, ToString};
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{Attach, Endpoint, Fact, LinkKind, Part, PartRef, ResolvedNode};
 use ngfxe_emu_core::build::NodeRefusal;
+use ngfxe_part_audio::aic23b;
 use ngfxe_part_mem::docg3::MODEL_KEY;
 
 /// One floor of a DiskOnChip, data bytes.
@@ -22,6 +23,8 @@ pub struct BoardFacts {
     pub sdram_bytes: u32,
     /// The DiskOnChip on chip select 0; `None` when the board has none.
     pub doc: Option<DocFacts>,
+    /// The I²C address of the audio codec; `None` when the board has none.
+    pub codec: Option<u8>,
     /// The links to the board's other node, where the board has one.
     pub links: Option<LinkPins>,
 }
@@ -61,6 +64,7 @@ pub(crate) fn err(what: impl Into<String>) -> NodeRefusal {
 pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut sdram = None;
     let mut doc = None;
+    let mut codec = None;
     for part in n.node.parts.iter().copied() {
         for a in part.attach {
             let Attach::Omap1(point) = a else {
@@ -74,6 +78,12 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                 Omap1Point::DiskOnChip { cs, irq_gpio } => {
                     if doc.replace(disk_on_chip(part, cs, irq_gpio)?).is_some() {
                         return Err(err("two DiskOnChips on the board"));
+                    }
+                    continue;
+                }
+                Omap1Point::Codec { address } => {
+                    if codec.replace(audio_codec(part, address)?).is_some() {
+                        return Err(err("two audio codecs on the board"));
                     }
                     continue;
                 }
@@ -101,6 +111,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         board_id: n.board.id,
         sdram_bytes,
         doc,
+        codec,
         links: link_pins(n)?,
     })
 }
@@ -162,6 +173,21 @@ fn link_pins(n: &ResolvedNode) -> Result<Option<LinkPins>, NodeRefusal> {
         wake_in: line(wake_in, "MPUIO", "the wake line in")?,
         purx: purx.is_some(),
     }))
+}
+
+/// The I²C address of the codec `part`, at `address`.
+fn audio_codec(part: &Part, address: &Fact<u8>) -> Result<u8, NodeRefusal> {
+    let Some(PartRef::Codec(chip)) = part.fit.default_part() else {
+        return Err(err("the part at the codec's point is no codec"));
+    };
+    if chip.model.value().map(|k| k.0) != Some(aic23b::MODEL_KEY) {
+        return Err(err(format!("{}: no model for its key in this build", chip.name)));
+    }
+    let address = address.require("the codec's address").map_err(|m| err(m.to_string()))?;
+    if address & !1 != aic23b::ADDRESS {
+        return Err(err(format!("{}: no address 0x{address:02X} of its", chip.name)));
+    }
+    Ok(address)
 }
 
 /// The DiskOnChip `part` at chip select `cs`, its interrupt on `irq_gpio`.

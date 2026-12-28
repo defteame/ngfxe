@@ -1177,6 +1177,7 @@ impl Walker {
                     self.fact(&format!("{what}.uwire.reset_gpio"), reset_gpio);
                     self.fact(&format!("{what}.uwire.view"), view);
                 }
+                Omap1Point::Codec { address } => self.fact(&format!("{what}.codec.address"), address),
                 Omap1Point::Mmc { host } => self.fact(&format!("{what}.mmc.host"), host),
                 Omap1Point::Emiff | Omap1Point::Lcd | Omap1Point::Nand => {}
             },

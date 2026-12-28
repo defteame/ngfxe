@@ -31,9 +31,11 @@ use ngfxe_emu_core::{
 };
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
+use ngfxe_part_audio::aic23b;
 use ngfxe_part_mem::docg3;
 
 use crate::config::Start;
+use crate::devs::Devs;
 use crate::dsp;
 use crate::fabric::Fab;
 use crate::links::{self, Purx, port};
@@ -78,6 +80,8 @@ enum Sec {
     Doc,
     /// Its array: the node's medium.
     DocArray,
+    /// The audio codec, where the board has one.
+    Codec,
     /// The links to the board's other node, where it has one.
     Links,
     Cpu,
@@ -117,7 +121,7 @@ pub struct Omap1Node {
 impl Omap1Node {
     /// The node of a built core and fabric, its sections registered.
     pub(crate) fn of(cpu: Box<Mpu>, fab: Box<Fab>, agents: [AgentInfo; 2]) -> Result<Omap1Node, NodeRefusal> {
-        let (secs, decls) = sections(fab.d.doc.is_some(), fab.d.links.is_some())
+        let (secs, decls) = sections(&fab.d)
             .finish()
             .map_err(|e| NodeRefusal(format!("the node's sections: {e}")))?;
         let mut n = Omap1Node {
@@ -267,6 +271,9 @@ impl Omap1Node {
                 doc.n_reads, doc.n_programs, doc.n_erases, doc.n_unmodelled
             ));
         }
+        if let Some(codec) = &f.d.codec {
+            lines.push(format!("aic23b    {} control word(s)", codec.n_words));
+        }
         if f.d.mmc.n_commands != 0 {
             lines.push(format!(
                 "mmc       {} command(s), no card in the slot",
@@ -286,8 +293,8 @@ pub(crate) fn enter(cpu: &mut Mpu, s: &Start) -> Result<(), u8> {
     Ok(())
 }
 
-/// The sections, in their order; `doc`: the board has a DiskOnChip; `links`: it has another node.
-fn sections(doc: bool, links: bool) -> SectionTable<Sec> {
+/// The sections, in their order: the chip's, and those of what the board has.
+fn sections(d: &Devs) -> SectionTable<Sec> {
     let mut t = SectionTable::new(Sections::new());
     let mut only = |sec: Sec, leaf: &Leaf| t.add_at(sec, Place::ONLY, leaf);
     only(Sec::Ctx, &ngfxe_emu_core::ctx::SECTION);
@@ -319,11 +326,14 @@ fn sections(doc: bool, links: bool) -> SectionTable<Sec> {
     for (n, place) in KEPT_PLACES.into_iter().enumerate() {
         t.add_at(Sec::Kept(n as u8), Place::instance(place), &omap1::latches::SECTION);
     }
-    if doc {
+    if d.doc.is_some() {
         t.add_at(Sec::Doc, Place::ONLY, &docg3::SECTION);
         t.add_at(Sec::DocArray, Place::ONLY, &docg3::array::SECTION);
     }
-    if links {
+    if d.codec.is_some() {
+        t.add_at(Sec::Codec, Place::ONLY, &aic23b::SECTION);
+    }
+    if d.links.is_some() {
         t.add_at(Sec::Links, Place::ONLY, &links::SECTION);
     }
     t.add_at(Sec::Cpu, Place::core(crate::AGENTS[0]), &ngfxe_cpu_arm::arch::SECTION);
@@ -420,6 +430,11 @@ impl Node for Omap1Node {
             Sec::DocArray => {
                 if let Some(doc) = &mut d.doc {
                     doc.array.visit(v);
+                }
+            }
+            Sec::Codec => {
+                if let Some(codec) = &mut d.codec {
+                    codec.visit(v);
                 }
             }
             Sec::Links => {

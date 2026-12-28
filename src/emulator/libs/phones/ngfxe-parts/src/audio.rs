@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Audio parts (L6) beside the power companion's codec: loudspeaker amplifiers, and buzzers on its buzzer output.
+//! Audio parts (L6) beside the power companion's codec: loudspeaker amplifiers, buzzers on its buzzer output, and an
+//! application engine's own codec.
 
-use ngfxe_desc::{AmplifierPart, BuzzerPart, BuzzerPoint, Fact, ModelKey};
+use ngfxe_desc::{AmplifierPart, BuzzerPart, BuzzerPoint, CodecPart, Fact, ModelKey};
 
 /// National's LM4890, the TIKU EDGE boards' loudspeaker amplifier (N150), fed by the power companion's amplifier
 /// outputs; a die pin drives its shutdown.
@@ -123,6 +124,14 @@ pub static LM4855: AmplifierPart = AmplifierPart {
         "doc:TI LM4855 data sheet (SNAS164C), table 4: the loudspeaker's gain is fixed at 12 dB",
     ),
     level_q16: Fact::Unknown("the other phones' loudspeakers are set to be as loud as these phones' (LM4890_RM4)"),
+};
+
+/// TI's TLV320AIC23B, the Communicators' stereo codec (N4100), on their application engine
+/// (`ngfxe_part_audio::aic23b`).
+pub static TLV320AIC23B: CodecPart = CodecPart {
+    name: "TLV320AIC23B",
+    nokia_code: Fact::Unknown("the parts list's code, '434B271', is no number"),
+    model: Fact::c(ModelKey("aic23b"), "doc:TI TLV320AIC23B data manual (SLWS106H) §3.1"),
 };
 
 const fn down(hz: u16, down_db: u8) -> BuzzerPoint {

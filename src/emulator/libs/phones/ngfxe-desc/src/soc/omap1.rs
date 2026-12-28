@@ -53,6 +53,11 @@ pub enum Omap1Point {
         /// The controller cells the glass shows.
         view: Fact<LcdView>,
     },
+    /// An audio codec: its registers on the I²C controller, its samples on McBSP1.
+    Codec {
+        /// Its seven-bit I²C address.
+        address: Fact<u8>,
+    },
     /// The NAND flash controller: a NAND die on its chip enables (HELEN3's 8-bit controller).
     Nand,
     /// An MMC/SDIO host's card socket.
@@ -84,6 +89,7 @@ impl Omap1Point {
             Omap1Point::Lcd => Role::Display { view: None },
             Omap1Point::UwireLcd { view, .. } => Role::Display { view: Some(*view) },
             Omap1Point::Nand | Omap1Point::DiskOnChip { .. } => Role::Nand,
+            Omap1Point::Codec { .. } => Role::Codec,
             Omap1Point::Mmc { .. } => Role::Card,
         }
     }
@@ -112,6 +118,10 @@ impl DigestRecord for Omap1Point {
                 w.field("cs", cs);
                 w.field("reset-gpio", reset_gpio);
                 w.field("view", view);
+            }
+            Omap1Point::Codec { address } => {
+                w.variant("codec");
+                w.field("address", address);
             }
             Omap1Point::Nand => w.variant("nand"),
             Omap1Point::Mmc { host } => {

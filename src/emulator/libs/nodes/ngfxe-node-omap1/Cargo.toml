@@ -28,6 +28,8 @@ ngfxe-emu-state = { workspace = true }
 ngfxe-isa-c55x = { workspace = true }
 # the chip's blocks
 ngfxe-ip-omap = { workspace = true }
+# the board's codec
+ngfxe-part-audio = { workspace = true }
 # the board's DiskOnChip
 ngfxe-part-mem = { workspace = true }
 

@@ -13,10 +13,11 @@ use ngfxe_emu_core::surface::PhoneIo as _;
 use ngfxe_emu_core::{DiagEvent, Node as _, NodeRun, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_ip_omap::omap1::clocks::{self, Dpll, status};
-use ngfxe_ip_omap::omap1::{gpio, intc, latches, mpuio, watchdog};
+use ngfxe_ip_omap::omap1::{gpio, i2c, intc, latches, mpuio, watchdog};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::map::CONFIG;
 use ngfxe_node_omap1::{DOC_SLOT, Omap1Node, SDRAM_BASE};
+use ngfxe_part_audio::aic23b;
 use ngfxe_part_mem::docg3::{self, reg};
 use support::{bytes, ms};
 
@@ -515,6 +516,60 @@ fn a_program_finds_the_disk_on_chip_and_waits_at_its_interrupt() {
     );
     run(&mut n, ms(4));
     assert_eq!((word(&n, RESULT + 8) & PIN, word(&n, RESULT + 12) & PIN), (0, PIN));
+}
+
+/// The board's codec takes a word of two bytes over the I²C, and nobody has the address beside its own. The chip's own
+/// reset leaves the codec as it is.
+#[test]
+fn a_program_sets_the_codec_s_register_over_i2c() {
+    const WORD: u32 = (aic23b::reg::RATE as u32) << 9 | 0x023;
+    let send = |address: u32, reset: bool| {
+        let mut a = Asm::default();
+        a.load(0, i2c::BASE).load(2, RESULT);
+        // the second start leaves the codec alone
+        a.ldr(4, 2, 4).add(4, 1).str(4, 2, 4);
+        a.op(0xE354_0002); // CMP r4, #2
+        let second = a.here();
+        a.op(0);
+        a.load(5, CLKM);
+        a.put16(
+            5,
+            clocks::IDLECT2,
+            u32::from(clocks::enable::XORPCK | clocks::enable::PERCK),
+        );
+        let con = i2c::con::EN | i2c::con::BE;
+        a.put16(0, i2c::CON, u32::from(con));
+        a.put16(0, i2c::SCLL, 9).put16(0, i2c::SCLH, 9); // 400 kHz
+        a.put16(0, i2c::SA, address).put16(0, i2c::CNT, 2);
+        let go = i2c::con::MST | i2c::con::TRX | i2c::con::STP | i2c::con::STT;
+        a.put16(0, i2c::CON, u32::from(con | go)).put16(0, i2c::DATA, WORD);
+        let wait = a.here();
+        a.ldrh(3, 0, i2c::STAT);
+        a.op(0xE213_3000 | u32::from(i2c::flag::NACK | i2c::flag::ARDY)); // ANDS r3, r3, #flags
+        a.branch(0, wait).str(3, 2, 0);
+        if reset {
+            a.load(0, CLKM).put16(0, clocks::RSTCT1, u32::from(clocks::SW_RST));
+        }
+        let end = a.here();
+        a.branch(14, end);
+        a.words[second] = 0x0A00_0000 | (end - second - 2) as u32; // BEQ end
+        let mut n = support::codec_node_of(Start {
+            pieces: vec![(CODE, bytes(&a.done()))],
+            entry: CODE,
+            at_reset: true,
+            ..Start::default()
+        });
+        run(&mut n, ms(2));
+        let rate = n.fab().d.codec.as_ref().unwrap().register(aic23b::reg::RATE);
+        assert_eq!(word(&n, RESULT + 4), 1 + u32::from(reset), "the starts");
+        (word(&n, RESULT) as u16, rate)
+    };
+    let own = u32::from(aic23b::ADDRESS);
+    let set = (i2c::flag::ARDY, Some(0x023));
+    assert_eq!(send(own, false), set);
+    let default = Some(aic23b::DEFAULTS[aic23b::reg::RATE]);
+    assert_eq!(send(own + 1, false), (i2c::flag::NACK, default));
+    assert_eq!(send(own, true), set, "after the chip's reset");
 }
 
 /// The DiskOnChip's medium is the node's, erased where a build lays none; one of another size is refused.

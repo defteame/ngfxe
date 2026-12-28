@@ -44,7 +44,7 @@ use ngfxe_desc::{
     NavKey, NetRole, Node, Part, PartRef, PmicInput, PointAt, Product, RadioSystem,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_PBGA173;
-use ngfxe_parts::{nor, omap1, power, rf, uem};
+use ngfxe_parts::{audio, nor, omap1, power, rf, uem};
 
 /// The matrix row every board fact below was read from.
 const ROW: &str = "survey:boards (the hardware matrix's 9500 RA-2 row: the parts list pp.6-7, 27, 28, 31, \
@@ -294,13 +294,30 @@ static I006: Part = Part {
     )),
 };
 
+/// N4100, the stereo codec, on the OMAP's I²C and McBSP1; McBSP3 gives it its master clock.
+static N4100: Part = Part {
+    refdes: Fact::c("N4100", ROW),
+    fit: Fitment::One(PartRef::Codec(&audio::TLV320AIC23B)),
+    attach: &[Attach::Omap1(Omap1Point::Codec {
+        address: Fact::c(
+            0x1A,
+            "survey:9500 (the software, 05.22: its Aic23.ldd asks Ei2c.dll for address 0x1A, the chip's with its CS \
+             pin low) [C:fw]; doc:TI TLV320AIC23B data manual (SLWS106H) §3.1.2",
+        ),
+    })],
+    ev: Ev::c(folder!(
+        "parts.audio: 'audio DAC TLV320AIC23B (the parts list's N4100 ...) on McBSP1 (I2S) + I2C, master clock from \
+         McBSP3'"
+    )),
+};
+
 /// The application-engine node: HELEN V1 OMAP1510. The documents name no PMIC for it ("PURX and SleepClk come from the
 /// CMT"; its rails are discrete regulators), so it lists no companion; the type cannot tell that from "none read".
 pub static APE: Node = Node {
     id: "ape",
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
-    parts: &[&D5000, &D5080, &I013, &I006],
+    parts: &[&D5000, &D5080, &I013, &I006, &N4100],
     links: &[],
     lights: &[],
 };

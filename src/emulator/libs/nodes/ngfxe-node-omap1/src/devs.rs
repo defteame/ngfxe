@@ -26,6 +26,7 @@ use ngfxe_ip_omap::omap1::uart::{Uart, UartNets};
 use ngfxe_ip_omap::omap1::ulpd::Ulpd;
 use ngfxe_ip_omap::omap1::uwire::Uwire;
 use ngfxe_ip_omap::omap1::watchdog::{self, Watchdog};
+use ngfxe_part_audio::Aic23b;
 use ngfxe_part_mem::docg3::DocG3;
 
 use crate::catchall::CatchAll;
@@ -152,6 +153,8 @@ pub struct Devs {
     pub doc: Option<DocG3>,
     /// The GPIO line its interrupt output is on.
     pub doc_line: Option<u32>,
+    /// The board's audio codec, on the I²C.
+    pub codec: Option<Aic23b>,
     /// What the node last told the board's other node ([`crate::links`]), where the board has one.
     pub links: Option<Box<Links>>,
     /// What answers the other blocks.
@@ -234,6 +237,7 @@ impl Devs {
             side: Box::default(),
             doc: None,
             doc_line: None,
+            codec: None,
             links: None,
             catch: CatchAll::new(),
             asked: Asked::default(),
@@ -372,6 +376,10 @@ impl Devs {
         self.dma.reset(kind, cx);
         if let Some(doc) = &mut self.doc {
             doc.reset(kind, cx);
+        }
+        // the chip's reset is not the codec's, which has no pin for one
+        if let (None, Some(codec)) = (warm, &mut self.codec) {
+            codec.power_on();
         }
     }
 

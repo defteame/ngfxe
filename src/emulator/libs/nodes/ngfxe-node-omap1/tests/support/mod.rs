@@ -13,7 +13,7 @@ use ngfxe_emu_core::Time;
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{NODE, Omap1Builder, Omap1Node, Omap1Options, TIME_BASE};
-use ngfxe_parts::omap1;
+use ngfxe_parts::{audio, omap1};
 
 const UNREAD: &str = "a test's board";
 
@@ -32,6 +32,14 @@ static DOC: Part = Part {
     })],
     ev: Ev::c("ngfxe:a test's part"),
 };
+static CODEC: Part = Part {
+    refdes: Fact::c("D3", "ngfxe:a test's part"),
+    fit: Fitment::One(PartRef::Codec(&audio::TLV320AIC23B)),
+    attach: &[Attach::Omap1(Omap1Point::Codec {
+        address: Fact::c(0x1A, "ngfxe:a test's part"),
+    })],
+    ev: Ev::c("ngfxe:a test's part"),
+};
 static APE: Node = Node {
     id: NODE,
     silicon: &omap1::HELEN1_OMAP1510,
@@ -45,6 +53,14 @@ static APE_DOC: Node = Node {
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
     parts: &[&SDRAM, &DOC],
+    links: &[],
+    lights: &[],
+};
+static APE_CODEC: Node = Node {
+    id: NODE,
+    silicon: &omap1::HELEN1_OMAP1510,
+    companions: &[],
+    parts: &[&SDRAM, &CODEC],
     links: &[],
     lights: &[],
 };
@@ -77,13 +93,22 @@ pub(crate) fn node_of(start: Start) -> Omap1Node {
 
 /// The same node on a board with the 9500's DiskOnChip, `media` laid.
 pub(crate) fn doc_node_of(start: Start, media: LaidMedia) -> Result<Omap1Node, NodeRefusal> {
-    let board: &'static Board = Box::leak(Box::new(Board {
-        nodes: Box::leak(Box::new([&APE_DOC])),
-        step_node: &APE_DOC,
-        ui_node: &APE_DOC,
+    built(board_of(&APE_DOC), start, media)
+}
+
+/// The same node on a board with the 9500's codec.
+pub(crate) fn codec_node_of(start: Start) -> Omap1Node {
+    built(board_of(&APE_CODEC), start, LaidMedia::default()).unwrap()
+}
+
+/// [`BOARD`] with `node` alone.
+fn board_of(node: &'static Node) -> &'static Board {
+    Box::leak(Box::new(Board {
+        nodes: Box::leak(Box::new([node])),
+        step_node: node,
+        ui_node: node,
         ..BOARD
-    }));
-    built(board, start, media)
+    }))
 }
 
 /// The same node on a board of two, on the links the 9500 wires, its reset the other node's where `purx` says so.

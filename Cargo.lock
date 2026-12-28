@@ -3805,6 +3805,7 @@ dependencies = [
  "ngfxe-emu-state",
  "ngfxe-ip-omap",
  "ngfxe-isa-c55x",
+ "ngfxe-part-audio",
  "ngfxe-part-mem",
  "ngfxe-parts",
 ]

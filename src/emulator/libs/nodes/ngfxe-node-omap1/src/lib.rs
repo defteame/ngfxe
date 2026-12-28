@@ -15,9 +15,9 @@
 //! after an instruction that reached one, whose accesses carry that instruction's own time ([`fabric`], [`node`]). The
 //! clock manager's registers give every block its clock ([`clocks`]).
 //!
-//! **The board's side.** UART2 and the lines beside it join the board's other node ([`links`]). Nothing else is wired to
-//! the chip's pins yet: no answer on I²C, MicroWire and the serial ports; what software writes to UART3, the boards'
-//! debug port, is the run's lines ([`console`]).
+//! **The board's side.** UART2 and the lines beside it join the board's other node ([`links`]). Of the board's parts the
+//! DiskOnChip and, on I²C, the audio codec answer; nothing does on MicroWire and the serial ports. What software writes
+//! to UART3, the boards' debug port, is the run's lines ([`console`]).
 //!
 //! **Start.** The MPU enters at [`ENTRY`], where a boot device's first bytes decode, or where the build's
 //! [`Start`](config::Start) says, with memory laid as a loader would leave it. The boot device's first code of the

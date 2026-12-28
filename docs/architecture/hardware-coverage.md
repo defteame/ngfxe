@@ -549,7 +549,6 @@ product types completed and knows nothing of effort.
 | monochrome 96 x 60 | P | 2 | 2 | 0 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
 | FBUS or a UART to a second processor (DCT-3) | N | 2 | 2 | 0 | ngfxe-links: a UART link, LinkKind::Uart with its measured name (FBUS) a field: to the 5510's mu4 peer, and to the 9110's PDA side, which is declared absent (design:architecture; design:multi-node) |
 | MAD2PR1 | F | 2 | 2 | 0 | ngfxe-node-mad: a SiliconRev row of the MAD line, a revision per block of ngfxe-ip-mad (design:architecture; at the family's start, last in the order of the generations) |
-| TLV320AIC23B audio codec | N | 1 | 1 | 0 | ngfxe-part-audio, on the node that carries it (ngfxe-node-omap1, ngfxe-node-da250); on the 5510 it is behind the mu4 peer and has no model (design:architecture; design:multi-node, design:aux-nodes) |
 | the 9110's Elan SC450 application node | N | 1 | 1 | 0 | no crate: the node is declared absent (NodeImpl::Absent, a debt row) and the phone engine runs without it; no x86 core is reserved (design:architecture) |
 | the 5510's UI module (MU4) | P | 1 | 1 | 0 | ngfxe-part-input::mu4: the module's microcontroller as a peer at FBUS that reports the keys (necessary HLE, a debt row), the DA150 silent; no node crate (design:architecture: the MSP430 a part) |
 
@@ -571,8 +570,7 @@ An order that completes the most product types soonest. Over the 30 product type
 | 12 | MAD2PR1 | F | 2 | 28 | [3210](../../src/product-catalog/data/dct3/3210-nse8/facts.yaml) `NSE-8`, [7110](../../src/product-catalog/data/dct3/7110-nse5/facts.yaml) `NSE-5` |
 | 13 | FBUS or a UART to a second processor (DCT-3) | N | 0 | 28 | — |
 | 14 | the 9110's Elan SC450 application node | N | 1 | 29 | [9110](../../src/product-catalog/data/dct3/9110-rae2/facts.yaml) `RAE-2` |
-| 15 | TLV320AIC23B audio codec | N | 0 | 29 | — |
-| 16 | the 5510's UI module (MU4) | P | 1 | 30 | [5510](../../src/product-catalog/data/dct3/5510-npm5/facts.yaml) `NPM-5` |
+| 15 | the 5510's UI module (MU4) | P | 1 | 30 | [5510](../../src/product-catalog/data/dct3/5510-npm5/facts.yaml) `NPM-5` |
 
 
 #### `dct4/`
@@ -591,7 +589,6 @@ An order that completes the most product types soonest. Over the 30 product type
 | STV0975 / STV0976 camera processor | P | 13 | 8 | 0 | ngfxe-part-camera, a second accelerator module (design:architecture; with its phone) |
 | monochrome 96 x 65 | P | 12 | 12 | 0 | ngfxe-part-display, the remaining controllers sized from their panel facts (design:displays) |
 | raw sensor modules on CCP (TCM8100MD, TCM8002MD, VV6652) | P | 10 | 10 | 0 | ngfxe-part-camera::sensor behind the compact camera port's block, ngfxe-ip-wd2::ccp (survey:tiku-wd2) |
-| TLV320AIC23B audio codec | N | 10 | 9 | 0 | ngfxe-part-audio, on the node that carries it (ngfxe-node-omap1, ngfxe-node-da250); on the 5510 it is behind the mu4 peer and has no model (design:architecture; design:multi-node, design:aux-nodes) |
 | HAGAR 5 | P | 10 | 10 | 0 | ngfxe-part-rf::hagar: earlier revisions with their register evidence, and the DCT-3 bus connection (design:architecture; design:upp-rf) |
 | TJA4 Bluetooth module | P | 10 | 10 | 0 | ngfxe-part-wireless: the 7610's at its UART and five lines (bluecore2: its start, its sleep, and a controller with links, data, voice and pairing); on the 6230 from HWID 0720 the BlueCore2 module's numbers answer it (bc213143a: the firmware tells the two apart nowhere at this interface) (survey:tiku-wd2) |
 | monochrome 96 x 68 | P | 9 | 7 | 5 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
@@ -916,7 +913,7 @@ The designed crates — what the plans name and the workspace does not hold yet 
 | `ngfxe-ip-primecell` | ARM's PrimeCell blocks in the RAP dies | design:architecture; at the family's start | 1 family, 11 items |
 | `ngfxe-ip-rap` | the RAP dies' own blocks | design:architecture; at the family's start | 1 family, 13 items |
 | `ngfxe-isa-c54x` | the C54x instruction set, shared with the tools | design:architecture; at the family's start | 1 item |
-| `ngfxe-node-da250` | the TMS320DA250 auxiliary DSP's node, on ngfxe-cpu-c55x | design:architecture; design:aux-nodes | 1 node, 3 items |
+| `ngfxe-node-da250` | the TMS320DA250 auxiliary DSP's node, on ngfxe-cpu-c55x | design:architecture; design:aux-nodes | 1 node, 2 items |
 | `ngfxe-node-mad` | the MAD SoC line's node | design:architecture; at the family's start | 1 family, 1 node, 4 items |
 | `ngfxe-node-nomadik` | the Nomadik STn8815 application node | design:architecture; with its first phone | 1 node, 2 items |
 | `ngfxe-node-omap2` | the OMAP2420 application node | design:architecture; with its first phone | 1 node, 2 items |

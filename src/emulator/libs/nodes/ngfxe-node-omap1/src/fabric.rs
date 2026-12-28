@@ -18,6 +18,7 @@ use core::slice;
 
 use ngfxe_cpu_arm::{Ack, ArmBus, Data, FIQ_LINE, FetchRegion, IRQ_LINE, SourceBuf, WaitStates};
 use ngfxe_emu_bus::{Bus, Fidelity, Le, Rung, Stores, View};
+use ngfxe_emu_core::pins::i2c::I2cTarget as _;
 use ngfxe_emu_core::{
     AccessAttrs, AccessCtx, ClockDomain, Ctx, IrqInputs, MasterId, Origin, StepCrossing, StoreId, Stream, Time, Width,
 };
@@ -453,9 +454,7 @@ impl Fab {
         sent |= self.d.uwire.take_frame().is_some();
         while let Some(op) = self.d.i2c.take_op() {
             sent = true;
-            if op != Op::Stop {
-                self.d.i2c.answer(false, 0xFF);
-            }
+            self.i2c_board(op);
         }
         for m in &mut self.d.mcbsps {
             sent |= m.take_out().is_some();
@@ -467,6 +466,21 @@ impl Fab {
         }
         self.drain();
         sent
+    }
+
+    /// What the devices on the I²C answer: the codec, and nobody at another address.
+    fn i2c_board(&mut self, op: Op) {
+        let fx = &mut self.cx.fx;
+        let d = &mut *self.d;
+        // a byte follows only a start that was acknowledged
+        let (ack, data) = match (op, &mut d.codec) {
+            (Op::Stop, _) => return,
+            (Op::Start { address, read }, Some(codec)) => (codec.addressed(address, read, fx), 0xFF),
+            (Op::Write(byte), Some(codec)) => (codec.written(byte, fx), 0xFF),
+            (Op::Read { .. }, Some(codec)) => (true, codec.read()),
+            (_, None) => (false, 0xFF),
+        };
+        d.i2c.answer(ack, data);
     }
 
     /// The DiskOnChip's interrupt output, low while it asks, at its GPIO line. Whether it moved.

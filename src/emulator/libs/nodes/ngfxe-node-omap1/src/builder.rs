@@ -11,6 +11,7 @@ use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_bus::{Backing, DecodeGeometry, DevId, Le, Region, Stores, View, kind};
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_emu_core::{AddrSpace, AgentId, AgentInfo, Ctx, FaultPolicy, GateReasons, StoreId, Time, ViewId};
+use ngfxe_part_audio::Aic23b;
 use ngfxe_part_mem::docg3::{DocG3, DocG3Config};
 
 use crate::board::{board_facts, err};
@@ -74,6 +75,7 @@ impl Omap1Builder {
             // Its output idles high.
             devs.gpio.drive(u32::from(f.irq_gpio), true, &mut cx.fx);
         }
+        devs.codec = facts.codec.map(Aic23b::new);
         devs.links = facts.links.map(|pins| Box::new(Links::new(pins)));
         // a boot device whose own code runs needs nothing laid
         let start = knobs.start.clone().unwrap_or(Start {

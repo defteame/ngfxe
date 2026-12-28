@@ -1317,9 +1317,12 @@ items:
       - "ngfxe-node-upp::board::SpeakerAmp"
       - "ngfxe-node-wd2::devs::Devs"
   - id: "codec-tlv320aic23"
-    status: "node"
-    model: null
-    lands_in: "ngfxe-part-audio, on the node that carries it (ngfxe-node-omap1, ngfxe-node-da250); on the 5510 it is behind the mu4 peer and has no model (design:architecture; design:multi-node, design:aux-nodes)"
+    status: "modelled"
+    model: "ngfxe-part-audio::aic23b: its registers, written over I2C, on the 9500's application engine; no sound passes it yet; beside the OMAP5910 it has none, and on the 5510 it is behind the mu4 peer and has no model"
+    lands_in: null
+    code:
+      - "ngfxe-parts::audio::TLV320AIC23B"
+      - "ngfxe-part-audio::aic23b::Aic23b"
   - id: "dac33"
     status: "part-model"
     model: null
