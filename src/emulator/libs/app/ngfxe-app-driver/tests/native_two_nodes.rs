@@ -2,7 +2,7 @@
 
 //! A phone of two nodes, the 9500, in the desktop app's native core (the `upp-omap1` feature), by the page's own
 //! messages: its image started from its file, a picture of each of its two displays sent under the display's number, a
-//! key past the 64th down and up in its status, and closed.
+//! key past the 64th down and up in its status, its lid moved both ways, and the phone closed.
 //!
 //! No firmware: the modem's image is the synthetic test program under the identity block the phone's has, and the file of
 //! the DiskOnChip its application engine starts from has nothing on it.
@@ -143,6 +143,14 @@ fn the_desktop_s_core_runs_a_phone_of_two_nodes() {
         app.send(json!({ "type": "phone", "cmd": "press", "key": last, "down": down }));
         app.next("the key in the status", |e| {
             e["type"] == "status" && e["keys_down"] == want
+        });
+    }
+
+    // the lid, by the positions of the phone's face: it starts open
+    for to in [1, 0] {
+        app.send(json!({ "type": "phone", "cmd": "pose", "pose": to }));
+        app.next("the position in the status", |e| {
+            e["type"] == "status" && e["pose"] == json!(to)
         });
     }
 
