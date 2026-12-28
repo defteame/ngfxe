@@ -2,7 +2,8 @@
 // The key map at a glance (the menu's Keyboard section): which PC keys press which of this phone's keys, a line per
 // phone key in families by where the keys usually are (`./keys.ts`'s list: navigation, soft keys, Call and End, the
 // keys over the digits, digits with Star and Hash, the edges' keys, a keyboard's, connectors, then the keys the list
-// does not know), each PC key a cap; only keys this phone has. `../../features/phone/menu/KeymapSummary.tsx` draws it.
+// does not know), each PC key a cap; only keys this phone has. The digits, a keyboard's letters and its digits are a
+// line each. `../../features/phone/menu/KeymapSummary.tsx` draws it.
 
 import { KEYS, type KeyFace, type KeyPlace, keyTitle } from "./keys";
 
@@ -89,8 +90,65 @@ function item(key: string, bound: readonly string[], face?: KeyFace): SummaryIte
   };
 }
 
-const isDigit = (name: string) => /^\d$/.test(name);
-const DIGIT_KEYS = KEYS.map((k) => k.name).filter(isDigit);
+/** Phone keys a keyboard presses in step, each by the key of its own sign: one line where every one of them this phone
+ *  has is pressed so and by nothing else (`0`…`9`, `Numpad0`…`Numpad9`), each run of PC keys an item of its two ends. */
+interface Run {
+  id: string;
+  label: string;
+  /** What its keys are called together, before the first one's sign and the last one's. */
+  title: string;
+  /** Its phone keys in the order of their signs, each `[name, sign]`. */
+  keys: readonly (readonly [string, string])[];
+  /** The PC keys that press the key of a sign, a run each. */
+  by: readonly ((sign: string) => string)[];
+}
+
+const signed = (signs: string, name: (sign: string) => string) =>
+  Array.from(signs, (sign) => [name(sign), sign] as const);
+const DIGITS_BY = [(d: string) => d, (d: string) => `Numpad${d}`];
+
+const RUNS: readonly Run[] = [
+  { id: "digits", label: "Digits", title: "Keys", keys: signed("0123456789", (d) => d), by: DIGITS_BY },
+  {
+    id: "cba",
+    label: "Command buttons",
+    title: "Command buttons",
+    keys: signed("1234", (n) => `cba${n}`),
+    by: [(n) => `F${n}`],
+  },
+  {
+    id: "kb-digits",
+    label: "Keyboard digits",
+    title: "Keyboard",
+    keys: signed("0123456789", (d) => `kb-${d}`),
+    by: DIGITS_BY,
+  },
+  {
+    id: "kb-letters",
+    label: "Letters",
+    title: "Keys",
+    keys: signed("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (c) => `kb-${c.toLowerCase()}`),
+    by: [(c) => c],
+  },
+];
+const RUN_OF = new Map(RUNS.flatMap((run) => run.keys.map(([name]) => [name, run] as const)));
+
+/** The directions of a phone's key that has them, each pressed by its arrow alone in the built-in map: one line. */
+interface Arms {
+  id: string;
+  label: string;
+  /** The PC key of each. */
+  by: Record<string, string>;
+}
+
+const ARMS: readonly Arms[] = [
+  { id: "navigate", label: "Navigate", by: { up: "Up", down: "Down", left: "Left", right: "Right" } },
+  {
+    id: "kb-arrows",
+    label: "Arrow keys",
+    by: { "kb-up": "Up", "kb-down": "Down", "kb-left": "Left", "kb-right": "Right" },
+  },
+];
 
 /** How many families there are (`familyOf`), the connectors' the last. */
 const FAMILY_COUNT = 8;
@@ -115,41 +173,40 @@ function familyOf(place: KeyPlace | null | undefined): number {
   }
 }
 
-/** The families in their order, each its keys' lines (a line's phone key, its label); the digits are one line, their
- *  keys and the arrows' made apart. */
+/** The families in their order, each its keys' lines (a phone key, its label), a run's where its first key is. */
 const FAMILIES: readonly (readonly (readonly [string, string])[])[] = Array.from(
   { length: FAMILY_COUNT },
   (_, family) => {
-    const keys = KEYS.filter((k) => familyOf(k.place) === family);
-    const lines = keys.filter((k) => !isDigit(k.name)).map((k) => [k.name, k.line ?? k.title] as const);
-    return keys.length > lines.length ? [["digits", "Digits"] as const, ...lines] : lines;
+    const lines = KEYS.filter((k) => familyOf(k.place) === family).map((k): readonly [string, string] => {
+      const run = RUN_OF.get(k.name);
+      return run ? [run.id, run.label] : [k.name, k.line ?? k.title];
+    });
+    return lines.filter(([id], i) => lines.findIndex(([other]) => other === id) === i);
   },
 );
 
-/** The digits' runs: the PC keys that press the digits in step — the top row's, the numeric keypad's. */
-const RUNS: readonly ((d: string) => string)[] = [(d) => d, (d) => `Numpad${d}`];
-
-/**
- * The digits' lines: where every digit this phone has is pressed by a run's keys and by nothing else (`0`…`9`,
- * `Numpad0`…`Numpad9`), one line, each run an item of its two ends; else a line each.
- */
-function digitLines(have: readonly string[], bindings: Record<string, string[]>): Omit<SummaryLine, "split">[] {
-  const of = (d: string) => bindings[d] ?? [];
-  const whole = RUNS.filter((f) => have.every((d) => of(d).includes(f(d))));
-  const names = whole.flatMap((f) => have.map(f));
-  const alone = have.every((d) => of(d).every((k) => names.includes(k)));
+/** A run's lines: one, or a line for each of its keys (`Run`). */
+function runLines(
+  run: Run,
+  has: (key: string) => boolean,
+  bindings: Record<string, string[]>,
+  face?: KeyFace,
+): Omit<SummaryLine, "split">[] {
+  const of = (name: string) => bindings[name] ?? [];
+  const have = run.keys.filter(([name]) => has(name));
+  const whole = run.by.filter((f) => have.every(([name, sign]) => of(name).includes(f(sign))));
+  const alone = have.every(([name, sign]) => of(name).every((k) => whole.some((f) => f(sign) === k)));
+  const [first, last] = [have[0]?.[1] ?? "", have.at(-1)?.[1] ?? ""];
   if (whole.length === 0 || have.length < 2 || !alone)
-    return have.map((d) => ({ id: d, label: keyTitle(d), items: [item(d, of(d))] }));
-  const first = have[0] ?? "";
-  const last = have[have.length - 1] ?? "";
+    return have.map(([name]) => ({ id: name, label: keyTitle(name, face), items: [item(name, of(name), face)] }));
   const said = whole.map((f) => `${f(first)}–${f(last)}`).join(", ");
   return [
     {
-      id: "digits",
-      label: "Digits",
+      id: run.id,
+      label: run.label,
       items: whole.map((f) => ({
-        keys: [...have],
-        title: `Keys ${first} to ${last}: ${said}`,
+        keys: have.map(([name]) => name),
+        title: `${run.title} ${first} to ${last}: ${said}`,
         caps: [capOf(f(first)), capOf(f(last))],
         range: true,
       })),
@@ -157,13 +214,11 @@ function digitLines(have: readonly string[], bindings: Record<string, string[]>)
   ];
 }
 
-/** The arrows the navigation key's arms are pressed by when the map is the built-in one. */
-const ARROWS: Record<string, string> = { up: "Up", down: "Down", left: "Left", right: "Right" };
-
 /**
- * The key map as lines: `names` — the phone's keys (its face's) —, `bindings` — each phone key's PC keys,
- * in the key map's words; a key named by `face`'s guide in words of its own is called by them. The navigation key's arms are one line of four arrows where each is pressed by its arrow
- * alone. A key the families do not know comes last, a line each.
+ * The key map as lines: `names` — the phone's keys (its face's) —, `bindings` — each phone key's PC keys, in the key
+ * map's words; a key named by `face`'s guide in words of its own is called by them. Keys pressed in step are one line
+ * (`Run`), and so are the four directions of a key where each is pressed by its arrow alone (`Arms`). A key the
+ * families do not know comes last, a line each.
  */
 export function keySummary(
   names: readonly string[],
@@ -171,27 +226,27 @@ export function keySummary(
   face?: KeyFace,
 ): SummaryLine[] {
   const has = (k: string) => names.includes(k);
-  const known = new Set<string>(DIGIT_KEYS);
+  const known = new Set(KEYS.map((k) => k.name));
   const families: Omit<SummaryLine, "split">[][] = [];
   for (const family of FAMILIES) {
     const lines: Omit<SummaryLine, "split">[] = [];
     for (const [k, label] of family) {
-      known.add(k);
-      if (k === "digits") lines.push(...digitLines(DIGIT_KEYS.filter(has), bindings));
+      const run = RUNS.find((r) => r.id === k);
+      if (run) lines.push(...runLines(run, has, bindings, face));
       else if (has(k)) lines.push({ id: k, label, items: [item(k, bindings[k] ?? [], face)] });
     }
-    // the arrows say which arm they press: one line
-    const arms = lines.filter((l) => l.id in ARROWS);
-    if (
-      arms.length > 1 &&
-      arms.every((l) => l.items[0]?.caps.length === 1 && l.items[0].caps[0]?.name === ARROWS[l.id])
-    ) {
-      // (the arms are the family's first lines, in their order)
-      lines.splice(0, arms.length, {
-        id: "navigate",
-        label: "Navigate",
-        items: arms.flatMap((l) => l.items),
-      });
+    // the arrows say which way they press: one line, where the first of them was
+    for (const { id, label, by } of ARMS) {
+      const arms = lines.filter((l) => l.id in by);
+      const own = (l: Omit<SummaryLine, "split">) => {
+        const caps = l.items[0]?.caps ?? [];
+        return caps.length === 1 && caps[0]?.name === by[l.id];
+      };
+      if (arms.length < 2 || !arms.every(own)) continue;
+      const at = lines.findIndex((l) => l.id in by);
+      const rest = lines.filter((l) => !(l.id in by));
+      const one = { id, label, items: Object.keys(by).flatMap((k) => arms.find((l) => l.id === k)?.items ?? []) };
+      lines.splice(0, lines.length, ...rest.slice(0, at), one, ...rest.slice(at));
     }
     if (lines.length > 0) families.push(lines);
   }

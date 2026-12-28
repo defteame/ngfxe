@@ -158,6 +158,39 @@ describe("the lines", () => {
     expect(each.find((r) => r.id === "7")?.items[0]).toMatchObject({ caps: [], title: "Key 7: no keyboard key" });
   });
 
+  it("show a keyboard's letters, its digits, its arrows and the buttons beside its display on a line each", () => {
+    const signs = Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
+    const names = [
+      ...["cba1", "cba2", "cba3", "cba4", "kb-desk", "kb-esc", "kb-equals"],
+      ...signs.map((c) => `kb-${c.toLowerCase()}`),
+      ...["kb-enter", "kb-up", "kb-space", "kb-left", "kb-down", "kb-right"],
+    ];
+    const typed: Record<string, string[]> = {
+      ...Object.fromEntries(signs.map((c) => [`kb-${c.toLowerCase()}`, /\d/.test(c) ? [c, `Numpad${c}`] : [c]])),
+      ...{ cba1: ["F1"], cba2: ["F2"], cba3: ["F3"], cba4: ["F4"], "kb-desk": ["Alt+1"], "kb-esc": ["Backquote"] },
+      ...{ "kb-equals": ["Equals"], "kb-enter": ["Enter", "NumpadEnter"], "kb-space": ["Space"] },
+      ...{ "kb-up": ["Up"], "kb-down": ["Down"], "kb-left": ["Left"], "kb-right": ["Right"] },
+    };
+    const seen = keySummary(names, typed);
+    expect(seen.map((l) => [l.label, ...texts(l).flat()])).toEqual([
+      ["Command buttons", "F1", "F4"],
+      ["Desk key", "Alt+1"],
+      ["Esc key", "`"],
+      ["Keyboard digits", "0", "9", "Num 0", "Num 9"],
+      ["Equals key", "="],
+      ["Letters", "A", "Z"],
+      ["Enter key", "Enter", "Num Enter"],
+      ["Arrow keys", "↑", "↓", "←", "→"],
+      ["Space key", "Space"],
+    ]);
+    const letters = seen.find((l) => l.id === "kb-letters")?.items[0];
+    expect(letters).toMatchObject({ range: true, title: "Keys A to Z: A–Z" });
+    expect(letters?.keys).toHaveLength(26);
+    // a letter with a key of its own beside its sign's: a line each
+    const more = keySummary(names, { ...typed, "kb-q": ["Q", "Tab"] });
+    expect(more.filter((l) => /^Key [A-Z]$/.test(l.label))).toHaveLength(26);
+  });
+
   it("put a key the families do not know last, a line each, and say when no PC key presses a key", () => {
     const more = keySummary([...KEYS, "camera", "slide"], { ...BUILT_IN, camera: ["F9"] });
     expect(more.slice(-2).map((l) => [l.label, l.split, ...texts(l).flat(), l.items[0]?.title])).toEqual([
