@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The node beside another on its board: what it tells the links and when, what arrives, and its reset line.
+
+#![expect(clippy::unwrap_used, reason = "test code")]
+
+mod support;
+
+use ngfxe_emu_core::{LinkItem, Node as _, NodeRun, PortId, RunExit, Time};
+use ngfxe_ip_omap::omap1::clocks::{self, enable};
+use ngfxe_ip_omap::omap1::{gpio, mpuio, uart};
+use ngfxe_node_omap1::config::Start;
+use ngfxe_node_omap1::links::port;
+use ngfxe_node_omap1::{Omap1Node, REFERENCE_TICKS, SDRAM_BASE};
+use support::{bytes, joined_node_of, ms};
+
+/// Where a program lies and starts.
+const CODE: u32 = SDRAM_BASE + 0x8000;
+/// Where it leaves its result.
+const RESULT: u32 = SDRAM_BASE + 0x1000;
+/// A character of ten bits at 12 MHz over 16 and the divisor 3.
+const CHARACTER: u32 = 10 * 16 * 3 * REFERENCE_TICKS as u32;
+/// GPIO8, the wake line.
+const WAKE: u32 = 1 << 8;
+
+/// A store of `.2`, `.1` bytes wide, to `.0`.
+type Put = (u32, u8, u32);
+
+/// The stores in turn, then a branch to itself.
+fn program(puts: &[Put]) -> Vec<u32> {
+    let mut words = Vec::new();
+    let end = 3 * puts.len() + 1;
+    for (n, &(_, width, _)) in puts.iter().enumerate() {
+        // LDR r0, the address; LDR r1, the value; the store
+        for (k, r) in [(0, 0u32), (1, 1)] {
+            let at = words.len();
+            let literal = end + 2 * n + k;
+            words.push(0xE59F_0000 | r << 12 | ((literal - at - 2) * 4) as u32);
+        }
+        words.push(match width {
+            1 => 0xE5C0_1000,
+            2 => 0xE1C0_10B0,
+            _ => 0xE580_1000,
+        });
+    }
+    words.push(0xEAFF_FFFE);
+    words.extend(puts.iter().flat_map(|&(at, _, v)| [at, v]));
+    words
+}
+
+fn node(puts: &[Put], purx: bool) -> Omap1Node {
+    let start = Start {
+        pieces: vec![(CODE, bytes(&program(puts)))],
+        entry: CODE,
+        regs: Vec::new(),
+    };
+    joined_node_of(start, purx)
+}
+
+/// Runs `n` to `h`: what it sent, each at the time the node returned with it.
+fn run(n: &mut Omap1Node, h: Time) -> Vec<(Time, PortId, LinkItem)> {
+    let mut all = Vec::new();
+    loop {
+        let exit = n.run_to(h);
+        let at = n.now();
+        let mut sent = Vec::new();
+        n.take_sends(&mut sent);
+        all.extend(sent.iter().map(|&(p, i)| (at, p, i)));
+        match exit {
+            RunExit::Limit => return all,
+            RunExit::Yield => {}
+            stop => panic!("{stop:?}: {:?}", n.take_halt()),
+        }
+    }
+}
+
+/// `sent` without its times.
+fn items(sent: &[(Time, PortId, LinkItem)]) -> Vec<(PortId, LinkItem)> {
+    sent.iter().map(|&(_, p, i)| (p, i)).collect()
+}
+
+fn word(n: &Omap1Node, at: u32) -> u32 {
+    u32::from_le_bytes(n.fab().peek(at, 4).unwrap().try_into().unwrap())
+}
+
+/// UART2 at 250 kbit/s, ready to receive.
+fn uart2() -> Vec<Put> {
+    let at = |off| uart::BASES[1] + off;
+    vec![
+        (clocks::CLKM_BASE + clocks::IDLECT2, 2, u32::from(enable::XORPCK)),
+        (at(uart::LCR), 1, 0x83),
+        (at(uart::RHR), 1, 3),
+        (at(uart::LCR), 1, 0x03),
+        (at(uart::MCR), 1, u32::from(uart::MCR_RTS)),
+        (at(uart::MDR1), 1, 0),
+    ]
+}
+
+/// The first run tells the links every line's idle level and that the port receives nothing yet; then each change once,
+/// in its order: the request, the character time, the wake line's pulse, a character as it starts.
+#[test]
+fn the_links_hear_each_change_once() {
+    let mut puts = uart2();
+    puts.extend([
+        (gpio::BASE + gpio::DIRECTION, 2, !WAKE & 0xFFFF),
+        (gpio::BASE + gpio::DATA_OUTPUT, 2, !WAKE & 0xFFFF),
+        (gpio::BASE + gpio::DATA_OUTPUT, 2, 0xFFFF),
+        (uart::BASES[1] + uart::RHR, 1, 0x5A),
+        (RESULT, 4, 1),
+    ]);
+    let mut n = node(&puts, false);
+    let sent = run(&mut n, ms(1));
+    let level = |p, l| (p, LinkItem::Level(l));
+    let time = |t| (port::DATA, LinkItem::CharTime(t));
+    assert_eq!(
+        items(&sent),
+        [
+            level(port::RTS, true),
+            level(port::WAKE_OUT, true),
+            time(0),
+            level(port::RTS, false),
+            time(CHARACTER),
+            level(port::WAKE_OUT, false),
+            level(port::WAKE_OUT, true),
+            (port::DATA, LinkItem::char(0x5A, CHARACTER)),
+        ]
+    );
+    assert_eq!(sent[2].0, Time::ZERO);
+    assert!(
+        sent[3..].windows(2).all(|w| w[0].0 < w[1].0),
+        "each at its own store's time: {sent:?}"
+    );
+    assert_eq!(word(&n, RESULT), 1);
+    assert_eq!(run(&mut n, ms(2)), []);
+}
+
+/// A run cut anywhere sends the same at the same times: the store's instruction may start before the cut and reach the
+/// UART after it.
+#[test]
+fn a_cut_moves_no_send() {
+    let mut puts = uart2();
+    puts.push((uart::BASES[1] + uart::RHR, 1, 0x5A));
+    let whole = run(&mut node(&puts, false), ms(1));
+    let last = whole.last().unwrap().0.0;
+    let half = REFERENCE_TICKS / 2;
+    for cut in (0..20).map(|k| last + 2 * half - k * half) {
+        let mut n = node(&puts, false);
+        let mut sent = run(&mut n, Time(cut));
+        sent.extend(run(&mut n, ms(1)));
+        assert_eq!(sent, whole, "cut {} before the store", last as i64 - cut as i64);
+    }
+}
+
+/// What arrives acts at the node's time: a character into the receive FIFO, the far end's request at UART2's clear to
+/// send, its wake line at MPUIO3.
+#[test]
+fn what_arrives_acts_at_once() {
+    let mut n = node(&uart2(), false);
+    run(&mut n, ms(1));
+    let d = |n: &Omap1Node| (n.fab().d.uarts[1].rx_n, n.fab().d.uarts[1].cts, n.fab().d.mpuio.input);
+    assert_eq!(d(&n), (0, true, 0));
+    n.deliver(port::DATA, LinkItem::char(0x41, CHARACTER));
+    n.deliver(port::CTS, LinkItem::Level(false));
+    n.deliver(port::WAKE_IN, LinkItem::Level(true));
+    assert_eq!(d(&n), (1, false, 1 << 3));
+    assert_eq!(n.now(), ms(1));
+}
+
+/// The wake line's fall waits while the pin is masked \[C:doc: SPRU679A §2.6\], but not beyond a reset of the
+/// peripherals, which the operating system's start pulses before it looks at the pin \[C:fw: the 9500's core,
+/// `0x50000568` to `0x50000588`\].
+#[test]
+fn a_kept_wake_event_does_not_outlive_the_peripherals_reset() {
+    const NEXT: u32 = CODE + 0x1000;
+    let peripherals = |on: u32| (clocks::CLKM_BASE + clocks::RSTCT2, 2, on);
+    for (then, kept) in [(vec![], 1 << 3), (vec![peripherals(0), peripherals(1)], 0)] {
+        // the pins masked, then a wait: a jump to where the last word says, at first the jump itself
+        let first = [peripherals(1), (mpuio::BASE + mpuio::GPIO_MASKIT, 2, 0xFFFF)];
+        let mut words = program(&first);
+        let (jump, cell) = (3 * first.len(), words.len());
+        words[jump] = 0xE59F_F000 | (4 * (cell - jump - 2)) as u32; // LDR pc, [pc, #to the cell]
+        words.push(CODE + 4 * jump as u32);
+        let start = Start {
+            pieces: vec![(CODE, bytes(&words)), (NEXT, bytes(&program(&then)))],
+            entry: CODE,
+            regs: Vec::new(),
+        };
+        let mut n = joined_node_of(start, false);
+        run(&mut n, ms(1));
+        n.deliver(port::WAKE_IN, LinkItem::Level(true));
+        run(&mut n, ms(2));
+        n.deliver(port::WAKE_IN, LinkItem::Level(false));
+        run(&mut n, ms(3));
+        assert_eq!(n.fab().d.mpuio.events, 1 << 3);
+        assert!(n.fab_mut().lay(CODE + 4 * cell as u32, &NEXT.to_le_bytes()));
+        run(&mut n, ms(4));
+        assert_eq!(n.fab().d.mpuio.events, kept);
+    }
+}
+
+/// Held in reset the node passes the time and hears no character; its first rise starts the program, a fall stops it,
+/// and the next rise ends the run in words.
+#[test]
+fn the_reset_line_holds_and_starts_the_chip() {
+    let mut n = node(&[(RESULT, 4, 1)], true);
+    let first = run(&mut n, ms(5));
+    assert_eq!(first.len(), 3);
+    assert!(first.iter().all(|s| s.0 == Time::ZERO));
+    assert!(!n.agents()[0].gate().is_open());
+    n.deliver(port::PURX, LinkItem::Level(false));
+    n.deliver(port::DATA, LinkItem::char(0x41, CHARACTER));
+    run(&mut n, ms(10));
+    assert_eq!(
+        (word(&n, RESULT), n.fab().d.uarts[1].n_rx + n.fab().d.uarts[1].n_lost),
+        (0, 0)
+    );
+
+    n.deliver(port::PURX, LinkItem::Level(true));
+    assert!(n.agents()[0].gate().is_open());
+    assert_eq!(run(&mut n, ms(11)), []);
+    assert_eq!(word(&n, RESULT), 1);
+    assert!(n.core().local() >= ms(11));
+
+    n.deliver(port::PURX, LinkItem::Level(false));
+    let steps = n.core().counts().steps;
+    assert_eq!(run(&mut n, ms(20)), []);
+    assert_eq!(n.core().counts().steps, steps);
+    n.deliver(port::PURX, LinkItem::Level(true));
+    assert_eq!(n.run_to(ms(21)), RunExit::Stop);
+    let why = n.take_halt().unwrap();
+    assert!(why.starts_with("the reset line (PURX) rose a second time"), "{why}");
+}

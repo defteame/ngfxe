@@ -402,6 +402,12 @@ impl Uart {
         m
     }
 
+    /// Whether a character started that [`Uart::take_out`] has not handed over.
+    #[must_use]
+    pub const fn started(&self) -> bool {
+        self.out.is_some()
+    }
+
     /// The character that started since the last call, for the link; a looped-back UART's stays inside.
     pub fn take_out(&mut self) -> Option<LinkItem> {
         let b = self.out.take()?;

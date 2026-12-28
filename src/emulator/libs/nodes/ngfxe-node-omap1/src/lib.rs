@@ -14,8 +14,9 @@
 //! after an instruction that reached one, whose accesses carry that instruction's own time ([`fabric`], [`node`]). The
 //! clock manager's registers give every block its clock ([`clocks`]).
 //!
-//! **The board's side.** Nothing is wired to the chip's pins yet: no answer on I²C, MicroWire and the serial ports;
-//! what software writes to UART3, the boards' debug port, is the run's lines ([`console`]).
+//! **The board's side.** UART2 and the lines beside it join the board's other node ([`links`]). Nothing else is wired to
+//! the chip's pins yet: no answer on I²C, MicroWire and the serial ports; what software writes to UART3, the boards'
+//! debug port, is the run's lines ([`console`]).
 //!
 //! **Start.** The MPU enters at [`ENTRY`], where a boot device's first bytes decode, or where the build's
 //! [`Start`](config::Start) says, with memory laid as a loader would leave it.
@@ -35,11 +36,12 @@ pub mod console;
 pub mod devs;
 pub mod dsp;
 pub mod fabric;
+pub mod links;
 pub mod map;
 pub mod node;
 pub mod wiring;
 
-pub use board::{BoardFacts, board_facts};
+pub use board::{BoardFacts, LinkPins, board_facts};
 pub use builder::Omap1Builder;
 pub use config::Omap1Options;
 pub use node::Omap1Node;

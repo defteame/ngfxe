@@ -3,9 +3,12 @@
 //! A board of the node's own, for its tests: the SDRAM, and a DiskOnChip where a test asks for one.
 
 #![expect(clippy::unwrap_used, reason = "test code")]
+#![allow(dead_code, reason = "each test takes what it needs")]
 
 use ngfxe_desc::soc::omap1::Omap1Point;
-use ngfxe_desc::{Attach, Board, ClockGraph, Ev, Fact, Fitment, Keypad, Node, Part, PartRef, ResolvedNode};
+use ngfxe_desc::{
+    Attach, Board, ClockGraph, Endpoint, Ev, Fact, Fitment, Keypad, Link, LinkKind, Node, Part, PartRef, ResolvedNode,
+};
 use ngfxe_emu_core::Time;
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_node_omap1::config::Start;
@@ -81,6 +84,35 @@ pub(crate) fn doc_node_of(start: Start, media: LaidMedia) -> Result<Omap1Node, N
         ..BOARD
     }));
     built(board, start, media)
+}
+
+/// The same node on a board of two, on the links the 9500 wires, its reset the other node's where `purx` says so.
+pub(crate) fn joined_node_of(start: Start, purx: bool) -> Omap1Node {
+    let far: &'static Node = Box::leak(Box::new(Node { id: "far", ..APE }));
+    let link = |kind, a: (&'static Node, &'static str), b: (&'static Node, &'static str)| Link {
+        kind,
+        a: Endpoint::Node(a.0, a.1),
+        b: Endpoint::Node(b.0, b.1),
+        ev: Ev::s("a test's link"),
+    };
+    let baud = Fact::s(1_000_000, "a test's rate");
+    let mut links = vec![
+        link(LinkKind::Xbus { baud }, (far, "UART"), (&APE, "UART2")),
+        link(LinkKind::Rts, (far, "RTS"), (&APE, "UART2.CTS")),
+        link(LinkKind::Rts, (&APE, "UART2.RTS"), (far, "CTS")),
+        link(LinkKind::Wake, (far, "OUT"), (&APE, "MPUIO3")),
+        link(LinkKind::Wake, (&APE, "GPIO8"), (far, "IN")),
+    ];
+    if purx {
+        let ns = Fact::s(130_000_000, "a test's delay");
+        links.push(link(LinkKind::NetDelay { ns }, (far, "PURX"), (&APE, "PURX")));
+    }
+    let board: &'static Board = Box::leak(Box::new(Board {
+        nodes: Box::leak(Box::new([far, &APE])),
+        links: Box::leak(links.into_boxed_slice()),
+        ..BOARD
+    }));
+    built(board, start, LaidMedia::default()).unwrap()
 }
 
 fn built(board: &'static Board, start: Start, media: LaidMedia) -> Result<Omap1Node, NodeRefusal> {

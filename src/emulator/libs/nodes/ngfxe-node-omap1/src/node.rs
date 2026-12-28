@@ -2,6 +2,9 @@
 
 //! [`Omap1Node`]: the MPU on its fabric, the DSP held, the snapshot sections, and the node's run beside a step node.
 //!
+//! **The links** ([`crate::links`]). The run ends at whatever the node has to tell the board's other node, so that it
+//! leaves with the node's time; what arrives acts at once.
+//!
 //! **The run** ([`NodeRun::run_to`]). The MPU runs until the next time a model has something due, or until right after
 //! an instruction that reached a model. The device phase then runs at that time: the due one, or the instruction's own
 //! ([`crate::fabric`]). Neither depends on how far the machine lets the node run, so the state at a time does not
@@ -22,15 +25,16 @@ use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::inspect::Inspect;
 use ngfxe_emu_core::surface::{MediaView, PhoneIo, ReportAsk, ReportSection};
 use ngfxe_emu_core::{
-    AgentId, AgentInfo, DiagEvent, GateReasons, IrqInputs, Jump, Leaf, Node, NodeClock, NodeRun, Place, PowerMode,
-    PowerNote, PowerWake, Processor, ResetNote, ResultCode, RunExit, RunOn, SectionDecl, SectionTable, Sections,
-    StepNode, Time,
+    AgentId, AgentInfo, DiagEvent, GateReasons, IrqInputs, Jump, Leaf, LinkItem, Node, NodeClock, NodeRun, Place,
+    PortId, PowerMode, PowerNote, PowerWake, Processor, ResetNote, ResultCode, RunExit, RunOn, SectionDecl,
+    SectionTable, Sections, StepNode, Time,
 };
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
 use ngfxe_part_mem::docg3;
 
 use crate::fabric::Fab;
+use crate::links::{self, Purx, port};
 use crate::map::KEPT;
 
 /// The MPU's core.
@@ -64,6 +68,8 @@ enum Sec {
     Doc,
     /// Its array: the node's medium.
     DocArray,
+    /// The links to the board's other node, where it has one.
+    Links,
     Cpu,
 }
 
@@ -96,7 +102,7 @@ pub struct Omap1Node {
 impl Omap1Node {
     /// The node of a built core and fabric, its sections registered.
     pub(crate) fn of(cpu: Box<Mpu>, fab: Box<Fab>, agents: [AgentInfo; 2]) -> Result<Omap1Node, NodeRefusal> {
-        let (secs, decls) = sections(fab.d.doc.is_some())
+        let (secs, decls) = sections(fab.d.doc.is_some(), fab.d.links.is_some())
             .finish()
             .map_err(|e| NodeRefusal(format!("the node's sections: {e}")))?;
         let mut n = Omap1Node {
@@ -156,6 +162,42 @@ impl Omap1Node {
         if self.cpu.waiting() && f.lines() == IrqInputs(0) {
             mpu.domain.gate.hold(GateReasons::IDLE);
         }
+        if f.held() {
+            mpu.domain.gate.hold(GateReasons::RESET);
+        }
+    }
+
+    /// An item at one of the node's link ports ([`crate::links::port`]), at the node's time.
+    fn link_in(&mut self, at: PortId, item: LinkItem) {
+        let now = self.fab.now();
+        let f = &mut *self.fab;
+        let d = &mut *f.d;
+        let Some(l) = d.links.as_deref_mut() else { return };
+        let fx = &mut f.cx.fx;
+        match (at, item) {
+            (port::PURX, LinkItem::Level(level)) => match l.purx(level) {
+                Purx::Same => return,
+                Purx::Starts => {
+                    d.start(&mut f.cx);
+                    self.cpu.set_local(now);
+                }
+                Purx::Stops => {}
+                Purx::Again => f.stops("the reset line (PURX) rose a second time"),
+            },
+            (port::CTS, LinkItem::Level(level)) => d.uarts[links::UART].drive_cts(level, now, fx),
+            (port::WAKE_IN, LinkItem::Level(level)) => {
+                let pin = l.wake_in();
+                d.mpuio.drive(pin, level, now, fx);
+            }
+            // in reset the receiver hears nothing
+            (port::DATA, LinkItem::Char { data, flags, .. }) if !l.held() => {
+                d.uarts[links::UART].receive(data, flags, now, fx);
+            }
+            _ => return,
+        }
+        self.fab.cx.fx.touch();
+        self.fab.drain();
+        self.phase(now);
     }
 
     /// The device phase at `now` and what it leaves for the core.
@@ -197,8 +239,8 @@ impl Omap1Node {
     }
 }
 
-/// The sections, in their order; `doc`: the board has a DiskOnChip.
-fn sections(doc: bool) -> SectionTable<Sec> {
+/// The sections, in their order; `doc`: the board has a DiskOnChip; `links`: it has another node.
+fn sections(doc: bool, links: bool) -> SectionTable<Sec> {
     let mut t = SectionTable::new(Sections::new());
     let mut only = |sec: Sec, leaf: &Leaf| t.add_at(sec, Place::ONLY, leaf);
     only(Sec::Ctx, &ngfxe_emu_core::ctx::SECTION);
@@ -233,6 +275,9 @@ fn sections(doc: bool) -> SectionTable<Sec> {
         t.add_at(Sec::Doc, Place::ONLY, &docg3::SECTION);
         t.add_at(Sec::DocArray, Place::ONLY, &docg3::array::SECTION);
     }
+    if links {
+        t.add_at(Sec::Links, Place::ONLY, &links::SECTION);
+    }
     t.add_at(Sec::Cpu, Place::core(crate::AGENTS[0]), &ngfxe_cpu_arm::arch::SECTION);
     t
 }
@@ -248,7 +293,7 @@ impl Node for Omap1Node {
 
     /// The MPU alone, with no device phase: a machine runs the node by [`NodeRun::run_to`].
     fn run_agent(&mut self, a: AgentId, limit: Time) -> RunExit {
-        if a.0 != 0 || self.fab.d.clkm.sleeps() {
+        if a.0 != 0 || self.fab.held() || self.fab.d.clkm.sleeps() {
             return RunExit::Gated;
         }
         RunOn::run(&mut *self.cpu, &mut *self.fab, limit)
@@ -313,6 +358,11 @@ impl Node for Omap1Node {
                     doc.array.visit(v);
                 }
             }
+            Sec::Links => {
+                if let Some(l) = d.links.as_deref_mut() {
+                    l.visit(v);
+                }
+            }
             Sec::Cpu => Processor::visit(&mut *self.cpu, v),
         }
     }
@@ -330,6 +380,14 @@ impl Node for Omap1Node {
             f.cx.drain_diags(|d| out.push(d));
         }
     }
+
+    fn take_sends(&mut self, out: &mut Vec<(PortId, LinkItem)>) {
+        links::sends(&mut self.fab.d, out);
+    }
+
+    fn deliver(&mut self, port: PortId, item: LinkItem) {
+        self.link_in(port, item);
+    }
 }
 
 impl NodeRun for Omap1Node {
@@ -343,11 +401,14 @@ impl NodeRun for Omap1Node {
             if self.fab.stop.is_some() {
                 return RunExit::Stop;
             }
+            if links::pending(&self.fab.d) {
+                return RunExit::Yield;
+            }
             if now >= h {
                 return RunExit::Limit;
             }
             let limit = h.min(self.fab.due.max(Time(now.0 + 1)));
-            let exit = if self.fab.d.clkm.sleeps() {
+            let exit = if self.fab.held() || self.fab.d.clkm.sleeps() {
                 RunExit::Gated
             } else {
                 RunOn::run(&mut *self.cpu, &mut *self.fab, limit)

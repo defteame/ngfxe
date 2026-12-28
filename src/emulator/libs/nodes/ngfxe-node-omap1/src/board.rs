@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! What the node reads of its board ([`board_facts`]).
+//! What the node reads of its board ([`board_facts`]): its own parts, and the links to the board's other node.
 
 use alloc::format;
 use alloc::string::{String, ToString};
 
 use ngfxe_desc::soc::omap1::Omap1Point;
-use ngfxe_desc::{Attach, Fact, Part, PartRef, ResolvedNode};
+use ngfxe_desc::{Attach, Endpoint, Fact, LinkKind, Part, PartRef, ResolvedNode};
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_part_mem::docg3::MODEL_KEY;
 
@@ -22,6 +22,19 @@ pub struct BoardFacts {
     pub sdram_bytes: u32,
     /// The DiskOnChip on chip select 0; `None` when the board has none.
     pub doc: Option<DocFacts>,
+    /// The links to the board's other node, where the board has one.
+    pub links: Option<LinkPins>,
+}
+
+/// The chip's pins on the links to the board's other node ([`crate::links`]). The UART's own are UART2's.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct LinkPins {
+    /// The GPIO pin that wakes the far end.
+    pub wake_out: u8,
+    /// The MPUIO pin the far end wakes the node by.
+    pub wake_in: u8,
+    /// The far end holds this chip's reset.
+    pub purx: bool,
 }
 
 /// A board's DiskOnChip.
@@ -88,7 +101,67 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         board_id: n.board.id,
         sdram_bytes,
         doc,
+        links: link_pins(n)?,
     })
+}
+
+/// The pins of the links between node `n` and the board's other node; `None` where no inter-processor UART joins them.
+///
+/// # Errors
+///
+/// The UART or a line on a pin the node does not join, a line missing, or one wired twice.
+fn link_pins(n: &ResolvedNode) -> Result<Option<LinkPins>, NodeRefusal> {
+    const UART: &str = "UART2";
+    let ours = |e: &Endpoint| matches!(e, Endpoint::Node(x, _) if x.id == n.node.id);
+    let (mut uart, mut rts, mut cts, mut wake_out, mut wake_in, mut purx) = (None, None, None, None, None, None);
+    for l in n.board.links {
+        let out = ours(&l.a);
+        if !out && !ours(&l.b) {
+            continue;
+        }
+        let (slot, what) = match (l.kind, out) {
+            (LinkKind::Xbus { .. }, _) => (&mut uart, "the inter-processor UART"),
+            (LinkKind::Rts, true) => (&mut rts, "its request to send"),
+            (LinkKind::Rts, false) => (&mut cts, "its clear to send"),
+            (LinkKind::Wake, true) => (&mut wake_out, "the wake line out"),
+            (LinkKind::Wake, false) => (&mut wake_in, "the wake line in"),
+            (LinkKind::NetDelay { .. }, false) => (&mut purx, "the chip's reset"),
+            _ => continue,
+        };
+        let pin = if out { l.a.pin() } else { l.b.pin() };
+        if slot.replace(pin).is_some() {
+            return Err(err(format!("two links carry {what} at node '{}'", n.node.id)));
+        }
+    }
+    let Some(uart) = uart else { return Ok(None) };
+    for (pin, joins, what) in [
+        (Some(uart), UART, "the inter-processor UART"),
+        (rts, "UART2.RTS", "its request to send"),
+        (cts, "UART2.CTS", "its clear to send"),
+    ] {
+        match pin {
+            Some(p) if p == joins => {}
+            Some(p) => {
+                return Err(err(format!(
+                    "{what} is wired to '{p}', and the node joins only '{joins}'"
+                )));
+            }
+            None => return Err(err(format!("the board does not wire {what}"))),
+        }
+    }
+    let line = |pin: Option<&str>, block: &str, what: &str| {
+        let pin = pin.ok_or_else(|| err(format!("the board does not wire {what}")))?;
+        let line = pin
+            .strip_prefix(block)
+            .and_then(|x| x.parse::<u8>().ok())
+            .filter(|x| *x < 16);
+        line.ok_or_else(|| err(format!("{what} is on '{pin}', not one of {block}0 to {block}15")))
+    };
+    Ok(Some(LinkPins {
+        wake_out: line(wake_out, "GPIO", "the wake line out")?,
+        wake_in: line(wake_in, "MPUIO", "the wake line in")?,
+        purx: purx.is_some(),
+    }))
 }
 
 /// The DiskOnChip `part` at chip select `cs`, its interrupt on `irq_gpio`.

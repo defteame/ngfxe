@@ -17,6 +17,7 @@ use crate::board::{board_facts, err};
 use crate::config::Omap1Options;
 use crate::devs::Devs;
 use crate::fabric::Fab;
+use crate::links::Links;
 use crate::map::{BLOCKS, MEMORIES};
 use crate::node::{Mpu, Omap1Node};
 
@@ -73,6 +74,7 @@ impl Omap1Builder {
             // Its output idles high.
             devs.gpio.drive(u32::from(f.irq_gpio), true, &mut cx.fx);
         }
+        devs.links = facts.links.map(|pins| Box::new(Links::new(pins)));
         let mut fab = Box::new(Fab::new(view, stores, cx, devs, !knobs.run.quiet));
 
         let mut cpu: Box<Mpu> = Box::new(Arm::new());

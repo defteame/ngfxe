@@ -3,6 +3,7 @@
 //! The chip's devices ([`Devs`]): their dispatch by the map's rows, and their nets into the two interrupt handlers and
 //! the system DMA ([`crate::wiring`]).
 
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use ngfxe_emu_bus::{BusFault, BusFaultKind, DevId, Device, DeviceSet, Fidelity, Le, Rung, Stores, View};
@@ -28,6 +29,7 @@ use ngfxe_part_mem::docg3::DocG3;
 
 use crate::catchall::CatchAll;
 use crate::clocks::Tree;
+use crate::links::Links;
 use crate::map::{Answer, BLOCKS, CONFIG, KEPT};
 use crate::wiring::{self, Net, dma, l1, l2, level1, level2, request};
 
@@ -141,6 +143,8 @@ pub struct Devs {
     pub doc: Option<DocG3>,
     /// The GPIO line its interrupt output is on.
     pub doc_line: Option<u32>,
+    /// What the node last told the board's other node ([`crate::links`]), where the board has one.
+    pub links: Option<Box<Links>>,
     /// What answers the other blocks.
     pub catch: CatchAll,
     /// What the nets left for the fabric.
@@ -217,6 +221,7 @@ impl Devs {
             ],
             doc: None,
             doc_line: None,
+            links: None,
             catch: CatchAll::new(),
             asked: Asked::default(),
         }
@@ -297,6 +302,41 @@ impl Devs {
         self.i2c.clock = t.reference;
         for m in &mut self.mcbsps {
             m.clock = t.peripheral;
+        }
+    }
+
+    /// The chip out of its reset at the context's time: every block but the real-time clock, which its own supply
+    /// keeps, starts there.
+    pub(crate) fn start(&mut self, cx: &mut Ctx) {
+        let kind = ResetKind::PowerOn;
+        self.level1.reset(kind, cx);
+        self.level2.reset(kind, cx);
+        self.clkm.reset(kind, cx);
+        self.dpll.reset(kind, cx);
+        for m in &mut self.kept {
+            m.reset(kind, cx);
+        }
+        self.gpio.reset(kind, cx);
+        self.mailbox.reset(kind, cx);
+        for m in &mut self.timers {
+            m.reset(kind, cx);
+        }
+        self.timer32k.reset(kind, cx);
+        self.watchdog.reset(kind, cx);
+        self.ulpd.reset(kind, cx);
+        self.mpuio.reset(kind, cx);
+        for m in &mut self.uarts {
+            m.reset(kind, cx);
+        }
+        self.uwire.reset(kind, cx);
+        self.i2c.reset(kind, cx);
+        for m in &mut self.mcbsps {
+            m.reset(kind, cx);
+        }
+        self.lcd.reset(kind, cx);
+        self.dma.reset(kind, cx);
+        if let Some(doc) = &mut self.doc {
+            doc.reset(kind, cx);
         }
     }
 

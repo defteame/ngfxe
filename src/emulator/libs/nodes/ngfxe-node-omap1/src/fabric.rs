@@ -30,6 +30,7 @@ use ngfxe_ip_omap::omap1::latches::MOD_CONF_CTRL_0;
 use crate::clocks::Tree;
 use crate::console::Console;
 use crate::devs::{Devs, Sink};
+use crate::links::{self, Links};
 use crate::map::CONFIG;
 
 /// The fabric's known-limitations rows.
@@ -277,6 +278,12 @@ impl Fab {
     pub fn device_phase(&mut self, now: Time) {
         self.cx.now = now.0;
         self.cx.steps = now.0 / crate::TIME_BASE.ticks_per_step();
+        if self.held() {
+            // in reset nothing of the chip runs
+            let _ = self.cx.fx.take_touched();
+            self.due = Time::NEVER;
+            return;
+        }
         if now < self.due && !self.cx.fx.touched() {
             return;
         }
@@ -307,7 +314,13 @@ impl Fab {
         self.due = self.d.next_due();
     }
 
-    fn stops(&mut self, what: &str) {
+    /// Whether the board's other node holds the chip in reset.
+    #[must_use]
+    pub fn held(&self) -> bool {
+        self.d.links.as_deref().is_some_and(Links::held)
+    }
+
+    pub(crate) fn stops(&mut self, what: &str) {
         if self.stop.is_none() {
             self.stop = Some(format!(
                 "{what}: no reset of the chip is modelled on the node, so the run stops there"
@@ -347,6 +360,10 @@ impl Fab {
     fn board_side(&mut self) -> bool {
         let mut sent = false;
         for n in 0..self.d.uarts.len() {
+            if n == links::UART && self.d.links.is_some() {
+                // its characters are the link's
+                continue;
+            }
             while let Some(item) = self.d.uarts[n].take_out() {
                 sent = true;
                 if let ngfxe_emu_core::LinkItem::Char { data, .. } = item
