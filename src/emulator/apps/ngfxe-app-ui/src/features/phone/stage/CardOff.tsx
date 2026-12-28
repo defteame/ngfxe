@@ -12,7 +12,7 @@ import { useApp } from "../../../store/context";
 import { StageNote } from "./StageNote";
 
 /** What darkens the phone's screens while it is off for its card, on the phone's box: every screen's drawing black. */
-export const cardOffScreens = "[&_[data-lcd]]:brightness-0";
+export const cardOffScreens = "[&_[data-lcd]]:brightness-0 [&_[data-sub-display]]:brightness-0";
 
 /** What is being done to the card while the running phone is off for it; null otherwise. */
 export function useCardOff(): string | null {

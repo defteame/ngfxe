@@ -53,15 +53,16 @@ import { watchListed } from "./listed";
 import { clampScale } from "../model/skin/layout";
 import {
   chosen,
+  keptSize,
+  keptText,
   nextScale,
   optionsSize,
+  sameKept,
   sameMeasure,
   sameSize,
   shownScale,
   type Size,
   sizeKey,
-  sizeOf,
-  sizeText,
 } from "../model/skin/size";
 import { shownSkin } from "../model/skin/shown";
 import { poseWords, shownPose } from "../model/skin/views";
@@ -1629,17 +1630,20 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const fit = p.measure?.fit ?? p.scale;
         const size: Size = scale === "fit" || scale === "real" ? scale : chosen(scale, fit);
         if (options) get().forgetSizes(p.key);
-        else deps.prefs.set(sizeKey(p.key, p.measure?.tall ?? true), sizeText(size));
+        else {
+          const at = sizeKey(p.key, p.measure?.tall ?? true);
+          deps.prefs.set(at, keptText(deps.prefs.get(at), size, p.measure?.pose));
+        }
         patchPhone({ size, scale: shownScale(size, fit, p.measure?.real ?? null) });
       },
 
       placeScale(m, grow) {
         const p = get().phone;
         if (!p) return;
-        // first laid out, or turned: the size kept for this orientation, else the options'
-        const turned = p.measure?.tall !== m.tall;
+        // first laid out, or turned, or a communicator opened or closed: the size kept for this, else the options'
+        const turned = !sameKept(p.measure, m);
         const size = turned
-          ? (sizeOf(deps.prefs.get(sizeKey(p.key, m.tall))) ?? optionsSize(p.options.scale, m.fit))
+          ? (keptSize(deps.prefs.get(sizeKey(p.key, m.tall)), m.pose) ?? optionsSize(p.options.scale, m.fit))
           : p.size;
         const scale = nextScale(p.scale, shownScale(size, m.fit, m.real), grow || turned);
         if (p.measure !== null && sameMeasure(p.measure, m) && sameSize(size, p.size) && scale === p.scale) return;

@@ -5,12 +5,14 @@
 
 import { useEffect, useState, type ComponentProps, type RefObject } from "react";
 
+import { seenScreen } from "./stageGeometry";
+
 /** Where the note stands in the phone's box (`box`, CSS pixels from its corner). */
 function noteAt(box: HTMLElement): { x: number; y: number } {
   const r = box.getBoundingClientRect();
   // the box's own pixels, whatever scale its motion draws it at
   const k = box.offsetWidth > 0 ? r.width / box.offsetWidth : 1;
-  const lcd = box.querySelector("[data-lcd]")?.getBoundingClientRect();
+  const lcd = seenScreen(box)?.getBoundingClientRect();
   if (lcd === undefined || k === 0) return { x: box.offsetWidth / 2, y: box.offsetHeight / 3 };
   return { x: (lcd.left - r.left + lcd.width / 2) / k, y: (lcd.top - r.top + lcd.height / 2) / k };
 }

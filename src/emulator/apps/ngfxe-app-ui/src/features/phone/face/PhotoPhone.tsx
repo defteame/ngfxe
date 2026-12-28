@@ -59,7 +59,7 @@ import { litKeypad, LitPictures, useLitLights } from "../stage/LitPictures";
 import { ViewLights } from "../stage/ViewLights";
 import { drawnFace } from "../../../model/status/wave";
 import { packageTitle } from "../../../model/skin/looks";
-import { mainOf } from "../../../model/skin/photoPresenter";
+import { screenOf } from "../../../model/skin/photoPresenter";
 import { moveWords } from "../../../model/skin/views";
 import { holdHandlers, isShownDown, usePhoneUi, type PhoneUi } from "../PhoneUi";
 import { exposedIn } from "../../../model/skin/scene";
@@ -354,7 +354,8 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
   const stageBox = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const dpr = scene.dpr;
-  // the picture's laying (device pixels) and the main display's place in it, where this item is the anchor
+  // the picture's laying (device pixels) and the place in it of the display drawn exactly, where this item is the anchor:
+  // the main one, or the one a communicator shows closed
   const laying: Laying | null = item?.picture ?? null;
   const exactScreen = item?.screens.find((s) => s.exact !== null);
   const exact = exactScreen?.exact ?? null;
@@ -493,7 +494,9 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
   const h = laying.photoH / dpr;
   const pic = pictureBox(view, laying, dpr);
   const [imgW, imgH, imgX, imgY] = [pic.w, pic.h, pic.x, pic.y];
-  const main = mainOf(view);
+  // the display the picture may be cut through at
+  const own = screenOf(view, exactScreen?.display);
+  const mainExact = exactScreen?.display === 0 ? exact : null;
   // a monochrome display's glass round its cells; beneath a picture cut through there, the whole of it under the picture
   const round = roundInPicture(face, scene.scale, beneath);
   const under = round !== null && beneath;
@@ -517,16 +520,16 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
         )
       : null;
   const copies = item.screens.filter((s) => s.exact === null && s.display === 0);
-  // the phone's other displays this view places (a fold's sub display): each its own drawing
+  // the phone's other displays this view places (a fold's sub display, a communicator's cover): each its own drawing
   const others = item.screens.filter((s) => s.display !== 0);
   const lcd =
-    exact === null ? null : (
+    mainExact === null ? null : (
       <Lcd
-        widthPx={exact.w}
-        heightPx={exact.h}
+        widthPx={mainExact.w}
+        heightPx={mainExact.h}
         dpr={dpr}
         dim={dimFactor(status.powered, status.display_light)}
-        at={{ left: (exact.x ?? 0) / dpr, top: (exact.y ?? 0) / dpr }}
+        at={{ left: (mainExact.x ?? 0) / dpr, top: (mainExact.y ?? 0) / dpr }}
         snap={false}
         rotate={exactScreen?.rotate ?? 0}
         round={round}
@@ -628,8 +631,8 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
             style={{ ...place, clipPath: cut, ...unshaded }}
             onLoad={(e) => {
               diag.photo.push({ at: diagNow(), view: view.id, event: "load" });
-              if (!main) return;
-              const [dx, dy, dw, dh] = main.rect;
+              if (!own) return;
+              const [dx, dy, dw, dh] = own.rect;
               setCutUrl(transparentAt(e.currentTarget, dx + dw / 2, dy + dh / 2) ? shown : null);
             }}
             onError={() => {

@@ -27,13 +27,19 @@ export interface StageGeometry {
   h: number;
   /** The anchor item's box: what the halo is laid round. */
   anchor: Box;
-  /** The anchor's screen: its centre and size (the main display, else its first; none: its body's middle). */
+  /** The anchor's screen: its centre and size (the one drawn exactly, else its first; none: its body's middle). */
   screen: Spot;
   /** Where the scene stands, from its top. */
   floor: number;
   /** Each item's floor with several items (its box's left and size, and where it stands); none with one, whose shadow
    *  is the scene's. */
   floors: { x: number; w: number; h: number; floor: number }[];
+}
+
+/** The display a person sees on the phone in `root`: the main one's, else the first other one's (a phone closed over its
+ *  main display); null where none is drawn. */
+export function seenScreen(root: Element | null | undefined): Element | null {
+  return root?.querySelector("[data-lcd]") ?? root?.querySelector("[data-sub-display]") ?? null;
 }
 
 /** The stage's geometry of a scene. */

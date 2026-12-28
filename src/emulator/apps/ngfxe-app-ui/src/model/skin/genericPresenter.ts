@@ -13,17 +13,9 @@ import type { Face, Skin } from "../../core/types";
 import { drawnLayout, type DrawnLayout, type PlacedKey } from "./drawn";
 import { isWide, wideLayout } from "./drawnWide";
 import { keyPlaces, placeOrder } from "./keys";
-import { glassOf, glassRound, type Sides } from "./layout";
+import { glassOf, glassRound, scaleDisplay, seenDisplay, type Sides } from "./layout";
 import { reachedKeys, type PresentedView, type Presenter } from "./presenter";
 import { PHONE, row, sceneHit, type SceneItem } from "./scene";
-
-/** The display Generic draws in a pose: the main one where the pose shows it, else the pose's first; null for a pose
- *  that shows none. */
-export function genericDisplay(face: Pick<Face, "poses" | "displays">, pose: number): number | null {
-  const p = face.poses[pose];
-  const shown = p ? p.displays : face.displays.length > 0 ? face.displays.map((_, i) => i) : [0];
-  return shown.includes(0) ? 0 : (shown[0] ?? null);
-}
 
 /** A display's size at `scale`, device pixels (the main one's: the face's screen), its cells in their glass's shape
  *  where it is a monochrome one. */
@@ -66,14 +58,14 @@ function placedIn(face: Face, pose: number): PlacedKey[] {
  *  main display's CSS width (a communicator's: the pose's own display's), the display the pose shows behind the glass;
  *  its corners the theme's (`corner`: 1 the default's). */
 export function genericLayout(face: Face, pose: number, scale: number, dpr: number, corner = 1): DrawnLayout {
-  const display = genericDisplay(face, pose);
+  const display = seenDisplay(face, pose);
   const [pw, ph] = displaySize(face, display, scale);
   const [left, top, right, bottom] = drawnRound(face, scale);
   const round: Sides = [left / dpr, top / dpr, right / dpr, bottom / dpr];
   const glass = display === 0 && glassOf(face) !== null ? { round } : {};
   const shown = display === null ? null : { w: pw / dpr, h: ph / dpr, ...glass };
   const placed = placedIn(face, pose);
-  const across = face.form === "communicator" && shown !== null ? shown.w : (face.lcd_w * scale) / dpr;
+  const across = displaySize(face, scaleDisplay(face, pose), scale)[0] / dpr;
   return isWide(placed) ? wideLayout(placed, across, shown, corner) : drawnLayout(placed, across, shown, corner);
 }
 
@@ -81,7 +73,7 @@ export function genericLayout(face: Face, pose: number, scale: number, dpr: numb
  *  own). */
 export function genericPresenter(face: Face, skin: Skin | null): Presenter {
   const view = (pose: number): PresentedView => {
-    const display = genericDisplay(face, pose);
+    const display = seenDisplay(face, pose);
     return {
       id: genericView(face, pose),
       side: "front",
@@ -102,7 +94,7 @@ export function genericPresenter(face: Face, skin: Skin | null): Presenter {
       const id = genericView(face, pose);
       const items: SceneItem[] = [];
       if (views.includes(id)) {
-        const display = genericDisplay(face, pose);
+        const display = seenDisplay(face, pose);
         const d = genericLayout(face, pose, scale, dpr, corner);
         const [pw, ph] = displaySize(face, display, scale);
         items.push({
@@ -120,7 +112,7 @@ export function genericPresenter(face: Face, skin: Skin | null): Presenter {
                     display,
                     box: d.screen,
                     centre: [d.screen.x + d.screen.w / 2, d.screen.y + d.screen.h / 2],
-                    exact: display === 0 ? { w: pw, h: ph } : null,
+                    exact: display === scaleDisplay(face, pose) ? { w: pw, h: ph } : null,
                     rotate: 0,
                   },
                 ],

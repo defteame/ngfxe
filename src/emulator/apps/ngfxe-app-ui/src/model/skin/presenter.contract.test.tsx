@@ -2,19 +2,22 @@
 // The presenters' contract: one suite run against each presenter over the same faces (the registered boards' as the
 // shell makes them, each with its built-in picture look and Generic, and a test phone that opens, of two poses and two
 // displays: `@ngfxe/core/skin-cases`, written by `cargo xtask gen ts` from the shell's skins and `ngfxe_skin`'s
-// hit test). A new presenter passes it or is not a presenter. Keys are hit at their tap cases: a picture look's at the
+// hit test), and Generic over the demo core's communicator. A new presenter passes it or is not a presenter. Keys are hit at their tap cases: a picture look's at the
 // crate's (every point of its pictures, at several scales and pixel ratios), Generic's at its drawing's (a grid over
 // each key's shape). The lights' cases need `Face.lights` (no view places a light without it).
 
 import { glassOf, pictureSize } from "@ngfxe/core";
-import { SKIN_FACES, type SkinCasePoint } from "@ngfxe/core/skin-cases";
+import { SKIN_FACES, type SkinCaseFace, type SkinCasePoint } from "@ngfxe/core/skin-cases";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
+import { communicatorOf } from "../../core/mockDemos";
 import type { Face, PhoneStatus } from "../../core/types";
 import { renderIn, started, testPhoneUi } from "../../test/harness";
+import { barFace } from "../../test/skins";
 import { genericPresenter } from "./genericPresenter";
+import { laidDisplay, scaleDisplay } from "./layout";
 import { PhoneUiContext } from "../../features/phone/PhoneUi";
 import { photoPresenter } from "./photoPresenter";
 import { bySide, type Presenter } from "./presenter";
@@ -53,7 +56,14 @@ function holds(outer: Box, inner: Box): boolean {
   );
 }
 
-const SUITE = SKIN_FACES.flatMap(({ name: faceName, face, cases }) =>
+/** A phone closed and another machine open, with no skin of its own. */
+const COMMUNICATOR: SkinCaseFace = {
+  name: "a communicator",
+  face: communicatorOf(barFace(128, 128, [], "1 2 3 4 5 6 7 8 9 * 0 # lsk rsk up down left right send end".split(" "))),
+  cases: [],
+};
+
+const SUITE = [...SKIN_FACES, COMMUNICATOR].flatMap(({ name: faceName, face, cases }) =>
   presentersOf(face).map((p) => ({ title: `${faceName}: ${name(p)}`, face, cases, p })),
 );
 
@@ -80,8 +90,10 @@ describe.each(SUITE)("the presenter — $title", ({ face, cases, p }) => {
     }
   });
 
-  it("lays its boxes out round its screens, the main display pixel-exact in the anchor", () => {
+  it("lays its boxes out round its screens, the main display (a communicator's seen one) pixel-exact in the anchor", () => {
     for (const pose of poses(face)) {
+      const own = scaleDisplay(face, pose);
+      const laid = laidDisplay(face, own);
       for (const views of [p.shown(pose), ids(p, pose)]) {
         for (const scale of SCALES) {
           for (const dpr of DPRS) {
@@ -104,21 +116,21 @@ describe.each(SUITE)("the presenter — $title", ({ face, cases, p }) => {
             }
             // one floor
             expect(new Set(scene.items.map((i) => Math.round(i.floor * 1000))).size, at).toBe(1);
-            // the anchor: the first shown (in the sides' order) that places the main display, else the first
+            // the anchor: the first shown (in the sides' order) that places that display, else the first
             const order = bySide(p.views(pose).filter((v) => views.includes(v.id)));
-            const anchor = order.find((v) => v.displays.includes(0)) ?? order[0];
+            const anchor = order.find((v) => v.displays.includes(own)) ?? order[0];
             expect(scene.items[scene.anchor]?.view, at).toBe(anchor?.id);
-            // the main display: exact in the anchor alone, on scale × its pixels in device pixels, a monochrome one's
-            // as high as its cells are
-            const [across, down] = pictureSize(face.lcd_w, face.lcd_h, Math.trunc(scale), glassOf(face));
+            // the display: exact in the anchor alone, on scale × its pixels in device pixels, a monochrome one's as high
+            // as its cells are
+            const [across, down] = pictureSize(laid.lcd_w, laid.lcd_h, Math.trunc(scale), glassOf(laid));
             const exact = scene.items.flatMap((i, k) =>
               i.screens.filter((s) => s.exact !== null).map((s) => ({ s, k })),
             );
-            const shownMain = anchor?.displays.includes(0) === true;
+            const shownMain = anchor?.displays.includes(own) === true;
             expect(exact.length, at).toBe(shownMain ? 1 : 0);
             for (const { s, k } of exact) {
               expect(k, at).toBe(scene.anchor);
-              expect(s.display, at).toBe(0);
+              expect(s.display, at).toBe(own);
               expect([s.exact?.w, s.exact?.h], at).toEqual([across, down]);
               expect(s.box.w * dpr, at).toBeCloseTo(across, 6);
               expect(s.box.h * dpr, at).toBeCloseTo(down, 6);
@@ -282,7 +294,7 @@ describe.each(SUITE)("the presenter — $title", ({ face, cases, p }) => {
       // the one live canvas: at the anchor's main display, where the scene shows it
       const lcds = root.querySelectorAll<HTMLElement>("[data-lcd]");
       const anchor = scene.items[scene.anchor];
-      const main = anchor?.screens.find((s) => s.exact !== null);
+      const main = anchor?.screens.find((s) => s.exact !== null && s.display === 0);
       expect(lcds.length, `pose ${pose}`).toBe(main ? 1 : 0);
       if (main && anchor) {
         const lcd = lcds[0];

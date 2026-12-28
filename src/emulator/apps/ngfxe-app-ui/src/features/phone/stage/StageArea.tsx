@@ -95,6 +95,7 @@ import { StorageNote, useStorageSilent } from "./StorageNote";
 import { SceneView } from "./SceneView";
 import { useDensity, useRealStep, useSizeGestures } from "./SizeControl";
 import type { StageTransition } from "./StageTransition";
+import { seenScreen } from "./stageGeometry";
 import { stageHitAt } from "./stageHit";
 import { TapArea } from "./TapArea";
 import { BandsContext, boxOf, useBandsVersion } from "./toastBands";
@@ -148,8 +149,8 @@ function useDrawnHeight(el: RefObject<HTMLElement | null>, on: boolean, key: unk
 }
 
 /** The view's measure of the stage, given to the store (`../../../model/skin/size.ts`): the scale that fits `room`, the
- *  real size's step, whether the stage stands tall, before the frame is drawn (so the phone's first frame is at its
- *  size); but while the window is dragged (`midDrag`), a larger scale only once the room has held for SETTLE_MS. */
+ *  real size's step, whether the stage stands tall, a communicator's pose, before the frame is drawn (so the phone's
+ *  first frame is at its size); but while the window is dragged (`midDrag`), a larger scale only once the room has held for SETTLE_MS. */
 function useMeasured(m: Measure, room: Room, place: (m: Measure, grow: boolean) => void): void {
   // when the phone was shown, and the room's last two changes
   const shownAt = useRef<number | null>(null);
@@ -159,9 +160,9 @@ function useMeasured(m: Measure, room: Room, place: (m: Measure, grow: boolean) 
     shownAt.current ??= at;
     changes.current = { before: changes.current.now, now: { room, at } };
   }, [room]);
-  const { fit, real, tall } = m;
+  const { fit, real, tall, pose } = m;
   useLayoutEffect(() => {
-    const measure = { fit, real, tall };
+    const measure = { fit, real, tall, ...(pose === undefined ? {} : { pose }) };
     const { before, now } = changes.current;
     const dragging = now !== null && midDrag(before, now, shownAt.current ?? now.at);
     place(measure, !dragging);
@@ -172,14 +173,14 @@ function useMeasured(m: Measure, room: Room, place: (m: Measure, grow: boolean) 
     return () => {
       clearTimeout(t);
     };
-  }, [fit, real, tall, place]);
+  }, [fit, real, tall, pose, place]);
 }
 
 /** A size larger than the stage: the scroller (`area`) scrolled so the phone's display (in `box`) stands in its middle;
  *  a size within it is centred by layout. */
 function centreDisplay(area: HTMLElement | null, box: HTMLElement | null): void {
   const scroller = area?.querySelector<HTMLElement>("[data-phone-scroll]");
-  const lcd = box?.querySelector("[data-lcd]")?.getBoundingClientRect();
+  const lcd = seenScreen(box)?.getBoundingClientRect();
   if (!scroller || !lcd) return;
   if (scroller.scrollWidth <= scroller.clientWidth && scroller.scrollHeight <= scroller.clientHeight) return;
   const s = scroller.getBoundingClientRect();
@@ -349,14 +350,15 @@ export function StageArea({
   );
   // as large as every pose fits (each with its ticked views), so a phone keeps one size as it opens and closes; the
   // tallest pose decides, laid out below the least scale where even that overflows (`posesFit`), so at Fit the stage
-  // never scrolls
+  // never scrolls; a communicator is as large as the pose shown fits
+  const alone = presenter.face.form === "communicator";
   const otherPoses = useMemo(
     () =>
       presenter.face.poses
         .map((_, p) => p)
-        .filter((p) => p !== pose)
+        .filter((p) => p !== pose && !alone)
         .map((p) => ({ p, views: shownViews(presenter, p, phone.options.views, phone.lostViews ?? []) })),
-    [presenter, pose, phone.options.views, phone.lostViews],
+    [presenter, pose, alone, phone.options.views, phone.lostViews],
   );
   const posed = useMemo(
     () =>
@@ -402,9 +404,9 @@ export function StageArea({
   useEffect(() => {
     const b = box.current;
     if (!b || typeof MutationObserver !== "function") return;
-    let had = b.querySelector("[data-lcd]") !== null;
+    let had = seenScreen(b) !== null;
     const watch = new MutationObserver(() => {
-      const has = b.querySelector("[data-lcd]") !== null;
+      const has = seenScreen(b) !== null;
       if (has && !had) centreDisplay(area.current, b);
       had = has;
     });
@@ -413,7 +415,12 @@ export function StageArea({
       watch.disconnect();
     };
   }, [area, box]);
-  useMeasured({ fit, real, tall: room.height > room.width }, room, place);
+  const ownSize = alone ? presenter.face.poses[pose]?.id : undefined;
+  useMeasured(
+    { fit, real, tall: room.height > room.width, ...(ownSize === undefined ? {} : { pose: ownSize }) },
+    room,
+    place,
+  );
 
   // Ctrl and the wheel, or a trackpad's pinch, over the stage: a size step; two fingers: a step per threshold
   // (`./sizeMotion.ts`)
@@ -427,7 +434,7 @@ export function StageArea({
   useLayoutEffect(() => {
     const b = box.current;
     transition.motion.attach(b, b?.parentElement ?? null, () => {
-      const lcd = b?.querySelector("[data-lcd]")?.getBoundingClientRect();
+      const lcd = seenScreen(b)?.getBoundingClientRect();
       const at = b?.getBoundingClientRect();
       if (!lcd || !at || !b || b.offsetWidth === 0) return null;
       const k = at.width / b.offsetWidth;

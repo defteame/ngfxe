@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone's size on the stage, always a crisp scale (whole device pixels per phone pixel, 1..MAX_SCALE). **Fit**: the
 // largest scale at which the phone stands in the stage clear of the corner controls (`./scene.ts`'s `fitScale`; one
-// size for every pose). **A scale**: at or below the fit it is a ceiling (shrinking with the room, back as it returns);
+// size for every pose, but for a communicator's). **A scale**: at or below the fit it is a ceiling (shrinking with the room, back as it returns);
 // above the fit it is kept and the stage scrolls. **Real size**: the crisp scale nearest the phone's own size on this
 // screen (the skin's millimetres and `./density.ts`), marked ≈ where more than `REAL_CLOSE` off or the density is not
 // measured; never shown larger than the fit where the phone would stand in the stage. Kept per phone and per
-// orientation in this browser (`sizeKey`); with none kept, the options' (`PhoneOptions.scale`, 0: Fit). A larger scale
-// waits while the window is dragged (`nextScale`).
+// orientation in this browser (`sizeKey`), a communicator's per pose too; with none kept, the options'
+// (`PhoneOptions.scale`, 0: Fit). A larger scale waits while the window is dragged (`nextScale`).
 
 import { clampScale, MAX_SCALE } from "./layout";
 
@@ -21,11 +21,12 @@ export interface RealStep {
 }
 
 /** What the view measured: the fit's scale, the real size's step (null: no measured size), whether the stage is
- *  tall. */
+ *  tall, and the pose's id where each pose has a size of its own (a communicator's). */
 export interface Measure {
   fit: number;
   real: RealStep | null;
   tall: boolean;
+  pose?: string;
 }
 
 /** How far off its exact scale the real size's step may be and still be called real, not about it (≈). */
@@ -86,6 +87,11 @@ export function sizeKey(phone: string, tall: boolean): string {
   return `ngfxe.size.${phone}.${tall ? "tall" : "wide"}`;
 }
 
+/** Whether two measures are of stages (and poses) with a size of their own each. */
+export function sameKept(a: Measure | null, b: Measure): boolean {
+  return a !== null && a.tall === b.tall && a.pose === b.pose;
+}
+
 /** A size as it is kept: `fit`, `real`, `N` (a ceiling) or `N+` (chosen above the fit). */
 export function sizeText(size: Size): string {
   if (size === "fit" || size === "real") return size;
@@ -101,6 +107,20 @@ export function sizeOf(text: string | null): Size | null {
   return n > MAX_SCALE ? null : { n, above: m[2] === "+" };
 }
 
+/** The size kept in `text`; where each pose has its own (`open=fit closed=3`), that of `pose`. Null: none. */
+export function keptSize(text: string | null, pose?: string): Size | null {
+  if (pose === undefined || text === null) return sizeOf(text);
+  const own = text.split(" ").find((t) => t.startsWith(`${pose}=`));
+  return sizeOf(own?.slice(pose.length + 1) ?? null);
+}
+
+/** `size` as it is kept in place of `text`; where each pose has its own, that of `pose`, the others' as they were. */
+export function keptText(text: string | null, size: Size, pose?: string): string {
+  if (pose === undefined) return sizeText(size);
+  const others = (text ?? "").split(" ").filter((t) => t.includes("=") && !t.startsWith(`${pose}=`));
+  return [...others, `${pose}=${sizeText(size)}`].join(" ");
+}
+
 /** The size a phone's options give (`PhoneOptions.scale`: 0, as large as fits; else a scale, chosen with the fit as
  *  it is). */
 export function optionsSize(scale: number, fit: number): Size {
@@ -110,7 +130,7 @@ export function optionsSize(scale: number, fit: number): Size {
 export function sameMeasure(a: Measure, b: Measure): boolean {
   const r = (x: RealStep | null, y: RealStep | null) =>
     x === null || y === null ? x === y : x.n === y.n && x.exact === y.exact && x.sure === y.sure;
-  return a.fit === b.fit && a.tall === b.tall && r(a.real, b.real);
+  return a.fit === b.fit && sameKept(a, b) && r(a.real, b.real);
 }
 
 export function sameSize(a: Size, b: Size): boolean {

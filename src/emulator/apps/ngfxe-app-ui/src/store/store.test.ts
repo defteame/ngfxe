@@ -1434,6 +1434,31 @@ describe("the window's commands", () => {
     expect(h.deps.prefs.get(`ngfxe.size.${key}.wide`)).toBe("");
   });
 
+  it("the size of a phone with one for each pose: each kept for its own", async () => {
+    const h = await phone();
+    const s = () => h.store.getState();
+    const key = s().phone?.key ?? "";
+    const at = (pose: string, fit: number) => {
+      s().placeScale({ fit, real: null, tall: false, pose }, false);
+    };
+    // closed as large as fits, open a step smaller than that
+    at("closed", 4);
+    expect(s().phone).toMatchObject({ scale: 4, size: "fit" });
+    at("open", 2);
+    s().setScale(1);
+    expect(s().phone).toMatchObject({ scale: 1, size: { n: 1, above: false } });
+    // closed again: larger at once, its own size
+    at("closed", 4);
+    expect(s().phone).toMatchObject({ scale: 4, size: "fit" });
+    s().setScale(3);
+    at("open", 2);
+    expect(s().phone?.scale).toBe(1);
+    expect(h.deps.prefs.get(`ngfxe.size.${key}.wide`)).toBe("open=1 closed=3");
+    s().forgetSizes(key);
+    at("closed", 4);
+    expect(s().phone).toMatchObject({ scale: 4, size: "fit" });
+  });
+
   it("keeps a notice six seconds, and in the page's diagnosis", async () => {
     const h = await phone();
     const now = vi.spyOn(h.deps, "now").mockReturnValue(1000);

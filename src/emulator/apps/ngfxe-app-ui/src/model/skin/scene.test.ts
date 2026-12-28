@@ -5,6 +5,8 @@
 
 import { describe, expect, it } from "vitest";
 
+import { communicatorOf } from "../../core/mockDemos";
+import type { SkinRect } from "../../core/types";
 import { barFace, photoSkin } from "../../test/skins";
 import { genericPresenter } from "./genericPresenter";
 import { L, photoGeometry, type PhotoPlace, type Room } from "./layout";
@@ -440,5 +442,45 @@ describe("the row", () => {
     expect(r.w).toBe(240);
     // the places move with their item
     expect(r.items[1]?.places[0]?.shape).toEqual({ rect: { x: 41, y: 11, w: 2, h: 2 } });
+  });
+});
+
+describe("a communicator's photos", () => {
+  /** Open, its wide display 640 pixels across 1280 picture pixels, 20 a millimetre; closed, its cover's 130 across 260,
+   *  10 a millimetre; `cover`: whether the closed one places its display. */
+  const photos = (cover = true) => {
+    const view = (id: string, pose: number, size: [number, number], display: number, rect: SkinRect, scale: number) => {
+      const v = photoSkin(size, [0, 0, ...size], rect).views[0];
+      if (!v) throw new Error("no view");
+      const screens = display === 1 && !cover ? [] : [{ display, rect, rotate: 0 }];
+      return { ...v, id, poses: [pose], scale, screens };
+    };
+    const skin = {
+      ...SLIM,
+      views: [
+        view("front@open", 0, [2960, 2320], 0, [300, 200, 1280, 400], 20),
+        view("front@closed", 1, [570, 1480], 1, [155, 200, 260, 260], 10),
+      ],
+    };
+    return photoPresenter({ ...communicatorOf(face()), skins: [skin] }, skin);
+  };
+
+  it("have in each pose the display seen in it on whole pixels, and a real size", () => {
+    const p = photos();
+    if (!p) throw new Error("no photo");
+    const exact = [0, 1].map((pose) => {
+      const s = p.layout({ pose, views: p.shown(pose), scale: 3, dpr: 1 }).items[0]?.screens[0];
+      return [s?.display, s?.exact?.w, s?.exact?.h];
+    });
+    expect(exact).toEqual([
+      [0, 1920, 600],
+      [1, 390, 390],
+    ]);
+    // device pixels a millimetre at scale 1: half a picture pixel's, 20 and 10 of them a millimetre
+    expect([0, 1].map((pose) => p.perMm({ pose, views: p.shown(pose) }))).toEqual([10, 5]);
+  });
+
+  it("are none where a pose's display is placed in no view", () => {
+    expect(photos(false)).toBeNull();
   });
 });

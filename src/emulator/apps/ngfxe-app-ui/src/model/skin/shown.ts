@@ -8,7 +8,7 @@ import { kindOf, namesSkin, skinFor } from "@ngfxe/core";
 import type { Face, Look, Skin, SkinRect, SkinView } from "../../core/types";
 import { genericPresenter } from "./genericPresenter";
 import { lookName } from "./looks";
-import { mainOf, photoPresenter } from "./photoPresenter";
+import { photoPresenter, screenOf } from "./photoPresenter";
 import type { Presenter } from "./presenter";
 
 /** The picture presenter of the picture look `ref` names (`skinFor`), or null: the face has no picture look, or it
@@ -72,6 +72,6 @@ export function defaultPhoto(face: Face, ref: string): { skin: Skin; view: SkinV
   const id = p?.shown(0)[0];
   const view = p?.skin?.views.find((v) => v.id === id);
   // its main display's place, else (a phone of several poses shown closed over it) its first display's
-  const screen = view ? (mainOf(view)?.rect ?? view.screens[0]?.rect) : undefined;
+  const screen = view ? (screenOf(view)?.rect ?? view.screens[0]?.rect) : undefined;
   return p?.skin && view && screen ? { skin: p.skin, view, screen } : null;
 }

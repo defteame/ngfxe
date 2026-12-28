@@ -33,7 +33,8 @@ import { onTokens, tokenPx } from "@ngfxe/ui-kit/tokens";
 import type { Core, Face } from "../../../core/types";
 import { useApp, useCore } from "../../../store/context";
 import { bodyPath, shapePath, boundsOf, type DrawnKey, type DrawnLayout } from "../../../model/skin/drawn";
-import { drawnRound, genericDisplay, genericLayout } from "../../../model/skin/genericPresenter";
+import { drawnRound, genericLayout } from "../../../model/skin/genericPresenter";
+import { seenDisplay } from "../../../model/skin/layout";
 import { asteriskPath } from "../../../model/skin/asterisk";
 import { HANDSET, handsetPlace } from "../../../model/skin/handset";
 import { edgeTip, keyInfo, keyName, keyTitle, navPart, tipSide } from "../../../model/skin/keys";
@@ -403,8 +404,8 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
   // the outline's weight in device pixels, the theme's (read again when the theme changes)
   const stroke = useSyncExternalStore(onTokens, strokeCss, () => 1);
   const grid = useMemo(() => gridOf(stroke, dpr), [stroke, dpr]);
-  const display = genericDisplay(face, pose);
-  const exact = item?.screens.find((s) => s.exact !== null)?.exact ?? null;
+  const display = seenDisplay(face, pose);
+  const exact = item?.screens.find((s) => s.display === 0)?.exact ?? null;
   const other = display === null || display === 0 ? undefined : face.displays[display];
   const sub = other === undefined || display === null ? undefined : { ...other, index: display };
   const lit = status.powered ? Math.min(100, Math.max(0, status.keypad_light)) : 0;

@@ -25,6 +25,26 @@ export const L = {
   ground: 0.016,
 } as const;
 
+/** The display a pose shows a person: the main one where it is seen in it, else the pose's first; null for a pose that
+ *  shows none. */
+export function seenDisplay(face: Pick<Face, "poses" | "displays">, pose: number): number | null {
+  const p = face.poses[pose];
+  const shown = p ? p.displays : face.displays.length > 0 ? face.displays.map((_, i) => i) : [0];
+  return shown.includes(0) ? 0 : (shown[0] ?? null);
+}
+
+/** The display whose pixels a scale counts in a pose, which the scene draws exactly: the main one, so a phone keeps one
+ *  size as it opens and closes; a communicator's, a phone closed and another machine open, the one it shows. */
+export function scaleDisplay(face: Pick<Face, "form" | "poses" | "displays">, pose: number): number {
+  return face.form === "communicator" ? (seenDisplay(face, pose) ?? 0) : 0;
+}
+
+/** One of a face's displays as the layout reads it (`LaidDisplay`). */
+export function laidDisplay(face: Pick<Face, "lcd_w" | "lcd_h" | "displays">, display: number): LaidDisplay {
+  const d = face.displays[display];
+  return display === 0 || d === undefined ? face : { lcd_w: d.w, lcd_h: d.h, displays: [d] };
+}
+
 /** A key placed in the panel: its index and whether it plugs (else it is pressed). */
 export interface PanelKey {
   key: number;
@@ -59,7 +79,8 @@ export function onItsSide(rotate: number | undefined): boolean {
   return rotate === 90 || rotate === 270;
 }
 
-/** What the picture's layout reads of a face: its main display's size, and its glass where it has a monochrome one. */
+/** What the picture's layout reads of a display: its size, and its glass where it is a monochrome one; of a face, its main
+ *  display's. */
 export type LaidDisplay = Pick<Face, "lcd_w" | "lcd_h"> & Partial<Pick<Face, "displays">>;
 
 /** Lays out the photo so its display's area lands on exactly the screen's device pixels. A monochrome glass's cells are

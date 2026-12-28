@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { MAX_SCALE } from "./layout";
 import {
   chosen,
+  keptSize,
+  keptText,
   nextScale,
   optionsSize,
   realNear,
@@ -86,6 +88,21 @@ describe("the phone's size", () => {
     for (const bad of [null, "", "0", "9", "fits", "3++", "-1", "12"]) expect(sizeOf(bad), String(bad)).toBeNull();
   });
 
+  it("is kept per pose where each has its own, the others' as they were", () => {
+    const three = { n: 3, above: true };
+    const open = keptText(null, three, "open");
+    expect(open).toBe("open=3+");
+    const both = keptText(open, "fit", "closed");
+    expect([keptSize(both, "open"), keptSize(both, "closed")]).toEqual([three, "fit"]);
+    expect(keptSize(keptText(both, "real", "open"), "open")).toBe("real");
+    expect(keptSize(keptText(both, "real", "open"), "closed")).toBe("fit");
+    // none kept, forgotten, or one of a phone of one size: none
+    for (const text of [null, "", "fit"]) expect(keptSize(text, "open"), String(text)).toBeNull();
+    expect(keptText("fit", three, "open")).toBe("open=3+");
+    // a phone of one size: the text is its size's
+    expect([keptText("4", three), keptSize("3+")]).toEqual(["3+", three]);
+  });
+
   it("follows the options where none is kept, and compares", () => {
     expect(optionsSize(0, 4)).toBe("fit");
     expect(optionsSize(2, 4)).toEqual({ n: 2, above: false });
@@ -97,5 +114,6 @@ describe("the phone's size", () => {
     expect(sameMeasure(m, { ...m, real: realStep(3, true) })).toBe(true);
     expect(sameMeasure(m, { ...m, real: null })).toBe(false);
     expect(sameMeasure(m, { ...m, tall: false })).toBe(false);
+    expect(sameMeasure(m, { ...m, pose: "open" })).toBe(false);
   });
 });

@@ -3,10 +3,11 @@
 // each picture in its card with its outlines as shapes (their chord rings, `./outline.ts`). The main display is
 // pixel-exact in the anchor item (`./layout.ts`'s `photoGeometry`), which fixes the scene's scale; other views size by
 // their own `scale` (else to the anchor's height or width), their screens filtered. In a pose with no main display the
-// skin's first view that places it still fixes the scale, so the phone keeps one size.
+// skin's first view that places it still fixes the scale, so the phone keeps one size. A communicator's scale is each
+// pose's own display's (`scaleDisplay`).
 
 import type { Face, Skin, SkinOutline, SkinView } from "../../core/types";
-import { L, photoGeometry, photoScale, type PhotoGeometry } from "./layout";
+import { L, laidDisplay, photoGeometry, photoScale, scaleDisplay, type PhotoGeometry } from "./layout";
 import { bySide, type PresentedView, type Presenter } from "./presenter";
 import { PHONE, row, sceneHit, type Place, type SceneItem, type ScreenPlace, type Shape } from "./scene";
 
@@ -15,9 +16,9 @@ function inPose(v: Pick<SkinView, "poses">, pose: number): boolean {
   return v.poses.length === 0 || v.poses.includes(pose);
 }
 
-/** A view's place of the main display, if it has one. */
-export function mainOf(v: Pick<SkinView, "screens">): SkinView["screens"][number] | undefined {
-  return v.screens.find((s) => s.display === 0);
+/** A view's place of a display (the main one), if it has one. */
+export function screenOf(v: Pick<SkinView, "screens">, display = 0): SkinView["screens"][number] | undefined {
+  return v.screens.find((s) => s.display === display);
 }
 
 /** A picture's part laid at `kx × ky` device pixels a picture pixel: its frame, resampled to whole device pixels. */
@@ -34,12 +35,13 @@ function shapeOf(o: SkinOutline, at: (x: number, y: number) => [number, number])
   return { polygon: o.chords.map(([x, y]) => at(x, y)) };
 }
 
-/** A view laid as an item from its box's corner: its picture `g` (device pixels) in its card, `exact` where its main
- *  display is the scene's pixel-exact one (`g` then `photoGeometry`'s, whose screen is that display's place). */
+/** A view laid as an item from its box's corner: its picture `g` (device pixels) in its card, `exact` where its
+ *  `display` is the scene's pixel-exact one (`g` then `photoGeometry`'s, whose screen is that display's place). */
 function itemOf(
   v: SkinView,
   g: Pick<PhotoGeometry, "photoW" | "photoH" | "src">,
   exact: PhotoGeometry | null,
+  display: number,
   dpr: number,
 ): SceneItem {
   const pad = L.cardPad;
@@ -52,9 +54,9 @@ function itemOf(
     pad + ((px - x0) * bw) / (x1 - x0),
     pad + ((py - y0) * bh) / (y1 - y0),
   ];
-  const main = mainOf(v);
+  const own = screenOf(v, display);
   const screens: ScreenPlace[] = v.screens.map((s) => {
-    if (exact && s === main) {
+    if (exact && s === own) {
       return {
         display: s.display,
         box: { x: pad + exact.lcdX / dpr, y: pad + exact.lcdY / dpr, w: exact.lcdW / dpr, h: exact.lcdH / dpr },
@@ -106,20 +108,26 @@ function presented(v: SkinView): PresentedView {
 }
 
 /** The photo presenter of `skin` on `face`, or null where it cannot show the phone as it stands: no
- *  front in the first pose, or no view that places the main display (the scene's scale is that display's). */
+ *  front in the first pose, or no view that places a display its scale is of (`scaleDisplay`). */
 export function photoPresenter(face: Face, skin: Skin): Presenter | null {
   const ordered = bySide(skin.views);
-  const reference = ordered.find((v) => mainOf(v));
-  if (!reference || !ordered.some((v) => inPose(v, 0) && v.side === "front")) return null;
-  // the views shown in a pose, the anchor among them, and the view whose main display fixes the scale — the anchor's
-  // where it places it, else the skin's first — with that display's rectangle
+  // each pose's display and the skin's first view that places it
+  const poses = Array.from({ length: Math.max(1, face.poses.length) }, (_, pose) => {
+    const display = scaleDisplay(face, pose);
+    return { display, reference: ordered.find((v) => screenOf(v, display)) };
+  });
+  const front = ordered.find((v) => inPose(v, 0) && v.side === "front");
+  if (front === undefined || poses.some((p) => p.reference === undefined)) return null;
+  // the views shown in a pose, the anchor among them, and the view whose display fixes the scale — the anchor's where it
+  // places it, else the skin's first — with that display's rectangle
   const fixed = (pose: number, views: readonly string[]) => {
     const shown = ordered.filter((v) => inPose(v, pose) && views.includes(v.id));
-    const anchorView = shown.find((v) => mainOf(v)) ?? shown[0];
-    const fixing = anchorView && mainOf(anchorView) ? anchorView : reference;
-    const main = mainOf(fixing);
-    const screen = main?.rect ?? [0, 0, 1, 1];
-    return { shown, anchorView, fixing, screen, rotate: main?.rotate ?? 0 };
+    const { display, reference = front } = poses[pose] ?? poses[0] ?? { display: 0 };
+    const anchorView = shown.find((v) => screenOf(v, display)) ?? shown[0];
+    const fixing = anchorView && screenOf(anchorView, display) ? anchorView : reference;
+    const place = screenOf(fixing, display);
+    const screen = place?.rect ?? [0, 0, 1, 1];
+    return { shown, anchorView, fixing, display, laid: laidDisplay(face, display), screen, rotate: place?.rotate ?? 0 };
   };
   const self: Presenter = {
     kind: "picture",
@@ -131,8 +139,8 @@ export function photoPresenter(face: Face, skin: Skin): Presenter | null {
       return front ? [front.id] : [];
     },
     layout({ pose, views, scale, dpr }) {
-      const { shown, anchorView, fixing, screen, rotate } = fixed(pose, views);
-      const g = photoGeometry(face, { view: fixing, screen, rotate }, scale);
+      const { shown, anchorView, fixing, display, laid, screen, rotate } = fixed(pose, views);
+      const g = photoGeometry(laid, { view: fixing, screen, rotate }, scale);
       const kx = g.photoW / (g.src[2] - g.src[0]);
       const ky = g.photoH / (g.src[3] - g.src[1]);
       const k = (v: SkinView): [number, number] => {
@@ -147,16 +155,17 @@ export function photoPresenter(face: Face, skin: Skin): Presenter | null {
         const s = across ? g.photoW / Math.max(1, v.frame[2]) : g.photoH / Math.max(1, v.frame[3]);
         return [s, s];
       };
-      const items = shown.map((v) => (v === fixing ? itemOf(v, g, g, dpr) : itemOf(v, framed(v, ...k(v)), null, dpr)));
-      const laid = row(items, anchorView ? shown.indexOf(anchorView) : 0);
-      return { pose, scale, dpr, ...laid };
+      const items = shown.map((v) =>
+        v === fixing ? itemOf(v, g, g, display, dpr) : itemOf(v, framed(v, ...k(v)), null, display, dpr),
+      );
+      return { pose, scale, dpr, ...row(items, anchorView ? shown.indexOf(anchorView) : 0) };
     },
     perMm({ pose, views }) {
-      const { fixing, screen, rotate } = fixed(pose, views);
+      const { fixing, laid, screen, rotate } = fixed(pose, views);
       if (fixing.scale === null || !(fixing.scale > 0)) return null;
       // device pixels a picture pixel at scale 1 (`photoGeometry`'s, both ways), times the picture's pixels a
       // millimetre
-      return photoScale(face, { screen, rotate }) * fixing.scale;
+      return photoScale(laid, { screen, rotate }) * fixing.scale;
     },
     hit: (scene, x, y) => sceneHit(scene, x, y),
   };

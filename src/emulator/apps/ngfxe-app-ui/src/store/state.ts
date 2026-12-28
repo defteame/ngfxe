@@ -1310,11 +1310,12 @@ export interface AppState
    *  palette do through the app's command service; for a view that runs one itself. */
   runCommand(c: WindowCommand): void;
   /** The size a person chose (the size control, the menus, the palette, the keys): shown at once and kept for the
-   *  stage's orientation; or, with `options`, the phone's options' size changed, so no kept size overrides it any
+   *  stage's orientation (a communicator's for its pose too); or, with `options`, the phone's options' size changed, so no kept size overrides it any
    *  more. */
   setScale(s: number | "fit" | "real", options?: boolean): void;
   /** The view's measure of the stage (`Measure`): the size's scale shown (a larger one only where `grow`,
-   *  `nextScale`), and where the stage was first laid out or turned, the size kept for that orientation taken. */
+   *  `nextScale`), and where the stage was first laid out or turned, or a communicator opened or closed, the size kept
+   *  for that taken. */
   placeScale(m: Measure, grow: boolean): void;
   /** No size of a phone's kept (a size the address gives it). */
   forgetSizes(key: string): void;
