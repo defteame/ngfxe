@@ -4,12 +4,13 @@
 // against Web Audio automation as the page's buzz uses it (`setTargetAtTime`, a hold and a linear close); the
 // messages' codes; and a heard sample's time on the page's clock.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   AHEAD,
   aheadOf,
   heardAt,
+  type HeardClock,
   isPagePort,
   Motor,
   motorModelOf,
@@ -215,6 +216,58 @@ describe("the vibra's words", () => {
 });
 
 describe("a heard sample's time", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** A context that counts how often each of the two is read. */
+  const counted = () => {
+    const reads = { timestamp: 0, latency: 0 };
+    const c: HeardClock = {
+      currentTime: 10,
+      baseLatency: 0.01,
+      get getOutputTimestamp() {
+        reads.timestamp++;
+        return () => ({ contextTime: 0, performanceTime: 0 });
+      },
+      get outputLatency() {
+        reads.latency++;
+        return 0.02;
+      },
+    };
+    return { c, reads };
+  };
+
+  it.each([
+    ["on Linux", "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0"],
+    ["on Windows", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0"],
+    ["on a Mac", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"],
+    ["on Android", "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0"],
+  ])("asks Firefox %s for neither the timestamp nor the output's latency", (_where, userAgent) => {
+    vi.stubGlobal("navigator", { userAgent });
+    const { c, reads } = counted();
+    expect(heardAt(10.1, c, 1000)).toBeCloseTo(1110, 6);
+    expect(heardAt(10.1, { currentTime: 10 }, 1000)).toBeCloseTo(1100, 6);
+    expect(reads).toEqual({ timestamp: 0, latency: 0 });
+  });
+
+  it.each([
+    ["Chrome", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36"],
+    [
+      "Safari",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+    ],
+    [
+      "Firefox on an iPhone",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/162.0 Mobile/15E148 Safari/605.1.15",
+    ],
+  ])("asks %s for both", (_name, userAgent) => {
+    vi.stubGlobal("navigator", { userAgent });
+    const { c, reads } = counted();
+    expect(heardAt(10.1, c, 1000)).toBeCloseTo(1120, 6);
+    expect(reads).toEqual({ timestamp: 1, latency: 1 });
+  });
+
   it("is the output's, on the page's clock, from the context's output timestamp", () => {
     const c = { currentTime: 10, getOutputTimestamp: () => ({ contextTime: 9.98, performanceTime: 5000 }) };
     expect(heardAt(10.1, c, 1234)).toBeCloseTo(5120, 6);

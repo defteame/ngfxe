@@ -219,6 +219,7 @@ on the command line. Each has a skin of its own, and ngfxe builds the flash imag
 - The web app gives a slow sound output up to five seconds to start. Before, it started it again after less than half a
   second, which could begin the wait anew each time. When you come back to the page, it checks that the sound keeps
   playing, and tells you if it stops.
+- In Firefox on Linux, the page no longer freezes now and then when a phone starts.
 - On phones and tablets, the back camera is used unless you choose another one.
 - On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
   closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.

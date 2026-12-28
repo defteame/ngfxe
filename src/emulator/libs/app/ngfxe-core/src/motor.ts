@@ -241,9 +241,20 @@ export interface HeardClock {
   baseLatency?: number;
 }
 
+/** The browser is Firefox, as its user agent says (on an iPhone it is WebKit and says `FxiOS`). */
+function onFirefox(): boolean {
+  const nav = (globalThis as { navigator?: { userAgent?: string } }).navigator;
+  return /\bFirefox\//.test(nav?.userAgent ?? "");
+}
+
 /** When the sample at context time `t` reaches the output, on the page's clock (`performance.now()` ms; `now` is its
- *  reading): from the context's output timestamp when it has one, else from its clock and output latency. */
+ *  reading): from the context's output timestamp when it has one, else from its clock and output latency.
+ *
+ *  Firefox is asked for neither, only for the base latency, so there the time is early by what the output adds: either
+ *  question can lock the page for good against the browser's own sound threads, mostly as the sound starts (Mozilla's bug
+ *  2087988, seen on Linux in Firefox 162). Not needed from Firefox 164. */
 export function heardAt(t: number, c: HeardClock, now: number): number {
+  if (onFirefox()) return now + (t - c.currentTime + (c.baseLatency ?? 0)) * 1000;
   const ts = c.getOutputTimestamp?.();
   if (ts?.contextTime !== undefined && ts.performanceTime !== undefined && ts.performanceTime > 0) {
     return ts.performanceTime + (t - ts.contextTime) * 1000;
