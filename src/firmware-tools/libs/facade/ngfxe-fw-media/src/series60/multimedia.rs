@@ -44,7 +44,7 @@ pub(super) struct Held {
     /// What the phone calls the folder it is in.
     pub(super) folder: String,
     /// When it came or was written, as the index has it: the phone's own time of day.
-    pub(super) time: i64,
+    pub(super) time: Option<i64>,
     pub(super) pdu: Pdu,
 }
 

@@ -220,7 +220,7 @@ impl<'a> Series60<'a> {
             let node = |path: &Vec<String>| self.mail(&path.iter().map(String::as_str).collect::<Vec<&str>>());
             let nodes = held.files.iter().map(node).collect::<Option<Vec<&Node>>>()?;
             let mut file = self.entry(nodes.first()?);
-            file.time = Clock::AS_KEPT.time(u64::try_from(held.time).ok()?);
+            file.time = held.time.and_then(|t| Clock::AS_KEPT.time(u64::try_from(t).ok()?));
             Some(Multimedia {
                 file,
                 files: nodes.iter().map(|n| EntryId::in_drive(n.number)).collect(),

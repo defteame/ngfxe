@@ -84,6 +84,33 @@ fn a_message_is_put_together_from_its_files() {
     assert_eq!((went.pdu.date, went.pdu.parts[0].data.as_slice()), (0, &b"Hi"[..]));
 }
 
+/// The 7610 leaves the time of a part it sends unset: the part is there, and no entry of the index is lost for it.
+#[test]
+fn a_part_with_no_time_is_there() {
+    let sent = series60::Multimedia {
+        parts: &[
+            ("Hi.txt", "text/plain", "p1", 106, b"Hi"),
+            ("pres.smil", "application/smil", "layout", 106, LAYOUT),
+        ],
+        ..WENT
+    };
+    let mut d = Drive::new(8);
+    for (path, file) in mailbox(&[], 2, &[sent]) {
+        d.file_at(&path, &file);
+    }
+    d.list();
+    let image = wd2::phone(&wd2::core(7), &[], &d.bytes);
+    let m = Media::open(&image).unwrap();
+    let kept = m.multimedia().unwrap();
+    assert_eq!((kept.records.len(), kept.lost), (1, 0));
+    let went = &kept.records[0];
+    let names: Vec<&str> = went.pdu.parts.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!((names.as_slice(), went.files.len()), (&["Hi.txt", "pres.smil"][..], 5));
+    // the message has its own time
+    assert_eq!(went.file.time.map(|t| (t.hour, t.minute)), Some((9, 1)));
+    assert_eq!(m.messages().unwrap().lost, 0);
+}
+
 /// A message has the time of day the phone's clock showed, wherever the phone is: one of the late evening is that day's.
 #[test]
 fn a_message_has_the_time_the_phone_shows() {

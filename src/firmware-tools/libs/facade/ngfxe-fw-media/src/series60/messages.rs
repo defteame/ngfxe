@@ -72,7 +72,8 @@ pub(super) struct Entry {
     flags: u32,
     is: u32,
     kind: u32,
-    pub(super) time: i64,
+    /// Its time, where what is there can be one: the phone may leave a part's unset, with whatever was in its memory.
+    pub(super) time: Option<i64>,
     /// Its second line: a folder's name, whom a message is from, the file of a part.
     pub(super) line: String,
 }
@@ -94,7 +95,7 @@ fn entry(bytes: &[u8]) -> Option<Entry> {
         flags,
         is,
         kind,
-        time: i64::try_from(time).ok()?,
+        time: i64::try_from(time).ok(),
         line: plain(&v.text()?),
     })
 }
@@ -276,7 +277,7 @@ pub(super) fn read(index: &Index, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> 
             location: *place,
             kind: said.kind,
             unread: e.flags & UNREAD != 0,
-            time: said.centre.or_else(|| Clock::AS_KEPT.when(e.time)),
+            time: said.centre.or_else(|| Clock::AS_KEPT.when(e.time?)),
             number,
             text: said.words.clone(),
             data: e.kind == DATA,

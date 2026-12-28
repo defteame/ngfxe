@@ -5,6 +5,9 @@
 
 use super::{Mail, TIME, count, entry, piece, text, texts_and_folders};
 
+/// What a phone has for the time of a part of a message it sends: never set, the 7610's own \[C:run\].
+const UNSET: i64 = 0xC000_0000_5045_21EB_u64.cast_signed();
+
 /// A part of a message: its name, what it is, its id in the layout, the number of its character set, and its bytes.
 pub type Attached<'a> = (&'a str, &'a str, &'a str, u32, &'a [u8]);
 
@@ -104,8 +107,9 @@ pub fn mailbox(texts: &[Mail<'_>], form: u8, multimedia: &[Multimedia<'_>]) -> V
         };
         entries.push(entry(number, m.folder, 1, [0x1000_0F6A, KIND], time, with));
         files.push((path(number), file(0x0100_0030, &heading(m, number + 1))));
+        let of_a_part = if m.from.is_empty() { UNSET } else { time };
         for (part, own) in m.parts.iter().zip(number + 1..) {
-            entries.push(entry(own, number, 1, [0x1000_0F6B, KIND], time, part.0));
+            entries.push(entry(own, number, 1, [0x1000_0F6B, KIND], of_a_part, part.0));
             files.push((path(own), file(0x0100_0031, &attached(part))));
             files.push((format!("{}_F/{}", path(own), part.0), part.4.to_vec()));
         }
