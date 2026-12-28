@@ -279,7 +279,8 @@ async fn image_of(
     };
     // the NAND beside it, which the reader takes after it
     let nand = answered(port, store.read(&library::nand_of(&key))).await?;
-    image.append(&mut nand.ok().flatten().unwrap_or_default());
+    let nand = nand.ok().flatten().filter(|b| !ngfxe_card::disk::is_file(b));
+    image.append(&mut nand.unwrap_or_default());
     Ok(Some((image, factory)))
 }
 

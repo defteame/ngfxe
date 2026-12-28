@@ -32,13 +32,13 @@ fn own(slot: &str) -> &str {
 }
 
 /// The phone's NAND, whole, beside the die [`medium`] gives (the 6230's, which has its Gallery in it); empty for a phone
-/// that has none.
+/// that has none, and for one with a DiskOnChip, whose file is added to (`Beside`).
 #[must_use]
 pub fn nand(s: &ngfxe_emu_session::Session) -> Cow<'_, [u8]> {
     s.media()
         .into_iter()
         .skip(1)
-        .find(|(slot, _)| own(&slot.0) == NAND)
+        .find(|(slot, m)| own(&slot.0) == NAND && !by_its_file(m))
         .and_then(|(_, m)| m.whole().ok())
         .unwrap_or_default()
 }
@@ -48,7 +48,8 @@ pub fn nand(s: &ngfxe_emu_session::Session) -> Cow<'_, [u8]> {
 pub(crate) type Give<'a> = dyn FnMut(&str, &[u8]) -> Result<(), String> + 'a;
 
 /// Each memory a phone's folder keeps, whole, as the session `s` holds it now, given to `give` by its file beside the kept
-/// die `die_path`: the die first, then what lies beside it (the 6230's NAND), the memory card that is in and the SIM card.
+/// die `die_path`: the die first, then what lies beside it (the 6230's NAND, the 9500's DiskOnChip), the memory card that
+/// is in and the SIM card.
 ///
 /// # Errors
 /// The memory that does not read, by its slot (the rest without it would be another phone), or `give`'s words.
@@ -57,8 +58,8 @@ pub(crate) fn whole(s: &ngfxe_emu_session::Session, die_path: &str, give: &mut G
     use ngfxe_emu_session::open::media::{MMC, beside};
     let mut die = true;
     for (slot, m) in s.media() {
-        // the card's file is made from its sectors, below
-        if is_card(m.name) {
+        // its file is made from what the machine holds, below
+        if by_its_file(&m) {
             continue;
         }
         let bytes = m
@@ -72,6 +73,9 @@ pub(crate) fn whole(s: &ngfxe_emu_session::Session, die_path: &str, give: &mut G
     }
     if die {
         return Err("it has no memory that reads".to_owned());
+    }
+    if let Some(disk) = s.disk() {
+        give(&beside(die_path, NAND), &disk.to_file())?;
     }
     if let Some(card) = s.memory_card() {
         give(&beside(die_path, MMC), &card.to_file())?;
@@ -358,21 +362,128 @@ pub(crate) fn card_is_new(aside: &str) -> ngfxe_app_model::command::Notice {
 /// The die's other media (the 6230's NAND beside its NOR, a memory card), each as last written: written whole into the file
 /// beside the kept die (`upp.nand`, `upp.mmc`) with the kept state, whenever it changed since. A host that writes its
 /// files in place is given the NAND's changed blocks instead, to keep with the die's
-/// (`crate::driver::Host::nand_by_blocks`). A memory card may be much longer, so what changed goes to its file's end
-/// where the host does that ([`ngfxe_card::Written`]).
+/// (`crate::driver::Host::nand_by_blocks`). A memory card and a DiskOnChip may be much longer, so what changed goes to
+/// their files' ends where the host does that ([`Adding`]).
 #[derive(Debug, Default)]
 pub(crate) struct Beside {
-    /// Each of the media but a memory card, as it was last seen.
+    /// Each of the media but those that are added to, as it was last seen.
     last: Vec<Last>,
     /// The NAND's blocks that changed since the last state the host kept, rising: for one that keeps it by them.
     due: Vec<usize>,
-    /// The memory card's count of changes as last written: its file is made only where that moved, and no copy of it is held.
-    card: Option<u64>,
+    /// The memory card.
+    card: Adding<ngfxe_card::Written>,
+    /// The DiskOnChip.
+    disk: Adding<ngfxe_card::disk::Written>,
+}
+
+/// A file that what changed is added to, as it was last written.
+trait WrittenFile: Sized {
+    /// What the file is of.
+    type Now;
+    /// `now` as its file, whole.
+    fn whole(now: &Self::Now) -> (Self, Vec<u8>);
+    /// What `now` adds to the file, which is taken as written; `None` where the file is better written whole.
+    fn add(&mut self, now: &Self::Now) -> Option<ngfxe_card::Addition>;
+}
+
+impl WrittenFile for ngfxe_card::Written {
+    type Now = ngfxe_card::Image;
+    fn whole(now: &ngfxe_card::Image) -> (Self, Vec<u8>) {
+        Self::whole(now)
+    }
+    fn add(&mut self, now: &ngfxe_card::Image) -> Option<ngfxe_card::Addition> {
+        self.add(now)
+    }
+}
+
+impl WrittenFile for ngfxe_card::disk::Written {
+    type Now = ngfxe_card::disk::Disk;
+    fn whole(now: &ngfxe_card::disk::Disk) -> (Self, Vec<u8>) {
+        Self::whole(now)
+    }
+    fn add(&mut self, now: &ngfxe_card::disk::Disk) -> Option<ngfxe_card::Addition> {
+        self.add(now)
+    }
+}
+
+/// A medium whose file is added to: its pieces that changed go to the file's end, and no copy of it is held.
+#[derive(Debug)]
+struct Adding<W> {
+    /// Its count of changes as last written: what is added is made only where that moved.
+    count: Option<u64>,
     /// Its file, where it can be added to.
-    written: Option<ngfxe_card::Written>,
+    written: Option<W>,
     /// That count as last seen, and the phone's own time, microseconds, it was seen to move.
     seen: Option<u64>,
     moved: Option<u64>,
+}
+
+impl<W> Default for Adding<W> {
+    fn default() -> Self {
+        Adding {
+            count: None,
+            written: None,
+            seen: None,
+            moved: None,
+        }
+    }
+}
+
+impl<W: WrittenFile> Adding<W> {
+    /// One of a phone just opened, whose count of changes is `count`; `as_kept`: it is the one the folder has, in the file
+    /// `written`.
+    fn new(count: Option<u64>, as_kept: bool, written: Option<W>) -> Adding<W> {
+        Adding {
+            count: count.filter(|_| as_kept),
+            written: written.filter(|_| as_kept),
+            seen: count,
+            moved: None,
+        }
+    }
+
+    /// Looks whether its count of changes is `count` still, at the phone's own time `guest_us`.
+    fn look(&mut self, count: Option<u64>, guest_us: u64) {
+        if self.seen != count {
+            self.seen = count;
+            self.moved = Some(guest_us);
+        }
+    }
+
+    /// What of it is to be written, its count of changes now `count` and the medium `now`: what is added to its file `path`
+    /// where the host does that (`adds`), or the file whole. It is taken as written.
+    fn changed(
+        &mut self,
+        count: Option<u64>,
+        now: impl FnOnce() -> Option<W::Now>,
+        (path, adds): (String, bool),
+        out: &mut Changed,
+    ) {
+        if count != self.count
+            && let Some(now) = now()
+        {
+            self.write(&now, path, adds, out);
+        }
+        self.count = count;
+    }
+
+    /// It as it is `now`, for its file `path`: what is added to it, or the file whole.
+    fn write(&mut self, now: &W::Now, path: String, adds: bool, out: &mut Changed) {
+        match self.written.as_mut().filter(|_| adds).and_then(|w| w.add(now)) {
+            Some(a) if a.bytes.is_empty() => {}
+            Some(add) => out.added.push((path, add)),
+            None => {
+                let (written, file) = W::whole(now);
+                self.written = adds.then_some(written);
+                out.files.push((path, file));
+            }
+        }
+    }
+
+    /// Nothing of it is written yet.
+    fn forget(&mut self) {
+        self.count = None;
+        self.written = None;
+    }
 }
 
 /// One of the media as it was last seen.
@@ -392,7 +503,7 @@ pub(crate) struct Changed {
     pub files: Vec<(String, Vec<u8>)>,
     /// The NAND's blocks that changed since it was last looked at.
     pub nand: Vec<usize>,
-    /// What goes to a file's end: a memory card's pieces that changed, with its file.
+    /// What goes to a file's end: a memory card's pieces and a DiskOnChip's blocks that changed, each with its file.
     pub added: Vec<(String, ngfxe_card::Addition)>,
 }
 
@@ -403,10 +514,33 @@ fn is_card(slot: &str) -> bool {
     own(slot) == MMC
 }
 
-/// The memory card's file among `inputs`, as it lies in the folder, where a phone is kept.
-pub(crate) fn card_written(inputs: &SessionInputs) -> Option<ngfxe_card::Written> {
-    let (_, file) = inputs.media.iter().find(|(slot, _)| is_card(&slot.0))?;
-    ngfxe_card::Written::of(file.as_ref().ok()?)
+/// Whether the medium `m` is kept in a file of its own form, which is added to: a memory card, and one that has beside it
+/// what the phone was made with (a DiskOnChip: `ngfxe_card::disk`). Neither is ever read whole while the phone runs.
+fn by_its_file(m: &ngfxe_emu_session::surface::MediaView<'_>) -> bool {
+    is_card(m.name) || m.made().is_some()
+}
+
+/// The files beside the die that are added to, as they lie in the folder where a phone is kept.
+#[derive(Debug, Default)]
+pub(crate) struct Lying {
+    /// The memory card's.
+    card: Option<ngfxe_card::Written>,
+    /// Where the DiskOnChip's ends.
+    disk: Option<ngfxe_card::disk::End>,
+}
+
+impl Lying {
+    /// Those among `inputs`.
+    pub(crate) fn of(inputs: &SessionInputs) -> Lying {
+        let file = |name: &str| {
+            let (_, file) = inputs.media.iter().find(|(slot, _)| own(&slot.0) == name)?;
+            file.as_ref().ok()
+        };
+        Lying {
+            card: file(MMC).and_then(|f| ngfxe_card::Written::of(f)),
+            disk: file(NAND).and_then(|f| ngfxe_card::disk::End::of(f)),
+        }
+    }
 }
 
 /// How long the phone's own time goes on with no write to its memory card until the card is taken for whole, microseconds: as for
@@ -414,25 +548,25 @@ pub(crate) fn card_written(inputs: &SessionInputs) -> Option<ngfxe_card::Written
 const CARD_QUIET_US: u64 = 7_000_000;
 
 impl Beside {
-    /// What lies beside the die of the session `s`, just opened; `as_kept`: from the kept die, so the memory card it has in is the
-    /// one the folder has, in the file `written`.
-    pub(crate) fn new(s: &ngfxe_emu_session::Session, as_kept: bool, written: Option<ngfxe_card::Written>) -> Beside {
+    /// What lies beside the die of the session `s`, just opened; `as_kept`: from the kept die, so the memory card it has in and
+    /// its DiskOnChip are the ones the folder has, in the files `lying`.
+    pub(crate) fn new(s: &ngfxe_emu_session::Session, as_kept: bool, lying: Lying) -> Beside {
+        let end = lying.disk.filter(|_| as_kept);
+        let disk = end.and_then(|end| ngfxe_card::disk::Written::opened(&s.disk()?, end));
         Beside {
             last: Vec::new(),
             due: Vec::new(),
-            card: s.memory_card_changes().filter(|_| as_kept),
-            written: written.filter(|_| as_kept),
-            seen: s.memory_card_changes(),
-            moved: None,
+            card: Adding::new(s.memory_card_changes(), as_kept, lying.card),
+            disk: Adding::new(s.disk_changes(), as_kept, disk),
         }
     }
 
-    /// The media as the phone opens with them: what changes from now on is known, and nothing is written yet. A memory card is
-    /// not read: its count of changes stands for it.
+    /// The media as the phone opens with them: what changes from now on is known, and nothing is written yet. A memory card and
+    /// a DiskOnChip are not read: their counts of changes stand for them.
     pub(crate) fn opened(&mut self, s: &ngfxe_emu_session::Session) {
         self.last.clear();
         for (slot, m) in s.media().into_iter().skip(1) {
-            if is_card(m.name) {
+            if by_its_file(&m) {
                 continue;
             }
             let Ok(now) = m.whole() else { continue };
@@ -445,57 +579,56 @@ impl Beside {
     }
 
     /// The other media of `s` that changed since they were last written (all of them the first time), for the files beside
-    /// the kept die `die_path`, taken as written; a memory card's pieces where the host adds to a file's end (`adds`),
-    /// and no file of the NAND's where it keeps that by its blocks (`by_blocks`: [`Beside::nand`]).
+    /// the kept die `die_path`, taken as written; a memory card's pieces and a DiskOnChip's blocks where the host adds to a
+    /// file's end (`adds`), and no file of the NAND's where it keeps that by its blocks (`by_blocks`: [`Beside::nand`]).
     pub(crate) fn changed(
         &mut self,
         s: &ngfxe_emu_session::Session,
         die_path: &str,
         (adds, by_blocks): (bool, bool),
     ) -> Changed {
+        use ngfxe_emu_session::open::media::beside;
         let mut out = Changed::default();
         for (slot, m) in s.media().into_iter().skip(1) {
-            if is_card(m.name) {
+            if by_its_file(&m) {
                 continue;
             }
             let Ok(now) = m.whole() else { continue };
             self.write(&slot.0, &now, (die_path, by_blocks), &mut out);
         }
-        let changes = s.memory_card_changes();
-        if changes != self.card
-            && let Some(now) = s.memory_card()
-        {
-            use ngfxe_emu_session::open::media::beside;
-            self.card(&now, beside(die_path, MMC), adds, &mut out);
-        }
-        self.card = changes;
+        let to = (beside(die_path, NAND), adds);
+        self.disk.changed(s.disk_changes(), || s.disk(), to, &mut out);
+        let to = (beside(die_path, MMC), adds);
+        self.card
+            .changed(s.memory_card_changes(), || s.memory_card(), to, &mut out);
         out
     }
 
-    /// Looks whether the memory card's count of changes is `changes` still, at the phone's own time `guest_us`.
-    pub(crate) fn look(&mut self, changes: Option<u64>, guest_us: u64) {
-        if self.seen != changes {
-            self.seen = changes;
-            self.moved = Some(guest_us);
-        }
+    /// Looks whether the counts of changes of the memory card and the DiskOnChip of `s` are what they were, at the phone's own
+    /// time `guest_us`.
+    pub(crate) fn look(&mut self, s: &ngfxe_emu_session::Session, guest_us: u64) {
+        self.card.look(s.memory_card_changes(), guest_us);
+        self.disk.look(s.disk_changes(), guest_us);
     }
 
     /// Whether the phone may be in the middle of a write to its memory card at its own time `guest_us`.
     pub(crate) fn card_busy(&self, guest_us: u64) -> bool {
-        self.moved.is_some_and(|at| guest_us.saturating_sub(at) < CARD_QUIET_US)
+        self.card
+            .moved
+            .is_some_and(|at| guest_us.saturating_sub(at) < CARD_QUIET_US)
     }
 
-    /// The card as it is `now`, for its file `path`: what is added to it, or the file whole.
-    fn card(&mut self, now: &ngfxe_card::Image, path: String, adds: bool, out: &mut Changed) {
-        match self.written.as_mut().filter(|_| adds).and_then(|w| w.add(now)) {
-            Some(a) if a.bytes.is_empty() => {}
-            Some(add) => out.added.push((path, add)),
-            None => {
-                let (written, file) = ngfxe_card::Written::whole(now);
-                self.written = adds.then_some(written);
-                out.files.push((path, file));
-            }
-        }
+    /// The phone's own time, microseconds, its DiskOnChip was last seen to change at since the phone started; `None`: it did
+    /// not, or has none.
+    pub(crate) fn disk_moved(&self) -> Option<u64> {
+        self.disk.moved
+    }
+
+    /// The folder has the DiskOnChip in the file `written`, whose count of changes was `count` then.
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn disk_kept_as(&mut self, written: ngfxe_card::disk::Written, count: Option<u64>) {
+        self.disk.count = count;
+        self.disk.written = Some(written);
     }
 
     /// Whether the NAND changed since it was last looked at.
@@ -567,13 +700,13 @@ impl Beside {
     }
 
     /// Nothing written yet: each is written whole at the next [`Beside::changed`] (a keep opened late, a write refused), the
-    /// memory card too.
+    /// memory card and the DiskOnChip too.
     pub(crate) fn forget(&mut self) {
         for l in &mut self.last {
             l.written = false;
         }
-        self.card = None;
-        self.written = None;
+        self.card.forget();
+        self.disk.forget();
     }
 }
 
@@ -673,15 +806,16 @@ mod tests {
     #[test]
     fn a_card_is_busy_until_it_is_quiet() {
         let mut b = Beside {
-            seen: Some(3),
+            card: Adding::new(Some(3), true, None),
             ..Beside::default()
         };
-        b.look(Some(3), 1_000);
+        b.card.look(Some(3), 1_000);
         assert!(!b.card_busy(1_000));
-        b.look(Some(4), 2_000);
+        b.card.look(Some(4), 2_000);
         assert!(b.card_busy(2_000) && b.card_busy(1_999 + CARD_QUIET_US));
-        b.look(Some(4), 2_000 + CARD_QUIET_US);
+        b.card.look(Some(4), 2_000 + CARD_QUIET_US);
         assert!(!b.card_busy(2_000 + CARD_QUIET_US));
+        assert_eq!(b.disk_moved(), None);
     }
 
     /// A start from a snapshot never writes over the memory card that is in: it is left, taken out first, or the start is refused.
@@ -717,7 +851,7 @@ mod tests {
         let mut file = Vec::new();
         let mut keep = |b: &mut Beside, now: &ngfxe_card::Image, adds: bool| {
             let mut out = Changed::default();
-            b.card(now, "p/media/die.mmc".to_owned(), adds, &mut out);
+            b.card.write(now, "p/media/die.mmc".to_owned(), adds, &mut out);
             if let Some((_, f)) = out.files.pop() {
                 file = f;
                 assert!(out.added.is_empty());
@@ -742,6 +876,50 @@ mod tests {
         assert_eq!(keep(&mut b, &now, true), "whole");
         now.write(4, &[4; 512]);
         assert_eq!(keep(&mut b, &now, false), "whole", "a host that does not add");
+    }
+
+    /// A DiskOnChip of the phone's own file is added to from the start on, and made only where its count of changes moved;
+    /// one from elsewhere is written whole first, unless the host says the folder has it.
+    #[test]
+    fn what_changed_on_a_disk_goes_to_its_file_s_end() {
+        use ngfxe_card::disk::{Disk, End, FLOOR, Written};
+        let mut now = Disk::erased(FLOOR).unwrap();
+        now.block_mut(1).unwrap()[0] = 1;
+        let mut now = now.as_made();
+        let mut file = now.to_file();
+        let lying = |file: &[u8], now: &Disk| Written::opened(now, End::of(file).unwrap());
+        let mut disk = Adding::new(Some(5), true, lying(&file, &now));
+        let mut keep = |disk: &mut Adding<Written>, now: &Disk, count: u64| {
+            let mut out = Changed::default();
+            let to = ("p/media/die.nand".to_owned(), true);
+            disk.changed(Some(count), || Some(now.clone()), to, &mut out);
+            let (whole, added) = (out.files.pop(), out.added.pop());
+            match (whole, added) {
+                (Some((_, f)), None) => file = f,
+                (None, Some((path, a))) => {
+                    assert_eq!((path.as_str(), a.at), ("p/media/die.nand", file.len() as u64));
+                    file.extend_from_slice(&a.bytes);
+                }
+                (None, None) => return 0,
+                _ => panic!("both"),
+            }
+            assert!(Disk::open(&file).unwrap() == *now);
+            file.len()
+        };
+        assert_eq!(keep(&mut disk, &now, 5), 0);
+        now.block_mut(7).unwrap()[9] = 7;
+        assert_eq!(keep(&mut disk, &now, 5), 0, "no change counted");
+        let added = keep(&mut disk, &now, 6);
+        assert!(added > 0);
+        // from a snapshot: whole, or added to what the host wrote
+        now.lay(1, None);
+        let mut other = Adding::new(Some(6), false, None);
+        assert!(keep(&mut other, &now, 6) > 0);
+        let mut b = Beside::default();
+        b.disk_kept_as(Written::whole(&now).0, Some(8));
+        assert_eq!(keep(&mut b.disk, &now, 8), 0);
+        b.forget();
+        assert!(keep(&mut b.disk, &now, 8) > 0);
     }
 
     /// A card is no other medium: what names its slot, whatever the node, and nothing else.

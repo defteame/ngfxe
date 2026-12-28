@@ -26,21 +26,21 @@ use crate::display::Screen;
 use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, PcIn, PcOut, Persist, Phone, RingCarry};
 use crate::posted::Posted;
 use crate::refusals::{self, Refusals};
-use ngfxe_app_model::folder;
 use ngfxe_app_shell::journal::{Added, Commit, Journal, Media, State, With};
 use ngfxe_app_shell::web::store::{Store, SyncFile, js_err};
 
 /// The running phone's kept files (`library::power`'s `open_kept`): its die and in OPFS the NAND beside it, open for
 /// their changing blocks, and the journal they are committed through first, with the SIM card's contents, the clock and
-/// what the memory card got new (`ngfxe_app_shell::journal`: the folder then holds the last state kept or the new one,
-/// never a mix).
+/// what the memory card and a DiskOnChip got new (`ngfxe_app_shell::journal`: the folder then holds the last state kept
+/// or the new one, never a mix).
 pub(super) struct Kept {
     /// The kept die.
     pub(super) die: SyncFile,
     /// The NAND beside it, where the phone has one and a journal.
     pub(super) nand: Option<SyncFile>,
-    /// The memory card in its slot, where there is a journal and its file can be added to ([`card_open`]).
-    pub(super) card: Option<SyncFile>,
+    /// The files that are added to at their ends, each by its path in the phone's folder, where there is a journal and it
+    /// can be added to ([`end_open`]): the memory card in its slot, a DiskOnChip.
+    pub(super) ends: Vec<(String, SyncFile)>,
     /// The journal's two files; none in IndexedDB, whose die is put whole, with its card and its clock, in one
     /// transaction.
     pub(super) journal: Option<[SyncFile; 2]>,
@@ -54,9 +54,15 @@ impl Kept {
     /// Its files closed: another context may open them.
     pub(super) fn close(&self) {
         self.die.close();
-        for f in self.nand.iter().chain(&self.card).chain(self.journal.iter().flatten()) {
+        let ends = self.ends.iter().map(|(_, f)| f);
+        for f in self.nand.iter().chain(ends).chain(self.journal.iter().flatten()) {
             f.close();
         }
+    }
+
+    /// Whether the file `rel` of the phone's folder is open to be added to.
+    fn adds_to(&self, rel: &str) -> bool {
+        self.ends.iter().any(|(path, _)| path == rel)
     }
 
     /// What became of a state IndexedDB was given, once the browser has answered: when it was given, or why it was not
@@ -406,9 +412,10 @@ impl Host for Services {
             .iter()
             .map(|(path, b)| (p.within(path).to_owned(), b.clone()))
             .collect();
-        // a card's pieces go in the record too, where its file is open
-        let pieces = p.added.iter().filter(|_| k.card.is_some());
-        let added: Vec<Added> = pieces
+        // what is added to a file goes in the record too, where that file is open
+        let (now, later): (Vec<_>, Vec<_>) = p.added.iter().partition(|(path, _)| k.adds_to(p.within(path)));
+        let added: Vec<Added> = now
+            .into_iter()
             .map(|(path, a)| Added {
                 path: p.within(path).to_owned(),
                 at: a.at,
@@ -427,21 +434,25 @@ impl Host for Services {
         let media = Media {
             die: &k.die,
             nand: k.nand.as_ref(),
-            card: k.card.as_ref(),
+            ends: &k.ends,
         };
         match k.state.commit(media, [&journal[0], &journal[1]], &state) {
             Commit::Kept | Commit::KeptBehind(_) => {
-                // a card's file that is to be written whole is too large for a record: through the keeper, after it,
-                // and what is added until that is done after it (`card_open`)
-                if k.state.card_behind() || !p.media.is_empty() {
-                    if let Some(c) = k.card.take() {
-                        c.close();
+                // a file that is added to and is to be written whole is too large for a record: through the keeper, after
+                // it, and what is added until that is done after it (`end_open`)
+                let anew = |rel: &str| p.media.iter().any(|(path, _)| p.within(path) == rel);
+                let (state, lost) = (&mut k.state, &mut self.beside_lost);
+                k.ends.retain(|(rel, f)| {
+                    let (anew, behind) = (anew(rel), state.end_behind(rel));
+                    if anew || behind {
+                        f.close();
+                        *lost |= !anew;
+                        state.end_anew(rel);
                     }
-                    self.beside_lost |= k.state.card_behind() && p.media.is_empty();
-                    k.state.card_anew();
-                }
+                    !anew && !behind
+                });
                 whole(&mut self.jobs, p.media);
-                for (path, add) in p.added.iter().filter(|_| added.is_empty()) {
+                for (path, add) in later {
                     self.jobs.push(Job::Add {
                         path: path.clone(),
                         add: add.clone(),
@@ -682,33 +693,31 @@ fn upload(u: &Upload) -> Array {
     }
 }
 
-/// The file `path` was written by the keeper: where it is the running phone's memory card and nothing more waits for
-/// it, it is opened, so what is added to it goes with the state it belongs to from now on ([`Host::persist`]).
-pub(super) async fn card_open(w: &Shared, store: &Store, path: &str) {
-    let due = || {
+/// The file `path` was written by the keeper: where it is one of the running phone's that are added to (its memory card, its
+/// DiskOnChip) and nothing more waits for it, it is opened, so what is added to it goes with the state it belongs to from
+/// now on ([`Host::persist`]).
+pub(super) async fn end_open(w: &Shared, store: &Store, path: &str) {
+    let due = || -> Option<String> {
         let wb = w.borrow();
-        let here = wb
-            .phone
-            .as_ref()
-            .is_some_and(|p| *path == format!("{}/{}/{}", p.dir(), folder::MEDIA_DIR, folder::CARD_FILE));
-        let keep = wb.services.keep.as_ref();
-        here && keep.is_some_and(|k| k.journal.is_some() && k.card.is_none())
-            && !wb.services.beside_lost
-            && !wb.services.jobs.iter().any(|j| j.path() == Some(path))
+        let phone = wb.phone.as_ref().filter(|p| p.adds_to(path))?;
+        let rel = path.strip_prefix(phone.dir())?.trim_start_matches('/');
+        let keep = wb.services.keep.as_ref()?;
+        let waits = wb.services.beside_lost || wb.services.jobs.iter().any(|j| j.path() == Some(path));
+        (keep.journal.is_some() && !keep.adds_to(rel) && !waits).then(|| rel.to_owned())
     };
-    if !due() {
+    if due().is_none() {
         return;
     }
     let Some(f) = store.open_existing(path).await else {
         return;
     };
     // the phone went on meanwhile
-    if !due() {
+    let Some(rel) = due() else {
         f.close();
         return;
-    }
+    };
     if let Some(k) = w.borrow_mut().services.keep.as_mut() {
-        k.card = Some(f);
+        k.ends.push((rel, f));
     }
 }
 

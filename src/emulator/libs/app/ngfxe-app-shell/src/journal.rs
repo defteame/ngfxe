@@ -8,8 +8,9 @@
 //! ever in.
 //!
 //! A phone with a NAND beside its die (the 6230's `upp.nand`) has its blocks in the same records, after the die's, as
-//! if the two files were one ([`Media`]): neither is ever of another moment than the other. A memory card's file is
-//! added to at its end ([`Added`]): what a state adds is in its record too, and goes into the file with the blocks.
+//! if the two files were one ([`Media`]): neither is ever of another moment than the other. A memory card's file, and a
+//! DiskOnChip's, is added to at its end ([`Added`]): what a state adds is in its record too, and goes into the file with
+//! the blocks.
 //!
 //! Two journal files beside the die ([`FILES`]), used in turn. A commit ([`Journal::commit`]):
 //!
@@ -58,7 +59,8 @@ const DIGEST: usize = 32;
 /// A small file kept with the die: its path in the phone's folder, and its bytes whole.
 pub type With = (String, Vec<u8>);
 
-/// What a state adds at the end of a file kept with the die (a memory card's changed pieces: `ngfxe_card::Addition`).
+/// What a state adds at the end of a file kept with the die (a memory card's changed pieces, a DiskOnChip's changed
+/// blocks: `ngfxe_card::Addition`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Added {
     /// The file's path in the phone's folder.
@@ -140,8 +142,9 @@ pub struct Media<'a, F> {
     pub die: &'a F,
     /// Its NAND.
     pub nand: Option<&'a F>,
-    /// The memory card in its slot, whose file is added to.
-    pub card: Option<&'a F>,
+    /// The files that are added to at their ends, each by its path in the phone's folder: the memory card in its slot, a
+    /// DiskOnChip.
+    pub ends: &'a [(String, F)],
 }
 
 impl<F> Clone for Media<'_, F> {
@@ -171,6 +174,12 @@ impl<F: JournalFile> Media<'_, F> {
             _ => Vec::new(),
         };
         Ok(digest_of(&[&die, &nand]))
+    }
+
+    /// Lays `a` on its file; whether that is open here, and the file it was made for.
+    fn add(&self, a: &Added) -> Result<bool, String> {
+        let its = self.ends.iter().find(|(path, _)| *path == a.path);
+        its.map_or(Ok(false), |(_, f)| a.lay(f))
     }
 
     /// Writes blocks, each at its offset, into the files they are of.
@@ -217,7 +226,7 @@ pub struct State<'a> {
     pub changed: &'a [usize],
     /// The files kept with it, all of them whole.
     pub with: &'a [With],
-    /// What it adds to the memory card's file.
+    /// What it adds to the files that are added to.
     pub added: &'a [Added],
 }
 
@@ -307,7 +316,7 @@ pub struct Record<'a> {
     pub blocks: Vec<(u64, &'a [u8])>,
     /// The files, each its path in the phone's folder and its bytes.
     pub with: Vec<(&'a str, &'a [u8])>,
-    /// What it adds to the memory card's file, in order.
+    /// What it adds to the files that are added to, each file's in order.
     pub added: Vec<Added>,
 }
 
@@ -444,8 +453,8 @@ pub fn overlay(r: &Record<'_>, image: &mut [u8], nand: &mut [u8]) {
 
 /// The state a die read whole commits (`image`, and the `nand` beside it, read as they stand, for example while the
 /// phone commits, between two reads of the journal's files, `before` and `after`): when the two reads agree, the newest
-/// whole record laid over it ([`overlay`]), the files kept with it and what it adds to the memory card's; when they do
-/// not, `None` and the image untouched, to be read again. A record's blocks reach the die only after it is committed,
+/// whole record laid over it ([`overlay`]), the files kept with it and what it adds to the others; when they do not,
+/// `None` and the image untouched, to be read again. A record's blocks reach the die only after it is committed,
 /// so a die read while no record was being committed holds nothing newer than the newest record then, and that record
 /// laid over it is the committed state, whatever part of it the die had taken. A record committed between the reads may
 /// have reached the die part-way, and the older one laid over it would leave a mix of two states.
@@ -504,7 +513,7 @@ pub struct Committed {
     pub nand: Vec<u8>,
     /// The files kept with it that are newer than the folder's own, or not there yet.
     pub with: Vec<With>,
-    /// What the memory card's file may not have yet ([`Added::lay_on`]).
+    /// What the files that are added to may not have yet ([`Added::lay_on`]).
     pub added: Vec<Added>,
 }
 
@@ -567,13 +576,10 @@ pub fn recover<F: JournalFile>(media: Media<'_, F>, journal: &[&F]) -> Result<Op
         return Ok(None);
     };
     media.lay(r.blocks.iter().copied())?;
-    // a card's file that is another now (the card taken out, or written anew since) is not what they were made for
-    if let Some(card) = media.card {
-        for a in &r.added {
-            if !a.lay(card)? {
-                break;
-            }
-        }
+    // a file that is another now (the card taken out, or written anew since) is not what they were made for: each says
+    // what lies before it, so none after it fits either
+    for a in &r.added {
+        media.add(a)?;
     }
     Ok(Some(Recovered {
         newest: (r.seq, slot),
@@ -619,7 +625,7 @@ pub struct Journal {
     newest: Option<(u64, usize)>,
     /// The newest record's blocks the die was not seen to take (its application failed or was cut short).
     behind: Vec<usize>,
-    /// The newest record's additions the memory card's file was not seen to take.
+    /// The newest record's additions their files were not seen to take.
     unlaid: Vec<Added>,
     /// The newest record's files.
     with: Vec<With>,
@@ -724,15 +730,18 @@ impl Journal {
             return Commit::KeptBehind(e);
         }
         self.behind.clear();
-        for a in &self.unlaid {
-            match media.card.map_or(Ok(false), |c| a.lay(c)) {
-                Ok(true) => {}
-                Ok(false) => return Commit::KeptBehind(format!("{}: another file than it was", a.path)),
-                Err(e) => return Commit::KeptBehind(e),
-            }
-        }
-        self.unlaid.clear();
-        Commit::Kept
+        // one file's failure is not another's; what a failed one was to have after it does not fit it, and stays too
+        let mut why = None;
+        self.unlaid.retain(|a| {
+            let left = match media.add(a) {
+                Ok(true) => return false,
+                Ok(false) => format!("{}: another file than it was", a.path),
+                Err(e) => e,
+            };
+            why.get_or_insert(left);
+            true
+        });
+        why.map_or(Commit::Kept, Commit::KeptBehind)
     }
 
     /// The files of the state last committed, for the folder once the phone closes.
@@ -747,22 +756,22 @@ impl Journal {
         let_go_order(self.newest.map(|(_, slot)| slot))
     }
 
-    /// Whether the die, or the memory card's file, is behind the newest record (its journal files then hold state they
+    /// Whether the die, or a file that is added to, is behind the newest record (its journal files then hold state they
     /// lack, which an opening writes).
     #[must_use]
     pub fn behind(&self) -> bool {
-        !self.behind.is_empty() || self.card_behind()
+        !self.behind.is_empty() || !self.unlaid.is_empty()
     }
 
-    /// Whether the memory card's file is.
+    /// Whether the file `path` of the phone's folder is, one that is added to.
     #[must_use]
-    pub fn card_behind(&self) -> bool {
-        !self.unlaid.is_empty()
+    pub fn end_behind(&self, path: &str) -> bool {
+        self.unlaid.iter().any(|a| a.path == path)
     }
 
-    /// The memory card's file is written whole: nothing is left to add to it.
-    pub fn card_anew(&mut self) {
-        self.unlaid.clear();
+    /// The file `path` is written whole: nothing is left to add to it.
+    pub fn end_anew(&mut self, path: &str) {
+        self.unlaid.retain(|a| a.path != path);
     }
 }
 

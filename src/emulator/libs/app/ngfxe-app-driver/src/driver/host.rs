@@ -64,11 +64,11 @@ pub trait Host {
     /// where no queue is set.
     fn audio_queue_next(&mut self) {}
     /// The kept state now, all of it or none: the die (its changed blocks, 64 KiB each, or whole) with the SIM card's
-    /// contents, the clock, the die's other media and a memory card's pieces. Whatever stops it, the folder holds the last
-    /// state kept, whole, and the phone starts from that. In the browser's OPFS the die's blocks, the NAND's, the SIM
-    /// card, the clock and the memory card's pieces are one record of the journal, written at once (a card's file that
-    /// has to be written whole follows it); in IndexedDB all are one transaction, and natively one write together by
-    /// the keeper (the memory card's pieces laid in it), both answered later ([`Host::kept_late`]).
+    /// contents, the clock, the die's other media and what a memory card's and a DiskOnChip's files are added. Whatever
+    /// stops it, the folder holds the last state kept, whole, and the phone starts from that. In the browser's OPFS the
+    /// die's blocks, the NAND's, the SIM card, the clock and what is added are one record of the journal, written at once
+    /// (a file that is added to and has to be written whole follows it); in IndexedDB all are one transaction, and natively
+    /// one write together by the keeper (what is added laid in it), both answered later ([`Host::kept_late`]).
     ///
     /// # Errors
     /// Why it was not kept, in a person's words.
@@ -237,8 +237,8 @@ pub struct Persist<'a> {
     /// The NAND whole, and its 64 KiB blocks that changed since the last state kept, where the host keeps it by them
     /// ([`Host::nand_by_blocks`]): it is none of [`Persist::media`] then.
     pub nand: Option<(&'a [u8], &'a [usize])>,
-    /// What changed on a memory card since its file was written, for that file's end, by its path in storage: kept with the
-    /// rest, where the host adds to a file ([`Host::adds`]).
+    /// What changed on a memory card, and on a DiskOnChip, since its file was written, for that file's end, by its path in
+    /// storage: kept with the rest, where the host adds to a file ([`Host::adds`]).
     pub added: &'a [(String, ngfxe_card::Addition)],
     /// The time, seconds since 1970.
     pub unix: i64,
@@ -279,8 +279,8 @@ pub enum Job {
         /// Its bytes.
         bytes: Vec<u8>,
     },
-    /// What changed on the memory card since its file was written, at the file's end: the web's, after the state it belongs to
-    /// ([`Persist::added`]).
+    /// What changed on the memory card or the DiskOnChip since its file was written, at the file's end: the web's, after
+    /// the state it belongs to ([`Persist::added`]).
     Add {
         /// The file's path in storage.
         path: String,

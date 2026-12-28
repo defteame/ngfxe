@@ -27,7 +27,7 @@ use ngfxe_app_shell::phones as ops;
 use ngfxe_app_shell::storage::Storage as _;
 use ngfxe_app_shell::web::phones::{names, place, record_of, write_record};
 use ngfxe_app_shell::web::store::Store;
-use ngfxe_emu_session::open::media::beside;
+use ngfxe_emu_session::open::media::{MMC, beside};
 
 /// A phone's folder by its key (`phone:<slug>`).
 fn dir_of_key(key: &str) -> Option<PhoneDir> {
@@ -298,16 +298,23 @@ async fn kept_files(
     };
     {
         newer.push((die, s.die));
-        if !s.nand.is_empty() {
-            newer.push((nand, s.nand));
+        // each file with what it may not have yet
+        let lay = |at: &str, b: &mut Vec<u8>| {
+            let its = s.added.iter().filter(|a| format!("{}/{}", from.path, a.path) == at);
+            its.for_each(|a| a.lay_on(b));
+        };
+        // the memory card's
+        let card = beside(&from.die(), MMC);
+        if s.added.iter().any(|a| format!("{}/{}", from.path, a.path) == card)
+            && let Some(Ok(Some(mut b))) = within(STAGE_MS, read_known(store, &card)).await
+        {
+            lay(&card, &mut b);
+            newer.push((card, b));
         }
-        // the memory card with what its file may not have yet
-        if let Some(a) = s.added.first() {
-            let at = format!("{}/{}", from.path, a.path);
-            if let Some(Ok(Some(mut b))) = within(STAGE_MS, read_known(store, &at)).await {
-                s.added.iter().for_each(|a| a.lay_on(&mut b));
-                newer.push((at, b));
-            }
+        let mut its = s.nand;
+        if !its.is_empty() {
+            lay(&nand, &mut its);
+            newer.push((nand, its));
         }
         for (rel, b) in s.with {
             newer.push((format!("{}/{rel}", from.path), b));

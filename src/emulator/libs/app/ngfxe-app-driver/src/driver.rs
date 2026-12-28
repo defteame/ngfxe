@@ -531,7 +531,7 @@ impl<E: Opens> Phone<E> {
         options.run.interactive = true;
         // the built-in sounds: given by the host that can
         inputs.sounds = h.sounds_given();
-        let card = crate::kept::card_written(&inputs);
+        let lying = crate::kept::Lying::of(&inputs);
         let restoring = options.snapshots.restore.is_some();
         let quiet = options.outputs.quiet;
         let mut s = open_session(options, inputs)?;
@@ -639,7 +639,7 @@ impl<E: Opens> Phone<E> {
             trace_ports: true,
             offers,
             mailbox,
-            beside: crate::kept::Beside::new(&s, as_kept, card),
+            beside: crate::kept::Beside::new(&s, as_kept, lying),
             files: None,
             finishing: None,
             no_sound: String::new(),
@@ -1617,7 +1617,7 @@ impl<E: Opens> Phone<E> {
         let parts = &mut self.stats.parts;
         parts.run_max_us = parts.run_max_us.max(u32::try_from(took).unwrap_or(u32::MAX));
         let guest_us = self.s.status().guest_us;
-        self.beside.look(self.s.memory_card_changes(), guest_us);
+        self.beside.look(&self.s, guest_us);
         self.input.tick(guest_us / 1_000);
         self.give_edges();
         let t = h.wall_us();

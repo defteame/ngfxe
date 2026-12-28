@@ -62,7 +62,13 @@ async fn nand_open(store: &Store, die: &str, wait: f64) -> Result<Option<SyncFil
     }
 }
 
-/// The NAND's file beside the die `die` (`upp.nand` beside `upp.nor`).
+/// The path in the phone folder `dir` of the file `path` in storage.
+pub(in crate::web) fn rel_to(dir: &PhoneDir, path: &str) -> String {
+    let rel = path.strip_prefix(&dir.path).unwrap_or(path);
+    rel.trim_start_matches('/').to_owned()
+}
+
+/// The file of the NAND, or of the DiskOnChip, beside the die `die` (`upp.nand` beside `upp.nor`).
 pub(in crate::web) fn nand_of(die: &str) -> String {
     ngfxe_emu_session::open::media::beside(die, crate::kept::NAND)
 }
@@ -147,14 +153,23 @@ pub(in crate::web) async fn settle(store: &Store, dir: &PhoneDir, wait: f64) -> 
             let files: Vec<_> = journal.iter().map(|(_, f)| f).collect();
             let nand = nand_open(store, &dir.die(), wait).await;
             let card = store.open_existing_waiting(&super::media::own_card(dir), wait).await;
+            let card = card.map(|f| (super::media::own_card(dir), f));
             let r = nand.and_then(|nand| {
+                // a DiskOnChip's file is added to, as a card's is
+                let is_disk = |f: &SyncFile| f.read_at(0, 8).is_ok_and(|b| ngfxe_card::disk::is_file(&b));
+                let (disk, nand) = match nand {
+                    Some(f) if is_disk(&f) => (Some((nand_of(&dir.die()), f)), None),
+                    nand => (None, nand),
+                };
+                let ends = card.into_iter().chain(disk);
+                let ends: Vec<_> = ends.map(|(path, f)| (rel_to(dir, &path), f)).collect();
                 let media = Media {
                     die: &die,
                     nand: nand.as_ref(),
-                    card: card.as_ref(),
+                    ends: &ends,
                 };
                 let r = journal::recover(media, &files);
-                for f in nand.iter().chain(&card) {
+                for f in nand.iter().chain(ends.iter().map(|(_, f)| f)) {
                     f.close();
                 }
                 r

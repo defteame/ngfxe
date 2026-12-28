@@ -552,7 +552,7 @@ pub(super) fn kick_keeper(w: &Shared) {
             // is answered here
             match job {
                 Job::Write { path, bytes } => match store.write(&path, &bytes).await {
-                    Ok(()) => super::host::card_open(&w2, &store, &path).await,
+                    Ok(()) => super::host::end_open(&w2, &store, &path).await,
                     Err(e) => {
                         w2.borrow_mut().services.beside_lost |= beside_die(&path);
                         file_refused(&w2, &path, &e);
@@ -565,7 +565,7 @@ pub(super) fn kick_keeper(w: &Shared) {
                     }
                 }
                 Job::Add { path, add } => match store.add(&path, (add.at, add.after), &add.bytes).await {
-                    Ok(()) => super::host::card_open(&w2, &store, &path).await,
+                    Ok(()) => super::host::end_open(&w2, &store, &path).await,
                     Err(e) => {
                         w2.borrow_mut().services.beside_lost = true;
                         file_refused(&w2, &path, &e);

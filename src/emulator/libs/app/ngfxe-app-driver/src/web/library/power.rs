@@ -24,7 +24,7 @@ use ngfxe_hostlink::frontend::inputs as host_inputs;
 use super::config::{save_recent, use_keymap};
 use super::from_memory;
 use super::media::own_card;
-use super::scan::{dir_of, lost_medium, nand_of, put_with, refresh, row, settle};
+use super::scan::{dir_of, lost_medium, nand_of, put_with, refresh, rel_to, row, settle};
 use super::starts::{self, Copies};
 use super::{keeper_caught_up, now_unix, sleep_ms, store_of, zone};
 use crate::driver::{KeptSuite, Launch, Live, Phone};
@@ -35,7 +35,7 @@ use crate::web::owner;
 use crate::web::{Shared, answer, display_blank, failed, kick_keeper, notice, schedule, serve_requests};
 use ngfxe_app_model::store::layout::{PHONES, PhoneDir};
 use ngfxe_app_shell::cards::{RowKey, phone_key};
-use ngfxe_app_shell::journal::{Commit, Journal, Media, Recovered, State, With};
+use ngfxe_app_shell::journal::{Added, Commit, Journal, Media, Recovered, State, With};
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::launch as plan;
 use ngfxe_app_shell::library;
@@ -43,6 +43,7 @@ use ngfxe_app_shell::startdie;
 use ngfxe_app_shell::web::library::{KeptDie, kept_die, phone_options};
 use ngfxe_app_shell::web::phones::{record_of, write_record};
 use ngfxe_app_shell::web::store::{Store, SyncFile};
+use ngfxe_card::disk::{Disk, End, Written};
 
 /// The replay folders' numbers in a phone folder's `replays` (its folders whose names are numbers:
 /// `ngfxe_app_shell::launch::replay_numbers`).
@@ -1039,7 +1040,12 @@ pub(in crate::web) async fn power_on(
                     p.beside_anew();
                 }
                 let with = p.kept_with(now_unix());
-                let media = (&*p.kept_medium(), &*p.kept_nand());
+                let disk = p.kept_disk();
+                let media = Memories {
+                    die: &p.kept_medium(),
+                    nand: &p.kept_nand(),
+                    disk: disk.as_ref().map(|(d, _)| d),
+                };
                 let mut opened = Box::pin(open_kept(&store, &dir, media, &with, as_kept, journal)).await;
                 // a full storage: once more, with the copies of this start packed
                 if opened.is_err()
@@ -1049,9 +1055,12 @@ pub(in crate::web) async fn power_on(
                     opened = Box::pin(open_kept(&store, &dir, media, &with, as_kept, held)).await;
                 }
                 match opened {
-                    Ok(Some(k)) => {
+                    Ok(Some((k, written))) => {
                         w.borrow_mut().services.keep = Some(k);
                         p.nand_kept();
+                        if let (Some(written), Some((_, count))) = (written, disk) {
+                            p.disk_kept(written, count);
+                        }
                     }
                     // a phone with no medium the session can read keeps none
                     Ok(None) => {}
@@ -1192,18 +1201,30 @@ fn runs(w: &Shared, dir: &PhoneDir) -> bool {
     w.borrow().phone.as_ref().is_some_and(|p| p.dir() == dir.path)
 }
 
+/// A phone's memories as its session holds them now, for the files its folder keeps them in ([`open_kept`]).
+#[derive(Clone, Copy)]
+struct Memories<'a> {
+    /// Its die.
+    die: &'a [u8],
+    /// The NAND beside it; empty for a phone that has none.
+    nand: &'a [u8],
+    /// The DiskOnChip beside it, where it has one: its file is added to.
+    disk: Option<&'a Disk>,
+}
+
 /// The running phone's kept files (`dir`'s die, and in OPFS its journal), open for the die's changing blocks
-/// (`crate::web::host`'s `persist`: committed through the journal first, with the SIM card and the clock, then written in
-/// place, so the folder holds the last state kept or the new one, never a mix: `ngfxe_app_shell::journal`). The die is
-/// first written whole and at once (`Store::write`: a temporary moved over it) as the phone's medium is now (`medium`),
-/// with the files of that moment (`with`), unless the folder already holds them (`as_kept`: the session started from it
-/// and restored nothing), so the folder never holds a truncated die or a mix of two moments (a restored snapshot).
-/// A phone with a NAND has it kept as its die is (`nand`: empty for one that has none), whole from the same moment on:
-/// the NAND is written first where the folder has no die, and where it has both, what differs from them goes in as a
-/// commit does ([`put_anew`]). Invariant: a kept die is never left empty to be filled at the first save; a page closed
-/// in its first seconds would leave a phone that cannot start again. `held`: what the folder's journal still holds
-/// ([`settle`]); it goes on from there. A file another context holds (a tab that ran the phone, ending) is waited for a
-/// moment ([`owner::WAIT_MS`]). `Ok(None)`: a phone with no medium keeps none.
+/// (`crate::web::host`'s `persist`: committed through the journal first, with the SIM card and the clock, then written
+/// in place, so the folder holds the last state kept or the new one, never a mix: `ngfxe_app_shell::journal`). The die
+/// is first written whole and at once (`Store::write`: a temporary moved over it) as the phone's medium is now
+/// (`now.die`), with the files of that moment (`with`), unless the folder already holds them (`as_kept`: the session
+/// started from it and restored nothing), so the folder never holds a truncated die or a mix of two moments (a restored
+/// snapshot). A phone with a NAND has it kept as its die is, whole from the same moment on: the NAND is written first
+/// where the folder has no die, and where it has both, what differs from them goes in as a commit does ([`put_anew`]);
+/// so a DiskOnChip, whose file's state is given back where it was not `as_kept`, for what is added to it from now on.
+/// Invariant: a kept die is never left empty to be filled at the first save; a page closed in its first seconds would
+/// leave a phone that cannot start again. `held`: what the folder's journal still holds ([`settle`]); it goes on from
+/// there. A file another context holds (a tab that ran the phone, ending) is waited for a moment ([`owner::WAIT_MS`]).
+/// `Ok(None)`: a phone with no medium keeps none.
 ///
 /// # Errors
 /// Why they cannot be written or opened (the storage refusing them): the phone runs, its state not kept, and the folder
@@ -1211,23 +1232,21 @@ fn runs(w: &Shared, dir: &PhoneDir) -> bool {
 async fn open_kept(
     store: &Store,
     dir: &PhoneDir,
-    (medium, nand): (&[u8], &[u8]),
+    now: Memories<'_>,
     with: &[(String, Vec<u8>)],
     as_kept: bool,
     held: Option<Recovered>,
-) -> Result<Option<Kept>, String> {
+) -> Result<Option<(Kept, Option<Written>)>, String> {
     // a phone with no medium the session can read keeps none (never an empty file)
-    if medium.is_empty() {
+    if now.die.is_empty() {
         return Ok(None);
     }
     let die = dir.die();
     let die = die.as_str();
     let nand_path = nand_of(die);
     // a die another context still holds (its tab ending) let go first: written whole over it then
-    for p in [die, nand_path.as_str()]
-        .into_iter()
-        .take(if nand.is_empty() { 1 } else { 2 })
-    {
+    let two = !now.nand.is_empty() || now.disk.is_some();
+    for p in [die, nand_path.as_str()].into_iter().take(if two { 2 } else { 1 }) {
         if !as_kept
             && store.exists(p).await
             && let Some(f) = store.open_existing_waiting(p, owner::WAIT_MS).await
@@ -1237,72 +1256,122 @@ async fn open_kept(
     }
     // IndexedDB puts die and files in one transaction: no journal
     if store.is_idb() {
-        if !as_kept {
-            let mut all: Vec<(&str, &[u8])> = vec![(die, medium)];
-            if !nand.is_empty() {
-                all.push((&nand_path, nand));
-            }
-            all.extend(with.iter().map(|(p, b)| (p.as_str(), b.as_slice())));
-            store.put_together(&all).await?;
-        }
-        let f = open_die(store, die, medium.len()).await?;
-        return Ok(Some(Kept {
-            die: f,
+        let (die, written) = Box::pin(open_put_together(store, dir, now, with, as_kept)).await?;
+        let kept = Kept {
+            die,
             nand: None,
-            card: None,
+            ends: Vec::new(),
             journal: None,
             state: Journal::new(),
             given: VecDeque::new(),
-        }));
+        };
+        return Ok(Some((kept, written)));
     }
     let journal = open_journal(store, dir, held.is_none()).await?;
     let close = |f: &[SyncFile; 2]| f.iter().for_each(SyncFile::close);
     let mut state = held.map_or_else(Journal::new, Journal::resumed);
+    let mut written = None;
     if !as_kept {
         // the files first, in a record for this die alone: they are the folder's from the moment the die is
-        let rel = |p: &str| {
-            p.strip_prefix(&dir.path)
-                .unwrap_or(p)
-                .trim_start_matches('/')
-                .to_owned()
-        };
-        let with: Vec<With> = with.iter().map(|(p, b)| (rel(p), b.clone())).collect();
-        let written = Box::pin(put_anew(store, die, (medium, nand), with, (&journal, &mut state))).await;
-        if let Err(e) = written {
-            close(&journal);
-            return Err(e);
+        let with: Vec<With> = with.iter().map(|(p, b)| (rel_to(dir, p), b.clone())).collect();
+        match Box::pin(put_anew(store, dir, now, with, (&journal, &mut state))).await {
+            Ok(w) => written = w,
+            Err(e) => {
+                close(&journal);
+                return Err(e);
+            }
         }
     }
-    let opened = match open_die(store, die, medium.len()).await {
-        Ok(f) if nand.is_empty() => Ok((f, None)),
-        Ok(f) => match open_die(store, &nand_path, nand.len()).await {
-            Ok(n) => Ok((f, Some(n))),
-            Err(e) => {
-                f.close();
-                Err(e)
-            }
-        },
-        Err(e) => Err(e),
-    };
-    match opened {
-        Ok((die, nand)) => Ok(Some(Kept {
-            die,
-            nand,
-            // the card's file, where the phone opened with it
-            card: if as_kept {
-                store.open_existing(&own_card(dir)).await
-            } else {
-                None
-            },
-            journal: Some(journal),
-            state,
-            given: VecDeque::new(),
-        })),
+    match Box::pin(open_memories(store, dir, now)).await {
+        Ok((die, nand)) => {
+            let ends = Box::pin(open_ends(store, dir, now.disk.is_some(), as_kept)).await;
+            let kept = Kept {
+                die,
+                nand,
+                ends,
+                journal: Some(journal),
+                state,
+                given: VecDeque::new(),
+            };
+            Ok(Some((kept, written)))
+        }
         Err(e) => {
             close(&journal);
             Err(e)
         }
     }
+}
+
+/// [`open_kept`] in IndexedDB: the die and what lies beside it put with the files `with` of the same moment, unless the
+/// folder already holds them (`as_kept`), then the die open; with what is in its DiskOnChip's file, where that was
+/// written.
+///
+/// # Errors
+/// As [`open_kept`]'s.
+async fn open_put_together(
+    store: &Store,
+    dir: &PhoneDir,
+    now: Memories<'_>,
+    with: &[(String, Vec<u8>)],
+    as_kept: bool,
+) -> Result<(SyncFile, Option<Written>), String> {
+    let die = dir.die();
+    let die = die.as_str();
+    let nand_path = nand_of(die);
+    let mut written = None;
+    if !as_kept {
+        let file;
+        let mut all: Vec<(&str, &[u8])> = vec![(die, now.die)];
+        if !now.nand.is_empty() {
+            all.push((&nand_path, now.nand));
+        }
+        if let Some(d) = now.disk {
+            let whole = Written::whole(d);
+            file = whole.1;
+            written = Some(whole.0);
+            all.push((&nand_path, &file));
+        }
+        all.extend(with.iter().map(|(p, b)| (p.as_str(), b.as_slice())));
+        store.put_together(&all).await?;
+    }
+    Ok((open_die(store, die, now.die.len()).await?, written))
+}
+
+/// The kept die, and the NAND beside it where the phone has one, open.
+///
+/// # Errors
+/// Why one of them does not open: neither is open then.
+async fn open_memories(
+    store: &Store,
+    dir: &PhoneDir,
+    now: Memories<'_>,
+) -> Result<(SyncFile, Option<SyncFile>), String> {
+    let path = dir.die();
+    let die = open_die(store, &path, now.die.len()).await?;
+    if now.nand.is_empty() {
+        return Ok((die, None));
+    }
+    match open_die(store, &nand_of(&path), now.nand.len()).await {
+        Ok(nand) => Ok((die, Some(nand))),
+        Err(e) => {
+            die.close();
+            Err(e)
+        }
+    }
+}
+
+/// The files that are added to at their ends, open, each by its path in the folder: the card's, where the phone opened
+/// with it (`as_kept`), and the DiskOnChip's, where the phone has one (`disk`). One that does not open is left out.
+async fn open_ends(store: &Store, dir: &PhoneDir, disk: bool, as_kept: bool) -> Vec<(String, SyncFile)> {
+    let card = as_kept.then(|| own_card(dir));
+    let disk = disk.then(|| nand_of(&dir.die()));
+    let mut ends = Vec::new();
+    for path in card.into_iter().chain(disk) {
+        if let Some(f) = store.open_existing(&path).await {
+            ends.push((rel_to(dir, &path), f));
+        }
+    }
+    ends
 }
 
 /// The phone's die and its NAND (`medium`, `nand`) and the files `with` of the same moment made the state its folder
@@ -1312,12 +1381,26 @@ async fn open_kept(
 /// The storage's.
 async fn put_anew(
     store: &Store,
-    die: &str,
-    (medium, nand): (&[u8], &[u8]),
+    dir: &PhoneDir,
+    now: Memories<'_>,
     with: Vec<With>,
     (journal, state): (&[SyncFile; 2], &mut Journal),
-) -> Result<(), String> {
+) -> Result<Option<Written>, String> {
     let files = [&journal[0], &journal[1]];
+    let (medium, nand) = (now.die, now.nand);
+    let die = dir.die();
+    let die = die.as_str();
+    let mut written = None;
+    if let Some(disk) = now.disk {
+        let path = nand_of(die);
+        if let Some(w) = Box::pin(disk_added(store, dir, (medium, disk), &with, (files, &mut *state))).await? {
+            return Ok(Some(w));
+        }
+        // none here, or one that is written whole: before the die, which is none without it
+        let (w, file) = Written::whole(disk);
+        store.write(&path, &file).await?;
+        written = Some(w);
+    }
     if !nand.is_empty() {
         let nand_path = nand_of(die);
         let old = open_die(store, die, medium.len()).await.ok();
@@ -1339,10 +1422,10 @@ async fn put_anew(
             let media = Media {
                 die: d,
                 nand: Some(n),
-                card: None,
+                ends: &[],
             };
             match state.commit(media, files, &s) {
-                Commit::Kept | Commit::KeptBehind(_) => Ok(()),
+                Commit::Kept | Commit::KeptBehind(_) => Ok(None),
                 Commit::NotKept(e) => Err(e),
             }
         });
@@ -1359,7 +1442,79 @@ async fn put_anew(
         store.write(&nand_path, nand).await?;
     }
     state.begin(files, (medium, nand), with)?;
-    store.write(die, medium).await
+    store.write(die, medium).await?;
+    Ok(written)
+}
+
+/// The die `medium` and the DiskOnChip `disk` made what the folder `dir` keeps, with the files `with`, where it has both
+/// already and the chip's file can take what differs at its end: one commit, as while the phone runs. Gives that file's
+/// state then. `None`, and nothing done, where the folder has no such two, or the file is better written whole: a chip of
+/// another phone's making, or too much that differs.
+///
+/// # Errors
+/// The storage's: the folder has the state it had.
+async fn disk_added(
+    store: &Store,
+    dir: &PhoneDir,
+    (medium, disk): (&[u8], &Disk),
+    with: &[With],
+    (files, state): ([&SyncFile; 2], &mut Journal),
+) -> Result<Option<Written>, String> {
+    let die = dir.die();
+    let path = nand_of(&die);
+    let Ok(old) = open_die(store, &die, medium.len()).await else {
+        return Ok(None);
+    };
+    let Some(file) = store.open_existing_waiting(&path, owner::WAIT_MS).await else {
+        old.close();
+        return Ok(None);
+    };
+    let ends = [(rel_to(dir, &path), file)];
+    let mut lay = |ends: &[(String, SyncFile); 1]| -> Result<Option<Written>, String> {
+        let [(rel, file)] = ends;
+        let there = file.read_all()?;
+        let (Some(end), Ok(was)) = (End::of(&there), Disk::open(&there)) else {
+            return Ok(None);
+        };
+        drop(there);
+        let Some(mut w) = Written::opened(&was, end) else {
+            return Ok(None);
+        };
+        let Some(a) = w.add(disk) else {
+            return Ok(None);
+        };
+        let added = Added {
+            path: rel.clone(),
+            at: a.at,
+            after: a.after,
+            bytes: a.bytes,
+        };
+        let s = State {
+            image: medium,
+            nand: &[],
+            block: crate::driver::BLOCK,
+            changed: &differing(&old, medium)?,
+            with,
+            added: if added.bytes.is_empty() {
+                &[]
+            } else {
+                std::slice::from_ref(&added)
+            },
+        };
+        let media = Media {
+            die: &old,
+            nand: None,
+            ends,
+        };
+        match state.commit(media, files, &s) {
+            Commit::Kept | Commit::KeptBehind(_) => Ok(Some(w)),
+            Commit::NotKept(e) => Err(e),
+        }
+    };
+    let done = lay(&ends);
+    old.close();
+    ends[0].1.close();
+    done
 }
 
 /// The blocks of the open file `was` that differ from `now`, of its size.
@@ -1407,17 +1562,27 @@ async fn keep_later_on(w: &Shared, dir: PhoneDir) {
         let Ok(held) = settle(&store, &dir, 0.0).await else {
             continue;
         };
-        let (medium, nand, with) = {
+        let (medium, nand, disk, with) = {
             let wb = w.borrow();
             match wb.phone.as_ref() {
                 Some(p) if p.dir() == dir.path && p.keep_wanted() => {
                     let nand = p.kept_nand().into_owned();
-                    (p.kept_medium().into_owned(), nand, p.kept_with(now_unix()))
+                    (
+                        p.kept_medium().into_owned(),
+                        nand,
+                        p.kept_disk(),
+                        p.kept_with(now_unix()),
+                    )
                 }
                 _ => return,
             }
         };
-        let Ok(Some(k)) = Box::pin(open_kept(&store, &dir, (&medium, &nand), &with, false, held)).await else {
+        let now = Memories {
+            die: &medium,
+            nand: &nand,
+            disk: disk.as_ref().map(|(d, _)| d),
+        };
+        let Ok(Some((k, written))) = Box::pin(open_kept(&store, &dir, now, &with, false, held)).await else {
             continue;
         };
         // still the same phone, still unkept: kept from now on; else let go
@@ -1431,7 +1596,12 @@ async fn keep_later_on(w: &Shared, dir: PhoneDir) {
             return;
         }
         w.borrow_mut().services.keep = Some(k);
-        let _ = crate::web::with_phone(w, |p, host| p.keep_on(host, (medium, nand)));
+        let _ = crate::web::with_phone(w, |p, host| {
+            p.keep_on(host, (medium, nand));
+            if let (Some(written), Some((_, count))) = (written, disk) {
+                p.disk_kept(written, count);
+            }
+        });
         return;
     }
 }

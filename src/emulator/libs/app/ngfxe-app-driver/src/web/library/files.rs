@@ -599,7 +599,10 @@ pub(in crate::web) async fn kept_state(store: &Store, dir: &PhoneDir) -> Result<
     let at = clock
         .and_then(|b| ngfxe_host::rtc::parse(&b).ok())
         .map(|s| s.saved_unix as f64 * 1_000.0);
-    die.append(&mut nand);
+    // a DiskOnChip is no memory the reader of the phone's files knows
+    if !ngfxe_card::disk::is_file(&nand) {
+        die.append(&mut nand);
+    }
     let card = ngfxe_emu_session::open::media::beside(&dir.die(), ngfxe_emu_session::open::media::SIM);
     let sim = kept_with(store, dir, &with, &card).await?;
     Ok(Some(KeptState { die, at, sim }))

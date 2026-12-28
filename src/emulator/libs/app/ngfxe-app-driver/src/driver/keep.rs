@@ -614,6 +614,32 @@ impl<E: Opens> Phone<E> {
         self.kept.cache_cleared();
     }
 
+    /// The phone's DiskOnChip as the session holds it now, with its count of changes; `None` for a phone that has none. The
+    /// host that writes it with the die says so ([`Phone::disk_kept`]).
+    #[cfg(target_arch = "wasm32")]
+    #[must_use]
+    pub fn kept_disk(&self) -> Option<(ngfxe_card::disk::Disk, u64)> {
+        Some((self.s.disk()?, self.s.disk_changes()?))
+    }
+
+    /// The folder has the DiskOnChip that [`Phone::kept_disk`] gave with `count`, in the file `written`: what changed since
+    /// goes to that file's end.
+    #[cfg(target_arch = "wasm32")]
+    pub fn disk_kept(&mut self, written: ngfxe_card::disk::Written, count: u64) {
+        self.beside.disk_kept_as(written, Some(count));
+    }
+
+    /// Whether the file `path` in storage is one that what changed is added to: the phone's memory card's, or its
+    /// DiskOnChip's.
+    #[cfg(target_arch = "wasm32")]
+    #[must_use]
+    pub fn adds_to(&self, path: &str) -> bool {
+        use ngfxe_emu_session::open::media::{MMC, beside};
+        let dir = ngfxe_app_model::store::layout::PhoneDir { path: self.dir.clone() };
+        path == beside(&dir.die(), MMC)
+            || (self.s.disk_changes().is_some() && path == beside(&dir.die(), crate::kept::NAND))
+    }
+
     /// Keeps the state from now on: the host opened its keep after all, writing its die whole as `medium` and its NAND
     /// as `nand` (the base each commit is diffed against). Reported once; `false` where nothing waited to be kept.
     pub fn keep_on<H: Host>(&mut self, h: &mut H, (medium, nand): (Vec<u8>, Vec<u8>)) -> bool {
@@ -678,7 +704,7 @@ impl<E: Opens> Phone<E> {
         let die = crate::kept::medium(&self.s);
         let blocks = self.kept.dirty(&die);
         // once a keep: the files a medium beside the die is written whole in, the NAND's blocks for the reader of the files,
-        // and a memory card's pieces for its file's end
+        // and a memory card's pieces and a DiskOnChip's blocks for their files' ends
         let beside = self.beside.changed(&self.s, &die_path, (h.adds(), h.nand_by_blocks()));
         // the NAND's blocks go on from the die's, for the reader of the files
         let of_die = die.len().div_ceil(BLOCK);
@@ -832,7 +858,9 @@ impl<E: Opens> Phone<E> {
             return true;
         }
         self.persist(h, "finish");
-        still_at(self.s.status().guest_us, self.kept.changes()) && !self.card_busy()
+        let now = self.s.status().guest_us;
+        let disk = self.beside.disk_moved().map(|at| (0, at));
+        still_at(now, self.kept.changes()) && still_at(now, disk.as_slice()) && !self.card_busy()
     }
 
     /// Lets a phone that is about to be closed finish what it writes. The phone answers (a photo saved, a file received)
@@ -856,7 +884,8 @@ impl<E: Opens> Phone<E> {
         let same = self.kept.dirty(&crate::kept::medium(&self.s)).is_empty()
             && !self.beside.nand_changed(&crate::kept::nand(&self.s));
         let changed = if same {
-            self.kept.changes().iter().map(|(_, at)| *at).max().unwrap_or(0)
+            let blocks = self.kept.changes().iter().map(|(_, at)| *at);
+            blocks.chain(self.beside.disk_moved()).max().unwrap_or(0)
         } else {
             now
         };
@@ -904,6 +933,11 @@ impl<E: Opens> Phone<E> {
             } else {
                 f.changed = now;
                 memory.lay(&mut f.seen, &blocks);
+            }
+            // its DiskOnChip is not read: when it was last seen to change stands for it
+            if let Some(at) = self.beside.disk_moved().filter(|at| !quiet(now, *at)) {
+                f.changed = f.changed.max(at);
+                through = false;
             }
         }
         if !through {

@@ -204,7 +204,7 @@ impl Folder {
         Media {
             die: &self.die,
             nand: None,
-            card: None,
+            ends: &[],
         }
     }
 
@@ -763,7 +763,7 @@ fn commit_two((f, nand): (&Folder, &Fake), j: &mut Journal, kept: &[Vec<u8>; 2],
     let media = Media {
         die: &f.die,
         nand: Some(nand),
-        card: None,
+        ends: &[],
     };
     j.commit(media, f.files(), &s)
 }
@@ -774,7 +774,7 @@ fn opened_two(f: &Folder, nand: &Fake) -> ([Vec<u8>; 2], Vec<With>) {
     let media = Media {
         die: &f.die,
         nand: Some(nand),
-        card: None,
+        ends: &[],
     };
     let with = recover(media, &f.files()).unwrap().map(|r| r.with).unwrap_or_default();
     ([f.die.bytes(), nand.bytes()], with)
@@ -874,8 +874,13 @@ fn piece(n: u8) -> Vec<u8> {
 
 /// The piece `n` added to a card's file of the pieces before it.
 fn adds(n: u8) -> Added {
+    adds_to("media/card.mmc", n)
+}
+
+/// The same, to the file `path`.
+fn adds_to(path: &str, n: u8) -> Added {
     Added {
-        path: "media/card.mmc".to_owned(),
+        path: path.to_owned(),
         at: piece(0).len() as u64 * u64::from(n),
         after: u64::from(n - 1),
         bytes: piece(n),
@@ -886,49 +891,56 @@ fn card_of(pieces: u8) -> Vec<u8> {
     (0..=pieces).flat_map(piece).collect()
 }
 
-/// A memory card's file is of the die's own moment, wherever a commit is cut, once and twice, and a card that is
-/// another one by then is left as it is.
+/// A memory card's file, and a DiskOnChip's beside it, is of the die's own moment, wherever a commit is cut, once and
+/// twice, and one that is another by then is left as it is.
 #[test]
-fn a_memory_card_is_never_of_another_moment_than_the_die() {
+fn a_file_that_is_added_to_is_never_of_another_moment_than_the_die() {
+    const PATHS: [&str; 2] = ["media/card.mmc", "media/main.nand"];
     let s: Vec<Vec<u8>> = vec![
         state(0),
         with(&state(0), &state(100), &[1]),
         with(&with(&state(0), &state(100), &[1]), &state(200), &[2]),
     ];
-    let commit = |f: &Folder, card: &Fake, j: &mut Journal, n: usize| {
+    let ends = |f: &Folder, held: [&[u8]; 2]| -> [(String, Fake); 2] {
+        core::array::from_fn(|k| (PATHS[k].to_owned(), Fake::new(held[k], &f.faults)))
+    };
+    let commit = |f: &Folder, ends: &[(String, Fake)], j: &mut Journal, n: usize| {
         let files = card_and_clock(n as u8);
+        // the second file is added to first at the second commit
+        let added: Vec<Added> = PATHS[..n]
+            .iter()
+            .map(|p| adds_to(p, if *p == PATHS[1] { 1 } else { n as u8 }))
+            .collect();
         let state = State {
             image: &s[n],
             nand: &[],
             block: B,
             changed: &diff(&s[n - 1], &s[n]),
             with: &files,
-            added: &[adds(n as u8)],
+            added: &added,
         };
-        let media = Media {
-            card: Some(card),
-            ..f.media()
-        };
+        let media = Media { ends, ..f.media() };
         j.commit(media, f.files(), &state)
     };
-    let opened = |f: &Folder, card: &Fake| {
+    let opened = |f: &Folder, ends: &[(String, Fake)]| {
         f.faults.clear();
-        let mut read = card.bytes();
+        let mut read: Vec<Vec<u8>> = ends.iter().map(|(_, f)| f.bytes()).collect();
         let journal = [f.journal[0].bytes(), f.journal[1].bytes()];
         let views: Vec<&[u8]> = journal.iter().map(Vec::as_slice).collect();
         let (_, added) = committed(&views, &mut f.die.bytes(), &mut [], &views).expect("no commit between the reads");
-        added.iter().for_each(|a| a.lay_on(&mut read));
-        let media = Media {
-            card: Some(card),
-            ..f.media()
-        };
+        for a in &added {
+            let k = PATHS.iter().position(|p| *p == a.path).expect("one of them");
+            a.lay_on(&mut read[k]);
+        }
+        let media = Media { ends, ..f.media() };
         recover(media, &f.files()).unwrap();
-        assert_eq!(read, card.bytes(), "read as it is opened");
-        (f.die.bytes(), card.bytes())
+        let held: Vec<Vec<u8>> = ends.iter().map(|(_, f)| f.bytes()).collect();
+        assert_eq!(read, held, "read as it is opened");
+        (f.die.bytes(), held)
     };
     let ops = |cuts: &[usize], torn: bool| {
         let f = Folder::new(&s[0]);
-        let card = Fake::new(&card_of(0), &f.faults);
+        let ends = ends(&f, [&card_of(0), &card_of(0)]);
         let mut j = Journal::new();
         let mut kept = 0;
         let mut ops = 0;
@@ -938,19 +950,19 @@ fn a_memory_card_is_never_of_another_moment_than_the_die() {
             f.faults.at.set(cuts.get(n - 1).map(|c| start + c));
             f.faults.torn.set(torn);
             // a state that is not kept is given again with the next: here the session ends with it
-            if matches!(commit(&f, &card, &mut j, n), Commit::NotKept(_)) {
+            if matches!(commit(&f, &ends, &mut j, n), Commit::NotKept(_)) {
                 break;
             }
             kept = n;
             ops = f.faults.ops.get() - start;
         }
-        let now = opened(&f, &card);
-        let whole = |n: usize| (s[n].clone(), card_of(n as u8));
+        let now = opened(&f, &ends);
+        let whole = |n: usize| (s[n].clone(), vec![card_of(n as u8), card_of(u8::from(n == 2))]);
         assert!(
             now == whole(kept) || (kept < 2 && now == whole(kept + 1)),
             "cut at {cuts:?} (torn: {torn}), {kept} kept"
         );
-        assert_eq!(opened(&f, &card), now, "opened twice");
+        assert_eq!(opened(&f, &ends), now, "opened twice");
         ops
     };
     let n = ops(&[], false);
@@ -961,14 +973,15 @@ fn a_memory_card_is_never_of_another_moment_than_the_die() {
             }
         }
     }
-    // another card in the slot
+    // another card in the slot: the other file has what it is given all the same
     let f = Folder::new(&s[0]);
-    let other = Fake::new(&[9; 40], &f.faults);
+    let other = ends(&f, [&[9; 40], &card_of(0)]);
     let mut j = Journal::new();
     assert!(matches!(commit(&f, &other, &mut j, 1), Commit::KeptBehind(_)));
-    assert!(j.behind() && j.card_behind());
-    assert_eq!(opened(&f, &other), (s[1].clone(), vec![9; 40]));
-    j.card_anew();
+    assert!(matches!(commit(&f, &other, &mut j, 2), Commit::KeptBehind(_)));
+    assert!(j.behind() && j.end_behind(PATHS[0]) && !j.end_behind(PATHS[1]));
+    assert_eq!(opened(&f, &other), (s[2].clone(), vec![vec![9; 40], card_of(1)]));
+    j.end_anew(PATHS[0]);
     assert!(!j.behind());
 }
 
