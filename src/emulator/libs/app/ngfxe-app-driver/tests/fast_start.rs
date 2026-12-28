@@ -27,6 +27,7 @@ use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, Page
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_model::options::BuzzerChoice;
+use ngfxe_app_proto::protocol::sound_ring::Hearing;
 use ngfxe_app_shell::image::{PhoneImage, identify_file};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
@@ -43,6 +44,8 @@ const BUILDS: &[&str] = if cfg!(feature = "wd2") {
 };
 /// The host time a slice takes, microseconds: four times as fast as the phone.
 const SLICE_COSTS: u64 = 1_000;
+/// What a slice lasts on the phone, microseconds: a computer that needs more is slower than the phone.
+const REAL_TIME: u64 = 4_000;
 /// The phone's time each start is followed for, microseconds: past the end of the fast start, 26.5 s with the 7610.
 const FOLLOWED: u64 = 30_000_000;
 /// How far a chunk of sound may stand from its place in time, microseconds: the 50 ms an output holds before it plays,
@@ -53,8 +56,8 @@ const OFF_BY: u64 = 66_000;
 type Chunk = (u64, u64, Vec<i16>);
 
 /// An output as the browser's worklet is one (`@ngfxe/core`'s `src/audio-worklet.ts`), in short: a ring that plays once
-/// 50 ms are in it, or a queue's length of a sound that starts after 300 ms of silence. An adaptive queue plays a sound at
-/// once (`calm`) until the ring ran dry, unless it is told that one begins.
+/// 50 ms are in it, or a queue's length of a sound that starts after 300 ms of silence, its faint beginning too. An adaptive
+/// queue plays a sound at once (`calm`) until the ring ran dry, unless it is told that one begins.
 struct Output {
     queue: usize,
     adaptive: bool,
@@ -65,14 +68,14 @@ struct Output {
     plays: bool,
     at: u64,
     since_loud: usize,
+    /// Tells the faint beginning of a sound from a soft place in one that goes on.
+    hearing: Hearing,
     /// The place of the last sample of a sound it played, and when it played it, microseconds.
     last: Option<(u64, u64)>,
     /// The times it stood still within a sound.
     gaps: usize,
-    /// The samples of a sound it played, the faint ones it let go before a sound's first loud one (the worklet's rule
-    /// where it isn't told that the sound begins), and those it let go besides.
+    /// The samples of a sound it played, and those it let go.
     played: usize,
-    faint: usize,
     lost: usize,
 }
 
@@ -87,10 +90,10 @@ impl Default for Output {
             plays: false,
             at: 0,
             since_loud: usize::MAX / 2,
+            hearing: Hearing::default(),
             last: None,
             gaps: 0,
             played: 0,
-            faint: 0,
             lost: 0,
         }
     }
@@ -135,16 +138,18 @@ impl Output {
     fn push(&mut self, now: u64, first: u64, samples: &[i16]) {
         self.play_to(now);
         for (place, &s) in (first..).zip(samples) {
-            if s.unsigned_abs() >= 256 {
-                if self.queue > 0
-                    && !self.calm
-                    && self.goal <= Self::TARGET
-                    && self.since_loud >= 4_800
-                    && self.since_loud >= self.ring.len()
-                {
-                    self.faint += Self::heard(self.ring.drain(..));
+            self.hearing.sample(s.unsigned_abs());
+            let begins = self.queue > 0
+                && !self.calm
+                && self.goal <= Self::TARGET
+                && self.since_loud >= 4_800
+                && self.since_loud >= self.ring.len();
+            if s.unsigned_abs() >= 256 || (begins && self.hearing.rested() && s.unsigned_abs() > FLOOR) {
+                if begins {
+                    self.lost += Self::heard(self.ring.drain(..));
                     (self.plays, self.goal) = (false, self.queue);
                 }
+                self.hearing.loud();
                 self.since_loud = 0;
             } else {
                 self.since_loud += 1;
@@ -173,6 +178,7 @@ impl Output {
             self.lost += Self::heard(self.ring.drain(..));
             (self.plays, self.goal) = (false, self.queue);
         }
+        self.hearing.loud();
         self.since_loud = 0;
     }
 }
@@ -399,8 +405,8 @@ fn a_fast_start_changes_nothing_but_the_wait() {
 }
 
 /// An output plays every sound of the start to its end and without a gap, the short ones too: with no queue on a computer
-/// sixteen times as fast as the phone, and behind an adaptive queue, as a browser has, on one four times as fast and on one
-/// that takes a quarter longer than the phone.
+/// sixteen times as fast as the phone, behind a queue on one four times as fast, and behind an adaptive one, as a browser
+/// has, on that too and on one that takes a quarter longer than the phone. A start as ever has gaps on the last alone.
 #[test]
 #[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
 fn every_sound_of_a_fast_start_is_played_to_its_end() {
@@ -410,10 +416,11 @@ fn every_sound_of_a_fast_start_is_played_to_its_end() {
         };
         for (queue_ms, adaptive, costs) in [
             (0, false, SLICE_COSTS / 4),
+            (1_500, false, SLICE_COSTS),
             (1_500, true, SLICE_COSTS),
             (1_500, true, 5_000),
         ] {
-            let mut played = [(0, 0); 2];
+            let mut played = [0; 2];
             for (fast, played) in [false, true].into_iter().zip(&mut played) {
                 let mut s = Started::new(&die, fast);
                 s.p.audio_queue(queue_ms);
@@ -428,8 +435,8 @@ fn every_sound_of_a_fast_start_is_played_to_its_end() {
                     "{build}: fast {fast}, a queue of {queue_ms} ms: samples not played"
                 );
                 assert!(
-                    !fast || o.gaps == 0,
-                    "{build}: a queue of {queue_ms} ms, {costs} us a slice: {} gaps in its sounds",
+                    o.gaps == 0 || (!fast && costs > REAL_TIME),
+                    "{build}: fast {fast}, a queue of {queue_ms} ms, {costs} us a slice: {} gaps in its sounds",
                     o.gaps
                 );
                 assert_eq!(
@@ -437,16 +444,14 @@ fn every_sound_of_a_fast_start_is_played_to_its_end() {
                     0,
                     "{build}: still to play at the end"
                 );
-                *played = (o.played, o.faint);
+                *played = o.played;
             }
             let [ever, fast] = played;
             say(&format!(
-                "{build}: a queue of {queue_ms} ms, {costs} us a slice: {} samples of its sounds played, {} faint ones let go \
-                 before a loud one; as ever {} and {}",
-                fast.0, fast.1, ever.0, ever.1
+                "{build}: a queue of {queue_ms} ms, {costs} us a slice: {fast} samples of its sounds played, as ever {ever}"
             ));
-            assert!(ever.0 > 0, "{build}: its start made no sound");
-            assert_eq!(fast, (ever.0 + ever.1, 0), "{build}: samples not played");
+            assert!(ever > 0, "{build}: its start made no sound");
+            assert_eq!(fast, ever, "{build}: samples not played");
         }
     }
 }

@@ -3,7 +3,7 @@
 // twice (the first start fills the start-up cache), then twice with the box ticked. A key pressed at once brings the first
 // of these to its own speed. The first forty seconds of the other take less of the clock on a computer faster than the
 // phone, every sound of its start is heard as in the start as ever, whole and without a gap, and it goes on at its own
-// speed. The driver's rows (`TraceRow`, a tenth of a second each) say how the phone's time went beside the clock's; a tap
+// speed. On such a computer every one of the starts plays each sound in one piece. The driver's rows (`TraceRow`, a tenth of a second each) say how the phone's time went beside the clock's; a tap
 // behind the sound's worklet, before the page's volume, what is heard. The page and the die's phone are the harness's (`h`).
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import { configure, guestMs, key, PHONE_KEYS, powerOn, saveConfig, setOption, state, stop } from "./drive.mjs";
@@ -21,6 +21,8 @@ const MARKS = { heard: 32 / 32768, quiet: 0.5 };
 /** What is over the mark for less than this, ms, is no sound: a peak that just reaches the mark is over it in one start and
  *  not in the next, by where the output's own samples fall. */
 const PEAK_MS = 1;
+/** And in the driver's rows: a sound reaches this level, of 32,768 (`sound_ring::QUIET`). */
+const LOUD = 256;
 /** The queue a page keeps before a sound, ms (`ngfxe_app_proto`'s `sound_ring`), and a target's worth of silence. */
 const QUEUE_MS = 1600;
 /** How far what is heard of a start may be from what is heard of the starts as ever: a hundredth, and as many ms at least.
@@ -118,18 +120,20 @@ export function sumOf(heard, made = Infinity) {
   return { lasted: sum("lasted") + gaps.reduce((ms, gap) => ms + gap, 0), played: sum("played") };
 }
 
-/** How long the sounds in a start's `rows` lasted, those of its tune, as the phone made them, ms of its own time: at least and at most, for a row
- *  says what it holds, not where in it. */
+/** The sounds of a start's tune as the phone made them, by its `rows`: how many, and how long they lasted, ms of its own
+ *  time, at least and at most, for a row says what it holds, not where in it. */
 export function madeOf(rows) {
-  const sounds = [];
+  const runs = [];
   for (let i = 1; i < rows.length; i++) {
     if (rows[i][2] <= MARKS.heard * 32768 || rows[i][1] > TUNE_MS) continue;
-    const last = sounds.at(-1);
+    const last = runs.at(-1);
     if (last && rows[i - 1][1] - rows[last.to][1] <= 1000 * MARKS.quiet) last.to = i;
-    else sounds.push({ from: i, to: i });
+    else runs.push({ from: i, to: i });
   }
+  const sounds = runs.filter(({ from, to }) => rows.slice(from, to + 1).some((r) => r[2] >= LOUD));
   const sum = (part) => sounds.reduce((ms, s) => ms + part(s), 0);
   return {
+    sounds: sounds.length,
     least: sum(({ from, to }) => Math.max(0, rows[to - 1][1] - rows[from][1])),
     most: sum(({ from, to }) => rows[to][1] - rows[from - 1][1]),
   };
@@ -210,14 +214,17 @@ export async function fastStart(h) {
     const afterKey = fromKey(keyed);
     await box(name, false);
     const own = (pace) => Math.abs(pace - 1) <= PACE;
-    // a gap adds a sound to those the phone made and takes none away
-    const made = Math.min(...[first, ever, keyed, fast].map((s) => soundsOf(s.heard).length));
-    for (const s of [first, ever, keyed, fast]) Object.assign(s, sumOf(s.heard, made));
-    const slower = ever.took > FOLLOWED_MS + SLOWER_MS;
+    const starts = [first, ever, keyed, fast];
+    const made = madeOf(ever.rows);
+    for (const s of starts) Object.assign(s, sumOf(s.heard, made.sounds));
+    const isSlower = (s) => s.took > FOLLOWED_MS + SLOWER_MS;
+    const slower = isSlower(ever);
     const checks = {
-      ...heardAs(fast, [first, ever], keyed, madeOf(ever.rows), slower),
+      ...heardAs(fast, [first, ever], keyed, made, slower),
+      // a gap of half a second makes two sounds of one
+      one_piece: starts.every((s) => isSlower(s) || soundsOf(s.heard).length <= made.sounds),
       // every sample of the output was looked at
-      all_looked_at: first.missed + ever.missed + fast.missed === 0,
+      all_looked_at: starts.every((s) => s.missed === 0),
       sooner: fast.took < ever.took || slower,
       own_speed_after: own(fast.after) || fast.after >= ever.after - PACE,
       own_speed_after_a_key: afterKey <= Math.max(1, fromKey(ever)) + PACE,
@@ -234,7 +241,7 @@ export async function fastStart(h) {
     return {
       ok,
       checks,
-      made: { sounds: made, ...madeOf(ever.rows) },
+      made,
       first: said(first),
       ever: said(ever),
       fast: said(fast),

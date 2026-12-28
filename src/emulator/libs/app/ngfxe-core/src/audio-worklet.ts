@@ -40,6 +40,10 @@
 // samples flushed. Adaptive (the node's `adaptive` parameter): calm from the start and after a pause or a restore, so
 // the sound plays at once, in step, until the first run dry, trim or stall arms the queue (that gap is heard once).
 //
+// A sound may begin faint: after a silence its first sample above a lower mark (`FAINT`) is the onset of one that would
+// queue, so its beginning waits with the rest and it is heard in one piece. Not in the 300 ms after a key, where the
+// first loud sample is the key's own sound; and such a sound, with nothing loud in it yet, is no silence to be let go.
+//
 // The core's "queue" says that a sound begins with what it sends next: that is the onset, calm or not, so what is faint
 // in its beginning waits with the rest. A phone started as fast as the machine can (ngfxe-app-driver's driver/start.rs)
 // sends none of its silence, so the ring wouldn't run dry before a tune the machine then plays too slowly.
@@ -99,6 +103,8 @@ const WORKLET_NAME = "ngfxe-pcm";
 // input); and no onset this soon after a key. Every host's rules (`SOUND_RING`).
 const QUIET = SOUND_RING.quiet / 32768;
 const SOFT = SOUND_RING.soft;
+// a sound's faint beginning is above this (module head)
+const FAINT = SOUND_RING.faint / 32768;
 const ONSET_QUIET = SOUND_RING.onset_quiet;
 const KEY_HOLDOFF_MS = SOUND_RING.key_holdoff_ms;
 const KEY_HOLDOFF_SAMPLES = (KEY_HOLDOFF_MS * IN_RATE) / 1000;
@@ -150,6 +156,7 @@ class NgfxePcm extends AudioWorkletProcessor {
   private soft = 0; // the input samples other than 0, less those that were 0, up to twice `SOFT`
   private silent = 0; // input samples since the last one heard, loud or in soft music (`hears`)
   private rested = true; // a silence of 300 ms came since the last loud sample
+  private faint = false; // a sound began with a faint sample or the core's word, and nothing in it was loud yet
   // Date.now() of the last run drys, the oldest first
   private readonly dries: number[] = Array<number>(BEHIND_DRIES).fill(-Infinity);
   private keyLeft = 0; // samples left in the key interval, including any silence the sink lets go
@@ -201,6 +208,7 @@ class NgfxePcm extends AudioWorkletProcessor {
         this.rested = true;
         this.sinceLoud = Math.max(ONSET_QUIET, this.count);
         this.loud();
+        this.faint = true;
       } else if (vibra !== undefined) {
         // placed where the sound before it ends; an on is also a sound's start (module head: placed first, so an onset
         // keeps it); taken at once if all that sound has gone
@@ -289,6 +297,7 @@ class NgfxePcm extends AudioWorkletProcessor {
     this.goal = TARGET;
     this.onsetAt = 0;
     this.keyLeft = 0;
+    this.faint = false;
   }
 
   // A key while a queued sound waits (module head): the queue is cut back to the target (or a run's floor, the node's
@@ -310,15 +319,9 @@ class NgfxePcm extends AudioWorkletProcessor {
   // samples are in, and the wait is logged (kind 13); a key's own sound, never queued, is logged too (kind 14). Either
   // way the quiet count restarts here.
   private loud(offset = 0): void {
-    if (
-      this.queue > 0 &&
-      !this.calm &&
-      this.goal === TARGET &&
-      this.sinceLoud >= ONSET_QUIET &&
-      this.sinceLoud >= this.count
-    ) {
+    if (this.queues()) {
       const now = Date.now();
-      if (now - this.keyAt <= KEY_HOLDOFF_MS || offset < this.keyLeft) {
+      if (this.keyed(now, offset)) {
         this.logGap(now, 0, GAP_KINDS.key_at_once);
       } else if (!this.rested && !this.behind(now)) {
         // a soft place in a sound that goes on: it plays on, in step where the machine kept up
@@ -342,7 +345,24 @@ class NgfxePcm extends AudioWorkletProcessor {
     }
     this.sinceLoud = 0;
     this.rested = false;
+    this.faint = false;
     this.draining = false; // a sound ends a silence being let go (module head)
+  }
+
+  // Whether a loud sample now is an onset, but for a key's own sound and a soft place (`loud`).
+  private queues(): boolean {
+    return (
+      this.queue > 0 &&
+      !this.calm &&
+      this.goal === TARGET &&
+      this.sinceLoud >= ONSET_QUIET &&
+      this.sinceLoud >= this.count
+    );
+  }
+
+  // Whether the sample at `offset` of a chunk come in at `now` is a key's own sound.
+  private keyed(now: number, offset: number): boolean {
+    return now - this.keyAt <= KEY_HOLDOFF_MS || offset < this.keyLeft;
   }
 
   // Whether the next input sample is heard, `level` its magnitude, of two channels the larger (the twin of
@@ -372,9 +392,14 @@ class NgfxePcm extends AudioWorkletProcessor {
       }
       if (level >= QUIET) {
         this.loud(i);
+      } else if (level > FAINT && this.rested && this.queues() && !this.keyed(Date.now(), i)) {
+        // a sound that begins faint (module head)
+        this.loud(i);
+        this.faint = true;
       } else {
         this.sinceLoud++;
-        if (this.sinceLoud >= DRAIN_SILENCE && this.count > TARGET && (this.calm || steady)) {
+        const quiet = this.faint ? Math.min(this.silent, this.sinceLoud) : this.sinceLoud;
+        if (quiet >= DRAIN_SILENCE && this.count > TARGET && (this.calm || steady)) {
           this.calm = true;
           this.draining = true;
           this.flushed++;

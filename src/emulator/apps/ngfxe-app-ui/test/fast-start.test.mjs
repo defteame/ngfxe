@@ -111,14 +111,16 @@ test("a computer slower than the phone has gaps in the starts as ever, and one w
   assert.equal(heardAs(less, [begun, less], begun, MADE).played, false);
 });
 
-test("the rows say how long the phone made its sounds, to a row at each end", () => {
+test("the rows say how many sounds the phone made and how long, to a row at each end", () => {
   const start = rows(
     40,
     () => 1,
     (g) => (g >= 500 && g < 1000) || (g >= 1200 && g < 1300) || (g >= 2500 && g < 3000),
   );
-  assert.deepEqual(madeOf(start), { least: 600 + 300, most: 800 + 500 });
-  assert.deepEqual(madeOf([]), { least: 0, most: 0 });
+  assert.deepEqual(madeOf(start), { sounds: 2, least: 600 + 300, most: 800 + 500 });
+  assert.deepEqual(madeOf([]), { sounds: 0, least: 0, most: 0 });
+  // a peak by itself is no sound
+  assert.deepEqual(madeOf(start.map(([t, g, l]) => [t, g, g === 3700 ? 41 : l])), madeOf(start));
   // a message's sound after the tune is not the start's
   assert.deepEqual(madeOf([...start, [30_000, 27_000, 3], [30_100, 27_100, 900], [30_200, 27_200, 3]]), madeOf(start));
 });

@@ -1465,6 +1465,7 @@ fn a_phone_starts_fast_where_that_is_chosen() {
         &[
             "played",
             "lasted",
+            "one_piece",
             "all_looked_at",
             "sooner",
             "own_speed_after",

@@ -26,7 +26,7 @@ use crate::native::output::{Output, Outputs};
 use crate::native::resample::{Heard, RING_MS, Steered, resync_excess};
 use ngfxe_app_proto::protocol::AudioGap;
 use ngfxe_app_proto::protocol::sound_ring::{
-    Behind, DRAIN_CALM_US, DRAIN_SILENCE, Hearing, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET, QUIET,
+    Behind, DRAIN_CALM_US, DRAIN_SILENCE, FAINT, Hearing, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET, QUIET,
     STEADY_BAND_PCT, TARGET_MS,
 };
 
@@ -290,6 +290,8 @@ pub(crate) struct AudioSink {
     key_left: usize,
     /// Tells a silence from a soft place in a sound that goes on.
     hearing: Hearing,
+    /// A sound began with a sample above [`FAINT`] or the driver's word, and nothing in it was loud yet.
+    faint: bool,
 }
 
 impl AudioSink {
@@ -304,6 +306,7 @@ impl AudioSink {
         self.shared.queue_next.store(false, Relaxed);
         self.shared.drop_to(self.shared.written.load(Relaxed));
         self.key_left = 0;
+        self.faint = false;
     }
 
     /// A sound begins with the samples pushed next, and waits for the queue as after a slowdown
@@ -311,6 +314,7 @@ impl AudioSink {
     pub(crate) fn queue_next(&mut self) {
         let s = &self.shared;
         self.hearing.loud();
+        self.faint = true;
         s.since_loud.store(0, Relaxed);
         s.draining.store(false, Relaxed);
         s.calm.store(false, Relaxed);
@@ -332,8 +336,8 @@ impl AudioSink {
         }
         self.shared.produced.fetch_add(pcm.len() as u64, Relaxed);
         let room = self.producer.slots().min(pcm.len());
-        // the queue's onset: the first loud sample after a silence, with no key just before and the cushion not let go;
-        // where it begins, so the callback drops the silence queued before it
+        // the queue's onset: the first loud sample after a silence, or the first of a faint beginning, with no key just
+        // before and the cushion not let go; where it begins, so the callback drops the silence queued before it
         let s = &self.shared;
         let written = s.written.load(Relaxed);
         let mut since = s.since_loud.load(Relaxed);
@@ -357,9 +361,10 @@ impl AudioSink {
             let half = side.get(i).copied().unwrap_or(0);
             let level = v.unsigned_abs().max(half.unsigned_abs());
             self.hearing.sample(level);
+            let queues = since >= ONSET_QUIET && since >= unread + at && !keyed && i >= key_left && !calm;
             if level >= QUIET {
                 let rested = self.hearing.loud();
-                if since >= ONSET_QUIET && since >= unread + at && !keyed && i >= key_left && !calm {
+                if queues {
                     if rested || Behind::lately(behind, now) {
                         s.onset_at.store(written + at, Relaxed);
                     } else if queued && !held && steady {
@@ -369,10 +374,24 @@ impl AudioSink {
                     }
                 }
                 since = 0;
+                self.faint = false;
+                draining = false;
+            } else if level > FAINT && self.hearing.rested() && queues && queued && !held {
+                // a sound that begins faint: its beginning waits with the rest of it
+                self.hearing.loud();
+                s.onset_at.store(written + at, Relaxed);
+                since = 0;
+                self.faint = true;
                 draining = false;
             } else {
                 since += 1;
-                if since >= DRAIN_SILENCE && unread + at > TARGET as u64 && (calm || (held && steady)) {
+                // a sound with nothing loud in it yet is no silence
+                let quiet = if self.faint {
+                    since.min(self.hearing.silent())
+                } else {
+                    since
+                };
+                if quiet >= DRAIN_SILENCE && unread + at > TARGET as u64 && (calm || (held && steady)) {
                     calm = true;
                     draining = true;
                     continue;
@@ -425,6 +444,7 @@ pub(crate) fn start() -> (AudioSink, Output) {
         kept: Vec::new(),
         key_left: 0,
         hearing: Hearing::default(),
+        faint: false,
     };
     (sink, Output::start(Arc::new(speakers), shared, Instant::now()))
 }
@@ -760,6 +780,7 @@ mod tests {
                 kept: Vec::new(),
                 key_left: 0,
                 hearing: Hearing::default(),
+                faint: false,
             };
             // The wall clock has crossed the key interval before the phone hands over the sound.
             sink.key(1);
@@ -803,6 +824,7 @@ mod tests {
             kept: Vec::new(),
             key_left: 0,
             hearing: Hearing::default(),
+            faint: false,
         };
         sink.push(&[100, 0, 32_000, 7], &[20, 900, 32_000, 0]);
         sink.push(&[-5], &[]);
@@ -838,6 +860,7 @@ mod tests {
                 kept: Vec::new(),
                 key_left: 0,
                 hearing: Hearing::default(),
+                faint: false,
             };
             sink.push(&[0; 6_400], &[]);
             Rig {
@@ -1101,6 +1124,7 @@ mod tests {
             kept: Vec::new(),
             key_left: 0,
             hearing: Hearing::default(),
+            faint: false,
         };
         sink.push(&[0; 5_000], &[]);
         sink.push(&[0, 0, 900, 900], &[]);
@@ -1153,6 +1177,7 @@ mod tests {
             kept: Vec::new(),
             key_left: 0,
             hearing: Hearing::default(),
+            faint: false,
         };
         sink.push(&[0; 5_000], &[]);
         sink.push(&[900; 100], &[]);
@@ -1207,6 +1232,7 @@ mod tests {
             kept: Vec::new(),
             key_left: 0,
             hearing: Hearing::default(),
+            faint: false,
         };
         sink.push(&[0; 5_000], &[]);
         sink.push(&[900], &[]);
@@ -1221,6 +1247,43 @@ mod tests {
             shared.written.load(Relaxed) - 1,
             "armed: an onset"
         );
+    }
+
+    /// A sound that begins faint waits for the queue with its beginning, but for a key's own; one with nothing loud in it is
+    /// kept whole, however long the machine has kept up.
+    #[test]
+    fn a_sound_that_begins_faint_waits_with_its_beginning() {
+        for (keyed, waits) in [(false, 1_500), (true, 50)] {
+            let mut r = Rig::new(1_500, false);
+            r.open(16_000);
+            for _ in 0..50 {
+                r.step(0, true);
+            }
+            if keyed {
+                let now = r.sink.shared().us(r.now);
+                r.sink.key(now);
+            }
+            let mut heard = Vec::new();
+            for n in 0..250 {
+                heard.push(r.step(if n < 10 { 100 } else { 8_000 }, true));
+            }
+            let from = |over: f32| heard.iter().position(|&v| v > over).expect("heard") * 10;
+            assert!(from(0.002).abs_diff(waits) <= 20, "keyed {keyed}: {} ms", from(0.002));
+            assert!(
+                (from(0.1) - from(0.002)).abs_diff(100) <= 10,
+                "keyed {keyed}: {heard:?}"
+            );
+        }
+        let mut r = Rig::new(1_500, false);
+        r.open(16_000);
+        for _ in 0..1_200 {
+            r.step(0, true);
+        }
+        let mut played = 0;
+        for n in 0..600 {
+            played += usize::from(r.step(if n < 400 { 100 } else { 0 }, true) > 0.002);
+        }
+        assert!(played.abs_diff(400) <= 4, "{played} times 10 ms of 4 s");
     }
 
     /// A sound just after a flush, the callback not come yet: none of it is dropped, its faint beginning neither, and all of
@@ -1275,6 +1338,7 @@ mod tests {
             kept: Vec::new(),
             key_left: 0,
             hearing: Hearing::default(),
+            faint: false,
         };
         sink.key(1);
         sink.push(&[0; 1_600], &[]);

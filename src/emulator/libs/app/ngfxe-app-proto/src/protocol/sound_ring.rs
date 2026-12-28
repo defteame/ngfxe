@@ -22,6 +22,9 @@ pub const QUIET: u16 = 256;
 /// A sample under [`QUIET`] is no silence either once this many have been other than 0, those that were 0 taken off,
 /// 16 kHz samples (20 ms): music at a low volume, a call's hum ([`Hearing`]).
 pub const SOFT: u32 = 320;
+/// A sound may begin faint: after a silence a sample above this is its onset already where the queue is armed and no key
+/// came just before, so its beginning waits with the rest of it (-60 dBFS: above the codec path's filtered dither).
+pub const FAINT: u16 = 32;
 /// The silence before a loud sample that makes it an onset, 16 kHz samples (300 ms).
 pub const ONSET_QUIET: u64 = 4_800;
 /// No onset this long after a key on the wall clock, in microseconds.
@@ -106,6 +109,12 @@ impl Hearing {
     #[must_use]
     pub fn rested(&self) -> bool {
         self.rested
+    }
+
+    /// The samples since the last one that was no silence.
+    #[must_use]
+    pub fn silent(&self) -> u64 {
+        self.silent
     }
 }
 

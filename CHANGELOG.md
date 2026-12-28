@@ -21,6 +21,8 @@ The notable changes of each release, newest first, each under `## <version> — 
   when the menu shows a number instead of the app's name.
 - *Fast start*, in Configuration under Look and feel, makes every phone start as fast as your computer can. Its sounds
   keep their normal speed. It is off until you switch it on.
+- A sound that begins quietly is heard in one piece. The start-up tunes of the 6600 and the 7610 could stop after their
+  first tenth of a second, for a second and a half.
 
 ## 0.4.8 — 2026-12-28
 

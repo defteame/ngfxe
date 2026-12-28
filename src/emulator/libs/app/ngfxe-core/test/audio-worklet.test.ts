@@ -788,6 +788,67 @@ describe("a run's key floor", () => {
   });
 });
 
+/** A sound of 2.1 s that begins with 104 ms too low to be loud, as `live` sends it: when each of the two is first heard. */
+function beginsFaint(p: Processor, render: () => Motor): { faint: Seen; loud: Seen } {
+  const faint = seen(0.002);
+  const loud = seen(0.1);
+  for (const [n, v] of [
+    [1664, 100],
+    [16_000 * 2, 8000],
+  ] as const)
+    for (let left = n; left > 0; left -= 128) {
+      pcm(p, 128, v);
+      for (let k = 0; k < 3; k++) {
+        const { out } = render();
+        for (const s of [faint, loud]) {
+          const i = out.findIndex((x) => Math.abs(x) > s.over);
+          if (s.sound < 0 && i >= 0) s.sound = now() - QUANTUM + i;
+        }
+      }
+    }
+  return { faint, loud };
+}
+
+describe("a sound that begins faint", () => {
+  it("waits for the queue with its beginning, and is heard in one piece", () => {
+    const { p, render } = sink(1.5);
+    live(p, render, 6000, 0, seen());
+    const at = now();
+    const { faint, loud } = beginsFaint(p, render);
+    near(faint.sound - at, 1.5 * RATE);
+    near(loud.sound - faint.sound, 0.104 * RATE);
+  });
+
+  it("is a key's own right after one: heard at once, and in one piece", () => {
+    const { p, render } = sink(1.5);
+    live(p, render, 6000, 0, seen());
+    send(p, "key");
+    const at = now();
+    const { faint, loud } = beginsFaint(p, render);
+    expect(faint.sound - at).toBeLessThan(0.1 * RATE);
+    near(loud.sound - faint.sound, 0.104 * RATE);
+  });
+
+  it("is heard to its end where nothing in it is loud, however long the machine has kept up", () => {
+    const { p, render } = sink(1.5);
+    live(p, render, 16_000 * 12, 0, seen());
+    const at = now();
+    let first = -1;
+    let played = 0;
+    for (let sent = 0; sent < 16_000 * 6; sent += 128) {
+      pcm(p, 128, sent < 16_000 * 4 ? 100 : 0);
+      for (let k = 0; k < 3; k++) {
+        const { out } = render();
+        const n = out.filter((v) => v > 0.002).length;
+        if (first < 0 && n > 0) first = now() - QUANTUM + out.findIndex((v) => v > 0.002);
+        played += n;
+      }
+    }
+    near(first - at, 1.5 * RATE);
+    near(played, 4 * RATE);
+  });
+});
+
 describe("an adaptive queue", () => {
   it("plays a sound at once, in step, until a run dry arms the queue: the next sound after a silence queues", () => {
     const { p, render } = sink(1.5, undefined, true);
@@ -815,23 +876,7 @@ describe("an adaptive queue", () => {
       send(p, "flush");
       if (told) send(p, "queue");
       const at = now();
-      const faint = seen(0.002);
-      const loud = seen(0.1);
-      // 104 ms too low to be loud, then the sound
-      for (const [n, v] of [
-        [1664, 100],
-        [16_000 * 2, 8000],
-      ] as const)
-        for (let left = n; left > 0; left -= 128) {
-          pcm(p, 128, v);
-          for (let k = 0; k < 3; k++) {
-            const { out } = render();
-            for (const s of [faint, loud]) {
-              const i = out.findIndex((x) => Math.abs(x) > s.over);
-              if (s.sound < 0 && i >= 0) s.sound = now() - QUANTUM + i;
-            }
-          }
-        }
+      const { faint, loud } = beginsFaint(p, render);
       expect((faint.sound - at) / RATE).toBeGreaterThanOrEqual(atLeast);
       expect((faint.sound - at) / RATE).toBeLessThan(atMost);
       // whole where the core says so; in step, what is past the target's fill may go as a silence's rest does

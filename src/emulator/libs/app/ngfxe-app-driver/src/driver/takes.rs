@@ -21,8 +21,8 @@ pub const DIR: &str = ngfxe_app_model::folder::SOUNDS_DIR;
 pub const PREFIX: &str = "sound-lle";
 /// The phone's sound rate (the mixer's), samples a second.
 pub const RATE: u32 = 16_000;
-/// A sample louder than this opens a take or keeps it open (−60 dBFS: above the codec path's filtered dither).
-pub const FLOOR: u16 = 32;
+/// A sample louder than this opens a take or keeps it open: a sound's faint beginning and end are in it.
+pub const FLOOR: u16 = ngfxe_app_proto::protocol::sound_ring::FAINT;
 /// The machine time kept before a take's first loud sample, milliseconds.
 pub const PRE_MS: u32 = 50;
 /// The quiet after which a take closes, milliseconds of machine time.

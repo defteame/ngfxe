@@ -220,8 +220,8 @@ pub fn protocol_ts() -> String {
         out.push_str(&format!(
             "\n/** The sound's ring before the speakers, every host's rules (`protocol::sound_ring`): its input's rate \
              (Hz), the fill it aims at (ms), a sample of `quiet` (of 32,768) and more is loud, one under it no silence \
-             once `soft` of them were other than 0 (16 kHz samples), the silence before a loud \
-             sample that makes it an onset (16 kHz samples), no onset this long after a key (ms), what a key leaves \
+             once `soft` of them were other than 0 (16 kHz samples), one above `faint` a sound's beginning after a \
+             silence, the silence before a loud sample that makes it an onset (16 kHz samples), no onset this long after a key (ms), what a key leaves \
              queued of a held cushion (ms), the cushion an adaptive queue arms (ms), and the queue's \
              cushion let go once the machine kept up this long (ms), past this much of a silence (16 kHz samples), \
              the fill within these percents of a held cushion's goal while it keeps up; so many run drys in that long \
@@ -231,6 +231,7 @@ pub fn protocol_ts() -> String {
                 ("target_ms", u64::from(sound_ring::TARGET_MS)),
                 ("quiet", u64::from(sound_ring::QUIET)),
                 ("soft", u64::from(sound_ring::SOFT)),
+                ("faint", u64::from(sound_ring::FAINT)),
                 ("onset_quiet", sound_ring::ONSET_QUIET),
                 ("key_holdoff_ms", sound_ring::KEY_HOLDOFF_US / 1_000),
                 ("key_floor_ms", u64::from(sound_ring::KEY_FLOOR_MS)),

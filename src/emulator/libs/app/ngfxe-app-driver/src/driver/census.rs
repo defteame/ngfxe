@@ -21,7 +21,7 @@ use ngfxe_app_proto::protocol::{AudioGap, TraceRow};
 // the queue's rules, the worklet's and `cpal`'s
 use super::takes::{FLOOR, RATE};
 use ngfxe_app_proto::protocol::sound_ring::{
-    Behind, DRAIN_CALM_US, DRAIN_SILENCE, Hearing, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET, QUIET,
+    Behind, DRAIN_CALM_US, DRAIN_SILENCE, FAINT, Hearing, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET, QUIET,
     STEADY_BAND_PCT, TARGET_MS,
 };
 
@@ -122,6 +122,8 @@ struct ModelRing {
     since_heard: u64,
     /// Tells a silence from a soft place in a sound that goes on.
     hearing: Hearing,
+    /// A sound began with a sample above [`FAINT`] or the driver's word, and nothing in it was loud yet.
+    faint: bool,
     /// The last key, wall microseconds.
     key_at: Option<u64>,
     /// How many incoming samples remain in the last key interval.
@@ -158,6 +160,7 @@ impl Default for ModelRing {
             since_loud: u64::MAX / 2,
             since_heard: u64::MAX / 2,
             hearing: Hearing::default(),
+            faint: false,
             key_at: None,
             key_left: 0,
             onset_at: None,
@@ -213,7 +216,18 @@ impl ModelRing {
         self.onset_at = Some(now);
     }
 
-    /// The same where the driver says so ([`Host::audio_queue_next`](super::Host::audio_queue_next)), calm or not.
+    /// Whether a loud sample now is an onset, but for a key's own sound and a soft place: nothing but silence queued, no
+    /// queue held, not calm.
+    fn queues(&self) -> bool {
+        self.queue > 0.0
+            && !self.calm
+            && self.goal <= MODEL_TARGET
+            && self.since_loud >= ONSET_QUIET
+            && self.since_loud as f64 >= self.fill
+    }
+
+    /// The same where the driver says so ([`Host::audio_queue_next`](super::Host::audio_queue_next)), calm or not, and
+    /// where a sound begins faint.
     fn queue_next(&mut self, now: u64) {
         self.calm = false;
         if self.queue > 0.0 && self.goal <= MODEL_TARGET {
@@ -221,6 +235,7 @@ impl ModelRing {
         }
         self.hearing.loud();
         self.since_loud = 0;
+        self.faint = true;
         self.draining = false;
     }
 
@@ -233,17 +248,12 @@ impl ModelRing {
         self.key_left = key_left.saturating_sub(pcm.len());
         for (i, &v) in pcm.iter().enumerate() {
             self.hearing.sample(v.unsigned_abs());
+            let keyed = keyed || i < key_left;
             if v.unsigned_abs() >= QUIET {
                 let rested = self.hearing.loud();
-                // an onset: nothing but silence queued (dropped), no queue held, not calm; a run dry still open was
-                // silence
-                if self.queue > 0.0
-                    && !self.calm
-                    && self.goal <= MODEL_TARGET
-                    && self.since_loud >= ONSET_QUIET
-                    && self.since_loud as f64 >= self.fill
-                {
-                    if keyed || i < key_left {
+                // an onset: the silence queued is dropped; a run dry still open was silence
+                if self.queues() {
+                    if keyed {
                         gaps.push(AudioGap {
                             t: now,
                             len: 0,
@@ -257,12 +267,22 @@ impl ModelRing {
                     }
                 }
                 self.since_loud = 0;
+                self.faint = false;
                 self.draining = false;
+            } else if v.unsigned_abs() > FAINT && self.hearing.rested() && self.queues() && !keyed {
+                // a sound that begins faint: its beginning waits with the rest of it
+                self.queue_next(now);
             } else {
                 self.since_loud = self.since_loud.saturating_add(1);
+                // a sound with nothing loud in it yet is no silence
+                let quiet = if self.faint {
+                    self.since_loud.min(self.hearing.silent())
+                } else {
+                    self.since_loud
+                };
                 // the cushion let go: past the silence kept whole, while the machine keeps up, nothing more of the
                 // silence until the ring is back at its target
-                if self.since_loud >= DRAIN_SILENCE
+                if quiet >= DRAIN_SILENCE
                     && self.fill > MODEL_TARGET
                     && (self.calm || (self.goal > MODEL_TARGET && steady))
                 {
@@ -806,6 +826,42 @@ mod tests {
             assert!(t.plays(0));
             assert_eq!(t.plays(1_400_000), told, "50 ms or a queue's length");
         }
+    }
+
+    /// A sound that begins faint waits for the queue with its beginning, but for a key's own; one with nothing loud in it is
+    /// kept whole, however long the machine has kept up.
+    #[test]
+    fn a_sound_that_begins_faint_waits_with_its_beginning() {
+        for (keyed, waits) in [(false, vec![(480_000, 1_480_000)]), (true, vec![])] {
+            let mut t = Timeline::default();
+            t.queue(1_500);
+            let mut now = 0;
+            posts(&mut t, &mut now, 12, 640, 0);
+            if keyed {
+                t.key(now);
+            }
+            posts(&mut t, &mut now, 3, 640, 100);
+            assert_eq!(t.plays(now), keyed, "keyed {keyed}");
+            posts(&mut t, &mut now, 50, 640, 1_000);
+            let heard = t.latest().1;
+            let of = |kind| heard.iter().filter(move |g| g.kind == kind);
+            let queued: Vec<_> = of(AudioGap::MODEL_QUEUE_WAIT).map(|g| (g.t, g.len)).collect();
+            assert_eq!(queued, waits, "keyed {keyed}: {heard:?}");
+            assert_eq!(of(AudioGap::MODEL_RAN_DRY).count(), 0, "keyed {keyed}: {heard:?}");
+        }
+        let mut t = Timeline::default();
+        t.queue(1_500);
+        let mut now = 0;
+        posts(&mut t, &mut now, 300, 640, 0);
+        posts(&mut t, &mut now, 100, 640, 100);
+        assert!(t.ring.left(now) > 22_000.0, "kept: {}", t.ring.left(now));
+        // over, it is let go of as any sound's silence is
+        posts(&mut t, &mut now, 60, 640, 0);
+        assert!(
+            t.ring.calm && t.ring.left(now) <= MODEL_TARGET + 640.0,
+            "{}",
+            t.ring.left(now)
+        );
     }
 
     #[test]
