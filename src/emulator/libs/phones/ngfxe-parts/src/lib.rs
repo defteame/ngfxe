@@ -73,6 +73,14 @@ macro_rules! ape_cmt_manual {
     };
 }
 
+/// Cites the bulletin on special components (SB-009) of the second two-node DCT-4 Communicator, whose cover display is
+/// the first's: `$rest` the page.
+macro_rules! ape_cmt_second_parts {
+    ($rest:literal) => {
+        concat!("doc:rae6/SB-009_Special_component_handling_for_RAE-6 ", $rest) // not-a-model-name: the bulletin's id
+    };
+}
+
 pub mod audio;
 pub mod camera;
 pub mod combo;

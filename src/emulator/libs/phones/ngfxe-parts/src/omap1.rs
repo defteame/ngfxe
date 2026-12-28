@@ -151,8 +151,10 @@ pub static PDA_LCD_4850839: PanelPart = PanelPart {
     title: "PDA LCD MODULE 4850839 (640 x 200)",
     model: Fact::c(
         ModelKey("4850839"),
-        "survey:9500 (the software, 05.22: its VideoDriver.dll commands the panel by a DCS command set on the uWire, \
-         9 bits a word, and reads its status and an id back; no text names the controller) [C:fw]",
+        ape_cmt_builds!(
+            "(the software, 05.22: its VideoDriver.dll commands the panel by a DCS command set on the uWire, 9 bits a \
+             word, and reads its status and an id back; no text names the controller) [C:fw]"
+        ),
     ),
     ram: Fact::Unknown("a panel on a parallel LCD controller keeps no frame of its own: the frame is system memory"),
     glass: None,
@@ -167,9 +169,16 @@ pub static CMT_LCD_4850827: PanelPart = PanelPart {
     title: "CMT LCD MODULE 4850827 (130 x 130, 65K colours)",
     model: Fact::c(
         ModelKey("amazon"),
-        "the product catalog, its folder dct4/9300-rae6, parts.display: 'I006 4850827 LCD MODULE 130X130 64KCO AM \
-         AMAZON' (doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 8); survey:9500 (the software, 05.22: its Cuilcdpdd.pdd sends the serial \
-         panels' command set, with 0xC3, which the 6020's Amazon driver sends too) [C:fw]",
+        concat!(
+            "the product catalog's parts.display of the second two-node Communicator: 'I006 4850827 LCD MODULE 130X130 \
+             64KCO AM AMAZON' (",
+            ape_cmt_second_parts!("p. 8"),
+            "); ",
+            ape_cmt_builds!(
+                "(the software, 05.22: its Cuilcdpdd.pdd sends the serial panels' command set, with 0xC3, which the \
+                 Amazon driver of a phone with that module sends too) [C:fw]"
+            ),
+        ),
     ),
     ram: Fact::c(
         CellSize { w: 132, h: 132 },

@@ -1189,6 +1189,8 @@ allow = [
   # (the factory's test of a version in two installers, on the build that has them: built with its family alone)
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/tests/two_installers.rs", hits = 1, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs", hits = 2, until = "the image platforms as plug-ins" },
+  # the 9500's DiskOnChip laid by its maker's loader, which the factory reaches through the session: its family's feature
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/lib.rs", hits = 2, until = "the upp-omap1 family joins the bundles" },
   # the tiku and wd2 families in the apps, behind their features (the shell, the driver): the features' names, the
   # shell's reading of a TIKU image through `ngfxe-fw-mcu` and `ngfxe-fw-core`, and of a WD2 die through
   # `ngfxe_fw_facade::wd2` (its tests' synthetic core `synth::wd2` laid on the family's first board, found by its SoC),
