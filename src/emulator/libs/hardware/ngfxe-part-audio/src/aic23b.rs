@@ -10,11 +10,18 @@
 //!
 //! The chip has no reset pin: a phone's processor that starts again finds it as it was.
 //!
-//! No sound passes it yet: its converters and its serial audio port are not modelled
-//! (`docs/reference/known-limitations.md`).
+//! **Its serial audio port** is the bus's master ([`Aic23b::port`]): from its master clock it makes the bit clock and
+//! the frames of either converter, by the rate register's tables (§3.3.2). A setting the tables don't have makes none
+//! \[S\]. A frame's two words, the left one first, are the ones after its sync, as the DSP format has them (§3.3.1.4,
+//! [`Aic23b::take_in`]); the other formats' pauses between the two are not modelled, nor the port as a slave.
+//!
+//! **What is heard** of the playing converter: the line outputs have it as it is ([`Aic23b::lines`]), the headphone
+//! outputs at their volumes ([`Aic23b::phones`]). A path that is off, muted or without power is silent. Not modelled:
+//! the line inputs, the microphone's input with its side tone, the recording converter, whose words are 0, the
+//! de-emphasis and the wait for a zero crossing (`docs/reference/known-limitations.md`).
 
 use ngfxe_emu_core::pins::i2c::I2cTarget;
-use ngfxe_emu_core::{Effects, Fidelity, Leaf, Rung, leaf};
+use ngfxe_emu_core::{ClockDomain, Effects, Fidelity, Leaf, Rung, leaf};
 use ngfxe_emu_state::Visit;
 
 /// The key a part's model names it by.
@@ -58,6 +65,72 @@ pub const REGS: usize = 10;
 /// Their defaults.
 pub const DEFAULTS: [u16; REGS] = [0x097, 0x097, 0x0F9, 0x0F9, 0x00A, 0x008, 0x007, 0x001, 0x020, 0x000];
 
+/// The analogue paths' bit that puts the playing converter on the outputs.
+const DAC: u16 = 1 << 4;
+/// The digital paths' that mutes it.
+const DACM: u16 = 1 << 3;
+/// What is powered down: the chip ...
+const OFF: u16 = 1 << 7;
+/// ... its clock ...
+const CLK_OFF: u16 = 1 << 6;
+/// ... its outputs ...
+const OUT_OFF: u16 = 1 << 4;
+/// ... and the playing converter.
+const DAC_OFF: u16 = 1 << 3;
+/// The format's bit that makes the chip the port's master.
+const MASTER: u16 = 1 << 6;
+/// The one that gives the left word to the right side and the right one to the left.
+const SWAP: u16 = 1 << 5;
+/// The rate's: the chip runs from half its master clock ...
+const HALVED: u16 = 1 << 6;
+/// ... its `BOSR` ...
+const BOSR: u16 = 1 << 1;
+/// ... and the USB mode.
+const USB: u16 = 1 << 0;
+
+/// The headphones' volumes, Q16: 6 dB, and each 1 dB below the last. 20 on it is a tenth.
+const VOLUMES: [u32; 20] = [
+    130_762, 116_541, 103_868, 92_572, 82_505, 73_533, 65_536, 58_409, 52_057, 46_396, 41_350, 36_854, 32_846, 29_274,
+    26_090, 23_253, 20_724, 18_471, 16_462, 14_672,
+];
+
+/// The clocks the serial audio port gives out.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct PortClocks {
+    /// The bit clock.
+    pub bit: ClockDomain,
+    /// The playing converter's frames.
+    pub dac: ClockDomain,
+    /// The recording one's.
+    pub adc: ClockDomain,
+}
+
+/// The master clocks a frame of the recording and of the playing converter takes, by the rate register \[C:doc:
+/// §3.3.2.1, §3.3.2.2\]; `None` for a setting the tables don't have.
+const fn frame_clocks(rate: u16) -> Option<[u64; 2]> {
+    let (usb, bosr, upper) = (rate & USB != 0, rate & BOSR != 0, rate & 1 << 5 != 0);
+    if usb && bosr != upper {
+        return None;
+    }
+    let full = match (usb, bosr) {
+        (true, false) => 250,
+        (true, true) => 272,
+        (false, false) => 256,
+        (false, true) => 384,
+    };
+    // 8 kHz of the 48 kHz family, 8.021 of the other
+    let slow = if upper { full * 11 / 2 } else { full * 6 };
+    match rate >> 2 & 7 {
+        0 => Some([full, full]),
+        1 => Some([full, slow]),
+        2 => Some([slow, full]),
+        3 => Some([slow, slow]),
+        6 if !upper => Some([full * 3 / 2, full * 3 / 2]),
+        7 => Some([full / 2, full / 2]),
+        _ => None,
+    }
+}
+
 /// A volume's bit that gives it to the other side too.
 const BOTH: u16 = 1 << 8;
 /// A line input's mute and volume.
@@ -83,10 +156,22 @@ pub struct Aic23b {
     /// The words taken.
     #[state]
     pub n_words: u64,
+    /// The port's bits of the frame under way ...
+    #[state]
+    shift: u64,
+    /// ... and how many; past the frame's last word, [`WHOLE`].
+    #[state]
+    came: u8,
+    /// The frames played.
+    #[state]
+    pub n_frames: u64,
 }
 
+/// The frame under way has both its words.
+const WHOLE: u8 = 0xFF;
+
 impl Aic23b {
-    /// The model's fidelity: its registers.
+    /// The model's fidelity: its registers, its port as the master, and what it plays.
     pub const FIDELITY: Fidelity = Fidelity {
         device: "aic23b",
         rung: Rung::L1,
@@ -102,6 +187,9 @@ impl Aic23b {
             first: 0,
             bytes: 0,
             n_words: 0,
+            shift: 0,
+            came: WHOLE,
+            n_frames: 0,
         }
     }
 
@@ -114,6 +202,93 @@ impl Aic23b {
     #[must_use]
     pub fn register(&self, n: usize) -> Option<u16> {
         self.regs.get(n).copied()
+    }
+
+    const fn reg(&self, n: usize) -> u16 {
+        self.regs[n]
+    }
+
+    /// The clocks the serial audio port gives out while `mclk` runs at the master clock's pin: none while it is
+    /// inactive, a slave, or without power or clock.
+    #[must_use]
+    pub fn port(&self, mclk: Option<ClockDomain>) -> Option<PortClocks> {
+        let rate = self.reg(reg::RATE);
+        if self.reg(reg::ACTIVE) & 1 == 0
+            || self.reg(reg::FORMAT) & MASTER == 0
+            || self.reg(reg::POWER_DOWN) & (OFF | CLK_OFF) != 0
+        {
+            return None;
+        }
+        let [adc, dac] = frame_clocks(rate)?;
+        let (num, den) = mclk?.ratio();
+        let num = if rate & HALVED != 0 { 2 * num } else { num };
+        let of = |clocks: u64| ClockDomain::new(num * clocks, den);
+        // in the USB mode, and at the two highest rates, a bit takes one master clock, else four
+        let bit = if rate & USB != 0 || rate >> 2 & 7 == 7 { 1 } else { 4 };
+        Some(PortClocks {
+            bit: of(bit)?,
+            dac: of(dac)?,
+            adc: of(adc)?,
+        })
+    }
+
+    /// The next `bits` bits at the port's input, `data` with the last in bit 0, `first` after a frame's sync: the
+    /// frame, left and right, once both its words are there, each cut to its upper 16 bits.
+    pub fn take_in(&mut self, data: u32, bits: u8, first: bool) -> Option<[i16; 2]> {
+        if first {
+            (self.shift, self.came) = (0, 0);
+        } else if self.came == WHOLE {
+            return None;
+        }
+        self.shift = self.shift << bits | u64::from(data);
+        self.came += bits;
+        let word = [16, 20, 24, 32][usize::from(self.reg(reg::FORMAT) >> 2 & 3)];
+        let over = self.came.checked_sub(2 * word)?;
+        self.came = WHOLE;
+        self.n_frames = self.n_frames.wrapping_add(1);
+        let both = self.shift >> over;
+        let upper = |v: u64| (v >> (word - 16)) as u16 as i16;
+        let (left, right) = (upper(both >> word), upper(both));
+        Some(if self.reg(reg::FORMAT) & SWAP != 0 {
+            [right, left]
+        } else {
+            [left, right]
+        })
+    }
+
+    /// Whether the playing converter is on the outputs.
+    #[must_use]
+    pub const fn plays(&self) -> bool {
+        self.reg(reg::ANALOG) & DAC != 0
+            && self.reg(reg::DIGITAL) & DACM == 0
+            && self.reg(reg::POWER_DOWN) & (OFF | OUT_OFF | DAC_OFF) == 0
+    }
+
+    /// The left and right line output for the converter's `frame`.
+    #[must_use]
+    pub const fn lines(&self, frame: [i16; 2]) -> [i16; 2] {
+        if self.plays() { frame } else { [0; 2] }
+    }
+
+    /// A headphone output's volume, Q16: 0 where it mutes.
+    fn volume(&self, n: usize) -> u32 {
+        // 0x7F is 6 dB, 0x30 and everything below it silence
+        let below = usize::from(PHONE - (self.reg(n) & PHONE));
+        if below >= 79 {
+            return 0;
+        }
+        VOLUMES[below % 20] / 10u32.pow((below / 20) as u32)
+    }
+
+    /// The left and right headphone output for the converter's `frame`, by their volumes.
+    #[must_use]
+    pub fn phones(&self, frame: [i16; 2]) -> [i16; 2] {
+        let [left, right] = self.lines(frame);
+        let at = |x: i16, n| {
+            let v = i64::from(x) * i64::from(self.volume(n)) + (1 << 15);
+            (v >> 16).clamp(i16::MIN.into(), i16::MAX.into()) as i16
+        };
+        [at(left, reg::PHONE_LEFT), at(right, reg::PHONE_RIGHT)]
     }
 
     /// A control word.
@@ -227,6 +402,166 @@ mod tests {
         send(&mut c, ADDRESS, &word(reg::ACTIVE, 1));
         c.power_on();
         assert_eq!(c, Aic23b::new(ADDRESS));
+    }
+
+    /// A chip with the registers `set`, the others at their defaults.
+    fn with(set: &[(usize, u16)]) -> Aic23b {
+        let mut c = Aic23b::new(ADDRESS);
+        for &(n, bits) in set {
+            send(&mut c, ADDRESS, &word(n, bits));
+        }
+        c
+    }
+
+    /// The master of a port at the rate register's `rate`: the master clocks a bit and a frame of either converter
+    /// take, the recording one's last.
+    fn clocks(rate: u16) -> Option<[u64; 3]> {
+        let c = with(&[
+            (reg::POWER_DOWN, 0),
+            (reg::FORMAT, 0x43),
+            (reg::RATE, rate),
+            (reg::ACTIVE, 1),
+        ]);
+        let p = c.port(ClockDomain::new(1, 1))?;
+        Some([p.bit, p.dac, p.adc].map(|c| c.ratio().0))
+    }
+
+    /// The manual's two tables of rates, each setting's `SR3` to `BOSR` and the clocks at its master clock.
+    #[test]
+    fn the_rates_are_the_manuals() {
+        // the USB mode at 12 MHz
+        for (bits, dac, adc) in [
+            (0b0_1110, 125, 125),
+            (0b1_1111, 136, 136),
+            (0b0_0000, 250, 250),
+            (0b1_0001, 272, 272),
+            (0b0_1100, 375, 375),
+            (0b1_0111, 1496, 1496),
+            (0b0_0110, 1500, 1500),
+            (0b0_0010, 1500, 250),
+            (0b1_0011, 1496, 272),
+            (0b0_0100, 250, 1500),
+            (0b1_0101, 272, 1496),
+        ] {
+            assert_eq!(clocks(bits << 1 | 1), Some([1, dac, adc]), "{bits:05b}");
+            assert_eq!(
+                clocks(HALVED | bits << 1 | 1),
+                Some([2, 2 * dac, 2 * adc]),
+                "{bits:05b}"
+            );
+        }
+        // the normal mode at 12.288 and 11.2896 MHz, and at 18.432 and 16.9344 MHz
+        for (bits, bit, dac, adc) in [
+            (0b0_1110, 1, 128, 128),
+            (0b0_0000, 4, 256, 256),
+            (0b0_1100, 4, 384, 384),
+            (0b0_0110, 4, 1536, 1536),
+            (0b0_0010, 4, 1536, 256),
+            (0b0_0100, 4, 256, 1536),
+            (0b1_1110, 1, 128, 128),
+            (0b1_0110, 4, 1408, 1408),
+            (0b0_0001, 4, 384, 384),
+            (0b0_1101, 4, 576, 576),
+            (0b0_0111, 4, 2304, 2304),
+            (0b1_0111, 4, 2112, 2112),
+        ] {
+            assert_eq!(clocks(bits << 1), Some([bit, dac, adc]), "{bits:05b}");
+        }
+        for bits in [0b0_0001, 0b1_0000, 0b0_1000, 0b1_1101] {
+            assert_eq!(clocks(bits << 1 | 1), None, "{bits:05b}: no table has it");
+        }
+    }
+
+    /// The port gives clocks as the master alone, while it is active and has a clock and power.
+    #[test]
+    fn the_port_is_the_master_while_it_is_active() {
+        let on = [
+            (reg::POWER_DOWN, 0),
+            (reg::FORMAT, 0x43),
+            (reg::RATE, 1),
+            (reg::ACTIVE, 1),
+        ];
+        let mclk = ClockDomain::new(195, 1);
+        assert!(with(&on).port(mclk).is_some());
+        assert_eq!(with(&on).port(None), None, "no master clock");
+        for (n, bits) in [
+            (reg::ACTIVE, 0),
+            (reg::FORMAT, 0x03),
+            (reg::POWER_DOWN, OFF),
+            (reg::POWER_DOWN, CLK_OFF),
+        ] {
+            let mut c = with(&on);
+            send(&mut c, ADDRESS, &word(n, bits));
+            assert_eq!(c.port(mclk), None, "{bits:03X} to {n}");
+        }
+    }
+
+    /// The left word comes first, in one piece or in two, whatever its length; bits past the second are nobody's.
+    #[test]
+    fn a_frame_is_two_words_the_left_one_first() {
+        let mut c = with(&[(reg::FORMAT, 0x43)]);
+        assert_eq!(c.take_in(0x1234, 16, false), None, "no frame began");
+        assert_eq!(c.take_in(0x1234_8765, 32, true), Some([0x1234, 0x8765u16 as i16]));
+        assert_eq!(c.take_in(0x5555, 16, false), None, "past its second word");
+        assert_eq!(c.take_in(0x1111, 16, true), None);
+        assert_eq!(c.take_in(0x2222, 16, true), None, "a sync starts it again");
+        assert_eq!(c.take_in(0x3333, 16, false), Some([0x2222, 0x3333]));
+        send(&mut c, ADDRESS, &word(reg::FORMAT, 0x43 | SWAP));
+        assert_eq!(c.take_in(0x1234_0001, 32, true), Some([1, 0x1234]));
+        for (iwl, bits) in [(1, 20), (2, 24), (3, 32)] {
+            send(&mut c, ADDRESS, &word(reg::FORMAT, 0x43 | iwl << 2));
+            assert_eq!(c.take_in(0x4321 << (bits - 16) | 5, bits, true), None);
+            assert_eq!(c.take_in(0x0765 << (bits - 16), bits, false), Some([0x4321, 0x0765]));
+        }
+        assert_eq!(c.n_frames, 6);
+    }
+
+    /// The headphone outputs' volumes are 1 dB apart from 6 dB down to the mute at 0x30; the line outputs have none.
+    #[test]
+    fn a_volume_is_the_headphones_alone() {
+        let on = [(reg::POWER_DOWN, 0), (reg::ANALOG, 0x12), (reg::DIGITAL, 0)];
+        let level = |v: u16| {
+            let mut c = with(&on);
+            send(&mut c, ADDRESS, &word(reg::PHONE_LEFT, v));
+            assert_eq!(c.lines([10_000, -10_000]), [10_000, -10_000]);
+            let [left, right] = c.phones([10_000, -10_000]);
+            assert_eq!(right, -10_000, "0 dB, its default");
+            left
+        };
+        assert_eq!(
+            [0x79, 0x7F, 0x65, 0x51, 0x31, 0x30, 0x00].map(level),
+            [10_000, 19_953, 1_000, 100, 2, 0, 0]
+        );
+        assert_eq!(with(&on).phones([i16::MIN, i16::MAX]), [i16::MIN, i16::MAX]);
+        let mut c = with(&on);
+        send(&mut c, ADDRESS, &word(reg::PHONE_LEFT, 0x1FF));
+        assert_eq!(
+            c.phones([20_000, -20_000]),
+            [i16::MAX, i16::MIN],
+            "no more than the full scale"
+        );
+    }
+
+    /// Nothing is heard of a converter that is off the outputs, muted, or without power.
+    #[test]
+    fn a_path_that_is_off_is_silent() {
+        let on = [(reg::POWER_DOWN, 0), (reg::ANALOG, 0x12), (reg::DIGITAL, 0)];
+        assert!(with(&on).plays() && !Aic23b::new(ADDRESS).plays());
+        for (n, bits) in [
+            (reg::ANALOG, 0x02),
+            (reg::DIGITAL, DACM),
+            (reg::POWER_DOWN, OFF),
+            (reg::POWER_DOWN, OUT_OFF),
+            (reg::POWER_DOWN, DAC_OFF),
+        ] {
+            let mut c = with(&on);
+            send(&mut c, ADDRESS, &word(n, bits));
+            assert_eq!(
+                (c.lines([9; 2]), c.phones([9; 2])),
+                ([0; 2], [0; 2]),
+                "{bits:03X} to {n}"
+            );
+        }
     }
 
     /// A volume with the top bit set is the other side's too, and nothing else of it is.

@@ -11,8 +11,12 @@
 //! It has three inputs: one for the loudspeaker, at a fixed 12 dB, one for both sides of the headset, and a pair, left
 //! and right, for the headset's sides. A phone wires the pair to its FM receiver.
 //!
-//! The node plays the pair at the volume's steps. What comes in at the other two inputs is the power chip's, and plays
-//! at that chip's volume: the step beside it is not heard (`docs/reference/known-limitations.md`).
+//! On a modem's node the pair plays at the volume's steps. What comes in at the other two inputs is the power chip's
+//! there, and plays at that chip's volume: the step beside it is not heard (`docs/reference/known-limitations.md`).
+//! Behind an application processor's codec both of the headset's inputs play at the volume's step
+//! ([`Lm4855::pair_q16`], [`Lm4855::headset_q16`]).
+//!
+//! A serial port that frames its words sets the chip as the three lines do ([`Lm4855::framed`]).
 
 use ngfxe_emu_core::{Fidelity, Leaf, Rung, leaf};
 use ngfxe_emu_state::Visit;
@@ -26,6 +30,14 @@ pub const SECTION: Leaf = leaf!("lm4855", STATE_VERSION);
 
 /// The bits of a word.
 const BITS: u8 = 8;
+/// The pair's gain at each of the volume's steps, Q16: 1.5 dB a step from -34.5 dB to 12 dB \[D: SNAS164C table 4\].
+const PAIR: [u32; 32] = [
+    1234, 1467, 1744, 2072, 2463, 2927, 3479, 4135, 4915, 5841, 6942, 8250, 9806, 11_654, 13_851, 16_462, 19_565,
+    23_253, 27_636, 32_846, 39_037, 46_396, 55_142, 65_536, 77_890, 92_572, 110_022, 130_762, 155_410, 184_706,
+    219_523, 260_904,
+];
+/// How much lower the headset's shared input plays at the same step, Q16: 6 dB, from -40.5 dB to 6 dB \[D: the same\].
+const SHARED: u64 = 32_846;
 
 /// What plays where.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
@@ -93,6 +105,21 @@ impl Lm4855 {
         (self.enable, self.clock) = (enable, clock);
     }
 
+    /// A word of `bits` bits from a serial port whose frame signal is on ENB, as the port sends them: the last in bit 0
+    /// of `data`.
+    pub const fn framed(&mut self, data: u32, bits: u8) {
+        self.lines(true, false, false);
+        let mut k = bits;
+        while k != 0 {
+            k -= 1;
+            let bit = data >> k & 1 != 0;
+            self.lines(true, false, bit);
+            self.lines(true, true, bit);
+        }
+        self.lines(true, false, false);
+        self.lines(false, false, false);
+    }
+
     /// What plays where, by the word it holds.
     #[must_use]
     pub const fn paths(&self) -> Paths {
@@ -108,6 +135,18 @@ impl Lm4855 {
     #[must_use]
     pub const fn step(&self) -> u8 {
         self.word >> 3
+    }
+
+    /// The gain of the headset's pair at the volume's step, Q16.
+    #[must_use]
+    pub fn pair_q16(&self) -> u32 {
+        PAIR[usize::from(self.step())]
+    }
+
+    /// The gain of the input the headset's sides share at the volume's step, Q16.
+    #[must_use]
+    pub fn headset_q16(&self) -> u32 {
+        ((u64::from(self.pair_q16()) * SHARED) >> 16) as u32
     }
 }
 
@@ -151,6 +190,22 @@ mod tests {
             send(&mut c, 21 << 3 | mode, 8);
             assert_eq!((c.paths(), c.step()), (want, 21), "mode {mode}");
         }
+    }
+
+    /// A serial port sends the highest bit first, so the program turns its word round.
+    #[test]
+    fn a_framed_word_is_taken_as_the_lines_bring_it() {
+        let mut c = Lm4855::new(false, false);
+        c.framed(u32::from((23u8 << 3 | 5).reverse_bits()), 8);
+        let paths = c.paths();
+        assert_eq!((paths.loudspeaker, paths.headset, paths.pair), (true, false, true));
+        assert_eq!((c.step(), c.pair_q16(), c.headset_q16()), (23, 1 << 16, 32_846));
+        c.framed(0, 7);
+        assert_eq!(c.step(), 23, "seven bits are no word");
+        c.framed(0xFF, 8);
+        assert_eq!((c.pair_q16(), c.headset_q16()), (260_904, 130_762), "12 dB and 6 dB");
+        c.framed(0, 8);
+        assert_eq!((c.pair_q16(), c.headset_q16()), (1_234, 618), "-34.5 dB and -40.5 dB");
     }
 
     /// A word cut short is dropped, clocks past the eighth and clocks with ENB low count for nothing, and a word takes

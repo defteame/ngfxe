@@ -8,7 +8,8 @@
 //! - [`Mic`] is the microphone: a sound the host supplies, resampled to 8 kHz, or a live stream the host feeds between
 //!   steps ([`Mic::live_push`]), read by the DSP's speech server (a query port). It is the world outside the phone, not
 //!   in a snapshot. A headset's has a faint noise of its own besides ([`headset_mic`]).
-//! - [`aic23b`] is a stereo codec beside an application processor: its registers.
+//! - [`aic23b`] is a stereo codec beside an application processor: its registers, its serial port and what it plays.
+//!   [`resample`] brings its frames to the mixer's rate.
 //! - [`lm4855`] is an amplifier for a loudspeaker and a stereo headset: its three-line port and what plays where.
 //!
 //! Every call carries the guest time at which a sound starts or changes, and the stream depends on the events and
@@ -31,6 +32,7 @@ pub mod aic23b;
 pub mod lm4855;
 mod mic;
 pub mod mixer;
+pub mod resample;
 
 pub use aic23b::Aic23b;
 pub use lm4855::Lm4855;
