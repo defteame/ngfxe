@@ -5,13 +5,16 @@
 //!
 //! The MPU, the traffic controller, the LCD controller and the peripherals run from DPLL1 over their dividers. The
 //! UARTs, the MicroWire and I²C run from the 12 MHz reference, a UART from ULPD's 48 MHz where `MOD_CONF_CTRL_0` says
-//! so: that clock is always there here (known limitations, `ngfxe-ip-omap::omap1.ulpd`).
+//! so, and the memory card controller from that alone: the 48 MHz are always there here (known limitations,
+//! `ngfxe-ip-omap::omap1.ulpd`).
 
 use ngfxe_emu_core::ClockDomain;
 use ngfxe_ip_omap::omap1::clocks::{Clkm, Dpll, enable};
 
 /// `MOD_CONF_CTRL_0`'s bits that give UART1, UART2 and UART3 the 48 MHz clock.
 const UART_48M: [u32; 3] = [1 << 29, 1 << 30, 1 << 31];
+/// Its bit that asks for the memory card controller's 48 MHz \[C:doc: SPRU680 §1.3\].
+const MMC_48M: u32 = 1 << 23;
 
 /// The clocks, `None` for one that stands.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -32,6 +35,8 @@ pub struct Tree {
     pub reference: Option<ClockDomain>,
     /// The UARTs'.
     pub uarts: [Option<ClockDomain>; 3],
+    /// The memory card controller's.
+    pub mmc: Option<ClockDomain>,
 }
 
 /// The 12 MHz reference times `mult` over `div`.
@@ -58,6 +63,7 @@ impl Tree {
             watchdog: m.on(enable::WDTCK),
             reference,
             uarts: UART_48M.map(|bit| if mod_conf & bit != 0 { Some(fast) } else { reference }),
+            mmc: (mod_conf & MMC_48M != 0).then_some(fast),
         }
     }
 }
@@ -77,6 +83,7 @@ mod tests {
         let t = Tree::of(&Clkm::new(), &Dpll::new(), 0);
         assert_eq!((hz(t.mpu), hz(t.traffic)), (12_000_000, 12_000_000));
         assert_eq!((t.timers, t.lcd, t.reference, t.uarts), (None, None, None, [None; 3]));
+        assert_eq!(t.mmc, None);
     }
 
     #[test]
@@ -87,7 +94,7 @@ mod tests {
         m.idlect2 = enable::XORPCK | enable::PERCK | enable::LCDCK | enable::TIMCK;
         let mut pll = Dpll::new();
         pll.ctl = 25 << 7 | 1 << 5 | 1 << 4;
-        let t = Tree::of(&m, &pll, 1 << 30);
+        let t = Tree::of(&m, &pll, 1 << 30 | 1 << 23);
         assert_eq!(hz(t.mpu), 150_000_000);
         assert_eq!(hz(t.traffic), 75_000_000);
         assert_eq!(t.lcd.map(hz), Some(75_000_000));
@@ -97,5 +104,6 @@ mod tests {
             t.uarts.map(|u| u.map(hz)),
             [Some(12_000_000), Some(48_000_000), Some(12_000_000)]
         );
+        assert_eq!(t.mmc.map(hz), Some(48_000_000));
     }
 }

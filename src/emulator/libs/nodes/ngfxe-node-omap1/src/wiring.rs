@@ -45,6 +45,8 @@ pub mod l2 {
     pub const UART: [u8; 2] = [14, 15];
     /// The 32 kHz timer.
     pub const TIMER_32K: u8 = 22;
+    /// The memory card controller.
+    pub const MMC: u8 = 23;
     /// ULPD.
     pub const ULPD: u8 = 24;
     /// The real-time clock's period.

@@ -61,6 +61,7 @@ enum Sec {
     Dma,
     Uwire,
     I2c,
+    Mmc,
     Lcd,
     Mailbox,
     Mcbsp(u8),
@@ -234,6 +235,12 @@ impl Omap1Node {
                 doc.n_reads, doc.n_programs, doc.n_erases, doc.n_unmodelled
             ));
         }
+        if f.d.mmc.n_commands != 0 {
+            lines.push(format!(
+                "mmc       {} command(s), no card in the slot",
+                f.d.mmc.n_commands
+            ));
+        }
         lines.extend(f.d.catch.line());
         lines
     }
@@ -262,6 +269,7 @@ fn sections(doc: bool, links: bool) -> SectionTable<Sec> {
     only(Sec::Dma, &omap1::dma::SECTION);
     only(Sec::Uwire, &omap1::uwire::SECTION);
     only(Sec::I2c, &omap1::i2c::SECTION);
+    only(Sec::Mmc, &omap1::mmc::SECTION);
     only(Sec::Lcd, &omap1::lcd::SECTION);
     only(Sec::Mailbox, &omap1::mailbox::SECTION);
     for (n, place) in THREE.into_iter().enumerate() {
@@ -345,6 +353,7 @@ impl Node for Omap1Node {
             Sec::Dma => d.dma.visit(v),
             Sec::Uwire => d.uwire.visit(v),
             Sec::I2c => d.i2c.visit(v),
+            Sec::Mmc => d.mmc.visit(v),
             Sec::Lcd => d.lcd.visit(v),
             Sec::Mailbox => d.mailbox.visit(v),
             Sec::Mcbsp(n) => d.mcbsps[usize::from(n) % 3].visit(v),

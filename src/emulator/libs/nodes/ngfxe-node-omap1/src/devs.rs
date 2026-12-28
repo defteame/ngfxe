@@ -17,6 +17,7 @@ use ngfxe_ip_omap::omap1::latches::{Latches, MOD_CONF_CTRL_0};
 use ngfxe_ip_omap::omap1::lcd::Lcd;
 use ngfxe_ip_omap::omap1::mailbox::Mailbox;
 use ngfxe_ip_omap::omap1::mcbsp::{Mcbsp, McbspNets};
+use ngfxe_ip_omap::omap1::mmc::Mmc;
 use ngfxe_ip_omap::omap1::mpuio::Mpuio;
 use ngfxe_ip_omap::omap1::rtc::Rtc;
 use ngfxe_ip_omap::omap1::timer::MpuTimer;
@@ -71,6 +72,7 @@ macro_rules! on {
             Answer::Dma => { let $m = $($r)+ $d.dma; $body }
             Answer::Uwire => { let $m = $($r)+ $d.uwire; $body }
             Answer::I2c => { let $m = $($r)+ $d.i2c; $body }
+            Answer::Mmc => { let $m = $($r)+ $d.mmc; $body }
             Answer::Lcd => { let $m = $($r)+ $d.lcd; $body }
             Answer::Mailbox => { let $m = $($r)+ $d.mailbox; $body }
             Answer::Mcbsp(n) => { let $m = $($r)+ $d.mcbsps[usize::from(n) % 3]; $body }
@@ -92,6 +94,7 @@ macro_rules! each_timed {
         for $m in $($r)+ $d.uarts { $body }
         { let $m = $($r)+ $d.uwire; $body }
         { let $m = $($r)+ $d.i2c; $body }
+        { let $m = $($r)+ $d.mmc; $body }
         for $m in $($r)+ $d.mcbsps { $body }
         { let $m = $($r)+ $d.lcd; $body }
         { let $m = $($r)+ $d.dma; $body }
@@ -133,6 +136,8 @@ pub struct Devs {
     pub uwire: Uwire,
     /// I²C.
     pub i2c: I2c,
+    /// The memory card controller, its slot empty.
+    pub mmc: Mmc,
     /// The LCD controller.
     pub lcd: Lcd,
     /// The mailboxes.
@@ -212,6 +217,7 @@ impl Devs {
                 tx_dma: Some(request(dma::I2C_TX)),
                 rx_dma: Some(request(dma::I2C_RX)),
             }),
+            mmc: Mmc::new(Some(level2(l2::MMC))),
             lcd: Lcd::new(Some(level1(l1::LCD))),
             mailbox: Mailbox::new(pair(l1::MAILBOX, level1)),
             mcbsps: [
@@ -300,6 +306,7 @@ impl Devs {
         self.dma.clock = Some(t.traffic);
         self.uwire.clock = t.reference;
         self.i2c.clock = t.reference;
+        self.mmc.clock = t.mmc;
         for m in &mut self.mcbsps {
             m.clock = t.peripheral;
         }
@@ -330,6 +337,7 @@ impl Devs {
         }
         self.uwire.reset(kind, cx);
         self.i2c.reset(kind, cx);
+        self.mmc.reset(kind, cx);
         for m in &mut self.mcbsps {
             m.reset(kind, cx);
         }
@@ -351,6 +359,7 @@ impl Devs {
         }
         self.uwire.reset(ResetKind::Block, cx);
         self.i2c.reset(ResetKind::Block, cx);
+        self.mmc.reset(ResetKind::Block, cx);
         self.mpuio.reset(ResetKind::Block, cx);
         self.timer32k.reset(ResetKind::Block, cx);
         self.mcbsps[1].reset(ResetKind::Block, cx);

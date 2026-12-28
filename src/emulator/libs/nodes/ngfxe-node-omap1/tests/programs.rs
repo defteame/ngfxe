@@ -322,6 +322,31 @@ fn a_reset_the_software_asks_ends_the_run_in_words() {
     assert!(why.contains("ARM_RSTCT1"), "{why}");
 }
 
+/// The memory card's power-up and the first command, as the phone's code writes them \[C:fw\].
+#[test]
+fn the_card_controller_s_first_command_ends_with_its_interrupt() {
+    const MMC: u32 = 0xFFFB_7800;
+    const MOD_CONF_CTRL_0: u32 = 0xFFFE_1080;
+    const LEVEL2: u32 = 0xFFFE_0000;
+    let ends = |mod_conf: u32| {
+        let mut a = Asm::default();
+        a.load(0, MMC).load(1, MOD_CONF_CTRL_0).load(2, LEVEL2).load(3, RESULT);
+        // the divider and the power, the 48 MHz, every flag's interrupt, GO_IDLE_STATE behind its 80 clocks
+        a.put16(0, 0x0C, 0x0880).load(12, mod_conf).str(12, 1, 0);
+        a.put16(0, 0x14, 0x7DFD).put16(0, 0x00, 0x00C0);
+        let poll = a.here();
+        a.ldrh(4, 0, 0x10).op(0xE314_0001).branch(0, poll); // TST r4, #1; BEQ
+        a.ldr(5, 2, 0).str(5, 3, 0);
+        let end = a.here();
+        a.branch(14, end);
+        let mut n = node(&a.done(), Vec::new());
+        run(&mut n, ms(1));
+        word(&n, RESULT)
+    };
+    assert_eq!(ends(1 << 23), 1 << 23, "level 2's source 23");
+    assert_eq!(ends(0), 0, "without its clock the command never ends");
+}
+
 /// The peripherals' reset puts the pins' block to its reset values, but for the two registers only the power-on resets
 /// \[C:doc: SPRU679A §2.2, SPRU678A §3.9\].
 #[test]
