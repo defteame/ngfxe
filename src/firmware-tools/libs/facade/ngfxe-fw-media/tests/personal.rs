@@ -430,6 +430,43 @@ fn a_time_is_the_one_the_phone_shows() {
     assert_eq!(at(&other), None);
 }
 
+/// A card and a picture that the phone sent, or keeps to send, are data as one that came is: their bytes are no words.
+#[test]
+fn a_card_and_a_picture_the_phone_sends_are_no_texts() {
+    let with = |folder, with, words, seconds| Mail {
+        with,
+        ..mail(folder, "", words, seconds)
+    };
+    let card = "BEGIN:VCARD\r\nN:Berg;Anna\r\nEND:VCARD\r\n";
+    let picture = "0\0\0\u{2}Hi\u{2}\u{1}\0\0H\u{1C}\u{1}\u{FF}\u{7F}";
+    for form in [1, 2] {
+        let all = [
+            with(series60::SENT, With::Data(&["5550123"]), card, 1),
+            with(series60::SENT, With::Data(&["5550123", "5550177"]), picture, 2),
+            // the same words, written as a text
+            with(series60::SENT, With::To(&["5550123"]), card, 3),
+            with(series60::DRAFTS, With::Data(&["5550199"]), picture, 4),
+        ];
+        let kept = messages(&series60::mail(&all, form)).unwrap();
+        assert_eq!(kept.lost, 0);
+        let said: Vec<_> = kept
+            .records
+            .iter()
+            .map(|m| (m.kind, m.number.as_str(), m.data, m.text.as_str()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                (MessageKind::Draft, "5550199", true, ""),
+                (MessageKind::Sent, "5550123", false, card),
+                (MessageKind::Sent, "5550123", true, ""),
+                (MessageKind::Sent, "5550177", true, ""),
+                (MessageKind::Sent, "5550123", true, ""),
+            ]
+        );
+    }
+}
+
 /// A picture and a setting that came late in the evening, and a text that went then, are that day's on a phone east of
 /// universal time, and stand in their folders by the time they show.
 #[test]

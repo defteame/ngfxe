@@ -25,7 +25,8 @@ use super::kept::{Kept, Streams, plain};
 const FOLDER: u32 = 0x1000_0F69;
 const MESSAGE: u32 = 0x1000_0F6A;
 const ATTACHED: u32 = 0x1000_0F6B;
-/// What a message is: a text, or a setting, a card or a tone that came as one.
+/// What a message is: a text, or a setting, a card or a tone that came as one. One that the phone sends is a text here
+/// whatever it holds, and its file says how its words were written \[C:run: a card and a picture, by both phones\].
 const TEXT: u32 = 0x1000_102C;
 const DATA: u32 = 0x1000_1262;
 /// The folders by their numbers, the same on every phone.
@@ -108,11 +109,32 @@ struct Said {
     numbers: Vec<String>,
     /// The time of day at its service centre, of one that came.
     centre: Option<When>,
+    /// What it holds is no text.
+    data: bool,
 }
 
-/// Whom a message is from or to, which of the two, and the centre's time of one that came, from what the network said with
-/// it or is to be told.
-fn header(p: &mut Values<'_>) -> Option<(MessageKind, Vec<String>, Option<When>)> {
+/// Whether words of the coding `n` are data, not text (3GPP 23.038 §4).
+const fn is_data(n: u8) -> bool {
+    match n >> 4 {
+        0x0..=0x7 => n & 0x0C == 0x04,
+        0xF => n & 0x04 != 0,
+        _ => false,
+    }
+}
+
+/// How the words of a message that the phone sends were written, from what the network is told after its form.
+fn coding(p: &mut Values<'_>) -> Option<u8> {
+    // its number, and whom it goes to
+    p.take(2)?;
+    p.text()?;
+    // what it is for
+    p.take(1)?;
+    p.u8()
+}
+
+/// A message without its words, from what the network said with it or is to be told: whom it is from or to and which of the
+/// two, the centre's time of one that came, and whether one that goes is data.
+fn header(p: &mut Values<'_>) -> Option<Said> {
     p.u8().filter(|n| *n == 1)?;
     p.take(1)?;
     let (mut to, mut went) = (Vec::new(), false);
@@ -136,6 +158,13 @@ fn header(p: &mut Values<'_>) -> Option<(MessageKind, Vec<String>, Option<When>)
     p.take(1)?;
     p.text()?;
     let first = p.u8()? & 3;
+    let said = |kind, numbers| Said {
+        words: String::new(),
+        kind,
+        numbers,
+        centre: None,
+        data: false,
+    };
     match (form, first) {
         (CAME, 0) => {
             p.take(1)?;
@@ -143,12 +172,21 @@ fn header(p: &mut Values<'_>) -> Option<(MessageKind, Vec<String>, Option<When>)
             // what it is for, and how its words were written
             p.take(2)?;
             let time = i64::try_from(p.u64()?).ok().filter(|t| *t != 0);
-            let centre = time.and_then(|t| Clock::AS_KEPT.when(t));
-            Some((MessageKind::Received, [from].into(), centre))
+            Some(Said {
+                centre: time.and_then(|t| Clock::AS_KEPT.when(t)),
+                ..said(MessageKind::Received, [from].into())
+            })
         }
-        (GOES, 1) if to.is_empty() => Some((MessageKind::Draft, [String::new()].into(), None)),
-        (GOES, 1) if went => Some((MessageKind::Sent, to, None)),
-        (GOES, 1) => Some((MessageKind::Draft, to, None)),
+        (GOES, 1) => {
+            let kind = if went { MessageKind::Sent } else { MessageKind::Draft };
+            if to.is_empty() {
+                to.push(String::new());
+            }
+            Some(Said {
+                data: coding(p).is_some_and(is_data),
+                ..said(kind, to)
+            })
+        }
         _ => None,
     }
 }
@@ -185,13 +223,10 @@ fn said(file: &[u8]) -> Option<Said> {
             _ => {}
         }
     }
-    let (kind, numbers, centre) = head?;
-    Some(Said {
-        words: words.filter(|w| w.len() <= LONGEST)?,
-        kind,
-        numbers,
-        centre,
-    })
+    let (said, words) = (head?, words.filter(|w| w.len() <= LONGEST)?);
+    // each character of what is no text is a byte of it
+    let words = if said.data { String::new() } else { words };
+    Some(Said { words, ..said })
 }
 
 /// The phone's messages by the index of them.
@@ -263,6 +298,7 @@ pub(super) fn read(index: &Index, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> 
                 },
                 numbers: [e.line.clone()].into(),
                 centre: None,
+                data: true,
             })
         } else {
             file(&path_of(e.number).each_ref().map(String::as_str)).and_then(|f| said(&f))
@@ -280,7 +316,7 @@ pub(super) fn read(index: &Index, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> 
             time: said.centre.or_else(|| Clock::AS_KEPT.when(e.time?)),
             number,
             text: said.words.clone(),
-            data: e.kind == DATA,
+            data: said.data,
             template: folder.number == TEMPLATES,
             ..TextMessage::default()
         }));

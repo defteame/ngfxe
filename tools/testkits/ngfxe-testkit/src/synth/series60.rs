@@ -559,6 +559,8 @@ pub enum With<'a> {
     From(&'a str),
     /// The phone sends it to these, or sent it, in [`SENT`].
     To(&'a [&'a str]),
+    /// The same of a card, a picture or a tone, each character of its words a byte of it.
+    Data(&'a [&'a str]),
 }
 
 /// A phone's message.
@@ -616,7 +618,7 @@ fn mail_file(m: &Mail<'_>, words: &str, number: u32, form: u8) -> Vec<u8> {
     let time = (TIME + m.seconds * 1_000_000).to_le_bytes();
     let to = match m.with {
         With::From(_) => &[][..],
-        With::To(to) => to,
+        With::To(to) | With::Data(to) => to,
     };
     let mut head = vec![1, 0];
     head.extend((to.len() as u32).to_le_bytes());
@@ -641,14 +643,15 @@ fn mail_file(m: &Mail<'_>, words: &str, number: u32, form: u8) -> Vec<u8> {
             head.extend((TIME + m.seconds * 1_000_000 + i64::from(CENTRE) * 900_000_000).to_le_bytes());
             head.extend(CENTRE.to_le_bytes());
         }
-        With::To(to) => {
+        With::To(to) | With::Data(to) => {
             head.extend([2, 0x81]);
             head.extend(text(""));
             head.extend([0x15, 0, 0x81]);
             head.extend(text(if m.folder == SENT { to[0] } else { "" }));
+            head.extend([0, u8::from(matches!(m.with, With::Data(_))) << 2]);
         }
     }
-    head.extend([0; 28]);
+    head.extend([0; 26]);
     let mut b = all(&[0x1000_3C68, 0x1000_3C68, 0, 0x008D_8E4B]);
     b.extend(count(2));
     b.extend(piece(0x1000_0F70, &said));
@@ -685,7 +688,7 @@ fn texts_and_folders(messages: &[Mail<'_>], form: u8, files: &mut Vec<(String, V
         let time = TIME + m.seconds * 1_000_000;
         let line = match m.with {
             With::From(from) => from,
-            With::To(to) => to.first().copied().unwrap_or_default(),
+            With::To(to) | With::Data(to) => to.first().copied().unwrap_or_default(),
         };
         entries.push(entry(number, m.folder, flags, [0x1000_0F6A, kind], time, line));
         if let Some(words) = m.words {
