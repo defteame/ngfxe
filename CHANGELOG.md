@@ -124,6 +124,8 @@ on the command line. Each has a skin of its own, and ngfxe builds the flash imag
 - After a page was in the background, the browser sometimes needs a new output for the sound. The phone's sound now goes
   on at once there if the emulator kept up for the last ten seconds. Before, it stopped for as long as *Sound buffer*
   says, 1.5 seconds unless changed, and then played that much behind the picture.
+- Web app: after a key in a call, the other side could stop for 1.5 seconds at the next pause in the speech. On the 6220
+  this now happens a little less often if your computer keeps up.
 - The install queue says what to do on the phone when it is your turn, and why a file did not go. In a phone's browser the
   emulated phone keeps its size while the queue is open.
 - With a headset in and *Use text phone* on in the phone's enhancement settings, an incoming call ended the emulator.
