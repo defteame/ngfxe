@@ -297,13 +297,14 @@ const tileOf = (p) =>
  *  its picture names the phone's frame, how far that frame runs past the tile each way (px, positive past), and how
  *  much of the tile's width and height it takes less the inset (the larger the fit's, 1 at best). The frame is in the
  *  pixels of the skin's whole picture, so a small copy (its `card/` folder's) is measured by the size of that one, read
- *  once a page. Not drawn yet: `drawn` false. */
+ *  once a page. Not drawn yet: `drawn` false. `view`: some of the tile is in the window. */
 const MODEL_PICTURES = `Promise.all([...document.querySelectorAll("[data-model-picture]")].map(async (tile) => {
   const img = tile.querySelector("img");
   const t = tile.getBoundingClientRect();
   const product = tile.closest("[data-product]")?.dataset.product ?? "page";
+  const view = t.bottom > 0 && t.top < innerHeight;
   if (!img || !img.complete || img.naturalWidth === 0 || img.classList.contains("invisible"))
-    return { product, drawn: false };
+    return { product, view, drawn: false };
   const r = img.getBoundingClientRect();
   const f = img.dataset.frame ? img.dataset.frame.split(",").map(Number) : null;
   const whole = img.currentSrc.replace("/card/", "/");
@@ -322,6 +323,7 @@ const MODEL_PICTURES = `Promise.all([...document.querySelectorAll("[data-model-p
   const inset = 3;
   return {
     product,
+    view,
     drawn: true,
     framed: f !== null,
     past: Math.max(t.left - b.left, t.top - b.top, b.right - t.right, b.bottom - t.bottom),
@@ -329,17 +331,44 @@ const MODEL_PICTURES = `Promise.all([...document.querySelectorAll("[data-model-p
   };
 }))`;
 
-/** Each model picture whole in its tile and as large as it allows (`MODEL_PICTURES`): at least `count` pictures, each
- *  framed, its frame inside the tile (half a pixel's slack) and filling it one way (to a pixel). */
-async function picturesFit(c, p, label, count) {
-  const pictures = await until(
+/** The page's model pictures once `ready` holds of them, else as they stand after 15 s. */
+const picturesWhen = (p, ready, what) =>
+  until(
     async () => {
       const all = await p.eval(MODEL_PICTURES);
-      return all.length >= count && all.every((x) => x.drawn) ? all : null;
+      return ready(all) ? all : null;
     },
     15000,
-    `${label}: the models' pictures drawn`,
+    what,
   ).catch(() => p.eval(MODEL_PICTURES));
+
+/** Each model picture whole in its tile and as large as it allows (`MODEL_PICTURES`): at least `count` pictures, each
+ *  framed, its frame inside the tile (half a pixel's slack) and filling it one way (to a pixel). A picture is asked for
+ *  as its tile comes near the window: those in the first view are looked at before anything is scrolled, then each tile
+ *  is brought into view and its picture waited for. The page goes back to its top. `first` false: this window's first
+ *  view may hold no tile. */
+async function picturesFit(c, p, label, count, { first: some = true } = {}) {
+  const first = await picturesWhen(
+    p,
+    (all) => all.length >= count && all.every((x) => x.drawn || !x.view),
+    `${label}: the pictures of the first view`,
+  );
+  const near = first.filter((x) => x.view);
+  c.check(
+    `${label}: the pictures of the first view drawn, nothing scrolled`,
+    (near.length > 0 || !some) && near.every((x) => x.drawn),
+    { tiles: first.length, near },
+  );
+  for (const i of first.keys()) {
+    const at = `document.querySelectorAll("[data-model-picture]")[${String(i)}]`;
+    await p.eval(`${at}?.scrollIntoView({ block: "center" }) ?? true`);
+    await picturesWhen(p, (all) => i >= all.length || all[i].drawn, `${label}: picture ${String(i)} in view`);
+  }
+  await p.eval(`(() => {
+    for (let e = document.querySelector("[data-model-picture]"); e; e = e.parentElement) e.scrollTop = 0;
+    return true;
+  })()`);
+  const pictures = await p.eval(MODEL_PICTURES);
   c.check(
     `${label}: ${String(count)} model picture(s), each drawn`,
     pictures.length >= count && pictures.every((x) => x.drawn),
@@ -350,6 +379,7 @@ async function picturesFit(c, p, label, count) {
     pictures.every((x) => x.framed && x.past <= 0.5 && x.fit >= 0.98 && x.fit <= 1.01),
     pictures,
   );
+  return pictures;
 }
 
 // ---- the scenes ----
@@ -523,7 +553,8 @@ const home = scene("skins-page-home", async (c) => {
     const win = WINDOWS[size];
     const { p } = await c.open(win, { skins: "library" });
     await when(p, `!!document.querySelector('button[data-product="AB-12"]')`, "Home's model card");
-    await picturesFit(c, p, `home-${String(size)}`, 1);
+    // the one model's card is below a phone's first view
+    await picturesFit(c, p, `home-${String(size)}`, 1, { first: size !== 390 });
     await c.look(p, win, `home-${String(size)}`, { page: false });
     await p.eval(`document.querySelector('button[data-product="AB-12"]').click()`);
     await when(p, `!!document.getElementById("ngfxe-model-h")`, "the model's page");
@@ -541,7 +572,16 @@ const homeBuiltIn = scene("skins-page-home-built-in", async (c) => {
       60000,
       "Home's pictures",
     );
-    await picturesFit(c, p, `home-${String(size)}`, 5);
+    const pictures = await picturesFit(c, p, `home-${String(size)}`, 5);
+    // a picture that cannot be had gives way to the drawn phone, and its tile is none of `pictures`
+    const offered = await p.eval(
+      `[...document.querySelectorAll('[aria-labelledby="ngfxe-models-h"] button[data-product]')].map((b) => b.dataset.product)`,
+    );
+    const without = offered.filter((x) => !pictures.some((y) => y.product === x));
+    c.check(`home-${String(size)}: every phone offered has its picture`, offered.length > 0 && without.length === 0, {
+      offered: offered.length,
+      without,
+    });
     await c.look(p, win, `home-${String(size)}`, { page: false });
   }
 });
