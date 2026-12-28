@@ -11,9 +11,10 @@
 //! - The TLS ([`tls_config`]): rustls on ring, over the roots given and no others.
 //! - An agent ([`agent`]): the TLS over the roots, and a caller's [`AgentSpec`] (its timeouts, User-Agent, redirects
 //!   and proxy rule); a status is an answer, never an error; no content coding (`Accept-Encoding: identity`).
+//! - A body ([`read_whole`]): read whole, at most so many bytes of it.
 //! - A retry ([`retry`]): an attempt made again while its caller calls its error transient.
 //!
-//! Each caller keeps its own settings, errors, loopback hosts, the places it may ask and how it reads a body.
+//! Each caller keeps its own settings, errors, loopback hosts, the places it may ask and how much of a body it reads.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -87,6 +88,19 @@ pub fn agent(roots: &Roots, spec: AgentSpec<'_>) -> ureq::Agent {
     ureq::Agent::new_with_config(b.build())
 }
 
+/// A body read whole, at most `max` bytes: one of exactly `max` is read.
+///
+/// # Errors
+/// [`ureq::Error::BodyExceedsLimit`] of `max` where more came; the transfer's.
+pub fn read_whole(body: ureq::Body, max: u64) -> Result<Vec<u8>, ureq::Error> {
+    // `ureq` refuses a body once its limit is spent, before it has seen the end: it gets one byte more
+    let limit = max.saturating_add(1);
+    body.into_with_config().limit(limit).read_to_vec().map_err(|e| match e {
+        ureq::Error::BodyExceedsLimit(_) => ureq::Error::BodyExceedsLimit(max),
+        e => e,
+    })
+}
+
 /// `once` made up to `attempts` times, once at least, while its error is `transient`: its first success, its first
 /// error that is not transient, or its last attempt's error.
 ///
@@ -137,6 +151,21 @@ mod tests {
         assert_eq!(tried(3, &[Err(false), Ok(7)]), (1, Err(false)));
         assert_eq!(tried(1, &[Err(true), Ok(7)]), (1, Err(true)));
         assert_eq!(tried(0, &[Err(true), Ok(7)]), (1, Err(true)), "once at least");
+    }
+
+    #[test]
+    fn a_body_of_exactly_the_most_allowed_is_read() {
+        let read = |len: usize, max: u64| match read_whole(ureq::Body::builder().data(vec![7u8; len]), max) {
+            Ok(b) => Ok(b.len()),
+            Err(ureq::Error::BodyExceedsLimit(at)) => Err(at),
+            Err(e) => panic!("{e}"),
+        };
+        assert_eq!(
+            [read(0, 0), read(0, 5), read(4, 5), read(5, 5)],
+            [Ok(0), Ok(0), Ok(4), Ok(5)]
+        );
+        assert_eq!([read(1, 0), read(6, 5), read(70_000, 5)], [Err(0), Err(5), Err(5)]);
+        assert_eq!(read(70_000, u64::MAX), Ok(70_000));
     }
 
     #[test]

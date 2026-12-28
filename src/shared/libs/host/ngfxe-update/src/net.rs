@@ -232,7 +232,7 @@ fn agent(roots: &ngfxe_http::Roots, env_proxy: bool, user_agent: &str) -> ureq::
 
 /// A body read whole, at most `max` bytes ([`NetError::TooLarge`] past them).
 fn read_limited(body: ureq::Body, max: u64) -> Result<Vec<u8>, NetError> {
-    match body.into_with_config().limit(max).read_to_vec() {
+    match ngfxe_http::read_whole(body, max) {
         Ok(b) => Ok(b),
         Err(ureq::Error::BodyExceedsLimit(_)) => Err(NetError::TooLarge(max)),
         Err(e) => Err(transport(&e)),

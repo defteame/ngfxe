@@ -102,7 +102,7 @@ impl Fetcher {
             .map(str::to_owned)
             .collect();
         let body = if reads_body(hop.method, status) {
-            resp.into_body().into_with_config().limit(hop.body_max).read_to_vec()?
+            ngfxe_http::read_whole(resp.into_body(), hop.body_max)?
         } else {
             Vec::new()
         };

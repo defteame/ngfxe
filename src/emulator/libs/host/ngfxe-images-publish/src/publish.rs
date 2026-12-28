@@ -654,6 +654,11 @@ mod tests {
             ..Reads::ONE
         };
         let all = store::fetch_listing(&client, &source, reads).unwrap().listing;
+        // the same over HTTP, where the part's own size is the most that is read of it
+        let addr = ngfxe_testkit::http::serve_folder(&both, "/images/");
+        let http = Source::parse(&format!("http://{addr}/images/")).unwrap();
+        assert_eq!(store::fetch_listing(&client, &http, reads).unwrap().listing, all);
+        assert!(all.skipped.is_empty());
         let img = all.manifest.find("ab12-0200-r3-m2").unwrap().clone();
         let cache = DieCache::new(scratch.path().join("dies"));
         store::fetch(&client, &source, &cache, &img, false, &mut |_| {}, &false.into()).unwrap();

@@ -205,7 +205,7 @@ impl Client {
                 status,
             });
         }
-        match resp.into_body().into_with_config().limit(max).read_to_vec() {
+        match ngfxe_http::read_whole(resp.into_body(), max) {
             Ok(b) => Ok(b),
             Err(ureq::Error::BodyExceedsLimit(_)) => Err(NetError::TooLarge {
                 url: url.to_owned(),
