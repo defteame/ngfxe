@@ -321,8 +321,9 @@ The check cannot see a model that declares no `Fidelity`.
 
 How to read it:
 
-- Rows keyed by a TIKU crate (`ngfxe-node-tiku`, `ngfxe-ip-tiku`) are about the 6230's chip. Rows keyed by
-  `ngfxe-node-wd2`, `ngfxe-ip-wd2::sysctl`, `ngfxe-ip-wd2::sysicv` and `ngfxe-ip-wd2::timers` are about the 7610's.
+- Rows keyed by a TIKU crate (`ngfxe-node-tiku`, `ngfxe-ip-tiku`) are about the 6230's chip, `hwe` about the 9500's
+  too. Rows keyed by `ngfxe-node-wd2`, `ngfxe-ip-wd2::sysctl`, `ngfxe-ip-wd2::sysicv` and `ngfxe-ip-wd2::timers` are
+  about the 7610's.
 - The six rows at their target describe a shortcut that target allows. `check-debt` reports them as rows that can
   close.
 - "Own code" means the DSP runs its firmware's program (LLE, every phone's default). "The stand-in" is high-level
@@ -400,7 +401,7 @@ How to read it:
 | `ngfxe-ip-tiku::gprscip` | L0 | L1 | The GPRS cipher block stores its key and control words and makes no keystream; data passes unchanged. | A network that ciphers GPRS. | yes |
 | `ngfxe-ip-tiku::c349` | L0 | L1 | The unnamed block beside the 2G body stores what is written. | A DSP reading a value the block sets. | yes |
 | `ngfxe-ip-tiku::xfer` | L1 | L2 | The A-DSP's transfer block moves a channel's words the moment it starts, through the A-DSP's own view of memory, and its end comes at once: a transfer takes no time. No status or error is ever raised. | A recording's timing; firmware that times a transfer or handles its errors. | yes |
-| `ngfxe-ip-tiku::hwe` | L1 | L2 | The A-DSP's extensions for image and video (the DCT/IDCT, the motion estimation, the pixel interpolation) give H.263's transforms and sums, but TI never published their exact arithmetic: the transforms' rounding and the registers' timing are ngfxe's, so a recorded clip's pixels may differ slightly from a real 6230's. | A clip recorded on a real 6230 compared pixel by pixel. | yes |
+| `ngfxe-ip-tiku::hwe` | L1 | L2 | The extensions for image and video of the 6230's A-DSP and of the 9500's application DSP (the DCT/IDCT, the motion estimation, the pixel interpolation) give H.263's transforms and sums, but TI never published their exact arithmetic: the transforms' rounding and the registers' timing are ngfxe's, so a clip's pixels may differ slightly from a real phone's. | A clip recorded or played on a real phone compared pixel by pixel. | yes |
 | `dsp-null` | L0 | L3 | A slot declared `Null` holds its DSP in reset; no build declares one. | Missing DSP services. | n/a (a declaration, no model) |
 | `node-absent` | L0 | L3 | A node of a two-node board declared absent holds its place: it sends nothing and what reaches it is dropped. No pairing declares one. | Everything the node does. | n/a (a declaration, no model) |
 | `ngfxe-part-mem::nand-adapter` | L1 | L2 | The TIKU EDGE boards' NAND adapter completes a command at once over the node's medium `nand` (saved whole in `medium.nand`); bit 8 of a command is ignored, the only error is an address past the array, and the identity word and NAND id are chosen values. | A driver that times a command or reads the identity. | yes |

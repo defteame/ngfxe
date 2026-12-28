@@ -19,6 +19,7 @@
 //! the chip's one block, reached through the MPU's window on the same registers. The mailboxes have a side for each
 //! processor. The rest is kept or logged (known limitations, `ngfxe-node-omap1::dsp-ports`).
 
+use ngfxe_cpu_c55x::copr::{CoprOp, CoprResult, Shape};
 use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, CoreFacts, LineFall, VectorSlot};
 use ngfxe_emu_bus::Device;
 use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, AccessKind, AddrSpace, Origin, StoreId, Stream, Width};
@@ -26,6 +27,7 @@ use ngfxe_ip_omap::omap1::dsp::dma::{Element, Place, Port};
 use ngfxe_ip_omap::omap1::dsp::port;
 use ngfxe_ip_omap::omap1::latches::ENDIANISM;
 use ngfxe_ip_omap::omap1::mailbox::Mailbox;
+use ngfxe_ip_tiku::hwe::{self, Flow};
 
 use crate::dsp::{CPU_DOMAIN, DOMAINS};
 use crate::dsp_run::Core;
@@ -462,6 +464,33 @@ impl C55xBus for Fab {
         s.istr = s.icr;
         self.d.clkm.dsp_idle = s.istr == DOMAINS;
         Some(s.istr & CPU_DOMAIN != 0)
+    }
+
+    /// TI's extensions for image and video beside the core \[C: SPRS197D §3.13; C:fw: the phone's video and picture
+    /// coders use them\]: the model TIKU's A-DSP has, `ngfxe_ip_tiku::hwe`.
+    fn copr(&mut self, op: &CoprOp) -> Option<CoprResult> {
+        let extensions = &mut self.d.side.hwe;
+        let flow = match op.shape {
+            None => {
+                extensions.nop();
+                return Some(CoprResult::default());
+            }
+            Some(Shape::Xy) => Flow::Xy,
+            Some(Shape::Dual) => Flow::Dual,
+            Some(Shape::Acc) => Flow::Acc,
+            Some(Shape::Long) => Flow::Long,
+        };
+        let out = extensions.run(&hwe::Op {
+            code: op.code,
+            flow,
+            acx: op.acx,
+            acy: op.acy,
+            mem: op.mem,
+        });
+        Some(CoprResult {
+            acx: out.acx,
+            acy: out.acy,
+        })
     }
 
     /// With the management unit on, an entry may be missing.

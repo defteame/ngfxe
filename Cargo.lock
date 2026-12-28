@@ -3808,6 +3808,7 @@ dependencies = [
  "ngfxe-emu-instruments",
  "ngfxe-emu-state",
  "ngfxe-ip-omap",
+ "ngfxe-ip-tiku",
  "ngfxe-isa-c55x",
  "ngfxe-part-audio",
  "ngfxe-part-camera",

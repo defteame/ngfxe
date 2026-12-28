@@ -92,6 +92,8 @@ enum Sec {
     DspTimer(u8),
     DspWatchdog,
     DspDma,
+    /// The DSP core's extensions for image and video.
+    DspHwe,
     DspKept(u8),
     /// The DiskOnChip, where the board has one.
     Doc,
@@ -514,6 +516,7 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     }
     t.add_at(Sec::DspWatchdog, Place::instance("dsp"), &omap1::watchdog::SECTION);
     t.add_at(Sec::DspDma, Place::ONLY, &omap1::dsp::dma::SECTION);
+    t.add_at(Sec::DspHwe, Place::core(crate::AGENTS[1]), &ngfxe_ip_tiku::hwe::SECTION);
     for (n, place) in DSP_KEPT_PLACES.into_iter().enumerate() {
         t.add_at(Sec::DspKept(n as u8), Place::instance(place), &omap1::latches::SECTION);
     }
@@ -679,6 +682,7 @@ impl Node for Omap1Node {
             Sec::DspTimer(n) => d.side.timers[usize::from(n) % 3].visit(v),
             Sec::DspWatchdog => d.side.watchdog.visit(v),
             Sec::DspDma => d.side.dma.visit(v),
+            Sec::DspHwe => d.side.hwe.visit(v),
             Sec::DspKept(n) => d.side.kept[usize::from(n) % dsp::KEPT.len()].visit(v),
             Sec::Dsp => {
                 if let Some(core) = f.dsp.as_deref_mut() {

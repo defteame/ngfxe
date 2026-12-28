@@ -34,6 +34,8 @@ miniz_oxide = { workspace = true }
 ngfxe-isa-c55x = { workspace = true }
 # the chip's blocks
 ngfxe-ip-omap = { workspace = true }
+# TI's hardware extensions for image and video beside the DSP's core
+ngfxe-ip-tiku = { workspace = true }
 # the board's codec
 ngfxe-part-audio = { workspace = true }
 # the camera module

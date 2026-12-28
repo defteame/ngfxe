@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The chip's DSP runs small programs beside the MPU: it starts where its boot mode says, its timer wakes it, the
-//! mailboxes carry commands both ways, and an access its memory management unit has no entry for waits for the MPU.
-//! Neither the cuts of a run nor a save change what the two do.
+//! mailboxes carry commands both ways, and an access its memory management unit has no entry for waits for the MPU. Its
+//! extensions for image and video find the differences of a coder's motion search. Neither the cuts of a run nor a save
+//! change what the two do.
 
 #![expect(clippy::unwrap_used, reason = "test code")]
 
@@ -11,6 +12,9 @@ mod support;
 use ngfxe_cpu_arm::{ArmBus as _, Data};
 use ngfxe_emu_core::{Node as _, NodeRun, Origin, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
+use ngfxe_isa_c55x::encode::encode_bits;
+use ngfxe_isa_c55x::operand::{ar_indirect, dual_indirect};
+use ngfxe_isa_c55x::table::Qual;
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{Omap1Node, SDRAM_BASE};
 use support::{bytes, ms};
@@ -349,10 +353,122 @@ fn an_access_without_an_entry_waits_for_the_mpu() {
     assert!(half(&n, COUNT) > 0);
 }
 
-/// The program with the timer and the mailbox, and the one whose DMA copies to the SDRAM without end.
-const STARTS: [fn() -> Omap1Node; 2] = [
+/// SPRU098's searches at a distance of 2, 4 and 8 pixels (`HWE_ME_2`, `_4`, `_8`): the steps before the block, those
+/// after it, and the pixels their three candidates begin at. A step is its code (two hex digits) and how AR0, AR1 and
+/// CDP move after it: `+` by one, `T` by T0, `.` not at all; `xN` repeats it.
+const SEARCHES: [(&str, &str, [usize; 3]); 3] = [
+    (
+        "58+.+ 43+.+ 47+.+ 4F+.+x5 4F+++",
+        "4E+++x8 4D.+. 49.+. 40...",
+        [0, 2, 4],
+    ),
+    (
+        "5A+.+ 43+.+x2 47+.+x2 4F+.+x3 4F+++",
+        "4E+++x8 4D.+.x2 49.+.x2 40...",
+        [0, 4, 8],
+    ),
+    (
+        "5C+.+ 43+.+x4 47+.+x3 47+++",
+        "4E+++x8 4D.+.x4 49.+.x4 40...",
+        [0, 8, 16],
+    ),
+];
+/// Their block, two lines, seven times.
+const TWO_LINES: &str = "4E+++x6 4ET++ 4E+++ 4F+++x6 4F+T+ 4F+++";
+/// The window's pixels a line, and its byte address, the reference's 16 by 16 and the result's in the subsystem's RAM.
+const LINE: usize = 48;
+const WINDOW: u32 = 0x1_4000;
+const REFERENCE: u32 = 0x1_5000;
+const SUMS: u32 = 0x1_6000;
+
+/// A program that runs the search `before`, the block, `after`, stores AC0 and AC1 at [`SUMS`] and stays there.
+fn searches(before: &str, after: &str) -> Vec<u8> {
+    const TO_A: &str = "01110110 KKKKKKKK KKKKKKKK DDDD10xx";
+    const TO_CDP: &str = "01111000 kkkkkkkk kkkkkkkk xxx0010x";
+    const STORE: &str = "11101011 MMMMMMMM xxss10x0";
+    let mut code = vec![0x46, 0x52]; // BCLR C54CM
+    let mut ins = |bits, fields: &[(u8, u32)], quals: &[Qual]| {
+        code.extend(encode_bits(bits, fields, false, None, quals).unwrap().bytes());
+    };
+    // AR1 a line below AR0; T0 a line on from its last word but one
+    let line = LINE as u32 / 2;
+    for (to, v) in [
+        (8, WINDOW / 2),
+        (9, WINDOW / 2 + line),
+        (11, SUMS / 2),
+        (4, line * 2 - 15),
+    ] {
+        ins(TO_A, &[(b'K', v), (b'D', to)], &[]);
+    }
+    ins(TO_CDP, &[(b'k', REFERENCE / 2)], &[]);
+    let block = [TWO_LINES; 7].join(" ");
+    for step in [before, &block, after].iter().flat_map(|s| s.split_whitespace()) {
+        let (step, n) = step.split_once('x').map_or((step, 1), |(s, n)| (s, n.parse().unwrap()));
+        let k = u32::from_str_radix(&step[..2], 16).unwrap();
+        let by = |i: usize| match &step[i..=i] {
+            "+" => 1,
+            "T" => 3,
+            _ => 0,
+        };
+        // the dual MAC whose head has the code's bit 4, its option bits the rest
+        let bits = if k & 0x10 == 0 {
+            "10000100 mmmmmmnn nnnn00cc uwddbbgr"
+        } else {
+            "10000101 mmmmmmnn nnnn01cc uwddbbgr"
+        };
+        let fields = [
+            (b'm', dual_indirect(0, by(2))),
+            (b'n', dual_indirect(1, by(3))),
+            (b'c', by(4)),
+            (b'b', 1),
+            (b'u', k >> 3 & 1),
+            (b'w', k >> 2 & 1),
+            (b'g', k >> 1 & 1),
+            (b'r', k & 1),
+        ];
+        for _ in 0..n {
+            ins(bits, &fields, &[Qual::Copr]);
+        }
+    }
+    ins(STORE, &[(b'M', ar_indirect(3, 1)), (b's', 0)], &[]);
+    ins(STORE, &[(b'M', ar_indirect(3, 1)), (b's', 1)], &[]);
+    code.extend([0x4A, 0x7E]); // B to itself
+    code
+}
+
+#[test]
+fn the_extensions_find_the_differences_of_a_motion_search() {
+    let mut seed = 7u32;
+    let mut pixels = |n: usize| -> Vec<u8> {
+        let mut next = || {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (seed >> 16) as u8
+        };
+        (0..n).map(|_| next()).collect()
+    };
+    for (before, after, places) in SEARCHES {
+        let (window, reference) = (pixels(LINE * 17), pixels(16 * 16));
+        let mut n = node_with(&searches(before, after), 8, true);
+        assert!(n.fab_mut().lay(RAM + WINDOW, &window) && n.fab_mut().lay(RAM + REFERENCE, &reference));
+        run(&mut n, ms(1));
+        let sums = n.fab().peek(RAM + SUMS, 8).unwrap();
+        let word = |k: usize| u32::from(u16::from_be_bytes([sums[2 * k], sums[2 * k + 1]]));
+        let want = places.map(|x| -> u32 {
+            let line = |y: usize| window[LINE * y + x..].iter().zip(&reference[16 * y..16 * y + 16]);
+            (0..16).flat_map(line).map(|(a, b)| u32::from(a.abs_diff(*b))).sum()
+        });
+        // AC0's low half, its high half and AC1's low half
+        assert_eq!([word(1), word(0), word(3)], want, "{places:?}");
+        let hwe = &n.fab().d.side.hwe;
+        assert!(hwe.n_ops > 100 && hwe.n_nops == 0, "{} and {}", hwe.n_ops, hwe.n_nops);
+    }
+}
+
+/// The program with the timer and the mailbox, the one whose DMA copies to the SDRAM without end, and a motion search.
+const STARTS: [fn() -> Omap1Node; 3] = [
     || node(true),
     || node_with(&copies(2 << 9 | 1, 0x10_0040, EVER), 9, true),
+    || node_with(&searches(SEARCHES[0].0, SEARCHES[0].1), 8, true),
 ];
 
 #[test]

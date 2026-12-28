@@ -27,6 +27,7 @@ use ngfxe_ip_omap::omap1::dsp::mmu::DspMmu;
 use ngfxe_ip_omap::omap1::dsp::timer::DspTimer;
 use ngfxe_ip_omap::omap1::latches::{self, DSP_BOOT_CONFIG, Latches};
 use ngfxe_ip_omap::omap1::watchdog::{self, Watchdog};
+use ngfxe_ip_tiku::hwe::Hwe;
 
 use crate::devs::Devs;
 use crate::map::{DSP_CLKM, MPUI};
@@ -180,6 +181,8 @@ pub struct Side {
     pub watchdog: Watchdog,
     /// The DMA.
     pub dma: DspDma,
+    /// The core's extensions for image and video.
+    pub hwe: Hwe,
     /// The events that came for it since it last looked, a bit a line: nothing between two runs.
     pub(crate) asks: u32,
     /// Those of them that came twice.
@@ -237,6 +240,7 @@ impl Side {
                 channels: vector::DMA.map(|n| Some(wiring::vector(n))),
                 bus_error: Some(wiring::vector(vector::BUS_ERROR)),
             }),
+            hwe: Hwe::new(),
             asks: 0,
             twice: 0,
             kept: KEPT.map(Latches::new),
@@ -351,6 +355,7 @@ impl Side {
         }
         ngfxe_emu_bus::Device::reset(&mut self.watchdog, ResetKind::Block, cx);
         ngfxe_emu_bus::Device::reset(&mut self.dma, ResetKind::Block, cx);
+        self.hwe.reset_state();
         (self.asks, self.twice) = (0, 0);
         for m in &mut self.kept {
             ngfxe_emu_bus::Device::reset(m, ResetKind::Block, cx);
@@ -398,6 +403,12 @@ pub(crate) fn lines(d: &Devs, core: Option<&crate::dsp_run::Core>, out: &mut all
         let mut line = String::new();
         let _ = s.dma.report(&mut line);
         out.push(line);
+    }
+    if s.hwe.n_ops != 0 {
+        out.push(format!(
+            "dsp       extensions for image and video: {} operation(s), {} of them none of theirs",
+            s.hwe.n_ops, s.hwe.n_nops
+        ));
     }
     for &(window, reads, writes, pc, port) in &s.ports.windows {
         out.push(format!(

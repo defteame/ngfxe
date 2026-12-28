@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The A-DSP's hardware extensions for image and video on TIKU's die: TI's coprocessor beside the C55x core that its
-//! `copr()` instructions drive (SPRU098; the core's side is `ngfxe_cpu_c55x::copr`). Three extensions, chosen by the
-//! code's bits 7-5 (SPRU098 Figures 2-2, 3-4, 4-8) \[C\]:
+//! `copr()` instructions drive (SPRU098; the core's side is `ngfxe_cpu_c55x::copr`). The OMAP1510's DSP has the same
+//! three \[C: SPRS197D §3.13\] and takes this model. Three extensions, chosen by the code's bits 7-5 (SPRU098 Figures
+//! 2-2, 3-4, 4-8) \[C\]:
 //!
 //! | Bits 7-5 | Extension | Module |
 //! |---|---|---|
@@ -16,7 +17,7 @@
 //! TI never published the extensions' arithmetic past their formulas: the per-pixel sums of the motion estimation and
 //! the pixel interpolation are US 6,930,689's \[R\], the transforms' arithmetic is chosen to meet H.263's accuracy
 //! requirement (IEEE 1180) \[S\], and the registers and their timing are inferred from how the A-DSP's code uses them
-//! \[S\]. So a recording's pixel values may differ slightly from a real 6230's (the known-limitations row
+//! \[S\]. So a recording's pixel values may differ slightly from a real phone's (the known-limitations row
 //! `ngfxe-ip-tiku::hwe`).
 
 pub mod dct;
