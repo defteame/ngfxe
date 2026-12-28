@@ -8,6 +8,9 @@ use super::*;
 /// The board pin label of the accessory block's third port, the only one the node joins to another node's UART.
 const PORT: &str = "LPRF UART";
 
+/// The power chip's reset line, the only one that holds a far end in reset.
+const PURX: &str = "PURX";
+
 /// The inter-processor UART wired to `node`, with its four lines; `None` where the board has none there.
 ///
 /// # Errors
@@ -18,6 +21,7 @@ pub(super) fn xbus(board: &Board, node: &Node) -> Result<Option<XbusPins>, Missi
     const WHAT: &str = "the inter-processor UART";
     let ours = |e: &Endpoint| matches!(e, Endpoint::Node(n, _) if n.id == node.id);
     let (mut port, mut rts, mut cts, mut wake_out, mut wake_in) = (None, None, None, None, None);
+    let mut purx = None;
     for l in board.links {
         let from = ours(&l.a);
         if !from && !ours(&l.b) {
@@ -29,6 +33,7 @@ pub(super) fn xbus(board: &Board, node: &Node) -> Result<Option<XbusPins>, Missi
             (LinkKind::Rts, false) => (&mut cts, "the clear to send"),
             (LinkKind::Wake, true) => (&mut wake_out, "the wake line out"),
             (LinkKind::Wake, false) => (&mut wake_in, "the wake line in"),
+            (LinkKind::NetDelay { .. }, true) => (&mut purx, "the far end's reset"),
             _ => continue,
         };
         let pin = if from { l.a.pin() } else { l.b.pin() };
@@ -41,6 +46,14 @@ pub(super) fn xbus(board: &Board, node: &Node) -> Result<Option<XbusPins>, Missi
         return Err(missing(
             WHAT,
             format!("it is wired to '{port}', and the node joins only '{PORT}'"),
+        ));
+    }
+    if let Some(pin) = purx
+        && pin != PURX
+    {
+        return Err(missing(
+            WHAT,
+            format!("the far end's reset is on '{pin}', and the node drives it from '{PURX}'"),
         ));
     }
     let genio = |pin: Option<&str>, what: &str| {
@@ -66,5 +79,6 @@ pub(super) fn xbus(board: &Board, node: &Node) -> Result<Option<XbusPins>, Missi
         cts: flow(cts, "the clear to send")?,
         wake_out: wake(wake_out, "the wake line out")?,
         wake_in: wake(wake_in, "the wake line in")?,
+        purx: purx.is_some(),
     }))
 }

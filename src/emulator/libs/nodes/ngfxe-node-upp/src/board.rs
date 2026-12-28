@@ -138,6 +138,8 @@ pub struct XbusPins {
     pub wake_out: (u8, u8),
     /// The line the far end wakes the node by: a UIF port and its bit.
     pub wake_in: (u8, u8),
+    /// The power chip's reset line holds the far end too.
+    pub purx: bool,
 }
 
 /// A loudspeaker amplifier on a GenIO line, with the level the mix plays its path at.

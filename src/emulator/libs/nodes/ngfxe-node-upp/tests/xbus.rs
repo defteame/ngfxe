@@ -39,6 +39,7 @@ fn wired() -> BoardFacts {
             cts: 18,
             wake_out: (1, 1),
             wake_in: (1, 3),
+            purx: true,
         }),
         ..facts(BOARD)
     }
@@ -98,7 +99,12 @@ fn the_links_hear_each_change_once() {
     let time = |t| (port::DATA, LinkItem::CharTime(t));
     assert_eq!(
         sends(&mut n),
-        [level(port::RTS, true), level(port::WAKE_OUT, false), time(0)]
+        [
+            level(port::RTS, true),
+            level(port::WAKE_OUT, false),
+            time(0),
+            level(port::PURX, true)
+        ]
     );
     assert_eq!(sends(&mut n), []);
 

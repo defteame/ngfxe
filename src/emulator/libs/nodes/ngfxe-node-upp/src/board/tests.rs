@@ -611,8 +611,16 @@ fn the_inter_processor_uart_takes_the_boards_links() {
         cts: 18,
         wake_out: (1, 1),
         wake_in: (1, 3),
+        purx: false,
     });
     assert_eq!(facts(good()), Ok(pins));
+    let delay = LinkKind::NetDelay {
+        ns: Fact::s(130_000_000, "a test"),
+    };
+    let mut reset = good();
+    reset.push(link(delay, (n, "PURX"), (far, "PURX")));
+    let held = pins.map(|p| XbusPins { purx: true, ..p });
+    assert_eq!(facts(reset), Ok(held), "the far end's reset too");
     let mut turned = good();
     turned[0] = link(XBUS, (far, "UART2"), (n, "LPRF UART"));
     assert_eq!(facts(turned), Ok(pins));
@@ -652,5 +660,9 @@ fn the_inter_processor_uart_takes_the_boards_links() {
     assert_eq!(
         refused(3, Some(link(LinkKind::Wake, (n, "IRRX"), (far, "IN")))),
         alloc::format!("{what}the wake line out is on 'IRRX', not a GenIO pin")
+    );
+    assert_eq!(
+        refused(4, Some(link(delay, (n, "PURX2"), (far, "PURX")))),
+        alloc::format!("{what}the far end's reset is on 'PURX2', and the node drives it from 'PURX'")
     );
 }

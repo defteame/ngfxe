@@ -12,6 +12,7 @@
 //!   while it is low.
 //! - Wake out: a UIF port line, pulsed up before a message.
 //! - Wake in: a UIF port line that latches its rise, the far end's pulse.
+//! - The far end's reset: the power chip's own (PURX), low while the phone has no power \[C:doc\].
 //!
 //! What the node sends is what differs from what it last told the links (`Xbus`): the lines' levels, the time a
 //! received byte must take, the byte that started. A line the chip does not drive reads as its idle level: the request
@@ -22,6 +23,7 @@
 
 use alloc::vec::Vec;
 
+use ngfxe_desc::LinkKind;
 use ngfxe_emu_core::{LinkItem, PortId};
 
 use crate::board::XbusPins;
@@ -42,10 +44,27 @@ pub mod port {
     pub const WAKE_OUT: PortId = PortId(3);
     /// The line the far end wakes the node by.
     pub const WAKE_IN: PortId = PortId(4);
+    /// The far end's reset, low while it is held.
+    pub const PURX: PortId = PortId(5);
+}
+
+/// The node's port at a board link of `kind`: the one it drives (`out`) or the one the far end drives. `None`: the
+/// node joins no such link.
+#[must_use]
+pub const fn port_of(kind: LinkKind, out: bool) -> Option<PortId> {
+    match (kind, out) {
+        (LinkKind::Xbus { .. }, _) => Some(port::DATA),
+        (LinkKind::Rts, true) => Some(port::RTS),
+        (LinkKind::Rts, false) => Some(port::CTS),
+        (LinkKind::Wake, true) => Some(port::WAKE_OUT),
+        (LinkKind::Wake, false) => Some(port::WAKE_IN),
+        (LinkKind::NetDelay { .. }, true) => Some(port::PURX),
+        _ => None,
+    }
 }
 
 /// The section's version.
-pub(crate) const STATE_VERSION: u32 = 1;
+pub(crate) const STATE_VERSION: u32 = 2;
 /// The section's leaf (`upp.xbus`).
 pub(crate) const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("xbus", STATE_VERSION);
 
@@ -68,6 +87,9 @@ pub(crate) struct Xbus {
     /// The time a received character must take, in master ticks.
     #[state]
     char_time: u32,
+    /// The far end's reset line.
+    #[state]
+    purx: bool,
     /// Characters that arrived damaged, dropped.
     #[state]
     n_damaged: u64,
@@ -82,6 +104,7 @@ impl Xbus {
             rts: false,
             wake: false,
             char_time: 0,
+            purx: false,
             n_damaged: 0,
         }
     }
@@ -92,13 +115,15 @@ fn master(ticks: u64) -> u32 {
     u32::try_from(ticks.saturating_mul(TPS)).unwrap_or(u32::MAX)
 }
 
-/// The request to send's and the wake line's levels, and the time a received character must take.
-fn levels(d: &Devs, pins: &XbusPins) -> (bool, bool, u32) {
+/// The request to send's and the wake line's levels, the time a received character must take, and the far end's reset
+/// line, false where the node has none.
+fn levels(d: &Devs, pins: &XbusPins) -> (bool, bool, u32, bool) {
     let (port, bit) = pins.wake_out;
     (
         d.pup.driven(u32::from(pins.rts)) != Some(false),
         d.uif.driven(u32::from(port), u32::from(bit)) == Some(true),
         master(d.accif.l_rx_ticks()),
+        pins.purx && !d.uem.purx(),
     )
 }
 
@@ -109,14 +134,14 @@ pub(crate) fn pending(d: &Devs) -> bool {
     d.xbus.as_deref().is_some_and(|x| {
         x.told
             && (d.accif.wired.as_deref().is_some_and(|p| p.out.waits())
-                || levels(d, &x.pins) != (x.rts, x.wake, x.char_time))
+                || levels(d, &x.pins) != (x.rts, x.wake, x.char_time, x.purx))
     })
 }
 
 /// What changed at the node's ports since the last call, into `out`.
 pub(crate) fn sends(d: &mut Devs, out: &mut Vec<(PortId, LinkItem)>) {
     let Some(x) = d.xbus.as_deref() else { return };
-    let (rts, wake, char_time) = levels(d, &x.pins);
+    let (rts, wake, char_time, purx) = levels(d, &x.pins);
     let Some(x) = d.xbus.as_deref_mut() else { return };
     if !x.told || x.rts != rts {
         out.push((port::RTS, LinkItem::Level(rts)));
@@ -127,7 +152,10 @@ pub(crate) fn sends(d: &mut Devs, out: &mut Vec<(PortId, LinkItem)>) {
     if !x.told || x.char_time != char_time {
         out.push((port::DATA, LinkItem::CharTime(char_time)));
     }
-    (x.told, x.rts, x.wake, x.char_time) = (true, rts, wake, char_time);
+    if x.pins.purx && (!x.told || x.purx != purx) {
+        out.push((port::PURX, LinkItem::Level(purx)));
+    }
+    (x.told, x.rts, x.wake, x.char_time, x.purx) = (true, rts, wake, char_time, purx);
     if let Some(b) = d.accif.wired.as_deref_mut().and_then(|p| p.out.take()) {
         let ticks = master(d.accif.l_byte_ticks());
         out.push((port::DATA, LinkItem::char(u16::from(b), ticks)));
