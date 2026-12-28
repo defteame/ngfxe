@@ -203,7 +203,7 @@ fn a_pm_is_laid_page_by_page() {
             page_status: PageStatus::ActiveC0,
             generation: 7,
             spare_pages: 0,
-            sw_type: None,
+            ..Options::default()
         },
     )
     .unwrap();
@@ -211,6 +211,82 @@ fn a_pm_is_laid_page_by_page() {
     assert_eq!(
         &w2.flat[at(0x01FF_C000) + 6..at(0x01FF_C000) + 12],
         &[0xFF, 0x30, 0, 0, 0, 7]
+    );
+}
+
+/// Two flashes of a modem that keeps few records, as an image names them: device 0's parameter sectors of 8 KiB, device
+/// 1's four of 16 KiB in a flash that ends at `0x01400000`, five of 64 KiB below them.
+fn two_flashes() -> TablesSpec {
+    TablesSpec {
+        devices: vec![
+            DeviceSpec {
+                cat0: 2,
+                cat1: 6,
+                cat2: 23,
+                cat3: None,
+                class: 5,
+            },
+            DeviceSpec {
+                cat0: 2,
+                cat1: 2,
+                cat2: 5,
+                cat3: None,
+                class: 12,
+            },
+        ],
+        pad: false,
+        ..TablesSpec::one_device(32)
+    }
+}
+
+/// Device 1's pages of [`two_flashes`], each a sector: its address and length.
+fn small_flash() -> Vec<(u32, u32)> {
+    let top = [0x013F_8000, 0x013F_C000, 0x013F_0000, 0x013F_4000].map(|a| (a, 0x4000));
+    top.into_iter()
+        .chain((0..5).map(|k| (0x013A_0000 + 0x1_0000 * k, 0x1_0000)))
+        .collect()
+}
+
+/// Lays device 1's pages and their classes over the tables of [`two_flashes`].
+fn lay_small_flash(img: &mut [u8], t: &Tables) {
+    let classes = t.desc_at + 12 * 33;
+    for (k, (at, len)) in small_flash().into_iter().enumerate() {
+        img[t.table_at + 4 * (31 + k)..][..4].copy_from_slice(&at.to_be_bytes());
+        img[classes + 31 + k] = if len == 0x4000 { 1 } else { 3 };
+    }
+}
+
+/// The fitted flash's sectors named: the records go into its device's pages, the spare beside them, and the flat image
+/// ends with that flash. A flash the image names no device for is refused.
+#[test]
+fn a_store_is_written_for_the_fitted_flash() {
+    let img = mcu_with_fault(&two_flashes(), lay_small_flash);
+    // id 3 is of category 0
+    let recs = [(3, 0, &b"abc"[..]), (3, 1, &b"de"[..])];
+    let on = |sectors: Vec<(u32, u32)>| {
+        let opts = Options {
+            sectors,
+            ..Options::default()
+        };
+        pmm::import_pm(&img, &areas(&recs), &opts)
+    };
+    let w = on(small_flash()).unwrap();
+    let pages: Vec<_> = w.pages.iter().map(|p| (p.addr, p.sector, p.status_word)).collect();
+    assert_eq!(pages, [(0x013F_8000, 0x4000, 0xFFCC), (0x013F_C000, 0x4000, 0xFFFC)]);
+    assert_eq!((w.base, w.flat.len()), (0x013F_8000, 0x8000));
+    assert_eq!(
+        w.records.iter().map(|r| r.addr).collect::<Vec<_>>(),
+        [0x013F_800C, 0x013F_8020]
+    );
+    assert_eq!(
+        &w.flat[0x3FFE..0x4002],
+        &[0xF0; 4],
+        "the page's end marker, then the spare's magic"
+    );
+    assert_eq!(on(Vec::new()).unwrap().base, 0x01FF_C000, "device 0's without");
+    assert_eq!(
+        on(vec![(0x013F_0000, 0x1_0000)]).unwrap_err().to_string(),
+        "none of the image's 2 flash-device config records lays its pages in the fitted flash's sectors"
     );
 }
 

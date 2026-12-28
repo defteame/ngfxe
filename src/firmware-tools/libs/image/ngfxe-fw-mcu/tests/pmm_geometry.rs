@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The PMM geometry ([`PmmGeometry`]) read out of synthetic images (`ngfxe-testkit`'s tables, never cut from firmware):
-//! the pages, devices, categories and class sizes as laid, a second device, the four class sizes of a flash with no
-//! 128 KiB sector, and each [`GeometryError`] (no directory, no page table, no device records, a class size that is not
+//! the pages, devices, categories and class sizes as laid, a second device, the fitted flash's device, the four class
+//! sizes of a flash with no 128 KiB sector, and each [`GeometryError`] (no directory, no page table, no device records, a class size that is not
 //! a sector less 14, a page the tables do not describe). The PMM writer's words for each are `ngfxe-fw-write`'s
 //! `tests/pmm.rs`.
 
@@ -97,6 +97,75 @@ fn four_class_sizes_where_the_flash_has_no_128_kib_sector() {
     // the five sizes are read as before
     let (img, _) = laid(&spec);
     assert_eq!(PmmGeometry::from_image(&img).unwrap().class_size.len(), 5);
+}
+
+/// Two flashes of a modem that keeps few records, as an image names them: device 0's parameter sectors of 8 KiB, device
+/// 1's four of 16 KiB in a flash that ends at `0x01400000`, five of 64 KiB below them.
+fn two_flashes() -> TablesSpec {
+    TablesSpec {
+        devices: vec![
+            DeviceSpec {
+                cat0: 2,
+                cat1: 6,
+                cat2: 23,
+                cat3: None,
+                class: 5,
+            },
+            DeviceSpec {
+                cat0: 2,
+                cat1: 2,
+                cat2: 5,
+                cat3: None,
+                class: 12,
+            },
+        ],
+        pad: false,
+        ..TablesSpec::one_device(32)
+    }
+}
+
+/// Device 1's pages of [`two_flashes`], each a sector: its address and length.
+fn small_flash() -> Vec<(u32, u32)> {
+    let top = [0x013F_8000, 0x013F_C000, 0x013F_0000, 0x013F_4000].map(|a| (a, 0x4000));
+    top.into_iter()
+        .chain((0..5).map(|k| (0x013A_0000 + 0x1_0000 * k, 0x1_0000)))
+        .collect()
+}
+
+/// Lays device 1's pages and their classes over the tables of [`two_flashes`].
+fn lay_small_flash(img: &mut [u8], t: &Tables) {
+    let classes = t.desc_at + 12 * 33;
+    for (k, (at, len)) in small_flash().into_iter().enumerate() {
+        img[t.table_at + 4 * (31 + k)..][..4].copy_from_slice(&at.to_be_bytes());
+        img[classes + 31 + k] = if len == 0x4000 { 1 } else { 3 };
+    }
+}
+
+/// An image that names two flashes: the store lies in device 0's pages until the fitted flash is named, then in its own.
+#[test]
+fn the_fitted_flash_s_device_is_taken() {
+    let (mut img, t) = laid(&two_flashes());
+    lay_small_flash(&mut img, &t);
+    let g = PmmGeometry::from_image(&img).unwrap();
+    assert_eq!((g.directory.len(), g.pages.len(), g.devices.len()), (33, 40, 2));
+    assert_eq!((g.device, g.category_pages(1)), (0, (2..8).collect::<Vec<_>>()));
+    // the whole flash: 58 sectors of 64 KiB below the pages, then its own
+    let flash: Vec<(u32, u32)> = (0..58)
+        .map(|k| (0x0100_0000 + 0x1_0000 * k, 0x1_0000))
+        .chain(small_flash())
+        .collect();
+    let f = g.clone().fitted(&flash).unwrap();
+    assert_eq!((f.device, f.categories()), (1, &[(0u8, 2u8), (2, 2), (4, 5)][..]));
+    let pages = |cat| -> Vec<u32> {
+        let of = f.category_pages(cat);
+        of.iter().map(|&p| f.page_addr(p).unwrap()).collect()
+    };
+    assert_eq!(pages(0), [0x013F_8000, 0x013F_C000]);
+    assert_eq!(pages(1), [0x013F_0000, 0x013F_4000]);
+    assert_eq!(pages(2), (0..5).map(|k| 0x013A_0000 + 0x1_0000 * k).collect::<Vec<_>>());
+    // a flash of 8 KiB sectors at that top is neither's
+    let other: Vec<(u32, u32)> = (0..8).map(|k| (0x013F_0000 + 0x2000 * k, 0x2000)).collect();
+    assert_eq!(g.fitted(&other), Err(GeometryError::NotFitted { devices: 2 }));
 }
 
 #[test]

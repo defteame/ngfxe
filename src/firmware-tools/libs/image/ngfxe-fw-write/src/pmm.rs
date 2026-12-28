@@ -5,9 +5,10 @@
 //! from its description, and the tests re-read every image it writes with the reader.
 //!
 //! The geometry is `ngfxe-fw-mcu`'s [`PmmGeometry`] (the type directory, the page-address table, the flash-device
-//! records, the page classes and their sizes, read out of the MCU image). Only device 0, the fitted Samsung part, is
-//! used, which keeps the recorded PMMs byte for byte. A geometry the image does not give is refused in the recorded
-//! words.
+//! records, the page classes and their sizes, read out of the MCU image). Device 0, the fitted Samsung part, is
+//! used, which keeps the recorded PMMs byte for byte, unless the caller names the fitted flash's sectors
+//! ([`Options::sectors`]): then the device record made for it. A geometry the image does not give is refused in the
+//! recorded words.
 //!
 //! The packing (`EmulatorCompatible`):
 //!
@@ -198,6 +199,12 @@ pub enum PmmRefusal {
         /// The sub-index.
         sub: u32,
     },
+    /// No device record for the fitted flash (words of its own: the reference tools know device 0 alone).
+    #[error("none of the image's {devices} flash-device config records lays its pages in the fitted flash's sectors")]
+    NotFitted {
+        /// The image's records.
+        devices: usize,
+    },
     /// Nothing to write (words of its own: the reference tools fail on an empty overlay).
     #[error("no record to write: the image would be empty")]
     Empty,
@@ -220,6 +227,7 @@ impl From<GeometryError> for PmmRefusal {
             },
             GeometryError::SizeClass { class, size } => PmmRefusal::SizeClass { class, size },
             GeometryError::PageClass { page } => PmmRefusal::PageClass { page },
+            GeometryError::NotFitted { devices } => PmmRefusal::NotFitted { devices },
         }
     }
 }
@@ -302,6 +310,21 @@ pub struct Options {
     pub spare_pages: usize,
     /// Record `4/15`: `None`, the image's own (`Some(SwType::Auto)`), or a given text.
     pub sw_type: Option<SwType>,
+    /// The fitted flash's erase sectors, each one's address and length, by which the image's device record is chosen
+    /// ([`PmmGeometry::fitted`]); none: device 0, the reference tools' choice.
+    pub sectors: Vec<(u32, u32)>,
+}
+
+impl Options {
+    /// `img`'s geometry on the flash these options name.
+    fn geometry(&self, img: &[u8]) -> Result<PmmGeometry, GeometryError> {
+        let geom = PmmGeometry::from_image(img)?;
+        if self.sectors.is_empty() {
+            Ok(geom)
+        } else {
+            geom.fitted(&self.sectors)
+        }
+    }
 }
 
 impl Default for Options {
@@ -311,6 +334,7 @@ impl Default for Options {
             generation: 1,
             spare_pages: 1,
             sw_type: None,
+            sectors: Vec::new(),
         }
     }
 }
@@ -524,7 +548,7 @@ fn format_page(ovl: &mut Overlay, addr: u32, sector: u32, status: u16, generatio
     ovl.write(addr.saturating_add(sector).saturating_sub(2), &PAGE_MAGIC.to_be_bytes());
 }
 
-/// Lays `records` into device 0's pages.
+/// Lays `records` into the device's pages.
 ///
 /// # Errors
 /// An id outside the directory or its range, a category out of pages, a record over a page, an id over its quota,
@@ -733,7 +757,7 @@ fn resolve_sw_type(
 /// # Errors
 /// As [`PmmGeometry::from_image`], `records_from_pm`, the SW type and `build_store`.
 pub fn import_pm(img: &[u8], areas: &PmAreas<'_>, opts: &Options) -> Result<Written, PmmRefusal> {
-    let geom = PmmGeometry::from_image(img)?;
+    let geom = opts.geometry(img)?;
     let mut warn = Vec::new();
     let (sw_payload, found) = match resolve_sw_type(img, &geom, opts, &mut warn)? {
         Some((payload, f)) => (Some(payload), f),
@@ -822,7 +846,7 @@ fn luhn_digit(digits: &[u8]) -> u8 {
 /// # Errors
 /// As [`PmmGeometry::from_image`] and `build_store`; [`PmmRefusal::FixedFields`].
 pub fn virgin(img: &[u8], id: &VirginIdentity, opts: &Options) -> Result<Written, PmmRefusal> {
-    let geom = PmmGeometry::from_image(img)?;
+    let geom = opts.geometry(img)?;
     let mut warn = Vec::new();
     let sw = resolve_sw_type(img, &geom, opts, &mut warn)?;
     let mut imei: Vec<u8> = id.imei_tac.bytes().chain(id.imei_serial.bytes()).collect();

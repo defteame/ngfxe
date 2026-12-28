@@ -31,13 +31,18 @@
 //! the later one, so an image the reference resolves is read as the reference reads it, and the six builds' stores and
 //! the reference's goldens (`tests/golden/pmdir-ref.tsv`) do not move.
 //!
+//! [`find_behind_pages`] reads a list too short for either: the modem's of a phone with an application engine, which
+//! keeps few records itself (33 and 34 types in the two such modems read \[C:fw\]). It is told by its place, right
+//! behind the page-address table, and [`locate`] asks it last.
+//!
 //! [`PmmGeometry`] (what `ngfxe-fw-write`'s `pmm` and `die` read) is read out of the MCU image: the type directory
 //! ([`locate`]), the page-address table read backwards from the id list (words that are 8 KiB-aligned flash addresses),
 //! the flash-device records before it, the per-page classes after the descriptors and the class sizes after them (`2 ×
 //! pages` bytes on, 4-aligned, each `2^(13+k) − 14`: five, 8 to 128 KiB sectors, or the first four where the image's
 //! flash has no 128 KiB sector and no page is of class 4, the 3100's 03.10, whose 64 Mbit part's sectors are 8 and
 //! 64 KiB \[C\]). An image the reference reads, with three categories, is read as the reference reads it, so every
-//! recorded flat PMM comes out byte for byte. `ngfxe-fmt-pm`'s `Geometry` is a
+//! recorded flat PMM comes out byte for byte. An image names a device record for each flash it may be fitted with;
+//! [`PmmGeometry::fitted`] takes the fitted one's, by its sectors. `ngfxe-fmt-pm`'s `Geometry` is a
 //! separate reading, anchored on the page table, which `tests/tests/pm_readings.rs` holds equal to this one.
 //! [`PmmGeometry::from_image_in`] reads a little-endian image's tables too (the 6230's, whose flash is linked at 0): the
 //! same layout with every number turned.
@@ -58,6 +63,10 @@ pub const DESC_LEN: usize = 12;
 pub const MIN_RUN: usize = 60;
 /// The largest record id a directory holds (the reference tool's `max_id`).
 pub const MAX_ID: u16 = 400;
+/// The shortest id list taken right behind a page-address table ([`find_behind_pages`]), its leading `0` included.
+pub const MIN_BEHIND_PAGES: usize = 16;
+/// The page addresses in a row that make a page-address table there.
+const MIN_PAGES: usize = 8;
 
 /// One record type: an id of the list and its descriptor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -248,11 +257,61 @@ fn find_later_in(order: Order, data: &[u8]) -> Option<PmDirectory> {
     directory(order, data, best?)
 }
 
-/// The directory of an image: the reference's reading ([`find`]), else the later images' ([`find_later`]). The PMM
-/// writer reads it (`ngfxe-fw-write`'s `pmm`).
+/// The directory right behind a page-address table, for a list too short to be told by its length: at least 8 page
+/// addresses in a row (`page_window`, 8 KiB-aligned), then an id list of at least 16 (a leading `0`, distinct ids in
+/// `1..=400`, the `0x0000` terminator), then at the next multiple of 4 a descriptor per id, of categories 0 to 2. The
+/// longest list wins (the first on a tie). `None` when there is none.
+#[must_use]
+pub fn find_behind_pages(data: &[u8]) -> Option<PmDirectory> {
+    let window = page_window(Order::Big);
+    let is_page = |at: usize| be_u32(data, at).is_some_and(|v| window.contains(&v) && v & 0x1FFF == 0);
+    let mut best: Option<(usize, usize, usize)> = None;
+    let mut run = 0usize;
+    let mut i = 0usize;
+    while i < data.len() {
+        if is_page(i) {
+            run = run.saturating_add(1);
+        } else {
+            if run >= MIN_PAGES
+                && let Some((descriptors_at, count)) = list_at(data, i)
+                && best.is_none_or(|b| count > b.2)
+            {
+                best = Some((descriptors_at, i, count));
+            }
+            run = 0;
+        }
+        i = i.saturating_add(4);
+    }
+    directory(Order::Big, data, best?)
+}
+
+/// The terminated id list that starts at `ids_at`, with its descriptors at the next multiple of 4: `(descriptors_at,
+/// count)`.
+fn list_at(data: &[u8], ids_at: usize) -> Option<(usize, usize)> {
+    if be_u16(data, ids_at)? != 0 {
+        return None;
+    }
+    let mut seen = BTreeSet::new();
+    let mut at = ids_at.checked_add(2)?;
+    loop {
+        match be_u16(data, at)? {
+            0 => break,
+            v if v <= MAX_ID && seen.insert(v) => at = at.checked_add(2)?,
+            _ => return None,
+        }
+    }
+    let count = seen.len().checked_add(1)?;
+    let descriptors_at = at.checked_add(2)?.checked_next_multiple_of(4)?;
+    (count >= MIN_BEHIND_PAGES && desc_run(data, descriptors_at, 2) >= count).then_some((descriptors_at, count))
+}
+
+/// The directory of an image: the reference's reading ([`find`]), else the later images' ([`find_later`]), else a short
+/// one behind its page table ([`find_behind_pages`]). The PMM writer reads it (`ngfxe-fw-write`'s `pmm`).
 #[must_use]
 pub fn locate(data: &[u8]) -> Option<PmDirectory> {
-    find(data).or_else(|| find_later(data))
+    find(data)
+        .or_else(|| find_later(data))
+        .or_else(|| find_behind_pages(data))
 }
 
 /// The directory of an image whose numbers are in `order`: [`locate`]'s for a big-endian one, the later images' reading
@@ -323,6 +382,12 @@ pub enum GeometryError {
         /// The page.
         page: usize,
     },
+    /// No device record lays its pages in the fitted flash's sectors ([`PmmGeometry::fitted`]).
+    #[error("none of the {devices} device record(s) lays each of its pages in one sector of the fitted flash")]
+    NotFitted {
+        /// The image's device records.
+        devices: usize,
+    },
 }
 
 /// The flash address of the first byte of an image whose numbers are in `order`: the DCT-4 link base for a big-endian
@@ -373,6 +438,8 @@ pub struct PmmGeometry {
     pub pages: Vec<u32>,
     /// The device records, lowest first.
     pub devices: Vec<DeviceRecord>,
+    /// The one whose pages the store lies in: the first, or the fitted flash's ([`PmmGeometry::fitted`]).
+    pub device: usize,
     /// Each page's class.
     pub page_class: Vec<u8>,
     /// The class sizes, by class: five, or four where the image's flash has no 128 KiB sector.
@@ -513,6 +580,7 @@ impl PmmGeometry {
             page_table_off: off,
             pages,
             devices,
+            device: 0,
             page_class,
             class_size,
             class_off,
@@ -521,17 +589,46 @@ impl PmmGeometry {
         })
     }
 
-    /// Device 0's categories: `(first, count)` × 3 (× 4 in the later images).
-    #[must_use]
-    pub fn categories(&self) -> &[(u8, u8)] {
-        self.devices.first().map_or(&[], |d| d.categories.as_slice())
+    /// The geometry on the flash whose erase sectors are `sectors` (each one's address and length): the first device
+    /// record each of whose pages is one of them, whole. Two records that lay the same pages are the same store.
+    ///
+    /// # Errors
+    /// [`GeometryError::NotFitted`]: no record's pages are.
+    pub fn fitted(mut self, sectors: &[(u32, u32)]) -> Result<PmmGeometry, GeometryError> {
+        let is_sector = |page: usize| {
+            let (Ok(at), Ok(size)) = (self.page_addr(page), self.page_size(page)) else {
+                return false;
+            };
+            sectors.contains(&(at, size.saturating_add(14)))
+        };
+        let device = (0..self.devices.len()).find(|&d| {
+            let first = self.first_page(d);
+            let n = self.devices.get(d).map_or(0, |r| r.n_pages);
+            (first..first.saturating_add(n)).all(is_sector)
+        });
+        self.device = device.ok_or(GeometryError::NotFitted {
+            devices: self.devices.len(),
+        })?;
+        Ok(self)
     }
 
-    /// The pages of category `cat` of device 0, as page-table indices.
+    /// The page-table index of device record `device`'s first page.
+    fn first_page(&self, device: usize) -> usize {
+        self.devices.iter().take(device).map(|d| d.n_pages).sum()
+    }
+
+    /// The device's categories: `(first, count)` × 3 (× 4 in the later images), counted from its first page.
+    #[must_use]
+    pub fn categories(&self) -> &[(u8, u8)] {
+        self.devices.get(self.device).map_or(&[], |d| d.categories.as_slice())
+    }
+
+    /// The device's pages of category `cat`, as page-table indices.
     #[must_use]
     pub fn category_pages(&self, cat: u8) -> Vec<usize> {
         let (first, count) = self.categories().get(usize::from(cat)).copied().unwrap_or((0, 0));
-        (usize::from(first)..usize::from(first).saturating_add(usize::from(count))).collect()
+        let first = self.first_page(self.device).saturating_add(usize::from(first));
+        (first..first.saturating_add(usize::from(count))).collect()
     }
 
     /// Page `page`'s usable size, `sector − 14`.
@@ -642,7 +739,7 @@ pub fn find_sw_type(img: &[u8]) -> Option<SwTypeFound> {
 mod tests {
     use alloc::vec::Vec;
 
-    use super::{MAX_ID, find, find_later, locate};
+    use super::{MAX_ID, MIN_BEHIND_PAGES, find, find_behind_pages, find_later, locate};
 
     /// A synthetic directory of `ids` (after the leading 0) at `at`, with descriptors derived from the id.
     fn image(len: usize, at: usize, ids: &[u16]) -> Vec<u8> {
@@ -690,6 +787,65 @@ mod tests {
         assert_eq!(find(&image(0x4000, 0x1000, &big)), None);
         assert_eq!(find(&[0u8; 0x2000]), None, "zeros: every id 0");
         assert_eq!(find(&[]), None);
+    }
+
+    /// The list of a modem that keeps few records: too short for the two readings by length, and found behind its page
+    /// table, with the halfword that keeps the descriptors on a multiple of 4 where the list needs one.
+    #[test]
+    fn a_short_directory_is_found_behind_its_page_table() {
+        // `ids` after the leading 0 behind `pages` page addresses at 0x1000, the descriptors at the next multiple of 4
+        let laid = |pages: u32, ids: &[u16]| {
+            let mut b = alloc::vec![0x5Au8; 0x4000];
+            for k in 0..pages {
+                let at = 0x1000 + 4 * k as usize;
+                b[at..at + 4].copy_from_slice(&(0x013A_0000 + 0x1_0000 * k).to_be_bytes());
+            }
+            let ids_at = 0x1000 + 4 * pages as usize;
+            let list = core::iter::once(0)
+                .chain(ids.iter().copied())
+                .chain(core::iter::once(0));
+            let mut p = ids_at;
+            for id in list {
+                b[p..p + 2].copy_from_slice(&id.to_be_bytes());
+                p += 2;
+            }
+            if !p.is_multiple_of(4) {
+                b[p..p + 2].fill(0);
+                p += 2;
+            }
+            for id in core::iter::once(0).chain(ids.iter().copied()) {
+                let mut d = [0u8; 12];
+                d[..4].copy_from_slice(&(u32::from(id) * 10).to_be_bytes());
+                d[5] = 1;
+                d[8] = (id % 3) as u8;
+                b[p..p + 12].copy_from_slice(&d);
+                p += 12;
+            }
+            (b, ids_at)
+        };
+        for n in [32u16, 33] {
+            let ids: Vec<u16> = (1..=n).map(|k| k * 7).collect();
+            let (b, ids_at) = laid(9, &ids);
+            assert_eq!((find(&b), find_later(&b)), (None, None), "{n}: too short by length");
+            let d = find_behind_pages(&b).expect("behind the table");
+            let list = 2 * (usize::from(n) + 2);
+            assert_eq!(
+                (d.ids_at, d.descriptors_at, d.len()),
+                (ids_at, ids_at + list.next_multiple_of(4), usize::from(n) + 1)
+            );
+            assert_eq!(d.get(14).map(|e| (e.quota, e.count_a, e.category)), Some((140, 1, 2)));
+            assert_eq!(locate(&b), Some(d));
+        }
+        let ids: Vec<u16> = (1..=32).collect();
+        assert_eq!(locate(&laid(7, &ids).0), None, "seven addresses are no table");
+        let short = MIN_BEHIND_PAGES as u16 - 2;
+        assert_eq!(locate(&laid(9, &ids[..usize::from(short)]).0), None, "one id short");
+        let mut dup = ids.clone();
+        dup[7] = 3;
+        assert_eq!(locate(&laid(9, &dup).0), None, "an id twice");
+        let (mut b, ids_at) = laid(9, &ids);
+        b[ids_at + 2 * 34 + 12 * 20 + 8] = 3;
+        assert_eq!(locate(&b), None, "a descriptor of no such category");
     }
 
     /// A later image's directory of `ids` (after the leading 0) at `at`: with or without the terminator, every fourth
