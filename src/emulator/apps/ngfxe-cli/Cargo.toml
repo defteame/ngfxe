@@ -27,9 +27,10 @@ tiku = ["ngfxe-catalogue/tiku", "ngfxe-emu-session/tiku", "ngfxe-app-shell/tiku"
 # package, `ngfxe factory publish` publishes the die with its stamp, and `ngfxe files` names its phones. Selects crates,
 # never behaviour.
 wd2 = ["ngfxe-catalogue/wd2", "ngfxe-emu-session/wd2", "ngfxe-app-shell/wd2", "ngfxe-emu-factory/wd2"]
-# The `upp-omap1` family, in bring-up, in no default bundle: `ngfxe run` starts the 9500, its modem from its own image
-# and its application engine from the DiskOnChip's. Selects crates, never behaviour.
-upp-omap1 = ["ngfxe-catalogue/upp-omap1", "ngfxe-emu-session/upp-omap1"]
+# The `upp-omap1` family, in bring-up, in no default bundle: `ngfxe factory build <build>` lays the 9500's die by name,
+# and `ngfxe run` starts it, its modem from its own image and its application engine from the DiskOnChip's. Selects
+# crates, never behaviour.
+upp-omap1 = ["ngfxe-catalogue/upp-omap1", "ngfxe-emu-session/upp-omap1", "ngfxe-emu-factory/upp-omap1"]
 
 [dev-dependencies]
 # a published folder over HTTP for `images fetch`'s tests; the writer the program's streams are kept in

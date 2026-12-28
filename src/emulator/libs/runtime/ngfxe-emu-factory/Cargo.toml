@@ -19,6 +19,10 @@ tiku = ["ngfxe-emu-session/tiku"]
 # its factory state and its first boot, its stamp naming what the lay leaves out. Without it every module builds as it
 # did.
 wd2 = ["ngfxe-emu-session/wd2"]
+# The `upp-omap1` family, in bring-up, in no default bundle: a phone of a modem and an application engine
+# (`procedure::dct4_ape`), its modem's image laid on the NOR and its engine's DiskOnChip written by the chip maker's own
+# loader. Without it every module builds as it did.
+upp-omap1 = ["ngfxe-emu-session/upp-omap1"]
 
 [lints]
 workspace = true

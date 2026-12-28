@@ -25,9 +25,10 @@ pub const FACTORY_REV: u32 = 3;
 
 /// Every lay procedure's revision, by its id (a package rule's `procedure`). A change to how a procedure's dies are
 /// made bumps its revision; the S40 lay's (`dct4`) is [`FACTORY_REV`]. A procedure in bring-up has its row whether or
-/// not the factory is built with its family (`dct4-wd2`, the WD2 bring-up lay, with the factory's `wd2`). The last
-/// field is whether its published images bring a translator's profile ([`brings_profile`]).
-pub const PROCEDURE_REVISIONS: [(&str, u32, bool); 7] = [
+/// not the factory is built with its family (`dct4-wd2`, the WD2 bring-up lay, with the factory's `wd2`; `dct4-ape`,
+/// the lay of a phone with an application engine, with its `upp-omap1`). The last field is whether its published images
+/// bring a translator's profile ([`brings_profile`]).
+pub const PROCEDURE_REVISIONS: [(&str, u32, bool); 8] = [
     ("dct4", FACTORY_REV, false),
     ("dct4-image", 1, false),
     ("dct4-areas", 1, false),
@@ -35,6 +36,7 @@ pub const PROCEDURE_REVISIONS: [(&str, u32, bool); 7] = [
     ("dct4-s30", 1, false),
     ("dct4-tiku", 6, false),
     ("dct4-wd2", 7, true),
+    ("dct4-ape", 1, false),
 ];
 
 /// The revision of the lay procedure `id` ([`PROCEDURE_REVISIONS`]); `None` for a procedure the factory does not lay.

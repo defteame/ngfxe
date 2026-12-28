@@ -5,7 +5,7 @@
 //! lay ([`dct4`]), the image lay ([`dct4_image`]), the areas' lay ([`dct4_areas`]), the lay without a content
 //! ([`dct4_ppm`]), the same with the full factory set ([`dct4_s30`]), the TIKU first boot ([`dct4_tiku`]) and, with the
 //! feature `wd2`, the WD2 procedure (`dct4_wd2`), whose die is laid, then booted for its factory state and its first
-//! boot.
+//! boot; with `upp-omap1`, the lay of a phone with an application engine (`dct4_ape`).
 //!
 //! Each procedure's revision is its row of `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`, which hosts that do not
 //! link the factory read. The key of a procedure with no row in [`PROCEDURES`] is refused (`crate::make::key`).
@@ -21,6 +21,8 @@ use crate::recipe::{BuildRecipe, Library};
 use crate::stamp::{Key, Stamp};
 
 pub mod dct4;
+#[cfg(feature = "upp-omap1")]
+pub mod dct4_ape;
 pub mod dct4_areas;
 pub mod dct4_image;
 pub mod dct4_ppm;
@@ -78,6 +80,8 @@ pub static PROCEDURES: &[Procedure] = &[
     dct4_tiku::ROW,
     #[cfg(feature = "wd2")]
     dct4_wd2::ROW,
+    #[cfg(feature = "upp-omap1")]
+    dct4_ape::ROW,
 ];
 
 /// The row of the lay procedure `id`; `None` for a procedure this factory does not lay.

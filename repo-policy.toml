@@ -1180,7 +1180,8 @@ allow = [
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/tiku.rs", hits = 13, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/wd2.rs", hits = 2, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/wd2/tests.rs", hits = 2, until = "the image platforms as plug-ins" },
-  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure.rs", hits = 7, until = "the image platforms as plug-ins" },
+  # (the table of the lay procedures: the `upp-omap1` family's feature at `dct4_ape`'s module and at its row, 4 names)
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure.rs", hits = 11, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_tiku.rs", hits = 9, until = "the image platforms as plug-ins" },
   # (the WD2 procedure's factory set: the TIKU procedure's message and answer, one import; its row's reading of a
   # package with no product-type file, the WD2 packages' rules)

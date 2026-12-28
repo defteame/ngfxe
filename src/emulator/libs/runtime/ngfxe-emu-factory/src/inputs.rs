@@ -14,6 +14,7 @@
 //! | the PMM | the `.pm` imported over the MCU image as a flat PMM (SW type `auto`); without a product file, the records the factory makes for the product (`PackageRule::made`, as [`crate::recipe::made_text`]) with what its SW-type rule derives from the image, at the writer's base; with neither, no store | [`ngfxe_fw_facade::pm::import`] |
 //! | the delay | the first `*.ini` stating `BeforeExtractDelay` at the package's top level (with no installation set, beside its MCU image; for a set, among its files; for `dct4-tiku`, also beside its `.dpc`, the product's folder), else 5000 ms | [`crate::procedure::dct4::before_extract_delay`] |
 //! | a core and its variant | for the WD2 procedure (with the feature `wd2`): the MCU member and the language-pack member read whole, laid as Phoenix flashes them and checked by its module | `Members`, `crate::procedure::dct4_wd2` |
+//! | an application engine's files | for `dct4-ape` (with the feature `upp-omap1`): each read whole, as its flash loader takes them | `Members`, `crate::procedure::dct4_ape` |
 
 use ngfxe_bytes::Memory;
 use ngfxe_desc::SwTypeRule;
@@ -210,8 +211,8 @@ pub struct Inputs {
     pub mcu: Vec<u8>,
     /// How it was obtained.
     pub mcu_how: McuHow,
-    /// The MCU container's erase areas, read for `dct4-image`, `dct4-areas`, `dct4-ppm`, `dct4-tiku` and `dct4-wd2`
-    /// (empty for `dct4`).
+    /// The MCU container's erase areas, read for `dct4-image`, `dct4-areas`, `dct4-ppm`, `dct4-tiku`, `dct4-wd2` and
+    /// `dct4-ape` (empty for `dct4`).
     pub mcu_areas: Vec<(u32, u32)>,
     /// The content: the UCP window, the content image flattened (`dct4-image`), or the TIKU content pack's window
     /// (`dct4-tiku`). Empty for a lay without one (`dct4-ppm`; `dct4-wd2`, whose variant is the whole pack).
@@ -465,20 +466,20 @@ fn store(r: &BuildRecipe, mcu: &[u8], pm: Option<&[u8]>) -> Result<Option<Pmm>, 
 
 /// The MCU image of a recipe: its plaintext, how it was obtained, and what its build's data files are read with where
 /// it was decrypted here.
-struct Main {
-    plain: Vec<u8>,
-    how: McuHow,
+pub(crate) struct Main {
+    pub(crate) plain: Vec<u8>,
+    pub(crate) how: McuHow,
     cipher: Option<DataCipher>,
 }
 
 /// `r`'s MCU image: the corpus's copy where the recipe names one, else the package's container `file` decrypted.
-/// `from_zero`: the lay wants an image linked at flash address 0.
-fn main_image(
+/// `linked_at`: the flash address the lay wants the image linked at, where it holds the container to one.
+pub(crate) fn main_image(
     r: &BuildRecipe,
     corpus: Option<&Vec<u8>>,
     file: impl FnOnce() -> Result<Vec<u8>, FactoryError>,
     limits: &Limits,
-    from_zero: bool,
+    linked_at: Option<u32>,
 ) -> Result<Main, FactoryError> {
     if let Some(m) = corpus {
         return Ok(Main {
@@ -497,11 +498,13 @@ fn main_image(
             format!("decrypted {}: the MCU checksum does not close", r.mcu),
         ));
     }
-    // a TIKU image is linked at flash address 0, where the bring-up lay puts it
-    if from_zero && dec.base != 0 {
+    if let Some(at) = linked_at.filter(|&at| at != dec.base) {
         return Err(FactoryError::failed(
             Stage::Inputs,
-            format!("{}: its CPU space starts at 0x{:08X}, not at 0", r.mcu, dec.base),
+            format!(
+                "{}: its CPU space starts at 0x{:08X}, not at 0x{at:08X}",
+                r.mcu, dec.base
+            ),
         ));
     }
     let method = match dec.report.key {
@@ -538,7 +541,9 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
     let ucp_file = if ppm_only { Vec::new() } else { member(&r.ucp)? };
     let ppm_file = member(&r.ppm)?;
     let pack_files = (fingerprint(&ppm_file), fingerprint(&ucp_file));
-    let main = main_image(r, files.corpus_mcu.as_ref(), || member(&r.mcu), &limits, le_packs)?;
+    // a TIKU image is linked at flash address 0, where the bring-up lay puts it
+    let linked_at = le_packs.then_some(0);
+    let main = main_image(r, files.corpus_mcu.as_ref(), || member(&r.mcu), &limits, linked_at)?;
     let mut ucp_at = None;
     let (ucp, content_image) = if ppm_only {
         (Vec::new(), None)

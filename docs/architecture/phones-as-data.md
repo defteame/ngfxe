@@ -257,6 +257,7 @@ which boots and factory commands the phone is run through, each stage an emulato
 | `dct4-s30` | Series 30 packages (the 2300's): the lay of `dct4-ppm`, then the full factory set, as the package asks |
 | `dct4-tiku` | a TIKU build (the 6230's): the package's own first boot, both DSPs on their own code. The phone formats its erased NAND, unpacks the content pack from the flash window over the FBUS cable's request, gets the language pack over the window, a full factory set and its hardware version, the board's HWID; `ngfxe factory build <build>` makes it with the feature `tiku` |
 | `dct4-wd2` | a WD2 build (the 7610's and the 6600's), being brought up: lays the core and its variant, deciphered with the core's key and held to Nokia's two ROM digests. Over the FBUS cable the phone then takes a full factory set, the start-up reason its C: drive's first start reads (a stand-in) and the receive tuning its DSP asks for (made from the emulated board's receiver, as the 6220's is). In its first boot the phone formats the drive and restores its factory settings itself. In its first start keys pressed as a person would answer its two questions and switch *Auto time update* on (`PackageRule::first_start`); where the phone goes another way, the die is the first boot's and its phone asks. `ngfxe factory build <build>` makes it with the feature `wd2`, and `ngfxe factory publish` publishes it, its stamp naming what the lay leaves out |
+| `dct4-ape` | a phone with an application engine beside its modem (the 9500's), being brought up: lays the modem's image on its NOR and has the emulated engine write its own DiskOnChip with the chip maker's flash loader, which one of the 9300's packages holds. Nothing is booted, so the phone's first start is its person's. `ngfxe factory build <build>` makes it with the feature `upp-omap1` |
 
 After the factory state is set, the factory writes ngfxe's own settings on the die (`BuildPins::settings`), each
 record written as the phone writes it: the new copy at the free end of a page, any old one marked as replaced.
@@ -270,7 +271,7 @@ A version no product lists gets them only where its phone's package rule states 
 The die goes into `NGFXE_CACHE/dies/<die id>/r<N>/` as `final.nor`, beside `stamp.json`. The stamp holds the recipe,
 the inputs' SHA-256s, the procedure's revision and the behaviour number, which key the cache. Where the factory booted
 the die on anything but the stand-in, the key also names what ran the DSP (`lle`, `null`). A board's other media lie
-beside the die, named by their slots (the 6230's NAND as `final.nand`).
+beside the die, named by their slots (the 6230's NAND and the 9500's DiskOnChip as `final.nand`).
 
 An image of a `dct4-wd2` die brings a [translator's profile](../formats/registry.md#a-translators-profile). `ngfxe
 factory publish` makes it where the cache has none, by one more session of the finished die: from power-on through a

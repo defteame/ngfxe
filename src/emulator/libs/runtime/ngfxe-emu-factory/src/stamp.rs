@@ -19,8 +19,8 @@
 //!
 //! A bring-up die carries `bringup` ([`BringupStamp`]), what its lay leaves out: the WD2 procedure's (`dct4-wd2`),
 //! booted for its factory state with its `stage_c` and its first boot (`first_boot`), which `ngfxe factory publish`
-//! publishes with the stamp; the TIKU procedure's first revision's was laid with no stage run, which it refuses. Every
-//! other die this factory makes has `stage_c` and no `bringup`.
+//! publishes with the stamp; the TIKU procedure's first revision's was laid with no stage run, which it refuses, and so
+//! is the application engine's lay (`dct4-ape`). Every other die this factory makes has `stage_c` and no `bringup`.
 
 use std::collections::BTreeMap;
 
@@ -255,8 +255,9 @@ pub struct FirstStart {
 }
 
 /// A bring-up die, and what its lay leaves out: the WD2 procedure makes one (`crate::procedure::dct4_wd2`, with the
-/// feature `wd2`), booted for its factory state and published with it; the TIKU procedure's first revision made one
-/// with no stage run, never published.
+/// feature `wd2`), booted for its factory state and published with it; the lay of a phone with an application engine
+/// makes one (`crate::procedure::dct4_ape`, with the feature `upp-omap1`) and the TIKU procedure's first revision made
+/// one with no stage run, never published.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BringupStamp {
     /// What its lay leaves out.

@@ -592,7 +592,7 @@ pub(super) static STEPS: &[Row] = &[
     // and a build of two installers (the 6600's)
     Row::new(
         "features-factory-with-wd2",
-        "check-features: the factory's own tests with the wd2 family",
+        "check-features: the factory's own tests with the wd2 and upp-omap1 families",
         In::Fast,
         Run::Feature(
             &[
@@ -600,14 +600,15 @@ pub(super) static STEPS: &[Row] = &[
                 "-p",
                 "ngfxe-emu-factory",
                 "--features",
-                "wd2",
+                "wd2,upp-omap1",
                 "--lib",
                 "--test",
                 "two_installers",
                 "--locked",
             ],
-            "the factory's own tests fail with the wd2 family on (its feature wd2): the WD2 bring-up lay's module, the \
-             procedure table with its row, or what it says of and makes from a build's two installers",
+            "the factory's own tests fail with the wd2 and upp-omap1 families on (its features of those names): the \
+             WD2 bring-up lay's module or the application engine's, the procedure table with their rows, or what it \
+             says of and makes from a build's two installers",
         ),
     ),
     // as the tiku family's row: it needs no firmware
@@ -884,7 +885,7 @@ pub(super) static STEPS: &[Row] = &[
                  ngfxe-catalogue/wd2,ngfxe-cli/wd2,ngfxe-desktop/wd2,ngfxe-emu-factory/wd2,ngfxe-emu-session/wd2,\
                  ngfxe-tests/wd2,ngfxe-web-factory/wd2,ngfxe-web-pc/wd2,xtask/wd2,\
                  ngfxe-assembly/upp-omap1,ngfxe-catalogue/upp-omap1,ngfxe-cli/upp-omap1,\
-                 ngfxe-emu-session/upp-omap1,ngfxe-tests/upp-omap1,xtask/upp-omap1",
+                 ngfxe-emu-factory/upp-omap1,ngfxe-emu-session/upp-omap1,ngfxe-tests/upp-omap1,xtask/upp-omap1",
                 "--all-targets",
                 "--locked",
                 "--",

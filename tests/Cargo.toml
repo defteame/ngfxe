@@ -131,9 +131,9 @@ tiku = ["ngfxe-trial-builds/tiku", "ngfxe-assembly/tiku", "ngfxe-cli/tiku"]
 # the wd2 family, in bring-up, in no default bundle: its products, its node crate and the factory's bring-up lay, for
 # the trials of its builds
 wd2 = ["dep:ngfxe-node-wd2", "ngfxe-assembly/wd2", "ngfxe-cli/wd2", "ngfxe-emu-factory/wd2"]
-# the upp-omap1 family, in bring-up, in no default bundle: its products and the joined machine, for the trial of its
-# modem's image
-upp-omap1 = ["ngfxe-assembly/upp-omap1", "ngfxe-cli/upp-omap1"]
+# the upp-omap1 family, in bring-up, in no default bundle: its products, the joined machine and the factory's lay of its
+# dies, for the trials of its modem's image and of its build
+upp-omap1 = ["ngfxe-assembly/upp-omap1", "ngfxe-cli/upp-omap1", "ngfxe-emu-factory/upp-omap1"]
 
 [dev-dependencies]
 # the Rust-against-Rust A/B's negative controls on a real die, the snapshot plans, the boot's length and points
