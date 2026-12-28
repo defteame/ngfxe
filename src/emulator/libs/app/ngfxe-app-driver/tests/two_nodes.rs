@@ -25,6 +25,7 @@ use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, Page
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_model::options::BuzzerChoice;
+use ngfxe_app_proto::face::Face;
 use ngfxe_app_shell::image::{PhoneImage, identify_file};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
@@ -89,6 +90,7 @@ struct Watching {
     /// Whether its outputs have power, the displays' and the keypad's light, percent, as the last status told them.
     light: (bool, u8, u8),
     last: BTreeMap<u8, (FrameHeader, Vec<u8>)>,
+    log: Vec<String>,
 }
 
 impl Watching {
@@ -113,10 +115,14 @@ impl Host for Watching {
         1_790_000_000
     }
     fn post(&mut self, e: PageEvent) {
-        if let PageEvent::Status(s) = e {
-            self.light = (s.powered, s.display_light, s.keypad_light);
-            self.pose = s.pose;
-            self.keys = s.keys_down;
+        match e {
+            PageEvent::Status(s) => {
+                self.light = (s.powered, s.display_light, s.keypad_light);
+                self.pose = s.pose;
+                self.keys = s.keys_down;
+            }
+            PageEvent::Log { lines } => self.log.extend(lines),
+            _ => {}
         }
     }
     fn frame(&mut self, header: &FrameHeader, rgb: &[u8]) {
@@ -278,6 +284,35 @@ fn the_status_tells_the_keys_down() {
     }
 }
 
+/// The captures a phone keeps against a failure: one node four, two nodes with a large memory two, twice as far apart.
+#[test]
+fn a_phone_of_two_nodes_keeps_fewer_captures() {
+    for (two, want) in [
+        (true, " every 200000000 steps, 1/2 slot(s)"),
+        (false, " every 100000000 steps, 1/4 slot(s)"),
+    ] {
+        let dir = TempDir::new("two-nodes-ring").expect("a scratch directory");
+        let mut h = Watching::default();
+        let mut launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+        if !two {
+            // the test program alone, on a board of one node
+            launch.options.media.image = Some(ImageSource::Firmware(HostPath(String::from("synthetic.img"))));
+            launch.options.board.id = Some(String::from("rm37"));
+            launch.inputs.image = Some(Ok(synthetic::synthetic_image()));
+            launch.inputs.erased.clear();
+            launch.face = Face::default();
+        }
+        let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+        p.close(&mut h);
+        let line = h
+            .log
+            .iter()
+            .find(|l| l.starts_with("rewind "))
+            .expect("the ring's line");
+        assert!(line.contains(want), "{line}");
+    }
+}
+
 /// The driver runs the phone from its two files until its application engine draws on the main display, which its
 /// software switches off when the lid is closed and on again when it is opened.
 #[test]
@@ -319,5 +354,9 @@ fn the_driver_runs_the_9500_from_its_two_files() {
             (u32::try_from(to).ok(), drawn),
             "in {LID_S} s"
         );
+    }
+    p.close(&mut h);
+    for line in h.log.iter().filter(|l| l.starts_with("rewind ")) {
+        eprintln!("{line}");
     }
 }

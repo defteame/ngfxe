@@ -712,6 +712,24 @@ impl Session {
         self.assembled.machine.tick()
     }
 
+    /// What the ring an app gives a phone of more than one node may hold, about ([`Session::fit_rewind`]).
+    pub const APP_REWIND_BYTES: u64 = ngfxe_emu_state::rewind::APP_BYTES;
+
+    /// Makes the rewind ring of a machine of more than one node hold about `bytes` at most
+    /// ([`ngfxe_emu_state::rewind::Rewind::fit`]): for a host that gives every phone a ring, before the first slice. A
+    /// phone of one node keeps the ring it was given whatever its captures take, one started from a snapshot in which
+    /// much of its flash has changed too. Nothing without a ring.
+    pub fn fit_rewind(&mut self, bytes: u64) {
+        if self.assembled.machine.nodes().len() < 2 {
+            return;
+        }
+        let Some(rw) = self.drivers.ring.as_deref_mut() else {
+            return;
+        };
+        rw.fit(bytes);
+        self.assembled.machine.set_rewind_due(Some(rw.next_due()));
+    }
+
     /// The rewind ring's end-of-run line (printed after the `--snapshot-out` line unless `--quiet`), with the captures
     /// the frontend wrote (`written`) and a capture time of 0 ms: the session reads no clock. `None` without a ring.
     pub fn rewind_report(&mut self, written: u64) -> Option<String> {

@@ -26,8 +26,8 @@
 //!   screenshot and a snapshot also download at once ([`Host::download`]).
 //! - The timeline (`census`): a row every tenth of a second of wall time and the sound's gaps a listener hears, in the
 //!   counters' report ([`CoreStats`]'s `rows` and `gaps`).
-//! - Every window's phone keeps a rewind ring (`--rewind 100M:4`): a failure leaves its capture in the folder to start
-//!   from.
+//! - Every window's phone keeps a rewind ring (`--rewind 100M:4`; fewer captures, further apart, where those of a
+//!   phone of more than one node are large): a failure leaves its capture in the folder to start from.
 //! - LLE mode (the default, [`crate::dsp`]) is announced when the session opens; its rewind captures and snapshots are
 //!   marked (`rewind-lle-…`, `snap-lle-…`), and since it runs below real time while the DSP is busy, each sound is kept
 //!   whole in machine time ([`takes`]) in the folder's `sounds/` and offered to the page.
@@ -148,7 +148,9 @@ pub const SLICE_MAKING_US: u64 = 1_000;
 
 /// The die's blocks found dirty against the copy, bytes.
 pub(crate) const BLOCK: usize = 64 * 1024;
-/// The rewind ring every window's phone runs with when its options name none (`--rewind 100M:4`).
+/// The rewind ring every window's phone runs with when its options name none (`--rewind 100M:4`). A phone of one
+/// node has it in every state; one of more nodes has fewer captures, further apart, where they are large
+/// ([`Session::fit_rewind`]).
 const REWIND: Rewind = Rewind {
     every: 100_000_000,
     slots: 4,
@@ -535,6 +537,9 @@ impl<E: Opens> Phone<E> {
         let restoring = options.snapshots.restore.is_some();
         let quiet = options.outputs.quiet;
         let mut s = open_session(options, inputs)?;
+        if !own_ring {
+            s.fit_rewind(Session::APP_REWIND_BYTES);
+        }
         // the host's own setting, in no snapshot: a phone without a buzzer leaves it
         s.set_buzzer_tone(tone_of(buzzer));
         // the plugs and world settings the phone was left with, given at its first step; a restored snapshot holds its

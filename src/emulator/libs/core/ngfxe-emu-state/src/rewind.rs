@@ -25,6 +25,10 @@ use crate::d4sn::{SnapId, SnapInfo, VERSION_2, write_v};
 /// Slots a ring may hold: a slot is a whole machine (~2.4 MB on RH-20).
 pub const MAX_SLOTS: u32 = 64;
 
+/// What the ring an app gives a phone of more than one node may hold, about ([`Rewind::fit`]): one capture of a phone
+/// whose application engine has 64 MB of memory is over 64.
+pub const APP_BYTES: u64 = 128 << 20;
+
 /// One capture.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Slot {
@@ -117,6 +121,26 @@ impl Rewind {
         } else {
             u64::MAX
         };
+    }
+
+    /// Makes the ring hold about `bytes` at most, judged by its first capture while that is its only one; later it
+    /// changes nothing. Until the ring fits, its slots halve and its interval doubles, so it reaches about as far back.
+    /// Two slots stay whatever they take: a ring of one holds its old capture while the next is saved, so it needs as
+    /// much.
+    pub fn fit(&mut self, bytes: u64) {
+        if self.n_taken != 1 {
+            return;
+        }
+        let mut n = self.nslots();
+        while n > 2 && self.held.saturating_mul(u64::from(n)) > bytes {
+            n = (n / 2).max(2);
+            self.interval = self.interval.saturating_mul(2);
+        }
+        self.slots.truncate(n as usize);
+        self.cursor %= n.max(1);
+        if self.interval != 0 {
+            self.next_due = self.slots[0].step.wrapping_add(self.interval);
+        }
     }
 
     /// Slots in the ring.

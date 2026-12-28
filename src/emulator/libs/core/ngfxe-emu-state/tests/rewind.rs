@@ -451,6 +451,54 @@ fn a_ring_makes_a_buffer_for_each_slot_and_keeps_it() {
     );
 }
 
+/// A ring that may hold less than its slots would has fewer, further apart, and reaches as far back; one that fits is
+/// left as it was made, and so is one with more than its first capture.
+#[test]
+fn a_ring_is_made_to_fit_by_its_first_capture() {
+    const EVERY: u64 = 100;
+    let started = || {
+        let mut a = build("fit");
+        start(&mut a);
+        a
+    };
+    let mut a = started();
+    let len = a.reg.measure(&mut a.m).unwrap() as u64;
+    // slots asked for, bytes allowed, then the slots and the interval it has
+    for (asked, bytes, slots, every) in [
+        (4, 4 * len, 4, EVERY),
+        (4, 4 * len - 1, 2, 2 * EVERY),
+        (8, 2 * len, 2, 4 * EVERY),
+        (3, 2 * len, 2, 2 * EVERY),
+        (4, 0, 2, 2 * EVERY),
+        (2, 0, 2, EVERY),
+        (1, 0, 1, EVERY),
+    ] {
+        let mut a = started();
+        let mut rr = Rewind::new(K_ID, asked).unwrap();
+        rr.set_interval(EVERY, a.m.ctx.steps);
+        take(&mut rr, &mut a).unwrap();
+        let first = rr.slot(rr.newest().unwrap()).unwrap().step;
+        rr.fit(bytes);
+        assert_eq!(
+            (rr.nslots(), rr.next_due()),
+            (slots, first + every),
+            "{asked} slots in {bytes} bytes"
+        );
+        for _ in 0..asked {
+            step_once(&mut a.m);
+            take(&mut rr, &mut a).unwrap();
+        }
+        // full, by its own number of slots: with more than one capture it stays as it is
+        rr.fit(0);
+        assert_eq!(rr.nslots(), slots);
+        let line = rr.report(0);
+        assert!(
+            line.contains(&format!(" every {every} steps, {slots}/{slots} slot(s)")),
+            "{line}"
+        );
+    }
+}
+
 /// What the ring holds: the steps of its captures from the oldest to the newest, each restored to the state it was taken
 /// in.
 fn holds(rr: &Rewind, states: &[(u64, u64)]) {

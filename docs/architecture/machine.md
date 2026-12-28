@@ -302,7 +302,9 @@ whose identities differ from the running machine's is refused before anything is
 
 Snapshots are taken at a step's top. `Machine::load` checks everything first. A refusal keeps the running machine, and
 a load resets the step's caches. The rewind ring (`ngfxe_emu_state::Rewind`) keeps whole-machine captures in memory,
-in the bytes a file holds. A full ring writes the next over its oldest, once the machine agreed to be saved.
+in the bytes a file holds. A full ring writes the next over its oldest, once the machine agreed to be saved. The
+apps give every phone a ring of four. A phone of one node keeps it in every state; one of more nodes has two captures,
+twice as far apart, where four would take more than 128 MB.
 
 ### Options and replay logs
 

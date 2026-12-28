@@ -542,6 +542,8 @@ pub(super) static STEPS: &[Row] = &[
                 "--features",
                 "wd2",
                 "--test",
+                "app_ring",
+                "--test",
                 "boards_assemble",
                 "--test",
                 "capabilities",
@@ -553,8 +555,8 @@ pub(super) static STEPS: &[Row] = &[
                 "--locked",
             ],
             "the assembly's own tests fail with the wd2 family on (its feature wd2): its board's node, its machine \
-             built or built on blank media, its DSP slot's offer, or its boards' power, keys, display and flash read \
-             by a small program",
+             built or built on blank media, the captures an app keeps of it, its DSP slot's offer, or its boards' power, \
+             keys, display and flash read by a small program",
         ),
     ),
     // its machine in LLE mode, on made-up programs and a network put in a call: the MCU's sleep and what ends it, the far
