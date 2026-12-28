@@ -104,6 +104,7 @@ pub static V5_53_0: Build = Build {
             major: 5,
             minor: 53,
             patch: 0,
+            padded: false,
         },
     }]),
     variants: &[&EURO_A, &INDIA],

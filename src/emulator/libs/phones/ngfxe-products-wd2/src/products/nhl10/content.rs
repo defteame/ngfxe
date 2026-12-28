@@ -149,6 +149,7 @@ pub(super) static NHL10_5_53_0: ContentCaps = ContentCaps {
             major: 5,
             minor: 53,
             patch: 0,
+            padded: false,
         },
         "builds.yaml: the build 43c7abce4ce9cec9ae80dd201cbdc9f15c1651fee4a4a62276c0cd3487bf54ed (V 5.53.0)",
     ),

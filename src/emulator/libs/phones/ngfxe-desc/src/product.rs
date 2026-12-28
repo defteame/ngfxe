@@ -80,7 +80,8 @@ pub enum SwVersion {
         china: bool,
     },
     /// `MAJOR.MINOR.PATCH`, with exactly two digits in the middle, as the 6600's `sw.txt` spells it (`4.09.1`,
-    /// `5.53.0`) \[C:fw\]. This keeps `4.09.1` distinct from a build numbered `4.0009.1`.
+    /// `5.53.0`) \[C:fw\], and the identity block of the RA-2's modem (`3.39.0`, `4.55.01`) \[C:fw\]. This keeps
+    /// `4.09.1` distinct from a build numbered `4.0009.1`.
     ShortDotted {
         /// The major number.
         major: u16,
@@ -88,6 +89,10 @@ pub enum SwVersion {
         minor: u16,
         /// The patch number.
         patch: u16,
+        /// Whether a patch number below ten is written with two digits (`4.55.01`; `3.39.0` and `3.39.01` are two
+        /// builds).
+        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "core::ops::Not::not"))]
+        padded: bool,
     },
 }
 
@@ -168,9 +173,10 @@ impl SwVersion {
     }
 
     /// Parses the dotted forms as `sw.txt` spells them after its `V ` (`"4.09.1"`, `"4.0421.4"`, `"7.0642.0ch"`).
-    /// The middle number has two or four digits. Only the four-digit form takes a trailing `ch` (either case).
-    /// The major and patch numbers have 1–4 digits and no leading zero, so each spells back as read
-    /// ([`SwVersion::id_fragment`]). Returns `None` for other forms, including `MM.mm` and `3.0452.0prc`.
+    /// The middle number has two or four digits. Only the four-digit form takes a trailing `ch` (either case), and only
+    /// the two-digit one a patch number of two digits that starts with `0`. The major and patch numbers have 1–4 digits
+    /// and else no leading zero, so each spells back as read ([`SwVersion::id_fragment`]). Returns `None` for other
+    /// forms, including `MM.mm` and `3.0452.0prc`.
     pub const fn parse_dotted(s: &str) -> Option<SwVersion> {
         let b = s.as_bytes();
         let Some((major, i)) = digits(b, 0, 1, 4, true) else {
@@ -187,7 +193,9 @@ impl SwVersion {
         if i >= b.len() || b[i] != b'.' {
             return None;
         }
-        let Some((patch, i)) = digits(b, i + 1, 1, 4, true) else {
+        let last = i + 1;
+        let padded = width == 2 && b.len() == last + 2 && b[last] == b'0';
+        let Some((patch, i)) = digits(b, last, 1, 4, !padded) else {
             return None;
         };
         if width == 2 && i == b.len() {
@@ -195,6 +203,7 @@ impl SwVersion {
                 major,
                 minor: build,
                 patch,
+                padded,
             });
         }
         if width != 4 {
@@ -250,13 +259,20 @@ impl SwVersion {
                     major: am,
                     minor: an,
                     patch: ap,
+                    padded: az,
                 },
                 SwVersion::ShortDotted {
                     major: bm,
                     minor: bn,
                     patch: bp,
+                    padded: bz,
                 },
-            ) => Some(order(am, bm).then(order(an, bn)).then(order(ap, bp))),
+            ) => Some(
+                order(am, bm)
+                    .then(order(an, bn))
+                    .then(order(ap, bp))
+                    .then(order(az as u16, bz as u16)),
+            ),
             (SwVersion::MajorMinor { .. }, SwVersion::Dotted { .. } | SwVersion::ShortDotted { .. })
             | (SwVersion::Dotted { .. }, SwVersion::MajorMinor { .. } | SwVersion::ShortDotted { .. })
             | (SwVersion::ShortDotted { .. }, SwVersion::MajorMinor { .. } | SwVersion::Dotted { .. }) => None,
@@ -274,7 +290,15 @@ impl core::fmt::Display for IdFragment {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self.0 {
             SwVersion::MajorMinor { major, minor } => write!(f, "{major:02}{minor:02}"),
-            SwVersion::ShortDotted { major, minor, patch } => write!(f, "{major}.{minor:02}.{patch}"),
+            SwVersion::ShortDotted {
+                major,
+                minor,
+                patch,
+                padded,
+            } => {
+                let width = if padded { 2 } else { 1 };
+                write!(f, "{major}.{minor:02}.{patch:0width$}")
+            }
             SwVersion::Dotted {
                 major,
                 build,
@@ -934,7 +958,9 @@ mod tests {
             "5.53.0ch",
             "5.53.0CH",
             "05.53.0",
-            "5.53.00",
+            "5.53.000",
+            "5.53.010",
+            "5.53.01ch",
             "5.53.0\0",
             "3.0452.0prc",
             "4.04210.4",
@@ -959,23 +985,31 @@ mod tests {
         assert_eq!(SwVersion::parse_dotted("a4.08"), None);
     }
 
-    /// All nine short versions in the 6600's firmware \[C:fw\] keep their middle number's width and order.
+    /// All nine short versions in the 6600's firmware \[C:fw\] and the eight of the RA-2's modem \[C:fw\] keep their
+    /// middle number's width, their last one's, and their order.
     #[test]
     fn short_versions_keep_their_own_order_and_spelling() {
         let read = |s: &str| SwVersion::parse_dotted(s).unwrap();
-        let mut previous = None;
-        for s in [
-            "3.42.1", "3.44.1", "3.48.0", "3.49.1", "3.49.2", "4.09.1", "4.17.0", "5.27.0", "5.53.0",
+        for line in [
+            &[
+                "3.42.1", "3.44.1", "3.48.0", "3.49.1", "3.49.2", "4.09.1", "4.17.0", "5.27.0", "5.53.0",
+            ][..],
+            &[
+                "2.35.0", "3.35.2", "3.39.0", "3.39.01", "4.49.00", "4.49.03", "4.55.01", "4.64.40",
+            ],
         ] {
-            let v = read(s);
-            assert!(matches!(v, SwVersion::ShortDotted { .. }));
-            assert_eq!(v.id_fragment().to_string(), s);
-            assert_eq!(v.compare(&v), Some(Ordering::Equal));
-            if let Some(p) = previous {
-                assert_eq!(v.compare(&p), Some(Ordering::Greater));
-                assert_eq!(p.compare(&v), Some(Ordering::Less));
+            let mut previous = None;
+            for &s in line {
+                let v = read(s);
+                assert!(matches!(v, SwVersion::ShortDotted { .. }));
+                assert_eq!(v.id_fragment().to_string(), s);
+                assert_eq!(v.compare(&v), Some(Ordering::Equal));
+                if let Some(p) = previous {
+                    assert_eq!(v.compare(&p), Some(Ordering::Greater));
+                    assert_eq!(p.compare(&v), Some(Ordering::Less));
+                }
+                previous = Some(v);
             }
-            previous = Some(v);
         }
         let short = read("4.09.1");
         for other in [

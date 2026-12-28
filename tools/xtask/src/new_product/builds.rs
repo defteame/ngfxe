@@ -37,9 +37,14 @@ pub(crate) fn build_text(f: &Folder, b: &NewBuild, src: &str) -> String {
     let image = desc_name(src, "ImageVersion");
     let identity = match b.version {
         ngfxe_desc::SwVersion::MajorMinor { major, minor } => format!("{image}::mcu({}, {major}, {minor})", lit(d)),
-        ngfxe_desc::SwVersion::ShortDotted { major, minor, patch } => format!(
+        ngfxe_desc::SwVersion::ShortDotted {
+            major,
+            minor,
+            patch,
+            padded,
+        } => format!(
             "{image} {{ role: {}::Mcu, designator: {}, version: {}::ShortDotted {{ major: {major}, minor: {minor}, \
-             patch: {patch} }} }}",
+             patch: {patch}, padded: {padded} }} }}",
             desc_name(src, "ImageRole"),
             lit(d),
             desc_name(src, "SwVersion")
