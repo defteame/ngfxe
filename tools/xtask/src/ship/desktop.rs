@@ -56,6 +56,11 @@ pub(crate) const INSTALLERS: bool = false;
 const USAGE: &str = "usage: cargo xtask desktop [--app | --studio] [--release] [--no-web] [--test-host] [--bundle \
                      [--installers]] [--version V] [--run [-- PROGRAM ARGS]]";
 
+/// The phone families the emulator's app and its command line are built with beside the default one: the features of
+/// both that add them (their `Cargo.toml`s). The browser app has the same families in modules of their own
+/// (`crate::ship::web::modules`).
+pub(crate) const FAMILIES: &str = "tiku,wd2";
+
 /// A desktop program: its package (and binary), its crate's folder, the page it embeds, its downloads' names.
 #[derive(Clone, Copy)]
 pub(crate) struct Program {
@@ -74,6 +79,8 @@ pub(crate) struct Program {
     sounds: bool,
     /// The command line beside it: its package and its program's name.
     cli: Option<(&'static str, &'static str)>,
+    /// The features it and its command line are built with, always (comma-separated; empty: none).
+    pub(crate) features: &'static str,
 }
 
 impl Program {
@@ -105,6 +112,7 @@ pub(crate) const APP: Program = Program {
     sounds: true,
     // `ngfxe bridge`, `ngfxe fbus` and `ngfxe irda`, which a person with PC tools needs beside the app or the site
     cli: Some(("ngfxe-cli", "ngfxe")),
+    features: FAMILIES,
 };
 
 /// The firmware studio's desktop program.
@@ -118,6 +126,7 @@ pub(crate) const STUDIO: Program = Program {
     folder: "ngfxe-fw-studio",
     sounds: false,
     cli: None,
+    features: "",
 };
 
 /// The NSIS installer's own configuration over `tauri.conf.json`'s (which keeps `bundle.active` false: a plain
@@ -224,8 +233,8 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     // the command line each package carries beside its program
     let mut clis = Vec::new();
     if bundle {
-        for (package, bin) in programs.iter().filter_map(|p| p.cli) {
-            let exe = build_cli(root, package, bin, stamp.as_deref())?;
+        for (p, (package, bin)) in programs.iter().filter_map(|p| Some((p, p.cli?))) {
+            let exe = build_cli(root, package, bin, p.features, stamp.as_deref())?;
             println!("desktop: {} (the command line)", exe.display());
             clis.push((package, exe));
         }
@@ -264,8 +273,8 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     Ok(true)
 }
 
-/// The program built in `profile` with `features`, its page's build `site` embedded, the release's version `stamp`
-/// stamped in: its path.
+/// The program built in `profile` with its features and `features`, its page's build `site` embedded, the release's
+/// version `stamp` stamped in: its path.
 fn build_program(
     root: &Path,
     program: Program,
@@ -292,8 +301,8 @@ fn build_program(
         "--profile",
         profile,
     ]);
-    if !features.is_empty() {
-        c.args(["--features", &features.join(",")]);
+    for f in features.iter().chain([&program.features]).filter(|f| !f.is_empty()) {
+        c.args(["--features", *f]);
     }
     if profile == "desktop" {
         // a program for others: the build machine's paths remapped (`crate::checks::host_paths`)
@@ -313,12 +322,13 @@ fn build_program(
         .join(program.exe()))
 }
 
-/// The command line `bin` of `package`, built as the programs of a package are, the release's version `stamp` stamped in:
-/// its path.
-fn build_cli(root: &Path, package: &str, bin: &str, stamp: Option<&str>) -> Result<PathBuf> {
+/// The command line `bin` of `package`, built with `features` as the programs of a package are, the release's version
+/// `stamp` stamped in: its path.
+fn build_cli(root: &Path, package: &str, bin: &str, features: &str, stamp: Option<&str>) -> Result<PathBuf> {
     let mut c = crate::util::process::cargo();
     c.current_dir(root)
-        .args(["build", "--locked", "-p", package, "--bin", bin, "--profile", "desktop"]);
+        .args(["build", "--locked", "-p", package, "--bin", bin, "--profile", "desktop"])
+        .args(["--features", features]);
     crate::checks::host_paths::remap(&mut c, root, false);
     match stamp {
         Some(v) => c.env("NGFXE_RELEASE", v),
@@ -954,7 +964,7 @@ fn third_party_notices(root: &Path, program: Program) -> Result<String> {
     let carried: Vec<_> = [Some(program.package), program.cli.map(|(package, _)| package)]
         .into_iter()
         .flatten()
-        .map(|p| crate::ship::notices::LinkTarget::new(p, "x86_64-pc-windows-msvc", &[]))
+        .map(|p| crate::ship::notices::LinkTarget::new(p, "x86_64-pc-windows-msvc", &["--features", program.features]))
         .collect();
     let heading = match program.cli {
         Some((_, bin)) => format!("{} and {}", program.exe(), crate::util::tools::exe(bin)),

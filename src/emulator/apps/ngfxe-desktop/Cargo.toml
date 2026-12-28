@@ -22,12 +22,12 @@ workspace = true
 # The end-to-end tier's host: scripted dialog answers, noted folders, drags played as Tauri plays them
 # (src/test_host.rs) and focus changes read through Win32 (src/foreground.rs). Never in a package.
 test-host = ["windows/Win32_System_Threading"]
-# The `tiku` family, in bring-up, in no default bundle (`ngfxe-app-driver`'s `tiku`): a desktop app built with it lists
-# the Nokia 6230 among the models, marked as early, builds its die from a person's own package and runs it. The release
-# is built without it.
+# The `tiku` family, in no default bundle (`ngfxe-app-driver`'s `tiku`): a desktop app built with it lists the Nokia
+# 6230 among the models, builds its die from a person's own package and runs it. `cargo xtask desktop` builds with it and
+# with `wd2`, so the release has both.
 tiku = ["ngfxe-app-driver/tiku"]
-# The `wd2` family, in bring-up, in no default bundle (`ngfxe-app-driver`'s `wd2`): as `tiku` above, its models listed
-# as early, a die built from a person's own installer and run.
+# The `wd2` family, in no default bundle (`ngfxe-app-driver`'s `wd2`): as `tiku` above, the Nokia 6600 and 7610, a die
+# built from a person's own installer and run.
 wd2 = ["ngfxe-app-driver/wd2"]
 
 [dependencies]

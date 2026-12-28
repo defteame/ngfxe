@@ -91,10 +91,15 @@ pub(crate) fn gateway() -> Vec<LinkTarget> {
 
 /// The desktop programs, as their portable zips carry them.
 pub(crate) fn desktop() -> Vec<LinkTarget> {
-    ["ngfxe-desktop", "ngfxe-cli", STUDIO_PACKAGE]
-        .iter()
-        .map(|p| LinkTarget::new(p, "x86_64-pc-windows-msvc", &[]))
-        .collect()
+    use crate::ship::desktop::FAMILIES;
+    [
+        ("ngfxe-desktop", FAMILIES),
+        ("ngfxe-cli", FAMILIES),
+        (STUDIO_PACKAGE, ""),
+    ]
+    .iter()
+    .map(|(p, features)| LinkTarget::new(p, "x86_64-pc-windows-msvc", &["--features", features]))
+    .collect()
 }
 
 /// A set of programs whose notices ship together: the name `notices` takes, the heading its notices start with, its

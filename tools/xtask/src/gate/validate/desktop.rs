@@ -87,9 +87,10 @@ pub(super) fn cli_build(root: &Path) -> Result<PathBuf, (Outcome, String)> {
     }
 }
 
-/// The program of `p` built with the tier's host (`profile.gate`, the feature `test-host`) over the web build
-/// `crate::ship::web::build::gate` made: its path, or the step's outcome when there is none -- only on Windows (WebView2); without
-/// the web build (or its page), skipped loudly; a build that fails, failed.
+/// The program of `p` built as its package has it (`program.features`), with the tier's host (`profile.gate`, the
+/// feature `test-host`), over the web build `crate::ship::web::build::gate` made: its path, or the step's outcome when
+/// there is none -- only on Windows (WebView2); without the web build (or its page), skipped loudly; a build that fails,
+/// failed.
 pub(super) fn desktop_build(root: &Path, p: &TierProgram) -> Result<PathBuf, (Outcome, String)> {
     if !cfg!(windows) {
         return Err((
@@ -116,6 +117,7 @@ pub(super) fn desktop_build(root: &Path, p: &TierProgram) -> Result<PathBuf, (Ou
         build.extend(s(&["--bin", package]));
     }
     build.extend(s(&["--profile", "gate", "--features", "test-host"]));
+    build.extend(s(&["--features", p.program.features]));
     let (built, text) = cargo_step_env(root, p.log, &build, &[("NGFXE_DESKTOP_APP", app_s.as_str())]);
     if !matches!(built, Outcome::Pass) {
         return Err((built, text));
