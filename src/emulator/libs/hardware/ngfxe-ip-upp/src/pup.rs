@@ -15,6 +15,14 @@
 //! pins through [`PupPorts`]; where it fits the accessory line's engine ([`accline`]), that engine alone answers its
 //! registers.
 //!
+//! A clear register reads 0 \[D\]. What is read: the modem DSP turns GenIO 27, its request for the sound link's clock,
+//! off with `PUPGENIOPCR2 |= 0x0800` \[C:fw: the 7710's V2.300 at DSP address `0x844DF2`, the 9500's V 4.55.01 at
+//! `0x84543A`\], each time it resets the radio chip, while the MCU may hold its request line to the application engine,
+//! GenIO 21, high in the same bank \[C:run\]. What follows: the register does not read as the latch, for then this
+//! write would take every high pin of the bank down with the one meant. The firmware does not tell a 0 from the value
+//! last written; 0 is the plainer of the two \[S\]. What a set register reads is \[U\]: it gives the latch, which a
+//! read-modify-write turns into the same pins as 0 would.
+//!
 //! GenIO interrupt lines: eight, each routed to one of sixteen candidate pins by a 4-bit selector (lines 0–3 in
 //! `PUPGENIOPISR1`, 4–7 in `PUPGENIOPISR2` \[C:fw\]; the candidates are [`route`]'s) and each with a 2-bit mode in
 //! `PUPGENIOESR`. Line *n* is the CTSI's source `0x418` − *n*, group 3's bit *n* \[D\]. A line's mode sits at bits
@@ -456,9 +464,15 @@ impl Pup {
 
     // the banks' set, clear and status registers: one handler per kind, generic over the bank `B`
 
-    /// A set or clear register's read: the bank's output latch.
+    /// A set register's read: the bank's output latch.
     fn rd_out<const B: usize>(&mut self, _: &Access, _: &mut Effects) -> u32 {
         u32::from(self.out[B])
+    }
+
+    /// A clear register's read: 0, so that a read-modify-write clears the pins it names and no other (the block's own
+    /// text above).
+    fn rd_clr(&mut self, _: &Access, _: &mut Effects) -> u32 {
+        0
     }
 
     /// The set register's write (write-one-to-set): latched, counted, and the new latch owed to the ports.
@@ -644,8 +658,8 @@ impl Pup {
         }
     }
 
-    /// A side-effect-free read of the latches and the status, unfiltered; `accline`, where fitted, answers its
-    /// registers.
+    /// A side-effect-free read of the latches and the status, unfiltered, a clear register 0 as on the bus; `accline`,
+    /// where fitted, answers its registers.
     #[must_use]
     pub fn peek_with(&self, off: u32, accline: Option<&dyn AccLinePort>) -> u32 {
         if accline::is_reg(off)
@@ -654,9 +668,10 @@ impl Pup {
             return u32::from(l.read(off));
         }
         u32::from(match off {
-            PSR1 | PCR1 => self.out[0],
-            PSR2 | PCR2 => self.out[1],
-            PSR3 | PCR3 => self.out[2],
+            PSR1 => self.out[0],
+            PSR2 => self.out[1],
+            PSR3 => self.out[2],
+            PCR1 | PCR2 | PCR3 => 0,
             PSTR1 => self.status(0),
             PSTR2 => self.status(1),
             PSTR3 => self.status(2),
@@ -714,9 +729,9 @@ const fn slot(off: u32, name: &'static str, rung: Rung, rd: RegRead<Pup>, wr: Re
 const SLOTS: [Slot<Pup>; NREGS] = [
     slot(PUPCR, "PUPCR", Rung::L0, Pup::rd_latch, Pup::wr_latch),
     slot(PSR1, "PUPGENIOPSR1", Rung::L1, Pup::rd_out::<0>, Pup::wr_set::<0>),
-    slot(PCR1, "PUPGENIOPCR1", Rung::L1, Pup::rd_out::<0>, Pup::wr_clr::<0>),
+    slot(PCR1, "PUPGENIOPCR1", Rung::L1, Pup::rd_clr, Pup::wr_clr::<0>),
     slot(PSR2, "PUPGENIOPSR2", Rung::L1, Pup::rd_out::<1>, Pup::wr_set::<1>),
-    slot(PCR2, "PUPGENIOPCR2", Rung::L1, Pup::rd_out::<1>, Pup::wr_clr::<1>),
+    slot(PCR2, "PUPGENIOPCR2", Rung::L1, Pup::rd_clr, Pup::wr_clr::<1>),
     slot(PSTR1, "PUPGENIOPSTR1", Rung::L1, Pup::rd_stat::<0>, Pup::wr_latch),
     slot(PSTR2, "PUPGENIOPSTR2", Rung::L1, Pup::rd_stat::<1>, Pup::wr_latch),
     slot(DCR1, "PUPGENIODCR1", Rung::L0, Pup::rd_latch, Pup::wr_latch),
@@ -735,7 +750,7 @@ const SLOTS: [Slot<Pup>; NREGS] = [
     slot(0x28, "PUPGENIOUSARTCR1", Rung::L0, Pup::rd_latch, Pup::wr_latch),
     slot(0x2A, "PUPGENIOUSARTDR", Rung::L0, Pup::rd_latch, Pup::wr_latch),
     slot(PSR3, "PUPGENIOPSR3", Rung::L1, Pup::rd_out::<2>, Pup::wr_set::<2>),
-    slot(PCR3, "PUPGENIOPCR3", Rung::L1, Pup::rd_out::<2>, Pup::wr_clr::<2>),
+    slot(PCR3, "PUPGENIOPCR3", Rung::L1, Pup::rd_clr, Pup::wr_clr::<2>),
     slot(PSTR3, "PUPGENIOPSTR3", Rung::L1, Pup::rd_stat::<2>, Pup::wr_latch),
     slot(DCR3, "PUPGENIODCR3", Rung::L0, Pup::rd_latch, Pup::wr_latch),
     slot(0x34, "PUP+0x34", Rung::L0, Pup::rd_latch, Pup::wr_latch),

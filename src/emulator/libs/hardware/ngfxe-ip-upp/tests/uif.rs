@@ -570,6 +570,27 @@ fn test_pup_genio() {
     assert_eq!(pup::PSR1, 0x02);
 }
 
+/// A clear register reads 0 in every bank: the DSP's `PUPGENIOPCR2 |= 0x0800` takes GenIO 27 down and leaves the bank's
+/// other high pins as they are.
+#[test]
+fn test_pup_clear_reads_zero() {
+    use ngfxe_emu_bus::Device;
+    use pup::{PCR1, PCR2, PCR3, PSR1, PSR2, PSR3, PSTR2};
+    let mut f = bench("devtest_pup_clear");
+    let mut p = Pup::new();
+    let mut o = PinObs::default();
+    for (set, clear) in [(PSR1, PCR1), (PSR2, PCR2), (PSR3, PCR3)] {
+        pup_wr(&mut f, &mut p, &mut o, set, 0x08A4);
+        assert_eq!(pup_rd(&mut f, &mut p, &mut o, clear), 0, "+0x{clear:02X}");
+        assert_eq!(p.peek(clear, ngfxe_emu_core::Width::W16), Some(0), "+0x{clear:02X}");
+    }
+    o.calls = 0;
+    let v = pup_rd(&mut f, &mut p, &mut o, PCR2);
+    pup_wr(&mut f, &mut p, &mut o, PCR2, v | 0x0800);
+    assert_eq!((o.calls, o.last_pin, o.last_level), (1, 27, false));
+    assert_eq!(pup_rd(&mut f, &mut p, &mut o, PSTR2), 0x00A4);
+}
+
 /// The MBUS USART: the released phones' pin-direct self-test raises nothing and leaves the latches as they were; the
 /// NHM-7's 06.20 driver turns the USART on (the bus-idle line rises) and sends a frame byte by byte, each byte coming
 /// back on the single-wire bus; the USART's line is high while a sent or received byte's case is enabled. CR2 turns the
