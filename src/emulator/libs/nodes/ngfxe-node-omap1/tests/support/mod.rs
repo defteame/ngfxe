@@ -30,7 +30,7 @@ static DOC: Part = Part {
     fit: Fitment::One(PartRef::Nand(&omap1::MDOC_4347077)),
     attach: &[Attach::Omap1(Omap1Point::DiskOnChip {
         cs: Fact::c(0, "ngfxe:a test's part"),
-        irq_gpio: Fact::c(9, "ngfxe:a test's part"),
+        irq_gpio: Some(Fact::c(9, "ngfxe:a test's part")),
     })],
     ev: Ev::c("ngfxe:a test's part"),
 };
@@ -149,6 +149,16 @@ pub(crate) fn doc_node_of(start: Start, media: LaidMedia) -> Result<Omap1Node, N
     built(board_of(&APE_DOC), start, media)
 }
 
+/// The same node on a board that joins its DiskOnChip's interrupt output to nothing.
+pub(crate) fn open_doc_node_of(start: Start) -> Omap1Node {
+    let point = Omap1Point::DiskOnChip {
+        cs: Fact::c(0, "ngfxe:a test's part"),
+        irq_gpio: None,
+    };
+    let node = ape_with(PartRef::Nand(&omap1::MDOC_4347077), point);
+    built(board_of(node), start, LaidMedia::default()).unwrap()
+}
+
 /// The same node on a board with the 9500's memory card slot, `media` laid.
 pub(crate) fn card_node_of(start: Start, media: LaidMedia) -> Result<Omap1Node, NodeRefusal> {
     built(board_of(&APE_CARD), start, media)
@@ -205,6 +215,20 @@ pub(crate) fn screens_node_of(start: Start, serial: &'static PanelPart) -> Resul
         ..APE
     }));
     built(board_of(node), start, LaidMedia::default())
+}
+
+/// [`APE`] with one part more, `fit` at `point`.
+fn ape_with(fit: PartRef, point: Omap1Point) -> &'static Node {
+    let part: &'static Part = Box::leak(Box::new(Part {
+        refdes: Fact::c("D7", "ngfxe:a test's part"),
+        fit: Fitment::One(fit),
+        attach: Box::leak(Box::new([Attach::Omap1(point)])),
+        ev: Ev::c("ngfxe:a test's part"),
+    }));
+    Box::leak(Box::new(Node {
+        parts: Box::leak(Box::new([&SDRAM, part])),
+        ..APE
+    }))
 }
 
 /// [`BOARD`] with `node` alone.

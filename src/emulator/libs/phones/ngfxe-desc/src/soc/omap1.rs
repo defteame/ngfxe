@@ -37,8 +37,8 @@ pub enum Omap1Point {
     DiskOnChip {
         /// Which chip select.
         cs: Fact<u8>,
-        /// The GPIO line on its interrupt output.
-        irq_gpio: Fact<u8>,
+        /// The GPIO line on its interrupt output; `None`: the board joins the output to nothing.
+        irq_gpio: Option<Fact<u8>>,
     },
     /// The LCD controller: a panel (an RGB panel the controller scans out of system memory, with a port for its commands
     /// on the uWire, or a module with its own RAM on the interface's parallel bus, which carries the commands too).

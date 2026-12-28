@@ -161,7 +161,7 @@ pub struct Devs {
     pub side: Box<Side>,
     /// The board's DiskOnChip, on chip select 0.
     pub doc: Option<DocG3>,
-    /// The GPIO line its interrupt output is on.
+    /// The GPIO line its interrupt output is on, where the board wires it.
     pub doc_line: Option<u32>,
     /// The board's audio codec, on the I²C.
     pub codec: Option<Aic23b>,

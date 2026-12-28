@@ -77,9 +77,11 @@ impl Omap1Builder {
                 )));
             }
             devs.doc = Some(doc);
-            devs.doc_line = Some(u32::from(f.irq_gpio));
+            devs.doc_line = f.irq_gpio.map(u32::from);
             // Its output idles high.
-            devs.gpio.drive(u32::from(f.irq_gpio), true, &mut cx.fx);
+            if let Some(line) = devs.doc_line {
+                devs.gpio.drive(line, true, &mut cx.fx);
+            }
         }
         devs.slot.supply = facts.card_supply;
         if let Some(b) = media.take(crate::MMC_SLOT) {

@@ -245,10 +245,10 @@ static D5000: Part = Part {
                  OMAP's EMIFS flash interface, which it shares with the WLAN chip' [C:fw]"
             ),
         ),
-        irq_gpio: Fact::c(
+        irq_gpio: Some(Fact::c(
             9,
             "survey:9500 (the software, 05.22: its DiskOnChip.dll binds GPIO 9's interrupt) [C:fw]",
-        ),
+        )),
     })],
     ev: Ev::c("survey:boards (9500 RA-2, D5000); prior:work (on EMIFS)"),
 };

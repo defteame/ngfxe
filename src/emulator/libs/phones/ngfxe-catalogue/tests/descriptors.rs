@@ -1180,7 +1180,9 @@ impl Walker {
                 Omap1Point::Emifs { cs } => self.fact(&format!("{what}.emifs.cs"), cs),
                 Omap1Point::DiskOnChip { cs, irq_gpio } => {
                     self.fact(&format!("{what}.mdoc.cs"), cs);
-                    self.fact(&format!("{what}.mdoc.irq_gpio"), irq_gpio);
+                    if let Some(irq_gpio) = irq_gpio {
+                        self.fact(&format!("{what}.mdoc.irq_gpio"), irq_gpio);
+                    }
                 }
                 Omap1Point::Lcd { view, cs, reset_gpio } => {
                     self.fact(&format!("{what}.lcd.view"), view);

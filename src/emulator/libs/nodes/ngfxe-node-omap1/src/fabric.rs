@@ -550,10 +550,9 @@ impl Fab {
     /// The DiskOnChip's interrupt output, low while it asks, at its GPIO line. Whether it moved.
     fn doc_line(&mut self) -> bool {
         let d = &mut *self.d;
-        let (Some(doc), Some(pin)) = (&mut d.doc, d.doc_line) else {
-            return false;
-        };
+        let Some(doc) = &mut d.doc else { return false };
         let pulsed = doc.take_pulse();
+        let Some(pin) = d.doc_line else { return false };
         if pulsed {
             d.gpio.drive(pin, false, &mut self.cx.fx);
         }

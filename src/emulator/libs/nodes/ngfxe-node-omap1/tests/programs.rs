@@ -591,16 +591,18 @@ fn a_dsp_let_go_in_its_idle_boot_mode_reads_as_idle() {
     assert_eq!(wait(4), 0, "a program's start: nothing of it runs");
 }
 
-/// The board's DiskOnChip answers on chip select 0. Its interrupt output is a GPIO pin, high until it asks, low until
-/// its source is held off.
-#[test]
-fn a_program_finds_the_disk_on_chip_and_waits_at_its_interrupt() {
+/// The GPIO pin the DiskOnChip's interrupt output is on, where a board wires it.
+const DOC_PIN: u32 = 1 << 9;
+
+/// A program that names the DiskOnChip on chip select 0, has it erase a block and waits while [`DOC_PIN`] is high, then
+/// writes `after` as its interrupt control. It leaves the chip's id, and the pins before the erase, behind the wait and
+/// at its own end.
+fn erase_and_wait(after: u32) -> Start {
     fn put(a: &mut Asm, puts: &[(u32, u32)]) {
         for &(r, v) in puts {
             a.mov(3, v).strb(3, 0, r);
         }
     }
-    const PIN: u32 = 1 << 9;
     let mut a = Asm::default();
     a.load(0, docg3::REG_BASE).load(1, gpio::BASE).load(2, RESULT);
     // the normal mode, the identification, the flash on and reset
@@ -622,29 +624,52 @@ fn a_program_finds_the_disk_on_chip_and_waits_at_its_interrupt() {
     put(&mut a, &[(reg::COMMAND, 0xD0)]);
     let high = a.here();
     a.ldrh(3, 1, gpio::DATA_INPUT);
-    a.op(0xE313_0C02).branch(1, high); // TST r3, #PIN
+    a.op(0xE313_0C02).branch(1, high); // TST r3, #DOC_PIN
     a.str(3, 2, 8);
-    a.put16(0, reg::INT_CTRL, 0x8100)
+    a.put16(0, reg::INT_CTRL, after)
         .ldrh(3, 1, gpio::DATA_INPUT)
         .str(3, 2, 12);
     let end = a.here();
     a.branch(14, end);
-
-    let start = Start {
+    Start {
         pieces: vec![(CODE, bytes(&a.done()))],
         entry: CODE,
         ..Start::default()
-    };
-    let mut n = support::doc_node_of(start, LaidMedia::default()).unwrap();
+    }
+}
+
+/// The board's DiskOnChip answers on chip select 0. Its interrupt output is a GPIO pin, high until it asks, low until
+/// its source is held off.
+#[test]
+fn a_program_finds_the_disk_on_chip_and_waits_at_its_interrupt() {
+    let mut n = support::doc_node_of(erase_and_wait(0x8100), LaidMedia::default()).unwrap();
     run(&mut n, ms(1));
     assert_eq!(word(&n, RESULT), u32::from(docg3::ID));
     assert_eq!(
-        (word(&n, RESULT + 4) & PIN, word(&n, RESULT + 12)),
-        (PIN, 0),
+        (word(&n, RESULT + 4) & DOC_PIN, word(&n, RESULT + 12)),
+        (DOC_PIN, 0),
         "the erase lasts"
     );
     run(&mut n, ms(4));
-    assert_eq!((word(&n, RESULT + 8) & PIN, word(&n, RESULT + 12) & PIN), (0, PIN));
+    assert_eq!(
+        (word(&n, RESULT + 8) & DOC_PIN, word(&n, RESULT + 12) & DOC_PIN),
+        (0, DOC_PIN)
+    );
+}
+
+/// A board may join the DiskOnChip's interrupt output to nothing: the chip works and asks, by a level or by a pulse, and
+/// no pin moves. The pulse is taken all the same.
+#[test]
+fn a_disk_on_chip_whose_interrupt_is_not_wired_moves_no_pin() {
+    for (control, level) in [(0x8101, true), (0xC101, false)] {
+        let mut n = support::open_doc_node_of(erase_and_wait(control));
+        run(&mut n, ms(4));
+        assert_eq!(word(&n, RESULT), u32::from(docg3::ID));
+        let d = &mut n.fab_mut().d;
+        let doc = d.doc.as_mut().unwrap();
+        assert_eq!((doc.n_erases, doc.asks(), doc.take_pulse()), (1, level, false));
+        assert_eq!((d.gpio.input, d.gpio.status), (0, 0));
+    }
 }
 
 /// The board's codec takes a word of two bytes over the I²C, and nobody has the address beside its own. The chip's own

@@ -71,8 +71,8 @@ pub struct DocFacts {
     pub part: &'static str,
     /// Its floors of 64 MB.
     pub floors: u8,
-    /// The GPIO line its interrupt output is on.
-    pub irq_gpio: u8,
+    /// The GPIO line its interrupt output is on; `None` where the board leaves it open.
+    pub irq_gpio: Option<u8>,
 }
 
 pub(crate) fn err(what: impl Into<String>) -> NodeRefusal {
@@ -104,7 +104,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
             match point {
                 Omap1Point::Emiff => {}
                 Omap1Point::DiskOnChip { cs, irq_gpio } => {
-                    if doc.replace(disk_on_chip(part, cs, irq_gpio)?).is_some() {
+                    if doc.replace(disk_on_chip(part, cs, irq_gpio.as_ref())?).is_some() {
                         return Err(err("two DiskOnChips on the board"));
                     }
                     continue;
@@ -337,8 +337,8 @@ fn key_controller(
     Ok(facts)
 }
 
-/// The DiskOnChip `part` at chip select `cs`, its interrupt on `irq_gpio`.
-fn disk_on_chip(part: &Part, cs: &Fact<u8>, irq_gpio: &Fact<u8>) -> Result<DocFacts, NodeRefusal> {
+/// The DiskOnChip `part` at chip select `cs`, its interrupt on `irq_gpio` where the board wires it.
+fn disk_on_chip(part: &Part, cs: &Fact<u8>, irq_gpio: Option<&Fact<u8>>) -> Result<DocFacts, NodeRefusal> {
     let need = |f: &Fact<u8>, what| f.require(what).map_err(|m| err(m.to_string()));
     if need(cs, "the DiskOnChip's chip select")? != 0 {
         return Err(err(
@@ -364,6 +364,8 @@ fn disk_on_chip(part: &Part, cs: &Fact<u8>, irq_gpio: &Fact<u8>) -> Result<DocFa
     Ok(DocFacts {
         part: chip.title,
         floors: floors as u8,
-        irq_gpio: need(irq_gpio, "the DiskOnChip's interrupt line")?,
+        irq_gpio: irq_gpio
+            .map(|f| need(f, "the DiskOnChip's interrupt line"))
+            .transpose()?,
     })
 }
