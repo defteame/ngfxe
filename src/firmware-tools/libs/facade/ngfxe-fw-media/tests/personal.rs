@@ -3,7 +3,7 @@
 //! A made Series 60 phone's contacts, calls and text messages, from the files on its C: drive.
 
 use ngfxe_fw_media::{Kept, Media, Refusal};
-use ngfxe_media::personal::{Call, CallList, Contact, MessageKind, Number, NumberKind, TextMessage, When};
+use ngfxe_media::personal::{Bitmap, Call, CallList, Contact, MessageKind, Number, NumberKind, TextMessage, When};
 use ngfxe_testkit::synth::lffs::Drive;
 use ngfxe_testkit::synth::phone::PhoneSpec;
 use ngfxe_testkit::synth::series60::{self, Mail, With};
@@ -465,6 +465,60 @@ fn a_card_and_a_picture_the_phone_sends_are_no_texts() {
             ]
         );
     }
+}
+
+/// A picture message has its words and its picture, whether it came or went. What is not whole, or has anything else in it,
+/// stays data.
+#[test]
+fn a_picture_message_has_its_words_and_its_picture() {
+    // a picture of 9 by 2 dots, each row of whole bytes, after the words and before them
+    let after = "0\0\0\u{3}Hi\u{E9}\u{2}\0\u{8}\0\u{9}\u{2}\u{1}\u{FF}\u{80}\0\u{80}";
+    let before = "0\u{2}\0\u{8}\0\u{9}\u{2}\u{1}\u{FF}\u{80}\0\u{80}\0\0\u{3}Hi\u{E9}";
+    let alone = &before[..before.len() - "\0\0\u{3}Hi\u{E9}".len()];
+    let short = &alone[..alone.len() - "\u{80}".len()];
+    let shown = |with: With<'_>, words: &str| {
+        let folder = if matches!(with, With::DataFrom(_)) {
+            series60::INBOX
+        } else {
+            series60::SENT
+        };
+        let m = Mail {
+            with,
+            ..mail(folder, "", words, 1)
+        };
+        let kept = messages(&series60::mail(&[m], 2)).unwrap();
+        assert_eq!((kept.records.len(), kept.lost), (1, 0));
+        let m = kept.records.into_iter().next().unwrap();
+        assert_eq!(m.number, "5550123");
+        (m.text, m.picture, m.data)
+    };
+    let picture = Bitmap {
+        width: 9,
+        height: 2,
+        rows: [0xFF, 0x80, 0, 0x80].into(),
+    };
+    for with in [With::DataFrom("5550123"), With::Data(&["5550123"])] {
+        for words in [after, before] {
+            let whole = ("Hi\u{E9}".to_owned(), Some(picture.clone()), false);
+            assert_eq!(shown(with, words), whole, "{words:?}");
+        }
+        assert_eq!(shown(with, alone), (String::new(), Some(picture.clone()), false));
+        let twice = format!("{alone}{}", &alone[1..]);
+        let more = format!("{alone}\u{3}\0\u{1}x");
+        for words in [
+            short,
+            &twice,
+            &more,
+            "0",
+            "BEGIN:VCARD",
+            &alone[1..],
+            &format!("{alone}\0"),
+        ] {
+            assert_eq!(shown(with, words), (String::new(), None, true), "{words:?}");
+        }
+    }
+    // the same bytes written as a text are one
+    assert_eq!(shown(With::To(&["5550123"]), after), (after.to_owned(), None, false));
 }
 
 /// A picture and a setting that came late in the evening, and a text that went then, are that day's on a phone east of

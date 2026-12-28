@@ -557,6 +557,8 @@ pub const OWN: u32 = 0x10_0001;
 pub enum With<'a> {
     /// It came from this number.
     From(&'a str),
+    /// The same of a card, a picture or a tone, each character of its words a byte of it.
+    DataFrom(&'a str),
     /// The phone sends it to these, or sent it, in [`SENT`].
     To(&'a [&'a str]),
     /// The same of a card, a picture or a tone, each character of its words a byte of it.
@@ -617,8 +619,13 @@ fn mail_file(m: &Mail<'_>, words: &str, number: u32, form: u8) -> Vec<u8> {
     said.extend(compressed(&words));
     let time = (TIME + m.seconds * 1_000_000).to_le_bytes();
     let to = match m.with {
-        With::From(_) => &[][..],
+        With::From(_) | With::DataFrom(_) => &[][..],
         With::To(to) | With::Data(to) => to,
+    };
+    let coding = if matches!(m.with, With::Data(_) | With::DataFrom(_)) {
+        4
+    } else {
+        0
     };
     let mut head = vec![1, 0];
     head.extend((to.len() as u32).to_le_bytes());
@@ -634,12 +641,12 @@ fn mail_file(m: &Mail<'_>, words: &str, number: u32, form: u8) -> Vec<u8> {
     head.extend(all(&[3, 1, number]));
     head.extend(time);
     match m.with {
-        With::From(from) => {
+        With::From(from) | With::DataFrom(from) => {
             head.extend([0, 0x91]);
             head.extend(text("+15550100"));
             head.extend([4, 0x81]);
             head.extend(text(from));
-            head.extend([0, 0]);
+            head.extend([0, coding]);
             head.extend((TIME + m.seconds * 1_000_000 + i64::from(CENTRE) * 900_000_000).to_le_bytes());
             head.extend(CENTRE.to_le_bytes());
         }
@@ -648,7 +655,7 @@ fn mail_file(m: &Mail<'_>, words: &str, number: u32, form: u8) -> Vec<u8> {
             head.extend(text(""));
             head.extend([0x15, 0, 0x81]);
             head.extend(text(if m.folder == SENT { to[0] } else { "" }));
-            head.extend([0, u8::from(matches!(m.with, With::Data(_))) << 2]);
+            head.extend([0, coding]);
         }
     }
     head.extend([0; 26]);
@@ -683,11 +690,12 @@ fn texts_and_folders(messages: &[Mail<'_>], form: u8, files: &mut Vec<(String, V
         folder(DELETED, 0x1001, "Deleted"),
     ];
     for (m, number) in messages.iter().zip(0x10_0004..) {
-        let kind = if m.words.is_some() { 0x1000_102C } else { 0x1000_1262 };
+        let text = m.words.is_some() && !matches!(m.with, With::DataFrom(_));
+        let kind = if text { 0x1000_102C } else { 0x1000_1262 };
         let flags = 1 | u32::from(m.unread) << 5;
         let time = TIME + m.seconds * 1_000_000;
         let line = match m.with {
-            With::From(from) => from,
+            With::From(from) | With::DataFrom(from) => from,
             With::To(to) | With::Data(to) => to.first().copied().unwrap_or_default(),
         };
         entries.push(entry(number, m.folder, flags, [0x1000_0F6A, kind], time, line));

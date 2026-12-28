@@ -16,7 +16,7 @@ use alloc::string::{String, ToString as _};
 use alloc::vec::Vec;
 
 use ngfxe_fmt_symbian::store::Values;
-use ngfxe_media::personal::{MessageKind, TextMessage, When};
+use ngfxe_media::personal::{Bitmap, MessageKind, TextMessage, When};
 
 use super::clock::Clock;
 use super::kept::{Kept, Streams, plain};
@@ -62,6 +62,10 @@ const PLAIN: [u32; 9] = [
     0,
     0x1000_3A25,
 ];
+/// What a picture message begins with, and what each thing in it is: its words, a byte a character, and its picture.
+const PICTURE: &[u8] = b"0";
+const LATIN: u8 = 0;
+const BITMAP: u8 = 2;
 /// The bit of an entry's flags of one that was not opened.
 const UNREAD: u32 = 0x20;
 
@@ -103,6 +107,7 @@ fn entry(bytes: &[u8]) -> Option<Entry> {
 
 /// What a text message's file says.
 struct Said {
+    /// Its words; each character of what is no text is a byte of it.
     words: String,
     kind: MessageKind,
     /// Whom it is from, or each it is to.
@@ -223,10 +228,36 @@ fn said(file: &[u8]) -> Option<Said> {
             _ => {}
         }
     }
-    let (said, words) = (head?, words.filter(|w| w.len() <= LONGEST)?);
-    // each character of what is no text is a byte of it
-    let words = if said.data { String::new() } else { words };
-    Some(Said { words, ..said })
+    Some(Said {
+        words: words.filter(|w| w.len() <= LONGEST)?,
+        ..head?
+    })
+}
+
+/// The words and the picture of a picture message, of the bytes that the characters of `data` are \[C:run: sent and
+/// received ones of both phones\]. `None` for what is anything else, has anything else in it, or is not whole.
+fn picture(data: &str) -> Option<(String, Bitmap)> {
+    let bytes: Vec<u8> = data.chars().map(|c| u8::try_from(c).ok()).collect::<Option<_>>()?;
+    let mut rest = bytes.strip_prefix(PICTURE)?;
+    let (mut words, mut picture) = (None, None);
+    while let [is, high, low, after @ ..] = rest {
+        let (thing, after) = after.split_at_checked(usize::from(u16::from_be_bytes([*high, *low])))?;
+        match (*is, thing) {
+            (LATIN, _) if words.is_none() => words = Some(thing.iter().map(|b| char::from(*b)).collect()),
+            // no more to it than its size, and that it has two colours
+            (BITMAP, [0, width, height, 1, rows @ ..]) if picture.is_none() => {
+                let whole = usize::from(*width).div_ceil(8).saturating_mul(usize::from(*height));
+                picture = Some(Bitmap {
+                    width: *width,
+                    height: *height,
+                    rows: Some(rows).filter(|r| !r.is_empty() && r.len() == whole)?.to_vec(),
+                });
+            }
+            _ => return None,
+        }
+        rest = after;
+    }
+    rest.is_empty().then_some((words.unwrap_or_default(), picture?))
 }
 
 /// The phone's messages by the index of them.
@@ -288,9 +319,10 @@ pub(super) fn read(index: &Index, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> 
     for (e, folder) in index.messages(&[TEXT, DATA]) {
         let place = places.entry(e.folder).or_default();
         *place = place.saturating_add(1);
+        let said = file(&path_of(e.number).each_ref().map(String::as_str)).and_then(|f| said(&f));
         let said = if e.kind == DATA {
             Some(Said {
-                words: String::new(),
+                words: said.map(|s| s.words).unwrap_or_default(),
                 kind: if folder.number == SENT {
                     MessageKind::Sent
                 } else {
@@ -301,12 +333,18 @@ pub(super) fn read(index: &Index, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> 
                 data: true,
             })
         } else {
-            file(&path_of(e.number).each_ref().map(String::as_str)).and_then(|f| said(&f))
+            said
         };
         let Some(said) = said else {
             lost = lost.saturating_add(1);
             continue;
         };
+        let (words, picture) = if said.data {
+            picture(&said.words).map_or_else(Default::default, |(words, picture)| (words, Some(picture)))
+        } else {
+            (said.words, None)
+        };
+        let data = said.data && picture.is_none();
         // one sent to several is in the conversation with each
         texts.extend(said.numbers.into_iter().map(|number| TextMessage {
             folder: folder.line.clone(),
@@ -315,8 +353,9 @@ pub(super) fn read(index: &Index, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> 
             unread: e.flags & UNREAD != 0,
             time: said.centre.or_else(|| Clock::AS_KEPT.when(e.time?)),
             number,
-            text: said.words.clone(),
-            data: said.data,
+            text: words.clone(),
+            data,
+            picture: picture.clone(),
             template: folder.number == TEMPLATES,
             ..TextMessage::default()
         }));
