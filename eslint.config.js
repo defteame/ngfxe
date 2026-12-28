@@ -4,7 +4,7 @@
 // and a few of the repository's own: no console output left in a page's code, no `any`, no non-null assertions, the
 // words a person reads (the kit's lint/words.mjs: no internal ID, no command line's flag, no "the core" on screen), and
 // a helper taken from its one home (the kit's lint/homes.mjs: the page's storage, a thrown value's words, a command
-// line).
+// line, where things are on the page).
 // Each package's `npm run lint` and the workspace's (`npm run lint` here, the fast tier's step: the browser drivers,
 // the deployment's scripts, the tools' scripts and pages) read this file. ESLint, its rules and Prettier are the
 // workspace's own tools (the root package.json's devDependencies), typescript-eslint excepted (below).
@@ -128,6 +128,18 @@ export default tseslint.config(
       "ngfxe/error-text": "error",
       "no-restricted-globals": ["error", ...storageGlobals],
     },
+  },
+  {
+    // the emulator's page lies turned in the window for a phone held to the right: its boxes, points, safe areas and
+    // lengths, and those of the kit it is made of, come from the page's frame. The other pages never turn
+    files: [
+      "src/emulator/apps/ngfxe-app-ui/src/**/*.{ts,tsx}",
+      "src/shared/libs/ui/ngfxe-brand/src/**/*.{ts,tsx}",
+      "src/shared/libs/ui/ngfxe-preview/src/**/*.{ts,tsx}",
+      "src/shared/libs/ui/ngfxe-ui-kit/src/**/*.{ts,tsx}",
+    ],
+    ignores: ["**/*.test.{ts,tsx}", "**/test/**", "src/shared/libs/ui/ngfxe-ui-kit/src/frame.ts"],
+    rules: { "ngfxe/frame-home": "error" },
   },
   {
     // the problems the catalog browser's server finds, which its Problems page shows

@@ -15,6 +15,7 @@ const config = [
       "ngfxe/storage-home": "error",
       "ngfxe/error-text": "error",
       "ngfxe/parse-args": "error",
+      "ngfxe/frame-home": "error",
       "no-restricted-globals": ["error", ...storageGlobals],
     },
   },
@@ -43,4 +44,22 @@ test("a command line through parseArgs", () => {
   assert.deepEqual(broken("const i = argv.indexOf('--name');"), ["ngfxe/parse-args"]);
   assert.deepEqual(broken("const dist = process.argv[2];"), []);
   assert.deepEqual(broken("const k = keys.indexOf('--name');"), []);
+});
+
+test("boxes, points, safe areas and the window's lengths through the page's frame", () => {
+  const frame = ["ngfxe/frame-home"];
+  assert.deepEqual(broken("const r = el.getBoundingClientRect();"), frame);
+  assert.deepEqual(broken("const r = el?.getBoundingClientRect().width;"), frame);
+  assert.deepEqual(broken("const x = e.clientX - 1;"), frame);
+  assert.deepEqual(broken("const { clientX: x } = e;"), frame);
+  assert.deepEqual(broken("const w = window.innerWidth;"), frame);
+  assert.deepEqual(broken("const c = 'pb-[env(safe-area-inset-bottom,0px)]';"), frame);
+  assert.deepEqual(broken("const c = `calc(${bar} + env(safe-area-inset-left, 0px))`;"), frame);
+  assert.deepEqual(broken("const c = 'max-h-[calc(100dvh-2rem)]';"), frame);
+  assert.deepEqual(broken("const s = { maxWidth: 'min(320px,90vw)' };"), frame);
+  assert.deepEqual(broken("const r = boxOf(el); const { x, y } = pointOf(e);"), []);
+  // a point made, not read; an element's own size; words that only look like a length
+  assert.deepEqual(broken("fire(new PointerEvent('pointerdown', { clientX: 4, clientY: 5 }));"), []);
+  assert.deepEqual(broken("const w = el.clientWidth;"), []);
+  assert.deepEqual(broken("const c = 'max-h-[calc(var(--view-h)-2rem)] text-sm v2vh';"), []);
 });
