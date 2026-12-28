@@ -20,6 +20,7 @@ a node places them: the TIKU node (`ngfxe-node-tiku`) beside Nokia's own blocks,
 - `uart`: the three UARTs, one model.
 - `dma`: the system DMA's nine channels and the display's, which moves its bursts through the node's bus.
 - `uwire`, `i2c`: the two serial ports to the chips around.
+- `mmc`: the memory card controller, its slot empty.
 - `mailbox`: the four mailboxes to and from the DSP; `mcbsp`: the buffered serial ports.
 - `lcd`: the display controller's timing; the picture is the DMA's.
 - `latches`: the blocks that only keep what software writes.

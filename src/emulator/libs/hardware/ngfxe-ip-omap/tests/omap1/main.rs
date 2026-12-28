@@ -8,6 +8,7 @@ mod gpio;
 mod i2c;
 mod intc;
 mod lcd;
+mod mmc;
 mod mpuio;
 mod ports;
 mod rtc;

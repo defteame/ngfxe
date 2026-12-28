@@ -13,6 +13,7 @@ pub mod latches;
 pub mod lcd;
 pub mod mailbox;
 pub mod mcbsp;
+pub mod mmc;
 pub mod mpuio;
 pub mod rtc;
 pub mod timer;
