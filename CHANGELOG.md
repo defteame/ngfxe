@@ -4,6 +4,11 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
+## 0.4.8 — 2026-12-28
+
+- The desktop app and the command line list and download the ready-made flash images of the Nokia 6230, the Nokia 7610
+  and the Nokia 6600. In 0.4.7 they left these three out, and only the web app had them.
+
 ## 0.4.7 — 2026-12-28
 
 Four more phones, the Nokia 1100, the Nokia 6230, the Nokia 7610 and the Nokia 6600, in the web app, the desktop app and
