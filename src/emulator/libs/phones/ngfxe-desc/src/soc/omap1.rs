@@ -86,6 +86,11 @@ pub enum Omap1Point {
         /// The GPIO line on its enable input.
         gpio: Fact<u8>,
     },
+    /// The switch at the battery's door: its output is low while the door is closed.
+    DoorSwitch {
+        /// The MPUIO line on its output.
+        mpuio: Fact<u8>,
+    },
 }
 
 impl Omap1Point {
@@ -112,6 +117,7 @@ impl Omap1Point {
             Omap1Point::KeyController { .. } => Role::KeyController,
             Omap1Point::Mmc { .. } => Role::Card,
             Omap1Point::CardSupply { .. } => Role::MmcInterface,
+            Omap1Point::DoorSwitch { .. } => Role::Switch,
         }
     }
 }
@@ -167,6 +173,10 @@ impl DigestRecord for Omap1Point {
             Omap1Point::CardSupply { gpio } => {
                 w.variant("card-supply");
                 w.field("gpio", gpio);
+            }
+            Omap1Point::DoorSwitch { mpuio } => {
+                w.variant("door-switch");
+                w.field("mpuio", mpuio);
             }
         }
     }

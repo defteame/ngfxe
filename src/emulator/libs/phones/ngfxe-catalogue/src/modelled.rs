@@ -161,7 +161,8 @@ pub(crate) fn part_models(node: &Node) -> Vec<(&'static str, &'static str, &'sta
                 | PartRef::CameraModule(_)
                 | PartRef::Ir(_)
                 | PartRef::Fm(_)
-                | PartRef::MmcInterface(_) => {}
+                | PartRef::MmcInterface(_)
+                | PartRef::HallSwitch(_) => {}
             }
         }
     }

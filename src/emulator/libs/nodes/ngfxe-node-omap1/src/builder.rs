@@ -104,6 +104,8 @@ impl Omap1Builder {
             KeyController::new(config, true)
         });
         devs.keyboard_lines = facts.keyboard;
+        // closed: its line low, as every pin is that nobody drives
+        devs.door = facts.door.map(u32::from);
         devs.links = facts
             .links
             .filter(|_| !knobs.alone)

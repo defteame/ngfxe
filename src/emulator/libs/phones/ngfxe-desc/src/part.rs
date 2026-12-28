@@ -25,7 +25,8 @@ pub use eeprom::EepromPart;
 pub use mem::{JedecId, MemPackage, NorDie, NorGeometry, NorRegion, NorTiming, RamDie, RamKind};
 pub use nand::{NandKind, NandPart};
 pub use peripheral::{
-    BluetoothPart, CompassPart, FmPart, IrPart, KeyControllerPart, UsbControllerPart, UsbTransceiverPart,
+    BluetoothPart, CompassPart, FmPart, HallSwitchPart, IrPart, KeyControllerPart, UsbControllerPart,
+    UsbTransceiverPart,
 };
 pub use power::{BatteryPack, ChargerPart, CurrentGaugePart, MmcInterfacePart};
 pub use rf::RfPart;
@@ -91,6 +92,8 @@ pub enum PartRef {
     Amplifier(&'static AmplifierPart),
     /// A keyboard's own controller.
     KeyController(&'static KeyControllerPart),
+    /// A Hall switch.
+    HallSwitch(&'static HallSwitchPart),
 }
 
 /// What is fitted at a position. Which alternative a handset carries is per-handset state (L10); the descriptor lists
@@ -326,6 +329,10 @@ impl DigestRecord for PartRef {
             }
             PartRef::KeyController(p) => {
                 w.variant("key-controller");
+                p.entries(w);
+            }
+            PartRef::HallSwitch(p) => {
+                w.variant("hall-switch");
                 p.entries(w);
             }
         }

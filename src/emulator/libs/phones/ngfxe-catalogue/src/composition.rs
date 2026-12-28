@@ -32,6 +32,7 @@ fn same_part(a: &PartRef, b: &PartRef) -> bool {
         PartRef::UsbController(x) => matches!(b, PartRef::UsbController(y) if eq(*x, *y)),
         PartRef::Amplifier(x) => matches!(b, PartRef::Amplifier(y) if eq(*x, *y)),
         PartRef::KeyController(x) => matches!(b, PartRef::KeyController(y) if eq(*x, *y)),
+        PartRef::HallSwitch(x) => matches!(b, PartRef::HallSwitch(y) if eq(*x, *y)),
     }
 }
 

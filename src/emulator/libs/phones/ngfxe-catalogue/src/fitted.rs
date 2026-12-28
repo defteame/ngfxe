@@ -49,7 +49,8 @@ pub const fn part_id(p: &PartRef) -> Option<&'static str> {
         | PartRef::UsbTransceiver(_)
         | PartRef::UsbController(_)
         | PartRef::Amplifier(_)
-        | PartRef::KeyController(_) => None,
+        | PartRef::KeyController(_)
+        | PartRef::HallSwitch(_) => None,
     }
 }
 

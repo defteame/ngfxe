@@ -51,8 +51,8 @@ use ngfxe_desc::{
     Product, RamDie, RfPart, SiliconRev, SocFacts, Tag, Variant,
 };
 use ngfxe_desc::{
-    AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, KeyControllerPart, MmcInterfacePart, UsbControllerPart,
-    UsbTransceiverPart,
+    AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, HallSwitchPart, KeyControllerPart, MmcInterfacePart,
+    UsbControllerPart, UsbTransceiverPart,
 };
 
 #[derive(Default)]
@@ -1206,6 +1206,7 @@ impl Walker {
                 }
                 Omap1Point::Mmc { host } => self.fact(&format!("{what}.mmc.host"), host),
                 Omap1Point::CardSupply { gpio } => self.fact(&format!("{what}.card_supply.gpio"), gpio),
+                Omap1Point::DoorSwitch { mpuio } => self.fact(&format!("{what}.door_switch.mpuio"), mpuio),
                 Omap1Point::Emiff | Omap1Point::Nand => {}
             },
             Attach::Mad(point) => match point {
@@ -1243,6 +1244,11 @@ impl Walker {
         } = x;
         self.fact(&format!("{what}.key_controller.nokia_code"), nokia_code);
         self.fact(&format!("{what}.key_controller.model"), model);
+    }
+
+    fn hall_switch(&mut self, what: &str, x: &HallSwitchPart) {
+        let HallSwitchPart { name: _, nokia_code } = x;
+        self.fact(&format!("{what}.hall_switch.nokia_code"), nokia_code);
     }
 
     fn part_ref(&mut self, what: &str, p: &PartRef) {
@@ -1496,6 +1502,7 @@ impl Walker {
                 self.fact(&format!("{what}.amplifier.level_q16"), level_q16);
             }
             PartRef::KeyController(x) => self.key_controller(what, x),
+            PartRef::HallSwitch(x) => self.hall_switch(what, x),
         }
     }
 

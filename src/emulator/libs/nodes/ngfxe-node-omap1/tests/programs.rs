@@ -15,7 +15,7 @@ use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_ip_omap::omap1::clocks::{self, Dpll, status};
 use ngfxe_ip_omap::omap1::{gpio, i2c, intc, latches, lcd, mpuio, uwire, watchdog};
 use ngfxe_node_omap1::config::Start;
-use ngfxe_node_omap1::keys::LID;
+use ngfxe_node_omap1::keys::{DOOR, LID};
 use ngfxe_node_omap1::map::CONFIG;
 use ngfxe_node_omap1::{DOC_SLOT, MMC_SLOT, Omap1Node, SDRAM_BASE};
 use ngfxe_part_audio::aic23b;
@@ -809,6 +809,40 @@ fn a_program_hears_the_keys_and_the_lid() {
         saved(&mut n)
     };
     assert_eq!(play(ms(40)), play(Time(ms(1).0 / 7)));
+}
+
+/// The switch at the battery's door is a pin, low while the door is closed, as it is at the start. A program sees its
+/// level and hears it open, once for each time it moves. A board without the switch has no door to move.
+#[test]
+fn a_program_hears_the_battery_s_door() {
+    const PIN: u32 = 1 << 7;
+    let mut a = Asm::default();
+    a.load(2, RESULT).load(6, mpuio::BASE).mov(5, 0);
+    a.put16(6, mpuio::INT_EDGE, PIN);
+    let again = a.here();
+    a.ldrh(3, 6, mpuio::INPUT_LATCH).str(3, 2, 0);
+    a.ldrh(3, 6, mpuio::GPIO_INT).op(0xE185_5003); // ORR r5, r5, r3
+    a.str(5, 2, 4).branch(14, again);
+    let start = Start {
+        pieces: vec![(CODE, bytes(&a.done()))],
+        entry: CODE,
+        ..Start::default()
+    };
+    let mut n = support::door_node_of(start);
+    let door = |position| Input::Switch { id: DOOR, position };
+    run(&mut n, ms(2));
+    assert_eq!((word(&n, RESULT), word(&n, RESULT + 4)), (0, 0), "closed");
+    assert_eq!(n.input(&door(0)), Applied::Nothing);
+    for (position, how, pins, t) in [(1, "opened", PIN, 4), (0, "closed", 0, 6)] {
+        let Applied::Done { line: Some(line) } = n.input(&door(position)) else {
+            panic!("the door moves")
+        };
+        assert!(line.ends_with(&format!(" battery door {how}")), "{line}");
+        assert_eq!(n.input(&door(position)), Applied::Nothing);
+        run(&mut n, ms(t));
+        assert_eq!((word(&n, RESULT), word(&n, RESULT + 4)), (pins, PIN), "{how}");
+    }
+    assert_eq!(ticking().input(&door(1)), Applied::Unsupported);
 }
 
 /// With the chip's pull on its reset line the controller stays in its reset.

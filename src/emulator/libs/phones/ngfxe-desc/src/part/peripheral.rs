@@ -93,6 +93,15 @@ pub struct KeyControllerPart {
     pub model: Fact<ModelKey>,
 }
 
+/// A switch without a contact: a Hall sensor that a magnet in a door or a lid turns.
+#[derive(Clone, Copy, Debug)]
+pub struct HallSwitchPart {
+    /// The parts list's name for it.
+    pub name: &'static str,
+    /// The Nokia part code.
+    pub nokia_code: Fact<u32>,
+}
+
 // The machine digest's entries (`crate::digest`).
 
 digest_fields!(IrPart { name => "name", nokia_code => "nokia-code" });
@@ -116,3 +125,5 @@ digest_fields!(UsbTransceiverPart { name => "name", nokia_code => "nokia-code", 
 digest_fields!(UsbControllerPart { name => "name", nokia_code => "nokia-code", model => "model" });
 
 digest_fields!(KeyControllerPart { name => "name", nokia_code => "nokia-code", model => "model" });
+
+digest_fields!(HallSwitchPart { name => "name", nokia_code => "nokia-code" });

@@ -34,6 +34,8 @@ pub struct BoardFacts {
     pub keyboard: Option<KeyboardFacts>,
     /// The GPIO line that switches the memory card's supply on; `None` when the board has no slot.
     pub card_supply: Option<u8>,
+    /// The MPUIO line of the switch at the battery's door; `None` when the board has none.
+    pub door: Option<u8>,
     /// The display on the LCD controller; `None` when the board has none.
     pub scanned: Option<ScreenFacts>,
     /// The display on the MicroWire alone; `None` when the board has none.
@@ -91,6 +93,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut codec = None;
     let mut keyboard = None;
     let mut card_supply = None;
+    let mut door = None;
     let mut scanned = None;
     let mut serial = None;
     for part in n.node.parts.iter().copied() {
@@ -134,6 +137,12 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                     }
                     continue;
                 }
+                Omap1Point::DoorSwitch { mpuio } => {
+                    if door.replace(door_line(part, mpuio)?).is_some() {
+                        return Err(err("two switches at the battery's door"));
+                    }
+                    continue;
+                }
                 Omap1Point::Lcd { view, cs, reset_gpio } => {
                     if scanned.replace(screen(part, cs, reset_gpio, view)?).is_some() {
                         return Err(err("two displays on the LCD controller"));
@@ -173,6 +182,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         codec,
         keyboard,
         card_supply,
+        door,
         scanned,
         serial,
         links: link_pins(n)?,
@@ -282,6 +292,20 @@ fn card_line(part: &Part, gpio: &Fact<u8>) -> Result<u8, NodeRefusal> {
         .map_err(|m| err(m.to_string()))?;
     if line >= 16 {
         return Err(err(format!("{}: no line GPIO{line} on the chip", chip.name)));
+    }
+    Ok(line)
+}
+
+/// The MPUIO line of the battery door's switch `part`, at `mpuio`.
+fn door_line(part: &Part, mpuio: &Fact<u8>) -> Result<u8, NodeRefusal> {
+    let Some(PartRef::HallSwitch(chip)) = part.fit.default_part() else {
+        return Err(err("the part at the battery's door is no switch"));
+    };
+    let line = mpuio
+        .require("the line of the battery door's switch")
+        .map_err(|m| err(m.to_string()))?;
+    if line >= 16 {
+        return Err(err(format!("{}: no line MPUIO{line} on the chip", chip.name)));
     }
     Ok(line)
 }

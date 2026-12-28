@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The board's keys and its lid on the node: each key's wire resolved once from the board (`KeyLine`) and moved on a
-//! press, what the keys do to the chip's pins ([`Matrix`]), and the lines of the keyboard's controller.
+//! The board's keys, its lid and its battery's door on the node: each key's wire resolved once from the board
+//! (`KeyLine`) and moved on a press, what the keys do to the chip's pins ([`Matrix`]), and the lines of the keyboard's
+//! controller.
 //!
 //! | Wire | What the node moves |
 //! |---|---|
@@ -17,6 +18,9 @@
 //! stronger, as the driver turns it off before it lets the line go\].
 //!
 //! **The lid** ([`LID`]) is the controller's to tell. A board starts with it open \[S\].
+//!
+//! **The battery's door** ([`DOOR`]) has a switch on an MPUIO pin, low while the door is closed \[C:doc: the 7710's
+//! schematic; C:fw: its software takes a low pin for a closed door\]. A board starts with it closed.
 
 use alloc::format;
 use alloc::string::String;
@@ -33,6 +37,8 @@ use crate::board::BoardFacts;
 
 /// The lid's number among the node's switches ([`Input::Switch`]): its rest is closed.
 pub const LID: u16 = 0;
+/// The number of the battery's door among them: its rest is closed.
+pub const DOOR: u16 = 1;
 
 /// The GPIO line the chip's pull [`RESET_PULL_OFF`] is on.
 pub(crate) const RESET_PIN: u8 = 14;
@@ -133,8 +139,13 @@ pub(crate) fn keys(n: &ResolvedNode, facts: &BoardFacts) -> Result<Vec<(u16, Key
         .collect()
 }
 
+/// How a lid or a door moved, in words.
+const fn moved_to(open: bool) -> &'static str {
+    if open { "opened" } else { "closed" }
+}
+
 impl Omap1Node {
-    /// What a person moves on this node: its keys, the lid.
+    /// What a person moves on this node: its keys, the lid, the battery's door.
     pub(crate) fn moved(&mut self, input: &Input) -> Applied {
         let steps = self.fab().cx.steps;
         let mut line = None;
@@ -163,8 +174,21 @@ impl Omap1Node {
                 any = true;
                 let open = position != 0;
                 if k.lid(open) {
-                    let how = if open { "opened" } else { "closed" };
-                    line = Some(format!("KEY       step {steps} lid {how}"));
+                    line = Some(format!("KEY       step {steps} lid {}", moved_to(open)));
+                }
+            }
+            Input::Switch { id: DOOR, position } => {
+                let f = self.fab_mut();
+                let now = f.now();
+                let d = &mut *f.d;
+                let Some(pin) = d.door else {
+                    return Applied::Unsupported;
+                };
+                any = true;
+                let open = position != 0;
+                if (d.mpuio.input >> pin & 1 != 0) != open {
+                    d.mpuio.drive(pin, open, now, &mut f.cx.fx);
+                    line = Some(format!("KEY       step {steps} battery door {}", moved_to(open)));
                 }
             }
             _ => {}

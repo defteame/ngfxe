@@ -171,6 +171,8 @@ pub struct Devs {
     pub keyboard: Option<KeyController>,
     /// The pins it is on.
     pub(crate) keyboard_lines: Option<KeyboardFacts>,
+    /// The MPUIO line the battery door's switch is on, where the board has one.
+    pub door: Option<u32>,
     /// What the node last told the board's other node ([`crate::links`]), where the board has one.
     pub links: Option<Box<Links>>,
     /// What answers the other blocks.
@@ -269,6 +271,7 @@ impl Devs {
             matrix: None,
             keyboard: None,
             keyboard_lines: None,
+            door: None,
             links: None,
             catch: CatchAll::new(),
             asked: Asked::default(),

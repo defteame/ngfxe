@@ -8,8 +8,8 @@
 
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{
-    Attach, Board, ClockGraph, Endpoint, Ev, Fact, Fitment, Key, KeyWire, Keypad, LcdView, Link, LinkKind, Node,
-    PanelPart, Part, PartRef, ResolvedNode,
+    Attach, Board, ClockGraph, Endpoint, Ev, Fact, Fitment, HallSwitchPart, Key, KeyWire, Keypad, LcdView, Link,
+    LinkKind, Node, PanelPart, Part, PartRef, ResolvedNode,
 };
 use ngfxe_emu_core::Time;
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
@@ -156,6 +156,17 @@ pub(crate) fn open_doc_node_of(start: Start) -> Omap1Node {
         irq_gpio: None,
     };
     let node = ape_with(PartRef::Nand(&omap1::MDOC_4347077), point);
+    built(board_of(node), start, LaidMedia::default()).unwrap()
+}
+
+/// The same node on a board with a switch at its battery's door, on MPUIO 7.
+pub(crate) fn door_node_of(start: Start) -> Omap1Node {
+    static SWITCH: HallSwitchPart = HallSwitchPart {
+        name: "a test's switch",
+        nokia_code: Fact::Unknown(UNREAD),
+    };
+    let mpuio = Fact::c(7, "ngfxe:a test's part");
+    let node = ape_with(PartRef::HallSwitch(&SWITCH), Omap1Point::DoorSwitch { mpuio });
     built(board_of(node), start, LaidMedia::default()).unwrap()
 }
 
