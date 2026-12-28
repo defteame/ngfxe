@@ -259,6 +259,7 @@ impl Unlisted {
             firmware: self.firmware(),
             installer: m.installer,
             variant_installer: None,
+            loader: None,
             dpc: m.dpc,
             mcu: m.mcu,
             corpus_mcu: None,

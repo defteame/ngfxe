@@ -242,7 +242,9 @@ keeps the build's id, with no `-bare`.
 `ngfxe-emu-factory` makes a die from a person's own firmware package. It derives a recipe from the catalogue and
 unpacks the package through the firmware tools' facade `ngfxe-fw-facade` (the installer is opened, never run). Where a
 version's package with the main image lacks a variant, the build's pins name a second one for it
-(`BuildPins::variant_package`); the recipe then takes each file from whichever package holds it. The factory runs
+(`BuildPins::variant_package`); the recipe then takes each file from whichever package holds it. A lay that writes a
+medium with the maker's own flash loader takes that one file, by its digest, from another type's package where the
+type's own hold none (`PackageRule::loader`). The factory runs
 the lay procedure the product's package rule names (`PackageRule::procedure`): where in the flash each image goes, and
 which boots and factory commands the phone is run through, each stage an emulator session.
 

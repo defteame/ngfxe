@@ -7,6 +7,7 @@
 //! |---|---|---|
 //! | the package | one file ([`Package::One`]): the installer, the installer inside a `.zip`, or the unpacked flash files as one `.zip` or `.7z` (the three forms `tests/tests/factory.rs` tests), opened in a facade session; or a set of files ([`Package::Set`]: loose flash files, an unpacked or installed folder's) | members by name: [`ngfxe_fw_facade::package::find`], or the set's identification ([`crate::set`]) |
 //! | the variant's own package | a second installer, where the build's pins name one: the members the package lacks are found in it | `Members` |
+//! | the flash loader | where the recipe names one: a third package, another type's | its one member, by name and digest: [`loader`] |
 //! | the MCU image | the corpus's copy when the recipe names one, else the package's MCU container decrypted (kept only when the stored checksum closes) | [`ngfxe_fw_facade::decrypt::decrypt_file`] |
 //! | the windows | the UCP and PPM containers flattened, with the language pack's base and erase areas; a language pack the MCU image's header has the phone read enciphered, deciphered with the image's own key; for `dct4-tiku`, the little-endian content and language packs, each with its base and erase areas. A lay without a content (`dct4-ppm`) reads none | [`ngfxe_fw_facade::window::window_of`], [`ngfxe_fw_facade::window::placed`] |
 //! | the content image | for `dct4-image`: its container flattened at its CPU base, with its erase areas, and the MCU container's areas | [`ngfxe_fw_facade::phoenix::FlashFile`] |
@@ -26,7 +27,7 @@ use ngfxe_fw_facade::{Config, HostServices, Session};
 use crate::error::{FactoryError, Stage};
 use crate::host::{FileError, Host};
 use crate::procedure::dct4::{self, BEFORE_EXTRACT_MS};
-use crate::recipe::BuildRecipe;
+use crate::recipe::{BuildRecipe, Loader};
 use crate::stamp::{Fingerprint, fingerprint};
 
 /// A package as the factory is given it.
@@ -47,6 +48,8 @@ pub struct Files {
     pub package: Package,
     /// The variant's own package, when the recipe names its installer ([`BuildRecipe::variant_installer`]).
     pub variant_package: Option<Package>,
+    /// The package the flash loader is taken from, when the recipe names one ([`BuildRecipe::loader`]).
+    pub loader_package: Option<Package>,
     /// The `.pm`'s bytes, when the recipe names one.
     pub pm: Option<Vec<u8>>,
     /// The corpus MCU image's bytes, when the recipe names one.
@@ -72,6 +75,10 @@ impl Files {
                 Some(p) => Some(get("variant-installer", host.package(p))?),
                 None => None,
             },
+            loader_package: match &r.loader {
+                Some(l) => Some(host.package(&l.installer).map_err(|e| loader_absent(l, e))?),
+                None => None,
+            },
             pm: match &r.pm {
                 Some(p) => Some(get("pm", host.corpus(p))?),
                 None => None,
@@ -85,7 +92,8 @@ impl Files {
 
     /// Their fingerprints, keyed `installer`, `variant-installer`, `pm` and `corpus-mcu` as the recorded stamps key
     /// them: each file that is there, so a die laid without a product file keys no `pm`, nor one laid from a single
-    /// installer a `variant-installer`. A set's files are keyed by name (`set/<name>`) in place of `installer`.
+    /// installer a `variant-installer`. The loader's package has none: the key names the loader by its own digest, and
+    /// any package that holds it gives the same die. A set's files are keyed by name (`set/<name>`) in place of `installer`.
     #[must_use]
     pub fn fingerprints(&self) -> Vec<(String, Fingerprint)> {
         let of = |role: &str, p: &Package| match p {
@@ -107,6 +115,55 @@ impl Files {
         }
         v
     }
+}
+
+/// Why the flash loader's package is not read, for a person: which phone's package is wanted, and for what.
+fn loader_absent(l: &Loader, e: FileError) -> FactoryError {
+    let names: Vec<&str> = l.pin.packages.iter().map(|p| p.name).collect();
+    let words = format!(
+        "a package of the {} is needed beside the phone's own, for its flash loader alone ({})",
+        l.pin.of,
+        names.join(" or ")
+    );
+    match e {
+        FileError::Absent(why) => FactoryError::Absent(format!("{words}: {why}")),
+        FileError::Unreadable(why) => FactoryError::failed(Stage::Inputs, format!("{words}: {why}")),
+    }
+}
+
+/// The flash loader of `r` ([`BuildRecipe::loader`]): the one member taken from its package, found by its names and
+/// held to its size and SHA-256. Nothing else of that package is read.
+///
+/// # Errors
+/// [`FactoryError::Failed`] at the inputs: a recipe that names none, a package not given or that does not open, one
+/// with no member of those names, and a member that is another file.
+pub fn loader(r: &BuildRecipe, files: &Files) -> Result<Vec<u8>, FactoryError> {
+    let fail = |why: String| FactoryError::failed(Stage::Inputs, why);
+    let (Some(l), Some(package)) = (&r.loader, &files.loader_package) else {
+        return Err(fail(format!("{}: no package for its flash loader", r.build)));
+    };
+    let members = Members::of(r, &l.installer, None, package, false)?;
+    let mut other = None;
+    for &m in l.pin.members {
+        let Some(b) = members.own(m)? else { continue };
+        let is = fingerprint(&b);
+        if (is.size, is.sha256.as_str()) == (l.pin.digest.size, l.pin.digest.sha256) {
+            return Ok(b);
+        }
+        other.get_or_insert((m, is));
+    }
+    Err(fail(match other {
+        Some((m, is)) => format!(
+            "{m} in {} is not the flash loader the {} is laid with: {} bytes, SHA-256 {}",
+            members.name, r.product, is.size, is.sha256
+        ),
+        None => format!(
+            "{} holds no flash loader ({}): a package of the {} is needed for it",
+            members.name,
+            l.pin.members.join(" or "),
+            l.pin.of
+        ),
+    }))
 }
 
 /// How the MCU image was obtained.

@@ -464,6 +464,22 @@ impl MadeRecord {
     }
 }
 
+/// A program a lay needs and the type's own packages lack: the maker's flash loader of a medium, which another type's
+/// packages ship ([`PackageRule::loader`]). This one file is taken from there, by its digest, and nothing else.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct LoaderPin {
+    /// The packages known to hold it, any of which serves, the one a person is asked for first.
+    pub packages: &'static [FilePin],
+    /// The phone those packages are for, as a person knows it.
+    pub of: &'static str,
+    /// The names it has in them.
+    pub members: &'static [&'static str],
+    /// Its size and SHA-256.
+    pub digest: Digest,
+}
+
+impl FactValue for LoaderPin {}
+
 /// How a package of a designator's builds is read. Members and variant are found by structure and the tools' identity,
 /// never by a file's name.
 #[derive(Clone, Copy, Debug)]
@@ -488,6 +504,9 @@ pub struct PackageRule {
     /// the network's time switched on in its own menu, on which it restarts itself. `None` where a new phone asks
     /// nothing at its first start, or takes the setting as a record ([`PackageRule::settings`]).
     pub first_start: Option<Fact<&'static [FirstKey]>>,
+    /// The flash loader the lay writes a medium with, where the type's own packages hold none: another type's do.
+    /// `None` where the lay needs none.
+    pub loader: Option<Fact<LoaderPin>>,
     /// The lay procedure.
     pub procedure: ProcedureId,
     /// The id a retail content pack's file name carries, `?` in the place of the letters of the language pack it goes

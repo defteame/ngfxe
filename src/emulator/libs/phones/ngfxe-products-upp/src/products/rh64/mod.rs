@@ -323,6 +323,7 @@ static PACKAGE: PackageRule = PackageRule {
     ),
     settings: None,
     first_start: None,
+    loader: None,
     procedure: ProcedureId("dct4-s30"),
     content_id: None,
     ev: Ev::c(

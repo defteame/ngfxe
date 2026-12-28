@@ -36,6 +36,7 @@ fn die_of(fw: &Corpus) -> Result<(Vec<u8>, &'static ngfxe_desc::Board), Failed> 
     let files = Files {
         package: Package::One(package),
         variant_package: None,
+        loader_package: None,
         pm: None,
         corpus_mcu: None,
     };

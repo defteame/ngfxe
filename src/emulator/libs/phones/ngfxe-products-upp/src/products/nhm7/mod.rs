@@ -351,6 +351,7 @@ static PACKAGE: PackageRule = PackageRule {
          full factory set writes both in the same form; 05.57 writes 66/26 itself, the same [C:run]",
     )),
     first_start: None,
+    loader: None,
     procedure: ProcedureId("dct4-ppm"),
     content_id: None,
     ev: Ev::c(

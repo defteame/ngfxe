@@ -222,6 +222,7 @@ fn synthetic_recipe() -> BuildRecipe {
         firmware: String::from("1.0001.1"),
         installer: String::from("package.exe"),
         variant_installer: None,
+        loader: None,
         dpc: None,
         mcu: String::from("XW01PE10001.C1"),
         corpus_mcu: None,

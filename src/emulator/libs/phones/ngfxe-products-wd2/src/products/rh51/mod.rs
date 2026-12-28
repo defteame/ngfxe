@@ -837,6 +837,7 @@ static PACKAGE: PackageRule = PackageRule {
     ),
     settings: None,
     first_start: Some(Fact::c(&crate::first_start::RH51, crate::first_start::FIRST_START)),
+    loader: None,
     procedure: ProcedureId("dct4-wd2"),
     content_id: None,
     ev: Ev::c(concat!(

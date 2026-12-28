@@ -189,6 +189,7 @@ impl Walker {
                     made,
                     settings,
                     first_start,
+                    loader,
                     procedure: _,
                     content_id,
                     ev,
@@ -212,6 +213,14 @@ impl Walker {
                         k.value().is_some_and(|k| !k.is_empty()),
                         "{designator}: a first start with no key"
                     );
+                }
+                if let Some(l) = loader {
+                    self.fact(&format!("{designator}.package.loader"), l);
+                    let l = l.value().expect("a loader is stated or left out");
+                    assert!(!l.packages.is_empty() && !l.members.is_empty() && !l.of.is_empty());
+                    for d in l.packages.iter().map(|p| p.digest).chain([l.digest]) {
+                        assert!(d.size > 0 && d.sha256.len() == 64, "{designator}: the loader's digests");
+                    }
                 }
                 self.ev(&format!("{designator}.package"), ev);
             }

@@ -32,6 +32,7 @@ pub(super) static PACKAGE: PackageRule = PackageRule {
     ),
     settings: None,
     first_start: Some(Fact::c(&crate::first_start::NHL10, crate::first_start::FIRST_START)),
+    loader: None,
     procedure: ProcedureId("dct4-wd2"),
     content_id: None,
     ev: Ev::c(INI),

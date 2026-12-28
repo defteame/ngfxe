@@ -203,6 +203,7 @@ fn laid(
     let files = Files {
         package: Package::One(package),
         variant_package: None,
+        loader_package: None,
         pm: None,
         corpus_mcu: None,
     };

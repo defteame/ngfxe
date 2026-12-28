@@ -270,6 +270,7 @@ static PACKAGE: PackageRule = PackageRule {
     ),
     settings: None,
     first_start: None,
+    loader: None,
     procedure: ProcedureId("dct4-areas"),
     content_id: Some(Fact::c(
         "x?1",

@@ -3,7 +3,7 @@
 //! A build's recipe (`BuildRecipe`): what the factory lays one die from, derived from the catalogue. A registered
 //! build's [`Build`] carries its pins (its package and product file by name and digest, the members its package rule
 //! found, the decrypted MCU image's digest, the board it is laid on) and its status; its pairing's
-//! [`PackageRule`](ngfxe_desc::PackageRule) says how a package is read and which lay procedure makes the die
+//! [`PackageRule`] says how a package is read and which lay procedure makes the die
 //! ([`crate::procedure`]). A host keeps the files in its [`Library`], an index keyed by digest (`ngfxe-host`'s
 //! `library`, a data file beside the data roots that `ngfxe library index` writes); a person's own package needs none.
 //!
@@ -21,8 +21,8 @@
 //! [`recipe`] takes either die id.
 
 use ngfxe_desc::{
-    Board, Build, BuildPins, Digest, Fact, FilePin, FirmwarePairing, FirstKey, ImageRole, MadeRecord, PmSource,
-    ProcedureId, Product, SwTypeRule,
+    Board, Build, BuildPins, Digest, Fact, FilePin, FirmwarePairing, FirstKey, ImageRole, LoaderPin, MadeRecord,
+    PackageRule, PmSource, ProcedureId, Product, SwTypeRule,
 };
 use ngfxe_emu_proto::options::DspChoice;
 use serde::{Deserialize, Serialize};
@@ -65,6 +65,16 @@ pub enum Trust {
     Unverified,
 }
 
+/// The flash loader a lay writes a medium with, which another type's package holds ([`PackageRule::loader`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Loader {
+    /// The package it is taken from: the first of its pin's the host's library keeps, by its path under the firmwares
+    /// root, else the first one's name. Which of them it is decides nothing: the file is held to its digest.
+    pub installer: String,
+    /// Its names, its digest and the packages known to hold it.
+    pub pin: LoaderPin,
+}
+
 /// One die's recipe.
 #[derive(Clone, Debug)]
 pub struct BuildRecipe {
@@ -83,6 +93,8 @@ pub struct BuildRecipe {
     /// without the variant ([`BuildPins::variant_package`](ngfxe_desc::BuildPins::variant_package)); `None` where one
     /// installer holds every member, and for a set of files.
     pub variant_installer: Option<String>,
+    /// The flash loader from another type's package, where the package rule names one; `None` for every other lay.
+    pub loader: Option<Loader>,
     /// A solid archive inside the installer that holds the payload (the EMEA/APAC 9.x packages).
     pub dpc: Option<String>,
     /// The MCU flash file inside the package.
@@ -162,6 +174,10 @@ pub struct KeyFields {
     /// `nai`: the NAI file; absent from every key whose recipe lays none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nai: Option<String>,
+    /// `loader`: the SHA-256 of the flash loader taken from another type's package, never the package's name; absent
+    /// from every key whose recipe takes none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loader: Option<String>,
     /// `pm` (`null` for a die laid without a product file).
     pub pm: Option<String>,
     /// `sw-type`.
@@ -240,6 +256,7 @@ impl BuildRecipe {
             ucp: self.ucp.clone(),
             ppm: self.ppm.clone(),
             nai: self.nai.clone(),
+            loader: self.loader.as_ref().map(|l| String::from(l.pin.digest.sha256)),
             pm: self.pm.clone(),
             sw_type: self.sw_type.map(|s| sw_type_spelling(s).into()),
             made: (!self.made.is_empty()).then(|| crate::stamp::fingerprint(made_text(self.made).as_bytes()).sha256),
@@ -353,6 +370,21 @@ pub(crate) fn installers(pins: &BuildPins, lib: &dyn Library) -> (String, Option
     (at(&pins.package), pins.variant_package.as_ref().map(at))
 }
 
+/// The flash loader `rule` names, its package where `lib` keeps one of those known to hold it, else the first by its
+/// name; `None` where the rule names none.
+pub(crate) fn loader(rule: &PackageRule, lib: &dyn Library) -> Option<Loader> {
+    let pin = rule.loader.as_ref()?.value()?;
+    let kept = pin
+        .packages
+        .iter()
+        .find_map(|p| located(lib, &p.digest, Root::Firmwares));
+    let named = || pin.packages.first().map(|p| String::from(p.name));
+    Some(Loader {
+        installer: kept.or_else(named)?,
+        pin,
+    })
+}
+
 /// The image role of a procedure's content member ([`crate::procedure::Procedure::content`]); `None` for a lay that
 /// lays no content and for a procedure this factory does not lay.
 #[must_use]
@@ -426,6 +458,7 @@ pub fn of(product: &'static Product, build: &'static Build, lib: &dyn Library) -
         firmware: ngfxe_catalogue::support::version_text(build.mcu_version()?),
         installer,
         variant_installer,
+        loader: loader(rule, lib),
         dpc: pins.container.map(String::from),
         mcu: member(ImageRole::Mcu)?,
         corpus_mcu: if without {
@@ -756,6 +789,7 @@ mod tests {
             ucp: "u".into(),
             ppm: "p".into(),
             nai: None,
+            loader: None,
             pm: pm.map(String::from),
             sw_type: Some("auto".into()),
             made: None,

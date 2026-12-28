@@ -759,6 +759,7 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         firmware: ngfxe_catalogue::support::version_text(build.mcu_version()?),
         installer,
         variant_installer,
+        loader: None,
         dpc: pins.container.map(String::from),
         // the core, decrypted from the package: the installer alone makes the die
         mcu: String::from(pins.member(ImageRole::Mcu)?),

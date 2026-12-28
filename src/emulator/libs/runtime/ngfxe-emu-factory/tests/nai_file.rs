@@ -56,6 +56,7 @@ fn laid(given: Vec<Named>, choice: Choice) -> Result<String, String> {
         &Files {
             package,
             variant_package: None,
+            loader_package: None,
             pm: None,
             corpus_mcu: None,
         },
@@ -272,6 +273,7 @@ fn an_installer_s_unlisted_version_lays_its_nai_file() {
             let files = Files {
                 package,
                 variant_package: None,
+                loader_package: None,
                 pm: None,
                 corpus_mcu: None,
             };
