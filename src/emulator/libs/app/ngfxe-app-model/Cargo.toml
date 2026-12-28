@@ -33,6 +33,8 @@ content = [
 tiku = ["ngfxe-catalogue?/tiku"]
 # The `wd2` family, in bring-up: what its builds take as content. Selects code, never behaviour of today's phones.
 wd2 = ["ngfxe-catalogue?/wd2"]
+# The `upp-omap1` family, in bring-up: what its builds take as content. Selects code, never behaviour of today's phones.
+upp-omap1 = ["ngfxe-catalogue?/upp-omap1"]
 
 # Host-free data and rules on every target (the desktop's core, the web core, the PC's module): of the workspace only
 # the session protocol's types, the host services' calendar and URL splitter (no clock, no network), Base64 and the

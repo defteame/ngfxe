@@ -1216,6 +1216,7 @@ features-catalogue-with-tiku-wd2 fast
 features-catalogue-with-upp-omap1 fast
 features-cli-images fast
 features-tiku-clippy fast
+features-apps-with-upp-omap1 fast
 features-wd2-clippy fast
 features-tiku-wd2-clippy fast
 features-desktop-test-host-clippy fast

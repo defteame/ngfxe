@@ -28,6 +28,10 @@ tiku = ["ngfxe-catalogue/tiku", "ngfxe-app-model/tiku"]
 # facade as the session's WD2 opener reads them) and its models among those an import keeps (`intake`). Turned on by
 # `ngfxe-app-driver`'s `wd2`; selects code, never what a UPP phone does.
 wd2 = ["ngfxe-catalogue/wd2", "ngfxe-app-model/wd2", "dep:ngfxe-fw-facade"]
+# The `upp-omap1` family, in bring-up: a phone of two nodes, whose modem's image is read as every UPP phone's and names
+# its board, and its models among those an import keeps (`intake`). Turned on by `ngfxe-app-driver`'s `upp-omap1`;
+# selects code, never what a UPP phone does.
+upp-omap1 = ["ngfxe-catalogue/upp-omap1", "ngfxe-app-model/upp-omap1"]
 
 [lints]
 workspace = true

@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A phone of two nodes in the app (the `upp-omap1` feature): the 9500, whose modem starts from its NOR and whose
+//! application engine from the DiskOnChip beside it. On the synthetic test program under the identity block its modem's
+//! image has (no firmware byte in git) the shell names the phone, its keys, its card slot and its display, and the
+//! driver opens it with its DiskOnChip erased. On its own die, both files of it, the driver runs it until its
+//! application engine draws; that one skips loudly without the die, and fails instead under `NGFXE_REQUIRE_CORPUS`.
+
+#![cfg(not(target_arch = "wasm32"))]
+#![allow(
+    clippy::print_stderr,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::large_stack_frames,
+    reason = "a trial: its files, its words; a session's options and inputs on the test thread's stack"
+)]
+
+#[allow(dead_code, reason = "each test file uses its own part")]
+mod support;
+
+use std::path::Path;
+
+use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone, Ports};
+use ngfxe_app_model::keymap::KeyMap;
+use ngfxe_app_model::options::BuzzerChoice;
+use ngfxe_app_shell::image::{PhoneImage, identify_file};
+use ngfxe_emu_proto::common::{HostPath, MediaSlot};
+use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
+use ngfxe_emu_session::SessionInputs;
+use ngfxe_emu_testkit::synthetic;
+use ngfxe_hostlink::TcpEndpoint;
+use ngfxe_testkit::scratch::TempDir;
+
+/// The build whose die the phone runs from.
+const BUILD: &str = "ra2-v4.55.01";
+
+/// The identity block of the modem's image: its version, its date, its designator.
+const IDENTITY: &[u8] = b"V 4.55.01\n06-10-2005\nRA-2\n(c) Nokia.\0";
+
+/// The bytes of its modem's NOR.
+const NOR: usize = 4 << 20;
+
+/// The slot of the application engine's DiskOnChip.
+const DISK: &str = "ape.nand";
+
+/// The driver's slice of a paced phone, microseconds of the wall.
+const SLICE_US: u64 = 4_000;
+
+/// The longest the application engine takes to its first picture, seconds of the phone's time.
+const FIRST_PICTURE_S: u64 = 60;
+
+/// The synthetic program with the phone's identity block after it, as long as the board's NOR: its modem's die.
+fn synthetic_die() -> Vec<u8> {
+    let mut die = synthetic::synthetic_image();
+    die.resize(die.len().next_multiple_of(4), 0xFF);
+    die.extend_from_slice(IDENTITY);
+    die.resize(NOR, 0xFF);
+    die
+}
+
+fn identified(die: &Path, bytes: &[u8]) -> PhoneImage {
+    let mut img = PhoneImage::at(die);
+    identify_file(&mut img, bytes);
+    assert!(img.ok, "{}: {}", die.display(), img.why);
+    img
+}
+
+/// A host that keeps the last frame handed on, with how many there were.
+#[derive(Default)]
+struct Watching {
+    now: u64,
+    frames: u64,
+    last: Option<(FrameHeader, Vec<u8>)>,
+}
+
+impl Host for Watching {
+    fn wall_us(&self) -> u64 {
+        self.now
+    }
+    fn unix(&self) -> i64 {
+        1_790_000_000
+    }
+    fn post(&mut self, _e: PageEvent) {}
+    fn frame(&mut self, header: &FrameHeader, rgb: &[u8]) {
+        self.frames += 1;
+        self.last = Some((*header, rgb.to_vec()));
+    }
+    fn pcm(&mut self, _first: u64, _samples: &[i16], _side: &[i16]) {}
+    fn audio_flush(&mut self) {}
+    fn persist(&mut self, _p: &Persist<'_>) -> Result<Given, String> {
+        Ok(Given::Kept)
+    }
+    fn job(&mut self, _job: Job) {}
+    fn download(&mut self, _name: &str, _bytes: Vec<u8>) {}
+    fn storage_waits(&self) -> bool {
+        false
+    }
+}
+
+/// The phone the app's launcher opens on the die `bytes` with its DiskOnChip's contents, or that chip erased.
+fn launch(die: &Path, bytes: Vec<u8>, disk: Option<Vec<u8>>, dir: &TempDir) -> Launch {
+    let face = identified(die, &bytes).machine.expect("its machine").face;
+    let mut options = SessionOptions::default();
+    options.media.image = Some(ImageSource::Flash(HostPath(die.display().to_string())));
+    options.machine.dsp = DspChoice::Lle;
+    let ports = Ports::take(&mut options, Vec::new());
+    let slot = || MediaSlot(DISK.to_owned());
+    let erased = if disk.is_none() { vec![slot()] } else { Vec::new() };
+    Launch {
+        options,
+        inputs: SessionInputs {
+            image: Some(Ok(bytes)),
+            builtin_signatures: true,
+            media: disk.into_iter().map(|b| (slot(), Ok(b))).collect(),
+            erased,
+            ..SessionInputs::default()
+        },
+        face,
+        map: KeyMap::builtin(),
+        dir: dir.path().display().to_string(),
+        keep: None,
+        as_kept: true,
+        replay: None,
+        snapshots: Vec::new(),
+        sound: true,
+        keep_live: false,
+        fast_start: None,
+        xlat_profiles: Vec::new(),
+        xlat_store: None,
+        plugs: Vec::new(),
+        sensors: Vec::new(),
+        takes: Vec::new(),
+        sounds_kept: 0,
+        buzzer: BuzzerChoice::default(),
+        ota: Vec::new(),
+        mailbox: None,
+        ports,
+    }
+}
+
+/// A slice of the phone's, the wall as far on as the slice is long.
+fn slice(p: &mut Phone<TcpEndpoint>, h: &mut Watching) {
+    h.now += SLICE_US;
+    if p.step(h) == Next::Yield && p.may_run_on(h) {
+        p.run_on();
+    }
+}
+
+/// The modem's image names the phone: its board, every key of the cover and the keyboard, the application engine's main
+/// display and its card slot; and an import keeps it.
+#[test]
+fn the_modem_s_image_names_the_phone() {
+    let img = identified(Path::new("final.nor"), &synthetic_die());
+    assert_eq!((img.product.as_str(), img.whole_die), ("RA-2", true));
+    assert_eq!(img.dsp, ["lle"]);
+    let m = img.machine.as_ref().expect("its machine");
+    assert_eq!(m.board_id, "ra2-r1");
+    assert_eq!((m.face.lcd_w, m.face.lcd_h), (640, 200));
+    assert_eq!((m.face.names.len(), m.face.key_count()), (102, 97), "{}", m.fitted);
+    assert!(m.face.card_slot, "its card slot");
+    assert!(ngfxe_app_shell::intake::Models::read().runs("RA-2"));
+}
+
+/// The driver opens the phone with an empty application engine: both nodes' media are the session's, and it runs.
+#[test]
+fn the_driver_opens_it_with_an_empty_application_engine() {
+    let dir = TempDir::new("two-nodes").expect("a scratch directory");
+    let mut h = Watching::default();
+    let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    let media: Vec<String> = p.session().media().into_iter().map(|(s, _)| s.0).collect();
+    assert_eq!(media, ["cmt.nor", DISK]);
+    let from = p.session().steps();
+    for _ in 0..50 {
+        slice(&mut p, &mut h);
+    }
+    assert!(p.session().steps() > from, "it stands still");
+}
+
+/// The driver runs the phone from its two files until its application engine draws on the main display.
+#[test]
+fn the_driver_runs_the_9500_from_its_two_files() {
+    let Some(die) = support::die_of(BUILD, "the driver runs the 9500") else {
+        return;
+    };
+    let read = |p: &Path| std::fs::read(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+    let (nor, disk) = (read(&die), read(&die.with_extension("nand")));
+    let dir = TempDir::new("two-nodes-die").expect("a scratch directory");
+    let mut h = Watching::default();
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch(&die, nor, Some(disk), &dir), &mut h).unwrap());
+    let drawn = |h: &Watching| {
+        let (_, rgb) = h.last.as_ref()?;
+        rgb.chunks_exact(3).any(|c| c != &rgb[..3]).then_some(())
+    };
+    while drawn(&h).is_none() && h.now < FIRST_PICTURE_S * 1_000_000 {
+        slice(&mut p, &mut h);
+    }
+    let header = h.last.as_ref().map(|(header, _)| *header).expect("a frame");
+    eprintln!(
+        "{} steps, {} frames handed on, the first picture at {} ms",
+        p.session().steps(),
+        h.frames,
+        header.guest_us / 1_000
+    );
+    assert_eq!((header.width, header.height), (640, 200));
+    assert!(drawn(&h).is_some(), "one colour after {FIRST_PICTURE_S} s");
+}

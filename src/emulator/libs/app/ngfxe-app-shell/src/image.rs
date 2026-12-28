@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use ngfxe_catalogue::card::BoardCard;
 use ngfxe_catalogue::{FirmwareIdentity, Refusal, RefusalKind};
 use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Transport, UserStep};
-use ngfxe_desc::{ImageRole, Product};
+use ngfxe_desc::{Board, ImageRole, Product, Role};
 use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
 use ngfxe_fw_write::lay::{Content, Input as LayInput};
 
@@ -635,7 +635,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         sync_off: r.sync_off().map(|s| s.why),
         // a phone that keeps none takes a card all the same
         files: r.build.and_then(|b| b.content).is_some_and(|c| !c.folders.is_empty()),
-        card_slot: false,
+        card_slot: has_card_socket(r.board),
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
         card_apps_numbered: r.product.and_then(|p| p.abilities.card_apps_numbered.value()) == Some(true),
         broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
@@ -644,6 +644,12 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         special_texts: r.product.and_then(special_texts),
         flash_texts: r.product.and_then(|p| p.abilities.flash_texts.value()) == Some(true),
     })
+}
+
+/// Whether a node of `board` has a memory card's socket, as its parts say: the socket's lines, or the card's supply.
+fn has_card_socket(board: &Board) -> bool {
+    let mut roles = board.nodes.iter().flat_map(|n| n.roles());
+    roles.any(|(_, role)| matches!(role, Role::Card | Role::MmcInterface))
 }
 
 /// The identity block the image `bytes` (named `name`) carries in its MCU span, read as [`image_machine`] reads it, the

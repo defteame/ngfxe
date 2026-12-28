@@ -1200,8 +1200,8 @@ allow = [
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/image.rs", hits = 6, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/image/little_endian.rs", hits = 1, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/image/wd2.rs", hits = 5, until = "the image platforms as plug-ins" },
-  { path = "src/emulator/libs/app/ngfxe-app-shell/src/intake.rs", hits = 19, until = "the tiku family joins the bundles" },
-  { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/core_thread/build.rs", hits = 6, until = "the tiku family joins the bundles" },
+  { path = "src/emulator/libs/app/ngfxe-app-shell/src/intake.rs", hits = 31, until = "the tiku and upp-omap1 families join the bundles" },
+  { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/core_thread/build.rs", hits = 10, until = "the tiku and upp-omap1 families join the bundles" },
   # the tiku family's die of two media (its NAND returned by the factory module, kept with the image and beside each
   # phone's die, forgotten with it at Reset) and its first boot told by the phone's steps (the factory's watch, its
   # hosts), behind the feature

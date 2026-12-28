@@ -870,6 +870,32 @@ pub(super) static STEPS: &[Row] = &[
             "the code the tiku family's feature turns on fails clippy -D warnings",
         ),
     ),
+    // the apps with the upp-omap1 family: a phone of two nodes told by its modem's image, offered beside the others and
+    // opened by the driver (the run from its two files needs its die in NGFXE_CACHE; it skips, and says so, without it)
+    Row::new(
+        "features-apps-with-upp-omap1",
+        "check-features: the app shell's and the driver's tests of a phone of two nodes",
+        In::Fast,
+        Run::Feature(
+            &[
+                "test",
+                "-p",
+                "ngfxe-app-shell",
+                "-p",
+                "ngfxe-app-driver",
+                "--features",
+                "ngfxe-app-driver/upp-omap1",
+                "--lib",
+                "--test",
+                "intake",
+                "--test",
+                "two_nodes",
+                "--locked",
+            ],
+            "the app shell's or the driver's tests fail with the upp-omap1 family on (its feature upp-omap1): the \
+             phone is not told by its modem's image, or the driver does not open it",
+        ),
+    ),
     // the wd2 and upp-omap1 families' code under clippy: what their features turn on in each crate that has them, the
     // trials among them
     Row::new(
@@ -884,8 +910,10 @@ pub(super) static STEPS: &[Row] = &[
                 "ngfxe-app-driver/wd2,ngfxe-app-model/wd2,ngfxe-app-shell/wd2,ngfxe-assembly/wd2,\
                  ngfxe-catalogue/wd2,ngfxe-cli/wd2,ngfxe-desktop/wd2,ngfxe-emu-factory/wd2,ngfxe-emu-session/wd2,\
                  ngfxe-tests/wd2,ngfxe-web-factory/wd2,ngfxe-web-pc/wd2,xtask/wd2,\
+                 ngfxe-app-driver/upp-omap1,ngfxe-app-model/upp-omap1,ngfxe-app-shell/upp-omap1,\
                  ngfxe-assembly/upp-omap1,ngfxe-catalogue/upp-omap1,ngfxe-cli/upp-omap1,\
-                 ngfxe-emu-factory/upp-omap1,ngfxe-emu-session/upp-omap1,ngfxe-tests/upp-omap1,xtask/upp-omap1",
+                 ngfxe-desktop/upp-omap1,ngfxe-emu-factory/upp-omap1,ngfxe-emu-session/upp-omap1,\
+                 ngfxe-tests/upp-omap1,xtask/upp-omap1",
                 "--all-targets",
                 "--locked",
                 "--",

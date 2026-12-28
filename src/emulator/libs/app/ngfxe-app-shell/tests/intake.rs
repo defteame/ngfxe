@@ -182,6 +182,40 @@ fn a_flash_image_of_a_model_this_version_leaves_out_says_what_it_is() {
     );
 }
 
+/// The image of a two-node phone's modem is a UPP phone's, with no marks of a family at its head: a build without the
+/// family tells it by its identity, names it in a listing and says why an import leaves it out.
+#[cfg(not(feature = "upp-omap1"))]
+#[test]
+fn a_two_node_phone_s_image_is_told_by_its_identity() {
+    assert!(!Models::read().runs("RA-2"));
+    let image = image_of("RA-2");
+    assert_eq!(intake::family_of_head(&image), None);
+    assert_eq!(held(&image), Some("RA-2"));
+    assert_eq!(held(&image_of(NONE)), None);
+    assert_eq!(
+        judge("images/final.nor", "final.nor", &image).unwrap_err(),
+        "final.nor: This is the Nokia 9500 Communicator's flash image (RA-2). The 9500 Communicator isn't available in \
+         this version of ngfxe yet."
+    );
+}
+
+/// With the family, the same image is the 9500's, taken, with the slot for a memory card its application engine has. A
+/// phone of one node without a socket has none.
+#[cfg(feature = "upp-omap1")]
+#[test]
+fn a_two_node_phone_s_image_is_taken_where_the_build_holds_it() {
+    assert!(Models::read().runs("RA-2"));
+    let slot = |product: &str| {
+        let image = image_of(product);
+        assert_eq!(held(&image), None);
+        let img = judge("images/final.nor", "final.nor", &image).expect("taken");
+        assert_eq!(img.product, product);
+        img.machine.expect("its machine").face.card_slot
+    };
+    assert!(slot("RA-2"));
+    assert!(!slot(RUNS));
+}
+
 /// A WD2 core's head (`ngfxe_testkit::synth::wd2`) on a flash image as long as each model's of the family, whose
 /// identity is in its ROM drive, which a build without the family does not read: told by its family's marks and named
 /// by its length. One of no model's length names none, and is never said to be no flash image.

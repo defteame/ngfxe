@@ -29,6 +29,9 @@ tiku = ["ngfxe-app-driver/tiku"]
 # The `wd2` family, in no default bundle (`ngfxe-app-driver`'s `wd2`): as `tiku` above, the Nokia 6600 and 7610, a die
 # built from a person's own installer and run.
 wd2 = ["ngfxe-app-driver/wd2"]
+# The `upp-omap1` family, in bring-up, in no default bundle and in no release (`ngfxe-app-driver`'s `upp-omap1`): the
+# Nokia 9500, a die of its modem's NOR with its application engine's DiskOnChip beside it.
+upp-omap1 = ["ngfxe-app-driver/upp-omap1"]
 
 [dependencies]
 ngfxe-app-driver = { workspace = true, features = ["native"] }

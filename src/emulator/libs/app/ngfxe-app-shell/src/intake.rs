@@ -39,7 +39,7 @@ pub struct Models(Vec<String>);
 
 impl Models {
     /// The support table's models, read now.
-    #[cfg(not(any(feature = "tiku", feature = "wd2")))]
+    #[cfg(not(any(feature = "tiku", feature = "wd2", feature = "upp-omap1")))]
     #[must_use]
     pub fn read() -> Models {
         Models(
@@ -220,8 +220,8 @@ pub fn removed_words(names: &[String], kept: Kept) -> String {
     }
 }
 
-// a family being brought up built in (the shell's `tiku`, `wd2`): its models among those an import keeps
-#[cfg(any(feature = "tiku", feature = "wd2"))]
+// a family being brought up built in (the shell's `tiku`, `wd2`, `upp-omap1`): its models among those an import keeps
+#[cfg(any(feature = "tiku", feature = "wd2", feature = "upp-omap1"))]
 impl Models {
     /// The support table's models and the models of the families the table leaves out ([`bringup_models`]), read now:
     /// the app offers both.
@@ -236,7 +236,7 @@ impl Models {
 /// its family offered (the table leaves such a family out: `ngfxe_catalogue::support::table_of`), in the table's
 /// order: what the app offers beside the table. `@ngfxe/core`'s `generated/firmware-<family>.json` is the same
 /// rows, which the catalogue's pair writes.
-#[cfg(any(feature = "tiku", feature = "wd2"))]
+#[cfg(any(feature = "tiku", feature = "wd2", feature = "upp-omap1"))]
 #[must_use]
 pub fn bringup_models() -> Vec<ngfxe_catalogue::support::ModelSupport> {
     use ngfxe_catalogue::{CATALOGUE, Catalogue};
@@ -304,12 +304,14 @@ pub const FAMILY_MARKS: [(&str, Marks); 2] = [
     ),
 ];
 
-/// The families of [`FAMILY_MARKS`] this build is built with.
+/// The families in bring-up this build is built with.
 const BUILT: &[&str] = &[
     #[cfg(feature = "tiku")]
     "tiku",
     #[cfg(feature = "wd2")]
     "wd2",
+    #[cfg(feature = "upp-omap1")]
+    "upp-omap1",
 ];
 
 /// The family an image is of by the marks at its head (`head`, its first bytes: [`FAMILY_MARKS`]); `None` for an image
@@ -334,15 +336,15 @@ pub fn family_built_without(head: &[u8]) -> Option<&'static str> {
     family_of_head(head).filter(|family| !BUILT.contains(family))
 }
 
-/// The model the image `bytes` (named `name`) is of, where this build is built without its family
-/// ([`family_built_without`]): by its identity block where every build reads it (a TIKU image's), else by its length (a
-/// WD2 die's). `None` for any other image, and for no image.
+/// The model the image `bytes` (named `name`) is of, where this build is built without its family: by its identity block
+/// where every build reads it (a TIKU image's; a two-node phone's, whose modem's image is a UPP phone's and has no marks
+/// of a family at its head), else by its family's marks ([`family_built_without`]) and its length (a WD2 die's). `None`
+/// for any other image, and for no image.
 #[must_use]
 pub fn held_image(name: &str, bytes: &[u8]) -> Option<HeldBack> {
-    let family = family_built_without(bytes)?;
     match identity_of(name, bytes) {
-        Some(Ok(id)) => held_back(&id.product),
-        _ => held_back_of_family(family, bytes.len() as u64),
+        Some(Ok(id)) => held_back(&id.product).filter(|h| !BUILT.contains(&h.family)),
+        _ => held_back_of_family(family_built_without(bytes)?, bytes.len() as u64),
     }
 }
 
@@ -351,14 +353,17 @@ mod tests {
     use super::*;
 
     /// The family being brought up offers its models with their builds, as the page's generated table has them
-    /// (`@ngfxe/core`'s `firmware-<family>.json`), so a model is offered to build from a person's package.
-    #[cfg(any(feature = "tiku", feature = "wd2"))]
+    /// (`@ngfxe/core`'s `firmware-<family>.json`), so a model is offered to build from a person's package. One no build
+    /// is registered of yet is listed without any, so its die is still taken.
+    #[cfg(any(feature = "tiku", feature = "wd2", feature = "upp-omap1"))]
     #[test]
     fn the_families_in_bring_up_offer_their_builds() {
         let rows = bringup_models();
         assert!(!rows.is_empty());
         for m in &rows {
-            assert!(!m.builds.is_empty(), "{}: no builds", m.product);
+            let mut products = ngfxe_catalogue::CATALOGUE.products();
+            let product = products.find(|p| p.designator == m.product).expect("registered");
+            assert_eq!(m.builds.is_empty(), product.builds.is_empty(), "{}", m.product);
         }
     }
 

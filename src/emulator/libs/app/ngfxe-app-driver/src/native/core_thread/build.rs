@@ -246,14 +246,14 @@ fn run(build: &str, variant: Option<&str>, paths: &[PathBuf], host: &CacheHost) 
 /// The factory's table, with the models of the families this build has beside the default one: the desktop offers them
 /// all.
 pub(super) fn table() -> ngfxe_emu_factory::support::Support {
-    #[cfg(any(feature = "tiku", feature = "wd2"))]
+    #[cfg(any(feature = "tiku", feature = "wd2", feature = "upp-omap1"))]
     {
         let mut t = ngfxe_emu_factory::support::table();
         t.models.extend(ngfxe_app_shell::intake::bringup_models());
         t.models.sort_by(|a, b| a.model.cmp(&b.model));
         t
     }
-    #[cfg(not(any(feature = "tiku", feature = "wd2")))]
+    #[cfg(not(any(feature = "tiku", feature = "wd2", feature = "upp-omap1")))]
     ngfxe_emu_factory::support::table()
 }
 
