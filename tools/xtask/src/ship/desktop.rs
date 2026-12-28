@@ -58,7 +58,8 @@ const USAGE: &str = "usage: cargo xtask desktop [--app | --studio] [--release] [
 
 /// The phone families the emulator's app and its command line are built with beside the default one: the features of
 /// both that add them (their `Cargo.toml`s). The browser app has the same families in modules of their own
-/// (`crate::ship::web::modules`).
+/// (`crate::ship::web::modules`), and those with no phone in a release yet (`ngfxe_catalogue::held::UNRELEASED`), which
+/// it offers by a flag.
 pub(crate) const FAMILIES: &str = "tiku,wd2";
 
 /// A desktop program: its package (and binary), its crate's folder, the page it embeds, its downloads' names.
@@ -1082,9 +1083,11 @@ mod tests {
 
     #[test]
     fn the_app_is_built_with_every_family_the_browser_has_a_machine_module_of() {
-        let mut modules: Vec<&str> = crate::ship::web::modules::MODULES
+        let mut modules: Vec<String> = crate::ship::web::modules::MODULES
             .iter()
             .filter_map(|m| m.module.out_name.strip_prefix("ngfxe_web_machine_"))
+            .map(|m| m.replace('_', "-"))
+            .filter(|f| !ngfxe_catalogue::held::UNRELEASED.contains(&f.as_str()))
             .collect();
         modules.sort_unstable();
         let mut built: Vec<&str> = FAMILIES.split(',').collect();

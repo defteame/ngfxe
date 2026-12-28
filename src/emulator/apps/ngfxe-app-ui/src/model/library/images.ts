@@ -3,7 +3,7 @@
 // registry's, here or not: `./readyMade.ts` decides each row and its state), then built here from firmware files, then
 // imported; newest first within each. Pure: the offer's rows and the kept images in, the rows out.
 
-import { hasNand } from "@ngfxe/core";
+import { nandOf } from "@ngfxe/core";
 import type { ImageOfferRow, ImageCard } from "../../core/types";
 import { imageLists, type ReadyEntry } from "./readyMade";
 
@@ -26,11 +26,11 @@ export interface ImageEntry {
 
 /** What a flash image of a model of two flash memories holds, as its row and the new phone's line say it: its NOR and
  *  its NAND where the NAND came with it (kept beside it, `media`), else its NOR alone; nothing for a model of one. The
- *  models of two are those of a family with a NAND (`@ngfxe/core`'s `hasNand`: the 6230's NOR, and its NAND with the
+ *  models of two are those of a family with a NAND (`@ngfxe/core`'s `nandOf`: the 6230's NOR, and its NAND with the
  *  Gallery). */
 export function memoriesOf(i: Pick<ImageCard, "product" | "media">): string | null {
   if (i.media != null) return "NOR and NAND";
-  return hasNand(i.product) ? "NOR only" : null;
+  return nandOf(i.product) !== null ? "NOR only" : null;
 }
 
 /** A kept image's size as its row says it: `size`, and the medium kept beside it with it. */

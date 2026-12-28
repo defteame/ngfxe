@@ -136,9 +136,9 @@ pub struct Output {
     pub sha256: String,
     /// It is the recipe's reference image, byte for byte.
     pub reference: bool,
-    /// The image's other media, each by its path beside it (`<die id>/r<N>/final.nand`, the 6230's NAND: [`beside`]);
-    /// none for a die of one medium.
-    #[cfg(feature = "tiku")]
+    /// The image's other media, each by its path beside it (`<die id>/r<N>/final.nand`, the 6230's NAND or the
+    /// 9500's disk: [`beside`]); none for a die of one medium.
+    #[cfg(any(feature = "tiku", feature = "upp-omap1"))]
     pub media: Vec<(String, Vec<u8>)>,
 }
 
@@ -184,7 +184,7 @@ pub fn build(
     let stamp = files
         .remove(&stamp_rel)
         .ok_or_else(|| format!("{stamp_rel}: the build left no stamp"))?;
-    #[cfg(feature = "tiku")]
+    #[cfg(any(feature = "tiku", feature = "upp-omap1"))]
     let media = beside(&built.die, files);
     Ok(Output {
         die_rel: built.die,
@@ -193,7 +193,7 @@ pub fn build(
         stamp,
         sha256: built.sha256,
         reference: built.reference,
-        #[cfg(feature = "tiku")]
+        #[cfg(any(feature = "tiku", feature = "upp-omap1"))]
         media,
     })
 }
@@ -201,7 +201,7 @@ pub fn build(
 /// The die `die_rel`'s other media among the files a build left: those that share its stem in its folder
 /// (`final.nand` beside `final.nor`), by the session's rule for a die's other media
 /// (`ngfxe_emu_session::open::media::beside`; the factory writes each there, `ngfxe_emu_factory::medium_path`).
-#[cfg(feature = "tiku")]
+#[cfg(any(feature = "tiku", feature = "upp-omap1"))]
 fn beside(die_rel: &str, files: BTreeMap<String, Vec<u8>>) -> Vec<(String, Vec<u8>)> {
     let (dir, name) = die_rel.rsplit_once('/').unwrap_or(("", die_rel));
     let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);

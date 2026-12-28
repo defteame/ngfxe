@@ -42,7 +42,8 @@ layers of this app, the firmware studio and the catalog browser (`@ngfxe/ui-kit/
 
 A phone's DSP runs its own DSP code (LLE, the default) or the stand-in (HLE), each its own core module. The 6230, the
 6600 and the 7610 have modules of their own: their models' pages and their phones switch the core to them
-(`src/core/family.ts`; the flag `models.early` switches the three off). The address
+(`src/core/family.ts`; the flag `models.early` switches the three off). So has the 9500, still being made, which the flag
+`models.next` offers. The address
 takes `?core=mock` (the fake phone) or `?core=demo`, `?dsp=hle|lle` and `?try=ID`; the feature flags' parameters are in
 [the flags](../../../../docs/reference/flags.md), and each other parameter is documented beside the code that reads it.
 Every URL the app makes is relative, so it runs from any folder.

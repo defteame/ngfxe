@@ -1,0 +1,145 @@
+{
+  "models": [
+    {
+      "product": "RM-12",
+      "model": "Nokia 7710",
+      "skin": "",
+      "revisions": [
+        {
+          "board": "rm12-r1",
+          "name": "",
+          "title": "Nokia 7710 (RM-12), the parts list's board (1EL_16)",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": []
+    },
+    {
+      "product": "RA-2",
+      "model": "Nokia 9500 Communicator",
+      "skin": "",
+      "revisions": [
+        {
+          "board": "ra2-r1",
+          "name": "",
+          "title": "Nokia 9500 Communicator (RA-2), the boards before HWID 6004",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": [
+        {
+          "build": "ra2-v4.55.01",
+          "firmware": "V 05.22(07)",
+          "boards": [
+            "ra2-r1"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "RA-2_v_44.0_CCS_emea.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set, its payload in a solid .dpc"
+            }
+          ],
+          "no_content": true,
+          "die": "",
+          "dies": [
+            {
+              "id": "ra2-v4.55.01",
+              "sha256": "",
+              "product_file": false,
+              "runs_fully_with": null
+            }
+          ],
+          "dsp": [
+            "lle"
+          ],
+          "trial": "not_fully_tested"
+        }
+      ]
+    }
+  ],
+  "forms": [
+    {
+      "id": "installer",
+      "taken": true,
+      "words": "The data package installer (.exe), usually tens of MB. ngfxe never runs or installs it: it extracts the file and takes only what it needs.",
+      "names": [
+        ".exe"
+      ],
+      "holds": null,
+      "instead": null,
+      "examples": [
+        "RH-20_DP_ver_14_0_mcusw_06_34.exe",
+        "NPL-5_v_4_0_LTA_mcusw_3_17.exe",
+        "RH-37dp_v_10.00_mcu06.22.exe"
+      ]
+    },
+    {
+      "id": "zip",
+      "taken": true,
+      "words": "An archive",
+      "names": [
+        ".zip"
+      ],
+      "holds": "of either",
+      "instead": null,
+      "examples": []
+    },
+    {
+      "id": "7z",
+      "taken": true,
+      "words": "An archive",
+      "names": [
+        ".7z"
+      ],
+      "holds": "of either",
+      "instead": null,
+      "examples": []
+    },
+    {
+      "id": "rar",
+      "taken": true,
+      "words": "An archive",
+      "names": [
+        ".rar"
+      ],
+      "holds": "of either",
+      "instead": null,
+      "examples": []
+    },
+    {
+      "id": "folder-or-flash-files",
+      "taken": true,
+      "words": "The unpacked files, or a folder of them.",
+      "names": [],
+      "holds": null,
+      "instead": null,
+      "examples": [
+        "rh2040pra04.080",
+        "rh2040_04.08a",
+        "rh2040_04.08.ucp_a"
+      ]
+    },
+    {
+      "id": "update-package",
+      "taken": false,
+      "words": "An update package",
+      "names": [],
+      "holds": null,
+      "instead": "add the full package",
+      "examples": []
+    },
+    {
+      "id": "flash-image",
+      "taken": false,
+      "words": "A flash image",
+      "names": [],
+      "holds": null,
+      "instead": "use",
+      "examples": []
+    }
+  ]
+}

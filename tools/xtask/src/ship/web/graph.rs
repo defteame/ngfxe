@@ -9,8 +9,8 @@ use std::path::Path;
 use anyhow::Result;
 
 use super::modules::{
-    FACTORY_LLE_FEATURES, FACTORY_TIKU_FEATURES, FACTORY_WD2_FEATURES, LLE_FEATURES, MODULES, PC_FEATURES,
-    STUDIO_ENGINE_FEATURES, STUDIO_FEATURES, TIKU_FEATURES, WD2_FEATURES,
+    FACTORY_LLE_FEATURES, FACTORY_TIKU_FEATURES, FACTORY_UPP_OMAP1_FEATURES, FACTORY_WD2_FEATURES, LLE_FEATURES,
+    MODULES, PC_FEATURES, STUDIO_ENGINE_FEATURES, STUDIO_FEATURES, TIKU_FEATURES, UPP_OMAP1_FEATURES, WD2_FEATURES,
 };
 use crate::util::policy;
 use crate::util::process::cargo_capture;
@@ -93,6 +93,9 @@ const PC_FEATURE: &str = "virtual-pc";
 const TIKU_CRATES: &[&str] = &["ngfxe-node-tiku"];
 /// The WD2 family's node crate: in the WD2 modules alone, so a UPP or TIKU visitor downloads none of it.
 const WD2_CRATES: &[&str] = &["ngfxe-node-wd2"];
+/// The UPP-OMAP1 family's node crate, the application engine's: in the UPP-OMAP1 modules alone, so no other visitor
+/// downloads any of it.
+const UPP_OMAP1_CRATES: &[&str] = &["ngfxe-node-omap1"];
 
 /// What the session's WD2 opener reads a die with, through `ngfxe-fw-facade`: its ROM's layout and identity, its
 /// installer's flash files and the places of its stores. In the WD2 machine module for the opener alone; a phone's files
@@ -118,7 +121,11 @@ fn opener_readers(family: Option<&str>) -> &'static [&'static str] {
 
 /// The families whose modules a page loads apart, each by its name in the words and its node crates, which are its
 /// modules' alone.
-const APART: [(&str, &[&str]); 2] = [("TIKU", TIKU_CRATES), ("WD2", WD2_CRATES)];
+const APART: [(&str, &[&str]); 3] = [
+    ("TIKU", TIKU_CRATES),
+    ("WD2", WD2_CRATES),
+    ("UPP-OMAP1", UPP_OMAP1_CRATES),
+];
 
 /// What is wrong with a module's graph by the families apart, `None` when nothing is: each family's node crates in its
 /// own modules (`family`, by its name in the words), in no other.
@@ -145,6 +152,7 @@ pub(crate) fn scopes() -> (Vec<&'static str>, Vec<&'static str>) {
         .chain(PC_CRATES)
         .chain(TIKU_CRATES)
         .chain(WD2_CRATES)
+        .chain(UPP_OMAP1_CRATES)
         .chain(WD2_OPENER_READERS)
         .chain(NOT_IN_PC)
         .copied()
@@ -289,6 +297,12 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
             Some("WD2"),
             "the WD2 machine module's graph (ngfxe-app-driver, wd2, dsp-lle)",
         ),
+        (
+            UPP_OMAP1_FEATURES,
+            true,
+            Some("UPP-OMAP1"),
+            "the UPP-OMAP1 machine module's graph (ngfxe-app-driver, upp-omap1, dsp-lle)",
+        ),
     ] {
         let graph = wasm_graph(root, "ngfxe-app-driver", features)?;
         let names: Vec<&str> = {
@@ -379,6 +393,12 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
             true,
             Some("WD2"),
             "the WD2 factory module's graph (ngfxe-web-factory, wd2, dsp-lle)",
+        ),
+        (
+            FACTORY_UPP_OMAP1_FEATURES,
+            true,
+            Some("UPP-OMAP1"),
+            "the UPP-OMAP1 factory module's graph (ngfxe-web-factory, upp-omap1, dsp-lle)",
         ),
     ] {
         let graph = wasm_graph(root, "ngfxe-web-factory", features)?;
@@ -888,6 +908,16 @@ mod tests {
             "the TIKU modules as they must be"
         );
         assert_eq!(family_wrong(&wd2, Some("WD2")), None, "the WD2 modules as they must be");
+        let two = ["ngfxe-emu-session", "ngfxe-node-upp", "ngfxe-node-omap1"];
+        assert_eq!(
+            family_wrong(&two, Some("UPP-OMAP1")),
+            None,
+            "the UPP-OMAP1 modules as they must be"
+        );
+        assert!(
+            family_wrong(&two, None).is_some_and(|w| w.contains("UPP-OMAP1 family's node crate")),
+            "the application engine in a UPP module"
+        );
         assert!(
             family_wrong(&tiku, None).is_some_and(|w| w.contains("TIKU family's node crate") && w.contains("alone")),
             "in a UPP module"

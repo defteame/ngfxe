@@ -24,7 +24,7 @@ pub(crate) struct Shipped {
 }
 
 /// The modules `build` makes (module docs of `web`), in the order `size`, `sizes.json` and the gate's notes read them.
-pub(crate) const MODULES: [Shipped; 14] = [
+pub(crate) const MODULES: [Shipped; 16] = [
     Shipped {
         module: Module {
             package: "ngfxe-app-driver",
@@ -263,6 +263,40 @@ pub(crate) const MODULES: [Shipped; 14] = [
         why: "run in the factory's worker for a WD2 build, or the files a page gives for one",
         wasm_dir: CORE_WASM_DIR,
     },
+    Shipped {
+        module: Module {
+            package: "ngfxe-app-driver",
+            bin: "ngfxe-web-core",
+            features: UPP_OMAP1_FEATURES,
+            profile: "wasm-machine",
+            out_name: UPP_OMAP1_OUT,
+            opt_level: "-O3",
+            strip: true,
+        },
+        label: "the UPP-OMAP1 machine module",
+        key: "machine_upp_omap1",
+        budget_br: UPP_OMAP1_BUDGET_BR,
+        whose: "its own",
+        why: "loaded instead of the machine module on a page that holds or makes a UPP-OMAP1 phone",
+        wasm_dir: CORE_WASM_DIR,
+    },
+    Shipped {
+        module: Module {
+            package: "ngfxe-web-factory",
+            bin: "ngfxe-web-factory",
+            features: FACTORY_UPP_OMAP1_FEATURES,
+            profile: "wasm-machine",
+            out_name: FACTORY_UPP_OMAP1_OUT,
+            opt_level: "-O3",
+            strip: true,
+        },
+        label: "the UPP-OMAP1 factory module",
+        key: "factory_upp_omap1",
+        budget_br: FACTORY_UPP_OMAP1_BUDGET_BR,
+        whose: "its own",
+        why: "run in the factory's worker for a UPP-OMAP1 build, or the files a page gives for one",
+        wasm_dir: CORE_WASM_DIR,
+    },
 ];
 
 /// The web core's module's name (`ngfxe_web_core.js`, `ngfxe_web_core_bg.wasm`).
@@ -270,7 +304,7 @@ pub(crate) const CORE_OUT: &str = "ngfxe_web_core";
 /// The PC module's name (`ngfxe_web_pc.js`, `ngfxe_web_pc_bg.wasm`).
 const PC_OUT: &str = "ngfxe_web_pc";
 /// What cargo is given for the PC module: every family's content facts, as a page has one PC module whichever phone it runs.
-pub(super) const PC_FEATURES: &[&str] = &["--features", "tiku,wd2"];
+pub(super) const PC_FEATURES: &[&str] = &["--features", "tiku,wd2,upp-omap1"];
 /// The sounds module's name (`ngfxe_web_sounds.js`, `ngfxe_web_sounds_bg.wasm`).
 const SOUNDS_OUT: &str = "ngfxe_web_sounds";
 /// The files module's name (`ngfxe_web_files.js`, `ngfxe_web_files_bg.wasm`).
@@ -320,6 +354,19 @@ const FACTORY_WD2_OUT: &str = "ngfxe_web_factory_wd2";
 /// and variant laid as Phoenix flashes them) and LLE mode (WD2's DSP runs its own code, interpreted, where its procedure
 /// boots the phone for its factory state and first boot).
 pub(super) const FACTORY_WD2_FEATURES: &[&str] = &["--features", "wd2,dsp-lle"];
+/// The UPP-OMAP1 family's machine module's name (`ngfxe_web_machine_upp_omap1.js`,
+/// `ngfxe_web_machine_upp_omap1_bg.wasm`).
+const UPP_OMAP1_OUT: &str = "ngfxe_web_machine_upp_omap1";
+/// What cargo is given for the UPP-OMAP1 machine module: the LLE module's core with the family (its application
+/// engine's node beside the UPP's, by the session's machine of two nodes), so one core holds the whole library and runs
+/// every phone of today's family and this one; a UPP visitor never loads it.
+pub(super) const UPP_OMAP1_FEATURES: &[&str] = &["--features", "upp-omap1,dsp-lle"];
+/// The UPP-OMAP1 family's factory module's name (`ngfxe_web_factory_upp_omap1.js`,
+/// `ngfxe_web_factory_upp_omap1_bg.wasm`).
+const FACTORY_UPP_OMAP1_OUT: &str = "ngfxe_web_factory_upp_omap1";
+/// What cargo is given for the UPP-OMAP1 factory module: the factory with the family (its packages identified, the
+/// modem's image and the application engine's disk laid) and LLE mode, as the phone's processors all run their own code.
+pub(super) const FACTORY_UPP_OMAP1_FEATURES: &[&str] = &["--features", "upp-omap1,dsp-lle"];
 /// Where `@ngfxe/core` finds the emulator's modules (the core's, the PC's, the sounds', the files', the factory's), from the
 /// repository's root.
 pub(crate) const CORE_WASM_DIR: &str = "src/emulator/libs/app/ngfxe-core/wasm";
@@ -376,3 +423,7 @@ const WD2_BUDGET_BR: u64 = 3_777_000;
 /// The WD2 factory module's budget: 2,129,017 B brotli after `wasm-opt -O3` (133), with the 7610's and the 6600's lay
 /// from their installers, the boots for their factory state and first boot, and the image's translator profile.
 const FACTORY_WD2_BUDGET_BR: u64 = 2_342_000;
+/// The UPP-OMAP1 machine module's budget: TO MEASURE.
+const UPP_OMAP1_BUDGET_BR: u64 = 3_777_000;
+/// The UPP-OMAP1 factory module's budget: TO MEASURE.
+const FACTORY_UPP_OMAP1_BUDGET_BR: u64 = 2_342_000;

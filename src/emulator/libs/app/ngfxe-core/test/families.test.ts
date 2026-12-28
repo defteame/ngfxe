@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { FAMILIES, FAMILY_HEAD, familiesOffered, familyOfFiles, familyOfHead } from "../src/families.ts";
+import { FAMILIES, FAMILY_HEAD, familiesOffered, familyOfFiles, familyOfHead, nandOf } from "../src/families.ts";
 import marks from "../src/generated/family-marks.json" with { type: "json" };
 
 /** A head of `size` erased bytes with the TIKU header's marks laid as given: `7E AD 1B B6` at `+0x100`, `KaeP` at
@@ -40,6 +40,13 @@ describe("the families a page offers", () => {
     expect(familiesOffered(() => true)).toEqual(FAMILIES);
     expect(familiesOffered(() => false)).toEqual([]);
     expect(familiesOffered((f) => f === "models.early").map((f) => f.name)).toEqual(["tiku", "wd2"]);
+  });
+
+  it("say what a model's second flash memory holds, null for a model of one", () => {
+    expect(nandOf("RH-12")).toBe("gallery");
+    expect(nandOf("RA-2")).toBe("system");
+    expect(nandOf("RH-51")).toBeNull();
+    expect(nandOf("RH-20")).toBeNull();
   });
 });
 

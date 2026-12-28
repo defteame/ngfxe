@@ -12,7 +12,7 @@
 
 use ngfxe_catalogue::Catalogue;
 use ngfxe_catalogue::support::{Support, table, table_of};
-use ngfxe_desc::{Family, FamilyStatus};
+use ngfxe_desc::{Family, FamilyStatus, Product, SocKind};
 use ngfxe_testkit::generated::Generator;
 
 /// Where the tables are written.
@@ -20,10 +20,11 @@ const DIR: &str = "src/emulator/libs/app/ngfxe-core/src/generated";
 
 /// Every family this repository holds, those a build leaves out by its features too: a family's file is the same
 /// whichever features the test is built with.
-const EVERY_FAMILY: [&Family; 3] = [
+const EVERY_FAMILY: [&Family; 4] = [
     &ngfxe_products_upp::FAMILY,
     &ngfxe_products_tiku::FAMILY,
     &ngfxe_products_wd2::FAMILY,
+    &ngfxe_products_upp_omap1::FAMILY,
 ];
 
 /// A table as its file's text: JSON, pretty-printed, a line feed at its end.
@@ -84,6 +85,27 @@ fn number(file: &str, before: &str) -> u32 {
         .unwrap_or_else(|_| panic!("{file}: no number after `{before}`"))
 }
 
+/// The machine-behaviour number of `p`'s machines, as the assembly says it (`ngfxe_assembly::board_behaviour`): the
+/// number of its board's silicon line, and of a phone of two lines (a modem beside an application engine) both added.
+fn behaviour(p: &Product) -> u32 {
+    let mut lines: Vec<SocKind> = Vec::new();
+    for n in p.boards.iter().flat_map(|b| b.nodes) {
+        if !lines.contains(&n.silicon.soc) {
+            lines.push(n.silicon.soc);
+        }
+    }
+    let of = |line: &SocKind| {
+        number(
+            &format!(
+                "src/emulator/libs/nodes/ngfxe-node-{}/src/lib.rs",
+                line.name().to_lowercase()
+            ),
+            "pub const BEHAVIOUR: u32 = ",
+        )
+    };
+    lines.iter().map(of).sum()
+}
+
 /// The lay procedures with a revision of their own of the families being brought up, each with its family: what this
 /// ngfxe makes its dies with, its revision and its machines' behaviour (`ngfxe_emu_factory::own_pairs`, which the command
 /// line's tests hold this file to). A page judges a family's pre-built images by it with today's families' module loaded,
@@ -101,10 +123,7 @@ fn lays() -> serde_json::Value {
                         "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs",
                         &format!("(\"{id}\", "),
                     ),
-                    "machine_behaviour": number(
-                        &format!("src/emulator/libs/nodes/ngfxe-node-{}/src/lib.rs", f.name),
-                        "pub const BEHAVIOUR: u32 = ",
-                    ),
+                    "machine_behaviour": behaviour(p),
                 });
                 if !rows.contains(&row) {
                     rows.push(row);

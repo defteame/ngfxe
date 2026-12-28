@@ -5,11 +5,12 @@
 
 import { UploadIcon } from "lucide-react";
 
+import type { Nand } from "@ngfxe/core";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
 import { Spinner } from "@ngfxe/ui-kit/components/form";
 import type { ImageCard } from "../../core/types";
-import { twoMemories, whyNot } from "../../model/library/families";
+import { secondMemory, whyNot } from "../../model/library/families";
 import { leftOutLines } from "../../model/library/importWords";
 import { refusalWords } from "../../model/library/words";
 import { useApp, useAppStore, usePicks } from "../../store/context";
@@ -38,7 +39,7 @@ function useUploadWords(product: string): string[] {
 }
 
 /** Whether the last import here brought an image of `product` with no medium kept beside it (`ImportReport.media`: the
- *  6230's NAND): one of its two flash memories alone. */
+ *  6230's NAND, the 9500's disk): one of its two flash memories alone. */
 function useOneOfTwo(product: string): boolean {
   const last = useApp((s) => s.lastImport);
   const images = useApp((s) => s.library?.images ?? NO_IMAGES);
@@ -46,12 +47,19 @@ function useOneOfTwo(product: string): boolean {
   return last.added.some((k) => images.find((i) => i.key === k)?.product === product);
 }
 
-/** The line on what a flash image of a model of two flash memories is (`twoMemories`: the 6230): both of them, as an
- *  import keeps them when its two files come together (and as the last one here did); after one that brought the NOR
- *  alone, what that leaves out, and how to keep it (both files added again: the image already here takes its NAND). */
-const BOTH_MEMORIES = "Both of its flash memories: the NOR, and the NAND with the Gallery.";
-const ONE_OF_TWO =
-  "One of its two flash memories, the NOR. The Gallery is in the other, the NAND, so it starts empty. To keep the Gallery, add both files together.";
+/** The line on what a flash image of a model of two flash memories is (`secondMemory`): both of them, as an import keeps
+ *  them when its two files come together (and as the last one here did); after one that brought the NOR alone, what that
+ *  leaves out, and how to keep it (both files added again: the image already here takes its NAND). */
+const MEMORIES: Readonly<Record<Nand, { both: string; one: string }>> = {
+  gallery: {
+    both: "Both of its flash memories: the NOR, and the NAND with the Gallery.",
+    one: "One of its two flash memories, the NOR. The Gallery is in the other, the NAND, so it starts empty. To keep the Gallery, add both files together.",
+  },
+  system: {
+    both: "Both of its flash memories: the NOR, and the NAND with its software and your files.",
+    one: "One of its two flash memories, the NOR. The phone doesn't start without the other, the NAND, which has its software and your files. Add both files together.",
+  },
+};
 
 /** The uploader for model `product`. */
 export function Upload({ product }: { product: string }) {
@@ -60,6 +68,7 @@ export function Upload({ product }: { product: string }) {
   const scanning = useApp((s) => s.scanning);
   const words = useUploadWords(product);
   const oneOfTwo = useOneOfTwo(product);
+  const second = secondMemory(product);
   return (
     <div className="flex flex-col gap-2" data-upload="">
       <div
@@ -90,12 +99,8 @@ export function Upload({ product }: { product: string }) {
         ) : null}
       </div>
       <p className="text-note text-muted-foreground" data-upload-line="">
-        {/* a model of two flash memories has its second, the NAND with its Gallery, in a file of its own */}
-        {twoMemories(product)
-          ? oneOfTwo
-            ? ONE_OF_TWO
-            : BOTH_MEMORIES
-          : "The phone's whole flash memory, in one file."}
+        {/* a model of two flash memories has its second, the NAND, in a file of its own */}
+        {second === null ? "The phone's whole flash memory, in one file." : MEMORIES[second][oneOfTwo ? "one" : "both"]}
       </p>
       {words.map((l) => (
         <p key={l} className="text-note text-destructive" role="alert" data-upload-problem="">

@@ -24,6 +24,8 @@ workspace = true
 tiku = ["ngfxe-app-model/tiku"]
 # What the `wd2` family's builds take as content, as `tiku` above.
 wd2 = ["ngfxe-app-model/wd2"]
+# What the `upp-omap1` family's builds take as content, as `tiku` above.
+upp-omap1 = ["ngfxe-app-model/upp-omap1"]
 
 # The install flow with the PC's engines; no session, no machine (`cargo xtask web` checks the module's graph).
 [dependencies]

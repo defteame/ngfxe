@@ -1,21 +1,28 @@
 // SPDX-License-Identifier: MPL-2.0
-// The phone families whose web modules a page loads only for them: today the TIKU family (the Nokia 6230) and the WD2
-// family (the Nokia 7610 and 6600), being brought up. Each has its models as the factory's table would list them
-// (`cargo xtask gen ts` writes them, ./generated/firmware-<family>.json), the worker of its machine module (the LLE
-// module's core with the family: it holds the whole library and runs every phone, so a page switches to it while it
-// holds or makes one of the family's phones) and the worker of its factory module (the family's packages identified and
-// their images built). A page that never offers the family, or never meets one of its phones, downloads none of it.
-// Today's modules read none of a family's images: a page tells one by the marks at its head
-// (./generated/family-marks.json) before it takes it in.
+// The phone families whose web modules a page loads only for them: today the TIKU family (the Nokia 6230), the WD2
+// family (the Nokia 7610 and 6600) and the UPP-OMAP1 family (the Nokia 9500), being brought up. Each has its models as
+// the factory's table would list them (`cargo xtask gen ts` writes them, ./generated/firmware-<family>.json), the
+// worker of its machine module (the LLE module's core with the family: it holds the whole library and runs every phone,
+// so a page switches to it while it holds or makes one of the family's phones) and the worker of its factory module (the
+// family's packages identified and their images built). A page that never offers the family, or never meets one of its
+// phones, downloads none of it.
+// Today's modules read none of the TIKU and WD2 families' images: a page tells one by the marks at its head
+// (./generated/family-marks.json) before it takes it in. A UPP-OMAP1 phone's is its modem's, an image like today's:
+// every module reads what it is, and leaves it out naming the family (`LeftOut.family`), whose module takes it in then.
 
 import marks from "./generated/family-marks.json" with { type: "json" };
 import tiku from "./generated/firmware-tiku.json" with { type: "json" };
+import uppOmap1 from "./generated/firmware-upp-omap1.json" with { type: "json" };
 import wd2 from "./generated/firmware-wd2.json" with { type: "json" };
 import lays from "./generated/lays.json" with { type: "json" };
 import type { SecondPlace } from "./api.ts";
 import type { FlagKey, Support } from "./generated/protocol.ts";
 import type { Lay } from "./images/rules.ts";
 import { workerName, type WorkerConfig } from "./worker/config.ts";
+
+/** What a phone's second flash memory holds, a NAND kept beside its image: the Gallery alone, so that the phone starts
+ *  without it (the 6230's), or its software and its person's files, so that it doesn't (the 9500's disk). */
+export type Nand = "gallery" | "system";
 
 /** A family whose modules a page loads only for it. */
 export interface Family {
@@ -26,9 +33,9 @@ export interface Family {
   /** The flag that offers it: `models.early` for the families of released phones, `models.next` for one still being
    *  made (`ngfxe_catalogue::held::UNRELEASED`), which only a development site offers. */
   readonly flag: FlagKey;
-  /** Whether its phones have a second flash memory, a NAND kept beside the image (the 6230's, with the Gallery); a
-   *  phone of the others has its whole flash in the image (the 7610's die: its two NOR dies end to end). */
-  readonly nand: boolean;
+  /** What its phones' second flash memory holds, kept beside the image; null for the others, whose whole flash is in the
+   *  image (the 7610's die: its two NOR dies end to end). */
+  readonly nand: Nand | null;
   /** Where else than in a computer's Chromium its phones have a second worker for one of their processors, of the
    *  places the page leaves to the family (`CoreOptions.secondCore`). A place is named once a phone of the family has
    *  been run that way there. The 6230 has been in Safari's WebKit on a Mac: the same state at the end, and a call in
@@ -45,10 +52,11 @@ export const FAMILIES: readonly Family[] = [
     name: "tiku",
     table: tiku as Support,
     flag: "models.early",
-    nand: true,
+    nand: "gallery",
     secondIn: ["android", "safari", "firefox"],
   },
-  { name: "wd2", table: wd2 as Support, flag: "models.early", nand: false, secondIn: ["firefox"] },
+  { name: "wd2", table: wd2 as Support, flag: "models.early", nand: null, secondIn: ["firefox"] },
+  { name: "upp-omap1", table: uppOmap1 as Support, flag: "models.next", nand: "system", secondIn: [] },
 ];
 
 /** The families a page offers: each whose flag is on, as `on` says. */
@@ -61,10 +69,11 @@ export function familyOfProduct(product: string): string | null {
   return FAMILIES.find((f) => f.table.models.some((m) => m.product === product))?.name ?? null;
 }
 
-/** Whether the model `product` has a second flash memory, a NAND kept beside its image (`Family.nand`). */
-export function hasNand(product: string): boolean {
+/** What the second flash memory of the model `product` holds, kept beside its image (`Family.nand`); null for a model
+ *  of one. */
+export function nandOf(product: string): Nand | null {
   const family = familyOfProduct(product);
-  return FAMILIES.some((f) => f.name === family && f.nand);
+  return FAMILIES.find((f) => f.name === family)?.nand ?? null;
 }
 
 /** The family of the build `build` (a build's id, or a die id it names: `<build>[-<variant>][-bare]`), null for one
@@ -166,6 +175,8 @@ export function familyCoreWorker(family: string, config: WorkerConfig): Worker {
       return new Worker(new URL("./worker-tiku.ts", import.meta.url), { type: "module", name });
     case "wd2":
       return new Worker(new URL("./worker-wd2.ts", import.meta.url), { type: "module", name });
+    case "upp-omap1":
+      return new Worker(new URL("./worker-upp-omap1.ts", import.meta.url), { type: "module", name });
     default:
       throw new Error(`no machine module for the family ${family}`);
   }
@@ -181,6 +192,11 @@ export function familyFactoryWorker(family: string): Worker {
       });
     case "wd2":
       return new Worker(new URL("./factory/worker-wd2.ts", import.meta.url), {
+        type: "module",
+        name: `ngfxe-factory-${family}`,
+      });
+    case "upp-omap1":
+      return new Worker(new URL("./factory/worker-upp-omap1.ts", import.meta.url), {
         type: "module",
         name: `ngfxe-factory-${family}`,
       });

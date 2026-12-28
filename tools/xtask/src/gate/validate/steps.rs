@@ -918,7 +918,7 @@ pub(super) static STEPS: &[Row] = &[
                  ngfxe-app-driver/upp-omap1,ngfxe-app-model/upp-omap1,ngfxe-app-shell/upp-omap1,\
                  ngfxe-assembly/upp-omap1,ngfxe-catalogue/upp-omap1,ngfxe-cli/upp-omap1,\
                  ngfxe-desktop/upp-omap1,ngfxe-emu-factory/upp-omap1,ngfxe-emu-session/upp-omap1,\
-                 ngfxe-tests/upp-omap1,xtask/upp-omap1",
+                 ngfxe-tests/upp-omap1,ngfxe-web-factory/upp-omap1,ngfxe-web-pc/upp-omap1,xtask/upp-omap1",
                 "--all-targets",
                 "--locked",
                 "--",

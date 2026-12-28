@@ -107,7 +107,7 @@ pub fn build(
     set(&o, "stamp", &Uint8Array::from(out.stamp.as_slice()).into());
     set(&o, "sha256", &JsValue::from_str(&out.sha256));
     set(&o, "reference", &JsValue::from_bool(out.reference));
-    #[cfg(feature = "tiku")]
+    #[cfg(any(feature = "tiku", feature = "upp-omap1"))]
     set(&o, "media", &media(out.media));
     Ok(o)
 }
@@ -115,7 +115,7 @@ pub fn build(
 /// The image's other media (`module::Output::media`) as an array of `{ rel, bytes }`, each path beside the die's
 /// (`<die id>/r<N>/final.nand`); empty for a die of one medium. With the family, `build`'s result carries it as
 /// `media` (its doc comment, which the glue keeps, stays today's).
-#[cfg(feature = "tiku")]
+#[cfg(any(feature = "tiku", feature = "upp-omap1"))]
 fn media(m: Vec<(String, Vec<u8>)>) -> JsValue {
     let out = js_sys::Array::new();
     for (rel, bytes) in m {

@@ -141,7 +141,13 @@ const row = (model: string) => screen.findByRole("listitem", { name: phoneName(m
 describe("Home with the phones of two families' modules", () => {
   it("knows models of more than one family", () => {
     expect(new Set(HELD.map((m) => m.family)).size).toBeGreaterThan(1);
-    expect(HELD.map((m) => m.model)).toEqual(["Nokia 6230", "Nokia 6600", "Nokia 7610"]);
+    expect(HELD.map((m) => m.model)).toEqual([
+      "Nokia 6230",
+      "Nokia 6600",
+      "Nokia 7610",
+      "Nokia 7710",
+      "Nokia 9500 Communicator",
+    ]);
   });
 
   it.each(HELD)("shows every phone with its name and Start where the $model was opened last", async ({ family }) => {

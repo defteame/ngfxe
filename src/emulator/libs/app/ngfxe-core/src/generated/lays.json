@@ -10,5 +10,11 @@
     "family": "wd2",
     "machine_behaviour": 45,
     "procedure": "dct4-wd2"
+  },
+  {
+    "factory": 1,
+    "family": "upp-omap1",
+    "machine_behaviour": 39,
+    "procedure": "dct4-ape"
   }
 ]

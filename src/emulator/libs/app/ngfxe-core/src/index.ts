@@ -81,10 +81,11 @@ export {
   familyOfFiles,
   familyOfHead,
   familyOfProduct,
-  hasNand,
   isFamily,
+  nandOf,
   withFamilies,
   type Family,
+  type Nand,
 } from "./families.ts";
 export { dropEntries, filesOfDrop, walkEntries, type DroppedFile } from "./files.ts";
 export { reportOf } from "./report.ts";

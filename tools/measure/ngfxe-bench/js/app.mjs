@@ -17,7 +17,7 @@
 //                  [--keys SPEC] [--quiet] [--dsp hle|lle] [--store-in FILE] [--store-out FILE]
 //
 // `--family NAME` runs the core in that family's machine module (`tiku`: the 6230's, which runs every phone), as a page
-// that holds one of its phones does: the early models offered and the family kept in the page's storage.
+// that holds one of its phones does: every family offered and that one kept in the page's storage.
 //
 // `--dsp lle` runs the phone's own DSP code: the page loads the core's LLE module (`?dsp=lle`) and the probe asks for
 // LLE mode, so the bench's LLE classes run in the browser as `run --dsp lle` runs natively. A die's other media go with it
@@ -356,8 +356,8 @@ const urlOf = (withMaker, withRing = ring !== "off") => {
   const q = u.searchParams;
   // always named: the page's own default is the phone's own DSP code, the bench's the request's
   q.set("dsp", request.dsp === "lle" ? "lle" : "hle");
-  // a family's machine module (`--family`): the early models offered, the family kept as the page keeps it
-  if (family !== null) q.set("flag.models.early", "on");
+  // a family's machine module (`--family`): every family offered, that one kept as the page keeps it
+  if (family !== null) for (const flag of ["early", "next"]) q.set(`flag.models.${flag}`, "on");
   if (!withMaker) q.set("xlatmaker", "off");
   else if (maker === "rounds") q.set("xlatmaker", "rounds");
   if (withMaker && makers > 0) q.set("xlatmakers", String(makers));
@@ -412,7 +412,7 @@ async function open(url) {
       cpu: null,
       maker: async () => {
         for (const w of page.workers().reverse()) {
-          if (!/worker-(lle|tiku)/.test(w.url())) continue;
+          if (!/worker-(lle|tiku|wd2|upp-omap1)/.test(w.url())) continue;
           const v = await w.evaluate(MAKER_STATE).catch(() => null);
           if (v) return v;
         }
@@ -444,7 +444,7 @@ async function open(url) {
     // the LLE worker that answers (the last attached first: a worker the page replaced may still be listed)
     maker: async () => {
       for (const w of p.workers().reverse()) {
-        if (w.type !== "worker" || !/worker-(lle|tiku)/.test(w.url)) continue;
+        if (w.type !== "worker" || !/worker-(lle|tiku|wd2|upp-omap1)/.test(w.url)) continue;
         const v = await p.evalIn(w.session, MAKER_STATE).catch(() => null);
         if (v) return v;
       }
@@ -459,7 +459,7 @@ async function open(url) {
       const w = p
         .workers()
         .reverse()
-        .find((x) => x.type === "worker" && /worker-(lle|tiku)/.test(x.url));
+        .find((x) => x.type === "worker" && /worker-(lle|tiku|wd2|upp-omap1)/.test(x.url));
       if (!w) throw new Error("--profile: no core's worker to profile");
       await cb.cdp.send("Profiler.enable", {}, w.session);
       await cb.cdp.send("Profiler.setSamplingInterval", { interval: 500 }, w.session);

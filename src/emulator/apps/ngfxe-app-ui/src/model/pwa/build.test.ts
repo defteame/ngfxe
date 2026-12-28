@@ -97,6 +97,11 @@ describe("the installable page's offline copy", () => {
     expect(b.shell).toContain("assets/famous-LLLL.js");
     // without the family named, every one of its scripts is the shell's, as any other
     expect(kindOf("assets/worker-fam-JJJJ.js")).toBe("shell");
+    // a family whose name is two words, as the modules' and the scripts' names spell it
+    for (const name of ["assets/ngfxe_web_machine_fam_two_bg-HHHH.wasm", "assets/worker-maker-fam-two-KKKK.js"]) {
+      expect(kindOf(name, ["fam-two"])).toBe("later");
+      expect(kindOf(name, ["am-two"])).toBe("shell");
+    }
   });
 
   it("moves its version with any kept file's bytes or name, and only then", () => {

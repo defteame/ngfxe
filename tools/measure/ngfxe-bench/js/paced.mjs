@@ -10,10 +10,10 @@
 //                  [--fake-camera] [--trace] [--speed-on NAME]... [--speed-off NAME]... [--sessions N]
 //
 // The build in DIR is served on a free loopback port with its own headers (`_headers`: cross-origin isolated), and the
-// app opened with the early models offered and LLE mode (`?flag.models.early=on&dsp=lle`). The die's folder (a die
-// cache's `<build>/r<N>/final.nor`, with the files beside it named by their slots: `final.nand`, a card's `final.mmc`)
-// is imported as a person picks a folder, made into a phone and started; each scene then loads its held state, which
-// must have been made from the same die, with the same card in where it was made with one (`--card FILE`: a card's
+// app opened with every family offered and LLE mode (`?flag.models.early=on&flag.models.next=on&dsp=lle`). The die's
+// folder (a die cache's `<build>/r<N>/final.nor`, with the files beside it named by their slots: `final.nand`, a card's
+// `final.mmc`) is imported as a person picks a folder, made into a phone and started; each scene then loads its held
+// state, which must have been made from the same die, with the same card in where it was made with one (`--card FILE`: a card's
 // image, put in before the phone starts as a person does it: the phone's menu, *Memory card…*, *Card image…*). A scene
 // is `{ "name", "snapshot", "from" (the held state's step), "steps" (the stretch), "keys" (`STEP:KEY[:HOLD]`, steps
 // from power-on, the hold 3 M steps unless given) }`; one with no snapshot (the file's first) runs from power-on, the
@@ -272,7 +272,7 @@ async function startProfiles(b, p, name) {
   const w = p
     .workers()
     .reverse()
-    .find((x) => x.type === "worker" && /worker-(lle|tiku)/.test(x.url));
+    .find((x) => x.type === "worker" && /worker-(lle|tiku|wd2|upp-omap1)/.test(x.url));
   // each target's own session: the page's, the worker's
   const on = [["page", (m, a) => p.send(m, a)], ...(w ? [["worker", (m, a) => b.cdp.send(m, a, w.session)]] : [])];
   for (const [, send] of on) {
@@ -343,7 +343,8 @@ const DRAWS = `new Promise((ok) => {
 
 /** The app opened, its phones and flash images listed. */
 async function openApp(p) {
-  await p.send("Page.navigate", { url: `${base}?flag.models.early=on&dsp=lle${query ? `&${query}` : ""}` });
+  const flags = "flag.models.early=on&flag.models.next=on&dsp=lle";
+  await p.send("Page.navigate", { url: `${base}?${flags}${query ? `&${query}` : ""}` });
   await until(
     async () => {
       const s = await state(p);

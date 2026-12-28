@@ -72,7 +72,7 @@ const PUBLIC_DIR = fileURLToPath(new URL("public", import.meta.url));
 const FAMILIES: string[] = readdirSync(
   fileURLToPath(new URL("../../libs/app/ngfxe-core/src/generated", import.meta.url)),
 )
-  .map((n) => /^firmware-([a-z0-9]+)\.json$/.exec(n)?.[1])
+  .map((n) => /^firmware-([a-z0-9-]+)\.json$/.exec(n)?.[1])
   .filter((f): f is string => f !== undefined);
 
 /** The worker's placeholder as the bundle writes it: a string in quotes of any kind (the minifier's are backticks). */

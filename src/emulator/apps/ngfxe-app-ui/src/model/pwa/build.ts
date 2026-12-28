@@ -88,10 +88,11 @@ export function unsummed(files: readonly BuildFile[], families: readonly string[
 /** The licence and notices beside the page: never kept. */
 const NOTICES: readonly string[] = ["LICENSE.txt", "NOTICE.txt", "THIRD-PARTY-NOTICES.txt"];
 
-/** Whether the file `file` is of the family `family`: its name holds the family's name as a word (`…_tiku_bg.wasm`,
- *  `worker-tiku-….js`). */
+/** Whether the file `file` is of the family `family`: its name holds the family's name as a word or words
+ *  (`…_tiku_bg.wasm`, `worker-tiku-….js`; of `upp-omap1`, `…_upp_omap1_bg.wasm`). */
 function ofFamily(file: string, family: string): boolean {
-  return file.split(/[-_.]/).includes(family);
+  const words = (s: string) => `-${s.replace(/[_.]/g, "-")}-`;
+  return words(file).includes(words(family));
 }
 
 /** Where a build file goes: kept at install, on use, or never; `families`: the families whose files are kept on use. */

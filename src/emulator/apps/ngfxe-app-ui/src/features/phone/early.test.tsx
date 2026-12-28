@@ -32,6 +32,17 @@ function asEarly(h: Harness, face: Pick<Face, "send_ways" | "files">): void {
   h.store.setState({ library: { ...library, phones }, phone: { ...phone, face: { ...phone.face, ...face } } });
 }
 
+/** What the uploader's line says of a phone of two flash memories, by what its second holds: with both files, and with the
+ *  image's alone. */
+const GALLERY = {
+  both: "Both of its flash memories: the NOR, and the NAND with the Gallery.",
+  one: "One of its two flash memories, the NOR. The Gallery is in the other, the NAND, so it starts empty. To keep the Gallery, add both files together.",
+};
+const SYSTEM = {
+  both: "Both of its flash memories: the NOR, and the NAND with its software and your files.",
+  one: "One of its two flash memories, the NOR. The phone doesn't start without the other, the NAND, which has its software and your files. Add both files together.",
+};
+
 /** A queue with one item the core refused, as the desktop's core tells it of a file dropped on its window. */
 const QUEUED: ContentView = {
   phone: "Demo Phone",
@@ -180,7 +191,10 @@ describe("a phone still being brought up", () => {
     expect(snapshot).toEqual(expect.any(String));
   });
 
-  it("says what its last import kept: the NOR alone, or both of its flash memories", async () => {
+  it.each([
+    [MODEL, PRODUCT, GALLERY],
+    ["Nokia 9500 Communicator", "RA-2", SYSTEM],
+  ])("says what the %s's last import kept: the NOR alone, or both flash memories", async (model, product, words) => {
     const h = await started({ tickMs: 20 });
     const { library } = h.store.getState();
     const image = library?.images.find((i) => i.why == null);
@@ -188,27 +202,25 @@ describe("a phone still being brought up", () => {
     renderIn(h, <App />);
     const report = { images: 1, phones: 0, left_out: [], notes: [] };
     act(() => {
-      const images = [{ ...image, product: PRODUCT, model: `${MODEL} (${PRODUCT})` }];
+      const images = [{ ...image, product, model: `${model} (${product})` }];
       h.store.setState({ library: { ...library, images } });
-      h.store.getState().openModel(PRODUCT);
+      h.store.getState().openModel(product);
     });
     const line = () => document.querySelector("[data-upload-line]")?.textContent;
     // before any import: what an image of it is, both of its flash memories
     await waitFor(() => {
-      expect(line()).toBe("Both of its flash memories: the NOR, and the NAND with the Gallery.");
+      expect(line()).toBe(words.both);
     });
     // the NOR alone: what is left out, and how to keep it
     act(() => {
       h.store.setState({ lastImport: { added: [image.key], report } });
     });
-    expect(line()).toBe(
-      "One of its two flash memories, the NOR. The Gallery is in the other, the NAND, so it starts empty. To keep the Gallery, add both files together.",
-    );
+    expect(line()).toBe(words.one);
     // both files: its NAND kept with it
     act(() => {
       h.store.setState({ lastImport: { added: [image.key], report: { ...report, media: 1 } } });
     });
-    expect(line()).toBe("Both of its flash memories: the NOR, and the NAND with the Gallery.");
+    expect(line()).toBe(words.both);
   });
 
   it("says in its image's row what the image holds, its size with its NAND's, the revision kept whole", async () => {
@@ -241,7 +253,7 @@ describe("a phone still being brought up", () => {
 
   it("says a model of one flash memory is its whole flash in one file, with no NOR said of its image", async () => {
     // the families whose phones have their whole flash in the image (the 7610's die: its two NOR dies end to end)
-    const whole = FAMILIES.filter((f) => !f.nand).flatMap((f) => f.table.models);
+    const whole = FAMILIES.filter((f) => f.nand === null).flatMap((f) => f.table.models);
     expect(whole.length).toBeGreaterThan(0);
     const h = await started({ tickMs: 20 });
     const { library } = h.store.getState();

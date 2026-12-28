@@ -23,7 +23,7 @@ import {
 import { committedIn } from "./kept.mjs";
 
 /** The core's own worker as the build names it: neither its maker's nor a second one's. */
-const CORE = /\/worker(-(lle|tiku|wd2))?-[\w-]{8}\.js/;
+const CORE = /\/worker(-(lle|tiku|wd2|upp-omap1))?-[\w-]{8}\.js/;
 
 /** What ends a core, run in its worker. `panic`: a clock that fails once under the module's own code leaves its state
  *  borrowed, so the next call into it panics as a fault of its own does. `error`: an error nobody catches ends the
