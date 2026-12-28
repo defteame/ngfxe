@@ -708,6 +708,15 @@ frame, not the browser:
 - in code `useFrame()` for the size, `boxOf` for an element's box, `pointOf` for where a pointer is, `elementAt` for what
   lies at a point. In an unturned page they are the browser's own numbers.
 
+Three things follow the page's sides by themselves, so a component writes them as for an upright page:
+
+- the variants `landscape:`, `portrait:`, `sm:`, `md:`, `max-sm:` and `max-md:` go by the page, and so does the layout's
+  `orientation`. In an unturned page they are Tailwind's own;
+- a box that scrolls one way alone is `scroll-down` or `scroll-across`, not an `overflow-x-hidden` beside an
+  `overflow-y-auto`: in a turned page Chrome gives a finger no scroll where the other axis is hidden;
+- a surface that keeps one direction for itself names it by the page (`--pan-down`, `--pan-across`), not by the window's
+  `pan-y` and `pan-x`.
+
 ## The shells
 
 The running phone's page is drawn in one of three shells around one stage. All three are built from the same

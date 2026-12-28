@@ -4,23 +4,21 @@
   "layout": {},
   "css": {},
   "token": {
-    "components/alert-dialog.tsx": 4,
+    "components/alert-dialog.tsx": 1,
     "components/button.tsx": 1,
     "components/checkbox.tsx": 2,
-    "components/command.tsx": 1,
-    "components/dialog.tsx": 3,
-    "components/form.tsx": 4,
+    "components/form.tsx": 3,
     "components/interactive.ts": 1,
     "components/meter.tsx": 1,
     "components/motion.tsx": 1,
     "components/native-select.tsx": 1,
     "components/radio-group.tsx": 2,
     "components/segmented.tsx": 1,
-    "components/sheet.tsx": 3,
+    "components/sheet.tsx": 2,
     "components/switch.tsx": 1,
     "components/tabs.tsx": 2,
     "gallery/Gallery.tsx": 3,
-    "patterns/bottom-sheet.tsx": 7
+    "patterns/bottom-sheet.tsx": 4
   },
   "motion": {},
   "spacing": {

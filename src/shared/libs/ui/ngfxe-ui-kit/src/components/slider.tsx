@@ -14,6 +14,7 @@
 
 import { useEffect, useRef, type ComponentProps, type PointerEvent, type Ref } from "react";
 
+import { boxOf, pointOf } from "../frame";
 import { byFinger, SLOP_PX } from "../tap";
 import { tokenPx } from "../tokens";
 import { cn } from "../utils";
@@ -24,9 +25,9 @@ const VALUE =
     ? undefined
     : Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
 
-/** The value at a point of the slider (client pixels), on its step: the thumb's travel is the track less a thumb. */
+/** The value at a point of the slider (the page's pixels), on its step: the thumb's travel is the track less a thumb. */
 function valueAt(el: HTMLInputElement, x: number): string {
-  const r = el.getBoundingClientRect();
+  const r = boxOf(el);
   const min = Number(el.min === "" ? 0 : el.min);
   const max = Number(el.max === "" ? 100 : el.max);
   const step = el.step === "" ? 1 : el.step === "any" ? 0 : Number(el.step);
@@ -74,35 +75,38 @@ function useSliderGround(input: { current: HTMLInputElement | null }) {
       const el = input.current;
       if (!live(el) || e.button !== 0 || at.current) return;
       const finger = byFinger(e);
-      at.current = { id: e.pointerId, x: e.clientX, y: e.clientY, finger, sliding: !finger, moved: false };
+      const { x, y } = pointOf(e);
+      at.current = { id: e.pointerId, x, y, finger, sliding: !finger, moved: false };
       if (finger) return;
       // the mouse: as the input's own press — the value under it, the keyboard on the slider, dragged until it lifts
       e.preventDefault();
       el.focus();
       e.currentTarget.setPointerCapture(e.pointerId);
-      at.current.moved = put(el, valueAt(el, e.clientX));
+      at.current.moved = put(el, valueAt(el, x));
     },
     onPointerMove(e: PointerEvent<HTMLSpanElement>) {
       const el = input.current;
       const g = at.current;
       if (!el || g?.id !== e.pointerId) return;
+      const { x, y } = pointOf(e);
       if (!g.sliding) {
-        const dx = Math.abs(e.clientX - g.x);
-        const dy = Math.abs(e.clientY - g.y);
+        const dx = Math.abs(x - g.x);
+        const dy = Math.abs(y - g.y);
         // along the slider past the slop: the finger slides it; across it, the browser scrolls (and cancels)
         if (dx <= SLOP_PX || dx < dy) return;
         g.sliding = true;
         e.currentTarget.setPointerCapture(e.pointerId);
       }
-      if (put(el, valueAt(el, e.clientX))) g.moved = true;
+      if (put(el, valueAt(el, x))) g.moved = true;
     },
     onPointerUp(e: PointerEvent<HTMLSpanElement>) {
       const el = input.current;
       const g = at.current;
       if (!el || g?.id !== e.pointerId) return;
       // a finger's tap: the value at the tap, as the input's own tap gives it
-      if (g.finger && !g.sliding && Math.hypot(e.clientX - g.x, e.clientY - g.y) <= SLOP_PX) {
-        if (put(el, valueAt(el, e.clientX))) g.moved = true;
+      const { x, y } = pointOf(e);
+      if (g.finger && !g.sliding && Math.hypot(x - g.x, y - g.y) <= SLOP_PX) {
+        if (put(el, valueAt(el, x))) g.moved = true;
       }
       end(true);
     },
@@ -161,7 +165,11 @@ function Slider({ className, ref, ...props }: ComponentProps<"input">) {
   return (
     // the ground: a phone's or a tablet's pointers come to it (the input lets them through), and a finger across it
     // scrolls
-    <span className="relative block w-full min-w-0 touch-pan-y touch-pinch-zoom" data-slot="slider-ground" {...ground}>
+    <span
+      className="relative block w-full min-w-0 [touch-action:var(--pan-down)_pinch-zoom]"
+      data-slot="slider-ground"
+      {...ground}
+    >
       <input
         ref={both(input, ref)}
         type="range"

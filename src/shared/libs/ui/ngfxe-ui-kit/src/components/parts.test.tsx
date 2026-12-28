@@ -172,7 +172,7 @@ describe("the choices", () => {
     // the words stand between two columns of space that give way in a narrow window alone
     const item = screen.getByRole("radio", { name: "Service message" });
     const sides = await cssOf(classesOf(item));
-    expect(sides).toMatch(/--words-side:\s*clamp\(0\.25rem,\s*5vw - 0\.7rem,\s*0\.75rem\)/);
+    expect(sides).toMatch(/--words-side:\s*clamp\(0\.25rem,\s*var\(--view-w\) \* 0\.05 - 0\.7rem,\s*0\.75rem\)/);
     expect(sides).toMatch(
       /grid-template-columns:\s*minmax\(var\(--words-side\),\s*0\.75rem\) auto minmax\(var\(--words-side\),\s*0\.75rem\)/,
     );

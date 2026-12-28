@@ -223,7 +223,7 @@ export function InstallPanel({ at = "column" }: { at?: "column" | "band" | "low"
         <div
           ref={list}
           className={cn(
-            "-mx-3 min-h-0 flex-1 scroll-gutter overflow-x-hidden overflow-y-auto phone:-mx-2",
+            "-mx-3 min-h-0 flex-1 scroll-gutter scroll-down phone:-mx-2",
             // the keyboard's focus comes into sight clear of the heading that stays, its ring whole
             "scroll-pt-12 scroll-pb-2",
             toFoot && "-mb-3 phone:-mb-2",

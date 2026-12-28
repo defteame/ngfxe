@@ -10,9 +10,11 @@
 //   the bottom, menus are sheets), else `large`;
 // - orientation: `landscape` (wider than tall) or upright.
 //
-// The answers come from `matchMedia` through one external store, so every reader agrees and re-renders together; a
-// `LayoutProvider` sets a layout on a subtree, whole or in part (a test, the gallery's boards, a host that knows better
-// than the media). A presentation is chosen when an overlay opens and kept until it closes (`usePresentation`).
+// The answers come from `matchMedia` and, for the orientation, from how the page lies in the window (`./frame.ts`: a
+// turned page is wide in an upright window, and phone-shaped both ways), through one external store, so every reader
+// agrees and re-renders together; a `LayoutProvider` sets a layout on a subtree, whole or in part (a test, the
+// gallery's boards, a host that knows better than the media). A presentation is chosen when an overlay opens and kept
+// until it closes (`usePresentation`).
 
 import {
   createContext,
@@ -25,6 +27,8 @@ import {
   type Ref,
   type RefCallback,
 } from "react";
+
+import { onFrame, pageTurned } from "./frame";
 
 export type Density = "compact" | "comfortable";
 
@@ -41,7 +45,7 @@ export interface Pointer {
 /** The window's class: a phone-shaped window, or a larger one. */
 export type Viewport = "phone" | "large";
 
-/** The window upright (as tall as wide, or taller) or turned on its side. */
+/** The page upright (as tall as wide, or taller) or on its side. */
 export type Orientation = "portrait" | "landscape";
 
 export interface Layout {
@@ -101,7 +105,7 @@ export function readLayout(win: Partial<Pick<Window, "matchMedia">> | null = med
     density: is(QUERIES.compact) ? "compact" : "comfortable",
     pointer: { fine: is(QUERIES.fine), coarse: is(QUERIES.coarse), hover: is(QUERIES.hover) },
     viewport: is(QUERIES.phone) ? "phone" : "large",
-    orientation: is(QUERIES.landscape) ? "landscape" : "portrait",
+    orientation: pageTurned() || is(QUERIES.landscape) ? "landscape" : "portrait",
   };
 }
 
@@ -118,6 +122,8 @@ export function withLayout(l: Layout, part: LayoutPart | null): Layout {
 
 let current: Layout | null = null;
 const listeners = new Set<() => void>();
+/** Follows the page's frame no more. */
+let unframe = (): void => undefined;
 
 function media(): Pick<Window, "matchMedia"> | null {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window : null;
@@ -126,13 +132,15 @@ function media(): Pick<Window, "matchMedia"> | null {
 function subscribe(f: () => void): () => void {
   listeners.add(f);
   const win = media();
-  if (listeners.size === 1 && win) {
-    for (const q of Object.values(QUERIES)) win.matchMedia(q).addEventListener("change", changed);
+  if (listeners.size === 1) {
+    unframe = onFrame(changed);
+    if (win) for (const q of Object.values(QUERIES)) win.matchMedia(q).addEventListener("change", changed);
   }
   return () => {
     listeners.delete(f);
-    if (listeners.size === 0 && win) {
-      for (const q of Object.values(QUERIES)) win.matchMedia(q).removeEventListener("change", changed);
+    if (listeners.size === 0) {
+      unframe();
+      if (win) for (const q of Object.values(QUERIES)) win.matchMedia(q).removeEventListener("change", changed);
     }
   };
 }

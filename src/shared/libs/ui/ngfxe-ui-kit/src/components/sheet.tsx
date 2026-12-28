@@ -88,17 +88,17 @@ function SheetContent({
         data-slot="sheet-content"
         style={top === undefined && start === undefined ? style : { ...style, top, [side]: start }}
         className={cn(
-          "group/sheet fixed z-(--z-overlay) flex flex-col overflow-clip border-edge bg-popover pb-[env(safe-area-inset-bottom,0px)] text-popover-foreground shadow-overlay data-[state=closed]:animate-out data-[state=closed]:duration-(--dur-panel-out) data-[state=closed]:ease-in data-[state=open]:animate-in data-[state=open]:duration-(--dur-panel) data-[state=open]:ease-out",
-          top === undefined && "pt-[env(safe-area-inset-top,0px)]",
+          "group/sheet fixed z-(--z-overlay) flex flex-col overflow-clip border-edge bg-popover pb-(--safe-bottom) text-popover-foreground shadow-overlay data-[state=closed]:animate-out data-[state=closed]:duration-(--dur-panel-out) data-[state=closed]:ease-in data-[state=open]:animate-in data-[state=open]:duration-(--dur-panel) data-[state=open]:ease-out",
+          top === undefined && "pt-(--safe-top)",
           side !== "bottom" && (top === undefined ? "inset-y-0 h-full" : "bottom-0"),
           side === "right" &&
             "right-0 w-[min(24rem,calc(100%-2.5rem))] border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right max-sm:w-full max-sm:border-l-0",
-          side === "right" && start === undefined && "pr-[env(safe-area-inset-right,0px)]",
+          side === "right" && start === undefined && "pr-(--safe-right)",
           side === "left" &&
             "left-0 w-[min(24rem,calc(100%-2.5rem))] border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
-          side === "left" && start === undefined && "pl-[env(safe-area-inset-left,0px)]",
+          side === "left" && start === undefined && "pl-(--safe-left)",
           side === "bottom" &&
-            "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-xl border-x border-t pt-0 pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+            "inset-x-0 bottom-0 max-h-[calc(var(--view-h)*0.85)] rounded-t-xl border-x border-t pt-0 pr-(--safe-right) pl-(--safe-left) data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
           className,
         )}
         {...props}
@@ -121,7 +121,7 @@ function SheetContent({
  *  padding: the kit's, else 1rem), its focus ring inside so the sheet's top edge never cuts it. */
 function SheetCorner() {
   return (
-    <div className="absolute top-[calc(1rem+env(safe-area-inset-top,0px))] right-[calc(1rem+env(safe-area-inset-right,0px))] flex h-(--text-title--line-height) items-center group-has-[[data-slot=sheet-header]]/sheet:top-[calc(1.25rem+env(safe-area-inset-top,0px))]">
+    <div className="absolute top-[calc(1rem+var(--safe-top))] right-[calc(1rem+var(--safe-right))] flex h-(--text-title--line-height) items-center group-has-[[data-slot=sheet-header]]/sheet:top-[calc(1.25rem+var(--safe-top))]">
       <SheetPrimitive.Close
         aria-label="Close"
         data-slot="sheet-close"

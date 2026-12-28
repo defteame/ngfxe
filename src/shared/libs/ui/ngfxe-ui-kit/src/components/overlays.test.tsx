@@ -118,7 +118,7 @@ describe("the one frame", () => {
     expect(start?.textContent).toBe("Export first");
     expect(classes(start)).toContain("mr-auto");
     expect(slot("dialog-footer")?.firstElementChild).toBe(start);
-    expect(classes(slot("dialog-content"))).toContain("max-w-[min(64rem,calc(100vw-4*var(--spacing-pad)))]");
+    expect(classes(slot("dialog-content"))).toContain("max-w-[min(64rem,calc(var(--view-w)-4*var(--spacing-pad)))]");
   });
 
   it("opens on the control it names, else its first", () => {
@@ -243,7 +243,7 @@ describe("a dialog whose top stays where it opened", () => {
       cleanup();
       return got;
     };
-    const top = "mt-[max(var(--spacing-pad),8dvh)]";
+    const top = "mt-[max(var(--spacing-pad),var(--view-h)*0.08)]";
     const has = (got: string[]) => [got.includes(top), got.includes("phone:h-full")];
     expect(has(opened(false))).toEqual([false, false]);
     expect(has(opened(true))).toEqual([true, true]);
@@ -452,7 +452,7 @@ describe("a sheet's parts", () => {
           side="left"
           aria-describedby={undefined}
           close={false}
-          inset={{ top: "3rem", start: "calc(var(--chrome-rail) + env(safe-area-inset-left, 0px))" }}
+          inset={{ top: "3rem", start: "calc(var(--chrome-rail) + var(--safe-left))" }}
         >
           <SheetTitle>Status</SheetTitle>
           <SheetClose asChild>
@@ -467,8 +467,8 @@ describe("a sheet's parts", () => {
     expect(content?.style.left).toContain("--chrome-rail");
     expect(classes(content)).toEqual(expect.arrayContaining(["bottom-0"]));
     expect(classes(content)).not.toContain("h-full");
-    expect(classes(content)).not.toContain("pt-[env(safe-area-inset-top,0px)]");
-    expect(classes(content)).not.toContain("pl-[env(safe-area-inset-left,0px)]");
+    expect(classes(content)).not.toContain("pt-(--safe-top)");
+    expect(classes(content)).not.toContain("pl-(--safe-left)");
     // its scrim from the same top, the bar left in sight
     expect(slot("sheet-overlay")?.style.top).toBe("3rem");
     // one close: the head's

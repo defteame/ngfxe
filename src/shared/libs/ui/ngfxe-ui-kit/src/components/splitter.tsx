@@ -9,6 +9,7 @@
 
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
+import { pointOf } from "../frame";
 import { cn } from "../utils";
 import { interactive } from "./interactive";
 
@@ -57,7 +58,7 @@ function Splitter({
   const clamp = (v: number) => Math.round(Math.min(most, Math.max(least, v)));
   // the pane grows as the splitter moves away from it
   const sign = pane === "before" ? 1 : -1;
-  const along = (e: { readonly clientX: number; readonly clientY: number }) => (vertical ? e.clientX : e.clientY);
+  const along = (e: Parameters<typeof pointOf>[0]) => (vertical ? pointOf(e).x : pointOf(e).y);
   const end = (e: PointerEvent<HTMLDivElement>) => {
     if (hold.current?.id !== e.pointerId) return;
     hold.current = null;

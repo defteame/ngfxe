@@ -74,7 +74,7 @@ function DialogOverlay({ className, ...props }: ComponentProps<typeof DialogPrim
  *  its content or the window less a margin at each end; its buttons side by side, as wide as a finger needs. The same
  *  docked motion as on an upright phone. */
 const LANDSCAPE_DOCK =
-  "phone:landscape:top-2 phone:landscape:bottom-2 phone:landscape:mx-auto phone:landscape:mt-auto phone:landscape:rounded-b-xl phone:landscape:border-x phone:landscape:border-b phone:landscape:max-h-[calc(100dvh-1rem)]";
+  "phone:landscape:top-2 phone:landscape:bottom-2 phone:landscape:mx-auto phone:landscape:mt-auto phone:landscape:rounded-b-xl phone:landscape:border-x phone:landscape:border-b phone:landscape:max-h-[calc(var(--view-h)-1rem)]";
 const LANDSCAPE_FOOT = "phone:landscape:flex-row phone:landscape:[&>*]:w-auto phone:landscape:[&>*]:flex-1";
 
 /** Whether a foot stands stacked: on an upright phone-shaped window (`phone:flex-col`), unless it stays a row
@@ -117,23 +117,23 @@ const DIALOG_SIZES = {
   /** a reading: the log, the credits */
   reading: "max-w-3xl",
   /** a text to edit (the key map) */
-  code: "max-w-[min(64rem,calc(100vw-4*var(--spacing-pad)))]",
+  code: "max-w-[min(64rem,calc(var(--view-w)-4*var(--spacing-pad)))]",
 } as const;
 
 /** Each size's width on a phone turned on its side, capped by the window less its gutters. */
 const LANDSCAPE_SIZES = {
-  small: "phone:landscape:max-w-[min(28rem,calc(100vw-2*var(--spacing-pad)))]",
-  default: "phone:landscape:max-w-[min(32rem,calc(100vw-2*var(--spacing-pad)))]",
-  question: "phone:landscape:max-w-[min(34rem,calc(100vw-2*var(--spacing-pad)))]",
-  wide: "phone:landscape:max-w-[min(36rem,calc(100vw-2*var(--spacing-pad)))]",
-  form: "phone:landscape:max-w-[min(42rem,calc(100vw-2*var(--spacing-pad)))]",
-  reading: "phone:landscape:max-w-[min(48rem,calc(100vw-2*var(--spacing-pad)))]",
-  code: "phone:landscape:max-w-[min(64rem,calc(100vw-2*var(--spacing-pad)))]",
+  small: "phone:landscape:max-w-[min(28rem,calc(var(--view-w)-2*var(--spacing-pad)))]",
+  default: "phone:landscape:max-w-[min(32rem,calc(var(--view-w)-2*var(--spacing-pad)))]",
+  question: "phone:landscape:max-w-[min(34rem,calc(var(--view-w)-2*var(--spacing-pad)))]",
+  wide: "phone:landscape:max-w-[min(36rem,calc(var(--view-w)-2*var(--spacing-pad)))]",
+  form: "phone:landscape:max-w-[min(42rem,calc(var(--view-w)-2*var(--spacing-pad)))]",
+  reading: "phone:landscape:max-w-[min(48rem,calc(var(--view-w)-2*var(--spacing-pad)))]",
+  code: "phone:landscape:max-w-[min(64rem,calc(var(--view-w)-2*var(--spacing-pad)))]",
 } as const satisfies Record<keyof typeof DIALOG_SIZES, string>;
 
 /** A dialog whose top stays where it opened: its place, and the most it may grow to. */
 const TOP_KEPT =
-  "mx-auto mt-[max(var(--spacing-pad),8dvh)] mb-auto max-h-[calc(100dvh-max(var(--spacing-pad),8dvh)-var(--spacing-pad)-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]";
+  "mx-auto mt-[max(var(--spacing-pad),var(--view-h)*0.08)] mb-auto max-h-[calc(var(--view-h)-max(var(--spacing-pad),var(--view-h)*0.08)-var(--spacing-pad)-var(--safe-top)-var(--safe-bottom))]";
 
 const dialogLayout = cva("", {
   variants: {
@@ -142,7 +142,7 @@ const dialogLayout = cva("", {
      *  tighter. */
     layout: {
       plain: "phone:landscape:pb-5",
-      sections: "gap-0 p-0 phone:p-0 phone:pb-[env(safe-area-inset-bottom,0px)]",
+      sections: "gap-0 p-0 phone:p-0 phone:pb-(--safe-bottom)",
     },
     /** At the window's left, the page beside it seen (the overlay does not dim it). */
     beside: { false: "", true: "left-4" },
@@ -191,11 +191,11 @@ function DialogContent({
         data-layout={layout}
         className={cn(
           // its words' last lines never a word alone (`text-pretty`, which its text inherits)
-          "group/dialog fixed inset-0 z-(--z-overlay) flex h-fit max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] w-full flex-col gap-4 overflow-clip rounded-xl border border-edge bg-popover p-6 text-pretty text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=closed]:duration-(--dur-panel-out) data-[state=closed]:ease-in data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--dur-panel) data-[state=open]:ease-(--ease-spring) data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98",
+          "group/dialog fixed inset-0 z-(--z-overlay) flex h-fit max-h-[calc(var(--view-h)-2rem-var(--safe-top)-var(--safe-bottom))] w-full flex-col gap-4 overflow-clip rounded-xl border border-edge bg-popover p-6 text-pretty text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=closed]:duration-(--dur-panel-out) data-[state=closed]:ease-in data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--dur-panel) data-[state=open]:ease-(--ease-spring) data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98",
           DIALOG_SIZES[size],
           // on a phone-shaped window a sheet at the bottom: the whole width, the page's gutter at its sides, the home
           // indicator's room below it; on a phone turned on its side, its size's width, centred
-          "phone:inset-x-0 phone:top-auto phone:bottom-0 phone:m-0 phone:max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.5rem)] phone:max-w-none phone:rounded-b-none phone:border-x-0 phone:border-b-0 phone:px-pad phone:pt-5 phone:pb-[max(env(safe-area-inset-bottom,0px),1.25rem)] phone:data-[state=closed]:slide-out-to-bottom phone:data-[state=open]:zoom-in-100 phone:data-[state=open]:slide-in-from-bottom",
+          "phone:inset-x-0 phone:top-auto phone:bottom-0 phone:m-0 phone:max-h-[calc(var(--view-h)-var(--safe-top)-0.5rem)] phone:max-w-none phone:rounded-b-none phone:border-x-0 phone:border-b-0 phone:px-pad phone:pt-5 phone:pb-[max(var(--safe-bottom),1.25rem)] phone:data-[state=closed]:slide-out-to-bottom phone:data-[state=open]:zoom-in-100 phone:data-[state=open]:slide-in-from-bottom",
           LANDSCAPE_DOCK,
           LANDSCAPE_SIZES[size],
           dialogLayout({ layout, beside, grows }),

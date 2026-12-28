@@ -16,6 +16,8 @@
 // A control that must take the finger at once (the phone's keys, the app's drags) is not part of a scrolling area: its
 // box has `touch-action: none` and its own handlers.
 
+import { pointOf } from "./frame";
+
 /** How far a finger may move from where it went down and still tap, CSS pixels (Android's touch slop is 8 dp, iOS's
  *  about 10 pt). */
 export const SLOP_PX = 10;
@@ -50,7 +52,8 @@ function mine(d: Down | null, e: PointerLike): Down | null {
 }
 
 function far(d: Down, e: PointerLike, slop: number): boolean {
-  return Math.hypot(e.clientX - d.x, e.clientY - d.y) > slop;
+  const { x, y } = pointOf(e);
+  return Math.hypot(x - d.x, y - d.y) > slop;
 }
 
 /**
@@ -76,7 +79,7 @@ export class FingerTap {
       this.#ended = null;
       return;
     }
-    this.#down = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    this.#down = { id: e.pointerId, ...pointOf(e) };
     this.#still = true;
     this.#ended = null;
   }
@@ -167,7 +170,7 @@ export class FingerPress {
 
   down(e: PointerLike): void {
     if (!byFinger(e) || (e.button ?? 0) !== 0 || this.#down) return;
-    this.#down = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    this.#down = { id: e.pointerId, ...pointOf(e) };
     if (Number.isFinite(this.#holdAfter)) {
       this.#timer = this.#clock.set(() => {
         this.#timer = null;

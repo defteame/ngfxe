@@ -63,6 +63,7 @@ import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon
 import { useEffect, useReducer, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Toaster as Sonner, toast, useSonner, type ExternalToast, type ToasterProps } from "sonner";
 
+import { boxOf, frameNow } from "../frame";
 import { useLayout } from "../layout";
 import { onToastClear, toastClearBoxes, toastClearVersion } from "../toast-clear";
 import { tokenPx } from "../tokens";
@@ -270,10 +271,10 @@ export function laneKept(
 
 /** A plain page's toasts: under a finger, below the top bar and the safe area; under a pointer, above the status bar
  *  (`--toast-under-bar`, `--toast-above-bar`). */
-const UNDER_BAR = "calc(env(safe-area-inset-top, 0px) + var(--toast-under-bar))";
+const UNDER_BAR = "calc(var(--safe-top) + var(--toast-under-bar))";
 const ABOVE_BAR = "var(--toast-above-bar)";
 
-/** Where a toast stands while overlays (dialogs, sheets, menus, popovers) are open (window pixels, `vw` × `vh`): `as`
+/** Where a toast stands while overlays (dialogs, sheets, menus, popovers) are open (the page's pixels, `vw` × `vh`): `as`
  *  where clear of them; else top centre under the bar where it keeps 8 px from every overlay (above a dialog, beside a
  *  menu); else null (the notice waits). With `as` null, the page's own place at the top (`top`) or the bottom. On a
  *  phone-shaped window (`phone`) every toast stands at the top centre while an overlay is open, where there is room
@@ -564,12 +565,12 @@ export function useToastsShown(): boolean {
 function marked(): ToastBox[] {
   if (typeof document === "undefined") return [];
   return [...document.querySelectorAll("[data-toast-clear]")].map((e) => {
-    const r = e.getBoundingClientRect();
-    return { left: r.left, top: r.top, width: r.width, height: r.height };
+    const { left, top, width, height } = boxOf(e);
+    return { left, top, width, height };
   });
 }
 
-/** The share of the window's height a toast's words fill at most before they scroll. */
+/** The share of the page's height a toast's words fill at most before they scroll. */
 const WORDS_MOST = 0.6;
 
 /** How a measuring copy of a toast is laid: hidden, far above the page, at its words' own height. Its list anchors
@@ -594,12 +595,12 @@ export const MEASURING: Readonly<Partial<CSSStyleDeclaration>> = {
 };
 
 /** The front toast's words' height at a width (its padding apart), CSS pixels: a hidden copy of it laid at that width
- *  in its own list (`MEASURING`), up to `WORDS_MOST` of the window's height; 0 while no toast is shown. */
+ *  in its own list (`MEASURING`), up to `WORDS_MOST` of the page's height; 0 while no toast is shown. */
 function frontWords(host: HTMLElement | null): (width: number) => number {
   const front = host?.querySelector<HTMLElement>('[data-sonner-toast][data-front="true"]:not([data-toast-measure])');
   const list = front?.parentElement;
   if (!front || !list) return () => 0;
-  const most = WORDS_MOST * window.innerHeight - 32;
+  const most = WORDS_MOST * frameNow().height - 32;
   const seen = new Map<number, number>();
   return (width) => {
     const w = Math.round(width);
@@ -612,7 +613,7 @@ function frontWords(host: HTMLElement | null): (width: number) => number {
     const words = copy.querySelector<HTMLElement>("[data-content]");
     if (words) words.style.maxHeight = "none";
     list.appendChild(copy);
-    const h = Math.min(most, Math.ceil(copy.getBoundingClientRect().height));
+    const h = Math.min(most, Math.ceil(boxOf(copy).height));
     copy.remove();
     seen.set(w, h);
     return h;
@@ -672,8 +673,7 @@ function Toaster({
   // on a plain page, at the top under a finger; under a pointer too once it stepped up there
   const top =
     phone || !l.pointer.hover || (!shown && standing?.lane === null && front !== undefined && standing.toast === front);
-  const vw = typeof window === "undefined" ? 0 : window.innerWidth;
-  const vh = typeof window === "undefined" ? 0 : window.innerHeight;
+  const { width: vw, height: vh } = typeof window === "undefined" ? { width: 0, height: 0 } : frameNow();
   const clear = clearOfOverlays(
     placed ? { left: placed.left, top: placed.top, width: placed.width, height: placed.height } : null,
     top,

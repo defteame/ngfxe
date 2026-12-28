@@ -77,9 +77,9 @@ describe("a notice's words", () => {
     // nothing cuts them: no clamp, no ellipsis, no single line, nothing hidden
     expect(rules).not.toMatch(/line-clamp|text-overflow|white-space: nowrap|display: none/);
     expect(rules).toContain(
-      ".toaster [data-sonner-toast] [data-content] { max-height: var(--toast-words); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-gutter: stable; }",
+      ".toaster [data-sonner-toast] [data-content] { max-height: var(--toast-words); overflow-y: auto; overscroll-behavior: contain; touch-action: var(--pan-down); scrollbar-gutter: stable; }",
     );
-    expect(rules).toContain("--toast-words: calc(60dvh - 2rem);");
+    expect(rules).toContain("--toast-words: calc(var(--view-h) * 0.6 - 2rem);");
     // in a lane, the room it found for the words (`toastLane`), however many lines they take
     for (const lane of [
       "--toast-words: calc(var(--toast-room) - 2rem); max-height: var(--toast-room);",

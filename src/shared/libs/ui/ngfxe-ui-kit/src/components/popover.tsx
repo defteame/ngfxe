@@ -120,7 +120,7 @@ function PopoverContent({
           data-slot="popover-content"
           aria-label={heading ? undefined : title}
           className={cn(
-            "flex max-h-(--available-height) w-72 max-w-(--available-width) flex-col gap-2 overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border border-edge bg-popover p-3 text-body text-popover-foreground shadow-menu transition-opacity duration-(--dur) ease-(--ease-out) outline-none data-[ending-style]:opacity-0 data-[ending-style]:duration-(--dur-fast) data-[ending-style]:ease-(--ease-in) data-[starting-style]:opacity-0",
+            "flex max-h-(--available-height) w-72 max-w-(--available-width) flex-col gap-2 scroll-down overscroll-contain rounded-lg border border-edge bg-popover p-3 text-body text-popover-foreground shadow-menu transition-opacity duration-(--dur) ease-(--ease-out) outline-none data-[ending-style]:opacity-0 data-[ending-style]:duration-(--dur-fast) data-[ending-style]:ease-(--ease-in) data-[starting-style]:opacity-0",
             className,
           )}
           {...props}

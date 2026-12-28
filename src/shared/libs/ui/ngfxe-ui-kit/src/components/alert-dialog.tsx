@@ -43,7 +43,7 @@ const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
 
 /** A confirmation's width where it is not a sheet: a question's, or (`question`) one with room for its choices' words,
  *  scrolling within the window's height. */
-const ALERT_SIZES = { default: "", question: "max-h-[calc(100dvh-2rem)] max-w-[34rem]" } as const;
+const ALERT_SIZES = { default: "", question: "max-h-[calc(var(--view-h)-2rem)] max-w-[34rem]" } as const;
 
 function AlertDialogContent({
   className,
@@ -67,11 +67,11 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         className={cn(
           // its words' last lines never a word alone (`text-pretty`, which its text inherits)
-          "fixed inset-0 z-(--z-overlay) m-auto grid h-fit max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] w-full max-w-lg gap-4 overflow-y-auto overscroll-contain rounded-xl border border-edge bg-popover px-6 pt-5 pb-4 text-pretty text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=closed]:duration-(--dur-panel-out) data-[state=closed]:ease-in data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--dur-panel) data-[state=open]:ease-(--ease-spring) data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98",
-          "phone:inset-x-0 phone:top-auto phone:bottom-0 phone:m-0 phone:max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.5rem)] phone:max-w-none phone:rounded-b-none phone:border-x-0 phone:border-b-0 phone:px-pad phone:pt-5 phone:pb-[max(env(safe-area-inset-bottom,0px),1rem)] phone:data-[state=closed]:slide-out-to-bottom phone:data-[state=open]:zoom-in-100 phone:data-[state=open]:slide-in-from-bottom",
+          "fixed inset-0 z-(--z-overlay) m-auto grid h-fit max-h-[calc(var(--view-h)-2rem-var(--safe-top)-var(--safe-bottom))] w-full max-w-lg gap-4 overflow-y-auto overscroll-contain rounded-xl border border-edge bg-popover px-6 pt-5 pb-4 text-pretty text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=closed]:duration-(--dur-panel-out) data-[state=closed]:ease-in data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--dur-panel) data-[state=open]:ease-(--ease-spring) data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98",
+          "phone:inset-x-0 phone:top-auto phone:bottom-0 phone:m-0 phone:max-h-[calc(var(--view-h)-var(--safe-top)-0.5rem)] phone:max-w-none phone:rounded-b-none phone:border-x-0 phone:border-b-0 phone:px-pad phone:pt-5 phone:pb-[max(var(--safe-bottom),1rem)] phone:data-[state=closed]:slide-out-to-bottom phone:data-[state=open]:zoom-in-100 phone:data-[state=open]:slide-in-from-bottom",
           LANDSCAPE_DOCK,
           // turned on its side, its own width, capped by the window less its gutters
-          "phone:landscape:max-w-[min(32rem,calc(100vw-2*var(--spacing-pad)))]",
+          "phone:landscape:max-w-[min(32rem,calc(var(--view-w)-2*var(--spacing-pad)))]",
           ALERT_SIZES[size],
           className,
         )}

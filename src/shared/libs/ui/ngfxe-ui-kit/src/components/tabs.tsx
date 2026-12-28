@@ -34,6 +34,7 @@ import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useLayoutEffect, useState, type ComponentProps } from "react";
 
+import { boxOf } from "../frame";
 import { cn } from "../utils";
 import { interactive } from "./interactive";
 
@@ -56,7 +57,7 @@ const tabsListVariants = cva("group/tabs-list inline-flex w-fit items-center tex
       strip: "@container/strip h-auto w-full shrink-0 justify-stretch bg-transparent hairline-b",
       /* a panel's or sheet's row: its hairline drawn inside it, so a wide row scrolls across (its bar hidden) and the
          chosen tab's line stands whole over the hairline */
-      line: "h-control w-full shrink-0 scroll-fade-x [scrollbar-width:none] justify-start gap-1 overflow-x-auto overflow-y-hidden bg-transparent hairline-b [&::-webkit-scrollbar]:hidden",
+      line: "h-control w-full shrink-0 scroll-fade-x [scrollbar-width:none] justify-start gap-1 scroll-across bg-transparent hairline-b [&::-webkit-scrollbar]:hidden",
       /* a page's own tabs (a model's page): the page's rhythm, 40 px in both densities, a neutral raised thumb */
       page: "h-auto min-h-tab-page justify-start gap-0.5 rounded-md bg-tint p-0.5",
     },
@@ -78,10 +79,10 @@ function holdChosenInView(list: HTMLElement): () => void {
     if (tab === null) return;
     const css = getComputedStyle(list);
     const pad = (v: string) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0);
-    const room = list.getBoundingClientRect();
+    const room = boxOf(list);
     const left = room.left + pad(css.scrollPaddingLeft);
     const right = room.right - pad(css.scrollPaddingRight);
-    const at = tab.getBoundingClientRect();
+    const at = boxOf(tab);
     if (at.left < left) list.scrollLeft -= left - at.left;
     else if (at.right > right) list.scrollLeft += at.right - right;
   };

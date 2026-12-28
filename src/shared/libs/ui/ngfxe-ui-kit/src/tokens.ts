@@ -66,7 +66,8 @@ export function tokenPx(name: `--${string}`): number {
   }
   probe.style.width = "";
   probe.style.width = `var(${name})`;
-  const px = probe.style.width === "" ? Number.NaN : probe.getBoundingClientRect().width;
+  // the width it is laid out at, whichever way the page lies in the window
+  const px = probe.style.width === "" ? Number.NaN : parseFloat(getComputedStyle(probe).width);
   // a value the page cannot lay out yet (happy-dom, no stylesheet) is read from its text: px, or rem at 16 px
   const v = px > 0 || readToken(name) === "0px" ? px : parseLength(readToken(name));
   pixels.set(name, v);

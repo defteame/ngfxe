@@ -8,7 +8,9 @@
 
 import { useCallback, type RefCallback } from "react";
 
-/** A box of the window, CSS pixels. */
+import { boxOf } from "./frame";
+
+/** A box on the page, CSS pixels. */
 export interface ClearBox {
   left: number;
   top: number;
@@ -26,9 +28,9 @@ function told(): void {
   for (const f of [...listeners]) f();
 }
 
-function boxOf(el: Element): ClearBox {
-  const r = el.getBoundingClientRect();
-  return { left: r.left, top: r.top, width: r.width, height: r.height };
+function clearBox(el: Element): ClearBox {
+  const { left, top, width, height } = boxOf(el);
+  return { left, top, width, height };
 }
 
 /** Calls `told` whenever the element's box is another than it was, as it changes size, ends a move or is put elsewhere
@@ -37,9 +39,9 @@ function boxOf(el: Element): ClearBox {
  *  drawn, such as a page's bar giving way to a narrower window. That may resize the element within the delivery: the
  *  browser's "ResizeObserver loop" error. */
 function watchBox(el: Element): () => void {
-  let was = boxOf(el);
+  let was = clearBox(el);
   const look = () => {
-    const now = boxOf(el);
+    const now = clearBox(el);
     const same = now.left === was.left && now.top === was.top && now.width === was.width && now.height === was.height;
     was = now;
     if (!same) told();
@@ -119,7 +121,7 @@ export function keepMenuClear(el: Element): () => void {
 export function toastClearBoxes(): ClearBox[] {
   return [...held].flatMap(([el, beside]) => {
     const other = beside();
-    return other === null ? [boxOf(el)] : [boxOf(el), boxOf(other)];
+    return other === null ? [clearBox(el)] : [clearBox(el), clearBox(other)];
   });
 }
 

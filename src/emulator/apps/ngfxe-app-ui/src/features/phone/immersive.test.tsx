@@ -82,8 +82,8 @@ describe("the immersive view", () => {
     expect(top()).toHaveAttribute("inert");
     // the stage keeps clear of the safe areas at the top and the bottom itself (the notch, the home indicator)
     const stage = document.querySelector("[data-stage-area]")?.parentElement;
-    expect(stage?.className).toContain("pt-[env(safe-area-inset-top,0px)]");
-    expect(stage?.className).toContain("pb-[env(safe-area-inset-bottom,0px)]");
+    expect(stage?.className).toContain("pt-(--safe-top)");
+    expect(stage?.className).toContain("pb-(--safe-bottom)");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     fireEvent.click(screen.getByRole("button", { name: "Show bars" }));
     expect(view()?.dataset.immersive).toBe("peek");

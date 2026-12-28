@@ -148,10 +148,7 @@ function CommandList({ className, ...props }: ComponentProps<typeof CommandPrimi
   return (
     <CommandPrimitive.List
       data-slot="command-list"
-      className={cn(
-        "max-h-[min(26rem,60dvh)] scroll-fade overflow-x-hidden overflow-y-auto overscroll-contain p-2",
-        className,
-      )}
+      className={cn("max-h-[min(26rem,var(--view-h)*0.6)] scroll-fade scroll-down overscroll-contain p-2", className)}
       {...props}
     />
   );

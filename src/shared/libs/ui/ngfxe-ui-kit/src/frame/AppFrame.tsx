@@ -78,9 +78,9 @@ export function AppFrame({
       </div>
       <div
         className={cn(
-          "flex min-h-0 min-w-0 pr-[env(safe-area-inset-right,0px)]",
-          (start === undefined || start === null) && "pl-[env(safe-area-inset-left,0px)]",
-          over && "pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]",
+          "flex min-h-0 min-w-0 pr-(--safe-right)",
+          (start === undefined || start === null) && "pl-(--safe-left)",
+          over && "pt-(--safe-top) pb-(--safe-bottom)",
         )}
         data-slot="app-frame-middle"
       >

@@ -317,7 +317,7 @@ describe("the menu's rail and panel", () => {
     expect(well).toHaveAttribute("data-surface", "well");
     expect(region.className).not.toContain("box-shadow");
     const scroller = must(well.querySelector<HTMLElement>("[data-menu-scroll]"));
-    expect(scroller.className).toContain("overflow-y-auto");
+    expect(scroller.className).toContain("scroll-down");
     expect(scroller.className).toContain("[scrollbar-gutter:stable]");
     // a control the keyboard focuses at its edge scrolls clear of it, its ring whole
     expect(scroller).toHaveAttribute("data-focus-room");

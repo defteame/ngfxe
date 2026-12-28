@@ -66,7 +66,7 @@ function Input({
 }
 
 /** A tall text's least height: half the window, at most 460 px. */
-const TALL = "min-h-[min(52dvh,460px)]";
+const TALL = "min-h-[min(var(--view-h)*0.52,460px)]";
 
 const textareaVariants = cva([FIELD, "px-3 py-2"], {
   variants: {

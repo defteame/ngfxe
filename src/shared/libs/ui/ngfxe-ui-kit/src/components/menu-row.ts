@@ -37,4 +37,4 @@ export const MENU_SEPARATOR = "-mx-1 my-1 h-px bg-border";
 
 /** A menu's surface, as wide as its widest row between its floor and its cap (each family adds the cap from the room
  *  its trigger leaves, and its height and motion). */
-export const MENU_SURFACE = `z-(--z-popover) w-max min-w-48 overflow-x-hidden overflow-y-auto overscroll-contain p-1 ${FLOATING}`;
+export const MENU_SURFACE = `z-(--z-popover) w-max min-w-48 scroll-down overscroll-contain p-1 ${FLOATING}`;

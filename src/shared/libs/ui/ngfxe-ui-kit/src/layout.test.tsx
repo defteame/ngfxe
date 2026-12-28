@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 // The layout model: read of a window's media (each answer its query's), a desktop's where there are none; a provider's
-// layout over the page's, whole or in part, nested ones adding to the outer; a presentation by the layout; the phone
-// query the same as the stylesheet's `phone` variant.
+// layout over the page's, whole or in part, nested ones adding to the outer; a turned page on its side; a presentation
+// by the layout; the phone query the same as the stylesheet's `phone` variant.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { askFrame, keepFrame, UPRIGHT } from "./frame";
 import {
   DensityScope,
   DESKTOP_LAYOUT,
@@ -47,6 +48,52 @@ describe("readLayout", () => {
 
   it("is a desktop's where the window has no media", () => {
     expect(readLayout({})).toBe(DESKTOP_LAYOUT);
+  });
+});
+
+describe("a page turned in an upright phone's window", () => {
+  const root = document.documentElement;
+  const upright = media(QUERIES.coarse, QUERIES.phone);
+  let off: (() => void) | null = null;
+
+  beforeEach(() => {
+    root.getBoundingClientRect = () => new DOMRect(0, 0, 390, 844);
+    for (const [name, value] of [["clientWidth", 390] as const, ["clientHeight", 844] as const])
+      Object.defineProperty(root, name, { configurable: true, value });
+    vi.stubGlobal("matchMedia", (q: string) => ({
+      matches: upright.matchMedia(q).matches,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    off = keepFrame();
+  });
+  afterEach(() => {
+    cleanup();
+    askFrame(UPRIGHT);
+    off?.();
+    vi.unstubAllGlobals();
+    root.removeAttribute("style");
+    for (const name of ["clientWidth", "clientHeight", "getBoundingClientRect"]) Reflect.deleteProperty(root, name);
+  });
+
+  it("is on its side and still a phone's", () => {
+    expect(readLayout(upright).orientation).toBe("portrait");
+    askFrame({ hold: "right" });
+    expect(readLayout(upright)).toMatchObject({ viewport: "phone", orientation: "landscape" });
+  });
+
+  it("tells its readers as it turns, though no media changes", () => {
+    const out: Layout[] = [];
+    render(<Show out={out} />);
+    expect(out.at(-1)?.orientation).toBe("portrait");
+    act(() => {
+      askFrame({ hold: "right" });
+    });
+    expect(out.at(-1)?.orientation).toBe("landscape");
+    act(() => {
+      askFrame(UPRIGHT);
+    });
+    expect(out.at(-1)?.orientation).toBe("portrait");
   });
 });
 

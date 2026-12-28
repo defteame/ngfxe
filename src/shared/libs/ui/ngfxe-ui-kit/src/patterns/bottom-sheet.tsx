@@ -186,14 +186,14 @@ function BottomSheetContent({
               ? cn(
                   // clipped at its corners, never a scroller of its own: found text brought to the window's middle would
                   // move its head out of sight, and a finger could not bring it back
-                  "min-w-0 overflow-clip rounded-t-xl border-x border-t border-edge bg-popover pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] text-popover-foreground shadow-overlay",
+                  "min-w-0 overflow-clip rounded-t-xl border-x border-t border-edge bg-popover pr-(--safe-right) pl-(--safe-left) text-popover-foreground shadow-overlay",
                   // tall: at a detent below the window's height it stands lower by its offset and its content is that
                   // much shorter (the sheet's own offset, not inherited), so it ends at the window's foot
                   tall
-                    ? "h-[calc(100dvh-env(safe-area-inset-top,0px)-1rem)] pb-(--drawer-snap-point-offset)"
-                    : "max-h-[calc(100dvh-env(safe-area-inset-top,0px)-1rem)]",
+                    ? "h-[calc(var(--view-h)-var(--safe-top)-1rem)] pb-(--drawer-snap-point-offset)"
+                    : "max-h-[calc(var(--view-h)-var(--safe-top)-1rem)]",
                 )
-              : "mx-auto max-h-[calc(100dvh-env(safe-area-inset-top,0px)-2rem)] gap-2 px-2 pb-[max(env(safe-area-inset-bottom,0px),0.5rem)]",
+              : "mx-auto max-h-[calc(var(--view-h)-var(--safe-top)-2rem)] gap-2 px-2 pb-[max(var(--safe-bottom),0.5rem)]",
             drawnOpen && "transition-none",
             className,
           )}
@@ -208,7 +208,7 @@ function BottomSheetContent({
             <DrawerPrimitive.Description className="sr-only">{description}</DrawerPrimitive.Description>
           )}
           <DrawerPrimitive.Content
-            className={cn("flex min-h-0 flex-1 flex-col", panel ? "pb-[env(safe-area-inset-bottom,0px)]" : "gap-2")}
+            className={cn("flex min-h-0 flex-1 flex-col", panel ? "pb-(--safe-bottom)" : "gap-2")}
           >
             {children}
           </DrawerPrimitive.Content>

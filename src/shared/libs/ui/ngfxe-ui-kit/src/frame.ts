@@ -144,6 +144,9 @@ export function frameNow(): Frame {
   return told;
 }
 
+/** Whether the page lies turned in the window now: then it is wider than tall. */
+export const pageTurned = (): boolean => told.turn !== 0;
+
 /** Tells the frame what is on the page: the parts named, the others as they were. The page is laid out by it at once. */
 export function askFrame(part: Partial<FrameAsk>): void {
   const next = { ...asked, ...part };

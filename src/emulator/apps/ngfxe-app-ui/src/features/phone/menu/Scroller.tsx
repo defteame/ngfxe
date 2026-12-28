@@ -47,7 +47,7 @@ export function Scroller({ children }: { children: ReactNode }) {
         ref={at}
         {...focusRoom}
         // what the keyboard's focus brings in stands clear of the edges' shades (16 px over, 24 under: `globals.css`)
-        className="h-full scroll-pt-4 scroll-pb-6 [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto"
+        className="h-full scroll-pt-4 scroll-pb-6 [scrollbar-gutter:stable] scroll-down"
         data-menu-scroll=""
       >
         <div ref={top} className="h-0" aria-hidden="true" data-menu-edge="top" />

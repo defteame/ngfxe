@@ -299,7 +299,7 @@ describe("the developer options", () => {
     // its body: the kit's well surface, scrolling inside itself
     const well = body.querySelector<HTMLElement>("[data-menu-well]");
     expect(well).toHaveAttribute("data-surface", "well");
-    expect(well?.querySelector("[data-menu-scroll]")?.className).toContain("overflow-y-auto");
+    expect(well?.querySelector("[data-menu-scroll]")?.className).toContain("scroll-down");
     // flat on the well, no box of its own; Reset a ghost button in the group's head, as every section's action (the
     // well's controls stand on the control surface: the kit's well sets their `--card`)
     expect(body.querySelector("[data-dither-controls]")?.className).not.toContain("border");

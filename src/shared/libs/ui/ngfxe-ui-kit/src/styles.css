@@ -44,12 +44,77 @@
     @slot;
   }
 }
+/* the page on its side and upright: Tailwind's `landscape` and `portrait`, which ask the window, where a page turned in an
+   upright window (`./frame.ts`) is wide */
+@custom-variant landscape {
+  @media (orientation: landscape) {
+    @slot;
+  }
+  &:where(:root[data-turned] *) {
+    @slot;
+  }
+}
+@custom-variant portrait {
+  @media (orientation: portrait) {
+    &:where(:root:not([data-turned]) *) {
+      @slot;
+    }
+  }
+}
 /* an upright phone-shaped window: the phone variant less a phone turned on its side, whose window is wide (a toast
-   there keeps a larger window's width) */
+   there keeps a larger window's width) and less a turned page, as wide */
 @custom-variant phone-upright {
   @media (max-width: 639.98px) and (orientation: portrait),
     (max-height: 499.98px) and (pointer: coarse) and (orientation: portrait) {
+    &:where(:root:not([data-turned]) *) {
+      @slot;
+    }
+  }
+}
+/* Tailwind's `sm` and `md`, and their `max-`, by the page's width: the window's, or its height where the page is turned
+   in it. (`lg` asks for a width that no turned page has) */
+@custom-variant sm {
+  @media (width >= 40rem) {
     @slot;
+  }
+  @media (height >= 40rem) {
+    &:where(:root[data-turned] *) {
+      @slot;
+    }
+  }
+}
+@custom-variant max-sm {
+  @media (width < 40rem) {
+    &:where(:root:not([data-turned]) *) {
+      @slot;
+    }
+  }
+  @media (height < 40rem) {
+    &:where(:root[data-turned] *) {
+      @slot;
+    }
+  }
+}
+@custom-variant md {
+  @media (width >= 48rem) {
+    @slot;
+  }
+  @media (height >= 48rem) {
+    &:where(:root[data-turned] *) {
+      @slot;
+    }
+  }
+}
+@custom-variant max-md {
+  @media (width < 48rem) {
+    &:where(:root:not([data-turned]) *) {
+      @slot;
+    }
+  }
+  @media (height < 48rem) {
+    &:where(:root[data-turned] *) {
+      @slot;
+    }
   }
 }
 /* the gallery's still states: a specimen drawn as hovered (`data-demo-state="hover"`) or keyboard-focused
@@ -132,6 +197,9 @@
     --safe-right: env(safe-area-inset-right, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
+    /* a finger's pan down the page and across it, as `touch-action` calls them: by the window's axes */
+    --pan-down: pan-y;
+    --pan-across: pan-x;
   }
 
   /* a page turned a quarter to the left: its head at the window's left edge, its left end at the window's foot. The
@@ -145,6 +213,8 @@
     --safe-right: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-right, 0px);
     --safe-left: env(safe-area-inset-bottom, 0px);
+    --pan-down: pan-x;
+    --pan-across: pan-y;
     overflow: hidden;
   }
 
@@ -389,6 +459,25 @@
   }
 }
 
+/* a box that scrolls down and never across, and one that scrolls across and never down. Chrome gives a finger no scroll
+   on a turned page (`./frame.ts`) where the other axis is `hidden` or `clip`: there it is `auto`, and what stands out of
+   the box on that side is clipped by a box inside */
+@utility scroll-down {
+  overflow-x: hidden;
+  overflow-y: auto;
+  &:where(:root[data-turned] *) {
+    overflow-x: auto;
+  }
+}
+
+@utility scroll-across {
+  overflow-x: auto;
+  overflow-y: hidden;
+  &:where(:root[data-turned] *) {
+    overflow-y: auto;
+  }
+}
+
 /* a scroller's room for its scrollbar, kept whether it scrolls or not, so lists side by side end on one edge */
 @utility scroll-gutter {
   scrollbar-gutter: stable;
@@ -408,7 +497,7 @@
 /* the columns inside one of those: its words between two of space, 12 px each where the row has the room and no less
    than `--words-side` where it hasn't (12 px in a window of 29 rem and wider, 5 px at 320) */
 @utility grid-cols-words {
-  --words-side: clamp(0.25rem, 5vw - 0.7rem, 0.75rem);
+  --words-side: clamp(0.25rem, var(--view-w) * 0.05 - 0.7rem, 0.75rem);
   grid-template-columns: minmax(var(--words-side), 0.75rem) auto minmax(var(--words-side), 0.75rem);
 }
 
@@ -576,14 +665,14 @@
    scrollbar's room is kept whether it scrolls or not, so the words wrap alike as measured and as drawn: a scrollbar
    come for a pixel's rounding narrowed them a line's worth, and the line it wrapped held it there */
 .toaster [data-sonner-toast] {
-  --toast-words: calc(60dvh - 2rem);
+  --toast-words: calc(var(--view-h) * 0.6 - 2rem);
 }
 
 .toaster [data-sonner-toast] [data-content] {
   max-height: var(--toast-words);
   overflow-y: auto;
   overscroll-behavior: contain;
-  touch-action: pan-y;
+  touch-action: var(--pan-down);
   scrollbar-gutter: stable;
 }
 

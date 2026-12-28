@@ -52,7 +52,7 @@ export const MenuRail = memo(function MenuRail({ shown, focusStage }: { shown: b
   return (
     <nav
       // a notch at the window's left (landscape): the rail's surface reaches the edge, its icons clear of it
-      className="flex min-h-0 w-[calc(var(--chrome-rail)+var(--safe-left))] shrink-0 flex-col overflow-x-hidden overflow-y-auto bg-(--menu-bar) pl-(--safe-left) hairline-r"
+      className="flex min-h-0 w-[calc(var(--chrome-rail)+var(--safe-left))] shrink-0 flex-col scroll-down bg-(--menu-bar) pl-(--safe-left) hairline-r"
       aria-label="Menu sections"
       data-menu="rail"
       data-worded={worded ? "" : undefined}

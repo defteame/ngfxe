@@ -26,6 +26,7 @@ import {
   type RefObject,
 } from "react";
 
+import { boxOf } from "../frame";
 import { cn } from "../utils";
 
 /** How often, in ms, a leaving part checks whether its animation still plays, in case its end never comes (held
@@ -57,7 +58,7 @@ export function flip(
   first: DOMRect,
   { duration = "--dur-size", easing = "--ease-out" }: { duration?: string; easing?: string } = {},
 ): Animation | null {
-  const last = el.getBoundingClientRect();
+  const last = boxOf(el);
   const ms = motionMs(duration);
   if (ms <= 0 || typeof el.animate !== "function" || last.width <= 0 || first.width <= 0) return null;
   const k = first.width / last.width;
