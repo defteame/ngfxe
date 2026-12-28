@@ -8,7 +8,7 @@
 mod support;
 
 use ngfxe_cpu_c55x::unit::Table;
-use ngfxe_cpu_c55x::{BareBus, BusFault, Config, Core, Ea, Exec, Lead3, PageModel, Step, Stop, Unmapped};
+use ngfxe_cpu_c55x::{BareBus, BusFault, Config, Core, Ea, Exec, Lead3, Mode, Step, Stop, Unmapped};
 use ngfxe_emu_core::AddrSpace;
 use ngfxe_isa_c55x::decode::{Form, Unknown, decode};
 use ngfxe_isa_c55x::encode::encode;
@@ -139,23 +139,25 @@ fn a_stop_latches_until_its_report_is_taken() {
 
 #[test]
 fn an_unknown_mmr_stops_and_a_declared_one_does_not() {
-    // revision 2 stops at its reserved 05h, 1Fh, 50h-5Fh; under the Lead3 their reads load 0 and their writes stop, and
-    // 4Eh and 4Fh's too (no SPH, no CDPH) (L3-MMR-05, L3-MMR-1F, L3-MMR-RSVD and L3-MMR-5C)
+    // the reads of the reserved 05h, 1Fh and 50h-5Fh load 0 and their writes stop, revision 2's 2Ch and 2Dh too
+    // (R2-MMR-RSVD), and the Lead3's 4Eh and 4Fh (no SPH, no CDPH) (L3-MMR-05, L3-MMR-1F, L3-MMR-RSVD and L3-MMR-5C)
     for (cfg, addr, read_stops, write_stops) in [
         (Config::lead3(), 0x05, false, true),
-        (Config::rev2(), 0x05, true, true),
+        (Config::rev2(), 0x05, false, true),
         (Config::lead3(), 0x1F, false, true),
-        (Config::rev2(), 0x1F, true, true),
+        (Config::rev2(), 0x1F, false, true),
         (Config::lead3(), 0x50, false, true),
         (Config::lead3(), 0x5C, false, true),
         (Config::lead3(), 0x5F, false, true),
         (Config::lead3(), 0x4E, false, true),
         (Config::lead3(), 0x4F, false, true),
-        (Config::rev2(), 0x50, true, true),
+        (Config::rev2(), 0x50, false, true),
         (Config::rev2(), 0x4E, false, false),
         (Config::lead3(), 0x37, false, false),
-        (Config::rev2(), 0x5C, true, true),
-        (Config::rev2(), 0x2C, true, true),
+        (Config::rev2(), 0x5C, false, true),
+        (Config::rev2(), 0x5F, false, true),
+        (Config::rev2(), 0x2C, false, true),
+        (Config::rev2(), 0x2D, false, true),
         (Config::rev2(), 0x37, false, false),
         (Config::rev2(), 0x1E, false, false),
     ] {
@@ -183,16 +185,26 @@ fn an_unknown_mmr_stops_and_a_declared_one_does_not() {
                 assert_eq!(r.pc, CODE);
             } else {
                 assert_eq!(s, Step::Ran, "{:?} {addr:02X}h: {:?}", cfg.page, c.stopped());
-                if !write && cfg.page == PageModel::Lead3Mdp && addr != 0x37 {
-                    assert_eq!(
-                        c.regs().ar[1],
-                        0,
-                        "the Lead3's {addr:02X}h reads 0 (L3-MMR-05, -1F, -RSVD)"
-                    );
+                if !write && write_stops {
+                    assert_eq!(c.regs().ar[1], 0, "{:?}: the reserved {addr:02X}h reads 0", cfg.page);
                 }
             }
         }
     }
+}
+
+#[test]
+fn a_multiply_may_move_a_pointer_past_a_reserved_register() {
+    // R2-MMR-RSVD's evidence, an OMAP phone's rate converter: MPYM *AR0, *(CDP + T0), AC0 with AR0 = 5, a count in its
+    // table, moves CDP by T0; the next instruction clears AC0
+    let code = [0xD1, 0x01, 0x03, 0x20];
+    let (mut c, mut bus) = core_with(Config::rev2(), &code);
+    // as the phone's program runs: out of a reset the step would be AR0's
+    assert!(c.set_mode(Mode::C54cm, false));
+    let r = c.regs_mut();
+    (r.ar[0], r.arh[0], r.cdp, r.t[0]) = (5, 0, 0x0400, 12);
+    assert_eq!(c.step(&mut bus), Step::Ran, "{:?}", c.stopped());
+    assert_eq!((c.regs().cdp, c.regs().ar[0]), (0x040C, 5));
 }
 
 #[test]

@@ -1190,8 +1190,8 @@ pub const ENTRIES: &[Entry] = &[
             ),
         ],
         hypothesis: "under the Lead3 a read of 0x5C returns 0 and a write stops, as the rest of L3-MMR-RSVD's block \
-                     (survey:dsp; the stop adopted, against the reference, for want of a use); revision 2 stops either \
-                     way",
+                     (survey:dsp; the stop adopted, against the reference, for want of a use); revision 2's is \
+                     R2-MMR-RSVD's",
         test: "L3-MMR-RSVD's",
         knob: "",
     },
@@ -1235,8 +1235,8 @@ pub const ENTRIES: &[Entry] = &[
         ],
         hypothesis: "a read of MMR 0x4E, 0x4F or 0x50-0x5F returns 0 under the Lead3 [S: the value not observable in \
                      the firmware's use, as L3-MMR-05's and L3-MMR-1F's]; no reached code writes them, so a write \
-                     keeps the unknown-access stop; revision 2 keeps SPH, CDPH and the reserved block's stops. \
-                     Supersedes L3-MMR-5C's stop for reads",
+                     keeps the unknown-access stop; revision 2 keeps SPH and CDPH, and its reserved words are \
+                     R2-MMR-RSVD's. Supersedes L3-MMR-5C's stop for reads",
         test: "the core's stop suite (an_unknown_mmr_stops_and_a_declared_one_does_not); the reference's Table 2-2 \
                trial; a call with the adaptive multi-rate in LLE mode (survey:dsp's lle_codecs amr)",
         knob: "",
@@ -1374,6 +1374,43 @@ pub const ENTRIES: &[Entry] = &[
                      L3-MMR-05's]; no reached code writes it, so a write keeps the unknown-access stop",
         test: "the core's stop suite (an_unknown_mmr_stops_and_a_declared_one_does_not); the reference's register \
                trial; a call with the enhanced full rate in LLE mode (survey:dsp's probe)",
+        knob: "",
+    },
+    Entry {
+        id: "R2-MMR-RSVD",
+        kind: Kind::Mmr,
+        standing: Standing::Adopted,
+        tag: Tag::S,
+        title: "on a revision-2 core the reserved MMRs (0x05, 0x1F, 0x2C, 0x2D, 0x50-0x5F) read 0; a write stops",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU371F",
+                "Table 2-2 names them reserved, 'do not use this address', and says nothing of what an access does",
+            ),
+            ev(
+                Tag::C,
+                "omap-coders",
+                "the two-stage rate converter of the audio framework's program (2AA784h) moves CDP by T0 with MPYM \
+                *AR0, *(CDP + T0), AC0 at 2AA8E9h and clears AC0 two instructions on; AR0 holds the number of steps \
+                its table goes on by (loaded at 2AA862h), 5 with the ringing tone of a call, so the other operand is \
+                MMR 0x05 of page 0",
+            ),
+            ev(
+                Tag::D,
+                "omap-coders",
+                "the phone rings and plays music at 44.1 kHz through that converter, so the silicon does not stop \
+                there and raises no bus error its software would answer; the number of steps goes with the rates, so \
+                the other reserved words are as near as 0x05",
+            ),
+        ],
+        hypothesis: "a read of a reserved MMR returns 0 on revision 2 [S: the value is not observable in the \
+                     firmware's use], as on the Lead3 (L3-MMR-05, L3-MMR-1F, L3-MMR-RSVD); no code is known to write one, so a \
+                     write keeps the unknown-access stop",
+        test: "the core's stop suite (an_unknown_mmr_stops_and_a_declared_one_does_not, \
+               a_multiply_may_move_a_pointer_past_a_reserved_register); the reference's Table 2-2 trial and its \
+               register trial",
         knob: "",
     },
     // -------------------------------------------------------------------------------------------------------------

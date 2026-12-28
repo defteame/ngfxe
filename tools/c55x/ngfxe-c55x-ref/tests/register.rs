@@ -319,8 +319,8 @@ fn the_page_loads_set_the_pointers_page_parts_on_revision_2() {
 
 /// The Lead3's MMRs (`L3-MMR-*`, `L3-ALIAS-OPEN`): ST2 at 4Bh, SSP at 4Ch; 37h returns the idle requests and the cache
 /// clear once acted on, and a write changes nothing (the firmware's handlers write it back when they restore their
-/// context: the trace replay); 5Ch stops in both models; the alias 06h is a plain view of ST0 under the Lead3 (its ACOV
-/// bits, which revision 2 protects there, read and write).
+/// context: the trace replay); a write to 5Ch stops in both models; the alias 06h is a plain view of ST0 under the
+/// Lead3 (its ACOV bits, which revision 2 protects there, read and write).
 #[test]
 fn the_lead3_mmrs() {
     let mut st = state(L3);
@@ -345,22 +345,24 @@ fn the_lead3_mmrs() {
         (before.st, before.idle_ack),
         "a write to 37h changes nothing"
     );
-    // 5Ch: revision 2's reserved word stops; the Lead3's reads 0 (`L3-MMR-5C`, `L3-MMR-RSVD`) and a write stops
-    let mut m = machine(R, state(R), Memory::new(1), &enc(R, 229, &[tr(0), 0x5C << 1]));
-    assert!(matches!(
-        m.step(&Lines::default()),
-        Outcome::Stop(Stop::UnknownMmr { .. })
-    ));
-    let mut st = state(L3);
-    st.t[0] = 0xBEEF;
-    let mut m = machine(L3, st, Memory::new(1), &enc(L3, 229, &[tr(0), 0x5C << 1]));
-    assert_eq!(m.step(&Lines::default()), Outcome::Retired);
-    assert_eq!(m.st.t[0], 0, "T0 = @5Ch under the Lead3");
-    let mut m = machine(L3, state(L3), Memory::new(1), &enc(L3, 238, &[tr(0), 0x5C << 1]));
-    assert!(matches!(
-        m.step(&Lines::default()),
-        Outcome::Stop(Stop::UnknownMmr { .. })
-    ));
+    // 5Ch: a reserved word reads 0 and a write stops (`L3-MMR-5C`, `L3-MMR-RSVD`; `R2-MMR-RSVD`)
+    for model in [R, L3] {
+        let mut st = state(model);
+        st.t[0] = 0xBEEF;
+        let mut m = machine(model, st, Memory::new(1), &enc(model, 229, &[tr(0), 0x5C << 1]));
+        assert_eq!(m.step(&Lines::default()), Outcome::Retired);
+        assert_eq!(m.st.t[0], 0, "T0 = @5Ch, {model:?}");
+        let mut m = machine(
+            model,
+            state(model),
+            Memory::new(1),
+            &enc(model, 238, &[tr(0), 0x5C << 1]),
+        );
+        assert!(matches!(
+            m.step(&Lines::default()),
+            Outcome::Stop(Stop::UnknownMmr { .. })
+        ));
+    }
     // ACOV2 (ST0 bit 15) through the alias: revision 2 hides it, the Lead3 shows it
     for (model, want) in [(R, 0u16), (L3, 0x8000)] {
         let mut s = state(model);
@@ -372,14 +374,14 @@ fn the_lead3_mmrs() {
 }
 
 /// `L3-MMR-05` [S]: under the Lead3 a read of MMR 05h, a word reserved for test (US 6,658,578 Table 13 [R]; SPRU371F
-/// Table 2-2 [C]), returns 0 and a write stops as an unknown MMR; revision 2 declares nothing there, so a read stops as
-/// a write does. The reads: `T0 = @05h`, and the register's firmware evidence with this test's own values -- a reset
-/// copying ten words through a pointer still 0, `repeat(#9)` over `*AR4+ = *AR5+` (pp. 5-361, 5-254) from AR5 = 0 in
-/// page 1 (the MMRs are in every main data page under the Lead3), which copies MMRs 00h-09h and goes on. The writes,
-/// each a stop that changes nothing: `@05h = T0`, `*AR5 = T0` in page 1, and `*AR5 = *AR5 | #0F000h` (p. 5-56), whose
-/// read finds 0 and whose write stops.
+/// Table 2-2 [C]), returns 0 and a write stops as an unknown MMR; revision 2 does the same (`R2-MMR-RSVD`). The reads:
+/// `T0 = @05h`, and the register's firmware evidence with this test's own values -- a reset copying ten words through a
+/// pointer still 0, `repeat(#9)` over `*AR4+ = *AR5+` (pp. 5-361, 5-254) from AR5 = 0 in page 1 (the MMRs are in every
+/// main data page under the Lead3), which copies MMRs 00h-09h and goes on. The writes, each a stop that changes
+/// nothing: `@05h = T0`, `*AR5 = T0` in page 1, and `*AR5 = *AR5 | #0F000h` (p. 5-56), whose read finds 0 and whose
+/// write stops.
 #[test]
-fn mmr_05_reads_0_under_the_lead3_and_a_write_stops() {
+fn mmr_05_reads_0_and_a_write_stops() {
     let e = entry("L3-MMR-05").expect("L3-MMR-05");
     assert_eq!(
         (e.kind, e.standing, e.tag, e.knob),
@@ -427,22 +429,27 @@ fn mmr_05_reads_0_under_the_lead3_and_a_write_stops() {
         assert!(unknown_05(&o), "{what}: {o:?}");
         assert_eq!(m.st, before, "{what}: a stop changes nothing");
     }
-    // revision 2
-    for (what, insn) in [
-        ("T0 = @05h", enc(R, 229, &[tr(0), 0x05 << 1])),
-        ("@05h = T0", enc(R, 238, &[tr(0), 0x05 << 1])),
-    ] {
-        let mut m = machine(R, state(R), Memory::new(1), &insn);
-        let o = m.step(&Lines::default());
-        assert!(unknown_05(&o), "Rev2 {what}: {o:?}");
-    }
+    // revision 2, whose firmware reads it through a pointer: AC0 = *AR0 * *(CDP + T0) (p. 5-343) with AR0 = 5 moves CDP
+    let mut st = state(R);
+    st.t[0] = 0xBEEF;
+    let mut m = machine(R, st, Memory::new(1), &enc(R, 229, &[tr(0), 0x05 << 1]));
+    assert_eq!(m.step(&Lines::default()), Outcome::Retired, "Rev2 T0 = @05h");
+    assert_eq!(m.st.t[0], 0, "Rev2 T0 = @05h");
+    let mut st = state(R);
+    (st.ar[0], st.cdp, st.t[0]) = (0x0005, 0x0400, 12);
+    let mut m = machine(R, st, Memory::new(1), &[0xD1, 0x01, 0x03]);
+    assert_eq!(m.step(&Lines::default()), Outcome::Retired, "Rev2 the multiply");
+    assert_eq!((m.st.cdp, m.st.ac[0]), (0x040C, 0), "Rev2 the multiply");
+    let mut m = machine(R, state(R), Memory::new(1), &enc(R, 238, &[tr(0), 0x05 << 1]));
+    let o = m.step(&Lines::default());
+    assert!(unknown_05(&o), "Rev2 @05h = T0: {o:?}");
 }
 
 /// `L3-MMR-1F` [S]: under the Lead3 a read of MMR 1Fh, a reserved word (SPRU371F Table 2-2 [C]), returns 0 and a write
-/// stops as an unknown MMR, changing nothing; revision 2 declares nothing there, so a read stops as a write does (the
-/// firmware's read, the enhanced full rate's pointer update whose product it never uses, is the register's evidence).
+/// stops as an unknown MMR, changing nothing (the firmware's read, the enhanced full rate's pointer update whose
+/// product it never uses, is the register's evidence); revision 2 does the same (`R2-MMR-RSVD`).
 #[test]
-fn mmr_1f_reads_0_under_the_lead3_and_a_write_stops() {
+fn mmr_1f_reads_0_and_a_write_stops() {
     let e = entry("L3-MMR-1F").expect("L3-MMR-1F");
     assert_eq!(
         (e.kind, e.standing, e.tag, e.knob),
@@ -450,25 +457,19 @@ fn mmr_1f_reads_0_under_the_lead3_and_a_write_stops() {
     );
     let unknown_1f =
         |o: &Outcome| matches!(o, Outcome::Stop(Stop::UnknownMmr { pc: CODE, addr }) if addr & 0xFFFF == 0x1F);
-    let mut st = state(L3);
-    st.t[0] = 0xBEEF;
-    let mut m = machine(L3, st, Memory::new(1), &enc(L3, 229, &[tr(0), 0x1F << 1]));
-    assert_eq!(m.step(&Lines::default()), Outcome::Retired, "T0 = @1Fh");
-    assert_eq!(m.st.t[0], 0, "T0 = @1Fh");
-    let mut st = state(L3);
-    st.t[0] = 0x1234;
-    let mut m = machine(L3, st, Memory::new(1), &enc(L3, 238, &[tr(0), 0x1F << 1]));
-    let before = m.st.clone();
-    let o = m.step(&Lines::default());
-    assert!(unknown_1f(&o), "@1Fh = T0: {o:?}");
-    assert_eq!(m.st, before, "@1Fh = T0: a stop changes nothing");
-    for (what, insn) in [
-        ("T0 = @1Fh", enc(R, 229, &[tr(0), 0x1F << 1])),
-        ("@1Fh = T0", enc(R, 238, &[tr(0), 0x1F << 1])),
-    ] {
-        let mut m = machine(R, state(R), Memory::new(1), &insn);
+    for model in [L3, R] {
+        let mut st = state(model);
+        st.t[0] = 0xBEEF;
+        let mut m = machine(model, st, Memory::new(1), &enc(model, 229, &[tr(0), 0x1F << 1]));
+        assert_eq!(m.step(&Lines::default()), Outcome::Retired, "{model:?} T0 = @1Fh");
+        assert_eq!(m.st.t[0], 0, "{model:?} T0 = @1Fh");
+        let mut st = state(model);
+        st.t[0] = 0x1234;
+        let mut m = machine(model, st, Memory::new(1), &enc(model, 238, &[tr(0), 0x1F << 1]));
+        let before = m.st.clone();
         let o = m.step(&Lines::default());
-        assert!(unknown_1f(&o), "Rev2 {what}: {o:?}");
+        assert!(unknown_1f(&o), "{model:?} @1Fh = T0: {o:?}");
+        assert_eq!(m.st, before, "{model:?} @1Fh = T0: a stop changes nothing");
     }
 }
 

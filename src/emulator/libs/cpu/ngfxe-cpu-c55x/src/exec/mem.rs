@@ -400,7 +400,8 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
             MmrReg::Mmr37 if self.core.cfg.status == StatusLayout::Lead3 => {}
             MmrReg::Mmr37 => self.put_mmr37(v),
             MmrReg::Mmr5c => self.put_mmr5c(v),
-            // never reached: `mmr::decode_write` stops a write to them (`L3-MMR-05`, `L3-MMR-1F`, `L3-MMR-RSVD`)
+            // never reached: `mmr::decode_write` stops a write to them (`L3-MMR-05`, `L3-MMR-1F`, `L3-MMR-RSVD`,
+            // `R2-MMR-RSVD`)
             MmrReg::Test05 | MmrReg::Reserved => {}
         }
     }

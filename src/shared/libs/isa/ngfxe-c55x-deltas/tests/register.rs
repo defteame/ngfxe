@@ -238,6 +238,15 @@ fn the_rows_added_since_are_there() {
         );
     }
     assert_eq!(entry("L3-MMR-5C").map(|e| e.standing), Some(Standing::Adopted));
+    // revision 2's reserved words too: an OMAP phone's rate converter
+    let r2 = entry("R2-MMR-RSVD").expect("R2-MMR-RSVD");
+    assert_eq!((r2.kind, r2.standing, r2.tag), (Kind::Mmr, Standing::Adopted, Tag::S));
+    for (source, tag) in [("SPRU371F", Tag::C), ("omap-coders", Tag::C), ("omap-coders", Tag::D)] {
+        assert!(
+            r2.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "R2-MMR-RSVD: no {source} [{tag:?}]"
+        );
+    }
     // RPTC read under a single repeat -- the manual forbids it, and a reset handler's copy list without an end does it;
     // the value chosen, a write still stopping
     let rptc = entry("L3-RPTC-READ").expect("L3-RPTC-READ");

@@ -21,9 +21,11 @@
 //! (SPRU371F \[C\]), reads 0 and a write stops alike (`L3-MMR-1F` \[S\]): the enhanced full rate's speech code moves a
 //! pointer a row down with a multiply whose product it never uses, its reads walking MMRs 0x25-0x00 \[D\].
 //!
-//! 0x1E is XPC in both, a byte stored for C54x code (SPRU371F Table 2-2 \[C\]). 0x5C stops under `Rev2` (`L3-MMR-5C`:
-//! revision 2 reserves 0x50-0x5F) and reads 0 under the Lead3 (`L3-MMR-RSVD`), and 0x05 under `Rev2`, read or written
-//! (Table 2-2's reserved word); any other offset with no register stops as `UnknownMmr`.
+//! **`Rev2`**'s reserved words, 0x05, 0x1F, 0x2C, 0x2D and 0x50-0x5F (SPRU371F Table 2-2 \[C\]), read 0 and a write
+//! stops as `UnknownMmr` (`R2-MMR-RSVD` \[S\]): the rate converter of an OMAP phone's sound moves CDP with a multiply
+//! whose product it never uses, its other operand a pointer that holds a small number \[C\].
+//!
+//! 0x1E is XPC in both, a byte stored for C54x code (SPRU371F Table 2-2 \[C\]).
 
 use crate::model::regs::Reg;
 use crate::model::status::{self, ASM_MASK};
@@ -45,8 +47,9 @@ pub enum Mmr {
     /// `Lead3Mdp` 0x05: a word reserved for test, with no register behind it: a read returns 0 and a write stops as
     /// an unknown MMR (`L3-MMR-05` \[S\]).
     ReservedForTest,
-    /// `Lead3Mdp` 0x1F and 0x4E-0x5F: a reserved word, with no register behind it: a read returns 0 and a write stops
-    /// as an unknown MMR (`L3-MMR-1F`, `L3-MMR-RSVD` \[S\]).
+    /// `Lead3Mdp` 0x1F and 0x4E-0x5F, `Rev2` 0x05, 0x1F, 0x2C, 0x2D and 0x50-0x5F: a reserved word, with no register
+    /// behind it: a read returns 0 and a write stops as an unknown MMR (`L3-MMR-1F`, `L3-MMR-RSVD`, `R2-MMR-RSVD`
+    /// \[S\]).
     Reserved,
 }
 
@@ -126,6 +129,8 @@ pub fn lookup(model: PageModel, off: u8) -> Option<Mmr> {
             0x4D => Some(Whole(Reg::Sp)),
             0x4E => Some(Whole(Reg::Sph)),
             0x4F => Some(Whole(Reg::Cdph)),
+            // reserved (SPRU371F Table 2-2) [C]: they read 0 [S], a write stops (`R2-MMR-RSVD`)
+            0x05 | 0x1F | 0x2C | 0x2D | 0x50..=0x5F => Some(Mmr::Reserved),
             _ => None,
         },
         PageModel::Lead3Mdp => match off {
@@ -172,7 +177,7 @@ pub fn read(st: &MachineState, model: PageModel, off: u8) -> Option<u16> {
         Mmr::St(n) => st_read(st, model, usize::from(n)),
         Mmr::StProtected(n) => st_read(st, model, usize::from(n)) & !status::protected_mask(model, usize::from(n)),
         Mmr::IdleAck => (st.st[3] & ACK_CACLR) | u16::from(st.idle_ack & 0x3),
-        // `L3-MMR-05`, `L3-MMR-1F`, `L3-MMR-RSVD` [S]: the firmware's reads never use the value
+        // `L3-MMR-05`, `L3-MMR-1F`, `L3-MMR-RSVD`, `R2-MMR-RSVD` [S]: the firmware's reads never use the value
         Mmr::ReservedForTest | Mmr::Reserved => 0,
     })
 }
@@ -201,7 +206,7 @@ pub struct FieldWrite {
 /// Why an MMR store cannot happen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WriteError {
-    /// No register at the offset (`Lead3Mdp` 0x05's too, which a read finds 0: `L3-MMR-05`).
+    /// No register at the offset (a reserved word's too, which a read finds 0: `L3-MMR-05`, `R2-MMR-RSVD`).
     Unknown,
     /// A read-only word (`Lead3Mdp` 0x37).
     ReadOnly,

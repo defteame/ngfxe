@@ -5,7 +5,7 @@
 
 mod support;
 
-use ngfxe_cpu_c55x::{BareBus, Config, Lead3, Mode, PageModel, Regs, StatusLayout, Step, Stop, Trip, status};
+use ngfxe_cpu_c55x::{BareBus, Config, Lead3, Mode, PageModel, Regs, StatusLayout, Step, Trip, status};
 use ngfxe_isa_c55x::operand::ar_indirect as ar;
 use ngfxe_isa_c55x::table::Qual;
 use support::{Asm, CODE, PORT16, Recorder};
@@ -254,7 +254,7 @@ fn qualifiers_move_the_operand_to_the_mmrs_or_the_ports() {
 
 #[test]
 fn the_page_registers_are_mmrs_on_the_lead3_only() {
-    // MOV mmap(@2Dh), AR1: MDP67 on the Lead3; a reserved address in revision 2
+    // MOV mmap(@2Dh), T3: MDP67 on the Lead3; a reserved address in revision 2, which reads 0 (R2-MMR-RSVD)
     let build = |a: &mut Asm| {
         a.ins(MOV_SMEM_DST, &[(b'M', 0x2D << 1), (b'D', 7)], None, &[Qual::Mmap]);
     };
@@ -267,14 +267,10 @@ fn the_page_registers_are_mmrs_on_the_lead3_only() {
     bus.load(CODE, &a.bytes);
     let mut c: Lead3<BareBus> = Lead3::new(Config::rev2());
     c.force_pc(CODE);
-    assert_eq!(c.step(&mut bus), Step::Stopped);
-    assert_eq!(
-        c.take_stop().map(|r| r.stop),
-        Some(Stop::UnknownMmr {
-            addr: 0x2D,
-            write: false
-        })
-    );
+    let r = c.regs_mut();
+    (r.mdp67, r.t[3]) = (0x33, 0xBEEF);
+    assert_eq!(c.step(&mut bus), Step::Ran);
+    assert_eq!(c.regs().t[3], 0);
 }
 
 #[test]

@@ -416,7 +416,7 @@ fn direct_and_absolute() {
 }
 
 /// SPRU371F §3.1 and Table 2-2: data addresses 00h-5Fh of page 0 are the MMRs (every page under `Lead3Mdp`, the
-/// `mmr_every_page` knob [R]); an offset with no register stops (the Lead3's reserved words read 0: `L3-MMR-RSVD`).
+/// `mmr_every_page` knob [R]); the reserved words read 0 and a write to one stops (`L3-MMR-RSVD`, `R2-MMR-RSVD`).
 #[test]
 fn mmr_block() {
     for model in BOTH {
@@ -433,14 +433,10 @@ fn mmr_block() {
             "{model:?} page 1"
         );
         st.dph = 0;
-        // 5Eh: revision 2's reserved word stops; the Lead3's reads 0 and its write stops (`L3-MMR-RSVD`)
+        // 5Eh: a reserved word reads 0 and its write stops
         let mut m = machine(model, st.clone(), Memory::new(1), &enc(model, 229, &[tr(0), 0x5E << 1]));
         let o = m.step(&Lines::default());
-        if model == L3 {
-            assert_eq!((o, m.st.t[0]), (Outcome::Retired, 0), "{model:?}");
-        } else {
-            assert!(matches!(o, Outcome::Stop(Stop::UnknownMmr { .. })), "{model:?}");
-        }
+        assert_eq!((o, m.st.t[0]), (Outcome::Retired, 0), "{model:?}");
         let mut m = machine(model, st.clone(), Memory::new(1), &enc(model, 238, &[tr(0), 0x5E << 1]));
         assert!(
             matches!(m.step(&Lines::default()), Outcome::Stop(Stop::UnknownMmr { .. })),
@@ -542,7 +538,12 @@ fn table_2_2(model: PageModel) -> Vec<(u8, Word)> {
             (0x37, Whole(Reg::Latch)),
             (0x4E, Whole(Reg::Sph)),
             (0x4F, Whole(Reg::Cdph)),
+            (0x05, Zero),
+            (0x1F, Zero),
+            (0x2C, Zero),
+            (0x2D, Zero),
         ]);
+        t.extend((0x50..=0x5Fu8).map(|w| (w, Zero)));
     } else {
         t.extend([
             (0x02, St(0)),

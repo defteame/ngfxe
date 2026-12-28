@@ -395,7 +395,7 @@ impl Core {
             MmrReg::Mmr37 if lay == StatusLayout::Lead3 => regs.st(3) & (status::IDLE_REQUESTS | ACK_CACLR),
             MmrReg::Mmr37 => regs.mmr37(),
             MmrReg::Mmr5c => regs.mmr5c(),
-            // the Lead3's reserved words read 0 [S] (`L3-MMR-05`, `L3-MMR-1F`, `L3-MMR-RSVD`)
+            // the reserved words read 0 [S] (`L3-MMR-05`, `L3-MMR-1F`, `L3-MMR-RSVD`, `R2-MMR-RSVD`)
             MmrReg::Test05 | MmrReg::Reserved => 0,
         }
     }

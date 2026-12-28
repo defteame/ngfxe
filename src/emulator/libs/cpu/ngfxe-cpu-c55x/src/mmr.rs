@@ -11,12 +11,12 @@
 //!
 //! | Address | [`PageModel::Rev2`] | [`PageModel::Lead3Mdp`] |
 //! |---|---|---|
-//! | `0x2C`, `0x2D` | reserved: stop | MDP05, MDP67, the page registers \[C: SPRS076 Table 3-9; D: the firmware's use\] |
+//! | `0x2C`, `0x2D` | reserved: reads 0, a write stops (`R2-MMR-RSVD`) | MDP05, MDP67, the page registers \[C: SPRS076 Table 3-9; D: the firmware's use\] |
 //! | `0x37` | the BIOS start-up register (a plain 16-bit register) \[C:doc\] | the acknowledgement word: bits 0–1 read `ST3_55`'s idle requests and bit 13 its cache clear, the UPP acting on them at once \[S\] (`L3-MMR-37`, `L3-CACLR-ACK`); the others read 0. A write changes nothing; the handlers' context restores write it (`POP dbl(*AR0+)` over `0x20`–`0x43`) \[C\] |
 //! | `0x4E`, `0x4F` | SPH, CDPH | reads 0, a write stops (`L3-MMR-RSVD`): the Lead3's page model has no SPH (its stacks are in page 0, US 6,658,578 Tables 26-28 \[R\]) and no CDPH (CDP pages through MDP, US 6,363,470 Table 1 \[R\]) |
-//! | `0x05` | reserved: stop | reads 0, a write stops (`L3-MMR-05`): US 6,658,578's Table 13 reserves `0x02`–`0x05` "for test" \[R\]; the firmware's speech codec reads data words 0–9 through a table pointer its open sets only after the codec's reset, and the phone's recorder works all the same \[C\]; the value 0 \[S\] |
-//! | `0x1F` | reserved: stop | reads 0, a write stops (`L3-MMR-1F`): SPRU371F Table 2-2 reserves it \[C:doc\]; the enhanced full rate's speech code moves a pointer a row down with a multiply whose product it never uses, its reads walking MMRs `0x25`–`0x00` \[C\]; the value 0 \[S\] |
-//! | `0x50`–`0x5F` | reserved: stop (`0x5C`: `L3-MMR-5C`) | reads 0, a write stops (`L3-MMR-RSVD`, `L3-MMR-5C`): the adaptive multi-rate's channel activation walks data words `0x00`–`0x70`, `0x4E` and `0x50`–`0x5E` among them, through a table pointer not yet set, and the call works all the same \[C\]; the value 0 \[S\] |
+//! | `0x05` | reserved: reads 0, a write stops (`R2-MMR-RSVD`): SPRU371F Table 2-2 reserves it \[C:doc\]; the rate converter of an OMAP phone's sound moves CDP by T0 with a multiply whose product it never uses, its other operand a pointer that holds a small number \[C\]; the value 0 \[S\] | reads 0, a write stops (`L3-MMR-05`): US 6,658,578's Table 13 reserves `0x02`–`0x05` "for test" \[R\]; the firmware's speech codec reads data words 0–9 through a table pointer its open sets only after the codec's reset, and the phone's recorder works all the same \[C\]; the value 0 \[S\] |
+//! | `0x1F` | as `0x05` (`R2-MMR-RSVD`) | reads 0, a write stops (`L3-MMR-1F`): SPRU371F Table 2-2 reserves it \[C:doc\]; the enhanced full rate's speech code moves a pointer a row down with a multiply whose product it never uses, its reads walking MMRs `0x25`–`0x00` \[C\]; the value 0 \[S\] |
+//! | `0x50`–`0x5F` | as `0x05` (`R2-MMR-RSVD`) | reads 0, a write stops (`L3-MMR-RSVD`, `L3-MMR-5C`): the adaptive multi-rate's channel activation walks data words `0x00`–`0x70`, `0x4E` and `0x50`–`0x5E` among them, through a table pointer not yet set, and the call works all the same \[C\]; the value 0 \[S\] |
 //!
 //! Every other address is revision 2's register in both models (the Lead3's use of `0x02`–`0x04`, which its firmware
 //! never touches, is \[U\]). `0x1E` (XPC, kept for C54x code's program counter extension, bits 7–0) is a declared
@@ -110,12 +110,12 @@ pub enum MmrReg {
     Mmr5c,
     /// The Lead3's `0x05` (`L3-MMR-05`): reads 0, a write stops.
     Test05,
-    /// A reserved word of the Lead3's map, `0x1F` and `0x4E`–`0x5F` (`L3-MMR-1F`, `L3-MMR-RSVD`): reads 0, a write
-    /// stops.
+    /// A reserved word: the Lead3's `0x1F` and `0x4E`–`0x5F` (`L3-MMR-1F`, `L3-MMR-RSVD`), revision 2's `0x05`, `0x1F`,
+    /// `0x2C`, `0x2D` and `0x50`–`0x5F` (`R2-MMR-RSVD`): reads 0, a write stops.
     Reserved,
 }
 
-/// The register at MMR address `addr` in `page`'s map; `None` where the map declares none (the core stops).
+/// The register at MMR address `addr` in `page`'s map; `None` past the block's 96 words (the core stops).
 #[must_use]
 pub const fn decode(page: PageModel, addr: u8) -> Option<MmrReg> {
     use MmrReg as M;
@@ -127,6 +127,7 @@ pub const fn decode(page: PageModel, addr: u8) -> Option<MmrReg> {
         0x03 => M::St(1),
         0x04 => M::St(3),
         0x05 if lead3 => M::Test05,
+        0x05 => M::Reserved,
         0x06 => M::StAlias(0),
         0x07 => M::StAlias(1),
         0x08 => M::AcL(0),
@@ -145,7 +146,7 @@ pub const fn decode(page: PageModel, addr: u8) -> Option<MmrReg> {
         0x1C | 0x3F => M::ReaL(0),
         0x1D => M::StAlias(3),
         0x1E => M::Xpc,
-        0x1F | 0x4E | 0x4F | 0x50..=0x5F if lead3 => M::Reserved,
+        0x1F | 0x50..=0x5F => M::Reserved,
         0x20 => M::T(0),
         0x21 => M::T(1),
         0x22 => M::T(2),
@@ -159,6 +160,7 @@ pub const fn decode(page: PageModel, addr: u8) -> Option<MmrReg> {
         0x2B => M::Dph,
         0x2C if lead3 => M::Mdp05,
         0x2D if lead3 => M::Mdp67,
+        0x2C | 0x2D => M::Reserved,
         0x2E => M::Dp,
         0x2F => M::Pdp,
         0x30 => M::Bk(1),
@@ -186,12 +188,13 @@ pub const fn decode(page: PageModel, addr: u8) -> Option<MmrReg> {
         0x4C => M::Ssp,
         0x4E if !lead3 => M::Sph,
         0x4F if !lead3 => M::Cdph,
+        0x4E | 0x4F => M::Reserved,
         _ => return None,
     })
 }
 
-/// The register a write to MMR address `addr` reaches: [`decode`]'s, but none for the Lead3's reserved words, which no
-/// firmware writes (`L3-MMR-05`, `L3-MMR-1F`, `L3-MMR-RSVD`).
+/// The register a write to MMR address `addr` reaches: [`decode`]'s, but none for the reserved words, which no firmware
+/// writes (`L3-MMR-05`, `L3-MMR-1F`, `L3-MMR-RSVD`, `R2-MMR-RSVD`).
 #[must_use]
 pub const fn decode_write(page: PageModel, addr: u8) -> Option<MmrReg> {
     match decode(page, addr) {
@@ -218,11 +221,8 @@ mod tests {
     fn the_map_and_the_names_agree() {
         for a in 0..0x60u8 {
             let named = name(a).is_some();
-            let rev2 = decode(PageModel::Rev2, a).is_some();
-            let lead3 = matches!(
-                decode(PageModel::Lead3Mdp, a),
-                Some(r) if !matches!(r, MmrReg::Test05 | MmrReg::Reserved)
-            );
+            let [rev2, lead3] = [PageModel::Rev2, PageModel::Lead3Mdp]
+                .map(|page| !matches!(decode(page, a).unwrap(), MmrReg::Test05 | MmrReg::Reserved));
             assert_eq!(
                 rev2,
                 named != matches!(a, 0x2C | 0x2D | 0x37),
