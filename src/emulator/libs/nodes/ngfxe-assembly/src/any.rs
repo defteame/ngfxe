@@ -31,6 +31,8 @@ use ngfxe_emu_core::{
 #[cfg(any(feature = "node-tiku", feature = "node-wd2"))]
 use ngfxe_emu_machine::Layout;
 use ngfxe_emu_state::Visitor;
+#[cfg(feature = "node-omap1")]
+use ngfxe_node_omap1::Omap1Node;
 #[cfg(feature = "node-tiku")]
 use ngfxe_node_tiku::TikuNode;
 #[cfg(feature = "node-upp")]
@@ -53,6 +55,9 @@ pub enum AnyNode {
     /// A WD2 node (RH-51), being brought up.
     #[cfg(feature = "node-wd2")]
     Wd2(Box<Wd2Node>),
+    /// An OMAP1 node (the 9500's application engine), beside the step node alone.
+    #[cfg(feature = "node-omap1")]
+    Omap1(Box<Omap1Node>),
     /// The place of a node declared absent, beside the step node.
     #[cfg(feature = "joined")]
     Absent(Box<AbsentNode>),
@@ -72,6 +77,8 @@ impl AnyNode {
             AnyNode::Tiku(_) => None,
             #[cfg(feature = "node-wd2")]
             AnyNode::Wd2(_) => None,
+            #[cfg(feature = "node-omap1")]
+            AnyNode::Omap1(_) => None,
             #[cfg(feature = "joined")]
             AnyNode::Absent(_) => None,
         }
@@ -85,6 +92,8 @@ impl AnyNode {
             AnyNode::Tiku(_) => None,
             #[cfg(feature = "node-wd2")]
             AnyNode::Wd2(_) => None,
+            #[cfg(feature = "node-omap1")]
+            AnyNode::Omap1(_) => None,
             #[cfg(feature = "joined")]
             AnyNode::Absent(_) => None,
         }
@@ -106,6 +115,8 @@ pub(crate) fn layout(node: &AnyNode) -> Layout {
         #[cfg(feature = "node-upp")]
         AnyNode::Upp(_) => Layout::Flat,
         // never a machine's one node
+        #[cfg(feature = "node-omap1")]
+        AnyNode::Omap1(_) => Layout::Flat,
         #[cfg(feature = "joined")]
         AnyNode::Absent(_) => Layout::Flat,
     }
@@ -121,6 +132,8 @@ macro_rules! each {
             AnyNode::Tiku($n) => $e,
             #[cfg(feature = "node-wd2")]
             AnyNode::Wd2($n) => $e,
+            #[cfg(feature = "node-omap1")]
+            AnyNode::Omap1($n) => $e,
             #[cfg(feature = "joined")]
             AnyNode::Absent($n) => $e,
             #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
@@ -428,20 +441,31 @@ impl StepNode for AnyNode {
     }
 }
 
-/// Beside the step node this build runs only a node declared absent (the assembly refuses any other).
+/// Beside the step node this build runs an OMAP1 node or one declared absent (the assembly refuses any other).
 #[cfg(feature = "joined")]
 impl NodeRun for AnyNode {
     fn now(&self) -> Time {
         match self {
+            #[cfg(feature = "node-omap1")]
+            AnyNode::Omap1(n) => n.now(),
             AnyNode::Absent(n) => n.now(),
             n => n.clock().now,
         }
     }
     fn run_to(&mut self, h: Time) -> RunExit {
         match self {
+            #[cfg(feature = "node-omap1")]
+            AnyNode::Omap1(n) => n.run_to(h),
             AnyNode::Absent(n) => n.run_to(h),
             // a step node runs in the machine's step
             _ => RunExit::Stop,
+        }
+    }
+    fn take_halt(&mut self) -> Option<String> {
+        match self {
+            #[cfg(feature = "node-omap1")]
+            AnyNode::Omap1(n) => n.take_halt(),
+            _ => None,
         }
     }
 }

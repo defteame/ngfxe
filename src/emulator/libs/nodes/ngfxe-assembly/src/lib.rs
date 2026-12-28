@@ -66,7 +66,7 @@ pub mod config {
 
 pub use any::AnyNode;
 #[cfg(feature = "node-upp")]
-pub use assemble::{Assembled, Request, assemble};
+pub use assemble::{Assembled, BesideNode, Request, assemble};
 pub use assemble::{
     AssemblyError, LaidImage, OPTIONS_TEXT_MAX, OptionsText, Spellings, blank_machine, keypad_of, options_text,
     start_hold,

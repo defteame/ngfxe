@@ -119,19 +119,28 @@ fn the_wd2_family_s_row_is_its_node_crate_s_tables() {
     assert_eq!(c.max_nodes, 1, "the machine builds one node");
 }
 
-/// The `upp-omap1` family's row is what `ngfxe-node-upp`'s tables have of its modem, in a machine of two nodes: the
-/// modem is a UPP node like any other, and nothing models the node beside it.
+/// The `upp-omap1` family's row is `ngfxe-node-omap1`'s tables beside what `ngfxe-node-upp`'s have of its modem, in a
+/// machine of two nodes: the modem is a UPP node like any other.
 #[cfg(feature = "upp-omap1")]
 #[test]
-fn the_upp_omap1_family_s_row_is_its_modem_s_part_of_its_node_crate_s_tables() {
+fn the_upp_omap1_family_s_row_is_its_two_node_crates_tables() {
+    use ngfxe_node_omap1::capabilities as omap1;
     let c: &Capabilities = &family("upp-omap1").capabilities;
-    assert_eq!(c.socs, [upp::LINE], "the lines");
+    assert_eq!(c.socs, [upp::LINE, omap1::LINE], "the lines");
     for s in c.silicon {
-        assert!(upp::REVISIONS.contains(s), "{s}: a die with a revision row");
+        let known = upp::REVISIONS.contains(s) || omap1::REVISIONS.contains(s);
+        assert!(known, "{s}: a die with a revision row");
     }
-    assert_eq!(c.cores, upp::CORES, "the cores");
-    assert_eq!(c.megacells, upp::MEGACELLS, "the megacells");
-    assert_eq!(c.dsps, upp::DSPS, "the DSP cores");
+    for s in omap1::REVISIONS {
+        assert!(c.silicon.contains(s), "{s}: the family's own line, whole");
+    }
+    assert_eq!(c.cores, [upp::CORES, omap1::CORES].concat(), "the cores");
+    assert_eq!(
+        c.megacells,
+        [upp::MEGACELLS, omap1::MEGACELLS].concat(),
+        "the megacells"
+    );
+    assert_eq!(c.dsps, upp::DSPS, "the DSP cores: the application engine's is held");
     assert!(c.stand_ins.is_empty(), "no stand-in's layouts list its program");
     assert_eq!(c.companions, upp::COMPANIONS, "the companion lineages");
     assert_eq!(
@@ -140,15 +149,12 @@ fn the_upp_omap1_family_s_row_is_its_modem_s_part_of_its_node_crate_s_tables() {
         "the lines whose battery starts at a given charge"
     );
     for k in c.models {
-        assert!(
-            upp::model_keys().contains(&k.0),
-            "{}: a part model the builder answers",
-            k.0
-        );
+        let answered = upp::model_keys().contains(&k.0) || omap1::MODELS.contains(&k.0);
+        assert!(answered, "{}: a part model a builder answers", k.0);
     }
     let bands = set(upp::bands());
     assert!(c.bands.iter().all(|b| bands.contains(b)), "the bands");
-    assert_eq!(c.max_nodes, 2, "the joined machine, one node of it absent");
+    assert_eq!(c.max_nodes, 2, "the joined machine");
 }
 
 /// This build's dispatch builds exactly the lines the enabled families declare.

@@ -2619,6 +2619,7 @@ dependencies = [
  "ngfxe-emu-testkit",
  "ngfxe-links",
  "ngfxe-mdi",
+ "ngfxe-node-omap1",
  "ngfxe-node-tiku",
  "ngfxe-node-upp",
  "ngfxe-node-wd2",

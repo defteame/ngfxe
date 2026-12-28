@@ -5,31 +5,41 @@
 //! A board of one node makes a stepped machine. With the feature `joined`, a board of several makes a joined machine
 //! (`docs/architecture/machine.md#several-nodes`): the step node first, then the others in the board's order, each
 //! node's sections under its id. A node the request declares absent holds its place (the module `absent`, of that
-//! feature). Any other node beside the step node is refused, as no node crate of this build runs one there, and so is a
-//! board with a link between two nodes it runs, as no node crate lists the ports it joins. A link that ends at an
-//! absent node is not built: nothing ever crosses it.
+//! feature). Any other is built by its line's node crate from what the request lays for it; a line with no such crate
+//! in this build is refused.
+//!
+//! The board's links join the nodes the machine runs ([`links_of`]). Two are not built, as nothing crosses them: one
+//! that ends at an absent node, and one of a kind that a node crate joins no port to
+//! (`docs/reference/known-limitations.md`).
 
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use ngfxe_desc::{Board, Endpoint, Link, Node};
+use ngfxe_desc::{Board, Node};
+use ngfxe_emu_core::build::{Accel, LaidMedia};
 use ngfxe_emu_machine::{Machine, MachineConfig};
 
 use crate::any::AnyNode;
 use crate::assemble::AssemblyError;
+use crate::build::NodeKnobs;
+
+/// What a node beside the step node is built from, by its id.
+pub(crate) type Laid = Vec<(String, (NodeKnobs, LaidMedia))>;
 
 /// The nodes a machine of `board` holds beside its step node `step`, in the board's order, `absent` naming those it
-/// runs without.
+/// runs without and `laid` holding what each other one is built from.
 ///
 /// # Errors
 ///
-/// [`AssemblyError::Nodes`]: `absent` names the step node or no node of the board, a node this build cannot run beside
-/// a step node, or a link between two nodes the machine runs.
+/// [`AssemblyError::Nodes`]: `absent` or `laid` names the step node or no node of the board, a node this build cannot
+/// run beside a step node, one with nothing laid. Otherwise a node's own refusal.
 pub(crate) fn beside(
     board: &'static Board,
     step: &'static Node,
     absent: &[&str],
+    mut laid: Laid,
+    accel: &Accel,
 ) -> Result<Vec<(&'static Node, AnyNode)>, AssemblyError> {
     let refuse = |why: String| AssemblyError::Nodes { board: board.id, why };
     for id in absent {
@@ -40,36 +50,76 @@ pub(crate) fn beside(
             return Err(refuse(format!("no machine runs without its step node '{id}'")));
         }
     }
-    let others = board.nodes.iter().copied().filter(|n| n.id != step.id);
-    let nodes = others.map(|n| place(n, absent).map(|a| (n, a)).map_err(refuse));
-    let nodes = nodes.collect::<Result<Vec<_>, _>>()?;
-    if board.links.iter().any(|l| !ends_absent(l, absent)) && !nodes.is_empty() {
-        return Err(refuse(String::from(
-            "no node crate of this build lists the ports the links between its nodes join",
-        )));
+    let mut nodes = Vec::new();
+    for n in board.nodes.iter().copied().filter(|n| n.id != step.id) {
+        let its = laid
+            .iter()
+            .position(|(id, _)| id == n.id)
+            .map(|i| laid.swap_remove(i).1);
+        nodes.push((n, place(board, n, absent, its, accel)?));
+    }
+    if let Some((id, _)) = laid.first() {
+        return Err(refuse(format!("it has no node '{id}' beside its step node to lay")));
     }
     Ok(nodes)
 }
 
-/// Whether an end of `link` is a node of `absent`.
-fn ends_absent(link: &Link, absent: &[&str]) -> bool {
-    [&link.a, &link.b]
-        .into_iter()
-        .any(|e| matches!(e, Endpoint::Node(n, _) if absent.contains(&n.id)))
-}
-
 /// What holds `node`'s place beside the step node, or why this build has nothing to.
-fn place(node: &Node, absent: &[&str]) -> Result<AnyNode, String> {
+fn place(
+    board: &'static Board,
+    node: &'static Node,
+    absent: &[&str],
+    laid: Option<(NodeKnobs, LaidMedia)>,
+    accel: &Accel,
+) -> Result<AnyNode, AssemblyError> {
+    let refuse = |why: String| AssemblyError::Nodes { board: board.id, why };
     #[cfg(feature = "joined")]
-    if absent.contains(&node.id) {
-        return Ok(AnyNode::Absent(alloc::boxed::Box::default()));
+    {
+        if absent.contains(&node.id) {
+            if laid.is_some() {
+                return Err(refuse(format!(
+                    "its node '{}' is declared absent and laid too",
+                    node.id
+                )));
+            }
+            return Ok(AnyNode::Absent(alloc::boxed::Box::default()));
+        }
+        if crate::build::runs_beside(node.silicon.soc) {
+            let laid = laid.ok_or_else(|| {
+                let why = format!(
+                    "the request lays nothing for its node '{}', nor declares it absent",
+                    node.id
+                );
+                refuse(why)
+            })?;
+            let at = ngfxe_desc::ResolvedNode { board, node };
+            return crate::build::beside_node(&at, &ngfxe_emu_core::build::NodeBuildOptions::default(), laid, accel);
+        }
     }
-    let _ = absent;
-    Err(format!(
+    let _ = (absent, laid, accel);
+    Err(refuse(format!(
         "its node '{}' is of the {} line, and this build runs no such node beside a step node",
         node.id,
         node.silicon.soc.name()
-    ))
+    )))
+}
+
+/// Blank media and default knobs for each node a machine of `board` runs beside `step`.
+///
+/// # Errors
+///
+/// As [`crate::build::blank`]; none for a line [`beside`] refuses.
+pub(crate) fn blank(board: &'static Board, step: &'static Node, absent: &[&str]) -> Result<Laid, AssemblyError> {
+    let mut laid = Laid::new();
+    #[cfg(feature = "joined")]
+    for node in board.nodes.iter().copied() {
+        if node.id != step.id && !absent.contains(&node.id) && crate::build::runs_beside(node.silicon.soc) {
+            let (knobs, media, _) = crate::build::blank(&ngfxe_desc::ResolvedNode { board, node })?;
+            laid.push((String::from(node.id), (knobs, media)));
+        }
+    }
+    let _ = (board, step, absent, &mut laid);
+    Ok(laid)
 }
 
 /// `board`'s machine over `node`, its step node, and those `beside` it, configured by `cfg`; `ids` are the nodes' board
@@ -86,12 +136,16 @@ pub(crate) fn machine_of(
     if beside.is_empty() {
         return Machine::stepped(node, cfg).map_err(AssemblyError::Machine);
     }
+    let refuse = |why: String| AssemblyError::Nodes { board: board.id, why };
     let mut nodes = alloc::vec![node];
     nodes.extend(beside);
-    let links = ngfxe_links::BoardLinks::new(nodes.len(), &[]).map_err(|e| AssemblyError::Nodes {
-        board: board.id,
-        why: format!("{e}"),
-    })?;
+    let runs: Vec<Option<&'static Node>> = ids
+        .iter()
+        .zip(&nodes)
+        .map(|(id, n)| board.node(id).filter(|_| !matches!(n, AnyNode::Absent(_))))
+        .collect();
+    let specs = links::links_of(board, &runs, ngfxe_node_upp::TIME_BASE.master_hz()).map_err(refuse)?;
+    let links = ngfxe_links::BoardLinks::new(nodes.len(), &specs).map_err(|e| refuse(format!("{e}")))?;
     let cfg = MachineConfig {
         layout: Layout::Tree {
             node_prefixes: ids.iter().copied().map(String::from).collect(),
@@ -111,4 +165,129 @@ pub(crate) fn machine_of(
 ) -> Result<Machine<AnyNode>, AssemblyError> {
     debug_assert!(beside.is_empty(), "refused before");
     Machine::stepped(node, cfg).map_err(AssemblyError::Machine)
+}
+
+/// The links between the nodes of a machine.
+#[cfg(feature = "joined")]
+mod links {
+    use alloc::format;
+    use alloc::string::String;
+    use alloc::vec::Vec;
+
+    use ngfxe_desc::{Board, Endpoint, Link, LinkKind, Node};
+    use ngfxe_emu_core::NodeId;
+    use ngfxe_links::{End, Latency, LinkSpec, UartEnd};
+
+    use crate::build::port_of;
+
+    /// A character's bits on the inter-processor UART: a start bit, eight of data, a stop bit \[C:fw: both ends'
+    /// drivers\].
+    const BITS: u64 = 10;
+
+    /// The two wake lines' ids and names: to the step node, to a node beside it.
+    const WAKES: [(&str, &str); 2] = [
+        ("wake-step", "the wake line to the step node"),
+        ("wake-beside", "the wake line to the node beside the step node"),
+    ];
+
+    /// Where a link ends on the machine: its node's index and line.
+    fn at(runs: &[Option<&'static Node>], e: &Endpoint) -> Option<(NodeId, &'static Node)> {
+        let Endpoint::Node(n, _) = e else { return None };
+        let i = runs.iter().position(|r| r.is_some_and(|r| r.id == n.id))?;
+        Some((NodeId(u8::try_from(i).ok()?), runs[i]?))
+    }
+
+    /// The port at the end of `l` that drives it (`out`) or that it drives.
+    fn end(runs: &[Option<&'static Node>], l: &Link, out: bool) -> Option<End> {
+        let (id, n) = at(runs, if out { &l.a } else { &l.b })?;
+        Some(End {
+            node: id,
+            port: port_of(n.silicon.soc, l.kind, out)?,
+        })
+    }
+
+    /// The links of `board` between the nodes `runs`, in the machine's order, `None` an absent one; the master clock at
+    /// `master_hz`. One that ends at an absent node or where a node crate joins no port is left out.
+    ///
+    /// # Errors
+    ///
+    /// A rate or a delay the board does not know.
+    pub(super) fn links_of(
+        board: &'static Board,
+        runs: &[Option<&'static Node>],
+        master_hz: u64,
+    ) -> Result<Vec<LinkSpec>, String> {
+        let mut specs = Vec::new();
+        // the shortest time anything takes on the lines beside the UART: a character of it
+        let mut character = None;
+        for l in board.links {
+            if let LinkKind::Xbus { baud } = l.kind {
+                let baud = baud.value().filter(|b| *b != 0);
+                let baud = baud.ok_or_else(|| String::from("the rate of its inter-processor UART is not known"))?;
+                character = Some(master_hz * BITS / u64::from(baud));
+            }
+        }
+        for l in board.links {
+            let (Some(from), Some(to)) = (end(runs, l, true), end(runs, l, false)) else {
+                continue;
+            };
+            let latency = |basis| -> Result<Latency, String> {
+                let ticks = character.ok_or_else(|| String::from("it wires a line of a UART it does not have"))?;
+                Ok(Latency { ticks, basis })
+            };
+            match l.kind {
+                LinkKind::Xbus { .. } => specs.push(LinkSpec::Uart {
+                    id: "xbus",
+                    name: "XBUS",
+                    a: uart(board, runs, from),
+                    b: uart(board, runs, to),
+                    least_char: latency("ten bits at the board's rate")?,
+                    flow: latency("a character: a transmitter looks at its clear to send before each [S]")?,
+                }),
+                LinkKind::Wake => {
+                    let (id, name) = WAKES[usize::from(to.node.0 != 0)];
+                    specs.push(LinkSpec::Net {
+                        id,
+                        name,
+                        from,
+                        to,
+                        latency: latency("a character [S]")?,
+                    });
+                }
+                LinkKind::NetDelay { ns } => {
+                    let ns = ns
+                        .value()
+                        .ok_or_else(|| String::from("the delay of its reset line is not known"))?;
+                    specs.push(LinkSpec::Net {
+                        id: "purx",
+                        name: "PURX",
+                        from,
+                        to,
+                        latency: Latency {
+                            ticks: u64::try_from(u128::from(ns) * u128::from(master_hz) / 1_000_000_000)
+                                .map_err(|e| format!("the delay of its reset line: {e}"))?,
+                            basis: "the board's delay",
+                        },
+                    });
+                }
+                // the UART's own, above
+                _ => {}
+            }
+        }
+        Ok(specs)
+    }
+
+    /// The UART's end at `data`: its flow lines where the board wires them, each driven at its own node.
+    fn uart(board: &'static Board, runs: &[Option<&'static Node>], data: End) -> UartEnd {
+        let line = |out: bool| {
+            let mut lines = board.links.iter().filter(|l| matches!(l.kind, LinkKind::Rts));
+            lines.find_map(|l| end(runs, l, out).filter(|e| e.node == data.node))
+        };
+        UartEnd {
+            node: data.node,
+            data: data.port,
+            rts: line(true).map(|e| e.port),
+            cts: line(false).map(|e| e.port),
+        }
+    }
 }

@@ -31,6 +31,7 @@ use ngfxe_emu_core::{ClockDomain, TimeBase};
 mod board;
 pub mod boot;
 mod builder;
+pub mod capabilities;
 pub mod catchall;
 pub mod clocks;
 pub mod config;

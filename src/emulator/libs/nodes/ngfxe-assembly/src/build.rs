@@ -24,6 +24,8 @@ use ngfxe_emu_instruments::flash_check;
 use ngfxe_emu_instruments::flash_check::FlashCheck;
 #[cfg(feature = "node-upp")]
 use ngfxe_emu_instruments::landmarks::Landmarks;
+#[cfg(feature = "node-omap1")]
+use ngfxe_node_omap1::{Omap1Builder, Omap1Options};
 #[cfg(feature = "node-tiku")]
 use ngfxe_node_tiku::{TikuBuilder, TikuOptions};
 #[cfg(feature = "node-upp")]
@@ -47,7 +49,8 @@ use crate::world::WorldOptions;
 #[cfg_attr(
     any(
         all(feature = "node-upp", feature = "node-tiku", target_pointer_width = "64"),
-        all(feature = "node-upp", feature = "node-wd2", target_pointer_width = "64")
+        all(feature = "node-upp", feature = "node-wd2", target_pointer_width = "64"),
+        all(feature = "node-omap1", target_pointer_width = "64")
     ),
     expect(
         clippy::large_enum_variant,
@@ -64,6 +67,9 @@ pub enum NodeKnobs {
     /// The WD2 node's options (`node-wd2`).
     #[cfg(feature = "node-wd2")]
     Wd2(Wd2Options),
+    /// The OMAP1 node's options (`node-omap1`).
+    #[cfg(feature = "node-omap1")]
+    Omap1(Omap1Options),
     /// A build with no node crate holds no knobs (uninhabited).
     #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
     None(core::convert::Infallible),
@@ -145,6 +151,8 @@ impl NodeKnobs {
             NodeKnobs::Tiku(_) => None,
             #[cfg(feature = "node-wd2")]
             NodeKnobs::Wd2(_) => None,
+            #[cfg(feature = "node-omap1")]
+            NodeKnobs::Omap1(_) => None,
         }
     }
 
@@ -156,6 +164,8 @@ impl NodeKnobs {
             NodeKnobs::Tiku(_) => None,
             #[cfg(feature = "node-wd2")]
             NodeKnobs::Wd2(_) => None,
+            #[cfg(feature = "node-omap1")]
+            NodeKnobs::Omap1(_) => None,
         }
     }
 
@@ -167,6 +177,8 @@ impl NodeKnobs {
             NodeKnobs::Tiku(_) => {}
             #[cfg(feature = "node-wd2")]
             NodeKnobs::Wd2(o) => o.landmarks = landmarks,
+            #[cfg(feature = "node-omap1")]
+            NodeKnobs::Omap1(_) => {}
         }
     }
 
@@ -179,6 +191,8 @@ impl NodeKnobs {
             NodeKnobs::Tiku(_) => true,
             #[cfg(feature = "node-wd2")]
             NodeKnobs::Wd2(_) => true,
+            #[cfg(feature = "node-omap1")]
+            NodeKnobs::Omap1(_) => true,
         }
     }
 }
@@ -221,7 +235,8 @@ pub const fn node_crate_builds(soc: SocKind) -> bool {
         SocKind::Upp => cfg!(feature = "node-upp"),
         SocKind::Tiku => cfg!(feature = "node-tiku"),
         SocKind::Wd2 => cfg!(feature = "node-wd2"),
-        SocKind::Omap1 | SocKind::Mad | SocKind::Rap => false,
+        SocKind::Omap1 => cfg!(feature = "node-omap1"),
+        SocKind::Mad | SocKind::Rap => false,
     }
 }
 
@@ -233,7 +248,8 @@ pub const fn behaviour(soc: SocKind) -> Option<u32> {
         SocKind::Upp => UPP_BEHAVIOUR,
         SocKind::Tiku => TIKU_BEHAVIOUR,
         SocKind::Wd2 => WD2_BEHAVIOUR,
-        SocKind::Omap1 | SocKind::Mad | SocKind::Rap => None,
+        SocKind::Omap1 => OMAP1_BEHAVIOUR,
+        SocKind::Mad | SocKind::Rap => None,
     }
 }
 
@@ -254,6 +270,12 @@ const TIKU_BEHAVIOUR: Option<u32> = None;
 const WD2_BEHAVIOUR: Option<u32> = Some(ngfxe_node_wd2::BEHAVIOUR);
 #[cfg(not(feature = "node-wd2"))]
 const WD2_BEHAVIOUR: Option<u32> = None;
+
+/// The OMAP1 node crate's number, if linked.
+#[cfg(feature = "node-omap1")]
+const OMAP1_BEHAVIOUR: Option<u32> = Some(ngfxe_node_omap1::BEHAVIOUR);
+#[cfg(not(feature = "node-omap1"))]
+const OMAP1_BEHAVIOUR: Option<u32> = None;
 
 /// The UPP line's machine-behaviour number: the line of every published image, golden and saved phone, and the number
 /// used where no board is known.
@@ -395,9 +417,55 @@ pub(crate) fn node(
         #[cfg(any(
             all(feature = "node-upp", feature = "node-tiku"),
             all(feature = "node-upp", feature = "node-wd2"),
-            all(feature = "node-tiku", feature = "node-wd2")
+            all(feature = "node-tiku", feature = "node-wd2"),
+            feature = "node-omap1"
         ))]
         (soc, _) => Err(refused(silicon.id, soc)),
+    }
+}
+
+/// Whether this build runs a node of line `soc` beside a step node.
+#[cfg(feature = "joined")]
+pub(crate) const fn runs_beside(soc: SocKind) -> bool {
+    matches!(soc, SocKind::Omap1) && cfg!(feature = "node-omap1")
+}
+
+/// Builds `node`, which stands beside the step node, from its knobs and its media.
+///
+/// # Errors
+///
+/// [`AssemblyError::NoNodeCrate`] for a line this build runs beside no step node, or knobs of another line;
+/// [`AssemblyError::Node`]: the builder's refusal.
+#[cfg(feature = "joined")]
+#[cfg_attr(
+    not(feature = "node-omap1"),
+    allow(unused_variables, reason = "a build with no such node crate refuses every line")
+)]
+pub(crate) fn beside_node(
+    node: &ResolvedNode,
+    machine: &NodeBuildOptions,
+    (knobs, media): (NodeKnobs, LaidMedia),
+    accel: &Accel,
+) -> Result<AnyNode, AssemblyError> {
+    let silicon = node.silicon();
+    match (silicon.soc, knobs) {
+        #[cfg(feature = "node-omap1")]
+        (SocKind::Omap1, NodeKnobs::Omap1(k)) => Omap1Builder::build(node, machine, &k, media, accel)
+            .map(|n| AnyNode::Omap1(Box::new(n)))
+            .map_err(AssemblyError::Node),
+        (soc, _) => Err(refused(silicon.id, soc)),
+    }
+}
+
+/// The port a node of line `soc` has at a board link of `kind`, the one it drives (`out`) or the one the far end does.
+/// `None`: its node crate joins no such link, as its model has no such block yet.
+#[cfg(feature = "joined")]
+pub(crate) const fn port_of(soc: SocKind, kind: ngfxe_desc::LinkKind, out: bool) -> Option<ngfxe_emu_core::PortId> {
+    match soc {
+        SocKind::Upp => ngfxe_node_upp::xbus::port_of(kind, out),
+        #[cfg(feature = "node-omap1")]
+        SocKind::Omap1 => ngfxe_node_omap1::links::port_of(kind, out),
+        _ => None,
     }
 }
 
@@ -437,13 +505,18 @@ pub(crate) fn blank(node: &ResolvedNode) -> Result<(NodeKnobs, LaidMedia, u32), 
             let media = LaidMedia::one(ngfxe_node_wd2::NOR_SLOT, die);
             Ok((NodeKnobs::Wd2(Wd2Options::default()), media, facts.flash_base))
         }
+        // it starts with nothing laid: its media are its board's to come
+        #[cfg(feature = "node-omap1")]
+        SocKind::Omap1 => Ok((NodeKnobs::Omap1(Omap1Options::default()), LaidMedia::default(), 0)),
         #[cfg(not(feature = "node-upp"))]
         soc @ SocKind::Upp => Err(refused(silicon.id, soc)),
         #[cfg(not(feature = "node-tiku"))]
         soc @ SocKind::Tiku => Err(refused(silicon.id, soc)),
         #[cfg(not(feature = "node-wd2"))]
         soc @ SocKind::Wd2 => Err(refused(silicon.id, soc)),
-        soc @ (SocKind::Omap1 | SocKind::Mad | SocKind::Rap) => Err(refused(silicon.id, soc)),
+        #[cfg(not(feature = "node-omap1"))]
+        soc @ SocKind::Omap1 => Err(refused(silicon.id, soc)),
+        soc @ (SocKind::Mad | SocKind::Rap) => Err(refused(silicon.id, soc)),
     }
 }
 
@@ -508,7 +581,7 @@ mod tests {
         let b = ngfxe_catalogue::CATALOGUE.boards().next().expect("a registered board");
         let one = b.step_node;
         let other: &'static SiliconRev = Box::leak(Box::new(SiliconRev {
-            soc: SocKind::Omap1,
+            soc: SocKind::Mad,
             ..*one.silicon
         }));
         let node: &'static Node = Box::leak(Box::new(Node { silicon: other, ..*one }));
@@ -520,7 +593,7 @@ mod tests {
         }));
         let r = ResolvedNode::of(board, node.id).expect("the node");
         let words = alloc::format!(
-            "silicon {} is of the OMAP1 line, which no node crate of this build builds",
+            "silicon {} is of the MAD line, which no node crate of this build builds",
             other.id
         );
         let refused = node_of(&r).err().expect("refused");
@@ -532,7 +605,7 @@ mod tests {
         assert_eq!(boot_medium(&ResolvedNode::of(b, one.id).expect("the node")), Ok("nor"));
         assert_eq!(NodeKnobs::default().upp().map(|o| o.irq_deliver), Some(true));
         assert!(!NodeKnobs::default().v3());
-        assert!(node_crate_builds(SocKind::Upp) && !node_crate_builds(SocKind::Omap1));
+        assert!(node_crate_builds(SocKind::Upp) && !node_crate_builds(SocKind::Mad));
         assert_eq!(board_behaviour(board), None);
         assert_eq!(board_behaviour(b), Some(ngfxe_node_upp::BEHAVIOUR));
     }
@@ -613,9 +686,13 @@ mod tests {
     fn a_lines_machine_behaviour_is_its_node_crates() {
         assert_eq!(behaviour(SocKind::Upp), Some(ngfxe_node_upp::BEHAVIOUR));
         assert_eq!(BEHAVIOUR_OF_RECORD, ngfxe_node_upp::BEHAVIOUR);
-        for line in [SocKind::Omap1, SocKind::Mad, SocKind::Rap] {
+        for line in [SocKind::Mad, SocKind::Rap] {
             assert_eq!(behaviour(line), None, "{line:?}");
         }
+        #[cfg(feature = "node-omap1")]
+        assert_eq!(behaviour(SocKind::Omap1), Some(ngfxe_node_omap1::BEHAVIOUR));
+        #[cfg(not(feature = "node-omap1"))]
+        assert_eq!(behaviour(SocKind::Omap1), None);
         #[cfg(feature = "node-tiku")]
         assert_eq!(behaviour(SocKind::Tiku), Some(ngfxe_node_tiku::BEHAVIOUR));
         #[cfg(not(feature = "node-tiku"))]

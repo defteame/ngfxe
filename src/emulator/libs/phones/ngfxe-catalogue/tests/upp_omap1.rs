@@ -61,11 +61,11 @@ fn its_card_is_the_modem_s() {
     assert_eq!(c.panels, Vec::<&str>::new());
 }
 
-/// Where nothing says the application engine is absent, the board is refused for it: no crate models its die.
+/// Where nothing says the application engine is absent, the board is refused for it: no core crate runs its DSP.
 #[test]
 fn the_board_is_refused_whole() {
     let why = "board ra2-r1 (Nokia 9500 Communicator (RA-2), the boards before HWID 6004) cannot run in this build: \
-               its node 'ape' is OMAP1 silicon (omap1510-helen1-v1), and no node crate models that SoC line";
+               silicon omap1510-helen1-v1 carries a LEAD3 phase 3 DSP, and no core crate runs it";
     assert_eq!(WITH_UPP_OMAP1.modelled(&ra2::RA2_R1), Err(String::from(why)));
     let e = WITH_UPP_OMAP1
         .resolve(&FirmwareIdentity::default(), Some("ra2-r1"))

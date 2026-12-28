@@ -40,9 +40,12 @@ second-core = []
 # one.
 joined = ["node-upp", "dep:ngfxe-links"]
 #
+# The OMAP1 node crate, which builds an application engine beside a UPP step node.
+node-omap1 = ["joined", "dep:ngfxe-node-omap1"]
+#
 # The `upp-omap1` family, in bring-up, in no default bundle: two-node boards, a UPP modem beside an OMAP1 application
-# engine, which no node crate builds and every pairing declares absent.
-upp-omap1 = ["joined", "ngfxe-catalogue/upp-omap1"]
+# engine, which every pairing still declares absent.
+upp-omap1 = ["node-omap1", "ngfxe-catalogue/upp-omap1"]
 # LLE mode: each enabled node crate's `dsp-lle` (UPP: agent 1, LLE parts in the models, the megacell's blocks; TIKU: its
 # two DSP cores; WD2: its DSP's core). `ngfxe-emu-session` turns it on natively; the web has it in its LLE module only.
 dsp-lle = ["ngfxe-node-upp?/dsp-lle", "ngfxe-node-tiku?/dsp-lle", "ngfxe-node-wd2?/dsp-lle"]
@@ -79,6 +82,8 @@ ngfxe-node-upp = { workspace = true, optional = true }
 ngfxe-node-tiku = { workspace = true, optional = true }
 # the WD2 node crate (`node-wd2`)
 ngfxe-node-wd2 = { workspace = true, optional = true }
+# the OMAP1 node crate (`node-omap1`)
+ngfxe-node-omap1 = { workspace = true, optional = true }
 # the catalogue and resolver, with no family of its own: the features above turn its families on
 ngfxe-catalogue = { workspace = true }
 # the descriptors a board is built from: its nodes, media sources, key pad, DSP pairing
@@ -106,3 +111,7 @@ ngfxe-emu-testkit = { workspace = true }
 [[test]]
 name = "joined"
 required-features = ["joined", "upp"]
+
+[[test]]
+name = "two_nodes"
+required-features = ["upp-omap1"]

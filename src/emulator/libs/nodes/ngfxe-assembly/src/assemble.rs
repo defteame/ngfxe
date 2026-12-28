@@ -130,6 +130,20 @@ pub struct Request<'a> {
     /// The ids of the board's nodes the machine runs without, each declared absent: it holds its place, sends nothing
     /// and drops what reaches it. Only a build with the feature `joined` takes any, and never the step node.
     pub absent: &'a [&'a str],
+    /// What the board's other nodes are built from, each node this machine runs beside its step node once.
+    pub beside: Vec<BesideNode>,
+}
+
+/// A node beside the step node, as a request lays it.
+#[cfg(feature = "node-upp")]
+#[derive(Clone, Debug)]
+pub struct BesideNode {
+    /// Its id on the board.
+    pub id: String,
+    /// Its node crate's options.
+    pub knobs: NodeKnobs,
+    /// Its media, by slot.
+    pub media: LaidMedia,
 }
 
 #[cfg(feature = "node-upp")]
@@ -154,6 +168,7 @@ impl<'a> Request<'a> {
             expect_flash_sha256: None,
             extras: Vec::new(),
             absent: &[],
+            beside: Vec::new(),
         }
     }
 }
@@ -307,7 +322,8 @@ pub fn assemble(mut req: Request<'_>) -> Result<Assembled, AssemblyError> {
     };
     // --- the node: the media move into it ---------------------------------------------------------------------------
     let media = core::mem::take(&mut req.media);
-    let (built, beside, surface) = nodes_on_board(&req, &id, &knobs, media)?;
+    let laid = core::mem::take(&mut req.beside);
+    let (built, beside, surface) = nodes_on_board(&req, &id, &knobs, (media, laid))?;
     let crate::build::Built {
         node,
         time,
@@ -435,9 +451,10 @@ fn nodes_on_board(
     req: &Request<'_>,
     id: &SnapId,
     knobs: &NodeKnobs,
-    media: LaidMedia,
+    (media, laid): (LaidMedia, Vec<BesideNode>),
 ) -> Result<(Box<crate::build::Built>, Beside, Box<BoardSurface>), AssemblyError> {
-    let beside = crate::joined::beside(req.resolved.board, req.resolved.node, req.absent)?;
+    let laid = laid.into_iter().map(|b| (b.id, (b.knobs, b.media))).collect();
+    let beside = crate::joined::beside(req.resolved.board, req.resolved.node, req.absent, laid, &req.accel)?;
     let options = NodeBuildOptions {
         // held unless `--power-hold 0`
         power_key_held: req.power_hold != Some(0),
@@ -484,7 +501,8 @@ pub fn blank_machine(board: &str) -> Result<(Machine<AnyNode>, BoardSurface), As
         board: r.board,
         node: r.node,
     };
-    let beside = crate::joined::beside(r.board, r.node, absent)?;
+    let laid = crate::joined::blank(r.board, r.node, absent)?;
+    let beside = crate::joined::beside(r.board, r.node, absent, laid, &Accel::default())?;
     let (knobs, media, flash_base) = crate::build::blank(&rn)?;
     let built = crate::build::node(
         &rn,

@@ -414,6 +414,8 @@ impl AnyNode {
             }
             #[cfg(feature = "joined")]
             AnyNode::Absent(_) => World(None),
+            #[cfg(feature = "node-omap1")]
+            AnyNode::Omap1(_) => World(None),
             #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
             AnyNode::None(never) => match *never {},
         }
@@ -446,6 +448,8 @@ impl AnyNode {
             }
             #[cfg(feature = "joined")]
             AnyNode::Absent(_) => None,
+            #[cfg(feature = "node-omap1")]
+            AnyNode::Omap1(_) => None,
             #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
             AnyNode::None(never) => match *never {},
         }

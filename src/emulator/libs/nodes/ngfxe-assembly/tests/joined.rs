@@ -33,7 +33,7 @@ fn one() -> Resolved {
 fn two(links: &'static [Link]) -> Resolved {
     let r = one();
     let silicon: &'static SiliconRev = Box::leak(Box::new(SiliconRev {
-        soc: SocKind::Omap1,
+        soc: SocKind::Mad,
         ..*r.silicon
     }));
     let ape: &'static Node = Box::leak(Box::new(Node {
@@ -271,7 +271,7 @@ fn a_board_it_cannot_run_is_refused_in_words() {
     };
     assert_eq!(
         refused(two(&[]), &[]),
-        "board rm37: its node 'ape' is of the OMAP1 line, and this build runs no such node beside a step node"
+        "board rm37: its node 'ape' is of the MAD line, and this build runs no such node beside a step node"
     );
     assert_eq!(
         refused(two(&[]), &["upp"]),
@@ -285,9 +285,9 @@ fn a_board_it_cannot_run_is_refused_in_words() {
         refused(one(), &["ape"]),
         "board rm37: it has no node 'ape' to run without"
     );
-    // a link between two nodes the machine runs
+    // a UART that joins the node the machine runs to itself: each of its lines comes twice
     assert_eq!(
         refused(two(xbus("upp")), &["ape"]),
-        "board rm37: no node crate of this build lists the ports the links between its nodes join"
+        "the inter-processor UART: two links carry the request to send at node 'upp'"
     );
 }

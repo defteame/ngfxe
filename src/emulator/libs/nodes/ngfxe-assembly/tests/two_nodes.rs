@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The 9500's board as one machine: its modem's UPP node and its application engine's OMAP1 node, joined by the board's
+//! links. The application engine starts when the modem's reset line reaches it, says that it is ready, and answers what
+//! the modem sends over the inter-processor UART; the run does not depend on how it is sliced or where it is saved and
+//! loaded; and a request that lays the wrong nodes is refused in words.
+//!
+//! Neither node runs a phone's software: the application engine runs a program of a few words, and the modem stands at
+//! its reset branch while the test writes its port's registers as its driver does.
+
+use ngfxe_assembly::{
+    AnyNode, Assembled, AssemblyError, BasicRunner, BesideNode, LaidImage, NodeKnobs, Request, assemble,
+};
+use ngfxe_catalogue::{CATALOGUE, Resolved};
+use ngfxe_emu_core::build::LaidMedia;
+use ngfxe_emu_machine::{Machine, RunStop};
+use ngfxe_emu_state::diff;
+use ngfxe_node_omap1::config::Start;
+use ngfxe_node_omap1::{Omap1Options, SDRAM_BASE};
+use ngfxe_node_upp::fabric::By;
+use ngfxe_node_upp::inspect::Insides as _;
+
+/// The board.
+const BOARD: &str = "ra2-r1";
+/// Machine steps a millisecond.
+const MS: u64 = 26_000;
+/// Where the application engine's program lies and starts.
+const CODE: u32 = SDRAM_BASE + 0x8000;
+/// Where it says that it runs.
+const SIGN: u32 = SDRAM_BASE + 0x1000;
+/// The modem's clear to send: GenIO 18.
+const CTS: u32 = 18;
+/// The modem's accessory block, whose third port the application engine is on, and the port's registers: the status and
+/// control pair, the divisor, the rings' data and their route (`ngfxe-ip-upp`'s `accif`).
+const ACCIF: u32 = 0x0601_0500;
+const LSSR: u32 = 0x72;
+const LSCR: u32 = 0x74;
+const LBRSR: u32 = 0x76;
+const LRBTXR: u32 = 0x7A;
+const LRBRXR: u32 = 0x7C;
+const LRBCSR: u32 = 0x8A;
+/// The rings carry the port.
+const LRB_ON: u16 = 0x0006;
+
+fn board() -> Resolved {
+    CATALOGUE.resolve_board(BOARD).unwrap_or_else(|r| panic!("{}", r.why))
+}
+
+/// The application engine's program: UART2 at 1 Mbit/s from the 48 MHz clock, its request to send driven low, the sign;
+/// then each character received goes back with its case turned.
+fn echo() -> Vec<u8> {
+    const UART2: u32 = 0xFFFB_0800;
+    let puts = [
+        (0xFFFE_CE08, 2, 1 << 1),  // ARM_IDLECT2: the reference clock to the peripherals
+        (0xFFFE_1080, 4, 1 << 30), // MOD_CONF_CTRL_0: UART2 on the 48 MHz clock
+        (UART2 + 0x0C, 1, 0x83),   // LCR: the divisor's latches
+        (UART2, 1, 3),             // DLL: 48 MHz over 16 and 3
+        (UART2 + 0x0C, 1, 0x03),   // LCR: eight bits, no parity, one stop bit
+        (UART2 + 0x10, 1, 0x02),   // MCR: ready to receive
+        (UART2 + 0x20, 1, 0),      // MDR1: the UART on
+        (SIGN, 4, 1),
+    ];
+    let end = 3 * puts.len() + 8;
+    let mut words: Vec<u32> = Vec::new();
+    for (n, &(_, width, _)) in puts.iter().enumerate() {
+        // LDR r0, the address; LDR r1, the value; the store
+        for r in 0..2 {
+            let literal = end + 2 * n + r;
+            words.push(0xE59F_0000 | (r as u32) << 12 | ((literal - words.len() - 2) * 4) as u32);
+        }
+        words.push(match width {
+            1 => 0xE5C0_1000,
+            2 => 0xE1C0_10B0,
+            _ => 0xE580_1000,
+        });
+    }
+    let base = end + 2 * puts.len();
+    words.push(0xE59F_3000 | ((base - words.len() - 2) * 4) as u32); // LDR   r3, UART2's base
+    words.extend([
+        0xE5D3_2014, // LDRB  r2, [r3, #LSR]
+        0xE312_0001, // TST   r2, #1
+        0x0AFF_FFFC, // BEQ   the first of these
+        0xE5D3_2000, // LDRB  r2, [r3, #RHR]
+        0xE222_2020, // EOR   r2, r2, #0x20
+        0xE5C3_2000, // STRB  r2, [r3, #THR]
+        0xEAFF_FFF8, // B     the first of these
+    ]);
+    assert_eq!(words.len(), end);
+    words.extend(puts.iter().flat_map(|&(at, _, v)| [at, v]));
+    words.push(UART2);
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// The application engine, laid with [`echo`].
+fn ape() -> BesideNode {
+    BesideNode {
+        id: "ape".into(),
+        knobs: NodeKnobs::Omap1(Omap1Options {
+            start: Some(Start {
+                pieces: vec![(CODE, echo().into_boxed_slice())],
+                entry: CODE,
+                regs: Vec::new(),
+            }),
+            ..Omap1Options::default()
+        }),
+        media: LaidMedia::default(),
+    }
+}
+
+/// The board's machine with `beside` laid and without the nodes `absent`; the modem's reset branch goes to itself.
+fn machine(beside: Vec<BesideNode>, absent: &[&str]) -> Result<Assembled, AssemblyError> {
+    let r = board();
+    let facts = ngfxe_node_upp::board::board_facts(r.board, r.node, r.silicon, r.companion).expect("the board's facts");
+    let mut die = vec![0xFFu8; facts.flash_bytes as usize];
+    let at = (facts.entry_branch_at - facts.flash_base) as usize;
+    die[at..at + 4].copy_from_slice(&0xEAFF_FFFEu32.to_be_bytes());
+    let laid = LaidImage {
+        firmware: 0,
+        code: (facts.flash_base, 0x1_0000),
+    };
+    let nor = LaidMedia::one(ngfxe_node_upp::surface::NOR, die.into_boxed_slice());
+    let mut req = Request::new(r, nor, laid);
+    req.absent = absent;
+    req.beside = beside;
+    assemble(req)
+}
+
+fn built() -> Assembled {
+    machine(vec![ape()], &[]).unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// Runs to the millisecond `until` in slices of `slice` steps.
+fn run(m: &mut Machine<AnyNode>, until: u64, slice: u64) {
+    let mut r = BasicRunner::default();
+    while m.steps() < until * MS {
+        let to = (m.steps() + slice).min(until * MS);
+        assert_eq!(m.run(&mut r, to), RunStop::Reached);
+    }
+}
+
+/// Whether the application engine's program said that it runs.
+fn signed(m: &Machine<AnyNode>) -> bool {
+    let AnyNode::Omap1(n) = &m.nodes()[1] else {
+        panic!("the application engine")
+    };
+    n.fab().peek(SIGN, 4) == Some(&[1, 0, 0, 0][..])
+}
+
+/// Whether the modem sees its clear to send.
+fn clear_to_send(m: &Machine<AnyNode>) -> bool {
+    let n = m.nodes()[0].upp().expect("the modem");
+    !n.fab().devs().pup().level(CTS)
+}
+
+/// The modem's processor writes `v` to its third port's register `off`.
+fn wr(m: &mut Machine<AnyNode>, off: u32, v: u16) {
+    let n = m.nodes_mut()[0].upp_mut().expect("the modem");
+    n.fab_mut().write(By::Cpu(0x0100_0100), 2, ACCIF + off, u32::from(v));
+}
+
+/// The port's set-up at 1 Mbit/s, as the modem's driver writes it.
+fn set_up(m: &mut Machine<AnyNode>) {
+    for (off, v) in [
+        (LSSR, 0x0004),
+        (LSSR, 0x0002),
+        (LSCR, 0x0001),
+        (LRBCSR, LRB_ON),
+        (LBRSR, 0xA001),
+        (LSCR, 0x0004),
+    ] {
+        wr(m, off, v);
+    }
+}
+
+/// The two characters of the next word the modem's port received.
+fn received(m: &mut Machine<AnyNode>) -> [u8; 2] {
+    let n = m.nodes_mut()[0].upp_mut().expect("the modem");
+    let v = n.fab_mut().read(By::Cpu(0x0100_0100), 2, ACCIF + LRBRXR);
+    (v as u16).to_be_bytes()
+}
+
+/// The reset line reaches the application engine 130 ms after the modem's start: until then it runs nothing. Its
+/// request reaches the modem's clear to send, and what the modem sends comes back.
+#[test]
+fn the_two_nodes_talk_once_the_reset_line_has_reached_the_second() {
+    let mut a = built();
+    assert_eq!(a.surface.nodes(), ["cmt", "ape"]);
+    let m = &mut a.machine;
+    run(m, 129, MS);
+    assert!(!signed(m) && !clear_to_send(m), "held");
+    run(m, 131, MS);
+    assert!(signed(m) && clear_to_send(m), "started");
+
+    set_up(m);
+    wr(m, LRBTXR, u16::from(b'O') << 8);
+    wr(m, LRBTXR, u16::from(b'k') << 8);
+    run(m, 132, MS);
+    assert_eq!(received(m), *b"oK");
+}
+
+/// The run in slices, and the same saved and loaded with characters on the line, ends as the whole run does.
+#[test]
+fn the_run_does_not_depend_on_its_slices() {
+    let sent = |m: &mut Machine<AnyNode>| {
+        run(m, 131, 131 * MS);
+        set_up(m);
+        for c in b"0123456789" {
+            wr(m, LRBTXR, u16::from(*c) << 8);
+        }
+    };
+    let mut whole = built().machine;
+    sent(&mut whole);
+    run(&mut whole, 132, MS);
+    let end = whole.save().expect("the machine saves");
+
+    for saves in [false, true] {
+        let mut parts = built().machine;
+        sent(&mut parts);
+        for n in 0..13 {
+            let to = parts.steps() + 1_009;
+            assert_eq!(parts.run(&mut BasicRunner::default(), to), RunStop::Reached);
+            if saves && n % 4 == 1 {
+                let kept = parts.save().expect("the machine saves");
+                parts = built().machine;
+                parts.load(&kept).expect("its twin loads it");
+            }
+        }
+        run(&mut parts, 132, 997);
+        let state = parts.save().expect("the machine saves");
+        let apart = diff::buffers(&state, &end).expect("two saves of one machine");
+        assert!(apart.is_empty(), "saved between: {saves}; {apart:?}");
+    }
+}
+
+/// What a request may lay beside the step node: each node the machine runs there, once.
+#[test]
+fn a_request_that_lays_the_wrong_nodes_is_refused_in_words() {
+    let refused = |beside: Vec<BesideNode>, absent: &[&str]| match machine(beside, absent) {
+        Ok(_) => panic!("built"),
+        Err(e) => e.to_string(),
+    };
+    let named = |id: &str| BesideNode { id: id.into(), ..ape() };
+    assert_eq!(
+        refused(vec![], &[]),
+        "board ra2-r1: the request lays nothing for its node 'ape', nor declares it absent"
+    );
+    assert_eq!(
+        refused(vec![ape()], &["ape"]),
+        "board ra2-r1: its node 'ape' is declared absent and laid too"
+    );
+    for id in ["cmt", "dsp"] {
+        assert_eq!(
+            refused(vec![ape(), named(id)], &[]),
+            format!("board ra2-r1: it has no node '{id}' beside its step node to lay")
+        );
+    }
+    assert!(machine(vec![], &["ape"]).is_ok(), "the modem alone");
+}
