@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-28): the recorded runs of the 6600 on its new flash image. No machine changes with it.
+#
+# The factory now makes a 6600 that takes the time from the network, as it makes the 7610: Auto time update is On and
+# the first questions for the time and the date are answered. So a picture that shows the time or the year is another
+# one, the two steps that answered the questions are gone, and a new run holds the phone's time to the network's.
+#
+# [C:run] Every run of the phone, both tiers, on the new image against the old values: 13 of 18 met them, the browser's
+# among them. The other five were recorded twice, both times alike, and every picture looked at beside the old one.
+# Then all 18 once more against the new values: all met. In the 13 the whole screen was compared too: only the clock,
+# the date and the year differ, and in the Clock application the words beside the hands (Local time and its zone, where
+# they were Current time and the date), which no value covers.
+#
+# In clock-settings the arrows between the soft keys have another shade in on-form: the phone shades them by the place
+# in the list, and the page for the time and the date has nine rows now. Its rows GMT offset and Daylight-saving are
+# there only with Auto time update Off [C:run].
+#
+# The A/B runs both sides on the same dies, so it sees none of this: no line here.
+#
+# Re-recorded, old -> new (a picture's hash):
+#
+#
+# tests/golden/scenarios/wd2/bringup/nhl10-v5.53.0.json:
+#   clock-settings forms: B444EA9CB59EB493 -> 0855FF91737EA39E
+#   clock-settings idle-date: ECE36EAD91EB00FC -> 391B910A98E5E2B4
+#   clock-settings on-form: 2CE650DAFECFA598 -> DC33F0C75C74168D
+#   network-time by-itself: new, E9B6EE261464BA0F
+#   network-time idle: new, 1F710C3DE82EA3D9
+#   network-time idle-date: new, 4C0F873C98896044
+#   network-time menu: new, AD5C19D58F200E03
+#   network-time on-date: new, F0781D26EAC5968E
+#   network-time settings: new, 0D7CDA91BFC16A7C
+#   network-time tools: new, 69A28C15C8E8DF44
+#   notes there: 04BD310320AF680F -> 7DDAA3EDDB54F5CC
+#   theme second-idle: E9E423EEE4333D6D -> 80E08CCA41D3BAF1
+#   todo high: 9C038DFA9E97D116 -> FE219810184F9EE7
+#   todo priorities: 738D73DE7EAE6A0A -> A81DE038B2EAA3F7
+#   time, the question of the first start, gone in 17 runs, 719FD1EE9539A005:
+#     alarm, boot-idle, browser-home, calendar, call-in, clock-settings, contacts, files, menu-order, menu-tour,
+#     network-by-hand, notes, profiles, sms-in, sms-out, theme, todo
+#   date, the question of the first start, gone in 17 runs, E7F1513ADB3C9110:
+#     alarm, boot-idle, browser-home, calendar, call-in, clock-settings, contacts, files, menu-order, menu-tour,
+#     network-by-hand, notes, profiles, sms-in, sms-out, theme, todo
+#   the other values: not touched

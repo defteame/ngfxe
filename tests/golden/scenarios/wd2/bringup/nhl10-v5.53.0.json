@@ -21,9 +21,6 @@
  },
  "alarm": {
   "*": {
-   "date": [
-    "E7F1513ADB3C9110"
-   ],
    "extras": [
     "18F1BAC2ECE9FE3B"
    ],
@@ -41,22 +38,13 @@
    ],
    "rings": [
     "670A5C7EE3C54576"
-   ],
-   "time": [
-    "719FD1EE9539A005"
    ]
   }
  },
  "boot-idle": {
   "*": {
-   "date": [
-    "E7F1513ADB3C9110"
-   ],
    "idle": [
     "1F710C3DE82EA3D9"
-   ],
-   "time": [
-    "719FD1EE9539A005"
    ]
   }
  },
@@ -67,9 +55,6 @@
    ],
    "aerial": [
     "41F63F92239AAA55"
-   ],
-   "date": [
-    "E7F1513ADB3C9110"
    ],
    "home": [
     "0E2C78F5AE7A9A37"
@@ -112,9 +97,6 @@
    ],
    "settings-message": [
     "60F99C0013796C20"
-   ],
-   "time": [
-    "719FD1EE9539A005"
    ]
   }
  },
@@ -122,9 +104,6 @@
   "*": {
    "calendar": [
     "0E8113BC3DC79D38"
-   ],
-   "date": [
-    "E7F1513ADB3C9110"
    ],
    "idle": [
     "1F710C3DE82EA3D9"
@@ -153,9 +132,6 @@
    "options": [
     "7B6D374DF1F89BE2"
    ],
-   "time": [
-    "719FD1EE9539A005"
-   ],
    "two-there": [
     "6074B826A5CA5CCC"
    ]
@@ -163,9 +139,6 @@
  },
  "call-in": {
   "*": {
-   "date": [
-    "E7F1513ADB3C9110"
-   ],
    "idle": [
     "1F710C3DE82EA3D9"
    ],
@@ -174,25 +147,19 @@
    ],
    "ringing": [
     "723817DBDFC4300F"
-   ],
-   "time": [
-    "719FD1EE9539A005"
    ]
   }
  },
  "clock-settings": {
   "*": {
-   "date": [
-    "E7F1513ADB3C9110"
-   ],
    "forms": [
-    "B444EA9CB59EB493"
+    "0855FF91737EA39E"
    ],
    "idle": [
     "1F710C3DE82EA3D9"
    ],
    "idle-date": [
-    "ECE36EAD91EB00FC"
+    "391B910A98E5E2B4"
    ],
    "menu": [
     "AD5C19D58F200E03"
@@ -201,16 +168,13 @@
     "F0781D26EAC5968E"
    ],
    "on-form": [
-    "2CE650DAFECFA598"
+    "DC33F0C75C74168D"
    ],
    "other-form": [
     "E33ED4ED964336CE"
    ],
    "settings": [
     "0D7CDA91BFC16A7C"
-   ],
-   "time": [
-    "719FD1EE9539A005"
    ],
    "tools": [
     "69A28C15C8E8DF44"
@@ -227,9 +191,6 @@
    ],
    "contacts": [
     "B1F63EFC68F91AFA"
-   ],
-   "date": [
-    "E7F1513ADB3C9110"
    ],
    "delete": [
     "9CDABBD17FB93143"
@@ -249,9 +210,6 @@
    "options": [
     "EAF79159E456447D"
    ],
-   "time": [
-    "719FD1EE9539A005"
-   ],
    "two": [
     "03B134E03A615CBB"
    ]
@@ -259,9 +217,6 @@
  },
  "files": {
   "*": {
-   "date": [
-    "E7F1513ADB3C9110"
-   ],
    "delete": [
     "C634DDC844731D81"
    ],
@@ -292,9 +247,6 @@
    "options": [
     "526BE1D42E37990A"
    ],
-   "time": [
-    "719FD1EE9539A005"
-   ],
    "tools": [
     "69A28C15C8E8DF44"
    ]
@@ -302,9 +254,6 @@
  },
  "menu-order": {
   "*": {
-   "date": [
-    "E7F1513ADB3C9110"
-   ],
    "idle": [
     "1F710C3DE82EA3D9"
    ],
@@ -322,9 +271,6 @@
    ],
    "options": [
     "4864F164324EE358"
-   ],
-   "time": [
-    "719FD1EE9539A005"
    ]
   }
  },
@@ -335,9 +281,6 @@
    ],
    "contacts": [
     "B1F63EFC68F91AFA"
-   ],
-   "date": [
-    "E7F1513ADB3C9110"
    ],
    "extras": [
     "18F1BAC2ECE9FE3B"
@@ -381,9 +324,6 @@
    "settings": [
     "0D7CDA91BFC16A7C"
    ],
-   "time": [
-    "719FD1EE9539A005"
-   ],
    "tools": [
     "69A28C15C8E8DF44"
    ]
@@ -393,9 +333,6 @@
   "*": {
    "by-hand": [
     "4FB01816C281DC96"
-   ],
-   "date": [
-    "E7F1513ADB3C9110"
    ],
    "found": [
     "F2FCF7B1F764DC92"
@@ -415,9 +352,6 @@
    "settings": [
     "0D7CDA91BFC16A7C"
    ],
-   "time": [
-    "719FD1EE9539A005"
-   ],
    "tools": [
     "69A28C15C8E8DF44"
    ],
@@ -426,11 +360,33 @@
    ]
   }
  },
+ "network-time": {
+  "*": {
+   "by-itself": [
+    "E9B6EE261464BA0F"
+   ],
+   "idle": [
+    "1F710C3DE82EA3D9"
+   ],
+   "idle-date": [
+    "4C0F873C98896044"
+   ],
+   "menu": [
+    "AD5C19D58F200E03"
+   ],
+   "on-date": [
+    "F0781D26EAC5968E"
+   ],
+   "settings": [
+    "0D7CDA91BFC16A7C"
+   ],
+   "tools": [
+    "69A28C15C8E8DF44"
+   ]
+  }
+ },
  "notes": {
   "*": {
-   "date": [
-    "E7F1513ADB3C9110"
-   ],
    "extras": [
     "18F1BAC2ECE9FE3B"
    ],
@@ -462,10 +418,7 @@
     "B4265F92E5203AFE"
    ],
    "there": [
-    "04BD310320AF680F"
-   ],
-   "time": [
-    "719FD1EE9539A005"
+    "7DDAA3EDDB54F5CC"
    ],
    "ways": [
     "025E62C3DA0D9CF0"
@@ -474,9 +427,6 @@
  },
  "profiles": {
   "*": {
-   "date": [
-    "E7F1513ADB3C9110"
-   ],
    "idle": [
     "1F710C3DE82EA3D9"
    ],
@@ -506,17 +456,11 @@
    ],
    "profiles": [
     "FD04FD84DA553CEA"
-   ],
-   "time": [
-    "719FD1EE9539A005"
    ]
   }
  },
  "sms-in": {
   "*": {
-   "date": [
-    "E7F1513ADB3C9110"
-   ],
    "idle": [
     "1F710C3DE82EA3D9"
    ],
@@ -525,9 +469,6 @@
    ],
    "received": [
     "56E79F16D9E908F3"
-   ],
-   "time": [
-    "719FD1EE9539A005"
    ]
   }
  },
@@ -535,9 +476,6 @@
   "*": {
    "create": [
     "7F029B3BF71437BA"
-   ],
-   "date": [
-    "E7F1513ADB3C9110"
    ],
    "idle": [
     "1F710C3DE82EA3D9"
@@ -559,9 +497,6 @@
    ],
    "sent-text": [
     "CFA6118E5A03901C"
-   ],
-   "time": [
-    "719FD1EE9539A005"
    ]
   }
  },
@@ -569,9 +504,6 @@
   "*": {
    "applied": [
     "1CDBB08D92A701BB"
-   ],
-   "date": [
-    "E7F1513ADB3C9110"
    ],
    "idle": [
     "1F710C3DE82EA3D9"
@@ -592,7 +524,7 @@
     "F0D54EA502737B96"
    ],
    "second-idle": [
-    "E9E423EEE4333D6D"
+    "80E08CCA41D3BAF1"
    ],
    "second-keys": [
     "AB2777C435C83F4A"
@@ -603,9 +535,6 @@
    "themes": [
     "8FD7A581D0B5BA4B"
    ],
-   "time": [
-    "719FD1EE9539A005"
-   ],
    "wallpaper-too": [
     "8105BB7F3B319263"
    ]
@@ -613,9 +542,6 @@
  },
  "todo": {
   "*": {
-   "date": [
-    "E7F1513ADB3C9110"
-   ],
    "delete": [
     "12D18FD908352F9E"
    ],
@@ -623,7 +549,7 @@
     "B4B9D1538C4AF657"
    ],
    "high": [
-    "9C038DFA9E97D116"
+    "FE219810184F9EE7"
    ],
    "idle": [
     "1F710C3DE82EA3D9"
@@ -641,13 +567,10 @@
     "096E7ABF533B0BC0"
    ],
    "priorities": [
-    "738D73DE7EAE6A0A"
+    "A81DE038B2EAA3F7"
    ],
    "there": [
     "7EA76A2639AB7493"
-   ],
-   "time": [
-    "719FD1EE9539A005"
    ],
    "todo": [
     "97F1F927E67AFF9D"
