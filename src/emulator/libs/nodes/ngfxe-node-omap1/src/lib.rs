@@ -38,6 +38,7 @@ pub mod console;
 pub mod devs;
 pub mod dsp;
 pub mod fabric;
+pub mod flash_host;
 pub mod links;
 pub mod map;
 pub mod node;

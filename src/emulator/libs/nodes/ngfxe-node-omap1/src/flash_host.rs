@@ -1,0 +1,475 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The host of a flash loader: what the phone's own flashing mode does around the loader it was sent, so a medium is
+//! laid by the maker's own writer.
+//!
+//! A loader is a program for the MPU. The phone's flashing mode takes it over the cable, puts it into memory and calls
+//! it: once to clear and set its own data, once to start it, giving it seven services, then once for each message of
+//! the cable. The loader calls the services: a buffer for an answer, the sending of one, a restart. [`FlashHost`] plays
+//! that side. It writes no byte of the medium and knows nothing of what the loader writes.
+//!
+//! Known, from one loader read in full \[C:fw: a loader of the DiskOnChip, its entries, its use of the services and its
+//! messages\]: the block at the payload's `+0x80` ([`MAGIC`], then the entries for a message, for the start, for the
+//! last result, and for its data), the order of the services, the messages' form, and which services wait. Not known:
+//! how the phone's flashing mode itself answers, as it is not modelled; its buffers' size and place here are ngfxe's
+//! own.
+//!
+//! Between two calls the MPU stands at the return's trap; time passes only inside a call.
+
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_emu_core::{NodeRun, Processor, RunExit, Time};
+use ngfxe_ip_omap::omap1::watchdog;
+
+use crate::boot::{self, CLOCKS, Put};
+use crate::node::Omap1Node;
+
+/// The word before a loader's entries \[C:fw: at `+0x80` of every loader of the chip read, two makers' parts\].
+pub const MAGIC: u32 = 0x7432_1987;
+/// Where the entries' block lies in the payload.
+const ENTRIES: usize = 0x80;
+
+/// The messages' resource: the flashing mode's.
+pub const RESOURCE: u8 = 0x6F;
+/// A message's bytes before its data.
+pub const HEAD: usize = 10;
+/// The bytes of a message its length field leaves out.
+const UNCOUNTED: usize = 6;
+
+/// The loader's messages, by the host's requests; an answer has bit 5 turned.
+pub mod message {
+    /// The loader is to restart the phone.
+    pub const RESTART: u8 = 0x04;
+    /// Asks for the state.
+    pub const STATE: u8 = 0x05;
+    /// The data's block size and length; opens the medium.
+    pub const BEGIN: u8 = 0x4A;
+    /// One block of the data.
+    pub const BLOCK: u8 = 0x4B;
+    /// The version, sent by itself at the start.
+    pub const VERSION: u8 = 0xF0;
+}
+
+/// What the state's answer gives.
+pub mod state {
+    /// Started, nothing written.
+    pub const STARTED: u8 = 0xE0;
+    /// The data's blocks are under way.
+    pub const WRITING: u8 = 0xFE;
+    /// All the data are written and the medium closed.
+    pub const DONE: u8 = 0xFC;
+}
+
+/// Where the host keeps its own things: 1 MiB of the SDRAM the loader does not use.
+const HOST: u32 = 0x1200_0000;
+/// The services' traps, a word each: `bx lr`.
+const TRAPS: u32 = HOST;
+/// The trap a call returns to: a branch to itself.
+const RETURN: u32 = trap(TRAPS_IN_ALL - 1);
+/// The program that sets the chip up before the loader's start.
+const PREPARE: u32 = HOST + 0x800;
+/// The answers' buffers, one after another in turn.
+const ANSWERS: u32 = HOST + 0x1000;
+/// One answer's buffer.
+const ANSWER_SIZE: u32 = 0x400;
+/// How many there are.
+const ANSWER_BUFFERS: u32 = 4;
+/// The message under way.
+const REQUEST: u32 = HOST + 0x1_0000;
+/// The stack's end, 256 KiB under it.
+const STACK: u32 = HOST + 0x10_0000;
+
+/// The watchdog's two keys, which stop it: a loader works for longer than the watchdog's 20 s and does not serve it.
+static KEYS: [Put; 2] = [
+    (watchdog::BASE + watchdog::MODE, 2, 0xF5),
+    (watchdog::BASE + watchdog::MODE, 2, 0xA0),
+];
+
+const BX_LR: u32 = 0xE12F_FF1E;
+const HERE: u32 = 0xEAFF_FFFE;
+
+/// The services, in the order the start takes them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Service {
+    /// `(&p)`: a buffer's address into `p`.
+    Buffer,
+    /// `(p)`: sends the answer at `p`.
+    Send,
+    /// `(p)`: sends the answer at `p`, the loader's work going on.
+    SendMore,
+    /// `(p)`: the buffer is not used.
+    Release,
+    /// `()`: restarts the phone.
+    Restart,
+    /// The sixth and the seventh, taken and never called by the loader read; another prints through the seventh.
+    Last,
+}
+
+const SERVICES: [Service; 6] = [
+    Service::Buffer,
+    Service::Send,
+    Service::SendMore,
+    Service::Release,
+    Service::Restart,
+    Service::Last,
+];
+/// The traps' count: the services' and the return's.
+const TRAPS_IN_ALL: u32 = SERVICES.len() as u32 + 1;
+
+/// The address of trap `n`; the last is the return's.
+const fn trap(n: u32) -> u32 {
+    TRAPS + 4 * n
+}
+
+/// Why a loader's call did not end well.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum LoaderFault {
+    /// The payload has no block of entries.
+    NoLoader,
+    /// A memory of the chip does not hold what the host lays.
+    NoMemory(u32),
+    /// The core has no breakpoint left for a trap.
+    NoTrap,
+    /// The call did not return in the time given.
+    Late {
+        /// Where the MPU stood.
+        pc: u32,
+    },
+    /// The node stopped.
+    Stopped(String),
+    /// The loader called a service the host does not know the use of.
+    Unknown(&'static str),
+    /// No answer, or another than the one asked for.
+    Answer(String),
+    /// The loader's answer gives an error.
+    Refused(String),
+}
+
+/// One message.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Message {
+    /// Its number.
+    pub id: u8,
+    /// Its data.
+    pub data: Vec<u8>,
+}
+
+impl Message {
+    /// The message as it goes to the loader, `transaction` its number of the exchange.
+    #[must_use]
+    pub fn bytes(&self, transaction: u8) -> Vec<u8> {
+        let mut b = Vec::with_capacity(HEAD + self.data.len());
+        let counted = (HEAD - UNCOUNTED + self.data.len()) as u16;
+        b.extend([0, 0, 0x10, RESOURCE]);
+        b.extend(counted.to_be_bytes());
+        b.extend([0, 0, transaction, self.id]);
+        b.extend(&self.data);
+        b
+    }
+}
+
+/// The record that has the loader format the chip: its header, then the image area's size and what it takes of the
+/// chip \[C:fw: the second record of the 9500's file `RA2n5221.C01`, 40 MiB over 80 MiB there; the area's cells hold
+/// half of what the others do\]. The header: `0x28`, an address, the data's sum taken to 0, the record's kind and what
+/// to do with it, the data's length, and its own sum. The data's text, a name, stays empty.
+#[must_use]
+pub fn area(image: u32, raw: u32) -> Vec<u8> {
+    let mut data = Vec::with_capacity(32);
+    data.extend([0x57, 0x34, 0x12, 0x99]);
+    data.extend(image.to_le_bytes());
+    data.extend(raw.to_le_bytes());
+    data.resize(32, 0);
+    let sum = |b: &[u8]| b.iter().fold(0u8, |s, x| s.wrapping_add(*x));
+    let mut b = Vec::with_capacity(48);
+    b.extend([0x28, 0, 0, 0, 0, sum(&data).wrapping_neg(), 0xF0, 1]);
+    b.extend((data.len() as u32).to_be_bytes());
+    b.extend([0; 3]);
+    b.push(!sum(&b[1..]));
+    b.extend(data);
+    b
+}
+
+/// A loader in a node's memory and the host around it.
+#[derive(Clone, Debug)]
+pub struct FlashHost {
+    message: u32,
+    start: u32,
+    transaction: u8,
+    next_buffer: u32,
+    sent: Vec<Message>,
+    restarted: bool,
+    /// The longest a call may take, in the node's time.
+    pub within: Time,
+}
+
+impl FlashHost {
+    /// Lays `payload` at `at` and the host's own things, sets the traps, and sets the chip up as the code the loader is
+    /// called from must have \[S\]: its working clocks, no watchdog.
+    ///
+    /// # Errors
+    ///
+    /// [`LoaderFault`]: no block of entries, no memory at an address, a node that does not run, or a loader whose data
+    /// are not set in the time given.
+    pub fn new(node: &mut Omap1Node, payload: &[u8], at: u32, within: Time) -> Result<FlashHost, LoaderFault> {
+        let word = |n: usize| {
+            let at = ENTRIES + 4 * n;
+            let b = payload.get(at..at + 4)?;
+            Some(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        };
+        let (Some(MAGIC), Some(message), Some(start), Some(data)) = (word(0), word(1), word(2), word(4)) else {
+            return Err(LoaderFault::NoLoader);
+        };
+        lay(node, at, payload)?;
+        for at in (0..TRAPS_IN_ALL).map(trap) {
+            let word = if at == RETURN { HERE } else { BX_LR };
+            lay(node, at, &word.to_le_bytes())?;
+            if !node.core_mut().debug().add_breakpoint(u64::from(at), true) {
+                return Err(LoaderFault::NoTrap);
+            }
+        }
+        lay(node, PREPARE, &boot::program(&[BX_LR], KEYS.iter().chain(&CLOCKS)))?;
+        let mut h = FlashHost {
+            message,
+            start,
+            transaction: 0,
+            next_buffer: 0,
+            sent: Vec::new(),
+            restarted: false,
+            within,
+        };
+        h.call(node, PREPARE, [0; 4], &[])?;
+        // it clears the loader's data and sets those that start with a value; without it a pointer among them is 0
+        h.call(node, data, [0; 4], &[])?;
+        Ok(h)
+    }
+
+    /// Whether the loader asked for the phone's restart.
+    #[must_use]
+    pub const fn restarted(&self) -> bool {
+        self.restarted
+    }
+
+    /// Starts the loader; its greeting, which gives its version.
+    ///
+    /// # Errors
+    ///
+    /// [`LoaderFault`]: the call did not end, or gave no greeting.
+    pub fn start(&mut self, node: &mut Omap1Node) -> Result<Message, LoaderFault> {
+        let last = trap(5);
+        self.call(
+            node,
+            self.start,
+            [trap(0), trap(1), trap(2), trap(3)],
+            &[trap(4), last, last],
+        )?;
+        self.answer(message::VERSION)
+    }
+
+    /// Sends one message and takes its answer.
+    ///
+    /// # Errors
+    ///
+    /// [`LoaderFault`]: the call did not end, or the answer is another message's.
+    pub fn ask(&mut self, node: &mut Omap1Node, m: &Message) -> Result<Message, LoaderFault> {
+        self.transaction = self.transaction.wrapping_add(1);
+        lay(node, REQUEST, &m.bytes(self.transaction))?;
+        self.call(node, self.message, [REQUEST, 0, 0, 0], &[])?;
+        self.answer(if m.id == message::VERSION {
+            message::VERSION
+        } else {
+            m.id ^ 0x20
+        })
+    }
+
+    /// Has the loader format an erased chip: an image area of `image` bytes over `raw` bytes of the chip, by the record
+    /// a package's own file holds for it ([`area`]).
+    ///
+    /// On such a chip the loader refuses the begin and keeps that as an error, yet it takes a file's last block
+    /// without a look at the error \[C:fw: the loader of the DiskOnChip, `0x10004B20` to `0x10004B78`\]. So the record
+    /// goes as a file of one block, and the loader is to be laid and started again afterwards.
+    ///
+    /// # Errors
+    ///
+    /// [`LoaderFault`]: a call that did not end, or an error in the block's answer or in the state after it.
+    pub fn format(&mut self, node: &mut Omap1Node, image: u32, raw: u32) -> Result<(), LoaderFault> {
+        let file = area(image, raw);
+        self.begin(node, file.len(), 0x400)?;
+        self.block(node, 1, &file)?;
+        self.finished(node)
+    }
+
+    /// Writes `file`, the package's file as it is, in blocks of `block` bytes (a multiple of 64). `each` hears the
+    /// bytes gone after each block.
+    ///
+    /// # Errors
+    ///
+    /// [`LoaderFault`]: a call that did not end, an error in an answer, or a state other than done at the end.
+    pub fn write(
+        &mut self,
+        node: &mut Omap1Node,
+        file: &[u8],
+        block: usize,
+        each: &mut dyn FnMut(usize),
+    ) -> Result<(), LoaderFault> {
+        let a = self.begin(node, file.len(), block)?;
+        if a.data.first() != Some(&0) {
+            return Err(LoaderFault::Refused(format!("the begin: {:02X?}", a.data)));
+        }
+        let mut gone = 0;
+        for (n, piece) in file.chunks(block).enumerate() {
+            self.block(node, (n + 1) as u16, piece)?;
+            gone += piece.len();
+            each(gone);
+        }
+        self.finished(node)
+    }
+
+    /// The begin of a file of `len` bytes in blocks of `block`; its answer.
+    fn begin(&mut self, node: &mut Omap1Node, len: usize, block: usize) -> Result<Message, LoaderFault> {
+        let mut data = Vec::with_capacity(8);
+        data.extend(((block / 64) as u16).to_be_bytes());
+        data.extend((len as u32).to_be_bytes());
+        data.extend([0, 0]);
+        self.ask(
+            node,
+            &Message {
+                id: message::BEGIN,
+                data,
+            },
+        )
+    }
+
+    /// Block `number` of a file, from 1.
+    fn block(&mut self, node: &mut Omap1Node, number: u16, piece: &[u8]) -> Result<(), LoaderFault> {
+        let mut data = Vec::with_capacity(10 + piece.len());
+        data.extend(number.to_be_bytes());
+        data.extend((piece.len() as u32).to_be_bytes());
+        data.extend([0; 4]);
+        data.extend(piece);
+        let a = self.ask(
+            node,
+            &Message {
+                id: message::BLOCK,
+                data,
+            },
+        )?;
+        // the number, a u32 of 0, the status
+        if a.data.get(..2) != Some(&number.to_be_bytes()) || a.data.get(6) != Some(&0) {
+            return Err(LoaderFault::Refused(format!("block {number}: {:02X?}", a.data)));
+        }
+        Ok(())
+    }
+
+    /// Whether the loader has taken the whole file: a block's answer goes out before the block is written, so an error
+    /// in the last but one shows only here.
+    fn finished(&mut self, node: &mut Omap1Node) -> Result<(), LoaderFault> {
+        let s = self.ask(
+            node,
+            &Message {
+                id: message::STATE,
+                data: Vec::new(),
+            },
+        )?;
+        match s.data.first() {
+            Some(&state::DONE) => Ok(()),
+            _ => Err(LoaderFault::Refused(format!("the state at the end: {:02X?}", s.data))),
+        }
+    }
+
+    /// The one message sent since the last call.
+    fn answer(&mut self, id: u8) -> Result<Message, LoaderFault> {
+        let mut sent = core::mem::take(&mut self.sent);
+        match sent.pop() {
+            Some(m) if m.id == id && sent.is_empty() => Ok(m),
+            m => Err(LoaderFault::Answer(format!(
+                "asked for 0x{id:02X}, sent: {sent:02X?} {m:02X?}"
+            ))),
+        }
+    }
+
+    /// Calls `entry` as the flashing mode does, and serves it until it returns.
+    fn call(&mut self, node: &mut Omap1Node, entry: u32, r: [u32; 4], stack: &[u32]) -> Result<(), LoaderFault> {
+        let sp = STACK - 4 * stack.len() as u32;
+        for (n, v) in stack.iter().enumerate() {
+            lay(node, sp + 4 * n as u32, &v.to_le_bytes())?;
+        }
+        let d = node.core_mut().debug();
+        for (n, v) in r.into_iter().enumerate() {
+            d.set_reg(n, u64::from(v));
+        }
+        d.set_reg(13, u64::from(sp));
+        d.set_reg(14, u64::from(RETURN));
+        d.set_reg(15, u64::from(entry));
+        let end = Time(node.now().0.saturating_add(self.within.0));
+        loop {
+            match node.run_to(end) {
+                RunExit::Breakpoint { pc } if pc == u64::from(RETURN) => return Ok(()),
+                RunExit::Breakpoint { pc } => {
+                    let n = pc.wrapping_sub(u64::from(TRAPS)) / 4;
+                    match SERVICES.get(n as usize) {
+                        Some(&s) => self.serve(node, s)?,
+                        None => return Err(LoaderFault::Unknown("a breakpoint of another's")),
+                    }
+                }
+                RunExit::Limit => {
+                    return Err(LoaderFault::Late {
+                        pc: node.core().regs().r[15],
+                    });
+                }
+                stop => {
+                    let why = node.take_halt().unwrap_or_default();
+                    return Err(LoaderFault::Stopped(format!("{stop:?} {why}")));
+                }
+            }
+        }
+    }
+
+    /// One service; the trap's `bx lr` runs after it.
+    fn serve(&mut self, node: &mut Omap1Node, s: Service) -> Result<(), LoaderFault> {
+        let r0 = node.core().regs().r[0];
+        match s {
+            Service::Buffer => {
+                let at = ANSWERS + ANSWER_SIZE * self.next_buffer;
+                self.next_buffer = (self.next_buffer + 1) % ANSWER_BUFFERS;
+                lay(node, r0, &at.to_le_bytes())
+            }
+            Service::Send | Service::SendMore => {
+                let m = sent(node, r0)?;
+                self.sent.push(m);
+                Ok(())
+            }
+            Service::Release => Ok(()),
+            Service::Restart => {
+                self.restarted = true;
+                Ok(())
+            }
+            Service::Last => Err(LoaderFault::Unknown("the sixth or the seventh service")),
+        }
+    }
+}
+
+/// The message the loader left at `at`.
+fn sent(node: &Omap1Node, at: u32) -> Result<Message, LoaderFault> {
+    let head = node.fab().peek(at, HEAD as u32).ok_or(LoaderFault::NoMemory(at))?;
+    let len = UNCOUNTED + usize::from(u16::from_be_bytes([head[4], head[5]]));
+    let (resource, id) = (head[3], head[9]);
+    if resource != RESOURCE || !(HEAD..=ANSWER_SIZE as usize).contains(&len) {
+        return Err(LoaderFault::Answer(format!("no message of the loader's: {head:02X?}")));
+    }
+    let all = node.fab().peek(at, len as u32).ok_or(LoaderFault::NoMemory(at))?;
+    Ok(Message {
+        id,
+        data: all[HEAD..].to_vec(),
+    })
+}
+
+/// Lays bytes at a physical address.
+fn lay(node: &mut Omap1Node, at: u32, bytes: &[u8]) -> Result<(), LoaderFault> {
+    if node.fab_mut().lay(at, bytes) {
+        Ok(())
+    } else {
+        Err(LoaderFault::NoMemory(at))
+    }
+}
