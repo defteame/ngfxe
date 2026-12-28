@@ -4,9 +4,7 @@
 // comes from) names the app's origin as `app`: *Web app* opens it, *Try it now* its `try/6220`. The local file names
 // none; its app is `npm run preview`'s. The downloads, the source, the licence, the vote, the roadmap and the DCT-3
 // emulator are the same everywhere (`release.ts`). The file also says where the site itself is (`site`, for the page's
-// address in search results and shared links; the local one names none) and, by its flags, which phones the app offers.
-
-import { offeredModels } from "@ngfxe/core/offered";
+// address in search results and shared links; the local one names none).
 
 import {
   AUTHOR_PAGE,
@@ -35,8 +33,6 @@ export interface Targets {
   env: Env;
   /** The site's own address, null for a page that has none (`local`). */
   site: string | null;
-  /** The phones the web app offers, by name, in its Home's order. */
-  phones: string[];
   /** The web app (its Home). */
   app: string;
   /** *Try it*: the 6220 straight to its phone page. */
@@ -49,10 +45,10 @@ export interface Targets {
   licence: string;
   /** The project's author's profile (the foot's credit). */
   author: string;
-  /** The vote for the next phone and the roadmap (under the ways in, each in a new tab). */
+  /** The vote for the next phone and the roadmap (the foot's, each in a new tab). */
   vote: string;
   roadmap: string;
-  /** The DCT-3 emulator and its author's source (the DCT-3 line's, under the ways in). */
+  /** The DCT-3 emulator and its author's source (the DCT-3 line's, at the foot). */
   dct3: string;
   dct3Author: string;
 }
@@ -106,19 +102,12 @@ export function siteOf(env: Env, file: unknown): string | null {
   return originOf(env, "site", given);
 }
 
-/** The flags `file` sets (the environment's `flags`), none where it names none. */
-function flagsOf(file: unknown): Record<string, unknown> {
-  const given = typeof file === "object" && file !== null ? (file as Record<string, unknown>).flags : undefined;
-  return typeof given === "object" && given !== null ? (given as Record<string, unknown>) : {};
-}
-
-/** Every link of the page, the page's own address and the phones it names, for `env` and its file. */
+/** Every link of the page and the page's own address, for `env` and its file. */
 export function targetsFor(env: Env, file: unknown): Targets {
   const app = appOf(env, file);
   return {
     env,
     site: siteOf(env, file),
-    phones: offeredModels(flagsOf(file)),
     app,
     tryIt: new URL(TRY_PATH, app).href,
     desktop: DESKTOP_DOWNLOAD,

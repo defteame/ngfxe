@@ -61,21 +61,6 @@ export function Outline({ className }: { className?: string }) {
       strokeLinejoin="round"
       className={className}
     >
-      <defs>
-        <radialGradient id="ngfxe-outline-glow" cx="50%" cy="45%" r="60%">
-          <stop offset="0" className="outline-glow-stop" />
-          <stop offset="1" className="outline-glow-stop" />
-        </radialGradient>
-      </defs>
-      <rect
-        x="-122.07"
-        y="216.45"
-        width="244.14"
-        height="245.74"
-        fill="url(#ngfxe-outline-glow)"
-        stroke="none"
-        className="outline-glow"
-      />
       <g className="outline-lines">
         <path pathLength={1} d={BODY} />
         <path pathLength={1} d={DISPLAY} />

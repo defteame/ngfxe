@@ -26,7 +26,7 @@ const CELL = 12;
 const STYLE = `
   .landing { --phone-h: ${PHONE}px !important; height: ${HEIGHT}px; min-height: 0; }
   .landing-main { padding-top: calc(${HEIGHT / 2}px - 0.13517 * var(--phone-h)) !important; }
-  .landing-about, nav, footer, [data-runs] { display: none !important; }
+  .landing-about, nav, footer { display: none !important; }
   .wordmark { --cell: ${CELL}px !important; }
   .landing-outline { color: var(--muted-foreground) !important; opacity: 0.75; }
   [data-outline] path { stroke-width: 2.5px !important; }

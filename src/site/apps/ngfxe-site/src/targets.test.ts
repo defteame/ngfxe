@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // @vitest-environment node
 // Where the landing page's links go (`targets.ts`): each environment of `deploy/env/` read as the build reads it (the
-// origin its file names as `app`, or the preview's app for local), the site's own address and the phones the app
-// offers, the environment chosen by the build's mode or `NGFXE_ENV`, and a hosted file without its app or its site, or
-// a value that is no origin, refused.
+// origin its file names as `app`, or the preview's app for local), the site's own address, the environment chosen by
+// the build's mode or `NGFXE_ENV`, and a hosted file without its app or its site, or a value that is no origin,
+// refused.
 
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
-
-import { offeredModels } from "@ngfxe/core/offered";
 
 import { DCT3_EMULATOR, DCT3_SOURCE, PHONE_VOTE, ROADMAP_URL } from "@ngfxe/brand/project";
 import { DESKTOP_DOWNLOAD, LICENCE, OTHER_DOWNLOADS, REPOSITORY, WINDOWS_PORTABLE } from "./release";
@@ -28,7 +26,6 @@ describe("the landing page's links", () => {
       expect(t).toEqual({
         env,
         site: siteOf(env, envFile(env)),
-        phones: offeredModels((envFile(env) as { flags?: Record<string, unknown> }).flags),
         app,
         tryIt: `${app}try/6220`,
         desktop: "https://github.com/defteame/ngfxe/releases/latest/download/ngfxe-windows-x64-portable.zip",

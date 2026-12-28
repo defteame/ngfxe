@@ -287,8 +287,8 @@ on the command line. Each has a skin of its own, and ngfxe builds the flash imag
   phones.
 - Saving a file the phone is still writing no longer waits up to 90 seconds for nothing.
 - A PC tool that closes the cable's connection and opens it again at once is no longer refused as a second one.
-- Landing page: it says how ngfxe works and names the fourteen phones it runs. A link to it shared in a chat shows a
-  title, a description and a picture.
+- Landing page: less text, which also says how ngfxe works, and a button that says the desktop app is for Windows. A link
+  to it shared in a chat shows a title, a description and a picture.
 - ngfxe has a new icon, a plain Nokia 6220 in one colour.
 - After a page was in the background, the browser sometimes needs a new output for the sound. The phone's sound now goes
   on at once there if the emulator kept up for the last ten seconds. Before, it stopped for as long as *Sound buffer*

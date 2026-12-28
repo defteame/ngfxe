@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The landing page as a person and a screen reader meet it (`Landing.tsx`), for dev's and prod's links: one heading, its
-// first line (the project's description in every other place too), what ngfxe is, the phones it runs, *Try Nokia 6220 now* first and alone on its row, then *Web app*, *Get the desktop app* (its note and
-// the other downloads) and the source, and the foot, each link where its environment says.
+// first line (the project's description in every other place, there with "open-source"), what ngfxe is, *Try Nokia 6220 now* first and alone
+// on its row, then *Web app*, *Download for Windows* (its note and the other downloads) and the source, and the foot,
+// each link where its environment says.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { Landing } from "./Landing";
 import { PREVIEW, renderPage } from "./render";
 import { targetsFor } from "./targets";
+import { offeredModels } from "@ngfxe/core/offered";
 import { DCT3_AUTHOR, DCT3_EMULATOR, DCT3_SOURCE, PHONE_VOTE } from "@ngfxe/brand/project";
 import { COLUMNS, ROWS } from "@ngfxe/brand/wordmark";
 import { WORDS } from "./words";
@@ -75,7 +77,7 @@ describe("the landing page", () => {
     }
   });
 
-  it("says last under the ways in where DCT-3 phones run: For DCT-3 emulation, try the project by djr-747", () => {
+  it("says at the foot where DCT-3 phones run: For DCT-3 emulation, try the project by djr-747", () => {
     render(<Landing targets={PROD} />);
     const line = document.querySelector("[data-also]");
     expect(line?.textContent).toBe("For DCT-3 emulation, try the project by djr-747");
@@ -85,17 +87,16 @@ describe("the landing page", () => {
       ["project", DCT3_EMULATOR],
       ["djr-747", DCT3_SOURCE],
     ]);
-    // after who made ngfxe, the vote and the roadmap, the last line of what lies under the ways in
-    const elsewhere = screen.getByRole("navigation", { name: WORDS.bar });
-    expect(line?.parentElement).toBe(elsewhere);
-    expect(line?.previousElementSibling?.querySelector("[data-link=vote]")).not.toBeNull();
-    expect(line?.nextElementSibling).toBeNull();
+    // in the foot's small print, between who made ngfxe and the note
+    expect(line?.parentElement?.parentElement).toBe(screen.getByRole("contentinfo"));
+    expect(line?.previousElementSibling?.previousElementSibling).toHaveAttribute("data-made-by");
+    expect(line?.nextElementSibling?.nextElementSibling?.textContent).toBe(WORDS.notAffiliated);
   });
 
-  it("says first under the ways in who made ngfxe, their name a link to their profile, on the vote's line", () => {
+  it("says at the foot who made ngfxe, their name a link to their profile", () => {
     render(<Landing targets={PROD} />);
-    const elsewhere = screen.getByRole("navigation", { name: WORDS.bar });
-    const madeBy = elsewhere.querySelector("[data-made-by]");
+    const foot = screen.getByRole("contentinfo");
+    const madeBy = foot.querySelector("[data-made-by]");
     expect(madeBy?.textContent).toBe("Made by defteame");
     expect(WORDS.madeBy.author).toBe("defteame");
     expect(within(madeBy as HTMLElement).getByRole("link", { name: WORDS.madeBy.author })).toHaveAttribute(
@@ -103,43 +104,39 @@ describe("the landing page", () => {
       PROD.author,
     );
     expect(PROD.author).toBe("https://github.com/defteame");
-    // the first of the small words, on the line the vote and the roadmap share (wide enough), a dot between
-    expect(within(elsewhere).getAllByRole("link")[0]).toHaveAttribute("data-link", "author");
-    expect(madeBy?.parentElement?.querySelector("[data-link=vote]")).not.toBeNull();
     // the small words all one size and tone: the note's, in the secondary words' colour
-    expect(elsewhere).toHaveClass("text-note", "text-muted-foreground");
-    // and nothing of it in the foot
-    expect(within(screen.getByRole("contentinfo")).queryByText(WORDS.madeBy.author)).toBeNull();
+    expect(foot).toHaveClass("text-note", "text-muted-foreground");
   });
 
-  it("gives every small link one style: the small words' grey, a faint underline, the text's colour under the pointer", () => {
+  it("underlines a link among small words faintly, and one that stands alone at the foot only under the pointer", () => {
     render(<Landing targets={PROD} />);
-    const small = [
-      ...within(screen.getByRole("navigation", { name: WORDS.bar })).getAllByRole("link"),
+    const foot = screen.getByRole("contentinfo");
+    const row = within(screen.getByRole("navigation", { name: WORDS.bar })).getAllByRole("link");
+    const among = [
       screen.getByRole("link", { name: WORDS.otherDownloads }),
-      ...within(screen.getByRole("contentinfo")).getAllByRole("link"),
+      ...within(foot.lastElementChild as HTMLElement).getAllByRole("link"),
     ];
-    expect(small.map((l) => l.dataset.link)).toEqual([
-      "author",
-      "vote",
-      "roadmap",
-      "dct3",
-      "dct3-author",
-      "other",
-      "licence",
-      "notice",
-      "notices",
-    ]);
-    for (const link of small) {
+    expect(among.map((l) => l.dataset.link)).toEqual(["other", "author", "dct3", "dct3-author"]);
+    for (const link of among) {
       expect(link).toHaveClass("text-muted-foreground", "underline", "decoration-underline", "hover:text-foreground");
       expect(link).not.toHaveClass("text-foreground");
     }
+    expect(row.map((l) => l.dataset.link)).toEqual(["vote", "roadmap", "notice", "notices", "licence"]);
+    for (const link of row) {
+      expect(link).toHaveClass("hover:underline", "hover:text-foreground", "whitespace-nowrap");
+      expect(link).not.toHaveClass("underline");
+    }
+    // every small link of the foot is one or the other; a dot only where the small print shares one line
+    expect(within(foot).getAllByRole("link")).toHaveLength(row.length + among.length - 1);
+    const dots = foot.querySelectorAll("[aria-hidden=true]");
+    expect(dots).toHaveLength(2);
+    for (const dot of dots) expect(dot).toHaveClass("hidden", "@2xl:inline");
     // the dot between the note and the other downloads only where both share a line
     const note = screen.getByText(WORDS.desktopNote).closest("p");
     expect(note?.querySelector("[aria-hidden=true]")).toHaveClass("hidden", "@md:inline");
   });
 
-  it("puts Vote for the next phone and Roadmap under the ways in, each in a new tab, its name saying so", () => {
+  it("puts Vote for the next phone and Roadmap at the foot, each in a new tab, its name saying so", () => {
     render(<Landing targets={PROD} />);
     const bar = screen.getByRole("navigation", { name: WORDS.bar });
     const links = within(bar)
@@ -172,27 +169,29 @@ describe("the landing page", () => {
     // the heading in the text's colour, the lines after it in the secondary words', all balanced over their lines
     const lede = screen.getByRole("heading", { level: 1 });
     expect(lede).toHaveClass("text-title", "text-foreground");
-    expect(WORDS.lede).toBe("An open-source emulator of Nokia DCT-4 (and beyond) phones, Symbian included.");
-    expect(lede.nextElementSibling).toBe(screen.getByText(WORDS.about));
-    expect(screen.getByText(WORDS.about).nextElementSibling).toBe(screen.getByText(WORDS.depth));
-    for (const line of [WORDS.about, WORDS.depth]) expect(screen.getByText(line)).toHaveClass("text-muted-foreground");
+    expect(WORDS.lede).toBe("An emulator of Nokia DCT-4 (and beyond) phones, Symbian included.");
+    const after = [...(lede.parentElement?.children ?? [])].slice(1);
+    expect(after.map((p) => p.textContent)).toEqual([WORDS.about, WORDS.depth]);
+    for (const p of after) expect(p).toHaveClass("text-muted-foreground");
     expect(lede.parentElement).toHaveClass("text-balance");
     // the phones' generation never broken over two lines, at its hyphen or in its brackets
     expect(WORDS.lede).toContain(WORDS.generation);
     expect(within(lede).getByText(WORDS.generation)).toHaveClass("whitespace-nowrap");
+    // nor the kind of emulation, which people search for
+    expect(WORDS.depth).toContain(WORDS.lowLevel);
+    expect(screen.getByText(WORDS.lowLevel)).toHaveClass("whitespace-nowrap");
     // an emulator, as the project calls itself: no word of the page says it is experimental
     expect(JSON.stringify(WORDS)).not.toMatch(/experimental/i);
     const nav = screen.getByRole("navigation", { name: "Start" });
     const links = within(nav).getAllByRole("link");
     expect(links.map((l) => l.dataset.link)).toEqual(["try", "launch", "desktop", "other", "source"]);
     // the main button's row holds it alone; the web app, the desktop app and the source share the next, in that order
-    const tryRow = links[0]?.parentElement;
-    expect(tryRow && within(tryRow).getAllByRole("link")).toHaveLength(1);
     const buttons = links.filter((l) => l.dataset.link !== "other");
     expect(buttons[0]).toHaveClass("bg-primary");
     // (each on the page's ground: the phone's lines never show through its tint)
     const row = buttons[1]?.parentElement?.parentElement;
-    expect(row?.parentElement).toBe(tryRow?.parentElement);
+    expect(row?.parentElement).toBe(nav);
+    expect(links[0]?.parentElement).toBe(nav);
     for (const b of buttons.slice(1)) {
       // the others the secondary button: the quiet tint, no line, on a solid ground of the page's
       expect(b).toHaveClass("bg-secondary");
@@ -203,50 +202,39 @@ describe("the landing page", () => {
     // the main button's play glyph an outline, as the app's Start
     expect(WORDS.tryIt).toBe("Try Nokia 6220 now");
     expect(links[0]).not.toHaveAttribute("aria-describedby");
+    // the desktop app's button names the system its file is for, with that system's sign, a picture alone
+    expect(WORDS.desktop).toBe("Download for Windows");
+    expect(links[2]).toHaveAttribute("href", expect.stringContaining("windows") as string);
+    expect(links[2]?.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     expect(links[2]).toHaveAccessibleDescription(`${WORDS.desktopNote} ${WORDS.otherDownloads}`);
     expect(screen.getByText(WORDS.desktopNote).closest("p")).toHaveClass("text-note", "text-muted-foreground");
     expect(links[0]?.querySelector("svg")).not.toHaveClass("fill-current");
-    // the foot: the licence, its link the repository's LICENSE, and the notices beside the page on one line (each
-    // link's band a finger's height: the kit's text link at the note's size), then the note
+    // the foot: the notices beside the page and the licence, its link the repository's LICENSE, in the row of links (each
+    // link's band a finger's height: the kit's text link at the note's size), and the note last
     const foot = screen.getByRole("contentinfo");
-    expect(foot).toHaveClass("text-note");
-    expect(foot).toHaveTextContent(
-      `${WORDS.licence}·${WORDS.notices.notice}·${WORDS.notices.thirdParty}${WORDS.notAffiliated}`,
-    );
-    const footLinks = within(foot).getAllByRole("link");
-    expect(footLinks.map((l) => l.textContent)).toEqual([
-      WORDS.licence,
-      WORDS.notices.notice,
-      WORDS.notices.thirdParty,
-    ]);
-    expect(new Set(footLinks.map((l) => l.parentElement)).size).toBe(1);
-    expect(footLinks[1]).toHaveAttribute("href", "NOTICE.txt");
-    expect(footLinks[2]).toHaveAttribute("href", "THIRD-PARTY-NOTICES.txt");
+    const small = within(foot).getByRole("navigation", { name: WORDS.bar });
+    expect(foot.firstElementChild).toBe(small);
+    for (const [name, href] of [
+      [WORDS.notices.notice, "NOTICE.txt"],
+      [WORDS.notices.thirdParty, "THIRD-PARTY-NOTICES.txt"],
+      [WORDS.licence, PROD.licence],
+    ] as const) {
+      expect(within(small).getByRole("link", { name })).toHaveAttribute("href", href);
+    }
+    expect(foot.lastElementChild?.lastElementChild?.textContent).toBe(WORDS.notAffiliated);
     expect(within(foot).queryByRole("link", { name: WORDS.source })).toBeNull();
   });
 
-  it("names the phones the app it leads to offers, small under the buttons, from the product data", () => {
-    render(<Landing targets={PROD} />);
-    const runs = document.querySelector("[data-runs]");
-    // every phone of the app's table, in its order, "Nokia" said once
-    expect(PROD.phones.length).toBeGreaterThan(2);
-    const names = PROD.phones.map((p) => p.replace("Nokia ", ""));
-    expect(runs?.textContent).toBe(`Runs the Nokia ${names.slice(0, -1).join(", ")} and ${names.at(-1)}.`);
-    expect(runs).toHaveClass("text-note", "text-muted-foreground");
-    // after the ways in, before who made it
-    expect(runs?.previousElementSibling).toBe(screen.getByRole("navigation", { name: "Start" }));
-    expect(runs?.nextElementSibling).toBe(screen.getByRole("navigation", { name: WORDS.bar }));
-    // a site whose environment holds the families back does not name them
-    const flags = { "models.early": false };
-    const held = targetsFor("prod", { app: "https://app.ngfxe.com", site: "https://ngfxe.com", flags }).phones;
-    expect(held.length).toBeGreaterThan(2);
-    expect(PROD.phones).toEqual(expect.arrayContaining(held));
-    // the phones a search result names are among them
-    for (const name of WORDS.description.match(/\b\d{4}[a-z]?\b/g) ?? []) expect(names).toContain(name);
+  it("names in a search result only phones the app offers", () => {
+    const offered = offeredModels({}).map((p) => p.replace("Nokia ", ""));
+    const named = WORDS.description.match(/\b\d{4}[a-z]?\b/g) ?? [];
+    expect(named.length).toBeGreaterThan(2);
+    for (const name of named) expect(offered).toContain(name);
   });
 
   it("says what ngfxe is in the same words as every other place that describes it", () => {
-    const words = WORDS.lede.replace(/^An /, "");
+    // (they say "open-source" too, which the page leaves to its source button and its licence)
+    const words = WORDS.lede.replace(/^An /, "open-source ");
     for (const file of DESCRIBED) {
       const text = readFileSync(join(import.meta.dirname, "../../../../..", file), "utf8").replace(/\s+/g, " ");
       expect(text, file).toContain(words);
@@ -272,17 +260,15 @@ describe("the landing page", () => {
     // every block of words that can lie over its lines carries the halo that keeps the lines off its letters (the
     // foot starts below the phone)
     const words = [
-      screen.getByText(WORDS.about).parentElement,
-      screen.getByText(WORDS.runs(PROD.phones)),
+      screen.getByRole("heading", { level: 1 }).parentElement,
       screen.getByText(WORDS.desktopNote).closest("p"),
-      screen.getByRole("navigation", { name: WORDS.bar }),
     ];
     for (const block of words) expect(block).toHaveClass("over-outline");
   });
 
   it("says in its opening words that the phones go online too; the privacy notice is the app's", () => {
     render(<Landing targets={PROD} />);
-    expect(screen.getByText(WORDS.about)).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveTextContent(WORDS.about);
     expect(WORDS.about).toContain("the internet");
     expect(screen.queryByRole("region", { name: "Privacy" })).toBeNull();
   });

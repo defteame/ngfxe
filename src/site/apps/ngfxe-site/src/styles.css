@@ -7,14 +7,14 @@
 @import "@ngfxe/theme-default/theme.css";
 @source "./";
 
-/* The room the foot takes below the phone (`--foot`): the main part's last 2 rem and the foot's two lines with their
-   padding. The phone's height: the window's less that room and a rem above it, at most 92 % of the window's, between
-   34 and 54 rem, so the whole phone and the foot show on the first screen; on a narrow screen, where the page scrolls
-   anyway, as wide as the screen allows. In `Outline.tsx`'s view box the width is 0.4503 of the height, the screen's
-   middle 0.3249 of the way down (y 339.3 of 32..978) and the screen's frame 0.1352 of the height either side of it
-   (y 211.4 to 467.19). */
+/* The room the foot takes below the phone (`--foot`): the main part's last half rem and the foot's two lines with
+   their gap and padding. The phone's height: the window's less that room and a rem above it, at most 92 % of the
+   window's, between 34 and 54 rem, so the whole phone and the foot show on the first screen; on a narrow screen, where
+   the page scrolls anyway, as wide as the screen allows. In `Outline.tsx`'s view box the width is 0.4503 of the
+   height, the screen's middle 0.3249 of the way down (y 339.3 of 32..978) and the screen's frame 0.1352 of the height
+   either side of it (y 211.4 to 467.19). */
 .landing {
-  --foot: calc(2rem + 1rem + 2 * var(--text-note--line-height) + 0.5rem + 1.5rem);
+  --foot: calc(0.5rem + 1rem + 2 * var(--text-note--line-height) + 0.75rem + 1.5rem);
   --phone-h: clamp(34rem, min(92svh, 100svh - var(--foot) - 1rem), 54rem);
 }
 
@@ -48,6 +48,26 @@
   left: 50%;
   translate: -50% 0;
   top: calc((0.13517 - 0.32486) * var(--phone-h));
+}
+
+/* the words, set openly: the room round them grows with the phone they stand on */
+.landing-about {
+  padding-block: calc(0.032 * var(--phone-h)) calc(0.044 * var(--phone-h));
+  row-gap: calc(0.012 * var(--phone-h));
+  line-height: 1.625;
+}
+
+.landing-headline {
+  margin-bottom: calc(0.008 * var(--phone-h));
+}
+
+/* wider, the heading a step larger, on two lines */
+@media (width >= 48rem) and (height >= 50rem) {
+  .landing-headline {
+    font-size: 1.75rem;
+    line-height: 2.375rem;
+    letter-spacing: -0.01em;
+  }
 }
 
 /* the words and buttons reach at least the phone's foot, so the page's foot starts below the phone */
@@ -97,18 +117,9 @@
   opacity: 0.4;
 }
 
-/* the soft keys' two lines, as the keys; a faint light on the screen in the page's blue */
+/* the soft keys' two lines, as the keys */
 [data-outline] .outline-accent {
   opacity: 0.6;
-}
-
-[data-outline] .outline-glow-stop {
-  stop-color: var(--primary);
-  stop-opacity: 0.14;
-}
-
-[data-outline] .outline-glow-stop:last-child {
-  stop-opacity: 0;
 }
 
 /* the handsets printed on the keys: filled */
@@ -116,7 +127,7 @@
   stroke: none;
 }
 
-/* drawn in once on load (`--dur-reveal`), the light coming on as the drawing ends; at once under reduced motion */
+/* drawn in once on load (`--dur-reveal`), the handsets coming on as the drawing ends; at once under reduced motion */
 @media (prefers-reduced-motion: no-preference) {
   [data-outline] path[pathLength] {
     stroke-dasharray: 1;
@@ -124,10 +135,9 @@
     animation: outline-draw var(--dur-reveal) var(--ease-out) var(--dur-fast) forwards;
   }
 
-  [data-outline] .outline-glow,
   [data-outline] .outline-fill {
     opacity: 0;
-    animation: outline-light calc(0.6 * var(--dur-reveal)) ease-out calc(0.45 * var(--dur-reveal)) forwards;
+    animation: outline-show calc(0.6 * var(--dur-reveal)) ease-out calc(0.45 * var(--dur-reveal)) forwards;
   }
 }
 
@@ -137,7 +147,7 @@
   }
 }
 
-@keyframes outline-light {
+@keyframes outline-show {
   to {
     opacity: 1;
   }

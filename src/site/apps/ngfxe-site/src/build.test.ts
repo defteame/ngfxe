@@ -118,9 +118,7 @@ describe("the landing site's build", () => {
       // no choice to read): its mode and its colour scheme dark alone
       expect(html).toMatch(/<html[^>]*\sdata-mode="dark"/);
       expect(html).toContain('<meta name="color-scheme" content="dark" />');
-      // light with the outline in it: some 23.3 KB, 2.4 KB more for the vote's and the roadmap's links and their arrows,
-      // 1.7 KB for the DCT-3 line and its two links, 0.4 KB for the foot's credit, and 1.3 KB for what a search engine
-      // and a shared link read, how the emulator works and the phones' line
+      // light with the outline in it
       expect(html.length).toBeLessThan(30_000);
       // nothing fetched from another site: every address the page and its stylesheet load is its own folder's
       const css = site.filter((f) => f.endsWith(".css")).map((f) => readFileSync(join(out, f), "utf8"));
