@@ -118,6 +118,37 @@ describe("the toasts", () => {
     expect(screen.queryByText("Gateway not answering: no internet")).toBeNull();
   });
 
+  it("take the notice of files that were left out away once they are saved", async () => {
+    const h = await phone();
+    const save = vi.spyOn(h.core, "saveFiles");
+    const why = "the phone was paused while it wrote it";
+    /** A save of `ids` that leaves out the files `names`, of what has the ids `missed`. */
+    const saves = async (ids: string[], names: string[] = [], missed: string[] = [], key = "") => {
+      const left = names.length === 0 ? {} : { left_out: names.map((name) => ({ name, why })), missed };
+      save.mockResolvedValueOnce({ key, name: "", files: 1, bytes: 1, ...left });
+      await act(() => h.store.getState().saveFiles(key, ids));
+    };
+    const said = async (...words: string[]) => {
+      await waitFor(() => {
+        expect(screen.queryAllByText(/^\d files were not saved$/).map((t) => t.textContent)).toEqual(words);
+      });
+    };
+    await saves(["m1", "m2", "m3"], ["message.txt", "a.jpg", "message.txt", "b.jpg"], ["m2", "m3"]);
+    await said("4 files were not saved");
+    // neither another message's save nor another phone's takes it away, nor one of the two alone
+    await saves(["m1"]);
+    await saves(["m2", "m3"], [], [], "another");
+    await saves(["m3"]);
+    expect(h.store.getState().filesLeft.map((l) => [...l.files])).toEqual([["m2"]]);
+    await said("4 files were not saved");
+    // left out again: the one notice, with what is still not saved
+    await saves(["m2", "m3"], ["message.txt", "a.jpg"], ["m2"]);
+    await said("2 files were not saved");
+    // saved, as the phone that runs or by its own key
+    await saves(["m2"], [], [], h.store.getState().phone?.key);
+    await said();
+  });
+
   it("take a camera's error away once the camera works again", async () => {
     const h = await phone();
     act(() => {

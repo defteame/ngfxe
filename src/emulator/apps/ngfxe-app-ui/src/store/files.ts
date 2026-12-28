@@ -64,6 +64,8 @@ export function folderShown(s: Pick<AppState, "menu" | "phoneFiles">): PhoneFold
 export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get: () => AppState): FilesSlice {
   /** How many views show each phone's files. */
   const watching = new Map<string, number>();
+  /** The notices of files left out so far, for their ids. */
+  let notices = 0;
   /** The drives' lists on their way, by the phone and the list. */
   const reading = new Set<string>();
   const patch = (key: string, p: Partial<PhoneFilesState>) => {
@@ -114,27 +116,43 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     }
   };
   /** The files left as they were, each with why. */
-  const sayLeft = (left: readonly LeftOut[], done: string) => {
+  const sayLeft = (left: readonly LeftOut[], done: string, id?: string) => {
     const one = left.length === 1 ? left[0] : undefined;
     set({
       filesSaid: {
         text: one ? `${one.name} was not ${done}` : `${left.length} files were not ${done}`,
         more: one ? one.why : left.map((l) => `${l.name}: ${l.why}`).join("\n"),
         left: true,
+        ...(id === undefined ? {} : { id }),
       },
     });
   };
   /** What a save did, for the toast where the page has nothing else to say it. */
-  const say = (done: FilesSaved, short: readonly string[] = []) => {
+  const say = (done: FilesSaved, short: readonly string[] = [], id?: string) => {
     const left = done.left_out ?? [];
     const n = `${done.files} ${done.files === 1 ? "file" : "files"}`;
     if (left.length > 0) {
-      sayLeft(left, "saved");
+      sayLeft(left, "saved", id);
     } else if (short.length > 0) {
       set({ filesSaid: { text: `Exported ${n}`, more: short.join("\n"), left: true } });
     } else if (done.path !== undefined) {
       set({ filesSaid: { text: `Saved ${done.files === 1 ? done.name : n}`, more: done.path, left: false } });
     }
+  };
+
+  /** The notices of what was left out, after a save of the phone `key` that answered for the files `again` and missed
+   *  `missed`: one whose files were all asked for again goes, saved now or named by this save's own, which takes its
+   *  place. Gives the id of this save's notice, where it needs one. */
+  const leftBy = (key: string, again: readonly string[], missed: ReadonlySet<string>): string | undefined => {
+    const before = get().filesLeft;
+    const now = before.map((l) =>
+      l.key === key ? { ...l, files: new Set([...l.files].filter((f) => !again.includes(f))) } : l,
+    );
+    const id =
+      missed.size === 0 ? undefined : (now.find((l) => l.files.size === 0)?.id ?? `files-left-${String(++notices)}`);
+    const left = now.filter((l) => l.files.size > 0);
+    set({ filesLeft: id === undefined ? left : [...left, { id, key, files: missed }] });
+    return id;
   };
 
   /** Says what went wrong with a card, each number with its unit on one line: in its dialog, which lies over the status
@@ -291,6 +309,7 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     cardMissing: null,
     cardPut: null,
     filesSaid: null,
+    filesLeft: [],
 
     saidSaved(text) {
       set({ filesSaid: { text, left: false } });
@@ -363,6 +382,7 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
       const save = core.saveFiles;
       if (!save) return false;
       const { view, drives } = get().phoneFiles[key] ?? NONE;
+      const at = key === "" ? (get().phone?.key ?? "") : key;
       const asked = new Set(ids);
       const marks = [
         ...(view?.files ?? []),
@@ -374,11 +394,13 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
         save(key, ids, personal),
       );
       if (done === null) return false;
-      if (done.cancelled !== true || done.files > 0) say(done);
-      const now = get().phoneFiles[key];
-      if (done.cancelled === true) return false;
-      if (!now) return true;
       const missed = new Set(done.missed ?? []);
+      const parts = (view?.messages ?? []).filter((m) => asked.has(m.id)).flatMap((m) => m.parts.map((p) => p.id));
+      const off = done.cancelled === true;
+      if (!off || done.files > 0) say(done, [], leftBy(at, off ? [] : [...ids, ...parts], missed));
+      const now = get().phoneFiles[key];
+      if (off) return false;
+      if (!now) return true;
       const whole = marks.filter((f) => !missed.has(f.id));
       patch(key, { saved: new Set([...now.saved, ...whole.map(fileMark)]) });
       return true;

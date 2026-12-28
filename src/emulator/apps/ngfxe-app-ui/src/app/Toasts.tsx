@@ -21,7 +21,8 @@
 //   stops, or as the stop dialog or the export opens, which say it themselves;
 // - a file that waited for its person (`../model/content/says.ts`) and went, or did not (then with *Show* opening the
 //   install queue), while the queue is closed: gone once it is open or the phone stops;
-// - a phone's files saved where the host's own dialog said, and any file that could not be;
+// - a phone's files saved where the host's own dialog said, and any file that could not be: gone once it is saved, and
+//   one that could not be again in its place;
 // - the phone failing and running on (where it stops, the failure dialog says it): what can be done about it, with *Open
 //   Snapshots* leading to the capture from before the failure (`../model/status/failureWords.ts`); gone once the phone
 //   starts again or stops;
@@ -30,8 +31,8 @@
 //   immersive view a notice that is no error waits for the menu's badge instead.
 //
 // A warning or an error stays until it is dismissed, so its recovery ends it: the gateway's *back* replaces its warning,
-// and a live camera's or microphone's notice of working again takes away the error that said it could not
-// (`../model/status/noticeSubject.ts`).
+// a live camera's or microphone's notice of working again takes away the error that said it could not
+// (`../model/status/noticeSubject.ts`), and a save of the files that an earlier one left out takes away its warning.
 //
 // One channel an event: a file sent is its toast, and the core's notice of it (`ONE_EVENT_MS`, `SAME_STEP_MS`) leaves
 // the status line. A snapshot the browser's storage refused after its file was saved says so in the file's place, never
@@ -307,8 +308,12 @@ export function Toasts() {
       }
       // a phone's files saved where the host's dialog said (a browser's are a download, said above), or left out
       if (s.filesSaid !== before.filesSaid && s.filesSaid !== null) {
-        (s.filesSaid.left ? toast.warning : toast.success)(s.filesSaid.text, { description: s.filesSaid.more });
+        const { id, left, more, text } = s.filesSaid;
+        (left ? toast.warning : toast.success)(text, { description: more, ...(id === undefined ? {} : { id }) });
       }
+      // what an earlier save left out, saved since
+      if (s.filesLeft !== before.filesLeft)
+        for (const { id } of before.filesLeft) if (!s.filesLeft.some((l) => l.id === id)) toast.dismiss(id);
       if (s.removedImage !== before.removedImage && s.removedImage !== null) toast.success(s.removedImage.text);
       if (s.skinKept !== before.skinKept && s.skinKept !== null) {
         toast.success("Kept as a draft", { description: s.skinKept.title });

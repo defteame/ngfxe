@@ -873,8 +873,11 @@ export interface FilesSlice {
   /** What was last put on the card of a phone (its key), each file from the card's top: said in *Phone content* with the
    *  way to it on the phone, until it is closed. */
   cardPut: { key: string; put: readonly string[] } | null;
-  /** The end of a save, where nothing else on the page says it (a toast does). */
-  filesSaid: { text: string; more?: string; left: boolean } | null;
+  /** The end of a save, where nothing else on the page says it (a toast does, under `id` where `filesLeft` has it). */
+  filesSaid: { text: string; more?: string; left: boolean; id?: string } | null;
+  /** The notices of what saves left out, each until all its files were asked for again: its toast, the phone (its key)
+   *  and the files' ids. */
+  filesLeft: readonly { id: string; key: string; files: ReadonlySet<string> }[];
   /** A copy written where the host's save dialog said (*Export outlines as SVG…*), said as a save is, in a toast. */
   saidSaved(text: string): void;
   /** Opens a phone's files for one more view of them; gives its end: the last to go closes them. */
