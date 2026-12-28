@@ -3,11 +3,13 @@
 //! A two-node phone through the session with its application engine absent, on the synthetic test program (no firmware
 //! byte in git) under the identity block the 9500's modem image has: told nothing but the image, the session makes the
 //! phone's machine, says what it runs without, offers no display and the modem's own DSP slot, and its snapshot is
-//! taken up by another session of the same image. (Feature `upp-omap1`.)
+//! taken up by another session of the same image. No build records the image, so its mailbox is laid out as its own
+//! MCU's descriptor names it. (Feature `upp-omap1`.)
 
 use ngfxe_emu_proto::api::Event;
 use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
+use ngfxe_emu_session::open::program_asks;
 use ngfxe_emu_session::{GuestDuration, Session, SessionInputs};
 use ngfxe_emu_testkit::synthetic;
 
@@ -90,4 +92,27 @@ fn its_snapshot_is_taken_up_by_another_session() {
         again.schema().expect("a snapshot").0,
     );
     assert!(a == b, "the run taken up ends elsewhere");
+}
+
+#[test]
+fn its_mailbox_is_laid_out_as_its_own_mcu_names_it() {
+    let r = ngfxe_catalogue::CATALOGUE.resolve_board("ra2-r1").expect("registered");
+    assert!(r.build.is_none(), "no build records it");
+    let asks = |die: &[u8]| program_asks(&r, true, Some(die)).mailbox;
+    assert_eq!(asks(&image()), None, "no descriptor: the node's first layout");
+    // the later layout's cells, where the MCU's descriptor has them
+    let cells: [u32; 15] = [0, 0, 0x1F4, 0x5DC, 0x5DE, 0x5E0, 0x5E2, 0, 0, 0, 0, 0, 0, 0x844, 0x846];
+    let mut named = image();
+    named.resize(named.len().next_multiple_of(4), 0xFF);
+    named.extend(cells.iter().flat_map(|c| (0x0500_0000 + c).to_be_bytes()));
+    assert_eq!(
+        asks(&named),
+        Some(ngfxe_desc::MailboxLayout {
+            m2d_slots: 250,
+            d2m_slots: 500,
+            cursors: 0x5DC,
+            frame_counter: 0x844,
+            window: 0x9E4,
+        })
+    );
 }

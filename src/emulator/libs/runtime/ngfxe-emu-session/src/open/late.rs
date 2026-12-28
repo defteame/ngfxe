@@ -273,10 +273,11 @@ pub(super) fn air_of(a: &AirOptions) -> AirConfig {
 }
 
 /// What the DSP program of the image laid as `die` on the machine `r` asks of its memories: the MDI layout the
-/// registered build records for its node's DSP (none for an image no build records: the node's first layout, the
-/// verified builds'), and, where the node's fabric is built (`fabric`: LLE mode or the shadow), whether the reset
-/// handler, as the boot walker reads it from the die, copies a section into the top bank (a walk that fails asks
-/// nothing). A session and the test machines share this rule; a session calls it through `session_asks`.
+/// registered build records for its node's DSP, or for an image no build records the one the die's own MCU names
+/// (`named_layout`; where it names none, the node's first layout, the verified builds'); and, where the node's fabric
+/// is built (`fabric`: LLE mode or the shadow), whether the reset handler, as the boot walker reads it from the die,
+/// copies a section into the top bank (a walk that fails asks nothing). A session and the test machines share this
+/// rule; a session calls it through `session_asks`.
 #[must_use]
 pub fn program_asks(r: &Resolved, fabric: bool, die: Option<&[u8]>) -> ProgramAsks {
     let mailbox = r
@@ -284,12 +285,28 @@ pub fn program_asks(r: &Resolved, fabric: bool, die: Option<&[u8]>) -> ProgramAs
         .into_iter()
         .flat_map(|b| b.dsp_programs)
         .filter(|p| p.slot.node() == r.node.id)
-        .find_map(|p| p.mailbox.value());
+        .find_map(|p| p.mailbox.value())
+        .or_else(|| die.and_then(named_layout));
     let top_bank = fabric
         && die
             .and_then(|d| ngfxe_fw_mcu::dsp::dsp_image(d).ok())
             .is_some_and(|d| d.boot.copies_to_top_bank());
     ProgramAsks { mailbox, top_bank }
+}
+
+/// The MDI layout the MCU's descriptor in `die` names (`ngfxe_fw_mcu::dsp::mailbox`). The API RAM's bytes are the first
+/// layout's window with every cell after the rings moved by what the rings are longer \[D\], as the build rows have it.
+fn named_layout(die: &[u8]) -> Option<ngfxe_desc::MailboxLayout> {
+    /// The first layout's window and its first cursor.
+    const FIRST: (u32, u32) = (0x7F0, 0x3E8);
+    let m = ngfxe_fw_mcu::dsp::mailbox(die)?;
+    Some(ngfxe_desc::MailboxLayout {
+        m2d_slots: m.m2d_slots,
+        d2m_slots: m.d2m_slots,
+        cursors: m.cursors,
+        frame_counter: m.frame_counter,
+        window: FIRST.0 + m.cursors.checked_sub(FIRST.1)?,
+    })
 }
 
 /// [`program_asks`] for the session's `--dsp`: the node's fabric is built for LLE mode and the shadow, in a build with

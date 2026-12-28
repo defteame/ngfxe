@@ -19,6 +19,7 @@
 pub mod boot;
 pub mod code;
 pub mod late;
+pub mod mailbox;
 pub(crate) mod walk;
 
 use alloc::vec::Vec;
@@ -29,6 +30,7 @@ use ngfxe_isa_c55x::decode::{Form, decode};
 use crate::facts::DCT4_LINK_BASE;
 
 pub use boot::{Boot, BootError, Fill, Range, Section};
+pub use mailbox::{Mailbox, mailbox};
 
 /// Where the DSP region starts in flash: the vector table's byte count, then the table \[C\].
 pub const REGION_START: u32 = 0x0100_0104;

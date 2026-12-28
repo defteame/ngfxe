@@ -204,10 +204,11 @@ struct Late {
 }
 
 /// What the build's DSP program asks of the machine's memories ([`program_asks`]): its mailbox layout, as the build
-/// records it, and whether its reset handler copies a section into the top bank, as the boot walker reads the die.
+/// records it or the image's own MCU names it, and whether its reset handler copies a section into the top bank, as the
+/// boot walker reads the die.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ProgramAsks {
-    /// The layout; `None`: no build records one (the node's first layout).
+    /// The layout; `None`: no build records one and the image names none (the node's first layout).
     pub mailbox: Option<ngfxe_desc::MailboxLayout>,
     /// The node fabric's alias over the whole top bank.
     pub top_bank: bool,

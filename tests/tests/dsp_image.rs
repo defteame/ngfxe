@@ -27,6 +27,8 @@
 //!   of the build's reached code and of its linear sweep (the sets `cargo xtask dsp r2-compare` compares with radare2),
 //!   the core's decoder (`ngfxe-isa-c55x`, through [`CoreUnderTest`]) and the reference's agree under the Lead3's page
 //!   model: the row, the length and the raw fields, or the same kind of refusal.
+//! - The mailbox: on every tested UPP build's die the MCU's own descriptor (`ngfxe-fw-mcu::dsp::mailbox`) names the
+//!   layout the build's row records.
 //!
 //! The golden (`tests/golden/lle/dsp-image-census.tsv`) is hash-only: addresses, lengths, counts, and SHA-256 prefixes
 //! of each measurement's canonical text. `NGFXE_TRIAL_RECORD` re-records it. An absent die (`ngfxe factory`'s, in
@@ -47,7 +49,9 @@ use ngfxe_fw_analyze::c55x::{
     DspReport, MdiReport, Options, Reach, Rules, StatusCensus, descend, descend_with_tables, report,
 };
 use ngfxe_fw_mcu::DCT4_LINK_BASE;
-use ngfxe_fw_mcu::dsp::{DspImage, Flash, Program, VectorClass, dsp_image, flash_of_program, flash_of_word};
+use ngfxe_fw_mcu::dsp::{
+    DspImage, Flash, Mailbox, Program, VectorClass, dsp_image, flash_of_program, flash_of_word, mailbox,
+};
 use ngfxe_isa_c55x::decode::{Form, Insn, Rows, Unknown, decode, decode_with};
 use ngfxe_isa_c55x::table::{Cite, ROWS};
 use ngfxe_testkit::golden;
@@ -818,6 +822,24 @@ fn decode_over_firmware(build: &'static str, name: String) -> Trial {
     })
 }
 
+/// The mailbox `build`'s MCU names in its image is the one its row records for its DSP program.
+fn mailbox_trial(build: &'static str, name: String) -> Trial {
+    trial::on_die(&name, build, false, move |c| {
+        let row = ngfxe_tests::builds()
+            .get(build)
+            .and_then(|b| b.build.dsp_programs.first())
+            .and_then(|p| p.mailbox.value())
+            .ok_or_else(|| fail(format!("{build}: no mailbox in its row")))?;
+        let want = Mailbox {
+            m2d_slots: row.m2d_slots,
+            d2m_slots: row.d2m_slots,
+            cursors: row.cursors,
+            frame_counter: row.frame_counter,
+        };
+        c.eq("the mailbox its MCU names", mailbox(&read_image(build)?), Some(want))
+    })
+}
+
 fn main() {
     let mut trials: Vec<Trial> = builds()
         .into_iter()
@@ -827,6 +849,11 @@ fn main() {
         builds()
             .into_iter()
             .map(|b| decode_over_firmware(b, format!("decode over the firmware {b}"))),
+    );
+    let upp = ngfxe_tests::builds().trialled().family("upp").ids();
+    trials.extend(
+        upp.into_iter()
+            .map(|b| mailbox_trial(b, format!("the mailbox its MCU names {b}"))),
     );
     trials.push(Trial::test("ports join to the block map", || {
         // the join's rule on a few of the earlier census's rows

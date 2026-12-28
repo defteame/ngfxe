@@ -507,8 +507,8 @@ pub static V0622: Build = Build {
 /// MCU SW 04.94 (dated 30-06-05), **`Unverified`**: not the 3220's latest retail build, and with no pins no test runs
 /// it (`ngfxe_tests::Builds::trialled`). Its program uses the later MDI layout, as 06.22's (`survey:dossiers`: the
 /// MCU's descriptor is alike in 03.30, 04.94 and 06.22 \[C:fw\]). Its die, laid from its installer alone, registers on
-/// the DSP's own code with its access burst at the nominal instant (06.22's HELGO85 lead holds for it). Without its DSP
-/// program row the session takes the first layout and the DSP posts nothing \[C:run\].
+/// the DSP's own code with its access burst at the nominal instant (06.22's HELGO85 lead holds for it). Under the
+/// first layout its DSP posts nothing \[C:run\].
 pub static V0494: Build = Build {
     id: "rh37-v0494",
     kind: ngfxe_desc::BuildKind::Retail,
