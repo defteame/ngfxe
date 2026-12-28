@@ -265,6 +265,13 @@ pub enum PhoneCommand {
         /// Its value, in its unit.
         value: i32,
     },
+    /// The phone brought in another of its positions ([`Face::poses`]): its lid opened or closed. The status tells the one
+    /// it is in ([`crate::status::PhoneStatus::pose`]). A position the phone lacks, or one its software is not told of,
+    /// is refused.
+    Pose {
+        /// The position, by its index in the face's list.
+        pose: u32,
+    },
     /// How many of LLE mode's whole sounds the phone keeps from now on (its options' `sounds_kept`, clamped to its
     /// range; 0: none, *Keep captured sounds* off, none taken and every one kept deleted); older ones beyond it are
     /// deleted at once.
@@ -293,7 +300,7 @@ impl PhoneCommand {
     ///
     /// # Errors
     /// A notice's text: a key the phone lacks; [`PhoneCommand::Battery`], always refused while running; a sensor the
-    /// phone lacks, or a value outside its range; the sound of a buzzer it lacks.
+    /// phone lacks, or a value outside its range; a position it can't be brought in; the sound of a buzzer it lacks.
     pub fn to_cmd(&self, face: &Face) -> Result<PhoneCmd, String> {
         let key = |f: KeyFunction| {
             face.key_with(f)
@@ -486,6 +493,19 @@ impl PhoneCommand {
                     id: sensor.id,
                     value: *value,
                 }
+            }
+            PhoneCommand::Pose { pose } => {
+                let at = *pose as usize;
+                let Some(to) = face.poses.get(at) else {
+                    return Err("This phone does not open or close".to_owned());
+                };
+                if !to.sensed {
+                    return Err(format!(
+                        "This phone's software is not told of the position \"{}\"",
+                        to.title
+                    ));
+                }
+                PhoneCmd::Pose(at)
             }
             // none: captured sounds no longer kept; else within the count's range
             PhoneCommand::KeepSounds { count } => PhoneCmd::KeepSounds {

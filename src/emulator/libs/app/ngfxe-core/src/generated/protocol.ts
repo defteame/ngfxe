@@ -5239,7 +5239,11 @@ name: string,
 /**
  * Its value, in its unit.
  */
-value: number, } | { "cmd": "keep_sounds",
+value: number, } | { "cmd": "pose",
+/**
+ * The position, by its index in the face's list.
+ */
+pose: number, } | { "cmd": "keep_sounds",
 /**
  * How many.
  */
@@ -5707,6 +5711,11 @@ offscreen: boolean,
  * The phone keys down, a bit per key index (the translator's view).
  */
 keys_down: number,
+/**
+ * The position the phone is in, by its index in the face's `poses`, as the machine has it: its lid may have moved by
+ * a snapshot loaded. Omitted on a phone of one shape.
+ */
+pose?: number,
 /**
  * The host camera the phone sees live, by name, while it does (the window shows it).
  */

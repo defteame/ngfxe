@@ -16,7 +16,8 @@ use ngfxe_app_model::personal::{
 use ngfxe_app_model::settings::SettingsKind;
 
 use super::*;
-use crate::face::{Face, FaceAccessory, FaceConnector, KeyFunction};
+use crate::face::{Face, FaceAccessory, FaceConnector, FacePose, KeyFunction};
+use crate::status::PhoneStatus;
 use ngfxe_app_model::input::KeyKind;
 use ngfxe_emu_proto::smart::Smart;
 
@@ -505,6 +506,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             name: "heading".into(),
             value: 3599,
         },
+        PhoneCommand::Pose { pose: 1 },
         PhoneCommand::KeepSounds { count: 20 },
         PhoneCommand::Buzzer {
             tone: BuzzerChoice::Softer,
@@ -549,6 +551,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             | PhoneCommand::Screenshot { .. }
             | PhoneCommand::Battery { .. }
             | PhoneCommand::Sensor { .. }
+            | PhoneCommand::Pose { .. }
             | PhoneCommand::KeepSounds { .. }
             | PhoneCommand::Buzzer { .. }
             | PhoneCommand::Persist
@@ -2624,6 +2627,50 @@ fn the_buzzer_s_sound_is_for_a_phone_with_a_buzzer() {
         (wire(&with), wire(&face())),
         (Some(serde_json::Value::Bool(true)), None)
     );
+}
+
+/// A phone that opens and closes is brought in one of its positions, by its place in the face's list. One the phone lacks
+/// and one its software is not told of are refused in words, and any on a phone of one shape. The status names the
+/// position of such a phone alone.
+#[test]
+fn a_phone_is_opened_and_closed_where_it_can_be() {
+    let pose = |id: &str, title: &str, sensed| FacePose {
+        id: id.into(),
+        title: title.into(),
+        sensed,
+        ..FacePose::default()
+    };
+    let folds = Face {
+        poses: vec![
+            pose("open", "Open", true),
+            pose("closed", "Closed", true),
+            pose("half", "Half open", false),
+        ],
+        ..face()
+    };
+    let read = |n: u32| match Command::from_json(&format!(r#"{{"type":"phone","cmd":"pose","pose":{n}}}"#)) {
+        Ok(Command::Phone(c)) => c,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(read(1), PhoneCommand::Pose { pose: 1 });
+    assert_eq!(read(1).to_cmd(&folds), Ok(PhoneCmd::Pose(1)));
+    assert_eq!(
+        read(2).to_cmd(&folds),
+        Err(String::from(
+            "This phone's software is not told of the position \"Half open\""
+        ))
+    );
+    let none = Err(String::from("This phone does not open or close"));
+    assert_eq!((read(3).to_cmd(&folds), read(0).to_cmd(&face())), (none.clone(), none));
+
+    let wire = |pose| {
+        let status = PhoneStatus {
+            pose,
+            ..PhoneStatus::default()
+        };
+        serde_json::to_value(status).unwrap().get("pose").cloned()
+    };
+    assert_eq!((wire(Some(1)), wire(None)), (Some(serde_json::json!(1)), None));
 }
 
 /// Captured sounds kept: a count within its range, or none at all (*Keep captured sounds* off).

@@ -126,6 +126,8 @@ pub enum PhoneCmd {
         /// The value, in its unit.
         value: i32,
     },
+    /// The phone brought in another of its positions, by its index in the face's `poses`: its lid opened or closed.
+    Pose(usize),
     /// How many of LLE mode's sounds kept whole the phone keeps from now on: the oldest in its folder beyond them let go.
     KeepSounds {
         /// How many.

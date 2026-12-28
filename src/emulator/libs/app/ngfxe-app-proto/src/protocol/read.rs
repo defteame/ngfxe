@@ -823,6 +823,7 @@ impl PhoneCommand {
                 name: f.string("name")?,
                 value: f.int("value")?,
             },
+            "pose" => PhoneCommand::Pose { pose: f.uint("pose")? },
             "keep_sounds" => PhoneCommand::KeepSounds {
                 count: f.uint("count")?,
             },

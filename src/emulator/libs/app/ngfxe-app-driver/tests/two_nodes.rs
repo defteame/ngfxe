@@ -22,6 +22,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone, Ports};
+use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_shell::image::{PhoneImage, identify_file};
@@ -50,6 +51,12 @@ const SLICE_US: u64 = 4_000;
 /// The longest the application engine takes to its first picture, seconds of the phone's time.
 const FIRST_PICTURE_S: u64 = 60;
 
+/// From the first picture until the phone's software is up, seconds of the wall's.
+const ON_S: u64 = 90;
+
+/// The longest its software takes to switch the main display off or on after the lid moved, seconds of the wall's.
+const LID_S: u64 = 5;
+
 /// The synthetic program with the phone's identity block after it, as long as the board's NOR: its modem's die.
 fn synthetic_die() -> Vec<u8> {
     let mut die = synthetic::synthetic_image();
@@ -74,7 +81,11 @@ const COVER: u8 = 1;
 #[derive(Default)]
 struct Watching {
     now: u64,
+    /// The phone's position, as the last status told it.
+    pose: Option<u32>,
     frames: u64,
+    /// Whether its outputs have power, the displays' and the keypad's light, percent, as the last status told them.
+    light: (bool, u8, u8),
     last: BTreeMap<u8, (FrameHeader, Vec<u8>)>,
 }
 
@@ -99,7 +110,12 @@ impl Host for Watching {
     fn unix(&self) -> i64 {
         1_790_000_000
     }
-    fn post(&mut self, _e: PageEvent) {}
+    fn post(&mut self, e: PageEvent) {
+        if let PageEvent::Status(s) = e {
+            self.light = (s.powered, s.display_light, s.keypad_light);
+            self.pose = s.pose;
+        }
+    }
     fn frame(&mut self, header: &FrameHeader, rgb: &[u8]) {
         self.frames += 1;
         self.last.insert(header.display, (*header, rgb.to_vec()));
@@ -198,7 +214,26 @@ fn the_driver_opens_it_with_an_empty_application_engine() {
     assert!(p.session().steps() > from, "it stands still");
 }
 
-/// The driver runs the phone from its two files until its application engine draws on the main display.
+/// The phone starts open. Closed and opened again, its status tells the position the machine has.
+#[test]
+fn the_driver_closes_and_opens_it() {
+    let dir = TempDir::new("two-nodes-lid").expect("a scratch directory");
+    let mut h = Watching::default();
+    let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    let ids: Vec<&str> = p.session().poses().iter().map(|p| p.id).collect();
+    assert_eq!((ids, h.pose), (vec!["open", "closed"], Some(0)));
+    for to in [1, 0] {
+        p.command(PhoneCmd::Pose(to), &mut h);
+        for _ in 0..50 {
+            slice(&mut p, &mut h);
+        }
+        assert_eq!(h.pose, u32::try_from(to).ok());
+    }
+}
+
+/// The driver runs the phone from its two files until its application engine draws on the main display, which its
+/// software switches off when the lid is closed and on again when it is opened.
 #[test]
 fn the_driver_runs_the_9500_from_its_two_files() {
     let Some(die) = support::die_of(BUILD, "the driver runs the 9500") else {
@@ -220,4 +255,23 @@ fn the_driver_runs_the_9500_from_its_two_files() {
     );
     assert_eq!(h.sizes()[0], (INNER, 640, 200));
     assert!(h.drawn(INNER), "one colour after {FIRST_PICTURE_S} s");
+
+    // its software takes the lid once it is up
+    for _ in 0..ON_S * 1_000_000 / SLICE_US {
+        slice(&mut p, &mut h);
+    }
+    eprintln!("up: power, display light, keypad light {:?}", h.light);
+    for (to, drawn) in [(1, false), (0, true)] {
+        p.command(PhoneCmd::Pose(to), &mut h);
+        let until = h.now + LID_S * 1_000_000;
+        while h.drawn(INNER) != drawn && h.now < until {
+            slice(&mut p, &mut h);
+        }
+        eprintln!("position {to}: power, display light, keypad light {:?}", h.light);
+        assert_eq!(
+            (h.pose, h.drawn(INNER)),
+            (u32::try_from(to).ok(), drawn),
+            "in {LID_S} s"
+        );
+    }
 }

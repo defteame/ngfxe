@@ -1149,6 +1149,14 @@ impl<E: Opens> Phone<E> {
                 id: ngfxe_emu_proto::common::SensorId(id),
                 value,
             }),
+            // its lid: the switch moves at the next step, and the status tells the position from it. The face lists the
+            // board's positions, so there is one of that number.
+            PhoneCmd::Pose(at) => {
+                if let Some(pose) = self.s.poses().get(at) {
+                    self.s
+                        .command(Command::Pose(ngfxe_emu_proto::common::PoseId(pose.id.to_owned())));
+                }
+            }
             PhoneCmd::Hangup { from } => {
                 let (send, notice) = ngfxe_app_model::sms::hangup(&self.calls(), &from);
                 if send {
