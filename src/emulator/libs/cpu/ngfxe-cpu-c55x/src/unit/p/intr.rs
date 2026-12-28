@@ -65,9 +65,9 @@
 //! enabled must not stop the core); S: bit 0 is TI's CPU domain on its C55x devices\]. Otherwise `IDLE` is a one-cycle
 //! no-op. A chip whose papers give the rule answers for itself ([`C55xBus::idle`]): the OMAP5910's DSP subsystem copies
 //! ICR to its status register ISTR as `IDLE` executes, and the CPU stops only where ICR selects its domain
-//! \[C:doc: SPRU890A §12.3.2.2\]. An idle core wakes when an NMI or an enabled maskable request is pending (INTM aside: with INTM = 1 it
-//! resumes after `IDLE` and the request stays pending) \[S: SPRU374G says only "affected by INTM"; C54x's `IDLE`
-//! behaves so\].
+//! \[C:doc: SPRU890A §12.3.2.2\]. An idle core wakes when an NMI or an enabled maskable request is pending (INTM aside:
+//! with INTM = 1 it resumes after `IDLE` and the request stays pending) \[S: SPRU374G says only "affected by INTM";
+//! C54x's `IDLE` behaves so\].
 //!
 //! An `IDLE` that waits ends the INTM window \[D\]. It acts in the decode phase (p. 5-156's pipeline column), and the
 //! packets ahead of it complete before the core sleeps. A clear of INTM among them takes effect, so the light idle's

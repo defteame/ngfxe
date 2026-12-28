@@ -31,9 +31,9 @@ fn model_tag(m: PageModel) -> u64 {
 /// mode matrices' second matrix): one class stands for every pair of its member rows \[S\].
 pub const SOFT_DUAL_WEIGHT: u32 = 8;
 
-/// The soft-dual classes a decoder takes (`Lead3Mdp` with the `soft_dual` knob, the default: the delta register's
-/// `L3-SD-FAMILY`), each with the rows its packets draw their members from ([`synth::soft_mem_rows`], a memory
-/// second's; [`synth::soft_mar_firsts`], a MAR second's first).
+/// The soft-dual classes a decoder takes (with the `soft_dual` knob, the default: the delta register's
+/// `L3-SD-FAMILY`, `R2-SOFT-DUAL`), each with the rows its packets draw their members from ([`synth::soft_mem_rows`], a
+/// memory second's; [`synth::soft_mar_firsts`], a MAR second's first).
 fn soft_forms(dec: &Decoder) -> Vec<(SoftForm, Vec<u16>)> {
     if !dec.soft_dual_head(0x8A) {
         return Vec::new();
@@ -47,7 +47,7 @@ fn soft_forms(dec: &Decoder) -> Vec<(SoftForm, Vec<u16>)> {
 
 /// The decode differential — the decode differential. For each configuration, every row (Table 6-1's and the page
 /// model's delta rows) encoded `per_row` times with random fields (the generators' addressing bytes and extensions),
-/// followed by random bytes; under `Lead3Mdp` each soft-dual class [`SOFT_DUAL_WEIGHT`] times as often, three packets
+/// followed by random bytes; each soft-dual class [`SOFT_DUAL_WEIGHT`] times as often, three packets
 /// in four the decoder takes ([`synth::soft_dual`]: random member rows and fields) and one in four a form it may refuse
 /// ([`synth::soft_dual_any`]), reported under the class's number ([`SoftForm::row`]); then `random` strings of 8
 /// uniform bytes. The machine under test must return exactly the reference's [`RawDecode`].
@@ -213,7 +213,7 @@ fn code_address(rng: &mut Rng) -> u32 {
 
 /// The row differential — for each configuration, each row (the finest instruction class; the delta rows too) `per_row`
 /// times: a random edge-biased state and memory, the row with random fields at a random address, one boundary compared.
-/// Under `Lead3Mdp` each soft-dual class [`SOFT_DUAL_WEIGHT`] times as often: one random packet of the class a case
+/// Each soft-dual class [`SOFT_DUAL_WEIGHT`] times as often: one random packet of the class a case
 /// ([`synth::soft_dual`]), reported under the class's number ([`SoftForm::row`]).
 pub fn row_differential<U: C55xUnderTest + ?Sized>(ut: &mut U, cfgs: &[Config], seed: u64, per_row: u32) -> Report {
     let mut rep = Report::default();
@@ -304,8 +304,7 @@ impl Sequences {
     };
 
     /// A soft-dual packet in every pair slot ([`synth`]'s `soft_pair`, the delta register's `L3-SD-LAYOUT`) whatever
-    /// the decoder takes: under `Lead3Mdp` twice as many as the default programs hold, run as pairs; under revision 2,
-    /// which has no such form, both machines must refuse them alike, at the same address.
+    /// the decoder takes: twice as many as the default programs hold, run as pairs.
     pub const SOFT_DUAL: Sequences = Sequences {
         shape: synth::Shape {
             soft_dual: true,
@@ -604,7 +603,7 @@ pub fn program_census(cfgs: &[Config], seed: u64, programs: u32, items: usize, s
 /// the registers already hold -- all of them, or some -- and a pair with itself repeats its first member's writes, so
 /// only a machine's bookkeeping of the writes themselves -- not of the values they change -- tells one register written
 /// twice in a phase from two registers written once (SPRU375G §2.2: "a particular register or memory location can only
-/// be written once per pipeline phase"). Under `Lead3Mdp` the soft-dual packets too (the delta register's
+/// be written once per pipeline phase"). The soft-dual packets too (the delta register's
 /// `L3-SD-FAMILY`: a pair by the pipeline's phases, whose pointer writes both members may leave at one value,
 /// `L3-DUAL-ONE-MOD`): each class [`SOFT_DUAL_WEIGHT`] times as often as a row, one packet a case drawn as a program
 /// draws them ([`synth::PROGRAM_DRAW`]), run and run again alike, reported under the class's number
@@ -775,7 +774,7 @@ fn arms_cpl_circular(rng: &mut Rng, model: PageModel, st: &mut MachineState, com
 
 /// The mode matrices — the mode matrices. Matrix 1: every combination of [`MODE_BITS`] the page model's layout has,
 /// over every `stride`-th D-unit row, `per_cell` cases each. Matrix 2: ARMS × CPL × circular, over every `stride`-th
-/// row with a memory operand, `per_cell` cases each, and under `Lead3Mdp` over the soft-dual classes, `per_cell` ×
+/// row with a memory operand, `per_cell` cases each, and over the soft-dual classes, `per_cell` ×
 /// [`SOFT_DUAL_WEIGHT`] packets each (a MAR second's first reads its operand byte under ARMS and CPL as its row does
 /// alone; a memory second's operands are dual, which ARMS leaves alone). One boundary per case.
 pub fn mode_matrices<U: C55xUnderTest + ?Sized>(

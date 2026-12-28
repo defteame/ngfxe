@@ -910,15 +910,8 @@ fn stores(c: &mut Ctx<'_>) -> R {
             let v = u32::from(part(c.ac(sx))) << 16 | u32::from(part(c.ac(sx + 1)));
             c.wr_lmem(v)?;
         }
-        // dbl(Lmem) = XAsrc (p. 5-462; a `Rev2` row): the upper 9 bits 0
-        364 => {
-            let x = xcode(c.f(Sym::Xsss, 0));
-            let v = match x {
-                XReg::Ac(n) => c.ac(u32::from(n)) & 0x7F_FFFF,
-                _ => xget(c, x) & 0x7F_FFFF,
-            };
-            c.wr_lmem(v as u32)?;
-        }
+        // dbl(Lmem) = XAsrc (a `Rev2` row)
+        364 => store_extended(c)?,
         _ => return Err(c.undef("mov: row not handled")),
     }
     Ok(())
@@ -1186,9 +1179,15 @@ fn swap(c: &mut Ctx<'_>) -> R {
     Ok(())
 }
 
-/// The Lead3's delta rows the register adopts (`L3-MDP-K7`, `L3-MDP-LOAD`, `L3-MDP-STORE`, `L3-NOP16`): the page
-/// registers MDP05/MDP67 loaded from a 7-bit constant or a data word, or stored, as the DPH family does DPH; `nop_16`
-/// does nothing.
+/// `dbl(Lmem) = XAsrc` (p. 5-462), under either head: the upper 9 bits 0.
+fn store_extended(c: &mut Ctx<'_>) -> R {
+    let v = xget(c, xcode(c.f(Sym::Xsss, 0))) & 0x7F_FFFF;
+    c.wr_lmem(v as u32)
+}
+
+/// The delta rows the register adopts: the Lead3's (`L3-MDP-K7`, `L3-MDP-LOAD`, `L3-MDP-STORE`, `L3-NOP16`), the page
+/// registers MDP05/MDP67 loaded from a 7-bit constant or a data word, or stored, as the DPH family does DPH, and
+/// `nop_16`, which does nothing; and the tools' form of a 23-bit register's store (`R2-XA-STORE`).
 fn delta(c: &mut Ctx<'_>) -> R {
     let f = crate::decode::delta_form(crate::shared::RowId(c.row())).ok_or_else(|| c.undef("mov: row not handled"))?;
     let page = if f.form == 0 { Reg::Mdp05 } else { Reg::Mdp67 };
@@ -1208,6 +1207,7 @@ fn delta(c: &mut Ctx<'_>) -> R {
             c.wr_smem(v)?;
         }
         "L3-NOP16" => {}
+        "R2-XA-STORE" => store_extended(c)?,
         _ => return Err(c.undef("mov: row not handled")),
     }
     Ok(())

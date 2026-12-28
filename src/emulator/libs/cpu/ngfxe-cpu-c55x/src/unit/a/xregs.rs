@@ -142,8 +142,8 @@ fn mov_dbl_xa<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, o: &Op<B>) -> R
     Ok(())
 }
 
-/// `MOV XAsrc, dbl(Lmem)` (p. 5-320), in the printed form and the tools': the 23-bit register, its upper 9 bits 0, read after the address phase
-/// (`moves::mov_src_smem`).
+/// `MOV XAsrc, dbl(Lmem)` (p. 5-320), in the printed form and the tools': the 23-bit register, its upper 9 bits 0, read
+/// after the address phase (`moves::mov_src_smem`).
 fn mov_xa_dbl<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, o: &Op<B>) -> Result<(), Stop> {
     let ea = ea::lmem(x, o)?;
     let v = xa_get(x.r(), xa(o.f(b'X'))?);

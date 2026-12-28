@@ -14,8 +14,7 @@
 mod support;
 
 use ngfxe_c55x_ref::decode::{
-    DELTA_FORMS, Decoder, Packet, SOFT_DUAL_MAR_EXCLUDED, SOFT_DUAL_MEM_EXCLUDED, SoftClass, SoftForm, delta_row,
-    soft_dual_mar_row,
+    Decoder, Packet, SOFT_DUAL_MAR_EXCLUDED, SOFT_DUAL_MEM_EXCLUDED, SoftClass, SoftForm, delta_row, soft_dual_mar_row,
 };
 use ngfxe_c55x_ref::diff::rng::Rng;
 use ngfxe_c55x_ref::diff::synth;
@@ -322,7 +321,8 @@ fn random_packets_decode_to_their_members() {
     }
 }
 
-// ---- the refusals (`L3-SD-UNDECIDED` (1)-(7), `L3-SD-88`) ------------------------------------------------------------
+// ---- the refusals (`L3-SD-UNDECIDED` (1)-(7), `L3-SD-88`)
+// ------------------------------------------------------------
 
 fn assert_refused(d: &Decoder, bytes: &[u8], what: &str) {
     let mut rng = Rng::new(u64::from(bytes[0]));
@@ -444,17 +444,16 @@ fn refusals_6_and_7() {
     assert_refused(&d, &[0x8A, 0x45, 0x84, 0xFC, 0x00, 0x10], "(7) second");
 }
 
-/// `L3-SD-88`: the heads 88h and 89h stay unknown whatever follows; revision 2 and the knob off leave every soft-dual
-/// head unknown; bytes that end inside a packet are truncated (the length is known from bytes 0-3).
+/// `L3-SD-88`: the heads 88h and 89h stay unknown whatever follows; the knob off leaves every soft-dual head unknown;
+/// bytes that end inside a packet are truncated (the length is known from bytes 0-3).
 #[test]
-fn heads_88_89_rev2_knob_off_and_truncation() {
+fn heads_88_89_knob_off_and_truncation() {
     let d = l3();
     for h in [0x88u8, 0x89] {
         assert_refused(&d, &[h, 0x45, 0x84, 0xA5], "L3-SD-88");
         assert_eq!(d.decode(&[h]), refused(&[h]));
     }
     let bytes = [0x8A, 0x45, 0x84, 0xA5, 0x20, 0x20];
-    assert_eq!(Decoder::new(R).decode(&bytes), refused(&bytes));
     let off = Decoder::with_knobs(
         L3,
         ngfxe_c55x_ref::decode::DecodeKnobs {
@@ -651,11 +650,11 @@ fn one_word_both_members_write_with_one_value_is_written_once() {
     assert!(what.contains("written twice"), "{what}");
 }
 
-/// An MMR through a memory operand (`T0 = *AR2 || T1 = *AR3`, `8A 41 84 A5`; 0010h is the MMR of AR0 in every page under
-/// the Lead3): the first member's word read reaches it (`L3-SD-XMEM-MMR`: AR2 = 0010h, T0 = AR0); the Ymem's read (AR3
-/// = 0010h) is a bus error, IFR1's bit 8 set and the word 0 (`L3-SD-YMEM-MMR`); the Xmem's and the Ymem's writes (`*AR2
-/// = T0 || *AR3 = T1`, `8C 41 84 C5`) stop (`L3-SD-UNDECIDED` (8)); a MAR second's first reads an MMR as its row does
-/// alone (`T0 = *AR2 || mar(T1 + #1)`, `8A 41 54 14 01`: T0 = AR0).
+/// An MMR through a memory operand (`T0 = *AR2 || T1 = *AR3`, `8A 41 84 A5`; 0010h is the MMR of AR0 in every page
+/// under the Lead3): the first member's word read reaches it (`L3-SD-XMEM-MMR`: AR2 = 0010h, T0 = AR0); the Ymem's read
+/// (AR3 = 0010h) is a bus error, IFR1's bit 8 set and the word 0 (`L3-SD-YMEM-MMR`); the Xmem's and the Ymem's writes
+/// (`*AR2 = T0 || *AR3 = T1`, `8C 41 84 C5`) stop (`L3-SD-UNDECIDED` (8)); a MAR second's first reads an MMR as its row
+/// does alone (`T0 = *AR2 || mar(T1 + #1)`, `8A 41 54 14 01`: T0 = AR0).
 #[test]
 fn an_mmr_through_a_memory_operand() {
     let mut st = state(L3);
@@ -762,12 +761,56 @@ fn programs_run_soft_dual_packets() {
     );
 }
 
+/// Revision 2 decodes the packets of Table 6-1's rows as the Lead3 does (`R2-SOFT-DUAL`). It has none with a member of
+/// the Lead3's own encodings, nor one with a row of an extended register (a head's unknown form) but the tools' store
+/// (`R2-XA-STORE`) before a MAR, as the firmware writes it.
+#[test]
+fn revision_2_has_the_packets_of_the_tables_rows() {
+    let (d, r2) = (l3(), Decoder::new(R));
+    // `T0 = *AR2+ || T1 = *AR3`; `AC0's long word stored at *AR3 || mar(AR3 + #16)`
+    for bytes in [&[0x8A, 0x45, 0x84, 0xA5][..], &[0x8E, 0x61, 0xBB, 0x14, 0x08, 0x10]] {
+        let RawDecode::SoftDual { len, .. } = r2.decode(bytes) else {
+            panic!("{bytes:02x?} is no packet under revision 2");
+        };
+        assert_eq!(usize::from(len), bytes.len());
+        assert_eq!(r2.decode(bytes), d.decode(bytes));
+    }
+    let plain: Vec<u16> = (1..=393u16).collect();
+    assert_eq!(
+        synth::soft_mem_rows(&r2, &plain),
+        synth::soft_mem_rows(&d, &plain),
+        "the same members of Table 6-1's"
+    );
+    let mar = enc(R, 33, &[0, 16, 0]);
+    for (id, form) in [("L3-MDP-LOAD", 0), ("L3-MDP-STORE", 0)] {
+        let row = delta_row(id, form).0;
+        let vals: Vec<u32> = d.layout(row).fields.iter().map(|_| 1).collect();
+        let bytes = pack(&enc(L3, row, &vals), &mar, None);
+        assert!(matches!(d.decode(&bytes), RawDecode::SoftDual { .. }), "{id}");
+        assert_eq!(r2.decode(&bytes), refused(&bytes), "{id}");
+    }
+    for row in [363, 364] {
+        let vals: Vec<u32> = r2.layout(row).fields.iter().map(|_| 1).collect();
+        let bytes = pack(&enc(R, row, &vals), &mar, None);
+        assert_eq!(r2.decode(&bytes), refused(&bytes), "{row}");
+    }
+    // `XAR3's long word stored at *SP(#14) || mar(AR3 + #2)`, a copy loop's
+    let store = delta_row("R2-XA-STORE", 0);
+    let bytes = [0x8E, 0x1C, 0xBB, 0x14, 0xB5, 0x02];
+    let RawDecode::SoftDual { first, len, .. } = r2.decode(&bytes) else {
+        panic!("{bytes:02x?} is no packet under revision 2");
+    };
+    assert_eq!((first.row, len), (store, 6));
+    assert!(synth::soft_mar_firsts(&r2, &[store.0]).contains(&store.0));
+    assert!(synth::soft_mem_rows(&r2, &[store.0]).is_empty());
+}
+
 /// The adopted Lead3 rows that take an operand byte second are soft-dual members too (`L3-SD-FAMILY`: "Table 6-1's or
 /// an adopted Lead3 row").
 #[test]
 fn the_adopted_rows_are_members() {
     let d = l3();
-    let pool: Vec<u16> = DELTA_FORMS.iter().map(|f| delta_row(f.id, f.form).0).collect();
+    let pool: Vec<u16> = d.delta_rows().collect();
     let mem = synth::soft_mem_rows(&d, &pool);
     let names: Vec<&str> = mem
         .iter()

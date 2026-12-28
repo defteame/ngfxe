@@ -669,10 +669,7 @@ fn the_hardware_extensions_encodings_are_inferred_from_the_a_dsps_code() {
 #[test]
 fn the_tools_store_of_a_23_bit_register_is_a_reading_the_firmware_settles() {
     let e = entry("R2-XA-STORE").expect("R2-XA-STORE");
-    assert_eq!(
-        (e.kind, e.standing, e.tag),
-        (Kind::Clarification, Standing::Adopted, Tag::D)
-    );
+    assert_eq!((e.kind, e.standing, e.tag), (Kind::Encoding, Standing::Adopted, Tag::D));
     for (source, tag) in [
         ("SPRU374G", Tag::C),
         ("omap-firmware", Tag::C),

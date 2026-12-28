@@ -102,13 +102,13 @@ fn the_coverage_table() {
     let not_executed: Vec<u16> = t.iter().filter(|l| !l.executed).map(|l| l.row).collect();
     assert!(not_decoded.is_empty(), "rows that do not decode: {not_decoded:?}");
     assert!(not_executed.is_empty(), "rows that never execute: {not_executed:?}");
-    // the delta register's adopted encodings decode and execute under the Lead3 too, but for TI's hardware
+    // the delta register's adopted encodings decode and execute in their page models too, but for TI's hardware
     // extensions', which stop: a coprocessor this reference does not model
     let mut ut = RefUnderTest::new();
-    let lead3 = row_differential(&mut ut, &[Config::new(PageModel::Lead3Mdp)], 0xC0FE, 4);
+    let both = row_differential(&mut ut, &both_models(), 0xC0FE, 4);
     for f in &ngfxe_c55x_ref::decode::DELTA_FORMS {
         let row = ngfxe_c55x_ref::decode::delta_row(f.id, f.form);
-        let ran = lead3.rows.get(&row.0).map_or(0, |(_, ran)| *ran);
+        let ran = both.rows.get(&row.0).map_or(0, |(_, ran)| *ran);
         assert!(
             ran > 0 || ngfxe_c55x_ref::decode::is_copr(row),
             "{} never executes",
@@ -118,7 +118,7 @@ fn the_coverage_table() {
     // and so do both soft-dual classes (the packets reported under the register rows' numbers)
     for f in ngfxe_c55x_ref::decode::SoftForm::ALL {
         assert!(
-            lead3.rows.get(&f.row().0).is_some_and(|(_, ran)| *ran > 0),
+            both.rows.get(&f.row().0).is_some_and(|(_, ran)| *ran > 0),
             "{f:?} never executes"
         );
     }

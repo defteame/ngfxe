@@ -308,13 +308,13 @@ fn quals_for(rng: &mut Rng) -> Vec<Qual> {
 /// included, with its 2- and 3-byte extensions at their edges); wider fields meet their edges and random values.
 /// The rows a reading decodes: the Lead3's, Table 6-1's instruction rows less the six extended-register rows its stops
 /// shadow, plus the Lead3 rows; revision 2's, Table 6-1's instruction rows, the extended-register rows among them, plus
-/// the tools' form.
+/// the tools' form and `NOP_16`.
 fn rows_of(reading: Rows) -> Vec<usize> {
     (0..ROWS.len())
         .filter(|&id| ROWS[id].role == Role::Insn)
         .filter(|&id| match reading {
-            Rows::Lead3 => !shadowed(id) && !matches!(ROWS[id].cite, Cite::Tools(_)),
-            Rows::Rev2 => !matches!(ROWS[id].cite, Cite::Delta(_)),
+            Rows::Lead3 => !shadowed(id) && ROWS[id].is_in(reading),
+            Rows::Rev2 => ROWS[id].is_in(reading),
         })
         .collect()
 }
@@ -402,20 +402,23 @@ fn every_row_round_trips_on_256_seeded_samples() {
 }
 
 /// The encoding round trip in the revision-2 reading: every Table 6-1 instruction row, the six extended-register rows
-/// among them, and the tools' form round-trip the same way; the Lead3 rows are no rows there.
+/// among them, the tools' form and `NOP_16` round-trip the same way; the Lead3's own rows are no rows there.
 #[test]
 fn every_table_6_1_row_round_trips_in_the_revision_2_reading() {
-    assert_eq!(round_trip(Rows::Rev2, 0x0D11_2E72), 393 - 5 + 1);
-    // the Lead3 rows: an MDP move and NOP_16 are unassigned sub-codes in revision 2, an extended-register row decodes
+    assert_eq!(round_trip(Rows::Rev2, 0x0D11_2E72), 393 - 5 + 2);
+    // the Lead3's own rows: an MDP move and copr(k6) are unassigned sub-codes in revision 2; NOP_16 (R2-NOP16) and an
+    // extended-register row decode
     let mdp = encode_bits("0001011E xxxxxkkk kkkk0001", &[(b'k', 0x40)], false, None, &[]).unwrap();
     let mut b = mdp.bytes().to_vec();
     b.push(0x20);
     assert_eq!(decode_with(&b, Rows::Rev2).form, Form::Unknown(Unknown::Code(b[0])));
     assert!(decode_with(&b, Rows::Lead3).known().is_some());
     assert_eq!(
-        decode_with(&[0x5E, 0x80, 0x20], Rows::Rev2).form,
+        decode_with(&[0x5E, 0x40, 0x20], Rows::Rev2).form,
         Form::Unknown(Unknown::Code(0x5E))
     );
+    let nop = [0x5E, 0x80, 0x20];
+    assert_eq!(decode_with(&nop, Rows::Rev2), decode(&nop));
     let xar = [0x90, 0x12, 0x20];
     assert!(matches!(decode(&xar).form, Form::Unknown(Unknown::Listed(0x90, _))));
     let rev2 = decode_with(&xar, Rows::Rev2);

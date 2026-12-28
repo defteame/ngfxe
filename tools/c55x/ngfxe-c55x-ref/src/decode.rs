@@ -22,20 +22,23 @@
 //!   first member's own enable bit is not read.
 //! - **Soft-dual packets** ([`Decoder::decode`] returns them whole, [`RawDecode::SoftDual`]): two instructions in one
 //!   encoding, run as a parallel pair (SPRU375G §2.4 \[C\]: instructions with a memory operand have no enable bit and
-//!   pair by soft-dual parallelism; Table 6-1 gives the form no opcode). Under `Lead3Mdp` the delta register adopts
-//!   the heads 0x8A..0x8F (`L3-SD-FAMILY`, `L3-SD-LAYOUT`, `L3-SD-MEM`, `L3-SD-MAR`, `L3-SD-8A`, `L3-SD-8D`,
-//!   `L3-SD-8F` \[D\]; the tag and the merged operand field are US 6,658,578 FIG. 47's \[R\]): byte 0 is `1000 1` and
-//!   the first opcode's bits 6-4, byte 2's bits 3-0 its bits 3-0, so the first opcode is `1ooo oooo` -- a row of
-//!   A0h..FFh with its operand byte second (2, 3 or 4 bytes by its high nibble); byte 3 is the second's opcode byte and
-//!   selects the class; then the first's bytes after its operand byte, then the second's. A **memory second**
-//!   (A0h..FFh) makes the two operands one `XXXMMMYYYMMM` field in bytes 1-2 (the first's the Xmem, the second's the
-//!   Ymem, SPRU375G §3.4.2 \[C\]); a **MAR second** (`0001 cccc`) is Table 6-1's `mar()` row of code `cccc` with its FDDD
-//!   in byte 2's bits 7-4 and its byte 1 last, and the first keeps its whole operand byte. The forms the register does
-//!   not decide (`L3-SD-UNDECIDED` (1)-(7): a byte 3 of neither class, a MAR code `xx11`, a member with no row or an
-//!   extended-register row, more than six bytes, [`SOFT_DUAL_MEM_EXCLUDED`], [`SOFT_DUAL_MAR_EXCLUDED`] and an
-//!   extension under a MAR second, [`SOFT_DUAL_FLOW`]) and the heads 0x88/0x89 (`L3-SD-88`) are the head's `Unknown`;
-//!   the execution's refusal, (8), is the machine's. The `soft_dual` knob (default on, `Lead3Mdp` only) turns the form
-//!   off; `Rev2` has no such form.
+//!   pair by soft-dual parallelism; Table 6-1 gives the form no opcode). The delta register adopts the heads
+//!   0x8A..0x8F, for the Lead3 and for a revision-2 core alike (`R2-SOFT-DUAL`, `L3-SD-FAMILY`, `L3-SD-LAYOUT`,
+//!   `L3-SD-MEM`, `L3-SD-MAR`, `L3-SD-8A`, `L3-SD-8D`, `L3-SD-8F` \[D\]; the tag and the merged operand field are US
+//!   6,658,578 FIG. 47's \[R\]): byte 0 is `1000 1` and the first opcode's bits 6-4, byte 2's bits 3-0 its bits 3-0, so
+//!   the first opcode is `1ooo oooo` -- a row of A0h..FFh with its operand byte second (2, 3 or 4 bytes by its high
+//!   nibble); byte 3 is the second's opcode byte and selects the class; then the first's bytes after its operand byte,
+//!   then the second's. A **memory second** (A0h..FFh) makes the two operands one `XXXMMMYYYMMM` field in bytes 1-2
+//!   (the first's the Xmem, the second's the Ymem, SPRU375G §3.4.2 \[C\]); a **MAR second** (`0001 cccc`) is Table
+//!   6-1's `mar()` row of code `cccc` with its FDDD in byte 2's bits 7-4 and its byte 1 last, and the first keeps its
+//!   whole operand byte. The forms the register does not decide (`L3-SD-UNDECIDED` (1)-(7): a byte 3 of neither class,
+//!   a MAR code `xx11`, a member with no row or an extended-register row, more than six bytes,
+//!   [`SOFT_DUAL_MEM_EXCLUDED`], [`SOFT_DUAL_MAR_EXCLUDED`] and an extension under a MAR second, [`SOFT_DUAL_FLOW`])
+//!   and the heads 0x88/0x89 (`L3-SD-88`) are the head's `Unknown`; the execution's refusal, (8), is the machine's. The
+//!   `soft_dual` knob (default on) turns the form off.
+//! - **The form TI's tools write**: under `Rev2`, `dbl(Lmem) = XAsrc` under the head 0xEB, in the reserved bits of
+//!   `dbl(Lmem) = RETA` (`R2-XA-STORE`): the more specific row, as in the table's own pairs. It is the one row of an
+//!   extended register a packet takes, as the first of a MAR second (`R2-SOFT-DUAL`).
 //! - **The Lead3's own encodings**: under `Lead3Mdp`, where Table 6-1 finds no row, the encodings the delta register
 //!   adopts ([`DELTA_FORMS`]: `MDP05 = k7`, `MDP67 = k7`, their loads and stores, `nop_16`, and TI's hardware
 //!   extensions' three, `copr()`, `copr(k6)` and `dbl(Lmem) = ACx, copr()`) decode as delta rows. The `copr()`
@@ -53,10 +56,10 @@ use crate::table::{ROW_COUNT, ROWS};
 pub struct DecodeKnobs {
     /// `Rev2` only: decode the two overlapping pairs to their more specific row (true) or stop as `Ambiguous`.
     pub rev2_most_specific: bool,
-    /// `Lead3Mdp` only: decode the soft-dual packets under the tag `10001` (heads 0x8A..0x8F), as the delta register
-    /// adopts them (`L3-SD-FAMILY`, adopted \[D\]: every soft-dual packet on the six builds' reached paths decodes so).
-    /// Default on. Off: those heads are `Unknown`, as they are under `Rev2` whatever this knob says (Table 6-1 leaves
-    /// them unassigned \[C\]).
+    /// Decode the soft-dual packets under the tag `10001` (heads 0x8A..0x8F), as the delta register adopts them
+    /// (`L3-SD-FAMILY`, adopted \[D\]: every soft-dual packet on the six builds' reached paths decodes so;
+    /// `R2-SOFT-DUAL` for a revision-2 core). Default on. Off: those heads are `Unknown` (Table 6-1 leaves them
+    /// unassigned \[C\]).
     pub soft_dual: bool,
     /// Which of the two paired `if (cond) execute(...)` opcodes (0x9E, 0x9F) is the second member of a pair: it pairs
     /// with the instruction before it and decides for that instruction. SPRU375G pp. 5-160 and 5-163 say only that "the
@@ -95,6 +98,19 @@ impl Default for DecodeKnobs {
 /// the same six from the patterns.
 pub const EXTENDED_REGISTER_ROWS: [u16; 6] = [106, 107, 212, 354, 363, 364];
 
+/// Whether shared row `row` names an extended register: Table 6-1's six ([`EXTENDED_REGISTER_ROWS`]) or the tools' form
+/// of the store (`R2-XA-STORE`).
+#[must_use]
+pub fn names_extended_register(row: RowId) -> bool {
+    EXTENDED_REGISTER_ROWS.contains(&row.0) || is_tools_store(row)
+}
+
+/// Whether shared row `row` is the tools' form of the store of an extended register (`R2-XA-STORE`).
+#[must_use]
+pub fn is_tools_store(row: RowId) -> bool {
+    delta_form(row).is_some_and(|f| f.id == "R2-XA-STORE")
+}
+
 /// The qualifier rows: `mmap()`, `readport()`, `writeport()`, `linear()`, `circular()`.
 pub const QUALIFIER_ROWS: [u16; 5] = [220, 221, 222, 223, 224];
 
@@ -112,8 +128,9 @@ pub fn xcc_paired_head(row: u16) -> Option<u8> {
     }
 }
 
-/// One Lead3 encoding the delta register adopts: its register row, its form (the order of the forms in the row's
-/// `pattern`), its bit pattern in this crate's letters (the register's, spaced by bytes) and its algebraic syntax.
+/// One encoding the delta register adopts beside Table 6-1's: its register row, its form (the order of the forms in the
+/// row's `pattern`), its bit pattern in this crate's letters (the register's, spaced by bytes) and its algebraic
+/// syntax.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DeltaForm {
     /// The register row's id (`ngfxe_c55x_deltas::Entry::id`).
@@ -126,12 +143,13 @@ pub struct DeltaForm {
     pub syn: &'static str,
 }
 
-/// The delta register's adopted Lead3 encodings (`L3-MDP-K7`, `L3-MDP-LOAD`, `L3-MDP-STORE`, `L3-NOP16`): the
+/// The delta register's adopted encodings: the Lead3's (`L3-MDP-K7`, `L3-MDP-LOAD`, `L3-MDP-STORE`, `L3-NOP16`): the
 /// DPH families' free codes carry MDP05 and MDP67, and 5Eh/5Fh 80h is `nop_16` (SPRU375G p. 5-315 lists `nop_16`
 /// without an opcode) \[D, through the register\]; and TI's hardware extensions' (`L3-COPR-QUAL`, `L3-COPR-STORE`,
-/// `L3-COPR-K6`) \[S, through the register\]. A test holds each pattern to the register's own.
+/// `L3-COPR-K6`) \[S, through the register\]; and the store of a 23-bit register as TI's tools write it for a
+/// revision-2 core (`R2-XA-STORE`) \[D, through the register\]. A test holds each pattern to the register's own.
 #[rustfmt::skip]
-pub const DELTA_FORMS: [DeltaForm; 10] = [
+pub const DELTA_FORMS: [DeltaForm; 11] = [
     DeltaForm { id: "L3-MDP-K7", form: 0, pat: "0001011E xxxxxkkk kkkk0001", syn: "MDP05 = k7" },
     DeltaForm { id: "L3-MDP-K7", form: 1, pat: "0001011E xxxxxkkk kkkk0010", syn: "MDP67 = k7" },
     DeltaForm { id: "L3-MDP-LOAD", form: 0, pat: "11011100 AAAAAAAI 1101xx10", syn: "MDP05 = Smem" }, // not-a-model-name: opcode bit patterns
@@ -142,7 +160,17 @@ pub const DELTA_FORMS: [DeltaForm; 10] = [
     DeltaForm { id: "L3-COPR-QUAL", form: 0, pat: "10011011", syn: "copr()" },
     DeltaForm { id: "L3-COPR-STORE", form: 0, pat: "11101011 AAAAAAAI kkSS00kk", syn: "dbl(Lmem) = ACx, copr()" },
     DeltaForm { id: "L3-COPR-K6", form: 0, pat: "0101111E 01kkkkkk", syn: "copr(k6)" },
+    DeltaForm { id: "R2-XA-STORE", form: 0, pat: "11101011 AAAAAAAI XSSS0101", syn: "dbl(Lmem) = XAsrc" }, // not-a-model-name: an opcode bit pattern
 ];
+
+impl DeltaForm {
+    /// Whether `model`'s decoder has this form: the Lead3's own (`L3-…`) under `Lead3Mdp`, the tools' (`R2-…`) under
+    /// `Rev2`, `nop_16` under both (`L3-NOP16`, `R2-NOP16`).
+    #[must_use]
+    pub fn is_in(&self, model: PageModel) -> bool {
+        self.id == "L3-NOP16" || self.id.starts_with("R2-") == (model == PageModel::Rev2)
+    }
+}
 
 /// Whether shared row `row` is one of TI's hardware extensions' encodings (`L3-COPR-QUAL`, `L3-COPR-STORE`,
 /// `L3-COPR-K6`): this reference models no coprocessor, and a packet holding one stops.
@@ -363,13 +391,11 @@ impl Decoder {
                 }
             }
         }
-        let deltas = match model {
-            PageModel::Rev2 => Vec::new(),
-            PageModel::Lead3Mdp => DELTA_FORMS
-                .iter()
-                .map(|f| (delta_row(f.id, f.form).0, layout(f.pat)))
-                .collect(),
-        };
+        let deltas = DELTA_FORMS
+            .iter()
+            .filter(|f| f.is_in(model))
+            .map(|f| (delta_row(f.id, f.form).0, layout(f.pat)))
+            .collect();
         Decoder {
             model,
             knobs,
@@ -414,7 +440,7 @@ impl Decoder {
         (1..=ROW_COUNT).contains(&usize::from(id)) || self.deltas.iter().any(|(r, _)| *r == id)
     }
 
-    /// The delta rows this decoder decodes (`Lead3Mdp` only).
+    /// The delta rows this decoder decodes: its page model's ([`DeltaForm::is_in`]).
     pub fn delta_rows(&self) -> impl Iterator<Item = u16> + '_ {
         self.deltas.iter().map(|(r, _)| *r)
     }
@@ -425,8 +451,8 @@ impl Decoder {
         &self.by_head[usize::from(head)]
     }
 
-    /// The heads no row matches: Table 6-1 leaves them unassigned. 0x88..0x8F are among them; under `Lead3Mdp` with the
-    /// `soft_dual` knob, 0x8A..0x8F carry soft-dual packets ([`Decoder::soft_dual_head`]), which are no row.
+    /// The heads no row matches: Table 6-1 leaves them unassigned. 0x88..0x8F are among them; with the `soft_dual`
+    /// knob, 0x8A..0x8F carry soft-dual packets ([`Decoder::soft_dual_head`]), which are no row.
     #[must_use]
     pub fn unassigned_heads(&self) -> Vec<u8> {
         (0..=255u8)
@@ -444,14 +470,14 @@ impl Decoder {
         Some(w & l.mask == l.value)
     }
 
-    /// Does this decoder read `head` as a soft-dual packet's (`Lead3Mdp` with the `soft_dual` knob, heads 0x88..0x8F;
-    /// 0x88 and 0x89 then stop, `L3-SD-88`)?
+    /// Does this decoder read `head` as a soft-dual packet's (with the `soft_dual` knob, heads 0x88..0x8F; 0x88 and
+    /// 0x89 then stop, `L3-SD-88`)?
     #[must_use]
     pub fn soft_dual_head(&self, head: u8) -> bool {
-        head & 0xF8 == 0x88 && self.model == PageModel::Lead3Mdp && self.knobs.soft_dual
+        head & 0xF8 == 0x88 && self.knobs.soft_dual
     }
 
-    /// Decodes the instruction at `bytes[0]`: one row, or under `Lead3Mdp` a whole soft-dual packet.
+    /// Decodes the instruction at `bytes[0]`: one row, or a whole soft-dual packet.
     #[must_use]
     pub fn decode(&self, bytes: &[u8]) -> RawDecode {
         let Some(&head) = bytes.first() else {
@@ -468,6 +494,12 @@ impl Decoder {
             };
         }
         let first16 = (u16::from(head) << 8) | u16::from(bytes.get(1).copied().unwrap_or(0));
+        if self.model == PageModel::Rev2
+            && let Some(row) = self.delta_at(bytes)
+        {
+            // the tools' form lies in a Table 6-1 row's reserved bits and has more fixed bits than that row
+            return self.extract(row, bytes);
+        }
         let mut hits: Vec<u16> = Vec::new();
         for &id in self.rows_for_head(head) {
             match self.matches(id, bytes) {
@@ -479,16 +511,10 @@ impl Decoder {
         let id = match hits.as_slice() {
             [] => {
                 // the Lead3's adopted encodings, where Table 6-1 has no row
-                for (row, l) in &self.deltas {
-                    let n = usize::from(l.len);
-                    if bytes.len() < n {
-                        continue;
-                    }
-                    if be(&bytes[..n]) & l.mask == l.value {
-                        return self.extract(*row, bytes);
-                    }
-                }
-                return RawDecode::Unknown { head, first16 };
+                return match self.delta_at(bytes) {
+                    Some(row) => self.extract(row, bytes),
+                    None => RawDecode::Unknown { head, first16 },
+                };
             }
             [one] => *one,
             [a, b] => {
@@ -517,6 +543,17 @@ impl Decoder {
             return RawDecode::Delta { row: RowId(id) };
         }
         self.extract(id, bytes)
+    }
+
+    /// The delta row of this decoder's page model `bytes` match, if one.
+    fn delta_at(&self, bytes: &[u8]) -> Option<u16> {
+        self.deltas
+            .iter()
+            .find(|(_, l)| {
+                let n = usize::from(l.len);
+                bytes.len() >= n && be(&bytes[..n]) & l.mask == l.value
+            })
+            .map(|(row, _)| *row)
     }
 
     /// Extracts row `id`'s fields from `bytes` (which match it), the addressing extension included.
@@ -609,9 +646,10 @@ impl Decoder {
     /// 80h-FFh, so the tag drops it \[R\]); byte 3 is the second's opcode byte; then come the first's bytes after its
     /// operand byte, then the second's. Each member is decoded as revision 2 writes it -- its opcode byte, an operand
     /// byte, its bytes after it -- by this decoder's own table, so a member is a Table 6-1 row or an adopted Lead3 row
-    /// ([`DELTA_FORMS`]); a member that does not decode to one (no row, an extended-register row, `L3-XAR`) is refusal
-    /// (3). With a memory second the packet carries no operand byte, and the members are found with an operand byte of
-    /// no extension standing in (a row's operand byte holds no fixed bit).
+    /// ([`DELTA_FORMS`]); a member that does not decode to one, or is a row of an extended register (`L3-XAR`), is
+    /// refusal (3) in both page models, but for the tools' store (`R2-XA-STORE`) as a MAR second's first
+    /// (`R2-SOFT-DUAL`). With a memory second the packet carries no operand byte, and the members are found with an
+    /// operand byte of no extension standing in (a row's operand byte holds no fixed bit).
     fn soft_dual(&self, bytes: &[u8]) -> Result<(RawInsn, RawInsn, SoftClass), NoPacket> {
         let head = bytes[0];
         let refused = NoPacket::Refused;
@@ -673,6 +711,11 @@ impl Decoder {
             // (3) a member with no row, or a Lead3 stop row (`L3-XAR`, alone or in its overlapping pair)
             return Err(refused);
         };
+        let taken = |r: RowId| !names_extended_register(r) || (form == SoftForm::Mar && is_tools_store(r));
+        if !taken(a.row) || !taken(b.row) {
+            // (3) revision 2 has the rows, and its firmware's packets only the store, before a MAR (`R2-SOFT-DUAL`)
+            return Err(refused);
+        }
         if a.len != len1 || b.len != len2 {
             return Err(refused);
         }

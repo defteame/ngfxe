@@ -364,17 +364,27 @@ fn unimplemented_rows_and_deltas_outside_revision_2_stop() {
         assert_eq!((r.pc, r.stop), (CODE, Stop::Unimplemented(row)), "{r}");
         assert!(r.to_string().contains("not implemented"), "{r}");
     }
-    // NOP_16, a Lead3 delta: runs on the Lead3, stops under revision 2
-    let (mut c, mut bus) = core_with(Config::lead3(), &[0x5E, 0x80]);
+    // NOP_16 runs in both, alone and as a pair's second (R2-NOP16)
+    for cfg in [Config::lead3(), Config::rev2()] {
+        let (mut c, mut bus) = core_with(cfg, &[0x5E, 0x80]);
+        run(&mut c, &mut bus, 1);
+        assert_eq!(c.regs().pc, CODE + 2);
+        let (mut c, mut bus) = core_with(cfg, &[0x20, 0x5F, 0x80]);
+        run(&mut c, &mut bus, 1);
+        assert_eq!(c.regs().pc, CODE + 3);
+    }
+    // MOV #40h, MDP05, a Lead3 delta: runs on the Lead3, stops under revision 2
+    let (mut c, mut bus) = core_with(Config::lead3(), &[0x16, 0x04, 0x01]);
     run(&mut c, &mut bus, 1);
-    let (mut c, mut bus) = core_with(Config::rev2(), &[0x5E, 0x80]);
+    assert_eq!(c.regs().mdp05, 0x40);
+    let (mut c, mut bus) = core_with(Config::rev2(), &[0x16, 0x04, 0x01]);
     assert!(matches!(stop_of(&mut c, &mut bus).stop, Stop::NotInModel(_)));
     // with its enable bit after an instruction: a pair on the Lead3. Under revision 2 it is no instruction and has no
     // enable bit: the instruction before runs alone and the delta stops at its own address (SPRU374G §2.2)
-    let (mut c, mut bus) = core_with(Config::lead3(), &[0x20, 0x5F, 0x80]);
+    let (mut c, mut bus) = core_with(Config::lead3(), &[0x20, 0x17, 0x04, 0x01]);
     run(&mut c, &mut bus, 1);
-    assert_eq!(c.regs().pc, CODE + 3, "a pair on the Lead3");
-    let (mut c, mut bus) = core_with(Config::rev2(), &[0x20, 0x5F, 0x80]);
+    assert_eq!(c.regs().pc, CODE + 4, "a pair on the Lead3");
+    let (mut c, mut bus) = core_with(Config::rev2(), &[0x20, 0x17, 0x04, 0x01]);
     run(&mut c, &mut bus, 1);
     let r = stop_of(&mut c, &mut bus);
     assert_eq!((r.pc, matches!(r.stop, Stop::NotInModel(_))), (CODE + 1, true), "{r}");

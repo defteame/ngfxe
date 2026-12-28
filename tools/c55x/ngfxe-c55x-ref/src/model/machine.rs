@@ -34,14 +34,14 @@
 //!   instruction after it is a placement no source gives and no build uses \[U\]: the packet stops; a 0x9E entered on
 //!   its own (a branch into its pair) makes nothing conditional, a 0x9F entered on its own decides for the packet after
 //!   it as the form alone does \[S\].
-//! - **Soft-dual packets** (`Lead3Mdp`, the delta register's `L3-SD-FAMILY`): a parallel pair by the pipeline's phases
-//!   like any other, in the packet's stages below: both members' address stages on the state before the packet -- with
-//!   a memory second the first's operand is the Xmem and the second's the Ymem, dual AR indirect (`L3-SD-MEM`), and
-//!   `L3-DUAL-ONE-MOD` applies across them; with a MAR second the `mar()` row runs whole there on the registers before
-//!   the packet and the first's execute stage reads what it wrote (`L3-SD-MAR`) -- then both execute stages; one write
-//!   a phase, the memory writes held to the packet's end, every stop at the packet's address. An MMR reached through a
-//!   memory second's packet's operand stops (`L3-SD-UNDECIDED` (8)) but for the first member's word read, which
-//!   reaches it (`L3-SD-XMEM-MMR`), and the second's, a bus error the packet goes on from (`L3-SD-YMEM-MMR`).
+//! - **Soft-dual packets** (the delta register's `L3-SD-FAMILY`, `R2-SOFT-DUAL`): a parallel pair by the pipeline's
+//!   phases like any other, in the packet's stages below: both members' address stages on the state before the packet
+//!   -- with a memory second the first's operand is the Xmem and the second's the Ymem, dual AR indirect (`L3-SD-MEM`),
+//!   and `L3-DUAL-ONE-MOD` applies across them; with a MAR second the `mar()` row runs whole there on the registers
+//!   before the packet and the first's execute stage reads what it wrote (`L3-SD-MAR`) -- then both execute stages; one
+//!   write a phase, the memory writes held to the packet's end, every stop at the packet's address. An MMR reached
+//!   through a memory second's packet's operand stops (`L3-SD-UNDECIDED` (8)) but for the first member's word read,
+//!   which reaches it (`L3-SD-XMEM-MMR`), and the second's, a bus error the packet goes on from (`L3-SD-YMEM-MMR`).
 //! - **Single repeats** (pp. 5-357..5-369): RPTC is decremented in the decode phase of each iteration while it is
 //!   not 0; the iteration that finds it 0 is the last. The conditional repeat tests its condition before each
 //!   iteration; a false condition leaves in RPTC(7-0) the iterations not performed and in CSR the table's value

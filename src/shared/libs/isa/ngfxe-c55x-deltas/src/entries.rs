@@ -141,6 +141,30 @@ pub const ENTRIES: &[Entry] = &[
         knob: "",
     },
     Entry {
+        id: "R2-NOP16",
+        kind: Kind::Encoding,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "a revision-2 core has NOP_16 under the Lead3's opcode (L3-NOP16)",
+        pattern: "0101 111E 1000 0000", // not-a-model-name: opcode bit patterns
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU374G",
+                "p. 5-344 lists NOP_16 for revision 2 with no opcode, and Table 6-1 leaves 5E 80 free",
+            ),
+            ev(
+                Tag::C,
+                "omap-firmware",
+                "runs of 5E 80 stand on both sides of the power module's IDLE and at its wake-up's start, and single \
+                ones between the instructions of hand-written code; the bytes behind each run are an instruction",
+            ),
+        ],
+        hypothesis: "a two-byte no-operation",
+        test: "the decode, row and program differentials in the revision-2 model",
+        knob: "",
+    },
+    Entry {
         id: "L3-5E-FREE",
         kind: Kind::Stop,
         standing: Standing::Stop,
@@ -222,11 +246,55 @@ pub const ENTRIES: &[Entry] = &[
                      registers before the packet, both execute stages on what the address stage leaves, one write a \
                      phase, the memory writes held to the packet's end; a stop in a packet is reported at the packet's \
                      address. A packet pairs with nothing before or after it. The forms this row does not decide stop \
-                     (L3-SD-UNDECIDED). Revision 2 has no such form: there the heads stay unassigned",
+                     (L3-SD-UNDECIDED). Revision 2 has the packets of Table 6-1's rows (R2-SOFT-DUAL)",
         test: "tests/tests/dsp_soft_dual.rs: the six builds' table reach self-consistent with every reached packet \
                decoded, and the dataflow sites of L3-SD-LAYOUT, L3-SD-MEM and L3-SD-MAR; the decode differential, the row differential, the program differential and the mode matrices, the core \
                against the N-version reference, over the forms; the trace replay of the firmware's paths",
         knob: "",
+    },
+    Entry {
+        id: "R2-SOFT-DUAL",
+        kind: Kind::Encoding,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "a revision-2 core has the soft-dual packets of Table 6-1's rows, laid out as the Lead3's",
+        pattern: "1000 1ooo XXXM MMYY YMMM oooo (a memory second, L3-SD-MEM); 1000 1ooo AAAA AAAI DDDD oooo (a MAR second, L3-SD-MAR)", // not-a-model-name: opcode bit patterns
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU374G",
+                "section 2.4 gives revision 2 soft-dual parallelism, and Table 6-1 gives it no opcode and leaves \
+                0x88-0x8F free, as L3-SD-FAMILY quotes them",
+            ),
+            ev(
+                Tag::C,
+                "omap-firmware",
+                "TI's own code generator writes them for this core: 8E 61 BB 14 08 10, in the clock module's start, is \
+                MOV AC0, dbl(*AR3) || AADD #16, AR3 by the Lead3's layout, and the bytes behind it are RET",
+            ),
+            ev(
+                Tag::C,
+                "omap-firmware",
+                "the code reached from the program's vectors, its start and its functions, read so, has no head \
+                88h-8Fh without a packet and 147 packets: 53 with a memory second, 94 with a MAR one. 38 of the 94 \
+                begin with the assembler's store of an extended register (R2-XA-STORE), none with a load of one, and \
+                no memory second stands beside either",
+            ),
+            ev(
+                Tag::D,
+                "omap-firmware",
+                "the store reads its register after the address phase, as L3-SD-MAR says: a copy loop's 8E 1C BB 14 B5 02, \
+                MOV XAR3, dbl(@0Eh) || AADD #2, AR3 behind a load of XAR3 with that pointer, is the one place its \
+                destination moves on",
+            ),
+        ],
+        hypothesis: "the packets are read and run as L3-SD-FAMILY says. A member is one of Table 6-1's rows in \
+                     revision 2's own reading, or, before a MAR, the assembler's store of an extended register \
+                     (R2-XA-STORE): a row or an operand that only the Lead3 has and a 23-bit register's other forms \
+                     are none, and stop",
+        test: "the decode, row and program differentials and the mode matrices in the revision-2 model; the isa's and \
+               the core's tests/soft_dual.rs",
+        knob: "PageModel { Rev2, Lead3Mdp }",
     },
     Entry {
         id: "L3-SD-LAYOUT",
@@ -2069,7 +2137,7 @@ pub const ENTRIES: &[Entry] = &[
     // Readings of the manuals the firmware settles
     Entry {
         id: "R2-XA-STORE",
-        kind: Kind::Clarification,
+        kind: Kind::Encoding,
         standing: Standing::Adopted,
         tag: Tag::D,
         title: "MOV XAsrc, dbl(Lmem) as TI's assembler writes it: the head 0xEB, not Table 6-1's 0xED",

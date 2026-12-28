@@ -113,17 +113,18 @@ fn broken(fault: Fault) -> Broken {
 }
 
 /// The decode differential: every row of both page models decodes the same on both sides, and the soft-dual packets of
-/// both classes under the Lead3; random bytes too.
+/// both classes; random bytes too.
 #[test]
 fn decode_reference_against_itself() {
     let mut ut = RefUnderTest::new();
     let r = decode_differential(&mut ut, &both_models(), seed(), 8, 2000);
     clean(&r, "decode");
-    // Table 6-1's rows in both models, the register's adopted encodings and the two soft-dual classes under the Lead3
+    // Table 6-1's rows, nop_16 and the two soft-dual classes in both models, the register's other adopted encodings in
+    // their own
     let rows = 393 + DELTA_FORMS.len();
     assert_eq!(r.rows.len(), rows + 2);
-    let soft = 2 * 8 * SOFT_DUAL_WEIGHT as usize;
-    assert_eq!(r.cases as usize, (393 + rows) * 8 + soft + 2 * 2000);
+    let soft = 2 * 2 * 8 * SOFT_DUAL_WEIGHT as usize;
+    assert_eq!(r.cases as usize, (393 + rows + 1) * 8 + soft + 2 * 2000);
     for f in SoftForm::ALL {
         assert_eq!(r.rows[&f.row().0].0 as usize, soft / 2, "{f:?}");
     }
@@ -142,7 +143,7 @@ fn rows_reference_against_itself() {
     // the soft-dual classes run from edge-biased states too (their packets reported under the classes' numbers)
     for f in SoftForm::ALL {
         let (cases, ran) = r.rows[&f.row().0];
-        assert_eq!(cases, u64::from(6 * SOFT_DUAL_WEIGHT), "{f:?}");
+        assert_eq!(cases, u64::from(2 * 6 * SOFT_DUAL_WEIGHT), "{f:?}");
         assert!(ran > 0, "{f:?} never ran ({})", r.summary());
     }
     let never_ran: Vec<u16> = r
@@ -212,7 +213,7 @@ fn drivers_catch_broken_machines() {
     );
     let r = mode_matrices(&mut broken(Fault::Carry), &cfgs[1..], seed(), 1, 60);
     assert!(r.mismatches > 0, "the mode matrices missed a flipped CARRY");
-    // a machine without the soft-dual form: each driver finds it under the Lead3 (and none under revision 2)
+    // a machine without the soft-dual form: each driver finds it under the Lead3, the decode's under revision 2 too
     let r = decode_differential(&mut broken(Fault::NoSoftDual), &cfgs[1..], seed(), 1, 0);
     assert!(r.mismatches > 0 && r.first.iter().all(|m| SoftForm::of_row(RowId(m.row)).is_some()));
     let r = row_differential(&mut broken(Fault::NoSoftDual), &cfgs[1..], seed(), 1);
@@ -230,8 +231,11 @@ fn drivers_catch_broken_machines() {
         r.mismatches > 0,
         "the mode matrices missed a machine without soft-dual packets"
     );
-    let r = decode_differential(&mut broken(Fault::NoSoftDual), &cfgs[..1], seed(), 1, 200);
-    assert_eq!(r.mismatches, 0, "revision 2 has no soft-dual form");
+    let r = decode_differential(&mut broken(Fault::NoSoftDual), &cfgs[..1], seed(), 1, 0);
+    assert!(
+        r.mismatches > 0,
+        "revision 2 has the packets of Table 6-1's rows (R2-SOFT-DUAL)"
+    );
 }
 
 /// The drivers are deterministic: one seed, one report; another seed, other cases.

@@ -7,14 +7,13 @@
 //! at every boundary.
 //!
 //! The default programs cover the differential's list, as the drivers' [`Census`] counts it (nested repeats, the three
-//! stack configurations, legal parallel and soft-dual pairs, the Lead3's under the delta register's `L3-SD-FAMILY`,
+//! stack configurations, legal parallel pairs and soft-dual ones, the delta register's `L3-SD-FAMILY`,
 //! interrupts at random boundaries); they take interrupts where INTM and IER allow, never in the pre-2.2 INTM window
 //! (no program sets INTM). Three shapes add the rest: interrupts everywhere (INTM open and every line enabled from the
 //! start, a request one boundary in four, critical sections that set and clear INTM, a service routine that opens INTM
-//! so interrupts nest), soft-dual packets in every pair slot (pairs under the Lead3; under revision 2, which has no
-//! such form, both machines must refuse them alike), and the other paired execute-conditionally head (0x9F, the delta
-//! register's `L3-XCC-9F`, a reading adopted from the firmware: both machines take it, so they agree by construction
-//! and the firmware is its evidence).
+//! so interrupts nest), soft-dual packets in every pair slot, and the other paired execute-conditionally head (0x9F,
+//! the delta register's `L3-XCC-9F`, a reading adopted from the firmware: both machines take it, so they agree by
+//! construction and the firmware is its evidence).
 //!
 //! Seeded: the same programs on every host. The heavy runs are the long tier's (`--ignored`, sized by
 //! [`ngfxe_c55x_kit::scale`]).
@@ -126,8 +125,7 @@ fn print(what: &str, c: &Census) {
 
 /// The smoke programs exercise each item of the differential's list at least once, so a generator change that loses one
 /// fails here. The interrupts-everywhere shape takes interrupts in every place, the pre-2.2 INTM window included, in
-/// every stack configuration; the soft-dual shape retires packets under the Lead3 and ends its revision-2 programs as
-/// an unknown head.
+/// every stack configuration; the soft-dual shape retires packets in both page models.
 #[test]
 fn programs_cover_the_differentials_list() {
     let d = program_census(
@@ -198,10 +196,9 @@ fn programs_cover_the_differentials_list() {
         &Sequences::SOFT_DUAL,
     );
     print("soft-dual", &s);
-    // under the Lead3 the packets run (L3-SD-FAMILY); revision 2 has no such form: each placed packet ends its
-    // program as an unknown head, on both machines alike
+    // the packets run in both page models (L3-SD-FAMILY, R2-SOFT-DUAL): no program ends as an unknown head
     assert!(n(&s.packets, "soft-dual") > 0, "soft-dual: no packet retired");
-    assert!(n(&s.stops, "unknown") > 0, "soft-dual: no packet met under revision 2");
+    assert_eq!(n(&s.stops, "unknown"), 0, "soft-dual: a packet refused");
 
     let x = program_census(
         &both_models(),

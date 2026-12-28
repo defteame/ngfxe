@@ -8,7 +8,7 @@ use alloc::vec::Vec;
 
 use crate::decode::{
     Decoder, EXTENDED_REGISTER_ROWS, QUALIFIER_ROWS, SOFT_DUAL_FLOW, SOFT_DUAL_MAR_EXCLUDED, SOFT_DUAL_MEM_EXCLUDED,
-    SoftForm, XCC_PAIRED_ROWS, soft_dual_mar_row,
+    SoftForm, XCC_PAIRED_ROWS, is_tools_store, names_extended_register, soft_dual_mar_row,
 };
 use crate::diff::rng::Rng;
 use crate::encode::{self, encode};
@@ -16,7 +16,7 @@ use crate::model::machine::{not_repeatable, uses_stack};
 use crate::model::sem;
 use crate::model::status::{self, Flag, set_flag};
 use crate::pattern::smem_ext_len;
-use crate::shared::{MachineState, Memory, PageModel, RawDecode, Sym};
+use crate::shared::{MachineState, Memory, PageModel, RawDecode, RowId, Sym};
 use crate::table::ROWS;
 
 /// Where the programs live (byte addresses): the main code, the subroutine, the interrupt service routine; the
@@ -251,10 +251,8 @@ pub fn insn_sane(rng: &mut Rng, dec: &Decoder, row: u16, e: u32, smem: fn(&mut R
 #[must_use]
 pub fn sane(dec: &Decoder, row: u16, vals: &[u32]) -> bool {
     let l = dec.layout(row);
-    // an adopted Lead3 row has no such field
-    let Some(syn) = crate::table::row(row).map(|r| r.syn) else {
-        return true;
-    };
+    // an adopted row has no such field but the tools' store its 23-bit register
+    let syn = crate::table::row(row).map_or("", |r| r.syn);
     let (ta_only, xa_only) = (sem::ta_only(row), sem::xa_only(row));
     let mut acc_dst = Vec::new();
     let mut regs = Vec::new();
@@ -328,13 +326,13 @@ fn operand_second(dec: &Decoder, pool: &[u16]) -> Vec<u16> {
 pub fn soft_mem_rows(dec: &Decoder, pool: &[u16]) -> Vec<u16> {
     operand_second(dec, pool)
         .into_iter()
-        .filter(|r| !SOFT_DUAL_MEM_EXCLUDED.contains(r) && !EXTENDED_REGISTER_ROWS.contains(r) && *r != SOFT_DUAL_FLOW)
+        .filter(|r| !SOFT_DUAL_MEM_EXCLUDED.contains(r) && !names_extended_register(RowId(*r)) && *r != SOFT_DUAL_FLOW)
         .collect()
 }
 
 /// The rows of `pool` a soft-dual packet with a MAR second takes as its first (`L3-SD-MAR`): an operand byte second,
 /// at most three bytes (six with the MAR's three, SPRU375G §2.2), none of [`SOFT_DUAL_MAR_EXCLUDED`] (6),
-/// [`SOFT_DUAL_FLOW`] (7) or the extended-register rows (3).
+/// [`SOFT_DUAL_FLOW`] (7) or the extended-register rows (3) but the tools' store (`R2-SOFT-DUAL`).
 #[must_use]
 pub fn soft_mar_firsts(dec: &Decoder, pool: &[u16]) -> Vec<u16> {
     operand_second(dec, pool)
@@ -342,7 +340,7 @@ pub fn soft_mar_firsts(dec: &Decoder, pool: &[u16]) -> Vec<u16> {
         .filter(|r| {
             dec.layout(*r).len <= 3
                 && !SOFT_DUAL_MAR_EXCLUDED.contains(r)
-                && !EXTENDED_REGISTER_ROWS.contains(r)
+                && (!names_extended_register(RowId(*r)) || is_tools_store(RowId(*r)))
                 && *r != SOFT_DUAL_FLOW
         })
         .collect()
@@ -355,9 +353,9 @@ pub struct SoftDraw {
     /// reference stops on ([`sane`]); at most one member of a D-unit class and no register both members name as a
     /// destination (a coarse stand-in for SPRU375G §2.2's one write a phase, as the pair generator's); a MAR's constant
     /// below 8, which the programs' circular buffers take; the Xmem and the Ymem on two auxiliary registers but in one
-    /// packet of six, where they share one register and one modifier (`L3-DUAL-ONE-MOD`'s single move). Otherwise
-    /// the fields are the edge-biased draws of [`insn_with`] (but a MAR's TAx fields three times in four [`sane`]), and
-    /// a packet in four puts both operands on one register (half of those with two modifiers, which stop).
+    /// packet of six, where they share one register and one modifier (`L3-DUAL-ONE-MOD`'s single move). Otherwise the
+    /// fields are the edge-biased draws of [`insn_with`] (but a MAR's TAx fields three times in four [`sane`]), and a
+    /// packet in four puts both operands on one register (half of those with two modifiers, which stop).
     pub sane: bool,
     /// A MAR second's first's operand byte (drawn again while it asks for an extension, which the form refuses).
     pub smem: fn(&mut Rng) -> u32,
@@ -741,7 +739,7 @@ impl Gen<'_> {
         self.plain()
     }
 
-    /// A soft-dual packet (`Lead3Mdp` with the decode knob, on by default: the delta register's `L3-SD-FAMILY`), half
+    /// A soft-dual packet (with the decode knob, on by default: the delta register's `L3-SD-FAMILY`), half
     /// the time with a memory second (the Xmem and the Ymem, `L3-SD-MEM`) and half with a MAR second (`L3-SD-MAR`),
     /// its members plain rows drawn to run ([`soft_dual`] with `sane`).
     fn soft_pair(&mut self) -> Vec<u8> {
@@ -956,8 +954,8 @@ impl Gen<'_> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Shape {
     /// A soft-dual packet in every pair slot, whatever the decoder takes (the default places one in half the slots
-    /// where the decoder takes them: `Lead3Mdp`, the delta register's `L3-SD-FAMILY`). Where it refuses them --
-    /// revision 2, which has no such form -- a machine must refuse them as the other does.
+    /// where the decoder takes them, the delta register's `L3-SD-FAMILY`). Where it refuses them -- the knob off -- a
+    /// machine must refuse them as the other does.
     pub soft_dual: bool,
     /// The interrupt service routine opens INTM first (`bit(ST1, #INTM) = #0`), so a request can interrupt it:
     /// interrupts nest, each with its context save.
@@ -966,8 +964,8 @@ pub struct Shape {
     /// INTM window at random boundaries.
     pub intm_sections: bool,
     /// **The bundle kinds the code translator takes** among the items: single repeats from CSR (`repeat(CSR)`
-    /// with CSR moved by a T register or a constant, CSR loaded small first), a standalone `XCC` before a block repeat's
-    /// last bundle, `push(src, Smem) || mmap()` of a memory-mapped register.
+    /// with CSR moved by a T register or a constant, CSR loaded small first), a standalone `XCC` before a block
+    /// repeat's last bundle, `push(src, Smem) || mmap()` of a memory-mapped register.
     pub coverage: bool,
     /// The other paired head of `if (cond) execute(...)` (0x9F, the delta register's `L3-XCC-9F`), where the decoder
     /// adopts its reading: execute-conditionally in about a fifth of the items, half of those that head after a plain

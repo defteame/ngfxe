@@ -22,11 +22,11 @@ use alloc::boxed::Box;
 use alloc::vec;
 
 use ngfxe_isa_c55x::copr::Copr;
-use ngfxe_isa_c55x::decode::{Form, Insn, MAX_LEN, RowId, Rows, Unknown, decode, decode_with};
+use ngfxe_isa_c55x::decode::{Form, Insn, MAX_LEN, RowId, Rows, decode, decode_with};
 use ngfxe_isa_c55x::field::{self, sext};
 use ngfxe_isa_c55x::operand::{MemMode, mem_mode};
 use ngfxe_isa_c55x::soft_dual::Member;
-use ngfxe_isa_c55x::table::{Cite, Qual, ROWS, Row, SOFT_DUAL_ROW};
+use ngfxe_isa_c55x::table::{Qual, ROWS, Row, SOFT_DUAL_ROW};
 
 use crate::bus::C55xBus;
 use crate::config::PageModel;
@@ -426,7 +426,7 @@ pub(crate) fn op_stop<B: C55xBus>(o: &Op<B>, page: PageModel) -> Option<Stop> {
     match o.insn.form {
         Form::Unknown(u) => Some(Stop::Unknown(u)),
         Form::Known(k) => {
-            if page == PageModel::Rev2 && matches!(ROWS[usize::from(k.row)].cite, Cite::Delta(_)) {
+            if page == PageModel::Rev2 && !ROWS[usize::from(k.row)].is_in(Rows::Rev2) {
                 Some(Stop::NotInModel(k.row))
             } else {
                 None
@@ -436,8 +436,8 @@ pub(crate) fn op_stop<B: C55xBus>(o: &Op<B>, page: PageModel) -> Option<Stop> {
 }
 
 /// Decodes one instruction at the start of `bytes` with the page model's rows. The Lead3's list revision 2's six
-/// extended-register rows as stops; revision 2's ([`Rows::Rev2`]) decode them, and where they have no row for the bytes a
-/// Lead3 row's decode is kept, so such a row stops as [`Stop::NotInModel`].
+/// extended-register rows as stops; revision 2's ([`Rows::Rev2`]) decode them, and where they have no row for the bytes
+/// a Lead3 row's decode is kept, so such a row stops as [`Stop::NotInModel`].
 pub(crate) fn op<B: C55xBus>(bytes: &[u8], pc: u32, table: &Table<B>, page: PageModel) -> Op<B> {
     if page == PageModel::Lead3Mdp {
         return op_of(decode(bytes), pc, table);
@@ -446,8 +446,8 @@ pub(crate) fn op<B: C55xBus>(bytes: &[u8], pc: u32, table: &Table<B>, page: Page
     if insn.known().is_some() {
         return op_of(insn, pc, table);
     }
-    // revision 2 has no soft-dual packet: its heads are unassigned there (the delta register's L3-SD-FAMILY); nor the
-    // hardware extensions' qualifier copr(), whose byte is no qualifier there (L3-COPR-QUAL)
+    // a soft-dual packet with a member of the Lead3's own is none of revision 2's (the delta register's R2-SOFT-DUAL);
+    // nor has it the hardware extensions' qualifier copr(), whose byte is no qualifier there (L3-COPR-QUAL)
     let lead3 = decode(bytes);
     let row = lead3.known().is_some_and(|k| k.row != SOFT_DUAL_ROW) && !lead3.quals().has(Qual::Copr);
     op_of(if row { lead3 } else { insn }, pc, table)

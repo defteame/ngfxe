@@ -229,23 +229,30 @@ fn the_shared_row_numbers() {
     }
 }
 
-/// `MDP05 = #40h` (16 04 01) decodes under the Lead3 only; the register's other adopted forms too.
+/// `MDP05 = #40h` (16 04 01) decodes under the Lead3 only; each of the register's adopted forms under its own page
+/// model: the Lead3's, the tools' form under revision 2, `nop_16` under both.
 #[test]
-fn the_delta_forms_decode_under_the_lead3_only() {
+fn the_delta_forms_decode_under_their_own_model() {
     let (l3, r2) = (Decoder::new(L3), Decoder::new(R));
     let k7 = [0x16, 0x04, 0x01];
     assert!(matches!(l3.decode(&k7), RawDecode::Insn(i) if i.row == delta_row("L3-MDP-K7", 0) && i.len == 3));
     assert!(matches!(r2.decode(&k7), RawDecode::Unknown { head: 0x16, .. }));
     for f in &DELTA_FORMS {
         let row = delta_row(f.id, f.form).0;
-        let l = l3.layout(row);
-        let vals: Vec<u32> = l.fields.iter().map(|_| 0).collect();
-        let bytes = enc(L3, row, &vals);
-        assert!(
-            matches!(l3.decode(&bytes), RawDecode::Insn(i) if i.row.0 == row),
-            "{}",
-            f.syn
-        );
+        assert!(f.is_in(L3) || f.is_in(R), "{}", f.syn);
+        for (model, d) in [(L3, &l3), (R, &r2)] {
+            assert_eq!(d.has_row(row), f.is_in(model), "{}", f.syn);
+            if !f.is_in(model) {
+                continue;
+            }
+            let vals: Vec<u32> = d.layout(row).fields.iter().map(|_| 0).collect();
+            let bytes = enc(model, row, &vals);
+            assert!(
+                matches!(d.decode(&bytes), RawDecode::Insn(i) if i.row.0 == row),
+                "{}",
+                f.syn
+            );
+        }
     }
 }
 

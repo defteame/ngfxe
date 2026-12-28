@@ -96,7 +96,8 @@ pub struct Known {
     pub row: RowId,
     /// The extension of its memory operand, if it has one: 2 bytes (`k16`/`K16`) or 3 (`k23`).
     pub ext_len: u8,
-    /// The extension's value (the 3-byte one with its top bit dropped, SPRU374G §3.2.2).
+    /// The extension's value (the 3-byte one with its top bit dropped, SPRU374G §3.2.2). Of a soft-dual packet, which
+    /// has none, the reading its members have ([`Insn::soft_dual`]): 0 the Lead3's, 1 revision 2's.
     pub ext: u32,
     /// The qualifiers that follow it.
     pub quals: Quals,
@@ -177,11 +178,14 @@ impl Insn {
     }
 
     /// The soft-dual packet this is, its two instructions decoded ([`crate::soft_dual`], the delta register's
-    /// `L3-SD-FAMILY`), if it is one.
+    /// `L3-SD-FAMILY`, `R2-SOFT-DUAL`), if it is one, in the reading it was decoded in.
     #[must_use]
     pub fn soft_dual(&self) -> Option<crate::soft_dual::SoftDual> {
         match self.form {
-            Form::Known(k) if k.row == SOFT_DUAL_ROW => crate::soft_dual::decode(&self.word.to_be_bytes()).ok(),
+            Form::Known(k) if k.row == SOFT_DUAL_ROW => {
+                let rows = if k.ext == 0 { Rows::Lead3 } else { Rows::Rev2 };
+                crate::soft_dual::decode(&self.word.to_be_bytes(), rows).ok()
+            }
             _ => None,
         }
     }
@@ -305,9 +309,10 @@ pub enum Rows {
     /// [`decode`]'s.
     #[default]
     Lead3,
-    /// Revision 2's: Table 6-1's rows, and the store of a 23-bit register as TI's tools write it ([`Cite::Tools`]). The
-    /// extended-register rows decode, and the Lead3 rows are no rows (an MDP move is an [`Unknown::Code`]).
-    /// For the manuals' conformance suites (and the row differential in `PageModel::Rev2`).
+    /// Revision 2's: Table 6-1's rows, the store of a 23-bit register as TI's tools write it ([`Cite::Tools`]),
+    /// `NOP_16` and the soft-dual packets ([`Row::is_in`]). The extended-register rows decode, and the Lead3's own rows
+    /// are no rows (an MDP move is an [`Unknown::Code`]). The reading of a revision-2 core's firmware, of the manuals'
+    /// conformance suites and of the row differential in `PageModel::Rev2`.
     Rev2,
 }
 
@@ -338,15 +343,16 @@ pub fn decode_with(bytes: &[u8], rows: Rows) -> Insn {
     if Qual::of_in(head, rows).is_some() {
         return unknown(Unknown::StrayQualifier(head));
     }
-    // the Lead3's soft-dual packets (the delta register's L3-SD-FAMILY): the whole packet, or the head's unknown form
-    if rows == Rows::Lead3 && head & 0xF8 == 0x88 {
-        return match crate::soft_dual::decode(bytes) {
+    // the soft-dual packets (the delta register's L3-SD-FAMILY, R2-SOFT-DUAL): the whole packet, or the head's unknown
+    // form
+    if head & 0xF8 == 0x88 {
+        return match crate::soft_dual::decode(bytes, rows) {
             Ok(p) => Insn {
                 len: p.len,
                 form: Form::Known(Known {
                     row: SOFT_DUAL_ROW,
                     ext_len: 0,
-                    ext: 0,
+                    ext: u32::from(rows == Rows::Rev2),
                     quals: Quals(0),
                     nquals: 0,
                     ambiguous: false,
@@ -367,10 +373,7 @@ pub fn decode_with(bytes: &[u8], rows: Rows) -> Insn {
     for &id in cands {
         let Some(r) = ROWS.get(id as usize) else { continue };
         // each reading leaves the other's own rows out
-        if matches!(
-            (rows, r.cite),
-            (Rows::Rev2, Cite::Delta(_)) | (Rows::Lead3, Cite::Tools(_))
-        ) {
+        if !r.is_in(rows) {
             continue;
         }
         if word & r.mask != r.value {

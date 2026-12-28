@@ -47,9 +47,11 @@ const LMEM_ROWS: [u16; 29] = [
 #[must_use]
 pub fn plan(row: u16) -> Plan {
     let smem = match row {
-        1000.. => delta_id(row)
-            .filter(|id| matches!(*id, "L3-MDP-LOAD" | "L3-MDP-STORE"))
-            .map(|_| Access::Word),
+        1000.. => match delta_id(row) {
+            Some("L3-MDP-LOAD" | "L3-MDP-STORE") => Some(Access::Word),
+            Some("R2-XA-STORE") => Some(Access::Long),
+            _ => None,
+        },
         229..=393 => Some(match row {
             r if LMEM_ROWS.contains(&r) => Access::Long,
             349 | 350 | 352 | 353 => Access::Bit,
@@ -244,12 +246,14 @@ pub fn ta_only(row: u16) -> bool {
 }
 
 /// Does `row`'s syntax name a 23-bit register in its XSSS/XDDD field (`XAdst`, `XAsrc`: XARn, XSP, XSSP, XDP, XCDP),
-/// so that the field's accumulator codes (0-3) are no operand of it (`xdst`/`xsrc` take accumulators)?
+/// so that the field's accumulator codes (0-3) are no operand of it (`xdst`/`xsrc` take accumulators)? The tools' form
+/// of the store (`R2-XA-STORE`) names what the table's own does.
 #[must_use]
 pub fn xa_only(row: u16) -> bool {
     crate::table::ROWS
         .get(usize::from(row).wrapping_sub(1))
         .is_some_and(|r| r.syn.contains("XAdst") || r.syn.contains("XAsrc"))
+        || crate::decode::is_tools_store(crate::shared::RowId(row))
 }
 
 /// An accumulator code where the syntax names an A-unit register ([`ta_only`]) or a 23-bit register ([`xa_only`]) is no

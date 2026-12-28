@@ -655,7 +655,8 @@ fn one_word_both_members_write_with_one_value_is_written_once() {
 }
 
 #[test]
-fn revision_2_has_no_soft_dual_form_and_undecided_forms_stop() {
+fn revision_2_runs_the_packet_too_and_undecided_forms_stop() {
+    // MOV T0, *AR0+ || MOV T1, *AR3+ (R2-SOFT-DUAL): revision 2's pointers carry their own upper bits
     let p = encode_memory(
         &enc(MOV_SRC_SMEM, &[(b'S', tc(0))]),
         &enc(MOV_SRC_SMEM, &[(b'S', tc(1))]),
@@ -664,7 +665,23 @@ fn revision_2_has_no_soft_dual_form_and_undecided_forms_stop() {
     )
     .unwrap();
     let (mut c, mut bus) = core(Config::rev2(), &program(&p));
-    assert_eq!(stop(&mut c, &mut bus), Stop::Unknown(Unknown::Head(0x8C)));
+    let r = c.regs_mut();
+    ((r.arh[0], r.ar[0]), (r.arh[3], r.ar[3])) = ((0x05, 0x0100), (0, 0x0200));
+    (r.t[0], r.t[1]) = (0x1111, 0x2222);
+    step(&mut c, &mut bus);
+    assert_eq!(bus.writes, [(0x05_0100, 0x1111), (0x00_0200, 0x2222)]);
+    assert_eq!((c.regs().ar[0], c.regs().ar[3]), (0x0101, 0x0201));
+    // MOV XAR3, dbl(*AR5) || AADD #2, AR3: the store reads the register after the address phase, so a copy loop's saved
+    // pointer has moved on (R2-SOFT-DUAL)
+    let mut a = Asm::default();
+    a.bytes
+        .extend_from_slice(&[0x8E, 0xA1, 0xBB, 0x14, 0xB5, 0x02, 0x20, 0x20]);
+    let (mut c, mut bus) = core(Config::rev2(), &a);
+    let r = c.regs_mut();
+    ((r.arh[3], r.ar[3]), (r.arh[5], r.ar[5])) = ((0x12, 0x3456), (0x05, 0x0100));
+    step(&mut c, &mut bus);
+    assert_eq!(bus.writes, [(0x05_0100, 0x0012), (0x05_0101, 0x3458)]);
+    assert_eq!((c.regs().arh[3], c.regs().ar[3]), (0x12, 0x3458));
     // a second opcode outside the two classes: the head's unknown form (L3-SD-UNDECIDED (1))
     let mut a = program(&p);
     a.bytes[3] = 0x20;

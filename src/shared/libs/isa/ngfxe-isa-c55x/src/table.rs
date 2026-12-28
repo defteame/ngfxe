@@ -163,9 +163,9 @@ pub enum Role {
     /// A Lead3 form whose decode is unknown: the decoder stops there and reports the row
     /// ([`crate::decode::Unknown::Listed`]), never guessing a length or an effect.
     Stop,
-    /// The Lead3's soft-dual packet (the delta register's `L3-SD-FAMILY`): two instructions in one encoding, which the
-    /// decoder reads itself ([`crate::soft_dual`]), never through the first-byte index, so the heads `0x88`–`0x8F`
-    /// stay unassigned in revision 2's reading. The row names the packet; [`crate::Insn::soft_dual`] its members.
+    /// A soft-dual packet (the delta register's `L3-SD-FAMILY`, `R2-SOFT-DUAL`): two instructions in one encoding,
+    /// which the decoder reads itself ([`crate::soft_dual`]), never through the first-byte index. The row names the
+    /// packet; [`crate::Insn::soft_dual`] its members.
     SoftDual,
 }
 
@@ -223,6 +223,23 @@ pub struct Row {
     /// runs whatever its condition, and decides for the bundle after the pair). [`crate::Insn::pairs_with_previous`]
     /// reads it.
     pub second: bool,
+}
+
+/// The delta rows a revision-2 core has too, by its own firmware's evidence: the soft-dual packets (`R2-SOFT-DUAL`) and
+/// `NOP_16` (`R2-NOP16`), both of which SPRU374G describes without an opcode.
+const REV2_TOO: [&str; 2] = [L3_SD, L3_NOP16];
+
+impl Row {
+    /// Whether the reading `rows` has this row: Table 6-1's in both, the Lead3's own in its own but for the two a
+    /// revision-2 core has too, and the tools' form in revision 2's.
+    #[must_use]
+    pub fn is_in(&self, rows: crate::decode::Rows) -> bool {
+        match (rows, self.cite) {
+            (crate::decode::Rows::Rev2, Cite::Delta(d)) => REV2_TOO.contains(&d),
+            (crate::decode::Rows::Lead3, Cite::Tools(_)) => false,
+            _ => true,
+        }
+    }
 }
 
 /// Compiles a pattern into a row. Panics (at compile time: every row is a `const`) on a malformed pattern.
@@ -335,7 +352,7 @@ const fn tools(bits: &'static str, syntax: &'static str, flow: Flow, d: &'static
     compile(bits, syntax, flow, Role::Insn, Cite::Tools(d), tag)
 }
 
-/// The Lead3's soft-dual packet row ([`Role::SoftDual`]): its three leading bytes (the head, the two operand-field
+/// The soft-dual packet row ([`Role::SoftDual`]): its three leading bytes (the head, the two operand-field
 /// bytes); the packet's length is its two instructions' ([`crate::soft_dual`]).
 const fn packet(bits: &'static str, syntax: &'static str, d: &'static str) -> Row {
     compile(bits, syntax, Flow::Seq, Role::SoftDual, Cite::Delta(d), Tag::D)
@@ -364,7 +381,7 @@ pub const L3_MDP_STORE: &str = "L3-MDP-STORE";
 
 /// `NOP_16`, the two-byte no-operation SPRU374G documents without an opcode (p. 5-344: "Instruction \[2\]
 /// increments the PC by 2 bytes").
-/// Its delta-register row.
+/// Its delta-register row; `R2-NOP16` holds revision 2's evidence.
 pub const L3_NOP16: &str = "L3-NOP16";
 
 /// The extended-register (`XARn`, `XSP`, `XSSP`, `XDP`, `XCDP`) rows of SPRU374G: the revision-2 page model, which the

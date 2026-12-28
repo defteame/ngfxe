@@ -279,7 +279,7 @@ fn head_stop(bytes: &[u8]) {
 }
 
 /// `L3-SD-UNDECIDED` (1)-(7) and `L3-SD-88`: no packet, the head's unknown form; bytes that end inside a packet:
-/// truncated; revision 2's reading: every soft-dual head unassigned.
+/// truncated.
 #[test]
 fn the_undecided_forms_stop() {
     let mov = |s: u32| encode_bits("1010DDDD MMMMMMMM", &[(b'D', s)], false, None, &[]).unwrap();
@@ -299,7 +299,8 @@ fn the_undecided_forms_stop() {
         b.push(0x01);
         head_stop(&b);
     }
-    // (3) a first opcode with no row (BAh, FDh), a listed stop (the extended-register rows EDh ...0101/1111, ECh ...1110)
+    // (3) a first opcode with no row (BAh, FDh), a listed stop (the extended-register rows EDh ...0101/1111, ECh
+    // ...1110)
     head_stop(&[0x8B, 0x05, 0x0A, 0xA0]); // BAh
     head_stop(&[0x8F, 0x05, 0x0D, 0xA0, 0x00, 0x00]); // FDh
     let xar = encode_bits("11101101 MMMMMMMM XXXX0101", &[(b'X', 8)], false, None, &[]).unwrap();
@@ -348,12 +349,72 @@ fn the_undecided_forms_stop() {
             "{n}"
         );
     }
-    // revision 2: no soft-dual form
-    for h in 0x88..=0x8Fu8 {
-        let mut b = good.clone();
-        b[0] = h;
-        assert_eq!(decode_with(&b, Rows::Rev2).form, Form::Unknown(Unknown::Head(h)));
+}
+
+/// Revision 2's packets are the Lead3's whose members are Table 6-1's rows (`R2-SOFT-DUAL`): the same members in both
+/// readings; a member of the Lead3's own rows or a row of an extended register is none. The tools' store of one
+/// (`R2-XA-STORE`) is a first before a MAR, as the firmware writes it, and none before a memory second.
+#[test]
+fn revision_2_has_the_packets_of_table_6_1_s_rows() {
+    let mar = |k: u32| encode_bits("0001010E PPPPPPPP DDDD0100", &[(b'P', k), (b'D', 11)], false, None, &[]).unwrap();
+    // MOV AC0, dbl(*AR3) || AADD #16, AR3
+    let store = encode_bits(
+        "11101011 MMMMMMMM xxss10x0",
+        &[(b'M', 0x61), (b's', 0)],
+        false,
+        None,
+        &[],
+    )
+    .unwrap();
+    let p = encode_mar(&store, &mar(16)).unwrap();
+    assert_eq!(p.bytes(), [0x8E, 0x61, 0xBB, 0x14, 0x08, 0x10]);
+    let mut rng = Rng::seeded(0x5D_0002);
+    let members = memory_members();
+    for &a in &members {
+        let (b, x, y) = (
+            members[rng.below(members.len() as u64) as usize],
+            (rng.u64() & 63) as u8,
+            (rng.u64() & 63) as u8,
+        );
+        let (ea, eb) = (random_encoding(&mut rng, a, None), random_encoding(&mut rng, b, None));
+        if ea.bytes().len() + eb.bytes().len() > MAX_PACKET {
+            continue;
+        }
+        let bytes = encode_memory(&ea, &eb, x, y).unwrap().bytes().to_vec();
+        let same = |e: &Encoded| decode_with(e.bytes(), Rows::Rev2).form == decode(e.bytes()).form;
+        let (l3, r2) = (decode(&bytes), decode_with(&bytes, Rows::Rev2));
+        if same(&ea) && same(&eb) {
+            assert_eq!(r2.len, l3.len, "{bytes:02X?}");
+            assert_eq!(r2.soft_dual(), l3.soft_dual(), "{bytes:02X?}");
+        } else {
+            assert_eq!(r2.form, Form::Unknown(Unknown::Head(bytes[0])), "{bytes:02X?}");
+        }
     }
+    let xa = encode_bits(
+        "11101011 MMMMMMMM XXXX0101",
+        &[(b'M', 0x61), (b'X', 11)],
+        false,
+        None,
+        &[],
+    )
+    .unwrap();
+    // MOV XAR3, dbl(*AR3) || AADD #16, AR3: revision 2's reading alone names the register
+    let packet = encode_mar(&xa, &mar(16)).unwrap();
+    let r2 = decode_with(packet.bytes(), Rows::Rev2);
+    let p = r2.soft_dual().expect("the tools' store before a MAR");
+    assert_eq!((r2.len, p.class), (6, Class::Mar));
+    assert_eq!(p.first.insn.row().map(|r| r.bits), Some("11101011 MMMMMMMM XXXX0101")); // not-a-model-name: an opcode bit pattern
+    let l3 = decode(packet.bytes())
+        .soft_dual()
+        .expect("the Lead3 reads MOV RETA there");
+    assert_eq!(l3.first.insn.row().map(|r| r.bits), Some("11101011 MMMMMMMM xxxx01xx")); // not-a-model-name: an opcode bit pattern
+    // MOV XAR3, dbl(Xmem) || MOV Ymem, AC1
+    let load = encode_bits("1010DDDD MMMMMMMM", &[(b'D', 1), (b'M', 0x61)], false, None, &[]).unwrap();
+    let refused = encode_memory(&xa, &load, 0x18, 0x08).unwrap();
+    assert_eq!(
+        decode_with(refused.bytes(), Rows::Rev2).form,
+        Form::Unknown(Unknown::Head(0x8E))
+    );
 }
 
 /// Every member row the classes allow decodes as a member (the packet's shape permitting), and the placeholder byte

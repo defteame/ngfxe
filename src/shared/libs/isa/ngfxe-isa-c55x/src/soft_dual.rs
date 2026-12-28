@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The Lead3's soft-dual packets: two instructions in one encoding under the heads `0x8A`–`0x8F`, run as a parallel
-//! pair (the delta register's `L3-SD-FAMILY`, `L3-SD-LAYOUT`, `L3-SD-MEM`, `L3-SD-MAR`, `L3-SD-UNDECIDED`).
+//! The soft-dual packets of the Lead3 and of a revision-2 core: two instructions in one encoding under the heads
+//! `0x8A`–`0x8F`, run as a parallel pair (the delta register's `L3-SD-FAMILY`, `R2-SOFT-DUAL`, `L3-SD-LAYOUT`,
+//! `L3-SD-MEM`, `L3-SD-MAR`, `L3-SD-UNDECIDED`).
 //!
 //! SPRU374G §2.4 pairs two instructions with memory operands, which have no parallel-enable bit, by "soft-dual
 //! parallelism" when both operands are dual AR indirect (Xmem, Ymem), and §2.4.1 pairs the MAR instructions (`AADD`,
@@ -34,7 +35,7 @@
 use crate::decode::{Form, Insn, Rows, Unknown, decode_with};
 use crate::encode::Encoded;
 use crate::operand::mem_ext;
-use crate::table::{Flow, Role};
+use crate::table::{Cite, Flow, Role};
 
 /// The most bytes a packet takes (SPRU374G §2.2: a parallel pair is at most six bytes) \[C\].
 pub const MAX_PACKET: usize = 6;
@@ -146,11 +147,16 @@ const fn memory_len(op: u8) -> Option<u8> {
     }
 }
 
-/// Decodes one member's revision-2 bytes: its row, known and whole, or `None`.
-fn member(bytes: &[u8], len: u8, excluded: &[&str]) -> Option<Insn> {
-    let i = decode_with(bytes, Rows::Lead3);
-    let Form::Known(k) = i.form else { return None };
+/// Decodes one member's revision-2 bytes: its row, known and whole, or `None`. In revision 2's reading a member is a
+/// row both readings have, and `store` lets the tools' store of an extended register in (`R2-XA-STORE`).
+fn member(bytes: &[u8], len: u8, excluded: &[&str], rows: Rows, store: bool) -> Option<Insn> {
+    let i = decode_with(bytes, rows);
     let r = i.row()?;
+    let tools = store && matches!(r.cite, Cite::Tools(_));
+    if rows == Rows::Rev2 && !tools && decode_with(bytes, Rows::Lead3).form != i.form {
+        return None;
+    }
+    let Form::Known(k) = i.form else { return None };
     let ok = r.role == Role::Insn
         && r.len == len
         && i.len == len
@@ -161,12 +167,15 @@ fn member(bytes: &[u8], len: u8, excluded: &[&str]) -> Option<Insn> {
     ok.then_some(i)
 }
 
-/// Decodes the soft-dual packet at the start of `bytes` (a head `0x88`–`0x8F`, the Lead3's reading).
+/// Decodes the soft-dual packet at the start of `bytes` (a head `0x88`–`0x8F`) in the reading `rows`. Revision 2's
+/// packets are laid out as the Lead3's (`R2-SOFT-DUAL`). A member is one there only if its bytes are the same row in
+/// both readings, so a row of the Lead3's own is none; before a MAR the first may be the tools' store of an extended
+/// register too (`R2-XA-STORE`), as the firmware writes it.
 ///
 /// # Errors
 /// The head's [`Unknown`]: [`Unknown::Head`] for a form `L3-SD-UNDECIDED` or `L3-SD-88` leaves undecided,
 /// [`Unknown::Truncated`] when the bytes end inside the packet.
-pub fn decode(bytes: &[u8]) -> Result<SoftDual, Unknown> {
+pub fn decode(bytes: &[u8], rows: Rows) -> Result<SoftDual, Unknown> {
     let Some(&h) = bytes.first() else {
         return Err(Unknown::Truncated(0));
     };
@@ -202,12 +211,12 @@ pub fn decode(bytes: &[u8]) -> Result<SoftDual, Unknown> {
             buf[0] = op1;
             buf[1] = placeholder(x);
             buf[2..usize::from(len1)].copy_from_slice(df1);
-            let a = member(&buf[..usize::from(len1)], len1, MEMORY_EXCLUDED).ok_or(head)?;
+            let a = member(&buf[..usize::from(len1)], len1, MEMORY_EXCLUDED, rows, false).ok_or(head)?;
             buf = [0u8; 8];
             buf[0] = op2;
             buf[1] = placeholder(y);
             buf[2..usize::from(len2)].copy_from_slice(rest);
-            let b = member(&buf[..usize::from(len2)], len2, MEMORY_EXCLUDED).ok_or(head)?;
+            let b = member(&buf[..usize::from(len2)], len2, MEMORY_EXCLUDED, rows, false).ok_or(head)?;
             (Member { insn: a, dual: Some(x) }, Member { insn: b, dual: Some(y) })
         }
         Class::Mar => {
@@ -217,9 +226,9 @@ pub fn decode(bytes: &[u8]) -> Result<SoftDual, Unknown> {
             buf[0] = op1;
             buf[1] = b1;
             buf[2..usize::from(len1)].copy_from_slice(df1);
-            let a = member(&buf[..usize::from(len1)], len1, MAR_FIRST_EXCLUDED).ok_or(head)?;
+            let a = member(&buf[..usize::from(len1)], len1, MAR_FIRST_EXCLUDED, rows, true).ok_or(head)?;
             let mar = [0x14, rest[0], (b2 & 0xF0) | (op2 & 0x0F)];
-            let b = member(&mar, 3, &[]).ok_or(head)?;
+            let b = member(&mar, 3, &[], rows, false).ok_or(head)?;
             (Member { insn: a, dual: None }, Member { insn: b, dual: None })
         }
     };

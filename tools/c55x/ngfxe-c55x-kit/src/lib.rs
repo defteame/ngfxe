@@ -16,16 +16,16 @@
 //! onto that vocabulary and nothing else: it decodes nothing and executes nothing itself.
 //!
 //! - **Decode** (the decode differential): `ngfxe-isa-c55x`'s decoder in the page model's reading (`Rows::Lead3` or
-//!   `Rows::Rev2`); its row is Table 6-1's ordinal (its ids 0–392 are the table's rows in order) or, for a Lead3 row,
-//!   the reference's shared delta row (`ngfxe_c55x_ref::decode::delta_row`, numbered by
-//!   `ngfxe_c55x_ref::shared::RowId`, the form found by matching the row's fixed bits against the register's pattern
-//!   alternatives: [`shared_row`]); its fields are the row's letters read into SPRU375G Table 6-2's symbols by position
-//!   (this crate's alphabet: `ngfxe_isa_c55x::field::ALPHABET`); the addressing extension follows as raw bits; the
-//!   qualifier bytes the decoder folds into the instruction before are not part of the instruction (the reference
-//!   decodes a qualifier as a row of its own, so a qualifier head is its table row). A soft-dual packet (the delta
-//!   register's `L3-SD-FAMILY`) is its two members, each its row's revision-2 encoding read the same way, a memory
-//!   member's operand byte given as its dual operand (`XAr`/`XMod` for the first, `YAr`/`YMod` for the second, in the
-//!   operand byte's place), and the packet's length.
+//!   `Rows::Rev2`); its row is Table 6-1's ordinal (its ids 0–392 are the table's rows in order) or, for a row the
+//!   delta register adopts (the Lead3's, or the form TI's tools write), the reference's shared delta row
+//!   (`ngfxe_c55x_ref::decode::delta_row`, numbered by `ngfxe_c55x_ref::shared::RowId`, the form found by matching the
+//!   row's fixed bits against the register's pattern alternatives: [`shared_row`]); its fields are the row's letters
+//!   read into SPRU375G Table 6-2's symbols by position (this crate's alphabet: `ngfxe_isa_c55x::field::ALPHABET`); the
+//!   addressing extension follows as raw bits; the qualifier bytes the decoder folds into the instruction before are
+//!   not part of the instruction (the reference decodes a qualifier as a row of its own, so a qualifier head is its
+//!   table row). A soft-dual packet (the delta register's `L3-SD-FAMILY`) is its two members, each its row's revision-2
+//!   encoding read the same way, a memory member's operand byte given as its dual operand (`XAr`/`XMod` for the first,
+//!   `YAr`/`YMod` for the second, in the operand byte's place), and the packet's length.
 //! - **Execution** (the row differential, the program differential, the mode matrices): the core on a bus over the
 //!   shared [`Memory`] (every address mapped, the I/O space a latch over the seeded background, as the reference's),
 //!   configured from the reference's [`Config`] where the core has the knob; one boundary is [`Lead3::boundary`] and,
@@ -172,15 +172,17 @@ fn alternatives(pattern: &str) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// The shared row of an ISA row: a Table 6-1 row's ordinal ([`RowId::table`]); a Lead3 row's the reference's
+/// The shared row of an ISA row: a Table 6-1 row's ordinal ([`RowId::table`]); an adopted row's the reference's
 /// ([`delta_row`]) for its register row and form, the form being the register pattern's alternative whose fixed bits
-/// the row's fixed bits equal; `None` for a Lead3 row the register has no row or form for.
+/// the row's fixed bits equal; `None` for one the register has no row or form for.
 pub fn shared_row(isa_row: usize) -> Option<RowId> {
     if isa_row < N_TABLE61 {
         return Some(RowId::table(isa_row));
     }
     let row = &ROWS[isa_row];
-    let Cite::Delta(d) = row.cite else { return None };
+    let (Cite::Delta(d) | Cite::Tools(d)) = row.cite else {
+        return None;
+    };
     let entry = ngfxe_c55x_deltas::entry(d)?;
     let ours: Vec<u8> = row.bits.bytes().filter(|c| *c != b' ').collect();
     let form = alternatives(entry.pattern).iter().position(|alt| {
@@ -191,7 +193,7 @@ pub fn shared_row(isa_row: usize) -> Option<RowId> {
 
 /// [`shared_row`] of a row the core decoded, which has one.
 fn shared(isa_row: usize) -> RowId {
-    shared_row(isa_row).expect("every Lead3 row of the ISA table has a register row and form")
+    shared_row(isa_row).expect("every adopted row of the ISA table has a register row and form")
 }
 
 /// The Table 6-1 row an ISA stop row (a listed Lead3 form) shadows: the one with the same fixed bits.
@@ -624,8 +626,8 @@ impl C55xUnderTest for CoreUnderTest {
 
     fn decode(&mut self, model: RefModel, knobs: DecodeKnobs, bytes: &[u8]) -> RawDecode {
         assert!(
-            knobs.rev2_most_specific && (knobs.soft_dual || model == RefModel::Rev2),
-            "the core's decoder has no knobs: the most specific row, the soft-dual form under the Lead3 (L3-SD-FAMILY)"
+            knobs.rev2_most_specific && knobs.soft_dual,
+            "the core's decoder has no knobs: the most specific row, the soft-dual form (L3-SD-FAMILY)"
         );
         core_decode(model, bytes)
     }

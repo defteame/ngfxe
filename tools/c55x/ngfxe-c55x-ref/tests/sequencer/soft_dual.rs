@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The Lead3's soft-dual packets as the sequencer runs them (the delta register's `L3-SD-FAMILY`).
+//! The soft-dual packets as the sequencer runs them (the delta register's `L3-SD-FAMILY`, `R2-SOFT-DUAL`).
 
 use super::*;
 
 /// The delta register's soft-dual packet (`L3-SD-FAMILY`, `L3-SD-MEM`; adopted, so the `soft_dual` decode knob is on
-/// by default under `Lead3Mdp`): `T0 = *AR2+` and `T1 = *AR3` merged are `8A 45 84 A5` -- `1000 1` and A4h's bits 6-4,
+/// by default): `T0 = *AR2+` and `T1 = *AR3` merged are `8A 45 84 A5` -- `1000 1` and A4h's bits 6-4,
 /// `XXXMMMYY` = AR2, `+`, AR3's high bits, `YMMM` = AR3's low bit, `*ARn`, and A4h's bits 3-0, then A5h (two
 /// two-byte members, so no byte follows); both read the state before the packet. With the knob off the head stops as
-/// `Unknown`, as it does under `Rev2`.
+/// `Unknown`; under `Rev2` the packet runs alike.
 #[test]
 fn soft_dual_packet_by_default() {
     let bytes = [0x8A, 0x45, 0x84, 0xA5];
@@ -38,11 +38,15 @@ fn soft_dual_packet_by_default() {
         off.step(&Lines::default()),
         Outcome::Stop(Stop::Unknown { head: 0x8A, .. })
     ));
-    let mut rev2 = machine(R, state(R), mm, &bytes);
-    assert!(matches!(
-        rev2.step(&Lines::default()),
-        Outcome::Stop(Stop::Unknown { head: 0x8A, .. })
-    ));
+    let mut st = state(R);
+    (st.ar[2], st.ar[3]) = (0x0300, 0x0400);
+    (st.arh[2], st.arh[3]) = (1, 1);
+    let mut rev2 = machine(R, st, mm, &bytes);
+    step_ok(&mut rev2);
+    assert_eq!(
+        (rev2.st.t[0], rev2.st.t[1], rev2.st.ar[2], rev2.st.ar[3]),
+        (0x1111, 0x2222, 0x0301, 0x0400)
+    );
 }
 
 /// US 6,658,578 FIG. 47 [R], as `soft_dual_packet_by_default`, with a modifier of the second member's own: `T0 = *AR2+`

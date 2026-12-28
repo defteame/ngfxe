@@ -5,16 +5,16 @@
 //!
 //! - **the decode differential**: every row encoded with random fields in both page models,
 //!   and random bytes; the two decoders must agree on the [`RawDecode`] (row, length, raw fields; or the same kind of
-//!   refusal). Under `Lead3Mdp` with the soft-dual decode, soft-dual packets of both classes too ([`synth::soft_dual`]:
+//!   refusal). With the soft-dual decode, soft-dual packets of both classes too ([`synth::soft_dual`]:
 //!   random member rows and fields, and forms the delta register refuses, [`synth::soft_dual_any`]).
 //! - **the row differential**: one random instruction per row (the finest class) from a random, edge-biased state, in
-//!   both page models; under `Lead3Mdp`, one random soft-dual packet per case of each class too, reported under the
+//!   both page models; one random soft-dual packet per case of each class too, reported under the
 //!   class's number ([`crate::decode::SoftForm::row`]).
 //! - **the program differential**: random short programs: nested block repeats, single and conditional repeats, legal
-//!   pairs (and soft-dual packets of both classes under `Lead3Mdp`), calls, execute conditionally, the three stack
+//!   pairs (and soft-dual packets of both classes), calls, execute conditionally, the three stack
 //!   configurations, and interrupts requested at random boundaries.
 //! - **the mode matrices**: M40 × SXMD × SATD × FRCT × RDM × SMUL × C16 × C54CM over the D-unit
-//!   rows, and ARMS × CPL × circular over the rows with a memory operand and (under `Lead3Mdp`) the soft-dual packets.
+//!   rows, and ARMS × CPL × circular over the rows with a memory operand and the soft-dual packets.
 //!
 //! The machine under test is anything that implements [`C55xUnderTest`]. The reference implements it
 //! ([`RefUnderTest`]), so the drivers run without the core — reference against reference (a smoke test of the
@@ -43,7 +43,7 @@ pub trait C55xUnderTest {
     /// A short name for reports.
     fn name(&self) -> &str;
     /// What the bytes at `bytes[0]` decode to under `model` and the decoder `knobs`: one instruction, or a soft-dual
-    /// packet ([`RawDecode::SoftDual`], `Lead3Mdp`: two instructions in one encoding, the one packet a decode returns
+    /// packet ([`RawDecode::SoftDual`]: two instructions in one encoding, the one packet a decode returns
     /// whole); no other packet.
     fn decode(&mut self, model: PageModel, knobs: DecodeKnobs, bytes: &[u8]) -> RawDecode;
     /// Puts the machine in state `st` over memory `mem`, configured by `cfg` (its page model and knobs).

@@ -13,7 +13,7 @@
 //! | [`decode`](mod@decode) | one instruction from bytes: opcode, extension, qualifiers; unknown heads explicit | SPRU374G §2.2, §3.2, pp. 5-149, 5-161, 5-237, 5-363 |
 //! | [`encode`] | bytes from a row and field values (round trips, synthetic fixtures) | — |
 //! | [`disasm`] | TI mnemonic syntax | SPRU374G |
-//! | [`soft_dual`] | the Lead3's soft-dual packets: two instructions in one encoding under the heads `0x8A`–`0x8F`, decoded to their two members, and their encoder | SPRU374G §2.4; US 6,658,578 FIG. 47 \[R\]; the delta register's `L3-SD-*` |
+//! | [`soft_dual`] | the soft-dual packets: two instructions in one encoding under the heads `0x8A`–`0x8F`, decoded to their two members, and their encoder | SPRU374G §2.4; US 6,658,578 FIG. 47 \[R\]; the delta register's `L3-SD-*` |
 //! | [`copr`] | TI's hardware extensions' instructions (`copr()`): the three encodings and how a bundle's instructions make one operation | SPRU098; EP 0 992 895 A1 \[R\]; the delta register's `L3-COPR-*` |
 //!
 //! Every Table 6-1 row is here with its length and fields. The operand templates follow the manual's syntax; where the
