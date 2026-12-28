@@ -23,6 +23,8 @@ The notable changes of each release, newest first, each under `## <version> — 
   keep their normal speed. It is off until you switch it on.
 - A sound that begins quietly is heard in one piece. The start-up tunes of the 6600 and the 7610 could stop after their
   first tenth of a second, for a second and a half.
+- Nokia 8310: a page of many short lines or links, such as acme.com, no longer stops the phone when pages are converted,
+  and the Nokia 3100 no longer drops a page of several hundred short lines without a word.
 
 ## 0.4.8 — 2026-12-28
 
