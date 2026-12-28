@@ -74,6 +74,11 @@ pub enum Omap1Point {
         /// Which host: `1` or `2` (HELEN3's card is on MMC/SDIO2).
         host: Fact<u8>,
     },
+    /// The regulator of a memory card's supply, on while its enable input is high.
+    CardSupply {
+        /// The GPIO line on its enable input.
+        gpio: Fact<u8>,
+    },
 }
 
 impl Omap1Point {
@@ -101,6 +106,7 @@ impl Omap1Point {
             Omap1Point::Codec { .. } => Role::Codec,
             Omap1Point::KeyController { .. } => Role::KeyController,
             Omap1Point::Mmc { .. } => Role::Card,
+            Omap1Point::CardSupply { .. } => Role::MmcInterface,
         }
     }
 }
@@ -147,6 +153,10 @@ impl DigestRecord for Omap1Point {
             Omap1Point::Mmc { host } => {
                 w.variant("mmc");
                 w.field("host", host);
+            }
+            Omap1Point::CardSupply { gpio } => {
+                w.variant("card-supply");
+                w.field("gpio", gpio);
             }
         }
     }

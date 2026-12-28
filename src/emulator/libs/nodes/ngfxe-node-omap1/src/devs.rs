@@ -31,6 +31,7 @@ use ngfxe_part_input::KeyController;
 use ngfxe_part_mem::docg3::DocG3;
 
 use crate::board::KeyboardFacts;
+use crate::card::Slot;
 use crate::catchall::CatchAll;
 use crate::clocks::Tree;
 use crate::dsp::Side;
@@ -143,8 +144,10 @@ pub struct Devs {
     pub uwire: Uwire,
     /// I²C.
     pub i2c: I2c,
-    /// The memory card controller, its slot empty.
+    /// The memory card controller.
     pub mmc: Box<Mmc>,
+    /// The slot on its bus.
+    pub slot: Slot,
     /// The LCD controller.
     pub lcd: Lcd,
     /// The mailboxes.
@@ -247,6 +250,7 @@ impl Devs {
                 rx_dma: Some(request(dma::I2C_RX)),
             }),
             mmc: mmc(),
+            slot: Slot::default(),
             lcd: Lcd::new(Some(level1(l1::LCD))),
             mailbox: Mailbox::new(pair(l1::MAILBOX, level1)),
             mcbsps: [

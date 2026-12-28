@@ -17,7 +17,7 @@ use ngfxe_ip_omap::omap1::{gpio, i2c, intc, latches, mpuio, watchdog};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::keys::LID;
 use ngfxe_node_omap1::map::CONFIG;
-use ngfxe_node_omap1::{DOC_SLOT, Omap1Node, SDRAM_BASE};
+use ngfxe_node_omap1::{DOC_SLOT, MMC_SLOT, Omap1Node, SDRAM_BASE};
 use ngfxe_part_audio::aic23b;
 use ngfxe_part_mem::docg3::{self, reg};
 use support::{bytes, ms};
@@ -409,6 +409,134 @@ fn the_card_controller_s_first_command_ends_with_its_interrupt() {
     };
     assert_eq!(ends(1 << 23), 1 << 23, "level 2's source 23");
     assert_eq!(ends(0), 0, "without its clock the command never ends");
+}
+
+/// A program that starts a card as the 9500's driver does, then reads its block 5 to [`READ_TO`] and writes its block 7
+/// from [`WRITE_FROM`], each through the system DMA \[C:fw: the commands, and the channels' lines, frames and FIFO
+/// levels\]. `supply`: what it drives on the supply's line. It leaves the flags of its first question at [`RESULT`] + 4,
+/// and 1 at [`RESULT`] at its end.
+fn uses_a_card(supply: bool) -> Start {
+    const MMC: u32 = 0xFFFB_7800;
+    const DMA: u32 = 0xFFFE_D800;
+    const MOD_CONF_CTRL_0: u32 = 0xFFFE_1080;
+    // clears the flags, sends the command, waits for its end or its time-out
+    let command = |a: &mut Asm, cmd: u32, argument: u32| {
+        a.put16(0, 0x04, argument & 0xFFFF).put16(0, 0x08, argument >> 16);
+        a.put16(0, 0x10, 0x7DFD).put16(0, 0x00, cmd);
+        let poll = a.here();
+        a.ldrh(4, 0, 0x10).op(0xE314_0081).branch(0, poll); // TST r4, #0x81; BEQ
+    };
+    // channel 0 between the FIFO and `memory`, a frame a request
+    let channel = |a: &mut Asm, to_memory: bool, memory: u32| {
+        let fifo = MMC + 0x20;
+        let (csdp, ccr, src, dst, elements, frames) = if to_memory {
+            (0x000D, 0x4036, fifo, memory, 32, 8)
+        } else {
+            (0x0601, 0x1035, memory, fifo, 1, 256)
+        };
+        for (off, v) in [
+            (0x00, csdp),
+            (0x04, 0x0020),
+            (0x08, src & 0xFFFF),
+            (0x0A, src >> 16),
+            (0x0C, dst & 0xFFFF),
+            (0x0E, dst >> 16),
+            (0x10, elements),
+            (0x12, frames),
+            (0x02, ccr),
+            (0x02, ccr | 0x80),
+        ] {
+            a.put16(3, off, v);
+        }
+    };
+    // the block's end at the controller and at the channel
+    let moved = |a: &mut Asm| {
+        for (base, off, flag) in [(0, 0x10, 0x08), (3, 0x06, 0x20)] {
+            let poll = a.here();
+            a.ldrh(4, base, off).op(0xE314_0000 | flag).branch(0, poll);
+        }
+    };
+    let mut a = Asm::default();
+    a.load(0, MMC).load(1, MOD_CONF_CTRL_0).load(2, gpio::BASE).load(3, DMA);
+    a.put16(0, 0x0C, 0x0804);
+    a.put16(2, gpio::DATA_OUTPUT, u32::from(supply) << 15);
+    a.put16(2, gpio::DIRECTION, 0x7FFF);
+    a.load(12, 1 << 23).str(12, 1, 0);
+    a.put16(0, 0x18, 0x00FD);
+    command(&mut a, 0x0080, 0);
+    command(&mut a, 1 << 12 | 3 << 8 | 1, 0x00FF_8000);
+    a.load(5, RESULT).str(4, 5, 4);
+    command(&mut a, 1 << 12 | 2 << 8 | 2, 0);
+    command(&mut a, 2 << 12 | 1 << 8 | 3, 1 << 16);
+    command(&mut a, 2 << 12 | 1 << 8 | 7, 1 << 16);
+    a.put16(0, 0x24, 511);
+    command(&mut a, 2 << 12 | 1 << 8 | 16, 512);
+    channel(&mut a, true, READ_TO);
+    a.put16(0, 0x2C, 0x9F00);
+    command(&mut a, 1 << 15 | 3 << 12 | 1 << 8 | 17, 5 * 512);
+    moved(&mut a);
+    channel(&mut a, false, WRITE_FROM);
+    a.put16(0, 0x2C, 0x1F80);
+    command(&mut a, 3 << 12 | 1 << 8 | 24, 7 * 512);
+    moved(&mut a);
+    a.load(5, RESULT).mov(4, 1).str(4, 5, 0);
+    let end = a.here();
+    a.branch(14, end);
+    Start {
+        pieces: vec![(CODE, bytes(&a.done())), (WRITE_FROM, sector(9).into())],
+        entry: CODE,
+        regs: Vec::new(),
+        at_reset: false,
+    }
+}
+
+/// Where [`uses_a_card`] reads its block to, and writes one from.
+const READ_TO: u32 = SDRAM_BASE + 0x2000;
+const WRITE_FROM: u32 = SDRAM_BASE + 0x3000;
+
+fn sector(seed: u8) -> [u8; 512] {
+    core::array::from_fn(|k| (k as u8).wrapping_mul(7) ^ (k >> 8) as u8 ^ seed)
+}
+
+/// A card with [`sector`] 1 in its block 5, as the session lays it.
+fn card() -> LaidMedia {
+    let mut card = ngfxe_card::Image::blank(ngfxe_card::SECTORS_MIN).unwrap();
+    assert!(card.write(5, &sector(1)));
+    LaidMedia::one(MMC_SLOT, card.to_file().into())
+}
+
+/// The card in the slot answers once its supply is on, and its blocks go through the DMA both ways; the run does not
+/// depend on how it is cut. It is the node's medium, and a node saved between two blocks goes on.
+#[test]
+fn a_program_reads_and_writes_a_memory_card() {
+    let mut n = support::card_node_of(uses_a_card(true), card()).unwrap();
+    run(&mut n, ms(20));
+    assert_eq!(word(&n, RESULT), 1, "{:X}", n.fab().d.mmc.stat);
+    assert_eq!(n.fab().peek(READ_TO, 512), Some(&sector(1)[..]));
+    let now = n.memory_card().unwrap();
+    assert_eq!((now.sector(5), now.sector(7)), (Some(&sector(1)), Some(&sector(9))));
+    assert_eq!((n.memory_card_changes(), n.media()), (Some(1), 1));
+    let mut cut = support::card_node_of(uses_a_card(true), card()).unwrap();
+    for t in 1..=200 {
+        run(&mut cut, Time(ms(20).0 * t / 200));
+    }
+    assert!(saved(&mut cut) == saved(&mut n), "cut in 200");
+
+    // no answer without the supply, nor from an empty slot
+    let dark = support::card_node_of(uses_a_card(false), card()).unwrap();
+    let empty = support::card_node_of(uses_a_card(true), LaidMedia::default()).unwrap();
+    for mut n in [dark, empty] {
+        run(&mut n, ms(20));
+        assert_eq!((word(&n, RESULT), word(&n, RESULT + 4) & 0x81), (0, 0x80));
+    }
+    // a card is no card, or has no slot
+    let refused = |r: Result<Omap1Node, _>| r.err().map(|e: ngfxe_emu_core::build::NodeRefusal| e.0).unwrap();
+    let bad = LaidMedia::one(MMC_SLOT, vec![0; 100].into());
+    assert!(refused(support::card_node_of(uses_a_card(true), bad)).starts_with("the memory card: "));
+    assert_eq!(
+        refused(support::doc_node_of(uses_a_card(true), card())),
+        "a memory card for a board with no slot"
+    );
 }
 
 /// The peripherals' reset puts the pins' block to its reset values, but for the two registers only the power-on resets

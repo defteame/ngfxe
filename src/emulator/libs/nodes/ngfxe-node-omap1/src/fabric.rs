@@ -439,8 +439,8 @@ impl Fab {
         }
     }
 
-    /// What the models sent to the board, answered as a board with nothing on the chip's pins does. Whether anything
-    /// was sent.
+    /// What the models sent to the board, answered by its parts, and where there is none as open pins do. Whether
+    /// anything was sent.
     fn board_side(&mut self) -> bool {
         let mut sent = false;
         for n in 0..self.d.uarts.len() {
@@ -462,14 +462,11 @@ impl Fab {
             sent = true;
             self.i2c_board(op);
         }
-        while self.d.mmc.take_op().is_some() {
-            // nobody is in the card's slot
-            sent = true;
-            self.d.mmc.answer(None, 0);
-        }
         for m in &mut self.d.mcbsps {
             sent |= m.take_out().is_some();
         }
+        let d = &mut *self.d;
+        sent |= d.slot.turn(&mut d.mmc, &d.gpio, &mut self.cx.fx);
         sent |= self.doc_line();
         sent |= self.key_lines();
         for _ in 0..self.d.lcd.take_frames().ended {

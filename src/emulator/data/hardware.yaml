@@ -914,6 +914,7 @@ items:
     lands_in: "ngfxe-part-mem::mmc over the MediaStore (design:media, design:factory-inputs; survey:tiku-wd2)"
     code:
       - "ngfxe-parts::power::LP3928_4341761"
+      - "ngfxe-parts::power::LP3985_4341715"
   - id: "minisd"
     status: "part-model"
     model: null

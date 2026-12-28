@@ -1189,6 +1189,7 @@ impl Walker {
                     self.fact(&format!("{what}.key_controller.reset_gpio"), reset_gpio);
                 }
                 Omap1Point::Mmc { host } => self.fact(&format!("{what}.mmc.host"), host),
+                Omap1Point::CardSupply { gpio } => self.fact(&format!("{what}.card_supply.gpio"), gpio),
                 Omap1Point::Emiff | Omap1Point::Lcd | Omap1Point::Nand => {}
             },
             Attach::Mad(point) => match point {

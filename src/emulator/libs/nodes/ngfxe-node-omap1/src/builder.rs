@@ -35,12 +35,13 @@ const GEOMETRY: DecodeGeometry = match DecodeGeometry::new(BLOCKS.len() + MEMORI
 pub struct Omap1Builder;
 
 impl Omap1Builder {
-    /// The OMAP1 node of `node`, its DiskOnChip holding the medium laid at [`crate::DOC_SLOT`], or erased.
+    /// The OMAP1 node of `node`, its DiskOnChip holding the medium laid at [`crate::DOC_SLOT`], or erased, the card
+    /// laid at [`crate::MMC_SLOT`] in its slot, or none.
     ///
     /// # Errors
     ///
     /// [`NodeRefusal`]: a fact the machine needs is unknown, a piece of the start lies in no memory, or the medium
-    /// is of another size than the board's DiskOnChip.
+    /// is of another size than the board's DiskOnChip, or a card is laid that is none, or on a board with no slot.
     pub fn build(
         node: &ResolvedNode,
         machine: &NodeBuildOptions,
@@ -76,6 +77,14 @@ impl Omap1Builder {
             devs.doc_line = Some(u32::from(f.irq_gpio));
             // Its output idles high.
             devs.gpio.drive(u32::from(f.irq_gpio), true, &mut cx.fx);
+        }
+        devs.slot.supply = facts.card_supply;
+        if let Some(b) = media.take(crate::MMC_SLOT) {
+            if facts.card_supply.is_none() {
+                return Err(err("a memory card for a board with no slot"));
+            }
+            let image = ngfxe_card::Image::open(&b).map_err(|e| err(format!("the memory card: {e}")))?;
+            devs.slot.lay(image);
         }
         devs.codec = facts.codec.map(Aic23b::new);
         let keys = keys(node, &facts)?;

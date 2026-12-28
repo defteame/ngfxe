@@ -42,7 +42,7 @@ pub struct CurrentGaugePart {
     pub model: Fact<ModelKey>,
 }
 
-/// The supply and level shifter between a host and its MMC socket. Its enable lines and their use
+/// The supply of an MMC socket, with the level shifter to its host where it has one. Its enable lines and their use
 /// belong to the board's attachment point.
 #[derive(Clone, Copy, Debug)]
 pub struct MmcInterfacePart {

@@ -15,6 +15,8 @@ workspace = true
 [dependencies]
 # a medium's length
 ngfxe-bytes = { workspace = true }
+# a memory card's sectors
+ngfxe-card = { workspace = true }
 # the board and node the assembly resolved
 ngfxe-desc = { workspace = true }
 # the machine: the cores, the bus, the snapshot sections and the run's instruments
@@ -32,7 +34,7 @@ ngfxe-ip-omap = { workspace = true }
 ngfxe-part-audio = { workspace = true }
 # the keyboard's controller
 ngfxe-part-input = { workspace = true }
-# the board's DiskOnChip
+# the board's DiskOnChip and a memory card
 ngfxe-part-mem = { workspace = true }
 
 [dev-dependencies]

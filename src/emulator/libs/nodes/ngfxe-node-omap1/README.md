@@ -12,8 +12,8 @@ its accesses (`map`, `catchall`). The clock manager's registers give every block
 beside the MPU: the C55x core in its second revision, on its own memories, blocks and management unit (`dsp`,
 `dsp_bus`, `dsp_run`); what its boot ROM leaves behind stands in the ROM's place.
 
-Of the board's parts the DiskOnChip and, on I²C, the audio codec answer; nothing does on MicroWire and the serial
-ports. What software writes to UART3, the boards' debug port, is the run's lines (`console`). The MPU enters where a
+Of the board's parts the DiskOnChip, a memory card in its slot (`card`), the keys (`keys`) and, on I²C, the audio codec
+and the keyboard's controller answer; nothing does on MicroWire and the serial ports. What software writes to UART3, the boards' debug port, is the run's lines (`console`). The MPU enters where a
 boot device's first bytes decode, or where `Omap1Options::start` says, with memory laid as a loader would leave it.
 
 It stops in words where the node lacks what the software asks: at a reset of the chip or of the MPU.

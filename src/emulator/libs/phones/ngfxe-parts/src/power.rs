@@ -10,6 +10,12 @@ pub static LP3928_4341761: MmcInterfacePart = MmcInterfacePart {
     nokia_code: Fact::c(4_341_761, wd2_rohs!("N470")),
 };
 
+/// A 3.0 V regulator with one enable, the first two-node Communicators' card supply.
+pub static LP3985_4341715: MmcInterfacePart = MmcInterfacePart {
+    name: "LP3985ITLX-3.0",
+    nokia_code: Fact::c(4_341_715, ape_cmt_manual!("02", "parts p. 32")),
+};
+
 /// The internal resistance the battery scenario assumes for a pack (\[S\]: nothing measures it).
 const R_INT_150: Fact<u32> = Fact::s(150, "survey:boards (the scenario needs it and nothing measures it)");
 

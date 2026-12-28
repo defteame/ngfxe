@@ -327,6 +327,23 @@ static D1010: Part = Part {
     )),
 };
 
+/// N5200, the memory card's supply: its enable input on ball M20, GPIO15, with a resistor to ground (R5202), its 3.0 V
+/// at the socket X5200.
+static N5200: Part = Part {
+    refdes: Fact::c("N5200", ROW),
+    fit: Fitment::One(PartRef::MmcInterface(&power::LP3985_4341715)),
+    attach: &[Attach::Omap1(Omap1Point::CardSupply {
+        gpio: Fact::c(
+            15,
+            "doc:ra2/Schematics 2.0 p. 7; survey:9500 (the software, 05.22: its EPBUSM.DLL raises GPIO 15 before it \
+             asks for the controller's clock) [C:fw]",
+        ),
+    })],
+    ev: Ev::c(folder!(
+        "memory.card: '... at 3 V from an LP3985 3.0 V regulator; connector X5200' (the baseband chapter pp. 15, 27-28)"
+    )),
+};
+
 /// Why the keyboard's controller is at this address and these lines.
 const KEYBOARD_DRIVER: &str = "survey:9500 (the software, 05.22: its EKeyb.dll reads a byte from address 0x56 for each \
                                rise of MPUIO2, and pulses GPIO 14 to reset the controller) [C:fw]";
@@ -337,7 +354,7 @@ pub static APE: Node = Node {
     id: "ape",
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
-    parts: &[&D5000, &D5080, &I013, &I006, &N4100, &D1010],
+    parts: &[&D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200],
     links: &[],
     lights: &[],
 };
@@ -474,15 +491,13 @@ pub static APE_MDOC: MediaSlot = MediaSlot {
     ),
 };
 
-/// The MMC card, hot-swapped in X5200 on the OMAP1510's MMC interface.
+/// The MMC card, in X5200 on the OMAP1510's MMC interface.
 pub static APE_MMC: MediaSlot = MediaSlot {
     name: "mmc",
     node: &APE,
     kind: MediaKind::Card {
         at: Attach::Omap1(Omap1Point::Mmc {
-            host: Fact::Unknown(
-                "the folder names the OMAP1510's MMC interface, not which host: TI's manuals of the die are not read",
-            ),
+            host: Fact::c(1, "doc:TI SPRU680 (the die has one MMC/SD host)"),
         }),
     },
     source: MediaSource::Handset,

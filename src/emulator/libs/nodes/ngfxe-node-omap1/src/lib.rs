@@ -16,9 +16,9 @@
 //! clock manager's registers give every block its clock ([`clocks`]).
 //!
 //! **The board's side.** UART2 and the lines beside it join the board's other node ([`links`]). Of the board's parts the
-//! DiskOnChip, the keys ([`mod@keys`]) and, on I²C, the audio codec and the keyboard's controller answer; nothing does
-//! on MicroWire and the serial ports. What software writes
-//! to UART3, the boards' debug port, is the run's lines ([`console`]).
+//! DiskOnChip, the keys ([`mod@keys`]), a memory card in its slot ([`card`]) and, on I²C, the audio codec and the
+//! keyboard's controller answer; nothing does on MicroWire and the serial ports. What software writes to UART3, the
+//! boards' debug port, is the run's lines ([`console`]).
 //!
 //! **Start.** The MPU enters at [`ENTRY`], where a boot device's first bytes decode, or where the build's
 //! [`Start`](config::Start) says, with memory laid as a loader would leave it. The boot device's first code of the
@@ -35,6 +35,7 @@ mod board;
 pub mod boot;
 mod builder;
 pub mod capabilities;
+pub mod card;
 pub mod catchall;
 pub mod clocks;
 pub mod config;
@@ -90,6 +91,8 @@ pub const ENTRY: u32 = 0;
 
 /// The medium of the board's DiskOnChip: its cells one after another, data and spare bytes.
 pub const DOC_SLOT: &str = "mdoc";
+/// A memory card in the board's slot ([`card`]).
+pub const MMC_SLOT: &str = ngfxe_desc::media::slot::MMC;
 
 /// The SDRAM's base \[C:doc: SPRS197 table 3-1\].
 pub const SDRAM_BASE: u32 = 0x1000_0000;

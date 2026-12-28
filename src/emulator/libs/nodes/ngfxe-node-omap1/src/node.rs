@@ -33,7 +33,7 @@ use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
 use ngfxe_part_audio::aic23b;
 use ngfxe_part_input::cop8;
-use ngfxe_part_mem::docg3;
+use ngfxe_part_mem::{docg3, mmc};
 
 use crate::config::Start;
 use crate::devs::Devs;
@@ -82,6 +82,10 @@ enum Sec {
     Doc,
     /// Its array: the node's medium.
     DocArray,
+    /// The memory card, where one is in its slot.
+    MmcCard,
+    /// Its sectors: the node's medium.
+    MmcMedium,
     /// The audio codec, where the board has one.
     Codec,
     /// The keys on the keyboard's matrix, where the board has any.
@@ -298,12 +302,7 @@ impl Omap1Node {
         {
             lines.push(format!("cop8      {} byte(s) read, {} lost", k.n_bytes, k.n_lost));
         }
-        if f.d.mmc.n_commands != 0 {
-            lines.push(format!(
-                "mmc       {} command(s), no card in the slot",
-                f.d.mmc.n_commands
-            ));
-        }
+        lines.extend(f.d.slot.line(f.d.mmc.n_commands));
         lines.extend(f.d.catch.line());
         lines
     }
@@ -353,6 +352,10 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     if d.doc.is_some() {
         t.add_at(Sec::Doc, Place::ONLY, &docg3::SECTION);
         t.add_at(Sec::DocArray, Place::ONLY, &docg3::array::SECTION);
+    }
+    if d.slot.card.is_some() {
+        t.add_at(Sec::MmcCard, Place::ONLY, &mmc::CARD_SECTION);
+        t.add_at(Sec::MmcMedium, Place::ONLY, &mmc::MEDIUM_SECTION);
     }
     if d.codec.is_some() {
         t.add_at(Sec::Codec, Place::ONLY, &aic23b::SECTION);
@@ -462,6 +465,16 @@ impl Node for Omap1Node {
                     doc.array.visit(v);
                 }
             }
+            Sec::MmcCard => {
+                if let Some(c) = &mut d.slot.card {
+                    c.visit(v);
+                }
+            }
+            Sec::MmcMedium => {
+                if let Some(c) = &mut d.slot.card {
+                    c.medium().visit(v);
+                }
+            }
             Sec::Codec => {
                 if let Some(codec) = &mut d.codec {
                     codec.visit(v);
@@ -560,15 +573,28 @@ impl NodeRun for Omap1Node {
     }
 }
 
-/// Of the chip the user has the DiskOnChip's medium, the keys and the lid: no display yet.
+/// Of the chip the user has the DiskOnChip's medium, a memory card, the keys and the lid: no display yet.
 impl PhoneIo for Omap1Node {
     fn media(&self) -> usize {
-        usize::from(self.fab.d.doc.is_some())
+        let d = &self.fab.d;
+        usize::from(d.doc.is_some()) + usize::from(d.slot.card.is_some())
     }
 
+    /// The DiskOnChip, then a card in the slot.
     fn medium(&self, i: usize) -> Option<MediaView<'_>> {
-        let doc = self.fab.d.doc.as_ref().filter(|_| i == 0)?;
-        Some(MediaView::new(crate::DOC_SLOT, &doc.array))
+        let d = &self.fab.d;
+        let doc = d.doc.as_ref().map(|x| MediaView::new(crate::DOC_SLOT, &x.array));
+        let card = d.slot.card.as_ref();
+        let card = card.map(|x| MediaView::new(crate::MMC_SLOT, x.image()));
+        doc.into_iter().chain(card).nth(i)
+    }
+
+    fn memory_card_changes(&self) -> Option<u64> {
+        self.fab.d.slot.card.as_ref().map(mmc::MmcCard::changes)
+    }
+
+    fn memory_card(&self) -> Option<ngfxe_card::Image> {
+        self.fab.d.slot.card.as_ref().map(|c| c.image().clone())
     }
 
     fn input(&mut self, input: &Input) -> Applied {

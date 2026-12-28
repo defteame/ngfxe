@@ -3796,6 +3796,7 @@ name = "ngfxe-node-omap1"
 version = "0.4.9"
 dependencies = [
  "ngfxe-bytes",
+ "ngfxe-card",
  "ngfxe-cpu-arm",
  "ngfxe-cpu-c55x",
  "ngfxe-desc",

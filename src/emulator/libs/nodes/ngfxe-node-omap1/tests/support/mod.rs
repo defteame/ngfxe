@@ -14,7 +14,7 @@ use ngfxe_emu_core::Time;
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{NODE, Omap1Builder, Omap1Node, Omap1Options, TIME_BASE};
-use ngfxe_parts::{audio, omap1};
+use ngfxe_parts::{audio, omap1, power};
 
 const UNREAD: &str = "a test's board";
 
@@ -48,6 +48,14 @@ static KEYBOARD: Part = Part {
         address: Fact::c(0x56, "ngfxe:a test's part"),
         irq_mpuio: Fact::c(2, "ngfxe:a test's part"),
         reset_gpio: Fact::c(14, "ngfxe:a test's part"),
+    })],
+    ev: Ev::c("ngfxe:a test's part"),
+};
+static CARD_SUPPLY: Part = Part {
+    refdes: Fact::c("D5", "ngfxe:a test's part"),
+    fit: Fitment::One(PartRef::MmcInterface(&power::LP3985_4341715)),
+    attach: &[Attach::Omap1(Omap1Point::CardSupply {
+        gpio: Fact::c(15, "ngfxe:a test's part"),
     })],
     ev: Ev::c("ngfxe:a test's part"),
 };
@@ -100,6 +108,14 @@ static APE_KEYS: Node = Node {
     links: &[],
     lights: &[],
 };
+static APE_CARD: Node = Node {
+    id: NODE,
+    silicon: &omap1::HELEN1_OMAP1510,
+    companions: &[],
+    parts: &[&SDRAM, &CARD_SUPPLY],
+    links: &[],
+    lights: &[],
+};
 static CLOCKS: ClockGraph = ClockGraph {
     master_hz: Fact::Unknown(UNREAD),
     clocks: &[],
@@ -130,6 +146,11 @@ pub(crate) fn node_of(start: Start) -> Omap1Node {
 /// The same node on a board with the 9500's DiskOnChip, `media` laid.
 pub(crate) fn doc_node_of(start: Start, media: LaidMedia) -> Result<Omap1Node, NodeRefusal> {
     built(board_of(&APE_DOC), start, media)
+}
+
+/// The same node on a board with the 9500's memory card slot, `media` laid.
+pub(crate) fn card_node_of(start: Start, media: LaidMedia) -> Result<Omap1Node, NodeRefusal> {
+    built(board_of(&APE_CARD), start, media)
 }
 
 /// The same node on a board with the 9500's codec.

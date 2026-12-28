@@ -30,6 +30,8 @@ pub struct BoardFacts {
     pub codec: Option<u8>,
     /// The keyboard's own controller on the I²C; `None` when the board has none.
     pub keyboard: Option<KeyboardFacts>,
+    /// The GPIO line that switches the memory card's supply on; `None` when the board has no slot.
+    pub card_supply: Option<u8>,
     /// The links to the board's other node, where the board has one.
     pub links: Option<LinkPins>,
 }
@@ -82,6 +84,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut doc = None;
     let mut codec = None;
     let mut keyboard = None;
+    let mut card_supply = None;
     for part in n.node.parts.iter().copied() {
         for a in part.attach {
             let Attach::Omap1(point) = a else {
@@ -117,6 +120,12 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                     }
                     continue;
                 }
+                Omap1Point::CardSupply { gpio } => {
+                    if card_supply.replace(card_line(part, gpio)?).is_some() {
+                        return Err(err("two memory card supplies on the board"));
+                    }
+                    continue;
+                }
                 _ => continue,
             }
             let Some(PartRef::Mem(pkg)) = part.fit.default_part() else {
@@ -143,6 +152,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         doc,
         codec,
         keyboard,
+        card_supply,
         links: link_pins(n)?,
     })
 }
@@ -204,6 +214,20 @@ fn link_pins(n: &ResolvedNode) -> Result<Option<LinkPins>, NodeRefusal> {
         wake_in: line(wake_in, "MPUIO", "the wake line in")?,
         purx: purx.is_some(),
     }))
+}
+
+/// The GPIO line that switches the memory card's supply `part` on, at `gpio`.
+fn card_line(part: &Part, gpio: &Fact<u8>) -> Result<u8, NodeRefusal> {
+    let Some(PartRef::MmcInterface(chip)) = part.fit.default_part() else {
+        return Err(err("the part at the memory card's supply is none"));
+    };
+    let line = gpio
+        .require("the line of the memory card's supply")
+        .map_err(|m| err(m.to_string()))?;
+    if line >= 16 {
+        return Err(err(format!("{}: no line GPIO{line} on the chip", chip.name)));
+    }
+    Ok(line)
 }
 
 /// The I²C address of the codec `part`, at `address`.
