@@ -39,8 +39,8 @@ use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Abilities, Accessory, AccessoryKind, Attach, Band, Board, BusKind, Clock, ClockGraph, ClockRole, ClockSource,
     Companion, CompanionPin, CompanionSetup, Connector, ConnectorKind, ConnectorPoint, DspDefaults, DspImpl, Endpoint,
-    Ev, Fact, FirmwarePairing, Fitment, ImageIdentity, ImageRole, KeyFunction, LcdView, Link, LinkKind, NetRole, Node,
-    Part, PartRef, PointAt, Product, RadioSystem, TouchFilm,
+    Ev, Fact, FirmwarePairing, Fitment, Hold, ImageIdentity, ImageRole, KeyFunction, LcdView, Link, LinkKind, NetRole,
+    Node, Part, PartRef, PointAt, Pose, Product, RadioSystem, TouchFilm,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_LF;
 use ngfxe_parts::{audio, fm, nor, omap1, power, rf, uem};
@@ -640,6 +640,36 @@ const SPARES: Ev = Ev::c(
      UPP8M v4.2/v4.3 4377013 or v3.5 LF 4377009; D2200 UEMC 4.4 LF 4376401)",
 );
 
+/// The keys a hand reaches: all of the set but its plugs.
+static REACHED: [&str; 15] = {
+    let mut names = [""; 15];
+    let (mut i, mut n) = (0, 0);
+    while i < keypad::KEYPAD.keys.len() {
+        let key = &keypad::KEYPAD.keys[i];
+        if !key.is_plug() {
+            names[n] = key.name;
+            n += 1;
+        }
+        i += 1;
+    }
+    assert!(n == names.len(), "a key more or fewer than the board has");
+    names
+};
+
+/// The one position of a phone that does not open: held sideways, every key in reach.
+static POSES: [Pose; 1] = [Pose {
+    id: "front",
+    title: "Front",
+    at: None,
+    hold: Hold::Right,
+    displays: &[0],
+    keys: &REACHED,
+    ev: Ev::c(
+        "web: Nokia's press photograph of the 7710, straight on (2004, 7710_01.zip): the display lies across the \
+         phone, a hand's keys at either end [C:doc]",
+    ),
+}];
+
 /// The parts list's board, 1EL_16.
 pub static RM12_R1: Board = Board {
     id: "rm12-r1",
@@ -660,7 +690,7 @@ pub static RM12_R1: Board = Board {
     legality: &[],
     bulletins: &[SPARES],
     connectors: &CONNECTORS,
-    poses: &[],
+    poses: &POSES,
 };
 
 /// RM-12, the Nokia 7710, registered under the catalogue's feature `upp-omap1`.
