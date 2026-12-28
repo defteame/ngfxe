@@ -12,7 +12,18 @@ import { presenterOf, shownSkin } from "./shown";
 import { exposedIn } from "./scene";
 import { stageOf } from "../../features/phone/stage/stageGeometry";
 import { posesOfFace } from "../../core/mockDemos";
-import { moveWords, offeredSkins, only, poseWords, showingWords, shownPose, shownViews, ticked } from "./views";
+import {
+  moveWords,
+  nextMove,
+  offeredSkins,
+  only,
+  posesListed,
+  poseWords,
+  showingWords,
+  shownPose,
+  shownViews,
+  ticked,
+} from "./views";
 
 const GENERIC: Skin = {
   package: "",
@@ -203,8 +214,30 @@ describe("the pose shown", () => {
 
   it("is said in words, and a move is named for the pose it leads to", () => {
     expect(poses.map((p) => p.id)).toEqual(["closed", "open"]);
-    expect(poseWords(poses[1] ?? { id: "", title: "" })).toBe("Showing it open");
-    expect(moveWords(poses[0] ?? { id: "", title: "" })).toBe("Show it closed");
+    expect(poseWords(poses[1] ?? { id: "", title: "" })).toBe("The phone is open");
+    expect(moveWords(poses[0] ?? { id: "", title: "" })).toBe("Close the phone");
     expect(moveWords({ id: "folded", title: "" })).toBe("Show it folded");
+  });
+
+  it("has one next move, with the words its button has in every pose", () => {
+    const both = ["Open", "Close"];
+    expect(nextMove({ face })).toEqual({ to: 1, id: "open", word: "Open", title: "Open the phone", words: both });
+    expect(nextMove({ face, pose: 1 })).toEqual({
+      to: 0,
+      id: "closed",
+      word: "Close",
+      title: "Close the phone",
+      words: both,
+    });
+    // a phone of one pose, and a pose that leads nowhere
+    expect(nextMove({ face: { poses: [] } })).toBeNull();
+    expect(nextMove({ face: { poses: poses.map((p) => ({ ...p, next: [] })) } })).toBeNull();
+  });
+
+  it("is chosen from a list only where one button does not go through all of them", () => {
+    expect(posesListed(face)).toBe(false);
+    expect(posesListed({ poses: [] })).toBe(false);
+    expect(posesListed({ poses: poses.map((p) => ({ ...p, next: [] })) })).toBe(true);
+    expect(posesListed({ poses: [...poses, ...poses.slice(0, 1)] })).toBe(true);
   });
 });

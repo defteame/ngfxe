@@ -1327,7 +1327,7 @@ export interface AppState
    *  says of the change (*Showing front and back*). */
   setViews(views: readonly string[], said?: string): void;
   /** The pose the phone is shown in (an index into `face.poses`; one it has not: nothing changes), the views of that
-   *  pose shown; the notices' live region says it (*Showing it open*). */
+   *  pose shown; the notices' live region says it (*The phone is open*). */
   setPose(pose: number): void;
   photoFailed(): void;
   /** A view's picture could not be loaded: the view is not shown in this session, and the page says so once. */

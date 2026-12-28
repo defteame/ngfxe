@@ -29,6 +29,7 @@ import {
   FolderDownIcon,
   FolderIcon,
   FolderSearchIcon,
+  FoldVerticalIcon,
   GlobeIcon,
   HeadsetIcon,
   HistoryIcon,
@@ -63,6 +64,7 @@ import {
   SettingsIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
+  UnfoldVerticalIcon,
   UploadIcon,
   UsersIcon,
   VoteIcon,
@@ -105,7 +107,16 @@ import { hasPowerKey } from "../../../model/skin/keys";
 import { MAX_SCALE } from "../../../model/skin/layout";
 import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/looks";
 import { realNear, sizeWords } from "../../../model/skin/size";
-import { offeredSkins, only, showingWords, ticked, viewsOf } from "../../../model/skin/views";
+import {
+  nextMove,
+  offeredSkins,
+  only,
+  OPEN,
+  posesListed,
+  showingWords,
+  ticked,
+  viewsOf,
+} from "../../../model/skin/views";
 import { SPEED } from "../../../model/status/meterWords";
 import { notYet } from "../../../model/library/models";
 import {
@@ -214,6 +225,28 @@ const PHONE: readonly PhoneRegistration[] = [
             },
           ]
         : [],
+  },
+  {
+    // a phone that opens: its next position, as the button in the bar takes it (`../shell/PoseSwitch.tsx`)
+    id: "move",
+    menu: "Phone",
+    kind: "actions",
+    at: ["menubar", "palette"],
+    items: (ctx, p) => {
+      const move = nextMove(p);
+      if (move === null) return [];
+      return [
+        {
+          id: "move",
+          words: move.title,
+          icon: move.id === OPEN ? UnfoldVerticalIcon : FoldVerticalIcon,
+          keywords: ["pose", "open", "close", "lid", "fold", "flip"],
+          run: () => {
+            ctx.s.setPose(move.to);
+          },
+        },
+      ];
+    },
   },
   {
     id: "network",
@@ -984,7 +1017,7 @@ const PHONE: readonly PhoneRegistration[] = [
     },
   },
   {
-    // the pose shown, on a phone of several (a clamshell closed or open), as a move on its picture takes it
+    // the pose shown, on a phone of more than its one button (`move`) goes between
     id: "pose",
     menu: "View",
     kind: "choice",
@@ -993,7 +1026,7 @@ const PHONE: readonly PhoneRegistration[] = [
     at: ["menubar", "palette", "view", "stage"],
     items: (ctx, p) => {
       const v = viewsOf(p);
-      if (p.face.poses.length <= 1) return [];
+      if (!posesListed(p.face)) return [];
       return p.face.poses.map((pose, i) => ({
         id: `pose-${pose.id}`,
         words: pose.title === "" ? pose.id : pose.title,

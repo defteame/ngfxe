@@ -44,7 +44,6 @@ import { ChevronUpIcon } from "lucide-react";
 import { interactive } from "@ngfxe/ui-kit/components/interactive";
 import { useToastRoom, type ToastRoom } from "@ngfxe/ui-kit/components/sonner";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
-import { slotsIn } from "@ngfxe/ui-kit/registry";
 import { cn } from "@ngfxe/ui-kit/utils";
 
 import type { Core } from "../../../core/types";
@@ -84,7 +83,7 @@ import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
 import { MediaAskBar } from "../panels/MediaAskBar";
 import { RestartBar } from "../panels/RestartBar";
 import type { PhoneUi, useStageTouch } from "../PhoneUi";
-import { STAGE } from "../registry/stage";
+import { stageControls } from "../registry/stage";
 import { useDrawnCorner } from "../face/corner";
 import { useBarStowed } from "../shell/BarToggle";
 import { HeldBadge } from "../shell/HeldBadge";
@@ -738,7 +737,7 @@ export function StageArea({
           className="pointer-events-none absolute right-(--chrome-inset) bottom-(--chrome-inset) left-(--chrome-inset) z-(--z-raised) flex flex-col items-end justify-end gap-2"
           data-stage-controls=""
         >
-          {slotsIn("aside", STAGE).map((c) => (
+          {stageControls("aside", phone).map((c) => (
             <c.View key={c.id} phone={phone} compact={false} place="aside" />
           ))}
         </div>

@@ -1905,11 +1905,11 @@ const poses = scene("skin-poses", async (c) => {
   );
   c.check("the move opened the phone", opened.pose === "open", opened.pose);
   const said = await until(
-    () => c.p.eval(`/Showing it open/.test(document.body.innerText) || null`),
+    () => c.p.eval(`/The phone is open/.test(document.body.innerText) || null`),
     5000,
     "the notice",
   ).catch(() => false);
-  c.check('the notice "Showing it open"', said === true, said);
+  c.check('the notice "The phone is open"', said === true, said);
   c.check("the open view's move back to closed", opened.moves?.some((m) => m.to === "closed") === true, opened.moves);
   await c.shot("poses-open");
   const shut = opened.moves?.find((m) => m.to === "closed");

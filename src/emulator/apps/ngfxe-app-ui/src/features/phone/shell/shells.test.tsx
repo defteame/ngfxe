@@ -16,11 +16,12 @@ import { BAR_HEIGHT } from "../../../shared/layout/barHeights";
 import { BAR, barShape, LINE } from "../../../shared/layout/shell";
 import { BAR_KEY } from "../../../store/store";
 import { StatusItems } from "../meters/StatusItems";
+import { itemsFor, PLACEMENTS } from "../registry/commands";
 import { METERS, type Meter } from "../registry/meters";
 import { App } from "../../../app/App";
 import { resolveFlags, setPage } from "../../../core/flags";
 import type { DemoCore } from "../../../core/mock";
-import { renderIn, started } from "../../../test/harness";
+import { renderIn, started, type Harness } from "../../../test/harness";
 import { runningPhone } from "../../../test/app";
 
 /** The test page's media queries, a list of them answered as a browser does (any of them; happy-dom's own answers a
@@ -1030,6 +1031,63 @@ describe("the meters' registry", () => {
     );
     expect(document.querySelector("[data-added]")).toBeNull();
     unmount();
+  });
+});
+
+describe("a phone that opens", () => {
+  /** The demo clamshell, running and closed. */
+  const clamshell = () => runningPhone("dies/ef56-0100/r1/final.nor", { mock: { tickMs: 20, skins: "poses" } });
+  const button = () => must(document.querySelector<HTMLButtonElement>("[data-pose-switch]"));
+  const pose = (h: Harness) => h.store.getState().phone?.pose ?? 0;
+  /** What is in sight of a button's words. */
+  const word = () => [...button().querySelectorAll("span > span:not(.invisible)")].map((e) => e.textContent).join("");
+
+  it("has Open before View in the desktop's bar, and the same in the Phone menu and the palette, not among the views", async () => {
+    const h = await clamshell();
+    expect(button()).toHaveAccessibleName("Open the phone");
+    expect(word()).toBe("Open");
+    const view = must(document.querySelector("[data-stage-view]"));
+    expect(button().compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const c = { s: h.store.getState(), immersive: false, narrow: false, links: { site: null } };
+    for (const p of ["menubar", "palette"] as const) {
+      const g = itemsFor(p, c).find((x) => x.id === "move");
+      expect(g?.menu).toBe("Phone");
+      expect(g?.items.map((i) => i.words)).toEqual(["Open the phone"]);
+    }
+    for (const p of PLACEMENTS) expect(itemsFor(p, c).some((g) => g.id === "pose")).toBe(false);
+    act(() => {
+      button().click();
+    });
+    expect(pose(h)).toBe(1);
+    expect(button()).toHaveAccessibleName("Close the phone");
+    expect(word()).toBe("Close");
+    expect(h.store.getState().notice?.text).toBe("The phone is open");
+  });
+
+  it("has it on a phone's window before View and Menu, the sound giving way to it, their icons on the narrowest", async () => {
+    mediaLists();
+    viewport(390, 844);
+    await clamshell();
+    const controls = () => screen.getByRole("group", { name: "The phone's controls" });
+    const names = (el: HTMLElement) =>
+      within(el)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")?.replace(/:.*$/, "") ?? b.textContent);
+    expect(names(controls())).toEqual(["Open the phone", "View", "Menu"]);
+    expect(names(must(document.querySelector<HTMLElement>("[data-toast-band]")))).toEqual(["Speed", "Network"]);
+    expect(controls().querySelectorAll("svg")).toHaveLength(3);
+    act(() => {
+      viewport(320, 568);
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(names(controls())).toEqual(["Open the phone", "View", "Menu"]);
+    expect(names(must(document.querySelector<HTMLElement>("[data-toast-band]")))).toEqual(["Speed"]);
+    expect(controls().querySelectorAll("svg")).toHaveLength(0);
+  });
+
+  it("is not there on a phone that does not open", async () => {
+    await phone();
+    expect(document.querySelector("[data-pose-switch]")).toBeNull();
   });
 });
 

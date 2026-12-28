@@ -237,6 +237,9 @@ describe("the status bar's shape in a window", () => {
       live: true,
       words: true,
       clock: true,
+      network: true,
+      sound: true,
+      icons: true,
       hint: true,
       size: true,
     });
@@ -248,6 +251,9 @@ describe("the status bar's shape in a window", () => {
       live: false,
       words: false,
       clock: false,
+      network: true,
+      sound: true,
+      icons: true,
       hint: false,
       size: false,
     });

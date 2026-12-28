@@ -42,6 +42,9 @@ const unsavedNow = ({ status }: Pick<MeterProps, "status">) => notKept(status) !
  *  lamps while either is in use, and to *Not saved*: the speed and what is live or wrong first, on one line. */
 const roomBeside = (p: MeterProps) => p.place !== "line" || p.shape.cell || !(liveNow(p) || unsavedNow(p));
 
+/** Where not even the network has room beside the controls, the speed gives way to what is live or wrong too. */
+const speedBeside = (p: MeterProps) => p.shape.network || !(liveNow(p) || unsavedNow(p));
+
 /** A meter's registration: the kit's slot, its group, and whether it shows now (none: always). */
 export type Meter = Slot<MeterPlace, MeterProps> & {
   group: "machine" | "lamps" | "live" | "clock";
@@ -91,14 +94,20 @@ function Time({ status, shape }: MeterProps) {
 /** The meters, in order. */
 export const METERS: readonly Meter[] = [
   { id: "dsp", group: "machine", at: ["bar"], View: Dsp },
-  { id: "speed", group: "machine", at: ["bar", "line"], View: Speed },
-  { id: "network", group: "machine", at: ["bar", "line"], View: Network, shows: roomBeside },
+  { id: "speed", group: "machine", at: ["bar", "line"], View: Speed, shows: speedBeside },
+  {
+    id: "network",
+    group: "machine",
+    at: ["bar", "line"],
+    View: Network,
+    shows: (p) => p.shape.network && roomBeside(p),
+  },
   { id: "relay", group: "machine", at: ["bar", "line"], View: Relay },
   { id: "lamps-live", group: "live", at: ["line"], View: Lamps, shows: liveNow },
   { id: "light", group: "lamps", at: ["bar"], View: Light },
   { id: "keys", group: "lamps", at: ["bar"], View: Keys },
   { id: "vibra", group: "lamps", at: ["bar"], View: Vibra },
-  { id: "sound", group: "lamps", at: ["bar", "line"], View: Sound, shows: roomBeside },
+  { id: "sound", group: "lamps", at: ["bar", "line"], View: Sound, shows: (p) => p.shape.sound && roomBeside(p) },
   { id: "live", group: "live", at: ["bar"], View: Live, shows: liveNow },
   { id: "not-kept", group: "live", at: ["bar", "line"], View: NotKept, shows: unsavedNow },
   { id: "clock", group: "clock", at: ["bar", "line"], View: Time, shows: ({ shape }) => shape.clock },

@@ -88,14 +88,53 @@ export function shownPose(phone: { face: Pick<Face, "poses">; pose?: number | un
   return Number.isInteger(p) && p >= 0 && p < phone.face.poses.length ? p : 0;
 }
 
-/** What a move to a pose does, in words (its button's name, its tooltip): *Show it open*. */
+/** The poses of a phone that opens, by their ids (`Face.poses`), and what taking each is called. */
+export const OPEN = "open";
+const MOVES: Readonly<Record<string, string>> = { [OPEN]: "Open", closed: "Close" };
+
+/** A pose's own name. */
+const poseName = (pose: Pick<FacePose, "id" | "title">): string => (pose.title === "" ? pose.id : pose.title);
+
+/** What a move to a pose does, in words (its button's name, its tooltip): *Open the phone*, *Close the phone*; of a
+ *  pose with no word of its own, *Show it folded*. */
 export function moveWords(pose: Pick<FacePose, "id" | "title">): string {
-  return `Show it ${(pose.title === "" ? pose.id : pose.title).toLowerCase()}`;
+  const word = MOVES[pose.id];
+  return word === undefined ? `Show it ${poseName(pose).toLowerCase()}` : `${word} the phone`;
 }
 
-/** What the notices' live region says of a pose taken: *Showing it open*. */
+/** What the notices' live region says of a pose taken: *The phone is open*. */
 export function poseWords(pose: Pick<FacePose, "id" | "title">): string {
-  return `Showing it ${(pose.title === "" ? pose.id : pose.title).toLowerCase()}`;
+  return `The phone is ${poseName(pose).toLowerCase()}`;
+}
+
+/** The move one button takes from the pose shown. */
+export interface NextMove {
+  /** The pose it takes, its place in the face's and its id. */
+  to: number;
+  id: string;
+  /** The button's word (*Open*), and what it does in full (*Open the phone*). */
+  word: string;
+  title: string;
+  /** The words the button has over all of the phone's poses, so its room can stay the same. */
+  words: string[];
+}
+
+/** The move a phone's button offers: to the first pose the one shown leads to (`FacePose.next`); null where it leads to
+ *  none (a phone of one pose). */
+export function nextMove(phone: { face: Pick<Face, "poses">; pose?: number | undefined }): NextMove | null {
+  const { poses } = phone.face;
+  const to = poses[shownPose(phone)]?.next[0];
+  const pose = to === undefined ? undefined : poses[to];
+  if (to === undefined || pose === undefined) return null;
+  const wordOf = (p: FacePose) => MOVES[p.id] ?? poseName(p);
+  const reached = poses.map((p) => p.next[0]).flatMap((i) => (i === undefined ? [] : (poses[i] ?? [])));
+  return { to, id: pose.id, word: wordOf(pose), title: moveWords(pose), words: [...new Set(reached.map(wordOf))] };
+}
+
+/** Whether a phone has a pose that its one button does not lead to from every other: the View menus then list them. */
+export function posesListed(face: Pick<Face, "poses">): boolean {
+  const { poses } = face;
+  return poses.length > 2 || (poses.length === 2 && poses.some((p) => p.next[0] === undefined));
 }
 
 /** The skin shown, its pose, its views there and those shown — as the stage has them

@@ -280,7 +280,7 @@ const Hot = memo(function Hot({
 
 /** A move on the picture (a clamshell's hinge or lip, grabbed to change the pose): its outline, shown under the pointer
  *  (a dashed edge, a faint tint) and named for the pose it leads to, taken by a click, a finger's tap or assistive
- *  technology (`setPose`); the View menu's *Pose* offers the same. */
+ *  technology (`setPose`); the bar's Open or Close (`../shell/PoseSwitch.tsx`) takes the same. */
 const Move = memo(function Move({
   outline,
   to,
@@ -289,7 +289,7 @@ const Move = memo(function Move({
 }: {
   outline: SkinOutline;
   to: string;
-  /** What taking it does, in words (*Show it open*). */
+  /** What taking it does, in words (*Open the phone*). */
   words: string;
   onTake: () => void;
 }) {

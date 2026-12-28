@@ -710,6 +710,12 @@ registrations.
 | under the stage | one bar: the hint, the meters, and at its end the View menu and the size control (the phone's state is the top bar's alone) | as the desktop's, with a finger's targets | one bar: the meters, then View, Menu and the bar's toggle |
 | the menu | the panel | the panel | a sheet a finger drags (the kit's `BottomSheet`): its head the way back (← All phones, asking as Stop asks), the phone's name and state and ⋯ (the links among its items), the sections as tabs |
 
+On a phone that opens (a face whose positions lead to one another) the controls under the stage begin with one button,
+*Open* or *Close* (`features/phone/shell/PoseSwitch.tsx`): quiet as the others, with room for both words, so nothing
+beside it moves. On a phone's window the sound gives way to it first, then the network's bars, and on the narrowest the
+controls are their words alone (`lineShape`). The same is in the Phone menu and the palette. The View menus list the
+positions only where one button does not go through all of them.
+
 The panel is `--chrome-panel` wide with its rail. It is `--chrome-panel-wide` under the comfortable density in a window
 1280 px wide or more, and under either from 1440 px (`widePanel`). The comfortable rail has room for a word under each
 icon.

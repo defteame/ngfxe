@@ -6,10 +6,9 @@
 // the toggle beside them. The menu is a sheet a finger drags (`./MenuSheet.tsx`).
 
 import { AppFrame } from "@ngfxe/ui-kit/frame/AppFrame";
-import { slotsIn } from "@ngfxe/ui-kit/registry";
 
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
-import { STAGE } from "../registry/stage";
+import { stageControls } from "../registry/stage";
 import { MenuSheet } from "./MenuSheet";
 import type { ShellProps } from "./shellProps";
 import { PhoneStatusLine } from "./PhoneStatusLine";
@@ -28,7 +27,7 @@ export function PhoneShell({ phone, stage, overlays, focusStage, bars, immersive
       bottom={
         turned ? null : (
           <PhoneStatusLine
-            controls={slotsIn("bar", STAGE).map((c) => (
+            controls={stageControls("bar", phone).map((c) => (
               <c.View key={c.id} phone={phone} compact={false} place="bar" />
             ))}
           />

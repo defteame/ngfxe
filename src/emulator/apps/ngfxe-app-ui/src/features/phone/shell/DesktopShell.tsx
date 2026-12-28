@@ -15,14 +15,13 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { SlidePanel, usePresence } from "@ngfxe/ui-kit/components/motion";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@ngfxe/ui-kit/components/sheet";
 import { AppFrame } from "@ngfxe/ui-kit/frame/AppFrame";
-import { slotsIn } from "@ngfxe/ui-kit/registry";
 
 import { TOP_STEPS } from "../../../shared/layout/barHeights";
 import { panelWidth } from "../../../shared/layout/shell";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import { BarSep, StatusBarEnd } from "../../chrome";
-import { STAGE } from "../registry/stage";
+import { stageControls } from "../registry/stage";
 import { DesktopStatusBar } from "./DesktopStatusBar";
 import { MenuPanel } from "../menu/MenuPanel";
 import { MenuRail } from "../menu/MenuRail";
@@ -149,7 +148,7 @@ export function DesktopShell({
       }
       bottomEnd={
         <StatusBarEnd>
-          {slotsIn("end", STAGE).map((c, i) => (
+          {stageControls("end", phone).map((c, i) => (
             <Fragment key={c.id}>
               {i > 0 ? <BarSep /> : null}
               <c.View phone={phone} compact={!bar.size} place="end" />

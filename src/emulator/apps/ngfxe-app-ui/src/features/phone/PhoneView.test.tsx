@@ -1851,7 +1851,7 @@ describe("a phone of two poses", () => {
   // its run and its picture's keys on the tests' clock (`../../test/clock.ts`), never the host's speed
   onTestsClock();
 
-  it("is shown in its first pose, a move on its picture takes the other, and the View menu's Pose does too", async () => {
+  it("is shown in its first pose; a move on its picture takes the other, and Close in the bar the first again", async () => {
     const h = await started({ tickMs: 20 }, createMockCore({ tickMs: 20, skins: "poses" }), { feel: NO_FEEL });
     renderIn(h, <App />);
     freeze();
@@ -1865,20 +1865,24 @@ describe("a phone of two poses", () => {
       within(hot)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Show it open", "Volume up", "Volume down"]);
+    ).toEqual(["Open the phone", "Volume up", "Volume down"]);
     await act(async () => {
-      fireEvent.click(within(hot).getByRole("button", { name: "Show it open" }));
+      fireEvent.click(within(hot).getByRole("button", { name: "Open the phone" }));
       await Promise.resolve();
     });
     expect(pose()).toBe("open");
     // open: the keypad, and the hinge a move to close
     const open = screen.getByRole("group", { name: "The phone's keys on its picture" });
-    expect(within(open).getByRole("button", { name: "Show it closed" })).toBeInTheDocument();
+    expect(within(open).getByRole("button", { name: "Close the phone" })).toBeInTheDocument();
     expect(within(open).getByRole("button", { name: "Key 5" })).toBeInTheDocument();
-    expect(h.store.getState().notice?.text).toBe("Showing it open");
+    expect(h.store.getState().notice?.text).toBe("The phone is open");
+    // the bar's own button says what it does next
+    const button = () => document.querySelector<HTMLButtonElement>("[data-pose-switch]");
+    expect(button()).toHaveAccessibleName("Close the phone");
     act(() => {
-      h.store.getState().setPose(0);
+      button()?.click();
     });
     expect(pose()).toBe("closed");
+    expect(button()).toHaveAccessibleName("Open the phone");
   });
 });

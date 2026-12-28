@@ -479,7 +479,8 @@ from the board's face in the catalogue (`ngfxe_catalogue::face`):
 A skin that names something the device lacks is not offered for it, with words listing what the device has.
 
 On a phone of several poses (a clamshell's closed and open) the page shows the views of the phone's current pose. A
-view's moves are the places that, grabbed, change the phone's pose. A screen's `rotate` turns a display that shows
+view's moves are the places that, grabbed, change the phone's pose. The button in the bar takes the pose that
+the current one leads to first (`FacePose::next`). A screen's `rotate` turns a display that shows
 turned in a view. A clamshell keeps one size as it opens and closes. A communicator is a phone closed and another machine
 open: each pose is as large as it fits, with the display it shows on whole pixels and a size of its own if one is
 chosen.

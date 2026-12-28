@@ -20,6 +20,7 @@ import { useFloatProfile, useMeasureFloater } from "../../../shared/layout/occlu
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp } from "../../../store/context";
 import { useNotice } from "./DesktopStatusBar";
+import { nextMove } from "../../../model/skin/views";
 import { soundOut } from "../../../model/status/status";
 import { StatusItems } from "../meters/StatusItems";
 import { BarSep, DiagSlot } from "../../chrome";
@@ -30,9 +31,9 @@ import { rowBand, useToastBand } from "../stage/toastBands";
  *  row. */
 export function PhoneStatusLine({ side = false, controls = null }: { side?: boolean; controls?: ReactNode }) {
   const notice = useNotice();
-  const { line, lineSide } = useShellLayout();
-  const shape = side ? lineSide : line;
+  const { line, lineSide, lineMore } = useShellLayout();
   const phone = useApp((s) => s.phone);
+  const shape = side ? lineSide : phone && nextMove(phone) ? lineMore : line;
   const dsp = useApp((s) => s.dsp);
   const soundHeld = useApp((s) => s.soundHeld);
   const stowed = useBarStowed();

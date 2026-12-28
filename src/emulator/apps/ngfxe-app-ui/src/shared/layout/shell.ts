@@ -77,6 +77,11 @@ export interface BarShape {
   words: boolean;
   /** The machine's time. */
   clock: boolean;
+  /** The network's bars, and the sound's sign. */
+  network: boolean;
+  sound: boolean;
+  /** The icons of the controls beside the status (their words always stay). */
+  icons: boolean;
   /** The hint (a phone's window has the status alone: the hint is the menus' there). */
   hint: boolean;
   /** The size control whole at the bar's end, its steps beside its words (else folded into its one button). */
@@ -138,6 +143,9 @@ export function barShape(windowWidth: number): BarShape {
     live: windowWidth >= BAR.live,
     words: windowWidth >= BAR.words,
     clock: windowWidth >= BAR.clock,
+    network: true,
+    sound: true,
+    icons: true,
     hint: windowWidth >= BAR.hint,
     size: windowWidth >= BAR.size,
   };
@@ -148,16 +156,25 @@ export function barShape(windowWidth: number): BarShape {
  *  View, Menu and ⌄ (320 px); the time from 460, the name from 560. */
 export const LINE = { clock: 460, cell: 560 } as const;
 
+/** The same beside a third control (Open or Close, on a phone that opens), which takes `third` of the bar: the sound
+ *  gives way first, then the network's bars; below `icons` the controls are their words alone, so the speed stays. */
+export const LINE_MORE = { third: 71, icons: 340, network: 386, sound: 432 } as const;
+
 /** What the phone's bar holds of the meters in a window of this width (`side`: all of them, packed over the controls on
- *  a turned window): their signs and figures, never their long words. */
-export function lineShape(windowWidth: number, side = false): BarShape {
+ *  a turned window; `more`: beside a third control): their signs and figures, never their long words. */
+export function lineShape(windowWidth: number, side = false, more = false): BarShape {
+  const width = more ? windowWidth - LINE_MORE.third : windowWidth;
+  const all = side || !more;
   return {
     steps: false,
-    cell: side || windowWidth >= LINE.cell,
+    cell: side || width >= LINE.cell,
     levels: false,
     live: false,
     words: false,
-    clock: side || windowWidth >= LINE.clock,
+    clock: side || width >= LINE.clock,
+    network: all || windowWidth >= LINE_MORE.network,
+    sound: all || windowWidth >= LINE_MORE.sound,
+    icons: all || windowWidth >= LINE_MORE.icons,
     hint: false,
     size: false,
   };
@@ -190,6 +207,8 @@ export interface ShellLayout {
   /** What the phone's bar holds upright, and turned on its side (its meters packed over the controls). */
   line: BarShape;
   lineSide: BarShape;
+  /** The phone's bar upright beside a third control (a phone that opens). */
+  lineMore: BarShape;
   /** A phone-shaped window (`phoneShaped`), whatever the host and the shell drawn. */
   phoneShaped: boolean;
   /** A phone's own window (the phone's shell). */
@@ -216,6 +235,7 @@ export function shellLayout(layout: Layout, size: Area, host: Host, shell: Shell
     bar: barShape(size.width),
     line: lineShape(size.width),
     lineSide: lineShape(size.width, true),
+    lineMore: lineShape(size.width, false, true),
     phoneShaped: phoneShaped(layout),
     phoneWindow: phone,
     turned: phone && layout.orientation === "landscape",

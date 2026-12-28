@@ -3,7 +3,8 @@
 // `stageOf`), and each item by its presenter kind's drawing (`../face/Item.tsx`). One item stands in the stage's flow
 // (so a phone with one view is laid out as before, pixel for pixel); several stand in a box the scene's size, each at
 // its own box, side by side at one physical scale on one floor. When the scene's presenter goes (another skin, the
-// picture given up, the view closed), what the pointers hold is released, so no key stays down in the machine.
+// picture given up, the view closed) or the phone takes another pose, what the pointers hold is released, so no key
+// stays down in the machine.
 
 import { useEffect, useRef } from "react";
 
@@ -35,7 +36,7 @@ interface SceneViewProps {
 export function SceneView({ presenter, scene, status }: SceneViewProps) {
   const core = useCore();
   const ui = usePhoneUi();
-  // the phone view's shared parts as last drawn: what the pointers hold is read when the presenter goes
+  // the phone view's shared parts as last drawn: what the pointers hold is read when the presenter or the pose goes
   const latest = useRef(ui);
   useEffect(() => {
     latest.current = ui;
@@ -44,7 +45,7 @@ export function SceneView({ presenter, scene, status }: SceneViewProps) {
     () => () => {
       letGoAll(core, latest.current);
     },
-    [core, presenter],
+    [core, presenter, scene.pose],
   );
   useEffect(() => {
     const now = { presenter, scene };
