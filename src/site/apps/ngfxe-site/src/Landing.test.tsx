@@ -22,6 +22,7 @@ const PROD = targetsFor("prod", { app: "https://app.ngfxe.com", site: "https://n
 
 /** The places that say what ngfxe is in the page's first line, from the repository's root. */
 const DESCRIBED = [
+  "README.md",
   "docs/architecture/overview.md",
   "src/emulator/apps/ngfxe-app-ui/index.html",
   "src/emulator/apps/ngfxe-app-ui/public/manifest.webmanifest",

@@ -2,19 +2,21 @@
 
 # ngfxe
 
-ngfxe is an emulator of Nokia DCT-4 (and beyond) phones. It runs each phone's own firmware, unmodified, on emulated
-hardware, in the browser and on the desktop. Try it at [ngfxe.com](https://ngfxe.com).
+ngfxe is an open-source emulator of Nokia DCT-4 (and beyond) phones, Symbian included. It is a low-level emulator: it
+runs each phone's own firmware, unmodified, on emulated hardware, in the browser and on the desktop. Among its phones
+are the Nokia 6220, 6230, 6600 and 7610. Try it at [ngfxe.com](https://ngfxe.com).
 
 A lot of ngfxe's work is inspired by [nokia-dct3-emulator](https://github.com/djr-747/nokia-dct3-emulator) by djr-747,
 who also contributed ngfxe's Nokia 8310 support.
 
 <p><img src="docs/images/desktop-6220.png" alt="ngfxe's desktop app running a Nokia 6220, its main menu open on Applications" width="65%"> <img src="docs/images/phone-6220.png" alt="ngfxe in a phone's browser running a Nokia 6220, its camera showing a live picture" width="30%"></p>
 
-- Both processors are emulated: the ARM main processor and the Lead3 DSP, which does the phone's sound, speech and
-  radio. The DSP is emulated in full (LLE): the phone's own DSP code runs on ngfxe's own emulation of the Lead3.
-- The Lead3 is an early Texas Instruments C55x core. ngfxe's C55x core is its own implementation, written in Rust
-  from TI's public manuals, with its own translator to native code and WebAssembly and a separate reference model
-  that checks it.
+- The emulation is low-level (LLE): the processors and the chips around them are emulated, and the phone's own code
+  runs on them. The main processor is an ARM7TDMI, in the 6230, the 6600 and the 7610 an ARM9. The DSP, which does the
+  phone's sound, speech and radio, is Nokia's Lead3, an early Texas Instruments C55x; the 6230 has two of them.
+- ngfxe's C55x core is its own implementation, written in Rust from TI's public manuals, with its own translator to
+  native code and WebAssembly and a separate reference model that checks it.
+- The 6600 and the 7610 run Symbian OS 7.0s with Series 60, and install Symbian apps (`.sis`) and Java apps (`.jar`).
 - The operator's network is emulated too. Calls, text and multimedia messages, push-to-talk and the internet go over
   an emulated radio link to an emulated base station, and the phone's own GSM and GPRS software runs unchanged.
 - One Rust core is behind both the web app and the desktop app.
