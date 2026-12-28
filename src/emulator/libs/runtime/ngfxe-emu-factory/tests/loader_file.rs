@@ -4,7 +4,7 @@
 //! digest, from an installer and from loose files alike; what a person is told where the package is missing, holds none
 //! or holds another. On synthetic packages; no firmware byte is in them.
 
-use ngfxe_desc::{Digest, FilePin, LoaderPin};
+use ngfxe_desc::{ChipArea, Digest, FilePin, LoaderPin};
 use ngfxe_emu_factory::inputs::{Files, Package, loader};
 use ngfxe_emu_factory::recipe::{BuildRecipe, Loader};
 use ngfxe_emu_factory::{FactoryError, FileError, Host, NoLibrary, recipes};
@@ -29,15 +29,20 @@ fn recipe(bytes: &[u8]) -> BuildRecipe {
     };
     let packages: &'static [FilePin] = Box::leak(Box::new([FilePin { name: PACKAGE, digest }]));
     BuildRecipe {
-        loader: Some(Loader {
+        loader: Some(Box::new(Loader {
             installer: String::from(PACKAGE),
             pin: LoaderPin {
                 packages,
                 of: "Other Phone",
                 members: &MEMBERS,
                 digest,
+                area: ChipArea {
+                    image: 0x0100_0000,
+                    raw: 0x0200_0000,
+                },
             },
-        }),
+            files: vec![String::from("main.c01"), String::from("main.l01")],
+        })),
         ..recipes(&NoLibrary).into_iter().next().expect("a registered build")
     }
 }
@@ -132,13 +137,20 @@ impl Host for WithoutIt {
     fn remove(&self, _rel: &str) {}
 }
 
-/// The key names the loader by its digest alone, and no other recipe's key has it; a missing package is a skip whose
-/// words name the phone and why its package is wanted.
+/// The key names the loader by its digest alone, with what it writes, and no other recipe's key has it; a missing
+/// package is a skip whose words name the phone and why its package is wanted.
 #[test]
-fn the_key_holds_the_loader_s_digest_and_a_missing_package_is_named() {
+fn the_key_holds_the_loader_and_its_files_and_a_missing_package_is_named() {
     let r = recipe(&file());
     let key = serde_json::to_value(r.key_fields()).expect("its key");
-    assert_eq!(key["loader"], ngfxe_digest::sha256_hex(&file()).to_string().as_str());
+    assert_eq!(
+        key["loader"],
+        serde_json::json!({
+            "sha256": ngfxe_digest::sha256_hex(&file()).to_string(),
+            "area": [0x0100_0000, 0x0200_0000],
+            "files": ["main.c01", "main.l01"],
+        })
+    );
     let without = BuildRecipe {
         loader: None,
         ..r.clone()

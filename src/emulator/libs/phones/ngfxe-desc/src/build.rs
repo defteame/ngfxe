@@ -144,7 +144,8 @@ pub struct BuildPins {
     pub variant_package: Option<FilePin>,
     /// The solid archive in the package holding its members (`flashfiles.dpc` in the EMEA/APAC 9.x packages).
     pub container: Option<&'static str>,
-    /// The members the die is laid from, by image, as the package names them.
+    /// The members the die is laid from, by image, as the package names them. An image of several files has one entry
+    /// for each, in the order they are written (the application engine's: its core, its variant, its user disk).
     pub members: &'static [(ImageRole, &'static str)],
     /// The product file (`.pm`) the permanent memory is written from. **`None` where the reference die is laid without
     /// one** ([`PmSource::Bare`]), for a build no product file of the corpus fits (the 3220's 06.22 refuses the
@@ -174,7 +175,12 @@ impl BuildPins {
 
     /// The member laid for the image of `role`.
     pub fn member(&self, role: ImageRole) -> Option<&'static str> {
-        self.members.iter().find(|(r, _)| *r == role).map(|(_, m)| *m)
+        self.members_of(role).next()
+    }
+
+    /// The members laid for the image of `role`, in the order they are written.
+    pub fn members_of(&self, role: ImageRole) -> impl Iterator<Item = &'static str> {
+        self.members.iter().filter(move |(r, _)| *r == role).map(|(_, m)| *m)
     }
 }
 
@@ -476,9 +482,22 @@ pub struct LoaderPin {
     pub members: &'static [&'static str],
     /// Its size and SHA-256.
     pub digest: Digest,
+    /// What it divides an erased chip into before it writes one.
+    pub area: ChipArea,
 }
 
 impl FactValue for LoaderPin {}
+
+/// The image area of a chip a flash loader divides: what the loader is told once, before the first file.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ChipArea {
+    /// The bytes of images it holds.
+    pub image: u32,
+    /// The bytes of the chip it takes for them.
+    pub raw: u32,
+}
+
+impl FactValue for ChipArea {}
 
 /// How a package of a designator's builds is read. Members and variant are found by structure and the tools' identity,
 /// never by a file's name.

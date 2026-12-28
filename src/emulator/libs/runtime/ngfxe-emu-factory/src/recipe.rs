@@ -73,6 +73,8 @@ pub struct Loader {
     pub installer: String,
     /// Its names, its digest and the packages known to hold it.
     pub pin: LoaderPin,
+    /// The files of the phone's own package it writes, by name, in their order.
+    pub files: Vec<String>,
 }
 
 /// One die's recipe.
@@ -94,7 +96,7 @@ pub struct BuildRecipe {
     /// installer holds every member, and for a set of files.
     pub variant_installer: Option<String>,
     /// The flash loader from another type's package, where the package rule names one; `None` for every other lay.
-    pub loader: Option<Loader>,
+    pub loader: Option<Box<Loader>>,
     /// A solid archive inside the installer that holds the payload (the EMEA/APAC 9.x packages).
     pub dpc: Option<String>,
     /// The MCU flash file inside the package.
@@ -152,6 +154,17 @@ pub struct ProcedureKey {
     pub revision: u32,
 }
 
+/// A medium written by a flash loader, as a recipe's key names it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoaderKey {
+    /// The loader's SHA-256, never its package's name: any package that holds it gives the same die.
+    pub sha256: String,
+    /// What it divides the erased chip into: the bytes of images, and the bytes of the chip they take.
+    pub area: (u32, u32),
+    /// The files it writes ([`Loader::files`]).
+    pub files: Vec<String>,
+}
+
 /// The recipe's die-deciding fields, in the cache key's order (`null` for an absent field).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeyFields {
@@ -174,10 +187,10 @@ pub struct KeyFields {
     /// `nai`: the NAI file; absent from every key whose recipe lays none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nai: Option<String>,
-    /// `loader`: the SHA-256 of the flash loader taken from another type's package, never the package's name; absent
-    /// from every key whose recipe takes none.
+    /// `loader`: the flash loader taken from another type's package and what it writes; absent from every key whose
+    /// recipe takes none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub loader: Option<String>,
+    pub loader: Option<LoaderKey>,
     /// `pm` (`null` for a die laid without a product file).
     pub pm: Option<String>,
     /// `sw-type`.
@@ -256,7 +269,11 @@ impl BuildRecipe {
             ucp: self.ucp.clone(),
             ppm: self.ppm.clone(),
             nai: self.nai.clone(),
-            loader: self.loader.as_ref().map(|l| String::from(l.pin.digest.sha256)),
+            loader: self.loader.as_ref().map(|l| LoaderKey {
+                sha256: String::from(l.pin.digest.sha256),
+                area: (l.pin.area.image, l.pin.area.raw),
+                files: l.files.clone(),
+            }),
             pm: self.pm.clone(),
             sw_type: self.sw_type.map(|s| sw_type_spelling(s).into()),
             made: (!self.made.is_empty()).then(|| crate::stamp::fingerprint(made_text(self.made).as_bytes()).sha256),
@@ -371,18 +388,19 @@ pub(crate) fn installers(pins: &BuildPins, lib: &dyn Library) -> (String, Option
 }
 
 /// The flash loader `rule` names, its package where `lib` keeps one of those known to hold it, else the first by its
-/// name; `None` where the rule names none.
-pub(crate) fn loader(rule: &PackageRule, lib: &dyn Library) -> Option<Loader> {
+/// name, and the files of `pins` it writes (the application engine's); `None` where the rule names none.
+pub(crate) fn loader(rule: &PackageRule, pins: &BuildPins, lib: &dyn Library) -> Option<Box<Loader>> {
     let pin = rule.loader.as_ref()?.value()?;
     let kept = pin
         .packages
         .iter()
         .find_map(|p| located(lib, &p.digest, Root::Firmwares));
     let named = || pin.packages.first().map(|p| String::from(p.name));
-    Some(Loader {
+    Some(Box::new(Loader {
         installer: kept.or_else(named)?,
         pin,
-    })
+        files: pins.members_of(ImageRole::Ape).map(String::from).collect(),
+    }))
 }
 
 /// The image role of a procedure's content member ([`crate::procedure::Procedure::content`]); `None` for a lay that
@@ -458,7 +476,7 @@ pub fn of(product: &'static Product, build: &'static Build, lib: &dyn Library) -
         firmware: ngfxe_catalogue::support::version_text(build.mcu_version()?),
         installer,
         variant_installer,
-        loader: loader(rule, lib),
+        loader: loader(rule, pins, lib),
         dpc: pins.container.map(String::from),
         mcu: member(ImageRole::Mcu)?,
         corpus_mcu: if without {
