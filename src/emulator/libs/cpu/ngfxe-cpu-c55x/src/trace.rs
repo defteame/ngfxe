@@ -607,6 +607,10 @@ impl<B: C55xBus> C55xBus for TraceBus<B> {
         self.inner.irq_inputs()
     }
 
+    fn idle(&mut self) -> Option<bool> {
+        self.inner.idle()
+    }
+
     /// The inner bus's coprocessor (TI's hardware extensions), unrecorded: LSD1 has no record for it.
     fn copr(&mut self, op: &crate::copr::CoprOp) -> Option<crate::copr::CoprResult> {
         self.inner.copr(op)

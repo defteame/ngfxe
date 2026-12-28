@@ -766,6 +766,11 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
         self.bus.vector_return()
     }
 
+    /// `IDLE` at the chip ([`C55xBus::idle`]): whether the CPU's domain idles, where the chip says.
+    pub(crate) fn chip_idles(&mut self) -> Option<bool> {
+        self.bus.idle()
+    }
+
     /// Program bytes from `addr` into `buf` (a vector's record): how many some store backs, as [`C55xBus::fetch`].
     pub fn fetch_program(&mut self, addr: u32, buf: &mut [u8]) -> usize {
         self.bus.fetch(addr & PROG_MASK, buf)

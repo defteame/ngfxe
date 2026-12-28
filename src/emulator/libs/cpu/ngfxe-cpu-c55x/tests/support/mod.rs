@@ -119,6 +119,9 @@ impl<B: C55xBus> C55xBus for Recorder<B> {
     fn irq_inputs(&mut self) -> Option<IrqInputs> {
         self.inner.irq_inputs()
     }
+    fn idle(&mut self) -> Option<bool> {
+        self.inner.idle()
+    }
 }
 
 impl<B: C55xBus> ngfxe_emu_core::StepCrossing for Recorder<B> {}

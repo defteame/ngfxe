@@ -123,6 +123,14 @@ pub trait C55xBus: StepCrossing {
         None
     }
 
+    /// The core executes `IDLE`: the chip takes its idle configuration register into its idle status register, and the
+    /// domains the configuration selects idle. The answer: whether the CPU's domain is one of them, so that the core
+    /// waits (`false`: it goes on at the next instruction). `None` (the default): the chip states no domains, and the
+    /// page model's rule holds (`crate::unit::p::intr`).
+    fn idle(&mut self) -> Option<bool> {
+        None
+    }
+
     /// The wait-loop skip's counts ([`crate::spin`]) in a run-ahead run whose loops the bus lets the core skip: `reads`
     /// counts plain data reads only, `other` every other access the bus notes in any way. Equal `other` at two marks
     /// means only plain reads came between, and they left no trace but `reads`. `None` (the default): no skip.

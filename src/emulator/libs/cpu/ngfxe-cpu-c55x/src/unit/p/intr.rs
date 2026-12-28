@@ -63,7 +63,9 @@
 //! `main`'s initialisation path, clears bits 0 and 4 before two others it follows at once with code that restores
 //! ICR, and sets bits 0–4 before the one that waits on the idle handshake (an `IDLE` with ICR = 0 and no interrupt
 //! enabled must not stop the core); S: bit 0 is TI's CPU domain on its C55x devices\]. Otherwise `IDLE` is a one-cycle
-//! no-op. An idle core wakes when an NMI or an enabled maskable request is pending (INTM aside: with INTM = 1 it
+//! no-op. A chip whose papers give the rule answers for itself ([`C55xBus::idle`]): the OMAP5910's DSP subsystem copies
+//! ICR to its status register ISTR as `IDLE` executes, and the CPU stops only where ICR selects its domain
+//! \[C:doc: SPRU890A §12.3.2.2\]. An idle core wakes when an NMI or an enabled maskable request is pending (INTM aside: with INTM = 1 it
 //! resumes after `IDLE` and the request stays pending) \[S: SPRU374G says only "affected by INTM"; C54x's `IDLE`
 //! behaves so\].
 //!
@@ -299,12 +301,13 @@ pub(crate) fn reset<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>) -> Result
     x.jump(t)
 }
 
-/// `IDLE` (p. 5-156): the manuals' machine waits; the Lead3 waits when ICR selects the CPU's domain. A wait ends the
-/// INTM window.
+/// `IDLE` (p. 5-156): the chip says whether the CPU's domain idles ([`C55xBus::idle`]); where it says nothing, the
+/// manuals' machine waits and the Lead3 waits when ICR selects that domain. A wait ends the INTM window.
 pub(crate) fn idle<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>) -> Result<(), Stop> {
-    let waits = match x.cfg().page {
-        PageModel::Rev2 => true,
-        PageModel::Lead3Mdp => x.read16(Ea::Io(ICR_PORT))? & ICR_CPU != 0,
+    let waits = match (x.chip_idles(), x.cfg().page) {
+        (Some(cpu), _) => cpu,
+        (None, PageModel::Rev2) => true,
+        (None, PageModel::Lead3Mdp) => x.read16(Ea::Io(ICR_PORT))? & ICR_CPU != 0,
     };
     if waits {
         x.put_idle(true);
