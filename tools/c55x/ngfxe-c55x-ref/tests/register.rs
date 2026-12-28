@@ -956,8 +956,10 @@ fn the_soft_dual_rows_are_the_registers() {
         let e = entry(id).unwrap_or_else(|| panic!("{id} is not a register row"));
         assert_eq!((e.kind, e.standing), (Kind::Stop, Standing::Stop), "{id}");
     }
-    let e = entry("L3-DUAL-ONE-MOD").expect("L3-DUAL-ONE-MOD");
-    assert_eq!((e.kind, e.standing), (Kind::Behaviour, Standing::Adopted));
+    for id in ["L3-DUAL-ONE-MOD", "R2-DUAL-ONE-MOD"] {
+        let e = entry(id).unwrap_or_else(|| panic!("{id} is not a register row"));
+        assert_eq!((e.kind, e.standing), (Kind::Behaviour, Standing::Adopted), "{id}");
+    }
     assert!(entry("L3-SD-FAMILY").is_some_and(|e| e.knob.is_empty()));
     assert!(Config::new(L3).decode.soft_dual);
     let heads = |id: &str| -> Vec<u8> {

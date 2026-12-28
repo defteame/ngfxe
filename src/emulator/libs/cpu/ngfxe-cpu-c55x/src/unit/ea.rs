@@ -60,11 +60,12 @@
 //!
 //! Dual operands (`Xmem`/`Ymem`, §6.4.2; `Cmem`, §6.4.4) \[C:doc\]: every address of an instruction is formed from the
 //! registers as they were before it, so two operands through one pointer see the same value, and the updates are made
-//! after. Two updates of one pointer stop (the assembler rejects them, SPRU374G §3.4.2). Under the Lead3, an `Xmem` and
-//! a `Ymem` that leave one auxiliary register at one value move it once, both address units writing the result both
-//! computed (the delta register's `L3-DUAL-ONE-MOD` \[D\]: v4's circular FIR is the FIR of its taps only so). The C
-//! bus (a dual read's Ymem), the F bus (a dual write's Xmem) and the B bus (a coefficient read) do not reach the MMRs
-//! (SPRU371F Table 6-20): such an access is refused ([`Exec::refuse`]).
+//! after. Two updates of one pointer stop (the assembler rejects them, SPRU374G §3.4.2), but an `Xmem` and a `Ymem` that
+//! leave one auxiliary register at one value move it once, both address units writing the result both computed (the
+//! delta register's `L3-DUAL-ONE-MOD` and `R2-DUAL-ONE-MOD` \[D\]: v4's circular FIR is the FIR of its taps only so,
+//! and a speech coder's sums pair the right coefficients only so). The C bus (a dual read's Ymem), the F bus (a dual
+//! write's Xmem) and the B bus (a coefficient read) do not reach the MMRs (SPRU371F Table 6-20): such an access is
+//! refused ([`Exec::refuse`]).
 //!
 //! Register bits (`Baddr`, §6.8): `@bitoffset` is the bit number itself; a pointer holds a bit number, circular
 //! buffers of bits included; no absolute mode and no qualifier reaches a register bit.

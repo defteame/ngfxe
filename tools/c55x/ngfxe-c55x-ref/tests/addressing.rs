@@ -1008,19 +1008,19 @@ fn a_zero_step_is_still_a_modification() {
     }
 }
 
-/// The delta register's `L3-DUAL-ONE-MOD` (adopted [D]): under the Lead3 an Xmem and a Ymem that leave one auxiliary
-/// register at one value move it once, both address units writing the one result they computed -- `*AR1+, *AR1+` runs
-/// and AR1 steps by one; revision 2 keeps the manuals' rule (two modifications of one AR: a stop).
+/// The delta register's `L3-DUAL-ONE-MOD` and `R2-DUAL-ONE-MOD` (adopted [D]): an Xmem and a Ymem that leave one
+/// auxiliary register at one value move it once, both address units writing the one result they computed --
+/// `*AR1+, *AR1+` runs and AR1 steps by one; `*AR1+, *AR1-` stops.
 #[test]
-fn the_lead3_moves_an_ar_its_xmem_and_ymem_modify_alike_once() {
-    for (model, runs) in [(L3, true), (R, false)] {
+fn an_ar_its_xmem_and_ymem_modify_alike_moves_once() {
+    for (model, ymod, runs) in [(L3, 1, true), (R, 1, true), (L3, 2, false), (R, 2, false)] {
         let mut st = state(model);
         st.ar[1] = 0x0982;
         st.cdp = 0x0500;
-        let code = enc(model, 191, &[1, 1, 1, 1, 2, 0, 3, 0, 0, 0]);
+        let code = enc(model, 191, &[1, 1, 1, ymod, 2, 0, 3, 0, 0, 0]);
         let mut m = machine(model, st, Memory::new(1), &code);
         let o = m.step(&Lines::default());
-        assert_eq!(o == Outcome::Retired, runs, "{model:?}: {o:?}");
+        assert_eq!(o == Outcome::Retired, runs, "{model:?} Ymem modifier {ymod}: {o:?}");
         if runs {
             assert_eq!(m.st.ar[1], 0x0983);
         }

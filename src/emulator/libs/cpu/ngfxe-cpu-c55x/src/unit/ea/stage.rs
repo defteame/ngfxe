@@ -195,12 +195,12 @@ fn circular_stage<B: C55xBus, const P: bool>(
     })
 }
 
-/// Whether stage `g` updates a pointer an earlier stage `h` updates, which stops the instruction ([`twice`]); not under
-/// the Lead3 when both leave one auxiliary register at one value (`L3-DUAL-ONE-MOD` \[D\]).
+/// Whether stage `g` updates a pointer an earlier stage `h` updates, which stops the instruction ([`twice`]); not when
+/// both leave one auxiliary register at one value (`L3-DUAL-ONE-MOD`, `R2-DUAL-ONE-MOD` \[D\]).
 #[inline(always)]
-fn clash(lead3: bool, g: &Stage, h: &Stage) -> bool {
+fn clash(g: &Stage, h: &Stage) -> bool {
     match (g.update, h.update) {
-        (Some(u), Some(v)) => g.ptr == h.ptr && !(lead3 && matches!(g.ptr, Ptr::Ar(_)) && u == v),
+        (Some(u), Some(v)) => g.ptr == h.ptr && !(matches!(g.ptr, Ptr::Ar(_)) && u == v),
         _ => false,
     }
 }
@@ -228,7 +228,7 @@ pub(super) fn commit_one<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, g: S
 /// [`Stop::Invalid`] ([`twice`]) when the second modifies the first's pointer otherwise.
 #[inline(always)]
 pub(super) fn commit_two<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, a: Stage, b: Stage) -> Result<(), Stop> {
-    if clash(x.cfg().page == PageModel::Lead3Mdp, &b, &a) {
+    if clash(&b, &a) {
         return Err(twice());
     }
     commit_one(x, a);
@@ -247,8 +247,7 @@ pub(super) fn commit_three<B: C55xBus, const P: bool>(
     b: Stage,
     c: Stage,
 ) -> Result<(), Stop> {
-    let lead3 = x.cfg().page == PageModel::Lead3Mdp;
-    if clash(lead3, &b, &a) || clash(lead3, &c, &a) || clash(lead3, &c, &b) {
+    if clash(&b, &a) || clash(&c, &a) || clash(&c, &b) {
         return Err(twice());
     }
     commit_one(x, a);

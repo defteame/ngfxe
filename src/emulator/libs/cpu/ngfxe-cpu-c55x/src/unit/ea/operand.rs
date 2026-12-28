@@ -377,7 +377,7 @@ pub fn dual<B: C55xBus, const P: bool>(
 }
 
 /// [`commit_two`] of `Xmem`'s and `Ymem`'s lanes (`(pointer, new value, updated)`): both auxiliary registers, so
-/// `stage::clash`'s rule is one register updated to two values, or twice outside the Lead3.
+/// `stage::clash`'s rule is one register updated to two values.
 ///
 /// # Errors
 /// As [`commit_two`].
@@ -387,7 +387,7 @@ fn commit_lanes<B: C55xBus, const P: bool>(
     (px, nx, ux): (Ptr, u16, bool),
     (py, ny, uy): (Ptr, u16, bool),
 ) -> Result<(), Stop> {
-    if ux && uy && px == py && !(x.cfg().page == PageModel::Lead3Mdp && nx == ny) {
+    if ux && uy && px == py && nx != ny {
         return Err(twice());
     }
     if ux {

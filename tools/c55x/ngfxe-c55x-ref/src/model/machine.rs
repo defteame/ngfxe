@@ -37,7 +37,7 @@
 //! - **Soft-dual packets** (the delta register's `L3-SD-FAMILY`, `R2-SOFT-DUAL`): a parallel pair by the pipeline's
 //!   phases like any other, in the packet's stages below: both members' address stages on the state before the packet
 //!   -- with a memory second the first's operand is the Xmem and the second's the Ymem, dual AR indirect (`L3-SD-MEM`),
-//!   and `L3-DUAL-ONE-MOD` applies across them; with a MAR second the `mar()` row runs whole there on the registers
+//!   and `L3-DUAL-ONE-MOD` (`R2-DUAL-ONE-MOD`) applies across them; with a MAR second the `mar()` row runs whole there on the registers
 //!   before the packet and the first's execute stage reads what it wrote (`L3-SD-MAR`) -- then both execute stages; one
 //!   write a phase, the memory writes held to the packet's end, every stop at the packet's address. An MMR reached
 //!   through a memory second's packet's operand stops (`L3-SD-UNDECIDED` (8)) but for the first member's word read,

@@ -266,14 +266,11 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
         Seen::of(&self.core.regs)
     }
 
-    /// `L3-DUAL-ONE-MOD` across a soft-dual packet's two members (the delta register's `L3-SD-MEM`), Lead3 page model
-    /// only: an auxiliary register both members' dual operands leave at one value in the address phase is written
-    /// once, as a dual instruction's Xmem and Ymem write it once (the address engine's commit rule). Two values stay
-    /// two writes (a stop).
+    /// `L3-DUAL-ONE-MOD` and `R2-DUAL-ONE-MOD` across a soft-dual packet's two members (the delta register's
+    /// `L3-SD-MEM`): an auxiliary register both members' dual operands leave at one value in the address phase is
+    /// written once, as a dual instruction's Xmem and Ymem write it once (the address engine's commit rule). Two
+    /// values stay two writes (a stop).
     pub(crate) fn one_mod_across(&mut self) {
-        if self.core.cfg.page != PageModel::Lead3Mdp {
-            return;
-        }
         let (a, b) = (self.core.scratch.writes[0], self.core.scratch.writes[1]);
         for id in 0..8u8 {
             let bit = 1u16 << id;

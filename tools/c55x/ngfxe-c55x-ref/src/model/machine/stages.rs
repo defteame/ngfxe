@@ -56,20 +56,18 @@ impl Reference {
             for (k, p) in [ops[i].smem, ops[i].x, ops[i].y, ops[i].c].into_iter().enumerate() {
                 let Some(p) = p else { continue };
                 if let Some((r, v)) = p.ptr {
-                    // the delta register's L3-DUAL-ONE-MOD [D] (adopted): under the Lead3 an Xmem and a Ymem that leave
-                    // one auxiliary register at one value move it once -- both address units write the one result they
-                    // computed; v4's circular FIR is the FIR of its taps only so. A soft-dual packet's Xmem (its first
-                    // member's operand) and Ymem (its second's) likewise (`L3-SD-MEM`): the second's write of the value
-                    // the first's writes is that one write; two values are one register written twice in the address
-                    // phase, which stops below
+                    // the delta register's L3-DUAL-ONE-MOD and R2-DUAL-ONE-MOD [D] (adopted): an Xmem and a Ymem that
+                    // leave one auxiliary register at one value move it once -- both address units write the one result
+                    // they computed; v4's circular FIR is the FIR of its taps only so. A soft-dual packet's Xmem (its
+                    // first member's operand) and Ymem (its second's) likewise (`L3-SD-MEM`): the second's write of the
+                    // value the first's writes is that one write; two values are one register written twice in the
+                    // address phase, which stops below
                     let xmem = match k {
                         2 => ops[i].x,
                         0 if i == 1 && m.soft.is_some() => ops[0].smem,
                         _ => None,
                     };
-                    let once = self.cfg.model == PageModel::Lead3Mdp
-                        && matches!(r, Reg::Ar(_))
-                        && xmem.and_then(|x| x.ptr) == Some((r, v));
+                    let once = matches!(r, Reg::Ar(_)) && xmem.and_then(|x| x.ptr) == Some((r, v));
                     if once {
                         continue;
                     }

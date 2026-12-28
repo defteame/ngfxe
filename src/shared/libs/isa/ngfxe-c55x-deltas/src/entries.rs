@@ -1803,10 +1803,46 @@ pub const ENTRIES: &[Entry] = &[
             value the register takes it once -- the same modification twice [D], two modifications that happen to meet \
             [S]; two members that leave one register at two values stop (the manual rejects them, and no evidence \
             reaches them), as does CDP modified by an Smem and a Cmem; a soft-dual packet's Xmem and Ymem \
-            (L3-SD-MEM) follow the same rule; revision 2 keeps the manual's rule",
+            (L3-SD-MEM) follow the same rule; revision 2 has it too (R2-DUAL-ONE-MOD)",
         test: "tests/tests/dsp_dual_pointer.rs: the circular FIR against the FIR of its taps, per reading; the core's \
             tests/dual_pointer.rs and the reference's tests/addressing.rs by hand; the N-version suites the row differential and the program differential, \
             both sides",
+        knob: "",
+    },
+    Entry {
+        id: "R2-DUAL-ONE-MOD",
+        kind: Kind::Behaviour,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "on a revision-2 core too an Xmem and a Ymem that leave one auxiliary register at one value move it once",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU374G",
+                "section 3.4.2's note: the assembler rejects two different modifications of one auxiliary register; \
+                the same modification twice it does not name",
+            ),
+            ev(
+                Tag::C,
+                "omap-coders",
+                "five places in each phone: the narrowband AMR encoder's MPY *AR2+, *CDP, AC1 :: MPY *AR2+, *CDP, AC2 \
+                and MAS *AR3-, *CDP, AC2 :: MAC *AR3-, *CDP, AC1 at 43A2h and 43A6h, the wideband encoder's second of \
+                the two at 5212h and 5221h and its packet MPYM *AR3+, AC3, AC1 || MOV *AR3+, T3 at 4800h; none moves \
+                one register two ways",
+            ),
+            ev(
+                Tag::D,
+                "omap-coders",
+                "both encoders form a[i] + a[n - i] and a[i] - a[n - i] of their predictor there (n = 11 and 16). The \
+                wideband one takes a[i] by *AR2+ alone and a[n - i] by the dual *AR3-, eight times each: the two meet \
+                in the middle only if AR3 moves once",
+            ),
+        ],
+        hypothesis: "as L3-DUAL-ONE-MOD, a soft-dual packet's two operands among it; two members that leave one register \
+            at two values stop, as does CDP modified by an Smem and a Cmem",
+        test: "the core's tests/dual_pointer.rs and the reference's tests/addressing.rs in both models; the row and \
+            program differentials; the encoder on the core against an open implementation of its standard, bit for bit",
         knob: "",
     },
     Entry {

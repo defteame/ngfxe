@@ -355,6 +355,19 @@ fn the_rows_added_since_are_there() {
         );
     }
     assert!(pc.hypothesis.contains("Any other status bit written twice"));
+    // two operands that move one pointer alike move it once, as on the Lead3: two speech encoders of the same phones
+    let om = entry("R2-DUAL-ONE-MOD").expect("R2-DUAL-ONE-MOD");
+    assert_eq!(
+        (om.kind, om.standing, om.tag),
+        (Kind::Behaviour, Standing::Adopted, Tag::D)
+    );
+    for (source, tag) in [("SPRU374G", Tag::C), ("omap-coders", Tag::C), ("omap-coders", Tag::D)] {
+        assert!(
+            om.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "R2-DUAL-ONE-MOD: no {source} [{tag:?}]"
+        );
+    }
+    assert!(om.hypothesis.contains("at two values stop"));
     // MPYMU multiplies unsigned -- the suffix's definition and the compiled runtime's 32-bit multiply
     let u = entry("L3-MPYMU").expect("L3-MPYMU");
     assert_eq!(
