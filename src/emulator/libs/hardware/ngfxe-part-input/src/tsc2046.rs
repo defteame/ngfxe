@@ -275,6 +275,28 @@ mod tests {
         assert_eq!((c.n_results, c.n_unmodelled), (24, 0));
     }
 
+    /// The 7710's calibration takes four taps on its targets, a tenth of the display from its edges \[C:fw:
+    /// `Calibration.ctl`, 4.10.0; `ekern.exe`, which names the places\]: the second at least 2,400 counts right of the
+    /// first and 1,600 below it, the other two within 60 of the lines through those.
+    #[test]
+    fn a_calibration_takes_its_four_taps() {
+        let mut c = TouchController::new(CONFIG);
+        let taps = [(64, 32), (576, 288), (64, 288), (576, 32)].map(|at| {
+            assert!(c.touch(Some(at)));
+            let counts = [ACROSS, DOWN].map(|byte| i32::from(read(&mut c, byte)));
+            assert!(c.touch(None));
+            counts
+        });
+        let [first, second, third, fourth] = taps;
+        assert!(
+            second[0] - first[0] >= 2_400 && second[1] - first[1] >= 1_600,
+            "{taps:?}"
+        );
+        for (tap, corner) in [(third, [first[0], second[1]]), (fourth, [second[0], first[1]])] {
+            assert!((0..2).all(|i| (tap[i] - corner[i]).abs() <= 60), "{taps:?}");
+        }
+    }
+
     /// Untouched, the first voltage is nothing and the second the full scale, which is how the driver knows.
     #[test]
     fn no_touch_has_no_voltage() {

@@ -20,6 +20,9 @@
 //! | `voice` | `EStdKeyDevice6` | Voice key |
 //!
 //! Two of the rocker's directions at a time make its diagonals \[D\].
+//!
+//! In a call `app1` raises the volume and `app2` lowers it, as the rocker's right and left do; `menu` and then `app1`
+//! within five seconds lock the touch screen \[C:fw: `TelephonyAudioControl.dll` and `SysAp.app`, 4.10.0\].
 
 use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, NavKey, PmicInput};
 
