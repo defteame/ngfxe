@@ -8,6 +8,15 @@ The notable changes of each release, newest first, each under `## <version> — 
 
 - *Restore* in a running phone's *Snapshots* asks before the phone starts again: what it has saved since the snapshot is
   lost.
+- *Phone content* shows a picture message of the 7610 and the 6600 with its words and its picture. It was listed as data.
+  (#3, #77)
+- A message without text in a conversation can also be settings that the network sent, and says so.
+- A multimedia message that a save left out no longer gets the tick of a saved one, and the notice of files not saved
+  goes once they are.
+- Loading a snapshot of an earlier run asks whether the phone starts again from it. It was refused before.
+- The message that a snapshot was not loaded goes when that phone stops, or once another snapshot loads.
+- In Firefox on a computer with four or more processor cores, the 6230, the 7610 and the 6600 use a second one, as in
+  Chrome and Edge. The 6230 comes closer to real time in a call, but can still fall behind for a whole one.
 
 ## 0.4.8 — 2026-12-28
 
