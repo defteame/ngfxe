@@ -30,24 +30,34 @@ const fn function_of(f: ngfxe_catalogue::face::KeyFunction) -> KeyFunction {
     }
 }
 
+/// A part of the navigation key as the protocol carries it.
+const fn part_of(p: ngfxe_catalogue::face::NavPart) -> NavPart {
+    use ngfxe_catalogue::face;
+    match p {
+        face::NavPart::Up => NavPart::Up,
+        face::NavPart::Right => NavPart::Right,
+        face::NavPart::Down => NavPart::Down,
+        face::NavPart::Left => NavPart::Left,
+        face::NavPart::Centre => NavPart::Centre,
+    }
+}
+
+/// A side of the navigation key or of the display as the protocol carries it.
+const fn side_of(s: ngfxe_catalogue::face::KeySide) -> KeySide {
+    use ngfxe_catalogue::face;
+    match s {
+        face::KeySide::Left => KeySide::Left,
+        face::KeySide::Right => KeySide::Right,
+    }
+}
+
 /// A key's place in the descriptors as the protocol carries it: the protocol has a word for each.
 const fn place_of(p: ngfxe_catalogue::face::KeyPlace) -> KeyPlace {
     use ngfxe_catalogue::face;
     match p {
-        face::KeyPlace::Nav { at } => KeyPlace::Nav {
-            at: match at {
-                face::NavPart::Up => NavPart::Up,
-                face::NavPart::Right => NavPart::Right,
-                face::NavPart::Down => NavPart::Down,
-                face::NavPart::Left => NavPart::Left,
-                face::NavPart::Centre => NavPart::Centre,
-            },
-        },
+        face::KeyPlace::Nav { at } => KeyPlace::Nav { at: part_of(at) },
         face::KeyPlace::Beside { side, half } => KeyPlace::Beside {
-            side: match side {
-                face::KeySide::Left => KeySide::Left,
-                face::KeySide::Right => KeySide::Right,
-            },
+            side: side_of(side),
             half: match half {
                 face::KeyHalf::Upper => KeyHalf::Upper,
                 face::KeyHalf::Lower => KeyHalf::Lower,
@@ -64,6 +74,26 @@ const fn place_of(p: ngfxe_catalogue::face::KeyPlace) -> KeyPlace {
                 face::KeyEdge::Top => KeyEdge::Top,
             },
             slot: slot.number(),
+        },
+        face::KeyPlace::Display { side, slot } => KeyPlace::Display {
+            side: side_of(side),
+            slot: slot.number(),
+        },
+        face::KeyPlace::Keyboard {
+            row,
+            start,
+            width,
+            rows,
+            part,
+        } => KeyPlace::Keyboard {
+            row,
+            start,
+            width,
+            rows,
+            part: match part {
+                Some(p) => Some(part_of(p)),
+                None => None,
+            },
         },
     }
 }
@@ -418,6 +448,33 @@ mod tests {
                     slot: EdgeSlot::Second,
                 },
                 r#"{"on":"edge","side":"top","slot":1}"#,
+            ),
+            (
+                KeyPlace::Display {
+                    side: KeySide::Right,
+                    slot: EdgeSlot::Fourth,
+                },
+                r#"{"on":"display","side":"right","slot":3}"#,
+            ),
+            (
+                KeyPlace::Keyboard {
+                    row: 0,
+                    start: 13,
+                    width: 13,
+                    rows: 1,
+                    part: None,
+                },
+                r#"{"on":"keyboard","row":0,"start":13,"width":13,"rows":1}"#,
+            ),
+            (
+                KeyPlace::Keyboard {
+                    row: 4,
+                    start: 80,
+                    width: 16,
+                    rows: 2,
+                    part: Some(NavPart::Centre),
+                },
+                r#"{"on":"keyboard","row":4,"start":80,"width":16,"rows":2,"part":"centre"}"#,
             ),
         ];
         for (place, text) in words {

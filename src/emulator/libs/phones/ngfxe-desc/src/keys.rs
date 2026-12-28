@@ -261,9 +261,69 @@ pub enum KeyPlace {
         /// Its order along it.
         slot: EdgeSlot,
     },
+    /// Beside the display, in a column of keys along one side of it: a communicator's command buttons.
+    Display {
+        /// The side of it.
+        side: KeySide,
+        /// Its order from the top.
+        slot: EdgeSlot,
+    },
+    /// On a keyboard, which has a key for each letter.
+    Keyboard {
+        /// Its row, from 0 at the top; its first row, for a key of several.
+        row: u8,
+        /// How far from the keyboard's left it begins, in eighths of a letter's key: a row of eight keys over thirteen
+        /// letters' has its keys in whole eighths.
+        start: u8,
+        /// Its width, in eighths of a letter's key.
+        width: u8,
+        /// How many rows it is high.
+        rows: u8,
+        /// The part of a navigation key it is, where one stands among the keyboard's keys: its parts share one place.
+        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+        part: Option<NavPart>,
+    },
 }
 
-/// A part of the navigation key ([`KeyPlace::Nav`]).
+/// Plain numbers of a drawing: the seat that holds one says where it is from ([`KeySeat::ev`]).
+impl FactValue for KeyPlace {}
+
+impl KeyPlace {
+    /// Whether a key here and a key at `other` would lie on each other: two of one place, or two of a keyboard whose
+    /// boxes meet and that are not two parts of one navigation key.
+    #[must_use]
+    pub fn meets(self, other: KeyPlace) -> bool {
+        let (
+            KeyPlace::Keyboard {
+                row,
+                start,
+                width,
+                rows,
+                part,
+            },
+            KeyPlace::Keyboard {
+                row: other_row,
+                start: other_start,
+                width: other_width,
+                rows: other_rows,
+                part: other_part,
+            },
+        ) = (self, other)
+        else {
+            return self == other;
+        };
+        let one_box = (row, start, width, rows) == (other_row, other_start, other_width, other_rows);
+        if one_box && part.is_some() && other_part.is_some() {
+            return part == other_part;
+        }
+        let apart = |from: u8, long: u8, to: u8, wide: u8| {
+            u16::from(from) + u16::from(long) <= u16::from(to) || u16::from(to) + u16::from(wide) <= u16::from(from)
+        };
+        !apart(row, rows, other_row, other_rows) && !apart(start, width, other_start, other_width)
+    }
+}
+
+/// A part of the navigation key ([`KeyPlace::Nav`], [`KeyPlace::Keyboard`]).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize), serde(rename_all = "snake_case"))]
 pub enum NavPart {
@@ -279,7 +339,8 @@ pub enum NavPart {
     Centre,
 }
 
-/// A side of the navigation key ([`KeyPlace::Beside`]), as a person holding the phone sees it.
+/// A side of the navigation key ([`KeyPlace::Beside`]) or of the display ([`KeyPlace::Display`]), as a person holding
+/// the phone sees it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize), serde(rename_all = "snake_case"))]
 pub enum KeySide {
@@ -368,8 +429,8 @@ impl From<PadColumn> for u8 {
     }
 }
 
-/// A key's order along an edge of the body ([`KeyPlace::Edge`]), from the top (on the top edge, from the left). As data
-/// it is its number.
+/// A key's order along an edge of the body ([`KeyPlace::Edge`]) or a side of the display ([`KeyPlace::Display`]), from
+/// the top (on the top edge, from the left). As data it is its number.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize), serde(into = "u8"))]
 pub enum EdgeSlot {
@@ -379,6 +440,8 @@ pub enum EdgeSlot {
     Second,
     /// The third.
     Third,
+    /// The fourth.
+    Fourth,
 }
 
 impl EdgeSlot {
@@ -389,6 +452,7 @@ impl EdgeSlot {
             EdgeSlot::First => 0,
             EdgeSlot::Second => 1,
             EdgeSlot::Third => 2,
+            EdgeSlot::Fourth => 3,
         }
     }
 }
@@ -498,7 +562,9 @@ mod tests {
     extern crate alloc;
     use alloc::vec::Vec;
 
-    use super::{Key, KeyFunction, KeyHalf, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad, PmicInput};
+    use super::{
+        EdgeSlot, Key, KeyFunction, KeyHalf, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad, NavPart, PmicInput,
+    };
     use crate::fact::Ev;
 
     const fn key(name: &'static str, functions: &'static [KeyFunction]) -> Key {
@@ -641,6 +707,39 @@ mod tests {
         assert_eq!(pad.place("clear"), Some(AT));
         assert_eq!(pad.place("1"), None);
         assert_eq!(Keypad::NONE.place("clear"), None);
+    }
+
+    /// Two keys lie on each other in one place, and on a keyboard where their boxes meet; the parts of a navigation key
+    /// among a keyboard's keys share one box.
+    #[test]
+    fn two_keys_meet_in_one_place() {
+        let on = |row, start, width, rows, part| KeyPlace::Keyboard {
+            row,
+            start,
+            width,
+            rows,
+            part,
+        };
+        let key = |row, start| on(row, start, 8, 1, None);
+        let command = |slot| KeyPlace::Display {
+            side: KeySide::Right,
+            slot,
+        };
+        assert!(command(EdgeSlot::Fourth).meets(command(EdgeSlot::Fourth)));
+        assert!(!command(EdgeSlot::Fourth).meets(command(EdgeSlot::Third)));
+        assert!(!command(EdgeSlot::First).meets(key(0, 0)));
+        // side by side, one over the other; a wide one over two; a high one beside the row under its own
+        assert!(!key(1, 0).meets(key(1, 8)) && !key(1, 0).meets(key(2, 0)));
+        let wide = on(0, 0, 13, 1, None);
+        assert!(wide.meets(key(0, 8)) && key(0, 8).meets(wide) && !wide.meets(key(0, 16)));
+        let high = on(2, 96, 8, 2, None);
+        assert!(high.meets(key(3, 96)) && !high.meets(key(3, 88)) && !high.meets(key(4, 96)));
+        // a stick's parts, and a key over one of them
+        let part = |p| on(4, 80, 16, 2, Some(p));
+        assert!(!part(NavPart::Up).meets(part(NavPart::Centre)) && part(NavPart::Up).meets(part(NavPart::Up)));
+        assert!(part(NavPart::Up).meets(key(5, 88)) && part(NavPart::Up).meets(on(4, 80, 16, 2, None)));
+        // the end of the numbers
+        assert!(on(255, 255, 255, 255, None).meets(on(255, 255, 1, 1, None)));
     }
 
     /// A key's wires by node: one on one node, two on one node (a power key on the matrix and the power chip), one on

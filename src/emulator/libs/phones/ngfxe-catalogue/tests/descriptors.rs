@@ -46,9 +46,9 @@ use ngfxe_desc::{
     ChargerPart, Clock, ClockGraph, ClockSource, CodecPart, Companion, CompanionFacts, CompanionPart, CompanionSetup,
     CompassPart, Component, Connector, ConnectorPoint, CoreFacts, CoreIds, DspBody, DspFacts, DspProgram, EepromPart,
     Endpoint, Ev, Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, GlassDetail, GlassLook, ImageIdentity,
-    ImageRole, IrPart, Key, KeySeat, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link, LinkKind, MemPackage,
-    NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, OmapSubsystemFacts, PackageRule, PanelPart, Part, PartRef,
-    Pose, Product, RamDie, RfPart, Role, SiliconRev, SocFacts, Tag, Variant,
+    ImageRole, IrPart, Key, KeyPlace, KeySeat, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link, LinkKind,
+    MemPackage, NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, OmapSubsystemFacts, PackageRule, PanelPart,
+    Part, PartRef, Pose, Product, RamDie, RfPart, Role, SiliconRev, SocFacts, Tag, Variant,
 };
 use ngfxe_desc::{
     AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, HallSwitchPart, KeyControllerPart, MmcInterfacePart,
@@ -488,7 +488,8 @@ impl Walker {
             );
             assert!(!title.trim().is_empty(), "{id}: key '{name}' titled with no words");
         }
-        // a key's place on the phone: a key of the set, once, no other key's place, with the picture that shows it
+        // a key's place on the phone: a key of the set, once, on no other key's place, with the picture that shows it;
+        // a keyboard's key has a size
         for (i, s) in places.iter().enumerate() {
             let KeySeat { name, place, ev } = s;
             self.ev(&format!("{id}.keys.places.{name}"), ev);
@@ -498,7 +499,14 @@ impl Walker {
             );
             for u in &places[..i] {
                 assert!(u.name != *name, "{id}: key '{name}' placed twice");
-                assert!(u.place != *place, "{id}: keys '{}' and '{name}' in one place", u.name);
+                assert!(
+                    !u.place.meets(*place),
+                    "{id}: keys '{}' and '{name}' in one place",
+                    u.name
+                );
+            }
+            if let KeyPlace::Keyboard { width, rows, .. } = place {
+                assert!(*width > 0 && *rows > 0, "{id}: key '{name}' of no size");
             }
         }
         for key in *keys {

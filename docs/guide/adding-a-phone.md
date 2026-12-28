@@ -295,7 +295,8 @@ A change to what a verified build shows is a [golden move](../../CONTRIBUTING.md
 Without a skin, the phone is [drawn from its board](../architecture/apps.md#the-drawn-phone). Compare the drawn front
 with the picture of the phone in its user guide: every key is there, about where the guide has it.
 
-- A key that is not at its usual place gets one in the board's key set (`Keypad.places`), with its evidence.
+- A key that is not at its usual place gets one in the board's key set (`Keypad.places`), with its evidence. So does each
+  key beside a wide display and each key of a keyboard, which is given by rows and by eighths of a letter's key.
 - `Keypad.nav` says how the navigation key moves: one pad for the four directions, a stick, or neither. On a pad and a
   stick one finger can go from a direction to the next [without lifting](../architecture/apps.md#the-navigation-key).
 - A key no phone had before gets a row in the page's list of keys (`src/model/skin/keys.ts`: its name, its usual place,

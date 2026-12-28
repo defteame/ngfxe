@@ -15,8 +15,13 @@
 //! Calendar and My own, each named by the program it opens \[C:run\]. The joystick's push is `kb-stick`. Its directions
 //! have the scan codes `EStdKeyDevice6` to `9`: left, right and down by where they move the selection on the desk
 //! \[C:run\], and up by what is left \[D\], as it moved nothing from the top row.
+//!
+//! **Where they are** ([`SEATS`]): the cover's keys in their usual places, the command buttons beside the inner display,
+//! the keyboard's in six rows, the joystick with its directions among them.
 
-use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, NavKey, PmicInput};
+use ngfxe_desc::{
+    EdgeSlot, Ev, Fact, Key, KeyFunction, KeyPlace, KeySeat, KeySide, KeyWire, Keypad, NavKey, NavPart, PmicInput,
+};
 
 /// An input of the modem's power chip named as a key.
 macro_rules! input {
@@ -60,6 +65,173 @@ macro_rules! qwerty {
 
 /// Why a key of the keyboard has its number.
 const KEYBOARD: &str = "survey:9500 (the software, 05.22: the scan codes of its EKeyb.dll's table) [C:fw]";
+
+/// Where the keyboard's keys are: each by the sign on it.
+const SIGNS: &str = "web: Nokia's press photograph of the open 9500, straight on (2004, 9500_open_hires.zip): the signs \
+                     on the keys, in rows of thirteen letters' widths [C:doc]";
+
+/// Where the key of the hash's scan code is.
+const HASH: &str = "web: Nokia's press photograph of the open 9500, straight on (2004, 9500_open_hires.zip): the key \
+                    right of P has [ and ] on it; it is the one its row leaves for the hash's scan code (survey:9500, \
+                    EKeyb.dll's table) [D]";
+
+/// Where the program keys are.
+const PROGRAMS: &str = "web: Nokia's press photograph of the open 9500, straight on (2004, 9500_open_hires.zip): eight \
+                        keys over the thirteen columns, their names on them; Nokia's SDK for Series 80 2.0 lays \
+                        EStdKeyApplication0 to 7 from the left, too (its epoc.ini) [C:doc]";
+
+/// Where the command buttons are.
+const COMMANDS: &str = "web: Nokia's SDK for Series 80 2.0 lays the four buttons right of the display, EStdKeyDevice0 \
+                        to 3 from the top (its epoc.ini) [C:doc]; doc:ra2/Iss1/06-ra2-BB p. 44 (their numbers)";
+
+/// The width of a letter's key, in the eighths a place on a keyboard is given in.
+const KEY: u8 = 8;
+
+/// A key of the keyboard: `cols` letters' widths wide from column `col`, `rows` rows high from row `row`.
+const fn cell(name: &'static str, row: u8, col: u8, cols: u8, rows: u8) -> KeySeat {
+    KeySeat {
+        name,
+        place: KeyPlace::Keyboard {
+            row,
+            start: col * KEY,
+            width: cols * KEY,
+            rows,
+            part: None,
+        },
+        ev: Ev::c(SIGNS),
+    }
+}
+
+/// A key of the keyboard as large as a letter's.
+const fn letter(name: &'static str, row: u8, col: u8) -> KeySeat {
+    cell(name, row, col, 1, 1)
+}
+
+/// The program key `n` of the eight, from the left.
+const fn program(name: &'static str, n: u8) -> KeySeat {
+    /// Thirteen letters' widths over eight keys.
+    const WIDTH: u8 = 13 * KEY / 8;
+    KeySeat {
+        name,
+        place: KeyPlace::Keyboard {
+            row: 0,
+            start: n * WIDTH,
+            width: WIDTH,
+            rows: 1,
+            part: None,
+        },
+        ev: Ev::c(PROGRAMS),
+    }
+}
+
+/// A part of the joystick, which takes two rows and two letters' widths.
+const fn stick(name: &'static str, part: NavPart) -> KeySeat {
+    KeySeat {
+        name,
+        place: KeyPlace::Keyboard {
+            row: 4,
+            start: 10 * KEY,
+            width: 2 * KEY,
+            rows: 2,
+            part: Some(part),
+        },
+        ev: Ev::c(SIGNS),
+    }
+}
+
+/// A command button, from the top.
+const fn command(name: &'static str, slot: EdgeSlot) -> KeySeat {
+    KeySeat {
+        name,
+        place: KeyPlace::Display {
+            side: KeySide::Right,
+            slot,
+        },
+        ev: Ev::c(COMMANDS),
+    }
+}
+
+/// The places of the keys that are not where a key of their name usually is.
+static SEATS: [KeySeat; 75] = [
+    command("cba1", EdgeSlot::First),
+    command("cba2", EdgeSlot::Second),
+    command("cba3", EdgeSlot::Third),
+    command("cba4", EdgeSlot::Fourth),
+    program("kb-desk", 0),
+    program("kb-telephone", 1),
+    program("kb-messaging", 2),
+    program("kb-web", 3),
+    program("kb-contacts", 4),
+    program("kb-documents", 5),
+    program("kb-calendar", 6),
+    program("kb-myown", 7),
+    letter("kb-esc", 1, 0),
+    letter("kb-1", 1, 1),
+    letter("kb-2", 1, 2),
+    letter("kb-3", 1, 3),
+    letter("kb-4", 1, 4),
+    letter("kb-5", 1, 5),
+    letter("kb-6", 1, 6),
+    letter("kb-7", 1, 7),
+    letter("kb-8", 1, 8),
+    letter("kb-9", 1, 9),
+    letter("kb-0", 1, 10),
+    letter("kb-equals", 1, 11),
+    letter("kb-backspace", 1, 12),
+    letter("kb-tab", 2, 0),
+    letter("kb-q", 2, 1),
+    letter("kb-w", 2, 2),
+    letter("kb-e", 2, 3),
+    letter("kb-r", 2, 4),
+    letter("kb-t", 2, 5),
+    letter("kb-y", 2, 6),
+    letter("kb-u", 2, 7),
+    letter("kb-i", 2, 8),
+    letter("kb-o", 2, 9),
+    letter("kb-p", 2, 10),
+    KeySeat {
+        ev: Ev::d(HASH),
+        ..letter("kb-hash", 2, 11)
+    },
+    cell("kb-enter", 2, 12, 1, 2),
+    letter("kb-caps", 3, 0),
+    letter("kb-a", 3, 1),
+    letter("kb-s", 3, 2),
+    letter("kb-d", 3, 3),
+    letter("kb-f", 3, 4),
+    letter("kb-g", 3, 5),
+    letter("kb-h", 3, 6),
+    letter("kb-j", 3, 7),
+    letter("kb-k", 3, 8),
+    letter("kb-l", 3, 9),
+    letter("kb-semicolon", 3, 10),
+    letter("kb-quote", 3, 11),
+    letter("kb-lshift", 4, 0),
+    letter("kb-z", 4, 1),
+    letter("kb-x", 4, 2),
+    letter("kb-c", 4, 3),
+    letter("kb-v", 4, 4),
+    letter("kb-b", 4, 5),
+    letter("kb-n", 4, 6),
+    letter("kb-m", 4, 7),
+    letter("kb-up", 4, 8),
+    letter("kb-slash", 4, 9),
+    letter("kb-rshift", 4, 12),
+    letter("kb-ctrl", 5, 0),
+    letter("kb-func", 5, 1),
+    letter("kb-comma", 5, 2),
+    letter("kb-fullstop", 5, 3),
+    cell("kb-space", 5, 4, 3, 1),
+    letter("kb-left", 5, 7),
+    letter("kb-down", 5, 8),
+    letter("kb-right", 5, 9),
+    letter("kb-menu", 5, 12),
+    stick("kb-stick", NavPart::Centre),
+    stick("kb-stick-up", NavPart::Up),
+    stick("kb-stick-right", NavPart::Right),
+    stick("kb-stick-down", NavPart::Down),
+    stick("kb-stick-left", NavPart::Left),
+];
 
 /// The board's keys. A key's index is its id in replay logs.
 pub(super) static KEYPAD: Keypad = Keypad {
@@ -195,7 +367,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
         qwerty!("kb-stick-down", 0xBC),
     ],
     titles: &[],
-    places: &[],
+    places: &SEATS,
     nav: Fact::c(
         NavKey::Pad,
         folder!("parts.keypad: the cover keypad's '4-way + push' (the baseband chapter pp. 43-44)"),
@@ -232,5 +404,38 @@ mod tests {
             }
         }
         assert_eq!((matrix.len(), numbers.len()), (26, 66 + 5));
+    }
+
+    /// Every key of the keyboard has a place, and together they fill six rows of thirteen letters' widths, none on
+    /// another; the joystick's five parts share theirs.
+    #[test]
+    fn the_keyboards_keys_fill_their_rows() {
+        for k in KEYPAD.keys.iter().filter(|k| k.name.starts_with("kb-")) {
+            assert!(KEYPAD.place(k.name).is_some(), "{} has no place", k.name);
+        }
+        let mut filled = [[false; 13 * KEY as usize]; 6];
+        for s in &SEATS {
+            let KeyPlace::Keyboard {
+                row,
+                start,
+                width,
+                rows,
+                part,
+            } = s.place
+            else {
+                continue;
+            };
+            if part.is_some_and(|p| p != NavPart::Centre) {
+                assert_eq!((row, start, width, rows), (4, 10 * KEY, 2 * KEY, 2), "{}", s.name);
+                continue;
+            }
+            for line in &mut filled[usize::from(row)..usize::from(row + rows)] {
+                for eighth in &mut line[usize::from(start)..usize::from(start + width)] {
+                    assert!(!*eighth, "{} is on another key", s.name);
+                    *eighth = true;
+                }
+            }
+        }
+        assert!(filled.iter().flatten().all(|f| *f), "a gap between the keys");
     }
 }
