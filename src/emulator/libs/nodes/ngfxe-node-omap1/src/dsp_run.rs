@@ -319,6 +319,7 @@ impl Fab {
         }
         let (ckctl, idlect2) = clock_registers(&self.d);
         self.d.side.set_clocks(ckctl, idlect2, now, &mut self.cx.fx);
+        self.d.give_dsp_clocks();
         self.drain();
     }
 }

@@ -11,7 +11,7 @@ use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_bus::{Backing, DecodeGeometry, DevId, Le, Region, Stores, View, kind};
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_emu_core::{AddrSpace, AgentId, AgentInfo, Ctx, FaultPolicy, GateReasons, StoreId, Time, ViewId};
-use ngfxe_part_audio::Aic23b;
+use ngfxe_part_audio::{Aic23b, Lm4855};
 use ngfxe_part_input::TouchController;
 use ngfxe_part_input::cop8::{self, KeyController};
 use ngfxe_part_mem::docg3::{DocG3, DocG3Config};
@@ -26,6 +26,7 @@ use crate::links::Links;
 use crate::map::{BLOCKS, MEMORIES};
 use crate::node::{Mpu, Omap1Node, enter};
 use crate::screens::Screens;
+use crate::sound::Sound;
 
 /// The view's geometry: the MPU's whole 4 GiB, a region for each block and each memory.
 const GEOMETRY: DecodeGeometry = match DecodeGeometry::new(BLOCKS.len() + MEMORIES.len() + 1, 1 << 32) {
@@ -99,6 +100,8 @@ impl Omap1Builder {
             pen_line: u32::from(t.pen_mpuio),
         });
         devs.codec = facts.codec.map(Aic23b::new);
+        devs.sound = facts.codec.and_then(|_| Sound::new()).map(Box::new);
+        devs.amplifier = facts.amplifier.map(|port| (port, Lm4855::default()));
         let keys = keys(node, &facts)?;
         let matrix = keys.iter().any(|(_, k)| matches!(k, KeyLine::Matrix { .. }));
         devs.matrix = matrix.then(Matrix::default);

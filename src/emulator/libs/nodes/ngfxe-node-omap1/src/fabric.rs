@@ -41,6 +41,7 @@ use crate::links::{self, Links};
 use crate::map::{CONFIG, DSP_CLKM, MPUI};
 use crate::screens::Picture;
 use crate::sdram::{Rows, Sdram};
+use crate::sound;
 
 /// The fabric's known-limitations rows.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -492,9 +493,7 @@ impl Fab {
             sent = true;
             self.i2c_board(op);
         }
-        for m in &mut self.d.mcbsps {
-            sent |= m.take_out().is_some();
-        }
+        sent |= self.serial_ports();
         let d = &mut *self.d;
         sent |= d.slot.turn(&mut d.mmc, &d.gpio, &mut self.cx.fx);
         sent |= self.doc_line();
@@ -538,6 +537,48 @@ impl Fab {
         let level = t.chip.pen_line();
         let moved = (d.mpuio.input >> t.pen_line & 1 != 0) != level;
         d.mpuio.drive(t.pen_line, level, now, &mut self.cx.fx);
+        moved
+    }
+
+    /// The serial ports' side of the board: the codec on McBSP1, whose clocks move that port, takes the words sent to
+    /// it, the amplifier those of its port, and nobody the others'. Whether anything went out or a frame began.
+    fn serial_ports(&mut self) -> bool {
+        let now = self.now();
+        let d = &mut *self.d;
+        let mut moved = false;
+        if let Some(far) = d.codec_clocks()
+            && far != d.mcbsps[0].far
+        {
+            moved = true;
+            d.mcbsps[0].set_far(far, now, &mut self.cx.fx);
+            if let Some(sound) = &mut d.sound {
+                sound.end();
+            }
+        }
+        while let Some(w) = d.mcbsps[0].take_out() {
+            moved = true;
+            if let (Some(codec), Some(sound), Some(period)) = (&mut d.codec, &mut d.sound, d.mcbsps[0].far.tx)
+                && let Some(frame) = codec.take_in(w.data, w.bits, w.first)
+            {
+                let amp = d.amplifier.as_ref().map(|(_, chip)| chip);
+                sound.frame(w.at, period, sound::heard(codec, amp, frame));
+            }
+        }
+        if d.mcbsps[0].take_frame() {
+            // nothing records
+            moved = true;
+            d.mcbsps[0].line(0);
+        }
+        for (n, m) in (1u8..).zip(&mut d.mcbsps[1..]) {
+            while let Some(w) = m.take_out() {
+                moved = true;
+                if let Some((port, chip)) = &mut d.amplifier
+                    && *port == n
+                {
+                    chip.framed(w.data, w.bits);
+                }
+            }
+        }
         moved
     }
 

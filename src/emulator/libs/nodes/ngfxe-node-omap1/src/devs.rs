@@ -16,7 +16,7 @@ use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ, Intc};
 use ngfxe_ip_omap::omap1::latches::{Latches, MOD_CONF_CTRL_0};
 use ngfxe_ip_omap::omap1::lcd::Lcd;
 use ngfxe_ip_omap::omap1::mailbox::Mailbox;
-use ngfxe_ip_omap::omap1::mcbsp::{Mcbsp, McbspNets};
+use ngfxe_ip_omap::omap1::mcbsp::{Far, Mcbsp, McbspNets};
 use ngfxe_ip_omap::omap1::mmc::{Mmc, MmcNets};
 use ngfxe_ip_omap::omap1::mpuio::Mpuio;
 use ngfxe_ip_omap::omap1::rtc::Rtc;
@@ -26,7 +26,7 @@ use ngfxe_ip_omap::omap1::uart::{Uart, UartNets};
 use ngfxe_ip_omap::omap1::ulpd::Ulpd;
 use ngfxe_ip_omap::omap1::uwire::Uwire;
 use ngfxe_ip_omap::omap1::watchdog::{self, Watchdog};
-use ngfxe_part_audio::Aic23b;
+use ngfxe_part_audio::{Aic23b, Lm4855};
 use ngfxe_part_input::{KeyController, TouchController};
 use ngfxe_part_mem::docg3::DocG3;
 
@@ -39,6 +39,7 @@ use crate::keys::Matrix;
 use crate::links::Links;
 use crate::map::{Answer, BLOCKS, CONFIG, KEPT};
 use crate::screens::Screens;
+use crate::sound::{self, Clocked, Sound};
 use crate::wiring::{self, Net, dma, dsp, l1, l2, level1, level2, request};
 
 /// The devices' known-limitations rows.
@@ -167,6 +168,12 @@ pub struct Devs {
     pub doc_line: Option<u32>,
     /// The board's audio codec, on the I²C.
     pub codec: Option<Aic23b>,
+    /// What it plays, where the board has one.
+    pub sound: Option<Box<Sound>>,
+    /// The amplifier behind the codec, and the serial port that sets it.
+    pub amplifier: Option<(u8, Lm4855)>,
+    /// What the clocks it gives McBSP1 were last worked out from.
+    clocked: Option<Clocked>,
     /// The board's keys on the keyboard's matrix, where it has any.
     pub matrix: Option<Matrix>,
     /// The controller of the board's keyboard, on the I²C.
@@ -282,6 +289,9 @@ impl Devs {
             doc: None,
             doc_line: None,
             codec: None,
+            sound: None,
+            amplifier: None,
+            clocked: None,
             matrix: None,
             keyboard: None,
             keyboard_lines: None,
@@ -360,6 +370,10 @@ impl Devs {
         }
         self.lcd.clock = t.lcd;
         self.give_clocks(t);
+        self.clocked = None;
+        if let Some(far) = self.codec_clocks() {
+            self.mcbsps[0].far = far;
+        }
         let (ckctl, idlect2) = crate::dsp::clock_registers(self);
         self.side.wire_clocks(t.dsp, ckctl, idlect2);
     }
@@ -370,9 +384,29 @@ impl Devs {
         self.uwire.clock = t.reference;
         self.i2c.clock = t.reference;
         self.mmc.clock = t.mmc;
-        for m in &mut self.mcbsps {
-            m.clock = t.peripheral;
+        self.mcbsps[1].clock = t.peripheral;
+        self.give_dsp_clocks();
+    }
+
+    /// The clock of the two serial ports among the DSP's peripherals: the 12 MHz reference while `DSP_IDLECT2`'s
+    /// `EN_XORPCK` lets it through \[C:doc: SPRS197 §3.9, SPRU678A table 20\].
+    pub(crate) fn give_dsp_clocks(&mut self) {
+        const EN_XORPCK: u32 = 1 << 1;
+        let (_, idlect2) = crate::dsp::clock_registers(self);
+        let clock = (idlect2 & EN_XORPCK != 0).then_some(crate::REFERENCE);
+        for n in [0, 2] {
+            self.mcbsps[n].clock = clock;
         }
+    }
+
+    /// The clocks the codec gives McBSP1 now, where they may have changed since they were last asked for.
+    pub(crate) fn codec_clocks(&mut self) -> Option<Far> {
+        let codec = self.codec.as_ref()?;
+        let from = Clocked::of(codec, &self.mcbsps[2]);
+        if self.clocked.replace(from) == Some(from) {
+            return None;
+        }
+        Some(sound::clocks(codec, &self.mcbsps[2]))
     }
 
     /// The chip out of its reset at the context's time: every block but the real-time clock, which its own supply
@@ -425,9 +459,15 @@ impl Devs {
         if let Some(doc) = &mut self.doc {
             doc.reset(kind, cx);
         }
-        // the chip's reset is not the codec's, which has no pin for one
+        // the chip's reset is not the codec's nor the amplifier's, which have no pin for one
         if let (None, Some(codec)) = (warm, &mut self.codec) {
             codec.power_on();
+            if let Some(sound) = &mut self.sound {
+                sound.reset(Time(cx.now));
+            }
+        }
+        if let (None, Some((_, chip))) = (warm, &mut self.amplifier) {
+            *chip = Lm4855::default();
         }
     }
 

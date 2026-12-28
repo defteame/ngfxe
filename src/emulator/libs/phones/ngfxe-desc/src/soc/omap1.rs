@@ -65,6 +65,12 @@ pub enum Omap1Point {
         /// Its seven-bit I²C address.
         address: Fact<u8>,
     },
+    /// The amplifier of a loudspeaker and a headset behind the codec, set by a McBSP's words. The port only sends, so
+    /// nothing the machine reads tells it the part is there.
+    Amplifier {
+        /// Which port, `1` to `3`.
+        port: Fact<u8>,
+    },
     /// A keyboard's own controller, on the I²C controller.
     KeyController {
         /// Its seven-bit I²C address.
@@ -123,6 +129,7 @@ impl Omap1Point {
             Omap1Point::Lcd { view, .. } | Omap1Point::UwireLcd { view, .. } => Role::Display { view: Some(*view) },
             Omap1Point::Nand | Omap1Point::DiskOnChip { .. } => Role::Nand,
             Omap1Point::Codec { .. } => Role::Codec,
+            Omap1Point::Amplifier { .. } => Role::Amplifier,
             Omap1Point::KeyController { .. } => Role::KeyController,
             Omap1Point::Touch { .. } => Role::Touch,
             Omap1Point::Mmc { .. } => Role::Card,
@@ -164,6 +171,10 @@ impl DigestRecord for Omap1Point {
             Omap1Point::Codec { address } => {
                 w.variant("codec");
                 w.field("address", address);
+            }
+            Omap1Point::Amplifier { port } => {
+                w.variant("amplifier");
+                w.field("port", port);
             }
             Omap1Point::KeyController {
                 address,

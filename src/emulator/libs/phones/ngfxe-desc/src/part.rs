@@ -231,10 +231,16 @@ impl Part {
     }
 
     /// Whether nothing the machine reads tells it the part is there: the part only takes what the phone sends, as a
-    /// headset's amplifier does ([`UppPoint::HeadsetAmp`]). It is not in the machine digest, so describing one moves no
-    /// board's snapshots or dies; it comes after the node's other parts, whose places the digest writes.
+    /// headset's amplifier does ([`UppPoint::HeadsetAmp`], [`Omap1Point::Amplifier`]). It is not in the machine digest,
+    /// so describing one moves no board's snapshots or dies; it comes after the node's other parts, whose places the
+    /// digest writes.
     pub fn unseen(&self) -> bool {
-        self.attaches(|a| matches!(a, Attach::Upp(UppPoint::HeadsetAmp { .. })))
+        self.attaches(|a| {
+            matches!(
+                a,
+                Attach::Upp(UppPoint::HeadsetAmp { .. }) | Attach::Omap1(Omap1Point::Amplifier { .. })
+            )
+        })
     }
 
     /// Every role the part's points have, in point order ([`Attach::role`]).

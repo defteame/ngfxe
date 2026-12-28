@@ -1195,6 +1195,7 @@ impl Walker {
                     self.fact(&format!("{what}.uwire.view"), view);
                 }
                 Omap1Point::Codec { address } => self.fact(&format!("{what}.codec.address"), address),
+                Omap1Point::Amplifier { port } => self.fact(&format!("{what}.amplifier.port"), port),
                 Omap1Point::KeyController {
                     address,
                     irq_mpuio,

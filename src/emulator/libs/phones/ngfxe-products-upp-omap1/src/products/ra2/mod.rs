@@ -336,6 +336,23 @@ static N4100: Part = Part {
     )),
 };
 
+/// N2100, the LM4855 behind the codec, its words from McBSP2. The codec's left headphone output is on the loudspeaker's
+/// input and on the one the headset's sides share, its line outputs on the headset's pair \[C:doc: the schematics 2.0,
+/// the audio page\]. Last in the engine's parts: the machine digest has nothing of it ([`Part::unseen`]).
+static N2100: Part = Part {
+    refdes: Fact::c("N2100", ROW),
+    fit: Fitment::One(PartRef::Amplifier(&audio::LM4855)),
+    attach: &[Attach::Omap1(Omap1Point::Amplifier {
+        port: Fact::c(
+            2,
+            folder!("parts.audio: 'stereo/IHF amplifier LM4855 (N2100) on McBSP2 as SPI'"),
+        ),
+    })],
+    ev: Ev::c(folder!(
+        "parts.audio: 'stereo/IHF amplifier LM4855 (N2100) on McBSP2 as SPI; 16 mm IHF speaker'"
+    )),
+};
+
 /// D1010, the keyboard's controller on the keyboard's own board, on the OMAP's I²C. It tells of the lid too.
 static D1010: Part = Part {
     refdes: Fact::c("D1010", "doc:ra2/Schematics 2.0"),
@@ -378,7 +395,7 @@ pub static APE: Node = Node {
     id: "ape",
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
-    parts: &[&D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200],
+    parts: &[&D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200, &N2100],
     links: &[],
     lights: &[],
 };

@@ -23,7 +23,7 @@ use ngfxe_cpu_arm::{Arm, Ti925tPagesLe};
 use ngfxe_emu_bus::SpaceState;
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::inspect::Inspect;
-use ngfxe_emu_core::surface::{Applied, Input, MediaView, PhoneIo, ReportAsk, ReportSection};
+use ngfxe_emu_core::surface::{Applied, Input, MediaView, PhoneIo, ReportAsk, ReportSection, SoundStream};
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, FrameSource, GateReasons, IrqInputs, Jump, Leaf, LinkItem, Node, NodeClock, NodeRun,
     Place, PortId, PowerMode, PowerNote, PowerWake, Processor, ResetKind, ResetNote, ResultCode, RunExit, RunOn,
@@ -31,7 +31,7 @@ use ngfxe_emu_core::{
 };
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
-use ngfxe_part_audio::aic23b;
+use ngfxe_part_audio::{AUDIO_RATE, aic23b, lm4855, mixer, resample};
 use ngfxe_part_display::{register, rgb, state as panel};
 use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::{docg3, mmc};
@@ -96,6 +96,12 @@ enum Sec {
     MmcMedium,
     /// The audio codec, where the board has one.
     Codec,
+    /// The amplifier behind it, where the board has one.
+    Amplifier,
+    /// What the codec plays: the frames on their way, and the two mixers.
+    Frames,
+    Mean,
+    Difference,
     /// The keys on the keyboard's matrix, where the board has any.
     Keys,
     /// The keyboard's controller, where it has one.
@@ -306,7 +312,27 @@ impl Omap1Node {
             ));
         }
         if let Some(codec) = &f.d.codec {
-            lines.push(format!("aic23b    {} control word(s)", codec.n_words));
+            lines.push(format!(
+                "aic23b    {} control word(s), {} frame(s) played",
+                codec.n_words, codec.n_frames
+            ));
+        }
+        if let Some((_, chip)) = &f.d.amplifier {
+            let on = |x: bool| if x { "on" } else { "off" };
+            let p = chip.paths();
+            lines.push(format!(
+                "lm4855    loudspeaker {}, headset {}, the headset's pair {}, volume step {}",
+                on(p.loudspeaker),
+                on(p.headset),
+                on(p.pair),
+                chip.step()
+            ));
+        }
+        if let Some(sound) = &f.d.sound {
+            let mut said = String::new();
+            // a String takes every line
+            let _ = sound.report(&mut said);
+            lines.extend(said.lines().map(String::from));
         }
         if let Some(k) = &f.d.keyboard
             && k.n_bytes != 0
@@ -389,6 +415,14 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     }
     if d.codec.is_some() {
         t.add_at(Sec::Codec, Place::ONLY, &aic23b::SECTION);
+    }
+    if d.amplifier.is_some() {
+        t.add_at(Sec::Amplifier, Place::ONLY, &lm4855::SECTION);
+    }
+    if d.sound.is_some() {
+        t.add_at(Sec::Frames, Place::ONLY, &resample::SECTION);
+        t.add_at(Sec::Mean, Place::ONLY, &mixer::SECTION);
+        t.add_at(Sec::Difference, Place::ONLY, &crate::sound::SIDE_SECTION);
     }
     if d.matrix.is_some() {
         t.add_at(Sec::Keys, Place::ONLY, &keys::SECTION);
@@ -528,6 +562,20 @@ impl Node for Omap1Node {
                     codec.visit(v);
                 }
             }
+            Sec::Amplifier => {
+                if let Some((_, chip)) = &mut d.amplifier {
+                    chip.visit(v);
+                }
+            }
+            Sec::Frames | Sec::Mean | Sec::Difference => {
+                if let Some(sound) = d.sound.as_deref_mut() {
+                    match s {
+                        Sec::Frames => sound.frames.visit(v),
+                        Sec::Mean => sound.mean.visit(v),
+                        _ => sound.side.visit(v),
+                    }
+                }
+            }
             Sec::Keys => {
                 if let Some(m) = &mut d.matrix {
                     m.visit(v);
@@ -642,6 +690,34 @@ impl PhoneIo for Omap1Node {
         let scanned = s.scanned.is_some().then_some(&*self.fab as &dyn FrameSource);
         let serial = s.serial.as_ref().map(|s| &s.lcd as &dyn FrameSource);
         scanned.into_iter().chain(serial).nth(i)
+    }
+
+    /// The codec's, where the board has one, in stereo ([`crate::sound`]).
+    fn sounds(&self) -> usize {
+        usize::from(self.fab.d.sound.is_some())
+    }
+
+    fn sound(&self, i: usize) -> Option<SoundStream> {
+        (i < self.sounds()).then_some(SoundStream {
+            name: "sound",
+            rate: AUDIO_RATE,
+            channels: 2,
+        })
+    }
+
+    /// Renders the mixers up to the node's time.
+    fn render_sound(&mut self, stream: usize, sink: &mut dyn FnMut(&[i16])) {
+        let now = self.fab.now();
+        if let (0, Some(sound)) = (stream, self.fab.d.sound.as_deref_mut()) {
+            sound.render(now, sink);
+        }
+    }
+
+    fn sound_samples(&self, stream: usize) -> u64 {
+        match (stream, self.fab.d.sound.as_deref()) {
+            (0, Some(sound)) => sound.mean.pos(),
+            _ => 0,
+        }
     }
 
     fn media(&self) -> usize {

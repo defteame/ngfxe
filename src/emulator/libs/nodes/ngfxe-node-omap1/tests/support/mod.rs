@@ -42,6 +42,14 @@ static CODEC: Part = Part {
     })],
     ev: Ev::c("ngfxe:a test's part"),
 };
+static AMPLIFIER: Part = Part {
+    refdes: Fact::c("D6", "ngfxe:a test's part"),
+    fit: Fitment::One(PartRef::Amplifier(&audio::LM4855)),
+    attach: &[Attach::Omap1(Omap1Point::Amplifier {
+        port: Fact::c(2, "ngfxe:a test's part"),
+    })],
+    ev: Ev::c("ngfxe:a test's part"),
+};
 static KEYBOARD: Part = Part {
     refdes: Fact::c("D4", "ngfxe:a test's part"),
     fit: Fitment::One(PartRef::KeyController(&omap1::COP8TAC9)),
@@ -98,6 +106,14 @@ static APE_CODEC: Node = Node {
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
     parts: &[&SDRAM, &CODEC],
+    links: &[],
+    lights: &[],
+};
+static APE_AMPLIFIED: Node = Node {
+    id: NODE,
+    silicon: &omap1::HELEN1_OMAP1510,
+    companions: &[],
+    parts: &[&SDRAM, &CODEC, &AMPLIFIER],
     links: &[],
     lights: &[],
 };
@@ -180,6 +196,11 @@ pub(crate) fn codec_node_of(start: Start) -> Omap1Node {
     built(board_of(&APE_CODEC), start, LaidMedia::default()).unwrap()
 }
 
+/// The same node on a board with the 9500's codec and the amplifier behind it.
+pub(crate) fn amplified_node_of(start: Start) -> Omap1Node {
+    built(board_of(&APE_AMPLIFIED), start, LaidMedia::default()).unwrap()
+}
+
 /// The same node on a board with the 9500's keyboard controller and [`KEYS`].
 pub(crate) fn keyed_node_of(start: Start) -> Omap1Node {
     let board = Box::leak(Box::new(Board {
@@ -195,7 +216,7 @@ pub(crate) fn screens_node_of(start: Start, serial: &'static PanelPart) -> Resul
     const PART: &str = "ngfxe:a test's part";
     let part = |panel, point| -> &'static Part {
         Box::leak(Box::new(Part {
-            refdes: Fact::c("D6", PART),
+            refdes: Fact::c("D7", PART),
             fit: Fitment::One(PartRef::Panel(panel)),
             attach: Box::leak(Box::new([Attach::Omap1(point)])),
             ev: Ev::c(PART),

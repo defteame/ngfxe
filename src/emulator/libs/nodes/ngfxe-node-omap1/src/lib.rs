@@ -17,8 +17,9 @@
 //!
 //! **The board's side.** UART2 and the lines beside it join the board's other node ([`links`]). Of the board's parts the
 //! DiskOnChip, the keys ([`mod@keys`]), the displays ([`screens`]), the touch screen's controller, a memory card in its
-//! slot ([`card`]) and, on I²C, the audio codec and the keyboard's controller answer; nothing does on the serial ports.
-//! What software writes to UART3, the boards' debug port, is the run's lines ([`console`]).
+//! slot ([`card`]) and, on I²C, the audio codec and the keyboard's controller answer. The codec is on the serial port
+//! McBSP1 too, and what it plays is the node's sound ([`mod@sound`]). What software writes to UART3, the boards' debug
+//! port, is the run's lines ([`console`]).
 //!
 //! **Start.** The MPU enters at [`ENTRY`], where a boot device's first bytes decode, or where the build's
 //! [`Start`](config::Start) says, with memory laid as a loader would leave it. The first code of the boards'
@@ -53,6 +54,7 @@ pub mod map;
 pub mod node;
 pub mod screens;
 pub mod sdram;
+pub mod sound;
 pub mod wiring;
 
 pub use board::{BoardFacts, KeyboardFacts, LinkPins, TouchFacts, board_facts};

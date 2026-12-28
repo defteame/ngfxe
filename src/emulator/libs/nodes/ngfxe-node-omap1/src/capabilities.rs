@@ -20,12 +20,13 @@ pub const MEGACELLS: &[MegacellKind] = &[MegacellKind::OmapSubsystem];
 /// The DSP's core, run by `ngfxe-cpu-c55x` ([`crate::dsp_run`]).
 pub const DSPS: &[DspKind] = &[DspKind::Lead3Ph3];
 
-/// The part models a board's part names and the builder answers: the DiskOnChip, the codec, the keyboard's controller,
-/// the touch screen's, and the displays of the 9500 and the 7710, whose builder ([`crate::screens`]) takes any of its
-/// three kinds.
+/// The part models a board's part names and the builder answers: the DiskOnChip, the codec, the amplifier behind it,
+/// the keyboard's controller, the touch screen's, and the displays of the 9500 and the 7710, whose builder
+/// ([`crate::screens`]) takes any of its three kinds.
 pub const MODELS: &[&str] = &[
     ngfxe_part_mem::docg3::MODEL_KEY,
     ngfxe_part_audio::aic23b::MODEL_KEY,
+    ngfxe_part_audio::lm4855::MODEL_KEY,
     ngfxe_part_input::cop8::MODEL_KEY,
     ngfxe_part_input::tsc2046::MODEL_KEY,
     "4850839",

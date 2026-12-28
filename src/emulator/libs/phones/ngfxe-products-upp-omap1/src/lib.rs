@@ -57,8 +57,8 @@ pub static FAMILY: Family = Family {
 };
 
 /// What the family's boards need of the crates a build of it links: the UPP node crate's die, core, DSP, power chip and
-/// RF models that the modem fits, and the OMAP1 node crate's die, core, DSP, DiskOnChip, codec, keyboard and touch
-/// controllers and three panels, in a machine of two nodes (the assembly's `joined`).
+/// RF models that the modem fits, and the OMAP1 node crate's die, core, DSP, DiskOnChip, codec, amplifier, keyboard
+/// and touch controllers and three panels, in a machine of two nodes (the assembly's `joined`).
 pub const CAPABILITIES: Capabilities = Capabilities {
     socs: &[SocKind::Upp, SocKind::Omap1],
     silicon: &["upp8m-v3.5-pbga173", "upp8m-v3.5-lf", "omap1510-helen1-v1"],
@@ -73,6 +73,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("zocus"),
         ModelKey("docg3"),
         ModelKey("aic23b"),
+        ModelKey("lm4855"),
         ModelKey("cop8"),
         ModelKey("tsc2046"),
         ModelKey("4850839"),

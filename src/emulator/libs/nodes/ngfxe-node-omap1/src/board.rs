@@ -8,7 +8,7 @@ use alloc::string::{String, ToString};
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{Attach, Endpoint, Fact, LinkKind, Part, PartRef, ResolvedNode};
 use ngfxe_emu_core::build::NodeRefusal;
-use ngfxe_part_audio::aic23b;
+use ngfxe_part_audio::{aic23b, lm4855};
 use ngfxe_part_display::LcdView;
 use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::docg3::MODEL_KEY;
@@ -30,6 +30,8 @@ pub struct BoardFacts {
     pub doc: Option<DocFacts>,
     /// The I²C address of the audio codec; `None` when the board has none.
     pub codec: Option<u8>,
+    /// The McBSP that sets the amplifier behind the codec, 0 to 2 for McBSP1 to 3; `None` when the board has none.
+    pub amplifier: Option<u8>,
     /// The keyboard's own controller on the I²C; `None` when the board has none.
     pub keyboard: Option<KeyboardFacts>,
     /// The GPIO line that switches the memory card's supply on; `None` when the board has no slot.
@@ -104,6 +106,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut sdram = None;
     let mut doc = None;
     let mut codec = None;
+    let mut amplifier = None;
     let mut keyboard = None;
     let mut card_supply = None;
     let mut door = None;
@@ -129,6 +132,12 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                 Omap1Point::Codec { address } => {
                     if codec.replace(audio_codec(part, address)?).is_some() {
                         return Err(err("two audio codecs on the board"));
+                    }
+                    continue;
+                }
+                Omap1Point::Amplifier { port } => {
+                    if amplifier.replace(amplifier_port(part, port)?).is_some() {
+                        return Err(err("two amplifiers on the board"));
                     }
                     continue;
                 }
@@ -200,6 +209,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         sdram_bytes,
         doc,
         codec,
+        amplifier,
         keyboard,
         card_supply,
         door,
@@ -390,6 +400,22 @@ fn audio_codec(part: &Part, address: &Fact<u8>) -> Result<u8, NodeRefusal> {
         return Err(err(format!("{}: no address 0x{address:02X} of its", chip.name)));
     }
     Ok(address)
+}
+
+/// The serial port that sets the amplifier `part`, by its number on the board's drawing, `port`.
+fn amplifier_port(part: &Part, port: &Fact<u8>) -> Result<u8, NodeRefusal> {
+    let Some(PartRef::Amplifier(chip)) = part.fit.default_part() else {
+        return Err(err("the part at the amplifier's point is no amplifier"));
+    };
+    if chip.model.value().map(|k| k.0) != Some(lm4855::MODEL_KEY) {
+        return Err(err(format!("{}: no model for its key in this build", chip.name)));
+    }
+    let port = port.require("the amplifier's port").map_err(|m| err(m.to_string()))?;
+    // McBSP1 has the codec's samples
+    if !matches!(port, 2 | 3) {
+        return Err(err(format!("{}: no McBSP{port} to set it by", chip.name)));
+    }
+    Ok(port - 1)
 }
 
 /// The keyboard's controller `part`, at `address`, its lines on `irq_mpuio` and `reset_gpio`.
