@@ -104,7 +104,8 @@ pub enum Command {
     Pause,
     /// Let guest time run again. Slot: the top of the step; not logged.
     Resume,
-    /// Copy every display's frame out ([`Event::Screenshot`]). Slot: the top of the step; logged.
+    /// Copy out the frame of the display that is seen ([`Event::Screenshot`]): the main one, or a closed clamshell's
+    /// cover. Slot: the top of the step; logged.
     Screenshot,
     /// Save the whole machine ([`Event::Snapshot`]), byte-identical to `--snapshot-at` at this step. Slot: the top of
     /// the step (item 2's); logged.
@@ -391,7 +392,7 @@ pub enum Event {
     /// ([`Event::Host`], [`Event::Rewind`], an end [`Event::Screenshot`]); the session's `Finish::report` holds every
     /// part.
     Report(Report),
-    /// The answer to [`Command::Screenshot`], one per display.
+    /// The answer to [`Command::Screenshot`].
     Screenshot(Shot),
     /// stdout is flushed here (the `listening` lines the host-link checkers poll for, the periodic flush while a host
     /// link is plugged). A renderer that buffers must flush.

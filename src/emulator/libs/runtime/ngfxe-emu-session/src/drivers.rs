@@ -41,7 +41,7 @@ use ngfxe_emu_core::surface::{FrameSource, PhoneIo};
 use ngfxe_emu_core::{Diag, DiagEvent, NodeId};
 use ngfxe_emu_machine::{Cadence, Fire, Flow, InputEvent, InputFrom, MachineEvent, Runner};
 use ngfxe_emu_proto::api::Event;
-use ngfxe_emu_proto::common::Stream;
+use ngfxe_emu_proto::common::{DisplayId, Stream};
 use ngfxe_emu_proto::payload::{Line, PowerEvent, PowerKind, RewindCapture, RewindFailure, RunEnd, ShotCause};
 use ngfxe_emu_script::fbus::{FbusDriver, Replug};
 use ngfxe_emu_script::keys;
@@ -254,7 +254,7 @@ impl Drivers {
             return;
         }
         *shot_gen = g;
-        if let Some(shot) = d.and_then(|d| frame_shot(d, steps, ShotCause::Every)) {
+        if let Some(shot) = d.and_then(|d| frame_shot(DisplayId(0), d, steps, ShotCause::Every)) {
             self.events.push(Event::Screenshot(shot));
         }
     }

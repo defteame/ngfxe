@@ -158,12 +158,12 @@ impl Session {
             }
         }
         self.report_part(steps, sections, &mut all);
-        // --screenshot: the screen as the run leaves it
-        if self.options.outputs.screenshot.is_some()
-            && let Some(shot) = (self.assembled.machine.display(0))
-                .and_then(|(_, d)| crate::drivers::frame_shot(d, steps, ShotCause::End))
-        {
-            self.drivers.events.push(Event::Screenshot(shot));
+        // --screenshot: the display that is seen, as the run leaves it
+        if self.options.outputs.screenshot.is_some() {
+            let seen = self.display_seen();
+            let shot = self.assembled.machine.display(usize::from(seen.0));
+            let shot = shot.and_then(|(_, d)| crate::drivers::frame_shot(seen, d, steps, ShotCause::End));
+            self.drivers.events.extend(shot.map(Event::Screenshot));
         }
         // the boot guard's folds: under --quiet too
         let folds = node_report(&mut self.assembled, &ReportAsk::Folds);

@@ -203,12 +203,26 @@ fn its_lid_is_opened_and_closed() {
         "{refused:?}"
     );
 
+    // a screenshot is of the display that is seen: closed, the cover's
+    let shot = |s: &mut Session| -> Vec<(u8, u16, u16)> {
+        s.command(Command::Screenshot);
+        let mut ev = Vec::new();
+        s.drain_events(&mut ev);
+        ev.into_iter()
+            .filter_map(|e| match e {
+                Event::Screenshot(shot) => Some((shot.display.0, shot.width, shot.height)),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(shot(&mut s), [(1, 130, 130)]);
+
     let (at, _) = s.schema().expect("a snapshot");
     let mut again = open(Some(at));
     assert_eq!(again.pose(), Some(1), "closed when it was saved");
     again.command(to("open"));
     let _ = again.run(GuestDuration::Steps(10));
-    assert_eq!(again.pose(), Some(0));
+    assert_eq!((again.pose(), shot(&mut again)), (Some(0), vec![(0, 640, 200)]));
 }
 
 /// The session hands out a picture of each display: the wide inner one first, then the cover's, both dark before any

@@ -17,15 +17,17 @@ use crate::screen::Screen;
 use crate::session::{ScnSection, Session};
 
 impl Session {
-    /// [`Command::Screenshot`]: the main display's frame now, logged.
+    /// [`Command::Screenshot`]: the frame now of the display that is seen ([`Session::display_seen`]), logged.
     pub(super) fn screenshot(&mut self, c: &Command, steps: u64) {
         self.copy_frames(Screen::copy);
-        let shot = self.frames().into_iter().next().map(|main| Shot {
-            display: main.display,
+        let seen = self.display_seen();
+        let frame = self.frames().into_iter().find(|f| f.display == seen);
+        let shot = frame.map(|f| Shot {
+            display: f.display,
             step: steps,
-            width: main.width,
-            height: main.height,
-            rgb: main.rgb.to_vec(),
+            width: f.width,
+            height: f.height,
+            rgb: f.rgb.to_vec(),
             cause: ShotCause::Command,
         });
         self.drivers.events.extend(shot.map(Event::Screenshot));

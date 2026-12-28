@@ -18,7 +18,7 @@ pub use ngfxe_emu_core::surface::{
 use ngfxe_assembly::AnyNode;
 use ngfxe_desc::{Connector, KeyFunction, Pose};
 use ngfxe_emu_core::surface::PhoneIo;
-use ngfxe_emu_proto::common::MediaSlot;
+use ngfxe_emu_proto::common::{DisplayId, MediaSlot};
 
 use crate::Session;
 
@@ -74,6 +74,14 @@ impl Session {
                 node.and_then(|n| n.switch(at.switch)) == Some(at.position)
             })
         })
+    }
+
+    /// The display a person looks at now, by its place among the machine's: the first of those seen in the phone's
+    /// position, a clamshell's cover while it is closed; the main one on a phone of one shape.
+    #[must_use]
+    pub fn display_seen(&self) -> DisplayId {
+        let seen = self.pose().and_then(|at| self.poses().get(at)?.displays.first());
+        DisplayId(seen.copied().unwrap_or_default())
     }
 
     /// The phone's lights as lit now, in the board's order (such as the display's and the keypad's).

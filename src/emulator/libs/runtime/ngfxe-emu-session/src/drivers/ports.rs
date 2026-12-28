@@ -133,12 +133,12 @@ pub(crate) fn display0(nodes: &[AnyNode]) -> Option<&dyn FrameSource> {
     nodes.iter().find_map(|n| n.display(0))
 }
 
-/// A display's frame now as a [`Shot`] of the first display ([`display0`]), taken for `cause`.
-pub(crate) fn frame_shot(d: &dyn FrameSource, step: u64, cause: ShotCause) -> Option<Shot> {
+/// The frame now of the machine's `display`, which `d` shows, as a [`Shot`] taken for `cause`.
+pub(crate) fn frame_shot(display: DisplayId, d: &dyn FrameSource, step: u64, cause: ShotCause) -> Option<Shot> {
     let (w, h) = d.size();
     let mut rgb = alloc::vec![0u8; usize::from(w) * usize::from(h) * 3];
     d.rgb888(&mut rgb).then_some(Shot {
-        display: DisplayId(0),
+        display,
         step,
         width: w,
         height: h,
@@ -174,7 +174,7 @@ impl ScenarioIo for ScnIo<'_> {
         let Some(d) = display0(self.nodes) else {
             return;
         };
-        if let Some(shot) = frame_shot(d, self.steps, ShotCause::Scenario(String::from(path))) {
+        if let Some(shot) = frame_shot(DisplayId(0), d, self.steps, ShotCause::Scenario(String::from(path))) {
             self.shots.push((out.len(), shot));
         }
     }
