@@ -402,17 +402,32 @@ fn every_row_round_trips_on_256_seeded_samples() {
 }
 
 /// The encoding round trip in the revision-2 reading: every Table 6-1 instruction row, the six extended-register rows
-/// among them, the tools' form and `NOP_16` round-trip the same way; the Lead3's own rows are no rows there.
+/// among them, the tools' form, `NOP_16` and the two loads of MDP05 and MDP67 round-trip the same way; the Lead3's
+/// other rows are no rows there.
 #[test]
 fn every_table_6_1_row_round_trips_in_the_revision_2_reading() {
-    assert_eq!(round_trip(Rows::Rev2, 0x0D11_2E72), 393 - 5 + 2);
-    // the Lead3's own rows: an MDP move and copr(k6) are unassigned sub-codes in revision 2; NOP_16 (R2-NOP16) and an
-    // extended-register row decode
-    let mdp = encode_bits("0001011E xxxxxkkk kkkk0001", &[(b'k', 0x40)], false, None, &[]).unwrap();
-    let mut b = mdp.bytes().to_vec();
-    b.push(0x20);
-    assert_eq!(decode_with(&b, Rows::Rev2).form, Form::Unknown(Unknown::Code(b[0])));
-    assert!(decode_with(&b, Rows::Lead3).known().is_some());
+    assert_eq!(round_trip(Rows::Rev2, 0x0D11_2E72), 393 - 5 + 4);
+    // the Lead3's own rows: an MDP constant or store and copr(k6) are unassigned sub-codes in revision 2; an MDP load
+    // (R2-MDP-LOAD), NOP_16 (R2-NOP16) and an extended-register row decode
+    let k7 = |bits: &str| encode_bits(bits, &[(b'k', 0x40)], false, None, &[]).unwrap();
+    let smem = |bits: &str| encode_bits(bits, &[(b'M', 0x61)], false, None, &[]).unwrap();
+    for (mdp, rev2) in [
+        (k7("0001011E xxxxxkkk kkkk0001"), false),
+        (k7("0001011E xxxxxkkk kkkk0010"), false),
+        (smem("11011100 MMMMMMMM 1101xx10"), true), // not-a-model-name: an opcode bit pattern
+        (smem("11011100 MMMMMMMM 1110xx10"), true), // not-a-model-name: an opcode bit pattern
+        (smem("11100101 MMMMMMMM 110110xx"), false),
+        (smem("11100101 MMMMMMMM 111010xx"), false),
+    ] {
+        let mut b = mdp.bytes().to_vec();
+        b.push(0x20);
+        assert!(decode(&b).known().is_some());
+        if rev2 {
+            assert_eq!(decode_with(&b, Rows::Rev2), decode(&b));
+        } else {
+            assert_eq!(decode_with(&b, Rows::Rev2).form, Form::Unknown(Unknown::Code(b[0])));
+        }
+    }
     assert_eq!(
         decode_with(&[0x5E, 0x40, 0x20], Rows::Rev2).form,
         Form::Unknown(Unknown::Code(0x5E))

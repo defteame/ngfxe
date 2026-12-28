@@ -2,14 +2,15 @@
 
 //! The CPU registers' loads and stores: `MOV k7/k9/k12/k16, reg` (SPRU374G p. 5-268), `MOV Smem, reg` and
 //! `MOV dbl(Lmem), RETA` (5-265), `MOV reg, Smem` and `MOV RETA, dbl(Lmem)` (5-316), `MOV TAx, SP/SSP/CDP/CSR/BRCx`
-//! (5-276), `MOV SP/SSP/CDP/BRCx/RPTC, TAx` (5-278), with the Lead3's MDP05/MDP67 forms (`L3-MDP-K7`,
-//! `L3-MDP-LOAD`, `L3-MDP-STORE`) \[C:doc\].
+//! (5-276), `MOV SP/SSP/CDP/BRCx/RPTC, TAx` (5-278) \[C:doc\], with the Lead3's MDP05/MDP67 forms (`L3-MDP-K7`,
+//! `L3-MDP-LOAD`, `L3-MDP-STORE`), of which revision 2 has the loads (`R2-MDP-LOAD`).
 
 use crate::bus::C55xBus;
+use crate::config::PageModel;
 use crate::cost::CostClass;
 use crate::exec::{Exec, field};
 use crate::predecode::Op;
-use crate::regs::PROG_MASK;
+use crate::regs::{PAGE_MASK, PROG_MASK};
 use crate::stop::Stop;
 use crate::unit::{Table, ea};
 
@@ -38,7 +39,7 @@ pub(super) fn register<B: C55xBus, const P: bool>(t: &mut Table<B, P>) {
     t.on("01111000 kkkkkkkk kkkkkkkk xxx0110x", |x, o| k_to(x, o, Cpu::Bsa(3)));
     t.on("01111000 kkkkkkkk kkkkkkkk xxx0111x", |x, o| k_to(x, o, Cpu::Bsa(4)));
     t.on("01111000 kkkkkkkk kkkkkkkk xxx1000x", |x, o| k_to(x, o, Cpu::Sp));
-    // MOV Smem, reg (Table 5-1) and the Lead3's MOV Smem, MDP05/MDP67
+    // MOV Smem, reg (Table 5-1) and MOV Smem, MDP05/MDP67
     t.on("11011100 MMMMMMMM 0000xx10", |x, o| smem_to(x, o, Cpu::Dp));
     t.on("11011100 MMMMMMMM 0001xx10", |x, o| smem_to(x, o, Cpu::Cdp));
     t.on("11011100 MMMMMMMM 0010xx10", |x, o| smem_to(x, o, Cpu::Bsa(0)));
@@ -52,8 +53,8 @@ pub(super) fn register<B: C55xBus, const P: bool>(t: &mut Table<B, P>) {
     t.on("11011100 MMMMMMMM 1010xx10", |x, o| smem_to(x, o, Cpu::Bk(1)));
     t.on("11011100 MMMMMMMM 1011xx10", |x, o| smem_to(x, o, Cpu::Bk(2)));
     t.on("11011100 MMMMMMMM 1100xx10", |x, o| smem_to(x, o, Cpu::Dph)); // not-a-model-name: an opcode bit pattern
-    t.on("11011100 MMMMMMMM 1101xx10", |x, o| smem_to(x, o, Cpu::Mdp05)); // not-a-model-name: an opcode bit pattern
-    t.on("11011100 MMMMMMMM 1110xx10", |x, o| smem_to(x, o, Cpu::Mdp67)); // not-a-model-name: an opcode bit pattern
+    t.on("11011100 MMMMMMMM 1101xx10", |x, o| smem_to_page(x, o, 0..6)); // not-a-model-name: an opcode bit pattern
+    t.on("11011100 MMMMMMMM 1110xx10", |x, o| smem_to_page(x, o, 6..8)); // not-a-model-name: an opcode bit pattern
     t.on("11011100 MMMMMMMM 1111xx10", |x, o| smem_to(x, o, Cpu::Pdp));
     t.on("11011100 MMMMMMMM x000xx11", |x, o| smem_to(x, o, Cpu::Csr));
     t.on("11011100 MMMMMMMM x001xx11", |x, o| smem_to(x, o, Cpu::Brc(0)));
@@ -110,6 +111,27 @@ fn smem_to<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, o: &Op<B>, c: Cpu)
     let ea = ea::smem(x, o)?;
     let v = x.read16(ea)?;
     cpu_set(x, c, v);
+    Ok(())
+}
+
+/// `MOV Smem, MDP05/MDP67`: the page of AR0–AR5 or of AR6 and AR7 (`pointers`). The Lead3 keeps each in a register
+/// (`L3-MDP-LOAD`). On revision 2 every pointer has a page part of its own, and the load sets those of its pointers:
+/// concluded from the picture coders of an OMAP1510 phone, which behind it load a pointer's low half alone and read the
+/// whole pointer (`R2-MDP-LOAD` \[D\]).
+fn smem_to_page<B: C55xBus, const P: bool>(
+    x: &mut Exec<'_, B, P>,
+    o: &Op<B>,
+    pointers: core::ops::Range<u8>,
+) -> Result<(), Stop> {
+    if x.cfg().page == PageModel::Lead3Mdp {
+        return smem_to(x, o, if pointers.start == 0 { Cpu::Mdp05 } else { Cpu::Mdp67 });
+    }
+    let ea = ea::smem(x, o)?;
+    let page = x.read16(ea)? as u8 & PAGE_MASK;
+    for n in pointers {
+        x.wrote(field::arh(n));
+        x.put_arh(n, page);
+    }
     Ok(())
 }
 

@@ -762,8 +762,8 @@ fn programs_run_soft_dual_packets() {
 }
 
 /// Revision 2 decodes the packets of the rows both readings have as the Lead3 does, and has the rows of an extended
-/// register as members too, the tools' store among them (`R2-SOFT-DUAL`, `R2-XA-STORE`), which the Lead3 has not. It
-/// has none with a member of the Lead3's own encodings.
+/// register as members too, the tools' store among them (`R2-SOFT-DUAL`, `R2-XA-STORE`), which the Lead3 has not. The
+/// loads of MDP05 and MDP67 are members in both (`R2-MDP-LOAD`), the Lead3's other encodings in its own alone.
 #[test]
 fn revision_2_has_the_packets_of_its_own_rows() {
     let (d, r2) = (l3(), Decoder::new(R));
@@ -786,12 +786,13 @@ fn revision_2_has_the_packets_of_its_own_rows() {
         "but for the extended registers' the same members of Table 6-1's"
     );
     let mar = enc(R, 33, &[0, 16, arr(5)]);
-    for (id, form) in [("L3-MDP-LOAD", 0), ("L3-MDP-STORE", 0)] {
+    for (id, form, both) in [("L3-MDP-LOAD", 0, true), ("L3-MDP-STORE", 0, false)] {
         let row = delta_row(id, form).0;
         let vals: Vec<u32> = d.layout(row).fields.iter().map(|_| 1).collect();
         let bytes = pack(&enc(L3, row, &vals), &mar, None);
         assert!(matches!(d.decode(&bytes), RawDecode::SoftDual { .. }), "{id}");
-        assert_eq!(r2.decode(&bytes), refused(&bytes), "{id}");
+        let want = if both { d.decode(&bytes) } else { refused(&bytes) };
+        assert_eq!(r2.decode(&bytes), want, "{id}");
     }
     let word = enc(R, 229, &[tr(1), 0x01]);
     for row in extended {

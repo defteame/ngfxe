@@ -226,12 +226,13 @@ pub struct Row {
 }
 
 /// The delta rows a revision-2 core has too, by its own firmware's evidence: the soft-dual packets (`R2-SOFT-DUAL`) and
-/// `NOP_16` (`R2-NOP16`), both of which SPRU374G describes without an opcode.
-const REV2_TOO: [&str; 2] = [L3_SD, L3_NOP16];
+/// `NOP_16` (`R2-NOP16`), both of which SPRU374G describes without an opcode, and the loads `MOV Smem, MDP05/MDP67`
+/// (`R2-MDP-LOAD`), which set the pointers' own page parts there.
+const REV2_TOO: [&str; 3] = [L3_SD, L3_NOP16, L3_MDP_LOAD];
 
 impl Row {
-    /// Whether the reading `rows` has this row: Table 6-1's in both, the Lead3's own in its own but for the two a
-    /// revision-2 core has too, and the tools' form in revision 2's.
+    /// Whether the reading `rows` has this row: Table 6-1's in both, the Lead3's own in its own but for the three
+    /// deltas a revision-2 core has too, and the tools' form in revision 2's.
     #[must_use]
     pub fn is_in(&self, rows: crate::decode::Rows) -> bool {
         match (rows, self.cite) {
@@ -372,7 +373,7 @@ pub const R2_XA_STORE: &str = "R2-XA-STORE";
 pub const L3_MDP_K7: &str = "L3-MDP-K7";
 
 /// `MOV Smem, MDP05/MDP67`: the `MOV Smem, DPH` family's codes `1101`/`1110`, between DPH (`1100`) and PDP (`1111`).
-/// Its delta-register row.
+/// Its delta-register row; `R2-MDP-LOAD` holds what a revision-2 core does with them.
 pub const L3_MDP_LOAD: &str = "L3-MDP-LOAD";
 
 /// `MOV MDP05/MDP67, Smem`: the `MOV DPH, Smem` family's codes `1101`/`1110`.

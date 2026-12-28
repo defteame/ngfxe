@@ -399,6 +399,74 @@ fn amar_and_amov_load_a_23_bit_address() {
     assert!(matches!(stop(&mut c, &mut bus), Stop::Invalid(_)));
 }
 
+/// `MOV Smem, MDP05` and `MOV Smem, MDP67`.
+const MOV_SMEM_MDP: [&str; 2] = ["11011100 MMMMMMMM 1101xx10", "11011100 MMMMMMMM 1110xx10"]; // not-a-model-name: opcode bit patterns
+
+#[test]
+fn a_page_load_on_revision_2_sets_the_pointers_own_page_parts() {
+    // the delta register's R2-MDP-LOAD [D]. A film decoder's order: MOV *AR0, MDP67, then the low half alone,
+    // MOV *AR1, AR7, then the whole pointer, MOV XAR7, AC0, and a word through it, MOV *AR7, T0
+    let mut a = Asm::default();
+    a.ins(MOV_SMEM_MDP[1], &[(b'M', ar(0, 0))], None, &[]);
+    a.ins(a_unit::MOV_SMEM_DST, &[(b'M', ar(1, 0)), (b'D', 15)], None, &[]);
+    a.ins(MOV_X_X, &[(b'X', 15), (b'Y', 0)], None, &[]);
+    a.ins(a_unit::MOV_SMEM_DST, &[(b'M', ar(7, 0)), (b'D', 4)], None, &[]);
+    let (mut c, mut bus) = core(Config::rev2(), &a);
+    let r = c.regs_mut();
+    (r.arh, r.ar[0], r.ar[1], r.ar[6], r.ar[7]) = ([1, 1, 2, 3, 4, 5, 0x7F, 0x7F], 0x0300, 0x0301, 0x1111, 0x7777);
+    poke(&mut c, &mut bus, 0x01_0300, 0xFF93); // the page's 7 bits: 13h
+    poke(&mut c, &mut bus, 0x01_0301, 0x3456);
+    poke(&mut c, &mut bus, 0x13_3456, 0xBEEF);
+    step(&mut c, &mut bus);
+    let r = c.regs();
+    assert_eq!(r.arh, [1, 1, 2, 3, 4, 5, 0x13, 0x13], "AR6H and AR7H alone");
+    assert_eq!((r.ar[6], r.ar[7]), (0x1111, 0x7777), "the low halves stay");
+    assert_eq!((r.mdp05, r.mdp67), (0, 0), "no page register of the Lead3's");
+    step(&mut c, &mut bus);
+    step(&mut c, &mut bus);
+    assert_eq!(c.regs().ac[0], 0x00_0013_3456, "the whole pointer");
+    step(&mut c, &mut bus);
+    assert_eq!(c.regs().t[0], 0xBEEF);
+    // the pointer first and the page behind it, the same decoder's other order: the page moves the pointer set already
+    let mut a = Asm::default();
+    a.ins(a_unit::MOV_SMEM_DST, &[(b'M', ar(1, 0)), (b'D', 14)], None, &[]);
+    a.ins(MOV_SMEM_MDP[1], &[(b'M', ar(0, 0))], None, &[]);
+    a.ins(a_unit::MOV_SMEM_DST, &[(b'M', ar(6, 1)), (b'D', 4)], None, &[]);
+    let (mut c, mut bus) = core(Config::rev2(), &a);
+    let r = c.regs_mut();
+    (r.arh, r.ar[0], r.ar[1]) = ([1; 8], 0x0300, 0x0301);
+    poke(&mut c, &mut bus, 0x01_0300, 0x0013);
+    poke(&mut c, &mut bus, 0x01_0301, 0x3456);
+    poke(&mut c, &mut bus, 0x13_3456, 0xBEEF);
+    for _ in 0..3 {
+        step(&mut c, &mut bus);
+    }
+    assert_eq!((c.regs().t[0], c.regs().arh[6], c.regs().ar[6]), (0xBEEF, 0x13, 0x3457));
+    // MOV *AR3+, MDP05: AR0H to AR5H, the operand's own pointer among them, which has moved in the page it had
+    let (mut c, mut bus) = one_rev2(MOV_SMEM_MDP[0], &[(b'M', ar(3, 0b0001))], None);
+    let r = c.regs_mut();
+    (r.arh, r.ar[3]) = ([1; 8], 0x0300);
+    poke(&mut c, &mut bus, 0x01_0300, 0x0005);
+    step(&mut c, &mut bus);
+    let r = c.regs();
+    assert_eq!((r.arh, r.ar[3]), ([5, 5, 5, 5, 5, 5, 1, 1], 0x0301));
+    // under the Lead3 the same bytes load the register that pages them (L3-MDP-LOAD)
+    let (mut c, mut bus) = one(MOV_SMEM_MDP[0], &[(b'M', ar(3, 0))], None, &[]);
+    let r = c.regs_mut();
+    (r.arh, r.ar[3]) = ([1; 8], 0x0300);
+    poke(&mut c, &mut bus, 0x0300, 0x0005);
+    step(&mut c, &mut bus);
+    assert_eq!((c.regs().arh, c.regs().mdp05), ([1; 8], 5));
+    // a constant and a store stay stops on revision 2: no code here has them
+    for (bits, fields) in [
+        ("0001011E xxxxxkkk kkkk0010", [(b'k', 0x40)]),
+        ("11100101 MMMMMMMM 111010xx", [(b'M', ar(3, 0))]),
+    ] {
+        let (mut c, mut bus) = one_rev2(bits, &fields, None);
+        assert!(matches!(stop(&mut c, &mut bus), Stop::NotInModel(_)), "{bits}");
+    }
+}
+
 #[test]
 fn a_23_bit_register_to_and_from_a_long_word() {
     // MOV dbl(Lmem), XAdst (p. 5-270): the long word's bits 22-0; *AR3+ steps by 2

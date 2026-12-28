@@ -373,7 +373,8 @@ fn unimplemented_rows_and_deltas_outside_revision_2_stop() {
         run(&mut c, &mut bus, 1);
         assert_eq!(c.regs().pc, CODE + 3);
     }
-    // MOV #40h, MDP05, a Lead3 delta: runs on the Lead3, stops under revision 2
+    // MOV #40h, MDP05, a Lead3 delta: runs on the Lead3, stops under revision 2 (which has the loads from memory alone:
+    // R2-MDP-LOAD)
     let (mut c, mut bus) = core_with(Config::lead3(), &[0x16, 0x04, 0x01]);
     run(&mut c, &mut bus, 1);
     assert_eq!(c.regs().mdp05, 0x40);

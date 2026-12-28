@@ -17,9 +17,9 @@
 //!
 //! Two readings of the rows ([`Rows`], [`decode_with`]): the Lead3's (the default, [`decode`]) takes Table 6-1's rows
 //! and the Lead3 rows (the MDP moves and `NOP_16` decode, the six extended-register rows are listed stops); the
-//! revision-2 reading takes Table 6-1's rows and the form TI's tools write otherwise ([`Cite::Tools`]; the
-//! extended-register rows decode, and the Lead3 rows are no rows). The core's page model picks one
-//! (`PageModel::Lead3Mdp`, `PageModel::Rev2`); the manuals' conformance suites run on the revision-2 reading.
+//! revision-2 reading takes Table 6-1's rows, the form TI's tools write otherwise ([`Cite::Tools`]) and the Lead3 rows
+//! a revision-2 core's code has too ([`Row::is_in`]; the extended-register rows decode). The core's page model picks
+//! one (`PageModel::Lead3Mdp`, `PageModel::Rev2`); the manuals' conformance suites run on the revision-2 reading.
 //!
 //! Unknown is never silent: a first byte no row starts with, a following bit pattern no row of that head assigns, a
 //! listed Lead3 form whose decode is unknown ([`crate::table::Role::Stop`]), a qualifier byte where an instruction
@@ -310,9 +310,10 @@ pub enum Rows {
     #[default]
     Lead3,
     /// Revision 2's: Table 6-1's rows, the store of a 23-bit register as TI's tools write it ([`Cite::Tools`]),
-    /// `NOP_16` and the soft-dual packets ([`Row::is_in`]). The extended-register rows decode, and the Lead3's own rows
-    /// are no rows (an MDP move is an [`Unknown::Code`]). The reading of a revision-2 core's firmware, of the manuals'
-    /// conformance suites and of the row differential in `PageModel::Rev2`.
+    /// `NOP_16`, the loads of MDP05 and MDP67 and the soft-dual packets ([`Row::is_in`]). The extended-register rows
+    /// decode, and the Lead3's other rows are no rows (an MDP constant or store is an [`Unknown::Code`]). The reading
+    /// of a revision-2 core's firmware, of the manuals' conformance suites and of the row differential in
+    /// `PageModel::Rev2`.
     Rev2,
 }
 

@@ -1187,7 +1187,8 @@ fn store_extended(c: &mut Ctx<'_>) -> R {
 
 /// The delta rows the register adopts: the Lead3's (`L3-MDP-K7`, `L3-MDP-LOAD`, `L3-MDP-STORE`, `L3-NOP16`), the page
 /// registers MDP05/MDP67 loaded from a 7-bit constant or a data word, or stored, as the DPH family does DPH, and
-/// `nop_16`, which does nothing; and the tools' form of a 23-bit register's store (`R2-XA-STORE`).
+/// `nop_16`, which does nothing; and the tools' form of a 23-bit register's store (`R2-XA-STORE`). Revision 2 has no
+/// page register beside a pointer's own page part: a load there sets AR0H to AR5H, or AR6H and AR7H (`R2-MDP-LOAD`).
 fn delta(c: &mut Ctx<'_>) -> R {
     let f = crate::decode::delta_form(crate::shared::RowId(c.row())).ok_or_else(|| c.undef("mov: row not handled"))?;
     let page = if f.form == 0 { Reg::Mdp05 } else { Reg::Mdp67 };
@@ -1199,8 +1200,12 @@ fn delta(c: &mut Ctx<'_>) -> R {
             c.set(page, u64::from(k & mask));
         }
         "L3-MDP-LOAD" => {
-            let w = c.rd_smem()?;
-            c.set(page, u64::from(w & 0x7F));
+            let v = u64::from(c.rd_smem()? & 0x7F);
+            match (c.cfg.model, f.form) {
+                (PageModel::Lead3Mdp, _) => c.set(page, v),
+                (PageModel::Rev2, 0) => (0..6).for_each(|n| c.set(Reg::Arh(n), v)),
+                (PageModel::Rev2, _) => (6..8).for_each(|n| c.set(Reg::Arh(n), v)),
+            }
         }
         "L3-MDP-STORE" => {
             let v = c.reg(page) as u16;

@@ -286,6 +286,37 @@ fn the_delta_forms_execute() {
     assert_eq!(m.st.pc, CODE + code.len() as u32);
 }
 
+/// Revision 2 has the page registers' loads with an effect of their own (`R2-MDP-LOAD`): `MDP67 = *AR0` sets AR6H and
+/// AR7H and leaves the low halves, so `AR7 = *AR1` behind it makes XAR7 whole; `MDP05 = *AR0` sets AR0H to AR5H, the
+/// operand's own pointer's page among them. The constant and the store are no encodings there.
+#[test]
+fn the_page_loads_set_the_pointers_page_parts_on_revision_2() {
+    let load = |form: u8| enc(R, delta_row("L3-MDP-LOAD", form).0, &[ar(0)]);
+    let mut st = state(R);
+    st.arh = [1, 1, 2, 3, 4, 5, 0x7F, 0x7F];
+    (st.ar[0], st.ar[1], st.ar[6], st.ar[7]) = (0x0200, 0x0300, 0x1111, 0x7777);
+    let mut mm = Memory::new(7);
+    mm.set_data(0x01_0200, 0xFF92); // the page's 7 bits: 12h
+    mm.set_data(0x01_0300, 0x3456);
+    let code = [load(1), enc(R, 229, &[8 + 7, ar(1)]), load(0)].concat();
+    let mut m = machine(R, st, mm, &code);
+    steps(&mut m, 2);
+    assert_eq!(m.st.arh, [1, 1, 2, 3, 4, 5, 0x12, 0x12]);
+    assert_eq!((m.st.ar[6], m.st.ar[7]), (0x1111, 0x3456));
+    steps(&mut m, 1);
+    assert_eq!(m.st.arh, [0x12; 8]);
+    assert_eq!((m.st.mdp05, m.st.mdp67, m.st.ar[0]), (0, 0, 0x0200));
+    let r2 = Decoder::new(R);
+    for (id, form) in [
+        ("L3-MDP-K7", 0),
+        ("L3-MDP-K7", 1),
+        ("L3-MDP-STORE", 0),
+        ("L3-MDP-STORE", 1),
+    ] {
+        assert!(!r2.has_row(delta_row(id, form).0), "{id}");
+    }
+}
+
 /// The Lead3's MMRs (`L3-MMR-*`, `L3-ALIAS-OPEN`): ST2 at 4Bh, SSP at 4Ch; 37h returns the idle requests and the cache
 /// clear once acted on, and a write changes nothing (the firmware's handlers write it back when they restore their
 /// context: the trace replay); 5Ch stops in both models; the alias 06h is a plain view of ST0 under the Lead3 (its ACOV

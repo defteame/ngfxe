@@ -119,12 +119,13 @@ fn decode_reference_against_itself() {
     let mut ut = RefUnderTest::new();
     let r = decode_differential(&mut ut, &both_models(), seed(), 8, 2000);
     clean(&r, "decode");
-    // Table 6-1's rows, nop_16 and the two soft-dual classes in both models, the register's other adopted encodings in
-    // their own
-    let rows = 393 + DELTA_FORMS.len();
-    assert_eq!(r.rows.len(), rows + 2);
+    // Table 6-1's rows and the two soft-dual classes in both models, the register's adopted encodings in those that have
+    // them
+    assert_eq!(r.rows.len(), 393 + DELTA_FORMS.len() + 2);
+    let has = |m: PageModel| DELTA_FORMS.iter().filter(|f| f.is_in(m)).count();
+    let rows = 2 * 393 + has(PageModel::Rev2) + has(PageModel::Lead3Mdp);
     let soft = 2 * 2 * 8 * SOFT_DUAL_WEIGHT as usize;
-    assert_eq!(r.cases as usize, (393 + rows + 1) * 8 + soft + 2 * 2000);
+    assert_eq!(r.cases as usize, rows * 8 + soft + 2 * 2000);
     for f in SoftForm::ALL {
         assert_eq!(r.rows[&f.row().0].0 as usize, soft / 2, "{f:?}");
     }

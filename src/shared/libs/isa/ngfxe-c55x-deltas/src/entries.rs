@@ -87,9 +87,53 @@ pub const ENTRIES: &[Entry] = &[
             ),
         ],
         hypothesis: "loads the page register from memory; its length is the family's (3 bytes plus the operand's \
-                     extension and qualifiers)",
+                     extension and qualifiers). A revision-2 core has the two codes with an effect of its own \
+                     (R2-MDP-LOAD)",
         test: "the ISR runs' context restores: the page registers popped equal those pushed",
         knob: "PageModel { Rev2, Lead3Mdp }, default Lead3Mdp",
+    },
+    Entry {
+        id: "R2-MDP-LOAD",
+        kind: Kind::Encoding,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "on a revision-2 core the loads of MDP05 and MDP67 (L3-MDP-LOAD) set the pointers' own page parts, AR0H \
+                to AR5H and AR6H and AR7H",
+        pattern: "1101 1100 AAAA AAAI 1101 xx10 (MDP05); 1101 1100 AAAA AAAI 1110 xx10 (MDP67)", // not-a-model-name: opcode bit patterns
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU374G",
+                "a revision-2 pointer has its page in ARnH, and Table 6-1 leaves the two codes free; no TI text here \
+                says what this core does with them",
+            ),
+            ev(
+                Tag::C,
+                "omap-coders",
+                "the two film coders have 103 such loads, 47 in the decoder (4 of MDP05, 43 of MDP67) and 56 in the \
+                encoder (52 and 4); no file has a constant for either register (L3-MDP-K7) or a store of one \
+                (L3-MDP-STORE)",
+            ),
+            ev(
+                Tag::D,
+                "omap-coders",
+                "at 43 of the places (45 in the second phone) the pointer's low half alone is loaded behind the page \
+                and the pointer is then used, and at eight of them, 4A6Ah to 4EB1h of the decoder's code, the whole of \
+                XAR7 is read: with a page that stayed apart, or did nothing, the pointer would keep an older page",
+            ),
+            ev(
+                Tag::D,
+                "omap-coders",
+                "at 7B0Ah of the decoder AR6 is loaded first, MDP67 behind it and AR6 used then: the load moves a \
+                pointer set already. No place wants an older page kept",
+            ),
+        ],
+        hypothesis: "the word's bits 6-0 go to the page part of each pointer the register pages on the Lead3, in the \
+                     execute phase, the low halves unchanged. The constants and the stores, which no code here has, \
+                     stay no encodings of a revision-2 core and stop",
+        test: "the core's tests/a_unit.rs (both orders, the whole pointer read); the decode and row differentials and \
+               the mode matrices in the revision-2 model",
+        knob: "PageModel { Rev2, Lead3Mdp }",
     },
     Entry {
         id: "L3-MDP-STORE",
