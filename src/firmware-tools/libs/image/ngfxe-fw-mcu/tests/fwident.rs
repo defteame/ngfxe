@@ -48,6 +48,19 @@ fn shapes() {
         (id.version.as_str(), id.date.as_str(), id.product.as_str()),
         ("4.55.01", "06-10-2005", "RA-2")
     );
+
+    // the 7710's modem images: no space after the V, a second number of three digits (4.10.0's, 0x01243AD8), the
+    // earliest with a letter
+    for (text, version, date) in [
+        ("V2.300\n08-06-05\nRM-12\n7710\n(c) Nokia.", "2.300", "08-06-05"),
+        ("Vp2.200\n03-11-04\nRM-12\n7710\n(c) Nokia.", "p2.200", "03-11-04"),
+    ] {
+        let id = ident_at(text, 0xAD8).unwrap();
+        assert_eq!(
+            (id.version.as_str(), id.date.as_str(), id.product.as_str(), id.va),
+            (version, date, "RM-12", BASE + 0xAD8)
+        );
+    }
 }
 
 #[test]
@@ -65,6 +78,11 @@ fn near_misses() {
     for version in ["4.55.1", "4.55.011", "4.55.", "4.55.01.02"] {
         let text = format!("V {version}\n06-10-2005\nRA-2\n");
         assert_eq!(ident_at(&text, 0x10), Err(IdentError::NotFound), "{version}");
+    }
+    // a second number of four digits, one of three with a third number after it, two spaces, a small v
+    for start in ["V2.3000", "V2.300.01", "V  2.300", "v2.300"] {
+        let text = format!("{start}\n08-06-05\nRM-12\n");
+        assert_eq!(ident_at(&text, 0x10), Err(IdentError::NotFound), "{start}");
     }
     // a version without its dot
     assert_eq!(ident_at("V 408\n03-11-03\nRH-20\n", 0x10), Err(IdentError::NotFound));
@@ -170,7 +188,8 @@ fn bb5_shapes() {
 
 #[test]
 fn bb5_near_misses() {
-    // no dot, a leading dot, no digit, a three-digit year, mixed separators, a 25-character version
+    // no dot, a leading dot, no digit, a three-digit year, mixed separators, a 25-character version, no space after
+    // the V
     for text in [
         "V 0621\n03-04-09\nRM-443\n",
         "V .621\n03-04-09\nRM-443\n",
@@ -178,6 +197,7 @@ fn bb5_near_misses() {
         "V 06.21\n03-04-200\nRM-443\n",
         "V 06.21\n03-04.09\nRM-443\n",
         "V 0123456789.012345678901234\n03-04-09\nRM-443\n",
+        "V06.21\n03-04-09\nRM-443\n",
     ] {
         assert_eq!(bb5_at(text, 0x10), Err(IdentError::NotFound), "{text:?}");
     }
