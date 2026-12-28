@@ -17,8 +17,10 @@ wordmark and the update notice are `@ngfxe/brand`'s); no page imports another pa
   (`search-field`), a field with a prefix letter (`prefix-input`) and a splitter between two panes (`splitter`).
 - `@ngfxe/ui-kit/patterns/<name>`: `dialog`, `bottom-sheet`, `command-palette`; `@ngfxe/ui-kit/frame/<name>`:
   `AppFrame`, the page in slots (bars, rail, stage, overlays).
-- `@ngfxe/ui-kit/registry`, `layout`, `env`, `overlay`, `storage`: commands and their placements; the density, the
-  pointers and the orientation; the environment; the open overlays; guarded page storage.
+- `@ngfxe/ui-kit/registry`, `layout`, `frame`, `env`, `overlay`, `storage`: commands and their placements; the density,
+  the pointers and the orientation; the page's size, boxes and points in its own directions
+  ([the frame](../../../../../docs/architecture/ui.md#the-frame)); the environment; the open overlays; guarded page
+  storage.
 - `@ngfxe/ui-kit/theme`, `ThemeProvider`, `tokens`: the appearance (colour mode, hue, density) and its provider; a
   token's value read back where code needs a number.
 - `@ngfxe/ui-kit/styles.css`: Tailwind CSS v4 over the token contract; a page imports it first, then the theme's

@@ -50,7 +50,7 @@ order.
 | composites | the kit's `src/components/` | SectionLabel and SectionHead, Segmented, RadioCards, [the forms' parts](#forms) (FormRow, FormSection, KeyValueList), List and its rows, Tile, PanelHeader, Meter, Level, FormField, FilePick, ChoiceRow, Table, Empty … |
 | presentation | the kit's `Menu`, `Tip`, `Dialog`, `BottomSheet`, `Toaster` | one API, drawn as the device's own: a dropdown or an action sheet, a tooltip or nothing, a centred dialog or a bottom sheet |
 | frame | the kit's `src/frame/AppFrame.tsx`; the app's shells and its stage (`features/phone/stage/StageArea.tsx`) | the page in slots: the bars, a rail and a panel, the stage, overlays |
-| layout | the kit's `src/layout.ts`, `src/env.ts`, `src/overlay.ts`; the app's `shared/layout/` | the layout model (`useLayout()`: the density, the pointers, a phone-shaped window, the orientation), `usePresentation()`, `DensityScope`; the app's `shellLayout()` and `ShellProvider` |
+| layout | the kit's `src/layout.ts`, `src/frame.ts`, `src/env.ts`, `src/overlay.ts`; the app's `shared/layout/` | [the page's frame](#the-frame), the layout model (`useLayout()`: the density, the pointers, a phone-shaped window, the orientation), `usePresentation()`, `DensityScope`; the app's `shellLayout()` and `ShellProvider` |
 | brand | `@ngfxe/brand` | what every ngfxe page shows alike: the wordmark, the desktop programs' update notice, the appearance's controls, and the project's addresses (`project.ts`). The project's links in a bar are the app's and the site's; the firmware studio and the catalog browser are tools, and name the project in About (the studio's) and Licences (the catalog's) |
 | previews | `@ngfxe/preview` | a phone's file in words and pictures: its kind, badges, facts, thumbnail and preview, the same in the app's Phone content and wherever else a file is shown |
 | registries | the app's `features/phone/registry/` | headless: the running phone's sections and commands, each registered once with the placements it feeds (`itemsFor(placement, ctx)`) |
@@ -691,6 +691,22 @@ From current practice for one React, Tailwind v4 and Radix codebase that serves 
   running phone's in one. A key, a row or a menu item runs a command by its id, from the state of the moment it runs.
   The palette is the kit's (`patterns/command-palette`). The skin editor keeps its own key resolver
   (`features/skin-editor/useCanvasKeys.ts`), and its keys are not in the palette, which only opens it (*Skin editor*).
+
+## The frame
+
+The page's frame (the kit's `src/frame.ts`) is the box the page lays itself out in: the window. For a phone that is held
+turned to the right (a face's `hold`), on a phone's screen that stands upright, it is the window with its sides swapped,
+lying a quarter turn to the left in it. A person who turns the screen as they would turn the phone then sees the page
+upright. Where the system turns the page itself, the window is already wide and the frame is the window.
+
+One function decides the turn (`pageTurn`), and `keepFrame` keeps it: `body` has the transform, so an overlay comes along,
+and `html` stays the window. An unturned page has no transform. Nothing else knows of the turn. A component asks the
+frame, not the browser:
+
+- in CSS `--app-w` and `--app-h` for the page's size, `--view-w` and `--view-h` for what an overlay may fill, and
+  `--safe-top`, `--safe-right`, `--safe-bottom` and `--safe-left` for the safe areas;
+- in code `useFrame()` for the size, `boxOf` for an element's box, `pointOf` for where a pointer is, `elementAt` for what
+  lies at a point. In an unturned page they are the browser's own numbers.
 
 ## The shells
 

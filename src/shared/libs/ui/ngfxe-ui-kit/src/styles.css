@@ -118,6 +118,43 @@
     height: 100%;
   }
 
+  /* the page's frame (`./frame.ts`): the window's height; the page's size; what an overlay may fill (the dynamic
+     viewport's own lengths, which in iOS's home-screen app are not the page's); the safe areas at the page's edges.
+     A script that keeps the frame sets `--window-h`, and `data-turned` with the turned page's size and transform; a
+     page without one is the window */
+  :root {
+    --window-h: 100dvh;
+    --app-w: 100%;
+    --app-h: var(--window-h);
+    --view-w: 100vw;
+    --view-h: 100dvh;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+  }
+
+  /* a page turned a quarter to the left: its head at the window's left edge, its left end at the window's foot. The
+     window keeps its size and scrolls nothing */
+  :root[data-turned] {
+    --app-w: var(--turned-w);
+    --app-h: var(--turned-h);
+    --view-w: var(--turned-w);
+    --view-h: var(--turned-h);
+    --safe-top: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-right, 0px);
+    --safe-left: env(safe-area-inset-bottom, 0px);
+    overflow: hidden;
+  }
+
+  :root[data-turned] > body {
+    width: var(--app-w);
+    height: var(--app-h);
+    transform: var(--turned);
+    transform-origin: 0 0;
+  }
+
   /* the themes ship no italic faces: never synthesise one */
   html {
     font-synthesis-style: none;

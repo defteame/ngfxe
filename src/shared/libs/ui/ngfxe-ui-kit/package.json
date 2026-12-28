@@ -11,6 +11,7 @@
     "./components/surface": "./src/components/surface.ts",
     "./components/*": "./src/components/*.tsx",
     "./patterns/*": "./src/patterns/*.tsx",
+    "./frame": "./src/frame.ts",
     "./frame/*": "./src/frame/*.tsx",
     "./utils": "./src/utils.ts",
     "./format": "./src/format.ts",
