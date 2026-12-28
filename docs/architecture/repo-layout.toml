@@ -183,7 +183,7 @@ records are the set's identity -- and its credits), the device content as archiv
 
 # tools/: the developer kits
 [folders.tools]
-"browser/" = "the browser drivers the web tiers and the bench use (Chrome over CDP, Firefox over WebDriver BiDi)"
+"browser/" = "the browser drivers the web tiers and the bench use (Chrome over CDP, Firefox over WebDriver BiDi); a command run on a Windows desktop of its own (`own-desktop.ps1`)"
 "c55x/" = "the Lead3 reference, its radare2 comparator, the core under the reference's drivers"
 "diag/" = "a development build's diagnostics reviewed by hand: the gateway's lines read from the cluster's Loki (a read-only token from the environment) and summed up -- sessions, unexpected ends, errors"
 "fuzz/" = "the fuzz harnesses and the cargo-fuzz targets"

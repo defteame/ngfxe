@@ -11,7 +11,7 @@ use std::path::Path;
 use anyhow::Result;
 use ngfxe_testkit::glob::glob_match;
 
-use super::desktop::{cli_build, desktop_build, gateway_build};
+use super::desktop::{cli_build, desktop_build, gateway_build, update_zips};
 use super::firmware_profile;
 use super::runner::{
     Outcome, Runner, allowed_skips, cargo_step, cargo_step_env, left_out_counted, mimic_outcome, nextest_step,
@@ -746,6 +746,10 @@ fn run_trial(root: &Path, log: &str, t: &Trial, builds: Option<&str>) -> (Outcom
             Ok(exe) => program = Some(exe.display().to_string()),
             Err(not) => return not,
         },
+        Needs::Releases => match update_zips(root) {
+            Ok(zips) => program = Some(zips),
+            Err(not) => return not,
+        },
         Needs::Gateway => match gateway_build(root) {
             Ok(exe) => program = Some(exe.display().to_string()),
             Err(not) => return not,
@@ -1348,6 +1352,7 @@ web-app-browser default upp
 web-studio-browser default
 web-catalog-browser default
 desktop-app default upp
+desktop-update default
 desktop-studio default
 web-live default upp
 metrics default

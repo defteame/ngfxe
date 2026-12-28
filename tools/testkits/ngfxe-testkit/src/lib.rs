@@ -46,6 +46,7 @@
 //!   ([`cpu::since_start`]); the crate's one module with `unsafe`.
 //! - [`device`]: a host device two tests must not open at once (a camera the machine's processes share), held by a lock
 //!   of the operating system in the user's ngfxe folder while a test has it open ([`device::hold`]).
+//! - [`own_desktop`]: a program run on a Windows desktop of its own, so that no window of it is on the person's screen.
 //!
 //! The environment is read only where the host may be touched (`docs/architecture/overview.md#host-boundary`: the host
 //! crates, the app libraries' native layers, the apps and the development packages, this crate among them). Nothing
@@ -62,6 +63,7 @@ pub mod glob;
 pub mod golden;
 pub mod http;
 pub mod imei;
+pub mod own_desktop;
 pub mod reference;
 pub mod report;
 pub mod rng;

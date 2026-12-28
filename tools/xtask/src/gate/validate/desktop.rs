@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The desktop tier: the desktop programs built with the tier's host over the web build, which their
-//! end-to-end trials in WebView2 (the trials' table's rows `desktop-app` and `desktop-studio`) then drive.
+//! end-to-end trials in WebView2 (the trials' table's rows `desktop-app` and `desktop-studio`) then drive; and the
+//! emulator's app of two releases, which the row `desktop-update` updates from one to the other.
 
 use std::path::{Path, PathBuf};
 
@@ -92,6 +93,48 @@ pub(super) fn cli_build(root: &Path) -> Result<PathBuf, (Outcome, String)> {
 /// there is none -- only on Windows (WebView2); without the web build (or its page), skipped loudly; a build that fails,
 /// failed.
 pub(super) fn desktop_build(root: &Path, p: &TierProgram) -> Result<PathBuf, (Outcome, String)> {
+    built(root, p, p.log, &["test-host", p.program.features], None)
+}
+
+/// The versions the update's trial runs from and to.
+const UPDATE: [&str; 2] = ["0.0.1", "0.0.2"];
+
+/// The emulator's desktop app of the two releases [`UPDATE`] names, for the trial `tests/tests/desktop_update.rs`:
+/// built as a release's is but for its profile (no tier's host, its version stamped in), each in its portable zip
+/// `<version>.zip`: the two paths, a comma between, or the step's outcome where one is not made.
+pub(super) fn update_zips(root: &Path) -> Result<String, (Outcome, String)> {
+    let dir = validate_dir(root).join("update");
+    let failed = |e: String| (Outcome::Fail(e), String::new());
+    // an earlier run's never stand in for this one's
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).map_err(|e| failed(format!("{}: {e}", dir.display())))?;
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| failed(format!("{}: {e}", dir.display())))?;
+    let mut zips = Vec::new();
+    for v in UPDATE {
+        let to = dir.join(format!("{v}.zip"));
+        let log = format!("desktop-update-{v}");
+        let exe = built(root, &DESKTOP_APP, &log, &[APP.features], Some(v))?;
+        let name = exe.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        std::fs::read(&exe)
+            .map_err(anyhow::Error::from)
+            .and_then(|b| crate::ship::desktop::portable(root, APP, vec![(name, b)], v))
+            .and_then(|(zip, _)| Ok(std::fs::write(&to, zip)?))
+            .map_err(|e| failed(format!("{v}'s portable zip: {e:#}")))?;
+        zips.push(to.display().to_string());
+    }
+    Ok(zips.join(","))
+}
+
+/// The program of `p` built in `profile.gate` with `features` over the web build, `release` its version stamped in; its
+/// log `log`.
+fn built(
+    root: &Path,
+    p: &TierProgram,
+    log: &str,
+    features: &[&str],
+    release: Option<&str>,
+) -> Result<PathBuf, (Outcome, String)> {
     if !cfg!(windows) {
         return Err((
             Outcome::Skip("the desktop tier drives WebView2: Windows only".to_owned()),
@@ -116,9 +159,13 @@ pub(super) fn desktop_build(root: &Path, p: &TierProgram) -> Result<PathBuf, (Ou
     if p.bin {
         build.extend(s(&["--bin", package]));
     }
-    build.extend(s(&["--profile", "gate", "--features", "test-host"]));
-    build.extend(s(&["--features", p.program.features]));
-    let (built, text) = cargo_step_env(root, p.log, &build, &[("NGFXE_DESKTOP_APP", app_s.as_str())]);
+    build.extend(s(&["--profile", "gate"]));
+    for f in features {
+        build.extend(s(&["--features", f]));
+    }
+    let mut envs = vec![("NGFXE_DESKTOP_APP", app_s.as_str())];
+    envs.extend(release.map(|v| ("NGFXE_RELEASE", v)));
+    let (built, text) = cargo_step_env(root, log, &build, &envs);
     if !matches!(built, Outcome::Pass) {
         return Err((built, text));
     }

@@ -27,6 +27,7 @@ writes inside the checkout but `generated`, for a generator's test.
   HTTP servers on loopback (a folder, or fixed answers by path); the web build's stamp; the host's CPU clocks (the
   crate's one `unsafe` module).
 - `device`: a host device (a camera) that two tests must not open at once, held by an OS lock.
+- `own_desktop`: a program run on a Windows desktop of its own, so that no window of it is on the person's screen.
 
 A seeded test draws from `rng::Rng::salted` for loops and fixtures, or uses proptest where shrinking a failing case
 helps. `NGFXE_TEST_SEED` takes decimal or `0x` hex.

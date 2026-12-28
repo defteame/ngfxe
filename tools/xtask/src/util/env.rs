@@ -101,7 +101,7 @@ const fn s(
 
 /// The table: first what xtask reads ([`v`], and the slot's mark, which xtask alone sets), then what it sets for the
 /// programs it starts ([`s`]).
-pub(crate) const VARS: [Var; 60] = [
+pub(crate) const VARS: [Var; 61] = [
     // ---- read by xtask
     v(
         AB_CACHE_GB,
@@ -409,6 +409,13 @@ pub(crate) const VARS: [Var; 60] = [
         "its step",
         "the trial builds it",
         "the firmware studio the step built",
+    ),
+    s(
+        "NGFXE_UPDATE_ZIPS",
+        "ngfxe-tests' desktop_update",
+        "its step",
+        "the trial skips",
+        "the desktop app's portable zips of two releases the step built, `OLD.zip,NEW.zip`, each named by its version",
     ),
     s(
         "NGFXE_LINK_EXE",

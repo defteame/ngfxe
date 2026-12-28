@@ -151,6 +151,9 @@ pub(super) enum Needs {
     /// A desktop program built with the tier's host first ([`super::desktop::desktop_build`]), named to the trial by
     /// an [`Env::Program`].
     Program(&'static TierProgram),
+    /// The desktop app of two releases in their portable zips, made first ([`super::desktop::update_zips`]), named to
+    /// the trial by an [`Env::Program`] (`NGFXE_UPDATE_ZIPS`).
+    Releases,
     /// The hosted site's relay, `ngfxe-gateway`, built first ([`super::desktop::gateway_build`]), named to the trial by
     /// an [`Env::Program`] (`NGFXE_GATEWAY_EXE`).
     Gateway,
@@ -2088,6 +2091,22 @@ pub(super) static STEPS: &[Row] = &[
             needs: Needs::Program(&DESKTOP_APP),
         }),
     ).of("upp").gui(),
+    // the app of one release updated to the next by its own notice, over a fake GitHub on the loopback: both built with
+    // their version stamped in and packed as a release is; on a desktop of its own, so with no window on the screen
+    Row::new(
+        "desktop-update",
+        "desktop app: a release updated to the next in WebView2 (desktop_update)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["desktop_update"],
+            args: &["--ignored"],
+            threads: Threads::One,
+            envs: &[Env::Program("NGFXE_UPDATE_ZIPS")],
+            harness: Harness::Libtest,
+            needs: Needs::Releases,
+        }),
+    ).gui(),
     // built with the tier's host, its page driven in WebView2: a deep link, Open…, a drop, an export and one refused
     // inside the work tree, the recent list after a restart
     Row::new(

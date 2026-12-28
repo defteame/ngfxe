@@ -304,7 +304,7 @@ const progress = await until(
     const v = await p.eval(
       `(() => { const b = document.querySelector('[role="progressbar"]'); return b ? Number(b.getAttribute("aria-valuenow")) : 0; })()`,
     );
-    return v > newBytes.length / 4 ? v : null;
+    return v > 25 ? v : null; // a percentage
   },
   60000,
   "the download's progress",
@@ -394,13 +394,12 @@ const setting = await until(
   () =>
     p.eval(`(() => {
       const c = document.querySelector('[data-setting="updates"]');
-      const n = document.querySelector('[data-note="updates"]');
-      return c && n ? { checked: c.getAttribute("aria-checked"), note: n.textContent } : null;
+      return c ? { checked: c.getAttribute("aria-checked"), text: c.textContent } : null;
     })()`),
   15000,
   "the update setting",
 ).catch(() => null);
-check("setting shown, on", setting?.checked === "true", setting);
+check("setting shown, on", setting?.checked === "true" && setting.text.includes("GitHub"), setting);
 await sleep(300);
 await shot(p, "5-setting-dark");
 await escape(p);

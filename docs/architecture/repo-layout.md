@@ -241,7 +241,7 @@ items by these paths:
 <!-- @generated begin tools: `cargo xtask gen crates` -->
 | Entry | What it is |
 |---|---|
-| [`browser/`](../../tools/browser/) | the browser drivers the web tiers and the bench use (Chrome over CDP, Firefox over WebDriver BiDi) |
+| [`browser/`](../../tools/browser/) | the browser drivers the web tiers and the bench use (Chrome over CDP, Firefox over WebDriver BiDi); a command run on a Windows desktop of its own (`own-desktop.ps1`) |
 | [`c55x/`](../../tools/c55x/) | the Lead3 reference, its radare2 comparator, the core under the reference's drivers |
 | [`diag/`](../../tools/diag/) | a development build's diagnostics reviewed by hand: the gateway's lines read from the cluster's Loki (a read-only token from the environment) and summed up -- sessions, unexpected ends, errors |
 | [`fuzz/`](../../tools/fuzz/) | the fuzz harnesses and the cargo-fuzz targets |

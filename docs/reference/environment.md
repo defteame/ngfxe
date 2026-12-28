@@ -69,6 +69,7 @@ Two kinds of variable are not here:
 | `NGFXE_SAME_CLI` | ngfxe-bench's same | its step | the trial fails without it | the ngfxe (with tiku) the step built, whose runs the bench's must equal |
 | `NGFXE_DESKTOP_EXE` | ngfxe-tests' desktop_app | its step | the trial builds it | the desktop app the step built |
 | `NGFXE_STUDIO_EXE` | ngfxe-tests' desktop_studio | its step | the trial builds it | the firmware studio the step built |
+| `NGFXE_UPDATE_ZIPS` | ngfxe-tests' desktop_update | its step | the trial skips | the desktop app's portable zips of two releases the step built, `OLD.zip,NEW.zip`, each named by its version |
 | `NGFXE_LINK_EXE` | ngfxe-tests' host-link trials | `phonetools`: the release build, or `--exe`'s | the trial's own binary as `ngfxe` | the `ngfxe` the trials run as the phone |
 | `NGFXE_LINK_BUILDS` | ngfxe-tests' host-link trials | `phonetools`: `--build`'s, removed without it | every tested build | the builds they run on, a comma list |
 | `NGFXE_LINK_KEEP` | ngfxe-tests' host-link trials | `phonetools`: `--keep`'s, removed without it | each run's files removed | the folder each run's files are kept in (the phone's log, a tool's transcript) |

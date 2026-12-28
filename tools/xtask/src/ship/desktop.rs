@@ -612,6 +612,34 @@ fn portable_entries(
     v
 }
 
+/// The portable zip of `program` at `version` with the programs `exes` in it: its bytes, and its files' paths in it.
+pub(crate) fn portable(
+    root: &Path,
+    program: Program,
+    exes: Vec<(String, Vec<u8>)>,
+    version: &str,
+) -> Result<(Vec<u8>, Vec<String>)> {
+    // the built-in sounds, checked against their manifest before the package carries them
+    let sounds = if program.sounds {
+        crate::checks::sounds::shipped(root)?
+    } else {
+        Vec::new()
+    };
+    let licence = std::fs::read(root.join("LICENSE")).context("cannot read LICENSE")?;
+    let notice = std::fs::read(root.join("NOTICE")).context("cannot read NOTICE")?;
+    let notices = third_party_notices(root, program)?;
+    let entries = portable_entries(program, exes, version, &licence, &notice, &notices, &sounds);
+    let list: Vec<(&str, &[u8])> = entries.iter().map(|(n, b)| (n.as_str(), b.as_slice())).collect();
+    // deflated when smaller, UTF-8 names, stamped 1980-01-01: the same files always zip to the same bytes
+    let deflated = ngfxe_zip::Options {
+        method: ngfxe_zip::Method::DeflateIfSmaller,
+        utf8: true,
+    };
+    let zip = ngfxe_zip::write(&list, deflated, ngfxe_zip::DosTime::EARLIEST)
+        .map_err(|e| anyhow::anyhow!("{}: {e}", program.portable_zip()))?;
+    Ok((zip, entries.into_iter().map(|(n, _)| n).collect()))
+}
+
 /// The release's downloads, from the programs `built` in `profile.desktop` with their pages embedded, at
 /// `version` (none: the workspace's); the installers too with `installers`.
 fn package(
@@ -632,10 +660,6 @@ fn package(
         std::fs::remove_dir_all(&out).with_context(|| format!("cannot empty {}", out.display()))?;
     }
     std::fs::create_dir_all(&out).with_context(|| format!("cannot create {}", out.display()))?;
-    // the built-in sounds, checked against their manifest before any package carries them
-    let sounds = crate::checks::sounds::shipped(root)?;
-    let licence = std::fs::read(root.join("LICENSE")).context("cannot read LICENSE")?;
-    let notice = std::fs::read(root.join("NOTICE")).context("cannot read NOTICE")?;
     let cli = if installers {
         Some(tauri_cli(root, &target)?)
     } else {
@@ -643,7 +667,6 @@ fn package(
     };
     let size = |p: &Path| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
     for (p, exe) in built {
-        let notices = third_party_notices(root, *p)?;
         let read = |f: &Path| std::fs::read(f).with_context(|| format!("cannot read {}", f.display()));
         let mut exes = vec![(p.exe(), read(exe)?)];
         if let Some((package, bin)) = p.cli {
@@ -653,27 +676,19 @@ fn package(
                 .with_context(|| format!("desktop: {}'s command line was not built", p.package))?;
             exes.push((crate::util::tools::exe(bin), read(f)?));
         }
-        let entries = portable_entries(*p, exes, &version, &licence, &notice, &notices, &sounds);
-        let list: Vec<(&str, &[u8])> = entries.iter().map(|(n, b)| (n.as_str(), b.as_slice())).collect();
-        // deflated when smaller, UTF-8 names, stamped 1980-01-01: the same files always zip to the same bytes
-        let deflated = ngfxe_zip::Options {
-            method: ngfxe_zip::Method::DeflateIfSmaller,
-            utf8: true,
-        };
-        let zip = ngfxe_zip::write(&list, deflated, ngfxe_zip::DosTime::EARLIEST)
-            .map_err(|e| anyhow::anyhow!("{}: {e}", p.portable_zip()))?;
-        let portable = out.join(p.portable_zip());
-        std::fs::write(&portable, &zip).with_context(|| format!("cannot write {}", portable.display()))?;
-        let sounds_in = entries.iter().filter(|(n, _)| n.contains("/sounds/")).count();
-        let named: Vec<&str> = entries
+        let (zip, files) = portable(root, *p, exes, &version)?;
+        let to = out.join(p.portable_zip());
+        std::fs::write(&to, &zip).with_context(|| format!("cannot write {}", to.display()))?;
+        let sounds_in = files.iter().filter(|n| n.contains("/sounds/")).count();
+        let named: Vec<&str> = files
             .iter()
-            .map(|(n, _)| n.as_str())
+            .map(String::as_str)
             .filter(|n| !n.contains("/sounds/"))
             .collect();
         println!(
             "desktop: {} ({} B): {}{}",
-            portable.display(),
-            size(&portable),
+            to.display(),
+            size(&to),
             named.join(", "),
             if sounds_in == 0 {
                 String::new()

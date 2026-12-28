@@ -29,7 +29,7 @@ use crate::parity::inputs::{self, Asked, Range, Touch};
 use crate::util::workspace::{self, DepKind};
 
 /// The files the GUI path names whole, wherever they are: globs over repository-relative paths.
-pub(crate) const FILES: [&str; 31] = [
+pub(crate) const FILES: [&str; 32] = [
     // the npm workspace (its packages by product, its root the repository's) and the browser drivers
     "src/emulator/apps/ngfxe-app-ui/**",
     "src/emulator/libs/app/ngfxe-core/**",
@@ -53,6 +53,7 @@ pub(crate) const FILES: [&str; 31] = [
     "tests/tests/web_live.rs",
     "tests/tests/desktop_app.rs",
     "tests/tests/desktop_studio.rs",
+    "tests/tests/desktop_update.rs",
     "tests/tests/desktop_core.rs",
     "tests/src/**",
     "tests/Cargo.toml",

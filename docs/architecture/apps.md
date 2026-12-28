@@ -408,6 +408,8 @@ It takes an update only from a release whose update manifest (`ngfxe-update.json
 *Update* downloads the portable zip, checks it against the manifest and swaps the files in at a restart. The person's
 `data/` and `portable.txt` are never touched. *Update check* in the *Settings* menu turns the check off.
 
+The gate updates one build of the app to the next this way, over a fake GitHub (`tests/tests/desktop_update.rs`).
+
 ## Phone skins
 
 A skin is how the app shows a phone. It is a package: a folder, or the same folder zipped as a `.ngfxe-skin`. Its
