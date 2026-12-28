@@ -1264,6 +1264,8 @@ async fn open_kept(
             journal: None,
             state: Journal::new(),
             given: VecDeque::new(),
+            held: None,
+            late: VecDeque::new(),
         };
         return Ok(Some((kept, written)));
     }
@@ -1292,6 +1294,8 @@ async fn open_kept(
                 journal: Some(journal),
                 state,
                 given: VecDeque::new(),
+                held: None,
+                late: VecDeque::new(),
             };
             Ok(Some((kept, written)))
         }
@@ -1375,7 +1379,8 @@ async fn open_ends(store: &Store, dir: &PhoneDir, disk: bool, as_kept: bool) -> 
 }
 
 /// The phone's die and its NAND (`medium`, `nand`) and the files `with` of the same moment made the state its folder
-/// keeps, where that holds another or none: whatever stops it, the folder has the state it had, whole, or this one.
+/// keeps, where that holds another or none: whatever stops it, the folder has the state it had, whole, or this one. A die
+/// of another size, or without what lies beside it, is no state of this phone's, and goes first.
 ///
 /// # Errors
 /// The storage's.
@@ -1396,8 +1401,16 @@ async fn put_anew(
         if let Some(w) = Box::pin(disk_added(store, dir, (medium, disk), &with, (files, &mut *state))).await? {
             return Ok(Some(w));
         }
-        // none here, or one that is written whole: before the die, which is none without it
         let (w, file) = Written::whole(disk);
+        if let Ok(old) = open_die(store, die, medium.len()).await {
+            let r = Box::pin(disk_whole(store, dir, (&old, medium), &file, &with, (files, state))).await;
+            old.close();
+            return r.map(|()| Some(w));
+        }
+        // no memory of this phone's here, since a die is none without its disk: the disk first, and the die last
+        if store.exists(die).await {
+            store.remove(die).await?;
+        }
         store.write(&path, &file).await?;
         written = Some(w);
     }
@@ -1517,6 +1530,46 @@ async fn disk_added(
     done
 }
 
+/// The die `medium` and the DiskOnChip in the file `disk`, written whole, made what the folder `dir` keeps, with the files
+/// `with`, over its open die `old` and whatever disk is beside it: one commit, which holds from the moment the file is
+/// there.
+///
+/// # Errors
+/// The storage's: the folder has the state it had, or this one, as an opening finds ([`settle`]).
+async fn disk_whole(
+    store: &Store,
+    dir: &PhoneDir,
+    (old, medium): (&SyncFile, &[u8]),
+    disk: &[u8],
+    with: &[With],
+    (files, state): ([&SyncFile; 2], &mut Journal),
+) -> Result<(), String> {
+    let path = nand_of(&dir.die());
+    let rel = rel_to(dir, &path);
+    let s = State {
+        image: medium,
+        nand: &[],
+        block: crate::driver::BLOCK,
+        changed: &differing(old, medium)?,
+        with,
+        added: &[],
+    };
+    state.commit_with(Added::needed(rel.clone(), disk), files, &s)?;
+    store.write(&path, disk).await?;
+    let file = store.open_existing_waiting(&path, owner::WAIT_MS).await;
+    let ends: Vec<_> = file.into_iter().map(|f| (rel.clone(), f)).collect();
+    let media = Media {
+        die: old,
+        nand: None,
+        ends: &ends,
+    };
+    let r = state.arrived(media, files);
+    for (_, f) in &ends {
+        f.close();
+    }
+    r.map(|_| ())
+}
+
 /// The blocks of the open file `was` that differ from `now`, of its size.
 fn differing(was: &SyncFile, now: &[u8]) -> Result<Vec<usize>, String> {
     let mut out = Vec::new();
@@ -1542,7 +1595,29 @@ async fn open_die(store: &Store, die: &str, len: usize) -> Result<SyncFile, Stri
     }
 }
 
-/// A phone whose keep did not open at start, its keep retried now and then while it runs: once it opens (the storage
+/// The running phone's state can't be kept in the files it has open (`raw`: the storage's words): they are let go, it is
+/// said once, and the keep begins again from what the folder holds ([`keep_later_on`]).
+pub(in crate::web) fn keep_again(w: &Shared, raw: &str) {
+    let why = plain("the kept state", raw);
+    let dir = {
+        let mut wb = w.borrow_mut();
+        if let Some(k) = wb.services.keep.take() {
+            k.close();
+        }
+        let Some(p) = wb.phone.as_mut() else { return };
+        p.keep_off(&why);
+        PhoneDir {
+            path: p.dir().to_owned(),
+        }
+    };
+    notice(w, Notice::error(not_kept(&why)));
+    let w2 = Rc::clone(w);
+    wasm_bindgen_futures::spawn_local(async move {
+        keep_later_on(&w2, dir).await;
+    });
+}
+
+/// A phone whose keep did not open at start, or was let go ([`keep_again`]), its keep retried now and then while it runs: once it opens (the storage
 /// recovered), the state is kept from then on (its die written whole as the phone's memory is then; reported once, the
 /// bar's mark gone). Ends with the phone. The folder is held from the look whether the phone still runs here until its state
 /// is written whole (`owner::hold`): a tab that takes the phone over meanwhile starts it from that state, never from part
@@ -1693,6 +1768,10 @@ fn closed_as(w: &Shared, taken: bool) {
     let w2 = Rc::clone(w);
     wasm_bindgen_futures::spawn_local(async move {
         if let (Some(k), Some(dir), Some(store)) = (keep, dir, store_of(&w2)) {
+            // a state that waits for its DiskOnChip's file: the keeper is writing that
+            if k.state.waits_for().is_some() {
+                keeper_caught_up(&w2).await;
+            }
             let files = owner::hold(&w2, &dir, owner::WAIT_MS).await;
             // taken over by another tab as it closed: its journal is the new owner's
             let ours = files.is_some() && !owned.as_ref().is_some_and(owner::Owned::stolen);
@@ -1731,6 +1810,13 @@ const ANSWER_LOOKS: u32 = 200;
 /// folder that is another tab's now (not `ours`), leaves it for the next opening.
 async fn let_go(w: &Shared, mut k: Kept, dir: &PhoneDir, store: &Store, (told, ours): (bool, bool)) {
     if k.journal.is_some() {
+        if ours
+            && let Err(raw) = Box::pin(last_held(store, dir, &mut k)).await
+            && !told
+        {
+            let why = plain("the kept state", &raw);
+            notice(w, crate::driver::last_changes_not_kept(&why));
+        }
         if ours && !k.state.behind() && put_with(store, dir, k.state.with()).await.is_ok() {
             let files = dir.journal();
             for i in k.state.let_go_order() {
@@ -1754,6 +1840,31 @@ async fn let_go(w: &Shared, mut k: Kept, dir: &PhoneDir, store: &Store, (told, o
     if let Some(why) = refused.filter(|_| !told) {
         notice(w, crate::driver::last_changes_not_kept(&why));
     }
+}
+
+/// What a closed phone's folder was still to get where a state waited for its DiskOnChip's file as it closed: that state,
+/// now that the keeper is through, then the last one, held back until then.
+///
+/// # Errors
+/// The storage's: the folder has the state before, or that one.
+async fn last_held(store: &Store, dir: &PhoneDir, k: &mut Kept) -> Result<(), String> {
+    let refused = |what: &str| format!("the phone's {what} does not open");
+    while let Some(rel) = k.state.waits_for().map(str::to_owned) {
+        let path = format!("{}/{rel}", dir.path);
+        // each open again: closed with the phone
+        let die = store.open_existing_waiting(&dir.die(), owner::WAIT_MS).await;
+        k.die = die.ok_or_else(|| refused("memory"))?;
+        let journal = open_journal(store, dir, false).await;
+        k.journal = Some(journal.inspect_err(|_| k.die.close())?);
+        let disk = store.open_existing_waiting(&path, owner::WAIT_MS).await;
+        k.ends = disk.into_iter().map(|f| (rel.clone(), f)).collect();
+        let next = k.arrived().and_then(|()| k.commit_held());
+        k.close();
+        if let Some(file) = next? {
+            store.write(&path, &file).await?;
+        }
+    }
+    Ok(())
 }
 
 /// Loads a snapshot into the running phone: a file of storage, or the folder's newest.

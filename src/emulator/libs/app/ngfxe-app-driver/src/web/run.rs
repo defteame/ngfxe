@@ -551,13 +551,20 @@ pub(super) fn kick_keeper(w: &Shared) {
             // what is refused is the phone's to say, once for all its files (`Phone::look_kept`); the person's snapshot
             // is answered here
             match job {
-                Job::Write { path, bytes } => match store.write(&path, &bytes).await {
-                    Ok(()) => super::host::end_open(&w2, &store, &path).await,
-                    Err(e) => {
-                        w2.borrow_mut().services.beside_lost |= beside_die(&path);
-                        file_refused(&w2, &path, &e);
+                Job::Write { path, bytes } => {
+                    let r = store.write(&path, &bytes).await;
+                    let refused = r.err();
+                    // a state may wait for it
+                    if !Box::pin(super::host::disk_written(&w2, &store, &path, refused.as_deref())).await {
+                        match refused {
+                            None => super::host::end_open(&w2, &store, &path).await,
+                            Some(e) => {
+                                w2.borrow_mut().services.beside_lost |= beside_die(&path);
+                                file_refused(&w2, &path, &e);
+                            }
+                        }
                     }
-                },
+                }
                 // a cache's file: one refused is no loss, noted in the console alone
                 Job::Cache { path, bytes } => {
                     if let Err(e) = store.write(&path, &bytes).await {

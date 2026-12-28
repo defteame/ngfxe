@@ -7,7 +7,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::{
-    Added, COMMITTED_TRIES, Commit, Committed, FILES, FolderReads, HEAD, Journal, JournalFile, Media, MediaRead,
+    Added, COMMITTED_TRIES, Commit, Committed, FILES, FolderReads, HEAD, Holds, Journal, JournalFile, Media, MediaRead,
     Recovered, State, With, committed, digest, let_go_order, newest, overlay, parse, read_committed, recover,
 };
 
@@ -21,12 +21,17 @@ fn encode(seq: u64, image: &[u8], block: usize, blocks: &[usize]) -> Vec<u8> {
         with: &[],
         added: &[],
     };
-    super::encode(seq, &s, None)
+    super::encode(seq, &s, Holds::There)
 }
 
 /// No die to compare with: the records of one die alone are none.
 fn none(_len: u64) -> Option<[u8; 32]> {
     None
+}
+
+/// Nor a file one of them needs.
+fn no_file(_: &Added) -> bool {
+    false
 }
 
 /// Where a run's operations fail: the one counted `at` (across every file), and whether a write fails torn (half its
@@ -36,6 +41,8 @@ struct Faults {
     ops: Cell<usize>,
     at: Cell<Option<usize>>,
     torn: Cell<bool>,
+    /// The write fails though all its bytes landed, and the run goes on after it.
+    landed: Cell<bool>,
 }
 
 /// What an operation meets ([`Faults::tick`]).
@@ -56,7 +63,7 @@ impl Faults {
         self.ops.set(n + 1);
         match self.at.get() {
             Some(a) if n == a => Fault::Now,
-            Some(a) if n > a => Fault::After,
+            Some(a) if n > a && !self.landed.get() => Fault::After,
             _ => Fault::None,
         }
     }
@@ -65,6 +72,7 @@ impl Faults {
     fn clear(&self) {
         self.at.set(None);
         self.torn.set(false);
+        self.landed.set(false);
     }
 }
 
@@ -112,6 +120,7 @@ impl JournalFile for Fake {
         let fault = self.faults.tick();
         let n = match fault {
             Fault::None => bytes.len(),
+            Fault::Now if self.faults.landed.get() => bytes.len(),
             Fault::Now if self.faults.torn.get() => bytes.len() / 2,
             Fault::Now | Fault::After => 0,
         };
@@ -277,22 +286,22 @@ fn the_newest_whole_record_is_taken_and_one_for_another_die_never() {
     let a = encode(3, &now, B, &[1]);
     let b = encode(4, &now, B, &[2]);
     assert_eq!(
-        newest(&[&a[..], &b[..]], &[LEN as u64], none).map(|(s, r)| (s, r.seq)),
+        newest(&[&a[..], &b[..]], &[LEN as u64], none, no_file).map(|(s, r)| (s, r.seq)),
         Some((1, 4))
     );
     assert_eq!(
-        newest(&[&b[..], &a[..]], &[LEN as u64], none).map(|(s, r)| (s, r.seq)),
+        newest(&[&b[..], &a[..]], &[LEN as u64], none, no_file).map(|(s, r)| (s, r.seq)),
         Some((0, 4))
     );
     assert_eq!(
-        newest(&[&a[..], &b[..b.len() - 1]], &[LEN as u64], none).map(|(s, r)| (s, r.seq)),
+        newest(&[&a[..], &b[..b.len() - 1]], &[LEN as u64], none, no_file).map(|(s, r)| (s, r.seq)),
         Some((0, 3))
     );
     assert!(
-        newest(&[&a[..], &b[..]], &[LEN as u64 + 1], none).is_none(),
+        newest(&[&a[..], &b[..]], &[LEN as u64 + 1], none, no_file).is_none(),
         "a die of another length"
     );
-    assert!(newest(&[&[][..], &[][..]], &[LEN as u64], none).is_none());
+    assert!(newest(&[&[][..], &[][..]], &[LEN as u64], none, no_file).is_none());
     assert_eq!(FILES, ["die.j0", "die.j1"]);
 }
 
@@ -510,7 +519,7 @@ async fn read_once<F: FolderReads>(folder: &F) -> Option<Vec<u8>> {
     let journal = folder.journal().await.ok()?;
     let (mut die, _) = folder.media().await.ok()??;
     let views: Vec<&[u8]> = journal.iter().map(Vec::as_slice).collect();
-    if let Some((_, r)) = newest(&views, &[die.len() as u64], none) {
+    if let Some((_, r)) = newest(&views, &[die.len() as u64], none, no_file) {
         overlay(&r, &mut die, &mut []);
     }
     Some(die)
@@ -538,7 +547,8 @@ fn a_die_read_mid_application_with_the_newest_record_laid_over_it_is_the_committ
             // read as it stands: the die and the journal's files, nothing written back
             let mut die = f.die.bytes();
             let contents = [f.journal[0].bytes(), f.journal[1].bytes()];
-            let (_, r) = newest(&[&contents[0][..], &contents[1][..]], &[LEN as u64], none).expect("a whole record");
+            let (_, r) =
+                newest(&[&contents[0][..], &contents[1][..]], &[LEN as u64], none, no_file).expect("a whole record");
             overlay(&r, &mut die, &mut []);
             assert_eq!(die, s1, "read mid-application at {at} (torn: {torn})");
         }
@@ -998,12 +1008,210 @@ fn a_record_s_additions_read_back() {
         with: &files,
         added: &[adds(1), adds(2)],
     };
-    let r = super::encode(9, &s, None);
+    let r = super::encode(9, &s, Holds::There);
     let p = parse(&r).expect("a whole record");
     assert_eq!((p.seq, p.with.len()), (9, 2));
     assert_eq!(p.added, [adds(1), adds(2)]);
     for n in 0..r.len() {
         assert!(parse(&r[..n]).is_none(), "cut at {n}");
     }
-    assert_eq!(super::encode(9, &State { added: &[], ..s }, None)[..4], *b"NGJ2");
+    assert_eq!(
+        super::encode(9, &State { added: &[], ..s }, Holds::There)[..4],
+        *b"NGJ2"
+    );
+}
+
+/// A record that needs a file reads back whole with it, and holds nowhere else.
+#[test]
+fn a_record_that_needs_a_file_holds_with_that_alone() {
+    let now = state(40);
+    let disk = card_of(3);
+    let needs = Added::needed("media/main.nand".to_owned(), &disk);
+    assert_eq!((needs.at, needs.after), (disk.len() as u64, 3));
+    for added in [&[][..], &[adds(1)][..]] {
+        let s = State {
+            image: &now,
+            nand: &[],
+            block: B,
+            changed: &[1],
+            with: &card_and_clock(3),
+            added,
+        };
+        let r = super::encode(9, &s, Holds::With(&needs));
+        let p = parse(&r).expect("a whole record");
+        assert_eq!((p.needs.as_ref(), &p.added[..]), (Some(&needs), added));
+        for n in 0..r.len() {
+            assert!(parse(&r[..n]).is_none(), "cut at {n}");
+        }
+        let there = |has: bool| newest(&[&r[..]], &[LEN as u64], none, |a| has && *a == needs).is_some();
+        assert!(there(true) && !there(false));
+        // as a reader of the folder has it: what was added to that file since is no other file
+        for (file, holds) in [
+            (card_of(3), true),
+            (card_of(4), true),
+            (card_of(2), false),
+            (Vec::new(), false),
+        ] {
+            let mut die = state(0);
+            committed(&[&r[..]], &mut die, &mut file.clone(), &[&r[..]]).expect("no commit between the reads");
+            assert_eq!(die == with(&state(0), &now, &[1]), holds, "{} bytes", file.len());
+        }
+    }
+}
+
+/// The states of [`a_disk_written_whole_is_never_of_another_moment_than_the_die`]: the die and the disk's file. The first
+/// adds to the file, the second has it written whole, the third adds to that.
+fn with_a_disk() -> [(Vec<u8>, Vec<u8>); 4] {
+    let s1 = with(&state(0), &state(100), &[1, 4]);
+    let s2 = with(&s1, &state(200), &[1, 2, 5]);
+    let s3 = with(&s2, &state(50), &[3]);
+    [
+        (state(0), card_of(0)),
+        (s1, card_of(1)),
+        (s2, piece(50)),
+        (s3, [piece(50), piece(51)].concat()),
+    ]
+}
+
+/// A DiskOnChip's file is of the die's own moment, and the small files too, where it is written whole: wherever the state
+/// before, that one or the one after it is cut, whether the die took the one before or not, and where the opening after
+/// it is cut too.
+#[test]
+fn a_disk_written_whole_is_never_of_another_moment_than_the_die() {
+    const PATH: &str = "media/main.nand";
+    let s = with_a_disk();
+    let run = |cuts: &[usize], opening: Option<usize>, torn: bool| -> usize {
+        let f = Folder::new(&s[0].0);
+        let ends = [(PATH.to_owned(), Fake::new(&s[0].1, &f.faults))];
+        let media = Media {
+            ends: &ends,
+            ..f.media()
+        };
+        let mut j = Journal::new();
+        let (mut kept, mut ops) = (0, 0);
+        // where the opening is cut, the session ended with the last of `cuts`
+        let steps = if opening.is_some() { cuts.len() } else { 3 };
+        for n in 1..=steps {
+            f.faults.clear();
+            let start = f.faults.ops.get();
+            f.faults.at.set(cuts.get(n - 1).map(|c| start + c));
+            f.faults.torn.set(torn);
+            let files = card_and_clock(n as u8);
+            let added = Added {
+                path: PATH.to_owned(),
+                at: s[n - 1].1.len() as u64,
+                after: if n == 1 { 0 } else { 50 },
+                bytes: if n == 1 { piece(1) } else { piece(51) },
+            };
+            let mut now = State {
+                image: &s[n].0,
+                nand: &[],
+                block: B,
+                changed: &diff(&s[n - 1].0, &s[n].0),
+                with: &files,
+                added: &[added],
+            };
+            let done = if n == 2 {
+                now.added = &[];
+                let needs = Added::needed(PATH.to_owned(), &s[n].1);
+                j.commit_with(needs, f.files(), &now).and_then(|()| {
+                    assert_eq!(j.waits_for(), Some(PATH));
+                    // nothing is committed before it is there
+                    assert!(matches!(j.commit(media, f.files(), &now), Commit::NotKept(_)));
+                    if f.faults.tick() == Fault::None {
+                        ends[0].1.data.borrow_mut().clone_from(&s[n].1);
+                    }
+                    j.arrived(media, f.files())
+                })
+            } else {
+                match j.commit(media, f.files(), &now) {
+                    Commit::NotKept(e) => Err(e),
+                    c => Ok(c),
+                }
+            };
+            // a state that is not kept is given again with the next: here the session ends with it
+            if done.is_err() {
+                break;
+            }
+            assert_eq!(j.waits_for(), None);
+            kept = n;
+            ops = ops.max(f.faults.ops.get() - start);
+        }
+        f.faults.clear();
+        if let Some(cut) = opening {
+            f.faults.at.set(Some(f.faults.ops.get() + cut));
+            f.faults.torn.set(torn);
+            let _ = recover(media, &f.files());
+            f.faults.clear();
+        }
+        // read as it stands, then opened, twice
+        let (mut die, mut disk) = (f.die.bytes(), ends[0].1.bytes());
+        let journal = [f.journal[0].bytes(), f.journal[1].bytes()];
+        let views: Vec<&[u8]> = journal.iter().map(Vec::as_slice).collect();
+        let (small, added) = committed(&views, &mut die, &mut disk, &views).expect("no commit between the reads");
+        for a in &added {
+            a.lay_on(&mut disk);
+        }
+        for _ in 0..2 {
+            let r = recover(media, &f.files()).unwrap();
+            assert_eq!(r.map(|r| r.with).unwrap_or_default(), small, "cut at {cuts:?}");
+            assert_eq!(
+                (f.die.bytes(), ends[0].1.bytes()),
+                (die.clone(), disk.clone()),
+                "cut at {cuts:?}"
+            );
+        }
+        let is = |n: usize| s.get(n).is_some_and(|s| (&s.0, &s.1) == (&die, &disk));
+        let n = if is(kept) { kept } else { kept + 1 };
+        assert!(is(n), "cut at {cuts:?} (torn: {torn}), {kept} kept: another moment's");
+        let files = if n == 0 { Vec::new() } else { card_and_clock(n as u8) };
+        assert_eq!(small, files, "cut at {cuts:?} (torn: {torn}): the small files");
+        ops
+    };
+    let n = run(&[], None, false);
+    assert!(n >= 8, "each step's operations are cut: {n}");
+    for torn in [false, true] {
+        for a in 0..=n {
+            for b in 0..=n {
+                for c in 0..=n {
+                    run(&[a, b, c], None, torn);
+                }
+                run(&[n, a], Some(b), torn);
+                run(&[n, n, a], Some(b), torn);
+            }
+        }
+    }
+}
+
+/// A piece whose write failed though it landed is written again, and the ones after it only then: laid before, they would be
+/// cut off with it.
+#[test]
+fn what_comes_after_a_failed_piece_waits_for_it() {
+    let f = Folder::new(&state(0));
+    let ends = [("media/card.mmc".to_owned(), Fake::new(&card_of(0), &f.faults))];
+    let media = Media {
+        ends: &ends,
+        ..f.media()
+    };
+    let commit = |j: &mut Journal, added: &[Added]| {
+        let s = State {
+            image: &state(0),
+            nand: &[],
+            block: B,
+            changed: &[],
+            with: &[],
+            added,
+        };
+        j.commit(media, f.files(), &s)
+    };
+    let mut j = Journal::new();
+    // the record's three operations, the file cut to its end, then the piece's write
+    f.faults.at.set(Some(4));
+    f.faults.landed.set(true);
+    assert!(matches!(commit(&mut j, &[adds(1), adds(2)]), Commit::KeptBehind(_)));
+    assert_eq!(ends[0].1.bytes(), card_of(1), "it landed, and nothing after it");
+    f.faults.clear();
+    assert_eq!(commit(&mut j, &[adds(3)]), Commit::Kept);
+    assert_eq!(ends[0].1.bytes(), card_of(3));
+    assert!(!j.behind());
 }

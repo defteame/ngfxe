@@ -46,8 +46,29 @@ pub(super) struct Kept {
     pub(super) journal: Option<[SyncFile; 2]>,
     /// What this session committed.
     pub(super) state: Journal,
-    /// IndexedDB: when each state not answered yet was given, seconds since 1970.
+    /// When each state not answered yet was given, seconds since 1970: IndexedDB's, and the one that waits for its
+    /// DiskOnChip's file.
     pub(super) given: VecDeque<i64>,
+    /// The state given since that one, which is committed once the file is there ([`disk_written`]).
+    pub(super) held: Option<Held>,
+    /// What became of those two.
+    pub(super) late: VecDeque<Result<i64, String>>,
+}
+
+/// A state the phone gave while the one before it waits for its DiskOnChip's file, with all that changed since that one.
+pub(super) struct Held {
+    /// The die whole.
+    die: Vec<u8>,
+    /// Its blocks that changed, rising.
+    changed: Vec<usize>,
+    /// The files kept with it.
+    with: Vec<With>,
+    /// What it adds to the files that are added to.
+    added: Vec<Added>,
+    /// The DiskOnChip's file, where it is to be written whole again.
+    disk: Option<(String, Vec<u8>)>,
+    /// When it was given, seconds since 1970.
+    unix: i64,
 }
 
 impl Kept {
@@ -65,9 +86,108 @@ impl Kept {
         self.ends.iter().any(|(path, _)| path == rel)
     }
 
-    /// What became of a state IndexedDB was given, once the browser has answered: when it was given, or why it was not
-    /// kept (the storage's words, for the console too).
+    /// The state `s` committed with the DiskOnChip's file `disk`, by its path in the phone's folder, which is written
+    /// whole next: it holds once that is there ([`Kept::arrived`]).
+    fn commit_with(&mut self, (rel, disk): (&str, &[u8]), s: &State<'_>) -> Result<(), String> {
+        let Some([j0, j1]) = &self.journal else {
+            return Err("it has no journal".to_owned());
+        };
+        let needs = Added::needed(rel.to_owned(), disk);
+        self.state.commit_with(needs, [j0, j1], s)?;
+        // it is written over whole, as no open file is
+        self.ends.retain(|(path, f)| {
+            let its = path == rel;
+            if its {
+                f.close();
+            }
+            !its
+        });
+        Ok(())
+    }
+
+    /// The file the last state needs is written, and open among the ends: that state is the folder's.
+    ///
+    /// # Errors
+    /// It is not there, or not known to be: nothing more can be kept with these files.
+    pub(super) fn arrived(&mut self) -> Result<(), String> {
+        let Some([j0, j1]) = &self.journal else {
+            return Err("it has no journal".to_owned());
+        };
+        let media = Media {
+            die: &self.die,
+            nand: self.nand.as_ref(),
+            ends: &self.ends,
+        };
+        self.state.arrived(media, [j0, j1]).map(|_| ())
+    }
+
+    /// The state `s` held back until the one before it has its file, over any held back already; `disk`: the
+    /// DiskOnChip's file, where that is to be written whole again.
+    fn hold(&mut self, s: &State<'_>, disk: Option<(&str, &[u8])>, unix: i64) {
+        let mut h = self.held.take().unwrap_or_else(|| Held {
+            die: Vec::new(),
+            changed: Vec::new(),
+            with: Vec::new(),
+            added: Vec::new(),
+            disk: None,
+            unix,
+        });
+        h.die = s.image.to_vec();
+        h.changed.extend_from_slice(s.changed);
+        h.changed.sort_unstable();
+        h.changed.dedup();
+        h.with = s.with.to_vec();
+        if let Some((rel, file)) = disk {
+            // it has all that was to be added to the one before it
+            h.added.retain(|a| a.path != rel);
+            h.disk = Some((rel.to_owned(), file.to_vec()));
+        }
+        h.added.extend_from_slice(s.added);
+        h.unix = unix;
+        self.held = Some(h);
+    }
+
+    /// The state held back, committed now; gives the DiskOnChip's file where that is to be written whole for it.
+    pub(super) fn commit_held(&mut self) -> Result<Option<Vec<u8>>, String> {
+        let Some(h) = self.held.take() else {
+            return Ok(None);
+        };
+        let s = State {
+            image: &h.die,
+            nand: &[],
+            block: crate::driver::BLOCK,
+            changed: &h.changed,
+            with: &h.with,
+            added: &h.added,
+        };
+        if let Some((rel, file)) = h.disk {
+            self.commit_with((&rel, &file), &s)?;
+            self.given.push_back(h.unix);
+            return Ok(Some(file));
+        }
+        let Some([j0, j1]) = &self.journal else {
+            return Err("it has no journal".to_owned());
+        };
+        let media = Media {
+            die: &self.die,
+            nand: self.nand.as_ref(),
+            ends: &self.ends,
+        };
+        match self.state.commit(media, [j0, j1], &s) {
+            Commit::Kept | Commit::KeptBehind(_) => {
+                self.late.push_back(Ok(h.unix));
+                Ok(None)
+            }
+            Commit::NotKept(e) => Err(e),
+        }
+    }
+
+    /// What became of a state answered later, once it is known: when it was given, or why it was not kept (the storage's
+    /// words, for the console too).
     pub(super) fn answered(&mut self) -> Option<Result<i64, String>> {
+        if let Some(r) = self.late.pop_front() {
+            return Some(r);
+        }
         let r = self.die.answered()?;
         let unix = self.given.pop_front().unwrap_or_default();
         Some(match r {
@@ -412,8 +532,19 @@ impl Host for Services {
             .iter()
             .map(|(path, b)| (p.within(path).to_owned(), b.clone()))
             .collect();
+        // the DiskOnChip's file, where it is written whole
+        let disk = p.media.iter().find(|(_, b)| ngfxe_card::disk::is_file(b));
+        let disk = disk.map(|(path, b)| (p.within(path), b.as_slice()));
+        let is_disk = |path: &str| path == super::library::nand_of(p.die_path);
+        let waits = k.state.waits_for().is_some();
         // what is added to a file goes in the record too, where that file is open
-        let (now, later): (Vec<_>, Vec<_>) = p.added.iter().partition(|(path, _)| k.adds_to(p.within(path)));
+        let (now, later): (Vec<_>, Vec<_>) = p
+            .added
+            .iter()
+            .partition(|(path, _)| k.adds_to(p.within(path)) || (waits && is_disk(path)));
+        if later.iter().any(|(path, _)| is_disk(path)) {
+            return refused("the phone's DiskOnChip is not open");
+        }
         let added: Vec<Added> = now
             .into_iter()
             .map(|(path, a)| Added {
@@ -431,19 +562,41 @@ impl Host for Services {
             with: &with,
             added: &added,
         };
-        let media = Media {
-            die: &k.die,
-            nand: k.nand.as_ref(),
-            ends: &k.ends,
+        let given = if waits {
+            // the one before it is not the folder's yet: held back until then, a second or so
+            k.hold(&state, disk, p.unix);
+            Ok(Given::Later)
+        } else if let Some(disk) = disk {
+            // too large for a record: the state holds once the keeper has written it (`disk_written`)
+            let r = k.commit_with(disk, &state);
+            r.map(|()| {
+                k.given.push_back(p.unix);
+                Given::Later
+            })
+        } else {
+            let media = Media {
+                die: &k.die,
+                nand: k.nand.as_ref(),
+                ends: &k.ends,
+            };
+            match k.state.commit(media, [&journal[0], &journal[1]], &state) {
+                Commit::Kept | Commit::KeptBehind(_) => Ok(Given::Kept),
+                Commit::NotKept(e) => Err(e),
+            }
         };
-        match k.state.commit(media, [&journal[0], &journal[1]], &state) {
-            Commit::Kept | Commit::KeptBehind(_) => {
-                // a file that is added to and is to be written whole is too large for a record: through the keeper, after
+        match given {
+            Ok(given) => {
+                // a memory card's file that is to be written whole is too large for a record: through the keeper, after
                 // it, and what is added until that is done after it (`end_open`)
                 let anew = |rel: &str| p.media.iter().any(|(path, _)| p.within(path) == rel);
+                if let Some(h) = &mut k.held {
+                    h.added
+                        .retain(|a| h.disk.as_ref().is_some_and(|(rel, _)| *rel == a.path) || !anew(&a.path));
+                }
                 let (state, lost) = (&mut k.state, &mut self.beside_lost);
                 k.ends.retain(|(rel, f)| {
-                    let (anew, behind) = (anew(rel), state.end_behind(rel));
+                    // what waits with its state is not behind
+                    let (anew, behind) = (anew(rel), given == Given::Kept && state.end_behind(rel));
                     if anew || behind {
                         f.close();
                         *lost |= !anew;
@@ -451,16 +604,22 @@ impl Host for Services {
                     }
                     !anew && !behind
                 });
-                whole(&mut self.jobs, p.media);
+                // a DiskOnChip's that is held back goes with its state
+                for (path, bytes) in p.media.iter().filter(|(path, _)| !(waits && is_disk(path))) {
+                    self.jobs.push(Job::Write {
+                        path: path.clone(),
+                        bytes: bytes.clone(),
+                    });
+                }
                 for (path, add) in later {
                     self.jobs.push(Job::Add {
                         path: path.clone(),
                         add: add.clone(),
                     });
                 }
-                Ok(Given::Kept)
+                Ok(given)
             }
-            Commit::NotKept(e) => refused(&e),
+            Err(e) => refused(&e),
         }
     }
 
@@ -719,6 +878,49 @@ pub(super) async fn end_open(w: &Shared, store: &Store, path: &str) {
     if let Some(k) = w.borrow_mut().services.keep.as_mut() {
         k.ends.push((rel, f));
     }
+}
+
+/// The keeper is through with the file `path`, `refused` or not: where the running phone's last state waits for it
+/// ([`Kept::commit_with`]), that state is the folder's now, and the one held back meanwhile is committed. A file that did
+/// not come ends the keeping, which begins again from what the folder holds (`library::keep_again`). Whether a state
+/// waited for it.
+pub(super) async fn disk_written(w: &Shared, store: &Store, path: &str, refused: Option<&str>) -> bool {
+    let waits = || -> Option<String> {
+        let wb = w.borrow();
+        let rel = path.strip_prefix(wb.phone.as_ref()?.dir())?.trim_start_matches('/');
+        let its = wb.services.keep.as_ref()?.state.waits_for() == Some(rel);
+        its.then(|| rel.to_owned())
+    };
+    if waits().is_none() {
+        return false;
+    }
+    let f = store.open_existing_waiting(path, super::owner::WAIT_MS).await;
+    // the phone may have been closed meanwhile
+    let Some(rel) = waits() else {
+        if let Some(f) = f {
+            f.close();
+        }
+        return true;
+    };
+    let mut wb = w.borrow_mut();
+    let services = &mut wb.services;
+    let Some(k) = services.keep.as_mut() else { return true };
+    k.ends.extend(f.map(|f| (rel, f)));
+    if let Err(e) = k.arrived() {
+        drop(wb);
+        super::library::keep_again(w, refused.unwrap_or(&e));
+        return true;
+    }
+    k.late.extend(k.given.pop_front().map(Ok));
+    match k.commit_held() {
+        Ok(None) => {}
+        Ok(Some(bytes)) => services.jobs.push(Job::Write {
+            path: path.to_owned(),
+            bytes,
+        }),
+        Err(e) => k.late.push_back(Err(plain("the kept state", &e))),
+    }
+    true
 }
 
 /// Runs `f` with the running phone and the host's services it uses; the keeper is kicked after.

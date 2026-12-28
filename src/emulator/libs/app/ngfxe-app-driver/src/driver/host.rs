@@ -67,7 +67,8 @@ pub trait Host {
     /// contents, the clock, the die's other media and what a memory card's and a DiskOnChip's files are added. Whatever
     /// stops it, the folder holds the last state kept, whole, and the phone starts from that. In the browser's OPFS the
     /// die's blocks, the NAND's, the SIM card, the clock and what is added are one record of the journal, written at once
-    /// (a file that is added to and has to be written whole follows it); in IndexedDB all are one transaction, and natively
+    /// (a memory card's that has to be written whole follows it; with a DiskOnChip's the state is kept once that is
+    /// there, answered later); in IndexedDB all are one transaction, and natively
     /// one write together by the keeper (what is added laid in it), both answered later ([`Host::kept_late`]).
     ///
     /// # Errors
