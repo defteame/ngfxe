@@ -392,7 +392,9 @@ fn rows_of(
 }
 
 /// Node `i`'s identity rows: per medium in order, its slot as the board names it (`tiku.nand`), its source, its length,
-/// and with `digest` the FNV-1a-64 of its bytes at the start (`docs/formats/hash-folds.md#fnv-1a-64-over-bytes`), else 0.
+/// and with `digest` the FNV-1a-64 of its bytes at the start (`docs/formats/hash-folds.md#fnv-1a-64-over-bytes`), else 0. A
+/// medium that has beside its bytes those the phone was made with is known by them (`MediaView::made`): the phone's
+/// snapshots hold what differs from them, and load after any of its starts.
 fn media_rows(
     surface: &BoardSurface,
     (i, node): (usize, &AnyNode),
@@ -411,13 +413,15 @@ fn media_rows(
                 None if m.name == ngfxe_desc::media::slot::MMC => MediumSource::Handset,
                 Some(MediaSource::Build(_) | MediaSource::Laid) | None => MediumSource::Laid,
             };
-            let digest = if digest {
+            let digest = if !digest {
+                0
+            } else if let Some(made) = m.made() {
+                made
+            } else {
                 let mut h = ngfxe_digest::fnv::FNV1A64_OFFSET;
                 // a medium that cannot be read whole hashes what was read, so the row matches no machine's
                 let _ = m.pages(1 << 16, |_, p| h = ngfxe_digest::fnv::fnv1a64(h, p));
                 h
-            } else {
-                0
             };
             MediumRow {
                 slot: surface.qualify(i, m.name),

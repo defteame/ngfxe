@@ -34,13 +34,36 @@ pub struct MediaView<'a> {
     /// Its name on its node (`"nor"`): with the node's id, the media slot a media set supplies it under (`"upp.nor"`).
     pub name: &'static str,
     bytes: &'a dyn ReadAt,
+    made: Option<u64>,
 }
 
 impl<'a> MediaView<'a> {
     /// The medium `name`, its bytes read through `bytes`.
     #[must_use]
     pub const fn new(name: &'static str, bytes: &'a dyn ReadAt) -> MediaView<'a> {
-        MediaView { name, bytes }
+        MediaView {
+            name,
+            bytes,
+            made: None,
+        }
+    }
+
+    /// The medium `name`, its bytes read through `bytes`, which has beside them the contents the phone was made with, known
+    /// by `made`.
+    #[must_use]
+    pub const fn over(name: &'static str, bytes: &'a dyn ReadAt, made: u64) -> MediaView<'a> {
+        MediaView {
+            name,
+            bytes,
+            made: Some(made),
+        }
+    }
+
+    /// What the contents the phone was made with are known by, for a medium that has them beside those of now. A snapshot
+    /// holds such a medium as what differs from them, and is of them, not of what the medium held as the run started.
+    #[must_use]
+    pub const fn made(&self) -> Option<u64> {
+        self.made
     }
 
     /// Its length, bytes.

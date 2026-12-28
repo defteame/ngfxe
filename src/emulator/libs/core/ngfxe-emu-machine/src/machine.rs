@@ -84,8 +84,9 @@ pub struct MediumRow {
     pub source: MediumSource,
     /// Its length, bytes.
     pub len: u64,
-    /// The FNV-1a-64 of its bytes as the run started (`docs/formats/hash-folds.md`); 0 when the run takes no
-    /// snapshot.
+    /// The FNV-1a-64 of its bytes as the run started (`docs/formats/hash-folds.md`), or what those the phone was made
+    /// with are known by, where the medium has them and its section holds only what differs from them; 0 when the run
+    /// takes no snapshot.
     pub digest: u64,
 }
 

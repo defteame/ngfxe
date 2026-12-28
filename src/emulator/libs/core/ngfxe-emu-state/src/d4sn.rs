@@ -22,7 +22,8 @@
 //!   registry lists the `machine` section at version 2: the node table and the identity list (`ngfxe-emu-machine`);
 //! - **version 4**: a machine with more than one medium (the 6230's NOR and NAND). Its `machine` section, at version 3,
 //!   adds **the media's identity rows** after the identity list (`ngfxe-emu-machine`'s `MediumRow`: slot, source,
-//!   length and digest as the run started), so a snapshot of one set of media is refused on another, naming the medium.
+//!   length and digest as the run started, or as the phone was made for a medium whose section holds only what differs
+//!   from that), so a snapshot of one set of media is refused on another, naming the medium.
 //!
 //! A machine with one medium never writes version 4: its files stay version 3 or 2, byte for byte.
 //!
