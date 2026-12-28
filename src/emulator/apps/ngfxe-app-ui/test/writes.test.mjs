@@ -2,12 +2,13 @@
 // Tests of the write log (writes.mjs): each way a worker changes the origin's storage is logged with the file's path, a
 // lock given, let go or taken by another context is marked, and what the browser's own calls give is unchanged (`WRITES`,
 // over stand-ins of the browser's classes); the changes to one phone's folder after its lock was taken are told from
-// those before and from other folders' (`writesOnceTaken`), and a start's hold of the folder is found (`startHeld`).
+// those before and from other folders' (`writesOnceTaken`), and a start's hold of the folder is found (`startHeld`). The
+// write a worker stands still before is the next after an undone one, whatever way it comes (`STAND_STILL`).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createContext, runInContext } from "node:vm";
 
-import { startHeld, WRITES, writesOnceTaken } from "./writes.mjs";
+import { STAND_STILL, startHeld, WRITES, writesOnceTaken } from "./writes.mjs";
 
 /** A worker's scope with stand-ins of the storage's classes and of the locks. */
 function scope() {
@@ -118,6 +119,39 @@ test("IndexedDB's records are logged by their keys, and locks given, let go and 
     "free ngfxe-phone:phones/b",
     "taken ngfxe-phone:phones/a",
   ]);
+});
+
+test("an armed worker stands still before the write after an undone one, whatever woke it and whatever way it came", async () => {
+  const self = Object.assign(scope(), { queueMicrotask });
+  runInContext(
+    `self.IDBDatabase = class {
+       transaction() { return { undone: false, abort() { this.undone = true; } }; }
+     };`,
+    self,
+  );
+  runInContext(STAND_STILL, self);
+  const still = self.__still;
+  const write = async () => {
+    const st = new self.IDBObjectStore();
+    st.transaction = new self.IDBDatabase().transaction("files", "readwrite");
+    st.put([1], "phones/a/media/upp.nor");
+    await Promise.resolve();
+    return st.transaction.undone;
+  };
+  // the program's own frames: a write begun in its step, and one begun as the transaction before it ended
+  const program = { "wasm-function[1]": () => write(), "wasm-function[2]": () => write() };
+  const byTimer = () => program["wasm-function[1]"]();
+  const byMessage = () => program["wasm-function[1]"]();
+  const behindAnother = () => program["wasm-function[2]"]();
+  assert.equal(await byTimer(), false);
+  still.refuse = true;
+  assert.equal(await byTimer(), true);
+  assert.equal(await behindAnother(), true, "a way not seen before: undone too, not let through");
+  assert.deepEqual([still.armed, still.at, still.undone, still.seen], [true, null, 2, 3]);
+  assert.equal(await byMessage(), false);
+  assert.deepEqual([still.armed, still.at !== null, still.undone, still.after.length], [false, true, 2, 1]);
+  // on again, and not armed: let through as ever
+  assert.equal(await behindAnother(), false);
 });
 
 const at = (t, op, file) => ({ t, op, file });

@@ -879,8 +879,21 @@ export function ownerScenes(h) {
    *  nothing of the state B's phone runs from: each memory file, the card, the SIM card and the clock stay as B keeps
    *  them, A's phone stops, and A is told once. B's phone started from the last state A's kept, both memory files of
    *  it: in IndexedDB the one before the stop, in OPFS the last one A wrote as it went on. There A slept longer than it
-   *  goes between two writes, and hears late that its phone was taken, so it writes twice at least. */
+   *  goes between two writes, and hears late that its phone was taken, so it writes twice at least.
+   *
+   *  A round in which A did not stand still before such a write, and which left what B keeps as it was, says nothing of
+   *  the rest: it is `not_built`, and is done again, three in all. None built is a failure of its own. */
   async function lateWrite() {
+    const notBuilt = [];
+    while (notBuilt.length < 3) {
+      const r = await lateWriteOnce();
+      if (r.not_built === undefined) return { ...r, not_built: notBuilt };
+      notBuilt.push(r.not_built);
+    }
+    return { ok: false, error: "not built: page A never stood still before such a write", not_built: notBuilt };
+  }
+
+  async function lateWriteOnce() {
     const { b, p: a, errors } = await h.page({ preload: TOASTS });
     const [card, out] = ["media/upp.mmc", "media/upp.mmc.out"];
     const names = ["media/upp.nor", "media/upp.nand", card, out, "media/upp.sim", "rtc.txt"];
@@ -905,14 +918,15 @@ export function ownerScenes(h) {
       // a stop while a file of A's is on its way too would have B wait for that one: the next write then
       let stood = null;
       for (let tries = 0; stood === null && tries < 6; tries++) {
-        if (idb) await still.refuse();
-        await still.arm();
-        stood = await until(() => still.at(), 90000, "page A still before a write of its phone's state");
+        await still.arm(idb);
+        // the browser's refusals make the app wait longer each time: 10 s, then 20 s and 40 s
+        stood = await until(() => still.at(), 150000, "page A still before a write of its phone's state");
         if ((await locks()).includes(`ngfxe-change:${folder}`)) {
           await still.go();
           stood = null;
         }
       }
+      if (stood === null) return { not_built: "a file of A's was on its way each time" };
       const atStop = await kept();
       await front(pb);
       await startCard(pb, name);
@@ -971,11 +985,15 @@ export function ownerScenes(h) {
       const atB = before ?? (await kept());
       await sleep(3000);
       const now = await kept();
-      const { on, after } = await still.after();
+      const { on, after, undone } = await still.after();
+      const changed = folderChanges(atB, now);
+      // a round that changed what B keeps is judged, whatever was in the write
+      const untouched = Object.keys(changed).length === 0;
+      if (idb && untouched && !after.some((x) => x.what === `${folder}/${card}`))
+        return { not_built: { without_the_card: after.map((x) => x.what), undone } };
       const late = idb ? [] : await still.late(atStop["media/upp.nor"]?.size);
       from ??= await startHolds(pb, folder, idb, late);
       const said = await toasts(a);
-      const changed = folderChanges(atB, now);
       const hadCard = atStop[card]?.sha256;
       const checks = {
         stood_still: stood !== null && on !== null && on >= wentOn,
@@ -986,7 +1004,7 @@ export function ownerScenes(h) {
         b_from_a_s_last_state: from.other.length === 0 && from.nor + from.nand > 0,
         card_as_b_has_it:
           hadCard !== undefined && atB[idb ? out : card]?.sha256 === hadCard && atB[idb ? card : out] === null,
-        state_untouched: Object.keys(changed).length === 0,
+        state_untouched: untouched,
         a_told_once: count(said, "This phone was taken over in another tab") === 1,
         b_paused_still: (await state(pb))?.phone.paused === true,
         plain_words: plain(said),
@@ -998,6 +1016,7 @@ export function ownerScenes(h) {
         storage: runA.storage,
         ms: { stood: stood - tookOver, on: wentOn - tookOver },
         a_wrote: after.map((x) => ({ ...x, t: x.t - tookOver })),
+        undone,
         a_wrote_anew: late.filter((x) => x.again).length,
         changed,
         b_from: from,

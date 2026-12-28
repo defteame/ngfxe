@@ -125,14 +125,16 @@ export async function inWorkers(p, script) {
  *  on (the files, or the journal's record by its first letters). In OPFS that is before the journal's record is
  *  written, the first one with blocks of the memory files. In IndexedDB it is before the writing transaction is made,
  *  whose files are known only later: by the way the program came there, the same as with a write of the state before
- *  (`seen` is one at least before it is armed). With `refuse` the next write is undone there, as a full storage undoes
- *  one. `self.__late(nor)`: what the write it stood still before and those after it put into the memory files in OPFS, as
- *  `startHolds` takes it: the blocks of their records, one written again as it was written last (`again`: with other
- *  bytes than before; `nor`: the first file's size; `ngfxe_app_shell::journal`'s format). */
+ *  (`seen` is one at least before it is armed), whatever woke it: a timer or a message. With `refuse` the next write is
+ *  undone there, as a full storage undoes one, and it is armed with that; one that comes by a way not seen before while
+ *  it is armed is undone too, so the one it stands still before is always the next after an undone one (`undone`: how
+ *  many were). `self.__late(nor)`: what the write it stood still before and those after it put into the memory files in
+ *  OPFS, as `startHolds` takes it: the blocks of their records, one written again as it was written last (`again`: with
+ *  other bytes than before; `nor`: the first file's size; `ngfxe_app_shell::journal`'s format). */
 export const STAND_STILL = `(() => {
   const self = globalThis;
   if (self.__still) return;
-  const still = (self.__still = { armed: false, refuse: false, ms: 0, at: null, on: null, seen: 0, after: [] });
+  const still = (self.__still = { armed: false, refuse: false, ms: 0, at: null, on: null, seen: 0, undone: 0, after: [] });
   // a worklet has no such channel, and is never told to stand still
   let told = null;
   self.__stands = (ms) => {
@@ -192,9 +194,10 @@ export const STAND_STILL = `(() => {
   const way = () => {
     const most = Error.stackTraceLimit;
     Error.stackTraceLimit = 60;
-    const s = new Error().stack.split("\\n").slice(3).join("\\n");
+    const s = new Error().stack.split("\\n").slice(3);
     Error.stackTraceLimit = most;
-    return s;
+    const own = s.filter((x) => x.includes("wasm-function"));
+    return (own.length > 0 ? own : s).join("\\n");
   };
   wrap(self.IDBDatabase?.prototype, "transaction", function (own, a) {
     if (a[1] !== "readwrite") return own.apply(this, a);
@@ -209,8 +212,10 @@ export const STAND_STILL = `(() => {
     if (path.endsWith("/media/upp.nor")) {
       ways.add(came.get(this.transaction));
       still.seen += 1;
-      if (still.refuse) {
+      if (still.refuse || still.armed) {
         still.refuse = false;
+        still.armed = true;
+        still.undone += 1;
         const t = this.transaction;
         queueMicrotask(() => t.abort());
       }
@@ -324,10 +329,10 @@ export function hearsLate(p, cdp, ms) {
 
 /** Page `p`'s worker that keeps its phone's state, made to stand still right before it writes that state
  *  (`STAND_STILL`), once it was seen to write it, 30 s at most: by the debugger over `cdp`, or for `ms` where the
- *  browser's driver has none. `arm()`: the next such write stands still; `at()`: when it did, null until then; `go()`:
- *  on again (returns once it is); `after()`: what was put from the stop on, and when it went on; `late(nor)`: what the
- *  write it stood still before and those after it put into the memory files (OPFS); `refuse()`: the next write is undone
- *  (IndexedDB; returns once it is), so the one after it has every file of the phone's state in it. */
+ *  browser's driver has none. `arm()`: the next such write stands still, with `undo` (IndexedDB) the next after one that
+ *  is undone, so it has every file of the phone's state in it; `at()`: when it did, null until then; `go()`: on again
+ *  (returns once it is); `after()`: what was put from the stop on, when it went on and how many writes were undone;
+ *  `late(nor)`: what the write it stood still before and those after it put into the memory files (OPFS). */
 export async function stillAt(p, cdp, ms) {
   const sessions = await inWorkers(p, STAND_STILL);
   const read = (session) => p.evalIn(session, "globalThis.__still");
@@ -354,10 +359,10 @@ export async function stillAt(p, cdp, ms) {
     })()`);
   }
   return {
-    arm: async () => {
+    arm: async (undo = false) => {
       at = null;
       if (!cdp) await p.eval("void (window.__stillAt = null)");
-      await p.evalIn(session, "void (globalThis.__still.armed = true)");
+      await p.evalIn(session, `void (globalThis.__still.${undo ? "refuse" : "armed"} = true)`);
     },
     at: () => (cdp ? at : p.eval("window.__stillAt")),
     go: async () => {
@@ -366,15 +371,10 @@ export async function stillAt(p, cdp, ms) {
       else await until(async () => (await read(session)).on, 2 * ms, "page A's worker going on");
     },
     after: async () => {
-      const { on, after } = await read(session);
-      return { on, after };
+      const { on, after, undone } = await read(session);
+      return { on, after, undone };
     },
     late: (nor) => p.evalIn(session, `globalThis.__late(${nor})`),
-    refuse: async () => {
-      const { seen } = await read(session);
-      await p.evalIn(session, "void (globalThis.__still.refuse = true)");
-      await until(async () => ((await read(session)).seen > seen ? true : null), 40000, "a write of the state refused");
-    },
   };
 }
 
