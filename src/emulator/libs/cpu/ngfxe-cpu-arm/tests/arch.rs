@@ -294,6 +294,36 @@ fn a_data_abort_restores_the_base() {
     assert_eq!(cpu.counts().dabt, 3);
 }
 
+/// What `STMIA r2!, {r1, r2}` stores of r2, 0x2000 before it, in ARM or Thumb state: a base written back that is not
+/// the list's lowest register.
+fn stored_base<V: CoreVariant>(thumb: bool) -> u32 {
+    let mut bus = Ram::new();
+    let mut cpu = core::<V>();
+    if thumb {
+        bus.thumb(ENTRY, &[0xC206]);
+        cpu.set_cpsr(mode::SYSTEM | psr::T);
+    } else {
+        bus.arm(ENTRY, &[0xE8A2_0006]);
+    }
+    cpu.set_gpr(1, 0x11);
+    cpu.set_gpr(2, 0x2000);
+    assert_eq!(cpu.step(&mut bus), StepResult::Ran);
+    assert_eq!((bus.r32(0x2000), cpu.gpr(2)), (0x11, 0x2008), "Thumb: {thumb}");
+    bus.r32(0x2004)
+}
+
+/// The variant's rule for it ([`CoreVariant::STORES_OLD_BASE`]): as it stood on the OMAP1510's TI925T, measured in ARM
+/// state \[C:hw\], as moved on every other.
+#[test]
+fn a_store_multiple_stores_its_base_by_the_variant_s_rule() {
+    for thumb in [false, true] {
+        assert_eq!(stored_base::<Ti925tPagesLe>(thumb), 0x2000, "Thumb: {thumb}");
+        assert_eq!(stored_base::<Ti925tLe>(thumb), 0x2008, "Thumb: {thumb}");
+        assert_eq!(stored_base::<Ti915tLe>(thumb), 0x2008, "Thumb: {thumb}");
+        assert_eq!(stored_base::<Arm7tdmiLe>(thumb), 0x2008, "Thumb: {thumb}");
+    }
+}
+
 /// The 6230 boot code's order: the table at the SDRAM's base, sixteen domains "client", the table base, then the
 /// control register's MMU, alignment and ROM-protection bits. Megabyte 1 maps onto megabyte 0, which maps onto itself
 /// with AP 00 (read-only under ROM protection).

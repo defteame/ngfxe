@@ -30,8 +30,9 @@
 //!   misaligned; a stop ([`Src::stop`]) ends the block with an [`ExitKind::Recheck`] exit.
 //!
 //! The core's rules are translated where the manual leaves a value UNPREDICTABLE too: a load into a base written back
-//! wins, a stored base that is not the list's lowest register is the moved one, and a multiply that sets the flags
-//! (compiled code's, Thumb's `MUL` among them) keeps C.
+//! wins, a stored base that is not the list's lowest register is the moved one (the old one for a guest whose core does
+//! that, neither of the two here), and a multiply that sets the flags (compiled code's, Thumb's `MUL` among them) keeps
+//! C.
 
 mod arm;
 mod shift;
@@ -77,6 +78,8 @@ struct At<'a> {
     fold: i64,
     /// The TI915T's blocks ([`make_status`]).
     status: bool,
+    /// The guest's core stores a base it writes back as it stood (its variant's `STORES_OLD_BASE` in `ngfxe-cpu-arm`).
+    old_base: bool,
 }
 
 /// One instruction's translation.
@@ -658,7 +661,7 @@ fn c32(v: u32) -> Val {
 ///
 /// Where no instruction of it translates: why the first is the interpreter's.
 pub fn make_with(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Result<Block, &'static str> {
-    make(src, pc, thumb, opts, false)
+    make(src, pc, thumb, opts, false, false)
 }
 
 /// [`make_with`] for the TI915T ([`crate::ti915t`]): `MRS` and `MSR` of the CPSR in the mode as it is and the cache
@@ -668,10 +671,18 @@ pub fn make_with(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Re
 ///
 /// As [`make_with`]'s.
 pub fn make_status(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Result<Block, &'static str> {
-    make(src, pc, thumb, opts, true)
+    make(src, pc, thumb, opts, true, false)
 }
 
-fn make(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions, status: bool) -> Result<Block, &'static str> {
+/// The block, by what the guest's core states: [`At::status`], [`At::old_base`].
+fn make(
+    src: &dyn Src,
+    pc: u32,
+    thumb: bool,
+    opts: &FrontOptions,
+    status: bool,
+    old_base: bool,
+) -> Result<Block, &'static str> {
     let win = src.window(pc).ok_or("no executable window")?;
     let width = if thumb { 2 } else { 4 };
     let mut b = B::new(&[]);
@@ -750,6 +761,7 @@ fn make(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions, status: bool) 
             room: MAX_INSNS - n,
             fold: i64::from(win.ws[0]),
             status,
+            old_base,
         };
         let mut ix = Ix {
             b: &mut b,

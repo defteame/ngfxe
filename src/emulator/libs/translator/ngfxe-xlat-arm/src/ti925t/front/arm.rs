@@ -680,14 +680,15 @@ impl Ix<'_, '_> {
     }
 
     /// A block store of `list` (not empty) off `rn`, the base written back where `w`: the registers in ascending order
-    /// as they stood, but a base written back that is not the list's lowest, which is stored as moved.
+    /// as they stood, but a base written back that is not the list's lowest, which is stored as moved unless the core
+    /// stores the old one.
     pub(super) fn block_store(&mut self, rn: usize, list: u32, dir: BlockDir, w: bool) -> Translated<()> {
         let (first, moved) = self.block(rn, list.count_ones(), dir)?;
         let lowest = list.trailing_zeros() as usize;
         let vals: Vec<Val> = (0..16)
             .filter(|&i| list & (1 << i) != 0)
             .map(|i| {
-                if w && i == rn && i != lowest {
+                if w && i == rn && i != lowest && !self.at.old_base {
                     moved
                 } else {
                     self.stored(i)

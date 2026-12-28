@@ -15,7 +15,8 @@
 //!   UNPREDICTABLE forms the core takes the ARM7TDMI's results that SingleStepTests records, except where the
 //!   architecture or the part decides: no ARMv5 form (BLX, BKPT and the `NV` space are undefined or never run), the
 //!   multiplies leave C as it was, MSR writes every bit of the fields it names that the variant's PSRs keep (every bit
-//!   unless the variant says otherwise: [`CoreVariant::PSR_BITS`]). This crate's
+//!   unless the variant says otherwise: [`CoreVariant::PSR_BITS`]), and a store multiple stores a base it writes back
+//!   as it stood where the variant says so ([`CoreVariant::STORES_OLD_BASE`]). This crate's
 //!   `tests/golden/singlestep/README.md` lists where its SingleStepTests results and the mGBA core's differ.
 //! - Aborts are base-restored (the ARM9TDMI's model): an aborted access leaves every register as it was before the
 //!   instruction, and the data abort is taken after it (LR = its address + 8). A store multiple stops at the refused

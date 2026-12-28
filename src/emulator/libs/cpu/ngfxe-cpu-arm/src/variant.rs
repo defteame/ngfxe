@@ -59,6 +59,11 @@ pub trait CoreVariant: 'static {
     /// whose ARMv4T keeps only the bits the architecture defines for it, the flags N, Z, C and V, the masks I and F, T
     /// and the mode ([`PSR_ARMV4T`]). The mGBA core keeps its own masks.
     const PSR_BITS: u32 = u32::MAX;
+    /// Whether a store multiple that writes its base back stores the base as it stood where it is in the list and not
+    /// its lowest register, a value the manual leaves open (the architecture core's rule: [`arch`](crate::arch)).
+    /// Every variant here but [`Ti925tPagesLe`] stores it as moved, the result SingleStepTests has for an ARM7TDMI. A
+    /// translator's front end states the same for its guest. The mGBA core stores it as moved.
+    const STORES_OLD_BASE: bool = false;
     /// The MMU.
     type Mmu: Mmu;
     /// The system control coprocessor (CP15), over the MMU it configures.
@@ -134,7 +139,8 @@ impl CoreVariant for Ti915tLe {
 /// tables of small pages beside sections \[C:fw\], and with [`Ti915tLe`]'s two statements of the same pipeline and
 /// architecture version: the regime lag 2, and program status registers that keep ARMv4T's bits alone \[D\]. No
 /// recorded machine holds it to [`Ti925tLe`]'s zero lag. Its caches and write buffer are modelled one line at a time
-/// ([`Ti925tCaches`]), not as a fold.
+/// ([`Ti925tCaches`]), not as a fold. A store multiple stores its base as it stood: `STMIA r2!, {r1, r2}` in ARM state
+/// on a retail RA-2, alike in three runs \[C:hw\]; Thumb state, not measured, is taken as the same \[S\].
 #[derive(Copy, Clone, Debug, Default)]
 pub struct Ti925tPagesLe;
 
@@ -142,6 +148,7 @@ impl CoreVariant for Ti925tPagesLe {
     const ENDIAN: Endian = Endian::Little;
     const REGIME_LAG: u8 = 2;
     const PSR_BITS: u32 = PSR_ARMV4T;
+    const STORES_OLD_BASE: bool = true;
     type Mmu = PageMmu;
     type Cp15 = Ti925tCp15;
     type Caches = Ti925tCaches;
@@ -161,6 +168,18 @@ mod tests {
             assert!(Ti925tLe::REGIME_LAG == 0);
             assert!(Ti915tLe::REGIME_LAG == REGIME_LAG_MAX);
             assert!(Ti925tPagesLe::REGIME_LAG == REGIME_LAG_MAX);
+        };
+    }
+
+    #[test]
+    fn the_omap1510_s_core_alone_stores_an_old_base() {
+        // the one measured; the others keep the result their recorded machines ran with
+        const {
+            assert!(!Arm7tdmiBe32::STORES_OLD_BASE);
+            assert!(!Arm7tdmiLe::STORES_OLD_BASE);
+            assert!(!Ti925tLe::STORES_OLD_BASE);
+            assert!(!Ti915tLe::STORES_OLD_BASE);
+            assert!(Ti925tPagesLe::STORES_OLD_BASE);
         };
     }
 }

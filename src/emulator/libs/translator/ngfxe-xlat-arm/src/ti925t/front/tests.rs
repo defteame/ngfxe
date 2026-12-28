@@ -655,6 +655,31 @@ fn block_transfers_word_by_word() {
     assert_eq!((r.word(0x10_0FFC), r.regs.r[1]), (0, 0x3_0FFC));
 }
 
+/// `STMIA r2!, {r1, r2}` in ARM and Thumb state by either rule of the guest's core: the base stored as moved, which the
+/// two guests' cores do, or as it stood.
+#[test]
+fn a_stored_base_is_the_moved_or_the_old_one_by_the_core_s_rule() {
+    // the store; BX lr
+    let arm = arm_code(0x2000, &[0xE8A2_0006, 0xE12F_FF1E]);
+    let thumb = thumb_code(0x2000, &[0xC206, 0x4770]);
+    for (c, thumb) in [(&arm, false), (&thumb, true)] {
+        let by = |status, old| super::make(c, 0x2000, thumb, &FrontOptions::default(), status, old).expect("a block");
+        let stored = |b: &Block| {
+            let mut r = Run::new(&[(1, 0x11), (2, 0x3_0000), (14, 0x2041)]);
+            r.map(0x3_0000, 0x10_0000, true);
+            let (_, n) = r.run(b, None);
+            assert_eq!((r.word(0x10_0000), r.regs.r[2], n[WRITES]), (0x11, 0x3_0008, 2));
+            r.word(0x10_0004)
+        };
+        for status in FORMS {
+            assert_eq!(stored(&by(status, false)), 0x3_0008);
+            assert_eq!(stored(&by(status, true)), 0x3_0000);
+        }
+        let given = [make_with, make_status].map(|m| m(c, 0x2000, thumb, &FrontOptions::default()).expect("a block"));
+        assert_eq!(given.map(|b| stored(&b)), [0x3_0008; 2], "the two guests' own");
+    }
+}
+
 /// Resume points: a run begun at one does what the code from there does, with the registers it finds (no value the code
 /// before it knew), its counts without the instructions before it.
 #[test]

@@ -293,8 +293,9 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     }
 
     /// `STMIA Rn!` (and `PUSH`, a decrement before from SP): every register stored, then the base written back; with
-    /// the base in the list and not its lowest, the written-back base is stored. An empty list stores r15 and moves
-    /// the base by 0x40 (the ARM7TDMI's; UNPREDICTABLE).
+    /// the base in the list and not its lowest, the written-back base is stored, or the old one
+    /// ([`CoreVariant::STORES_OLD_BASE`]). An empty list stores r15 and moves the base by 0x40 (the ARM7TDMI's;
+    /// UNPREDICTABLE).
     fn thumb_stm(&mut self, bus: &mut B, rn: usize, list: u32, push: bool) {
         let base = self.regs.r[rn];
         let (mask, n) = if list == 0 {
@@ -314,7 +315,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             if mask & (1 << i) == 0 {
                 continue;
             }
-            let v = if i == rn && i != lowest {
+            let v = if i == rn && i != lowest && !V::STORES_OLD_BASE {
                 moved
             } else if i == PC {
                 // r15 + 2 (the ARM7TDMI's for the empty list)

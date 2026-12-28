@@ -528,11 +528,12 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             }
         } else {
             let user_bank = s;
-            // with writeback, a base that is not the lowest register of the list is stored as written back
+            // with writeback, a base that is not the lowest register of the list is stored as written back, unless the
+            // variant stores the old one
             let lowest = mask.trailing_zeros() as usize;
             let mut a = start;
             for &i in regs.iter().filter(|&&i| in_list(i)) {
-                let v = if i == rn && w && i != lowest {
+                let v = if i == rn && w && i != lowest && !V::STORES_OLD_BASE {
                     moved
                 } else if i == PC {
                     self.regs.r[PC].wrapping_add(4)
