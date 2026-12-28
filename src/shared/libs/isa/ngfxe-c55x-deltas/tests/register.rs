@@ -753,6 +753,18 @@ fn the_hardware_extensions_encodings_are_inferred_from_the_a_dsps_code() {
         assert!(e.hypothesis.contains("no-operation"), "{id}: outside the data flows");
     }
     assert!(source("SPRU098").is_some_and(|s| s.sha256.len() == 64));
+    // a revision-2 phone's picture and film coders write the same three
+    let e = entry("R2-COPR").expect("R2-COPR");
+    assert_eq!((e.kind, e.standing, e.tag), (Kind::Encoding, Standing::Adopted, Tag::D));
+    for (source, tag) in [("SPRS197D", Tag::C), ("omap-coders", Tag::C), ("omap-coders", Tag::D)] {
+        assert!(
+            e.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "R2-COPR: no {source} [{tag:?}]"
+        );
+    }
+    for id in ["L3-COPR-QUAL", "L3-COPR-K6", "L3-COPR-STORE"] {
+        assert!(e.pattern.contains(id), "R2-COPR reads {id}'s");
+    }
     assert!(!entry("L3-FREE-HEADS").unwrap().pattern.contains("1001 1011"));
     assert!(!entry("L3-5E-FREE").unwrap().pattern.contains("01xx xxxx"));
 }

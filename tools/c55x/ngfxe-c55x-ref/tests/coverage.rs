@@ -141,8 +141,8 @@ fn an_unknown_form_stops_and_reports() {
             let mut m = machine(model, st.clone(), Memory::new(9), &[h, 0x5A, 0x5A, 0x5A]);
             let before = (m.st.clone(), m.mem.clone());
             let o = m.step(&Lines::default());
-            // under the Lead3, 9Bh is the hardware extensions' qualifier copr() (L3-COPR-QUAL): alone, illegal
-            let want = if model == PageModel::Lead3Mdp && h == 0x9B {
+            // 9Bh is the hardware extensions' qualifier copr() (L3-COPR-QUAL, R2-COPR): alone, illegal
+            let want = if h == 0x9B {
                 Stop::Illegal {
                     pc: CODE,
                     what: "a qualifier with no instruction before it",

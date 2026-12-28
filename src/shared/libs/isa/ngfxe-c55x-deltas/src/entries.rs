@@ -3032,4 +3032,42 @@ pub const ENTRIES: &[Entry] = &[
         test: "as L3-COPR-QUAL",
         knob: "",
     },
+    Entry {
+        id: "R2-COPR",
+        kind: Kind::Encoding,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "a revision-2 core with TI's hardware extensions beside it has the three encodings of copr(), as the \
+                A-DSP has them",
+        pattern: "1001 1011 (L3-COPR-QUAL); 0101 111E 01kk kkkk (L3-COPR-K6); 1110 1011 AAAA AAAI kkSS 00kk (L3-COPR-STORE)", // not-a-model-name: opcode bit patterns
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRS197D",
+                "3.13: the C55x of the OMAP5910, the OMAP1510 as TI sells it to everybody, \"utilizes three powerful \
+                hardware accelerator modules\": the DCT/iDCT, the motion estimation and the pixel interpolation",
+            ),
+            ev(
+                Tag::C,
+                "omap-coders",
+                "the four picture and film coders hold 1,210 operations of the extensions, 1,227 in the second phone: \
+                561 with the qualifier (85 of the MACM row, 476 of the two dual MACs), 445 with the store (219 before \
+                a 0x54-family row, 226 in a packet with ADD dbl(Xmem), ACx, ACy) and 204 with copr(k6) (181 behind \
+                ADD dbl(Lmem), ACx, ACy and 23 behind a 0x54-family row); no other file has one",
+            ),
+            ev(
+                Tag::D,
+                "omap-coders",
+                "read by L3-COPR-QUAL, L3-COPR-K6 and L3-COPR-STORE every one of them is a data flow of SPRU098's with \
+                a code of its three extensions, and no byte beside them is left without a row; the codes of the \
+                transforms come in the order SPRU098's macros have them, as in the A-DSP's code",
+            ),
+        ],
+        hypothesis: "the three are read and run as the Lead3's rows say, the operation the coprocessor's; an \
+                     arrangement outside the data flows executes as a no-operation. A core with no coprocessor on its \
+                     bus stops at each",
+        test: "the core's tests/copr.rs in both models; the isa's tests/copr.rs; the coders' own transforms and sums \
+               on the machine against plain arithmetic, then a film against a decoder",
+        knob: "PageModel { Rev2, Lead3Mdp }",
+    },
 ];

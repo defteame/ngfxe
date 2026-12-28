@@ -150,8 +150,8 @@ fn the_unassigned_heads_stop_and_report() {
     for model in [PageModel::Rev2, PageModel::Lead3Mdp] {
         let d = Decoder::new(model);
         for &h in &UNASSIGNED {
-            // under the Lead3 9Bh is the hardware extensions' qualifier copr() (`L3-COPR-QUAL`): a qualifier alone
-            if model == PageModel::Lead3Mdp && h == 0x9B {
+            // 9Bh is the hardware extensions' qualifier copr() (`L3-COPR-QUAL`, `R2-COPR`): a qualifier alone
+            if h == 0x9B {
                 let bytes = [h, 0x5A, 0, 0, 0, 0, 0];
                 assert!(matches!(d.decode(&bytes), RawDecode::Insn(i) if i.row.is_delta() && i.len == 1));
                 assert!(matches!(d.decode_packet(&bytes), Packet::Illegal(_)));
@@ -178,17 +178,13 @@ fn the_unassigned_heads_stop_and_report() {
 #[test]
 fn the_lead3_forms_the_table_lacks_stop_unless_the_register_adopts_them() {
     // 0x5E with byte-1 bits 7:6 = 10, and the 0x78 sub-code 1001, have no row in Table 6-1. The delta register adopts
-    // 5E 80 as `nop_16` (`L3-NOP16`, `R2-NOP16`) and 5E/5F 01kk kkkk under the Lead3 as the hardware extensions'
-    // copr(k6) (`L3-COPR-K6`), keeps every other 5E/5F second byte outside SWAP's a stop (`L3-5E-FREE`) and retires the
-    // 0x78 form (`X-78-1001`: a decode error).
+    // 5E 80 as `nop_16` (`L3-NOP16`, `R2-NOP16`) and 5E/5F 01kk kkkk as the hardware extensions' copr(k6)
+    // (`L3-COPR-K6`, `R2-COPR`), keeps every other 5E/5F second byte outside SWAP's a stop (`L3-5E-FREE`) and retires
+    // the 0x78 form (`X-78-1001`: a decode error).
     let lead3 = Decoder::new(PageModel::Lead3Mdp);
     let rev2 = Decoder::new(PageModel::Rev2);
     assert!(matches!(lead3.decode(&[0x5E, 0x80]), RawDecode::Insn(i) if i.row.is_delta() && i.len == 2));
     assert_eq!(rev2.decode(&[0x5E, 0x80]), lead3.decode(&[0x5E, 0x80]));
-    assert!(matches!(
-        rev2.decode(&[0x5E, 0x40]),
-        RawDecode::Unknown { head: 0x5E, .. }
-    ));
     for b in [0x81u8, 0xC0, 0xFF] {
         assert!(
             matches!(lead3.decode(&[0x5E, b]), RawDecode::Unknown { head: 0x5E, .. }),
@@ -200,7 +196,7 @@ fn the_lead3_forms_the_table_lacks_stop_unless_the_register_adopts_them() {
             matches!(lead3.decode(&[0x5E, b]), RawDecode::Insn(i) if i.row.is_delta() && i.len == 2),
             "5E {b:02X}"
         );
-        assert!(matches!(rev2.decode(&[0x5E, b]), RawDecode::Unknown { head: 0x5E, .. }));
+        assert_eq!(rev2.decode(&[0x5E, b]), lead3.decode(&[0x5E, b]));
     }
     assert!(matches!(
         lead3.decode(&[0x78, 0x12, 0x34, 0x12]),

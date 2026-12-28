@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! TI's hardware extensions' instructions, `copr()`: how the A-DSP's code writes them, and how a bundle's instructions
-//! make one operation of the extensions (the delta register's `L3-COPR-QUAL`, `L3-COPR-K6`, `L3-COPR-STORE`).
+//! make one operation of the extensions (the delta register's `L3-COPR-QUAL`, `L3-COPR-K6`, `L3-COPR-STORE`). The code
+//! of a revision-2 core, the OMAP1510's, writes them the same (`R2-COPR`).
 //!
 //! The C55x hands an extension instruction to a coprocessor beside its D unit: the core forms the instruction's
 //! addresses and reads its operands as the instruction it qualifies would, the coprocessor computes, and its results come

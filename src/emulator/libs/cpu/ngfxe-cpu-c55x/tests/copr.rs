@@ -4,7 +4,7 @@
 //! data flow hands the coprocessor its code, its accumulators and the words the qualified instruction reads, its
 //! pointers moving as that instruction's would, and writes back what the coprocessor returns; the 24-bit form's store
 //! writes its accumulator as the pair began; an arrangement outside the data flows, and a code the coprocessor does not
-//! take, change nothing; a bus without a coprocessor stops; revision 2 has none of it.
+//! take, change nothing; a bus without a coprocessor stops; revision 2 runs all of it the same.
 
 mod support;
 
@@ -82,8 +82,13 @@ const S: u32 = 0x4300;
 /// A Lead3 core running `code` beside a coprocessor, AR2 at [`X`], AR1 at [`Y`], CDP at [`C`], AR3 at [`S`], the
 /// accumulators and the words there seeded.
 fn machine(code: &[u8]) -> (Lead3<Coproc>, Coproc) {
-    let (_, inner) = core_with(Config::lead3(), code);
-    let mut c = Lead3::new(Config::lead3());
+    machine_of(Config::lead3(), code)
+}
+
+/// The same with a core of `cfg`.
+fn machine_of(cfg: Config, code: &[u8]) -> (Lead3<Coproc>, Coproc) {
+    let (_, inner) = core_with(cfg, code);
+    let mut c = Lead3::new(cfg);
     c.force_pc(CODE);
     let mut bus = Coproc {
         inner,
@@ -323,8 +328,8 @@ fn without_a_coprocessor_the_core_stops_at_each_form() {
     let mut a = Asm::default();
     a.ins(STORE, &[(b'M', ar_indirect(3, 1))], None, &[]);
     forms.push(a.bytes);
-    for code in forms {
-        let (mut c, mut bus) = core_with(Config::lead3(), &code);
+    for (code, cfg) in forms.iter().flat_map(|f| [(f, Config::lead3()), (f, Config::rev2())]) {
+        let (mut c, mut bus) = core_with(cfg, code);
         c.regs_mut().ar = [X as u16; 8];
         assert_eq!(c.step(&mut bus), Step::Stopped);
         let r = c.take_stop().unwrap();
@@ -333,28 +338,36 @@ fn without_a_coprocessor_the_core_stops_at_each_form() {
     }
 }
 
+/// Revision 2 runs the extensions as the Lead3 does (the delta register's `R2-COPR`): the same operations handed over,
+/// the same registers and stores left, over every data flow and an arrangement outside them.
 #[test]
-fn revision_2_reads_none_of_the_three() {
-    // the qualifier is no qualifier: the MACM runs as one, and 9Bh stops at its own address
+fn revision_2_runs_them_as_the_lead3_does() {
     let mut a = Asm::default();
-    a.ins(
-        MACM,
-        &[(b'm', dual_indirect(2, 0)), (b'n', dual_indirect(1, 0))],
-        None,
-        &[Qual::Copr],
-    );
-    let (mut c, mut bus) = core_with(Config::rev2(), &a.bytes);
-    c.regs_mut().ar = [X as u16; 8];
-    assert_eq!(c.step(&mut bus), Step::Ran);
-    assert_eq!(c.step(&mut bus), Step::Stopped);
-    let r = c.take_stop().unwrap();
-    assert_eq!(r.pc, CODE + 4, "{r}");
-    // the store and copr(k6) are Lead3 rows: no row of revision 2's
-    for (bits, fields) in [(STORE, &[(b'M', 3u32)][..]), (K6, &[][..])] {
-        let mut a = Asm::default();
-        a.ins(bits, fields, None, &[]);
-        let (mut c, mut bus) = core_with(Config::rev2(), &a.bytes);
-        assert_eq!(c.step(&mut bus), Step::Stopped);
-        assert!(matches!(c.take_stop().unwrap().stop, Stop::NotInModel(_)), "{bits}");
-    }
+    let (x, y) = ((b'm', dual_indirect(2, 1)), (b'n', dual_indirect(1, 1)));
+    let store = [(b'M', ar_indirect(3, 1)), (b'k', 0xF), (b's', 1)];
+    a.ins(MACM, &[x, y, (b's', 0), (b'd', 1), (b'w', 1)], None, &[Qual::Copr])
+        .ins(DUAL_85, &[x, y, (b'c', 1), (b'b', 1)], None, &[Qual::Copr])
+        .ins(STORE, &store, None, &[])
+        .par(SQA, &[(b'd', 1), (b's', 0)])
+        .ins(ADD_DBL, &[(b'M', ar_indirect(2, 1)), (b'd', 1)], None, &[])
+        .par(K6, &[(b'k', 0x13)])
+        .ins(SQS, &[(b'd', 2), (b's', 1)], None, &[])
+        .par(K6, &[(b'k', 0x2B)])
+        .ins(STORE, &store, None, &[]);
+    let add = encode_bits(ADD_DBL, &[(b'd', 3), (b'x', 1)], false, None, &[]).unwrap();
+    let kept = encode_bits(STORE, &[(b'k', 3), (b's', 2)], false, None, &[]).unwrap();
+    let packet = soft_dual::encode_memory(&add, &kept, dual_indirect(2, 1) as u8, dual_indirect(3, 1) as u8).unwrap();
+    a.bytes.extend_from_slice(packet.bytes());
+    let [lead3, rev2] = [Config::lead3(), Config::rev2()].map(|cfg| {
+        let (mut c, mut bus) = machine_of(cfg, &a.bytes);
+        for _ in 0..7 {
+            step(&mut c, &mut bus);
+        }
+        let r = *c.regs();
+        let stored: Vec<_> = (S..S + 6).map(|w| bus.inner.word(w)).collect();
+        (bus.ops, stored, r.ac, r.ar, r.cdp, r.pc)
+    });
+    assert_eq!(lead3.0.len(), 7);
+    assert_eq!(lead3.0.iter().filter(|op| op.shape.is_none()).count(), 1);
+    assert_eq!(rev2, lead3);
 }

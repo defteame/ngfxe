@@ -43,8 +43,9 @@
 //!   adopts ([`DELTA_FORMS`]: `MDP05 = k7`, `MDP67 = k7`, their loads and stores, `nop_16`, and TI's hardware
 //!   extensions' three, `copr()`, `copr(k6)` and `dbl(Lmem) = ACx, copr()`) decode as delta rows. The `copr()`
 //!   qualifier (0x9B, `L3-COPR-QUAL`) pairs with the instruction before it as the other qualifiers do; this reference
-//!   models no coprocessor, so a packet holding any of the three stops ([`is_copr`]). `Rev2` has `nop_16` too
-//!   (`R2-NOP16`) and the loads of MDP05 and MDP67, which set the pointers' page parts there (`R2-MDP-LOAD`).
+//!   models no coprocessor, so a packet holding any of the three stops ([`is_copr`]). `Rev2` has the extensions' three
+//!   (`R2-COPR`), `nop_16` (`R2-NOP16`) and the loads of MDP05 and MDP67, which set the pointers' page parts there
+//!   (`R2-MDP-LOAD`).
 
 use alloc::vec::Vec;
 
@@ -166,11 +167,13 @@ pub const DELTA_FORMS: [DeltaForm; 11] = [
 
 impl DeltaForm {
     /// Whether `model`'s decoder has this form: the Lead3's own (`L3-…`) under `Lead3Mdp`, the tools' (`R2-…`) under
-    /// `Rev2`, `nop_16` (`L3-NOP16`, `R2-NOP16`) and the page registers' loads (`L3-MDP-LOAD`, `R2-MDP-LOAD`) under
-    /// both.
+    /// `Rev2`, `nop_16` (`L3-NOP16`, `R2-NOP16`), the page registers' loads (`L3-MDP-LOAD`, `R2-MDP-LOAD`) and the
+    /// hardware extensions' three (`L3-COPR-…`, `R2-COPR`) under both.
     #[must_use]
     pub fn is_in(&self, model: PageModel) -> bool {
-        matches!(self.id, "L3-NOP16" | "L3-MDP-LOAD") || self.id.starts_with("R2-") == (model == PageModel::Rev2)
+        matches!(self.id, "L3-NOP16" | "L3-MDP-LOAD")
+            || self.id.starts_with("L3-COPR-")
+            || self.id.starts_with("R2-") == (model == PageModel::Rev2)
     }
 }
 

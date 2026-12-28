@@ -62,20 +62,18 @@ fn the_manual_assigns_237_first_bytes_and_leaves_19_free() {
     assert_eq!(heads.len(), 237);
     let free: Vec<u8> = (0..=255u8).filter(|h| !heads.contains(h)).collect();
     assert_eq!(free, UNASSIGNED);
-    // and the decoder says so, byte for byte, each head followed by zeros (no soft-dual packet there either): in the
-    // revision-2 reading every one, in the Lead3's every one but 9Bh, the hardware extensions' copr() qualifier
+    // and the decoder says so, byte for byte, each head followed by zeros (no soft-dual packet there either), in both
+    // readings: every one but 9Bh, the hardware extensions' copr() qualifier
     for h in UNASSIGNED {
-        let i = decode_with(&[h, 0, 0, 0, 0, 0, 0, 0], Rows::Rev2);
-        assert_eq!(i.form, Form::Unknown(Unknown::Head(h)), "{h:02X}");
-        assert_eq!(i.len, 1);
-        let lead3 = decode(&[h, 0, 0, 0, 0, 0, 0, 0]);
         let want = if h == 0x9B {
             Unknown::StrayQualifier(h)
         } else {
             Unknown::Head(h)
         };
-        assert_eq!(lead3.form, Form::Unknown(want), "{h:02X}");
-        assert_eq!(lead3.len, 1);
+        for rows in [Rows::Rev2, Rows::Lead3] {
+            let i = decode_with(&[h, 0, 0, 0, 0, 0, 0, 0], rows);
+            assert_eq!((i.form, i.len), (Form::Unknown(want), 1), "{h:02X}, {rows:?}");
+        }
     }
 }
 
@@ -212,15 +210,16 @@ fn three_overlaps_resolved_by_specificity_and_no_other() {
     assert_eq!(store(0xB5, Rows::Rev2), Some("MOV {X}, dbl({M})"));
     assert_eq!(store(0xB5, Rows::Lead3), Some("MOV RETA, dbl({M})"));
     assert_eq!(store(0x04, Rows::Rev2), Some("MOV RETA, dbl({M})"));
-    // qualifier rows are never instructions; the hardware extensions' copr() (9Bh) is one in the Lead3's reading only
+    // qualifier rows are never instructions, the hardware extensions' copr() (9Bh) as little as Table 6-1's five
     for q in [0x98u8, 0x99, 0x9A, 0x9B, 0x9C, 0x9D] {
-        assert_eq!(decode(&[q, 0x20]).form, Form::Unknown(Unknown::StrayQualifier(q)));
+        for rows in [Rows::Lead3, Rows::Rev2] {
+            assert_eq!(
+                decode_with(&[q, 0x20], rows).form,
+                Form::Unknown(Unknown::StrayQualifier(q))
+            );
+        }
         assert!(decode::rows_for(q).is_empty());
     }
-    assert_eq!(
-        decode_with(&[0x9B, 0x20], Rows::Rev2).form,
-        Form::Unknown(Unknown::Head(0x9B))
-    );
 }
 
 /// Whether a Lead3 stop row shadows row `id` (the same bits).
@@ -308,7 +307,7 @@ fn quals_for(rng: &mut Rng) -> Vec<Qual> {
 /// included, with its 2- and 3-byte extensions at their edges); wider fields meet their edges and random values.
 /// The rows a reading decodes: the Lead3's, Table 6-1's instruction rows less the six extended-register rows its stops
 /// shadow, plus the Lead3 rows; revision 2's, Table 6-1's instruction rows, the extended-register rows among them, plus
-/// the tools' form and `NOP_16`.
+/// the tools' form and the Lead3 rows it has too.
 fn rows_of(reading: Rows) -> Vec<usize> {
     (0..ROWS.len())
         .filter(|&id| ROWS[id].role == Role::Insn)
@@ -402,13 +401,13 @@ fn every_row_round_trips_on_256_seeded_samples() {
 }
 
 /// The encoding round trip in the revision-2 reading: every Table 6-1 instruction row, the six extended-register rows
-/// among them, the tools' form, `NOP_16` and the two loads of MDP05 and MDP67 round-trip the same way; the Lead3's
-/// other rows are no rows there.
+/// among them, the tools' form, `NOP_16`, the two loads of MDP05 and MDP67 and the hardware extensions' two rows
+/// round-trip the same way; the Lead3's other rows are no rows there.
 #[test]
 fn every_table_6_1_row_round_trips_in_the_revision_2_reading() {
-    assert_eq!(round_trip(Rows::Rev2, 0x0D11_2E72), 393 - 5 + 4);
-    // the Lead3's own rows: an MDP constant or store and copr(k6) are unassigned sub-codes in revision 2; an MDP load
-    // (R2-MDP-LOAD), NOP_16 (R2-NOP16) and an extended-register row decode
+    assert_eq!(round_trip(Rows::Rev2, 0x0D11_2E72), 393 - 5 + 6);
+    // the Lead3's own rows: an MDP constant or store is an unassigned sub-code in revision 2; an MDP load
+    // (R2-MDP-LOAD), copr(k6) (R2-COPR), NOP_16 (R2-NOP16) and an extended-register row decode
     let k7 = |bits: &str| encode_bits(bits, &[(b'k', 0x40)], false, None, &[]).unwrap();
     let smem = |bits: &str| encode_bits(bits, &[(b'M', 0x61)], false, None, &[]).unwrap();
     for (mdp, rev2) in [
@@ -428,12 +427,10 @@ fn every_table_6_1_row_round_trips_in_the_revision_2_reading() {
             assert_eq!(decode_with(&b, Rows::Rev2).form, Form::Unknown(Unknown::Code(b[0])));
         }
     }
-    assert_eq!(
-        decode_with(&[0x5E, 0x40, 0x20], Rows::Rev2).form,
-        Form::Unknown(Unknown::Code(0x5E))
-    );
-    let nop = [0x5E, 0x80, 0x20];
-    assert_eq!(decode_with(&nop, Rows::Rev2), decode(&nop));
+    for both in [[0x5E, 0x40, 0x20], [0x5E, 0x80, 0x20]] {
+        assert!(decode(&both).known().is_some());
+        assert_eq!(decode_with(&both, Rows::Rev2), decode(&both));
+    }
     let xar = [0x90, 0x12, 0x20];
     assert!(matches!(decode(&xar).form, Form::Unknown(Unknown::Listed(0x90, _))));
     let rev2 = decode_with(&xar, Rows::Rev2);

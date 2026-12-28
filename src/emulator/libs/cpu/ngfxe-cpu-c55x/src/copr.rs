@@ -11,8 +11,9 @@
 //! \[S: SPRU098 has the results "transferred to accumulators", no flag named\]. An arrangement outside the data flows
 //! executes as a no-operation (EP 0 992 895 A1 \[R\]): no address formed, no access, no write.
 //!
-//! A bus with no coprocessor (the default, every die but the TIKU's A-DSP) answers `None`, and the core stops
-//! ([`Stop::Copr`]) at any of the three encodings: an emulated core never runs a coprocessor it does not have.
+//! A bus with no coprocessor (the default, every die but the TIKU's A-DSP and the OMAP1510's DSP) answers `None`, and
+//! the core stops ([`Stop::Copr`]) at any of the three encodings: an emulated core never runs a coprocessor it does not
+//! have. Both of the core's models run them the same (the delta register's `R2-COPR`).
 //!
 //! The data flows, with the fields that name their operands (`ngfxe_isa_c55x::copr::Shape`):
 //!

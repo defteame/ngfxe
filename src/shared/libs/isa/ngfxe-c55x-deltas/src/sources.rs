@@ -117,6 +117,14 @@ pub const SOURCES: &[Source] = &[
                no opcode, and no extension's arithmetic beyond its formulas",
     },
     Source {
+        id: "SPRS197D",
+        title: "OMAP5910 dual-core processor data manual",
+        at: "https://www.ti.com/lit/pdf/sprs197",
+        sha256: "d4170f323ba34a3c86fd979a7c611032a99bb72228a43c38e5262ed23aa7ff00",
+        note: "the chip a revision-2 core sits in here, by its name on the open market: which hardware extensions its \
+               C55x has (3.13)",
+    },
+    Source {
         id: "EP0992895A1",
         title: "TI patent application EP 0 992 895 A1 (hardware accelerators for a DSP)",
         at: "https://patents.google.com/patent/EP0992895A1",

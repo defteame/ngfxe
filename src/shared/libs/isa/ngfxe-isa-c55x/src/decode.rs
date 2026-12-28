@@ -310,10 +310,10 @@ pub enum Rows {
     #[default]
     Lead3,
     /// Revision 2's: Table 6-1's rows, the store of a 23-bit register as TI's tools write it ([`Cite::Tools`]),
-    /// `NOP_16`, the loads of MDP05 and MDP67 and the soft-dual packets ([`Row::is_in`]). The extended-register rows
-    /// decode, and the Lead3's other rows are no rows (an MDP constant or store is an [`Unknown::Code`]). The reading
-    /// of a revision-2 core's firmware, of the manuals' conformance suites and of the row differential in
-    /// `PageModel::Rev2`.
+    /// `NOP_16`, the loads of MDP05 and MDP67, the hardware extensions' encodings and the soft-dual packets
+    /// ([`Row::is_in`]). The extended-register rows decode, and the Lead3's other rows are no rows (an MDP constant or
+    /// store is an [`Unknown::Code`]). The reading of a revision-2 core's firmware, of the manuals' conformance suites
+    /// and of the row differential in `PageModel::Rev2`.
     Rev2,
 }
 
@@ -341,7 +341,7 @@ pub fn decode_with(bytes: &[u8], rows: Rows) -> Insn {
         form: Form::Unknown(u),
         word,
     };
-    if Qual::of_in(head, rows).is_some() {
+    if Qual::of(head).is_some() {
         return unknown(Unknown::StrayQualifier(head));
     }
     // the soft-dual packets (the delta register's L3-SD-FAMILY, R2-SOFT-DUAL): the whole packet, or the head's unknown
@@ -426,7 +426,7 @@ pub fn decode_with(bytes: &[u8], rows: Rows) -> Insn {
     let mut quals = Quals(0);
     let mut nquals = 0u8;
     while (nquals as usize) < MAX_QUALS {
-        let Some(q) = bytes.get(len).and_then(|&b| Qual::of_in(b, rows)) else {
+        let Some(q) = bytes.get(len).and_then(|&b| Qual::of(b)) else {
             break;
         };
         if quals.has(q) {

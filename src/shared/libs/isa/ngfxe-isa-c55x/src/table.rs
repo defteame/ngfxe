@@ -95,9 +95,8 @@ pub enum Qual {
     Lr,
     /// `.CR` (`0x9D`): circular addressing for this instruction.
     Cr,
-    /// `copr()` (`0x9B`), a Lead3 delta (the delta register's `L3-COPR-QUAL`): the instruction is one of TI's hardware
-    /// extensions', its operation the coprocessor's ([`crate::copr`]). Revision 2's reading has no such qualifier: there
-    /// `0x9B` is an unassigned head.
+    /// `copr()` (`0x9B`), which Table 6-1 leaves out (the delta register's `L3-COPR-QUAL`, `R2-COPR`): the instruction
+    /// is one of TI's hardware extensions', its operation the coprocessor's ([`crate::copr`]).
     Copr,
 }
 
@@ -115,7 +114,7 @@ impl Qual {
         }
     }
 
-    /// The qualifier a byte is in either reading, if it is one (`copr()` only in the Lead3's: [`Qual::of_in`]).
+    /// The qualifier a byte is, if it is one: Table 6-1's five and `copr()`, in both readings.
     #[must_use]
     pub const fn of(byte: u8) -> Option<Qual> {
         match byte {
@@ -126,15 +125,6 @@ impl Qual {
             0x9C => Some(Qual::Lr),
             0x9D => Some(Qual::Cr),
             _ => None,
-        }
-    }
-
-    /// The qualifier a byte is in the reading `rows`: revision 2's has Table 6-1's five, the Lead3's `copr()` too.
-    #[must_use]
-    pub const fn of_in(byte: u8, rows: crate::decode::Rows) -> Option<Qual> {
-        match Qual::of(byte) {
-            Some(Qual::Copr) if matches!(rows, crate::decode::Rows::Rev2) => None,
-            q => q,
         }
     }
 
@@ -226,13 +216,14 @@ pub struct Row {
 }
 
 /// The delta rows a revision-2 core has too, by its own firmware's evidence: the soft-dual packets (`R2-SOFT-DUAL`) and
-/// `NOP_16` (`R2-NOP16`), both of which SPRU374G describes without an opcode, and the loads `MOV Smem, MDP05/MDP67`
-/// (`R2-MDP-LOAD`), which set the pointers' own page parts there.
-const REV2_TOO: [&str; 3] = [L3_SD, L3_NOP16, L3_MDP_LOAD];
+/// `NOP_16` (`R2-NOP16`), both of which SPRU374G describes without an opcode, the loads `MOV Smem, MDP05/MDP67`
+/// (`R2-MDP-LOAD`), which set the pointers' own page parts there, and the three encodings of TI's hardware extensions
+/// (`R2-COPR`).
+const REV2_TOO: [&str; 6] = [L3_SD, L3_NOP16, L3_MDP_LOAD, L3_COPR_QUAL, L3_COPR_K6, L3_COPR_STORE];
 
 impl Row {
-    /// Whether the reading `rows` has this row: Table 6-1's in both, the Lead3's own in its own but for the three
-    /// deltas a revision-2 core has too, and the tools' form in revision 2's.
+    /// Whether the reading `rows` has this row: Table 6-1's in both, the Lead3's own in its own but for the deltas a
+    /// revision-2 core has too, and the tools' form in revision 2's.
     #[must_use]
     pub fn is_in(&self, rows: crate::decode::Rows) -> bool {
         match (rows, self.cite) {

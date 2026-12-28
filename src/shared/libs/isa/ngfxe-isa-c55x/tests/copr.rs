@@ -2,11 +2,12 @@
 
 //! TI's hardware extensions' instructions (`copr()`, the delta register's `L3-COPR-*`), on instructions built in code
 //! (never cut from firmware): each data flow's code, the member that computes and the member that stores; every other
-//! arrangement a no-operation; the disassembly; revision 2's reading, which has none of them.
+//! arrangement a no-operation; the disassembly; revision 2's reading, which has all three.
 
 use ngfxe_isa_c55x::copr::{self, Copr, Shape};
 use ngfxe_isa_c55x::decode::{Form, Insn, Rows, Unknown, decode, decode_with};
 use ngfxe_isa_c55x::encode::encode_bits;
+use ngfxe_isa_c55x::soft_dual::encode_memory;
 use ngfxe_isa_c55x::table::Qual;
 use ngfxe_isa_c55x::{Disasm, Modes};
 
@@ -168,27 +169,33 @@ fn the_disassembly_names_the_code_the_qualifier_makes() {
     );
 }
 
+/// A revision-2 core's code writes the three as the A-DSP's does (`R2-COPR`): each decodes the same in both readings.
 #[test]
-fn revision_2_has_none_of_the_three() {
+fn revision_2_has_the_three() {
     let q = encode_bits(MACM, &[], false, None, &[Qual::Copr]).unwrap();
     let mut bytes = q.bytes().to_vec();
     bytes.push(0x20);
-    // the MACM decodes alone, and 9Bh starts nothing
     let d = decode_with(&bytes, Rows::Rev2);
-    assert_eq!((d.len, d.quals().is_empty()), (4, true));
+    assert_eq!((d.len, d.quals().has(Qual::Copr)), (5, true));
+    assert_eq!(d, decode(&bytes));
     assert_eq!(
         decode_with(&bytes[4..], Rows::Rev2).form,
-        Form::Unknown(Unknown::Head(0x9B))
+        Form::Unknown(Unknown::StrayQualifier(0x9B))
     );
     for bits in [STORE, K6] {
         let e = encode_bits(bits, &[], false, None, &[]).unwrap();
         let mut bytes = e.bytes().to_vec();
         bytes.push(0x20);
         assert!(decode(&bytes).known().is_some(), "{bits}");
-        assert_eq!(
-            decode_with(&bytes, Rows::Rev2).form,
-            Form::Unknown(Unknown::Code(bytes[0])),
-            "{bits}"
-        );
+        assert_eq!(decode_with(&bytes, Rows::Rev2), decode(&bytes), "{bits}");
     }
+    // the store beside ADD dbl(Xmem) in a soft-dual packet: AC1 = copr(#0x13, AC0, dbl(*AR2+)), dbl(*AR3+) = AC1
+    let add = encode_bits(ADD_DBL, &[(b'd', 1), (b'x', 1)], false, None, &[]).unwrap();
+    let store = encode_bits(STORE, &[(b'k', 3), (b's', 1)], false, None, &[]).unwrap();
+    let packet = encode_memory(&add, &store, 0b010_001, 0b011_001).unwrap();
+    let r2 = decode_with(packet.bytes(), Rows::Rev2);
+    let p = r2.soft_dual().expect("a packet of revision 2's");
+    assert_eq!(Some(p), decode(packet.bytes()).soft_dual());
+    let c = copr::of(&p.first.insn, Some(&p.second.insn), true).expect("an operation of the extensions");
+    assert_eq!((c.code, c.shape, c.stores), (0x13, Some(Shape::Long), Some(1)));
 }
