@@ -3795,6 +3795,7 @@ dependencies = [
 name = "ngfxe-node-omap1"
 version = "0.4.9"
 dependencies = [
+ "miniz_oxide 0.9.1",
  "ngfxe-bytes",
  "ngfxe-card",
  "ngfxe-cpu-arm",

@@ -18,12 +18,20 @@
 //! **The directory** is a volume's first KiB, with a second copy 16 KiB on: a row for each image with its id, its place
 //! in the volume, its sectors, its bytes, their sum and a name. Its sums are Adler-32s that begin at 0, not at 1.
 //!
-//! **An image** starts with a header of 56 bytes, which has the sums zlib gives, and where it is loaded and entered.
+//! **An image** starts with a header of 56 bytes: its words are [`IMAGE`], the header's sum with this word 0, the sum
+//! and the bytes of the image as it runs, how it lies in the chip ([`STORED`] or [`PACKED`]), the sum and the bytes of
+//! what lies there, and where it is loaded and entered. The sums are the Adler-32s zlib gives. \[C:run: all of it holds
+//! for 176 images in the packages of the 7710, the 9500 and their relatives; C:fw: the texts of the 7710's loader name
+//! the words\]
+//!
+//! The 9500's loader lies there as it runs, the 7710's packed: raw DEFLATE, by the zlib 1.1.4 its own code names, to
+//! exactly the bytes the header says.
 
 use alloc::boxed::Box;
 use alloc::vec;
 use alloc::vec::Vec;
 
+use miniz_oxide::inflate::decompress_to_vec_with_limit;
 use ngfxe_bytes::endian::{le_u16, le_u32};
 use ngfxe_digest::sum::adler32;
 use ngfxe_part_mem::docg3::array::{Array, BLOCKS, CELL, ERASED, PAGE, PAGES};
@@ -49,6 +57,10 @@ pub const ROWS: (usize, usize) = (0x34, 0x28);
 pub const IMAGE: u32 = 0x9912_3456;
 /// The bytes of an image's header.
 pub const HEADER: usize = 56;
+/// The header's word for an image that lies in the chip as it runs.
+pub const STORED: u32 = 0;
+/// The header's word for one that lies there as raw DEFLATE.
+pub const PACKED: u32 = 1;
 
 /// Where a volume's directory lies, and its copy.
 const DIRECTORIES: [usize; 2] = [0, 0x4000];
@@ -98,20 +110,29 @@ pub fn loader(chip: &Array) -> Result<Image, &'static str> {
     image(&stored).ok_or("its loader has no header to start it by")
 }
 
-/// The image `stored`, its header first; `None`: no header, one whose sums are wrong, or one of a packed image.
+/// The image `stored`, its header first, unpacked where it lies there packed; `None`: no header, one whose sums or bytes
+/// are wrong, or one that lies there in another way.
 fn image(stored: &[u8]) -> Option<Image> {
     let mut header: [u8; HEADER] = stored.get(..HEADER)?.try_into().ok()?;
     let own = le_u32(&header, 4)?;
     header[4..8].fill(0);
-    let bytes = stored.get(HEADER..)?.get(..word(&header, 0x18))?;
-    let whole = le_u32(&header, 0) == Some(IMAGE)
-        && le_u32(&header, 0x10) == Some(0)
-        && own == adler32(&header)
-        && le_u32(&header, 8) == Some(adler32(bytes));
-    whole.then_some(Image {
+    let laid = stored.get(HEADER..)?.get(..word(&header, 0x18))?;
+    let whole =
+        le_u32(&header, 0) == Some(IMAGE) && own == adler32(&header) && le_u32(&header, 0x14) == Some(adler32(laid));
+    if !whole {
+        return None;
+    }
+    let len = word(&header, 0x0C);
+    let bytes: Box<[u8]> = match le_u32(&header, 0x10)? {
+        STORED => laid.into(),
+        PACKED => decompress_to_vec_with_limit(laid, len).ok()?.into(),
+        _ => return None,
+    };
+    let runs = bytes.len() == len && le_u32(&header, 8) == Some(adler32(&bytes));
+    runs.then_some(Image {
         load: le_u32(&header, 0x1C)?,
         entry: le_u32(&header, 0x20)?,
-        bytes: bytes.into(),
+        bytes,
     })
 }
 

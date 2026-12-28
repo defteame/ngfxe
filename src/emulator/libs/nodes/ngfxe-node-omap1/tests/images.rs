@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The maker's loader found among the images in the board's DiskOnChip, and the chip's start with it. The chips here
-//! hold what the 9500's flash loader writes, with a loader of the test's own.
+//! hold what the 9500's flash loader writes, with a loader of the test's own, as it runs or packed as the 7710's is.
 
 mod support;
 
+use miniz_oxide::deflate::compress_to_vec;
 use ngfxe_digest::sum::adler32;
 use ngfxe_emu_core::build::LaidMedia;
 use ngfxe_emu_core::{LinkItem, Node as _, NodeRun as _, RunExit, Time};
@@ -66,16 +67,34 @@ fn formatted(floors: u8) -> Array {
     chip
 }
 
-/// `bytes` as an image that is loaded at `load` and entered at `entry`.
+/// `i` as it lies in the chip, behind a header: as it runs.
 fn image(i: &Image) -> Vec<u8> {
+    headed(i, images::STORED, &i.bytes)
+}
+
+/// `i` packed, behind a header.
+fn packed(i: &Image) -> Vec<u8> {
+    headed(i, images::PACKED, &compress_to_vec(&i.bytes, 6))
+}
+
+/// `laid` behind the header of `i`, which lies there in the way `how`.
+fn headed(i: &Image, how: u32, laid: &[u8]) -> Vec<u8> {
     let mut out = vec![0; images::HEADER];
-    let (len, sum) = (i.bytes.len() as u32, adler32(&i.bytes));
-    lay(&mut out, 0, &[images::IMAGE, 0, sum, len, 0, sum, len, i.load, i.entry]);
+    let of = |b: &[u8]| (adler32(b), b.len() as u32);
+    let ((sum, len), (laid_sum, laid_len)) = (of(&i.bytes), of(laid));
+    let words = [images::IMAGE, 0, sum, len, how, laid_sum, laid_len, i.load, i.entry];
+    lay(&mut out, 0, &words);
     out[0x24..][..4].copy_from_slice(b"002L");
-    let own = adler32(&out);
-    lay(&mut out, 4, &[own]);
-    out.extend(&i.bytes);
+    sign(&mut out);
+    out.extend(laid);
     out
+}
+
+/// The header's own sum, over the header with that word 0.
+fn sign(image: &mut [u8]) {
+    lay(image, 4, &[0]);
+    let own = adler32(&image[..images::HEADER]);
+    lay(image, 4, &[own]);
 }
 
 /// A directory that names `stored` at [`AT`], under `id`, behind another image.
@@ -115,6 +134,19 @@ fn loader(seed: u8) -> Image {
     }
 }
 
+/// A loader that packs to little more than half: 40 sectors that repeat and 40 that do not.
+fn half_noise() -> Image {
+    let mut i = loader(0);
+    let mut bytes = i.bytes.into_vec();
+    let mut seed = 1u32;
+    bytes.extend((0..40 * PAGE).map(|_| {
+        seed = seed.wrapping_mul(0x41C6_4E6D).wrapping_add(0x3039);
+        (seed >> 16) as u8
+    }));
+    i.bytes = bytes.into();
+    i
+}
+
 /// The directory and its copy, `first` and `copy`, as the volume's first sectors.
 fn both(first: &[u8], copy: &[u8]) -> Vec<u8> {
     let mut out = first.to_vec();
@@ -123,11 +155,16 @@ fn both(first: &[u8], copy: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A chip that holds `i`: its volume's first unit was written with the images and then again with the directory alone.
+/// A chip that holds `i` as it runs.
 fn laid(floors: u8, i: &Image) -> Array {
+    laid_as(floors, &image(i))
+}
+
+/// A chip that holds the image `stored`: its volume's first unit was written with the images and then again with the
+/// directory alone.
+fn laid_as(floors: u8, stored: &[u8]) -> Array {
     let mut chip = formatted(floors);
-    let stored = image(i);
-    let d = directory(images::LOADER, &stored);
+    let d = directory(images::LOADER, stored);
     let (here, next) = stored.split_at(32 * PAGE);
     let old = directory(images::LOADER, &image(&loader(0xFF)));
     write(&mut chip, 3, (0, FIRST), 0, &both(&old, &old));
@@ -188,6 +225,39 @@ fn what_fails_a_sum_starts_nothing() {
     assert_eq!(images::loader(&formatted(2)), Err("it holds no directory of images"));
 }
 
+/// A loader that lies in the chip packed is started as it runs. One whose packed bytes, bytes as it runs or length are
+/// not what its header says starts nothing, nor does one that lies there in a way not known.
+#[test]
+fn a_packed_loader_is_unpacked_as_its_header_says() {
+    let i = half_noise();
+    let stored = packed(&i);
+    assert!((32 * PAGE..48 * PAGE).contains(&stored.len()), "{}", stored.len());
+    assert_eq!(images::loader(&laid_as(2, &stored)), Ok(i.clone()));
+
+    let len = i.bytes.len() as u32;
+    let refused = |s: &[u8]| {
+        let why = images::loader(&laid_as(1, s));
+        assert_eq!(why, Err("its loader has no header to start it by"));
+    };
+    let words = [
+        (0x08, adler32(&i.bytes) ^ 1),
+        (0x0C, len - 1),
+        (0x0C, len + 1),
+        (0x10, images::STORED),
+        (0x10, 2),
+        (0x14, adler32(&stored[images::HEADER..]) ^ 1),
+    ];
+    for (at, with) in words {
+        let mut s = stored.clone();
+        lay(&mut s, at, &[with]);
+        sign(&mut s);
+        refused(&s);
+    }
+    let mut torn = stored;
+    torn[20 * PAGE] ^= 1;
+    refused(&torn);
+}
+
 /// The directory's sum is an Adler-32 without the 1 it begins at, also past a multiple of its modulus.
 #[test]
 fn the_directory_s_sum_begins_at_nothing() {
@@ -239,8 +309,13 @@ fn a_reset_starts_the_loader_the_disk_on_chip_then_holds() {
     assert!(n.core().counts().steps < 100, "{:?}", n.core().counts());
     assert_eq!(printed(&mut n), [""; 0]);
 
-    for i in [loader(0), loader(0x55)] {
-        n.fab_mut().d.doc.as_mut().unwrap().array = laid(2, &i);
+    let (as_it_runs, pressed) = (loader(0x55), half_noise());
+    let chips = [
+        (laid(2, &as_it_runs), as_it_runs),
+        (laid_as(2, &packed(&pressed)), pressed),
+    ];
+    for (chip, i) in chips {
+        n.fab_mut().d.doc.as_mut().unwrap().array = chip;
         assert!(!starts(&n, &i));
         n.deliver(port::PURX, LinkItem::Level(false));
         n.deliver(port::PURX, LinkItem::Level(true));

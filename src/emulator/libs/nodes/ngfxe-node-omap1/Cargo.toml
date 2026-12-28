@@ -28,6 +28,8 @@ ngfxe-emu-bus = { workspace = true }
 ngfxe-emu-core = { workspace = true }
 ngfxe-emu-instruments = { workspace = true }
 ngfxe-emu-state = { workspace = true }
+# a loader that lies packed in the DiskOnChip
+miniz_oxide = { workspace = true }
 # why the DSP's core stopped
 ngfxe-isa-c55x = { workspace = true }
 # the chip's blocks
