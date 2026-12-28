@@ -8,7 +8,8 @@
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::held::{
-    HELD_BACK, HELD_FROM_APPS, HeldBack, NOT_STARTING, held_back, held_back_of_family, held_from_apps, not_starting,
+    HELD_BACK, HELD_FROM_APPS, HeldBack, NOT_STARTING, UNRELEASED, held_back, held_back_of_family, held_from_apps,
+    not_starting,
 };
 use ngfxe_catalogue::ids::build_id;
 use ngfxe_catalogue::media::node_flash_dies;
@@ -102,6 +103,10 @@ fn every_model_of_a_family_in_bring_up_is_named() {
         );
         assert_eq!(held_back_of_family(h.family, h.image_bytes - 1), None);
         assert_eq!(held_back_of_family("upp", h.image_bytes), None);
+    }
+    // a family without a released phone is one of them
+    for u in UNRELEASED {
+        assert!(families.iter().any(|f| f.name == *u), "{u}");
     }
 }
 

@@ -75,6 +75,7 @@ export { NGFXE_REGISTRY } from "./images/ngfxe.ts";
 export {
   FAMILIES,
   FAMILY_HEAD,
+  familiesOffered,
   familyOfBoard,
   familyOfBuild,
   familyOfFiles,

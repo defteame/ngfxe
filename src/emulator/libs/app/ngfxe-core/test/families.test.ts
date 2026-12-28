@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { FAMILIES, FAMILY_HEAD, familyOfFiles, familyOfHead } from "../src/families.ts";
+import { FAMILIES, FAMILY_HEAD, familiesOffered, familyOfFiles, familyOfHead } from "../src/families.ts";
 import marks from "../src/generated/family-marks.json" with { type: "json" };
 
 /** A head of `size` erased bytes with the TIKU header's marks laid as given: `7E AD 1B B6` at `+0x100`, `KaeP` at
@@ -34,6 +34,14 @@ function wd2Head(size: number, base: boolean, entry: boolean): Uint8Array<ArrayB
 function file(name: string, bytes: Uint8Array<ArrayBuffer>): File {
   return new File([bytes], name);
 }
+
+describe("the families a page offers", () => {
+  it("are those whose flag is on, in the catalogue's order", () => {
+    expect(familiesOffered(() => true)).toEqual(FAMILIES);
+    expect(familiesOffered(() => false)).toEqual([]);
+    expect(familiesOffered((f) => f === "models.early").map((f) => f.name)).toEqual(["tiku", "wd2"]);
+  });
+});
 
 describe("the marks a family's images carry at their head", () => {
   it("are each family's, read to the last mark's end", () => {

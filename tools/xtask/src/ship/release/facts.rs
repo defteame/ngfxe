@@ -19,10 +19,12 @@ use crate::util::repos::{REQUIRED_SUBMODULES, Repos};
 
 /// What prod's app is given, its flags among it.
 const PROD: &str = "deploy/env/prod.json";
-/// The flag that shows the models still being brought up.
+/// The flag that shows the models of the families with modules of their own.
 const EARLY: &str = "models.early";
+/// The flag that shows those of a family with no phone in a release yet (`ngfxe_catalogue::held::UNRELEASED`).
+const NEXT: &str = "models.next";
 /// The folder of the tables of the models the app lists: [`PUBLIC_TABLE`], and `firmware-<family>.json` a family
-/// behind [`EARLY`].
+/// behind its flag ([`flag_of`]).
 const TABLES: &str = "src/emulator/libs/app/ngfxe-core/src/generated/";
 const PUBLIC_TABLE: &str = "firmware.json";
 
@@ -122,19 +124,37 @@ pub(super) fn entries(text: &str, version: &str) -> Option<BTreeMap<u64, String>
     Some(out)
 }
 
+/// The flag that shows the models of the family `family`.
+fn flag_of(family: &str) -> &'static str {
+    if ngfxe_catalogue::held::UNRELEASED.contains(&family) {
+        NEXT
+    } else {
+        EARLY
+    }
+}
+
+/// A family's table of models, as [`Phones::from`] reads it.
+pub(super) struct OfFamily {
+    /// The flag that shows them ([`flag_of`]).
+    flag: &'static str,
+    /// Whether that flag is on where an environment does not name it.
+    default: bool,
+    /// The table's text.
+    table: String,
+}
+
 /// The phones the public app shows, and those it keeps back.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Phones {
     /// The type designators it lists (`ZZ-37`).
     shown: BTreeSet<String>,
-    /// Those behind [`EARLY`] where prod leaves it off, with the model's name.
-    early: BTreeMap<String, String>,
+    /// Those of a family whose flag prod leaves off, each with the model's name and that flag.
+    hidden: BTreeMap<String, (String, &'static str)>,
 }
 
 impl Phones {
-    /// From prod's environment, the public table, and the tables of the families behind [`EARLY`], whose default is
-    /// `default`.
-    pub(super) fn from(prod: &str, public: &str, families: &[String], default: bool) -> Result<Phones> {
+    /// From prod's environment, the public table and the families' tables.
+    pub(super) fn from(prod: &str, public: &str, families: &[OfFamily]) -> Result<Phones> {
         let models = |t: &str| -> Result<Vec<(String, String)>> {
             let v: Value = serde_json::from_str(t).context("a table of models")?;
             v["models"]
@@ -152,15 +172,15 @@ impl Phones {
                 .collect()
         };
         let env: Value = serde_json::from_str(prod).context(PROD)?;
-        let on = env["flags"][EARLY].as_bool().unwrap_or(default);
         let mut p = Phones::default();
         p.shown.extend(models(public)?.into_iter().map(|(product, _)| product));
-        for t in families {
-            for (product, model) in models(t)? {
+        for f in families {
+            let on = env["flags"][f.flag].as_bool().unwrap_or(f.default);
+            for (product, model) in models(&f.table)? {
                 if on {
                     p.shown.insert(product);
                 } else {
-                    p.early.insert(product, model);
+                    p.hidden.insert(product, (model, f.flag));
                 }
             }
         }
@@ -170,18 +190,19 @@ impl Phones {
     /// As they are in the commit `rev`.
     pub(super) fn at(root: &Path, rev: &str) -> Result<Phones> {
         let show = |path: &str| git_capture_in(root, &["show", &format!("{rev}:{path}")]);
-        let families: Vec<String> = git_capture_in(root, &["ls-tree", "--name-only", rev, "--", TABLES])?
+        let families: Vec<OfFamily> = git_capture_in(root, &["ls-tree", "--name-only", rev, "--", TABLES])?
             .lines()
-            .filter(|p| p.starts_with(&format!("{TABLES}firmware-")) && p.ends_with(".json"))
-            .map(show)
+            .filter_map(|p| Some((p, p.strip_prefix(&format!("{TABLES}firmware-"))?.strip_suffix(".json")?)))
+            .map(|(path, family)| {
+                let flag = flag_of(family);
+                Ok(OfFamily {
+                    flag,
+                    default: ngfxe_app_model::flags::find(flag).is_none_or(|f| f.default_value() == Value::Bool(true)),
+                    table: show(path)?,
+                })
+            })
             .collect::<Result<_>>()?;
-        let default = ngfxe_app_model::flags::find(EARLY).is_none_or(|f| f.default_value() == Value::Bool(true));
-        Phones::from(
-            &show(PROD)?,
-            &show(&format!("{TABLES}{PUBLIC_TABLE}"))?,
-            &families,
-            default,
-        )
+        Phones::from(&show(PROD)?, &show(&format!("{TABLES}{PUBLIC_TABLE}"))?, &families)
     }
 
     /// Why the phone `issue` is for is not in the public app; `None` for one that is, and for an issue that is not a
@@ -196,10 +217,9 @@ impl Phones {
         if named.is_empty() || named.iter().any(|d| self.shown.contains(*d)) {
             return None;
         }
-        Some(if named.iter().any(|d| self.early.contains_key(*d)) {
-            format!("the public app hides this phone ({EARLY} is off there)")
-        } else {
-            "the public app doesn't have this phone".to_owned()
+        Some(match named.iter().find_map(|d| self.hidden.get(*d)) {
+            Some((_, flag)) => format!("the public app hides this phone ({flag} is off there)"),
+            None => "the public app doesn't have this phone".to_owned(),
         })
     }
 
@@ -209,12 +229,17 @@ impl Phones {
             .title
             .split(|c: char| !(c.is_alphanumeric() || c == '-'))
             .collect();
-        self.early
+        // its number, which a word may follow (`Nokia 9999 Communicator`)
+        let number = |model: &str| {
+            let mut w = model.split(' ').filter(|w| w.starts_with(|c: char| c.is_ascii_digit()));
+            w.next().map(str::to_owned)
+        };
+        self.hidden
             .iter()
-            .find(|(product, model)| {
-                words.contains(product.as_str()) || model.rsplit(' ').next().is_some_and(|n| words.contains(n))
+            .find(|(product, (model, _))| {
+                words.contains(product.as_str()) || number(model).is_some_and(|n| words.contains(n.as_str()))
             })
-            .map(|(_, model)| model.as_str())
+            .map(|(_, (model, _))| model.as_str())
     }
 }
 
@@ -292,13 +317,21 @@ pub(super) mod tests {
         serde_json::json!({ "models": m }).to_string()
     }
 
-    /// The public app has the Phone 37 (ZZ-37) and keeps the Phone 9999 (ZZ-99) back.
+    /// The public app has the Phone 37 (ZZ-37) and keeps back the Phone 9999 (ZZ-99) and, of a family with no phone in
+    /// a release yet, the Phone 7777 Wide (ZZ-77).
     pub(in crate::ship::release) fn phones(prod: &str) -> Phones {
+        let family = |flag, product, model| OfFamily {
+            flag,
+            default: false,
+            table: table(&[(product, model)]),
+        };
         Phones::from(
             prod,
             &table(&[("ZZ-37", "Phone 37")]),
-            &[table(&[("ZZ-99", "Phone 9999")])],
-            false,
+            &[
+                family(EARLY, "ZZ-99", "Phone 9999"),
+                family(NEXT, "ZZ-77", "Phone 7777 Wide"),
+            ],
         )
         .unwrap()
     }
@@ -327,16 +360,23 @@ pub(super) mod tests {
             "one of them is enough"
         );
         assert!(hides("Phone 9999 (ZZ-99)", true).is_some_and(|w| w.contains("models.early")));
+        assert!(hides("Phone 7777 Wide (ZZ-77)", true).is_some_and(|w| w.contains("models.next")));
         assert!(hides("Phone 5 (ZZ-5)", true).is_some_and(|w| w.contains("doesn't have")));
         assert_eq!(hides("The 9999 is silent", false), None, "no phone's own issue");
         assert_eq!(hides("Messages in UTF-8", false), None);
         assert_eq!(p.mentions(&issue("The 9999 is silent", false)), Some("Phone 9999"));
         assert_eq!(p.mentions(&issue("ZZ-99: silent", false)), Some("Phone 9999"));
         assert_eq!(p.mentions(&issue("The 99999 is silent", false)), None);
+        assert_eq!(p.mentions(&issue("The 7777 is silent", false)), Some("Phone 7777 Wide"));
+        assert_eq!(p.mentions(&issue("A wide window", false)), None);
         // prod with the flag on shows it, whatever its default
         let on = phones(r#"{"flags": {"models.early": true}}"#);
         assert_eq!(on.hides(&issue("Phone 9999 (ZZ-99)", true)), None);
         assert_eq!(on.mentions(&issue("The 9999 is silent", false)), None);
+        assert!(
+            on.hides(&issue("Phone 7777 Wide (ZZ-77)", true)).is_some(),
+            "each family by its own flag"
+        );
     }
 
     /// The files the phones are read from are where they are looked for, and the public table names some.
@@ -345,7 +385,7 @@ pub(super) mod tests {
         let root = crate::util::tree::repo_root();
         let p = Phones::at(&root, "HEAD").unwrap();
         assert!(p.shown.len() > 5, "{p:?}");
-        assert!(p.early.keys().all(|d| !p.shown.contains(d)), "{p:?}");
+        assert!(p.hidden.keys().all(|d| !p.shown.contains(d)), "{p:?}");
         assert_eq!(slug(&root).unwrap().split('/').count(), 2);
     }
 

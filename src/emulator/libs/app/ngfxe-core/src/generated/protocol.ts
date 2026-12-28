@@ -8945,6 +8945,25 @@ export const FLAGS: readonly Flag[] = [
     "expires": "2027-06-05"
   },
   {
+    "key": "models.next",
+    "kind": "release",
+    "stage": "preview",
+    "value": {
+      "type": "bool",
+      "default": false
+    },
+    "reach": "page",
+    "hosts": [
+      "web"
+    ],
+    "carrier": "page",
+    "overridable": "gated",
+    "description": "The models of a family with no phone in a release yet, as models.early offers the others. The desktop app offers what its build has.",
+    "owner": "the maintainers",
+    "added": "2026-12-28",
+    "expires": "2027-06-26"
+  },
+  {
     "key": "dsp.xlat_maker",
     "kind": "diagnostic",
     "value": {
@@ -9198,7 +9217,7 @@ export const FLAGS: readonly Flag[] = [
 ];
 
 /** A flag's key. */
-export type FlagKey = "images.premade" | "dsp.xlat" | "skins.editor" | "models.early" | "dsp.xlat_maker" | "dsp.xlat_makers" | "dsp.xlat_ring" | "core.second" | "mcu.xlat" | "debug.trace_ports" | "debug.store" | "debug.links" | "debug.images" | "debug.core" | "debug.measure" | "debug.touch";
+export type FlagKey = "images.premade" | "dsp.xlat" | "skins.editor" | "models.early" | "models.next" | "dsp.xlat_maker" | "dsp.xlat_makers" | "dsp.xlat_ring" | "core.second" | "mcu.xlat" | "debug.trace_ports" | "debug.store" | "debug.links" | "debug.images" | "debug.core" | "debug.measure" | "debug.touch";
 
 /** The address's other parameters (`ngfxe_app_model::flags::PARAMS`): every name the address may carry is a flag's alias, `flag.<key>`, or one of these. */
 export const PARAMS: readonly AddressParam[] = [

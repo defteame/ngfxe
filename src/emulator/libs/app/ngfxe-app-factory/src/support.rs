@@ -132,7 +132,8 @@ mod tests {
 
     /// The models the gateway lists for the web app's opt-in counts are the phones the apps offer, those of the families
     /// with modules of their own among them, each by its short name (`Nokia 6220` → `6220`): a phone the list leaves out
-    /// would be counted as `other`.
+    /// would be counted as `other`. So is one of a family with no phone in a release yet, which is not listed
+    /// (`ngfxe_catalogue::held::UNRELEASED`).
     #[test]
     #[allow(
         clippy::disallowed_methods,
@@ -153,7 +154,11 @@ mod tests {
         let families: Vec<serde_json::Value> = std::fs::read_dir(tables)
             .unwrap()
             .map(|f| f.unwrap())
-            .filter(|f| f.file_name().to_string_lossy().starts_with("firmware-"))
+            .filter(|f| {
+                let name = f.file_name().to_string_lossy().into_owned();
+                let family = name.strip_prefix("firmware-").and_then(|n| n.strip_suffix(".json"));
+                family.is_some_and(|f| !ngfxe_catalogue::held::UNRELEASED.contains(&f))
+            })
             .map(|f| serde_json::from_str(&std::fs::read_to_string(f.path()).unwrap()).unwrap())
             .collect();
         assert!(!families.is_empty(), "no family's table");

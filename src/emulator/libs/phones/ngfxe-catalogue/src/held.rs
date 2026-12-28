@@ -12,6 +12,8 @@
 //! (`crate::support::table_of`), so Home and the quick guide never offer it, and an image of it is named with the same
 //! words.
 //!
+//! Of the families, those with no phone in a release yet are listed apart ([`UNRELEASED`]).
+//!
 //! Last, the versions of a modelled phone, registered by no build, that are known not to start here ([`NOT_STARTING`]):
 //! the factory makes no image of one and says why.
 
@@ -63,6 +65,11 @@ pub static HELD_BACK: &[HeldBack] = &[
         image_bytes: 4 << 20,
     },
 ];
+
+/// The families of [`HELD_BACK`] with no phone in a release yet, by name: the apps offer their models only where the flag
+/// `models.next` is on (`docs/reference/flags.md`), as it is on a development site, and no text for people counts them.
+/// The commit that releases a family's first phone takes the family off, and gives it the flag of the released ones.
+pub static UNRELEASED: &[&str] = &["upp-omap1"];
 
 /// The models of a supported family the apps hold back until they are verified at real time, in the catalogue's
 /// order. The commit that records a model's verified real-time figures takes it off.

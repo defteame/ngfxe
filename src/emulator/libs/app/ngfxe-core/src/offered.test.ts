@@ -3,32 +3,38 @@
 
 import { describe, expect, it } from "vitest";
 
-import { FAMILIES } from "./families.ts";
+import { familiesOffered } from "./families.ts";
 import firmware from "./generated/firmware.json" with { type: "json" };
-import { FLAGS } from "./generated/protocol.ts";
+import { FLAGS, type FlagKey } from "./generated/protocol.ts";
 import { offeredModels } from "./offered.ts";
 
 const core = firmware.models.map((m) => m.model);
-const apart = FAMILIES.flatMap((f) => f.table.models.map((m) => m.model));
+const of = (flag: FlagKey) => familiesOffered((f) => f === flag).flatMap((f) => f.table.models.map((m) => m.model));
+const early = of("models.early");
+const next = of("models.next");
 
 describe("the phones a page offers", () => {
-  it("are the core's and the families' where the flag is on, the core's alone where it is off", () => {
-    expect(apart.length).toBeGreaterThan(0);
-    const on = offeredModels({ "models.early": true });
-    expect(new Set(on)).toEqual(new Set([...core, ...apart]));
-    expect(on).toHaveLength(core.length + apart.length);
-    expect(offeredModels({ "models.early": false })).toEqual([...core].sort((a, b) => a.localeCompare(b)));
+  it("are the core's and those of each family whose flag is on, the core's alone where both are off", () => {
+    expect(early.length).toBeGreaterThan(0);
+    const all = (...names: string[][]) => names.flat().sort((a, b) => a.localeCompare(b));
+    const flags = (e: boolean, n: boolean) => ({ "models.early": e, "models.next": n });
+    expect(offeredModels(flags(true, true))).toEqual(all(core, early, next));
+    expect(offeredModels(flags(true, false))).toEqual(all(core, early));
+    expect(offeredModels(flags(false, true))).toEqual(all(core, next));
+    expect(offeredModels(flags(false, false))).toEqual(all(core));
   });
 
-  it("follow the flag's default where the environment names no value", () => {
-    const early = FLAGS.find((f) => f.key === "models.early")?.value.default;
-    expect(typeof early).toBe("boolean");
-    expect(offeredModels()).toEqual(offeredModels({ "models.early": early }));
+  it("follow a flag's default where the environment names no value", () => {
+    const byDefault = (key: FlagKey) => FLAGS.find((f) => f.key === key)?.value.default;
+    expect(typeof byDefault("models.early")).toBe("boolean");
+    // no released site offers a phone still being made
+    expect(byDefault("models.next")).toBe(false);
+    expect(offeredModels()).toEqual(offeredModels({ "models.early": byDefault("models.early"), "models.next": false }));
     expect(offeredModels({ "images.premade": false })).toEqual(offeredModels());
   });
 
   it("stand in the order of their names", () => {
-    const names = offeredModels({ "models.early": true });
+    const names = offeredModels({ "models.early": true, "models.next": true });
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   });
 });

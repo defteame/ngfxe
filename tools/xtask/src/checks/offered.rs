@@ -5,7 +5,9 @@
 //! The tests hold them to the catalogue's support table (`ngfxe_catalogue::support::table`), to the models of the
 //! families with modules of their own, where the flag [`EARLY`] offers them ([`families`]), and to the models the apps
 //! hold back (`ngfxe_catalogue::held::HELD_FROM_APPS`): a phone offered is in every place, one held back in none of
-//! them and among the README's phones in the works. So a phone is offered, or taken back, in all of them at once.
+//! them and among the README's phones in the works. So a phone is offered, or taken back, in all of them at once. The
+//! models of a family with no phone in a release yet (`ngfxe_catalogue::held::UNRELEASED`, offered by the flag [`NEXT`])
+//! are neither.
 //!
 //! The other places have their own: the gateway's list `ngfxe-app-factory`'s tests, the page's tables `cargo xtask gen
 //! ts --check`, the quick guide's words the page's test.
@@ -14,6 +16,10 @@ use super::listings::{LISTINGS, Listings};
 
 /// The flag that offers the models of the families with modules of their own.
 const EARLY: &str = "models.early";
+/// The flag that offers those of a family with no phone in a release yet.
+const NEXT: &str = "models.next";
+/// The page's list of the families, each with the flag that offers it.
+const FAMILIES: &str = "src/emulator/libs/app/ngfxe-core/src/families.ts";
 /// The folder of those families' tables, `firmware-<family>.json` each, as `cargo xtask gen ts` writes them.
 const TABLES: &str = "src/emulator/libs/app/ngfxe-core/src/generated";
 
@@ -212,14 +218,15 @@ fn places() -> Places {
     }
 }
 
-/// The phones of the families with modules of their own.
+/// The phones of the families with modules of their own that have a phone in a release.
 fn families() -> Vec<Phone> {
     let folder = crate::util::tree::repo_root().join(TABLES);
     let mut out = Vec::new();
     for f in std::fs::read_dir(&folder).unwrap_or_else(|e| panic!("{TABLES}: {e}")) {
         let path = f.unwrap().path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        if !(name.starts_with("firmware-") && name.ends_with(".json")) {
+        let family = name.strip_prefix("firmware-").and_then(|n| n.strip_suffix(".json"));
+        if family.is_none_or(|f| ngfxe_catalogue::held::UNRELEASED.contains(&f)) {
             continue;
         }
         let table: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
@@ -263,6 +270,34 @@ fn every_place_has_the_phones_the_apps_offer_and_no_other() {
     assert!(!offered.is_empty());
     let found = findings(&places(), &offered, &held);
     assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+/// The page offers each family by the flag the catalogue's list says: [`NEXT`] for one with no phone in a release yet,
+/// [`EARLY`] for the others.
+#[test]
+fn the_page_offers_each_family_by_its_flag() {
+    let text = std::fs::read_to_string(crate::util::tree::repo_root().join(FAMILIES)).unwrap();
+    let rows = text.split("export const FAMILIES").nth(1).expect("the list");
+    let rows = &rows[..rows.find("];").expect("its end")];
+    let word = |row: &str, before: &str| {
+        let rest = row
+            .split(before)
+            .nth(1)
+            .unwrap_or_else(|| panic!("no {before} in {row}"));
+        rest.split('"').next().unwrap_or_default().to_owned()
+    };
+    let mut seen = 0;
+    for row in rows.split('{').skip(1) {
+        let (family, flag) = (word(row, "name: \""), word(row, "flag: \""));
+        let next = ngfxe_catalogue::held::UNRELEASED.contains(&family.as_str());
+        assert_eq!(flag, if next { NEXT } else { EARLY }, "{family}");
+        seen += 1;
+    }
+    assert!(seen > 1, "{seen} families read");
+    for f in [EARLY, NEXT] {
+        let on = ngfxe_app_model::flags::find(f).expect("the flag").default_value();
+        assert_eq!(on, serde_json::Value::Bool(f == EARLY), "{f}");
+    }
 }
 
 /// The counter-checks: a phone offered and named nowhere is missed in every place, and one taken back and left in them

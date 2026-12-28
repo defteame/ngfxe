@@ -21,5 +21,7 @@ ngfxe-app-proto = { workspace = true }
 ngfxe-emu-factory = { workspace = true }
 
 [dev-dependencies]
+# the families with no phone in a release yet, which the gateway's list leaves out
+ngfxe-catalogue = { workspace = true }
 # the table checked against the catalogue's own JSON
 serde_json = { workspace = true }

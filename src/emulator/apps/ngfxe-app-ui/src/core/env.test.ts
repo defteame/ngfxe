@@ -146,16 +146,20 @@ describe("the environment file", () => {
     return parseEnv(JSON.parse(readFileSync(file, "utf8")));
   };
 
-  it("offers every family on dev and prod, and none on a prod whose file switches them off, whatever is asked", () => {
+  it("offers every family on dev, prod the released phones', and none where its file switches them off, whatever is asked", () => {
     const dev = read("dev");
     const prod = read("prod");
     expect(prod?.env).toBe("prod");
     expect(dev?.env).toBe("dev");
-    const every = FAMILIES.map((f) => f.name);
-    expect(every.length).toBeGreaterThan(0);
-    expect(FAMILIES.every((f) => f.table.models.some((m) => m.builds.some((b) => b.die)))).toBe(true);
-    expect(offeredFamilies(resolveFlags("", dev, null), false)).toEqual(every);
-    expect(offeredFamilies(resolveFlags("", prod, null), false)).toEqual(every);
+    const released = FAMILIES.filter((f) => f.flag === "models.early");
+    expect(released.length).toBeGreaterThan(0);
+    expect(released.every((f) => f.table.models.some((m) => m.builds.some((b) => b.die)))).toBe(true);
+    const names = released.map((f) => f.name);
+    expect(offeredFamilies(resolveFlags("", dev, null), false)).toEqual(FAMILIES.map((f) => f.name));
+    expect(offeredFamilies(resolveFlags("", prod, null), false)).toEqual(names);
+    // a phone still being made is asked for in vain on prod
+    const wanted = resolveFlags("?flag.models.next=on", prod, { "models.next": true });
+    expect(offeredFamilies(wanted, false)).toEqual(names);
     // prod's own file with the one line that switches them off
     if (prod === null) throw new Error("prod's environment file is not read");
     const off = { ...prod, flags: { ...prod.flags, "models.early": false } };

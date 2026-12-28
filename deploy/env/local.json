@@ -2,6 +2,7 @@
   "schema": "ngfxe.env/1",
   "env": "local",
   "overrides": "any",
+  "flags": { "models.next": true },
   "internet": { "relay": "http://127.0.0.1:8434/api/internet/v1", "wire": 1, "cookie": null },
   "links": "bridge"
 }

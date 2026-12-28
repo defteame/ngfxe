@@ -5,6 +5,7 @@
   "site": "https://dev.ngfxe.com",
   "registry": "https://files.ngfxe.com/registry-dev.json",
   "overrides": "any",
+  "flags": { "models.next": true },
   "internet": { "relay": "https://gw-dev.ngfxe.com/api/internet/v1", "wire": 1, "cookie": "__Secure-ngfxe_code_dev" },
   "links": "bridge",
   "gate": { "cookie": "__Secure-ngfxe_code_dev", "domain": "ngfxe.com", "days": 90 },

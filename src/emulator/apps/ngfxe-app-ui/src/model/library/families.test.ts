@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { FAMILIES, withFamilies } from "@ngfxe/core";
+import { FAMILIES, familiesOffered, withFamilies } from "@ngfxe/core";
 
 import { offeredFamilies } from "../../core/family";
 import { resolveFlags } from "../../core/flags";
@@ -64,9 +64,10 @@ describe("the families of models still being brought up", () => {
     expect(notOffered(DEMO_SUPPORT, "RH-20")).toBe(false);
   });
 
-  it("reach Home and the quick guide unless the page's flag is off, every model of every family", () => {
+  it("reach Home and the quick guide where their family's flag is on, every model of every family", () => {
     const apart = FAMILIES.flatMap((f) => f.table.models);
-    expect(apart.map((m) => m.model)).toEqual(expect.arrayContaining(["Nokia 6230", "Nokia 6600", "Nokia 7610"]));
+    const released = familiesOffered((flag) => flag === "models.early").flatMap((f) => f.table.models);
+    expect(released.map((m) => m.model)).toEqual(["Nokia 6230", "Nokia 6600", "Nokia 7610"]);
     const shown = (address: string) => {
       const offered = offeredFamilies(resolveFlags(address, null, null), false);
       const support = withFamilies(DEMO_SUPPORT, offered);
@@ -80,8 +81,12 @@ describe("the families of models still being brought up", () => {
         family: familyOfferedFor(m.product, offered) !== null,
       }));
     };
-    expect(shown("")).toEqual(apart.map(() => ({ home: true, guide: true, family: true })));
-    expect(shown("?flag.models.early=off")).toEqual(apart.map(() => ({ home: false, guide: false, family: false })));
+    const where = (on: (m: (typeof apart)[number]) => boolean) =>
+      apart.map((m) => ({ home: on(m), guide: on(m), family: on(m) }));
+    // of itself, the released phones; one still being made where it is switched on
+    expect(shown("")).toEqual(where((m) => released.includes(m)));
+    expect(shown("?flag.models.next=on")).toEqual(where(() => true));
+    expect(shown("?flag.models.early=off")).toEqual(where(() => false));
   });
 
   it("find the family's phones and images by model, or by the build its factory made", () => {

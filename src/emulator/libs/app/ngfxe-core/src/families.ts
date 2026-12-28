@@ -13,7 +13,7 @@ import tiku from "./generated/firmware-tiku.json" with { type: "json" };
 import wd2 from "./generated/firmware-wd2.json" with { type: "json" };
 import lays from "./generated/lays.json" with { type: "json" };
 import type { SecondPlace } from "./api.ts";
-import type { Support } from "./generated/protocol.ts";
+import type { FlagKey, Support } from "./generated/protocol.ts";
 import type { Lay } from "./images/rules.ts";
 import { workerName, type WorkerConfig } from "./worker/config.ts";
 
@@ -23,6 +23,9 @@ export interface Family {
   readonly name: string;
   /** Its models, as the factory's table would list them. */
   readonly table: Support;
+  /** The flag that offers it: `models.early` for the families of released phones, `models.next` for one still being
+   *  made (`ngfxe_catalogue::held::UNRELEASED`), which only a development site offers. */
+  readonly flag: FlagKey;
   /** Whether its phones have a second flash memory, a NAND kept beside the image (the 6230's, with the Gallery); a
    *  phone of the others has its whole flash in the image (the 7610's die: its two NOR dies end to end). */
   readonly nand: boolean;
@@ -38,9 +41,20 @@ export interface Family {
 
 /** The families, in the catalogue's order. */
 export const FAMILIES: readonly Family[] = [
-  { name: "tiku", table: tiku as Support, nand: true, secondIn: ["android", "safari", "firefox"] },
-  { name: "wd2", table: wd2 as Support, nand: false, secondIn: ["firefox"] },
+  {
+    name: "tiku",
+    table: tiku as Support,
+    flag: "models.early",
+    nand: true,
+    secondIn: ["android", "safari", "firefox"],
+  },
+  { name: "wd2", table: wd2 as Support, flag: "models.early", nand: false, secondIn: ["firefox"] },
 ];
+
+/** The families a page offers: each whose flag is on, as `on` says. */
+export function familiesOffered(on: (flag: FlagKey) => boolean): readonly Family[] {
+  return FAMILIES.filter((f) => on(f.flag));
+}
 
 /** The family of the model `product` (a type designator), null for one of today's. */
 export function familyOfProduct(product: string): string | null {

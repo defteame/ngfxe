@@ -2,7 +2,7 @@
 // *Try it*'s rule (`tryIt.ts`), the table's ids and the pages the build writes for them. A synthetic product stands in
 // (ZZ-37).
 
-import { FAMILIES, familyOfBuild } from "@ngfxe/core";
+import { familiesOffered, familyOfBuild } from "@ngfxe/core";
 import { describe, expect, it } from "vitest";
 
 import type { ImageOfferRow, ImageCard, PhoneCard } from "../../core/types";
@@ -239,9 +239,9 @@ describe("Try it's rule", () => {
     expect(Object.keys(TRY_PHONES).length).toBeGreaterThan(0);
     // the 6220's newest build, which both hosted environments' offers list
     expect(TRY_PHONES["6220"]).toEqual({ build: "rh20-0634", model: "Nokia 6220" });
-    // each model of a family with modules of its own has a page, whose build is the family's: a page that does not offer
-    // the family opens none
-    for (const f of FAMILIES)
+    // each released model of a family with modules of its own has a page, whose build is the family's: a page that does
+    // not offer the family opens none
+    for (const f of familiesOffered((flag) => flag === "models.early"))
       for (const { model } of f.table.models) {
         const apart = TRY_PHONES[model.replace("Nokia ", "")];
         expect(apart?.model).toBe(model);

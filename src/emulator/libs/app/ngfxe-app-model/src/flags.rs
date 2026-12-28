@@ -21,8 +21,9 @@
 //!   default, which is the fail-safe. Fixed for a page's life.
 //!
 //! The Release flags: the skin editor's (`skins.editor`) and that of the models with web modules of their own
-//! (`models.early`), both Released: on everywhere, kept as a kill switch until they expire. The phone's own DSP code is
-//! the default without a flag.
+//! (`models.early`), both Released: on everywhere, kept as a kill switch until they expire; and that of the models of a
+//! family with no phone in a release yet (`models.next`), a Preview: off, and on in local and dev. The phone's own DSP
+//! code is the default without a flag.
 
 use serde::{Deserialize, Serialize};
 
@@ -325,6 +326,21 @@ pub const FLAGS: &[Flag] = &[
             "models.early",
             Kind::Release,
             Value::Bool { default: true },
+            Reach::Page,
+            Carrier::Page,
+        )
+    },
+    Flag {
+        stage: Some(Stage::Preview),
+        overridable: Overridable::Gated,
+        description: "The models of a family with no phone in a release yet, as models.early offers the others. The \
+                      desktop app offers what its build has.",
+        added: "2026-12-28",
+        expires: Some("2027-06-26"),
+        ..flag(
+            "models.next",
+            Kind::Release,
+            Value::Bool { default: false },
             Reach::Page,
             Carrier::Page,
         )

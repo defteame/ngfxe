@@ -2495,6 +2495,7 @@ name = "ngfxe-app-factory"
 version = "0.4.9"
 dependencies = [
  "ngfxe-app-proto",
+ "ngfxe-catalogue",
  "ngfxe-emu-factory",
  "serde_json",
 ]
