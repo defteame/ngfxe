@@ -5,14 +5,17 @@
 use alloc::boxed::Box;
 use alloc::format;
 
+use ngfxe_bytes::ReadAt as _;
 use ngfxe_cpu_arm::Arm;
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_bus::{Backing, DecodeGeometry, DevId, Le, Region, Stores, View, kind};
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_emu_core::{AddrSpace, AgentId, AgentInfo, Ctx, FaultPolicy, GateReasons, StoreId, Time, ViewId};
+use ngfxe_part_mem::docg3::{DocG3, DocG3Config};
 
 use crate::board::{board_facts, err};
 use crate::config::Omap1Options;
+use crate::devs::Devs;
 use crate::fabric::Fab;
 use crate::map::{BLOCKS, MEMORIES};
 use crate::node::{Mpu, Omap1Node};
@@ -28,26 +31,49 @@ const GEOMETRY: DecodeGeometry = match DecodeGeometry::new(BLOCKS.len() + MEMORI
 pub struct Omap1Builder;
 
 impl Omap1Builder {
-    /// The OMAP1 node of `node`. No medium is read yet: the board's DiskOnChip has no model.
+    /// The OMAP1 node of `node`, its DiskOnChip holding the medium laid at [`crate::DOC_SLOT`], or erased.
     ///
     /// # Errors
     ///
-    /// [`NodeRefusal`]: a fact the machine needs is unknown, or a piece of the start lies in no memory.
+    /// [`NodeRefusal`]: a fact the machine needs is unknown, a piece of the start lies in no memory, or the medium
+    /// is of another size than the board's DiskOnChip.
     pub fn build(
         node: &ResolvedNode,
         machine: &NodeBuildOptions,
         knobs: &Omap1Options,
-        media: LaidMedia,
+        mut media: LaidMedia,
         accel: &Accel,
     ) -> Result<Omap1Node, NodeRefusal> {
-        let _ = (machine, media, accel);
+        let _ = (machine, accel);
         let facts = board_facts(node)?;
         let mut cx = Ctx::new(crate::NODE);
         cx.fx.set_fault_policy(FaultPolicy::Zero);
         let mut stores = Stores::new();
         let mut view = View::<Le>::with_geometry(ViewId(0), AddrSpace::Data, GEOMETRY);
         map(&mut view, &mut stores, facts.sdram_bytes)?;
-        let mut fab = Box::new(Fab::new(view, stores, cx, Box::default(), !knobs.run.quiet));
+        let mut devs = Box::<Devs>::default();
+        if let Some(f) = facts.doc {
+            let mut doc = DocG3::new(DocG3Config {
+                name: f.part,
+                floors: f.floors,
+                ticks_per_us: crate::TIME_BASE.master_hz() / 1_000_000,
+            });
+            if let Some(medium) = media.take(crate::DOC_SLOT)
+                && !doc.array.lay(&medium)
+            {
+                return Err(err(format!(
+                    "the medium of {}: {} bytes, where the chip holds {}",
+                    f.part,
+                    medium.len(),
+                    doc.array.len()
+                )));
+            }
+            devs.doc = Some(doc);
+            devs.doc_line = Some(u32::from(f.irq_gpio));
+            // Its output idles high.
+            devs.gpio.drive(u32::from(f.irq_gpio), true, &mut cx.fx);
+        }
+        let mut fab = Box::new(Fab::new(view, stores, cx, devs, !knobs.run.quiet));
 
         let mut cpu: Box<Mpu> = Box::new(Arm::new());
         cpu.set_clock(fab.tree.mpu);

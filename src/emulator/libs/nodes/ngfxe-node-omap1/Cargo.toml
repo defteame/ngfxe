@@ -13,6 +13,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# a medium's length
+ngfxe-bytes = { workspace = true }
 # the board and node the assembly resolved
 ngfxe-desc = { workspace = true }
 # the machine: the core, the bus, the snapshot sections and the run's instruments
@@ -23,6 +25,8 @@ ngfxe-emu-instruments = { workspace = true }
 ngfxe-emu-state = { workspace = true }
 # the chip's blocks
 ngfxe-ip-omap = { workspace = true }
+# the board's DiskOnChip
+ngfxe-part-mem = { workspace = true }
 
 [dev-dependencies]
 # a board of the family's part literals, built in the tests (the products crate is the catalogue's alone)

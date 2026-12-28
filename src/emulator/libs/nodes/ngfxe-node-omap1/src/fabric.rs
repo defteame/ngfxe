@@ -47,6 +47,12 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L1,
         target: Rung::L2,
     },
+    // no memory has waits, and the MPU's data cache is not modelled: every access is the core's own cycles
+    Fidelity {
+        device: "memory-waits",
+        rung: Rung::L0,
+        target: Rung::L2,
+    },
 ];
 
 /// Turns of the device phase at one time before it is called endless: more than any chain of the chip's blocks.
@@ -360,12 +366,29 @@ impl Fab {
         for m in &mut self.d.mcbsps {
             sent |= m.take_out().is_some();
         }
+        sent |= self.doc_line();
         for _ in 0..self.d.lcd.take_frames().ended {
             sent = true;
             self.d.dma.lcd_frame_end(0, &mut self.cx.fx);
         }
         self.drain();
         sent
+    }
+
+    /// The DiskOnChip's interrupt output, low while it asks, at its GPIO line. Whether it moved.
+    fn doc_line(&mut self) -> bool {
+        let d = &mut *self.d;
+        let (Some(doc), Some(pin)) = (&mut d.doc, d.doc_line) else {
+            return false;
+        };
+        let pulsed = doc.take_pulse();
+        if pulsed {
+            d.gpio.drive(pin, false, &mut self.cx.fx);
+        }
+        let high = !doc.asks();
+        let moved = d.gpio.held(pin) != high;
+        d.gpio.drive(pin, high, &mut self.cx.fx);
+        pulsed || moved
     }
 
     fn debug_port(&mut self, c: u8) {

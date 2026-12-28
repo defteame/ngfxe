@@ -24,6 +24,7 @@ use ngfxe_ip_omap::omap1::uart::{Uart, UartNets};
 use ngfxe_ip_omap::omap1::ulpd::Ulpd;
 use ngfxe_ip_omap::omap1::uwire::Uwire;
 use ngfxe_ip_omap::omap1::watchdog::{self, Watchdog};
+use ngfxe_part_mem::docg3::DocG3;
 
 use crate::catchall::CatchAll;
 use crate::clocks::Tree;
@@ -71,6 +72,7 @@ macro_rules! on {
             Answer::Lcd => { let $m = $($r)+ $d.lcd; $body }
             Answer::Mailbox => { let $m = $($r)+ $d.mailbox; $body }
             Answer::Mcbsp(n) => { let $m = $($r)+ $d.mcbsps[usize::from(n) % 3]; $body }
+            Answer::BootDevice => match $($r)+ $d.doc { Some($m) => $body, None => $none },
             Answer::CatchAll => $none,
         }
     };
@@ -91,6 +93,7 @@ macro_rules! each_timed {
         for $m in $($r)+ $d.mcbsps { $body }
         { let $m = $($r)+ $d.lcd; $body }
         { let $m = $($r)+ $d.dma; $body }
+        if let Some($m) = $($r)+ $d.doc { $body }
     };
 }
 
@@ -134,6 +137,10 @@ pub struct Devs {
     pub mailbox: Mailbox,
     /// McBSP1, 2 and 3.
     pub mcbsps: [Mcbsp; 3],
+    /// The board's DiskOnChip, on chip select 0.
+    pub doc: Option<DocG3>,
+    /// The GPIO line its interrupt output is on.
+    pub doc_line: Option<u32>,
     /// What answers the other blocks.
     pub catch: CatchAll,
     /// What the nets left for the fabric.
@@ -208,6 +215,8 @@ impl Devs {
                 mcbsp(pair(l1::MCBSP2, level1), dma::MCBSP2),
                 mcbsp(pair(l2::MCBSP3, level2), dma::MCBSP3),
             ],
+            doc: None,
+            doc_line: None,
             catch: CatchAll::new(),
             asked: Asked::default(),
         }

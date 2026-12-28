@@ -20,7 +20,7 @@ use ngfxe_cpu_arm::{Arm, Ti925tPagesLe};
 use ngfxe_emu_bus::SpaceState;
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::inspect::Inspect;
-use ngfxe_emu_core::surface::{PhoneIo, ReportAsk, ReportSection};
+use ngfxe_emu_core::surface::{MediaView, PhoneIo, ReportAsk, ReportSection};
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, GateReasons, IrqInputs, Jump, Leaf, Node, NodeClock, NodeRun, Place, PowerMode,
     PowerNote, PowerWake, Processor, ResetNote, ResultCode, RunExit, RunOn, SectionDecl, SectionTable, Sections,
@@ -28,6 +28,7 @@ use ngfxe_emu_core::{
 };
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
+use ngfxe_part_mem::docg3;
 
 use crate::fabric::Fab;
 use crate::map::KEPT;
@@ -59,6 +60,10 @@ enum Sec {
     Lcd,
     Mailbox,
     Mcbsp(u8),
+    /// The DiskOnChip, where the board has one.
+    Doc,
+    /// Its array: the node's medium.
+    DocArray,
     Cpu,
 }
 
@@ -91,7 +96,7 @@ pub struct Omap1Node {
 impl Omap1Node {
     /// The node of a built core and fabric, its sections registered.
     pub(crate) fn of(cpu: Box<Mpu>, fab: Box<Fab>, agents: [AgentInfo; 2]) -> Result<Omap1Node, NodeRefusal> {
-        let (secs, decls) = sections()
+        let (secs, decls) = sections(fab.d.doc.is_some())
             .finish()
             .map_err(|e| NodeRefusal(format!("the node's sections: {e}")))?;
         let mut n = Omap1Node {
@@ -181,13 +186,19 @@ impl Omap1Node {
             ));
         }
         lines.push(crate::dsp::line(&f.d));
+        if let Some(doc) = &f.d.doc {
+            lines.push(format!(
+                "mdoc      {} page read(s), {} program(s), {} erase(s), {} command(s) not modelled",
+                doc.n_reads, doc.n_programs, doc.n_erases, doc.n_unmodelled
+            ));
+        }
         lines.extend(f.d.catch.line());
         lines
     }
 }
 
-/// The sections, in their order.
-fn sections() -> SectionTable<Sec> {
+/// The sections, in their order; `doc`: the board has a DiskOnChip.
+fn sections(doc: bool) -> SectionTable<Sec> {
     let mut t = SectionTable::new(Sections::new());
     let mut only = |sec: Sec, leaf: &Leaf| t.add_at(sec, Place::ONLY, leaf);
     only(Sec::Ctx, &ngfxe_emu_core::ctx::SECTION);
@@ -217,6 +228,10 @@ fn sections() -> SectionTable<Sec> {
     }
     for (n, place) in KEPT_PLACES.into_iter().enumerate() {
         t.add_at(Sec::Kept(n as u8), Place::instance(place), &omap1::latches::SECTION);
+    }
+    if doc {
+        t.add_at(Sec::Doc, Place::ONLY, &docg3::SECTION);
+        t.add_at(Sec::DocArray, Place::ONLY, &docg3::array::SECTION);
     }
     t.add_at(Sec::Cpu, Place::core(crate::AGENTS[0]), &ngfxe_cpu_arm::arch::SECTION);
     t
@@ -288,6 +303,16 @@ impl Node for Omap1Node {
             Sec::Lcd => d.lcd.visit(v),
             Sec::Mailbox => d.mailbox.visit(v),
             Sec::Mcbsp(n) => d.mcbsps[usize::from(n) % 3].visit(v),
+            Sec::Doc => {
+                if let Some(doc) = &mut d.doc {
+                    doc.visit(v);
+                }
+            }
+            Sec::DocArray => {
+                if let Some(doc) = &mut d.doc {
+                    doc.array.visit(v);
+                }
+            }
             Sec::Cpu => Processor::visit(&mut *self.cpu, v),
         }
     }
@@ -344,8 +369,17 @@ impl NodeRun for Omap1Node {
     }
 }
 
-/// Nothing of the chip is the user's yet: no display, no key, no medium.
+/// Of the chip the user has the DiskOnChip's medium alone yet: no display and no key.
 impl PhoneIo for Omap1Node {
+    fn media(&self) -> usize {
+        usize::from(self.fab.d.doc.is_some())
+    }
+
+    fn medium(&self, i: usize) -> Option<MediaView<'_>> {
+        let doc = self.fab.d.doc.as_ref().filter(|_| i == 0)?;
+        Some(MediaView::new(crate::DOC_SLOT, &doc.array))
+    }
+
     fn report(&mut self, ask: &ReportAsk<'_>, out: &mut Vec<ReportSection>) {
         if matches!(ask, ReportAsk::Run { .. }) {
             out.push(ReportSection::of(crate::NODE, self.lines()));

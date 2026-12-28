@@ -8,10 +8,14 @@
 
 mod support;
 
+use ngfxe_emu_core::build::LaidMedia;
+use ngfxe_emu_core::surface::PhoneIo as _;
 use ngfxe_emu_core::{DiagEvent, Node as _, NodeRun, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
+use ngfxe_ip_omap::omap1::gpio;
 use ngfxe_node_omap1::config::Start;
-use ngfxe_node_omap1::{Omap1Node, SDRAM_BASE};
+use ngfxe_node_omap1::{DOC_SLOT, Omap1Node, SDRAM_BASE};
+use ngfxe_part_mem::docg3::{self, reg};
 use support::{bytes, ms};
 
 /// Where a program lies and starts.
@@ -368,4 +372,77 @@ fn a_dsp_let_go_in_its_idle_boot_mode_reads_as_idle() {
     };
     assert_eq!(wait(2), 0x40);
     assert_eq!(wait(4), 0, "a program's start: nothing of it runs");
+}
+
+/// The board's DiskOnChip answers on chip select 0. Its interrupt output is a GPIO pin, high until it asks, low until
+/// its source is held off.
+#[test]
+fn a_program_finds_the_disk_on_chip_and_waits_at_its_interrupt() {
+    fn put(a: &mut Asm, puts: &[(u32, u32)]) {
+        for &(r, v) in puts {
+            a.mov(3, v).strb(3, 0, r);
+        }
+    }
+    const PIN: u32 = 1 << 9;
+    let mut a = Asm::default();
+    a.load(0, docg3::REG_BASE).load(1, gpio::BASE).load(2, RESULT);
+    // the normal mode, the identification, the flash on and reset
+    put(&mut a, &[(reg::MODE, 0x05), (reg::MODE_CONFIRM, 0xFA), (reg::NOP, 0)]);
+    a.ldrh(3, 0, reg::CHIP_ID).str(3, 2, 0);
+    put(
+        &mut a,
+        &[(reg::CONTROL, 0x10), (reg::SEQUENCE, 0), (reg::COMMAND, 0xFF)],
+    );
+    let busy = a.here();
+    a.op(0xE5D0_3000 | reg::CONTROL); // LDRB r3, [r0, #CONTROL]
+    a.op(0xE313_0001).branch(0, busy); // TST r3, #1
+    a.ldrh(3, 1, gpio::DATA_INPUT).str(3, 2, 4);
+    // block 8 erased, its end told by the output's level
+    a.put16(0, reg::INT_CTRL, 0x8101);
+    let block = [(reg::ADDRESS, 0), (reg::ADDRESS, 8 >> 2), (reg::ADDRESS, 0)];
+    put(&mut a, &[(reg::SEQUENCE, 0x27), (reg::COMMAND, 0x60)]);
+    put(&mut a, &block);
+    put(&mut a, &[(reg::COMMAND, 0xD0)]);
+    let high = a.here();
+    a.ldrh(3, 1, gpio::DATA_INPUT);
+    a.op(0xE313_0C02).branch(1, high); // TST r3, #PIN
+    a.str(3, 2, 8);
+    a.put16(0, reg::INT_CTRL, 0x8100)
+        .ldrh(3, 1, gpio::DATA_INPUT)
+        .str(3, 2, 12);
+    let end = a.here();
+    a.branch(14, end);
+
+    let start = Start {
+        pieces: vec![(CODE, bytes(&a.done()))],
+        entry: CODE,
+        ..Start::default()
+    };
+    let mut n = support::doc_node_of(start, LaidMedia::default()).unwrap();
+    run(&mut n, ms(1));
+    assert_eq!(word(&n, RESULT), u32::from(docg3::ID));
+    assert_eq!(
+        (word(&n, RESULT + 4) & PIN, word(&n, RESULT + 12)),
+        (PIN, 0),
+        "the erase lasts"
+    );
+    run(&mut n, ms(4));
+    assert_eq!((word(&n, RESULT + 8) & PIN, word(&n, RESULT + 12) & PIN), (0, PIN));
+}
+
+/// The DiskOnChip's medium is the node's, erased where a build lays none; one of another size is refused.
+#[test]
+fn the_disk_on_chip_s_medium_has_the_chip_s_size() {
+    let build = |media| support::doc_node_of(Start::default(), media);
+    let n = build(LaidMedia::default()).unwrap();
+    let medium = n.medium(0).unwrap();
+    // two floors of 2,048 blocks of 64 pages of 528 bytes
+    assert_eq!((n.media(), medium.name, medium.len()), (1, DOC_SLOT, 138_412_032));
+    let mut last = [0; 4];
+    medium.read_at(medium.len() - 4, &mut last).unwrap();
+    assert_eq!(last, [0xFF; 4]);
+
+    let short = LaidMedia::one(DOC_SLOT, vec![0; 528].into_boxed_slice());
+    let why = build(short).err().unwrap().0;
+    assert!(why.ends_with("528 bytes, where the chip holds 138412032"), "{why}");
 }

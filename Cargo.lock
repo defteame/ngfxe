@@ -3794,6 +3794,7 @@ dependencies = [
 name = "ngfxe-node-omap1"
 version = "0.4.9"
 dependencies = [
+ "ngfxe-bytes",
  "ngfxe-cpu-arm",
  "ngfxe-desc",
  "ngfxe-emu-bus",
@@ -3801,6 +3802,7 @@ dependencies = [
  "ngfxe-emu-instruments",
  "ngfxe-emu-state",
  "ngfxe-ip-omap",
+ "ngfxe-part-mem",
  "ngfxe-parts",
 ]
 

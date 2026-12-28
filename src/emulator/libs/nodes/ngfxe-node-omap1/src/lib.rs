@@ -76,6 +76,9 @@ const _: () = assert!(TIME_BASE.master_hz() * 128 == 32_768 * 9_140_625);
 /// Where the MPU starts out of reset: address 0, on the chip select a boot device sits on \[C:doc: SPRS197 §3.2.1\].
 pub const ENTRY: u32 = 0;
 
+/// The medium of the board's DiskOnChip: its cells one after another, data and spare bytes.
+pub const DOC_SLOT: &str = "mdoc";
+
 /// The SDRAM's base \[C:doc: SPRS197 table 3-1\].
 pub const SDRAM_BASE: u32 = 0x1000_0000;
 /// The most SDRAM the chip decodes \[C:doc: SPRS197 table 3-1\].
