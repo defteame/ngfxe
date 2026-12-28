@@ -333,6 +333,9 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
       return screen(p);
     }
     await toIdle();
+    // the screen saver off first: a menu key let go while it stands is lost now and then
+    await press("end", true);
+    await ran(2000);
     await press("menu");
     await shot("main-menu");
     for (const k of toTheFiles(phone)) await press(k);
