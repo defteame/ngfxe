@@ -233,8 +233,10 @@ pub enum Event {
         /// Why there is none.
         error: Option<String>,
     },
-    /// The display's canvas as the core sized it.
+    /// A display's canvas as the core sized it.
     Display {
+        /// The display ([`Command::Display`]): 0 the main one.
+        display: u8,
         /// Pixels across (the LCD's × `scale`, with a monochrome display's margin).
         width: u32,
         /// Pixels down.

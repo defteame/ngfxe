@@ -5,7 +5,7 @@
 //! the PC's module.
 
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 
 use js_sys::{Array, Float64Array, Function, Reflect, Uint8Array};
@@ -82,7 +82,7 @@ pub(super) fn noted(what: &str, raw: &str) {
     web_sys::console::info_1(&JsValue::from_str(&format!("{what} not written: {raw}")));
 }
 
-/// The display: the page's canvas and what it shows.
+/// One of the phone's displays: the page's canvas of it and what it shows.
 pub(super) struct Display {
     pub(super) canvas: OffscreenCanvas,
     pub(super) ctx: OffscreenCanvasRenderingContext2d,
@@ -114,8 +114,8 @@ pub(super) struct Services {
     pub(super) files: Vec<MessagePort>,
     /// The folder's files waiting for the keeper, in order, numbered as given.
     pub(super) jobs: crate::keeper::Queue,
-    /// The display: the canvas the page transferred, and what it shows.
-    pub(super) display: Option<Display>,
+    /// The displays the page transferred a canvas for, by their index in the face's, and what each shows.
+    pub(super) displays: BTreeMap<u8, Display>,
     /// The page's live microphone: kept across phones.
     pub(super) mic: Option<LiveMic>,
     /// A request is in hand (`run::serve_requests`): its storage work waits on the loop.
@@ -155,7 +155,7 @@ impl Services {
             beside_lost: false,
             files: Vec::new(),
             jobs: crate::keeper::Queue::default(),
-            display: None,
+            displays: BTreeMap::new(),
             mic: None,
             busy: false,
             pc_hook: None,
@@ -213,8 +213,8 @@ impl Services {
 }
 
 impl Display {
-    /// Draws what changed, and tells the page the canvas's size when it changed.
-    pub(super) fn redraw(&mut self, port: &Port) {
+    /// Draws what changed on display `n`, and tells the page the canvas's size when it changed.
+    pub(super) fn redraw(&mut self, n: u8, port: &Port) {
         let Display {
             canvas,
             ctx,
@@ -241,6 +241,7 @@ impl Display {
                 post_on(
                     port,
                     &Event::Display {
+                        display: n,
                         width: now.0,
                         height: now.1,
                         scale,
@@ -281,17 +282,19 @@ impl Host for Services {
             let us = compile_us();
             st.xlat_compile_us = (us > 0).then_some(us);
         }
-        if let (Event::Status(s), Some(d)) = (&e, self.display.as_mut()) {
-            d.screen.light(s.powered, s.display_light);
-            d.redraw(&self.port);
+        if let Event::Status(s) = &e {
+            for (n, d) in &mut self.displays {
+                d.screen.light(s.powered, s.display_light);
+                d.redraw(*n, &self.port);
+            }
         }
         post_on(&self.port, &e, None);
     }
 
     fn frame(&mut self, header: &FrameHeader, rgb: &[u8]) {
-        if let Some(d) = self.display.as_mut() {
+        if let Some(d) = self.displays.get_mut(&header.display) {
             d.screen.frame(header.width, header.height, header.generation, rgb);
-            d.redraw(&self.port);
+            d.redraw(header.display, &self.port);
         }
     }
 

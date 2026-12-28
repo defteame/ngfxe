@@ -835,6 +835,11 @@ dsp?: DspMode | null,
  */
 fast?: boolean, } | { "type": "phone" } & PhoneCommand | { "type": "display",
 /**
+ * Which of the phone's displays, by its index in [`crate::face::Face::displays`]: each has a canvas of its own.
+ * Null or left out: the main one.
+ */
+display?: number | null,
+/**
  * Canvas pixels per LCD pixel, 1 to 8.
  */
 scale: number,
@@ -2152,6 +2157,10 @@ sha256: string | null,
  * Why there is none.
  */
 error: string | null, } | { "type": "display",
+/**
+ * The display ([`Command::Display`]): 0 the main one.
+ */
+display: number,
 /**
  * Pixels across (the LCD's × `scale`, with a monochrome display's margin).
  */

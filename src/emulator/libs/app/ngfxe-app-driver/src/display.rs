@@ -193,10 +193,17 @@ impl Screen {
         self.rgb.extend_from_slice(rgb);
     }
 
-    /// A phone of this face opening: its screen blank, a monochrome one drawn by its glass from now on.
-    pub fn opening(&mut self, face: &Face) {
-        self.glass = face.glass().map(|g| Painter::new(*g));
-        self.blank(face.lcd_w, face.lcd_h);
+    /// A phone of this face opening: the screen of its display `n` (0 the main one) blank, a monochrome one drawn by its
+    /// glass from now on. A phone without such a display shows nothing on it.
+    pub fn opening(&mut self, face: &Face, n: u8) {
+        let own = face.displays.get(usize::from(n));
+        let (w, h) = match own {
+            _ if n == 0 => (face.lcd_w, face.lcd_h),
+            Some(d) => (d.w, d.h),
+            None => (0, 0),
+        };
+        self.glass = own.and_then(|d| d.glass).map(Painter::new);
+        self.blank(w, h);
     }
 
     /// A blank screen of `w × h` (a phone opening, or closed): black, or the empty glass.
@@ -420,7 +427,7 @@ mod tests {
         // a clear cell, then a dark one
         let rgb: Vec<u8> = (0..8).flat_map(|i| [if i % 2 == 0 { 255 } else { 0 }; 3]).collect();
         for mut s in [Screen::new(at(3, true)), Screen::enlarged_after(at(3, true))] {
-            s.opening(&face);
+            s.opening(&face, 0);
             let size = (12, 8);
             assert!(s.drawn_whole());
             assert_eq!((s.size(), seen(&mut s)), (size, Some((g.ground, g.ground, size))));
@@ -452,15 +459,41 @@ mod tests {
             );
             assert_eq!(seen(&mut s), None, "nothing changed");
             // another phone, a colour one
-            s.opening(&Face {
+            let colour = Face {
                 lcd_w: 2,
                 lcd_h: 1,
                 ..Face::default()
-            });
+            };
+            s.opening(&colour, 0);
             assert!(
                 s.draw()
                     .is_some_and(|p| p.rgba.chunks_exact(4).all(|px| px == [0, 0, 0, 255]))
             );
+        }
+    }
+
+    /// Each of a phone's displays has a screen of its own size, blank while the phone opens; one the phone lacks draws
+    /// nothing.
+    #[test]
+    fn a_screen_is_of_one_display() {
+        use ngfxe_app_proto::face::FaceDisplay;
+        let display = |id: &str, w, h| FaceDisplay {
+            id: id.into(),
+            w,
+            h,
+            glass: None,
+        };
+        let face = Face {
+            lcd_w: 8,
+            lcd_h: 2,
+            displays: vec![display("main", 8, 2), display("cover", 3, 3)],
+            ..Face::default()
+        };
+        for (n, size) in [(0, (16, 4)), (1, (6, 6)), (2, (0, 0))] {
+            let mut s = Screen::new(at(2, true));
+            s.opening(&face, n);
+            assert_eq!(s.size(), size, "display {n}");
+            assert_eq!(s.draw().map(|p| (p.width, p.height)), (n < 2).then_some(size));
         }
     }
 
@@ -472,6 +505,7 @@ mod tests {
         let asked =
             |rest: &str| match envelope::command_of(&format!(r#"{{"type":"display","scale":3,"dim":true{rest}}}"#)) {
                 Ok(Command::Display {
+                    display: None,
                     scale,
                     dim,
                     margin,
@@ -502,7 +536,7 @@ mod tests {
             ..at(4, true)
         };
         let mut s = Screen::new(how(false, LCD_STRENGTH));
-        s.opening(&face);
+        s.opening(&face, 0);
         s.frame(4, 2, 1, &rgb);
         s.light(true, 100);
         let own = s.draw().cloned().expect("drawn");
@@ -541,7 +575,7 @@ mod tests {
         let face = mono();
         let rgb: Vec<u8> = (0..8).flat_map(|i| [if i % 2 == 0 { 255 } else { 0 }; 3]).collect();
         let mut s = Screen::new(near(true));
-        s.opening(&face);
+        s.opening(&face, 0);
         s.frame(4, 2, 1, &rgb);
         s.light(true, 100);
         let flat = s.draw().cloned().expect("drawn");
@@ -589,7 +623,7 @@ mod tests {
             };
             assert_eq!(painted(Some(&BLANK), 100) == painted(None, 100), plain);
             let mut s = Screen::new(how);
-            s.opening(&face);
+            s.opening(&face, 0);
             assert_eq!(s.draw(), Some(&painted(None, 0)));
             for start in 0..2 {
                 s.light(true, 100);

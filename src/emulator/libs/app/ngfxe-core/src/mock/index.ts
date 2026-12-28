@@ -539,6 +539,7 @@ export class MockCore implements NgfxeCore {
     if (grown) {
       this.emit({
         type: "display",
+        display: 0,
         width: p.width,
         height: p.height,
         scale: this.display.scale,

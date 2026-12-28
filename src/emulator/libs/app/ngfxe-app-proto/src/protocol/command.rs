@@ -743,10 +743,14 @@ pub enum Command {
     },
     /// A command for the running phone.
     Phone(PhoneCommand),
-    /// The display: the `OffscreenCanvas` travels beside the first message (`canvas`); later ones change how it is
-    /// drawn. The core sizes the canvas at the LCD's pixels × `scale` (a monochrome display's: as high as its cells
-    /// are, [`crate::glass::FaceGlass::rows`], with its `margin`) and answers [`Event::Display`].
+    /// A display: the `OffscreenCanvas` travels beside its first message (`canvas`); later ones change how it is drawn.
+    /// The core sizes the canvas at the LCD's pixels × `scale` (a monochrome display's: as high as its cells are,
+    /// [`crate::glass::FaceGlass::rows`], with its `margin`) and answers [`Event::Display`].
     Display {
+        /// Which of the phone's displays, by its index in [`crate::face::Face::displays`]: each has a canvas of its own.
+        /// Null or left out: the main one.
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        display: Option<u8>,
         /// Canvas pixels per LCD pixel, 1 to 8.
         scale: u32,
         /// Dimmed as the display's light leaves it (down to 40 % unlit); false draws the LCD's pixels as they are, a

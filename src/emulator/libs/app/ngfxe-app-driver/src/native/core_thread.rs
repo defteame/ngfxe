@@ -47,10 +47,10 @@ use self::files::Asked;
 use self::images::Images;
 pub(super) use self::phone_files::asked_of as files_asked_of;
 use super::files_helper::What;
-use super::host::Services;
+use super::host::{Display, Services};
 use super::keeper::Keeper;
 use super::{Options, Outlet};
-use crate::display::{Drawing, Screen};
+use crate::display::Drawing;
 use crate::driver::{Next, Phone};
 use ngfxe_app_shell::cards::{FolderFacts, ImageFacts, RowKey};
 use ngfxe_app_shell::intake;
@@ -750,12 +750,16 @@ impl Core {
             } => self.open(&key, options, from, dsp.unwrap_or_default(), fast),
             Command::Phone(pc) => self.phone_command(&pc),
             Command::Display {
+                display,
                 scale,
                 dim,
                 margin,
                 plain,
                 strength,
-            } => self.display(Drawing::asked(scale, dim, margin, plain, strength)),
+            } => {
+                let how = Drawing::asked(scale, dim, margin, plain, strength);
+                self.display(display.unwrap_or_default(), how);
+            }
             // the host plays the sound (`host_audio`): a worklet's port has nothing to carry
             Command::Audio => {}
             Command::WriteConfig { name, text } => self.write_config(&name, text),
@@ -1250,37 +1254,32 @@ impl Core {
         self.post(&e);
     }
 
-    /// The display: each one is a canvas attached anew (drawn by the page's transport): the picture is sent again and
-    /// its size reported.
-    fn display(&mut self, how: Drawing) {
-        let mut screen = Screen::enlarged_after(how);
-        let (powered, light) = self.services.display.light;
-        screen.light(powered, light);
+    /// Display `n`: each `display` is a canvas attached anew (drawn by the page's transport): the picture is sent again
+    /// and its size reported.
+    fn display(&mut self, n: u8, how: Drawing) {
+        let mut d = Display::new(how);
+        let (powered, light) = self.services.light;
+        d.screen.light(powered, light);
         if let Some(p) = &self.phone {
-            screen.opening(p.face());
+            d.screen.opening(p.face(), n);
         }
-        let d = &mut self.services.display;
-        d.screen = screen;
-        d.attached = true;
-        d.told = None;
+        self.services.displays.insert(n, d);
         // the running phone's picture and light now, not at its next change
         let _ = self.with_phone(|p, host| p.refresh(host));
         self.services.redraw();
-        if self.services.display.told.is_none() {
-            let d = &mut self.services.display;
-            let (width, height) = d.screen.size();
-            let scale = d.screen.scale();
-            d.told = Some((width, height, scale));
-            self.post(&Event::Display { width, height, scale });
+        let outlet = Arc::clone(&self.services.outlet);
+        if let Some(d) = self.services.displays.get_mut(&n) {
+            d.tell(n, outlet.as_ref());
         }
     }
 
-    /// The display shows a phone of this face opening, its screen blank at its size, or none.
+    /// The displays show a phone of this face opening, each screen blank at its size, or none.
     fn display_blank(&mut self, face: Option<&Face>) {
-        let screen = &mut self.services.display.screen;
-        match face {
-            Some(face) => screen.opening(face),
-            None => screen.blank(0, 0),
+        for (n, d) in &mut self.services.displays {
+            match face {
+                Some(face) => d.screen.opening(face, *n),
+                None => d.screen.blank(0, 0),
+            }
         }
         self.services.redraw();
     }

@@ -11,10 +11,12 @@ use super::PageEvent;
 use super::files::FilesFeed;
 use super::pc::{PcIn, PcOut};
 
-/// A frame of the LCD as a phone hands it to its host ([`Host::frame`]), beside its RGB888 pixels: `width × height`,
+/// A frame of a display as a phone hands it to its host ([`Host::frame`]), beside its RGB888 pixels: `width × height`,
 /// row-major, top row first.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FrameHeader {
+    /// The display, by its index in the face's `displays`: 0 the main one.
+    pub display: u8,
     /// Pixels per row.
     pub width: u16,
     /// Rows.
@@ -47,7 +49,8 @@ pub trait Host {
     fn unix(&self) -> i64;
     /// An event for the page (`ngfxe_app_proto::protocol`).
     fn post(&mut self, e: PageEvent);
-    /// A frame of the LCD, for the page's canvas (drawn into it in the browser, sent to the page's transport natively).
+    /// A frame of one of the phone's displays, for the page's canvas of that display (drawn into it in the browser, sent
+    /// to the page's transport natively).
     fn frame(&mut self, header: &FrameHeader, rgb: &[u8]);
     /// PCM for the sound's output (the browser's audio worklet, the desktop's device): the index of the first sample in
     /// the session's stream, the samples (16 kHz) and, where the phone's two channels differ in them, half its left

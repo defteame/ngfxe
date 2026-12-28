@@ -359,7 +359,7 @@ pub struct Phone<E: Opens> {
     /// The kept state: where it is kept, the die as last written and when, the translator's profile's places.
     kept: Kept,
     /// The frames handed on: the last made, whether it is held, the picture last shown.
-    frame: FrameOut,
+    frames: Vec<FrameOut>,
     /// The status as last made (boxed like the counters).
     last_status: Box<PhoneStatus>,
     last_status_at: u64,
@@ -605,7 +605,7 @@ impl<E: Opens> Phone<E> {
                 (h.wall_us(), h.unix()),
                 as_kept,
             ),
-            frame: FrameOut::default(),
+            frames: Vec::new(),
             last_status: Box::default(),
             last_status_at: 0,
             drawn: status::Drawn::default(),

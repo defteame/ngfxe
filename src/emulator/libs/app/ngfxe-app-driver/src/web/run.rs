@@ -68,12 +68,16 @@ pub(super) fn command(w: &Shared, c: Command, x: Extras) {
     match c {
         Command::Phone(pc) => phone_typed(w, &pc),
         Command::Display {
+            display: n,
             scale,
             dim,
             margin,
             plain,
             strength,
-        } => display(w, Drawing::asked(scale, dim, margin, plain, strength), x.canvas),
+        } => {
+            let how = Drawing::asked(scale, dim, margin, plain, strength);
+            display(w, n.unwrap_or_default(), how, x.canvas);
+        }
         Command::Audio => match x.port {
             Some(p) => take_audio_port(w, p),
             None => notice(w, Notice::error("`audio` came without the worklet's port")),
@@ -272,8 +276,8 @@ fn close(w: &Shared) {
     library::closed(w);
 }
 
-/// The display (the typed protocol's `display`): a canvas the page transferred, or another drawing for the one held.
-pub(super) fn display(w: &Shared, how: Drawing, canvas: Option<OffscreenCanvas>) {
+/// Display `n` (the typed protocol's `display`): a canvas the page transferred, or another drawing for the one held.
+pub(super) fn display(w: &Shared, n: u8, how: Drawing, canvas: Option<OffscreenCanvas>) {
     if let Some(canvas) = canvas {
         let ctx = match canvas.get_context("2d") {
             Ok(Some(c)) => c.dyn_into::<OffscreenCanvasRenderingContext2d>(),
@@ -296,42 +300,49 @@ pub(super) fn display(w: &Shared, how: Drawing, canvas: Option<OffscreenCanvas>)
                 .or_else(|| wb.opening.clone())
         };
         if let Some(face) = face {
-            screen.opening(&face);
+            screen.opening(&face, n);
         }
-        w.borrow_mut().services.display = Some(Display {
+        let d = Display {
             canvas,
             ctx,
             screen,
             told: None,
-        });
+        };
+        w.borrow_mut().services.displays.insert(n, d);
         // the running phone's picture and light now, not at its next change
         let _ = with_phone(w, |p, host| p.refresh(host));
-    } else if let Some(d) = w.borrow_mut().services.display.as_mut() {
+    } else if let Some(d) = w.borrow_mut().services.displays.get_mut(&n) {
         d.screen.set(how);
     } else {
         notice(w, Notice::error("No display: its first `display` carries the canvas"));
         return;
     }
     let port = w.borrow().services.port.clone();
-    if let Some(d) = w.borrow_mut().services.display.as_mut() {
-        d.redraw(&port);
+    if let Some(d) = w.borrow_mut().services.displays.get_mut(&n) {
+        d.redraw(n, &port);
         if d.told.is_none() {
             let (width, height) = d.screen.size();
             let scale = d.screen.scale();
             d.told = Some((width, height, scale));
-            post_on(&port, &Event::Display { width, height, scale }, None);
+            let e = Event::Display {
+                display: n,
+                width,
+                height,
+                scale,
+            };
+            post_on(&port, &e, None);
         }
     }
 }
 
-/// The display shows a phone of this face opening, its screen blank at its size, or none.
+/// The displays show a phone of this face opening, each screen blank at its size, or none.
 pub(super) fn display_blank(w: &Shared, face: Option<&Face>) {
     let port = w.borrow().services.port.clone();
-    if let Some(d) = w.borrow_mut().services.display.as_mut() {
+    for (n, d) in &mut w.borrow_mut().services.displays {
         match face {
             Some(face) if face.lcd_w > 0 && face.lcd_h > 0 => {
-                d.screen.opening(face);
-                d.redraw(&port);
+                d.screen.opening(face, *n);
+                d.redraw(*n, &port);
             }
             _ => d
                 .ctx

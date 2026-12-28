@@ -6,6 +6,7 @@
 //! next slice), and the virtual PC module lent the phone's cable once a slice (`ngfxe_app_model::content::module`, as
 //! the worker's content layer does), its queue reported to the page when it changes.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
@@ -27,54 +28,50 @@ use super::{Outlet, blob_message, frame_message};
 use crate::display::{Drawing, Screen};
 use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, Launch, NotOpened, PageEvent, PcOut, Persist, Phone};
 
-/// The display as the page's canvas shows it: the LCD's picture, a colour display's at 1 ×, which the page's transport
-/// draws at the canvas's scale, a monochrome one's drawn whole here ([`Screen::enlarged_after`]); and the canvas size
-/// last reported.
+/// One of the phone's displays as the page's canvas shows it: the LCD's picture, a colour display's at 1 ×, which the
+/// page's transport draws at the canvas's scale, a monochrome one's drawn whole here ([`Screen::enlarged_after`]); and the
+/// canvas size last reported.
 pub(super) struct Display {
     /// The picture, and the canvas pixels per LCD pixel the page last asked.
     pub(super) screen: Screen,
-    /// The page gave its canvas (a `display` came).
-    pub(super) attached: bool,
     /// The canvas's size and scale last told the page.
-    pub(super) told: Option<(u32, u32, u32)>,
-    /// The phone's power and display light, as its last status said (a canvas attached anew is dimmed as it was).
-    pub(super) light: (bool, u8),
+    told: Option<(u32, u32, u32)>,
 }
 
 impl Display {
-    /// A display the page has not attached yet.
+    /// A display whose canvas the page just gave, drawn as it asks.
     #[must_use]
-    pub(super) fn new() -> Display {
+    pub(super) fn new(how: Drawing) -> Display {
         Display {
-            screen: Screen::enlarged_after(Drawing::asked(1, true, None, None, None)),
-            attached: false,
+            screen: Screen::enlarged_after(how),
             told: None,
-            light: (false, 0),
         }
     }
 
-    /// Sends the picture when it changed, and the canvas size when that changed (the web's `Display::redraw`).
-    pub(super) fn redraw(&mut self, outlet: &dyn Outlet) {
-        if !self.attached {
-            return;
-        }
+    /// Sends the picture of display `n` when it changed, and the canvas size when that changed (the web's
+    /// `Display::redraw`).
+    fn redraw(&mut self, n: u8, outlet: &dyn Outlet) {
         let whole = self.screen.drawn_whole();
+        if let Some(p) = self.screen.draw() {
+            outlet.frame(frame_message(n, (p.width, p.height), whole, &p.rgba));
+            self.tell(n, outlet);
+        }
+    }
+
+    /// Tells the page the canvas's size and scale of display `n`, unless it knows them.
+    pub(super) fn tell(&mut self, n: u8, outlet: &dyn Outlet) {
         let (width, height) = self.screen.size();
         let scale = self.screen.scale();
-        if let Some(p) = self.screen.draw() {
-            outlet.frame(frame_message(p.width, p.height, whole, &p.rgba));
-            let now = (width, height, scale);
-            if self.told != Some(now) {
-                self.told = Some(now);
-                outlet.event(event_json(&Event::Display { width, height, scale }, None));
-            }
+        if self.told != Some((width, height, scale)) {
+            self.told = Some((width, height, scale));
+            let e = Event::Display {
+                display: n,
+                width,
+                height,
+                scale,
+            };
+            outlet.event(event_json(&e, None));
         }
-    }
-}
-
-impl Default for Display {
-    fn default() -> Self {
-        Display::new()
     }
 }
 
@@ -85,8 +82,10 @@ pub(super) struct Services {
     pub(super) t0: Instant,
     /// The page.
     pub(super) outlet: Arc<dyn Outlet>,
-    /// The display.
-    pub(super) display: Display,
+    /// The displays the page has a canvas for, by their index in the face's.
+    pub(super) displays: BTreeMap<u8, Display>,
+    /// The phone's power and display light, as its last status said: a canvas attached anew is dimmed as it was.
+    pub(super) light: (bool, u8),
     /// The sound's ring and the output it feeds, once a phone with sound started them (none: the host plays none).
     pub(super) audio: Option<(AudioSink, Output)>,
     /// The keeper.
@@ -121,7 +120,8 @@ impl Services {
         Services {
             t0: Instant::now(),
             outlet,
-            display: Display::new(),
+            displays: BTreeMap::new(),
+            light: (false, 0),
             audio: None,
             keeper,
             live: HostDevices::default(),
@@ -147,9 +147,11 @@ impl Services {
         opened
     }
 
-    /// The display's picture sent when it changed, its size told when that changed ([`Display::redraw`]).
+    /// Each display's picture sent when it changed, its size told when that changed ([`Display::redraw`]).
     pub(super) fn redraw(&mut self) {
-        self.display.redraw(self.outlet.as_ref());
+        for (n, d) in &mut self.displays {
+            d.redraw(*n, self.outlet.as_ref());
+        }
     }
 
     /// The sound's ring, when the host plays sound.
@@ -202,8 +204,10 @@ impl Host for Services {
             return;
         }
         if let PageEvent::Status(s) = &e {
-            self.display.light = (s.powered, s.display_light);
-            self.display.screen.light(s.powered, s.display_light);
+            self.light = (s.powered, s.display_light);
+            for d in self.displays.values_mut() {
+                d.screen.light(s.powered, s.display_light);
+            }
             self.redraw();
             // a pause and full speed are silence, not starvation
             if let Some(k) = self.sink() {
@@ -214,10 +218,10 @@ impl Host for Services {
     }
 
     fn frame(&mut self, header: &FrameHeader, rgb: &[u8]) {
-        self.display
-            .screen
-            .frame(header.width, header.height, header.generation, rgb);
-        self.redraw();
+        if let Some(d) = self.displays.get_mut(&header.display) {
+            d.screen.frame(header.width, header.height, header.generation, rgb);
+            d.redraw(header.display, self.outlet.as_ref());
+        }
     }
 
     fn pcm(&mut self, _first: u64, samples: &[i16], side: &[i16]) {

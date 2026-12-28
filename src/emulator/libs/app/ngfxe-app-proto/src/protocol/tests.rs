@@ -81,13 +81,15 @@ fn page_json(c: &Command) -> serde_json::Value {
         } => json!({"type": "open", "key": key, "options": options, "from": from, "dsp": dsp, "fast": fast}),
         Command::Phone(inner) => tagged("phone", inner),
         Command::Display {
+            display,
             scale,
             dim,
             margin,
             plain,
             strength,
         } => json!({
-            "type": "display", "scale": scale, "dim": dim, "margin": margin, "plain": plain, "strength": strength
+            "type": "display", "display": display, "scale": scale, "dim": dim, "margin": margin, "plain": plain,
+            "strength": strength
         }),
         Command::Audio => json!({"type": "audio"}),
         Command::WriteConfig { name, text } => json!({"type": "write_config", "name": name, "text": text}),
@@ -923,6 +925,7 @@ fn every_command() -> Vec<Command> {
             fast: false,
         },
         Command::Display {
+            display: None,
             scale: 8,
             dim: true,
             margin: None,
@@ -930,6 +933,7 @@ fn every_command() -> Vec<Command> {
             strength: None,
         },
         Command::Display {
+            display: Some(1),
             scale: 3,
             dim: true,
             margin: Some(25),
@@ -1618,6 +1622,8 @@ fn the_hand_reader_refuses_and_takes_what_serde_does() {
         r#"{"type":"display","scale":2,"dim":false,"canvas":null}"#,
         r#"{"type":"display","scale":2,"dim":false,"margin":17}"#,
         r#"{"type":"display","scale":2,"dim":false,"plain":true}"#,
+        r#"{"type":"display","display":1,"scale":2,"dim":false}"#,
+        r#"{"type":"display","display":null,"scale":2,"dim":false}"#,
         r#"{"type":"probe","request":{"steps":9},"sliced":true}"#,
         r#"{"type":"probe","request":{},"sliced":true}"#,
         r#"{"type":"phone","cmd":"key","code":"Fly","mods":0,"down":true,"repeat":false}"#,
@@ -1642,6 +1648,8 @@ fn the_hand_reader_refuses_and_takes_what_serde_does() {
         r#"{"type":"display","scale":2,"dim":1}"#,
         r#"{"type":"display","scale":2,"dim":true,"margin":-1}"#,
         r#"{"type":"display","scale":2,"dim":true,"plain":0}"#,
+        r#"{"type":"display","display":256,"scale":2,"dim":true}"#,
+        r#"{"type":"display","display":"cover","scale":2,"dim":true}"#,
         r#"{"type":"phone","cmd":"key","code":"KeyS","mods":256,"down":true,"repeat":false}"#,
         r#"{"type":"phone","cmd":"key","code":"KeyS","mods":0,"down":true}"#,
         r#"{"type":"phone","cmd":"press","key":65536,"down":true}"#,

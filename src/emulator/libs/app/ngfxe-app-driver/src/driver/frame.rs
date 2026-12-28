@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The frames a running phone hands its host: a completed frame is held and handed on when due (at most every
-//! [`FRAME_EVERY_US`] of wall time while the phone runs, at once before a sleep, at a pause and at the run's end), and
-//! only when its picture changed: the newest picture is always the one shown.
+//! The frames a running phone hands its host: each display's completed frame is held and handed on when due (at most
+//! every [`FRAME_EVERY_US`] of wall time while the phone runs, at once before a sleep, at a pause and at the run's end),
+//! and only when its picture changed: the newest picture is always the one shown.
 
 use ngfxe_hostlink::Opens;
 
@@ -20,7 +20,7 @@ pub(super) enum Show {
     Due,
 }
 
-/// The frames handed on.
+/// One display's frames handed on.
 #[derive(Default)]
 pub(super) struct FrameOut {
     /// The panel's generation of the last frame the session completed.
@@ -75,34 +75,39 @@ impl FrameOut {
 }
 
 impl<E: Opens> Phone<E> {
-    /// The session's newest frame to the host ([`Host::frame`]) when `show`'s rule says it goes.
+    /// Each display's newest frame of the session to the host ([`Host::frame`]) when `show`'s rule says it goes.
     pub(super) fn publish_frame<H: Host>(&mut self, h: &mut H, show: Show) {
         // stopped: its screen stands ([`Phone::settle_begin`])
         if self.settling() {
             return;
         }
-        let Some(f) = self.s.frames().into_iter().next() else {
-            return;
-        };
-        // a completed frame: the panel's generation moved since the last slice (at most one a slice, the newest),
-        // handed on below when due and changed
-        if self.frame.made(f.generation) {
-            self.stats.driver.frames_made += 1;
+        for f in self.s.frames() {
+            let at = usize::from(f.display.0);
+            if self.frames.len() <= at {
+                self.frames.resize_with(at + 1, FrameOut::default);
+            }
+            let out = &mut self.frames[at];
+            // a completed frame: the panel's generation moved since the last slice (at most one a slice, the newest),
+            // handed on below when due and changed
+            if out.made(f.generation) {
+                self.stats.driver.frames_made += 1;
+            }
+            let now = h.wall_us();
+            if !out.goes(show, now) || !out.shows(show, now, (f.width, f.height), f.rgb) {
+                continue;
+            }
+            let header = FrameHeader {
+                display: f.display.0,
+                width: f.width,
+                height: f.height,
+                generation: f.generation,
+                guest_us: self.s.status().guest_us,
+            };
+            let t = h.wall_us();
+            h.frame(&header, f.rgb);
+            self.stats.parts.draw_us += h.wall_us().saturating_sub(t);
+            self.stats.driver.frames_sent += 1;
+            self.tl.frame(t, header.guest_us, self.pacer.lag_us(header.guest_us, t));
         }
-        let now = h.wall_us();
-        if !self.frame.goes(show, now) || !self.frame.shows(show, now, (f.width, f.height), f.rgb) {
-            return;
-        }
-        let header = FrameHeader {
-            width: f.width,
-            height: f.height,
-            generation: f.generation,
-            guest_us: self.s.status().guest_us,
-        };
-        let t = h.wall_us();
-        h.frame(&header, f.rgb);
-        self.stats.parts.draw_us += h.wall_us().saturating_sub(t);
-        self.stats.driver.frames_sent += 1;
-        self.tl.frame(t, header.guest_us, self.pacer.lag_us(header.guest_us, t));
     }
 }

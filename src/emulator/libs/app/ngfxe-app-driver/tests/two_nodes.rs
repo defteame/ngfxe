@@ -18,6 +18,7 @@
 #[allow(dead_code, reason = "each test file uses its own part")]
 mod support;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone, Ports};
@@ -65,12 +66,30 @@ fn identified(die: &Path, bytes: &[u8]) -> PhoneImage {
     img
 }
 
-/// A host that keeps the last frame handed on, with how many there were.
+/// The main display, the wide inner one, and the cover's, as the face numbers them.
+const INNER: u8 = 0;
+const COVER: u8 = 1;
+
+/// A host that keeps each display's last frame handed on, with how many there were.
 #[derive(Default)]
 struct Watching {
     now: u64,
     frames: u64,
-    last: Option<(FrameHeader, Vec<u8>)>,
+    last: BTreeMap<u8, (FrameHeader, Vec<u8>)>,
+}
+
+impl Watching {
+    /// Each display's number and size, of its last frame.
+    fn sizes(&self) -> Vec<(u8, u16, u16)> {
+        self.last.iter().map(|(n, (h, _))| (*n, h.width, h.height)).collect()
+    }
+
+    /// Whether the last frame of `display` shows a picture: more than one colour.
+    fn drawn(&self, display: u8) -> bool {
+        self.last
+            .get(&display)
+            .is_some_and(|(_, rgb)| rgb.chunks_exact(3).any(|c| c != &rgb[..3]))
+    }
 }
 
 impl Host for Watching {
@@ -83,7 +102,7 @@ impl Host for Watching {
     fn post(&mut self, _e: PageEvent) {}
     fn frame(&mut self, header: &FrameHeader, rgb: &[u8]) {
         self.frames += 1;
-        self.last = Some((*header, rgb.to_vec()));
+        self.last.insert(header.display, (*header, rgb.to_vec()));
     }
     fn pcm(&mut self, _first: u64, _samples: &[i16], _side: &[i16]) {}
     fn audio_flush(&mut self) {}
@@ -161,7 +180,8 @@ fn the_modem_s_image_names_the_phone() {
     assert!(ngfxe_app_shell::intake::Models::read().runs("RA-2"));
 }
 
-/// The driver opens the phone with an empty application engine: both nodes' media are the session's, and it runs.
+/// The driver opens the phone with an empty application engine: both nodes' media are the session's, the host has a
+/// picture of each display, and it runs.
 #[test]
 fn the_driver_opens_it_with_an_empty_application_engine() {
     let dir = TempDir::new("two-nodes").expect("a scratch directory");
@@ -170,6 +190,7 @@ fn the_driver_opens_it_with_an_empty_application_engine() {
     let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
     let media: Vec<String> = p.session().media().into_iter().map(|(s, _)| s.0).collect();
     assert_eq!(media, ["cmt.nor", DISK]);
+    assert_eq!(h.sizes(), [(INNER, 640, 200), (COVER, 130, 130)]);
     let from = p.session().steps();
     for _ in 0..50 {
         slice(&mut p, &mut h);
@@ -188,20 +209,15 @@ fn the_driver_runs_the_9500_from_its_two_files() {
     let dir = TempDir::new("two-nodes-die").expect("a scratch directory");
     let mut h = Watching::default();
     let mut p = Box::new(Phone::<TcpEndpoint>::open(launch(&die, nor, Some(disk), &dir), &mut h).unwrap());
-    let drawn = |h: &Watching| {
-        let (_, rgb) = h.last.as_ref()?;
-        rgb.chunks_exact(3).any(|c| c != &rgb[..3]).then_some(())
-    };
-    while drawn(&h).is_none() && h.now < FIRST_PICTURE_S * 1_000_000 {
+    while !h.drawn(INNER) && h.now < FIRST_PICTURE_S * 1_000_000 {
         slice(&mut p, &mut h);
     }
-    let header = h.last.as_ref().map(|(header, _)| *header).expect("a frame");
     eprintln!(
         "{} steps, {} frames handed on, the first picture at {} ms",
         p.session().steps(),
         h.frames,
-        header.guest_us / 1_000
+        h.last[&INNER].0.guest_us / 1_000
     );
-    assert_eq!((header.width, header.height), (640, 200));
-    assert!(drawn(&h).is_some(), "one colour after {FIRST_PICTURE_S} s");
+    assert_eq!(h.sizes()[0], (INNER, 640, 200));
+    assert!(h.drawn(INNER), "one colour after {FIRST_PICTURE_S} s");
 }

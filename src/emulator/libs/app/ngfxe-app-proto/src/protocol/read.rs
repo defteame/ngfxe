@@ -261,6 +261,7 @@ impl Command {
             "open" | "remember" | "probe" => return options(&f),
             "phone" => Command::Phone(PhoneCommand::from_value(v)?),
             "display" => Command::Display {
+                display: f.opt_uint("display")?,
                 scale: f.uint("scale")?,
                 dim: f.boolean("dim")?,
                 margin: f.opt_uint("margin")?,
