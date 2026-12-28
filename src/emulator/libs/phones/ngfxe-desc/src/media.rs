@@ -84,6 +84,21 @@ pub fn laid_on(board: &crate::Board) -> impl Iterator<Item = &'static str> {
         .map(|m| m.name)
 }
 
+/// The slots of [`laid_on`] that a node of the board starts from, each with its node's id: the node's only medium, with no
+/// image of the build beside it (a DiskOnChip). A board whose slot of these is erased starts nothing there; one that a first
+/// boot formats is not among them.
+pub fn started_from(board: &crate::Board) -> impl Iterator<Item = (&'static str, &'static str)> {
+    let starts = |n: &&'static Node| !of(n).any(|m| matches!(m.source, MediaSource::Build(_)));
+    board
+        .nodes
+        .iter()
+        .copied()
+        .filter(starts)
+        .flat_map(|n| of(n).map(move |m| (n, m)))
+        .filter(|(_, m)| m.source == MediaSource::Laid)
+        .map(|(n, m)| (n.id, m.name))
+}
+
 /// What a media slot is made of.
 #[derive(Clone, Copy, Debug)]
 pub enum MediaKind {

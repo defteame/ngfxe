@@ -62,7 +62,7 @@ pub(super) async fn read_beside(
             Some(b) => Ok(Some(b)),
             None => match read_again(store, &src).await {
                 // a replay's copy, kept packed beside its name, or its card kept once for every start that had it
-                Ok(None) => match packed(store, &src).await {
+                Ok(None) => match packed(store, &src, &slot.0).await {
                     Ok(None) => super::power::read_shared_card(store, &src).await,
                     r => r,
                 },
@@ -162,14 +162,15 @@ impl CardJob {
     }
 }
 
-/// The copy of `path` kept packed beside its name (`ngfxe_app_model::folder::GZ`), inflated; `None` where there is none.
-async fn packed(store: &Store, path: &str) -> Result<Option<Vec<u8>>, String> {
+/// The copy of `path`, a file of the board's slot `slot`, kept packed beside its name (`ngfxe_app_model::folder::GZ`),
+/// inflated; `None` where there is none.
+async fn packed(store: &Store, path: &str, slot: &str) -> Result<Option<Vec<u8>>, String> {
     let at = format!("{path}{}", ngfxe_app_model::folder::GZ);
     let Some(gz) = read_again(store, &at).await? else {
         return Ok(None);
     };
-    let most = usize::try_from(ngfxe_app_shell::image::STAGE_MAX).unwrap_or(usize::MAX);
-    ngfxe_host::gzip::unpack(&gz, most)
+    let most = ngfxe_emu_session::open::media::longest(slot, ngfxe_app_shell::image::STAGE_MAX);
+    ngfxe_host::gzip::unpack(&gz, usize::try_from(most).unwrap_or(usize::MAX))
         .map(Some)
         .map_err(|why| format!("{at}: {why}"))
 }

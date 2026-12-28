@@ -51,12 +51,25 @@ pub fn memory_card(bytes: &[u8]) -> Result<(), ngfxe_card::CardError> {
     ngfxe_card::Image::open(bytes).map(|_| ())
 }
 
-/// The longest file of the slot `slot` (`tiku.mmc`) that is read: a memory card's is as long as the largest card, and the others' at
-/// most `other`.
+/// The longest file of the slot `slot` (`tiku.mmc`) that is read: a memory card's is as long as the largest card, a
+/// DiskOnChip's as the largest one (`starts_a_node`), and the others' at most `other`.
 #[must_use]
 pub fn longest(slot: &str, other: u64) -> u64 {
-    let own = slot.rsplit_once('.').map_or(slot, |(_, s)| s);
-    if own == MMC { ngfxe_card::FILE_MAX } else { other }
+    let (node, own) = slot.rsplit_once('.').unwrap_or(("", slot));
+    if own == MMC {
+        ngfxe_card::FILE_MAX
+    } else if starts_a_node((node, own)) {
+        other.max(ngfxe_card::disk::FILE_MAX)
+    } else {
+        other
+    }
+}
+
+/// Whether a node of a registered board starts from its slot `at`, the node's id and the slot's name: a DiskOnChip's. A NAND
+/// beside a NOR is none.
+fn starts_a_node(at: (&str, &str)) -> bool {
+    let boards = ngfxe_catalogue::CATALOGUE.boards();
+    boards.flat_map(ngfxe_desc::media::started_from).any(|s| s == at)
 }
 
 /// Whether `bytes`, a card's file, holds a card a session can lay.
@@ -373,6 +386,32 @@ mod tests {
         );
         assert_eq!(file_name(r"C:\x\final.nand"), "final.nand");
         assert_eq!(file_name("final.nand"), "final.nand");
+    }
+
+    /// The media laid beside an image are read up to the length given, on every board, but for a DiskOnChip, which a node
+    /// starts from: its file is longer than an image.
+    #[test]
+    fn only_a_card_and_a_diskonchip_are_read_past_an_image_s_length() {
+        const OTHER: u64 = 64 << 20;
+        assert_eq!(longest("board.mmc", OTHER), ngfxe_card::FILE_MAX);
+        assert_eq!([longest("board.nand", OTHER), longest(SIM, OTHER)], [OTHER; 2]);
+        for b in ngfxe_catalogue::CATALOGUE.boards() {
+            for (n, m) in b
+                .nodes
+                .iter()
+                .flat_map(|n| ngfxe_desc::media::of(n).map(move |m| (n, m)))
+            {
+                let slot = format!("{}.{}", n.id, m.name);
+                let disk = matches!(m.part.fit.default_part(), Some(ngfxe_desc::PartRef::Nand(p))
+                    if p.kind.value() == Some(ngfxe_desc::NandKind::DiskOnChipG3));
+                let want = match m.name {
+                    MMC => ngfxe_card::FILE_MAX,
+                    _ if disk => ngfxe_card::disk::FILE_MAX,
+                    _ => OTHER,
+                };
+                assert_eq!(longest(&slot, OTHER), want, "{}: {slot}", b.id);
+            }
+        }
     }
 
     /// A die's other medium is laid from its file; refused by its name where the frontend could not find it or gave
