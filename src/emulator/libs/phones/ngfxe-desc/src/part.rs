@@ -25,8 +25,8 @@ pub use eeprom::EepromPart;
 pub use mem::{JedecId, MemPackage, NorDie, NorGeometry, NorRegion, NorTiming, RamDie, RamKind};
 pub use nand::{NandKind, NandPart};
 pub use peripheral::{
-    BluetoothPart, CompassPart, FmPart, HallSwitchPart, IrPart, KeyControllerPart, UsbControllerPart,
-    UsbTransceiverPart,
+    BluetoothPart, CompassPart, FmPart, HallSwitchPart, IrPart, KeyControllerPart, TouchControllerPart, TouchFilm,
+    UsbControllerPart, UsbTransceiverPart,
 };
 pub use power::{BatteryPack, ChargerPart, CurrentGaugePart, MmcInterfacePart};
 pub use rf::RfPart;
@@ -92,6 +92,8 @@ pub enum PartRef {
     Amplifier(&'static AmplifierPart),
     /// A keyboard's own controller.
     KeyController(&'static KeyControllerPart),
+    /// A touch screen's controller.
+    TouchController(&'static TouchControllerPart),
     /// A Hall switch.
     HallSwitch(&'static HallSwitchPart),
 }
@@ -329,6 +331,10 @@ impl DigestRecord for PartRef {
             }
             PartRef::KeyController(p) => {
                 w.variant("key-controller");
+                p.entries(w);
+            }
+            PartRef::TouchController(p) => {
+                w.variant("touch-controller");
                 p.entries(w);
             }
             PartRef::HallSwitch(p) => {

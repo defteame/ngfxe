@@ -1359,9 +1359,12 @@ items:
       first: "part-model"
       later: "a core only if a dump of its program appears"
   - id: "tsc2046"
-    status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-input: a touch controller on pins (the pin kit) or at the application node's MicroWire, a pointer of the phone's surface (design:architecture; design:outer-layers; survey:tiku-wd2)"
+    status: "modelled"
+    model: "ngfxe-part-input::tsc2046: on the OMAP1's MicroWire, the positions and the contact's two voltages of a screen of four wires and the pen line; no noise, and a finger that presses always the same"
+    lands_in: null
+    code:
+      - "ngfxe-parts::omap1::TSC2046_4346197"
+      - "ngfxe-part-input::tsc2046::TouchController"
   - id: "lm8323"
     status: "part-model"
     model: null

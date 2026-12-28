@@ -27,7 +27,7 @@ use ngfxe_ip_omap::omap1::ulpd::Ulpd;
 use ngfxe_ip_omap::omap1::uwire::Uwire;
 use ngfxe_ip_omap::omap1::watchdog::{self, Watchdog};
 use ngfxe_part_audio::Aic23b;
-use ngfxe_part_input::KeyController;
+use ngfxe_part_input::{KeyController, TouchController};
 use ngfxe_part_mem::docg3::DocG3;
 
 use crate::board::KeyboardFacts;
@@ -153,6 +153,8 @@ pub struct Devs {
     pub lcd: Lcd,
     /// The displays on it and on the MicroWire.
     pub screens: Screens,
+    /// The touch screen's controller, on the MicroWire, where the board has one.
+    pub touch: Option<Touch>,
     /// The mailboxes.
     pub mailbox: Mailbox,
     /// McBSP1, 2 and 3.
@@ -179,6 +181,17 @@ pub struct Devs {
     pub catch: CatchAll,
     /// What the nets left for the fabric.
     pub asked: Asked,
+}
+
+/// The touch screen's controller as the board has it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Touch {
+    /// The controller and the film.
+    pub chip: TouchController,
+    /// Its chip select on the MicroWire.
+    pub(crate) cs: u8,
+    /// The MPUIO line its pen output is on.
+    pub(crate) pen_line: u32,
 }
 
 /// What the nets ask of the fabric, which takes it before it returns to the core: nothing between two runs.
@@ -258,6 +271,7 @@ impl Devs {
             slot: Slot::default(),
             lcd: Lcd::new(Some(level1(l1::LCD))),
             screens: Screens::default(),
+            touch: None,
             mailbox: Mailbox::new(pair(l1::MAILBOX, level1)),
             mcbsps: [
                 mcbsp(pair(l2::MCBSP1, level2), dma::MCBSP1),

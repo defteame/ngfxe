@@ -81,6 +81,32 @@ macro_rules! ape_cmt_second_parts {
     };
 }
 
+/// Cites a chapter of the level 3/4 service manual (issue 1) of the two-node DCT-4 phone with a touch screen: `$nn` its
+/// number, `$rest` its name and the page (`ape_touch_manual!("02", "partslist p. 21")`).
+macro_rules! ape_touch_manual {
+    ($nn:literal, $rest:literal) => {
+        concat!("doc:rm12/Iss1/", $nn, "-rm-12-", $rest) // not-a-model-name: the document set's id
+    };
+}
+
+/// Cites the schematics (version 4.0) of the same product type: `$rest` names the page.
+macro_rules! ape_touch_schematics {
+    ($rest:literal) => {
+        concat!("doc:rm12/Schematics_4.0 ", $rest) // not-a-model-name: the document set's id
+    };
+}
+
+/// Cites the bulletin on spare parts (SB-005) of the same product type: `$rest` names the part.
+macro_rules! ape_touch_spares {
+    ($rest:literal) => {
+        concat!(
+            "doc:rm12/Service_Bulletins/Spare_parts_and_SWAP_packages_", // not-a-model-name: the bulletin's id
+            "levels_3_and_4_version_14.doc SB-005 ",
+            $rest
+        )
+    };
+}
+
 pub mod audio;
 pub mod camera;
 pub mod combo;

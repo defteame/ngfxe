@@ -88,8 +88,8 @@ pub use part::{
     CellSize, ChargerPart, CodecPart, CompanionFacts, CompanionLineage, CompanionPart, CompassPart, CurrentGaugePart,
     EepromPart, Fitment, FlashBase, FmPart, GlassColours, GlassDetail, GlassGrain, GlassLook, GlassShadow,
     HallSwitchPart, IrPart, JedecId, KeyControllerPart, LcdView, MemPackage, MmcInterfacePart, ModelKey, NorDie,
-    NorGeometry, NorRegion, NorTiming, PanelPart, Part, PartRef, RamDie, RamKind, RfPart, Role, UsbControllerPart,
-    UsbTransceiverPart,
+    NorGeometry, NorRegion, NorTiming, PanelPart, Part, PartRef, RamDie, RamKind, RfPart, Role, TouchControllerPart,
+    TouchFilm, UsbControllerPart, UsbTransceiverPart,
 };
 pub use part::{NandKind, NandPart};
 pub use product::{

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! Small peripheral parts (L6): the IrDA transceiver, the FM receiver, the compass, the Bluetooth chip, the USB
-//! transceiver, the USB device controller and the keyboard's own controller.
+//! transceiver, the USB device controller, the keyboard's own controller, the touch screen's and the Hall switch.
 
 use crate::digest::digest_fields;
-use crate::fact::Fact;
+use crate::fact::{Fact, FactValue};
 use crate::part::ModelKey;
 
 /// An IrDA transceiver.
@@ -93,6 +93,33 @@ pub struct KeyControllerPart {
     pub model: Fact<ModelKey>,
 }
 
+/// The controller of a resistive touch screen: a converter that measures where the screen is touched and how firmly.
+#[derive(Clone, Copy, Debug)]
+pub struct TouchControllerPart {
+    /// The parts list's name for it.
+    pub name: &'static str,
+    /// The Nokia part code.
+    pub nokia_code: Fact<u32>,
+    /// Its model.
+    pub model: Fact<ModelKey>,
+}
+
+/// Where a display's edges lie on the touch film over it, in counts of 4,096 across the film: what the controller reads
+/// at each.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct TouchFilm {
+    /// The left edge.
+    pub left: u16,
+    /// The right edge.
+    pub right: u16,
+    /// The top edge.
+    pub top: u16,
+    /// The bottom edge.
+    pub bottom: u16,
+}
+
+impl FactValue for TouchFilm {}
+
 /// A switch without a contact: a Hall sensor that a magnet in a door or a lid turns.
 #[derive(Clone, Copy, Debug)]
 pub struct HallSwitchPart {
@@ -125,5 +152,9 @@ digest_fields!(UsbTransceiverPart { name => "name", nokia_code => "nokia-code", 
 digest_fields!(UsbControllerPart { name => "name", nokia_code => "nokia-code", model => "model" });
 
 digest_fields!(KeyControllerPart { name => "name", nokia_code => "nokia-code", model => "model" });
+
+digest_fields!(TouchControllerPart { name => "name", nokia_code => "nokia-code", model => "model" });
+
+digest_fields!(TouchFilm { left => "left", right => "right", top => "top", bottom => "bottom" });
 
 digest_fields!(HallSwitchPart { name => "name", nokia_code => "nokia-code" });

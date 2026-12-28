@@ -9,7 +9,7 @@
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{
     Attach, Board, ClockGraph, Endpoint, Ev, Fact, Fitment, HallSwitchPart, Key, KeyWire, Keypad, LcdView, Link,
-    LinkKind, Node, PanelPart, Part, PartRef, ResolvedNode,
+    LinkKind, Node, PanelPart, Part, PartRef, ResolvedNode, TouchFilm,
 };
 use ngfxe_emu_core::Time;
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
@@ -223,6 +223,51 @@ pub(crate) fn screens_node_of(start: Start, serial: &'static PanelPart) -> Resul
     let parts = [&SDRAM, part(&omap1::PDA_LCD_4850839, scanned), part(serial, alone)];
     let node: &'static Node = Box::leak(Box::new(Node {
         parts: Box::leak(Box::new(parts)),
+        ..APE
+    }));
+    built(board_of(node), start, LaidMedia::default())
+}
+
+/// The same node on a board with the 7710's touch controller, its pen output on MPUIO 4, at chip select `cs` of the
+/// MicroWire, and with a display of 640 by 320 pixels at chip select 3 under its film where `display` says so.
+pub(crate) fn touch_node_of(start: Start, cs: u8, display: bool) -> Result<Omap1Node, NodeRefusal> {
+    const PART: &str = "ngfxe:a test's part";
+    let film = TouchFilm {
+        left: 206,
+        right: 3865,
+        top: 354,
+        bottom: 3759,
+    };
+    let touch = Omap1Point::Touch {
+        cs: Fact::c(cs, PART),
+        irq_mpuio: Fact::c(4, PART),
+        film: Fact::c(film, PART),
+    };
+    let view = LcdView {
+        org_row: 0,
+        org_col: 0,
+        rows: 320,
+        cols: 640,
+    };
+    let scanned = Omap1Point::Lcd {
+        view: Fact::c(view, PART),
+        cs: Fact::c(3, PART),
+        reset_gpio: Fact::c(13, PART),
+    };
+    let part = |fit, point| -> &'static Part {
+        Box::leak(Box::new(Part {
+            refdes: Fact::c("D8", PART),
+            fit: Fitment::One(fit),
+            attach: Box::leak(Box::new([Attach::Omap1(point)])),
+            ev: Ev::c(PART),
+        }))
+    };
+    let mut parts = vec![&SDRAM, part(PartRef::TouchController(&omap1::TSC2046_4346197), touch)];
+    if display {
+        parts.push(part(PartRef::Panel(&omap1::PDA_LCD_4850839), scanned));
+    }
+    let node: &'static Node = Box::leak(Box::new(Node {
+        parts: parts.leak(),
         ..APE
     }));
     built(board_of(node), start, LaidMedia::default())

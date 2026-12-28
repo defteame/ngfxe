@@ -14,7 +14,7 @@
 
 use crate::digest::{DigestRecord, DigestWriter, digest_fields, digest_record};
 use crate::fact::Fact;
-use crate::part::{FlashBase, LcdView, Role};
+use crate::part::{FlashBase, LcdView, Role, TouchFilm};
 
 /// An OMAP1 revision's facts.
 #[derive(Clone, Copy, Debug)]
@@ -74,6 +74,15 @@ pub enum Omap1Point {
         /// The GPIO line on its reset input.
         reset_gpio: Fact<u8>,
     },
+    /// A touch screen's controller, on a chip select of the uWire.
+    Touch {
+        /// The uWire chip select.
+        cs: Fact<u8>,
+        /// The MPUIO line on its pen output, low while the screen is touched.
+        irq_mpuio: Fact<u8>,
+        /// Where the edges of the display on the LCD controller lie on the film.
+        film: Fact<TouchFilm>,
+    },
     /// The NAND flash controller: a NAND die on its chip enables (HELEN3's 8-bit controller).
     Nand,
     /// An MMC/SDIO host's card socket.
@@ -115,6 +124,7 @@ impl Omap1Point {
             Omap1Point::Nand | Omap1Point::DiskOnChip { .. } => Role::Nand,
             Omap1Point::Codec { .. } => Role::Codec,
             Omap1Point::KeyController { .. } => Role::KeyController,
+            Omap1Point::Touch { .. } => Role::Touch,
             Omap1Point::Mmc { .. } => Role::Card,
             Omap1Point::CardSupply { .. } => Role::MmcInterface,
             Omap1Point::DoorSwitch { .. } => Role::Switch,
@@ -173,6 +183,12 @@ impl DigestRecord for Omap1Point {
             Omap1Point::CardSupply { gpio } => {
                 w.variant("card-supply");
                 w.field("gpio", gpio);
+            }
+            Omap1Point::Touch { cs, irq_mpuio, film } => {
+                w.variant("touch");
+                w.field("cs", cs);
+                w.field("irq-mpuio", irq_mpuio);
+                w.field("film", film);
             }
             Omap1Point::DoorSwitch { mpuio } => {
                 w.variant("door-switch");

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The board's keys, its lid and its battery's door on the node: each key's wire resolved once from the board
-//! (`KeyLine`) and moved on a press, what the keys do to the chip's pins ([`Matrix`]), and the lines of the keyboard's
-//! controller.
+//! The board's keys, its lid, its battery's door and its touch screen on the node: each key's wire resolved once from
+//! the board (`KeyLine`) and moved on a press, what the keys do to the chip's pins ([`Matrix`]), and the lines of the
+//! keyboard's controller.
 //!
 //! | Wire | What the node moves |
 //! |---|---|
@@ -21,6 +21,9 @@
 //!
 //! **The battery's door** ([`DOOR`]) has a switch on an MPUIO pin, low while the door is closed \[C:doc: the 7710's
 //! schematic; C:fw: its software takes a low pin for a closed door\]. A board starts with it closed.
+//!
+//! **The touch screen** (`ngfxe_part_input::tsc2046`) is the node's one pointer surface, [`GLASS`], in the pixels of
+//! the display on the LCD controller; it follows one contact.
 
 use alloc::format;
 use alloc::string::String;
@@ -39,6 +42,9 @@ use crate::board::BoardFacts;
 pub const LID: u16 = 0;
 /// The number of the battery's door among them: its rest is closed.
 pub const DOOR: u16 = 1;
+
+/// The touch screen's number among the node's pointer surfaces ([`Input::Pointer`]).
+pub const GLASS: u8 = 0;
 
 /// The GPIO line the chip's pull [`RESET_PULL_OFF`] is on.
 pub(crate) const RESET_PIN: u8 = 14;
@@ -145,7 +151,7 @@ const fn moved_to(open: bool) -> &'static str {
 }
 
 impl Omap1Node {
-    /// What a person moves on this node: its keys, the lid, the battery's door.
+    /// What a person moves on this node: its keys, the lid, the battery's door, a finger on the touch screen.
     pub(crate) fn moved(&mut self, input: &Input) -> Applied {
         let steps = self.fab().cx.steps;
         let mut line = None;
@@ -190,6 +196,30 @@ impl Omap1Node {
                     d.mpuio.drive(pin, open, now, &mut f.cx.fx);
                     line = Some(format!("KEY       step {steps} battery door {}", moved_to(open)));
                 }
+            }
+            Input::Pointer {
+                surface: GLASS,
+                contact: 0,
+                x,
+                y,
+                down,
+            } => {
+                let Some(t) = &mut self.fab_mut().d.touch else {
+                    return Applied::Unsupported;
+                };
+                let was = t.chip.touched();
+                if !t.chip.touch(down.then_some((x, y))) {
+                    return Applied::Nothing;
+                }
+                self.settle();
+                // a finger that moves on has no line of its own
+                let how = if down {
+                    format!("at ({x},{y})")
+                } else {
+                    String::from("ends")
+                };
+                let line = (was != down).then(|| format!("KEY       step {steps} touch {how}"));
+                return Applied::Done { line };
             }
             _ => {}
         }

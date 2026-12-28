@@ -21,11 +21,12 @@ pub const MEGACELLS: &[MegacellKind] = &[MegacellKind::OmapSubsystem];
 pub const DSPS: &[DspKind] = &[DspKind::Lead3Ph3];
 
 /// The part models a board's part names and the builder answers: the DiskOnChip, the codec, the keyboard's controller,
-/// and the 9500's two displays, whose builder ([`crate::screens`]) takes any of its two kinds.
+/// the touch screen's, and the 9500's two displays, whose builder ([`crate::screens`]) takes any of its two kinds.
 pub const MODELS: &[&str] = &[
     ngfxe_part_mem::docg3::MODEL_KEY,
     ngfxe_part_audio::aic23b::MODEL_KEY,
     ngfxe_part_input::cop8::MODEL_KEY,
+    ngfxe_part_input::tsc2046::MODEL_KEY,
     "4850839",
     "amazon",
 ];

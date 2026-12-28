@@ -10,7 +10,7 @@ use ngfxe_desc::{Attach, Endpoint, Fact, LinkKind, Part, PartRef, ResolvedNode};
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_part_audio::aic23b;
 use ngfxe_part_display::LcdView;
-use ngfxe_part_input::cop8;
+use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::docg3::MODEL_KEY;
 
 use crate::keys::RESET_PIN;
@@ -40,6 +40,8 @@ pub struct BoardFacts {
     pub scanned: Option<ScreenFacts>,
     /// The display on the MicroWire alone; `None` when the board has none.
     pub serial: Option<ScreenFacts>,
+    /// The touch screen's controller over the scanned display; `None` when the board has none.
+    pub touch: Option<TouchFacts>,
     /// The links to the board's other node, where the board has one.
     pub links: Option<LinkPins>,
 }
@@ -64,6 +66,17 @@ pub struct KeyboardFacts {
     pub irq_mpuio: u8,
     /// The GPIO line its reset input is on.
     pub reset_gpio: u8,
+}
+
+/// The controller of a board's touch screen.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TouchFacts {
+    /// Its chip select on the MicroWire.
+    pub cs: u8,
+    /// The MPUIO line its pen output is on.
+    pub pen_mpuio: u8,
+    /// The display under the film and its place on it.
+    pub config: tsc2046::Config,
 }
 
 /// A board's DiskOnChip.
@@ -96,6 +109,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut door = None;
     let mut scanned = None;
     let mut serial = None;
+    let mut film = None;
     for part in n.node.parts.iter().copied() {
         for a in part.attach {
             let Attach::Omap1(point) = a else {
@@ -143,6 +157,12 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                     }
                     continue;
                 }
+                Omap1Point::Touch { .. } => {
+                    if film.replace((part, point)).is_some() {
+                        return Err(err("two touch controllers on the board"));
+                    }
+                    continue;
+                }
                 Omap1Point::Lcd { view, cs, reset_gpio } => {
                     if scanned.replace(screen(part, cs, reset_gpio, view)?).is_some() {
                         return Err(err("two displays on the LCD controller"));
@@ -185,6 +205,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         door,
         scanned,
         serial,
+        touch: film.map(|(p, at)| touch(p, at, scanned, serial)).transpose()?,
         links: link_pins(n)?,
     })
 }
@@ -278,6 +299,52 @@ fn screen(
             org_col: v.org_col,
             rows: v.rows,
             cols: v.cols,
+        },
+    })
+}
+
+/// The touch controller `part` at `point`, over the display `scanned`; `serial` is the MicroWire's other device.
+fn touch(
+    part: &Part,
+    point: &Omap1Point,
+    scanned: Option<ScreenFacts>,
+    serial: Option<ScreenFacts>,
+) -> Result<TouchFacts, NodeRefusal> {
+    let (Some(PartRef::TouchController(chip)), Omap1Point::Touch { cs, irq_mpuio, film }) =
+        (part.fit.default_part(), point)
+    else {
+        return Err(err("the part at the touch controller's point is no touch controller"));
+    };
+    let at = |e: String| err(format!("{}: {e}", chip.name));
+    if chip.model.value().map(|k| k.0) != Some(tsc2046::MODEL_KEY) {
+        return Err(at(String::from("no model for its key in this build")));
+    }
+    let need = |f: &Fact<u8>, what| f.require(what).map_err(|m| at(m.to_string()));
+    let (cs, pen_mpuio) = (need(cs, "its chip select")?, need(irq_mpuio, "its pen output's line")?);
+    let film = film
+        .require("the display's place on its film")
+        .map_err(|m| at(m.to_string()))?;
+    let Some(display) = scanned else {
+        return Err(at(String::from("no display on the LCD controller under its film")));
+    };
+    if !matches!(cs, 0 | 3) || [Some(display), serial].into_iter().flatten().any(|s| s.cs == cs) {
+        return Err(at(format!("no chip select {cs} on the MicroWire for it")));
+    }
+    if pen_mpuio >= 16 {
+        return Err(at(format!("no line MPUIO{pen_mpuio} on the chip")));
+    }
+    Ok(TouchFacts {
+        cs,
+        pen_mpuio,
+        config: tsc2046::Config {
+            cols: display.view.cols,
+            rows: display.view.rows,
+            film: tsc2046::Film {
+                left: film.left,
+                right: film.right,
+                top: film.top,
+                bottom: film.bottom,
+            },
         },
     })
 }

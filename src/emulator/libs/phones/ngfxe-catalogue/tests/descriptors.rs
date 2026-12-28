@@ -52,7 +52,7 @@ use ngfxe_desc::{
 };
 use ngfxe_desc::{
     AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, HallSwitchPart, KeyControllerPart, MmcInterfacePart,
-    UsbControllerPart, UsbTransceiverPart,
+    TouchControllerPart, UsbControllerPart, UsbTransceiverPart,
 };
 
 #[derive(Default)]
@@ -1206,6 +1206,11 @@ impl Walker {
                 }
                 Omap1Point::Mmc { host } => self.fact(&format!("{what}.mmc.host"), host),
                 Omap1Point::CardSupply { gpio } => self.fact(&format!("{what}.card_supply.gpio"), gpio),
+                Omap1Point::Touch { cs, irq_mpuio, film } => {
+                    self.fact(&format!("{what}.touch.cs"), cs);
+                    self.fact(&format!("{what}.touch.irq_mpuio"), irq_mpuio);
+                    self.fact(&format!("{what}.touch.film"), film);
+                }
                 Omap1Point::DoorSwitch { mpuio } => self.fact(&format!("{what}.door_switch.mpuio"), mpuio),
                 Omap1Point::Emiff | Omap1Point::Nand => {}
             },
@@ -1244,6 +1249,16 @@ impl Walker {
         } = x;
         self.fact(&format!("{what}.key_controller.nokia_code"), nokia_code);
         self.fact(&format!("{what}.key_controller.model"), model);
+    }
+
+    fn touch_controller(&mut self, what: &str, x: &TouchControllerPart) {
+        let TouchControllerPart {
+            name: _,
+            nokia_code,
+            model,
+        } = x;
+        self.fact(&format!("{what}.touch_controller.nokia_code"), nokia_code);
+        self.fact(&format!("{what}.touch_controller.model"), model);
     }
 
     fn hall_switch(&mut self, what: &str, x: &HallSwitchPart) {
@@ -1502,6 +1517,7 @@ impl Walker {
                 self.fact(&format!("{what}.amplifier.level_q16"), level_q16);
             }
             PartRef::KeyController(x) => self.key_controller(what, x),
+            PartRef::TouchController(x) => self.touch_controller(what, x),
             PartRef::HallSwitch(x) => self.hall_switch(what, x),
         }
     }

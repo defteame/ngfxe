@@ -54,6 +54,8 @@ pub enum Role {
     Amplifier,
     /// A keyboard controller's bus, interrupt and reset lines.
     KeyController,
+    /// A touch screen's controller.
+    Touch,
     /// The line of a switch at a door or a lid.
     Switch,
 }

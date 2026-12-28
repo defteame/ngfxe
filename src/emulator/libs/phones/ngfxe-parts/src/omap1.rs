@@ -11,7 +11,7 @@ use ngfxe_desc::soc::omap1::Omap1RevFacts;
 use ngfxe_desc::{
     CellSize, CoreFacts, CoreIds, CoreKind, DspBody, DspFacts, DspKind, DspProgramHome, DspRole, DspRom, Endian, Ev,
     Fact, KeyControllerPart, MemPackage, ModelKey, NandKind, NandPart, OmapSubsystemFacts, PanelPart, RamDie, RamKind,
-    SiliconRev, SocFacts, SocKind,
+    SiliconRev, SocFacts, SocKind, TouchControllerPart,
 };
 
 /// The matrix row the facts below are read from.
@@ -187,6 +187,21 @@ pub static CMT_LCD_4850827: PanelPart = PanelPart {
          interface' (the baseband chapter pp. 14-16, 38-43)",
     ),
     glass: None,
+};
+
+/// The controller of the 7710's touch screen, a resistive film of four wires over its display
+/// (`ngfxe_part_input::tsc2046`).
+pub static TSC2046_4346197: TouchControllerPart = TouchControllerPart {
+    name: "INT IC TSC2046IZQCR BGA48",
+    nokia_code: Fact::c(4_346_197, ape_touch_spares!("(the controller's code)")),
+    model: Fact::c(
+        ModelKey("tsc2046"),
+        concat!(
+            ape_touch_manual!("02", "partslist p. 21"),
+            "; ",
+            ape_touch_schematics!("p. 10")
+        ),
+    ),
 };
 
 /// The keyboard's controller, a COP8TAC9 whose flash holds Nokia's program, on the keyboard's own board. A mask-ROM

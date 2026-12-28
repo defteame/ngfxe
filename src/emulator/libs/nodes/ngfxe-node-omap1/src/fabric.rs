@@ -481,12 +481,7 @@ impl Fab {
                 }
             }
         }
-        let d = &mut *self.d;
-        let first = || {
-            let at = |pa, len| memory(&self.view, &self.stores, pa, len);
-            Picture::of(&d.lcd, &d.dma, at).map_or(0, |p| p.first())
-        };
-        sent |= d.screens.turn(&mut d.uwire, &d.gpio, first);
+        sent |= self.serial_side();
         while let Some(op) = self.d.i2c.take_op() {
             sent = true;
             self.i2c_board(op);
@@ -498,12 +493,46 @@ impl Fab {
         sent |= d.slot.turn(&mut d.mmc, &d.gpio, &mut self.cx.fx);
         sent |= self.doc_line();
         sent |= self.key_lines();
+        sent |= self.pen_line();
         for _ in 0..self.d.lcd.take_frames().ended {
             sent = true;
             self.d.dma.lcd_frame_end(0, &mut self.cx.fx);
         }
         self.drain();
         sent
+    }
+
+    /// The displays' reset lines, then the transfer on the MicroWire, answered by the device whose chip select it is
+    /// under. Whether there was one.
+    fn serial_side(&mut self) -> bool {
+        let d = &mut *self.d;
+        d.screens.resets(&d.gpio);
+        let Some(f) = d.uwire.take_frame() else { return false };
+        let answer = match &mut d.touch {
+            Some(t) if t.cs == f.select => Some(t.chip.transfer(f.data, f.sent, f.wanted)),
+            _ => {
+                let first = || {
+                    let at = |pa, len| memory(&self.view, &self.stores, pa, len);
+                    Picture::of(&d.lcd, &d.dma, at).map_or(0, |p| p.first())
+                };
+                d.screens.transfer(f, first)
+            }
+        };
+        if let Some(v) = answer {
+            d.uwire.answer(v);
+        }
+        true
+    }
+
+    /// The touch controller's pen output at its MPUIO line. Whether it moved.
+    fn pen_line(&mut self) -> bool {
+        let now = self.now();
+        let d = &mut *self.d;
+        let Some(t) = &d.touch else { return false };
+        let level = t.chip.pen_line();
+        let moved = (d.mpuio.input >> t.pen_line & 1 != 0) != level;
+        d.mpuio.drive(t.pen_line, level, now, &mut self.cx.fx);
+        moved
     }
 
     /// What the devices on the I²C answer: the codec, the keyboard's controller, and nobody at another address. A byte

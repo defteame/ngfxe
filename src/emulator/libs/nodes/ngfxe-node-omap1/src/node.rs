@@ -33,7 +33,7 @@ use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
 use ngfxe_part_audio::aic23b;
 use ngfxe_part_display::{rgb, state as panel};
-use ngfxe_part_input::cop8;
+use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::{docg3, mmc};
 
 use crate::boot::Boot;
@@ -98,6 +98,8 @@ enum Sec {
     Keys,
     /// The keyboard's controller, where it has one.
     Keyboard,
+    /// The touch screen's, where the board has one.
+    Touch,
     /// The links to the board's other node, where it has one.
     Links,
     Cpu,
@@ -308,6 +310,14 @@ impl Omap1Node {
         {
             lines.push(format!("cop8      {} byte(s) read, {} lost", k.n_bytes, k.n_lost));
         }
+        if let Some(t) = &f.d.touch
+            && t.chip.n_results + t.chip.n_unmodelled != 0
+        {
+            lines.push(format!(
+                "tsc2046   {} measurement(s), {} transfer(s) not modelled",
+                t.chip.n_results, t.chip.n_unmodelled
+            ));
+        }
         lines.extend(f.d.slot.line(f.d.mmc.n_commands));
         f.d.screens.lines(&mut lines);
         lines.extend(f.d.catch.line());
@@ -378,6 +388,9 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     }
     if d.keyboard.is_some() {
         t.add_at(Sec::Keyboard, Place::ONLY, &cop8::SECTION);
+    }
+    if d.touch.is_some() {
+        t.add_at(Sec::Touch, Place::ONLY, &tsc2046::SECTION);
     }
     if d.links.is_some() {
         t.add_at(Sec::Links, Place::ONLY, &links::SECTION);
@@ -513,6 +526,11 @@ impl Node for Omap1Node {
                     k.visit(v);
                 }
             }
+            Sec::Touch => {
+                if let Some(t) = &mut d.touch {
+                    t.chip.visit(v);
+                }
+            }
             Sec::Links => {
                 if let Some(l) = d.links.as_deref_mut() {
                     l.visit(v);
@@ -596,7 +614,8 @@ impl NodeRun for Omap1Node {
     }
 }
 
-/// Of the chip the user has the displays, the DiskOnChip's medium, a memory card, the keys and the lid.
+/// Of the chip the user has the displays, the DiskOnChip's medium, a memory card, the keys, the lid, the battery's door
+/// and the touch screen.
 impl PhoneIo for Omap1Node {
     fn displays(&self) -> usize {
         let s = &self.fab.d.screens;

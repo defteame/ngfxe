@@ -23,7 +23,7 @@ use ngfxe_emu_core::surface::PixelFormat;
 use ngfxe_ip_omap::omap1::dma::Dma;
 use ngfxe_ip_omap::omap1::gpio::Gpio;
 use ngfxe_ip_omap::omap1::lcd::{self, Layout, Line};
-use ngfxe_ip_omap::omap1::uwire::Uwire;
+use ngfxe_ip_omap::omap1::uwire::Frame;
 use ngfxe_part_display::panel::panel_by_name;
 use ngfxe_part_display::rgb::rgb_panel_by_name;
 use ngfxe_part_display::{Lcd, LcdView, RgbPanel};
@@ -119,9 +119,8 @@ impl Screens {
         Ok(screens)
     }
 
-    /// The reset lines as the chip drives them, then the transfer on the MicroWire, answered. `first` gives the scanned
-    /// picture's first pixel. Whether there was a transfer.
-    pub(crate) fn turn(&mut self, uwire: &mut Uwire, gpio: &Gpio, first: impl FnOnce() -> u16) -> bool {
+    /// The reset lines as the chip drives them.
+    pub(crate) fn resets(&mut self, gpio: &Gpio) {
         let released = |f: &ScreenFacts| gpio.driven(u32::from(f.reset_gpio)) == Some(true);
         if let Some(s) = &mut self.scanned {
             s.panel.reset_pin(released(&s.facts));
@@ -129,7 +128,11 @@ impl Screens {
         if let Some(s) = &mut self.serial {
             s.lcd.reset_pin(released(&s.facts));
         }
-        let Some(f) = uwire.take_frame() else { return false };
+    }
+
+    /// The transfer `f` on the MicroWire, and the answer of the display that gives one. `first` gives the scanned
+    /// picture's first pixel.
+    pub(crate) fn transfer(&mut self, f: Frame, first: impl FnOnce() -> u16) -> Option<u16> {
         let (operand, byte) = (f.data & OPERAND != 0, f.data as u8);
         if let Some(s) = &mut self.scanned
             && s.facts.cs == f.select
@@ -137,15 +140,16 @@ impl Screens {
             if f.sent == WORD {
                 s.panel.write(operand, byte, first());
             }
-            uwire.answer(s.panel.read(f.wanted));
-        } else if let Some(s) = &mut self.serial
+            return Some(s.panel.read(f.wanted));
+        }
+        if let Some(s) = &mut self.serial
             && s.facts.cs == f.select
             && f.sent == WORD
             && s.lcd.reset_pin
         {
             s.lcd.write(operand, byte);
         }
-        true
+        None
     }
 
     /// The report's lines, where the displays were told anything.

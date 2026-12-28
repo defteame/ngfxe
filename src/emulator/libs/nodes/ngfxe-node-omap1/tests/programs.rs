@@ -15,7 +15,7 @@ use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_ip_omap::omap1::clocks::{self, Dpll, status};
 use ngfxe_ip_omap::omap1::{gpio, i2c, intc, latches, lcd, mpuio, uwire, watchdog};
 use ngfxe_node_omap1::config::Start;
-use ngfxe_node_omap1::keys::{DOOR, LID};
+use ngfxe_node_omap1::keys::{DOOR, GLASS, LID};
 use ngfxe_node_omap1::map::CONFIG;
 use ngfxe_node_omap1::{DOC_SLOT, MMC_SLOT, Omap1Node, SDRAM_BASE};
 use ngfxe_part_audio::aic23b;
@@ -843,6 +843,121 @@ fn a_program_hears_the_battery_s_door() {
         assert_eq!((word(&n, RESULT), word(&n, RESULT + 4)), (pins, PIN), "{how}");
     }
     assert_eq!(ticking().input(&door(1)), Applied::Unsupported);
+}
+
+/// A program that reads a touch screen as the 7710's driver does \[C:fw: `exyin.dll`, 4.10.0\]: when the pen line falls,
+/// the two positions, the contact's two voltages in eight bits, and the byte that lets the line work again, eight bits
+/// out and twelve in each. The five results go to [`RESULT`], a half-word each, and to the fourth word how often it read.
+fn reads_the_touch_screen() -> Start {
+    const PEN: u32 = 1 << 4;
+    let mut a = Asm::default();
+    a.load(0, uwire::BASE)
+        .load(2, RESULT)
+        .load(6, mpuio::BASE)
+        .load(7, CLKM)
+        .mov(5, 0);
+    a.put16(7, clocks::IDLECT2, u32::from(clocks::enable::XORPCK));
+    a.put16(0, uwire::SR3, 1).put16(6, mpuio::INT_EDGE, 0);
+    let again = a.here();
+    a.ldrh(3, 6, mpuio::GPIO_INT).op(0xE313_0000 | PEN).branch(0, again); // TST r3, #PEN; BEQ
+    for (k, byte) in (0..).zip([0xD1, 0x91, 0xB9, 0xC9, 0x94]) {
+        a.put16(0, uwire::TDR, byte << 8);
+        a.put16(0, uwire::CSR, 1 << 13 | 1 << 12 | 8 << 5 | 12);
+        let poll = a.here();
+        a.ldrh(4, 0, uwire::CSR).op(0xE314_0901).branch(1, poll); // TST r4, #0x4000; BNE
+        a.ldrh(4, 0, uwire::TDR).strh(4, 2, 2 * k);
+    }
+    a.add(5, 1).str(5, 2, 12).branch(14, again);
+    Start {
+        pieces: vec![(CODE, bytes(&a.done()))],
+        entry: CODE,
+        ..Start::default()
+    }
+}
+
+/// A finger on the touch screen pulls the pen line low, and a program reads where it is and that it presses. The finger
+/// follows the display's pixels, one contact on one surface. The run does not depend on how it is cut.
+#[test]
+fn a_program_reads_the_touch_screen() {
+    let finger = |x, y, down| Input::Pointer {
+        surface: GLASS,
+        contact: 0,
+        x,
+        y,
+        down,
+    };
+    let read = |n: &Omap1Node| -> Vec<u32> {
+        let half = |i: u32| word(n, RESULT + i / 2 * 4) >> (16 * (i % 2)) & 0xFFFF;
+        (0..5).map(half).collect()
+    };
+    let play = |slice: Time| {
+        let mut n = support::touch_node_of(reads_the_touch_screen(), 0, true).unwrap();
+        let to = |n: &mut Omap1Node, end: Time| {
+            while n.now() < end {
+                let h = Time(n.now().0 + slice.0).min(end);
+                run(n, h);
+            }
+        };
+        to(&mut n, ms(2));
+        assert_eq!((read(&n), word(&n, RESULT + 12)), (vec![0; 5], 0), "nobody touches it");
+        assert_eq!(n.input(&finger(320, 160, false)), Applied::Nothing);
+        let Applied::Done { line: Some(line) } = n.input(&finger(320, 160, true)) else {
+            panic!("a touch")
+        };
+        assert!(line.ends_with(" touch at (320,160)"), "{line}");
+        to(&mut n, ms(4));
+        assert_eq!(read(&n), [2038, 2061, 0x920, 0xDB0, 2061]);
+        let reads = word(&n, RESULT + 12);
+        assert!(reads != 0);
+
+        assert_eq!(
+            n.input(&finger(321, 160, true)),
+            Applied::Done { line: None },
+            "it moves"
+        );
+        assert_eq!(n.input(&finger(321, 160, true)), Applied::Nothing);
+        let Applied::Done { line: Some(line) } = n.input(&finger(321, 160, false)) else {
+            panic!("the finger lifts")
+        };
+        assert!(line.ends_with(" touch ends"), "{line}");
+        to(&mut n, ms(6));
+        let lifted = word(&n, RESULT + 12);
+        to(&mut n, ms(8));
+        assert_eq!(word(&n, RESULT + 12), lifted, "the line is quiet");
+
+        n.input(&finger(639, 0, true));
+        to(&mut n, ms(10));
+        assert_eq!(read(&n)[..2], [3862, 359]);
+        assert!(word(&n, RESULT + 12) > lifted);
+        assert_eq!(n.fab().d.touch.as_ref().unwrap().chip.n_unmodelled, 0);
+        for (surface, contact) in [(GLASS + 1, 0), (GLASS, 1)] {
+            let other = Input::Pointer {
+                surface,
+                contact,
+                x: 0,
+                y: 0,
+                down: true,
+            };
+            assert_eq!(n.input(&other), Applied::Unsupported);
+        }
+        saved(&mut n)
+    };
+    assert_eq!(play(ms(40)), play(Time(ms(1).0 / 7)));
+    assert_eq!(ticking().input(&finger(0, 0, true)), Applied::Unsupported);
+}
+
+/// The controller needs a display under its film and a chip select of its own.
+#[test]
+fn a_touch_screen_needs_its_display_and_its_chip_select() {
+    let why = |cs, display| {
+        let refused = support::touch_node_of(Start::default(), cs, display);
+        refused.err().map(|e| e.0).unwrap_or_default()
+    };
+    assert_eq!(why(0, true), "");
+    assert!(why(0, false).ends_with("no display on the LCD controller under its film"));
+    for cs in [1, 3] {
+        assert!(why(cs, true).ends_with(&format!("no chip select {cs} on the MicroWire for it")));
+    }
 }
 
 /// With the chip's pull on its reset line the controller stays in its reset.

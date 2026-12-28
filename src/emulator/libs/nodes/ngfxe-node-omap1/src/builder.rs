@@ -12,13 +12,14 @@ use ngfxe_emu_bus::{Backing, DecodeGeometry, DevId, Le, Region, Stores, View, ki
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_emu_core::{AddrSpace, AgentId, AgentInfo, Ctx, FaultPolicy, GateReasons, StoreId, Time, ViewId};
 use ngfxe_part_audio::Aic23b;
+use ngfxe_part_input::TouchController;
 use ngfxe_part_input::cop8::{self, KeyController};
 use ngfxe_part_mem::docg3::{DocG3, DocG3Config};
 
 use crate::board::{board_facts, err};
 use crate::boot::Boot;
 use crate::config::{Omap1Options, Start};
-use crate::devs::Devs;
+use crate::devs::{Devs, Touch};
 use crate::fabric::Fab;
 use crate::keys::{KeyLine, Matrix, keys};
 use crate::links::Links;
@@ -92,6 +93,11 @@ impl Omap1Builder {
             devs.slot.lay(image);
         }
         devs.screens = Screens::new(facts.scanned, facts.serial)?;
+        devs.touch = facts.touch.map(|t| Touch {
+            chip: TouchController::new(t.config),
+            cs: t.cs,
+            pen_line: u32::from(t.pen_mpuio),
+        });
         devs.codec = facts.codec.map(Aic23b::new);
         let keys = keys(node, &facts)?;
         let matrix = keys.iter().any(|(_, k)| matches!(k, KeyLine::Matrix { .. }));
