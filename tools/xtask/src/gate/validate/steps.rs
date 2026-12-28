@@ -873,7 +873,8 @@ pub(super) static STEPS: &[Row] = &[
         ),
     ),
     // the apps with the upp-omap1 family: a phone of two nodes told by its modem's image, offered beside the others and
-    // opened by the driver (the run from its two files needs its die in NGFXE_CACHE; it skips, and says so, without it)
+    // opened by the driver and by the desktop's core (the run from its two files needs its die in NGFXE_CACHE; it skips,
+    // and says so, without it)
     Row::new(
         "features-apps-with-upp-omap1",
         "check-features: the app shell's and the driver's tests of a phone of two nodes",
@@ -886,16 +887,18 @@ pub(super) static STEPS: &[Row] = &[
                 "-p",
                 "ngfxe-app-driver",
                 "--features",
-                "ngfxe-app-driver/upp-omap1",
+                "ngfxe-app-driver/upp-omap1,ngfxe-app-driver/native",
                 "--lib",
                 "--test",
                 "intake",
+                "--test",
+                "native_two_nodes",
                 "--test",
                 "two_nodes",
                 "--locked",
             ],
             "the app shell's or the driver's tests fail with the upp-omap1 family on (its feature upp-omap1): the \
-             phone is not told by its modem's image, or the driver does not open it",
+             phone is not told by its modem's image, or the driver or the desktop's core does not open it",
         ),
     ),
     // the wd2 and upp-omap1 families' code under clippy: what their features turn on in each crate that has them, the

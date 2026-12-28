@@ -34,6 +34,10 @@ name = "native_stop"
 required-features = ["tiku", "native"]
 
 [[test]]
+name = "native_two_nodes"
+required-features = ["upp-omap1", "native"]
+
+[[test]]
 name = "two_nodes"
 required-features = ["upp-omap1"]
 
