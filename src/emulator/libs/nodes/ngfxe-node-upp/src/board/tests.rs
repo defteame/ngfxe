@@ -103,11 +103,13 @@ fn every_registered_upp_board_builds() {
     for (b, n, s, c) in boards {
         let f = board_facts(b, n, s, c).unwrap_or_else(|e| panic!("board {}: {e}", b.id));
         assert_eq!((f.board_id, f.silicon_id, f.companion_id), (b.id, s.id, c.part.id));
-        let lcd = part_at(n, |q| matches!(q, UppPoint::Lcd { .. }));
-        if let Some(PartRef::Panel(p)) = lcd.fit.default_part() {
+        // a modem beside an application processor may have no display of its own
+        let lcd = n.parts.iter().find(|p| at(p, |q| matches!(q, UppPoint::Lcd { .. })));
+        assert!(lcd.is_some() || b.nodes.len() > 1, "{}", b.id);
+        if let Some(PartRef::Panel(p)) = lcd.and_then(|l| l.fit.default_part()) {
             assert_eq!(f.panels.first(), Some(&p.id));
         }
-        assert_eq!(f.panels.len(), lcd.fit.parts().len());
+        assert_eq!(f.panels.len(), lcd.map_or(0, |l| l.fit.parts().len()));
         let Some(w) = f.wiring else {
             continue;
         };
@@ -460,7 +462,14 @@ fn the_keys_are_the_boards_wired_to_this_node() {
     for (b, n, s, c) in upp_boards() {
         let keys = board_facts(b, n, s, c).expect("the facts").keys;
         let ids: Vec<u16> = keys.iter().map(|(k, _)| *k).collect();
-        assert_eq!(ids, (0..b.keys.keys.len() as u16).collect::<Vec<_>>(), "{}", b.id);
+        // on a board of one node every key is wired here
+        let here = |k: &Key| b.nodes.len() == 1 || k.wires.iter().any(|(node, _)| *node == n.id);
+        let wired: Vec<u16> = (0..)
+            .zip(b.keys.keys)
+            .filter(|(_, k)| here(k))
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(ids, wired, "{}", b.id);
     }
     let (b, n, s, c) = base();
     static ELSEWHERE: [(&str, KeyWire); 1] = [("ape", KeyWire::Matrix { col: 1, row: 1 })];
