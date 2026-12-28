@@ -5,8 +5,9 @@
 
 use ngfxe_cpu_arm::arch::{SECTION, STATE_VERSION};
 use ngfxe_cpu_arm::{
-    Ack, Arm, Arm7tdmiLe, ArmBus, CoreVariant, Data, Endian, FIQ_LINE, FetchRegion, IRQ_LINE, LR, MmuRegisters, PC,
-    SectionMmu, SourceBuf, StepResult, Ti915tLe, Ti925tCp15, Ti925tLe, Ti925tPagesLe, WaitStates, mode, psr,
+    Ack, Arm, Arm7tdmiLe, ArmBus, CoreVariant, Data, Endian, FIQ_LINE, FetchRegion, IRQ_LINE, LR, MmuRegisters,
+    NoCaches, PC, SectionMmu, SourceBuf, StepResult, Ti915tLe, Ti925tCp15, Ti925tLe, Ti925tPagesLe, WaitStates, mode,
+    psr,
 };
 use ngfxe_emu_core::{ClockDomain, IrqInputs, Origin, Processor, ResultCode, RunExit, RunOn, Time};
 use ngfxe_emu_state::{Visit, load, save};
@@ -422,6 +423,7 @@ impl CoreVariant for Ti925tLag {
     const REGIME_LAG: u8 = 2;
     type Mmu = SectionMmu;
     type Cp15 = Ti925tCp15;
+    type Caches = NoCaches;
 }
 
 /// `bytes` of RAM with a table at [`TTB`] that maps megabytes 0 and 1 onto megabyte 0 (AP 11, domain 0), every other

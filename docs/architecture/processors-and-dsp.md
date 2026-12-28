@@ -63,7 +63,9 @@ A core's section is named by its instruction set under its agent (`mcu.arm`, `ds
   pipeline, base-restored aborts, a coprocessor seam, an MMU and a clock ratio. Its instructions take the ARM9TDMI's
   cycles (ARM's table, a load's interlock with the instructions after it, a multiply's early termination) and, from a
   memory behind the caches, a fold that stands for the caches' misses; its count is eighths of a cycle. One table in
-  `ngfxe-isa-arm` times the interpreter and the translator's blocks alike. The phones run two variants of it:
+  `ngfxe-isa-arm` times the interpreter and the translator's blocks alike. A variant may carry its caches instead of the
+  fold (`CoreVariant::Caches`): the lines they hold, for their time alone, never what is in them. The phones run two
+  variants of it:
 
   - `Ti925tLe`, TIKU's TI925T (the 6230): little-endian, a section MMU with ROM protection, TI's CP15.
   - `Ti915tLe`, the 7610's TI915T (UPP_WD2 v3.2E): little-endian, the same CP15 with the die's own main id and cache

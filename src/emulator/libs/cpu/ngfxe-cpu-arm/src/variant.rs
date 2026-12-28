@@ -2,6 +2,7 @@
 
 //! Core variants: what the type fixes (endianness, MMU, system control coprocessor, regime lag).
 
+use crate::cache::{Caches, NoCaches, Ti925tCaches};
 use crate::cp::{Coprocessor, NoCoprocessor, Ti915tIds, Ti925tCp15};
 use crate::mmu::{Mmu, NoMmu, PageMmu, SectionMmu};
 
@@ -62,6 +63,9 @@ pub trait CoreVariant: 'static {
     type Mmu: Mmu;
     /// The system control coprocessor (CP15), over the MMU it configures.
     type Cp15: Coprocessor<Self::Mmu>;
+    /// The caches and the write buffer, for the time they cost ([`cache`](crate::cache)). Every variant here but
+    /// [`Ti925tPagesLe`] has [`NoCaches`]: the fold of the memory a node states spreads their cost instead.
+    type Caches: Caches;
 }
 
 /// The ARM7TDMI as DCT-4's UPP runs it (and MAD2's).
@@ -72,6 +76,7 @@ impl CoreVariant for Arm7tdmiBe32 {
     const ENDIAN: Endian = Endian::Big;
     type Mmu = NoMmu;
     type Cp15 = NoCoprocessor;
+    type Caches = NoCaches;
 }
 
 /// The ARM7TDMI with BIGEND low: the build SingleStepTests can judge.
@@ -82,6 +87,7 @@ impl CoreVariant for Arm7tdmiLe {
     const ENDIAN: Endian = Endian::Little;
     type Mmu = NoMmu;
     type Cp15 = NoCoprocessor;
+    type Caches = NoCaches;
 }
 
 /// The TI925T ("ARM925T") as TIKU runs it (the 6230's main processor), on the architecture core
@@ -94,6 +100,7 @@ impl CoreVariant for Ti925tLe {
     const ENDIAN: Endian = Endian::Little;
     type Mmu = SectionMmu;
     type Cp15 = Ti925tCp15;
+    type Caches = NoCaches;
 }
 
 /// The program status registers' bits ARMv4T defines: N, Z, C and V (31:28), I, F, T and the mode (7:0). The rest are
@@ -119,13 +126,15 @@ impl CoreVariant for Ti915tLe {
     const PSR_BITS: u32 = PSR_ARMV4T;
     type Mmu = PageMmu;
     type Cp15 = Ti925tCp15<Ti915tIds>;
+    type Caches = NoCaches;
 }
 
 /// The TI925T of the OMAP1510, the application engine of the two-node DCT-4 phones, on the architecture core
 /// ([`Arm`](crate::Arm)): [`Ti925tLe`]'s core and CP15 with the page MMU, as Symbian OS maps its memory in coarse
 /// tables of small pages beside sections \[C:fw\], and with [`Ti915tLe`]'s two statements of the same pipeline and
 /// architecture version: the regime lag 2, and program status registers that keep ARMv4T's bits alone \[D\]. No
-/// recorded machine holds it to [`Ti925tLe`]'s zero lag.
+/// recorded machine holds it to [`Ti925tLe`]'s zero lag. Its caches and write buffer are modelled one line at a time
+/// ([`Ti925tCaches`]), not as a fold.
 #[derive(Copy, Clone, Debug, Default)]
 pub struct Ti925tPagesLe;
 
@@ -135,6 +144,7 @@ impl CoreVariant for Ti925tPagesLe {
     const PSR_BITS: u32 = PSR_ARMV4T;
     type Mmu = PageMmu;
     type Cp15 = Ti925tCp15;
+    type Caches = Ti925tCaches;
 }
 
 #[cfg(test)]

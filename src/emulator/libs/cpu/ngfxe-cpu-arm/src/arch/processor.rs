@@ -42,6 +42,9 @@ pub(crate) struct RunState {
     pub(crate) t0: Time,
     /// Eighths of a cycle run (or idled) since the origin.
     pub(crate) since: u64,
+    /// The eighth since the origin at which the memory is done with what the core asked of it, with caches: the write
+    /// buffer is empty then.
+    pub(crate) outside: u64,
     /// Where [`Processor::reset`] enters.
     pub(crate) reset_entry: u32,
     /// Execution breakpoints (virtual addresses).
@@ -68,6 +71,7 @@ impl Default for RunState {
             eighth: eighths(cycle),
             t0: Time(0),
             since: 0,
+            outside: 0,
             reset_entry: 0,
             bps: Breakpoints::default(),
         }
@@ -85,6 +89,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     /// so time already run keeps its length.
     pub fn set_clock(&mut self, clock: ClockDomain) {
         self.run.t0 = self.local();
+        self.run.outside = self.run.outside.saturating_sub(self.run.since);
         self.run.since = 0;
         self.set_rate(clock);
     }
@@ -106,6 +111,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     pub fn set_local(&mut self, t: Time) {
         self.run.t0 = t;
         self.run.since = 0;
+        self.run.outside = 0;
     }
 
     /// A waiting core's count moved to the edges by `limit`, where its runs to `limit` would leave it while no input

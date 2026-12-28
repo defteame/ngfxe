@@ -10,6 +10,7 @@ use ngfxe_isa_arm::{ArmClass, b_offset};
 
 use crate::arch::{Arm, Prefetched};
 use crate::bus::ArmBus;
+use crate::cache::Caches;
 use crate::cp::{Coprocessor, CpReg, CpWrite};
 use crate::mmu::Mmu;
 use crate::regs::{PC, mode, mode_has_spsr, psr};
@@ -635,7 +636,12 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             Prefetched::NONE
         };
         let generation = self.mmu.generation();
-        match self.cp15.write(&mut self.mmu, CpReg::of(op), v, privileged) {
+        let reg = CpReg::of(op);
+        let wrote = self.cp15.write(&mut self.mmu, reg, v, privileged);
+        if V::Caches::PRESENT && wrote.is_some() {
+            self.cache_order(bus, reg, v);
+        }
+        match wrote {
             None => self.undefined(),
             // the core keeps no code made from memory, so an instruction-cache invalidation drops nothing
             Some(CpWrite::Done | CpWrite::Code { .. }) => {}

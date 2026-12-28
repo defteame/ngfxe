@@ -8,6 +8,7 @@
 use ngfxe_emu_core::Origin;
 
 use crate::abort::SourceBuf;
+use crate::cache::Outside;
 
 /// A data read: the value the bus drove, and whether it refused the access. On an abort `value` is the part's fault
 /// value; the core's abort model decides what, if anything, it writes.
@@ -174,6 +175,15 @@ pub trait ArmBus: ngfxe_emu_core::StepCrossing {
         Self: Sized,
     {
         let _ = end;
+    }
+
+    /// What an access outside the core's caches costs at `pa`, in eighths of the core's cycle
+    /// ([`UNITS`](crate::arch::UNITS)): asked by a core whose variant has caches ([`crate::cache`]) alone. Nothing by
+    /// default.
+    #[inline(always)]
+    fn outside(&self, pa: u32, access: Outside) -> u32 {
+        let _ = (pa, access);
+        0
     }
 
     /// A word read at `pa` (the bus word for an unaligned `pa`).

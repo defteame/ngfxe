@@ -41,6 +41,8 @@
 //!   a cycle, the caches' misses spread over every instruction run there. The core's clock counts eighths
 //!   ([`UNITS`]). An instruction the regime lag kept takes its cycles alone: the control write dropped the window, so
 //!   no fold and no interlock read past it \[S\].
+//! - A variant with caches ([`CoreVariant::Caches`]) has no use for the fold: each access its caches do not serve waits
+//!   for the memory, by what the bus says it costs ([`ArmBus::outside`]), and for the writes still in the buffer.
 //!
 //! [`CpWrite::Control`]: crate::cp::CpWrite::Control
 
@@ -52,7 +54,8 @@ use ngfxe_isa_arm::{ArmClass, ThumbClass};
 
 use crate::abort::CpuAbort;
 use crate::bus::ArmBus;
-use crate::cp::Coprocessor;
+use crate::cache::{Caches, Load, Outside, Store};
+use crate::cp::{Coprocessor, CpReg};
 use crate::mmu::{Fault, Mmu};
 use crate::regs::{self, LR, PC, StepResult, mode, mode_has_spsr, psr, vector};
 use crate::variant::{CoreVariant, REGIME_LAG_MAX};
@@ -160,6 +163,8 @@ struct Window {
     generation: u32,
     privileged: bool,
     fold: u32,
+    /// What added to a virtual address of the window gives its physical one.
+    physical: u32,
 }
 
 impl Window {
@@ -172,8 +177,12 @@ impl Window {
         generation: 0,
         privileged: false,
         fold: 0,
+        physical: 0,
     };
 }
+
+/// [`Arm::code_line`] for no line: no line's address.
+const NO_LINE: u32 = 1;
 
 /// What an instruction's fetch gives: its word, or the prefetch abort's fault (`Err(None)`: the bus's refusal).
 pub(crate) type Fetched = Result<u32, Option<Fault>>;
@@ -242,6 +251,11 @@ pub struct Arm<V: CoreVariant, B: ArmBus> {
     pub(crate) regs: ArchRegs,
     pub(crate) mmu: V::Mmu,
     pub(crate) cp15: V::Cp15,
+    pub(crate) caches: V::Caches,
+    /// The line the last instruction came from, held by the instruction cache since; [`NO_LINE`] for none. Not state.
+    code_line: u32,
+    /// The eighths the executing instruction has waited for memory so far, with caches. Not state.
+    pub(crate) stall: u32,
     pub(crate) counts: ArchCounts,
     /// Waiting for an interrupt (a coprocessor's wait).
     pub(crate) waiting: bool,
@@ -294,7 +308,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     ///
     /// ```compile_fail
     /// use ngfxe_cpu_arm::mgba::lst1::ReplayBus;
-    /// use ngfxe_cpu_arm::{Arm, CoreVariant, Endian, NoCoprocessor, NoMmu};
+    /// use ngfxe_cpu_arm::{Arm, CoreVariant, Endian, NoCaches, NoCoprocessor, NoMmu};
     ///
     /// struct Deep;
     /// impl CoreVariant for Deep {
@@ -302,6 +316,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     ///     const REGIME_LAG: u8 = 3;
     ///     type Mmu = NoMmu;
     ///     type Cp15 = NoCoprocessor;
+    ///     type Caches = NoCaches;
     /// }
     /// let _ = Arm::<Deep, ReplayBus>::new();
     /// ```
@@ -317,6 +332,9 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             regs: ArchRegs::default(),
             mmu: V::Mmu::default(),
             cp15: V::Cp15::default(),
+            caches: V::Caches::default(),
+            code_line: NO_LINE,
+            stall: 0,
             counts: ArchCounts::default(),
             waiting: false,
             exec_pc: 0,
@@ -443,9 +461,16 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         self.regs.cpsr = v;
     }
 
+    /// The caches: which lines are held.
+    #[must_use]
+    pub fn caches(&self) -> &V::Caches {
+        &self.caches
+    }
+
     /// Drops the fetch window: the next fetch derives it again.
     pub fn drop_window(&mut self) {
         self.window = Window::NONE;
+        self.code_line = NO_LINE;
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -508,7 +533,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         self.regs.r[PC] = entry;
         self.waiting = false;
         self.dabt = None;
-        self.window = Window::NONE;
+        self.drop_window();
         self.prefetched = Prefetched::NONE;
     }
 
@@ -517,6 +542,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     pub fn reset(&mut self, entry: u32) {
         self.mmu = V::Mmu::default();
         self.cp15.reset();
+        self.caches.reset();
         self.reset_registers(entry);
     }
 
@@ -651,6 +677,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             generation: self.mmu.generation(),
             privileged,
             fold: u32::from(r.waits.seq16),
+            physical: pa_base.wrapping_sub(va),
         };
         Ok(true)
     }
@@ -773,6 +800,12 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         };
         // the fold of the window the instruction came from (a regime it changes drops the window)
         let fold = self.window.fold;
+        if V::Caches::PRESENT {
+            self.stall = 0;
+            if pc & !(V::Caches::LINE - 1) != self.code_line {
+                self.code_waits(bus, pc);
+            }
+        }
         self.exec_pc = pc;
         self.branched = false;
         self.extra = 0;
@@ -810,6 +843,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         if V::REGIME_LAG > 0 && self.branched {
             self.prefetched = Prefetched::NONE;
         }
+        let fold = if V::Caches::PRESENT { fold + self.stall } else { fold };
         if let Some(a) = self.dabt.take() {
             self.data_abort(bus, a);
             self.charge((cycles + arm9::ENTRY) * UNITS + fold, fold);
@@ -817,6 +851,96 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         }
         self.charge(cycles * UNITS + fold, fold);
         StepResult::Ran
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // the memory's waits, with caches
+
+    /// The core waits for a read outside that costs `cost`, after the writes the buffer still holds.
+    fn waits_for_read(&mut self, cost: u32) {
+        let now = self.run.since + u64::from(self.stall);
+        let done = self.run.outside.max(now) + u64::from(cost);
+        self.run.outside = done;
+        self.stall += (done - now) as u32;
+    }
+
+    /// Writes outside that cost `cost` together: the core waits while more than `room` of them is still to be made.
+    fn waits_for_writes(&mut self, cost: u32, room: u32) {
+        let now = self.run.since + u64::from(self.stall);
+        let done = self.run.outside.max(now) + u64::from(cost);
+        self.run.outside = done;
+        self.stall += (done - now).saturating_sub(u64::from(room)) as u32;
+    }
+
+    /// The instruction at `pc` comes from another line than the last one did, or from no line held.
+    #[inline(never)]
+    fn code_waits(&mut self, bus: &mut B, pc: u32) {
+        let asked = self.caches.fetch(self.mmu.modified(pc));
+        self.code_line = match asked {
+            Some(Outside::Read) => NO_LINE,
+            _ => pc & !(V::Caches::LINE - 1),
+        };
+        if let Some(access) = asked {
+            let cost = bus.outside(pc.wrapping_add(self.window.physical), access);
+            self.waits_for_read(cost);
+        }
+    }
+
+    /// A data read at `va`, its physical address `pa`: what the data cache does not serve waits for the memory.
+    #[inline(always)]
+    pub(crate) fn load_waits(&mut self, bus: &mut B, va: u32, pa: u32) {
+        let mva = self.mmu.modified(va);
+        if !self.caches.serves(mva) {
+            self.load_outside(bus, mva, pa);
+        }
+    }
+
+    #[inline(never)]
+    fn load_outside(&mut self, bus: &mut B, mva: u32, pa: u32) {
+        match self.caches.load(mva, pa, self.mmu.page_bits()) {
+            Load::Line(replaced) => {
+                self.waits_for_read(bus.outside(pa, Outside::Line));
+                if let Some(frame) = replaced {
+                    self.line_out(bus, frame);
+                }
+            }
+            Load::Single => self.waits_for_read(bus.outside(pa, Outside::Read)),
+        }
+    }
+
+    /// A data write at `va`, its physical address `pa`: what leaves the data cache waits for room in the write buffer, or
+    /// for its end.
+    #[inline(always)]
+    pub(crate) fn store_waits(&mut self, bus: &mut B, va: u32, pa: u32) {
+        if let Store::Out { buffered } = self.caches.store(self.mmu.modified(va), self.mmu.page_bits()) {
+            let cost = bus.outside(pa, Outside::Write);
+            self.waits_for_writes(cost, if buffered { V::Caches::BUFFER * cost } else { 0 });
+        }
+    }
+
+    /// The dirty line at physical address `frame` goes outside through the write buffer.
+    fn line_out(&mut self, bus: &mut B, frame: u32) {
+        let word = bus.outside(frame, Outside::Write);
+        self.waits_for_writes(V::Caches::LINE / 4 * word, V::Caches::BUFFER * word);
+    }
+
+    /// The coprocessor took a write to `reg`: the caches' part of it.
+    pub(crate) fn cache_order(&mut self, bus: &mut B, reg: CpReg, value: u32) {
+        self.code_line = NO_LINE;
+        // the lines go out one after the other, each waiting for room
+        let (mut done, room) = (self.run.outside, u64::from(V::Caches::BUFFER));
+        let now = self.run.since + u64::from(self.stall);
+        let mut at = now;
+        let drains = self.caches.written(reg, value, &mut |frame| {
+            let word = u64::from(bus.outside(frame, Outside::Write));
+            done = done.max(at) + u64::from(V::Caches::LINE / 4) * word;
+            at = at.max(done.saturating_sub(room * word));
+        });
+        if drains {
+            at = at.max(done);
+        }
+        self.run.outside = done;
+        self.stall += (at - now) as u32;
     }
 
     /// The cycles of the executed instruction at `pc` in its state (`thumb`): its class's `class` and what it added (a

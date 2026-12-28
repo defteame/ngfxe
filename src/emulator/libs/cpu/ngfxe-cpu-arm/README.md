@@ -18,7 +18,8 @@ it.
   run as an ARM9TDMI's pipeline fetched them, under the old one. `Ti915tLe` is the 7610's TI915T: the TI925T's CP15
   with the die's own configuration (`Ti915tIds`: its identity, read on a retail unit; its TLB lockdown kept), the page
   MMU (`PageMmu`, ARMv4's two-level translation), and a regime lag of 2. `Ti925tPagesLe` is the OMAP1510's TI925T: the
-  TI925T's CP15 with the page MMU and the same lag.
+  TI925T's CP15 with the page MMU, the same lag, and the time its caches and write buffer cost (`cache`: which lines are
+  held, never what is in them).
 - Shared by both: the physical bus `ArmBus` (`bus`), the variants (`CoreVariant`), the abort record (`abort`) and the
   registers, modes and vectors (`regs`).
 

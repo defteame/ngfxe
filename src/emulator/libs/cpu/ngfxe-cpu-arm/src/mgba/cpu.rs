@@ -252,7 +252,7 @@ impl<V: CoreVariant, B: MgbaBus> Arm7tdmi<V, B> {
     /// use ngfxe_cpu_arm::mgba::lst1::ReplayBus;
     /// use ngfxe_cpu_arm::mgba::Arm7tdmi;
     /// use ngfxe_cpu_arm::mmu::{Access, Fault, Page};
-    /// use ngfxe_cpu_arm::{ArmBus, CoreVariant, Endian, Mmu, NoCoprocessor};
+    /// use ngfxe_cpu_arm::{ArmBus, CoreVariant, Endian, Mmu, NoCaches, NoCoprocessor};
     ///
     /// #[derive(Clone, Default)]
     /// struct Translates;
@@ -268,6 +268,7 @@ impl<V: CoreVariant, B: MgbaBus> Arm7tdmi<V, B> {
     ///     const ENDIAN: Endian = Endian::Big;
     ///     type Mmu = Translates;
     ///     type Cp15 = NoCoprocessor;
+    ///     type Caches = NoCaches;
     /// }
     /// let _ = Arm7tdmi::<WithMmu, ReplayBus>::new();
     /// ```
@@ -275,7 +276,7 @@ impl<V: CoreVariant, B: MgbaBus> Arm7tdmi<V, B> {
     /// ```compile_fail
     /// use ngfxe_cpu_arm::mgba::lst1::ReplayBus;
     /// use ngfxe_cpu_arm::mgba::Arm7tdmi;
-    /// use ngfxe_cpu_arm::{Coprocessor, CoreVariant, CpReg, CpWrite, Endian, NoMmu};
+    /// use ngfxe_cpu_arm::{Coprocessor, CoreVariant, CpReg, CpWrite, Endian, NoCaches, NoMmu};
     ///
     /// #[derive(Clone, Default)]
     /// struct Answers;
@@ -288,6 +289,7 @@ impl<V: CoreVariant, B: MgbaBus> Arm7tdmi<V, B> {
     ///     const ENDIAN: Endian = Endian::Big;
     ///     type Mmu = NoMmu;
     ///     type Cp15 = Answers;
+    ///     type Caches = NoCaches;
     /// }
     /// let _ = Arm7tdmi::<WithCp15, ReplayBus>::new();
     /// ```
@@ -295,7 +297,7 @@ impl<V: CoreVariant, B: MgbaBus> Arm7tdmi<V, B> {
     /// ```compile_fail
     /// use ngfxe_cpu_arm::mgba::lst1::ReplayBus;
     /// use ngfxe_cpu_arm::mgba::Arm7tdmi;
-    /// use ngfxe_cpu_arm::{CoreVariant, Endian, NoCoprocessor, NoMmu};
+    /// use ngfxe_cpu_arm::{CoreVariant, Endian, NoCaches, NoCoprocessor, NoMmu};
     ///
     /// struct Lags;
     /// impl CoreVariant for Lags {
@@ -303,6 +305,7 @@ impl<V: CoreVariant, B: MgbaBus> Arm7tdmi<V, B> {
     ///     const REGIME_LAG: u8 = 2;
     ///     type Mmu = NoMmu;
     ///     type Cp15 = NoCoprocessor;
+    ///     type Caches = NoCaches;
     /// }
     /// let _ = Arm7tdmi::<Lags, ReplayBus>::new();
     /// ```

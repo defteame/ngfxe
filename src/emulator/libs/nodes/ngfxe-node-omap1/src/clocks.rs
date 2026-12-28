@@ -8,6 +8,7 @@
 //! says so, and the memory card controller from that alone: the 48 MHz are always there here (known limitations,
 //! `ngfxe-ip-omap::omap1.ulpd`).
 
+use ngfxe_cpu_arm::Outside;
 use ngfxe_emu_core::ClockDomain;
 use ngfxe_ip_omap::omap1::clocks::{Clkm, Dpll, EN_DSPCK, enable};
 
@@ -15,6 +16,40 @@ use ngfxe_ip_omap::omap1::clocks::{Clkm, Dpll, EN_DSPCK, enable};
 const UART_48M: [u32; 3] = [1 << 29, 1 << 30, 1 << 31];
 /// Its bit that asks for the memory card controller's 48 MHz \[C:doc: SPRU680 §1.3\].
 const MMC_48M: u32 = 1 << 23;
+
+/// What the SDRAM takes for a cache line, for a word read and for a word written, in eighths of the traffic controller's
+/// cycle. A retail RA-2, its MPU at 150 MHz and its memory at 75, takes 52.6 of the MPU's cycles more for a load that
+/// misses the data cache than for one that hits it, and writes 65.3 MB/s \[C:hw\]: 26¼ cycles a line, 4⅝ a word. The
+/// single read is the line's less the six halfwords more that its burst has on the 16-bit SDRAM \[D\].
+const SDRAM: Sdram = Sdram {
+    line: 210,
+    read: 162,
+    write: 37,
+};
+
+/// What the SDRAM takes, in eighths of a cycle.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct Sdram {
+    /// A cache line's load.
+    pub line: u32,
+    /// A read.
+    pub read: u32,
+    /// A write.
+    pub write: u32,
+}
+
+impl Sdram {
+    /// What `access` takes.
+    #[must_use]
+    #[inline(always)]
+    pub const fn takes(&self, access: Outside) -> u32 {
+        match access {
+            Outside::Line => self.line,
+            Outside::Read => self.read,
+            Outside::Write => self.write,
+        }
+    }
+}
 
 /// The clocks, `None` for one that stands.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -69,6 +104,22 @@ impl Tree {
             mmc: (mod_conf & MMC_48M != 0).then_some(fast),
         }
     }
+
+    /// What the SDRAM takes in eighths of the MPU's cycle.
+    #[must_use]
+    pub fn sdram(&self) -> Sdram {
+        let ((mpu, per_mpu), (traffic, per_traffic)) = (self.mpu.ratio(), self.traffic.ratio());
+        let over = u128::from(per_traffic) * u128::from(mpu);
+        let of = |n: u32| {
+            let eighths = u128::from(n) * u128::from(traffic) * u128::from(per_mpu);
+            ((eighths + over / 2) / over.max(1)) as u32
+        };
+        Sdram {
+            line: of(SDRAM.line),
+            read: of(SDRAM.read),
+            write: of(SDRAM.write),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -88,6 +139,7 @@ mod tests {
         assert_eq!(t.dsp.map(hz), Some(12_000_000));
         assert_eq!((t.timers, t.lcd, t.reference, t.uarts), (None, None, None, [None; 3]));
         assert_eq!(t.mmc, None);
+        assert_eq!(t.sdram(), SDRAM, "one clock for both");
     }
 
     #[test]
@@ -110,5 +162,14 @@ mod tests {
             [Some(12_000_000), Some(48_000_000), Some(12_000_000)]
         );
         assert_eq!(t.mmc.map(hz), Some(48_000_000));
+        // the memory at half the MPU's clock
+        assert_eq!(
+            t.sdram(),
+            Sdram {
+                line: 420,
+                read: 324,
+                write: 74
+            }
+        );
     }
 }

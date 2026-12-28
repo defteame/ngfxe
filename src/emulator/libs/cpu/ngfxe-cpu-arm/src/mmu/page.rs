@@ -39,7 +39,7 @@ use alloc::vec::Vec;
 
 use crate::bus::ArmBus;
 use crate::mmu::section::{C1_A, C1_M, C1_MMU_BITS, C1_R, C1_S, FCSE_PID, allowed};
-use crate::mmu::{Access, Fault, Mmu, MmuRegisters, Page};
+use crate::mmu::{Access, Fault, Mmu, MmuRegisters, Page, PageBits};
 
 /// A section's base.
 const SECTION_BASE: u32 = 0xFFF0_0000;
@@ -202,6 +202,8 @@ pub struct PageMmu {
     /// The last data access's translation: through a page (else a section), and its domain; for an external abort on
     /// the access. Not state: an abort is taken in the instruction that made the access.
     last: (bool, u8),
+    /// Its table entry's bits for the caches. Not state, likewise.
+    bits: PageBits,
     /// Moves whenever a translation given may be stale. Not state.
     generation: u32,
     /// The TLB's counts. Not state.
@@ -221,6 +223,7 @@ impl Default for PageMmu {
             pages: (0..4096).map(|_| None).collect::<Vec<_>>().into_boxed_slice(),
             held: [0; 64],
             last: (false, 0),
+            bits: PageBits::default(),
             generation: 0,
             counts: TlbCounts::default(),
         }
@@ -719,12 +722,17 @@ impl PageMmu {
             });
         }
         if self.control & C1_M == 0 {
+            self.bits = PageBits::default();
             return Ok(va);
         }
         let mva = self.modify(va);
         let e = self.entry(bus, mva)?;
         let c = self.check(e, mva, acc.write, acc.privileged)?;
         self.last = (c.page, c.domain);
+        self.bits = PageBits::of(match e {
+            Entry::Section(l1) => l1,
+            Entry::Page(_, l2) => l2,
+        });
         Ok(c.base | (mva & c.mask))
     }
 }
@@ -786,6 +794,16 @@ impl Mmu for PageMmu {
         };
         self.fsr = fault.fsr();
         self.far = far;
+    }
+
+    #[inline(always)]
+    fn page_bits(&self) -> PageBits {
+        self.bits
+    }
+
+    #[inline(always)]
+    fn modified(&self, va: u32) -> u32 {
+        self.modify(va)
     }
 
     #[inline(always)]

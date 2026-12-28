@@ -27,6 +27,27 @@ pub struct Access {
     pub size: u8,
 }
 
+/// A page's two bits for the caches and the write buffer, as its table entry has them.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
+pub struct PageBits {
+    /// C: reads load lines.
+    pub cacheable: bool,
+    /// B: writes take the buffer, and with C stay in their lines.
+    pub bufferable: bool,
+}
+
+impl PageBits {
+    /// The bits of a section's or a page's entry: C is bit 3, B bit 2.
+    #[must_use]
+    #[inline(always)]
+    pub const fn of(entry: u32) -> Self {
+        Self {
+            cacheable: entry & 1 << 3 != 0,
+            bufferable: entry & 1 << 2 != 0,
+        }
+    }
+}
+
 /// A translation's fault as the fault status register reports it: the status (FSR bits 3:0) and the domain (bits
 /// 7:4). The fault address is the access's virtual address.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -111,6 +132,19 @@ pub trait Mmu: Clone + Default + 'static {
 
     /// Records an external abort the bus answered at `far` in the fault status and address registers.
     fn record(&mut self, fault: Fault, far: u32);
+
+    /// The bits of the page the last data access was translated through, for a core with caches: none set where the MMU
+    /// is off, or keeps none (the default).
+    #[inline(always)]
+    fn page_bits(&self) -> PageBits {
+        PageBits::default()
+    }
+
+    /// The modified virtual address of `va`, which the caches go by: `va` itself but for an MMU with a process id.
+    #[inline(always)]
+    fn modified(&self, va: u32) -> u32 {
+        va
+    }
 
     /// Moves whenever a page this MMU gave may be stale (the MMU on or off, the table base or the domains written, a
     /// TLB entry invalidated). A core that keeps a fetch window derives it again when this moves.

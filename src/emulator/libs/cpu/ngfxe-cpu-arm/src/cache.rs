@@ -1,0 +1,555 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The caches a core variant carries, for the time they cost alone: which lines are held, never what is in them.
+//!
+//! The architecture core asks a variant's [`Caches`] at each fetch from a new line and at each data access; what they do
+//! not serve goes outside, and the bus says what that costs ([`ArmBus::outside`](crate::ArmBus::outside)). The data of
+//! every access is the bus's own, so software that leaves out a cache operation sees memory as it is, where the part
+//! would show it a stale line.
+//!
+//! [`Ti925tCaches`] is the TI925T's \[C:doc: SPRU671 §3 to §5, its tables 1, 2 and 10\]:
+//!
+//! - An instruction cache of 16 KiB and a data cache of 8 KiB, both two-way with 16-byte lines, indexed and tagged by the
+//!   modified virtual address, the least recently used way replaced. The data cache needs the MMU on, the instruction
+//!   cache does not. Switching one off keeps its lines.
+//! - A read miss loads its line where the page is cacheable (C), else it is a single read. A write never loads a line: one
+//!   that hits a line of a copy-back page (C and B) stays in it and makes it dirty, every other one goes outside.
+//! - A dirty line replaced or cleaned goes outside as its four words.
+//! - A write buffer of 17 words: a write to a page that is bufferable or cacheable, with the buffer on, costs nothing
+//!   until the buffer is full; any other waits until it is made.
+//!
+//! The parts work on one interface: a read waits for the writes before it. That and the four single words of a dirty line
+//! are readings \[D\]; a copy on a retail RA-2 costs a line's load and four words' writes together \[C:hw\]. A table walk's
+//! reads cost nothing here, and the swap's locked write is an ordinary one.
+
+use alloc::boxed::Box;
+use alloc::vec;
+
+use ngfxe_emu_core::Visitor;
+use ngfxe_emu_state::Visit;
+
+use crate::cp::CpReg;
+use crate::mmu::PageBits;
+use crate::mmu::section::C1_M;
+
+/// An access the caches do not serve.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Outside {
+    /// A cache line's load: four words.
+    Line,
+    /// One read of at most a word.
+    Read,
+    /// One write of at most a word.
+    Write,
+}
+
+/// What a data read does.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Load {
+    /// It loads its line, in the place of the dirty line whose physical address is given, if of one.
+    Line(Option<u32>),
+    /// It is a single read outside.
+    Single,
+}
+
+/// What a data write does.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Store {
+    /// It stays in its line.
+    Held,
+    /// It goes outside, through the write buffer or not.
+    Out {
+        /// Through the write buffer.
+        buffered: bool,
+    },
+}
+
+/// A core variant's caches and write buffer. Addresses are modified virtual ones ([`Mmu::modified`](crate::Mmu::modified)).
+pub trait Caches: Clone + Default + Visit + 'static {
+    /// Whether there are any: `false` (only [`NoCaches`]) lets a core leave every call out at compile time.
+    const PRESENT: bool = true;
+    /// A line's bytes.
+    const LINE: u32 = 16;
+    /// The write buffer's words.
+    const BUFFER: u32 = 0;
+
+    /// An instruction's fetch from the line of `mva`: what it asks outside, or `None` where the line is held.
+    fn fetch(&mut self, mva: u32) -> Option<Outside>;
+
+    /// Whether the data cache serves a read at `mva`.
+    fn serves(&mut self, mva: u32) -> bool;
+
+    /// A read the data cache does not serve, at `mva` in a page of `bits`, its physical address `pa`.
+    fn load(&mut self, mva: u32, pa: u32, bits: PageBits) -> Load;
+
+    /// A write at `mva` in a page of `bits`.
+    fn store(&mut self, mva: u32, bits: PageBits) -> Store;
+
+    /// A coprocessor's register written, one the coprocessor answers to: the control register, or a cache operation.
+    /// `out` is told the physical address of each dirty line that goes outside. Whether the core waits until the write
+    /// buffer is empty.
+    fn written(&mut self, reg: CpReg, value: u32, out: &mut dyn FnMut(u32)) -> bool;
+
+    /// A reset of the part.
+    fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
+/// No caches: every access is the core's own cycles and the fold of the memory it fetches from.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct NoCaches;
+
+impl Visit for NoCaches {
+    /// Nothing.
+    fn visit(&mut self, v: &mut dyn Visitor) {
+        let _ = v;
+    }
+}
+
+impl Caches for NoCaches {
+    const PRESENT: bool = false;
+
+    #[inline(always)]
+    fn fetch(&mut self, mva: u32) -> Option<Outside> {
+        let _ = mva;
+        None
+    }
+
+    #[inline(always)]
+    fn serves(&mut self, mva: u32) -> bool {
+        let _ = mva;
+        true
+    }
+
+    #[inline(always)]
+    fn load(&mut self, mva: u32, pa: u32, bits: PageBits) -> Load {
+        let _ = (mva, pa, bits);
+        Load::Single
+    }
+
+    #[inline(always)]
+    fn store(&mut self, mva: u32, bits: PageBits) -> Store {
+        let _ = (mva, bits);
+        Store::Held
+    }
+
+    #[inline(always)]
+    fn written(&mut self, reg: CpReg, value: u32, out: &mut dyn FnMut(u32)) -> bool {
+        let _ = (reg, value, out);
+        false
+    }
+}
+
+/// The TI925T's line in bytes.
+const LINE: u32 = 16;
+/// The instruction cache's sets: 16 KiB, two ways.
+const CODE_SETS: usize = 512;
+/// The data cache's: 8 KiB, two ways.
+const DATA_SETS: usize = 256;
+
+/// A tag's low bits: the line is held.
+const HELD: u32 = 1;
+/// The line is dirty: the memory has not what it has.
+const DIRTY: u32 = 2;
+
+/// The control register's bits that switch the caches and the buffer: C, W and I.
+const C1_C: u32 = 1 << 2;
+const C1_W: u32 = 1 << 3;
+const C1_I: u32 = 1 << 12;
+
+/// A two-way cache's lines.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Lines<const SETS: usize> {
+    /// Each set's two tags: the line's modified virtual address and its bits, 0 for none.
+    tags: Box<[[u32; 2]; SETS]>,
+    /// The way each set used last.
+    recent: Box<[u8; SETS]>,
+}
+
+/// An array of `N` in a box, never on the stack.
+fn boxed<T: Clone, const N: usize>(x: T) -> Box<[T; N]> {
+    match vec![x; N].into_boxed_slice().try_into() {
+        Ok(b) => b,
+        Err(_) => unreachable!("the vector has N entries"),
+    }
+}
+
+impl<const SETS: usize> Default for Lines<SETS> {
+    fn default() -> Self {
+        Self {
+            tags: boxed([0; 2]),
+            recent: boxed(0),
+        }
+    }
+}
+
+impl<const SETS: usize> Lines<SETS> {
+    /// The set of `mva`.
+    #[inline(always)]
+    const fn set(mva: u32) -> usize {
+        (mva / LINE) as usize % SETS
+    }
+
+    /// The way that holds the line of `mva`.
+    #[inline(always)]
+    fn way(&self, mva: u32) -> Option<usize> {
+        let want = (mva & !(LINE - 1)) | HELD;
+        let [a, b] = self.tags[Self::set(mva)];
+        if a & !DIRTY == want {
+            Some(0)
+        } else if b & !DIRTY == want {
+            Some(1)
+        } else {
+            None
+        }
+    }
+
+    /// Whether the line of `mva` is held, used now if so.
+    #[inline(always)]
+    fn hit(&mut self, mva: u32) -> bool {
+        match self.way(mva) {
+            Some(w) => {
+                self.recent[Self::set(mva)] = w as u8;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Takes the line of `mva` in the place of its set's least recently used one: its way, and that one's tag.
+    fn take(&mut self, mva: u32) -> (usize, u32) {
+        let set = Self::set(mva);
+        let way = usize::from(self.recent[set] == 0);
+        self.recent[set] = way as u8;
+        let old = core::mem::replace(&mut self.tags[set][way], (mva & !(LINE - 1)) | HELD);
+        (way, old)
+    }
+
+    /// Drops the line of `mva`.
+    fn drop_line(&mut self, mva: u32) {
+        if let Some(w) = self.way(mva) {
+            self.tags[Self::set(mva)][w] = 0;
+        }
+    }
+
+    /// Drops every line.
+    fn drop_all(&mut self) {
+        self.tags.fill([0; 2]);
+    }
+
+    fn visit(&mut self, v: &mut dyn Visitor, tags: &'static str, recent: &'static str) {
+        for set in self.tags.iter_mut() {
+            v.field(tags);
+            v.u32s(set);
+        }
+        v.field(recent);
+        v.bytes(&mut self.recent[..]);
+        if v.ok() && v.loading() {
+            for r in self.recent.iter_mut() {
+                *r &= 1;
+            }
+        }
+    }
+}
+
+/// The TI925T's caches and write buffer (the module's text).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ti925tCaches {
+    /// The control register, as the coprocessor's was written.
+    control: u32,
+    code: Lines<CODE_SETS>,
+    data: Lines<DATA_SETS>,
+    /// Each data line's physical address, which it goes back to.
+    frames: Box<[[u32; 2]; DATA_SETS]>,
+}
+
+impl Default for Ti925tCaches {
+    fn default() -> Self {
+        Self {
+            control: 0,
+            code: Lines::default(),
+            data: Lines::default(),
+            frames: boxed([0; 2]),
+        }
+    }
+}
+
+impl Ti925tCaches {
+    /// Whether the data cache is on: C, with the MMU on.
+    #[inline(always)]
+    const fn data_on(&self) -> bool {
+        self.control & (C1_C | C1_M) == C1_C | C1_M
+    }
+
+    /// Whether the write buffer is on: W, with the MMU on.
+    #[inline(always)]
+    const fn buffer_on(&self) -> bool {
+        self.control & (C1_W | C1_M) == C1_W | C1_M
+    }
+
+    /// The line of set `set`'s way `way` goes outside where it is dirty, and is kept clean, or dropped.
+    fn clean(&mut self, set: usize, way: usize, dropped: bool, out: &mut dyn FnMut(u32)) {
+        let tag = &mut self.data.tags[set % DATA_SETS][way & 1];
+        if *tag & DIRTY != 0 {
+            *tag &= !DIRTY;
+            out(self.frames[set % DATA_SETS][way & 1]);
+        }
+        if dropped {
+            *tag = 0;
+        }
+    }
+
+    /// The set and way of an operation on one line: by its virtual address (`opc2` 1), where it is held, or by its set
+    /// and way (`opc2` 2: the way in bit 31, the set in bits 11:4).
+    fn named(&self, reg: CpReg, value: u32) -> Option<(usize, usize)> {
+        let set = Lines::<DATA_SETS>::set(value);
+        match reg.opc2 {
+            1 => Some((set, self.data.way(value)?)),
+            2 => Some((set, (value >> 31) as usize)),
+            _ => None,
+        }
+    }
+}
+
+impl Caches for Ti925tCaches {
+    const BUFFER: u32 = 17;
+
+    #[inline]
+    fn fetch(&mut self, mva: u32) -> Option<Outside> {
+        if self.control & C1_I == 0 {
+            return Some(Outside::Read);
+        }
+        if self.code.hit(mva) {
+            return None;
+        }
+        self.code.take(mva);
+        Some(Outside::Line)
+    }
+
+    #[inline(always)]
+    fn serves(&mut self, mva: u32) -> bool {
+        self.data_on() && self.data.hit(mva)
+    }
+
+    fn load(&mut self, mva: u32, pa: u32, bits: PageBits) -> Load {
+        if !(self.data_on() && bits.cacheable) {
+            return Load::Single;
+        }
+        let set = Lines::<DATA_SETS>::set(mva);
+        let (way, old) = self.data.take(mva);
+        let frame = core::mem::replace(&mut self.frames[set][way], pa & !(LINE - 1));
+        Load::Line((old & DIRTY != 0).then_some(frame))
+    }
+
+    #[inline]
+    fn store(&mut self, mva: u32, bits: PageBits) -> Store {
+        let on = self.data_on();
+        if on && let Some(way) = self.data.way(mva) {
+            let set = Lines::<DATA_SETS>::set(mva);
+            self.data.recent[set] = way as u8;
+            if bits.cacheable && bits.bufferable {
+                self.data.tags[set][way] |= DIRTY;
+                return Store::Held;
+            }
+        }
+        Store::Out {
+            buffered: self.buffer_on() && (bits.bufferable || (on && bits.cacheable)),
+        }
+    }
+
+    fn written(&mut self, reg: CpReg, value: u32, out: &mut dyn FnMut(u32)) -> bool {
+        if reg == CpReg::p15(0, 1, 0, 0) {
+            self.control = value;
+            return false;
+        }
+        if (reg.cp, reg.opc1, reg.crn) != (15, 0, 7) {
+            return false;
+        }
+        match (reg.crm, reg.opc2) {
+            // both caches, or one, invalidated: what was dirty is lost
+            (7, 0) => {
+                self.code.drop_all();
+                self.data.drop_all();
+            }
+            (5, 0) => self.code.drop_all(),
+            (5, 1) => self.code.drop_line(value),
+            (6, 0) => self.data.drop_all(),
+            (6, 1 | 2) => {
+                if let Some((set, way)) = self.named(reg, value) {
+                    self.data.tags[set][way & 1] = 0;
+                }
+            }
+            // cleaned, whole or a line
+            (10, 0) => {
+                for set in 0..DATA_SETS {
+                    self.clean(set, 0, false, out);
+                    self.clean(set, 1, false, out);
+                }
+            }
+            (10, 1 | 2) | (14, 1 | 2) => {
+                if let Some((set, way)) = self.named(reg, value) {
+                    self.clean(set, way, reg.crm == 14, out);
+                }
+            }
+            (10, 4) => return true,
+            _ => {}
+        }
+        false
+    }
+}
+
+impl Visit for Ti925tCaches {
+    fn visit(&mut self, v: &mut dyn Visitor) {
+        v.field("cache.control");
+        v.u32(&mut self.control);
+        self.code.visit(v, "cache.code[s]", "cache.code_recent");
+        self.data.visit(v, "cache.data[s]", "cache.data_recent");
+        for f in self.frames.iter_mut() {
+            v.field("cache.frames[s]");
+            v.u32s(f);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloc::vec::Vec;
+
+    const ON: u32 = C1_M | C1_C | C1_W | C1_I;
+    const COPY_BACK: PageBits = PageBits {
+        cacheable: true,
+        bufferable: true,
+    };
+    const THROUGH: PageBits = PageBits {
+        cacheable: true,
+        bufferable: false,
+    };
+    const PLAIN: PageBits = PageBits {
+        cacheable: false,
+        bufferable: false,
+    };
+
+    fn on(control: u32) -> Ti925tCaches {
+        let mut c = Ti925tCaches::default();
+        assert!(order(&mut c, (1, 0, 0), control).0.is_empty());
+        c
+    }
+
+    /// The register `p15, 0, c<crn>, c<crm>, opc2` written: the lines that went outside, and whether the core waits.
+    fn order(c: &mut Ti925tCaches, (crn, crm, opc2): (u8, u8, u8), value: u32) -> (Vec<u32>, bool) {
+        let mut out = Vec::new();
+        let waits = c.written(CpReg::p15(0, crn, crm, opc2), value, &mut |pa| out.push(pa));
+        (out, waits)
+    }
+
+    #[test]
+    fn a_line_is_loaded_once_and_the_least_recently_used_way_goes() {
+        let mut c = on(ON);
+        assert_eq!(c.fetch(0x100), Some(Outside::Line));
+        assert_eq!((c.fetch(0x10C), c.fetch(0x110)), (None, Some(Outside::Line)));
+        // 8 KiB apart is one set of the instruction cache: the third line takes the place of the older of the two
+        assert_eq!(c.fetch(0x2100), Some(Outside::Line));
+        assert_eq!(c.fetch(0x100), None);
+        assert_eq!(c.fetch(0x4100), Some(Outside::Line));
+        assert_eq!((c.fetch(0x100), c.fetch(0x2100)), (None, Some(Outside::Line)));
+        // the data cache's sets are 4 KiB apart
+        for (va, held) in [
+            (0, false),
+            (0x1000, false),
+            (4, true),
+            (0x2000, false),
+            (0, true),
+            (0x1000, false),
+        ] {
+            assert_eq!(c.serves(va), held, "{va:#x}");
+            if !held {
+                assert_eq!(c.load(va, va, THROUGH), Load::Line(None));
+            }
+        }
+    }
+
+    #[test]
+    fn a_page_s_bits_say_what_a_miss_and_a_write_do() {
+        let mut c = on(ON);
+        assert_eq!(c.load(0x40, 0x40, PLAIN), Load::Single);
+        assert!(!c.serves(0x40), "a page that is not cacheable loads no line");
+        assert_eq!(c.store(0x40, PLAIN), Store::Out { buffered: false });
+        assert_eq!(c.store(0x40, THROUGH), Store::Out { buffered: true });
+        assert_eq!(c.store(0x40, COPY_BACK), Store::Out { buffered: true });
+        assert!(!c.serves(0x40), "a write loads no line");
+        assert_eq!(c.load(0x40, 0x1040, COPY_BACK), Load::Line(None));
+        assert_eq!(c.store(0x44, THROUGH), Store::Out { buffered: true });
+        assert_eq!(c.store(0x48, COPY_BACK), Store::Held);
+        // two more lines of the set: the dirty one goes back to where it came from
+        assert_eq!(c.load(0x1040, 0x5040, COPY_BACK), Load::Line(None));
+        assert_eq!(c.load(0x2040, 0x6040, COPY_BACK), Load::Line(Some(0x1040)));
+    }
+
+    #[test]
+    fn the_control_register_switches_the_parts() {
+        let mut c = Ti925tCaches::default();
+        assert_eq!(
+            c.fetch(0),
+            Some(Outside::Read),
+            "a reset leaves the instruction cache off"
+        );
+        order(&mut c, (1, 0, 0), C1_I | C1_C | C1_W);
+        assert_eq!(c.fetch(0), Some(Outside::Line), "it needs no MMU");
+        assert_eq!(c.load(0, 0, COPY_BACK), Load::Single, "the data cache does");
+        assert_eq!(c.store(0, COPY_BACK), Store::Out { buffered: false }, "and the buffer");
+        // off and on again: the lines are kept
+        order(&mut c, (1, 0, 0), 0);
+        assert_eq!(c.fetch(0), Some(Outside::Read));
+        order(&mut c, (1, 0, 0), ON);
+        assert_eq!(c.fetch(0), None);
+        assert_eq!(c.store(0, COPY_BACK), Store::Out { buffered: true });
+        // the data cache off: a bufferable page's writes alone take the buffer
+        order(&mut c, (1, 0, 0), ON & !C1_C);
+        assert_eq!(c.store(0, COPY_BACK), Store::Out { buffered: true });
+        assert_eq!(c.store(0, THROUGH), Store::Out { buffered: false });
+    }
+
+    #[test]
+    fn the_cache_operations_clean_and_drop() {
+        let mut c = on(ON);
+        let dirty = |c: &mut Ti925tCaches, va: u32| {
+            if !c.serves(va) {
+                c.load(va, va + 0x1_0000, COPY_BACK);
+            }
+            assert_eq!(c.store(va, COPY_BACK), Store::Held);
+        };
+        dirty(&mut c, 0x20);
+        // cleaned by its address: written once, still held
+        assert_eq!(order(&mut c, (7, 10, 1), 0x2C), (vec![0x1_0020], false));
+        assert_eq!(order(&mut c, (7, 10, 1), 0x2C), (vec![], false));
+        assert!(c.serves(0x20));
+        // cleaned and dropped
+        dirty(&mut c, 0x20);
+        assert_eq!(order(&mut c, (7, 14, 1), 0x20), (vec![0x1_0020], false));
+        assert!(!c.serves(0x20));
+        // by set and way: the line taken first lies in way 1
+        dirty(&mut c, 0x30);
+        assert_eq!(order(&mut c, (7, 10, 2), 0x30), (vec![], false));
+        assert_eq!(order(&mut c, (7, 10, 2), 0x8000_0030), (vec![0x1_0030], false));
+        // the whole cache cleaned
+        dirty(&mut c, 0x40);
+        dirty(&mut c, 0x1040);
+        assert_eq!(order(&mut c, (7, 10, 0), 0).0.len(), 2);
+        assert!(c.serves(0x40) && c.serves(0x1040));
+        // dropped dirty: nothing goes outside
+        dirty(&mut c, 0x40);
+        assert_eq!(order(&mut c, (7, 6, 1), 0x40), (vec![], false));
+        assert!(!c.serves(0x40));
+        c.fetch(0x80);
+        assert_eq!(order(&mut c, (7, 6, 0), 0), (vec![], false));
+        assert!(!c.serves(0x1040));
+        assert_eq!(c.fetch(0x80), None, "the instruction cache is another");
+        order(&mut c, (7, 5, 1), 0x80);
+        assert_eq!(c.fetch(0x80), Some(Outside::Line));
+        order(&mut c, (7, 7, 0), 0);
+        assert_eq!(c.fetch(0x80), Some(Outside::Line));
+        assert!(order(&mut c, (7, 10, 4), 0).1, "the drain waits");
+    }
+}

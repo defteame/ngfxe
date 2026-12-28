@@ -6,6 +6,7 @@
 
 use crate::arch::{Arm, DataAbort};
 use crate::bus::ArmBus;
+use crate::cache::Caches;
 use crate::mmu::{Access, Mmu};
 use crate::regs::{LR, PC, mode, psr};
 use crate::variant::CoreVariant;
@@ -65,6 +66,9 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     #[inline]
     pub(crate) fn read(&mut self, bus: &mut B, va: u32, size: u8, user: bool) -> Option<u32> {
         let pa = self.translate(bus, va, size, false, user)?;
+        if V::Caches::PRESENT {
+            self.load_waits(bus, va, pa);
+        }
         if let Some(v) = bus.read_plain(pa, size) {
             return Some(v);
         }
@@ -88,6 +92,9 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         let Some(pa) = self.translate(bus, va, size, true, user) else {
             return false;
         };
+        if V::Caches::PRESENT {
+            self.store_waits(bus, va, pa);
+        }
         if bus.write_plain(pa, size, v) {
             return true;
         }

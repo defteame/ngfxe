@@ -9,8 +9,9 @@
 //! same whatever the die, then the TLB lockdown on a die that keeps it ([`TiIds::TLB_LOCKDOWN`]: the TI915T's); nothing
 //! for [`NoMmu`] and [`NoCoprocessor`]), then, for a variant with a regime lag ([`CoreVariant::REGIME_LAG`]: the
 //! TI915T's, [`Ti915tLe`]), what it keeps: the count, the next address, and each of the lag's fetches as a kind (the
-//! word, an MMU fault, the bus's refusal) and a value (the word, the fault's status). A variant with neither saves what
-//! version 2 saved before them.
+//! word, an MMU fault, the bus's refusal) and a value (the word, the fault's status). A variant with caches
+//! ([`CoreVariant::Caches`]) has, before the lag's, when the memory is done, in the clock's eighths, and the caches' own
+//! visit (which lines they hold). A variant with none of these saves what version 2 saved before them.
 //!
 //! Not saved: the fetch window, the MMU's TLB (a load empties it), the clock's rate (the node's), the breakpoints and
 //! the census (a load starts it again).
@@ -33,6 +34,7 @@ use ngfxe_emu_state::{Visit, Visitor};
 use crate::abort::CpuAbort;
 use crate::arch::{Arm, Prefetched};
 use crate::bus::ArmBus;
+use crate::cache::Caches;
 use crate::cp::{NoCoprocessor, Ti925tCp15, TiIds};
 use crate::mmu::{Fault, NoMmu, PageMmu, SectionMmu};
 use crate::regs::mode;
@@ -169,6 +171,11 @@ where
         v.u64(&mut self.run.since);
         self.mmu.visit(v);
         self.cp15.visit(v);
+        if V::Caches::PRESENT {
+            v.field("clock.outside");
+            v.u64(&mut self.run.outside);
+            self.caches.visit(v);
+        }
         if V::REGIME_LAG > 0 {
             visit_prefetched(v, &mut self.prefetched, V::REGIME_LAG);
         }

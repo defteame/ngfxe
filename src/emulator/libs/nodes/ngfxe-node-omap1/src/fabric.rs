@@ -16,7 +16,7 @@ use alloc::format;
 use alloc::string::String;
 use core::slice;
 
-use ngfxe_cpu_arm::{Ack, ArmBus, Data, FIQ_LINE, FetchRegion, IRQ_LINE, SourceBuf, WaitStates};
+use ngfxe_cpu_arm::{Ack, ArmBus, Data, FIQ_LINE, FetchRegion, IRQ_LINE, Outside, SourceBuf, WaitStates};
 use ngfxe_emu_bus::{Bus, Fidelity, Le, Rung, Stores, View};
 use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_core::{
@@ -28,7 +28,7 @@ use ngfxe_ip_omap::omap1::i2c::Op;
 use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ};
 use ngfxe_ip_omap::omap1::latches::{MOD_CONF_CTRL_0, MPUI_CTRL};
 
-use crate::clocks::Tree;
+use crate::clocks::{Sdram, Tree};
 use crate::config::Start;
 use crate::console::Console;
 use crate::devs::{Devs, Sink};
@@ -53,10 +53,10 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L1,
         target: Rung::L2,
     },
-    // no memory has waits, and the MPU's data cache is not modelled: every access is the core's own cycles
+    // the SDRAM alone has waits, behind the MPU's caches; a table walk's, another memory's and a peripheral's are none
     Fidelity {
         device: "memory-waits",
-        rung: Rung::L0,
+        rung: Rung::L1,
         target: Rung::L2,
     },
 ];
@@ -88,6 +88,8 @@ pub struct Fab {
     pub due: Time,
     /// The clocks the models have.
     pub tree: Tree,
+    /// What the SDRAM takes, by those clocks.
+    sdram: Sdram,
     /// The MPU's clock changed and the core has not been told.
     pub mpu_clock: Option<ClockDomain>,
     /// The clock manager gave the MPU its clock back, and the core has not been told.
@@ -121,8 +123,10 @@ pub struct Fab {
 impl Fab {
     /// A fabric over a view and its stores, its models at power-on.
     pub(crate) fn new(view: View<Le>, stores: Stores, cx: Ctx, d: Box<Devs>, boot: Option<Start>, prints: bool) -> Fab {
+        let tree = d.tree();
         let mut f = Fab {
-            tree: d.tree(),
+            tree,
+            sdram: tree.sdram(),
             view,
             stores,
             cx,
@@ -395,6 +399,7 @@ impl Fab {
         let tree = self.d.tree();
         if tree != self.tree {
             self.tree = tree;
+            self.sdram = tree.sdram();
             self.d.set_clocks(&tree, now, &mut self.cx.fx);
             self.drain();
             self.mpu_clock = Some(tree.mpu);
@@ -567,6 +572,7 @@ impl Fab {
     /// After a load: the clocks are the registers', and the next device phase looks at every model.
     pub(crate) fn loaded(&mut self) {
         self.tree = self.d.tree();
+        self.sdram = self.tree.sdram();
         self.d.wire_clocks(&self.tree);
         self.mpu_clock = None;
         self.woken = false;
@@ -644,6 +650,15 @@ impl ArmBus for Fab {
     #[inline(always)]
     fn write_plain(&mut self, pa: u32, size: u8, value: u32) -> bool {
         self.plain() && self.view.write_plain(&mut self.stores, pa, Self::width(size), value)
+    }
+
+    #[inline]
+    fn outside(&self, pa: u32, access: Outside) -> u32 {
+        if pa.wrapping_sub(crate::SDRAM_BASE) < crate::SDRAM_MOST {
+            self.sdram.takes(access)
+        } else {
+            0
+        }
     }
 
     #[inline(always)]
