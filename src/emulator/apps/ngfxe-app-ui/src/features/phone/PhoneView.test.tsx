@@ -968,6 +968,9 @@ describe("the menus and dialogs", () => {
     const saved = within(list).getByRole("listitem", { name: "Before the call" });
     const file = saved.getAttribute("data-snapshot") ?? "";
     await user.click(within(saved).getByRole("button", { name: /Restore/ }));
+    const ask = await screen.findByRole("alertdialog", { name: "Restore this snapshot?" });
+    expect(ask).toHaveTextContent("Before the call");
+    await user.click(within(ask).getByRole("button", { name: "Restore" }));
     // the phone started again from it (on the die its session started from: the core finds it)
     await waitFor(() => {
       expect(h.store.getState().notice?.text ?? "").toBe(`Started from the snapshot ${file.split("/").pop() ?? ""}`);
@@ -981,6 +984,70 @@ describe("the menus and dialogs", () => {
     await user.clear(rename);
     await user.type(rename, "At the call{Enter}");
     expect(await screen.findByRole("listitem", { name: "At the call" })).toBeInTheDocument();
+  });
+
+  it("ask before Restore in the Snapshots list starts the phone again, and change nothing where it is given up", async () => {
+    const h = await phone("phone:everyday");
+    const user = userEvent.setup();
+    const open = vi.spyOn(h.core, "open");
+    const close = vi.spyOn(h.core, "closePhone");
+    const session = h.store.getState().phone?.session;
+    await user.click(screen.getByRole("menuitem", { name: "Emulator" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Snapshots" }));
+    const row = within(await screen.findByRole("list", { name: "Snapshots" })).getAllByRole("listitem")[0];
+    if (!row) throw new Error("no snapshot");
+    const file = row.getAttribute("data-snapshot") ?? "";
+    const restore = within(row).getByRole("button", { name: "Restore" });
+    const asked = () => screen.findByRole("alertdialog", { name: "Restore this snapshot?" });
+    /** The question gone, the phone the same and the keyboard back on the row's Restore. */
+    const givenUp = async () => {
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+      });
+      await waitFor(() => {
+        expect(restore).toHaveFocus();
+      });
+      expect(open).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+      expect(h.store.getState().phone).toMatchObject({ session, state: "running" });
+    };
+    // by the keyboard alone: Enter on Restore asks, and Enter again is Cancel
+    act(() => {
+      restore.focus();
+    });
+    await user.keyboard("{Enter}");
+    const ask = await asked();
+    // the words of an earlier run's question, but for what is not known of one chosen here
+    expect(ask).toHaveAccessibleDescription(
+      expect.stringContaining(
+        "The phone starts again as it was then, and what it has saved since is lost: contacts, messages, settings and files. A call or transfer under way is cut off.",
+      ),
+    );
+    expect(ask).toHaveTextContent("To be able to come back to the phone as it is now, save a snapshot of it first.");
+    expect(ask).not.toHaveTextContent("earlier run");
+    expect(within(ask).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await givenUp();
+    await user.keyboard("{Enter}");
+    await asked();
+    await user.keyboard("{Escape}");
+    await givenUp();
+    await user.click(restore);
+    await user.click(within(await asked()).getByRole("button", { name: "Cancel" }));
+    await givenUp();
+    // a yes, by the keyboard: from Cancel on to Restore
+    await user.keyboard("{Enter}");
+    const again = await asked();
+    await user.tab();
+    expect(within(again).getByRole("button", { name: "Restore" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(open).toHaveBeenCalledWith("phone:everyday", expect.anything(), { snapshot: file });
+    });
+    expect(open).toHaveBeenCalledTimes(1);
+    await running(h);
+    expect(h.store.getState().phone?.session).not.toBe(session);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("list the captures from before a failure apart, each with one way to start from it", async () => {

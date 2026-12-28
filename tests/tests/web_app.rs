@@ -1264,6 +1264,27 @@ fn one_finger_rocks_the_navigation_key_of_real_phones() {
     }
 }
 
+/// Restore in the running phone's Snapshots list (`restore`), on the demo core, by a finger in a phone's window and by
+/// the mouse and the keyboard alone in a desktop's: it asks first, giving up changes nothing, a yes starts the phone once
+/// from that snapshot.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn restore_in_the_snapshots_list_asks_first() {
+    let test = "web_app::restore_in_the_snapshots_list_asks_first";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    // the scene sets the query
+    for r in e2e(&node, &serve(&dist), &[], &["restore"]) {
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {r}");
+    }
+}
+
 /// The phone's asks (`asks`), on the demo core with the camera and the microphone in use and the compass calibrating, in
 /// an old small phone's window (320 px), a newer one's, a tablet's and a desktop's: one at a time, what the browser asks
 /// about first and the next as that is answered or closed; none over a key but the power key, none moving the phone.

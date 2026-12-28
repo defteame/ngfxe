@@ -2747,6 +2747,21 @@ const SCREENS = {
     });
   },
 
+  // The same question of a snapshot chosen in the Snapshots section.
+  async "phone-restore"(d) {
+    await d.go();
+    await d.wait('button[data-product="AB-12"]');
+    await d.press('button[aria-label="Start Everyday phone"]');
+    await d.wait("[data-phone-keys]", 20000);
+    await d.state("phone-restore", async () => {
+      await section(d, "snapshots");
+      await d.wait("[data-snapshot]", 5000);
+      await d.press("[data-snapshot] button", "Restore");
+      await d.wait("[data-restore-ask]", 5000);
+      await d.shot("phone-restore");
+    });
+  },
+
   // One of the phone with other settings then (`fail=settings`): which, with no start from it on offer.
   async "phone-other-settings"(d) {
     await d.go({ fail: "settings" });

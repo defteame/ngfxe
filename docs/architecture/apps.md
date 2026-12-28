@@ -201,7 +201,8 @@ The notice then names it as one the phone can be started from (`earlier_run`), a
 phone from it. A restart that the other DSP or other settings would refuse isn't offered: the session says so while the
 phone still runs (`Session::start_refused_by`), and the notice carries `old_snapshot` instead. Nor is it where the start
 would have to put another memory card in the slot and one lies taken out already (`kept::card_in_the_way`): the notice
-says to take the card out first.
+says to take the card out first. *Restore* in the running phone's *Snapshots* asks in the same window
+(`RestoreAsk`).
 
 ### The web app
 

@@ -166,6 +166,7 @@
 //            --held NAME; --shots DIR) on a real phone
 //   asks     (the demo core; --shots DIR) the phone's asks for the camera, the microphone and a turn, one at a time over
 //            no key (`./asks.mjs`)
+//   restore  (the demo core; --shots DIR) Restore in the running phone's Snapshots list asks first (`./restore-ask.mjs`)
 //   drawn-keys  (--die any phone's; --camera KEY; --shots DIR) every key of the phone on the drawn phone once, pressed by
 //            the mouse, a finger and its PC key (`./drawn-keys.mjs`)
 // At a page whose env.json names a relay (a local ngfxe-gateway; --die an RM-37 die, the 6610i's 04.40):
@@ -259,6 +260,7 @@ import { keyHighlightScenes } from "./key-highlight.mjs";
 import { hapticsScene } from "./haptics.mjs";
 import { rockPhone, rockScene } from "./rock.mjs";
 import { asksScene } from "./asks.mjs";
+import { restoreScene } from "./restore-ask.mjs";
 import { mediaSwitch } from "./media-switch.mjs";
 import { otaScene } from "./ota.mjs";
 import { uiScenes } from "./e2e-ui.mjs";
@@ -5747,6 +5749,7 @@ const all = {
     }),
   "rock-phone": () => rockPhone({ page, importDie, steps, opt }),
   asks: () => asksScene({ page, url, shots: opt("--shots", null) }),
+  restore: () => restoreScene({ page, url, tap, shots: opt("--shots", null) }),
   keys: test_keys,
   persist: test_persist,
   "cable-turns": () => cableTurnsScene({ page, importDie, downloads, shots: opt("--shots", null) }),

@@ -38,6 +38,7 @@ import {
   menuSection,
   openSite,
   newPhoneDialog,
+  restoreSnapshot,
   setOption,
   showPhone,
   state,
@@ -346,7 +347,7 @@ async function mainPath(p, { shot }, full) {
     30000,
     "the snapshot in the Snapshots tab",
   );
-  await clickSettled(p, '[aria-label="Before the call"] button', "Restore");
+  await restoreSnapshot(p, "Before the call");
   await stateWhen(p, (s) => s.phone.open && s.phone.state === "running", 120000, "the phone from its snapshot");
   await shot("restored", 1500);
   await clickSettled(p, "[data-top-bar] [data-way-home]", "Home");

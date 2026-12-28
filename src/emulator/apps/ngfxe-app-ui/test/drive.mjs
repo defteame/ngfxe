@@ -963,6 +963,13 @@ export async function menuSection(p, id) {
   if (!(await open())) throw new Error(`the menu's ${id} section did not open`);
 }
 
+/** The running phone started again from its snapshot `name`, a row of the Snapshots section shown: its Restore, then yes
+ *  to the question. */
+export async function restoreSnapshot(p, name) {
+  await clickSettled(p, `[aria-label=${JSON.stringify(name)}] button`, "Restore");
+  await clickSettled(p, "[data-restore-ask] button", "Restore");
+}
+
 /** Puts the menu away where it is a sheet over the page (from the left on a narrower window, the bottom on a phone's)
  *  by Escape, so the phone under it can be clicked; beside the stage it stays. */
 export async function menuAway(p) {

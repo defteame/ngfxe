@@ -4,6 +4,11 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
+## 0.4.9 — unreleased
+
+- *Restore* in a running phone's *Snapshots* asks before the phone starts again: what it has saved since the snapshot is
+  lost.
+
 ## 0.4.8 — 2026-12-28
 
 - The desktop app and the command line list and download the ready-made flash images of the Nokia 6230, the Nokia 7610

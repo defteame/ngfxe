@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // A phone's snapshots, newest first, a row each in the kit's action list: its name (else its time), its time where the
-// name is not already that, its size and DSP; its action (Restore on the running phone, Start from it on Home) and its
-// ⋯ with *Rename…* (in place), *Export flash image…* (the phone's memory as it was then) and *Delete…* (asked first).
-// Shown by Home's Snapshots sheet and the running phone's Snapshots section, which lists the captures from before a
-// failure apart: each by when the phone failed, and its action is to start from it. With none: on the running phone a
-// line on how to save one; on Home an empty state that starts the phone.
+// name is not already that, its size and DSP; its action (Restore on the running phone, asked first; Start from it on
+// Home) and its ⋯ with *Rename…* (in place), *Export flash image…* (the phone's memory as it was then) and *Delete…*
+// (asked first). Shown by Home's Snapshots sheet and the running phone's Snapshots section, which lists the captures from
+// before a failure apart: each by when the phone failed, and its action is to start from it. With none: on the running
+// phone a line on how to save one; on Home an empty state that starts the phone.
 
 import {
   CheckIcon,
@@ -51,6 +51,7 @@ import { cardOf } from "../../store/phones";
 import { whyNot } from "../../model/library/families";
 import { failedAt, moment, snapshotName } from "../../model/library/words";
 import { BEFORE_FAILURE, beforeWords } from "../../model/status/failureWords";
+import { RestoreAsk } from "./RestoreAsk";
 
 const NONE: SnapshotInfo[] = [];
 
@@ -106,6 +107,9 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
   const [deleting, setDeleting] = useState(false);
   // Delete… kept: the keyboard back on the row's menu button (`useOpenerFocus`)
   const giveBack = useOpenerFocus(deleting);
+  // Restore given up: the keyboard back on its button
+  const [restoring, setRestoring] = useState(false);
+  const restoreBack = useOpenerFocus(restoring);
   // Rename… chosen: the closing menu leaves the keyboard in the field, not on its trigger
   const renaming = useRef(false);
   // the running phone's captures stand under their own name: each is told by when the phone failed
@@ -164,7 +168,7 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
             variant="outline"
             size="sm"
             onClick={() => {
-              act().restoreSnapshot(s.file);
+              setRestoring(true);
             }}
           >
             <HistoryIcon /> Restore
@@ -230,6 +234,15 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
         </Menu>
       }
     >
+      <RestoreAsk
+        open={restoring}
+        phone={phone}
+        snapshot={s}
+        onClose={() => {
+          setRestoring(false);
+        }}
+        closeFocus={restoreBack}
+      />
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent onCloseAutoFocus={giveBack}>
           <AlertDialogHeader>
@@ -287,8 +300,8 @@ function NoneYet({ phone }: { phone: string }) {
   );
 }
 
-/** A phone's snapshots (`running`: the running phone's, restored in place); `only`: those the person saved, or the
- *  captures from before a failure. */
+/** A phone's snapshots (`running`: the running phone's, each restored once that is confirmed); `only`: those the person
+ *  saved, or the captures from before a failure. */
 export function SnapshotList({
   phone,
   running,

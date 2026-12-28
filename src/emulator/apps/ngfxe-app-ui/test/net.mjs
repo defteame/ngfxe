@@ -27,6 +27,7 @@ import {
   newPhoneDialog,
   openSite,
   powerOn,
+  restoreSnapshot,
   saveConfig,
   screen,
   sessionLog,
@@ -756,7 +757,7 @@ export function netScenes({
         30000,
         "the snapshot in the Snapshots section",
       );
-      await clickSettled(p, '[aria-label="First-run moment"] button', "Restore");
+      await restoreSnapshot(p, "First-run moment");
       const restored = await untilMachine(
         p,
         (s) => {
