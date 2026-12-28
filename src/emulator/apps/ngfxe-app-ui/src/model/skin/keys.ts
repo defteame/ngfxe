@@ -23,7 +23,7 @@ export type Mark = "bar" | Arrow | "call" | "end" | LineMark;
 export type Arrow = "up" | "right" | "down" | "left";
 
 /** A sign drawn in lines (`./marks.ts`). */
-export type LineMark = "menu" | "edit" | "power" | "shift" | "tab" | "enter" | "back";
+export type LineMark = "menu" | "home" | "edit" | "power" | "shift" | "tab" | "enter" | "back";
 
 /** What a keyboard's key types beside its own sign, printed smaller on it. */
 export interface Signs {
@@ -146,6 +146,12 @@ export const KEYS: readonly KeyInfo[] = [
   key("edit", "Edit key", pad(0, 0), "", { mark: "edit", line: "Edit" }),
   key("menu", "Menu key", pad(0, 1), "", { mark: "menu", line: "Menu" }),
   key("clear", "Clear key", pad(0, 2), "C", { line: "Clear" }),
+  // beside a wide display, and on the edge over it: their phone gives their places
+  key("home", "Home key", undefined, "", { mark: "home", line: "Home" }),
+  key("back", "Back key", undefined, "", { mark: "back", line: "Back" }),
+  key("app1", "Application key A", undefined, "A"),
+  key("app2", "Application key B", undefined, "B"),
+  key("voice", "Voice key", undefined, "Voice", { line: "Voice" }),
   key("0", "Key 0", pad(4, 1), "0"),
   key("1", "Key 1", pad(1, 0), "1"),
   key("2", "Key 2", pad(1, 1), "2", { sub: "abc" }),

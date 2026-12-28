@@ -18,6 +18,8 @@ const LINES: Readonly<Record<LineMark, Lines>> = {
     d: "M4.4 4.4H10V10H4.4ZM14 4.4H19.6V10H14ZM4.4 14H10V19.6H4.4ZM14 14H19.6V19.6H14Z",
     box: [4.4, 4.4, 19.6, 19.6],
   },
+  // a house, its roof past its walls
+  home: { d: "M3.8 11.6L12 4.4L20.2 11.6M6.4 9.4V19.6H17.6V9.4", box: [3.8, 4.4, 20.2, 19.6] },
   // a pencil on the slant, its point at the lower left, a line across under its end
   edit: {
     d: "M3.6 20.4L5 15.2L15.9 4.3A1.5 1.5 0 0 1 18 4.3L19.7 6A1.5 1.5 0 0 1 19.7 8.1L8.8 19ZM13.4 6.8L17.2 10.6",

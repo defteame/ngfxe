@@ -13,7 +13,7 @@ import { barFace } from "../../test/skins";
 import { boundsOf, type DrawnLayout, type PlacedKey } from "./drawn";
 import { isWide, wideLayout } from "./drawnWide";
 import { genericLayout, genericPresenter } from "./genericPresenter";
-import { placeOrder } from "./keys";
+import { keyInfo, keyPlaces, placeOrder } from "./keys";
 import { contains } from "./scene";
 
 const COVER =
@@ -28,18 +28,24 @@ const named = (of: Pick<Face, "names">, d: DrawnLayout, name: string) => {
 };
 
 /** The keys of a phone whose front is one wide display, as the Nokia 7710's: the navigation key over two keys left of
- *  it, three right of it, one on the top edge. */
-const FRONT: [string, KeyPlace][] = [
-  ...(["up", "right", "down", "left", "centre"] as const).map((at): [string, KeyPlace] => [at, { on: "nav", at }]),
-  ["menu", { on: "display", side: "left", slot: 0 }],
-  ["desk", { on: "display", side: "left", slot: 1 }],
-  ["zoom", { on: "display", side: "right", slot: 0 }],
-  ["swap", { on: "display", side: "right", slot: 1 }],
-  ["back", { on: "display", side: "right", slot: 2 }],
-  ["power", { on: "edge", side: "top", slot: 0 }],
-];
-const front = { names: FRONT.map(([n]) => n) };
-const placedFront: PlacedKey[] = FRONT.map(([, place], key) => ({ key, place }));
+ *  it, three right of it, three on the top edge, one on the right. */
+const SEATS: Record<string, KeyPlace> = {
+  menu: { on: "display", side: "left", slot: 0 },
+  home: { on: "display", side: "left", slot: 1 },
+  app1: { on: "display", side: "right", slot: 0 },
+  app2: { on: "display", side: "right", slot: 1 },
+  back: { on: "display", side: "right", slot: 2 },
+  send: { on: "edge", side: "top", slot: 0 },
+  end: { on: "edge", side: "top", slot: 1 },
+  voice: { on: "edge", side: "top", slot: 2 },
+  power: { on: "edge", side: "right", slot: 0 },
+};
+const front = { names: ["up", "right", "down", "left", "select", ...Object.keys(SEATS)] };
+const placedFront: PlacedKey[] = keyPlaces({
+  names: front.names,
+  kinds: front.names.map(() => "press"),
+  places: front.names.map((n) => SEATS[n] ?? null),
+}).flatMap((place, key) => (place ? [{ key, place }] : []));
 
 describe("a phone worked with its display wide", () => {
   const cases = [1 / 3, 0.5, 1, 2, 3].flatMap((s) => [0, 1, 3].map((corner) => ({ s, corner })));
@@ -49,7 +55,7 @@ describe("a phone worked with its display wide", () => {
     [
       "one wide display",
       (s: number, corner: number) => wideLayout(placedFront, 640 * s, { w: 640 * s, h: 320 * s }, corner),
-      11,
+      14,
     ],
   ])("has each key once, clear of the others and the display, pressed where it is drawn: %s", (_, at, count) => {
     for (const { s, corner } of cases) {
@@ -113,15 +119,22 @@ describe("a phone worked with its display wide", () => {
 
   it("has the keys beside its display in their order from the top, the navigation key over those left of it", () => {
     const d = wideLayout(placedFront, 640, { w: 640, h: 320 });
-    const [menu, desk, zoom, swap, back] = ["menu", "desk", "zoom", "swap", "back"].map((n) => named(front, d, n));
-    if (!menu || !desk || !zoom || !swap || !back) throw new Error("no keys");
+    const at = (n: string) => named(front, d, n);
+    const [menu, home, back] = [at("menu"), at("home"), at("back")];
     expect(d.nav?.select).toBe(true);
     expect((d.nav?.cy ?? 0) + (d.nav?.r ?? 0)).toBeLessThan(menu.y);
-    expect(menu.y).toBeLessThan(desk.y);
-    expect([zoom.y < swap.y, swap.y < back.y]).toEqual([true, true]);
+    expect(menu.y).toBeLessThan(home.y);
+    expect([at("app1").y < at("app2").y, at("app2").y < back.y]).toEqual([true, true]);
     expect(menu.x + menu.w).toBeLessThan(d.glass.x);
-    expect(zoom.x).toBeGreaterThan(d.glass.x + d.glass.w);
-    // one piece
+    expect(back.x).toBeGreaterThan(d.glass.x + d.glass.w);
+    // the edges': the calls' and the voice key along the top, the power key on the right
+    const [send, end, voice, power] = [at("send"), at("end"), at("voice"), at("power")];
+    expect([send.x + send.w <= end.x, end.x + end.w <= voice.x]).toEqual([true, true]);
+    expect(voice.x + voice.w).toBeLessThan(d.body.x + d.body.w - d.radius.top);
+    expect(send.y + send.h).toBeCloseTo(d.body.y, 9);
+    expect(power.x).toBeCloseTo(d.body.x + d.body.w, 9);
+    // the list knows each of them, and one piece
+    expect(front.names.filter((n) => keyInfo(n) === undefined)).toEqual([]);
     expect([d.fold, d.keypad, d.earpiece, d.mic]).toEqual([null, null, null, null]);
   });
 
