@@ -27,6 +27,9 @@
 //!   or with a length ([`crate::ship::answers`]: why, and what a failure means). Run by hand when a release is checked
 //!   on its host.
 //!
+//! - `release images --zip FILE | --version V`: every flash image of ngfxe's public registry listed and downloaded by a
+//!   release's own `ngfxe.exe` and desktop app ([`images`]). Run by hand before a tag and again on what it attaches.
+//!
 //! - `release update-manifest --version V --dir DIR`: the release's update manifest (`ngfxe-update.json`,
 //!   `ngfxe.update/1`: the version, each desktop file's name, size and SHA-256, the files [`downloads`] names as DIR
 //!   holds them) and its signature beside it (`.sig`), signed with the key `NGFXE_REGISTRY_KEY` holds (the release
@@ -43,6 +46,7 @@ mod close;
 mod facts;
 mod fixed;
 mod hub;
+mod images;
 
 use std::path::Path;
 
@@ -54,8 +58,8 @@ use crate::util::process::run_capture;
 
 const USAGE: &str = "usage: cargo xtask release version [--tag vX.Y.Z] | release previous --version V | release notes \
                      --version V [--previous vP] [--built LIST] [--kept LIST] | release downloads | release \
-                     update-manifest --version V --dir DIR | release answers --site URL | release note-fixed ISSUE... \
-                     [--go] | release close --version V [--go]";
+                     update-manifest --version V --dir DIR | release answers --site URL | release images \
+                     (--zip FILE|--version V) | release note-fixed ISSUE... [--go] | release close --version V [--go]";
 
 /// `text` as a version with no build metadata (an OCI tag cannot carry `+`); `None` when it is not one.
 pub(crate) fn plain(text: &str) -> Option<Version> {
@@ -366,6 +370,16 @@ pub(crate) fn command(root: &Path, args: &[String]) -> Result<bool> {
             let site = value(rest, "--site").context(USAGE)?;
             crate::ship::answers::run(site)
         }
+        Some((c, rest)) if c == "images" => match (value(rest, "--zip"), value(rest, "--version")) {
+            (Some(f), None) => images::run(root, &images::Of::File(Path::new(f))),
+            (None, Some(v)) => {
+                let v = plain(v)
+                    .filter(Version::is_release)
+                    .with_context(|| format!("--version {v:?}: a release's version"))?;
+                images::run(root, &images::Of::Release(&v))
+            }
+            _ => bail!("{USAGE}"),
+        },
         Some((c, rest)) if c == "downloads" && rest.is_empty() => {
             for (file, _) in downloads() {
                 println!("{file}");
@@ -451,6 +465,7 @@ mod tests {
                 "downloads",
                 "update-manifest",
                 "answers",
+                "images",
                 "note-fixed",
                 "close"
             ]

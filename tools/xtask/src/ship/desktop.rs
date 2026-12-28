@@ -74,7 +74,7 @@ pub(crate) struct Program {
     /// Its web app's npm workspace (the packages it ships are this one's dependencies).
     web: &'static str,
     /// Its portable zip's folder, and its name in the portable marker's words.
-    folder: &'static str,
+    pub(crate) folder: &'static str,
     /// Whether it carries the built-in sounds beside it.
     sounds: bool,
     /// The command line beside it: its package and its program's name.
@@ -95,7 +95,7 @@ impl Program {
     }
 
     /// Its executable's name.
-    fn exe(&self) -> String {
+    pub(crate) fn exe(&self) -> String {
         crate::util::tools::exe(self.package)
     }
 }

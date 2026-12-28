@@ -44,13 +44,28 @@ numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#
 
    `CHANGELOG.md`'s section for it carries its date.
 
-4. The repository's switches:
+4. The programs list and download every flash image of ngfxe's public registry.
+
+   On Windows, from the commit the tag will point at:
+
+   ```sh
+   cargo xtask desktop --bundle --version X.Y.Z
+   cargo xtask release images --zip target/desktop-packages/ngfxe-windows-x64-portable.zip
+   ```
+
+   The second reads the registry's index and its parts itself. It then holds `ngfxe.exe` and the desktop app of that
+   zip to what it read: each image listed, none besides, each downloaded.
+
+   - It works in a scratch folder and starts no phone. The app runs on a desktop of its own, so no window shows.
+   - It downloads every image twice from the public address, so the gate does not run it.
+
+5. The repository's switches:
 
    - the variables `NGFXE_ACTIONS` and `NGFXE_PUBLISH` both `on` (without them the workflow runs nothing);
    - release immutability off. The workflow makes the Release, or edits the one its tag has already, and then
      uploads its files. An immutable Release would refuse them once published.
 
-5. The issues this release finishes are in the milestone *Next release*.
+6. The issues this release finishes are in the milestone *Next release*.
 
    An issue goes there once its work is on `main` and the public app will have it. A phone the public app hides (the flag
    `models.early` off in `deploy/env/prod.json`, [feature flags](../reference/flags.md)) stays out. This does it, for
@@ -164,6 +179,8 @@ it serves only a cause outside that commit (a service, a setting).
   - `app.ngfxe.com/try/6220` runs a phone;
   - `https://ngfxe.com/schemas/ngfxe.registry-1.schema.json` answers as JSON Schema to a page of any origin.
 - `https://github.com/defteame/ngfxe/releases/latest/download/ngfxe-windows-x64-portable.zip` downloads.
+- `cargo xtask release images --version X.Y.Z` passes on Windows: the programs of the zip the release attaches list and
+  download every flash image of the public registry (step 4 of [Before tagging](#before-tagging) says how).
 - Without logging in, `helm pull oci://ghcr.io/defteame/charts/ngfxe-gateway --version X.Y.Z` and
   `docker pull ghcr.io/defteame/ngfxe-gateway:X.Y.Z` work.
 - The next push to `main` deploys dev as the next patch's build, `X.Y.(Z+1)-dev.N`.

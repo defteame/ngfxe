@@ -1468,6 +1468,17 @@ pub(crate) static COMMANDS: &[Command] = &[
             ),
             Entry::new(
                 Ship,
+                "release images --zip FILE | --version V",
+                Under,
+                &[
+                    "every flash image of ngfxe's public registry listed and downloaded by a release's",
+                    "own ngfxe.exe and desktop app: those of the portable zip FILE, or of the one the",
+                    "release attaches; in a scratch folder, on a desktop of its own, no phone started",
+                    "(Windows, WebView2, Node; it uses the network, so it is no step of the gate)",
+                ],
+            ),
+            Entry::new(
+                Ship,
                 "release update-manifest --version V --dir DIR",
                 Under,
                 &[

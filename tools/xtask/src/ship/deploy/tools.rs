@@ -132,6 +132,13 @@ pub(crate) fn zip_member(zip: &[u8], name: &str) -> Result<Vec<u8>> {
     Ok(z.read_entry(entry)?)
 }
 
+/// A `.zip`'s files, each by its name, in order.
+pub(crate) fn zip_files(zip: &[u8]) -> Result<Vec<(String, Vec<u8>)>> {
+    let z = ngfxe_zip::Zip::read(zip, &ZIP)?;
+    let files = z.entries().iter().filter(|e| !e.is_dir());
+    files.map(|e| Ok((e.name.clone(), z.read_entry(e)?))).collect()
+}
+
 /// The most a `.tar.gz` here may inflate to: a tool's release archive or the chart's package, each far below it.
 const GUNZIP_LIMIT: u64 = 1 << 30;
 
