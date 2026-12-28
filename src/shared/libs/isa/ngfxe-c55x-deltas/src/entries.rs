@@ -1908,8 +1908,7 @@ pub const ENTRIES: &[Entry] = &[
         hypothesis: "under the Lead3 *(ARn + T0B) and *(ARn - T0B) (AR0B when C54CM = 1) on a circular ARn address \
             BSAyy + ARn and modify ARn with reverse carry, as on a linear ARn; its index is held to no buffer (BK and \
             the circular index rules do not apply: the pointer is no circular pointer, only its BSAyy is added), BSAyy \
-            + ARn past FFFFh still stops; revision 2 keeps the manual's rule as both sides read it (ARn unmodified), \
-            its silicon unmeasured [U]",
+            + ARn past FFFFh still stops; revision 2 reads the note the same way (R2-REV-CIRC)",
         test: "the core's tests/addressing.rs and the reference's tests/addressing.rs (a bit-reversed circular pointer \
             under each model, and the FFT's copy at its boot call, failing without the row); tests/tests/lle_speech.rs \
             (the recorder's replay plays the tone the microphone heard)",
@@ -2013,11 +2012,50 @@ pub const ENTRIES: &[Entry] = &[
             ),
         ],
         hypothesis: "with BKxx = 0 a circular pointer moves by its step over all its 16 bits, with BSAxx added to the \
-            address and no rule on index or step; a bit-reversed one stays, as with any buffer. The Lead3 keeps its \
-            stop at a move with BKxx = 0 (L3-CIRC-INDEX)",
+            address and no rule on index or step. The Lead3 keeps its stop at a move with BKxx = 0 (L3-CIRC-INDEX)",
         test: "the core's tests/addressing.rs and the reference's tests/addressing.rs; the row differential and the \
             mode matrices, whose buffer sizes have 0 among them; the encoder on the core against an open \
             implementation of its standard, bit for bit",
+        knob: "",
+    },
+    Entry {
+        id: "R2-REV-CIRC",
+        kind: Kind::Behaviour,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "on a revision-2 core too a bit-reversed pointer configured circular moves with reverse carry, its \
+                buffer start added to the address, its index held to no buffer",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU371F",
+                "section 6.5.3.9's note to *(ARn + T0B/AR0B): 'If ARn is configured in ST2_55 for circular addressing, \
+                the corresponding buffer start address register value (BSAyy) is added to ARn, but ARn is not modified \
+                so as to remain inside a circular buffer', which reads two ways (L3-REV-CIRC)",
+            ),
+            ev(
+                Tag::C,
+                "omap-coders",
+                "the complex FFT of the audio framework's program (2AEE52h) clears ARMS, sets AR1LC, loads BSA01 with \
+                its output buffer, sets AR1 = 0 and copies its N complex words with MOV dbl(*AR4+), AC0 then MOV AC0, \
+                dbl(*(AR1 + T0B)) (2AEE80h-2AEE83h), T0 = N, before it sets BK03 for its butterflies: the loop of the \
+                Lead3's firmware with other registers",
+            ),
+            ev(
+                Tag::D,
+                "omap-coders",
+                "with AR1 unmodified every element lands on one word pair, the FFT of a single tone has nothing of the \
+                tone, and what the loudspeaker's dynamic range control makes of any music is one 10 ms piece over and \
+                over; with AR1 moving the FFT is the transform and the tone comes out as it went in",
+            ),
+        ],
+        hypothesis: "on revision 2 *(ARn + T0B) and *(ARn - T0B) (AR0B when C54CM = 1) on a circular ARn address BSAyy \
+            + ARn and modify ARn with reverse carry, as on a linear ARn; its index is held to no buffer, BSAyy + ARn \
+            past FFFFh stops: the Lead3's rule (L3-REV-CIRC), read from the same note",
+        test: "the core's tests/addressing.rs and the reference's tests/addressing.rs (a bit-reversed circular pointer \
+            and the FFT's copy under each model); the row differential and the mode matrices, whose circular pointers \
+            take every modifier",
         knob: "",
     },
     Entry {

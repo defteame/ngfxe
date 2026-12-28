@@ -270,7 +270,20 @@ fn the_rows_added_since_are_there() {
         );
     }
     assert!(rc.hypothesis.contains("held to no buffer"));
-    assert!(rc.hypothesis.contains("revision 2 keeps the manual's rule"));
+    assert!(rc.hypothesis.contains("revision 2 reads the note the same way"));
+    // on revision 2 too: the FFT of an OMAP phone's audio framework
+    let rr = entry("R2-REV-CIRC").expect("R2-REV-CIRC");
+    assert_eq!(
+        (rr.kind, rr.standing, rr.tag),
+        (Kind::Behaviour, Standing::Adopted, Tag::D)
+    );
+    for (source, tag) in [("SPRU371F", Tag::C), ("omap-coders", Tag::C), ("omap-coders", Tag::D)] {
+        assert!(
+            rr.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "R2-REV-CIRC: no {source} [{tag:?}]"
+        );
+    }
+    assert!(rr.hypothesis.contains("held to no buffer"));
     // A circular pointer's index is held to no range -- the manual's contract and the patent's algorithm against two
     // firmwares' speech filters, whose pointer to AC3H lies outside whatever buffer BK47 holds
     let ci = entry("L3-CIRC-INDEX").expect("L3-CIRC-INDEX");

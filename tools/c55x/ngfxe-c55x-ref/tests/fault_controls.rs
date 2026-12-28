@@ -326,9 +326,9 @@ fn circ_wrap() {
 
 #[test]
 fn bit_rev_width() {
-    // T2 = *(AR1 + T0B) with T0 = 4, an 8-point sequence: 7 -> 0 (SPRU375G p. 3-10); under the Lead3 a circular AR1
-    // moves so too, held to no buffer (the delta register's L3-REV-CIRC)
-    for (model, circular) in [(R, false), (L3, true)] {
+    // T2 = *(AR1 + T0B) with T0 = 4, an 8-point sequence: 7 -> 0 (SPRU375G p. 3-10); a circular AR1 moves so too,
+    // held to no buffer (the delta register's L3-REV-CIRC and R2-REV-CIRC)
+    for (model, circular) in [(R, false), (R, true), (L3, true)] {
         let mut st = state(model);
         (st.ar[1], st.t[0], st.bsa[0]) = (0x0007, 4, 0x0400);
         setf(model, &mut st, Flag::Arlc(1), circular);
@@ -341,7 +341,11 @@ fn bit_rev_width() {
             &enc(model, 229, &[tr(2), 1 << 5 | 0x1D]),
         );
         run(&mut ms, 1, &quiet());
-        assert_eq!([ms[0].st.ar[1], ms[1].st.ar[1]], [0, 1], "{model:?}");
+        assert_eq!(
+            [ms[0].st.ar[1], ms[1].st.ar[1]],
+            [0, 1],
+            "{model:?} circular {circular}"
+        );
     }
 }
 

@@ -24,9 +24,9 @@
 //!   its step to the index and corrects once by BK, as US 6,363,470's Table 2 writes it \[R\]. What a move still needs:
 //!   BK != 0 and an amount of at most BK, a programmed one too (`L3-CIRC-STEP` \[D\], adopted: the whole buffer brings
 //!   the index back to where it was); the sum past FFFFh stops as before.
-//! - Bit-reverse modes on a circular pointer: the address is `BSA + ARn` and ARn is not modified (p. 3-10) \[C\];
-//!   under `Lead3Mdp` ARn moves with reverse carry as a linear pointer does and is held to no buffer -- BK and the
-//!   index rules do not apply, a sum past FFFFh still stops (the delta register's `L3-REV-CIRC` \[D\]).
+//! - Bit-reverse modes on a circular pointer: the address is `BSA + ARn` (p. 3-10) \[C\], and ARn moves with reverse
+//!   carry as a linear pointer does and is held to no buffer -- BK and the index rules do not apply, a sum past FFFFh
+//!   still stops (the delta register's `L3-REV-CIRC` and, for `Rev2`, `R2-REV-CIRC` \[D\]).
 //! - Pointer arithmetic is modulo 64K (p. 3-7) \[C\].
 //! - `Lead3Mdp` pages (US 6,658,578 Tables 26-28, 38, 54 \[R\]): AR0-AR5 through MDP05, AR6-AR7 through MDP67, CDP,
 //!   DP-direct and `*abs16(#k16)` through MDP; stack accesses (and SP-direct, \[S\]) in page 0.
@@ -556,26 +556,20 @@ fn generate(
     };
     // revision 2 holds a circular pointer inside its buffer whatever the operand does with it (SPRU371F §6.11.2 step
     // 5); the Lead3 holds none: an unmoved one is BSA + pointer, a moved one Table 2's (the delta register's
-    // L3-CIRC-INDEX [D]), and a bit-reverse operand moves its pointer with reverse carry as a linear one, BK not read
-    // (L3-REV-CIRC [D]: the firmware's FFT copies its output in bit-reversed order through a circular AR2, its index
-    // running to 254 with BK03 = 24 at the boot's call)
-    let held = circular && c.cfg.model == PageModel::Rev2;
-    if held {
+    // L3-CIRC-INDEX [D]). A bit-reverse operand moves its pointer with reverse carry as a linear one on both, BK not
+    // read (L3-REV-CIRC [D]: the firmware's FFT copies its output in bit-reversed order through a circular AR2, its
+    // index running to 254 with BK03 = 24 at the boot's call; R2-REV-CIRC [D]: an OMAP phone's through a circular AR1)
+    if circular && rev.is_none() && c.cfg.model == PageModel::Rev2 {
         circ(c.cfg.model, p, 0, bk, false)?;
     }
     let (offset, newp): (u16, Option<u16>) = if let Some((amount, sub)) = rev {
-        if held {
-            // bit-reverse on a circular pointer: BSA + ARn, ARn unmodified (SPRU375G p. 3-10) -- revision 2's rule
-            (p, None)
+        // The mutation tests' BitRevWidth (the `faults` feature only): the reverse carry over bits 15-1, bit 0 kept
+        let r = if c.cfg.fault(Fault::BitRevWidth) {
+            (p & 1) | (crate::model::alu::bitrev_add(p & !1, amount & !1, sub) & !1)
         } else {
-            // The mutation tests' BitRevWidth (the `faults` feature only): the reverse carry over bits 15-1, bit 0 kept
-            let r = if c.cfg.fault(Fault::BitRevWidth) {
-                (p & 1) | (crate::model::alu::bitrev_add(p & !1, amount & !1, sub) & !1)
-            } else {
-                crate::model::alu::bitrev_add(p, amount, sub)
-            };
-            (p, Some(r))
-        }
+            crate::model::alu::bitrev_add(p, amount, sub)
+        };
+        (p, Some(r))
     } else if let Some(i) = index {
         (mv(p, i, true)?, None)
     } else if step == 0 && !modifies {

@@ -55,9 +55,10 @@
 //!
 //! Bit-reversed addressing (`*(ARn ± T0B)`, §6.5.3.9) \[C:doc\]: the pointer moves by T0 (AR0 when C54CM = 1) with the
 //! carry propagated from the most significant bit down, over all 16 bits. A pointer configured circular has its BSAxx
-//! added. By the manual's note revision 2's is not modified; the Lead3's moves with reverse carry all the same and its
-//! index is held to no buffer (BK does not apply), as the firmware's FFT needs (the delta register's `L3-REV-CIRC`
-//! \[D\]: its bit-reversed copy into a buffer at BSA23, BK03 = 24 at its first call with indices to 254).
+//! added, moves with reverse carry all the same and is held to no buffer (BK does not apply): the manual's note, whose
+//! last clause reads two ways, as the programs of both cores need it (the delta register's `L3-REV-CIRC` \[D\]: an
+//! FFT's bit-reversed copy into a buffer at BSA23, BK03 = 24 at its first call with indices to 254; `R2-REV-CIRC` \[D\]:
+//! an OMAP phone's, into one at BSA01).
 //!
 //! Dual operands (`Xmem`/`Ymem`, §6.4.2; `Cmem`, §6.4.4) \[C:doc\]: every address of an instruction is formed from the
 //! registers as they were before it, so two operands through one pointer see the same value, and the updates are made

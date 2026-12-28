@@ -524,38 +524,41 @@ fn bit_reversed_subtraction_walks_the_order_backwards() {
 }
 
 #[test]
-fn a_bit_reversed_pointer_configured_circular_takes_its_buffer_start_and_moves_under_the_lead3() {
-    // SPRU371F §6.5.3.9 note: BSAxx is added to ARn and ARn is not modified (revision 2, by ARnLC or .CR); the Lead3's
-    // pointer moves with reverse carry all the same (L3-REV-CIRC, next test). AR1 = 5 of an 8-word buffer at 100h,
-    // T0 = 4: 5 + 4 with reverse carry is 3
-    for (cfg, page, moved) in [(Config::rev2(), 0x13u32, 0x0005u16), (Config::lead3(), 0x05, 0x0003)] {
+fn a_bit_reversed_pointer_configured_circular_takes_its_buffer_start_and_moves() {
+    // SPRU371F §6.5.3.9 note: BSAxx is added to ARn (by ARnLC or .CR), which moves with reverse carry all the same and
+    // is held to no buffer (L3-REV-CIRC, R2-REV-CIRC: the next two tests). AR1 = 5, T0 = 4, a buffer at 100h: 5 + 4
+    // with reverse carry is 3, 5 - 4 is 1, whether the buffer has 8 words, fewer than the index or none
+    for (cfg, page) in [(Config::rev2(), 0x13u32), (Config::lead3(), 0x05)] {
         for (lc, q) in [(true, vec![]), (false, vec![Qual::Cr])] {
-            let (mut c, mut bus) = core(cfg, &read_word(ar(1, 0b1110), None, &q));
-            pages(&mut c);
-            set(&mut c, Mode::Ar1lc, lc);
-            let r = c.regs_mut();
-            (r.bsa[0], r.bk[0], r.ar[1], r.t[0]) = (0x0100, 8, 0x0005, 4);
-            step(&mut c, &mut bus);
-            assert_eq!(
-                (bus.reads[0], c.regs().ar[1]),
-                (page << 16 | 0x0105, moved),
-                "{:?} {q:?}",
-                cfg.page
-            );
+            for (code, moved) in [(0b1110, rev_add(0x0005, 4)), (0b1111, rev_sub(0x0005, 4))] {
+                for bk in [8, 3, 0] {
+                    let (mut c, mut bus) = core(cfg, &read_word(ar(1, code), None, &q));
+                    pages(&mut c);
+                    set(&mut c, Mode::Ar1lc, lc);
+                    let r = c.regs_mut();
+                    (r.bsa[0], r.bk[0], r.ar[1], r.t[0]) = (0x0100, bk, 0x0005, 4);
+                    step(&mut c, &mut bus);
+                    assert_eq!(
+                        (bus.reads[0], c.regs().ar[1]),
+                        (page << 16 | 0x0105, moved),
+                        "{:?} {q:?} code {code:04b} BK {bk}",
+                        cfg.page
+                    );
+                }
+            }
         }
     }
-    assert_eq!(rev_add(0x0005, 4), 0x0003);
+    assert_eq!((rev_add(0x0005, 4), rev_sub(0x0005, 4)), (0x0003, 0x0001));
 }
 
 #[test]
 fn the_firmwares_bit_reversed_copy_into_a_circular_buffer() {
     // L3-REV-CIRC's evidence, the FFT's loop (A 04.08 0x82729B): AR2 = 0 circular at BSA23 = 2B1Ah, T0 = N,
-    // MOV AC0, dbl(*(AR2 + T0B)) N times. Under the Lead3 the long words land in bit-reversed order and no buffer holds
-    // the index (the replay's calls: N = 64, BK03 = 128; the boot's: N = 128 with BK03 = 24, the index running to 254).
-    // The last move's reverse carry runs out through bit 0 (AR2 = 1 after it). Revision 2's pointer stays and every
-    // word lands at 2B1Ah
+    // MOV AC0, dbl(*(AR2 + T0B)) N times. The long words land in bit-reversed order and no buffer holds the index (the
+    // replay's calls: N = 64, BK03 = 128; the boot's: N = 128 with BK03 = 24, the index running to 254). The last
+    // move's reverse carry runs out through bit 0 (AR2 = 1 after it). Revision 2 does the same (R2-REV-CIRC)
     for (n, bits, bk) in [(64u16, 6u32, 128u16), (128, 7, 24)] {
-        for (cfg, lead3) in [(Config::rev2(), false), (Config::lead3(), true)] {
+        for cfg in [Config::rev2(), Config::lead3()] {
             let (mut c, mut bus) = core(cfg, &read_long(ar(2, 0b1110), None, &[]));
             pages(&mut c);
             set(&mut c, Mode::Ar2lc, true);
@@ -570,13 +573,9 @@ fn the_firmwares_bit_reversed_copy_into_a_circular_buffer() {
                 step(&mut c, &mut bus);
                 offsets.push((bus.reads[0] & 0xFFFF) - 0x2B1A);
             }
-            let want: Vec<u32> = if lead3 {
-                (0..u32::from(n)).map(|i| 2 * bitrev(i, bits)).collect()
-            } else {
-                vec![0; usize::from(n)]
-            };
+            let want: Vec<u32> = (0..u32::from(n)).map(|i| 2 * bitrev(i, bits)).collect();
             assert_eq!(offsets, want, "{:?} N = {n}", cfg.page);
-            assert_eq!(c.regs().ar[2], u16::from(lead3), "{:?} N = {n}", cfg.page);
+            assert_eq!(c.regs().ar[2], 1, "{:?} N = {n}", cfg.page);
         }
     }
 }
@@ -1147,9 +1146,9 @@ struct Inputs {
     bsa: u16,
 }
 
-/// What the manual's rules give for one pointer operand: (offset, pointer after). Under the Lead3 (`lead3`) the delta
-/// register's rows apply (a bit-reversed circular pointer moves: `L3-REV-CIRC`).
-fn apply(m: Tm, circ: bool, long: bool, i: Inputs, lead3: bool) -> (u16, u16) {
+/// What the manual's rules give for one pointer operand: (offset, pointer after); a bit-reversed circular pointer moves
+/// (the delta register's `L3-REV-CIRC` and `R2-REV-CIRC`).
+fn apply(m: Tm, circ: bool, long: bool, i: Inputs) -> (u16, u16) {
     let Inputs { p, t0, t1, k, bk, bsa } = i;
     let wrap = |from: u16, by: i32| -> u16 {
         if !circ {
@@ -1187,11 +1186,10 @@ fn apply(m: Tm, circ: bool, long: bool, i: Inputs, lead3: bool) -> (u16, u16) {
         }
         Tm::At(b) => (wrap(p, amount(b)), p),
         Tm::Reverse(sub) => {
-            // reverse carry: the sum in the mirrored order (SPRU371F §6.5.3.9); a circular pointer stays in revision 2
-            // and moves all the same under the Lead3 (L3-REV-CIRC)
+            // reverse carry: the sum in the mirrored order (SPRU371F §6.5.3.9), a circular pointer's too
             let (rp, rt) = (p.reverse_bits(), t0.reverse_bits());
             let moved = if sub { rp.wrapping_sub(rt) } else { rp.wrapping_add(rt) }.reverse_bits();
-            (p, if circ && !lead3 { p } else { moved })
+            (p, moved)
         }
     };
     let offset = if circ { bsa.wrapping_add(index) } else { index };
@@ -1232,8 +1230,7 @@ fn the_ar_modes_across_arms_cpl_circular_and_both_page_models() {
                             (r.ar[5], r.t[0], r.t[1], r.bk[1], r.bsa[2]) = (p, t0, t1, bk, bsa);
                             step(&mut c, &mut bus);
                             let inputs = Inputs { p, t0, t1, k, bk, bsa };
-                            let lead3 = cfg.page == PageModel::Lead3Mdp;
-                            let (off, after) = apply(ar_code(code, arms), circ, long, inputs, lead3);
+                            let (off, after) = apply(ar_code(code, arms), circ, long, inputs);
                             let what = format!(
                                 "{:?} code {code:04b} ARMS {arms} CPL {cpl} {q:?} LC {lc} long {long}",
                                 cfg.page
@@ -1288,7 +1285,7 @@ fn the_cdp_modes_across_arms_cpl_circular_and_both_page_models() {
                             bk,
                             bsa,
                         };
-                        let (off, after) = apply(cdp_mode(mode), circ, long, inputs, cfg.page == PageModel::Lead3Mdp);
+                        let (off, after) = apply(cdp_mode(mode), circ, long, inputs);
                         let what = format!(
                             "{:?} mode {mode} ARMS {arms} CPL {cpl} {q:?} LC {lc} long {long}",
                             cfg.page
@@ -1356,8 +1353,8 @@ fn the_dual_modes_across_c54cm_arms_circular_and_both_page_models() {
                                     bsa: 0x4000,
                                 };
                                 // (the dual operands have no bit-reversed modes: the model's rows leave them alone)
-                                let (ox, ax) = apply(dual_code(mx), lc2 || cr, long, inputs_x, false);
-                                let (oy, ay) = apply(dual_code(my), lc5 || cr, long, inputs_y, false);
+                                let (ox, ax) = apply(dual_code(mx), lc2 || cr, long, inputs_x);
+                                let (oy, ay) = apply(dual_code(my), lc5 || cr, long, inputs_y);
                                 let (at_x, at_y) = (page << 16 | u32::from(ox), page << 16 | u32::from(oy));
                                 let what = format!(
                                     "{:?} X {mx:03b} Y {my:03b} C54CM {c54cm} ARMS {arms} LC {lc2}/{lc5} {q:?} long {long}",

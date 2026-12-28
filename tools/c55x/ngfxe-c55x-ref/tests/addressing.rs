@@ -257,12 +257,10 @@ fn bit_reverse() {
     }
 }
 
-/// SPRU371F §6.5.3.9 note: a bit-reverse operand on a circular pointer adds BSA and leaves the pointer unmodified --
-/// revision 2's rule, where a pointer outside its buffer stops as for every circular operand. The delta register's
-/// `L3-REV-CIRC` (adopted [D]): under the Lead3 the pointer moves with reverse carry as a linear one does and is held
-/// to no buffer, the address BSA plus its value before the move -- `*(AR4 + T0B)` with T0 = 8 walks a 16-word buffer in
-/// bit-reversed order where revision 2 reads one word, and an index past BK runs, or BK = 0, as it does on revision 2; a
-/// sum past FFFFh stops under both.
+/// SPRU371F §6.5.3.9 note: a bit-reverse operand on a circular pointer adds BSA. The delta register's `L3-REV-CIRC` and
+/// `R2-REV-CIRC` (adopted [D]): the pointer moves with reverse carry as a linear one does and is held to no buffer, the
+/// address BSA plus its value before the move -- `*(AR4 + T0B)` with T0 = 8 walks a 16-word buffer in bit-reversed
+/// order, and an index past BK runs, or BK = 0; a sum past FFFFh stops.
 #[test]
 fn bit_reverse_on_a_circular_pointer() {
     let rev = 4 << 5 | 0x1D; // *(AR4 + T0B)
@@ -276,18 +274,12 @@ fn bit_reverse_on_a_circular_pointer() {
             st
         };
         let (got, after) = loads(model, circ(0x0003, 16), tagged(0x01_0100, 16), tr(2), &[rev], 1);
-        let moved = if model == L3 { 0x000B } else { 0x0003 };
-        assert_eq!((got[0], after.ar[4]), (tag(0x01_0103), moved), "{model:?}");
+        assert_eq!((got[0], after.ar[4]), (tag(0x01_0103), 0x000B), "{model:?}");
         let (got, after) = loads(model, circ(0, 16), tagged(0x01_0100, 16), tr(2), &[rev], 16);
         let order = [0u32, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15];
-        let want: Vec<u16> = if model == L3 {
-            order.iter().map(|o| tag(0x01_0100 + o)).collect()
-        } else {
-            vec![tag(0x01_0100); 16]
-        };
+        let want: Vec<u16> = order.iter().map(|o| tag(0x01_0100 + o)).collect();
         assert_eq!((got, after.ar[4]), (want, 0), "{model:?}");
-        // index 13 of a 12-word buffer: revision 2 stops; the Lead3 reads BSA45 + 0Dh and moves AR4 to 3. A buffer of
-        // no words holds neither to it, and revision 2 leaves AR4 there too
+        // index 13 of a 12-word buffer, and of one of no words: BSA45 + 0Dh, and AR4 moves to 3
         for bk in [12, 0] {
             let mut m = machine(
                 model,
@@ -296,20 +288,11 @@ fn bit_reverse_on_a_circular_pointer() {
                 &enc(model, 229, &[tr(2), rev]),
             );
             let o = m.step(&Lines::default());
-            if model == L3 {
-                assert_eq!(
-                    (o, m.st.t[2], m.st.ar[4]),
-                    (Outcome::Retired, tag(0x01_010D), 0x0003),
-                    "BK {bk}"
-                );
-            } else if bk == 0 {
-                assert_eq!((o, m.st.t[2], m.st.ar[4]), (Outcome::Retired, tag(0x01_010D), 0x000D));
-            } else {
-                assert!(
-                    matches!(o, Outcome::Stop(Stop::Unspecified { .. })),
-                    "{model:?} BK {bk}: {o:?}"
-                );
-            }
+            assert_eq!(
+                (o, m.st.t[2], m.st.ar[4]),
+                (Outcome::Retired, tag(0x01_010D), 0x0003),
+                "{model:?} BK {bk}"
+            );
         }
         // BSA45 + AR4 past FFFFh
         let mut far = circ(0x000D, 16);
@@ -324,11 +307,11 @@ fn bit_reverse_on_a_circular_pointer() {
 
 /// The delta register's `L3-REV-CIRC` (adopted [D]) at the boot's call of the firmware's FFT: its bit-reversed copy of
 /// N = 128 complex words, `AC0 = dbl(*AR1+)` (p. 5-183) then `dbl(*(AR2 + T0B)) = AC0` (p. 5-445) with T0 = 80h,
-/// through AR2 circular from 0 with BK03 = 24. Under the Lead3 the pointer is held to no buffer: its index runs past BK
-/// to 254 and nothing stops, each element on its own word pair at BSA23 plus its bit-reversed index; under revision 2
-/// (SPRU371F §6.5.3.9 note) AR2 stays and every element lands on one word pair.
+/// through AR2 circular from 0 with BK03 = 24. The pointer is held to no buffer: its index runs past BK to 254 and
+/// nothing stops, each element on its own word pair at BSA23 plus its bit-reversed index -- on revision 2 alike
+/// (`R2-REV-CIRC`, adopted [D]).
 #[test]
-fn the_lead3_holds_a_bit_reversed_pointer_to_no_buffer() {
+fn a_bit_reversed_pointer_is_held_to_no_buffer() {
     for model in BOTH {
         let mut st = state(model);
         (st.ar[1], st.ar[2], st.t[0], st.bk[0], st.bsa[1]) = (0x0200, 0, 0x80, 24, 0x0400);
@@ -347,16 +330,15 @@ fn the_lead3_holds_a_bit_reversed_pointer_to_no_buffer() {
         // element k: the source's long word k; the word pair at `a`
         let element = |k: u32| (tag(0x01_0200 + 2 * k), tag(0x01_0201 + 2 * k));
         let pair = |a: u32| (m.mem.data_word(a), m.mem.data_word(a + 1));
-        if model == L3 {
-            for k in 0..128u32 {
-                let index = u32::from((k as u8).reverse_bits());
-                assert_eq!(pair(0x01_0400 + index), element(k), "element {k}, index {index}");
-            }
-            assert_eq!(m.st.ar[2], 0x0001);
-        } else {
-            assert_eq!(pair(0x01_0400), element(127));
-            assert_eq!(m.st.ar[2], 0);
+        for k in 0..128u32 {
+            let index = u32::from((k as u8).reverse_bits());
+            assert_eq!(
+                pair(0x01_0400 + index),
+                element(k),
+                "{model:?} element {k}, index {index}"
+            );
         }
+        assert_eq!(m.st.ar[2], 0x0001, "{model:?}");
     }
 }
 

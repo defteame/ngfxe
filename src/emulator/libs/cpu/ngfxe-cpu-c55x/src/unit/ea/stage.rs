@@ -143,9 +143,11 @@ fn circular_stage<B: C55xBus, const P: bool>(
         Ok(circ_step_at(from, d, bk, late))
     };
     let signed = |w: u16| i32::from(w as i16);
-    if !lead3 {
+    // a bit-reversed operand's pointer is no circular pointer and has no buffer's rules (L3-REV-CIRC, R2-REV-CIRC)
+    let reversed = matches!(m, Modifier::PostAddT0B | Modifier::PostSubT0B);
+    if !lead3 && !reversed {
         // the pointer is in its buffer whatever the operand does with it; under the Lead3 only a move has rules
-        // (L3-CIRC-INDEX), and a bit-reversed one none, its pointer no circular pointer (L3-REV-CIRC)
+        // (L3-CIRC-INDEX)
         circ_check(x.cfg().page, v, 0, bk, false)?;
     }
     let (index, update) = match m {
@@ -156,10 +158,10 @@ fn circular_stage<B: C55xBus, const P: bool>(
         Modifier::PostSubT0 => (v, Some(step(v, -signed(t0), true)?)),
         Modifier::PostAddT1 => (v, Some(step(v, signed(t1), true)?)),
         Modifier::PostSubT1 => (v, Some(step(v, -signed(t1), true)?)),
-        // a bit-reversed pointer configured circular has its buffer start added; revision 2's stays (SPRU371F
-        // §6.5.3.9's note), the Lead3's moves with reverse carry (L3-REV-CIRC)
-        Modifier::PostAddT0B => (v, lead3.then(|| rev_move(v, t0, false, narrow))),
-        Modifier::PostSubT0B => (v, lead3.then(|| rev_move(v, t0, true, narrow))),
+        // a bit-reversed pointer configured circular has its buffer start added and moves with reverse carry (SPRU371F
+        // §6.5.3.9's note as the Lead3's and the OMAP's programs need it: L3-REV-CIRC, R2-REV-CIRC)
+        Modifier::PostAddT0B => (v, Some(rev_move(v, t0, false, narrow))),
+        Modifier::PostSubT0B => (v, Some(rev_move(v, t0, true, narrow))),
         Modifier::IndexT0 => (step(v, signed(t0), true)?, None),
         Modifier::IndexT1 => (step(v, signed(t1), true)?, None),
         Modifier::Index(k) => (step(v, signed(k), true)?, None),
