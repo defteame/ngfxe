@@ -218,7 +218,7 @@ export async function layOut(root: HTMLElement): Promise<void> {
     const body = luminanceOf(getComputedStyle(root.querySelector("[data-drawn-fill]") ?? root).fill);
     rimLuminance = { left: body ?? 0.5, right: body ?? 0.5 };
   }
-  const parts = [...root.querySelectorAll("[data-lcd], [data-display], [data-key]")]
+  const parts = [...root.querySelectorAll("[data-lcd], [data-sub-display], [data-key]")]
     .map((e) => e.getBoundingClientRect())
     .filter((b) => b.width > 0 && b.height > 0);
   const places = echoPlaces(roomOutside(o, clip), rimDepth(o, parts));

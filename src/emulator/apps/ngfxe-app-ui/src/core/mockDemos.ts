@@ -4,6 +4,7 @@
 // `skins=svg`), the Demo Phone on its side with its screen turned (`demo-turned`, `skins=turned`), and for the Skins
 // page (`skins=library`) the Demo Phone in colour (`demo-colours`) and a plain generic phone (`demo-plain`).
 // `faceSkinOf` gives a skin's picture looks as the face carries them (a real core's work, here `./mockOutlines.ts`).
+// And a phone with no skin, a communicator with a keyboard inside (`skins=communicator`), which the page draws.
 
 import { posesOf, viewKey, type FacePose, type Skin5Package, type Skin5View, type SkinPackage } from "@ngfxe/core";
 
@@ -20,7 +21,7 @@ import svgManifest from "./demos/demo-svg/skin.json?raw";
 import turnedFront from "./demos/demo-turned/front-side.svg?raw";
 import turnedManifest from "./demos/demo-turned/skin.json?raw";
 import { faceOutline } from "./mockOutlines";
-import type { Face, Skin, SkinView } from "./types";
+import type { Face, KeyKind, KeyPlace, Skin, SkinView } from "./types";
 
 /** The titles of the sides. */
 const SIDE_TITLES: Record<Skin5View["side"], string> = {
@@ -219,6 +220,75 @@ export const POSES_DISPLAYS = [
   { id: "main", w: 128, h: 128 },
   { id: "sub", w: 96, h: 64 },
 ];
+
+/** The communicator's type designator. */
+export const COMMUNICATOR_PRODUCT = "GH-78";
+
+/** The communicator's displays: the wide one inside, and its cover's. */
+export const COMMUNICATOR_DISPLAYS = [
+  { id: "main", w: 640, h: 200 },
+  { id: "cover", w: 130, h: 130 },
+];
+
+/** Its keyboard's rows from the top, as the Nokia 9500's: a key's name, its width in eighths of a letter's key and its
+ *  height in rows where it is not a letter's size; `_` is a gap a key of the row above or beside it fills. */
+const KEYBOARD_ROWS = [
+  "desk:13 telephone:13 messaging:13 web:13 contacts:13 documents:13 calendar:13 myown:13",
+  "esc 1 2 3 4 5 6 7 8 9 0 equals backspace",
+  "tab q w e r t y u i o p hash enter:8:2",
+  "caps a s d f g h j k l semicolon quote",
+  "lshift z x c v b n m up slash stick:16:2 rshift",
+  "ctrl func comma fullstop space:24 left down right _:16 menu",
+];
+
+/** The keys of its keyboard and beside its inner display, each with its place. */
+function insideKeys(): [string, KeyPlace][] {
+  const keys: [string, KeyPlace][] = [1, 2, 3, 4].map((n) => [
+    `cba${n}`,
+    { on: "display", side: "right", slot: n - 1 },
+  ]);
+  KEYBOARD_ROWS.forEach((line, row) => {
+    let start = 0;
+    for (const cell of line.split(" ")) {
+      const [name = "", w = "8", h = "1"] = cell.split(":");
+      const place: KeyPlace = { on: "keyboard", row, start, width: Number(w), rows: Number(h) };
+      if (name !== "_") keys.push([`kb-${name}`, name === "stick" ? { ...place, part: "centre" } : place]);
+      start += Number(w);
+    }
+  });
+  return keys;
+}
+
+/** The communicator's face from the demo board's: closed a phone, held upright; open another machine, held sideways,
+ *  its keyboard and the keys beside its wide display. It is open from its start, and its lid's switch tells it. */
+export function communicatorOf(face: Face): Face {
+  const inside = insideKeys();
+  const cover = face.names.flatMap((name, k) => (face.kinds[k] === "press" && name !== "hook" ? [k] : []));
+  return {
+    ...face,
+    names: [...face.names, ...inside.map(([n]) => n)],
+    kinds: [...face.kinds, ...inside.map((): KeyKind => "press")],
+    functions: [...face.functions, ...inside.map(() => [])],
+    places: [...face.names.map((_, k) => face.places?.[k] ?? null), ...inside.map(([, place]) => place)],
+    about: face.about.replace("screen         128 x 128", "screens        640 x 200, 130 x 130"),
+    lcd_w: 640,
+    lcd_h: 200,
+    displays: COMMUNICATOR_DISPLAYS.map((d) => ({ ...d })),
+    form: "communicator",
+    poses: [
+      {
+        id: "open",
+        title: "Open",
+        sensed: true,
+        hold: "right",
+        displays: [0],
+        keys: inside.map((_, i) => face.names.length + i),
+        next: [1],
+      },
+      { id: "closed", title: "Closed", sensed: true, displays: [1], keys: cover, next: [0] },
+    ],
+  };
+}
 
 /** The two-pose phone's package (`demo-poses`). */
 export function posesPackage(): Skin5Package {

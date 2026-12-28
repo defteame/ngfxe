@@ -79,6 +79,13 @@
   fill: var(--drawn-line);
 }
 
+/* where the lid ends and the half with the keyboard begins */
+.fold {
+  fill: none;
+  stroke: var(--drawn-line);
+  stroke-width: var(--drawn-line-width);
+}
+
 /* the display's frame: a step from the body, its outline the body's */
 .glass {
   fill: var(--drawn-glass);

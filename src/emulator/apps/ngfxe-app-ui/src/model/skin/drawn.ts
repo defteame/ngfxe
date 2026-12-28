@@ -11,6 +11,8 @@
 // there where a key is on it and the body grows by it; the navigation key, the wings beside it and the keypad are each
 // there where a key is. A navigation key of a middle alone (the Nokia 1100's Menu key) has no disc: the keys beside it
 // are two rows of the digits' caps, as far apart as they are, and it stands between them, both rows high.
+//
+// A phone worked with its display wide between its keys, or over a keyboard, is another shape: `./drawnWide.ts`.
 
 import type { KeyPlace } from "../../core/types";
 import type { Box, Shape } from "./scene";
@@ -44,7 +46,7 @@ const EDGE_GAP = 6;
 /** The height, in the same unit, of a body with room for its edges' keys where they usually are. */
 const FULL_HEIGHT = 135;
 
-type On<K extends KeyPlace["on"]> = Extract<KeyPlace, { on: K }>;
+export type On<K extends KeyPlace["on"]> = Extract<KeyPlace, { on: K }>;
 
 /** An edge key's stretch of its edge on a body with room for it, in `u`: `[from, to]`. */
 function stretch(side: On<"edge">["side"], slot: number): [number, number] {
@@ -83,9 +85,11 @@ export interface DrawnLayout {
   /** A monochrome display's own glass, which goes on round its cells to a thin edge inside the frame, its corners'
    *  radius; null for a colour display, whose picture ends at its pixels. */
   pane: (Box & { r: number }) | null;
-  /** The earpiece's slot (its middle and size) and the microphone's hole. */
-  earpiece: { cx: number; cy: number; w: number; h: number };
-  mic: { cx: number; cy: number; r: number };
+  /** The earpiece's slot (its middle and size) and the microphone's hole; null where the phone's face has none. */
+  earpiece: { cx: number; cy: number; w: number; h: number } | null;
+  mic: { cx: number; cy: number; r: number } | null;
+  /** Where the lid ends and the half with the keyboard begins; null for a phone of one piece. */
+  fold: number | null;
   /** The navigation key's disc (its middle, its radius, its centre's, and whether that is a key: else a boss); null
    *  where none of its arms is a key. */
   nav: { cx: number; cy: number; r: number; centre: number; select: boolean } | null;
@@ -163,6 +167,21 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number, step = 3
     const a = a0 + ((a1 - a0) * i) / n;
     return [cx + r * Math.cos(a), cy + r * Math.sin(a)] as [number, number];
   });
+}
+
+/** A part of a navigation key's disc of radius `r` about `(cx, cy)`, its middle of radius `centre`: an arm a quarter of
+ *  the ring, `gap` clear of the middle, or the middle. */
+export function discPart(
+  at: On<"nav">["at"],
+  { cx, cy, r, centre }: { cx: number; cy: number; r: number; centre: number },
+  gap: number,
+): Shape {
+  if (at === "centre") return { ellipse: { x: cx - centre, y: cy - centre, w: 2 * centre, h: 2 * centre } };
+  const h = { up: -90, right: 0, down: 90, left: 180 }[at] * DEG;
+  const inner = centre + gap;
+  return {
+    polygon: [...arc(cx, cy, r, h - 45 * DEG, h + 45 * DEG), ...arc(cx, cy, inner, h + 45 * DEG, h - 45 * DEG)],
+  };
 }
 
 /** The drawn phone laid out for the keys `placed`, the main display `mainW` CSS pixels wide, the display shown `w × h`
@@ -250,15 +269,8 @@ export function drawnLayout(
     const rIn = CORNER.wingInner * u * c;
     return { polygon: filleted(pts, [0, 1, pts.length - 2, pts.length - 1], [rOut, rIn, rIn, rOut]) };
   };
-  // an arm: a quarter of the ring, round the disc's middle (its centre key, or a boss that is no key)
-  const arm = ({ at }: On<"nav">): Shape => {
-    if (at === "centre") return { ellipse: { x: cx - centre, y: cy - centre, w: 2 * centre, h: 2 * centre } };
-    const h = { up: -90, right: 0, down: 90, left: 180 }[at] * DEG;
-    const inner = centre + 1.4 * u;
-    return {
-      polygon: [...arc(cx, cy, R, h - 45 * DEG, h + 45 * DEG), ...arc(cx, cy, inner, h + 45 * DEG, h - 45 * DEG)],
-    };
-  };
+  // an arm, round the disc's middle (its centre key, or a boss that is no key)
+  const arm = ({ at }: On<"nav">): Shape => discPart(at, { cx, cy, r: R, centre }, 1.4 * u);
   // the keypad: rows of three caps, a row for each the phone has a key on
   const rows = [...new Set(on("pad").map((p) => p.row))].sort((a, b) => a - b);
   const padTop = y + (disc ? 4.6 * u : cluster ? gy : 5 * u);
@@ -289,7 +301,9 @@ export function drawnLayout(
   const shapeOf = (p: KeyPlace): Shape => {
     if (p.on === "beside") return disc ? wing(p) : besideCap(p);
     if (p.on === "nav") return disc ? arm(p) : capAt(1, top, 2);
-    return p.on === "pad" ? cap(p) : bumpAt(p);
+    if (p.on === "pad") return cap(p);
+    if (p.on === "edge") return bumpAt(p);
+    throw new Error(`a key ${p.on === "display" ? "beside the display" : "on a keyboard"} is not a bar phone's`);
   };
   return {
     box: { x: 0, y: 0, w: W + 2 * b, h: H + b },
@@ -302,6 +316,7 @@ export function drawnLayout(
     pane,
     earpiece,
     mic,
+    fold: null,
     nav,
     keypad,
     keys: placed.map(({ key, place }) => ({ key, place, shape: shapeOf(place) })),

@@ -28,7 +28,7 @@ const said = (p: KeyPlace | null | undefined) => (p ? JSON.stringify(p) : null);
 describe("the list of keys", () => {
   it("has a key once, a place for one key, and for each key what a person reads", () => {
     expect(new Set(KEYS.map((k) => k.name)).size).toBe(KEYS.length);
-    const places = KEYS.flatMap((k) => (k.place === null ? [] : [placeOrder(k.place)]));
+    const places = KEYS.flatMap((k) => (k.place ? [placeOrder(k.place)] : []));
     expect(new Set(places).size).toBe(places.length);
     for (const k of KEYS) {
       expect(k.title, k.name).not.toBe("");
@@ -96,6 +96,11 @@ describe("a tooltip", () => {
     const side = (name: string) => tipSide(name, keyInfo(name)?.place);
     expect(["volup", "voldown", "ptt", "power"].map(side)).toEqual(["left", "left", "right", "top"]);
     expect(["5", "lsk", "up", "menu", "charger", "camera"].map(side)).toEqual([null, null, null, null, null, null]);
+  });
+
+  it("is none for a keyboard's key and one beside the display, which have their names on them", () => {
+    expect(tipSide("kb-q", { on: "keyboard", row: 2, start: 8, width: 8, rows: 1 })).toBeNull();
+    expect(tipSide("cba1", { on: "display", side: "right", slot: 0 })).toBeNull();
   });
 
   it("goes with the key wherever its phone has it", () => {

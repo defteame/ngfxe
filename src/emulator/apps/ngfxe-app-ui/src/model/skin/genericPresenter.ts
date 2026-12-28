@@ -3,12 +3,15 @@
 // draws each pose's front with its main display (else its first) and the keys the pose reaches, each in its place
 // (`./keys.ts`'s `keyPlaces`), in a Generic skin's colours or the phone's own. Each key is one shape (`./drawn.ts`)
 // both drawn and hit, so the presenter's answer is what the browser hit-tests (`test/e2e.mjs` holds them equal). Built
-// round the main display, the phone keeps its size whichever display a pose shows.
+// round the main display, the phone keeps its size whichever display a pose shows; a communicator, a phone closed and
+// another machine open, is built round the display of each pose, and where its keys are beside a wide display or on a
+// keyboard it is drawn so (`./drawnWide.ts`).
 
 import { pictureSize } from "@ngfxe/core";
 
 import type { Face, Skin } from "../../core/types";
 import { drawnLayout, type DrawnLayout, type PlacedKey } from "./drawn";
+import { isWide, wideLayout } from "./drawnWide";
 import { keyPlaces, placeOrder } from "./keys";
 import { glassOf, glassRound, type Sides } from "./layout";
 import { reachedKeys, type PresentedView, type Presenter } from "./presenter";
@@ -48,7 +51,7 @@ export function drawnRound(face: Pick<Face, "lcd_w" | "lcd_h" | "displays">, sca
 /** The id of Generic's front in a pose: `front`, or `<pose>-front` on a phone of several poses. */
 function genericView(face: Pick<Face, "poses">, pose: number): string {
   const p = face.poses[pose];
-  return face.poses.length > 0 && p ? `${p.id}-front` : "front";
+  return face.poses.length > 1 && p ? `${p.id}-front` : "front";
 }
 
 /** The keys a pose reaches that are on the phone, each with its place, in the order a screen reader goes through them. */
@@ -60,8 +63,8 @@ function placedIn(face: Face, pose: number): PlacedKey[] {
 }
 
 /** The drawn phone laid out in a pose at a scale (device pixels a phone pixel) and a device pixel ratio: built round the
- *  main display's CSS width, the display the pose shows behind the glass; its corners the theme's (`corner`: 1 the
- *  default's). */
+ *  main display's CSS width (a communicator's: the pose's own display's), the display the pose shows behind the glass;
+ *  its corners the theme's (`corner`: 1 the default's). */
 export function genericLayout(face: Face, pose: number, scale: number, dpr: number, corner = 1): DrawnLayout {
   const display = genericDisplay(face, pose);
   const [pw, ph] = displaySize(face, display, scale);
@@ -69,7 +72,9 @@ export function genericLayout(face: Face, pose: number, scale: number, dpr: numb
   const round: Sides = [left / dpr, top / dpr, right / dpr, bottom / dpr];
   const glass = display === 0 && glassOf(face) !== null ? { round } : {};
   const shown = display === null ? null : { w: pw / dpr, h: ph / dpr, ...glass };
-  return drawnLayout(placedIn(face, pose), (face.lcd_w * scale) / dpr, shown, corner);
+  const placed = placedIn(face, pose);
+  const across = face.form === "communicator" && shown !== null ? shown.w : (face.lcd_w * scale) / dpr;
+  return isWide(placed) ? wideLayout(placed, across, shown, corner) : drawnLayout(placed, across, shown, corner);
 }
 
 /** The Generic presenter on `face`, in `skin`'s colours (a Generic skin of the face; null: the page's
@@ -81,7 +86,7 @@ export function genericPresenter(face: Face, skin: Skin | null): Presenter {
       id: genericView(face, pose),
       side: "front",
       title: "Front",
-      poses: face.poses.length > 0 ? [pose] : [],
+      poses: face.poses.length > 1 ? [pose] : [],
       displays: display === null ? [] : [display],
       keys: genericLayout(face, pose, 1, 1).keys.map((x) => x.key),
       moves: [],

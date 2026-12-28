@@ -179,6 +179,8 @@ import {
   listed,
   plainPackage,
   posesOfFace,
+  COMMUNICATOR_PRODUCT,
+  communicatorOf,
   posesPackage,
   posesPictures,
   POSES_DISPLAYS,
@@ -361,10 +363,12 @@ export interface MockOptions {
    *  - `turned`: the Demo Phone drawn lying on its side, its display's picture turned a quarter (`demo-turned`);
    *  - `poses`: the two-pose clamshell, closed and open, in the library with its image, model, a phone of it and its
    *    built-in skin (`demo-poses`);
+   *  - `communicator`: a phone with a keyboard inside, open and closed, in the library likewise, with no skin
+   *    (`communicatorOf`);
    *  - `library`: two more built-in skins (`demo-colours`: three picture looks; `demo-plain`: two generic looks), three
    *    of the person's own (`DEMO_SKINS_MINE_LIBRARY`) with a draft, and the model pictured by the blue look. Without
    *    it the library holds the built-in skin alone, and the duplicates made while the page lives. */
-  skins?: "none" | "draft" | "long" | "curves" | "svg" | "turned" | "poses" | "library";
+  skins?: "none" | "draft" | "long" | "curves" | "svg" | "turned" | "poses" | "communicator" | "library";
   /** The browser's count for the site wrong (`storage=wrong`): read back as nearly 4 GiB, as Chrome reads a count that
    *  went below zero; *Storage…* never shows it. Without it the count is what *Storage…* finds. `storage=silent`: the
    *  browser's database answers nothing, as the web core says it once it has waited, and a phone never starts.
@@ -1040,6 +1044,8 @@ function drawCharging(g: CanvasRenderingContext2D, w: number, h: number, frame: 
 
 /** The two-pose phone's flash image. */
 const POSES_IMAGE = "dies/ef56-0100/r1/final.nor";
+/** The communicator's. */
+const COMMUNICATOR_IMAGE = "dies/gh78-0100/r1/final.nor";
 /** A die no demo phone takes (`MockOptions.unrunnable`). */
 const UNRUNNABLE_DIE = "dies/zz99-0100/r1/final.nor";
 
@@ -1224,22 +1230,18 @@ export const DEMO_SUPPORT: Support = {
   ],
 };
 
-/** The two-pose phone's model (`skins: "poses"`): one revision, which runs, no build of its own. */
-const POSES_MODEL: ModelSupport = {
-  product: POSES_PRODUCT,
-  model: "Two-pose Phone",
+/** A phone's model with one revision, which runs, and no build of its own. */
+const modelOf = (product: string, model: string, board: string): ModelSupport => ({
+  product,
+  model,
   skin: "",
-  revisions: [
-    {
-      board: "ef56-0100",
-      name: "HWID 0100",
-      title: `Two-pose Phone (${POSES_PRODUCT}), HWID 0100`,
-      runs: true,
-      why: null,
-    },
-  ],
+  revisions: [{ board, name: "HWID 0100", title: `${model} (${product}), HWID 0100`, runs: true, why: null }],
   builds: [],
-};
+});
+
+/** The two-pose phone's model (`skins: "poses"`), and the communicator's (`skins: "communicator"`). */
+const POSES_MODEL = modelOf(POSES_PRODUCT, "Two-pose Phone", "ef56-0100");
+const COMMUNICATOR_MODEL = modelOf(COMMUNICATOR_PRODUCT, "Demo Communicator", "gh78-0100");
 
 /** A Demo Phone version no build registers: its installer `ab12_120.exe` names it and brings its row (the model alone,
  *  untested), as the factory's `FirmwareFile.unlisted` does. */
@@ -1773,6 +1775,20 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       null,
     );
   }
+  if (opts.skins === "communicator") {
+    add(
+      entry(
+        COMMUNICATOR_IMAGE,
+        "gh78-0100 (demo, a keyboard inside)",
+        "Demo communicator V 06.00",
+        "demo board, 640 x 200 and 130 x 130",
+        "new",
+        "cache",
+      ),
+      communicatorOf(face("demo board -- Demo communicator V 06.00", [], null, lightScript)),
+      null,
+    );
+  }
 
   /** The images fetched from the made-up registry (their source is then the registry). */
   const fetched = new Set<string>();
@@ -1827,6 +1843,18 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     phones.set("phone:two-pose", {
       name: "Two-pose phone",
       image: POSES_IMAGE,
+      options: defaults(),
+      lle: false,
+      made: now() - 7_200,
+      started: 0,
+      memory: false,
+      snapshots: [],
+    });
+  }
+  if (opts.skins === "communicator") {
+    phones.set("phone:communicator", {
+      name: "Communicator",
+      image: COMMUNICATOR_IMAGE,
       options: defaults(),
       lle: false,
       made: now() - 7_200,
@@ -3772,15 +3800,17 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       Promise.resolve(
         opts.skins === "poses"
           ? { ...DEMO_SUPPORT, models: [...DEMO_SUPPORT.models, POSES_MODEL] }
-          : opts.skins === "library"
-            ? // the model's picture its built-in skin's blue look, as a product's default names one (`package/look`)
-              {
-                ...DEMO_SUPPORT,
-                models: DEMO_SUPPORT.models.map((m) =>
-                  m.product === DEMO_SKIN.fits[0] ? { ...m, skin: "demo-colours/blue" } : m,
-                ),
-              }
-            : DEMO_SUPPORT,
+          : opts.skins === "communicator"
+            ? { ...DEMO_SUPPORT, models: [...DEMO_SUPPORT.models, COMMUNICATOR_MODEL] }
+            : opts.skins === "library"
+              ? // the model's picture its built-in skin's blue look, as a product's default names one (`package/look`)
+                {
+                  ...DEMO_SUPPORT,
+                  models: DEMO_SUPPORT.models.map((m) =>
+                    m.product === DEMO_SKIN.fits[0] ? { ...m, skin: "demo-colours/blue" } : m,
+                  ),
+                }
+              : DEMO_SUPPORT,
       ),
     firmwareFiles(files) {
       const given = [...files].map((f) =>

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The key map at a glance (the menu's Keyboard section): which PC keys press which of this phone's keys, a line per
 // phone key in families by where the keys usually are (`./keys.ts`'s list: navigation, soft keys, Call and End, the
-// keys over the digits, digits with Star and Hash, the edges' keys, connectors, then the keys the list does not know),
-// each PC key a cap; only keys this phone has. `../../features/phone/menu/KeymapSummary.tsx` draws it.
+// keys over the digits, digits with Star and Hash, the edges' keys, a keyboard's, connectors, then the keys the list
+// does not know), each PC key a cap; only keys this phone has. `../../features/phone/menu/KeymapSummary.tsx` draws it.
 
 import { KEYS, type KeyFace, type KeyPlace, keyTitle } from "./keys";
 
@@ -92,8 +92,13 @@ function item(key: string, bound: readonly string[], face?: KeyFace): SummaryIte
 const isDigit = (name: string) => /^\d$/.test(name);
 const DIGIT_KEYS = KEYS.map((k) => k.name).filter(isDigit);
 
-/** The family of a key usually at `place`: a part of the phone people look for, not a phone's own layout. */
-function familyOf(place: KeyPlace | null): number {
+/** How many families there are (`familyOf`), the connectors' the last. */
+const FAMILY_COUNT = 8;
+
+/** The family of a key usually at `place`: a part of the phone people look for, not a phone's own layout. A key whose
+ *  place only its phone gives is a keyboard's. */
+function familyOf(place: KeyPlace | null | undefined): number {
+  if (place === null) return FAMILY_COUNT - 1;
   switch (place?.on) {
     case "nav":
       return 0;
@@ -103,6 +108,8 @@ function familyOf(place: KeyPlace | null): number {
       return place.row === 0 ? 3 : 4;
     case "edge":
       return 5;
+    case "display":
+    case "keyboard":
     case undefined:
       return 6;
   }
@@ -110,11 +117,14 @@ function familyOf(place: KeyPlace | null): number {
 
 /** The families in their order, each its keys' lines (a line's phone key, its label); the digits are one line, their
  *  keys and the arrows' made apart. */
-const FAMILIES: readonly (readonly (readonly [string, string])[])[] = Array.from({ length: 7 }, (_, family) => {
-  const keys = KEYS.filter((k) => familyOf(k.place) === family);
-  const lines = keys.filter((k) => !isDigit(k.name)).map((k) => [k.name, k.line ?? k.title] as const);
-  return keys.length > lines.length ? [["digits", "Digits"] as const, ...lines] : lines;
-});
+const FAMILIES: readonly (readonly (readonly [string, string])[])[] = Array.from(
+  { length: FAMILY_COUNT },
+  (_, family) => {
+    const keys = KEYS.filter((k) => familyOf(k.place) === family);
+    const lines = keys.filter((k) => !isDigit(k.name)).map((k) => [k.name, k.line ?? k.title] as const);
+    return keys.length > lines.length ? [["digits", "Digits"] as const, ...lines] : lines;
+  },
+);
 
 /** The digits' runs: the PC keys that press the digits in step — the top row's, the numeric keypad's. */
 const RUNS: readonly ((d: string) => string)[] = [(d) => d, (d) => `Numpad${d}`];

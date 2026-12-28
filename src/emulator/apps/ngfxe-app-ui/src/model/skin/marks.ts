@@ -5,7 +5,8 @@
 
 import type { LineMark } from "./keys";
 
-/** A sign: its lines as path data, and the box they fill, `[left, top, right, bottom]`. */
+/** A sign: its lines as path data, and the box they fill, `[left, top, right, bottom]` (a flat one's is as high as its
+ *  neighbours', so its lines are no larger). */
 interface Lines {
   readonly d: string;
   readonly box: readonly [number, number, number, number];
@@ -24,6 +25,15 @@ const LINES: Readonly<Record<LineMark, Lines>> = {
   },
   // a ring open at its top, a stroke in the opening
   power: { d: "M8 6.6A7.4 7.4 0 1 0 16 6.6M12 3.4V11.4", box: [4.4, 3.4, 19.6, 20.2] },
+  // a keyboard's: a broad arrow up; an arrow to a stop on the left over one to the right; an arrow down and back; an
+  // arrow to the left
+  shift: { d: "M12 4.2L19.6 11.8H15.6V19.8H8.4V11.8H4.4Z", box: [4.4, 4.2, 19.6, 19.8] },
+  tab: {
+    d: "M4 4.6V11.4M20 8H4.6M8 4.8L4.6 8L8 11.2M20 12.6V19.4M4 16H19.4M16 12.8L19.4 16L16 19.2",
+    box: [4, 4.6, 20, 19.4],
+  },
+  enter: { d: "M19 5.4V14.6H5.4M9.4 10.6L5.4 14.6L9.4 18.6", box: [5.4, 5, 19, 19] },
+  back: { d: "M20 12H4.4M9 7.4L4.4 12L9 16.6", box: [4.4, 4.4, 20, 19.6] },
 };
 
 /** A sign's height on a key, in the drawn phone's unit; at least `LEAST` CSS pixels. */

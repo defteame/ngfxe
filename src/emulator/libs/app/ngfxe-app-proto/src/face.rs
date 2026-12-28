@@ -108,6 +108,28 @@ pub enum KeyPlace {
         /// Its order along it, from the top (on the top edge, from the left).
         slot: u8,
     },
+    /// Beside the display, in a column of keys along one side of it.
+    Display {
+        /// The side of it.
+        side: KeySide,
+        /// Its order from the top, from 0.
+        slot: u8,
+    },
+    /// On a keyboard, which has a key for each letter.
+    Keyboard {
+        /// Its row, from 0 at the top; its first row, for a key of several.
+        row: u8,
+        /// How far from the keyboard's left it begins, in eighths of a letter's key.
+        start: u8,
+        /// Its width, in eighths of a letter's key.
+        width: u8,
+        /// How many rows it is high.
+        rows: u8,
+        /// The part of a navigation key it is, where one stands among the keyboard's keys: its parts share one place.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        part: Option<NavPart>,
+    },
 }
 
 /// A part of the navigation key.
@@ -127,7 +149,7 @@ pub enum NavPart {
     Centre,
 }
 
-/// A side of the navigation key, as a person holding the phone sees it.
+/// A side of the navigation key or of the display, as a person holding the phone sees it.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]

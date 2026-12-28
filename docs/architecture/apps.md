@@ -439,6 +439,10 @@ have the row over the digits) and the edges. The drawing (`src/model/skin/drawn.
 is there where a key is on it. A navigation key without arrows, as the 1100's Menu key, has no round key: it stands
 between the keys beside it, which are as large and as far apart as the digits.
 
+A phone with keys beside a wide display, or with a keyboard, is another shape (`src/model/skin/drawnWide.ts`): the
+display between two columns of keys, and the keyboard's rows on the half under it. A communicator is drawn as a phone
+closed and so open, each round the display that is seen.
+
 A phone's key set names a place only where it is not the usual one, such as the 2300's power key on its front
 (`Keypad.places`). A key the list does not know stands under the digits by its name, so it can always be pressed; the
 tests refuse it, and a shipped phone has none. Connectors are the menu's.

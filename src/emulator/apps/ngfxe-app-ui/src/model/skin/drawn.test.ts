@@ -19,7 +19,8 @@ import {
   type PlacedKey,
 } from "./drawn";
 import { keyPlaces, placeOrder, type PlacedFace } from "./keys";
-import { contains, type Box } from "./scene";
+import { contains } from "./scene";
+import { inside, overlaps } from "../../test/shapes";
 
 const BAR = "1 2 3 4 5 6 7 8 9 * 0 # lsk rsk up down left right send end volup voldown power".split(" ");
 const kinds = (names: string[]) => names.map(() => "press") as Face["kinds"];
@@ -31,36 +32,6 @@ const placed = (face: PlacedFace, reached: ReadonlySet<number> | null = null): P
 const keysOf = (names: string[], reached: ReadonlySet<number> | null = null) =>
   placed({ names, kinds: kinds(names) }, reached);
 const lay = (names: string[], w: number, h = w) => drawnLayout(keysOf(names), w, { w, h });
-
-const inside = (outer: Box, inner: Box, e = 1e-6) =>
-  inner.x >= outer.x - e &&
-  inner.y >= outer.y - e &&
-  inner.x + inner.w <= outer.x + outer.w + e &&
-  inner.y + inner.h <= outer.y + outer.h + e;
-
-/** Whether two keys' shapes overlap: a grid over the overlap of their boxes has a point well inside both (keys that
- *  only touch, as a rocker's halves do, share an edge). */
-function overlap(a: DrawnLayout["keys"][number], b: DrawnLayout["keys"][number]): boolean {
-  const p = boundsOf(a.shape);
-  const q = boundsOf(b.shape);
-  const x0 = Math.max(p.x, q.x);
-  const y0 = Math.max(p.y, q.y);
-  const x1 = Math.min(p.x + p.w, q.x + q.w);
-  const y1 = Math.min(p.y + p.h, q.y + q.h);
-  if (x1 - x0 < 0.01 || y1 - y0 < 0.01) return false;
-  for (let i = 0; i <= 12; i++) {
-    for (let j = 0; j <= 12; j++) {
-      const x = x0 + ((x1 - x0) * i) / 12;
-      const y = y0 + ((y1 - y0) * j) / 12;
-      if (contains(a.shape, x, y) && contains(b.shape, x, y)) return true;
-    }
-  }
-  return false;
-}
-
-/** The keys of `keys` that lie over another. */
-const overlaps = (keys: DrawnLayout["keys"]) =>
-  keys.flatMap((a, i) => keys.slice(i + 1).flatMap((b) => (overlap(a, b) ? [[a.key, b.key]] : [])));
 
 describe("a monochrome display on the drawn phone", () => {
   // 84 × 48 cells of 4 × 5.25 pixels, its glass 13, 24, 13 and 6 pixels past them
@@ -133,11 +104,11 @@ describe("the drawn phone's proportions", () => {
     const d = lay(BAR, 256);
     const nav = d.nav;
     if (!nav || !d.keypad) throw new Error("no cluster or keypad");
-    expect(d.earpiece.cy).toBeLessThan(d.glass.y);
+    expect(d.earpiece?.cy).toBeLessThan(d.glass.y);
     expect(d.glass.y + d.glass.h).toBeLessThan(nav.cy - nav.r);
     expect(nav.cy + nav.r).toBeLessThan(d.keypad.y);
-    expect(d.keypad.y + d.keypad.h).toBeLessThan(d.mic.cy);
-    expect(d.mic.cy).toBeLessThan(d.body.y + d.body.h);
+    expect(d.keypad.y + d.keypad.h).toBeLessThan(d.mic?.cy ?? 0);
+    expect(d.mic?.cy).toBeLessThan(d.body.y + d.body.h);
   });
 });
 
@@ -252,7 +223,7 @@ describe.each(KEY_FACES)("the keys of the $title", (face) => {
         } else {
           expect(inside(d.body, b), name).toBe(true);
           expect(b.y, name).toBeGreaterThan(d.glass.y + d.glass.h);
-          expect(b.y + b.h, name).toBeLessThan(d.mic.cy);
+          expect(b.y + b.h, name).toBeLessThan(d.mic?.cy ?? 0);
         }
         // a point in the middle of a cap, a wing, a bump or the centre key, and of an arm's chevron, presses it alone
         const [x, y] =

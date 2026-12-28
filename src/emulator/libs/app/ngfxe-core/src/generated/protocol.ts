@@ -4068,10 +4068,38 @@ side: KeyEdge,
 /**
  * Its order along it, from the top (on the top edge, from the left).
  */
-slot: number, };
+slot: number, } | { "on": "display",
+/**
+ * The side of it.
+ */
+side: KeySide,
+/**
+ * Its order from the top, from 0.
+ */
+slot: number, } | { "on": "keyboard",
+/**
+ * Its row, from 0 at the top; its first row, for a key of several.
+ */
+row: number,
+/**
+ * How far from the keyboard's left it begins, in eighths of a letter's key.
+ */
+start: number,
+/**
+ * Its width, in eighths of a letter's key.
+ */
+width: number,
+/**
+ * How many rows it is high.
+ */
+rows: number,
+/**
+ * The part of a navigation key it is, where one stands among the keyboard's keys: its parts share one place.
+ */
+part?: NavPart, };
 
 /**
- * A side of the navigation key, as a person holding the phone sees it.
+ * A side of the navigation key or of the display, as a person holding the phone sees it.
  */
 export type KeySide = "left" | "right";
 
@@ -9332,7 +9360,7 @@ export const PARAMS: readonly AddressParam[] = [
   },
   {
     "name": "skins",
-    "what": "the demo core: no skins, not even the built-in one (`none`), with one of the person's own skins and a draft of it (`draft`), with two more built-in skins and one of the person's own, titled a sentence long as the built-in ones are (`long`), with a second built-in skin outlined in curves (`curves`), with the Demo Phone drawn as an SVG picture (`svg`) or lying on its side, its screen turned (`turned`), or with the two-pose phone, a clamshell closed and open (`poses`)"
+    "what": "the demo core: no skins, not even the built-in one (`none`), with one of the person's own skins and a draft of it (`draft`), with two more built-in skins and one of the person's own, titled a sentence long as the built-in ones are (`long`), with a second built-in skin outlined in curves (`curves`), with the Demo Phone drawn as an SVG picture (`svg`) or lying on its side, its screen turned (`turned`), with the two-pose phone, a clamshell closed and open (`poses`), or with a phone that has a keyboard inside, which no skin fits (`communicator`)"
   },
   {
     "name": "compass",

@@ -8,7 +8,8 @@
 // is not in the list is itself: its name is its title and what is printed on it, and it stands under the digits
 // (`keyPlaces`), so a phone's every key is on the drawn phone.
 //
-// The digits' letters are the ITU E.161 ones every keypad of the period printed.
+// The digits' letters are the ITU E.161 ones every keypad of the period printed. A keyboard's keys (`kb-`) have no usual
+// place, their phone gives each; the signs over their own are those of the Nokia 9500's keyboard for English.
 
 import type { Face, KeyPlace } from "../../core/types";
 
@@ -22,15 +23,24 @@ export type Mark = "bar" | Arrow | "call" | "end" | LineMark;
 export type Arrow = "up" | "right" | "down" | "left";
 
 /** A sign drawn in lines (`./marks.ts`). */
-export type LineMark = "menu" | "edit" | "power";
+export type LineMark = "menu" | "edit" | "power" | "shift" | "tab" | "enter" | "back";
+
+/** What a keyboard's key types beside its own sign, printed smaller on it. */
+export interface Signs {
+  /** With the Shift key. */
+  readonly shift?: string;
+  /** With the Chr key. */
+  readonly chr?: string;
+}
 
 interface KeyInfo {
   /** The board's name for it. */
   name: string;
   /** For people (`Left soft key`). */
   title: string;
-  /** Its usual place on a phone; null for a connector, which is on no phone's front: the menu has it. */
-  place: KeyPlace | null;
+  /** Its usual place on a phone; null for a connector, which is on no phone's front: the menu has it; undefined for a
+   *  key only its phone knows the place of (a keyboard's, a command button). */
+  place: KeyPlace | null | undefined;
   /** Written on it (`5`, `C`), or by its sign (`Send`), where its name for people begins with it (`keyName`); empty for
    *  a key that shows a sign alone. */
   label: string;
@@ -38,15 +48,17 @@ interface KeyInfo {
   sub?: string;
   /** The sign drawn on it in place of its label. */
   mark?: Mark;
+  /** The other signs on a keyboard's key. */
+  signs?: Signs;
   /** Its name in the keyboard's list where its title does not serve there (`Navigate up`). */
   line?: string;
   /** Its name in a sentence where its title in lower case does not read as one (`volume up key`). */
   words?: string;
 }
 
-type More = Pick<KeyInfo, "sub" | "mark" | "line" | "words">;
+type More = Pick<KeyInfo, "sub" | "mark" | "signs" | "line" | "words">;
 
-const key = (name: string, title: string, place: KeyPlace | null, label = "", more: More = {}): KeyInfo => ({
+const key = (name: string, title: string, place: KeyInfo["place"], label = "", more: More = {}): KeyInfo => ({
   name,
   title,
   place,
@@ -60,6 +72,64 @@ const nav = (at: Nav["at"]): KeyPlace => ({ on: "nav", at });
 const beside = (side: Beside["side"], half: Beside["half"]): KeyPlace => ({ on: "beside", side, half });
 const pad = (row: number, col: number): KeyPlace => ({ on: "pad", row, col });
 const edge = (side: Edge["side"], slot: number): KeyPlace => ({ on: "edge", side, slot });
+
+/** A key of a keyboard that types a sign, `label` on it. */
+const typed = (name: string, title: string, label: string, signs?: Signs): KeyInfo =>
+  key(`kb-${name}`, title, undefined, label, signs ? { signs } : {});
+/** One that does something: with a word on it, or drawn with a sign. */
+const worked = (name: string, title: string, on: string | { mark: Mark }): KeyInfo =>
+  typeof on === "string" ? key(`kb-${name}`, title, undefined, on) : key(`kb-${name}`, title, undefined, "", on);
+/** A digit of it: the phone's keypad has one of the same sign. */
+const digit = (d: string, signs: Signs): KeyInfo => typed(d, `Keyboard ${d}`, d, signs);
+
+/** The keys of a phone with a keyboard, row by row, after the command buttons beside its display. */
+const KEYBOARD: readonly KeyInfo[] = [
+  ...["1", "2", "3", "4"].map((n) => key(`cba${n}`, `Command button ${n}`, undefined, "", { mark: "bar" })),
+  worked("desk", "Desk key", "Desk"),
+  worked("telephone", "Telephone key", "Telephone"),
+  worked("messaging", "Messaging key", "Messaging"),
+  worked("web", "Web key", "Web"),
+  worked("contacts", "Contacts key", "Contacts"),
+  worked("documents", "Documents key", "Documents"),
+  worked("calendar", "Calendar key", "Calendar"),
+  worked("myown", "My own key", "My own"),
+  worked("esc", "Esc key", "Esc"),
+  digit("1", { shift: "!" }),
+  digit("2", { shift: "@" }),
+  digit("3", { shift: "#" }),
+  digit("4", { shift: "$", chr: "€" }),
+  digit("5", { shift: "%", chr: "^" }),
+  digit("6", { shift: "-", chr: "_" }),
+  digit("7", { shift: "&" }),
+  digit("8", { shift: "*" }),
+  digit("9", { shift: "(", chr: "{" }),
+  digit("0", { shift: ")", chr: "}" }),
+  typed("equals", "Equals key", "=", { shift: "+" }),
+  worked("backspace", "Backspace key", { mark: "back" }),
+  worked("tab", "Tab key", { mark: "tab" }),
+  ...Array.from("qwertyuiop", (c) => typed(c, `Key ${c.toUpperCase()}`, c.toUpperCase())),
+  typed("hash", "Bracket key", "[", { shift: "]", chr: "|" }),
+  worked("enter", "Enter key", { mark: "enter" }),
+  worked("caps", "Caps key", "Caps"),
+  ...Array.from("asdfghjkl", (c) => typed(c, `Key ${c.toUpperCase()}`, c.toUpperCase())),
+  typed("semicolon", "Semicolon key", ";", { shift: ":" }),
+  typed("quote", "Quote key", "'", { shift: '"', chr: "~" }),
+  worked("lshift", "Left Shift key", { mark: "shift" }),
+  ...Array.from("zxcvbnm", (c) => typed(c, `Key ${c.toUpperCase()}`, c.toUpperCase())),
+  worked("up", "Arrow key: up", { mark: "up" }),
+  typed("slash", "Slash key", "/", { shift: "?", chr: "\\" }),
+  worked("rshift", "Right Shift key", { mark: "shift" }),
+  worked("ctrl", "Ctrl key", "Ctrl"),
+  worked("func", "Chr key", "Chr"),
+  typed("comma", "Comma key", ",", { shift: "<" }),
+  typed("fullstop", "Full stop key", ".", { shift: ">" }),
+  worked("space", "Space key", { mark: "bar" }),
+  worked("left", "Arrow key: left", { mark: "left" }),
+  worked("down", "Arrow key: down", { mark: "down" }),
+  worked("right", "Arrow key: right", { mark: "right" }),
+  worked("menu", "Menu key", "Menu"),
+  worked("stick", "Joystick", { mark: "bar" }),
+];
 
 /** The keys, in the order the lists for people give them. */
 export const KEYS: readonly KeyInfo[] = [
@@ -96,6 +166,7 @@ export const KEYS: readonly KeyInfo[] = [
   key("hook", "Headset button", null, "Headset button"),
   key("usb", "USB cable", null, "USB cable"),
   key("simout", "SIM card", null, "SIM card"),
+  ...KEYBOARD,
 ];
 
 /** The phone a key is read on: its keys' names and the words its user guide has for them where they are the guide's
@@ -194,18 +265,29 @@ export function keyPlaces(face: PlacedFace): (KeyPlace | null)[] {
 const NAV_ORDER = { up: 0, right: 1, down: 2, left: 3, centre: 4 } as const;
 const EDGE_ORDER = { left: 0, right: 1, top: 2 } as const;
 
+/** The part of a navigation key a key at `place` is, on the phone's own or on a keyboard's; undefined for any other
+ *  key. */
+export function navPart(place: KeyPlace): Nav["at"] | undefined {
+  return place.on === "nav" ? place.at : place.on === "keyboard" ? place.part : undefined;
+}
+
 /** A place's number in the order a screen reader goes through a phone's keys, one for each place: the keys beside the
- *  navigation key, its arms and its middle, the keypad row by row, then the edges. */
+ *  navigation key, its arms and its middle, the keys beside the display from the top, the keypad row by row, a
+ *  keyboard's keys row by row, then the edges. */
 export function placeOrder(p: KeyPlace): number {
   switch (p.on) {
     case "beside":
       return (p.half === "upper" ? 0 : 2) + (p.side === "left" ? 0 : 1);
     case "nav":
       return 10 + NAV_ORDER[p.at];
+    case "display":
+      return 20 + 10 * EDGE_ORDER[p.side] + p.slot;
     case "pad":
       return 100 + 3 * p.row + p.col;
+    case "keyboard":
+      return 10_000 * (1 + p.row) + 10 * p.start + (p.part === undefined ? 0 : 1 + NAV_ORDER[p.part]);
     case "edge":
-      return 1000 * (1 + EDGE_ORDER[p.side]) + p.slot;
+      return 10_000_000 * (1 + EDGE_ORDER[p.side]) + p.slot;
   }
 }
 

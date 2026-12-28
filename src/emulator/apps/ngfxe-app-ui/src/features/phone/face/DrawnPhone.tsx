@@ -2,7 +2,8 @@
 // The Generic presenter's drawing of its item (`../../../model/skin/genericPresenter.ts` lays it out,
 // `../../../model/skin/drawn.ts` gives its geometry): a bar phone of its era drawn round its display, flat, in outline,
 // in the theme's `drawn-*` tokens: the body, the display in its frame, the earpiece and microphone, the keys beside the
-// navigation disc, the keypad caps with figures, letters and signs, and the edge keys as bumps with a tooltip.
+// navigation disc, the keypad caps with figures, letters and signs, and the edge keys as bumps with a tooltip; a phone
+// worked sideways with the keys beside its display, its keyboard under the fold (`../../../model/skin/drawnWide.ts`).
 // Monochrome, no gradient, bevel, gloss or shadow, small corners, so the screen is the brightest thing on the stage.
 // Every key the phone has (on one that opens, the keys its pose reaches) and no other, each where the list of keys or
 // its phone puts it (`../../../model/skin/keys.ts`), drawn by its place and its sign, never by its name. No maker's
@@ -22,8 +23,8 @@
 // earpiece stays still while it sounds (the status bar's sound sign says so). Nothing is redrawn per frame. Signalling
 // side lights get a soft bar each (`../stage/EdgeLights.tsx`).
 //
-// The canvas is drawn where the scene places the main display; a pose showing another display alone (the test fold's,
-// closed) frames an empty screen of that display's size.
+// The canvas is drawn where the scene places the main display; a pose showing another display alone (a clamshell's,
+// closed) shows that one's (`./SubScreen.tsx`).
 
 import { memo, useEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type RefObject } from "react";
 
@@ -35,7 +36,7 @@ import { bodyPath, shapePath, boundsOf, type DrawnKey, type DrawnLayout } from "
 import { drawnRound, genericDisplay, genericLayout } from "../../../model/skin/genericPresenter";
 import { asteriskPath } from "../../../model/skin/asterisk";
 import { HANDSET, handsetPlace } from "../../../model/skin/handset";
-import { edgeTip, keyInfo, keyName, keyTitle, tipSide } from "../../../model/skin/keys";
+import { edgeTip, keyInfo, keyName, keyTitle, navPart, tipSide } from "../../../model/skin/keys";
 import { drawnVars } from "../../../model/skin/looks";
 import { MARK_WEIGHT, markPlace } from "../../../model/skin/marks";
 import type { ItemProps } from "../../../model/skin/presenter";
@@ -43,8 +44,9 @@ import { dimFactor } from "../../../model/status/status";
 import { EdgeLights } from "../stage/EdgeLights";
 import { shown } from "../../../model/lights/lights";
 import { holdHandlers, isShownDown, usePhoneUi, type PhoneUi } from "../PhoneUi";
-import { crispBox, crispShape, gridOf, type Grid } from "./crisp";
+import { crispBox, crispShape, gridOf, snap, type Grid } from "./crisp";
 import { Lcd, roundOf } from "./Lcd";
+import { SubScreen } from "./SubScreen";
 import styles from "./Face.module.css";
 import { useVibraLook } from "./useVibraLook";
 import { roundHundredths } from "../../../shared/lib/round";
@@ -78,15 +80,16 @@ function Glyph({
 }) {
   const { place } = k;
   if (place.on === "edge") return null;
-  if (place.on === "nav" && nav) {
-    if (place.at === "centre") return null;
+  const part = navPart(place);
+  if (part !== undefined && nav) {
+    if (part === "centre") return null;
     // a chevron two thirds of the way out
-    const a = TURN[place.at];
+    const a = TURN[part];
     return (
       <Chevron
         x={nav.cx + Math.cos(a) * nav.r * 0.66}
         y={nav.cy + Math.sin(a) * nav.r * 0.66}
-        dir={place.at}
+        dir={part}
         s={1.5 * u}
         w={Math.max(1, 0.35 * u)}
       />
@@ -155,6 +158,23 @@ function Glyph({
   }
   // words are as large as the letters, and smaller where the key is too narrow for them (0.6 of the size a letter)
   const size = figure.length > 1 ? Math.min(small, (b.w * 0.86) / (figure.length * 0.6)) : big;
+  // a keyboard's key with more signs than its own: its own at the left, the one typed with Shift over the one typed with
+  // Chr at the right; its own alone where the key is too low for two lines
+  if (info?.signs !== undefined && b.h >= 2.3 * small) {
+    const { shift, chr } = info.signs;
+    const at = (x: number, y: number, sign: string, px: number, look: string | undefined) => (
+      <text className={look} x={n(b.x + b.w * x)} y={n(b.y + b.h * y + px * 0.36)} fontSize={n(px)} textAnchor="middle">
+        {sign}
+      </text>
+    );
+    return (
+      <>
+        {at(0.32, 0.5, figure, size, styles.figure)}
+        {shift === undefined ? null : at(0.76, chr === undefined ? 0.5 : 0.3, shift, small, styles.letters)}
+        {chr === undefined ? null : at(0.76, 0.72, chr, small, styles.letters)}
+      </>
+    );
+  }
   return (
     <text className={styles.figure} x={n(cx)} y={n(cy + size * 0.36)} fontSize={n(size)} textAnchor="middle">
       <tspan>{figure}</tspan>
@@ -240,6 +260,7 @@ const Key = memo(function Key({
 }) {
   const name = face.names[k.key] ?? "";
   const { place } = k;
+  const part = navPart(place);
   const d = shapePath(k.shape);
   const line = shapePath(crispShape(k.shape, grid));
   const g = (
@@ -249,7 +270,7 @@ const Key = memo(function Key({
       aria-label={keyName(name, face)}
       aria-pressed={down}
       data-key={name}
-      data-on={place.on === "nav" && place.at !== "centre" ? "arm" : place.on}
+      data-on={part !== undefined && part !== "centre" ? "arm" : place.on}
       data-down={down ? "" : undefined}
       {...holdHandlers(core, ui, k.key, face.kinds[k.key] === "plug")}
     >
@@ -272,7 +293,8 @@ const Key = memo(function Key({
 /** The body and everything on it that never changes while the phone runs: drawn once per geometry. */
 const Art = memo(function Art({ d, grid }: { d: DrawnLayout; grid: Grid }) {
   const { glass, earpiece: e, mic } = d;
-  const outline = bodyPath({ body: crispBox(d.body, grid), radius: d.radius });
+  const body = crispBox(d.body, grid);
+  const outline = bodyPath({ body, radius: d.radius });
   const frame = crispBox(glass, grid);
   return (
     <svg
@@ -283,14 +305,19 @@ const Art = memo(function Art({ d, grid }: { d: DrawnLayout; grid: Grid }) {
       aria-hidden="true"
     >
       <path className={styles.body} d={outline} data-drawn-fill="" />
-      <rect
-        className={styles.earpiece}
-        x={n(e.cx - e.w / 2)}
-        y={n(e.cy - e.h / 2)}
-        width={n(e.w)}
-        height={n(e.h)}
-        rx={n(e.h / 2)}
-      />
+      {e === null ? null : (
+        <rect
+          className={styles.earpiece}
+          x={n(e.cx - e.w / 2)}
+          y={n(e.cy - e.h / 2)}
+          width={n(e.w)}
+          height={n(e.h)}
+          rx={n(e.h / 2)}
+        />
+      )}
+      {d.fold === null ? null : (
+        <path className={styles.fold} d={`M${n(body.x)} ${n(snap(d.fold, grid))}H${n(body.x + body.w)}`} />
+      )}
       <rect
         className={styles.glass}
         x={frame.x}
@@ -299,7 +326,7 @@ const Art = memo(function Art({ d, grid }: { d: DrawnLayout; grid: Grid }) {
         height={frame.h}
         rx={n(Math.min(glass.r, frame.h / 2))}
       />
-      <circle className={styles.mic} cx={n(mic.cx)} cy={n(mic.cy)} r={n(mic.r)} />
+      {mic === null ? null : <circle className={styles.mic} cx={n(mic.cx)} cy={n(mic.cy)} r={n(mic.r)} />}
     </svg>
   );
 });
@@ -378,6 +405,8 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
   const grid = useMemo(() => gridOf(stroke, dpr), [stroke, dpr]);
   const display = genericDisplay(face, pose);
   const exact = item?.screens.find((s) => s.exact !== null)?.exact ?? null;
+  const other = display === null || display === 0 ? undefined : face.displays[display];
+  const sub = other === undefined || display === null ? undefined : { ...other, index: display };
   const lit = status.powered ? Math.min(100, Math.max(0, status.keypad_light)) : 0;
   // the keypad's level as its light shows it (`shown`)
   const glow = shown(lit / 100);
@@ -479,17 +508,16 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
         style={{ left: `${d.body.x}px`, top: `${d.body.y}px`, width: `${d.body.w}px`, height: `${d.body.h}px` }}
       >
         {exact === null ? (
-          <div
-            className={styles.lcdPlaced}
-            style={{
-              left: `${d.screen.x - d.body.x}px`,
-              top: `${d.screen.y - d.body.y}px`,
-              width: `${d.screen.w}px`,
-              height: `${d.screen.h}px`,
-            }}
-            data-display={display === null ? undefined : (face.displays[display]?.id ?? "")}
-            aria-hidden="true"
-          />
+          sub === undefined ? null : (
+            <SubScreen
+              display={sub.index}
+              id={sub.id}
+              size={{ w: sub.w, h: sub.h }}
+              box={{ ...d.screen, x: d.screen.x - d.body.x, y: d.screen.y - d.body.y }}
+              rotate={0}
+              dim={dimFactor(status.powered, status.display_light)}
+            />
+          )
         ) : (
           <Lcd
             widthPx={exact.w}

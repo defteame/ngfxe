@@ -678,8 +678,9 @@ pub const PARAMS: &[Param] = &[
         what: "the demo core: no skins, not even the built-in one (`none`), with one of the person's own skins and a \
                draft of it (`draft`), with two more built-in skins and one of the person's own, titled a sentence long \
                as the built-in ones are (`long`), with a second built-in skin outlined in curves (`curves`), with the \
-               Demo Phone drawn as an SVG picture (`svg`) or lying on its side, its screen turned (`turned`), or with \
-               the two-pose phone, a clamshell closed and open (`poses`)",
+               Demo Phone drawn as an SVG picture (`svg`) or lying on its side, its screen turned (`turned`), with \
+               the two-pose phone, a clamshell closed and open (`poses`), or with a phone that has a keyboard inside, \
+               which no skin fits (`communicator`)",
     },
     Param {
         name: "compass",
