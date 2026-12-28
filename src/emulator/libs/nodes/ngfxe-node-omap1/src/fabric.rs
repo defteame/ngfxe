@@ -33,7 +33,7 @@ use crate::clocks::Tree;
 use crate::config::Start;
 use crate::console::Console;
 use crate::devs::{Devs, Sink};
-use crate::dsp_bus::Places;
+use crate::dsp_bus::Pages;
 use crate::dsp_run::{self, Core};
 use crate::images;
 use crate::keys::reset_pulled;
@@ -117,7 +117,7 @@ pub struct Fab {
     /// The DSP's fetch its memory management unit refused last, and the cause.
     pub(crate) dsp_missed: Option<(u32, u16)>,
     /// Where the DSP's pages lie.
-    pub(crate) places: Places,
+    pub(crate) places: Pages,
     /// Whether the models' own lines are printed.
     pub prints: bool,
     /// The time of the last access that took the bus, never before the node's.
@@ -150,7 +150,7 @@ impl Fab {
             dsp_ram: StoreId(0),
             dsp_has_rom: true,
             dsp_missed: None,
-            places: Places::default(),
+            places: Pages::default(),
             prints,
             at: Time::ZERO,
             abort_source: "",
@@ -337,7 +337,7 @@ impl Fab {
         let mut turns = 0;
         loop {
             self.d.advance(now, &mut self.view, &mut self.cx);
-            let more = self.board_side() | self.requests(now) | self.dma_moves(now);
+            let more = self.board_side() | self.requests(now) | self.dma_moves(now) | self.dsp_dma_moves(now);
             let bitten = core::mem::take(&mut self.d.asked.bite);
             if bitten {
                 self.restart(Some(status::ARM_WDRST), "the watchdog reset the chip");
@@ -643,7 +643,7 @@ impl Fab {
         self.woken = false;
         self.restarted = false;
         self.dsp_missed = None;
-        self.places = Places::default();
+        self.places = Pages::default();
         self.due = Time::ZERO;
         self.fetch.id = u32::MAX;
     }

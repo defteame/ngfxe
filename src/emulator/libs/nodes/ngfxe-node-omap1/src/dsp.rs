@@ -10,8 +10,8 @@
 //! the mode's address. The ROM's few hundred instructions take no time.
 //!
 //! **Its interrupts** \[C:doc: SPRS197 table 3-74\]. The second-level handler's FIQ is interrupt 3, the two mailboxes 5
-//! and 19, the timers 23, 22 and 8, the watchdog as a timer 13. A block that pulses its line moves the line's strobe,
-//! so that the core sees each pulse as an edge.
+//! and 19, the timers 23, 22 and 8, the watchdog as a timer 13, the DMA's channels 18, 9, 20, 21, 14 and 15. A block
+//! that pulses its line moves the line's strobe, so that the core sees each pulse as an edge.
 
 use alloc::format;
 use alloc::string::String;
@@ -21,6 +21,7 @@ use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_emu_core::{ClockDomain, Ctx, Effects, IrqInputs, ResetKind, Time, Timed};
 use ngfxe_ip_omap::omap1::clocks::DSP_EN;
 use ngfxe_ip_omap::omap1::dsp;
+use ngfxe_ip_omap::omap1::dsp::dma::{DspDma, DspDmaNets};
 use ngfxe_ip_omap::omap1::dsp::intc::DspIntc;
 use ngfxe_ip_omap::omap1::dsp::mmu::DspMmu;
 use ngfxe_ip_omap::omap1::dsp::timer::DspTimer;
@@ -40,7 +41,7 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L1,
         target: Rung::L2,
     },
-    // its DMA, its half of the GPIO and the voice ports keep what is written and move nothing
+    // its half of the GPIO and the voice ports answer nothing
     Fidelity {
         device: "dsp-ports",
         rung: Rung::L0,
@@ -53,6 +54,8 @@ const DEBT: &[Fidelity] = &[
 pub const DOMAINS: u16 = 0x27;
 /// The core's domain among them.
 pub const CPU_DOMAIN: u16 = 1 << 0;
+/// The DMA's.
+pub const DMA_DOMAIN: u16 = 1 << 1;
 
 /// Where the boot ROM leaves the DSP, by `DSP_BOOT_CONFIG`'s low four bits \[C:doc: SPRU890A table 105\].
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -110,9 +113,6 @@ impl Does {
 /// The blocks whose registers are kept, in [`Side::kept`]'s order.
 pub static KEPT: [&latches::Block; 4] = [&dsp::EMIF, &dsp::ICACHE, &dsp::INTERFACE, &dsp::UART_SWITCH];
 
-/// The words of the I/O space with no model here whose writes are kept: the DMA's channels and its control.
-pub const DMA_WORDS: usize = 0x210;
-
 /// The section's version.
 pub const STATE_VERSION: u32 = 1;
 /// The section's leaf: what of the subsystem is no block's own.
@@ -149,9 +149,6 @@ pub struct State {
     /// Whether the MPU's port exchanges the bytes of its memory's halfwords.
     #[state]
     pub swapped: bool,
-    /// The DMA's registers as they were written.
-    #[state]
-    pub dma: [u16; DMA_WORDS],
 }
 
 impl Default for State {
@@ -167,7 +164,6 @@ impl Default for State {
             seen: 0,
             // the port's register exchanges a memory access's bytes out of a reset
             swapped: true,
-            dma: [0; DMA_WORDS],
         }
     }
 }
@@ -182,6 +178,12 @@ pub struct Side {
     pub timers: [DspTimer; 3],
     /// The watchdog.
     pub watchdog: Watchdog,
+    /// The DMA.
+    pub dma: DspDma,
+    /// The events that came for it since it last looked, a bit a line: nothing between two runs.
+    pub(crate) asks: u32,
+    /// Those of them that came twice.
+    pub(crate) twice: u32,
     /// The blocks whose registers are kept, as [`KEPT`] orders them.
     pub kept: [Latches; KEPT.len()],
     /// The rest.
@@ -231,6 +233,12 @@ impl Side {
             level2: DspIntc::new(),
             timers: vector::TIMER.map(|n| DspTimer::new(Some(wiring::vector(n)))),
             watchdog: Watchdog::new(slow, Some(wiring::vector(vector::WATCHDOG)), Some(wiring::DSP_BITE)),
+            dma: DspDma::new(DspDmaNets {
+                channels: vector::DMA.map(|n| Some(wiring::vector(n))),
+                bus_error: Some(wiring::vector(vector::BUS_ERROR)),
+            }),
+            asks: 0,
+            twice: 0,
             kept: KEPT.map(Latches::new),
             s: State::default(),
             clock: None,
@@ -249,6 +257,15 @@ impl Side {
     pub(crate) fn pulse(&mut self, n: u8) {
         self.s.pulsed |= 1 << n;
         self.s.strobes ^= 1 << n;
+    }
+
+    /// Event `line` came for the DMA, which looks before the DSP goes on ([`crate::dsp_run`]).
+    pub(crate) const fn ask(&mut self, line: u16) {
+        if self.runs() {
+            let bit = 1 << (line & 31);
+            self.twice |= self.asks & bit;
+            self.asks |= bit;
+        }
     }
 
     /// The core's interrupt inputs, `flags` the mailboxes'.
@@ -273,7 +290,7 @@ impl Side {
         self.timers
             .iter()
             .map(Timed::next_due)
-            .fold(self.watchdog.next_due(), Time::min)
+            .fold(self.watchdog.next_due().min(self.dma.next_due()), Time::min)
     }
 
     /// The blocks brought to `t`.
@@ -282,6 +299,7 @@ impl Side {
             m.advance(t, cx);
         }
         self.watchdog.advance(t, cx);
+        self.dma.advance(t, cx);
     }
 
     /// The clock the DSP's clock manager gives its timers, and whether its watchdog has one: the reference, or half the
@@ -332,6 +350,8 @@ impl Side {
             ngfxe_emu_bus::Device::reset(m, ResetKind::Block, cx);
         }
         ngfxe_emu_bus::Device::reset(&mut self.watchdog, ResetKind::Block, cx);
+        ngfxe_emu_bus::Device::reset(&mut self.dma, ResetKind::Block, cx);
+        (self.asks, self.twice) = (0, 0);
         for m in &mut self.kept {
             ngfxe_emu_bus::Device::reset(m, ResetKind::Block, cx);
         }
@@ -374,6 +394,11 @@ pub(crate) fn lines(d: &Devs, core: Option<&crate::dsp_run::Core>, out: &mut all
             )
         }
     });
+    if s.dma.n_elements != 0 || s.dma.n_refused != 0 {
+        let mut line = String::new();
+        let _ = s.dma.report(&mut line);
+        out.push(line);
+    }
     for &(window, reads, writes, pc, port) in &s.ports.windows {
         out.push(format!(
             "dsp       ports 0x{window:04X}: {reads} read(s) {writes} write(s) with no model, the first at 0x{port:04X} \

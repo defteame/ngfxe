@@ -67,6 +67,17 @@ pub mod dsp {
     pub const TIMER: [u8; 3] = [23, 22, 8];
     /// Its watchdog as a timer.
     pub const WATCHDOG: u8 = 13;
+    /// Its DMA's six channels.
+    pub const DMA: [u8; 6] = [18, 9, 20, 21, 14, 15];
+    /// A time-out on its bus.
+    pub const BUS_ERROR: u8 = 24;
+
+    /// Whether request line `n` of the system DMA is the same event of the DSP's DMA \[C:doc: SPRS197 table 3-77\]:
+    /// those of the blocks both processors reach.
+    #[must_use]
+    pub const fn event(n: u16) -> bool {
+        matches!(n, 1 | 2 | 5 | 6 | 8..=15 | 18 | 19)
+    }
 
     /// The source of its second-level handler that level 2's source `n` of the MPU's is too: McBSP3's two, McBSP1's,
     /// UART1 and UART2.
@@ -165,7 +176,7 @@ pub const fn net(n: NetId) -> Net {
         n @ 65..96 => Net::Dma(n - DMA),
         96 => Net::Bite,
         97 => Net::DspBite,
-        n @ 128..152 => Net::Vector((n - VECTOR) as u8),
+        n @ 128..153 => Net::Vector((n - VECTOR) as u8),
         _ => Net::Open,
     }
 }
@@ -183,6 +194,7 @@ mod tests {
         assert_eq!(net(BITE), Net::Bite);
         assert_eq!(net(DSP_BITE), Net::DspBite);
         assert_eq!(net(vector(dsp::TIMER[0])), Net::Vector(23));
+        assert_eq!(net(vector(dsp::BUS_ERROR)), Net::Vector(24));
         assert_eq!(net(NetId(98)), Net::Open);
     }
 }

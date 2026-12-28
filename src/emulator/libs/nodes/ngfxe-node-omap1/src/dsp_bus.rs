@@ -12,6 +12,9 @@
 //! subsystem's RAM ([`crate::dsp::State::swapped`]), the traffic controller's `ENDIANISM` for the rest
 //! ([`Order`]). An instruction fetch leaves the subsystem as 32 bits.
 //!
+//! **The DMA** moves its elements over the same memory and ports (`Fab::dsp_element`), each address at the port it
+//! belongs to.
+//!
 //! **Ports.** A block of the DSP's own is a model of [`crate::dsp::Side`]. The clock manager and the serial ports are
 //! the chip's one block, reached through the MPU's window on the same registers. The mailboxes have a side for each
 //! processor. The rest is kept or logged (known limitations, `ngfxe-node-omap1::dsp-ports`).
@@ -19,22 +22,25 @@
 use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, CoreFacts, LineFall, VectorSlot};
 use ngfxe_emu_bus::Device;
 use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, AccessKind, AddrSpace, Origin, StoreId, Stream, Width};
+use ngfxe_ip_omap::omap1::dsp::dma::{Element, Place, Port};
 use ngfxe_ip_omap::omap1::dsp::port;
 use ngfxe_ip_omap::omap1::latches::ENDIANISM;
 use ngfxe_ip_omap::omap1::mailbox::Mailbox;
 
-use crate::dsp::{CPU_DOMAIN, DMA_WORDS, DOMAINS};
+use crate::dsp::{CPU_DOMAIN, DOMAINS};
 use crate::dsp_run::Core;
 use crate::fabric::Fab;
 use crate::map::{DSP_CLKM, TRAFFIC};
 
 /// The subsystem's RAM: the dual-access 64 KiB and the single-access 96 KiB behind them.
 pub const RAM: u32 = 160 << 10;
+/// The dual-access part.
+const DARAM: u32 = 64 << 10;
 /// Where the boot ROM starts.
 pub const ROM: u32 = 0xFF_8000;
 /// The MPU's window on the DSP's ports, two bytes a port.
 const WINDOW: u32 = 0xE100_0000;
-/// A page of [`Places`].
+/// A page of [`Pages`].
 const PAGE: u32 = 1 << 12;
 
 /// How the traffic controller lays the bytes of the DSP's words into the MPU's memory \[C:doc: SPRU890A tables 87 and
@@ -82,30 +88,30 @@ impl Order {
 /// Where the DSP's pages outside the subsystem lie, as last looked up: no state, dropped where the management unit's
 /// entries change.
 #[derive(Clone, Debug)]
-pub struct Places {
-    pages: [Place; 64],
+pub struct Pages {
+    pages: [Page; 64],
     /// The order the traffic controller lays bytes in.
     order: Order,
 }
 
 /// A page: the DSP's page number above the write's bit, its store and the offset there.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-struct Place {
+struct Page {
     page: u32,
     store: StoreId,
     offset: u32,
 }
 
 /// No page.
-const NONE: Place = Place {
+const NONE: Page = Page {
     page: u32::MAX,
     store: StoreId(0),
     offset: 0,
 };
 
-impl Default for Places {
-    fn default() -> Places {
-        Places {
+impl Default for Pages {
+    fn default() -> Pages {
+        Pages {
             pages: [NONE; 64],
             order: Order::Values,
         }
@@ -118,9 +124,9 @@ impl Fab {
     pub(crate) fn dsp_sees(&mut self, core: &mut Core) {
         let order = Order::of(self.d.kept[TRAFFIC].get(ENDIANISM));
         if self.d.side.mmu.take_changed() || order != self.places.order {
-            self.places = Places {
+            self.places = Pages {
                 order,
-                ..Places::default()
+                ..Pages::default()
             };
             core.flush_code();
         }
@@ -173,7 +179,7 @@ impl Fab {
             && pa.wrapping_sub(first) >= r.base
             && u64::from(pa) + u64::from(to_end) < u64::from(r.base) + u64::from(r.size);
         if whole {
-            self.places.pages[n] = Place {
+            self.places.pages[n] = Page {
                 page,
                 store: b.store,
                 offset: offset - first,
@@ -263,14 +269,7 @@ impl Fab {
             }
             port::WATCHDOG => return at!(&mut side.watchdog, &near),
             port::LEVEL2 => return at!(&mut side.level2, &near),
-            port::DMA if (word as usize) < DMA_WORDS => {
-                side.ports.note(port, value.is_some(), pc);
-                let r = &mut side.s.dma[word as usize];
-                if let Some(v) = value {
-                    *r = v;
-                }
-                return *r;
-            }
+            port::DMA => return at!(&mut side.dma, &near),
             port::MAILBOX => {
                 let Some((n, part)) = Mailbox::place(2 * word) else {
                     fx.count_unknown(value.is_some());
@@ -297,6 +296,70 @@ impl Fab {
             }
         }
         0
+    }
+}
+
+impl Fab {
+    /// The word of the DMA's at `p`; `None` where the port has none.
+    fn dma_read(&mut self, p: Place) -> Option<u16> {
+        match p.port {
+            Port::Peripheral => Some(self.dsp_port((p.at >> 1) as u16, None, 0)),
+            port if holds(port, p.at) => C55xBus::read(self, p.at >> 1, Origin::default()).ok(),
+            _ => None,
+        }
+    }
+
+    /// `v` to the word at `p`. Whether the port has it.
+    fn dma_write(&mut self, p: Place, v: u16) -> bool {
+        match p.port {
+            Port::Peripheral => {
+                self.dsp_port((p.at >> 1) as u16, Some(v), 0);
+                true
+            }
+            port if holds(port, p.at) => C55xBus::write(self, p.at >> 1, v, Origin::default()).is_ok(),
+            _ => false,
+        }
+    }
+
+    /// An element of the DMA's moved. Whether both ports had it: a time-out where not.
+    pub(crate) fn dsp_element(&mut self, e: Element) -> bool {
+        let second = |p: Place| Place { at: p.at + 2, ..p };
+        match e.width {
+            Width::W8 => {
+                if e.from.port == Port::Peripheral || e.to.port == Port::Peripheral {
+                    // TI has no bytes at the peripherals
+                    return false;
+                }
+                // the byte at a word's own address is its upper half
+                let (Some(from), Some(to)) = (self.dma_read(e.from), self.dma_read(e.to)) else {
+                    return false;
+                };
+                let byte = if e.from.at & 1 == 0 { from >> 8 } else { from & 0xFF };
+                let word = if e.to.at & 1 == 0 {
+                    to & 0xFF | byte << 8
+                } else {
+                    to & 0xFF00 | byte
+                };
+                self.dma_write(e.to, word)
+            }
+            Width::W16 => self.dma_read(e.from).is_some_and(|v| self.dma_write(e.to, v)),
+            Width::W32 => {
+                let (Some(high), Some(low)) = (self.dma_read(e.from), self.dma_read(second(e.from))) else {
+                    return false;
+                };
+                self.dma_write(e.to, high) && self.dma_write(second(e.to), low)
+            }
+        }
+    }
+}
+
+/// Whether the byte `at` of the DSP's memory lies behind `port`.
+const fn holds(port: Port, at: u32) -> bool {
+    match port {
+        Port::Daram => at < DARAM,
+        Port::Saram => at >= DARAM && at < RAM,
+        Port::Emif => at >= RAM,
+        Port::Peripheral | Port::Reserved => false,
     }
 }
 

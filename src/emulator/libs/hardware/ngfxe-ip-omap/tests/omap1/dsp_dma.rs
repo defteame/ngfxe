@@ -1,0 +1,350 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The DSP's DMA.
+
+use ngfxe_device_bench::{Bench, round_trip};
+use ngfxe_emu_core::{ClockDomain, Ctx, NetId, ResetKind, Time, Timed, Width};
+use ngfxe_ip_omap::omap1::dma::{ccr, event};
+use ngfxe_ip_omap::omap1::dsp::dma::{
+    CHANNELS, DINDXMD, DspDma, DspDmaNets, GCR, GCR_RESET, GSCR, PRIO, Port, STRIDE, reg,
+};
+
+/// The bus error's net; the channels' are 1 to 6.
+const BUS_ERROR: u16 = 7;
+/// Both ends post-incremented.
+const INCREMENT: u16 = 1 << 12 | 1 << 14;
+/// The channel most tests use, and its net.
+const N: usize = 2;
+const NET: u16 = 3;
+
+fn dma() -> DspDma {
+    DspDma::new(DspDmaNets {
+        channels: core::array::from_fn::<_, CHANNELS, _>(|n| Some(NetId(n as u16 + 1))),
+        bus_error: Some(NetId(BUS_ERROR)),
+    })
+}
+
+/// The offset of register `r` of channel `n`: two bytes a word.
+const fn at(n: usize, r: usize) -> u32 {
+    2 * (n as u32 * STRIDE + r as u32)
+}
+
+/// A copy of `frames` frames of `elements` elements, from the single-access RAM to the dual-access one.
+#[derive(Clone, Copy)]
+struct Copy {
+    n: usize,
+    kind: u16,
+    src: u32,
+    dst: u32,
+    elements: u16,
+    frames: u16,
+}
+
+impl Copy {
+    fn set(self, b: &mut Bench, d: &mut DspDma, ccr: u16) {
+        for (r, v) in [
+            (reg::CSDP, 1 << 9 | self.kind),
+            (reg::CICR, 0x3F),
+            (reg::CSSA, self.src as u16),
+            (reg::CSSA + 1, (self.src >> 16) as u16),
+            (reg::CDSA, self.dst as u16),
+            (reg::CDSA + 1, (self.dst >> 16) as u16),
+            (reg::CEN, self.elements),
+            (reg::CFN, self.frames),
+            (reg::CCR, ccr),
+        ] {
+            b.wr16(d, at(self.n, r), u32::from(v));
+        }
+    }
+}
+
+const ONE: Copy = Copy {
+    n: N,
+    kind: 1,
+    src: 0x1_2000,
+    dst: 0x0800,
+    elements: 4,
+    frames: 2,
+};
+
+/// The next piece moved at the bench's time without a bus: its channel and its elements' addresses.
+fn work(b: &mut Bench, d: &mut DspDma) -> (usize, Vec<(u32, u32)>) {
+    let mut burst = d.next_burst(false).expect("work");
+    let mut out = Vec::new();
+    while burst.count != 0 {
+        let e = burst.element();
+        out.push((e.from.at, e.to.at));
+        burst.step();
+    }
+    let clock = ClockDomain::new(1, 1).expect("a clock");
+    d.done(&burst, false, Time(b.t), clock, &mut b.cx.fx);
+    b.drain();
+    (burst.channel, out)
+}
+
+/// The piece under way ended.
+fn end(b: &mut Bench, d: &mut DspDma) {
+    let due = d.next_due();
+    assert_ne!(due, Time::NEVER, "a piece ends");
+    b.advance(d, due.0);
+}
+
+fn ask(b: &mut Bench, d: &mut DspDma, line: u16) {
+    d.request(line, Time(b.t), &mut b.cx.fx);
+    b.drain();
+}
+
+fn status(b: &mut Bench, d: &mut DspDma) -> u16 {
+    b.rd16(d, at(N, reg::CSR)) as u16
+}
+
+fn control(b: &mut Bench, d: &mut DspDma) -> u16 {
+    b.rd16(d, at(N, reg::CCR)) as u16
+}
+
+#[test]
+fn a_channel_without_an_event_runs_through_its_frames() {
+    let (mut b, mut d) = (Bench::new("dsp"), dma());
+    ONE.set(&mut b, &mut d, INCREMENT | ccr::EN);
+    let e = d.next_burst(false).expect("work").element();
+    assert_eq!(
+        (e.from.port, e.to.port, e.width),
+        (Port::Saram, Port::Daram, Width::W16)
+    );
+    assert_eq!(
+        work(&mut b, &mut d),
+        (
+            N,
+            vec![
+                (0x1_2000, 0x800),
+                (0x1_2002, 0x802),
+                (0x1_2004, 0x804),
+                (0x1_2006, 0x806)
+            ]
+        )
+    );
+    assert!(d.next_burst(false).is_none(), "the piece takes its time");
+    // a clock at each of the two memories
+    assert_eq!(d.next_due(), Time(4 * 2));
+    end(&mut b, &mut d);
+    assert_eq!(b.fab.raises(NET), 1, "the frame and its half, one edge");
+    assert_eq!(status(&mut b, &mut d), event::HALF | event::FRAME);
+    assert_eq!(status(&mut b, &mut d), 0, "a read clears it");
+    assert_eq!(work(&mut b, &mut d).1[0], (0x1_2008, 0x808));
+    assert_eq!(b.fab.raises(NET), 2, "the last frame starts");
+    end(&mut b, &mut d);
+    assert_eq!(b.fab.raises(NET), 3);
+    assert_eq!(
+        status(&mut b, &mut d),
+        event::HALF | event::FRAME | event::LAST | event::BLOCK
+    );
+    assert_eq!(control(&mut b, &mut d) & ccr::EN, 0, "done, it turns itself off");
+    assert!(d.next_burst(false).is_none());
+    assert_eq!(d.next_due(), Time::NEVER);
+    assert_eq!((d.n_elements, d.n_blocks), (8, 1));
+    round_trip("dsp-dma", &mut d, &mut dma());
+}
+
+#[test]
+fn an_event_moves_an_element_or_with_fs_a_frame() {
+    for (fs, moved) in [(0, 1), (ccr::FS, 4)] {
+        let (mut b, mut d) = (Bench::new("dsp"), dma());
+        ONE.set(&mut b, &mut d, INCREMENT | ccr::EN | fs | 8);
+        assert!(d.next_burst(false).is_none(), "it waits for its event");
+        ask(&mut b, &mut d, 9);
+        assert!(d.next_burst(false).is_none(), "another line's");
+        ask(&mut b, &mut d, 8);
+        assert_eq!(status(&mut b, &mut d), event::SYNC);
+        assert_eq!(work(&mut b, &mut d).1.len(), moved);
+        assert_eq!(status(&mut b, &mut d), 0);
+        // the next event may come while the piece takes its time
+        ask(&mut b, &mut d, 8);
+        assert!(d.next_burst(false).is_none());
+        end(&mut b, &mut d);
+        let next = 0x1_2000 + 2 * moved as u32;
+        assert_eq!(work(&mut b, &mut d).1[0].0, next);
+        assert_eq!(control(&mut b, &mut d) & ccr::EN, ccr::EN);
+    }
+}
+
+#[test]
+fn an_event_before_the_last_one_was_served_turns_the_channel_off() {
+    let (mut b, mut d) = (Bench::new("dsp"), dma());
+    ONE.set(&mut b, &mut d, INCREMENT | ccr::EN | 8);
+    ask(&mut b, &mut d, 8);
+    ask(&mut b, &mut d, 8);
+    assert_eq!(control(&mut b, &mut d) & ccr::EN, 0);
+    assert!(d.next_burst(false).is_none());
+    assert_eq!(b.fab.raises(NET), 1);
+    assert_eq!(status(&mut b, &mut d), event::DROP);
+    assert_eq!(d.n_drops, 1);
+}
+
+#[test]
+fn a_channel_that_is_off_keeps_its_event() {
+    let (mut b, mut d) = (Bench::new("dsp"), dma());
+    ONE.set(&mut b, &mut d, INCREMENT | 8);
+    ask(&mut b, &mut d, 8);
+    ask(&mut b, &mut d, 8);
+    assert!(d.next_burst(false).is_none());
+    round_trip("dsp-dma", &mut d, &mut dma());
+    ONE.set(&mut b, &mut d, INCREMENT | ccr::EN | 8);
+    assert_eq!(work(&mut b, &mut d).1.len(), 1, "served at once, and once");
+    assert_eq!(d.next_due(), Time::NEVER, "nothing shows at the element's end");
+    b.advance(&mut d, 100);
+    assert!(d.next_burst(false).is_none());
+}
+
+#[test]
+fn an_element_whose_end_tells_nothing_is_no_due() {
+    let (mut b, mut d) = (Bench::new("dsp"), dma());
+    let one = Copy { frames: 1, ..ONE };
+    one.set(&mut b, &mut d, INCREMENT | ccr::EN | 8);
+    // the software wants the block's end alone
+    b.wr16(&mut d, at(N, reg::CICR), u32::from(event::BLOCK));
+    for n in 1..=4 {
+        ask(&mut b, &mut d, 8);
+        work(&mut b, &mut d);
+        assert_eq!(d.next_due() != Time::NEVER, n == 4, "element {n}");
+        let t = b.t + 100;
+        b.advance(&mut d, t);
+    }
+    assert_eq!(b.fab.raises(NET), 1);
+    assert_eq!(status(&mut b, &mut d), event::BLOCK);
+}
+
+#[test]
+fn the_destination_has_indexes_of_its_own_where_the_software_says_so() {
+    for (apart, second, third) in [(0, 0x804, 0x80C), (DINDXMD, 0x806, 0x806)] {
+        let (mut b, mut d) = (Bench::new("dsp"), dma());
+        b.wr16(&mut d, 2 * GSCR, u32::from(apart));
+        // two frames of two: an index counts from the element's last byte
+        for (r, v) in [(reg::CSEI, 3), (reg::CSFI, 7), (reg::CDEI, 5), (reg::CDFI, 0xFFFF)] {
+            b.wr16(&mut d, at(N, r), v);
+        }
+        let c = Copy { elements: 2, ..ONE };
+        c.set(&mut b, &mut d, 3 << 12 | 3 << 14 | ccr::EN);
+        assert_eq!(work(&mut b, &mut d).1, [(0x1_2000, 0x800), (0x1_2004, second)]);
+        end(&mut b, &mut d);
+        assert_eq!(work(&mut b, &mut d).1[0], (0x1_200C, third));
+    }
+}
+
+#[test]
+fn auto_init_starts_again_with_repeat_or_waits_for_end_prog() {
+    let (mut b, mut d) = (Bench::new("dsp"), dma());
+    let one = Copy { frames: 1, ..ONE };
+    let auto = INCREMENT | ccr::EN | ccr::AUTO_INIT;
+    one.set(&mut b, &mut d, auto);
+    work(&mut b, &mut d);
+    // the next block's place, taken when the software says so
+    b.wr16(&mut d, at(N, reg::CSSA), 0x3000);
+    end(&mut b, &mut d);
+    assert!(d.next_burst(false).is_none());
+    b.wr16(&mut d, at(N, reg::CCR), u32::from(auto | ccr::END_PROG));
+    assert_eq!(control(&mut b, &mut d) & ccr::END_PROG, 0, "the copy clears it");
+    assert_eq!(work(&mut b, &mut d).1[0].0, 0x1_3000);
+    // said before the end, it goes on at the end
+    b.wr16(&mut d, at(N, reg::CSSA), 0x3800);
+    b.wr16(&mut d, at(N, reg::CCR), u32::from(auto | ccr::END_PROG));
+    end(&mut b, &mut d);
+    assert_eq!(work(&mut b, &mut d).1[0].0, 0x1_3800);
+    b.wr16(&mut d, at(N, reg::CCR), u32::from(auto | ccr::REPEAT));
+    end(&mut b, &mut d);
+    assert_eq!(work(&mut b, &mut d).1[0].0, 0x1_3800);
+}
+
+#[test]
+fn a_block_that_waits_for_end_prog_keeps_an_event() {
+    let (mut b, mut d) = (Bench::new("dsp"), dma());
+    let one = Copy {
+        frames: 1,
+        elements: 1,
+        ..ONE
+    };
+    let auto = INCREMENT | ccr::EN | ccr::AUTO_INIT | 8;
+    one.set(&mut b, &mut d, auto);
+    ask(&mut b, &mut d, 8);
+    work(&mut b, &mut d);
+    end(&mut b, &mut d);
+    ask(&mut b, &mut d, 8);
+    ask(&mut b, &mut d, 8);
+    assert!(d.next_burst(false).is_none());
+    assert_eq!(control(&mut b, &mut d) & ccr::EN, ccr::EN, "none was dropped");
+    b.wr16(&mut d, at(N, reg::CCR), u32::from(auto | ccr::END_PROG));
+    assert_eq!(work(&mut b, &mut d).1.len(), 1);
+}
+
+#[test]
+fn channels_take_turns_and_the_high_ones_go_first() {
+    let order = |high: Option<usize>| {
+        let (mut b, mut d) = (Bench::new("dsp"), dma());
+        for n in [1, 3, 5] {
+            let prio = if high == Some(n) { PRIO } else { 0 };
+            Copy { n, ..ONE }.set(&mut b, &mut d, INCREMENT | ccr::EN | prio);
+        }
+        let mut order = Vec::new();
+        while d.next_burst(false).is_some() || d.next_due() != Time::NEVER {
+            while d.next_burst(false).is_some() {
+                order.push(work(&mut b, &mut d).0);
+            }
+            end(&mut b, &mut d);
+        }
+        order
+    };
+    assert_eq!(order(None), [1, 3, 5, 1, 3, 5]);
+    assert_eq!(order(Some(5)), [5, 1, 3, 5, 1, 3]);
+}
+
+#[test]
+fn a_controller_that_rests_wakes_for_the_buffered_serial_ports() {
+    let (mut b, mut d) = (Bench::new("dsp"), dma());
+    ONE.set(&mut b, &mut d, INCREMENT | ccr::EN);
+    assert!(d.next_burst(true).is_none());
+    assert!(d.next_burst(false).is_some());
+    for (line, wakes) in [(1, false), (8, true), (11, true), (12, false)] {
+        let mut d = dma();
+        ONE.set(&mut b, &mut d, INCREMENT | ccr::EN | line);
+        ask(&mut b, &mut d, line);
+        assert_eq!(d.next_burst(true).is_some(), wakes, "{line}");
+    }
+}
+
+#[test]
+fn a_time_out_is_the_dsps_bus_error() {
+    let (mut b, mut d) = (Bench::new("dsp"), dma());
+    // the interrupt masks are as the reset leaves them: the time-out's and the dropped event's
+    ONE.set(&mut b, &mut d, INCREMENT);
+    b.wr16(&mut d, at(N, reg::CICR), 3);
+    b.wr16(&mut d, at(N, reg::CCR), u32::from(INCREMENT | ccr::EN));
+    let mut burst = d.next_burst(false).expect("work");
+    burst.step();
+    let clock = ClockDomain::new(1, 1).expect("a clock");
+    d.done(&burst, true, Time(b.t), clock, &mut b.cx.fx);
+    b.drain();
+    assert_eq!((b.fab.raises(BUS_ERROR), b.fab.raises(NET)), (1, 0));
+    assert_eq!(status(&mut b, &mut d), event::TOUT);
+    assert_eq!(control(&mut b, &mut d) & ccr::EN, 0);
+    assert_eq!((d.n_elements, d.n_refused), (1, 1));
+}
+
+#[test]
+fn the_registers_read_as_written_and_a_reset_ends_everything() {
+    let (mut b, mut d) = (Bench::new("dsp"), dma());
+    assert_eq!(b.rd16(&mut d, 2 * GCR), u32::from(GCR_RESET));
+    assert_eq!(
+        b.rd16(&mut d, at(5, reg::CICR)),
+        u32::from(event::TOUT | event::DROP),
+        "the masks out of a reset"
+    );
+    ONE.set(&mut b, &mut d, INCREMENT | ccr::EN);
+    work(&mut b, &mut d);
+    assert_eq!(b.rd16(&mut d, at(N, reg::CSAC)), 0x2008, "where it is");
+    assert_eq!(b.rd16(&mut d, at(N, reg::CDAC)), 0x0808);
+    assert_eq!(b.rd16(&mut d, at(N, reg::CEN)), 4);
+    let mut cx = Ctx::new("dsp");
+    ngfxe_emu_bus::Device::reset(&mut d, ResetKind::Block, &mut cx);
+    assert_eq!(d.next_due(), Time::NEVER);
+    assert!(d.next_burst(false).is_none());
+    assert_eq!((b.rd16(&mut d, at(N, reg::CEN)), d.n_elements), (0, 4));
+}

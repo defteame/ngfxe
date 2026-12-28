@@ -474,7 +474,12 @@ impl Nets<'_> {
                     self.side.level2.drive(n, high);
                 }
             }
-            Net::Dma(n) if high => self.asked.requests.push(n),
+            Net::Dma(n) if high => {
+                self.asked.requests.push(n);
+                if dsp::event(n) {
+                    self.side.ask(n);
+                }
+            }
             Net::Bite if high => self.asked.bite = true,
             Net::DspBite if high => self.asked.dsp_bite = true,
             Net::Vector(n) if high => self.side.pulse(n),

@@ -4,6 +4,7 @@
 
 mod clocks;
 mod dma;
+mod dsp_dma;
 mod gpio;
 mod i2c;
 mod intc;

@@ -67,6 +67,42 @@ const fn vector(n: u8, to: u16) -> [u8; 8] {
     [0, 1, (to >> 8) as u8, to as u8, 0xE6, 0x6E, n, 0x98]
 }
 
+/// `DMA_CCR` for one block: both ends post-incremented, no event, on.
+const ONCE: u16 = 0x5080;
+/// The same for one block after another without end.
+const EVER: u16 = ONCE | 0x0300;
+
+/// A program that has the DMA's channel 1 copy a frame of four elements from the byte address `0x12000` to `to`, by the
+/// type and the ports `csdp` names, with an interrupt at the block's end.
+fn copies(csdp: u16, to: u32, ccr: u16) -> Vec<u8> {
+    let mut code = vec![
+        0xFB, 0x92, 0x01, 0x08, 0x98, // MOV #0108h, mmap(@IVPD)
+        0xFB, 0x00, 0x02, 0x00, 0x98, // MOV #0200h, mmap(@IER0): the DMA's channel 1
+    ];
+    for (port, v) in [
+        (0x0001, 1),
+        (0x0C20, csdp),
+        (0x0C22, 0x20),
+        (0x0C24, 0x2000),
+        (0x0C25, 0x0001),
+        (0x0C26, to as u16),
+        (0x0C27, (to >> 16) as u16),
+        (0x0C28, 4),
+        (0x0C29, 1),
+        (0x0C21, ccr),
+    ] {
+        let [vh, vl] = u16::to_be_bytes(v);
+        let [ph, pl] = u16::to_be_bytes(port);
+        code.extend([0xFB, 0x51, vh, vl, ph, pl]); // MOV #v, port(#port)
+    }
+    code.extend([
+        0x46, 0xB2, // BCLR INTM
+        0x7A, 0x00, 0x00, 0x0C, // IDLE
+        0x06, 0xFF, 0xF9, // B to IDLE
+    ]);
+    code
+}
+
 /// `value` at the register `pa`, as the MPU writes it.
 fn poke(n: &mut Omap1Node, pa: u32, value: u16) {
     let _ = n.fab_mut().write16(pa, value, &Origin::default());
@@ -89,6 +125,11 @@ fn map_sdram(n: &mut Omap1Node) {
 /// A node with the DSP's program laid, its DSP let out of reset in boot mode 5, its memory management unit on. The MPU
 /// sends each command of the DSP's back to it.
 fn node(mapped: bool) -> Omap1Node {
+    node_with(START, 8, mapped)
+}
+
+/// The same with `program`, whose interrupt `counted` counts at [`TICKS`].
+fn node_with(program: &[u8], counted: u8, mapped: bool) -> Omap1Node {
     let words = [
         0xE59F_0020, // LDR r0, =MAILBOX
         0xE59F_1020, // LDR r1, =RESULT
@@ -107,11 +148,12 @@ fn node(mapped: bool) -> Omap1Node {
     let mut n = support::node_of(Start {
         pieces: vec![
             (CODE, bytes(&words)),
-            (RAM + 0x1_0000, START.into()),
+            (RAM + 0x1_0000, program.into()),
             (RAM + 0x1_0400, ON_TIMER.into()),
             (RAM + 0x1_0480, ON_MAIL.into()),
             (RAM + 0x1_0800 + 8 * 5, vector(5, 0x0480).into()),
-            (RAM + 0x1_0800 + 8 * 8, vector(8, 0x0400).into()),
+            (RAM + 0x1_0800 + 8 * u32::from(counted), vector(counted, 0x0400).into()),
+            (RAM + 0x1_2000, (1..=16).collect::<Vec<u8>>().into()),
         ],
         entry: CODE,
         regs: Vec::new(),
@@ -204,6 +246,36 @@ fn the_timer_wakes_the_dsp_and_its_word_reaches_the_mpu() {
 }
 
 #[test]
+fn the_dma_copies_and_interrupts_at_the_end() {
+    // four elements of 8, 16 and 32 bits, to the dual-access RAM and to the SDRAM
+    for (kind, bytes) in [(0, 4), (1, 8), (2, 16)] {
+        for (port, to, at) in [(1, 0x0600, RAM + 0x600), (2, 0x10_0040, SDRAM_BASE + 0x40)] {
+            let mut n = node_with(&copies(port << 9 | kind, to, ONCE), 9, true);
+            run(&mut n, ms(1));
+            let got = n.fab().peek(at, 16).unwrap().to_vec();
+            // a word's bytes stand exchanged where the SDRAM keeps the word's value
+            let mut want: Vec<u8> = (1..=16).map(|b| if b <= bytes { b } else { 0 }).collect();
+            if port == 2 {
+                want.chunks_exact_mut(2).for_each(|w| w.swap(0, 1));
+            }
+            assert_eq!(got, want, "kind {kind} to {at:#x}");
+            assert_eq!(half(&n, TICKS).swap_bytes(), 1, "one block, one interrupt");
+            assert_eq!(n.fab().d.side.dma.n_elements, 4);
+        }
+    }
+}
+
+#[test]
+fn a_port_the_address_is_not_behind_stops_the_dma() {
+    // the dual-access RAM's port with an address of the SDRAM's
+    let mut n = node_with(&copies(1 << 9 | 1, 0x10_0040, ONCE), 24, true);
+    run(&mut n, ms(1));
+    let dma = &n.fab().d.side.dma;
+    assert_eq!((dma.n_elements, dma.n_refused), (0, 1));
+    assert_eq!(half(&n, SDRAM_BASE + 0x40), 0);
+}
+
+#[test]
 fn a_command_goes_to_and_fro() {
     let mut n = node(true);
     run(&mut n, ms(5));
@@ -242,35 +314,45 @@ fn an_access_without_an_entry_waits_for_the_mpu() {
     assert!(half(&n, COUNT) > 0);
 }
 
+/// The program with the timer and the mailbox, and the one whose DMA copies to the SDRAM without end.
+const STARTS: [fn() -> Omap1Node; 2] = [
+    || node(true),
+    || node_with(&copies(2 << 9 | 1, 0x10_0040, EVER), 9, true),
+];
+
 #[test]
 fn the_cuts_of_a_run_do_not_change_the_two() {
-    let (mut whole, mut cut) = (node(true), node(true));
-    run(&mut whole, ms(3));
-    let mut t = 0;
-    for step in (0u64..).map(|k| 1 + (k * 7_919) % 10_007) {
-        t = (t + step).min(ms(3).0);
-        run(&mut cut, Time(t));
-        if t == ms(3).0 {
-            break;
+    for start in STARTS {
+        let (mut whole, mut cut) = (start(), start());
+        run(&mut whole, ms(3));
+        let mut t = 0;
+        for step in (0u64..).map(|k| 1 + (k * 7_919) % 10_007) {
+            t = (t + step).min(ms(3).0);
+            run(&mut cut, Time(t));
+            if t == ms(3).0 {
+                break;
+            }
         }
+        same(&mut whole, &mut cut);
     }
-    same(&mut whole, &mut cut);
 }
 
 #[test]
 fn a_saved_node_goes_on_with_its_dsp() {
-    for t in [Time(ms(1).0 + 12_345), Time(ms(2).0 + 777), ms(3)] {
-        let mut a = node(true);
-        run(&mut a, t);
-        let mut b = node(true);
-        for (i, (_, s)) in saved(&mut a).iter().enumerate() {
-            let mut r = Loader::new("a node's section", s);
-            b.visit_section(i, &mut r);
-            assert_eq!((r.remaining(), r.into_error()), (0, None));
+    for start in STARTS {
+        for t in [Time(ms(1).0 + 12_345), Time(ms(2).0 + 777), ms(3)] {
+            let mut a = start();
+            run(&mut a, t);
+            let mut b = start();
+            for (i, (_, s)) in saved(&mut a).iter().enumerate() {
+                let mut r = Loader::new("a node's section", s);
+                b.visit_section(i, &mut r);
+                assert_eq!((r.remaining(), r.into_error()), (0, None));
+            }
+            b.loaded();
+            run(&mut a, ms(5));
+            run(&mut b, ms(5));
+            same(&mut a, &mut b);
         }
-        b.loaded();
-        run(&mut a, ms(5));
-        run(&mut b, ms(5));
-        same(&mut a, &mut b);
     }
 }

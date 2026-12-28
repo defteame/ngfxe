@@ -9,6 +9,7 @@
 
 use super::latches::{Block, Latch};
 
+pub mod dma;
 pub mod intc;
 pub mod mmu;
 pub mod timer;

@@ -14,17 +14,20 @@
 //!
 //! **Its own blocks** ([`crate::dsp::Side`]) go by the core's time, not the node's. While the core waits in `IDLE`
 //! they alone say when the DSP is next due; the line that moves then wakes it at that time.
+//!
+//! **Its DMA** works between the core's bundles: after one that reached a port, where one of its pieces ends, and in a
+//! device phase for the events of the chip's blocks (`Fab::dsp_dma`).
 
 use alloc::boxed::Box;
 use alloc::format;
 
 use ngfxe_cpu_c55x::{Config, Lead3, StackMode, Step, Stop};
 use ngfxe_emu_bus::{Fidelity, Rung};
-use ngfxe_emu_core::{AddrSpace, Processor, Time};
+use ngfxe_emu_core::{AddrSpace, Processor, Stream, Time};
 use ngfxe_ip_omap::omap1::clocks::DSP_EN;
 use ngfxe_isa_c55x::Unknown;
 
-use crate::dsp::{Boot, CPU_DOMAIN, DOMAINS, Does, boot_mode, clock_registers};
+use crate::dsp::{Boot, CPU_DOMAIN, DMA_DOMAIN, DOMAINS, Does, boot_mode, clock_registers};
 use crate::fabric::Fab;
 
 /// The run's known-limitations row.
@@ -91,7 +94,7 @@ impl Fab {
     }
 
     fn dsp_to(&mut self, core: &mut Core, to: Time) {
-        let mut turns = 0;
+        let (mut turns, mut when) = (0, Time::ZERO);
         while self.stop.is_none() {
             let side = &mut self.d.side;
             let waits = side.s.asleep || side.mmu.held();
@@ -108,7 +111,8 @@ impl Fab {
             }
             let at = if waits { due.max(from) } else { from };
             if due <= at {
-                turns += 1;
+                turns = if at > when { 1 } else { turns + 1 };
+                when = at;
                 if turns == TURNS {
                     self.cx
                         .fx
@@ -117,13 +121,66 @@ impl Fab {
                 }
                 side.advance(at, &mut self.cx);
                 self.drain();
+                self.dsp_dma(at);
                 if waits {
                     self.dsp_wakes(core, at);
                 }
                 continue;
             }
-            turns = 0;
             self.dsp_bundles(core, to.min(due));
+            self.dsp_dma(core.local());
+        }
+    }
+
+    /// The DMA's part of a device phase at `now`: the events the phase brought. Whether there was one.
+    pub(crate) fn dsp_dma_moves(&mut self, now: Time) -> bool {
+        let asked = self.d.side.asks != 0;
+        if asked {
+            self.dsp_dma(now);
+        }
+        asked
+    }
+
+    /// The DMA at `at`: the events that came and the pieces that are ready, each moved at once.
+    fn dsp_dma(&mut self, at: Time) {
+        let Some(clock) = self.d.side.clock else { return };
+        loop {
+            let side = &mut *self.d.side;
+            if side.asks != 0 {
+                let mut asks = core::mem::take(&mut side.asks);
+                let twice = core::mem::take(&mut side.twice);
+                while asks != 0 {
+                    let line = asks.trailing_zeros();
+                    asks &= asks - 1;
+                    for _ in 0..=twice >> line & 1 {
+                        side.dma.request(line as u16, at, &mut self.cx.fx);
+                    }
+                }
+                self.drain();
+            }
+            let side = &mut *self.d.side;
+            let Some(mut b) = side.dma.next_burst(side.s.istr & DMA_DOMAIN != 0) else {
+                return;
+            };
+            side.at = at;
+            let mut failed = false;
+            while b.count != 0 && !failed {
+                let e = b.element();
+                failed = !self.dsp_element(e);
+                if !failed {
+                    b.step();
+                } else if self.prints {
+                    let n = b.channel;
+                    self.cx.fx.print(
+                        Stream::Stderr,
+                        format_args!("dsp       DMA channel {n} stopped at {e:X?}"),
+                    );
+                }
+            }
+            self.d.side.dma.done(&b, failed, at, clock, &mut self.cx.fx);
+            self.drain();
+            // served here: no bundle need stop for it
+            let _ = self.cx.fx.take_touched();
         }
     }
 
