@@ -12,9 +12,9 @@ export { SYNC_FILES_MAX };
 export const SYNC = "Synchronisation…";
 export const SYNC_TITLE = "Synchronisation";
 
-/** Atop the dialog: whose the lists are, and what the phone does with them. */
+/** Atop the dialog: what SyncML does with the lists, how that differs from copying files, and whose the lists are. */
 export const SYNC_HOLDS =
-  "The phone's Sync program keeps its contacts and calendar the same as the lists below. They stay inside ngfxe.";
+  "SyncML keeps contacts and calendar the same on the phone and in the lists below, entry by entry. It copies no files; those are under Phone content. The lists stay inside ngfxe.";
 
 /** After it: where the phone starts it, by the names the phones' menus give their Sync programs. */
 export const SYNC_START = "Start it on the phone: Synchronise, under Synchronisation or Sync in its menu.";

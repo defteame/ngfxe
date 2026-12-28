@@ -338,11 +338,12 @@ link on the operator's home page, plays 32 seconds of test sounds from inside ng
 7610 gets its access point with the operator's settings. On the 6600 choose it once: open RealOne, then *Options*,
 *Settings*, *Connection*, *Network*, and set *Default access point* to *ngfxe*.
 
-The same three phones and the 6220, 6610i, 7250i, 5140, 3220 and 6020 have a Sync program. *Synchronisation…*, under
-*Network* too, holds contacts, calendar entries and to-dos inside ngfxe: add .vcf, .vcs or .ics files there, then
-synchronise on the phone, and both have the same. The phone's own entries come there too, its notes among them if its
-Sync program has them, and *Save all* saves them as files: what address books and calendars import, and a text for each
-note. To delete an entry, delete it on the phone: the next synchronisation takes it away here too.
+The same three phones and the 6220, 6610i, 7250i, 5140, 3220 and 6020 have a Sync program, which uses SyncML.
+*Synchronisation…*, under *Network* too, holds contacts, calendar entries and to-dos inside ngfxe: add .vcf, .vcs or
+.ics files there, then synchronise on the phone, and both have the same. The phone's own entries come there too, its
+notes among them if its Sync program has them, and *Save all* saves them as files: what address books and calendars
+import, and a text for each note. To delete an entry, delete it on the phone: the next synchronisation takes it away
+here too.
 
 The phone's menu has it under *Synchronisation* in *Organiser* or *Extras*, and under *Connect.* on the 7610 and the
 6600. Choose *Synchronise*; on the 3220 and the 6020 it is under *Server sync*. If the phone asks what to synchronise,
