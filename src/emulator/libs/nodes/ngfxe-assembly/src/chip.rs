@@ -9,6 +9,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use ngfxe_card::disk::Disk;
 use ngfxe_desc::media::{self, slot};
 use ngfxe_desc::{Board, ResolvedNode, SocKind};
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions};
@@ -38,8 +39,8 @@ const WITHIN_S: u64 = 60;
 pub struct LaidChip {
     /// Its media-set key (`ape.nand`).
     pub slot: String,
-    /// Its bytes, as the node's medium holds them.
-    pub bytes: Vec<u8>,
+    /// Its file (`docs/formats/diskonchip.md`): the chip as a phone is made with it.
+    pub file: Vec<u8>,
     /// How long the loader worked, in the phone's milliseconds.
     pub ms: u64,
     /// The pages it programmed.
@@ -54,7 +55,7 @@ impl core::fmt::Debug for LaidChip {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("LaidChip")
             .field("slot", &self.slot)
-            .field("bytes", &format_args!("[{} bytes]", self.bytes.len()))
+            .field("file", &format_args!("[{} bytes]", self.file.len()))
             .field("ms", &self.ms)
             .field("programs", &self.programs)
             .field("erases", &self.erases)
@@ -108,11 +109,12 @@ pub fn lay_chip(
     bytes.resize(usize::try_from(chip.len()).unwrap_or(0), 0);
     chip.read_at(0, &mut bytes)
         .map_err(|e| format!("the DiskOnChip: {e}"))?;
+    let file = Disk::open(&bytes).map_err(|e| format!("{e}"))?.to_file();
     let doc = n.fab().d.doc.as_ref();
     let figures = doc.map_or((0, 0, 0), |d| (d.n_programs, d.n_erases, d.n_unmodelled));
     Ok(Some(LaidChip {
         slot: format!("{}.{}", node.node.id, slot::NAND),
-        bytes,
+        file,
         ms,
         programs: figures.0,
         erases: figures.1,

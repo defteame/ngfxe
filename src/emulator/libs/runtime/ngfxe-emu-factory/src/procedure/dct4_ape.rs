@@ -18,8 +18,8 @@
 //! by no code of ngfxe's, and two lays of the same files give the same chip. A command of the loader's that the chip's
 //! model does not carry fails the lay.
 //!
-//! The die is the modem's NOR (`final.nor`) and the engine's DiskOnChip beside it (`final.nand`). The phone was never
-//! started, so its first start is its person's: it is a bring-up die, never published.
+//! The die is the modem's NOR (`final.nor`) and the engine's DiskOnChip beside it (`final.nand`, the chip's file,
+//! `docs/formats/diskonchip.md`). The phone was never started, so its first start is its person's: it is a bring-up die, never published.
 
 use ngfxe_desc::{Build, ImageRole, ProcedureId, Product};
 use ngfxe_digest::sha256_hex;
@@ -239,7 +239,7 @@ pub(crate) fn build(
         engine.files.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", "),
     ));
     let chip = lay_engine(r, host, &engine)?;
-    let other = fingerprint(&chip.bytes);
+    let other = fingerprint(&chip.file);
     say.line(format!(
         "lay: {}: {} (SHA-256), {} pages programmed and {} blocks erased in {} ms of the phone's",
         chip.slot, other.sha256, chip.programs, chip.erases, chip.ms
@@ -247,7 +247,7 @@ pub(crate) fn build(
     say.progress(Progress::Laid);
     let die_sha = sha256_hex(&die).to_string();
     let golden = make::say_die(r, &die_sha, &mut say);
-    let others = [(chip.slot, chip.bytes)];
+    let others = [(chip.slot, chip.file)];
     let mut stamp = make::stamp(
         r,
         &key,
