@@ -9,7 +9,10 @@ use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{Attach, Endpoint, Fact, LinkKind, Part, PartRef, ResolvedNode};
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_part_audio::aic23b;
+use ngfxe_part_input::cop8;
 use ngfxe_part_mem::docg3::MODEL_KEY;
+
+use crate::keys::RESET_PIN;
 
 /// One floor of a DiskOnChip, data bytes.
 const FLOOR: u64 = 64 << 20;
@@ -25,6 +28,8 @@ pub struct BoardFacts {
     pub doc: Option<DocFacts>,
     /// The I²C address of the audio codec; `None` when the board has none.
     pub codec: Option<u8>,
+    /// The keyboard's own controller on the I²C; `None` when the board has none.
+    pub keyboard: Option<KeyboardFacts>,
     /// The links to the board's other node, where the board has one.
     pub links: Option<LinkPins>,
 }
@@ -38,6 +43,17 @@ pub struct LinkPins {
     pub wake_in: u8,
     /// The far end holds this chip's reset.
     pub purx: bool,
+}
+
+/// The controller of a board's keyboard.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct KeyboardFacts {
+    /// Its I²C address.
+    pub address: u8,
+    /// The MPUIO line its interrupt output is on.
+    pub irq_mpuio: u8,
+    /// The GPIO line its reset input is on.
+    pub reset_gpio: u8,
 }
 
 /// A board's DiskOnChip.
@@ -65,6 +81,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut sdram = None;
     let mut doc = None;
     let mut codec = None;
+    let mut keyboard = None;
     for part in n.node.parts.iter().copied() {
         for a in part.attach {
             let Attach::Omap1(point) = a else {
@@ -84,6 +101,19 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                 Omap1Point::Codec { address } => {
                     if codec.replace(audio_codec(part, address)?).is_some() {
                         return Err(err("two audio codecs on the board"));
+                    }
+                    continue;
+                }
+                Omap1Point::KeyController {
+                    address,
+                    irq_mpuio,
+                    reset_gpio,
+                } => {
+                    if keyboard
+                        .replace(key_controller(part, address, irq_mpuio, reset_gpio)?)
+                        .is_some()
+                    {
+                        return Err(err("two keyboard controllers on the board"));
                     }
                     continue;
                 }
@@ -112,6 +142,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         sdram_bytes,
         doc,
         codec,
+        keyboard,
         links: link_pins(n)?,
     })
 }
@@ -188,6 +219,42 @@ fn audio_codec(part: &Part, address: &Fact<u8>) -> Result<u8, NodeRefusal> {
         return Err(err(format!("{}: no address 0x{address:02X} of its", chip.name)));
     }
     Ok(address)
+}
+
+/// The keyboard's controller `part`, at `address`, its lines on `irq_mpuio` and `reset_gpio`.
+fn key_controller(
+    part: &Part,
+    address: &Fact<u8>,
+    irq_mpuio: &Fact<u8>,
+    reset_gpio: &Fact<u8>,
+) -> Result<KeyboardFacts, NodeRefusal> {
+    let need = |f: &Fact<u8>, what| f.require(what).map_err(|m| err(m.to_string()));
+    let Some(PartRef::KeyController(chip)) = part.fit.default_part() else {
+        return Err(err(
+            "the part at the keyboard controller's point is no keyboard controller",
+        ));
+    };
+    if chip.model.value().map(|k| k.0) != Some(cop8::MODEL_KEY) {
+        return Err(err(format!("{}: no model for its key in this build", chip.name)));
+    }
+    let facts = KeyboardFacts {
+        address: need(address, "the keyboard controller's address")?,
+        irq_mpuio: need(irq_mpuio, "the keyboard controller's interrupt line")?,
+        reset_gpio: need(reset_gpio, "the keyboard controller's reset line")?,
+    };
+    if facts.irq_mpuio >= 16 {
+        return Err(err(format!(
+            "{}: no line MPUIO{} on the chip",
+            chip.name, facts.irq_mpuio
+        )));
+    }
+    if facts.reset_gpio != RESET_PIN {
+        return Err(err(format!(
+            "{}: its reset is on GPIO{}, and the node knows the chip's pull on GPIO{RESET_PIN} alone",
+            chip.name, facts.reset_gpio
+        )));
+    }
+    Ok(facts)
 }
 
 /// The DiskOnChip `part` at chip select `cs`, its interrupt on `irq_gpio`.

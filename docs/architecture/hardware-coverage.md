@@ -609,7 +609,6 @@ An order that completes the most product types soonest. Over the 30 product type
 | a TIKU block table, 57 rows | F | 5 | 5 | 2 | ngfxe-node-tiku, the SoC table drafted from the region table (survey:tiku-wd2) |
 | a sensor on the OMAP1510's camera port | N | 5 | 5 | 0 | ngfxe-part-camera::sensor at the camera port of ngfxe-ip-omap, on ngfxe-node-omap1 (design:architecture; design:multi-node) |
 | colour 640 x 200 | P | 5 | 4 | 0 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
-| COP8 keyboard controller | P | 5 | 4 | 0 | ngfxe-part-input::cop8: a keyboard controller at its bus, necessary HLE with a debt row (design:architecture; design:outer-layers; survey:tiku-wd2) |
 | the fold-out keyboard's flip microcontroller | P | 5 | 5 | 0 | ngfxe-part-input: a keyboard controller on pins (the pin kit), necessary HLE with a debt row (design:architecture; design:outer-layers; survey:tiku-wd2) |
 | two DSP programs, both with the C-DSP head | F | 5 | 5 | 0 | ngfxe-subsys-lead3 with two instances, as lead3-two-programs; the head form to be read first (survey:tiku-wd2) |
 | LMBTB016 module | P | 5 | 5 | 0 | ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2) |
@@ -778,7 +777,6 @@ An order that completes the most product types soonest. Over the 154 product typ
 | RAP3G v3.0 | F | 5 | 5 | 0 | ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1)) |
 | colour 352 x 416 | P | 4 | 4 | 0 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
 | TMP105 temperature sensor | P | 4 | 4 | 0 | ngfxe-part-sensor: a module on a transaction-level I2C target (design:architecture; with its phone) |
-| COP8 keyboard controller | P | 3 | 3 | 0 | ngfxe-part-input::cop8: a keyboard controller at its bus, necessary HLE with a debt row (design:architecture; design:outer-layers; survey:tiku-wd2) |
 | RAP3GS v3.02 | F | 3 | 3 | 0 | ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1)) |
 | CSR BlueCore7 (BC7820, with FM) | P | 2 | 2 | 0 | ngfxe-part-wireless: an HCI controller stub at a UART (survey:tiku-wd2's pattern) |
 | Broadcom BCM4329 (WLAN and Bluetooth) | P | 2 | 2 | 0 | ngfxe-part-wireless: a WLAN controller that takes its software from the host, high-level first; WLAN and Bluetooth in one chip are one module (design:architecture; survey:tiku-wd2's pattern) |

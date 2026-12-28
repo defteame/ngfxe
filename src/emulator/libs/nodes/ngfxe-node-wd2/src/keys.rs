@@ -220,6 +220,14 @@ pub(crate) fn keys(n: &ResolvedNode) -> Result<BoardKeys, NodeRefusal> {
             KeyWire::Pmic(PmicInput::Hook) => KeyLine::Plug(Plug::Hook),
             KeyWire::Pmic(PmicInput::SimOut) => KeyLine::Plug(Plug::SimOut),
             KeyWire::UsbCable => KeyLine::UsbCable,
+            KeyWire::Controller { number } => {
+                return Err(refuse(
+                    key,
+                    format!(
+                        "is number {number} of a keyboard with a controller of its own, which the WD2 node does not have"
+                    ),
+                ));
+            }
             KeyWire::Line { port, bit } => {
                 return Err(refuse(
                     key,

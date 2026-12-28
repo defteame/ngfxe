@@ -1340,9 +1340,12 @@ items:
     model: null
     lands_in: null
   - id: "kbd-cop8"
-    status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-input::cop8: a keyboard controller at its bus, necessary HLE with a debt row (design:architecture; design:outer-layers; survey:tiku-wd2)"
+    status: "modelled"
+    model: "ngfxe-part-input::cop8: what the 9500's driver takes from it on I2C, its keys, its lid and its reset line; its own program is not at hand and does not run"
+    lands_in: null
+    code:
+      - "ngfxe-parts::omap1::COP8TAC9"
+      - "ngfxe-part-input::cop8::KeyController"
     processor:
       first: "part-model"
       later: "a core only if a dump of its program appears"

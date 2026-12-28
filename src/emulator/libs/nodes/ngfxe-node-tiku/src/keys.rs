@@ -105,6 +105,12 @@ pub(crate) fn keys(n: &ResolvedNode) -> Result<Vec<(u16, KeyLine)>, NodeRefusal>
                     ));
                 }
                 KeyWire::UsbCable => KeyLine::Plug(Plug::Usb),
+                KeyWire::Controller { number } => {
+                    return Err(refuse(
+                        key,
+                        format!("is number {number} of a keyboard with a controller of its own, which the TIKU node does not have"),
+                    ));
+                }
                 KeyWire::Line { port, bit } if port <= 1 && bit <= 7 => KeyLine::Line { port, bit },
                 KeyWire::Line { port, bit } => {
                     return Err(refuse(

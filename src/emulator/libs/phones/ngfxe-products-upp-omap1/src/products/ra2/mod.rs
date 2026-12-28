@@ -6,12 +6,13 @@
 //! engine ([`APE`]) is an OMAP1510 with SDRAM, a DiskOnChip and a card. XBUS (a UART), XABUS (PCM) and the modem's
 //! PURX, which reaches the application engine about 130 ms late, join them; the sleep clock comes from the modem too.
 //! Both displays are on the application engine (the PDA panel on the LCD controller; the cover panel, Nokia's "CMT
-//! display", on the uWire's chip select 0), and so are the keys except the power key. The lights, the vibra and the
-//! headset are on the modem's UEM: its Dlight and Klight outputs enable the LED driver "under APE control", and the
-//! accessory's lines reach its Pop-Port inputs.
+//! display", on the uWire's chip select 0), and so are the keys except the power key (`keypad`). The lights, the
+//! vibra and the headset are on the modem's UEM: its Dlight and Klight outputs enable the LED driver "under APE
+//! control", and the accessory's lines reach its Pop-Port inputs.
 //!
-//! **What runs**: the modem alone. No crate models the OMAP1510, so the pairing declares the application engine absent:
-//! no display, no key but the power key, and no answer on XBUS. The board's links end at that node, so none is built.
+//! **What runs**: the modem alone where the pairing says so, as it does for every build: it declares the application
+//! engine absent, so there is no display, no key but the power key and no answer on XBUS. `ngfxe-node-omap1` builds
+//! that engine beside the modem where a start is given for it.
 //!
 //! Written from the product catalog's folder `dct4/9500-ra2` (the L3/L4 manual's issue 1: the baseband chapter, the
 //! parts list; SB-018 and the census of its builds), the hardware matrix's 9500 row and ngfxe's reading of its images
@@ -26,9 +27,7 @@
 //! - Which node consumes the sleep clock: a clock names its source, not its sink.
 //! - The application engine's 12 MHz crystal, read but with no role to write it in (a node's own reference is none of
 //!   `ClockRole`'s).
-//! - The application engine's keys: the cover keypad on the OMAP's 6 × 5 matrix and the QWERTY keyboard behind a COP8
-//!   controller on I²C. The matrix's positions are not read, and no `KeyWire` names a key behind a controller.
-//! - The COP8, the WLAN, the Bluetooth chip and the camera, all on the application engine.
+//! - The WLAN, the Bluetooth chip and the camera, all on the application engine.
 //! - The vibra, which the folder leaves unread.
 
 use ngfxe_desc::companion::uem::{
@@ -40,8 +39,8 @@ use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Abilities, Accessory, AccessoryKind, Attach, Band, Board, BusKind, Clock, ClockGraph, ClockRole, ClockSource,
     Companion, CompanionPin, CompanionSetup, Connector, ConnectorKind, ConnectorPoint, DspDefaults, DspImpl, Endpoint,
-    Ev, Fact, FirmwarePairing, Fitment, ImageIdentity, ImageRole, Key, KeyFunction, KeyWire, Keypad, Link, LinkKind,
-    NavKey, NetRole, Node, Part, PartRef, PmicInput, PointAt, Product, RadioSystem,
+    Ev, Fact, FirmwarePairing, Fitment, ImageIdentity, ImageRole, KeyFunction, Link, LinkKind, NetRole, Node, Part,
+    PartRef, PointAt, Product, RadioSystem,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_PBGA173;
 use ngfxe_parts::{audio, nor, omap1, power, rf, uem};
@@ -56,6 +55,8 @@ macro_rules! folder {
         concat!("the product catalog, its folder dct4/9500-ra2, ", $cell)
     };
 }
+
+mod keypad;
 
 /// Evidence for the CMT-APE interface, from the baseband chapter.
 const LINKS: &str = folder!(
@@ -311,13 +312,32 @@ static N4100: Part = Part {
     )),
 };
 
+/// D1010, the keyboard's controller on the keyboard's own board, on the OMAP's I²C. It tells of the lid too.
+static D1010: Part = Part {
+    refdes: Fact::c("D1010", "doc:ra2/Schematics 2.0"),
+    fit: Fitment::One(PartRef::KeyController(&omap1::COP8TAC9)),
+    attach: &[Attach::Omap1(Omap1Point::KeyController {
+        address: Fact::c(0x56, KEYBOARD_DRIVER),
+        irq_mpuio: Fact::c(2, KEYBOARD_DRIVER),
+        reset_gpio: Fact::c(14, KEYBOARD_DRIVER),
+    })],
+    ev: Ev::c(folder!(
+        "parts.keypad: 'QWERTY keyboard on its own PWB behind a COP8 keyboard controller ... on I2C + an interrupt line, \
+         which also reads the lid hall switch' (the baseband chapter pp. 15-16)"
+    )),
+};
+
+/// Why the keyboard's controller is at this address and these lines.
+const KEYBOARD_DRIVER: &str = "survey:9500 (the software, 05.22: its EKeyb.dll reads a byte from address 0x56 for each \
+                               rise of MPUIO2, and pulses GPIO 14 to reset the controller) [C:fw]";
+
 /// The application-engine node: HELEN V1 OMAP1510. The documents name no PMIC for it ("PURX and SleepClk come from the
 /// CMT"; its rails are discrete regulators), so it lists no companion; the type cannot tell that from "none read".
 pub static APE: Node = Node {
     id: "ape",
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
-    parts: &[&D5000, &D5080, &I013, &I006, &N4100],
+    parts: &[&D5000, &D5080, &I013, &I006, &N4100, &D1010],
     links: &[],
     lights: &[],
 };
@@ -482,66 +502,7 @@ const SB_018: Ev = Ev::c(
      I/O only with UEMKEdge)",
 );
 
-// --- the keys and connectors on the modem ----------------------------------------------------------------------------
-
-/// An input of the modem's power chip named as a key.
-macro_rules! input {
-    ($name:literal, $function:ident, $input:ident, $cell:literal) => {
-        Key {
-            name: $name,
-            functions: &[KeyFunction::$function],
-            wires: &[("cmt", KeyWire::Pmic(PmicInput::$input))],
-            ev: Ev::c(folder!($cell)),
-        }
-    };
-}
-
-/// The keys on the modem: the power key, the charger, a headset and its button, and the SIM card out of its holder. A
-/// key's index is its id in replay logs.
-static KEYPAD: Keypad = Keypad {
-    keys: &[
-        input!(
-            "power",
-            Power,
-            Pwronx,
-            "parts.keypad: 'power key on the UEM's PWRONX (CMT)' (the baseband chapter p. 36)"
-        ),
-        input!(
-            "charger",
-            Charger,
-            Charger,
-            "parts.battery: '2-wire charging' (the baseband chapter p. 30); silicon.pmic: the UEM's charger"
-        ),
-        input!(
-            "headset",
-            Headset,
-            Headset,
-            "parts.connector: 'Pop-Port: ... ACI' (the baseband chapter pp. 32-35); the modem's software has the \
-             driver of that line (census:dct4), so it ends in the modem's UEM"
-        ),
-        input!(
-            "hook",
-            Hook,
-            Hook,
-            "parts.audio: the microphone for calls is the UEM's codec's (the baseband chapter pp. 12-14), whose \
-             HOOKINT reads a headset's button on every phone with a UEM (survey:boards)"
-        ),
-        input!(
-            "simout",
-            SimOut,
-            SimOut,
-            "parts.battery: 'SIM 1.8/3 V on the CMT (UEM + UPP)' (the baseband chapter p. 10)"
-        ),
-    ],
-    titles: &[],
-    places: &[],
-    nav: Fact::d(
-        NavKey::Apart,
-        "design:architecture: the modem has no key but the power key; the navigation keys are the application engine's, \
-         and that node is absent",
-    ),
-    start_hold_ms: Keypad::START_HOLD_MS,
-};
+// --- the connectors on the modem --------------------------------------------------------------------------------------
 
 /// A line to a pin of the modem's power chip, its first companion.
 const fn uem_line(line: &'static str, pin: UemPin, ev: Ev) -> ConnectorPoint {
@@ -666,7 +627,7 @@ pub static RA2_R1: Board = Board {
     bands: BANDS,
     step_node: &CMT,
     ui_node: &APE,
-    keys: &KEYPAD,
+    keys: &keypad::KEYPAD,
     battery: Some(&power::BP5L_1300MAH),
     draw_ma: Fact::s(
         15,
@@ -698,7 +659,7 @@ pub static PRODUCT: Product = Product {
         dsp: DspDefaults::All(DspImpl::Lle),
         ev: Ev::c(folder!(
             "builds.yaml: its eight modem images spell RA-2; the modem's DSP runs its own code (design:architecture), \
-             and the application engine is absent, as no crate models its die"
+             and the application engine is absent: a pairing reads the modem's image alone"
         )),
     }],
     builds: &[],

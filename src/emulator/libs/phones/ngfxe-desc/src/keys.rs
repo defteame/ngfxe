@@ -24,9 +24,9 @@ use crate::fact::{Ev, Fact, FactValue};
 pub enum KeyWire {
     /// A keypad matrix position, in the firmware's bits.
     Matrix {
-        /// The column: a port 0 bit.
+        /// The column: a port 0 bit; on an OMAP a line of its keyboard's outputs (KBC).
         col: u8,
-        /// The row: a port 1 bit.
+        /// The row: a port 1 bit; on an OMAP a line of its keyboard's inputs (KBR).
         row: u8,
     },
     /// An input of the node's PMIC.
@@ -63,6 +63,12 @@ pub enum KeyWire {
     },
     /// The cable at the node's USB device controller; held = plugged in.
     UsbCable,
+    /// A key of a keyboard behind a controller of its own ([`PartRef::KeyController`](crate::part::PartRef)): the node
+    /// hears of it from the controller.
+    Controller {
+        /// Its number in what the controller tells.
+        number: u8,
+    },
 }
 
 impl KeyWire {
@@ -714,6 +720,10 @@ impl DigestRecord for KeyWire {
                 w.field("row", row);
             }
             KeyWire::UsbCable => w.variant("usb-cable"),
+            KeyWire::Controller { number } => {
+                w.variant("controller");
+                w.field("number", number);
+            }
         }
     }
 }

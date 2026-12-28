@@ -51,7 +51,8 @@ use ngfxe_desc::{
     Product, RamDie, RfPart, SiliconRev, SocFacts, Tag, Variant,
 };
 use ngfxe_desc::{
-    AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, MmcInterfacePart, UsbControllerPart, UsbTransceiverPart,
+    AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, KeyControllerPart, MmcInterfacePart, UsbControllerPart,
+    UsbTransceiverPart,
 };
 
 #[derive(Default)]
@@ -1178,6 +1179,15 @@ impl Walker {
                     self.fact(&format!("{what}.uwire.view"), view);
                 }
                 Omap1Point::Codec { address } => self.fact(&format!("{what}.codec.address"), address),
+                Omap1Point::KeyController {
+                    address,
+                    irq_mpuio,
+                    reset_gpio,
+                } => {
+                    self.fact(&format!("{what}.key_controller.address"), address);
+                    self.fact(&format!("{what}.key_controller.irq_mpuio"), irq_mpuio);
+                    self.fact(&format!("{what}.key_controller.reset_gpio"), reset_gpio);
+                }
                 Omap1Point::Mmc { host } => self.fact(&format!("{what}.mmc.host"), host),
                 Omap1Point::Emiff | Omap1Point::Lcd | Omap1Point::Nand => {}
             },
@@ -1206,6 +1216,16 @@ impl Walker {
         } = x;
         self.fact(&format!("{what}.usb_controller.nokia_code"), nokia_code);
         self.fact(&format!("{what}.usb_controller.model"), model);
+    }
+
+    fn key_controller(&mut self, what: &str, x: &KeyControllerPart) {
+        let KeyControllerPart {
+            name: _,
+            nokia_code,
+            model,
+        } = x;
+        self.fact(&format!("{what}.key_controller.nokia_code"), nokia_code);
+        self.fact(&format!("{what}.key_controller.model"), model);
     }
 
     fn part_ref(&mut self, what: &str, p: &PartRef) {
@@ -1458,6 +1478,7 @@ impl Walker {
                 self.fact(&format!("{what}.amplifier.gain_q16"), gain_q16);
                 self.fact(&format!("{what}.amplifier.level_q16"), level_q16);
             }
+            PartRef::KeyController(x) => self.key_controller(what, x),
         }
     }
 

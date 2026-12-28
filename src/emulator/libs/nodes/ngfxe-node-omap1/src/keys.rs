@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The board's keys and its lid on the node: each key's wire resolved once from the board (`KeyLine`) and moved on a
+//! press, what the keys do to the chip's pins ([`Matrix`]), and the lines of the keyboard's controller.
+//!
+//! | Wire | What the node moves |
+//! |---|---|
+//! | `KeyWire::Matrix { col, row }` | the keyboard's own lines on MPUIO: `KBC` drives the columns, `KBR` reads the rows |
+//! | `KeyWire::Controller { number }` | the key of the keyboard's controller (`ngfxe_part_input::cop8`), on I²C |
+//!
+//! **The matrix.** A held key joins its column and its row, so the row is low while the chip drives that column low. A
+//! key that joins two rows through a third is not drawn \[S\].
+//!
+//! **The controller's lines.** Its interrupt output is an MPUIO pin. Its reset input is GPIO 14, which the board pulls
+//! up and the chip pulls down while its own pull is on: at the chip's reset, and until the software turns that pull off
+//! in the configuration module, the controller is held in reset \[C:doc: SPRU671 table 96; D: the chip's pull is the
+//! stronger, as the driver turns it off before it lets the line go\].
+//!
+//! **The lid** ([`LID`]) is the controller's to tell. A board starts with it open \[S\].
+
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_desc::{KeyWire, ResolvedNode};
+use ngfxe_emu_core::build::NodeRefusal;
+use ngfxe_emu_core::surface::{Applied, Input};
+use ngfxe_emu_state::Visit;
+use ngfxe_ip_omap::omap1::latches::{COMP_MODE_CTRL_0, Latches, NATIVE, PULL_DWN_CTRL_1};
+
+use crate::Omap1Node;
+use crate::board::BoardFacts;
+
+/// The lid's number among the node's switches ([`Input::Switch`]): its rest is closed.
+pub const LID: u16 = 0;
+
+/// The GPIO line the chip's pull [`RESET_PULL_OFF`] is on.
+pub(crate) const RESET_PIN: u8 = 14;
+/// `PULL_DWN_CTRL_1`'s bit that turns GPIO 14's pull off.
+const RESET_PULL_OFF: u32 = 1 << 1;
+
+/// The columns and the rows the chip has.
+const LINES: usize = 8;
+
+/// The section's version.
+pub(crate) const STATE_VERSION: u32 = 1;
+/// The section's leaf.
+pub(crate) const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("keys", STATE_VERSION);
+
+/// A key's wire as the node moves it.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub(crate) enum KeyLine {
+    /// A position of the keyboard's matrix.
+    Matrix {
+        /// The column.
+        col: u8,
+        /// The row.
+        row: u8,
+    },
+    /// A key of the keyboard's controller.
+    Controller {
+        /// Its number.
+        number: u8,
+    },
+}
+
+/// The matrix: the keys held.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Visit)]
+#[schema(prefix = "k->")]
+pub struct Matrix {
+    /// The rows whose keys are held, a bit each, by their column.
+    #[state]
+    held: [u8; LINES],
+}
+
+impl Matrix {
+    /// The rows' levels while the chip drives `columns`, a 0 a line that is low.
+    #[must_use]
+    pub fn rows(&self, columns: u8) -> u8 {
+        let joined = |(col, held): (usize, &u8)| if columns >> col & 1 == 0 { *held } else { 0 };
+        !self.held.iter().enumerate().map(joined).fold(0, |low, rows| low | rows)
+    }
+
+    /// The key at (`col`, `row`) goes down or up. Whether it moved.
+    fn key(&mut self, col: u8, row: u8, down: bool) -> bool {
+        let Some(held) = self.held.get_mut(usize::from(col)) else {
+            return false;
+        };
+        let was = *held;
+        *held = if down { was | 1 << row } else { was & !(1 << row) };
+        *held != was
+    }
+}
+
+/// Whether the chip's own pull holds the controller's reset line low.
+pub(crate) fn reset_pulled(config: &Latches) -> bool {
+    config.get(COMP_MODE_CTRL_0) != NATIVE || config.get(PULL_DWN_CTRL_1) & RESET_PULL_OFF == 0
+}
+
+/// The board's keys on node `n`, whose facts are `facts`: each key's index in the board's set with its wire.
+///
+/// # Errors
+///
+/// [`NodeRefusal`]: a wire the node does not move.
+pub(crate) fn keys(n: &ResolvedNode, facts: &BoardFacts) -> Result<Vec<(u16, KeyLine)>, NodeRefusal> {
+    let refuse = |key: usize, why: String| {
+        let name = n.board.keys.keys.get(key).map_or("?", |k| k.name);
+        NodeRefusal(format!("board {}: key '{name}' {why}", n.board.id))
+    };
+    n.key_wires()
+        .map(|(key, wire)| {
+            let line = match wire {
+                KeyWire::Matrix { col, row } if usize::from(col) < LINES && usize::from(row) < LINES => {
+                    KeyLine::Matrix { col, row }
+                }
+                KeyWire::Matrix { col, row } => {
+                    return Err(refuse(key, format!("is at ({col}, {row}), past the keyboard's matrix")));
+                }
+                KeyWire::Controller { number } if facts.keyboard.is_some() && number < ngfxe_part_input::cop8::KEYS => {
+                    KeyLine::Controller { number }
+                }
+                KeyWire::Controller { number } => {
+                    return Err(refuse(
+                        key,
+                        format!("is number {number} of a keyboard controller the board does not have"),
+                    ));
+                }
+                _ => return Err(refuse(key, String::from("is on a wire the OMAP1 node does not have"))),
+            };
+            let key = u16::try_from(key).map_err(|_| refuse(key, String::from("is past the 65,536th of its set")))?;
+            Ok((key, line))
+        })
+        .collect()
+}
+
+impl Omap1Node {
+    /// What a person moves on this node: its keys, the lid.
+    pub(crate) fn moved(&mut self, input: &Input) -> Applied {
+        let steps = self.fab().cx.steps;
+        let mut line = None;
+        let mut any = false;
+        match *input {
+            Input::Key { id, down } => {
+                let how = if down { "down" } else { "up" };
+                for i in 0..self.keys.len() {
+                    let (k, wire) = self.keys[i];
+                    if k != id {
+                        continue;
+                    }
+                    any = true;
+                    if self.press(wire, down) {
+                        line.get_or_insert_with(|| match wire {
+                            KeyLine::Matrix { col, row } => format!("KEY       step {steps} ({col},{row}) {how}"),
+                            KeyLine::Controller { number } => format!("KEY       step {steps} keyboard {number} {how}"),
+                        });
+                    }
+                }
+            }
+            Input::Switch { id: LID, position } => {
+                let Some(k) = &mut self.fab_mut().d.keyboard else {
+                    return Applied::Unsupported;
+                };
+                any = true;
+                let open = position != 0;
+                if k.lid(open) {
+                    let how = if open { "opened" } else { "closed" };
+                    line = Some(format!("KEY       step {steps} lid {how}"));
+                }
+            }
+            _ => {}
+        }
+        if line.is_some() {
+            self.settle();
+            return Applied::Done { line };
+        }
+        if any { Applied::Nothing } else { Applied::Unsupported }
+    }
+
+    /// Moves key `wire`. Whether it moved.
+    fn press(&mut self, wire: KeyLine, down: bool) -> bool {
+        let f = self.fab_mut();
+        match wire {
+            KeyLine::Matrix { col, row } => {
+                let now = f.now();
+                let d = &mut *f.d;
+                let Some(m) = &mut d.matrix else { return false };
+                if !m.key(col, row, down) {
+                    return false;
+                }
+                d.mpuio.drive_rows(m.rows(d.mpuio.columns), now, &mut f.cx.fx);
+                true
+            }
+            KeyLine::Controller { number } => {
+                let k = f.d.keyboard.as_mut();
+                k.and_then(|k| k.key(number, down)).unwrap_or(false)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A row is low while a key held on it has its column driven low, whichever of its keys that is.
+    #[test]
+    fn a_held_key_joins_its_column_and_its_row() {
+        let mut m = Matrix::default();
+        assert_eq!(m.rows(0), 0xFF);
+        assert!(m.key(2, 1, true) && !m.key(2, 1, true));
+        assert!(m.key(4, 1, true) && m.key(4, 0, true));
+        assert_eq!(m.rows(0), 0b1111_1100);
+        assert_eq!(m.rows(!(1 << 2)), 0b1111_1101);
+        assert_eq!(m.rows(!(1 << 4)), 0b1111_1100);
+        assert_eq!(m.rows(!(1 << 3)), 0xFF);
+        assert!(m.key(2, 1, false) && !m.key(8, 0, true));
+        assert_eq!(m.rows(!(1 << 2)), 0xFF);
+    }
+}

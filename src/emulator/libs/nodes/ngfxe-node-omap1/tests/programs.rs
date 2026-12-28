@@ -9,12 +9,13 @@
 mod support;
 
 use ngfxe_emu_core::build::LaidMedia;
-use ngfxe_emu_core::surface::PhoneIo as _;
+use ngfxe_emu_core::surface::{Applied, Input, PhoneIo as _};
 use ngfxe_emu_core::{DiagEvent, Node as _, NodeRun, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_ip_omap::omap1::clocks::{self, Dpll, status};
 use ngfxe_ip_omap::omap1::{gpio, i2c, intc, latches, mpuio, watchdog};
 use ngfxe_node_omap1::config::Start;
+use ngfxe_node_omap1::keys::LID;
 use ngfxe_node_omap1::map::CONFIG;
 use ngfxe_node_omap1::{DOC_SLOT, Omap1Node, SDRAM_BASE};
 use ngfxe_part_audio::aic23b;
@@ -570,6 +571,109 @@ fn a_program_sets_the_codec_s_register_over_i2c() {
     let default = Some(aic23b::DEFAULTS[aic23b::reg::RATE]);
     assert_eq!(send(own + 1, false), (i2c::flag::NACK, default));
     assert_eq!(send(own, true), set, "after the chip's reset");
+}
+
+/// A program that turns GPIO 14's pull off, then reads a byte from the keyboard's controller for each rise of its line
+/// and lays them at [`RESULT`], a half-word each.
+fn reads_the_keyboard() -> Start {
+    let mut a = Asm::default();
+    a.load(0, i2c::BASE).load(2, RESULT).load(5, CLKM);
+    a.put16(
+        5,
+        clocks::IDLECT2,
+        u32::from(clocks::enable::XORPCK | clocks::enable::PERCK),
+    );
+    a.load(7, latches::CONFIG.base);
+    a.load(12, 1 << 1).str(12, 7, latches::PULL_DWN_CTRL_1);
+    a.load(12, latches::NATIVE).str(12, 7, latches::COMP_MODE_CTRL_0);
+    a.load(6, mpuio::BASE).put16(6, mpuio::INT_EDGE, 1 << 2);
+    a.put16(0, i2c::CON, u32::from(i2c::con::EN));
+    a.put16(0, i2c::SCLL, 9).put16(0, i2c::SCLH, 9).put16(0, i2c::SA, 0x56);
+    let rise = a.here();
+    a.ldrh(3, 6, mpuio::GPIO_INT).op(0xE213_3004); // ANDS r3, r3, #4
+    a.branch(0, rise);
+    let go = i2c::con::EN | i2c::con::MST | i2c::con::STP | i2c::con::STT;
+    a.put16(0, i2c::CNT, 1).put16(0, i2c::CON, u32::from(go));
+    let byte = a.here();
+    a.ldrh(3, 0, i2c::STAT);
+    a.op(0xE213_3000 | u32::from(i2c::flag::RRDY)); // ANDS r3, r3, #RRDY
+    a.branch(0, byte);
+    a.ldrh(4, 0, i2c::DATA).strh(4, 2, 0).add(2, 2).branch(14, rise);
+    Start {
+        pieces: vec![(CODE, bytes(&a.done()))],
+        entry: CODE,
+        ..Start::default()
+    }
+}
+
+/// The keyboard's controller starts when the chip lets its reset line go, tells how the lid stands, then each key and
+/// the lid as they move; a key on the matrix pulls its row low under its own column. The run does not depend on how it
+/// is cut.
+#[test]
+fn a_program_hears_the_keys_and_the_lid() {
+    let key = |id, down| Input::Key { id, down };
+    let lid = |position| Input::Switch { id: LID, position };
+    let told = |n: &Omap1Node, count: u32| -> Vec<u32> {
+        let half = |i| word(n, RESULT + (i & !1) * 2) >> (16 * (i & 1)) & 0xFFFF;
+        (0..count).map(half).collect()
+    };
+    let play = |slice: Time| {
+        let mut n = support::keyed_node_of(reads_the_keyboard());
+        let to = |n: &mut Omap1Node, end: Time| {
+            while n.now() < end {
+                let h = Time(n.now().0 + slice.0).min(end);
+                run(n, h);
+            }
+        };
+        to(&mut n, ms(5));
+        assert_eq!(told(&n, 1), [0], "its program starts");
+        to(&mut n, ms(20));
+        assert_eq!(told(&n, 3), [0xF3, 0xE0, 0]);
+        let Applied::Done { line: Some(line) } = n.input(&key(1, true)) else {
+            panic!("the key moves")
+        };
+        assert!(
+            line.starts_with("KEY       step ") && line.ends_with(" keyboard 44 down"),
+            "{line}"
+        );
+        assert_eq!(n.input(&key(1, true)), Applied::Nothing);
+        to(&mut n, ms(22));
+        n.input(&key(1, false));
+        n.input(&lid(0));
+        assert_eq!(n.input(&lid(0)), Applied::Nothing);
+        to(&mut n, ms(30));
+        assert_eq!(told(&n, 6), [0xF3, 0xE0, 0x58, 0x59, 0xE1, 0]);
+
+        // the matrix: every column is low after a reset
+        assert_eq!(n.fab().d.mpuio.rows, 0xFF);
+        assert!(matches!(n.input(&key(0, true)), Applied::Done { .. }));
+        assert_eq!(n.fab().d.mpuio.rows, !(1 << 1));
+        to(&mut n, ms(31));
+        assert!(n.fab().d.mpuio.key_line, "the keyboard's interrupt");
+        for unknown in [key(2, true), key(9, true), Input::Switch { id: 1, position: 1 }] {
+            assert_eq!(n.input(&unknown), Applied::Unsupported);
+        }
+        saved(&mut n)
+    };
+    assert_eq!(play(ms(40)), play(Time(ms(1).0 / 7)));
+}
+
+/// With the chip's pull on its reset line the controller stays in its reset.
+#[test]
+fn the_keyboard_s_controller_waits_for_its_reset_line() {
+    let mut a = Asm::default();
+    a.branch(14, 0);
+    let mut n = support::keyed_node_of(Start {
+        pieces: vec![(CODE, bytes(&a.done()))],
+        entry: CODE,
+        ..Start::default()
+    });
+    run(&mut n, ms(30));
+    n.input(&Input::Key { id: 1, down: true });
+    run(&mut n, ms(31));
+    let mut never = n.fab().d.keyboard.clone().unwrap();
+    assert!(!never.asks());
+    assert!(never.reset(true, ms(31)), "it was held");
 }
 
 /// The DiskOnChip's medium is the node's, erased where a build lays none; one of another size is refused.

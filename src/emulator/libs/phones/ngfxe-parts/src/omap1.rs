@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! OMAP1 parts: the application engine of the DCT-4 Communicators, HELEN1 (an OMAP1510), with its DiskOnChip, SDRAM and
-//! two panels.
+//! OMAP1 parts: the application engine of the DCT-4 Communicators, HELEN1 (an OMAP1510), with its DiskOnChip, SDRAM,
+//! two panels and keyboard controller.
 //!
 //! Read on one Communicator's parts list (the matrix row whose main ASIC is 4371105, its "PDA" side) and the family
-//! survey. No model answers for any of them yet: a board that fits them runs with the node absent.
+//! survey. `ngfxe-node-omap1` models the die, the SDRAM, the DiskOnChip and the keyboard controller; no model answers
+//! for the panels yet.
 
 use ngfxe_desc::soc::omap1::Omap1RevFacts;
 use ngfxe_desc::{
     CellSize, CoreFacts, CoreIds, CoreKind, DspBody, DspFacts, DspKind, DspProgramHome, DspRole, DspRom, Endian, Ev,
-    Fact, MemPackage, ModelKey, NandKind, NandPart, OmapSubsystemFacts, PanelPart, RamDie, RamKind, SiliconRev,
-    SocFacts, SocKind,
+    Fact, KeyControllerPart, MemPackage, ModelKey, NandKind, NandPart, OmapSubsystemFacts, PanelPart, RamDie, RamKind,
+    SiliconRev, SocFacts, SocKind,
 };
 
 /// The matrix row the facts below are read from.
@@ -167,4 +168,15 @@ pub static CMT_LCD_4850827: PanelPart = PanelPart {
          interface' (the baseband chapter pp. 14-16, 38-43)",
     ),
     glass: None,
+};
+
+/// The keyboard's controller, a COP8TAC9 whose flash holds Nokia's program, on the keyboard's own board. A mask-ROM
+/// COP8TAC5 replaced it in later phones (SB-019) (`ngfxe_part_input::cop8`).
+pub static COP8TAC9: KeyControllerPart = KeyControllerPart {
+    name: "COP8TAC9HYQ",
+    nokia_code: Fact::Unknown("the parts list has the keyboard's board as a whole (9517334), not its parts"),
+    model: Fact::c(
+        ModelKey("cop8"),
+        "doc:ra2/Schematics 2.0 (D1010); doc:ra2/SB-019 PDA keyboard controller p. 1",
+    ),
 };

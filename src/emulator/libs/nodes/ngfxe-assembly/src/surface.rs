@@ -296,8 +296,12 @@ mod tests {
                 b.id
             );
             assert_eq!((s.nodes(), s.sensor_node()), (&[id][..], 0), "{}", b.id);
-            // every key of the board is routed to that node
-            assert!(b.keys.keys.iter().all(|k| k.nodes_among(s.nodes()).eq([0])), "{}", b.id);
+            // every key of the board is routed to that node, or to another of the board's own
+            let own: Vec<_> = b.nodes.iter().map(|n| n.id).collect();
+            for k in b.keys.keys {
+                let here = k.nodes_among(s.nodes()).eq([0]);
+                assert!(here || k.nodes_among(&own).next().is_some(), "{}: {}", b.id, k.name);
+            }
             assert_eq!(s.qualify(0, "nor"), alloc::format!("{id}.nor"), "{}", b.id);
             assert_eq!(s.resolve(&alloc::format!("{id}.dsp")), Some((0, "dsp")), "{}", b.id);
             assert_eq!(s.resolve("ape.dsp"), None);

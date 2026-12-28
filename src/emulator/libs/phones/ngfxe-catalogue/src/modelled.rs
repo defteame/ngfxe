@@ -156,6 +156,7 @@ pub(crate) fn part_models(node: &Node) -> Vec<(&'static str, &'static str, &'sta
                 PartRef::UsbTransceiver(x) => out.push(("USB transceiver", x.name, &x.model)),
                 PartRef::UsbController(x) => out.push(("USB controller", x.name, &x.model)),
                 PartRef::Amplifier(x) => out.push(("loudspeaker amplifier", x.name, &x.model)),
+                PartRef::KeyController(x) => out.push(("keyboard controller", x.name, &x.model)),
                 PartRef::Mem(_)
                 | PartRef::CameraModule(_)
                 | PartRef::Ir(_)

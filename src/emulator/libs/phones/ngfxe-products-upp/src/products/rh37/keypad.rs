@@ -139,6 +139,7 @@ mod tests {
                 KeyWire::Pin { bank, line } => assert_eq!((k.name, bank, line), ("select", 0, 0)),
                 KeyWire::PinMatrix { .. } => panic!("{}: a matrix column on a pin", k.name),
                 KeyWire::UsbCable => panic!("{}: no USB controller", k.name),
+                KeyWire::Controller { .. } => panic!("{}: no keyboard controller", k.name),
                 KeyWire::Pmic(_) => {
                     let theirs = KEYPAD_22
                         .keys

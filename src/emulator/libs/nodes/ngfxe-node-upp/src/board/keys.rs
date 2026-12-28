@@ -57,6 +57,16 @@ pub(super) fn keys(board: &'static Board, node: &'static Node) -> Result<Vec<(u1
                         ),
                     ));
                 }
+                KeyWire::Controller { number } => {
+                    return Err(missing(
+                        "the keys",
+                        format!(
+                            "key '{}' is number {number} of a keyboard with a controller of its own, which the UPP node \
+                             does not have",
+                            name(key)
+                        ),
+                    ));
+                }
                 KeyWire::Line { port, bit } if port < 2 && bit < 8 => KeyLine::Line { port, bit },
                 KeyWire::Line { port, bit } => {
                     return Err(missing(

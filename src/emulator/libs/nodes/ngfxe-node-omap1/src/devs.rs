@@ -27,11 +27,14 @@ use ngfxe_ip_omap::omap1::ulpd::Ulpd;
 use ngfxe_ip_omap::omap1::uwire::Uwire;
 use ngfxe_ip_omap::omap1::watchdog::{self, Watchdog};
 use ngfxe_part_audio::Aic23b;
+use ngfxe_part_input::KeyController;
 use ngfxe_part_mem::docg3::DocG3;
 
+use crate::board::KeyboardFacts;
 use crate::catchall::CatchAll;
 use crate::clocks::Tree;
 use crate::dsp::Side;
+use crate::keys::Matrix;
 use crate::links::Links;
 use crate::map::{Answer, BLOCKS, CONFIG, KEPT};
 use crate::wiring::{self, Net, dma, dsp, l1, l2, level1, level2, request};
@@ -102,6 +105,7 @@ macro_rules! each_timed {
         { let $m = $($r)+ $d.lcd; $body }
         { let $m = $($r)+ $d.dma; $body }
         if let Some($m) = $($r)+ $d.doc { $body }
+        if let Some($m) = $($r)+ $d.keyboard { $body }
     };
 }
 
@@ -155,6 +159,12 @@ pub struct Devs {
     pub doc_line: Option<u32>,
     /// The board's audio codec, on the I²C.
     pub codec: Option<Aic23b>,
+    /// The board's keys on the keyboard's matrix, where it has any.
+    pub matrix: Option<Matrix>,
+    /// The controller of the board's keyboard, on the I²C.
+    pub keyboard: Option<KeyController>,
+    /// The pins it is on.
+    pub(crate) keyboard_lines: Option<KeyboardFacts>,
     /// What the node last told the board's other node ([`crate::links`]), where the board has one.
     pub links: Option<Box<Links>>,
     /// What answers the other blocks.
@@ -238,6 +248,9 @@ impl Devs {
             doc: None,
             doc_line: None,
             codec: None,
+            matrix: None,
+            keyboard: None,
+            keyboard_lines: None,
             links: None,
             catch: CatchAll::new(),
             asked: Asked::default(),

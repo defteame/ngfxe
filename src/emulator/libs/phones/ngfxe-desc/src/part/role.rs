@@ -52,4 +52,6 @@ pub enum Role {
     CbusSlave,
     /// A loudspeaker amplifier's lines.
     Amplifier,
+    /// A keyboard controller's bus, interrupt and reset lines.
+    KeyController,
 }

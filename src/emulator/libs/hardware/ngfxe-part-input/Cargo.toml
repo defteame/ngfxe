@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-part-input"
-description = "Input parts: a functional cover as a peer on its contacts' bus; an identified accessory on the Pop-Port's accessory line"
+description = "Input parts: a functional cover as a peer on its contacts' bus; an identified accessory on the Pop-Port's accessory line; a keyboard behind a controller of its own"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

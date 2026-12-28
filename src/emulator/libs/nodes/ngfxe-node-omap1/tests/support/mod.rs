@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A board of the node's own, for its tests: the SDRAM, and a DiskOnChip where a test asks for one.
+//! A board of the node's own, for its tests: the SDRAM, and a DiskOnChip, a codec or keys where a test asks for them.
 
 #![expect(clippy::unwrap_used, reason = "test code")]
 #![allow(dead_code, reason = "each test takes what it needs")]
 
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{
-    Attach, Board, ClockGraph, Endpoint, Ev, Fact, Fitment, Keypad, Link, LinkKind, Node, Part, PartRef, ResolvedNode,
+    Attach, Board, ClockGraph, Endpoint, Ev, Fact, Fitment, Key, KeyWire, Keypad, Link, LinkKind, Node, Part, PartRef,
+    ResolvedNode,
 };
 use ngfxe_emu_core::Time;
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
@@ -40,6 +41,33 @@ static CODEC: Part = Part {
     })],
     ev: Ev::c("ngfxe:a test's part"),
 };
+static KEYBOARD: Part = Part {
+    refdes: Fact::c("D4", "ngfxe:a test's part"),
+    fit: Fitment::One(PartRef::KeyController(&omap1::COP8TAC9)),
+    attach: &[Attach::Omap1(Omap1Point::KeyController {
+        address: Fact::c(0x56, "ngfxe:a test's part"),
+        irq_mpuio: Fact::c(2, "ngfxe:a test's part"),
+        reset_gpio: Fact::c(14, "ngfxe:a test's part"),
+    })],
+    ev: Ev::c("ngfxe:a test's part"),
+};
+/// A key on the matrix, at column 2 and row 1; one of the keyboard's controller, number 0x2C; one of another node.
+static KEYS: Keypad = Keypad {
+    keys: &[
+        key("a", &[(NODE, KeyWire::Matrix { col: 2, row: 1 })]),
+        key("b", &[(NODE, KeyWire::Controller { number: 0x2C })]),
+        key("c", &[("far", KeyWire::Matrix { col: 0, row: 0 })]),
+    ],
+    ..Keypad::NONE
+};
+const fn key(name: &'static str, wires: &'static [(&'static str, KeyWire)]) -> Key {
+    Key {
+        name,
+        functions: &[],
+        wires,
+        ev: Ev::c("ngfxe:a test's key"),
+    }
+}
 static APE: Node = Node {
     id: NODE,
     silicon: &omap1::HELEN1_OMAP1510,
@@ -61,6 +89,14 @@ static APE_CODEC: Node = Node {
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
     parts: &[&SDRAM, &CODEC],
+    links: &[],
+    lights: &[],
+};
+static APE_KEYS: Node = Node {
+    id: NODE,
+    silicon: &omap1::HELEN1_OMAP1510,
+    companions: &[],
+    parts: &[&SDRAM, &KEYBOARD],
     links: &[],
     lights: &[],
 };
@@ -99,6 +135,15 @@ pub(crate) fn doc_node_of(start: Start, media: LaidMedia) -> Result<Omap1Node, N
 /// The same node on a board with the 9500's codec.
 pub(crate) fn codec_node_of(start: Start) -> Omap1Node {
     built(board_of(&APE_CODEC), start, LaidMedia::default()).unwrap()
+}
+
+/// The same node on a board with the 9500's keyboard controller and [`KEYS`].
+pub(crate) fn keyed_node_of(start: Start) -> Omap1Node {
+    let board = Box::leak(Box::new(Board {
+        keys: &KEYS,
+        ..*board_of(&APE_KEYS)
+    }));
+    built(board, start, LaidMedia::default()).unwrap()
 }
 
 /// [`BOARD`] with `node` alone.

@@ -24,7 +24,9 @@ pub use display::{CellSize, GlassColours, GlassDetail, GlassGrain, GlassLook, Gl
 pub use eeprom::EepromPart;
 pub use mem::{JedecId, MemPackage, NorDie, NorGeometry, NorRegion, NorTiming, RamDie, RamKind};
 pub use nand::{NandKind, NandPart};
-pub use peripheral::{BluetoothPart, CompassPart, FmPart, IrPart, UsbControllerPart, UsbTransceiverPart};
+pub use peripheral::{
+    BluetoothPart, CompassPart, FmPart, IrPart, KeyControllerPart, UsbControllerPart, UsbTransceiverPart,
+};
 pub use power::{BatteryPack, ChargerPart, CurrentGaugePart, MmcInterfacePart};
 pub use rf::RfPart;
 pub use role::Role;
@@ -87,6 +89,8 @@ pub enum PartRef {
     UsbController(&'static UsbControllerPart),
     /// A loudspeaker amplifier.
     Amplifier(&'static AmplifierPart),
+    /// A keyboard's own controller.
+    KeyController(&'static KeyControllerPart),
 }
 
 /// What is fitted at a position. Which alternative a handset carries is per-handset state (L10); the descriptor lists
@@ -318,6 +322,10 @@ impl DigestRecord for PartRef {
             }
             PartRef::Amplifier(p) => {
                 w.variant("amplifier");
+                p.entries(w);
+            }
+            PartRef::KeyController(p) => {
+                w.variant("key-controller");
                 p.entries(w);
             }
         }

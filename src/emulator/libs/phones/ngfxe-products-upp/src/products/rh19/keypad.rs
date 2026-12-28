@@ -135,6 +135,7 @@ mod tests {
                 KeyWire::Pin { .. } => panic!("{} on a GenIO pin", k.name),
                 KeyWire::PinMatrix { .. } => panic!("{}: a matrix column on a pin", k.name),
                 KeyWire::UsbCable => panic!("{}: no USB controller", k.name),
+                KeyWire::Controller { .. } => panic!("{}: no keyboard controller", k.name),
                 KeyWire::Pmic(_) => {
                     assert_eq!(wire(theirs), wire(k), "{}", k.name);
                     assert_eq!(theirs.functions, k.functions, "{}", k.name);

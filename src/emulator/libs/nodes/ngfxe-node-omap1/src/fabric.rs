@@ -18,7 +18,7 @@ use core::slice;
 
 use ngfxe_cpu_arm::{Ack, ArmBus, Data, FIQ_LINE, FetchRegion, IRQ_LINE, SourceBuf, WaitStates};
 use ngfxe_emu_bus::{Bus, Fidelity, Le, Rung, Stores, View};
-use ngfxe_emu_core::pins::i2c::I2cTarget as _;
+use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_core::{
     AccessAttrs, AccessCtx, ClockDomain, Ctx, IrqInputs, MasterId, Origin, StepCrossing, StoreId, Stream, Time, Width,
 };
@@ -34,6 +34,7 @@ use crate::console::Console;
 use crate::devs::{Devs, Sink};
 use crate::dsp_bus::Places;
 use crate::dsp_run::{self, Core};
+use crate::keys::reset_pulled;
 use crate::links::{self, Links};
 use crate::map::{CONFIG, DSP_CLKM, MPUI};
 
@@ -460,6 +461,7 @@ impl Fab {
             sent |= m.take_out().is_some();
         }
         sent |= self.doc_line();
+        sent |= self.key_lines();
         for _ in 0..self.d.lcd.take_frames().ended {
             sent = true;
             self.d.dma.lcd_frame_end(0, &mut self.cx.fx);
@@ -468,19 +470,45 @@ impl Fab {
         sent
     }
 
-    /// What the devices on the I²C answer: the codec, and nobody at another address.
+    /// What the devices on the I²C answer: the codec, the keyboard's controller, and nobody at another address. A byte
+    /// follows only a start that was acknowledged, and the codec takes writes alone, the controller reads.
     fn i2c_board(&mut self, op: Op) {
         let fx = &mut self.cx.fx;
         let d = &mut *self.d;
-        // a byte follows only a start that was acknowledged
-        let (ack, data) = match (op, &mut d.codec) {
-            (Op::Stop, _) => return,
-            (Op::Start { address, read }, Some(codec)) => (codec.addressed(address, read, fx), 0xFF),
-            (Op::Write(byte), Some(codec)) => (codec.written(byte, fx), 0xFF),
-            (Op::Read { .. }, Some(codec)) => (true, codec.read()),
-            (_, None) => (false, 0xFF),
+        let (ack, data) = match op {
+            Op::Stop => return,
+            Op::Start { address, read } => {
+                let codec = d.codec.as_mut().is_some_and(|c| c.addressed(address, read, fx));
+                let keyboard = d.keyboard.as_mut().is_some_and(|k| k.addressed(address, read, fx));
+                (codec || keyboard, 0xFF)
+            }
+            Op::Write(byte) => (d.codec.as_mut().is_some_and(|c| c.written(byte, fx)), 0xFF),
+            Op::Read { .. } => (true, d.keyboard.as_mut().map_or(0xFF, I2cTarget::read)),
         };
         d.i2c.answer(ack, data);
+    }
+
+    /// The keyboard's lines ([`crate::keys`]): the matrix's rows under the columns the chip drives, the controller's
+    /// reset and its interrupt. Whether one of the controller's moved.
+    fn key_lines(&mut self) -> bool {
+        let now = self.now();
+        let d = &mut *self.d;
+        let fx = &mut self.cx.fx;
+        if d.mpuio.take_columns_moved()
+            && let Some(m) = &d.matrix
+        {
+            d.mpuio.drive_rows(m.rows(d.mpuio.columns), now, fx);
+        }
+        let (Some(k), Some(lines)) = (&mut d.keyboard, d.keyboard_lines) else {
+            return false;
+        };
+        let pulled = reset_pulled(&d.kept[CONFIG]);
+        let released = d.gpio.driven(u32::from(lines.reset_gpio)).unwrap_or(!pulled);
+        let moved = k.reset(released, now);
+        let pin = u32::from(lines.irq_mpuio);
+        let asked = d.mpuio.input >> pin & 1 != 0;
+        d.mpuio.drive(pin, k.asks(), now, fx);
+        moved || asked != k.asks()
     }
 
     /// The DiskOnChip's interrupt output, low while it asks, at its GPIO line. Whether it moved.

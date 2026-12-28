@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The OMAP1 line ([`SocKind::Omap1`](crate::silicon::SocKind::Omap1)), TI's application processors Nokia calls HELEN:
-//! the revision facts and attachment points the two-node sketches' application engines use. No node crate models the
-//! die, so the catalogue refuses a board that fits one.
+//! the revision facts and attachment points the application engines of two-node boards use. `ngfxe-node-omap1` models
+//! the OMAP1510; no node crate models the OMAP1710, so the catalogue refuses a board that fits that.
 //!
-//! Two dies are sketched. The **OMAP1510** ("HELEN1"), the DCT-4 Communicators' application engine (APE): a TI925T
+//! Two dies are described. The **OMAP1510** ("HELEN1"), the DCT-4 Communicators' application engine (APE): a TI925T
 //! ("ARM925T") and a LEAD3 ph3 DSP, SDRAM on EMIFF, a DiskOnChip ("a boot device and mass memory") on EMIFS, displays
 //! on the LCD controller and the uWire; it reaches the modem node (the CMT) over XBUS, XABUS and a delayed reset. The
 //! **OMAP1710** ("HELEN3", "OMAP3.3"), the application engine of the first two-node BB5 phones beside a RAP3G or RAP3GS
@@ -58,6 +58,15 @@ pub enum Omap1Point {
         /// Its seven-bit I²C address.
         address: Fact<u8>,
     },
+    /// A keyboard's own controller, on the I²C controller.
+    KeyController {
+        /// Its seven-bit I²C address.
+        address: Fact<u8>,
+        /// The MPUIO line on its interrupt output.
+        irq_mpuio: Fact<u8>,
+        /// The GPIO line on its reset input.
+        reset_gpio: Fact<u8>,
+    },
     /// The NAND flash controller: a NAND die on its chip enables (HELEN3's 8-bit controller).
     Nand,
     /// An MMC/SDIO host's card socket.
@@ -90,6 +99,7 @@ impl Omap1Point {
             Omap1Point::UwireLcd { view, .. } => Role::Display { view: Some(*view) },
             Omap1Point::Nand | Omap1Point::DiskOnChip { .. } => Role::Nand,
             Omap1Point::Codec { .. } => Role::Codec,
+            Omap1Point::KeyController { .. } => Role::KeyController,
             Omap1Point::Mmc { .. } => Role::Card,
         }
     }
@@ -122,6 +132,16 @@ impl DigestRecord for Omap1Point {
             Omap1Point::Codec { address } => {
                 w.variant("codec");
                 w.field("address", address);
+            }
+            Omap1Point::KeyController {
+                address,
+                irq_mpuio,
+                reset_gpio,
+            } => {
+                w.variant("key-controller");
+                w.field("address", address);
+                w.field("irq-mpuio", irq_mpuio);
+                w.field("reset-gpio", reset_gpio);
             }
             Omap1Point::Nand => w.variant("nand"),
             Omap1Point::Mmc { host } => {

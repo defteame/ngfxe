@@ -16,7 +16,8 @@
 //! clock manager's registers give every block its clock ([`clocks`]).
 //!
 //! **The board's side.** UART2 and the lines beside it join the board's other node ([`links`]). Of the board's parts the
-//! DiskOnChip and, on I²C, the audio codec answer; nothing does on MicroWire and the serial ports. What software writes
+//! DiskOnChip, the keys ([`mod@keys`]) and, on I²C, the audio codec and the keyboard's controller answer; nothing does
+//! on MicroWire and the serial ports. What software writes
 //! to UART3, the boards' debug port, is the run's lines ([`console`]).
 //!
 //! **Start.** The MPU enters at [`ENTRY`], where a boot device's first bytes decode, or where the build's
@@ -44,12 +45,13 @@ pub mod dsp_bus;
 pub mod dsp_run;
 pub mod fabric;
 pub mod flash_host;
+pub mod keys;
 pub mod links;
 pub mod map;
 pub mod node;
 pub mod wiring;
 
-pub use board::{BoardFacts, LinkPins, board_facts};
+pub use board::{BoardFacts, KeyboardFacts, LinkPins, board_facts};
 pub use builder::Omap1Builder;
 pub use config::Omap1Options;
 pub use node::Omap1Node;

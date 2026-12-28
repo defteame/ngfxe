@@ -260,7 +260,13 @@ fn boards() {
                     );
                 }
                 if let KeyWire::Matrix { col, row } = wire {
-                    assert!(*col < 5 && *row < 5);
+                    // the OMAP1's keyboard has eight columns and eight rows, the RA-2's board six and five
+                    let cols = if b.node(node).is_some_and(|n| n.silicon.soc == SocKind::Omap1) {
+                        6
+                    } else {
+                        5
+                    };
+                    assert!(*col < cols && *row < 5);
                 }
             }
             for f in kk.functions {

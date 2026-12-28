@@ -83,7 +83,7 @@ pub static CONFIG: Block = Block {
         rw(0x34, "FUNC_MUX_CTRL_C", 0),
         rw(0x38, "FUNC_MUX_CTRL_D", 0),
         rw(0x40, "PULL_DWN_CTRL_0", 0),
-        rw(0x44, "PULL_DWN_CTRL_1", 0),
+        rw(PULL_DWN_CTRL_1, "PULL_DWN_CTRL_1", 0),
         rw(0x48, "PULL_DWN_CTRL_2", 0),
         rw(0x4C, "PULL_DWN_CTRL_3", 0),
         rw(0x50, "GATE_INH_CTRL_0", 0),
@@ -96,6 +96,8 @@ pub static CONFIG: Block = Block {
 pub const COMP_MODE_CTRL_0: u32 = 0x0C;
 /// What `COMP_MODE_CTRL_0` holds for the configuration registers to act \[C:doc: SPRU671 table 83\].
 pub const NATIVE: u32 = 0x0000_EAEF;
+/// `PULL_DWN_CTRL_1`'s offset in [`CONFIG`]: a 1 turns a pin's pull-down off \[C:doc: SPRU671 table 96\].
+pub const PULL_DWN_CTRL_1: u32 = 0x44;
 /// `MOD_CONF_CTRL_0`'s offset in [`CONFIG`].
 pub const MOD_CONF_CTRL_0: u32 = 0x80;
 

@@ -23,7 +23,7 @@ use ngfxe_cpu_arm::{Arm, Ti925tPagesLe};
 use ngfxe_emu_bus::SpaceState;
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::inspect::Inspect;
-use ngfxe_emu_core::surface::{MediaView, PhoneIo, ReportAsk, ReportSection};
+use ngfxe_emu_core::surface::{Applied, Input, MediaView, PhoneIo, ReportAsk, ReportSection};
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, GateReasons, IrqInputs, Jump, Leaf, LinkItem, Node, NodeClock, NodeRun, Place,
     PortId, PowerMode, PowerNote, PowerWake, Processor, ResetKind, ResetNote, ResultCode, RunExit, RunOn, SectionDecl,
@@ -32,12 +32,14 @@ use ngfxe_emu_core::{
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
 use ngfxe_part_audio::aic23b;
+use ngfxe_part_input::cop8;
 use ngfxe_part_mem::docg3;
 
 use crate::config::Start;
 use crate::devs::Devs;
 use crate::dsp;
 use crate::fabric::Fab;
+use crate::keys::{self, KeyLine};
 use crate::links::{self, Purx, port};
 use crate::map::KEPT;
 
@@ -82,6 +84,10 @@ enum Sec {
     DocArray,
     /// The audio codec, where the board has one.
     Codec,
+    /// The keys on the keyboard's matrix, where the board has any.
+    Keys,
+    /// The keyboard's controller, where it has one.
+    Keyboard,
     /// The links to the board's other node, where it has one.
     Links,
     Cpu,
@@ -116,11 +122,18 @@ pub struct Omap1Node {
     agents: [AgentInfo; 2],
     decls: Vec<SectionDecl>,
     secs: Vec<Sec>,
+    /// The board's keys on the node: each key's index in the board's set and its wire.
+    pub(crate) keys: Vec<(u16, KeyLine)>,
 }
 
 impl Omap1Node {
     /// The node of a built core and fabric, its sections registered.
-    pub(crate) fn of(cpu: Box<Mpu>, fab: Box<Fab>, agents: [AgentInfo; 2]) -> Result<Omap1Node, NodeRefusal> {
+    pub(crate) fn of(
+        cpu: Box<Mpu>,
+        fab: Box<Fab>,
+        agents: [AgentInfo; 2],
+        keys: Vec<(u16, KeyLine)>,
+    ) -> Result<Omap1Node, NodeRefusal> {
         let (secs, decls) = sections(&fab.d)
             .finish()
             .map_err(|e| NodeRefusal(format!("the node's sections: {e}")))?;
@@ -130,6 +143,7 @@ impl Omap1Node {
             agents,
             decls,
             secs,
+            keys,
         };
         n.fab.device_phase(Time::ZERO);
         n.sync();
@@ -232,9 +246,14 @@ impl Omap1Node {
             }
             _ => return,
         }
+        self.settle();
+    }
+
+    /// Something outside the chip moved its pins at the node's time: the models and the core take it in.
+    pub(crate) fn settle(&mut self) {
         self.fab.cx.fx.touch();
         self.fab.drain();
-        self.phase(now);
+        self.phase(self.fab.now());
     }
 
     /// The device phase at `now` and what it leaves for the core.
@@ -273,6 +292,11 @@ impl Omap1Node {
         }
         if let Some(codec) = &f.d.codec {
             lines.push(format!("aic23b    {} control word(s)", codec.n_words));
+        }
+        if let Some(k) = &f.d.keyboard
+            && k.n_bytes != 0
+        {
+            lines.push(format!("cop8      {} byte(s) read, {} lost", k.n_bytes, k.n_lost));
         }
         if f.d.mmc.n_commands != 0 {
             lines.push(format!(
@@ -332,6 +356,12 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     }
     if d.codec.is_some() {
         t.add_at(Sec::Codec, Place::ONLY, &aic23b::SECTION);
+    }
+    if d.matrix.is_some() {
+        t.add_at(Sec::Keys, Place::ONLY, &keys::SECTION);
+    }
+    if d.keyboard.is_some() {
+        t.add_at(Sec::Keyboard, Place::ONLY, &cop8::SECTION);
     }
     if d.links.is_some() {
         t.add_at(Sec::Links, Place::ONLY, &links::SECTION);
@@ -437,6 +467,16 @@ impl Node for Omap1Node {
                     codec.visit(v);
                 }
             }
+            Sec::Keys => {
+                if let Some(m) = &mut d.matrix {
+                    m.visit(v);
+                }
+            }
+            Sec::Keyboard => {
+                if let Some(k) = &mut d.keyboard {
+                    k.visit(v);
+                }
+            }
             Sec::Links => {
                 if let Some(l) = d.links.as_deref_mut() {
                     l.visit(v);
@@ -520,7 +560,7 @@ impl NodeRun for Omap1Node {
     }
 }
 
-/// Of the chip the user has the DiskOnChip's medium alone yet: no display and no key.
+/// Of the chip the user has the DiskOnChip's medium, the keys and the lid: no display yet.
 impl PhoneIo for Omap1Node {
     fn media(&self) -> usize {
         usize::from(self.fab.d.doc.is_some())
@@ -529,6 +569,10 @@ impl PhoneIo for Omap1Node {
     fn medium(&self, i: usize) -> Option<MediaView<'_>> {
         let doc = self.fab.d.doc.as_ref().filter(|_| i == 0)?;
         Some(MediaView::new(crate::DOC_SLOT, &doc.array))
+    }
+
+    fn input(&mut self, input: &Input) -> Applied {
+        self.moved(input)
     }
 
     fn report(&mut self, ask: &ReportAsk<'_>, out: &mut Vec<ReportSection>) {

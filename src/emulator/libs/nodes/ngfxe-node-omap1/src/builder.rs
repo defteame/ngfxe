@@ -12,12 +12,14 @@ use ngfxe_emu_bus::{Backing, DecodeGeometry, DevId, Le, Region, Stores, View, ki
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_emu_core::{AddrSpace, AgentId, AgentInfo, Ctx, FaultPolicy, GateReasons, StoreId, Time, ViewId};
 use ngfxe_part_audio::Aic23b;
+use ngfxe_part_input::cop8::{self, KeyController};
 use ngfxe_part_mem::docg3::{DocG3, DocG3Config};
 
 use crate::board::{board_facts, err};
 use crate::config::{Omap1Options, Start};
 use crate::devs::Devs;
 use crate::fabric::Fab;
+use crate::keys::{KeyLine, Matrix, keys};
 use crate::links::Links;
 use crate::map::{BLOCKS, MEMORIES};
 use crate::node::{Mpu, Omap1Node, enter};
@@ -76,6 +78,17 @@ impl Omap1Builder {
             devs.gpio.drive(u32::from(f.irq_gpio), true, &mut cx.fx);
         }
         devs.codec = facts.codec.map(Aic23b::new);
+        let keys = keys(node, &facts)?;
+        let matrix = keys.iter().any(|(_, k)| matches!(k, KeyLine::Matrix { .. }));
+        devs.matrix = matrix.then(Matrix::default);
+        devs.keyboard = facts.keyboard.map(|k| {
+            let config = cop8::Config {
+                address: k.address,
+                ticks_per_us: crate::TIME_BASE.master_hz() / 1_000_000,
+            };
+            KeyController::new(config, true)
+        });
+        devs.keyboard_lines = facts.keyboard;
         devs.links = facts.links.map(|pins| Box::new(Links::new(pins)));
         // a boot device whose own code runs needs nothing laid
         let start = knobs.start.clone().unwrap_or(Start {
@@ -112,7 +125,7 @@ impl Omap1Builder {
             ..mpu
         };
         dsp.domain.gate.hold(GateReasons::HOLD);
-        Omap1Node::of(cpu, fab, [mpu, dsp])
+        Omap1Node::of(cpu, fab, [mpu, dsp], keys)
     }
 }
 
