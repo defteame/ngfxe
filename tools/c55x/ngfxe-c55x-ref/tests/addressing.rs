@@ -149,10 +149,11 @@ fn circular_and_linear_qualifiers() {
     }
 }
 
-/// SPRU371F §6.11: a circular step larger than the buffer, and BK = 0, are outside the contract: stop.
+/// SPRU371F §6.11: a circular step larger than the buffer is outside the contract: stop. A buffer of no words holds the
+/// pointer to nothing, and it moves linearly (the delta register's `R2-CIRC-ZERO` [D]).
 #[test]
-fn circular_contract_violations_stop() {
-    for (bk, t0) in [(3u16, 5u16), (0, 1)] {
+fn a_step_past_the_buffer_stops_and_one_in_a_buffer_of_none_is_linear() {
+    let step = |bk: u16, t0: u16| {
         let mut st = state(R);
         st.bk[0] = bk;
         st.t[0] = t0;
@@ -160,11 +161,11 @@ fn circular_contract_violations_stop() {
         st.arh[1] = 1;
         setf(R, &mut st, Flag::Arlc(1), true);
         let mut m = machine(R, st, tagged(0x01_0A00, 8), &enc(R, 229, &[tr(1), ar_t0(1)]));
-        assert!(
-            matches!(m.step(&Lines::default()), Outcome::Stop(Stop::Unspecified { .. })),
-            "BK {bk} T0 {t0}"
-        );
-    }
+        (m.step(&Lines::default()), m.st.t[1], m.st.ar[1])
+    };
+    assert!(matches!(step(3, 5).0, Outcome::Stop(Stop::Unspecified { .. })));
+    assert_eq!(step(0, 5), (Outcome::Retired, tag(0x01_0A01), 0x0A06));
+    assert_eq!(step(0, 0xFFFC), (Outcome::Retired, tag(0x01_0A01), 0x09FD));
 }
 
 /// SPRU371F §6.11.2 bounds offsets and "a programmed amount (supplied by a constant or by T0, AR0, or T1)" by BK - 1;
@@ -260,8 +261,8 @@ fn bit_reverse() {
 /// revision 2's rule, where a pointer outside its buffer stops as for every circular operand. The delta register's
 /// `L3-REV-CIRC` (adopted [D]): under the Lead3 the pointer moves with reverse carry as a linear one does and is held
 /// to no buffer, the address BSA plus its value before the move -- `*(AR4 + T0B)` with T0 = 8 walks a 16-word buffer in
-/// bit-reversed order where revision 2 reads one word, and an index past BK, or BK = 0, runs; a sum past FFFFh stops
-/// under both.
+/// bit-reversed order where revision 2 reads one word, and an index past BK runs, or BK = 0, as it does on revision 2; a
+/// sum past FFFFh stops under both.
 #[test]
 fn bit_reverse_on_a_circular_pointer() {
     let rev = 4 << 5 | 0x1D; // *(AR4 + T0B)
@@ -285,8 +286,8 @@ fn bit_reverse_on_a_circular_pointer() {
             vec![tag(0x01_0100); 16]
         };
         assert_eq!((got, after.ar[4]), (want, 0), "{model:?}");
-        // index 13 of a 12-word buffer, and a buffer of no words: revision 2 stops; the Lead3 reads BSA45 + 0Dh and
-        // moves AR4 to 3
+        // index 13 of a 12-word buffer: revision 2 stops; the Lead3 reads BSA45 + 0Dh and moves AR4 to 3. A buffer of
+        // no words holds neither to it, and revision 2 leaves AR4 there too
         for bk in [12, 0] {
             let mut m = machine(
                 model,
@@ -301,6 +302,8 @@ fn bit_reverse_on_a_circular_pointer() {
                     (Outcome::Retired, tag(0x01_010D), 0x0003),
                     "BK {bk}"
                 );
+            } else if bk == 0 {
+                assert_eq!((o, m.st.t[2], m.st.ar[4]), (Outcome::Retired, tag(0x01_010D), 0x000D));
             } else {
                 assert!(
                     matches!(o, Outcome::Stop(Stop::Unspecified { .. })),

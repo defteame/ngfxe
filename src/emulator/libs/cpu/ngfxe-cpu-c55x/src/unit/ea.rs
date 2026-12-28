@@ -35,7 +35,8 @@
 //! §6.11.2 states for a buffer are: a size of at least one word; an index from 0 to BK − 1; an offset or a programmed
 //! step (a constant, T0, AR0, T1) of at most BK − 1 in absolute value; BSAxx plus the pointer not past FFFFh. They
 //! define nothing when broken ("make sure…", "must not…", "not supported"), so a broken one stops the core
-//! ([`circ_check`]) \[C:doc\].
+//! ([`circ_check`]) \[C:doc\]. But one, on revision 2: with a size of 0 a circular pointer moves as a linear one (the
+//! delta register's `R2-CIRC-ZERO` \[D\]: a speech encoder walks its tables so).
 //!
 //! The Lead3 holds the index to no range (the delta register's `L3-CIRC-INDEX` \[D\]): an operand that leaves its
 //! pointer where it is addresses BSAxx plus the pointer, whatever the pointer and the buffer's size, as two firmwares'
@@ -229,7 +230,8 @@ pub(crate) fn buffer(r: Seen<'_>, c54cm: bool, p: Ptr) -> (u16, u16) {
 
 /// Pointer `v` moved by `step` in a circular buffer of `bk` words (SPRU371F §6.11.2; US 6,363,470 \[R\]): its low N
 /// bits (N the smallest with 2^N > `bk`) are the index, moved modulo `bk` (`bk` subtracted once the index reaches it,
-/// added once it goes below 0); its high bits are kept.
+/// added once it goes below 0); its high bits are kept. With no words the correction is none, and the pointer moves
+/// linearly over its 16 bits (`R2-CIRC-ZERO`).
 #[must_use]
 pub fn circ_step(v: u16, step: i32, bk: u16) -> u16 {
     circ_step_at(v, step, bk, false)
@@ -237,6 +239,9 @@ pub fn circ_step(v: u16, step: i32, bk: u16) -> u16 {
 
 /// [`circ_step`], the mutation tests' off-by-one wrap when `late`.
 fn circ_step_at(v: u16, step: i32, bk: u16, late: bool) -> u16 {
+    if bk == 0 {
+        return v.wrapping_add(step as u16);
+    }
     let n = 16 - bk.leading_zeros();
     let mask = if n >= 16 { u16::MAX } else { (1u16 << n) - 1 };
     let (index, size) = (i32::from(v & mask), i32::from(bk));
@@ -253,7 +258,8 @@ fn circ_step_at(v: u16, step: i32, bk: u16, late: bool) -> u16 {
 
 /// Whether pointer `v` of a circular buffer of `bk` words may be moved by `step` (programmed: an offset, a constant,
 /// T0, AR0, T1; else the ±1 or ±2 of an increment or a decrement), by SPRU371F §6.11.2's rules \[C:doc\]: the buffer
-/// holds a word ("initialize the … buffer size register"), the index ([`circ_step`]) is inside it ("load the selected
+/// holds a word ("initialize the … buffer size register"; the Lead3 only: revision 2's of no words holds the pointer to
+/// nothing, `R2-CIRC-ZERO`), the index ([`circ_step`]) is inside it ("load the selected
 /// pointer … with a value from 0 to (buffer size − 1)"; revision 2 only: the Lead3 holds it to no range,
 /// `L3-CIRC-INDEX`), a programmed step is at most `bk` − 1 in absolute value ("make sure that the absolute value of
 /// that amount is less than or equal to (buffer size − 1)"; revision 2 only: the Lead3's may be `bk`, `L3-CIRC-STEP`),
@@ -263,6 +269,9 @@ fn circ_step_at(v: u16, step: i32, bk: u16, late: bool) -> u16 {
 /// [`Stop::Invalid`] naming the broken rule: the ISS stops where no source decides.
 pub fn circ_check(page: PageModel, v: u16, step: i32, bk: u16, programmed: bool) -> Result<(), Stop> {
     if bk == 0 {
+        if page == PageModel::Rev2 {
+            return Ok(());
+        }
         return Err(Stop::Invalid(
             "circular addressing with a zero buffer size (SPRU371F §6.11.2: undefined)",
         ));

@@ -324,7 +324,7 @@ fn the_lead3_holds_a_circular_pointers_index_to_no_range() {
     assert_eq!(circle(ar(2, 0b0011), None, 41, 7, 1, t0(41)), [(0x2007, 7)]);
     assert_eq!(circle(ar(2, 0b0100), None, 41, 7, 1, t0(41)), [(0x2007, 7)]);
     // revision 2 keeps the manual's rule: a pointer outside its buffer stops, moved or not
-    for (bk, mode) in [(32u16, 0b0000), (32, 0b0001), (0, 0b0000)] {
+    for (bk, mode) in [(32u16, 0b0000), (32, 0b0001)] {
         let (mut c, mut bus) = core(Config::rev2(), &read_word(ar(2, mode), None, &[]));
         pages(&mut c);
         set(&mut c, Mode::Ar2lc, true);
@@ -334,6 +334,35 @@ fn the_lead3_holds_a_circular_pointers_index_to_no_range() {
             matches!(stop(&mut c, &mut bus), Stop::Invalid(w) if w.contains("§6.11.2")),
             "BK03 {bk}, mode {mode:04b}"
         );
+    }
+}
+
+#[test]
+fn a_circular_pointer_of_no_words_moves_linearly_on_revision_2() {
+    // the delta register's R2-CIRC-ZERO, from a speech encoder's search: MOV.CR *(AR3 + T0) << #16, AC1 with BK03 = 0 and
+    // T0 = 5 walks every fifth word; BSA23 is added, and neither the index nor the step has a bound
+    let walk = |mode: u32, bsa: u16, ar2: u16, t0: u16, by_mode: bool| {
+        let q = if by_mode { vec![] } else { vec![Qual::Cr] };
+        let mut a = read_word(ar(2, mode), None, &q);
+        let again = a.bytes.clone();
+        a.bytes.extend(again);
+        let (mut c, mut bus) = core(Config::rev2(), &a);
+        pages(&mut c);
+        set(&mut c, Mode::Ar2lc, by_mode);
+        let r = c.regs_mut();
+        (r.bk[0], r.bsa[1], r.ar[2], r.t[0]) = (0, bsa, ar2, t0);
+        step(&mut c, &mut bus);
+        step(&mut c, &mut bus);
+        let page = u32::from(c.regs().arh[2]) << 16;
+        (bus.reads.iter().map(|a| a - page).collect::<Vec<_>>(), c.regs().ar[2])
+    };
+    for by_mode in [false, true] {
+        // *(AR2 + T0), T0 = 5 and -4; *AR2+ and *AR2-; *AR2(T0), which leaves AR2
+        assert_eq!(walk(0b0011, 0, 0x0127, 5, by_mode), (vec![0x0127, 0x012C], 0x0131));
+        assert_eq!(walk(0b0011, 0, 0x0127, 0xFFFC, by_mode), (vec![0x0127, 0x0123], 0x011F));
+        assert_eq!(walk(0b0001, 0x2000, 0x01FF, 0, by_mode), (vec![0x21FF, 0x2200], 0x0201));
+        assert_eq!(walk(0b0010, 0x2000, 0x0200, 0, by_mode), (vec![0x2200, 0x21FF], 0x01FE));
+        assert_eq!(walk(0b0101, 0x2000, 0x0127, 5, by_mode), (vec![0x212C; 2], 0x0127));
     }
 }
 

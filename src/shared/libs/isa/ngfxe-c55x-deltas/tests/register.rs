@@ -368,6 +368,18 @@ fn the_rows_added_since_are_there() {
         );
     }
     assert!(om.hypothesis.contains("at two values stop"));
+    // and a circular pointer of a buffer of no words is linear: the narrowband one of the two encoders
+    let cz = entry("R2-CIRC-ZERO").expect("R2-CIRC-ZERO");
+    assert_eq!(
+        (cz.kind, cz.standing, cz.tag),
+        (Kind::Behaviour, Standing::Adopted, Tag::D)
+    );
+    for (source, tag) in [("US6363470", Tag::R), ("omap-coders", Tag::C), ("omap-coders", Tag::D)] {
+        assert!(
+            cz.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "R2-CIRC-ZERO: no {source} [{tag:?}]"
+        );
+    }
     // MPYMU multiplies unsigned -- the suffix's definition and the compiled runtime's 32-bit multiply
     let u = entry("L3-MPYMU").expect("L3-MPYMU");
     assert_eq!(

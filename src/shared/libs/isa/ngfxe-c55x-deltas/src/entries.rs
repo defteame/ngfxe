@@ -1972,10 +1972,52 @@ pub const ENTRIES: &[Entry] = &[
             the index (the pointer's N low bits, 2^N the least above BKxx) and corrects once by BKxx, as Table 2 has \
             it, from any index [R]: a step the manual allows then always leaves an index of N bits; a move with BKxx \
             = 0, a step past the manual's bound and BSAxx + pointer past FFFFh still stop; revision 2 keeps the \
-            manual's rule, its silicon unmeasured [U]",
+            manual's rule, its silicon unmeasured [U], but for a buffer of no words (R2-CIRC-ZERO)",
         test: "the core's tests/addressing.rs and the reference's tests/addressing.rs (a pointer outside its buffer, \
             unmoved and moved, under each model; the filter's read of AC3H), and the N-version suites' mode matrices \
             with indices outside the buffer",
+        knob: "",
+    },
+    Entry {
+        id: "R2-CIRC-ZERO",
+        kind: Kind::Behaviour,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "on a revision-2 core a circular pointer whose buffer has no words moves as a linear one",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU371F",
+                "section 6.11.2 asks the programmer to load the buffer's size and says nothing of a size of 0",
+            ),
+            ev(
+                Tag::R,
+                "US6363470",
+                "Table 2, the circular unit's algorithm: one sum of pointer and step, one comparison and one correction \
+                by BKxx, which by 0 is none",
+            ),
+            ev(
+                Tag::C,
+                "omap-coders",
+                "the narrowband AMR encoder has 13 instructions with .CR; at 11 of them BK03, BK47 and BKC are 0, as \
+                each of its routines leaves them, and *(ARn + T0) or *(ARn - T0) is the operand. Its searches set AR2LC \
+                and AR4LC as well with those sizes at 0 (2949h)",
+            ),
+            ev(
+                Tag::D,
+                "omap-coders",
+                "MOV.CR *(AR3 + T0) << #16, AC1 at 290Dh and the next one through AR4, T0 = 5: both pointers go to the \
+                stack right behind them and come back at the loop's end, where nothing else moves them, and the loop \
+                goes over every fifth sample only if the two instructions moved them by five",
+            ),
+        ],
+        hypothesis: "with BKxx = 0 a circular pointer moves by its step over all its 16 bits, with BSAxx added to the \
+            address and no rule on index or step; a bit-reversed one stays, as with any buffer. The Lead3 keeps its \
+            stop at a move with BKxx = 0 (L3-CIRC-INDEX)",
+        test: "the core's tests/addressing.rs and the reference's tests/addressing.rs; the row differential and the \
+            mode matrices, whose buffer sizes have 0 among them; the encoder on the core against an open \
+            implementation of its standard, bit for bit",
         knob: "",
     },
     Entry {

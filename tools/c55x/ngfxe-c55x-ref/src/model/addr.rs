@@ -17,7 +17,8 @@
 //!   a programmed amount (a constant, T0, AR0, T1) of at most BK - 1 in absolute value, a BSA addition that stays
 //!   below 10000h — stops as `Unspecified` when broken (SPRU371F §6.11.2). The +/-1 or +/-2 of an increment or a
 //!   decrement is no programmed amount (the text names offsets and "a programmed amount (supplied by a constant or
-//!   by T0, AR0, or T1)"): one of at most BK is defined by the one wrap \[C\].
+//!   by T0, AR0, or T1)"): one of at most BK is defined by the one wrap \[C\]. With BK = 0 the pointer moves as a linear
+//!   one, held to nothing (the delta register's `R2-CIRC-ZERO` \[D\], adopted), under `Rev2` only.
 //! - Under `Lead3Mdp` the index may be anywhere (the delta register's `L3-CIRC-INDEX` \[D\], adopted): an operand that
 //!   leaves its pointer alone reads `BSA + pointer` whatever BK holds, 0 included; one that moves or offsets it adds
 //!   its step to the index and corrects once by BK, as US 6,363,470's Table 2 writes it \[R\]. What a move still needs:
@@ -313,7 +314,8 @@ impl Ctx<'_> {
 /// `programmed` step (an offset, a constant, T0, AR0, T1) of at most BK - 1 under `Rev2`, any other of at most BK.
 ///
 /// # Errors
-/// When the manuals' contract is broken (BK = 0, a step past its limit, under `Rev2` an index outside the buffer).
+/// When the manuals' contract is broken (under `Lead3Mdp` BK = 0, which is linear under `Rev2`; a step past its limit;
+/// under `Rev2` an index outside the buffer).
 pub fn circ(model: PageModel, p: u16, step: i32, bk: u16, programmed: bool) -> Result<u16, Undef> {
     circ_at(model, p, step, bk, programmed, false)
 }
@@ -322,7 +324,11 @@ pub fn circ(model: PageModel, p: u16, step: i32, bk: u16, programmed: bool) -> R
 /// only).
 fn circ_at(model: PageModel, p: u16, step: i32, bk: u16, programmed: bool, late: bool) -> Result<u16, Undef> {
     if bk == 0 {
-        return Err("circular addressing with a zero buffer size");
+        // the delta register's R2-CIRC-ZERO [D]: Table 2's one correction by BK is by nothing
+        return match model {
+            PageModel::Rev2 => Ok(p.wrapping_add(step as u16)),
+            PageModel::Lead3Mdp => Err("circular addressing with a zero buffer size"),
+        };
     }
     let n = 16 - bk.leading_zeros();
     let mask: u32 = (1u32 << n) - 1;
