@@ -18,8 +18,16 @@ use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::flash_host::{self, LoaderFault};
 use ngfxe_node_omap1::{Omap1Builder, Omap1Options, TIME_BASE};
 
-/// What an erased chip is laid with: the loader's file, the chip's division, the package's files.
-pub use ngfxe_node_omap1::flash_host::ChipFiles;
+/// What an erased chip is laid with ([`lay_chip`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ChipFiles<'a> {
+    /// The flash loader's file, as a package holds it.
+    pub loader: &'a [u8],
+    /// The image area's size, and what it takes of the chip.
+    pub area: (u32, u32),
+    /// The package's files as they are, in the order they are written.
+    pub files: &'a [&'a [u8]],
+}
 
 /// The longest one call of the loader may take, in the phone's seconds. The longest seen, the format's erases, takes 6
 /// \[C:run: the 9500's chip\].
@@ -84,7 +92,12 @@ pub fn lay_chip(
     .map(Box::new)
     .map_err(|e| format!("{e}"))?;
     let second = TIME_BASE.master_hz();
-    match flash_host::lay_chip(&mut n, what, Time(WITHIN_S * second), each) {
+    let what = flash_host::ChipFiles {
+        loader: what.loader,
+        area: what.area,
+        files: what.files,
+    };
+    match flash_host::lay_chip(&mut n, &what, Time(WITHIN_S * second), each) {
         Ok(()) => {}
         Err(LoaderFault::Ended) => return Ok(None),
         Err(e) => return Err(format!("the DiskOnChip's flash loader: {e:?}")),
