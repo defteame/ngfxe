@@ -74,7 +74,7 @@ pub struct Config {
     /// Cycles per instruction class.
     pub cost: CostModel,
     /// The instruction cache, for time only ([`crate::icache`]); none for [`Config::rev2`], whose suites run on buses
-    /// with no wait states.
+    /// with no wait states. Without it CACLR drops the decoded code, so that a program sees what another master wrote.
     pub icache: ICacheModel,
 }
 

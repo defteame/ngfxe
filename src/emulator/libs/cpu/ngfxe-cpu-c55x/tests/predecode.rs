@@ -13,6 +13,7 @@ use support::{Asm, CODE, core_with, run};
 const NOP: &str = "0010000E";
 const MOV_K4: &str = "0011110E kkkkDDDD";
 const B_L7: &str = "0100101E 0LLLLLLL";
+const BSET_ST3: &str = "0100011E kkkk0111";
 
 /// `loop: MOV #1, AR1; B loop` at [`CODE`].
 fn looping() -> Asm {
@@ -90,6 +91,28 @@ fn another_masters_write_needs_invalidate_code() {
     c.invalidate_code(AddrRange::at(0x10_0000, 0x100));
     run(&mut c, &mut bus, 4);
     assert_eq!(c.decodes(), before);
+}
+
+#[test]
+fn a_cache_clear_shows_another_masters_code_where_no_cache_is_modelled() {
+    // the loop, then BSET CACLR and a branch back; the harness rewrites the loop's first instruction in between
+    let mut a = looping();
+    let clear = a.here(CODE);
+    a.ins(BSET_ST3, &[(b'k', 13)], None, &[]);
+    a.ins(B_L7, &[(b'L', 0x80 - 8)], None, &[]); // back to CODE: -(4 + 2 + 2)
+    let mut new = Asm::default();
+    new.ins(MOV_K4, &[(b'k', 3), (b'D', 9)], None, &[]);
+    for (cfg, seen) in [(Config::rev2(), 3), (Config::lead3(), 1)] {
+        let (mut c, mut bus) = core_with(cfg, &a.bytes);
+        run(&mut c, &mut bus, 4);
+        bus.load(CODE, &new.bytes);
+        run(&mut c, &mut bus, 2);
+        assert_eq!(c.regs().ar[1], 1, "the decoded instruction, until the clear");
+        c.force_pc(clear);
+        run(&mut c, &mut bus, 3); // the clear, the branch back, the loop's first instruction
+        assert_eq!(c.regs().ar[1], seen, "{cfg:?}");
+        assert_eq!(c.regs().pc, CODE + 2);
+    }
 }
 
 #[test]

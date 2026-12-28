@@ -103,6 +103,24 @@ fn copies(csdp: u16, to: u32, ccr: u16) -> Vec<u8> {
     code
 }
 
+/// A program that calls a function in the SDRAM, at the byte address `0x100080`, stores the AR1 it returns at
+/// [`TICKS`], sleeps until the MPU's next command, runs the two bytes `then` and begins again.
+fn calls(then: [u8; 2]) -> Vec<u8> {
+    let mut code = vec![
+        0xFB, 0x92, 0x01, 0x08, 0x98, // MOV #0108h, mmap(@IVPD)
+        0xFB, 0x00, 0x00, 0x20, 0x98, // MOV #0020h, mmap(@IER0): mailbox 1
+        0xFB, 0x51, 0x00, 0x01, 0x00, 0x01, // MOV #1, port(#0001h): IDLE stops the core alone
+        0xFB, 0x51, 0x00, 0x01, 0xF8, 0x06, // MOV #1, port(#0F806h): the first command to the MPU
+        0x46, 0xB2, // BCLR INTM
+        0x6C, 0x10, 0x00, 0x80, // CALL #100080h
+        0xC9, 0x31, 0x00, 0x02, 0x00, // MOV AR1, *(#000200h)
+        0x7A, 0x00, 0x00, 0x0C, // IDLE
+    ];
+    code.extend(then);
+    code.extend([0x06, 0xFF, 0xEE]); // B to the CALL
+    code
+}
+
 /// `value` at the register `pa`, as the MPU writes it.
 fn poke(n: &mut Omap1Node, pa: u32, value: u16) {
     let _ = n.fab_mut().write16(pa, value, &Origin::default());
@@ -283,6 +301,23 @@ fn a_command_goes_to_and_fro() {
     assert!(first > 100, "{first} commands in 5 ms");
     run(&mut n, ms(10));
     assert!(half(&n, RESULT) > first + 100);
+}
+
+#[test]
+fn a_cache_clear_shows_the_dsp_the_code_the_mpu_loaded() {
+    // BSET CACLR, and NOP_16 in its place
+    for (then, seen) in [([0x46, 0xD7], 2), ([0x5E, 0x80], 1)] {
+        let mut n = node_with(&calls(then), 8, true);
+        // MOV #1, AR1 and RET: with no conversion an instruction's 32 bits have the MPU's value
+        poke(&mut n, SDRAM_BASE + 0x82, 0x3C19);
+        poke(&mut n, SDRAM_BASE + 0x80, 0x4804);
+        run(&mut n, ms(1));
+        assert_eq!(half(&n, TICKS).swap_bytes(), 1);
+        // MOV #2, AR1 in the first one's place
+        poke(&mut n, SDRAM_BASE + 0x82, 0x3C29);
+        run(&mut n, ms(2));
+        assert_eq!(half(&n, TICKS).swap_bytes(), seen, "{then:X?}");
+    }
 }
 
 #[test]

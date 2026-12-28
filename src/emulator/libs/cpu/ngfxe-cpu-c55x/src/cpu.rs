@@ -652,6 +652,11 @@ impl<B: C55xBus> Lead3<B> {
                 if self.core.cache_clear {
                     self.core.cache_clear = false;
                     self.icache.clear();
+                    // the cache clear is how a program sees code another master wrote (SPRU890A §4.6.2) \[C:doc\]; a
+                    // core with no model of the cache has only its decoded code to drop
+                    if self.core.cfg.icache == ICacheModel::None {
+                        self.flush_code();
+                    }
                 }
                 // the clock's whole ticks a cycle, and its waits, without its general arithmetic
                 let waited = self.clock.cycles_of_whole(wait);
