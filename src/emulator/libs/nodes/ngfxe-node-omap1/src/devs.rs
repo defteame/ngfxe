@@ -38,6 +38,7 @@ use crate::dsp::Side;
 use crate::keys::Matrix;
 use crate::links::Links;
 use crate::map::{Answer, BLOCKS, CONFIG, KEPT};
+use crate::screens::Screens;
 use crate::wiring::{self, Net, dma, dsp, l1, l2, level1, level2, request};
 
 /// The devices' known-limitations rows.
@@ -150,6 +151,8 @@ pub struct Devs {
     pub slot: Slot,
     /// The LCD controller.
     pub lcd: Lcd,
+    /// The displays on it and on the MicroWire.
+    pub screens: Screens,
     /// The mailboxes.
     pub mailbox: Mailbox,
     /// McBSP1, 2 and 3.
@@ -252,6 +255,7 @@ impl Devs {
             mmc: mmc(),
             slot: Slot::default(),
             lcd: Lcd::new(Some(level1(l1::LCD))),
+            screens: Screens::default(),
             mailbox: Mailbox::new(pair(l1::MAILBOX, level1)),
             mcbsps: [
                 mcbsp(pair(l2::MCBSP1, level2), dma::MCBSP1),

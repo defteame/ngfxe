@@ -23,6 +23,7 @@ use crate::keys::{KeyLine, Matrix, keys};
 use crate::links::Links;
 use crate::map::{BLOCKS, MEMORIES};
 use crate::node::{Mpu, Omap1Node, enter};
+use crate::screens::Screens;
 
 /// The view's geometry: the MPU's whole 4 GiB, a region for each block and each memory.
 const GEOMETRY: DecodeGeometry = match DecodeGeometry::new(BLOCKS.len() + MEMORIES.len() + 1, 1 << 32) {
@@ -86,6 +87,7 @@ impl Omap1Builder {
             let image = ngfxe_card::Image::open(&b).map_err(|e| err(format!("the memory card: {e}")))?;
             devs.slot.lay(image);
         }
+        devs.screens = Screens::new(facts.scanned, facts.serial)?;
         devs.codec = facts.codec.map(Aic23b::new);
         let keys = keys(node, &facts)?;
         let matrix = keys.iter().any(|(_, k)| matches!(k, KeyLine::Matrix { .. }));

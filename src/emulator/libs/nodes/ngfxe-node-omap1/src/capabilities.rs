@@ -17,12 +17,14 @@ pub const CORES: &[(CoreKind, Endian)] = &[(CoreKind::Ti925t, Endian::Le)];
 /// The DSP's megacell ([`crate::dsp`]).
 pub const MEGACELLS: &[MegacellKind] = &[MegacellKind::OmapSubsystem];
 
-/// The part models a board's part names and the builder answers: the DiskOnChip, the codec and the keyboard's
-/// controller.
+/// The part models a board's part names and the builder answers: the DiskOnChip, the codec, the keyboard's controller,
+/// and the 9500's two displays, whose builder ([`crate::screens`]) takes any of its two kinds.
 pub const MODELS: &[&str] = &[
     ngfxe_part_mem::docg3::MODEL_KEY,
     ngfxe_part_audio::aic23b::MODEL_KEY,
     ngfxe_part_input::cop8::MODEL_KEY,
+    "4850839",
+    "amazon",
 ];
 
 #[cfg(test)]

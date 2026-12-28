@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A board of the node's own, for its tests: the SDRAM, and a DiskOnChip, a codec or keys where a test asks for them.
+//! A board of the node's own, for its tests: the SDRAM, and a DiskOnChip, a codec, keys or displays where a test asks
+//! for them.
 
 #![expect(clippy::unwrap_used, reason = "test code")]
 #![allow(dead_code, reason = "each test takes what it needs")]
 
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{
-    Attach, Board, ClockGraph, Endpoint, Ev, Fact, Fitment, Key, KeyWire, Keypad, Link, LinkKind, Node, Part, PartRef,
-    ResolvedNode,
+    Attach, Board, ClockGraph, Endpoint, Ev, Fact, Fitment, Key, KeyWire, Keypad, LcdView, Link, LinkKind, Node,
+    PanelPart, Part, PartRef, ResolvedNode,
 };
 use ngfxe_emu_core::Time;
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
@@ -165,6 +166,45 @@ pub(crate) fn keyed_node_of(start: Start) -> Omap1Node {
         ..*board_of(&APE_KEYS)
     }));
     built(board, start, LaidMedia::default()).unwrap()
+}
+
+/// The same node on a board with the 9500's inner display, its reset on GPIO 13 and two lines of 16 pixels its view,
+/// and with `serial` on the MicroWire alone, its reset on GPIO 7.
+pub(crate) fn screens_node_of(start: Start, serial: &'static PanelPart) -> Result<Omap1Node, NodeRefusal> {
+    const PART: &str = "ngfxe:a test's part";
+    let part = |panel, point| -> &'static Part {
+        Box::leak(Box::new(Part {
+            refdes: Fact::c("D6", PART),
+            fit: Fitment::One(PartRef::Panel(panel)),
+            attach: Box::leak(Box::new([Attach::Omap1(point)])),
+            ev: Ev::c(PART),
+        }))
+    };
+    let view = |org, rows, cols| {
+        let view = LcdView {
+            org_row: org,
+            org_col: org,
+            rows,
+            cols,
+        };
+        Fact::c(view, PART)
+    };
+    let scanned = Omap1Point::Lcd {
+        view: view(0, 2, 16),
+        cs: Fact::c(3, PART),
+        reset_gpio: Fact::c(13, PART),
+    };
+    let alone = Omap1Point::UwireLcd {
+        cs: Fact::c(0, PART),
+        reset_gpio: Fact::c(7, PART),
+        view: view(1, 130, 130),
+    };
+    let parts = [&SDRAM, part(&omap1::PDA_LCD_4850839, scanned), part(serial, alone)];
+    let node: &'static Node = Box::leak(Box::new(Node {
+        parts: Box::leak(Box::new(parts)),
+        ..APE
+    }));
+    built(board_of(node), start, LaidMedia::default())
 }
 
 /// [`BOARD`] with `node` alone.

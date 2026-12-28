@@ -9,10 +9,12 @@ use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{Attach, Endpoint, Fact, LinkKind, Part, PartRef, ResolvedNode};
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_part_audio::aic23b;
+use ngfxe_part_display::LcdView;
 use ngfxe_part_input::cop8;
 use ngfxe_part_mem::docg3::MODEL_KEY;
 
 use crate::keys::RESET_PIN;
+use crate::screens::ScreenFacts;
 
 /// One floor of a DiskOnChip, data bytes.
 const FLOOR: u64 = 64 << 20;
@@ -32,6 +34,10 @@ pub struct BoardFacts {
     pub keyboard: Option<KeyboardFacts>,
     /// The GPIO line that switches the memory card's supply on; `None` when the board has no slot.
     pub card_supply: Option<u8>,
+    /// The display on the LCD controller; `None` when the board has none.
+    pub scanned: Option<ScreenFacts>,
+    /// The display on the MicroWire alone; `None` when the board has none.
+    pub serial: Option<ScreenFacts>,
     /// The links to the board's other node, where the board has one.
     pub links: Option<LinkPins>,
 }
@@ -73,7 +79,7 @@ pub(crate) fn err(what: impl Into<String>) -> NodeRefusal {
     NodeRefusal(what.into())
 }
 
-/// The facts of node `n`'s board. Its other parts, the displays among them, have no model yet and are passed over.
+/// The facts of node `n`'s board. Its other parts have no model yet and are passed over.
 ///
 /// # Errors
 ///
@@ -85,6 +91,8 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut codec = None;
     let mut keyboard = None;
     let mut card_supply = None;
+    let mut scanned = None;
+    let mut serial = None;
     for part in n.node.parts.iter().copied() {
         for a in part.attach {
             let Attach::Omap1(point) = a else {
@@ -126,6 +134,18 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                     }
                     continue;
                 }
+                Omap1Point::Lcd { view, cs, reset_gpio } => {
+                    if scanned.replace(screen(part, cs, reset_gpio, view)?).is_some() {
+                        return Err(err("two displays on the LCD controller"));
+                    }
+                    continue;
+                }
+                Omap1Point::UwireLcd { cs, reset_gpio, view } => {
+                    if serial.replace(screen(part, cs, reset_gpio, view)?).is_some() {
+                        return Err(err("two displays on the MicroWire alone"));
+                    }
+                    continue;
+                }
                 _ => continue,
             }
             let Some(PartRef::Mem(pkg)) = part.fit.default_part() else {
@@ -153,6 +173,8 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         codec,
         keyboard,
         card_supply,
+        scanned,
+        serial,
         links: link_pins(n)?,
     })
 }
@@ -214,6 +236,40 @@ fn link_pins(n: &ResolvedNode) -> Result<Option<LinkPins>, NodeRefusal> {
         wake_in: line(wake_in, "MPUIO", "the wake line in")?,
         purx: purx.is_some(),
     }))
+}
+
+/// The display `part` at chip select `cs` of the MicroWire, its reset on `reset_gpio`, showing `view`.
+fn screen(
+    part: &Part,
+    cs: &Fact<u8>,
+    reset_gpio: &Fact<u8>,
+    view: &Fact<ngfxe_desc::LcdView>,
+) -> Result<ScreenFacts, NodeRefusal> {
+    let Some(PartRef::Panel(panel)) = part.fit.default_part() else {
+        return Err(err("the part at a display's point is no display module"));
+    };
+    let at = |e: String| err(format!("{}: {e}", panel.title));
+    let model = panel.model.require("its model").map_err(|m| at(m.to_string()))?;
+    let cs = cs.require("its chip select").map_err(|m| at(m.to_string()))?;
+    let reset_gpio = reset_gpio.require("its reset line").map_err(|m| at(m.to_string()))?;
+    let v = view.require("its view").map_err(|m| at(m.to_string()))?;
+    if !matches!(cs, 0 | 3) {
+        return Err(at(format!("no chip select {cs} on the MicroWire")));
+    }
+    if reset_gpio >= 16 {
+        return Err(at(format!("no line GPIO{reset_gpio} on the chip")));
+    }
+    Ok(ScreenFacts {
+        model: model.0,
+        cs,
+        reset_gpio,
+        view: LcdView {
+            org_row: v.org_row,
+            org_col: v.org_col,
+            rows: v.rows,
+            cols: v.cols,
+        },
+    })
 }
 
 /// The GPIO line that switches the memory card's supply `part` on, at `gpio`.

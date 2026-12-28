@@ -37,6 +37,7 @@ use crate::dsp_run::{self, Core};
 use crate::keys::reset_pulled;
 use crate::links::{self, Links};
 use crate::map::{CONFIG, DSP_CLKM, MPUI};
+use crate::screens::Picture;
 
 /// The fabric's known-limitations rows.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -186,14 +187,12 @@ impl Fab {
     /// `len` bytes at the physical address `pa`, if one memory holds them all.
     #[must_use]
     pub fn peek(&self, pa: u32, len: u32) -> Option<&[u8]> {
-        let r = self.view.region(self.view.region_at(pa)?)?;
-        let b = r.backing?;
-        let off = pa.wrapping_sub(r.base);
-        if off.checked_add(len)? > r.size {
-            return None;
-        }
-        let at = b.offset.wrapping_add(off) as usize;
-        self.stores.bytes(b.store).get(at..at.checked_add(len as usize)?)
+        memory(&self.view, &self.stores, pa, len)
+    }
+
+    /// The picture the LCD controller sends now.
+    pub(crate) fn picture(&self) -> Option<Picture<'_>> {
+        Picture::of(&self.d.lcd, &self.d.dma, |pa, len| self.peek(pa, len))
     }
 
     /// Lays `bytes` at the physical address `pa`; `false` where one memory does not hold them all.
@@ -457,7 +456,12 @@ impl Fab {
                 }
             }
         }
-        sent |= self.d.uwire.take_frame().is_some();
+        let d = &mut *self.d;
+        let first = || {
+            let at = |pa, len| memory(&self.view, &self.stores, pa, len);
+            Picture::of(&d.lcd, &d.dma, at).map_or(0, |p| p.first())
+        };
+        sent |= d.screens.turn(&mut d.uwire, &d.gpio, first);
         while let Some(op) = self.d.i2c.take_op() {
             sent = true;
             self.i2c_board(op);
@@ -584,6 +588,18 @@ impl Fab {
         self.due = Time::ZERO;
         self.fetch.id = u32::MAX;
     }
+}
+
+/// `len` bytes at the physical address `pa`, if one memory of `view` holds them all.
+fn memory<'a>(view: &View<Le>, stores: &'a Stores, pa: u32, len: u32) -> Option<&'a [u8]> {
+    let r = view.region(view.region_at(pa)?)?;
+    let b = r.backing?;
+    let off = pa.wrapping_sub(r.base);
+    if off.checked_add(len)? > r.size {
+        return None;
+    }
+    let at = b.offset.wrapping_add(off) as usize;
+    stores.bytes(b.store).get(at..at.checked_add(len as usize)?)
 }
 
 impl StepCrossing for Fab {

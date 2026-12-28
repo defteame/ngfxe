@@ -13,7 +13,7 @@ use ngfxe_emu_core::surface::{Applied, Input, PhoneIo as _};
 use ngfxe_emu_core::{DiagEvent, Node as _, NodeRun, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_ip_omap::omap1::clocks::{self, Dpll, status};
-use ngfxe_ip_omap::omap1::{gpio, i2c, intc, latches, mpuio, watchdog};
+use ngfxe_ip_omap::omap1::{gpio, i2c, intc, latches, lcd, mpuio, uwire, watchdog};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::keys::LID;
 use ngfxe_node_omap1::map::CONFIG;
@@ -802,6 +802,154 @@ fn the_keyboard_s_controller_waits_for_its_reset_line() {
     let mut never = n.fab().d.keyboard.clone().unwrap();
     assert!(!never.asks());
     assert!(never.reset(true, ms(31)), "it was held");
+}
+
+/// The picture [`shows_its_screens`] lays for the LCD controller: its palette, whose first entry says 16 bits a pixel,
+/// then two lines of 16 pixels.
+const PICTURE: u32 = SDRAM_BASE + 0x2000;
+const PIXELS: [u16; 32] = {
+    let mut p = [0; 32];
+    (p[0], p[1], p[2], p[3], p[17]) = (0xAAAA, 0xF800, 0x07E0, 0x001F, 0xFFFF);
+    p
+};
+
+/// A program that sends a picture from the LCD controller, starts its panel over the MicroWire, reads the panel's status
+/// as the 9500's driver does \[C:fw\], a bit with the command and then twice 16, and the first pixel's red; then draws
+/// one red pixel on the display with a RAM of its own. `released`: how it drives the two reset lines. The three words
+/// and the red go to [`RESULT`], a half-word each, then a 1.
+fn shows_its_screens(released: bool) -> Start {
+    const DMA_LCD: u32 = 0xFFFE_DB00;
+    // the bits sent and those asked for, at a chip select, and the transfer's end
+    fn go(a: &mut Asm, select: u32, sent: u32, wanted: u32) {
+        a.put16(0, uwire::CSR, 1 << 13 | 1 << 12 | select << 10 | sent << 5 | wanted);
+        let poll = a.here();
+        a.ldrh(4, 0, uwire::CSR).op(0xE314_0901).branch(1, poll); // TST r4, #0x4000; BNE
+    }
+    fn tell(a: &mut Asm, select: u32, word: u32, wanted: u32) {
+        a.put16(0, uwire::TDR, word << 7);
+        go(a, select, 9, wanted);
+    }
+    let mut a = Asm::default();
+    a.load(0, uwire::BASE)
+        .load(1, lcd::BASE)
+        .load(2, DMA_LCD)
+        .load(3, gpio::BASE)
+        .load(5, RESULT);
+    // the LCD controller's clock, and the reference, which the MicroWire runs from
+    let on = clocks::enable::LCDCK | clocks::enable::XORPCK;
+    a.load(6, CLKM).put16(6, clocks::IDLECT2, u32::from(on));
+    let lines = 1 << 13 | 1 << 7;
+    a.put16(3, gpio::DATA_OUTPUT, if released { lines } else { 0 });
+    a.put16(3, gpio::DIRECTION, 0xFFFF & !lines);
+    let last = PICTURE + 32 + 64 - 2;
+    for (off, v) in [
+        (2, PICTURE & 0xFFFF),
+        (4, PICTURE >> 16),
+        (6, last & 0xFFFF),
+        (8, last >> 16),
+    ] {
+        a.put16(2, off, v);
+    }
+    for (off, v) in [(lcd::TIMING0, 0), (lcd::TIMING1, 1), (lcd::TIMING2, 2)] {
+        a.load(12, v).str(12, 1, off);
+    }
+    a.load(12, lcd::LCDEN | lcd::LCDTFT).str(12, 1, lcd::CONTROL);
+    a.put16(0, uwire::SR3, 1);
+
+    // out of sleep, on, the second gamma curve
+    for word in [0x011, 0x029, 0x026, 0x102] {
+        tell(&mut a, 3, word, 0);
+    }
+    tell(&mut a, 3, 0x009, 1);
+    a.ldrh(4, 0, uwire::TDR).strh(4, 5, 0);
+    for k in 1..3 {
+        go(&mut a, 3, 0, 16);
+        a.ldrh(4, 0, uwire::TDR).strh(4, 5, 2 * k);
+    }
+    tell(&mut a, 3, 0x006, 8);
+    a.ldrh(4, 0, uwire::TDR).strh(4, 5, 6);
+    // out of sleep, on, 16 bits a pixel, the cell of column 5 and row 7
+    for word in [
+        0x011, 0x029, 0x03A, 0x105, 0x02A, 0x105, 0x105, 0x02B, 0x107, 0x107, 0x02C, 0x1F8, 0x100,
+    ] {
+        tell(&mut a, 0, word, 0);
+    }
+    a.mov(4, 1).str(4, 5, 8);
+    let end = a.here();
+    a.branch(14, end);
+    let mut picture = vec![0; 32];
+    picture[1] = 0x40;
+    picture.extend(PIXELS.iter().flat_map(|p| p.to_le_bytes()));
+    Start {
+        pieces: vec![(CODE, bytes(&a.done())), (PICTURE, picture.into())],
+        entry: CODE,
+        ..Start::default()
+    }
+}
+
+/// The display on the LCD controller shows what memory holds and answers on the MicroWire; the one with a RAM of its
+/// own shows what the MicroWire wrote. Both are dark and silent in their reset. The run does not depend on how it is
+/// cut.
+#[test]
+fn a_program_shows_a_picture_on_each_display() {
+    let build =
+        |released| support::screens_node_of(shows_its_screens(released), &ngfxe_parts::omap1::CMT_LCD_4850827).unwrap();
+    let glass = |n: &Omap1Node, i: usize| {
+        let d = n.display(i).unwrap();
+        let (cols, rows) = d.size();
+        let mut rgb = vec![0xEE; usize::from(cols) * usize::from(rows) * 3];
+        assert!(d.rgb888(&mut rgb));
+        ((cols, rows), rgb)
+    };
+    let mut n = build(true);
+    run(&mut n, ms(5));
+    assert_eq!(word(&n, RESULT + 8), 1, "the program's end");
+    // the booster, out of sleep, normal mode; on, the second curve; 0xAAAA's red
+    assert_eq!((word(&n, RESULT), word(&n, RESULT + 4)), (0x8003_0000, 0x0015_0440));
+    assert_eq!(n.displays(), 2);
+    let (size, rgb) = glass(&n, 0);
+    let mut want = vec![0; 32 * 3];
+    want[..12].copy_from_slice(&[172, 85, 82, 255, 0, 0, 0, 255, 0, 0, 0, 255]);
+    want[17 * 3..18 * 3].fill(255);
+    assert_eq!((size, rgb), ((16, 2), want));
+    let (size, rgb) = glass(&n, 1);
+    let red = rgb.chunks_exact(3).filter(|p| **p == [255, 0, 0]).count();
+    assert_eq!((size, red), ((130, 130), 1));
+    let screens = &n.fab().d.screens;
+    let (panel, own) = (
+        &screens.scanned.as_ref().unwrap().panel,
+        &screens.serial.as_ref().unwrap().lcd,
+    );
+    assert_eq!((panel.n_cmds, panel.n_unknown_cmds), (5, 0));
+    assert_eq!((own.n_cmds, own.n_unknown_cmds), (6, 0));
+    // the controller's next frames may show another picture
+    let before = n.display(0).unwrap().generation();
+    run(&mut n, ms(6));
+    assert_ne!(n.display(0).unwrap().generation(), before);
+
+    let mut cut = build(true);
+    for t in 1..=100 {
+        run(&mut cut, Time(ms(6).0 * t / 100));
+    }
+    assert!(saved(&mut cut) == saved(&mut n), "cut in 100");
+
+    let mut held = build(false);
+    run(&mut held, ms(5));
+    assert_eq!([0, 4, 8].map(|off| word(&held, RESULT + off)), [0, 0, 1]);
+    assert!(glass(&held, 0).1.iter().all(|&v| v == 0));
+    assert_eq!(glass(&held, 1).1, glass(&build(false), 1).1);
+}
+
+/// A board's display needs a model of its kind; a board with none has none.
+#[test]
+fn a_display_needs_its_model() {
+    let swapped = support::screens_node_of(Start::default(), &ngfxe_parts::omap1::PDA_LCD_4850839);
+    assert_eq!(
+        swapped.err().unwrap().0,
+        "no model for the display '4850839' in this build"
+    );
+    let plain = node(&[0], Vec::new());
+    assert_eq!((plain.displays(), plain.display(0).is_none()), (0, true));
 }
 
 /// The DiskOnChip's medium is the node's, erased where a build lays none; one of another size is refused.

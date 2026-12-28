@@ -32,6 +32,8 @@ ngfxe-isa-c55x = { workspace = true }
 ngfxe-ip-omap = { workspace = true }
 # the board's codec
 ngfxe-part-audio = { workspace = true }
+# the displays
+ngfxe-part-display = { workspace = true }
 # the keyboard's controller
 ngfxe-part-input = { workspace = true }
 # the board's DiskOnChip and a memory card

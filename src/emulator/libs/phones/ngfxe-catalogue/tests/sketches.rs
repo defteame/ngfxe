@@ -419,16 +419,18 @@ fn the_dct3_sketches_lay_their_flash_at_its_base() {
     }
 }
 
-/// Every board of a catalogue has the readers' output: a face, but where its UI node is declared absent; four lines of
-/// `--board list`; a support row, but for a family being brought up, which is offered nowhere. Returns the boards seen.
+/// Every board of a catalogue has the readers' output: a face; four lines of `--board list`; a support row, but for a
+/// family being brought up, which is offered nowhere. Returns the boards seen.
 fn the_readers_words(catalogue: &Catalogue) -> Vec<&'static str> {
     let list = catalogue.board_list();
     let mut seen = Vec::new();
     for f in catalogue.families {
         for b in f.products.iter().flat_map(|p| p.boards.iter().copied()) {
-            let face = board_face(catalogue, b);
-            let faced = !absent(catalogue, b.id).iter().any(|n| n == b.ui_node.id);
-            assert_eq!(face.is_ok(), faced, "{}: a registered board has a face", b.id);
+            assert!(
+                board_face(catalogue, b).is_ok(),
+                "{}: a registered board has a face",
+                b.id
+            );
             assert_eq!(list_lines(&list, b.id).map(|l| l.lines().count()), Some(4), "{}", b.id);
             let row = support_today(catalogue, b).map_err(|_| ());
             assert_eq!(

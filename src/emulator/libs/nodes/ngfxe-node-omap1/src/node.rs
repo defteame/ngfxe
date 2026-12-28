@@ -25,13 +25,14 @@ use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::inspect::Inspect;
 use ngfxe_emu_core::surface::{Applied, Input, MediaView, PhoneIo, ReportAsk, ReportSection};
 use ngfxe_emu_core::{
-    AgentId, AgentInfo, DiagEvent, GateReasons, IrqInputs, Jump, Leaf, LinkItem, Node, NodeClock, NodeRun, Place,
-    PortId, PowerMode, PowerNote, PowerWake, Processor, ResetKind, ResetNote, ResultCode, RunExit, RunOn, SectionDecl,
-    SectionTable, Sections, StepNode, Time,
+    AgentId, AgentInfo, DiagEvent, FrameSource, GateReasons, IrqInputs, Jump, Leaf, LinkItem, Node, NodeClock, NodeRun,
+    Place, PortId, PowerMode, PowerNote, PowerWake, Processor, ResetKind, ResetNote, ResultCode, RunExit, RunOn,
+    SectionDecl, SectionTable, Sections, StepNode, Time,
 };
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
 use ngfxe_part_audio::aic23b;
+use ngfxe_part_display::{rgb, state as panel};
 use ngfxe_part_input::cop8;
 use ngfxe_part_mem::{docg3, mmc};
 
@@ -69,6 +70,10 @@ enum Sec {
     I2c,
     Mmc,
     Lcd,
+    /// The panel on the LCD controller, where the board has one.
+    Scanned,
+    /// The display on the MicroWire alone, where the board has one.
+    Serial,
     Mailbox,
     Mcbsp(u8),
     /// The DSP's subsystem beside its blocks.
@@ -303,6 +308,7 @@ impl Omap1Node {
             lines.push(format!("cop8      {} byte(s) read, {} lost", k.n_bytes, k.n_lost));
         }
         lines.extend(f.d.slot.line(f.d.mmc.n_commands));
+        f.d.screens.lines(&mut lines);
         lines.extend(f.d.catch.line());
         lines
     }
@@ -356,6 +362,12 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     if d.slot.card.is_some() {
         t.add_at(Sec::MmcCard, Place::ONLY, &mmc::CARD_SECTION);
         t.add_at(Sec::MmcMedium, Place::ONLY, &mmc::MEDIUM_SECTION);
+    }
+    if d.screens.scanned.is_some() {
+        t.add_at(Sec::Scanned, Place::ONLY, &rgb::SECTION);
+    }
+    if d.screens.serial.is_some() {
+        t.add_at(Sec::Serial, Place::instance("serial"), &panel::SECTION);
     }
     if d.codec.is_some() {
         t.add_at(Sec::Codec, Place::ONLY, &aic23b::SECTION);
@@ -453,6 +465,16 @@ impl Node for Omap1Node {
             Sec::I2c => d.i2c.visit(v),
             Sec::Mmc => d.mmc.visit(v),
             Sec::Lcd => d.lcd.visit(v),
+            Sec::Scanned => {
+                if let Some(s) = &mut d.screens.scanned {
+                    s.panel.visit(v);
+                }
+            }
+            Sec::Serial => {
+                if let Some(s) = &mut d.screens.serial {
+                    s.lcd.visit(v);
+                }
+            }
             Sec::Mailbox => d.mailbox.visit(v),
             Sec::Mcbsp(n) => d.mcbsps[usize::from(n) % 3].visit(v),
             Sec::Doc => {
@@ -573,8 +595,21 @@ impl NodeRun for Omap1Node {
     }
 }
 
-/// Of the chip the user has the DiskOnChip's medium, a memory card, the keys and the lid: no display yet.
+/// Of the chip the user has the displays, the DiskOnChip's medium, a memory card, the keys and the lid.
 impl PhoneIo for Omap1Node {
+    fn displays(&self) -> usize {
+        let s = &self.fab.d.screens;
+        usize::from(s.scanned.is_some()) + usize::from(s.serial.is_some())
+    }
+
+    /// The display on the LCD controller, then the one on the MicroWire alone ([`crate::screens`]).
+    fn display(&self, i: usize) -> Option<&dyn FrameSource> {
+        let s = &self.fab.d.screens;
+        let scanned = s.scanned.is_some().then_some(&*self.fab as &dyn FrameSource);
+        let serial = s.serial.as_ref().map(|s| &s.lcd as &dyn FrameSource);
+        scanned.into_iter().chain(serial).nth(i)
+    }
+
     fn media(&self) -> usize {
         let d = &self.fab.d;
         usize::from(d.doc.is_some()) + usize::from(d.slot.card.is_some())

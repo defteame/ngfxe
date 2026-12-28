@@ -236,8 +236,9 @@ mod tests {
     const SAVED_7250I: u64 = 0x9602_71d1_52a7_1475;
 
     /// The boards outside the reference set that no release had before they showed the whole glass, so that no snapshot
-    /// of theirs carries another view: the 3100's and the 6020's.
-    const FIRST_ON_THE_GLASS: [&str; 2] = ["rh19-2701", "rm30-r1"];
+    /// of theirs carries another view: the 9500's (its cover display; where its family is registered), the 3100's and
+    /// the 6020's.
+    const FIRST_ON_THE_GLASS: [&str; 3] = ["ra2-r1", "rh19-2701", "rm30-r1"];
 
     #[test]
     fn the_views_are_every_board_outside_the_reference_set_on_the_glass() {
@@ -256,7 +257,12 @@ mod tests {
             .collect();
         on_glass.sort_unstable();
         on_glass.dedup();
-        let mut listed: Vec<&str> = VIEWS.iter().map(|v| v.board).chain(FIRST_ON_THE_GLASS).collect();
+        let mut listed: Vec<&str> = VIEWS
+            .iter()
+            .map(|v| v.board)
+            .chain(FIRST_ON_THE_GLASS)
+            .filter(|b| *b != "ra2-r1" || CATALOGUE.board(b).is_some())
+            .collect();
         listed.sort_unstable();
         assert_eq!(on_glass, listed);
     }

@@ -4,8 +4,8 @@
 //! two panels and keyboard controller.
 //!
 //! Read on one Communicator's parts list (the matrix row whose main ASIC is 4371105, its "PDA" side) and the family
-//! survey. `ngfxe-node-omap1` models the die, the SDRAM, the DiskOnChip and the keyboard controller; the panels'
-//! models are `ngfxe-part-display`'s.
+//! survey. `ngfxe-node-omap1` models the die, the SDRAM, the DiskOnChip and the keyboard controller, and fits the panels'
+//! models (`ngfxe-part-display`).
 
 use ngfxe_desc::soc::omap1::Omap1RevFacts;
 use ngfxe_desc::{

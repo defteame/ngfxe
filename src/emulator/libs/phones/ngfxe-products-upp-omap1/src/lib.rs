@@ -54,8 +54,8 @@ pub static FAMILY: Family = Family {
 };
 
 /// What the family's boards need of the crates a build of it links: the UPP node crate's die, core, DSP, power chip and
-/// RF models that the modem fits, and the OMAP1 node crate's die, core, DSP megacell, DiskOnChip, codec and keyboard
-/// controller, in a machine of two nodes (the assembly's `joined`). No [`DspKind`] is declared for the application
+/// RF models that the modem fits, and the OMAP1 node crate's die, core, DSP megacell, DiskOnChip, codec, keyboard
+/// controller and two panels, in a machine of two nodes (the assembly's `joined`). No [`DspKind`] is declared for the application
 /// engine: every pairing leaves that node out, and no board of the family runs whole yet.
 pub const CAPABILITIES: Capabilities = Capabilities {
     socs: &[SocKind::Upp, SocKind::Omap1],
@@ -72,6 +72,8 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("docg3"),
         ModelKey("aic23b"),
         ModelKey("cop8"),
+        ModelKey("4850839"),
+        ModelKey("amazon"),
     ],
     bands: &[Band::Egsm900, Band::Dcs1800, Band::Pcs1900],
     max_nodes: 2,
