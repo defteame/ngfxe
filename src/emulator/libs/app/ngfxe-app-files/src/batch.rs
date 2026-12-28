@@ -68,6 +68,16 @@ pub struct Item {
     pub time: Option<PhoneTime>,
     /// Its name as the listing shows it.
     name: String,
+    /// The id a save was asked for it by: its own, or its message's. Empty in an export.
+    asked: String,
+}
+
+impl Item {
+    /// The same, asked for by `id`.
+    fn asked(mut self, id: &str) -> Item {
+        id.clone_into(&mut self.asked);
+        self
+    }
 }
 
 /// A file of the batch's own: personal data in a form a computer opens, or the README.
@@ -118,6 +128,8 @@ pub struct Batch {
     done: u32,
     bytes: u64,
     left_out: Vec<LeftOut>,
+    /// The ids a save was asked for of which something is left out.
+    missed: BTreeSet<String>,
     /// An export's README, made once everything else is written.
     readme: Option<Readme>,
     /// The folders at the top written into, with their files and bytes.
@@ -264,6 +276,7 @@ fn alone(m: &Made) -> Item {
         kind: Kind::of_extension(ext).unwrap_or(Kind::Unknown),
         time: None,
         name,
+        asked: String::new(),
     }
 }
 
@@ -310,23 +323,24 @@ impl Batch {
         for id in ids {
             if let Some(f) = reader.on_drive(id) {
                 groups.push(FileGroup::Other);
-                b.left
-                    .push_back(on_drive(id, f, taken.free(&f.path(shared)), f.shown()));
+                let path = taken.free(&f.path(shared));
+                b.left.push_back(on_drive(id, f, path, f.shown()).asked(id));
                 continue;
             }
             if let Some(m) = reader.messages().iter().find(|m| m.row.id == *id) {
                 groups.push(FileGroup::Messages);
-                b.message(m, "Message ", &mut taken);
+                b.message(m, "Message ", id, &mut taken);
                 continue;
             }
             if let Some((m, p)) = reader.messages().iter().find_map(|m| Some((m, m.piece(id)?))) {
                 groups.push(group_of(p.kind.kind));
                 let path = taken.free(&host_file_name(&p.name, saved_as(p.kind.kind)));
-                b.left.push_back(piece(m, p, path));
+                b.left.push_back(piece(m, p, path).asked(id));
                 continue;
             }
             let Some(r) = reader.row(id) else {
                 b.left_out.push(LeftOut::new("A file", GONE));
+                b.missed.insert(id.clone());
                 continue;
             };
             groups.push(r.group);
@@ -334,7 +348,7 @@ impl Batch {
                 Some(app) if apps.len() > 1 => zip_path([app.as_str()], &r.entry.name, r.entry.saved_as()),
                 _ => host_file_name(&r.entry.name, r.entry.saved_as()),
             };
-            b.left.push_back(item(r, taken.free(&path)));
+            b.left.push_back(item(r, taken.free(&path)).asked(id));
         }
         let mut list = None;
         if let Some(p) = personal {
@@ -433,7 +447,7 @@ impl Batch {
         readme.absent.extend(unread.map(|why| format!("{what}: {why}.")));
         if groups.contains(&FileGroup::Messages) {
             for m in reader.messages() {
-                b.message(m, MULTIMEDIA, &mut taken);
+                b.message(m, MULTIMEDIA, "", &mut taken);
             }
         } else {
             readme.messages = reader.messages().len();
@@ -455,12 +469,21 @@ impl Batch {
         b
     }
 
-    /// A text of the facts of `m` and its parts, in a folder of its own whose name begins with `at`.
-    fn message(&mut self, m: &Message, at: &str, taken: &mut Taken) {
+    /// A text of the facts of `m` and its parts, in a folder of its own whose name begins with `at`; a save was asked for it
+    /// by `id`.
+    fn message(&mut self, m: &Message, at: &str, id: &str, taken: &mut Taken) {
         for p in [&m.facts].into_iter().chain(&m.parts) {
             let name = host_file_name(&p.name, saved_as(p.kind.kind));
             let path = taken.free(&format!("{at}{}/{name}", m.label));
-            self.left.push_back(piece(m, p, path));
+            self.left.push_back(piece(m, p, path).asked(id));
+        }
+    }
+
+    /// `item` is left out, and why.
+    fn leave(&mut self, item: &Item, why: &str) {
+        self.left_out.push(LeftOut::new(item.name.clone(), why));
+        if !item.asked.is_empty() {
+            self.missed.insert(item.asked.clone());
         }
     }
 
@@ -502,7 +525,7 @@ impl Batch {
                 } else {
                     GONE
                 };
-                self.left_out.push(LeftOut::new(i.name, why));
+                self.leave(&i, why);
                 continue;
             };
             if !r.settled {
@@ -535,7 +558,7 @@ impl Batch {
     pub fn failed(&mut self, item: &Item, len: usize, why: &str) {
         self.done = self.done.saturating_sub(1);
         self.bytes = self.bytes.saturating_sub(len as u64);
-        self.left_out.push(LeftOut::new(item.name.clone(), why));
+        self.leave(item, why);
     }
 
     /// `made`, taken last, was not written, and why.
@@ -551,7 +574,7 @@ impl Batch {
     pub fn give_up(&mut self, reader: &Reader) {
         let why = if reader.paused() { PAUSED } else { STILL_WRITTEN };
         for i in std::mem::take(&mut self.waiting) {
-            self.left_out.push(LeftOut::new(i.name, why));
+            self.leave(&i, why);
         }
     }
 
@@ -577,6 +600,7 @@ impl Batch {
             files: self.done,
             bytes: self.bytes,
             left_out: self.left_out.clone(),
+            missed: self.missed.iter().cloned().collect(),
         }
     }
 
@@ -726,6 +750,7 @@ fn piece(m: &Message, p: &Piece, path: String) -> Item {
         kind: p.kind.kind,
         time: m.row.entry.time,
         name: p.name.clone(),
+        asked: String::new(),
     }
 }
 
@@ -737,6 +762,7 @@ fn on_drive(id: &str, f: &OnDrive, path: String, name: String) -> Item {
         kind: f.kind(),
         time: f.time,
         name,
+        asked: String::new(),
     }
 }
 
@@ -747,6 +773,7 @@ fn item(r: &Row, path: String) -> Item {
         kind: r.entry.kind.kind,
         time: r.entry.time,
         name: r.shown(),
+        asked: String::new(),
     }
 }
 

@@ -378,8 +378,8 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
       const now = get().phoneFiles[key];
       if (done.cancelled === true) return false;
       if (!now) return true;
-      const left = new Set((done.left_out ?? []).map((l) => l.name));
-      const whole = marks.filter((f) => !("name" in f && left.has(f.name ?? "")));
+      const missed = new Set(done.missed ?? []);
+      const whole = marks.filter((f) => !missed.has(f.id));
       patch(key, { saved: new Set([...now.saved, ...whole.map(fileMark)]) });
       return true;
     },

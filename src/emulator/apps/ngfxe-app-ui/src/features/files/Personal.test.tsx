@@ -137,6 +137,28 @@ describe("the messages", () => {
     expect(said.getByText("Data, not text: settings, a tone, a logo or a card.")).toBeInTheDocument();
   });
 
+  it("have the tick of a saved one only where all of it was saved", async () => {
+    const { h, user } = await at("Messages", { still: true });
+    const save = vi.spyOn(h.core, "saveFiles");
+    const none = { key: "", name: "", files: 0, bytes: 0 };
+    const why = "the phone is still writing it";
+    save.mockResolvedValueOnce({ ...none, left_out: [{ name: "message.txt", why }], missed: ["m0"] });
+    const talks = within(await within(region()).findByRole("list", { name: "Conversations" }));
+    await user.click(await talks.findByRole("button", { name: /^Anna Virtanen/ }));
+    const said = within(await within(region()).findByRole("list", { name: "Messages" }));
+    await user.click(said.getByRole("button", { name: "Save: this message" }));
+    await waitFor(() => {
+      expect(h.store.getState().filesSaid).toMatchObject({ text: "message.txt was not saved", left: true });
+    });
+    expect(said.getByRole("button", { name: "Save: this message" })).toBeInTheDocument();
+    // two together, whose files have the same names: the one that is there whole has it
+    save.mockResolvedValueOnce({ ...none, files: 2, left_out: [{ name: "message.txt", why }], missed: ["m1"] });
+    await act(() => h.store.getState().saveFiles("", ["m0", "m1"]));
+    expect(await said.findByRole("button", { name: "Save again: this message" })).toBeInTheDocument();
+    const saved = [...(h.store.getState().phoneFiles[""]?.saved ?? [])];
+    expect(saved.map((m) => m.split(" ")[0])).toEqual(["m0"]);
+  });
+
   const filter = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(within(region()).getByRole("button", { name: "Filter" }));
     await user.click(await screen.findByRole("menuitemcheckbox", { name: "Show pre-built content" }));

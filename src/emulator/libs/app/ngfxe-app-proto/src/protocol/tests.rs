@@ -2460,11 +2460,12 @@ fn a_phones_files_are_written_as_a_page_reads_them() {
         files: 2,
         bytes: 9,
         left_out: vec![LeftOut::new("a.jpg", "why")],
+        missed: vec!["fm-6c".into()],
         ..FilesSaved::default()
     }));
     assert_eq!(
         saved.to_json().unwrap(),
-        r#"{"type":"files_saved","key":"phone:p1","name":"Anna photos.zip","files":2,"bytes":9,"left_out":[{"name":"a.jpg","why":"why"}]}"#
+        r#"{"type":"files_saved","key":"phone:p1","name":"Anna photos.zip","files":2,"bytes":9,"left_out":[{"name":"a.jpg","why":"why"}],"missed":["fm-6c"]}"#
     );
     let bytes = Event::FileBytes {
         key: String::new(),

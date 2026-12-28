@@ -139,7 +139,7 @@ export class CoreFiles implements PhoneFilesHost {
 
 /** The answer a `files_saved` event carries, without its type. */
 export function savedOf(e: FilesSaved): FilesSaved {
-  const { key, name, path, cancelled, files, bytes, left_out } = e;
+  const { key, name, path, cancelled, files, bytes, left_out, missed } = e;
   return {
     key,
     name,
@@ -148,5 +148,6 @@ export function savedOf(e: FilesSaved): FilesSaved {
     ...(path === undefined ? {} : { path }),
     ...(cancelled === undefined ? {} : { cancelled }),
     ...(left_out === undefined ? {} : { left_out }),
+    ...(missed === undefined ? {} : { missed }),
   };
 }

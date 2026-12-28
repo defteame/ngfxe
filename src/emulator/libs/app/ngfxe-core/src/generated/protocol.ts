@@ -2980,7 +2980,12 @@ bytes: number,
 /**
  * The files asked for and not written, each with why.
  */
-left_out?: Array<LeftOut>, };
+left_out?: Array<LeftOut>,
+/**
+ * Of what [`Command::SaveFiles`] asked for, the ids of what is not there whole: a file that is left out, or a message
+ * with a part that is.
+ */
+missed?: Array<string>, };
 
 /**
  * A save or an export under way ([`Event::FilesSaving`]).

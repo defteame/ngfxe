@@ -576,6 +576,7 @@ fn a_file_the_phone_is_writing_is_waited_for_then_taken_or_left_out() {
     assert_eq!(take(&mut gave_up, &r).1, "done");
     let s = gave_up.saved("x", None, false);
     assert_eq!((s.files, s.left_out[0].name.as_str()), (1, "Image002.jpg"));
+    assert_eq!(s.missed, [all[1].clone()]);
     // the phone's time goes on and nothing of it changes
     r.flash(
         Head {
@@ -588,7 +589,38 @@ fn a_file_the_phone_is_writing_is_waited_for_then_taken_or_left_out() {
     );
     let (got, end) = take(&mut b, &r);
     assert_eq!((got, end), (vec![("Image002.jpg".to_owned(), jpeg(2))], "done"));
-    assert!(b.saved("x", None, false).left_out.is_empty());
+    let s = b.saved("x", None, false);
+    assert!(s.left_out.is_empty() && s.missed.is_empty());
+}
+
+/// A save says which of what it was asked for is not there whole, by its id: two files may have one name.
+#[test]
+fn a_save_names_what_it_missed_by_its_id() {
+    let r = read(&[
+        file("Gallery/Images", "One.jpg", 0x20001, &jpeg(1)),
+        file("Gallery/Graphics", "One.jpg", 0x20001, &jpeg(2)),
+    ]);
+    let all: Vec<String> = r.view().files.iter().map(|f| f.view.id.clone()).collect();
+    let mut b = Batch::save(
+        &r,
+        "k",
+        &[all[0].clone(), all[1].clone(), "gone".to_owned()],
+        None,
+        &about(),
+    );
+    let Next::File(first, _) = b.next(&r) else {
+        panic!("a file")
+    };
+    b.failed(&first, 1, "the disk is full");
+    assert_eq!(take(&mut b, &r).1, "done");
+    let s = b.saved("x", None, false);
+    assert_eq!((s.files, s.left_out.len()), (1, 2));
+    assert_eq!(
+        s.missed,
+        BTreeSet::from([all[0].clone(), "gone".to_owned()])
+            .into_iter()
+            .collect::<Vec<_>>()
+    );
 }
 
 /// Each app has a folder by the name the list gives it, from the manifest where the descriptor is no help, and two of one

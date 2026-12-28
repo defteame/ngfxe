@@ -261,6 +261,67 @@ fn a_running_phone_s_multimedia_message_waits_as_a_file_does() {
     assert_eq!(multimedia_exported(&r), (all.to_vec(), false));
 }
 
+/// Of two messages saved together, one still being written, the save has the other whole and names the one it missed: their
+/// files have the same names. In an export nothing was asked for by its id.
+#[test]
+fn a_save_of_two_messages_names_the_one_it_missed() {
+    const S: u64 = 1_000_000;
+    let message = |subject: &'static str, seconds: i64| series60::Multimedia {
+        folder: series60::INBOX,
+        from: "5550100",
+        to: &[],
+        cc: &[],
+        subject,
+        sent: 1_102_500_000 + u32::try_from(seconds).unwrap(),
+        seconds,
+        parts: &[("words.txt", "text/plain", "", 106, b"It is green.")],
+    };
+    let mut r = Reader::new("k");
+    let mut at = |at: u64, all: &[series60::Multimedia<'_>]| {
+        let mut d = Drive::new(8);
+        for (path, file) in series60::mailbox(&[], 2, all) {
+            d.file_at(&path, &file);
+        }
+        d.list();
+        let head = Head {
+            guest_us: at * S,
+            changed: (0..0x400).map(|b| (b, at * S)).collect(),
+            ..whole(true)
+        };
+        r.flash(head, wd2::phone(&wd2::core(7), &[], &d.bytes));
+    };
+    at(200, &[message("First", 60)]);
+    at(205, &[message("First", 60), message("Second", 65)]);
+    at(208, &[message("First", 60), message("Second", 65)]);
+    let view = r.view();
+    let ids: Vec<String> = view.messages.iter().map(|m| m.id.clone()).collect();
+    let subjects: Vec<_> = view.messages.iter().map(|m| m.subject.as_deref()).collect();
+    assert_eq!(subjects, [Some("First"), Some("Second")]);
+    let done = |mut b: Batch| {
+        loop {
+            match b.next(&r) {
+                Next::Waiting => b.give_up(&r),
+                Next::Done => return b.saved("x", None, false),
+                _ => {}
+            }
+        }
+    };
+    let s = done(Batch::save(&r, "k", &ids, None, &About::default()));
+    let left: Vec<&str> = s.left_out.iter().map(|l| l.name.as_str()).collect();
+    assert_eq!((s.files, left), (2, vec!["message.txt", "words.txt"]));
+    assert_eq!(s.missed, [ids[1].clone()]);
+    // a part alone is asked for by its own id
+    let part = [view.messages[1].parts[0].view.id.clone()];
+    let s = done(Batch::save(&r, "k", &part, None, &About::default()));
+    assert_eq!((s.files, s.missed), (0, part.to_vec()));
+    let chosen = Chosen {
+        groups: vec![FileGroup::Messages],
+        ..Chosen::default()
+    };
+    let s = done(Batch::export(&r, "k", &chosen, &About::default()));
+    assert_eq!((s.files, s.left_out.len(), s.missed.len()), (2, 2, 0));
+}
+
 /// The calendar's entries, the to-do list and the notes are one list, as the phones read over their cable have them.
 #[test]
 fn its_calendar_its_to_do_list_and_its_notes_come_as_one() {

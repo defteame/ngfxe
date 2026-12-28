@@ -486,4 +486,9 @@ pub struct FilesSaved {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<LeftOut>>", optional))]
     pub left_out: Vec<LeftOut>,
+    /// Of what [`Command::SaveFiles`] asked for, the ids of what is not there whole: a file that is left out, or a message
+    /// with a part that is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub missed: Vec<String>,
 }

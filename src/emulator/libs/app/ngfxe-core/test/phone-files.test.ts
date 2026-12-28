@@ -732,7 +732,8 @@ describe("a phone's files by the core's host", () => {
     expect(takes[1]?.({ type: "file_bytes", key: "", id: "a", error: "gone" } as never, null)).toBe(true);
     await expect(none).rejects.toThrow("gone");
     const s = files.save("", ["a"]);
-    const saved = { key: "", name: "a.jpg", path: "C:/a.jpg", files: 1, bytes: 3 };
+    const left_out = [{ name: "b.jpg", why: "the disk is full" }];
+    const saved = { key: "", name: "a.jpg", path: "C:/a.jpg", files: 1, bytes: 3, left_out, missed: ["b"] };
     expect(takes[2]?.({ type: "files_saving", key: "", done: 0, of: 1 } as never, null)).toBe(false);
     expect(takes[2]?.({ type: "files_saved", ...saved } as never, null)).toBe(true);
     expect(await s).toEqual(saved);
