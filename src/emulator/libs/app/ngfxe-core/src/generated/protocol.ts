@@ -8060,6 +8060,30 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "text": "Delete"
     },
     {
+      "code": "Home",
+      "mods": 0,
+      "target": "home",
+      "text": "Home"
+    },
+    {
+      "code": "KeyA",
+      "mods": 0,
+      "target": "app1",
+      "text": "A"
+    },
+    {
+      "code": "KeyB",
+      "mods": 0,
+      "target": "app2",
+      "text": "B"
+    },
+    {
+      "code": "KeyV",
+      "mods": 0,
+      "target": "voice",
+      "text": "V"
+    },
+    {
       "code": "PageUp",
       "mods": 0,
       "target": "volup",

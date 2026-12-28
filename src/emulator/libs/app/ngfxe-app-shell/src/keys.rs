@@ -226,7 +226,7 @@ mod tests {
         let mut keys = Keys::new();
         // the built-in map with a line of the person's own for each of the two
         let theirs = format!(
-            "{}\n[keys]\nKeyV = {}\nKeyB = {}\n",
+            "{}\n[keys]\nKeyN = {}\nKeyL = {}\n",
             keymap::web_default_text(),
             gone[0],
             gone[1]
@@ -270,7 +270,7 @@ mod tests {
             .find(|e| e.target == "menu")
             .expect("the Menu key's line");
         assert_eq!(theirs.key.to_string(), "KeyM");
-        let text = format!("{}\n[keys]\nKeyV = menu\n", keymap::web_default_text());
+        let text = format!("{}\n[keys]\nKeyN = menu\n", keymap::web_default_text());
         let r = keys.read(text, Some(&phone), "the test");
         assert!(r.bindings.errors.is_empty(), "{:?}", r.bindings.errors);
         assert_eq!(r.bindings.notes.len(), 1, "{:?}", r.bindings.notes);

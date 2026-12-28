@@ -14,9 +14,9 @@ const { keys, shortcuts } = WEB_DEFAULT_KEYS;
 const keyboard = keys.filter((k) => k.keyboard === true);
 const keypad = keys.filter((k) => k.keyboard !== true);
 const bound = (target: string) => keys.filter((k) => k.target === target).map((k) => k.text);
-
-/** The keys no PC key presses yet: the ones the Nokia 7710 has beside its display and on its upper edge. */
-const UNPRESSED = ["back", "home", "app1", "app2", "voice"];
+// a phone without soft keys goes back with its Back key: the core reads the right soft key's lines for it (`STAND_INS`)
+const standsIn = (name: string, names: readonly string[]) =>
+  name === "back" && !names.includes("rsk") && keys.some((k) => k.target === "rsk");
 
 describe("the built-in key map", () => {
   it("has a PC key for every key of every phone", () => {
@@ -27,10 +27,11 @@ describe("the built-in key map", () => {
         const reached = reachedOn({ ...f, poses: f.poses ?? [] }, i);
         const pressed = new Set(keys.map((k) => targetOf(WEB_DEFAULT_KEYS, k.code, k.mods, reached)));
         const asked = f.names.filter((n, k) => reached(n) && !(pose !== undefined && f.kinds[k] === "plug"));
-        return asked.filter((n) => !pressed.has(n)).map((n) => `${f.title} ${pose?.id ?? ""}: ${n}`);
+        const lacks = asked.filter((n) => !pressed.has(n) && !standsIn(n, f.names));
+        return lacks.map((n) => `${f.title} ${pose?.id ?? ""}: ${n}`);
       }),
     );
-    expect(without).toEqual(UNPRESSED.map((n) => `Nokia 7710 : ${n}`));
+    expect(without).toEqual([]);
     // and for none the page's list of keys does not know
     const known = new Set(KEYS.map((k) => k.name));
     expect(keys.filter((k) => !known.has(k.target))).toEqual([]);

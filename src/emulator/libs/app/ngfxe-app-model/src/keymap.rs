@@ -188,20 +188,22 @@ impl<'a> PhoneKeys<'a> {
     }
 }
 
-/// The keys that do another key's work on a phone without it, each `(absent, the one that stands in)`. A phone with one
-/// key under its display (the Nokia 2300's Navi key) confirms, calls and answers with it, and clears, goes back and,
-/// held, returns to the idle screen with C.
-pub const STAND_INS: [(&str, &str); 4] = [
+/// The keys that do another key's work on a phone without it, each `(absent, the one that stands in)`; of a key's pairs
+/// the first whose stand-in the phone has. A phone with one key under its display (the Nokia 2300's Navi key) confirms,
+/// calls and answers with it, and clears, goes back and, held, returns to the idle screen with C; one without soft keys
+/// that has a Back key goes back with that.
+pub const STAND_INS: [(&str, &str); 5] = [
     ("lsk", "select"),
     ("send", "select"),
     ("rsk", "clear"),
+    ("rsk", "back"),
     ("end", "clear"),
 ];
 
 /// The key of `phone` that stands in for `name`, which it lacks ([`STAND_INS`]): its board's spelling.
 fn stand_in<'a>(name: &str, phone: &[&'a str]) -> Option<&'a str> {
-    let (_, other) = STAND_INS.iter().find(|(absent, _)| absent.eq_ignore_ascii_case(name))?;
-    phone.iter().find(|k| k.eq_ignore_ascii_case(other)).copied()
+    let mut others = STAND_INS.iter().filter(|(absent, _)| absent.eq_ignore_ascii_case(name));
+    others.find_map(|(_, other)| phone.iter().find(|k| k.eq_ignore_ascii_case(other)).copied())
 }
 
 /// What a line's value names.
@@ -582,7 +584,7 @@ mod tests {
         // the text a page writes as its `keymap.ini`, LF line ends: its SHA-256, pinned, so the map a new user gets
         // changes only on purpose, and the hash a release had goes to `EARLIER` as it leaves here
         let hex = ngfxe_digest::sha256_hex(web_default_text().as_bytes());
-        assert_eq!(hex, "a0579c2f681b1ab44ab6a32fed5b1573d3b128837901c2cce4aeb4da3c40d039");
+        assert_eq!(hex, "746f5b9fc9c8c687d52dae43ec3125f8d41231e378f31a836c03011d1c5e9c81");
         assert!(
             !EARLIER.contains(&hex.as_str()),
             "today's map is among the earlier ones"
@@ -640,7 +642,7 @@ mod tests {
     /// where they are left out they say nothing.
     #[test]
     fn the_key_under_the_display_stands_in_for_the_soft_keys() {
-        let known = ["lsk", "rsk", "send", "end", "select", "clear", "up"];
+        let known = ["lsk", "rsk", "send", "end", "select", "clear", "up", "back"];
         let text = in_page("[keys]\nEnter = lsk\nF2 = rsk\nF3 = Send\nF4 = end\nSpace = select\n");
         let pressed = |phone: &[&str]| {
             let p = parse(&text, Some(PhoneKeys::among(phone, &known)), false);
@@ -654,6 +656,10 @@ mod tests {
         let all = ["lsk", "rsk", "send", "end", "select"].map(str::to_owned);
         assert_eq!(pressed(&known), (all, 0));
         assert_eq!(pressed(&["up"]), ([const { String::new() }; 5], 0));
+        // a Back key does the right soft key's work where there is no C
+        let back = ["select", "back", "send", "end", "select"].map(str::to_owned);
+        assert_eq!(pressed(&["select", "back", "send", "end"]), (back, 0));
+        assert_eq!(pressed(&["clear", "back"]).0[1], "clear");
     }
 
     /// A line for a key this phone lacks and another phone has ([`PhoneKeys::known`]) is left out with a note, and the

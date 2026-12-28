@@ -107,9 +107,7 @@ fn every_key_of_every_phone_has_a_pc_key() {
                 (b.keys.iter()).any(|k| k.keyboard && at(&k.target) && (&k.code, k.mods) == (&c.code, c.mods))
             };
             let plug = |name: &str| ["charger", "headset", "hook", "usb", "simout"].contains(&name);
-            // the keys the Nokia 7710 has beside its display and on its upper edge have no line yet
-            let without = |name: &str| phone == "RM-12" && ["back", "home", "app1", "app2", "voice"].contains(&name);
-            for name in keys.iter().map(|&k| n[k]).filter(|name| !without(name)) {
+            for name in keys.iter().map(|&k| n[k]) {
                 let mut lines = b.keys.iter().filter(|k| k.target == name);
                 assert!(
                     lines.any(|k| k.keyboard || !taken(k) || plug(name)),
