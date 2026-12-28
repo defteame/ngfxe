@@ -159,6 +159,34 @@ fn loader() -> Box<[u8]> {
     bytes(&words)
 }
 
+/// The loader with a start of its own before the other: it prints through the seventh service, four values in its text,
+/// the last of them on the stack.
+fn printing_loader() -> Box<[u8]> {
+    let more = [
+        0xE92D_400F, // push {r0, r1, r2, r3, lr}
+        0xE59D_C01C, // ldr ip, [sp, #28]
+        0xE3A0_E007, // mov lr, #7
+        0xE52D_E004, // str lr, [sp, #-4]!
+        0xE28F_0024, // add r0, pc, #36, the text
+        0xE3E0_1004, // mvn r1, #4
+        0xE3A0_20AB, // mov r2, #171
+        0xE28F_3010, // add r3, pc, #16, the name
+        0xE1A0_E00F, // mov lr, pc
+        0xE12F_FF1C, // bx ip
+        0xE28D_D004, // add sp, sp, #4
+        0xE8BD_400F, // pop {r0, r1, r2, r3, lr}
+        0xEAFF_FF77, // b +0xC4
+    ];
+    let mut l = loader().into_vec();
+    let at = l.len() as u32;
+    assert_eq!(at, 0x2B0);
+    l.extend(bytes(&more));
+    l.extend(b"chip\0\0\0\0\n%d, 0x%04X <%s> %02lu\n\nopen %");
+    l.extend([0; 4]);
+    l[0x88..0x8C].copy_from_slice(&(SDRAM_BASE + at).to_le_bytes());
+    l.into()
+}
+
 fn started(payload: &[u8]) -> (Omap1Node, FlashHost, Message) {
     let mut n = node_of(Start::default());
     let mut h = FlashHost::new(&mut n, payload, SDRAM_BASE, ms(50)).unwrap();
@@ -268,6 +296,24 @@ fn an_answers_error_is_the_writes_error() {
         [0; 4],
         "a refused block is not written"
     );
+}
+
+/// A loader's text comes with its values in it, line by line, the last one open; an error of the loader's brings it.
+#[test]
+fn what_a_loader_prints_goes_with_its_error() {
+    let (mut n, mut h, _) = started(&printing_loader());
+    let said: Vec<&str> = h.said().collect();
+    assert_eq!(said, ["-5, 0x00AB <chip> 07", "open "]);
+    // nothing sent, so the loader is not done
+    let none = h.write(&mut n, &[], 256, &mut |_| true).unwrap_err();
+    assert_eq!(
+        none,
+        LoaderFault::Refused("the state at the end: [E0, 00]; it printed: -5, 0x00AB <chip> 07 | open ".into())
+    );
+    let (mut n, mut h, _) = started(&loader());
+    assert_eq!(h.said().count(), 0);
+    let none = h.write(&mut n, &[], 256, &mut |_| true).unwrap_err();
+    assert_eq!(none, LoaderFault::Refused("the state at the end: [E0, 00]".into()));
 }
 
 #[test]

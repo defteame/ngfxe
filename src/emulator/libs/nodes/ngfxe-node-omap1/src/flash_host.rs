@@ -5,12 +5,13 @@
 //!
 //! A loader is a program for the MPU. The phone's flashing mode takes it over the cable, puts it into memory and calls
 //! it: once to clear and set its own data, once to start it, giving it seven services, then once for each message of
-//! the cable. The loader calls the services: a buffer for an answer, the sending of one, a restart. [`FlashHost`] plays
-//! that side. It writes no byte of the medium and knows nothing of what the loader writes.
+//! the cable. The loader calls the services: a buffer for an answer, the sending of one, a restart, a line of text.
+//! [`FlashHost`] plays that side. It writes no byte of the medium and knows nothing of what the loader writes.
 //!
 //! Known, from one loader read in full \[C:fw: a loader of the DiskOnChip, its entries, its use of the services and its
 //! messages\]: the block at the payload's `+0x80` ([`MAGIC`], then the entries for a message, for the start, for the
-//! last result, and for its data), the order of the services, the messages' form, and which services wait. Not known:
+//! last result, and for its data), the order of the services, the messages' form, and which services wait. The seventh
+//! service is known from the 7710's loader, which prints its steps and its errors through it. Not known:
 //! how the phone's flashing mode itself answers, as it is not modelled; its buffers' size and place here are ngfxe's
 //! own.
 //!
@@ -18,10 +19,12 @@
 //!
 //! [`lay_chip`] is the whole of it for an erased chip: the loader's file, the chip's division, the package's files.
 
+use alloc::collections::VecDeque;
 use alloc::format;
-use alloc::string::String;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use ngfxe_bytes::endian::le_u32;
 use ngfxe_emu_core::{NodeRun, Processor, RunExit, Time};
 
 use crate::boot::{self, CLOCKS, NO_WATCHDOG};
@@ -86,6 +89,11 @@ const REQUEST: u32 = HOST + 0x1_0000;
 /// The stack's end, 256 KiB under it.
 const STACK: u32 = HOST + 0x10_0000;
 
+/// The lines of the loader's text that are kept.
+const LINES: usize = 64;
+/// The most that is taken of one text, and the widest a value is written.
+const TEXT: usize = 0x200;
+
 const BX_LR: u32 = 0xE12F_FF1E;
 const HERE: u32 = 0xEAFF_FFFE;
 
@@ -102,17 +110,21 @@ enum Service {
     Release,
     /// `()`: restarts the phone.
     Restart,
-    /// The sixth and the seventh, taken and never called by the loader read; another prints through the seventh.
-    Last,
+    /// The sixth, taken and never called by the loaders read.
+    Sixth,
+    /// `(text, values...)`: prints the text with the values put in by `printf`'s rules \[C:fw: the 7710's loader, from
+    /// its start at `0x1000F8C0` on; it goes without where the start was given a 0 for it\].
+    Print,
 }
 
-const SERVICES: [Service; 6] = [
+const SERVICES: [Service; 7] = [
     Service::Buffer,
     Service::Send,
     Service::SendMore,
     Service::Release,
     Service::Restart,
-    Service::Last,
+    Service::Sixth,
+    Service::Print,
 ];
 /// The traps' count: the services' and the return's.
 const TRAPS_IN_ALL: u32 = SERVICES.len() as u32 + 1;
@@ -248,6 +260,9 @@ pub struct FlashHost {
     next_buffer: u32,
     sent: Vec<Message>,
     restarted: bool,
+    /// What the loader printed: its lines, and the one it has not ended.
+    lines: VecDeque<String>,
+    line: String,
     /// The longest a call may take, in the node's time.
     pub within: Time,
 }
@@ -289,6 +304,8 @@ impl FlashHost {
             next_buffer: 0,
             sent: Vec::new(),
             restarted: false,
+            lines: VecDeque::new(),
+            line: String::new(),
             within,
         };
         h.call(node, PREPARE, [0; 4], &[])?;
@@ -303,18 +320,23 @@ impl FlashHost {
         self.restarted
     }
 
+    /// The newest lines the loader printed, the oldest of them first; it may not have ended the last.
+    pub fn said(&self) -> impl DoubleEndedIterator<Item = &str> {
+        let open = (!self.line.is_empty()).then_some(&self.line);
+        self.lines.iter().chain(open).map(String::as_str)
+    }
+
     /// Starts the loader; its greeting, which gives its version.
     ///
     /// # Errors
     ///
     /// [`LoaderFault`]: the call did not end, or gave no greeting.
     pub fn start(&mut self, node: &mut Omap1Node) -> Result<Message, LoaderFault> {
-        let last = trap(5);
         self.call(
             node,
             self.start,
             [trap(0), trap(1), trap(2), trap(3)],
-            &[trap(4), last, last],
+            &[trap(4), trap(5), trap(6)],
         )?;
         self.answer(message::VERSION)
     }
@@ -368,7 +390,7 @@ impl FlashHost {
     ) -> Result<(), LoaderFault> {
         let a = self.begin(node, file.len(), block)?;
         if a.data.first() != Some(&0) {
-            return Err(LoaderFault::Refused(format!("the begin: {:02X?}", a.data)));
+            return Err(self.refused(format!("the begin: {:02X?}", a.data)));
         }
         let mut gone = 0;
         for (n, piece) in file.chunks(block).enumerate() {
@@ -412,7 +434,7 @@ impl FlashHost {
         )?;
         // the number, a u32 of 0, the status
         if a.data.get(..2) != Some(&number.to_be_bytes()) || a.data.get(6) != Some(&0) {
-            return Err(LoaderFault::Refused(format!("block {number}: {:02X?}", a.data)));
+            return Err(self.refused(format!("block {number}: {:02X?}", a.data)));
         }
         Ok(())
     }
@@ -429,7 +451,33 @@ impl FlashHost {
         )?;
         match s.data.first() {
             Some(&state::DONE) => Ok(()),
-            _ => Err(LoaderFault::Refused(format!("the state at the end: {:02X?}", s.data))),
+            _ => Err(self.refused(format!("the state at the end: {:02X?}", s.data))),
+        }
+    }
+
+    /// The loader's error in `what`, with its own last three lines where it prints.
+    fn refused(&self, what: String) -> LoaderFault {
+        let mut last: Vec<&str> = self.said().rev().take(3).collect();
+        last.reverse();
+        LoaderFault::Refused(if last.is_empty() {
+            what
+        } else {
+            format!("{what}; it printed: {}", last.join(" | "))
+        })
+    }
+
+    /// Takes a text the loader prints: line by line, empty ones left out.
+    fn print(&mut self, text: &str) {
+        for (n, part) in text.split('\n').enumerate() {
+            if n != 0 && !self.line.is_empty() {
+                if self.lines.len() == LINES {
+                    self.lines.pop_front();
+                }
+                self.lines.push_back(core::mem::take(&mut self.line));
+            }
+            if self.line.len() < TEXT {
+                self.line.push_str(part);
+            }
         }
     }
 
@@ -500,7 +548,11 @@ impl FlashHost {
                 self.restarted = true;
                 Ok(())
             }
-            Service::Last => Err(LoaderFault::Unknown("the sixth or the seventh service")),
+            Service::Sixth => Err(LoaderFault::Unknown("the sixth service")),
+            Service::Print => {
+                self.print(&printed(node));
+                Ok(())
+            }
         }
     }
 }
@@ -518,6 +570,54 @@ fn sent(node: &Omap1Node, at: u32) -> Result<Message, LoaderFault> {
         id,
         data: all[HEAD..].to_vec(),
     })
+}
+
+/// The text of a call that prints: the one at `r0`, its values from `r1` to `r3` and then from the stack put in. The
+/// texts of the 7710's loader ask for `%d`, `%u`, `%X` and `%s`, with a width, zeros before it and an `l` \[C:fw\].
+fn printed(node: &Omap1Node) -> String {
+    let r = node.core().regs().r;
+    let word = |at| node.fab().peek(at, 4).and_then(|b| le_u32(b, 0));
+    let on_stack = (r[13]..).step_by(4).map(|at| word(at).unwrap_or(0));
+    let mut values = r[1..4].iter().copied().chain(on_stack);
+    let mut value = || values.next().unwrap_or(0);
+    let text = text_at(node, r[0]);
+    let mut out = String::new();
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c != '%' {
+            out.push(c);
+            continue;
+        }
+        let (mut fill, mut width) = (' ', 0);
+        let kind = loop {
+            match chars.next() {
+                Some('0') if width == 0 => fill = '0',
+                Some('l') => {}
+                Some(c) if c.is_ascii_digit() => width = (10 * width + usize::from(c as u8 - b'0')).min(TEXT),
+                c => break c,
+            }
+        };
+        let put = match kind {
+            Some('d') => value().cast_signed().to_string(),
+            Some('u') => value().to_string(),
+            Some('X') => format!("{:X}", value()),
+            Some('s') => text_at(node, value()),
+            Some(other) => other.to_string(),
+            None => break,
+        };
+        out.extend(core::iter::repeat_n(fill, width.saturating_sub(put.len())));
+        out.push_str(&put);
+    }
+    out
+}
+
+/// The text at `at`, up to the 0 that ends it.
+fn text_at(node: &Omap1Node, at: u32) -> String {
+    (0..TEXT as u32)
+        .map_while(|n| node.fab().peek(at.wrapping_add(n), 1)?.first().copied())
+        .take_while(|c| *c != 0)
+        .map(char::from)
+        .collect()
 }
 
 /// Lays bytes at a physical address.
