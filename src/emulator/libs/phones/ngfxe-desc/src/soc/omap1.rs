@@ -33,6 +33,13 @@ pub enum Omap1Point {
         /// Which chip select.
         cs: Fact<u8>,
     },
+    /// A DiskOnChip on EMIFS, a flash with its controller: the die the node starts from.
+    DiskOnChip {
+        /// Which chip select.
+        cs: Fact<u8>,
+        /// The GPIO line on its interrupt output.
+        irq_gpio: Fact<u8>,
+    },
     /// The LCD controller: a panel (an RGB panel the controller scans out of system memory, or a module with its own
     /// RAM on the interface's parallel bus).
     Lcd,
@@ -57,8 +64,8 @@ pub enum Omap1Point {
 
 impl Omap1Point {
     /// Where the point decodes a flash die ([`Attach::flash_base`](crate::part::Attach::flash_base)): an EMIFS chip
-    /// select, whose base is not described; else none (the NAND controller's die is a medium, not memory the CPU
-    /// decodes in place).
+    /// select, whose base is not described; else none (the NAND controller's die and a DiskOnChip are media, not
+    /// memory the CPU decodes in place).
     pub const fn flash_base(&self) -> FlashBase {
         match self {
             Omap1Point::Emifs { .. } => FlashBase::NotDescribed {
@@ -76,7 +83,7 @@ impl Omap1Point {
             Omap1Point::Emifs { .. } => Role::Flash,
             Omap1Point::Lcd => Role::Display { view: None },
             Omap1Point::UwireLcd { view, .. } => Role::Display { view: Some(*view) },
-            Omap1Point::Nand => Role::Nand,
+            Omap1Point::Nand | Omap1Point::DiskOnChip { .. } => Role::Nand,
             Omap1Point::Mmc { .. } => Role::Card,
         }
     }
@@ -93,6 +100,11 @@ impl DigestRecord for Omap1Point {
             Omap1Point::Emifs { cs } => {
                 w.variant("emifs");
                 w.field("cs", cs);
+            }
+            Omap1Point::DiskOnChip { cs, irq_gpio } => {
+                w.variant("disk-on-chip");
+                w.field("cs", cs);
+                w.field("irq-gpio", irq_gpio);
             }
             Omap1Point::Lcd => w.variant("lcd"),
             Omap1Point::UwireLcd { cs, reset_gpio, view } => {

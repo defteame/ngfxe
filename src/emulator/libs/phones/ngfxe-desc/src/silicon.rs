@@ -217,7 +217,7 @@ impl DspFacts {
     pub const fn lead3_megacell(&self) -> Option<&Lead3MegacellFacts> {
         match &self.body {
             DspBody::Lead3Megacell(m) => Some(m),
-            DspBody::Unread(_) => None,
+            DspBody::OmapSubsystem(_) | DspBody::Unread(_) => None,
         }
     }
 }
@@ -267,8 +267,8 @@ pub enum DspRom {
 
 impl FactValue for DspRom {}
 
-/// The megacell around a DSP's core, one variant per megacell. Another megacell (the MAD's C54x, TI's OMAP DSP
-/// subsystem) is a new variant and moves no board.
+/// The megacell around a DSP's core, one variant per megacell. Another megacell (the MAD's C54x) is a new variant and
+/// moves no board.
 #[derive(Clone, Copy, Debug)]
 #[allow(
     clippy::large_enum_variant,
@@ -278,6 +278,8 @@ impl FactValue for DspRom {}
 pub enum DspBody {
     /// TI's Lead3 megacell as Nokia's DCT-4 dies carry it (the UPP line's, TIKU's two, WD2's).
     Lead3Megacell(Lead3MegacellFacts),
+    /// The DSP subsystem of TI's OMAP1 dies.
+    OmapSubsystem(OmapSubsystemFacts),
     /// Not read: nothing of the megacell is known; the evidence says why, once for all its fields.
     Unread(Ev),
 }
@@ -287,6 +289,7 @@ impl DspBody {
     pub const fn megacell(&self) -> Option<MegacellKind> {
         match self {
             DspBody::Lead3Megacell(_) => Some(MegacellKind::Lead3),
+            DspBody::OmapSubsystem(_) => Some(MegacellKind::OmapSubsystem),
             DspBody::Unread(_) => None,
         }
     }
@@ -298,6 +301,20 @@ impl DspBody {
 pub enum MegacellKind {
     /// TI's Lead3 megacell ([`DspBody::Lead3Megacell`]).
     Lead3,
+    /// The DSP subsystem of TI's OMAP1 dies ([`DspBody::OmapSubsystem`]).
+    OmapSubsystem,
+}
+
+/// The facts of an OMAP1 die's DSP subsystem: its two memories, one after the other from the DSP's address 0, as the
+/// MPU reaches them through its port.
+#[derive(Clone, Copy, Debug)]
+pub struct OmapSubsystemFacts {
+    /// The dual-access RAM's size, in bytes.
+    pub daram_bytes: Fact<u32>,
+    /// The single-access RAM's size, in bytes.
+    pub saram_bytes: Fact<u32>,
+    /// Where the port shows the DSP's address 0 on the MPU's map.
+    pub port: Fact<u32>,
 }
 
 /// The Lead3 megacell's facts: how its core's memory, I/O and flash meet the MCU's.
@@ -723,10 +740,13 @@ impl DigestRecord for DspBody {
     fn entries(&self, w: &mut DigestWriter<'_>) {
         match self {
             DspBody::Lead3Megacell(m) => m.entries(w),
+            DspBody::OmapSubsystem(m) => w.field("omap-subsystem", m),
             DspBody::Unread(_) => {}
         }
     }
 }
+
+digest_fields!(OmapSubsystemFacts { daram_bytes => "daram-bytes", saram_bytes => "saram-bytes", port => "port" });
 
 digest_fields!(Lead3MegacellFacts {
     internal_ram => "internal-ram",

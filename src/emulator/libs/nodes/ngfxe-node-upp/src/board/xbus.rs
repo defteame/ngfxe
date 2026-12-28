@@ -24,7 +24,7 @@ pub(super) fn xbus(board: &Board, node: &Node) -> Result<Option<XbusPins>, Missi
             continue;
         }
         let (slot, what) = match (l.kind, from) {
-            (LinkKind::Xbus, _) => (&mut port, "the UART"),
+            (LinkKind::Xbus { .. }, _) => (&mut port, "the UART"),
             (LinkKind::Rts, true) => (&mut rts, "the request to send"),
             (LinkKind::Rts, false) => (&mut cts, "the clear to send"),
             (LinkKind::Wake, true) => (&mut wake_out, "the wake line out"),

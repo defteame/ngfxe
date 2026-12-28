@@ -99,7 +99,7 @@ pub use radio::{Band, RadioSystem};
 pub use silicon::{
     BankMove, CoreFacts, CoreIds, CoreKind, DmaLocalMap, DspBank, DspBody, DspFacts, DspFlash, DspFlashSelect,
     DspInterface, DspKind, DspProgramHome, DspRamGeometry, DspRole, DspRom, DspWindow, Endian, Hwa, Lead3MegacellFacts,
-    MaskedU32, MegacellKind, PllFormula, RheaMap, SiliconRev, SocFacts, SocKind,
+    MaskedU32, MegacellKind, OmapSubsystemFacts, PllFormula, RheaMap, SiliconRev, SocFacts, SocKind,
 };
 
 /// Whether `s` is kebab-case: runs of lower-case ASCII letters and digits joined by single hyphens, none first or last.

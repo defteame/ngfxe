@@ -570,6 +570,10 @@ fn keys_on_pins_and_lines_are_built_and_past_the_die_refused() {
     );
 }
 
+const XBUS: LinkKind = LinkKind::Xbus {
+    baud: Fact::s(1_000_000, "a test"),
+};
+
 /// One link of a two-node board, from pin `a` to pin `b`.
 fn link(kind: LinkKind, a: (&'static Node, &'static str), b: (&'static Node, &'static str)) -> Link {
     Link {
@@ -595,7 +599,7 @@ fn the_inter_processor_uart_takes_the_boards_links() {
     };
     let good = || {
         alloc::vec![
-            link(LinkKind::Xbus, (n, "LPRF UART"), (far, "UART2")),
+            link(XBUS, (n, "LPRF UART"), (far, "UART2")),
             link(LinkKind::Rts, (n, "GENIO21"), (far, "CTS")),
             link(LinkKind::Rts, (far, "RTS"), (n, "GENIO18")),
             link(LinkKind::Wake, (n, "GENIO41"), (far, "IN")),
@@ -610,14 +614,11 @@ fn the_inter_processor_uart_takes_the_boards_links() {
     });
     assert_eq!(facts(good()), Ok(pins));
     let mut turned = good();
-    turned[0] = link(LinkKind::Xbus, (far, "UART2"), (n, "LPRF UART"));
+    turned[0] = link(XBUS, (far, "UART2"), (n, "LPRF UART"));
     assert_eq!(facts(turned), Ok(pins));
     assert_eq!(facts(Vec::new()), Ok(None));
     // a UART between two other nodes is not this one's
-    assert_eq!(
-        facts(alloc::vec![link(LinkKind::Xbus, (far, "A"), (far, "B"))]),
-        Ok(None)
-    );
+    assert_eq!(facts(alloc::vec![link(XBUS, (far, "A"), (far, "B"))]), Ok(None));
 
     let refused = |at: usize, with: Option<Link>| {
         let mut links = good();
@@ -629,7 +630,7 @@ fn the_inter_processor_uart_takes_the_boards_links() {
     };
     let what = "the inter-processor UART: ";
     assert_eq!(
-        refused(0, Some(link(LinkKind::Xbus, (n, "FBUS"), (far, "UART2")))),
+        refused(0, Some(link(XBUS, (n, "FBUS"), (far, "UART2")))),
         alloc::format!("{what}it is wired to 'FBUS', and the node joins only 'LPRF UART'")
     );
     assert_eq!(

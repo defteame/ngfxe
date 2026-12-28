@@ -8,8 +8,9 @@
 
 use ngfxe_desc::soc::omap1::Omap1RevFacts;
 use ngfxe_desc::{
-    CellSize, CoreFacts, CoreIds, CoreKind, DspBody, DspFacts, DspKind, DspProgramHome, DspRole, Endian, Ev, Fact,
-    MemPackage, NandKind, NandPart, PanelPart, RamDie, RamKind, SiliconRev, SocFacts, SocKind,
+    CellSize, CoreFacts, CoreIds, CoreKind, DspBody, DspFacts, DspKind, DspProgramHome, DspRole, DspRom, Endian, Ev,
+    Fact, MemPackage, ModelKey, NandKind, NandPart, OmapSubsystemFacts, PanelPart, RamDie, RamKind, SiliconRev,
+    SocFacts, SocKind,
 };
 
 /// The matrix row the facts below are read from.
@@ -18,14 +19,6 @@ const ROW: &str = "survey:boards (the matrix row whose main ASIC is 4371105: the
 
 /// Why the DSP's interface and clock are not recorded (`DspFacts`).
 const UNREAD_DSP: &str = "no image of the APE's DSP side is read (prior:work)";
-
-/// Why nothing of the DSP's megacell is recorded.
-const UNREAD_MEGACELL: Ev = Ev::u(
-    "no image of the APE's DSP side is read (prior:work), and its megacell is TI's own, not the Lead3 megacell of \
-     Nokia's DCT-4 dies: its facts come with its family (design:architecture, design:cores (C55x PH3)). TI's OMAP5910, \
-     a sibling part, shows its DSP's peripherals to the ARM at twice their word offsets (survey:dsp, SPRS197D §3.3.4) \
-     -- a sibling part's map, not read for this die",
-);
 
 /// HELEN V1, an OMAP1510: an ARM925T and a LEAD3 ph3.
 pub static HELEN1_OMAP1510: SiliconRev = SiliconRev {
@@ -85,12 +78,27 @@ pub static HELEN1_OMAP1510: SiliconRev = SiliconRev {
             "design:architecture: the OMAP's media codecs are loaded at run time by the application OS [S]; no image \
              of the APE's DSP side is read (prior:work)",
         ),
-        rom: Fact::Unknown(
-            "TI's OMAP5910, a sibling part, gives its C55x a 32 KB ROM; this die's DSP side is not described \
-             (prior:work)",
+        rom: Fact::r(
+            DspRom::Boot { bytes: 32 << 10 },
+            "doc:TI SPRU890A table 1 (the OMAP5910's and OMAP5912's PDROM, 0xFF8000-0xFFFFFF)",
         ),
         pll: Fact::Unknown(UNREAD_DSP),
-        body: DspBody::Unread(UNREAD_MEGACELL),
+        body: DspBody::OmapSubsystem(OmapSubsystemFacts {
+            daram_bytes: Fact::c(
+                64 << 10,
+                "doc:TI SPRU890A table 1 (the OMAP5910's and OMAP5912's); prior:work (the phone's DSP loader treats the \
+                 bytes below 0x10000 as the dual-access RAM)",
+            ),
+            saram_bytes: Fact::c(
+                96 << 10,
+                "doc:TI SPRU890A table 1 (the OMAP5910's and OMAP5912's); prior:work (the phone's DSP loader copies to \
+                 0x10000-0x27FFFF directly)",
+            ),
+            port: Fact::c(
+                0xE000_0000,
+                "doc:TI SPRS197 table 3-1 (the OMAP5910's); prior:work (the phone's DSP loader writes there)",
+            ),
+        }),
     }],
     facts: SocFacts::Omap1(Omap1RevFacts {
         boot_rom_bytes: Fact::Unknown("the OMAP1510's boot ROM is not described (prior:work)"),
@@ -116,7 +124,7 @@ pub static MDOC_4347077: NandPart = NandPart {
         ],
         chosen: 0,
     },
-    model: Fact::Unknown("no DiskOnChip model exists yet"),
+    model: Fact::c(ModelKey("docg3"), "ngfxe:ngfxe-part-mem"),
 };
 
 /// The APE's SDRAM die: 32M × 16 on EMIFF.

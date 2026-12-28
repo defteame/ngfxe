@@ -137,7 +137,7 @@ fn the_board_at_the_readers() {
         Some(concat!(
             "  ra2-r1     Nokia 9500 Communicator (RA-2), the boards before HWID 6004\n",
             "             silicon upp8m-v3.5-pbga173, companion uemk-edge-lf\n",
-            "             memory: cmt: NOR 4 MiB answering 0001/2A7E/0111; ape: DiskOnChip G3 128 MiB, SDRAM 65536 KiB\n",
+            "             memory: cmt: NOR 4 MiB answering 0001/2A7E/0111; ape: SDRAM 65536 KiB, DiskOnChip G3 128 MiB\n",
             "             legal for: RA-2 (its default), every build (no minimum MCU SW is documented)\n",
         ))
     );

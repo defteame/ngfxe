@@ -47,8 +47,8 @@ use ngfxe_desc::{
     CompassPart, Component, Connector, ConnectorPoint, CoreFacts, CoreIds, DspBody, DspFacts, DspProgram, EepromPart,
     Endpoint, Ev, Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, GlassDetail, GlassLook, ImageIdentity,
     ImageRole, IrPart, Key, KeySeat, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link, LinkKind, MemPackage,
-    NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, PackageRule, PanelPart, Part, PartRef, Product, RamDie,
-    RfPart, SiliconRev, SocFacts, Tag, Variant,
+    NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, OmapSubsystemFacts, PackageRule, PanelPart, Part, PartRef,
+    Product, RamDie, RfPart, SiliconRev, SocFacts, Tag, Variant,
 };
 use ngfxe_desc::{
     AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, MmcInterfacePart, UsbControllerPart, UsbTransceiverPart,
@@ -779,6 +779,16 @@ impl Walker {
                 self.fact(&format!("{what}.dsp.rhea"), rhea);
                 self.fact(&format!("{what}.dsp.flash"), flash);
             }
+            DspBody::OmapSubsystem(m) => {
+                let OmapSubsystemFacts {
+                    daram_bytes,
+                    saram_bytes,
+                    port,
+                } = m;
+                self.fact(&format!("{what}.dsp.daram_bytes"), daram_bytes);
+                self.fact(&format!("{what}.dsp.saram_bytes"), saram_bytes);
+                self.fact(&format!("{what}.dsp.port"), port);
+            }
             DspBody::Unread(ev) => self.ev(&format!("{what}.dsp.body"), ev),
         }
     }
@@ -1158,6 +1168,10 @@ impl Walker {
             },
             Attach::Omap1(point) => match point {
                 Omap1Point::Emifs { cs } => self.fact(&format!("{what}.emifs.cs"), cs),
+                Omap1Point::DiskOnChip { cs, irq_gpio } => {
+                    self.fact(&format!("{what}.mdoc.cs"), cs);
+                    self.fact(&format!("{what}.mdoc.irq_gpio"), irq_gpio);
+                }
                 Omap1Point::UwireLcd { cs, reset_gpio, view } => {
                     self.fact(&format!("{what}.uwire.cs"), cs);
                     self.fact(&format!("{what}.uwire.reset_gpio"), reset_gpio);
@@ -1485,8 +1499,10 @@ impl Walker {
 
     fn link(&mut self, what: &str, l: &Link) {
         let Link { kind, a, b, ev } = l;
-        if let LinkKind::NetDelay { ns } = kind {
-            self.fact(&format!("{what}.link.delay"), ns);
+        match kind {
+            LinkKind::NetDelay { ns } => self.fact(&format!("{what}.link.delay"), ns),
+            LinkKind::Xbus { baud } => self.fact(&format!("{what}.link.baud"), baud),
+            _ => {}
         }
         for e in [a, b] {
             if let Endpoint::Node(n, _) = e {

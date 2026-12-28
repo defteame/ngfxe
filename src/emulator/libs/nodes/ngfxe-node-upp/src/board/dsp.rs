@@ -14,6 +14,12 @@ pub(super) fn dsp_map(silicon: &SiliconRev) -> Result<DspMapFacts, Missing> {
     // a UPP8M's DSP is TI's Lead3 megacell; another megacell is another SoC line's
     let d = match &dsp.body {
         ngfxe_desc::DspBody::Lead3Megacell(m) => m,
+        ngfxe_desc::DspBody::OmapSubsystem(_) => {
+            return Err(missing(
+                "the DSP's megacell",
+                format!("silicon {}'s DSP is another line's", silicon.id),
+            ));
+        }
         ngfxe_desc::DspBody::Unread(ev) => {
             return Err(missing(
                 "the DSP's megacell",

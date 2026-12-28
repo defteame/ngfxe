@@ -27,7 +27,10 @@ pub enum LinkKind {
     /// A general-purpose I/O line.
     GenIo,
     /// The inter-processor UART of a two-node board.
-    Xbus,
+    Xbus {
+        /// The fastest rate either end's software sets, in bits per second.
+        baud: Fact<u32>,
+    },
     /// The inter-processor PCM link of a two-node board.
     Xabus,
     /// A request-to-send line of the inter-processor UART: from `a`, whose receiver it speaks for, to `b`'s
@@ -95,7 +98,10 @@ impl DigestRecord for LinkKind {
                 role.entries(w);
             }
             LinkKind::GenIo => w.variant("genio"),
-            LinkKind::Xbus => w.variant("xbus"),
+            LinkKind::Xbus { baud } => {
+                w.variant("xbus");
+                w.field("baud", baud);
+            }
             LinkKind::Xabus => w.variant("xabus"),
             LinkKind::Rts => w.variant("rts"),
             LinkKind::Wake => w.variant("wake"),

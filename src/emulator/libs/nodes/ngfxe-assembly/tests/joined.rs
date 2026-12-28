@@ -9,7 +9,7 @@
 
 use ngfxe_assembly::{AnyNode, Assembled, AssemblyError, BasicRunner, LaidImage, Request, assemble};
 use ngfxe_catalogue::{CATALOGUE, FirmwareIdentity, Resolved};
-use ngfxe_desc::{Board, Endpoint, Ev, Link, LinkKind, Node, SiliconRev, SocKind};
+use ngfxe_desc::{Board, Endpoint, Ev, Fact, Link, LinkKind, Node, SiliconRev, SocKind};
 use ngfxe_emu_core::build::LaidMedia;
 use ngfxe_emu_core::{LinkItem, Node as _, NodeRun as _};
 use ngfxe_emu_machine::{Machine, RunStop, SectionOwner};
@@ -63,9 +63,10 @@ fn xbus(far: &'static str) -> &'static [Link] {
         b,
         ev: Ev::c("design:architecture: a two-node board's link"),
     };
+    let baud = Fact::s(1_000_000, "a test's rate");
     let (n, f) = (|pin| Endpoint::Node(near, pin), |pin| Endpoint::Node(far, pin));
     Box::leak(Box::new([
-        link(LinkKind::Xbus, n("LPRF UART"), f("UART2")),
+        link(LinkKind::Xbus { baud }, n("LPRF UART"), f("UART2")),
         link(LinkKind::Rts, n("GENIO21"), f("UART2.CTS")),
         link(LinkKind::Rts, f("UART2.RTS"), n("GENIO18")),
         link(LinkKind::Wake, n("GENIO41"), f("MPUIO3")),

@@ -237,13 +237,17 @@ pub static CMT: Node = Node {
 static D5000: Part = Part {
     refdes: Fact::c("D5000", ROW),
     fit: Fitment::One(PartRef::Nand(&omap1::MDOC_4347077)),
-    attach: &[Attach::Omap1(Omap1Point::Emifs {
+    attach: &[Attach::Omap1(Omap1Point::DiskOnChip {
         cs: Fact::s(
             0,
             folder!(
                 "memory.nand_combo: 'on EMIFS chip select 0, the boot device' [W] (arch-review2:P3 row 5); 'on the \
                  OMAP's EMIFS flash interface, which it shares with the WLAN chip' [C:fw]"
             ),
+        ),
+        irq_gpio: Fact::c(
+            9,
+            "survey:9500 (the software, 05.22: its DiskOnChip.dll binds GPIO 9's interrupt) [C:fw]",
         ),
     })],
     ev: Ev::c("survey:boards (9500 RA-2, D5000); prior:work (on EMIFS)"),
@@ -325,7 +329,13 @@ const XBUS_LINES: Ev = Ev::c(
 static BOARD_LINKS: [Link; 7] = [
     // XBUS: the CMT's LPRF UART (Bluetooth's on phones) to the APE's UART2, through a 1.8 V -> 2.8 V level shifter
     Link {
-        kind: LinkKind::Xbus,
+        kind: LinkKind::Xbus {
+            baud: Fact::c(
+                1_000_000,
+                "survey:9500 (both drivers' divisors: the modem's 1.625 of 26 MHz over 16 (xbus_drv.c, V 4.55.01), the \
+                 application engine's 3 of 48 MHz over 16 (XbusDma.pdd, 05.22)) [C:fw]",
+            ),
+        },
         a: Endpoint::Node(&CMT, "LPRF UART"),
         b: Endpoint::Node(&APE, "UART2"),
         ev: Ev::c(LINKS),

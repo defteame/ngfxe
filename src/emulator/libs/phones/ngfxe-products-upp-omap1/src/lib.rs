@@ -162,7 +162,7 @@ mod tests {
             .links
             .iter()
             .map(|l| match l.kind {
-                LinkKind::Xbus => "xbus",
+                LinkKind::Xbus { .. } => "xbus",
                 LinkKind::Rts => "rts",
                 LinkKind::Wake => "wake",
                 LinkKind::Xabus => "xabus",
@@ -204,7 +204,8 @@ mod tests {
         ));
         assert!(matches!(
             ra2::APE.parts[0].attach[0],
-            Attach::Omap1(Omap1Point::Emifs { cs }) if cs.value() == Some(0)
+            Attach::Omap1(Omap1Point::DiskOnChip { cs, irq_gpio })
+                if cs.value() == Some(0) && irq_gpio.value() == Some(9)
         ));
         let Some(CompanionSetup::Uem(uem)) = ra2::CMT.companion().map(|c| c.setup) else {
             panic!("the modem's UEM setup")
