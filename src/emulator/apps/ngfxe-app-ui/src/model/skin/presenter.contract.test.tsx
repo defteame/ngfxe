@@ -260,7 +260,7 @@ describe.each(SUITE)("the presenter — $title", ({ face, cases, p }) => {
       ];
       const down = placed[Math.floor(placed.length / 2)];
       if (down === undefined) continue;
-      const status: PhoneStatus = { ...emptyStatus(), powered: true, keys_down: 2 ** down };
+      const status: PhoneStatus = { ...emptyStatus(), powered: true, keys_down: [down] };
       const ui = testPhoneUi();
       const view = renderIn(
         h,

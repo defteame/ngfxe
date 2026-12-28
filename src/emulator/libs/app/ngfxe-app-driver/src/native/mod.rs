@@ -84,7 +84,7 @@ const CORE_STACK: usize = 8 << 20;
 
 /// Where the core's words and pictures go (the shell's channel; a test's collector). Called from the core's threads.
 pub trait Outlet: Send + Sync + 'static {
-    /// An event, as its envelope's JSON (`{"protocol":2,"event":{…}}`: the protocol's `envelope::event_json`).
+    /// An event, as its envelope's JSON (`{"protocol":3,"event":{…}}`: the protocol's `envelope::event_json`).
     fn event(&self, envelope: String);
     /// A binary message: a picture of the LCD ([`frame_message`]), or an event with its bytes beside
     /// ([`blob_message`]).
@@ -226,7 +226,7 @@ impl NativeCore {
         })
     }
 
-    /// A message from the page: an envelope's JSON (`{"protocol":2,"command":{…}}`). Answered on the outlet.
+    /// A message from the page: an envelope's JSON (`{"protocol":3,"command":{…}}`). Answered on the outlet.
     pub fn post(&self, envelope: String) {
         let _ = self.tx.send(In::Envelope(envelope));
     }

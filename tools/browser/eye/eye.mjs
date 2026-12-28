@@ -305,11 +305,12 @@ let lostWaits = 0;
 /** Presses a key for `hold` steps (default 3 M, as the scenarios' `key`); the phone sees the press and the release
  *  each before the next step goes on (see the head). */
 async function press(k, hold = 3 * M) {
-  const before = (await phoneWhen(() => true, 120000, "the keys")).keys_down;
+  const downs = (ph) => String(ph.keys_down);
+  const before = downs(await phoneWhen(() => true, 120000, "the keys"));
   await page.keyboard.down(codeOf(k));
   let at;
   try {
-    at = (await phoneWhen((ph) => ph.keys_down !== before, 20000, `${k} down in the phone`)).steps;
+    at = (await phoneWhen((ph) => downs(ph) !== before, 20000, `${k} down in the phone`)).steps;
   } catch (e) {
     // a key the map lacks, or one the status never shows: held by steps alone
     lostWaits += 1;
@@ -318,7 +319,7 @@ async function press(k, hold = 3 * M) {
   }
   await until(at, hold);
   await page.keyboard.up(codeOf(k));
-  await phoneWhen((ph) => ph.keys_down === before, 20000, `${k} up in the phone`).catch(() => {
+  await phoneWhen((ph) => downs(ph) === before, 20000, `${k} up in the phone`).catch(() => {
     lostWaits += 1;
     out({ kind: "key-unseen", phase, key: k, why: "the release" });
   });

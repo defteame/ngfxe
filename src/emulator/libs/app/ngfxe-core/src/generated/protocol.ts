@@ -3,7 +3,7 @@
 // The web core's protocol.
 
 /** The protocol's version: the page's client and the core must agree on it. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 
 /** The window's shortcuts by name (`[shortcuts.web]`'s spelling), in the order of record. */
 export const SHORTCUT_NAMES = ["power", "pause", "speed", "sms", "call", "hangup", "save", "load", "load-last", "screenshot", "keymap", "keymap-reload", "zoom-in", "zoom-out", "zoom-fit", "close"] as const;
@@ -5708,9 +5708,9 @@ fast: boolean,
  */
 offscreen: boolean,
 /**
- * The phone keys down, a bit per key index (the translator's view).
+ * The phone keys down, by their index in the face's `names`, in order (the translator's view).
  */
-keys_down: number,
+keys_down: Array<number>,
 /**
  * The position the phone is in, by its index in the face's `poses`, as the machine has it: its lid may have moved by
  * a snapshot loaded. Omitted on a phone of one shape.

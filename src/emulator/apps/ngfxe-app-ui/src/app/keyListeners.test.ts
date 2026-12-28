@@ -38,7 +38,7 @@ describe("the page's keys", () => {
     expect(kb).toHaveBeenLastCalledWith({ code: "NumpadMultiply", down: true, repeat: false, textFocus: false });
     expect(down.defaultPrevented).toBe(true);
     const star = h.store.getState().phone?.face.names.indexOf("*") ?? -1;
-    expect(Math.floor(Number(h.store.getState().phone?.status.keys_down) / 2 ** star) % 2).toBe(1);
+    expect(h.store.getState().phone?.status.keys_down).toEqual([star]);
     const up = key(document.body, "NumpadMultiply", false);
     expect(up.defaultPrevented).toBe(true);
     expect(h.store.getState().keyLog.at(-2)).toMatchObject({ code: "NumpadMultiply", route: "phone", action: "phone" });
@@ -124,7 +124,7 @@ describe("the page's keys", () => {
     b.focus();
     expect(key(b, "Digit5", true).defaultPrevented).toBe(false);
     expect(key(b, "Digit5", false).defaultPrevented).toBe(false);
-    expect(h.store.getState().phone?.status.keys_down).toBe(0);
+    expect(h.store.getState().phone?.status.keys_down).toEqual([]);
   });
 
   it("leave Space to the page on a phone without select (the six's keys): a focused button's press and release", () => {
@@ -138,7 +138,7 @@ describe("the page's keys", () => {
     b.blur();
     expect(key(document.body, "Space", true).defaultPrevented).toBe(false);
     expect(key(document.body, "Space", false).defaultPrevented).toBe(false);
-    expect(h.store.getState().phone?.status.keys_down).toBe(0);
+    expect(h.store.getState().phone?.status.keys_down).toEqual([]);
   });
 
   it("press select with Space on a phone that has it (the 3220's keys), and leave a focused button its Space", async () => {
@@ -152,7 +152,7 @@ describe("the page's keys", () => {
       expect(select).toBeGreaterThanOrEqual(0);
       const down = key(document.body, "Space", true);
       expect(down.defaultPrevented).toBe(true);
-      expect(Math.floor(Number(s.store.getState().phone?.status.keys_down) / 2 ** select) % 2).toBe(1);
+      expect(s.store.getState().phone?.status.keys_down).toEqual([select]);
       expect(key(document.body, "Space", false).defaultPrevented).toBe(true);
       expect(s.store.getState().keyLog.at(-2)).toMatchObject({ code: "Space", route: "phone", action: "phone" });
       // a focused button keeps its Space, its press and its release
@@ -174,8 +174,7 @@ describe("the page's keys", () => {
     await running(s);
     uninstall = installKeys(s.store, s.core, window);
     const phone = () => s.store.getState().phone;
-    const downs = () =>
-      (phone()?.face.names ?? []).filter((_, k) => Math.floor(Number(phone()?.status.keys_down) / 2 ** k) % 2 === 1);
+    const downs = () => phone()?.status.keys_down.map((k) => phone()?.face.names[k]);
     try {
       const field = document.createElement("input");
       const button = document.createElement("button");
@@ -209,7 +208,7 @@ describe("the page's keys", () => {
     key(document.body, "Digit5", true);
     window.dispatchEvent(new Event("blur"));
     expect(lost).toHaveBeenCalledTimes(1);
-    expect(h.store.getState().phone?.status.keys_down).toBe(0);
+    expect(h.store.getState().phone?.status.keys_down).toEqual([]);
     Object.defineProperty(document, "hidden", { value: true, configurable: true });
     document.dispatchEvent(new Event("visibilitychange"));
     expect(lost).toHaveBeenCalledTimes(2);

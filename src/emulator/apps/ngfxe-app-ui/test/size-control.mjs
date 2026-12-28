@@ -110,7 +110,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
     const twoKeysUp = await until(
       async () => {
         const s = await state(p);
-        return s && s.phone.keys_down === 0 ? s : null;
+        return s && s.phone.keys_down.length === 0 ? s : null;
       },
       10000,
       "both keys let go",
@@ -137,7 +137,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
     const letGo = await until(
       async () => {
         const s = await state(p);
-        return s && s.phone.keys_down === 0 ? s : null;
+        return s && s.phone.keys_down.length === 0 ? s : null;
       },
       10000,
       "no key down once the second finger is down",
@@ -238,7 +238,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
         offKeys &&
         !!pressed &&
         !!letGo &&
-        after.phone.keys_down === 0 &&
+        after.phone.keys_down.length === 0 &&
         pinched === pinchStepOf(fit * 0.6, fit) &&
         spread === fit &&
         steps.every(

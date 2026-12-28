@@ -49,7 +49,7 @@ struct Clock {
     now: Cell<u64>,
     tick: u64,
     frames: u64,
-    keys_down: u64,
+    keys_down: Vec<u16>,
     pcm: Vec<i16>,
     /// The last status's `no_sound`, and the phone's log's lines on the sound output.
     no_sound: String,
@@ -64,7 +64,7 @@ impl Clock {
             now: Cell::new(1_000_000),
             tick,
             frames: 0,
-            keys_down: 0,
+            keys_down: Vec::new(),
             pcm: Vec::new(),
             no_sound: String::new(),
             sound_said: Vec::new(),
@@ -85,7 +85,7 @@ impl Host for Clock {
     fn post(&mut self, e: PageEvent) {
         match e {
             PageEvent::Status(s) => {
-                self.keys_down = s.keys_down;
+                self.keys_down.clone_from(&s.keys_down);
                 self.no_sound.clone_from(&s.no_sound);
             }
             PageEvent::Log { lines } => self.sound_said.extend(
@@ -439,7 +439,7 @@ fn a_key_before_the_first_slice_after_a_restore_uses_the_restored_clock() {
     let check = |p: &mut Phone<TcpEndpoint>, h: &mut Clock| {
         let origin = p.session().status().guest_us / 1_000;
         assert_eq!(origin, 100);
-        assert_eq!(h.keys_down, 0);
+        assert!(h.keys_down.is_empty());
         tap(p, h);
         // A refused load must leave the pending release alone.
         let epoch = p.session().status().epoch;
@@ -448,7 +448,7 @@ fn a_key_before_the_first_slice_after_a_restore_uses_the_restored_clock() {
         for _ in 0..SLICES {
             let _ = p.step(h);
             let elapsed = p.session().status().guest_us / 1_000 - origin;
-            let held = h.keys_down & (1 << key) != 0;
+            let held = h.keys_down.iter().any(|k| usize::from(*k) == key);
             assert_eq!(held, elapsed < MIN_HOLD_MS, "key on the restored clock at {elapsed} ms");
             if elapsed >= 2 * MIN_HOLD_MS {
                 return;

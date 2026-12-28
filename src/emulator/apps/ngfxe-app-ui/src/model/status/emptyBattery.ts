@@ -68,7 +68,7 @@ export function askAfter(face: Pick<Face, "functions">, was: Seen, now: Seen, as
   // the charger pulled out of a phone that showed nothing yet: it was to charge, and stays dark
   if (was.charger && !now.charger && !was.drawn) asked ??= now.guest_ms;
   if (asked !== null && now.powered && now.drawn && (now.charger || now.guest_ms - asked >= STARTED_MS)) asked = null;
-  if (!now.charger || now.keys_down !== 0) charges = false;
+  if (!now.charger || now.keys_down.length > 0) charges = false;
   // not in the first moment of a session: its own start may hold the power key
   else if (!was.charger && !was.powered && was.guest_ms >= DARK_MS && tooEmpty(now)) charges = true;
   return held === ask.held && asked === ask.asked && charges === ask.charges ? ask : { held, asked, charges };

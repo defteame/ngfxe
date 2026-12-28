@@ -124,7 +124,7 @@ describe("the drawn phone", () => {
     const [k5, k9] = [names.indexOf("5"), names.indexOf("9")];
     const five = screen.getByRole("button", { name: "5 jkl, Key 5" });
     const nine = screen.getByRole("button", { name: "9 wxyz, Key 9" });
-    const bits = () => h.store.getState().phone?.status.keys_down ?? 0;
+    const down = () => h.store.getState().phone?.status.keys_down;
     fireEvent.pointerDown(five, { button: 0, pointerId: 1, pointerType: "touch" });
     fireEvent.pointerDown(nine, { button: 0, pointerId: 2, pointerType: "touch" });
     expect(press.mock.calls).toEqual([
@@ -134,7 +134,7 @@ describe("the drawn phone", () => {
     expect(five).toHaveAttribute("aria-pressed", "true");
     expect(nine).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => {
-      expect(bits()).toBe(2 ** k5 + 2 ** k9);
+      expect(down()).toEqual([k5, k9]);
     });
     // the first pressed lets go first; another pointer's release on its key lets go of nothing
     fireEvent.pointerUp(five, { button: 0, pointerId: 2 });
@@ -144,7 +144,7 @@ describe("the drawn phone", () => {
     expect(five).toHaveAttribute("aria-pressed", "false");
     expect(nine).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => {
-      expect(bits()).toBe(2 ** k9);
+      expect(down()).toEqual([k9]);
     });
     // the second by its capture lost
     fireEvent.lostPointerCapture(nine, { pointerId: 2 });
@@ -152,7 +152,7 @@ describe("the drawn phone", () => {
     fireEvent.pointerUp(nine, { button: 0, pointerId: 2 });
     expect(press).toHaveBeenCalledTimes(4);
     await waitFor(() => {
-      expect(bits()).toBe(0);
+      expect(down()).toEqual([]);
     });
   });
 
@@ -172,13 +172,13 @@ describe("the drawn phone", () => {
     ]);
     expect(five).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => {
-      expect(h.store.getState().phone?.status.keys_down).toBe(2 ** k5);
+      expect(h.store.getState().phone?.status.keys_down).toEqual([k5]);
     });
     fireEvent.pointerCancel(five, { pointerId: 3 });
     expect(press).toHaveBeenLastCalledWith(k5, false);
     expect(five).toHaveAttribute("aria-pressed", "false");
     await waitFor(() => {
-      expect(h.store.getState().phone?.status.keys_down).toBe(0);
+      expect(h.store.getState().phone?.status.keys_down).toEqual([]);
     });
   });
 

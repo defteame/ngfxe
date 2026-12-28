@@ -257,14 +257,14 @@ async function fingersBeside(p, mmPx, radius, mm = 1.5, only = null) {
       async () => {
         const st = await state(p);
         if (!st) return null;
-        const down = names.filter((_, i) => Math.floor(st.phone.keys_down / 2 ** i) % 2 === 1);
+        const down = st.phone.keys_down.map((k) => names[k]);
         return down.length > 0 ? down.join(" ") : null;
       },
       5000,
       `a key down under a finger beside ${s.key}`,
     ).catch(() => "-");
     await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await until(async () => ((await state(p))?.phone.keys_down === 0 ? true : null), 10000, "the key up").catch(
+    await until(async () => ((await state(p))?.phone.keys_down.length === 0 ? true : null), 10000, "the key up").catch(
       () => null,
     );
     rows.push({ key: s.key, pressed: got, page: s.page === null ? "-" : names[s.page] });

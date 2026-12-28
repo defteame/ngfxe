@@ -1093,7 +1093,7 @@ mod tests {
     fn the_file_declares_the_protocol() {
         let ts = protocol_ts();
         for want in [
-            "export const PROTOCOL = 2;",
+            "export const PROTOCOL = 3;",
             "export type Command = ",
             "export type Event = ",
             "export type PhoneCommand = ",

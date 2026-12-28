@@ -82,7 +82,7 @@ describe("a finger on the navigation key", () => {
     act(() => {
       const now = h.store.getState().phone;
       if (now === null) throw new Error("no phone");
-      const both = 2 ** names.indexOf("up") + 2 ** names.indexOf("right");
+      const both = [names.indexOf("up"), names.indexOf("right")];
       h.store.setState({ phone: { ...now, status: { ...now.status, keys_down: both } } });
     });
     expect(shown()).toEqual(["right"]);

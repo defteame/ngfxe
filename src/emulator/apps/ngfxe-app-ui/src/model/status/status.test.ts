@@ -165,14 +165,15 @@ describe("the connectors", () => {
     expect(dimFactor(true, 50)).toBe(70);
   });
 
-  it("reads the keys down, a bit per key", () => {
-    const s = { ...emptyStatus(), keys_down: 2 ** 10 + 1 };
+  it("reads the keys down, by their index", () => {
+    const s = { ...emptyStatus(), keys_down: [0, 10, 101] };
     expect(keyDown(s, 0)).toBe(true);
     expect(keyDown(s, 10)).toBe(true);
     expect(keyDown(s, 9)).toBe(false);
-    expect(keyDown({ ...s, keys_down: 2 ** 40 }, 40)).toBe(true);
-    expect(keyDown({ ...s, keys_down: 2 ** 40 }, 41)).toBe(false);
-    expect(keyDown(s, 64)).toBe(false);
+    expect(keyDown(s, 101)).toBe(true);
+    expect(keyDown(s, 100)).toBe(false);
+    // a name the face has no key of
+    expect(keyDown(s, -1)).toBe(false);
   });
 });
 

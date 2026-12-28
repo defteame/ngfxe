@@ -121,7 +121,7 @@ describe("the adapter over @ngfxe/core's mock", () => {
       shortcut: null,
     });
     const star = n.face?.names.indexOf("*") ?? -1;
-    expect(Math.floor((n.status?.keys_down ?? 0) / 2 ** star) % 2).toBe(1);
+    expect(n.status?.keys_down).toEqual([star]);
     core.keyboard({ code: "NumpadMultiply", down: false, repeat: false, textFocus: false });
     // a key-down while a text field has the keyboard is not the phone's, and not kept from the browser
     expect(core.keyboard({ code: "Digit5", down: true, repeat: false, textFocus: true })).toEqual({

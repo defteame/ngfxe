@@ -143,7 +143,7 @@ describe("the mock core", () => {
       send: [{ cmd: "key", code: "NumpadMultiply", mods: 0, down: true, repeat: false }],
     });
     const star = MOCK_FACE.names.indexOf("*");
-    expect(Math.floor((c.status?.keys_down ?? 0) / 2 ** star) % 2).toBe(1);
+    expect(c.status?.keys_down).toEqual([star]);
     expect(logs.at(-1)).toMatch(/\* down/);
     const after = c.screen();
     expect(after?.width).toBe(256);
@@ -151,31 +151,31 @@ describe("the mock core", () => {
     // an OS repeat is no second press; the release lets go
     c.keyboard({ code: "NumpadMultiply", down: true, repeat: true });
     c.keyboard({ code: "NumpadMultiply", down: false });
-    expect(c.status?.keys_down).toBe(0);
+    expect(c.status?.keys_down).toEqual([]);
     expect(logs.filter((l) => l.includes("* down"))).toHaveLength(1);
     // a drawn key by its name, then a blur lets it go
     c.pressKey("5", true);
-    expect(c.status?.keys_down).toBe(2 ** MOCK_FACE.names.indexOf("5"));
+    expect(c.status?.keys_down).toEqual([MOCK_FACE.names.indexOf("5")]);
     c.focusLost();
-    expect(c.status?.keys_down).toBe(0);
+    expect(c.status?.keys_down).toEqual([]);
     // each pointer holds its own key (the core's rule): two hold two, each let go by its own release; two on one key
     // hold it until both let go; a release naming no key lets go of every pointer's
     const [two, nine] = [MOCK_FACE.names.indexOf("2"), MOCK_FACE.names.indexOf("9")];
     c.pressKey(two, true);
     c.pressKey(nine, true);
-    expect(c.status?.keys_down).toBe(2 ** two + 2 ** nine);
+    expect(c.status?.keys_down).toEqual([two, nine]);
     c.pressKey(two, false);
-    expect(c.status?.keys_down).toBe(2 ** nine);
+    expect(c.status?.keys_down).toEqual([nine]);
     c.pressKey(nine, true);
     c.pressKey(nine, false);
-    expect(c.status?.keys_down).toBe(2 ** nine);
+    expect(c.status?.keys_down).toEqual([nine]);
     c.pressKey(nine, false);
     c.pressKey(nine, false);
-    expect(c.status?.keys_down).toBe(0);
+    expect(c.status?.keys_down).toEqual([]);
     c.pressKey(two, true);
     c.pressKey(nine, true);
     c.command({ cmd: "press", key: null, down: false });
-    expect(c.status?.keys_down).toBe(0);
+    expect(c.status?.keys_down).toEqual([]);
   });
 
   it("recognises the web's shortcuts and runs the core's own", async () => {

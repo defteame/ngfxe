@@ -81,8 +81,9 @@ const COVER: u8 = 1;
 #[derive(Default)]
 struct Watching {
     now: u64,
-    /// The phone's position, as the last status told it.
+    /// The phone's position and the keys down, as the last status told them.
     pose: Option<u32>,
+    keys: Vec<u16>,
     frames: u64,
     /// Whether its outputs have power, the displays' and the keypad's light, percent, as the last status told them.
     light: (bool, u8, u8),
@@ -114,6 +115,7 @@ impl Host for Watching {
         if let PageEvent::Status(s) = e {
             self.light = (s.powered, s.display_light, s.keypad_light);
             self.pose = s.pose;
+            self.keys = s.keys_down;
         }
     }
     fn frame(&mut self, header: &FrameHeader, rgb: &[u8]) {
@@ -229,6 +231,29 @@ fn the_driver_closes_and_opens_it() {
             slice(&mut p, &mut h);
         }
         assert_eq!(h.pose, u32::try_from(to).ok());
+    }
+}
+
+/// A key goes down and up in the status, one past the 64th as well.
+#[test]
+fn the_status_tells_the_keys_down() {
+    let dir = TempDir::new("two-nodes-keys").expect("a scratch directory");
+    let mut h = Watching::default();
+    let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+    let names = &launch.face.names;
+    let button = names.iter().position(|n| n == "cba1").expect("a command button");
+    let last = names.iter().rposition(|n| n.starts_with("kb-")).expect("a keyboard");
+    assert!(last > 64, "{last}");
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    for key in [button, last] {
+        for down in [true, false] {
+            p.command(PhoneCmd::Pointer { key: Some(key), down }, &mut h);
+            for _ in 0..50 {
+                slice(&mut p, &mut h);
+            }
+            let want: Vec<u16> = u16::try_from(key).into_iter().filter(|_| down).collect();
+            assert_eq!(h.keys, want);
+        }
     }
 }
 

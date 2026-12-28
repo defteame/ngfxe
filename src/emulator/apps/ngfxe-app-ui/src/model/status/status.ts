@@ -243,10 +243,9 @@ export function indicators(s: PhoneStatus, out: SoundOut = "on", touch = false):
  *  dimmed. */
 export { dimFactor } from "@ngfxe/core";
 
-/** Whether the phone key at `index` is down (a bit per key; a board has fewer than 53 keys). */
+/** Whether the phone key at `index` in the face's `names` is down. */
 export function keyDown(s: Pick<PhoneStatus, "keys_down">, index: number): boolean {
-  if (index < 0 || index >= 53) return false;
-  return Math.floor(s.keys_down / 2 ** index) % 2 === 1;
+  return s.keys_down.includes(index);
 }
 
 /** A status with nothing on, before the first report. */
@@ -284,7 +283,7 @@ export function emptyStatus(): PhoneStatus {
     paused: false,
     fast: false,
     offscreen: false,
-    keys_down: 0,
+    keys_down: [],
     live_camera: null,
     live_mic: null,
     camera_in_use: false,

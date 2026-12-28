@@ -121,7 +121,7 @@ try {
   result.pixels = await js("window.__demo.pixels()");
   // NumpadMultiply through attachKeyboard, then the web's pause
   await js("document.getElementById('lcd').focus()");
-  const star = 2 ** s3.face.names.indexOf("*");
+  const star = s3.face.names.indexOf("*");
   const numStar = {
     code: "NumpadMultiply",
     key: "*",
@@ -133,7 +133,7 @@ try {
   const held = await until(
     async () => {
       const s = await state();
-      return s?.status && Math.floor(s.status.keys_down / star) % 2 === 1 ? s : null;
+      return s?.status && s.status.keys_down.includes(star) ? s : null;
     },
     10000,
     "the phone's * down",
@@ -142,7 +142,7 @@ try {
   await until(
     async () => {
       const s = await state();
-      return s?.status && Math.floor(s.status.keys_down / star) % 2 === 0 ? s : null;
+      return s?.status && !s.status.keys_down.includes(star) ? s : null;
     },
     10000,
     "the phone's * up",

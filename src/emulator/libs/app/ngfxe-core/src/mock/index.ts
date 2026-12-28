@@ -1028,14 +1028,13 @@ export class MockCore implements NgfxeCore {
       }
       return;
     }
-    const bit = 2 ** i;
-    const was = Math.floor(this.status.keys_down / bit) % 2 === 1;
-    if (was === down) {
+    const { keys_down } = this.status;
+    if (keys_down.includes(i) === down) {
       return;
     }
     this.status = {
       ...this.status,
-      keys_down: this.status.keys_down + (down ? bit : -bit),
+      keys_down: down ? [...keys_down, i].sort((a, b) => a - b) : keys_down.filter((k) => k !== i),
     };
     this.echo = `${name} ${down ? "down" : "up"}`;
     this.log(`KEY       ${name} ${down ? "down" : "up"} (the mock's echo)`);
@@ -1098,10 +1097,8 @@ export class MockCore implements NgfxeCore {
     this.held.clear();
     this.pointers.clear();
     if (this.status) {
-      for (const [i, name] of MOCK_FACE.names.entries()) {
-        if (Math.floor(this.status.keys_down / 2 ** i) % 2 === 1) {
-          this.keyEdge(name, false);
-        }
+      for (const i of this.status.keys_down) {
+        this.keyEdge(MOCK_FACE.names[i] ?? "", false);
       }
     }
   }

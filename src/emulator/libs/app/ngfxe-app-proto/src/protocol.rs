@@ -11,8 +11,8 @@
 //!
 //! | Way | Envelope | What travels beside the JSON |
 //! |---|---|---|
-//! | page → core | `{ protocol: 2, command: Command, req?, files?, port?, canvas?, pixels? }` | the `File`s, `Blob`s or `ArrayBuffer`s of an import, a probe or an install; the audio worklet's `MessagePort` (a live microphone's worklet's, too); the display's `OffscreenCanvas`; a live camera frame's pixels, an `ArrayBuffer` (all three transferred) |
-//! | core → page | `{ protocol: 2, event: Event, req?, blob? }` | a download's `Blob`, a skin's picture, a phone's file |
+//! | page → core | `{ protocol: 3, command: Command, req?, files?, port?, canvas?, pixels? }` | the `File`s, `Blob`s or `ArrayBuffer`s of an import, a probe or an install; the audio worklet's `MessagePort` (a live microphone's worklet's, too); the display's `OffscreenCanvas`; a live camera frame's pixels, an `ArrayBuffer` (all three transferred) |
+//! | core → page | `{ protocol: 3, event: Event, req?, blob? }` | a download's `Blob`, a skin's picture, a phone's file |
 //!
 //! `command` and `event` are JSON as serde writes it: Rust field names, enums tagged by `type` (a phone's commands by
 //! `cmd`), 64-bit counts as numbers. A message of another [`PROTOCOL`] is answered by [`Event::Error`] and not obeyed;
@@ -111,4 +111,4 @@ pub use ngfxe_app_model::personal::{
 pub use ngfxe_app_model::sync::{PcSync, PcSyncStage};
 
 /// The protocol's version: a page's client and the core must agree on it.
-pub const PROTOCOL: u32 = 2;
+pub const PROTOCOL: u32 = 3;

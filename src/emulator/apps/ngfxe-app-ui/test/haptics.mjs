@@ -94,7 +94,7 @@ function facts(p) {
     return {
       clicks: __feel.clicks.length, switches: __feel.clicks.filter((c) => c.switch).length,
       vibrate: __feel.vibrate.length, menus: __feel.menus.length,
-      keyEdges: s.core?.keyEdges ?? null, keysDown: s.phone?.keys_down ?? 0,
+      keyEdges: s.core?.keyEdges ?? null, keysDown: s.phone?.keys_down ?? [],
       zoom: Math.round((visualViewport?.scale ?? 1) * 100) / 100,
       selected: String(getSelection() ?? ""),
     };
@@ -359,8 +359,8 @@ export async function hapticsScene({ page, url, devices: ids, shots }) {
       const menus = await recordSince(p, "menus", lp.menus);
       row(
         "a long press: held, then let go; no selection, no callout, no browser menu",
-        held.keysDown !== 0 &&
-          up.keysDown === 0 &&
+        held.keysDown.length > 0 &&
+          up.keysDown.length === 0 &&
           up.keyEdges - lp.keyEdges === 2 &&
           up.selected === "" &&
           menus.every((m) => m) &&
@@ -382,13 +382,13 @@ export async function hapticsScene({ page, url, devices: ids, shots }) {
       });
       await sleep(300);
       const down2 = await p.eval(`(() => { const s = window.__ngfxe.state(); const n = s.phone.names;
-        const on = (k) => Math.floor(s.phone.keys_down / 2 ** n.indexOf(k)) % 2 === 1; return [on("2"), on("9")]; })()`);
+        const on = (k) => s.phone.keys_down.includes(n.indexOf(k)); return [on("2"), on("9")]; })()`);
       await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [fingerAt(nine.x, nine.y, 2)] });
       await sleep(60);
       await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await sleep(300);
       const after2 = await facts(p);
-      row("two fingers on two keys: both held", down2[0] && down2[1] && after2.keysDown === 0, {
+      row("two fingers on two keys: both held", down2[0] && down2[1] && after2.keysDown.length === 0, {
         down: down2,
         edges: after2.keyEdges - both.keyEdges,
       });

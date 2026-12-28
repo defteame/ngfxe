@@ -413,7 +413,7 @@ fn the_native_core_runs_a_phone_from_the_protocol_over_the_desktops_folders() {
     // a key: its press and release reach the machine (the status names it held)
     p.send(json!({ "type": "phone", "cmd": "press", "key": 0, "down": true }));
     p.until("a key held", T, |e| {
-        e["type"] == "status" && e["keys_down"].as_u64().is_some_and(|k| k != 0)
+        e["type"] == "status" && e["keys_down"].as_array().is_some_and(|k| !k.is_empty())
     });
     p.send(json!({ "type": "phone", "cmd": "press", "key": null, "down": false }));
     p.send(json!({ "type": "phone", "cmd": "save_snapshot" }));

@@ -369,10 +369,12 @@ describe("the page", () => {
     freeze();
     await settled(() => h.store.getState().powerOn());
     await runningOn(h);
-    const s = testState(h.store.getState(), h.core) as { phone: { state: string; names: string[]; keys_down: number } };
+    const s = testState(h.store.getState(), h.core) as {
+      phone: { state: string; names: string[]; keys_down: number[] };
+    };
     expect(s.phone.state).toBe("running");
     expect(s.phone.names).toContain("*");
-    expect(s.phone.keys_down).toBe(0);
+    expect(s.phone.keys_down).toEqual([]);
   });
 
   it("tells the test drivers which phones and images have a memory card's slot, and the card in it", async () => {

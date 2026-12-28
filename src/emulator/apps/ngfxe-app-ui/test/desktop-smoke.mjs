@@ -128,11 +128,8 @@ async function fullSpeed(p) {
   await p.key(ctrl, false);
 }
 
-/** The phone's key `name` held, in the machine's view (`keys_down`, a bit a key). */
-const isDown = (s, name) => {
-  const i = s.phone.names.indexOf(name);
-  return i >= 0 && Math.floor(s.phone.keys_down / 2 ** i) % 2 === 1;
-};
+/** The phone's key `name` held, in the machine's view (`keys_down`, the keys' indices). */
+const isDown = (s, name) => s.phone.keys_down.includes(s.phone.names.indexOf(name));
 
 /** One phone in one mode: what it came to. */
 async function one(p, row, mode) {

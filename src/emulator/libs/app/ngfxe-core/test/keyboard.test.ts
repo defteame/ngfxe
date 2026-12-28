@@ -24,14 +24,14 @@ describe("attachKeyboard", () => {
     const shortcuts: string[] = [];
     c.on("shortcut", (s) => shortcuts.push(s.name));
     const detach = c.attachKeyboard(target, { textFocus: () => false });
-    const star = 2 ** MOCK_FACE.names.indexOf("*");
+    const star = MOCK_FACE.names.indexOf("*");
     const down = key("keydown", "NumpadMultiply");
     target.dispatchEvent(down);
     expect(down.defaultPrevented).toBe(true);
-    expect(c.status?.keys_down).toBe(star);
+    expect(c.status?.keys_down).toEqual([star]);
     target.dispatchEvent(key("keydown", "NumpadMultiply", true));
     target.dispatchEvent(key("keyup", "NumpadMultiply"));
-    expect(c.status?.keys_down).toBe(0);
+    expect(c.status?.keys_down).toEqual([]);
     // a key the map leaves alone goes to the browser
     const f12 = key("keydown", "F12");
     target.dispatchEvent(f12);
@@ -45,6 +45,6 @@ describe("attachKeyboard", () => {
     expect(shortcuts).toEqual(["pause"]);
     detach();
     target.dispatchEvent(key("keydown", "NumpadMultiply"));
-    expect(c.status?.keys_down).toBe(0);
+    expect(c.status?.keys_down).toEqual([]);
   });
 });

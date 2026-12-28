@@ -70,7 +70,7 @@ function phone() {
       });
     },
     key: () => {
-      status({ keys_down: 1 } as PhoneStatus);
+      status({ keys_down: [0] } as unknown as PhoneStatus);
     },
     paused: () => {
       store.setState({ phone: { key: "a", state: "paused" } as unknown as AppState["phone"] });

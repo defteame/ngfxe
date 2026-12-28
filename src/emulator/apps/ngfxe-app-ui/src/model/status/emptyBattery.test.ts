@@ -10,7 +10,7 @@ import { emptyStatus } from "./status";
 
 /** A phone whose second key switches it on. */
 const face: Pick<Face, "functions"> = { functions: [[], ["power"] as KeyFunction[], []] };
-const POWER = 2 ** 1;
+const POWER = [1];
 
 /** A phone's reports one after another, each the last with `next` over it. */
 function phone(from?: Parameters<typeof startAsked>[0]) {
@@ -44,7 +44,7 @@ describe("a phone asked to start with its battery empty", () => {
     expect(p.says({ guest_ms: 3_000, keys_down: POWER })).toBeNull();
     expect(p.says({ guest_ms: 3_100, powered: true })).toBeNull();
     expect(p.says({ guest_ms: 3_300, powered: false })).toBeNull();
-    expect(p.says({ guest_ms: 4_500, keys_down: 0 })).toBeNull();
+    expect(p.says({ guest_ms: 4_500, keys_down: [] })).toBeNull();
     expect(p.says({ guest_ms: 6_000 })).toBe("empty");
   });
 
@@ -52,12 +52,12 @@ describe("a phone asked to start with its battery empty", () => {
     const p = phone("newest_snapshot");
     expect(p.says({ guest_ms: 60_000 })).toBeNull();
     p.says({ guest_ms: 61_000, keys_down: POWER });
-    p.says({ guest_ms: 61_250, keys_down: 0 });
-    p.says({ guest_ms: 62_000, keys_down: 2 ** 2 });
-    p.says({ guest_ms: 64_000, keys_down: 0 });
+    p.says({ guest_ms: 61_250, keys_down: [] });
+    p.says({ guest_ms: 62_000, keys_down: [2] });
+    p.says({ guest_ms: 64_000, keys_down: [] });
     expect(p.says({ guest_ms: 70_000 })).toBeNull();
     p.says({ guest_ms: 71_000, keys_down: POWER });
-    p.says({ guest_ms: 72_500, keys_down: 0 });
+    p.says({ guest_ms: 72_500, keys_down: [] });
     expect(p.says({ guest_ms: 74_000 })).toBe("empty");
     expect(phone({ snapshot: "a.snap" }).says({ guest_ms: 60_000 })).toBeNull();
   });
@@ -72,7 +72,7 @@ describe("a phone asked to start with its battery empty", () => {
     const byKey = phone();
     byKey.says({ guest_ms: 200, powered: true, drawn: true });
     byKey.says({ guest_ms: 5_000, keys_down: POWER });
-    byKey.says({ guest_ms: 7_000, keys_down: 0, powered: false, drawn: false });
+    byKey.says({ guest_ms: 7_000, keys_down: [], powered: false, drawn: false });
     expect(byKey.says({ guest_ms: 20_000 })).toBeNull();
   });
 
@@ -122,7 +122,7 @@ describe("a phone with its battery empty and its charger in", () => {
     p.says({ guest_ms: 5_000 });
     p.says({ guest_ms: 5_250, charger: true, powered: true });
     expect(p.says({ guest_ms: 8_000, keys_down: POWER })).toBe("charging");
-    expect(p.says({ guest_ms: 10_000, keys_down: 0 })).toBe("charging");
+    expect(p.says({ guest_ms: 10_000, keys_down: [] })).toBe("charging");
     expect(p.says({ guest_ms: 12_000, charger: false, powered: false })).toBe("empty");
   });
 
@@ -154,7 +154,7 @@ describe("a phone with its battery empty and its charger in", () => {
     p.says({ guest_ms: 9_000_000, drawn: true, battery_permille: 700 });
     expect(p.ask().charges).toBe(true);
     p.says({ guest_ms: 9_000_250, keys_down: POWER });
-    p.says({ guest_ms: 9_002_000, keys_down: 0 });
+    p.says({ guest_ms: 9_002_000, keys_down: [] });
     expect(p.ask().charges).toBe(false);
     const out = phone();
     out.says({ guest_ms: 5_000 });

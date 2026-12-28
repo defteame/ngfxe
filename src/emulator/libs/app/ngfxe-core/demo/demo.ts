@@ -125,7 +125,7 @@ core.on("status", (s) => {
     .join(", ");
   statusEl.textContent = [
     `powered ${s.powered}  light ${s.display_light} %  steps ${s.steps}  ${s.speed_pct} %${s.paused ? "  paused" : ""}`,
-    `keys down ${s.keys_down.toString(2)}`,
+    `keys down ${s.keys_down.join(" ")}`,
     ...(live ? [`LIVE: ${live}`] : []),
   ].join("\n");
 });

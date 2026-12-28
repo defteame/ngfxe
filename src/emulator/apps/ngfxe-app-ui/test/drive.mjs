@@ -628,10 +628,9 @@ export function imported(ph) {
   return ph.memory && (ph.source ?? "").startsWith("unknown (imported");
 }
 
-/** The phone's key `name` down in the machine's view (`keys_down`, a bit per key). */
+/** The phone's key `name` down in the machine's view (`keys_down`, the keys' indices). */
 export function isDown(s, name) {
-  const i = s.phone.names.indexOf(name);
-  return i >= 0 && Math.floor(s.phone.keys_down / 2 ** i) % 2 === 1;
+  return s.phone.keys_down.includes(s.phone.names.indexOf(name));
 }
 
 /** The centre of phone key `name` as the scene lays it out (client pixels; the middle of the first view's box that
@@ -746,7 +745,7 @@ export async function mouseAndFingerBeside(p, name, mm = 2) {
       : null;
   const down = async () => {
     const s = await state(p);
-    return s?.phone.keys_down ?? 0;
+    return s?.phone.keys_down ?? [];
   };
   await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
   await p.send("Input.dispatchMouseEvent", {
@@ -780,9 +779,11 @@ export async function mouseAndFingerBeside(p, name, mm = 2) {
     `${name} down under a finger beside it`,
   ).catch(() => false);
   await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  const up = await until(async () => ((await down()) === 0 ? true : null), 10000, `${name} up`).catch(() => false);
+  const up = await until(async () => ((await down()).length === 0 ? true : null), 10000, `${name} up`).catch(
+    () => false,
+  );
   await back();
-  return { ok: mouse === 0 && finger && up, at, mouse_keys_down: mouse, finger, up };
+  return { ok: mouse.length === 0 && finger && up, at, mouse_keys_down: mouse, finger, up };
 }
 
 /** The screen as the browser shows it (a PNG of the LCD's box, the compositor's). */
@@ -1928,7 +1929,7 @@ export const PHONE_KEYS = {
 for (let d = 0; d <= 9; d++) {
   PHONE_KEYS[String(d)] = { code: `Digit${d}`, key: String(d), windowsVirtualKeyCode: 48 + d };
 }
-/** A driver's key whose phone key has another name (the face's `names`, what `keys_down` counts). */
+/** A driver's key whose phone key has another name (the face's `names`, which `keys_down` points into). */
 const FACE_NAMES = { hangup: "end" };
 
 /** The PC key that presses phone key `name` (`PHONE_KEYS`); an unknown name is an error, since a key event without a

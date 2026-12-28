@@ -1507,7 +1507,7 @@ function status0(o: PhoneOptions): PhoneStatus {
     paused: false,
     fast: false,
     offscreen: false,
-    keys_down: 0,
+    keys_down: [],
     live_camera: null,
     live_mic: null,
     camera_in_use: false,
@@ -2363,13 +2363,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
 
   /** Whether anything holds a phone key: a PC key, a pointer, a timed hold. */
   const holds = (p: Running, k: number) => [...p.pc.values()].includes(k) || p.pointers.has(k) || p.holds.has(k);
-  const keysDown = (p: Running): number => {
-    let bits = 0;
-    p.face.names.forEach((_, k) => {
-      if (holds(p, k)) bits += 2 ** k;
-    });
-    return bits;
-  };
+  const keysDown = (p: Running): number[] => [...p.face.names.keys()].filter((k) => holds(p, k));
 
   /** What the status says of the phone's power: a cell's charger runs the phone while it is off too, dark as long as
    *  the cell is nearly empty, then drawing its battery. */

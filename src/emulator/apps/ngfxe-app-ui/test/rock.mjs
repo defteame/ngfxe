@@ -77,7 +77,7 @@ const facts = (p) =>
     const g = document.querySelector("[data-phone-scroll]");
     return {
       edges: s.core?.keyEdges ?? null,
-      down: s.phone.names.filter((_, i) => Math.floor(s.phone.keys_down / 2 ** i) % 2 === 1).join("+"),
+      down: s.phone.keys_down.map((k) => s.phone.names[k]).join("+"),
       zoom: visualViewport?.scale ?? 1,
       scroll: g ? g.scrollLeft + g.scrollTop : 0,
       page: scrollX + scrollY,

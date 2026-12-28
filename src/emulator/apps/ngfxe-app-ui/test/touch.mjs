@@ -103,8 +103,7 @@ function boxFacts(p) {
   return p.eval(`(() => {
     const s = window.__ngfxe.state();
     const el = document.querySelector('[data-phone-keys]');
-    const down = s.phone.keys_down;
-    return { scale: s.phone.scale, keyEdges: s.core?.keyEdges ?? null, keys: Array.isArray(down) ? down.length : Number(down ?? 0) === 0 ? 0 : 1,
+    return { scale: s.phone.scale, keyEdges: s.core?.keyEdges ?? null, keys: s.phone.keys_down.length,
       w: el.getBoundingClientRect().width, lw: el.offsetWidth, transform: el.style.transform, easing: el.getAnimations().length,
       hint: Number(el.parentElement.style.scale || 1) };
   })()`);

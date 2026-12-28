@@ -91,7 +91,7 @@ export function watchListed(
       if (open(i) && i.stage.stage === "sent" && !i.stage.late) tell(i.id, false);
   };
   core.on("status", (s) => {
-    if (s.keys_down > 0) quiet = 0;
+    if (s.keys_down.length > 0) quiet = 0;
   });
   store.subscribe((s, was) => {
     const same = s.content === was.content && s.phoneFiles === was.phoneFiles && s.phone?.key === was.phone?.key;

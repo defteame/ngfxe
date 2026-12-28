@@ -157,8 +157,8 @@ pub struct PhoneStatus {
     pub fast: bool,
     /// Offscreen (a `--shot` rendering): never paced.
     pub offscreen: bool,
-    /// The phone keys down, a bit per key index (the translator's view).
-    pub keys_down: u64,
+    /// The phone keys down, by their index in the face's `names`, in order (the translator's view).
+    pub keys_down: Vec<u16>,
     /// The position the phone is in, by its index in the face's `poses`, as the machine has it: its lid may have moved by
     /// a snapshot loaded. Omitted on a phone of one shape.
     #[serde(default, skip_serializing_if = "Option::is_none")]

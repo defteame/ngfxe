@@ -257,7 +257,7 @@ export const IDLE: PhoneStatus = {
   paused: false,
   fast: false,
   offscreen: false,
-  keys_down: 0,
+  keys_down: [],
   live_camera: null,
   live_mic: null,
   camera_in_use: false,

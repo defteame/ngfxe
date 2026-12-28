@@ -1785,7 +1785,7 @@ impl<E: Opens> Phone<E> {
         st.speed_pct = self.pacer.speed_pct().unwrap_or(0);
         st.paused = self.paused;
         st.fast = self.fast;
-        st.keys_down = self.input.down_bits();
+        st.keys_down = self.input.keys_down();
         st.links = self.links_view();
         // the live sources while the phone has them: the page's indicator
         self.live.say(&mut st);

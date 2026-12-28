@@ -226,13 +226,13 @@ fn two_keys_by_two_pointers(r: &mut Rig) {
     r.input.pointer(Some(two), true);
     r.input.pointer(Some(nine), true);
     assert!(r.input.is_down(two) && r.input.is_down(nine));
-    assert_eq!(r.input.down_bits(), (1 << two) | (1 << nine));
+    assert_eq!(r.input.keys_down().len(), 2);
     r.settle();
     r.input.pointer(Some(nine), false);
     assert!(r.input.is_down(two));
     r.input.pointer(Some(two), false);
     assert_eq!(r.log(), "2+ 9+ 9- 2-");
-    assert_eq!(r.input.down_bits(), 0);
+    assert!(!r.input.any_down());
     r.settle();
 }
 

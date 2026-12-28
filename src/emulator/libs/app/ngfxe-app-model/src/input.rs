@@ -454,14 +454,20 @@ impl Input {
         self.down.get(key).copied().unwrap_or(false)
     }
 
-    /// The keys down, as a bit set by index (at most 64 keys: a board has 20 to 30).
+    /// Whether any key is down.
     #[must_use]
-    pub fn down_bits(&self) -> u64 {
-        self.down
-            .iter()
-            .take(64)
-            .enumerate()
-            .fold(0, |m, (i, d)| if *d { m | (1 << i) } else { m })
+    pub fn any_down(&self) -> bool {
+        self.down.contains(&true)
+    }
+
+    /// The keys down, by index, in order.
+    #[must_use]
+    pub fn keys_down(&self) -> Vec<u16> {
+        (0..)
+            .zip(&self.down)
+            .filter(|(_, down)| **down)
+            .map(|(i, _)| i)
+            .collect()
     }
 }
 
@@ -502,7 +508,7 @@ mod tests {
         i.pointer(Some(0), true);
         i.pointer(Some(2), true);
         assert_eq!(log(&mut i), "2+ 9+");
-        assert_eq!(i.down_bits(), 0b101);
+        assert_eq!((i.keys_down(), i.any_down()), (vec![0, 2], true));
         run(&mut i, 100);
         // released out of order: the first pointer's key stays down
         i.pointer(Some(2), false);
@@ -510,7 +516,7 @@ mod tests {
         assert!(i.is_down(0));
         i.pointer(Some(0), false);
         assert_eq!(log(&mut i), "2-");
-        assert_eq!(i.down_bits(), 0);
+        assert_eq!((i.keys_down(), i.any_down()), (vec![], false));
     }
 
     #[test]
@@ -874,7 +880,7 @@ mod tests {
             keyboard(&mut i, Code::Digit2, false);
             i.tick(1_000);
             assert_eq!(log(&mut i), "");
-            assert_eq!(i.down_bits(), 0);
+            assert!(!i.any_down());
         }
     }
 }

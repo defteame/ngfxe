@@ -64,7 +64,7 @@ pub fn command_of(json: &str) -> Result<Command, String> {
     Command::from_json(json).map_err(|e| format!("not a command of protocol {PROTOCOL}: {e}"))
 }
 
-/// A command read off an envelope's JSON whole (`{"protocol":2,"command":{…},"req":7}`): its version checked
+/// A command read off an envelope's JSON whole (`{"protocol":3,"command":{…},"req":7}`): its version checked
 /// ([`check_version`]), then its command, and its request id ([`request_id`]).
 ///
 /// # Errors
@@ -78,7 +78,7 @@ pub fn read_command(json: &str) -> Result<(Command, Option<u32>), String> {
     Ok((c, request_id(v.get("req").and_then(Value::as_f64))))
 }
 
-/// An event's envelope as JSON (`{"protocol":2,"event":{…}}`, with `"req":7` when it answers that request); an event
+/// An event's envelope as JSON (`{"protocol":3,"event":{…}}`, with `"req":7` when it answers that request); an event
 /// that does not encode is sent as an error event.
 #[must_use]
 pub fn event_json(e: &Event, req: Option<u32>) -> String {
@@ -91,7 +91,7 @@ pub fn event_json(e: &Event, req: Option<u32>) -> String {
     }
 }
 
-/// The desktop's drop as its envelope's JSON (`{"protocol":2,"command":{"type":"drop","paths":[…]}}`), read by
+/// The desktop's drop as its envelope's JSON (`{"protocol":3,"command":{"type":"drop","paths":[…]}}`), read by
 /// [`read_command`] as [`Command::Drop`]: the one command a host writes itself. Every other command comes from the
 /// page.
 #[must_use]

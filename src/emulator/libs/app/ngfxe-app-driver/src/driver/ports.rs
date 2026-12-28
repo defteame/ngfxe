@@ -160,7 +160,7 @@ impl<E: Opens> Phone<E> {
             return None;
         }
         let mut lines = Vec::new();
-        let allowed = self.input.down_bits() == 0;
+        let allowed = !self.input.any_down();
         let wait = self
             .links
             .hold(self.s.steps(), self.s.tick(), h.wall_us(), allowed, &mut lines);

@@ -15,7 +15,6 @@ import { Fragment, useId, type ReactNode } from "react";
 import type { Face, KeymapInfo, ShortcutInfo } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { capOf, keySummary, type Cap, type SummaryItem } from "../../../model/skin/keycaps";
-import { keyDown } from "../../../model/status/status";
 
 /** A key cap: a small rounded key, its legend in the mono face, the key map's word its tooltip; `down`: pressed. */
 function KeyCap({ cap, down = false }: { cap: Cap; down?: boolean }) {
@@ -80,8 +79,8 @@ function Item({ item, down, alternate }: { item: SummaryItem; down: boolean; alt
 interface KeymapSummaryProps {
   face: Pick<Face, "names">;
   keymap: KeymapInfo | null;
-  /** The phone keys down, a bit per key (the status's), with the keys the pointers hold (shown at once). */
-  keysDown: number;
+  /** The phone keys down, by index (the status's), with the keys the pointers hold (shown at once). */
+  keysDown: readonly number[];
   held: ReadonlySet<number>;
   /** The window's shortcuts, as the menus show them. */
   shortcuts: readonly ShortcutInfo[];
@@ -95,7 +94,7 @@ export function KeymapSummary({ face, keymap, keysDown, held, shortcuts, actions
   const lines = keySummary(face.names, keymap?.bindings ?? {}, face);
   const down = (name: string) => {
     const k = face.names.indexOf(name);
-    return k >= 0 && (keyDown({ keys_down: keysDown }, k) || held.has(k));
+    return k >= 0 && (keysDown.includes(k) || held.has(k));
   };
   const errors = keymap?.errors ?? [];
   const notes = keymap?.notes ?? [];

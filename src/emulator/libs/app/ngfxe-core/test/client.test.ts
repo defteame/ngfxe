@@ -136,7 +136,7 @@ const STATUS: PhoneStatus = {
   paused: false,
   fast: false,
   offscreen: false,
-  keys_down: 0,
+  keys_down: [],
   live_camera: null,
   live_mic: null,
   camera_in_use: false,
@@ -234,10 +234,10 @@ describe("the pace asked for", () => {
     // Alt+Shift+P (resume); the key's status, sent while the machine was paused, comes after it
     core.runShortcut("pause");
     expect(core.status?.paused).toBe(false);
-    fake.send({ type: "status", ...STATUS, paused: true, keys_down: 4 });
+    fake.send({ type: "status", ...STATUS, paused: true, keys_down: [2] });
     await taken(fake, core);
     expect(core.status?.paused).toBe(false);
-    expect(core.status?.keys_down).toBe(4);
+    expect(core.status?.keys_down).toEqual([2]);
     // 60 ms on, Alt+Shift+P (pause), and at once Alt+Shift+P again (resume): the core has reported neither yet
     core.runShortcut("pause");
     expect(core.status?.paused).toBe(true);

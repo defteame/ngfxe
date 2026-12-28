@@ -31,7 +31,7 @@ function pcKeys(name) {
 }
 
 /** The names of the keys the machine has down. */
-const downs = (s) => s.phone.names.filter((_, i) => Math.floor(s.phone.keys_down / 2 ** i) % 2 === 1);
+const downs = (s) => s.phone.keys_down.map((k) => s.phone.names[k]);
 
 /** The machine's keys down once they are `want` alone (a name; "": none), else what they were, after 10 s. */
 async function downIs(p, want) {
