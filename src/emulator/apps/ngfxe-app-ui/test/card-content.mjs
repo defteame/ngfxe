@@ -22,7 +22,8 @@
 // picture, the tone and the app go over the cable from the kinds, each into its own; the four files go onto the card from
 // the card's folder; from both places the picture is opened in the phone's Gallery, and what its screen shows is held to
 // the file; the two are deleted over the cable, the phone on all along; and at the end a call comes in, is answered on
-// the phone and is hung up.
+// the phone and is hung up. In the desktop app the first call brings the app's own question for the microphone: it is
+// answered with *Don't allow*, the call goes on, and the question does not come again in it.
 //
 // A shot after each step (`--shots DIR`: PNGs by the device, and `card-content.json` with what the page said).
 
@@ -126,6 +127,9 @@ const MADE = "Weekend";
 /** The installer's questions, each answered by the left soft key: install it, *Continue*, untrusted, and the memory. A 7610
  *  and a 6600 then refuse an app whose class files are stored in its .jar and not compressed: *Authorisation failed*. */
 const INSTALLS = 4;
+/** The desktop app's own question for this computer's microphone (`MediaAccessDialog.tsx`): it comes the first time a
+ *  phone uses one, over the page. In a browser the browser asks. */
+const MIC_QUESTION = '[role="alertdialog"][data-media-question="mic"]';
 /** The longest a few small files, or a delete, take over a cable, ms of the phone's own time. */
 const CABLE_MS = 180_000;
 /** The longest a step waits on the wall, ms (the phone's own DSP code in a browser). */
@@ -820,12 +824,28 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await comes("active", "the call answered");
     await ran(5000);
     await shot("in-the-call");
+    // (never allowed: a test does not open a person's own microphone)
+    const asked = await words(MIC_QUESTION);
+    if (asked !== null) {
+      if (!/^Let .+ use your microphone\?/.test(asked)) throw new Error(`asked in the call: ${asked}`);
+      await clickSettled(p, `${MIC_QUESTION} button`, "Don't allow");
+      await until(async () => ((await has(MIC_QUESTION)) ? null : true), 10000, "the question answered");
+      await ran(5000);
+      await shot("not-allowed");
+      const { phone: now, live } = await state(p);
+      if (now.call !== "active") throw new Error(`the call after Don't allow: ${now.call}`);
+      if (live.asks.mic.state !== "declined")
+        throw new Error(`the microphone after Don't allow: ${live.asks.mic.state}`);
+      // a question stands until it is answered, so one that came again is there now
+      if (await has(MIC_QUESTION)) throw new Error("asked for the microphone again in the same call");
+    }
     await menuSection(p, "actions");
     await clickSettled(p, "button", "hangs up");
     await comes("none", "the call over");
     await ran(3000);
     await shot("after-the-call");
     if (!(await state(p)).phone.powered) throw new Error("the phone is off");
+    return { asked };
   });
   return { ok: steps.length === asked && steps.every((s) => s.ok), device, steps };
 }
