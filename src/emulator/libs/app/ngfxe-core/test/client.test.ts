@@ -1426,6 +1426,11 @@ describe("the client", () => {
     expect((await fake.next("display")).command).toEqual({ type: "display", scale: 3, dim: true, margin: 25 });
     core.setDisplay({ scale: 2, margin: 0 });
     expect((await fake.next("display")).command).toEqual({ type: "display", scale: 2, dim: true });
+    // another display's own: its number, and what it alone was given
+    core.setDisplay({ display: 1, scale: 1 });
+    expect((await fake.next("display")).command).toEqual({ type: "display", display: 1, scale: 1, dim: true });
+    core.setDisplay({ display: 1, dim: false });
+    expect((await fake.next("display")).command).toEqual({ type: "display", display: 1, scale: 1, dim: false });
     // its pixels flat, until they are asked for as they look
     core.setDisplay({ plain: true });
     expect((await fake.next("display")).command).toEqual({ type: "display", scale: 2, dim: true, plain: true });

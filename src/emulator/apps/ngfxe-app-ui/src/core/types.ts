@@ -638,9 +638,9 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   phoneLacks?: () => string | null;
   /** `NgfxeCore.attachDisplay`, the scale set apart (`displayScale`). */
   attachDisplay(canvas: HTMLCanvasElement): void;
-  /** Gives the core a canvas for another of the phone's displays (`display`: its index in `Face.displays`, 1 and on);
-   *  the function returned takes it back. Absent on a core that draws the main display alone: the page then marks the
-   *  display as not drawn. */
+  /** Gives the core a canvas for another of the phone's displays (`display`: its index in `Face.displays`, 1 and on),
+   *  drawn at the display's own pixels; the function returned says the page shows it no more. Absent on a core that
+   *  draws the main display alone: the page then marks the display as not drawn. */
   attachSubDisplay?(display: number, canvas: HTMLCanvasElement): () => void;
   /** The screen's scale, screen pixels per phone pixel; and of a monochrome display's glass, how many screen pixels on
    *  every side the core draws round its cells (`glassMargin`; none by default), whether its pixels are flat (`plain`;

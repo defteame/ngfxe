@@ -233,8 +233,11 @@ export interface KeyInput {
   textFocus?: boolean;
 }
 
-/** How the display draws. */
+/** How a display draws. */
 export interface DisplayOptions {
+  /** Which of the phone's displays, by its index in `Face.displays` (default 0, the main one): each has a canvas and
+   *  options of its own. */
+  display?: number;
   /** Canvas pixels per LCD pixel, 1 to `MAX_SCALE` (default 1): show the canvas at an integer multiple of its size. */
   scale?: number;
   /** Dim the screen as its backlight fades, as the desktop window does (default true). */
@@ -645,9 +648,10 @@ export interface NgfxeCore {
   /** Keeps options changed while a phone instance runs (its look, say) as its options, without changing the running
    *  phone; `refresh()` lists them. */
   remember(key: string, options: PhoneOptions): void;
-  /** Draws the LCD into this canvas, whose control goes to the core (attach a canvas once). */
+  /** Draws one of the phone's displays into this canvas, whose control goes to the core (attach a canvas once): the
+   *  main one, or `options.display`. A display's next canvas takes the place of the one before. */
   attachDisplay(canvas: HTMLCanvasElement, options?: DisplayOptions): void;
-  /** Changes the attached display's scale or dimming. */
+  /** Changes how an attached display draws, its scale or dimming. */
   setDisplay(options: DisplayOptions): void;
   /** Plays the phone's sound through `context`: loads the worklet, connects a node to `destination` (default the
    *  context's) and gives its port to the core. `queueMs`: the sound queued after a silence (0 off, 400, 800, 1500,

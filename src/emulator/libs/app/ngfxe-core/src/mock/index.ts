@@ -147,7 +147,13 @@ export class MockCore implements NgfxeCore {
   private started = 0;
   private dead = false;
   private canvas: HTMLCanvasElement | null = null;
-  private display: Required<DisplayOptions> = { scale: 1, dim: true, margin: 0, plain: false, strength: 100 };
+  private display: Required<Omit<DisplayOptions, "display">> = {
+    scale: 1,
+    dim: true,
+    margin: 0,
+    plain: false,
+    strength: 100,
+  };
   private picture: Picture | null = null;
   private audio: AudioWorkletNode | null = null;
   private pcmFirst = 0;
@@ -955,11 +961,14 @@ export class MockCore implements NgfxeCore {
   }
 
   attachDisplay(canvas: HTMLCanvasElement, options: DisplayOptions = {}): void {
+    // the mock's phones have one display
+    if ((options.display ?? 0) !== 0) return;
     this.canvas = canvas;
     this.setDisplay(options);
   }
 
   setDisplay(options: DisplayOptions): void {
+    if ((options.display ?? 0) !== 0) return;
     this.display = {
       scale: Math.min(MAX_SCALE, Math.max(1, Math.trunc(options.scale ?? this.display.scale))),
       dim: options.dim ?? this.display.dim,

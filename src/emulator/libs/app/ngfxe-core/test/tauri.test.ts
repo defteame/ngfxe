@@ -165,6 +165,34 @@ test("a picture at the display's own size is enlarged in the canvas, and one dra
   t.close();
 });
 
+test("each of a phone's displays has its own canvas, scale and picture", async () => {
+  const d = fakeDesktop();
+  const t = new DesktopTransport();
+  await tick();
+  const canvas = () => ({ width: 0, height: 0, getContext: () => null });
+  const [main, cover] = [canvas(), canvas()];
+  const give = (c: object, command: object) => {
+    t.postMessage({ protocol: PROTOCOL, command: { type: "display", ...command }, canvas: c as OffscreenCanvas });
+  };
+  const picture = (n: number, w: number, h: number) => {
+    const frame = new Uint8Array(8 + w * h * 4);
+    frame.set([0x46, 0, w, 0, h, 0, n, 0]);
+    d.send(frame.buffer);
+  };
+  give(main, { scale: 3 });
+  give(cover, { display: 1, scale: 1 });
+  picture(0, 6, 2);
+  expect([main.width, main.height, cover.width, cover.height]).toEqual([18, 6, 0, 0]);
+  picture(1, 3, 3);
+  expect([main.width, main.height, cover.width, cover.height]).toEqual([18, 6, 3, 3]);
+  expect([t.pictureSize(), t.pictureSize(1), t.pictureSize(2)]).toEqual([[6, 2], [3, 3], null]);
+  // a canvas given anew takes the display's newest picture at once
+  const next = canvas();
+  give(next, { display: 1, scale: 2 });
+  expect([next.width, next.height, cover.width]).toEqual([6, 6, 3]);
+  t.close();
+});
+
 /** A blob message (the transport's head): the envelope's JSON, then the bytes. */
 function blobMessage(envelope: object, bytes: Uint8Array): ArrayBuffer {
   const json = new TextEncoder().encode(JSON.stringify(envelope));

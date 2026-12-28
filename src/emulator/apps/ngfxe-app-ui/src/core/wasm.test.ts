@@ -159,6 +159,32 @@ describe("the adapter over @ngfxe/core's mock", () => {
     expect(set).toHaveBeenLastCalledWith({ scale: 4, dim: true, margin: 0, plain: false, strength: 100 });
   });
 
+  it("gives the core a canvas for each of the phone's other displays, once, at the display's own pixels", async () => {
+    const n = ng();
+    const attach = vi.spyOn(n, "attachDisplay");
+    const set = vi.spyOn(n, "setDisplay");
+    const core = adaptCore(n, { kind: "mock", links: "" });
+    const [main, cover] = [document.createElement("canvas"), document.createElement("canvas")];
+    core.displayScale(3);
+    core.attachDisplay(main);
+    // mounted twice, as React's development mode does: handed over once
+    core.attachSubDisplay?.(1, cover)();
+    core.attachSubDisplay?.(1, cover);
+    expect(attach.mock.calls.slice(1)).toEqual([[cover, { display: 1, scale: 1, dim: true }]]);
+    // the size is the main one's
+    set.mockClear();
+    core.displayScale(4);
+    expect(set).toHaveBeenCalledTimes(1);
+    // a phone with no display light: neither is dimmed
+    const dark = { lights: [{ kind: "keypad" }] } as unknown as Awaited<ReturnType<NgfxeCore["open"]>>;
+    vi.spyOn(n, "open").mockResolvedValue(dark);
+    await core.open("phone:a", (await n.library()).defaults);
+    expect(set.mock.calls.slice(1)).toEqual([
+      [{ scale: 4, dim: false, margin: 0, plain: false, strength: 100 }],
+      [{ display: 1, dim: false }],
+    ]);
+  });
+
   it("draws undimmed the screen of a phone whose board names no display light, and dims one that does", async () => {
     const n = ng();
     const set = vi.spyOn(n, "setDisplay");

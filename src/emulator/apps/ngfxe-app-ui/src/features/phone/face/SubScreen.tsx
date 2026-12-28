@@ -2,8 +2,8 @@
 // Another of the phone's displays where a view places it — the two-pose phone's sub display on its closed lid: a canvas
 // of its own the core draws at the display's own pixels (`Core.attachSubDisplay`), laid over the display's place and
 // turned with it, veiled as the screen is where the core does not dim it. Drawn larger than its pixels, each is its
-// nearest; drawn smaller, they are filtered, so none is left out. Where the core draws none (the machine's draws the
-// main display alone), the place is marked as not drawn, and says so.
+// nearest; drawn smaller, they are filtered, so none is left out. On a core that draws the main display alone, the place
+// is marked as not drawn, and says so.
 
 import { useEffect, useState } from "react";
 
@@ -57,6 +57,8 @@ export function SubScreen({ display, id, size, box, rotate, dim }: SubScreenProp
   return (
     <div className={styles.lcdPlaced} style={place} data-sub-display={id} data-drawn="true">
       <canvas
+        // a canvas is one display's for good: the core keeps its control
+        key={display}
         ref={setCanvas}
         className={styles.canvas}
         width={size.w}

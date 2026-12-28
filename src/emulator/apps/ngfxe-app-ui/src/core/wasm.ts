@@ -176,6 +176,8 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
   let plain = false;
   let strength = 100;
   let display = false;
+  /** The phone's other displays that were given a canvas (`attachSubDisplay`). */
+  const others = new Set<number>();
   /** Whether the core dims the screen as its light goes: where the running phone's board names a display light (one
    *  that names none shows its screen lit). */
   let dims = true;
@@ -419,6 +421,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     }
     attached = new WeakSet();
     display = false;
+    others.clear();
     stats = null;
   };
 
@@ -547,11 +550,13 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       if (lit !== dims) {
         dims = lit;
         if (display) ng.setDisplay({ scale, dim: dims, margin, plain, strength });
+        for (const n of others) ng.setDisplay({ display: n, dim: dims });
       }
       return face;
     },
     closePhone() {
       display = false;
+      others.clear();
       ng.close();
       // the phone of a core that is gone: another core takes its place, so the phone can be started again
       const remake = opts.remake;
@@ -568,6 +573,16 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       attached.add(canvas);
       ng.attachDisplay(canvas, { scale, dim: dims, margin, plain, strength });
       display = true;
+    },
+    attachSubDisplay(n, canvas) {
+      // drawn at the display's own pixels; the page sizes the canvas
+      if (!attached.has(canvas)) {
+        attached.add(canvas);
+        ng.attachDisplay(canvas, { display: n, scale: 1, dim: dims });
+        others.add(n);
+      }
+      // a canvas the core has cannot be given back: it is drawn on until the display's next one takes its place
+      return () => undefined;
     },
     displayScale(s, m = 0, flat = false, strong = 100) {
       scale = s;

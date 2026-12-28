@@ -222,7 +222,8 @@ export class Client implements NgfxeCore {
   private readonly readyP: Promise<Ready>;
   private dead: string | null = null;
   private text: string | null = null;
-  private display: Required<DisplayOptions> = { scale: 1, dim: true, margin: 0, plain: false, strength: 100 };
+  /** What each display was last drawn by. */
+  private readonly displays = new Map<number, Required<Omit<DisplayOptions, "display">>>();
   /** The live camera attached. */
   private camera: CameraLink | null = null;
   /** The page's sound node, once attached (its queue is the page's setting). */
@@ -1160,19 +1161,23 @@ export class Client implements NgfxeCore {
     this.send(this.drawn(options));
   }
 
-  /** The display's command with `options` taken over what it was last drawn by; no margin, not plain and the display's
-   *  own strength are left out. */
+  /** A display's command with `options` taken over what it was last drawn by; the main display's number, no margin, not
+   *  plain and the display's own strength are left out. */
   private drawn(options: DisplayOptions): Extract<Command, { type: "display" }> {
-    this.display = {
-      scale: options.scale ?? this.display.scale,
-      dim: options.dim ?? this.display.dim,
-      margin: options.margin ?? this.display.margin,
-      plain: options.plain ?? this.display.plain,
-      strength: options.strength ?? this.display.strength,
+    const { display = 0 } = options;
+    const was = this.displays.get(display) ?? { scale: 1, dim: true, margin: 0, plain: false, strength: 100 };
+    const now = {
+      scale: options.scale ?? was.scale,
+      dim: options.dim ?? was.dim,
+      margin: options.margin ?? was.margin,
+      plain: options.plain ?? was.plain,
+      strength: options.strength ?? was.strength,
     };
-    const { margin, plain, strength, ...rest } = this.display;
+    this.displays.set(display, now);
+    const { margin, plain, strength, ...rest } = now;
     return {
       type: "display",
+      ...(display === 0 ? {} : { display }),
       ...rest,
       ...(margin > 0 ? { margin } : {}),
       ...(plain ? { plain } : {}),

@@ -4,9 +4,9 @@
 // `ngfxe-desktop` shell), with what is the emulator's own:
 //
 // - **The blob messages' framing** (an event with its bytes alongside: an imported skin's picture, `skin_file`) and
-//   **the LCD's pictures** (`ngfxe_app_proto::protocol::envelope::desktop`): a frame message is `'F'`, 1 or 0 (below),
-//   the width and height (u16, little-endian), 0, 0, then the pixels, RGBA.
-// - **What travels with a command on the web**: the display's canvas (an `OffscreenCanvas` the page's own thread draws
+//   **the displays' pictures** (`ngfxe_app_proto::protocol::envelope::desktop`): a frame message is `'F'`, 1 or 0
+//   (below), the width and height (u16, little-endian), the display (0 the main one), 0, then the pixels, RGBA.
+// - **What travels with a command on the web**: a display's canvas (an `OffscreenCanvas` the page's own thread draws
 //   into, as a worker would). A colour display's picture comes at 1× (0) and is drawn at the display's integer scale,
 //   nearest neighbour, matching the web core's blocks exactly; a monochrome display's comes whole (1), drawn by the
 //   core at the canvas's own size, and is put as it is. An audio worklet's port is closed (the host plays the sound:
@@ -24,44 +24,16 @@ import { type Envelope, TauriTransport } from "@ngfxe/host-web/tauri";
 
 import { BLOB_HEADER, BLOB_TAG, FRAME_HEADER, FRAME_TAG, PROTOCOL } from "./generated/protocol.ts";
 
-/** The LCD's pictures as the desktop's core sends them, painted into the display's canvas (module head). */
-export class LcdPainter {
-  private canvas: OffscreenCanvas | null = null;
+/** One of the phone's displays: its canvas and scale, and its newest picture. */
+class DisplayPainter {
+  canvas: OffscreenCanvas | null = null;
+  scale = 1;
+  picture: { width: number; height: number; whole: boolean; rgba: Uint8ClampedArray<ArrayBuffer> } | null = null;
   private scratch: OffscreenCanvas | null = null;
-  private scale = 1;
-  private picture: { width: number; height: number; whole: boolean; rgba: Uint8ClampedArray<ArrayBuffer> } | null =
-    null;
 
-  /** What travels with a command: the display's canvas and scale; an audio worklet's port is closed. */
-  beside(env: Envelope): void {
-    if (env.canvas) {
-      this.canvas = env.canvas;
-      this.paint();
-    }
-    // the host plays the sound: a worklet's (or a microphone worklet's) port has nothing to carry here
-    env.port?.close();
-    if (env.command.type === "display" && typeof env.command.scale === "number") {
-      this.scale = Math.max(1, Math.round(env.command.scale));
-      this.paint();
-    }
-  }
-
-  /** A frame message: the picture kept and drawn (true); false for bytes that are not a frame. */
-  frame(b: Uint8Array): boolean {
-    if (b.length < FRAME_HEADER || b[0] !== FRAME_TAG) return false;
-    const w = (b[2] ?? 0) | ((b[3] ?? 0) << 8);
-    const h = (b[4] ?? 0) | ((b[5] ?? 0) << 8);
-    if (w === 0 || h === 0 || b.length < FRAME_HEADER + w * h * 4) return false;
-    const rgba = new Uint8ClampedArray(w * h * 4);
-    rgba.set(b.subarray(FRAME_HEADER, FRAME_HEADER + w * h * 4));
-    this.picture = { width: w, height: h, whole: b[1] === 1, rgba };
-    this.paint();
-    return true;
-  }
-
-  /** The picture drawn into the display's canvas at its scale (each LCD pixel a `scale × scale` block), or put as it
-   *  is where the core drew it whole. */
-  private paint(): void {
+  /** The picture drawn into the canvas at its scale (each LCD pixel a `scale × scale` block), or put as it is where the
+   *  core drew it whole. */
+  paint(): void {
     const c = this.canvas;
     const p = this.picture;
     if (!c || !p) return;
@@ -84,16 +56,58 @@ export class LcdPainter {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.scratch, 0, 0, p.width * s, p.height * s);
   }
+}
 
-  /** The newest picture's size (tests). */
-  pictureSize(): [number, number] | null {
-    return this.picture ? [this.picture.width, this.picture.height] : null;
+/** The displays' pictures as the desktop's core sends them, each painted into its own canvas (module head). */
+export class LcdPainter {
+  private readonly displays = new Map<number, DisplayPainter>();
+
+  /** The display `n`'s painter. */
+  private of(n: number): DisplayPainter {
+    let d = this.displays.get(n);
+    if (d === undefined) {
+      d = new DisplayPainter();
+      this.displays.set(n, d);
+    }
+    return d;
+  }
+
+  /** What travels with a command: a display's canvas and scale; an audio worklet's port is closed. */
+  beside(env: Envelope): void {
+    // the host plays the sound: a worklet's (or a microphone worklet's) port has nothing to carry here
+    env.port?.close();
+    const { type, display, scale } = env.command;
+    if (type !== "display") return;
+    const d = this.of(typeof display === "number" ? display : 0);
+    if (env.canvas) d.canvas = env.canvas;
+    if (typeof scale === "number") d.scale = Math.max(1, Math.round(scale));
+    d.paint();
+  }
+
+  /** A frame message: the picture kept and drawn (true); false for bytes that are not a frame. */
+  frame(b: Uint8Array): boolean {
+    if (b.length < FRAME_HEADER || b[0] !== FRAME_TAG) return false;
+    const w = (b[2] ?? 0) | ((b[3] ?? 0) << 8);
+    const h = (b[4] ?? 0) | ((b[5] ?? 0) << 8);
+    if (w === 0 || h === 0 || b.length < FRAME_HEADER + w * h * 4) return false;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    rgba.set(b.subarray(FRAME_HEADER, FRAME_HEADER + w * h * 4));
+    const d = this.of(b[6] ?? 0);
+    d.picture = { width: w, height: h, whole: b[1] === 1, rgba };
+    d.paint();
+    return true;
+  }
+
+  /** The newest picture's size of the display `n` (tests). */
+  pictureSize(n = 0): [number, number] | null {
+    const p = this.displays.get(n)?.picture;
+    return p ? [p.width, p.height] : null;
   }
 }
 
 /** The emulator's desktop transport (module head). */
 export class DesktopTransport extends TauriTransport {
-  /** The LCD's pictures, painted. */
+  /** The displays' pictures, painted. */
   readonly lcd: LcdPainter;
 
   constructor() {
@@ -111,8 +125,8 @@ export class DesktopTransport extends TauriTransport {
     this.lcd = lcd;
   }
 
-  /** The newest picture's size (tests). */
-  pictureSize(): [number, number] | null {
-    return this.lcd.pictureSize();
+  /** The newest picture's size of the display `n` (tests). */
+  pictureSize(n = 0): [number, number] | null {
+    return this.lcd.pictureSize(n);
   }
 }
