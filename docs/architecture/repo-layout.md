@@ -736,7 +736,7 @@ The firmware's container formats, one crate per format family, independent of ea
 | [`ngfxe-fmt-phoenix`](../../src/firmware-tools/libs/formats/ngfxe-fmt-phoenix/) | `fw-formats` · ns | 4.8k | Nokia flash files: Phoenix TLV containers (.fls/.fia) with records, sums and address spaces, BB5 partitions, DCT-3 FIASCO | bytes, digest, fw-codec, fw-core, fw-kb; (dev) testkit | `bb5` 1.3k, `record` 599, `fiasco` 589, `model` 546, `space` 527, `format` 502 |
 | [`ngfxe-fmt-pm`](../../src/firmware-tools/libs/formats/ngfxe-fmt-pm/) | `fw-formats` · ns | 2.6k | Permanent memory, the privacy boundary: the .pm text, the PMM reader and the FileManager reader | bytes, fw-core; (dev) testkit | — |
 | [`ngfxe-fmt-ppm`](../../src/firmware-tools/libs/formats/ngfxe-fmt-ppm/) | `fw-formats` · ns | 1.3k | PPM/UCP packages over their placements, and their chunks | bytes, digest, fw-core; (dev) testkit | — |
-| [`ngfxe-fmt-symbian`](../../src/firmware-tools/libs/formats/ngfxe-fmt-symbian/) | `fw-formats` · ns | 2.7k | Symbian images: EKA1/EKA2 ROM and extension-ROM headers, ROM directories, ROFS/ROFx listings; permanent file stores and their databases | bytes, fw-core; (dev) testkit | — |
+| [`ngfxe-fmt-symbian`](../../src/firmware-tools/libs/formats/ngfxe-fmt-symbian/) | `fw-formats` · ns | 2.7k | Symbian images: EKA1/EKA2 ROM and extension-ROM headers, ROM directories, ROFS/ROFx listings; permanent file stores and their databases | bytes, digest, fw-codec, fw-core; (dev) testkit | — |
 
 ### `src/firmware-tools/libs/foundation/` — 4 crates, layer `fw-foundation`
 

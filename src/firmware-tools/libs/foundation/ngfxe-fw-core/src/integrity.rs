@@ -138,6 +138,10 @@ pub enum CheckKind {
     VplCrc32,
     /// ULC2 RSA signature (reported; never changes the outcome).
     RsaSignature,
+    /// The Adler-32 of the header before an image of a DCT-4 communicator's application processor.
+    ApeHeaderAdler,
+    /// The Adler-32 of that image's stored bytes.
+    ApeDataAdler,
     /// BB5 certificates (always unverifiable).
     Bb5Cert,
     /// The SHA-1 a BB5 partition's certificate (its common header) carries of the partition's data, inflated for a
@@ -166,17 +170,20 @@ impl CheckKind {
     #[must_use]
     pub const fn on_fail(self) -> FailureClass {
         use CheckKind::{
-            Bb5Cert, Bb5DataSha1, Bb5F7Count, Bb5Xor16, BtLenXor, CfData, ChainToEof, Dct4Anchor4, DpcDirectory,
-            FiascoBlockSum, FlsDataSum, FlsHeaderSum, FlsTokenCount, FmanCrc, GzipCrc, IsChunkFinal, IsMd5,
-            McuChecksum, McuEndPointer, PeAnomaly, PpmChunkSum, RarCrc, Rec28DataSum, RsaSignature, ScgCabSize,
-            SevenZCrc, TikuWindowSum, VplCrc32, Wd2RomDigest, WiseCrc, ZipCrc, ZipCryptoCheckByte,
+            ApeDataAdler, ApeHeaderAdler, Bb5Cert, Bb5DataSha1, Bb5F7Count, Bb5Xor16, BtLenXor, CfData, ChainToEof,
+            Dct4Anchor4, DpcDirectory, FiascoBlockSum, FlsDataSum, FlsHeaderSum, FlsTokenCount, FmanCrc, GzipCrc,
+            IsChunkFinal, IsMd5, McuChecksum, McuEndPointer, PeAnomaly, PpmChunkSum, RarCrc, Rec28DataSum,
+            RsaSignature, ScgCabSize, SevenZCrc, TikuWindowSum, VplCrc32, Wd2RomDigest, WiseCrc, ZipCrc,
+            ZipCryptoCheckByte,
         };
         match self {
             CfData | IsChunkFinal | FlsHeaderSum | FlsDataSum | Rec28DataSum | BtLenXor | Bb5Xor16 | PpmChunkSum
-            | FmanCrc | FiascoBlockSum | DpcDirectory => FailureClass::Damaged,
+            | FmanCrc | FiascoBlockSum | DpcDirectory | ApeHeaderAdler => FailureClass::Damaged,
             ChainToEof | ScgCabSize | FlsTokenCount | Bb5F7Count => FailureClass::Truncated,
             IsMd5 | ZipCrc | SevenZCrc | RarCrc | WiseCrc | GzipCrc | McuChecksum | TikuWindowSum | Wd2RomDigest
-            | McuEndPointer | Dct4Anchor4 | VplCrc32 | RsaSignature | Bb5DataSha1 => FailureClass::Mismatch,
+            | McuEndPointer | Dct4Anchor4 | VplCrc32 | RsaSignature | Bb5DataSha1 | ApeDataAdler => {
+                FailureClass::Mismatch
+            }
             PeAnomaly | ZipCryptoCheckByte | Bb5Cert => FailureClass::Flag,
         }
     }
@@ -214,6 +221,8 @@ impl CheckKind {
             CheckKind::FmanCrc => "FmanCrc",
             CheckKind::VplCrc32 => "VplCrc32",
             CheckKind::RsaSignature => "RsaSignature",
+            CheckKind::ApeHeaderAdler => "ApeHeaderAdler",
+            CheckKind::ApeDataAdler => "ApeDataAdler",
             CheckKind::Bb5Cert => "Bb5Cert",
             CheckKind::Bb5DataSha1 => "Bb5DataSha1",
             CheckKind::FiascoBlockSum => "FiascoBlockSum",

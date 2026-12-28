@@ -14,8 +14,11 @@ workspace = true
 
 [dependencies]
 ngfxe-bytes = { workspace = true }
+ngfxe-digest = { workspace = true }   # the Adler-32s of an application processor's image
+ngfxe-fw-codec = { workspace = true } # its raw DEFLATE
 ngfxe-fw-core = { workspace = true }
 
 [dev-dependencies]
+miniz_oxide = { workspace = true }
 ngfxe-testkit = { workspace = true }
 proptest = { workspace = true }

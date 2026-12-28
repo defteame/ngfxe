@@ -1185,6 +1185,8 @@ name = "ngfxe-fmt-symbian"
 version = "0.4.9"
 dependencies = [
  "ngfxe-bytes",
+ "ngfxe-digest",
+ "ngfxe-fw-codec",
  "ngfxe-fw-core",
 ]
 

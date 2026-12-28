@@ -15,6 +15,7 @@
 //! | [`romdir`] | the root directory list and the `TRomDir`/`TRomEntry` tree over windows of a virtual memory |
 //! | [`image`] | an EKA1 executable's `TRomImageHeader`, its exports and its DLL reference table, over the same memory |
 //! | [`rofs`] | `TRofsHeader`, the `TRofsDir`/`TRofsEntry` tree, the ROFx origin |
+//! | [`ape`] | the header before a DCT-4 communicator's images (a core ROM, an extension, a loader), stored or deflated |
 //! | [`store`] | a permanent file store's streams, and the values in one |
 //! | [`database`] | the tables and rows of a database in a store |
 //! | [`scsu`] | the compressed text both hold |
@@ -36,6 +37,7 @@
 
 extern crate alloc;
 
+pub mod ape;
 pub mod database;
 pub mod format;
 pub mod image;
@@ -57,15 +59,18 @@ pub mod ids {
     /// The family prefix of every id here.
     pub const FAMILY: &str = "symbian";
 
+    pub use crate::ape::APE_IMAGE;
     pub use crate::format::{EXT_ROM_EKA1, EXT_ROM_EKA2, ROFS, ROFX, ROM_EKA1, ROM_EKA2};
 }
 
-/// This family's formats, in registration order: every image read as one run from its node's start.
+/// This family's formats, in registration order: every image read as one run from its node's start, then the header a
+/// DCT-4 communicator's images stand behind.
 #[must_use]
 pub fn formats() -> Vec<Box<dyn Format>> {
     ImageKind::ALL
         .into_iter()
         .map(|k| Box::new(ImageFormat(k, None)) as Box<dyn Format>)
+        .chain([Box::new(ape::ApeImageFormat) as Box<dyn Format>])
         .collect()
 }
 
@@ -77,5 +82,6 @@ pub fn formats_with(layout: Layout) -> Vec<Box<dyn Format>> {
     ImageKind::ALL
         .into_iter()
         .map(|k| Box::new(ImageFormat(k, Some(layout))) as Box<dyn Format>)
+        .chain([Box::new(ape::ApeImageFormat) as Box<dyn Format>])
         .collect()
 }
