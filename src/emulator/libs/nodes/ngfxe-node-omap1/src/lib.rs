@@ -21,9 +21,9 @@
 //! UART3, the boards' debug port, is the run's lines ([`console`]).
 //!
 //! **Start.** The MPU enters at [`ENTRY`], where a boot device's first bytes decode, or where the build's
-//! [`Start`](config::Start) says, with memory laid as a loader would leave it. The boot device's first code of the
-//! boards known is not at hand; [`boot`] has a start in its place. A reset of the chip, by its software, its watchdog
-//! or the board's other node, begins there again.
+//! [`Start`](config::Start) says, with memory laid as a loader would leave it. The first code of the boards'
+//! DiskOnChip is not at hand; [`boot`] has a start in its place, which finds the maker's loader among the chip's images
+//! ([`images`]). A reset of the chip, by its software, its watchdog or the board's other node, begins there again.
 
 #![no_std]
 
@@ -46,6 +46,7 @@ pub mod dsp_bus;
 pub mod dsp_run;
 pub mod fabric;
 pub mod flash_host;
+pub mod images;
 pub mod keys;
 pub mod links;
 pub mod map;

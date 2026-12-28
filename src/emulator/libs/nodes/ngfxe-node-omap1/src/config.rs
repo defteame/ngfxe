@@ -26,6 +26,7 @@ pub struct Start {
 pub struct Omap1Options {
     /// The run's knobs every node crate takes.
     pub run: RunKnobs,
-    /// A start past the boot device; `None`: out of reset at [`crate::ENTRY`].
+    /// A start past the boot device; `None`: with the loader in the board's DiskOnChip ([`crate::boot`]), on a board
+    /// without one out of reset at [`crate::ENTRY`].
     pub start: Option<Start>,
 }

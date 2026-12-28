@@ -20,8 +20,12 @@
 //!
 //! **What is not known.** The real code's other statuses (its memory and flash checks), what it does in the modes other
 //! than the normal start, of which one starts the maker's test image, the value it leaves in `r0`, which the loader
-//! does not use, and the pins it gives UART2, which no model here asks. The loader is laid into the SDRAM, by the
-//! build and again at each reset of the chip, not read from the DiskOnChip.
+//! does not use, and the pins it gives UART2, which no model here asks. The loader comes from the images in the
+//! DiskOnChip ([`crate::images`]), at power-on and again at each reset of the chip, and its way into the SDRAM takes no
+//! time.
+//!
+//! **A DiskOnChip that holds no loader** starts nothing: a chip as the factory gets it has no boot code either. The MPU
+//! then waits for ever.
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
@@ -30,8 +34,10 @@ use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_ip_omap::omap1::clocks::{CKCTL, CLKM_BASE, DPLL1_BASE, PER_EN, RSTCT2, SYSST, status};
 use ngfxe_ip_omap::omap1::latches::{self, COMP_MODE_CTRL_0, MOD_CONF_CTRL_0, NATIVE};
 use ngfxe_ip_omap::omap1::uart::{BASES, IER, IIR, LCR, MCR, MDR1, OSC_12M_SEL, RHR};
+use ngfxe_ip_omap::omap1::watchdog;
 
 use crate::config::Start;
+use crate::images::Image;
 
 /// The stand-in's known-limitations row.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -149,6 +155,19 @@ pub(crate) static CLOCKS: [Put; 5] = [
     (DPLL1_BASE, 2, 0x2CB0),
 ];
 
+/// The watchdog's two keys, which stop it: it runs from a reset, and bites after some 20 s.
+pub(crate) static NO_WATCHDOG: [Put; 2] = [
+    (watchdog::BASE + watchdog::MODE, 2, 0xF5),
+    (watchdog::BASE + watchdog::MODE, 2, 0xA0),
+];
+
+/// Waits for an interrupt, again and again; none is on out of reset.
+const WAITS: [u32; 3] = [
+    0xE3A0_0000, // mov r0, #0
+    0xEE07_0F90, // waits: mcr p15, 0, r0, c7, c0, 4
+    0xEAFF_FFFD, // b waits
+];
+
 /// UART2.
 const UART2: u32 = BASES[1];
 
@@ -193,6 +212,30 @@ pub(crate) fn program<'a>(then: &[u32], puts: impl Iterator<Item = &'a Put>) -> 
         .chain([0])
         .flat_map(u32::to_le_bytes)
         .collect()
+}
+
+/// What a reset of the chip starts it with.
+#[derive(Clone, Debug)]
+pub(crate) enum Boot {
+    /// Something ran before the start that is not at hand, so a reset stops the run in words.
+    Unknown,
+    /// The same start each time.
+    Known(Start),
+    /// The loader in the DiskOnChip, as the chip then holds it, or the wait where it holds none.
+    Chip,
+}
+
+/// The start with the loader `found` in the DiskOnChip, or with none.
+pub(crate) fn from_chip(found: Option<Image>) -> Start {
+    match found {
+        Some(i) => start(i.bytes, i.load, i.entry),
+        None => Start {
+            pieces: alloc::vec![(AT, program(&WAITS, NO_WATCHDOG.iter()))],
+            entry: AT,
+            regs: Vec::new(),
+            at_reset: true,
+        },
+    }
 }
 
 /// The chip's start with the loader's `image` at `load`, to be entered at `entry`: at the program, which enters it. It

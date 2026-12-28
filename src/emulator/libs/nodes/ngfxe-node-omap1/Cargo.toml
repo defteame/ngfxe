@@ -17,6 +17,8 @@ workspace = true
 ngfxe-bytes = { workspace = true }
 # a memory card's sectors
 ngfxe-card = { workspace = true }
+# the sums of the images in the DiskOnChip
+ngfxe-digest = { workspace = true }
 # the board and node the assembly resolved
 ngfxe-desc = { workspace = true }
 # the machine: the cores, the bus, the snapshot sections and the run's instruments

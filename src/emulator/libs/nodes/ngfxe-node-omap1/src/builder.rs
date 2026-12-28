@@ -16,6 +16,7 @@ use ngfxe_part_input::cop8::{self, KeyController};
 use ngfxe_part_mem::docg3::{DocG3, DocG3Config};
 
 use crate::board::{board_facts, err};
+use crate::boot::Boot;
 use crate::config::{Omap1Options, Start};
 use crate::devs::Devs;
 use crate::fabric::Fab;
@@ -37,7 +38,8 @@ pub struct Omap1Builder;
 
 impl Omap1Builder {
     /// The OMAP1 node of `node`, its DiskOnChip holding the medium laid at [`crate::DOC_SLOT`], or erased, the card
-    /// laid at [`crate::MMC_SLOT`] in its slot, or none.
+    /// laid at [`crate::MMC_SLOT`] in its slot, or none. It starts as `knobs` say, or else with the loader the
+    /// DiskOnChip holds ([`crate::boot`]).
     ///
     /// # Errors
     ///
@@ -101,14 +103,22 @@ impl Omap1Builder {
         });
         devs.keyboard_lines = facts.keyboard;
         devs.links = facts.links.map(|pins| Box::new(Links::new(pins)));
-        // a boot device whose own code runs needs nothing laid
-        let start = knobs.start.clone().unwrap_or(Start {
-            entry: crate::ENTRY,
-            at_reset: true,
-            ..Start::default()
-        });
-        let boot = start.at_reset.then(|| start.clone());
+        let boot = match &knobs.start {
+            Some(s) if s.at_reset => Boot::Known(s.clone()),
+            Some(_) => Boot::Unknown,
+            None if devs.doc.is_some() => Boot::Chip,
+            // a boot device whose own code runs needs nothing laid
+            None => Boot::Known(Start {
+                entry: crate::ENTRY,
+                at_reset: true,
+                ..Start::default()
+            }),
+        };
         let mut fab = Box::new(Fab::new(view, stores, cx, devs, boot, !knobs.run.quiet));
+        let start = match (&fab.boot, &knobs.start) {
+            (_, Some(s)) | (Boot::Known(s), None) => s.clone(),
+            (Boot::Chip | Boot::Unknown, None) => fab.chip_start(),
+        };
 
         let mut cpu: Box<Mpu> = Box::new(Arm::new());
         cpu.set_clock(fab.tree.mpu);

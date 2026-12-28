@@ -21,9 +21,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_emu_core::{NodeRun, Processor, RunExit, Time};
-use ngfxe_ip_omap::omap1::watchdog;
 
-use crate::boot::{self, CLOCKS, Put};
+use crate::boot::{self, CLOCKS, NO_WATCHDOG};
 use crate::node::Omap1Node;
 
 /// The word before a loader's entries \[C:fw: at `+0x80` of every loader of the chip read, two makers' parts\].
@@ -80,12 +79,6 @@ const ANSWER_BUFFERS: u32 = 4;
 const REQUEST: u32 = HOST + 0x1_0000;
 /// The stack's end, 256 KiB under it.
 const STACK: u32 = HOST + 0x10_0000;
-
-/// The watchdog's two keys, which stop it: a loader works for longer than the watchdog's 20 s and does not serve it.
-static KEYS: [Put; 2] = [
-    (watchdog::BASE + watchdog::MODE, 2, 0xF5),
-    (watchdog::BASE + watchdog::MODE, 2, 0xA0),
-];
 
 const BX_LR: u32 = 0xE12F_FF1E;
 const HERE: u32 = 0xEAFF_FFFE;
@@ -229,7 +222,11 @@ impl FlashHost {
                 return Err(LoaderFault::NoTrap);
             }
         }
-        lay(node, PREPARE, &boot::program(&[BX_LR], KEYS.iter().chain(&CLOCKS)))?;
+        lay(
+            node,
+            PREPARE,
+            &boot::program(&[BX_LR], NO_WATCHDOG.iter().chain(&CLOCKS)),
+        )?;
         let mut h = FlashHost {
             message,
             start,

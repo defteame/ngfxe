@@ -3800,6 +3800,7 @@ dependencies = [
  "ngfxe-cpu-arm",
  "ngfxe-cpu-c55x",
  "ngfxe-desc",
+ "ngfxe-digest",
  "ngfxe-emu-bus",
  "ngfxe-emu-core",
  "ngfxe-emu-instruments",

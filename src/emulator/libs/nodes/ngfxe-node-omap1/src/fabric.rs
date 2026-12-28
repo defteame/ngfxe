@@ -28,12 +28,14 @@ use ngfxe_ip_omap::omap1::i2c::Op;
 use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ};
 use ngfxe_ip_omap::omap1::latches::{MOD_CONF_CTRL_0, MPUI_CTRL};
 
+use crate::boot::{self, Boot};
 use crate::clocks::{Sdram, Tree};
 use crate::config::Start;
 use crate::console::Console;
 use crate::devs::{Devs, Sink};
 use crate::dsp_bus::Places;
 use crate::dsp_run::{self, Core};
+use crate::images;
 use crate::keys::reset_pulled;
 use crate::links::{self, Links};
 use crate::map::{CONFIG, DSP_CLKM, MPUI};
@@ -95,8 +97,8 @@ pub struct Fab {
     pub mpu_clock: Option<ClockDomain>,
     /// The clock manager gave the MPU its clock back, and the core has not been told.
     pub woken: bool,
-    /// The start each reset of the chip makes, where that is known.
-    pub(crate) boot: Option<Start>,
+    /// What each reset of the chip starts it with.
+    pub(crate) boot: Boot,
     /// The chip was reset, and the core has not been told.
     pub(crate) restarted: bool,
     /// Why the run stops, in words, once it must.
@@ -123,7 +125,7 @@ pub struct Fab {
 
 impl Fab {
     /// A fabric over a view and its stores, its models at power-on.
-    pub(crate) fn new(view: View<Le>, stores: Stores, cx: Ctx, d: Box<Devs>, boot: Option<Start>, prints: bool) -> Fab {
+    pub(crate) fn new(view: View<Le>, stores: Stores, cx: Ctx, d: Box<Devs>, boot: Boot, prints: bool) -> Fab {
         let tree = d.tree();
         let mut f = Fab {
             tree,
@@ -374,23 +376,46 @@ impl Fab {
 
     /// A reset of the chip that has run, at the context's time, `warm` as [`Devs::start`] takes it: the blocks start
     /// again and the memories keep what they hold, the SDRAM by its self-refresh \[C:doc: SPRU678A §3.9.4\]. The start
-    /// in the boot device's place is laid again; where none is at hand the run stops in words, after `what`. The reset
-    /// takes no time.
+    /// in the boot device's place is laid again ([`Boot`]); where none is at hand the run stops in words, after `what`.
+    /// The reset takes no time.
     pub(crate) fn restart(&mut self, warm: Option<u16>, what: &str) {
-        let Some(start) = self.boot.take() else {
-            self.stops(what, "what the boot device runs is not at hand");
-            return;
+        let found;
+        let boot = core::mem::replace(&mut self.boot, Boot::Unknown);
+        let start = match &boot {
+            Boot::Unknown => {
+                self.stops(what, "what the boot device runs is not at hand");
+                return;
+            }
+            Boot::Known(s) => s,
+            Boot::Chip => {
+                found = self.chip_start();
+                &found
+            }
         };
         for (at, bytes) in &start.pieces {
-            // the build laid them there
+            // the build laid them there, or a loader as it once was
             let _ = self.lay(*at, bytes);
         }
-        self.boot = Some(start);
+        self.boot = boot;
         self.d.start(warm, &mut self.cx);
         self.drain();
         self.dsp_port_order(self.d.kept[MPUI].get(MPUI_CTRL));
         self.retune(self.now());
         self.restarted = true;
+    }
+
+    /// The start with what the DiskOnChip holds now; a line says why where that is no loader.
+    pub(crate) fn chip_start(&mut self) -> Start {
+        let found = self.d.doc.as_ref().map(|d| images::loader(&d.array));
+        if self.prints
+            && let Some(Err(why)) = found
+        {
+            self.cx.fx.print(
+                Stream::Stderr,
+                format_args!("the DiskOnChip starts nothing: {why}; the application processor waits"),
+            );
+        }
+        boot::from_chip(found.and_then(Result::ok))
     }
 
     /// The clocks the registers give now, to every block and the core, where they differ.

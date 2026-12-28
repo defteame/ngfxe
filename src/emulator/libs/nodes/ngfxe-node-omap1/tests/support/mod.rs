@@ -219,6 +219,16 @@ fn board_of(node: &'static Node) -> &'static Board {
 
 /// The same node on a board of two, on the links the 9500 wires, its reset the other node's where `purx` says so.
 pub(crate) fn joined_node_of(start: Start, purx: bool) -> Omap1Node {
+    built(joined_board_of(&APE, purx), start, LaidMedia::default()).unwrap()
+}
+
+/// A node with the 9500's DiskOnChip, `media` laid, that starts with what lies there; its reset is the other node's.
+pub(crate) fn chip_node(media: LaidMedia) -> Omap1Node {
+    built(joined_board_of(&APE_DOC, true), None, media).unwrap()
+}
+
+/// [`BOARD`] with `ape` beside another node, on the links the 9500 wires.
+fn joined_board_of(ape: &'static Node, purx: bool) -> &'static Board {
     let far: &'static Node = Box::leak(Box::new(Node { id: "far", ..APE }));
     let link = |kind, a: (&'static Node, &'static str), b: (&'static Node, &'static str)| Link {
         kind,
@@ -228,27 +238,26 @@ pub(crate) fn joined_node_of(start: Start, purx: bool) -> Omap1Node {
     };
     let baud = Fact::s(1_000_000, "a test's rate");
     let mut links = vec![
-        link(LinkKind::Xbus { baud }, (far, "UART"), (&APE, "UART2")),
-        link(LinkKind::Rts, (far, "RTS"), (&APE, "UART2.CTS")),
-        link(LinkKind::Rts, (&APE, "UART2.RTS"), (far, "CTS")),
-        link(LinkKind::Wake, (far, "OUT"), (&APE, "MPUIO3")),
-        link(LinkKind::Wake, (&APE, "GPIO8"), (far, "IN")),
+        link(LinkKind::Xbus { baud }, (far, "UART"), (ape, "UART2")),
+        link(LinkKind::Rts, (far, "RTS"), (ape, "UART2.CTS")),
+        link(LinkKind::Rts, (ape, "UART2.RTS"), (far, "CTS")),
+        link(LinkKind::Wake, (far, "OUT"), (ape, "MPUIO3")),
+        link(LinkKind::Wake, (ape, "GPIO8"), (far, "IN")),
     ];
     if purx {
         let ns = Fact::s(130_000_000, "a test's delay");
-        links.push(link(LinkKind::NetDelay { ns }, (far, "PURX"), (&APE, "PURX")));
+        links.push(link(LinkKind::NetDelay { ns }, (far, "PURX"), (ape, "PURX")));
     }
-    let board: &'static Board = Box::leak(Box::new(Board {
-        nodes: Box::leak(Box::new([far, &APE])),
+    Box::leak(Box::new(Board {
+        nodes: Box::leak(Box::new([far, ape])),
         links: Box::leak(links.into_boxed_slice()),
         ..BOARD
-    }));
-    built(board, start, LaidMedia::default()).unwrap()
+    }))
 }
 
-fn built(board: &'static Board, start: Start, media: LaidMedia) -> Result<Omap1Node, NodeRefusal> {
+fn built(board: &'static Board, start: impl Into<Option<Start>>, media: LaidMedia) -> Result<Omap1Node, NodeRefusal> {
     let knobs = Omap1Options {
-        start: Some(start),
+        start: start.into(),
         ..Omap1Options::default()
     };
     Omap1Builder::build(

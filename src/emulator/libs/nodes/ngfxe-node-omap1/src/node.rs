@@ -36,6 +36,7 @@ use ngfxe_part_display::{rgb, state as panel};
 use ngfxe_part_input::cop8;
 use ngfxe_part_mem::{docg3, mmc};
 
+use crate::boot::Boot;
 use crate::config::Start;
 use crate::devs::Devs;
 use crate::dsp;
@@ -192,7 +193,7 @@ impl Omap1Node {
         }
         if core::mem::take(&mut f.restarted) {
             Processor::reset(&mut *self.cpu, ResetKind::Software);
-            if let Some(s) = &f.boot {
+            if let Boot::Known(s) = &f.boot {
                 // the build found each to be a register of the start's own
                 let _ = enter(&mut self.cpu, s);
             }
