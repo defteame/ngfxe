@@ -4,13 +4,13 @@
 //!
 //! | Part | Commands |
 //! |---|---|
-//! | `keys` | `Key`, `Hold`, `Plug`, `Sensor`, `Pose`: queued for the next step, logged when they land ([`Keys`]) |
+//! | `keys` | `Key`, `Hold`, `Plug`, `Sensor`, `Pose`, `Pointer`: queued for the next step, logged when they land ([`Keys`]) |
 //! | `links` | `LinkBytes`, `OpenLink` |
 //! | `live` | `CameraFrame`, `MicPcm`, `Supply`: logged as what the machine takes in |
 //! | `network` | `SmsIn`, `CallIn`, `Hangup`, `SettingsIn`, `ServiceIn`, `BroadcastIn`, `PortIn`, `SmartIn`, `FlashIn`, `PositionIn` into the network's script; the other host answers |
 //! | `snapshot` | `Screenshot`, `SaveSnapshot`, `LoadSnapshot` |
 //!
-//! `Pause` and `Resume` are the session's; no machine of this build takes `Pointer` or `Battery`.
+//! `Pause` and `Resume` are the session's; no machine of this build takes `Battery`.
 
 mod keys;
 mod links;
@@ -144,10 +144,7 @@ impl Session {
                 let from = from.clone();
                 self.net_command(&c, &NetHost::Position { notice, from }, steps);
             }
-            Command::Pointer { .. } => self
-                .drivers
-                .events
-                .push(unsupported(steps, "a touch (no touch screen)")),
+            Command::Pointer { display, x, y, down } => self.pointer(display, (x, y), down, steps),
             Command::Battery(_) => self.drivers.events.push(unsupported(
                 steps,
                 "changing the battery while the machine runs (its sections are the build's)",

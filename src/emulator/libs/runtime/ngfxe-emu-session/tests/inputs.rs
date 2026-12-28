@@ -17,7 +17,7 @@
 use ngfxe_emu_testkit::synthetic;
 
 use ngfxe_emu_proto::api::{Command, Event, ReplayEntry};
-use ngfxe_emu_proto::common::{HostPath, KeyId, MediaSlot, PlugAction, PlugAt, PoseId, SensorId};
+use ngfxe_emu_proto::common::{DisplayId, HostPath, KeyId, MediaSlot, PlugAction, PlugAt, PoseId, SensorId};
 use ngfxe_emu_proto::options::{ImageSource, Internet, SessionOptions};
 use ngfxe_emu_proto::smart::Smart;
 use ngfxe_emu_session::{GuestDuration, Session, SessionInputs};
@@ -138,6 +138,28 @@ fn a_phone_of_one_shape_has_no_other_position() {
         matches!(&lines[..], [(_, line)] if line.contains("a position the phone does not have")),
         "{lines:?}"
     );
+}
+
+/// A phone without a touch screen takes no touch: the command is refused, with a line and no record.
+#[test]
+fn a_display_that_takes_no_touch_refuses_it() {
+    let mut s = open(None);
+    let _ = s.run(GuestDuration::Steps(1_000));
+    let _ = said(&mut s);
+    for down in [true, false] {
+        s.command(Command::Pointer {
+            display: DisplayId(0),
+            x: 10,
+            y: 20,
+            down,
+        });
+    }
+    let _ = s.run(GuestDuration::Steps(10));
+    let (lines, log) = said(&mut s);
+    assert_eq!(log, []);
+    assert_eq!(lines.len(), 2);
+    let refused = |l: &(u64, String)| l.1.contains("a touch on a display that takes none");
+    assert!(lines.iter().all(refused), "{lines:?}");
 }
 
 #[test]

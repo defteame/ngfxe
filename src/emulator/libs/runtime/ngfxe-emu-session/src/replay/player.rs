@@ -6,7 +6,7 @@
 //!
 //! | Record | Logged at | Given again at the top of |
 //! |---|---|---|
-//! | a key, a hold, a plug, a sensor | the step whose item 17a applied it | the step before (the command's slot is the next step's item 17) |
+//! | a key, a hold, a plug, a sensor, a position, a touch | the step whose item 17a applied it | the step before (the command's slot is the next step's item 17) |
 //! | an SMS, a call, a hang-up, the operator's settings | when given, keyed by the network pump's point that takes it (a multiple of 4,096) | where the replay stands, or the pump's previous point if that is later |
 //! | a screenshot, a save, link bytes, a link opened | the step at whose top it was given | the same step |
 //! | a load | the step at whose top it was given; the loaded file's SHA-256 | the same step, the file found by its SHA-256 |
@@ -61,7 +61,8 @@ pub fn issue_step(r: &ReplayRecord, now: u64) -> Option<u64> {
             | Command::Hold { .. }
             | Command::Plug { .. }
             | Command::Sensor { .. }
-            | Command::Pose(_),
+            | Command::Pose(_)
+            | Command::Pointer { .. },
         ) => r.step.checked_sub(1)?,
         // any step from the pump's previous point to the one before the record's lands it at the record's
         _ if is_network(r) => now.max(r.step.saturating_sub(PUMP)),

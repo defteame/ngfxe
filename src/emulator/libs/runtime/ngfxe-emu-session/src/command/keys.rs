@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The key, hold, plug, sensor and pose commands. Each is queued in the machine's input queue for the next step, on the
+//! The key, hold, plug, sensor, pose and pointer commands. Each is queued in the machine's input queue for the next step, on the
 //! node the board wires it to, and logged when it lands (item 17a, [`crate::drivers`]). [`Keys`] holds them in between.
 
 use alloc::collections::BTreeSet;
@@ -10,7 +10,7 @@ use ngfxe_emu_core::NodeId;
 use ngfxe_emu_core::surface::{Input, sensor};
 use ngfxe_emu_machine::{InputEvent, InputFrom};
 use ngfxe_emu_proto::api::{Command, Event, ReplayRecord};
-use ngfxe_emu_proto::common::{KeyId, PlugAction, PlugAt, PoseId, SensorId};
+use ngfxe_emu_proto::common::{DisplayId, KeyId, PlugAction, PlugAt, PoseId, SensorId};
 use ngfxe_emu_script::keys;
 
 use super::unsupported;
@@ -273,6 +273,38 @@ impl Session {
         self.drivers.keys.owed.push(Owed {
             event: e,
             command: Command::Pose(id),
+        });
+    }
+
+    /// [`Command::Pointer`]: the touch at the next step, in the display's own pixels, on the node that has the displays.
+    /// Its surface's number is the display's under it.
+    pub(super) fn pointer(&mut self, display: DisplayId, (x, y): (u16, u16), down: bool, steps: u64) {
+        let board = self.assembled.resolved.board;
+        let touched = board.touch_display() == Some(display.0);
+        let node = self.drivers.node_ids.iter().position(|n| *n == board.ui_node.id);
+        let Some(node) = node.filter(|_| touched).and_then(|n| u8::try_from(n).ok()) else {
+            self.drivers
+                .events
+                .push(unsupported(steps, "a touch on a display that takes none"));
+            return;
+        };
+        let e = InputEvent {
+            at: steps.saturating_add(1),
+            node: NodeId(node),
+            input: Input::Pointer {
+                surface: display.0,
+                contact: 0,
+                x,
+                y,
+                down,
+            },
+            wake: None,
+            from: InputFrom::Session,
+        };
+        self.assembled.machine.push_input(e);
+        self.drivers.keys.owed.push(Owed {
+            event: e,
+            command: Command::Pointer { display, x, y, down },
         });
     }
 }
