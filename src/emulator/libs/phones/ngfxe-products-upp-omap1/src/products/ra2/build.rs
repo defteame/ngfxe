@@ -84,6 +84,10 @@ pub(super) static PACKAGE: PackageRule = PackageRule {
 
 /// Euro English: product codes 0516733 and 0516926 (South Africa), the engine's variant `RA2n5227.l01` and its user
 /// disk `RA2n5227.u01`. The reference variant.
+///
+/// It starts in English: its partition 3 is `001V`, Symbian's language 1, and the loader starts partition 3 of a phone
+/// whose modem's permanent memory names no language, as a new one's. Its second language, partition `0x21`, is `018V`,
+/// Dutch. 272 of its 276 default resources are byte for byte the English ones (`.r01`) of the variant `.l18` \[C:fw\].
 pub static EURO_ENGLISH: Variant = Variant {
     code: Fact::s(
         "0516733",

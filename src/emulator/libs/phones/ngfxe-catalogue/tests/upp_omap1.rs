@@ -80,6 +80,26 @@ fn the_7710_s_modem_image_reaches_its_board() {
     assert_eq!(ngfxe_catalogue::connectors::check(&rm12::RM12_R1), Vec::<String>::new());
 }
 
+/// The 9500 a person makes starts in English: the reference variant is Euro English, the only one registered, and the
+/// die's language file and user disk are that variant's.
+#[test]
+fn the_9500_s_reference_is_euro_english() {
+    let p = &ra2::PRODUCT;
+    let v = p.reference_variant.expect("its reference");
+    assert_eq!((v.slug(), v.group.value()), (Some("0516733"), Some("Euro English")));
+    assert!(v.operator.is_none());
+    let pack = v.pack(ImageRole::Ape).expect("its files' number");
+    for b in p.builds {
+        assert!(b.variants.iter().all(|w| w.slug() == v.slug()), "{}", b.id);
+        let files: Vec<&str> = b.pins.expect("its pins").members_of(ImageRole::Ape).collect();
+        let [_, language, disk] = files[..] else {
+            panic!("{}: {files:?}", b.id);
+        };
+        assert!(language.ends_with(&format!(".l{pack}")), "{}: {language}", b.id);
+        assert!(disk.ends_with(&format!(".u{pack}")), "{}: {disk}", b.id);
+    }
+}
+
 /// Its card, as a launcher and an opener read it from the image: the modem's die where its images are linked, and the
 /// application engine's inner display.
 #[test]
