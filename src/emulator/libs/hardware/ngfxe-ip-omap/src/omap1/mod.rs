@@ -3,6 +3,7 @@
 //! The first OMAP line's blocks \[C:doc: TI's OMAP5910 reference guides, SPRU671 to SPRU689 and SPRU890, and its data
 //! manual, SPRS197\].
 
+pub mod camera;
 pub mod clocks;
 pub mod dma;
 pub mod down;

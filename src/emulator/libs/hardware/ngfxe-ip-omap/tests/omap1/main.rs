@@ -2,6 +2,7 @@
 
 //! The OMAP1 blocks against TI's descriptions, a module a block.
 
+mod camera;
 mod clocks;
 mod dma;
 mod dsp_dma;
