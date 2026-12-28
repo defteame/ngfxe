@@ -52,6 +52,7 @@ pub mod probes;
 pub(crate) mod relay;
 pub mod replay;
 pub(crate) mod restore;
+mod screen;
 mod session;
 pub(crate) mod settings_then;
 pub mod snapshot;

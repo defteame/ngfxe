@@ -76,6 +76,35 @@ fn the_status_is_the_surface_as_its_node_answers_it() {
     );
 }
 
+/// A phone of one display hands out one picture, the main display's, and tells of a new one exactly where its number
+/// moved since the last look.
+#[test]
+fn a_phone_of_one_display_hands_out_one_picture() {
+    let mut s = open(DspChoice::Hle);
+    let mut events = Vec::new();
+    let numbers = |s: &Session| -> Vec<(u8, u64)> {
+        let frames = s.frames();
+        frames.iter().map(|f| (f.display.0, f.generation)).collect()
+    };
+    let mut was = numbers(&s);
+    s.drain_events(&mut events);
+    for _ in 0..50 {
+        events.clear();
+        let _ = s.run(GuestDuration::Steps(5_000));
+        s.drain_events(&mut events);
+        let ready = events.iter().filter_map(|e| match e {
+            Event::FrameReady { display } => Some(display.0),
+            _ => None,
+        });
+        let ready: Vec<u8> = ready.collect();
+        let now = numbers(&s);
+        assert_eq!(now.iter().map(|(n, _)| *n).collect::<Vec<_>>(), [0]);
+        assert!(ready.iter().all(|n| *n == 0), "{ready:?}");
+        assert_eq!(ready.is_empty(), now == was, "{was:?} to {now:?}: {ready:?}");
+        was = now;
+    }
+}
+
 #[test]
 fn the_media_and_the_rtc_are_what_a_finished_session_leaves() {
     let mut s = open(DspChoice::Hle);

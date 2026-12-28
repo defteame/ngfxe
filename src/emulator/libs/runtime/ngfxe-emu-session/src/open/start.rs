@@ -7,6 +7,7 @@ use ngfxe_emu_machine::LoadError;
 use ngfxe_emu_spec::TakenBy;
 
 use super::*;
+use crate::screen::Screen;
 
 /// `--snapshot-in`: the machine's two-phase restore, the `restored` lines, and the FBUS script's cable and the host
 /// links re-plugged. Not inlined, so [`Session::start`]'s frame stays under the stack-size lint's 16 KiB.
@@ -333,9 +334,7 @@ impl Session {
             lst1: Vec::new(),
             lst1_counts: [0; 3],
             lst1_from: None,
-            frame: Vec::new(),
-            frame_size: (0, 0),
-            frame_gen: 0,
+            screens: Vec::new(),
             header,
             ended_run: false,
             report: Report::default(),
@@ -354,7 +353,7 @@ impl Session {
             }
             s.trace = t;
         }
-        s.copy_frame_quietly();
+        s.copy_frames_quietly();
         // a restored machine's built-in sounds: asked of the host before its first step
         if s.options.snapshots.restore.is_some() {
             s.sounds_after_load();
@@ -362,15 +361,18 @@ impl Session {
         Ok(s)
     }
 
-    /// Copies the main display's frame as the build left it, through its owner's frame source, without a `FrameReady`.
-    fn copy_frame_quietly(&mut self) {
-        if let Some((_, d)) = self.assembled.machine.display(0) {
-            let (w, h) = d.size();
-            self.frame.resize(usize::from(w) * usize::from(h) * 3, 0);
-            let _ = d.rgb888(&mut self.frame);
-            self.frame_size = (w, h);
-            self.frame_gen = d.generation();
-        }
+    /// Copies every display's frame as the build left it, through its owner's frame source, without a `FrameReady`.
+    fn copy_frames_quietly(&mut self) {
+        let machine = &self.assembled.machine;
+        self.screens = (0..machine.displays())
+            .map(|i| {
+                let mut screen = Screen::default();
+                if let Some((_, d)) = machine.display(i) {
+                    let _ = screen.copy(d);
+                }
+                screen
+            })
+            .collect();
     }
 }
 

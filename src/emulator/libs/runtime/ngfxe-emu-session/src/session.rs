@@ -23,7 +23,7 @@ use ngfxe_assembly::config::SyncService;
 use ngfxe_desc::Keypad;
 use ngfxe_desc::content::{SettingsNote, SettingsOta};
 use ngfxe_emu_core::inspect::{Inspect, TraceStart, names};
-use ngfxe_emu_core::surface::{self as io, BuzzerTone, Light, LightKind, PhoneIo, SurfaceParts};
+use ngfxe_emu_core::surface::{self as io, BuzzerTone, FrameSource, Light, LightKind, PhoneIo, SurfaceParts};
 use ngfxe_emu_core::{ResultCode, StepNode};
 use ngfxe_emu_machine::RunStop as MachineStop;
 use ngfxe_emu_proto::api::{Event, ReplayHeader, Report};
@@ -46,6 +46,7 @@ use ngfxe_emu_proto::api::Command;
 use crate::api::{Finish, GuestDuration, RunStop, Status};
 use crate::drivers::{Drivers, line_event};
 use crate::live::{Live, LiveStatus};
+use crate::screen::Screen;
 
 /// The phone's mixer rate: the session's sound is mono at this rate.
 pub const AUDIO_RATE: u32 = 16_000;
@@ -117,10 +118,8 @@ pub struct Session {
     pub(crate) lst1: Vec<u8>,
     pub(crate) lst1_counts: [u64; 3],
     pub(crate) lst1_from: Option<u64>,
-    /// The main display's frame, as last copied.
-    pub(crate) frame: Vec<u8>,
-    pub(crate) frame_size: (u16, u16),
-    pub(crate) frame_gen: u64,
+    /// The displays' pictures, as last copied: one for each the machine has, in its order, the main one first.
+    pub(crate) screens: Vec<Screen>,
     /// The replay header's contents.
     pub(crate) header: Box<ReplayHeader>,
     /// The end-of-run work is done.
@@ -429,8 +428,8 @@ impl Session {
         RunStop::Ended(why)
     }
 
-    /// After each stretch of the machine: its trace bytes taken, the frame copied when the panel changed, the lights'
-    /// changes reported.
+    /// After each stretch of the machine: its trace bytes taken, a display's frame copied when the display changed, the
+    /// lights' changes reported.
     fn after_slice(&mut self) {
         self.light_changes();
         let mut t = core::mem::take(&mut self.trace);
@@ -451,10 +450,7 @@ impl Session {
         }
         self.trace = t;
         self.lst1 = l;
-        let g = self.assembled.machine.display(0).map_or(0, |(_, d)| d.generation());
-        if g != self.frame_gen || self.frame.is_empty() {
-            self.copy_frame();
-        }
+        self.copy_frames(Screen::follow);
         // the live sources: a frame the camera read logged, the next asked for; the phone's listening announced
         if let Some((n, c)) = self.camera_at() {
             self.live
@@ -619,18 +615,16 @@ impl Session {
         self.drivers.events.extend(frames.into_iter().map(Event::PocFrame));
     }
 
-    /// Copies the main display's frame through `PhoneIo`'s read side, with a `FrameReady` when it changed.
-    pub(crate) fn copy_frame(&mut self) {
-        if let Some((_, d)) = self.assembled.machine.display(0) {
-            let (w, h) = d.size();
-            self.frame.resize(usize::from(w) * usize::from(h) * 3, 0);
-            let _ = d.rgb888(&mut self.frame);
-            self.frame_size = (w, h);
-            let g = d.generation();
-            if g != self.frame_gen {
-                self.drivers.events.push(Event::FrameReady { display: DisplayId(0) });
+    /// Every display's picture taken as `take` does ([`Screen::follow`] or [`Screen::copy`]) through `PhoneIo`'s read side,
+    /// with a `FrameReady` for each that changed.
+    pub(crate) fn copy_frames(&mut self, take: fn(&mut Screen, &dyn FrameSource) -> bool) {
+        for (id, screen) in (0u8..).zip(&mut self.screens) {
+            let Some((_, d)) = self.assembled.machine.display(usize::from(id)) else {
+                continue;
+            };
+            if take(screen, d) {
+                self.drivers.events.push(Event::FrameReady { display: DisplayId(id) });
             }
-            self.frame_gen = g;
         }
     }
 
@@ -862,19 +856,20 @@ impl Session {
         self.lst1_from.map(|f| (self.lst1_counts, f))
     }
 
-    /// The displays' frames (one on the UPP boards: the main LCD), as last copied at a stop.
+    /// The displays' frames as last copied at a stop, the main display's first, a clamshell's cover after it.
     #[must_use]
     pub fn frames(&self) -> Vec<Frame<'_>> {
-        if self.frame.is_empty() {
-            return Vec::new();
-        }
-        alloc::vec![Frame {
-            display: DisplayId(0),
-            width: self.frame_size.0,
-            height: self.frame_size.1,
-            generation: self.frame_gen,
-            rgb: &self.frame,
-        }]
+        (0u8..)
+            .zip(&self.screens)
+            .filter(|(_, screen)| !screen.rgb.is_empty())
+            .map(|(id, screen)| Frame {
+                display: DisplayId(id),
+                width: screen.size.0,
+                height: screen.size.1,
+                generation: screen.generation,
+                rgb: &screen.rgb,
+            })
+            .collect()
     }
 
     /// The phone's sound since the last drain (kept for a frontend that plays or writes it: an interactive session,

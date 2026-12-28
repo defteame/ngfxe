@@ -211,6 +211,20 @@ fn its_lid_is_opened_and_closed() {
     assert_eq!(again.pose(), Some(0));
 }
 
+/// The session hands out a picture of each display: the wide inner one first, then the cover's, both dark before any
+/// software drew on them.
+#[test]
+fn it_hands_out_a_picture_of_each_display() {
+    let mut s = open(None);
+    let _ = s.run(GuestDuration::Steps(1_000));
+    let shown: Vec<(u8, u16, u16)> = s.frames().iter().map(|f| (f.display.0, f.width, f.height)).collect();
+    assert_eq!(shown, [(0, 640, 200), (1, 130, 130)]);
+    for f in s.frames() {
+        assert_eq!(f.rgb.len(), usize::from(f.width) * usize::from(f.height) * 3);
+        assert!(f.rgb.iter().all(|b| *b == 0), "display {}", f.display.0);
+    }
+}
+
 #[test]
 fn its_mailbox_is_laid_out_as_its_own_mcu_names_it() {
     let r = ngfxe_catalogue::CATALOGUE.resolve_board("ra2-r1").expect("registered");

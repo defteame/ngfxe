@@ -6,30 +6,29 @@ use alloc::format;
 
 use ngfxe_emu_machine::{InputFrom, LoadError};
 use ngfxe_emu_proto::api::{Command, Event, ReplayEntry, ReplayRecord};
-use ngfxe_emu_proto::common::{DisplayId, Stream};
+use ngfxe_emu_proto::common::Stream;
 use ngfxe_emu_proto::payload::{Shot, ShotCause, SnapshotCause, SnapshotTaken};
 
 use super::unsupported;
 use crate::drivers::line_event;
 use crate::replay::sha256;
 use crate::restore::NotRestored;
+use crate::screen::Screen;
 use crate::session::{ScnSection, Session};
 
 impl Session {
     /// [`Command::Screenshot`]: the main display's frame now, logged.
     pub(super) fn screenshot(&mut self, c: &Command, steps: u64) {
-        self.copy_frame();
-        let (w, h) = self.frame_size;
-        if w != 0 {
-            self.drivers.events.push(Event::Screenshot(Shot {
-                display: DisplayId(0),
-                step: steps,
-                width: w,
-                height: h,
-                rgb: self.frame.clone(),
-                cause: ShotCause::Command,
-            }));
-        }
+        self.copy_frames(Screen::copy);
+        let shot = self.frames().into_iter().next().map(|main| Shot {
+            display: main.display,
+            step: steps,
+            width: main.width,
+            height: main.height,
+            rgb: main.rgb.to_vec(),
+            cause: ShotCause::Command,
+        });
+        self.drivers.events.extend(shot.map(Event::Screenshot));
         self.log_now(c, steps);
     }
 
@@ -86,7 +85,7 @@ impl Session {
                 self.drivers.epoch = epoch + 1;
                 self.ended = None;
                 self.powered_off = false;
-                self.copy_frame();
+                self.copy_frames(Screen::copy);
                 self.drivers.events.push(Event::Restored { epoch: epoch + 1 });
                 // ask the host again for the loaded machine's waiting requests and the built-in sounds its state needs
                 self.internet_requests();
