@@ -28,7 +28,7 @@ use crate::screens::Screens;
 use crate::sound::Sound;
 
 /// The view's geometry: the MPU's whole 4 GiB, a region for each block and each memory.
-const GEOMETRY: DecodeGeometry = match DecodeGeometry::new(BLOCKS.len() + MEMORIES.len() + 1, 1 << 32) {
+pub(crate) const GEOMETRY: DecodeGeometry = match DecodeGeometry::new(BLOCKS.len() + MEMORIES.len() + 1, 1 << 32) {
     Some(g) => g,
     None => panic!("the map fits a view"),
 };
@@ -160,7 +160,7 @@ impl Omap1Builder {
 }
 
 /// The view's regions: the SDRAM, the chip's memories and its blocks.
-fn map(view: &mut View<Le>, stores: &mut Stores, sdram: u32) -> Result<(), NodeRefusal> {
+pub(crate) fn map(view: &mut View<Le>, stores: &mut Stores, sdram: u32) -> Result<(), NodeRefusal> {
     let mut add = |r: Region, stores: &Stores| {
         view.add(r, stores)
             .map(|_| ())

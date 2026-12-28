@@ -52,6 +52,7 @@ pub mod keys;
 pub mod links;
 pub mod map;
 pub mod node;
+mod quiet;
 pub mod screens;
 pub mod sdram;
 pub mod sound;

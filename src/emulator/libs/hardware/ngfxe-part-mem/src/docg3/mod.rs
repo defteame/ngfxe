@@ -582,6 +582,12 @@ impl DocG3 {
         core::mem::take(&mut self.pulsed)
     }
 
+    /// Whether [`DocG3::take_pulse`] has a pulse to take.
+    #[must_use]
+    pub const fn pulsed(&self) -> bool {
+        self.pulsed
+    }
+
     /// Whether the interrupt output is held, as its level kind holds it until the source is cleared.
     #[must_use]
     pub fn asks(&self) -> bool {

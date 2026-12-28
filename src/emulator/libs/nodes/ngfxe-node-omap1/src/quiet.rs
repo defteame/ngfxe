@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Accesses that end nothing. The run stops after an instruction that reached a model, for the device phase to take in
+//! what the access moved ([`crate::node`]). An access that moved nothing a phase looks at leaves it nothing to do: the
+//! MPU goes on, and the phase comes at the next due as if there had been no access. Software waits for the DiskOnChip,
+//! the 32 kHz timer and a UART's transmitter by such reads, millions a second in the chip's start.
+//!
+//! **What moves nothing**: an access to one of these models after which its next due and its line are what they were and
+//! no effect is queued ([`Devs::rest`]). What a model holds may move, as the DiskOnChip's place in a page does.
+//!
+//! **Exact.** The access lies before the end of the batch, which is no later than the next due, so the phase left out
+//! would have found no model due; the DSP does not run, so there is nothing to bring to the access's time; and an
+//! instrument that wants to see each access has every phase. The state is the same byte for byte
+//! (`tests/programs.rs`).
+
+use ngfxe_emu_core::{Effects, EffectsMark, Time, Timed};
+use ngfxe_ip_omap::omap1::uart;
+
+use crate::devs::Devs;
+use crate::fabric::Fab;
+use crate::map::Answer;
+
+/// What a device phase looks at of a model an access reached.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub(crate) struct Rest {
+    due: Time,
+    /// Its line to the board: held, and pulsed.
+    line: (bool, bool),
+    queued: EffectsMark,
+}
+
+impl Devs {
+    /// What a phase looks at of the model `what`, for an access at `off` (`write`: a store): `None` for one whose
+    /// accesses all end the batch.
+    #[inline]
+    pub(crate) fn rest(&self, what: Answer, off: u32, write: bool, fx: &Effects) -> Option<Rest> {
+        let (due, line) = match what {
+            Answer::BootDevice => {
+                let doc = self.doc.as_ref()?;
+                (doc.next_due(), (doc.asks(), doc.pulsed()))
+            }
+            Answer::Timer32k if !write => (self.timer32k.next_due(), (false, false)),
+            Answer::Uart(n) if !write && off & !3 == uart::LSR => {
+                (self.uarts[usize::from(n) % 3].next_due(), (false, false))
+            }
+            _ => return None,
+        };
+        Some(Rest {
+            due,
+            line,
+            queued: fx.mark(),
+        })
+    }
+}
+
+impl Fab {
+    /// Whether an access now may end nothing. What an earlier one left behind is forgotten: this one may reach no model.
+    #[inline]
+    pub(crate) fn may_rest(&mut self) -> bool {
+        self.d.rested = false;
+        self.quiet && self.reached() < self.until && !self.cx.fx.touched() && !self.d.side.runs() && self.clear()
+    }
+
+    /// After an access that might ([`Fab::may_rest`]): the batch goes on where it moved nothing.
+    #[inline]
+    pub(crate) fn rests(&mut self) {
+        if core::mem::take(&mut self.d.rested) && self.clear() {
+            let _ = self.cx.fx.take_touched();
+        }
+    }
+
+    /// Whether nothing waits for a phase and no instrument looks on.
+    #[inline]
+    fn clear(&self) -> bool {
+        let fx = &self.cx.fx;
+        !fx.is_live() && fx.pending_abort().is_none() && !fx.tracing() && !fx.has_diags()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::boxed::Box;
+
+    use ngfxe_cpu_arm::ArmBus as _;
+    use ngfxe_emu_bus::{Le, Stores, View};
+    use ngfxe_emu_core::{AddrSpace, Ctx, Origin, Time, ViewId};
+
+    use super::Fab;
+    use crate::boot::Boot;
+    use crate::builder::{GEOMETRY, map};
+    use crate::map::{Answer, BLOCKS, row};
+
+    #[test]
+    fn an_access_that_moved_nothing_speaks_for_itself_alone() {
+        let mut stores = Stores::new();
+        let mut view = View::<Le>::with_geometry(ViewId(0), AddrSpace::Data, GEOMETRY);
+        map(&mut view, &mut stores, 1 << 20).unwrap();
+        let cx = Ctx::new(crate::NODE);
+        let mut f = Fab::new(view, stores, cx, Box::default(), Boot::Unknown, false);
+        f.until = Time(1);
+        let _ = f.cx.fx.take_touched();
+        let base = |what| BLOCKS[row(what).unwrap()].base;
+        let (timer, other) = (base(Answer::Timer32k), base(Answer::Rtc));
+
+        f.read32(timer, &Origin::default());
+        assert!(!f.cx.fx.touched(), "the count's read ends nothing");
+        f.read32(other, &Origin::default());
+        assert!(f.cx.fx.take_touched(), "a clock's read ends the batch");
+
+        // with every phase asked for, the read's own word stays: the next access does not take it
+        f.quiet = false;
+        f.read32(timer, &Origin::default());
+        assert!(f.d.rested && f.cx.fx.take_touched());
+        f.quiet = true;
+        assert!(f.may_rest() && !f.d.rested);
+    }
+}

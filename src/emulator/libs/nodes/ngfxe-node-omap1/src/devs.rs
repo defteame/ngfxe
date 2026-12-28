@@ -188,6 +188,8 @@ pub struct Devs {
     pub catch: CatchAll,
     /// What the nets left for the fabric.
     pub asked: Asked,
+    /// The last access moved nothing a device phase looks at (`crate::quiet`): nothing between two accesses.
+    pub(crate) rested: bool,
 }
 
 /// The touch screen's controller as the board has it.
@@ -299,6 +301,7 @@ impl Devs {
             links: None,
             catch: CatchAll::new(),
             asked: Asked::default(),
+            rested: false,
         }
     }
 
@@ -563,14 +566,19 @@ fn answer(dev: DevId) -> (usize, Answer) {
 impl DeviceSet for Devs {
     fn read(&mut self, dev: DevId, a: &Access, _: &mut Stores, fx: &mut Effects) -> u32 {
         let (row, what) = answer(dev);
-        on!(self, [&mut], what, m => Device::read(m, a, fx), else self.catch.access(row, a, 0, fx))
+        let rest = self.rest(what, a.off, false, fx);
+        let v = on!(self, [&mut], what, m => Device::read(m, a, fx), else self.catch.access(row, a, 0, fx));
+        self.rested = rest.is_some() && rest == self.rest(what, a.off, false, fx);
+        v
     }
 
     fn write(&mut self, dev: DevId, a: &Access, value: u32, _: &mut Stores, fx: &mut Effects) {
         let (row, what) = answer(dev);
+        let rest = self.rest(what, a.off, true, fx);
         on!(self, [&mut], what, m => Device::write(m, a, value, fx), else {
             self.catch.access(row, a, value, fx);
         });
+        self.rested = rest.is_some() && rest == self.rest(what, a.off, true, fx);
         if what == Answer::Level2 {
             self.nets().cascade();
         }

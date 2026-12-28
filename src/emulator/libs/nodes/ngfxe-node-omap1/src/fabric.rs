@@ -121,6 +121,10 @@ pub struct Fab {
     pub(crate) places: Pages,
     /// Whether the models' own lines are printed.
     pub prints: bool,
+    /// Whether an access that moved nothing lets the run go on (`crate::quiet`): a run-time switch, never state.
+    pub quiet: bool,
+    /// The end of the MPU's batch, which such an access lies before.
+    pub(crate) until: Time,
     /// The time of the last access that took the bus, never before the node's.
     at: Time,
     abort_source: &'static str,
@@ -153,6 +157,8 @@ impl Fab {
             dsp_missed: None,
             places: Pages::default(),
             prints,
+            quiet: true,
+            until: Time::ZERO,
             at: Time::ZERO,
             abort_source: "",
             fetch: FetchCache {
@@ -258,12 +264,16 @@ impl Fab {
     #[inline(never)]
     fn cpu_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
         self.dsp_first(pa);
+        let may = self.may_rest();
         let ac = self.cpu_ac(ctx);
         let value = self.on_bus(|bus| match w {
             Width::W8 => u32::from(bus.read8(&ac, pa)),
             Width::W16 => u32::from(bus.read16(&ac, pa)),
             Width::W32 => bus.read32(&ac, pa),
         });
+        if may {
+            self.rests();
+        }
         Data {
             value,
             abort: self.aborted(),
@@ -273,12 +283,16 @@ impl Fab {
     #[inline(never)]
     fn cpu_write(&mut self, pa: u32, w: Width, value: u32, ctx: &Origin) -> Ack {
         self.dsp_first(pa);
+        let may = self.may_rest();
         let ac = self.cpu_ac(ctx);
         self.on_bus(|bus| match w {
             Width::W8 => bus.write8(&ac, pa, value as u8),
             Width::W16 => bus.write16(&ac, pa, value as u16),
             Width::W32 => bus.write32(&ac, pa, value),
         });
+        if may {
+            self.rests();
+        }
         Ack { abort: self.aborted() }
     }
 

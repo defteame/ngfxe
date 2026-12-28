@@ -7,7 +7,8 @@
 //!
 //! **The run** ([`NodeRun::run_to`]). The MPU runs until the next time a model has something due, or until right after
 //! an instruction that reached a model. The device phase then runs at that time: the due one, or the instruction's own
-//! ([`crate::fabric`]). Neither depends on how far the machine lets the node run, so the state at a time does not
+//! ([`crate::fabric`]); an access that moved nothing a phase looks at ends nothing (`crate::quiet`). Neither depends on
+//! how far the machine lets the node run, so the state at a time does not
 //! either; an instruction that starts before the end of the run and reaches a model after it takes the node's time
 //! past that end. A waiting MPU passes the time to the next due at once, and so does one whose clock the clock manager
 //! stopped, which goes on from the interrupt that starts it.
@@ -699,6 +700,7 @@ impl NodeRun for Omap1Node {
             let exit = if self.fab.held() || self.fab.d.clkm.sleeps() {
                 RunExit::Gated
             } else {
+                self.fab.until = limit;
                 RunOn::run(&mut *self.cpu, &mut *self.fab, limit)
             };
             match exit {

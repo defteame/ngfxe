@@ -728,11 +728,16 @@ fn erase_and_wait(after: u32) -> Start {
     }
 }
 
+/// A node with a DiskOnChip whose program identifies it, erases a block and waits for each step's end.
+fn finds_the_disk_on_chip() -> Omap1Node {
+    support::doc_node_of(erase_and_wait(0x8100), LaidMedia::default()).unwrap()
+}
+
 /// The board's DiskOnChip answers on chip select 0. Its interrupt output is a GPIO pin, high until it asks, low until
 /// its source is held off.
 #[test]
 fn a_program_finds_the_disk_on_chip_and_waits_at_its_interrupt() {
-    let mut n = support::doc_node_of(erase_and_wait(0x8100), LaidMedia::default()).unwrap();
+    let mut n = finds_the_disk_on_chip();
     run(&mut n, ms(1));
     assert_eq!(word(&n, RESULT), u32::from(docg3::ID));
     assert_eq!(
@@ -759,6 +764,58 @@ fn a_disk_on_chip_whose_interrupt_is_not_wired_moves_no_pin() {
         let doc = d.doc.as_mut().unwrap();
         assert_eq!((doc.n_erases, doc.asks(), doc.take_pulse()), (1, level, false));
         assert_eq!((d.gpio.input, d.gpio.status), (0, 0));
+    }
+}
+
+/// A program that waits as a chip's start does: for the 32 kHz timer's count, for a UART's transmitter between its
+/// characters, and for the timer's interrupt at the handler.
+fn waits_by_reading() -> Omap1Node {
+    const TIMER32K: u32 = 0xFFFB_9000;
+    let mut a = Asm::default();
+    debug_port(&mut a);
+    a.load(0, TIMER32K).load(1, UART3).load(2, RESULT).load(8, LEVEL1);
+    // 40 sleep clocks, again and again, with its interrupt
+    a.mov(3, 40).str(3, 0, 0).mov(3, 0x0F).str(3, 0, 8);
+    let again = a.here();
+    a.mov(4, 0);
+    let count = a.here();
+    // LDR r3, [r0, #4]; ADD r4, r4, #1; CMP r3, #20
+    a.op(0xE590_3004).add(4, 1).op(0xE353_0014).branch(1, count);
+    a.str(4, 2, 0);
+    a.mov(3, u32::from(b'.')).strb(3, 1, 0);
+    let sends = a.here();
+    // LDRB r3, [r1, #0x14]; ADD r5, r5, #1; TST r3, #0x40
+    a.op(0xE5D1_3014).add(5, 1).op(0xE313_0040).branch(0, sends);
+    a.str(5, 2, 4);
+    a.ldr(3, 8, 0).str(3, 2, 8);
+    a.branch(14, again);
+    node(&a.done(), vec![])
+}
+
+#[test]
+fn an_access_that_moves_nothing_leaves_the_state_as_every_phase_would() {
+    for (what, make) in [
+        ("the timer and the UART", waits_by_reading as fn() -> Omap1Node),
+        ("the DiskOnChip", finds_the_disk_on_chip as fn() -> Omap1Node),
+    ] {
+        let (mut quiet, mut every) = (make(), make());
+        every.fab_mut().quiet = false;
+        let names: Vec<String> = quiet.sections().iter().map(|s| s.name.to_string()).collect();
+        // the ends of the runs fall anywhere, inside the waits too
+        let mut t = 0;
+        for step in (0u64..).map(|k| 1 + (k * 7_919_011) % 1_000_003).take(60) {
+            t += step;
+            run(&mut quiet, Time(t));
+            run(&mut every, Time(t));
+            for ((name, a), b) in names.iter().zip(saved(&mut quiet)).zip(saved(&mut every)) {
+                assert!(a == b, "{what}: {name} differs at {t}");
+            }
+        }
+        assert_ne!(
+            word(&quiet, RESULT),
+            0,
+            "{what}: the program got through its first wait"
+        );
     }
 }
 
