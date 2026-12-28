@@ -345,9 +345,10 @@ The desktop app uses your computer's own connection, camera and microphone. Each
   strongly as you choose, unless [*Realistic LCD*](../guide/running-ngfxe.md#skins) is off. Their *Screenshot* shows the
   screen lit and flat. A screenshot from the command line is the plain 84 × 48 dots.
 - The browser is a WAP one: it opens WML pages of up to 2,800 octets. So that most sites open, a new 8310 in the two
-  apps starts with *Convert pages to be viewable on the phone* on (*Configuration*, *Network*). A long page comes in
-  parts, each ending in a link to the next, and pictures come in black and white, no wider than the screen. With it
-  off the phone answers most sites with *File format unknown* or *File too large to be loaded*.
+  apps starts with *Convert pages to be viewable on the phone* on (*Configuration*, *Network*). A long page, or one of
+  many lines and links, comes in parts, each ending in a link to the next, and pictures come in black and white, no
+  wider than the screen. With it off the phone answers most sites with *File format unknown* or *File too large to be
+  loaded*, and a WAP page of about a hundred lines or links can stop it, as its memory is full then.
 - The headset has a socket of its own beside the charger's.
 - The two apps leave out what it cannot do: multimedia messages, Java apps and the camera. *Install content…* takes
   business cards alone, over infrared.

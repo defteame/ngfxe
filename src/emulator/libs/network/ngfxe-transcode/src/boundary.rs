@@ -75,6 +75,16 @@ pub(crate) const FILE_MAX: usize = 256 * 1024;
 /// The size the gateway fills a page to, in octets \[S\]: well under either limit, as a page's pictures and links also
 /// use the browser's memory; about 4 seconds of GPRS at CS-1.
 pub const PAGE_BUDGET: usize = 5_000;
+/// The most pieces of a page the gateway writes for a WAP 1.x browser ([`Profile::pieces`]) \[S\]. A browser keeps each
+/// text, link and picture of a page as objects of its own, however short. RH-19 03.10 showed 350 lines of a number
+/// each and dropped 400, 2,707 octets compiled, without a word; its 06.31 showed 400 and dropped about 700
+/// \[C:run\]. The XHTML-MP browsers showed as many as a page of [`PAGE_BUDGET`] holds \[C:run\].
+const WMLC_PIECES_MAX: usize = 250;
+/// The octets of a browser's room for each piece of such a page \[S\]. NHM-7 06.20, whose session takes 2,800 octets,
+/// spends seven or eight of its 760 free memory blocks on a text or a link, whatever its length. With 104 texts, a deck
+/// of 1,155 octets, no block is left, and a second of its clock that begins then stops the phone until its watchdog
+/// switches it off; with more it says *File too large to be loaded* \[C:run\]. This gives it 69 pieces.
+const ROOM_PER_PIECE: usize = 40;
 /// The widest picture the gateway sends \[D\]: both browsers draw a 128-pixel picture with its last columns under the
 /// scroll bar and crop a wider one without scaling it (measured), so all 120 columns are seen.
 pub(crate) const PICTURE_W: u32 = 120;
@@ -95,6 +105,9 @@ pub struct Profile {
     pub page_max: usize,
     /// The size a page the gateway writes is filled to, in octets.
     pub budget: usize,
+    /// The most pieces of a page the gateway writes (`crate::page`): `WMLC_PIECES_MAX` for a WAP 1.x browser, fewer
+    /// for one that takes only short pages, as it has little memory for them either ([`Profile::within`]).
+    pub pieces: usize,
     /// What it shows of pictures.
     pub pictures: image::Policy,
     /// The largest body it takes at all, in octets ([`Profile::within`]).
@@ -188,6 +201,7 @@ impl Profile {
             markup,
             page_max: if wsp { WMLC_DECK_MAX } else { XHTML_PAGE_MAX },
             budget: PAGE_BUDGET,
+            pieces: if wsp { WMLC_PIECES_MAX } else { usize::MAX },
             pictures: image::Policy {
                 formats,
                 max_w: if two_tone { PICTURE_W_TWO_TONE } else { PICTURE_W },
@@ -209,13 +223,14 @@ impl Profile {
     }
 
     /// This profile for a browser that takes bodies of at most `room` octets, as a WSP session does: the pages and
-    /// pictures the gateway makes and the files it passes are kept to it. A limit above the profile's own changes
-    /// nothing.
+    /// pictures the gateway makes and the files it passes are kept to it, and a page's pieces to one for every
+    /// `ROOM_PER_PIECE` octets of it. A limit above the profile's own changes nothing.
     #[must_use]
     pub fn within(mut self, room: usize) -> Profile {
         self.room = self.room.min(room);
         self.page_max = self.page_max.min(room);
         self.budget = self.budget.min(room);
+        self.pieces = self.pieces.min(room / ROOM_PER_PIECE);
         self.pictures.max_bytes = self.pictures.max_bytes.min(room);
         self.file_max = self.file_max.min(room);
         self

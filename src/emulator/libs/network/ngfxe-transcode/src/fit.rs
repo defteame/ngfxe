@@ -13,7 +13,7 @@ use alloc::vec::Vec;
 
 use crate::Markup;
 use crate::doc::{Block, Doc, Field, Form, FormPart, Inline};
-use crate::page::{cost, cut_text, overhead};
+use crate::page::{cost, cut_text, overhead, pieces, pieces_left};
 
 /// The octets kept of a title that leaves its page too little room \[S\].
 const TITLE_MAX: usize = 64;
@@ -24,14 +24,16 @@ const CHOICES_CUT: &str = "Not all the choices fit on the phone.";
 /// What stands in place of a form that does not fit \[S\].
 const FORM_TOO_LARGE: &str = "This form is too large for the phone.";
 
-/// `doc` with no item longer than a page of at most `room` octets in `m` can hold; `urls` as in [`overhead`].
+/// `doc` with no item longer than a page of at most `room` octets in `m` can hold, and no form of more pieces than one
+/// of at most `most`; `urls` as in [`overhead`].
 #[must_use]
-pub(crate) fn fit(mut doc: Doc, m: Markup, room: usize, urls: usize) -> Doc {
+pub(crate) fn fit(mut doc: Doc, m: Markup, room: usize, most: usize, urls: usize) -> Doc {
     if overhead(m, &doc.title, urls) > room / 2 {
         doc.title = first_of(&doc.title, TITLE_MAX);
     }
     let n = room.saturating_sub(overhead(m, &doc.title, urls));
-    doc.blocks = doc.blocks.into_iter().flat_map(|b| fit_block(b, m, n)).collect();
+    let k = pieces_left(most);
+    doc.blocks = doc.blocks.into_iter().flat_map(|b| fit_block(b, m, n, k)).collect();
     doc
 }
 
@@ -44,9 +46,9 @@ fn para(t: String) -> Block {
     Block::Para(alloc::vec![Inline::Text(t)])
 }
 
-/// `b` as blocks whose items are at most `n` octets each.
-fn fit_block(b: Block, m: Markup, n: usize) -> Vec<Block> {
-    if cost(&b, m) <= n {
+/// `b` as blocks whose items are at most `n` octets each, a form's pieces at most `k`.
+fn fit_block(b: Block, m: Markup, n: usize, k: usize) -> Vec<Block> {
+    if cost(&b, m) <= n && !(matches!(b, Block::Form(_)) && pieces(&b) > k) {
         return alloc::vec![b];
     }
     match b {
@@ -54,7 +56,7 @@ fn fit_block(b: Block, m: Markup, n: usize) -> Vec<Block> {
         Block::Heading(v) => alloc::vec![Block::Heading(
             v.into_iter().flat_map(|i| fit_inline(i, m, n)).collect()
         )],
-        Block::Form(f) => fit_form(f, m, n),
+        Block::Form(f) => fit_form(f, m, n, k),
     }
 }
 
@@ -82,8 +84,8 @@ fn choices_len(options: &[(String, String)]) -> usize {
     options.iter().map(|(v, l)| v.len() + l.len() + 6).sum()
 }
 
-/// `f`, longer than `n` octets in `m`, as a form that fits and the paragraphs around it.
-fn fit_form(mut f: Form, m: Markup, n: usize) -> Vec<Block> {
+/// `f`, longer than `n` octets in `m` or of more than `k` pieces, as a form that fits and the paragraphs around it.
+fn fit_form(mut f: Form, m: Markup, n: usize, k: usize) -> Vec<Block> {
     let cost_of = |f: &Form| cost(&Block::Form(f.clone()), m);
     let shown = |p: &FormPart| matches!(p, FormPart::Field(Field::Text { .. } | Field::Select { .. }));
     // a short text beside a field is its label; the others go before the form, or after it past the last field
@@ -133,8 +135,9 @@ fn fit_form(mut f: Form, m: Markup, n: usize) -> Vec<Block> {
             f.parts.insert(0, FormPart::Text(String::from(CHOICES_CUT)));
         }
     }
-    before.push(if cost_of(&f) <= n {
-        Block::Form(f)
+    let form = Block::Form(f);
+    before.push(if cost(&form, m) <= n && pieces(&form) <= k {
+        form
     } else {
         para(String::from(FORM_TOO_LARGE))
     });

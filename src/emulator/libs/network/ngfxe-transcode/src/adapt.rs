@@ -146,8 +146,8 @@ fn paged(p: &Profile, doc: Doc, at: &str, n: u16, status: u16) -> Answer {
     // a long address twice would take half of a short page: the link to the next page alone
     let both = page::overhead(p.markup, "", 2 * link) <= p.room / 2;
     let urls = if both { 2 * link } else { link };
-    let doc = fit::fit(doc, p.markup, p.room, urls);
-    let pages = page::paginate(&doc, p.markup, p.budget, urls);
+    let doc = fit::fit(doc, p.markup, p.room, p.pieces, urls);
+    let pages = page::paginate(&doc, p.markup, p.budget, p.pieces, urls);
     let count = pages.len().min(usize::from(u16::MAX)) as u16;
     let n = n.min(count - 1);
     let nav = Nav {
@@ -501,6 +501,28 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A page has no more pieces than its browser has memory for, however short they are: 400 lines of a number each
+    /// were dropped by the 3100 (RH-19 03.10), and 104 lines, 1,155 octets compiled, stopped the 8310 (NHM-7 06.20),
+    /// whose session takes short replies. A form of more fields than that is not sent to it.
+    #[test]
+    fn a_page_has_few_enough_pieces_for_its_browser() {
+        let lines = |n: usize| -> String { (0..n).map(|k| format!("<p>Text {k}</p>")).collect() };
+        let fields: String = (0..80).map(|k| format!("<input name=\"n{k}\">")).collect();
+        let form = format!("<form action=\"/s\">{fields}<input type=\"submit\" value=\"Go\"></form>");
+        let free = Profile::of(true, WSP_ACCEPT);
+        let short = free.clone().within(2_796);
+        let of = |p: &Profile, page: &str| all_pages(p, "https://ex.org/", "text/html", page.as_bytes());
+        let told = |a: &Answer| String::from_utf8_lossy(&a.body).contains("too large for the phone");
+        let xhtml = Profile::of(false, XHTML_ACCEPT);
+        assert_eq!([&free, &xhtml].map(|p| of(p, &lines(245)).len()), [1, 1]);
+        assert_eq!([&free, &xhtml].map(|p| of(p, &lines(246)).len()), [2, 1]);
+        let pages = of(&short, &lines(104));
+        assert_eq!(pages.len(), 2);
+        let seen: String = pages.iter().map(|a| String::from_utf8_lossy(&a.body)).collect();
+        assert!((0..104).all(|k| seen.contains(&format!("Text {k}\0"))));
+        assert!(!of(&free, &form).iter().any(told) && of(&short, &form).iter().any(told));
     }
 
     /// A session that takes as much as the shipped WAP 1.x browsers' sessions do changes no page or picture: the same
