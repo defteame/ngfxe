@@ -2,7 +2,7 @@
 // @vitest-environment node
 // The landing site's build (`vite.config.ts`) for dev and prod, as the deploy builds it: a static page with that
 // environment's links, its stylesheet and fonts, the app's mark as its icons; no script, nothing fetched from another
-// site, no cookie. Where the environment is gated (dev; prod is public), the app's access link page under `pass/`
+// site, no cookie; `robots.txt`, `sitemap.xml` and the picture of a shared link beside it. Where the environment is gated (dev; prod is public), the app's access link page under `pass/`
 // (the one script, which keeps the code's cookie); and ngfxe's schemas under `schemas/`, each where its `$id` says.
 
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -94,7 +94,16 @@ describe("the landing site's build", () => {
         "apple-touch-icon.png",
         "favicon.svg",
         "index.html",
+        "preview.png",
+        "robots.txt",
+        "sitemap.xml",
       ]);
+      // a search engine let in and led to the one page, at the environment's own address
+      const robots = readFileSync(join(out, "robots.txt"), "utf8");
+      expect(robots).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${t.site}sitemap.xml\n`);
+      const map = readFileSync(join(out, "sitemap.xml"), "utf8");
+      expect([...map.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1])).toEqual([t.site]);
+      expect(html).toContain(`<link rel="canonical" href="${t.site}"/>`);
       expect(site.filter((f) => f.endsWith(".css"))).toHaveLength(1);
       expect(site.some((f) => f.endsWith(".woff2"))).toBe(true);
       expect(site.filter((f) => /\.(m?js|wasm)$/.test(f))).toEqual([]);
@@ -110,12 +119,13 @@ describe("the landing site's build", () => {
       expect(html).toMatch(/<html[^>]*\sdata-mode="dark"/);
       expect(html).toContain('<meta name="color-scheme" content="dark" />');
       // light with the outline in it: some 23.3 KB, 2.4 KB more for the vote's and the roadmap's links and their arrows,
-      // 1.7 KB for the DCT-3 line and its two links, and 0.4 KB for the foot's credit
-      expect(html.length).toBeLessThan(28_500);
+      // 1.7 KB for the DCT-3 line and its two links, 0.4 KB for the foot's credit, and 1.3 KB for what a search engine
+      // and a shared link read, how the emulator works and the phones' line
+      expect(html.length).toBeLessThan(30_000);
       // nothing fetched from another site: every address the page and its stylesheet load is its own folder's
       const css = site.filter((f) => f.endsWith(".css")).map((f) => readFileSync(join(out, f), "utf8"));
-      // (a link is followed by a person, not loaded: the anchors are left out)
-      for (const text of [html.replace(/<a\b[^>]*>/g, ""), ...css]) {
+      // (a link is followed by a person, not loaded: the anchors are left out; the page's own address is said, not loaded)
+      for (const text of [html.replace(/<a\b[^>]*>|<link rel="canonical"[^>]*>/g, ""), ...css]) {
         const loads = [...text.matchAll(/(?:src|href)="([^"]+)"|url\(([^)]+)\)/g)].map((m) =>
           (m[1] ?? m[2] ?? "").replace(/^["']|["']$/g, ""),
         );
@@ -203,6 +213,8 @@ describe("the landing site's build", () => {
     }
     expect(files(out)).toContain("index.html");
     expect(files(out).some((f) => f.startsWith("pass/"))).toBe(false);
+    // and with no address of its own, nothing for a search engine
+    expect(files(out).filter((f) => /^(robots\.txt|sitemap\.xml)$/.test(f))).toEqual([]);
   });
 });
 

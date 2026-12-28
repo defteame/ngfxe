@@ -14,6 +14,8 @@
 // - ngfxe's schemas (the repository's `schemas/*.schema.json`: the registry's index and a skin's manifest, not the
 //   examples) are copied unchanged under `schemas/`, where each `$id` (`https://ngfxe.com/schemas/<file>`) says the
 //   site serves it; a schema whose `$id` names another place fails the build.
+// - For search engines, where the environment says where the site is: `robots.txt`, which lets every one in and names
+//   `sitemap.xml`, the site's one page.
 import { readdirSync, readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";
@@ -182,6 +184,33 @@ function schemas(): Plugin {
   };
 }
 
+/** `robots.txt` and `sitemap.xml` for the site at `site` (its origin, ending in a slash). */
+export function searchFiles(site: string): Record<string, string> {
+  return {
+    "robots.txt": `User-agent: *\nAllow: /\n\nSitemap: ${new URL("sitemap.xml", site).href}\n`,
+    "sitemap.xml": [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      `  <url><loc>${site}</loc></url>`,
+      "</urlset>",
+      "",
+    ].join("\n"),
+  };
+}
+
+/** The search engines' files beside the page; none for a site with no address of its own (`local`). */
+function search(site: string | null): Plugin {
+  return {
+    name: "ngfxe-site-search",
+    generateBundle() {
+      if (site === null) return;
+      for (const [fileName, source] of Object.entries(searchFiles(site))) {
+        this.emitFile({ type: "asset", fileName, source });
+      }
+    },
+  };
+}
+
 /** A Vite server to render the page in Node during the build. */
 function renderer(): Promise<ViteDevServer> {
   return createServer({
@@ -191,8 +220,8 @@ function renderer(): Promise<ViteDevServer> {
     appType: "custom",
     plugins: [react()],
     server: { middlewareMode: true, hmr: false, ws: false },
-    // the kit's components are its TypeScript sources
-    ssr: { noExternal: ["@ngfxe/ui-kit"] },
+    // the kit's components and the core's client are their TypeScript sources
+    ssr: { noExternal: ["@ngfxe/ui-kit", "@ngfxe/core"] },
     optimizeDeps: { noDiscovery: true, include: [] },
   });
 }
@@ -232,6 +261,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       mark(),
       schemas(),
+      search(targets.site),
       prerender(targets),
       pass(env, file),
       notices("ngfxe's site", ["src/site/apps/ngfxe-site"]),

@@ -1,21 +1,34 @@
 // SPDX-License-Identifier: MPL-2.0
-// The landing page as a person and a screen reader meet it (`Landing.tsx`), for dev's and prod's links: one heading,
-// what ngfxe is, *Try Nokia 6220 now* first and alone on its row, then *Web app*, *Get the desktop app* (its note and
+// The landing page as a person and a screen reader meet it (`Landing.tsx`), for dev's and prod's links: one heading, its
+// first line (the project's description in every other place too), what ngfxe is, the phones it runs, *Try Nokia 6220 now* first and alone on its row, then *Web app*, *Get the desktop app* (its note and
 // the other downloads) and the source, and the foot, each link where its environment says.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { Landing } from "./Landing";
-import { renderPage } from "./render";
+import { PREVIEW, renderPage } from "./render";
 import { targetsFor } from "./targets";
 import { DCT3_AUTHOR, DCT3_EMULATOR, DCT3_SOURCE, PHONE_VOTE } from "@ngfxe/brand/project";
 import { COLUMNS, ROWS } from "@ngfxe/brand/wordmark";
 import { WORDS } from "./words";
 
 // as deploy/env's files name the hosted apps (`targets.test.ts` holds the files to these)
-const DEV = targetsFor("dev", { app: "https://app-dev.ngfxe.com" });
-const PROD = targetsFor("prod", { app: "https://app.ngfxe.com" });
+const DEV = targetsFor("dev", { app: "https://app-dev.ngfxe.com", site: "https://dev.ngfxe.com" });
+const PROD = targetsFor("prod", { app: "https://app.ngfxe.com", site: "https://ngfxe.com" });
+
+/** The places that say what ngfxe is in the page's first line, from the repository's root. */
+const DESCRIBED = [
+  "docs/architecture/overview.md",
+  "src/emulator/apps/ngfxe-app-ui/index.html",
+  "src/emulator/apps/ngfxe-app-ui/public/manifest.webmanifest",
+  "src/emulator/apps/ngfxe-desktop/tauri.conf.json",
+  "tools/xtask/src/ship/desktop.rs",
+  "tools/xtask/src/ship/release.rs",
+];
 
 describe("the landing page", () => {
   for (const targets of [DEV, PROD]) {
@@ -154,15 +167,18 @@ describe("the landing page", () => {
 
   it("says what ngfxe is under one heading, the main way in alone on its row, the three others on the next", () => {
     render(<Landing targets={PROD} />);
-    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([WORDS.name]);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(WORDS.name);
-    // the lede in the text's colour, the line after it in the secondary words', both balanced over their lines
-    const lede = screen.getByText(WORDS.lede);
-    expect(lede).toHaveClass("text-foreground");
-    expect(screen.getByText(WORDS.about)).toHaveClass("text-muted-foreground");
+    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([WORDS.lede]);
+    // the heading in the text's colour, the lines after it in the secondary words', all balanced over their lines
+    const lede = screen.getByRole("heading", { level: 1 });
+    expect(lede).toHaveClass("text-title", "text-foreground");
+    expect(WORDS.lede).toBe("An open-source emulator of Nokia DCT-4 (and beyond) phones, Symbian included.");
+    expect(lede.nextElementSibling).toBe(screen.getByText(WORDS.about));
+    expect(screen.getByText(WORDS.about).nextElementSibling).toBe(screen.getByText(WORDS.depth));
+    for (const line of [WORDS.about, WORDS.depth]) expect(screen.getByText(line)).toHaveClass("text-muted-foreground");
     expect(lede.parentElement).toHaveClass("text-balance");
-    expect(WORDS.lede).toBe("An open-source emulator of Nokia DCT-4 (and beyond) phones.");
-    expect(WORDS.description.startsWith("An emulator of Nokia DCT-4 (and beyond) phones")).toBe(true);
+    // the phones' generation never broken over two lines, at its hyphen or in its brackets
+    expect(WORDS.lede).toContain(WORDS.generation);
+    expect(within(lede).getByText(WORDS.generation)).toHaveClass("whitespace-nowrap");
     // an emulator, as the project calls itself: no word of the page says it is experimental
     expect(JSON.stringify(WORDS)).not.toMatch(/experimental/i);
     const nav = screen.getByRole("navigation", { name: "Start" });
@@ -208,6 +224,34 @@ describe("the landing page", () => {
     expect(within(foot).queryByRole("link", { name: WORDS.source })).toBeNull();
   });
 
+  it("names the phones the app it leads to offers, small under the buttons, from the product data", () => {
+    render(<Landing targets={PROD} />);
+    const runs = document.querySelector("[data-runs]");
+    // every phone of the app's table, in its order, "Nokia" said once
+    expect(PROD.phones.length).toBeGreaterThan(2);
+    const names = PROD.phones.map((p) => p.replace("Nokia ", ""));
+    expect(runs?.textContent).toBe(`Runs the Nokia ${names.slice(0, -1).join(", ")} and ${names.at(-1)}.`);
+    expect(runs).toHaveClass("text-note", "text-muted-foreground");
+    // after the ways in, before who made it
+    expect(runs?.previousElementSibling).toBe(screen.getByRole("navigation", { name: "Start" }));
+    expect(runs?.nextElementSibling).toBe(screen.getByRole("navigation", { name: WORDS.bar }));
+    // a site whose environment holds the families back does not name them
+    const flags = { "models.early": false };
+    const held = targetsFor("prod", { app: "https://app.ngfxe.com", site: "https://ngfxe.com", flags }).phones;
+    expect(held.length).toBeGreaterThan(2);
+    expect(PROD.phones).toEqual(expect.arrayContaining(held));
+    // the phones a search result names are among them
+    for (const name of WORDS.description.match(/\b\d{4}[a-z]?\b/g) ?? []) expect(names).toContain(name);
+  });
+
+  it("says what ngfxe is in the same words as every other place that describes it", () => {
+    const words = WORDS.lede.replace(/^An /, "");
+    for (const file of DESCRIBED) {
+      const text = readFileSync(join(import.meta.dirname, "../../../../..", file), "utf8").replace(/\s+/g, " ");
+      expect(text, file).toContain(words);
+    }
+  });
+
   it("has the 6220's outline: lines alone, hidden from a screen reader, a halo on every word over it", () => {
     const { container } = render(<Landing targets={PROD} />);
     const outlines = container.querySelectorAll("svg[data-outline]");
@@ -227,7 +271,8 @@ describe("the landing page", () => {
     // every block of words that can lie over its lines carries the halo that keeps the lines off its letters (the
     // foot starts below the phone)
     const words = [
-      screen.getByText(WORDS.lede).parentElement,
+      screen.getByText(WORDS.about).parentElement,
+      screen.getByText(WORDS.runs(PROD.phones)),
       screen.getByText(WORDS.desktopNote).closest("p"),
       screen.getByRole("navigation", { name: WORDS.bar }),
     ];
@@ -241,13 +286,15 @@ describe("the landing page", () => {
     expect(screen.queryByRole("region", { name: "Privacy" })).toBeNull();
   });
 
-  it("shows the name as the wordmark, the heading saying it to a screen reader", () => {
+  it("shows the name as the wordmark, a line before the heading saying it to a screen reader", () => {
     const { container } = render(<Landing targets={PROD} />);
     const mark = container.querySelector("svg[data-wordmark]");
     expect(mark).toHaveAttribute("aria-hidden", "true");
     expect(mark?.textContent).toBe("");
     expect(mark).toHaveAttribute("shape-rendering", "crispEdges");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveClass("sr-only");
+    const name = screen.getByText(WORDS.name, { exact: true });
+    expect(name).toHaveClass("sr-only");
+    expect(name.nextElementSibling?.contains(screen.getByRole("heading", { level: 1 }))).toBe(true);
     // the stylesheet sizes the wordmark as 27 x 8 cells (`.wordmark`)
     expect([COLUMNS, ROWS]).toEqual([27, 8]);
     expect(mark).toHaveAttribute("viewBox", `0 0 ${COLUMNS} ${ROWS}`);
@@ -257,17 +304,47 @@ describe("the landing page", () => {
     const { head, page } = renderPage(PROD);
     expect(head).toContain(`<title>${WORDS.title}</title>`);
     expect(head).toContain('<link rel="icon" href="favicon.svg" type="image/svg+xml"/>');
-    expect(head).toContain('<meta name="description"');
+    expect(head).toContain(`<meta name="description" content="${WORDS.description}"/>`);
+    // about as much as a search result shows
+    expect(WORDS.title.length).toBeLessThanOrEqual(60);
+    expect(WORDS.description.length).toBeLessThanOrEqual(160);
     expect(page).toContain(`href="${PROD.tryIt}"`);
     expect(`${head}${page}`).not.toMatch(/<script/i);
   });
 
-  it("names nothing it should not: no tracker, no other site than the app's, the project's, the vote's and the DCT-3 emulator's", () => {
+  it("gives a search engine the page's address, and a shared link its title, its line and its picture", () => {
+    const { head } = renderPage(PROD);
+    expect(head).toContain('<link rel="canonical" href="https://ngfxe.com/"/>');
+    const said = new Map(
+      [...head.matchAll(/<meta (?:property|name)="([^"]+)" content="([^"]*)"/g)].map((m) => [m[1], m[2]]),
+    );
+    expect(Object.fromEntries([...said].filter(([k]) => /^(og|twitter):/.test(k ?? "")))).toEqual({
+      "og:type": "website",
+      "og:site_name": "ngfxe",
+      "og:url": "https://ngfxe.com/",
+      "og:title": WORDS.title,
+      "og:description": WORDS.description,
+      "og:image": "https://ngfxe.com/preview.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": WORDS.preview,
+      "twitter:card": "summary_large_image",
+    });
+    // the picture beside the page: as large as the head says, and light
+    const png = readFileSync(join(import.meta.dirname, "../public", PREVIEW.file));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([PREVIEW.width, PREVIEW.height]);
+    expect(png.length).toBeLessThan(100_000);
+    // each environment's its own address; a page with none of its own says none
+    expect(renderPage(DEV).head).toContain('<link rel="canonical" href="https://dev.ngfxe.com/"/>');
+    expect(renderPage(targetsFor("local", {})).head).not.toMatch(/canonical|og:|twitter:/);
+  });
+
+  it("names nothing it should not: no tracker, no other site than its own, the app's, the project's, the vote's and the DCT-3 emulator's", () => {
     const { head, page } = renderPage(PROD);
     const hosts = new Set([...`${head}${page}`.matchAll(/https?:\/\/([^/"'\s]+)/g)].map((m) => m[1]));
     hosts.delete("www.w3.org"); // the inline icons' SVG namespace, not a request
     expect([...hosts].sort()).toEqual(
-      ["app.ngfxe.com", "github.com", new URL(PHONE_VOTE).host, new URL(DCT3_EMULATOR).host].sort(),
+      ["ngfxe.com", "app.ngfxe.com", "github.com", new URL(PHONE_VOTE).host, new URL(DCT3_EMULATOR).host].sort(),
     );
   });
 });

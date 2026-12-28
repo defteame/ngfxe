@@ -11,8 +11,9 @@ The deep pages are [the machine](machine.md), [processors and the DSP](processor
 
 ## What ngfxe is
 
-ngfxe runs the original, unmodified firmware of Nokia's DCT-4 (and beyond) phones on models of their hardware. Most
-DCT-4 phones are built around Nokia's system chip, the UPP, which holds two processors:
+ngfxe is an open-source emulator of Nokia DCT-4 (and beyond) phones, Symbian included. It runs their original,
+unmodified firmware on models of their hardware. Most DCT-4 phones are built around Nokia's system chip, the UPP, which
+holds two processors:
 
 - the MCU, an ARM7TDMI that runs the phone's software;
 - the DSP, a Texas Instruments C55x-family core called the Lead3, which runs the radio's signal processing, the

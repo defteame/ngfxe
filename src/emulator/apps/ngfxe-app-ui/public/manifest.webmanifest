@@ -2,7 +2,7 @@
   "id": "./",
   "name": "ngfxe",
   "short_name": "ngfxe",
-  "description": "Emulator of Nokia DCT-4 (and beyond) phones",
+  "description": "An open-source emulator of Nokia DCT-4 (and beyond) phones, Symbian included.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./",

@@ -7,16 +7,26 @@ import { AUTHOR, DCT3_AUTHOR } from "@ngfxe/brand/project";
 
 export const WORDS = {
   /** The browser tab's title and the search result's heading. */
-  title: "ngfxe — Nokia DCT-4 (and beyond) phones, emulated",
+  title: "ngfxe: Nokia emulator for DCT-4 and Symbian phones",
   /** The search result's line under it. */
   description:
-    "An emulator of Nokia DCT-4 (and beyond) phones. Each runs its own firmware on an emulated operator network, in your browser or on your desktop.",
-  /** The page's heading. */
+    "Runs the original firmware of the Nokia 6600, 7610, 6230, 6220 and more in your browser. Low-level emulation of the ARM CPU and C55x DSP, with a GSM network.", // not-a-model-name: the phones a search is for
+  /** What a shared link's picture shows, for a reader that cannot see it. */
+  preview: "The outline of a phone with the name ngfxe on its screen",
+  /** The name, which the wordmark draws. */
   name: "ngfxe",
-  /** The lede under the name, and the line after it (push-to-talk kept whole on its line: no-break hyphens). */
-  lede: "An open-source emulator of Nokia DCT-4 (and beyond) phones.",
+  /** The page's heading, the project's description everywhere, and the lines after it (push-to-talk kept whole on its
+   *  line: no-break hyphens). */
+  lede: "An open-source emulator of Nokia DCT-4 (and beyond) phones, Symbian included.",
+  /** The words in it kept together on a line. */
+  generation: "DCT-4 (and beyond)",
   about:
     "It runs each phone's own firmware in your browser or on your desktop. Calls, text and multimedia messages, push\u2011to\u2011talk and the internet go over an emulated radio link to an emulated operator network.",
+  depth:
+    "It is a low-level emulator (LLE): the ARM processor, the TI C55x DSP and the chips around them are emulated, so Symbian, Series 40 and the phone's radio software run unmodified.",
+  /** Under the buttons: the phones the page they lead to offers (`Targets.phones`). */
+  runs: (phones: readonly string[]) =>
+    `Runs the Nokia ${new Intl.ListFormat("en-GB").format(phones.map((p) => p.replace(/^Nokia /, "")))}.`,
   /** The last line under the ways in, for Nokia's DCT-3 phones, which ngfxe does not run: "For DCT-3 emulation, try the
    *  project by djr-747", the project and its author each a link. */
   also: { lead: "For DCT-3 emulation, try the", name: "project", by: "by", author: DCT3_AUTHOR },

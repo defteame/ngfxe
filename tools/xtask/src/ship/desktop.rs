@@ -788,8 +788,9 @@ fn app_readme(version: &str) -> String {
         "ngfxe {version} -- the desktop app, portable\r\n\
          ================================================\r\n\
          \r\n\
-         ngfxe emulates Nokia DCT-4 (and beyond) phones. This is its desktop app: the web app's interface in\r\n\
-         Windows' web view (Microsoft Edge WebView2) over the emulator's native core.\r\n\
+         ngfxe is an open-source emulator of Nokia DCT-4 (and beyond) phones, Symbian included. This is its\r\n\
+         desktop app: the web app's interface in Windows' web view (Microsoft Edge WebView2) over the emulator's\r\n\
+         native core.\r\n\
          \r\n\
          Run ngfxe-desktop.exe from this folder. It needs only the WebView2 runtime, which Windows 10 and 11\r\n\
          include (if it is missing: https://developer.microsoft.com/microsoft-edge/webview2/).\r\n\

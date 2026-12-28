@@ -180,10 +180,10 @@ fn notes_of(
 ) -> String {
     let mut out = format!("ngfxe {v}\n\n");
     out.push_str(
-        "ngfxe is an open-source emulator of Nokia DCT-4 (and beyond) phones. It runs each phone's own firmware in \
-         your browser or on your desktop. The DSP is emulated in full (LLE): the phone's own DSP code runs on ngfxe's \
-         own emulation of the Lead3 DSP. Calls, text and multimedia messages, push-to-talk and the internet go over an \
-         emulated radio link to an emulated operator network.\n\n\
+        "ngfxe is an open-source emulator of Nokia DCT-4 (and beyond) phones, Symbian included. It runs each phone's \
+         own firmware in your browser or on your desktop. The DSP is emulated in full (LLE): the phone's own DSP code \
+         runs on ngfxe's own emulation of the Lead3 DSP. Calls, text and multimedia messages, push-to-talk and the \
+         internet go over an emulated radio link to an emulated operator network.\n\n\
          Use it in your browser at [ngfxe.com](https://ngfxe.com), or download the desktop app below. No firmware is \
          included in the repository. You provide your own: Nokia's Phoenix data package installers (.exe), opened \
          but never run or installed, or the unpacked firmware files.\n\n",

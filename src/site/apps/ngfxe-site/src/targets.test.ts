@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 // @vitest-environment node
 // Where the landing page's links go (`targets.ts`): each environment of `deploy/env/` read as the build reads it (the
-// origin its file names as `app`, or the preview's app for local), the environment chosen by the build's mode or
-// `NGFXE_ENV`, and a hosted file without its app, or a value that is no origin, refused.
+// origin its file names as `app`, or the preview's app for local), the site's own address and the phones the app
+// offers, the environment chosen by the build's mode or `NGFXE_ENV`, and a hosted file without its app or its site, or
+// a value that is no origin, refused.
 
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { offeredModels } from "@ngfxe/core/offered";
+
 import { DCT3_EMULATOR, DCT3_SOURCE, PHONE_VOTE, ROADMAP_URL } from "@ngfxe/brand/project";
 import { DESKTOP_DOWNLOAD, LICENCE, OTHER_DOWNLOADS, REPOSITORY, WINDOWS_PORTABLE } from "./release";
-import { appOf, ENVS, envOf, LOCAL_APP, targetsFor, type Env } from "./targets";
+import { appOf, ENVS, envOf, LOCAL_APP, siteOf, targetsFor, type Env } from "./targets";
 
 /** An environment's file as the build reads it. */
 function envFile(env: Env): unknown {
@@ -24,6 +27,8 @@ describe("the landing page's links", () => {
       const app = appOf(env, envFile(env));
       expect(t).toEqual({
         env,
+        site: siteOf(env, envFile(env)),
+        phones: offeredModels((envFile(env) as { flags?: Record<string, unknown> }).flags),
         app,
         tryIt: `${app}try/6220`,
         desktop: "https://github.com/defteame/ngfxe/releases/latest/download/ngfxe-windows-x64-portable.zip",
@@ -52,7 +57,8 @@ describe("the landing page's links", () => {
     expect(appOf("local", { app: "http://127.0.0.1:9000" })).toBe("http://127.0.0.1:9000/");
     expect(appOf("local", { schema: "ngfxe.env/1" })).toBe(LOCAL_APP);
     expect(LOCAL_APP).toBe("http://127.0.0.1:8431/app/");
-    expect(targetsFor("prod", { app: "https://app.example.org" }).tryIt).toBe("https://app.example.org/try/6220");
+    const file = { app: "https://app.example.org", site: "https://example.org" };
+    expect(targetsFor("prod", file).tryIt).toBe("https://app.example.org/try/6220");
     // a hosted environment names its app, as an origin
     expect(() => appOf("dev", { schema: "ngfxe.env/1" })).toThrow(/names no app/);
     for (const bad of [
@@ -66,6 +72,14 @@ describe("the landing page's links", () => {
     ]) {
       expect(() => appOf("prod", { app: bad })).toThrow(/app/);
     }
+  });
+
+  it("say where the site itself is as its environment's file does; the local one has no address", () => {
+    expect(siteOf("prod", envFile("prod"))).toBe("https://ngfxe.com/");
+    expect(siteOf("dev", envFile("dev"))).toBe("https://dev.ngfxe.com/");
+    expect(siteOf("local", envFile("local"))).toBeNull();
+    expect(() => siteOf("prod", { app: "https://app.example.org" })).toThrow(/names no site/);
+    expect(() => siteOf("prod", { site: "https://example.org/x" })).toThrow(/site/);
   });
 
   it("are built for the mode's environment, else NGFXE_ENV's, else the local one", () => {

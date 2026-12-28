@@ -16,8 +16,8 @@
     "publisher": "the ngfxe authors",
     "copyright": "Copyright (c) 2026 the ngfxe authors (defteame); MPL-2.0",
     "category": "Utility",
-    "shortDescription": "ngfxe, an emulator of Nokia DCT-4 (and beyond) phones",
-    "longDescription": "ngfxe emulates Nokia DCT-4 (and beyond) phones, each running its own firmware. No firmware is included. You provide your own: Nokia's Phoenix data package installers (.exe), opened but never run or installed, or the unpacked firmware files.",
+    "shortDescription": "An open-source emulator of Nokia DCT-4 (and beyond) phones, Symbian included.",
+    "longDescription": "An open-source emulator of Nokia DCT-4 (and beyond) phones, Symbian included. Each runs its own firmware. No firmware is included. You provide your own: Nokia's Phoenix data package installers (.exe), opened but never run or installed, or the unpacked firmware files.",
     "licenseFile": "../../../../LICENSE",
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
