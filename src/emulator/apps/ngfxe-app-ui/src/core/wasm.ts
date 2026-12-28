@@ -537,12 +537,12 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       // the file arrives as the core's `download` event
       await ng.saveCard(key, name);
     },
-    async open(key, options, from) {
+    async open(key, options, from, fast) {
       // the core that took the place of one that was gone (`closePhone`) may still be starting
       const started = starting;
       starting = null;
       if (started !== null) await started;
-      const face = await ng.open(key, options, from);
+      const face = await ng.open(key, options, from, fast);
       const lit = face.lights.some((l) => l.kind === "display");
       if (lit !== dims) {
         dims = lit;

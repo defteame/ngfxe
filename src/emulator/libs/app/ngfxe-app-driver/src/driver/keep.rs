@@ -566,7 +566,10 @@ impl<E: Opens> Phone<E> {
     /// The clock at the time `unix`, for its file `rtc_path`, and what the folder says of the state.
     fn clock_and_record(&self, rtc_path: &str, unix: i64) -> [(String, Vec<u8>); 2] {
         let cell = ngfxe_hostlink::frontend::inputs::backup_cell(&self.s.rtc());
-        let rtc = ngfxe_host::rtc::to_native_text(&ngfxe_host::rtc::format(&cell, unix));
+        // a clock that a fast start ran ahead is written as of the time it has reached: the next start is on time, and
+        // the phone never finds its clock before a time it noted itself
+        let reached = unix.saturating_add_unsigned(self.start.ahead_s());
+        let rtc = ngfxe_host::rtc::to_native_text(&ngfxe_host::rtc::format(&cell, reached));
         let record = format!("{}/{}", self.dir, ngfxe_app_shell::kept::FILE);
         [(rtc_path.to_owned(), rtc), (record, self.kept_record().into_bytes())]
     }
@@ -866,6 +869,7 @@ impl<E: Opens> Phone<E> {
             looked: now,
             changed,
         }));
+        self.start_over(h);
         self.fast = true;
         self.pause_at = None;
         self.vibra_none(h);

@@ -393,7 +393,7 @@ export interface MockOptions {
    *  under what it starts at. Its charger in, it stays dark a while longer, then shows its battery as it charges; its
    *  power key starts it once it has enough. Without it the battery is the options'. */
   battery?: "empty";
-  /** The demo phones take files on that card alone (`cardonly=1`), none over a link, as the 6600. */
+  /** The demo phones take files on that card alone (`cardonly=1`), none over a link. */
   cardOnly?: boolean;
   /** An app such phones (`cardOnly`) install from the card can stand under a number, and Bluetooth takes content too
    *  (`cardapps=1`), as the 6600. */

@@ -549,9 +549,10 @@ describe("the client", () => {
     fake.send({ type: "state", state: "running" });
     expect(await p).toEqual(MOCK_FACE);
     expect(core.face).toEqual(MOCK_FACE);
-    const refused = core.open("images/y.nor", DEFAULT_OPTIONS, { snapshot: "a.snap" });
+    const refused = core.open("images/y.nor", DEFAULT_OPTIONS, { snapshot: "a.snap" }, true);
     const second = await fake.next("open");
     expect(second.command.from).toEqual({ snapshot: "a.snap" });
+    expect(second.command.fast).toBe(true);
     fake.answer(second, { type: "state", state: { refused: ["no", "way"] } });
     await expect(refused).rejects.toThrow("no\nway");
     expect(core.face).toBeNull();

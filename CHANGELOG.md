@@ -19,6 +19,8 @@ The notable changes of each release, newest first, each under `## <version> — 
   Chrome and Edge. The 6230 comes closer to real time in a call, but can still fall behind for a whole one.
 - After you add an app to the 6600's memory card, *Phone content* says that Bluetooth installs it better, and what to do
   when the menu shows a number instead of the app's name.
+- *Fast start*, in Configuration under Look and feel, makes every phone start as fast as your computer can. Its sounds
+  keep their normal speed. It is off until you switch it on.
 
 ## 0.4.8 — 2026-12-28
 

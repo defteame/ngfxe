@@ -127,7 +127,14 @@ impl Core {
         reason = "the frame as an unoptimised build lays it out (the options and the inputs are boxed), on the core \
                   thread's own 8 MiB stack"
     )]
-    pub(super) fn open(&mut self, key: &str, options: PhoneOptions, from: RestartFrom, web_dsp: DspMode) {
+    pub(super) fn open(
+        &mut self,
+        key: &str,
+        options: PhoneOptions,
+        from: RestartFrom,
+        web_dsp: DspMode,
+        fast_start: bool,
+    ) {
         if let Some(p) = &self.phone {
             if matches!(p.state(), PhoneState::Running) {
                 self.failed("A phone runs already: stop it first");
@@ -392,6 +399,12 @@ impl Core {
             buzzer: o.buzzer,
             ota: kept_suites(&dir),
             mailbox: kept_mailbox(&dir),
+            fast_start: fast_start.then(|| {
+                let now = i64::try_from(ngfxe_app_shell::native::folders::unix_now()).unwrap_or(0);
+                let kept = std::fs::read(dir.rtc()).ok().filter(|_| o.keep_state);
+                kept.and_then(|b| ngfxe_host::rtc::parse(&b).ok())
+                    .map_or(0, |s| ngfxe_host::rtc::ahead(&s, now))
+            }),
             ports,
         };
         self.services.keeper.session(unwritten);

@@ -40,6 +40,10 @@
 // samples flushed. Adaptive (the node's `adaptive` parameter): calm from the start and after a pause or a restore, so
 // the sound plays at once, in step, until the first run dry, trim or stall arms the queue (that gap is heard once).
 //
+// The core's "queue" says that a sound begins with what it sends next: that is the onset, calm or not, so what is faint
+// in its beginning waits with the rest. A phone started as fast as the machine can (ngfxe-app-driver's driver/start.rs)
+// sends none of its silence, so the ring wouldn't run dry before a tune the machine then plays too slowly.
+//
 // A node put in place of another (the page made its context again: the old one stood still, or its device went) goes on
 // from that one's ring where the machine keeps up: the core's first message says how it stands (`WORKLET_CARRY`), its
 // next brings the sound still to play, so the sound is heard at once, with the cushion it had and no further behind the
@@ -191,6 +195,12 @@ class NgfxePcm extends AudioWorkletProcessor {
         this.keyAt = Date.now();
         this.keyLeft = KEY_HOLDOFF_SAMPLES;
         this.cutQueue();
+      } else if (event.data === "queue") {
+        // a sound's start (module head), whatever was heard before it
+        this.calm = false;
+        this.rested = true;
+        this.sinceLoud = Math.max(ONSET_QUIET, this.count);
+        this.loud();
       } else if (vibra !== undefined) {
         // placed where the sound before it ends; an on is also a sound's start (module head: placed first, so an onset
         // keeps it); taken at once if all that sound has gone
@@ -294,9 +304,9 @@ class NgfxePcm extends AudioWorkletProcessor {
     }
   }
 
-  // A sound's start: a loud sample about to be stored, or a vibra-on just placed (module head). After 300 ms of
-  // silence, with only silence queued, the queue on, the ring at its target and both key intervals over, it is the
-  // onset: the queued silence is dropped (except around states sent in it: below), playing resumes once the queue's
+  // A sound's start: a loud sample about to be stored, a vibra-on just placed or the core's word (module head). After
+  // 300 ms of silence, with only silence queued, the queue on, the ring at its target and both key intervals over, it is
+  // the onset: the queued silence is dropped (except around states sent in it: below), playing resumes once the queue's
   // samples are in, and the wait is logged (kind 13); a key's own sound, never queued, is logged too (kind 14). Either
   // way the quiet count restarts here.
   private loud(offset = 0): void {

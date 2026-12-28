@@ -194,6 +194,18 @@ pub fn advanced(s: &Saved, now_unix: i64) -> BackupCell {
     c
 }
 
+/// How far the cell is ahead of the host's time, seconds: a run that ran its phone faster than the host's time writes the
+/// cell as of the time the phone's clock has reached, later than the host's; the next start's clock then stands
+/// ([`advanced`]) until the host's time is there.
+#[must_use]
+pub const fn ahead(s: &Saved, now_unix: i64) -> u64 {
+    if s.saved_unix > now_unix {
+        s.saved_unix.wrapping_sub(now_unix) as u64
+    } else {
+        0
+    }
+}
+
 /// The file's text for `cell` written at `now_unix`, with `\n` newlines (a native writer makes them text-mode ones:
 /// [`to_native_text`]).
 #[must_use]
@@ -256,6 +268,7 @@ mod tests {
             cell.seconds,
             "a clock set back does not run the phone back"
         );
+        assert_eq!([999_000, 1_000_000, 1_000_060].map(|now| ahead(&s, now)), [1_000, 0, 0]);
         assert!(text.contains("rtcmar=0x2A\nrtchar=0x07\nrtccalr=0xC1\n"));
         // the text-mode file reads back the same
         assert_eq!(parse(&to_native_text(&text)).unwrap(), s);

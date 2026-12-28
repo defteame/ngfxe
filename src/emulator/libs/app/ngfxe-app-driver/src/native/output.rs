@@ -230,7 +230,7 @@ fn open(outputs: &Arc<dyn Outputs>, shared: &Arc<AudioShared>, before: Option<St
     let number = shared.stream.fetch_add(1, Relaxed).wrapping_add(1);
     shared.invalid.store(false, Relaxed);
     // what was queued for the stream before is late by now
-    shared.flush.store(true, Relaxed);
+    shared.drop_to(u64::MAX);
     let (say, opened) = channel();
     let (hold, held) = channel::<()>();
     let (done, gone) = channel::<()>();

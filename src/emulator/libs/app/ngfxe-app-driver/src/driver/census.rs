@@ -19,7 +19,7 @@ use std::collections::VecDeque;
 use ngfxe_app_proto::protocol::{AudioGap, TraceRow};
 
 // the queue's rules, the worklet's and `cpal`'s
-use super::takes::RATE;
+use super::takes::{FLOOR, RATE};
 use ngfxe_app_proto::protocol::sound_ring::{
     Behind, DRAIN_CALM_US, DRAIN_SILENCE, Hearing, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET, QUIET,
     STEADY_BAND_PCT, TARGET_MS,
@@ -117,6 +117,9 @@ struct ModelRing {
     adaptive: bool,
     /// The input samples since the last loud one.
     since_loud: u64,
+    /// The samples put in since the last above the floor a fast start hears by, or made while the motor ran
+    /// ([`super::start`]).
+    since_heard: u64,
     /// Tells a silence from a soft place in a sound that goes on.
     hearing: Hearing,
     /// The last key, wall microseconds.
@@ -153,6 +156,7 @@ impl Default for ModelRing {
             floor: MODEL_TARGET,
             adaptive: false,
             since_loud: u64::MAX / 2,
+            since_heard: u64::MAX / 2,
             hearing: Hearing::default(),
             key_at: None,
             key_left: 0,
@@ -171,6 +175,9 @@ const MODEL_TARGET: f64 = (RATE * TARGET_MS / 1_000) as f64;
 /// The fill lost time is made up to with no cushion held, 16 kHz samples: 87.5 ms, under the 100 ms a ring at its
 /// target is trimmed at, by a chunk of sound and a little more, so nothing made up is thrown away.
 const MADE_UP_TO: f64 = MODEL_TARGET * 1.75;
+/// The silence after a sound that is played too before the ring is emptied ([`ModelRing::played_out`]), 16 kHz samples:
+/// 300 ms, for an output a little behind this model.
+const TAIL_KEPT: u64 = RATE as u64 * 300 / 1_000;
 
 impl ModelRing {
     /// The fill drained to `now` at 16 kHz while primed; a run dry where it ran out (the cushion spent: primed again at
@@ -195,6 +202,26 @@ impl ModelRing {
             }
         }
         self.last = Some(now);
+    }
+
+    /// A sound begins at `now`: the silence queued before it is dropped, and it waits for the queue.
+    fn onset(&mut self, now: u64) {
+        self.dry = None;
+        self.fill = 0.0;
+        self.primed = false;
+        self.goal = self.queue.max(MODEL_TARGET);
+        self.onset_at = Some(now);
+    }
+
+    /// The same where the driver says so ([`Host::audio_queue_next`](super::Host::audio_queue_next)), calm or not.
+    fn queue_next(&mut self, now: u64) {
+        self.calm = false;
+        if self.queue > 0.0 && self.goal <= MODEL_TARGET {
+            self.onset(now);
+        }
+        self.hearing.loud();
+        self.since_loud = 0;
+        self.draining = false;
     }
 
     /// `pcm` handed out at `now`: what it heard since, as gaps.
@@ -226,11 +253,7 @@ impl ModelRing {
                         // a soft place in a sound that goes on: it plays on, in step where the machine kept up
                         self.calm = steady;
                     } else {
-                        self.dry = None;
-                        self.fill = 0.0;
-                        self.primed = false;
-                        self.goal = self.queue.max(MODEL_TARGET);
-                        self.onset_at = Some(now);
+                        self.onset(now);
                     }
                 }
                 self.since_loud = 0;
@@ -248,6 +271,11 @@ impl ModelRing {
                     continue;
                 }
             }
+            self.since_heard = if v.unsigned_abs() > FLOOR {
+                0
+            } else {
+                self.since_heard.saturating_add(1)
+            };
             self.fill += 1.0;
         }
         if !self.primed && self.fill >= self.goal {
@@ -383,8 +411,33 @@ impl ModelRing {
         if !self.primed || self.since_loud >= ONSET_QUIET {
             return None;
         }
-        let spent = self.last.map_or(0.0, |l| now.saturating_sub(l) as f64 * 0.016);
-        Some(((self.fill - spent).max(0.0) / 0.016) as u64)
+        Some((self.left(now) / 0.016) as u64)
+    }
+
+    /// Whether nothing of the sounds handed out is left to play at `now`: the ring holds only the silence after them, the
+    /// first of it ([`TAIL_KEPT`]) played too.
+    fn played_out(&self, now: u64) -> bool {
+        let kept = if self.primed { TAIL_KEPT } else { 0 };
+        self.left(now) + kept as f64 <= self.since_heard as f64
+    }
+
+    /// Whether the ring plays at `now` and holds more than its goal, by a target's worth.
+    fn full(&self, now: u64) -> bool {
+        self.primed && self.left(now) >= self.goal + MODEL_TARGET
+    }
+
+    /// Whether the ring plays at `now`: it waits for no more of a sound, and has not run dry.
+    fn plays(&self, now: u64) -> bool {
+        self.primed && self.left(now) > 0.0
+    }
+
+    /// The fill as it stands at `now`.
+    fn left(&self, now: u64) -> f64 {
+        let spent = match self.last {
+            Some(last) if self.primed => now.saturating_sub(last) as f64 * 0.016,
+            _ => 0.0,
+        };
+        (self.fill - spent).max(0.0)
     }
 
     /// How far behind the machine may stay while the ring plays, microseconds: what the ring lacks to its goal, and to
@@ -417,6 +470,37 @@ impl Timeline {
     pub(super) fn anchor(&mut self) {
         self.last_frame = None;
         self.ring.flush();
+    }
+
+    /// The pace changes and the sound goes on: a stretch begins for the frames alone.
+    pub(super) fn paced_anew(&mut self) {
+        self.last_frame = None;
+    }
+
+    /// Whether the output has played all it was handed of the phone's sounds by `now` (the model ring).
+    pub(super) fn played_out(&self, now: u64) -> bool {
+        self.ring.played_out(now)
+    }
+
+    /// Whether the output plays at `now` (the model ring).
+    pub(super) fn plays(&self, now: u64) -> bool {
+        self.ring.plays(now)
+    }
+
+    /// The motor ran in the sound given last: the output plays that too to its end (the model ring).
+    pub(super) const fn felt(&mut self) {
+        self.ring.since_heard = 0;
+    }
+
+    /// A sound begins with the samples given next, and waits for the queue however well the machine keeps up (the model
+    /// ring).
+    pub(super) fn queue_next(&mut self, now: u64) {
+        self.ring.queue_next(now);
+    }
+
+    /// Whether the output plays at `now` with its queue full (the model ring).
+    pub(super) fn full(&self, now: u64) -> bool {
+        self.ring.full(now)
     }
 
     /// A slice's run took `us`.
@@ -671,6 +755,57 @@ mod tests {
         t.anchor();
         t.pcm(900_000, &[0; 100]);
         assert_eq!(t.latest().1.len(), 2);
+    }
+
+    #[test]
+    fn the_model_ring_says_when_a_sound_is_played_out_and_when_its_queue_is_full() {
+        // no queue: a sound of 0.1 s is heard 50 ms behind, and 300 ms of the silence after it are played too
+        let mut t = Timeline::default();
+        for ms in (0..500).step_by(10) {
+            t.pcm(ms * 1_000, &[if ms < 100 { 900 } else { 0 }; 160]);
+            assert_eq!(t.played_out(ms * 1_000), ms >= 440, "at {ms} ms");
+        }
+        // behind a queue of 1.5 s a sound of 0.1 s waits, whatever time passes
+        let mut t = Timeline::default();
+        t.queue(1_500);
+        t.pcm(0, &[900; 1_600]);
+        t.pcm(100_000, &[0; 8_000]);
+        assert!(!t.played_out(60_000_000) && !t.full(60_000_000));
+        // the silence after it fills the queue: it plays, and is over once that and 300 ms more have played
+        t.pcm(600_000, &vec![0; 15_200]);
+        assert!(t.full(600_000) && !t.played_out(600_000));
+        assert!(!t.full(700_000), "room for more");
+        assert!(!t.played_out(900_000));
+        assert!(t.played_out(1_010_000));
+        // nothing handed on: nothing to play
+        assert!(Timeline::default().played_out(0));
+        // the motor's run is played to its end as a sound is
+        let mut t = Timeline::default();
+        t.pcm(0, &[0; 1_600]);
+        t.felt();
+        assert!(!t.played_out(0));
+    }
+
+    /// An adaptive queue plays a sound at once until the machine falls behind; the next one waits where it is told to, its
+    /// faint beginning with it.
+    #[test]
+    fn the_model_ring_queues_the_next_sound_where_it_is_told_to() {
+        for told in [false, true] {
+            let mut t = Timeline::default();
+            t.queue(1_500);
+            t.adaptive(true);
+            t.anchor();
+            if told {
+                t.queue_next(0);
+            }
+            t.pcm(0, &[100; 2_000]);
+            assert_eq!(t.plays(0), !told, "told {told}");
+            t.pcm(0, &[900; 6_000]);
+            assert_eq!(t.plays(0), !told, "told {told}");
+            t.pcm(0, &vec![900; 16_000]);
+            assert!(t.plays(0));
+            assert_eq!(t.plays(1_400_000), told, "50 ms or a queue's length");
+        }
     }
 
     #[test]

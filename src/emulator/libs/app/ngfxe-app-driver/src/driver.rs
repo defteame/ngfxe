@@ -73,6 +73,7 @@ mod pc;
 mod ports;
 mod snapshots;
 mod sounds;
+mod start;
 mod status;
 pub mod takes;
 mod uses;
@@ -98,6 +99,7 @@ use self::internet::NetDue;
 use self::keep::Kept;
 use self::live::LiveState;
 use self::snapshots::SnapshotBook;
+use self::start::{FastStart, Moment, Said, Tail, Turn};
 use self::status::phone_status;
 use self::takes::Takes;
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState};
@@ -253,6 +255,10 @@ pub struct Launch {
     /// The phone's mailbox as the folder keeps it (`ngfxe_app_model::folder::MAILBOX_DIR`): put back at the operator's
     /// mail service before the first slice, unless the phone restores a snapshot, which has its own.
     pub mailbox: Option<Mailbox>,
+    /// The start runs as fast as the computer can while the phone is silent (`start`): a person's setting for every
+    /// phone; with it, the seconds its clock is still ahead by from the fast start before (`ngfxe_host::rtc::ahead`). A
+    /// phone that restores a snapshot does not start.
+    pub fast_start: Option<u64>,
     /// The PC tools' links it starts with.
     pub ports: Ports,
 }
@@ -328,6 +334,10 @@ pub struct Phone<E: Opens> {
     /// The PC module was last told that one is coming.
     uploading: bool,
     fast: bool,
+    /// The fast start, while it goes on.
+    start: FastStart,
+    /// What the output holds of the start's sounds while it runs fast.
+    tail: Tail,
     paused: bool,
     /// Guest time stops when it reaches this, µs (`PhoneCmd::RunFor`: a test driver's key held for the machine's time).
     pause_at: Option<u64>,
@@ -506,6 +516,7 @@ impl<E: Opens> Phone<E> {
             buzzer,
             ota: kept,
             mailbox: kept_box,
+            fast_start,
             ports: wanted,
         } = launch;
         // every window's phone keeps a rewind ring unless its options name one, so a failure leaves a capture to start
@@ -566,6 +577,14 @@ impl<E: Opens> Phone<E> {
             uploads: Vec::new(),
             uploading: false,
             fast: false,
+            start: FastStart::new(
+                fast_start.filter(|_| !restoring),
+                Moment {
+                    guest: s.status().guest_us,
+                    wall: h.wall_us(),
+                },
+            ),
+            tail: Tail::default(),
             paused: false,
             pause_at: None,
             ended: false,
@@ -768,7 +787,7 @@ impl<E: Opens> Phone<E> {
     /// `held`: the fill the present one said last ([`AudioStats::fill`](ngfxe_app_proto::protocol::AudioStats); 0 where it
     /// never did), so that no cushion is handed over that it didn't hold.
     pub fn sound_carry<H: Host>(&mut self, h: &H, held: u32) -> Option<RingCarry> {
-        if !self.sound || self.fast {
+        if !self.sound || self.unpaced() {
             return None;
         }
         self.tl.held(h.wall_us(), held);
@@ -879,13 +898,111 @@ impl<E: Opens> Phone<E> {
         h.post(PageEvent::Log { lines });
     }
 
+    /// Whether the phone runs as fast as the computer can now: the speed the person chose, or a fast start's.
+    const fn unpaced(&self) -> bool {
+        self.fast || self.start.fast()
+    }
+
+    /// Whether the sound made now goes to the output: at real time, and in a fast start where the output fills its queue
+    /// for a sound, or still plays the sound before and has room.
+    fn hands_on(&self) -> bool {
+        !self.fast && (!self.start.fast() || self.tail == Tail::Fills)
+    }
+
+    /// The phone's time and the host's now.
+    fn moment<H: Host>(&self, h: &H) -> Moment {
+        Moment {
+            guest: self.s.status().guest_us,
+            wall: h.wall_us(),
+        }
+    }
+
+    /// A fast start is over (`start`): the phone goes on at real time from here.
+    fn start_over<H: Host>(&mut self, h: &mut H) {
+        if self.start.going() {
+            let turn = self.start.over(self.moment(h));
+            self.turn(turn, h);
+        }
+    }
+
+    /// After a slice of a fast start, its sound not handed on yet: how the phone runs from here.
+    fn look_start<H: Host>(&mut self, h: &mut H) {
+        if !self.start.going() {
+            return;
+        }
+        let sounds = self.pcm.iter().any(|s| s.unsigned_abs() > takes::FLOOR);
+        let heard = sounds || self.last_status.vibra;
+        if heard && self.start.fast() {
+            if sounds && self.tail == Tail::Over {
+                self.tl.queue_next(h.wall_us());
+                h.audio_queue_next();
+            }
+            self.tail = Tail::Fills;
+        }
+        let said = Said {
+            heard,
+            plays: self.tl.plays(h.wall_us()),
+            rests: self.s.mcu_asleep_share().is_some_and(|m| m >= start::REST),
+            done: self.links.plan(SliceAsk::default()).pump || self.pc_listens(),
+        };
+        let turn = self.start.after(self.moment(h), said);
+        self.turn(turn, h);
+    }
+
+    /// A fast start's turn: to real time, from this slice's sound on, or away from it; once it is over, the log says so.
+    fn turn<H: Host>(&mut self, turn: Option<Turn>, h: &mut H) {
+        if turn.is_some() {
+            // what the output still holds is played to its end, and the sound from here on follows it
+            self.tail = Tail::Fills;
+            self.last_slice_end = None;
+            self.step_end = None;
+            self.tl.paced_anew();
+            self.pace(h);
+        }
+        if !self.start.going() {
+            let (at, ahead) = (self.s.status().guest_us / 1_000_000, self.start.ahead_s());
+            self.log(
+                h,
+                vec![format!("fast start  over at {at} s, its clock {ahead} s ahead")],
+            );
+        }
+    }
+
+    /// After a slice of a fast start's silence: what the output still plays. Its queue is kept full meanwhile, so that the
+    /// next sound has it. Once the sound is played, the output is emptied of the silence, so that it doesn't run dry.
+    fn look_tail<H: Host>(&mut self, h: &mut H) {
+        if !self.start.fast() || self.tail == Tail::Over {
+            return;
+        }
+        let now = h.wall_us();
+        if self.tl.played_out(now) {
+            self.tail = Tail::Over;
+            self.vibra_none(h);
+            self.pcm_first += self.pcm_out.len() as u64;
+            self.pcm_out.clear();
+            self.side_out.clear();
+            self.tl.anchor();
+            h.audio_flush();
+        } else if !self.tl.full(now) {
+            self.tail = Tail::Fills;
+        } else if self.tail == Tail::Fills {
+            self.tail = Tail::Full;
+            self.post_pcm(h);
+        }
+    }
+
     /// Guest time follows the wall from here (a start, a resume, a restore, real time again), unless at full speed.
     fn anchor<H: Host>(&mut self, h: &H) {
         // the gap between two slices is measured within one stretch of running, never across a pause or a restore
         self.last_slice_end = None;
         self.step_end = None;
         self.tl.anchor();
-        if self.fast {
+        self.pace(h);
+    }
+
+    /// The pacer as the phone runs from here: by the wall, or not at all.
+    fn pace<H: Host>(&mut self, h: &H) {
+        if self.unpaced() {
             self.pacer.stop();
         } else {
             self.pacer.anchor(self.s.status().guest_us, h.wall_us());
@@ -1171,6 +1288,7 @@ impl<E: Opens> Phone<E> {
             PhoneCmd::RunFor(ms) => self.run_for(ms, h),
             PhoneCmd::Links { listen, log } => self.set_links(listen, log, h),
             PhoneCmd::FullSpeed(f) => {
+                self.start_over(h);
                 self.fast = f;
                 self.anchor(h);
                 if f {
@@ -1217,6 +1335,7 @@ impl<E: Opens> Phone<E> {
         if p == self.paused {
             return;
         }
+        self.start_over(h);
         self.paused = p;
         self.s.command(if p { Command::Pause } else { Command::Resume });
         h.audio_flush();
@@ -1234,6 +1353,7 @@ impl<E: Opens> Phone<E> {
         if p == self.paused {
             return;
         }
+        self.start_over(h);
         self.paused = p;
         self.s.command(if p { Command::Pause } else { Command::Resume });
         h.audio_flush();
@@ -1269,6 +1389,7 @@ impl<E: Opens> Phone<E> {
     #[must_use]
     pub fn load<H: Host>(&mut self, path: &str, bytes: Vec<u8>, h: &mut H) -> Option<NotOpened> {
         // a restore is the person's, not a stall: the gap between two slices is not measured across it
+        self.start_over(h);
         self.last_slice_end = None;
         self.step_end = None;
         let epoch = self.s.status().epoch;
@@ -1286,6 +1407,7 @@ impl<E: Opens> Phone<E> {
         if restored {
             // what the snapshot kept of a position request is no answer to one of before
             self.position = PositionRequest::None;
+            self.start.elsewhere();
             let steps = self.s.steps();
             self.log(h, vec![format!("restored  {path} at step {steps} (the window)")]);
             Self::notice(h, Notice::info("Snapshot loaded"));
@@ -1327,6 +1449,9 @@ impl<E: Opens> Phone<E> {
         self.open_links(h);
         if let Some(next) = self.held(h) {
             return next;
+        }
+        if self.pressed && self.start.going() {
+            self.start_over(h);
         }
         let start = h.wall_us();
         // the time since the step before ended: its yield's or its sleep's, and what the worker did meanwhile
@@ -1492,9 +1617,14 @@ impl<E: Opens> Phone<E> {
         self.side.clear();
         self.s.drain_sound(&mut self.pcm, &mut self.side);
         self.stats.driver.audio.produced += self.pcm.len() as u64;
+        self.look_start(h);
         // the model ring hears every slice's sound as made, sound on or off, never at full speed
-        if !self.fast {
+        let hands_on = self.hands_on();
+        if hands_on {
             self.tl.pcm(t, &self.pcm);
+            if self.last_status.vibra {
+                self.tl.felt();
+            }
             // the window pacer's debt as the ring stands: armed or calm (`audio_adaptive`)
             self.pacer.set_debt(self.tl.debt_us());
             // and while a sound plays, the time lost that its ring has no room for is not made up
@@ -1509,7 +1639,7 @@ impl<E: Opens> Phone<E> {
                 self.kept_take(h, c);
             }
         }
-        if self.sound && !self.fast {
+        if self.sound && hands_on {
             self.pcm_out.extend_from_slice(&self.pcm);
             self.side_out.extend_from_slice(&self.side);
             if self.pcm_out.len() >= PCM_CHUNK {
@@ -1520,6 +1650,7 @@ impl<E: Opens> Phone<E> {
             self.pcm_out.clear();
             self.side_out.clear();
         }
+        self.look_tail(h);
         let audio = h.wall_us();
         self.stats.parts.audio_us += audio.saturating_sub(t);
         // the links' moments around the slice's events, as every frontend has them (`ngfxe_hostlink::Links`, as

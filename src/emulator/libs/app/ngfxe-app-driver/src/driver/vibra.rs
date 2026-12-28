@@ -6,16 +6,17 @@
 //!
 //! - It lands at a slice's end, after the slice's sound (the unsent part of a chunk goes first), so a change lands at
 //!   that slice's last sample (4 ms of machine time, 1 ms while a link is pumped).
-//! - It is sent while the sound flows to a sink (the phone's sound on, at real time, running): each change; to a new
-//!   sink ([`Host::audio_sink`]: a page that recreated its context) the current state first; and once the sound stops
-//!   flowing (a pause, full speed, the phone ended or closed) the stream's end (`None`), so the sink releases the motor
-//!   rather than hold it.
+//! - It is sent while the sound flows to a sink (the phone's sound on, running at real time, or ahead of a sound the sink
+//!   still plays in a fast start): each change; to a new sink ([`Host::audio_sink`]: a page that recreated its context)
+//!   the current state first; and once the sound stops flowing (a pause, full speed, the phone ended or closed) the
+//!   stream's end (`None`), so the sink releases the motor rather than hold it.
 //! - Nothing of it reaches the machine: it belongs to the sound, presentation only.
 
 use ngfxe_hostlink::Opens;
 
 use super::Phone;
 use super::host::Host;
+use super::start::Tail;
 
 /// What the sink was last told of the motor: the sink's number ([`Host::audio_sink`]) and the state; `None`: nothing,
 /// or the stream's end.
@@ -57,7 +58,9 @@ impl<E: Opens> Phone<E> {
     /// At a slice's end: the motor's state sent where it changed, or to a new sink, while the sound flows; the stream's
     /// end once it does not.
     pub(super) fn say_vibra<H: Host>(&mut self, h: &mut H) {
-        let flows = self.sound && !self.fast && !self.paused && !self.ended && !self.closed;
+        // a fast start's sound still plays after the phone went ahead of it
+        let plays = !self.unpaced() || (!self.fast && self.tail != Tail::Over);
+        let flows = self.sound && plays && !self.paused && !self.ended && !self.closed;
         let now = flows.then(|| (h.audio_sink(), self.last_status.vibra));
         if let Some(said) = self.vibra_said.next(now) {
             self.post_pcm(h);

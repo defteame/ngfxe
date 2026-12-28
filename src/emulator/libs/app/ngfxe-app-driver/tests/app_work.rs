@@ -191,6 +191,7 @@ fn launch_for(path: &str, bytes: &[u8], dir: &std::path::Path, at: Option<u64>) 
         buzzer: BuzzerChoice::default(),
         ota: Vec::new(),
         mailbox: None,
+        fast_start: None,
         ports: ngfxe_app_driver::driver::Ports::default(),
     })
 }

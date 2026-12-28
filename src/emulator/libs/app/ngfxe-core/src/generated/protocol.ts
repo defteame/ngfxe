@@ -827,7 +827,13 @@ from: RestartFrom,
  * The DSP it runs with: the page's choice, never kept in the phone's options; null or left out: the stand-in.
  * A module without LLE mode refuses `lle` (the page loads the LLE module for it).
  */
-dsp?: DspMode | null, } | { "type": "phone" } & PhoneCommand | { "type": "display",
+dsp?: DspMode | null,
+/**
+ * It starts as fast as the host can while it makes no sound, then goes at a phone's own speed: the page's
+ * choice for every phone, never kept in the phone's options. Left out: at a phone's own speed from the
+ * first. A start from a snapshot takes no notice of it.
+ */
+fast?: boolean, } | { "type": "phone" } & PhoneCommand | { "type": "display",
 /**
  * Canvas pixels per LCD pixel, 1 to 8.
  */

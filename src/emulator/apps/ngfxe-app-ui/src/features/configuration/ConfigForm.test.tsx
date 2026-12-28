@@ -1007,6 +1007,31 @@ describe("Navigation key", () => {
   });
 });
 
+describe("Start", () => {
+  const box = () => screen.getByRole("checkbox", { name: "Fast start" });
+
+  it("is off, says what it does, and is kept for every phone, whether one runs or not", async () => {
+    for (const phase of ["running", "stopped"] as const) {
+      const changes = await formOf(barFace(), {}, phase);
+      expect(box()).not.toBeChecked();
+      expect(box()).toHaveAccessibleDescription(
+        "The phone starts as fast as this computer can. Its sounds keep their normal speed.",
+      );
+      // the browser's, not this phone's: no mark, no change of the phone's options
+      const row = document.querySelector('[data-config-browser] [data-config-row="fast_start"]');
+      expect(row?.querySelector('[data-slot="caption"]')).toBeNull();
+      fireEvent.click(box());
+      expect(box()).toBeChecked();
+      expect(changes).not.toHaveBeenCalled();
+      expect(h0().store.getState().fastStart).toBe(true);
+      expect(h0().deps.stored.get("ngfxe.start.fast")).toBe("on");
+      fireEvent.click(box());
+      expect(h0().deps.stored.get("ngfxe.start.fast")).toBe("off");
+      cleanup();
+    }
+  });
+});
+
 describe("Bluetooth headset", () => {
   const row = () => document.querySelector('[data-config-row="bluetooth_headset"]');
   const note = "The phone finds it as ngfxe Headset. Its code is 0000.";

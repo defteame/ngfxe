@@ -330,6 +330,12 @@ impl Host for Services {
         }
     }
 
+    fn audio_queue_next(&mut self) {
+        if let Some(port) = &self.audio {
+            let _ = port.post_message(&JsValue::from_str("queue"));
+        }
+    }
+
     fn persist(&mut self, p: &Persist<'_>) -> Result<Given, String> {
         // a log whose lines were refused is tried again, at the state's pace
         for path in self.refusals.again() {

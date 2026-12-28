@@ -80,8 +80,12 @@ pub(crate) struct AudioShared {
     pub(crate) silent: AtomicBool,
     /// The session is paused: the callback plays silence and does not count underruns.
     pub(crate) paused: AtomicBool,
-    /// Drop what is queued at the next callback (a restore; a resume after a pause).
+    /// Drop what is queued at the next callback (a restore; a resume after a pause), up to [`Self::flush_to`].
     pub(crate) flush: AtomicBool,
+    /// Where (in [`Self::written`]'s count) that flush ends: the sound put in after it is played.
+    pub(crate) flush_to: AtomicU64,
+    /// The sound that begins at [`Self::onset_at`] waits for the queue, calm or not ([`AudioSink::queue_next`]).
+    pub(crate) queue_next: AtomicBool,
     /// The stream reported an error it does not go on from ([`goes_on`]): another is due.
     pub(crate) invalid: AtomicBool,
     /// The last error the output met, kept once the sound is back.
@@ -169,6 +173,12 @@ impl AudioShared {
         }
     }
 
+    /// The next callback drops what is queued up to `to` (in [`Self::written`]'s count).
+    pub(crate) fn drop_to(&self, to: u64) {
+        self.flush_to.store(to, Relaxed);
+        self.flush.store(true, std::sync::atomic::Ordering::Release);
+    }
+
     /// `at` as the shared clock has it, µs since [`Self::origin`].
     fn us(&self, at: Instant) -> u64 {
         u64::try_from(at.saturating_duration_since(self.origin).as_micros()).unwrap_or(u64::MAX)
@@ -242,6 +252,8 @@ impl Default for AudioShared {
             silent: AtomicBool::new(false),
             paused: AtomicBool::new(false),
             flush: AtomicBool::new(false),
+            flush_to: AtomicU64::new(0),
+            queue_next: AtomicBool::new(false),
             invalid: AtomicBool::new(false),
             last_error: Mutex::new(String::new()),
             gap_log: std::array::from_fn(|_| std::array::from_fn(|_| AtomicU64::new(0))),
@@ -289,8 +301,21 @@ impl AudioSink {
 
     /// Discard queued samples on the next callback.
     pub(crate) fn flush(&mut self) {
-        self.shared.flush.store(true, Relaxed);
+        self.shared.queue_next.store(false, Relaxed);
+        self.shared.drop_to(self.shared.written.load(Relaxed));
         self.key_left = 0;
+    }
+
+    /// A sound begins with the samples pushed next, and waits for the queue as after a slowdown
+    /// ([`crate::driver::host::Host::audio_queue_next`]), though the callback may still have a flush to do.
+    pub(crate) fn queue_next(&mut self) {
+        let s = &self.shared;
+        self.hearing.loud();
+        s.since_loud.store(0, Relaxed);
+        s.draining.store(false, Relaxed);
+        s.calm.store(false, Relaxed);
+        s.onset_at.store(s.written.load(Relaxed), Relaxed);
+        s.queue_next.store(true, std::sync::atomic::Ordering::Release);
     }
 
     /// Pushes samples: `pcm` the mean of the two channels, `side` half the left less the right for each, or empty for
@@ -510,11 +535,12 @@ fn filler(
         // what the callbacks have read so far and the onset they last acted on (a rebuilt stream's go on)
         let mut read = counters.read.load(Relaxed);
         let mut onset_done = counters.onset_done.load(Relaxed);
-        if counters.flush.swap(false, Relaxed) {
+        if counters.flush.swap(false, std::sync::atomic::Ordering::Acquire) {
             if let Some((at, frames)) = gap.take() {
                 counters.gap(at, frames * 1_000_000 / out_rate, AudioGap::RAN_DRY);
             }
-            let n = ring.slots();
+            let to = counters.flush_to.load(Relaxed).saturating_sub(read);
+            let n = usize::try_from(to).unwrap_or(usize::MAX).min(ring.slots());
             if let Ok(c) = ring.read_chunk(n) {
                 c.commit_all();
             }
@@ -561,13 +587,20 @@ fn filler(
         }
         // an onset: the silence queued before it is dropped, and play resumes once the queue's samples are
         // queued (none while a queue is held: its cushion is there already)
+        // the driver's word for one counts after a flush too, with nothing queued before it
+        let told = counters.queue_next.swap(false, std::sync::atomic::Ordering::Acquire);
+        if told {
+            counters.calm.store(false, Relaxed);
+        }
         let onset = counters.onset_at.load(Relaxed);
         let queue = counters.queue.load(Relaxed) as usize;
-        if onset > onset_done {
-            if queue > 0 && goal == TARGET && onset > read {
+        if onset > onset_done || told {
+            if queue > 0 && goal == TARGET && (onset > read || told) {
                 // a run dry still open was silence (nothing loud for 300 ms): nobody heard it
                 gap = None;
-                let n = usize::try_from(onset - read).unwrap_or(0).min(ring.slots());
+                let n = usize::try_from(onset.saturating_sub(read))
+                    .unwrap_or(0)
+                    .min(ring.slots());
                 if let Ok(c) = ring.read_chunk(n) {
                     c.commit_all();
                 }
@@ -818,7 +851,7 @@ mod tests {
         fn open(&mut self, rate: u32) {
             let shared = self.sink.shared();
             let number = shared.stream.fetch_add(1, Relaxed) + 1;
-            shared.flush.store(true, Relaxed);
+            shared.drop_to(u64::MAX);
             let fill = filler(number, rate, Arc::clone(&self.consumer), Arc::clone(shared));
             self.stream = Some((Box::new(fill), vec![[0.0; 2]; rate as usize / 100]));
         }
@@ -1188,6 +1221,42 @@ mod tests {
             shared.written.load(Relaxed) - 1,
             "armed: an onset"
         );
+    }
+
+    /// A sound just after a flush, the callback not come yet: none of it is dropped, its faint beginning neither, and all of
+    /// it waits for the queue only where the driver said so ([`AudioSink::queue_next`]).
+    #[test]
+    fn a_sound_right_after_a_flush_is_whole_and_waits_for_the_queue_where_it_is_told_to() {
+        for (told, waits) in [(false, 50), (true, 1_500)] {
+            let mut r = Rig::new(1_500, true);
+            r.open(16_000);
+            for _ in 0..50 {
+                r.step(0, true);
+            }
+            r.sink.flush();
+            if told {
+                r.sink.queue_next();
+            }
+            let from = r.sink.shared().written.load(Relaxed);
+            r.sink.push(&[100; 160], &[]);
+            let mut heard = Vec::new();
+            for _ in 0..200 {
+                heard.push(r.step(8_000, true));
+            }
+            let after = |level: f32| heard.iter().position(|&h| h > level).expect("heard") * 10;
+            let (faint, loud) = (after(0.001), after(0.2));
+            assert!(faint.abs_diff(waits) <= 20, "told {told}: heard after {faint} ms");
+            assert!(
+                (faint..=faint + 20).contains(&loud),
+                "told {told}: loud after {loud} ms"
+            );
+            assert_eq!(
+                r.sink.shared().flush_to.load(Relaxed),
+                from,
+                "the sound's beginning kept"
+            );
+            assert_eq!(r.sink.shared().trimmed.load(Relaxed), 0);
+        }
     }
 
     /// Even with the queue armed by a slowdown, a response in the key's input interval plays in step.

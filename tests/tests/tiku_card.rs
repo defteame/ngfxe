@@ -323,6 +323,7 @@ fn the_driver_keeps_the_move(test: &str, card: &Image, nand: &[u8], (before, at)
         sounds_kept: 0,
         ota: Vec::new(),
         mailbox: None,
+        fast_start: None,
         ports,
     };
     let mut h = Keeps::default();

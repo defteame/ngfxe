@@ -56,6 +56,10 @@ pub trait Host {
     fn pcm(&mut self, first: u64, samples: &[i16], side: &[i16]);
     /// The output's queued sound dropped (a pause, a restore: stale sound is latency).
     fn audio_flush(&mut self);
+    /// A sound begins with the samples handed on next, and all of it waits for the output's queue, as after a slowdown,
+    /// though an adaptive queue plays one at once after a flush (a fast start's sounds, each said once). Nothing changes
+    /// where no queue is set.
+    fn audio_queue_next(&mut self) {}
     /// The kept state now, all of it or none: the die (its changed blocks, 64 KiB each, or whole) with the SIM card's
     /// contents, the clock, the die's other media and a memory card's pieces. Whatever stops it, the folder holds the last
     /// state kept, whole, and the phone starts from that. In the browser's OPFS the die's blocks, the NAND's, the SIM

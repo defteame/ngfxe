@@ -903,6 +903,23 @@ describe("power on", () => {
     expect(store.getState().phone?.log[0]).toMatch(/test pattern/);
   });
 
+  it("starts a phone fast, and again at a restart, only where that is chosen", async () => {
+    const core = createMockCore({ tickMs: 20 });
+    const open = vi.spyOn(core, "open");
+    const store = createAppStore(core, fakeDeps());
+    await store.getState().start();
+    for (let i = 0; i < 200 && store.getState().library === null; i++) await wait(10);
+    const fast = () => open.mock.calls.at(-1)?.[3];
+    await store.getState().startPhone("phone:everyday");
+    expect(fast()).toBe(false);
+    // the phone that runs is left as it is
+    store.getState().setFastStart(true);
+    expect(open).toHaveBeenCalledTimes(1);
+    await store.getState().restart("kept");
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(fast()).toBe(true);
+  });
+
   it("stops the phone: Home back, its files said written once the core lists the library again", async () => {
     const h = await started();
     await h.store.getState().powerOn();
@@ -967,7 +984,7 @@ describe("power on", () => {
     const open = vi.spyOn(h.core, "open");
     const session = ph?.session ?? 0;
     await h.store.getState().restart({ snapshot: ph?.rewind?.path ?? "" });
-    expect(open).toHaveBeenCalledWith("images/crash.nor", expect.any(Object), { snapshot: ph?.rewind?.path });
+    expect(open).toHaveBeenCalledWith("images/crash.nor", expect.any(Object), { snapshot: ph?.rewind?.path }, false);
     expect(h.store.getState().phone?.session).toBe(session + 1);
     expect(h.store.getState().phone?.log).toEqual([
       "demo: the machine is a test pattern; the keys are echoed on the screen",
@@ -1241,7 +1258,7 @@ describe("where Stop leads: Home, whichever page the phone was started from", ()
     h.store.getState().restoreSnapshot(h.store.getState().earlierRun?.file ?? "");
     expect(h.store.getState().earlierRun).toBeNull();
     await vi.waitFor(() => {
-      expect(open).toHaveBeenCalledWith("phone:everyday", expect.anything(), { snapshot: newest?.file });
+      expect(open).toHaveBeenCalledWith("phone:everyday", expect.anything(), { snapshot: newest?.file }, false);
     });
     await running(h);
     // stopped with the question open: gone with the phone

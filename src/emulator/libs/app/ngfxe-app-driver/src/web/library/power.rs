@@ -568,6 +568,7 @@ pub(in crate::web) async fn power_on(
     options: PhoneOptions,
     from: RestartFrom,
     web_dsp: DspMode,
+    fast_start: bool,
 ) {
     let Some(store) = store_of(w) else { return };
     if w.borrow().phone.is_some() {
@@ -891,6 +892,7 @@ pub(in crate::web) async fn power_on(
     }
     // the translators' store kept for this phone and build: taken, and written again as it grows
     let xlat_store = xlat_store(&store, &dir, &mut inputs).await;
+    let mut clock_ahead = 0;
     if o.keep_state {
         let now = now_unix();
         let clock = match newer.iter().find(|(p, _)| *p == dir.rtc()).map(|(_, b)| b.clone()) {
@@ -901,7 +903,10 @@ pub(in crate::web) async fn power_on(
             // an empty file holds no clock (from a save cut short): the clock starts fresh, as with none
             Ok(Some(b)) if b.is_empty() => Ok(None),
             Ok(Some(b)) => ngfxe_host::rtc::parse(&b)
-                .map(|s| Some(host_inputs::rtc_state(&ngfxe_host::rtc::advanced(&s, now))))
+                .map(|s| {
+                    clock_ahead = ngfxe_host::rtc::ahead(&s, now);
+                    Some(host_inputs::rtc_state(&ngfxe_host::rtc::advanced(&s, now)))
+                })
                 .map_err(|e| host_inputs::refused(BlobKind::Rtc, &dir.rtc(), e.code_name())),
             _ => Ok(None),
         });
@@ -992,6 +997,7 @@ pub(in crate::web) async fn power_on(
         buzzer: o.buzzer,
         ota: kept_suites(&store, &dir).await,
         mailbox: kept_mailbox(&store, &dir).await,
+        fast_start: fast_start.then_some(clock_ahead),
         ports,
     };
     answer(

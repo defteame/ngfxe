@@ -817,7 +817,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
     /** Opens the phone the store just set up; a refusal becomes the failure view's. */
     const openIt = async (key: string, options: PhoneOptions, from?: RestartFrom) => {
       try {
-        const face = await core.open(key, options, from);
+        const face = await core.open(key, options, from, get().fastStart);
         patchPhone({ face });
         set({ message: null });
       } catch (e) {

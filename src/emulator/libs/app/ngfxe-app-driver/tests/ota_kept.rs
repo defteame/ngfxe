@@ -135,6 +135,7 @@ fn launch(path: &str, bytes: &[u8], dir: &str, ota: Vec<KeptSuite>, internet: bo
         buzzer: BuzzerChoice::default(),
         ota,
         mailbox: None,
+        fast_start: None,
         ports: ngfxe_app_driver::driver::Ports::default(),
     })
 }

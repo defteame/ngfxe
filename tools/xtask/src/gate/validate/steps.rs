@@ -1902,14 +1902,15 @@ pub(super) static STEPS: &[Row] = &[
     ).of("upp"),
     // the desktop's core with a phone's files: listed, saved and exported by the files helper, a file whole though its phone
     // was stopped as it wrote it; a phone its firmware reset, started again from its kept memory on every shipped model;
-    // a phone let go as it starts for the first time, at its idle screen the next time
+    // a phone let go as it starts for the first time, at its idle screen the next time; a phone started fast beside the
+    // same started as ever
     Row::new(
         "desktop-trials",
-        "the desktop's core with a phone's files, a disk that refuses its state, a phone its firmware reset, and one let go as it starts (native_files, native_kept, stopped_writes, tool_links)",
+        "the desktop's core with a phone's files, a disk that refuses its state, a phone its firmware reset, one let go as it starts, and one started fast (native_files, native_kept, stopped_writes, tool_links, fast_start)",
         In::Default,
         Run::Trial(Trial {
             package: "ngfxe-app-driver",
-            tests: &["native_files", "native_kept", "stopped_writes", "tool_links"],
+            tests: &["native_files", "native_kept", "stopped_writes", "tool_links", "fast_start"],
             args: &["--ignored"],
             threads: Threads::QuotaUpTo(3),
             envs: &[],
@@ -3238,12 +3239,13 @@ pub(super) static STEPS: &[Row] = &[
     )
     .of("wd2"),
     // the desktop's core with each phone's die started again: files put on the running phone's memory card and deleted from
-    // it, the phone switched off for it and on again; and every file of its drives saved as the die has it (needs the dies in
-    // NGFXE_CACHE, which features-wd2-factory makes; it skips a phone, and says so, without its die)
+    // it, the phone switched off for it and on again; and every file of its drives saved as the die has it; and the 7610
+    // started fast beside the same started as ever (needs the dies in NGFXE_CACHE, which features-wd2-factory makes; it skips
+    // a phone, and says so, without its die)
     Row::new(
         "features-wd2-app-card",
         "the desktop's core puts files on the wd2 family's memory card, deletes them, saves its drives, and has what the \
-         phone sends (native_files)",
+         phone sends, and starts one fast (native_files, fast_start)",
         In::Long,
         Run::Feature(
             &[
@@ -3256,6 +3258,8 @@ pub(super) static STEPS: &[Row] = &[
                 "wd2,native",
                 "--test",
                 "native_files",
+                "--test",
+                "fast_start",
                 "--locked",
                 "--",
                 "--ignored",
@@ -3265,12 +3269,15 @@ pub(super) static STEPS: &[Row] = &[
                 "a_running_phone_takes_files_and_programs",
                 "a_running_phone_s_folders_change",
                 "a_file_sent_while_the_phone_asks",
+                "a_fast_start_changes_nothing",
+                "every_sound_of_a_fast_start",
             ],
             "files no longer go on the memory card of a running phone of the wd2 family through the desktop's core: the \
              phone not switched off for it once it had written, not on again after it, or a file added not listed, not \
              read or not deleted, a file of the phone's drives is not saved as its flash image has it, a picture the \
              phone sends over infrared does not come to the page whole, or a WD2 phone takes no file or program over its \
-             USB cable, or its folders are not made and deleted over it",
+             USB cable, or its folders are not made and deleted over it, or one started fast is another phone after it or \
+             does not play its start-up tune whole",
         ),
     )
     .of("wd2"),

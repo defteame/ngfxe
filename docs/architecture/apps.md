@@ -103,6 +103,22 @@ The configuration table (`ngfxe_app_model::config::ITEMS`) gives each option a k
 
 A test checks each kind against what the session can change while it runs.
 
+#### How fast a phone starts
+
+A phone runs in slices, and the driver waits between them so that the phone's time follows the host's. With *Fast start*
+on, a setting of the page that it sends with each start (`fast` of `Command::Open`), the driver leaves these waits out
+while the start is silent (`driver/start.rs` in `ngfxe-app-driver`):
+
+- The slices are the same ones, so the machine takes the same steps to the same state.
+- From the first sample of a sound, faint as it may be, or the first turn of the motor, the phone runs at its own speed,
+  until half a second after the last. The sound first waits for the output's queue, 1.5 seconds in a browser, and the
+  phone makes that much of it as fast as it can: a computer slower than the phone while a tune plays needs that supply.
+  What the output still holds when the sound is over plays on to its end while the phone runs ahead.
+- The start is over once the phone has rested for three seconds on end, and at once when a key is pressed, the phone is
+  paused, a PC tool connects or a snapshot is loaded. It is over after a minute of the phone's time in any case.
+- The phone's clock is then ahead of the host's. The app writes it as of the time it has reached, so the next start's
+  clock is right once that time has come, and no clock ever goes back.
+
 #### Where a phone is kept
 
 Everything a person makes stays on their computer. A phone is a folder, `phones/<slug>/`, with its record

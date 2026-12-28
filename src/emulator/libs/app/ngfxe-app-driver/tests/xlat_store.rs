@@ -149,6 +149,7 @@ fn launch(die: &Path, bytes: &[u8], dir: &TempDir, store: Option<Vec<u8>>, old: 
         buzzer: BuzzerChoice::default(),
         ota: Vec::new(),
         mailbox: None,
+        fast_start: None,
         ports,
     }
 }

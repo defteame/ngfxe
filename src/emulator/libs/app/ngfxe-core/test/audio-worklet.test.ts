@@ -804,6 +804,47 @@ describe("an adaptive queue", () => {
     live(p, render, 16_000 * 2, 8000, s2);
     expect(s2.sound - at2).toBeGreaterThan(1.4 * RATE);
   });
+
+  it("queues the next sound after a flush, its faint beginning too, where the core says so, and only then", () => {
+    for (const [told, atLeast, atMost] of [
+      [false, 0, 0.15],
+      [true, 1.4, 1.6],
+    ] as const) {
+      const { p, render } = sink(1.5, undefined, true);
+      live(p, render, 6000, 0, seen());
+      send(p, "flush");
+      if (told) send(p, "queue");
+      const at = now();
+      const faint = seen(0.002);
+      const loud = seen(0.1);
+      // 104 ms too low to be loud, then the sound
+      for (const [n, v] of [
+        [1664, 100],
+        [16_000 * 2, 8000],
+      ] as const)
+        for (let left = n; left > 0; left -= 128) {
+          pcm(p, 128, v);
+          for (let k = 0; k < 3; k++) {
+            const { out } = render();
+            for (const s of [faint, loud]) {
+              const i = out.findIndex((x) => Math.abs(x) > s.over);
+              if (s.sound < 0 && i >= 0) s.sound = now() - QUANTUM + i;
+            }
+          }
+        }
+      expect((faint.sound - at) / RATE).toBeGreaterThanOrEqual(atLeast);
+      expect((faint.sound - at) / RATE).toBeLessThan(atMost);
+      // whole where the core says so; in step, what is past the target's fill may go as a silence's rest does
+      expect((loud.sound - faint.sound) / RATE).toBeLessThan(0.106);
+      if (told) expect((loud.sound - faint.sound) / RATE).toBeGreaterThan(0.102);
+      // the next flush forgets it
+      send(p, "flush");
+      const at2 = now();
+      const s2 = seen();
+      live(p, render, 16_000 * 2, 8000, s2);
+      expect((s2.sound - at2) / RATE).toBeLessThan(0.15);
+    }
+  });
 });
 
 describe("a soft place in a sound that goes on", () => {

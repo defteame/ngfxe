@@ -146,7 +146,7 @@ describe("Power on never does nothing", () => {
     await h.store.getState().startPhone(KEPT, from);
     expect(h.store.getState().dialog).toBeNull();
     expect(h.store.getState().keptAsk).toBeNull();
-    expect(open).toHaveBeenCalledWith(KEPT, expect.any(Object), from);
+    expect(open).toHaveBeenCalledWith(KEPT, expect.any(Object), from, false);
     await running(h);
     expect(h.store.getState().phone?.key).toBe(KEPT);
   });

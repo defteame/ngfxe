@@ -134,6 +134,7 @@ fn opened(h: &mut Net, from: Option<Vec<u8>>) -> Box<Phone<TcpEndpoint>> {
         buzzer: BuzzerChoice::default(),
         ota: Vec::new(),
         mailbox: None,
+        fast_start: None,
         ports: Ports::default(),
     });
     match Phone::open(*launch, h) {

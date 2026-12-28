@@ -823,6 +823,7 @@ mod scene {
             buzzer: BuzzerChoice::default(),
             ota: Vec::new(),
             mailbox: None,
+            fast_start: None,
             ports: ngfxe_app_driver::driver::Ports::default(),
         });
         let mut p = Box::new(Phone::<TcpEndpoint>::open(*launch, &mut h).map_err(|e| e.lines.join("\n"))?);

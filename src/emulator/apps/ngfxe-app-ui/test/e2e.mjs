@@ -76,6 +76,8 @@
 //            from its own memory, whole (`./start-copy.mjs`)
 //   stopped-save  a phone stopped the moment it says it has a picture, and started again at once: the picture is whole
 //            (`./stopped-save.mjs`)
+//   fast-start  *Fast start* ticked: the phone starts sooner, its sounds as long as ever, and at its own speed after a
+//            key and after the start (`./fast-start.mjs`)
 //   cleared-stop, cleared-taken  the browser deletes the site's files while the phone runs: it goes on, and stops, or
 //            another page takes it over (`./cleared.mjs`)
 //   cleared-export  (--gone-zip, --gone-file; --shots DIR) the browser deletes them, and the running phone, exported from its
@@ -227,6 +229,7 @@ import { cableTurnsScene } from "./cable-turns.mjs";
 import { phoneFilesScene } from "./phone-files.mjs";
 import { phoneListsScene } from "./phone-lists.mjs";
 import { stoppedSave } from "./stopped-save.mjs";
+import { fastStart } from "./fast-start.mjs";
 import { startCopyCut } from "./start-copy.mjs";
 import { ownerScenes } from "./owner.mjs";
 import { ownerDelete } from "./owner-delete.mjs";
@@ -5620,6 +5623,7 @@ const needsDie = new Set([
   "phone-lists",
   "start-copy-cut",
   "stopped-save",
+  "fast-start",
   "kept-cut",
   "core-gone",
   "export",
@@ -5757,6 +5761,7 @@ const all = {
   "phone-lists": () => phoneListsScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "start-copy-cut": () => startCopyCut({ page, importDie, at: url }),
   "stopped-save": () => stoppedSave({ page, importDie, downloads, withoutNetwork, dragAndDrop, steps }),
+  "fast-start": () => fastStart({ page, importDie }),
   "kept-cut": () => keptCut({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
   "core-gone": () => coreGone({ page, importDie, heard, livePill, FAKE_DEVICES, SOUND_TAP }),
   ...ownerScenes({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),

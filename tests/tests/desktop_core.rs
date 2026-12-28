@@ -697,6 +697,59 @@ fn an_lle_session_keeps_the_translators_profile_and_the_next_starts_warm_from_it
     p.core.stop();
 }
 
+#[test]
+#[ignore = "a firmware test: the default tier's (cargo xtask validate --tier default)"]
+fn a_fast_start_is_the_pages_to_ask_for_and_its_clock_is_kept_as_far_as_it_ran() {
+    let name = "a_fast_start_is_the_pages_to_ask_for_and_its_clock_is_kept_as_far_as_it_ran";
+    let Some(die) = ngfxe_tests::die_or_skip(name, "rh20-0408") else {
+        return;
+    };
+    let scratch = TempDir::new("desktop-core-fast").expect("a scratch directory");
+    let d = scratch.path();
+    let mut p = start_with(d, Some(&die), None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let lib = p.until("the library, identified", T, |e| {
+        e["type"] == "library" && e["busy"] == false
+    });
+    let key = first_key(&lib);
+    let mut options = lib["options"][0][1].clone();
+    options["keep_state"] = json!(true);
+    // not asked for: a start as ever, its log without a word of it
+    power_on(&mut p, &key, &options, json!("kept"), "lle");
+    p.until("steps", T, |e| {
+        e["type"] == "status" && e["steps"].as_u64().is_some_and(|s| s >= 20_000_000)
+    });
+    close(&mut p);
+    let folder = std::fs::read_dir(d.join("data").join("phones"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .next()
+        .expect("the phone's folder");
+    let log = std::fs::read_to_string(folder.join("session.log")).unwrap();
+    assert!(!log.contains("fast start"), "{log}");
+    // asked for: over by itself once the phone rests, and the clock kept as far ahead of the host's as it ran
+    p.send(json!({ "type": "open", "key": key, "options": options, "from": "kept", "dsp": "lle", "fast": true }));
+    p.typed("opened", T);
+    let over = p.until("the fast start's end", Duration::from_secs(300), |e| {
+        e["type"] == "log" && e["lines"].to_string().contains("fast start  over at ")
+    });
+    let line = over["lines"].to_string();
+    let after = |what: &str| -> u64 {
+        let digits = line.split(what).nth(1).unwrap_or_else(|| panic!("{what}: {line}"));
+        digits.split(' ').next().unwrap().parse().unwrap()
+    };
+    let (at, ahead) = (after("over at "), after("its clock "));
+    assert!((5..60).contains(&at) && ahead <= at, "{line}");
+    close(&mut p);
+    let kept = ngfxe_host::rtc::parse(&std::fs::read(folder.join(ngfxe_app_model::folder::RTC_FILE)).unwrap()).unwrap();
+    let now = i64::try_from(ngfxe_app_shell::native::folders::unix_now()).unwrap();
+    let left = ngfxe_host::rtc::ahead(&kept, now);
+    assert!(left.abs_diff(ahead) <= 2, "{line}; {left} s ahead as kept");
+    p.core.stop();
+}
+
 /// The only live camera the test opens: OBS Studio's virtual camera, a software picture.
 const LIVE_CAMERA: &str = "OBS Virtual Camera";
 

@@ -408,6 +408,7 @@ impl Page {
             buzzer: ngfxe_app_model::options::BuzzerChoice::default(),
             ota: Vec::new(),
             mailbox: None,
+            fast_start: None,
             ports: ngfxe_app_driver::driver::Ports::default(),
         };
         let mut h = PageHost::default();

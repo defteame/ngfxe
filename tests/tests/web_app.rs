@@ -1453,6 +1453,28 @@ fn a_phone_stopped_as_it_saves_a_file_keeps_it_whole() {
     }
 }
 
+/// A phone started with *Fast start* ticked (`test/fast-start.mjs`): its first forty seconds take less of the clock, its
+/// sounds are as long as ever, and it goes on at its own speed, after a key at once. Long tier: four starts followed.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier long)"]
+fn a_phone_starts_fast_where_that_is_chosen() {
+    checked(
+        "web_app::a_phone_starts_fast_where_that_is_chosen",
+        "",
+        "fast-start",
+        &[
+            "played",
+            "lasted",
+            "all_looked_at",
+            "sooner",
+            "own_speed_after",
+            "own_speed_after_a_key",
+            "not_unlimited",
+            "no_errors",
+        ],
+    );
+}
+
 /// A phone's own files in the page (`test/phone-files.mjs`): listed by kind beside the running phone, a picture's thumbnail
 /// and preview drawn, a file saved alone the same bytes as in *Export all content*, which holds them all with a README; a
 /// text from the network read from the phone, its conversation saved and exported; the Java apps by their names and icons, one

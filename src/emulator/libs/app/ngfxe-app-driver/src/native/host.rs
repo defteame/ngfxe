@@ -240,6 +240,12 @@ impl Host for Services {
         }
     }
 
+    fn audio_queue_next(&mut self) {
+        if let Some(k) = self.sink() {
+            k.queue_next();
+        }
+    }
+
     fn persist(&mut self, p: &Persist<'_>) -> Result<Given, String> {
         // the die whole, when a block of it changed; the card and the clock always; a memory card's pieces at its file's
         // end; all of them together

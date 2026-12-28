@@ -77,7 +77,8 @@ fn page_json(c: &Command) -> serde_json::Value {
             options,
             from,
             dsp,
-        } => json!({"type": "open", "key": key, "options": options, "from": from, "dsp": dsp}),
+            fast,
+        } => json!({"type": "open", "key": key, "options": options, "from": from, "dsp": dsp, "fast": fast}),
         Command::Phone(inner) => tagged("phone", inner),
         Command::Display {
             scale,
@@ -338,15 +339,20 @@ fn commands_read_from_the_json_a_page_writes() {
         options: PhoneOptions::default(),
         from: RestartFrom::Snapshot("phones/p/snapshots/a.snap".into()),
         dsp: Some(DspMode::Lle),
+        fast: false,
     };
     let j = page_json(&open).to_string();
     assert!(j.contains(r#""from":{"snapshot":"phones/p/snapshots/a.snap"}"#), "{j}");
     assert!(j.contains(r#""dsp":"lle""#), "{j}");
     assert_eq!(Command::from_json(&j), Ok(open));
-    // a page that names no DSP starts the stand-in
+    // a page that names no DSP starts the stand-in, at a phone's own speed
     assert!(matches!(
         Command::from_json(r#"{"type":"open","key":"k","options":{},"from":"kept"}"#),
-        Ok(Command::Open { dsp: None, .. })
+        Ok(Command::Open {
+            dsp: None,
+            fast: false,
+            ..
+        })
     ));
     assert_eq!(DspMode::default().choice(), ngfxe_emu_proto::options::DspChoice::Hle);
     assert_eq!(DspMode::Lle.choice(), ngfxe_emu_proto::options::DspChoice::Lle);
@@ -900,18 +906,21 @@ fn every_command() -> Vec<Command> {
             options: options.clone(),
             from: RestartFrom::Kept,
             dsp: None,
+            fast: true,
         },
         Command::Open {
             key: "images/x.nor".into(),
             options: options.clone(),
             from: RestartFrom::NewestSnapshot,
             dsp: Some(DspMode::Hle),
+            fast: false,
         },
         Command::Open {
             key: "images/x.nor".into(),
             options: options.clone(),
             from: RestartFrom::Snapshot("phones/p/snapshots/a.snap".into()),
             dsp: Some(DspMode::Lle),
+            fast: false,
         },
         Command::Display {
             scale: 8,

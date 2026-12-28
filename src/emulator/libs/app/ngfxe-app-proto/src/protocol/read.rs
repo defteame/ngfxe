@@ -405,6 +405,7 @@ fn options(f: &Fields<'_>) -> Result<Command, JsonError> {
             options: f.serde("options")?,
             from: f.restart("from")?,
             dsp: f.opt_unit("dsp", &DSPS)?,
+            fast: f.opt_boolean("fast")?.unwrap_or_default(),
         },
         "remember" => Command::Remember {
             key: f.string("key")?,

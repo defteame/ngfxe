@@ -164,6 +164,17 @@ right to them.
 To leave a running phone, choose *Home* at the start of its bar (at the top of its menu on a phone's window). It asks
 first how to stop the phone and what to keep.
 
+### Fast start
+
+A phone starts at its own speed, as a real one does. *Fast start*, in *Configuration* under *Look and feel*, makes every
+phone start as fast as your computer can. It is off until you switch it on, and counts from the next start.
+
+- The start tune and every other sound keep their normal speed. The screen can be a little ahead of them.
+- The phone goes on at its own speed once it is ready, and at once when you press a key, pause it or connect a PC tool.
+- It helps most with the 7610 and the 6600, which are silent for most of their start. The other phones gain less.
+- The phone's clock is ahead by the time you saved, until you stop the phone for at least that long.
+- A phone that goes on from a snapshot does not start, so nothing changes for it.
+
 ### Installing content
 
 A running phone takes these files. The 8310 takes business cards alone, over infrared. The 1600, the 2300 and the 1100

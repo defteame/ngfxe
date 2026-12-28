@@ -138,6 +138,7 @@ fn open_as(path: &str, bytes: &[u8], fbus: &str, dsp: DspChoice, face: Face, h: 
         buzzer: BuzzerChoice::default(),
         ota: Vec::new(),
         mailbox: None,
+        fast_start: None,
         ports,
     });
     Phone::<TcpEndpoint>::open(*launch, h).expect("the phone opens, whatever its links do")

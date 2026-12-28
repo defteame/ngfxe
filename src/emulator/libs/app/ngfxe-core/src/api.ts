@@ -639,8 +639,9 @@ export interface NgfxeCore {
   /** Cancels a build. */
   cancelBuild(build: string): void;
   /** Starts a phone instance with its options, from its kept state (default) or a snapshot, with the core's DSP
-   *  (`dsp`); resolves with its face once it runs, rejects with the refusal's lines (at once when the core is gone). */
-  open(key: string, options: PhoneOptions, from?: RestartFrom): Promise<Face>;
+   *  (`dsp`); resolves with its face once it runs, rejects with the refusal's lines (at once when the core is gone).
+   *  `fast`: it starts as fast as the host can while it makes no sound, then goes at a phone's own speed. */
+  open(key: string, options: PhoneOptions, from?: RestartFrom, fast?: boolean): Promise<Face>;
   /** Keeps options changed while a phone instance runs (its look, say) as its options, without changing the running
    *  phone; `refresh()` lists them. */
   remember(key: string, options: PhoneOptions): void;

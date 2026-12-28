@@ -501,6 +501,7 @@ export function ConfigForm({
   const feel = useApp((s) => s.feel);
   const haptics = useApp((s) => s.haptics);
   const navSlide = useApp((s) => s.navSlide);
+  const fastStart = useApp((s) => s.fastStart);
   const vibraVibrate = useApp((s) => s.vibraVibrate);
   const vibraLook = useApp((s) => s.vibraLook);
   const vibraBuzz = useApp((s) => s.vibraBuzz);
@@ -1708,6 +1709,20 @@ export function ConfigForm({
             {`${here.charAt(0).toUpperCase()}${here.slice(1)}`}, for every phone
           </p>
           {moreLooks}
+          {/* read as a phone starts: nothing to restart for, nothing said of the one that runs */}
+          <Row id="fast_start" label="Start" labelId={f("start-l")}>
+            <CheckRow
+              id={f("fast-start")}
+              data-option="fast_start"
+              note="The phone starts as fast as this computer can. Its sounds keep their normal speed."
+              checked={fastStart}
+              onCheckedChange={(on) => {
+                store.getState().setFastStart(on === true);
+              }}
+            >
+              Fast start
+            </CheckRow>
+          </Row>
           {/* where the phone's navigation key is one pad or one stick (`../../model/input/rock.ts`) */}
           {face?.nav === "pad" || face?.nav === "stick" ? (
             <Row id="nav_slide" label="Navigation key" labelId={f("nav-slide-l")}>
