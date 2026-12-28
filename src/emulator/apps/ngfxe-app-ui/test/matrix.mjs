@@ -2780,6 +2780,18 @@ const SCREENS = {
     });
   },
 
+  // A phone held sideways whose front is one wide display (`skins=wide`), drawn.
+  async "phone-wide"(d) {
+    await d.go({ skins: "wide" });
+    await d.wait('button[data-product="AB-12"]');
+    await d.press('button[aria-label="Start Wide phone"]');
+    await d.wait("[data-phone-keys]", 20000);
+    await d.state("phone-wide", async () => {
+      await d.wait('[data-phone-keys] [data-key="home"]', 5000);
+      await d.shot("phone-wide");
+    });
+  },
+
   // One of the phone with other settings then (`fail=settings`): which, with no start from it on offer.
   async "phone-other-settings"(d) {
     await d.go({ fail: "settings" });

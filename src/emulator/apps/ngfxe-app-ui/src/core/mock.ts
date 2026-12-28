@@ -190,6 +190,8 @@ import {
   svgPictures,
   turnedPackage,
   turnedPictures,
+  WIDE_PRODUCT,
+  wideOf,
 } from "./mockDemos";
 import { checkDemoSkin, type DemoFace } from "./mockSkinCheck";
 import { exportDemoSvg, importDemoSvg } from "./mockSvg";
@@ -366,10 +368,12 @@ export interface MockOptions {
    *    built-in skin (`demo-poses`);
    *  - `communicator`: a phone with a keyboard inside, open and closed, in the library likewise, with no skin
    *    (`communicatorOf`);
+   *  - `wide`: a phone held sideways whose front is one wide display that takes touch, in the library likewise, with no
+   *    skin (`wideOf`): it draws where it is touched;
    *  - `library`: two more built-in skins (`demo-colours`: three picture looks; `demo-plain`: two generic looks), three
    *    of the person's own (`DEMO_SKINS_MINE_LIBRARY`) with a draft, and the model pictured by the blue look. Without
    *    it the library holds the built-in skin alone, and the duplicates made while the page lives. */
-  skins?: "none" | "draft" | "long" | "curves" | "svg" | "turned" | "poses" | "communicator" | "library";
+  skins?: "none" | "draft" | "long" | "curves" | "svg" | "turned" | "poses" | "communicator" | "wide" | "library";
   /** The browser's count for the site wrong (`storage=wrong`): read back as nearly 4 GiB, as Chrome reads a count that
    *  went below zero; *Storage…* never shows it. Without it the count is what *Storage…* finds. `storage=silent`: the
    *  browser's database answers nothing, as the web core says it once it has waited, and a phone never starts.
@@ -1043,10 +1047,15 @@ function drawCharging(g: CanvasRenderingContext2D, w: number, h: number, frame: 
   for (let i = 0; i <= Math.floor(frame / 5) % 4; i++) g.fillRect(x + 4 + i * 9, y + 4, 6, 13);
 }
 
+/** How many of the pen's lines the phone of one wide display keeps on it. */
+const INK_LINES = 8;
+
 /** The two-pose phone's flash image. */
 const POSES_IMAGE = "dies/ef56-0100/r1/final.nor";
 /** The communicator's. */
 const COMMUNICATOR_IMAGE = "dies/gh78-0100/r1/final.nor";
+/** The phone's of one wide display. */
+const WIDE_IMAGE = "dies/jk90-0100/r1/final.nor";
 /** A die no demo phone takes (`MockOptions.unrunnable`). */
 const UNRUNNABLE_DIE = "dies/zz99-0100/r1/final.nor";
 
@@ -1097,6 +1106,8 @@ const IMAGE_FACTS: Record<string, ImageFacts> = {
   "dies/ab12-0100/r3/final.nor": { product: "AB-12", board: "ab12-0100", version: "01.00", source: "ready_made" },
   "dies/cd34-0200/r1/final.nor": { product: "CD-34", board: "cd34-0200", version: "02.00", source: "ready_made" },
   [POSES_IMAGE]: { product: POSES_PRODUCT, board: "ef56-0100", version: "05.00", source: "ready_made" },
+  [COMMUNICATOR_IMAGE]: { product: COMMUNICATOR_PRODUCT, board: "gh78-0100", version: "06.00", source: "ready_made" },
+  [WIDE_IMAGE]: { product: WIDE_PRODUCT, board: "jk90-0100", version: "07.00", source: "ready_made" },
   "images/extra-keys.nor": { product: "AB-12", board: "ab12-0100", version: "03.00", source: "file" },
   "images/crash.nor": { product: "AB-12", board: "ab12-0100", version: "04.00", source: "file" },
   [UNRUNNABLE_DIE]: { product: "", board: "", version: "", source: "cache" },
@@ -1240,9 +1251,11 @@ const modelOf = (product: string, model: string, board: string): ModelSupport =>
   builds: [],
 });
 
-/** The two-pose phone's model (`skins: "poses"`), and the communicator's (`skins: "communicator"`). */
+/** The two-pose phone's model (`skins: "poses"`), the communicator's (`skins: "communicator"`), and that of the phone of
+ *  one wide display (`skins: "wide"`). */
 const POSES_MODEL = modelOf(POSES_PRODUCT, "Two-pose Phone", "ef56-0100");
 const COMMUNICATOR_MODEL = modelOf(COMMUNICATOR_PRODUCT, "Demo Communicator", "gh78-0100");
+const WIDE_MODEL = modelOf(WIDE_PRODUCT, "Demo Wide Phone", "jk90-0100");
 
 /** A Demo Phone version no build registers: its installer `ab12_120.exe` names it and brings its row (the model alone,
  *  untested), as the factory's `FirmwareFile.unlisted` does. */
@@ -1560,6 +1573,9 @@ interface Running {
   holds: Map<number, ReturnType<typeof setTimeout>>;
   frame: number;
   lastKey: string;
+  /** What the pen drew on a display that takes touch: its last lines, each the places it was told; and whether it is
+   *  down. */
+  ink: { lines: [number, number][][]; down: boolean };
   snapshots: number;
   lightUntil: number;
   /** The phone is switched on: its own screens, not its battery as it charges. */
@@ -1790,6 +1806,20 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       null,
     );
   }
+  if (opts.skins === "wide") {
+    add(
+      entry(
+        WIDE_IMAGE,
+        "jk90-0100 (demo, one wide display)",
+        "Demo wide phone V 07.00",
+        "demo board, 640 x 320",
+        "new",
+        "cache",
+      ),
+      wideOf(face("demo board -- Demo wide phone V 07.00", [], null, lightScript)),
+      null,
+    );
+  }
 
   /** The images fetched from the made-up registry (their source is then the registry). */
   const fetched = new Set<string>();
@@ -1856,6 +1886,18 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     phones.set("phone:communicator", {
       name: "Communicator",
       image: COMMUNICATOR_IMAGE,
+      options: defaults(),
+      lle: false,
+      made: now() - 7_200,
+      started: 0,
+      memory: false,
+      snapshots: [],
+    });
+  }
+  if (opts.skins === "wide") {
+    phones.set("phone:wide", {
+      name: "Wide phone",
+      image: WIDE_IMAGE,
       options: defaults(),
       lle: false,
       made: now() - 7_200,
@@ -2387,6 +2429,17 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       g.textAlign = "center";
       g.fillText(p.lastKey, w / 2, h / 2 - 20);
       g.textAlign = "start";
+    }
+    // the pen's lines, each place it was told a dot of 3 x 3
+    g.strokeStyle = LCD.ink;
+    g.lineWidth = 2;
+    for (const line of p.ink.lines) {
+      g.beginPath();
+      for (const [x, y] of line) {
+        g.lineTo(x + 0.5, y + 0.5);
+        g.fillRect(x - 1, y - 1, 3, 3);
+      }
+      g.stroke();
     }
   };
 
@@ -2927,6 +2980,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         holds: new Map(),
         frame: 0,
         lastKey: "",
+        ink: { lines: [], down: false },
         ringFrom: null,
         snapshots: 0,
         lightUntil: 0,
@@ -3164,6 +3218,14 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           p.status.pose = c.pose;
           emitStatus();
           break;
+        case "touch": {
+          if (p.state !== "running" || p.face.displays[c.display]?.touch !== true) break;
+          if (c.down && !p.ink.down) p.ink.lines = [...p.ink.lines.slice(-INK_LINES + 1), []];
+          p.ink.lines.at(-1)?.push([c.x, c.y]);
+          p.ink.down = c.down;
+          draw();
+          break;
+        }
         case "headset_button":
           if (named("hook") >= 0) hold(p, named("hook"), 300);
           break;
@@ -3812,15 +3874,17 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           ? { ...DEMO_SUPPORT, models: [...DEMO_SUPPORT.models, POSES_MODEL] }
           : opts.skins === "communicator"
             ? { ...DEMO_SUPPORT, models: [...DEMO_SUPPORT.models, COMMUNICATOR_MODEL] }
-            : opts.skins === "library"
-              ? // the model's picture its built-in skin's blue look, as a product's default names one (`package/look`)
-                {
-                  ...DEMO_SUPPORT,
-                  models: DEMO_SUPPORT.models.map((m) =>
-                    m.product === DEMO_SKIN.fits[0] ? { ...m, skin: "demo-colours/blue" } : m,
-                  ),
-                }
-              : DEMO_SUPPORT,
+            : opts.skins === "wide"
+              ? { ...DEMO_SUPPORT, models: [...DEMO_SUPPORT.models, WIDE_MODEL] }
+              : opts.skins === "library"
+                ? // the model's picture its built-in skin's blue look, as a product's default names one (`package/look`)
+                  {
+                    ...DEMO_SUPPORT,
+                    models: DEMO_SUPPORT.models.map((m) =>
+                      m.product === DEMO_SKIN.fits[0] ? { ...m, skin: "demo-colours/blue" } : m,
+                    ),
+                  }
+                : DEMO_SUPPORT,
       ),
     firmwareFiles(files) {
       const given = [...files].map((f) =>

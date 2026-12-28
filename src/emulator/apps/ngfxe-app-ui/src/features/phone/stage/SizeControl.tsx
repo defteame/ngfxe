@@ -129,9 +129,11 @@ export function useSizeGestures(
       if (e.pointerType !== "touch") return;
       fingers.add(e.pointerId);
       const { ui } = latest.current;
+      // while one is the pen on the phone's display, the others change no size
+      const pen = ui.pen.display !== null;
       const at = [e.clientX, e.clientY, Math.min(e.width || 0, e.height || 0) / 2, e.target] as const;
       const onKey = ui.keyAt(...at) !== null || ui.navAt(...at) !== null;
-      if (!pinching && (fingers.size < 2 || onKey)) return;
+      if (!pinching && (fingers.size < 2 || onKey || pen)) return;
       e.preventDefault();
       e.stopPropagation();
       if (pinching) return;
@@ -154,9 +156,11 @@ export function useSizeGestures(
       return s !== null && (s.scrollWidth > s.clientWidth || s.scrollHeight > s.clientHeight);
     };
     const touch = (e: TouchEvent) => {
-      // a finger that rocks the navigation key scrolls nothing; where nothing scrolls its moves are left alone, or an
-      // iPhone's tap that wanders a little would give no click, so no tick
-      if (e.type === "touchmove" && e.cancelable && latest.current.ui.rocks.size > 0 && scrolls()) e.preventDefault();
+      // a finger that rocks the navigation key or is the pen scrolls nothing; where nothing scrolls a rocking one's
+      // moves are left alone, or an iPhone's tap that wanders a little would give no click, so no tick
+      const { rocks, pen } = latest.current.ui;
+      const keeps = pen.display !== null || (rocks.size > 0 && scrolls());
+      if (e.type === "touchmove" && e.cancelable && keeps) e.preventDefault();
       if (e.touches.length !== 2) return;
       // neither the stage scrolled nor the page zoomed by two fingers on the stage; two on keys hold them, no pinch
       if (e.cancelable) e.preventDefault();

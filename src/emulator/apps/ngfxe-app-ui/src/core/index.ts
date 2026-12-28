@@ -86,7 +86,8 @@ export async function createCore(
       ...(storage === "wrong" || storage === "silent" || storage === "gone" ? { storage } : {}),
       // The Skins page empty, with a draft listed, titled a sentence long as the built-in packages are, with the
       // curved package beside the built-in one, the Demo Phone drawn as an SVG picture or on its side (its screen
-      // turned), the two-pose phone, the communicator, or the Skins page as a person's may be
+      // turned), the two-pose phone, the communicator, the phone of one wide display, or the
+      // Skins page as a person's may be
       ...(skins === "none" ||
       skins === "draft" ||
       skins === "long" ||
@@ -95,6 +96,7 @@ export async function createCore(
       skins === "turned" ||
       skins === "poses" ||
       skins === "communicator" ||
+      skins === "wide" ||
       skins === "library"
         ? { skins }
         : {}),

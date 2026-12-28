@@ -4,7 +4,8 @@
 // `skins=svg`), the Demo Phone on its side with its screen turned (`demo-turned`, `skins=turned`), and for the Skins
 // page (`skins=library`) the Demo Phone in colour (`demo-colours`) and a plain generic phone (`demo-plain`).
 // `faceSkinOf` gives a skin's picture looks as the face carries them (a real core's work, here `./mockOutlines.ts`).
-// And a phone with no skin, a communicator with a keyboard inside (`skins=communicator`), which the page draws.
+// And two phones with no skin, which the page draws: a communicator with a keyboard inside (`skins=communicator`), and
+// one whose front is a wide display that takes touch (`skins=wide`).
 
 import { posesOf, viewKey, type FacePose, type Skin5Package, type Skin5View, type SkinPackage } from "@ngfxe/core";
 
@@ -290,6 +291,53 @@ export function communicatorOf(face: Face): Face {
         next: [1],
       },
       { id: "closed", title: "Closed", sensed: true, displays: [1], keys: cover, next: [0] },
+    ],
+  };
+}
+
+/** The type designator of the phone whose front is one wide display. */
+export const WIDE_PRODUCT = "JK-90";
+
+/** Its keys' places, as the Nokia 7710's: the navigation key over two keys left of the display, three right of it, three
+ *  on the top edge, one on the right. */
+const WIDE_PLACES: Record<string, KeyPlace> = {
+  menu: { on: "display", side: "left", slot: 0 },
+  home: { on: "display", side: "left", slot: 1 },
+  app1: { on: "display", side: "right", slot: 0 },
+  app2: { on: "display", side: "right", slot: 1 },
+  back: { on: "display", side: "right", slot: 2 },
+  send: { on: "edge", side: "top", slot: 0 },
+  end: { on: "edge", side: "top", slot: 1 },
+  voice: { on: "edge", side: "top", slot: 2 },
+  power: { on: "edge", side: "right", slot: 0 },
+};
+
+/** The face, from the demo board's, of a phone held sideways whose front is one wide display that takes touch, with no
+ *  number keys. */
+export function wideOf(face: Face): Face {
+  const more = ["select", ...Object.keys(WIDE_PLACES)].filter((name) => !face.names.includes(name));
+  const names = [...face.names, ...more];
+  const pad = ["up", "right", "down", "left", "select"];
+  return {
+    ...face,
+    names,
+    kinds: [...face.kinds, ...more.map((): KeyKind => "press")],
+    functions: [...face.functions, ...more.map(() => [])],
+    places: names.map((name) => WIDE_PLACES[name] ?? null),
+    about: face.about.replace("screen         128 x 128", "screen         640 x 320"),
+    lcd_w: 640,
+    lcd_h: 320,
+    displays: [{ id: "main", w: 640, h: 320, touch: true }],
+    poses: [
+      {
+        id: "front",
+        title: "Front",
+        sensed: false,
+        hold: "right",
+        displays: [0],
+        keys: [...pad, ...Object.keys(WIDE_PLACES)].map((name) => names.indexOf(name)),
+        next: [],
+      },
     ],
   };
 }

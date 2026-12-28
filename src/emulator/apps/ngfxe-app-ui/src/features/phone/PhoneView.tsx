@@ -29,6 +29,7 @@ import { shownPose, shownViews } from "../../model/skin/views";
 import { barsOf } from "../../shared/layout/shell";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useApp, useAppStore, useCore } from "../../store/context";
+import { Pen, penAt } from "../../model/input/pen";
 import type { Rock } from "../../model/input/rock";
 import type { AppState } from "../../store/state";
 import type { PhoneSession } from "../../store/store";
@@ -222,6 +223,13 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   const [held, setHeldState] = useState<ReadonlySet<number>>(() => new Set());
   // the pointers rocking the navigation key, and the keys a tap shows down for a moment
   const [rocks] = useState(() => new Map<number, Rock>());
+  // the pen on a display that takes touch
+  const [pen] = useState(
+    () =>
+      new Pen(({ display, x, y }, down) => {
+        core.command({ cmd: "touch", display, x, y, down });
+      }),
+  );
   const [rocked, setRockedState] = useState<ReadonlySet<number>>(() => new Set());
   const { flashed, flash } = useFlash();
   // one canvas for the view's life: the view is made again at each power-on (keyed by the session)
@@ -309,7 +317,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   }, []);
   // an iPhone's tick comes with the tap's click as the finger lifts (`./stage/TapArea.tsx`)
   const tapTick = useApp((s) => s.feel.tick === "tap");
-  const { kinds, names, nav, places } = phone.face;
+  const { displays, kinds, names, nav, places } = phone.face;
   const down = useMemo(() => (flashed.size === 0 ? held : new Set([...held, ...flashed])), [held, flashed]);
   const phoneUi = useMemo<PhoneUi>(() => {
     /** A page point in the scene shown, the box as shown (scaled while a size change eases in), its scale taken off. */
@@ -353,6 +361,11 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
         const key = contact === null ? keyOf(target) : keyAt(x, y, contact, target);
         return navDown({ names, nav, places }, at.scene, at.x, at.y, key, contact !== null);
       },
+      penAt: (x, y, on) => {
+        const at = inScene(x, y);
+        return at && penAt(at.scene, displays, at.x, at.y, on);
+      },
+      pen,
       rocks,
       rocked,
       setRocked: (keys) => {
@@ -365,7 +378,23 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
       },
       lift: tapTick,
     };
-  }, [canvas, focusStage, focusBack, down, flash, kinds, names, nav, places, rocked, rocks, store, tapTick]);
+  }, [
+    canvas,
+    displays,
+    focusStage,
+    focusBack,
+    down,
+    flash,
+    kinds,
+    names,
+    nav,
+    pen,
+    places,
+    rocked,
+    rocks,
+    store,
+    tapTick,
+  ]);
   // a finger on the phone, and the mouse on its navigation key, is its box's (`./PhoneUi.tsx`'s `stageTouch`)
   const fingers = useStageTouch(core, phoneUi);
   // where the menu stands, for what opens it (a command, a meter, the handle): its panel while docked, else its sheet;

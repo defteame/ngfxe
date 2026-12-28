@@ -1306,6 +1306,27 @@ fn a_phone_that_opens_is_closed_and_opened_from_the_bar() {
     }
 }
 
+/// The pen on a display that takes touch (`pen`), on the demo core's phone of one wide display, in a phone's window
+/// upright and sideways, a tablet's and a desktop's: a tap at its own pixel, a line that leaves the display, no key, size
+/// or scroll moved by it.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn a_finger_draws_on_a_display_that_takes_touch() {
+    let test = "web_app::a_finger_draws_on_a_display_that_takes_touch";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    // the scene sets the query
+    for r in e2e(&node, &serve(&dist), &[], &["pen"]) {
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {r}");
+    }
+}
+
 /// The phone's asks (`asks`), on the demo core with the camera and the microphone in use and the compass calibrating, in
 /// an old small phone's window (320 px), a newer one's, a tablet's and a desktop's: one at a time, what the browser asks
 /// about first and the next as that is answered or closed; none over a key but the power key, none moving the phone.

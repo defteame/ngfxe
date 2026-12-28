@@ -345,8 +345,9 @@ schema to the Rust reader.
   offers their families, and load the family's module first.
 - On a phone or a tablet the page lays out under the system's bars and keeps clear of the safe areas. Every finger
   holds its own key, and a finger presses the key whose enlarged touch area holds it. One finger
-  [rocks the navigation key](#the-navigation-key) without lifting. A key's press, the phone's vibra and its lights are
-  felt and shown where the device can. The immersive view gives the stage the whole screen.
+  [rocks the navigation key](#the-navigation-key) without lifting. On a display that takes touch a finger, or the
+  mouse, is the pen (`src/model/input/pen.ts`): one at a time, in the display's own pixels. A key's press, the phone's
+  vibra and its lights are felt and shown where the device can. The immersive view gives the stage the whole screen.
 - The phone's size: *Fit* (the largest crisp scale), a scale, or its real size from the skin's millimetres at the
   screen's density. A phone held sideways has a wide display, and its next crisp scale is a long way up, so on a fine
   screen *Fit* stands between two scales and names what it comes to (1.7×).

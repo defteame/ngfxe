@@ -15,6 +15,7 @@ import type { Core, Download } from "../core/types";
 import type { ThemeStage } from "@ngfxe/ui-tokens/theme";
 import { RELEASE_STAGE } from "../model/stage/rule";
 import type { PhoneUi } from "../features/phone/PhoneUi";
+import { Pen } from "../model/input/pen";
 import { adaptCore } from "../core/wasm";
 import { AppProvider } from "../store/context";
 import { seenKey } from "../model/privacy/seen";
@@ -284,6 +285,8 @@ export function testPhoneUi(): PhoneUi {
     },
     keyAt: () => null,
     navAt: () => null,
+    penAt: () => null,
+    pen: new Pen(() => undefined),
     rocks: new Map(),
     rocked: new Set(),
     setRocked: () => undefined,

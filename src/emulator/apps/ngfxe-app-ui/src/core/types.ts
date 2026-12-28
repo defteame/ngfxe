@@ -163,6 +163,7 @@ export type {
   PickFor,
   FaceAccessory,
   FaceConnector,
+  FaceDisplay,
   FaceEdge,
   DrawnLight,
   FaceLight,

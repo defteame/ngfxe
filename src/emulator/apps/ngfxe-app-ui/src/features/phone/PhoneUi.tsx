@@ -24,6 +24,9 @@
 // focus, a hidden page and the scene's end let go of its key and end it: that finger presses nothing more until it
 // comes down again.
 //
+// On a display that takes touch a pointer is the pen (`Pen`, `../../model/input/pen.ts`), whatever key's area reaches in
+// there: a finger and the mouse alike, one at a time, lifted wherever a pointer's key is let go.
+//
 // A key in the menu (a connector, a key the face has no place for) is in a scrolling list, so a finger there follows
 // the kit's rule (`@ngfxe/ui-kit/tap`'s `FingerPress`): held once still a moment, a tap if lifted sooner, nothing if it
 // moved or the browser scrolled.
@@ -32,6 +35,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, type MouseEvent,
 
 import { byFinger, FingerPress, HOLD_AFTER_MS } from "@ngfxe/ui-kit/tap";
 import type { Core, PhoneStatus } from "../../core/types";
+import type { Pen, PenPlace } from "../../model/input/pen";
 import { Rock } from "../../model/input/rock";
 import type { NavDown } from "../../model/skin/nav";
 import { keyDown } from "../../model/status/status";
@@ -58,6 +62,11 @@ export interface PhoneUi {
   /** Where a pointer at a page point comes down on the navigation key that rocks (`contact` as for `keyAt`, null for
    *  the mouse, which has the outlines alone); null: elsewhere, or the phone has none, or it is switched off. */
   navAt: (x: number, y: number, contact: number | null, target?: EventTarget | null) => NavDown | null;
+  /** Where a pointer at a page point is on a display that takes touch, or null; `on`: the display the pen is on, its
+   *  place there wherever the pointer is. */
+  penAt: (x: number, y: number, on?: number) => PenPlace | null;
+  /** The pen on such a display. */
+  pen: Pen;
   /** The pointers rocking the navigation key now. */
   rocks: Map<number, Rock>;
   /** The keys such a pointer decides alone, as last drawn (`isShownDown`): the navigation key's while one rocks it. */
@@ -108,9 +117,11 @@ function endRocks(ui: PhoneUi): void {
   ui.setRocked([]);
 }
 
-/** Every pointer lets go of its key (the scene's presenter gone, a pinch begun): one release per pointer. */
+/** Every pointer lets go of its key (the scene's presenter gone, a pinch begun): one release per pointer; and the pen
+ *  lifts. */
 export function letGoAll(core: Core, ui: PhoneUi): void {
   endRocks(ui);
+  ui.pen.lift();
   for (const pointer of [...ui.pointers().keys()]) letGo(core, ui, pointer);
 }
 
@@ -190,13 +201,20 @@ function navOf(ui: PhoneUi, e: PointerEvent): NavDown | null {
   return ui.navAt(e.clientX, e.clientY, e.pointerType === "touch" ? contactOf(e) : null, e.target);
 }
 
+/** The pen goes to where its pointer is, kept on its display. */
+function penMoves(ui: PhoneUi, e: PointerEvent): void {
+  const at = ui.pen.display === null ? null : ui.penAt(e.clientX, e.clientY, ui.pen.display);
+  if (at !== null) ui.pen.move(at);
+}
+
 /** The stage area's handlers: a finger's (on the phone, and the ground round it where the side keys reach out), whose
  *  down no key took (`holdHandlers` leaves fingers to the stage) and no pinch keeps (`./stage/SizeControl.tsx`): it
- *  presses the key its touch area gives, released by that finger; and any pointer's that rocks the navigation key, from
- *  its down on. The stage's own controls keep theirs; no browser menu over the stage. */
+ *  presses the key its touch area gives, released by that finger; and any pointer's that rocks the navigation key or is
+ *  the pen, from its down on. The stage's own controls keep theirs; no browser menu over the stage. */
 function stageTouch(core: Core, ui: PhoneUi) {
   /** The pointer is gone without a lift. */
   const lost = (e: PointerEvent) => {
+    if (ui.pen.is(e.pointerId)) ui.pen.lift();
     const rock = ui.rocks.get(e.pointerId);
     if (rock !== undefined) {
       rock.cancel();
@@ -211,6 +229,12 @@ function stageTouch(core: Core, ui: PhoneUi) {
       if (e.button !== 0) return;
       const el = e.target instanceof Element ? e.target : null;
       if (el && !el.closest("[data-phone-keys]") && el.closest(CONTROLS)) return;
+      const at = ui.penAt(e.clientX, e.clientY);
+      if (at !== null) {
+        take(core, ui, e, false);
+        ui.pen.put(e.pointerId, at);
+        return;
+      }
       const nav = navOf(ui, e);
       if (nav !== null) {
         beginRock(core, ui, e, nav);
@@ -224,18 +248,24 @@ function stageTouch(core: Core, ui: PhoneUi) {
     },
     onPointerMove(e: PointerEvent) {
       const rock = ui.rocks.get(e.pointerId);
-      if (rock === undefined) return;
+      const pen = ui.pen.is(e.pointerId);
+      if (rock === undefined && !pen) return;
       // a mouse whose button came up where the page did not see it
       if (e.pointerType === "mouse" && e.buttons === 0) {
         lost(e);
         return;
       }
-      rock.move(e.clientX, e.clientY);
+      if (pen) {
+        penMoves(ui, e);
+        return;
+      }
+      rock?.move(e.clientX, e.clientY);
       // the stage has the pointer, so no key says it is under it: the one held is the hint line's
       if (e.pointerType !== "touch") ui.hover(ui.holding(e.pointerId));
     },
     onPointerUp(e: PointerEvent) {
       ui.rocks.get(e.pointerId)?.up(e.clientX, e.clientY);
+      if (ui.pen.is(e.pointerId)) penMoves(ui, e);
       lost(e);
     },
     onPointerCancel: lost,
