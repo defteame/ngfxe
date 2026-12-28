@@ -8,7 +8,7 @@ use alloc::vec::Vec;
 
 use crate::decode::{
     Decoder, EXTENDED_REGISTER_ROWS, QUALIFIER_ROWS, SOFT_DUAL_FLOW, SOFT_DUAL_MAR_EXCLUDED, SOFT_DUAL_MEM_EXCLUDED,
-    SoftForm, XCC_PAIRED_ROWS, is_tools_store, names_extended_register, soft_dual_mar_row,
+    SoftForm, XCC_PAIRED_ROWS, names_extended_register, soft_dual_mar_row,
 };
 use crate::diff::rng::Rng;
 use crate::encode::{self, encode};
@@ -310,6 +310,12 @@ fn values(rng: &mut Rng, dec: &Decoder, row: u16, e: u32, smem: fn(&mut Rng) -> 
     vals
 }
 
+/// Whether the page model has row `row` as a member of its packets by the registers it names: a row of an extended
+/// register is one in revision 2's reading alone (`R2-SOFT-DUAL`; the Lead3 has no such row, `L3-XAR`).
+fn registers_fit(dec: &Decoder, row: u16) -> bool {
+    dec.model() == PageModel::Rev2 || !names_extended_register(RowId(row))
+}
+
 /// The rows of `pool` with their operand byte second -- a soft-dual packet's possible members (`L3-SD-FAMILY`: the
 /// rows of A0h..FFh, Table 6-1's and the adopted Lead3 ones).
 fn operand_second(dec: &Decoder, pool: &[u16]) -> Vec<u16> {
@@ -320,19 +326,19 @@ fn operand_second(dec: &Decoder, pool: &[u16]) -> Vec<u16> {
 }
 
 /// The rows of `pool` a soft-dual packet with a memory second takes as either member (`L3-SD-MEM`): an operand byte
-/// second, and none of `L3-SD-UNDECIDED`'s refusals -- [`SOFT_DUAL_MEM_EXCLUDED`] (5), [`SOFT_DUAL_FLOW`] (7), the
-/// extended-register rows (3).
+/// second, and none of `L3-SD-UNDECIDED`'s refusals -- [`SOFT_DUAL_MEM_EXCLUDED`] (5), [`SOFT_DUAL_FLOW`] (7), under
+/// the Lead3 the extended-register rows (3).
 #[must_use]
 pub fn soft_mem_rows(dec: &Decoder, pool: &[u16]) -> Vec<u16> {
     operand_second(dec, pool)
         .into_iter()
-        .filter(|r| !SOFT_DUAL_MEM_EXCLUDED.contains(r) && !names_extended_register(RowId(*r)) && *r != SOFT_DUAL_FLOW)
+        .filter(|r| !SOFT_DUAL_MEM_EXCLUDED.contains(r) && registers_fit(dec, *r) && *r != SOFT_DUAL_FLOW)
         .collect()
 }
 
 /// The rows of `pool` a soft-dual packet with a MAR second takes as its first (`L3-SD-MAR`): an operand byte second,
 /// at most three bytes (six with the MAR's three, SPRU375G §2.2), none of [`SOFT_DUAL_MAR_EXCLUDED`] (6),
-/// [`SOFT_DUAL_FLOW`] (7) or the extended-register rows (3) but the tools' store (`R2-SOFT-DUAL`).
+/// [`SOFT_DUAL_FLOW`] (7) or, under the Lead3, the extended-register rows (3).
 #[must_use]
 pub fn soft_mar_firsts(dec: &Decoder, pool: &[u16]) -> Vec<u16> {
     operand_second(dec, pool)
@@ -340,7 +346,7 @@ pub fn soft_mar_firsts(dec: &Decoder, pool: &[u16]) -> Vec<u16> {
         .filter(|r| {
             dec.layout(*r).len <= 3
                 && !SOFT_DUAL_MAR_EXCLUDED.contains(r)
-                && (!names_extended_register(RowId(*r)) || is_tools_store(RowId(*r)))
+                && registers_fit(dec, *r)
                 && *r != SOFT_DUAL_FLOW
         })
         .collect()
@@ -376,14 +382,15 @@ pub const PROGRAM_DRAW: SoftDraw = SoftDraw {
 };
 
 /// Does `bytes` (one instruction as revision 2 writes it) decode to `row`? (A member drawn where Table 6-1's two
-/// overlapping pairs meet decodes to the extended-register row, which a soft-dual packet refuses.)
+/// overlapping pairs meet decodes to the extended-register row, which is not the row drawn and under the Lead3 none.)
 fn decodes_as(dec: &Decoder, bytes: &[u8], row: u16) -> bool {
     matches!(dec.decode(bytes), RawDecode::Insn(i) if i.row.0 == row && usize::from(i.len) == bytes.len())
 }
 
-/// The registers an instruction's destination fields name (`FDDD`, `DD`, `dd`), by what they are.
+/// The registers an instruction's destination fields name (`FDDD`, `DD`, `dd`, `XDDD`: an extended register by its low
+/// word), by what they are.
 fn destinations(dec: &Decoder, bytes: &[u8]) -> Vec<crate::model::regs::Reg> {
-    use crate::model::regs::{Reg, fcode};
+    use crate::model::regs::{Reg, XReg, fcode, xcode};
     let RawDecode::Insn(i) = dec.decode(bytes) else {
         return Vec::new();
     };
@@ -394,6 +401,14 @@ fn destinations(dec: &Decoder, bytes: &[u8]) -> Vec<crate::model::regs::Reg> {
             Sym::Fddd => Some(fcode(*v)),
             Sym::AccDst => Some(Reg::Ac(*v as u8)),
             Sym::TDst => Some(Reg::T(*v as u8)),
+            Sym::Xddd => Some(match xcode(*v) {
+                XReg::Ac(n) => Reg::Ac(n),
+                XReg::Xsp => Reg::Sp,
+                XReg::Xssp => Reg::Ssp,
+                XReg::Xdp => Reg::Dp,
+                XReg::Xcdp => Reg::Cdp,
+                XReg::Xar(n) => Reg::Ar(n),
+            }),
             _ => None,
         })
         .collect()

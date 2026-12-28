@@ -246,7 +246,7 @@ pub const ENTRIES: &[Entry] = &[
                      registers before the packet, both execute stages on what the address stage leaves, one write a \
                      phase, the memory writes held to the packet's end; a stop in a packet is reported at the packet's \
                      address. A packet pairs with nothing before or after it. The forms this row does not decide stop \
-                     (L3-SD-UNDECIDED). Revision 2 has the packets of Table 6-1's rows (R2-SOFT-DUAL)",
+                     (L3-SD-UNDECIDED). Revision 2 has the packets of its own rows (R2-SOFT-DUAL)",
         test: "tests/tests/dsp_soft_dual.rs: the six builds' table reach self-consistent with every reached packet \
                decoded, and the dataflow sites of L3-SD-LAYOUT, L3-SD-MEM and L3-SD-MAR; the decode differential, the row differential, the program differential and the mode matrices, the core \
                against the N-version reference, over the forms; the trace replay of the firmware's paths",
@@ -257,7 +257,7 @@ pub const ENTRIES: &[Entry] = &[
         kind: Kind::Encoding,
         standing: Standing::Adopted,
         tag: Tag::D,
-        title: "a revision-2 core has the soft-dual packets of Table 6-1's rows, laid out as the Lead3's",
+        title: "a revision-2 core has the soft-dual packets of its own rows, laid out as the Lead3's",
         pattern: "1000 1ooo XXXM MMYY YMMM oooo (a memory second, L3-SD-MEM); 1000 1ooo AAAA AAAI DDDD oooo (a MAR second, L3-SD-MAR)", // not-a-model-name: opcode bit patterns
         evidence: &[
             ev(
@@ -287,11 +287,27 @@ pub const ENTRIES: &[Entry] = &[
                 MOV XAR3, dbl(@0Eh) || AADD #2, AR3 behind a load of XAR3 with that pointer, is the one place its \
                 destination moves on",
             ),
+            ev(
+                Tag::C,
+                "omap-coders",
+                "1,166 packets with a memory second and 821 with a MAR one (the second phone: 1,171 and 858). Before a \
+                MAR 186 firsts are the assembler's store of an extended register and 24 are MOV dbl(Lmem), XAdst; \
+                with a memory second AMAR Smem, XAdst is three times the first and twice the second, the assembler's \
+                store twice the second",
+            ),
+            ev(
+                Tag::D,
+                "omap-coders",
+                "8E 43 8C EC EE 8E in the AAC decoder is AMAR *AR2, XAR6 || AMAR *AR7, XAR0 by the same layout: the \
+                one place where its function, which saves XAR5 to XAR7 on entry, sets XAR6, beside XAR5 from XAR1 and \
+                XAR7 from XAR3; before a call 8E E3 0C EC BE AE, AMAR *AR7, XAR3 || AMAR *AR6, XAR2, hands both \
+                pointers on",
+            ),
         ],
-        hypothesis: "the packets are read and run as L3-SD-FAMILY says. A member is one of Table 6-1's rows in \
-                     revision 2's own reading, or, before a MAR, the assembler's store of an extended register \
-                     (R2-XA-STORE): a row or an operand that only the Lead3 has and a 23-bit register's other forms \
-                     are none, and stop",
+        hypothesis: "the packets are read and run as L3-SD-FAMILY says. A member is any row of revision 2's own \
+                     reading that L3-SD-UNDECIDED does not refuse for its operand: the rows of an extended register \
+                     are members, the assembler's store of one among them (R2-XA-STORE), before a MAR and beside a \
+                     memory second alike. A row or an operand that only the Lead3 has is none, and stops",
         test: "the decode, row and program differentials and the mode matrices in the revision-2 model; the isa's and \
                the core's tests/soft_dual.rs",
         knob: "PageModel { Rev2, Lead3Mdp }",

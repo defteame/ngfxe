@@ -32,13 +32,13 @@
 //!   (the first's the Xmem, the second's the Ymem, SPRU375G §3.4.2 \[C\]); a **MAR second** (`0001 cccc`) is Table
 //!   6-1's `mar()` row of code `cccc` with its FDDD in byte 2's bits 7-4 and its byte 1 last, and the first keeps its
 //!   whole operand byte. The forms the register does not decide (`L3-SD-UNDECIDED` (1)-(7): a byte 3 of neither class,
-//!   a MAR code `xx11`, a member with no row or an extended-register row, more than six bytes,
+//!   a MAR code `xx11`, a member with no row (under the Lead3 an extended-register row is none), more than six bytes,
 //!   [`SOFT_DUAL_MEM_EXCLUDED`], [`SOFT_DUAL_MAR_EXCLUDED`] and an extension under a MAR second, [`SOFT_DUAL_FLOW`])
 //!   and the heads 0x88/0x89 (`L3-SD-88`) are the head's `Unknown`; the execution's refusal, (8), is the machine's. The
 //!   `soft_dual` knob (default on) turns the form off.
 //! - **The form TI's tools write**: under `Rev2`, `dbl(Lmem) = XAsrc` under the head 0xEB, in the reserved bits of
-//!   `dbl(Lmem) = RETA` (`R2-XA-STORE`): the more specific row, as in the table's own pairs. It is the one row of an
-//!   extended register a packet takes, as the first of a MAR second (`R2-SOFT-DUAL`).
+//!   `dbl(Lmem) = RETA` (`R2-XA-STORE`): the more specific row, as in the table's own pairs. A packet takes it as it
+//!   takes the table's rows of an extended register (`R2-SOFT-DUAL`).
 //! - **The Lead3's own encodings**: under `Lead3Mdp`, where Table 6-1 finds no row, the encodings the delta register
 //!   adopts ([`DELTA_FORMS`]: `MDP05 = k7`, `MDP67 = k7`, their loads and stores, `nop_16`, and TI's hardware
 //!   extensions' three, `copr()`, `copr(k6)` and `dbl(Lmem) = ACx, copr()`) decode as delta rows. The `copr()`
@@ -646,10 +646,10 @@ impl Decoder {
     /// 80h-FFh, so the tag drops it \[R\]); byte 3 is the second's opcode byte; then come the first's bytes after its
     /// operand byte, then the second's. Each member is decoded as revision 2 writes it -- its opcode byte, an operand
     /// byte, its bytes after it -- by this decoder's own table, so a member is a Table 6-1 row or an adopted Lead3 row
-    /// ([`DELTA_FORMS`]); a member that does not decode to one, or is a row of an extended register (`L3-XAR`), is
-    /// refusal (3) in both page models, but for the tools' store (`R2-XA-STORE`) as a MAR second's first
-    /// (`R2-SOFT-DUAL`). With a memory second the packet carries no operand byte, and the members are found with an
-    /// operand byte of no extension standing in (a row's operand byte holds no fixed bit).
+    /// ([`DELTA_FORMS`]); a member that does not decode to one is refusal (3), and so is a row of an extended register
+    /// under the Lead3 (`L3-XAR`), where revision 2 has it as a member (`R2-SOFT-DUAL`). With a memory second the
+    /// packet carries no operand byte, and the members are found with an operand byte of no extension standing in (a
+    /// row's operand byte holds no fixed bit).
     fn soft_dual(&self, bytes: &[u8]) -> Result<(RawInsn, RawInsn, SoftClass), NoPacket> {
         let head = bytes[0];
         let refused = NoPacket::Refused;
@@ -711,11 +711,6 @@ impl Decoder {
             // (3) a member with no row, or a Lead3 stop row (`L3-XAR`, alone or in its overlapping pair)
             return Err(refused);
         };
-        let taken = |r: RowId| !names_extended_register(r) || (form == SoftForm::Mar && is_tools_store(r));
-        if !taken(a.row) || !taken(b.row) {
-            // (3) revision 2 has the rows, and its firmware's packets only the store, before a MAR (`R2-SOFT-DUAL`)
-            return Err(refused);
-        }
         if a.len != len1 || b.len != len2 {
             return Err(refused);
         }

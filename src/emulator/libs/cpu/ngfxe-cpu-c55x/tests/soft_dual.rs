@@ -26,6 +26,10 @@ const MOV_DBL_AC: &str = "11101101 MMMMMMMM xxdd100g";
 const AND_K16_SMEM: &str = "11110100 MMMMMMMM kkkkkkkk kkkkkkkk";
 /// `AMAR Smem`.
 const AMAR: &str = "10110100 MMMMMMMM";
+/// `AMAR Smem, XAdst`.
+const AMAR_XA: &str = "11101100 MMMMMMMM YYYY1110"; // not-a-model-name: an opcode bit pattern
+/// `MOV dbl(Lmem), XAdst`.
+const MOV_DBL_XA: &str = "11101101 MMMMMMMM YYYY1111"; // not-a-model-name: an opcode bit pattern
 /// `MOV CDP, Smem`.
 const MOV_CDP_SMEM: &str = "11100101 MMMMMMMM 000110xx";
 /// `MACM[R] [T3 =]Smem, Cmem, ACx`.
@@ -682,6 +686,42 @@ fn revision_2_runs_the_packet_too_and_undecided_forms_stop() {
     step(&mut c, &mut bus);
     assert_eq!(bus.writes, [(0x05_0100, 0x0012), (0x05_0101, 0x3458)]);
     assert_eq!((c.regs().arh[3], c.regs().ar[3]), (0x12, 0x3458));
+    // AMAR *AR2, XAR6 || AMAR *AR7, XAR0 (R2-SOFT-DUAL): both pointers whole, all 23 bits
+    let p2 = encode_memory(
+        &enc(AMAR_XA, &[(b'Y', arc(6))]),
+        &enc(AMAR_XA, &[(b'Y', arc(0))]),
+        xy(2, 0),
+        xy(7, 0),
+    )
+    .unwrap();
+    let (mut c, mut bus) = core(Config::rev2(), &program(&p2));
+    let r = c.regs_mut();
+    ((r.arh[2], r.ar[2]), (r.arh[7], r.ar[7])) = ((0x12, 0x3456), (0x05, 0xFFFF));
+    step(&mut c, &mut bus);
+    let r = c.regs();
+    assert_eq!((r.arh[6], r.ar[6]), (0x12, 0x3456));
+    assert_eq!((r.arh[0], r.ar[0]), (0x05, 0xFFFF));
+    assert_eq!((r.arh[2], r.ar[2]), (0x12, 0x3456));
+    assert!(bus.reads.is_empty() && bus.writes.is_empty(), "an address alone");
+    // MOV dbl(*AR5), XAR3 || AADD #2, AR5: the load's address from AR5 before the packet
+    let load = encode_mar(
+        &enc(MOV_DBL_XA, &[(b'M', 0xA1), (b'Y', arc(3))]),
+        &enc(AADD_K8, &[(b'P', 2), (b'D', arc(5))]),
+    )
+    .unwrap();
+    let (mut c, mut bus) = core(Config::rev2(), &program(&load));
+    let r = c.regs_mut();
+    (r.arh[5], r.ar[5]) = (0x05, 0x0100);
+    bus.inner.put_words(0x05_0100, &[0x0012, 0x3456]);
+    step(&mut c, &mut bus);
+    let r = c.regs();
+    assert_eq!((r.arh[3], r.ar[3]), (0x12, 0x3456));
+    assert_eq!((r.arh[5], r.ar[5]), (0x05, 0x0102));
+    // the Lead3 has none of the two
+    for p in [&p2, &load] {
+        let (mut c, mut bus) = core(Config::lead3(), &program(p));
+        assert_eq!(stop(&mut c, &mut bus), Stop::Unknown(Unknown::Head(0x8E)));
+    }
     // a second opcode outside the two classes: the head's unknown form (L3-SD-UNDECIDED (1))
     let mut a = program(&p);
     a.bytes[3] = 0x20;

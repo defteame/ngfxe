@@ -35,7 +35,7 @@
 use crate::decode::{Form, Insn, Rows, Unknown, decode_with};
 use crate::encode::Encoded;
 use crate::operand::mem_ext;
-use crate::table::{Cite, Flow, Role};
+use crate::table::{Flow, Role};
 
 /// The most bytes a packet takes (SPRU374G §2.2: a parallel pair is at most six bytes) \[C\].
 pub const MAX_PACKET: usize = 6;
@@ -147,15 +147,11 @@ const fn memory_len(op: u8) -> Option<u8> {
     }
 }
 
-/// Decodes one member's revision-2 bytes: its row, known and whole, or `None`. In revision 2's reading a member is a
-/// row both readings have, and `store` lets the tools' store of an extended register in (`R2-XA-STORE`).
-fn member(bytes: &[u8], len: u8, excluded: &[&str], rows: Rows, store: bool) -> Option<Insn> {
+/// Decodes one member's revision-2 bytes in the reading `rows`: its row, known and whole, or `None`. A reading's
+/// members are its own rows, so the rows of an extended register are members in revision 2's alone.
+fn member(bytes: &[u8], len: u8, excluded: &[&str], rows: Rows) -> Option<Insn> {
     let i = decode_with(bytes, rows);
     let r = i.row()?;
-    let tools = store && matches!(r.cite, Cite::Tools(_));
-    if rows == Rows::Rev2 && !tools && decode_with(bytes, Rows::Lead3).form != i.form {
-        return None;
-    }
     let Form::Known(k) = i.form else { return None };
     let ok = r.role == Role::Insn
         && r.len == len
@@ -168,9 +164,8 @@ fn member(bytes: &[u8], len: u8, excluded: &[&str], rows: Rows, store: bool) -> 
 }
 
 /// Decodes the soft-dual packet at the start of `bytes` (a head `0x88`–`0x8F`) in the reading `rows`. Revision 2's
-/// packets are laid out as the Lead3's (`R2-SOFT-DUAL`). A member is one there only if its bytes are the same row in
-/// both readings, so a row of the Lead3's own is none; before a MAR the first may be the tools' store of an extended
-/// register too (`R2-XA-STORE`), as the firmware writes it.
+/// packets are laid out as the Lead3's, and a member there is a row of that reading (`R2-SOFT-DUAL`): the rows of an
+/// extended register are members, the tools' store of one among them (`R2-XA-STORE`), a row of the Lead3's own is none.
 ///
 /// # Errors
 /// The head's [`Unknown`]: [`Unknown::Head`] for a form `L3-SD-UNDECIDED` or `L3-SD-88` leaves undecided,
@@ -211,12 +206,12 @@ pub fn decode(bytes: &[u8], rows: Rows) -> Result<SoftDual, Unknown> {
             buf[0] = op1;
             buf[1] = placeholder(x);
             buf[2..usize::from(len1)].copy_from_slice(df1);
-            let a = member(&buf[..usize::from(len1)], len1, MEMORY_EXCLUDED, rows, false).ok_or(head)?;
+            let a = member(&buf[..usize::from(len1)], len1, MEMORY_EXCLUDED, rows).ok_or(head)?;
             buf = [0u8; 8];
             buf[0] = op2;
             buf[1] = placeholder(y);
             buf[2..usize::from(len2)].copy_from_slice(rest);
-            let b = member(&buf[..usize::from(len2)], len2, MEMORY_EXCLUDED, rows, false).ok_or(head)?;
+            let b = member(&buf[..usize::from(len2)], len2, MEMORY_EXCLUDED, rows).ok_or(head)?;
             (Member { insn: a, dual: Some(x) }, Member { insn: b, dual: Some(y) })
         }
         Class::Mar => {
@@ -226,9 +221,9 @@ pub fn decode(bytes: &[u8], rows: Rows) -> Result<SoftDual, Unknown> {
             buf[0] = op1;
             buf[1] = b1;
             buf[2..usize::from(len1)].copy_from_slice(df1);
-            let a = member(&buf[..usize::from(len1)], len1, MAR_FIRST_EXCLUDED, rows, true).ok_or(head)?;
+            let a = member(&buf[..usize::from(len1)], len1, MAR_FIRST_EXCLUDED, rows).ok_or(head)?;
             let mar = [0x14, rest[0], (b2 & 0xF0) | (op2 & 0x0F)];
-            let b = member(&mar, 3, &[], rows, false).ok_or(head)?;
+            let b = member(&mar, 3, &[], rows).ok_or(head)?;
             (Member { insn: a, dual: None }, Member { insn: b, dual: None })
         }
     };

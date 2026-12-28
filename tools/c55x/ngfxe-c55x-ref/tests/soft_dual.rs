@@ -761,11 +761,11 @@ fn programs_run_soft_dual_packets() {
     );
 }
 
-/// Revision 2 decodes the packets of Table 6-1's rows as the Lead3 does (`R2-SOFT-DUAL`). It has none with a member of
-/// the Lead3's own encodings, nor one with a row of an extended register (a head's unknown form) but the tools' store
-/// (`R2-XA-STORE`) before a MAR, as the firmware writes it.
+/// Revision 2 decodes the packets of the rows both readings have as the Lead3 does, and has the rows of an extended
+/// register as members too, the tools' store among them (`R2-SOFT-DUAL`, `R2-XA-STORE`), which the Lead3 has not. It
+/// has none with a member of the Lead3's own encodings.
 #[test]
-fn revision_2_has_the_packets_of_the_tables_rows() {
+fn revision_2_has_the_packets_of_its_own_rows() {
     let (d, r2) = (l3(), Decoder::new(R));
     // `T0 = *AR2+ || T1 = *AR3`; `AC0's long word stored at *AR3 || mar(AR3 + #16)`
     for bytes in [&[0x8A, 0x45, 0x84, 0xA5][..], &[0x8E, 0x61, 0xBB, 0x14, 0x08, 0x10]] {
@@ -776,12 +776,16 @@ fn revision_2_has_the_packets_of_the_tables_rows() {
         assert_eq!(r2.decode(bytes), d.decode(bytes));
     }
     let plain: Vec<u16> = (1..=393u16).collect();
+    let extended = [354, 363, 364];
+    let mut own = synth::soft_mem_rows(&r2, &plain);
+    assert!(extended.iter().all(|r| own.contains(r)));
+    own.retain(|r| !extended.contains(r));
     assert_eq!(
-        synth::soft_mem_rows(&r2, &plain),
+        own,
         synth::soft_mem_rows(&d, &plain),
-        "the same members of Table 6-1's"
+        "but for the extended registers' the same members of Table 6-1's"
     );
-    let mar = enc(R, 33, &[0, 16, 0]);
+    let mar = enc(R, 33, &[0, 16, arr(5)]);
     for (id, form) in [("L3-MDP-LOAD", 0), ("L3-MDP-STORE", 0)] {
         let row = delta_row(id, form).0;
         let vals: Vec<u32> = d.layout(row).fields.iter().map(|_| 1).collect();
@@ -789,10 +793,20 @@ fn revision_2_has_the_packets_of_the_tables_rows() {
         assert!(matches!(d.decode(&bytes), RawDecode::SoftDual { .. }), "{id}");
         assert_eq!(r2.decode(&bytes), refused(&bytes), "{id}");
     }
-    for row in [363, 364] {
-        let vals: Vec<u32> = r2.layout(row).fields.iter().map(|_| 1).collect();
-        let bytes = pack(&enc(R, row, &vals), &mar, None);
-        assert_eq!(r2.decode(&bytes), refused(&bytes), "{row}");
+    let word = enc(R, 229, &[tr(1), 0x01]);
+    for row in extended {
+        let x = enc(R, row, &[0x01, arr(3)]);
+        for bytes in [
+            pack(&x, &mar, None),
+            pack(&x, &word, Some(((3, 0), (2, 0)))),
+            pack(&word, &x, Some(((3, 0), (2, 0)))),
+        ] {
+            let RawDecode::SoftDual { first, second, len } = r2.decode(&bytes) else {
+                panic!("{bytes:02x?} is no packet under revision 2");
+            };
+            assert!([first.row.0, second.row.0].contains(&row) && usize::from(len) == bytes.len());
+            assert_eq!(d.decode(&bytes), refused(&bytes), "{row} under the Lead3");
+        }
     }
     // `XAR3's long word stored at *SP(#14) || mar(AR3 + #2)`, a copy loop's
     let store = delta_row("R2-XA-STORE", 0);
@@ -801,8 +815,8 @@ fn revision_2_has_the_packets_of_the_tables_rows() {
         panic!("{bytes:02x?} is no packet under revision 2");
     };
     assert_eq!((first.row, len), (store, 6));
-    assert!(synth::soft_mar_firsts(&r2, &[store.0]).contains(&store.0));
-    assert!(synth::soft_mem_rows(&r2, &[store.0]).is_empty());
+    assert_eq!(synth::soft_mar_firsts(&r2, &[store.0]), [store.0]);
+    assert_eq!(synth::soft_mem_rows(&r2, &[store.0]), [store.0]);
 }
 
 /// The adopted Lead3 rows that take an operand byte second are soft-dual members too (`L3-SD-FAMILY`: "Table 6-1's or

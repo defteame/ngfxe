@@ -351,11 +351,11 @@ fn the_undecided_forms_stop() {
     }
 }
 
-/// Revision 2's packets are the Lead3's whose members are Table 6-1's rows (`R2-SOFT-DUAL`): the same members in both
-/// readings; a member of the Lead3's own rows or a row of an extended register is none. The tools' store of one
-/// (`R2-XA-STORE`) is a first before a MAR, as the firmware writes it, and none before a memory second.
+/// Revision 2's packets are laid out as the Lead3's and hold its own reading's rows (`R2-SOFT-DUAL`): the same members
+/// where the two readings have one row for the bytes, revision 2's row where they differ, and none where it has none (a
+/// row of the Lead3's own).
 #[test]
-fn revision_2_has_the_packets_of_table_6_1_s_rows() {
+fn revision_2_has_the_packets_of_its_own_rows() {
     let mar = |k: u32| encode_bits("0001010E PPPPPPPP DDDD0100", &[(b'P', k), (b'D', 11)], false, None, &[]).unwrap();
     // MOV AC0, dbl(*AR3) || AADD #16, AR3
     let store = encode_bits(
@@ -381,13 +381,22 @@ fn revision_2_has_the_packets_of_table_6_1_s_rows() {
             continue;
         }
         let bytes = encode_memory(&ea, &eb, x, y).unwrap().bytes().to_vec();
-        let same = |e: &Encoded| decode_with(e.bytes(), Rows::Rev2).form == decode(e.bytes()).form;
+        let own = |e: &Encoded| decode_with(e.bytes(), Rows::Rev2).known().map(|k| k.row);
         let (l3, r2) = (decode(&bytes), decode_with(&bytes, Rows::Rev2));
-        if same(&ea) && same(&eb) {
-            assert_eq!(r2.len, l3.len, "{bytes:02X?}");
-            assert_eq!(r2.soft_dual(), l3.soft_dual(), "{bytes:02X?}");
-        } else {
+        let (Some(ra), Some(rb)) = (own(&ea), own(&eb)) else {
             assert_eq!(r2.form, Form::Unknown(Unknown::Head(bytes[0])), "{bytes:02X?}");
+            continue;
+        };
+        assert_eq!(r2.len, l3.len, "{bytes:02X?}");
+        let p = r2.soft_dual().expect("a packet of revision 2's rows");
+        let row = |i: &ngfxe_isa_c55x::decode::Insn| i.known().map(|k| k.row);
+        assert_eq!(
+            (row(&p.first.insn), row(&p.second.insn)),
+            (Some(ra), Some(rb)),
+            "{bytes:02X?}"
+        );
+        if (usize::from(ra), usize::from(rb)) == (a, b) {
+            assert_eq!(r2.soft_dual(), l3.soft_dual(), "{bytes:02X?}");
         }
     }
     let xa = encode_bits(
@@ -408,13 +417,48 @@ fn revision_2_has_the_packets_of_table_6_1_s_rows() {
         .soft_dual()
         .expect("the Lead3 reads MOV RETA there");
     assert_eq!(l3.first.insn.row().map(|r| r.bits), Some("11101011 MMMMMMMM xxxx01xx")); // not-a-model-name: an opcode bit pattern
-    // MOV XAR3, dbl(Xmem) || MOV Ymem, AC1
-    let load = encode_bits("1010DDDD MMMMMMMM", &[(b'D', 1), (b'M', 0x61)], false, None, &[]).unwrap();
-    let refused = encode_memory(&xa, &load, 0x18, 0x08).unwrap();
-    assert_eq!(
-        decode_with(refused.bytes(), Rows::Rev2).form,
-        Form::Unknown(Unknown::Head(0x8E))
-    );
+}
+
+/// The rows of an extended register are members in revision 2's reading, before a memory second as before a MAR
+/// (`R2-SOFT-DUAL`), and none in the Lead3's, which has no such row (`L3-XAR`).
+#[test]
+fn revision_2_s_members_name_extended_registers() {
+    const AMAR: &str = "11101100 MMMMMMMM YYYY1110"; // not-a-model-name: an opcode bit pattern
+    const LOAD: &str = "11101101 MMMMMMMM YYYY1111"; // not-a-model-name: an opcode bit pattern
+    const STORE: &str = "11101101 MMMMMMMM XXXX0101"; // not-a-model-name: an opcode bit pattern
+    const TOOLS_STORE: &str = "11101011 MMMMMMMM XXXX0101"; // not-a-model-name: an opcode bit pattern
+    let e = |bits: &str, x: u32| {
+        let letter = if bits.contains('Y') { b'Y' } else { b'X' };
+        encode_bits(bits, &[(b'M', 0x61), (letter, x)], false, None, &[]).unwrap()
+    };
+    let two = |bytes: &[u8]| {
+        let i = decode_with(bytes, Rows::Rev2);
+        let p = i
+            .soft_dual()
+            .unwrap_or_else(|| panic!("{bytes:02X?} is no packet of revision 2's"));
+        assert_eq!(usize::from(i.len), bytes.len());
+        (
+            p.first.insn.row().expect("a row").bits,
+            p.first.dual,
+            p.second.insn.row().expect("a row").bits,
+            p.second.dual,
+        )
+    };
+    // AMAR *AR2, XAR6 || AMAR *AR7, XAR0: two codebook pointers from two buffers' in one packet
+    let marks = encode_memory(&e(AMAR, 14), &e(AMAR, 8), 0x10, 0x38).unwrap();
+    assert_eq!(marks.bytes(), [0x8E, 0x43, 0x8C, 0xEC, 0xEE, 0x8E]);
+    assert_eq!(two(marks.bytes()), (AMAR, Some(0x10), AMAR, Some(0x38)));
+    assert_eq!(decode(marks.bytes()).form, Form::Unknown(Unknown::Head(0x8E)));
+    // each of them beside a load of a word, on either side
+    let word = encode_bits("1010DDDD MMMMMMMM", &[(b'D', 1), (b'M', 0x61)], false, None, &[]).unwrap();
+    for bits in [AMAR, LOAD, STORE, TOOLS_STORE] {
+        let x = e(bits, 11);
+        assert_eq!(two(encode_memory(&x, &word, 0x18, 0x08).unwrap().bytes()).0, bits);
+        assert_eq!(two(encode_memory(&word, &x, 0x18, 0x08).unwrap().bytes()).2, bits);
+        // and before AADD #2, AR3
+        let mar = encode_bits("0001010E PPPPPPPP DDDD0100", &[(b'P', 2), (b'D', 11)], false, None, &[]).unwrap();
+        assert_eq!(two(encode_mar(&x, &mar).unwrap().bytes()).0, bits);
+    }
 }
 
 /// Every member row the classes allow decodes as a member (the packet's shape permitting), and the placeholder byte

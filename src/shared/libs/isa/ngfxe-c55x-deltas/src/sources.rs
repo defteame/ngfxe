@@ -215,6 +215,15 @@ pub const SOURCES: &[Source] = &[
                windows over the whole image, not reached sites",
     },
     Source {
+        id: "omap-coders",
+        title: "the speech, music and picture coders an OMAP1510 phone loads into the same DSP, read apart from the \
+                tests (never in the tree)",
+        at: "the phone's own files",
+        sha256: "",
+        note: "17 program files of one phone and 21 of a second, most of them the same; counts are of the first's \
+               instructions in a linear listing of each file's code, not executions",
+    },
+    Source {
         id: "firmware",
         title: "the six target builds' DSP images, read at test time (never in the tree)",
         at: "NGFXE_CACHE/dies",
