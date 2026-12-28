@@ -9,6 +9,7 @@
 mod support;
 
 use ngfxe_cpu_arm::Ti925tCaches;
+use ngfxe_cpu_arm::arch::UNITS;
 use ngfxe_emu_core::build::LaidMedia;
 use ngfxe_emu_core::surface::{Applied, Input, PhoneIo as _};
 use ngfxe_emu_core::{DiagEvent, Node as _, NodeRun, RunExit, Time};
@@ -19,7 +20,7 @@ use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::keys::{DOOR, GLASS, LID};
 use ngfxe_node_omap1::map::CONFIG;
 use ngfxe_node_omap1::screens::Port;
-use ngfxe_node_omap1::{DOC_SLOT, MMC_SLOT, Omap1Node, SDRAM_BASE};
+use ngfxe_node_omap1::{DOC_SLOT, MMC_SLOT, Omap1Node, SDRAM_BASE, TIME_BASE};
 use ngfxe_part_audio::aic23b;
 use ngfxe_part_mem::docg3::{self, reg};
 use support::{bytes, ms};
@@ -242,6 +243,21 @@ fn a_waiting_program_counts_its_timer_s_interrupts() {
     assert_eq!(word(&n, RESULT), 10, "one a millisecond");
     let steps = n.core().counts().steps;
     assert!(steps < 1_000, "{steps} instructions: the MPU waits between them");
+    // what it waited and what it ran, by the core's own count of its cycles, are the whole time
+    let both = |n: &Omap1Node| {
+        let (num, den) = n.core().clock().ratio();
+        let ran = n.core().census().units * num / (den * u64::from(UNITS)) / (TIME_BASE.master_hz() / 1_000_000);
+        (n.waited_us().unwrap(), ran)
+    };
+    let (waited, ran) = both(&n);
+    assert!((waited + ran).abs_diff(10_500) <= 2, "{waited} us waited, {ran} us ran");
+    assert!(waited > 9_000, "{waited} of 10,500 us");
+    // a node loaded from it counts on from there
+    let state = saved(&mut n);
+    let mut later = restored(ticking(), &state);
+    run(&mut later, ms(12));
+    let (waited, ran) = both(&later);
+    assert!((waited + ran).abs_diff(1_500) <= 2, "{waited} us waited, {ran} us ran");
 }
 
 #[test]
@@ -260,6 +276,9 @@ fn the_state_does_not_depend_on_how_the_run_is_cut() {
     for ((name, a), b) in names.iter().zip(saved(&mut whole)).zip(saved(&mut cut)) {
         assert!(a == b, "{name} differs");
     }
+    // nor does the time it waited, a count beside its state
+    let [a, b] = [&whole, &cut].map(|n| n.waited_us().unwrap());
+    assert!(a.abs_diff(b) <= 1, "{a} and {b} us");
 }
 
 /// `n` with every section of `state` loaded.

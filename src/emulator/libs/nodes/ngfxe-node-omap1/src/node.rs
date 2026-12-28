@@ -19,6 +19,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use ngfxe_cpu_arm::arch::UNITS;
 use ngfxe_cpu_arm::{Arm, Ti925tPagesLe};
 use ngfxe_emu_bus::SpaceState;
 use ngfxe_emu_core::build::NodeRefusal;
@@ -145,6 +146,44 @@ pub struct Omap1Node {
     secs: Vec<Sec>,
     /// The board's keys on the node: each key's index in the board's set and its wire.
     pub(crate) keys: Vec<(u16, KeyLine)>,
+    /// How long the MPU has stood waiting ([`PhoneIo::waited_us`]).
+    rest: Rest,
+}
+
+/// How long a core has stood waiting: a count, not state. It costs nothing while the core runs, for it is asked where a
+/// gate was closed, before the clock changes and after a load.
+#[derive(Default)]
+struct Rest {
+    /// The waiting so far, in the time base's ticks.
+    waited: u64,
+    /// The time the core's instructions and waits counted here reach.
+    to: Time,
+    /// The core's census then: the eighths of a cycle it had run.
+    units: u64,
+}
+
+impl Rest {
+    /// Takes in what the core ran since the last look, all of it at the clock it still has.
+    fn ran(&mut self, cpu: &Mpu) {
+        let units = cpu.census().units;
+        let (num, den) = cpu.clock().ratio();
+        let ran = units.wrapping_sub(self.units).saturating_mul(num) / (den * u64::from(UNITS));
+        self.to = self.to.saturating_add(ran);
+        self.units = units;
+    }
+
+    /// The core's gate was closed at `limit`: what it did not run until then it waited.
+    fn gated(&mut self, cpu: &Mpu, limit: Time) {
+        self.ran(cpu);
+        self.waited += limit.0.saturating_sub(self.to.0);
+        self.to = self.to.max(limit);
+    }
+
+    /// The core was loaded at `now`: the count goes on from there.
+    fn loaded(&mut self, cpu: &Mpu, now: Time) {
+        self.to = now;
+        self.units = cpu.census().units;
+    }
 }
 
 impl Omap1Node {
@@ -165,6 +204,7 @@ impl Omap1Node {
             decls,
             secs,
             keys,
+            rest: Rest::default(),
         };
         n.fab.device_phase(Time::ZERO);
         n.sync();
@@ -197,6 +237,7 @@ impl Omap1Node {
     fn sync(&mut self) {
         let f = &mut *self.fab;
         if let Some(clock) = f.mpu_clock.take() {
+            self.rest.ran(&self.cpu);
             self.cpu.set_clock(clock);
         }
         if core::mem::take(&mut f.woken) && self.cpu.local() < f.now() {
@@ -617,6 +658,7 @@ impl Node for Omap1Node {
         self.fab.loaded();
         self.cpu.set_rate(self.fab.tree.mpu);
         self.cpu.drop_window();
+        self.rest.loaded(&self.cpu, self.fab.now());
         self.sync();
     }
 
@@ -660,7 +702,11 @@ impl NodeRun for Omap1Node {
                 RunOn::run(&mut *self.cpu, &mut *self.fab, limit)
             };
             match exit {
-                RunExit::Limit | RunExit::Gated => self.phase(limit),
+                RunExit::Limit => self.phase(limit),
+                RunExit::Gated => {
+                    self.rest.gated(&self.cpu, limit);
+                    self.phase(limit);
+                }
                 // the access's own time, past `limit` where the instruction started before it: a cut moves nothing
                 RunExit::Yield => self.phase(self.fab.reached().max(now)),
                 stop => {
@@ -757,6 +803,10 @@ impl PhoneIo for Omap1Node {
 
     fn switch(&self, id: u16) -> Option<u8> {
         self.switch_at(id)
+    }
+
+    fn waited_us(&self) -> Option<u64> {
+        Some(self.rest.waited / (crate::TIME_BASE.master_hz() / 1_000_000))
     }
 
     fn report(&mut self, ask: &ReportAsk<'_>, out: &mut Vec<ReportSection>) {

@@ -342,6 +342,8 @@ fn the_driver_runs_the_9500_from_its_two_files() {
         slice(&mut p, &mut h);
     }
     eprintln!("up: power, display light, keypad light {:?}", h.light);
+    let rests = p.session().mcu_asleep_share();
+    eprintln!("the busier processor slept {rests:?} per mille of the last second");
     for (to, drawn) in [(1, false), (0, true)] {
         p.command(PhoneCmd::Pose(to), &mut h);
         let until = h.now + LID_S * 1_000_000;
