@@ -35,16 +35,19 @@
 //! §6.11.2 states for a buffer are: a size of at least one word; an index from 0 to BK − 1; an offset or a programmed
 //! step (a constant, T0, AR0, T1) of at most BK − 1 in absolute value; BSAxx plus the pointer not past FFFFh. They
 //! define nothing when broken ("make sure…", "must not…", "not supported"), so a broken one stops the core
-//! ([`circ_check`]) \[C:doc\]. But one, on revision 2: with a size of 0 a circular pointer moves as a linear one (the
-//! delta register's `R2-CIRC-ZERO` \[D\]: a speech encoder walks its tables so).
+//! ([`circ_check`]) \[C:doc\], but where the programs show what the chip does:
 //!
-//! The Lead3 holds the index to no range (the delta register's `L3-CIRC-INDEX` \[D\]): an operand that leaves its
-//! pointer where it is addresses BSAxx plus the pointer, whatever the pointer and the buffer's size, as two firmwares'
-//! speech filters need (their `*AR7` is the MMR AC3H, its BK47 another routine's or never written); one that moves it
-//! makes the one comparison and the one correction of US 6,363,470's Table 2 \[R\] from wherever the index is. A move
-//! still needs a buffer of a word and a step of at most the whole buffer, a programmed one too (`L3-CIRC-STEP` \[D\]: a
-//! ring's reader steps back by its fill, which is BK when the ring is full): from any index of N bits, one correction
-//! then leaves an index of N bits.
+//! - The index is held to no range (the delta register's `L3-CIRC-INDEX` and `R2-CIRC-INDEX` \[D\]). An operand that
+//!   leaves its pointer where it is addresses BSAxx plus the pointer, whatever the pointer and the buffer's size, as two
+//!   firmwares' speech filters need (their `*AR7` is the MMR AC3H, its BK47 another routine's or never written); one
+//!   that moves it makes the one comparison and the one correction of US 6,363,470's Table 2 \[R\] from wherever the
+//!   index is, as a music decoder needs whose pointer stands at BK before it steps back.
+//! - On revision 2 a pointer moves as a linear one with a size of 0 (`R2-CIRC-ZERO` \[D\]: a speech encoder walks its
+//!   tables so).
+//! - On the Lead3 a programmed step may be the whole buffer (`L3-CIRC-STEP` \[D\]: a ring's reader steps back by its
+//!   fill, which is BK when the ring is full).
+//!
+//! From any index of N bits, one correction after such a step leaves an index of N bits.
 //!
 //! BOFxx or BSAxx: the Lead3's era names the start registers BOFxx (US 6,363,470, TI's 1998 filing), where the physical
 //! address is the offset added to the pointer, whose high bits are kept \[R\]. That is revision 2's BSAxx rule
@@ -257,31 +260,24 @@ fn circ_step_at(v: u16, step: i32, bk: u16, late: bool) -> u16 {
     (v & !mask) | ((moved as u16) & mask)
 }
 
-/// Whether pointer `v` of a circular buffer of `bk` words may be moved by `step` (programmed: an offset, a constant,
-/// T0, AR0, T1; else the ±1 or ±2 of an increment or a decrement), by SPRU371F §6.11.2's rules \[C:doc\]: the buffer
-/// holds a word ("initialize the … buffer size register"; the Lead3 only: revision 2's of no words holds the pointer to
-/// nothing, `R2-CIRC-ZERO`), the index ([`circ_step`]) is inside it ("load the selected
-/// pointer … with a value from 0 to (buffer size − 1)"; revision 2 only: the Lead3 holds it to no range,
-/// `L3-CIRC-INDEX`), a programmed step is at most `bk` − 1 in absolute value ("make sure that the absolute value of
-/// that amount is less than or equal to (buffer size − 1)"; revision 2 only: the Lead3's may be `bk`, `L3-CIRC-STEP`),
-/// a fixed one at most `bk` (one subtraction or addition moves an index inside the buffer back inside).
+/// Whether a pointer of a circular buffer of `bk` words may be moved by `step` (programmed: an offset, a constant, T0,
+/// AR0, T1; else the ±1 or ±2 of an increment or a decrement), by SPRU371F §6.11.2's rules \[C:doc\]: the buffer holds
+/// a word ("initialize the … buffer size register"; the Lead3 only: revision 2's of no words holds the pointer to
+/// nothing, `R2-CIRC-ZERO`), a programmed step is at most `bk` − 1 in absolute value ("make sure that the absolute
+/// value of that amount is less than or equal to (buffer size − 1)"; revision 2 only: the Lead3's may be `bk`,
+/// `L3-CIRC-STEP`), a fixed one at most `bk` (one subtraction or addition moves an index inside the buffer back
+/// inside). The rule for the index ("load the selected pointer … with a value from 0 to (buffer size − 1)") stops
+/// nothing (`L3-CIRC-INDEX`, `R2-CIRC-INDEX`).
 ///
 /// # Errors
 /// [`Stop::Invalid`] naming the broken rule: the ISS stops where no source decides.
-pub fn circ_check(page: PageModel, v: u16, step: i32, bk: u16, programmed: bool) -> Result<(), Stop> {
+pub fn circ_check(page: PageModel, step: i32, bk: u16, programmed: bool) -> Result<(), Stop> {
     if bk == 0 {
         if page == PageModel::Rev2 {
             return Ok(());
         }
         return Err(Stop::Invalid(
             "circular addressing with a zero buffer size (SPRU371F §6.11.2: undefined)",
-        ));
-    }
-    let n = 16 - bk.leading_zeros();
-    let mask = if n >= 16 { u16::MAX } else { (1u16 << n) - 1 };
-    if page == PageModel::Rev2 && v & mask >= bk {
-        return Err(Stop::Invalid(
-            "a circular pointer whose index is outside its buffer (SPRU371F §6.11.2: undefined)",
         ));
     }
     let limit = if programmed && page == PageModel::Rev2 {

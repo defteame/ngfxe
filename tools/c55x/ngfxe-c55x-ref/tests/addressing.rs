@@ -169,10 +169,9 @@ fn a_step_past_the_buffer_stops_and_one_in_a_buffer_of_none_is_linear() {
 }
 
 /// SPRU371F §6.11.2 bounds offsets and "a programmed amount (supplied by a constant or by T0, AR0, or T1)" by BK - 1;
-/// the fixed +/-1 of `*ARn+` is none, so a buffer of one word wraps it back to index 0, while T0 = BK = 1 stops; and
-/// under revision 2 a pointer outside its buffer stops even where the operand does not move it.
+/// the fixed +/-1 of `*ARn+` is none, so a buffer of one word wraps it back to index 0, while T0 = BK = 1 stops.
 #[test]
-fn circular_fixed_steps_and_the_index_on_every_use() {
+fn circular_fixed_steps_and_programmed_ones() {
     let run = |bk: u16, t0: u16, ar1: u16, mode: u32| {
         let mut st = state(R);
         (st.bk[0], st.t[0], st.ar[1], st.arh[1]) = (bk, t0, ar1, 1);
@@ -186,55 +185,66 @@ fn circular_fixed_steps_and_the_index_on_every_use() {
         run(1, 1, 0x0A00, ar_t0(1)).0,
         Outcome::Stop(Stop::Unspecified { .. })
     ));
-    assert!(matches!(
-        run(4, 0, 0x0A05, ar(1)).0,
-        Outcome::Stop(Stop::Unspecified { .. })
-    ));
 }
 
-/// The delta register's `L3-CIRC-INDEX` (adopted [D]): under the Lead3 a circular pointer's index may be anywhere.
+/// The delta register's `L3-CIRC-INDEX` and `R2-CIRC-INDEX` (adopted [D]): a circular pointer's index may be anywhere.
 /// `*AR1` is BSA01 + AR1 for index 41 of 32 words, index 9 of 8 and a buffer of none; a move corrects once (US
-/// 6,363,470's Table 2 [R]): 41 + 1 - 32 = 10, 41 - 1 = 40 left alone, a step of 0 compared too (41 - 32 = 9). A step
-/// of the whole buffer, up or down, is corrected back to where it began (`L3-CIRC-STEP`). What still stops: a move with
-/// BK = 0, and a step past BK.
+/// 6,363,470's Table 2 [R]): 41 + 1 - 32 = 10, 41 - 1 = 40 left alone, a step of 0 compared too (41 - 32 = 9), 400h of
+/// 400h words back by 40h without a correction. A step of the whole buffer, up or down, is corrected back to where it
+/// began under the Lead3 (`L3-CIRC-STEP`). What still stops: a step past BK, one of BK under revision 2, and under the
+/// Lead3 a move with BK = 0.
 #[test]
-fn the_lead3_holds_a_circular_pointer_to_no_range() {
-    let run = |bk: u16, t0: u16, ar1: u16, mode: u32| {
-        let mut st = state(L3);
+fn a_circular_pointer_is_held_to_no_range() {
+    let run = |model: PageModel, bk: u16, t0: u16, ar1: u16, mode: u32| {
+        let mut st = state(model);
         (st.bk[0], st.bsa[0], st.t[0], st.ar[1]) = (bk, 0x0A00, t0, ar1);
-        ar_page(L3, &mut st, 1, 1);
-        setf(L3, &mut st, Flag::Arlc(1), true);
-        let mut m = machine(L3, st, tagged(0x01_0A00, 0x1400), &enc(L3, 229, &[tr(1), mode]));
+        ar_page(model, &mut st, 1, 1);
+        setf(model, &mut st, Flag::Arlc(1), true);
+        let mut m = machine(model, st, tagged(0x01_0A00, 0x1400), &enc(model, 229, &[tr(1), mode]));
         let o = m.step(&Lines::default());
         (o, m.st.t[1], m.st.ar[1])
     };
-    for bk in [32, 8, 0] {
-        assert_eq!(
-            run(bk, 0, 0x29, ar(1)),
-            (Outcome::Retired, tag(0x0A29), 0x29),
-            "BK {bk}"
-        );
-    }
-    for (bk, t0, from, mode, after) in [
-        (32u16, 0u16, 0x29u16, ar_inc(1), 10u16),
-        (32, 0xFFFF, 0x29, ar_t0(1), 40),
-        (32, 0, 0x29, ar_t0(1), 9),
-        (33, 32, 0x123F, ar_t0(1), 0x123E),
-        (41, 41, 0x1200, ar_t0(1), 0x1200),
-        (41, 0xFFD7, 0x1200, ar_t0(1), 0x1200),
-    ] {
-        assert_eq!(
-            run(bk, t0, from, mode),
-            (Outcome::Retired, tag(0x0A00 + u32::from(from)), after),
-            "BK {bk}, T0 {t0:04X}, AR1 {from:04X}"
-        );
-    }
-    for (bk, t0, mode) in [(0, 0, ar_inc(1)), (32, 33, ar_t0(1))] {
+    let stops = |model, bk, t0, mode| {
         assert!(
-            matches!(run(bk, t0, 0x29, mode).0, Outcome::Stop(Stop::Unspecified { .. })),
-            "BK {bk}, T0 {t0}"
+            matches!(
+                run(model, bk, t0, 0x29, mode).0,
+                Outcome::Stop(Stop::Unspecified { .. })
+            ),
+            "{model:?}: BK {bk}, T0 {t0:04X}"
         );
+    };
+    for model in BOTH {
+        for bk in [32, 8, 0] {
+            assert_eq!(
+                run(model, bk, 0, 0x29, ar(1)),
+                (Outcome::Retired, tag(0x0A29), 0x29),
+                "{model:?}: BK {bk}"
+            );
+        }
+        for (bk, t0, from, mode, after) in [
+            (32u16, 0u16, 0x29u16, ar_inc(1), 10u16),
+            (32, 0xFFFF, 0x29, ar_t0(1), 40),
+            (32, 0, 0x29, ar_t0(1), 9),
+            (33, 32, 0x123F, ar_t0(1), 0x123E),
+            (0x400, 0xFFC0, 0x400, ar_t0(1), 0x3C0),
+        ] {
+            assert_eq!(
+                run(model, bk, t0, from, mode),
+                (Outcome::Retired, tag(0x0A00 + u32::from(from)), after),
+                "{model:?}: BK {bk}, T0 {t0:04X}, AR1 {from:04X}"
+            );
+        }
+        stops(model, 32, 33, ar_t0(1));
     }
+    for t0 in [41, 0xFFD7] {
+        assert_eq!(
+            run(L3, 41, t0, 0x1200, ar_t0(1)),
+            (Outcome::Retired, tag(0x1C00), 0x1200),
+            "T0 {t0:04X}"
+        );
+        stops(R, 41, t0, ar_t0(1));
+    }
+    stops(L3, 0, 0, ar_inc(1));
 }
 
 /// SPRU371F §6.5.3.9: `*(AR4 + T0B)` with T0 = 8 visits a 16-point FFT's bit-reversed order; §6.5.3.10 steps back.

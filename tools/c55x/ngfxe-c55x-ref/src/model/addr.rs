@@ -13,17 +13,17 @@
 //!   smallest with 2^N > BK; a step wraps it by +/-BK inside `[0, BK)`; the pointer keeps its high bits; the address
 //!   is the page and `BSA + pointer`. An offset (`*ARn(T0)`, `*ARn(#K16)`, `*ARn(short(#k3))`) wraps the same way
 //!   ("both pointer modification and address generation are ... circular", SPRU375G p. 3-7) [S for the offsets].
-//!   The contract the manual states — BK != 0, an index inside the buffer whenever the pointer is used, an offset or
-//!   a programmed amount (a constant, T0, AR0, T1) of at most BK - 1 in absolute value, a BSA addition that stays
-//!   below 10000h — stops as `Unspecified` when broken (SPRU371F §6.11.2). The +/-1 or +/-2 of an increment or a
+//!   The contract the manual states — BK != 0, an offset or a programmed amount (a constant, T0, AR0, T1) of at most
+//!   BK - 1 in absolute value, a BSA addition that stays below 10000h — stops as `Unspecified` when broken (SPRU371F
+//!   §6.11.2), but for its index inside the buffer (next item). The +/-1 or +/-2 of an increment or a
 //!   decrement is no programmed amount (the text names offsets and "a programmed amount (supplied by a constant or
 //!   by T0, AR0, or T1)"): one of at most BK is defined by the one wrap \[C\]. With BK = 0 the pointer moves as a linear
 //!   one, held to nothing (the delta register's `R2-CIRC-ZERO` \[D\], adopted), under `Rev2` only.
-//! - Under `Lead3Mdp` the index may be anywhere (the delta register's `L3-CIRC-INDEX` \[D\], adopted): an operand that
-//!   leaves its pointer alone reads `BSA + pointer` whatever BK holds, 0 included; one that moves or offsets it adds
-//!   its step to the index and corrects once by BK, as US 6,363,470's Table 2 writes it \[R\]. What a move still needs:
-//!   BK != 0 and an amount of at most BK, a programmed one too (`L3-CIRC-STEP` \[D\], adopted: the whole buffer brings
-//!   the index back to where it was); the sum past FFFFh stops as before.
+//! - The index may be anywhere (the delta register's `L3-CIRC-INDEX` and `R2-CIRC-INDEX` \[D\], adopted): an operand
+//!   that leaves its pointer alone reads `BSA + pointer` whatever BK holds, 0 included; one that moves or offsets it
+//!   adds its step to the index and corrects once by BK, as US 6,363,470's Table 2 writes it \[R\]. What a move still
+//!   needs under `Lead3Mdp`: BK != 0 and an amount of at most BK, a programmed one too (`L3-CIRC-STEP` \[D\], adopted:
+//!   the whole buffer brings the index back to where it was); the sum past FFFFh stops as before.
 //! - Bit-reverse modes on a circular pointer: the address is `BSA + ARn` (p. 3-10) \[C\], and ARn moves with reverse
 //!   carry as a linear pointer does and is held to no buffer -- BK and the index rules do not apply, a sum past FFFFh
 //!   still stops (the delta register's `L3-REV-CIRC` and, for `Rev2`, `R2-REV-CIRC` \[D\]).
@@ -314,8 +314,7 @@ impl Ctx<'_> {
 /// `programmed` step (an offset, a constant, T0, AR0, T1) of at most BK - 1 under `Rev2`, any other of at most BK.
 ///
 /// # Errors
-/// When the manuals' contract is broken (under `Lead3Mdp` BK = 0, which is linear under `Rev2`; a step past its limit;
-/// under `Rev2` an index outside the buffer).
+/// When the manuals' contract is broken (under `Lead3Mdp` BK = 0, which is linear under `Rev2`; a step past its limit).
 pub fn circ(model: PageModel, p: u16, step: i32, bk: u16, programmed: bool) -> Result<u16, Undef> {
     circ_at(model, p, step, bk, programmed, false)
 }
@@ -333,9 +332,6 @@ fn circ_at(model: PageModel, p: u16, step: i32, bk: u16, programmed: bool, late:
     let n = 16 - bk.leading_zeros();
     let mask: u32 = (1u32 << n) - 1;
     let idx = u32::from(p) & mask;
-    if model == PageModel::Rev2 && idx >= u32::from(bk) {
-        return Err("a circular pointer outside its buffer");
-    }
     let short = programmed && model == PageModel::Rev2;
     let limit = u32::from(bk) - u32::from(short);
     if step.unsigned_abs() > limit {
@@ -554,14 +550,11 @@ fn generate(
             Ok(v.wrapping_add(d as u16))
         }
     };
-    // revision 2 holds a circular pointer inside its buffer whatever the operand does with it (SPRU371F §6.11.2 step
-    // 5); the Lead3 holds none: an unmoved one is BSA + pointer, a moved one Table 2's (the delta register's
-    // L3-CIRC-INDEX [D]). A bit-reverse operand moves its pointer with reverse carry as a linear one on both, BK not
-    // read (L3-REV-CIRC [D]: the firmware's FFT copies its output in bit-reversed order through a circular AR2, its
-    // index running to 254 with BK03 = 24 at the boot's call; R2-REV-CIRC [D]: an OMAP phone's through a circular AR1)
-    if circular && rev.is_none() && c.cfg.model == PageModel::Rev2 {
-        circ(c.cfg.model, p, 0, bk, false)?;
-    }
+    // no circular pointer is held inside its buffer: an unmoved one is BSA + pointer, a moved one Table 2's (the delta
+    // register's L3-CIRC-INDEX and R2-CIRC-INDEX [D]). A bit-reverse operand moves its pointer with reverse carry as a
+    // linear one, BK not read (L3-REV-CIRC [D]: the firmware's FFT copies its output in bit-reversed order through a
+    // circular AR2, its index running to 254 with BK03 = 24 at the boot's call; R2-REV-CIRC [D]: an OMAP phone's
+    // through a circular AR1)
     let (offset, newp): (u16, Option<u16>) = if let Some((amount, sub)) = rev {
         // The mutation tests' BitRevWidth (the `faults` feature only): the reverse carry over bits 15-1, bit 0 kept
         let r = if c.cfg.fault(Fault::BitRevWidth) {

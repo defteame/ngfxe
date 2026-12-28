@@ -737,8 +737,8 @@ pub fn memory_rows() -> Vec<u16> {
 }
 
 /// Sets every pointer's linear/circular bit and, for circular, puts every pointer inside a valid buffer; one state in
-/// four under the Lead3 anywhere its index's bits reach (the delta register's `L3-CIRC-INDEX`). T0 and T1 are steps the
-/// model allows: up to the whole buffer under the Lead3 (`L3-CIRC-STEP`), a word less under revision 2.
+/// four anywhere its index's bits reach (the delta register's `L3-CIRC-INDEX` and `R2-CIRC-INDEX`). T0 and T1 are steps
+/// the model allows: up to the whole buffer under the Lead3 (`L3-CIRC-STEP`), a word less under revision 2.
 fn circular(rng: &mut Rng, model: PageModel, st: &mut MachineState, on: bool) {
     for n in 0..8 {
         set_flag(model, st, Flag::Arlc(n), on);
@@ -748,7 +748,7 @@ fn circular(rng: &mut Rng, model: PageModel, st: &mut MachineState, on: bool) {
         let bk = 2 + rng.below(15) as u16;
         st.bk = [bk; 3];
         let mask = (1u16 << (16 - bk.leading_zeros())) - 1;
-        let outside = model == PageModel::Lead3Mdp && rng.chance(1, 4);
+        let outside = rng.chance(1, 4);
         let indices = if outside { u64::from(mask) + 1 } else { u64::from(bk) };
         for p in st.ar.iter_mut().chain(core::iter::once(&mut st.cdp)) {
             *p = (*p & !mask & 0x7FFF) | rng.below(indices) as u16;

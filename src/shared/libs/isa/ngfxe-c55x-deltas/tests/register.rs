@@ -311,7 +311,25 @@ fn the_rows_added_since_are_there() {
             "L3-CIRC-INDEX: no {source} [{tag:?}]"
         );
     }
-    assert!(ci.hypothesis.contains("revision 2 keeps the manual's rule"));
+    assert!(ci.hypothesis.contains("R2-CIRC-INDEX"));
+    // The same on revision 2: the patent's algorithm and a music decoder's filter, whose pointer stands at its ring's
+    // size
+    let ri = entry("R2-CIRC-INDEX").expect("R2-CIRC-INDEX");
+    assert_eq!(
+        (ri.kind, ri.standing, ri.tag),
+        (Kind::Behaviour, Standing::Adopted, Tag::D)
+    );
+    for (source, tag) in [
+        ("SPRU371F", Tag::C),
+        ("US6363470", Tag::R),
+        ("omap-coders", Tag::C),
+        ("omap-coders", Tag::D),
+    ] {
+        assert!(
+            ri.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "R2-CIRC-INDEX: no {source} [{tag:?}]"
+        );
+    }
     // A programmed step of the whole buffer -- the manual's bound and the patent's algorithm against a ring's reader,
     // which steps back by the fill of a full ring
     let cs = entry("L3-CIRC-STEP").expect("L3-CIRC-STEP");

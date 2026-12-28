@@ -136,20 +136,14 @@ fn circular_stage<B: C55xBus, const P: bool>(
     let (bk, bsa) = buffer(r, c54cm && !x.fault(Fault::C54cmBk), p);
     let late = x.fault(Fault::CircWrap);
     let narrow = x.fault(Fault::BitRevWidth);
-    let lead3 = x.cfg().page == PageModel::Lead3Mdp;
     // a move: a programmed step (an offset, a constant, T0, AR0, T1), or the size's fixed ±1/±2
     let step = |from: u16, d: i32, programmed: bool| -> Result<u16, Stop> {
-        circ_check(x.cfg().page, from, d, bk, programmed)?;
+        circ_check(x.cfg().page, d, bk, programmed)?;
         Ok(circ_step_at(from, d, bk, late))
     };
     let signed = |w: u16| i32::from(w as i16);
-    // a bit-reversed operand's pointer is no circular pointer and has no buffer's rules (L3-REV-CIRC, R2-REV-CIRC)
-    let reversed = matches!(m, Modifier::PostAddT0B | Modifier::PostSubT0B);
-    if !lead3 && !reversed {
-        // the pointer is in its buffer whatever the operand does with it; under the Lead3 only a move has rules
-        // (L3-CIRC-INDEX)
-        circ_check(x.cfg().page, v, 0, bk, false)?;
-    }
+    // only a move has a buffer's rules: an unmoved pointer addresses BSAxx + pointer from wherever it is
+    // (L3-CIRC-INDEX, R2-CIRC-INDEX), and a bit-reversed one is held to no buffer (L3-REV-CIRC, R2-REV-CIRC)
     let (index, update) = match m {
         Modifier::None => (v, None),
         Modifier::PostInc => (v, Some(step(v, unit, false)?)),

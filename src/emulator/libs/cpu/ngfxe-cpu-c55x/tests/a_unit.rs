@@ -167,6 +167,22 @@ fn the_reader_of_a_full_ring_steps_back_by_the_whole_buffer() {
 }
 
 #[test]
+fn a_pointer_at_its_rings_size_steps_back_into_it() {
+    // R2-CIRC-INDEX's evidence, the filter of a music decoder: a ring of BK03 = 400h words, its place 3C0h, and AR3 set
+    // to the place and 40h by a plain ADD, which is the ring's size; ASUB T2, AR3 takes the 40h off again
+    for cfg in [Config::rev2(), Config::lead3()] {
+        let mut a = Asm::default();
+        a.ins("0001010E SSSSxxxx DDDD0010", &[(b'S', 6), (b'D', 11)], None, &[]);
+        let (mut c, mut bus) = core(cfg, &a);
+        set(&mut c, Mode::Ar3lc, true);
+        let r = c.regs_mut();
+        (r.bk, r.ar[3], r.t[2]) = ([0x400, 0x400, 0], 0x400, 0x40);
+        step(&mut c, &mut bus);
+        assert_eq!(c.regs().ar[3], 0x3C0, "{:?}", cfg.page);
+    }
+}
+
+#[test]
 fn aadd_k8_sp_moves_ssp_in_revision_2s_32_bit_stack_only() {
     // p. 5-6: SP + K8 sign-extended; SSP too in revision 2's 32-bit configuration. The Lead3 moves SP alone: its SSP
     // follows the stack operations only (the firmware's vector-9 and vector-10 handlers and main's large frame; a push

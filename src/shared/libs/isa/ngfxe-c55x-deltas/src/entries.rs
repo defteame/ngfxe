@@ -2007,8 +2007,8 @@ pub const ENTRIES: &[Entry] = &[
             whatever the pointer and BKxx hold, BKxx = 0 included [D]; one that moves or offsets it adds its step to \
             the index (the pointer's N low bits, 2^N the least above BKxx) and corrects once by BKxx, as Table 2 has \
             it, from any index [R]: a step the manual allows then always leaves an index of N bits; a move with BKxx \
-            = 0, a step past the manual's bound and BSAxx + pointer past FFFFh still stop; revision 2 keeps the \
-            manual's rule, its silicon unmeasured [U], but for a buffer of no words (R2-CIRC-ZERO)",
+            = 0, a step past the manual's bound and BSAxx + pointer past FFFFh still stop; revision 2 has a rule of \
+            its own for the index (R2-CIRC-INDEX) and for a buffer of no words (R2-CIRC-ZERO)",
         test: "the core's tests/addressing.rs and the reference's tests/addressing.rs (a pointer outside its buffer, \
             unmoved and moved, under each model; the filter's read of AC3H), and the N-version suites' mode matrices \
             with indices outside the buffer",
@@ -2053,6 +2053,49 @@ pub const ENTRIES: &[Entry] = &[
         test: "the core's tests/addressing.rs and the reference's tests/addressing.rs; the row differential and the \
             mode matrices, whose buffer sizes have 0 among them; the encoder on the core against an open \
             implementation of its standard, bit for bit",
+        knob: "",
+    },
+    Entry {
+        id: "R2-CIRC-INDEX",
+        kind: Kind::Behaviour,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "on a revision-2 core too a circular pointer's index is held to no range",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU371F",
+                "section 6.11.2 asks the programmer for a pointer inside its buffer ('load the selected pointer ... \
+                with a value from 0 to (buffer size - 1)') and says nothing of what one outside it does",
+            ),
+            ev(
+                Tag::R,
+                "US6363470",
+                "Table 2, the circular unit's algorithm: one sum of index and step, one comparison and one correction \
+                by BKxx, with no condition on the index",
+            ),
+            ev(
+                Tag::C,
+                "omap-coders",
+                "the MP3 decoder's synthesis filter, in both phones' files: AR3LC and AR4LC set, BK03 = BK47 = 400h, \
+                AR4 loaded with the ring's place; MOV AR4, AR3 and ADD T2, AR3 with T2 = 40h, a plain sum; then ASUB \
+                T2, AR3 before the first access through AR3. The ring's place at a file's start is 3C0h, so ASUB finds \
+                AR3 = 400h",
+            ),
+            ev(
+                Tag::D,
+                "omap-coders",
+                "the subtraction undoes the sum, and the filter means the ring's place: 400h - 40h with no correction, \
+                as Table 2 has it",
+            ),
+        ],
+        hypothesis: "revision 2 follows the Lead3's rule for the index (L3-CIRC-INDEX): an unmoved circular pointer \
+            addresses BSAxx + pointer whatever the pointer and BKxx hold, a moved one is corrected once by BKxx from \
+            any index. A programmed step of BKxx words or more still stops, and so does BSAxx + pointer past FFFFh",
+        test: "the core's tests/addressing.rs and the reference's tests/addressing.rs (a pointer outside its buffer, \
+            unmoved and moved, under each model), the core's tests/a_unit.rs (the filter's step); the mode matrices, \
+            whose circular pointers lie outside their buffer in one state of four",
         knob: "",
     },
     Entry {

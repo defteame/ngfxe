@@ -155,8 +155,21 @@ fn a_pointer_wraps_at_64k_and_never_carries_into_its_page() {
 /// Runs `MOV Smem, T3` with operand `m` over and over from `ar2`, AR2 circular in BK03's buffer at BSA23 = 2000h;
 /// the addresses read and AR2 after each.
 fn circle(m: u32, ext: Option<u32>, bk: u16, ar2: u16, n: usize, setup: impl Fn(&mut a_unit::Core)) -> Vec<(u32, u16)> {
+    circle_in(Config::lead3(), m, ext, bk, ar2, n, setup)
+}
+
+/// [`circle`] under `cfg`.
+fn circle_in(
+    cfg: Config,
+    m: u32,
+    ext: Option<u32>,
+    bk: u16,
+    ar2: u16,
+    n: usize,
+    setup: impl Fn(&mut a_unit::Core),
+) -> Vec<(u32, u16)> {
     let a = read_word(m, ext, &[]);
-    let (mut c, mut bus) = core(Config::lead3(), &a);
+    let (mut c, mut bus) = core(cfg, &a);
     pages(&mut c);
     set(&mut c, Mode::Ar2lc, true);
     let r = c.regs_mut();
@@ -294,47 +307,46 @@ fn the_buffer_sizes_at_their_edges() {
 }
 
 #[test]
-fn the_lead3_holds_a_circular_pointers_index_to_no_range() {
-    // the delta register's L3-CIRC-INDEX: AR2 = 29h at BSA23 = 2000h is index 41 of a buffer of BK03 = 32 words, or of
-    // one of no words, or index 9 of one of 8
+fn a_circular_pointers_index_is_held_to_no_range() {
+    /// The mode, BK03, AR2 and T0; then each step's word and AR2 after it.
+    type Case = (u32, u16, u16, u16, &'static [(u32, u16)]);
+    // the delta register's L3-CIRC-INDEX and R2-CIRC-INDEX: AR2 = 29h at BSA23 = 2000h is index 41 of a buffer of
+    // BK03 = 32 words, or of one of no words, or index 9 of one of 8
     let t0 = |v: u16| move |c: &mut a_unit::Core| c.regs_mut().t[0] = v;
-    for bk in [32, 8, 0] {
-        assert_eq!(
-            circle(ar(2, 0b0000), None, bk, 0x29, 2, |_| {}),
-            [(0x2029, 0x29); 2],
-            "*AR2 reads BSA23 + AR2 and leaves AR2, BK03 = {bk}"
-        );
+    for cfg in [Config::lead3(), Config::rev2()] {
+        let page = cfg.page;
+        for bk in [32, 8, 0] {
+            assert_eq!(
+                circle_in(cfg, ar(2, 0b0000), None, bk, 0x29, 2, |_| {}),
+                [(0x2029, 0x29); 2],
+                "{page:?}: *AR2 reads BSA23 + AR2 and leaves AR2, BK03 = {bk}"
+            );
+        }
+        // moved: one sum, one comparison, one correction (US 6,363,470's Table 2)
+        let cases: [Case; 8] = [
+            // up from 41: 42 - 32 = 10, then inside
+            (0b0001, 32, 0x29, 0, &[(0x2029, 10), (0x200A, 11)]),
+            // down from 41: 40 is not below 0, so nothing is corrected; from 1, as ever, 1 - 3 + 32
+            (0b0010, 32, 0x29, 0, &[(0x2029, 40)]),
+            (0b0100, 32, 1, 3, &[(0x2001, 30)]),
+            // a step of 0 makes the comparison all the same: 41 - 32
+            (0b0011, 32, 0x29, 0, &[(0x2029, 9)]),
+            // before the access, and an offset, which leaves AR2
+            (0b1100, 32, 0x29, 0, &[(0x200A, 10)]),
+            (0b0101, 32, 0x29, 3, &[(0x200C, 0x29)]),
+            // the last index of N bits and the longest step: BK03 = 33, 63 + 32 - 33 = 62, the high bits kept
+            (0b0011, 33, 0x123F, 32, &[(0x323F, 0x123E)]),
+            // the buffer's size itself, a step down: inside again
+            (0b0100, 0x400, 0x400, 0x40, &[(0x2400, 0x3C0), (0x23C0, 0x380)]),
+        ];
+        for (mode, bk, ar2, t, want) in cases {
+            let got = circle_in(cfg, ar(2, mode), None, bk, ar2, want.len(), t0(t));
+            assert_eq!(got, want, "{page:?}: mode {mode:04b}, BK03 {bk}, AR2 {ar2:04X}, T0 {t}");
+        }
     }
-    // moved: one sum, one comparison, one correction (US 6,363,470's Table 2). Up from 41: 42 - 32 = 10, then inside
-    assert_eq!(
-        circle(ar(2, 0b0001), None, 32, 0x29, 2, |_| {}),
-        [(0x2029, 10), (0x200A, 11)]
-    );
-    // down from 41: 40 is not below 0, so nothing is corrected; from 1, as ever, 1 - 3 + 32
-    assert_eq!(circle(ar(2, 0b0010), None, 32, 0x29, 1, |_| {}), [(0x2029, 40)]);
-    assert_eq!(circle(ar(2, 0b0100), None, 32, 1, 1, t0(3)), [(0x2001, 30)]);
-    // a step of 0 makes the comparison all the same: 41 - 32
-    assert_eq!(circle(ar(2, 0b0011), None, 32, 0x29, 1, t0(0)), [(0x2029, 9)]);
-    // before the access, and an offset, which leaves AR2
-    assert_eq!(circle(ar(2, 0b1100), None, 32, 0x29, 1, |_| {}), [(0x200A, 10)]);
-    assert_eq!(circle(ar(2, 0b0101), None, 32, 0x29, 1, t0(3)), [(0x200C, 0x29)]);
-    // the last index of N bits and the longest step: BK03 = 33, 63 + 32 - 33 = 62, the high bits kept
-    assert_eq!(circle(ar(2, 0b0011), None, 33, 0x123F, 1, t0(32)), [(0x323F, 0x123E)]);
     // the whole buffer (L3-CIRC-STEP), up and down: back where it began
     assert_eq!(circle(ar(2, 0b0011), None, 41, 7, 1, t0(41)), [(0x2007, 7)]);
     assert_eq!(circle(ar(2, 0b0100), None, 41, 7, 1, t0(41)), [(0x2007, 7)]);
-    // revision 2 keeps the manual's rule: a pointer outside its buffer stops, moved or not
-    for (bk, mode) in [(32u16, 0b0000), (32, 0b0001)] {
-        let (mut c, mut bus) = core(Config::rev2(), &read_word(ar(2, mode), None, &[]));
-        pages(&mut c);
-        set(&mut c, Mode::Ar2lc, true);
-        let r = c.regs_mut();
-        (r.bk[0], r.bsa[1], r.ar[2]) = (bk, 0x2000, 0x29);
-        assert!(
-            matches!(stop(&mut c, &mut bus), Stop::Invalid(w) if w.contains("§6.11.2")),
-            "BK03 {bk}, mode {mode:04b}"
-        );
-    }
 }
 
 #[test]
