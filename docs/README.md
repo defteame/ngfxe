@@ -67,6 +67,7 @@ Each crate's `README.md` and its rustdoc (`cargo doc --open`) hold the detail th
 - [The registry's flash images](formats/images-manifest.md): the older manifest of flash images, and how one is
   published, fetched and checked.
 - [Memory cards](formats/memory-card.md): the file a phone's memory card is kept in.
+- [DiskOnChips](formats/diskonchip.md): the file the contents of a phone's DiskOnChip are kept in.
 - [Landmark signatures](formats/signatures.md): finding a build's routines without Nokia's bytes.
 - [LSD1](formats/lsd1.md): the Lead3 DSP's instruction trace.
 - [LST1](formats/lst1.md): the ARM core's lockstep trace.

@@ -791,7 +791,7 @@ Leaf libraries every product uses: bytes, digests, signatures, ZIP archives and 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
 | [`ngfxe-bytes`](../../src/shared/libs/base/ngfxe-bytes/) | `base` · ns | 2.6k | Byte sources and readers: ReadAt sources, endian reads, hex, Base64, percent-encoding and C number syntax | — | — |
-| [`ngfxe-card`](../../src/shared/libs/base/ngfxe-card/) | `base` · ns | 591 | A memory card's image: its sectors in pieces, the empty ones not held, its file, and a raw image in and out; and the file a SIM card is kept in | bytes, digest | — |
+| [`ngfxe-card`](../../src/shared/libs/base/ngfxe-card/) | `base` · ns | 1.1k | A memory card's image: its sectors in pieces, the empty ones not held, its file, and a raw image in and out; the file a SIM card is kept in; and a DiskOnChip's contents and their file | bytes, digest | — |
 | [`ngfxe-digest`](../../src/shared/libs/base/ngfxe-digest/) | `base` · ns | 929 | Checksums and hashes both tracks share: FNV-1a and named folds, sums, CRCs, MD5, SHA-1, SHA-256, HMAC, SplitMix64, CodeId | bytes | — |
 | [`ngfxe-jpeg`](../../src/shared/libs/base/ngfxe-jpeg/) | `base` · ns | 511 | What baseline JPEG encoders share: T.81 Annex K's tables, IJG quality scaling, Huffman codes and an FF-stuffing bit writer | — | — |
 | [`ngfxe-media`](../../src/shared/libs/base/ngfxe-media/) | `base` · ns | 8.1k | What phones' files are and how they are named: kinds from bytes, whether a file is whole, safe names, decoders' limits | bytes, digest, zip | `personal` 2.8k, `mail` 1.1k, `mms` 937 |
