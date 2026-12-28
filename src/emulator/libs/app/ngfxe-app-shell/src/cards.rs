@@ -253,7 +253,7 @@ fn reference_group(die: &str) -> Option<String> {
 /// The board a phone with `options` is: the person's choice, else the one its image `img` resolves to; empty when
 /// neither says.
 #[must_use]
-pub(crate) fn board_of(options: &PhoneOptions, img: Option<&PhoneImage>) -> String {
+pub fn board_of(options: &PhoneOptions, img: Option<&PhoneImage>) -> String {
     if options.board.is_empty() {
         img.and_then(|i| i.machine.as_ref())
             .map(|m| m.board_id.clone())

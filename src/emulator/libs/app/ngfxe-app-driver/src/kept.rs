@@ -132,17 +132,18 @@ pub(crate) enum DieFrom<'a> {
     /// A flash image. `without`: what it came without as the phone was made of it, which the page said
     /// (`PhoneRecord::without`); `None` where the image is started itself, its row saying what it holds.
     Image { without: Option<&'a [String]> },
-    /// The one a snapshot was taken on. The snapshot has every medium of the phone whole, but for the die's and a memory
-    /// card's.
+    /// The one a snapshot was taken on. The snapshot has every medium of the phone whole, but for the die's, a memory
+    /// card's and one a part of the phone starts from.
     Snapshot,
 }
 
 /// Names each medium of the die that is not there (the 6230's NAND beside its NOR; a SIM card or a memory card is none)
-/// as one the session lays erased ([`SessionInputs::erased`]), where the phone never had it or its snapshot brings it.
+/// as one the session lays erased ([`SessionInputs::erased`]), where the phone never had it or its snapshot brings it;
+/// never one of `starts`, which a part of the phone starts from (`ngfxe_app_shell::phones::starts_from`).
 ///
 /// # Errors
 /// What the start is refused with: the phone, or the image it was made of, had that medium and lost it.
-pub(crate) fn lay_missing(inputs: &mut SessionInputs, from: DieFrom<'_>) -> Result<(), String> {
+pub(crate) fn lay_missing(inputs: &mut SessionInputs, starts: &[&str], from: DieFrom<'_>) -> Result<(), String> {
     for (slot, read) in &inputs.media {
         let name = own(&slot.0);
         if name == SIM || name == MMC || !read.as_ref().is_err_and(|e| e.why == InputWhy::Missing) {
@@ -153,7 +154,10 @@ pub(crate) fn lay_missing(inputs: &mut SessionInputs, from: DieFrom<'_>) -> Resu
             DieFrom::Image { without } => without.is_none_or(|w| w.iter().any(|w| w == name)),
             DieFrom::Snapshot => true,
         };
-        if !told {
+        if starts.contains(&name) && from == DieFrom::Snapshot {
+            return Err(ngfxe_app_shell::startdie::SNAPSHOT_WITHOUT_IMAGE.to_owned());
+        }
+        if !told || starts.contains(&name) {
             return Err(lost(name, from));
         }
         inputs.erased.push(slot.clone());
@@ -582,7 +586,7 @@ mod tests {
     use ngfxe_emu_session::inputs::InputError;
 
     use super::{
-        Beside, CARD_QUIET_US, Changed, DieFrom, Last, NAND, at_start, first_medium, lay_missing, whole_memory,
+        Adding, Beside, CARD_QUIET_US, Changed, DieFrom, Last, NAND, at_start, first_medium, lay_missing, whole_memory,
     };
 
     /// A start's inputs with the slot `name` as it was read.
@@ -602,8 +606,14 @@ mod tests {
         let made_of = |without| DieFrom::Image { without };
         for from in [made_of(Some(&half[..])), made_of(None), DieFrom::Snapshot] {
             let mut i = missing("node.nand");
-            assert_eq!(lay_missing(&mut i, from), Ok(()), "{from:?}");
+            assert_eq!(lay_missing(&mut i, &[], from), Ok(()), "{from:?}");
             assert_eq!(i.erased, [MediaSlot("node.nand".to_owned())], "{from:?}");
+            // one that a part of the phone starts from never is
+            let mut i = missing("node.nand");
+            assert!(
+                lay_missing(&mut i, &[NAND], from).is_err() && i.erased.is_empty(),
+                "{from:?}"
+            );
         }
         for (from, way_on) in [
             (
@@ -617,7 +627,7 @@ mod tests {
             (made_of(Some(&whole[..])), "Add both files of the image together"),
         ] {
             let mut i = missing("node.nand");
-            let why = lay_missing(&mut i, from).unwrap_err();
+            let why = lay_missing(&mut i, &[], from).unwrap_err();
             assert!(
                 why.contains("its NAND, so it wasn't started") && why.contains(way_on),
                 "{why}"
@@ -629,7 +639,7 @@ mod tests {
         let unread = Err(InputError::cannot_open(BlobKind::Image, "final.nand"));
         let there = [with("node.nand", Ok(vec![1])), with("node.nand", unread)];
         for mut i in there.into_iter().chain([missing("node.sim"), missing("node.mmc")]) {
-            assert_eq!(lay_missing(&mut i, DieFrom::Kept { image: true }), Ok(()));
+            assert_eq!(lay_missing(&mut i, &[NAND], DieFrom::Kept { image: true }), Ok(()));
             assert!(i.erased.is_empty(), "{:?}", i.media);
         }
     }

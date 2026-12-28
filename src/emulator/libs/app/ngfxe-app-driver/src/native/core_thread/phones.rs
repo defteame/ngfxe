@@ -243,9 +243,13 @@ impl Core {
         let at = img.path.display().to_string();
         let mut record = ops::made(name, now, dsp, &at, &img, options);
         // what its image came without starts erased, as its page says
+        let starts = ops::starts_from(&record.board);
         for slot in ops::beside_image(&record) {
             let medium = std::fs::metadata(ngfxe_emu_session::open::media::beside(&at, slot));
             if medium.is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+                if starts.contains(&slot) {
+                    return self.failed(ops::not_made_without(slot));
+                }
                 record.without.push(slot.to_owned());
             }
         }

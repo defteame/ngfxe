@@ -58,6 +58,25 @@ pub fn beside_image(record: &PhoneRecord) -> Vec<&'static str> {
     board.into_iter().flat_map(ngfxe_desc::media::laid_on).collect()
 }
 
+/// Those of the media beside a flash image that a part of the phone starts from (`ngfxe_desc::media::started_from`: the
+/// 9500's DiskOnChip), by slot, on the board `board`. No first boot formats one, so a phone is neither made nor started
+/// without it.
+#[must_use]
+pub fn starts_from(board: &str) -> Vec<&'static str> {
+    let board = ngfxe_catalogue::CATALOGUE.board(board);
+    let slots = board.into_iter().flat_map(ngfxe_desc::media::started_from);
+    slots.map(|(_, slot)| slot).collect()
+}
+
+/// Why no phone is made of a flash image that came without its medium `slot`, one of [`starts_from`].
+#[must_use]
+pub fn not_made_without(slot: &str) -> String {
+    format!(
+        "The phone was not made: a part of the flash image is missing, its {}. Add both files of the image together.",
+        slot.to_uppercase()
+    )
+}
+
 /// Renames the phone of `record` to `name` as typed, unique among the other phones' `names` (its own name, compared
 /// without regard to case, does not count).
 ///
@@ -206,7 +225,10 @@ mod tests {
         for board in ngfxe_catalogue::CATALOGUE.boards() {
             let laid: Vec<_> = ngfxe_desc::media::laid_on(board).collect();
             assert_eq!(of(board.id), laid, "{}", board.id);
+            let starts = starts_from(board.id);
+            assert!(starts.iter().all(|s| laid.contains(s)), "{}", board.id);
         }
+        assert!(starts_from("no such board").is_empty());
     }
 
     #[test]

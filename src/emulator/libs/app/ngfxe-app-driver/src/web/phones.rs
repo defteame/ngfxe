@@ -53,8 +53,13 @@ pub(super) async fn make(w: &Shared, image: &str, name: &str, options: PhoneOpti
     // its record, with what it is made as: its board, its DSP per slot, its fitted parts
     let mut record = ops::made(name, now_unix(), dsp, image, &img, &options);
     // what its image came without starts erased, as its page says
+    let starts = ops::starts_from(&record.board);
     for slot in ops::beside_image(&record) {
         if store.missing(&beside(image, slot)).await == Ok(true) {
+            if starts.contains(&slot) {
+                failed(w, ops::not_made_without(slot));
+                return;
+            }
             record.without.push(slot.to_owned());
         }
     }

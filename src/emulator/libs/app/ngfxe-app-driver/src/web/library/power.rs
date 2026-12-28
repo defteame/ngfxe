@@ -851,7 +851,8 @@ pub(in crate::web) async fn power_on(
             without: without.as_deref(),
         },
     };
-    if let Err(why) = crate::kept::lay_missing(&mut inputs, from) {
+    let starts = ngfxe_app_shell::phones::starts_from(&ngfxe_app_shell::cards::board_of(&o, Some(&img)));
+    if let Err(why) = crate::kept::lay_missing(&mut inputs, &starts, from) {
         w.borrow_mut().opening = None;
         refuse(w, vec![why]);
         return;

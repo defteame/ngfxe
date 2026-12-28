@@ -328,7 +328,8 @@ impl Core {
                 without: without.as_deref(),
             },
         };
-        if let Err(why) = crate::kept::lay_missing(&mut inputs, from) {
+        let starts = ngfxe_app_shell::phones::starts_from(&cards::board_of(&o, Some(&img)));
+        if let Err(why) = crate::kept::lay_missing(&mut inputs, &starts, from) {
             return self.refuse(vec![why]);
         }
         // the replays' cards no folder names any more, now that this start's names its own
