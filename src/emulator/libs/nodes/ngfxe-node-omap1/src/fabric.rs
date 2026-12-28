@@ -16,7 +16,7 @@ use alloc::format;
 use alloc::string::String;
 use core::slice;
 
-use ngfxe_cpu_arm::{Ack, ArmBus, Data, FIQ_LINE, FetchRegion, IRQ_LINE, Outside, SourceBuf, WaitStates};
+use ngfxe_cpu_arm::{Ack, ArmBus, Cost, Data, FIQ_LINE, FetchRegion, IRQ_LINE, Outside, SourceBuf, WaitStates};
 use ngfxe_emu_bus::{Bus, Fidelity, Le, Rung, Stores, View};
 use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_core::{
@@ -29,7 +29,7 @@ use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ};
 use ngfxe_ip_omap::omap1::latches::{MOD_CONF_CTRL_0, MPUI_CTRL};
 
 use crate::boot::{self, Boot};
-use crate::clocks::{Sdram, Tree};
+use crate::clocks::Tree;
 use crate::config::Start;
 use crate::console::Console;
 use crate::devs::{Devs, Sink};
@@ -40,6 +40,7 @@ use crate::keys::reset_pulled;
 use crate::links::{self, Links};
 use crate::map::{CONFIG, DSP_CLKM, MPUI};
 use crate::screens::Picture;
+use crate::sdram::{Rows, Sdram};
 
 /// The fabric's known-limitations rows.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -56,7 +57,7 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L1,
         target: Rung::L2,
     },
-    // the SDRAM alone has waits, behind the MPU's caches; a table walk's, another memory's and a peripheral's are none
+    // the SDRAM alone has waits, behind the MPU's caches; another memory's and a peripheral's are none
     Fidelity {
         device: "memory-waits",
         rung: Rung::L1,
@@ -93,6 +94,8 @@ pub struct Fab {
     pub tree: Tree,
     /// What the SDRAM takes, by those clocks.
     sdram: Sdram,
+    /// The rows it has open.
+    pub(crate) rows: Rows,
     /// The MPU's clock changed and the core has not been told.
     pub mpu_clock: Option<ClockDomain>,
     /// The clock manager gave the MPU its clock back, and the core has not been told.
@@ -130,6 +133,7 @@ impl Fab {
         let mut f = Fab {
             tree,
             sdram: tree.sdram(),
+            rows: Rows::NONE,
             view,
             stores,
             cx,
@@ -397,6 +401,7 @@ impl Fab {
             let _ = self.lay(*at, bytes);
         }
         self.boot = boot;
+        self.rows = Rows::NONE;
         self.d.start(warm, &mut self.cx);
         self.drain();
         self.dsp_port_order(self.d.kept[MPUI].get(MPUI_CTRL));
@@ -725,11 +730,11 @@ impl ArmBus for Fab {
     }
 
     #[inline]
-    fn outside(&self, pa: u32, access: Outside) -> u32 {
+    fn outside(&mut self, pa: u32, access: Outside) -> Cost {
         if pa.wrapping_sub(crate::SDRAM_BASE) < crate::SDRAM_MOST {
-            self.sdram.takes(access)
+            self.sdram.takes(access, self.rows.opens(pa))
         } else {
-            0
+            Cost::NONE
         }
     }
 

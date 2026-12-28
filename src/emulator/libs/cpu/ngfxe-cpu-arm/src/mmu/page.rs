@@ -39,7 +39,7 @@ use alloc::vec::Vec;
 
 use crate::bus::ArmBus;
 use crate::mmu::section::{C1_A, C1_M, C1_MMU_BITS, C1_R, C1_S, FCSE_PID, allowed};
-use crate::mmu::{Access, Fault, Mmu, MmuRegisters, Page, PageBits};
+use crate::mmu::{Access, Fault, Mmu, MmuRegisters, Page, PageBits, Walk};
 
 /// A section's base.
 const SECTION_BASE: u32 = 0xFFF0_0000;
@@ -804,6 +804,26 @@ impl Mmu for PageMmu {
     #[inline(always)]
     fn modified(&self, va: u32) -> u32 {
         self.modify(va)
+    }
+
+    fn walk_of(&self, va: u32) -> Option<Walk> {
+        if !self.enabled() {
+            return None;
+        }
+        let mva = self.modify(va);
+        let first = (self.ttb & 0xFFFF_C000) | ((mva >> 20) << 2);
+        Some(match self.cached(mva)? {
+            Entry::Section(_) => Walk {
+                first,
+                second: None,
+                mask: SECTION_MASK,
+            },
+            Entry::Page(l1, l2) => Walk {
+                first,
+                second: Some(Self::second(l1, mva)),
+                mask: page_of(l2).1,
+            },
+        })
     }
 
     #[inline(always)]

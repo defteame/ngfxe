@@ -8,6 +8,7 @@
 
 mod support;
 
+use ngfxe_cpu_arm::Ti925tCaches;
 use ngfxe_emu_core::build::LaidMedia;
 use ngfxe_emu_core::surface::{Applied, Input, PhoneIo as _};
 use ngfxe_emu_core::{DiagEvent, Node as _, NodeRun, RunExit, Time};
@@ -265,6 +266,11 @@ fn the_state_does_not_depend_on_how_the_run_is_cut() {
 fn a_saved_node_goes_on_as_the_one_it_was_saved_from() {
     let mut a = ticking();
     run(&mut a, Time(ms(3).0 + 12_345));
+    assert_ne!(
+        *a.core().caches(),
+        Ti925tCaches::default(),
+        "its TLBs hold what it walked"
+    );
     let state = saved(&mut a);
     let mut b = ticking();
     for (i, s) in state.iter().enumerate() {
@@ -326,6 +332,65 @@ fn a_reset_the_software_asks_ends_the_run_in_words() {
     assert!(n.now() < ms(1), "at the store");
     let why = n.take_halt().unwrap();
     assert!(why.contains("ARM_RSTCT1"), "{why}");
+}
+
+/// A reset of the chip empties the TLBs and the caches, and closes the rows the SDRAM had open.
+#[test]
+fn a_reset_of_the_chip_leaves_no_translation_and_no_open_row() {
+    /// The row the fourth bank has open, none for `u32::MAX`: the last word of the memory's section.
+    fn fourth(n: &mut Omap1Node) -> u32 {
+        let of = |s: &ngfxe_emu_core::SectionDecl| s.name.to_string().contains("sdram");
+        let i = n.sections().iter().position(of).unwrap();
+        let mut w = Saver::new("the memory's rows");
+        n.visit_section(i, &mut w);
+        u32::from_le_bytes(*w.finish().unwrap().last_chunk().unwrap())
+    }
+    let mut a = Asm::default();
+    // the starts are counted; the second one ends here
+    a.load(1, RESULT).ldr(2, 1, 0).add(2, 1).str(2, 1, 0);
+    a.op(0xE352_0002); // CMP r2, #2
+    let second = a.here();
+    a.op(0);
+    // a word in the fourth bank, then the MMU and both caches on, and the reset
+    a.load(5, SDRAM_BASE + 0x1800).ldr(6, 5, 0);
+    a.load(0, TABLE)
+        .op(0xEE02_0F10) // MCR p15, 0, r0, c2, c0
+        .op(0xE3E0_0000) // MVN r0, #0
+        .op(0xEE03_0F10) // MCR p15, 0, r0, c3, c0
+        .op(0xEE11_0F10) // MRC p15, 0, r0, c1, c0
+        .op(0xE380_0005) // ORR r0, r0, #5
+        .op(0xE380_0A01) // ORR r0, r0, #0x1000
+        .op(0xEE01_0F10) // MCR p15, 0, r0, c1, c0
+        .op(0xE1A0_0000)
+        .op(0xE1A0_0000);
+    a.load(0, CLKM).put16(0, 0x10, 0x0008);
+    let end = a.here();
+    a.branch(14, end);
+    a.words[second] = 0x0A00_0000 | (end - second - 2) as u32; // BEQ end
+    let mut table = vec![0u32; 4096];
+    table[0x100] = SDRAM_BASE | 0xC1E;
+    table[0xFFF] = 0xFFF0_0C12;
+    let mut n = support::node_of(Start {
+        pieces: vec![(CODE, bytes(&a.done())), (TABLE, bytes(&table))],
+        entry: CODE,
+        regs: Vec::new(),
+        at_reset: true,
+    });
+    let (mut held, mut open) = (false, false);
+    for k in 1..=400 {
+        run(&mut n, Time(ms(2).0 / 400 * k));
+        if word(&n, RESULT) == 1 {
+            held |= *n.core().caches() != Ti925tCaches::default();
+            open |= fourth(&mut n) != u32::MAX;
+        }
+    }
+    assert_eq!(
+        (word(&n, RESULT), held, open),
+        (2, true, true),
+        "two starts, the first one's marks"
+    );
+    assert_eq!(*n.core().caches(), Ti925tCaches::default());
+    assert_eq!(fourth(&mut n), u32::MAX);
 }
 
 /// Where the start stands in the boot device's place, a reset of the chip makes it again: `ARM_SYSST` shows its cause,

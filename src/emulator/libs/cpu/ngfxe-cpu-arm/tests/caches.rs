@@ -4,7 +4,7 @@
 //! ring of words, fill and copy, with the memory's costs as that phone's 75 MHz SDRAM gives them to its 150 MHz core.
 
 use ngfxe_cpu_arm::arch::{SECTION, UNITS};
-use ngfxe_cpu_arm::{Ack, Arm, ArmBus, Data, FetchRegion, Outside, Ti925tPagesLe, WaitStates, mode};
+use ngfxe_cpu_arm::{Ack, Arm, ArmBus, Cost, Data, FetchRegion, Outside, Ti925tPagesLe, WaitStates, mode};
 use ngfxe_emu_core::{Origin, StepCrossing};
 use ngfxe_emu_state::{load, save};
 
@@ -14,10 +14,11 @@ struct Ram {
 }
 
 const RAM: u32 = 0x10_0000;
-/// The eighths of a cycle a line's load, a word read and a word written take outside.
+/// The eighths of a cycle a line's load, a word read, a word written and a translation table's word take outside.
 const LINE: u32 = 420;
 const READ: u32 = 324;
 const WRITE: u32 = 74;
+const TABLE: u32 = 448;
 
 impl Ram {
     fn w32(&mut self, a: u32, v: u32) {
@@ -49,12 +50,14 @@ impl ArmBus for Ram {
         let a = off as usize;
         [self.ram[a], self.ram[a + 1]]
     }
-    fn outside(&self, _: u32, access: Outside) -> u32 {
-        match access {
+    fn outside(&mut self, _: u32, access: Outside) -> Cost {
+        let takes = match access {
             Outside::Line => LINE,
             Outside::Read => READ,
             Outside::Write => WRITE,
-        }
+            Outside::Table => TABLE,
+        };
+        Cost { opens: 0, takes }
     }
     fn read32(&mut self, pa: u32, _: &Origin) -> Data {
         Data::ok(u32::from_le_bytes(self.fetch32(0, pa & !3)))
@@ -179,6 +182,61 @@ fn a_ring_takes_a_phone_s_time() {
     }
 }
 
+/// The cycles a load takes over 256 KiB of 4 KiB pages more than over the same memory in one section, in batches of
+/// `batch` with a word of each of five other pages read between them: a ring of one word a page, or one through every
+/// word (`stride` 1).
+fn walks(stride: u32, batch: u32) -> f64 {
+    const TABLE_AT: u32 = 0x8000;
+    const DATA: u32 = 0x4_0000;
+    const PAGES: u32 = 0x40_0000;
+    const OTHERS_AT: u32 = 0x2000;
+    let run = |base: u32| {
+        let (mut cpu, mut bus) = machine();
+        bus.arm(AT, &CHASE);
+        // five times LDR r5, [r3], r4
+        bus.arm(OTHERS_AT, &[0xE693_5004; 5]);
+        bus.w32(TTB + 4 * (PAGES >> 20), TABLE_AT | 0b01);
+        for page in 0..69 {
+            bus.w32(TABLE_AT + 4 * page, (DATA + (page << 12)) | 0xFFE);
+        }
+        let n = 0x1_0000 / stride;
+        let mut ring: Vec<u32> = (0..n).collect();
+        let mut seed = 0x1357_9BDFu32;
+        for i in (1..n as usize).rev() {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            ring.swap(i, seed as usize % i);
+        }
+        for (i, next) in ring.iter().enumerate() {
+            bus.w32(DATA + 4 * stride * i as u32, next * stride);
+        }
+        cpu.set_gpr(0, 0);
+        cpu.set_gpr(1, base);
+        cpu.set_gpr(4, 0x1000);
+        let mut sum = 0.0;
+        for k in 0..80 {
+            cpu.set_gpr(3, base + 0x4_0000);
+            cpu.set_gpr(15, OTHERS_AT);
+            for _ in 0..5 {
+                cpu.run_step(&mut bus);
+            }
+            let one = turns(&mut cpu, &mut bus, batch);
+            if k >= 40 {
+                sum += one / 40.0;
+            }
+        }
+        sum
+    };
+    run(PAGES) - run(COPY_BACK + DATA)
+}
+
+/// The phone's loads over 64 pages, where its data TLB of 64 entries does not hold them all: 14.0 cycles more a load in a
+/// ring of one word a page, 7.0 in one of every word \[C:hw\].
+#[test]
+fn a_ring_over_more_pages_than_the_tlb_holds_walks_as_a_phone_does() {
+    near(walks(1024, 512), 14.0, 5.0, "one word a page");
+    near(walks(1, 1024), 7.0, 12.0, "every word");
+}
+
 /// Words written one after the other: the buffer takes seventeen at once, then they go at the memory's pace, 65.3 MB/s
 /// on the phone, 9.2 cycles a word \[C:hw\].
 #[test]
@@ -233,29 +291,33 @@ fn code_waits_for_its_lines() {
     assert_eq!(cpu.count() - before, own + u64::from(LINE) * u64::from(bytes / 16));
 }
 
-/// A core saved while the buffer holds writes, and loaded into a new one, goes on in the same time.
+/// A core saved right after its MMU came on, or while the buffer holds writes, and loaded into a new one, goes on in the
+/// same time.
 #[test]
 fn a_saved_core_keeps_its_time() {
-    let (mut cpu, mut bus) = machine();
-    bus.arm(AT, &[0xE8B0_00F0, 0xE8A1_00F0, 0xE252_2001, 0x1AFF_FFFB]);
-    cpu.set_gpr(0, COPY_BACK + 0x4_0000);
-    cpu.set_gpr(1, COPY_BACK + 0x8_0000);
-    cpu.set_gpr(2, 10_000);
-    for _ in 0..3003 {
-        cpu.run_step(&mut bus);
+    for steps in [0, 1, 3003] {
+        let (mut cpu, mut bus) = machine();
+        bus.arm(AT, &[0xE8B0_00F0, 0xE8A1_00F0, 0xE252_2001, 0x1AFF_FFFB]);
+        cpu.set_gpr(0, COPY_BACK + 0x4_0000);
+        cpu.set_gpr(1, COPY_BACK + 0x8_0000);
+        cpu.set_gpr(2, 10_000);
+        for _ in 0..steps {
+            cpu.run_step(&mut bus);
+        }
+        let state = save(SECTION.name, &mut cpu).unwrap();
+        let mut other = Core::new();
+        load(SECTION.name, &mut other, &state).unwrap();
+        assert_eq!(other.caches(), cpu.caches());
+        let mut bus2 = Ram { ram: bus.ram.clone() };
+        for _ in 0..5000 {
+            cpu.run_step(&mut bus);
+            other.run_step(&mut bus2);
+        }
+        assert_eq!((other.count(), other.regs()), (cpu.count(), cpu.regs()), "{steps}");
+        assert_eq!(
+            save(SECTION.name, &mut other).unwrap(),
+            save(SECTION.name, &mut cpu).unwrap(),
+            "{steps}"
+        );
     }
-    let state = save(SECTION.name, &mut cpu).unwrap();
-    let mut other = Core::new();
-    load(SECTION.name, &mut other, &state).unwrap();
-    assert_eq!(other.caches(), cpu.caches());
-    let mut bus2 = Ram { ram: bus.ram.clone() };
-    for _ in 0..5000 {
-        cpu.run_step(&mut bus);
-        other.run_step(&mut bus2);
-    }
-    assert_eq!((other.count(), other.regs()), (cpu.count(), cpu.regs()));
-    assert_eq!(
-        save(SECTION.name, &mut other).unwrap(),
-        save(SECTION.name, &mut cpu).unwrap()
-    );
 }

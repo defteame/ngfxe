@@ -116,6 +116,17 @@ impl Page {
     }
 }
 
+/// What a table walk reads, and what its entry covers.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct Walk {
+    /// The first-level entry's physical address.
+    pub first: u32,
+    /// The second-level entry's, for a page.
+    pub second: Option<u32>,
+    /// The section's or the page's size less one.
+    pub mask: u32,
+}
+
 /// The memory-management unit a variant carries.
 pub trait Mmu: Clone + Default + 'static {
     /// Whether addresses are translated: `false` lets a core leave every call out at compile time.
@@ -144,6 +155,14 @@ pub trait Mmu: Clone + Default + 'static {
     #[inline(always)]
     fn modified(&self, va: u32) -> u32 {
         va
+    }
+
+    /// What a walk for `va` reads, where the last access or fetch there was translated: `None` where the MMU is off, or
+    /// says nothing of its walks (the default).
+    #[inline(always)]
+    fn walk_of(&self, va: u32) -> Option<Walk> {
+        let _ = va;
+        None
     }
 
     /// Moves whenever a page this MMU gave may be stale (the MMU on or off, the table base or the domains written, a

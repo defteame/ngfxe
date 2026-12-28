@@ -19,8 +19,13 @@
 //!   until the buffer is full; any other waits until it is made.
 //!
 //! The parts work on one interface: a read waits for the writes before it. That and the four single words of a dirty line
-//! are readings \[D\]; a copy on a retail RA-2 costs a line's load and four words' writes together \[C:hw\]. A table walk's
-//! reads cost nothing here, and the swap's locked write is an ordinary one.
+//! are readings \[D\]; a copy on a retail RA-2 costs a line's load and four words' writes together \[C:hw\]. The swap's
+//! locked write is an ordinary one.
+//!
+//! - Two TLBs of 64 entries, one for fetches and one for data (`tlb.rs`): an access whose page neither names waits for
+//!   the walk's one or two words, also where the cache then serves it \[D\].
+
+mod tlb;
 
 use alloc::boxed::Box;
 use alloc::vec;
@@ -41,6 +46,37 @@ pub enum Outside {
     Read,
     /// One write of at most a word.
     Write,
+    /// A word of a translation table, for a walk.
+    Table,
+}
+
+/// What an access outside costs, in eighths of the core's cycle.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Cost {
+    /// Before the first word, where the memory has another row open.
+    pub opens: u32,
+    /// The access itself.
+    pub takes: u32,
+}
+
+impl Cost {
+    /// Nothing.
+    pub const NONE: Self = Self { opens: 0, takes: 0 };
+
+    /// The whole of it.
+    #[must_use]
+    pub const fn whole(self) -> u32 {
+        self.opens + self.takes
+    }
+}
+
+/// One of a part's two TLBs.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// The fetches'.
+    Code,
+    /// The data accesses'.
+    Data,
 }
 
 /// What a data read does.
@@ -85,7 +121,14 @@ pub trait Caches: Clone + Default + Visit + 'static {
     /// A write at `mva` in a page of `bits`.
     fn store(&mut self, mva: u32, bits: PageBits) -> Store;
 
-    /// A coprocessor's register written, one the coprocessor answers to: the control register, or a cache operation.
+    /// Whether TLB `side` holds the translation of `mva`, or none is needed.
+    fn translated(&mut self, side: Side, mva: u32) -> bool;
+
+    /// A walk for `mva` found the entry of a page or section of `mask` and one bytes: TLB `side` takes it.
+    fn walked(&mut self, side: Side, mva: u32, mask: u32);
+
+    /// A coprocessor's register written, one the coprocessor answers to: the control register, a cache operation or a
+    /// TLB's.
     /// `out` is told the physical address of each dirty line that goes outside. Whether the core waits until the write
     /// buffer is empty.
     fn written(&mut self, reg: CpReg, value: u32, out: &mut dyn FnMut(u32)) -> bool;
@@ -132,6 +175,17 @@ impl Caches for NoCaches {
     fn store(&mut self, mva: u32, bits: PageBits) -> Store {
         let _ = (mva, bits);
         Store::Held
+    }
+
+    #[inline(always)]
+    fn translated(&mut self, side: Side, mva: u32) -> bool {
+        let _ = (side, mva);
+        true
+    }
+
+    #[inline(always)]
+    fn walked(&mut self, side: Side, mva: u32, mask: u32) {
+        let _ = (side, mva, mask);
     }
 
     #[inline(always)]
@@ -262,6 +316,8 @@ pub struct Ti925tCaches {
     data: Lines<DATA_SETS>,
     /// Each data line's physical address, which it goes back to.
     frames: Box<[[u32; 2]; DATA_SETS]>,
+    /// The TLBs, by [`Side`].
+    tlbs: [tlb::Tlb; 2],
 }
 
 impl Default for Ti925tCaches {
@@ -271,6 +327,7 @@ impl Default for Ti925tCaches {
             code: Lines::default(),
             data: Lines::default(),
             frames: boxed([0; 2]),
+            tlbs: Default::default(),
         }
     }
 }
@@ -358,9 +415,33 @@ impl Caches for Ti925tCaches {
         }
     }
 
+    #[inline(always)]
+    fn translated(&mut self, side: Side, mva: u32) -> bool {
+        self.control & C1_M == 0 || self.tlbs[side as usize].holds(mva)
+    }
+
+    fn walked(&mut self, side: Side, mva: u32, mask: u32) {
+        self.tlbs[side as usize].take(mva, mask);
+    }
+
     fn written(&mut self, reg: CpReg, value: u32, out: &mut dyn FnMut(u32)) -> bool {
         if reg == CpReg::p15(0, 1, 0, 0) {
             self.control = value;
+            return false;
+        }
+        if (reg.cp, reg.opc1, reg.crn) == (15, 0, 8) {
+            let [code, data] = &mut self.tlbs;
+            match (reg.crm, reg.opc2) {
+                (7, 0) => {
+                    code.drop_all();
+                    data.drop_all();
+                }
+                (5, 0) => code.drop_all(),
+                (6, 0) => data.drop_all(),
+                (5, 1) => code.drop_entry(value),
+                (6, 1) => data.drop_entry(value),
+                _ => {}
+            }
             return false;
         }
         if (reg.cp, reg.opc1, reg.crn) != (15, 0, 7) {
@@ -409,6 +490,9 @@ impl Visit for Ti925tCaches {
             v.field("cache.frames[s]");
             v.u32s(f);
         }
+        let [code, data] = &mut self.tlbs;
+        code.visit(v, "cache.code_tlb[e]", "cache.code_victim");
+        data.visit(v, "cache.data_tlb[e]", "cache.data_victim");
     }
 }
 

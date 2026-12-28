@@ -13,7 +13,7 @@
 //!
 //! **Time.** The node's tick is the master's: the MPU runs in batches that end where a device is next due or right
 //! after an instruction that reached one, whose accesses carry that instruction's own time ([`fabric`], [`node`]). The
-//! clock manager's registers give every block its clock ([`clocks`]).
+//! clock manager's registers give every block its clock ([`clocks`]). The SDRAM's waits are the MPU's alone ([`sdram`]).
 //!
 //! **The board's side.** UART2 and the lines beside it join the board's other node ([`links`]). Of the board's parts the
 //! DiskOnChip, the keys ([`mod@keys`]), the displays ([`screens`]), the touch screen's controller, a memory card in its
@@ -52,6 +52,7 @@ pub mod links;
 pub mod map;
 pub mod node;
 pub mod screens;
+pub mod sdram;
 pub mod wiring;
 
 pub use board::{BoardFacts, KeyboardFacts, LinkPins, TouchFacts, board_facts};

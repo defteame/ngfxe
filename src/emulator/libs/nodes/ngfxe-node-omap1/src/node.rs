@@ -103,6 +103,7 @@ enum Sec {
     Touch,
     /// The links to the board's other node, where it has one.
     Links,
+    Sdram,
     Cpu,
     Dsp,
 }
@@ -400,6 +401,7 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     if d.links.is_some() {
         t.add_at(Sec::Links, Place::ONLY, &links::SECTION);
     }
+    t.add_at(Sec::Sdram, Place::ONLY, &crate::sdram::SECTION);
     t.add_at(Sec::Cpu, Place::core(crate::AGENTS[0]), &ngfxe_cpu_arm::arch::SECTION);
     t.add_at(Sec::Side, Place::ONLY, &dsp::SECTION);
     t.add_at(Sec::DspMmu, Place::ONLY, &omap1::dsp::mmu::SECTION);
@@ -544,6 +546,7 @@ impl Node for Omap1Node {
                     l.visit(v);
                 }
             }
+            Sec::Sdram => f.rows.visit(v),
             Sec::Cpu => Processor::visit(&mut *self.cpu, v),
             Sec::Side => d.side.s.visit(v),
             Sec::DspMmu => d.side.mmu.visit(v),

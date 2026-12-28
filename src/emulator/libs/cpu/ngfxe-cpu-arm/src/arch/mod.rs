@@ -54,7 +54,7 @@ use ngfxe_isa_arm::{ArmClass, ThumbClass};
 
 use crate::abort::CpuAbort;
 use crate::bus::ArmBus;
-use crate::cache::{Caches, Load, Outside, Store};
+use crate::cache::{Caches, Cost, Load, Outside, Side, Store};
 use crate::cp::{Coprocessor, CpReg};
 use crate::mmu::{Fault, Mmu};
 use crate::regs::{self, LR, PC, StepResult, mode, mode_has_spsr, psr, vector};
@@ -742,15 +742,15 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     }
 
     /// The instruction at `pc` from what the regime lag keeps, when it is the next one kept and the state is ARM's;
-    /// else what is kept is dropped (the core went elsewhere) and `pc` is fetched.
+    /// else what is kept is dropped (the core went elsewhere) and `pc` is fetched. Whether it was one kept.
     #[cold]
     #[inline(never)]
-    fn take_prefetched(&mut self, bus: &mut B, pc: u32, thumb: bool) -> Fetched {
+    fn take_prefetched(&mut self, bus: &mut B, pc: u32, thumb: bool) -> (Fetched, bool) {
         if !thumb && let Some(f) = self.prefetched.take(pc) {
-            return f;
+            return (f, true);
         }
         self.prefetched = Prefetched::NONE;
-        self.fetch(bus, pc, thumb)
+        (self.fetch(bus, pc, thumb), false)
     }
 
     /// The regime lag's instructions after the executing `MCR`, as the pipeline holds them while it executes: those
@@ -784,10 +784,10 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         let pc = self.regs.r[PC];
         let thumb = self.regs.cpsr & psr::T != 0;
         self.counts.steps = self.counts.steps.wrapping_add(1);
-        let fetched = if V::REGIME_LAG > 0 && self.prefetched.count != 0 {
+        let (fetched, kept) = if V::REGIME_LAG > 0 && self.prefetched.count != 0 {
             self.take_prefetched(bus, pc, thumb)
         } else {
-            self.fetch(bus, pc, thumb)
+            (self.fetch(bus, pc, thumb), false)
         };
         let op = match fetched {
             Ok(op) => op,
@@ -802,7 +802,8 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         let fold = self.window.fold;
         if V::Caches::PRESENT {
             self.stall = 0;
-            if pc & !(V::Caches::LINE - 1) != self.code_line {
+            // one kept came before the write that ended the regime: the next one fetched asks for its line
+            if pc & !(V::Caches::LINE - 1) != self.code_line && !kept {
                 self.code_waits(bus, pc);
             }
         }
@@ -857,9 +858,9 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     // the memory's waits, with caches
 
     /// The core waits for a read outside that costs `cost`, after the writes the buffer still holds.
-    fn waits_for_read(&mut self, cost: u32) {
+    fn waits_for_read(&mut self, cost: Cost) {
         let now = self.run.since + u64::from(self.stall);
-        let done = self.run.outside.max(now) + u64::from(cost);
+        let done = self.run.outside.max(now) + u64::from(cost.whole());
         self.run.outside = done;
         self.stall += (done - now) as u32;
     }
@@ -872,10 +873,26 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         self.stall += (done - now).saturating_sub(u64::from(room)) as u32;
     }
 
+    /// The walk for `va`, whose translation TLB `side` does not hold.
+    #[inline(never)]
+    fn walk_waits(&mut self, bus: &mut B, side: Side, va: u32) {
+        let Some(w) = self.mmu.walk_of(va) else {
+            return;
+        };
+        for at in core::iter::once(w.first).chain(w.second) {
+            self.waits_for_read(bus.outside(at, Outside::Table));
+        }
+        self.caches.walked(side, self.mmu.modified(va), w.mask);
+    }
+
     /// The instruction at `pc` comes from another line than the last one did, or from no line held.
     #[inline(never)]
     fn code_waits(&mut self, bus: &mut B, pc: u32) {
-        let asked = self.caches.fetch(self.mmu.modified(pc));
+        let mva = self.mmu.modified(pc);
+        if !self.caches.translated(Side::Code, mva) {
+            self.walk_waits(bus, Side::Code, pc);
+        }
+        let asked = self.caches.fetch(mva);
         self.code_line = match asked {
             Some(Outside::Read) => NO_LINE,
             _ => pc & !(V::Caches::LINE - 1),
@@ -890,6 +907,9 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     #[inline(always)]
     pub(crate) fn load_waits(&mut self, bus: &mut B, va: u32, pa: u32) {
         let mva = self.mmu.modified(va);
+        if !self.caches.translated(Side::Data, mva) {
+            self.walk_waits(bus, Side::Data, va);
+        }
         if !self.caches.serves(mva) {
             self.load_outside(bus, mva, pa);
         }
@@ -912,16 +932,22 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     /// for its end.
     #[inline(always)]
     pub(crate) fn store_waits(&mut self, bus: &mut B, va: u32, pa: u32) {
-        if let Store::Out { buffered } = self.caches.store(self.mmu.modified(va), self.mmu.page_bits()) {
+        let mva = self.mmu.modified(va);
+        if !self.caches.translated(Side::Data, mva) {
+            self.walk_waits(bus, Side::Data, va);
+        }
+        if let Store::Out { buffered } = self.caches.store(mva, self.mmu.page_bits()) {
             let cost = bus.outside(pa, Outside::Write);
-            self.waits_for_writes(cost, if buffered { V::Caches::BUFFER * cost } else { 0 });
+            let room = if buffered { V::Caches::BUFFER * cost.takes } else { 0 };
+            self.waits_for_writes(cost.whole(), room);
         }
     }
 
     /// The dirty line at physical address `frame` goes outside through the write buffer.
     fn line_out(&mut self, bus: &mut B, frame: u32) {
         let word = bus.outside(frame, Outside::Write);
-        self.waits_for_writes(V::Caches::LINE / 4 * word, V::Caches::BUFFER * word);
+        let line = word.opens + V::Caches::LINE / 4 * word.takes;
+        self.waits_for_writes(line, V::Caches::BUFFER * word.takes);
     }
 
     /// The coprocessor took a write to `reg`: the caches' part of it.
@@ -932,9 +958,9 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         let now = self.run.since + u64::from(self.stall);
         let mut at = now;
         let drains = self.caches.written(reg, value, &mut |frame| {
-            let word = u64::from(bus.outside(frame, Outside::Write));
-            done = done.max(at) + u64::from(V::Caches::LINE / 4) * word;
-            at = at.max(done.saturating_sub(room * word));
+            let word = bus.outside(frame, Outside::Write);
+            done = done.max(at) + u64::from(word.opens + V::Caches::LINE / 4 * word.takes);
+            at = at.max(done.saturating_sub(room * u64::from(word.takes)));
         });
         if drains {
             at = at.max(done);
