@@ -778,6 +778,18 @@ pub(super) static STEPS: &[Row] = &[
             "the catalogue's tests fail with the tiku and wd2 families registered together (its features tiku and wd2)",
         ),
     ),
+    // nor does anything else run the command line's tests with a family: its images of a lay of its own, which a
+    // registry has in a part, published, listed and fetched
+    Row::new(
+        "features-cli-images",
+        "check-features: the command line's pre-built images with the tiku and wd2 families",
+        In::Fast,
+        Run::Feature(
+            &["test", "-p", "ngfxe-cli", "--features", "tiku,wd2", "--test", "images", "--locked"],
+            "ngfxe images or factory publish fails with the tiku and wd2 families on: an image of a lay of its own is \
+             not published, or not listed or fetched from a registry's part",
+        ),
+    ),
     // the tiku family's code under clippy: what its feature turns on in each crate that has it, the trials among them
     Row::new(
         "features-tiku-clippy",

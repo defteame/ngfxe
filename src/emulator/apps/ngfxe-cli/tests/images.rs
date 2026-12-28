@@ -215,6 +215,62 @@ fn a_die_with_an_extra_medium_its_board_does_not_have_stays_in_a_folder() {
     assert!(!o.contains(BUILD), "{o}");
 }
 
+/// A registry whose index has an image of its own and a part, as ngfxe's has for the phones with a lay of their own:
+/// over HTTP, where the index's size of the part is the most that is read of it, both images are listed and nothing is
+/// skipped, and both are fetched, the part's with its two files.
+#[cfg(feature = "tiku")]
+#[test]
+fn a_registry_s_part_is_listed_and_fetched_over_http() {
+    const TWO: &str = "rh12-v0550";
+    let scratch = TempDir::new("images-part").expect("a scratch directory");
+    let d = scratch.path();
+    let die = synthetic_die("t0.01");
+    let dies = cache_with(d, &die);
+    // a 6230's image, its NAND beside its NOR
+    let recipe = ngfxe_emu_factory::find(TWO).expect("a recipe");
+    let (factory, machine) = ngfxe_emu_factory::pair_of(&recipe).expect("this ngfxe makes it");
+    let nand: Vec<u8> = (0..0x4200u32).map(|i| (i % 251) as u8).collect();
+    let mut stamp: serde_json::Value = serde_json::from_slice(&support::stamp(&die)).expect("json");
+    stamp["build"] = TWO.into();
+    stamp["key"]["factory"] = factory.into();
+    stamp["key"]["machine"] = machine.into();
+    let digest = sha256_hex(&nand).to_string();
+    stamp["die"]["media"] = serde_json::json!([{"slot": "soc.nand", "image": {"size": nand.len(), "sha256": digest}}]);
+    let two = dies.join(ngfxe_emu_factory::die_path(TWO));
+    std::fs::create_dir_all(two.parent().expect("a folder")).expect("the cache");
+    std::fs::write(&two, &die).expect("the die");
+    std::fs::write(two.with_file_name("final.nand"), &nand).expect("the NAND beside it");
+    std::fs::write(
+        two.with_file_name("stamp.json"),
+        serde_json::to_vec_pretty(&stamp).expect("json"),
+    )
+    .expect("the stamp written");
+    let out = d.join("pub");
+    let (code, o, e) = publish_with(d, &dies, &out, &[TWO]);
+    assert_eq!(code, exit::OK, "{o}{e}");
+    let ids = [
+        image_id(BUILD, FACTORY_REV, MACHINE_BEHAVIOUR),
+        image_id(TWO, factory, machine),
+    ];
+    let index: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(out.join("registry.json")).expect("the index")).expect("json");
+    assert_eq!(index["entries"][0]["kind"], "flash-image/1", "{index}");
+    assert_eq!(index["parts"][0]["kinds"], serde_json::json!(["flash-image/2"]));
+
+    let url = format!("http://{}/images/", serve(&out));
+    let got = d.join("fetched");
+    let (code, o, e) = ngfxe(&["images", "list", "--server", &url, "--dies", &s(&got)]);
+    assert_eq!((code, e.as_str()), (exit::OK, ""), "{o}");
+    assert!(ids.iter().all(|id| o.contains(id)), "{o}");
+    let (code, o, e) = ngfxe(&["images", "fetch", "--server", &url, "--dies", &s(&got)]);
+    assert_eq!((code, e.as_str()), (exit::OK, ""), "{o}");
+    assert!(ids.iter().all(|id| o.contains(&format!("FETCHED   {id}"))), "{o}");
+    let read = |rel: &str| std::fs::read(got.join(rel)).expect("a file, where the factory puts it");
+    assert_eq!(read(&ngfxe_emu_factory::die_path(BUILD)), die);
+    assert_eq!(read(&ngfxe_emu_factory::die_path(TWO)), die);
+    assert_eq!(read(&ngfxe_emu_factory::medium_path(TWO, "soc.nand")), nand);
+}
+
 #[test]
 fn published_served_fetched_and_checked() {
     let scratch = TempDir::new("images-e2e").expect("a scratch directory");

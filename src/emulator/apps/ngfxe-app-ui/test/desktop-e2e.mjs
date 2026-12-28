@@ -8,7 +8,7 @@
 //
 //   node test/desktop-e2e.mjs --exe PATH --data DIR [--port P] [--a BUILD] [--b BUILD] [--steps N] [--shots DIR]
 //        [--image FILE] [--cache DIR] [--picture FILE] [--wav FILE] [--out DIR] [--skin FILE] [--jar FILE]
-//        [--jar2 FILE] [--folder DIR] [--images URL --good ID] [--installer FILE] [--d BUILD]
+//        [--jar2 FILE] [--folder DIR] [--images URL --good ID --part ID] [--installer FILE] [--d BUILD]
 //        [--card-files PICTURE,TONE,APP,TEXT] TEST...
 //
 // `--data DIR` is the shell's (`data/`, `config/`, `dies/` and the web view's profile): a scratch folder whose `dies/`
@@ -54,9 +54,10 @@
 //   drag     (--jar2, --folder) files dragged over the window: the overlay says what a drop would do and goes when they
 //            leave. The game installs on the running phone. On Home the folder goes to the phone instances. On a
 //            model's page a package file dragged in is offered for its build, never taken as a flash image
-//   images   (--images URL --good ID) a new app's registry off; a registry added from *Settings › Registries…* (kept in
-//            `registries.toml`); the banner's Enable turns ngfxe's on; an image fetched into the die cache by its
-//            Start; shot in both themes (--shots)
+//   images   (--images URL --good ID --part ID) a new app's registry off; a registry added from *Settings ›
+//            Registries…* (kept in `registries.toml`); the banner's Enable turns ngfxe's on; an image of the
+//            registry's index and one of its part fetched into the die cache by their Start; shot in both themes
+//            (--shots)
 //   build    (--installer: A's installer, no product file) a model's own-firmware build from the installer alone,
 //            identical to the image the build pins for that (`<build>-bare`), started to the idle screen; its variants
 //            listed first (`variants`)
@@ -1409,7 +1410,8 @@ async function openImageSource(p) {
 async function test_images(p) {
   const server = opt("images");
   const good = opt("good");
-  if (!server || !good) return { ok: false, error: "images needs --images URL --good ID" };
+  const part = opt("part");
+  if (!server || !good || !part) return { ok: false, error: "images needs --images URL --good ID --part ID" };
   if ((await state(p)).phone.open) await closePhone(p);
   await launcher(p);
   await toHome(p);
@@ -1456,9 +1458,9 @@ async function test_images(p) {
   await clickSettled(p, "[data-registry-enable]", "Enable");
   const listed = await stateWhen(
     p,
-    (s) => s.images.rows.some((r) => r.id === good),
+    (s) => [good, part].every((id) => s.images.rows.some((r) => r.id === id)),
     120000,
-    "the server's images listed",
+    "the server's images listed, the index's and its part's",
   ).catch(() => null);
   if (!listed) return { ok: false, error: "the server's images were not listed", images: (await state(p)).images };
   await toReadyMade(p, good);
@@ -1489,6 +1491,11 @@ async function test_images(p) {
   const kept = existsSync(toml) ? readFileSync(toml, "utf8") : "";
   // back Home (the die is synthetic: not made, not run)
   await toHome(p);
+  // the part's image the same way, its two files (the trial reads them in the cache)
+  await toReadyMade(p, part);
+  await clickImage(p, part, "Start");
+  const ofPart = await transferEnd(p, part, "the part's image fetched");
+  await toHome(p);
   await launcher(p);
   const banner =
     "Enable pre-built flash images from ngfxe's registry (files.ngfxe.com)? Change this later in Settings › Registries…";
@@ -1497,6 +1504,7 @@ async function test_images(p) {
       words.includes(banner) &&
       offShown === "false" &&
       end.kind === "done" &&
+      ofPart.end.kind === "done" &&
       row?.key != null &&
       kept.includes(server) &&
       kept.includes("enabled = true") &&
@@ -1504,6 +1512,7 @@ async function test_images(p) {
     banner: words,
     offShown,
     transfer: end.kind,
+    part: ofPart.end,
     ...(row ? {} : { images: (await state(p)).images }),
     row: row ?? null,
     kept: kept.trim(),

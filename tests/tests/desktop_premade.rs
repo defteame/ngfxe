@@ -294,7 +294,8 @@ fn an_image_of_two_media_is_offered_and_kept_whole() {
     let first = published(&d.join("pub"), "zz-premade-o1", &one);
     let build = "zz-premade-t2";
     let id = premade::publish_two(&d.join("pub"), build, &release, &die, &nand);
-    let server = d.join("pub").display().to_string();
+    // over HTTP, where the index's size of the part is the most that is read of it
+    let server = serve(&d.join("pub"));
     let rows = |p: &Premade| -> Vec<ngfxe_app_proto::premade::ImageOfferRow> {
         let c = p.protocol_offer(&|_| None);
         assert_eq!(c.error, None, "{c:?}");

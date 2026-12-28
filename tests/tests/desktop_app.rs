@@ -351,10 +351,20 @@ fn premade_images_come_from_a_local_server_into_the_desktop_app() {
     // a synthetic die published (no firmware), served by a test-only static server at `/images/`
     let images = inp.root.join("images");
     let good = premade::publish(&images, "zz-premade-d", &premade::synthetic_die(1 << 20, 23));
+    // beside it one of the lay the app runs its 6230 by, a NAND next to its NOR: an entry of the registry's part
+    let (build, lay) = ("zz-premade-p", ("dct4-tiku", premade::pair_of_lay("dct4-tiku")));
+    let (die, nand) = (premade::synthetic_die(1 << 18, 29), vec![0x5Au8; 0x4200]);
+    let part = premade::publish_laid(&images, build, &premade::PublishedAs::default(), &die, &nand, lay);
     let url = format!("{}/images/", premade::serve(None, &images));
     let mut extra = vec!["--images".to_owned(), url, "--good".to_owned(), good];
+    extra.extend(["--part".to_owned(), part]);
     extra.extend(shots("images"));
     let _ = e2e(test, &inp, &extra, &["images"]);
+    // both files of the part's image, where the factory puts them
+    let nor = inp.data.join("dies").join(ngfxe_emu_factory::die_path(build));
+    for (at, bytes) in [(nor.with_file_name("final.nand"), nand), (nor, die)] {
+        assert!(std::fs::read(&at).is_ok_and(|b| b == bytes), "{test}: {}", at.display());
+    }
     remove(&inp.root);
 }
 

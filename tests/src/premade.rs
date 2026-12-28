@@ -140,8 +140,30 @@ pub fn publish_as(dir: &Path, build: &str, release: &PublishedAs<'_>, die: &[u8]
     publish_of(dir, build, release, die, None, (FACTORY_REV, MACHINE_BEHAVIOUR))
 }
 
+/// A lay procedure and its pair (the factory's revision, the machine's behaviour).
+pub type Laid<'a> = (&'a str, (u32, u32));
+
 /// The lay procedure [`publish_two`]'s images are made by, and its pair: none of the factory's.
-pub const TWO: (&str, (u32, u32)) = ("test-lay", (71, 72));
+pub const TWO: Laid<'static> = ("test-lay", (71, 72));
+
+/// The pair of the lay `procedure` as the apps have it (`lays.json`, made from the sources): an app built with the
+/// lay's phones reads an image made by it.
+///
+/// # Panics
+///
+/// When no lay with a pair of its own has the name.
+#[must_use]
+pub fn pair_of_lay(procedure: &str) -> (u32, u32) {
+    let at = "src/emulator/libs/app/ngfxe-core/src/generated/lays.json";
+    let text = std::fs::read(ngfxe_testkit::corpus::repo_root().join(at)).expect("the lays");
+    let lays: Vec<serde_json::Value> = serde_json::from_slice(&text).expect("json");
+    let lay = lays
+        .iter()
+        .find(|l| l["procedure"] == procedure)
+        .expect("a lay with a pair of its own");
+    let number = |name: &str| u32::try_from(lay[name].as_u64().expect("a number")).expect("a small one");
+    (number("factory"), number("machine_behaviour"))
+}
 
 /// Publishes `die` with `nand` beside it, a die of two media made by the lay [`TWO`]: its image id.
 ///
@@ -149,7 +171,23 @@ pub const TWO: (&str, (u32, u32)) = ("test-lay", (71, 72));
 ///
 /// When the folder cannot be written.
 pub fn publish_two(dir: &Path, build: &str, release: &PublishedAs<'_>, die: &[u8], nand: &[u8]) -> String {
-    publish_of(dir, build, release, die, Some(nand), TWO.1)
+    publish_laid(dir, build, release, die, nand, TWO)
+}
+
+/// [`publish_two`] by the lay `lay`: an entry of the registry's part.
+///
+/// # Panics
+///
+/// When the folder cannot be written.
+pub fn publish_laid(
+    dir: &Path,
+    build: &str,
+    release: &PublishedAs<'_>,
+    die: &[u8],
+    nand: &[u8],
+    lay: Laid<'_>,
+) -> String {
+    publish_of(dir, build, release, die, Some((nand, lay.0)), lay.1)
 }
 
 fn publish_of(
@@ -157,7 +195,7 @@ fn publish_of(
     build: &str,
     release: &PublishedAs<'_>,
     die: &[u8],
-    nand: Option<&[u8]>,
+    nand: Option<(&[u8], &str)>,
     (factory, machine): (u32, u32),
 ) -> String {
     let (mut p, _) = Publisher::open(
@@ -191,10 +229,10 @@ fn publish_of(
     });
     let img = match nand {
         None => p.add(&facts, die, Some(&serde_json::to_vec(&stamp).expect("json"))),
-        Some(n) => {
+        Some((n, procedure)) => {
             stamp["die"]["media"] = serde_json::json!([{"slot": "soc.nand", "image": blob(n)}]);
             let others = Others {
-                procedure: TWO.0,
+                procedure,
                 media: &[("final.nand".to_owned(), n.to_vec())],
                 profile: None,
             };

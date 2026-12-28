@@ -1204,6 +1204,7 @@ features-chip-names-with-wd2 fast
 features-skins-with-wd2 fast
 features-catalogue-with-wd2 fast
 features-catalogue-with-tiku-wd2 fast
+features-cli-images fast
 features-tiku-clippy fast
 features-wd2-clippy fast
 features-tiku-wd2-clippy fast
