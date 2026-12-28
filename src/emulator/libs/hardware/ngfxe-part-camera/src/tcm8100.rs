@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The TCM8100MD, Toshiba's VGA camera module (the TIKU EDGE boards' and the 6600's camera): a sensor that gives whole
-//! pictures on a serial camera port, its registers on an I²C bus.
+//! The TCM8100MD, Toshiba's VGA camera module (the TIKU EDGE boards', the 6600's and the 9500's camera): a sensor that
+//! gives whole pictures on a serial camera port, or on eight parallel lines, its registers on an I²C bus.
 //!
 //! What the firmware does with it \[C:fw: the 6230's 05.50, its driver at `0x24B24`–`0x25600`\]:
 //!
@@ -27,6 +27,11 @@
 //!   the scale ([`zoomed`]) \[D\];
 //! - register `0x02`'s bit 7, which it sets for every picture, asks for 15 a second and not 30 \[W: the sheet below;
 //!   D: the driver waits 70 ms for a picture, `0x503E1388`\].
+//!
+//! What the 9500's does \[C:fw: 05.22's `CamPdd.pdd`, its fields' order at `0x501093B4`\]: it starts the module as the
+//! 6600's does (`0x501099A4`), and its fields, sizes, zoomed ones too, formats, test picture and rate are in the same
+//! registers. Its module is on eight parallel lines, so it takes every picture with register `0x03`'s bit 7 clear, and
+//! a picture has the lines its size says and no more (`0x5010A648`).
 //!
 //! No data sheet of the part is public. The same maker's TCM8210MD has one (its Ver. 2.07 of June 2003, page 8): the
 //! same address, the reset and sleep in register `0x1F`, in registers `0x02` and `0x03` the same bits, and every size
@@ -76,9 +81,10 @@ pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("tcm8100", STATE
 
 /// The registers the model reads.
 pub mod reg {
-    /// The part's identity: 2 in the low four bits \[C:fw\].
+    /// The part's identity: 2 in the low four bits \[C:fw\], all the drivers ask for; 0 in the others \[S\], unless the
+    /// board knows its module's whole ([`super::Tcm8100::identified`]).
     pub const ID: usize = 0x01;
-    /// The pictures' rate, in bit 7 ([`super::Module::M4858025`]); the flicker's.
+    /// The pictures' rate, in bit 7 (not [`super::Module::M4858009`]'s); the flicker's.
     pub const RATE: usize = 0x02;
     /// The picture: the output's switch, the size, the format.
     pub const PICTURE: usize = 0x03;
@@ -90,7 +96,9 @@ pub mod reg {
     pub const TEST_BYTE: usize = 0x1D;
 }
 
-/// [`reg::PICTURE`]'s bit that holds the output off on [`Module::M4858009`].
+/// [`reg::ID`] where the board does not know better.
+const IDENTITY: u8 = 0x02;
+/// [`reg::PICTURE`]'s bit that holds the output off, but on [`Module::M4858025`].
 const OUTPUT_OFF: u8 = 0x80;
 /// [`reg::PICTURE`]'s size code that no driver writes: [`Module::M4858025`]'s before a picture is named \[S\].
 const NO_SIZE: u8 = 0xE << 2;
@@ -112,7 +120,7 @@ pub enum Format {
     Raw,
 }
 
-/// Which module it is, by Nokia's part number: the two drivers read say different things of [`reg::PICTURE`]'s bit 7.
+/// Which module it is, by Nokia's part number: the drivers read say different things of [`reg::PICTURE`]'s bit 7.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Module {
     /// 4858009, the 6230's: its driver sets the bit while it prepares the sensor and starts a picture without it, so
@@ -121,6 +129,29 @@ pub enum Module {
     /// 4858025, the 6600's: its driver takes every picture with the bit set. The sensor gives pictures once the driver
     /// has named one; what it gives before that is not known \[S: nothing\].
     M4858025,
+    /// 4858041, the 9500's: on eight parallel lines, which the bit switches off, from the reset on \[C:fw; W: the
+    /// reset\].
+    M4858041,
+}
+
+impl Module {
+    /// Whether [`reg::PICTURE`]'s bit 7 holds the output off.
+    const fn switched(self) -> bool {
+        !matches!(self, Module::M4858025)
+    }
+
+    /// Whether [`reg::RATE`]'s bit 7 asks for 15 pictures a second.
+    const fn slows(self) -> bool {
+        !matches!(self, Module::M4858009)
+    }
+
+    /// The lines after a picture's own: one on the serial port.
+    const fn lines_after(self) -> usize {
+        match self {
+            Module::M4858009 | Module::M4858025 => 1,
+            Module::M4858041 => 0,
+        }
+    }
 }
 
 /// The size [`reg::PICTURE`]'s bits 5–2 name, as the drivers' tables pair them \[C:fw: the 6230's `0x744AD3` and
@@ -151,6 +182,9 @@ pub struct Tcm8100 {
     /// The module: fitted, not state.
     #[skip(wiring)]
     module: Module,
+    /// What its identity register reads: the part's, not state.
+    #[skip(wiring)]
+    identity: u8,
     /// The registers as written.
     #[state]
     reg: [u8; REGS],
@@ -187,7 +221,8 @@ impl Tcm8100 {
     pub const fn new(module: Module, scene: Scene) -> Tcm8100 {
         Tcm8100 {
             module,
-            reg: Tcm8100::reset(module),
+            identity: IDENTITY,
+            reg: Tcm8100::reset(module, IDENTITY),
             on: false,
             at: 0,
             named: false,
@@ -197,21 +232,26 @@ impl Tcm8100 {
         }
     }
 
+    /// The same sensor, its identity register read whole on a unit: `identity`.
+    #[must_use]
+    pub const fn identified(mut self, identity: u8) -> Tcm8100 {
+        self.identity = identity;
+        self.reg[reg::ID] = identity;
+        self
+    }
+
     /// The registers out of shutdown: the identity, and no picture until the driver names one \[S\].
-    const fn reset(module: Module) -> [u8; REGS] {
+    const fn reset(module: Module, identity: u8) -> [u8; REGS] {
         let mut r = [0; REGS];
-        r[reg::ID] = 0x02;
-        r[reg::PICTURE] = match module {
-            Module::M4858009 => OUTPUT_OFF,
-            Module::M4858025 => NO_SIZE,
-        };
+        r[reg::ID] = identity;
+        r[reg::PICTURE] = if module.switched() { OUTPUT_OFF } else { NO_SIZE };
         r
     }
 
     /// The shutdown line: high takes the sensor out of shutdown, its registers as they start.
     pub const fn shutdown(&mut self, high: bool) {
         if high && !self.on {
-            self.reg = Tcm8100::reset(self.module);
+            self.reg = Tcm8100::reset(self.module, self.identity);
             self.named = false;
         }
         self.on = high;
@@ -233,11 +273,7 @@ impl Tcm8100 {
     #[must_use]
     pub const fn picture(&self) -> Option<((u32, u32), Format)> {
         let r = self.reg[reg::PICTURE];
-        let held = match self.module {
-            Module::M4858009 => r & OUTPUT_OFF != 0,
-            Module::M4858025 => false,
-        };
-        if !self.on || held {
+        if !self.on || self.module.switched() && r & OUTPUT_OFF != 0 {
             return None;
         }
         let code = (r >> 2) & 0xF;
@@ -265,13 +301,13 @@ impl Tcm8100 {
     }
 
     /// The pictures it gives a second at the usual exposure: 15 at the full size, 30 at the smaller ones \[C: the
-    /// 6230's system module chapter p.23\]; on [`Module::M4858025`] 15 at every size where [`reg::RATE`]'s bit 7 asks
-    /// for it.
+    /// 6230's system module chapter p.23\]; on the modules but the 6230's 15 at every size where [`reg::RATE`]'s bit 7
+    /// asks for it.
     #[must_use]
     pub const fn frames_per_second(&self) -> u32 {
-        match (self.module, self.picture()) {
-            (_, Some(((640, _), _))) => 15,
-            (Module::M4858025, _) if self.reg[reg::RATE] & SLOW != 0 => 15,
+        match self.picture() {
+            Some(((640, _), _)) => 15,
+            _ if self.module.slows() && self.reg[reg::RATE] & SLOW != 0 => 15,
             _ => 30,
         }
     }
@@ -281,24 +317,29 @@ impl Tcm8100 {
         self.frames = self.frames.wrapping_add(1);
     }
 
-    /// The picture as the port receives it, its bytes in the order sent: the size's lines and the one after them, black
-    /// or a raw picture's own ([`told`]). Empty while it gives none.
+    /// The picture as the port receives it, its bytes in the order sent: the size's lines and, on the serial port, the
+    /// one after them, black or a raw picture's own ([`told`]). Empty while it gives none.
     pub fn frame(&mut self) -> Vec<u8> {
         let Some(((w, h), format)) = self.picture() else {
             return Vec::new();
         };
         let line = w as usize * 2;
+        let after = self.module.lines_after();
+        let whole = line * (h as usize + after);
         if self.reg[reg::TEST] & TEST_PICTURE != 0 {
-            return vec![self.reg[reg::TEST_BYTE]; line * (h as usize + 1)];
+            return vec![self.reg[reg::TEST_BYTE]; whole];
         }
         let mut rgb = self.seen(w, h);
         let light = self.exposure().expose(&mut rgb);
         self.scene_reads = self.scene_reads.wrapping_add(1);
-        let mut out = Vec::with_capacity(line * (h as usize + 1));
+        let mut out = Vec::with_capacity(whole);
         match format {
             Format::Yuv422 => yuv422(&rgb, &mut out),
             Format::Rgb565 => rgb565(&rgb, &mut out),
             Format::Raw => raw(&rgb, w, &mut out),
+        }
+        if after == 0 {
+            return out;
         }
         // the line after the picture
         let black: [u8; 4] = if format == Format::Yuv422 {

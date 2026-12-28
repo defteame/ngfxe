@@ -2,7 +2,7 @@
 
 //! The TCM8100MD as the 6230's 05.50 drives it: its identity over the bus, the picture register's sizes and formats,
 //! the test picture the interface's self-test reads, the bytes' order in a picture, and the section's round trip. Its
-//! successor as the 6600's 5.53.0 does.
+//! successor as the 6600's 5.53.0 does, and the module of the 9500 as its 05.22 does.
 
 use ngfxe_emu_core::Effects;
 use ngfxe_emu_core::pins::i2c::I2cTarget;
@@ -87,7 +87,8 @@ fn the_picture_register_names_the_drivers_pictures() {
 }
 
 /// The 6600's module as its driver starts it (5.53.0's `campdd.pdd`: `0x503E0BD8`, `0x503E0E24`): every register read,
-/// the fields laid over the copy, the registers that differ written.
+/// the fields laid over the copy, the registers that differ written. The 9500's does the same (`0x50108FD4`,
+/// `0x50108620`).
 fn as_the_6600(s: &mut Tcm8100, fields: &[(usize, u8)]) {
     for &(r, v) in fields {
         if read(s, r) != Some(v) {
@@ -120,6 +121,46 @@ fn the_successor_gives_pictures_with_bit_7_set() {
         let mut s = on(Scene::Pattern);
         assert!(write(&mut s, reg::PICTURE, code) && s.picture().is_none());
     }
+}
+
+/// The 9500's module on its parallel lines: off from its reset on, each picture named with register 3's bit 7 clear, a
+/// picture its size and nothing after it, 15 a second where register 2 asks for them. The self-test asks for bit 1 of
+/// the identity (`0x50109D48`) and for a VGA picture of one byte.
+#[test]
+fn the_parallel_module_gives_the_size_s_lines_alone() {
+    let mut s = Tcm8100::new(Module::M4858041, Scene::Pattern);
+    s.shutdown(true);
+    assert!(write(&mut s, 0x1F, 0x40), "as the driver begins (0x50109A34)");
+    assert_eq!(read(&mut s, reg::ID), Some(0x02));
+    assert_eq!((s.picture(), read(&mut s, reg::PICTURE)), (None, Some(0x80)));
+    // a board that knows its module's whole identity: from the reset on, and after every other
+    let mut known = Tcm8100::new(Module::M4858041, Scene::Pattern).identified(0x52);
+    for _ in 0..2 {
+        known.shutdown(true);
+        assert!(write(&mut known, reg::ID, 0));
+        assert_eq!(read(&mut known, reg::ID), Some(0x52));
+        known.shutdown(false);
+    }
+    for (code, (w, h)) in [
+        (0x00u8, (640, 480)),
+        (0x04, (320, 240)),
+        (0x08, (320, 240)),
+        (0x0C, (160, 120)),
+        (0x18, (176, 144)),
+        (0x1C, (352, 288)),
+        (0x20, (128, 96)),
+    ] {
+        as_the_6600(&mut s, &[(reg::PICTURE, code), (reg::RATE, 0x8D)]);
+        assert_eq!(s.picture(), Some(((w, h), Format::Yuv422)));
+        assert_eq!((s.frame().len() as u32, s.frames_per_second()), (w * h * 2, 15));
+        as_the_6600(&mut s, &[(reg::RATE, 0x0D)]);
+        assert_eq!(s.frames_per_second(), if (w, h) == FULL { 15 } else { 30 });
+    }
+    as_the_6600(&mut s, &[(reg::PICTURE, 0), (0x1D, 0xA5), (0x1E, 0xA5), (reg::TEST, 7)]);
+    let f = s.frame();
+    assert!(f.len() == 614_400 && f.iter().all(|b| *b == 0xA5));
+    as_the_6600(&mut s, &[(reg::PICTURE, 0x80)]);
+    assert_eq!((s.picture(), s.frame().len()), (None, 0));
 }
 
 /// The sizes' second codes show the picture's middle at twice the scale: a scene lit in its middle half fills it.
