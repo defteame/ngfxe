@@ -230,6 +230,40 @@ fn the_destination_has_indexes_of_its_own_where_the_software_says_so() {
     }
 }
 
+/// The channel as the phone's sound program sets it, by the registers' places: left and right lie one after the other
+/// in the RAM, and each frame goes to the serial port's two transmit registers.
+#[test]
+fn a_frame_of_left_and_right_goes_to_the_ports_two_registers() {
+    let (mut b, mut d) = (Bench::new("dsp"), dma());
+    b.wr16(&mut d, 2 * GSCR, u32::from(DINDXMD));
+    let set = [
+        (0x2, 0x0023),
+        (0x0, 0x0601),
+        (0x4, 0x2740),
+        (0x5, 0x0002),
+        (0x6, 0x1804),
+        (0x7, 0x0001),
+        (0x8, 0x0002),
+        (0x9, 0x0348),
+        (0xA, 0xF971),
+        (0xB, 0x068F),
+        (0xF, 0xFFFD),
+        (0xE, 0x0001),
+        (0x1, 0xF3E8),
+    ];
+    for (r, v) in set {
+        b.wr16(&mut d, at(N, r), v);
+    }
+    for n in 0..3 {
+        ask(&mut b, &mut d, 8);
+        let left = 0x2_2740 + 2 * n;
+        let frame = [(left, 0x1_1804), (left + 2 * 840, 0x1_1806)];
+        assert_eq!(work(&mut b, &mut d).1, frame, "frame {n}");
+        let t = b.t + 100;
+        b.advance(&mut d, t);
+    }
+}
+
 #[test]
 fn auto_init_starts_again_with_repeat_or_waits_for_end_prog() {
     let (mut b, mut d) = (Bench::new("dsp"), dma());

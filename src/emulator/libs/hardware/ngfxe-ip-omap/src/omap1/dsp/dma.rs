@@ -73,10 +73,12 @@ pub mod reg {
     pub const CSAC: usize = 0xC;
     /// `DMA_CDAC`.
     pub const CDAC: usize = 0xD;
+    /// `DMA_CDEI`. SPRS197 table 3-52 has this one and the next the other way round, among rows with other slips; the
+    /// phone's sound program sends a pair of words to `DXR2` and `DXR1` in turn with 1 here and -3 there, which no
+    /// other order does \[C:fw\].
+    pub const CDEI: usize = 0xE;
     /// `DMA_CDFI`.
-    pub const CDFI: usize = 0xE;
-    /// `DMA_CDEI`.
-    pub const CDEI: usize = 0xF;
+    pub const CDFI: usize = 0xF;
     /// How many there are.
     pub const COUNT: usize = 0x10;
 }
