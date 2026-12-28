@@ -15,7 +15,8 @@ import { useEffect, useState } from "react";
 
 import { reducedMotion } from "@ngfxe/ui-kit/env";
 
-import type { AppState, AppStore } from "../../../store/store";
+import { shownTimes } from "../../../model/skin/size";
+import type { AppState, AppStore, PhoneSession } from "../../../store/store";
 import { SizeMotion } from "./sizeMotion";
 
 export class StageTransition {
@@ -57,7 +58,8 @@ export class StageTransition {
     }
     const a = now.phone;
     const b = was.phone;
-    if (a && a.session === b?.session && a.scale !== b.scale && (a.measure === b.measure || this.motion.expecting))
+    const times = (p: PhoneSession) => shownTimes(p.size, p.scale, p.measure);
+    if (a && a.session === b?.session && times(a) !== times(b) && (a.measure === b.measure || this.motion.expecting))
       this.motion.before();
   }
 

@@ -37,7 +37,15 @@ import { densityOf, hostOf, measured, type Density } from "../../../model/skin/d
 import { shortcutOf } from "../../../model/input/shortcuts";
 import { MAX_SCALE } from "../../../model/skin/layout";
 import type { Presenter } from "../../../model/skin/presenter";
-import { realNear, realStep, sizeWords, WHEEL_STEP, type RealStep } from "../../../model/skin/size";
+import {
+  fitTimes,
+  realNear,
+  realStep,
+  shownTimes,
+  sizeWords,
+  WHEEL_STEP,
+  type RealStep,
+} from "../../../model/skin/size";
 import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import { closedEscape, useBarMenu } from "../menu/useBarMenu";
@@ -213,7 +221,8 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
   const real = phone.measure?.real ?? null;
   // the real size measured: the desktop app's monitor gave its DPI
   const exact = useApp((s) => s.monitorDpi !== null);
-  const words = sizeWords(phone.size, phone.scale, real);
+  const times = shownTimes(phone.size, phone.scale, phone.measure);
+  const words = sizeWords(phone.size, times, real);
   const act = () => store.getState();
   const bar = useBarMenu();
   const tip = (what: string, key: string | undefined) => (key === undefined ? what : `${what} (${key})`);
@@ -255,7 +264,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
           <Button
             variant="ghost"
             size="bar"
-            aria-label={`Size: ${words}${phone.size === "fit" ? ` (${phone.scale}×)` : ""}`}
+            aria-label={`Size: ${words}${phone.size === "fit" ? ` (${times}×)` : ""}`}
             data-size-words={words}
             data-size-compact={compact ? "" : undefined}
             {...bar.button}
@@ -302,7 +311,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
               <span className="min-w-0 flex-1">
                 Fit
                 {phone.measure ? (
-                  <span className="text-muted-foreground tabular-nums"> {`${String(phone.measure.fit)}×`}</span>
+                  <span className="text-muted-foreground tabular-nums"> {`${String(fitTimes(phone.measure))}×`}</span>
                 ) : null}
               </span>
               {sc("zoom-fit") === undefined ? null : <MenuShortcut>{sc("zoom-fit")}</MenuShortcut>}

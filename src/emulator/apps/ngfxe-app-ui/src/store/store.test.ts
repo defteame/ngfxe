@@ -1391,6 +1391,24 @@ describe("the window's commands", () => {
     expect(h.store.getState().phone).toBeNull();
   });
 
+  it("the size between two scales: Fit drawn at the upper one, a step larger that one whole, a step smaller the lower", async () => {
+    const h = await phone();
+    const s = () => h.store.getState();
+    const m = { fit: 1, between: { n: 2, times: 1.7 }, real: null, tall: true };
+    s().placeScale(m, true);
+    expect(s().phone).toMatchObject({ scale: 2, size: "fit", measure: { between: { times: 1.7 } } });
+    // the room a little narrower: the same scale, another measure
+    s().placeScale({ ...m, between: { n: 2, times: 1.6 } }, false);
+    expect(s().phone).toMatchObject({ scale: 2, measure: { between: { times: 1.6 } } });
+    s().runCommand("zoom-in");
+    expect(s().phone).toMatchObject({ scale: 2, size: { n: 2, above: true } });
+    s().runCommand("zoom-in");
+    expect(s().phone?.scale).toBe(3);
+    s().runCommand("zoom-fit");
+    s().runCommand("zoom-out");
+    expect(s().phone).toMatchObject({ scale: 1, size: { n: 1, above: false } });
+  });
+
   it("the size: a ceiling at or below the fit, kept above it, the real size; kept per phone and orientation", async () => {
     const h = await phone();
     const s = () => h.store.getState();

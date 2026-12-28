@@ -13,6 +13,7 @@ import { L, photoGeometry, type PhotoPlace, type Room } from "./layout";
 import { photoPresenter } from "./photoPresenter";
 import type { Presenter } from "./presenter";
 import {
+  betweenFit,
   contains,
   cornerBox,
   fitScale,
@@ -214,6 +215,18 @@ describe("as large as fits", () => {
     expect(floatingSets(room, { phone: true, turned: true, immersive: false, inset: INSET, sizes })).toEqual([
       [cornerBox(room, sizes.aside, INSET)],
     ]);
+    // its two parts measured each by itself: the status over controls that are wider, the corner between them free
+    const parts = { ...sizes, status: { w: 180, h: 60 }, controls: { w: 240, h: 32 } };
+    expect(floatingSets(room, { phone: true, turned: true, immersive: false, inset: INSET, sizes: parts })).toEqual([
+      [
+        { x: 800 - 16 - 180, y: 600 - 16 - 100, w: 180, h: 60 },
+        { x: 800 - 16 - 240, y: 600 - 16 - 32, w: 240, h: 32 },
+      ],
+    ]);
+    const away = { ...parts, aside: null };
+    expect(floatingSets(room, { phone: true, turned: true, immersive: false, inset: INSET, sizes: away })).toEqual([
+      [],
+    ]);
     // a phone's window in the immersive view: the handle in the bottom right corner, flush with it, where its bar
     // comes back
     expect(floatingSets(room, { phone: true, turned: true, immersive: true, inset: INSET, sizes })).toEqual([
@@ -348,6 +361,66 @@ describe("as large as fits on a phone of several poses", () => {
     const fit = posesFit(narrow, [open]);
     expect(fit.scale).toBe(1);
     expect(standsIn(open(fit.scale, fit.dpr), narrow)).toEqual({ x: true, y: true });
+  });
+});
+
+describe("as large as fits between two crisp scales", () => {
+  /** The demo communicator open, drawn: a display 640 pixels wide. */
+  const wide = genericPresenter(communicatorOf(face()), null);
+  const open = (scale: number, dpr: number) => wide.layout({ pose: 0, views: wide.shown(0), scale, dpr });
+  /** A room `share` of the way from the open phone's width at scale 1 to its width at scale 2. */
+  const roomAt = (share: number, dpr: number): Room => {
+    const [one, two] = [standing(open(1, dpr)).w, standing(open(2, dpr)).w];
+    return { width: one + share * (two - one), height: 4000, dpr };
+  };
+  const fitIn = (room: Room) => posesFit(room, [open]);
+
+  it("fills the room a wide display's whole step leaves empty, on a fine screen", () => {
+    const room = roomAt(0.7, 3);
+    const fit = fitIn(room);
+    expect(fit).toEqual({ scale: 1, dpr: 3 });
+    const between = betweenFit(room, open, fit);
+    if (between === null) throw new Error("none between");
+    // drawn at the scale above, laid out finer than the screen: shown smaller
+    expect(between.scale).toBe(2);
+    expect(between.dpr).toBeGreaterThan(3);
+    const shown = open(between.scale, between.dpr);
+    expect(standsIn(shown, room)).toEqual({ x: true, y: true });
+    // the room filled to a hundredth of its width, past the crisp size
+    expect(standing(shown).w).toBeGreaterThan(room.width * 0.985);
+    expect(standing(open(1, 3)).w).toBeLessThan(room.width * 0.65);
+    // every edge the room keeps is kept
+    const keep = { top: 8, right: 8, bottom: 8, left: 8 };
+    const kept = betweenFit({ ...room, keep }, open, fit);
+    if (kept === null) throw new Error("none between");
+    expect(standing(open(kept.scale, kept.dpr)).w).toBeLessThanOrEqual(room.width - 16);
+  });
+
+  it("leaves the crisp size where the filtering is seen, the gain is small or the phone is laid out smaller already", () => {
+    // a desktop's screen
+    const coarse = roomAt(0.7, 1.5);
+    expect(betweenFit(coarse, open, fitIn(coarse))).toBeNull();
+    // under a tenth larger
+    const tight = roomAt(0.05, 3);
+    expect(betweenFit(tight, open, fitIn(tight))).toBeNull();
+    // too narrow for the least scale: laid out smaller by `posesFit`
+    const narrow: Room = { width: standing(open(1, 2)).w * 0.8, height: 4000, dpr: 2 };
+    const small = fitIn(narrow);
+    expect(small.dpr).toBeGreaterThan(2);
+    expect(betweenFit(narrow, open, small)).toBeNull();
+  });
+
+  it("keeps every key and display clear of what floats on the stage", () => {
+    const room = { ...roomAt(0.7, 3), height: open(1, 3).h * 1.6 };
+    const fit = fitIn(room);
+    const free = betweenFit(room, open, fit);
+    if (free === null) throw new Error("none between");
+    // a box as wide as the stage at its foot, just past the phone at the crisp size
+    const foot = (room.height + open(1, 3).h) / 2 + 1;
+    const set = [{ x: 0, y: foot, w: room.width, h: room.height - foot }];
+    const clear = betweenFit(room, open, fit, [set]);
+    expect(clear === null || clear.dpr > free.dpr).toBe(true);
+    if (clear !== null) expect(set.every((b) => keysClear(open(clear.scale, clear.dpr), room, b))).toBe(true);
   });
 });
 

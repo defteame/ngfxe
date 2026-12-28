@@ -10,6 +10,7 @@ import type { Command } from "@ngfxe/ui-kit/registry";
 import type { WindowCommand } from "../core/types";
 import { hasPowerKey } from "../model/skin/keys";
 import { MAX_SCALE } from "../model/skin/layout";
+import { stepped } from "../model/skin/size";
 import type { AppState, PhoneSession } from "./state";
 
 /** A window command, with the running phone. */
@@ -41,8 +42,12 @@ const OF_PHONE: readonly WindowCommandOf[] = [
   // the key map is the menu's Keyboard section
   { id: "keymap", run: (s) => s.setMenu(true, "keyboard") },
   { id: "keymap-reload", run: (s) => s.reloadKeymap() },
-  { id: "zoom-in", can: (_s, p) => p.scale < MAX_SCALE, run: (s, p) => s.setScale(p.scale + 1) },
-  { id: "zoom-out", can: (_s, p) => p.scale > 1, run: (s, p) => s.setScale(p.scale - 1) },
+  {
+    id: "zoom-in",
+    can: (_s, p) => p.scale < MAX_SCALE,
+    run: (s, p) => s.setScale(stepped(p.size, p.scale, p.measure, 1)),
+  },
+  { id: "zoom-out", can: (_s, p) => p.scale > 1, run: (s, p) => s.setScale(stepped(p.size, p.scale, p.measure, -1)) },
   { id: "zoom-fit", run: (s) => s.setScale("fit") },
   { id: "close", run: (s) => s.stop() },
 ];

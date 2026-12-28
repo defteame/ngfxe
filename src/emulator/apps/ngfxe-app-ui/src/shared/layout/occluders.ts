@@ -15,8 +15,9 @@ import { tokenPx } from "@ngfxe/ui-kit/tokens";
 import type { MenuMode, Shell } from "./shell";
 import { useShellLayout } from "./ShellProvider";
 
-/** What floats: the turned phone's status over its controls, the immersive view's handle, the hidden bar's tab. */
-export type Floater = "aside" | "handle" | "tab";
+/** What floats: the turned phone's status over its controls (`aside`: the two as one box; `status` and `controls`:
+ *  each alone, as wide as it is), the immersive view's handle, the hidden bar's tab. */
+export type Floater = "aside" | "status" | "controls" | "handle" | "tab";
 
 /** A size, CSS pixels. */
 export interface FloatSize {
@@ -76,6 +77,8 @@ function recordOf(profile: string): Record<Floater, FloatSize | null> {
   if (kept?.at === version) return kept.floaters;
   const floaters = {
     aside: floaterSize(profile, "aside"),
+    status: floaterSize(profile, "status"),
+    controls: floaterSize(profile, "controls"),
     handle: floaterSize(profile, "handle"),
     tab: floaterSize(profile, "tab"),
   };
@@ -146,6 +149,10 @@ export interface Edges {
 /** What the drawn phone keeps from a bar or the menu beside the stage at Fit, CSS pixels. */
 export const STAGE_CLEAR = 16;
 
+/** What a phone held sideways keeps from each edge of the stage at Fit, CSS pixels: as wide as its display, it would
+ *  otherwise stand against the window's edges. */
+export const SIDEWAYS_CLEAR = 8;
+
 /** What the drawn phone keeps from the stage's edges at Fit (`../../model/skin/scene.ts`'s `FitRoom`): from 1024 px
  *  windows (the menu docked) on the desktop's and the tablet's shells, `STAGE_CLEAR` from the top bar, the status
  *  bar and the menu at the stage's start; nothing in the immersive view, on a narrower window, or at the window's
@@ -153,6 +160,16 @@ export const STAGE_CLEAR = 16;
 export function stageKeep(shell: Shell, menu: MenuMode, immersive: boolean): Edges {
   const c = shell !== "phone" && menu === "dock" && !immersive ? STAGE_CLEAR : 0;
   return { top: c, right: 0, bottom: c, left: c };
+}
+
+/** Edges with at least `px` kept from each. */
+export function keepAtLeast(e: Edges, px: number): Edges {
+  return {
+    top: Math.max(e.top, px),
+    right: Math.max(e.right, px),
+    bottom: Math.max(e.bottom, px),
+    left: Math.max(e.left, px),
+  };
 }
 
 /** `stageKeep` for the page's shell. */

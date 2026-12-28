@@ -555,15 +555,17 @@ export async function click(p, selector, text) {
  *  and the menu has gone. */
 export async function sizeStep(p, which) {
   const larger = which === "Larger";
-  const before = (await state(p))?.phone.scale ?? null;
-  // what the step brings: the phone's scale past the one it had, the way it was asked (and `also`)
+  const { scale: before = null, size: was = null } = (await state(p))?.phone ?? {};
+  // what the step brings: the phone's scale past the one it had, the way it was asked (and `also`); from a fit between
+  // two scales, drawn at the upper one, that scale whole
   const stepped = (also) =>
     untilDrawn(
       p,
       `(() => {
         const scale = window.__ngfxe.state().phone?.scale ?? null;
         const menus = ${MENUS_SHOWN};
-        return { done: scale !== null && scale ${larger ? ">" : "<"} ${String(before)} && (${also}), scale, before: ${String(before)}, menus };
+        const whole = ${String(larger)} && scale === ${String(before)} && window.__ngfxe.state().phone.size !== ${JSON.stringify(was)};
+        return { done: scale !== null && (scale ${larger ? ">" : "<"} ${String(before)} || whole) && (${also}), scale, before: ${String(before)}, menus };
       })()`,
       `the phone a step ${larger ? "larger" : "smaller"}`,
     );

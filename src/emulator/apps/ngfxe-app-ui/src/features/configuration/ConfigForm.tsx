@@ -126,7 +126,7 @@ import {
 } from "../../model/skin/looks";
 import { fitScale, floatingSets } from "../../model/skin/scene";
 import { defaultPhoto, presenterFor } from "../../model/skin/shown";
-import { realNear } from "../../model/skin/size";
+import { fitTimes, realNear } from "../../model/skin/size";
 import { shownViews, ticked } from "../../model/skin/views";
 import { wordsOf } from "../../model/status/sensorWords";
 import { whoseDevices } from "../../model/status/whoseWords";
@@ -611,7 +611,7 @@ export function ConfigForm({
   // the running phone's size as its size control has it (`../../model/skin/size.ts`)
   const size = useApp((s) => (running ? (s.phone?.size ?? null) : null));
   const measured = useApp((s) => (running ? (s.phone?.measure ?? null) : null));
-  const fitNow = measured?.fit ?? fit;
+  const fitNow = measured === null ? fit : fitTimes(measured);
   const real = measured?.real ?? null;
   const host = useSummaryHost(face);
   const ptt = host.ptt === true;

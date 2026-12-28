@@ -331,7 +331,8 @@ schema to the Rust reader.
   [rocks the navigation key](#the-navigation-key) without lifting. A key's press, the phone's vibra and its lights are
   felt and shown where the device can. The immersive view gives the stage the whole screen.
 - The phone's size: *Fit* (the largest crisp scale), a scale, or its real size from the skin's millimetres at the
-  screen's density.
+  screen's density. A phone held sideways has a wide display, and its next crisp scale is a long way up, so on a fine
+  screen *Fit* stands between two scales and names what it comes to (1.7×).
 - Installable: the page installs as a web app (`public/manifest.webmanifest`). Its service worker (`src/sw/sw.ts`)
   keeps the page and the core's modules, so the app opens offline once visited. It never keeps the environment file,
   the registry's flash images or anything of another origin. The page asks its scripts, its modules and the skins'

@@ -1627,14 +1627,14 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const p = get().phone;
         if (!p) return;
         // before the stage is measured: the scale shown stands for the fit
-        const fit = p.measure?.fit ?? p.scale;
-        const size: Size = scale === "fit" || scale === "real" ? scale : chosen(scale, fit);
+        const m = p.measure ?? { fit: p.scale, real: null };
+        const size: Size = scale === "fit" || scale === "real" ? scale : chosen(scale, m.fit);
         if (options) get().forgetSizes(p.key);
         else {
           const at = sizeKey(p.key, p.measure?.tall ?? true);
           deps.prefs.set(at, keptText(deps.prefs.get(at), size, p.measure?.pose));
         }
-        patchPhone({ size, scale: shownScale(size, fit, p.measure?.real ?? null) });
+        patchPhone({ size, scale: shownScale(size, m) });
       },
 
       placeScale(m, grow) {
@@ -1645,7 +1645,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const size = turned
           ? (keptSize(deps.prefs.get(sizeKey(p.key, m.tall)), m.pose) ?? optionsSize(p.options.scale, m.fit))
           : p.size;
-        const scale = nextScale(p.scale, shownScale(size, m.fit, m.real), grow || turned);
+        const scale = nextScale(p.scale, shownScale(size, m), grow || turned);
         if (p.measure !== null && sameMeasure(p.measure, m) && sameSize(size, p.size) && scale === p.scale) return;
         patchPhone({ measure: m, size, scale });
       },

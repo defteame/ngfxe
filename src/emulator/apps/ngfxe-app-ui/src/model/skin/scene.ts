@@ -293,12 +293,18 @@ export function fitScale(
   clear: readonly (readonly Box[])[] = [],
 ): number {
   let best = 1;
-  for (let s = 1; s <= MAX_SCALE; s++) {
-    const scene = at(s);
-    const stands = standsIn(scene, room);
-    if (stands.x && stands.y && (clear.length === 0 || clear.some((c) => allClear(scene, room, c)))) best = s;
-  }
+  for (let s = 1; s <= MAX_SCALE; s++) if (standsClear(at(s), room, clear)) best = s;
   return best;
+}
+
+/** Whether a scene stands in the stage with every key and display clear of what floats there, in one of its shapes. */
+function standsClear(
+  scene: Pick<Scene, "w" | "h" | "items">,
+  room: FitRoom,
+  clear: readonly (readonly Box[])[],
+): boolean {
+  const stands = standsIn(scene, room);
+  return stands.x && stands.y && (clear.length === 0 || clear.some((c) => allClear(scene, room, c)));
 }
 
 /** "As large as fits" on a phone of several poses: one size for every pose. */
@@ -336,6 +342,34 @@ export function posesFit(
   while (hi - lo > 0.01) {
     const mid = (lo + hi) / 2;
     if (stand(room.dpr * mid)) hi = mid;
+    else lo = mid;
+  }
+  return { scale, dpr: room.dpr * hi };
+}
+
+/** How much larger than the crisp size a size between two scales has to be. */
+const BETWEEN_GAIN = 1.1;
+
+/** "As large as fits" between two crisp scales, for a wide display, whose next whole step is a large one: the phone
+ *  laid out at the scale above `fit`, its display drawn there, and at a larger pixel ratio, shown smaller by as little
+ *  as brings it into the stage clear of what floats there. Null where the crisp size stays: on a screen of fewer than
+ *  two device pixels a CSS pixel, where the filtering is seen; laid out smaller already (`posesFit`); or larger by less
+ *  than a tenth. */
+export function betweenFit(
+  room: FitRoom,
+  at: (scale: number, dpr: number) => Pick<Scene, "w" | "h" | "items">,
+  fit: PosesFit,
+  clear: readonly (readonly Box[])[] = [],
+): PosesFit | null {
+  const scale = fit.scale + 1;
+  if (room.dpr < 2 || fit.dpr !== room.dpr || scale > MAX_SCALE) return null;
+  const stand = (k: number) => standsClear(at(scale, room.dpr * k), room, clear);
+  let lo = 1;
+  let hi = scale / (fit.scale * BETWEEN_GAIN);
+  if (hi <= lo || !stand(hi)) return null;
+  while (hi - lo > 0.005) {
+    const mid = (lo + hi) / 2;
+    if (stand(mid)) hi = mid;
     else lo = mid;
   }
   return { scale, dpr: room.dpr * hi };
@@ -389,10 +423,23 @@ export function cornerBox(room: Pick<Room, "width" | "height">, size: Size, inse
   return { x: room.width - inset - w, y: room.height - inset - size.h, w, h: size.h };
 }
 
+/** A turned phone's corner as the boxes a phone keeps clear of: its status and, below, its controls, each as wide as it
+ *  is; one box where only the two together are measured. */
+function asideBoxes(room: Pick<Room, "width" | "height">, sizes: Floating, inset: number): Box[] {
+  const { aside, status, controls } = sizes;
+  if (!aside) return [];
+  if (!status || !controls) return [cornerBox(room, aside, inset)];
+  const over = cornerBox(room, { w: status.w, h: aside.h }, inset);
+  return [{ ...over, h: status.h }, cornerBox(room, controls, inset)];
+}
+
 /** What floats on the stage as measured (null: not drawn yet): a turned phone's status over its controls, the
  *  immersive view's handle, the hidden bar's tab. The desktop's and tablet's controls are in their bars. */
 export interface Floating {
   aside: Size | null;
+  /** The two parts of `aside`, where each is measured: beside the narrower one the stage is free. */
+  status?: Size | null;
+  controls?: Size | null;
   handle: Size | null;
   tab?: Size | null;
   /** The toasts' lane on an upright phone's window, as the kit places it (`toastLane`): one line's height just above
@@ -424,7 +471,7 @@ export function floatingSets(room: Pick<Room, "width" | "height">, at: FloatingA
     : at.phone
       ? [handle ? [cornerBox(room, handle, 0)] : []]
       : [handle ? [handleBox(room, handle, inset)] : [], handle ? [handleBox(room, handle, inset, true)] : []];
-  const aside = at.phone && at.turned && !at.immersive && sizes.aside ? [cornerBox(room, sizes.aside, inset)] : [];
+  const aside = at.phone && at.turned && !at.immersive ? asideBoxes(room, sizes, inset) : [];
   const tab =
     at.phone && !at.turned && !at.immersive && at.stowed === true && sizes.tab ? [cornerBox(room, sizes.tab, 0)] : [];
   const lane = sizes.lane;

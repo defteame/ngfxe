@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { AppState, PhoneSession } from "../../../store/store";
 import { StageTransition } from "./StageTransition";
 
-const phone = (p: Partial<PhoneSession>) => ({ session: 1, scale: 2, measure: null, ...p }) as unknown as PhoneSession;
+const phone = (p: Partial<PhoneSession>) =>
+  ({ session: 1, size: "fit", scale: 2, measure: null, ...p }) as unknown as PhoneSession;
 const state = (s: {
   panelOpen?: boolean;
   immersive?: boolean | null;

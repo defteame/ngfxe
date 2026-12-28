@@ -106,7 +106,7 @@ import { shortcutOf } from "../../../model/input/shortcuts";
 import { hasPowerKey } from "../../../model/skin/keys";
 import { MAX_SCALE } from "../../../model/skin/layout";
 import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/looks";
-import { realNear, sizeWords } from "../../../model/skin/size";
+import { fitTimes, realNear, shownTimes, sizeWords } from "../../../model/skin/size";
 import {
   nextMove,
   offeredSkins,
@@ -898,8 +898,8 @@ const PHONE: readonly PhoneRegistration[] = [
         p === null
           ? ""
           : p.size === "fit"
-            ? `Fit (${String(p.scale)}×)`
-            : sizeWords(p.size, p.scale, p.measure?.real ?? null);
+            ? `Fit (${String(shownTimes(p.size, p.scale, p.measure))}×)`
+            : sizeWords(p.size, shownTimes(p.size, p.scale, p.measure), p.measure?.real ?? null);
       return { title: "Screen size", aside };
     },
     at: ["menubar", "palette", "view"],
@@ -921,8 +921,8 @@ const PHONE: readonly PhoneRegistration[] = [
           id: "fit",
           short: "Fit",
           words: ctx.narrow
-            ? `Fit${fit ? ` (${String(p.scale)}×)` : ""}`
-            : `Fit${p.measure ? ` (${String(p.measure.fit)}×)` : ""}`,
+            ? `Fit${fit ? ` (${String(shownTimes(p.size, p.scale, p.measure))}×)` : ""}`
+            : `Fit${p.measure ? ` (${String(fitTimes(p.measure))}×)` : ""}`,
           title: "Fit",
           icon: MonitorIcon,
           shortcut: sc(ctx, "zoom-fit"),

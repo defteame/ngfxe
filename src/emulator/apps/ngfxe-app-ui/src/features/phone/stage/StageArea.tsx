@@ -51,6 +51,7 @@ import { shownPose, shownViews } from "../../../model/skin/views";
 import type { Presenter } from "../../../model/skin/presenter";
 import {
   allClear,
+  betweenFit,
   fitScale,
   floatingSets,
   floatingShape,
@@ -61,12 +62,15 @@ import {
   type Scene,
 } from "../../../model/skin/scene";
 import { routeFor } from "../../../model/input/keyRoute";
-import { realWithin, type Measure } from "../../../model/skin/size";
+import { realWithin, shownBetween, type Measure } from "../../../model/skin/size";
 import { reachOf, type Reach } from "../../../model/skin/touch";
 import { midDrag, type Room, type RoomChange, SETTLE_MS, useStageRoom } from "../../../shared/layout/room";
 import {
+  boxSize,
   chromeInset,
   type FloatSize,
+  keepAtLeast,
+  SIDEWAYS_CLEAR,
   toastLaneSizes,
   useFloatProfile,
   useFloaters,
@@ -106,10 +110,28 @@ const InstallColumn = chunk(() => card().then((Card) => () => <Card />));
 const InstallBand = chunk(() => card().then((Card) => () => <Card at="band" />));
 const InstallLow = chunk(() => card().then((Card) => () => <Card at="low" />));
 
+/** The width of the widest of some elements. */
+function widest(all: readonly Element[]): number {
+  return Math.max(0, ...all.map((c) => (c as HTMLElement).offsetWidth));
+}
+
 /** A sideways phone's status over its controls as it stands in the corner: as wide as the widest, as tall as the column
  *  (its own box is the stage's width). */
 function asideSize(e: HTMLElement): FloatSize {
-  return { w: Math.max(0, ...[...e.children].map((c) => (c as HTMLElement).offsetWidth)), h: e.offsetHeight };
+  return { w: widest([...e.children]), h: e.offsetHeight };
+}
+
+/** The controls alone: the column's last. */
+function controlsSize(e: HTMLElement): FloatSize {
+  const last = e.lastElementChild;
+  return last instanceof HTMLElement ? boxSize(last) : { w: 0, h: 0 };
+}
+
+/** What stands over the controls: from the column's top to the foot of the last of it. */
+function statusSize(e: HTMLElement): FloatSize {
+  const over = [...e.children].slice(0, -1) as HTMLElement[];
+  const last = over.at(-1);
+  return { w: widest(over), h: last === undefined ? 0 : last.offsetTop + last.offsetHeight };
 }
 
 /** The corner controls' motion (`translate`): the panels' timing. */
@@ -159,9 +181,15 @@ function useMeasured(m: Measure, room: Room, place: (m: Measure, grow: boolean) 
     shownAt.current ??= at;
     changes.current = { before: changes.current.now, now: { room, at } };
   }, [room]);
-  const { fit, real, tall, pose } = m;
+  const { fit, between, real, tall, pose } = m;
   useLayoutEffect(() => {
-    const measure = { fit, real, tall, ...(pose === undefined ? {} : { pose }) };
+    const measure = {
+      fit,
+      ...(between === undefined ? {} : { between }),
+      real,
+      tall,
+      ...(pose === undefined ? {} : { pose }),
+    };
     const { before, now } = changes.current;
     const dragging = now !== null && midDrag(before, now, shownAt.current ?? now.at);
     place(measure, !dragging);
@@ -172,7 +200,7 @@ function useMeasured(m: Measure, room: Room, place: (m: Measure, grow: boolean) 
     return () => {
       clearTimeout(t);
     };
-  }, [fit, real, tall, pose, place]);
+  }, [fit, between, real, tall, pose, place]);
 }
 
 /** A size larger than the stage: the scroller (`area`) scrolled so the phone's display (in `box`) stands in its middle;
@@ -295,7 +323,8 @@ export function StageArea({
   const queueH = useDrawnHeight(queueBand, queueOpen && band);
   // a sideways phone's status and controls in the stage's bottom right corner: the column stands above them, as wide
   // as they are at least
-  const asideAt = phoneShell && turned && !immersive.away ? floaters.aside : null;
+  const asideShown = phoneShell && turned && !immersive.away;
+  const asideAt = asideShown ? floaters.aside : null;
   const column = Math.max(queueColumn(whole.width), asideAt?.w ?? 0);
   const docks = useWhenQuiet(
     area,
@@ -320,16 +349,23 @@ export function StageArea({
   const pose = shownPose(phone);
   // the drawn phone's corners, the theme's: laid out again when the theme changes them
   const drawnCorner = useDrawnCorner();
-  const sceneAt = useCallback(
-    (scale: number) => presenter.layout({ pose, views, scale, dpr: room.dpr, corner: drawnCorner }),
-    [presenter, pose, views, room.dpr, drawnCorner],
+  const layAt = useCallback(
+    (scale: number, dpr: number) => presenter.layout({ pose, views, scale, dpr, corner: drawnCorner }),
+    [presenter, pose, views, drawnCorner],
   );
+  const sceneAt = useCallback((scale: number) => layAt(scale, room.dpr), [layAt, room.dpr]);
   const lift = immersive.lift;
   // the room "as large as fits" reads: the drawn phone keeps clear of the bars and the menu (its lights and glow reach
   // past its body); a picture keeps its crisp size
   const beside = useStageKeep(immersive.on);
   const drawn = presenter.kind === "generic";
-  const fitRoom = useMemo(() => (drawn ? { ...room, keep: beside } : room), [room, beside, drawn]);
+  // held sideways in this position, its display across the stage: clear of the stage's edges, and at Fit between two
+  // crisp scales where that is larger (`betweenFit`)
+  const sideways = presenter.face.poses[pose]?.hold === "right";
+  const fitRoom = useMemo(() => {
+    if (sideways) return { ...room, keep: keepAtLeast(beside, SIDEWAYS_CLEAR) };
+    return drawn ? { ...room, keep: beside } : room;
+  }, [room, beside, drawn, sideways]);
   // what floats on the stage, in its possible shapes, the first leaving every key and screen clear: nothing (the
   // controls are the bars'), except on a sideways phone's window the status over its controls (away in the immersive
   // view), on an upright one the toasts' lane above the bar or along the top; the immersive view's handle at the
@@ -342,10 +378,16 @@ export function StageArea({
         immersive: immersive.on,
         stowed,
         inset,
-        // the status and controls under the column stand beside the phone, not over it
-        sizes: { ...floaters, ...(docks.right > 0 ? { aside: null } : {}), lane: toastLaneSizes() },
+        // the status and controls under the column stand beside the phone, not over it; they are one box, but for a
+        // phone held sideways, which reaches in beside the narrower
+        sizes: {
+          ...floaters,
+          ...(sideways ? {} : { status: null, controls: null }),
+          ...(docks.right > 0 ? { aside: null } : {}),
+          lane: toastLaneSizes(),
+        },
       }),
-    [room, floaters, inset, immersive.on, phoneShell, turned, stowed, docks.right],
+    [room, floaters, inset, immersive.on, phoneShell, turned, sideways, stowed, docks.right],
   );
   // as large as every pose fits (each with its ticked views), so a phone keeps one size as it opens and closes; the
   // tallest pose decides, laid out below the least scale where even that overflows (`posesFit`), so at Fit the stage
@@ -372,10 +414,17 @@ export function StageArea({
     [fitRoom, pose, views, otherPoses, presenter, drawnCorner, corners],
   );
   const fit = posed.scale;
-  // the pixel ratio the phone is laid out at: the room's, but at the least scale for Fit (or a scale at most), the
-  // poses' own where even that overflows (`posesFit`)
-  const shrinks = phone.scale === 1 && (phone.size === "fit" || (typeof phone.size === "object" && !phone.size.above));
-  const shownDpr = shrinks ? posed.dpr : room.dpr;
+  const between = useMemo(
+    () => (sideways ? betweenFit(fitRoom, layAt, posed, corners) : null),
+    [sideways, fitRoom, layAt, posed, corners],
+  );
+  const betweenSize = useMemo(
+    () =>
+      between === null
+        ? undefined
+        : { n: between.scale, times: Math.floor((between.scale * room.dpr * 10) / between.dpr) / 10 },
+    [between, room.dpr],
+  );
   // the real size never larger than Fit where it would stand in the stage (`realWithin`)
   const realStep = useRealStep(presenter, pose, views, room.dpr);
   const real = useMemo(
@@ -386,6 +435,11 @@ export function StageArea({
       }),
     [realStep, fit, sceneAt, fitRoom],
   );
+  // the pixel ratio the phone is laid out at: the room's, but at the least scale for Fit (or a scale at most), the
+  // poses' own where even that overflows (`posesFit`), and between two scales the one that brings it in
+  const shrinks = phone.scale === 1 && (phone.size === "fit" || (typeof phone.size === "object" && !phone.size.above));
+  const isBetween = betweenSize !== undefined && shownBetween(phone.size, phone.scale, { between: betweenSize, real });
+  const shownDpr = isBetween && between !== null ? between.dpr : shrinks ? posed.dpr : room.dpr;
   const place = useCallback(
     (m: Measure, grow: boolean) => {
       store.getState().placeScale(m, grow);
@@ -398,7 +452,7 @@ export function StageArea({
     transition.after(() => {
       centreDisplay(area.current, box.current);
     });
-  }, [transition, area, box, phone.scale, room, panelOpen, immersive.on]);
+  }, [transition, area, box, phone.scale, shownDpr, room, panelOpen, immersive.on]);
   // the display mounts once the core runs, after the layout above: centred again when it appears
   useEffect(() => {
     const b = box.current;
@@ -416,7 +470,13 @@ export function StageArea({
   }, [area, box]);
   const ownSize = alone ? presenter.face.poses[pose]?.id : undefined;
   useMeasured(
-    { fit, real, tall: room.height > room.width, ...(ownSize === undefined ? {} : { pose: ownSize }) },
+    {
+      fit,
+      ...(betweenSize === undefined ? {} : { between: betweenSize }),
+      real,
+      tall: room.height > room.width,
+      ...(ownSize === undefined ? {} : { pose: ownSize }),
+    },
     room,
     place,
   );
@@ -457,23 +517,23 @@ export function StageArea({
   // the scene at the scale shown (laid out again only when it, the skin or the room changes, not per report), and the
   // corner by it, kept to the scales there are
   const scene = useMemo(
-    () =>
-      shownDpr === room.dpr
-        ? sceneAt(phone.scale)
-        : presenter.layout({ pose, views, scale: phone.scale, dpr: shownDpr, corner: drawnCorner }),
-    [sceneAt, phone.scale, shownDpr, room.dpr, presenter, pose, views, drawnCorner],
+    () => (shownDpr === room.dpr ? sceneAt(phone.scale) : layAt(phone.scale, shownDpr)),
+    [sceneAt, layAt, phone.scale, shownDpr, room.dpr],
   );
   // the privacy card (`../../privacy`): the free width at the phone's left with the stage `extra` px taller, and the
   // room the card takes above the stage where there is none
   const besideAt = useCallback(
     (extra: number) => {
-      const w =
-        phone.size === "fit"
-          ? sceneAt(fitScale({ ...fitRoom, height: room.height + extra }, sceneAt, corners)).w
-          : scene.w;
-      return (room.width - w) / 2;
+      const w = () => {
+        if (phone.size !== "fit") return scene.w;
+        const taller = { ...fitRoom, height: room.height + extra };
+        const crisp = { scale: fitScale(taller, sceneAt, corners), dpr: room.dpr };
+        const at = (sideways ? betweenFit(taller, layAt, crisp, corners) : null) ?? crisp;
+        return layAt(at.scale, at.dpr).w;
+      };
+      return (room.width - w()) / 2;
     },
-    [phone.size, sceneAt, room, fitRoom, corners, scene.w],
+    [phone.size, sceneAt, layAt, sideways, room, fitRoom, corners, scene.w],
   );
   const [privacyAbove, setPrivacyAbove] = useState(0);
   // a finger's touch areas (`../../../model/skin/touch.ts`): the scene shown and the reach at this screen's density
@@ -514,7 +574,9 @@ export function StageArea({
   // what floats, measured as drawn: the sideways phone's controls, the handle
   const aside = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLButtonElement>(null);
-  useMeasureFloater(aside, profile, "aside", phoneShell && turned && !immersive.away, asideSize);
+  useMeasureFloater(aside, profile, "aside", asideShown, asideSize);
+  useMeasureFloater(aside, profile, "status", asideShown && sideways, statusSize);
+  useMeasureFloater(aside, profile, "controls", asideShown && sideways, controlsSize);
   useMeasureFloater(handle, profile, "handle", immersive.away);
   // the corner's install queue above the status bar while it is back, sliding with it
   const risen = immersive.on && immersive.peek && lift > 0 ? `0 ${-lift}px` : undefined;
@@ -731,7 +793,7 @@ export function StageArea({
       )}
       {/* a sideways phone's window: the status over its controls in the stage's bottom right corner, the bar's toggle
           beside them (away in the immersive view, back with its bars) */}
-      {phoneShell && turned && !immersive.away ? (
+      {asideShown ? (
         <div
           ref={aside}
           className="pointer-events-none absolute right-(--chrome-inset) bottom-(--chrome-inset) left-(--chrome-inset) z-(--z-raised) flex flex-col items-end justify-end gap-2"

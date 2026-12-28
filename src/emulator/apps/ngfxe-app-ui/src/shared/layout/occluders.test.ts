@@ -4,7 +4,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { floaterSize, forgetFloaters, noteFloater, STAGE_CLEAR, stageKeep } from "./occluders";
+import { floaterSize, forgetFloaters, keepAtLeast, noteFloater, STAGE_CLEAR, stageKeep } from "./occluders";
 
 afterEach(() => {
   forgetFloaters();
@@ -33,5 +33,8 @@ describe("what the phone keeps from the stage's edges", () => {
     expect(stageKeep("tablet", "rail", false)).toEqual(none);
     expect(stageKeep("desktop", "sheet", false)).toEqual(none);
     expect(stageKeep("phone", "sheet", false)).toEqual(none);
+    // at least so much from every edge, more where a bar or the menu stands
+    expect(keepAtLeast(none, 8)).toEqual({ top: 8, right: 8, bottom: 8, left: 8 });
+    expect(keepAtLeast(beside, 8)).toEqual({ ...beside, right: 8 });
   });
 });

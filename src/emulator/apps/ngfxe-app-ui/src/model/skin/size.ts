@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-// The phone's size on the stage, always a crisp scale (whole device pixels per phone pixel, 1..MAX_SCALE). **Fit**: the
+// The phone's size on the stage, a crisp scale (whole device pixels per phone pixel, 1..MAX_SCALE). **Fit**: the
 // largest scale at which the phone stands in the stage clear of the corner controls (`./scene.ts`'s `fitScale`; one
-// size for every pose, but for a communicator's). **A scale**: at or below the fit it is a ceiling (shrinking with the room, back as it returns);
+// size for every pose, but for a communicator's). A phone held sideways, whose wide display takes large steps, stands
+// between two scales on a fine screen (`betweenFit`): the one size that is not crisp, named by what it comes to
+// (`shownTimes`: 1.7×). **A scale**: at or below the fit it is a ceiling (shrinking with the room, back as it returns);
 // above the fit it is kept and the stage scrolls. **Real size**: the crisp scale nearest the phone's own size on this
 // screen (the skin's millimetres and `./density.ts`), marked ≈ where more than `REAL_CLOSE` off or the density is not
 // measured; never shown larger than the fit where the phone would stand in the stage. Kept per phone and per
@@ -20,10 +22,19 @@ export interface RealStep {
   sure: boolean;
 }
 
-/** What the view measured: the fit's scale, the real size's step (null: no measured size), whether the stage is
- *  tall, and the pose's id where each pose has a size of its own (a communicator's). */
+/** A fit between two crisp scales (`./scene.ts`'s `betweenFit`): the scale the display is drawn at, one above the crisp
+ *  fit, and the times it comes to as shown, to a tenth. */
+export interface Between {
+  n: number;
+  times: number;
+}
+
+/** What the view measured: the fit's crisp scale and, where Fit stands above it, `between`; the real size's step (null:
+ *  no measured size), whether the stage is tall, and the pose's id where each pose has a size of its own (a
+ *  communicator's). */
 export interface Measure {
   fit: number;
+  between?: Between;
   real: RealStep | null;
   tall: boolean;
   pose?: string;
@@ -56,12 +67,35 @@ export function chosen(n: number, fit: number): Size {
   return { n: c, above: c > fit };
 }
 
-/** The scale a size shows at: the fit, the real size's step (the fit where there is none), a ceiling's at most the
- *  fit, a scale chosen above it as chosen. */
-export function shownScale(size: Size, fit: number, real: RealStep | null): number {
+/** The scale a size shows at: the fit's (between two scales, the one drawn), the real size's step (the fit where there
+ *  is none), a ceiling's at most the fit, a scale chosen above it as chosen. */
+export function shownScale(size: Size, m: Pick<Measure, "fit" | "between" | "real">): number {
+  const fit = m.between?.n ?? m.fit;
   if (size === "fit") return fit;
-  if (size === "real") return real?.n ?? fit;
+  if (size === "real") return m.real?.n ?? fit;
   return size.above ? clampScale(size.n) : Math.min(clampScale(size.n), fit);
+}
+
+/** How many times its own pixels Fit shows the display at. */
+export function fitTimes(m: Pick<Measure, "fit" | "between">): number {
+  return m.between?.times ?? m.fit;
+}
+
+/** Whether a size shown at `scale` is the fit between two scales: drawn there and shown smaller. */
+export function shownBetween(size: Size, scale: number, m: Pick<Measure, "between" | "real"> | null): boolean {
+  if (m?.between?.n !== scale) return false;
+  if (typeof size === "object") return !size.above;
+  return size === "fit" || m.real === null;
+}
+
+/** How many times its own pixels the display is shown at: the scale, or what a fit between two comes to. */
+export function shownTimes(size: Size, scale: number, m: Pick<Measure, "between" | "real"> | null): number {
+  return shownBetween(size, scale, m) ? (m?.between?.times ?? scale) : scale;
+}
+
+/** The scale a step larger (`1`) or smaller (`-1`) than the size shown at `scale`: from between two, to either. */
+export function stepped(size: Size, scale: number, m: Pick<Measure, "between" | "real"> | null, dir: 1 | -1): number {
+  return clampScale(dir > 0 && shownBetween(size, scale, m) ? scale : scale + dir);
 }
 
 /** The scale shown after a measure: the target at once where it is smaller (the phone never stands larger than its
@@ -75,7 +109,7 @@ export function nextScale(now: number, target: number, grow: boolean): number {
  *  is a wheel with Ctrl, a few at each move). */
 export const WHEEL_STEP = 60;
 
-/** The size as its control names it: Fit, Real (≈ Real: about it), or the scale shown (`N×`). */
+/** The size as its control names it: Fit, Real (≈ Real: about it), or the times shown (`N×`, `shownTimes`). */
 export function sizeWords(size: Size, shown: number, real: RealStep | null): string {
   if (size === "fit") return "Fit";
   if (size === "real") return real === null ? "Fit" : realNear(real) ? "Real" : "≈ Real";
@@ -130,7 +164,8 @@ export function optionsSize(scale: number, fit: number): Size {
 export function sameMeasure(a: Measure, b: Measure): boolean {
   const r = (x: RealStep | null, y: RealStep | null) =>
     x === null || y === null ? x === y : x.n === y.n && x.exact === y.exact && x.sure === y.sure;
-  return a.fit === b.fit && sameKept(a, b) && r(a.real, b.real);
+  const between = a.between?.n === b.between?.n && a.between?.times === b.between?.times;
+  return a.fit === b.fit && between && sameKept(a, b) && r(a.real, b.real);
 }
 
 export function sameSize(a: Size, b: Size): boolean {
