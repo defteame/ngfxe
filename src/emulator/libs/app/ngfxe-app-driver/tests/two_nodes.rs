@@ -23,6 +23,7 @@ use std::path::Path;
 
 use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone, Ports};
 use ngfxe_app_model::command::PhoneCmd;
+use ngfxe_app_model::keycode::{Code, Mods};
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_proto::face::Face;
@@ -280,6 +281,36 @@ fn the_status_tells_the_keys_down() {
             }
             let want: Vec<u16> = u16::try_from(key).into_iter().filter(|_| down).collect();
             assert_eq!(h.keys, want);
+        }
+    }
+}
+
+/// The computer's 5 presses the keyboard's while the phone is open, and the cover's once it is closed.
+#[test]
+fn the_computer_s_keys_press_the_keys_a_person_reaches() {
+    let dir = TempDir::new("two-nodes-typed").expect("a scratch directory");
+    let mut h = Watching::default();
+    let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+    let of = ["kb-5", "5"].map(|n| launch.face.names.iter().position(|k| k == n).expect(n));
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    let mut give = |c: PhoneCmd| {
+        p.command(c, &mut h);
+        for _ in 0..50 {
+            slice(&mut p, &mut h);
+        }
+        h.keys.clone()
+    };
+    for (pose, key) in of.into_iter().enumerate() {
+        give(PhoneCmd::Pose(pose));
+        for down in [true, false] {
+            let keys = give(PhoneCmd::Key {
+                code: Code::Digit5,
+                mods: Mods::NONE,
+                down,
+                repeat: false,
+            });
+            let want: Vec<u16> = u16::try_from(key).into_iter().filter(|_| down).collect();
+            assert_eq!(keys, want, "position {pose}");
         }
     }
 }

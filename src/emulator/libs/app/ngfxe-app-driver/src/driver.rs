@@ -1039,6 +1039,9 @@ impl<E: Opens> Phone<E> {
                 down,
                 repeat,
             } => {
+                // a keyboard's lines of the key map count while the phone's position gives a person its keys
+                let pose = self.s.pose().and_then(|at| self.face.poses.get(at));
+                self.input.set_reached(pose.map(|p| p.keys.as_slice()));
                 let _ = self.input.pc_key(code, mods, down, repeat);
                 self.give_edges();
                 h.audio_key();
