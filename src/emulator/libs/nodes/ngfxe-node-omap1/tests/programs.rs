@@ -17,6 +17,7 @@ use ngfxe_ip_omap::omap1::{gpio, i2c, intc, latches, lcd, mpuio, uwire, watchdog
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::keys::{DOOR, GLASS, LID};
 use ngfxe_node_omap1::map::CONFIG;
+use ngfxe_node_omap1::screens::Port;
 use ngfxe_node_omap1::{DOC_SLOT, MMC_SLOT, Omap1Node, SDRAM_BASE};
 use ngfxe_part_audio::aic23b;
 use ngfxe_part_mem::docg3::{self, reg};
@@ -987,23 +988,10 @@ const PIXELS: [u16; 32] = {
     p
 };
 
-/// A program that sends a picture from the LCD controller, starts its panel over the MicroWire, reads the panel's status
-/// as the 9500's driver does \[C:fw\], a bit with the command and then twice 16, and the first pixel's red; then draws
-/// one red pixel on the display with a RAM of its own. `released`: how it drives the two reset lines. The three words
-/// and the red go to [`RESULT`], a half-word each, then a 1.
-fn shows_its_screens(released: bool) -> Start {
+/// The LCD controller sends [`PICTURE`], and the MicroWire has its clock: r0 is the MicroWire's base, r3 the GPIO's, r5
+/// [`RESULT`]. `lines` are the panels' reset lines, driven high where they are `released`.
+fn sends_the_picture(a: &mut Asm, lines: u32, released: bool) {
     const DMA_LCD: u32 = 0xFFFE_DB00;
-    // the bits sent and those asked for, at a chip select, and the transfer's end
-    fn go(a: &mut Asm, select: u32, sent: u32, wanted: u32) {
-        a.put16(0, uwire::CSR, 1 << 13 | 1 << 12 | select << 10 | sent << 5 | wanted);
-        let poll = a.here();
-        a.ldrh(4, 0, uwire::CSR).op(0xE314_0901).branch(1, poll); // TST r4, #0x4000; BNE
-    }
-    fn tell(a: &mut Asm, select: u32, word: u32, wanted: u32) {
-        a.put16(0, uwire::TDR, word << 7);
-        go(a, select, 9, wanted);
-    }
-    let mut a = Asm::default();
     a.load(0, uwire::BASE)
         .load(1, lcd::BASE)
         .load(2, DMA_LCD)
@@ -1012,7 +1000,6 @@ fn shows_its_screens(released: bool) -> Start {
     // the LCD controller's clock, and the reference, which the MicroWire runs from
     let on = clocks::enable::LCDCK | clocks::enable::XORPCK;
     a.load(6, CLKM).put16(6, clocks::IDLECT2, u32::from(on));
-    let lines = 1 << 13 | 1 << 7;
     a.put16(3, gpio::DATA_OUTPUT, if released { lines } else { 0 });
     a.put16(3, gpio::DIRECTION, 0xFFFF & !lines);
     let last = PICTURE + 32 + 64 - 2;
@@ -1029,7 +1016,37 @@ fn shows_its_screens(released: bool) -> Start {
     }
     a.load(12, lcd::LCDEN | lcd::LCDTFT).str(12, 1, lcd::CONTROL);
     a.put16(0, uwire::SR3, 1);
+}
 
+/// The start of a program with [`PICTURE`] laid.
+fn with_the_picture(a: &mut Asm) -> Start {
+    let mut picture = vec![0; 32];
+    picture[1] = 0x40;
+    picture.extend(PIXELS.iter().flat_map(|p| p.to_le_bytes()));
+    Start {
+        pieces: vec![(CODE, bytes(&a.done())), (PICTURE, picture.into())],
+        entry: CODE,
+        ..Start::default()
+    }
+}
+
+/// A program that sends a picture from the LCD controller, starts its panel over the MicroWire, reads the panel's status
+/// as the 9500's driver does \[C:fw\], a bit with the command and then twice 16, and the first pixel's red; then draws
+/// one red pixel on the display with a RAM of its own. `released`: how it drives the two reset lines. The three words
+/// and the red go to [`RESULT`], a half-word each, then a 1.
+fn shows_its_screens(released: bool) -> Start {
+    // the bits sent and those asked for, at a chip select, and the transfer's end
+    fn go(a: &mut Asm, select: u32, sent: u32, wanted: u32) {
+        a.put16(0, uwire::CSR, 1 << 13 | 1 << 12 | select << 10 | sent << 5 | wanted);
+        let poll = a.here();
+        a.ldrh(4, 0, uwire::CSR).op(0xE314_0901).branch(1, poll); // TST r4, #0x4000; BNE
+    }
+    fn tell(a: &mut Asm, select: u32, word: u32, wanted: u32) {
+        a.put16(0, uwire::TDR, word << 7);
+        go(a, select, 9, wanted);
+    }
+    let mut a = Asm::default();
+    sends_the_picture(&mut a, 1 << 13 | 1 << 7, released);
     // out of sleep, on, the second gamma curve
     for word in [0x011, 0x029, 0x026, 0x102] {
         tell(&mut a, 3, word, 0);
@@ -1051,14 +1068,40 @@ fn shows_its_screens(released: bool) -> Start {
     a.mov(4, 1).str(4, 5, 8);
     let end = a.here();
     a.branch(14, end);
-    let mut picture = vec![0; 32];
-    picture[1] = 0x40;
-    picture.extend(PIXELS.iter().flat_map(|p| p.to_le_bytes()));
-    Start {
-        pieces: vec![(CODE, bytes(&a.done())), (PICTURE, picture.into())],
-        entry: CODE,
-        ..Start::default()
+    with_the_picture(&mut a)
+}
+
+/// A program that sends the same picture to the 7710's display and starts it as that phone's loader does \[C:fw: 17.0.0,
+/// `0x13B0CFCC` and `0x13B11250`\]: the id, the levels, the status before and after the picture is on; then the driver's
+/// self-test's word. The four reads go to [`RESULT`], a half-word each.
+fn starts_a_panel_of_registers() -> Start {
+    fn go(a: &mut Asm, transfer: u32) {
+        a.put16(0, uwire::CSR, 1 << 13 | 1 << 12 | 3 << 10 | transfer);
+        let poll = a.here();
+        a.ldrh(4, 0, uwire::CSR).op(0xE314_0901).branch(1, poll); // TST r4, #0x4000; BNE
     }
+    fn tell(a: &mut Asm, word: u32) {
+        a.put16(0, uwire::TDR, word);
+        go(a, 16 << 5);
+    }
+    fn read(a: &mut Asm, k: u32, register: u32) {
+        tell(a, register << 8);
+        go(a, 16);
+        a.ldrh(4, 0, uwire::TDR).strh(4, 5, 2 * k);
+    }
+    let mut a = Asm::default();
+    sends_the_picture(&mut a, 1 << 13, true);
+    read(&mut a, 0, 0x12);
+    for word in [0x3023, 0x310D, 0x3427, 0x3502, 0x3618, 0x373D] {
+        tell(&mut a, word);
+    }
+    read(&mut a, 1, 0x0A);
+    tell(&mut a, 0x6100);
+    read(&mut a, 2, 0x0A);
+    read(&mut a, 3, 0x0D);
+    let end = a.here();
+    a.branch(14, end);
+    with_the_picture(&mut a)
 }
 
 /// The display on the LCD controller shows what memory holds and answers on the MicroWire; the one with a RAM of its
@@ -1090,10 +1133,12 @@ fn a_program_shows_a_picture_on_each_display() {
     let red = rgb.chunks_exact(3).filter(|p| **p == [255, 0, 0]).count();
     assert_eq!((size, red), ((130, 130), 1));
     let screens = &n.fab().d.screens;
-    let (panel, own) = (
+    let (Port::Commands(panel), own) = (
         &screens.scanned.as_ref().unwrap().panel,
         &screens.serial.as_ref().unwrap().lcd,
-    );
+    ) else {
+        panic!("the 9500's panel takes commands")
+    };
     assert_eq!((panel.n_cmds, panel.n_unknown_cmds), (5, 0));
     assert_eq!((own.n_cmds, own.n_unknown_cmds), (6, 0));
     // the controller's next frames may show another picture
@@ -1112,6 +1157,30 @@ fn a_program_shows_a_picture_on_each_display() {
     assert_eq!([0, 4, 8].map(|off| word(&held, RESULT + off)), [0, 0, 1]);
     assert!(glass(&held, 0).1.iter().all(|&v| v == 0));
     assert_eq!(glass(&held, 1).1, glass(&build(false), 1).1);
+}
+
+/// The 7710's display, whose port takes registers, shows the LCD controller's picture and tells its loader so. The run
+/// does not depend on how it is cut.
+#[test]
+fn a_program_starts_a_panel_of_registers() {
+    let mut n = support::register_screen_node_of(starts_a_panel_of_registers());
+    run(&mut n, ms(5));
+    assert_eq!((word(&n, RESULT), word(&n, RESULT + 4)), (0, 0xAAA5_0040));
+    let d = n.display(0).unwrap();
+    let mut rgb = [0xEE; 32 * 3];
+    assert!(d.rgb888(&mut rgb));
+    assert_eq!((n.displays(), d.size()), (1, (16, 2)));
+    assert_eq!(rgb[..12], [172, 85, 82, 255, 0, 0, 0, 255, 0, 0, 0, 255]);
+    let Port::Registers(panel) = &n.fab().d.screens.scanned.as_ref().unwrap().panel else {
+        panic!("the 7710's panel takes registers")
+    };
+    assert_eq!((panel.n_words, panel.n_unknown), (11, 0));
+
+    let mut cut = support::register_screen_node_of(starts_a_panel_of_registers());
+    for t in 1..=100 {
+        run(&mut cut, Time(ms(5).0 * t / 100));
+    }
+    assert!(saved(&mut cut) == saved(&mut n), "cut in 100");
 }
 
 /// A board's display needs a model of its kind; a board with none has none.

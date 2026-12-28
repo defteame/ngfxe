@@ -639,7 +639,6 @@ An order that completes the most product types soonest. Over the 30 product type
 | driver lcd_sed15b0 | P | 2 | 2 | 0 | ngfxe-part-display, a controller module (design:displays) |
 | TEA5777 AM/FM receiver | P | 2 | 2 | 0 | ngfxe-part-wireless, a receiver module of its own beside tea5767 (survey:tiku-wd2's pattern) |
 | a TIKU block table, 54 rows | F | 1 | 1 | 0 | ngfxe-node-tiku, the SoC table drafted from the region table (survey:tiku-wd2) |
-| colour 640 x 320 | P | 1 | 1 | 0 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
 | driver lcd_color_lq020b8ds01 | P | 1 | 1 | 0 | ngfxe-part-display, a controller module (design:displays) |
 | driver lcd_color_siriustwin | P | 1 | 1 | 0 | ngfxe-part-display, a controller module (design:displays) |
 | driver lcd_pcf8814 | P | 1 | 1 | 0 | ngfxe-part-display, a controller module (design:displays) |

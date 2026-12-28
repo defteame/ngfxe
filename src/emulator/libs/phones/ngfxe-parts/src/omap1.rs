@@ -160,6 +160,22 @@ pub static PDA_LCD_4850839: PanelPart = PanelPart {
     glass: None,
 };
 
+/// The 7710's display module: a 640 × 320 panel on the OMAP's LCD controller, under a touch film. Its frame is system
+/// memory, but for a small picture of its own in the partial mode.
+pub static LCD_4850371: PanelPart = PanelPart {
+    id: "lcd-4850371",
+    title: "LCD MODULE 4850371 (640 x 320)",
+    model: Fact::c(
+        ModelKey("4850371"),
+        ape_touch_spares!(
+            "(the module's code); the software, 4.10.0: its Videodriver.dll commands the panel by registers of a byte \
+             on the uWire, 16 bits a word, and reads its status and an id back; no text names the controller [C:fw]"
+        ),
+    ),
+    ram: Fact::Unknown("the partial mode's picture, 640 x 48 in three bits a pixel, is the panel's own; not modelled"),
+    glass: None,
+};
+
 /// The cover display module: a 128 × 128 picture on a 130 × 130 glass, its "DCT4 compatible" controller (132 × 132
 /// cells of 16-bit RAM, a 9-bit serial interface) the Amazon module's of the DCT-4 phones, by its name in the parts
 /// list of the 9300, which has the same module. The application engine writes it on its uWire through one-way level

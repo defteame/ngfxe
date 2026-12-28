@@ -228,6 +228,24 @@ pub(crate) fn screens_node_of(start: Start, serial: &'static PanelPart) -> Resul
     built(board_of(node), start, LaidMedia::default())
 }
 
+/// The same node on a board with the 7710's display, its reset on GPIO 13 and two lines of 16 pixels its view.
+pub(crate) fn register_screen_node_of(start: Start) -> Omap1Node {
+    const PART: &str = "ngfxe:a test's part";
+    let view = LcdView {
+        org_row: 0,
+        org_col: 0,
+        rows: 2,
+        cols: 16,
+    };
+    let point = Omap1Point::Lcd {
+        view: Fact::c(view, PART),
+        cs: Fact::c(3, PART),
+        reset_gpio: Fact::c(13, PART),
+    };
+    let node = ape_with(PartRef::Panel(&omap1::LCD_4850371), point);
+    built(board_of(node), start, LaidMedia::default()).unwrap()
+}
+
 /// The same node on a board with the 7710's touch controller, its pen output on MPUIO 4, at chip select `cs` of the
 /// MicroWire, and with a display of 640 by 320 pixels at chip select 3 under its film where `display` says so.
 pub(crate) fn touch_node_of(start: Start, cs: u8, display: bool) -> Result<Omap1Node, NodeRefusal> {
@@ -264,7 +282,7 @@ pub(crate) fn touch_node_of(start: Start, cs: u8, display: bool) -> Result<Omap1
     };
     let mut parts = vec![&SDRAM, part(PartRef::TouchController(&omap1::TSC2046_4346197), touch)];
     if display {
-        parts.push(part(PartRef::Panel(&omap1::PDA_LCD_4850839), scanned));
+        parts.push(part(PartRef::Panel(&omap1::LCD_4850371), scanned));
     }
     let node: &'static Node = Box::leak(Box::new(Node {
         parts: parts.leak(),

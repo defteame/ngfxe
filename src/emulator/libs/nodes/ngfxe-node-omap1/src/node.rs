@@ -32,7 +32,7 @@ use ngfxe_emu_core::{
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
 use ngfxe_part_audio::aic23b;
-use ngfxe_part_display::{rgb, state as panel};
+use ngfxe_part_display::{register, rgb, state as panel};
 use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::{docg3, mmc};
 
@@ -44,6 +44,7 @@ use crate::fabric::Fab;
 use crate::keys::{self, KeyLine};
 use crate::links::{self, Purx, port};
 use crate::map::KEPT;
+use crate::screens::Port;
 
 /// The MPU's core.
 pub type Mpu = Arm<Ti925tPagesLe, Fab>;
@@ -374,8 +375,12 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
         t.add_at(Sec::MmcCard, Place::ONLY, &mmc::CARD_SECTION);
         t.add_at(Sec::MmcMedium, Place::ONLY, &mmc::MEDIUM_SECTION);
     }
-    if d.screens.scanned.is_some() {
-        t.add_at(Sec::Scanned, Place::ONLY, &rgb::SECTION);
+    if let Some(s) = &d.screens.scanned {
+        let leaf = match s.panel {
+            Port::Commands(_) => &rgb::SECTION,
+            Port::Registers(_) => &register::SECTION,
+        };
+        t.add_at(Sec::Scanned, Place::ONLY, leaf);
     }
     if d.screens.serial.is_some() {
         t.add_at(Sec::Serial, Place::instance("serial"), &panel::SECTION);
@@ -481,7 +486,10 @@ impl Node for Omap1Node {
             Sec::Lcd => d.lcd.visit(v),
             Sec::Scanned => {
                 if let Some(s) = &mut d.screens.scanned {
-                    s.panel.visit(v);
+                    match &mut s.panel {
+                        Port::Commands(p) => p.visit(v),
+                        Port::Registers(p) => p.visit(v),
+                    }
                 }
             }
             Sec::Serial => {

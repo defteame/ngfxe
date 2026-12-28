@@ -19,7 +19,8 @@
 //! the PDA display port's words, and answer another command table ([`panel::CmdSet`]). The WD2 boards' panel speaks a
 //! DCS set with 16-bit addresses into a RAM of its own size: its controller is [`Dcs16`] ([`dcs16`]), with its own
 //! section, behind the same transport. A panel with no RAM, whose pixels a display controller of the chip sends, has a
-//! port for its commands alone: [`RgbPanel`] ([`rgb`]).
+//! port for its commands alone: [`RgbPanel`] ([`rgb`]), or [`RegisterPanel`] ([`register`]) where a word of the port is a
+//! register and its value.
 //!
 //! `no_std` + `alloc`; no host access, no global mutable state, no floating point, no allocation per access.
 
@@ -33,6 +34,7 @@ pub mod geometry;
 mod lcd;
 pub mod panel;
 pub mod parallel;
+pub mod register;
 pub mod rgb;
 pub mod state;
 
@@ -42,5 +44,6 @@ pub use geometry::LcdView;
 pub use lcd::Lcd;
 pub use panel::PanelDesc;
 pub use parallel::{LinkTarget, Parallel8080};
+pub use register::RegisterPanel;
 pub use rgb::RgbPanel;
 pub use state::LcdTe;

@@ -3,14 +3,15 @@
 //! The board's displays: the pins they are on, what goes to them over the MicroWire, and what they show.
 //!
 //! **The scanned one** ([`Scanned`]) gets its picture from the LCD controller, which reads it through the system DMA's
-//! LCD channel, and its commands over the MicroWire ([`ngfxe_part_display::rgb`]). What the glass shows is what the
+//! LCD channel, and its commands over the MicroWire, in one of two ways ([`Port`]). What the glass shows is what the
 //! picture's memory holds when somebody looks: [`Fab`] is its [`FrameSource`].
 //!
 //! **The serial one** ([`Serial`]) has a RAM of its own, which the MicroWire alone writes and nothing reads back
 //! ([`ngfxe_part_display::Lcd`]).
 //!
-//! A word is nine bits, the first of them 1 before an operand; a transfer of another length does nothing \[S\]. A reset
-//! line the chip does not drive holds its display in reset \[S\].
+//! A word is nine bits, the first of them 1 before an operand, but for a port of registers, whose word is sixteen; a
+//! transfer of another length does nothing \[S\]. A reset line the chip does not drive holds its display in reset
+//! \[S\].
 
 use alloc::format;
 use alloc::string::String;
@@ -25,8 +26,9 @@ use ngfxe_ip_omap::omap1::gpio::Gpio;
 use ngfxe_ip_omap::omap1::lcd::{self, Layout, Line};
 use ngfxe_ip_omap::omap1::uwire::Frame;
 use ngfxe_part_display::panel::panel_by_name;
+use ngfxe_part_display::register::register_panel_by_name;
 use ngfxe_part_display::rgb::rgb_panel_by_name;
-use ngfxe_part_display::{Lcd, LcdView, RgbPanel};
+use ngfxe_part_display::{Lcd, LcdView, RegisterPanel, RgbPanel};
 
 use crate::board::err;
 use crate::fabric::Fab;
@@ -44,6 +46,8 @@ const DEBT: &[Fidelity] = &[
 
 /// The bits of a word.
 const WORD: u8 = 9;
+/// Those of a word to a port of registers.
+const REGISTER_WORD: u8 = 16;
 /// A word's first bit: an operand.
 const OPERAND: u16 = 1 << 8;
 /// The bytes of the palette before a picture of 12 or 16 bits a pixel, which it does not use \[C:doc: SPRU675 table 2\].
@@ -64,13 +68,78 @@ pub struct ScreenFacts {
     pub view: LcdView,
 }
 
+/// The panel on the LCD controller, by its port on the MicroWire.
+#[derive(Clone, Debug)]
+pub enum Port {
+    /// It takes commands and operands.
+    Commands(RgbPanel),
+    /// It takes registers and their values.
+    Registers(RegisterPanel),
+}
+
+impl Port {
+    /// The panel of the model `name`, whichever port it has.
+    fn by_name(name: &str) -> Option<Port> {
+        let commands = rgb_panel_by_name(name).map(|p| Port::Commands(RgbPanel::new(p)));
+        commands.or_else(|| register_panel_by_name(name).map(|p| Port::Registers(RegisterPanel::new(p))))
+    }
+
+    fn reset_pin(&mut self, high: bool) {
+        match self {
+            Port::Commands(p) => p.reset_pin(high),
+            Port::Registers(p) => p.reset_pin(high),
+        }
+    }
+
+    /// The transfer `f`, and the answer's bits. `first` gives the picture's first pixel.
+    fn transfer(&mut self, f: Frame, first: impl FnOnce() -> u16) -> u16 {
+        match self {
+            Port::Commands(p) => {
+                if f.sent == WORD {
+                    p.write(f.data & OPERAND != 0, f.data as u8, first());
+                }
+                p.read(f.wanted)
+            }
+            Port::Registers(p) => {
+                if f.sent == REGISTER_WORD {
+                    p.write(f.data);
+                }
+                p.read(f.wanted)
+            }
+        }
+    }
+
+    /// Whether the glass shows the controller's picture.
+    const fn lit(&self) -> bool {
+        match self {
+            Port::Commands(p) => p.lit(),
+            Port::Registers(p) => p.lit(),
+        }
+    }
+
+    const fn generation(&self) -> u64 {
+        match self {
+            Port::Commands(p) => p.generation,
+            Port::Registers(p) => p.generation,
+        }
+    }
+
+    /// The commands, or the registers' words, and those of them that are unknown.
+    const fn counts(&self) -> (u64, u64) {
+        match self {
+            Port::Commands(p) => (p.n_cmds, p.n_unknown_cmds),
+            Port::Registers(p) => (p.n_words, p.n_unknown),
+        }
+    }
+}
+
 /// The display the LCD controller sends its picture to.
 #[derive(Clone, Debug)]
 pub struct Scanned {
     /// Where it is.
     pub facts: ScreenFacts,
-    /// The panel, by its command port.
-    pub panel: RgbPanel,
+    /// The panel.
+    pub panel: Port,
 }
 
 /// The display with a RAM of its own.
@@ -101,8 +170,7 @@ impl Screens {
         let no_model = |f: &ScreenFacts| err(format!("no model for the display '{}' in this build", f.model));
         let mut screens = Screens::default();
         if let Some(facts) = scanned {
-            let panel = rgb_panel_by_name(facts.model).ok_or_else(|| no_model(&facts))?;
-            let panel = RgbPanel::new(panel);
+            let panel = Port::by_name(facts.model).ok_or_else(|| no_model(&facts))?;
             screens.scanned = Some(Scanned { facts, panel });
         }
         if let Some(facts) = serial {
@@ -133,21 +201,17 @@ impl Screens {
     /// The transfer `f` on the MicroWire, and the answer of the display that gives one. `first` gives the scanned
     /// picture's first pixel.
     pub(crate) fn transfer(&mut self, f: Frame, first: impl FnOnce() -> u16) -> Option<u16> {
-        let (operand, byte) = (f.data & OPERAND != 0, f.data as u8);
         if let Some(s) = &mut self.scanned
             && s.facts.cs == f.select
         {
-            if f.sent == WORD {
-                s.panel.write(operand, byte, first());
-            }
-            return Some(s.panel.read(f.wanted));
+            return Some(s.panel.transfer(f, first));
         }
         if let Some(s) = &mut self.serial
             && s.facts.cs == f.select
             && f.sent == WORD
             && s.lcd.reset_pin
         {
-            s.lcd.write(operand, byte);
+            s.lcd.write(f.data & OPERAND != 0, f.data as u8);
         }
         None
     }
@@ -165,7 +229,8 @@ impl Screens {
             }
         };
         if let Some(s) = &self.scanned {
-            line(&s.facts, s.panel.n_cmds, s.panel.n_unknown_cmds, s.panel.lit());
+            let (commands, unknown) = s.panel.counts();
+            line(&s.facts, commands, unknown, s.panel.lit());
         }
         if let Some(s) = &self.serial {
             let on = s.lcd.reset_pin && s.lcd.sleep_out && s.lcd.display_on;
@@ -226,7 +291,7 @@ impl FrameSource for Fab {
         let Some(s) = &self.d.screens.scanned else { return 0 };
         let lcd = &self.d.lcd;
         let frames = lcd.n_frames.wrapping_mul(2) | u64::from(lcd.running);
-        s.panel.generation.wrapping_shl(40) ^ if s.panel.lit() { frames } else { 0 }
+        s.panel.generation().wrapping_shl(40) ^ if s.panel.lit() { frames } else { 0 }
     }
 
     fn format(&self) -> PixelFormat {
