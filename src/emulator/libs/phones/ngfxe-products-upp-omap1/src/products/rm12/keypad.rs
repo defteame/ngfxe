@@ -22,7 +22,8 @@
 //! Two of the rocker's directions at a time make its diagonals \[D\].
 //!
 //! In a call `app1` raises the volume and `app2` lowers it, as the rocker's right and left do; `menu` and then `app1`
-//! within five seconds lock the touch screen \[C:fw: `TelephonyAudioControl.dll` and `SysAp.app`, 4.10.0\].
+//! within five seconds lock the touch screen \[C:fw: `TelephonyAudioControl.dll` and `SysAp.app`, 4.10.0\]. A locked
+//! screen names the keys that unlock it, one after the other \[C:fw: the texts of `TSKLOCKNOTIFIER.r01`\].
 
 use ngfxe_desc::{
     EdgeSlot, Ev, Fact, Key, KeyEdge, KeyFunction, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad, NavKey,

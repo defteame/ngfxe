@@ -26,7 +26,8 @@
 //! - The amplifier, an LM4855 on the engine's McBSP2, the Bluetooth chip, the USB supply and the camera, all on the
 //!   application engine.
 //! - The engine's 12 MHz crystal, read but with no role to write it in (a node's own reference is none of `ClockRole`'s).
-//! - Who listens to the engine's GPIO 4, which the loader drives high once the display has started: no sheet names it.
+//! - Who listens to the engine's GPIO 4, which the loader drives high once the display has started: no sheet names it,
+//!   and nothing in the running software drives or reads it \[C:fw: 4.10.0, every use of the GPIO block\].
 //! - The vibra.
 
 use ngfxe_desc::companion::uem::{
