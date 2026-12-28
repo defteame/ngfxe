@@ -170,6 +170,8 @@
 //            no key (`./asks.mjs`)
 //   restore  (the demo core; --shots DIR) Restore in the running phone's Snapshots list asks first (`./restore-ask.mjs`)
 //   opens    (the demo core; --shots DIR) a phone that opens: Close and Open in the bar (`./opens.mjs`)
+//   communicator  (--die a 9500's modem image, its final.nand beside it; --shots DIR) a phone that opens: made, typed on,
+//            closed and opened, stopped and started again (`./communicator.mjs`)
 //   drawn-keys  (--die any phone's; --camera KEY; --shots DIR) every key of the phone on the drawn phone once, pressed by
 //            the mouse, a finger and its PC key (`./drawn-keys.mjs`)
 // At a page whose env.json names a relay (a local ngfxe-gateway; --die an RM-37 die, the 6610i's 04.40):
@@ -266,6 +268,7 @@ import { rockPhone, rockScene } from "./rock.mjs";
 import { asksScene } from "./asks.mjs";
 import { restoreScene } from "./restore-ask.mjs";
 import { opensScene } from "./opens.mjs";
+import { communicatorScene } from "./communicator.mjs";
 import { mediaSwitch } from "./media-switch.mjs";
 import { otaScene } from "./ota.mjs";
 import { uiScenes } from "./e2e-ui.mjs";
@@ -5597,6 +5600,7 @@ const needsDie = new Set([
   "key-highlight",
   "drawn-keys",
   "rock-phone",
+  "communicator",
   ...["owner-card", "owner-delete", "owner-late-list", "owner-late-write", "owner-take-over", "owner-wait"],
   "owner-restored",
   ...["kept-refused", "kept-unopened"],
@@ -5757,6 +5761,8 @@ const all = {
   asks: () => asksScene({ page, url, shots: opt("--shots", null) }),
   restore: () => restoreScene({ page, url, tap, shots: opt("--shots", null) }),
   opens: () => opensScene({ page, url, tap, shots: opt("--shots", null) }),
+  communicator: () =>
+    communicatorScene({ page, die, at: withQuery(url, "flag.models.next", "on") }, { shots: opt("--shots", null) }),
   keys: test_keys,
   persist: test_persist,
   "cable-turns": () => cableTurnsScene({ page, importDie, downloads, shots: opt("--shots", null) }),
