@@ -113,5 +113,9 @@ name = "joined"
 required-features = ["joined", "upp"]
 
 [[test]]
+name = "chip"
+required-features = ["upp-omap1"]
+
+[[test]]
 name = "two_nodes"
 required-features = ["upp-omap1"]

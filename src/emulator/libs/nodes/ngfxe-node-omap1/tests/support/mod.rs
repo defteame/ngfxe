@@ -222,6 +222,16 @@ pub(crate) fn joined_node_of(start: Start, purx: bool) -> Omap1Node {
     built(joined_board_of(&APE, purx), start, LaidMedia::default()).unwrap()
 }
 
+/// The node of [`joined_node_of`] by itself (`Omap1Options::alone`), its reset the other node's on the board.
+pub(crate) fn alone_node_of(start: Start) -> Omap1Node {
+    let knobs = Omap1Options {
+        start: Some(start),
+        alone: true,
+        ..Omap1Options::default()
+    };
+    built_with(joined_board_of(&APE, true), &knobs, LaidMedia::default()).unwrap()
+}
+
 /// A node with the 9500's DiskOnChip, `media` laid, that starts with what lies there; its reset is the other node's.
 pub(crate) fn chip_node(media: LaidMedia) -> Omap1Node {
     built(joined_board_of(&APE_DOC, true), None, media).unwrap()
@@ -260,10 +270,14 @@ fn built(board: &'static Board, start: impl Into<Option<Start>>, media: LaidMedi
         start: start.into(),
         ..Omap1Options::default()
     };
+    built_with(board, &knobs, media)
+}
+
+fn built_with(board: &'static Board, knobs: &Omap1Options, media: LaidMedia) -> Result<Omap1Node, NodeRefusal> {
     Omap1Builder::build(
         &ResolvedNode::of(board, NODE).unwrap(),
         &NodeBuildOptions::default(),
-        &knobs,
+        knobs,
         media,
         &Accel::default(),
     )

@@ -15,6 +15,8 @@
 //! own.
 //!
 //! Between two calls the MPU stands at the return's trap; time passes only inside a call.
+//!
+//! [`lay_chip`] is the whole of it for an erased chip: the loader's file, the chip's division, the package's files.
 
 use alloc::format;
 use alloc::string::String;
@@ -27,6 +29,10 @@ use crate::node::Omap1Node;
 
 /// The word before a loader's entries \[C:fw: at `+0x80` of every loader of the chip read, two makers' parts\].
 pub const MAGIC: u32 = 0x7432_1987;
+/// Where the loader of the DiskOnChip runs from \[C:fw: its own addresses\].
+const LOADER: u32 = crate::SDRAM_BASE;
+/// A block of a package's file as [`lay_chip`] sends it.
+const BLOCK: usize = 0x8000;
 /// Where the entries' block lies in the payload.
 const ENTRIES: usize = 0x80;
 
@@ -138,6 +144,8 @@ pub enum LoaderFault {
     Answer(String),
     /// The loader's answer gives an error.
     Refused(String),
+    /// Whoever asked for the write ended it.
+    Ended,
 }
 
 /// One message.
@@ -182,6 +190,53 @@ pub fn area(image: u32, raw: u32) -> Vec<u8> {
     b.push(!sum(&b[1..]));
     b.extend(data);
     b
+}
+
+/// What an erased chip is laid with ([`lay_chip`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ChipFiles<'a> {
+    /// The flash loader's file, as a package holds it.
+    pub loader: &'a [u8],
+    /// The image area's size, and what it takes of the chip ([`area`]).
+    pub area: (u32, u32),
+    /// The package's files as they are, in the order they are written.
+    pub files: &'a [&'a [u8]],
+}
+
+/// The program in a flash loader's file: what follows its header, whose length is the big-endian word at byte 1
+/// \[C:fw: the files of the DiskOnChip's loaders\]. `None` for a file that ends before.
+#[must_use]
+pub fn program(file: &[u8]) -> Option<&[u8]> {
+    let n = file.get(1..5)?;
+    let header = u32::from_be_bytes([n[0], n[1], n[2], n[3]]) as usize;
+    file.get(5usize.checked_add(header)?..)
+}
+
+/// Lays the erased chip of `node` whole: the loader formats it, then writes the files one after another. It is laid
+/// and started again after the format, as it keeps the refused begin ([`FlashHost::format`]). No call may take longer
+/// than `within`. `each` hears a file's number and the bytes of it gone, after each block; its `false` ends the lay.
+///
+/// # Errors
+///
+/// [`LoaderFault`]: a file that is no loader, a call that did not end, an error the loader answers with, or an end
+/// `each` asked for.
+pub fn lay_chip(
+    node: &mut Omap1Node,
+    what: &ChipFiles<'_>,
+    within: Time,
+    each: &mut dyn FnMut(usize, usize) -> bool,
+) -> Result<(), LoaderFault> {
+    let loader = program(what.loader).ok_or(LoaderFault::NoLoader)?;
+    let (image, raw) = what.area;
+    let mut h = FlashHost::new(node, loader, LOADER, within)?;
+    h.start(node)?;
+    h.format(node, image, raw)?;
+    let mut h = FlashHost::new(node, loader, LOADER, within)?;
+    h.start(node)?;
+    for (n, file) in what.files.iter().enumerate() {
+        h.write(node, file, BLOCK, &mut |gone| each(n, gone))?;
+    }
+    Ok(())
 }
 
 /// A loader in a node's memory and the host around it.
@@ -298,17 +353,18 @@ impl FlashHost {
     }
 
     /// Writes `file`, the package's file as it is, in blocks of `block` bytes (a multiple of 64). `each` hears the
-    /// bytes gone after each block.
+    /// bytes gone after each block; its `false` ends the write there.
     ///
     /// # Errors
     ///
-    /// [`LoaderFault`]: a call that did not end, an error in an answer, or a state other than done at the end.
+    /// [`LoaderFault`]: a call that did not end, an error in an answer, a state other than done at the end, or an end
+    /// `each` asked for.
     pub fn write(
         &mut self,
         node: &mut Omap1Node,
         file: &[u8],
         block: usize,
-        each: &mut dyn FnMut(usize),
+        each: &mut dyn FnMut(usize) -> bool,
     ) -> Result<(), LoaderFault> {
         let a = self.begin(node, file.len(), block)?;
         if a.data.first() != Some(&0) {
@@ -318,7 +374,9 @@ impl FlashHost {
         for (n, piece) in file.chunks(block).enumerate() {
             self.block(node, (n + 1) as u16, piece)?;
             gone += piece.len();
-            each(gone);
+            if !each(gone) {
+                return Err(LoaderFault::Ended);
+            }
         }
         self.finished(node)
     }

@@ -12,7 +12,7 @@ use ngfxe_ip_omap::omap1::{gpio, mpuio, uart};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::links::port;
 use ngfxe_node_omap1::{Omap1Node, REFERENCE_TICKS, SDRAM_BASE};
-use support::{bytes, joined_node_of, ms};
+use support::{alone_node_of, bytes, joined_node_of, ms};
 
 /// Where a program lies and starts.
 const CODE: u32 = SDRAM_BASE + 0x8000;
@@ -234,6 +234,16 @@ fn the_reset_line_holds_and_starts_the_chip() {
     assert_eq!(n.run_to(ms(21)), RunExit::Stop);
     let why = n.take_halt().unwrap();
     assert!(why.starts_with("the reset line (PURX) rose a second time"), "{why}");
+}
+
+/// Built by itself, the node waits for no reset line and tells no link anything.
+#[test]
+fn a_node_by_itself_runs_at_once_and_sends_nothing() {
+    let mut puts = uart2();
+    puts.extend([(uart::BASES[1] + uart::RHR, 1, 0x5A), (RESULT, 4, 1)]);
+    let mut n = alone_node_of(start(&puts, false));
+    assert_eq!(run(&mut n, ms(1)), []);
+    assert_eq!(word(&n, RESULT), 1);
 }
 
 /// Where the start stands in the boot device's place, the reset line's next rise makes it again as from power-on, the

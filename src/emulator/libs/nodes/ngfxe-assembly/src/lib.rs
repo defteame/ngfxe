@@ -36,6 +36,8 @@ pub mod absent;
 pub mod any;
 pub mod assemble;
 pub mod build;
+#[cfg(feature = "node-omap1")]
+pub mod chip;
 pub mod dsp;
 mod facts;
 mod joined;

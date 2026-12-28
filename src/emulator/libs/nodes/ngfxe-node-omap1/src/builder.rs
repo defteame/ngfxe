@@ -102,7 +102,10 @@ impl Omap1Builder {
             KeyController::new(config, true)
         });
         devs.keyboard_lines = facts.keyboard;
-        devs.links = facts.links.map(|pins| Box::new(Links::new(pins)));
+        devs.links = facts
+            .links
+            .filter(|_| !knobs.alone)
+            .map(|pins| Box::new(Links::new(pins)));
         let boot = match &knobs.start {
             Some(s) if s.at_reset => Boot::Known(s.clone()),
             Some(_) => Boot::Unknown,

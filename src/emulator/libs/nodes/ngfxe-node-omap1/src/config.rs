@@ -29,4 +29,7 @@ pub struct Omap1Options {
     /// A start past the boot device; `None`: with the loader in the board's DiskOnChip ([`crate::boot`]), on a board
     /// without one out of reset at [`crate::ENTRY`].
     pub start: Option<Start>,
+    /// The node by itself, its board's links to the other node left out: nothing holds it in reset, nothing hears it.
+    /// So a medium is laid ([`crate::flash_host`]).
+    pub alone: bool,
 }

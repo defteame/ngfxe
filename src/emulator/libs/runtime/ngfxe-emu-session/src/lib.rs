@@ -64,6 +64,9 @@ mod xlat;
 
 pub use api::{Apart, Finish, GuestDuration, OpenError, RunStop, Setting, Settings, Status, TakenBy};
 pub use identity::{IdentityFacts, fold_mode, identity_list, mode_identities};
+/// A board's DiskOnChip laid by its maker's own flash loader, for the factory (feature `upp-omap1`).
+#[cfg(feature = "upp-omap1")]
+pub use ngfxe_assembly::chip;
 /// The operator's Sync service, as a computer at the phone has it for a while ([`Session::sync_service`]).
 pub use ngfxe_assembly::config::SyncService;
 /// The machine-behaviour numbers of a SoC line (its node crate's) and of a board: what the factory keys a die by and

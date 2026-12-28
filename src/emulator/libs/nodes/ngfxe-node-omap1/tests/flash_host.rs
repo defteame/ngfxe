@@ -7,7 +7,9 @@
 
 mod support;
 
-use ngfxe_node_omap1::flash_host::{FlashHost, LoaderFault, Message, area, message, state};
+use ngfxe_node_omap1::flash_host::{
+    ChipFiles, FlashHost, LoaderFault, Message, area, lay_chip, message, program, state,
+};
 use ngfxe_node_omap1::{Omap1Node, SDRAM_BASE, config::Start};
 use support::{bytes, ms, node_of};
 
@@ -184,7 +186,11 @@ fn a_file_goes_through_in_blocks_and_the_last_may_be_short() {
     );
     let file: Vec<u8> = (0..1000u32).map(|i| (i * 7 + i / 256) as u8).collect();
     let mut heard = Vec::new();
-    h.write(&mut n, &file, 256, &mut |gone| heard.push(gone)).unwrap();
+    h.write(&mut n, &file, 256, &mut |gone| {
+        heard.push(gone);
+        true
+    })
+    .unwrap();
     assert_eq!(heard, [256, 512, 768, 1000]);
     assert_eq!(n.fab().peek(MEDIUM, 1000).unwrap(), file);
     assert!(!h.restarted());
@@ -203,6 +209,49 @@ fn the_formats_record_goes_as_one_block() {
     assert_eq!(b[8..16], [0, 0, 0, 0x20, 0, 0, 0, 0xAB]);
     let sum = |b: &[u8]| b.iter().fold(0u8, |s, x| s.wrapping_add(*x));
     assert_eq!((sum(&b[1..16]), b[5].wrapping_add(sum(&b[16..]))), (0xFF, 0));
+}
+
+/// A loader's file: a byte, its header's length, the header, the program.
+fn loader_file() -> Vec<u8> {
+    let mut f = vec![0xB2, 0, 0, 0, 3, 1, 2, 3];
+    f.extend(loader());
+    f
+}
+
+#[test]
+fn a_loaders_program_follows_its_header() {
+    let f = loader_file();
+    assert_eq!(program(&f), Some(&*loader()));
+    assert_eq!(program(&f[..4]), None);
+    assert_eq!(program(&[0xB2, 0, 0, 0, 9, 0]), None);
+}
+
+/// An erased chip: the format's record, then the loader afresh and the files in their order, each heard block by block.
+#[test]
+fn a_chip_is_laid_with_its_files_in_order() {
+    let (one, two) = (vec![0x11; 0x8001], vec![0x22; 5]);
+    let file = loader_file();
+    let what = ChipFiles {
+        loader: &file,
+        area: (0x0280_0000, 0x0500_0000),
+        files: &[&one, &two],
+    };
+    let mut n = node_of(Start::default());
+    let mut heard = Vec::new();
+    lay_chip(&mut n, &what, ms(500), &mut |k, gone| {
+        heard.push((k, gone));
+        true
+    })
+    .unwrap();
+    assert_eq!(heard, [(0, 0x8000), (0, 0x8001), (1, 5)]);
+    // the test's loader puts each file over the one before
+    assert_eq!(n.fab().peek(MEDIUM, 6).unwrap(), [0x22, 0x22, 0x22, 0x22, 0x22, 0x11]);
+    let mut n = node_of(Start::default());
+    let ended = lay_chip(&mut n, &what, ms(500), &mut |_, _| false);
+    assert_eq!(ended.unwrap_err(), LoaderFault::Ended);
+    let none = ChipFiles { loader: &[], ..what };
+    let none = lay_chip(&mut n, &none, ms(1), &mut |_, _| true);
+    assert_eq!(none.unwrap_err(), LoaderFault::NoLoader);
 }
 
 #[test]
