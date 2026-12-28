@@ -70,7 +70,8 @@
 //! delta register's `L3-DUAL-ONE-MOD` and `R2-DUAL-ONE-MOD` \[D\]: v4's circular FIR is the FIR of its taps only so,
 //! and a speech coder's sums pair the right coefficients only so). The C bus (a dual read's Ymem), the F bus (a dual
 //! write's Xmem) and the B bus (a coefficient read) do not reach the MMRs (SPRU371F Table 6-20): such an access is
-//! refused ([`Exec::refuse`]).
+//! refused ([`Exec::refuse`]). But one, on revision 2: a word read as Ymem raises the bus error, gives 0 and the program
+//! goes on (the delta register's `R2-YMEM-MMR` \[D\]: a video filter reads through a list's end and drops the result).
 //!
 //! Register bits (`Baddr`, §6.8): `@bitoffset` is the bit number itself; a pointer holds a bit number, circular
 //! buffers of bits included; no absolute mode and no qualifier reaches a register bit.

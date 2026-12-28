@@ -109,6 +109,7 @@ impl Reference {
             mid.stack_init |= stack_loads(&ms, &logs);
             if bus_error {
                 mid.ifr[1] |= BERRINTF as u16;
+                set_flag(self.cfg.model, &mut mid, Flag::Cberr, true);
             }
             *st = mid;
         }

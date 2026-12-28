@@ -188,6 +188,19 @@ fn the_rows_added_since_are_there() {
             "L3-SD-YMEM-MMR: no {source}"
         );
     }
+    // The same of revision 2's dual instructions: the manual's bus error and a video filter that reads through a list's
+    // end
+    let y2 = entry("R2-YMEM-MMR").expect("R2-YMEM-MMR");
+    assert_eq!(
+        (y2.kind, y2.standing, y2.tag),
+        (Kind::Behaviour, Standing::Adopted, Tag::D)
+    );
+    for (source, tag) in [("SPRU371F", Tag::C), ("omap-coders", Tag::C), ("omap-coders", Tag::D)] {
+        assert!(
+            y2.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "R2-YMEM-MMR: no {source} [{tag:?}]"
+        );
+    }
     // MMR 0x05 reads 0 -- the patent's and the manual's reserved word, read through the speech encoder's null table
     // pointer; the value chosen, a write still stopping
     let m05 = entry("L3-MMR-05").expect("L3-MMR-05");

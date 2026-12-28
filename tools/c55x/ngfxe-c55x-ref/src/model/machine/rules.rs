@@ -62,8 +62,9 @@ pub(super) fn soft_mmr(cfg: &Config, first: bool, m: &Member, ops: &mut Ops, pc:
 }
 
 /// After a soft-dual's member ran with its Xmem or Ymem at an MMR: a write there stops, its bus open (the Xmem's: the E
-/// bus by US 6,658,578, the F bus, which reaches none, by revision 2's dual writes) \[U\]; a Ymem's word read raises
-/// the bus-error interrupt, IFR1's bit 8 (SPRU371F Figure 2-13).
+/// bus by US 6,658,578, the F bus, which reaches none, by revision 2's dual writes) \[U\]; a Ymem's word read, a
+/// soft-dual's or a dual instruction's, raises the bus-error interrupt, IFR1's bit 8 (SPRU371F Figure 2-13), and sets
+/// ST3_55's CBERR where the model has it (§2.10.4.4).
 pub(super) fn soft_mmr_done(cfg: &Config, m: &Member, ops: &Ops, log: &mut Log, pc: u32) -> Result<(), Stop> {
     if m.soft.is_some() && log.mmr_write && soft_at_mmr(cfg, m, ops) {
         return Err(Stop::Unspecified {
@@ -79,6 +80,14 @@ pub(super) fn soft_mmr_done(cfg: &Config, m: &Member, ops: &Ops, log: &mut Log, 
             value: BERRINTF,
             phase: Phase::X,
         });
+        if let Some((r, b)) = place(cfg.model, Flag::Cberr) {
+            log.regs.push(Wr {
+                reg: Reg::St(r as u8),
+                mask: 1 << b,
+                value: 1 << b,
+                phase: Phase::X,
+            });
+        }
     }
     Ok(())
 }

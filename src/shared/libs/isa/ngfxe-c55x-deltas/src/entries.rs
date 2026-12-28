@@ -821,6 +821,45 @@ pub const ENTRIES: &[Entry] = &[
         knob: "",
     },
     Entry {
+        id: "R2-YMEM-MMR",
+        kind: Kind::Behaviour,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "on a revision-2 core a dual instruction reading a memory-mapped register through its Ymem is a bus \
+                error the program goes on from",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU371F",
+                "section 6.7 and Table 6-20: the C bus, which carries a dual read's Ymem, cannot reach an MMR; the CPU \
+                generates a bus-error interrupt and does not assure what the instruction does. Section 2.10.4.4: \
+                CBERR is set, and BERRINTF in IFR1 by it",
+            ),
+            ev(
+                Tag::C,
+                "omap-coders",
+                "the audio and video framework's edge filter goes through lists of pointers two at a time and one more \
+                time for a list of odd length (2A82FAh-2A830Ah): MOV *AR2+, AR0, then AMAR *AR1 :: MPY *AR0+, \
+                uns(*CDP), AC0 and two like it, run whatever the length; the store behind them is under XCCPART TC1, \
+                the length's lowest bit",
+            ),
+            ev(
+                Tag::D,
+                "omap-coders",
+                "for a list of even length the pointer is whatever lies behind it, 0 as a film begins, and AR0 is the \
+                Ymem: the filter reads data word 0, IER0, and drops the product",
+            ),
+        ],
+        hypothesis: "a word read through a dual instruction's Ymem at an MMR sets CBERR and IFR1's bit 8, whose \
+            interrupt the core takes where IER1 and INTM let it, and the instruction completes; the word read is 0 \
+            [S], which no source assures (L3-SD-YMEM-MMR has the same for a soft-dual packet). A dual write's Xmem and a \
+            Cmem at an MMR stay stops, and so does the Lead3's Ymem outside a packet",
+        test: "the core's tests/stops.rs (the filter's instruction under each model) and the reference's \
+            tests/addressing.rs; the row differential",
+        knob: "",
+    },
+    Entry {
         id: "L3-SD-88",
         kind: Kind::Stop,
         standing: Standing::Stop,

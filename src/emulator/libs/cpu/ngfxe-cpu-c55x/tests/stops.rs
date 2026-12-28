@@ -208,6 +208,36 @@ fn a_multiply_may_move_a_pointer_past_a_reserved_register() {
 }
 
 #[test]
+fn a_read_of_a_register_as_ymem_is_a_bus_error_the_program_goes_on_from() {
+    // R2-YMEM-MMR's evidence, an OMAP phone's video filter: AMAR *AR1 :: MPY *AR0+, uns(*CDP), AC0 with AR0 = 0, a
+    // list's end; data word 0 is IER0, which the C bus does not reach
+    let code = [0x82, 0x20, 0x1C, 0x40, 0x20];
+    let ready = |cfg| {
+        let (mut c, mut bus) = core_with(cfg, &code);
+        bus.load(0x0400 << 1, &[0x40, 0x00]);
+        let r = c.regs_mut();
+        (r.ier[0], r.ar[0], r.arh[0], r.cdp, r.ac[0]) = (0x0120, 0, 0, 0x0400, 0x1234_5678);
+        (c, bus)
+    };
+    let (mut c, mut bus) = ready(Config::rev2());
+    assert_eq!(c.step(&mut bus), Step::Ran, "{:?}", c.stopped());
+    let r = c.regs();
+    assert_eq!((r.ac[0], r.ar[0], r.ifr[1]), (0, 1, 0x0100), "the word read is 0");
+    assert!(c.mode(Mode::Cberr));
+    // the Lead3's core stops there: no program of its own shows more
+    let (mut c, mut bus) = ready(Config::lead3());
+    assert!(matches!(
+        stop_of(&mut c, &mut bus).stop,
+        Stop::Unmapped {
+            addr: 0,
+            write: false,
+            fault: BusFault::Refused,
+            ..
+        }
+    ));
+}
+
+#[test]
 fn an_access_nothing_decodes_stops_or_raises_berr_behind_the_knob() {
     // MOV *abs16(#1234h), AR1 with DPH = 70h: word 701234h, which the RAM harness does not map
     let mut a = Asm::default();

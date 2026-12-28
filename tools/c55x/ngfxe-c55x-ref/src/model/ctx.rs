@@ -523,7 +523,8 @@ impl Ctx<'_> {
 
     /// Reads Xmem / Ymem / Cmem. The buses that carry a Ymem read (CAB) and a Cmem read (BAB) cannot reach the MMRs
     /// (SPRU371F Table 6-20: a bus-error interrupt, after which "the functionality of the instruction ... cannot be
-    /// assured"): a stop.
+    /// assured"): a stop, but for a Ymem under `Rev2`, which raises the bus error and reads 0 \[S\] (the delta
+    /// register's `R2-YMEM-MMR` \[D\]).
     ///
     /// # Errors
     /// An operand the row lacks; an MMR on those buses; as [`Ctx::rd`].
@@ -535,6 +536,10 @@ impl Ctx<'_> {
         }
         .ok_or_else(|| self.undef("a dual operand not resolved"))?;
         if which != b'x' && self.is_mmr(r.target) {
+            if which == b'y' && self.cfg.model == PageModel::Rev2 {
+                self.log.bus_error.set(true);
+                return Ok(0);
+            }
             return Err(self.undef("a Ymem or Cmem read of an MMR (a bus error, SPRU371F Table 6-20)"));
         }
         self.rd(r.target)

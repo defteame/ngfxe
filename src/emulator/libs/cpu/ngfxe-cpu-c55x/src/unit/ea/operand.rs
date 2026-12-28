@@ -336,15 +336,33 @@ fn dual_stages<B: C55xBus, const P: bool>(
     Ok([gx, gy])
 }
 
-/// The bus checks of a dual access (SPRU371F Table 6-20).
+/// The bus checks of a dual access (SPRU371F Table 6-20): where its `Ymem` is accessed.
 #[inline(always)]
-fn dual_buses<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, kind: Dual, ex: Ea, ey: Ea) -> Result<(), Stop> {
+fn dual_buses<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, kind: Dual, ex: Ea, ey: Ea) -> Result<Ea, Stop> {
     match kind {
-        Dual::Read if is_mmr(ey) => x.refuse(ey, false),
-        Dual::Write if is_mmr(ex) => x.refuse(ex, true),
-        _ => Ok(()),
+        Dual::Read if is_mmr(ey) => ymem_mmr(x, ey),
+        Dual::Write if is_mmr(ex) => x.refuse(ex, true).map(|()| ey),
+        _ => Ok(ey),
     }
 }
+
+/// A dual read's `Ymem` at an MMR, which its bus does not reach. Revision 2 raises the bus error and goes on
+/// (`R2-YMEM-MMR`); no document assures the word read, which is 0 here, what a reserved MMR gives \[S\].
+///
+/// # Errors
+/// The unknown-access policy's stop under the Lead3's page model.
+#[cold]
+#[inline(never)]
+fn ymem_mmr<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, ey: Ea) -> Result<Ea, Stop> {
+    if x.cfg().page == PageModel::Rev2 {
+        x.raise_bus_error();
+        return Ok(Ea::Mmr(RESERVED));
+    }
+    x.refuse(ey, false).map(|()| ey)
+}
+
+/// An MMR address revision 2 reserves (SPRU371F Table 2-2: 50h to 5Fh).
+const RESERVED: u8 = 0x5F;
 
 /// The effective addresses of `op`'s `Xmem` and `Ymem` (SPRU371F §6.4.2), both formed from the registers before the
 /// instruction, then both pointers modified. The stages stay scalars (`lane`): as [`Stage`]s the updates would go
@@ -365,13 +383,13 @@ pub fn dual<B: C55xBus, const P: bool>(
     if x.fault(Fault::DualOrder) {
         let [gx, gy] = dual_stages(x, op, q, size)?;
         let (ex, ey) = (place(x, &gx, xio), place(x, &gy, yio));
-        dual_buses(x, kind, ex, ey)?;
+        let ey = dual_buses(x, kind, ex, ey)?;
         commit_two(x, gx, gy)?;
         return Ok((ex, ey));
     }
     let [(px, ox, nx, ux), (py, oy, ny, uy)] = dual_lanes(x, op, q, size)?;
     let (ex, ey) = (place_lane(x, px, ox, xio), place_lane(x, py, oy, yio));
-    dual_buses(x, kind, ex, ey)?;
+    let ey = dual_buses(x, kind, ex, ey)?;
     commit_lanes(x, (px, nx, ux), (py, ny, uy))?;
     Ok((ex, ey))
 }
@@ -429,7 +447,7 @@ pub fn dual_cmem<B: C55xBus, const P: bool>(
         let [gx, gy] = dual_stages(x, op, q, size)?;
         let gc = cmem_stage(x, op, q, csize)?;
         let (ex, ey, ec) = (place(x, &gx, xio), place(x, &gy, yio), place(x, &gc, false));
-        dual_buses(x, kind, ex, ey)?;
+        let ey = dual_buses(x, kind, ex, ey)?;
         if is_mmr(ec) {
             x.refuse(ec, false)?;
         }
@@ -444,7 +462,7 @@ pub fn dual_cmem<B: C55xBus, const P: bool>(
         place_lane(x, py, oy, yio),
         place_lane(x, Ptr::Cdp, oc, false),
     );
-    dual_buses(x, kind, ex, ey)?;
+    let ey = dual_buses(x, kind, ex, ey)?;
     if is_mmr(ec) {
         x.refuse(ec, false)?;
     }

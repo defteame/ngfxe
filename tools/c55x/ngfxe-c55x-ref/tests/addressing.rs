@@ -9,7 +9,7 @@ mod support;
 
 use ngfxe_c55x_ref::model::mmr::st_read;
 use ngfxe_c55x_ref::model::regs::{self, Reg};
-use ngfxe_c55x_ref::model::status::{Flag, protected_mask};
+use ngfxe_c55x_ref::model::status::{self, Flag, protected_mask};
 use ngfxe_c55x_ref::shared::{Lines, MachineState, Memory, Outcome, PageModel, Stop};
 use support::*;
 
@@ -927,7 +927,8 @@ fn mmap_leaves_the_coefficient_in_data_space() {
 }
 
 /// SPRU371F Table 6-20: a dual read's Ymem, a dual write's Xmem and a Cmem read cannot reach the MMRs (a bus
-/// error): the reference stops. A dual read's Xmem can.
+/// error): the reference stops, but goes on from a Ymem's under revision 2, which raises the error and reads 0 (the
+/// delta register's `R2-YMEM-MMR`). A dual read's Xmem can.
 #[test]
 fn table_6_20_bus_restrictions() {
     let mut st = state(R);
@@ -947,8 +948,23 @@ fn table_6_20_bus_restrictions() {
     );
     step_ok(&mut m);
     assert_eq!(m.st.ac[3], 6);
+    // Ymem on it: AC3 = AC3 + (*AR3 * 0)
+    let ymem = [3, 0, 2, 0, 3, 3, 0, 0, 0, 0];
+    let mut s = st.clone();
+    s.ac[3] = 5;
+    let mut m = machine(R, s, mem.clone(), &enc(R, 198, &ymem));
+    step_ok(&mut m);
+    assert_eq!((m.st.ac[3], m.st.ifr[1]), (5, 0x0100));
+    let (r, b) = status::place(R, Flag::Cberr).expect("revision 2 has CBERR");
+    assert_eq!(m.st.st[r] >> b & 1, 1);
+    let mut s = st.clone();
+    (s.mdp05, s.ar[3]) = (0, 0x0300);
+    let mut m = machine(L3, s, mem.clone(), &enc(L3, 198, &ymem));
+    assert!(matches!(
+        m.step(&Lines::default()),
+        Outcome::Stop(Stop::Unspecified { .. })
+    ));
     for (what, code) in [
-        ("Ymem on an MMR", enc(R, 198, &[3, 0, 2, 0, 3, 3, 0, 0, 0, 0])),
         ("a dual write's Xmem on an MMR", enc(R, 176, &[2, 0, 3, 0, 0])),
         ("Cmem on an MMR", enc(R, 241, &[ar(3), 0, 0, 1, 0])),
     ] {
