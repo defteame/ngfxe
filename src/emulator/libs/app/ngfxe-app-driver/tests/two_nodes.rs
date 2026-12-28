@@ -42,8 +42,9 @@ const IDENTITY: &[u8] = b"V 4.55.01\n06-10-2005\nRA-2\n(c) Nokia.\0";
 /// The bytes of its modem's NOR.
 const NOR: usize = 4 << 20;
 
-/// The slot of the application engine's DiskOnChip.
+/// The slots of the application engine: its DiskOnChip's, and its memory card's.
 const DISK: &str = "ape.nand";
+const CARD: &str = "ape.mmc";
 
 /// The driver's slice of a paced phone, microseconds of the wall.
 const SLICE_US: u64 = 4_000;
@@ -214,6 +215,26 @@ fn the_driver_opens_it_with_an_empty_application_engine() {
         slice(&mut p, &mut h);
     }
     assert!(p.session().steps() > from, "it stands still");
+}
+
+/// A memory card laid beside the image is in the application engine's slot as it was laid, and stays there as the phone
+/// runs; with none laid the slot is empty.
+#[test]
+fn a_card_is_in_its_slot() {
+    let card = ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).expect("a card");
+    let dir = TempDir::new("two-nodes-card").expect("a scratch directory");
+    for laid in [Some(card), None] {
+        let mut h = Watching::default();
+        let mut launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+        let file = laid.as_ref().map(|c| (MediaSlot(CARD.to_owned()), Ok(c.to_file())));
+        launch.inputs.media.extend(file);
+        let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+        assert!(p.memory_card() == laid, "as it was laid");
+        for _ in 0..50 {
+            slice(&mut p, &mut h);
+        }
+        assert!(p.memory_card() == laid, "untouched by a phone that has not read it");
+    }
 }
 
 /// The phone starts open. Closed and opened again, its status tells the position the machine has.
