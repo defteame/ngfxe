@@ -771,6 +771,12 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
         self.bus.idle()
     }
 
+    /// `MPNMC` changed ([`C55xBus::rom_mode`]).
+    #[cold]
+    pub(crate) fn rom_mode(&mut self) {
+        self.bus.rom_mode();
+    }
+
     /// Program bytes from `addr` into `buf` (a vector's record): how many some store backs, as [`C55xBus::fetch`].
     pub fn fetch_program(&mut self, addr: u32, buf: &mut [u8]) -> usize {
         self.bus.fetch(addr & PROG_MASK, buf)

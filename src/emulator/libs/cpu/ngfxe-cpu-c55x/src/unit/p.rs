@@ -382,6 +382,9 @@ fn tripwires<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, n: u8, branched:
     } else {
         loop_back
     };
+    if mpnmc != x.flow_memory().mpnmc_seen {
+        x.rom_mode();
+    }
     // updated in place, not copied out and back at every bundle
     let (wrote_brc0, brc_trips, mpnmc_trip) = remember(x.flow_memory(), brc, mpnmc, last, n, branched);
     for _ in 0..brc_trips {

@@ -42,7 +42,9 @@ It carries code and data of other projects, each under its own licence:
   THIRD-PARTY-LICENSE says.
 
 - OpenCORE AMR (https://sourceforge.net/projects/opencore-amr/; Apache-2.0): two AMR silence frames its encoder made,
-  carried as data in the DSP stand-in (src/emulator/libs/dsp/ngfxe-dsp-hle-mdi/src/speech.rs).
+  carried as data in the DSP stand-in (src/emulator/libs/dsp/ngfxe-dsp-hle-mdi/src/speech.rs); and its coder's tables,
+  by way of the Rust port amr-nb 0.2.2, as the known part of the 9500's DSP boot ROM
+  (src/emulator/libs/hardware/ngfxe-ip-omap/src/omap1/dsp/rom/tables.rs, with OpenCORE AMR's notice).
 
 - DCT4Crypt (g3gg0, nok5rev and krisha; its source carries no licence): the DCT-4 flash cipher's three constant tables
   (src/firmware-tools/libs/foundation/ngfxe-fw-crypt/src/dct4crypt.rs, and the test kit's slow reference in

@@ -24,6 +24,7 @@ use ngfxe_emu_core::{
 };
 use ngfxe_emu_instruments::observer::Observer;
 use ngfxe_ip_omap::omap1::clocks::{Orders, status};
+use ngfxe_ip_omap::omap1::dsp::rom::Rom;
 use ngfxe_ip_omap::omap1::i2c::Op;
 use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ};
 use ngfxe_ip_omap::omap1::latches::{MOD_CONF_CTRL_0, MPUI_CTRL};
@@ -113,7 +114,9 @@ pub struct Fab {
     pub dsp: Option<Box<Core>>,
     /// The store of the DSP subsystem's RAM.
     pub(crate) dsp_ram: StoreId,
-    /// Whether the DSP's boot ROM is in its map: the boot mode's.
+    /// What is known of the DSP's boot ROM.
+    pub(crate) rom: Rom,
+    /// Whether that ROM is in the DSP's map, as its core said last: looked up again before it goes on.
     pub(crate) dsp_has_rom: bool,
     /// The DSP's fetch its memory management unit refused last, and the cause.
     pub(crate) dsp_missed: Option<(u32, u16)>,
@@ -153,6 +156,7 @@ impl Fab {
             console: Console::default(),
             dsp: Some(dsp_run::core()),
             dsp_ram: StoreId(0),
+            rom: Rom::new(),
             dsp_has_rom: true,
             dsp_missed: None,
             places: Pages::default(),

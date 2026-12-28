@@ -36,7 +36,8 @@ use crate::wiring::{self, dsp as vector};
 /// The subsystem's known-limitations rows.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
-    // the boot ROM's documented effect stands in its place, and takes no time
+    // the boot ROM's documented effect stands in its place, and takes no time; of its words those are known that the
+    // phones' speech coders read
     Fidelity {
         device: "dsp-boot",
         rung: Rung::L1,
@@ -150,6 +151,9 @@ pub struct State {
     /// Whether the MPU's port exchanges the bytes of its memory's halfwords.
     #[state]
     pub swapped: bool,
+    /// The reads of its boot ROM's words that are not known, since the machine's start.
+    #[state]
+    pub rom_gaps: u32,
 }
 
 impl Default for State {
@@ -165,6 +169,7 @@ impl Default for State {
             seen: 0,
             // the port's register exchanges a memory access's bytes out of a reset
             swapped: true,
+            rom_gaps: 0,
         }
     }
 }
@@ -362,6 +367,7 @@ impl Side {
         }
         self.s = State {
             swapped: self.s.swapped,
+            rom_gaps: self.s.rom_gaps,
             ..State::default()
         };
     }
@@ -399,6 +405,12 @@ pub(crate) fn lines(d: &Devs, core: Option<&crate::dsp_run::Core>, out: &mut all
             )
         }
     });
+    if s.s.rom_gaps != 0 {
+        out.push(format!(
+            "dsp       read {} word(s) of its boot ROM that are not known",
+            s.s.rom_gaps
+        ));
+    }
     if s.dma.n_elements != 0 || s.dma.n_refused != 0 {
         let mut line = String::new();
         let _ = s.dma.report(&mut line);

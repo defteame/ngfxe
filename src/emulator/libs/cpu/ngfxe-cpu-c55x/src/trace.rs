@@ -611,6 +611,10 @@ impl<B: C55xBus> C55xBus for TraceBus<B> {
         self.inner.idle()
     }
 
+    fn rom_mode(&mut self) {
+        self.inner.rom_mode();
+    }
+
     /// The inner bus's coprocessor (TI's hardware extensions), unrecorded: LSD1 has no record for it.
     fn copr(&mut self, op: &crate::copr::CoprOp) -> Option<crate::copr::CoprResult> {
         self.inner.copr(op)

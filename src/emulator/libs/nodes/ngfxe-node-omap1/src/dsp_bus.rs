@@ -3,7 +3,8 @@
 //! The DSP's bus \[C:doc: SPRS197 §3.3.3 and tables 3-7 to 3-13; SPRU890A chapters 6, 9 and 10\].
 //!
 //! **Memory**, by the program's byte address. The first 160 KiB are the subsystem's dual-access and single-access RAMs,
-//! which the MPU reaches through its port. The last 32 KiB are the boot ROM, not at hand, unless the boot mode is 0.
+//! which the MPU reaches through its port. The last 32 KiB are the boot ROM while the core's `MPNMC` is 0, of which the
+//! words are known that the phones' programs read ([`ngfxe_ip_omap::omap1::dsp::rom`]).
 //! Everything between leaves the subsystem through the DSP's memory management unit, which the MPU programs, into the
 //! chip's map; where that is a memory of the chip the access is made, a device's register is refused.
 //!
@@ -20,11 +21,11 @@
 //! processor. The rest is kept or logged (known limitations, `ngfxe-node-omap1::dsp-ports`).
 
 use ngfxe_cpu_c55x::copr::{CoprOp, CoprResult, Shape};
-use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, CoreFacts, LineFall, VectorSlot};
+use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, CoreFacts, LineFall, Mode, VectorSlot};
 use ngfxe_emu_bus::Device;
 use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, AccessKind, AddrSpace, Origin, StoreId, Stream, Width};
 use ngfxe_ip_omap::omap1::dsp::dma::{Element, Place, Port};
-use ngfxe_ip_omap::omap1::dsp::port;
+use ngfxe_ip_omap::omap1::dsp::{port, rom};
 use ngfxe_ip_omap::omap1::latches::ENDIANISM;
 use ngfxe_ip_omap::omap1::mailbox::Mailbox;
 use ngfxe_ip_tiku::hwe::{self, Flow};
@@ -39,7 +40,7 @@ pub const RAM: u32 = 160 << 10;
 /// The dual-access part.
 const DARAM: u32 = 64 << 10;
 /// Where the boot ROM starts.
-pub const ROM: u32 = 0xFF_8000;
+pub const ROM: u32 = rom::FIRST << 1;
 /// The MPU's window on the DSP's ports, two bytes a port.
 const WINDOW: u32 = 0xE100_0000;
 /// A page of [`Pages`].
@@ -213,6 +214,37 @@ impl Fab {
     /// Whether the DSP's byte `b` is the boot ROM's.
     const fn dsp_rom(&self, b: u32) -> bool {
         b >= ROM && self.dsp_has_rom
+    }
+
+    /// The boot ROM's word at `word`: `None` where the address is not the ROM's, or the word is not known, which the
+    /// report counts and the log tells. The DSP then has the answer of an address with nothing behind it, never a value.
+    #[cold]
+    fn dsp_rom_word(&mut self, word: u32) -> Option<u16> {
+        if !self.dsp_rom(word << 1) {
+            return None;
+        }
+        let known = self.rom.word(word);
+        if known.is_none() {
+            let s = &mut self.d.side.s;
+            s.rom_gaps = s.rom_gaps.wrapping_add(1);
+            let n = s.rom_gaps;
+            if n == 1 || self.prints {
+                self.cx.fx.print(
+                    Stream::Stderr,
+                    format_args!("dsp       reads its boot ROM at word 0x{word:06X}, which is not known ({n} so far)"),
+                );
+            }
+        }
+        known
+    }
+
+    /// The boot ROM is in the DSP's map or not, as `MPNMC` of its core says \[C:doc: SPRU371F §2.10.4.7\].
+    pub(crate) fn dsp_rom_mode(&mut self, core: &mut Core) {
+        let has = !core.mode(Mode::Mpnmc);
+        if has != self.dsp_has_rom {
+            self.dsp_has_rom = has;
+            core.invalidate(ROM, ROM + 2 * rom::WORDS);
+        }
     }
 
     /// The context of the DSP's access by the bundle at `pc`.
@@ -412,7 +444,10 @@ impl C55xBus for Fab {
 
     #[inline]
     fn read(&mut self, word: u32, _: Origin) -> Result<u16, BusFault> {
-        let (store, at, x) = self.dsp_word(word << 1, false)?;
+        let (store, at, x) = match self.dsp_word(word << 1, false) {
+            Ok(place) => place,
+            Err(fault) => return self.dsp_rom_word(word).ok_or(fault),
+        };
         let at = at as usize;
         match self.stores.bytes(store).get(at..at + 2) {
             Some(&[a, b]) if x == 0 => Ok(u16::from_be_bytes([a, b])),
@@ -455,6 +490,11 @@ impl C55xBus for Fab {
             self.cx.fx.print(Stream::Stderr, format_args!("dsp       {e}"));
         }
         Ok(())
+    }
+
+    /// The core returns after this bundle, and the next one has the map it asked for (`Fab::dsp_rom_mode`).
+    fn rom_mode(&mut self) {
+        self.cx.fx.touch();
     }
 
     /// The configuration becomes the status, and the core waits if its own domain is in it \[C:doc: SPRU890A

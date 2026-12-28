@@ -12,6 +12,7 @@ use super::latches::{Block, Latch};
 pub mod dma;
 pub mod intc;
 pub mod mmu;
+pub mod rom;
 pub mod timer;
 
 /// The blocks' first words in the DSP's I/O space \[C:doc: SPRS197 tables 3-10 to 3-13\].

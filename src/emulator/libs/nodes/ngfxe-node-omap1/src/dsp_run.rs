@@ -21,7 +21,7 @@
 use alloc::boxed::Box;
 use alloc::format;
 
-use ngfxe_cpu_c55x::{Config, Lead3, StackMode, Step, Stop};
+use ngfxe_cpu_c55x::{Config, Lead3, Mode, StackMode, Step, Stop};
 use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_emu_core::{AddrSpace, Processor, Stream, Time};
 use ngfxe_ip_omap::omap1::clocks::DSP_EN;
@@ -186,6 +186,7 @@ impl Fab {
 
     /// The core's bundles that start before `limit`, up to one that reached a port.
     fn dsp_bundles(&mut self, core: &mut Core, limit: Time) {
+        self.dsp_rom_mode(core);
         let lines = self.d.side.lines(self.d.mailbox.flags);
         core.set_irq_inputs(lines);
         while core.local() < limit {
@@ -278,7 +279,8 @@ impl Fab {
         core.flush_code();
         core.set_local(now);
         let boot = Boot::of(boot_mode(&self.d));
-        self.dsp_has_rom = boot != Boot::Vector;
+        // the pin the bit follows at a reset [C:doc: SPRU371F table 5-6; SPRU890A table 105]
+        core.set_mode(Mode::Mpnmc, boot == Boot::Vector);
         self.d.side.s.does = match boot {
             Boot::Idle => {
                 self.d.side.s.icr = DOMAINS;

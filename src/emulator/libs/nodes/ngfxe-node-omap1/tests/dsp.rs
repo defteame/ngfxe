@@ -66,6 +66,21 @@ const ON_MAIL: &[u8] = &[
     0xC4, 0x51, 0xF8, 0x06, // MOV T0, port(#0F806h)
     0x48, 0x05, // RETI
 ];
+/// A program that reads a word of the boot ROM's, the first start value of the AMR coder's spectral pairs, into
+/// [`TICKS`], sets MPNMC and reads it again.
+const READS_ROM: &[u8] = &[
+    0xA9, 0x31, 0x7F, 0xEF, 0xD4, // MOV *(#7FEFD4h), AR1
+    0xC9, 0x31, 0x00, 0x02, 0x00, // MOV AR1, *(#000200h)
+    0x46, 0x67, // BSET MPNMC
+    0xA9, 0x31, 0x7F, 0xEF, 0xD4, // MOV *(#7FEFD4h), AR1
+    0xC9, 0x31, 0x00, 0x02, 0x01, // MOV AR1, *(#000201h)
+    0x4A, 0x7E, // B to itself
+];
+/// A program that reads a word of the boot ROM's that is not known.
+const READS_A_GAP: &[u8] = &[
+    0xA9, 0x31, 0x7F, 0xEF, 0xDE, // MOV *(#7FEFDEh), AR1
+    0x4A, 0x7E, // B to itself
+];
 /// A vector: its handler's address, and the instruction the core runs on the way, `MOV #n, mmap(@37h)`.
 const fn vector(n: u8, to: u16) -> [u8; 8] {
     [0, 1, (to >> 8) as u8, to as u8, 0xE6, 0x6E, n, 0x98]
@@ -462,6 +477,45 @@ fn the_extensions_find_the_differences_of_a_motion_search() {
         let hwe = &n.fab().d.side.hwe;
         assert!(hwe.n_ops > 100 && hwe.n_nops == 0, "{} and {}", hwe.n_ops, hwe.n_nops);
     }
+}
+
+#[test]
+fn the_boot_rom_answers_while_the_cores_bit_lets_it() {
+    let mut n = node_with(READS_ROM, 8, true);
+    poke(&mut n, TICKS + 2, 0x1234);
+    run(&mut n, ms(1));
+    assert_eq!(half(&n, TICKS).swap_bytes(), 30000, "lsp_init_data[0]");
+    // with MPNMC set the address leaves the subsystem, where the memory management unit has no entry for it
+    let side = &n.fab().d.side;
+    assert!(side.mmu.held());
+    assert_eq!((side.mmu.n_faults, side.s.rom_gaps), (1, 0));
+    assert_eq!(half(&n, TICKS + 2), 0x1234, "the second read has not ended");
+}
+
+#[test]
+fn a_word_of_the_boot_rom_that_is_not_known_is_no_value() {
+    let mut n = node_with(READS_A_GAP, 8, true);
+    let exit = loop {
+        match n.run_to(ms(1)) {
+            RunExit::Yield => {}
+            exit => break exit,
+        }
+    };
+    assert_eq!(exit, RunExit::Stop);
+    let why = n.take_halt().unwrap();
+    assert!(
+        why.contains("the application processor's DSP: stop at 010000h"),
+        "{why}"
+    );
+    assert_eq!(n.fab().d.side.s.rom_gaps, 1);
+    let mut diags = Vec::new();
+    n.take_diags(&mut diags);
+    let told = diags
+        .iter()
+        .map(ToString::to_string)
+        .filter(|l| l.contains("boot ROM at word 0x7FEFDE, which is not known"))
+        .count();
+    assert_eq!(told, 1);
 }
 
 /// The program with the timer and the mailbox, the one whose DMA copies to the SDRAM without end, and a motion search.
