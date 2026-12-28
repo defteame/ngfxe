@@ -24,7 +24,10 @@
 //! In a call `app1` raises the volume and `app2` lowers it, as the rocker's right and left do; `menu` and then `app1`
 //! within five seconds lock the touch screen \[C:fw: `TelephonyAudioControl.dll` and `SysAp.app`, 4.10.0\].
 
-use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, NavKey, PmicInput};
+use ngfxe_desc::{
+    EdgeSlot, Ev, Fact, Key, KeyEdge, KeyFunction, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad, NavKey,
+    PmicInput,
+};
 
 /// An input of the modem's power chip named as a key.
 macro_rules! input {
@@ -53,6 +56,51 @@ macro_rules! key {
 /// Why a key is at its place in the matrix.
 const MATRIX: &str = "doc:rm12/Iss1/08-rm-12-schem p. A-1 (the key and rocker flex, its drawing and its table of \
                       contacts); survey:7710 (the software, 4.10.0: the table of its ekeyp.dll) [C:fw]";
+
+/// Where the keys beside the display are. The SDK's drawing gives the keys' names, not their places: it has the pad
+/// below Menu and Desk, the upper edge as Send, Voice, End, and the power key there too; the photographs of the phone
+/// show it otherwise.
+const FRONT: &str = "web: Nokia's press photograph of the 7710, straight on (2004, 7710_01.zip): two keys left of the \
+                     display, under the pad, and three right of it; which is which: the drawing of the phone in Nokia's \
+                     SDK for it, its keys named (Epoc32/data/s90_emulator.bmp) [C:doc]";
+
+/// Where the keys on the upper edge are.
+const TOP: &str = "doc:rm12/Iss1/05-rm-12-disassy pp. 5-6 (the photographs of the upper edge: the call, end and voice \
+                   keys' signs, from the left)";
+
+/// Where the power key is.
+const POWER: &str = "doc:rm12/Iss1/05-rm-12-disassy p. 4 (the photograph of the right side)";
+
+/// A key beside the display, from the top.
+const fn beside(name: &'static str, side: KeySide, slot: EdgeSlot) -> KeySeat {
+    KeySeat {
+        name,
+        place: KeyPlace::Display { side, slot },
+        ev: Ev::c(FRONT),
+    }
+}
+
+/// A key on the edge `side`.
+const fn edge(name: &'static str, side: KeyEdge, slot: EdgeSlot, src: &'static str) -> KeySeat {
+    KeySeat {
+        name,
+        place: KeyPlace::Edge { side, slot },
+        ev: Ev::c(src),
+    }
+}
+
+/// The places of the keys that are not where a key of their name usually is: all but the pad's.
+static SEATS: [KeySeat; 9] = [
+    beside("menu", KeySide::Left, EdgeSlot::First),
+    beside("home", KeySide::Left, EdgeSlot::Second),
+    beside("app1", KeySide::Right, EdgeSlot::First),
+    beside("app2", KeySide::Right, EdgeSlot::Second),
+    beside("back", KeySide::Right, EdgeSlot::Third),
+    edge("send", KeyEdge::Top, EdgeSlot::First, TOP),
+    edge("end", KeyEdge::Top, EdgeSlot::Second, TOP),
+    edge("voice", KeyEdge::Top, EdgeSlot::Third, TOP),
+    edge("power", KeyEdge::Right, EdgeSlot::First, POWER),
+];
 
 /// The board's keys. A key's index is its id in replay logs.
 pub(super) static KEYPAD: Keypad = Keypad {
@@ -102,8 +150,22 @@ pub(super) static KEYPAD: Keypad = Keypad {
         key!("end", 3, 0),
         key!("voice", 2, 1),
     ],
-    titles: &[],
-    places: &[],
+    titles: &[
+        KeyTitle {
+            name: "home",
+            title: "Desk key",
+            ev: Ev::c("web: Nokia 7710 UI Style Guide (in Nokia's SDK for the 7710) p. 38: 'Desk key' [C:doc]"),
+        },
+        KeyTitle {
+            name: "app1",
+            title: "Zoom key",
+            ev: Ev::c(
+                "web: Nokia 7710 UI Style Guide (in Nokia's SDK for the 7710) p. 33: 'a dedicated hardware key for \
+                 zooming (aka A-key)' [C:doc]",
+            ),
+        },
+    ],
+    places: &SEATS,
     nav: Fact::c(
         NavKey::Pad,
         folder!("parts.keypad: '5/9-way rocker' (doc:rm12/Iss1/01-rm-12-gen p. 3)"),
