@@ -84,6 +84,29 @@ fn a_message_is_put_together_from_its_files() {
     assert_eq!((went.pdu.date, went.pdu.parts[0].data.as_slice()), (0, &b"Hi"[..]));
 }
 
+/// A message has the time of day the phone's clock showed, wherever the phone is: one of the late evening is that day's.
+#[test]
+fn a_message_has_the_time_the_phone_shows() {
+    // 23:30, by the phone's own clock
+    let evening = series60::Multimedia {
+        seconds: 14 * 3600 + 1800,
+        ..CAME
+    };
+    for minutes in [0, 120, 330, -300] {
+        let mut files = mailbox(&[], 1, &[evening, WENT]);
+        files.push((
+            "System/Bootdata/LocaleData.D01".to_owned(),
+            series60::locale(minutes, false),
+        ));
+        let kept = read(&files).unwrap();
+        let shown = kept.records.iter().map(|m| {
+            let t = m.file.time.unwrap();
+            (t.day, t.hour, t.minute)
+        });
+        assert_eq!(shown.collect::<Vec<_>>(), [(1, 23, 30), (1, 9, 1)], "{minutes}");
+    }
+}
+
 /// A part whose file is gone, or one that says something else of it: the message is counted, the other stays.
 #[test]
 fn a_message_that_is_not_whole_is_counted() {

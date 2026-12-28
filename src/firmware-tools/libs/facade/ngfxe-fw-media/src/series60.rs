@@ -208,7 +208,7 @@ impl<'a> Series60<'a> {
     pub(crate) fn messages(&self) -> Option<Kept<TextMessage>> {
         let of = |path: &[&str]| self.drive.read(self.mail(path)?.number);
         self.kept(&["System", "Mail", "Index"], |index| {
-            Some(messages::read(&Index::open(index)?, self.clock, of))
+            Some(messages::read(&Index::open(index)?, of))
         })
     }
 
@@ -218,7 +218,7 @@ impl<'a> Series60<'a> {
             let node = |path: &Vec<String>| self.mail(&path.iter().map(String::as_str).collect::<Vec<&str>>());
             let nodes = held.files.iter().map(node).collect::<Option<Vec<&Node>>>()?;
             let mut file = self.entry(nodes.first()?);
-            file.time = self.clock.time(u64::try_from(held.time).ok()?);
+            file.time = Clock::AS_KEPT.time(u64::try_from(held.time).ok()?);
             Some(Multimedia {
                 file,
                 files: nodes.iter().map(|n| EntryId::in_drive(n.number)).collect(),

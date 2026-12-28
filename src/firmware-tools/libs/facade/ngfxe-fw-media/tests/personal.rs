@@ -388,8 +388,9 @@ fn a_text_that_no_network_carries_is_damaged() {
     assert_eq!((k.records.len(), k.lost), (0, 1));
 }
 
-/// The phone keeps universal time: what it shows goes by its clock's setting. One whose setting does not read tells no time.
-/// A text that came has its service centre's time, whatever the setting.
+/// The phone keeps its calls in universal time: what it shows goes by its clock's setting. One whose setting does not read
+/// tells no time. A message has its time of day as it was, whatever the setting: a text that came its service centre's, any
+/// other the phone's.
 #[test]
 fn a_time_is_the_one_the_phone_shows() {
     let came = mail(series60::INBOX, "5550123", "Hello", 10);
@@ -410,9 +411,8 @@ fn a_time_is_the_one_the_phone_shows() {
         let m = Media::open(&image).unwrap();
         let texts = m.messages().unwrap().records;
         assert_eq!(texts[0].time, When::new(2004, 1, 1, 11, 0, 10));
-        let time = texts[1].time;
-        assert_eq!(m.calls().unwrap().records[0].time, time);
-        time
+        assert_eq!(texts[1].time, When::new(2004, 1, 1, 9, 0, 10));
+        m.calls().unwrap().records[0].time
     };
     let day = |day, hour, minute| When::new(2004, 1, day, hour, minute, 10);
     for (minutes, saving, shown) in [
@@ -430,7 +430,50 @@ fn a_time_is_the_one_the_phone_shows() {
     assert_eq!(at(&other), None);
 }
 
-/// The files' times are universal ones too.
+/// A picture and a setting that came late in the evening, and a text that went then, are that day's on a phone east of
+/// universal time, and stand in their folders by the time they show.
+#[test]
+fn a_message_of_the_late_evening_is_that_day_s() {
+    // 23:30, by a clock at +2:00
+    let evening = 14 * 3600 + 1800;
+    let data = |from, seconds| Mail {
+        words: None,
+        ..mail(series60::INBOX, from, "", seconds)
+    };
+    let to = |folder, seconds| Mail {
+        with: With::To(&["5550188"]),
+        ..mail(folder, "", "Later", seconds)
+    };
+    let mut files = series60::mail(
+        &[
+            data("Service provider", evening - 60),
+            data("5550177", evening + 60),
+            data("5550199", evening),
+            to(series60::SENT, evening + 120),
+            to(series60::DRAFTS, evening + 180),
+        ],
+        2,
+    );
+    files.push((
+        "System/Bootdata/LocaleData.D01".to_owned(),
+        series60::locale(120, false),
+    ));
+    let kept = messages(&files).unwrap();
+    let shown: Vec<_> = kept.records.iter().map(|m| (m.number.as_str(), m.time)).collect();
+    let at = |minute| When::new(2004, 1, 1, 23, minute, 0);
+    assert_eq!(
+        shown,
+        [
+            ("5550177", at(31)),
+            ("5550199", at(30)),
+            ("Service provider", at(29)),
+            ("5550188", at(33)),
+            ("5550188", at(32)),
+        ]
+    );
+}
+
+/// The files' times are universal ones.
 #[test]
 fn a_file_s_time_is_the_one_the_phone_shows() {
     let clock = series60::locale(60, false);

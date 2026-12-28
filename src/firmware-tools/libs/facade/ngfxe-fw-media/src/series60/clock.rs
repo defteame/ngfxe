@@ -2,10 +2,10 @@
 
 //! A Series 60 phone's clock: what it shows for a time it keeps.
 //!
-//! The phone keeps the times of its files, calls and messages in universal time, and shows them by the offset its person
-//! set, an hour on with daylight saving on \[C:run: a 7610 and a 6600 set to -3:00, +5:30 and +12:00, and with daylight
-//! saving on\]. The 7610's own Log leaves the half hour out: at +5:30 it shows a call half an hour earlier than the phone's
-//! clock was then. The time here is the clock's.
+//! The phone keeps the times of its files and calls in universal time, and shows them by the offset its person set, an hour
+//! on with daylight saving on \[C:run: a 7610 and a 6600 set to -3:00, +5:30 and +12:00, and with daylight saving on\].
+//! The 7610's own Log leaves the half hour out: at +5:30 it shows a call half an hour earlier than the phone's clock was
+//! then. The time here is the clock's. A message has its time of day as it is shown (`super::messages`).
 
 use ngfxe_fmt_symbian::store::Values;
 use ngfxe_media::personal::When;

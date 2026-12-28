@@ -6,8 +6,9 @@
 //! Its `Index` is a permanent store with a stream for each entry: a service, a folder or a message, with its number, its
 //! folder's, what it is, its time and the two lines the phone lists it by. A text's words, and whom it is from or to, are
 //! in a file of its own. A text that came has the time its service centre gave it, as the phone's *Message details* say
-//! it: the centre's own time of day, whatever the phone's clock is set to. The others have the phone's time, a text that is
-//! written and not sent the one it was saved at.
+//! it: the centre's own time of day, whatever the phone's clock is set to. The others have the time in the index: the
+//! phone's own time of day when they came, went or were saved, not universal time as its files and calls have \[C:run: a
+//! 7610 and a 6600 at -5:00, 0, +2:00 and +5:30, and with a clock of their own\].
 
 use alloc::collections::BTreeMap;
 use alloc::format;
@@ -244,9 +245,8 @@ pub(super) fn path_of(number: u32) -> [String; 3] {
     [KEPT.to_string(), format!("{:x}", number & 15), format!("{number:08x}")]
 }
 
-/// The texts that `index` has, each one's file from `file` by its path in the folder, at the times the phone, whose clock is
-/// `clock`, shows.
-pub(super) fn read(index: &Index, clock: Clock, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> Kept<TextMessage> {
+/// The texts that `index` has, each one's file from `file` by its path in the folder, at the times the phone shows.
+pub(super) fn read(index: &Index, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> Kept<TextMessage> {
     let mut lost = index.lost;
     let (mut places, mut texts): (BTreeMap<u32, u16>, _) = (BTreeMap::new(), Vec::new());
     for (e, folder) in index.messages(&[TEXT, DATA]) {
@@ -276,7 +276,7 @@ pub(super) fn read(index: &Index, clock: Clock, file: impl Fn(&[&str]) -> Option
             location: *place,
             kind: said.kind,
             unread: e.flags & UNREAD != 0,
-            time: said.centre.or_else(|| clock.when(e.time)),
+            time: said.centre.or_else(|| Clock::AS_KEPT.when(e.time)),
             number,
             text: said.words.clone(),
             data: e.kind == DATA,

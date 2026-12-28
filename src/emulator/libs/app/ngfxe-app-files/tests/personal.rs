@@ -2,8 +2,8 @@
 
 //! The lists of a person's in a made Series 60 phone's files, as the listing carries them.
 
-use ngfxe_app_files::{Head, Reader};
-use ngfxe_app_proto::protocol::{FilesState, PersonalKept, PersonalList, PersonalState};
+use ngfxe_app_files::{About, Batch, Head, Next, Reader};
+use ngfxe_app_proto::protocol::{FilesState, PersonalData, PersonalKept, PersonalList, PersonalState};
 use ngfxe_fw_media::is_series60;
 use ngfxe_media::personal::{Keeper, NoSim};
 use ngfxe_testkit::synth::lffs::Drive;
@@ -240,6 +240,45 @@ fn its_texts_come_too_the_newest_first() {
     let words: Vec<&str> = found.found.messages.iter().flatten().map(|m| m.text.as_str()).collect();
     assert_eq!(words, ["There", "Hello"]);
     assert!(!format!("{texts:?}").contains("Hello"), "no words in a log");
+}
+
+/// A picture message that came late in the evening is that day's in the list and in what is saved of it, on a phone east of
+/// universal time.
+#[test]
+fn a_picture_message_has_the_phone_s_time_when_it_is_saved_too() {
+    let picture = series60::Mail {
+        folder: series60::INBOX,
+        with: series60::With::From("5550177"),
+        words: None,
+        seconds: 14 * 3600 + 1800,
+        unread: false,
+    };
+    let mut d = Drive::new(8);
+    for (path, file) in series60::mail(&[picture], 2) {
+        d.file_at(&path, &file);
+    }
+    d.file_at("System/Bootdata/LocaleData.D01", &series60::locale(120, false));
+    d.list();
+    let mut r = Reader::new("k");
+    r.flash(whole(false), wd2::phone(&wd2::core(7), &[], &d.bytes));
+    let lists = r.view().personal;
+    let texts = lists.iter().find(|k| k.row.list == PersonalList::Messages).unwrap();
+    let found = texts.found.as_ref().unwrap();
+    let time = found.found.messages.as_ref().unwrap()[0].time.unwrap();
+    assert_eq!(time.spaced(), "2004-01-01 23:30:00");
+    let data = PersonalData {
+        found: found.found.clone(),
+        ..PersonalData::default()
+    };
+    let mut b = Batch::save(&r, "k", &[], Some(&data), &About::default());
+    let mut table = None;
+    while let Next::Made(f) = b.next(&r) {
+        if f.path.ends_with("Messages.csv") {
+            table = Some(String::from_utf8(f.bytes).unwrap());
+        }
+    }
+    let table = table.unwrap();
+    assert!(table.contains("2004-01-01 23:30:00"), "{table}");
 }
 
 /// The contacts and the texts on the SIM card come after the phone's own, whenever the card's file comes, and go with it.

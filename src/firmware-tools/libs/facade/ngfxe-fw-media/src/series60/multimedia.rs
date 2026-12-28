@@ -4,7 +4,8 @@
 //! and the 6600's\].
 //!
 //! The index has an entry for a message and one for each of its parts, in it. A message's file says whom it is from and
-//! to and its subject; a part's says what it is, and the part itself is a file as it came, under its own name.
+//! to and its subject; a part's says what it is, and the part itself is a file as it came, under its own name. Its time
+//! in the index is the phone's own time of day, as a text's is (`super::messages`).
 
 use alloc::collections::BTreeMap;
 use alloc::format;
@@ -40,7 +41,7 @@ pub(super) struct Held {
     pub(super) files: Vec<Vec<String>>,
     /// What the phone calls the folder it is in.
     pub(super) folder: String,
-    /// When it came or was written, as the index has it.
+    /// When it came or was written, as the index has it: the phone's own time of day.
     pub(super) time: i64,
     pub(super) pdu: Pdu,
 }
