@@ -4,7 +4,7 @@
 //! block the 9500's modem image has. Told nothing but the image, the session makes the phone's machine with both nodes;
 //! the application engine, whose DiskOnChip the image is not, finds nothing to start from and stays in reset. Its
 //! snapshot is taken up by another session of the same image. As a die, the image needs the DiskOnChip's file beside it.
-//! No build records the image, so its mailbox is laid out as its own MCU's descriptor names it. (Feature `upp-omap1`.)
+//! Where no build records an image, its mailbox is laid out as its own MCU's descriptor names it. (Feature `upp-omap1`.)
 
 use ngfxe_emu_proto::api::{BlobKind, Event};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot};
@@ -162,7 +162,7 @@ fn its_snapshot_is_taken_up_by_another_session() {
 #[test]
 fn its_mailbox_is_laid_out_as_its_own_mcu_names_it() {
     let r = ngfxe_catalogue::CATALOGUE.resolve_board("ra2-r1").expect("registered");
-    assert!(r.build.is_none(), "no build records it");
+    assert!(r.build.is_none(), "by its board alone, no build records it");
     let asks = |die: &[u8]| program_asks(&r, true, Some(die)).mailbox;
     assert_eq!(asks(&image()), None, "no descriptor: the node's first layout");
     // the later layout's cells, where the MCU's descriptor has them

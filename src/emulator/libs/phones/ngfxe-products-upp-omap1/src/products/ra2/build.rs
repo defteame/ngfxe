@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The 9500's builds: how one's package is read, the variants held, and what the die of 4.55.01 is made from.
+//!
+//! A 9500 is flashed with four files, named by its product code's file: the modem's image, and the application engine's
+//! core, language variant and user disk. A build is named by the modem's version, as every phone's; the engine's software
+//! (05.22(07) beside 4.55.01) goes with it in the same package.
+
+use ngfxe_desc::{
+    Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, ChipArea, CodeId, Digest, DspPlace, DspProgram, Ev, Fact,
+    FilePin, ImageRole, ImageVersion, LoaderPin, MailboxLayout, PackageForm, PackageRule, ProcedureId, SlotPath,
+    SwVersion, Variant, VariantBy,
+};
+
+/// What the 44.0 EMEA package says.
+const PACKAGE_READ: &str = "ngfxe:ngfxe-fw extract of RA-2_v_44.0_CCS_emea.exe (its InstallShield set, then its \
+                            mcusw.dpc): RA_2.ini (ImageFile=none, AdspFile=?, AdspCpFile=?, AdspCp2File=?), 25 product \
+                            codes' <code>.ini, 23 of them for 05.22(07), each naming the modem's image ([Flashing] \
+                            ImageFile) and the engine's core, variant and user disk ([ProductInfo] AdspSwId, AdspCpId, \
+                            AdspCp2Id) by their whole file names [C:run]";
+
+/// The catalog's row of the build.
+const ROW: &str = folder!(
+    "builds.yaml: the build e58784048f26c913b9a0d99a0c2b1dc748ea5f86e4a2fe6777696bb63b2072be (4.55.01, 06-10-2005), its \
+     modem's image RA2_5227.5501 (2,409,508 bytes), its packages RA-2_v_44.0_CCS_emea.exe (77,775,736 bytes) and \
+     RA2_522.7_1.0.exe"
+);
+
+/// The flash loader the engine's DiskOnChip is written with: the chip maker's own, for this chip on an OMAP1510. No
+/// 9500 package holds it: the flashing tool brings it. Two of the 9300's packages do, and the two phones' engines are
+/// one design with one chip.
+const LOADER: Fact<LoaderPin> = Fact::c(
+    LoaderPin {
+        packages: &[
+            FilePin {
+                name: "RAE-6_ccs_apac_dp_v_1_0_MCUSW4_53.exe",
+                digest: Digest {
+                    size: 40_502_189,
+                    sha256: "98a67436254412b75e4c48736a9f36478b2ac47d1cf30acafceb628697b2cd4a",
+                },
+            },
+            FilePin {
+                name: "RAE-6_ccs_euro_dp_v_1_2_MCUSW4_53.exe",
+                digest: Digest {
+                    size: 70_791_435,
+                    sha256: "958b142cb7ee2a2ec73c7ccdbf03ce7ef027d5adcc0b96718d7bcad49b79c4b4",
+                },
+            },
+        ],
+        of: "Nokia 9300",
+        members: &["RAE6n4530.adl", "RAE6n4534.adl"],
+        digest: Digest {
+            size: 98_307,
+            sha256: "6e007c3cd634f74313fcd7e49c85739e8cecc95964a17b5bcac801994461d643",
+        },
+        area: ChipArea {
+            image: 0x0280_0000,
+            raw: 0x0500_0000,
+        },
+    },
+    "ngfxe:ngfxe-fw extract of both packages: the member is the flashing tool's OMAP1510_TOSHIBAMDOCG3_7.adl, byte for \
+     byte [C:run]; the chip's division from the loader's record in the engine's core RA2n5221.C01, 40 MiB of images \
+     over 80 MiB of the chip [C:fw]; the chip it writes is the one the engine starts from [C:run]",
+);
+
+/// How a 9500's package is read: a Data Package whose product folder names four files per product code. The die is laid
+/// by `dct4-ape`: the modem's image on its NOR, the engine's three files on its DiskOnChip, by the chip's own loader.
+pub(super) static PACKAGE: PackageRule = PackageRule {
+    form: PackageForm::DataPackage,
+    variant: VariantBy::ProductFile,
+    sw_type: None,
+    pm_sources: Fact::Unknown(
+        "dct4-ape lays its die from the installer and the loader alone and reads no product file: whether the phone \
+         would take one's records is not tried",
+    ),
+    made: Fact::Unknown("no record is known to be missing: the modem starts on an empty permanent memory"),
+    settings: None,
+    first_start: None,
+    loader: Some(LOADER),
+    procedure: ProcedureId("dct4-ape"),
+    content_id: None,
+    ev: Ev::c(PACKAGE_READ),
+};
+
+/// Euro English: product codes 0516733 and 0516926 (South Africa), the engine's variant `RA2n5227.l01` and its user
+/// disk `RA2n5227.u01`. The reference variant.
+pub static EURO_ENGLISH: Variant = Variant {
+    code: Fact::s(
+        "0516733",
+        "ngfxe:ngfxe-fw extract of RA-2_v_44.0_CCS_emea.exe: 0516733.ini ('Euro English') and 0516926.ini \
+         ('Euro-english - SA') name RA2n5227.l01 and RA2n5227.u01 [C:run]; chosen: the lower of the two [S]",
+    ),
+    group: Fact::c("Euro English", PACKAGE_READ),
+    operator: None,
+    packs: &[(
+        ImageRole::Ape,
+        Fact::c(
+            "01",
+            "ngfxe:ngfxe-fw extract of RA-2_v_44.0_CCS_emea.exe: 0516733.ini's AdspCpId RA2n5227.l01 and AdspCp2Id \
+             RA2n5227.u01, the two files' suffix [C:run]",
+        ),
+    )],
+    version: None,
+    ev: Ev::s(
+        "ngfxe:ngfxe-fw extract of RA-2_v_44.0_CCS_emea.exe [C:run]; chosen: a Euro variant, as the other phones' \
+         references are, the one with the lowest product code",
+    ),
+};
+
+/// What the die of 4.55.01 is made from: the 44.0 EMEA package, the modem's image and the engine's core, variant and
+/// user disk, in the order the loader writes them.
+static PINS_V4_55_01: BuildPins = BuildPins {
+    package: FilePin {
+        name: "RA-2_v_44.0_CCS_emea.exe",
+        digest: Digest {
+            size: 77_775_736,
+            sha256: "e8a495497bbe1591dbd1ec11650bcc63a69c0511496f75941ba9ea9e74b58054",
+        },
+    },
+    variant_package: None,
+    container: Some("mcusw.dpc"),
+    members: &[
+        (ImageRole::Mcu, "RA2_5227.5501"),
+        (ImageRole::Ape, "RA2n5227.c01"),
+        (ImageRole::Ape, "RA2n5227.l01"),
+        (ImageRole::Ape, "RA2n5227.u01"),
+    ],
+    product_file: None,
+    mcu: Some(Digest {
+        size: 2_407_820,
+        sha256: "e58784048f26c913b9a0d99a0c2b1dc748ea5f86e4a2fe6777696bb63b2072be",
+    }),
+    board: &super::RA2_R1,
+    settings: Fact::Unknown("nothing measures it: the factory writes no record of ngfxe's own on this build"),
+    ev: Ev::c(ROW),
+};
+
+/// 4.55.01 (dated 06-10-2005), with the engine's 05.22(07). `Bringup`: both processors start on the die its pins give,
+/// the engine from its DiskOnChip \[C:run\].
+pub static V4_55_01: Build = Build {
+    id: "ra2-v4.55.01",
+    kind: BuildKind::Retail,
+    title: "9500 RA-2, V 4.55.01",
+    identity: BuildIdentity::Images(&[ImageVersion {
+        role: ImageRole::Mcu,
+        designator: "RA-2",
+        version: SwVersion::ShortDotted {
+            major: 4,
+            minor: 55,
+            patch: 1,
+            padded: true,
+        },
+    }]),
+    variants: &[&EURO_ENGLISH],
+    content: None,
+    pins: Some(&PINS_V4_55_01),
+    landmarks: None,
+    dsp: None,
+    dsp_programs: &[DspProgram {
+        slot: SlotPath("cmt.dsp"),
+        place: Fact::d(
+            DspPlace {
+                flash: 0x104,
+                bytes: Some(589_564),
+            },
+            folder!("builds.yaml: the build's program at 0x01000104, 589,564 bytes, its end found by rule [D]"),
+        ),
+        code: Fact::d(
+            CodeId::of_hex("27ca7ef9c6c416fbee50bf34c724e758cf83df34a9a858982bddb115455cc871"),
+            "census:dct4: the library census's row of the build's decrypted modem image, the SHA-256 of the program's \
+             bytes, its end found by rule [D]",
+        ),
+        mailbox: Fact::c(
+            MailboxLayout {
+                m2d_slots: 250,
+                d2m_slots: 500,
+                cursors: 0x5DC,
+                frame_counter: 0x844,
+                window: 0x9E4,
+            },
+            "ngfxe:ngfxe-fw-mcu (`dsp::mailbox`): the MCU's MDI descriptor in this image, at 0x0123CE3C, names the \
+             cursors at 0x050005DC-0x050005E2, the frame counter at 0x05000844 and ring sizes 250 and 500, the later \
+             DSP generation's layout [C:fw]; the DSP's program posts through that ring, its head at word 0x62F0, and \
+             with this layout both sides take the other's messages [C:run]; the window: the first layout's 0x7F0 with \
+             every cell after the rings 500 bytes on [D], the silicon's size [U]",
+        ),
+        ev: Ev::c(folder!(
+            "builds.yaml: the modem image's one DSP program, which its die's one Lead3 runs [C:run]"
+        )),
+    }],
+    accessory_ids: None,
+    status: BuildStatus::Bringup {
+        die: None,
+        bare_die: None,
+    },
+    ev: Ev::c(ROW),
+};

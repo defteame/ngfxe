@@ -214,7 +214,8 @@ fn same_file(a: Option<&str>, b: Option<&str>) -> bool {
 /// The entry of `entries` (a package of `build`'s, [`ngfxe_fw_facade::package::variants`]) that is `product`'s
 /// reference variant: the one whose rows hold the catalogue's reference code (`Product.reference_variant`; RH-20's is
 /// not its entry's lowest), else the one that lays the build's pinned members (for a build that pins no content, a
-/// whole pack's: an entry with no content).
+/// whole pack's: an entry with no content). A build that pins no language pack, that of a phone with an application
+/// engine, is found by its code alone: no entry names the engine's files.
 #[must_use]
 pub fn reference_entry(product: &Product, build: &Build, entries: &[PackageVariant]) -> Option<usize> {
     if let Some(code) = product.reference_variant.and_then(|v| v.code.value())
@@ -513,7 +514,8 @@ mod tests {
                 assert_eq!(reference_entry(p, b, &t), Some(2), "{}: not by its lowest code", b.id);
             }
         }
-        // the reference code in no row: the entry that lays the pins' members
+        // the reference code in no row: the entry that lays the pins' members, and none for a build whose variant is no
+        // language pack
         for (p, b) in ngfxe_catalogue::CATALOGUE.builds() {
             let Some(pins) = b.pins else { continue };
             let mut own = t[3].clone();
@@ -526,7 +528,9 @@ mod tests {
                 .map(String::from);
             own.mcu = None;
             let table = vec![t[0].clone(), own];
-            let want = if p.reference_variant.and_then(|v| v.code.value()) == Some("0510960") {
+            let want = if pins.member(ImageRole::Ppm).is_none() {
+                None
+            } else if p.reference_variant.and_then(|v| v.code.value()) == Some("0510960") {
                 Some(0)
             } else {
                 Some(1)

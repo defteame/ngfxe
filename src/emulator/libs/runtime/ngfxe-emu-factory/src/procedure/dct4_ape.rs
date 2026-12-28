@@ -282,7 +282,10 @@ pub(crate) fn build(
 
 #[cfg(test)]
 mod tests {
+    use ngfxe_catalogue::CATALOGUE;
+
     use super::*;
+    use crate::recipe::NoLibrary;
 
     /// The procedure's answers: a die of two media made by name, never booted, so never published.
     #[test]
@@ -293,5 +296,25 @@ mod tests {
             (false, None, false, true)
         );
         assert_eq!(p.of_record, REVISION);
+    }
+
+    /// Every registered build of the procedure has a recipe that names its engine's files in the order they are written
+    /// and the loader's package, no pack and no product file; a build of another procedure has none here.
+    #[test]
+    fn a_registered_build_s_recipe_names_the_engine_s_files_and_the_loader_s_package() {
+        let mut found = 0;
+        for (p, b) in CATALOGUE.builds() {
+            let own = p.package_of(b).is_some_and(|(_, rule)| rule.procedure == PROCEDURE);
+            let r = recipe(p, b, &NoLibrary);
+            assert_eq!(r.is_some(), own, "{}", b.id);
+            let Some(r) = r else { continue };
+            found += 1;
+            let l = r.loader.as_ref().expect("its loader");
+            assert!(!l.installer.is_empty() && l.files.len() == 3, "{}: {:?}", b.id, l.files);
+            assert_eq!((r.ucp.as_str(), r.ppm.as_str(), &r.pm), ("", "", &None), "{}", b.id);
+            assert!(r.key_fields().loader.is_some(), "{}", b.id);
+            assert_eq!(make::nor(&r).map(|n| n.size), Ok(4 << 20), "{}", b.id);
+        }
+        assert!(found > 0, "a build of the procedure");
     }
 }

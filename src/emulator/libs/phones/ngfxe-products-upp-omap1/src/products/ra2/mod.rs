@@ -55,7 +55,10 @@ macro_rules! folder {
     };
 }
 
+mod build;
 mod keypad;
+
+pub use build::{EURO_ENGLISH, V4_55_01};
 
 /// Evidence for the CMT-APE interface, from the baseband chapter.
 const LINKS: &str = folder!(
@@ -708,7 +711,7 @@ pub static PRODUCT: Product = Product {
             designator: "RA-2",
         }],
         boards: &[&RA2_R1],
-        package: None,
+        package: Some(&build::PACKAGE),
         landmarks: None,
         landmarks_path: None,
         absent: &[],
@@ -717,9 +720,9 @@ pub static PRODUCT: Product = Product {
             "builds.yaml: its eight modem images spell RA-2; both DSPs run their own code (design:architecture)"
         )),
     }],
-    builds: &[],
-    variants: &[],
-    reference_variant: None,
+    builds: &[&V4_55_01],
+    variants: &[&EURO_ENGLISH],
+    reference_variant: Some(&EURO_ENGLISH),
     default_skin: None,
     radio: Fact::c(
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],

@@ -28,18 +28,21 @@ static WITH_UPP: Catalogue = Catalogue {
     families: &[&ngfxe_products_upp::FAMILY],
 };
 
-/// The modem image's identity: its designator and its version, which no registered build has.
+/// The modem image's identity: its designator and its version, which the registered build has.
 fn modem_image() -> FirmwareIdentity<'static> {
     told("RA-2", "4.55.01", None, None)
 }
 
-/// The 9500's modem image names its pairing, whose board is modelled whole. A catalogue without the family models no such
-/// phone.
+/// The 9500's modem image names its pairing, whose board is modelled whole, and its build. A catalogue without the family
+/// models no such phone.
 #[test]
 fn the_9500_s_modem_image_reaches_its_board() {
     for board in [None, Some("ra2-r1")] {
         let r = WITH_UPP_OMAP1.resolve(&modem_image(), board).expect("by its image");
-        assert_eq!((r.board.id, r.paired, r.build.map(|b| b.id)), ("ra2-r1", true, None));
+        assert_eq!(
+            (r.board.id, r.paired, r.build.map(|b| b.id)),
+            ("ra2-r1", true, Some("ra2-v4.55.01"))
+        );
         assert_eq!(r.pairing.map(|p| p.absent.len()), Some(0), "{board:?}");
         assert_eq!(r.board.step_node.id, "cmt");
     }

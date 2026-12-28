@@ -17,7 +17,7 @@
 
 use ngfxe_desc::{
     Band, Capabilities, CompanionLineage, CoreKind, DspKind, Endian, Ev, Family, FamilyStatus, MegacellKind, ModelKey,
-    Product, SocKind,
+    ProcedureId, Product, SocKind,
 };
 
 pub mod content;
@@ -81,6 +81,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("amazon"),
     ],
     bands: &[Band::Egsm900, Band::Dcs1800, Band::Pcs1900],
+    procedures: &[ProcedureId("dct4-ape")],
     max_nodes: 2,
     ev: Ev::c(
         "design:architecture: ngfxe-assembly's tests/capabilities.rs holds this row to the two node crates' tables",
@@ -103,13 +104,14 @@ mod tests {
     use ngfxe_desc::soc::upp::UppPoint;
     use ngfxe_desc::{
         Attach, Board, CompanionSetup, DspDefaults, DspImpl, Endpoint, Fact, FamilyStatus, ImageRole, KeyFunction,
-        LcdView, LinkKind, Node, PartRef, Role,
+        LcdView, LinkKind, Node, PartRef, ProcedureId, Role,
     };
 
     use super::products::{ra2, rm12};
     use super::{CAPABILITIES, FAMILY, PRODUCTS};
 
-    /// The family is in bring-up and lists the 9500 and the 7710: one board each, pinned, and no build.
+    /// The family is in bring-up and lists the 9500 and the 7710: one board each, pinned, and one build of the 9500's,
+    /// which its one procedure lays.
     #[test]
     fn the_family_is_being_brought_up_and_lists_its_products() {
         assert_eq!((FAMILY.name, FAMILY.status), ("upp-omap1", FamilyStatus::Bringup));
@@ -121,8 +123,9 @@ mod tests {
             .collect();
         assert_eq!(
             ids,
-            [("RA-2", std::vec!["ra2-r1"], 0), ("RM-12", std::vec!["rm12-r1"], 0)]
+            [("RA-2", std::vec!["ra2-r1"], 1), ("RM-12", std::vec!["rm12-r1"], 0)]
         );
+        assert_eq!(CAPABILITIES.procedures, [ProcedureId("dct4-ape")]);
         let rows: Vec<&str> = FAMILY
             .machine_digests
             .iter()
@@ -145,7 +148,10 @@ mod tests {
             assert_eq!(p.boards.iter().map(|b| b.id).collect::<Vec<_>>(), [board]);
             assert!(p.absent.is_empty());
             assert!(matches!(p.dsp, DspDefaults::All(DspImpl::Lle)));
-            assert!(p.package.is_none());
+            assert_eq!(
+                p.package.map(|r| r.procedure),
+                (product.designator == "RA-2").then_some(ProcedureId("dct4-ape"))
+            );
         }
     }
 
