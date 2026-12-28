@@ -617,6 +617,20 @@ impl PmmGeometry {
         self.devices.iter().take(device).map(|d| d.n_pages).sum()
     }
 
+    /// Where the flash of device record `device` ends: the highest end of its pages' sectors. `None` where the image has
+    /// no such record or describes none of its pages.
+    #[must_use]
+    pub fn end_of(&self, device: usize) -> Option<u64> {
+        let first = self.first_page(device);
+        let n = self.devices.get(device)?.n_pages;
+        (first..first.saturating_add(n))
+            .filter_map(|p| {
+                let (at, size) = (self.page_addr(p).ok()?, self.page_size(p).ok()?);
+                Some(u64::from(at).saturating_add(u64::from(size)).saturating_add(14))
+            })
+            .max()
+    }
+
     /// The device's categories: `(first, count)` × 3 (× 4 in the later images), counted from its first page.
     #[must_use]
     pub fn categories(&self) -> &[(u8, u8)] {

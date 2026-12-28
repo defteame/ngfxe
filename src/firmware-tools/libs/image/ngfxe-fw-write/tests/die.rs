@@ -7,12 +7,14 @@
 
 use ngfxe_fw_core::Verdict;
 use ngfxe_fw_mcu::pmdir::PmmGeometry;
-use ngfxe_fw_write::die::{self, DieSize, DieSpec, McuInput, SizeBasis, UnitData, WindowInput, WindowMode};
+use ngfxe_fw_write::die::{self, DieCheck, DieSize, DieSpec, McuInput, SizeBasis, UnitData, WindowInput, WindowMode};
 use ngfxe_fw_write::lay::{DieBoard, Spec, lay};
 use ngfxe_fw_write::layout::Nor;
 use ngfxe_fw_write::pmm::{self, Options, PmAreas};
+use ngfxe_testkit::reference::mcu_checksum;
 use ngfxe_testkit::synth::die::{MCU_AREAS, PPM_AREAS, RUNS, WINDOW_BASE, mcu, ppm};
-use ngfxe_testkit::synth::mcu::BASE;
+use ngfxe_testkit::synth::mcu::{BASE, McuSpec, image};
+use ngfxe_testkit::synth::pmm::{TablesSpec, lay_tables};
 use ngfxe_testkit::synth::ppm::{WindowSpec, window};
 
 fn spec<'a>(mcu: &'a [u8], win: &'a [u8], pmm: Option<&'a pmm::Written>) -> DieSpec<'a> {
@@ -230,4 +232,77 @@ fn a_die_without_a_page_table_is_sized_by_its_containers_areas() {
     };
     let r = die::assemble(&none).unwrap_err();
     assert!(failed(&r).contains(&"size"));
+}
+
+/// [`mcu`] with two flashes in its tables, the second one's pages `lower` bytes below the first one's.
+fn two_flashes(lower: u32) -> Vec<u8> {
+    let mut img = image(&McuSpec {
+        len: 0x2_0000,
+        ..McuSpec::typical(21)
+    });
+    let one = TablesSpec::one_device(80);
+    let spec = TablesSpec {
+        devices: [one.devices.clone(), one.devices.clone()].concat(),
+        ..one
+    };
+    let t = lay_tables(&mut img, 0x8000, &spec);
+    for (k, page) in t.pages.iter().enumerate().skip(t.pages.len() / 2) {
+        img[t.table_at + 4 * k..][..4].copy_from_slice(&(page - lower).to_be_bytes());
+    }
+    let sum = mcu_checksum(&img);
+    img[0x26..0x28].copy_from_slice(&sum.to_be_bytes());
+    img
+}
+
+/// `size` where the image names more than one flash: the page table's where they end at one address; where they do not,
+/// the containers' erase areas', and without those the size has to be given.
+#[test]
+fn flashes_that_end_at_different_addresses_do_not_size_the_die() {
+    let w = ppm();
+    let same = two_flashes(0);
+    let g = PmmGeometry::from_image(&same).unwrap();
+    assert_eq!(
+        (g.devices.len(), g.end_of(0), g.end_of(1), g.end_of(2)),
+        (2, Some(0x0200_0000), Some(0x0200_0000), None)
+    );
+    let d = die::assemble(&spec(&same, &w, None)).unwrap();
+    assert_eq!((d.image.len(), d.size_basis), (0x0100_0000, SizeBasis::PmmPageTable));
+
+    let m = two_flashes(0x80_0000);
+    let g = PmmGeometry::from_image(&m).unwrap();
+    assert_eq!((g.end_of(0), g.end_of(1)), (Some(0x0200_0000), Some(0x0180_0000)));
+    // the containers' areas: a flash of 8 MiB, no window
+    let s = DieSpec {
+        window: None,
+        ..spec(&m, &w, None)
+    };
+    let said = |r: &[DieCheck]| r.iter().find(|c| c.id == "size").unwrap().detail.clone();
+    let areas = match die::assemble(&s) {
+        Ok(d) => {
+            assert_eq!((d.image.len(), d.size_basis), (0x80_0000, SizeBasis::Areas));
+            said(&d.checks)
+        }
+        Err(r) => {
+            assert!(!failed(&r).contains(&"size"), "{r}");
+            said(&r.checks)
+        }
+    };
+    assert_eq!(
+        areas,
+        "8388608 B at base 0x01000000: the image names flashes of different sizes; the power of two that holds the \
+         containers' erase areas"
+    );
+    let none = DieSpec {
+        mcu: McuInput {
+            erase_areas: None,
+            ..s.mcu
+        },
+        ..s
+    };
+    let r = die::assemble(&none).unwrap_err();
+    assert!(failed(&r).contains(&"size"));
+    assert_eq!(
+        said(&r.checks),
+        "the image names flashes of different sizes: give the size"
+    );
 }

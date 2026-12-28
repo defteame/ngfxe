@@ -14,7 +14,7 @@
 //!
 //! | name | check | required |
 //! |---|---|---|
-//! | `size` | the size and its basis: the PMM page table (device 0's highest page end), else the containers' erase areas (the smallest power of two from the base that holds them), or an explicit size covering every placed byte; never an assumed 16 MiB | yes |
+//! | `size` | the size and its basis: the PMM page table (the highest page end, where the flashes the image names all end there), else the containers' erase areas (the smallest power of two from the base that holds them), or an explicit size covering every placed byte; never an assumed 16 MiB | yes |
 //! | `erase-areas` | an erase-area source exists, and the MCU's runs and the window lie inside their own container's erase areas | yes |
 //! | `hole` | the hole at `+0x2C`, measured from the run map, is `0xFF` unless unit data were supplied and allowed | yes |
 //! | `plaintext-guard` | the MCU passes the plaintext guard: `PeaK` at `+0x28`, `0xEA` at `+0x100`, the `FFFF` anchors at `+0x84` | yes |
@@ -59,10 +59,10 @@ pub enum DieSize {
 /// Where the size came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SizeBasis {
-    /// Device 0's highest page end, minus the base.
+    /// The highest page end, one address for all the flashes the image names, minus the base.
     PmmPageTable,
-    /// No page table: the smallest power of two from the base that holds the containers' erase areas (the MCU's and the
-    /// window's; [`die_bytes`]'s rule) \[D\].
+    /// No page table, or flashes in it that end at different addresses: the smallest power of two from the base that
+    /// holds the containers' erase areas (the MCU's and the window's; [`die_bytes`]'s rule) \[D\].
     Areas,
     /// Given.
     Explicit,
@@ -294,17 +294,16 @@ pub fn assemble(spec: &DieSpec<'_>) -> Result<Die, AssemblyRefused> {
         }
         end
     };
-    let auto = geom.as_ref().and_then(|g| {
-        let dev = g.devices.first()?;
-        (0..dev.n_pages)
-            .filter_map(|p| {
-                let a = g.pages.get(p)?;
-                let s = g.page_size(p).ok()?;
-                Some(u64::from(*a).saturating_add(u64::from(s)).saturating_add(14))
-            })
-            .max()
-    });
-    // no page table: the containers' erase areas, rounded up to a power of two from the base
+    // an image names every flash it may be fitted with: the page table sizes the die where they all end at one address,
+    // as in every image read of a phone without an application engine (one to four flashes each [C:run]). Such an
+    // engine's modem names flashes of 8 and of 4 MiB [C:run], and the table does not say which is fitted
+    let ends: Vec<u64> = geom
+        .iter()
+        .flat_map(|g| (0..g.devices.len()).filter_map(|d| g.end_of(d)))
+        .collect();
+    let differ = ends.iter().any(|e| Some(e) != ends.first());
+    let auto = ends.first().copied().filter(|_| !differ);
+    // no such size: the containers' erase areas, rounded up to a power of two from the base
     let by_areas = || {
         let areas: Vec<(u32, u32)> = spec
             .mcu
@@ -330,7 +329,12 @@ pub fn assemble(spec: &DieSpec<'_>) -> Result<Die, AssemblyRefused> {
             format!("{s} B at base 0x{base:08X}: device 0's highest page end in the PMM page table")
         }
         (Some(s), SizeBasis::Areas) => format!(
-            "{s} B at base 0x{base:08X}: no PMM page table; the power of two that holds the containers' erase areas"
+            "{s} B at base 0x{base:08X}: {}; the power of two that holds the containers' erase areas",
+            if differ {
+                "the image names flashes of different sizes"
+            } else {
+                "no PMM page table"
+            }
         ),
         (Some(s), SizeBasis::Explicit) => format!(
             "{s} B at base 0x{base:08X}, explicit{}",
@@ -339,6 +343,7 @@ pub fn assemble(spec: &DieSpec<'_>) -> Result<Die, AssemblyRefused> {
                 .map(|a| format!(" (the PMM page table says {a} B)"))
                 .unwrap_or_default()
         ),
+        (None, _) if differ => String::from("the image names flashes of different sizes: give the size"),
         (None, _) => String::from("no PMM page table to size the die by: give the size"),
     };
     c.add(Check::Size, Some(size.is_some() && covers), size_detail);
