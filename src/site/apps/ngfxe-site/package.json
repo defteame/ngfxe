@@ -1,6 +1,6 @@
 {
   "name": "ngfxe-site",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "private": true,
   "description": "ngfxe's landing site: what the project is and the ways in, a static page rendered at build time with no script",
   "license": "MPL-2.0",
@@ -19,17 +19,17 @@
     "check": "npm run typecheck && npm run static && npm run test"
   },
   "dependencies": {
-    "@ngfxe/brand": "0.4.8",
-    "@ngfxe/theme-default": "0.4.8",
-    "@ngfxe/ui-kit": "0.4.8",
-    "@ngfxe/ui-tokens": "0.4.8",
+    "@ngfxe/brand": "0.4.9",
+    "@ngfxe/theme-default": "0.4.9",
+    "@ngfxe/ui-kit": "0.4.9",
+    "@ngfxe/ui-tokens": "0.4.9",
     "lucide-react": "1.48.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tailwindcss": "4.3.3"
   },
   "devDependencies": {
-    "@ngfxe/core": "0.4.8",
+    "@ngfxe/core": "0.4.9",
     "@tailwindcss/vite": "4.3.3",
     "@testing-library/jest-dom": "7.0.1",
     "@testing-library/react": "16.3.3",

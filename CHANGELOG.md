@@ -4,7 +4,7 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
-## 0.4.9 — unreleased
+## 0.4.9 — 2026-12-29
 
 - *Restore* in a running phone's *Snapshots* asks before the phone starts again: what it has saved since the snapshot is
   lost.
