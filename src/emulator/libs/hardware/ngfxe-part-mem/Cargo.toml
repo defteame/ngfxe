@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-part-mem"
-description = "Memories: the NOR flash die on the bus (CFI, AMD and Intel command sets, timing, banks), the SDRAM, NAND behind an adapter, a memory card"
+description = "Memories: the NOR flash die on the bus (CFI, AMD and Intel command sets, timing, banks), the SDRAM, NAND behind an adapter or a DiskOnChip's controller, a memory card"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# a DiskOnChip's laid medium is read in place
+ngfxe-bytes = { workspace = true }
 ngfxe-emu-core = { workspace = true }
 # the state visit's interface (`Visit`, `Visitor`, `Skip`)
 ngfxe-emu-state = { workspace = true }

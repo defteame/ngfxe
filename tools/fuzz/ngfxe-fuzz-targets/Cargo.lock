@@ -1687,6 +1687,7 @@ dependencies = [
 name = "ngfxe-part-mem"
 version = "0.4.9"
 dependencies = [
+ "ngfxe-bytes",
  "ngfxe-card",
  "ngfxe-digest",
  "ngfxe-emu-bus",
