@@ -9,7 +9,7 @@ families:
   - id: "upp"
     generation: "dct4"
     status: "modelled"
-    model: "ngfxe-node-upp, ngfxe-ip-upp, ngfxe-products-upp (the 6220, the 6610i, the 3220, the 5140, the 7250i, the 3100 and the 8310), ngfxe-products-upp-omap1 (the 9500 Communicator, being brought up: its modem starts, its application engine is declared absent; the feature `upp-omap1`, in no default bundle)"
+    model: "ngfxe-node-upp, ngfxe-ip-upp, ngfxe-products-upp (the 6220, the 6610i, the 3220, the 5140, the 7250i, the 3100 and the 8310), ngfxe-products-upp-omap1 (the 9500 Communicator and the 7710, being brought up with both their nodes; the feature `upp-omap1`, in no default bundle)"
     lands_in: null
   - id: "wd2"
     generation: "dct4"
@@ -188,12 +188,13 @@ items:
     note: "one SiliconRev row today (v2.2); v2.4, v2.6 and v2.10 are rows of the same blocks until an image says otherwise [U]"
   - id: "upp8m-v3"
     status: "modelled"
-    model: "ngfxe-node-upp, ngfxe-ip-upp; SiliconRev UPP8M_V3_01B2 and UPP8M_V3_5 in ngfxe-parts (the 6220), UPP8M_V3_5_PBGA173 (v3.5 in its 173-ball package, 4371105: the 3220)"
+    model: "ngfxe-node-upp, ngfxe-ip-upp; SiliconRev UPP8M_V3_01B2 and UPP8M_V3_5 in ngfxe-parts (the 6220), UPP8M_V3_5_PBGA173 (v3.5 in its 173-ball package, 4371105: the 3220), UPP8M_V3_5_LF (without lead in its 144-ball one, 4377009: the 7710)"
     lands_in: null
     code:
       - "ngfxe-parts::upp::UPP8M_V3_01B2"
       - "ngfxe-parts::upp::UPP8M_V3_5"
       - "ngfxe-parts::upp::UPP8M_V3_5_PBGA173"
+      - "ngfxe-parts::upp::UPP8M_V3_5_LF"
       - "ngfxe-parts::upp::TESTIF_LINES_UPP8M"
   - id: "upp8m-v1"
     status: "block-revision"
@@ -649,7 +650,7 @@ items:
       - "ngfxe-part-rf::helgo::Helgo"
   - id: "helgo85"
     status: "modelled"
-    model: "ngfxe-part-rf::helgo (the later DSP generation's programs drive its register map, register 2's transmit word their own; survey:dossiers); RfPart HELGO85_4371005 in ngfxe-parts, its version a placeholder, on the 3220's and the 5140's boards (survey:dossiers), and HELGO85_V4_4371005, its version as a unit holds it, on the 7610's (survey:rh51-handset); HELGO86G_4380053, the family's model taken for it, on the 9500's modem"
+    model: "ngfxe-part-rf::helgo (the later DSP generation's programs drive its register map, register 2's transmit word their own; survey:dossiers); RfPart HELGO85_4371005 in ngfxe-parts, its version a placeholder, on the 3220's and the 5140's boards (survey:dossiers), and HELGO85_V4_4371005, its version as a unit holds it, on the 7610's (survey:rh51-handset); HELGO86G_4380053, the family's model taken for it, on the 9500's and the 7710's modems"
     lands_in: null
     code:
       - "ngfxe-parts::rf::HELGO85_4371005"
@@ -764,7 +765,7 @@ items:
       - "ngfxe-part-mem::nor::die::Nor"
   - id: "nor32"
     status: "modelled"
-    model: "ngfxe-part-mem::nor; NorDie NOR_32M_VFBGA44 and GEOM_32M_TOP_BOOT in ngfxe-parts, of the UPP2M's boards, and the 9500's NOR_4341575"
+    model: "ngfxe-part-mem::nor; NorDie NOR_32M_VFBGA44 and GEOM_32M_TOP_BOOT in ngfxe-parts, of the UPP2M's boards, the 9500's NOR_4341575 and the 7710's NOR_S29NS032J"
     lands_in: null
     code:
       - "ngfxe-parts::nor::NOR_32M_VFBGA44"
@@ -774,6 +775,10 @@ items:
       - "ngfxe-parts::nor::NOR_4341575"
       - "ngfxe-parts::nor::NOR_32M_4341575"
       - "ngfxe-parts::nor::GEOM_32M_4341575"
+      - "ngfxe-parts::nor::NOR_S29NS032J"
+      - "ngfxe-parts::nor::NOR_32M_S29NS032J"
+      - "ngfxe-parts::nor::GEOM_32M_S29NS032J"
+      - "ngfxe-parts::nor::TIMING_S29NS_J"
       - "ngfxe-part-mem::nor::die::Nor"
   - id: "nor64"
     status: "modelled"
@@ -873,6 +878,7 @@ items:
     lands_in: "ngfxe-part-mem: a DiskOnChip G3 module over the MediaStore (design:media, design:factory-inputs)"
     code:
       - "ngfxe-parts::omap1::MDOC_4347077"
+      - "ngfxe-parts::omap1::MDOC_4347397"
   - id: "nor-burst"
     status: "reusable"
     model: null
@@ -1387,10 +1393,12 @@ items:
       first: "part-model"
       later: "a core only if a dump of its program appears"
   - id: "hall-sensor"
-    status: "reusable"
-    model: null
-    lands_in: "ngfxe-part-input: a switch (lid, slide, swivel), not a sensor model (design:architecture; design:outer-layers)"
+    status: "modelled"
+    model: "a switch, not a sensor model: the lid's of the 9500 is read by the keyboard's controller (ngfxe-part-input::cop8); at the 7710's battery door its output is on a pin of the OMAP1510 (ngfxe-node-omap1). A lid's or a slide's on another node is not written"
+    lands_in: null
     crate: "ngfxe-part-input"
+    code:
+      - "ngfxe-parts::omap1::TLE4917"
   - id: "accelerometer"
     status: "part-model"
     model: null

@@ -15,14 +15,15 @@ use ngfxe_pmic_uem::Backend;
 pub const LINE: SocKind = SocKind::Upp;
 
 /// The dies the node's blocks were built and checked against, by `SiliconRev` id. `upp8m-v3.5-pbga173` (the 3220's) is
-/// v3.5's die in its 173-ball package; `upp8m-v4.3-pbga173` (the 6020's) runs on v3.5's blocks, as one image serves
-/// both. The UPP2M has the UPP8M's blocks at the UPP8M's addresses, by its firmware's own table of them
-/// (`docs/architecture/families/upp.md#the-upp2m`).
+/// v3.5's die in its 173-ball package, `upp8m-v3.5-lf` (the 7710's) the same without lead in its 144-ball one;
+/// `upp8m-v4.3-pbga173` (the 6020's) runs on v3.5's blocks, as one image serves both. The UPP2M has the UPP8M's blocks
+/// at the UPP8M's addresses, by its firmware's own table of them (`docs/architecture/families/upp.md#the-upp2m`).
 pub const REVISIONS: &[&str] = &[
     "upp8m-v3.01b2",
     "upp8m-v3.5",
     "upp8m-v2.2",
     "upp8m-v3.5-pbga173",
+    "upp8m-v3.5-lf",
     "upp8m-v1.1",
     "upp8m-v4.3-pbga173",
     "upp2m-v1.0",

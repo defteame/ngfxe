@@ -546,6 +546,105 @@ pub static NOR_4341575: MemPackage = MemPackage {
     ram: None,
 };
 
+/// The data sheet of the 7710's modem flash.
+const S29NS_J: &str = "doc:Spansion S29NS-J, 7 February 2007";
+
+/// The 32 Mbit x16 sector map of [`NOR_S29NS032J`]: 63 x 64 KiB main sectors, then four of 16 KiB at the top. The sheet's
+/// table counts words, so each offset and length here is twice the printed value \[D\].
+pub static GEOM_32M_S29NS032J: NorGeometry = NorGeometry {
+    title: "32 Mbit x16 burst NOR, top boot (S29NS032J)",
+    regions: Fact::c(
+        &[
+            NorRegion {
+                first_off: 0x00_0000,
+                sector_bytes: 0x1_0000,
+                count: 63,
+            },
+            NorRegion {
+                first_off: 0x3F_0000,
+                sector_bytes: 0x4000,
+                count: 4,
+            },
+        ],
+        concat!(
+            "doc:Spansion S29NS-J, 7 February 2007, table 8.7 pp. 34-35 (SA0 to SA66); ",
+            ape_touch_builds!(
+                "(the modem software, V2.300: the pages it erases for the id compared at 0x0119FF4C, their table at \
+                 0x0123ED90) [C:fw]"
+            )
+        ),
+    ),
+    total_bytes: Fact::c(0x0040_0000, S29NS_J),
+    bank_bytes: Fact::c(
+        0x0010_0000,
+        "doc:Spansion S29NS-J, 7 February 2007, pp. 3-4 (four banks of 8 Mbit)",
+    ),
+};
+
+/// The typical program and erase times and the maximum suspend latency of [`NOR_S29NS032J`].
+pub static TIMING_S29NS_J: NorTiming = NorTiming {
+    program_ns: Fact::c(9_000, S29NS_J_TIMES),
+    erase_us: Fact::c(400_000, S29NS_J_TIMES),
+    erase_small_us: Fact::c(200_000, S29NS_J_TIMES),
+    suspend_ns: Fact::c(35_000, S29NS_J_TIMES),
+};
+const S29NS_J_TIMES: &str = "doc:Spansion S29NS-J, 7 February 2007, p. 63 (typical) and p. 57 (the suspend's maximum)";
+
+/// Why the die answers this triple: the sheet gives its maker and its device, and leaves the third word to Nokia; the
+/// modem software's part table has two rows of that device, which are then two revisions of it \[D\].
+macro_rules! s29ns032j_row {
+    ($row:literal) => {
+        concat!(
+            "doc:Spansion S29NS-J, 7 February 2007, table 8.11 p. 38 (0001h, 2A7Eh; the revision id 'Based on Nokia \
+             spec'); ",
+            ape_touch_builds!("(the modem software, V2.300, its part table: "),
+            $row,
+            ") [C:fw]"
+        )
+    };
+}
+
+/// The NOR die of [`NOR_S29NS032J`]. Which of its two revisions a board has is not known; the software treats them
+/// alike.
+pub static NOR_32M_S29NS032J: NorDie = NorDie {
+    title: "32 Mbit 54 MHz burst NOR die (S29NS032J)",
+    jedec: Fact::Candidates {
+        values: &[
+            (
+                JedecId {
+                    mfr: 0x0001,
+                    dev: 0x2A7E,
+                    ext: 0x0111,
+                },
+                Ev::d(s29ns032j_row!("0x01243644, chosen")),
+            ),
+            (
+                JedecId {
+                    mfr: 0x0001,
+                    dev: 0x2A7E,
+                    ext: 0x011E,
+                },
+                Ev::d(s29ns032j_row!("0x0124365C")),
+            ),
+        ],
+        chosen: 0,
+    },
+    geometry: &GEOM_32M_S29NS032J,
+    timing: &TIMING_S29NS_J,
+};
+
+/// The NOR of the 7710's modem, laid from the modem's image.
+pub static NOR_S29NS032J: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_347_153, ape_touch_spares!("(D3000)")),
+    desc: Fact::c(
+        "FLASH 2MX16 1.8/1.8V VFBGA44 PBFREE",
+        ape_touch_manual!("02", "partslist p. 17"),
+    ),
+    vendor_die: Fact::c("S29NS032J0LBFW003", ape_touch_schematics!("p. 5")),
+    nor: Some(&NOR_32M_S29NS032J),
+    ram: None,
+};
+
 /// The TIKU EDGE firmware's flash-part table, which `ngfxe-part-mem`'s test replays.
 const TIKU_TABLE: &str = "ngfxe:src/emulator/libs/hardware/ngfxe-part-mem/tests/support/tiku.rs (05.50's \
                           flash-part table at 0x75247C and its identification routine, read in the image) [C:fw]";

@@ -441,6 +441,19 @@ pub static UPP8M_V3_5: SiliconRev = SiliconRev {
     }),
 };
 
+/// UPP8M v3.5 LF in the 144-ball package: [`UPP8M_V3_5`] made without lead, with its marking and its ball count, under a
+/// code of its own. The 7710's modem has it; its images are written for the same ids as other v3.5 boards'.
+pub static UPP8M_V3_5_LF: SiliconRev = SiliconRev {
+    id: "upp8m-v3.5-lf",
+    title: "UPP8M v3.5 LF (F751542I, C035, UBGA144; 4377009)",
+    marking: Fact::c("F751542I", ape_touch_manual!("02", "partslist p. 17")),
+    nokia_code: Fact::c(4_377_009, UPP8M_V3_5_LF_SPARE),
+    process: Fact::c("C035", UPP8M_V3_5_LF_SPARE),
+    package: Fact::c("UBGA144", UPP8M_V3_5_LF_SPARE),
+    ..UPP8M_V3_5
+};
+const UPP8M_V3_5_LF_SPARE: &str = ape_touch_spares!("('UPP8M V3.5 LF C035 12x12 UBGA144')");
+
 /// UPP8M v3.5 LF in the 173-ball package (PBGA_N173): the die of [`UPP8M_V3_5`] in another package, under its own code;
 /// the boards that fit the two are measured apart. Its id names the package, as `upp8m-v3.5` is the UBGA144 literal's
 /// (hashed and frozen). The 9500 Communicator's modem die is the same part, so its sketch fits this literal too.

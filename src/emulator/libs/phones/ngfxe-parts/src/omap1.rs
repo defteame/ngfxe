@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! OMAP1 parts: the application engine of the DCT-4 Communicators, HELEN1 (an OMAP1510), with its DiskOnChip, SDRAM,
-//! two panels and keyboard controller.
+//! OMAP1 parts: the application engine of the DCT-4 Communicators and of the 7710, HELEN1 (an OMAP1510), with its
+//! DiskOnChip, SDRAM, panels, and keyboard and touch controllers.
 //!
-//! Read on one Communicator's parts list (the matrix row whose main ASIC is 4371105, its "PDA" side) and the family
-//! survey. `ngfxe-node-omap1` models the die, the SDRAM, the DiskOnChip and the keyboard controller, and fits the panels'
-//! models (`ngfxe-part-display`).
+//! Read on one Communicator's parts list (the matrix row whose main ASIC is 4371105, its "PDA" side), the 7710's manual
+//! and spare parts, and the family survey. `ngfxe-node-omap1` models the die, the SDRAM, the DiskOnChip and the
+//! keyboard controller, and fits the panels' models (`ngfxe-part-display`).
 
 use ngfxe_desc::soc::omap1::Omap1RevFacts;
 use ngfxe_desc::{
     CellSize, CoreFacts, CoreIds, CoreKind, DspBody, DspFacts, DspKind, DspProgramHome, DspRole, DspRom, Endian, Ev,
-    Fact, KeyControllerPart, MemPackage, ModelKey, NandKind, NandPart, OmapSubsystemFacts, PanelPart, RamDie, RamKind,
-    SiliconRev, SocFacts, SocKind, TouchControllerPart,
+    Fact, HallSwitchPart, KeyControllerPart, MemPackage, ModelKey, NandKind, NandPart, OmapSubsystemFacts, PanelPart,
+    RamDie, RamKind, SiliconRev, SocFacts, SocKind, TouchControllerPart,
 };
 
 /// The matrix row the facts below are read from.
@@ -128,6 +128,21 @@ pub static MDOC_4347077: NandPart = NandPart {
     model: Fact::c(ModelKey("docg3"), "ngfxe:ngfxe-part-mem"),
 };
 
+/// The 7710's DiskOnChip: the same part under a code of its own, that of one with its boot code in it.
+pub static MDOC_4347397: NandPart = NandPart {
+    title: "MDOC 1GB 2.7-3.6V PBFREE TFBGA115+B.CODE",
+    nokia_code: Fact::c(4_347_397, ape_touch_spares!("(the DiskOnChip's code)")),
+    bytes: Fact::c(
+        0x0800_0000,
+        concat!(
+            ape_touch_manual!("07", "sysmod p. 8 ('128Mbytes (64Mx8)')"),
+            "; ",
+            ape_touch_manual!("01", "gen p. 4 ('128MB Flash')")
+        ),
+    ),
+    ..MDOC_4347077
+};
+
 /// The APE's SDRAM die: 32M × 16 on EMIFF.
 pub static SDRAM_512M: RamDie = RamDie {
     title: "512 Mbit SDRAM die (32M x 16)",
@@ -218,6 +233,12 @@ pub static TSC2046_4346197: TouchControllerPart = TouchControllerPart {
             ape_touch_schematics!("p. 10")
         ),
     ),
+};
+
+/// The switch at the 7710's battery door, turned by a magnet in the door.
+pub static TLE4917: HallSwitchPart = HallSwitchPart {
+    name: "HALL IC SWITCH TLE4917",
+    nokia_code: Fact::c(4_341_087, ape_touch_spares!("(N4423)")),
 };
 
 /// The keyboard's controller, a COP8TAC9 whose flash holds Nokia's program, on the keyboard's own board. A mask-ROM

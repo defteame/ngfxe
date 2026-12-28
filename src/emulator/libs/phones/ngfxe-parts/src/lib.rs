@@ -81,6 +81,14 @@ macro_rules! ape_cmt_second_parts {
     };
 }
 
+/// Cites ngfxe's reading of the builds of the two-node DCT-4 phone with a touch screen (a `survey:` id of the catalog's
+/// sources): `$rest` names the part read.
+macro_rules! ape_touch_builds {
+    ($rest:literal) => {
+        concat!("survey:7710 ", $rest) // not-a-model-name: the source's id
+    };
+}
+
 /// Cites a chapter of the level 3/4 service manual (issue 1) of the two-node DCT-4 phone with a touch screen: `$nn` its
 /// number, `$rest` its name and the page (`ape_touch_manual!("02", "partslist p. 21")`).
 macro_rules! ape_touch_manual {

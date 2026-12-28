@@ -102,6 +102,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         "upp8m-v3.5",
         "upp8m-v2.2",
         "upp8m-v3.5-pbga173",
+        "upp8m-v3.5-lf",
         "upp8m-v1.1",
         "upp8m-v4.3-pbga173",
         "upp2m-v1.0",
