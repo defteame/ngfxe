@@ -43,8 +43,8 @@ on the command line. Each has a skin of its own, and ngfxe builds the flash imag
   the 6600 restart for it.
 - They need a faster computer than the other phones. In the desktop app, and in Chrome and Edge, they use two processor
   cores on a computer that has four or more. In Safari on a Mac only the 6230 does. In Firefox and in every browser on
-  an iPhone or iPad they use one. With one core they can fall behind real time for a moment, for example while they
-  ring.
+  an iPhone or iPad they use one. With one core they can fall behind real time, for example while they ring. In Firefox
+  the 6230 can do so for a whole call, and its sound breaks off.
 - Building the flash image of one of the three from Nokia's package takes a few minutes, as the phone's first start is
   run for it.
 - The Gallery of the 7610 and the 6600 sends pictures to a place inside ngfxe that reaches nobody else, with *Image

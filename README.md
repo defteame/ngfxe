@@ -81,7 +81,8 @@ Notes:
 - Only the 6230, the 7610 and the 6600 have Bluetooth. They find a computer and a headset of ngfxe's own, not the
   devices around you.
 - These three need a faster computer than the others. In Firefox, in Safari and in every browser on an iPhone they can
-  fall behind real time for a moment, for example while they ring.
+  fall behind real time, for example while they ring. In Firefox the 6230 can do so for a whole call, and its sound
+  breaks off: use Chrome, Edge or the desktop app for it.
 - In the web app, PC tools reach the cable and infrared through `ngfxe bridge`, a program you run on your computer
   ([how](docs/guide/running-ngfxe.md#bridge)). The desktop app needs no bridge.
 - The operator's own pages and multimedia messages always work. Pages from the web come through the hosted site's
