@@ -153,6 +153,7 @@ static BOARD: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 /// `board` with four dies of 8 MiB.

@@ -674,6 +674,7 @@ pub static RH12_0660: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &connectors::CONNECTORS_RH12,
+    poses: &[],
 };
 
 /// HWID 0700, PWB ez4a_11: [`RH12_0660`] with other keyboard filters and four passive changes no firmware reads.
@@ -697,6 +698,7 @@ pub static RH12_0700: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &connectors::CONNECTORS_RH12,
+    poses: &[],
 };
 
 /// HWID 0720: ST's Bluetooth chip in place of CSR's.
@@ -720,6 +722,7 @@ pub static RH12_0720: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &connectors::CONNECTORS_RH12,
+    poses: &[],
 };
 
 // --- the pairing, its package and its variant ---------------------------------------------------------------------------

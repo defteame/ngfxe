@@ -129,6 +129,7 @@ pub static RM86: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 /// RM-86, the Nokia 5500 Sport: one board sketched, never registered.

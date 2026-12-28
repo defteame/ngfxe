@@ -299,6 +299,7 @@ pub static RH64_R1: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[shared::connectors::CHARGER_JACK, HEADSET_JACK, shared::connectors::SIM],
+    poses: &[],
 };
 
 /// The 1600's packages: the data package's installer, its product-type file `RH_64.INI` naming a main image, a language

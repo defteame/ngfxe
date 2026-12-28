@@ -464,6 +464,7 @@ static SYN_BOARD: Board = Board {
     legality: &[Legality::min_sw(ImageRole::Mcu, None, "3.62", Ev::c("a test bulletin"))],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 static SYN_NOMIN: Board = Board {
@@ -482,6 +483,7 @@ static SYN_NOMIN: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 static SYN_OTHER: Board = Board {
@@ -500,6 +502,7 @@ static SYN_OTHER: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 static SYN_PAIRING: FirmwarePairing = FirmwarePairing {

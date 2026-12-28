@@ -185,6 +185,7 @@ pub static RM356: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 /// RM-356, the Nokia 5800 XpressMusic: one board sketched, never registered.

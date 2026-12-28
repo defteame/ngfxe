@@ -426,6 +426,7 @@ pub static RH18_0881: Board = Board {
     legality: &[],
     bulletins: &[PWB_15],
     connectors: &[shared::connectors::CHARGER_JACK, HEADSET_JACK, shared::connectors::SIM],
+    poses: &[],
 };
 
 /// How an RH-18 build's package is read: the 2300's form. A Data Package with a main image and language packs, and no

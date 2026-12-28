@@ -232,6 +232,7 @@ pub static RH19_2701: Board = Board {
     legality: &[],
     bulletins: &[UEMK_4376001, SB_018],
     connectors: &shared::connectors::CONNECTORS,
+    poses: &[],
 };
 
 /// How an RH-19 build's package is read: a Data Package (the later ones with their members in a solid `archive.dpc`)

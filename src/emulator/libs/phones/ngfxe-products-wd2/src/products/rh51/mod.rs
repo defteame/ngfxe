@@ -799,6 +799,7 @@ pub static RH51_R1: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &connectors::CONNECTORS_RH51,
+    poses: &[],
 };
 
 // --- the pairing, its package and its variant -------------------------------------------------------------------------

@@ -659,6 +659,7 @@ pub static RM12_R1: Board = Board {
     legality: &[],
     bulletins: &[SPARES],
     connectors: &CONNECTORS,
+    poses: &[],
 };
 
 /// RM-12, the Nokia 7710, registered under the catalogue's feature `upp-omap1`.

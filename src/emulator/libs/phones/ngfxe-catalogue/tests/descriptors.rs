@@ -48,7 +48,7 @@ use ngfxe_desc::{
     Endpoint, Ev, Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, GlassDetail, GlassLook, ImageIdentity,
     ImageRole, IrPart, Key, KeySeat, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link, LinkKind, MemPackage,
     NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, OmapSubsystemFacts, PackageRule, PanelPart, Part, PartRef,
-    Product, RamDie, RfPart, SiliconRev, SocFacts, Tag, Variant,
+    Pose, Product, RamDie, RfPart, Role, SiliconRev, SocFacts, Tag, Variant,
 };
 use ngfxe_desc::{
     AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, HallSwitchPart, KeyControllerPart, MmcInterfacePart,
@@ -423,6 +423,7 @@ impl Walker {
             legality,
             bulletins,
             connectors,
+            poses,
         } = b;
         self.prose.push(*title);
         self.fact(&format!("{id}.hwid"), hwid);
@@ -536,6 +537,54 @@ impl Walker {
         for c in *connectors {
             self.connector(id, c, nodes);
         }
+        self.poses(id, poses, keys, ui_node, nodes);
+    }
+
+    /// The phone's positions: each with an id, a name and evidence, on a switch of the board's own, none told twice; the
+    /// displays each shows are the UI node's, the keys reached in it the set's, and none a plug. Every display is
+    /// seen in one of them. A single position has no switch to tell of it, several have one each.
+    fn poses(&mut self, board: &str, poses: &[Pose], keys: &[Key], ui: &Node, nodes: &[&Node]) {
+        let displays = ui.roles().filter(|(_, r)| matches!(r, Role::Display { .. })).count();
+        for (i, p) in poses.iter().enumerate() {
+            let Pose {
+                id,
+                title,
+                at,
+                hold: _,
+                displays: shown,
+                keys: reached,
+                ev,
+            } = p;
+            let what = format!("{board}.poses.{id}");
+            self.prose.push(*title);
+            self.ev(&what, ev);
+            assert!(!id.is_empty() && !title.trim().is_empty(), "{what}: no id or no name");
+            assert_eq!(at.is_some(), poses.len() > 1, "{what}: a switch for each of several");
+            assert!(
+                at.is_none_or(|at| nodes.iter().any(|n| n.id == at.node)),
+                "{what}: its switch is on no node of the board"
+            );
+            for q in &poses[..i] {
+                assert!(q.id != *id && q.at != *at, "{what}: told twice");
+            }
+            assert!(
+                shown.iter().all(|d| usize::from(*d) < displays),
+                "{what}: a display the UI node has not"
+            );
+            for (k, name) in reached.iter().enumerate() {
+                let key = keys.iter().find(|key| key.name == *name);
+                assert!(
+                    key.is_some_and(|key| !key.is_plug()),
+                    "{what}: '{name}' is no key of the set"
+                );
+                assert!(!reached[..k].contains(name), "{what}: key '{name}' twice");
+            }
+        }
+        let seen = |d: usize| poses.iter().any(|p| p.displays.iter().any(|s| usize::from(*s) == d));
+        assert!(
+            poses.is_empty() || (0..displays).all(seen),
+            "{board}: a display seen in no position"
+        );
     }
 
     /// A connector: its evidence and each line's and accessory's; its id, line names and accessory titles document it.

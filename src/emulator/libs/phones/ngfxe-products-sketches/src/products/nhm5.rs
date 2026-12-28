@@ -299,6 +299,7 @@ pub static NHM5: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 /// NHM-5, the Nokia 3310 (and 3315): one board sketched, never registered.

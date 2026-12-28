@@ -113,6 +113,7 @@ pub static RH20_0913: Board = Board {
     legality: &[],                                // a bulletin's minimum MCU software: Legality::min_sw(…)
     bulletins: &[SB_012, SB_017],
     connectors: &shared::connectors::CONNECTORS,
+    poses: &[],                                   // a phone that opens and closes, or is held sideways
 };
 ```
 

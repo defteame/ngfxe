@@ -382,6 +382,7 @@ pub static NSE1_UP8R: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 /// The UP8P module's board (parts list UP8P layout 01): MAD2 rom4 v14, CCONT 2H, COBBA_GJ b09, SUMMA v2.
@@ -402,6 +403,7 @@ pub static NSE1_UP8P: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 /// NSE-1, the Nokia 5110: two boards sketched, one per silicon set, never registered.

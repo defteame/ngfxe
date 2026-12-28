@@ -318,6 +318,7 @@ pub static NHM7_0801: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[shared::connectors::CHARGER_JACK, HEADSET_JACK, shared::connectors::SIM],
+    poses: &[],
 };
 
 /// How an NHM-7 build's package is read: an early Data Package. Its installation set keeps the phone's files in a

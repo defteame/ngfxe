@@ -153,6 +153,7 @@ static BOARD: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 /// A node of [`BOARD`] that starts as `start` says.

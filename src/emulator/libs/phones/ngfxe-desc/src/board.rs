@@ -14,6 +14,7 @@ use crate::keys::Keypad;
 use crate::link::Link;
 use crate::node::Node;
 use crate::part::{BatteryPack, BluetoothPart, BuzzerPart, PartRef};
+use crate::pose::Pose;
 use crate::product::Legality;
 use crate::radio::Band;
 
@@ -99,6 +100,9 @@ pub struct Board {
     /// The connectors a person plugs accessories into, in frontend order ([`crate::connector`]); empty where not
     /// described.
     pub connectors: &'static [Connector],
+    /// The positions a person brings the phone in ([`crate::pose`]), the one it is made in first; empty for a phone of one
+    /// shape that is held upright.
+    pub poses: &'static [Pose],
 }
 
 impl Board {
@@ -128,8 +132,8 @@ impl Board {
 
 /// The board's machine, with the step and UI nodes by id. Left out: the id (already in the configuration id), the HWIDs
 /// and legality (they choose builds and units, never the machine), the connectors (a plug reaches the machine as the
-/// board's plug key; only the length of the SIM card's phone book is in, since the card is made with it) and the title
-/// and bulletins (they document the board).
+/// board's plug key; only the length of the SIM card's phone book is in, since the card is made with it), the poses (each
+/// reaches it as a switch of a node) and the title and bulletins (they document the board).
 impl DigestRecord for Board {
     fn entries(&self, w: &mut DigestWriter<'_>) {
         let Board {
@@ -149,6 +153,8 @@ impl DigestRecord for Board {
             bulletins: _,
             // the session offers them; a plug reaches the machine as a plug key in `keys` (`crate::connector`)
             connectors,
+            // what a frontend shows in each position of a switch the node has whatever the board says of it
+            poses: _,
         } = self;
         w.field("nodes", nodes);
         w.field("links", links);

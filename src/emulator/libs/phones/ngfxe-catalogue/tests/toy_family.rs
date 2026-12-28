@@ -93,6 +93,7 @@ static BOARD: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 static PRODUCT: Product = Product {

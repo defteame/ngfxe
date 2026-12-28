@@ -58,6 +58,8 @@ A board is one circuit-board revision, known by its HWID range. It has:
 - one or more nodes (an SoC with its power chip and its attached parts) and the links between them;
 - a clock graph;
 - its radio bands, its key set, its battery and its connectors;
+- the positions of a phone that opens and closes, or is held sideways: the switch that tells of each, how the phone is
+  held in it, the displays seen and the keys reached;
 - its legality: the minimum MCU software a service bulletin requires, and the composition rules its parts must keep.
 
 A part sits at a role (a flash chip select, the RAM interface, a display, the camera port). Its `Fitment` is one part,

@@ -269,6 +269,7 @@ pub static NHL10_8414: Board = Board {
     legality: &[],
     bulletins: &[Ev::c(ROHS), Ev::c(AMD)],
     connectors: &connectors::CONNECTORS,
+    poses: &[],
 };
 
 const GENERAL: &str = "doc:nhl10/Iss4/01-nhl10-gen pp. 6–7 (MIDP 2.0, WAP 2.0 xHTML browser and messaging)";

@@ -57,6 +57,7 @@ macro_rules! folder {
 
 mod build;
 mod keypad;
+mod poses;
 
 pub use build::{EURO_ENGLISH, V4_55_01};
 
@@ -695,6 +696,7 @@ pub static RA2_R1: Board = Board {
     legality: &[],
     bulletins: &[SB_018],
     connectors: &CONNECTORS,
+    poses: &poses::POSES,
 };
 
 /// RA-2, the Nokia 9500 Communicator: its first board, registered under the catalogue's feature `upp-omap1`.

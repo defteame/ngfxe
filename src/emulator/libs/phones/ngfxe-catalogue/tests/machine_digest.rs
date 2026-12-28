@@ -356,7 +356,7 @@ fn redoc_companion(c: &Companion) -> Companion {
 }
 
 /// The board documented otherwise: every title, reference designator and evidence tag and citation changed, its
-/// bulletins, HWIDs and legality gone, the same values throughout.
+/// bulletins, HWIDs, legality and poses gone, the same values throughout.
 fn redocumented(b: &Board) -> Board {
     let node = |n: &Node| -> &'static Node {
         leak(Node {
@@ -395,6 +395,7 @@ fn redocumented(b: &Board) -> Board {
         }),
         legality: &[],
         bulletins: &[],
+        poses: &[],
         nodes: leak_all(nodes.clone()),
         ..*b
     }

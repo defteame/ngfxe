@@ -337,6 +337,7 @@ pub static RM84: Board = Board {
     legality: &[],
     bulletins: &[SB_054],
     connectors: &[],
+    poses: &[],
 };
 
 /// RM-84, the Nokia N70: one board sketched, never registered.

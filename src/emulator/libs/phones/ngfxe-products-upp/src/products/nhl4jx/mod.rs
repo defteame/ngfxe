@@ -331,6 +331,7 @@ pub static NHL4JX_1040: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &shared::connectors::CONNECTORS,
+    poses: &[],
 };
 
 /// HWID 1455: the HELGO73A, TB3_14, the power chip's alternate (SB-014).
@@ -350,6 +351,7 @@ pub static NHL4JX_1455: Board = Board {
     legality: &[],
     bulletins: &[SB_014, SB_014_UEMK],
     connectors: &shared::connectors::CONNECTORS,
+    poses: &[],
 };
 
 /// HWID 1465: a new VCTCXO (SB-017) and, by SB-019, the combo 4347029, which needs MCU SW G4.63 or later.
@@ -379,6 +381,7 @@ pub static NHL4JX_1465: Board = Board {
     )],
     bulletins: &[SB_014, SB_014_UEMK, SB_017, SB_019],
     connectors: &shared::connectors::CONNECTORS,
+    poses: &[],
 };
 
 /// How an NHL-4JX build's package is read: the 6610i's rule (`super::rm37`). Its builds run the 6610i's SW-type test,

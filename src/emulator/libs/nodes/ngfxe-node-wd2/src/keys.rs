@@ -493,6 +493,7 @@ mod tests {
             legality: &[],
             bulletins: &[],
             connectors: &[],
+            poses: &[],
         }));
         ResolvedNode::of(board, crate::NODE).expect("its node")
     }

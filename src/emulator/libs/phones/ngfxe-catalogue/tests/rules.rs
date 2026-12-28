@@ -96,6 +96,7 @@ static A: Board = Board {
     legality: MIN_502,
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 static B: Board = Board {
@@ -120,6 +121,7 @@ static B: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 static C: Board = Board {
@@ -138,6 +140,7 @@ static C: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 static D: Board = Board {
@@ -162,6 +165,7 @@ static D: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 /// Listed by a pairing, registered by no product.
@@ -181,6 +185,7 @@ static GHOST: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 /// Registered by a product, listed by no pairing.
@@ -200,6 +205,7 @@ static ORPHAN: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &[],
+    poses: &[],
 };
 
 static XX2: Product = Product {
@@ -494,6 +500,7 @@ fn the_board_list_of_a_refusal_is_cut_at_159_bytes() {
             legality: &[],
             bulletins: &[],
             connectors: &[],
+            poses: &[],
         }
     }
     static BOARDS: [&Board; 8] = [
@@ -541,6 +548,7 @@ fn the_board_list_of_a_refusal_is_cut_at_159_bytes() {
         legality: &[],
         bulletins: &[],
         connectors: &[],
+        poses: &[],
     };
     let why = legal(&XX2, &P, Some("1.00"), &WIDE).expect_err("refused");
     assert_eq!(why.len(), 255);
@@ -590,6 +598,7 @@ fn composition_rules() {
         }],
         bulletins: &[],
         connectors: &[],
+        poses: &[],
     };
     static UNPAIRED: Board = Board {
         id: "syn-unpaired",
@@ -611,6 +620,7 @@ fn composition_rules() {
         }],
         bulletins: &[],
         connectors: &[],
+        poses: &[],
     };
     assert_eq!(composition(&PAIRED), Ok(()));
     assert_eq!(
@@ -640,6 +650,7 @@ fn composition_rules() {
         }],
         bulletins: &[],
         connectors: &[],
+        poses: &[],
     };
     assert_eq!(composition(&STRAPPED), Ok(()));
     // every registered board keeps its composition rules
@@ -675,6 +686,7 @@ const fn shared_board(id: &'static str, title: &'static str) -> Board {
         legality: &[],
         bulletins: &[],
         connectors: &[],
+        poses: &[],
     }
 }
 

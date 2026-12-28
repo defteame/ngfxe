@@ -217,6 +217,7 @@ pub static RM37: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &shared::connectors::CONNECTORS,
+    poses: &[],
 };
 
 /// How an RM-37 build's package is read: a Data Package (the EMEA/APAC 9.x ones with their members in a solid `.dpc`)

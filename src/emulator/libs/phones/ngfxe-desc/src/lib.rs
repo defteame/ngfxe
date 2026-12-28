@@ -54,6 +54,7 @@ pub mod link;
 pub mod media;
 pub mod node;
 pub mod part;
+pub mod pose;
 pub mod product;
 pub mod radio;
 pub mod silicon;
@@ -92,6 +93,7 @@ pub use part::{
     TouchFilm, UsbControllerPart, UsbTransceiverPart,
 };
 pub use part::{NandKind, NandPart};
+pub use pose::{Hold, Pose, SwitchAt};
 pub use product::{
     Abilities, Alias, CableLists, Capabilities, Component, DigestPins, Family, FamilyStatus, FirmwarePairing,
     IdFragment, ImageIdentity, ImageRole, Legality, NetProgram, Product, StoreArea, SwVersion,

@@ -308,6 +308,7 @@ pub static RH20_0901: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &shared::connectors::CONNECTORS,
+    poses: &[],
 };
 
 /// HWID 0910: the UPP8M v3.5 revision (SB-012).
@@ -327,6 +328,7 @@ pub static RH20_0910: Board = Board {
     legality: &[],
     bulletins: &[SB_012],
     connectors: &shared::connectors::CONNECTORS,
+    poses: &[],
 };
 
 /// HWID 0913: the A-die combo revision (SB-017), the bench unit.
@@ -346,6 +348,7 @@ pub static RH20_0913: Board = Board {
     legality: &[],
     bulletins: &[SB_012, SB_017],
     connectors: &shared::connectors::CONNECTORS,
+    poses: &[],
 };
 
 /// How an RH-20 build's package is read: a Data Package whose members Phoenix's resolver names for the product code of

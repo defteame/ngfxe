@@ -230,6 +230,7 @@ pub static NHL10_8214: Board = Board {
     legality: &[],
     bulletins: &[SB_8214],
     connectors: &[],
+    poses: &[],
 };
 
 /// NHL-10, the Nokia 6600: one board sketched, never registered.

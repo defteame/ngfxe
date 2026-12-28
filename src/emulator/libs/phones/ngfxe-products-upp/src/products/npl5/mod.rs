@@ -387,6 +387,7 @@ pub static NPL5_R1: Board = Board {
     bulletins: &[SB_013],
     // the Pop-Port and DC jack of the folder's `parts.connector`, the SIM holder, and the cover's contacts
     connectors: &connectors::CONNECTORS_NPL5,
+    poses: &[],
 };
 
 /// The records the factory makes for a die laid without a product file: PM record 1's receive tuning for the DSP's own

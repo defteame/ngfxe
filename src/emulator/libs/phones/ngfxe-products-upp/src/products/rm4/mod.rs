@@ -393,6 +393,7 @@ pub static RM4_0532: Board = Board {
     legality: &[],
     bulletins: &[NEW_FM, NEW_RF],
     connectors: &[shared::connectors::CHARGER_JACK, HEADSET_JACK, shared::connectors::SIM],
+    poses: &[],
 };
 
 /// How an RM-4 build's package is read: a Data Package with a main image and language packs, and no content. A product

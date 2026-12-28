@@ -156,6 +156,7 @@ mod tests {
             legality: &[],
             bulletins: &[],
             connectors: &[],
+            poses: &[],
         }));
         Lights::of(&ResolvedNode::of(board, crate::NODE).expect("its node"))
     }

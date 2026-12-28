@@ -10,7 +10,7 @@
 use ngfxe_catalogue::face::board_face;
 use ngfxe_catalogue::support::table_of;
 use ngfxe_catalogue::{CATALOGUE, Catalogue, FirmwareIdentity, RefusalKind};
-use ngfxe_desc::{DspImpl, FamilyStatus, ImageRole, KeyFunction, MediaSource};
+use ngfxe_desc::{DspImpl, FamilyStatus, Hold, ImageRole, KeyFunction, MediaSource, Pose};
 use ngfxe_products_upp_omap1::products::{ra2, rm12};
 
 #[path = "support/text.rs"]
@@ -205,4 +205,33 @@ fn its_connectors_keep_the_rules() {
     }
     let (_, power) = b.keys.with(KeyFunction::Power).expect("a power key");
     assert_eq!(power.wires[0].0, "cmt");
+}
+
+/// Its two positions, the lid's: open, as it is made, the inner display with its four command buttons and the keyboard;
+/// closed, the cover's display and keypad with the power key. No key is in both; of those a finger presses, only the
+/// headset's button and `special`, which no picture shows, are in neither.
+#[test]
+fn its_lid_has_two_positions() {
+    let b = &ra2::RA2_R1;
+    let [open, closed] = b.poses else {
+        panic!("{:?}", b.poses);
+    };
+    let lid = |p: &Pose| p.at.map(|s| (s.node, s.switch, s.position));
+    assert_eq!((open.id, lid(open)), ("open", Some(("ape", 0, 1))));
+    assert_eq!((closed.id, lid(closed)), ("closed", Some(("ape", 0, 0))));
+    assert_eq!((open.hold, open.displays), (Hold::Right, &[0_u8][..]));
+    assert_eq!((closed.hold, closed.displays), (Hold::Upright, &[1_u8][..]));
+    assert_eq!((open.keys.len(), closed.keys.len()), (4 + 71, 22));
+    assert_eq!(open.keys[..4], ["cba1", "cba2", "cba3", "cba4"]);
+    assert!(open.keys[4..].iter().all(|k| k.starts_with("kb-")), "{:?}", open.keys);
+    let neither: Vec<&str> = b
+        .keys
+        .keys
+        .iter()
+        .filter(|k| !k.is_plug())
+        .map(|k| k.name)
+        .filter(|k| !open.keys.contains(k) && !closed.keys.contains(k))
+        .collect();
+    assert_eq!(neither, ["hook", "special"]);
+    assert!(!open.keys.iter().any(|k| closed.keys.contains(k)));
 }

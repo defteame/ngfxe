@@ -270,6 +270,7 @@ pub static RM30_R1: Board = Board {
     legality: &[],
     bulletins: &[],
     connectors: &connectors::CONNECTORS_RM30,
+    poses: &[],
 };
 
 /// How an RM-30 build's package is read: a Data Package whose members Phoenix's resolver names for a product code, laid

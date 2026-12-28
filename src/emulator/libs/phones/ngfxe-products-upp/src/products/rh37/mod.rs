@@ -380,6 +380,7 @@ pub static RH37_6253: Board = Board {
     // the Pop-Port (no USB) and the charger plug of the folder's `parts.connector` (the system module chapter p.10,
     // p.36), the SIM holder, and the cover's contacts
     connectors: &connectors::CONNECTORS_RH37,
+    poses: &[],
 };
 
 /// How an RH-37 build's package is read: a Data Package whose members Phoenix's resolver names for a product code, laid
