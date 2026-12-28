@@ -85,11 +85,11 @@ The Nokia 6600 (NHL-10) is on the 7610's chip and runs Symbian too.
 - After a restart its *Phone and SIM* settings say *Off* for fixed dialling that is on. The page behind that line says
   *Fixed dial active*, and a number off the list is not called. This comes from the phone's own software: the card
   answers it as it answers the 7610, which says *On*.
-- A newly installed Java app can show a number instead of its name in the menu, mostly an app whose icon is small or
-  missing. The app runs all the same, and restarting the phone puts the name right. Do not install the same file over
-  it: that installation can break off, and the app is then gone from the menu.
-- Installing a Java or Symbian app can break off without a message. It leaves nothing behind, and the same file installs
-  when you open it again, with or without a restart.
+- Send apps to it over Bluetooth ([installing content](../guide/running-ngfxe.md#installing-content)). An app installed
+  from the memory card can show a number and a stand-in picture in the menu until the phone is restarted. That comes
+  from ngfxe's timing: the phone's memory takes no time here. An install from the card can also break off without a
+  message, and the app is then not in the menu. That is a fault in the phone's own software; a real 6600 should do it
+  too, but it is not proven on one.
 - *Phone content* puts files on its memory card and deletes them there, not in the phone's own memory. It lists contacts
   without their birthdays.
 - Its own browser is slow with long pages. A 120 KB web page, as its site sends it, takes the phone about two minutes to
