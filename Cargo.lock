@@ -3797,12 +3797,14 @@ version = "0.4.9"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-cpu-arm",
+ "ngfxe-cpu-c55x",
  "ngfxe-desc",
  "ngfxe-emu-bus",
  "ngfxe-emu-core",
  "ngfxe-emu-instruments",
  "ngfxe-emu-state",
  "ngfxe-ip-omap",
+ "ngfxe-isa-c55x",
  "ngfxe-part-mem",
  "ngfxe-parts",
 ]

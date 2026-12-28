@@ -61,7 +61,7 @@ fn its_card_is_the_modem_s() {
     assert_eq!(c.panels, Vec::<&str>::new());
 }
 
-/// Where nothing says the application engine is absent, the board is refused for it: no core crate runs its DSP.
+/// Where nothing says the application engine is absent, the board is refused for it: the family does not declare its DSP.
 #[test]
 fn the_board_is_refused_whole() {
     let why = "board ra2-r1 (Nokia 9500 Communicator (RA-2), the boards before HWID 6004) cannot run in this build: \

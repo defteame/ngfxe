@@ -30,9 +30,10 @@ use ngfxe_part_mem::docg3::DocG3;
 
 use crate::catchall::CatchAll;
 use crate::clocks::Tree;
+use crate::dsp::Side;
 use crate::links::Links;
 use crate::map::{Answer, BLOCKS, CONFIG, KEPT};
-use crate::wiring::{self, Net, dma, l1, l2, level1, level2, request};
+use crate::wiring::{self, Net, dma, dsp, l1, l2, level1, level2, request};
 
 /// The devices' known-limitations rows.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -75,6 +76,7 @@ macro_rules! on {
             Answer::Mmc => { let $m = $($r)+ $d.mmc; $body }
             Answer::Lcd => { let $m = $($r)+ $d.lcd; $body }
             Answer::Mailbox => { let $m = $($r)+ $d.mailbox; $body }
+            Answer::DspMmu => { let $m = $($r)+ $d.side.mmu; $body }
             Answer::Mcbsp(n) => { let $m = $($r)+ $d.mcbsps[usize::from(n) % 3]; $body }
             Answer::BootDevice => match $($r)+ $d.doc { Some($m) => $body, None => $none },
             Answer::CatchAll => $none,
@@ -144,6 +146,8 @@ pub struct Devs {
     pub mailbox: Mailbox,
     /// McBSP1, 2 and 3.
     pub mcbsps: [Mcbsp; 3],
+    /// The DSP's own blocks.
+    pub side: Box<Side>,
     /// The board's DiskOnChip, on chip select 0.
     pub doc: Option<DocG3>,
     /// The GPIO line its interrupt output is on.
@@ -163,6 +167,8 @@ pub struct Asked {
     pub requests: Vec<u16>,
     /// The watchdog reset the chip.
     pub bite: bool,
+    /// The DSP's did.
+    pub dsp_bite: bool,
 }
 
 impl Devs {
@@ -225,6 +231,7 @@ impl Devs {
                 mcbsp(pair(l1::MCBSP2, level1), dma::MCBSP2),
                 mcbsp(pair(l2::MCBSP3, level2), dma::MCBSP3),
             ],
+            side: Box::default(),
             doc: None,
             doc_line: None,
             links: None,
@@ -238,6 +245,7 @@ impl Devs {
         Nets {
             level1: &mut self.level1,
             level2: &mut self.level2,
+            side: &mut self.side,
             asked: &mut self.asked,
         }
     }
@@ -259,6 +267,7 @@ impl Devs {
                     let nets = Nets {
                         level1: &mut self.level1,
                         level2: &mut self.level2,
+                        side: &mut self.side,
                         asked: &mut self.asked,
                     };
                     cx.drain(&mut Sink { view, nets });
@@ -299,6 +308,8 @@ impl Devs {
         }
         self.lcd.clock = t.lcd;
         self.give_clocks(t);
+        let (ckctl, idlect2) = crate::dsp::clock_registers(self);
+        self.side.wire_clocks(t.dsp, ckctl, idlect2);
     }
 
     /// The clocks of the models that take a new one with their next transfer.
@@ -339,6 +350,8 @@ impl Devs {
         }
         self.gpio.reset(kind, cx);
         self.mailbox.reset(kind, cx);
+        self.side.mmu.reset(kind, cx);
+        self.side.reset(cx);
         for m in &mut self.timers {
             m.reset(kind, cx);
         }
@@ -390,6 +403,7 @@ impl Default for Devs {
 pub(crate) struct Nets<'a> {
     level1: &'a mut Intc,
     level2: &'a mut Intc,
+    side: &'a mut Side,
     asked: &'a mut Asked,
 }
 
@@ -400,9 +414,14 @@ impl Nets<'_> {
             Net::Level2(n) => {
                 self.level2.drive(n, high);
                 self.cascade();
+                if let Some(n) = dsp::second(n) {
+                    self.side.level2.drive(n, high);
+                }
             }
             Net::Dma(n) if high => self.asked.requests.push(n),
             Net::Bite if high => self.asked.bite = true,
+            Net::DspBite if high => self.asked.dsp_bite = true,
+            Net::Vector(n) if high => self.side.pulse(n),
             _ => {}
         }
     }

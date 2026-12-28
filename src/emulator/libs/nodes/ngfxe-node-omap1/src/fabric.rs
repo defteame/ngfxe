@@ -25,14 +25,16 @@ use ngfxe_emu_instruments::observer::Observer;
 use ngfxe_ip_omap::omap1::clocks::{Orders, status};
 use ngfxe_ip_omap::omap1::i2c::Op;
 use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ};
-use ngfxe_ip_omap::omap1::latches::MOD_CONF_CTRL_0;
+use ngfxe_ip_omap::omap1::latches::{MOD_CONF_CTRL_0, MPUI_CTRL};
 
 use crate::clocks::Tree;
 use crate::config::Start;
 use crate::console::Console;
 use crate::devs::{Devs, Sink};
+use crate::dsp_bus::Places;
+use crate::dsp_run::{self, Core};
 use crate::links::{self, Links};
-use crate::map::CONFIG;
+use crate::map::{CONFIG, DSP_CLKM, MPUI};
 
 /// The fabric's known-limitations rows.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -96,6 +98,16 @@ pub struct Fab {
     pub stop: Option<String>,
     /// The debug port's lines.
     pub console: Console,
+    /// The DSP's core; out of here while it runs on the fabric.
+    pub dsp: Option<Box<Core>>,
+    /// The store of the DSP subsystem's RAM.
+    pub(crate) dsp_ram: StoreId,
+    /// Whether the DSP's boot ROM is in its map: the boot mode's.
+    pub(crate) dsp_has_rom: bool,
+    /// The DSP's fetch its memory management unit refused last, and the cause.
+    pub(crate) dsp_missed: Option<(u32, u16)>,
+    /// Where the DSP's pages lie.
+    pub(crate) places: Places,
     /// Whether the models' own lines are printed.
     pub prints: bool,
     /// The time of the last access that took the bus, never before the node's.
@@ -121,6 +133,11 @@ impl Fab {
             restarted: false,
             stop: None,
             console: Console::default(),
+            dsp: Some(dsp_run::core()),
+            dsp_ram: StoreId(0),
+            dsp_has_rom: true,
+            dsp_missed: None,
+            places: Places::default(),
             prints,
             at: Time::ZERO,
             abort_source: "",
@@ -131,6 +148,12 @@ impl Fab {
             },
         };
         f.d.wire_clocks(&f.tree);
+        let dsp = crate::map::MEMORIES[crate::map::DSP_MEMORY].base;
+        if let Some(b) = f.view.region_at(dsp).and_then(|i| f.view.region(i)?.backing) {
+            f.dsp_ram = b.store;
+            // the MPU's writes there drop the code the DSP's core has decoded
+            f.stores.track_dirty(b.store, 8);
+        }
         f
     }
 
@@ -199,7 +222,7 @@ impl Fab {
     }
 
     /// `f` on the bus.
-    fn on_bus<R>(&mut self, f: impl FnOnce(&mut Bus<'_, Devs, Observer, Le>) -> R) -> R {
+    pub(crate) fn on_bus<R>(&mut self, f: impl FnOnce(&mut Bus<'_, Devs, Observer, Le>) -> R) -> R {
         f(&mut Bus {
             views: slice::from_mut(&mut self.view),
             view: 0,
@@ -222,6 +245,7 @@ impl Fab {
 
     #[inline(never)]
     fn cpu_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
+        self.dsp_first(pa);
         let ac = self.cpu_ac(ctx);
         let value = self.on_bus(|bus| match w {
             Width::W8 => u32::from(bus.read8(&ac, pa)),
@@ -236,6 +260,7 @@ impl Fab {
 
     #[inline(never)]
     fn cpu_write(&mut self, pa: u32, w: Width, value: u32, ctx: &Origin) -> Ack {
+        self.dsp_first(pa);
         let ac = self.cpu_ac(ctx);
         self.on_bus(|bus| match w {
             Width::W8 => bus.write8(&ac, pa, value as u8),
@@ -294,6 +319,9 @@ impl Fab {
         if now < self.due && !self.cx.fx.touched() {
             return;
         }
+        if self.cx.fx.touched() || now >= self.dsp_due() {
+            self.run_dsp(now);
+        }
         self.orders(now);
         let mut turns = 0;
         loop {
@@ -303,7 +331,11 @@ impl Fab {
             if bitten {
                 self.restart(Some(status::ARM_WDRST), "the watchdog reset the chip");
             }
-            if !(more || bitten) {
+            let dsp_bitten = core::mem::take(&mut self.d.asked.dsp_bite);
+            if dsp_bitten && !bitten {
+                self.restart(Some(status::DSP_WDRST), "the DSP's watchdog reset the chip");
+            }
+            if !(more || bitten || dsp_bitten) {
                 break;
             }
             turns += 1;
@@ -318,8 +350,9 @@ impl Fab {
             self.d.clkm.wake();
             self.woken = true;
         }
+        self.dsp_after_phase(now);
         let _ = self.cx.fx.take_touched();
-        self.due = self.d.next_due();
+        self.due = self.d.next_due().min(self.dsp_due());
     }
 
     /// Whether the board's other node holds the chip in reset.
@@ -350,6 +383,7 @@ impl Fab {
         self.boot = Some(start);
         self.d.start(warm, &mut self.cx);
         self.drain();
+        self.dsp_port_order(self.d.kept[MPUI].get(MPUI_CTRL));
         self.retune(self.now());
         self.restarted = true;
     }
@@ -362,6 +396,7 @@ impl Fab {
             self.d.set_clocks(&tree, now, &mut self.cx.fx);
             self.drain();
             self.mpu_clock = Some(tree.mpu);
+            self.dsp_clocks(now);
         }
     }
 
@@ -379,11 +414,17 @@ impl Fab {
             );
         }
         if o.has(Orders::DSP) {
-            crate::dsp::released(&mut self.d);
+            self.dsp_released(now);
         }
         if o.has(Orders::PERIPHERALS) && self.d.clkm.rstct2 == 0 {
             self.d.reset_peripherals(&mut self.cx);
             self.drain();
+        }
+        if self.d.kept[MPUI].take_written(MPUI_CTRL) {
+            self.dsp_port_order(self.d.kept[MPUI].get(MPUI_CTRL));
+        }
+        if self.d.kept[DSP_CLKM].take_any_written() {
+            self.dsp_clocks(now);
         }
         let moved = self.d.dpll.take_moved() || o.has(Orders::CLOCKS);
         if moved || self.d.kept[CONFIG].take_written(MOD_CONF_CTRL_0) {
@@ -488,6 +529,8 @@ impl Fab {
         self.mpu_clock = None;
         self.woken = false;
         self.restarted = false;
+        self.dsp_missed = None;
+        self.places = Places::default();
         self.due = Time::ZERO;
         self.fetch.id = u32::MAX;
     }

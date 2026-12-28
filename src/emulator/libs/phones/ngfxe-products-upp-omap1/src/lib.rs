@@ -55,7 +55,8 @@ pub static FAMILY: Family = Family {
 
 /// What the family's boards need of the crates a build of it links: the UPP node crate's die, core, DSP, power chip and
 /// RF models that the modem fits, and the OMAP1 node crate's die, core and DiskOnChip, in a machine of two nodes (the
-/// assembly's `joined`). No core crate runs the application engine's DSP, and every pairing declares that node absent.
+/// assembly's `joined`). The application engine's DSP is not declared: every pairing leaves that node out, and no board
+/// of the family runs whole yet.
 pub const CAPABILITIES: Capabilities = Capabilities {
     socs: &[SocKind::Upp, SocKind::Omap1],
     silicon: &["upp8m-v3.5-pbga173", "omap1510-helen1-v1"],

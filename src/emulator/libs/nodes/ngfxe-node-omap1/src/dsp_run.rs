@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The DSP's run beside the MPU's: its core, its time, its start and its stop (`Fab::run_dsp`).
+//!
+//! **Whose turn.** The MPU goes first and the DSP follows it. At each device phase the DSP runs up to the phase's time;
+//! before the MPU's access to a block both reach, it runs up to that access's time (`Fab::dsp_first`). So each of
+//! the DSP's accesses to such a block comes after every earlier one of the MPU's and before every later one. Plain
+//! memory is not so exact: the DSP may see a word the MPU wrote up to [`BEAT`] later in time, and the MPU sees the
+//! DSP's up to as much late (known limitations, `ngfxe-node-omap1::dsp-beat`).
+//!
+//! **No run is cut into it.** While the core executes, a device phase is due at the next whole [`BEAT`] of absolute
+//! time after the core's own. A phase that is not due and met no access leaves the DSP alone, so the end of a run, and
+//! a load, move nothing.
+//!
+//! **Its own blocks** ([`crate::dsp::Side`]) go by the core's time, not the node's. While the core waits in `IDLE`
+//! they alone say when the DSP is next due; the line that moves then wakes it at that time.
+
+use alloc::boxed::Box;
+use alloc::format;
+
+use ngfxe_cpu_c55x::{Config, Lead3, StackMode, Step, Stop};
+use ngfxe_emu_bus::{Fidelity, Rung};
+use ngfxe_emu_core::{AddrSpace, Processor, Time};
+use ngfxe_ip_omap::omap1::clocks::DSP_EN;
+use ngfxe_isa_c55x::Unknown;
+
+use crate::dsp::{Boot, CPU_DOMAIN, DOMAINS, Does, boot_mode, clock_registers};
+use crate::fabric::Fab;
+
+/// The run's known-limitations row.
+#[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
+const DEBT: &[Fidelity] = &[
+    // plain memory both processors use is exchanged a beat at a time; the DSP's memories have no waits
+    Fidelity {
+        device: "dsp-beat",
+        rung: Rung::L1,
+        target: Rung::L2,
+    },
+];
+
+/// The DSP's core on this fabric.
+pub type Core = Lead3<Fab>;
+
+/// The longest the two processors run apart, in master ticks: a microsecond.
+pub const BEAT: u64 = crate::TIME_BASE.master_hz() / 1_000_000;
+
+/// Turns of the core at one time before its own blocks are called endless.
+const TURNS: u32 = 256;
+
+/// A core of the chip's DSP: a C55x of revision 2 \[C:doc: SPRU890A §1.1\].
+pub(crate) fn core() -> Box<Core> {
+    Box::new(Lead3::new(Config::rev2()))
+}
+
+impl Fab {
+    /// When the DSP next needs the node.
+    pub(crate) fn dsp_due(&self) -> Time {
+        let side = &self.d.side;
+        let Some(core) = self.dsp.as_deref().filter(|_| side.runs()) else {
+            return Time::NEVER;
+        };
+        if side.s.asleep || side.mmu.held() {
+            return side.next_due();
+        }
+        Time((core.local().0 / BEAT + 1) * BEAT)
+    }
+
+    /// The DSP brought to the time of the access the MPU is about to make to a block both reach.
+    #[inline]
+    pub(crate) fn dsp_first(&mut self, pa: u32) {
+        if self.d.side.runs() && crate::map::shared(pa) {
+            self.run_dsp(self.reached());
+        }
+    }
+
+    /// The DSP brought to `to`.
+    pub(crate) fn run_dsp(&mut self, to: Time) {
+        if !self.d.side.runs() {
+            return;
+        }
+        // out of the fabric while it runs on it
+        let Some(mut core) = self.dsp.take() else { return };
+        let touched = self.cx.fx.take_touched();
+        self.dsp_sees(&mut core);
+        self.dsp_to(&mut core, to);
+        self.dsp = Some(core);
+        let _ = self.cx.fx.take_touched();
+        if touched {
+            self.cx.fx.touch();
+        }
+    }
+
+    fn dsp_to(&mut self, core: &mut Core, to: Time) {
+        let mut turns = 0;
+        while self.stop.is_none() {
+            let side = &mut self.d.side;
+            let waits = side.s.asleep || side.mmu.held();
+            let (from, due) = (core.local(), side.next_due());
+            if waits && due > to {
+                if !side.s.asleep && from < to {
+                    // the pipeline stands until the MPU has seen to the fault
+                    core.set_local(to);
+                }
+                return;
+            }
+            if !waits && from >= to {
+                return;
+            }
+            let at = if waits { due.max(from) } else { from };
+            if due <= at {
+                turns += 1;
+                if turns == TURNS {
+                    self.cx
+                        .fx
+                        .invariant("the DSP's own blocks found work at one time without end (loop cut)");
+                    return;
+                }
+                side.advance(at, &mut self.cx);
+                self.drain();
+                if waits {
+                    self.dsp_wakes(core, at);
+                }
+                continue;
+            }
+            turns = 0;
+            self.dsp_bundles(core, to.min(due));
+        }
+    }
+
+    /// The core's bundles that start before `limit`, up to one that reached a port.
+    fn dsp_bundles(&mut self, core: &mut Core, limit: Time) {
+        let lines = self.d.side.lines(self.d.mailbox.flags);
+        core.set_irq_inputs(lines);
+        while core.local() < limit {
+            self.d.side.at = core.local();
+            match core.step(self) {
+                Step::Ran => {
+                    if self.d.side.s.istr & CPU_DOMAIN != 0 && !core.regs().idle {
+                        // the interrupt it took ends the core's idle and no other domain's
+                        self.d.side.s.istr &= !CPU_DOMAIN;
+                        self.d.clkm.dsp_idle = false;
+                    }
+                }
+                Step::Idle if core.stalled() => return,
+                Step::Idle => {
+                    let s = &mut self.d.side.s;
+                    (s.asleep, s.seen) = (true, lines.0);
+                    return;
+                }
+                Step::Stopped => {
+                    self.dsp_stops(core);
+                    return;
+                }
+            }
+            if self.cx.fx.take_touched() {
+                self.drain();
+                return;
+            }
+        }
+    }
+
+    /// A core that waits goes on at `t`, if a line has moved since it went to wait.
+    fn dsp_wakes(&mut self, core: &mut Core, t: Time) {
+        let lines = self.d.side.lines(self.d.mailbox.flags).0;
+        let s = &mut self.d.side.s;
+        if s.asleep && lines != s.seen {
+            s.asleep = false;
+            if core.local() < t {
+                core.set_local(t);
+            }
+        }
+    }
+
+    /// The same at the end of a device phase, for the lines the phase moved.
+    pub(crate) fn dsp_after_phase(&mut self, now: Time) {
+        if !self.d.side.runs() {
+            return;
+        }
+        let Some(mut core) = self.dsp.take() else { return };
+        self.dsp_wakes(&mut core, now);
+        self.dsp = Some(core);
+    }
+
+    /// The core stopped: a fetch its memory management unit has no entry for waits for the MPU; anything else stops
+    /// the run in words.
+    fn dsp_stops(&mut self, core: &mut Core) {
+        let Some(report) = core.take_stop() else { return };
+        let fetch = matches!(
+            report.stop,
+            Stop::Unknown(Unknown::Truncated(_))
+                | Stop::Unmapped {
+                    space: AddrSpace::Program,
+                    ..
+                }
+        );
+        if let Some((at, cause)) = self.dsp_missed.take().filter(|_| fetch) {
+            self.d.side.mmu.faults(at, cause, &mut self.cx.fx);
+            self.drain();
+            return;
+        }
+        if self.stop.is_none() {
+            self.stop = Some(format!("the application processor's DSP: {report}"));
+        }
+    }
+
+    /// The MPU put the DSP in reset or let it out of it, at `now`.
+    pub(crate) fn dsp_released(&mut self, now: Time) {
+        let on = self.d.clkm.rstct1 & DSP_EN != 0;
+        let does = Does::of(self.d.side.s.does);
+        if on && does != Does::Held {
+            return;
+        }
+        self.d.side.reset(&mut self.cx);
+        self.d.clkm.dsp_idle = false;
+        self.drain();
+        if !on {
+            return;
+        }
+        let Some(mut core) = self.dsp.take() else { return };
+        core.hardware_reset();
+        core.flush_code();
+        core.set_local(now);
+        let boot = Boot::of(boot_mode(&self.d));
+        self.dsp_has_rom = boot != Boot::Vector;
+        self.d.side.s.does = match boot {
+            Boot::Idle => {
+                self.d.side.s.icr = DOMAINS;
+                self.d.side.s.istr = DOMAINS;
+                self.d.clkm.dsp_idle = true;
+                Does::Rests
+            }
+            Boot::Reserved => Does::Held,
+            Boot::Vector => Does::Runs,
+            Boot::Goes(to) => {
+                core.force_pc(to);
+                let r = core.regs_mut();
+                (r.sp, r.ssp) = (0xA0, 0xC0);
+                (r.sp_init, r.ssp_init) = (true, true);
+                r.stack = StackMode::DualFast;
+                Does::Runs
+            }
+        } as u8;
+        self.dsp = Some(core);
+        self.dsp_clocks(now);
+    }
+
+    /// The clocks of the DSP's core and its own blocks are the registers', from `now` on.
+    pub(crate) fn dsp_clocks(&mut self, now: Time) {
+        let clock = self.tree.dsp;
+        if self.d.side.clock != clock {
+            if let Some(core) = self.dsp.as_deref_mut() {
+                if self.d.side.clock.is_none() && core.local() < now {
+                    // it stood until now
+                    core.set_local(now);
+                }
+                if let Some(c) = clock {
+                    let (num, den) = c.ratio();
+                    core.set_rate(num, den);
+                }
+            }
+            self.d.side.clock = clock;
+        }
+        let (ckctl, idlect2) = clock_registers(&self.d);
+        self.d.side.set_clocks(ckctl, idlect2, now, &mut self.cx.fx);
+        self.drain();
+    }
+}

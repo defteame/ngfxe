@@ -5,8 +5,8 @@
 //! board's. An address in none of them decodes nowhere: the access is counted, a read gives 0.
 
 use ngfxe_ip_omap::omap1::{
-    clocks, dma, gpio, i2c, intc, latches, lcd, mailbox, mcbsp, mmc, mpuio, rtc, timer, timer32k, uart, ulpd, uwire,
-    watchdog,
+    clocks, dma, dsp, gpio, i2c, intc, latches, lcd, mailbox, mcbsp, mmc, mpuio, rtc, timer, timer32k, uart, ulpd,
+    uwire, watchdog,
 };
 
 /// What answers a block's registers.
@@ -50,6 +50,8 @@ pub enum Answer {
     Lcd,
     /// The mailboxes.
     Mailbox,
+    /// The DSP's memory management unit.
+    DspMmu,
     /// A buffered serial port: 0, 1 or 2 for McBSP1, 2 and 3.
     Mcbsp(u8),
     /// The boot device's chip select: the board's DiskOnChip, or nothing fitted, logged as [`Answer::CatchAll`] is.
@@ -99,12 +101,27 @@ pub static KEPT: [&latches::Block; 10] = [
 ];
 /// The configuration module's place in [`KEPT`].
 pub const CONFIG: usize = 0;
+/// The traffic controller's.
+pub const TRAFFIC: usize = 1;
 /// The MPU's port into the DSP's.
 pub const MPUI: usize = 4;
+/// The DSP's clock manager's.
+pub const DSP_CLKM: usize = 7;
 
 const fn kept(n: u8) -> Block {
     let b = KEPT[n as usize];
     block(b.name, b.base, b.size, Answer::Kept(n))
+}
+
+/// Whether the block at `pa` is one the DSP reaches too, or one whose registers say how the DSP runs.
+#[must_use]
+pub const fn shared(pa: u32) -> bool {
+    // the window on the DSP's ports, 128 KiB
+    pa >> 17 == 0xE100_0000 >> 17
+        || matches!(
+            pa & !0xFF,
+            gpio::BASE | mailbox::BASE | 0xFFFE_C900 | 0xFFFE_CC00 | clocks::CLKM_BASE | dsp::mmu::BASE
+        )
 }
 
 /// The size of a chip select.
@@ -160,7 +177,7 @@ pub static BLOCKS: &[Block] = &[
     kept(1),
     block("clock manager", clocks::CLKM_BASE, clocks::SIZE, Answer::Clkm),
     block("DPLL1", clocks::DPLL1_BASE, clocks::SIZE, Answer::Dpll),
-    catch_all("DSP MMU", 0xFFFE_D200, 0x100),
+    block("DSP MMU", dsp::mmu::BASE, dsp::mmu::SIZE, Answer::DspMmu),
     kept(3),
     kept(8),
     block("system DMA", dma::BASE, dma::SIZE, Answer::Dma),
@@ -203,6 +220,9 @@ pub static MEMORIES: [Memory; 3] = [
     },
 ];
 
+/// The DSP's memory's place in [`MEMORIES`].
+pub const DSP_MEMORY: usize = 2;
+
 /// The row of the block `answer` answers.
 #[must_use]
 pub fn row(answer: Answer) -> Option<usize> {
@@ -233,6 +253,11 @@ mod tests {
             }
         }
         assert_eq!((KEPT[CONFIG].name, KEPT[MPUI].name), ("configuration", "MPUI"));
+        assert_eq!(
+            (KEPT[TRAFFIC].name, KEPT[DSP_CLKM].name),
+            ("traffic controller", "DSP clock manager")
+        );
+        assert!(shared(KEPT[MPUI].base) && shared(KEPT[TRAFFIC].base) && shared(KEPT[DSP_CLKM].base));
         for n in 0..KEPT.len() as u8 {
             assert!(row(Answer::Kept(n)).is_some(), "{}", KEPT[usize::from(n)].name);
         }

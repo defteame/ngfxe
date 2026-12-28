@@ -1,0 +1,412 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The DSP's bus \[C:doc: SPRS197 §3.3.3 and tables 3-7 to 3-13; SPRU890A chapters 6, 9 and 10\].
+//!
+//! **Memory**, by the program's byte address. The first 160 KiB are the subsystem's dual-access and single-access RAMs,
+//! which the MPU reaches through its port. The last 32 KiB are the boot ROM, not at hand, unless the boot mode is 0.
+//! Everything between leaves the subsystem through the DSP's memory management unit, which the MPU programs, into the
+//! chip's map; where that is a memory of the chip the access is made, a device's register is refused.
+//!
+//! **Byte order.** A store here holds the bytes as the MPU sees them. The DSP's word at a word address is the MPU's
+//! halfword at the same place, or that with its bytes exchanged, as two registers say: the MPU's port for the
+//! subsystem's RAM ([`crate::dsp::State::swapped`]), the traffic controller's `ENDIANISM` for the rest
+//! ([`Order`]). An instruction fetch leaves the subsystem as 32 bits.
+//!
+//! **Ports.** A block of the DSP's own is a model of [`crate::dsp::Side`]. The clock manager and the serial ports are
+//! the chip's one block, reached through the MPU's window on the same registers. The mailboxes have a side for each
+//! processor. The rest is kept or logged (known limitations, `ngfxe-node-omap1::dsp-ports`).
+
+use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, CoreFacts, LineFall, VectorSlot};
+use ngfxe_emu_bus::Device;
+use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, AccessKind, AddrSpace, Origin, StoreId, Stream, Width};
+use ngfxe_ip_omap::omap1::dsp::port;
+use ngfxe_ip_omap::omap1::latches::ENDIANISM;
+use ngfxe_ip_omap::omap1::mailbox::Mailbox;
+
+use crate::dsp::{CPU_DOMAIN, DMA_WORDS, DOMAINS};
+use crate::dsp_run::Core;
+use crate::fabric::Fab;
+use crate::map::{DSP_CLKM, TRAFFIC};
+
+/// The subsystem's RAM: the dual-access 64 KiB and the single-access 96 KiB behind them.
+pub const RAM: u32 = 160 << 10;
+/// Where the boot ROM starts.
+pub const ROM: u32 = 0xFF_8000;
+/// The MPU's window on the DSP's ports, two bytes a port.
+const WINDOW: u32 = 0xE100_0000;
+/// A page of [`Places`].
+const PAGE: u32 = 1 << 12;
+
+/// How the traffic controller lays the bytes of the DSP's words into the MPU's memory \[C:doc: SPRU890A tables 87 and
+/// 88\].
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum Order {
+    /// No conversion: a halfword, and a word of an access of 32 bits, has the MPU's value.
+    Values,
+    /// The bytes and the halfwords exchanged: each byte at its own address.
+    Bytes,
+    /// The halfwords exchanged: each halfword at its own address, with the MPU's value.
+    Halfwords,
+}
+
+impl Order {
+    /// The order `ENDIANISM` gives.
+    #[must_use]
+    pub const fn of(endianism: u32) -> Order {
+        match endianism & 3 {
+            1 => Order::Bytes,
+            3 => Order::Halfwords,
+            _ => Order::Values,
+        }
+    }
+
+    /// What the address of a byte of the DSP's word is exclusive-ored with. An access of 32 bits is made here as two
+    /// of 16, so with no conversion its halfwords are not exchanged \[S\].
+    const fn data(self) -> u32 {
+        match self {
+            Order::Bytes => 0,
+            Order::Values | Order::Halfwords => 1,
+        }
+    }
+
+    /// The same for an instruction's byte.
+    const fn fetch(self) -> u32 {
+        match self {
+            Order::Values => 3,
+            Order::Bytes => 0,
+            Order::Halfwords => 1,
+        }
+    }
+}
+
+/// Where the DSP's pages outside the subsystem lie, as last looked up: no state, dropped where the management unit's
+/// entries change.
+#[derive(Clone, Debug)]
+pub struct Places {
+    pages: [Place; 64],
+    /// The order the traffic controller lays bytes in.
+    order: Order,
+}
+
+/// A page: the DSP's page number above the write's bit, its store and the offset there.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+struct Place {
+    page: u32,
+    store: StoreId,
+    offset: u32,
+}
+
+/// No page.
+const NONE: Place = Place {
+    page: u32::MAX,
+    store: StoreId(0),
+    offset: 0,
+};
+
+impl Default for Places {
+    fn default() -> Places {
+        Places {
+            pages: [NONE; 64],
+            order: Order::Values,
+        }
+    }
+}
+
+impl Fab {
+    /// What the MPU changed of the DSP's memory since the DSP last ran, seen by its core: words of the subsystem's RAM
+    /// it wrote; the management unit's entries and the traffic controller's order.
+    pub(crate) fn dsp_sees(&mut self, core: &mut Core) {
+        let order = Order::of(self.d.kept[TRAFFIC].get(ENDIANISM));
+        if self.d.side.mmu.take_changed() || order != self.places.order {
+            self.places = Places {
+                order,
+                ..Places::default()
+            };
+            core.flush_code();
+        }
+        let Some(map) = self.stores.dirty_mut(self.dsp_ram) else {
+            return;
+        };
+        let bytes = 1 << map.shift();
+        let mut any = false;
+        for c in map.chunks() {
+            let lo = c as u32 * bytes;
+            core.invalidate(lo, lo + bytes);
+            any = true;
+        }
+        if any {
+            map.clear();
+        }
+    }
+
+    /// The bytes of the subsystem's RAM exchanged in each halfword, where the MPU's port begins or ends to exchange
+    /// them: the DSP's words stay what they are, the MPU sees them the other way.
+    pub(crate) fn dsp_port_order(&mut self, ctrl: u32) {
+        // `BYTE_SWAP`: 10 all accesses, 11 the memory's alone [C:doc: SPRU890A table 90]
+        let swapped = ctrl >> 17 & 1 != 0;
+        if swapped != self.d.side.s.swapped {
+            self.d.side.s.swapped = swapped;
+            for [a, b] in self.stores.bytes_mut(self.dsp_ram).as_chunks_mut::<2>().0 {
+                core::mem::swap(a, b);
+            }
+        }
+    }
+
+    /// Where the DSP's byte `at` outside the subsystem lies: its store and the offset there.
+    fn dsp_outside(&mut self, at: u32, write: bool) -> Result<(StoreId, u32), Missed> {
+        let page = ((at / PAGE) << 1) | u32::from(write);
+        let n = (page % 64) as usize;
+        let known = self.places.pages[n];
+        if known.page == page {
+            return Ok((known.store, known.offset + at % PAGE));
+        }
+        let (pa, last) = self.d.side.mmu.translate(at, write).map_err(Missed::Fault)?;
+        let region = self.view.region_at(pa).and_then(|i| self.view.region(i));
+        let Some((r, b)) = region.and_then(|r| Some((r, r.backing?))) else {
+            return Err(Missed::Nothing);
+        };
+        let offset = b.offset + (pa - r.base);
+        // the page whole behind one entry and in one memory is kept
+        let (first, to_end) = (at % PAGE, PAGE - 1 - at % PAGE);
+        let whole = at + to_end <= last
+            && self.d.side.mmu.translate(at - first, write).ok().map(|x| x.0) == Some(pa.wrapping_sub(first))
+            && pa.wrapping_sub(first) >= r.base
+            && u64::from(pa) + u64::from(to_end) < u64::from(r.base) + u64::from(r.size);
+        if whole {
+            self.places.pages[n] = Place {
+                page,
+                store: b.store,
+                offset: offset - first,
+            };
+        }
+        Ok((b.store, offset))
+    }
+
+    /// Where the DSP's word at byte `b` lies, and what exchanges its bytes.
+    fn dsp_word(&mut self, b: u32, write: bool) -> Result<(StoreId, u32, u32), BusFault> {
+        if b < RAM {
+            return Ok((self.dsp_ram, b, u32::from(!self.d.side.s.swapped)));
+        }
+        if self.dsp_rom(b) {
+            return Err(BusFault::Unmapped);
+        }
+        match self.dsp_outside(b, write) {
+            Ok((store, at)) => Ok((store, at, self.places.order.data())),
+            Err(Missed::Nothing) => Err(BusFault::Unmapped),
+            Err(Missed::Fault(cause)) => {
+                self.d.side.mmu.faults(b, cause, &mut self.cx.fx);
+                self.cx.fx.touch();
+                self.drain();
+                Err(BusFault::Stall)
+            }
+        }
+    }
+
+    /// Whether the DSP's byte `b` is the boot ROM's.
+    const fn dsp_rom(&self, b: u32) -> bool {
+        b >= ROM && self.dsp_has_rom
+    }
+
+    /// The context of the DSP's access by the bundle at `pc`.
+    const fn dsp_ac(&self, pc: u32) -> AccessCtx {
+        AccessCtx {
+            master: crate::masters::DSP,
+            origin: Origin { pc, lr: 0, mode: 0 },
+            attrs: AccessAttrs::CPU,
+            time: self.d.side.at,
+        }
+    }
+
+    /// A word at `port`, read, or `value` written.
+    fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> u16 {
+        // the core returns after this bundle: a line or a due may have moved
+        self.cx.fx.touch();
+        let ac = self.dsp_ac(pc);
+        let kind = if value.is_some() {
+            AccessKind::Write
+        } else {
+            AccessKind::Read
+        };
+        let word = u32::from(port % port::WINDOW);
+        // two bytes of offset a word; four where the registers are kept
+        let near = Access::new(&ac, AddrSpace::Io, 2 * word, Width::W16, kind);
+        let wide = Access::new(&ac, AddrSpace::Io, 4 * word, Width::W16, kind);
+        let (side, fx) = (&mut self.d.side, &mut self.cx.fx);
+        macro_rules! at {
+            ($m:expr, $a:expr) => {
+                match value {
+                    Some(v) => {
+                        Device::write($m, $a, u32::from(v), fx);
+                        v
+                    }
+                    None => Device::read($m, $a, fx) as u16,
+                }
+            };
+        }
+        match port & !(port::WINDOW - 1) {
+            port::BRIDGE => match (word, value) {
+                (0, Some(v)) => side.s.bridge = v,
+                (0, None) => return side.s.bridge,
+                (1, Some(v)) => side.s.icr = v & DOMAINS,
+                (1, None) => return side.s.icr,
+                (2, None) => return side.s.istr,
+                (2, Some(_)) => fx.count_ro_write(),
+                _ => fx.count_unknown(value.is_some()),
+            },
+            port::EMIF => return at!(&mut side.kept[0], &wide),
+            port::ICACHE => return at!(&mut side.kept[1], &wide),
+            port::INTERFACE => return at!(&mut side.kept[2], &wide),
+            port::UART_SWITCH => return at!(&mut side.kept[3], &wide),
+            p if port::TIMERS.contains(&p) => {
+                let n = port::TIMERS.iter().position(|t| *t == p).unwrap_or(0);
+                return at!(&mut side.timers[n], &near);
+            }
+            port::WATCHDOG => return at!(&mut side.watchdog, &near),
+            port::LEVEL2 => return at!(&mut side.level2, &near),
+            port::DMA if (word as usize) < DMA_WORDS => {
+                side.ports.note(port, value.is_some(), pc);
+                let r = &mut side.s.dma[word as usize];
+                if let Some(v) = value {
+                    *r = v;
+                }
+                return *r;
+            }
+            port::MAILBOX => {
+                let Some((n, part)) = Mailbox::place(2 * word) else {
+                    fx.count_unknown(value.is_some());
+                    return 0;
+                };
+                match value {
+                    Some(v) => self.d.mailbox.dsp_write(n, part, v, fx),
+                    None => return self.d.mailbox.dsp_read(n, part, fx),
+                }
+            }
+            port::CLOCKS | 0x8C00 | 0xB800 => {
+                let pa = WINDOW + 2 * u32::from(port);
+                return self.on_bus(|bus| match value {
+                    Some(v) => {
+                        bus.write16(&ac, pa, v);
+                        v
+                    }
+                    None => bus.read16(&ac, pa),
+                });
+            }
+            _ => {
+                side.ports.note(port, value.is_some(), pc);
+                fx.count_unknown(value.is_some());
+            }
+        }
+        0
+    }
+}
+
+/// Why an address outside the subsystem has no place.
+enum Missed {
+    /// The management unit's cause.
+    Fault(u16),
+    /// No memory of the chip is behind it.
+    Nothing,
+}
+
+impl C55xBus for Fab {
+    /// A vector's bytes 4 to 7 hold an instruction the phones' operating system runs: each writes its interrupt's
+    /// number, `MOV #n, mmap(@37h)`, which the common handlers read \[C:fw\]. An input that falls and rises again
+    /// between two bundles asks again ([`LineFall`]).
+    const CORE: CoreFacts = CoreFacts {
+        vector_slot: VectorSlot::Executed,
+        line_fall: LineFall::AtOnce,
+        ..CoreFacts::REFERENCE
+    };
+
+    fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
+        for (n, out) in buf.iter_mut().enumerate() {
+            let b = addr.wrapping_add(n as u32) & 0xFF_FFFF;
+            let (store, at) = if b < RAM {
+                (self.dsp_ram, b ^ u32::from(!self.d.side.s.swapped))
+            } else if self.dsp_rom(b) {
+                return n;
+            } else {
+                let x = self.places.order.fetch();
+                match self.dsp_outside(b ^ x, false) {
+                    Ok(place) => place,
+                    Err(Missed::Nothing) => return n,
+                    Err(Missed::Fault(cause)) => {
+                        self.dsp_missed = Some((b, cause));
+                        return n;
+                    }
+                }
+            };
+            let Some(&x) = self.stores.bytes(store).get(at as usize) else {
+                return n;
+            };
+            *out = x;
+        }
+        self.dsp_missed = None;
+        buf.len()
+    }
+
+    #[inline]
+    fn read(&mut self, word: u32, _: Origin) -> Result<u16, BusFault> {
+        let (store, at, x) = self.dsp_word(word << 1, false)?;
+        let at = at as usize;
+        match self.stores.bytes(store).get(at..at + 2) {
+            Some(&[a, b]) if x == 0 => Ok(u16::from_be_bytes([a, b])),
+            Some(&[a, b]) => Ok(u16::from_le_bytes([a, b])),
+            _ => Err(BusFault::Unmapped),
+        }
+    }
+
+    #[inline]
+    fn write(&mut self, word: u32, value: u16, _: Origin) -> Result<(), BusFault> {
+        let (store, at, x) = self.dsp_word(word << 1, true)?;
+        let at = at as usize;
+        let Some(to) = self.stores.bytes_mut(store).get_mut(at..at + 2) else {
+            return Err(BusFault::Unmapped);
+        };
+        to.copy_from_slice(&if x == 0 {
+            value.to_be_bytes()
+        } else {
+            value.to_le_bytes()
+        });
+        Ok(())
+    }
+
+    fn io_read(&mut self, port: u16, at: Origin) -> Result<u16, BusFault> {
+        Ok(self.dsp_port(port, None, at.pc))
+    }
+
+    fn io_write(&mut self, port: u16, value: u16, at: Origin) -> Result<(), BusFault> {
+        self.dsp_port(port, Some(value), at.pc);
+        if port & !(port::WINDOW - 1) == port::CLOCKS && self.d.kept[DSP_CLKM].take_any_written() {
+            let (ckctl, idlect2) = crate::dsp::clock_registers(&self.d);
+            let at = self.d.side.at;
+            self.d.side.set_clocks(ckctl, idlect2, at, &mut self.cx.fx);
+        }
+        Ok(())
+    }
+
+    fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
+        if self.prints {
+            self.cx.fx.print(Stream::Stderr, format_args!("dsp       {e}"));
+        }
+        Ok(())
+    }
+
+    /// The configuration becomes the status, and the core waits if its own domain is in it \[C:doc: SPRU890A
+    /// §12.3.2.2\].
+    fn idle(&mut self) -> Option<bool> {
+        let s = &mut self.d.side.s;
+        s.istr = s.icr;
+        self.d.clkm.dsp_idle = s.istr == DOMAINS;
+        Some(s.istr & CPU_DOMAIN != 0)
+    }
+
+    /// With the management unit on, an entry may be missing.
+    fn may_stall(&mut self) -> bool {
+        self.d.side.mmu.on()
+    }
+
+    fn entry_may_stall(&mut self) -> bool {
+        self.d.side.mmu.on()
+    }
+}

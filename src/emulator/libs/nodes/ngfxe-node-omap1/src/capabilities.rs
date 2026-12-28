@@ -14,7 +14,7 @@ pub const REVISIONS: &[&str] = &["omap1510-helen1-v1"];
 /// The MPU's core: TI's TI925T, little-endian (`ngfxe-cpu-arm`'s `Ti925tPagesLe`).
 pub const CORES: &[(CoreKind, Endian)] = &[(CoreKind::Ti925t, Endian::Le)];
 
-/// The DSP's megacell, whose memories the map holds and whose core is held ([`crate::dsp`]).
+/// The DSP's megacell ([`crate::dsp`]).
 pub const MEGACELLS: &[MegacellKind] = &[MegacellKind::OmapSubsystem];
 
 /// The part models a board's part names and the builder answers: the DiskOnChip.

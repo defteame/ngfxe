@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! [`Omap1Node`]: the MPU on its fabric, the DSP held, the snapshot sections, and the node's run beside a step node.
+//! [`Omap1Node`]: the MPU and the DSP on their fabric, the snapshot sections, and the node's run beside a step node.
 //!
 //! **The links** ([`crate::links`]). The run ends at whatever the node has to tell the board's other node, so that it
 //! leaves with the node's time; what arrives acts at once.
@@ -12,7 +12,7 @@
 //! past that end. A waiting MPU passes the time to the next due at once, and so does one whose clock the clock manager
 //! stopped, which goes on from the interrupt that starts it.
 //!
-//! **The DSP** is held: its memory and its peripherals answer the MPU, no instruction of it runs ([`crate::dsp`]).
+//! **The DSP** follows the MPU inside the device phase ([`crate::dsp_run`]).
 
 use alloc::boxed::Box;
 use alloc::format;
@@ -34,6 +34,7 @@ use ngfxe_ip_omap::omap1;
 use ngfxe_part_mem::docg3;
 
 use crate::config::Start;
+use crate::dsp;
 use crate::fabric::Fab;
 use crate::links::{self, Purx, port};
 use crate::map::KEPT;
@@ -66,6 +67,13 @@ enum Sec {
     Lcd,
     Mailbox,
     Mcbsp(u8),
+    /// The DSP's subsystem beside its blocks.
+    Side,
+    DspMmu,
+    DspLevel2,
+    DspTimer(u8),
+    DspWatchdog,
+    DspKept(u8),
     /// The DiskOnChip, where the board has one.
     Doc,
     /// Its array: the node's medium.
@@ -73,6 +81,7 @@ enum Sec {
     /// The links to the board's other node, where it has one.
     Links,
     Cpu,
+    Dsp,
 }
 
 /// The kept blocks' section places, in [`KEPT`]'s order.
@@ -91,6 +100,10 @@ const KEPT_PLACES: [&str; KEPT.len()] = [
 
 /// The section places of three of a kind.
 const THREE: [&str; 3] = ["1", "2", "3"];
+/// The DSP's timers'.
+const DSP_THREE: [&str; 3] = ["dsp1", "dsp2", "dsp3"];
+/// Its kept blocks', in [`dsp::KEPT`]'s order.
+const DSP_KEPT_PLACES: [&str; dsp::KEPT.len()] = ["dsp-emif", "dsp-icache", "dsp-interface", "dsp-uart-switch"];
 
 /// The OMAP1 node.
 pub struct Omap1Node {
@@ -177,6 +190,14 @@ impl Omap1Node {
         if f.held() {
             mpu.domain.gate.hold(GateReasons::RESET);
         }
+        let side = &f.d.side;
+        let agent = &mut self.agents[1];
+        agent.domain = f.tree.dsp.unwrap_or(f.tree.mpu);
+        if !side.runs() {
+            agent.domain.gate.hold(GateReasons::HOLD);
+        } else if side.s.asleep {
+            agent.domain.gate.hold(GateReasons::IDLE);
+        }
     }
 
     /// An item at one of the node's link ports ([`crate::links::port`]), at the node's time.
@@ -239,7 +260,7 @@ impl Omap1Node {
                 f.console.unfinished()
             ));
         }
-        lines.push(crate::dsp::line(&f.d));
+        dsp::lines(&f.d, f.dsp.as_deref(), &mut lines);
         if let Some(doc) = &f.d.doc {
             lines.push(format!(
                 "mdoc      {} page read(s), {} program(s), {} erase(s), {} command(s) not modelled",
@@ -306,6 +327,21 @@ fn sections(doc: bool, links: bool) -> SectionTable<Sec> {
         t.add_at(Sec::Links, Place::ONLY, &links::SECTION);
     }
     t.add_at(Sec::Cpu, Place::core(crate::AGENTS[0]), &ngfxe_cpu_arm::arch::SECTION);
+    t.add_at(Sec::Side, Place::ONLY, &dsp::SECTION);
+    t.add_at(Sec::DspMmu, Place::ONLY, &omap1::dsp::mmu::SECTION);
+    t.add_at(Sec::DspLevel2, Place::instance("dsp"), &omap1::intc::SECTION);
+    for (n, place) in DSP_THREE.into_iter().enumerate() {
+        t.add_at(
+            Sec::DspTimer(n as u8),
+            Place::instance(place),
+            &omap1::dsp::timer::SECTION,
+        );
+    }
+    t.add_at(Sec::DspWatchdog, Place::instance("dsp"), &omap1::watchdog::SECTION);
+    for (n, place) in DSP_KEPT_PLACES.into_iter().enumerate() {
+        t.add_at(Sec::DspKept(n as u8), Place::instance(place), &omap1::latches::SECTION);
+    }
+    t.add_at(Sec::Dsp, Place::core(crate::AGENTS[1]), &ngfxe_cpu_c55x::LEAD3_SECTION);
     t
 }
 
@@ -392,6 +428,17 @@ impl Node for Omap1Node {
                 }
             }
             Sec::Cpu => Processor::visit(&mut *self.cpu, v),
+            Sec::Side => d.side.s.visit(v),
+            Sec::DspMmu => d.side.mmu.visit(v),
+            Sec::DspLevel2 => d.side.level2.handler.visit(v),
+            Sec::DspTimer(n) => d.side.timers[usize::from(n) % 3].visit(v),
+            Sec::DspWatchdog => d.side.watchdog.visit(v),
+            Sec::DspKept(n) => d.side.kept[usize::from(n) % dsp::KEPT.len()].visit(v),
+            Sec::Dsp => {
+                if let Some(core) = f.dsp.as_deref_mut() {
+                    Processor::visit(core, v);
+                }
+            }
         }
     }
 

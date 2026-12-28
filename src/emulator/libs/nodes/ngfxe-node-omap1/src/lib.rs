@@ -7,8 +7,9 @@
 //! The chip holds a TI925T, the MPU, and a C55x DSP with TI's megacell around it. The crate builds the MPU's machine
 //! ([`Omap1Builder`], [`Omap1Node`]): the core on its page MMU, the SDRAM, the internal SRAM and the DSP's memory as
 //! the MPU sees it, and the chip's register blocks by TI's documents, each a model of `ngfxe-ip-omap` or a catch-all
-//! that logs its accesses ([`map`], [`catchall`]). The DSP does not run: its peripherals answer the MPU, and of its
-//! core there is its boot ROM's idle path alone ([`dsp`]).
+//! that logs its accesses ([`map`], [`catchall`]). The DSP is the C55x core of the modems' DSPs in its second revision,
+//! with the memories, the management unit and the blocks TI puts around it here ([`mod@dsp`], [`dsp_bus`],
+//! [`dsp_run`]).
 //!
 //! **Time.** The node's tick is the master's: the MPU runs in batches that end where a device is next due or right
 //! after an instruction that reached one, whose accesses carry that instruction's own time ([`fabric`], [`node`]). The
@@ -39,6 +40,8 @@ pub mod config;
 pub mod console;
 pub mod devs;
 pub mod dsp;
+pub mod dsp_bus;
+pub mod dsp_run;
 pub mod fabric;
 pub mod flash_host;
 pub mod links;

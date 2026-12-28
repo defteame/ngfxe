@@ -17,12 +17,15 @@ workspace = true
 ngfxe-bytes = { workspace = true }
 # the board and node the assembly resolved
 ngfxe-desc = { workspace = true }
-# the machine: the core, the bus, the snapshot sections and the run's instruments
+# the machine: the cores, the bus, the snapshot sections and the run's instruments
 ngfxe-cpu-arm = { workspace = true }
+ngfxe-cpu-c55x = { workspace = true }
 ngfxe-emu-bus = { workspace = true }
 ngfxe-emu-core = { workspace = true }
 ngfxe-emu-instruments = { workspace = true }
 ngfxe-emu-state = { workspace = true }
+# why the DSP's core stopped
+ngfxe-isa-c55x = { workspace = true }
 # the chip's blocks
 ngfxe-ip-omap = { workspace = true }
 # the board's DiskOnChip

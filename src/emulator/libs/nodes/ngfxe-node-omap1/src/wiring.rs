@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The chip's own wiring: which net each block drives, and where a net goes: a source of an interrupt handler, a
-//! request line of the system DMA, the chip's reset \[C:doc: SPRS197 tables 3-73 and 3-76; SPRU674 table 9\].
+//! request line of the system DMA, the chip's reset \[C:doc: SPRS197 tables 3-73 to 3-76; SPRU674 table 9\].
 
 use ngfxe_emu_core::NetId;
 
@@ -11,6 +11,8 @@ pub mod l1 {
     pub const LEVEL2: u8 = 0;
     /// McBSP2's transmitter and receiver.
     pub const MCBSP2: [u8; 2] = [4, 5];
+    /// The DSP's memory management unit.
+    pub const DSP_MMU: u8 = 7;
     /// The DSP's two mailboxes to the MPU.
     pub const MAILBOX: [u8; 2] = [10, 11];
     /// The GPIO.
@@ -55,6 +57,33 @@ pub mod l2 {
     pub const RTC_ALARM: u8 = 26;
 }
 
+/// The DSP's interrupts, by their vectors.
+pub mod dsp {
+    /// Its second-level handler's FIQ.
+    pub const LEVEL2: u8 = 3;
+    /// The MPU's two mailboxes to it.
+    pub const MAILBOX: [u8; 2] = [5, 19];
+    /// Its three timers.
+    pub const TIMER: [u8; 3] = [23, 22, 8];
+    /// Its watchdog as a timer.
+    pub const WATCHDOG: u8 = 13;
+
+    /// The source of its second-level handler that level 2's source `n` of the MPU's is too: McBSP3's two, McBSP1's,
+    /// UART1 and UART2.
+    #[must_use]
+    pub const fn second(n: u32) -> Option<u32> {
+        match n {
+            10 => Some(0),
+            11 => Some(1),
+            12 => Some(2),
+            13 => Some(3),
+            14 => Some(5),
+            15 => Some(4),
+            _ => None,
+        }
+    }
+}
+
 /// The system DMA's request lines, by a channel's `SYNC` field.
 pub mod dma {
     /// I²C's receiver.
@@ -84,6 +113,10 @@ pub enum Net {
     Dma(u16),
     /// The watchdog's reset of the chip.
     Bite,
+    /// The DSP's watchdog's.
+    DspBite,
+    /// An interrupt of the DSP, pulsed.
+    Vector(u8),
     /// Nowhere.
     Open,
 }
@@ -93,6 +126,9 @@ const DMA: u16 = 64;
 
 /// The watchdog's reset.
 pub const BITE: NetId = NetId(96);
+/// The DSP's watchdog's.
+pub const DSP_BITE: NetId = NetId(97);
+const VECTOR: u16 = 128;
 
 /// The net into source `n` of level 1.
 #[must_use]
@@ -112,6 +148,12 @@ pub const fn request(n: u8) -> NetId {
     NetId(DMA + n as u16)
 }
 
+/// The net into interrupt `n` of the DSP.
+#[must_use]
+pub const fn vector(n: u8) -> NetId {
+    NetId(VECTOR + n as u16)
+}
+
 /// Where net `n` goes.
 #[must_use]
 pub const fn net(n: NetId) -> Net {
@@ -120,6 +162,8 @@ pub const fn net(n: NetId) -> Net {
         n @ 32..=63 => Net::Level2((n - L2) as u32),
         n @ 65..96 => Net::Dma(n - DMA),
         96 => Net::Bite,
+        97 => Net::DspBite,
+        n @ 128..152 => Net::Vector((n - VECTOR) as u8),
         _ => Net::Open,
     }
 }
@@ -135,6 +179,8 @@ mod tests {
         assert_eq!(net(request(dma::UART[1][1])), Net::Dma(15));
         assert_eq!(net(request(0)), Net::Open, "line 0 is no synchronization");
         assert_eq!(net(BITE), Net::Bite);
-        assert_eq!(net(NetId(97)), Net::Open);
+        assert_eq!(net(DSP_BITE), Net::DspBite);
+        assert_eq!(net(vector(dsp::TIMER[0])), Net::Vector(23));
+        assert_eq!(net(NetId(98)), Net::Open);
     }
 }

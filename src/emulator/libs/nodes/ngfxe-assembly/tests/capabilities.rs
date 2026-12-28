@@ -140,7 +140,11 @@ fn the_upp_omap1_family_s_row_is_its_two_node_crates_tables() {
         [upp::MEGACELLS, omap1::MEGACELLS].concat(),
         "the megacells"
     );
-    assert_eq!(c.dsps, upp::DSPS, "the DSP cores: the application engine's is held");
+    assert_eq!(
+        c.dsps,
+        upp::DSPS,
+        "the DSP cores: the application engine's is not declared"
+    );
     assert!(c.stand_ins.is_empty(), "no stand-in's layouts list its program");
     assert_eq!(c.companions, upp::COMPANIONS, "the companion lineages");
     assert_eq!(

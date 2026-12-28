@@ -9,7 +9,8 @@ It is a node that runs beside a step node (`NodeRun`), in master ticks. It build
 `Omap1Node`): the TI925T on its page MMU, the SDRAM, the internal SRAM and the DSP's memory as the MPU sees it, and the
 chip's register blocks as TI's documents describe them. A block is a model of `ngfxe-ip-omap` or a catch-all that logs
 its accesses (`map`, `catchall`). The clock manager's registers give every block its clock (`clocks`). The DSP runs
-nothing: of its core there is its boot ROM's idle path alone (`dsp`).
+beside the MPU: the C55x core in its second revision, on its own memories, blocks and management unit (`dsp`,
+`dsp_bus`, `dsp_run`); what its boot ROM leaves behind stands in the ROM's place.
 
 Nothing is wired to the chip's pins yet, so nothing answers on I²C, MicroWire and the serial ports. What software writes
 to UART3, the boards' debug port, is the run's lines (`console`). The MPU enters where a boot device's first bytes
