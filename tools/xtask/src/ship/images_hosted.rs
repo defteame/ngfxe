@@ -95,14 +95,29 @@ pub(crate) fn revision_of_record(p: &str) -> Result<u32> {
     })
 }
 
-/// The pair of the procedure `p` and the SoC line `line` in this tree: the revision of record, the machine-behaviour
-/// number.
-pub(crate) fn pair_at(root: &Path, p: &str, line: &str) -> Result<(u32, u32)> {
-    Ok((revision_of_record(p)?, line_behaviour(root, line)?))
+/// The machine-behaviour number of a board whose nodes are of the lines `socs` in this tree, as the assembly gives it
+/// (`ngfxe_assembly::board_behaviour`): its line's, or the sum of its lines' where it has two.
+fn board_behaviour(root: &Path, socs: impl IntoIterator<Item = ngfxe_desc::SocKind>) -> Result<u32> {
+    let mut lines: Vec<ngfxe_desc::SocKind> = Vec::new();
+    for soc in socs {
+        if !lines.contains(&soc) {
+            lines.push(soc);
+        }
+    }
+    if lines.is_empty() {
+        bail!("it has no node");
+    }
+    let mut sum = 0;
+    for soc in lines {
+        let line = crate::new_product::LINES.iter().find(|(_, s)| *s == soc);
+        let (line, _) = line.with_context(|| format!("its SoC line {soc:?} has no name"))?;
+        sum += line_behaviour(root, line)?;
+    }
+    Ok(sum)
 }
 
 /// **A listed build's pair**, as the factory names its image (`ngfxe_emu_factory::pair_of`): its package rule's
-/// procedure's revision of record and its board's machine-behaviour number (its node crate's) — its image id's
+/// procedure's revision of record and its board's machine-behaviour number (its node crates') — its image id's
 /// `r<N>-m<M>`.
 pub(crate) fn pair_of(root: &Path, die: &str) -> Result<(u32, u32)> {
     let (_, b) = registered(die)?;
@@ -110,22 +125,9 @@ pub(crate) fn pair_of(root: &Path, die: &str) -> Result<(u32, u32)> {
         .pins
         .with_context(|| format!("{die}: its build has no pins: the factory makes no die of it"))?;
     let procedure = procedure_of(die)?;
-    let mut socs = pins.board.nodes.iter().map(|n| n.silicon.soc);
-    let soc = socs
-        .next()
-        .with_context(|| format!("{die}: its board {} has no node", pins.board.id))?;
-    if !socs.all(|s| s == soc) {
-        bail!(
-            "{die}: its board {} is of two SoC lines: no machine-behaviour number",
-            pins.board.id
-        );
-    }
-    let line = crate::new_product::LINES
-        .iter()
-        .find(|(_, s)| *s == soc)
-        .map(|(n, _)| *n)
-        .with_context(|| format!("{die}: its board's SoC line has no name"))?;
-    pair_at(root, procedure, line)
+    let socs = pins.board.nodes.iter().map(|n| n.silicon.soc);
+    let machine = board_behaviour(root, socs).with_context(|| format!("{die}: its board {}", pins.board.id))?;
+    Ok((revision_of_record(procedure)?, machine))
 }
 
 /// The registered build of the die `die` and its product.
@@ -953,14 +955,29 @@ mod tests {
         assert!(revision_of_record("dct4-wd2").unwrap() > 0);
         assert!(revision_of_record("no-such-lay").is_err());
         // every listed build has its pair, of the boards of record's line
+        let pair_at = |p: &str, line: &str| (revision_of_record(p).unwrap(), line_behaviour(&root, line).unwrap());
         for b in builds(&root, &[]).unwrap() {
             let expected = match soc_of(&b) {
-                ngfxe_desc::SocKind::Tiku => pair_at(&root, "dct4-tiku", "tiku").unwrap(),
-                ngfxe_desc::SocKind::Wd2 => pair_at(&root, "dct4-wd2", "wd2").unwrap(),
+                ngfxe_desc::SocKind::Tiku => pair_at("dct4-tiku", "tiku"),
+                ngfxe_desc::SocKind::Wd2 => pair_at("dct4-wd2", "wd2"),
                 _ => (ngfxe_emu_proto::FACTORY_REV, line_behaviour(&root, "upp").unwrap()),
             };
             assert_eq!(pair_of(&root, &b).unwrap(), expected, "{b}");
         }
+    }
+
+    /// A board of two lines has the sum of their numbers, in either order and once for a line that is there twice.
+    #[test]
+    fn a_board_of_two_lines_has_the_sum_of_their_numbers() {
+        use ngfxe_desc::SocKind::{Omap1, Upp};
+        let root = crate::util::tree::repo_root();
+        let one = |line: &str| line_behaviour(&root, line).unwrap();
+        assert_eq!(board_behaviour(&root, [Upp]).unwrap(), one("upp"));
+        for socs in [&[Upp, Omap1][..], &[Omap1, Upp], &[Upp, Omap1, Upp]] {
+            let sum = board_behaviour(&root, socs.iter().copied()).unwrap();
+            assert_eq!(sum, one("upp") + one("omap1"), "{socs:?}");
+        }
+        assert!(board_behaviour(&root, []).is_err(), "no node");
     }
 
     #[test]

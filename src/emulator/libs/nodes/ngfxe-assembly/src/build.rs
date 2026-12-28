@@ -299,11 +299,19 @@ const OMAP1_BEHAVIOUR: Option<u32> = None;
 #[cfg(feature = "node-upp")]
 pub const BEHAVIOUR_OF_RECORD: u32 = ngfxe_node_upp::BEHAVIOUR;
 
-/// A board's machine-behaviour number ([`behaviour`] of its nodes' line), which keys its dies and names its published
-/// images. `None` without that line's node crate, or for a board of two lines.
+/// A board's machine-behaviour number, which keys its dies and names its published images: its nodes' line's
+/// ([`behaviour`]), or the sum of its lines' where it has two. A line's number only grows, so a change to either moves
+/// the sum. `None` without a line's node crate.
 #[must_use]
 pub fn board_behaviour(board: &Board) -> Option<u32> {
-    line_of(board).and_then(behaviour)
+    let mut sum = None;
+    for (i, n) in board.nodes.iter().enumerate() {
+        let soc = n.silicon.soc;
+        if board.nodes[..i].iter().all(|m| m.silicon.soc != soc) {
+            sum = Some(sum.unwrap_or(0) + behaviour(soc)?);
+        }
+    }
+    sum
 }
 
 /// The SoC line of `board`'s nodes; `None` for a board of two lines.
@@ -728,7 +736,7 @@ mod tests {
         let b = ngfxe_catalogue::CATALOGUE.boards().next().expect("a registered board");
         let one = b.step_node;
         let other: &'static SiliconRev = Box::leak(Box::new(SiliconRev {
-            soc: SocKind::Wd2,
+            soc: SocKind::Rap,
             ..*one.silicon
         }));
         let second: &'static Node = Box::leak(Box::new(Node {
@@ -740,7 +748,26 @@ mod tests {
             nodes: Box::leak(Box::new([one, second])),
             ..*b
         }));
-        assert_eq!(board_behaviour(two), None, "a board of two lines");
+        assert_eq!(board_behaviour(two), None, "a second line that has no node crate");
+    }
+
+    /// A board of two lines has the sum of their numbers, so a change to either line's machines moves its dies; the
+    /// translators' profile is one line's, and it has none.
+    #[cfg(feature = "upp-omap1")]
+    #[test]
+    fn a_board_of_two_lines_has_the_sum_of_their_numbers() {
+        let two = |b: &&Board| b.nodes.iter().any(|n| n.silicon.soc == SocKind::Omap1);
+        let b = ngfxe_catalogue::CATALOGUE
+            .boards()
+            .find(two)
+            .expect("the family's board");
+        assert_eq!(b.nodes.len(), 2, "{}", b.id);
+        assert_eq!(
+            board_behaviour(b),
+            Some(ngfxe_node_upp::BEHAVIOUR + ngfxe_node_omap1::BEHAVIOUR)
+        );
+        assert_eq!(line_of(b), None);
+        assert_eq!(plain_profile(b, &[], &[]), None);
     }
 
     /// With `tiku` beside `upp`, the 6230's 05.50 (`rh12-v0550`) resolves by id to its board; it boots from the NOR,
