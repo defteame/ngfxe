@@ -259,9 +259,9 @@ export interface KeyboardOptions {
 }
 
 /** A kind of browser where a second worker for one of the phone's processors is left to the phone's family
- *  (`CoreOptions.secondCore`): Chromium on Android; Safari's WebKit on a Mac; any browser on an iPhone or iPad, all of
- *  them WebKit. */
-export type SecondPlace = "android" | "safari" | "ios";
+ *  (`CoreOptions.secondCore`): Chromium on Android; Safari's WebKit on a Mac; Firefox on a computer; any browser on an
+ *  iPhone or iPad, all of them WebKit. */
+export type SecondPlace = "android" | "safari" | "firefox" | "ios";
 
 /** How to make a core. */
 export interface CoreOptions {

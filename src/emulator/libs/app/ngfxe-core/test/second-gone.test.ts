@@ -54,6 +54,7 @@ it("is there for every family or for none, and in the places a family names for 
   expect(both(true)).toEqual([true, true]);
   expect(both("android")).toEqual([true, false]);
   expect(both("safari")).toEqual([true, false]);
+  expect(both("firefox")).toEqual([true, true]);
   expect(both("ios")).toEqual([false, false]);
   expect(both(false)).toEqual([false, false]);
 });

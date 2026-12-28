@@ -30,3 +30,9 @@ export function appleBrowser(n: Pick<Navigator, "userAgent" | "maxTouchPoints"> 
   if (!/\bMacintosh\b/.test(n.userAgent)) return null;
   return n.maxTouchPoints > 1 ? "ios" : "safari";
 }
+
+/** Whether the browser is Firefox on a computer, by its user agent. On an iPhone it is WebKit (`appleBrowser`), and on
+ *  Android it is another place (`androidBrowser`). */
+export function firefoxBrowser(n: Pick<Navigator, "userAgent" | "platform"> = navigator): boolean {
+  return /\bFirefox\/\d/.test(n.userAgent) && !androidBrowser(n);
+}

@@ -72,7 +72,7 @@ describe("the flags", () => {
     expect(f["dsp.xlat_makers"].value).toBe(3);
   });
 
-  it("have a second core in a computer's Chromium and not in Firefox, unless it is asked for by name", () => {
+  it("have a second core in a computer's Chromium and not in an unknown browser, unless it is asked for by name", () => {
     const on = (search: string, chromium: boolean) =>
       secondCoreOn(resolveFlags(search, null, null), chromium, false, null);
     expect([on("", true), on("", false)]).toEqual([true, false]);
@@ -97,12 +97,11 @@ describe("the flags", () => {
     expect([on("?secondcore=off", true), on("?secondcore=off", false)]).toEqual([false, false]);
   });
 
-  it("leave it to the family in Safari and on an iPhone or iPad too", () => {
-    const on = (search: string, apple: "safari" | "ios") =>
-      secondCoreOn(resolveFlags(search, null, null), false, false, apple);
-    expect([on("", "safari"), on("", "ios")]).toEqual(["safari", "ios"]);
-    expect([on("?secondcore=on", "safari"), on("?secondcore=on", "ios")]).toEqual([true, true]);
-    expect([on("?secondcore=off", "safari"), on("?secondcore=off", "ios")]).toEqual([false, false]);
+  it("leave it to the family in Safari, in Firefox and on an iPhone or iPad too", () => {
+    for (const place of ["safari", "firefox", "ios"] as const) {
+      const on = (search: string) => secondCoreOn(resolveFlags(search, null, null), false, false, place);
+      expect([on(""), on("?secondcore=on"), on("?secondcore=off")]).toEqual([place, true, false]);
+    }
   });
 
   it("pass over a value that is not the flag's, and an unknown key", () => {

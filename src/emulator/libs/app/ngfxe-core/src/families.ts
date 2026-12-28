@@ -29,15 +29,17 @@ export interface Family {
   /** Where else than in a computer's Chromium its phones have a second worker for one of their processors, of the
    *  places the page leaves to the family (`CoreOptions.secondCore`). A place is named once a phone of the family has
    *  been run that way there. The 6230 has been in Safari's WebKit on a Mac: the same state at the end, and a call in
-   *  real time that one worker does not hold. Nowhere yet for a 7610 or 6600: theirs takes about 220 MB of memory. On an
-   *  iPhone or iPad (`"ios"`) no phone has been run that way yet. */
+   *  real time that one worker does not hold. All three have been in Firefox on a computer: the same state at the end,
+   *  and more of a call's sound, for the 6230 by far the most. Neither on Android nor in Safari for a 7610 or 6600:
+   *  theirs takes about 220 MB of memory. On an iPhone or iPad (`"ios"`) and in Firefox on Android no phone has been
+   *  run that way yet. */
   readonly secondIn: readonly SecondPlace[];
 }
 
 /** The families, in the catalogue's order. */
 export const FAMILIES: readonly Family[] = [
-  { name: "tiku", table: tiku as Support, nand: true, secondIn: ["android", "safari"] },
-  { name: "wd2", table: wd2 as Support, nand: false, secondIn: [] },
+  { name: "tiku", table: tiku as Support, nand: true, secondIn: ["android", "safari", "firefox"] },
+  { name: "wd2", table: wd2 as Support, nand: false, secondIn: ["firefox"] },
 ];
 
 /** The family of the model `product` (a type designator), null for one of today's. */
