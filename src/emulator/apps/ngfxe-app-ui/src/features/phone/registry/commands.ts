@@ -592,7 +592,7 @@ const PHONE: readonly PhoneRegistration[] = [
         title: "Stop the phone…",
         icon: StopIcon,
         shortcut: sc(ctx, "close"),
-        keywords: ["quit", "close", "home"],
+        keywords: ["quit", "close", "home", "all phones"],
         run: run(ctx, "close"),
       },
     ],

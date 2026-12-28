@@ -262,7 +262,7 @@ fn premade_images_come_into_the_app() {
 }
 
 /// *Try it* on the machine's core with a synthetic 6220 build at `/images/`: without the image, `try/6220` says the
-/// 6220 is not ready and offers *Go to Home*. With it, a first visit from a fresh profile shows the progress, makes and
+/// 6220 is not ready and offers *All phones*. With it, a first visit from a fresh profile shows the progress, makes and
 /// opens the phone and shows the privacy notice once; a second visit (the same tab while the phone runs, or a new tab
 /// after the first closed within seconds) opens the same phone, with nothing made or downloaded and no notice.
 /// `NGFXE_CONTENT_KEEP=DIR` keeps the screens in `DIR/web-try/`.
@@ -484,7 +484,7 @@ fn a_dialog_over_home_follows_a_window_made_narrower() {
 /// Home, on a model's page with the names of the phones the app draws, and over a running phone; a visitor's under the
 /// mouse and under a finger, and the bar at its fullest, with the environment's badges: what gives way settles in one
 /// round at each width, before the first frame there, and is the same from either side; nothing runs past the bar's
-/// end, the page takes no scrollbar for it, and is never empty. On the demo core.
+/// end, the running phone's state is whole, the page takes no scrollbar for it, and is never empty. On the demo core.
 #[test]
 #[ignore = "gate: the web build (cargo xtask validate --tier default)"]
 fn the_top_bar_settles_at_every_width_with_every_phones_name() {
@@ -1610,9 +1610,9 @@ fn the_kept_state_holds_through_its_page_closed_mid_run() {
 }
 
 /// The core gone under a running 6220 (`rh20-0408`), its module panicked or its worker ended by an error (`core-gone`):
-/// the page says so, and the phone starts again in another core, by *Start again* twice in a row and by *Back to Home*
-/// and *Start*. Each time it is heard, this device's camera and microphone reach it, and its folder holds the state it
-/// had kept, byte for byte.
+/// the page says so, and the phone starts again in another core, by *Start again* twice in a row and by *Back to all
+/// phones* and *Start*. Each time it is heard, this device's camera and microphone reach it, and its folder holds the
+/// state it had kept, byte for byte.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_phone_starts_again_after_its_core_was_gone() {

@@ -197,7 +197,7 @@ export async function coreGone(h) {
       );
       const held = holdNext();
       const from = await clock();
-      await clickSettled(p, '[role="dialog"] button', way === "again" ? "Start again" : "Back to Home");
+      await clickSettled(p, '[role="dialog"] button', way === "again" ? "Start again" : "Back to all phones");
       const ending = performance.now();
       let ended_ms;
       let before;

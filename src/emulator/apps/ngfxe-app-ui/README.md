@@ -30,9 +30,9 @@ layers of this app, the firmware studio and the catalog browser (`@ngfxe/ui-kit/
 
 ## What a person finds
 
-- Home: *Start new*, a card for each model this ngfxe runs; *Phone instances*, every saved phone with its *Start*,
-  and *Import phone instance…*; the *Files no phone can run*, where there are any. Its bar opens *Skins* and the
-  keyboard map's editor.
+- Home (*All phones*): *Start new*, a card for each model this ngfxe runs; *Phone instances*, every saved phone with its
+  *Start*, and *Import phone instance…*; the *Files no phone can run*, where there are any. Its bar opens *Skins* and
+  the keyboard map's editor.
 - A model's page, in two tabs: *New from flash image* (its *Flash images*, pre-built, built here or imported, each
   with *Start*, and *Import flash image*) and *New from firmware files* (firmware files built into a flash image).
   *Start* opens the *New phone instance* dialog: the phone's name and its settings, then *Start*.

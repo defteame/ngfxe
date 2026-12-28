@@ -127,7 +127,7 @@ describe("a model's page", () => {
     expect(await view(user, PACKAGE)).toHaveTextContent(
       "ngfxe can't build the Photo Phone's firmware yet. Use New from flash image instead.",
     );
-    await user.click(screen.getByRole("button", { name: "Home" }));
+    await user.click(screen.getByRole("button", { name: "All phones" }));
     expect(await screen.findByRole("list", { name: "Start new" })).toBeInTheDocument();
   });
 
@@ -246,10 +246,10 @@ describe("a model's page", () => {
     });
     expect(await screen.findByRole("listitem", { name: "V 01.00 from your files" })).toBeInTheDocument();
     // another model's page, then this one again: its choice kept for the session
-    await user.click(screen.getByRole("button", { name: "Home" }));
+    await user.click(screen.getByRole("button", { name: "All phones" }));
     await user.click(await screen.findByRole("button", { name: "Photo Phone (CD-34)" }));
     expect(await screen.findByRole("tab", { name: IMAGE })).toHaveAttribute("aria-selected", "true");
-    await user.click(screen.getByRole("button", { name: "Home" }));
+    await user.click(screen.getByRole("button", { name: "All phones" }));
     await user.click(await screen.findByRole("button", { name: "Demo Phone (AB-12)" }));
     expect(await screen.findByRole("tab", { name: PACKAGE })).toHaveAttribute("aria-selected", "true");
   });
@@ -272,7 +272,7 @@ describe("a model's page", () => {
     // saved instances —, and the overlay promises nothing a drop does not do)
     expect(dropWords(h.store.getState(), "unknown").lines[0]).toBe("Firmware files (.exe, .pm): to the build");
     // a file no build takes, given on Home: said, and Home stays
-    await userEvent.setup().click(screen.getByRole("button", { name: "Home" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "All phones" }));
     await screen.findByRole("list", { name: "Start new" });
     await act(async () => {
       await h.store.getState().offerFiles([new File(["y"], "setup.exe")]);

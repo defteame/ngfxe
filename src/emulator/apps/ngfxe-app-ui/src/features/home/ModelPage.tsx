@@ -110,7 +110,7 @@ export function ModelPage() {
   return (
     <div className="@container/page relative flex h-full flex-col bg-background">
       <HomeBar title={o.model}>
-        {/* on a phone-sized window the way back is its arrow alone (the model's name is the page's heading) */}
+        {/* on a phone-sized window the way back is its icon alone (the model's name is the page's heading) */}
         <HomeWay
           onClick={() => {
             act().goHome();

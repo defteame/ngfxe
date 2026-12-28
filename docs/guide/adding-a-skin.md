@@ -307,8 +307,8 @@ To see it:
    ngfxe skin pack modules/ngfxe-assets/skins/rh-20 --no-originals --out rh-20.ngfxe-skin
    ```
 
-2. Drop the `.ngfxe-skin` on a running app, or import it with *Skin editor* on Home's bar. An app refuses a package
-   whose id is a built-in skin's, such as `rh-20`.
+2. Drop the `.ngfxe-skin` on a running app, or import it with *Skin editor* in the bar of *All phones*. An app refuses a
+   package whose id is a built-in skin's, such as `rh-20`.
 3. Choose it in *View › Look*.
 4. Hover and press every key, in light and dark.
 

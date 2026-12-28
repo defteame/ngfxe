@@ -192,7 +192,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
         await escape(p);
         await press(p, phone, '[data-view="package"]');
         await look("model-files");
-        await press(p, phone, "header button", "Home");
+        await press(p, phone, "header button", "All phones");
         await until(async () => ((await state(p))?.route === "home" ? true : null), 10000, "Home");
         // the skin editor on the demo core's built-in package (the Skins page's Edit), the core's check answered:
         // editable on the desktop's window, read-only on the phone's
@@ -206,7 +206,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
         await look("skin-editor", EDITOR_AS_IT_IS[tag]);
         await press(p, phone, 'button[aria-label="Back to Skin editor"]');
         await until(() => has(p, "#ngfxe-skins-h"), 15000, "the skin library again");
-        await press(p, phone, "header button", "Home");
+        await press(p, phone, "header button", "All phones");
         await until(async () => ((await state(p))?.route === "home" ? true : null), 10000, "Home again");
         await press(p, phone, 'button[aria-label="Start Demo phone"]');
         await until(() => running(p), 30000, "the running phone");
@@ -290,8 +290,8 @@ export function uiScenes({ page, opt, url, withQuery }) {
     } finally {
       await b.close();
     }
-    // the running phone's sheet under a finger: five tabs, its head's ← Home and ⋯ one height on one row, the key map
-    // the ⋯'s Keyboard map — the Keyboard section in the sheet
+    // the running phone's sheet under a finger: five tabs, its head's ← All phones and ⋯ one height on one row, the key
+    // map the ⋯'s Keyboard map — the Keyboard section in the sheet
     {
       const { b: b2, p: q, errors: errors2 } = await open(true);
       try {
@@ -1930,7 +1930,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
         await press(p, phone, 'button[data-product="AB-12"]');
         await until(() => has(p, "[data-images]"), 15000, "the model's images");
         await look("model");
-        await press(p, phone, "header button", "Home");
+        await press(p, phone, "header button", "All phones");
         await until(() => has(p, PHONE_ROWS), 15000, "Home again");
         await press(p, phone, 'button[aria-label="Skin editor"]');
         await until(() => has(p, '[data-skin-package="demo-phone"] [data-skin-tile] img'), 15000, "a skin's tile");

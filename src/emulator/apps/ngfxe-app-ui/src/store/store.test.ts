@@ -1138,7 +1138,7 @@ describe("where Stop leads: Home, whichever page the phone was started from", ()
       const failed = h.store.getState().phone?.state;
       expect(typeof failed === "object" && "panicked" in failed).toBe(true);
       expect(h.store.getState().route).toBe(page);
-      // its failure view's *Back to Home*, or the top bar's Stop: no question
+      // its failure view's *Back to all phones*, or the top bar's Stop: no question
       h.store.getState().stop();
       expect(h.store.getState().ask).toBeNull();
       expect(h.store.getState().phone).toBeNull();
@@ -1152,7 +1152,7 @@ describe("where Stop leads: Home, whichever page the phone was started from", ()
     ["a memory that cannot be read", "cannot read phones/everyday/final.nor", undefined],
   ] as const;
   for (const [what, words, from] of REFUSALS) {
-    it(`a start refused for ${what}: Back to Home closes nothing, and the next start runs at once`, async () => {
+    it(`a start refused for ${what}: Back to all phones closes nothing, and the next start runs at once`, async () => {
       const h = await started({ tickMs: 20 });
       vi.spyOn(h.core, "open").mockRejectedValueOnce(new Error(words));
       const close = vi.spyOn(h.core, "closePhone");
@@ -1217,7 +1217,7 @@ describe("where Stop leads: Home, whichever page the phone was started from", ()
     await h.store.getState().phoneFromSnapshot();
     const s = h.store.getState();
     expect(s.oldSnapshot).toBeNull();
-    expect(s.notice).toMatchObject({ text: "Created Copy of Everyday phone: it's on Home", error: false });
+    expect(s.notice).toMatchObject({ text: "Created Copy of Everyday phone: it's in All phones", error: false });
     expect(s.phone).toMatchObject({ key: "phone:everyday", state: "running" });
     expect(s.library?.phones).toHaveLength(before + 1);
     expect(s.library?.phones.find((p) => p.key === "phone:everyday")).toMatchObject({ snapshots: list.length });

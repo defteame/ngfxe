@@ -98,7 +98,7 @@ describe("this device's camera and microphone", () => {
     // the status says it too (the menu's Status section)
     await user.click(screen.getByRole("button", { name: "Status" }));
     expect(screen.getByText("LIVE: Cam Two")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Home" }));
+    await user.click(screen.getByRole("button", { name: "All phones" }));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Stop now" }));
     await screen.findByRole("list", { name: "Phone instances" });
     expect(screen.queryByText("LIVE camera")).toBeNull();

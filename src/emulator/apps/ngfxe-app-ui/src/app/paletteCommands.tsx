@@ -2,13 +2,13 @@
 // The page's own commands, one registration each (`docs/architecture/ui.md#how-to-add`; `@ngfxe/ui-kit/registry`),
 // placed in the command palette (`./CommandPalette.tsx`) under headings that mirror Home: *Start new* (each model's
 // page, a flash image imported), *Start* (each phone), *Phone instances* (the imports, each phone's configuration,
-// snapshots, export and files; no Refresh, the list stays current by itself), then *Go to* (Home from another page,
-// the Skins page, the keyboard map's editor) and *Help* (the quick guide, a running phone's Help menu's first). Everywhere: the appearance
-// (`../features/theme`'s registration), the developer options, the diagnostics and Privacy, and under *Help* *Try other
-// emulators* (its dialog, `../features/emulators`), as the top bars' button opens it. The running phone's
-// commands are its own registry's (`../features/phone/registry/commands.ts`). Every item is a store action, so the
-// palette adds no behaviour. Scopes in the command service (`./commands.ts`): Home's while no phone runs; the
-// appearance's and the page's own always, with the palette's own key (Ctrl K, ⌘K on a Mac: `PAGE_KEYS`).
+// snapshots, export and files; no Refresh, the list stays current by itself), then *Go to* (all phones from another
+// page, the Skins page, the keyboard map's editor) and *Help* (the quick guide, a running phone's Help menu's first).
+// Everywhere: the appearance (`../features/theme`'s registration), the developer options, the diagnostics and Privacy,
+// and under *Help* *Try other emulators* (its dialog, `../features/emulators`), as the top bars' button opens it. The
+// running phone's commands are its own registry's (`../features/phone/registry/commands.ts`). Every item is a store
+// action, so the palette adds no behaviour. Scopes in the command service (`./commands.ts`): Home's while no phone
+// runs; the appearance's and the page's own always, with the palette's own key (Ctrl K, ⌘K on a Mac: `PAGE_KEYS`).
 
 import {
   ActivityIcon,
@@ -22,12 +22,12 @@ import {
   HardDriveIcon,
   HistoryIcon,
   KeyboardIcon,
+  LayoutGridIcon,
   PlayIcon,
   PlusIcon,
   ScrollTextIcon,
   SettingsIcon,
   ShieldCheckIcon,
-  SmartphoneIcon,
   UsersIcon,
   WrenchIcon,
 } from "lucide-react";
@@ -35,6 +35,7 @@ import {
 import { EMULATORS_KEYWORDS, EMULATORS_WORDS } from "../model/emulators/words";
 import { CREDITS_TITLE } from "../model/credits/words";
 import { GUIDE_KEYWORDS, GUIDE_TITLE } from "../model/guide/quickGuide";
+import { ALL_PHONES } from "../model/home/words";
 import { NOTICES_KEYWORDS, NOTICES_TITLE } from "../model/notices/recent";
 import { PRIVACY_TITLE } from "../model/privacy/notice";
 import type { KeyBinding, Registration, Scope } from "@ngfxe/ui-kit/registry";
@@ -180,7 +181,17 @@ export const HOME: readonly PageRegistration[] = [
     kind: "actions",
     at: ["palette"],
     items: ({ s }) => [
-      ...(s.route === "home" ? [] : [{ id: "home", words: "Home", icon: SmartphoneIcon, run: () => s.goHome() }]),
+      ...(s.route === "home"
+        ? []
+        : [
+            {
+              id: "home",
+              words: ALL_PHONES,
+              keywords: ["home", "phones"],
+              icon: LayoutGridIcon,
+              run: () => s.goHome(),
+            },
+          ]),
       {
         id: "skins",
         words: "Skin editor",

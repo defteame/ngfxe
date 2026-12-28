@@ -76,7 +76,7 @@ files, its factory builds the phone's flash image: the phone's whole flash memor
 
 <a id="building-a-phone-image-in-the-apps"></a>To build a flash image and start a phone from it:
 
-1. On Home, under *Start new*, open the phone's card and choose *New from firmware files*.
+1. In *All phones*, under *Start new*, open the phone's card and choose *New from firmware files*.
 2. Drop or choose your files: the installer, and your product file if you have one. *What files can I use?* lists
    what is taken.
 3. The installer's version gets a card with its files and the variant. Choose its *Build* button, which names the
@@ -161,8 +161,8 @@ right to them.
 
 ## Using a phone
 
-To leave a running phone, choose *Home* at the start of its bar (at the top of its menu on a phone's window). It asks
-first how to stop the phone and what to keep.
+To leave a running phone or go to another one, choose *All phones* at the start of its bar (at the top of its menu on a
+phone's window). It asks first how to stop the phone and what to keep.
 
 ### Fast start
 
@@ -278,11 +278,11 @@ those you marked.
 
 ### The phone's content
 
-*Phone content*, beside a running phone and (as *Phone content…*) in a phone's ⋯ menu on Home, shows what a phone holds:
-its photos, tones, apps and other files, and its contacts, messages, calendar and calls. It saves the ones you choose
-and adds files to a running phone. *Export all content…* takes everything. The 8310 has no files, so it shows the
-contacts, messages, calendar and calls alone, while it runs. The 1600, the 2300 and the 1100 have no files either, and
-give their own contacts alone. [Phone content](phone-content.md) has the rest.
+*Phone content*, beside a running phone and (as *Phone content…*) in a phone's ⋯ menu in *All phones*, shows what a
+phone holds: its photos, tones, apps and other files, and its contacts, messages, calendar and calls. It saves the ones
+you choose and adds files to a running phone. *Export all content…* takes everything. The 8310 has no files, so it shows
+the contacts, messages, calendar and calls alone, while it runs. The 1600, the 2300 and the 1100 have no files either,
+and give their own contacts alone. [Phone content](phone-content.md) has the rest.
 
 ### Calls and messages
 
@@ -407,7 +407,7 @@ phone kept from an earlier version. A phone reset to its factory state gets them
 started from a snapshot from before they arrived.
 
 A text message the phone receives goes to its SIM card first. The card is kept with the phone between starts, with
-its contacts and messages. *Reset to factory state…*, in the phone's ⋯ menu on Home, puts a new one in.
+its contacts and messages. *Reset to factory state…*, in the phone's ⋯ menu in *All phones*, puts a new one in.
 
 The card holds 10 names, on the 6230 100. Its codes are PIN 1234, PIN2 5678, PUK 12345678 and PUK2 87654321. The PIN is
 asked for once you switch that on in the phone, or with *Test SIM, asks for its PIN* in its *Configuration*, where you
@@ -482,8 +482,8 @@ Each phone has a built-in skin: pictures of the real phone. *Generic* draws any 
   grid shows once a dot is three pixels of your screen wide.
 - The 8310's ringing tones, message tones and game sounds play through a small buzzer. *Buzzer sound*, in the phone's
   *Configuration* under *Sound and media*, makes them *Brighter* (the default) or *Softer*.
-- To import a skin (a `.ngfxe-skin`, or a folder with a `skin.json`), drop it on the page or use *Skin editor* on
-  Home's bar. *Skin editor* also exports, duplicates, renames and deletes your own.
+- To import a skin (a `.ngfxe-skin`, or a folder with a `skin.json`), drop it on the page or use *Skin editor* in
+  the bar of *All phones*. *Skin editor* also exports, duplicates, renames and deletes your own.
 
 To make a skin, see [adding a skin](adding-a-skin.md).
 
@@ -740,14 +740,14 @@ The desktop app connects directly and sends no counts.
 
 ### Keeping your phones
 
-A browser may clear its storage, as Chrome does when the disk is full; Home then names the phones that are gone. So keep
-your phones:
+A browser may clear its storage, as Chrome does when the disk is full; *All phones* then names the ones that are gone.
+So keep your phones:
 
 - *Export phone instance…*, in a phone's menu, saves a zip of its memory, settings, snapshots and the Java apps
   offered to it over the air. With its history it also holds the replay logs, which say when and in which time zone
   each session ran: the network's time is your computer's.
-- *Import phone instance…*, beside Home's *Phone instances*, takes it back, in any browser or the desktop app. So does
-  a drop on the page.
+- *Import phone instance…*, beside *Phone instances* in *All phones*, takes it back, in any browser or the desktop app.
+  So does a drop on the page.
 - A phone instance already there is never replaced.
 - An imported one opens no port for PC tools until you turn one on, and asks before it uses your camera or
   microphone.

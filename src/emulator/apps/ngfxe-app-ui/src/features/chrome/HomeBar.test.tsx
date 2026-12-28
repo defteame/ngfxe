@@ -20,7 +20,7 @@ import { modelPage as demoModelPage } from "../../test/app";
 /** The app at a model's page (its bar with a way back). */
 async function modelPage() {
   const page = await demoModelPage();
-  await screen.findByRole("button", { name: "Home" });
+  await screen.findByRole("button", { name: "All phones" });
   return page;
 }
 
@@ -70,7 +70,7 @@ afterEach(() => {
 describe("Home's bar with a way back", () => {
   it("keeps the way back's room, and gives nothing way where the bar holds it all", async () => {
     await modelPage();
-    const back = screen.getByRole("button", { name: "Home" });
+    const back = screen.getByRole("button", { name: "All phones" });
     // the part beside the name: never narrower than the way back, its word whole
     const part = back.parentElement;
     expect(part).toHaveClass("min-w-min", "grid-cols-[max-content_minmax(0,1fr)]");
@@ -83,7 +83,7 @@ describe("Home's bar with a way back", () => {
     expect(document.querySelector("[data-top-bar]")?.parentElement).toHaveClass("overflow-x-clip");
   });
 
-  it("gives way where it has no room, in order: Skin editor's word, the links out, Overrides, the environment's name, Credits, Guide, never the Skins tool", async () => {
+  it("gives way where it has no room, in order: Skin editor's word, the links out, Overrides, the environment's name with the title's room, Credits, Guide, never the Skins tool", async () => {
     const local: EnvFile = { schema: "ngfxe.env/1", env: "local", public: false, overrides: "any" };
     setPage(local, resolveFlags("?flag.skins.editor=on", local, null));
     const skins = () => screen.queryByRole("button", { name: "Skin editor" });
@@ -108,13 +108,13 @@ describe("Home's bar with a way back", () => {
       const { unmount } = renderIn(await started(), <App />);
       await screen.findByRole("list", { name: "Phone instances" });
       await userEvent.setup().click(screen.getByRole("button", { name: "Demo Phone (AB-12)" }));
-      await screen.findByRole("button", { name: "Home" });
+      await screen.findByRole("button", { name: "All phones" });
       expect(document.querySelector("[data-top-bar]")).toHaveAttribute("data-give-way", String(away));
       // Skin editor's word first (its icon stays); the links each whole, never their words alone; while Skin editor's
-      // word and the links out show, the page's title keeps its room (the crumb its whole width), so they give way
-      // before it does
+      // word, the links out and Overrides show, the page's title keeps its room (the crumb its whole width), so they
+      // give way before it does
       expect(shown(word())).toBe(away < 1);
-      expect(document.querySelector("[data-bar-crumb]")).toHaveClass(away < 4 ? "shrink-0" : "shrink");
+      expect(document.querySelector("[data-bar-crumb]")).toHaveClass(away < 6 ? "shrink-0" : "shrink");
       expect([
         shown(link("emulators")()),
         shown(link("source")()),
@@ -126,7 +126,7 @@ describe("Home's bar with a way back", () => {
       ]).toEqual([away < 2, away < 3, away < 5, away < 6, away < 7, away < 8, true]);
       for (const l of document.querySelectorAll("[data-project-link] [data-bar-word]")) expect(shown(l)).toBe(true);
       // never the way back, nor Privacy
-      expect(shown(screen.getByRole("button", { name: "Home" }))).toBe(true);
+      expect(shown(screen.getByRole("button", { name: "All phones" }))).toBe(true);
       expect(shown(screen.getByRole("button", { name: "Privacy" }))).toBe(true);
       unmount();
       vi.restoreAllMocks();

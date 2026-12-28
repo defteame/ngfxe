@@ -21,7 +21,7 @@ either way.
 | `images.premade` | Ops · review 2027-10-25 | on or off · on | page · page | nobody | — | — | The registry's flash images, listed and downloaded (a kill switch). |
 | `dsp.xlat` | Ops · review 2027-10-25 | on or off · on | host · xlat | anyone | `?xlat=` | `xlat_schedules` | LLE mode's DSP translator; off, the DSP's code is interpreted alone (for diagnosis). |
 | `skins.editor` | Release · Released, expires 2027-05-16 | on or off · on | page · page | local and dev | — | — | The skin editor: a skin's Edit button, a look's views and their outlines on a canvas, saved as the skin or a copy. |
-| `models.early` | Release · Released, expires 2027-06-05 | on or off · on | page · page | local and dev | — | — | The models with web modules of their own: listed on Home, built from your own firmware files and run on their family's modules, which only they download. The desktop app offers what its build has. |
+| `models.early` | Release · Released, expires 2027-06-05 | on or off · on | page · page | local and dev | — | — | The models with web modules of their own: listed in All phones, built from your own firmware files and run on their family's modules, which only they download. The desktop app offers what its build has. |
 | `dsp.xlat_maker` | Diagnostic | on, off, rounds, warm0 · on | host · worker | anyone | `?xlatmaker=` | `xlat_schedules` | Who makes the translator's blocks: the second worker (on), the core's worker (off), more rounds (rounds), or a warm start's blocks at first meeting (warm0). |
 | `dsp.xlat_makers` | Diagnostic | 1 to 16 · 1 | host · worker | anyone | `?xlatmakers=` | `xlat_schedules` | How many translator makers the core starts (for measuring). |
 | `dsp.xlat_ring` | Diagnostic | on or off · on | host · worker | anyone | `?xlatring=` | `a_phone_opens_with_the_same_options_under_every_flag` | The maker's answers through the shared ring on a cross-origin isolated page; off, as messages (for an A/B measurement). |
@@ -54,7 +54,7 @@ either way.
 | `logs` | the demo core: lines printed a tick at full speed |
 | `ready` | the demo core: what this browser holds of the made-up registry's flash images |
 | `files` | the demo core: no flash image imported yet |
-| `unrunnable` | the demo core: a die cache's die no phone it runs takes (`1`), which an import never brings but a cache read where it lies can hold (Home's Files no phone can run) |
+| `unrunnable` | the demo core: a die cache's die no phone it runs takes (`1`), which an import never brings but a cache read where it lies can hold (Files no phone can run, in All phones) |
 | `fail` | the demo core: what it fails at |
 | `view` | the kit's gallery (`kit`, on the demo core): every token and component in both densities |
 | `fetch` | the demo core: how a flash image of the registry downloads (slow, or failing part way) |

@@ -29,8 +29,8 @@ import { ProjectLinks } from "./ProjectLinks";
 import { useWordsShown } from "./wordsShown";
 
 /** How many of the bar's parts may give way (`useGiveWay`), in order: Skin editor's word, *Try other projects*, the
- *  source, the website, *Overrides*, the environment's name, Credits, Guide. Skin editor never does (its icon stays:
- *  the bar is its door, and the palette's *Skin editor* opens it too), nor Privacy. */
+ *  source, the website, *Overrides*, the environment's name with the title's own room, Credits, Guide. Skin editor
+ *  never does (its icon stays: the bar is its door, and the palette's *Skin editor* opens it too), nor Privacy. */
 const GIVE_WAY = 8;
 
 /** The top bar of Home, a model's page and the Skins page. `children`: beside the name (a way back); `title`: the
@@ -61,8 +61,9 @@ export function HomeBar({
   const phoneShaped = useShellLayout().phoneShaped;
   // what gives way where the bar has no room, in order, nothing running past its end: Skin editor's word (its icon
   // stays, a tooltip naming it under a mouse), then the links, each whole, into the Settings menu (a link is its words
-  // alone): *Try other projects*, the source, the website (the wordmark links to it too); then *Overrides* and the
-  // environment's name; then Credits and last Guide; never Skin editor or Privacy
+  // alone): *Try other projects*, the source, the website (the wordmark links to it too); then *Overrides*; then
+  // the environment's name, and the page's title where it still has no room; then Credits and last Guide; never Skin
+  // editor or Privacy
   const bar = useRef<HTMLElement>(null);
   const away = useGiveWay(bar, GIVE_WAY, phoneShaped);
   const words = away >= 1 ? "hidden" : "";
@@ -83,12 +84,12 @@ export function HomeBar({
     <div className="shrink-0 overflow-x-clip">
       <TopBar ref={bar} giveWay={away}>
         <h1 className="contents">
-          <Brand badgesAway={Math.max(0, away - 4)} />
+          <Brand badgesAway={away >= 6 ? 2 : away >= 5 ? 1 : 0} />
         </h1>
-        {/* the page's title keeps its room while Skin editor's word and the links out (the other projects, the source,
-            the website) are in the bar: they give way before it does */}
+        {/* the page's title keeps its room while Skin editor's word, the links out (the other projects, the source, the
+            website) and *Overrides* are in the bar: they give way before it does */}
         {children !== undefined ? (
-          <BarCrumb title={title} kept={away < 4}>
+          <BarCrumb title={title} kept={away < 6}>
             {children}
           </BarCrumb>
         ) : null}

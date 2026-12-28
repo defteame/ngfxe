@@ -182,7 +182,7 @@ const count = (texts, part) => texts.filter((t) => t.includes(part)).length;
  *  words are these and nothing else. */
 const WORDS = [
   /^This phone was taken over in another tab\.$/,
-  /^This phone is open in another tab: take it over from Home, or close it there\.$/,
+  /^This phone is open in another tab: take it over in All phones, or close it there\.$/,
   /^The phone's state could not be kept \(.+\)\. Save a snapshot to keep this moment\.$/,
   /^The phone's state is kept again\.$/,
   /^The browser deleted this phone's files\. (Export the phone now to keep it, without its snapshots, screenshots and captured sounds|It is gone)\.$/,

@@ -107,7 +107,7 @@ describe("Try it", () => {
     expect(made.mock.calls[0]?.[2]).toMatchObject({ sound: d.sound, scale: d.scale, sim: d.sim });
   });
 
-  it("says when the image service has no image of the build, and Go to Home goes Home", async () => {
+  it("says when the image service has no image of the build, and All phones goes Home", async () => {
     const h = await started(undefined, ngMock());
     renderIn(h, <App />);
     await act(() => h.store.getState().startTry("mk", ABSENT));
@@ -116,7 +116,7 @@ describe("Try it", () => {
     expect(alert.textContent).toContain("The Mock Phone isn't ready to try yet");
     expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
     // the way out has the keyboard: Enter takes it
-    const home = screen.getByRole("button", { name: /Go to Home/ });
+    const home = screen.getByRole("button", { name: "All phones" });
     expect(document.activeElement).toBe(home);
     await userEvent.click(home);
     expect(h.store.getState().tryIt).toBeNull();

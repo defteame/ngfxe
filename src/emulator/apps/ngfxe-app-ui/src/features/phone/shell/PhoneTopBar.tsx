@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 // The desktop's top bar while a phone runs (`docs/architecture/ui.md`, the shells): at its left the wordmark, the way
-// Home as the other pages have it (← Home, `../../chrome/BarCrumb.tsx`, with no title: the phone's name is in the bar's
-// middle; Home asks as Stop asks) and, after a rule, the phone's menus (`../menu/MenuBar.tsx`; on a tablet the same
+// back as the other pages have it (← All phones, `../../chrome/BarCrumb.tsx`, with no title: the phone's name is in the
+// bar's middle; it asks as Stop asks) and, after a rule, the phone's menus (`../menu/MenuBar.tsx`; on a tablet the same
 // menus as sheets); in its middle the phone's name (a click opens its Configuration) and its state (the only place it
 // shows); at its right the links (Guide, Privacy, Credits, the website, the source, *Try other projects*), each its
 // words alone, and, after a rule, the palette's hint and Settings. Where the menu is a sheet over the page, its toggle
 // leads the bar. As the bar narrows (container queries) the links give way whole, each in its Help menu: *Try other
 // projects* first (under a 108 rem bar, a window of about 1750 px, where it would crowd the phone's name or push it off
 // the window's centre), then the website and the source under 80 rem, Credits under 64 rem and Guide under 56 rem;
-// where it still has no room, measured (`../../chrome/giveWay.ts`), Credits first, then Guide, Home's word, the
-// palette's hint (Ctrl+K opens it), *Overrides*, the environment's name and Privacy (the palette has it). The name
-// shows whole or not at all (`./nameRoom.ts`); left out, its state's badge stays, clickable, the name its tooltip with
-// the model, firmware and speed.
+// where it still has no room, measured (`../../chrome/giveWay.ts`), Credits first, then Guide; then the menus stand as
+// near to each other as the links do; then the way back's words, the palette's hint (Ctrl+K opens it), *Overrides*, the
+// environment's name and Privacy (the palette has it). The name shows whole or not at all (`./nameRoom.ts`); left out,
+// its state's badge stays, clickable, the name its tooltip with the model, firmware and speed.
 
 import { PanelLeftIcon } from "lucide-react";
 import { memo, useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -41,9 +41,9 @@ import { phoneState, STATE_TONE } from "./phoneState";
 import { boxOf, useToastBand } from "../stage/toastBands";
 import type { ToastBox } from "@ngfxe/ui-kit/components/sonner";
 
-/** How many of the bar's parts may give way where it has no room (`useGiveWay`), in order: Credits, Guide, Home's word,
- *  the palette's hint, *Overrides*, the environment's name, Privacy. */
-const GIVE_WAY = 7;
+/** How many of the bar's parts may give way where it has no room (`useGiveWay`), in order: Credits, Guide, the room
+ *  between the menus, the way back's words, the palette's hint, *Overrides*, the environment's name, Privacy. */
+const GIVE_WAY = 8;
 
 /** Running, Paused, Starting or Stopped by a failure, as a badge beside the phone's name. */
 function StatePill({ phone }: { phone: PhoneSession }) {
@@ -55,9 +55,9 @@ function StatePill({ phone }: { phone: PhoneSession }) {
   );
 }
 
-/** The way Home, as the other pages' bars have it: ← Home, with no title (the name in the bar's middle says which
- *  phone). Home is Stop: asked first (Stop's dialog; a failed phone at once), then the phone stops and Home returns. Its
- *  word where the bar has room (`worded`), else the arrow alone. */
+/** The way back, as the other pages' bars have it: ← All phones, with no title (the name in the bar's middle says which
+ *  phone). It is Stop: asked first (Stop's dialog; a failed phone at once), then the phone stops and Home returns. Its
+ *  words where the bar has room (`worded`), else its icon alone. */
 const WayHome = memo(function WayHome({ worded }: { worded: boolean }) {
   const store = useAppStore();
   return (
@@ -65,7 +65,7 @@ const WayHome = memo(function WayHome({ worded }: { worded: boolean }) {
     <span className="-ml-0.5 flex min-w-0 items-center gap-2">
       <BarCrumb>
         <HomeWay
-          word={worded ? "" : "sr-only"}
+          bare={worded ? "never" : "always"}
           onClick={() => {
             store.getState().stop();
           }}
@@ -132,7 +132,8 @@ function Name({ phone, shows }: { phone: PhoneSession; shows: boolean }) {
               store.getState().setMenu(true, "config");
             }}
           >
-            {shows ? <span className="min-w-0 truncate">{label}</span> : pill}
+            {/* the badge alone stands over the button's padding, else its cell would cut it by as much */}
+            {shows ? <span className="min-w-0 truncate">{label}</span> : <span className="-mx-1.5 flex">{pill}</span>}
           </button>
         </Tip>
       </h1>
@@ -193,14 +194,19 @@ function useNameRoom(
 
 /** A tablet's menus: the same menus as titles, each opening a sheet (the kit's menu as an action sheet under a finger);
  *  no menu bar. */
-function TouchMenus() {
+function TouchMenus({ close }: { close: boolean }) {
   const bar = useBarMenu();
   return (
     <span className="flex items-center gap-0.5" data-tablet-menus="">
       {MENUS.map((m, i) => (
         <Menu key={m}>
           <MenuTrigger>
-            <Button variant="ghost" size="sm" {...(i === 0 ? { "data-tablet-commands": "" } : {})} {...bar.button}>
+            <Button
+              variant="ghost"
+              size={close ? "tight-sm" : "sm"}
+              {...(i === 0 ? { "data-tablet-commands": "" } : {})}
+              {...bar.button}
+            >
               {m}
             </Button>
           </MenuTrigger>
@@ -213,7 +219,7 @@ function TouchMenus() {
   );
 }
 
-/** The bar's band for a toast (`b`: the bar's box): between its leading controls (the way Home, menus) and trailing
+/** The bar's band for a toast (`b`: the bar's box): between its leading controls (the way back, menus) and trailing
  *  ones (links, palette, theme), never over a control; none where too narrow (the status bar's band takes it then). Each
  *  control's box counts whether the bar is back or slid up. */
 function between(b: ToastBox | null, lead: HTMLElement | null, trail: HTMLElement | null): ToastBox | null {
@@ -251,6 +257,8 @@ export function PhoneTopBar({
   // view
   const bar = useRef<HTMLElement>(null);
   const away = useGiveWay(bar, GIVE_WAY, toggle);
+  // the menus nearer to each other, and the bar's three parts too
+  const close = away >= 3;
   // a toast in that band: the name fades out meanwhile (still said to assistive technology)
   const toastOver = useToastOverBar();
   useToastBand("top", (rest) => {
@@ -269,19 +277,22 @@ export function PhoneTopBar({
       ref={bar}
       giveWay={away}
       toastOver={toastOver}
-      className="@container grid grid-cols-[minmax(max-content,1fr)_minmax(4rem,auto)_minmax(max-content,1fr)] gap-3"
+      className={cn(
+        "@container grid grid-cols-[minmax(max-content,1fr)_minmax(4rem,auto)_minmax(max-content,1fr)]",
+        close ? "gap-2" : "gap-3",
+      )}
     >
       <div ref={lead} className="flex min-w-0 items-center gap-1">
         {toggle ? <MenuToggle shown={shown} /> : null}
         <span className="mr-1.5">
-          <Brand badgesAway={Math.max(0, away - 4)} />
+          <Brand badgesAway={Math.max(0, away - 5)} />
         </span>
-        <WayHome worded={away < 3} />
+        <WayHome worded={away < 4} />
         <Separator orientation="vertical" length="short" className="mr-1 ml-0.5" />
-        {touch ? <TouchMenus /> : <MenuBar />}
+        {touch ? <TouchMenus close={close} /> : <MenuBar close={close} />}
       </div>
-      {/* the name gives way, the state's badge never: the cell is never narrower than the widest badge and cuts what is
-          wider, the name's hit area standing above and below it */}
+      {/* the name gives way, the state's badge never: the cell is never narrower than the badges that stay and cuts what
+          is wider (a name, *Switching off…* in the narrowest bars), the name's hit area standing above and below it */}
       <div
         ref={cell}
         className="flex min-w-0 items-center justify-center gap-1.5 overflow-x-clip transition-opacity duration-(--dur-fast) in-data-[toast-over]:opacity-0"
@@ -306,7 +317,7 @@ export function PhoneTopBar({
           after={away < GIVE_WAY ? "" : "@max-3xl:hidden"}
           privacy={away < GIVE_WAY}
         />
-        <span className={cn("flex", away >= 4 && "hidden")}>
+        <span className={cn("flex", away >= 5 && "hidden")}>
           <PaletteHint {...hint} from="7xl" />
         </span>
         <ThemeMenu bar={settings} />

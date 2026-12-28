@@ -37,7 +37,7 @@ On this page:
 
 The exceptions are the README's two screenshots of a phone running, in the desktop app and in a phone's browser
 (`docs/images/desktop-6220.png`, `docs/images/phone-6220.png`, [LICENSING.md](../LICENSING.md#firmware)). The README's
-third screenshot, the desktop app's Home (`docs/images/desktop-home.png`), shows the phones' pictures alone.
+third screenshot, the desktop app's *All phones* (`docs/images/desktop-home.png`), shows the phones' pictures alone.
 
 Each person brings their own firmware. In both git hooks the guard checks every file a commit adds or changes. In the
 gate it checks every file.

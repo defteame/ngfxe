@@ -36,7 +36,7 @@ ngfxe runs fourteen Nokia phones today: eleven on the UPP chip, the Nokia 6230 o
 the Nokia 6600, two Symbian phones, on the WD2 chip. Each is tested end to end on the firmware builds named below.
 Other builds of these phones may run too, untested.
 
-![ngfxe's desktop app at Home with the fourteen phones it runs: the Nokia 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6230, 6600, 6610i, 7250i, 7610 and 8310](docs/images/desktop-home.png)
+![ngfxe's desktop app with the fourteen phones it runs: the Nokia 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6230, 6600, 6610i, 7250i, 7610 and 8310](docs/images/desktop-home.png)
 
 | Phone | Tested builds | DSP | Also |
 |---|---|---|---|
@@ -126,7 +126,7 @@ firmware package; it runs no phone.
 
 ### Your first phone
 
-1. On *Home*, under *Start new*, choose a phone.
+1. Under *Start new*, choose a phone.
 2. On its page, choose where its flash image comes from:
    - *New from flash image* lists the flash images you have, and pre-built ones where a registry offers them (the web
      app lists ngfxe's registry; the desktop app once you turn it on);

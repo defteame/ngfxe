@@ -32,7 +32,7 @@ async function phone(
 
 /** The dialog, asked by the top bar's way Home. */
 async function asked(user: ReturnType<typeof person>): Promise<HTMLElement> {
-  await user.click(screen.getByRole("button", { name: "Home" }));
+  await user.click(screen.getByRole("button", { name: "All phones" }));
   return screen.findByRole("alertdialog", { name: "Stop this phone?" });
 }
 
@@ -490,7 +490,7 @@ describe("Stop's dialog", () => {
     // the phone runs on, the keyboard back where Stop was asked
     expect(h.store.getState().phone?.state).toBe("running");
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Home" }));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "All phones" }));
     });
   });
 

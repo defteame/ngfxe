@@ -20,7 +20,7 @@ import { MENUS, type Menu as MenuName } from "../registry/commands";
 import { useItems } from "../registry/useItems";
 import { useBarMenu, type BarMenu } from "./useBarMenu";
 
-function Menu({ title, bar, children }: { title: string; bar: BarMenu; children: ReactNode }) {
+function Menu({ title, bar, close, children }: { title: string; bar: BarMenu; close: boolean; children: ReactNode }) {
   // the menu's distance from its title, read once the title is laid out and again as the density changes its height
   const trigger = useRef<HTMLButtonElement>(null);
   const { density } = useShellLayout();
@@ -30,7 +30,7 @@ function Menu({ title, bar, children }: { title: string; bar: BarMenu; children:
   }, [density]);
   return (
     <MenubarMenu>
-      <MenubarTrigger ref={trigger} {...bar.button}>
+      <MenubarTrigger ref={trigger} tight={close} {...bar.button}>
         {title}
       </MenubarTrigger>
       <MenubarContent
@@ -50,7 +50,8 @@ function Blocks({ menu, narrow }: { menu: MenuName; narrow: boolean }) {
   return <MenubarBlocks blocks={useItems("menubar").filter((g) => g.menu === menu)} narrow={narrow} />;
 }
 
-export function MenuBar() {
+/** The menus; `close`: their titles as near to each other as the bar's links are, where the bar has little room. */
+export function MenuBar({ close = false }: { close?: boolean }) {
   const running = useApp((s) => s.phone !== null);
   const narrow = useShellLayout().menu === "sheet";
   const bar = useBarMenu();
@@ -58,7 +59,7 @@ export function MenuBar() {
   return (
     <Menubar aria-label="The phone's menus">
       {MENUS.map((m) => (
-        <Menu key={m} title={m} bar={bar}>
+        <Menu key={m} title={m} bar={bar} close={close}>
           <Blocks menu={m} narrow={narrow} />
         </Menu>
       ))}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// What a top bar holds beside the name, as a crumb: after a rule, a way back (`./HomeWay.tsx`: ← Home), then the
-// page's title (`./BarTitle.tsx`). Home's bar draws it on a model's page and the Skins page; the running phone's bar
-// draws its way back alone (the phone's name is in that bar's middle), its Home asking as Stop asks.
+// What a top bar holds beside the name, as a crumb: after a rule, a way back (`./HomeWay.tsx`: ← All phones), then
+// the page's title (`./BarTitle.tsx`). Home's bar draws it on a model's page and the Skins page; the running phone's
+// bar draws its way back alone (the phone's name is in that bar's middle), asking as Stop asks.
 
 import type { ReactNode } from "react";
 
@@ -27,11 +27,11 @@ export function BarCrumb({
 }) {
   return (
     <>
-      {/* none on a phone-sized window, where what follows is the way back's arrow alone */}
+      {/* none on a phone-sized window, where what follows is the way back's icon alone */}
       <Separator length="short" orientation="vertical" className="mx-1.5 @max-[30rem]/page:hidden" />
       {/* what is beside the name gives way first on a narrow window (its title whole or not at all), never its way back:
-          beside a title the part is a grid whose least width is the way back's own (`min-w-min`), its word whole
-          wherever it shows; the bar's other parts give way for it. A way back alone keeps the arrow's width at least */}
+          beside a title the part is a grid whose least width is the way back's own (`min-w-min`), its words whole
+          wherever they show; the bar's other parts give way for it. A way back alone keeps an icon's width */}
       <div
         className={cn(
           "items-center overflow-hidden",

@@ -16,7 +16,7 @@ import { cn } from "@ngfxe/ui-kit/utils";
 
 import type { Skin5Package, SkinDraft, SkinPackage } from "@ngfxe/core";
 
-import { HomeBar } from "../chrome";
+import { HomeBar, HomeWay } from "../chrome";
 import type { SkinOpened } from "../../core/types";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../store/context";
@@ -246,19 +246,16 @@ export function SkinEditor() {
   };
   return (
     <div className="@container/page flex h-full flex-col bg-background" data-skin-editor={id}>
-      {/* Home › Skin editor, each a way back; on a phone-sized window only the arrow back to the Skin editor */}
+      {/* ← All phones › Skin editor, each a way back; a phone-sized window has the arrow to the Skin editor alone */}
       {/* its crumb a page's title, the bar giving way as the Skin editor's page does */}
       <HomeBar skins={false} titled>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="min-w-control-sm shrink-0 @max-[30rem]/page:hidden"
+        <HomeWay
+          bare="never"
+          className="@max-[30rem]/page:hidden"
           onClick={() => {
             leave("home");
           }}
-        >
-          <ArrowLeftIcon /> Home
-        </Button>
+        />
         <ChevronRightIcon
           aria-hidden="true"
           className="size-icon-xs shrink-0 text-muted-foreground @max-[30rem]/page:hidden"

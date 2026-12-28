@@ -94,9 +94,9 @@ describe("the desktop's shell", () => {
     // the status bar: the meters registered for the bar — the speed, the network and the sound the phone's status
     // line has too —, and at its end the View menu and the size control; no phone's controls
     const bar = screen.getByRole("contentinfo");
-    // the way Home first, as the other pages' bars have it (← Home › the phone's name); no Stop in the bar
+    // the way Home first, as the other pages' bars have it (← All phones, no title); no Stop in the bar
     const banner = screen.getByRole("banner");
-    expect(within(banner).getByRole("button", { name: "Home" })).toHaveAttribute("data-variant", "ghost");
+    expect(within(banner).getByRole("button", { name: "All phones" })).toHaveAttribute("data-variant", "ghost");
     expect(within(banner).queryByRole("button", { name: "Stop the phone" })).toBeNull();
     // the palette's hint with its key: a keyboard is likely beside a mouse
     expect(
@@ -147,18 +147,18 @@ describe("the desktop's shell", () => {
     expect(h.store.getState().immersive).toBe(true);
   });
 
-  it("leads its top bar with the way Home: ← Home, Home asking as Stop asks", async () => {
+  it("leads its top bar with the way back: ← All phones, asking as Stop asks", async () => {
     const h = await phone();
     const user = userEvent.setup();
     const banner = screen.getByRole("banner");
-    // the other pages' crumb: after the wordmark, a rule and ← Home, then the menus; no title, the phone's name is the
-    // bar's middle's, said once
+    // the other pages' crumb: after the wordmark, a rule and ← All phones, then the menus; no title, the phone's name
+    // is the bar's middle's, said once
     const crumb = must(banner.querySelector<HTMLElement>("[data-bar-crumb]"));
-    const home = within(crumb).getByRole("button", { name: "Home" });
+    const home = within(crumb).getByRole("button", { name: "All phones" });
     expect(home).toHaveAttribute("data-way-home");
     expect(home.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     expect(crumb.querySelector("[data-bar-title]")).toBeNull();
-    expect(crumb.textContent.trim()).toBe("Home");
+    expect(crumb.textContent.trim()).toBe("All phones");
     // the first of the bar's controls, before the menus (the wordmark is no link on the tests' page)
     const controls = within(banner).getAllByRole("button");
     expect(controls[0]).toBe(home);
@@ -197,7 +197,7 @@ describe("the desktop's shell", () => {
     expect(h.store.getState().route).toBe("home");
   });
 
-  it("gives way where its bar has no room, in order: Credits, Guide, Home's word, the palette's hint, Overrides, the environment's name, Privacy", async () => {
+  it("gives way where its bar has no room, in order: Credits, Guide, the room between the menus, the way back's words, the palette's hint, Overrides, the environment's name, Privacy", async () => {
     const local: EnvFile = { schema: "ngfxe.env/1", env: "local", public: false, overrides: "any" };
     setPage(local, resolveFlags("?flag.skins.editor=on", local, null));
     /** Whether `el` is drawn: neither it nor what holds it hidden. */
@@ -210,13 +210,14 @@ describe("the desktop's shell", () => {
     const parts: [(b: HTMLElement) => boolean, number][] = [
       [(b) => b.querySelector('[data-project-link="credits"]') !== null, 40],
       [(b) => b.querySelector('[data-project-link="guide"]') !== null, 40],
+      [(b) => b.querySelector('[data-slot="menubar-trigger"]')?.classList.contains("sm:px-3") === true, 32],
       [(b) => b.querySelector("[data-way-home] span")?.classList.contains("sr-only") === false, 50],
       [(b) => drawn(b.querySelector("[data-palette-hint]")), 46],
       [(b) => drawn(b.querySelector('[data-env-badge] [title^="Flags overridden"]')), 30],
       [(b) => drawn(b.querySelector("[data-env-badge]")), 50],
       [(b) => b.querySelector('[data-project-link="privacy"]') !== null, 40],
     ];
-    // the bar measured by hand: `room` wide, its content 600 px and what each part still shown takes (896 with all)
+    // the bar measured by hand: `room` wide, its content 600 px and what each part still shown takes (928 with all)
     const measured = (room: number) => {
       vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
         if (this.hasAttribute("data-top-bar")) return new DOMRect(0, 0, room, 48);
@@ -229,15 +230,16 @@ describe("the desktop's shell", () => {
     };
     try {
       for (const [room, away] of [
-        [896, 0],
-        [870, 1],
-        [830, 2],
-        [780, 3],
-        [740, 4],
-        [700, 5],
-        [660, 6],
-        [620, 7],
-        [500, 7],
+        [928, 0],
+        [900, 1],
+        [860, 2],
+        [820, 3],
+        [780, 4],
+        [740, 5],
+        [700, 6],
+        [650, 7],
+        [610, 8],
+        [500, 8],
       ] as const) {
         measured(room);
         await phone();
@@ -250,13 +252,14 @@ describe("the desktop's shell", () => {
           away < 5,
           away < 6,
           away < 7,
+          away < 8,
         ]);
         // Credits left to the Help menu under 1024 px of bar, Guide under 896, where each would take another part's
         // room
         if (away < 1) expect(bar().querySelector('[data-project-link="credits"]')).toHaveClass("@max-5xl:hidden");
         if (away < 2) expect(bar().querySelector('[data-project-link="guide"]')).toHaveClass("@max-4xl:hidden");
-        // never the way Home, the menus or the phone's state
-        expect(within(bar()).getByRole("button", { name: "Home" })).toBeInTheDocument();
+        // never the way back, the menus or the phone's state
+        expect(within(bar()).getByRole("button", { name: "All phones" })).toBeInTheDocument();
         expect(screen.getByRole("menubar")).toBeInTheDocument();
         expect(bar().querySelector("[data-phone-state]")).not.toBeNull();
         cleanup();
@@ -270,7 +273,7 @@ describe("the desktop's shell", () => {
   it("gives the keyboard to the bar's Home as Stop's dialog asked by the menu or the palette is given up", async () => {
     await phone();
     const user = userEvent.setup();
-    const home = within(screen.getByRole("banner")).getByRole("button", { name: "Home" });
+    const home = within(screen.getByRole("banner")).getByRole("button", { name: "All phones" });
     // the Phone menu's Stop…: its item gone with the menu, so the keyboard goes to Home (Cancel)
     await user.click(screen.getByRole("menuitem", { name: "Phone" }));
     await user.click(await screen.findByRole("menuitem", { name: /^Stop…/ }));
@@ -306,9 +309,10 @@ describe("the desktop's shell", () => {
     await waitFor(() => {
       expect(typeof h.store.getState().phone?.state).toBe("object");
     });
-    // under the failure's own dialog (its Back to Home stops as Stop stops a failed phone), the bar's Home does the same
+    // under the failure's own dialog (its Back to all phones stops as Stop stops a failed phone), the bar's way back
+    // does the same
     const banner = screen.getByRole("banner", { hidden: true });
-    fireEvent.click(within(banner).getByRole("button", { name: "Home", hidden: true }));
+    fireEvent.click(within(banner).getByRole("button", { name: "All phones", hidden: true }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(h.store.getState().ask).toBeNull();
     expect(h.store.getState().phone).toBeNull();
@@ -421,11 +425,11 @@ describe("the phone's shell", () => {
     await user.click(await screen.findByRole("button", { name: "Menu" }));
     const sheet = await screen.findByRole("dialog", { name: "Menu" });
     expect(sheet).toHaveAttribute("data-menu", "sheet");
-    // a quieter head: the kit's small one, led by the way Home as the desktop's bar is (← Home, a ghost of the bar's
-    // size with its word, asking as Stop asks), ⋯ a ghost icon at its end; no Stop of its own
+    // a quieter head: the kit's small one, led by the way Home as the desktop's bar is (← All phones, a ghost of the
+    // bar's size with its words, asking as Stop asks), ⋯ a ghost icon at its end; no Stop of its own
     const head = must(sheet.querySelector<HTMLElement>('[data-slot="panel-header"]'));
     expect(head).toHaveAttribute("data-size", "sm");
-    const home = within(head).getByRole("button", { name: "Home" });
+    const home = within(head).getByRole("button", { name: "All phones" });
     expect(home).toHaveAttribute("data-way-home");
     expect(home).toHaveAttribute("data-variant", "ghost");
     expect(home).toHaveAttribute("data-size", "bar");
@@ -435,7 +439,7 @@ describe("the phone's shell", () => {
       within(head)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label") ?? b.textContent.trim()),
-    ).toEqual(["Home", "More"]);
+    ).toEqual(["All phones", "More"]);
     expect(within(head).getByRole("button", { name: "More" })).toHaveAttribute("data-variant", "ghost");
     expect(within(head).getByRole("button", { name: "More" })).toHaveAttribute("data-size", "icon-bar");
     // five tabs in sight, as under a finger: each its icon over a short word, its whole name its name
@@ -825,9 +829,9 @@ describe("a tablet's shell", () => {
         .getAllByRole("button")
         .map((b) => b.textContent),
     ).toEqual(["Phone", "Emulator", "View", "Help"]);
-    // the way Home labelled, its word never hidden; no Stop in the bar
-    const home = within(screen.getByRole("banner")).getByRole("button", { name: "Home" });
-    expect(home).toHaveTextContent("Home");
+    // the way back labelled, its words never hidden; no Stop in the bar
+    const home = within(screen.getByRole("banner")).getByRole("button", { name: "All phones" });
+    expect(home).toHaveTextContent("All phones");
     expect(home.querySelector(".sr-only, [class*='sr-only']")).toBeNull();
     expect(within(screen.getByRole("banner")).queryByRole("button", { name: "Stop the phone" })).toBeNull();
     // the palette's hint a button still, its key's hint gone: no keyboard is likely under a finger alone

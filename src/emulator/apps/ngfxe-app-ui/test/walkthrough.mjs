@@ -350,7 +350,7 @@ async function mainPath(p, { shot }, full) {
   await restoreSnapshot(p, "Before the call");
   await stateWhen(p, (s) => s.phone.open && s.phone.state === "running", 120000, "the phone from its snapshot");
   await shot("restored", 1500);
-  await clickSettled(p, "[data-top-bar] [data-way-home]", "Home");
+  await clickSettled(p, "[data-top-bar] [data-way-home]", "All phones");
   await answerStop(p, "Stop");
   await stateWhen(p, (s) => !s.phone.open, 60000, "stopped");
   await until(async () => (await state(p))?.closing === false, 150000, "the stopped phone's files saved");
@@ -432,7 +432,7 @@ async function internet(p, { shot }) {
     snaps[name] = true;
   });
   await shot("internet-site", 800);
-  await clickSettled(p, "[data-top-bar] [data-way-home]", "Home");
+  await clickSettled(p, "[data-top-bar] [data-way-home]", "All phones");
   await answerStop(p, "Stop");
   return { site, internet: r.net, still: r.still };
 }

@@ -3527,7 +3527,7 @@ async function crossOrigin(p, files, at, origin) {
 }
 
 /** `try` (`--good ID`: the 6220's build at `/images/`; `--bare URL`: no image service): *Try it* as a visitor meets it.
- *  Without the image, `try/6220` says calmly it isn't ready, with *Go to Home*; an unknown id says so. With it (the
+ *  Without the image, `try/6220` says calmly it isn't ready, with *All phones*; an unknown id says so. With it (the
  *  download paced), a fresh profile's first visit shows the steps and progress, makes the phone with the defaults and
  *  opens it, and shows the privacy notice once; a later visit, or a new tab after the first closed 2 s in, opens the
  *  same phone, nothing made or downloaded. `--shots DIR` keeps each view's picture. */
@@ -3573,7 +3573,7 @@ async function test_try() {
     const m = await ended(p0, "the missing image's words");
     missing = { stage: m.tryIt.stage, phones: m.phones.length, title: await heading(p0), text: await said(p0) };
     await keep(p0, "try-missing");
-    await click(p0, "button", "Go to Home");
+    await click(p0, "button", "All phones");
     home = await until(
       async () => {
         const s = await read(p0);

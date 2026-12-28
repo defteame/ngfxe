@@ -8,6 +8,7 @@
 // ids are in `tryPhones.ts`). The store walks it (`store/tryIt.ts`) through the app's own steps.
 
 import type { ImageOfferRow, ImageCard, PhoneCard } from "../../core/types";
+import { ALL_PHONES } from "../home/words";
 import { bestOf, byFirmware } from "./readyMade";
 import type { TryPhone } from "./tryPhones";
 
@@ -114,7 +115,7 @@ function sentence(why: string): string {
   return /[.!?]$/.test(s) ? s : `${s}.`;
 }
 
-/** What a *Try it* without its phone says: a heading, more where there is more to say (else nothing: *Go to Home* is
+/** What a *Try it* without its phone says: a heading, more where there is more to say (else nothing: *All phones* is
  *  the way on), and whether trying again may help. `model`: the phone's name (null: none); `here`: *in this browser* or
  *  *on this computer*. */
 export function tryFailureWords(
@@ -129,7 +130,7 @@ export function tryFailureWords(
     case "no-service":
       return {
         title: `The ${phone} isn't ready to try here`,
-        text: "No registry here: use your own firmware on Home.",
+        text: `No registry here: use your own firmware, in ${ALL_PHONES}.`,
         again: false,
       };
     case "unavailable":

@@ -152,9 +152,11 @@ function Menubar({
   );
 }
 
-/** A menu's title: Radix's, but a finger opens its menu at its tap, not its touch. */
+/** A menu's title: Radix's, but a finger opens its menu at its tap, not its touch. `tight`: at every width as near to its
+ *  neighbours as on a phone's window, for a bar with little room. */
 function MenubarTrigger({
   className,
+  tight = false,
   onPointerDown,
   onPointerEnter,
   onPointerMove,
@@ -162,7 +164,7 @@ function MenubarTrigger({
   onPointerCancel,
   onClick,
   ...props
-}: ComponentProps<typeof MenubarPrimitive.Trigger>) {
+}: ComponentProps<typeof MenubarPrimitive.Trigger> & { tight?: boolean }) {
   const bar = useContext(Open);
   const value = useContext(MenuValue);
   const fingers = useFingerOpens(
@@ -188,7 +190,8 @@ function MenubarTrigger({
       data-slot="menubar-trigger"
       className={cn(
         interactive({ focus: "outside", fill: "quiet", icon: "none", dim: false }),
-        "relative flex h-control-sm items-center rounded-md px-2 text-body font-control text-foreground transition-colors select-none after:absolute after:-inset-(--spacing-hit) hover:text-foreground data-[state=open]:bg-hover data-[state=open]:text-foreground sm:px-3",
+        "relative flex h-control-sm items-center rounded-md px-2 text-body font-control text-foreground transition-colors select-none after:absolute after:-inset-(--spacing-hit) hover:text-foreground data-[state=open]:bg-hover data-[state=open]:text-foreground",
+        !tight && "sm:px-3",
         className,
       )}
       {...props}

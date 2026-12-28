@@ -31,8 +31,8 @@ On this page:
 ## Opening it
 
 - Beside a running phone, *Phone content* is a section of its menu.
-- For a phone that does not run, *Phone content…* is in its menu on Home, but not for the 8310, the 1600, the 2300 or
-  the 1100. A phone that has never run shows the files of its flash image.
+- For a phone that does not run, *Phone content…* is in its menu in *All phones*, but not for the 8310, the 1600, the
+  2300 or the 1100. A phone that has never run shows the files of its flash image.
 
 A running phone's files are read from its memory as ngfxe keeps it, about every ten seconds, so a new photo shows by
 itself after a moment. *Refresh* reads them at once, and its tooltip says when they were last read.
@@ -128,8 +128,8 @@ or a text, is a file you can look at and save.
 
 The 6230, the 7610 and the 6600 have a slot for a memory card. A new phone instance starts with an empty card of 32 MB,
 as the phone came; its *Configuration* has a *Memory card* row to choose another, or none. A card with files you choose
-there is the smallest of 32, 64 or 128 MB that holds them. *Memory card…*, in the phone's menu on Home, under *Actions*
-of a running phone and as *Change…* in that row, shows the card that is in and puts another in:
+there is the smallest of 32, 64 or 128 MB that holds them. *Memory card…*, in the phone's menu in *All phones*, under
+*Actions* of a running phone and as *Change…* in that row, shows the card that is in and puts another in:
 
 - an empty card, or a new one with files or a folder you choose on it, of 32, 64 or 128 MB;
 - the image of a real card, as a card reader makes one (`.img`);
@@ -217,7 +217,7 @@ birthday and a label you gave a number are left out.
 
 To export:
 
-1. Choose *Export all content…*, at the top of *Phone content* or in the phone's menu on Home.
+1. Choose *Export all content…*, at the top of *Phone content* or in the phone's menu in *All phones*.
 2. Untick what you do not want. *Include pre-built content* is on at first, whatever the lists show. Without it Z: is
    left out.
 3. Choose *Export* (*Export…* in the desktop app). A running phone's contacts, messages, calendar and calls are read

@@ -17,7 +17,7 @@ describe("the page's commands", () => {
     const placed = itemsFor("palette", { s }, HOME);
     expect(placed.map((g) => g.menu)).toEqual(["Start new", "Start", "Phone instances", "Go to", "Help"]);
     const ids = placed.flatMap((g) => g.items.map((i) => i.id));
-    // the first a useful one: a model's page; no Home while at Home, which would go nowhere
+    // the first a useful one: a model's page; no All phones while there, which would go nowhere
     expect(ids[0]).toMatch(/^model-/);
     expect(ids).not.toContain("home");
     // no Refresh among the phone instances: the list stays current by itself
@@ -39,10 +39,15 @@ describe("the page's commands", () => {
     for (const p of phones) {
       expect(ids).toEqual(expect.arrayContaining([`start-${p.key}`, `configure-${p.key}`, `snapshots-${p.key}`]));
     }
-    // on a page Home opened, Home a command away
+    // on a page Home opened, the way back a command away
     s.openModel(modelsOf(s)[0]?.product ?? "AB-12");
     const goTo = itemsFor("palette", { s: h.store.getState() }, HOME).find((g) => g.menu === "Go to");
     expect(goTo?.items.map((i) => i.id)).toEqual(["home", "skins", "keymap"]);
+    // by the way back's words, and found by its old one
+    expect(goTo?.items[0]?.words).toBe("All phones");
+    expect(goTo?.items[0]?.keywords).toContain("home");
+    goTo?.items[0]?.run();
+    expect(h.store.getState().route).toBe("home");
   });
 
   it("says the appearance's choices with their labels, the one in force marked, and runs the store's own", async () => {

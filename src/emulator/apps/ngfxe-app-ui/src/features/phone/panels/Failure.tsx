@@ -19,6 +19,7 @@ import type { SnapshotInfo } from "../../../core/types";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import { dspBack } from "../../../store/phones";
+import { TO_ALL_PHONES } from "../../../model/home/words";
 import { failureText, notStarted, oldSnapshot } from "../../../model/status/status";
 import { snapshotName } from "../../../model/library/words";
 import { beforeWords } from "../../../model/status/failureWords";
@@ -66,7 +67,7 @@ export function Failure() {
               act().stop(true);
             }}
           >
-            Back to Home
+            Back {TO_ALL_PHONES}
           </Button>
           {old === undefined ? null : (
             <Button

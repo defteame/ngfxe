@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 // What stands where a part of the page failed as it was drawn (`./PageBoundary.tsx`), in the start's card: that it did,
-// and the ways on. With no phone: Home, or the page loaded again; that the phones are kept is said only where nothing
-// is still being written and no error was said. With a phone, which runs on in its worker meanwhile: its view drawn
-// again first, or the phone stopped as Stop does and Home, named so, for what would ask first is part of the view that
-// failed.
+// and the ways on. With no phone: all phones, or the page loaded again; that the phones are kept is said only where
+// nothing is still being written and no error was said. With a phone, which runs on in its worker meanwhile: its view
+// drawn again first, or the phone stopped as Stop does and Home, named so, for what would ask first is part of the view
+// that failed.
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { cn } from "@ngfxe/ui-kit/utils";
 
+import { ALL_PHONES, TO_ALL_PHONES } from "../model/home/words";
 import { failed } from "../model/status/status";
 import { useApp, useAppStore } from "../store/context";
 import { phoneName } from "../store/phones";
@@ -60,7 +61,7 @@ export function PageFailure({ again }: { again: () => void }) {
             again();
           }}
         >
-          {running === null ? "Home" : "Stop the phone and go Home"}
+          {running === null ? ALL_PHONES : `Stop the phone and go ${TO_ALL_PHONES}`}
         </Button>
         {open ? null : (
           <Button

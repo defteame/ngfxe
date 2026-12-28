@@ -93,7 +93,7 @@ describe("Home", () => {
     expect(marked()).toBe(true);
     await model(user, "Demo Phone (AB-12)");
     expect(marked()).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Home" }));
+    await user.click(screen.getByRole("button", { name: "All phones" }));
     await user.click(await screen.findByRole("button", { name: "Skin editor" }));
     await screen.findByRole("heading", { level: 2, name: "Skin editor" });
     expect(marked()).toBe(true);
@@ -314,7 +314,7 @@ describe("Home", () => {
     const photo = within(images).getByRole("listitem", { name: /^V 02\.00 \(01-02-26\)/ });
     expect(photo).toHaveAttribute("data-kind", "premade");
     expect(photo).toHaveAttribute("data-ready", "here");
-    await user.click(screen.getByRole("button", { name: "Home" }));
+    await user.click(screen.getByRole("button", { name: "All phones" }));
     await model(user, "Demo Phone (AB-12)");
     const demo = await screen.findByRole("list", { name: "Flash images of the Demo Phone" });
     expect(
@@ -393,7 +393,7 @@ describe("Home", () => {
     await user.click(manage);
     await user.click(await screen.findByRole("button", { name: "Import…" }));
     await user.click(screen.getByRole("button", { name: "Import folder…" }));
-    await user.click(screen.getByRole("button", { name: "Home" }));
+    await user.click(screen.getByRole("button", { name: "All phones" }));
     await model(user, "Demo Phone (AB-12)");
     await user.click(await screen.findByRole("button", { name: "Choose a file…" }));
     // Import an instance… takes the zip Export instance saved

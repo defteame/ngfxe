@@ -187,7 +187,7 @@ describe("Try it's rule", () => {
         { kind: "no-service" },
         {
           title: "The Test Phone isn't ready to try here",
-          text: "No registry here: use your own firmware on Home.",
+          text: "No registry here: use your own firmware, in All phones.",
           again: false,
         },
       ],

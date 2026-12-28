@@ -1027,12 +1027,12 @@ export async function reveal(p, selector) {
 }
 
 /** What a page is where its way back to Home did not take (`toHome`'s failure, a page expression): its route and flow,
- *  what overlays it (a dialog, menu or sheet, a toast, the pointer held), the header's Home button's box, and what is
+ *  what overlays it (a dialog, menu or sheet, a toast, the pointer held), the header's way back's box, and what is
  *  at its centre. */
 const HOME_FACTS = `/* Home's facts */ (() => {
   const s = window.__ngfxe ? window.__ngfxe.state() : null;
   const b = [...document.querySelectorAll("header button")]
-    .find((e) => e.textContent.includes("Home") || e.getAttribute("aria-label") === "Home");
+    .find((e) => e.textContent.includes("All phones") || e.getAttribute("aria-label") === "All phones");
   const r = b ? b.getBoundingClientRect() : null;
   const at = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
   const words = (e) => (e.getAttribute("aria-label") || e.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 60);
@@ -1072,7 +1072,7 @@ export async function toHome(p, { tryMs = 10000 } = {}) {
     );
     // the scenes' one press (`pressOnce`): where the way back stands still and is what is at its centre, then
     // another page
-    const r = await pressOnce(p, (ms) => settledCentre(p, "header button", "Home", ms), {
+    const r = await pressOnce(p, (ms) => settledCentre(p, "header button", "All phones", ms), {
       taken: (x) => (x && x.route !== s.route ? x : null),
       tryMs,
       what: "another page",
@@ -1488,8 +1488,8 @@ export async function askStop(p) {
       await click(p, '[data-menu-toggle="controls"]', "");
       await until(() => p.eval(`!!document.querySelector('[data-menu="sheet"]') || null`), 5000, "the menu's sheet");
     }
-    if (phoneWindow) await clickSettled(p, '[data-menu="sheet"] [data-way-home]', "Home");
-    else await clickSettled(p, "[data-top-bar] [data-way-home]", "Home");
+    if (phoneWindow) await clickSettled(p, '[data-menu="sheet"] [data-way-home]', "All phones");
+    else await clickSettled(p, "[data-top-bar] [data-way-home]", "All phones");
     const stopping = await until(
       async () => {
         const s = await state(p);

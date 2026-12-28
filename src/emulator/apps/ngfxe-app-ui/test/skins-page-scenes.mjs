@@ -657,7 +657,7 @@ function barsBody(query) {
           "skins",
           async () => {
             await p.eval(
-              `[...document.querySelectorAll("header button")].find((b) => b.textContent.includes("Home")).click()`,
+              `[...document.querySelectorAll("header button")].find((b) => b.textContent.includes("All phones")).click()`,
             );
             await when(p, `!!document.querySelector('button[aria-label="Skin editor"]')`, "Home again");
             await p.eval(`document.querySelector('button[aria-label="Skin editor"]').click()`);

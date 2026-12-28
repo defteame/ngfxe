@@ -18,6 +18,7 @@ import { REPOSITORY } from "@ngfxe/brand/project";
 import type { ShortcutInfo, Support } from "../../core/types";
 import { shortcutOf } from "../input/shortcuts";
 import { EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../files/words";
+import { ALL_PHONES } from "../home/words";
 import { SERVICES_TITLE } from "../messages/services";
 import { OTA_OFFER } from "../messages/ota";
 import { NOTICES_TITLE } from "../notices/recent";
@@ -124,7 +125,9 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
       title: "Starting a phone",
       paragraphs: [
         [
-          "On Home, under ",
+          "In ",
+          ui(ALL_PHONES),
+          ", under ",
           ui("Start new"),
           ", choose the phone. Its page builds a flash image from your firmware (",
           ui("New from firmware files"),
@@ -132,7 +135,7 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
           ui("New from flash image"),
           "). ",
           ui("Start"),
-          " asks the new phone's name and configuration, then switches it on. Home keeps it under ",
+          " asks the new phone's name and configuration, then switches it on. It is kept under ",
           ui("Phone instances"),
           ".",
         ],
@@ -222,7 +225,9 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
               ui(`${EXPORT_INSTANCE}…`),
               ", in Actions, saves one as a file with its memory, settings and snapshots; ",
               ui("Import phone instance…"),
-              " on Home takes it back.",
+              ", in ",
+              ui(ALL_PHONES),
+              ", takes it back.",
             ],
         [
           ui(FILES_TITLE),

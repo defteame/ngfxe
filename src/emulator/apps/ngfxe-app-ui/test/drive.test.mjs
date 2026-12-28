@@ -496,7 +496,7 @@ function homeBack({ takes, covered = 0 }) {
           toasts: over() ? ["1 firmware image(s) and 0 phone(s) taken in"] : [],
           pointer: "auto",
           home: [0, 0, 40, 40],
-          at: over() ? 'li[data-sonner-toast] "1 firmware image(s) and 0 phone(s) taken in"' : 'button "Home"',
+          at: over() ? 'li[data-sonner-toast] "1 firmware image(s) and 0 phone(s) taken in"' : 'button "All phones"',
           at_home: !over(),
         };
       if (expr.includes("elementFromPoint")) {
@@ -536,7 +536,7 @@ test("a way back never taken fails saying the page: its route and flow, what ove
     assert.match(e.message, /^Home never reached: 3 presses of the way back, none taken/);
     assert.match(e.message, /"route":"model"/);
     assert.match(e.message, /"flow":\{"configuring":false,"product":"AB-12"\}/);
-    assert.match(e.message, /"at":"button \\"Home\\""/);
+    assert.match(e.message, /"at":"button \\"All phones\\""/);
     return true;
   });
   assert.equal(p.presses.length, 3);

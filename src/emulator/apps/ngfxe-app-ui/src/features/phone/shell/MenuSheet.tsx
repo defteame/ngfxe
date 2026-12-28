@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone's menu on a phone's window (`docs/architecture/ui.md`, the shells): a bottom sheet a finger drags (the
 // kit's `BottomSheet`: part of the window or all of it, all only on a sideways window; a flick moves on, a drag down
-// closes). Its head is the desktop panel's (`PanelHeader`, the small size): the way Home first, as the desktop's and
-// the tablet's bars have it (← Home, asking as Stop asks), then the phone's name and state, and ⋯ (the registry's
+// closes). Its head is the desktop panel's (`PanelHeader`, the small size): the way back first, as the desktop's and
+// the tablet's bars have it (← All phones, asking as Stop asks), then the phone's name and state, and ⋯ (the registry's
 // `more` placement: key map, About, credits, Privacy, palette, links), `bar` controls (44 px hit area under a
-// finger), ← Home a ghost with its word, ⋯ a ghost icon standing as far from the right as the name from the left. Below,
-// the sections as a tab strip (`../registry/sections.ts`, menu order, icon over a short word; five at most, `sheetTabs`,
-// the rest under the ⋯, each a sub-page with a way back) and the section shown, scrolling inside the sheet; the notices
-// the immersive view held at its top. One overlay at a time: a head action's dialog or sheet opens as this closes.
+// finger), ← All phones a ghost with its words, ⋯ a ghost icon standing as far from the right as the name from the
+// left. Below, the sections as a tab strip (`../registry/sections.ts`, menu order, icon over a short word; five at
+// most, `sheetTabs`, the rest under the ⋯, each a sub-page with a way back) and the section shown, scrolling inside the
+// sheet; the notices the immersive view held at its top. One overlay at a time: a head action's dialog or sheet opens
+// as this closes.
 
-import { ArrowLeftIcon, ChevronLeftIcon, EllipsisIcon } from "lucide-react";
+import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
@@ -22,6 +23,7 @@ import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import { phoneName } from "../../../store/phones";
 import type { MenuSection, PhoneSession } from "../../../store/store";
+import { HomeWay } from "../../chrome";
 import { HeldNotices } from "../menu/HeldNotices";
 import { Scroller } from "../menu/Scroller";
 import { SectionBody } from "../menu/SectionBody";
@@ -84,17 +86,14 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
           <PanelHeader
             size="sm"
             lead={
-              // the way Home: asked first (Stop's dialog; a failed phone at once), as the sheet closes
-              <Button
-                variant="ghost"
+              // the way back: asked first (Stop's dialog; a failed phone at once), as the sheet closes
+              <HomeWay
                 size="bar"
-                data-way-home=""
+                bare="never"
                 onClick={then(() => {
                   store.getState().stop();
                 })}
-              >
-                <ArrowLeftIcon /> Home
-              </Button>
+              />
             }
             title={title}
             state={state}

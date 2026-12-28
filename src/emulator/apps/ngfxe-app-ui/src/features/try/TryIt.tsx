@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Try it*'s page (`../../store/tryIt.ts`): while the phone is made ready, what is being done (the flash image's
 // download with progress and Cancel), then the phone's own page; or why it cannot be, in calm words, with the way to
-// Home (and *Try again* where it may help). Never a blank page or a wordless wait.
+// all phones (and *Try again* where it may help). Never a blank page or a wordless wait.
 
-import { HomeIcon, RefreshCwIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Card } from "@ngfxe/ui-kit/components/card";
 import { Callout, Progress, Spinner } from "@ngfxe/ui-kit/components/form";
 
+import { ALL_PHONES } from "../../model/home/words";
 import { tryFailureWords } from "../../model/library/tryIt";
 import { transferText } from "../../model/library/readyMadeWords";
 import { useApp, useAppStore, useWhere } from "../../store/context";
@@ -43,7 +44,7 @@ export function TryIt() {
   const w = useWhere();
   const home = useRef<HTMLButtonElement>(null);
   const failed = t?.stage.kind === "failed";
-  // the keyboard on Go to Home, its ring shown only once the keyboard moves it (none on a page just opened)
+  // the keyboard on the way to all phones, its ring shown only once the keyboard moves it (none on a page just opened)
   useEffect(() => {
     if (failed) home.current?.focus({ focusVisible: false });
   }, [failed]);
@@ -76,7 +77,7 @@ export function TryIt() {
                 act().endTry();
               }}
             >
-              <HomeIcon aria-hidden="true" /> Go to Home
+              <ArrowLeftIcon aria-hidden="true" /> {ALL_PHONES}
             </Button>
             {words.again ? (
               <Button

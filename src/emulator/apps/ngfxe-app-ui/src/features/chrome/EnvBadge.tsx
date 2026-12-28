@@ -17,14 +17,16 @@ function badgeCount(): number {
 }
 
 /** The environment's badges: its name outside prod, and *Overrides* when one applies; nothing otherwise. `away`: how
- *  many give way where the bar has no room (`./giveWay.ts`): 1 *Overrides*, 2 both (Diagnostics still shows them). */
+ *  many give way where the bar has no room (`./giveWay.ts`): 1 *Overrides*, 2 both (Diagnostics still shows them). With
+ *  none left it takes no room, nor the gap beside the name. */
 export function EnvBadge({ away = 0 }: { away?: number }) {
   const env = pageEnv();
   const over = overridden(pageFlags());
   const name = env !== null && env.env !== "prod" ? env.env.toUpperCase() : null;
   if (badgeCount() === 0) return null;
+  const none = away >= (name === null ? 1 : 2);
   return (
-    <span className={cn("flex items-center gap-1", away >= 2 && "hidden")} data-env-badge={env?.env ?? ""}>
+    <span className={cn("flex items-center gap-1", none && "hidden")} data-env-badge={env?.env ?? ""}>
       {name !== null ? (
         <Badge variant="warning" size="note">
           {name}

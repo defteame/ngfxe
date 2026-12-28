@@ -210,7 +210,7 @@ describe("Home › Skins", () => {
 
   it("goes back Home from its way back", async () => {
     const { h, user } = await library();
-    await user.click(screen.getByRole("button", { name: "Home" }));
+    await user.click(screen.getByRole("button", { name: "All phones" }));
     expect(h.store.getState().route).toBe("home");
   });
 });

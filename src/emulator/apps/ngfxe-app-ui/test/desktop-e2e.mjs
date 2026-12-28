@@ -385,12 +385,12 @@ async function powerOnRow(p, name) {
 /** Stops the running phone with the phone view's way Home, which asks as Stop asks (clicked once it stands still: a
  *  closing overlay may still cover it); Home again. */
 async function closePhone(p) {
-  await clickSettled(p, "[data-top-bar] [data-way-home]", "Home");
+  await clickSettled(p, "[data-top-bar] [data-way-home]", "All phones");
   // Stop asks first: stopped at once
   await answerStop(p, "Stop").catch(() => null);
   const closing = await stateWhen(p, (s) => !s.phone.open || s.closing, 10000, "the phone stopping").catch(() => null);
   if (!closing) {
-    await clickSettled(p, "[data-top-bar] [data-way-home]", "Home");
+    await clickSettled(p, "[data-top-bar] [data-way-home]", "All phones");
     await answerStop(p, "Stop").catch(() => null);
   }
   return launcher(p);
@@ -1129,7 +1129,7 @@ async function importSkin(p, skin, fromSheet = false) {
     60000,
     "the package in the library",
   );
-  await click(p, "button", "Home");
+  await click(p, "button", "All phones");
 }
 
 async function test_skin(p) {

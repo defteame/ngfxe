@@ -90,15 +90,15 @@ async function failedModelPage(): Promise<Harness> {
 }
 
 describe("a part of the page that fails as it is drawn", () => {
-  it("leaves a model's page to a card, Home a click away and the phones as they were", async () => {
+  it("leaves a model's page to a card, all phones a click away and the phones as they were", async () => {
     const h = await failedModelPage();
     const phones = h.store.getState().library?.phones;
     expect(phones?.length).toBeGreaterThan(0);
     expect(await card()).toHaveTextContent("This page could not be shown");
     expect(await card()).toHaveTextContent(KEPT);
-    expect(await buttons()).toEqual(["Home", "Reload"]);
+    expect(await buttons()).toEqual(["All phones", "Reload"]);
     expect(told).toHaveBeenCalled();
-    await press("Home");
+    await press("All phones");
     atHome(h);
     expect(h.store.getState().library?.phones).toEqual(phones);
   });
@@ -120,7 +120,7 @@ describe("a part of the page that fails as it is drawn", () => {
       h.store.getState().say("Stopped: Demo Phone is saved");
     });
     expect(await card()).not.toHaveTextContent(KEPT);
-    expect(await buttons()).toEqual(["Home", "Reload"]);
+    expect(await buttons()).toEqual(["All phones", "Reload"]);
   });
 
   it("lets a running phone run on, and shows the same one again", async () => {
@@ -129,7 +129,7 @@ describe("a part of the page that fails as it is drawn", () => {
     fails.add("phone");
     renderIn(h, <App />);
     expect(await card()).toHaveTextContent("is still running. Stopping it saves its memory.");
-    expect(await buttons()).toEqual(["Show the phone again", "Stop the phone and go Home"]);
+    expect(await buttons()).toEqual(["Show the phone again", "Stop the phone and go to all phones"]);
     const then = clock(h);
     await until(() => clock(h) > then + 100);
     fails.clear();
@@ -150,7 +150,7 @@ describe("a part of the page that fails as it is drawn", () => {
       else {
         fails.add("phone");
         renderIn(h, <App />);
-        await press("Stop the phone and go Home");
+        await press("Stop the phone and go to all phones");
         atHome(h);
       }
       expect(h.store.getState().phone).toBeNull();
@@ -171,7 +171,7 @@ describe("a part of the page that fails as it is drawn", () => {
       h.store.getState().openDialog("emulators");
     });
     expect(await card()).toHaveTextContent("This page could not be shown");
-    await press("Home");
+    await press("All phones");
     expect(h.store.getState().dialog).toBeNull();
     atHome(h);
   });

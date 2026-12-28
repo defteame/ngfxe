@@ -2047,7 +2047,7 @@ const svgSkin = scene("skin-svg", async (c) => {
     rmSync(dir, { recursive: true, force: true });
   }
   // on the phone's page: Home, the demo phone started, its skin the drawing (drawn as an image)
-  await pressExactly(c.p, "header button", "Home", c.kind);
+  await pressExactly(c.p, "header button", "All phones", c.kind);
   await pressOn(c.p, 'button[aria-label="Start Demo phone"]', "", c.kind);
   await until(() => c.p.eval(`!!document.querySelector("[data-phone-keys]")`), 60000, "the phone's keys");
   const drawn = await until(

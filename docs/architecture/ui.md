@@ -705,10 +705,10 @@ registrations.
 
 | | Desktop | Tablet | Phone |
 |---|---|---|---|
-| over the stage | the top bar: the wordmark, the way Home (← Home, asking as Stop asks), the phone's menus (the `menubar` placement), its name and state, the links (Guide, Privacy, Credits, the website, the source, *Try other projects*), the palette, Settings | the top bar, its menus as action sheets | nothing |
+| over the stage | the top bar: the wordmark, the way back (← All phones, asking as Stop asks), the phone's menus (the `menubar` placement), its name and state, the links (Guide, Privacy, Credits, the website, the source, *Try other projects*), the palette, Settings | the top bar, its menus as action sheets | nothing |
 | beside the stage | the rail and the panel (the section shown, under the kit's `PanelHeader`, on the kit's well); under 1024 px the rail, the panel a modal drawer beside it | the rail, each icon over its word, and the panel | — |
 | under the stage | one bar: the hint, the meters, and at its end the View menu and the size control (the phone's state is the top bar's alone) | as the desktop's, with a finger's targets | one bar: the meters, then View, Menu and the bar's toggle |
-| the menu | the panel | the panel | a sheet a finger drags (the kit's `BottomSheet`): its head the way Home (← Home, asking as Stop asks), the phone's name and state and ⋯ (the links among its items), the sections as tabs |
+| the menu | the panel | the panel | a sheet a finger drags (the kit's `BottomSheet`): its head the way back (← All phones, asking as Stop asks), the phone's name and state and ⋯ (the links among its items), the sections as tabs |
 
 The panel is `--chrome-panel` wide with its rail. It is `--chrome-panel-wide` under the comfortable density in a window
 1280 px wide or more, and under either from 1440 px (`widePanel`). The comfortable rail has room for a word under each
@@ -757,6 +757,10 @@ of shell waits while a menu, a drawer or a popover is open or a field has the ke
 
 ### Home, a model's page and the Skins page
 
+Home is the page the app opens at: every phone, under *Start new* and *Phone instances*. The app calls it *All phones*
+wherever it names it or leads there (`model/home/words.ts`). The way back to it (`HomeWay`) is an arrow with those
+words, or an icon of many where a bar has no room for them, never a bare arrow.
+
 Home, a model's page and the Skins page share one top bar (`HomeBar`). It spans the window, as the phone's and the
 editor's bars do. The page's column stands centred under it, at most `--spacing-page-max` wide.
 
@@ -765,7 +769,7 @@ a time (`useGiveWay`):
 
 - *Skin editor*'s word first;
 - then *Try other projects*, the source and the website (into the Settings menu);
-- the environment's badges;
+- *Overrides*, then the environment's name, and the page's title where it still has no room;
 - *Credits*, then *Guide* last (into the menu too).
 
 *Skin editor* never gives way (the Skins page's door: the Settings menu has no *Skin editor…*), nor does *Privacy*. A
@@ -785,8 +789,8 @@ region, so what comes is read out.
 On a phone turned on its side the page leads with its content: a tighter column and a compact head.
 
 A view that fails as it is drawn leaves a card in its place, never an empty page (`app/PageBoundary.tsx`,
-`PageFailure.tsx`). The card leads Home or loads the page again. A running phone goes on behind it: the card shows the
-phone again, or stops it as Stop does.
+`PageFailure.tsx`). The card leads to all phones or loads the page again. A running phone goes on behind it: the card
+shows the phone again, or stops it as Stop does.
 
 ## The rules
 

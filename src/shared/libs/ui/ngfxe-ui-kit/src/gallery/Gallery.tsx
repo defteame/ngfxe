@@ -417,6 +417,27 @@ function Board({ density }: { density: Density }) {
             <RefreshCwIcon /> Reload
           </Button>
         </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-note text-muted-foreground">
+            Menu titles nearer to each other, where a bar has little room: a menu bar&apos;s, and buttons
+          </span>
+          <Row>
+            <Menubar>
+              {["Phone", "View"].map((m) => (
+                <MenubarMenu key={m}>
+                  <MenubarTrigger tight>{m}</MenubarTrigger>
+                </MenubarMenu>
+              ))}
+            </Menubar>
+            <span className="flex items-center gap-0.5">
+              {["Phone", "View"].map((m) => (
+                <Button key={m} variant="ghost" size="tight-sm">
+                  {m}
+                </Button>
+              ))}
+            </span>
+          </Row>
+        </div>
       </Section>
 
       <Section title="Fields">
@@ -831,7 +852,7 @@ function Board({ density }: { density: Density }) {
             description="A phone that runs without your firmware"
             tone="recommended"
           />
-          <ChoiceRow icon={<HomeIcon />} title="Back to Home" description="The phone stays stopped" />
+          <ChoiceRow icon={<HomeIcon />} title="Back to all phones" description="The phone stays stopped" />
           <ChoiceRow
             icon={<Trash2Icon />}
             title="Delete the phone"
@@ -1262,7 +1283,7 @@ function DesktopChrome() {
         <span className="font-heading text-body font-semibold tracking-tight">ngfxe</span>
         {/* the way back as the shells draw it (its own dialog asks first); then the phone's menus */}
         <Button variant="ghost" size="sm" className="-ml-1 px-1.5">
-          <ArrowLeftIcon /> Home
+          <ArrowLeftIcon /> All phones
         </Button>
         <span className="h-4 w-px bg-border" aria-hidden="true" />
         <Menubar>

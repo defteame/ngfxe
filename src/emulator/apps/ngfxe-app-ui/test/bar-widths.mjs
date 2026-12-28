@@ -3,6 +3,7 @@
 // 320 to 1600 px, on the demo core: Home's bar, a model's page's with the names of the phones the app draws (put in the
 // title's place) and a running phone's. At each width the bar settles in one round, which only takes parts away, and
 // holds the same parts whether it came there wider or narrower; nothing runs past its end, and the way back is whole.
+// The running phone's state is whole too, with its name or alone.
 //
 // `walk`: the page itself made each width in turn and told so, all in one go, each width with another name at each
 // pixel ratio: 1, 1.1, 1.25, 1.5 and 1.75 under the mouse, else 1 and 1.25; in a window under 1024 px and in a wide
@@ -83,6 +84,12 @@ const BAR = `
     if (back === null) return 0;
     return back.getBoundingClientRect().right - back.closest("[data-bar-crumb]").getBoundingClientRect().right;
   };
+  // how far the running phone's state is cut by the part that holds it, px, at either side
+  const stateCut = () => {
+    const state = document.querySelector("[data-phone-title] [data-phone-state]");
+    const [s, c] = [state, state.closest("[data-phone-title]")].map((e) => e.getBoundingClientRect());
+    return Math.max(s.right - c.right, c.left - s.left);
+  };
 `;
 
 /** The page made every width from `from` to `to` and, every third, back, the bar read at once after each: what is
@@ -160,6 +167,20 @@ const FURTHEST = `new Promise((ok) => {
   requestAnimationFrame(drawn);
 })`;
 
+/** After a resize of the window: how far the running phone's state is cut once the bar and the name have settled, px;
+ *  each may take a frame of its own to follow, so a cut is one only if it stays. */
+const STATE = `new Promise((ok) => {
+  ${BAR}
+  let looks = 20;
+  const look = () => {
+    const cutBy = stateCut();
+    looks--;
+    if (cutBy <= 0.25 || looks === 0) ok(cutBy);
+    else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(look));
+})`;
+
 /** A list of widths as its runs: "1280-1287 1290". */
 function runs(widths) {
   const out = [];
@@ -195,6 +216,17 @@ async function resized(p, view, title, names) {
         if (r.then.past > 0.25) wrong.over.push(width);
       }
     }
+  }
+  return said(wrong);
+}
+
+/** The window at every third width with the running phone's bar, up to where its name has room: the widths at which its
+ *  state is cut, null where none. */
+async function stateWhole(p, view) {
+  const wrong = { state: [] };
+  for (let width = RUNNING_FROM; width <= COMPACT_FROM + 76; width += 3) {
+    await p.send("Emulation.setDeviceMetricsOverride", { ...view, width });
+    if ((await p.eval(STATE)) > 0.25) wrong.state.push(width);
   }
   return said(wrong);
 }
@@ -283,7 +315,9 @@ export async function barWidths({ page, url, opt }) {
       await shown("button[data-product]");
       await p.eval(`document.querySelector('button[aria-label^="Start "]').click()`);
       await until(() => p.eval(`window.__ngfxe.state().phone.open || null`), 30000, "the running phone");
-      await walked("a running phone", RUNNING_FROM, 7);
+      await walked("a running phone", RUNNING_FROM, 8);
+      const cutState = await stateWhole(p, view);
+      if (cutState !== null) wrong["a running phone's state"] = cutState;
     } finally {
       await b.close();
     }

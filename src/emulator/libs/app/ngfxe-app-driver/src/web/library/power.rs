@@ -511,7 +511,7 @@ async fn kept_mailbox(store: &Store, dir: &PhoneDir) -> Option<ngfxe_emu_proto::
 }
 
 /// What a power-on says of a phone another tab of this browser runs ([`owner::acquire`]).
-const HELD: &str = "This phone is open in another tab: take it over from Home, or close it there.";
+const HELD: &str = "This phone is open in another tab: take it over in All phones, or close it there.";
 
 /// What a power-on says of a phone whose files another tab was still writing at the end of its wait.
 const WRITING: &str = "Another tab is still writing this phone's files: try again in a moment, or close that tab.";

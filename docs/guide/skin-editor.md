@@ -25,7 +25,7 @@ On this page:
 
 ## Opening a skin
 
-Open the Skin editor with *Skin editor* on Home's bar (or the command palette's *Skin editor*).
+Open the Skin editor with *Skin editor* in the bar of *All phones* (or the command palette's *Skin editor*).
 
 - A built-in skin has *Edit* on its card. Your changes never touch the built-in skin. *Save a copy…* saves them as a
   skin of your own, and asks for its title and id.
@@ -49,8 +49,8 @@ The editor fills the window below the app's bar. It has:
 - the properties at the right ([the properties](#the-properties));
 - the hint line at the foot, which says what a press would do, or why one did nothing.
 
-The app's bar above the editor holds the way back: *Home* › *Skin editor* (on a very narrow window, an arrow back to
-the Skin editor).
+The app's bar above the editor holds the way back: *All phones* › *Skin editor* (on a very narrow window, an arrow back
+to the Skin editor).
 
 The top row holds:
 

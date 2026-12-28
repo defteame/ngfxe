@@ -316,9 +316,9 @@ pub const FLAGS: &[Flag] = &[
     Flag {
         stage: Some(Stage::Released),
         overridable: Overridable::Gated,
-        description: "The models with web modules of their own: listed on Home, built from your own firmware files \
-                      and run on their family's modules, which only they download. The desktop app offers what its \
-                      build has.",
+        description: "The models with web modules of their own: listed in All phones, built from your own firmware \
+                      files and run on their family's modules, which only they download. The desktop app offers what \
+                      its build has.",
         added: "2026-12-07",
         expires: Some("2027-06-05"),
         ..flag(
@@ -568,7 +568,7 @@ pub const PARAMS: &[Param] = &[
     Param {
         name: "unrunnable",
         what: "the demo core: a die cache's die no phone it runs takes (`1`), which an import never brings but a cache \
-               read where it lies can hold (Home's Files no phone can run)",
+               read where it lies can hold (Files no phone can run, in All phones)",
     },
     Param {
         name: "fail",

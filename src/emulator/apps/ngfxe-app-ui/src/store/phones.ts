@@ -24,6 +24,7 @@ import type {
   SnapshotInfo,
   DspMode,
 } from "../core/types";
+import { ALL_PHONES } from "../model/home/words";
 import { allowedBy, dspAllowed, firmwareOf, notOffered, unbroken } from "../model/library/models";
 import { offeredFor } from "../model/library/packageFiles";
 import { formOfBytes, formsOf, MAGIC_BYTES } from "../model/library/packageForms";
@@ -962,7 +963,10 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
           if (cardOf(get(), made) === undefined) set({ library: await core.library() });
           // given up meanwhile (Cancel): made all the same, and said
           if (get().oldSnapshot === beside) set({ oldSnapshot: null });
-          get().showNotice({ text: `Created ${cardOf(get(), made)?.name ?? "the phone"}: it's on Home`, error: false });
+          get().showNotice({
+            text: `Created ${cardOf(get(), made)?.name ?? "the phone"}: it's in ${ALL_PHONES}`,
+            error: false,
+          });
         } catch (e) {
           get().showNotice({ text: errorText(e), error: true });
         }
@@ -976,7 +980,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         // answered before the library is listed again: it starts by its card
         if (cardOf(get(), made) === undefined) set({ library: await core.library() });
         const name = cardOf(get(), made)?.name ?? "the phone";
-        // left while it was made (Back to Home): it is in the library, and nothing starts by itself
+        // left while it was made (Back to all phones): it is in the library, and nothing starts by itself
         if (get().phone?.session === at?.session) {
           get().stop(true);
           await get().startPhone(made);

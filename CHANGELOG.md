@@ -25,6 +25,8 @@ The notable changes of each release, newest first, each under `## <version> — 
   first tenth of a second, for a second and a half.
 - Nokia 8310: a page of many short lines or links, such as acme.com, no longer stops the phone when pages are converted,
   and the Nokia 3100 no longer drops a page of several hundred short lines without a word.
+- *← Home* is now *← All phones*, in the bar of a running phone too, so you see where to choose another phone. A narrow
+  bar shows a grid icon there instead of a bare arrow.
 
 ## 0.4.8 — 2026-12-28
 

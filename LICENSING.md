@@ -72,7 +72,7 @@ facts read from the firmware, each tagged [C:fw]. The only pictures of a firmwar
 screenshots of a Nokia 6220: the desktop app (`docs/images/desktop-6220.png`) and a phone's browser
 (`docs/images/phone-6220.png`). In both the phone's picture is Nokia's press photograph (its skin in the assets) and its
 screen the phone's own firmware's; the camera picture in the second is a photograph taken for it. The README's third
-screenshot, the desktop app's Home (`docs/images/desktop-home.png`), shows no firmware screen: only the phones'
+screenshot, the desktop app's *All phones* (`docs/images/desktop-home.png`), shows no firmware screen: only the phones'
 pictures as their skins show them, Nokia's press photographs ([below](#pictures-and-archived-content)).
 
 The pre-built flash images a registry offers, ngfxe's hosted one among them, are Nokia's firmware: never part of the

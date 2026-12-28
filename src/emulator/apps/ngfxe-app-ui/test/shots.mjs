@@ -1450,7 +1450,7 @@ scenes.statusbar = async (srv, theme) => {
     // this computer's camera and microphone, taken at power-on (a restart keeps the phone's own): the phone stopped,
     // its sources chosen in its configuration, the browser's fake devices allowed, started again (the network back)
     await restartWith(p, () => p.eval(`document.querySelector('[data-option="network"]').click()`));
-    await click(p, "[data-top-bar] [data-way-home]", "Home");
+    await click(p, "[data-top-bar] [data-way-home]", "All phones");
     await until(() => p.eval(`!!document.querySelector("[data-stop-dialog]")`), 10000, "Stop's dialog");
     await click(p, "[data-stop-dialog] button", "Stop");
     await until(async () => ((await p.state())?.phone.open === false ? true : null), 30000, "the phone stopped");

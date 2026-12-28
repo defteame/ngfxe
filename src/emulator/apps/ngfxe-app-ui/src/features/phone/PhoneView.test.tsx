@@ -1537,7 +1537,7 @@ describe("a failure", () => {
     await runsThenFails(2);
     restart.mockRestore();
     const again = await screen.findByRole("dialog", { name: "The emulator failed" }, { timeout: 60_000 });
-    await user.click(within(again).getByRole("button", { name: "Back to Home" }));
+    await user.click(within(again).getByRole("button", { name: "Back to all phones" }));
     expect(await screen.findByRole("list", { name: "Phone instances" })).toBeInTheDocument();
   });
 
@@ -1552,7 +1552,9 @@ describe("a failure", () => {
     expect(within(dialog).getByRole("alert")).toHaveTextContent("It was made with an older version of ngfxe.");
     expect(dialog).not.toHaveTextContent("behaviour");
     const buttons = within(dialog).getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(expect.arrayContaining(["Back to Home", "Make a phone from it"]));
+    expect(buttons.map((b) => b.textContent)).toEqual(
+      expect.arrayContaining(["Back to all phones", "Make a phone from it"]),
+    );
     expect(within(dialog).queryByRole("button", { name: "Start again" })).toBeNull();
     await userEvent.setup().click(within(dialog).getByRole("button", { name: "Make a phone from it" }));
     await waitFor(() => {
@@ -1562,7 +1564,7 @@ describe("a failure", () => {
     });
   });
 
-  it("goes Home by Back to Home, from a phone started on a model's page too", async () => {
+  it("goes Home by Back to all phones, from a phone started on a model's page too", async () => {
     const h = await started();
     renderIn(h, <App />);
     act(() => {
@@ -1574,7 +1576,7 @@ describe("a failure", () => {
     });
     const dialog = await screen.findByRole("dialog", { name: "The emulator failed" }, { timeout: 3000 });
     expect(h.store.getState().route).toBe("model");
-    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Back to Home" }));
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Back to all phones" }));
     expect(await screen.findByRole("list", { name: "Phone instances" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Start new" })).toBeInTheDocument();
     expect(h.store.getState()).toMatchObject({ route: "home", phone: null, ask: null });
