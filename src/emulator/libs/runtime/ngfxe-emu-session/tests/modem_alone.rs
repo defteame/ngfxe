@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A two-node phone through the session with its application engine absent, on the synthetic test program (no firmware
-//! byte in git) under the identity block the 9500's modem image has: told nothing but the image, the session makes the
-//! phone's machine, says what it runs without, offers no display and the modem's own DSP slot, and its snapshot is
-//! taken up by another session of the same image. No build records the image, so its mailbox is laid out as its own
-//! MCU's descriptor names it. (Feature `upp-omap1`.)
+//! A two-node phone through the session, on the synthetic test program (no firmware byte in git) under the identity
+//! block the 9500's modem image has. Told nothing but the image, the session makes the phone's machine with both nodes;
+//! the application engine, whose DiskOnChip the image is not, finds nothing to start from and stays in reset. Its
+//! snapshot is taken up by another session of the same image. As a die, the image needs the DiskOnChip's file beside it.
+//! No build records the image, so its mailbox is laid out as its own MCU's descriptor names it. (Feature `upp-omap1`.)
 
-use ngfxe_emu_proto::api::Event;
-use ngfxe_emu_proto::common::HostPath;
+use ngfxe_emu_proto::api::{BlobKind, Event};
+use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
+use ngfxe_emu_session::dsp::{self, DspRequest};
+use ngfxe_emu_session::open::media::media_beside;
 use ngfxe_emu_session::open::program_asks;
-use ngfxe_emu_session::{GuestDuration, Session, SessionInputs};
+use ngfxe_emu_session::{GuestDuration, InputError, Session, SessionInputs};
 use ngfxe_emu_testkit::synthetic;
 
 /// The identity block of the modem's image: its version, its date, its designator.
@@ -53,10 +55,11 @@ fn said(s: &mut Session) -> Vec<String> {
         .collect()
 }
 
+/// The modem's image alone: every node of the board is there, the DiskOnChip erased, and the run goes on past the
+/// moment the modem's reset line lets the application engine go (130 ms).
 #[test]
-fn the_modem_s_image_starts_its_phone_without_the_application_engine() {
+fn the_modem_s_image_starts_its_phone_with_an_empty_application_engine() {
     let board = ngfxe_catalogue::CATALOGUE.board("ra2-r1").expect("registered");
-    let ape = board.node("ape").expect("the board's");
     let card = ngfxe_catalogue::card::board_card(board.id).expect("its card");
     let mut s = open(None);
     let lines = said(&mut s);
@@ -65,16 +68,78 @@ fn the_modem_s_image_starts_its_phone_without_the_application_engine() {
             "machine   board ra2-r1 + silicon {} + companion {}  (the firmware's pairing)",
             card.silicon_id, card.companion_id
         ),
-        format!(
-            "absent    node ape ({}): this machine runs without it, and nothing answers in its place",
-            ape.silicon.id
-        ),
-        String::from("panel     none: no display on this node"),
+        String::from("ape.nand: laid erased (--firmware lays the NOR alone)"),
     ] {
         assert!(lines.contains(&want), "no line {want:?}: {lines:#?}");
     }
-    let _ = s.run(GuestDuration::Steps(200_000));
-    assert!(s.steps() >= 200_000, "stopped at {}", s.steps());
+    assert!(!lines.iter().any(|l| l.starts_with("absent")), "{lines:#?}");
+    let _ = s.run(GuestDuration::Steps(4_000_000));
+    assert!(s.steps() >= 4_000_000, "stopped at {}", s.steps());
+}
+
+/// As a die the image is the modem's NOR, and the board's other media lie beside it: the DiskOnChip's file, without
+/// which the phone is not opened, and a memory card's, which it may be without.
+#[test]
+fn a_die_needs_the_application_engine_s_medium_beside_it() {
+    let mut die = image();
+    die.resize(4 << 20, 0xFF);
+    let mut o = SessionOptions::default();
+    o.media.image = Some(ImageSource::Flash(HostPath(String::from("d/final.nor"))));
+    o.run.interactive = true;
+    o.machine.dsp = DspChoice::Lle;
+    let mut inputs = SessionInputs {
+        image: Some(Ok(die)),
+        ..SessionInputs::default()
+    };
+    let beside: Vec<(String, String)> = media_beside(&o, &inputs)
+        .into_iter()
+        .map(|(slot, path)| (slot.0, path))
+        .collect();
+    let want = [
+        ("sim", "d/final.sim"),
+        ("ape.nand", "d/final.nand"),
+        ("ape.mmc", "d/final.mmc"),
+    ];
+    assert_eq!(beside, want.map(|(s, p)| (String::from(s), String::from(p))));
+
+    let nand = MediaSlot(String::from("ape.nand"));
+    inputs.media = vec![(nand.clone(), Err(InputError::missing(BlobKind::Image, "d/final.nand")))];
+    let refused = |inputs: SessionInputs| match Session::open(o.clone(), inputs) {
+        Ok(_) => panic!("opened"),
+        Err(e) => e.lines.join("\n"),
+    };
+    let said = refused(inputs.clone());
+    assert!(
+        said.contains("ape.nand: no final.nand beside final.nor; a die's other medium is never laid erased unasked"),
+        "{said}"
+    );
+    inputs.media = vec![(nand.clone(), Ok(vec![0xFF; 528]))];
+    let said = refused(inputs.clone());
+    assert!(said.contains("528 bytes, where the chip holds"), "{said}");
+
+    // erased as asked, the engine has nothing to start from, and the phone opens
+    inputs.media.clear();
+    inputs.erased = vec![nand];
+    Session::open(o.clone(), inputs).unwrap_or_else(|e| panic!("{:?}", e.lines));
+}
+
+/// Both DSPs run their own code. A session's choice is the modem's DSP's; the application engine's takes no other.
+#[test]
+fn a_dsp_choice_is_the_modem_s_dsp_s() {
+    let r = ngfxe_catalogue::CATALOGUE.resolve_board("ra2-r1").expect("registered");
+    let edge = dsp::resolve(&DspRequest::Default, &r).expect("its defaults");
+    assert_eq!(edge.choice, DspChoice::Lle);
+    let paths: Vec<(&str, bool)> = edge.info.iter().map(|i| (i.path.as_str(), i.step)).collect();
+    assert_eq!(paths, [("cmt.dsp", true), ("ape.dsp", false)]);
+    let one = DspRequest::PerSlot(vec![(String::from("cmt.dsp"), DspChoice::Null)]);
+    let edge = dsp::resolve(&one, &r).expect("the modem's alone");
+    assert_eq!(edge.choice, DspChoice::Null);
+    assert_eq!(edge.slots[1], (String::from("ape.dsp"), DspChoice::Lle));
+    let why = dsp::resolve(&DspRequest::All(DspChoice::Null), &r).expect_err("not the engine's");
+    assert!(
+        why.starts_with("slot ape.dsp: this DSP runs its own code alone"),
+        "{why}"
+    );
 }
 
 #[test]

@@ -24,6 +24,9 @@ pub struct DspSlotInfo {
     pub offered: Vec<DspImpl>,
     /// The id of the program the build's image holds for it, if recorded.
     pub program: Option<CodeId>,
+    /// Whether it is on the board's step node, whose DSPs run what a session chooses. A DSP of another node runs its
+    /// own code alone.
+    pub step: bool,
 }
 
 impl DspSlotInfo {
@@ -80,6 +83,7 @@ pub fn dsp_slots_on(
             offered.retain(|i| *i != DspImpl::Lle || ngfxe_emu_core::lle::DSP_LLE);
             DspSlotInfo {
                 program: dsp::program_of(&slot, build),
+                step: slot.node.id == board.step_node.id,
                 path: slot.path,
                 default,
                 offered,

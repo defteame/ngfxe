@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The `upp-omap1` family at the catalogue's readers: its product registered beside the `upp` family, as feature
-//! `upp-omap1` registers it. Its board has two nodes, and no crate models one of them: the board is refused where every
-//! node has to run, and the 9500's own image, whose pairing declares the application engine absent, reaches it. Being
-//! brought up, it is offered in no support table. The catalogue here is the test's, whatever this build enables. The
-//! machine is the session's (`ngfxe-emu-session/tests/modem_alone.rs`).
+//! `upp-omap1` registers it. Its board has two nodes, both modelled, and the 9500's modem image reaches it. Being brought
+//! up, it is offered in no support table. The catalogue here is the test's, whatever this build enables. The machine is
+//! the session's (`ngfxe-emu-session/tests/modem_alone.rs`).
 
 #![cfg(feature = "upp")] // the upp family beside it, whose lines come first
 
@@ -34,59 +33,56 @@ fn modem_image() -> FirmwareIdentity<'static> {
     told("RA-2", "4.55.01", None, None)
 }
 
-/// The 9500's modem image names its pairing, whose board is modelled without the application engine: the modem's node
-/// runs. A catalogue without the family models no such phone.
+/// The 9500's modem image names its pairing, whose board is modelled whole. A catalogue without the family models no such
+/// phone.
 #[test]
-fn the_9500_s_modem_image_reaches_its_board_without_the_application_engine() {
+fn the_9500_s_modem_image_reaches_its_board() {
     for board in [None, Some("ra2-r1")] {
         let r = WITH_UPP_OMAP1.resolve(&modem_image(), board).expect("by its image");
         assert_eq!((r.board.id, r.paired, r.build.map(|b| b.id)), ("ra2-r1", true, None));
-        assert_eq!(r.pairing.map(|p| p.absent), Some(["ape"].as_slice()), "{board:?}");
+        assert_eq!(r.pairing.map(|p| p.absent.len()), Some(0), "{board:?}");
         assert_eq!(r.board.step_node.id, "cmt");
     }
     let e = WITH_UPP.resolve(&modem_image(), None).expect_err("no such product");
     assert_eq!(e.kind, RefusalKind::NoPairing, "{}", e.why);
 }
 
-/// Its card, as a launcher and an opener read it from the image: the modem's die where its images are linked, and no
-/// display, which is the absent application engine's.
+/// Its card, as a launcher and an opener read it from the image: the modem's die where its images are linked, and the
+/// application engine's inner display.
 #[test]
-fn its_card_is_the_modem_s() {
+fn its_card_has_the_modem_s_die_and_the_engine_s_display() {
     let r = WITH_UPP_OMAP1.resolve(&modem_image(), None).expect("by its image");
     let c = ngfxe_catalogue::card::card(&r).expect("its card");
     assert_eq!(
         (c.board_id, c.flash_base, c.flash_bytes),
         ("ra2-r1", 0x0100_0000, 4 << 20)
     );
-    assert_eq!(c.panels, Vec::<&str>::new());
+    assert_eq!(c.panels.len(), 1, "{:?}", c.panels);
 }
 
-/// Where nothing says the application engine is absent, the board is refused for it: the family does not declare its DSP.
+/// A crate of the family covers every part of both nodes; without the family's own the board is refused for its engine.
 #[test]
-fn the_board_is_refused_whole() {
-    let why = "board ra2-r1 (Nokia 9500 Communicator (RA-2), the boards before HWID 6004) cannot run in this build: \
-               silicon omap1510-helen1-v1 carries a LEAD3 phase 3 DSP, and no core crate runs it";
-    assert_eq!(WITH_UPP_OMAP1.modelled(&ra2::RA2_R1), Err(String::from(why)));
-    let e = WITH_UPP_OMAP1
-        .resolve(&FirmwareIdentity::default(), Some("ra2-r1"))
-        .expect_err("--board alone");
-    assert_eq!((e.kind, e.why.as_str()), (RefusalKind::Unmodelled, why));
-    // with no image, its phone's own pairing says what it runs without
-    let r = WITH_UPP_OMAP1.resolve_board("ra2-r1").expect("as its phone's images");
-    assert_eq!(r.pairing.map(|p| p.absent), Some(["ape"].as_slice()));
-    let r = WITH_UPP_OMAP1.resolve_board("rm37").expect("as --board");
-    assert!(r.pairing.is_none() && !r.paired, "nothing judges it");
+fn the_board_is_modelled_whole() {
+    assert_eq!(WITH_UPP_OMAP1.modelled(&ra2::RA2_R1), Ok(()));
+    let why = WITH_UPP.modelled(&ra2::RA2_R1).expect_err("no engine");
+    assert!(why.contains("its node 'ape' is OMAP1 silicon"), "{why}");
+    for id in ["ra2-r1", "rm37"] {
+        let r = WITH_UPP_OMAP1
+            .resolve(&FirmwareIdentity::default(), Some(id))
+            .expect("--board alone");
+        assert!(r.pairing.is_none() && !r.paired, "{id}: nothing judges it");
+    }
 }
 
-/// Its one DSP slot is the modem's, run by the DSP's own code; an absent node has none.
+/// Its two DSP slots, each run by the DSP's own code.
 #[test]
-fn its_dsp_slot_is_the_modem_s() {
+fn each_of_its_nodes_has_a_dsp_slot() {
     use ngfxe_catalogue::dsp;
     let r = WITH_UPP_OMAP1.resolve(&modem_image(), None).expect("by its image");
     let d = dsp::defaults(r.board, r.build, r.pairing);
     assert_eq!(
         d.iter().map(|(s, i)| (s.path.as_str(), *i)).collect::<Vec<_>>(),
-        [("cmt.dsp", DspImpl::Lle)]
+        [("cmt.dsp", DspImpl::Lle), ("ape.dsp", DspImpl::Lle)]
     );
 }
 
@@ -140,15 +136,21 @@ fn the_board_at_the_readers() {
     );
 }
 
-/// The media its modem lays from its image, read off its parts by their roles, and the board's three slots.
+/// The media of its nodes, read off their parts by their roles; the board's slots have the same names, and the card's
+/// beside them.
 #[test]
-fn its_modem_s_medium_is_its_nor() {
+fn its_media_are_the_modem_s_nor_and_the_engine_s_diskonchip() {
     use ngfxe_desc::media;
-    let media: Vec<(String, MediaSource)> = media::of(&ra2::CMT)
-        .map(|m| (format!("{}.{}", ra2::CMT.id, m.name), m.source))
+    let media: Vec<(String, MediaSource)> = [&ra2::CMT, &ra2::APE]
+        .into_iter()
+        .flat_map(|n| media::of(n).map(move |m| (format!("{}.{}", n.id, m.name), m.source)))
         .collect();
-    assert_eq!(media, [(String::from("cmt.nor"), MediaSource::Build(ImageRole::Mcu))]);
-    assert_eq!(ra2::MEDIA.map(|m| m.name), ["nor", "mdoc", "mmc"]);
+    let want = [
+        ("cmt.nor", MediaSource::Build(ImageRole::Mcu)),
+        ("ape.nand", MediaSource::Laid),
+    ];
+    assert_eq!(media, want.map(|(n, s)| (String::from(n), s)));
+    assert_eq!(ra2::MEDIA.map(|m| m.name), ["nor", "nand", "mmc"]);
 }
 
 /// Its connectors keep the catalogue's rules whatever this build enables, under every phone's ids, each taking the plug

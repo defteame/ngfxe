@@ -104,6 +104,7 @@ fn what_a_slot_runs_told_nothing_is_its_default_else_the_first_offer() {
         default,
         offered: offered.to_vec(),
         program: None,
+        step: true,
     };
     let lle = DspImpl::Lle;
     let hle = DspImpl::Hle;

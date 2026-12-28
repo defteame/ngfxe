@@ -823,7 +823,7 @@ pub(super) static STEPS: &[Row] = &[
             "the catalogue's tests fail with the tiku and wd2 families registered together (its features tiku and wd2)",
         ),
     ),
-    // and with the upp-omap1 family, whose phone has two nodes, one of them declared absent
+    // and with the upp-omap1 family, whose phone has two nodes
     Row::new(
         "features-catalogue-with-upp-omap1",
         "check-features: the catalogue's tests with the wd2 and upp-omap1 families",

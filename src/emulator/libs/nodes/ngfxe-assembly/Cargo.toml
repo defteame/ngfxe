@@ -44,7 +44,7 @@ joined = ["node-upp", "dep:ngfxe-links"]
 node-omap1 = ["joined", "dep:ngfxe-node-omap1"]
 #
 # The `upp-omap1` family, in bring-up, in no default bundle: two-node boards, a UPP modem beside an OMAP1 application
-# engine, which every pairing still declares absent.
+# engine.
 upp-omap1 = ["node-omap1", "ngfxe-catalogue/upp-omap1"]
 # LLE mode: each enabled node crate's `dsp-lle` (UPP: agent 1, LLE parts in the models, the megacell's blocks; TIKU: its
 # two DSP cores; WD2: its DSP's core). `ngfxe-emu-session` turns it on natively; the web has it in its LLE module only.

@@ -670,6 +670,7 @@ pub fn lay(res: Resolution, spec: &Spec<'_>, signatures: Signatures<'_>) -> Resu
     Ok(Opened {
         resolution: res,
         media: LaidMedia::one(medium, slot.into_boxed_slice()),
+        beside: Vec::new(),
         image,
         landmarks,
         lines,

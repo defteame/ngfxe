@@ -19,7 +19,8 @@
 //!   refused anywhere else ([`NOT_ADMITTED`]). An image no registered build names, or a build whose program the
 //!   stand-in was never measured on, runs the DSP's own code.
 //!
-//! A board whose slots would run different implementations is refused.
+//! A board whose step node's slots would run different implementations is refused. The DSP of a node beside the step node
+//! runs its own code alone, and the session's choice is not its: a request that gives it another is refused.
 //!
 //! A frontend that builds its options itself (a replay from the log's options, a kept phone, a test) does not come
 //! through here: its `MachineOptions::dsp` is explicit.
@@ -129,6 +130,9 @@ pub fn resolve(request: &DspRequest, r: &Resolved) -> Result<DspEdge, String> {
 const NOTHING_RUNS: &str = "this build of ngfxe runs nothing this DSP can run: its own code needs LLE mode, which \
                                 this build leaves out, and the stand-in has not admitted its program";
 
+/// The refusal of anything but its own code for a DSP that no session's choice reaches ([`DspSlotInfo::step`]).
+const OWN_CODE_ALONE: &str = "this DSP runs its own code alone; name the others by their slots (--dsp SLOT=IMPL)";
+
 /// A slot's refusal `words` ([`NOTHING_RUNS`], [`NOT_ADMITTED`]), naming slot `i` when the board has more than one
 /// DSP slot (`n`).
 fn slot_words(i: &DspSlotInfo, n: usize, words: &str) -> String {
@@ -139,9 +143,9 @@ fn slot_words(i: &DspSlotInfo, n: usize, words: &str) -> String {
     }
 }
 
-/// The implementation every slot in `chosen` (its path, what it would run) agrees on, which becomes the session's: the
-/// saved options carry one for the whole board (options formats 6 and 7). `Ok(None)` for a board with no DSP slot;
-/// `Err` naming two slots that differ.
+/// The implementation every slot in `chosen` (the step node's: its path, what it would run) agrees on, which becomes the
+/// session's: the saved options carry one (options formats 6 and 7). `Ok(None)` for a board with no DSP slot; `Err`
+/// naming two slots that differ.
 fn agree(chosen: &[(String, DspChoice)]) -> Result<Option<&DspChoice>, String> {
     let Some(((first_path, first), rest)) = chosen.split_first() else {
         return Ok(None);
@@ -163,8 +167,9 @@ fn agree(chosen: &[(String, DspChoice)]) -> Result<Option<&DspChoice>, String> {
 /// # Errors
 ///
 /// For the frontend to print after `--dsp`: a slot the board lacks, a bare agent id two slots carry, the stand-in given
-/// for a program it has not admitted ([`NOT_ADMITTED`]), a slot told nothing on which this build can run nothing
-/// (`NOTHING_RUNS`), or slots that would run different implementations.
+/// for a program it has not admitted ([`NOT_ADMITTED`]), anything but its own code given for the DSP of a node beside the
+/// step node, a slot told nothing on which this build can run nothing (`NOTHING_RUNS`), or slots that would run
+/// different implementations.
 pub fn resolve_on(request: &DspRequest, m: &DspMachine<'_>) -> Result<DspEdge, String> {
     let info = dsp_slots_on(m.board, m.build, m.pairing, m.media);
     let slots = ngfxe_catalogue::dsp::slots_run(m.board, m.pairing);
@@ -181,6 +186,7 @@ pub fn resolve_on(request: &DspRequest, m: &DspMachine<'_>) -> Result<DspEdge, S
             Some(DspChoice::Hle) if !i.offered.contains(&DspImpl::Hle) => {
                 return Err(slot_words(i, info.len(), NOT_ADMITTED));
             }
+            Some(c) if !i.step && c != DspChoice::Lle => return Err(slot_words(i, info.len(), OWN_CODE_ALONE)),
             Some(c) => c,
             None => {
                 let runs = i
@@ -203,8 +209,14 @@ pub fn resolve_on(request: &DspRequest, m: &DspMachine<'_>) -> Result<DspEdge, S
         };
         out.push((i.path.clone(), c));
     }
-    // one choice for the whole board (options formats 6 and 7): every slot must agree
-    let choice = match agree(&out)? {
+    // one choice (options formats 6 and 7): every slot of the step node must agree
+    let step: Vec<_> = info
+        .iter()
+        .zip(&out)
+        .filter(|(i, _)| i.step)
+        .map(|(_, c)| c.clone())
+        .collect();
+    let choice = match agree(&step)? {
         Some(c) => c.clone(),
         // a board with no DSP has nothing to choose; an explicit choice stands as given
         None => match request {

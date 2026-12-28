@@ -4,8 +4,8 @@
 //!
 //! The family covers the DCT-4 phones of two nodes: a UPP modem (`cmt`) beside an OMAP1 application engine (`ape`). It
 //! is being brought up ([`FamilyStatus::Bringup`]). Its product is the Nokia 9500 Communicator ([`products::ra2`]): its
-//! first board with its machine digest, and its pairing, which declares the application engine absent. The catalogue
-//! reads this crate (the products rule), behind its feature `upp-omap1`, which no default bundle turns on.
+//! first board with its machine digest, and its pairing. The catalogue reads this crate (the products rule), behind its
+//! feature `upp-omap1`, which no default bundle turns on.
 //!
 //! [`CAPABILITIES`] declares what the boards need of the two node crates (`ngfxe-node-upp`, `ngfxe-node-omap1`); the
 //! assembly's `tests/capabilities.rs` holds it to their tables.
@@ -54,15 +54,14 @@ pub static FAMILY: Family = Family {
 };
 
 /// What the family's boards need of the crates a build of it links: the UPP node crate's die, core, DSP, power chip and
-/// RF models that the modem fits, and the OMAP1 node crate's die, core, DSP megacell, DiskOnChip, codec, keyboard
-/// controller and two panels, in a machine of two nodes (the assembly's `joined`). No [`DspKind`] is declared for the application
-/// engine: every pairing leaves that node out, and no board of the family runs whole yet.
+/// RF models that the modem fits, and the OMAP1 node crate's die, core, DSP, DiskOnChip, codec, keyboard controller and
+/// two panels, in a machine of two nodes (the assembly's `joined`).
 pub const CAPABILITIES: Capabilities = Capabilities {
     socs: &[SocKind::Upp, SocKind::Omap1],
     silicon: &["upp8m-v3.5-pbga173", "omap1510-helen1-v1"],
     cores: &[(CoreKind::Arm7tdmi, Endian::Be32), (CoreKind::Ti925t, Endian::Le)],
     megacells: &[MegacellKind::Lead3, MegacellKind::OmapSubsystem],
-    dsps: &[DspKind::Lead3],
+    dsps: &[DspKind::Lead3, DspKind::Lead3Ph3],
     companions: &[CompanionLineage::Uem],
     battery_charge: &[SocKind::Upp],
     models: &[
@@ -125,10 +124,9 @@ mod tests {
         assert_eq!(rows, ["ra2-r1"]);
     }
 
-    /// The pairing reads the modem's image, on the first board, without the application engine; the modem's DSP runs
-    /// its own code.
+    /// The pairing reads the modem's image, on the first board, every node of which runs; both DSPs run their own code.
     #[test]
-    fn the_pairing_runs_the_modem_without_the_application_engine() {
+    fn the_pairing_runs_the_whole_board() {
         let [p] = ra2::PRODUCT.pairings else {
             panic!("one pairing")
         };
@@ -137,7 +135,7 @@ mod tests {
             [(ImageRole::Mcu, "RA-2")]
         );
         assert_eq!(p.boards.iter().map(|b| b.id).collect::<Vec<_>>(), ["ra2-r1"]);
-        assert_eq!(p.absent, ["ape"]);
+        assert!(p.absent.is_empty());
         assert!(matches!(p.dsp, DspDefaults::All(DspImpl::Lle)));
         assert!(p.package.is_none());
     }
@@ -185,7 +183,7 @@ mod tests {
             slots(&ra2::MEDIA),
             [
                 (String::from("cmt.nor"), MediaSource::Build(ImageRole::Mcu)),
-                (String::from("ape.mdoc"), MediaSource::Build(ImageRole::Ape)),
+                (String::from("ape.nand"), MediaSource::Build(ImageRole::Ape)),
                 (String::from("ape.mmc"), MediaSource::Handset),
             ]
         );

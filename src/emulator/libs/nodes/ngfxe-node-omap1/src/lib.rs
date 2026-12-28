@@ -92,7 +92,7 @@ const _: () = assert!(TIME_BASE.master_hz() * 128 == 32_768 * 9_140_625);
 pub const ENTRY: u32 = 0;
 
 /// The medium of the board's DiskOnChip: its cells one after another, data and spare bytes.
-pub const DOC_SLOT: &str = "mdoc";
+pub const DOC_SLOT: &str = ngfxe_desc::media::slot::NAND;
 /// A memory card in the board's slot ([`card`]).
 pub const MMC_SLOT: &str = ngfxe_desc::media::slot::MMC;
 

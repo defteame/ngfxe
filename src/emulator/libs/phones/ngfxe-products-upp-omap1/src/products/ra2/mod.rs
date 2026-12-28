@@ -10,9 +10,8 @@
 //! vibra and the headset are on the modem's UEM: its Dlight and Klight outputs enable the LED driver "under APE
 //! control", and the accessory's lines reach its Pop-Port inputs.
 //!
-//! **What runs**: the modem alone where the pairing says so, as it does for every build: it declares the application
-//! engine absent, so there is no display, no key but the power key and no answer on XBUS. `ngfxe-node-omap1` builds
-//! that engine beside the modem where a start is given for it.
+//! **What runs**: both nodes. The application engine starts from its DiskOnChip, a file beside the modem's; with the
+//! modem's image alone the DiskOnChip is erased, and the engine stays in reset.
 //!
 //! Written from the product catalog's folder `dct4/9500-ra2` (the L3/L4 manual's issue 1: the baseband chapter, the
 //! parts list; SB-018 and the census of its builds), the hardware matrix's 9500 row and ngfxe's reading of its images
@@ -504,9 +503,9 @@ pub static CMT_NOR: MediaSlot = MediaSlot {
     ),
 };
 
-/// The DiskOnChip (`ape.mdoc`), laid from the APE's image set; the APE boots from it.
+/// The DiskOnChip (`ape.nand`), laid from the APE's image set; the APE boots from it.
 pub static APE_MDOC: MediaSlot = MediaSlot {
-    name: "mdoc",
+    name: "nand",
     node: &APE,
     kind: MediaKind::Parts(&[&D5000]),
     source: MediaSource::Build(ImageRole::Ape),
@@ -695,11 +694,10 @@ pub static PRODUCT: Product = Product {
         package: None,
         landmarks: None,
         landmarks_path: None,
-        absent: &["ape"],
+        absent: &[],
         dsp: DspDefaults::All(DspImpl::Lle),
         ev: Ev::c(folder!(
-            "builds.yaml: its eight modem images spell RA-2; the modem's DSP runs its own code (design:architecture), \
-             and the application engine is absent: a pairing reads the modem's image alone"
+            "builds.yaml: its eight modem images spell RA-2; both DSPs run their own code (design:architecture)"
         )),
     }],
     builds: &[],
@@ -710,6 +708,6 @@ pub static PRODUCT: Product = Product {
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
         folder!("identity.radio: 'GPRS multislot class 10 class B, EGPRS class 10' (the general chapter pp. 5-6)"),
     ),
-    abilities: Abilities::unread("the application engine's software gives them, and that node is absent"),
+    abilities: Abilities::unread("the application engine's software gives them, and they are not read"),
     legality: &[],
 };

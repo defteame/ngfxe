@@ -3,7 +3,7 @@
 //! What this node crate models, as tables. `ngfxe-assembly`'s `tests/capabilities.rs` holds the `upp-omap1` family's
 //! `Capabilities` to them, beside `ngfxe-node-upp`'s for the family's modem.
 
-use ngfxe_desc::{CoreKind, Endian, MegacellKind, SocKind};
+use ngfxe_desc::{CoreKind, DspKind, Endian, MegacellKind, SocKind};
 
 /// The SoC line this crate builds.
 pub const LINE: SocKind = SocKind::Omap1;
@@ -16,6 +16,9 @@ pub const CORES: &[(CoreKind, Endian)] = &[(CoreKind::Ti925t, Endian::Le)];
 
 /// The DSP's megacell ([`crate::dsp`]).
 pub const MEGACELLS: &[MegacellKind] = &[MegacellKind::OmapSubsystem];
+
+/// The DSP's core, run by `ngfxe-cpu-c55x` ([`crate::dsp_run`]).
+pub const DSPS: &[DspKind] = &[DspKind::Lead3Ph3];
 
 /// The part models a board's part names and the builder answers: the DiskOnChip, the codec, the keyboard's controller,
 /// and the 9500's two displays, whose builder ([`crate::screens`]) takes any of its two kinds.
@@ -33,9 +36,9 @@ mod tests {
 
     use super::*;
 
-    /// The tables name the die the family's part literals describe, and its core.
+    /// The tables name the die the family's part literals describe, and its cores.
     #[test]
-    fn the_tables_name_the_die_and_its_core() {
+    fn the_tables_name_the_die_and_its_cores() {
         let die = &ngfxe_parts::omap1::HELEN1_OMAP1510;
         assert_eq!((die.soc, REVISIONS), (LINE, &[die.id][..]));
         let cores: Vec<_> = die
@@ -44,5 +47,7 @@ mod tests {
             .map(|c| (c.kind.value().unwrap(), c.endian.value().unwrap()))
             .collect();
         assert_eq!(cores, CORES);
+        let dsps: Vec<_> = die.dsps.iter().map(|d| d.kind.value().unwrap()).collect();
+        assert_eq!(dsps, DSPS);
     }
 }

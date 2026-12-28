@@ -646,16 +646,23 @@ fn the_9500_s_cmt_dsp_and_ape_dsp_resolve() {
             "board ra2-r1 has no DSP slot 'upp.dsp': its DSP slots are cmt.dsp, ape.dsp"
         ))
     );
-    // with no override both default to the DSPs' own code; a core crate runs the modem's Lead3 (phase 2+) but not the
-    // application engine's (phase 3), so nothing is offered there unless its build declares the slot `Null`
+    // with no override both default to the DSPs' own code; a core crate runs the modem's Lead3 (phase 2+), and the
+    // application engine's (phase 3) where its family is built in
     let d = dsp::defaults(b, None, None);
     assert_eq!(
         d.iter().map(|(x, i)| (x.path.as_str(), *i)).collect::<Vec<_>>(),
         [("cmt.dsp", DspImpl::Lle), ("ape.dsp", DspImpl::Lle)]
     );
     assert_eq!(dsp::offered(caps(), &s[0], None, None, &knows_all, &[]), [DspImpl::Lle]);
-    assert!(dsp::offered(caps(), &s[1], None, None, &knows_all, &[]).is_empty());
+    assert_eq!(dsp::offered(caps(), &s[1], None, None, &knows_all, &[]), ENGINE);
 }
+
+/// What the application engine's DSP is offered of itself: its own code, where its family is built in.
+const ENGINE: &[DspImpl] = if cfg!(feature = "upp-omap1") {
+    &[DspImpl::Lle]
+} else {
+    &[]
+};
 
 /// A build of the 9500 that holds the application engine's DSP in reset: the ARM drives the audio path with no DSP
 /// program running.
@@ -794,16 +801,11 @@ fn a_node_declared_absent_has_no_slot_and_needs_no_crate() {
     );
 }
 
-/// The nodes the known-limitations row `node-absent` covers: the 9500's application engine where its family is registered,
-/// and no other.
+/// The nodes the known-limitations row `node-absent` covers: no registered pairing declares one.
 #[test]
-fn the_nodes_the_registered_pairings_declare_absent() {
+fn no_registered_pairing_declares_a_node_absent() {
     let absent = dsp::absent_nodes(&CATALOGUE);
-    if cfg!(feature = "upp-omap1") {
-        assert_eq!(absent, [("ra2-r1", "ape")]);
-    } else {
-        assert!(absent.is_empty(), "{absent:?}");
-    }
+    assert!(absent.is_empty(), "{absent:?}");
 }
 
 #[test]
@@ -830,14 +832,14 @@ fn a_default_per_slot_overrides_the_rule_for_its_slot_alone() {
         "a slot the override does not list runs the pairing's rule"
     );
     assert_eq!(dsp::declared_null(b, Some(build), Some(rule)), ["ape.dsp"]);
-    // the modem is offered its own code; the slot held in reset is offered `Null` because it is declared
+    // the modem is offered its own code; the slot held in reset is offered `Null` too, because it is declared
     assert_eq!(
         dsp::offered(caps(), &d[0].0, Some(build), Some(rule), &knows_all, &[]),
         [DspImpl::Lle]
     );
     assert_eq!(
         dsp::offered(caps(), &d[1].0, Some(build), Some(rule), &knows_all, &[]),
-        [DspImpl::Null]
+        [ENGINE, &[DspImpl::Null]].concat()
     );
     // the pairing's own rule may be per slot too
     let per_slot = FirmwarePairing {
@@ -1023,7 +1025,7 @@ fn a_slot_a_build_declares_null_is_accepted_though_no_core_crate_runs_its_dsp() 
     let d = dsp::defaults(r.board, r.build, r.pairing);
     assert_eq!((d[0].0.path.as_str(), d[0].1), ("upp.dsp", DspImpl::Null));
     assert_eq!(
-        dsp::offered(caps(), &d[0].0, r.build, r.pairing, &dsp::no_hle, &[]),
+        dsp::offered(catalogue.capabilities(), &d[0].0, r.build, r.pairing, &dsp::no_hle, &[]),
         [DspImpl::Null]
     );
     // the build that does not is refused in the catalogue's words, as is a build no product lists

@@ -24,7 +24,14 @@ fn machine(
     );
     let mut req = image.request();
     let line = image.resolution.resolved.node.silicon.soc;
-    req.knobs = NodeKnobs::of_line(line, upp_options(o, l, inputs, dsp, asks));
+    let options = upp_options(o, l, inputs, dsp, asks);
+    for b in &mut req.beside {
+        let n = image.resolution.resolved.board.node(&b.id);
+        if let Some(knobs) = n.and_then(|n| NodeKnobs::beside(n.silicon.soc, &options.run)) {
+            b.knobs = knobs;
+        }
+    }
+    req.knobs = NodeKnobs::of_line(line, options);
     req.world = world_options(o, handset, image.resolution.resolved.sync_off().is_some());
     req.accel = Accel::new(inputs.spawn.clone())
         .with_core(inputs.core.clone())

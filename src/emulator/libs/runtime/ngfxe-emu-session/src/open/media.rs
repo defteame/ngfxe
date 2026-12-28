@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A board's other media: what is laid beside the image's medium where a node holds more than one (the 6230's NAND
-//! beside its NOR). Every UPP board holds its NOR alone, and nothing here touches its run.
+//! beside its NOR), or where the board has more than one node (the 9500's application engine starts from its own
+//! DiskOnChip). Every UPP board of one node holds its NOR alone, and nothing here touches its run.
 //!
 //! A die is a set of files sharing a stem ([`beside`]): a `--flash` image's other media are the files beside it named
 //! by their slots (`final.nor`'s NAND is `final.nand`, a phone folder's `tiku.nor`'s is `tiku.nand`). The frontend asks
@@ -29,6 +30,8 @@
 //! frontend that keeps what the session leaves would write over it. A card's file that opens and holds no card ([`card`])
 //! starts the phone with a new one, with a line that says so; a frontend that writes the card's file moves that one aside
 //! first.
+
+use ngfxe_desc::{MediaSource, Node, ResolvedNode};
 
 use super::*;
 
@@ -82,24 +85,77 @@ fn file_name(path: &str) -> &str {
     path.rfind(['/', '\\']).map_or(path, |i| &path[i + 1..])
 }
 
-/// The node's media past the image's (`ngfxe_desc::media::of`, the boot medium left out), each with its slot as the
-/// board names it (`tiku.nand`); none where no node crate of this build builds the node (the assembly refuses that
-/// later).
-fn others(r: &Resolved) -> Vec<(&'static str, String)> {
+/// The nodes a machine of `r` runs beside its step node, in the board's order: those this build runs so and the pairing
+/// does not declare absent.
+pub(super) fn nodes_beside(r: &Resolved) -> impl Iterator<Item = &'static Node> + use<> {
+    let (step, absent) = (r.node, r.pairing.map_or(&[][..], |p| p.absent));
+    r.board
+        .nodes
+        .iter()
+        .copied()
+        .filter(move |n| n.id != step.id && !absent.contains(&n.id) && ngfxe_assembly::runs_beside(n.silicon.soc))
+}
+
+/// A slot of a board's node.
+struct Slot {
+    /// The node's id.
+    node: &'static str,
+    /// Its name on the node.
+    name: &'static str,
+    /// Its name on the board (`tiku.nand`).
+    named: String,
+}
+
+impl Slot {
+    fn of(node: &Node, name: &'static str) -> Slot {
+        Slot {
+            node: node.id,
+            name,
+            named: format!("{}.{name}", node.id),
+        }
+    }
+}
+
+/// The board's media past the image's (`ngfxe_desc::media::of` each node the machine runs, the step node's boot medium
+/// left out), a memory card's, which is the person's, not among them; none where no node crate of this build builds the
+/// step node (the assembly refuses that later).
+fn others(r: &Resolved) -> Vec<Slot> {
     let (board, node) = (r.board, r.node);
-    let Ok(boot) = ngfxe_assembly::boot_medium(&ngfxe_desc::ResolvedNode { board, node }) else {
+    let Ok(boot) = ngfxe_assembly::boot_medium(&ResolvedNode { board, node }) else {
         return Vec::new();
     };
-    ngfxe_desc::media::of(node)
-        .filter(|m| m.name != boot)
-        .map(|m| (m.name, format!("{}.{}", node.id, m.name)))
+    core::iter::once(node)
+        .chain(nodes_beside(r))
+        .flat_map(|n| {
+            ngfxe_desc::media::of(n)
+                .filter(move |m| m.source != MediaSource::Handset && (n.id != node.id || m.name != boot))
+                .map(move |m| Slot::of(n, m.name))
+        })
         .collect()
 }
 
-/// The memory card's slot as the board names it (`tiku.mmc`), where its node has one.
-fn card_slot(r: &Resolved) -> Option<String> {
-    let (board, node) = (r.board, r.node);
-    ngfxe_assembly::card_medium(&ngfxe_desc::ResolvedNode { board, node }).map(|s| format!("{}.{s}", node.id))
+/// The memory card's slot (`tiku.mmc`), on the first node of the machine that has one.
+fn card_slot(r: &Resolved) -> Option<Slot> {
+    let board = r.board;
+    core::iter::once(r.node).chain(nodes_beside(r)).find_map(|node| {
+        Some(Slot::of(
+            node,
+            ngfxe_assembly::card_medium(&ResolvedNode { board, node })?,
+        ))
+    })
+}
+
+/// Lays `bytes` in the slot `at` of `image`'s machine.
+fn lay_in(image: &mut Opened, at: &Slot, bytes: &[u8]) {
+    let medium = LaidMedium {
+        slot: at.name,
+        bytes: bytes.into(),
+    };
+    if at.node == image.resolution.resolved.node.id {
+        image.media.media.push(medium);
+    } else {
+        image.beside.push((at.node, medium));
+    }
 }
 
 /// The files the session `o` would read beside its image, with nothing built or printed: the SIM card's contents
@@ -116,21 +172,22 @@ pub fn media_beside(o: &SessionOptions, inputs: &SessionInputs) -> Vec<(MediaSlo
     if !matches!(spec::sim(&o.sim.spec), Ok(spec::SimCard::None)) {
         files.push((MediaSlot(String::from(SIM)), beside(path.as_str(), SIM)));
     }
-    // no board this build registers holds a second medium or a card slot (every UPP board): nothing to resolve
+    // no board this build registers holds a second medium, a card slot or a second node (every UPP board of one node):
+    // nothing to resolve
     let two = |b: &'static Board| {
-        b.nodes.iter().any(|n| {
-            ngfxe_desc::media::of(n).nth(1).is_some()
-                || ngfxe_assembly::card_medium(&ngfxe_desc::ResolvedNode { board: b, node: n }).is_some()
-        })
+        b.nodes.len() > 1
+            || b.nodes.iter().any(|n| {
+                ngfxe_desc::media::of(n).nth(1).is_some()
+                    || ngfxe_assembly::card_medium(&ResolvedNode { board: b, node: n }).is_some()
+            })
     };
     if !ngfxe_catalogue::CATALOGUE.boards().any(two) {
         return files;
     }
     let spec = image_spec(o.media.image.as_ref().expect("given"), o, inputs);
     if let Ok(res) = resolve(&spec, o.board.id.as_deref()) {
-        let media = others(&res.resolved).into_iter();
-        files.extend(media.map(|(slot, named)| (MediaSlot(named), beside(path.as_str(), slot))));
-        files.extend(card_slot(&res.resolved).map(|named| (MediaSlot(named), beside(path.as_str(), MMC))));
+        let slots = others(&res.resolved).into_iter().chain(card_slot(&res.resolved));
+        files.extend(slots.map(|s| (MediaSlot(s.named), beside(path.as_str(), s.name))));
     }
     files
 }
@@ -221,7 +278,7 @@ pub(super) fn lay_others(
     let card = card_slot(&image.resolution.resolved);
     // a medium under a name the board does not give one (`nand` for `tiku.nand`) would lie unread while the board's own
     // is laid otherwise: refused by its name, as one asked erased under such a name
-    let known = |s: &str| s == SIM || card.as_deref() == Some(s) || others.iter().any(|(_, named)| named == s);
+    let known = |s: &str| s == SIM || others.iter().chain(&card).any(|x| x.named == s);
     let unknown = inputs
         .media
         .iter()
@@ -229,7 +286,7 @@ pub(super) fn lay_others(
         .chain(&inputs.erased)
         .find(|s| !known(&s.0));
     if let Some(s) = unknown {
-        let names: Vec<&str> = others.iter().map(|(_, n)| n.as_str()).chain(card.as_deref()).collect();
+        let names: Vec<&str> = others.iter().chain(&card).map(|x| x.named.as_str()).collect();
         return Err(refused(format!(
             "{}: this board keeps no medium of that name beside its image (its media: {})",
             s.0,
@@ -245,39 +302,35 @@ pub(super) fn lay_others(
     let Some(src) = o.media.image.as_ref() else {
         return Ok(laid);
     };
-    for (slot, named) in &others {
+    for slot in &others {
+        let named = &slot.named;
         let given = inputs.media.iter().find(|(s, _)| s.0 == *named).map(|(_, i)| i);
         let erased = inputs.erased.iter().any(|s| s.0 == *named);
         let line = match judged(named, given, erased, src).map_err(refused)? {
             Ok(bytes) => {
-                image.media.media.push(ngfxe_emu_core::build::LaidMedium {
-                    slot,
-                    bytes: bytes.clone().into_boxed_slice(),
-                });
+                lay_in(image, slot, bytes);
                 laid.push(MediaSlot(named.clone()));
-                let at = beside(src.path().as_str(), slot);
+                let at = beside(src.path().as_str(), slot.name);
                 format!("{named}: laid from {} ({} bytes)", file_name(&at), bytes.len())
             }
             Err(line) => line,
         };
         image.lines.push(line);
     }
-    let given = card.and_then(|named| {
-        let (_, given) = inputs.media.iter().find(|(s, _)| s.0 == named)?;
-        Some((named, given))
+    let given = card.and_then(|slot| {
+        let (_, given) = inputs.media.iter().find(|(s, _)| s.0 == slot.named)?;
+        Some((slot, given))
     });
-    let (Some((named, given)), Some(src)) = (given, o.media.image.as_ref()) else {
+    let (Some((slot, given)), Some(src)) = (given, o.media.image.as_ref()) else {
         return Ok(laid);
     };
+    let named = slot.named.clone();
     let at = beside(src.path().as_str(), MMC);
     let file = file_name(&at);
     match given {
         Ok(bytes) => match memory_card(bytes) {
             Ok(()) => {
-                image.media.media.push(ngfxe_emu_core::build::LaidMedium {
-                    slot: MMC,
-                    bytes: bytes.clone().into_boxed_slice(),
-                });
+                lay_in(image, &slot, bytes);
                 image
                     .lines
                     .push(format!("{named}: laid from {file} ({} bytes)", bytes.len()));

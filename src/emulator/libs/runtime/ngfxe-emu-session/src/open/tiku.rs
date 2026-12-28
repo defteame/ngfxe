@@ -215,6 +215,7 @@ pub fn lay(res: Resolution, spec: &Spec<'_>, signatures: Signatures<'_>) -> Resu
     Ok(Opened {
         resolution: res,
         media,
+        beside: Vec::new(),
         image,
         landmarks,
         lines,

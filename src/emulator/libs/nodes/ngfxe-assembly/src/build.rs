@@ -142,6 +142,23 @@ impl NodeKnobs {
         }
     }
 
+    /// The options of a node of line `soc` that stands beside the step node, with the run's `run`; `None` for a line
+    /// this build runs beside none ([`runs_beside`]).
+    #[must_use]
+    pub fn beside(soc: SocKind, run: &ngfxe_emu_instruments::knobs::RunKnobs) -> Option<NodeKnobs> {
+        match soc {
+            #[cfg(feature = "node-omap1")]
+            SocKind::Omap1 if runs_beside(soc) => Some(NodeKnobs::Omap1(Omap1Options {
+                run: run.clone(),
+                ..Omap1Options::default()
+            })),
+            _ => {
+                let _ = run;
+                None
+            }
+        }
+    }
+
     /// The UPP node's options, if these are.
     #[must_use]
     pub fn upp(&self) -> Option<&UppOptions> {
@@ -425,9 +442,9 @@ pub(crate) fn node(
 }
 
 /// Whether this build runs a node of line `soc` beside a step node.
-#[cfg(feature = "joined")]
-pub(crate) const fn runs_beside(soc: SocKind) -> bool {
-    matches!(soc, SocKind::Omap1) && cfg!(feature = "node-omap1")
+#[must_use]
+pub const fn runs_beside(soc: SocKind) -> bool {
+    matches!(soc, SocKind::Omap1) && cfg!(all(feature = "joined", feature = "node-omap1"))
 }
 
 /// Builds `node`, which stands beside the step node, from its knobs and its media.
@@ -553,6 +570,8 @@ pub fn card_medium(node: &ResolvedNode) -> Option<&'static str> {
         SocKind::Tiku => Some(ngfxe_node_tiku::MMC_SLOT),
         #[cfg(feature = "node-wd2")]
         SocKind::Wd2 => Some(ngfxe_node_wd2::MMC_SLOT),
+        #[cfg(feature = "node-omap1")]
+        SocKind::Omap1 => Some(ngfxe_node_omap1::MMC_SLOT),
         _ => None,
     }
 }

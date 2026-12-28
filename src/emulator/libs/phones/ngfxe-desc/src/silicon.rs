@@ -155,8 +155,7 @@ impl MaskedU32 {
 
 impl FactValue for MaskedU32 {}
 
-/// A DSP core type. No model runs `Lead3Ph3` or `C54x` (the sketches' vocabulary); the catalogue refuses a board that
-/// fits one.
+/// A DSP core type. No model runs `C54x` (the sketches' vocabulary); the catalogue refuses a board that fits one.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DspKind {
     /// TI LEAD3 phase 2+ (an early C55x class core).

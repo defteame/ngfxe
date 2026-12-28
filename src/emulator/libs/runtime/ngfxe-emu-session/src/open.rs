@@ -54,14 +54,14 @@ use ngfxe_assembly::config::{
     Scene as CamScene, Takes, UppOptions, VnetCell,
 };
 use ngfxe_assembly::{
-    Assembled, AssemblyError, CellFields, LaidImage, NodeKnobs, Request, WorldOptions, air_config, assemble, nor_jedec,
-    panel_catalogue, rtc_state, vnet_cell,
+    Assembled, AssemblyError, BesideNode, CellFields, LaidImage, NodeKnobs, Request, WorldOptions, air_config,
+    assemble, nor_jedec, panel_catalogue, rtc_state, vnet_cell,
 };
 use ngfxe_catalogue::Resolved;
 use ngfxe_catalogue::card::BoardCard;
 use ngfxe_desc::{Board, ConnectorKind};
 use ngfxe_emu_core::SectionDecl;
-use ngfxe_emu_core::build::{Accel, LaidMedia};
+use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium};
 use ngfxe_emu_core::inspect::{Inspect, TraceStart, names};
 use ngfxe_emu_core::surface::{CameraScene, PhoneIo, ReportAsk, Switch};
 use ngfxe_emu_instruments::knobs::RunKnobs;
@@ -368,8 +368,11 @@ impl Resolution {
 pub struct Opened {
     /// Which machine.
     pub resolution: Resolution,
-    /// The media laid, by slot: what the machine is built from ([`Opened::request`] hands them on).
+    /// The media laid for the board's step node, by slot: what the machine is built from ([`Opened::request`] hands
+    /// them on).
     pub media: LaidMedia,
+    /// The media laid for the board's other nodes, each with its node's id; handed on as [`Opened::media`] are.
+    pub beside: Vec<(&'static str, LaidMedium)>,
     /// What the identities and the flash check take of the image: the firmware hash over the MCU span, and the span.
     pub image: LaidImage,
     /// Where the landmarks came from, and what resolved.
@@ -382,13 +385,27 @@ pub struct Opened {
 }
 
 impl Opened {
-    /// The assembly's request for the machine on the media laid, everything else at its default: the media move into
-    /// it (a second request has none).
+    /// The assembly's request for the machine on the media laid, everything else at its default: every node of the board
+    /// its pairing does not declare absent, and the media, which move into it (a second request has none).
     #[must_use]
     pub fn request<'a>(&mut self) -> Request<'a> {
         let mut req = Request::new(self.resolution.resolved, core::mem::take(&mut self.media), self.image);
         req.landmarks = self.landmarks.clone();
         req.absent = self.resolution.resolved.pairing.map_or(&[], |p| p.absent);
+        let mut laid = core::mem::take(&mut self.beside);
+        for n in media::nodes_beside(&self.resolution.resolved) {
+            let (own, others) = laid.into_iter().partition(|(id, _)| *id == n.id);
+            laid = others;
+            if let Some(knobs) = NodeKnobs::beside(n.silicon.soc, &RunKnobs::default()) {
+                req.beside.push(BesideNode {
+                    id: String::from(n.id),
+                    knobs,
+                    media: LaidMedia {
+                        media: own.into_iter().map(|(_, m)| m).collect(),
+                    },
+                });
+            }
+        }
         req
     }
 

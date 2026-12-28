@@ -25,7 +25,7 @@ use crate::product::ImageRole;
 pub mod slot {
     /// A flash interface's NOR, where a build's image is laid.
     pub const NOR: &str = "nor";
-    /// A NAND behind its interface or an adapter; its first boot formats and fills it.
+    /// A NAND behind its interface or an adapter, whose first boot formats and fills it; a DiskOnChip.
     pub const NAND: &str = "nand";
     /// A memory card socket: the person's card.
     pub const MMC: &str = "mmc";
@@ -128,7 +128,7 @@ pub enum MediaSource {
 /// A media slot of a node.
 #[derive(Clone, Copy, Debug)]
 pub struct MediaSlot {
-    /// Its name on its node (`"nor"`, `"mdoc"`, `"eeprom"`, `"dsp.rom"`, `"card"`); with the node's id, its media-set
+    /// Its name on its node (`"nor"`, `"nand"`, `"eeprom"`, `"dsp.rom"`, `"card"`); with the node's id, its media-set
     /// key (`"cmt.nor"`; a DSP's ROM is `"<slot path>.rom"`, e.g. `mad.dsp.rom`, by the catalogue's `dsp::rom_medium`).
     pub name: &'static str,
     /// The node whose contents it holds.

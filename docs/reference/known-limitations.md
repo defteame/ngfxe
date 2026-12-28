@@ -104,16 +104,15 @@ The Nokia 6600 (NHL-10) is on the 7610's chip and runs Symbian too.
 ### The Nokia 9500 Communicator
 
 The Nokia 9500 (RA-2) has two processors: a cellular one, as in ngfxe's other phones, and an application processor that
-runs Symbian. Only the first runs so far.
-
-A developer build of the command line (`--features upp-omap1`) starts the phone from the cellular software's image. It
-enters its main program and begins its power-up self-tests.
+runs Symbian. A developer build of the command line (`--features upp-omap1`) runs both, from a die folder with the
+image of the first (`final.nor`) and the contents of the DiskOnChip of the second (`final.nand`). It starts to its desk
+on the inner display. From the image of the cellular software alone the application processor stays off.
 
 What is missing:
 
-- The application processor, and with it both displays, the keyboards, the card, Bluetooth, WLAN and the camera.
-- The self-tests do not finish: the software waits for a measurement of its sleep clock that ngfxe does not make yet.
-- No image is made of it, and the apps do not offer it.
+- The outer display stays dark.
+- Sound, Bluetooth, infrared, WLAN, USB and the camera.
+- ngfxe does not make the two images yet, and the apps do not offer the phone.
 
 ### The Nokia 8310
 
@@ -397,7 +396,7 @@ How to read it:
 | `ngfxe-ip-tiku::xfer` | L1 | L2 | The A-DSP's transfer block moves a channel's words the moment it starts, through the A-DSP's own view of memory, and its end comes at once: a transfer takes no time. No status or error is ever raised. | A recording's timing; firmware that times a transfer or handles its errors. | yes |
 | `ngfxe-ip-tiku::hwe` | L1 | L2 | The A-DSP's extensions for image and video (the DCT/IDCT, the motion estimation, the pixel interpolation) give H.263's transforms and sums, but TI never published their exact arithmetic: the transforms' rounding and the registers' timing are ngfxe's, so a recorded clip's pixels may differ slightly from a real 6230's. | A clip recorded on a real 6230 compared pixel by pixel. | yes |
 | `dsp-null` | L0 | L3 | A slot declared `Null` holds its DSP in reset; no build declares one. | Missing DSP services. | n/a (a declaration, no model) |
-| `node-absent` | L0 | L3 | A node of a two-node board declared absent holds its place: it sends nothing and what reaches it is dropped. Declared by the pairing of: `ra2-r1 ape` (the 9500's application processor). | Everything the node does: on the 9500, both displays, the keyboards, the card, Bluetooth, WLAN and the camera. | n/a (a declaration, no model) |
+| `node-absent` | L0 | L3 | A node of a two-node board declared absent holds its place: it sends nothing and what reaches it is dropped. No pairing declares one. | Everything the node does. | n/a (a declaration, no model) |
 | `ngfxe-part-mem::nand-adapter` | L1 | L2 | The TIKU EDGE boards' NAND adapter completes a command at once over the node's medium `nand` (saved whole in `medium.nand`); bit 8 of a command is ignored, the only error is an address past the array, and the identity word and NAND id are chosen values. | A driver that times a command or reads the identity. | yes |
 | `ngfxe-emu-bus::medium` | L1 | L2 | A medium no view maps (the 6230's NAND) is saved whole: 8.25 MiB in every snapshot and rewind capture, 66 MiB in the default rewind ring of 8 (`REWIND_SLOTS_DEFAULT`). The NOR is saved as the chunks that differ from the die as laid. | A snapshot's or the rewind ring's size with a NAND; the time a save takes. | n/a (a section's layout, no model) |
 | `ngfxe-node-tiku::latches` | L0 | L1 | A block on the boot's path with no model stores what is written and announces its first access. | A latch block's line on stderr; a driver waiting on a bit it sets. | yes |

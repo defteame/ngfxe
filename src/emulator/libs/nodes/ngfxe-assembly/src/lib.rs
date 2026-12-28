@@ -19,7 +19,8 @@
 //! on `SocKind`; `node-upp` also carries `config`, `knobs`, the image flow of [`mod@assemble`], the lines and the trace
 //! window. A family's feature (`upp`, default; `tiku`; `wd2`; `upp-omap1`) bundles its boards' node crates and turns on
 //! the catalogue's family of that name. `joined` (off by default, turned on by `upp-omap1`) is for boards of several
-//! nodes: with it a machine holds the nodes beside the step node, each declared absent for now ([`Request::absent`]).
+//! nodes: with it a machine holds the nodes beside the step node, each built ([`BesideNode`]) or declared absent
+//! ([`Request::absent`]).
 //! The WD2 node crate's machine runs the boot code as far as its hand-off to the kernel, where its node stops the run
 //! in words. Without a family the crate builds and refuses every line (`cargo xtask check-features` builds it with no
 //! family and with `tiku` alone).
@@ -73,7 +74,9 @@ pub use assemble::{
 };
 #[cfg(feature = "node-upp")]
 pub use build::BEHAVIOUR_OF_RECORD;
-pub use build::{NodeKnobs, behaviour, board_behaviour, boot_medium, card_medium, node_crate_builds, plain_profile};
+pub use build::{
+    NodeKnobs, behaviour, board_behaviour, boot_medium, card_medium, node_crate_builds, plain_profile, runs_beside,
+};
 pub use dsp::{DspSlotInfo, dsp_slots, dsp_slots_on};
 pub use facts::MachineFacts;
 #[cfg(feature = "node-upp")]

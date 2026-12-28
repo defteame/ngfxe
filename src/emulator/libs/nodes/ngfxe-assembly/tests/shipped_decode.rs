@@ -7,8 +7,9 @@
 //! at every region's edges, just below and above 512 MiB and at the top of the space, what a scan of the list under the
 //! old bound finds; and its accesses there count as the old bound's did, a fault and its 64 KiB window for each address
 //! at or above 512 MiB. A blank UPP machine holds its MCU's view (its DSPs' views come with the LLE, their geometry
-//! the MCU's, below 256 MiB); a TIKU or WD2 machine its MCU's and each DSP's memory and I/O views. It reads no
-//! firmware, so it runs in every tier.
+//! the MCU's, below 256 MiB); a TIKU or WD2 machine its MCU's and each DSP's memory and I/O views. Of a board of
+//! several nodes the step node's views are read: the nodes that run beside one are younger than the old bound. It reads
+//! no firmware, so it runs in every tier.
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_emu_bus::{
@@ -90,7 +91,9 @@ fn every_board_s_views_decode_as_under_the_old_bound() {
         for s in Framing::new(&buf) {
             let s = s.unwrap_or_else(|e| panic!("board {}: {}", b.id, e.why));
             let name = s.name_lossy();
-            if !is_space(&name) {
+            let of = |id: &str| name.strip_prefix(id).is_some_and(|rest| rest.starts_with('.'));
+            let beside = b.nodes.iter().any(|n| n.id != b.step_node.id && of(n.id));
+            if !is_space(&name) || beside {
                 continue;
             }
             let list = region_list(&buf[s.range.clone()]);

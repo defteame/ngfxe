@@ -235,8 +235,7 @@ mod tests {
             if let Some(d) = pinned {
                 assert_eq!(c.panels.first().copied(), Some(d), "{}", b.id);
             }
-            // the 9500's displays are on its application engine, which its builds run without
-            assert_eq!(c.panels.is_empty(), b.id == "ra2-r1", "{}", b.id);
+            assert!(!c.panels.is_empty(), "{}", b.id);
             n += 1;
         }
         assert!(n > 0, "the catalogue holds boards");
