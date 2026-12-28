@@ -18,7 +18,8 @@
 //! ([`panel::PARALLEL_PANELS`]) reach the same decoder through an 8-bit 8080-style transport ([`parallel`]), fed with
 //! the PDA display port's words, and answer another command table ([`panel::CmdSet`]). The WD2 boards' panel speaks a
 //! DCS set with 16-bit addresses into a RAM of its own size: its controller is [`Dcs16`] ([`dcs16`]), with its own
-//! section, behind the same transport.
+//! section, behind the same transport. A panel with no RAM, whose pixels a display controller of the chip sends, has a
+//! port for its commands alone: [`RgbPanel`] ([`rgb`]).
 //!
 //! `no_std` + `alloc`; no host access, no global mutable state, no floating point, no allocation per access.
 
@@ -32,6 +33,7 @@ pub mod geometry;
 mod lcd;
 pub mod panel;
 pub mod parallel;
+pub mod rgb;
 pub mod state;
 
 pub use cmds::CmdSpec;
@@ -40,4 +42,5 @@ pub use geometry::LcdView;
 pub use lcd::Lcd;
 pub use panel::PanelDesc;
 pub use parallel::{LinkTarget, Parallel8080};
+pub use rgb::RgbPanel;
 pub use state::LcdTe;

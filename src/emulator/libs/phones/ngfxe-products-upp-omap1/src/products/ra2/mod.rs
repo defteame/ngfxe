@@ -39,8 +39,8 @@ use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Abilities, Accessory, AccessoryKind, Attach, Band, Board, BusKind, Clock, ClockGraph, ClockRole, ClockSource,
     Companion, CompanionPin, CompanionSetup, Connector, ConnectorKind, ConnectorPoint, DspDefaults, DspImpl, Endpoint,
-    Ev, Fact, FirmwarePairing, Fitment, ImageIdentity, ImageRole, KeyFunction, Link, LinkKind, NetRole, Node, Part,
-    PartRef, PointAt, Product, RadioSystem,
+    Ev, Fact, FirmwarePairing, Fitment, ImageIdentity, ImageRole, KeyFunction, LcdView, Link, LinkKind, NetRole, Node,
+    Part, PartRef, PointAt, Product, RadioSystem,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_PBGA173;
 use ngfxe_parts::{audio, nor, omap1, power, rf, uem};
@@ -266,7 +266,22 @@ static D5080: Part = Part {
 static I013: Part = Part {
     refdes: Fact::c("I013", ROW),
     fit: Fitment::One(PartRef::Panel(&omap1::PDA_LCD_4850839)),
-    attach: &[Attach::Omap1(Omap1Point::Lcd)],
+    attach: &[Attach::Omap1(Omap1Point::Lcd {
+        view: Fact::c(
+            LcdView {
+                org_row: 0,
+                org_col: 0,
+                rows: 200,
+                cols: 640,
+            },
+            folder!(
+                "parts.display: 'PDA: S80L 640x200' (the baseband chapter pp. 14-16, 38-43); survey:9500 (the software, \
+                 05.22: its VideoDriver.dll sets the controller to as many lines and pixels) [C:fw]"
+            ),
+        ),
+        cs: Fact::c(3, folder!("parts.display: 'uWire CS3 for commands (3-wire 9-bit)'")),
+        reset_gpio: Fact::c(13, folder!("parts.display: the PDA display's 'reset GPIO13'")),
+    })],
     ev: Ev::c(folder!(
         "parts.display: 'PDA: S80L 640x200 ... on the OMAP1510's 16-bit synchronous LCD interface (RGB 5-6-5, \
          PCLK/HSYNC/VSYNC/DE) + uWire CS3 for commands (3-wire 9-bit), reset GPIO13' (the baseband chapter pp. 14-16, \
@@ -287,7 +302,17 @@ static I006: Part = Part {
             ),
         ),
         reset_gpio: Fact::c(12, folder!("parts.display: the cover display's 'reset GPIO12'")),
-        view: Fact::Unknown("which of the controller's 132 x 132 cells the 128 x 128 glass shows is not read"),
+        view: Fact::d(
+            LcdView {
+                org_row: 1,
+                org_col: 1,
+                rows: 130,
+                cols: 130,
+            },
+            "survey:9500 (the software, 05.22: its Cuilcdpdd.pdd clears the cells 1 to 130 of both axes, and puts its \
+             128 x 128 picture from cell 1 on) [C:fw]; the product catalog, its folder dct4/9300-rae6, parts.display \
+             (the module's '130X130'): the glass of the DCT-4 phones' 130 x 130 modules (survey:boards)",
+        ),
     })],
     ev: Ev::c(folder!(
         "parts.display: 'two, both on the APE ... Cover (\"CMT display\"): 128x128 ... module 4850827' (the baseband \

@@ -4,8 +4,8 @@
 //! two panels and keyboard controller.
 //!
 //! Read on one Communicator's parts list (the matrix row whose main ASIC is 4371105, its "PDA" side) and the family
-//! survey. `ngfxe-node-omap1` models the die, the SDRAM, the DiskOnChip and the keyboard controller; no model answers
-//! for the panels yet.
+//! survey. `ngfxe-node-omap1` models the die, the SDRAM, the DiskOnChip and the keyboard controller; the panels'
+//! models are `ngfxe-part-display`'s.
 
 use ngfxe_desc::soc::omap1::Omap1RevFacts;
 use ngfxe_desc::{
@@ -149,18 +149,28 @@ pub static SDRAM_4347183: MemPackage = MemPackage {
 pub static PDA_LCD_4850839: PanelPart = PanelPart {
     id: "pda-lcd-4850839",
     title: "PDA LCD MODULE 4850839 (640 x 200)",
-    model: Fact::Unknown("no model of the OMAP LCD controller's panels exists yet"),
+    model: Fact::c(
+        ModelKey("4850839"),
+        "survey:9500 (the software, 05.22: its VideoDriver.dll commands the panel by a DCS command set on the uWire, \
+         9 bits a word, and reads its status and an id back; no text names the controller) [C:fw]",
+    ),
     ram: Fact::Unknown("a panel on a parallel LCD controller keeps no frame of its own: the frame is system memory"),
     glass: None,
 };
 
-/// The cover display module: a 128 × 128 panel with a "DCT4 compatible" controller (132 × 132 cells of 16-bit RAM, a
-/// 9-bit serial interface). The application engine writes it on its uWire through one-way level shifters, though
-/// Nokia's documents call it the "CMT display".
+/// The cover display module: a 128 × 128 picture on a 130 × 130 glass, its "DCT4 compatible" controller (132 × 132
+/// cells of 16-bit RAM, a 9-bit serial interface) the Amazon module's of the DCT-4 phones, by its name in the parts
+/// list of the 9300, which has the same module. The application engine writes it on its uWire through one-way level
+/// shifters, though Nokia's documents call it the "CMT display".
 pub static CMT_LCD_4850827: PanelPart = PanelPart {
     id: "cmt-lcd-4850827",
-    title: "CMT LCD MODULE 4850827 (128 x 128)",
-    model: Fact::Unknown("which controller the module carries is not read: 'DCT4 compatible' names none"),
+    title: "CMT LCD MODULE 4850827 (130 x 130, 65K colours)",
+    model: Fact::c(
+        ModelKey("amazon"),
+        "the product catalog, its folder dct4/9300-rae6, parts.display: 'I006 4850827 LCD MODULE 130X130 64KCO AM \
+         AMAZON' (doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 8); survey:9500 (the software, 05.22: its Cuilcdpdd.pdd sends the serial \
+         panels' command set, with 0xC3, which the 6020's Amazon driver sends too) [C:fw]",
+    ),
     ram: Fact::c(
         CellSize { w: 132, h: 132 },
         "the product catalog, the dct4/ folder whose main ASICs are UPP8M v3.5 LF (4371105) and HELEN V1 \

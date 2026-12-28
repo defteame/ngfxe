@@ -400,7 +400,6 @@ fn test_lcd_detect() {
     g.bind("lds172");
     let serial = |o| cmd_spec_in(CmdSet::Serial, o);
     assert!(serial(0x99).is_none());
-    assert!(serial(0x00).is_none());
     g.cmd(0x99);
     g.dat(0x11);
     g.dat(0x22);
@@ -955,6 +954,52 @@ fn the_frame_lies_at_one_one_on_the_glass() {
     assert_eq!(glass.frame_rect(), [1, 1, FB_W, FB_H]);
     let mono = Lcd::new(panel_by_name("display-mono-84x48").unwrap(), &MONO_84X48).unwrap();
     assert_eq!(mono.frame_rect(), [0, 0, 84, 48]);
+}
+
+/// The 9500's cover display, an Amazon module: its driver's start and the first two pixels of a picture in 4,096 colours,
+/// which the driver puts at the controller's row 1 and column 1, the glass's first cell \[C:fw: 05.22's
+/// `Cuilcdpdd.pdd`, `0x50B336B4`, `0x50B32FF8`\]. The software reset in it gives the registers their first values and
+/// keeps the RAM.
+#[test]
+fn a_software_reset_keeps_the_picture() {
+    let mut g = Rig::new("amazon");
+    g.lcd = Lcd::new(panel_by_name("amazon").unwrap(), &LcdView::GLASS).unwrap();
+    let start = |g: &mut Rig| {
+        for op in [op::NOP, op::SWRESET, op::NOP, op::SLPOUT, op::NORON, op::INVOFF] {
+            g.cmd(op);
+        }
+        for (op, v) in [(op::MADCTL, 0), (op::GAMSET, 4), (op::COLMOD, COLMOD_12BPP)] {
+            g.cmd(op);
+            g.dat(v);
+        }
+        g.cmd(op::RGBSET);
+        for _ in 0..48 {
+            g.dat(0);
+        }
+        g.cmd(op::DISPON);
+    };
+    let glass = |g: &Rig| [0, 1, 2].map(|c| g.lcd.glass_pixel(0, c));
+    start(&mut g);
+    for (op, bytes) in [
+        (op::PASET, &[1, 1][..]),
+        (op::CASET, &[1, 2]),
+        (op::RAMWR, &[0xF0, 0x0A, 0xBC]),
+    ] {
+        g.cmd(op);
+        for &b in bytes {
+            g.dat(b);
+        }
+    }
+    g.cmd(op::NOP);
+    assert_eq!(glass(&g), [0xF00, 0xABC, 0]);
+    let painted = g.lcd.fb_generation;
+    g.cmd(op::SWRESET);
+    assert_eq!((g.lcd.sleep_out, g.lcd.display_on, g.lcd.col_end), (false, false, 131));
+    assert_eq!((glass(&g), g.lcd.ram_cell(1, 1)), ([PIXEL_OFF; 3], 0xF00));
+    assert_ne!(g.lcd.fb_generation, painted);
+    start(&mut g);
+    assert_eq!(glass(&g), [0xF00, 0xABC, 0]);
+    assert_eq!((g.lcd.n_unknown_cmds, g.lcd.n_param_overrun), (0, 0));
 }
 
 /// The 98 × 70 module of the 96 × 68 phones: its ids, the start-up's 8-bit clearing of every cell and the 16-bit frame

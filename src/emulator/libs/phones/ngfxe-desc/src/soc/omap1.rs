@@ -40,9 +40,16 @@ pub enum Omap1Point {
         /// The GPIO line on its interrupt output.
         irq_gpio: Fact<u8>,
     },
-    /// The LCD controller: a panel (an RGB panel the controller scans out of system memory, or a module with its own
-    /// RAM on the interface's parallel bus).
-    Lcd,
+    /// The LCD controller: a panel (an RGB panel the controller scans out of system memory, with a port for its commands
+    /// on the uWire, or a module with its own RAM on the interface's parallel bus, which carries the commands too).
+    Lcd {
+        /// What the glass shows: of the picture the controller sends, or of the module's own RAM.
+        view: Fact<LcdView>,
+        /// The uWire chip select of the panel's command port.
+        cs: Fact<u8>,
+        /// The GPIO line on the panel's reset input.
+        reset_gpio: Fact<u8>,
+    },
     /// A display on a chip select of the uWire, TI's serial interface: a 9-bit serial panel with its own RAM (the
     /// Communicators' cover display, written through one-way level shifters).
     UwireLcd {
@@ -94,14 +101,12 @@ impl Omap1Point {
         }
     }
 
-    /// What the point does on the node ([`Attach::role`](crate::part::Attach::role)); the LCD controller's view of its
-    /// panel is not recorded, so its role has none.
+    /// What the point does on the node ([`Attach::role`](crate::part::Attach::role)).
     pub const fn role(&self) -> Role {
         match self {
             Omap1Point::Emiff => Role::Ram,
             Omap1Point::Emifs { .. } => Role::Flash,
-            Omap1Point::Lcd => Role::Display { view: None },
-            Omap1Point::UwireLcd { view, .. } => Role::Display { view: Some(*view) },
+            Omap1Point::Lcd { view, .. } | Omap1Point::UwireLcd { view, .. } => Role::Display { view: Some(*view) },
             Omap1Point::Nand | Omap1Point::DiskOnChip { .. } => Role::Nand,
             Omap1Point::Codec { .. } => Role::Codec,
             Omap1Point::KeyController { .. } => Role::KeyController,
@@ -128,7 +133,12 @@ impl DigestRecord for Omap1Point {
                 w.field("cs", cs);
                 w.field("irq-gpio", irq_gpio);
             }
-            Omap1Point::Lcd => w.variant("lcd"),
+            Omap1Point::Lcd { view, cs, reset_gpio } => {
+                w.variant("lcd");
+                w.field("view", view);
+                w.field("cs", cs);
+                w.field("reset-gpio", reset_gpio);
+            }
             Omap1Point::UwireLcd { cs, reset_gpio, view } => {
                 w.variant("uwire-lcd");
                 w.field("cs", cs);

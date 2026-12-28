@@ -129,7 +129,11 @@ static I014: Part = Part {
         folder!("parts.display: the parts list's 'LCD AM 176X208' (I014)"),
     ),
     fit: Fitment::One(PartRef::Panel(&omap1::LCD_AM_176X208)),
-    attach: &[Attach::Omap1(Omap1Point::Lcd)],
+    attach: &[Attach::Omap1(Omap1Point::Lcd {
+        view: Fact::Unknown("which of the module's cells the 176 x 208 glass shows is not read"),
+        cs: Fact::Unknown("no uWire port: the module takes its commands on the parallel bus"),
+        reset_gpio: Fact::c(60, folder!("parts.display: 'reset on Gpio_60'")),
+    })],
     ev: Ev::c(folder!(
         "parts.display: 'driven by Helen3 over MeSSi-8: Lcdda0-7 (D0-D7), Lcdwrx, Lcdrdx, Lcdcsx, Lcdcmd (D/CX), Te, \
          reset on Gpio_60' (the system chapter pp. 26, 44-45; schematics 1.0 pp. 7, 9); the second display: none"

@@ -7,7 +7,7 @@
 //! counted ([`Lcd::n_unknown_cmds`](crate::Lcd::n_unknown_cmds)), each slot with the driver's name and its measured
 //! operand count, to diff against the drivers' scripts.
 //!
-//! The serial table models 28 opcodes (L1) and decodes 46 inert (L0): the vendor banks of the LDS172 power-on and
+//! The serial table models 29 opcodes (L1) and decodes 47 inert (L0): the vendor banks of the LDS172 power-on and
 //! resume scripts and the X4 resume program, so a wake cycle reads in the driver's names rather than as model gaps.
 //! Handlers take only the panel, which enforces the deferred-action rule: nothing else of the machine is in scope, so
 //! no handler can re-enter it.
@@ -20,6 +20,12 @@ use crate::panel::CmdSet;
 /// The DCS opcode bytes: values \[C\] (`movs r0,#imm ; bl lcd_write_cmd` pairs across 21 images), names \[R\] from the
 /// public MIPI-DCS / PCF8833 set, which Nokia's driver sources use.
 pub mod op {
+    /// Nothing but the end of the command before: the 9500's driver sends it after each picture and before the first
+    /// command after a pause \[C:fw: 05.22's `Cuilcdpdd.pdd`, `0x50B32FF8`, `0x50B336B4`\].
+    pub const NOP: u8 = 0x00;
+    /// Software reset: the registers as after power-on, the RAM as it is \[R: MIPI DCS\]. The 9500's driver sends it
+    /// after the reset line rose \[C:fw: `0x50B336B4`\].
+    pub const SWRESET: u8 = 0x01;
     /// Booster off: the power-off tail.
     pub const BSTROFF: u8 = 0x02;
     /// Booster on: the first word of the X4 power-on script (`2003`, flash `0x016C1764` in 04.08) \[C\].
@@ -171,7 +177,9 @@ const fn inert(op: u8, name: &'static str, nargs: u8) -> CmdSpec {
 
 /// The modelled and decoded opcodes.
 const ENTRIES: &[CmdSpec] = &[
+    inert(op::NOP, "NOP", 0),
     // --- modelled, L1 ---
+    l1(op::SWRESET, "SWRESET", 0, Some(lcd::h_swreset), None),
     l1(op::BSTROFF, "BSTROFF", 0, Some(lcd::h_bstroff), None),
     l1(op::BSTRON, "BSTRON", 0, Some(lcd::h_bstron), None),
     l1(op::SLPIN, "SLPIN", 0, Some(lcd::h_slpin), None),
@@ -415,9 +423,9 @@ mod tests {
     #[test]
     fn the_table_has_its_recorded_shape() {
         let serial = |op| cmd_spec_in(CmdSet::Serial, op);
-        assert_eq!(counts_in(CmdSet::Serial), (28, 46), "28 modelled and 46 inert");
-        assert!(serial(0x00).is_none(), "an all-zero slot is absent, not opcode 0");
-        assert!(serial(0x99).is_none());
+        assert_eq!(counts_in(CmdSet::Serial), (29, 47), "29 modelled and 47 inert");
+        assert_eq!(serial(op::NOP).unwrap().name, "NOP");
+        assert!(serial(0x99).is_none(), "an all-zero slot is absent, not opcode 0");
         let ramwr = serial(op::RAMWR).unwrap();
         assert_eq!((ramwr.name, ramwr.nargs), ("RAMWR", NARGS_STREAM));
         assert!(ramwr.on_cmd.is_some() && ramwr.on_param.is_some());

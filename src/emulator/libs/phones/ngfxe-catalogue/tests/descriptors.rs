@@ -1173,6 +1173,11 @@ impl Walker {
                     self.fact(&format!("{what}.mdoc.cs"), cs);
                     self.fact(&format!("{what}.mdoc.irq_gpio"), irq_gpio);
                 }
+                Omap1Point::Lcd { view, cs, reset_gpio } => {
+                    self.fact(&format!("{what}.lcd.view"), view);
+                    self.fact(&format!("{what}.lcd.cs"), cs);
+                    self.fact(&format!("{what}.lcd.reset_gpio"), reset_gpio);
+                }
                 Omap1Point::UwireLcd { cs, reset_gpio, view } => {
                     self.fact(&format!("{what}.uwire.cs"), cs);
                     self.fact(&format!("{what}.uwire.reset_gpio"), reset_gpio);
@@ -1190,7 +1195,7 @@ impl Walker {
                 }
                 Omap1Point::Mmc { host } => self.fact(&format!("{what}.mmc.host"), host),
                 Omap1Point::CardSupply { gpio } => self.fact(&format!("{what}.card_supply.gpio"), gpio),
-                Omap1Point::Emiff | Omap1Point::Lcd | Omap1Point::Nand => {}
+                Omap1Point::Emiff | Omap1Point::Nand => {}
             },
             Attach::Mad(point) => match point {
                 MadPoint::Flash { base } | MadPoint::Sram { base } => self.fact(&format!("{what}.base"), base),
@@ -1625,7 +1630,7 @@ fn every_sketch_board_is_listed_and_its_facts_counted() {
             ("nse1-up8r", 81, 40, 0),
             ("nse1-up8p", 81, 40, 0),
             ("rm356", 45, 28, 1),
-            ("rm84", 81, 37, 4),
+            ("rm84", 84, 39, 4),
             ("rm86", 44, 27, 0),
         ],
         "(board, facts, unknown, contested)"

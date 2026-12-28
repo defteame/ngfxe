@@ -117,16 +117,13 @@ fn a_family_being_brought_up_reaches_no_table() {
     assert_eq!(t, table_of(&WITH_UPP));
 }
 
-/// At the readers: the face is the node the person faces, the application engine, whose panel records no view; the list
-/// names each node's memory, and the modem's die and companion on the silicon line.
+/// At the readers: the face is of the node the person faces, the application engine, its screen the inner display; the
+/// list names each node's memory, and the modem's die and companion on the silicon line.
 #[test]
 fn the_board_at_the_readers() {
-    assert_eq!(
-        board_face(&WITH_UPP_OMAP1, &ra2::RA2_R1),
-        Err(String::from(
-            "no face: board ra2-r1's UI node 'ape' shows I013 with no view recorded"
-        ))
-    );
+    let face = board_face(&WITH_UPP_OMAP1, &ra2::RA2_R1).expect("a face");
+    assert_eq!((face.product, face.lcd), ("RA-2", [640, 200]));
+    assert_eq!(face.keys.len(), ra2::RA2_R1.keys.keys.len());
     let list = WITH_UPP_OMAP1.board_list();
     assert!(
         list.starts_with(&WITH_UPP.board_list()),

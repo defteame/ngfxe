@@ -989,11 +989,12 @@ items:
     model: null
     lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
   - id: "display-colour-640x200"
-    status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+    status: "modelled"
+    model: "ngfxe-part-display::rgb, the command port of the 9500's module 4850839 (PDA_LCD_4850839 in ngfxe-parts), whose picture the application engine's LCD controller sends"
+    lands_in: null
     code:
       - "ngfxe-parts::omap1::PDA_LCD_4850839"
+      - "ngfxe-part-display::rgb::RgbPanel"
   - id: "display-colour-640x320"
     status: "part-model"
     model: null

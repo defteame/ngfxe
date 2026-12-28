@@ -293,7 +293,8 @@ const AT_THE_READERS: [AtTheReaders; 7] = [
     },
     AtTheReaders {
         board: "rm84",
-        face: "no face: board rm84's UI node 'ape' shows I014 with no view recorded, and fits no keypad",
+        face: "no face: board rm84's UI node 'ape' shows I014 with its view unknown (which of the module's cells \
+               the 176 x 208 glass shows is not read), and fits no keypad",
         list: concat!(
             "  rm84       Nokia N70 (RM-84) (a sketch)\n",
             "             silicon rap3g-v2.20e, companion retu-3.02\n",

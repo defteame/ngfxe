@@ -418,11 +418,16 @@ impl Lcd {
     /// bytes and the counters stay as they are (stale), and the state saves them.
     fn power_on_state(&mut self) {
         self.ram.fill(0);
-        self.fb_generation = self.fb_generation.wrapping_add(1);
         self.cur = None;
         self.cur_op = 0;
         self.have_cmd = false;
         self.param_ix = 0;
+        self.power_on_registers();
+    }
+
+    /// The registers of [`Lcd::power_on_state`], which a software reset restores too.
+    fn power_on_registers(&mut self) {
+        self.glass_changed();
         // The power-on window is the whole RAM [D]: the DCS default; RH-20's clear opens 0..0x83 itself.
         self.col_start = 0;
         self.col_end = (RAM_W - 1) as u8;
@@ -741,6 +746,9 @@ const fn rgb565_of_332(b: u8) -> u16 {
 
 // --- the command handlers: they take only the panel ------------------------------------------------------------------
 
+pub(crate) fn h_swreset(s: &mut Lcd) {
+    s.power_on_registers();
+}
 pub(crate) fn h_bstron(s: &mut Lcd) {
     s.booster_on = true;
 }

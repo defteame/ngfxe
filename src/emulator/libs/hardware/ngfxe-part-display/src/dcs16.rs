@@ -144,6 +144,9 @@ pub mod status {
     pub const DISON: u32 = 1 << 10;
     /// `TEON`: the tearing line on.
     pub const TEON: u32 = 1 << 9;
+    /// `GCS`: the gamma curve, bits 8 to 6: 0 to 3 for `GAMSET`'s bits 0 to 3 \[R: ST7735R V0.2 §10.1.4; C:fw: the
+    /// 9500's driver wants there the curve it asked for (05.22's `VideoDriver.dll`, `0x5005752C`)\].
+    pub const GCS_SHIFT: u32 = 6;
     /// `TEM`: the tearing line's mode, `TEON`'s operand's bit 0.
     pub const TEM: u32 = 1 << 5;
 }

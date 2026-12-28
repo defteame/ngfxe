@@ -95,8 +95,8 @@ mod tests {
     use ngfxe_desc::soc::omap1::Omap1Point;
     use ngfxe_desc::soc::upp::UppPoint;
     use ngfxe_desc::{
-        Attach, CompanionSetup, DspDefaults, DspImpl, FamilyStatus, ImageRole, KeyFunction, LinkKind, Node, PartRef,
-        Role,
+        Attach, CompanionSetup, DspDefaults, DspImpl, Fact, FamilyStatus, ImageRole, KeyFunction, LcdView, LinkKind,
+        Node, PartRef, Role,
     };
 
     use super::products::ra2;
@@ -190,8 +190,8 @@ mod tests {
         assert!(matches!(ra2::APE_MMC.kind, MediaKind::Card { .. }));
     }
 
-    /// The board as its catalog folder reads: both displays on the application engine (the cover panel on the uWire's
-    /// chip select 0, not the modem's LCD link), the modem's UEM driving the lights, no memory beside the modem's NOR,
+    /// The board as its catalog folder reads: both displays on the application engine (the inner one's port on the
+    /// uWire's chip select 3; the cover panel on its chip select 0, not the modem's LCD link), the modem's UEM driving the lights, no memory beside the modem's NOR,
     /// the DiskOnChip on EMIFS chip select 0, the keyboard's controller on the I²C, the card's supply on
     /// GPIO 15; the power key, the charger, the headset and the SIM card on the modem.
     #[test]
@@ -206,10 +206,16 @@ mod tests {
             })
             .collect();
         assert_eq!(displays, ["ape.I013", "ape.I006"]);
+        let shows = |view: Fact<LcdView>| view.value().map(|v| (v.cols, v.rows));
+        assert!(matches!(
+            ra2::APE.parts[2].attach[0],
+            Attach::Omap1(Omap1Point::Lcd { cs, reset_gpio, view })
+                if (cs.value(), reset_gpio.value(), shows(view)) == (Some(3), Some(13), Some((640, 200)))
+        ));
         assert!(matches!(
             ra2::APE.parts[3].attach[0],
-            Attach::Omap1(Omap1Point::UwireLcd { cs, reset_gpio, .. })
-                if cs.value() == Some(0) && reset_gpio.value() == Some(12)
+            Attach::Omap1(Omap1Point::UwireLcd { cs, reset_gpio, view })
+                if (cs.value(), reset_gpio.value(), shows(view)) == (Some(0), Some(12), Some((130, 130)))
         ));
         assert!(matches!(
             ra2::APE.parts[0].attach[0],
