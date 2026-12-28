@@ -45,7 +45,7 @@ describe("a phone worked with its display wide", () => {
   const cases = [1 / 3, 0.5, 1, 2, 3].flatMap((s) => [0, 1, 3].map((corner) => ({ s, corner })));
 
   it.each([
-    ["a communicator open", (s: number, corner: number) => genericLayout(face, OPEN, s, 1, corner), 71],
+    ["a communicator open", (s: number, corner: number) => genericLayout(face, OPEN, s, 1, corner), 75],
     [
       "one wide display",
       (s: number, corner: number) => wideLayout(placedFront, 640 * s, { w: 640 * s, h: 320 * s }, corner),
@@ -89,8 +89,10 @@ describe("a phone worked with its display wide", () => {
   it("has its keyboard's keys in their rows, a wide one over its columns and a high one over its rows", () => {
     const d = genericLayout(face, OPEN, 1, 1);
     const at = (name: string) => named(face, d, `kb-${name}`);
-    const [q, w, a, enter, space, esc, desk, stick] = ["q", "w", "a", "enter", "space", "esc", "desk", "stick"].map(at);
-    if (!q || !w || !a || !enter || !space || !esc || !desk || !stick) throw new Error("no keys");
+    const [q, w, a, enter, space, esc, desk] = ["q", "w", "a", "enter", "space", "esc", "desk"].map(at);
+    const [up, down, left, right] = ["up", "down", "left", "right"].map((d) => at(`stick-${d}`));
+    if (!q || !w || !a || !enter || !space || !esc || !desk) throw new Error("no keys");
+    if (!up || !down || !left || !right) throw new Error("no joystick");
     expect([w.y, w.w, w.h]).toEqual([q.y, q.w, q.h]);
     expect(a.x).toBeCloseTo(q.x, 9);
     const [step, row] = [w.x - q.x, a.y - q.y];
@@ -101,8 +103,8 @@ describe("a phone worked with its display wide", () => {
     const [own, back] = [at("myown"), at("backspace")];
     expect(own.x + own.w).toBeCloseTo(back.x + back.w, 9);
     // the stick, round, over two rows and two columns
-    expect(stick.w).toBeCloseTo(stick.h, 9);
-    expect(stick.h).toBeCloseTo(enter.h, 9);
+    expect(right.x + right.w - left.x).toBeCloseTo(down.y + down.h - up.y, 9);
+    expect(down.y + down.h - up.y).toBeCloseTo(enter.h, 9);
     // under the fold, and the display and the command buttons over it
     const fold = d.fold ?? 0;
     expect(fold).toBeGreaterThan(d.glass.y + d.glass.h);

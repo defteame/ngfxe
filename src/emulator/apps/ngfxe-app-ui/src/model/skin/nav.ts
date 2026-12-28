@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Where a pointer comes down on a phone's navigation key, for the finger that rocks it (`../input/rock.ts`). The key is
-// one pad or one stick on the phones whose face says so (`Face.nav`); its parts are the four directions' places in the
+// one pad or one stick on the phones whose face says so (`Face.nav`), and a keyboard may have a joystick of its own (the
+// parts that share one of its places, `KeyPlace`'s `part`); its parts are the four directions' places in the
 // scene shown, a photo's outlines or the drawn phone's, and the middle key where it is placed among them (the 2300's
 // Navi key is a key of its own above the pad on its photo, and the middle of the key on the drawn phone).
 //
@@ -23,6 +24,37 @@ export const BESIDE_PX = 16;
 export interface NavFace {
   readonly names: readonly string[];
   readonly nav?: Face["nav"] | undefined;
+  readonly places?: Face["places"] | undefined;
+}
+
+/** One navigation key: its directions' keys, its middle key where it has one, and whether it is a stick. */
+interface NavKey {
+  readonly keys: DirectionKeys;
+  readonly centre: number | null;
+  readonly stick: boolean;
+}
+
+/** A phone's navigation keys: the one its face tells the kind of, and the joysticks on its keyboard. */
+export function navKeys(face: NavFace): NavKey[] {
+  const all: NavKey[] = [];
+  const found = (k: number) => (k < 0 ? null : k);
+  if (face.nav === "pad" || face.nav === "stick") {
+    const index = (name: string) => face.names.indexOf(name);
+    const keys = { up: index("up"), down: index("down"), left: index("left"), right: index("right") };
+    all.push({ keys, centre: found(index("select")), stick: face.nav === "stick" });
+  }
+  const parts = new Map<string, Map<string, number>>();
+  face.places?.forEach((place, key) => {
+    if (place?.on !== "keyboard" || !place.part) return;
+    const at = `${place.row}/${place.start}`;
+    parts.set(at, (parts.get(at) ?? new Map<string, number>()).set(place.part, key));
+  });
+  for (const part of parts.values()) {
+    const [up, down, left, right] = ["up", "down", "left", "right"].map((p) => part.get(p));
+    if (up === undefined || down === undefined || left === undefined || right === undefined) continue;
+    all.push({ keys: { up, down, left, right }, centre: part.get("centre") ?? null, stick: true });
+  }
+  return all;
 }
 
 /** A pointer on the navigation key: its directions' keys, and where and on what it came down. */
@@ -49,9 +81,9 @@ function middleOf(b: Box): readonly [number, number] {
   return [b.x + b.w / 2, b.y + b.h / 2];
 }
 
-/** Where a pointer at a point of the scene comes down on the phone's navigation key, `key` being the key it finds there
- *  (a finger's by the touch areas, the mouse's by the outlines) and `finger` whether it is a finger; null: not on it,
- *  or the phone has no navigation key that rocks. */
+/** Where a pointer at a point of the scene comes down on a navigation key of the phone, `key` being the key it finds
+ *  there (a finger's by the touch areas, the mouse's by the outlines) and `finger` whether it is a finger; null: not on
+ *  one, or the phone has none that rocks. */
 export function navDown(
   face: NavFace,
   scene: Pick<Scene, "items">,
@@ -60,9 +92,22 @@ export function navDown(
   key: number | null,
   finger: boolean,
 ): NavDown | null {
-  if (face.nav !== "pad" && face.nav !== "stick") return null;
-  const index = (name: string) => face.names.indexOf(name);
-  const keys = { up: index("up"), down: index("down"), left: index("left"), right: index("right") };
+  for (const one of navKeys(face)) {
+    const down = downOn(one, scene, x, y, key, finger);
+    if (down) return down;
+  }
+  return null;
+}
+
+/** The same for one of them. */
+function downOn(
+  { keys, centre, stick }: NavKey,
+  scene: Pick<Scene, "items">,
+  x: number,
+  y: number,
+  key: number | null,
+  finger: boolean,
+): NavDown | null {
   for (const item of scene.items) {
     if (item.device !== PHONE) continue;
     const boxOf = (k: number) => {
@@ -75,11 +120,10 @@ export function navDown(
     const [mx, my] = middleOf(pad);
     const off = Math.hypot(x - mx, y - my);
     const side = Math.min(pad.w, pad.h);
-    // the middle key: the selection key, where it stands in the key's middle
-    const select = index("select");
-    const at = select < 0 ? null : boxOf(select);
+    // the middle key, where it stands in the key's middle
+    const at = centre === null ? null : boxOf(centre);
     const [sx, sy] = at === null ? [Infinity, Infinity] : middleOf(at);
-    const middle = Math.hypot(sx - mx, sy - my) < side / 4 ? select : null;
+    const middle = Math.hypot(sx - mx, sy - my) < side / 4 ? centre : null;
     if (key !== null && key === middle) return { keys, key, wait: MIDDLE_HOLD_MS };
     const direction = key !== null && Object.values(keys).includes(key);
     if (middle === null && off < Math.min(MIDDLE_PX, side / 6) && (key === null || direction)) {
@@ -88,7 +132,7 @@ export function navDown(
     if (!direction) continue;
     // the same key may stand in another view of the phone: the one the pointer is on
     if (scene.items.length > 1 && !near(pad, x, y, side)) continue;
-    return { keys, key, wait: finger && face.nav === "stick" && off < BESIDE_PX ? BESIDE_HOLD_MS : 0 };
+    return { keys, key, wait: finger && stick && off < BESIDE_PX ? BESIDE_HOLD_MS : 0 };
   }
   return null;
 }

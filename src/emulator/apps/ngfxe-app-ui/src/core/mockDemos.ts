@@ -252,7 +252,11 @@ function insideKeys(): [string, KeyPlace][] {
     for (const cell of line.split(" ")) {
       const [name = "", w = "8", h = "1"] = cell.split(":");
       const place: KeyPlace = { on: "keyboard", row, start, width: Number(w), rows: Number(h) };
-      if (name !== "_") keys.push([`kb-${name}`, name === "stick" ? { ...place, part: "centre" } : place]);
+      if (name === "stick") {
+        keys.push(["kb-stick", { ...place, part: "centre" }]);
+        for (const part of ["up", "right", "down", "left"] as const)
+          keys.push([`kb-stick-${part}`, { ...place, part }]);
+      } else if (name !== "_") keys.push([`kb-${name}`, place]);
       start += Number(w);
     }
   });

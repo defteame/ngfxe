@@ -213,7 +213,9 @@ describe("the drawn communicator", () => {
     expect(new Set(keys.map((k) => k.getAttribute("aria-label"))).size).toBe(keys.length);
     for (const k of keys) {
       expect(k.getAttribute("role")).toBe("button");
-      expect(k.querySelector(".print")?.childElementCount, k.dataset.key).toBeGreaterThan(0);
+      // but on the middle of the joystick, as on a navigation key's
+      const prints = k.querySelector(".print")?.childElementCount ?? 0;
+      expect(prints > 0, k.dataset.key).toBe(k.dataset.key !== "kb-stick");
     }
     // the reading order: from the command buttons row by row to the last key of the last row
     expect(keys.slice(0, 5).map((k) => k.dataset.key)).toEqual(["cba1", "cba2", "cba3", "cba4", "kb-desk"]);

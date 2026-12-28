@@ -309,7 +309,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   }, []);
   // an iPhone's tick comes with the tap's click as the finger lifts (`./stage/TapArea.tsx`)
   const tapTick = useApp((s) => s.feel.tick === "tap");
-  const { kinds, names, nav } = phone.face;
+  const { kinds, names, nav, places } = phone.face;
   const down = useMemo(() => (flashed.size === 0 ? held : new Set([...held, ...flashed])), [held, flashed]);
   const phoneUi = useMemo<PhoneUi>(() => {
     /** A page point in the scene shown, the box as shown (scaled while a size change eases in), its scale taken off. */
@@ -351,7 +351,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
         const at = store.getState().navSlide ? inScene(x, y) : null;
         if (!at) return null;
         const key = contact === null ? keyOf(target) : keyAt(x, y, contact, target);
-        return navDown({ names, nav }, at.scene, at.x, at.y, key, contact !== null);
+        return navDown({ names, nav, places }, at.scene, at.x, at.y, key, contact !== null);
       },
       rocks,
       rocked,
@@ -365,7 +365,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
       },
       lift: tapTick,
     };
-  }, [canvas, focusStage, focusBack, down, flash, kinds, names, nav, rocked, rocks, store, tapTick]);
+  }, [canvas, focusStage, focusBack, down, flash, kinds, names, nav, places, rocked, rocks, store, tapTick]);
   // a finger on the phone, and the mouse on its navigation key, is its box's (`./PhoneUi.tsx`'s `stageTouch`)
   const fingers = useStageTouch(core, phoneUi);
   // where the menu stands, for what opens it (a command, a meter, the handle): its panel while docked, else its sheet;

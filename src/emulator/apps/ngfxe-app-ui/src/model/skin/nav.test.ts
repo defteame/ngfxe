@@ -6,6 +6,7 @@ import { KEY_FACES } from "@ngfxe/core/key-faces";
 import { SKIN_FRAMES } from "@ngfxe/core/skin-cases";
 import { describe, expect, it } from "vitest";
 
+import { communicatorOf } from "../../core/mockDemos";
 import { faceOutline } from "../../core/mockOutlines";
 import type { Face } from "../../core/types";
 import { barFace } from "../../test/skins";
@@ -121,6 +122,35 @@ it("leaves four arrows that are keys of their own alone, whatever their places",
     expect(navDown(face, scene, ...at)?.key).toBe(up);
     expect(navDown({ names: face.names, nav: "apart" }, scene, ...at)).toBeNull();
     expect(navDown({ names: face.names }, scene, ...at)).toBeNull();
+  }
+});
+
+it("is a keyboard's joystick too, by the place its parts share, and the cover's key in the other position", () => {
+  const cover = "1 2 3 4 5 6 7 8 9 * 0 # lsk rsk up down left right select send end power".split(" ");
+  const face: Face = { ...communicatorOf(barFace(128, 128, [], cover)), nav: "pad" };
+  const p = genericPresenter(face, null);
+  for (const [pose, prefix, small] of [
+    [0, "kb-stick-", true],
+    [1, "", false],
+  ] as const) {
+    const scene = p.layout({ pose, views: p.shown(pose), scale: 0.5, dpr: 2 });
+    const keys = Object.fromEntries(DIRECTIONS.map((d) => [d, face.names.indexOf(prefix + d)]));
+    const up = keys.up ?? -1;
+    const b = boxOfKey(scene, up);
+    const [x, y] = [b.x + b.w / 2, b.y + b.h / 2];
+    expect(navDown(face, scene, x, y, up, false)).toEqual({ keys, key: up, wait: 0 });
+    // the joystick is a small one: beside its middle a finger may still mean it
+    expect(navDown(face, scene, x, y, up, true)?.wait).toBe(small ? BESIDE_HOLD_MS : 0);
+    const middle = face.names.indexOf(prefix ? "kb-stick" : "select");
+    const m = boxOfKey(scene, middle);
+    expect(navDown(face, scene, m.x + m.w / 2, m.y + m.h / 2, middle, true)).toEqual({
+      keys,
+      key: middle,
+      wait: MIDDLE_HOLD_MS,
+    });
+    const other = face.names.indexOf(prefix ? "kb-q" : "5");
+    const o = boxOfKey(scene, other);
+    expect(navDown(face, scene, o.x + 1, o.y + 1, other, true)).toBeNull();
   }
 });
 

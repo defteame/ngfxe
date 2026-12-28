@@ -450,8 +450,9 @@ tests refuse it, and a shipped phone has none. Connectors are the menu's.
 ### The navigation key
 
 On most phones the navigation key is one pad or one stick for the four directions, and its key set says which
-(`Keypad.nav`; `Apart` where up and down are all there is). There one finger rocks the key without lifting, and so does
-the mouse with its button down, on a photo and on the drawn phone alike:
+(`Keypad.nav`; `Apart` where up and down are all there is). A keyboard may have a joystick of its own, whose parts share
+one of its places. One finger rocks such a key without lifting, and so does the mouse with its button down, on a photo
+and on the drawn phone alike:
 
 - 12 px from where the finger came down, the direction it moved to is pressed and held. Back within 7 px it is let go.
   Another direction takes over 10 degrees past the diagonal, and the old one is let go first. The distances are CSS

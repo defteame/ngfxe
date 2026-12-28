@@ -129,6 +129,7 @@ const KEYBOARD: readonly KeyInfo[] = [
   worked("right", "Arrow key: right", { mark: "right" }),
   worked("menu", "Menu key", "Menu"),
   worked("stick", "Joystick", { mark: "bar" }),
+  ...(["up", "right", "down", "left"] as const).map((d) => worked(`stick-${d}`, `Joystick: ${d}`, { mark: d })),
 ];
 
 /** The keys, in the order the lists for people give them. */
