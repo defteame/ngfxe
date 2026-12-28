@@ -248,6 +248,8 @@ export function filesScreens({ start, section }) {
       ])
         await d.state(state, async () => {
           await beside(d, query);
+          // the pane is drawn a moment after its section opens
+          await d.wait("[data-files-head]", 10000);
           if (open !== null) await kind(d, open);
           await d.shot(state);
         });
