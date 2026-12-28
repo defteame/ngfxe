@@ -184,11 +184,12 @@ pub(crate) struct Input0 {
     pub(crate) needed: bool,
 }
 
-/// A build's inputs: its package, the variant's own package where it has one, its product file, and its decrypted MCU
-/// image where it has a product file (wanted, not needed).
+/// A build's inputs: its package, the variant's own package where it has one, the package its flash loader is taken from
+/// where its own has none (of those that hold it, the one a person is asked for first), its product file, and its
+/// decrypted MCU image where it has a product file (wanted, not needed).
 pub(crate) fn inputs_of(die: &str) -> Result<Vec<Input0>> {
     let id = ngfxe_catalogue::ids::read_die_id(die);
-    let (_, b) = IMAGE_CATALOGUE
+    let (product, b) = IMAGE_CATALOGUE
         .build(id.build)
         .with_context(|| format!("{die}: no registered build {}", id.build))?;
     let pins = b
@@ -202,6 +203,14 @@ pub(crate) fn inputs_of(die: &str) -> Result<Vec<Input0>> {
     };
     let mut out = vec![package("package", &pins.package)];
     out.extend(pins.variant_package.as_ref().map(|f| package("variant package", f)));
+    let rule = product.package_of(b).map(|(_, rule)| rule);
+    let loader = rule.and_then(|r| r.loader.as_ref()).and_then(ngfxe_desc::Fact::value);
+    out.extend(
+        loader
+            .and_then(|l| l.packages.first())
+            .filter(|f| f.digest != pins.package.digest)
+            .map(|f| package("flash loader's package", f)),
+    );
     if let Some(pm) = pins.product_file {
         out.push(Input0 {
             role: "product file",
@@ -989,6 +998,28 @@ mod tests {
             assert!(i.iter().all(|x| x.sha256.len() == 64 && x.size > 0), "{b}");
         }
         assert!(inputs_of("zz99-0101").is_err());
+    }
+
+    /// A build whose flash loader comes from another phone's package needs that package too, once, whichever of those that
+    /// hold it is asked for first.
+    #[test]
+    fn a_builds_inputs_have_its_flash_loaders_package() {
+        let mut found = 0;
+        for (p, b) in IMAGE_CATALOGUE.builds() {
+            let loader = p.package_of(b).and_then(|(_, r)| r.loader.as_ref()?.value());
+            let (Some(l), Some(pins)) = (loader, b.pins) else {
+                continue;
+            };
+            if l.packages[0].digest == pins.package.digest {
+                continue;
+            }
+            found += 1;
+            let inputs = inputs_of(b.id).unwrap();
+            let of_loader: Vec<&Input0> = inputs.iter().filter(|i| i.role == "flash loader's package").collect();
+            assert_eq!(of_loader.len(), 1, "{}", b.id);
+            assert_eq!(of_loader[0].sha256, l.packages[0].digest.sha256, "{}", b.id);
+        }
+        assert!(found > 0, "a build whose loader is another phone's");
     }
 
     #[test]

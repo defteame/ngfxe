@@ -63,4 +63,4 @@ wd2 = ["dep:ngfxe-products-wd2"]
 # starts to its desk; no default bundle turns it on.
 upp-omap1 = ["dep:ngfxe-products-upp-omap1"]
 # The image tools need the pins of dev's families too. This does not register them in CATALOGUE.
-hosted-images = ["upp", "dep:ngfxe-products-tiku", "dep:ngfxe-products-wd2"]
+hosted-images = ["upp", "dep:ngfxe-products-tiku", "dep:ngfxe-products-wd2", "dep:ngfxe-products-upp-omap1"]

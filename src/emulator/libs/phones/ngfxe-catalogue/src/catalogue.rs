@@ -54,6 +54,7 @@ pub static IMAGE_CATALOGUE: Catalogue = Catalogue {
         &ngfxe_products_upp::FAMILY,
         &ngfxe_products_tiku::FAMILY,
         &ngfxe_products_wd2::FAMILY,
+        &ngfxe_products_upp_omap1::FAMILY,
     ],
 };
 
