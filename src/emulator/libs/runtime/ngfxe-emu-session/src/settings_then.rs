@@ -12,7 +12,7 @@ use alloc::vec::Vec;
 
 use ngfxe_assembly::Assembled;
 use ngfxe_emu_proto::options::{LIVE, SessionOptions};
-use ngfxe_emu_spec::{Setting, Settings};
+use ngfxe_emu_spec::{Setting, Settings, TakenBy};
 use ngfxe_emu_state::d4sn;
 
 use crate::made_before::taken;
@@ -66,6 +66,25 @@ pub(crate) fn settings_then(o: &SessionOptions, a: &Assembled, file: &[u8]) -> O
     if its != ours || its == a.id {
         return None;
     }
+    Some(others(o, a, file))
+}
+
+/// Why a start of this phone from the snapshot `file`, its own of whichever run, would be refused by how the phone was
+/// made then, where the options `o` make it now on the machine `a`: its other `--dsp` mode, or other settings. `None`
+/// where such a start goes on, and for bytes that are no snapshot. The snapshot's head is all that is read of it, and its
+/// identities other than the options' are not looked at: a start takes the flash the snapshot names.
+#[must_use]
+pub(crate) fn start_refused_by(o: &SessionOptions, a: &Assembled, file: &[u8]) -> Option<TakenBy> {
+    d4sn::read_header(file, "").ok()?;
+    match taken(o, a, file) {
+        Some(t) => (t.mode != o.machine.dsp.name()).then_some(TakenBy::Mode(t.mode)),
+        None => Some(TakenBy::Settings(others(o, a, file))),
+    }
+}
+
+/// The settings that were others than `o`'s when the snapshot `file`, which is not of `o`, was taken on this phone; none
+/// of them where they stay unnamed.
+fn others(o: &SessionOptions, a: &Assembled, file: &[u8]) -> Settings {
     let few: Vec<Then> = [
         Then::Network,
         Then::Sim("full"),
@@ -79,14 +98,14 @@ pub(crate) fn settings_then(o: &SessionOptions, a: &Assembled, file: &[u8]) -> O
     let is = |o: &SessionOptions| taken(o, a, file).is_some();
     let one = few.iter().copied().chain(charges()).find(|t| is(&t.on(o)));
     if let Some(t) = one {
-        return Some(Settings::default().with(t.setting()));
+        return Settings::default().with(t.setting());
     }
     for (i, first) in few.iter().enumerate() {
         let with = first.on(o);
         let second = few[i + 1..].iter().copied().chain(charges()).find(|t| is(&t.on(&with)));
         if let Some(t) = second {
-            return Some(Settings::default().with(first.setting()).with(t.setting()));
+            return Settings::default().with(first.setting()).with(t.setting());
         }
     }
-    Some(Settings::default())
+    Settings::default()
 }

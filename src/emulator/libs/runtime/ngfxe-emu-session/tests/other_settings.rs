@@ -2,14 +2,20 @@
 
 //! A start from a snapshot of this phone with other settings, on the synthetic test program (no firmware byte in git):
 //! refused by what was otherwise ([`TakenBy::Settings`]), each setting by its name where the snapshot tells it. With the
-//! settings back as they were it goes on, and a load into the running phone is refused as before.
+//! settings back as they were it goes on, and a load into the running phone is refused as before. The running phone tells
+//! beforehand what such a start would be refused for ([`Session::start_refused_by`]), of another run's snapshot too.
 
 use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::OpenStage;
-use ngfxe_emu_session::{GuestDuration, OpenError, Session, SessionInputs, Setting, Settings, TakenBy};
+use ngfxe_emu_session::{
+    Apart, GuestDuration, OpenError, Session, SessionInputs, Setting, Settings, TakenBy, snapshot,
+};
 use ngfxe_emu_testkit::synthetic;
+
+/// Where a snapshot's head names the flash its run started on.
+const DIE: core::ops::Range<usize> = 32..40;
 
 /// The options of a phone as the apps make it, then as a person changes them.
 type Change = fn(&mut SessionOptions);
@@ -113,6 +119,15 @@ fn a_snapshot_of_other_settings_names_them() {
             assert_eq!(by(open(&dsp, same, Some(&file))), says, "{dsp:?}, case {i}");
             assert!(open(&dsp, change, Some(&file)).is_ok(), "{dsp:?}, case {i}: set back");
             let mut s = open(&dsp, same, None).expect("the synthetic program opens");
+            let head = &file[..snapshot::HEAD];
+            assert_eq!(
+                s.start_refused_by(s.options(), head),
+                says,
+                "{dsp:?}, case {i}, before a start"
+            );
+            let mut back = s.options().clone();
+            change(&mut back);
+            assert_eq!(s.start_refused_by(&back, head), None, "{dsp:?}, case {i}: set back");
             s.command(Command::LoadSnapshot(file));
             assert_eq!(s.load_taken_by(), None, "{dsp:?}, case {i}: a load says whose it is");
             // the other way round (the plain card is no setting of the apps)
@@ -125,5 +140,38 @@ fn a_snapshot_of_other_settings_names_them() {
                 );
             }
         }
+    }
+}
+
+/// Another run of the phone starts on another flash, which its snapshots name: the load is refused for that alone, and
+/// what a start from there would be refused for is told all the same.
+#[test]
+fn what_a_start_from_another_runs_snapshot_would_be_refused_for_is_told_beforehand() {
+    let same: Change = |_| {};
+    let network: Change = |o| o.net.cell.on = false;
+    for (dsp, other) in [(DspChoice::Hle, DspChoice::Lle), (DspChoice::Lle, DspChoice::Hle)] {
+        let another_run = |dsp: &DspChoice, change: Change| {
+            let mut file = kept(dsp, change);
+            // the head's last identity: the flash the run started on
+            file[DIE].copy_from_slice(&7_u64.to_le_bytes());
+            assert_eq!(snapshot::die_of(&file), Some(7));
+            file
+        };
+        for (file, by) in [
+            (another_run(&dsp, same), None),
+            (
+                another_run(&dsp, network),
+                Some(TakenBy::Settings(named(&[Setting::Network]))),
+            ),
+            (another_run(&other, same), Some(TakenBy::Mode(other.name()))),
+        ] {
+            let mut s = open(&dsp, same, None).expect("the synthetic program opens");
+            let head = file[..snapshot::HEAD].to_vec();
+            s.command(Command::LoadSnapshot(file));
+            assert_eq!(s.load_apart(), Some(Apart::Die), "{dsp:?}");
+            assert_eq!(s.start_refused_by(s.options(), &head), by, "{dsp:?}");
+        }
+        let s = open(&dsp, same, None).expect("the synthetic program opens");
+        assert_eq!(s.start_refused_by(s.options(), b"no snapshot"), None);
     }
 }

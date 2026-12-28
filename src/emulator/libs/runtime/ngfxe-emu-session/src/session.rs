@@ -902,6 +902,15 @@ impl Session {
         self.load_apart
     }
 
+    /// Why a start of this phone from the snapshot whose head is `head` ([`crate::snapshot::HEAD`]) would be refused by
+    /// how the phone was made when it was taken, for a phone made with the options `next`: its other `--dsp` mode, or
+    /// other settings. `None` where that start goes on. For a snapshot of this very phone from another run, which a load
+    /// refuses: a start takes the flash it names, so only the options are compared.
+    #[must_use]
+    pub fn start_refused_by(&self, next: &SessionOptions, head: &[u8]) -> Option<TakenBy> {
+        crate::settings_then::start_refused_by(next, &self.assembled, head)
+    }
+
     /// The session at a glance: the step node's clock and power mode, and the user's surface as the nodes report it
     /// ([`Session::panel`], [`Session::lights`], [`Session::network`]).
     #[must_use]
