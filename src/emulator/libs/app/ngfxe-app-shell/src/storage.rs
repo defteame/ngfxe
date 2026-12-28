@@ -236,6 +236,18 @@ pub fn bound_to(name: &str) -> Option<String> {
     Some(path.replace("%2F", "/").replace("%7E", "~").replace("%25", "%"))
 }
 
+/// Of the temporaries `temps`, each with when it was last written, the newest bound for the file at `path`: that of the
+/// write that left the file empty. An older one was cut off before the file was emptied.
+#[must_use]
+pub fn last_bound<'a>(temps: &'a [(String, f64)], path: &str) -> Option<&'a str> {
+    let path = normal(path);
+    temps
+        .iter()
+        .filter(|(name, _)| bound_to(name).is_some_and(|p| normal(&p) == path))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(name, _)| name.as_str())
+}
+
 /// What a starting core does with a temporary of a whole-file write ([`recovery`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Recovery {
@@ -680,6 +692,20 @@ mod tests {
         assert_eq!(recovery("ab12-4", STALE_MS + 1.0, |_| Some(0)), Recovery::Remove);
         // another tab's, now
         assert_eq!(recovery(&t, 10.0, |_| Some(0)), Recovery::Leave);
+    }
+
+    #[test]
+    fn a_file_left_empty_gets_what_was_written_for_it_last() {
+        let [old, new, other] = [("zz-9", "phones/p/a"), ("aa-1", "phones/p/a"), ("mm-4", "phones/p/b")]
+            .map(|(own, path)| bound_name(own, path));
+        let temps = [
+            (other, 30.0),
+            (new.clone(), 20.0),
+            (old, 10.0),
+            ("ab-2".to_owned(), 40.0),
+        ];
+        assert_eq!(last_bound(&temps, "/phones/p/a"), Some(new.as_str()));
+        assert_eq!(last_bound(&temps, "phones/p"), None);
     }
 
     #[test]

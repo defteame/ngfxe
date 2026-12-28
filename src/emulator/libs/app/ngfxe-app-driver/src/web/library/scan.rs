@@ -98,6 +98,10 @@ async fn unopened(store: &Store, path: &str) -> String {
 /// the folder has no journal (a phone kept by IndexedDB, or closed whole). A storage with no room for those files
 /// leaves them in the journal, which stays: what it still holds is returned, and is the phone's card and clock.
 ///
+/// A record may hold only with a file that is written whole after it. Where that write was cut off with the old file
+/// already empty, it is finished first ([`Store::finish`]): the record would count for none, and be let go, before the
+/// file is there. The folder is held here, by the phone's start or for the change.
+///
 /// `wait`: how long a file another context holds is waited for, ms (a start's; a listing's none past the core's first
 /// moments).
 ///
@@ -124,6 +128,14 @@ pub(in crate::web) async fn settle(store: &Store, dir: &PhoneDir, wait: f64) -> 
     }
     if journal.is_empty() {
         return Ok(None);
+    }
+    for p in [dir.die(), nand_of(&dir.die()), super::media::own_card(dir)] {
+        if let Err(e) = Box::pin(store.finish(&p, wait)).await {
+            for (_, f) in &journal {
+                f.close();
+            }
+            return Err(e);
+        }
     }
     let found = match store.open_existing_waiting(&dir.die(), wait).await {
         // the folder has all of it: nothing of what is left is laid over a state that may be newer

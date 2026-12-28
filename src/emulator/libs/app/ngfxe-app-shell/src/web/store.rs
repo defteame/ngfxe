@@ -43,7 +43,8 @@ use web_sys::{
 };
 
 use crate::storage::{
-    MemoryStorage, Owners, Recovery, Share, Silence, Storage, Turns, bound_name, bound_to, normal, parts, recovery,
+    MemoryStorage, Owners, Recovery, Share, Silence, Storage, Turns, bound_name, bound_to, last_bound, normal, parts,
+    recovery,
 };
 
 /// The root folder in the origin's storage.
@@ -331,13 +332,13 @@ impl Opfs {
     /// the file at `path` becomes it, whole, at once. Where a file is there, `src` is first named for it in [`WRITING`]
     /// ([`bound_name`]: written and flushed already, so whole), then the file there is emptied ([`Self::empty_taken`])
     /// and the move asked for in the same turn: a page closed between those two steps leaves the file empty and the
-    /// bound temporary whole beside it, and the next start finishes the move ([`Self::clear_stale`]). A move refused
-    /// because a handle is open on `path` for a moment (a listing reading it, an export) is retried once it is
-    /// released, 5 s at most; one refused before anything was emptied names `src` back. One refused after the file
-    /// there was emptied has the new bytes written in its place. Where the storage refuses that too (full), the old
-    /// bytes go back, kept in memory up to [`KEEP_MAX`], and `src` is named back: the file as it was, never an empty
-    /// one. A larger file is then said to be lost: it stays empty, and its new bytes, in the bound temporary, go in its
-    /// place at the next start.
+    /// bound temporary whole beside it, and the next start finishes the move ([`Self::clear_stale`]), or whoever holds
+    /// the file's folder before that ([`Store::finish`]). A move refused because a handle is open on `path` for a
+    /// moment (a listing reading it, an export) is retried once it is released, 5 s at most; one refused before
+    /// anything was emptied names `src` back. One refused after the file there was emptied has the new bytes written in
+    /// its place. Where the storage refuses that too (full), the old bytes go back, kept in memory up to [`KEEP_MAX`],
+    /// and `src` is named back: the file as it was, never an empty one. A larger file is then said to be lost: it stays
+    /// empty, and its new bytes, in the bound temporary, go in its place at the next start.
     async fn move_into(&self, src: &str, path: &str) -> Result<(), String> {
         let _ = self.closed(src).await;
         let ps = parts(path);
@@ -573,32 +574,32 @@ impl Opfs {
         }
     }
 
-    /// Temporaries left in [`WRITING`] by a core cut off, older than [`crate::storage::STALE_MS`] (a younger one may be
-    /// another tab's, being written or moved): one bound for a file that is there and empty is moved over it, its new
-    /// bytes whole (the cut came after the file was emptied and before the move); any other is removed, emptied first
-    /// (a write cut before it was whole, or one whose file was never emptied: the old file stands). [`recovery`]
-    /// decides.
-    async fn clear_stale(&self) {
-        if Store::dir(&self.root, &[WRITING], false).await.is_err() {
-            return;
-        }
-        let names: Vec<String> = Store::Opfs(self.clone())
-            .list(WRITING)
-            .await
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(n, _)| n)
-            .collect();
-        let now = js_sys::Date::now();
-        for name in names {
+    /// The temporaries in [`WRITING`], newest first: each name, and when it was last written; no time for one that does
+    /// not read (another tab writes it now).
+    async fn temporaries(&self) -> Result<Vec<(String, Option<f64>)>, String> {
+        let mut out = Vec::new();
+        for (name, _) in Store::Opfs(self.clone()).entries(WRITING, true).await? {
             let Ok(fh) = Store::file(&self.root, &format!("{WRITING}/{name}"), false).await else {
                 continue;
             };
+            let file = JsFuture::from(fh.get_file()).await.ok();
+            let modified = file.and_then(|f| f.dyn_into::<web_sys::File>().ok());
+            out.push((name, modified.map(|f| f.last_modified())));
+        }
+        out.sort_by(|a, b| b.1.unwrap_or(f64::MAX).total_cmp(&a.1.unwrap_or(f64::MAX)));
+        Ok(out)
+    }
+
+    /// Temporaries left in [`WRITING`] by a core cut off, older than [`crate::storage::STALE_MS`] (a younger one may be
+    /// another tab's, being written or moved): one bound for a file that is there and empty is moved over it, its new
+    /// bytes whole (the cut came after the file was emptied and before the move); any other is removed, emptied first
+    /// (a write cut before it was whole, or one whose file was never emptied: the old file stands). The newest first, so
+    /// of two bound for one empty file the last written goes in its place. [`recovery`] decides.
+    async fn clear_stale(&self) {
+        let now = js_sys::Date::now();
+        for (name, modified) in self.temporaries().await.unwrap_or_default() {
             // a file another tab writes now does not read: left to it
-            let modified = match JsFuture::from(fh.get_file()).await {
-                Ok(f) => f.dyn_into::<web_sys::File>().map_or(now, |f| f.last_modified()),
-                Err(_) => continue,
-            };
+            let Some(modified) = modified else { continue };
             let at = format!("{WRITING}/{name}");
             let size = match bound_to(&name) {
                 Some(t) => Store::Opfs(self.clone()).size(&t).await.ok().flatten(),
@@ -1807,6 +1808,35 @@ impl Store {
     pub async fn recover(&self) {
         if let Store::Opfs(o) = self {
             o.clear_stale().await;
+        }
+    }
+
+    /// A whole write of the file at `path` that was cut off after that file was emptied, finished now: the file is what
+    /// was written, not empty. For one who holds the file's folder: however young the temporary is, no other tab writes
+    /// it. Nothing to do for a file that has bytes, for one nothing was written for, and outside OPFS, whose writes are
+    /// whole. `wait`: how long the file is waited for where another context has it open, ms.
+    ///
+    /// # Errors
+    /// The storage's: the file is still empty, and what was written for it still there.
+    pub async fn finish(&self, path: &str, wait: f64) -> Result<(), String> {
+        let Store::Opfs(o) = self else { return Ok(()) };
+        // whether it is empty: a size that can't be read now says nothing, and whoever opens the file hears of it
+        if !matches!(self.size(path).await, Ok(Some(0))) {
+            return Ok(());
+        }
+        let temps = o.temporaries().await?;
+        let temps: Vec<_> = temps.into_iter().map(|(n, at)| (n, at.unwrap_or(f64::MAX))).collect();
+        let Some(name) = last_bound(&temps, path) else {
+            return Ok(());
+        };
+        if let Some(f) = self.open_existing_waiting(path, wait).await {
+            f.close();
+            let _ = o.closed(path).await;
+        }
+        match o.rename_plain(&format!("{WRITING}/{name}"), path).await {
+            // moved meanwhile, by a core that starts
+            Err(_) if !matches!(self.size(path).await, Ok(Some(0))) => Ok(()),
+            moved => moved,
         }
     }
 

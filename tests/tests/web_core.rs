@@ -1864,7 +1864,8 @@ fn a_phone_writes_no_translators_store_and_earlier_ones_are_leftovers() {
 /// A whole-file write cut between emptying the old file and moving the new one over it (`opfs-cut.ts`: the stand-in
 /// never answers that move, then a new core starts over what it kept) is finished at the next start: the file gets its
 /// new bytes, never stays empty. A temporary cut off before it was whole, or one for a file never emptied, never
-/// replaces the good file.
+/// replaces the good file. A phone started from a snapshot and cut there has the snapshot's memory and clock when the
+/// page is opened again at once, never the one with the other's.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_replace_cut_after_emptying_is_finished_at_the_next_start() {
@@ -1899,6 +1900,10 @@ fn a_replace_cut_after_emptying_is_finished_at_the_next_start() {
         "no_temporary_left",
         "good_file_kept",
         "cut_off_temporaries_removed",
+        "memory_left_empty",
+        "memory_the_snapshots",
+        "clock_kept_with_it",
+        "clock_not_from_before",
         "never_below_zero",
     ] {
         assert_eq!(r["checks"][check], true, "{test}: {check}: {r}");

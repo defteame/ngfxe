@@ -15,6 +15,8 @@ The notable changes of each release, newest first, each under `## <version> — 
   goes once they are.
 - Loading a snapshot of an earlier run asks whether the phone starts again from it. It was refused before.
 - The message that a snapshot was not loaded goes when that phone stops, or once another snapshot loads.
+- In the browser, a phone keeps its memory, SIM card and clock together when its page is closed just as it starts from a
+  snapshot and is opened again within a minute.
 - In Firefox on a computer with four or more processor cores, the 6230, the 7610 and the 6600 use a second one, as in
   Chrome and Edge. The 6230 comes closer to real time in a call, but can still fall behind for a whole one.
 - After you add an app to the 6600's memory card, *Phone content* says that Bluetooth installs it better, and what to do
