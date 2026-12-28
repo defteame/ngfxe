@@ -74,6 +74,8 @@
 //   phone-lists  the lists the phone gives a computer, read and exported, the others named (`./phone-lists.mjs`)
 //   start-copy-cut  a page closed while it writes the copy of what its phone starts from, or packs it: the phone starts
 //            from its own memory, whole (`./start-copy.mjs`)
+//   disk-cut  (--die a 9500's modem image, its final.nand beside it) a page closed while it writes the DiskOnChip's file
+//            whole: the phone's memory, disk, SIM card and clock of one moment (`./disk-cut.mjs`)
 //   stopped-save  a phone stopped the moment it says it has a picture, and started again at once: the picture is whole
 //            (`./stopped-save.mjs`)
 //   fast-start  *Fast start* ticked: the phone starts sooner, its sounds as long as ever, and at its own speed after a
@@ -235,6 +237,7 @@ import { phoneListsScene } from "./phone-lists.mjs";
 import { stoppedSave } from "./stopped-save.mjs";
 import { fastStart } from "./fast-start.mjs";
 import { startCopyCut } from "./start-copy.mjs";
+import { diskCut } from "./disk-cut.mjs";
 import { ownerScenes } from "./owner.mjs";
 import { ownerDelete } from "./owner-delete.mjs";
 import { exportNames } from "./import-names.mjs";
@@ -5630,6 +5633,7 @@ const needsDie = new Set([
   "phone-files",
   "phone-lists",
   "start-copy-cut",
+  "disk-cut",
   "stopped-save",
   "fast-start",
   "kept-cut",
@@ -5772,6 +5776,7 @@ const all = {
   "phone-files": () => phoneFilesScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "phone-lists": () => phoneListsScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "start-copy-cut": () => startCopyCut({ page, importDie, at: url }),
+  "disk-cut": () => diskCut({ page, importDie, at: withQuery(url, "flag.models.next", "on") }),
   "stopped-save": () => stoppedSave({ page, importDie, downloads, withoutNetwork, dragAndDrop, steps }),
   "fast-start": () => fastStart({ page, importDie }),
   "kept-cut": () => keptCut({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),

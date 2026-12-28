@@ -11,18 +11,23 @@ import { join } from "node:path";
 
 import { openPage, until } from "../../../../../tools/browser/cdp.mjs";
 import { exportCard, powerOn, state, stop, zipNames } from "./drive.mjs";
+import { READS } from "./kept-reads.mjs";
 import { zipEntries } from "./zip-entries.mjs";
 
 /** A phone folder's kept state, read from the origin's storage directly (`navigator.storage`, no handle asked; files a
  *  worker holds open are read as they stand): the die's size and SHA-256, the journal's files and the sequence numbers
  *  of their whole records, the newest one, and the SHA-256 of the state they commit (the die with the newest whole
- *  record laid over it, in `ngfxe_app_shell::journal`'s format), with that of the SIM card and of the clock kept with it:
- *  the newest record's where it has them, else the folder's own files'. A phone with a NAND beside its die has both in
- *  one record, the die's bytes first: the NAND's state is told with the card's. A whole record that is not for exactly
- *  that memory, or is of a kind not known here, is an error, never passed over. A file written to as it is read is
- *  refused (`NotReadableError`): read again, for up to 5 s. */
-export function committedIn(p, folder) {
+ *  record laid over it, by `./kept-reads.mjs`), with that of the SIM card and of the clock kept with it: the newest
+ *  record's where it has them, else the folder's own files'. A phone with a NAND beside its die has both in one record,
+ *  the die's bytes first: the NAND's state is told with the card's. A DiskOnChip's file is no part of that memory: its
+ *  state is what the chip holds with the additions of the newest record, whichever way the file has it, and `disk` says
+ *  how it does. A record that needs that file written whole is passed over until it is there (`waits`: its number, and
+ *  that file's length); `file`: another file of the storage taken as the DiskOnChip's. A whole record that is not for
+ *  exactly that memory, or is of a kind not known here, is an error, never passed over. A file written to as it is read
+ *  is refused (`NotReadableError`): read again, for up to 5 s. */
+export function committedIn(p, folder, { file = null } = {}) {
   return p.eval(`(async () => {
+    const reads = ${READS};
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe");
     const file = async (path) => {
       const parts = path.split("/");
@@ -41,68 +46,52 @@ export function committedIn(p, folder) {
     const hex = async (b) =>
       [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join("");
     const folder = ${JSON.stringify(folder)};
+    const NAND = "media/upp.nand";
     const die = await file(folder + "/media/upp.nor");
-    const nand = await file(folder + "/media/upp.nand");
-    const memory = die === null || nand === null ? die : new Uint8Array(await new Blob([die, nand]).arrayBuffer());
+    const nand = await file(${JSON.stringify(file)} ?? folder + "/" + NAND);
+    const chip = reads.chip(nand);
+    const one = die === null || nand === null || chip !== null;
+    const memory = one ? die : new Uint8Array(await new Blob([die, nand]).arrayBuffer());
     const files = {};
     const records = [];
+    let waits = null;
     for (const name of ["die.j0", "die.j1"]) {
       const b = await file(folder + "/" + name);
       files[name] = b === null ? null : b.length;
-      if (b === null || die === null || b.length < 96) continue;
-      const body = b.length - 32;
-      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", b.subarray(0, body)));
-      if (!digest.every((x, i) => x === b[body + i])) continue;
-      const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-      const seq = Number(v.getBigUint64(4, true));
-      const len = Number(v.getBigUint64(12, true));
-      const block = v.getUint32(20, true);
-      const count = v.getUint32(24, true);
-      const kind = String.fromCharCode(...b.subarray(0, 4));
-      if ((kind !== "NGJ2" && kind !== "NGJ3") || len !== memory.length || block === 0)
-        throw new Error(name + ": a record " + kind + " for " + len + " bytes, the memory has " + memory.length);
+      const r = die === null ? null : await reads.record(b);
+      if (r === null) continue;
+      if (r.needs !== null && !reads.fits(r.needs.path === NAND ? nand : await file(folder + "/" + r.needs.path), r.needs)) {
+        waits = { seq: r.seq, bytes: r.needs.at };
+        continue;
+      }
+      if (r.len !== memory.length)
+        throw new Error(name + ": a record " + r.kind + " for " + r.len + " bytes, the memory has " + memory.length);
       // a record for one die alone names its digest
-      const only = [...b.subarray(32, 64)].map((x) => x.toString(16).padStart(2, "0")).join("");
-      if (!/^0+$/.test(only) && only !== (await hex(memory))) continue;
-      let at = 64 + 4 * count;
-      const blocks = [];
-      for (let k = 0; k < count; k++) {
-        const start = v.getUint32(64 + 4 * k, true) * block;
-        const n = Math.min(start + block, len) - start;
-        blocks.push([start, at, n]);
-        at += n;
-      }
-      const kept = {};
-      for (let k = 0; k < v.getUint32(28, true); k++) {
-        const from = at + 8 + v.getUint32(at, true);
-        const to = from + v.getUint32(at + 4, true);
-        kept[new TextDecoder().decode(b.subarray(at + 8, from))] = b.subarray(from, to);
-        at = to;
-      }
-      // what a memory card's file got new
-      if (kind === "NGJ3") {
-        const added = v.getUint32(at, true);
-        at += 4;
-        for (let k = 0; k < added; k++) at += 24 + v.getUint32(at, true) + v.getUint32(at + 4, true);
-      }
-      if (at !== body) throw new Error(name + ": a record of " + b.length + " bytes that ends at " + at);
-      records.push({ seq, b, blocks, kept });
+      if (r.only !== null && r.only !== (await hex(memory))) continue;
+      records.push({ ...r, b });
     }
     records.sort((x, y) => y.seq - x.seq);
     const newest = records[0] ?? null;
     let committed = die;
-    let committedNand = nand;
+    let committedNand = chip === null ? nand : null;
     if (die !== null && newest !== null) {
       const laid = memory.slice();
       for (const [start, at, n] of newest.blocks) laid.set(newest.b.subarray(at, at + n), start);
       committed = laid.subarray(0, die.length);
-      if (nand !== null) committedNand = laid.subarray(die.length);
+      if (committedNand !== null) committedNand = laid.subarray(die.length);
     }
-    const beside = committedNand === null ? {} : { "media/upp.nand": await hex(committedNand) };
+    if (chip !== null) {
+      let all = nand;
+      for (const a of (newest?.added ?? []).filter((a) => a.path === NAND && reads.fits(all, a)))
+        all = new Uint8Array(await new Blob([all.subarray(0, a.at), a.bytes]).arrayBuffer());
+      committedNand = (all === nand ? chip : reads.chip(all)).raw();
+    }
+    const beside = committedNand === null ? {} : { [NAND]: await hex(committedNand) };
     for (const name of ["media/upp.sim", "rtc.txt"]) {
       const f = newest?.kept[name] ?? (await file(folder + "/" + name));
       beside[name] = f === null ? null : await hex(f);
     }
+    const disk = chip && { size: nand.length, end: chip.end, additions: chip.additions };
     return {
       beside,
       die: die === null ? null : { size: die.length, sha256: await hex(die) },
@@ -110,6 +99,7 @@ export function committedIn(p, folder) {
       records: records.map((r) => r.seq),
       newest: newest?.seq ?? null,
       committed: committed === null ? null : await hex(committed),
+      ...(disk === null && waits === null ? {} : { disk, waits }),
     };
   })()`);
 }
