@@ -3810,6 +3810,7 @@ dependencies = [
  "ngfxe-ip-omap",
  "ngfxe-isa-c55x",
  "ngfxe-part-audio",
+ "ngfxe-part-camera",
  "ngfxe-part-display",
  "ngfxe-part-input",
  "ngfxe-part-mem",

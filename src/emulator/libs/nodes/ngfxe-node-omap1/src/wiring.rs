@@ -9,6 +9,8 @@ use ngfxe_emu_core::NetId;
 pub mod l1 {
     /// Level 2's outputs.
     pub const LEVEL2: u8 = 0;
+    /// The camera interface.
+    pub const CAMERA: u8 = 1;
     /// McBSP2's transmitter and receiver.
     pub const MCBSP2: [u8; 2] = [4, 5];
     /// The DSP's memory management unit.
@@ -111,6 +113,8 @@ pub mod dma {
     pub const UART: [[u8; 2]; 3] = [[12, 13], [14, 15], [18, 19]];
     /// McBSP2's transmitter and receiver.
     pub const MCBSP2: [u8; 2] = [16, 17];
+    /// The camera interface.
+    pub const CAMERA: u8 = 20;
     /// The memory card controller's sender and receiver.
     pub const MMC: [u8; 2] = [21, 22];
 }

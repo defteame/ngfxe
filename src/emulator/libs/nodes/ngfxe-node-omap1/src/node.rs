@@ -25,7 +25,9 @@ use ngfxe_cpu_arm::{Arm, Ti925tPagesLe};
 use ngfxe_emu_bus::SpaceState;
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::inspect::Inspect;
-use ngfxe_emu_core::surface::{Applied, Input, MediaView, PhoneIo, ReportAsk, ReportSection, SoundStream};
+use ngfxe_emu_core::surface::{
+    Applied, Camera, CameraScene, Input, MediaView, PhoneIo, ReportAsk, ReportSection, SoundStream,
+};
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, FrameSource, GateReasons, IrqInputs, Jump, Leaf, LinkItem, Node, NodeClock, NodeRun,
     Place, PortId, PowerMode, PowerNote, PowerWake, Processor, ResetKind, ResetNote, ResultCode, RunExit, RunOn,
@@ -34,11 +36,13 @@ use ngfxe_emu_core::{
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
 use ngfxe_part_audio::{AUDIO_RATE, aic23b, lm4855, mixer, resample};
+use ngfxe_part_camera::tcm8100;
 use ngfxe_part_display::{register, rgb, state as panel};
 use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::{docg3, mmc};
 
 use crate::boot::Boot;
+use crate::camera::{self, CameraPins};
 use crate::config::Start;
 use crate::devs::Devs;
 use crate::dsp;
@@ -72,6 +76,7 @@ enum Sec {
     Dma,
     Uwire,
     I2c,
+    CameraPort,
     Mmc,
     Lcd,
     /// The panel on the LCD controller, where the board has one.
@@ -104,6 +109,10 @@ enum Sec {
     Frames,
     Mean,
     Difference,
+    /// The camera module, where one is fitted.
+    Sensor,
+    /// Its pictures' time and the one under way.
+    Pictures,
     /// The keys on the keyboard's matrix, where the board has any.
     Keys,
     /// The keyboard's controller, where it has one.
@@ -389,6 +398,14 @@ impl Omap1Node {
                 t.chip.n_results, t.chip.n_unmodelled
             ));
         }
+        if let Some(c) = f.d.camera.as_deref()
+            && c.time.n_pictures != 0
+        {
+            let mut s = String::new();
+            // writing to a string does not fail
+            let _ = c.report(&f.d.camera_port, &mut s);
+            lines.extend(s.lines().map(String::from));
+        }
         lines.extend(f.d.slot.line(f.d.mmc.n_commands));
         f.d.screens.lines(&mut lines);
         lines.extend(f.d.catch.line());
@@ -427,6 +444,7 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     only(Sec::Dma, &omap1::dma::SECTION);
     only(Sec::Uwire, &omap1::uwire::SECTION);
     only(Sec::I2c, &omap1::i2c::SECTION);
+    only(Sec::CameraPort, &omap1::camera::SECTION);
     only(Sec::Mmc, &omap1::mmc::SECTION);
     only(Sec::Lcd, &omap1::lcd::SECTION);
     only(Sec::Mailbox, &omap1::mailbox::SECTION);
@@ -465,6 +483,10 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
         t.add_at(Sec::Frames, Place::ONLY, &resample::SECTION);
         t.add_at(Sec::Mean, Place::ONLY, &mixer::SECTION);
         t.add_at(Sec::Difference, Place::ONLY, &crate::sound::SIDE_SECTION);
+    }
+    if d.camera.is_some() {
+        t.add_at(Sec::Sensor, Place::ONLY, &tcm8100::SECTION);
+        t.add_at(Sec::Pictures, Place::ONLY, &camera::SECTION);
     }
     if d.matrix.is_some() {
         t.add_at(Sec::Keys, Place::ONLY, &keys::SECTION);
@@ -562,6 +584,7 @@ impl Node for Omap1Node {
             Sec::Dma => d.dma.visit(v),
             Sec::Uwire => d.uwire.visit(v),
             Sec::I2c => d.i2c.visit(v),
+            Sec::CameraPort => d.camera_port.visit(v),
             Sec::Mmc => d.mmc.visit(v),
             Sec::Lcd => d.lcd.visit(v),
             Sec::Scanned => {
@@ -616,6 +639,16 @@ impl Node for Omap1Node {
                         Sec::Mean => sound.mean.visit(v),
                         _ => sound.side.visit(v),
                     }
+                }
+            }
+            Sec::Sensor => {
+                if let Some(c) = d.camera.as_deref_mut() {
+                    c.sensor.visit(v);
+                }
+            }
+            Sec::Pictures => {
+                if let Some(c) = d.camera.as_deref_mut() {
+                    c.visit(v);
                 }
             }
             Sec::Keys => {
@@ -724,8 +757,8 @@ impl NodeRun for Omap1Node {
     }
 }
 
-/// Of the chip the user has the displays, the DiskOnChip's medium, a memory card, the keys, the lid, the battery's door
-/// and the touch screen.
+/// Of the chip the user has the displays, the DiskOnChip's medium, a memory card, the camera, the keys, the lid, the
+/// battery's door and the touch screen.
 impl PhoneIo for Omap1Node {
     fn displays(&self) -> usize {
         let s = &self.fab.d.screens;
@@ -797,6 +830,43 @@ impl PhoneIo for Omap1Node {
 
     fn disk(&self) -> Option<ngfxe_card::disk::Disk> {
         self.fab.d.doc.as_ref().map(|d| d.array.disk().clone())
+    }
+
+    /// The camera module, where one is fitted ([`mod@crate::camera`]).
+    fn cameras(&self) -> usize {
+        usize::from(self.fab.d.camera.is_some())
+    }
+
+    fn camera(&self, i: usize) -> Option<Camera> {
+        (i < self.cameras()).then(CameraPins::surface)
+    }
+
+    fn set_camera_scene(&mut self, camera: usize, scene: CameraScene) -> bool {
+        match self.fab.d.camera.as_deref_mut() {
+            Some(c) if camera == 0 => c.show(scene),
+            _ => false,
+        }
+    }
+
+    fn camera_reads(&self, camera: usize) -> u64 {
+        let c = self.fab.d.camera.as_deref().filter(|_| camera == 0);
+        c.map_or(0, |c| c.sensor.scene_reads())
+    }
+
+    fn camera_large(&self, camera: usize) -> bool {
+        let c = self.fab.d.camera.as_deref().filter(|_| camera == 0);
+        c.is_some_and(CameraPins::large)
+    }
+
+    fn camera_preview(&self, camera: usize, width: u32, height: u32, rgb: &mut [u8]) -> bool {
+        let fits = u64::from(width) * u64::from(height) * 3 == rgb.len() as u64 && width > 0 && height > 0;
+        match self.fab.d.camera.as_deref().filter(|_| camera == 0 && fits) {
+            Some(c) => {
+                c.sensor.preview(width, height, rgb);
+                true
+            }
+            None => false,
+        }
     }
 
     fn input(&mut self, input: &Input) -> Applied {

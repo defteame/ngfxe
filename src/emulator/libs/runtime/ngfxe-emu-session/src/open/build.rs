@@ -27,7 +27,7 @@ fn machine(
     let options = upp_options(o, l, inputs, dsp, asks);
     for b in &mut req.beside {
         let n = image.resolution.resolved.board.node(&b.id);
-        if let Some(knobs) = n.and_then(|n| NodeKnobs::beside(n.silicon.soc, &options.run)) {
+        if let Some(knobs) = n.and_then(|n| NodeKnobs::beside(n.silicon.soc, &options.run, &options.camera)) {
             b.knobs = knobs;
         }
     }

@@ -17,6 +17,7 @@ use ngfxe_part_mem::docg3::{DocG3, DocG3Config};
 
 use crate::board::{board_facts, err};
 use crate::boot::Boot;
+use crate::camera::CameraPins;
 use crate::config::{Omap1Options, Start};
 use crate::devs::{Devs, Touch};
 use crate::fabric::Fab;
@@ -108,6 +109,10 @@ impl Omap1Builder {
         devs.keyboard_lines = facts.keyboard;
         // closed: its line low, as every pin is that nobody drives
         devs.door = facts.door.map(u32::from);
+        devs.camera = facts
+            .camera
+            .zip(knobs.camera.clone())
+            .map(|(f, scene)| Box::new(CameraPins::new(scene, f)));
         devs.links = facts
             .links
             .filter(|_| !knobs.alone)

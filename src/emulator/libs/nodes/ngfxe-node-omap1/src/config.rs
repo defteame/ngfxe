@@ -6,6 +6,7 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use ngfxe_emu_instruments::knobs::RunKnobs;
+use ngfxe_part_camera::Scene;
 
 /// What a loader leaves for the MPU: bytes in its memories and the registers it enters with.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -22,14 +23,29 @@ pub struct Start {
 }
 
 /// The node's options.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Omap1Options {
     /// The run's knobs every node crate takes.
     pub run: RunKnobs,
     /// A start past the boot device; `None`: with the loader in the board's DiskOnChip ([`crate::boot`]), on a board
     /// without one out of reset at [`crate::ENTRY`].
     pub start: Option<Start>,
+    /// What the camera sees (`--camera`); `None`: no camera module answers.
+    pub camera: Option<Scene>,
     /// The node by itself, its board's links to the other node left out: nothing holds it in reset, nothing hears it.
     /// So a medium is laid ([`crate::flash_host`]).
     pub alone: bool,
+}
+
+impl Default for Omap1Options {
+    /// The start of the board's boot device, the board's links joined, and a test picture in front of the camera. A
+    /// session's run passes its own scene.
+    fn default() -> Self {
+        Omap1Options {
+            run: RunKnobs::default(),
+            start: None,
+            camera: Some(Scene::Pattern),
+            alone: false,
+        }
+    }
 }

@@ -90,6 +90,20 @@ impl From<UppOptions> for NodeKnobs {
     }
 }
 
+/// What the camera of a node of another line than the UPP's sees by the run's choice; `None`: no module.
+#[cfg(all(
+    feature = "node-upp",
+    any(feature = "node-tiku", feature = "node-wd2", feature = "node-omap1")
+))]
+fn scene(choice: ngfxe_node_upp::config::CameraChoice) -> Option<ngfxe_part_camera::Scene> {
+    use ngfxe_node_upp::config::CameraChoice;
+    match choice {
+        CameraChoice::Pattern => Some(ngfxe_part_camera::Scene::Pattern),
+        CameraChoice::Scene(s, _) => Some(s),
+        CameraChoice::None => None,
+    }
+}
+
 /// Access to the UPP node's options.
 #[cfg(feature = "node-upp")]
 impl NodeKnobs {
@@ -105,11 +119,7 @@ impl NodeKnobs {
             SocKind::Tiku => NodeKnobs::Tiku(TikuOptions {
                 run: o.run,
                 sim: o.sim,
-                camera: match o.camera {
-                    ngfxe_node_upp::config::CameraChoice::Pattern => Some(ngfxe_part_camera::Scene::Pattern),
-                    ngfxe_node_upp::config::CameraChoice::Scene(s, _) => Some(s),
-                    ngfxe_node_upp::config::CameraChoice::None => None,
-                },
+                camera: scene(o.camera),
                 accessory: o.accessory,
                 air: o.air,
                 mic: o.mic,
@@ -129,11 +139,7 @@ impl NodeKnobs {
                 mailbox: o.mailbox,
                 mic: o.mic,
                 mic_sample: o.mic_sample,
-                camera: match o.camera {
-                    ngfxe_node_upp::config::CameraChoice::Pattern => Some(ngfxe_part_camera::Scene::Pattern),
-                    ngfxe_node_upp::config::CameraChoice::Scene(s, _) => Some(s),
-                    ngfxe_node_upp::config::CameraChoice::None => None,
-                },
+                camera: scene(o.camera),
                 battery_permille: o.battery_permille,
                 xlat_profile: o.dsp_xlat_profile,
                 rtc: o.rtc,
@@ -142,18 +148,23 @@ impl NodeKnobs {
         }
     }
 
-    /// The options of a node of line `soc` that stands beside the step node, with the run's `run`; `None` for a line
-    /// this build runs beside none ([`runs_beside`]).
+    /// The options of a node of line `soc` that stands beside the step node, with the run's `run` and what its camera
+    /// sees; `None` for a line this build runs beside none ([`runs_beside`]).
     #[must_use]
-    pub fn beside(soc: SocKind, run: &ngfxe_emu_instruments::knobs::RunKnobs) -> Option<NodeKnobs> {
+    pub fn beside(
+        soc: SocKind,
+        run: &ngfxe_emu_instruments::knobs::RunKnobs,
+        camera: &ngfxe_node_upp::config::CameraChoice,
+    ) -> Option<NodeKnobs> {
         match soc {
             #[cfg(feature = "node-omap1")]
             SocKind::Omap1 if runs_beside(soc) => Some(NodeKnobs::Omap1(Omap1Options {
                 run: run.clone(),
+                camera: scene(camera.clone()),
                 ..Omap1Options::default()
             })),
             _ => {
-                let _ = run;
+                let _ = (run, camera);
                 None
             }
         }

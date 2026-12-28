@@ -1272,6 +1272,19 @@ impl Walker {
                     self.fact(&format!("{what}.key_controller.irq_mpuio"), irq_mpuio);
                     self.fact(&format!("{what}.key_controller.reset_gpio"), reset_gpio);
                 }
+                Omap1Point::Camera {
+                    address,
+                    identity,
+                    supplies,
+                } => {
+                    self.fact(&format!("{what}.camera.address"), address);
+                    if let Some(identity) = identity {
+                        self.fact(&format!("{what}.camera.identity"), identity);
+                    }
+                    if let Some(supplies) = supplies {
+                        self.fact(&format!("{what}.camera.supplies"), supplies);
+                    }
+                }
                 Omap1Point::Mmc { host } => self.fact(&format!("{what}.mmc.host"), host),
                 Omap1Point::CardSupply { gpio } => self.fact(&format!("{what}.card_supply.gpio"), gpio),
                 Omap1Point::Touch { cs, irq_mpuio, film } => {

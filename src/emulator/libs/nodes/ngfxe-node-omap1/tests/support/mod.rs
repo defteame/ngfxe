@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A board of the node's own, for its tests: the SDRAM, and a DiskOnChip, a codec, keys or displays where a test asks
-//! for them.
+//! A board of the node's own, for its tests: the SDRAM, and a DiskOnChip, a codec, a camera, keys or displays where a
+//! test asks for them.
 
 #![expect(clippy::unwrap_used, reason = "test code")]
 #![allow(dead_code, reason = "each test takes what it needs")]
@@ -15,7 +15,8 @@ use ngfxe_emu_core::Time;
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{NODE, Omap1Builder, Omap1Node, Omap1Options, TIME_BASE};
-use ngfxe_parts::{audio, omap1, power};
+use ngfxe_part_camera::Scene;
+use ngfxe_parts::{audio, camera, omap1, power};
 
 const UNREAD: &str = "a test's board";
 
@@ -200,6 +201,31 @@ pub(crate) fn codec_node_of(start: Start) -> Omap1Node {
 /// The same node on a board with the 9500's codec and the amplifier behind it.
 pub(crate) fn amplified_node_of(start: Start) -> Omap1Node {
     built(board_of(&APE_AMPLIFIED), start, LaidMedia::default()).unwrap()
+}
+
+/// What the camera module's identity register reads on the test's board.
+pub(crate) const CAMERA_IDENTITY: u8 = 0x52;
+
+/// The same node on a board with the 9500's codec, keyboard controller and camera module, `scene` in front of it and
+/// its supplies on the GPIO lines `supplies`, or always on.
+pub(crate) fn camera_node_of(start: Start, scene: Option<Scene>, supplies: Option<[u8; 2]>) -> Omap1Node {
+    const PART: &str = "ngfxe:a test's part";
+    let point = Omap1Point::Camera {
+        address: Fact::c(0x3C, PART),
+        identity: Some(Fact::c(CAMERA_IDENTITY, PART)),
+        supplies: supplies.map(|lines| Fact::c(lines, PART)),
+    };
+    let camera = ape_with(PartRef::CameraModule(&camera::TCM8100MD_4858041), point).parts[1];
+    let node: &'static Node = Box::leak(Box::new(Node {
+        parts: Box::leak(Box::new([&SDRAM, &CODEC, &KEYBOARD, camera])),
+        ..APE
+    }));
+    let knobs = Omap1Options {
+        start: Some(start),
+        camera: scene,
+        ..Omap1Options::default()
+    };
+    built_with(board_of(node), &knobs, LaidMedia::default()).unwrap()
 }
 
 /// The same node on a board with the 9500's keyboard controller and [`KEYS`].

@@ -5,8 +5,8 @@
 //! board's. An address in none of them decodes nowhere: the access is counted, a read gives 0.
 
 use ngfxe_ip_omap::omap1::{
-    clocks, dma, dsp, gpio, i2c, intc, latches, lcd, mailbox, mcbsp, mmc, mpuio, rtc, timer, timer32k, uart, ulpd,
-    uwire, watchdog,
+    camera, clocks, dma, dsp, gpio, i2c, intc, latches, lcd, mailbox, mcbsp, mmc, mpuio, rtc, timer, timer32k, uart,
+    ulpd, uwire, watchdog,
 };
 
 /// What answers a block's registers.
@@ -44,6 +44,8 @@ pub enum Answer {
     Uwire,
     /// I²C.
     I2c,
+    /// The camera interface.
+    Camera,
     /// The memory card controller.
     Mmc,
     /// The LCD controller.
@@ -148,7 +150,7 @@ pub static BLOCKS: &[Block] = &[
     block("MPUIO", mpuio::BASE, mpuio::SIZE, Answer::Mpuio),
     catch_all("PWL", 0xFFFB_5800, 0x100),
     catch_all("PWT", 0xFFFB_6000, 0x100),
-    catch_all("camera interface", 0xFFFB_6800, 0x100),
+    block("camera interface", camera::BASE, camera::SIZE, Answer::Camera),
     block("MMC/SD", mmc::BASE, mmc::SIZE, Answer::Mmc),
     block("32 kHz timer", timer32k::BASE, timer32k::SIZE, Answer::Timer32k),
     block("UART3", uart::BASES[2], uart::SIZE, Answer::Uart(2)),

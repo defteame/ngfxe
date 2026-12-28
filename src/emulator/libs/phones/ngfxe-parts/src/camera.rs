@@ -100,6 +100,30 @@ pub static TCM8100MD_4858025: CameraModulePart = CameraModulePart {
     size: Fact::c(CellSize { w: 640, h: 480 }, wd2_rohs!("I015, VGA")),
 };
 
+/// The first two-node DCT-4 Communicator's camera module: the VGA sensor of [`TCM8100MD_4858009`] on eight parallel
+/// lines. No document names the sensor.
+pub static TCM8100MD_4858041: CameraModulePart = CameraModulePart {
+    title: "CAMERA MODULE",
+    nokia_code: Fact::c(
+        4_858_041,
+        ape_cmt_manual!("02", "parts p. 7 (I210 'CAMERA MODULE', 4858041)"),
+    ),
+    sensor: Fact::d(
+        "TCM8100MD",
+        ape_cmt_builds!(
+            "(the software, 05.22: its CamPdd.pdd has the I²C address, the registers, the size codes and the start of the \
+             drivers of 4858009 and 4858025) [C:fw]"
+        ),
+    ),
+    size: Fact::c(
+        CellSize { w: 640, h: 480 },
+        ape_cmt_manual!(
+            "06",
+            "BB pp. 7, 16 (VGA, 15 pictures a second, 30 at a quarter of it and below)"
+        ),
+    ),
+};
+
 /// The 7610's camera module: a sensor with a JPEG coder of its own on WD2's camera port, controlled by I²C on two pins.
 /// Its driver names it "TSB" "M-X"; the maker's part number is not known.
 pub static MX_4858045: CameraModulePart = CameraModulePart {

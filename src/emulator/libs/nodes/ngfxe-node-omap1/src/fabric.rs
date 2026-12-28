@@ -503,6 +503,7 @@ impl Fab {
             }
         }
         sent |= self.serial_side();
+        sent |= self.camera_side();
         while let Some(op) = self.d.i2c.take_op() {
             sent = true;
             self.i2c_board(op);
@@ -596,8 +597,19 @@ impl Fab {
         moved
     }
 
-    /// What the devices on the I²C answer: the codec, the keyboard's controller, and nobody at another address. A byte
-    /// follows only a start that was acknowledged, and the codec takes writes alone, the controller reads.
+    /// The camera module's pins and the next piece of its picture ([`mod@crate::camera`]). Whether anything happened.
+    fn camera_side(&mut self) -> bool {
+        let now = self.now();
+        let d = &mut *self.d;
+        match d.camera.as_deref_mut() {
+            Some(c) => c.turn(&mut d.camera_port, &d.gpio, now, &mut self.cx.fx),
+            None => false,
+        }
+    }
+
+    /// What the devices on the I²C answer: the codec, the keyboard's controller, the camera module, and nobody at
+    /// another address. A byte follows only a start that was acknowledged, and is the camera's after its own; of the
+    /// others the codec takes writes alone, the controller reads.
     fn i2c_board(&mut self, op: Op) {
         let fx = &mut self.cx.fx;
         let d = &mut *self.d;
@@ -606,10 +618,17 @@ impl Fab {
             Op::Start { address, read } => {
                 let codec = d.codec.as_mut().is_some_and(|c| c.addressed(address, read, fx));
                 let keyboard = d.keyboard.as_mut().is_some_and(|k| k.addressed(address, read, fx));
-                (codec || keyboard, 0xFF)
+                let camera = d.camera.as_mut().is_some_and(|c| c.addressed(address, read, fx));
+                (codec || keyboard || camera, 0xFF)
             }
-            Op::Write(byte) => (d.codec.as_mut().is_some_and(|c| c.written(byte, fx)), 0xFF),
-            Op::Read { .. } => (true, d.keyboard.as_mut().map_or(0xFF, I2cTarget::read)),
+            Op::Write(byte) => match d.camera.as_deref_mut().filter(|c| c.heard()) {
+                Some(camera) => (camera.written(byte, fx), 0xFF),
+                None => (d.codec.as_mut().is_some_and(|c| c.written(byte, fx)), 0xFF),
+            },
+            Op::Read { .. } => match d.camera.as_deref_mut().filter(|c| c.heard()) {
+                Some(camera) => (true, camera.read()),
+                None => (true, d.keyboard.as_mut().map_or(0xFF, I2cTarget::read)),
+            },
         };
         d.i2c.answer(ack, data);
     }

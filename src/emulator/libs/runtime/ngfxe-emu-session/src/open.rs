@@ -396,7 +396,7 @@ impl Opened {
         for n in media::nodes_beside(&self.resolution.resolved) {
             let (own, others) = laid.into_iter().partition(|(id, _)| *id == n.id);
             laid = others;
-            if let Some(knobs) = NodeKnobs::beside(n.silicon.soc, &RunKnobs::default()) {
+            if let Some(knobs) = NodeKnobs::beside(n.silicon.soc, &RunKnobs::default(), &CameraChoice::default()) {
                 req.beside.push(BesideNode {
                     id: String::from(n.id),
                     knobs,

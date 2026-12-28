@@ -89,6 +89,16 @@ pub enum Omap1Point {
         /// Where the edges of the display on the LCD controller lie on the film.
         film: Fact<TouchFilm>,
     },
+    /// A camera module on the parallel camera interface: its registers on the I²C controller, its reset and its clock
+    /// the interface's own pins.
+    Camera {
+        /// Its seven-bit I²C address.
+        address: Fact<u8>,
+        /// What its identity register reads, whole; `None` where no unit's was read: what its drivers ask for.
+        identity: Option<Fact<u8>>,
+        /// The GPIO lines that switch its two supplies on, high; `None` where the board has them on with its own.
+        supplies: Option<Fact<[u8; 2]>>,
+    },
     /// The NAND flash controller: a NAND die on its chip enables (HELEN3's 8-bit controller).
     Nand,
     /// An MMC/SDIO host's card socket.
@@ -132,6 +142,7 @@ impl Omap1Point {
             Omap1Point::Amplifier { .. } => Role::Amplifier,
             Omap1Point::KeyController { .. } => Role::KeyController,
             Omap1Point::Touch { .. } => Role::Touch,
+            Omap1Point::Camera { .. } => Role::CameraSensor,
             Omap1Point::Mmc { .. } => Role::Card,
             Omap1Point::CardSupply { .. } => Role::MmcInterface,
             Omap1Point::DoorSwitch { .. } => Role::Switch,
@@ -185,6 +196,20 @@ impl DigestRecord for Omap1Point {
                 w.field("address", address);
                 w.field("irq-mpuio", irq_mpuio);
                 w.field("reset-gpio", reset_gpio);
+            }
+            Omap1Point::Camera {
+                address,
+                identity,
+                supplies,
+            } => {
+                w.variant("camera");
+                w.field("address", address);
+                if let Some(identity) = identity {
+                    w.field("identity", identity);
+                }
+                if let Some(supplies) = supplies {
+                    w.field("supplies", supplies);
+                }
             }
             Omap1Point::Nand => w.variant("nand"),
             Omap1Point::Mmc { host } => {

@@ -9,6 +9,7 @@ use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{Attach, Endpoint, Fact, LinkKind, Part, PartRef, ResolvedNode};
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_part_audio::{aic23b, lm4855};
+use ngfxe_part_camera::tcm8100;
 use ngfxe_part_display::LcdView;
 use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::docg3::MODEL_KEY;
@@ -34,6 +35,8 @@ pub struct BoardFacts {
     pub amplifier: Option<u8>,
     /// The keyboard's own controller on the I²C; `None` when the board has none.
     pub keyboard: Option<KeyboardFacts>,
+    /// The camera module on the camera interface; `None` when the board has none.
+    pub camera: Option<CameraFacts>,
     /// The GPIO line that switches the memory card's supply on; `None` when the board has no slot.
     pub card_supply: Option<u8>,
     /// The MPUIO line of the switch at the battery's door; `None` when the board has none.
@@ -81,6 +84,15 @@ pub struct TouchFacts {
     pub config: tsc2046::Config,
 }
 
+/// A board's camera module.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CameraFacts {
+    /// What its identity register reads, where a unit's was read whole.
+    pub identity: Option<u8>,
+    /// The GPIO lines that switch its supplies on, high; `None` where they are always on.
+    pub supplies: Option<[u8; 2]>,
+}
+
 /// A board's DiskOnChip.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DocFacts {
@@ -108,6 +120,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut codec = None;
     let mut amplifier = None;
     let mut keyboard = None;
+    let mut camera = None;
     let mut card_supply = None;
     let mut door = None;
     let mut scanned = None;
@@ -151,6 +164,19 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                         .is_some()
                     {
                         return Err(err("two keyboard controllers on the board"));
+                    }
+                    continue;
+                }
+                Omap1Point::Camera {
+                    address,
+                    identity,
+                    supplies,
+                } => {
+                    if camera
+                        .replace(camera_module(part, address, identity.as_ref(), supplies.as_ref())?)
+                        .is_some()
+                    {
+                        return Err(err("two cameras on the board"));
                     }
                     continue;
                 }
@@ -211,6 +237,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         codec,
         amplifier,
         keyboard,
+        camera,
         card_supply,
         door,
         scanned,
@@ -452,6 +479,41 @@ fn key_controller(
         )));
     }
     Ok(facts)
+}
+
+/// The camera module `part`, at `address`, its identity register reading `identity`, its supplies on the lines of `supplies` where the board switches them.
+fn camera_module(
+    part: &Part,
+    address: &Fact<u8>,
+    identity: Option<&Fact<u8>>,
+    supplies: Option<&Fact<[u8; 2]>>,
+) -> Result<CameraFacts, NodeRefusal> {
+    let Some(PartRef::CameraModule(module)) = part.fit.default_part() else {
+        return Err(err("the part on the camera interface is no camera module"));
+    };
+    if module.sensor.value() != Some(tcm8100::NAME) {
+        return Err(err(format!(
+            "{}: no model for its sensor on this interface",
+            module.title
+        )));
+    }
+    let need = |m: ngfxe_desc::Missing| err(m.to_string());
+    let address = address.require("the camera module's address").map_err(need)?;
+    if address != tcm8100::ADDRESS {
+        return Err(err(format!("{}: no address 0x{address:02X} of its", module.title)));
+    }
+    let identity = identity
+        .map(|f| f.require("the camera module's identity"))
+        .transpose()
+        .map_err(need)?;
+    let supplies = supplies
+        .map(|f| f.require("the lines of the camera module's supplies"))
+        .transpose()
+        .map_err(need)?;
+    if let Some(line) = supplies.iter().flatten().find(|l| **l >= 16) {
+        return Err(err(format!("{}: no line GPIO{line} on the chip", module.title)));
+    }
+    Ok(CameraFacts { identity, supplies })
 }
 
 /// The DiskOnChip `part` at chip select `cs`, its interrupt on `irq_gpio` where the board wires it.

@@ -8,6 +8,7 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_bus::{BusFault, BusFaultKind, DevId, Device, DeviceSet, Fidelity, Le, Rung, Stores, View};
 use ngfxe_emu_core::{Access, AccessCtx, BusChange, Ctx, EffectSink, Effects, NetId, ResetKind, Time, Timed, Width};
+use ngfxe_ip_omap::omap1::camera::{Camera, CameraNets};
 use ngfxe_ip_omap::omap1::clocks::{Clkm, Dpll};
 use ngfxe_ip_omap::omap1::dma::Dma;
 use ngfxe_ip_omap::omap1::gpio::Gpio;
@@ -31,6 +32,7 @@ use ngfxe_part_input::{KeyController, TouchController};
 use ngfxe_part_mem::docg3::DocG3;
 
 use crate::board::KeyboardFacts;
+use crate::camera;
 use crate::card::Slot;
 use crate::catchall::CatchAll;
 use crate::clocks::Tree;
@@ -80,6 +82,7 @@ macro_rules! on {
             Answer::Dma => { let $m = $($r)+ $d.dma; $body }
             Answer::Uwire => { let $m = $($r)+ $d.uwire; $body }
             Answer::I2c => { let $m = $($r)+ $d.i2c; $body }
+            Answer::Camera => { let $m = $($r)+ *$d.camera_port; $body }
             Answer::Mmc => { let $m = $($r)+ *$d.mmc; $body }
             Answer::Lcd => { let $m = $($r)+ $d.lcd; $body }
             Answer::Mailbox => { let $m = $($r)+ $d.mailbox; $body }
@@ -146,6 +149,10 @@ pub struct Devs {
     pub uwire: Uwire,
     /// I²C.
     pub i2c: I2c,
+    /// The camera interface.
+    pub camera_port: Box<Camera>,
+    /// The board's camera module on it and on the I²C, where the board fits one and the run one ([`mod@camera`]).
+    pub camera: camera::Fitted,
     /// The memory card controller.
     pub mmc: Box<Mmc>,
     /// The slot on its bus.
@@ -276,6 +283,11 @@ impl Devs {
                 tx_dma: Some(request(dma::I2C_TX)),
                 rx_dma: Some(request(dma::I2C_RX)),
             }),
+            camera_port: Box::new(Camera::new(CameraNets {
+                irq: Some(level1(l1::CAMERA)),
+                dma: Some(request(dma::CAMERA)),
+            })),
+            camera: None,
             mmc: mmc(),
             slot: Slot::default(),
             lcd: Lcd::new(Some(level1(l1::LCD))),
@@ -320,7 +332,7 @@ impl Devs {
     pub fn next_due(&self) -> Time {
         let mut due = Time::NEVER;
         each_timed!(self, [&], m => due = due.min(m.next_due()));
-        due
+        self.camera.as_deref().map_or(due, |c| due.min(c.due()))
     }
 
     /// Every model with something due by `now` brought to it, its nets applied before the next one's turn.
@@ -453,6 +465,7 @@ impl Devs {
         }
         self.uwire.reset(kind, cx);
         self.i2c.reset(kind, cx);
+        self.camera_port.reset(kind, cx);
         self.mmc.reset(kind, cx);
         for m in &mut self.mcbsps {
             m.reset(kind, cx);
@@ -485,6 +498,7 @@ impl Devs {
         }
         self.uwire.reset(ResetKind::Block, cx);
         self.i2c.reset(ResetKind::Block, cx);
+        self.camera_port.reset(ResetKind::Block, cx);
         self.mmc.reset(ResetKind::Block, cx);
         self.mpuio.reset(ResetKind::Block, cx);
         self.timer32k.reset(ResetKind::Block, cx);
