@@ -80,6 +80,39 @@ fn the_7710_s_modem_image_reaches_its_board() {
     assert_eq!(ngfxe_catalogue::connectors::check(&rm12::RM12_R1), Vec::<String>::new());
 }
 
+/// A person reads the application engine's version; everything that is told apart or found goes on by the modem's: the
+/// build's id, the build an image names, and the machine configuration a snapshot is held to.
+#[test]
+fn the_engine_s_version_is_read_and_names_nothing() {
+    use ngfxe_catalogue::{ids, support};
+    use ngfxe_desc::{Build, BuildIdentity};
+    let r = WITH_UPP_OMAP1.resolve(&modem_image(), None).expect("by its image");
+    let b = r.build.expect("its build");
+    assert_eq!(support::firmware_text(b).as_deref(), Some("05.22(07)"));
+    assert!(b.title.contains("05.22(07)"), "{}", b.title);
+    assert_eq!(b.mcu_version().map(|v| ids::build_id("RA-2", v)).as_deref(), Some(b.id));
+    let by_engine = WITH_UPP_OMAP1.resolve(&told("RA-2", "05.22(07)", None, None), None);
+    assert!(
+        by_engine.ok().and_then(|r| r.build).is_none(),
+        "no build is found by it"
+    );
+    // the same build with its images alone
+    let BuildIdentity::WithEngine { images, .. } = b.identity else {
+        panic!("a phone with an application engine");
+    };
+    let alone: &'static Build = Box::leak(Box::new(Build {
+        identity: BuildIdentity::Images(images),
+        ..*b
+    }));
+    assert_eq!(support::firmware_text(alone).as_deref(), Some("4.55.01"));
+    let of_alone = ngfxe_catalogue::Resolved {
+        build: Some(alone),
+        ..r
+    };
+    assert_eq!(of_alone.machine_config_id(), r.machine_config_id());
+    assert_eq!(of_alone.machine_config_hash(), r.machine_config_hash());
+}
+
 /// The 9500 a person makes starts in English: the reference variant is Euro English, the only one registered, and the
 /// die's language file and user disk are that variant's.
 #[test]
@@ -98,6 +131,25 @@ fn the_9500_s_reference_is_euro_english() {
         assert!(language.ends_with(&format!(".l{pack}")), "{}: {language}", b.id);
         assert!(disk.ends_with(&format!(".u{pack}")), "{}: {disk}", b.id);
     }
+}
+
+/// A phone without an application engine keeps the text it had: its main image's version, in every other family.
+#[test]
+fn every_other_phone_s_version_is_its_main_image_s() {
+    use ngfxe_catalogue::support;
+    let others: [&ngfxe_desc::Family; 3] = [
+        &ngfxe_products_upp::FAMILY,
+        &ngfxe_products_tiku::FAMILY,
+        &ngfxe_products_wd2::FAMILY,
+    ];
+    let mut n = 0;
+    for b in others.iter().flat_map(|f| f.products).flat_map(|p| p.builds) {
+        assert_eq!(b.identity.engine(), None, "{}", b.id);
+        let main = b.mcu_version().map(support::version_text);
+        assert_eq!(support::firmware_text(b), main, "{}", b.id);
+        n += usize::from(main.is_some());
+    }
+    assert!(n >= 11, "the phones that are out, {n} builds");
 }
 
 /// Its card, as a launcher and an opener read it from the image: the modem's die where its images are linked, and the

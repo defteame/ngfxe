@@ -62,6 +62,15 @@ impl ImageVersion {
 pub enum BuildIdentity {
     /// The images.
     Images(&'static [ImageVersion]),
+    /// Those of a phone with an application engine, whose version is the one a person knows the firmware by.
+    WithEngine {
+        /// The images a session tells the build by: the modem's.
+        images: &'static [ImageVersion],
+        /// The engine's version as its own software writes it, without a `V` (`05.22(07)`), which the phone's packages
+        /// are named by. It is for people alone: nothing is told apart or found by it. Known as the build is
+        /// ([`Build::ev`]).
+        engine: &'static str,
+    },
 }
 
 impl FactValue for BuildIdentity {}
@@ -70,7 +79,15 @@ impl BuildIdentity {
     /// The image of `role`.
     pub fn image(&self, role: ImageRole) -> Option<&'static ImageVersion> {
         match self {
-            BuildIdentity::Images(v) => v.iter().find(|i| i.role == role),
+            BuildIdentity::Images(v) | BuildIdentity::WithEngine { images: v, .. } => v.iter().find(|i| i.role == role),
+        }
+    }
+
+    /// The application engine's version ([`BuildIdentity::WithEngine`]).
+    pub fn engine(&self) -> Option<&'static str> {
+        match self {
+            BuildIdentity::Images(_) => None,
+            BuildIdentity::WithEngine { engine, .. } => Some(engine),
         }
     }
 

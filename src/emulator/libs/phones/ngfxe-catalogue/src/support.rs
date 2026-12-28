@@ -335,6 +335,14 @@ pub fn version_text(v: SwVersion) -> String {
     }
 }
 
+/// The version of `b` a person knows it by, without its `V`: the application engine's as the phone writes it
+/// (`05.22(07)`), else the main image's ([`version_text`]). `None` for a build that states neither.
+#[must_use]
+pub fn firmware_text(b: &Build) -> Option<String> {
+    let engine = b.identity.engine().map(str::to_owned);
+    engine.or_else(|| b.mcu_version().map(version_text))
+}
+
 /// A revision for people: its HWID (`HWID 0901`) or its range with an en dash (`HWID 0901–0903`); nothing where no
 /// document gives one (such a model has one revision here, and the apps name none: its id means nothing to a person).
 #[must_use]
@@ -415,7 +423,7 @@ fn model_row(p: &Product, revisions: Vec<RevisionSupport>, builds: Vec<BuildSupp
 /// A build the factory makes from a person's package: one with pins and an MCU version.
 fn factory_build(catalogue: &Catalogue, p: &Product, b: &Build, runs_on: &[String]) -> Option<BuildSupport> {
     let pins = b.pins?;
-    let firmware = version_text(b.mcu_version()?);
+    let firmware = firmware_text(b)?;
     let rule = p.package_of(b).map(|(_, rule)| rule);
     Some(BuildSupport {
         build: b.id.to_owned(),
@@ -766,7 +774,7 @@ mod tests {
                 assert!(!t.models.iter().any(|m| m.product == p.designator), "{}", b.id);
                 continue;
             }
-            let firmware = version_text(b.mcu_version().unwrap());
+            let firmware = firmware_text(b).unwrap();
             assert!(
                 b.title.contains(p.designator) && b.title.contains(&firmware),
                 "{}",

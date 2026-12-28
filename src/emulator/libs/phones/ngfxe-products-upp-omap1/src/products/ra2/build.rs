@@ -3,8 +3,8 @@
 //! The 9500's builds: how one's package is read, the variants held, and what the die of 4.55.01 is made from.
 //!
 //! A 9500 is flashed with four files, named by its product code's file: the modem's image, and the application engine's
-//! core, language variant and user disk. A build is named by the modem's version, as every phone's; the engine's software
-//! (05.22(07) beside 4.55.01) goes with it in the same package.
+//! core, language variant and user disk. A build's id has the modem's version, as every phone's; a person reads the
+//! engine's (05.22(07) beside 4.55.01), which goes with it in the same package.
 
 use ngfxe_desc::{
     Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, ChipArea, CodeId, Digest, DspPlace, DspProgram, Ev, Fact,
@@ -139,22 +139,26 @@ static PINS_V4_55_01: BuildPins = BuildPins {
     ev: Ev::c(ROW),
 };
 
-/// 4.55.01 (dated 06-10-2005), with the engine's 05.22(07). `Bringup`: both processors start on the die its pins give,
-/// the engine from its DiskOnChip \[C:run\].
+/// The modem's 4.55.01 (dated 06-10-2005) with the engine's 05.22(07) of 03-11-05: so say the headers of its images in
+/// the core `RA2n5227.c01` (`001C03110505.22(07)`, at `0x4D` of the file) and in the variant `RA2n5227.l01` \[C:fw\].
+/// `Bringup`: both processors start on the die its pins give, the engine from its DiskOnChip \[C:run\].
 pub static V4_55_01: Build = Build {
     id: "ra2-v4.55.01",
     kind: BuildKind::Retail,
-    title: "9500 RA-2, V 4.55.01",
-    identity: BuildIdentity::Images(&[ImageVersion {
-        role: ImageRole::Mcu,
-        designator: "RA-2",
-        version: SwVersion::ShortDotted {
-            major: 4,
-            minor: 55,
-            patch: 1,
-            padded: true,
-        },
-    }]),
+    title: "9500 RA-2, V 05.22(07)",
+    identity: BuildIdentity::WithEngine {
+        images: &[ImageVersion {
+            role: ImageRole::Mcu,
+            designator: "RA-2",
+            version: SwVersion::ShortDotted {
+                major: 4,
+                minor: 55,
+                patch: 1,
+                padded: true,
+            },
+        }],
+        engine: "05.22(07)",
+    },
     variants: &[&EURO_ENGLISH],
     content: None,
     pins: Some(&PINS_V4_55_01),

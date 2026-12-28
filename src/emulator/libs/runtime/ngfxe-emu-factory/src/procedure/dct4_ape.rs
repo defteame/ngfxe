@@ -84,7 +84,7 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         build: String::from(build.id),
         title: String::from(build.title),
         product: String::from(designator),
-        firmware: ngfxe_catalogue::support::version_text(build.mcu_version()?),
+        firmware: ngfxe_catalogue::support::firmware_text(build)?,
         installer,
         variant_installer,
         loader: Some(recipe::loader(rule, pins, lib)?),

@@ -3,7 +3,7 @@
 //! What a file a person gives is: an installer, a product file, or one of a package's files given loose (or a folder of
 //! them), each matched to the builds it serves. A form the factory does not take is named for what it is.
 
-use ngfxe_catalogue::CATALOGUE;
+use ngfxe_catalogue::{CATALOGUE, support};
 use ngfxe_desc::{BuildPins, FilePin, ImageRole};
 use ngfxe_fw_core::ctx::DefaultCtx;
 
@@ -581,9 +581,9 @@ fn set_member(found: &[crate::set::Found], i: usize, m: &ngfxe_fw_facade::set::M
 pub(super) fn firmware_of(build: &str) -> Option<String> {
     CATALOGUE
         .build(build)
-        .and_then(|(_, b)| b.mcu_version())
-        .or_else(|| Unlisted::by_id(build).map(|u| u.version))
-        .map(|v| format!("V {}", ngfxe_catalogue::support::version_text(v)))
+        .and_then(|(_, b)| support::firmware_text(b))
+        .or_else(|| Unlisted::by_id(build).map(|u| support::version_text(u.version)))
+        .map(|v| format!("V {v}"))
 }
 
 /// A description of a set's members: the single member's, or the members counted by kind.
