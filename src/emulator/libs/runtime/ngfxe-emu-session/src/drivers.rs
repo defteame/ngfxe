@@ -148,18 +148,8 @@ impl Drivers {
             node.tick_outputs();
             drain_node(node, &mut self.events);
         }
-        let sound = &mut self.sound;
-        let mut rendered = false;
-        for node in nodes.iter_mut() {
-            for s in 0..node.sounds() {
-                let channels = node.sound(s).map_or(1, |f| f.channels);
-                node.render_sound(s, &mut |b| {
-                    sound.take(b, channels);
-                    rendered |= !b.is_empty();
-                });
-            }
-        }
-        sound.trim();
+        let rendered = self.sound.render(nodes);
+        self.sound.trim();
         if self.sound.keep && rendered {
             self.events.push(Event::Sound);
         }

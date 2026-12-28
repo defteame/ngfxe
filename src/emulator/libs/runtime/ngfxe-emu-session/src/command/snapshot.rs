@@ -70,7 +70,7 @@ impl Session {
                 }
                 self.assembled.machine.retain_inputs(|e| e.from != InputFrom::Session);
                 self.drivers.keys.clear();
-                self.drivers.sound.pcm.clear();
+                self.drivers.sound.clear();
                 // the live microphone's stream belongs to the time before the load
                 if let Some((n, m)) = self.mic_at() {
                     self.live.restored((&mut self.assembled.machine.nodes_mut()[n], m));

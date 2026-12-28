@@ -34,7 +34,7 @@ mod streams;
 
 pub use media::{IoError, MediaHandle, MediaView, ReadAt, read_whole};
 pub use sounds::{SoundContent, SoundStore};
-pub use streams::{Camera, MicStats, Microphone, SoundStream};
+pub use streams::{Camera, MicStats, Microphone, SoundStream, SoundSum};
 
 pub use control::{
     CameraScene, HostEvent, HostKind, HostPort, PortKind, ReportAsk, ReportSection, ReportValue, RtcBackup, Switch,

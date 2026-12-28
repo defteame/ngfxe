@@ -208,6 +208,7 @@ impl Session {
                 pcm: VecDeque::new(),
                 side: VecDeque::new(),
                 dropped: 0,
+                sum: ngfxe_emu_core::surface::SoundSum::default(),
             },
             links: Links {
                 on: LinkId::ALL.map(|l| match l {

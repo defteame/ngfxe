@@ -3,13 +3,15 @@
 //! The phone's sound as the session keeps it for a frontend that drains it (`Session::drain_sound`: an interactive
 //! session, `--audio-out`), at most [`PCM_KEEP`] samples a channel.
 //!
-//! It is kept as the mean of its channels, which is the sound of a frontend with one ([`Session::drain_audio`]), and,
-//! from a stream in stereo, half the left's lead over the right beside it. A node that renders `mean + half` and
-//! `mean - half` gets both back exactly.
+//! The streams of the phone's nodes are one sound ([`SoundSum`]). It is kept as the mean of its channels, which is the
+//! sound of a frontend with one ([`Session::drain_audio`]), and, from a stream in stereo, half the left's lead over the
+//! right beside it. A node that renders `mean + half` and `mean - half` gets both back exactly.
 //!
 //! [`Session::drain_audio`]: crate::Session::drain_audio
 
 use alloc::collections::VecDeque;
+
+use ngfxe_emu_core::surface::{PhoneIo, SoundSum};
 
 /// The most samples kept (a minute at 16 kHz); older ones are dropped and counted.
 pub(crate) const PCM_KEEP: usize = 16_000 * 60;
@@ -24,9 +26,37 @@ pub(crate) struct SoundKeep {
     pub(crate) side: VecDeque<i16>,
     /// Samples dropped for want of a drain.
     pub(crate) dropped: u64,
+    /// The nodes' streams as one.
+    pub(crate) sum: SoundSum,
 }
 
 impl SoundKeep {
+    /// Renders the sound of `nodes` to their time and keeps it. Whether there was any.
+    pub(crate) fn render<N: PhoneIo>(&mut self, nodes: &mut [N]) -> bool {
+        let mut rendered = false;
+        let mut sum = core::mem::take(&mut self.sum);
+        sum.render(nodes, &mut |b, channels| {
+            self.take(b, channels);
+            rendered |= !b.is_empty();
+        });
+        self.sum = sum;
+        rendered
+    }
+
+    /// The run ends: what one node's stream has past another's.
+    pub(crate) fn end(&mut self) {
+        let mut sum = core::mem::take(&mut self.sum);
+        sum.end(&mut |b, channels| self.take(b, channels));
+        self.sum = sum;
+    }
+
+    /// The phone went to another time: what was kept belongs to the one before.
+    pub(crate) fn clear(&mut self) {
+        self.pcm.clear();
+        self.side.clear();
+        self.sum.clear();
+    }
+
     /// Keeps samples a node rendered in `channels` (1, or 2 with the left first), if the sound is kept.
     pub(crate) fn take(&mut self, samples: &[i16], channels: u8) {
         if !self.keep {
@@ -54,7 +84,7 @@ impl SoundKeep {
 
 #[cfg(test)]
 mod tests {
-    use super::{PCM_KEEP, SoundKeep};
+    use super::{PCM_KEEP, SoundKeep, SoundSum};
     use alloc::collections::VecDeque;
 
     fn keep() -> SoundKeep {
@@ -63,6 +93,7 @@ mod tests {
             pcm: VecDeque::new(),
             side: VecDeque::new(),
             dropped: 0,
+            sum: SoundSum::default(),
         }
     }
 

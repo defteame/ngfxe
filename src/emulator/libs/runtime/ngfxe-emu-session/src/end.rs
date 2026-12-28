@@ -81,13 +81,12 @@ impl Session {
         // the sound to the end of the run: the outputs' last tick, then each node's sound to now
         {
             let sound = &mut self.drivers.sound;
-            for n in self.assembled.machine.nodes_mut() {
+            let nodes = self.assembled.machine.nodes_mut();
+            for n in nodes.iter_mut() {
                 n.tick_outputs();
-                for s in 0..n.sounds() {
-                    let channels = n.sound(s).map_or(1, |f| f.channels);
-                    n.render_sound(s, &mut |b| sound.take(b, channels));
-                }
             }
+            sound.render(nodes);
+            sound.end();
         }
         let lines = self.assembled.drain_lines();
         for l in lines {
