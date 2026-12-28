@@ -49,6 +49,7 @@ import { barLift, PEEK_MS, useEscapeLeaves, useFullscreenLeft, useImmersive } fr
 import { focusBack as backFrom } from "./focusBack";
 import { menuFocus } from "./menu/menuFocus";
 import { Failure } from "./panels/Failure";
+import { EarlierRunAsk } from "./panels/EarlierRunAsk";
 import { OldSnapshotDialog } from "./panels/OldSnapshotDialog";
 import { PhoneUiContext, useStageTouch, type PhoneUi } from "./PhoneUi";
 import { DesktopShell } from "./shell/DesktopShell";
@@ -71,7 +72,7 @@ function makeCanvas(): HTMLCanvasElement {
 }
 
 /** Whether a window stands over the phone's page. */
-const windowed = (s: AppState): boolean => s.dialog !== null || s.oldSnapshot !== null;
+const windowed = (s: AppState): boolean => s.dialog !== null || s.oldSnapshot !== null || s.earlierRun !== null;
 
 /** The dialogs: each follows its own part of the state, not every status report. */
 const Overlays = memo(function Overlays({ focusBack }: { focusBack: () => void }) {
@@ -89,6 +90,7 @@ const Overlays = memo(function Overlays({ focusBack }: { focusBack: () => void }
       <WaveDialog />
       <KeymapEditor onCloseFocus={focusBack} />
       <OldSnapshotDialog focusBack={focusBack} />
+      <EarlierRunAsk focusBack={focusBack} />
       <StopAsk />
       <Failure />
     </>

@@ -289,6 +289,13 @@ pub(crate) fn card_at_start(
     at_start(now, then, is_out)
 }
 
+/// What a start from the snapshot `snap`, taken with the memory card in the file `laid`, is refused with where the card
+/// `now` is in the phone and another lies taken out already ([`card_at_start`]); `None` where it goes on.
+pub(crate) fn card_in_the_way(snap: &[u8], laid: Option<&[u8]>, now: &ngfxe_card::Image) -> Option<&'static str> {
+    let then = ngfxe_emu_session::snapshot::memory_card(snap, laid);
+    at_start(Some(&now.to_file()), then, true).err()
+}
+
 fn at_start(now: Option<&[u8]>, then: Option<Vec<u8>>, is_out: bool) -> Result<CardAtStart, &'static str> {
     use ngfxe_app_model::command::Notice;
     let digest = |b: &[u8]| ngfxe_card::Image::open(b).ok().map(|c| c.digest());

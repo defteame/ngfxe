@@ -1870,6 +1870,32 @@ audio: AudioStats, };
 export type DspMode = "hle" | "lle";
 
 /**
+ * A snapshot of the running phone from an earlier run of it ([`Notice::earlier_run`]): it doesn't load into this run, and
+ * the phone started again from it goes on from there (`open` from its file).
+ */
+export type EarlierRun = {
+/**
+ * The phone, by its key.
+ */
+key: string,
+/**
+ * The snapshot's file.
+ */
+file: string,
+/**
+ * The name the person gave it; empty when none.
+ */
+name: string,
+/**
+ * When it was taken, seconds since 1970 (0: unknown).
+ */
+taken: number,
+/**
+ * The rewind ring's capture a failure left (not the person's).
+ */
+rewind: boolean, };
+
+/**
  * `env.json`.
  */
 export type EnvFile = {
@@ -4510,6 +4536,12 @@ not_deleted?: NotDeleted | null,
  * on every other notice.
  */
 old_snapshot?: OldSnapshot | null,
+/**
+ * The snapshot that did not load into the running phone is this phone's own, from an earlier run: the phone runs on
+ * as it was, and started again from the snapshot it goes on from there, with the settings and the DSP it has now.
+ * None on every other notice.
+ */
+earlier_run?: EarlierRun | null,
 /**
  * The answer to a command the person gave, come in the phone's own time (what its user said to a position
  * request): shown as the answer to a command is.

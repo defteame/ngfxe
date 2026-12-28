@@ -25,6 +25,7 @@ import type {
   ContentView,
   CoreInfo,
   Download,
+  EarlierRun,
   FilesExport,
   NewMemoryCard,
   PersonalData,
@@ -1185,6 +1186,9 @@ export interface AppState
   /** The snapshot that did not load into the running phone because another version of ngfxe made it: its dialog offers a
    *  phone made from the memory in it. */
   oldSnapshot: OldSnapshot | null;
+  /** The snapshot that did not load into the running phone, its own from an earlier run: its question offers the phone
+   *  started again from there. */
+  earlierRun: EarlierRun | null;
   keymap: KeymapInfo | null;
   shortcuts: ShortcutInfo[];
   /** The monitor's raw DPI (the desktop app's host says it; null: not said — a browser). */
@@ -1341,6 +1345,8 @@ export interface AppState
   clearNotice(id: number): void;
   /** That dialog given up: the phone runs on. */
   closeOldSnapshot(): void;
+  /** That question given up: the phone runs on. */
+  closeEarlierRun(): void;
   saveKeymap(text: string): Promise<KeymapInfo>;
   /** The key map read again from its file (*Reload keyboard map*). */
   reloadKeymap(): void;

@@ -4,10 +4,13 @@
 //! snapshot the machine cannot go on from, taken by another version of ngfxe, or with the phone's other DSP or other
 //! settings. A phone of its own is made from it (`copy_phone` with a snapshot), and the start that was refused says so
 //! ([`refused`]), as the load into a running phone does ([`not_loaded`]); the phone whose snapshot it is stays as it is.
-//! A snapshot of another phone, or of another run of this one, is said to be that, by the phones' names ([`Whose`]).
+//! A snapshot of another phone, or of another run of this one, is said to be that, by the phones' names ([`Whose`]). One
+//! of this phone's own from an earlier run is offered as a start of the phone from there, once what that start would be
+//! refused for is known not to be so (`Phone::start_refused_by`).
 
-use ngfxe_app_model::command::{Notice, OldSnapshot, PhoneState};
+use ngfxe_app_model::command::{EarlierRun, Notice, OldSnapshot, PhoneState};
 use ngfxe_app_model::folder::{CARD_FILE, NOR_FILE};
+use ngfxe_app_shell::phones as ops;
 use ngfxe_emu_session::{Apart, TakenBy, snapshot};
 
 use crate::driver::NotOpened;
@@ -61,8 +64,8 @@ pub(crate) enum Owner {
     /// None of the phones here.
     #[default]
     Unknown,
-    /// The running phone, in an earlier run; `listed`: the snapshot is among its own, which start from there.
-    This { listed: bool },
+    /// The running phone, in an earlier run; `listed`: the snapshot, where it is among its own, which start from there.
+    This { listed: Option<EarlierRun> },
     /// Another phone, by its name.
     Other(String),
 }
@@ -72,41 +75,83 @@ pub(crate) enum Owner {
 pub(crate) struct Whose {
     pub(crate) this: String,
     pub(crate) owner: Owner,
+    /// What a start from it would be refused with for the memory card that is in the phone now
+    /// (`crate::kept::card_in_the_way`).
+    pub(crate) card: Option<&'static str>,
+}
+
+/// The snapshot `file` of the phone `key` from an earlier run, `given` the text of the file with the name the person gave
+/// it, where there is one.
+pub(crate) fn earlier_run(key: &str, file: &str, given: Option<&str>) -> EarlierRun {
+    let name = file.rsplit(['/', '\\']).next().unwrap_or(file);
+    let s = ops::snapshot_info(name, file.to_owned(), 0, given);
+    EarlierRun {
+        key: key.to_owned(),
+        file: s.file,
+        name: s.name,
+        taken: s.taken,
+        rewind: s.rewind,
+    }
 }
 
 impl Whose {
+    /// The snapshot where the phone may be started again from it: the running phone's from an earlier run, among its own.
+    pub(crate) const fn listed(&self) -> Option<&EarlierRun> {
+        match &self.owner {
+            Owner::This { listed } => listed.as_ref(),
+            Owner::Unknown | Owner::Other(_) => None,
+        }
+    }
+
+    fn this(&self) -> &str {
+        if self.this.is_empty() { "this phone" } else { &self.this }
+    }
+
+    /// Why the snapshot does not load where its phone had other settings then.
+    fn other_settings(&self) -> String {
+        format!("{} had other settings when it was taken", self.this())
+    }
+
     /// Why the snapshot does not load, where its identities say `apart` of it.
     fn words(&self, apart: Apart) -> String {
-        let this = if self.this.is_empty() { "this phone" } else { &self.this };
-        match (apart, &self.owner) {
-            (Apart::Options, _) => format!("{this} had other settings when it was taken"),
-            (_, Owner::Other(other)) => format!("it belongs to {other}, not to {this}"),
-            (Apart::Phone | Apart::Die, Owner::This { listed }) => {
-                let start = if *listed { ". Restore it from Snapshots" } else { "" };
-                format!("it is from an earlier run of {this}{start}")
+        let this = self.this();
+        match (&self.owner, apart) {
+            (Owner::This { listed: Some(_) }, _) => format!(
+                "it is from an earlier run of {this}. {}",
+                self.card.unwrap_or("Restore it from Snapshots")
+            ),
+            (_, Apart::Options) => self.other_settings(),
+            (Owner::This { listed: None }, Apart::Phone | Apart::Die) => {
+                format!("it is from an earlier run of {this}")
             }
-            _ => format!("it belongs to another phone, not to {this}"),
+            (Owner::Other(other), Apart::Phone | Apart::Die) => format!("it belongs to {other}, not to {this}"),
+            (Owner::Unknown, Apart::Phone | Apart::Die) => format!("it belongs to another phone, not to {this}"),
         }
     }
 }
 
 /// What the running phone `key` says of the snapshot `file` that did not load (`e`: `Phone::load`'s): which version of
 /// ngfxe or which DSP took it, and a phone from its memory on offer where that can be read (`memory`); or `whose` it is,
-/// which is all that is said of another phone's.
+/// which is all that is said of another phone's. One of the phone's own from an earlier run is on offer as a start from
+/// there, where `e` names nothing that start would be refused for.
 pub(crate) fn not_loaded(e: NotOpened, key: &str, file: &str, memory: Option<Memory>, whose: &Whose) -> Notice {
     let another = e.apart == Some(Apart::Phone) && !matches!(whose.owner, Owner::This { .. });
     let Some(by) = e.taken_by.filter(|_| !another) else {
         let why = e.lines.last().map_or("the machine refused it", String::as_str);
         let why = why.strip_prefix("refusing snapshot: ").unwrap_or(why);
         let why = e.apart.map_or_else(|| why.to_owned(), |a| whose.words(a));
-        return Notice::error(format!("Snapshot not loaded: {why}"));
+        let text = format!("Snapshot not loaded: {why}");
+        return match whose.listed().filter(|_| e.apart.is_some() && whose.card.is_none()) {
+            Some(run) => Notice::earlier_run(run.clone(), text),
+            None => Notice::error(text),
+        };
     };
     let old = memory.map(|m| old(by, e.lines, key, file, &m));
     match by {
         TakenBy::Mode(mode) => Notice::other_dsp(mode == LLE, old),
         TakenBy::Settings(_) => Notice {
             old_snapshot: old.map(Box::new),
-            ..Notice::error(format!("Snapshot not loaded: {}", whose.words(Apart::Options)))
+            ..Notice::error(format!("Snapshot not loaded: {}", whose.other_settings()))
         },
         TakenBy::Earlier | TakenBy::Later => Notice::old_snapshot(by == TakenBy::Later, old),
     }
@@ -145,7 +190,7 @@ mod tests {
         let e = |taken_by| NotOpened {
             lines: vec!["why".to_owned()],
             taken_by,
-            apart: None,
+            ..NotOpened::default()
         };
         let memory = |without_card| {
             Some(Memory {
@@ -193,6 +238,7 @@ mod tests {
             lines: vec!["first".to_owned(), "refusing snapshot: why".to_owned()],
             taken_by,
             apart: Some(Apart::Die),
+            ..NotOpened::default()
         };
         let whose = Whose::default();
         let memory = || {
@@ -226,9 +272,19 @@ mod tests {
             };
             assert!(e.asks_whose());
             let this = "Everyday phone".to_owned();
-            not_loaded(e, "phone:a", "a.snap", memory(), &Whose { this, owner })
+            not_loaded(
+                e,
+                "phone:a",
+                "a.snap",
+                memory(),
+                &Whose {
+                    this,
+                    owner,
+                    card: None,
+                },
+            )
         };
-        let n = first(Owner::This { listed: true });
+        let n = first(Owner::This { listed: Some(run()) });
         let old = n.old_snapshot.clone().map(|o| *o);
         assert!(old.is_some());
         assert_eq!(n, Notice::old_snapshot(false, old));
@@ -248,16 +304,97 @@ mod tests {
         );
     }
 
+    /// A snapshot among the phone's own, from an earlier run.
+    fn run() -> EarlierRun {
+        earlier_run(
+            "phone:a",
+            "a/snapshots/snap-20251226-120000.snap",
+            Some("Before the trip\n"),
+        )
+    }
+
+    #[test]
+    fn a_snapshot_of_an_earlier_run_is_on_offer_unless_a_start_from_it_would_be_refused() {
+        let run = run();
+        assert_eq!(
+            (run.key.as_str(), run.name.as_str(), run.taken, run.rewind),
+            ("phone:a", "Before the trip", 1_766_750_400, false)
+        );
+        let capture = earlier_run("phone:a", "C:\\a\\snapshots\\rewind-lle-5900000000.snap", None);
+        assert_eq!((capture.name.as_str(), capture.rewind), ("", true));
+        let whose = Whose {
+            this: "Everyday phone".to_owned(),
+            owner: Owner::This {
+                listed: Some(run.clone()),
+            },
+            card: None,
+        };
+        let e = |taken_by, apart| NotOpened {
+            lines: vec!["refusing snapshot: why".to_owned()],
+            taken_by,
+            apart: Some(apart),
+            ..NotOpened::default()
+        };
+        // also one of other settings than this run began with, which the next start has back
+        for apart in [Apart::Phone, Apart::Die, Apart::Options] {
+            let n = not_loaded(e(None, apart), "phone:a", "a.snap", None, &whose);
+            let words = "Snapshot not loaded: it is from an earlier run of Everyday phone. Restore it from Snapshots";
+            assert_eq!(n, Notice::earlier_run(run.clone(), words));
+        }
+        // nor is it offered where the memory card stands in the way
+        let held = Whose {
+            card: Some("Take it out first"),
+            ..whose.clone()
+        };
+        let n = not_loaded(e(None, Apart::Die), "phone:a", "a.snap", None, &held);
+        let words = "Snapshot not loaded: it is from an earlier run of Everyday phone. Take it out first";
+        assert_eq!(n, Notice::error(words));
+        // what the start would be refused for is said while the phone runs, with a phone from its memory
+        let sim = TakenBy::Settings(Settings::default().with(Setting::Sim));
+        for by in [sim, TakenBy::Mode("hle"), TakenBy::Earlier] {
+            let memory = Memory {
+                files: Vec::new(),
+                without_card: false,
+                with_sim: true,
+            };
+            let n = not_loaded(e(Some(by), Apart::Die), "phone:a", "a.snap", Some(memory), &whose);
+            assert!(n.earlier_run.is_none() && n.old_snapshot.is_some(), "{by:?}: {n:?}");
+        }
+        let n = not_loaded(e(Some(sim), Apart::Die), "phone:a", "a.snap", None, &whose);
+        assert_eq!(
+            n,
+            Notice::error("Snapshot not loaded: Everyday phone had other settings when it was taken")
+        );
+        // a damaged file is of no run
+        let damaged = NotOpened {
+            apart: None,
+            ..e(None, Apart::Die)
+        };
+        let n = not_loaded(damaged, "phone:a", "a.snap", None, &whose);
+        assert_eq!(n, Notice::error("Snapshot not loaded: why"));
+    }
+
     #[test]
     fn a_snapshot_of_another_phone_or_run_is_said_to_be_that_by_the_phones_names() {
         let says = |apart, owner| {
             let e = NotOpened {
                 lines: vec!["refusing snapshot: the snapshot was taken on a different die (--flash)".to_owned()],
-                taken_by: None,
                 apart: Some(apart),
+                ..NotOpened::default()
             };
             let this = "Everyday phone".to_owned();
-            not_loaded(e, "phone:a", "a.snap", None, &Whose { this, owner }).text
+            not_loaded(
+                e,
+                "phone:a",
+                "a.snap",
+                None,
+                &Whose {
+                    this,
+                    owner,
+                    card: None,
+                },
+            )
+            .text
         };
         let other = || Owner::Other("My phone".to_owned());
         for (apart, owner, words) in [
@@ -275,17 +412,17 @@ mod tests {
             ),
             (
                 Apart::Phone,
-                Owner::This { listed: true },
+                Owner::This { listed: Some(run()) },
                 "it is from an earlier run of Everyday phone. Restore it from Snapshots",
             ),
             (
                 Apart::Die,
-                Owner::This { listed: true },
+                Owner::This { listed: Some(run()) },
                 "it is from an earlier run of Everyday phone. Restore it from Snapshots",
             ),
             (
                 Apart::Die,
-                Owner::This { listed: false },
+                Owner::This { listed: None },
                 "it is from an earlier run of Everyday phone",
             ),
             (

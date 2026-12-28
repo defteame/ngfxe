@@ -75,6 +75,7 @@ export type {
   DriveList,
   DriveName,
   DriveView,
+  EarlierRun,
   ConfigApplies,
   ConfigGroup,
   ConfigItem,

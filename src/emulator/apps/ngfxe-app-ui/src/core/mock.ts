@@ -266,7 +266,18 @@ import type {
 const slotSize = (mb: number): number => ({ 32: 32_112_640, 64: 64_225_280, 128: 128_450_560 })[mb] ?? 32_112_640;
 
 /** What the demo can be asked to fail at (`MockOptions.fail`). */
-const FAILS = ["snapshot", "older", "delete", "remove", "reset", "clear", "start", "phone"] as const;
+const FAILS = [
+  "snapshot",
+  "older",
+  "earlier",
+  "settings",
+  "delete",
+  "remove",
+  "reset",
+  "clear",
+  "start",
+  "phone",
+] as const;
 type Fail = (typeof FAILS)[number];
 
 export const isFail = (s: string | null): s is Fail => FAILS.some((f) => f === s);
@@ -298,9 +309,10 @@ export interface MockOptions {
    *  empty. */
   noFiles?: boolean;
   /** What the demo fails at (`fail=…`): `snapshot`, a snapshot not saved; `older`, a snapshot not gone on from, as an
-   *  older version's (a phone made from its memory starts); `delete`, a phone not deleted; `remove`, a flash image not
-   *  removed (a file of it open); `reset`, a phone not reset, and `clear`, nothing cleared (a phone open
-   *  in another tab), each said as the core says it; `start`, the core does not start, in the words of a browser lacking
+   *  older version's (a phone made from its memory starts); `earlier`, a snapshot not loaded into the running phone, as
+   *  one from an earlier run, and `settings`, as one of the phone with other settings; `delete`, a phone not deleted;
+   *  `remove`, a flash image not removed (a file of it open); `reset`, a phone not reset, and `clear`, nothing cleared (a
+   *  phone open in another tab), each said as the core says it; `start`, the core does not start, in the words of a browser lacking
    *  what the core needs; `phone`, the phone itself a moment after it runs, which goes on, a capture from before it
    *  kept. */
   fail?: Fail;
@@ -3212,22 +3224,40 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           break;
         }
         case "load_snapshot":
-          if (opts.fail === "older" && p.phoneKey !== null) {
-            // the phone's newest is another version's
-            const [last] = (phoneOf(p.phoneKey)?.snapshots ?? [])
-              .filter((x) => !x.rewind)
-              .sort((a, b) => b.taken - a.taken);
+          if ((opts.fail === "older" || opts.fail === "earlier" || opts.fail === "settings") && p.phoneKey !== null) {
+            // the phone's newest is another version's, or its own from an earlier run, or with other settings then
+            const key = p.phoneKey;
+            const all = phoneOf(key)?.snapshots ?? [];
+            const [last] = all.filter((x) => !x.rewind).sort((a, b) => b.taken - a.taken);
+            const its = c.path == null ? last : all.find((x) => x.file === c.path);
             const file = c.path ?? last?.file;
+            const name = phoneOf(key)?.name ?? "";
+            if (opts.fail === "earlier") {
+              ev.emit("notice", {
+                text: `Snapshot not loaded: it is from an earlier run of ${name}. Restore it from Snapshots`,
+                error: true,
+                earlier_run:
+                  its === undefined
+                    ? null
+                    : { key, file: its.file, name: its.name, taken: its.taken, rewind: its.rewind },
+              });
+              break;
+            }
+            const settings = opts.fail === "settings" ? { settings: ["network", "camera"] } : {};
             ev.emit("notice", {
-              text: "This snapshot can't be loaded: it was made with an older version of ngfxe",
+              text:
+                opts.fail === "settings"
+                  ? `Snapshot not loaded: ${name} had other settings when it was taken`
+                  : "This snapshot can't be loaded: it was made with an older version of ngfxe",
               error: true,
               old_snapshot:
                 file === undefined
                   ? null
                   : {
-                      key: p.phoneKey,
+                      key,
                       file,
                       later: false,
+                      ...settings,
                       without_card: opts.card !== undefined && opts.card !== "none",
                       with_sim: true,
                       lines: ["The snapshot is of another machine behaviour"],

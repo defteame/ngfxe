@@ -2733,6 +2733,33 @@ const SCREENS = {
     });
   },
 
+  // A snapshot of an earlier run loaded into the phone (`fail=earlier`): whether it starts again from it, asked over the
+  // running phone.
+  async "phone-earlier-run"(d) {
+    await d.go({ fail: "earlier" });
+    await d.wait('button[data-product="AB-12"]');
+    await d.press('button[aria-label="Start Everyday phone"]');
+    await d.wait("[data-phone-keys]", 20000);
+    await d.state("phone-earlier-run", async () => {
+      await d.command("Load the last snapshot");
+      await d.wait('[role="alertdialog"]', 5000);
+      await d.shot("phone-earlier-run");
+    });
+  },
+
+  // One of the phone with other settings then (`fail=settings`): which, with no start from it on offer.
+  async "phone-other-settings"(d) {
+    await d.go({ fail: "settings" });
+    await d.wait('button[data-product="AB-12"]');
+    await d.press('button[aria-label="Start Everyday phone"]');
+    await d.wait("[data-phone-keys]", 20000);
+    await d.state("phone-other-settings", async () => {
+      await d.command("Load the last snapshot");
+      await d.wait('[role="dialog"] [role="alert"]', 5000);
+      await d.shot("phone-other-settings");
+    });
+  },
+
   // The emulator that could not start (`fail=start`: the demo core's start refused) and the one still starting
   // (`start=held`: its start never answers), each the page's only view. A demo core without them shows Home: absent.
   async "start-failed"(d) {

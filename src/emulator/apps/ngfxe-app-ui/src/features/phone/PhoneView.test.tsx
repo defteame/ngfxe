@@ -21,6 +21,7 @@ import { outlineOf } from "../../core/mockOutlines";
 import { NO_FEEL, type Feel } from "../../core/haptics";
 import type { SkinView } from "../../core/types";
 import { routeFor } from "../../model/input/keyRoute";
+import { moment } from "../../model/library/words";
 import { freeze, onTestsClock, runningOn, settled } from "../../test/clock";
 import { renderIn, running, started } from "../../test/harness";
 import { SIDE } from "../../model/lights/ambient";
@@ -1571,6 +1572,64 @@ describe("an older version's snapshot loaded into the running phone", () => {
     expect(within(dialog).getByRole("alert")).toHaveTextContent(
       "It was made with the HLE DSP, and this phone has the LLE DSP now. You can make a new phone from it: its memory is as it was that day. The SIM card is as it is now.",
     );
+  });
+});
+
+describe("an earlier run's snapshot loaded into the running phone", () => {
+  it("asks before the phone starts again from it, says what is lost, and keeps Enter on Cancel", async () => {
+    const h = await runningPhone("phone:everyday", { mock: { tickMs: 20, fail: "earlier" } });
+    const user = userEvent.setup();
+    const load = async () => {
+      act(() => {
+        h.store.getState().runCommand("load-last");
+      });
+      return screen.findByRole("alertdialog", { name: "Restore this snapshot?" });
+    };
+    const away = () =>
+      waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+      });
+    const open = vi.spyOn(h.core, "open");
+    const session = h.store.getState().phone?.session;
+    const stage = screen.getByRole("application", { name: /the phone/i });
+    const ask = await load();
+    const { name, taken, file } = h.store.getState().earlierRun ?? { name: "", taken: 0, file: "" };
+    expect(ask).toHaveTextContent(name === "" ? `Snapshot of ${moment(taken)}` : `${name}${moment(taken)}`);
+    // read out as the question's description
+    expect(ask).toHaveAccessibleDescription(
+      expect.stringContaining(
+        "It's from an earlier run of Everyday phone. The phone starts again as it was then, and what it has saved since is lost: contacts, messages, settings and files. A call or transfer under way is cut off.",
+      ),
+    );
+    expect(ask).toHaveTextContent("To be able to come back to the phone as it is now, save a snapshot of it first.");
+    expect(within(ask).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await away();
+    expect(stage).toHaveFocus();
+    await load();
+    await user.keyboard("{Escape}");
+    await away();
+    expect(open).not.toHaveBeenCalled();
+    expect(h.store.getState().phone).toMatchObject({ session, state: "running" });
+    await user.click(within(await load()).getByRole("button", { name: "Restore" }));
+    await away();
+    await waitFor(() => {
+      expect(open).toHaveBeenCalledWith("phone:everyday", expect.anything(), { snapshot: file });
+    });
+    expect(h.store.getState().phone?.session).not.toBe(session);
+  });
+
+  it("where the phone had other settings then, says which instead, with no Restore", async () => {
+    const h = await runningPhone("phone:everyday", { mock: { tickMs: 20, fail: "settings" } });
+    act(() => {
+      h.store.getState().runCommand("load-last");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "This snapshot can't be loaded" });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "This phone had other settings when it was taken: Network, Camera input. To go on from it, set them back in the phone's configuration, then start the phone from this snapshot.",
+    );
+    expect(within(dialog).queryByRole("button", { name: "Restore" })).toBeNull();
+    expect(h.store.getState().earlierRun).toBeNull();
   });
 });
 

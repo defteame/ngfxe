@@ -103,7 +103,7 @@ use self::takes::Takes;
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState};
 use ngfxe_app_model::input::{Input, KeyEdge, KeyKind};
 use ngfxe_app_model::keymap::KeyMap;
-use ngfxe_app_model::options::BuzzerChoice;
+use ngfxe_app_model::options::{BuzzerChoice, PhoneOptions};
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::protocol::CoreStats;
 /// What a phone posts its page ([`Host::post`]): the typed protocol's event, named here for a host outside the core.
@@ -115,7 +115,7 @@ use ngfxe_emu_proto::options::{DspChoice, Rewind, SessionOptions};
 use ngfxe_emu_proto::payload::{Mailbox, RunEnd};
 use ngfxe_emu_proto::position::Notice as PositionNotice;
 use ngfxe_emu_session::surface::{BuzzerTone, PositionRequest};
-use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs, TakenBy, snapshot};
 use ngfxe_host::pace::{PaceRule, Pacer};
 use ngfxe_hostlink::frontend::guest_of;
 use ngfxe_hostlink::links::PUMP;
@@ -426,7 +426,7 @@ fn open_session(options: SessionOptions, inputs: SessionInputs) -> Result<Box<Se
         NotOpened {
             lines,
             taken_by: e.taken_by,
-            apart: None,
+            ..NotOpened::default()
         }
     })
 }
@@ -450,10 +450,13 @@ pub struct NotOpened {
     /// The lines the session printed, then its refusal's.
     pub lines: Vec<String>,
     /// The snapshot it was to go on from is another version of ngfxe's or the other DSP's, and that is why: which.
-    pub taken_by: Option<ngfxe_emu_session::TakenBy>,
+    pub taken_by: Option<TakenBy>,
     /// The snapshot was to load into the running phone, and by its identities it isn't of this run of it: whose, or what
     /// was otherwise.
     pub apart: Option<ngfxe_emu_session::Apart>,
+    /// The head of the snapshot that was to load into the running phone, for what a start from it would say
+    /// (`Phone::start_refused_by`).
+    pub head: Vec<u8>,
 }
 
 impl NotOpened {
@@ -1270,6 +1273,7 @@ impl<E: Opens> Phone<E> {
         self.step_end = None;
         let epoch = self.s.status().epoch;
         let mut refused = None;
+        let head = bytes.get(..snapshot::HEAD).unwrap_or(&bytes).to_vec();
         self.s.command(Command::LoadSnapshot(bytes));
         let mut events = Vec::new();
         self.s.drain_events(&mut events);
@@ -1294,11 +1298,24 @@ impl<E: Opens> Phone<E> {
                 lines: why,
                 taken_by: self.s.load_taken_by(),
                 apart: self.s.load_apart(),
+                head,
             });
         }
         self.publish_frame(h, Show::Always);
         self.publish_status(h, true);
         refused
+    }
+
+    /// Why this phone started again from the snapshot whose head is `head`, its own from an earlier run, would be refused
+    /// ([`Session::start_refused_by`]): its other DSP, or other settings. `None` where it goes on from there. `kept`: the
+    /// phone's options as they are kept now. The camera is the one of these settings that changes while the phone runs,
+    /// so the next start may have another than this one.
+    pub(crate) fn start_refused_by(&self, head: &[u8], kept: &PhoneOptions) -> Option<TakenBy> {
+        let mut next = self.s.options().clone();
+        if self.face.abilities.camera {
+            next.camera.scene = kept.camera_scene();
+        }
+        self.s.start_refused_by(&next, head)
     }
 
     /// One slice and what follows it: what the worker does next.

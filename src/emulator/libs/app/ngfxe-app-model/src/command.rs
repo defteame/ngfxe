@@ -290,6 +290,23 @@ pub struct OldSnapshot {
     pub lines: Vec<String>,
 }
 
+/// A snapshot of the running phone from an earlier run of it ([`Notice::earlier_run`]): it doesn't load into this run, and
+/// the phone started again from it goes on from there (`open` from its file).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct EarlierRun {
+    /// The phone, by its key.
+    pub key: String,
+    /// The snapshot's file.
+    pub file: String,
+    /// The name the person gave it; empty when none.
+    pub name: String,
+    /// When it was taken, seconds since 1970 (0: unknown).
+    pub taken: i64,
+    /// The rewind ring's capture a failure left (not the person's).
+    pub rewind: bool,
+}
+
 /// A line for the window's foot.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -313,6 +330,12 @@ pub struct Notice {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub old_snapshot: Option<Box<OldSnapshot>>,
+    /// The snapshot that did not load into the running phone is this phone's own, from an earlier run: the phone runs on
+    /// as it was, and started again from the snapshot it goes on from there, with the settings and the DSP it has now.
+    /// None on every other notice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub earlier_run: Option<Box<EarlierRun>>,
     /// The answer to a command the person gave, come in the phone's own time (what its user said to a position
     /// request): shown as the answer to a command is.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
@@ -343,6 +366,7 @@ impl Notice {
             options_not_kept: None,
             not_deleted: None,
             old_snapshot: None,
+            earlier_run: None,
             late: false,
         }
     }
@@ -356,6 +380,7 @@ impl Notice {
             options_not_kept: None,
             not_deleted: None,
             old_snapshot: None,
+            earlier_run: None,
             late: false,
         }
     }
@@ -369,6 +394,7 @@ impl Notice {
             options_not_kept: Some(key.to_owned()),
             not_deleted: None,
             old_snapshot: None,
+            earlier_run: None,
             late: false,
         }
     }
@@ -387,6 +413,7 @@ impl Notice {
             options_not_kept: None,
             not_deleted: Some(what),
             old_snapshot: None,
+            earlier_run: None,
             late: false,
         }
     }
@@ -417,6 +444,16 @@ impl Notice {
         }
     }
 
+    /// A snapshot that did not load into the running phone, its own from an earlier run (`run`): an error, `text` saying
+    /// so.
+    #[must_use]
+    pub fn earlier_run(run: EarlierRun, text: impl Into<String>) -> Notice {
+        Notice {
+            earlier_run: Some(Box::new(run)),
+            ..Notice::error(text)
+        }
+    }
+
     /// This notice as the late answer to a command ([`Notice::late`]).
     #[must_use]
     pub fn as_late(self) -> Notice {
@@ -442,6 +479,28 @@ mod tests {
         assert!(n.error);
         let back: Notice = serde_json::from_str(&serde_json::to_string(&n).unwrap()).unwrap();
         assert_eq!(back, n);
+    }
+
+    #[test]
+    fn a_snapshot_of_an_earlier_run_is_named_for_a_start_from_it() {
+        let run = EarlierRun {
+            key: "phone:a".to_owned(),
+            file: "a.snap".to_owned(),
+            name: "Before the trip".to_owned(),
+            taken: 1_766_750_400,
+            rewind: false,
+        };
+        let n = Notice::earlier_run(run.clone(), "Snapshot not loaded: why");
+        let json = serde_json::to_string(&n).unwrap();
+        assert_eq!(
+            json,
+            concat!(
+                r#"{"text":"Snapshot not loaded: why","error":true,"earlier_run":{"key":"phone:a","file":"a.snap","#,
+                r#""name":"Before the trip","taken":1766750400,"rewind":false}}"#
+            )
+        );
+        assert_eq!(n.earlier_run.as_deref(), Some(&run));
+        assert_eq!(serde_json::from_str::<Notice>(&json).unwrap(), n);
     }
 
     #[test]

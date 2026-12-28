@@ -21,7 +21,8 @@
 // `--case older`: a snapshot as another version of ngfxe took it: refused by the state the page offers a phone from, with
 // nothing of its phone changed; the phone made from it has the memory in the snapshot, not the first one's of today.
 // `--case whose`: a snapshot loaded into another phone, or into its own in a later run: refused in words that name the
-// phones, and the phone runs on.
+// phones, and the phone runs on. Its own is named for a start of the phone from it, which goes on, unless the phone's
+// settings as they are now are others: then the refusal says which.
 // `--case captures` (images whose phone fails again and again): a phone keeps the newest two captures from before its
 // failures, each named for when it failed; the oldest goes once the new one is stored, and the image kept for it alone
 // with it, but not one that a snapshot saved in the same session needs, which starts; one an earlier version left,
@@ -36,7 +37,7 @@ import { basename } from "node:path";
 import { gunzipSync } from "node:zlib";
 
 import type { NgfxeCore } from "../src/api.ts";
-import type { PhoneOptions } from "../src/generated/protocol.ts";
+import type { Notice, PhoneOptions } from "../src/generated/protocol.ts";
 import { finish, opt, startNodeCore } from "./node-core.ts";
 import { installOpfs, opfsFiles } from "./opfs.ts";
 
@@ -428,27 +429,56 @@ if (which === "whole") {
     written(m, one, 1);
   });
   /** What the running phone says of the snapshot `path` it does not take. */
-  const says = async (path: string): Promise<string> => {
-    const said: string[] = [];
+  const refused = async (path: string): Promise<Notice> => {
+    const said: Notice[] = [];
     const off = core.on("notice", (e) => {
-      if (e.error) said.push(e.text);
+      if (e.error) said.push(e);
     });
     core.command({ cmd: "load_snapshot", path });
     await until(() => said.length > 0);
     off();
-    return said.join(" | ");
+    return said[0] ?? { text: "nothing", error: false };
   };
+  // a run with the network the other way
+  const other = { ...options, network: !options.network };
+  await core.open(one.key, other);
+  const alone = await saved("Alone");
+  await closed();
+  await again((m) => {
+    written(m, one, 2);
+  });
   await core.open(one.key, options);
   const later = await saved("Later");
-  same(
-    "an_earlier_run",
-    await says(oneSnap),
-    "Snapshot not loaded: it is from an earlier run of One. Restore it from Snapshots",
-  );
+  const run = await refused(oneSnap);
+  same("an_earlier_run", run.text, "Snapshot not loaded: it is from an earlier run of One. Restore it from Snapshots");
+  const at = run.earlier_run?.taken ?? 0;
+  same("offered_as_a_start", run.earlier_run, {
+    key: one.key,
+    file: oneSnap,
+    name: "Before",
+    taken: at,
+    rewind: false,
+  });
+  check("when_it_was_taken", at > 1_700_000_000, at);
+  const had = "Snapshot not loaded: One had other settings when it was taken";
+  /** The refusal of `path` for the phone's settings: the words, the settings named, and no start on offer. */
+  const settings = async (path: string) => {
+    const n = await refused(path);
+    return [n.text, n.old_snapshot?.settings, n.earlier_run ?? null];
+  };
+  same("other_settings", await settings(alone), [had, ["network"], null]);
+  // a picture put before the running phone's camera: the next start has it, the first run had not
+  core.remember(one.key, { ...options, camera: "file", camera_file: "camera/cat.png" });
+  await core.refresh();
+  same("the_camera_since", await settings(oneSnap), [had, ["camera"], null]);
+  core.remember(one.key, options);
+  await core.refresh();
+  same("the_camera_back", (await refused(oneSnap)).earlier_run?.file, oneSnap);
   await closed();
+  same("the_start_goes_on", await refusal(one, oneSnap), "");
   await core.open(two.key, options);
   await until(() => (core.status?.steps ?? 0) > 0);
-  same("another_phone", await says(later), "Snapshot not loaded: it belongs to One, not to Two");
+  same("another_phone", (await refused(later)).text, "Snapshot not loaded: it belongs to One, not to Two");
   const steps = core.status?.steps ?? 0;
   await until(() => (core.status?.steps ?? 0) > steps);
   check("runs_on", (core.status?.steps ?? 0) > steps, core.status?.steps);

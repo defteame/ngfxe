@@ -636,13 +636,7 @@ impl PhoneOptions {
             o.battery.cell = Some(self.battery_percent.to_string());
         }
         if board.camera {
-            match self.camera {
-                // asked for on demand: the session opens with the test card, and the host pushes what the camera sees
-                CameraChoice::Ask | CameraChoice::Pattern => {}
-                CameraChoice::None => o.camera.scene = Some("none".to_owned()),
-                CameraChoice::File => o.camera.scene = Some(self.camera_file.clone()),
-                CameraChoice::Live => o.camera.scene = Some(ngfxe_emu_proto::options::LIVE.to_owned()),
-            }
+            o.camera.scene = self.camera_scene();
         }
         if !self.sound {
             o.outputs.mute = true;
@@ -687,6 +681,18 @@ impl PhoneOptions {
                 .push(ngfxe_emu_proto::options::Fitted::new("pop-port", POP_PORT_LINE));
         }
         o.run.interactive = true;
+    }
+
+    /// What a phone with a camera starts with in front of it (`--camera`); none for the test card.
+    #[must_use]
+    pub fn camera_scene(&self) -> Option<String> {
+        match self.camera {
+            // asked for on demand: the session opens with the test card, and the host pushes what the camera sees
+            CameraChoice::Ask | CameraChoice::Pattern => None,
+            CameraChoice::None => Some("none".to_owned()),
+            CameraChoice::File => Some(self.camera_file.clone()),
+            CameraChoice::Live => Some(ngfxe_emu_proto::options::LIVE.to_owned()),
+        }
     }
 
     /// Whether the phone keeps LLE mode's whole sounds: its choice ([`PhoneOptions::keep_sounds`]), else its host's

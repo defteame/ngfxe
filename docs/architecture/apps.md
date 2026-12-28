@@ -196,6 +196,13 @@ runs on, the apps offer the same action, and the new phone waits on Home. So is 
 (`lle`) or with other settings (`settings`: the operator network, the SIM card, the battery, the camera), which it goes on
 from once they are set back. The snapshot holds a hash of them alone, so the session tries what the apps offer to name them.
 
+A snapshot from an earlier run of the phone names another start die, so it doesn't load into the running phone either.
+The notice then names it as one the phone can be started from (`earlier_run`), and both apps ask whether to restart the
+phone from it. A restart that the other DSP or other settings would refuse isn't offered: the session says so while the
+phone still runs (`Session::start_refused_by`), and the notice carries `old_snapshot` instead. Nor is it where the start
+would have to put another memory card in the slot and one lies taken out already (`kept::card_in_the_way`): the notice
+says to take the card out first.
+
 ### The web app
 
 `src/emulator/apps/ngfxe-app-ui` is [React](https://react.dev) and strict TypeScript, built with

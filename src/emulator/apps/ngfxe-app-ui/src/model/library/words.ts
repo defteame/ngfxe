@@ -47,7 +47,7 @@ export function moment(unix: number): string {
 }
 
 /** A snapshot's name: its own, else its time. */
-export function snapshotName(s: SnapshotInfo): string {
+export function snapshotName(s: Pick<SnapshotInfo, "name" | "taken" | "rewind">): string {
   if (s.rewind) return BEFORE_FAILURE;
   return s.name !== "" ? s.name : `Snapshot of ${moment(s.taken)}`;
 }

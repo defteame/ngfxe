@@ -480,19 +480,24 @@ impl Core {
     }
 
     /// The snapshot `file` did not load into the running phone: why, with the memory in another version's snapshot of it
-    /// offered as a phone of its own.
-    pub(super) fn snapshot_not_loaded(&mut self, e: crate::driver::NotOpened, file: &str) {
+    /// offered as a phone of its own, and one from an earlier run as a start of this phone from there.
+    pub(super) fn snapshot_not_loaded(&mut self, mut e: crate::driver::NotOpened, file: &str) {
         let Some(dir) = self.phone.as_ref().map(|p| PhoneDir::new(PathBuf::from(p.dir()))) else {
             return;
         };
-        let offered = e.taken_by.is_some() && Self::snapshot_in(&dir, file);
-        let memory = offered.then(|| self.memory_of(&dir, file).ok()).flatten();
         let key = cards::phone_key(&dir.slug());
         let whose = if e.asks_whose() {
             self.whose(&dir, file)
         } else {
             crate::snapshot_memory::Whose::default()
         };
+        // what a start from there would be refused for, looked at while the phone still runs
+        if e.taken_by.is_none() && whose.listed().is_some() {
+            let kept = dir.options(&self.recent.defaults);
+            e.taken_by = self.phone.as_ref().and_then(|p| p.start_refused_by(&e.head, &kept));
+        }
+        let offered = e.taken_by.is_some() && Self::snapshot_in(&dir, file);
+        let memory = offered.then(|| self.memory_of(&dir, file).ok()).flatten();
         self.notice(crate::snapshot_memory::not_loaded(e, &key, file, memory, &whose));
     }
 
@@ -508,9 +513,13 @@ impl Core {
         let this = name(&slug).unwrap_or_default();
         let image = self.phone_row(&cards::phone_key(&slug));
         let image = image.map_or_else(|| dir.die(), |(img, _)| img.path);
-        let owner = if snapshot_named(dir, Path::new(file), &image).is_some() {
+        let mut card = None;
+        let owner = if let Some(die) = snapshot_named(dir, Path::new(file), &image) {
+            card = self.card_in_the_way(dir, Path::new(file), &die);
+            let given = std::fs::read_to_string(folder::snapshot_name_file(file)).ok();
+            let run = crate::snapshot_memory::earlier_run(&cards::phone_key(&slug), file, given.as_deref());
             Owner::This {
-                listed: Self::snapshot_in(dir, file),
+                listed: Self::snapshot_in(dir, file).then_some(run),
             }
         } else {
             let others = self.folders.iter().filter(|f| f.slug != slug);
@@ -522,7 +531,19 @@ impl Core {
                 })
                 .map_or(Owner::Unknown, Owner::Other)
         };
-        Whose { this, owner }
+        Whose { this, owner, card }
+    }
+
+    /// What the running phone in `dir`, started again from its snapshot `file`, taken on the start die `die`, would be
+    /// refused with for its memory card (`crate::kept::card_in_the_way`).
+    fn card_in_the_way(&self, dir: &PhoneDir, file: &Path, die: &Path) -> Option<&'static str> {
+        use ngfxe_emu_session::open::media::{MMC, beside};
+        if !dir.card_out().exists() || !dir.options(&self.recent.defaults).keep_state {
+            return None;
+        }
+        let now = self.phone.as_ref()?.memory_card()?;
+        let laid = launch::read_from(Path::new(&beside(&die.display().to_string(), MMC))).ok();
+        crate::kept::card_in_the_way(&std::fs::read(file).ok()?, laid.as_deref(), &now)
     }
 
     /// Where the flash image the phone's snapshot `file` holds is read from, if it is one of that phone's.

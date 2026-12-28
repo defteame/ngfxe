@@ -639,7 +639,6 @@ impl<E: Opens> Phone<E> {
     }
 
     /// The memory card as the session holds it now; `None` with none in.
-    #[cfg(target_arch = "wasm32")]
     #[must_use]
     pub fn memory_card(&self) -> Option<ngfxe_card::Image> {
         self.s.memory_card()

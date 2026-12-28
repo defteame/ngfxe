@@ -1210,6 +1210,46 @@ describe("where Stop leads: Home, whichever page the phone was started from", ()
     expect(h.store.getState().oldSnapshot).toBeNull();
   });
 
+  it("an earlier run's snapshot loaded into the running phone: asked, and the phone starts again from it only then", async () => {
+    const h = await started({ tickMs: 20, fail: "earlier" });
+    await h.store.getState().startPhone("phone:everyday");
+    await running(h);
+    const { list } = await h.core.snapshots("phone:everyday");
+    const newest = list.find((s) => !s.rewind);
+    const open = vi.spyOn(h.core, "open");
+    const close = vi.spyOn(h.core, "closePhone");
+    const load = async () => {
+      h.store.getState().runCommand("load-last");
+      await vi.waitFor(() => {
+        expect(h.store.getState().earlierRun).not.toBeNull();
+      });
+    };
+    await load();
+    // its question says it, and no toast beside it; the phone runs on
+    expect(h.store.getState().earlierRun).toMatchObject({ key: "phone:everyday", file: newest?.file });
+    expect(h.store.getState().notice?.text ?? "").not.toMatch(/snapshot/i);
+    h.store.getState().closeEarlierRun();
+    expect(h.store.getState().earlierRun).toBeNull();
+    // asked again, over the question that still stands: nothing is restored by the command itself
+    await load();
+    h.store.getState().runCommand("load-last");
+    await vi.waitFor(() => {
+      expect(h.store.getState().earlierRun).not.toBeNull();
+    });
+    expect(open).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    h.store.getState().restoreSnapshot(h.store.getState().earlierRun?.file ?? "");
+    expect(h.store.getState().earlierRun).toBeNull();
+    await vi.waitFor(() => {
+      expect(open).toHaveBeenCalledWith("phone:everyday", expect.anything(), { snapshot: newest?.file });
+    });
+    await running(h);
+    // stopped with the question open: gone with the phone
+    await load();
+    h.store.getState().stop(true);
+    expect(h.store.getState().earlierRun).toBeNull();
+  });
+
   it("a phone stopped while it opens, then refused: nothing is waited for", async () => {
     const h = await started({ tickMs: 20 });
     let refuse: (e: Error) => void = () => undefined;

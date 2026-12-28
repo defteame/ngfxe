@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use ngfxe_app_model::command::{Notice, PhoneState};
-use ngfxe_app_model::folder::{GZ, REPLAY_LOG, START_DIE, START_HASH};
+use ngfxe_app_model::folder::{GZ, REPLAY_LOG, START_DIE, START_HASH, snapshot_name_file};
 use ngfxe_app_model::options::{KEEP_SOUNDS_WEB, PhoneOptions, SimChoice, computer_time};
 use ngfxe_app_proto::library::RestartFrom;
 use ngfxe_app_proto::protocol::{DspMode, Event};
@@ -40,7 +40,7 @@ use ngfxe_app_shell::kept;
 use ngfxe_app_shell::launch as plan;
 use ngfxe_app_shell::library;
 use ngfxe_app_shell::startdie;
-use ngfxe_app_shell::web::library::{KeptDie, kept_die};
+use ngfxe_app_shell::web::library::{KeptDie, kept_die, phone_options};
 use ngfxe_app_shell::web::phones::{record_of, write_record};
 use ngfxe_app_shell::web::store::{Store, SyncFile};
 
@@ -302,9 +302,13 @@ async fn whose(w: &Shared, store: &Store, dir: &PhoneDir, snap: &str) -> crate::
     let image = Box::pin(row(w, store, &phone_key(dir.slug()))).await;
     let image = image.map_or_else(|| dir.die(), |(img, _)| img.path.display().to_string());
     let this = record_of(store, dir).await.map(|r| r.name).unwrap_or_default();
-    let mut owner = Owner::Unknown;
-    if Box::pin(snapshot_start(store, dir, snap, &image)).await.is_some() {
-        owner = Owner::This { listed: true };
+    let (mut owner, mut card) = (Owner::Unknown, None);
+    if let Some((die, _)) = Box::pin(snapshot_start(store, dir, snap, &image)).await {
+        card = Box::pin(card_in_the_way(w, store, dir, snap, &die)).await;
+        let given = store.read(&snapshot_name_file(snap)).await.ok().flatten();
+        let given = given.map(|b| String::from_utf8_lossy(&b).into_owned());
+        let run = crate::snapshot_memory::earlier_run(&phone_key(dir.slug()), snap, given.as_deref());
+        owner = Owner::This { listed: Some(run) };
     } else if let Some(die) = die_named(store, snap).await {
         for (slug, is_dir) in store.list(PHONES).await.unwrap_or_default() {
             let other = PhoneDir::of(&slug);
@@ -317,7 +321,21 @@ async fn whose(w: &Shared, store: &Store, dir: &PhoneDir, snap: &str) -> crate::
             }
         }
     }
-    Whose { this, owner }
+    Whose { this, owner, card }
+}
+
+/// What the running phone in `dir`, started again from its snapshot `snap`, taken on the start die `die`, would be refused
+/// with for its memory card (`crate::kept::card_in_the_way`).
+async fn card_in_the_way(w: &Shared, store: &Store, dir: &PhoneDir, snap: &str, die: &str) -> Option<&'static str> {
+    use ngfxe_emu_session::open::media::{MMC, beside};
+    let base = w.borrow().recent.defaults.clone();
+    if !super::media::card_out(store, dir).await || !phone_options(store, dir, &base).await.keep_state {
+        return None;
+    }
+    let now = crate::web::with_phone(w, |p, _| p.memory_card()).flatten()?;
+    let laid = read_kept(store, &beside(die, MMC)).await.ok().flatten();
+    let file = store.read(snap).await.ok().flatten()?;
+    crate::kept::card_in_the_way(&file, laid.as_deref(), &now)
 }
 
 /// A replay folder's start as a snapshot restores onto it (`startdie::Start`): its die's hash ([`start_hash`]) and the
@@ -1580,21 +1598,29 @@ pub(in crate::web) async fn load_snapshot(w: &Shared, path: Option<String>) {
         Ok(Some(b)) => {
             let loaded = crate::web::with_phone(w, |p, host| (p.load(&path, b, host), p.dir().to_owned()));
             schedule(w);
-            let Some((Some(e), dir)) = loaded else { return };
-            // another version's snapshot: the memory in it is offered as a phone of its own
+            let Some((Some(mut e), dir)) = loaded else { return };
             let dir = PhoneDir { path: dir };
             let key = phone_key(dir.slug());
+            let whose = if e.asks_whose() {
+                Box::pin(whose(w, &store, &dir, &path)).await
+            } else {
+                crate::snapshot_memory::Whose::default()
+            };
+            // its own from an earlier run: what a start from there would be refused for, looked at while the phone still
+            // runs
+            if e.taken_by.is_none() && whose.listed().is_some() {
+                let base = w.borrow().recent.defaults.clone();
+                let kept = phone_options(&store, &dir, &base).await;
+                e.taken_by = crate::web::with_phone(w, |p, _| p.start_refused_by(&e.head, &kept)).flatten();
+            }
+            // another version's snapshot, or one the phone would not go on from as it is set: the memory in it is offered
+            // as a phone of its own
             let memory = match e.taken_by {
                 Some(_) => {
                     let read = crate::web::phones::memory_of(w, &store, &dir, (&key, &path));
                     Box::pin(read).await.ok()
                 }
                 None => None,
-            };
-            let whose = if e.asks_whose() {
-                Box::pin(whose(w, &store, &dir, &path)).await
-            } else {
-                crate::snapshot_memory::Whose::default()
             };
             // the phone it was for stopped while its files were read: nothing is said of it over the next one
             if crate::web::with_phone(w, |p, _| p.dir() == dir.path) != Some(true) {

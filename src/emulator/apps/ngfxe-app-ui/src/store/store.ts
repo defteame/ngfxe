@@ -881,6 +881,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       closing: false,
       notice: null,
       oldSnapshot: null,
+      earlierRun: null,
       keymap: null,
       shortcuts: [],
       monitorDpi: null,
@@ -1212,6 +1213,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           message: { text: `Starting ${name}…`, error: false },
           notice: null,
           oldSnapshot: null,
+          earlierRun: null,
           dialog: null,
           // the menu at Actions, whichever section the last phone was left at
           menu: { ...get().menu, section: "actions", group: null },
@@ -1281,6 +1283,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           dialog: null,
           notice: null,
           oldSnapshot: null,
+          earlierRun: null,
           phone: {
             ...p,
             started: { camera: options.camera, mic_file: options.mic_file },
@@ -1539,6 +1542,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           dialog: null,
           notice: null,
           oldSnapshot: null,
+          earlierRun: null,
           closing: !refused,
           // a Save of the phone waiting for its listing ends at the close's (`../model/options/saved.ts`)
           savesWaiting: startedOrStopped(get().savesWaiting, p.key),
@@ -1731,6 +1735,12 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           set({ oldSnapshot: n.old_snapshot });
           return;
         }
+        // its own from an earlier run: whether the phone is to go on from there is asked
+        if (n.earlier_run && get().phone) {
+          answerUntil = 0;
+          set({ earlierRun: n.earlier_run });
+          return;
+        }
         if (!get().phone) {
           // a snapshot not loaded into a phone that has stopped since: of no matter now
           if (noticeSubject(n.text) !== "load") get().say(n.text, n.error);
@@ -1749,6 +1759,10 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
 
       closeOldSnapshot() {
         set({ oldSnapshot: null });
+      },
+
+      closeEarlierRun() {
+        set({ earlierRun: null });
       },
 
       reloadKeymap() {

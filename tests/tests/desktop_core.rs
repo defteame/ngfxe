@@ -1990,6 +1990,83 @@ fn a_snapshot_of_another_phone_or_run_says_whose_it_is() {
     p.core.stop();
 }
 
+/// A snapshot of an earlier run loaded into the running phone: the refusal names it for a start of the phone from there,
+/// where the phone with its settings as they are now goes on from it. Where that start would be refused, for the other DSP
+/// or other settings, one changed while the phone runs among them, the refusal says so instead, with a phone of the
+/// snapshot's memory on offer. The phone runs on each time. No firmware: the image is the synthetic phone's.
+#[test]
+fn a_snapshot_of_an_earlier_run_is_offered_as_a_start_unless_that_would_be_refused() {
+    let scratch = TempDir::new("desktop-core-earlier-run").expect("a scratch directory");
+    let d = scratch.path();
+    let image = d.join("mine.nor");
+    std::fs::write(&image, ngfxe_tests::premade::running_die(1)).unwrap();
+    let mut p = start_with(d, Some(&image), None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let lib = identified(&mut p);
+    let mut options = lib["defaults"].clone();
+    options["keep_state"] = json!(true);
+    p.send(json!({ "type": "make_phone", "image": lib["images"][0]["key"], "name": "One", "options": options, "dsp": "hle" }));
+    let (key, _) = made(&mut p);
+    let folder = d.join("data").join("phones").join(key.trim_start_matches("phone:"));
+    let refused = |p: &mut Page, snap: &str| {
+        p.send(json!({ "type": "phone", "cmd": "load_snapshot", "path": snap }));
+        p.until("the load refused", T, |e| e["type"] == "notice" && e["error"] == true)
+    };
+    // three runs, each from a flash of its own, the second without the network
+    power_on(&mut p, &key, &options, json!("kept"), "hle");
+    let first = saved_snapshot(&mut p, "First run");
+    close(&mut p);
+    written_to(&folder, 1);
+    let mut alone = options.clone();
+    alone["network"] = json!(!options["network"].as_bool().unwrap());
+    power_on(&mut p, &key, &alone, json!("kept"), "hle");
+    let second = saved_snapshot(&mut p, "Second run");
+    close(&mut p);
+    written_to(&folder, 2);
+    power_on(&mut p, &key, &options, json!("kept"), "hle");
+    let offered = |p: &mut Page| {
+        let n = refused(p, &first);
+        let run = &n["earlier_run"];
+        assert_eq!(
+            (&run["key"], &run["file"], &run["name"], &run["rewind"]),
+            (&json!(key), &json!(first), &json!("First run"), &json!(false)),
+            "{n}"
+        );
+        assert!(run["taken"].as_i64().is_some_and(|t| t > 1_700_000_000), "{n}");
+        assert!(n["old_snapshot"].is_null(), "{n}");
+    };
+    let settings = |n: &Value, names: &[&str]| {
+        assert_eq!(
+            n["text"],
+            "Snapshot not loaded: One had other settings when it was taken"
+        );
+        assert_eq!(n["old_snapshot"]["settings"], json!(names), "{n}");
+        assert!(n["earlier_run"].is_null(), "{n}");
+    };
+    offered(&mut p);
+    settings(&refused(&mut p, &second), &["network"]);
+    // a picture put before the running phone's camera: the next start has it, the first run had not
+    let mut picture = options.clone();
+    picture["camera"] = json!("file");
+    picture["camera_file"] = json!(d.join("cat.png"));
+    p.send(json!({ "type": "remember", "key": key, "options": picture }));
+    settings(&refused(&mut p, &first), &["camera"]);
+    p.send(json!({ "type": "remember", "key": key, "options": options }));
+    offered(&mut p);
+    let _ = saved_snapshot(&mut p, "Still running");
+    close(&mut p);
+    power_on(&mut p, &key, &options, json!("kept"), "lle");
+    let n = refused(&mut p, &first);
+    assert_eq!(n["old_snapshot"]["lle"], false, "{n}");
+    assert!(n["earlier_run"].is_null(), "{n}");
+    close(&mut p);
+    // what was offered goes on
+    power_on(&mut p, &key, &options, json!({ "snapshot": first }), "hle");
+    close(&mut p);
+    p.core.stop();
+}
+
 /// A phone made from a person's own firmware file, which a session lays on its board's memory: a snapshot of its first
 /// session starts and exports after later ones too. It names the die as it was laid, which the file's own bytes are
 /// not. No firmware: the file is the synthetic phone's.
