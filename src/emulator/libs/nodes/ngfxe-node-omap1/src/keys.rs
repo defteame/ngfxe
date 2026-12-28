@@ -230,10 +230,14 @@ impl Omap1Node {
         if any { Applied::Nothing } else { Applied::Unsupported }
     }
 
-    /// Where switch `id` stands: the lid's, as the keyboard's controller has it.
+    /// Where switch `id` stands: the lid's, as the keyboard's controller has it; the battery door's, as its pin does.
     pub(crate) fn switch_at(&self, id: u16) -> Option<u8> {
-        let keyboard = self.fab().d.keyboard.as_ref().filter(|_| id == LID)?;
-        Some(u8::from(keyboard.lid_open()))
+        let d = &self.fab().d;
+        match id {
+            LID => d.keyboard.as_ref().map(|k| u8::from(k.lid_open())),
+            DOOR => d.door.map(|pin| u8::from(d.mpuio.input >> pin & 1 != 0)),
+            _ => None,
+        }
     }
 
     /// Moves key `wire`. Whether it moved.

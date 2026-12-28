@@ -979,12 +979,14 @@ fn a_program_hears_the_battery_s_door() {
     let door = |position| Input::Switch { id: DOOR, position };
     run(&mut n, ms(2));
     assert_eq!((word(&n, RESULT), word(&n, RESULT + 4)), (0, 0), "closed");
+    assert_eq!((n.switch(DOOR), n.switch(LID)), (Some(0), None));
     assert_eq!(n.input(&door(0)), Applied::Nothing);
     for (position, how, pins, t) in [(1, "opened", PIN, 4), (0, "closed", 0, 6)] {
         let Applied::Done { line: Some(line) } = n.input(&door(position)) else {
             panic!("the door moves")
         };
         assert!(line.ends_with(&format!(" battery door {how}")), "{line}");
+        assert_eq!(n.switch(DOOR), Some(position));
         assert_eq!(n.input(&door(position)), Applied::Nothing);
         run(&mut n, ms(t));
         assert_eq!((word(&n, RESULT), word(&n, RESULT + 4)), (pins, PIN), "{how}");
@@ -1105,7 +1107,7 @@ fn a_touch_screen_needs_its_display_and_its_chip_select() {
 }
 
 /// The lid is open on a new node, and where it was put last on one that was saved and loaded. A node without the
-/// keyboard's controller has no lid, and no node a second switch.
+/// keyboard's controller has no lid.
 #[test]
 fn the_lid_is_told_as_it_stands() {
     let mut a = support::keyed_node_of(reads_the_keyboard());
