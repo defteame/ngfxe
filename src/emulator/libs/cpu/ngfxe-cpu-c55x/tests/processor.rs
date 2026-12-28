@@ -231,9 +231,9 @@ fn the_units_register_without_clashes() {
         }
     }
     let n = t.implemented();
-    // every instruction row has its semantics: Table 6-1's and the Lead3's delta rows, all but the qualifier and stop
-    // rows -- pinned, so a row that loses its handler fails here
-    assert_eq!(n, 395, "{n} rows implemented of {}", ROWS.len());
+    // every instruction row has its semantics: Table 6-1's, the Lead3's delta rows and the tools' form, all but the
+    // qualifier and stop rows -- pinned, so a row that loses its handler fails here
+    assert_eq!(n, 396, "{n} rows implemented of {}", ROWS.len());
 }
 
 #[test]

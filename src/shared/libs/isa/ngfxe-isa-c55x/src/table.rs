@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The encoding table as data: one [`Row`] per opcode row of SPRU374G Table 6-1 ("Instruction Set Opcodes", pp. 6-2 to
-//! 6-14, 393 rows) and one per Lead3 delta, each with its citation and evidence tag.
+//! 6-14, 393 rows), one per Lead3 delta, and one for the form TI's tools write that the table prints otherwise, each
+//! with its citation and evidence tag.
 //!
 //! The bit notation is this crate's own, not the manual's: TI's field letters are ambiguous across rows (`D` is
 //! an accumulator, a register nibble or a data address; `S` a source, a shift or part of `SHIFTW`), so each field
@@ -21,11 +22,13 @@
 //! family: `SUB ACx, dbl(Lmem), ACy` (`… SSDD 010x`) and `MOV XAsrc, dbl(Lmem)` (`… XSSS 0101`) on a low nibble
 //! `0101`; `MOV dbl(Lmem), pair(TAx)` (`… FDDD 111x`) and `MOV dbl(Lmem), XAdst` (`… XDDD 1111`) on `1111` (SPRU374G
 //! Table 6-1 p. 6-13, and each instruction's own page). The decoder takes the row with more fixed bits (the `XA…` one)
-//! \[S\]: the assembler writes a reserved `x` as 0. `tests/table.rs` holds that these are the only overlaps.
+//! \[S\]: the assembler writes a reserved `x` as 0. The tools' form of `MOV XAsrc, dbl(Lmem)` ([`Cite::Tools`]) lies
+//! the same way in the reserved bits of `MOV RETA, dbl(Lmem)` (`0xEB`, `… xxxx 01xx`), and wins the same way.
+//! `tests/table.rs` holds that these three are the only overlaps.
 //!
 //! Row ids are stable: a row's index in [`ROWS`] ([`crate::decode::RowId`]) is its id, and it never changes.
-//! Table 6-1's 393 rows keep the manual's order (ids 0–392, pp. 6-2 to 6-14), the Lead3 rows follow in the order they
-//! were adopted (393 on), a new row is only ever appended, and a corrected pattern or template keeps its row's id.
+//! Table 6-1's 393 rows keep the manual's order (ids 0–392, pp. 6-2 to 6-14), the others follow in the order they were
+//! adopted (393 on), a new row is only ever appended, and a corrected pattern or template keeps its row's id.
 //! Claim a row by its id, not by its pattern. `tests/table.rs` pins every row's id, pattern and template to a digest, so
 //! no change to a row lands unannounced.
 
@@ -180,6 +183,9 @@ pub enum Cite {
     /// A Lead3 delta, a form the firmware uses that SPRU374G does not assign: the id (`L3-…`) of the delta register's
     /// row that holds its evidence (`ngfxe_c55x_deltas::entry`).
     Delta(&'static str),
+    /// A form TI's own tools write for a revision-2 core where Table 6-1 prints another: the id (`R2-…`) of the delta
+    /// register's row that holds its evidence. A row of revision 2's reading alone ([`crate::decode::Rows::Rev2`]).
+    Tools(&'static str),
 }
 
 /// The longest opcode a row has (the `BCC P24`/`CALLCC P24` rows: 5 bytes).
@@ -324,6 +330,11 @@ const fn delta(bits: &'static str, syntax: &'static str, flow: Flow, d: &'static
     compile(bits, syntax, flow, Role::Insn, Cite::Delta(d), tag)
 }
 
+/// A form TI's tools write for a revision-2 core that Table 6-1 prints otherwise ([`Cite::Tools`]).
+const fn tools(bits: &'static str, syntax: &'static str, flow: Flow, d: &'static str, tag: Tag) -> Row {
+    compile(bits, syntax, flow, Role::Insn, Cite::Tools(d), tag)
+}
+
 /// The Lead3's soft-dual packet row ([`Role::SoftDual`]): its three leading bytes (the head, the two operand-field
 /// bytes); the packet's length is its two instructions' ([`crate::soft_dual`]).
 const fn packet(bits: &'static str, syntax: &'static str, d: &'static str) -> Row {
@@ -333,6 +344,10 @@ const fn packet(bits: &'static str, syntax: &'static str, d: &'static str) -> Ro
 /// The soft-dual packet (heads `0x8A`–`0x8F`): two instructions in one encoding, run as a parallel pair.
 /// Its delta-register row.
 pub const L3_SD: &str = "L3-SD-FAMILY";
+
+/// `MOV XAsrc, dbl(Lmem)` under the head `0xEB`, as TI's assembler writes it for a revision-2 core.
+/// Its delta-register row.
+pub const R2_XA_STORE: &str = "R2-XA-STORE";
 
 /// `MOV k7, MDP05/MDP67`: the `MOV k7, DPH` family's codes `0001`/`0010`, which SPRU374G leaves out (it assigns `0000`
 /// DPH, `0011` PDP, `0100`–`0110` BKxx, `1000`–`1010` CSR/BRCx).
@@ -1374,9 +1389,17 @@ pub const ROWS: &[Row] = &[
         Tag::S,
     ),
     delta("0101111E 01kkkkkk", "COPR {k}", Flow::Seq, L3_COPR_K6, Tag::S),
+    // the store of a 23-bit register as TI's assembler writes it; Table 6-1 prints it under 0xED (row above)
+    tools(
+        "11101011 MMMMMMMM XXXX0101",
+        "MOV {X}, dbl({M})",
+        Flow::Seq,
+        R2_XA_STORE,
+        Tag::D,
+    ),
 ];
 
-/// How many rows of [`ROWS`] are SPRU374G Table 6-1's (the rest are Lead3 deltas).
+/// How many rows of [`ROWS`] are SPRU374G Table 6-1's (the rest are Lead3 deltas and the tools' forms).
 pub const N_TABLE61: usize = 393;
 
 /// The soft-dual packet's row ([`Role::SoftDual`]): 406, the last row before the hardware extensions' (rows are

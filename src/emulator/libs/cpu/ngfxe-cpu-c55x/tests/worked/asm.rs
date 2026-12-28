@@ -972,8 +972,8 @@ pub fn one(
     let mut best: Option<(usize, Vec<u8>)> = None;
     let mut why = String::new();
     for (i, r) in ROWS.iter().enumerate() {
-        // revision 2's rows: Table 6-1's instructions, no Lead3 row
-        if r.role != Role::Insn || matches!(r.cite, Cite::Delta(_)) || only.is_some_and(|o| o != i) {
+        // the manual's rows: Table 6-1's instructions, no Lead3 row and no form of the tools'
+        if r.role != Role::Insn || !matches!(r.cite, Cite::Table61 { .. }) || only.is_some_and(|o| o != i) {
             continue;
         }
         let items = compile(r.syntax);

@@ -207,6 +207,14 @@ pub const SOURCES: &[Source] = &[
         note: "the program as its loader leaves it, and its run-time memory in the runs a row's evidence names",
     },
     Source {
+        id: "omap-firmware",
+        title: "an OMAP1510 phone's DSP program, read at test time (never in the tree)",
+        at: "NGFXE_CACHE/dies",
+        sha256: "",
+        note: "a revision-2 core's program, the only one here: the program as its loader leaves it; counts are byte \
+               windows over the whole image, not reached sites",
+    },
+    Source {
         id: "firmware",
         title: "the six target builds' DSP images, read at test time (never in the tree)",
         at: "NGFXE_CACHE/dies",

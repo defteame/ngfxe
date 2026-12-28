@@ -435,19 +435,22 @@ pub(crate) fn op_stop<B: C55xBus>(o: &Op<B>, page: PageModel) -> Option<Stop> {
     }
 }
 
-/// Decodes one instruction at the start of `bytes`. The Lead3's rows list revision 2's six extended-register rows as
-/// stops; the revision-2 page model decodes them as SPRU374G gives them ([`Rows::Rev2`]) and keeps the Lead3 rows'
-/// decode, so such a row stops as [`Stop::NotInModel`].
+/// Decodes one instruction at the start of `bytes` with the page model's rows. The Lead3's list revision 2's six
+/// extended-register rows as stops; revision 2's ([`Rows::Rev2`]) decode them, and where they have no row for the bytes a
+/// Lead3 row's decode is kept, so such a row stops as [`Stop::NotInModel`].
 pub(crate) fn op<B: C55xBus>(bytes: &[u8], pc: u32, table: &Table<B>, page: PageModel) -> Op<B> {
-    let mut insn = decode(bytes);
+    if page == PageModel::Lead3Mdp {
+        return op_of(decode(bytes), pc, table);
+    }
+    let insn = decode_with(bytes, Rows::Rev2);
+    if insn.known().is_some() {
+        return op_of(insn, pc, table);
+    }
     // revision 2 has no soft-dual packet: its heads are unassigned there (the delta register's L3-SD-FAMILY); nor the
     // hardware extensions' qualifier copr(), whose byte is no qualifier there (L3-COPR-QUAL)
-    let packet = insn.known().is_some_and(|k| k.row == SOFT_DUAL_ROW);
-    let copr = insn.quals().has(Qual::Copr);
-    if page == PageModel::Rev2 && (packet || copr || matches!(insn.form, Form::Unknown(Unknown::Listed(..)))) {
-        insn = decode_with(bytes, Rows::Rev2);
-    }
-    op_of(insn, pc, table)
+    let lead3 = decode(bytes);
+    let row = lead3.known().is_some_and(|k| k.row != SOFT_DUAL_ROW) && !lead3.quals().has(Qual::Copr);
+    op_of(if row { lead3 } else { insn }, pc, table)
 }
 
 /// A soft-dual packet's member at the packet's address `pc`, as the N-version reference reports a packet's stop.

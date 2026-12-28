@@ -419,6 +419,30 @@ fn a_23_bit_register_to_and_from_a_long_word() {
 }
 
 #[test]
+fn a_23_bit_register_stored_as_the_tools_write_it_loads_back() {
+    // the delta register's R2-XA-STORE: MOV XAR3, dbl(*(#13466h)) as TI's assembler writes it, then MOV
+    // dbl(*(#13466h)), XAR3
+    let code = [0xEB, 0x31, 0xB5, 0x01, 0x34, 0x66, 0xED, 0x31, 0xBF, 0x01, 0x34, 0x66];
+    let mut a = Asm::default();
+    a.bytes.extend_from_slice(&code);
+    let (mut c, mut bus) = core(Config::rev2(), &a);
+    let r = c.regs_mut();
+    (r.arh[3], r.ar[3], r.reta) = (0x01, 0x34C0, 0x02_7B53);
+    step(&mut c, &mut bus);
+    assert_eq!(bus.writes, [(0x01_3466, 0x0001), (0x01_3467, 0x34C0)]);
+    let r = c.regs_mut();
+    (r.arh[3], r.ar[3]) = (0, 0);
+    step(&mut c, &mut bus);
+    assert_eq!((c.regs().arh[3], c.regs().ar[3]), (0x01, 0x34C0));
+    // the low nibble 0100 is RETA's store under both readings
+    let (mut c, mut bus) = one_rev2("11101011 MMMMMMMM xxxx01xx", &[(b'M', ar(3, 0))], None);
+    let r = c.regs_mut();
+    (r.arh[3], r.ar[3], r.reta, r.cfct) = (0x01, 0x0300, 0x02_7B53, 0);
+    step(&mut c, &mut bus);
+    assert_eq!(bus.writes, [(0x01_0300, 0x0002), (0x01_0301, 0x7B53)]);
+}
+
+#[test]
 fn a_push_reads_its_operand_after_the_stack_pointer_moved() {
     // SPRU371F Figure 1-7: SP moves in the address phase, the operand is read after it: PSH mmap(@SP) (MMR 18h) pushes
     // the moved SP

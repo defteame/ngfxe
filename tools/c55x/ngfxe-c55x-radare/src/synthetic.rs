@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Synthetic byte strings for `dsp r2-compare --synthetic`: every row of `ngfxe-isa-c55x`'s table encoded with seeded
-//! field values by the crate's own encoder (never a firmware byte), so radare2's behaviour on each row — and on each of
-//! the comparison layer's categories — is shown on bytes anyone can make and publish.
+//! Synthetic byte strings for `dsp r2-compare --synthetic`: every row of `ngfxe-isa-c55x`'s table that the Lead3's
+//! reading has (the comparison decodes with it), encoded with seeded field values by the crate's own encoder (never a
+//! firmware byte), so radare2's behaviour on each row — and on each of the comparison layer's categories — is shown on
+//! bytes anyone can make and publish.
 
 use ngfxe_isa_c55x::encode::encode;
 use ngfxe_isa_c55x::field;
 use ngfxe_isa_c55x::operand::mem_ext;
-use ngfxe_isa_c55x::table::{Qual, ROWS, Role};
+use ngfxe_isa_c55x::table::{Cite, Qual, ROWS, Role};
 use ngfxe_testkit::Rng;
 
 /// The single memory operand bytes worth meeting on purpose (SPRU374G Table 6-2): the absolute, I/O and coefficient
@@ -28,15 +29,16 @@ pub(crate) struct Sample {
 }
 
 /// `per_row` seeded samples of every instruction row (Table 6-1's and the Lead3's; the qualifier, stop and soft-dual
-/// rows have no fields of their own to vary), each with no qualifier and its reserved (`x`) bits 0, as the assembler
-/// writes them; with `quals`, a second set carrying one qualifier byte after the instruction, the five in turn, and a
-/// third with the reserved bits drawn at random.
+/// rows have no fields of their own to vary, and the form TI's tools write for a revision-2 core is not in the Lead3's
+/// reading), each with no qualifier and its reserved (`x`) bits 0, as the assembler writes them; with `quals`, a second
+/// set carrying one qualifier byte after the instruction, the five in turn, and a third with the reserved bits drawn at
+/// random.
 pub(crate) fn samples(per_row: usize, seed: u64, quals: bool) -> Vec<Sample> {
     const QUALS: [Qual; 5] = [Qual::Mmap, Qual::PortRead, Qual::PortWrite, Qual::Lr, Qual::Cr];
     let mut rng = Rng::seeded(seed);
     let mut out = Vec::new();
     for (id, r) in ROWS.iter().enumerate() {
-        if !matches!(r.role, Role::Insn | Role::Stop) {
+        if !matches!(r.role, Role::Insn | Role::Stop) || matches!(r.cite, Cite::Tools(_)) {
             continue;
         }
         let (letters, n) = field::letters(r);

@@ -126,7 +126,8 @@ pub struct Evidence {
 /// One row of the register.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Entry {
-    /// The id the core and the reference cite (`L3-…` for a delta, `X-…` for a retired candidate).
+    /// The id the core and the reference cite (`L3-…` for a delta, `X-…` for a retired candidate, `R2-…` for a fact of
+    /// the revision-2 cores themselves).
     pub id: &'static str,
     /// What the row is about.
     pub kind: Kind,

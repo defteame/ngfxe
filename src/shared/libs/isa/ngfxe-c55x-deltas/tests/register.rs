@@ -19,10 +19,14 @@ fn ids_are_unique_and_prefixed() {
         assert_eq!(
             e.id.starts_with("X-"),
             retired,
-            "{}: X- marks a retired row, L3- a delta",
+            "{}: X- marks a retired row, L3- a delta, R2- a fact of the revision-2 cores",
             e.id
         );
-        assert!(retired || e.id.starts_with("L3-"), "{}", e.id);
+        assert!(
+            retired || e.id.starts_with("L3-") || e.id.starts_with("R2-"),
+            "{}",
+            e.id
+        );
         assert_eq!(e.standing == Standing::Retired, retired, "{}", e.id);
     }
 }
@@ -660,4 +664,23 @@ fn the_hardware_extensions_encodings_are_inferred_from_the_a_dsps_code() {
     assert!(source("SPRU098").is_some_and(|s| s.sha256.len() == 64));
     assert!(!entry("L3-FREE-HEADS").unwrap().pattern.contains("1001 1011"));
     assert!(!entry("L3-5E-FREE").unwrap().pattern.contains("01xx xxxx"));
+}
+
+#[test]
+fn the_tools_store_of_a_23_bit_register_is_a_reading_the_firmware_settles() {
+    let e = entry("R2-XA-STORE").expect("R2-XA-STORE");
+    assert_eq!(
+        (e.kind, e.standing, e.tag),
+        (Kind::Clarification, Standing::Adopted, Tag::D)
+    );
+    for (source, tag) in [
+        ("SPRU374G", Tag::C),
+        ("omap-firmware", Tag::C),
+        ("omap-firmware", Tag::D),
+    ] {
+        assert!(
+            e.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "R2-XA-STORE: no {source} [{tag:?}]"
+        );
+    }
 }

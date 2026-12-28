@@ -2,8 +2,8 @@
 
 //! The encoding table's structure (SPRU374G Table 6-1 as data) and its round trip: every instruction row round-trips
 //! through the encoder and the decoder on 256 seeded samples; the first-byte × qualifier length table; no two rows
-//! match one byte string but the two overlapping extended-register pairs, which the round trip lists; every Lead3 row
-//! is a row of the delta register (`ngfxe-c55x-deltas`).
+//! match one byte string but the three overlapping extended-register pairs, which the round trip lists; every Lead3 row
+//! and every form TI's tools write otherwise is a row of the delta register (`ngfxe-c55x-deltas`).
 
 use ngfxe_isa_c55x::decode::{self, Form, MAX_QUALS, Rows, Unknown, decode, decode_with};
 use ngfxe_isa_c55x::encode::{encode, encode_bits};
@@ -43,6 +43,10 @@ fn the_table_holds_the_manuals_393_rows_in_page_order_then_the_deltas() {
             Cite::Delta(d) => {
                 assert!(i >= N_TABLE61, "row {i} is a delta among Table 6-1's rows");
                 assert!(d.starts_with("L3-"), "{d}");
+            }
+            Cite::Tools(d) => {
+                assert!(i >= N_TABLE61, "row {i} is the tools' form among Table 6-1's rows");
+                assert!(d.starts_with("R2-"), "{d}");
             }
         }
     }
@@ -163,7 +167,7 @@ fn overlap(a: usize, b: usize) -> bool {
 }
 
 #[test]
-fn two_overlaps_resolved_by_specificity_and_no_other() {
+fn three_overlaps_resolved_by_specificity_and_no_other() {
     let insn: Vec<usize> = (0..ROWS.len()).filter(|&i| ROWS[i].role == Role::Insn).collect();
     let mut found = Vec::new();
     for (x, &a) in insn.iter().enumerate() {
@@ -176,6 +180,7 @@ fn two_overlaps_resolved_by_specificity_and_no_other() {
     assert_eq!(
         found,
         vec![
+            ("11101011 MMMMMMMM xxxx01xx", "11101011 MMMMMMMM XXXX0101"),
             ("11101101 MMMMMMMM ssdd010x", "11101101 MMMMMMMM XXXX0101"),
             ("11101101 MMMMMMMM DDDD111x", "11101101 MMMMMMMM YYYY1111"),
         ],
@@ -201,6 +206,12 @@ fn two_overlaps_resolved_by_specificity_and_no_other() {
         "{:?}",
         y.form
     );
+    // the tools' store of a 23-bit register lies in the reserved bits of RETA's: a row of revision 2's reading alone,
+    // so the Lead3 reads RETA's store whatever those bits hold
+    let store = |b: u8, rows| decode_with(&[0xEB, 0x00, b], rows).row().map(|r| r.syntax);
+    assert_eq!(store(0xB5, Rows::Rev2), Some("MOV {X}, dbl({M})"));
+    assert_eq!(store(0xB5, Rows::Lead3), Some("MOV RETA, dbl({M})"));
+    assert_eq!(store(0x04, Rows::Rev2), Some("MOV RETA, dbl({M})"));
     // qualifier rows are never instructions; the hardware extensions' copr() (9Bh) is one in the Lead3's reading only
     for q in [0x98u8, 0x99, 0x9A, 0x9B, 0x9C, 0x9D] {
         assert_eq!(decode(&[q, 0x20]).form, Form::Unknown(Unknown::StrayQualifier(q)));
@@ -296,13 +307,14 @@ fn quals_for(rng: &mut Rng) -> Vec<Qual> {
 /// decoded → identical bytes. Every value of every field up to eight bits wide is met (the memory operand byte's 256
 /// included, with its 2- and 3-byte extensions at their edges); wider fields meet their edges and random values.
 /// The rows a reading decodes: the Lead3's, Table 6-1's instruction rows less the six extended-register rows its stops
-/// shadow, plus the Lead3 rows; revision 2's, Table 6-1's instruction rows, the extended-register rows among them.
+/// shadow, plus the Lead3 rows; revision 2's, Table 6-1's instruction rows, the extended-register rows among them, plus
+/// the tools' form.
 fn rows_of(reading: Rows) -> Vec<usize> {
     (0..ROWS.len())
         .filter(|&id| ROWS[id].role == Role::Insn)
         .filter(|&id| match reading {
-            Rows::Lead3 => !shadowed(id),
-            Rows::Rev2 => id < N_TABLE61,
+            Rows::Lead3 => !shadowed(id) && !matches!(ROWS[id].cite, Cite::Tools(_)),
+            Rows::Rev2 => !matches!(ROWS[id].cite, Cite::Delta(_)),
         })
         .collect()
 }
@@ -390,10 +402,10 @@ fn every_row_round_trips_on_256_seeded_samples() {
 }
 
 /// The encoding round trip in the revision-2 reading: every Table 6-1 instruction row, the six extended-register rows
-/// among them, round-trips the same way; the Lead3 rows are no rows there.
+/// among them, and the tools' form round-trip the same way; the Lead3 rows are no rows there.
 #[test]
 fn every_table_6_1_row_round_trips_in_the_revision_2_reading() {
-    assert_eq!(round_trip(Rows::Rev2, 0x0D11_2E72), 393 - 5);
+    assert_eq!(round_trip(Rows::Rev2, 0x0D11_2E72), 393 - 5 + 1);
     // the Lead3 rows: an MDP move and NOP_16 are unassigned sub-codes in revision 2, an extended-register row decodes
     let mdp = encode_bits("0001011E xxxxxkkk kkkk0001", &[(b'k', 0x40)], false, None, &[]).unwrap();
     let mut b = mdp.bytes().to_vec();
@@ -411,23 +423,27 @@ fn every_table_6_1_row_round_trips_in_the_revision_2_reading() {
     assert_eq!(decode(&[0x20]), decode_with(&[0x20], Rows::default()));
 }
 
-/// The row ids are stable (the table's module docs): the count, the pages' order, the Lead3 rows after Table 6-1's, and
+/// The row ids are stable (the table's module docs): the count, the pages' order, the other rows after Table 6-1's, and
 /// a digest of every row's id, pattern and template. A change to any row changes the digest; the digest is then
 /// updated in the same commit, which says what changed, so no pattern changes unannounced.
 #[test]
 fn row_ids_are_stable() {
     assert_eq!(
         ROWS.len(),
-        410,
+        411,
         "393 Table 6-1 rows, 7 Lead3 rows that decode, 6 Lead3 stops, the soft-dual packet, then the hardware \
-         extensions' qualifier and two rows"
+         extensions' qualifier and two rows, and the tools' store of a 23-bit register"
     );
-    assert!(ROWS[N_TABLE61..].iter().all(|r| matches!(r.cite, Cite::Delta(_))));
+    assert!(
+        ROWS[N_TABLE61..]
+            .iter()
+            .all(|r| !matches!(r.cite, Cite::Table61 { .. }))
+    );
     let pages: Vec<u8> = ROWS[..N_TABLE61]
         .iter()
         .map(|r| match r.cite {
             Cite::Table61 { page } => page,
-            Cite::Delta(_) => 0,
+            Cite::Delta(_) | Cite::Tools(_) => 0,
         })
         .collect();
     let per_page: Vec<usize> = (2..=14).map(|p| pages.iter().filter(|&&q| q == p).count()).collect();
@@ -444,9 +460,10 @@ fn row_ids_are_stable() {
             ngfxe_digest::fnv::fnv1a64(h, format!("{id} {} {}\n", r.bits, r.syntax).as_bytes())
         });
     // Rows 407-409 appended: the hardware extensions' qualifier copr() (`10011011`, `L3-COPR-QUAL`), the 24-bit store
-    // (`11101011 MMMMMMMM kkss00kk`, `L3-COPR-STORE`) and copr(k6) (`0101111E 01kkkkkk`, `L3-COPR-K6`)
+    // (`11101011 MMMMMMMM kkss00kk`, `L3-COPR-STORE`) and copr(k6) (`0101111E 01kkkkkk`, `L3-COPR-K6`); row 410: the
+    // store of a 23-bit register as TI's tools write it (`11101011 MMMMMMMM XXXX0101`, `R2-XA-STORE`)
     assert_eq!(
-        h, 0x6087_59F6_06B1_58CE,
+        h, 0x6A4B_F4B5_BE64_726D,
         "the rows changed: say what changed and update the digest"
     );
 }
@@ -525,13 +542,15 @@ fn the_first_byte_by_qualifier_length_table() {
     assert_eq!(MAX_QUALS, 2);
 }
 
-/// Every Lead3 row of the table is a row of the delta register, and where the register says the row stands
-/// agrees with its role: an adopted encoding decodes, a stop reports.
+/// Every row outside Table 6-1 is a row of the delta register, and where the register says the row stands agrees with
+/// its role: an adopted encoding decodes, a stop reports.
 #[test]
-fn every_lead3_row_is_a_register_row() {
+fn every_row_outside_the_manual_is_a_register_row() {
     use ngfxe_c55x_deltas::{Standing, entry};
     for r in ROWS {
-        let Cite::Delta(d) = r.cite else { continue };
+        let (Cite::Delta(d) | Cite::Tools(d)) = r.cite else {
+            continue;
+        };
         let e = entry(d).unwrap_or_else(|| panic!("{d}: no register row"));
         match r.role {
             Role::Insn | Role::SoftDual | Role::Qualifier(Qual::Copr) => {

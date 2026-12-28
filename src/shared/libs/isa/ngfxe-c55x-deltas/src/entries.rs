@@ -10,7 +10,8 @@ const fn ev(tag: Tag, source: &'static str, fact: &'static str) -> Evidence {
     Evidence { tag, source, fact }
 }
 
-/// Every row. The ids of the rows `ngfxe-isa-c55x` decodes or stops at are the ones its `Cite::Delta` names.
+/// Every row. The ids of the rows `ngfxe-isa-c55x` decodes or stops at are the ones its `Cite::Delta` and
+/// `Cite::Tools` name.
 pub const ENTRIES: &[Entry] = &[
     // -------------------------------------------------------------------------------------------------------------
     // Encodings the firmware uses that Table 6-1 does not assign
@@ -2066,6 +2067,43 @@ pub const ENTRIES: &[Entry] = &[
     },
     // -------------------------------------------------------------------------------------------------------------
     // Readings of the manuals the firmware settles
+    Entry {
+        id: "R2-XA-STORE",
+        kind: Kind::Clarification,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "MOV XAsrc, dbl(Lmem) as TI's assembler writes it: the head 0xEB, not Table 6-1's 0xED",
+        pattern: "1110 1011 AAAA AAAI XSSS 0101", // not-a-model-name: opcode bit patterns
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU374G",
+                "p. 5-320 and Table 6-1 p. 6-13 print the head 0xED, which SUB ACx, dbl(Lmem), ACy (SSDD 010x) matches \
+                too (L3-OVERLAP-SUB); under 0xEB, MOV RETA, dbl(Lmem) takes the low nibble 01xx and leaves the high \
+                one reserved",
+            ),
+            ev(
+                Tag::C,
+                "omap-firmware",
+                "a store under 0xEB with the low nibble 0101 and a register's code of XSSS in the high one stands \
+                beside a load under 0xED (MOV dbl(Lmem), XAdst) of the same address and register: \
+                EB 31 B5 01 34 66, then ED 31 BF 01 34 66, in the memory manager's start; with the operand *(#k23) \
+                the program's bytes hold 86 such stores and 512 such loads, and none under 0xED with the low nibble \
+                0101",
+            ),
+            ev(
+                Tag::D,
+                "omap-firmware",
+                "read as RETA's store, that pair loads the pointer with the caller's return address, and the start \
+                writes through it into the program; read as XAR3's, it goes on",
+            ),
+        ],
+        hypothesis: "a revision-2 core stores the 23-bit register XSSS names, its upper 9 bits 0, as p. 5-320 says of \
+                the printed form; the printed form stays a row, for the manual's own examples, and the Lead3 is not \
+                asked (L3-XAR: no reached instruction of its builds uses the extended registers)",
+        test: "the encoding round trip in the revision-2 reading; the core's tests/a_unit.rs (the pair above)",
+        knob: "PageModel { Rev2, Lead3Mdp }",
+    },
     Entry {
         id: "L3-PAIR-SECOND",
         kind: Kind::Clarification,

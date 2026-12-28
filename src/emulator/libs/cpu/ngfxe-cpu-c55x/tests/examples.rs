@@ -341,7 +341,7 @@ fn listing() {
         .collect();
     eprintln!("rows with a valued example: {}", covered.len());
     let table61 = ngfxe_isa_c55x::ROWS.iter().enumerate().filter(|(_, r)| {
-        r.role == ngfxe_isa_c55x::Role::Insn && !matches!(r.cite, ngfxe_isa_c55x::table::Cite::Delta(_))
+        r.role == ngfxe_isa_c55x::Role::Insn && matches!(r.cite, ngfxe_isa_c55x::table::Cite::Table61 { .. })
     });
     let mut uncovered = BTreeSet::new();
     for (i, r) in table61 {

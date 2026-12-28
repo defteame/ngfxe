@@ -3,7 +3,7 @@
 //! Revision 2's extended registers: `MOV xsrc, xdst` (SPRU374G p. 5-280), `AMAR Smem, XAdst` and `AMOV k23, XAdst`
 //! (5-56, 5-67), `MOV dbl(Lmem), XAdst` (5-270), `MOV XAsrc, dbl(Lmem)` (5-320), `POPBOTH`/`PSHBOTH` (5-362,
 //! 5-372) \[C:doc\]: the Table 6-1 rows only the revision-2 reading decodes (the Lead3's lists them as stops,
-//! `L3-XAR`).
+//! `L3-XAR`), and the store as TI's assembler writes it (`R2-XA-STORE` \[D\]).
 
 use crate::bus::C55xBus;
 use crate::exec::{Exec, Page, Seen, field};
@@ -19,6 +19,7 @@ pub(super) fn register<B: C55xBus, const P: bool>(t: &mut Table<B, P>) {
     t.on("11101100 MMMMMMMM YYYY1110", amar_xa); // not-a-model-name: an opcode bit pattern
     t.on("11101101 MMMMMMMM YYYY1111", mov_dbl_xa);
     t.on("11101101 MMMMMMMM XXXX0101", mov_xa_dbl);
+    t.on("11101011 MMMMMMMM XXXX0101", mov_xa_dbl);
     t.on("0101000E YYYY0100", popboth);
     t.on("0101000E XXXX0101", pshboth);
 }
@@ -141,7 +142,7 @@ fn mov_dbl_xa<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, o: &Op<B>) -> R
     Ok(())
 }
 
-/// `MOV XAsrc, dbl(Lmem)` (p. 5-320): the 23-bit register, its upper 9 bits 0, read after the address phase
+/// `MOV XAsrc, dbl(Lmem)` (p. 5-320), in the printed form and the tools': the 23-bit register, its upper 9 bits 0, read after the address phase
 /// (`moves::mov_src_smem`).
 fn mov_xa_dbl<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, o: &Op<B>) -> Result<(), Stop> {
     let ea = ea::lmem(x, o)?;

@@ -80,6 +80,8 @@ fn memory_members() -> Vec<usize> {
     ROWS.iter()
         .enumerate()
         .filter(|(_, r)| r.role == Role::Insn && (r.value >> 56) as u8 >= 0xA0 && !shadowed(r))
+        // the tools' store of a 23-bit register is a row of revision 2's reading alone, and no packet's member
+        .filter(|(_, r)| !matches!(r.cite, Cite::Tools(_)))
         .filter(|(_, r)| r.flow == Flow::Seq && !MEMORY_EXCLUDED.contains(&r.bits))
         .map(|(i, _)| i)
         .collect()

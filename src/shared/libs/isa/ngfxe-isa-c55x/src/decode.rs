@@ -17,16 +17,16 @@
 //!
 //! Two readings of the rows ([`Rows`], [`decode_with`]): the Lead3's (the default, [`decode`]) takes Table 6-1's rows
 //! and the Lead3 rows (the MDP moves and `NOP_16` decode, the six extended-register rows are listed stops); the
-//! revision-2 reading takes Table 6-1's rows alone (the extended-register rows decode as the manual gives them, and
-//! the Lead3 rows are no rows). The core's page model picks one (`PageModel::Lead3Mdp`, `PageModel::Rev2`); the
-//! manuals' conformance suites run on the revision-2 reading.
+//! revision-2 reading takes Table 6-1's rows and the form TI's tools write otherwise ([`Cite::Tools`]; the
+//! extended-register rows decode, and the Lead3 rows are no rows). The core's page model picks one
+//! (`PageModel::Lead3Mdp`, `PageModel::Rev2`); the manuals' conformance suites run on the revision-2 reading.
 //!
 //! Unknown is never silent: a first byte no row starts with, a following bit pattern no row of that head assigns, a
 //! listed Lead3 form whose decode is unknown ([`crate::table::Role::Stop`]), a qualifier byte where an instruction
 //! should start, and bytes that end inside an instruction each decode to an explicit [`Unknown`] carrying the head
 //! byte and one byte of length, never a no-op.
 //!
-//! When two rows match (SPRU374G's reserved `x` bits make two pairs overlap, `crate::table`), the row with more fixed
+//! When two rows match (SPRU374G's reserved `x` bits make three pairs overlap, `crate::table`), the row with more fixed
 //! bits wins, and on a tie a Lead3 delta wins over the manual's row \[S\].
 
 use crate::field;
@@ -305,9 +305,9 @@ pub enum Rows {
     /// [`decode`]'s.
     #[default]
     Lead3,
-    /// Revision 2's: Table 6-1's rows alone. The extended-register rows decode as SPRU374G gives them, and the Lead3
-    /// rows are no rows (an MDP move is an [`Unknown::Code`]). For the manuals' conformance suites (and the row
-    /// differential in `PageModel::Rev2`).
+    /// Revision 2's: Table 6-1's rows, and the store of a 23-bit register as TI's tools write it ([`Cite::Tools`]). The
+    /// extended-register rows decode, and the Lead3 rows are no rows (an MDP move is an [`Unknown::Code`]).
+    /// For the manuals' conformance suites (and the row differential in `PageModel::Rev2`).
     Rev2,
 }
 
@@ -366,7 +366,11 @@ pub fn decode_with(bytes: &[u8], rows: Rows) -> Insn {
     let mut truncated = false;
     for &id in cands {
         let Some(r) = ROWS.get(id as usize) else { continue };
-        if rows == Rows::Rev2 && matches!(r.cite, Cite::Delta(_)) {
+        // each reading leaves the other's own rows out
+        if matches!(
+            (rows, r.cite),
+            (Rows::Rev2, Cite::Delta(_)) | (Rows::Lead3, Cite::Tools(_))
+        ) {
             continue;
         }
         if word & r.mask != r.value {
