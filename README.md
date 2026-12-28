@@ -9,7 +9,7 @@ are the Nokia 6220, 6230, 6600 and 7610. Try it at [ngfxe.com](https://ngfxe.com
 A lot of ngfxe's work is inspired by [nokia-dct3-emulator](https://github.com/djr-747/nokia-dct3-emulator) by djr-747,
 who also contributed ngfxe's Nokia 8310 support.
 
-<p><img src="docs/images/desktop-6220.png" alt="ngfxe's desktop app running a Nokia 6220, its main menu open on Applications" width="65%"> <img src="docs/images/phone-6220.png" alt="ngfxe in a phone's browser running a Nokia 6220, its camera showing a live picture" width="30%"></p>
+<p><img src="docs/images/desktop-6220.png" alt="ngfxe's desktop app running a Nokia 6220, its main menu open on Applications" width="66%"> <img src="docs/images/phone-6220.png" alt="ngfxe in a phone's browser running a Nokia 6220, its camera showing a live picture" width="29.4%"></p>
 
 - The emulation is low-level (LLE): the processors and the chips around them are emulated, and the phone's own code
   runs on them. The main processor is an ARM7TDMI, in the 6230, the 6600 and the 7610 an ARM9. The DSP, which does the
@@ -36,7 +36,7 @@ ngfxe runs fourteen Nokia phones today: eleven on the UPP chip, the Nokia 6230 o
 the Nokia 6600, two Symbian phones, on the WD2 chip. Each is tested end to end on the firmware builds named below.
 Other builds of these phones may run too, untested.
 
-![ngfxe's desktop app at Home with eleven of the phones it runs: the Nokia 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6610i, 7250i and 8310](docs/images/desktop-home.png)
+![ngfxe's desktop app at Home with the fourteen phones it runs: the Nokia 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6230, 6600, 6610i, 7250i, 7610 and 8310](docs/images/desktop-home.png)
 
 | Phone | Tested builds | DSP | Also |
 |---|---|---|---|
