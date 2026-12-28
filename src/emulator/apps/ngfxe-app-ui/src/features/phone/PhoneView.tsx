@@ -18,6 +18,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 
 import { seeHeldNotices, useHeldNotices, useToastsShown } from "@ngfxe/ui-kit/components/sonner";
 import { overlayOpen } from "@ngfxe/ui-kit/overlay";
+import { boxOf } from "@ngfxe/ui-kit/frame";
 
 import { lcdStrengthOf } from "../../model/options/lcdStrength";
 import { glassMargin } from "../../model/skin/layout";
@@ -325,7 +326,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
       const at = touchAt.current;
       const own = box.current;
       if (!at || !own) return null;
-      const b = own.getBoundingClientRect();
+      const b = boxOf(own);
       const by = own.offsetWidth > 0 ? b.width / own.offsetWidth : 1;
       return { ...at, x: (x - b.left) / by, y: (y - b.top) / by, by };
     };
@@ -425,7 +426,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     <BandsContext value={bands}>
       <PhoneUiContext value={phoneUi}>
         {/* as tall as the app (`#root`: `--app-h`), in the page's flow, never a fixed viewport-tall box (iOS's
-            home-screen app leaves a band under one: `../../shared/layout/appHeight.ts`); the stage's ground reaching
+            home-screen app leaves a band under one: `@ngfxe/ui-kit/frame`); the stage's ground reaching
             the window's edges under the safe areas */}
         <div className="h-full bg-stage">
           <Shell

@@ -6,7 +6,6 @@
 // (`store/tryIt.ts`), and leaves the address.
 
 import { installDesktop } from "@ngfxe/host-web/desktop";
-import { keepAppHeight } from "./shared/layout/appHeight";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -23,6 +22,7 @@ import { installMeasurePanel, measureAsked } from "./features/developer/measure"
 import { installLeave, showStart } from "./app/leave";
 import { endStuckLoad } from "./app/loadBar";
 import { installTestHooks, pageDeps } from "./app/page";
+import { keepFrame } from "@ngfxe/ui-kit/frame";
 import { applyAppearance, readAppearance } from "@ngfxe/ui-kit/theme";
 import { pageStorage } from "@ngfxe/ui-kit/storage";
 import { holdStill, stillAsked } from "./core/still";
@@ -77,9 +77,9 @@ applyAppearance(readAppearance((key) => pageStorage.get(key)));
 // `?still=1`: the page held still for screenshots (`./core/still.ts`)
 if (stillAsked(window.location.search)) holdStill(document.documentElement, document.fonts);
 installDesktop();
-// the app's height (`--app-h`): the screen's own in iOS's home-screen app, where a page as tall as the viewport is left
-// with a band at its foot (`shared/layout/appHeight.ts`)
-keepAppHeight();
+// the page in its frame (`@ngfxe/ui-kit/frame`): as tall as the window, or as the screen in iOS's home-screen app, where
+// a page as tall as the viewport is left with a band at its foot
+keepFrame();
 // the page as an installable app (its service worker, the browser's install question, its bars' colour), never in the
 // desktop app's window or on the dev server (`./store/install.ts`)
 startInstall(window, { desktop: inDesktop(), dev: import.meta.env.DEV });

@@ -260,7 +260,7 @@ export function UpdateNotice({
       data-update={n.kind}
       className={cn(
         FLOATING,
-        "fixed bottom-(--toast-inset) left-(--toast-inset) z-(--z-chrome) flex w-(--toast-width) max-w-[calc(100vw-2*var(--toast-inset))] flex-col gap-2 p-3 text-body",
+        "fixed bottom-(--toast-inset) left-(--toast-inset) z-(--z-chrome) flex w-(--toast-width) max-w-[calc(var(--view-w)-2*var(--toast-inset))] flex-col gap-2 p-3 text-body",
         className,
       )}
     >

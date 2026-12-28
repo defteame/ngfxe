@@ -48,7 +48,7 @@ export function installMeasurePanel(core: Core): void {
   const box = document.createElement("section");
   box.setAttribute("aria-label", "Measure a held state");
   box.style.cssText =
-    "position:fixed;z-index:9999;right:8px;bottom:8px;max-width:min(96vw,640px);max-height:70dvh;overflow:auto;" +
+    "position:fixed;z-index:9999;right:8px;bottom:8px;max-width:min(calc(var(--view-w)*0.96),640px);max-height:calc(var(--view-h)*0.7);overflow:auto;" +
     "background:#111;color:#eee;font:12px/1.4 ui-monospace,monospace;padding:10px;border:1px solid #555;" +
     "border-radius:8px";
   const row = (label: string, input: HTMLElement): HTMLElement => {

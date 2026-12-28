@@ -12,10 +12,7 @@ import { BAR_GROUND } from "./StatusBar";
 export function StatusBarEnd({ children }: { children: ReactNode }) {
   return (
     <div
-      className={cn(
-        BAR_GROUND,
-        "gap-0.5 pr-[max(calc(var(--spacing)*0.5),env(safe-area-inset-right,0px))] text-foreground",
-      )}
+      className={cn(BAR_GROUND, "gap-0.5 pr-[max(calc(var(--spacing)*0.5),var(--safe-right))] text-foreground")}
       data-status-bar-end=""
     >
       <BarSep edge />

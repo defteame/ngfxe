@@ -31,6 +31,7 @@ import {
 } from "@ngfxe/ui-kit/components/menu";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
+import { pointOf } from "@ngfxe/ui-kit/frame";
 import { inDesktop, monitorDpi } from "../../../core/env";
 import type { Core, WindowCommand } from "../../../core/types";
 import { densityOf, hostOf, measured, type Density } from "../../../model/skin/density";
@@ -131,7 +132,8 @@ export function useSizeGestures(
       const { ui } = latest.current;
       // while one is the pen on the phone's display, the others change no size
       const pen = ui.pen.display !== null;
-      const at = [e.clientX, e.clientY, Math.min(e.width || 0, e.height || 0) / 2, e.target] as const;
+      const p = pointOf(e);
+      const at = [p.x, p.y, Math.min(e.width || 0, e.height || 0) / 2, e.target] as const;
       const onKey = ui.keyAt(...at) !== null || ui.navAt(...at) !== null;
       if (!pinching && (fingers.size < 2 || onKey || pen)) return;
       e.preventDefault();
@@ -146,9 +148,9 @@ export function useSizeGestures(
     };
     // the pinch: the two touches' distance steps the size (`motion`), wherever they are
     const apart = (t: TouchList) => {
-      const a = t[0];
-      const b = t[1];
-      return a && b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0;
+      const a = t[0] && pointOf(t[0]);
+      const b = t[1] && pointOf(t[1]);
+      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
     };
     // the stage scrolls (a phone larger than it)
     const scrolls = () => {

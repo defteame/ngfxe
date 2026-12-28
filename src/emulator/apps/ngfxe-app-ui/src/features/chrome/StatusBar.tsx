@@ -12,7 +12,7 @@ import { BAR_HEIGHT } from "../../shared/layout/barHeights";
 /** The bar's ground, its own and its end's: height, edge, the page's ground, the home indicator's room. */
 export const BAR_GROUND = cn(
   BAR_HEIGHT.status,
-  "flex shrink-0 items-center bg-background pt-0.5 pb-[env(safe-area-inset-bottom,0px)] text-note text-muted-foreground hairline-t select-none",
+  "flex shrink-0 items-center bg-background pt-0.5 pb-(--safe-bottom) text-note text-muted-foreground hairline-t select-none",
 );
 
 /** The status bar; `joined`: something stands at its end (`StatusBarEnd`), which keeps the window's edge. Its first
@@ -45,8 +45,8 @@ export function StatusBar({
               BAR_GROUND,
               "gap-3",
               over && "absolute inset-x-0 bottom-0 z-(--z-chrome)",
-              "pl-[max(0.75rem,calc(env(safe-area-inset-left,0px)+0.25rem))]",
-              joined ? "pr-0.5" : "pr-[max(0.75rem,env(safe-area-inset-right,0px))]",
+              "pl-[max(0.75rem,calc(var(--safe-left)+0.25rem))]",
+              joined ? "pr-0.5" : "pr-[max(0.75rem,var(--safe-right))]",
             ],
         className,
       )}

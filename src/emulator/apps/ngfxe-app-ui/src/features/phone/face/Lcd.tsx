@@ -9,6 +9,8 @@
 
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 
+import { boxOf } from "@ngfxe/ui-kit/frame";
+
 import type { Face } from "../../../core/types";
 import { cssOf } from "../../../model/lights/glass";
 import { glassMargin, glassOf, glassRound, turnedSides, type Sides } from "../../../model/skin/layout";
@@ -124,7 +126,7 @@ export function shownSmaller(dpr: number, windowDpr = window.devicePixelRatio): 
 /** Moves an element by less than a device pixel so its top-left corner lands on the device-pixel grid. */
 function snapToDevicePixels(el: HTMLElement, dpr: number): void {
   el.style.translate = "";
-  const r = el.getBoundingClientRect();
+  const r = boxOf(el);
   const dx = (Math.round(r.left * dpr) - r.left * dpr) / dpr;
   const dy = (Math.round(r.top * dpr) - r.top * dpr) / dpr;
   if (Math.abs(dx) > 1e-4 || Math.abs(dy) > 1e-4) el.style.translate = `${dx}px ${dy}px`;

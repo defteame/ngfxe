@@ -10,6 +10,7 @@
 
 import { interactive } from "@ngfxe/ui-kit/components/interactive";
 import { cn } from "@ngfxe/ui-kit/utils";
+import { boxOf } from "@ngfxe/ui-kit/frame";
 
 /** The mark's words. */
 export const MARK = "Diagnostics on";
@@ -40,8 +41,8 @@ const IN_BAR = "position:relative;flex:0 1 auto;min-width:0";
 /** No bar: the window's corner, over the page, a chip of the popover's colours, with the kit's hover and press, its
  *  focus ring and a small item's band (its colours as classes, so the fills win over them). */
 const CORNER =
-  `${LOOK};position:fixed;left:calc(4px + env(safe-area-inset-left,0px));` +
-  "bottom:calc(4px + env(safe-area-inset-bottom,0px));z-index:2147483646";
+  `${LOOK};position:fixed;left:calc(4px + var(--safe-left));` +
+  "bottom:calc(4px + var(--safe-bottom));z-index:2147483646";
 const CORNER_CLASS = cn(
   interactive({ hit: "item", focus: "inside", fill: "quiet" }),
   "bg-popover text-popover-foreground shadow-menu",
@@ -51,7 +52,7 @@ const CORNER_CLASS = cn(
  *  own terms, the fixed box's 100 % being the window's, so no window size is read (a platform branch is the layout's
  *  alone); the mark's place and the words' width are set as they open (`openAbove`). */
 const NOTE =
-  "position:fixed;z-index:2147483646;max-width:min(320px,90vw);font:400 12px/1.4 var(--font-sans,system-ui);" +
+  "position:fixed;z-index:2147483646;max-width:min(320px,calc(var(--view-w)*0.9));font:400 12px/1.4 var(--font-sans,system-ui);" +
   "padding:8px 10px;border-radius:var(--radius-md);background-color:var(--popover);" +
   "color:var(--popover-foreground);box-shadow:var(--shadow-menu);" +
   "bottom:calc(100% - var(--mark-top,0px) + 4px);" +
@@ -60,7 +61,7 @@ const NOTE =
 /** Puts the shown words where `NOTE` says, by the mark `b`'s place now: their width is measured first from the window's
  *  left edge, where they are widest. */
 function openAbove(note: HTMLElement, b: HTMLElement): void {
-  const r = b.getBoundingClientRect();
+  const r = boxOf(b);
   note.style.setProperty("--mark-top", `${String(r.top)}px`);
   note.style.setProperty("--mark-left", "0px");
   note.style.setProperty("--note-width", "0px");

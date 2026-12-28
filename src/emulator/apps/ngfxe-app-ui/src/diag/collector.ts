@@ -19,6 +19,8 @@
 // phone's GPU and battery; the beats between report `frames_ms` 0), what changed is read every `LOOK_MS`, and a beat
 // reads the app's state and the stage's layers once each.
 
+import { boxOf } from "@ngfxe/ui-kit/frame";
+
 import { beatFields, changes, startFields, type AppView } from "./beat";
 import { estimate, lightsLit } from "./estimate";
 import { Frames } from "./frames";
@@ -202,7 +204,7 @@ export async function startCollector(win: Window = window): Promise<void> {
     look();
     const s = last ?? {};
     const stageEl = win.document.querySelector("[data-phone-scroll], [data-stage]");
-    const r = stageEl?.getBoundingClientRect();
+    const r = boxOf(stageEl);
     const mem = (win.performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory;
     const fields = beatFields(s, {
       frames: frames.read(),

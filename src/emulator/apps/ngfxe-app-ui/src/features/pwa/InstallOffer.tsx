@@ -50,7 +50,7 @@ export function InstallOffer() {
       // above Home's status bar (32 px, and the home bar's safe area), clear of the side ones (a notch)
       className={cn(
         FLOATING,
-        "fixed right-[max(0.75rem,env(safe-area-inset-right,0px))] bottom-[calc(2.75rem+env(safe-area-inset-bottom,0px))] left-[max(0.75rem,env(safe-area-inset-left,0px))] z-50 mx-auto flex max-w-md items-start gap-3 p-3",
+        "fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(2.75rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-50 mx-auto flex max-w-md items-start gap-3 p-3",
       )}
     >
       <img src="./icon-192.png" alt="" className="size-control shrink-0 rounded-md" />

@@ -8,6 +8,8 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
 import { useStore } from "zustand";
 
+import { boxOf } from "@ngfxe/ui-kit/frame";
+
 import { installStore } from "../../store/install";
 
 /** The px of `scroller`'s box the install offer covers at its foot, rounded up; 0 while none shows. */
@@ -18,7 +20,7 @@ export function useOfferRoom(scroller: RefObject<HTMLElement | null>): number {
     const box = scroller.current;
     if (box === null || offer === null) return;
     const measure = () => {
-      setRoom(Math.max(0, Math.ceil(box.getBoundingClientRect().bottom - offer.getBoundingClientRect().top)));
+      setRoom(Math.max(0, Math.ceil(boxOf(box).bottom - boxOf(offer).top)));
     };
     measure();
     // by border boxes: the scroller's is the same with or without a scrollbar

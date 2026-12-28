@@ -31,10 +31,10 @@ import type { ShellProps } from "./shellProps";
 
 /** Where the drawer starts below the top bar (`../../../shared/layout/barHeights.ts`: the bar's height and the safe
  *  area above it). */
-const UNDER_TOP_BAR = `calc(var(--spacing) * ${String(TOP_STEPS)} + env(safe-area-inset-top, 0px))`;
+const UNDER_TOP_BAR = `calc(var(--spacing) * ${String(TOP_STEPS)} + var(--safe-top))`;
 
 /** Where the drawer stands beside the rail (the rail's width and the left safe area). */
-const BESIDE_RAIL = "calc(var(--chrome-rail) + env(safe-area-inset-left, 0px))";
+const BESIDE_RAIL = "calc(var(--chrome-rail) + var(--safe-left))";
 
 /** How far the bars standing over the stage (the immersive view's) reach into it while they are back: the top bar's
  *  and the status bar's heights as drawn, so the menu stands between them (they would hide its heads); none while they
@@ -114,7 +114,7 @@ export function DesktopShell({
             className="relative flex min-h-0 shrink-0"
             style={{
               ...between,
-              ...(panel.open ? { width: `calc(${panelWidth(widePanel)} + env(safe-area-inset-left, 0px))` } : {}),
+              ...(panel.open ? { width: `calc(${panelWidth(widePanel)} + var(--safe-left))` } : {}),
             }}
             aria-label="Menu"
           >

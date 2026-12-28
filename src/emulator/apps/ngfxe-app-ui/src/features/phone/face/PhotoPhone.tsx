@@ -45,6 +45,7 @@
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
+import { boxOf, pointOf } from "@ngfxe/ui-kit/frame";
 import type { Core, SkinCap, SkinOutline } from "../../../core/types";
 import { useApp, useAppStore, useCore } from "../../../store/context";
 import { edgeTip, keyPlaces, keyTitle, tipSide } from "../../../model/skin/keys";
@@ -397,9 +398,10 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
     const move = (e: PointerEvent) => {
       if (boxes === null) {
         sides = [...el.querySelectorAll<SVGGElement>("[data-side]")];
-        boxes = sides.map((x) => x.getBoundingClientRect());
+        boxes = sides.map((x) => boxOf(x));
       }
-      mark(nearestSide(boxes, e.clientX, e.clientY));
+      const at = pointOf(e);
+      mark(nearestSide(boxes, at.x, at.y));
     };
     const leave = () => {
       mark(-1);
@@ -466,7 +468,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
     const lay = () => {
       el.style.left = "";
       el.style.top = "";
-      const r = el.getBoundingClientRect();
+      const r = boxOf(el);
       el.style.left = `${(Math.round(r.left * dpr) - r.left * dpr) / dpr}px`;
       el.style.top = `${(Math.round(r.top * dpr) - r.top * dpr) / dpr}px`;
     };

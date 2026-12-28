@@ -228,8 +228,15 @@ export function keepFrame(win: Window = window): () => void {
 
 // ---- boxes and points ----
 
-/** An element's box on the page, CSS pixels: the browser's `getBoundingClientRect`, in the page's own directions. */
-export function boxOf(el: Pick<Element, "getBoundingClientRect">): DOMRect {
+/** What has a box: an element. */
+type Boxed = Pick<Element, "getBoundingClientRect">;
+
+/** An element's box on the page, CSS pixels: the browser's `getBoundingClientRect`, in the page's own directions;
+ *  none of an element that is not there. */
+export function boxOf(el: Boxed): DOMRect;
+export function boxOf(el: Boxed | null | undefined): DOMRect | undefined;
+export function boxOf(el: Boxed | null | undefined): DOMRect | undefined {
+  if (el === null || el === undefined) return undefined;
   const r = el.getBoundingClientRect();
   if (told.turn === 0) return r;
   const b = turnedBox(r, tall);

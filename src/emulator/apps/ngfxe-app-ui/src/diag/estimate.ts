@@ -23,6 +23,8 @@
 // 3220's largest size 35 of the 46 device megapixels its compositor held, measured), which no rule of the page names
 // and no estimate holds; it may also tile a layer, drop one off screen or share one.
 
+import { boxOf } from "@ngfxe/ui-kit/frame";
+
 /** The estimates, MB (2^20 octets), and the layers counted. */
 export interface Estimate {
   decoded_mb: number;
@@ -40,8 +42,8 @@ const SCENE = "[data-phone-keys], [data-scene-host]";
 /** A box: left, top, right, bottom (CSS pixels). */
 type Box = [number, number, number, number];
 
-const boxOf = (el: Element): Box => {
-  const r = el.getBoundingClientRect();
+const edgesOf = (el: Element): Box => {
+  const r = boxOf(el);
   return [r.left, r.top, r.left + r.width, r.top + r.height];
 };
 
@@ -56,7 +58,7 @@ function areaWithin(b: Box, clip: Box | null): number {
 /** Whether `el` is laid out and not hidden (opacity aside: a layer is kept whatever its opacity). */
 function shown(el: Element, cs: CSSStyleDeclaration): boolean {
   if (cs.display === "none" || cs.visibility === "hidden") return false;
-  const r = el.getBoundingClientRect();
+  const r = boxOf(el);
   return r.width > 0 && r.height > 0;
 }
 
@@ -98,7 +100,7 @@ export function estimate(root: ParentNode, dpr: number): Estimate {
   let layer = 0;
   let layers = 0;
   const count = (el: Element, clip: Box | null) => {
-    const a = areaWithin(boxOf(el), clip);
+    const a = areaWithin(edgesOf(el), clip);
     if (a <= 0) return;
     layer += a * px;
     layers++;
@@ -113,7 +115,7 @@ export function estimate(root: ParentNode, dpr: number): Estimate {
   }
   // the stage's layers, clipped to its box
   for (const stage of root.querySelectorAll(STAGE)) {
-    const clip = boxOf(stage);
+    const clip = edgesOf(stage);
     let lit = false;
     for (const el of candidates(stage)) {
       // a canvas is counted by its backing, above
@@ -133,7 +135,7 @@ export function estimate(root: ParentNode, dpr: number): Estimate {
   }
   // the phone's, within the scroller's view
   const scroller = root.querySelector("[data-phone-scroll]");
-  const view = scroller ? boxOf(scroller) : null;
+  const view = scroller ? edgesOf(scroller) : null;
   const seen = new Set<Element>();
   for (const host of root.querySelectorAll(SCENE)) {
     for (const el of [host, ...candidates(host)]) {

@@ -34,6 +34,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, type MouseEvent, type PointerEvent } from "react";
 
 import { byFinger, FingerPress, HOLD_AFTER_MS } from "@ngfxe/ui-kit/tap";
+import { pointOf } from "@ngfxe/ui-kit/frame";
 import type { Core, PhoneStatus } from "../../core/types";
 import type { Pen, PenPlace } from "../../model/input/pen";
 import { Rock } from "../../model/input/rock";
@@ -162,7 +163,7 @@ function beginRock(core: Core, ui: PhoneUi, e: PointerEvent, nav: NavDown): void
   };
   const rock = new Rock(
     nav.keys,
-    { x: e.clientX, y: e.clientY, key: nav.key, wait: nav.wait },
+    { ...pointOf(e), key: nav.key, wait: nav.wait },
     {
       hold(key) {
         ui.setHeld(pointer, key);
@@ -198,12 +199,14 @@ const CONTROLS =
 
 /** Where a pointer comes down on the navigation key that rocks, or null (`PhoneUi.navAt`). */
 function navOf(ui: PhoneUi, e: PointerEvent): NavDown | null {
-  return ui.navAt(e.clientX, e.clientY, e.pointerType === "touch" ? contactOf(e) : null, e.target);
+  const { x, y } = pointOf(e);
+  return ui.navAt(x, y, e.pointerType === "touch" ? contactOf(e) : null, e.target);
 }
 
 /** The pen goes to where its pointer is, kept on its display. */
 function penMoves(ui: PhoneUi, e: PointerEvent): void {
-  const at = ui.pen.display === null ? null : ui.penAt(e.clientX, e.clientY, ui.pen.display);
+  const { x, y } = pointOf(e);
+  const at = ui.pen.display === null ? null : ui.penAt(x, y, ui.pen.display);
   if (at !== null) ui.pen.move(at);
 }
 
@@ -229,7 +232,8 @@ function stageTouch(core: Core, ui: PhoneUi) {
       if (e.button !== 0) return;
       const el = e.target instanceof Element ? e.target : null;
       if (el && !el.closest("[data-phone-keys]") && el.closest(CONTROLS)) return;
-      const at = ui.penAt(e.clientX, e.clientY);
+      const { x, y } = pointOf(e);
+      const at = ui.penAt(x, y);
       if (at !== null) {
         take(core, ui, e, false);
         ui.pen.put(e.pointerId, at);
@@ -241,7 +245,7 @@ function stageTouch(core: Core, ui: PhoneUi) {
         return;
       }
       if (e.pointerType !== "touch") return;
-      const key = ui.keyAt(e.clientX, e.clientY, contactOf(e), e.target);
+      const key = ui.keyAt(x, y, contactOf(e), e.target);
       if (key === null) return;
       press(core, ui, e, key, ui.lift);
       if (!ui.plug(key)) ui.tick();
@@ -259,12 +263,14 @@ function stageTouch(core: Core, ui: PhoneUi) {
         penMoves(ui, e);
         return;
       }
-      rock?.move(e.clientX, e.clientY);
+      const at = pointOf(e);
+      rock?.move(at.x, at.y);
       // the stage has the pointer, so no key says it is under it: the one held is the hint line's
       if (e.pointerType !== "touch") ui.hover(ui.holding(e.pointerId));
     },
     onPointerUp(e: PointerEvent) {
-      ui.rocks.get(e.pointerId)?.up(e.clientX, e.clientY);
+      const at = pointOf(e);
+      ui.rocks.get(e.pointerId)?.up(at.x, at.y);
       if (ui.pen.is(e.pointerId)) penMoves(ui, e);
       lost(e);
     },

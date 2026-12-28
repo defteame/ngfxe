@@ -5,6 +5,8 @@
 
 import { useLayoutEffect, useState, type RefObject } from "react";
 
+import { boxOf } from "@ngfxe/ui-kit/frame";
+
 /** Whether `words`'s element is in sight: wider than an `sr-only` box's pixel. False until measured, and where nothing
  *  measures (no `ResizeObserver`: the tooltip stays). */
 export function useWordsShown(words: RefObject<HTMLElement | null>): boolean {
@@ -13,7 +15,7 @@ export function useWordsShown(words: RefObject<HTMLElement | null>): boolean {
     const el = words.current;
     if (el === null || typeof ResizeObserver !== "function") return;
     const read = () => {
-      setShown(el.getBoundingClientRect().width > 1);
+      setShown(boxOf(el).width > 1);
     };
     read();
     const sized = new ResizeObserver(read);

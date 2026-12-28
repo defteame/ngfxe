@@ -98,7 +98,7 @@ export function PhoneStatusLine({ side = false, controls = null }: { side?: bool
         shown={!stowed}
         className={cn(BAR_HEIGHT.line, "absolute inset-x-0 bottom-0", stowed && "pointer-events-none")}
       >
-        <div className="flex size-full flex-col bg-background pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] hairline-t">
+        <div className="flex size-full flex-col bg-background pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left) hairline-t">
           <div className="flex h-control items-center gap-0.5 pl-2.5">
             <div
               ref={band}
@@ -123,7 +123,7 @@ export function PhoneStatusLine({ side = false, controls = null }: { side?: bool
         ref={tab}
         className={cn(
           BAR_HEIGHT.line,
-          "absolute right-0 bottom-0 flex w-[calc(var(--spacing-target)+env(safe-area-inset-right,0px))] bg-background pr-[env(safe-area-inset-right,0px)] text-foreground hairline-t",
+          "absolute right-0 bottom-0 flex w-[calc(var(--spacing-target)+var(--safe-right))] bg-background pr-(--safe-right) text-foreground hairline-t",
           stowed && "rounded-tl-sm",
         )}
         data-bar-tab=""

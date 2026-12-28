@@ -106,7 +106,7 @@ export function PictureView({ picture, name, className }: { picture: Picture; na
         )}
         // a photo's box is its own shape (an upright one's a square at most), so it stands edge to edge
         style={{
-          maxHeight: "50dvh",
+          maxHeight: "calc(var(--view-h) * 0.5)",
           ...(picture.photo ? { aspectRatio: String(Math.max(1, picture.width / picture.height)) } : {}),
         }}
       >

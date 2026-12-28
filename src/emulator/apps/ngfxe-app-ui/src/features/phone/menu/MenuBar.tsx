@@ -36,7 +36,7 @@ function Menu({ title, bar, close, children }: { title: string; bar: BarMenu; cl
       <MenubarContent
         sideOffset={offset}
         collisionPadding={8}
-        className="max-w-[calc(100vw-1rem)]"
+        className="max-w-[calc(var(--view-w)-1rem)]"
         onCloseAutoFocus={bar.onCloseAutoFocus}
       >
         {children}

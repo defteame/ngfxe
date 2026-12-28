@@ -105,7 +105,7 @@ export function Preview({
       ) : wanted ? (
         <div
           className="flex aspect-4/3 w-full items-center justify-center rounded-lg bg-tint text-muted-foreground"
-          style={{ maxHeight: "50dvh" }}
+          style={{ maxHeight: "calc(var(--view-h) * 0.5)" }}
           role="status"
           aria-label="Opening"
         >

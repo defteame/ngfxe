@@ -10,6 +10,7 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { FormRow } from "@ngfxe/ui-kit/components/form-row";
 import { RadioCard, RadioCards } from "@ngfxe/ui-kit/components/radio-card";
 import { PercentSlider } from "@ngfxe/ui-kit/components/slider";
+import { boxOf } from "@ngfxe/ui-kit/frame";
 import { STAGE_WORDS } from "../../theme";
 import { useApp, useAppStore } from "../../../store/context";
 import { offeredStages, type AppState, type Stage } from "../../../store/store";
@@ -123,8 +124,8 @@ export function showStageControls(app: Pick<AppState, "setMenu">): void {
 function centreIn(el: HTMLElement): void {
   for (let s = el.parentElement; s; s = s.parentElement) {
     if (!/auto|scroll/.test(getComputedStyle(s).overflowY) || s.scrollHeight <= s.clientHeight) continue;
-    const r = el.getBoundingClientRect();
-    const b = s.getBoundingClientRect();
+    const r = boxOf(el);
+    const b = boxOf(s);
     s.scrollTop += r.top + r.height / 2 - (b.top + s.clientHeight / 2);
     return;
   }

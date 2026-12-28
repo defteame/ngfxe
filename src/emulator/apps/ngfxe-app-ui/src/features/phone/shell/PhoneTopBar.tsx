@@ -38,8 +38,9 @@ import { StatusBadge } from "@ngfxe/ui-kit/components/status";
 import { HeldBadge } from "./HeldBadge";
 import { nameShows } from "./nameRoom";
 import { phoneState, STATE_TONE } from "./phoneState";
-import { boxOf, useToastBand } from "../stage/toastBands";
+import { bandOf, useToastBand } from "../stage/toastBands";
 import type { ToastBox } from "@ngfxe/ui-kit/components/sonner";
+import { boxOf } from "@ngfxe/ui-kit/frame";
 
 /** How many of the bar's parts may give way where it has no room (`useGiveWay`), in order: Credits, Guide, the room
  *  between the menus, the way back's words, the palette's hint, *Overrides*, the environment's name, Privacy. */
@@ -157,21 +158,21 @@ function useNameRoom(
       const c = cell.current;
       const bar = c?.parentElement;
       if (!l || !t || !c || !bar) return;
-      const shown = (el: Element) => [...el.children].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+      const shown = (el: Element) => [...el.children].map((e) => boxOf(e)).filter((r) => r.width > 0);
       const left = shown(l);
       const right = shown(t);
-      const from = left.length > 0 ? Math.max(...left.map((r) => r.right)) : l.getBoundingClientRect().left;
-      const to = right.length > 0 ? Math.min(...right.map((r) => r.left)) : t.getBoundingClientRect().right;
+      const from = left.length > 0 ? Math.max(...left.map((r) => r.right)) : boxOf(l).left;
+      const to = right.length > 0 ? Math.min(...right.map((r) => r.left)) : boxOf(t).right;
       const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
       const inner = parseFloat(getComputedStyle(c).columnGap) || 0;
-      const pill = c.querySelector("[data-phone-state]")?.getBoundingClientRect().width ?? 0;
+      const pill = boxOf(c.querySelector("[data-phone-state]"))?.width ?? 0;
       const button = c.querySelector<HTMLElement>("[data-phone-name]");
       const pad = button
         ? (parseFloat(getComputedStyle(button).paddingLeft) || 0) +
           (parseFloat(getComputedStyle(button).paddingRight) || 0)
         : 0;
       const whole = c.querySelector("[data-name-measure]");
-      const full = whole?.getBoundingClientRect().width ?? 0;
+      const full = boxOf(whole)?.width ?? 0;
       setShows(nameShows(to - from - 2 * gap - inner - pill - pad, full));
     };
     measure();
@@ -225,7 +226,7 @@ function TouchMenus({ close }: { close: boolean }) {
 function between(b: ToastBox | null, lead: HTMLElement | null, trail: HTMLElement | null): ToastBox | null {
   // the controls shown at each end (one a narrow window hides has no box)
   const shown = (cell: HTMLElement | null) =>
-    [...(cell?.children ?? [])].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+    [...(cell?.children ?? [])].map((e) => boxOf(e)).filter((r) => r.width > 0);
   const first = shown(lead);
   const last = shown(trail);
   if (!b || first.length === 0 || last.length === 0) return b;
@@ -267,7 +268,7 @@ export function PhoneTopBar({
       ? e && e.offsetHeight > 0
         ? { left: 0, top: 0, width: e.offsetWidth, height: e.offsetHeight }
         : null
-      : boxOf(e);
+      : bandOf(e);
     return between(b, lead.current, trail.current);
   });
   return (

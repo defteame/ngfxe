@@ -16,6 +16,7 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { Callout } from "@ngfxe/ui-kit/components/form";
 import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
+import { boxOf } from "@ngfxe/ui-kit/frame";
 
 import { firstLook, fitsList, lookFront, type NameOf } from "../../model/skin/library";
 import { dashes } from "../../shared/lib/text";
@@ -52,7 +53,7 @@ function useFittedPicture(el: HTMLElement | null): number {
       const looks = frame.querySelector("[data-skin-looks]");
       const under =
         looks && el.parentElement && getComputedStyle(el.parentElement).flexDirection === "column"
-          ? looks.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom
+          ? boxOf(looks).bottom - boxOf(el).bottom
           : 0;
       const room =
         most -

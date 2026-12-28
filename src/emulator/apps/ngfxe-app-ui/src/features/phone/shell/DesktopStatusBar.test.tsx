@@ -229,7 +229,7 @@ describe("the status bar", () => {
     // a comfortable height (32 px, the small control's where that is taller, and a home bar's safe area under it: the
     // bars' one source, which the stage's room reads too), the app's small text, the chrome's hairline above it
     expect(bar.className).toContain(BAR_HEIGHT.status);
-    expect(bar.className).toContain("pb-[env(safe-area-inset-bottom,0px)]");
+    expect(bar.className).toContain("pb-(--safe-bottom)");
     expect(bar.className).toContain("text-note");
     expect(bar.className).toContain("hairline-t");
     expect(bar.className).toContain("bg-background");

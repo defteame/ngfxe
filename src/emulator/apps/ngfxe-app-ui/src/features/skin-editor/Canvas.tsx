@@ -25,6 +25,7 @@ import {
 
 import type { Skin5View } from "@ngfxe/core";
 import { cn } from "@ngfxe/ui-kit/utils";
+import { boxOf, pointOf } from "@ngfxe/ui-kit/frame";
 
 import {
   listedName,
@@ -246,11 +247,17 @@ interface Snap {
   readonly time: number;
 }
 
+/** Where a pointer is, CSS pixels. */
+function clientOf(e: { readonly clientX: number; readonly clientY: number }): Pair {
+  const at = pointOf(e);
+  return [at.x, at.y];
+}
+
 function snapOf(e: PointerEvent): Snap {
   return {
     id: e.pointerId,
     kind: e.pointerType,
-    client: [e.clientX, e.clientY],
+    client: clientOf(e),
     buttons: e.buttons,
     detail: e.detail,
     shift: e.shiftKey,
@@ -639,7 +646,7 @@ function ViewCanvas({
     const svg = drawing.current as { getScreenCTM?: () => DOMMatrix | null } | null;
     const m = svg?.getScreenCTM?.();
     if (m != null && m.a !== 0 && m.d !== 0) return [(client[0] - m.e) / m.a, (client[1] - m.f) / m.d];
-    const r = area.current?.getBoundingClientRect();
+    const r = boxOf(area.current);
     return r === undefined ? client : [client[0] - r.left, client[1] - r.top];
   };
   const pickOf = (st: SessionState, zoom: number, kind: string): PickCtx => ({
@@ -1155,7 +1162,7 @@ function ViewCanvas({
       const unit = e.deltaMode === 1 ? WHEEL_LINE_PX : e.deltaMode === 2 ? (now.current ?? NOMINAL)[1] : 1;
       if (e.ctrlKey || e.metaKey) {
         // about the pointer's last move, finer than the wheel's whole pixels
-        const at = local([e.clientX, e.clientY]);
+        const at = local(clientOf(e));
         const moved = pointerAt.current;
         const about = moved !== null && Math.abs(moved[0] - at[0]) <= 1 && Math.abs(moved[1] - at[1]) <= 1 ? moved : at;
         zoomTo(Math.exp(-e.deltaY * unit * WHEEL_ZOOM), about);
@@ -1325,7 +1332,7 @@ function ViewCanvas({
         }}
         onPointerDown={(e) => {
           if (e.pointerType === "touch") {
-            fingers.current.set(e.pointerId, [e.clientX, e.clientY]);
+            fingers.current.set(e.pointerId, clientOf(e));
             if (fingers.current.size === 1) beforeFingers.current = session.getState().selection;
             if (fingers.current.size === 2) {
               // a second finger: the gesture is the canvas's (the first press and its selection dropped)
@@ -1342,7 +1349,7 @@ function ViewCanvas({
             e.preventDefault();
             e.currentTarget.setPointerCapture(e.pointerId);
             holdRoom({ box, inset, loose });
-            drag.current = { id: e.pointerId, at: [e.clientX, e.clientY] };
+            drag.current = { id: e.pointerId, at: clientOf(e) };
             setGrabbing(true);
             hoverTo(null);
             return;
@@ -1371,7 +1378,7 @@ function ViewCanvas({
         }}
         onPointerMove={(e) => {
           if (e.pointerType === "touch" && fingers.current.has(e.pointerId)) {
-            fingers.current.set(e.pointerId, [e.clientX, e.clientY]);
+            fingers.current.set(e.pointerId, clientOf(e));
             const was = pinch.current;
             const el = area.current;
             if (was !== null && el !== null) {
@@ -1382,7 +1389,7 @@ function ViewCanvas({
               return;
             }
           }
-          pointerAt.current = local([e.clientX, e.clientY]);
+          pointerAt.current = local(clientOf(e));
           loupe.move(pointerAt.current);
           readout.current?.(readoutWords(toPicture(v, pointerAt.current, box), mmPerPx(view)));
           queue(snapOf(e));

@@ -20,6 +20,8 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
+import { boxOf } from "@ngfxe/ui-kit/frame";
+
 /** How far the content may pass the bar's end, px: less than a screen draws, more than a layout's own rounding (a 64th
  *  of a pixel an item). */
 const SLACK = 0.2;
@@ -34,13 +36,13 @@ function itemsOf(el: Element): Element[] {
  *  a phone-sized window's bar needs it for its links. What an item reaches out of its box with, as a control's hit area
  *  does, would be cut there too: no box has it, only the bar's scroll width, in whole pixels. */
 function past(el: HTMLElement): number {
-  const boxes = Math.max(...itemsOf(el).map((i) => i.getBoundingClientRect().right));
-  return Math.max(boxes - el.getBoundingClientRect().right, el.scrollWidth - el.clientWidth);
+  const boxes = Math.max(...itemsOf(el).map((i) => boxOf(i).right));
+  return Math.max(boxes - boxOf(el).right, el.scrollWidth - el.clientWidth);
 }
 
 /** The bar as it is laid out: its width and each item's. */
 function laidOut(el: HTMLElement): string {
-  return [el, ...itemsOf(el)].map((e) => e.getBoundingClientRect().width.toFixed(2)).join(" ");
+  return [el, ...itemsOf(el)].map((e) => boxOf(e).width.toFixed(2)).join(" ");
 }
 
 /** The last round, or the one that is on. */

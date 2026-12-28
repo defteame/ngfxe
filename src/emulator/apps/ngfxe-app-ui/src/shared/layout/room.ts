@@ -17,7 +17,7 @@ import { tokenPx } from "@ngfxe/ui-kit/tokens";
 import { drawnBars } from "./barHeights";
 import { menuMode, widePanel, type Shell } from "./shell";
 import { useShellLayout } from "./ShellProvider";
-import { layoutWindow, type WindowSize } from "./window";
+import { layoutWindow, onWindow, type WindowSize } from "./window";
 
 /** The stage's room, CSS pixels, and the device's pixels per CSS pixel. */
 export interface Room {
@@ -60,12 +60,12 @@ export interface Insets {
 /** No safe areas (a computer's window). */
 export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
-/** The window's safe areas as the page is laid out (`env(safe-area-inset-*)`, read from a probe); none where the page
+/** The window's safe areas as the page is laid out (the frame's `--safe-*`, read from a probe); none where the page
  *  cannot tell (a test's document). */
 export function safeInsets(): Insets {
   const probe = document.createElement("div");
   probe.style.cssText =
-    "position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+    "position:fixed;visibility:hidden;pointer-events:none;padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)";
   document.body.append(probe);
   const cs = getComputedStyle(probe);
   const px = (v: string) => {
@@ -157,11 +157,11 @@ export function useStageRoom(
       media.addEventListener("change", update);
     };
     update();
-    window.addEventListener("resize", update);
+    const off = onWindow(update);
     const ro = el && typeof ResizeObserver === "function" ? new ResizeObserver(update) : undefined;
     if (el) ro?.observe(el);
     return () => {
-      window.removeEventListener("resize", update);
+      off();
       media?.removeEventListener("change", update);
       ro?.disconnect();
     };

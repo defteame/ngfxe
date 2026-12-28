@@ -17,6 +17,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+
+import { boxOf } from "@ngfxe/ui-kit/frame";
 import type { ToolId } from "../../model/skin-edit/tools/tool";
 import type { Ground, Session } from "./session";
 import { NO_INSET, type Inset, type Loose } from "./viewport";
@@ -100,7 +102,7 @@ export function useBarsInset(
     const editor = el.closest("[data-skin-editing]") ?? el.ownerDocument;
     const overs = () => [...editor.querySelectorAll<HTMLElement>("[data-panel-over]")];
     const measure = () => {
-      const r = el.getBoundingClientRect();
+      const r = boxOf(el);
       let [left, top, right, bottom] = [0, 0, 0, 0];
       // the right bars that stop short of the foot: what each covers beside it and above its own foot
       const short: { bar: HTMLElement; beside: number; below: number }[] = [];
@@ -108,12 +110,12 @@ export function useBarsInset(
       let foot = 0;
       const floats: [number, number, number, number][] = [];
       for (const b of bars()) {
-        const q = b.getBoundingClientRect();
+        const q = boxOf(b);
         if (q.width === 0 || q.height === 0) continue;
         if (b.dataset.canvasBar === "bottom") {
           foot = Math.max(foot, r.bottom - q.top + BAR_GAP);
           for (const part of b.children) {
-            const p = part.getBoundingClientRect();
+            const p = boxOf(part);
             if (p.width > 0 && p.height > 0) floats.push([p.left - r.left, p.top - r.top, p.width, p.height]);
           }
           continue;
@@ -132,7 +134,7 @@ export function useBarsInset(
       }
       let [overLeft, overRight] = [0, 0];
       for (const p of overs()) {
-        const q = p.getBoundingClientRect();
+        const q = boxOf(p);
         if (q.width === 0 || q.right <= r.left || q.left >= r.right) continue;
         if (p.dataset.panelOver === "left") overLeft = q.right - r.left;
         else overRight = r.right - q.left;

@@ -34,7 +34,7 @@ export function TopBar({
       data-toast-over={toastOver ? "" : undefined}
       className={cn(
         BAR_HEIGHT.top,
-        "flex shrink-0 items-center gap-2 bg-background pt-[env(safe-area-inset-top,0px)] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pb-0.5 pl-[max(0.75rem,calc(env(safe-area-inset-left,0px)+0.25rem))] hairline-b select-none",
+        "flex shrink-0 items-center gap-2 bg-background pt-(--safe-top) pr-[max(0.75rem,var(--safe-right))] pb-0.5 pl-[max(0.75rem,calc(var(--safe-left)+0.25rem))] hairline-b select-none",
         className,
       )}
     >

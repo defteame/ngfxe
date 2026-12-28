@@ -45,6 +45,7 @@ import { interactive } from "@ngfxe/ui-kit/components/interactive";
 import { useToastRoom, type ToastRoom } from "@ngfxe/ui-kit/components/sonner";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
+import { boxOf, pointOf } from "@ngfxe/ui-kit/frame";
 
 import type { Core } from "../../../core/types";
 import { shownPose, shownViews } from "../../../model/skin/views";
@@ -101,7 +102,7 @@ import type { StageTransition } from "./StageTransition";
 import { seenScreen } from "./stageGeometry";
 import { stageHitAt } from "./stageHit";
 import { TapArea } from "./TapArea";
-import { BandsContext, boxOf, useBandsVersion } from "./toastBands";
+import { BandsContext, bandOf, useBandsVersion } from "./toastBands";
 import { TouchAreas, touchAreasAsked } from "./TouchAreas";
 
 /** The install card, a script of its own: most visits never open it. */
@@ -207,10 +208,10 @@ function useMeasured(m: Measure, room: Room, place: (m: Measure, grow: boolean) 
  *  a size within it is centred by layout. */
 function centreDisplay(area: HTMLElement | null, box: HTMLElement | null): void {
   const scroller = area?.querySelector<HTMLElement>("[data-phone-scroll]");
-  const lcd = seenScreen(box)?.getBoundingClientRect();
+  const lcd = boxOf(seenScreen(box));
   if (!scroller || !lcd) return;
   if (scroller.scrollWidth <= scroller.clientWidth && scroller.scrollHeight <= scroller.clientHeight) return;
-  const s = scroller.getBoundingClientRect();
+  const s = boxOf(scroller);
   scroller.scrollLeft += lcd.left + lcd.width / 2 - (s.left + scroller.clientWidth / 2);
   scroller.scrollTop += lcd.top + lcd.height / 2 - (s.top + scroller.clientHeight / 2);
 }
@@ -493,8 +494,8 @@ export function StageArea({
   useLayoutEffect(() => {
     const b = box.current;
     transition.motion.attach(b, b?.parentElement ?? null, () => {
-      const lcd = seenScreen(b)?.getBoundingClientRect();
-      const at = b?.getBoundingClientRect();
+      const lcd = boxOf(seenScreen(b));
+      const at = boxOf(b);
       if (!lcd || !at || !b || b.offsetWidth === 0) return null;
       const k = at.width / b.offsetWidth;
       return { x: (lcd.left + lcd.width / 2 - at.left) / k, y: (lcd.top + lcd.height / 2 - at.top) / k };
@@ -592,7 +593,7 @@ export function StageArea({
   const bandsAt = useBandsVersion(bands);
   const [toasts, setToasts] = useState<ToastRoom | null>(null);
   useLayoutEffect(() => {
-    const box = boxOf(area.current);
+    const box = bandOf(area.current);
     if (!box) return;
     // the room the phone is laid out in: the stage less what stands beside it
     const at = {
@@ -657,7 +658,8 @@ export function StageArea({
           const t = e.target as HTMLElement;
           if (t.closest("button, a, input, [role=group]")) return;
           const b = box.current;
-          if (b && stageHitAt(presenter, scene, b, e.clientX, e.clientY) !== null) return;
+          const at = pointOf(e);
+          if (b && stageHitAt(presenter, scene, b, at.x, at.y) !== null) return;
           immersive.show();
         }}
       >

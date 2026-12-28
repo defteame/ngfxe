@@ -31,6 +31,7 @@ import { browserAudioSession, micSession, type MicSession } from "./micSession";
 import { onThemeChange, runningStageRule } from "./stageRule";
 import { diag, diagNow } from "../shared/lib/diag";
 import { pageStorage } from "@ngfxe/ui-kit/storage";
+import { boxOf as boxOnPage } from "@ngfxe/ui-kit/frame";
 
 /** What is asked of a camera when none is chosen: the back one, as a phone's or a tablet's own camera app opens it (left
  *  to itself, the browser gives the front one). Ideal, never exact: a computer's cameras face no way it knows of, and it
@@ -520,7 +521,7 @@ export function testState(s: AppState, core: Core): unknown {
  *  (null while no phone is shown). */
 function sceneForTests(): { origin: [number, number]; skin: string | null; scene: Scene } | null {
   const s = shownScene();
-  const at = document.querySelector("[data-phone-keys]")?.getBoundingClientRect();
+  const at = boxOnPage(document.querySelector("[data-phone-keys]"));
   if (!s || !at) return null;
   const skin = s.presenter.skin;
   return {

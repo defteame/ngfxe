@@ -9,6 +9,7 @@
 
 import { tokenPx } from "@ngfxe/ui-kit/tokens";
 import { cn } from "@ngfxe/ui-kit/utils";
+import { boxOf } from "@ngfxe/ui-kit/frame";
 
 /** The top bar's height, in the spacing's steps (`--spacing`, a quarter of a rem: 12 are 48 px). */
 export const TOP_STEPS = 12;
@@ -18,15 +19,15 @@ export const STATUS_STEPS = 8;
 
 /** Each bar's height as its class, the safe area at its edge with it. */
 export const BAR_HEIGHT = {
-  top: "h-[calc(var(--spacing)*12+env(safe-area-inset-top,0px))]",
-  status: "h-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+env(safe-area-inset-bottom,0px))]",
+  top: "h-[calc(var(--spacing)*12+var(--safe-top))]",
+  status: "h-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+var(--safe-bottom))]",
   /** The status bar whose words may need a second line (a phone's window): as tall as they are, the bar at least. Two
    *  lines of the bar's type fit the room a page keeps for it (`STATUS_ROOM`). */
-  statusGrows: "h-auto min-h-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+env(safe-area-inset-bottom,0px))]",
-  line: "h-[calc(var(--spacing-control)+env(safe-area-inset-bottom,0px))]",
+  statusGrows: "h-auto min-h-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+var(--safe-bottom))]",
+  line: "h-[calc(var(--spacing-control)+var(--safe-bottom))]",
   /** A phone's bar hidden: its row the home indicator's safe area alone, the stage taking the rest (a padding, the
    *  bar's face and tab standing absolute in it). */
-  lineStowed: "pb-[env(safe-area-inset-bottom,0px)]",
+  lineStowed: "pb-(--safe-bottom)",
 } as const;
 
 /** The room a page keeps for a status bar that comes and goes over its foot (`StatusBar`'s `over`), there whether or
@@ -35,10 +36,10 @@ export const BAR_HEIGHT = {
  *  second line (`BAR_HEIGHT.statusGrows`). */
 export const STATUS_ROOM = {
   end: cn(
-    "pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+0.5rem+env(safe-area-inset-bottom,0px))]",
-    "@3xl/page:pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+0.5rem+env(safe-area-inset-bottom,0px))]",
+    "pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+0.5rem+var(--safe-bottom))]",
+    "@3xl/page:pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+0.5rem+var(--safe-bottom))]",
   ),
-  into: "scroll-pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+0.5rem+env(safe-area-inset-bottom,0px))]",
+  into: "scroll-pb-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+0.5rem+var(--safe-bottom))]",
 } as const;
 
 /** The spacing's step in pixels: the page's `--spacing`, else a quarter of the root's type size (a document without
@@ -69,5 +70,5 @@ export function drawnBars(): { top: number; bottom: number; line: number } {
 export function belowBar(trigger: Element | null): number {
   const bar = trigger?.closest("[data-top-bar]");
   if (!trigger || !bar) return 4;
-  return Math.max(4, Math.round(bar.getBoundingClientRect().bottom - trigger.getBoundingClientRect().bottom) + 4);
+  return Math.max(4, Math.round(boxOf(bar).bottom - boxOf(trigger).bottom) + 4);
 }

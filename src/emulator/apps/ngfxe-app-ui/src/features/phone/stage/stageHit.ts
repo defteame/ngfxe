@@ -4,6 +4,8 @@
 // view's tap on the ground, the test drivers' `window.__ngfxe.hit`), so what a key takes is never anyone else's; where
 // a touch area grows past its outline, this is what grows.
 
+import { boxOf } from "@ngfxe/ui-kit/frame";
+
 import type { Presenter } from "../../../model/skin/presenter";
 import type { Hit, Scene } from "../../../model/skin/scene";
 
@@ -16,6 +18,6 @@ export function stageHitAt(
   x: number,
   y: number,
 ): Hit | null {
-  const at = stage.getBoundingClientRect();
+  const at = boxOf(stage);
   return presenter.hit(scene, x - at.left, y - at.top);
 }

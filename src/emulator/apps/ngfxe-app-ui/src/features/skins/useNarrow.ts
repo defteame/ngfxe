@@ -3,6 +3,8 @@
 
 import { useLayoutEffect, useState, type RefObject } from "react";
 
+import { boxOf } from "@ngfxe/ui-kit/frame";
+
 /** Whether `box` is narrower than `rem` rem; false until it has a width. */
 export function useNarrow(box: RefObject<HTMLElement | null>, rem: number): boolean {
   const [narrow, setNarrow] = useState(false);
@@ -11,7 +13,7 @@ export function useNarrow(box: RefObject<HTMLElement | null>, rem: number): bool
     if (el === null) return undefined;
     let last = -1;
     const measure = () => {
-      const w = el.getBoundingClientRect().width;
+      const w = boxOf(el).width;
       // its height changes with what it decides: only a new width is read again
       if (w === last) return;
       last = w;

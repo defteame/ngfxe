@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 
 import { reducedMotion } from "@ngfxe/ui-kit/env";
+import { boxOf } from "@ngfxe/ui-kit/frame";
 
 import type { ItemView, ReceivedFile } from "../../../core/types";
 import { addedWords, cancelledWords, endedWords } from "../../../model/content/queue";
@@ -28,11 +29,11 @@ const rowOf = (list: HTMLElement | null, id: string | number) =>
  *  row taller than the room its top is shown, or its `end`. */
 function bring(list: HTMLElement | null, row: Element | null | undefined, end = false): void {
   if (!list || !row) return;
-  const at = list.getBoundingClientRect();
-  const r = row.getBoundingClientRect();
+  const at = boxOf(list);
+  const r = boxOf(row);
   const heading = row.closest("section")?.querySelector("[data-queue-head]");
   const stays = heading && getComputedStyle(heading).position === "sticky";
-  const head = stays ? heading.getBoundingClientRect().height + UNDER_HEAD : 0;
+  const head = stays ? boxOf(heading).height + UNDER_HEAD : 0;
   // the list's own foot stays free under its last row
   const foot = list.firstElementChild ? Number.parseFloat(getComputedStyle(list.firstElementChild).paddingBottom) : 0;
   const under = r.top - at.top - head;
@@ -56,9 +57,9 @@ const anchors = () => typeof CSS === "undefined" || CSS.supports("overflow-ancho
 /** The first row in sight of `list` and where it stands; null at its top, and where the browser sees to it itself. */
 function firstInSight(list: HTMLElement | null): { row: Element; top: number } | null {
   if (list === null || list.scrollTop <= 0 || anchors()) return null;
-  const { top } = list.getBoundingClientRect();
-  const row = [...list.querySelectorAll("[data-queue-row]")].find((r) => r.getBoundingClientRect().bottom > top);
-  return row === undefined ? null : { row, top: row.getBoundingClientRect().top };
+  const { top } = boxOf(list);
+  const row = [...list.querySelectorAll("[data-queue-row]")].find((r) => boxOf(r).bottom > top);
+  return row === undefined ? null : { row, top: boxOf(row).top };
 }
 
 /** The rows in sight stay where they are as others come and go over them, in a browser that doesn't see to it
@@ -69,7 +70,7 @@ function useStill(list: RefObject<HTMLElement | null>, items: unknown, files: un
     const el = list.current;
     const was = at.current;
     if (el !== null && was !== null && el.contains(was.row)) {
-      const by = was.row.getBoundingClientRect().top - was.top;
+      const by = boxOf(was.row).top - was.top;
       if (by !== 0) el.scrollBy(0, by);
     }
     at.current = firstInSight(el);

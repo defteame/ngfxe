@@ -38,6 +38,7 @@ import {
   MenuTrigger,
 } from "@ngfxe/ui-kit/components/menu";
 import { Input } from "@ngfxe/ui-kit/components/form";
+import { boxOf, elementAt, pointOf } from "@ngfxe/ui-kit/frame";
 
 import {
   LIMITS,
@@ -136,7 +137,7 @@ export function PackageTree({ readOnly = false }: { readOnly?: boolean }) {
   /** A look's row pressed by a mouse: dragged past 4 px, the look moves where it is let go. */
   const dragFrom = (look: number, e: PointerEvent) => {
     if (e.pointerType !== "mouse" || e.button !== 0 || readOnly) return;
-    const start = e.clientY;
+    const start = pointOf(e).y;
     // the skin part the rows scroll in: a drag at its edge, or past it, scrolls it, so the drop line stays in sight
     const part = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-skin-package-part]") : null;
     let moved = false;
@@ -146,16 +147,16 @@ export function PackageTree({ readOnly = false }: { readOnly?: boolean }) {
     /** The row under the pointer (held inside the part's room) and the half it is in. */
     const aim = () => {
       if (at === null) return;
-      const box = part?.getBoundingClientRect();
+      const box = boxOf(part);
       const hold = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo + 1), hi - 1);
       const x = box === undefined ? at.x : hold(at.x, box.left, box.right);
       const y = box === undefined ? at.y : hold(at.y, box.top, box.bottom);
-      const row = document
-        .elementFromPoint(x, y)
-        ?.closest<HTMLElement>('[data-skin-package-tree] [role="treeitem"][data-node^="look:"]');
+      const row = elementAt(x, y)?.closest<HTMLElement>(
+        '[data-skin-package-tree] [role="treeitem"][data-node^="look:"]',
+      );
       const over = Number(row?.dataset.node?.slice("look:".length) ?? NaN);
       if (row === null || row === undefined || Number.isNaN(over)) return;
-      const r = row.firstElementChild?.getBoundingClientRect();
+      const r = boxOf(row.firstElementChild);
       const after = r !== undefined && y > r.top + r.height / 2;
       place = { over, after };
       setDrag({ look, over, after });
@@ -163,7 +164,7 @@ export function PackageTree({ readOnly = false }: { readOnly?: boolean }) {
     /** The part scrolled a step while the pointer stays at its edge or past it, the row under it aimed at again. */
     const scroll = () => {
       frame = 0;
-      const box = part?.getBoundingClientRect();
+      const box = boxOf(part);
       if (part === null || box === undefined || at === null) return;
       const by =
         at.y < box.top + DRAG_EDGE_PX
@@ -178,9 +179,10 @@ export function PackageTree({ readOnly = false }: { readOnly?: boolean }) {
       frame = requestAnimationFrame(scroll);
     };
     const onMove = (m: globalThis.PointerEvent) => {
-      if (!moved && Math.abs(m.clientY - start) < DRAG_SLOP_PX) return;
+      const now = pointOf(m);
+      if (!moved && Math.abs(now.y - start) < DRAG_SLOP_PX) return;
       moved = true;
-      at = { x: m.clientX, y: m.clientY };
+      at = now;
       aim();
       if (frame === 0) frame = requestAnimationFrame(scroll);
     };

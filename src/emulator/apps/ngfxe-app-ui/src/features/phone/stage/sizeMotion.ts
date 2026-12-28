@@ -20,6 +20,7 @@
 // - Under reduced motion none of it: each step at once, no hint.
 
 import { flip } from "@ngfxe/ui-kit/components/motion";
+import { boxOf } from "@ngfxe/ui-kit/frame";
 
 /** How far past a step's half a pinch's scale must go to step (and back to step back), in scales. */
 export const PINCH_MARGIN = 0.1;
@@ -105,7 +106,7 @@ export class SizeMotion {
   #follow(): void {
     if (this.#frame !== 0 || typeof requestAnimationFrame !== "function") return;
     const frame = () => {
-      this.#drawn = this.#el?.getBoundingClientRect() ?? null;
+      this.#drawn = boxOf(this.#el) ?? null;
       this.#frame = this.expecting ? requestAnimationFrame(frame) : 0;
       if (this.#frame === 0) this.#drawn = null;
     };
@@ -120,7 +121,7 @@ export class SizeMotion {
   /** A size or room change is about to be laid out: the box's place now, as shown. */
   before(): void {
     const el = this.#el;
-    if (el && this.#first === null) this.#first = this.#drawn ?? el.getBoundingClientRect();
+    if (el && this.#first === null) this.#first = this.#drawn ?? boxOf(el);
   }
 
   /** The new layout is in: the box laid over its old place and eased into its own (not under reduced motion), after

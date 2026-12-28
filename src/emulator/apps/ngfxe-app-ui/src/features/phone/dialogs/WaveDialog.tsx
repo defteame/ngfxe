@@ -24,6 +24,7 @@ import { Input, Label } from "@ngfxe/ui-kit/components/form";
 import { useApp, useAppStore, useCore } from "../../../store/context";
 import { usePhoneUi } from "../PhoneUi";
 import { reducedMotion } from "@ngfxe/ui-kit/env";
+import { boxOf, pointOf } from "@ngfxe/ui-kit/frame";
 import {
   columnAt,
   columns,
@@ -238,8 +239,8 @@ function Air({ text, mode, motion, face }: { text: string; mode: Mode; motion: b
   }, [motion, mode]);
 
   const place = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    state.current.x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    const r = boxOf(e.currentTarget);
+    state.current.x = Math.min(1, Math.max(0, (pointOf(e).x - r.left) / r.width));
   };
   return (
     <div

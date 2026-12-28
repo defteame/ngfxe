@@ -8,6 +8,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 import type { ToastBox } from "@ngfxe/ui-kit/components/sonner";
+import { boxOf, frameNow } from "@ngfxe/ui-kit/frame";
 
 /** Where a band is: over the stage (a top bar) or under it (a bottom bar). */
 export type BandAt = "top" | "bottom";
@@ -81,8 +82,9 @@ export function useToastBand(at: BandAt, band: Band): void {
   }, [bands, at]);
 }
 
-export function boxOf(e: Element | null | undefined): ToastBox | null {
-  const r = e?.getBoundingClientRect();
+/** An element's box as the toasts take it; null where it is not laid out. */
+export function bandOf(e: Element | null | undefined): ToastBox | null {
+  const r = boxOf(e);
   return r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
 }
 
@@ -91,14 +93,14 @@ export function boxOf(e: Element | null | undefined): ToastBox | null {
  *  the foot of the holder's positioned parent. */
 export function rowBand(band: HTMLElement | null, row: HTMLElement | null, rest: boolean): ToastBox | null {
   if (!band || band.offsetHeight === 0) return null;
-  const b = boxOf(band);
+  const b = bandOf(band);
   if (!rest) {
-    const r = row?.getBoundingClientRect();
+    const r = boxOf(row);
     return b && r ? { ...b, top: r.top, height: band.offsetHeight } : b;
   }
   const holder = row?.offsetParent instanceof HTMLElement ? row.offsetParent : null;
   const frame = holder?.offsetParent ?? null;
-  const foot = frame?.getBoundingClientRect().bottom ?? document.documentElement.clientHeight;
+  const foot = boxOf(frame)?.bottom ?? frameNow().height;
   const under = holder ? holder.offsetHeight - band.offsetTop - band.offsetHeight : 0;
   return { left: 0, top: foot - under - band.offsetHeight, width: band.offsetWidth, height: band.offsetHeight };
 }

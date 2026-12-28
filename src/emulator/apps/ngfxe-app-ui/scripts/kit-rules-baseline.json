@@ -17,7 +17,6 @@
     "features/phone/dialogs/WaveDialog.tsx": 6,
     "features/phone/dialogs/mmsPicture.ts": 1,
     "features/phone/face/Face.module.css": 14,
-    "features/phone/menu/MenuBar.tsx": 1,
     "features/phone/menu/MenuRail.tsx": 1,
     "features/phone/menu/Scroller.tsx": 1,
     "features/phone/meters/Bars.tsx": 3,

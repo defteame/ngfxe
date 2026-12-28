@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 
 import { KeyValue, KeyValueList } from "@ngfxe/ui-kit/components/key-value-list";
 import { cn } from "@ngfxe/ui-kit/utils";
+import { boxOf } from "@ngfxe/ui-kit/frame";
 import { asked, pageFlags } from "../../../core/flags";
 import { DSP_NAME } from "../../../model/options/dsp";
 import { useApp } from "../../../store/context";
@@ -60,7 +61,7 @@ export function StatusTab({ phone }: { phone: PhoneSession }) {
     const content = at?.closest<HTMLElement>("[data-menu-content]");
     if (!at || !scroller || !content) return;
     const pad = parseFloat(getComputedStyle(content).paddingTop) || 0;
-    scroller.scrollTop += at.getBoundingClientRect().top - scroller.getBoundingClientRect().top - pad;
+    scroller.scrollTop += boxOf(at).top - boxOf(scroller).top - pad;
   }, [asked, group]);
   return (
     <div ref={root} className="flex flex-col gap-5">

@@ -22,6 +22,8 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
+import { boxOf } from "@ngfxe/ui-kit/frame";
+
 import { barDropsLeft, barShapeLess, type BarShape } from "../../../shared/layout/shell";
 
 /** How far past the hint's box its words, or past the bar's end its items, may go before an item is dropped (CSS px): a
@@ -37,17 +39,14 @@ export function overOf(bar: HTMLElement | null): number {
   const floor = hint?.querySelector<HTMLElement>("[data-hint-floor]");
   // the hint read out only (a narrow bar's) stands outside the flow: nothing of it is drawn
   if (hint && floor && getComputedStyle(hint).position !== "absolute")
-    over += Math.max(0, floor.getBoundingClientRect().right - hint.getBoundingClientRect().right);
+    over += Math.max(0, boxOf(floor).right - boxOf(hint).right);
   const style = getComputedStyle(bar);
-  const end =
-    bar.getBoundingClientRect().right -
-    (parseFloat(style.paddingRight) || 0) -
-    (parseFloat(style.borderRightWidth) || 0);
+  const end = boxOf(bar).right - (parseFloat(style.paddingRight) || 0) - (parseFloat(style.borderRightWidth) || 0);
   let furthest = -Infinity;
   for (const item of bar.children) {
     const s = getComputedStyle(item);
     if (s.position === "absolute" || s.position === "fixed" || s.display === "none") continue;
-    furthest = Math.max(furthest, item.getBoundingClientRect().right);
+    furthest = Math.max(furthest, boxOf(item).right);
   }
   if (furthest > -Infinity) over += Math.max(0, furthest - end);
   return over;
@@ -58,7 +57,7 @@ function sizesOf(els: readonly (Element | null)[]): string {
   return els
     .map((e) => {
       if (!e) return "";
-      const r = e.getBoundingClientRect();
+      const r = boxOf(e);
       return `${String(r.width)}x${String(r.height)}`;
     })
     .join("|");

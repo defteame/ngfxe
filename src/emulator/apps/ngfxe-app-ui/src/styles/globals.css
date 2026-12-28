@@ -469,17 +469,19 @@
     overscroll-behavior: none;
   }
 
-  /* the page as tall as the app (`--app-h`, `shared/layout/appHeight.ts`): the dynamic viewport's height, or the
-     screen's in iOS's home-screen app; never `100%` or a viewport-tall fixed box, which WebKit leaves a band under
-     there */
-  html,
+  /* the page as tall as its frame (`@ngfxe/ui-kit/frame`): the dynamic viewport's height, or the screen's in iOS's
+     home-screen app; never `100%` or a viewport-tall fixed box, which WebKit leaves a band under there */
+  html {
+    height: var(--window-h);
+  }
+
   body,
   #root {
-    height: var(--app-h, 100dvh);
+    height: var(--app-h);
   }
 
   main {
-    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    padding-inline: var(--safe-left) var(--safe-right);
   }
 }
 

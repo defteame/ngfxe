@@ -33,8 +33,8 @@ import { rowBand, useToastBand } from "../stage/toastBands";
  *  the rail (`rail`, the drawer the panel's width less the rail's) or from the window's edge (`sheet`). A room inside
  *  the hint alone: the bar's fit (`./useBarFit.ts`) and its meters never see it. */
 const PAST_DRAWER = {
-  rail: "w-[calc(var(--chrome-panel)+env(safe-area-inset-left,0px))]",
-  sheet: "w-[min(var(--chrome-panel),calc(100vw-2.5rem))]",
+  rail: "w-[calc(var(--chrome-panel)+var(--safe-left))]",
+  sheet: "w-[min(var(--chrome-panel),calc(var(--view-w)-2.5rem))]",
 } as const;
 
 const TONE = {
