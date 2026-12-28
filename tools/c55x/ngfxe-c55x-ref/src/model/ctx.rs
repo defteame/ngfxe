@@ -11,8 +11,8 @@
 //! the pipeline's phase order, SPRU371F §1.7]. The same register (or status bit, or memory word) written twice in one
 //! phase — by one member or by both — stops as `Unspecified` ("the value of that status bit becomes undefined",
 //! SPRU375G p. 2-4), but for the delta register's rows: under the Lead3 a status bit both members write takes the
-//! second member's value (`L3-PAIR-STATUS` \[S\]) and a data word both write with one value is written once
-//! (`L3-PAIR-ONE-WORD` \[D\]).
+//! second member's value (`L3-PAIR-STATUS` \[S\]), on revision 2 CARRY does (`R2-PAIR-CARRY` \[S\]), and under the
+//! Lead3 a data word both write with one value is written once (`L3-PAIR-ONE-WORD` \[D\]).
 
 use alloc::vec::Vec;
 

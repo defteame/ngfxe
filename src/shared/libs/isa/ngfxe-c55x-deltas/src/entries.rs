@@ -2035,12 +2035,51 @@ pub const ENTRIES: &[Entry] = &[
             value (the one written last in the program order) and the pair runs on, the pair-status tripwire counting \
             each occurrence; which value the silicon keeps is unmeasured -- the only site reached rewrites the bit \
             before any read, so no reached code can tell [S]; the rule's other writes (a register, DP's field) stop as \
-            before; revision 2 keeps the manual's undefined value (a stop)",
+            before; revision 2 keeps the manual's undefined value (a stop) but for CARRY (R2-PAIR-CARRY)",
         test: "the core's tests/pairs.rs and the reference's tests/sequencer.rs (the firmware's \
             SFTL pair, BSET || BCLR of one bit and a paired XCCPART's overflow test run under the Lead3 with the \
-            second's value and stop under revision 2, failing without the row); tests/tests/lle_gprs.rs (family B's \
-            attach through the pair, no look past it, the tripwire counting it)",
+            second's value, the last two stopping under revision 2, and fail without the row); \
+            tests/tests/lle_gprs.rs (family B's attach through the pair, no look past it, the tripwire counting it)",
         knob: "",
+    },
+    Entry {
+        id: "R2-PAIR-CARRY",
+        kind: Kind::Behaviour,
+        standing: Standing::Adopted,
+        tag: Tag::S,
+        title: "on a revision-2 core CARRY, written by both members of a parallel pair, takes the second member's value",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU374G",
+                "section 2.2 calls the value of a status bit both instructions modify undefined, which is no refusal \
+                of the pair, as L3-PAIR-STATUS quotes it",
+            ),
+            ev(
+                Tag::C,
+                "omap-coders",
+                "the MP3 decoder pairs ADD AC1, AC0 and ADD AC2, AC0 with SFTL AR2, #1 (24 10 51 A0 at 2452h of its \
+                code, 24 20 51 A0 at 24F5h); no other pair of the coders writes one status bit twice, CARRY or another",
+            ),
+            ev(
+                Tag::C,
+                "omap-firmware",
+                "one pair more in the program: SFTL AR1, #1 || SFTL AC1, #0, AC2",
+            ),
+            ev(
+                Tag::D,
+                "omap-coders",
+                "CARRY is dead behind all three: on every path, branches and returns followed, an instruction writes it \
+                before one reads it, so the code runs alike whichever value stands",
+            ),
+        ],
+        hypothesis: "a revision-2 core runs a pair whose members both write CARRY in one phase, CARRY the second \
+            member's, as the Lead3 does, the pair-status tripwire counting each; which value the silicon keeps is \
+            unmeasured and no code here can tell [S]. Any other status bit written twice, alone or beside CARRY, stops",
+        test: "the core's tests/pairs.rs and the reference's tests/sequencer/pairing.rs (the decoder's pair and the \
+            Lead3's SFTL pair run with the second's CARRY; ACOVx, TC1 and CBERR written twice stop)",
+        knob: "PageModel { Rev2, Lead3Mdp }",
     },
     Entry {
         id: "L3-STACK",

@@ -94,13 +94,15 @@ fn an_extended_load_of_sp_does_not_pair_with_a_stack_instruction() {
 }
 
 /// The delta register's `L3-PAIR-STATUS` [S]: a status bit both members of a pair write in one phase is undefined
-/// (SPRU374G §2.2) -- under the Lead3 the second member's value stands, revision 2 stops. Family B's packet path runs
-/// `SFTL AC0, #1 || SFTL AR1, #-1` (`50 00 51 91`; 03.10 0x84D64F): both shifts done, CARRY the second's, AR1's bit 0.
+/// (SPRU374G §2.2) -- under the Lead3 the second member's value stands; revision 2 stops but for CARRY
+/// (`R2-PAIR-CARRY` [S]). Family B's packet path runs `SFTL AC0, #1 || SFTL AR1, #-1` (`50 00 51 91`; 03.10 0x84D64F):
+/// both shifts done, CARRY the second's, AR1's bit 0. A revision-2 MP3 decoder runs `ADD AC1, AC0 || SFTL AR2, #1`
+/// (`24 10 51 A0`): the sum and the shift done, CARRY the shift's, AR2's bit 15.
 /// `MOV AC1, AC0 || XCCPART overflow(AC0)` (`22 10 9E E0`) over ACOV0 set: the move overflows AC0 (M40 =
 /// 0) and sets ACOV0 in the execute phase, the XCCPART's test clears it there ("the corresponding ACOVx is cleared",
 /// SPRU375G Table 1-3) -- the second's clear: ACOV0 ends clear.
 #[test]
-fn a_status_bit_both_members_write_takes_the_seconds_value_under_the_lead3() {
+fn a_status_bit_both_members_write_takes_the_seconds_value() {
     let twice =
         |o: &Outcome| matches!(o, Outcome::Stop(Stop::Unspecified { pc: CODE, what }) if *what == WRITTEN_TWICE);
     for (ac0, ar1, carry) in [
@@ -115,16 +117,26 @@ fn a_status_bit_both_members_write_takes_the_seconds_value_under_the_lead3() {
             (st.ac[0], st.ar[1]) = (ac0, ar1);
             let mut m = machine(model, st, mem(), &[0x50, 0x00, 0x51, 0x91]);
             let o = m.step(&Lines::default());
-            if model == L3 {
-                assert!(!matches!(o, Outcome::Stop(_)), "{o:?}");
-                assert_eq!(
-                    (m.st.ac[0], m.st.ar[1], m.st.pc),
-                    ((ac0 << 1) & 0xFFFF_FFFF, ar1 >> 1, CODE + 4)
-                );
-                assert_eq!(getf(model, &m.st, Flag::Carry), carry, "{ac0:010X}, {ar1:04X}");
-            } else {
-                assert!(twice(&o), "{o:?}");
-            }
+            assert!(!matches!(o, Outcome::Stop(_)), "{o:?}");
+            assert_eq!(
+                (m.st.ac[0], m.st.ar[1], m.st.pc),
+                ((ac0 << 1) & 0xFFFF_FFFF, ar1 >> 1, CODE + 4)
+            );
+            assert_eq!(getf(model, &m.st, Flag::Carry), carry, "{ac0:010X}, {ar1:04X}");
+        }
+    }
+    for (ac0, ar2, carry) in [(0x00_FFFF_FFFFu64, 0x0001u16, false), (1, 0x8001, true)] {
+        for model in [L3, R] {
+            let mut st = state(model);
+            setf(model, &mut st, Flag::M40, false);
+            setf(model, &mut st, Flag::Satd, false);
+            setf(model, &mut st, Flag::Carry, !carry);
+            (st.ac[0], st.ac[1], st.ar[2]) = (ac0, 1, ar2);
+            let mut m = machine(model, st, mem(), &[0x24, 0x10, 0x51, 0xA0]);
+            let o = m.step(&Lines::default());
+            assert!(!matches!(o, Outcome::Stop(_)), "{o:?}");
+            assert_eq!((m.st.ac[0], m.st.ar[2], m.st.pc), (ac0 + 1, ar2 << 1, CODE + 4));
+            assert_eq!(getf(model, &m.st, Flag::Carry), carry, "{ac0:010X}, {ar2:04X}");
         }
     }
     for model in [L3, R] {

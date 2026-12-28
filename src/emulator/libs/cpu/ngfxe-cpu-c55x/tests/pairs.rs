@@ -9,7 +9,8 @@
 //! that writes one twice in a phase stops (under the Lead3 a data word both members write with one value is written
 //! once, the delta register's L3-PAIR-ONE-WORD \[D\]). "When both instructions in a parallel pair modify a status
 //! bit, the value of that status bit becomes undefined" (SPRU374G §2.2): under the Lead3 the second's value stands
-//! and the pair-status tripwire counts it (the delta register's L3-PAIR-STATUS \[S\]); revision 2 stops.
+//! and the pair-status tripwire counts it (the delta register's L3-PAIR-STATUS \[S\]); revision 2 does so for CARRY
+//! (R2-PAIR-CARRY \[S\]) and stops at any other.
 
 mod support;
 
@@ -437,11 +438,11 @@ fn a_paired_xccpart_s_overflow_test_meets_the_overflow_it_controls() {
 }
 
 #[test]
-fn a_status_bit_both_members_write_takes_the_seconds_value_under_the_lead3() {
+fn carry_both_members_write_takes_the_seconds_value() {
     // The delta register's L3-PAIR-STATUS [S]: family B's packet path runs SFTL AC0, #1 || SFTL AR1, #-1 (RM-37 03.10
     // 0x84D64F; SPRU374G p. 5-421, 0101 000E DDDD x000 and x001). Both halves write CARRY in the execute phase
     // (undefined, SPRU374G §2.2) and the firmware rewrites it two instructions on; a stop here breaks the phone's GPRS
-    // attach. Under the Lead3 each half shifts and CARRY takes the second's shifted-out bit; revision 2 stops.
+    // attach. Each half shifts and CARRY takes the second's shifted-out bit, on revision 2 too (R2-PAIR-CARRY [S]).
     const SFTL_L1: &str = "0101000E DDDDx000";
     const SFTL_R1: &str = "0101000E DDDDx001";
     for (ac0, ar1, carry) in [
@@ -452,28 +453,55 @@ fn a_status_bit_both_members_write_takes_the_seconds_value_under_the_lead3() {
         let mut a = Asm::default();
         a.ins(SFTL_L1, &[(b'D', 0)], None, &[]);
         a.par(SFTL_R1, &[(b'D', 9)]); // AR1
-        let (mut c, mut bus) = core(Config::lead3(), &a);
-        set(&mut c, Mode::M40, false);
-        (c.regs_mut().ac[0], c.regs_mut().ar[1]) = (ac0, ar1);
-        set(&mut c, Mode::Carry, !carry);
-        step(&mut c, &mut bus);
-        assert_eq!(
-            c.regs().ac[0],
-            (ac0 << 1) & 0xFFFF_FFFF,
-            "AC0 shifted left on 32 bits, the guard bits clear"
-        );
-        assert_eq!(c.regs().ar[1], ar1 >> 1, "AR1 shifted right");
-        assert_eq!(
-            c.mode(Mode::Carry),
-            carry,
-            "CARRY the second's: AR1's bit 0 ({ac0:010X}, {ar1:04X})"
-        );
-        assert_eq!(c.tripwires().count(Trip::PairStatus), 1);
-        let (mut c, mut bus) = core(Config::rev2(), &a);
-        set(&mut c, Mode::M40, false);
-        (c.regs_mut().ac[0], c.regs_mut().ar[1]) = (ac0, ar1);
-        assert!(written_twice(&stop(&mut c, &mut bus)), "revision 2 keeps the stop");
+        for cfg in [Config::lead3(), Config::rev2()] {
+            let (mut c, mut bus) = core(cfg, &a);
+            set(&mut c, Mode::M40, false);
+            (c.regs_mut().ac[0], c.regs_mut().ar[1]) = (ac0, ar1);
+            set(&mut c, Mode::Carry, !carry);
+            step(&mut c, &mut bus);
+            assert_eq!(
+                c.regs().ac[0],
+                (ac0 << 1) & 0xFFFF_FFFF,
+                "AC0 shifted left on 32 bits, the guard bits clear"
+            );
+            assert_eq!(c.regs().ar[1], ar1 >> 1, "AR1 shifted right");
+            assert_eq!(
+                c.mode(Mode::Carry),
+                carry,
+                "CARRY the second's: AR1's bit 0 ({ac0:010X}, {ar1:04X})"
+            );
+            assert_eq!(c.tripwires().count(Trip::PairStatus), 1);
+        }
     }
+}
+
+#[test]
+fn revision_2_runs_a_pair_whose_halves_both_write_carry_and_no_other_bit() {
+    // ADD AC1, AC0 || SFTL AR2, #1 (24 10 51 A0, an MP3 decoder's; R2-PAIR-CARRY [S]): the sum's carry out of bit 31
+    // and the shift's bit 15 both go to CARRY, which the shift's keeps
+    for (ac0, ac1, ar2, carry) in [
+        (0x00_FFFF_FFFFu64, 1u64, 0x0001u16, false),
+        (0x00_0000_0001, 1, 0x8001, true),
+    ] {
+        let (mut c, mut bus) = core_with(Config::rev2(), &[0x24, 0x10, 0x51, 0xA0, 0x20, 0x20]);
+        for (mode, on) in [(Mode::M40, false), (Mode::Satd, false), (Mode::Carry, !carry)] {
+            assert!(c.set_mode(mode, on));
+        }
+        let r = c.regs_mut();
+        (r.ac[0], r.ac[1], r.ar[2]) = (ac0, ac1, ar2);
+        run(&mut c, &mut bus, 1);
+        assert_eq!((c.regs().ac[0], c.regs().ar[2]), (ac0 + ac1, ar2 << 1));
+        assert_eq!(c.mode(Mode::Carry), carry, "{ac0:010X}, {ar2:04X}");
+        assert_eq!(c.tripwires().count(Trip::PairStatus), 1);
+    }
+    // ADD AC1, AC0 || ADD AC2, AC0 write one register, which stops as before; so do two writes of TC1 (another test)
+    let (mut c, mut bus) = core(Config::rev2(), &{
+        let mut a = Asm::default();
+        a.ins("0010010E SSSSDDDD", &[(b'S', 1), (b'D', 0)], None, &[]);
+        a.par("0010010E SSSSDDDD", &[(b'S', 2), (b'D', 0)]);
+        a
+    });
+    assert!(written_twice(&stop(&mut c, &mut bus)));
 }
 
 #[test]

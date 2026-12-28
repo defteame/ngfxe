@@ -25,7 +25,8 @@ impl Phases {
 
     /// The status bits both members wrote in one phase, per status register: "when both instructions in a parallel pair
     /// modify a status bit, the value of that status bit becomes undefined" (SPRU374G §2.2) \[C:doc\]; under the Lead3
-    /// they take the second member's value (the delta register's `L3-PAIR-STATUS` \[S\]).
+    /// they take the second member's value (the delta register's `L3-PAIR-STATUS` \[S\]), on revision 2 CARRY does
+    /// (`R2-PAIR-CARRY` \[S\]).
     #[must_use]
     pub(crate) fn status_both(&self, o: &Phases) -> [u16; 4] {
         core::array::from_fn(|n| (0..2).fold(0, |m, p| m | (self.status[p][n] & o.status[p][n])))

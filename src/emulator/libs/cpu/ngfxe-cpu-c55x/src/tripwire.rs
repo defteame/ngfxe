@@ -42,8 +42,8 @@ pub enum Trip {
     /// address engine, through [`crate::exec::Exec::cdp_access`].
     CdpPage = 7,
     /// Both members of a parallel pair wrote one status bit in one phase (undefined in SPRU374G §2.2). Under the Lead3
-    /// the second member's value stands (the delta register's `L3-PAIR-STATUS` \[S\]); revision 2 stops. Hook: the pair
-    /// executor.
+    /// the second member's value stands (the delta register's `L3-PAIR-STATUS` \[S\]), on revision 2 CARRY's alone
+    /// (`R2-PAIR-CARRY` \[S\]), and another bit stops. Hook: the pair executor.
     PairStatus = 8,
 }
 

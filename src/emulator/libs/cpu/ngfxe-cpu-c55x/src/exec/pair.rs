@@ -529,10 +529,11 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
 /// moved SP (`MOV SP, AR1 || PSH AR2`: AR1 gets SP − 1) while its addresses are formed from SP before the pair.
 ///
 /// Then the one-write rule (SPRU374G §2.2) \[C:doc\]. Under the Lead3 a status bit both members write in one phase,
-/// outside DP's field, takes the second's value and trips [`Trip::PairStatus`] (`L3-PAIR-STATUS`). A paired
-/// `XCCPART`'s `overflow(ACx)` test clears ACOVx in the execute phase ("When this condition is used, the corresponding
-/// ACOVx is cleared to 0", SPRU375G Table 1-3; the D-unit form tests in the execute phase, SPRU371F Table 1-4)
-/// \[C:doc\], a write of the bit the instruction it controls meets when that one overflows ACx.
+/// outside DP's field, takes the second's value and trips [`Trip::PairStatus`] (`L3-PAIR-STATUS`); on revision 2 CARRY
+/// alone does (`R2-PAIR-CARRY`), and any other stops. A paired `XCCPART`'s `overflow(ACx)` test clears ACOVx in the
+/// execute phase ("When this condition is used, the corresponding ACOVx is cleared to 0", SPRU375G Table 1-3; the
+/// D-unit form tests in the execute phase, SPRU371F Table 1-4) \[C:doc\], a write of the bit the instruction it controls
+/// meets when that one overflows ACx.
 ///
 /// A soft-dual packet (`soft`; `L3-SD-FAMILY`), both members memory operations, runs by the same phases. The second's
 /// operand comes from the registers before the packet too (its dual operand, `L3-SD-MEM`, or a MAR's sources,
@@ -657,8 +658,20 @@ where
     if both.iter().any(|&m| m != 0) {
         // the delta register's `L3-PAIR-STATUS` [S]: the hardware does not stop. Family B's packet path runs `SFTL AC0,
         // #1 || SFTL AR1, #-1` (RM-37 03.10 0x84D64F), both halves writing CARRY, rewritten two instructions on.
-        // Revision 2 keeps the manual's undefined value, a stop; DP's field follows DP's rule ([`Exec::end_pair`])
-        if x.cfg().page != PageModel::Lead3Mdp || both[0] & DP_FIELD != 0 {
+        // Revision 2 runs such pairs too where CARRY is the one bit (`R2-PAIR-CARRY` [S]: the MP3 decoder's `ADD AC1,
+        // AC0 || SFTL AR2, #1`) and keeps the manual's undefined value, a stop, for the rest; DP's field follows DP's
+        // rule ([`Exec::end_pair`])
+        let stands = match x.cfg().page {
+            PageModel::Lead3Mdp => both[0] & DP_FIELD == 0,
+            PageModel::Rev2 => {
+                let mut carry = [0; 4];
+                if let Place::At { reg, bit } = status::place(x.cfg().status, Mode::Carry) {
+                    carry[usize::from(reg)] = 1 << bit;
+                }
+                both == carry
+            }
+        };
+        if !stands {
             return written_twice();
         }
         let xcc = if run_a {

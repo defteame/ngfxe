@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A packet's writes: two to one memory word in a step, the one-write-a-phase rule (and the Lead3's
-//! `L3-PAIR-STATUS`), the register writes applied, the stack pointers loaded, the effects that follow.
+//! `L3-PAIR-STATUS` and revision 2's `R2-PAIR-CARRY`), the register writes applied, the stack pointers loaded, the
+//! effects that follow.
 
 use super::*;
 
@@ -27,8 +28,8 @@ impl Writes {
 /// written once per pipeline phase") -- but the delta register's `L3-PAIR-STATUS` \[S\] (adopted): under the Lead3 a
 /// status bit both members write in one phase ("the value of that status bit becomes undefined", SPRU374G §2.2) takes
 /// the second member's value, [`apply`] writing in the members' order (family B's packet path runs
-/// `SFTL AC0, #1 || SFTL AR1, #-1`, both halves writing CARRY); ST0's DP field (DP's rule, [`side_effects`]), one
-/// member's own two writes and revision 2 stay undefined.
+/// `SFTL AC0, #1 || SFTL AR1, #-1`, both halves writing CARRY); on revision 2 CARRY alone does (`R2-PAIR-CARRY` \[S\]);
+/// ST0's DP field (DP's rule, [`side_effects`]), one member's own two writes and revision 2's other bits stay undefined.
 pub(super) fn conflicts(model: PageModel, logs: &[Log], phase: Phase, pc: u32) -> Result<(), Stop> {
     let ws: Vec<(usize, Wr)> = logs
         .iter()
@@ -42,10 +43,15 @@ pub(super) fn conflicts(model: PageModel, logs: &[Log], phase: Phase, pc: u32) -
             if a.reg != b.reg || both == 0 {
                 continue;
             }
-            let second_stands = model == PageModel::Lead3Mdp
-                && ma != mb
-                && matches!(a.reg, Reg::St(_))
-                && !(a.reg == Reg::St(0) && both & u64::from(status::DP_FIELD) != 0);
+            let stands = match model {
+                PageModel::Lead3Mdp => {
+                    matches!(a.reg, Reg::St(_)) && !(a.reg == Reg::St(0) && both & u64::from(status::DP_FIELD) != 0)
+                }
+                PageModel::Rev2 => {
+                    place(model, Flag::Carry).is_some_and(|(n, bit)| a.reg == Reg::St(n as u8) && both == 1 << bit)
+                }
+            };
+            let second_stands = ma != mb && stands;
             if !second_stands {
                 return Err(Stop::Unspecified {
                     pc,

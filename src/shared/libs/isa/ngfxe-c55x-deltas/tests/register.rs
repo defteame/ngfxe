@@ -342,6 +342,19 @@ fn the_rows_added_since_are_there() {
     assert!(ps.evidence.iter().any(|f| f.fact.contains("0x84D64F")));
     assert!(ps.hypothesis.contains("the second member's value"));
     assert!(ps.hypothesis.contains("revision 2 keeps the manual's undefined value"));
+    // but for CARRY, which a revision-2 phone's MP3 decoder writes in both halves of a pair
+    let pc = entry("R2-PAIR-CARRY").expect("R2-PAIR-CARRY");
+    assert_eq!(
+        (pc.kind, pc.standing, pc.tag),
+        (Kind::Behaviour, Standing::Adopted, Tag::S)
+    );
+    for (source, tag) in [("SPRU374G", Tag::C), ("omap-coders", Tag::C), ("omap-coders", Tag::D)] {
+        assert!(
+            pc.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "R2-PAIR-CARRY: no {source} [{tag:?}]"
+        );
+    }
+    assert!(pc.hypothesis.contains("Any other status bit written twice"));
     // MPYMU multiplies unsigned -- the suffix's definition and the compiled runtime's 32-bit multiply
     let u = entry("L3-MPYMU").expect("L3-MPYMU");
     assert_eq!(
