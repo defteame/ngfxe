@@ -14,12 +14,12 @@ use ngfxe_emu_core::{AddrSpace, AgentId, AgentInfo, Ctx, FaultPolicy, GateReason
 use ngfxe_part_mem::docg3::{DocG3, DocG3Config};
 
 use crate::board::{board_facts, err};
-use crate::config::Omap1Options;
+use crate::config::{Omap1Options, Start};
 use crate::devs::Devs;
 use crate::fabric::Fab;
 use crate::links::Links;
 use crate::map::{BLOCKS, MEMORIES};
-use crate::node::{Mpu, Omap1Node};
+use crate::node::{Mpu, Omap1Node, enter};
 
 /// The view's geometry: the MPU's whole 4 GiB, a region for each block and each memory.
 const GEOMETRY: DecodeGeometry = match DecodeGeometry::new(BLOCKS.len() + MEMORIES.len() + 1, 1 << 32) {
@@ -75,29 +75,28 @@ impl Omap1Builder {
             devs.gpio.drive(u32::from(f.irq_gpio), true, &mut cx.fx);
         }
         devs.links = facts.links.map(|pins| Box::new(Links::new(pins)));
-        let mut fab = Box::new(Fab::new(view, stores, cx, devs, !knobs.run.quiet));
+        // a boot device whose own code runs needs nothing laid
+        let start = knobs.start.clone().unwrap_or(Start {
+            entry: crate::ENTRY,
+            at_reset: true,
+            ..Start::default()
+        });
+        let boot = start.at_reset.then(|| start.clone());
+        let mut fab = Box::new(Fab::new(view, stores, cx, devs, boot, !knobs.run.quiet));
 
         let mut cpu: Box<Mpu> = Box::new(Arm::new());
         cpu.set_clock(fab.tree.mpu);
-        let entry = knobs.start.as_ref().map_or(crate::ENTRY, |s| s.entry);
-        cpu.set_reset_entry(entry);
-        cpu.reset(entry);
-        if let Some(s) = &knobs.start {
-            for (at, bytes) in &s.pieces {
-                if !fab.lay(*at, bytes) {
-                    return Err(err(format!(
-                        "no memory of the chip holds the {} bytes at 0x{at:08X} the start lays",
-                        bytes.len()
-                    )));
-                }
-            }
-            for &(n, v) in &s.regs {
-                let Some(r) = cpu.regs_mut().r[..15].get_mut(usize::from(n)) else {
-                    return Err(err(format!("the start gives r{n}, which is no register of its own")));
-                };
-                *r = v;
+        cpu.set_reset_entry(start.entry);
+        cpu.reset(start.entry);
+        for (at, bytes) in &start.pieces {
+            if !fab.lay(*at, bytes) {
+                return Err(err(format!(
+                    "no memory of the chip holds the {} bytes at 0x{at:08X} the start lays",
+                    bytes.len()
+                )));
             }
         }
+        enter(&mut cpu, &start).map_err(|n| err(format!("the start gives r{n}, which is no register of its own")))?;
 
         let mpu = AgentInfo {
             id: AgentId(0),

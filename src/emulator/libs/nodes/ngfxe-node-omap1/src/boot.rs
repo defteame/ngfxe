@@ -20,8 +20,8 @@
 //!
 //! **What is not known.** The real code's other statuses (its memory and flash checks), what it does in the modes other
 //! than the normal start, of which one starts the maker's test image, the value it leaves in `r0`, which the loader
-//! does not use, and the pins it gives UART2, which no model here asks. The loader is laid into the SDRAM by the
-//! build, not read from the DiskOnChip.
+//! does not use, and the pins it gives UART2, which no model here asks. The loader is laid into the SDRAM, by the
+//! build and again at each reset of the chip, not read from the DiskOnChip.
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
@@ -195,7 +195,8 @@ pub(crate) fn program<'a>(then: &[u32], puts: impl Iterator<Item = &'a Put>) -> 
         .collect()
 }
 
-/// The chip's start with the loader's `image` at `load`, to be entered at `entry`: at the program, which enters it.
+/// The chip's start with the loader's `image` at `load`, to be entered at `entry`: at the program, which enters it. It
+/// is made again at each reset of the chip.
 #[must_use]
 pub fn start(image: Box<[u8]>, load: u32, entry: u32) -> Start {
     let mut then = HANDSHAKE;
@@ -204,5 +205,6 @@ pub fn start(image: Box<[u8]>, load: u32, entry: u32) -> Start {
         pieces: alloc::vec![(load, image), (AT, program(&then, CLOCKS.iter().chain(&UART)))],
         entry: AT,
         regs: Vec::new(),
+        at_reset: true,
     }
 }

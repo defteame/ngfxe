@@ -16,6 +16,9 @@ pub struct Start {
     pub entry: u32,
     /// Registers at the entry, r0 to r14, by number; the others as a reset leaves them.
     pub regs: Vec<(u8, u32)>,
+    /// It stands in the boot device's place: each reset of the chip makes it again. Otherwise something has run before
+    /// it that is not at hand, and a reset stops the run in words.
+    pub at_reset: bool,
 }
 
 /// The node's options.

@@ -26,13 +26,14 @@ use ngfxe_emu_core::inspect::Inspect;
 use ngfxe_emu_core::surface::{MediaView, PhoneIo, ReportAsk, ReportSection};
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, GateReasons, IrqInputs, Jump, Leaf, LinkItem, Node, NodeClock, NodeRun, Place,
-    PortId, PowerMode, PowerNote, PowerWake, Processor, ResetNote, ResultCode, RunExit, RunOn, SectionDecl,
+    PortId, PowerMode, PowerNote, PowerWake, Processor, ResetKind, ResetNote, ResultCode, RunExit, RunOn, SectionDecl,
     SectionTable, Sections, StepNode, Time,
 };
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
 use ngfxe_part_mem::docg3;
 
+use crate::config::Start;
 use crate::fabric::Fab;
 use crate::links::{self, Purx, port};
 use crate::map::KEPT;
@@ -149,6 +150,16 @@ impl Omap1Node {
         if core::mem::take(&mut f.woken) && self.cpu.local() < f.now() {
             self.cpu.set_local(f.now());
         }
+        if core::mem::take(&mut f.restarted) {
+            Processor::reset(&mut *self.cpu, ResetKind::Software);
+            if let Some(s) = &f.boot {
+                // the build found each to be a register of the start's own
+                let _ = enter(&mut self.cpu, s);
+            }
+            if self.cpu.local() < f.now() {
+                self.cpu.set_local(f.now());
+            }
+        }
         Processor::set_irq_inputs(&mut *self.cpu, f.lines());
         for a in &mut self.agents {
             a.local = f.now();
@@ -179,11 +190,11 @@ impl Omap1Node {
             (port::PURX, LinkItem::Level(level)) => match l.purx(level) {
                 Purx::Same => return,
                 Purx::Starts => {
-                    d.start(&mut f.cx);
+                    d.start(None, &mut f.cx);
                     self.cpu.set_local(now);
                 }
                 Purx::Stops => {}
-                Purx::Again => f.stops("the reset line (PURX) rose a second time"),
+                Purx::Again => f.restart(None, "the reset line (PURX) rose a second time"),
             },
             (port::CTS, LinkItem::Level(level)) => d.uarts[links::UART].drive_cts(level, now, fx),
             (port::WAKE_IN, LinkItem::Level(level)) => {
@@ -244,6 +255,14 @@ impl Omap1Node {
         lines.extend(f.d.catch.line());
         lines
     }
+}
+
+/// The registers `s` enters with, into the core; `Err`: the number of one that is none of r0 to r14.
+pub(crate) fn enter(cpu: &mut Mpu, s: &Start) -> Result<(), u8> {
+    for &(n, v) in &s.regs {
+        *cpu.regs_mut().r[..15].get_mut(usize::from(n)).ok_or(n)? = v;
+    }
+    Ok(())
 }
 
 /// The sections, in their order; `doc`: the board has a DiskOnChip; `links`: it has another node.

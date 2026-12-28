@@ -7,7 +7,7 @@
 mod support;
 
 use ngfxe_emu_core::{LinkItem, Node as _, NodeRun, PortId, RunExit, Time};
-use ngfxe_ip_omap::omap1::clocks::{self, enable};
+use ngfxe_ip_omap::omap1::clocks::{self, Clkm, enable};
 use ngfxe_ip_omap::omap1::{gpio, mpuio, uart};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::links::port;
@@ -49,12 +49,16 @@ fn program(puts: &[Put]) -> Vec<u32> {
 }
 
 fn node(puts: &[Put], purx: bool) -> Omap1Node {
-    let start = Start {
+    joined_node_of(start(puts, false), purx)
+}
+
+fn start(puts: &[Put], at_reset: bool) -> Start {
+    Start {
         pieces: vec![(CODE, bytes(&program(puts)))],
         entry: CODE,
         regs: Vec::new(),
-    };
-    joined_node_of(start, purx)
+        at_reset,
+    }
 }
 
 /// Runs `n` to `h`: what it sent, each at the time the node returned with it.
@@ -184,6 +188,7 @@ fn a_kept_wake_event_does_not_outlive_the_peripherals_reset() {
             pieces: vec![(CODE, bytes(&words)), (NEXT, bytes(&program(&then)))],
             entry: CODE,
             regs: Vec::new(),
+            at_reset: false,
         };
         let mut n = joined_node_of(start, false);
         run(&mut n, ms(1));
@@ -229,4 +234,27 @@ fn the_reset_line_holds_and_starts_the_chip() {
     assert_eq!(n.run_to(ms(21)), RunExit::Stop);
     let why = n.take_halt().unwrap();
     assert!(why.starts_with("the reset line (PURX) rose a second time"), "{why}");
+}
+
+/// Where the start stands in the boot device's place, the reset line's next rise makes it again as from power-on, the
+/// blocks at their reset values and the lines told from there.
+#[test]
+fn the_reset_line_s_next_rise_starts_the_chip_again() {
+    let mut puts = uart2();
+    puts.push((RESULT, 4, 1));
+    let mut n = joined_node_of(start(&puts, true), true);
+    run(&mut n, ms(1));
+    n.deliver(port::PURX, LinkItem::Level(true));
+    let first = items(&run(&mut n, ms(2)));
+    assert_eq!(first[0], (port::RTS, LinkItem::Level(false)));
+
+    n.deliver(port::PURX, LinkItem::Level(false));
+    let held = items(&run(&mut n, ms(3)));
+    assert_eq!(held[0], (port::RTS, LinkItem::Level(true)));
+    assert!(n.fab_mut().lay(RESULT, &[0; 4]));
+    n.deliver(port::PURX, LinkItem::Level(true));
+    let sysst = n.fab().d.clkm.sysst;
+    assert_eq!(sysst, Clkm::new().sysst, "a reset by the pin");
+    assert_eq!(items(&run(&mut n, ms(4))), first);
+    assert_eq!(word(&n, RESULT), 1);
 }

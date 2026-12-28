@@ -20,7 +20,8 @@
 //!
 //! **Start.** The MPU enters at [`ENTRY`], where a boot device's first bytes decode, or where the build's
 //! [`Start`](config::Start) says, with memory laid as a loader would leave it. The boot device's first code of the
-//! boards known is not at hand; [`boot`] has a start in its place.
+//! boards known is not at hand; [`boot`] has a start in its place. A reset of the chip, by its software, its watchdog
+//! or the board's other node, begins there again.
 
 #![no_std]
 

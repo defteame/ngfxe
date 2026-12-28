@@ -22,12 +22,13 @@ use ngfxe_emu_core::{
     AccessAttrs, AccessCtx, ClockDomain, Ctx, IrqInputs, MasterId, Origin, StepCrossing, StoreId, Stream, Time, Width,
 };
 use ngfxe_emu_instruments::observer::Observer;
-use ngfxe_ip_omap::omap1::clocks::Orders;
+use ngfxe_ip_omap::omap1::clocks::{Orders, status};
 use ngfxe_ip_omap::omap1::i2c::Op;
 use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ};
 use ngfxe_ip_omap::omap1::latches::MOD_CONF_CTRL_0;
 
 use crate::clocks::Tree;
+use crate::config::Start;
 use crate::console::Console;
 use crate::devs::{Devs, Sink};
 use crate::links::{self, Links};
@@ -36,11 +37,11 @@ use crate::map::CONFIG;
 /// The fabric's known-limitations rows.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
-    // a reset of the MPU or the chip, by software or the watchdog, stops the run in words
+    // a reset of the chip takes no time, and one of the MPU alone stops the run in words
     Fidelity {
         device: "chip-reset",
-        rung: Rung::L0,
-        target: Rung::L1,
+        rung: Rung::L1,
+        target: Rung::L2,
     },
     // the system DMA moves a piece at one time, its transfer's end later
     Fidelity {
@@ -87,6 +88,10 @@ pub struct Fab {
     pub mpu_clock: Option<ClockDomain>,
     /// The clock manager gave the MPU its clock back, and the core has not been told.
     pub woken: bool,
+    /// The start each reset of the chip makes, where that is known.
+    pub(crate) boot: Option<Start>,
+    /// The chip was reset, and the core has not been told.
+    pub(crate) restarted: bool,
     /// Why the run stops, in words, once it must.
     pub stop: Option<String>,
     /// The debug port's lines.
@@ -101,7 +106,7 @@ pub struct Fab {
 
 impl Fab {
     /// A fabric over a view and its stores, its models at power-on.
-    pub(crate) fn new(view: View<Le>, stores: Stores, cx: Ctx, d: Box<Devs>, prints: bool) -> Fab {
+    pub(crate) fn new(view: View<Le>, stores: Stores, cx: Ctx, d: Box<Devs>, boot: Option<Start>, prints: bool) -> Fab {
         let mut f = Fab {
             tree: d.tree(),
             view,
@@ -112,6 +117,8 @@ impl Fab {
             due: Time::ZERO,
             mpu_clock: None,
             woken: false,
+            boot,
+            restarted: false,
             stop: None,
             console: Console::default(),
             prints,
@@ -292,10 +299,11 @@ impl Fab {
         loop {
             self.d.advance(now, &mut self.view, &mut self.cx);
             let more = self.board_side() | self.requests(now) | self.dma_moves(now);
-            if core::mem::take(&mut self.d.asked.bite) {
-                self.stops("the watchdog reset the chip");
+            let bitten = core::mem::take(&mut self.d.asked.bite);
+            if bitten {
+                self.restart(Some(status::ARM_WDRST), "the watchdog reset the chip");
             }
-            if !more {
+            if !(more || bitten) {
                 break;
             }
             turns += 1;
@@ -320,11 +328,40 @@ impl Fab {
         self.d.links.as_deref().is_some_and(Links::held)
     }
 
-    pub(crate) fn stops(&mut self, what: &str) {
+    fn stops(&mut self, what: &str, why: &str) {
         if self.stop.is_none() {
-            self.stop = Some(format!(
-                "{what}: no reset of the chip is modelled on the node, so the run stops there"
-            ));
+            self.stop = Some(format!("{what}: {why}, so the run stops there"));
+        }
+    }
+
+    /// A reset of the chip that has run, at the context's time, `warm` as [`Devs::start`] takes it: the blocks start
+    /// again and the memories keep what they hold, the SDRAM by its self-refresh \[C:doc: SPRU678A §3.9.4\]. The start
+    /// in the boot device's place is laid again; where none is at hand the run stops in words, after `what`. The reset
+    /// takes no time.
+    pub(crate) fn restart(&mut self, warm: Option<u16>, what: &str) {
+        let Some(start) = self.boot.take() else {
+            self.stops(what, "what the boot device runs is not at hand");
+            return;
+        };
+        for (at, bytes) in &start.pieces {
+            // the build laid them there
+            let _ = self.lay(*at, bytes);
+        }
+        self.boot = Some(start);
+        self.d.start(warm, &mut self.cx);
+        self.drain();
+        self.retune(self.now());
+        self.restarted = true;
+    }
+
+    /// The clocks the registers give now, to every block and the core, where they differ.
+    fn retune(&mut self, now: Time) {
+        let tree = self.d.tree();
+        if tree != self.tree {
+            self.tree = tree;
+            self.d.set_clocks(&tree, now, &mut self.cx.fx);
+            self.drain();
+            self.mpu_clock = Some(tree.mpu);
         }
     }
 
@@ -332,9 +369,14 @@ impl Fab {
     fn orders(&mut self, now: Time) {
         let o = self.d.clkm.take_orders();
         if o.has(Orders::RESET_CHIP) {
-            self.stops("the software reset the chip (ARM_RSTCT1)");
-        } else if o.has(Orders::RESET_MPU) {
-            self.stops("the software reset the MPU (ARM_RSTCT1)");
+            self.restart(Some(status::GLOB_SWRST), "the software reset the chip (ARM_RSTCT1)");
+            return;
+        }
+        if o.has(Orders::RESET_MPU) {
+            self.stops(
+                "the software reset the MPU (ARM_RSTCT1)",
+                "no reset of the MPU alone is modelled",
+            );
         }
         if o.has(Orders::DSP) {
             crate::dsp::released(&mut self.d);
@@ -345,13 +387,7 @@ impl Fab {
         }
         let moved = self.d.dpll.take_moved() || o.has(Orders::CLOCKS);
         if moved || self.d.kept[CONFIG].take_written(MOD_CONF_CTRL_0) {
-            let tree = self.d.tree();
-            if tree != self.tree {
-                self.tree = tree;
-                self.d.set_clocks(&tree, now, &mut self.cx.fx);
-                self.drain();
-                self.mpu_clock = Some(tree.mpu);
-            }
+            self.retune(now);
         }
     }
 
@@ -451,6 +487,7 @@ impl Fab {
         self.d.wire_clocks(&self.tree);
         self.mpu_clock = None;
         self.woken = false;
+        self.restarted = false;
         self.due = Time::ZERO;
         self.fetch.id = u32::MAX;
     }

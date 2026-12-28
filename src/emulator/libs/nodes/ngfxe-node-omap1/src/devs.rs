@@ -313,15 +313,29 @@ impl Devs {
     }
 
     /// The chip out of its reset at the context's time: every block but the real-time clock, which its own supply
-    /// keeps, starts there.
-    pub(crate) fn start(&mut self, cx: &mut Ctx) {
-        let kind = ResetKind::PowerOn;
+    /// keeps, starts there. `warm`: a reset from inside the chip, by the cause `ARM_SYSST` shows for it; it also leaves
+    /// level 2's handler, the configuration module, and what MPUIO and ULPD keep \[C:doc: SPRU678A §3.9, §3.9.4\]. TI
+    /// names of the configuration module the pins' functions and pulls: the whole module is kept \[S\].
+    pub(crate) fn start(&mut self, warm: Option<u16>, cx: &mut Ctx) {
+        let kind = if warm.is_some() {
+            ResetKind::Software
+        } else {
+            ResetKind::PowerOn
+        };
         self.level1.reset(kind, cx);
-        self.level2.reset(kind, cx);
-        self.clkm.reset(kind, cx);
+        match warm {
+            Some(cause) => self.clkm.restarted(cause),
+            None => {
+                self.level2.reset(kind, cx);
+                self.kept[CONFIG].reset(kind, cx);
+                self.clkm.reset(kind, cx);
+            }
+        }
         self.dpll.reset(kind, cx);
-        for m in &mut self.kept {
-            m.reset(kind, cx);
+        for (n, m) in self.kept.iter_mut().enumerate() {
+            if n != CONFIG {
+                m.reset(kind, cx);
+            }
         }
         self.gpio.reset(kind, cx);
         self.mailbox.reset(kind, cx);

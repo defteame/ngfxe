@@ -11,8 +11,8 @@
 //! - Wake in: MPUIO3, whose rise wakes the driver.
 //!
 //! Reset (Nokia's PURX): the other node's power chip holds this chip in reset while the line is low. Until it first
-//! rises nothing of the chip runs, and its blocks start with it. When it falls again the chip stops, and a second rise
-//! stops the run in words, as the chip would start from its boot device then.
+//! rises nothing of the chip runs, and its blocks start with it. When it falls again the chip stops, and the next rise
+//! starts it from its boot device.
 //!
 //! What the node sends is what differs from what it last told the links ([`Links`]): the lines' levels, the time a
 //! received character must take, the character that started. In reset, and for a pin the chip does not drive, the

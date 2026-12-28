@@ -12,8 +12,10 @@ use ngfxe_emu_core::build::LaidMedia;
 use ngfxe_emu_core::surface::PhoneIo as _;
 use ngfxe_emu_core::{DiagEvent, Node as _, NodeRun, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
-use ngfxe_ip_omap::omap1::gpio;
+use ngfxe_ip_omap::omap1::clocks::{self, Dpll, status};
+use ngfxe_ip_omap::omap1::{gpio, intc, latches, mpuio, watchdog};
 use ngfxe_node_omap1::config::Start;
+use ngfxe_node_omap1::map::CONFIG;
 use ngfxe_node_omap1::{DOC_SLOT, Omap1Node, SDRAM_BASE};
 use ngfxe_part_mem::docg3::{self, reg};
 use support::{bytes, ms};
@@ -33,6 +35,7 @@ fn node(words: &[u32], more: Vec<(u32, Box<[u8]>)>) -> Omap1Node {
         pieces,
         entry: CODE,
         regs: Vec::new(),
+        at_reset: false,
     })
 }
 
@@ -320,6 +323,65 @@ fn a_reset_the_software_asks_ends_the_run_in_words() {
     assert!(n.now() < ms(1), "at the store");
     let why = n.take_halt().unwrap();
     assert!(why.contains("ARM_RSTCT1"), "{why}");
+}
+
+/// Where the start stands in the boot device's place, a reset of the chip makes it again: `ARM_SYSST` shows its cause,
+/// the blocks start again but for what TI's list keeps, and the memory keeps what it holds \[C:doc: SPRU678A §3.9\].
+#[test]
+fn a_reset_of_the_chip_makes_the_start_again() {
+    // by software, and by the watchdog at a wrong second word of the pair that stops it
+    for (bites, cause) in [(false, status::GLOB_SWRST), (true, status::ARM_WDRST)] {
+        let mut a = Asm::default();
+        // the starts are counted, each one's ARM_SYSST and r3 kept, the causes cleared
+        a.load(0, CLKM).load(1, RESULT);
+        a.ldr(2, 1, 0).add(2, 1).str(2, 1, 0);
+        a.op(0xE081_4102); // ADD r4, r1, r2, LSL #2
+        a.ldrh(5, 0, 0x18).strh(5, 4, 0).str(3, 1, 0x20);
+        a.put16(0, 0x18, 0);
+        a.op(0xE352_0002); // CMP r2, #2
+        let second = a.here();
+        a.op(0);
+        // the pin block, both interrupt handlers' masks, the configuration module, DPLL1; then the reset
+        a.load(6, mpuio::BASE);
+        a.put16(6, mpuio::OUTPUT, 0x0040).put16(6, mpuio::IO_CNTL, 0xFFBF);
+        a.put16(6, mpuio::GPIO_MASKIT, 0xFFF7).put16(6, mpuio::INT_EDGE, 0x0008);
+        for (at, v) in [
+            (intc::L1_BASE + intc::MIR, 0x1234_5678),
+            (intc::L2_BASE + intc::MIR, 0x89AB_CDEF),
+            (latches::CONFIG.base + latches::COMP_MODE_CTRL_0, latches::NATIVE),
+        ] {
+            a.load(6, at).load(7, v).str(7, 6, 0);
+        }
+        a.load(6, clocks::DPLL1_BASE).put16(6, 0, 0x2CB0);
+        if bites {
+            a.load(6, watchdog::BASE);
+            a.put16(6, watchdog::MODE, 0x00F5).put16(6, watchdog::MODE, 0);
+        } else {
+            a.put16(0, 0x10, 0x0008);
+        }
+        let end = a.here();
+        a.branch(14, end);
+        a.words[second] = 0x0A00_0000 | (end - second - 2) as u32; // BEQ end
+        let mut n = support::node_of(Start {
+            pieces: vec![(CODE, bytes(&a.done()))],
+            entry: CODE,
+            regs: vec![(3, 0x5AA5)],
+            at_reset: true,
+        });
+        run(&mut n, ms(5));
+        assert_eq!(word(&n, RESULT), 2, "two starts");
+        let sysst = |k: u32| word(&n, RESULT + 4 * k) as u16;
+        assert_eq!(sysst(1), status::POR | status::EXT_RST | status::ARM_MCRST);
+        assert_eq!(sysst(2), cause | status::ARM_MCRST);
+        assert_eq!(word(&n, RESULT + 0x20), 0x5AA5, "its registers");
+        let d = &n.fab().d;
+        assert_eq!((d.mpuio.out, d.mpuio.dir), (0x0040, 0xFFBF), "kept");
+        assert_eq!((d.mpuio.pin_mask, d.mpuio.rising), (0, 0), "reset");
+        assert_eq!((d.level2.mir, d.level1.mir), (0x89AB_CDEF, u32::MAX), "kept, reset");
+        assert_eq!(d.kept[CONFIG].get(latches::COMP_MODE_CTRL_0), latches::NATIVE, "kept");
+        assert_eq!(d.dpll.ctl, Dpll::new().ctl, "every reset stops DPLL1");
+        assert_eq!(n.core().clock(), n.fab().tree.mpu, "and the core has its clock");
+    }
 }
 
 /// The memory card's power-up and the first command, as the phone's code writes them \[C:fw\].

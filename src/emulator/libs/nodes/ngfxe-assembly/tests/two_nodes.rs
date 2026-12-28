@@ -100,6 +100,7 @@ fn ape() -> BesideNode {
                 pieces: vec![(CODE, echo().into_boxed_slice())],
                 entry: CODE,
                 regs: Vec::new(),
+                at_reset: false,
             }),
             ..Omap1Options::default()
         }),
