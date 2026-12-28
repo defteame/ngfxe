@@ -59,6 +59,8 @@ pub struct Multimedia {
     pub file: Entry,
     /// The files it is in, that one the first, and its parts' own among them.
     pub files: Vec<EntryId>,
+    /// The bytes of those files, one after the other: they change for as long as the phone writes any of them.
+    pub bytes: Vec<u8>,
     /// What the phone calls the folder it is in.
     pub folder: String,
     /// What it says and its parts, as if it had been read as it was sent.
@@ -222,6 +224,7 @@ impl<'a> Series60<'a> {
             Some(Multimedia {
                 file,
                 files: nodes.iter().map(|n| EntryId::in_drive(n.number)).collect(),
+                bytes: held.bytes,
                 folder: held.folder,
                 pdu: held.pdu,
             })

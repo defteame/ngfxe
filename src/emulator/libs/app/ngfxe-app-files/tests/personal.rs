@@ -2,8 +2,8 @@
 
 //! The lists of a person's in a made Series 60 phone's files, as the listing carries them.
 
-use ngfxe_app_files::{About, Batch, Head, Next, Reader};
-use ngfxe_app_proto::protocol::{FilesState, PersonalData, PersonalKept, PersonalList, PersonalState};
+use ngfxe_app_files::{About, Batch, Chosen, Head, Next, Reader};
+use ngfxe_app_proto::protocol::{FileGroup, FilesState, PersonalData, PersonalKept, PersonalList, PersonalState};
 use ngfxe_fw_media::is_series60;
 use ngfxe_media::personal::{Keeper, NoSim};
 use ngfxe_testkit::synth::lffs::Drive;
@@ -187,6 +187,78 @@ fn its_multimedia_messages_are_there_with_their_parts() {
         ..whole(true)
     };
     assert_eq!(image(writing).view().messages[0].marks, [FileMark::BeingWritten]);
+}
+
+/// What an export of the multimedia messages of `r` writes, and whether it is still waited for.
+fn multimedia_exported(r: &Reader) -> (Vec<String>, bool) {
+    let chosen = Chosen {
+        groups: vec![FileGroup::Messages],
+        prebuilt: false,
+        drives: false,
+        personal: None,
+    };
+    let mut b = Batch::export(r, "k", &chosen, &About::default());
+    let mut files = Vec::new();
+    loop {
+        match b.next(r) {
+            Next::File(i, _) => files.push(i.path),
+            Next::Made(_) => {}
+            Next::Waiting => return (files, true),
+            Next::Done => return (files, false),
+        }
+    }
+}
+
+/// A running phone's multimedia message waits as a file does, seven seconds of the phone's own time, and for all the files
+/// it is in: one of them that still grows holds it back.
+#[test]
+fn a_running_phone_s_multimedia_message_waits_as_a_file_does() {
+    use ngfxe_app_proto::protocol::FileMark;
+    const S: u64 = 1_000_000;
+    // the phone as it is at `at`, its memory last seen to change at `changed`, with so much of the message's picture
+    let at = |r: &mut Reader, at: u64, changed: u64, picture: &[u8]| {
+        let came = series60::Multimedia {
+            folder: series60::INBOX,
+            from: "5550100",
+            to: &[],
+            cc: &[],
+            subject: "The sea",
+            sent: 1_102_500_000,
+            seconds: 60,
+            parts: &[("sea.gif", "image/gif", "", 0, picture)],
+        };
+        let mut d = Drive::new(8);
+        for (path, file) in series60::mailbox(&[], 2, &[came]) {
+            d.file_at(&path, &file);
+        }
+        d.list();
+        let head = Head {
+            guest_us: at * S,
+            changed: (0..0x400).map(|b| (b, changed * S)).collect(),
+            ..whole(true)
+        };
+        r.flash(head, wd2::phone(&wd2::core(7), &[], &d.bytes));
+        r.view().messages[0].marks == [FileMark::BeingWritten]
+    };
+    let whole_picture = b"GIF89a\x01\0\x01\0\0\0\0;";
+    let path = |name: &str| format!("Messages/Multimedia/2004-12-08 1/{name}");
+    let all = [path("message.txt"), path("sea.gif")];
+
+    let mut r = Reader::new("k");
+    assert!(at(&mut r, 200, 200, whole_picture));
+    assert_eq!(multimedia_exported(&r), (Vec::new(), true));
+    assert!(at(&mut r, 206, 200, whole_picture));
+    assert!(!at(&mut r, 207, 200, whole_picture));
+    assert_eq!(multimedia_exported(&r), (all.to_vec(), false));
+
+    // the phone goes on writing beside it: the message is taken once its own files are as they were that long
+    let mut r = Reader::new("k");
+    assert!(at(&mut r, 200, 200, &whole_picture[..6]));
+    assert!(at(&mut r, 206, 206, whole_picture));
+    assert!(at(&mut r, 212, 212, whole_picture));
+    assert_eq!(multimedia_exported(&r), (Vec::new(), true));
+    assert!(!at(&mut r, 213, 213, whole_picture));
+    assert_eq!(multimedia_exported(&r), (all.to_vec(), false));
 }
 
 /// The calendar's entries, the to-do list and the notes are one list, as the phones read over their cable have them.

@@ -108,7 +108,7 @@ pub struct Row {
     pub id: String,
     /// The file as its store has it.
     pub entry: Entry,
-    /// Its bytes.
+    /// Its bytes; those of all the files a Series 60 phone's message is in.
     pub data: Vec<u8>,
     /// Its kind in the browser.
     pub group: FileGroup,
@@ -803,9 +803,9 @@ impl Reader {
         self.settle();
     }
 
-    /// The message `m` of a Series 60 phone, whose files are in `media`.
-    fn taken_apart(&self, media: &Media<'_>, m: Multimedia) -> Message {
-        let data = media.read(m.file.id).unwrap_or_default().into_owned();
+    /// The message `m` of a Series 60 phone, whose files are in `media`: it waits for all of them, as a file for its bytes.
+    fn taken_apart(&self, media: &Media<'_>, mut m: Multimedia) -> Message {
+        let data = std::mem::take(&mut m.bytes);
         let id = id_of(m.file.id, &m.file.path());
         let before = self.messages.iter().map(|m| &m.row).find(|r| r.id == id);
         let same = before.filter(|r| r.entry.crc16 == m.file.crc16 && r.data == data);

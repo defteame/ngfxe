@@ -39,6 +39,8 @@ const SETS: [(u32, &str); 5] = [
 pub(super) struct Held {
     /// Its files in the folder of messages, by their paths: its own the first.
     pub(super) files: Vec<Vec<String>>,
+    /// The bytes of those, one after the other.
+    pub(super) bytes: Vec<u8>,
     /// What the phone calls the folder it is in.
     pub(super) folder: String,
     /// When it came or was written, as the index has it: the phone's own time of day.
@@ -118,11 +120,12 @@ pub(super) fn read(index: &Index, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> 
         parts.entry(e.folder).or_default().push(e);
     }
     let of = |(e, folder): (&Entry, &Entry)| {
-        let mut files = Vec::new();
+        let (mut files, mut bytes) = (Vec::new(), Vec::new());
         let mut read = |path: Vec<String>| {
-            let bytes = file(&path.iter().map(String::as_str).collect::<Vec<&str>>())?;
+            let whole = file(&path.iter().map(String::as_str).collect::<Vec<&str>>())?;
             files.push(path);
-            Some(bytes)
+            bytes.extend_from_slice(&whole);
+            Some(whole)
         };
         let mut pdu = heading(&read(path_of(e.number).into())?)?;
         let own = parts.get(&e.number).map_or(&[][..], Vec::as_slice);
@@ -142,6 +145,7 @@ pub(super) fn read(index: &Index, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> 
         }
         Some(Held {
             files,
+            bytes,
             folder: folder.line.clone(),
             time: e.time,
             pdu,
