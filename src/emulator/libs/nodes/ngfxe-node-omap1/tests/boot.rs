@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The start in the boot block's place: the registers it leaves for the loader, its status to the other node and the
+//! boot command it waits for.
+
+#![expect(clippy::unwrap_used, reason = "test code")]
+
+mod support;
+
+use ngfxe_emu_core::{LinkItem, Node as _, NodeRun as _, PortId, RunExit, Time};
+use ngfxe_ip_omap::omap1::clocks::status::POR;
+use ngfxe_node_omap1::links::port;
+use ngfxe_node_omap1::{Omap1Node, SDRAM_BASE, TIME_BASE, boot};
+use support::{bytes, joined_node_of, ms};
+
+/// Where the loader lies.
+const LOADER: u32 = SDRAM_BASE + 0x3B0_0000;
+/// Where it says that it runs.
+const SIGN: u32 = SDRAM_BASE + 0x1000;
+/// Master ticks of a character at 1 Mbit/s.
+const CHARACTER: u32 = (TIME_BASE.master_hz() / 100_000) as u32;
+
+/// A loader that says that it runs: its entry is its second word.
+fn node() -> Omap1Node {
+    let loader = [
+        0xEAFF_FFFE, // b    .
+        0xE59F_0004, // ldr  r0, =SIGN
+        0xE580_0000, // str  r0, [r0]
+        0xEAFF_FFFE, // b    .
+        SIGN,
+    ];
+    joined_node_of(boot::start(bytes(&loader), LOADER, LOADER + 4), false)
+}
+
+/// Runs `n` to `h`: the characters it sent.
+fn run(n: &mut Omap1Node, h: Time) -> Vec<u16> {
+    let mut all = Vec::new();
+    loop {
+        let exit = n.run_to(h);
+        let mut sent: Vec<(PortId, LinkItem)> = Vec::new();
+        n.take_sends(&mut sent);
+        all.extend(sent.iter().filter_map(|&(p, i)| match i {
+            LinkItem::Char { data, .. } if p == port::DATA => Some(data),
+            _ => None,
+        }));
+        match exit {
+            RunExit::Limit => return all,
+            RunExit::Yield => {}
+            stop => panic!("{stop:?}: {:?}", n.take_halt()),
+        }
+    }
+}
+
+fn started(n: &Omap1Node) -> bool {
+    n.fab().peek(SIGN, 4).unwrap() == SIGN.to_le_bytes()
+}
+
+/// The frame of a status of 1.
+const STATUS: [u16; 4] = [0xF0, 0x00, 0x01, 0x6B];
+
+/// The modem acknowledges the status and sends the boot command; the loader is entered at once, the clocks set.
+#[test]
+fn the_boot_command_starts_the_loader() {
+    let mut n = node();
+    n.deliver(port::CTS, LinkItem::Level(false));
+    assert_eq!(run(&mut n, ms(5)), STATUS);
+    assert!(!started(&n));
+    let mhz = |d: ngfxe_emu_core::ClockDomain| {
+        let (num, den) = d.ratio();
+        TIME_BASE.master_hz() * den / num / 1_000_000
+    };
+    assert_eq!((mhz(n.fab().tree.mpu), mhz(n.fab().tree.traffic)), (150, 75));
+    assert_ne!(n.fab().d.clkm.sysst & POR, 0, "the loader reads why the chip started");
+    // the acknowledgement, then the command: normal start
+    for b in [0x30, 0xF0, 0x00, 0x00, 0xF0, 0x02, 0x03, 0x00] {
+        assert!(!started(&n));
+        n.deliver(port::DATA, LinkItem::char(b, CHARACTER));
+        let next = Time(n.now().0 + u64::from(CHARACTER));
+        assert_eq!(run(&mut n, next), []);
+    }
+    let soon = Time(n.now().0 + ms(1).0);
+    assert_eq!(run(&mut n, soon), []);
+    assert!(started(&n));
+}
+
+/// No modem answers: four statuses, then the loader all the same. One that is never ready to receive hears none.
+#[test]
+fn without_a_boot_command_the_loader_starts_after_four_statuses() {
+    let mut n = node();
+    n.deliver(port::CTS, LinkItem::Level(false));
+    assert_eq!(run(&mut n, ms(790)), STATUS.repeat(4));
+    assert!(!started(&n));
+    assert_eq!(run(&mut n, ms(810)), []);
+    assert!(started(&n));
+
+    let mut n = node();
+    assert_eq!(run(&mut n, ms(810)), []);
+    assert!(started(&n));
+}
