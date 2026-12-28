@@ -1596,6 +1596,10 @@ pub(in crate::web) async fn load_snapshot(w: &Shared, path: Option<String>) {
             } else {
                 crate::snapshot_memory::Whose::default()
             };
+            // the phone it was for stopped while its files were read: nothing is said of it over the next one
+            if crate::web::with_phone(w, |p, _| p.dir() == dir.path) != Some(true) {
+                return;
+            }
             notice(w, crate::snapshot_memory::not_loaded(e, &key, &path, memory, &whose));
         }
         _ => notice(w, Notice::error(format!("Snapshot not loaded: {path}: cannot read it"))),

@@ -33,6 +33,8 @@
 // A warning or an error stays until it is dismissed, so its recovery ends it: the gateway's *back* replaces its warning,
 // a live camera's or microphone's notice of working again takes away the error that said it could not
 // (`../model/status/noticeSubject.ts`), and a save of the files that an earlier one left out takes away its warning.
+// That a snapshot was not loaded is of the phone it was for: gone once another loads, or that phone stops or starts
+// again.
 //
 // One channel an event: a file sent is its toast, and the core's notice of it (`ONE_EVENT_MS`, `SAME_STEP_MS`) leaves
 // the status line. A snapshot the browser's storage refused after its file was saved says so in the file's place, never
@@ -129,6 +131,9 @@ const unheard = (s: AppState) => s.phone?.options.sound === true && s.phone.stat
 /** The capture a failure left, while the phone runs on. */
 const failedOf = (s: AppState): FailureCapture | null => (s.phone?.state === "running" ? s.phone.rewind : null);
 
+/** The running phone's session, which ends as the phone stops, by itself too, or starts again; null where none runs. */
+const runOf = (s: AppState): number | null => (typeof s.phone?.state === "string" ? s.phone.session : null);
+
 /** The stop dialog is open, or the export of an instance. */
 const exporting = (s: AppState) => s.ask?.kind === "stop" || s.instanceOpen !== null;
 
@@ -191,6 +196,8 @@ export function Toasts() {
       }
       // the deleted files are said by the stop dialog and its way out, the export, once either is open: not beside them
       if ((deleted(before) && !deleted(s)) || (exporting(s) && !exporting(before))) toast.dismiss(subjectToast("gone"));
+      // a snapshot that did not load into that phone
+      if (runOf(s) !== runOf(before)) toast.dismiss(subjectToast("load"));
       const failed = failedOf(s);
       if (failed !== failedOf(before)) {
         clearTimeout(failing);
@@ -329,9 +336,12 @@ export function Toasts() {
           });
         else if (n.error) {
           // after the step that said it: the stop dialog, open again, may state it
+          const run = runOf(s);
           const t = setTimeout(() => {
             errors.delete(t);
             const now = store.getState();
+            // that phone stopped meanwhile
+            if (subject === "load" && runOf(now) !== run) return;
             if (now.stopProblem?.includes(n.text) === true) now.clearNotice(n.id);
             else trouble(n.text, exportIt);
           }, 0);

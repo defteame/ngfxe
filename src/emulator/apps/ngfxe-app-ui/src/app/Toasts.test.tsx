@@ -163,6 +163,67 @@ describe("the toasts", () => {
     });
   });
 
+  it("take away that a snapshot was not loaded once one loads, or that phone stops or starts again", async () => {
+    clearRecentNotices();
+    const h = await phone();
+    const words = "Snapshot not loaded: it belongs to Everyday phone, not to Demo Phone";
+    const lost = "Not saved: this browser's storage is full";
+    const say = () => {
+      act(() => {
+        h.store.getState().showNotice({ text: words, error: true });
+      });
+    };
+    const shown = (text: string) => screen.queryByText(text, { selector: "[data-sonner-toast] *" });
+    const said = async () => {
+      say();
+      await waitFor(() => {
+        expect(shown(words)).not.toBeNull();
+      });
+    };
+    const away = () =>
+      waitFor(() => {
+        expect(shown(words)).toBeNull();
+      });
+    act(() => {
+      h.store.getState().showNotice({ text: lost, error: true });
+    });
+    await screen.findByText(lost, { selector: "[data-sonner-toast] *" });
+    await said();
+    act(() => {
+      h.store.getState().showNotice({ text: "Snapshot loaded", error: false });
+    });
+    await away();
+    // the phone started again
+    await said();
+    await act(() => h.store.getState().restart("kept"));
+    await away();
+    await running(h);
+    // the phone ended by itself, its failure view over it
+    await said();
+    const state = h.store.getState().phone?.state;
+    act(() => {
+      h.store.setState((s) => ({ phone: s.phone && { ...s.phone, state: { ended: "the machine halted" } } }));
+    });
+    await away();
+    act(() => {
+      h.store.setState((s) => ({ phone: s.phone && { ...s.phone, state: state ?? "running" } }));
+    });
+    // stopped, also between the notice and its toast, and said for a phone that is gone: nothing stands over the next one
+    await said();
+    say();
+    act(() => {
+      h.store.getState().stop(true);
+    });
+    await away();
+    say();
+    expect(h.store.getState().message?.text ?? "").not.toBe(words);
+    await act(() => h.store.getState().powerOn("phone:everyday"));
+    await running(h);
+    expect(shown(words)).toBeNull();
+    // what was lost is said until the person closes it
+    expect(shown(lost)).not.toBeNull();
+  });
+
   it("show an error that answers nothing, as before", async () => {
     const h = await phone();
     act(() => {

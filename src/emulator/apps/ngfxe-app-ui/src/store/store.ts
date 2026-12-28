@@ -1732,7 +1732,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           return;
         }
         if (!get().phone) {
-          get().say(n.text, n.error);
+          // a snapshot not loaded into a phone that has stopped since: of no matter now
+          if (noticeSubject(n.text) !== "load") get().say(n.text, n.error);
           return;
         }
         noticeId++;
