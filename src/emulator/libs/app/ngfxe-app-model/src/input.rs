@@ -87,6 +87,11 @@ pub const MIN_GAP_MS: u64 = 40;
 /// one's press, three runs of each): 60, 50 and 40 ms apart all arrive, 30 ms apart some thirty are lost.
 pub const PRESS_APART_MS: u64 = 60;
 
+/// The least between the end of a press and the next one while a key is held for both ([`Stroke::lead_ms`]),
+/// milliseconds of machine time \[C:run\] (7610 and 6600, twelve presses of the navigation key in one hold of the Edit
+/// key, each 60 to 80 ms long): 40 ms apart one to three of the twelve are lost, 50, 60 and 80 ms apart none.
+pub const HELD_APART_MS: u64 = 60;
+
 /// How a phone key is pressed.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -410,11 +415,12 @@ impl Input {
     }
 
     /// Whether key `k` would be lost now: the keys it is held with went down too short a while ago
-    /// ([`Stroke::lead_ms`]).
+    /// ([`Stroke::lead_ms`]), or the press before it has just ended ([`HELD_APART_MS`]).
     fn leads(&self, k: usize) -> bool {
+        let just = self.up_at.iter().flatten().any(|t| self.now_ms < t + HELD_APART_MS);
         self.strokes.iter().filter(|s| s.key == k && s.lead_ms > 0).any(|s| {
             let new = |h: &usize| self.now_ms < self.down_at[*h] + u64::from(s.lead_ms);
-            s.held.iter().all(|h| self.down[*h]) && s.held.iter().any(new)
+            s.held.iter().all(|h| self.down[*h]) && (just || s.held.iter().any(new))
         })
     }
 
@@ -1032,7 +1038,7 @@ impl Input {
 
 #[cfg(test)]
 mod tests {
-    use super::{Input, KeyKind, MAX_DOWN, MIN_GAP_MS, MIN_HOLD_MS};
+    use super::{HELD_APART_MS, Input, KeyKind, MAX_DOWN, MIN_GAP_MS, MIN_HOLD_MS};
     use crate::keycode::{Code, Mods, W3C_NAMES};
     use crate::keymap::{KeyMap, parse, web_default_text};
     use crate::stroke::{PLUS, Stroke};
@@ -1237,7 +1243,7 @@ mod tests {
         assert_eq!(log(&mut i), "up+");
         run(&mut i, MIN_HOLD_MS);
         pc(&mut i, Code::ArrowUp, false);
-        run(&mut i, MIN_GAP_MS);
+        run(&mut i, HELD_APART_MS);
         for (code, edges) in [
             (Code::ArrowUp, "up- up+ up-"),
             (Code::ArrowDown, "down+ down-"),
@@ -1247,7 +1253,7 @@ mod tests {
             run(&mut i, MIN_HOLD_MS);
             pc(&mut i, code, false);
             assert_eq!(log(&mut i), edges, "{code}");
-            run(&mut i, MIN_GAP_MS);
+            run(&mut i, HELD_APART_MS);
         }
         pc(&mut i, Code::ShiftLeft, false);
         assert_eq!(log(&mut i), "edit-");
@@ -1272,6 +1278,34 @@ mod tests {
         i.pc_key(Code::Digit5, Mods::SHIFT, Some('5'), true, false);
         run(&mut i, MIN_HOLD_MS);
         assert_eq!(log(&mut i), "edit+ up+ up- edit- 5+");
+        // several tapped before the phone counts the first: each comes, as far apart as the phone wants them
+        let mut i = phone();
+        pc(&mut i, Code::ShiftLeft, true);
+        for code in [Code::ArrowUp, Code::ArrowUp, Code::ArrowDown] {
+            pc(&mut i, code, true);
+            pc(&mut i, code, false);
+        }
+        pc(&mut i, Code::ShiftLeft, false);
+        let mut at = Vec::new();
+        for _ in 0..1500 {
+            run(&mut i, 1);
+            at.extend(i.take_edges().iter().map(|e| (names[e.key], e.down, i.now_ms)));
+        }
+        let [first, again] = [850, 850 + MIN_HOLD_MS + HELD_APART_MS];
+        let third = again + MIN_HOLD_MS + HELD_APART_MS;
+        let end = third + MIN_HOLD_MS;
+        assert_eq!(
+            at[at.len() - 7..],
+            [
+                ("up", true, first),
+                ("up", false, first + MIN_HOLD_MS),
+                ("up", true, again),
+                ("up", false, again + MIN_HOLD_MS),
+                ("down", true, third),
+                ("down", false, end),
+                ("edit", false, end),
+            ]
+        );
     }
 
     /// A keyboard's line presses while a person reaches its key, the keypad's else; a key held as the phone closes comes

@@ -6,10 +6,10 @@ use ngfxe_desc::{Ev, Keypad, Stroke};
 
 /// The Edit key held with the navigation key or a soft key.
 const MARKS: Ev = Ev::c(
-    "survey:runs (6600 and 7610, in a message's text: with the Edit key held, the navigation key marks a sign for each \
-     press that comes 800 ms or more after the Edit key went down, and up marks to the same place in the row above; a \
-     press at 750 ms is lost, and an Edit key let go within 780 ms opens its menu; while it is held the soft keys are \
-     Copy and Paste: three signs marked, copied and inserted elsewhere stand there) [C:run]",
+    "survey:runs (6600 and 7610, in a message's text: with the Edit key held, a press of the navigation key that comes \
+     800 ms or more after the Edit key went down marks a sign, up and down a row; a press at 750 ms is lost, and an \
+     Edit key let go within 780 ms opens its menu; while it is held the soft keys are Copy and Paste: three signs \
+     marked, copied and inserted elsewhere stand there) [C:run]",
 );
 
 /// The Edit key held for so long before the first press of the other, milliseconds.
