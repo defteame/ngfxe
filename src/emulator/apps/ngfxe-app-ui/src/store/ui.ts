@@ -7,7 +7,8 @@
 // **The menu** stands in one of two places, as the running phone's shell lays it out (`at`, set by `setMenuAt`): beside
 // the stage as the panel, expanded or collapsed to its rail (kept, `panelOpen`), or as a sheet over the page on a
 // narrower window or a phone's (`sheetOpen`, for this page's life only: a phone's window never starts under it, and
-// opening it says nothing about the desktop's panel). `setMenu` shows the menu where it stands; the shell's own parts
+// opening it says nothing about the desktop's panel). Until a person has moved the panel, each phone starts with it as
+// `startPanel` says: expanded where the phone is as large beside it. `setMenu` shows the menu where it stands; the shell's own parts
 // say which (`setPanel`, `setSheet`). The open section is shared by both; a phone powered on starts at Actions.
 
 import { USUAL, type Side } from "@ngfxe/ui-kit/frame";
@@ -357,6 +358,8 @@ export interface UiSlice extends UiState {
   setMenu(open: boolean, section?: MenuSection, group?: string): void;
   /** The menu's panel folded for a computer's full screen (`on`), and as it was after it: not kept. */
   foldPanel(on: boolean): void;
+  /** The panel as a phone starts, expanded or its rail: nothing where a person has said how it stands, and not kept. */
+  startPanel(open: boolean): void;
   /** Expands or collapses the menu's panel beside the stage (kept), at a section as `setMenu`. */
   setPanel(open: boolean, section?: MenuSection, group?: string): void;
   /** Opens or closes the menu's sheet over the page, at a section as `setMenu`. */
@@ -492,6 +495,11 @@ export function uiSlice(
       const was = folded;
       folded = on && menu.panelOpen;
       if (folded || (!on && was)) set({ menu: { ...menu, panelOpen: !on } });
+    },
+    startPanel(open) {
+      const { menu } = get();
+      if (prefs.get(MENU_KEY) !== null || prefs.get(INSPECTOR_KEY) !== null || menu.panelOpen === open) return;
+      set({ menu: { ...menu, panelOpen: open } });
     },
     setMenu(open, section, group) {
       show(get().menu.at, open, section, group);

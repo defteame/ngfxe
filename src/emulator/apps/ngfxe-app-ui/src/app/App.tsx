@@ -32,6 +32,7 @@ import {
   loadSyncDialog,
 } from "../features/files";
 import { PhoneScreen } from "../features/phone/PhoneScreen";
+import { usePanelStart } from "../features/phone/shell/panelStart";
 import { TryIt } from "../features/try/TryIt";
 import { CommandPalette } from "./CommandPalette";
 import { Installable } from "../features/pwa";
@@ -104,6 +105,7 @@ const failed = (again: () => void) => <PageFailure again={again} />;
  *  menus read and set them there), with density and theme kept per device. A failure of the page as it is drawn that its
  *  view's own boundary does not hold ends here, never in an empty page. */
 export function App() {
+  usePanelStart();
   const store = useAppStore();
   const mode = useApp((s) => s.mode);
   const hue = useApp((s) => s.hue);

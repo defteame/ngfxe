@@ -651,9 +651,15 @@ async function said({ page, at, phone, window, picture }) {
     // by its own key, where one is in sight, and by the menu
     const power = await keyCentre(p, "power");
     for (const by of power === null ? ["menu"] : ["key", "menu"]) {
+      let was = before;
       if (by === "key") await held(p, window, power, 1300);
       else {
         await menuSection(p, "actions");
+        // beside a computer's stage the menu stays, as its person opened it
+        if (!window.finger) {
+          await sleep(600);
+          was = await p.eval(STRIP);
+        }
         await click(p, "[data-menu] button[data-power]", "");
         await menuAway(p);
       }
@@ -685,7 +691,7 @@ async function said({ page, at, phone, window, picture }) {
         "the phone on again, and nothing more to say",
       );
       await sleep(1800);
-      still(await p.eval(STRIP), before, `on again after its ${by}, the phone is not as it was`);
+      still(await p.eval(STRIP), was, `on again after its ${by}, the phone is not as it was`);
     }
     if (errors.length > 0) bad.push({ errors });
   } catch (e) {

@@ -64,14 +64,11 @@ import {
 } from "../../../model/skin/scene";
 import { routeFor } from "../../../model/input/keyRoute";
 import { fitsBetween, realWithin, shownBetween, sizedByPose, type Measure } from "../../../model/skin/size";
-import { PILL_ROOM, pillWays, withPills } from "../../../model/skin/edgePills";
+import { pillWays, withPills } from "../../../model/skin/edgePills";
 import { reachOf, type Reach } from "../../../model/skin/touch";
 import { midDrag, type Room, type RoomChange, SETTLE_MS, useStageRoom } from "../../../shared/layout/room";
 import {
   chromeInset,
-  betweenClear,
-  keepAtLeast,
-  LEAST_CLEAR,
   noteTabWide,
   TAB_REACH,
   toastLaneSizes,
@@ -103,6 +100,7 @@ import { CardOff, cardOffScreens, useCardOff } from "./CardOff";
 import { lineOnPhone, sameDocks, useWhenQuiet } from "./docks";
 import { useDrawnHeight } from "./drawnHeight";
 import { EmptyBattery } from "./EmptyBattery";
+import { fitRoomOf } from "./fitRoom";
 import { StorageNote, useStorageSilent } from "./StorageNote";
 import { SceneView } from "./SceneView";
 import { MediaNote } from "./MediaNote";
@@ -345,22 +343,10 @@ export function StageArea({
   const alone = sizedByPose(presenter.face);
   // the ways that the buttons beside its case stand in: such a phone has the room for one at both ends
   const { across, down } = useMemo(() => pillWays(sceneAt(1)), [sceneAt]);
-  const fitRoom = useMemo(() => {
-    if (!sideways && !alone) return drawn ? { ...room, keep: beside } : room;
-    const least = sideways ? LEAST_CLEAR : betweenClear(room.height);
-    // an upright one on a phone's window: clear of its bar and of the glass's head alone
-    const keep =
-      phoneShell && !sideways ? { ...beside, top: LEAST_CLEAR, bottom: LEAST_CLEAR } : keepAtLeast(beside, least);
-    const ends = keepAtLeast(keep, PILL_ROOM);
-    return {
-      ...room,
-      keep: {
-        ...keep,
-        ...(across ? { left: ends.left, right: ends.right } : {}),
-        ...(down ? { top: ends.top, bottom: ends.bottom } : {}),
-      },
-    };
-  }, [room, beside, drawn, sideways, phoneShell, alone, across, down]);
+  const fitRoom = useMemo(
+    () => fitRoomOf(room, { beside, drawn, sideways, alone, phoneShell, across, down }),
+    [room, beside, drawn, sideways, phoneShell, alone, across, down],
+  );
   // what floats on the stage, in its possible shapes, the first leaving every key and screen clear: nothing (the
   // controls are the bars'), except on a phone's window the hidden bar's tab and, on an upright one, the toasts' lane
   // above the bar or along the top; the immersive view's handle at the top's middle or left corner; each as measured where drawn (`../../../shared/layout/occluders.ts`)
