@@ -30,32 +30,8 @@
   outline: none;
 }
 
-.key[data-look="word"],
-.key[data-look="photo"] {
+.key[data-look="word"] {
   background: transparent;
-}
-
-/* the picture of its keyboard, the part of it that is shown */
-.picture {
-  position: absolute;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.picture > img {
-  position: absolute;
-  max-width: none;
-}
-
-/* a key held on the picture, again over the finger */
-.copy {
-  position: absolute;
-  z-index: var(--z-raised);
-  border-radius: 10px;
-  outline: 2px solid var(--primary);
-  background-repeat: no-repeat;
-  box-shadow: var(--shadow-menu);
-  pointer-events: none;
 }
 
 .key[data-look="copy"][data-empty] {
@@ -110,12 +86,6 @@
   background: var(--display-press);
 }
 
-/* a key of the phone's picture: lit as on every phone's */
-.key[data-look="photo"] {
-  --held: color-mix(in oklab, var(--primary) 36%, transparent);
-  --held-line: var(--primary);
-}
-
 /* a word of the display on the whole phone */
 .onWhole {
   z-index: var(--z-raised);
@@ -137,7 +107,7 @@
 }
 
 @media (hover: hover) {
-  .key:hover:not([data-down], [data-look="word"], [data-look="photo"]) {
+  .key:hover:not([data-down], [data-look="word"]) {
     background: color-mix(in oklab, var(--foreground) 14%, var(--cap));
   }
 
@@ -147,10 +117,6 @@
 
   .key[data-look="word"]:hover::after {
     opacity: 1;
-  }
-
-  .key[data-look="photo"]:hover:not([data-down]) {
-    box-shadow: inset 0 0 0 1.5px var(--held-line);
   }
 }
 

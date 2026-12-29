@@ -592,7 +592,6 @@ stage lets it be, and its keys laid out again round it. It has that one size, so
 | --- | --- | --- |
 | *Whole phone* | all pages | the skin's picture of the whole phone, as for every phone |
 | *Screen and keys* | all pages | the display, and the keys drawn at the size a finger or a mouse needs |
-| *Photo keyboard* | a phone's screen, where the skin has the picture | the display over a picture of the phone's own keyboard |
 | *Upright* | a phone's screen that stands | the display in the middle and the keys at the foot, on a page that stands |
 
 It starts with the whole phone. On a phone's screen a phone that opens starts with *Screen and keys* once it is open: it
@@ -620,8 +619,6 @@ kept for the phone in all of its positions, until another way is chosen.
   from one to the other, at the lower left of both. With the letters *Programs* and *Numbers* change some of the rows
   for the programs' keys and back. These keys are the page's own: a sign of a keyboard and a word in a thin line, no
   ground of a key. The word says what comes.
-- The picture of the keyboard is a view of the skin, whose side is `keyboard`
-  ([the format](../formats/skin.md#a-keyboard-by-itself)). Without it the arrangement is not offered.
 - Before a picture with a whole keyboard, a screen reader has a button that goes past its keys
   (`features/phone/face/PastKeys.tsx`).
 - Shift, Ctrl and Chr stay down after a tap, until the next key has been pressed or they are tapped again

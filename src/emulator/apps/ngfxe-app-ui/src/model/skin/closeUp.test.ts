@@ -21,7 +21,6 @@ import {
   type CloseUpAsk,
   type CloseUpFacts,
   type CloseUpLayout,
-  type CloseUpPhoto,
 } from "./closeUp";
 import { contains, shapeBox, type Box } from "./scene";
 import { reachOf, touchHit } from "./touch";
@@ -101,7 +100,6 @@ const ask = (w: number, h: number, more: Partial<CloseUpAsk> = {}): CloseUpAsk =
   letters: false,
   programs: false,
   copied: false,
-  photo: null,
   ends: [0, 0],
   corner: null,
   foot: 0,
@@ -109,23 +107,6 @@ const ask = (w: number, h: number, more: Partial<CloseUpAsk> = {}): CloseUpAsk =
   mouse: false,
   bare: false,
   ...more,
-});
-
-/** The keys of a keyboard on a picture of it, laid on it by their places. */
-const pictureOf = (facts: CloseUpFacts): CloseUpPhoto => ({
-  wide: 2.6,
-  keys: facts.cells.map(({ key, cell }) => {
-    const [x, y, w, h] = [cell.start / 104, (cell.row - 1) / 6, cell.width / 104, cell.rows / 6];
-    return {
-      key,
-      ring: [
-        [x, y],
-        [x + w, y],
-        [x + w, y + h],
-        [x, y + h],
-      ] as const,
-    };
-  }),
 });
 
 /** What a stage `w` wide gives with the bar hidden: its tab at the upper right or left, and the room a glass keeps for
@@ -139,7 +120,6 @@ const tabs = (w: number): Partial<CloseUpAsk>[] => [
 function asksOf(facts: CloseUpFacts): CloseUpAsk[] {
   const board = facts.cells.length > 0;
   const sets = board ? [{}, { letters: true }, { letters: true, programs: true }] : [{}];
-  const photo = board ? pictureOf(facts) : null;
   return sets.flatMap((l) => [
     ...SIDEWAYS.flatMap(([w, h]) =>
       ([1, 2, 3] as const).flatMap((dpr) => [
@@ -147,7 +127,6 @@ function asksOf(facts: CloseUpFacts): CloseUpAsk[] {
         // a glass with round corners, or a notch at one end
         ask(w, h, { dpr, ...l, ends: [44, 6] }),
         ...tabs(w).map((more) => ask(w, h, { dpr, ...l, ...more })),
-        ...(photo === null ? [] : [ask(w, h, { dpr, arrangement: "photo", photo })]),
       ]),
     ),
     ...STANDING.map(([w, h]) => ask(w, h, { dpr: 3, arrangement: "upright", ...l })),
@@ -221,12 +200,10 @@ describe("what a face says of a close up", () => {
 
 describe("the arrangement a stage shows", () => {
   it("is the upright one where a narrow page stands, and never where it lies", () => {
-    expect(arrangementOn("drawn", { w: 390, h: 664 })).toBe("upright");
-    expect(arrangementOn("photo", { w: 390, h: 664 })).toBe("upright");
-    expect(arrangementOn("upright", { w: 844, h: 390 })).toBe("drawn");
-    expect(arrangementOn("photo", { w: 844, h: 390 })).toBe("photo");
+    expect(arrangementOn({ w: 390, h: 664 })).toBe("upright");
+    expect(arrangementOn({ w: 844, h: 390 })).toBe("drawn");
     // a tablet that stands has the room of one that lies
-    expect(arrangementOn("drawn", { w: 820, h: 1100 })).toBe("drawn");
+    expect(arrangementOn({ w: 820, h: 1100 })).toBe("drawn");
   });
 });
 
@@ -360,7 +337,6 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
       }, []);
     };
     for (const [at, a, l] of all) {
-      if (a.arrangement === "photo") continue;
       const boxes = [...caps(l).map((k) => shapeBox(k.shape)), ...l.pads, ...turns(l).map(([, b]) => b)];
       const blocks = blocksOf(boxes);
       const beside = boxes.every((b) => b.x + b.w <= l.display.x || b.x >= l.display.x + l.display.w);
@@ -420,8 +396,7 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
     for (const [at, a, l] of all) {
       for (const k of caps(l)) {
         const b = shapeBox(k.shape);
-        // an upright page of 320 pixels has the eight programs in a row beside the key that takes the letters away; a
-        // picture's keys are as its keyboard has them
+        // an upright page of 320 pixels has the eight programs in a row beside the key that takes the letters away
         const row = a.arrangement === "upright" && facts.programs.includes(k.key);
         // the letters' five rows are as low as a thumb can bear; without them a finger has every key of a phone held
         // sideways
@@ -430,7 +405,7 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
         const thin = a.w - a.ends[0] - a.ends[1] < 505;
         const [across, high] =
           a.arrangement === "upright" ? [row ? 19 : 23, 24] : typed ? [23, 29] : [thin ? 38 : 44, 44];
-        const least = k.look === "photo" ? [12, 12] : a.mouse ? [18, 22] : [across, high];
+        const least = a.mouse ? [18, 22] : [across, high];
         expect(
           [b.w >= (least[0] ?? 0), b.h >= (least[1] ?? 0)],
           `${at} ${String(face.names[k.key])} ${JSON.stringify(b)}`,

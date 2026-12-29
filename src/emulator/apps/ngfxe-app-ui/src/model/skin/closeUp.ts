@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone close up: its display as large as the stage lets it be, and its keys laid out again round it at a finger's
-// size, for a phone held sideways, whose whole picture leaves both too small on a phone's screen. Three arrangements
-// are laid out here: the keys drawn (`drawn`), a picture of the phone's own keyboard (`photo`), and the page upright
-// with the display in its middle (`upright`); the fourth, the whole phone (`whole`), is the stage's own
-// (`./presenter.ts`).
+// size, for a phone held sideways, whose whole picture leaves both too small on a phone's screen. Two arrangements are
+// laid out here: the keys drawn (`drawn`), and the page upright with the display in its middle (`upright`); the third, the
+// whole phone (`whole`), is the stage's own (`./presenter.ts`).
 //
 // `closeUpFacts` reads what a face says of its keys, by their places, never the phone's name; `closeUpLayout` is a pure
 // function of those facts and the stage's size. The result is a scene (`./scene.ts`), so fingers, the mouse, the pen
@@ -16,7 +15,7 @@ import { seenDisplay } from "./layout";
 import { PHONE, type Box, type Scene, type Shape } from "./scene";
 
 /** How the phone held sideways is shown. */
-export type Arrangement = "drawn" | "photo" | "whole" | "upright";
+export type Arrangement = "drawn" | "whole" | "upright";
 
 type NavAt = Extract<KeyPlace, { on: "nav" }>["at"];
 type Cell = Extract<KeyPlace, { on: "keyboard" }>;
@@ -137,8 +136,6 @@ export interface CloseUpAsk {
   readonly programs: boolean;
   /** The display's words on the keys an upright page draws for them, copied as they are now; else their names. */
   readonly copied: boolean;
-  /** The keyboard's picture; null: none. */
-  readonly photo: CloseUpPhoto | null;
   /** What stays free at the left and the right end of a phone held sideways, CSS pixels. */
   readonly ends: readonly [number, number];
   /** What the bar's tab takes of a corner of that stage: nothing else is free for it where the keys go round it. */
@@ -155,19 +152,11 @@ export interface CloseUpAsk {
   readonly bare: boolean;
 }
 
-/** A picture of the keyboard: how many times as wide as high, and its keys' outlines on it, in shares of its width and
- *  height. */
-export interface CloseUpPhoto {
-  readonly wide: number;
-  readonly keys: readonly { readonly key: number; readonly ring: readonly (readonly [number, number])[] }[];
-}
-
 /** One of the phone's keys in a close up: `cap` a drawn key, `word` the part of the display that says what it does,
- *  `copy` a drawn key with a copy of it, `arm` and `centre` a five-way key's, `photo`
- *  a place on the keyboard's picture. */
+ *  `copy` a drawn key with a copy of it, `arm` and `centre` a five-way key's. */
 export interface CloseUpKey {
   readonly key: number;
-  readonly look: "cap" | "word" | "copy" | "arm" | "centre" | "photo";
+  readonly look: "cap" | "word" | "copy" | "arm" | "centre";
   readonly shape: Shape;
   /** Of a word or its copy: the part of the display, its own pixels. */
   readonly part?: Box;
@@ -187,23 +176,15 @@ export interface CloseUpLayout {
   readonly swap: Box | null;
   /** The one that puts the programs' keys in the digits' place for the next press, and back; null: they are there. */
   readonly programs: Box | null;
-  /** The keyboard's picture. */
-  readonly photo: Box | null;
 }
 
 /** The least width of a window two of whose sides a keyboard's rows go into upright, CSS pixels. */
 const NARROW_WINDOW = 500;
 
-/** The arrangement a stage shows of the one chosen: the upright page needs a stage that stands, and a narrow one that
- *  stands (a computer's small window, which is never turned) has room for nothing else close up. */
-export function arrangementOn(
-  chosen: Exclude<Arrangement, "whole">,
-  stage: { readonly w: number; readonly h: number },
-): Exclude<Arrangement, "whole"> {
-  const stands = stage.h > stage.w && stage.w < NARROW_WINDOW;
-  if (stands) return "upright";
-  return chosen === "upright" ? "drawn" : chosen;
-}
+/** The arrangement a stage shows close up: the upright page on a narrow one that stands (a computer's small window too,
+ *  which is never turned), which has room for nothing else. */
+export const arrangementOn = (stage: { readonly w: number; readonly h: number }): Exclude<Arrangement, "whole"> =>
+  stage.h > stage.w && stage.w < NARROW_WINDOW ? "upright" : "drawn";
 
 /** The one gap of a close up, CSS pixels: between two keys, across and down, and between the keys and the display. Half of
  *  it is free at the page's edges. */
@@ -300,7 +281,6 @@ class Sheet {
   readonly pads: Box[] = [];
   swap: Box | null = null;
   programs: Box | null = null;
-  photo: Box | null = null;
 
   readonly facts: CloseUpFacts;
 
@@ -458,7 +438,6 @@ export function closeUpLayout(face: Pick<Face, "names">, facts: CloseUpFacts, as
     pads: sheet.pads,
     swap: sheet.swap,
     programs: sheet.programs,
-    photo: sheet.photo,
   });
   const board = facts.cells.length > 0;
   if (ask.arrangement === "upright") return (board ? uprightBoard : uprightPad)(face, sheet, ask, done);
@@ -485,7 +464,6 @@ function moved(layout: CloseUpLayout, by: number): CloseUpLayout {
     pads: layout.pads.map(box),
     swap: layout.swap === null ? null : box(layout.swap),
     programs: layout.programs === null ? null : box(layout.programs),
-    photo: layout.photo === null ? null : box(layout.photo),
   };
 }
 
@@ -541,30 +519,14 @@ function wideBoard({ names }: Names, sheet: Sheet, ask: CloseUpAsk, done: Done):
   const { facts } = sheet;
   const wide = facts.display.w / facts.display.h;
   const n = boardRows(facts);
-  const photo = ask.arrangement === "photo" ? ask.photo : null;
-  /** The display over keys `low` high, `gaps` between them. */
-  const over = (low: number, gaps = G) => whole(Math.min(W, (H - low - gaps) * wide), dpr);
+  /** The display over keys `low` high. */
+  const over = (low: number) => whole(Math.min(W, (H - low - G) * wide), dpr);
   const centred = (dw: number, foot: number): Box => {
     const at = (v: number) => Math.round(v * dpr) / dpr;
     // a stage with room to spare keeps display and keys together, in its middle
     const spare = Math.max(0, H - dw / wide - G - foot);
     return { x: at((W - dw) / 2), y: at(EDGE + spare / 2), w: dw, h: dw / wide };
   };
-  if (photo !== null) {
-    const low = Math.min(W / photo.wide, Math.max(H - W / wide - 2 * G, H * 0.51));
-    const d = centred(over(low, 2 * G), low);
-    const y = d.y + d.h + 2 * G;
-    const h = Math.min(low, H + EDGE - y);
-    const box = { x: Math.max(0, (W - h * photo.wide) / 2), y, w: h * photo.wide, h };
-    sheet.photo = box;
-    for (const { key, ring } of photo.keys)
-      sheet.keys.push({
-        key,
-        look: "photo",
-        shape: { polygon: ring.map(([px, py]) => [box.x + px * box.w, box.y + py * box.h]) },
-      });
-    return done(d);
-  }
   /** The grid of the keys under a display, as wide as they are asked for and as high as there is room up to `most`. */
   const under = (dw: number, kw: number, cols: number, rows: number, most: number): readonly [Box, Grid] => {
     const pitch = Math.min(most, (H - dw / wide) / rows);

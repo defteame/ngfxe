@@ -112,9 +112,8 @@ import { plugState } from "../../../model/status/status";
 import { phonesKeys, shortcutOf, shortcutsShown } from "../../../model/input/shortcuts";
 import { MAX_SCALE } from "../../../model/skin/layout";
 import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/looks";
-import { keyboardView } from "../../../model/skin/photoPresenter";
 import { powerActs, powerWaits } from "../../../model/skin/power";
-import { hasWays, isLarge, keyboardUnder, STANDS_ONLY, WAYS, waysOf, type WayNow } from "../../../model/skin/shownAs";
+import { hasWays, isLarge, STANDS_ONLY, WAYS, waysOf, type WayNow } from "../../../model/skin/shownAs";
 import { fitTimes, isLeast, realNear, shownTimes, sizeWords } from "../../../model/skin/size";
 import {
   MOVE_KEY,
@@ -244,22 +243,11 @@ function windowLies(ctx: Ctx): "stands" | "lies" | null {
   return turn !== 0 || height > width ? "stands" : "lies";
 }
 
-/** Whether there is a picture of the phone's keyboard to show its large display with; in a position without that display,
- *  by its skin alone, so the row of it stays in its place. */
-function pictured(ctx: Ctx, p: PhoneSession): boolean {
-  if (ctx.s.shownNow !== null) return ctx.s.keyboardPictured;
-  const { skin } = viewsOf(p).presenter;
-  return (
-    skin !== null && keyboardUnder(p.face) && p.face.poses.some((_, pose) => keyboardView(skin, pose) !== undefined)
-  );
-}
-
 /** The ways the phone is shown, as they stand now. */
 const waysNow = (ctx: Ctx, p: PhoneSession): readonly WayNow[] =>
   waysOf(p, {
     shown: ctx.s.shownNow,
     upright: ctx.s.upright[p.key] === true,
-    pictured: pictured(ctx, p),
     window: windowLies(ctx),
   });
 

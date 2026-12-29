@@ -10,7 +10,7 @@ import type { SkinRect } from "../../core/types";
 import { barFace, photoSkin } from "../../test/skins";
 import { genericPresenter } from "./genericPresenter";
 import { L, photoGeometry, type PhotoPlace, type Room } from "./layout";
-import { keyboardView, photoPresenter } from "./photoPresenter";
+import { photoPresenter } from "./photoPresenter";
 import type { Presenter } from "./presenter";
 import {
   betweenFit,
@@ -530,17 +530,5 @@ describe("a communicator's photos", () => {
 
   it("are none where a pose's display is placed in no view", () => {
     expect(photos(false)).toBeNull();
-  });
-
-  it("leave the view of the keyboard by itself to a close up", () => {
-    const p = photos();
-    const skin = p?.skin;
-    const front = skin?.views[0];
-    if (!skin || !front) throw new Error("no photo");
-    const keyboard = { ...front, id: "keyboard@open", side: "keyboard" as const, screens: [] };
-    const more = { ...skin, views: [keyboard, ...skin.views] };
-    const q = photoPresenter({ ...communicatorOf(face()), skins: [more] }, more);
-    expect([0, 1].map((pose) => q?.views(pose).map((v) => v.id))).toEqual([["front@closed"], ["front@open"]]);
-    expect([0, 1].map((pose) => keyboardView(more, pose)?.id)).toEqual([undefined, "keyboard@open"]);
   });
 });

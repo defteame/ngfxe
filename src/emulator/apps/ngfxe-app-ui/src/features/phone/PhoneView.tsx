@@ -354,7 +354,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   const { key } = phone;
   const { displays, kinds, names, nav, places } = phone.face;
   const down = useMemo(() => (flashed.size === 0 ? held : new Set([...held, ...flashed])), [held, flashed]);
-  const { close, facts, hands, upright } = useCloseUp(core, phone, immersive, presenter);
+  const { close, facts, hands, upright } = useCloseUp(core, phone, immersive);
   const computer = facts !== null && shell !== "phone";
   const acts = useMemo<PhoneActs>(() => {
     /** A page point in the scene shown, the box as shown (scaled while a size change eases in), its scale taken off. */
@@ -517,7 +517,6 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
         presenter={presenter}
         facts={close.facts}
         choice={close.choice}
-        photo={close.photo}
         own={close.own}
         fingers={fingers}
         area={area}

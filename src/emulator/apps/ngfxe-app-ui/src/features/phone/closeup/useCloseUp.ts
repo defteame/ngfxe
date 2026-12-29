@@ -9,21 +9,17 @@ import type { Core } from "../../../core/types";
 import { isModifier, routeFor } from "../../../model/input/keyRoute";
 import { Latch, type Hands } from "../../../model/input/latch";
 import { closeUpFacts, type CloseUpFacts } from "../../../model/skin/closeUp";
-import type { Presenter } from "../../../model/skin/presenter";
-import { arrangementOf, firstShown, shownOf, waysShown } from "../../../model/skin/shownAs";
+import { arrangementOf, firstShown } from "../../../model/skin/shownAs";
 import { poseId, shownPose } from "../../../model/skin/views";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import type { CloseUpChoice } from "./CloseUp";
 import { useCaps } from "./caps";
-import { useKeyboardPhoto, type KeyboardPhoto } from "./photo";
 
 export interface CloseUpShown {
   facts: CloseUpFacts;
   choice: CloseUpChoice;
-  /** The picture of its keyboard, for the arrangement on it. */
-  photo: KeyboardPhoto | null;
   hands: Hands;
   latched: ReadonlySet<number>;
   /** Its Caps key, while its letters are capitals. */
@@ -38,7 +34,6 @@ export function useCloseUp(
   core: Core,
   phone: PhoneSession,
   immersive: boolean,
-  presenter: Presenter,
 ): { close: CloseUpShown | null; facts: CloseUpFacts | null; hands: Hands; upright: boolean } {
   const store = useAppStore();
   const { face } = phone;
@@ -47,22 +42,18 @@ export function useCloseUp(
   const facts = useMemo(() => closeUpFacts(face, pose), [face, pose]);
   const kept = useApp((s) => s.shownAs[phone.key]?.[poseId(phone)]);
   const stands = useApp((s) => s.upright[phone.key] === true);
-  const keyed = facts !== null && facts.cells.length > 0;
-  const photo = useKeyboardPhoto(core, keyed ? presenter.skin : null, pose, kept === "keyboard");
-  const pictured = photo !== null;
   // on a phone's window how the phone lies decides beside the choice
   const { width, height } = useLaid();
   // one the person keeps upright has the window's width alone: whole, its keys would be lost there
   const upright = phoneWindow && facts !== null && stands;
-  const has = useMemo(() => waysShown(face, pose, pictured), [face, pose, pictured]);
-  const shown = has === null ? null : shownOf(has, kept, upright ? "large" : firstShown(face, phoneWindow));
+  const shown = facts === null ? null : (kept ?? (upright ? "large" : firstShown(face, phoneWindow)));
   const chosen = shown === null ? null : arrangementOf(shown, phoneWindow ? { w: width, h: height } : { w: 2, h: 1 });
   useLayoutEffect(() => {
-    store.getState().noteShown(shown, pictured);
+    store.getState().noteShown(shown);
     return () => {
       store.getState().noteShown(null);
     };
-  }, [store, shown, pictured]);
+  }, [store, shown]);
 
   const { caps, pressed } = useCaps(phone);
   // a tap on Shift, Ctrl or Chr keeps it for the next key; the arrow keys go on under Shift
@@ -128,11 +119,11 @@ export function useCloseUp(
       close:
         facts === null || choice === null || latch === null
           ? null
-          : { facts, choice, photo, hands: latch, latched, caps, own: phoneWindow },
+          : { facts, choice, hands: latch, latched, caps, own: phoneWindow },
       facts,
       hands: latch ?? core,
       upright,
     }),
-    [core, facts, choice, photo, latch, latched, caps, phoneWindow, upright],
+    [core, facts, choice, latch, latched, caps, phoneWindow, upright],
   );
 }

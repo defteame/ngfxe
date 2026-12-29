@@ -107,15 +107,10 @@ function presented(v: SkinView): PresentedView {
   };
 }
 
-/** The view of `skin` that is the phone's keyboard by itself, in this pose. */
-export function keyboardView(skin: Pick<Skin, "views">, pose: number): SkinView | undefined {
-  return skin.views.find((v) => v.side === "keyboard" && inPose(v, pose));
-}
-
 /** The photo presenter of `skin` on `face`, or null where it cannot show the phone as it stands: no
  *  front in the first pose, or no view that places a display its scale is of (`scaleDisplay`). */
 export function photoPresenter(face: Face, skin: Skin): Presenter | null {
-  // the keyboard by itself is no part of the whole phone: a close up has it (`./closeUp.ts`)
+  // the keyboard by itself is no part of the phone
   const ordered = bySide(skin.views).filter((v) => v.side !== "keyboard");
   // each pose's display and the skin's first view that places it
   const poses = Array.from({ length: Math.max(1, face.poses.length) }, (_, pose) => {

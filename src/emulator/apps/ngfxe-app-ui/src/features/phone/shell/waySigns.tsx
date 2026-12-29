@@ -33,19 +33,12 @@ const Sign = ({ children }: { children: ReactNode }) => (
   </svg>
 );
 
-/** The large display with a keyboard under it, and its picture. */
+/** The large display with a keyboard under it. */
 const WITH_KEYBOARD: Readonly<Record<string, ReactNode>> = {
   "as-large": (
     <Sign>
       <Lcd x={0} y={1} w={44} h={14} />
       <Keys x={0} y={17} w={44} rows={3} cols={8} h={2.6} />
-    </Sign>
-  ),
-  "as-keyboard": (
-    <Sign>
-      <Lcd x={3} y={1} w={38} h={12} />
-      <Body x={0} y={14.5} w={44} h={12.5} rx={1.5} />
-      <Keys x={2} y={16.5} w={40} rows={3} cols={10} h={2.2} />
     </Sign>
   ),
   "as-whole": (

@@ -10,7 +10,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { communicatorOf, wideOf } from "../../../core/mockDemos";
 import type { Face } from "../../../core/types";
-import { hasWays, waysShown, type ShownAs } from "../../../model/skin/shownAs";
+import { closeUpFacts } from "../../../model/skin/closeUp";
+import { hasWays, type ShownAs } from "../../../model/skin/shownAs";
 import { runningStore, type Harness } from "../../../test/harness";
 import { page } from "../../../test/page";
 import { barFace } from "../../../test/skins";
@@ -60,7 +61,7 @@ const ROWS: readonly (readonly [string, string])[] = [
   ["turn-round", "Turn the menus"],
 ];
 const EVERYONES = ["immersive", "size", "look"];
-const WAYS = ["as-large", "as-keyboard", "as-whole", "as-upright"];
+const WAYS = ["as-large", "as-whole", "as-upright"];
 /** The windows: a phone's that stands and one that lies, a computer's. */
 const WINDOWS = [
   ["stands", 393, 700],
@@ -77,7 +78,7 @@ interface State {
 const states = (face: Face): State[] =>
   // a phone that doesn't open has the one position, which its face need not say
   Array.from({ length: Math.max(1, face.poses.length) }).flatMap((_, pose) =>
-    (waysShown(face, pose, false) ?? [null]).flatMap((shown) =>
+    (closeUpFacts(face, pose) === null ? [null] : (["whole", "large"] as const)).flatMap((shown) =>
       (shown === "large" ? [false, true] : [false]).map((upright) => ({ pose, shown, upright })),
     ),
   );
@@ -176,7 +177,7 @@ describe("View", () => {
       for (const state of states(face)) {
         const large = state.shown === "large";
         const across = large && state.upright && window === "stands";
-        const turns = hasWays(face) && waysShown(face, state.pose, false) !== null;
+        const turns = hasWays(face) && closeUpFacts(face, state.pose) !== null;
         held.lies = window === "stands" && turns && !across;
         const lid = hasWays(face) && !turns ? "Open lid first" : undefined;
         const why = new Map(

@@ -291,8 +291,6 @@ export interface UiState {
   shownAs: ShownAsKept;
   /** How the phone on the page is shown now; null: it has one way alone, or there is no phone. */
   shownNow: ShownAs | null;
-  /** Its skin has a picture of its keyboard, to show it with. */
-  keyboardPictured: boolean;
   /** The phones the person keeps the page upright for on a phone's window, whatever the pose, kept in this browser. */
   upright: Readonly<Record<string, true>>;
   /** The phones whose command keys, drawn on an upright page, have the words of their display, not names of their own,
@@ -381,7 +379,7 @@ export interface UiSlice extends UiState {
   /** The phone on the page shown this way in its pose from now on, kept in this browser. */
   showAs(shown: ShownAs): void;
   /** What is shown now, and whether its keyboard has a picture. */
-  noteShown(shown: ShownAs | null, pictured?: boolean): void;
+  noteShown(shown: ShownAs | null): void;
   /** The page upright under the phone on it, or turned with it, kept in this browser. */
   setUpright(on: boolean): void;
   /** The display's words on the command keys of the phone on the page, or their names, kept in this browser. */
@@ -465,7 +463,6 @@ export function uiSlice(
     barCollapsed: prefs.get(BAR_KEY) === "collapsed",
     shownAs: shownAsOf(prefs.get(SHOWN_AS_KEY)),
     shownNow: null,
-    keyboardPictured: false,
     upright: saidOf(prefs.get(UPRIGHT_KEY)),
     commandWords: saidOf(prefs.get(COMMAND_WORDS_KEY)),
     pageTurn: pageTurnOf(prefs.get(PAGE_TURN_KEY)),
@@ -564,9 +561,8 @@ export function uiSlice(
       set({ shownAs });
     },
 
-    noteShown(shown, pictured = false) {
-      const { shownNow, keyboardPictured } = get();
-      if (shownNow !== shown || keyboardPictured !== pictured) set({ shownNow: shown, keyboardPictured: pictured });
+    noteShown(shown) {
+      if (get().shownNow !== shown) set({ shownNow: shown });
     },
 
     setUpright(on) {

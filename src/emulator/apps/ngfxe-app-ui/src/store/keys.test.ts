@@ -147,6 +147,10 @@ describe("the kept settings' keys", () => {
     const kept = '{"a":{"open":"large","closed":"sideways"},"b":{"open":3},"c":"whole","d":{"":"whole"},"e":null}';
     expect(shownAsOf(kept)).toEqual({ a: { open: "large" }, d: { "": "whole" } });
     expect(shownAsOf('{"a":{"open":"toString"}}')).toEqual({});
+    // a way there is no more is none chosen
+    expect(shownAsOf('{"a":{"open":"keyboard","closed":"whole"},"b":{"open":"keyboard"}}')).toEqual({
+      a: { closed: "whole" },
+    });
     expect(saidOf('{"a":true,"b":false,"c":"true"}')).toEqual({ a: true });
     expect(pageTurnOf('{"side":-90,"sensor":false}')).toEqual({ side: -90, sensor: false, times: 0 });
     expect(pageTurnOf('{"side":45,"sensor":"yes"}')).toEqual({ side: 90, sensor: null, times: 0 });
