@@ -3,7 +3,17 @@
 // revisions, the firmware its builds make), then what the registry offers and what is kept here (flash images, phone
 // instances). A model the table does not list shows only while the table is not known yet.
 
-import type { ImageOffer, DieSupport, Library, PhoneCard, RevisionSupport, Support, DspMode } from "../../core/types";
+import type {
+  CoreInfo,
+  ImageOffer,
+  DieSupport,
+  Library,
+  PhoneCard,
+  RevisionSupport,
+  Support,
+  DspMode,
+} from "../../core/types";
+import { buildsHere } from "./builds";
 import { firmwareCount } from "./readyMade";
 import { isEarly, whyNot, type Apart } from "./families";
 
@@ -38,6 +48,8 @@ interface ModelSources extends Partial<Apart> {
   support: Support | null;
   images: { catalog: ImageOffer | null };
   library: Library | null;
+  /** The core's host: one that builds no flash image is offered no model's firmware for a build. */
+  info?: Pick<CoreInfo, "capabilities"> | null;
 }
 
 /** The models, by name. */
@@ -67,7 +79,7 @@ export function modelsOf(s: ModelSources): ModelOffer[] {
     const o = one(m.product, m.model, m.skin);
     o.also = m.also ?? [];
     o.revisions = m.revisions;
-    o.builds = m.builds.length;
+    o.builds = buildsHere(s.info) ? m.builds.length : 0;
   }
   for (const g of s.images.catalog?.groups ?? []) one(g.product, g.model).ready += firmwareCount(g.rows);
   for (const i of s.library?.images ?? []) {

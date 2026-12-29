@@ -84,9 +84,10 @@ export function ModelPage() {
   const view = useApp((s) => s.modelView[product] ?? "image");
   const families = useApp((s) => s.families);
   const family = useApp((s) => s.family);
+  const info = useApp((s) => s.info);
   const offer = useMemo(
-    () => modelsOf({ support, images, library, families, family }).find((o) => o.product === product),
-    [support, images, library, families, family, product],
+    () => modelsOf({ support, images, library, families, family, info }).find((o) => o.product === product),
+    [support, images, library, families, family, info, product],
   );
   const act = store.getState;
   useEffect(() => {

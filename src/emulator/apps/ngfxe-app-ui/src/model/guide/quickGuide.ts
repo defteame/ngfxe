@@ -64,6 +64,8 @@ export interface GuideFacts {
   place: Host;
   /** Whether a phone's own files can be saved here (*Phone content*). */
   files: boolean;
+  /** Whether flash images are built here from firmware files. */
+  builds: boolean;
   /** The keyboard map's shortcut, none where it has none of its own (or shares the palette's). */
   keymapKey: string | null;
   /** The palette's key (`Ctrl+K`, `⌘K`). */
@@ -80,6 +82,7 @@ export function guideFacts(
   paletteKey: string,
   finger = false,
   files = true,
+  builds = true,
 ): GuideFacts {
   const running = (support?.models ?? []).filter((m) => m.revisions.some((r) => r.runs));
   const key = shortcutOf(shortcuts, "keymap") ?? null;
@@ -88,6 +91,7 @@ export function guideFacts(
     standIn: running.filter((m) => m.builds.some((b) => b.dsp.includes("hle"))).map((m) => m.model),
     place,
     files,
+    builds,
     keymapKey: key === paletteKey ? null : key,
     paletteKey,
     finger,
@@ -121,8 +125,11 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
       title: "What you need",
       paragraphs: [
         [
-          "Your own firmware: Nokia's Phoenix data package installer (.exe), which ngfxe opens but never runs or " +
-            "installs, or the package's files unpacked. Or a ready-made flash image, where a registry offers one.",
+          f.builds
+            ? "Your own firmware: Nokia's Phoenix data package installer (.exe), which ngfxe opens but never runs or " +
+              "installs, or the package's files unpacked. Or a ready-made flash image, where a registry offers one."
+            : "The phone's flash image: a ready-made one, where a registry offers it, or one you have. The desktop app " +
+              "and the web app build them from Nokia's own firmware files; this app doesn't yet.",
         ],
         ...(f.phones.length === 0 ? [] : [[`The phones it runs: ${inLine(f.phones)}.`]]),
       ],
@@ -136,11 +143,15 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
           ui(ALL_PHONES),
           ", under ",
           ui("Start new"),
-          ", choose the phone. Its page builds a flash image from your firmware (",
-          ui("New from firmware files"),
-          ") or lists the ones you have or can download (",
-          ui("New from flash image"),
-          "). ",
+          ...(f.builds
+            ? [
+                ", choose the phone. Its page builds a flash image from your firmware (",
+                ui("New from firmware files"),
+                ") or lists the ones you have or can download (",
+                ui("New from flash image"),
+                "). ",
+              ]
+            : [", choose the phone. Its page lists the flash images you have or can download. "]),
           ui("Start"),
           " asks the new phone's name and configuration, then switches it on. It is kept under ",
           ui("Phone instances"),

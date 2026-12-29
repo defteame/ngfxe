@@ -26,7 +26,7 @@ import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import { host } from "../../core/env";
 import { GUIDE_DESCRIPTION, GUIDE_TITLE, guideFacts, quickGuide, type Run } from "../../model/guide/quickGuide";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
-import { hostCan } from "../../store/can";
+import { buildsImages, hostCan } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 
 /** A run of a paragraph: its words; a control's name in the text's colour, apart from the words around it; a link out,
@@ -47,6 +47,7 @@ export function GuideDialog() {
   const support = useApp((s) => s.support);
   const shortcuts = useApp((s) => s.shortcuts);
   const files = useApp((s) => hostCan(s, "phone_files"));
+  const builds = useApp(buildsImages);
   const id = useId();
   const text = useRef<HTMLDivElement>(null);
   const giveBack = useOpenerFocus(open);
@@ -56,7 +57,7 @@ export function GuideDialog() {
   }, [open, store]);
   // under a finger alone no key is named (`fingerOnly`)
   const { fingerOnly } = useShellLayout();
-  const parts = quickGuide(guideFacts(support, shortcuts, host(), paletteKeys(), fingerOnly, files));
+  const parts = quickGuide(guideFacts(support, shortcuts, host(), paletteKeys(), fingerOnly, files, builds));
   return (
     <Dialog
       open={open}

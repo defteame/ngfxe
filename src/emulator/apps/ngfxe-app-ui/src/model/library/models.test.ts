@@ -7,8 +7,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { MockCore } from "@ngfxe/core/mock";
 
-import type { Library, Support } from "../../core/types";
-import { modelLine, modelsOf, typeLine, type ModelOffer } from "./models";
+import type { CoreInfo, Library, Support } from "../../core/types";
+import { modelLine, modelsOf, modelSummary, typeLine, type ModelOffer } from "./models";
 
 let models: ModelOffer[];
 beforeAll(async () => {
@@ -39,5 +39,19 @@ describe("a type sold under two names", () => {
     const [o] = modelsOf({ support: null, images: { catalog: null }, library });
     if (!o) throw new Error("no model");
     expect(typeLine(o)).toBe("RH-19");
+  });
+});
+
+describe("a host that builds no flash image", () => {
+  it("offers no model's firmware for a build, and every model still", async () => {
+    const support: Support = await new MockCore({ macos: false }).firmware();
+    const on = (info: Pick<CoreInfo, "capabilities"> | null) =>
+      modelsOf({ support, images: { catalog: null }, library: null, info }).map((o) => modelSummary(o));
+    const builds = models.map((o) => modelSummary(o));
+    expect(builds).toContain("Build your own");
+    expect(on({ capabilities: ["build_images"] })).toEqual(builds);
+    // the core has not said yet what it can do
+    expect(on(null)).toEqual(builds);
+    expect(on({ capabilities: [] })).toEqual(models.map(() => ""));
   });
 });

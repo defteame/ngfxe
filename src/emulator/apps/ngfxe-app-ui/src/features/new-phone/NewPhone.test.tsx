@@ -308,7 +308,7 @@ describe("a model's page", () => {
   it("says where the host builds nothing, and still lists what a build needs", async () => {
     const { user } = await modelPage("Demo Phone (AB-12)", without("build_images"));
     const part = await view(user, PACKAGE);
-    expect(within(part).getByText("Building needs the desktop app.")).toBeInTheDocument();
+    expect(within(part).getByText("Building needs the desktop app or the web app.")).toBeInTheDocument();
     await user.click(within(part).getByText("What files can I use?"));
     expect(within(part).getByRole("listitem", { name: "V 01.00" })).toHaveTextContent("ab12_100.exe");
     expect(within(part).getByRole("list", { name: "Accepted files" })).toHaveTextContent("product file (.pm)");

@@ -4,6 +4,7 @@
 // not announced yet is not assumed (unlike `useCan`'s pickers, shown while the core starts).
 
 import type { Capability, CoreInfo, Face, Library, PhoneCard, PhoneFolder } from "../core/types";
+import { buildsHere } from "../model/library/builds";
 import { isEarly } from "../model/library/families";
 import { modelName } from "../model/library/models";
 import type { ContentState } from "./state";
@@ -16,6 +17,11 @@ export function hostCan(s: { info: CoreInfo | null }, cap: Capability): boolean 
 /** Whether what is saved asks where it goes: the host's own picker (`host_dialogs`), never a browser's download. */
 export function asksWhere(s: { info: CoreInfo | null }): boolean {
   return hostCan(s, "host_dialogs");
+}
+
+/** Whether flash images are built here from firmware files (`build_images`); taken for granted until the core has said. */
+export function buildsImages(s: { info: CoreInfo | null }): boolean {
+  return buildsHere(s.info);
 }
 
 /** *Export flash image*'s words: the host's picker asks where the file goes, and they say so. */

@@ -166,6 +166,14 @@ describe("the quick guide", () => {
     for (const t of [web, desktop, android]) expect(t).toContain("Settings › Storage… shows what is kept here");
   });
 
+  it("names no build from firmware files where the host makes none", () => {
+    const parts = quickGuide(facts({ place: "android", builds: false }));
+    expect(text(parts, "needs")).toContain("this app doesn't yet");
+    expect(text(parts, "needs")).not.toContain("Phoenix");
+    expect(text(parts, "start")).toContain("Its page lists the flash images you have or can download.");
+    expect(text(parts, "start")).not.toContain("New from firmware files");
+  });
+
   it("says that the Android app is an early version and what is slow in it, no other host", () => {
     const what = (place: "android" | "desktop" | "browser") => text(quickGuide(facts({ place })), "what");
     expect(what("android")).toContain(`${EARLY_TITLE} ${EARLY_WORDS}`);

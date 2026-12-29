@@ -2,13 +2,19 @@
 // A build's card in words: the model's builds, the picker's files, what a build's end says of its image, the files a
 // build takes beside its package, and the revisions it runs on.
 
-import type { BuildSupport, FileRole, Support, Trial } from "../../core/types";
+import type { BuildSupport, CoreInfo, FileRole, Support, Trial } from "../../core/types";
 import type { Where } from "./words";
 import { isSeparate, needOf, type FileNeed } from "./packageFiles";
 import { buildMark, NOT_TRIALLED } from "./variants";
 import { takenEndings, type PackageForm } from "./packageForms";
 
 const NONE_BUILDS: BuildSupport[] = [];
+
+/** Whether the core's host builds flash images from firmware files (`build_images`): taken for granted until it has
+ *  said what it can do. */
+export function buildsHere(info: Pick<CoreInfo, "capabilities"> | null | undefined): boolean {
+  return !info || info.capabilities.includes("build_images");
+}
 
 export function buildsOf(support: Support | null, product: string): BuildSupport[] {
   return support?.models.find((x) => x.product === product)?.builds ?? NONE_BUILDS;

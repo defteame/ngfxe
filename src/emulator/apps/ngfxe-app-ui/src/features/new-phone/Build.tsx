@@ -767,7 +767,7 @@ export function Build({ product, model }: { product: string; model: string }) {
     );
   return (
     <div className="flex flex-col gap-4">
-      {can ? <Zone /> : <Callout>Building needs the desktop app.</Callout>}
+      {can ? <Zone /> : <Callout>Building needs the desktop app or the web app.</Callout>}
       <Collapsible summary="What files can I use?" data-what-files="">
         <div className="flex flex-col gap-4 border-t px-4 py-3">
           <Forms builds={builds} product={product} />
