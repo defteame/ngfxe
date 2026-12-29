@@ -103,3 +103,7 @@ prod = true
 [builds.rh18-v0811]
 dev = true
 prod = true
+
+# the 9500 (RA-2)
+[builds."ra2-v4.55.01"]
+dev = true
