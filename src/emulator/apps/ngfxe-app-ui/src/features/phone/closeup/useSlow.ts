@@ -12,7 +12,7 @@ const SLOW = 85;
 const REAL = 95;
 const FOR_MS = 3000;
 
-/** Percent of real time, in steps of five; null: it keeps up. */
+/** Percent of real time, in steps of five; null: it keeps up, or is about to. */
 export function useSlow(): number | null {
   const pct = useApp((s) => {
     const p = s.phone;
@@ -32,5 +32,7 @@ export function useSlow(): number | null {
       clearTimeout(timer);
     };
   }, [turns]);
-  return slow && pct !== null ? Math.max(5, Math.round(pct / 5) * 5) : null;
+  if (!slow || pct === null) return null;
+  const shown = Math.max(5, Math.round(pct / 5) * 5);
+  return shown < 100 ? shown : null;
 }

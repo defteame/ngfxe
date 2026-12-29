@@ -586,6 +586,21 @@ describe("the launcher's state", () => {
     expect(h.store.getState().menu).toMatchObject({ panelOpen: false, section: "actions", group: null });
   });
 
+  it("starts a phone without the menu's sheet over it, however the last one's page ended", async () => {
+    const h = await started();
+    h.store.getState().setMenuAt("sheet");
+    h.store.getState().setMenu(true, "status");
+    // a restart leaves it as it is
+    await h.store.getState().restart("kept");
+    expect(h.store.getState().menu).toMatchObject({ sheetOpen: true, section: "status" });
+    h.store.getState().stop(true);
+    await vi.waitFor(() => {
+      expect(h.store.getState().phone).toBeNull();
+    });
+    await h.store.getState().powerOn();
+    expect(h.store.getState().menu).toMatchObject({ at: "sheet", sheetOpen: false, section: "actions" });
+  });
+
   it("keeps the panel and the sheet apart: the sheet opened where the menu is one, never kept, never the panel's", async () => {
     const h = await started();
     h.store.getState().setPanel(false);

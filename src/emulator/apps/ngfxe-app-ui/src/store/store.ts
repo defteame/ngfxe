@@ -1252,8 +1252,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           oldSnapshot: null,
           earlierRun: null,
           dialog: null,
-          // the menu at Actions, whichever section the last phone was left at
-          menu: { ...get().menu, section: "actions", group: null },
+          // the menu at Actions, whichever section the last phone was left at, and its sheet not over the phone
+          menu: { ...get().menu, sheetOpen: false, toPhone: false, section: "actions", group: null },
           phone: {
             key: k,
             options,
