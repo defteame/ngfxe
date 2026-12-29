@@ -239,6 +239,14 @@ fn mmc() -> Box<Mmc> {
     }))
 }
 
+/// The camera interface at power-on, likewise.
+fn camera_port() -> Box<Camera> {
+    Box::new(Camera::new(CameraNets {
+        irq: Some(level1(l1::CAMERA)),
+        dma: Some(request(dma::CAMERA)),
+    }))
+}
+
 impl Devs {
     /// The chip's devices at power-on.
     #[must_use]
@@ -291,10 +299,7 @@ impl Devs {
                 tx_dma: Some(request(dma::I2C_TX)),
                 rx_dma: Some(request(dma::I2C_RX)),
             }),
-            camera_port: Box::new(Camera::new(CameraNets {
-                irq: Some(level1(l1::CAMERA)),
-                dma: Some(request(dma::CAMERA)),
-            })),
+            camera_port: camera_port(),
             camera: None,
             mmc: mmc(),
             slot: Slot::default(),
