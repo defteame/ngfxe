@@ -501,14 +501,22 @@ pub enum NavKey {
 
 impl FactValue for NavKey {}
 
-/// What a phone's keyboard types: the signs of its keys, in the language of its software. An app that is given a
-/// character, typed on a computer's keyboard of any layout, finds here the keys that make it.
+/// What a phone's keyboard types: the signs of its keys, in the language of its software, and the keys on it that a
+/// person holds with another or that open a program. An app that is given a character, typed on a computer's keyboard of
+/// any layout, finds here the keys that make it; no app knows a key of a keyboard by its name.
 #[derive(Clone, Copy, Debug)]
 pub struct Typing {
     /// Its Shift keys, by their names in the set, one at least.
     pub shift: &'static [&'static str],
     /// The key held for a key's third signs.
     pub third: &'static str,
+    /// The least from another key's press to a move of [`Typing::third`], milliseconds of the phone's time: moved sooner,
+    /// software that is behind with its keys judges that press by the key as it stands later.
+    pub third_apart_ms: Fact<u16>,
+    /// The key held for a command of a program; `None` on a keyboard without one.
+    pub ctrl: Option<&'static str>,
+    /// The keys that open a program each, from the left; empty on a keyboard without any.
+    pub programs: &'static [&'static str],
     /// The keys that type a sign, the space bar among them, at most once each.
     pub keys: &'static [KeySigns],
     /// The software's table of them.

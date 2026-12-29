@@ -521,20 +521,24 @@ impl Walker {
         if let Some(Typing {
             shift,
             third,
+            third_apart_ms,
+            ctrl,
+            programs,
             keys: typing,
             ev,
         }) = typing
         {
             self.ev(&format!("{id}.keys.typing"), ev);
+            self.fact(&format!("{id}.keys.typing.third_apart_ms"), third_apart_ms);
             assert!(!shift.is_empty(), "{id}: a keyboard without a Shift key");
-            let names = shift.iter().chain([third]).copied();
+            let names = shift.iter().chain([third]).chain(ctrl).chain(*programs).copied();
             let mut seen = BTreeSet::new();
             for name in names.chain(typing.iter().map(|k| k.name)) {
                 assert!(
                     keys.iter().any(|k| k.name == name),
-                    "{id}: a sign on key '{name}', which the set has not"
+                    "{id}: a keyboard's key '{name}', which the set has not"
                 );
-                assert!(seen.insert(name), "{id}: key '{name}' twice among the keyboard's signs");
+                assert!(seen.insert(name), "{id}: key '{name}' twice among the keyboard's keys");
             }
             let mut signs = BTreeSet::new();
             for k in *typing {

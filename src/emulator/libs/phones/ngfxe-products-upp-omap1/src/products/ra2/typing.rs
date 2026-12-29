@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! What the 9500's keyboard types: the signs of its keys alone, with Shift and with Chr.
+//! What the 9500's keyboard types: the signs of its keys alone, with Shift and with Chr; and its Ctrl and program keys.
 //!
 //! The software has a table of them for each keyboard Nokia made the phone with \[C:fw: its `EKdata.dll`, 05.22\], and
 //! takes the one whose number the modem tells it (item 26 of the product profile, which Nokia's dictionary of the
@@ -14,7 +14,7 @@
 //! No key has the grave accent. Chr with the space bar, `=` and the full stop has functions of the phone's own instead
 //! of a sign.
 
-use ngfxe_desc::{Ev, KeySigns, Typing};
+use ngfxe_desc::{Ev, Fact, KeySigns, Typing};
 
 /// Which key types what.
 const SIGNS: &str = "survey:9500 (the software, 05.22: the tables of its EKdata.dll, the one of keyboard 10) [C:fw]; \
@@ -76,10 +76,29 @@ static KEYS: [KeySigns; 44] = [
     },
 ];
 
-/// The keyboard's signs.
+/// How long Chr stays as it is after a key.
+const CHR: &str = "survey:9500 (05.22 running, \"€\" and the fifth accent of e typed over and over: it takes a key \
+                   10 ms after its press, for some seconds of its start 100 ms after it, and once a second. With Chr \
+                   up 60 or 80 ms after the press the list of signs opens, 120 or 160 ms after it a sign is lost or \
+                   another, from 210 ms on all are right) [C:run]";
+
+/// The keyboard's signs. The program keys are those of the scan codes `EStdKeyApplication0` to `7` (the key set's
+/// head).
 pub(super) const TYPING: Typing = Typing {
     shift: &["kb-lshift", "kb-rshift"],
     third: "kb-func",
+    third_apart_ms: Fact::c(210, CHR),
+    ctrl: Some("kb-ctrl"),
+    programs: &[
+        "kb-desk",
+        "kb-telephone",
+        "kb-messaging",
+        "kb-web",
+        "kb-contacts",
+        "kb-documents",
+        "kb-calendar",
+        "kb-myown",
+    ],
     keys: &KEYS,
     ev: Ev::c(SIGNS),
 };
