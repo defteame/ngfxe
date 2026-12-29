@@ -17,6 +17,41 @@
 softkeys-nhm7 = "0,40,84,8"     # the bottom row: "Menu ... Names"
 
 [macros]
+# to-gprs-connection: the 8310 has no such setting for the whole phone (Settings > GPRS modem settings holds the access
+# point alone); it is one of the active service settings': Services > Settings > Edit active service settings > GPRS
+# connection, the sixth, below the factory's Data bearer GPRS. gprs-aon as in scenarios.toml, with the phone's question
+# "Enable always online?" answered OK.
+to-gprs-connection-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key up*2
+screen services-item new
+key lsk
+screen services new
+key down*3
+screen service-settings-item new
+key lsk
+screen service-settings new
+key down
+screen edit-item new
+key lsk
+screen set-name new
+key down*5
+screen set-connection new
+key lsk
+screen gprs-connection new
+"""
+gprs-aon-nhm7 = """
+use to-gprs-connection
+key down
+screen gprs-connection-aon new
+key lsk
+screen gprs-aon-ask new
+key lsk
+screen gprs-aon-enabled new
+wait 300M
+"""
 # sc-codecs (service-codes): the speech codec codes asked about, answered No
 sc-codecs-nhm7 = """
 use sc-codecs-asked

@@ -24,9 +24,8 @@
 //!    (`DSP_GPRS_RECEIVED_BLOCK`, `0x80`); PH's control blocks go the other way (`RECEIVED_BLOCK` and `SEND_BLOCK` of
 //!    block type `0x91` on layer 1's resource);
 //! 5. the PDCH up: every uplink block the network decodes on the PDCH is exactly a block the MCU handed the DSP, none
-//!    fails its check, every burst at timing 0 to within a sample (the later DSP generation's 32 τ after it on the
-//!    PDCH, `PDCH_LATE`); a data block only after a downlink block with the TBF's USF, a polled answer in its RRBP
-//!    block;
+//!    fails its check, every burst at timing 0 to within a sample or where the build's row says (`burst_timing`,
+//!    `pdch_timing`); a data block only after a downlink block with the TBF's USF, a polled answer in its RRBP block;
 //! 6. the PDCH down: every PDCH block the DSP posts (PH's control blocks and the RLC's data blocks) is the network's
 //!    block of that radio block, the frame number its last burst's;
 //! 7. the attach: the SGSN's ATTACH REQUEST, ATTACH ACCEPT and ATTACH COMPLETE (GMM attached, the P-TMSI's TLLI), the
@@ -63,10 +62,6 @@ use ngfxe_vnet::{Cs, L2Block, PdchBlock, UmChan};
 const TBF_USF: u8 = 5;
 /// One uplink sample, τ (64 a bit period, four samples a symbol).
 const SAMPLE_TAU: i32 = 16;
-/// Where the later DSP generation's bursts on the PDCH reach the cell, τ: 2 quarter bits after the nominal instant, on
-/// each of the 3220's, the 5140's and the 6020's builds, whose bursts before it come at 0 (the 5140's at 32 too, its
-/// row's `burst_timing`) \[C: the runs\]. The cause is not located \[U\].
-const PDCH_LATE: i32 = 32;
 /// RRBP 0's distance from the polling downlink block to the uplink block of the answer, frames (44.060 table
 /// 10.4.5.1).
 const RRBP0_FRAMES: u32 = 13;
@@ -560,12 +555,13 @@ fn attach(build: &str, c: &mut Checks) -> Result<(), Failed> {
     )?;
     c.eq("no uplink block fails its check", run.ul_bad, 0)?;
     c.eq("no uplink burst lost", run.ul_lost, 0)?;
-    if dsp.runs_own_code() {
-        let first = ngfxe_tests::builds::upp::facts(build).burst_timing.unwrap_or(0);
+    let facts = ngfxe_tests::builds::upp::facts(build);
+    if let Some(pdch) = facts.pdch_timing {
+        let first = facts.burst_timing.unwrap_or(0);
         c.eq(
-            "the bursts before the PDCH at the build's own instant, the PDCH's at the later generation's",
+            "the bursts before the PDCH at the build's own instant, the PDCH's at theirs",
             (run.timing_before, run.timing),
-            (Some((first, first)), Some((first, PDCH_LATE))),
+            (Some((first, first)), Some((first, pdch))),
         )?;
     } else {
         c.ok(
@@ -597,6 +593,19 @@ fn attach(build: &str, c: &mut Checks) -> Result<(), Failed> {
         "every uplink data block follows a downlink block with the TBF's USF, every control block is in its poll's block",
         other.is_empty() && by_usf >= 1 && polled >= 1,
     )?;
+    let data: Vec<(u32, u8, u8)> = run
+        .pdch_ul
+        .iter()
+        .filter(|(_, b)| b[0] >> 6 == 0)
+        .map(|(f, b)| (*f, (b[0] >> 2) & 0xF, b[2] >> 1))
+        .collect();
+    say(&format!(
+        "{build} (LLE mode): the uplink's data blocks (first frame, countdown, block number): {data:?}"
+    ));
+    // the last TBF has one block, the ATTACH COMPLETE's: a USF that comes before the network's acknowledgement has the
+    // MS send it again (44.060 §9.1.3: the oldest block pending), once on the 3100's 06.31, which attaches later than
+    // the others [C: the runs]
+    let again = usize::from(matches!(data[..], [.., a, b] if (a.1, a.2) == (b.1, b.2)));
     // 6. the PDCH down: every block the DSP posts is the network's
     let posted: Vec<(u64, u32, L2Block)> = d
         .ph_down
@@ -625,13 +634,14 @@ fn attach(build: &str, c: &mut Checks) -> Result<(), Failed> {
         wrong.is_empty(),
     )?;
     c.eq("no PDCH block marked erroneous", bad_status, 0)?;
-    // pinned as measured: the same dialogue on every build; family B's packet path runs its CARRY pair six times, the
-    // 7250i's the same pair two bytes later (the tripwire at the pair's second half, the row's `pair_status`: RM-37's
-    // 0x84D651, the pair at 0x84D64F; the core runs the delta register's L3-PAIR-STATUS). The
-    // network's delayed release of the downlink TBF (44.060 §9.3.1a) keeps the ATTACH ACCEPT's TBF open 2 s, with a
-    // polled UI Dummy filler in every eighth block: hence the RLC's 15 downlink blocks, PH's 129 down and 16 up (the
-    // answers to the fillers' polls) and 22 uplink blocks decoded. The ATTACH COMPLETE goes on an uplink TBF the MS
-    // asks for in its PACKET DOWNLINK ACK/NACK (no TLLI: the MCU's 8 blocks).
+    // pinned as measured: the same dialogue on every build but for the last block sent again; family B's packet path
+    // runs its CARRY pair six times, the 7250i's the same pair two bytes later, the 8310's and the 3100's one of their
+    // own (the tripwire at the pair's second half, the row's `pair_status`: RM-37's 0x84D651, the pair at 0x84D64F; the
+    // core runs the delta register's L3-PAIR-STATUS). The network's delayed release of the downlink TBF (44.060
+    // §9.3.1a) keeps the ATTACH ACCEPT's TBF open 2 s, with a polled UI Dummy filler in every eighth block: hence the
+    // RLC's 15 downlink blocks, PH's 129 down and 16 up (the answers to the fillers' polls) and 22 uplink blocks
+    // decoded. The ATTACH COMPLETE goes on an uplink TBF the MS asks for in its PACKET DOWNLINK ACK/NACK (no TLLI: the
+    // MCU's 8 blocks).
     let pinned = (
         d.sent_status.len(),
         eb,
@@ -646,7 +656,17 @@ fn attach(build: &str, c: &mut Checks) -> Result<(), Failed> {
     c.eq(
         "the pinned counts: DATA_SENT_STATUS (with Eb), the MCU's blocks, notes, the RLC's downlink blocks, PH's blocks down and up, the uplink blocks decoded, the pair-status tripwire (its first site, its count)",
         pinned,
-        (9, 7, 8, 1, 15, 129, 16, 22, ngfxe_tests::builds::upp::facts(build).pair_status),
+        (
+            9 + again,
+            7 + again,
+            8 + again,
+            1,
+            15,
+            129,
+            16,
+            22 + again,
+            facts.pair_status,
+        ),
     )?;
     // 7. the attach
     say(&format!(
@@ -815,8 +835,10 @@ fn cs_trials(rig: &[&'static str]) -> Vec<(&'static str, Cs)> {
 /// user's input for the die every rung starts from, is the recorded one on each build of the rig: its menu set's line
 /// count and digest (`sha16` of the lines joined).
 fn the_menus_path_is_the_recorded_one(rig: &[&'static str]) -> Result<(), Failed> {
-    const RECORDED: [(&str, usize, &str); 5] = [
+    const RECORDED: [(&str, usize, &str); 7] = [
+        ("nhm7", 34, "e9d63e24b558a65e"),
         ("npl5", 29, "3c5d4225426d9e37"),
+        ("rh19", 38, "5dc0c211dcd4224f"),
         ("rh20", 29, "772b5cfaf568ed66"),
         ("rh37", 31, "495d6edeb5685819"),
         ("rm30", 32, "e2c8213d697ed922"),
@@ -828,7 +850,10 @@ fn the_menus_path_is_the_recorded_one(rig: &[&'static str]) -> Result<(), Failed
         rig.to_vec(),
         vec![
             "nhl4jx-v0541",
+            "nhm7-v0620",
             "npl5-v0317",
+            "rh19-v0631",
+            "rh19-v0310",
             "rh20-0408",
             "rh20-0634",
             "rh37-v0622",

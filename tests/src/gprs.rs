@@ -3,9 +3,10 @@
 //! The GPRS rig: an attach through the DSP's own code, on a phone set to attach at power-on.
 //!
 //! The phone attaches at power-on only when its "GPRS connection" is "Always online"; the factory's "When needed"
-//! attaches when an application asks \[C\]. [`aon_die`] sets it through the phone's menus on the HLE machine with no
-//! GPRS (the menus are the MCU's alone \[S\]) and keeps the die in memory, never in the tree; a build whose DSP program
-//! the stand-in doesn't run ([`control_dsp`]) walks them on the DSP's own code. [`machine`] runs that die on the default
+//! attaches when an application asks \[C\]. The 8310 and the 3100 have the setting in their active service settings,
+//! the others for the whole phone. [`aon_die`] sets it through the phone's menus on the HLE machine with no GPRS (the
+//! menus are the MCU's alone \[S\]) and keeps the die in memory, never in the tree; a build whose DSP program the
+//! stand-in doesn't run ([`control_dsp`]) walks them on the DSP's own code. [`machine`] runs that die on the default
 //! cell with GPRS (SI 13 on TC 4, the PDCH on TS3, `ngfxe_vnet::gprs`) over the burst front end's air.
 
 use std::collections::BTreeMap;

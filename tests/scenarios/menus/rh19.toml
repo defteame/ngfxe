@@ -13,6 +13,34 @@
 # Calendar and Alarm clock ask for it first. Settings lists Enhancement settings once a headset has been plugged in.
 
 [macros]
+# to-gprs-connection: the 3100 has no such setting for the whole phone (its Settings have no Connectivity); it is one of
+# the active service settings': Services > Settings > Connection settings > Edit active service settings > Bearer
+# settings, the sixth, whose first with the factory's Data bearer GPRS is GPRS connection.
+to-gprs-connection-rh19 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key up*3
+screen services-item new
+key lsk
+screen services new
+key down*4
+screen service-settings-item new
+key lsk
+screen service-settings new
+key lsk
+screen connection-settings new
+key down
+screen edit-item new
+key lsk
+screen set-name new
+key down*5
+screen set-bearer-settings-item new
+key lsk
+screen bearer-connection new
+key lsk
+screen gprs-connection new
+"""
 # sc-codecs (service-codes): 03.10 asks about the speech codec codes, answered No; 06.31 leaves them as typed
 sc-codecs-rh19-v0310 = """
 use sc-codecs-asked

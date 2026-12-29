@@ -839,9 +839,13 @@ pub struct Facts {
     /// where it never trips or the attach does not run.
     pub pair_status: Option<(u32, u64)>,
     /// Where its uplink bursts reach the cell against their nominal instant, τ (64 a bit period), with its board's
-    /// transmit lead (`lle_ladder`'s access rung): `None` at it, timing 0; a build whose program places them elsewhere
-    /// names where, its cause in its row.
+    /// transmit lead (`lle_ladder`'s access rung, `lle_gprs` before the PDCH): `None` at it, timing 0; a build whose
+    /// program places them elsewhere names where, its cause in its row.
     pub burst_timing: Option<i32>,
+    /// Where its bursts on the PDCH reach the cell, τ (`lle_gprs`): 32, 2 quarter bits after the nominal instant, on
+    /// the 8310's, the 3220's, the 5140's and the 6020's builds, whatever their other bursts' place \[C: the runs\]; the
+    /// cause is not located \[U\]. `None`: at it, to within a sample.
+    pub pdch_timing: Option<i32>,
     /// The speed measurement's stretches (the lab's `speed`).
     pub speed: Option<SpeedStretches>,
     /// The stretches `xlat_schedules` runs (`None`: the trial does not sample the build).
@@ -903,6 +907,7 @@ impl Facts {
             noisy: None,
             pair_status: None,
             burst_timing: None,
+            pdch_timing: None,
             speed: None,
             schedules: None,
             web_lle_boot: None,
@@ -944,9 +949,14 @@ pub static NHL4JX_0541: Facts = Facts {
 
 /// NHM-7 (the 8310), MCU 06.20 (verified): its die's UPP generation's id (UPP8M v1.1) and the start value its MCU
 /// writes to `DSP_DMIfCtrlR2` before the DSP's release, 0x187C, as the 3100's builds do \[C:run: the die nhm7-v0620\];
-/// the internet row's ends, on a phone without Java. Nothing else read. `lights` holds it as a plain phone.
+/// the internet row's ends, on a phone without Java; the GPRS attach's pair-status tripwire and its bursts' two places,
+/// 16 τ (a quarter bit) after their nominal instant off the PDCH, whose cause is not located \[U\], and 32 on it
+/// \[C: `lle_gprs`\]. Nothing else read. `lights` holds it as a plain phone.
 pub static NHM7_0620: Facts = Facts {
     lights: Some(LightsCase::Plain),
+    pair_status: Some((0x83_C758, 5)),
+    burst_timing: Some(16),
+    pdch_timing: Some(32),
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
@@ -975,6 +985,7 @@ pub static NHM7_0620: Facts = Facts {
 pub static NPL5_0317: Facts = Facts {
     lights: Some(LightsCase::Torch),
     burst_timing: Some(32),
+    pdch_timing: Some(32),
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
@@ -1001,10 +1012,11 @@ pub static RH18_0811: Facts = Facts {
 
 /// RH-19 (the 3100), MCU 06.31 (brought up): its die's UPP generation's id (UPP8M v2.2) and the start value its MCU
 /// writes to `DSP_DMIfCtrlR2` before the DSP's release, 0x187C: bank 7 kept by the MCU, where the 6610i's and the
-/// 7250i's 0x18FC give it to the DSP \[C:run: the die rh19-v0631, DSPMIF's writes logged\]; the internet row's ends.
-/// Nothing else read. `lights` holds it as a plain phone.
+/// 7250i's 0x18FC give it to the DSP \[C:run: the die rh19-v0631, DSPMIF's writes logged\]; the internet row's ends; the
+/// GPRS attach's pair-status tripwire \[C: `lle_gprs`\]. Nothing else read. `lights` holds it as a plain phone.
 pub static RH19_0631: Facts = Facts {
     lights: Some(LightsCase::Plain),
+    pair_status: Some((0x83_DEE7, 6)),
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
@@ -1024,9 +1036,10 @@ pub static RH19_0631: Facts = Facts {
 };
 
 /// RH-19 (the 3100), MCU 03.10 (brought up): as 06.31, the same start value \[C:run: the die rh19-v0310, DSPMIF's
-/// writes logged\], and the internet row's ends (Net test's the longest: it sets the app's connection first).
-/// Nothing else read.
+/// writes logged\], the internet row's ends (Net test's the longest: it sets the app's connection first) and the GPRS
+/// attach's pair-status tripwire \[C: `lle_gprs`\]. Nothing else read.
 pub static RH19_0310: Facts = Facts {
+    pair_status: Some((0x83_DC9E, 5)),
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
@@ -1120,6 +1133,7 @@ pub static RH20_0408: Facts = Facts {
     noisy: None,
     pair_status: None,
     burst_timing: None,
+    pdch_timing: None,
     speed: Some(SpeedStretches {
         busy: (14_000_000, 24_000_000),
         asleep: None,
@@ -1254,6 +1268,7 @@ pub static RH20_0634: Facts = Facts {
     noisy: None,
     pair_status: None,
     burst_timing: None,
+    pdch_timing: None,
     speed: Some(SpeedStretches {
         busy: (17_600_000, 27_600_000),
         asleep: None,
@@ -1331,6 +1346,7 @@ pub static RH37_0622: Facts = Facts {
     noisy: None,
     pair_status: None,
     burst_timing: None,
+    pdch_timing: Some(32),
     speed: None,
     schedules: None,
     web_lle_boot: None,
@@ -1394,6 +1410,7 @@ pub static RH64_0702: Facts = Facts {
 pub static RM30_0522: Facts = Facts {
     lights: Some(LightsCase::Gated),
     snapshot_plans: true,
+    pdch_timing: Some(32),
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
@@ -1411,6 +1428,7 @@ pub static RM30_0522: Facts = Facts {
 /// die, each `SCN result PASS step=`\]. Nothing else read.
 pub static RM30_0352: Facts = Facts {
     snapshot_plans: true,
+    pdch_timing: Some(32),
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
@@ -1488,6 +1506,7 @@ pub static RM37_0310: Facts = Facts {
     }),
     pair_status: Some((0x84_D651, 6)),
     burst_timing: None,
+    pdch_timing: None,
     speed: Some(SPEED_RM37),
     schedules: Some(("boot and the first band scan, idle, the call at FR", Stretches::FamilyB)),
     web_lle_boot: None,
@@ -1567,6 +1586,7 @@ pub static RM37_0410: Facts = Facts {
     noisy: None,
     pair_status: Some((0x84_D651, 6)),
     burst_timing: None,
+    pdch_timing: None,
     speed: Some(SPEED_RM37),
     schedules: None,
     web_lle_boot: None,
@@ -1646,6 +1666,7 @@ pub static RM37_0420: Facts = Facts {
     noisy: None,
     pair_status: Some((0x84_D651, 6)),
     burst_timing: None,
+    pdch_timing: None,
     speed: Some(SPEED_RM37),
     schedules: None,
     web_lle_boot: None,
@@ -1725,6 +1746,7 @@ pub static RM37_0440: Facts = Facts {
     noisy: None,
     pair_status: Some((0x84_D651, 6)),
     burst_timing: None,
+    pdch_timing: None,
     speed: Some(SPEED_RM37),
     schedules: Some(("the start-up tune", Stretches::Tune)),
     web_lle_boot: Some(260_000_000),
