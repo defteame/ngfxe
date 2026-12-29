@@ -132,6 +132,25 @@ What is missing:
 It asks for the time and the date at its first start, and again after it was off for 63 days or longer: its own
 software takes no clock that has counted so many days. It then shows 09:00 and 1 January 2005, so set both.
 
+### The Nokia 7710
+
+The Nokia 7710 (RM-12) has two processors too, and Symbian with a touch screen in place of keys. The 9500's developer
+build runs it, from the same two files.
+
+- Without a memory card it takes about 14 seconds longer to start. Nothing in the phone tells its software whether a
+  card is in the slot, so it asks hundreds of times and waits for an answer each time. Whether a real 7710 starts as
+  slowly without a card is not known.
+- Sounds, music and films play through its loudspeaker. How loud they are has not been compared with a real phone.
+- No memory read from a 7710 is known. Its two images are made from Nokia's package alone, and the values a factory
+  tunes on each phone (its radio's levels) are made, not measured.
+
+What is missing:
+
+- Its camera: the phone says "Unable to open Camera".
+- Its radio: *Visual Radio* opens, but receives nothing.
+- Bluetooth and USB.
+- Recording a sound: the clip has no length.
+
 ### The Nokia 8310
 
 - Its ringing tones, message tones and game sounds play as a small buzzer sounds. How it sounds is an estimate from the
