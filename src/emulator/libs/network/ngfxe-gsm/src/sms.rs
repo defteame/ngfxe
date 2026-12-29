@@ -38,6 +38,9 @@ pub const RP_ERROR_NET: u8 = 0x05;
 /// RP-SMMA, mobile to network: it has room for messages again.
 pub const RP_SMMA_MS: u8 = 0x06;
 
+/// RP cause 22: memory capacity exceeded (24.011 annex E-2). The one cause that is about the phone's store and not about
+/// the message (23.040 §11.1).
+pub const RP_CAUSE_NO_ROOM: u8 = 22;
 /// RP cause 69: requested facility not implemented (24.011 annex E-2).
 pub const RP_CAUSE_NOT_IMPLEMENTED: u8 = 69;
 

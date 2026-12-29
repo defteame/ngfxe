@@ -391,8 +391,8 @@ pub struct Vnet {
     pub mnrf: bool,
     /// When the service centre next retries, in machine ticks (0: none waiting; [`SC_RETRY_S`](crate::SC_RETRY_S)).
     pub sc_retry_at: u64,
-    /// Service centre retries since the subscriber was marked not reachable (at most 3), or `smsc::SETTLING`: the
-    /// wait is no retry's.
+    /// Service centre retries since the subscriber was marked not reachable (at most 3); while the phone's refusal keeps a
+    /// message, those since then, with `smsc`'s flags (`TEXT_KEPT` and on); or `smsc::SETTLING`: the wait is no retry's.
     pub sc_tries: u32,
     /// The phone's [`Handset::port_wait_s`](crate::ota::Handset::port_wait_s) (a build fact).
     pub port_wait_s: u8,

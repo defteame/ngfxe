@@ -537,6 +537,21 @@ impl T {
     /// Sends the SMS-SUBMIT `tpdu` through the service centre +15550100 on a new connection (access in frame `rach`
     /// with a CM SERVICE REQUEST), as one RP-DATA over as many segments as it takes.
     fn ms_send_sms(&mut self, rach: u32, tpdu: &[u8]) {
+        let mut m = vec![0x09, 0x01, tpdu.len() as u8 + 10]; // CP-DATA, TI 0
+        m.extend_from_slice(&[0x00, 0x2A, 0x00, 0x05, 0x91, 0x51, 0x55, 0x10, 0x00]); // RP-DATA, MR 0x2A
+        m.push(tpdu.len() as u8);
+        m.extend_from_slice(tpdu);
+        self.ms_sends_rp(rach, &m);
+    }
+
+    /// The phone says that it has room for messages again (24.011 s7.3.2): RP-SMMA, MR 0x2A, as [`T::ms_send_sms`]
+    /// sends its text.
+    fn ms_says_room(&mut self, rach: u32) {
+        self.ms_sends_rp(rach, &[0x09, 0x01, 0x02, 0x06, 0x2A]);
+    }
+
+    /// The CP-DATA `m` with an RP message of reference 0x2A, on a new connection, and its RP-ACK.
+    fn ms_sends_rp(&mut self, rach: u32, m: &[u8]) {
         const CSR: [u8; 16] = [
             0x05, 0x24, 0x74, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
         ];
@@ -549,10 +564,6 @@ impl T {
         assert!(self.dl(UmChan::Sdcch, 1, 0, fn_, &mut b));
         assert!(b[0] == 0x0D && b[1] == 0x73); // UA on SAPI 3
         self.ms[1] = MsLink::new();
-        let mut m = vec![0x09, 0x01, tpdu.len() as u8 + 10]; // CP-DATA, TI 0
-        m.extend_from_slice(&[0x00, 0x2A, 0x00, 0x05, 0x91, 0x51, 0x55, 0x10, 0x00]); // RP-DATA, MR 0x2A
-        m.push(tpdu.len() as u8);
-        m.extend_from_slice(tpdu);
         let last = m.len().div_ceil(20) - 1;
         for (i, part) in m.chunks(20).enumerate() {
             let mut f = [0x2Bu8; 23];

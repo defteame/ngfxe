@@ -780,8 +780,8 @@ fn a_text_goes_in_the_alphabet_it_needs() {
     roundtrip(&mut t);
 }
 
-/// The phone refuses a part (RP-ERROR, cause 22, its memory full) on the connection that brought the one before: the
-/// rest of that text is not sent and the network releases the channel; what is held after it goes on the next page.
+/// The phone refuses a part (RP-ERROR, cause 95) on the connection that brought the one before: the rest of that text is
+/// not sent and the network releases the channel; what is held after it goes on the next page.
 #[test]
 fn a_refused_part_takes_the_rest_of_its_text_along() {
     let mut t = T::fresh(None);
@@ -793,12 +793,280 @@ fn a_refused_part_takes_the_rest_of_its_text_along() {
     let tpdu = t.ms_sms_one(&mut fn_, 0, None);
     assert!(more(&tpdu));
     assert_eq!(delivered(&tpdu).1.map(|h| h[5]), Some(1));
-    let tpdu = t.ms_sms_one(&mut fn_, 1, Some(22));
+    let tpdu = t.ms_sms_one(&mut fn_, 1, Some(95));
     assert_eq!(delivered(&tpdu).1.map(|h| h[5]), Some(2));
     t.ms_sms_release(&mut fn_);
     assert_eq!((t.n.mt_n, t.n.n_sms_mt), (1, 1), "the third part is gone too");
     assert_eq!(delivered(&t.ms_take_sms(51 * 123 + 5)), (String::from("Hi"), None));
     roundtrip(&mut t);
+}
+
+/// The time at `s` seconds, and what the network does then.
+fn at(t: &mut T, s: u64) {
+    let _ = t.n.clock(s * 26_000_000);
+    t.n.pump(&mut t.fx, s * 26_000_000);
+}
+
+/// The head of the queue taken from the page in multiframe `mf`, refused with `cause`.
+fn refuses(t: &mut T, mf: u32, cause: u8) -> Vec<u8> {
+    assert_eq!(t.n.page_left, PAGE_TRIES, "paged");
+    let mut fn_ = t.ms_sms_connect(51 * mf + 5);
+    let tpdu = t.ms_sms_one(&mut fn_, 0, Some(cause));
+    t.ms_sms_release(&mut fn_);
+    tpdu
+}
+
+/// Saves the network's two sections with the service centre's messages into one built alike, which goes on for it.
+fn go_on_from_a_save(t: &mut T, c: &NetConfig) {
+    let mut twin = Vnet::new(c);
+    let sn = ngfxe_emu_state::save(ngfxe_vnet::SECTION.name, &mut t.n).unwrap();
+    let sa = ngfxe_emu_state::save(ngfxe_vnet::ota::state::SECTION.name, t.n.ota.as_deref_mut().unwrap()).unwrap();
+    ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut twin, &sn).unwrap();
+    let ota = twin.ota.as_deref_mut().unwrap();
+    ngfxe_emu_state::load(ngfxe_vnet::ota::state::SECTION.name, ota, &sa).unwrap();
+    let _ = twin.clock(t.n.now);
+    t.n = twin;
+}
+
+/// A phone without room for a text (RP cause 22): the text is kept, tried again after each of [`SC_RETRY_S`], and then
+/// held until the phone says that it has room (RP-SMMA, 24.011 s7.3.2), which gets its RP-ACK. It arrives once. A save
+/// at any time of it goes on in a network built alike, the log says each step, and the phone's word with nothing held
+/// changes nothing.
+#[test]
+fn a_text_without_room_is_kept_until_there_is_some() {
+    let c = NetConfig {
+        lines: Lines {
+            trace: false,
+            host: true,
+        },
+        ..programs_up_after(0, false)
+    };
+    let mut t = T::with(&c);
+    t.register_ms(false, true);
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+    t.lines();
+    let mut now = 100;
+    for (i, wait) in SC_RETRY_S.into_iter().enumerate() {
+        at(&mut t, now);
+        assert_eq!(delivered(&refuses(&mut t, 43 + 40 * i as u32, 22)).0, "Hi");
+        assert_eq!(
+            (t.n.mt_n, t.n.page_left, t.n.sc_retry_at),
+            (1, 0, (now + wait) * 26_000_000)
+        );
+        let line =
+            format!("NET  sms refused by the phone: no room (RP cause 22); the service centre tries again in {wait} s");
+        assert_eq!(t.lines().last(), Some(&line));
+        go_on_from_a_save(&mut t, &c);
+        at(&mut t, now + wait - 1);
+        assert_eq!(t.n.page_left, 0);
+        now += wait;
+    }
+    at(&mut t, now);
+    refuses(&mut t, 43 + 40 * 3, 22);
+    assert!(
+        t.lines()
+            .iter()
+            .any(|l| l.ends_with("the service centre holds it until the phone has room")),
+    );
+    go_on_from_a_save(&mut t, &c);
+    at(&mut t, now + 5000);
+    assert_eq!((t.n.mt_n, t.n.page_left, t.n.sc_retry_at), (1, 0, 0));
+    t.ms_says_room(51 * 243 + 5);
+    assert!(
+        t.lines()
+            .iter()
+            .any(|l| l == "NET  the phone has room for messages again")
+    );
+    assert_eq!((t.n.page_left, t.n.sc_tries), (PAGE_TRIES, 0));
+    assert_eq!(delivered(&t.ms_take_sms(51 * 283 + 5)).0, "Hi");
+    assert_eq!((t.n.mt_n, t.n.n_sms_mt, t.n.page_left), (0, 1, 0));
+    // with nothing held, or with a text on its way for another reason
+    t.ms_says_room(51 * 343 + 5);
+    assert_eq!((t.n.page_left, t.n.sc_retry_at, t.n.sc_tries), (0, 0, 0));
+}
+
+/// A phone that is still starting refuses a text with cause 111, a protocol error by the standard: such a text is kept
+/// for the three tries, then dropped. One for a program is dropped at once, as a phone that never takes it says the same;
+/// so is a text refused with any other cause. What is behind a dropped one goes.
+#[test]
+fn a_text_the_phone_isn_t_ready_for_is_tried_three_times() {
+    let c = programs_up_after(0, false);
+    let mut t = T::with(&c);
+    t.register_ms(false, true);
+    for text in ["One", "Two"] {
+        assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", text));
+    }
+    let mut now = 100;
+    for (i, wait) in SC_RETRY_S.into_iter().enumerate() {
+        at(&mut t, now);
+        assert_eq!(delivered(&refuses(&mut t, 43 + 40 * i as u32, 111)).0, "One");
+        assert_eq!(
+            (t.n.mt_n, t.n.page_left, t.n.sc_retry_at),
+            (2, 0, (now + wait) * 26_000_000)
+        );
+        now += wait;
+    }
+    at(&mut t, now);
+    refuses(&mut t, 43 + 40 * 3, 111);
+    assert_eq!(
+        (t.n.mt_n, t.n.sc_retry_at, t.n.sc_tries),
+        (1, 0, 0),
+        "dropped, and the next one goes"
+    );
+    assert_eq!(delivered(&refuses(&mut t, 243, 95)).0, "Two");
+    assert_eq!((t.n.mt_n, t.n.page_left), (0, 0), "dropped at once");
+    assert!(card(&mut t));
+    refuses(&mut t, 283, 111);
+    assert_eq!((t.n.mt_n, t.n.page_left, t.n.sc_retry_at), (0, 0, 0), "dropped at once");
+}
+
+/// A kept text goes before a newer one, which sends it again at once, and a long text's parts stay together. After the
+/// last try, too, a new text has it tried again. Settings and what else the service centre pushes go beside it: they are
+/// refused and kept for themselves.
+#[test]
+fn what_is_kept_goes_again_with_what_is_sent_later_in_its_order() {
+    let c = programs_up_after(0, false);
+    let mut t = T::with(&c);
+    t.register_ms(false, true);
+    let long = "a".repeat(400);
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", &long));
+    let mut fn_ = t.ms_sms_connect(51 * 43 + 5);
+    t.ms_sms_one(&mut fn_, 0, None);
+    let second = delivered(&t.ms_sms_one(&mut fn_, 1, Some(22)));
+    t.ms_sms_release(&mut fn_);
+    assert_eq!(second.1.map(|h| h[5]), Some(2));
+    assert_eq!((t.n.mt_n, t.n.page_left), (2, 0), "its second part and the third");
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+    assert_eq!(delivered(&refuses(&mut t, 93, 22)), second, "again, before the new one");
+    assert_eq!((t.n.mt_n, t.n.page_left), (3, 0));
+
+    // a push goes beside it, and is kept for itself
+    let mut now = 200;
+    at(&mut t, now);
+    assert_eq!(delivered(&refuses(&mut t, 143, 22)), second);
+    assert!(push(&mut t));
+    assert_eq!(
+        delivered(&refuses(&mut t, 183, 22)),
+        second,
+        "the text is tried again with it"
+    );
+    assert_eq!(t.n.page_left, PAGE_TRIES, "and then the push");
+    assert_eq!(kind(&refuses(&mut t, 223, 22)), "service");
+    assert_eq!((t.n.mt_n, t.n.ota.as_deref().unwrap().q_n, t.n.page_left), (3, 1, 0));
+    go_on_from_a_save(&mut t, &c);
+
+    // nothing taken in any try: both wait for the phone's word
+    let mut mf = 263;
+    while t.n.sc_retry_at != 0 {
+        now = t.n.sc_retry_at / 26_000_000;
+        at(&mut t, now);
+        assert_eq!(delivered(&refuses(&mut t, mf, 22)), second);
+        assert_eq!(kind(&refuses(&mut t, mf + 40, 22)), "service");
+        mf += 80;
+    }
+    at(&mut t, now + 1000);
+    assert_eq!((t.n.mt_n, t.n.ota.as_deref().unwrap().q_n, t.n.page_left), (3, 1, 0));
+    go_on_from_a_save(&mut t, &c);
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Last"));
+    assert_eq!(delivered(&refuses(&mut t, mf, 22)), second, "a new text has it tried");
+    assert_eq!(kind(&t.ms_take_sms(51 * (mf + 40) + 5)), "service", "taken this time");
+    assert_eq!((t.n.mt_n, t.n.ota.as_deref().unwrap().q_n, t.n.page_left), (4, 0, 0));
+    t.ms_says_room(51 * (mf + 90) + 5);
+    let all = t.ms_take_batch(51 * (mf + 130) + 5, 4);
+    let got: Vec<_> = all.iter().map(|m| delivered(m)).collect();
+    assert_eq!((&got[0], got[1].1.map(|h| h[5])), (&second, Some(3)));
+    assert_eq!((got[2].0.as_str(), got[3].0.as_str()), ("Hi", "Last"));
+    assert_eq!((t.n.mt_n, t.n.page_left, t.n.sc_tries), (0, 0, 0));
+}
+
+/// A phone that was off and registers gets its three tries anew, the first after 30 s; the update it makes from time to
+/// time changes nothing. A text refused while the service centre waits for the phone's programs is tried by its own
+/// times, and those programs' messages go by theirs, whichever ends first.
+#[test]
+fn a_kept_text_and_what_waits_for_the_programs_keep_their_own_times() {
+    let hz = 26_000_000u64;
+    let c = programs_up_after(45, false);
+    let mut t = T::with(&c);
+    assert!(card(&mut t) && push(&mut t) && t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+    t.register_ms(false, true);
+    assert_eq!((t.n.page_left, t.n.sc_retry_at), (PAGE_TRIES, 45 * hz));
+    at(&mut t, 5);
+    assert_eq!(delivered(&refuses(&mut t, 43, 22)).0, "Hi");
+    assert_eq!((t.n.page_left, t.n.sc_retry_at), (0, 35 * hz));
+    assert!(t.n.status().programs_wait);
+    go_on_from_a_save(&mut t, &c);
+    at(&mut t, 35);
+    refuses(&mut t, 83, 22);
+    assert_eq!((t.n.page_left, t.n.sc_retry_at), (0, 95 * hz));
+    at(&mut t, 44);
+    assert_eq!(t.n.page_left, 0);
+    at(&mut t, 45);
+    assert_eq!(
+        (t.n.page_left, t.n.sc_retry_at),
+        (PAGE_TRIES, 95 * hz),
+        "the programs are up"
+    );
+    assert_eq!(
+        kind(&t.ms_take_sms(51 * 123 + 5)),
+        "service",
+        "the card stays behind the text"
+    );
+    assert_eq!((t.n.mt_n, t.n.page_left, t.n.sc_retry_at), (2, 0, 95 * hz));
+
+    // off and on again, with a push more
+    t.n.sub.registered = false;
+    at(&mut t, 200);
+    assert!(push(&mut t));
+    t.location_update(173);
+    assert_eq!((t.n.page_left, t.n.sc_retry_at), (0, 230 * hz));
+    at(&mut t, 230);
+    // taken now: the card and the push wait on for the programs
+    assert_eq!(delivered(&t.ms_take_sms(51 * 223 + 5)).0, "Hi");
+    assert_eq!((t.n.mt_n, t.n.page_left, t.n.sc_retry_at), (1, 0, 245 * hz));
+    go_on_from_a_save(&mut t, &c);
+    at(&mut t, 244);
+    assert_eq!(t.n.page_left, 0);
+    at(&mut t, 245);
+    let both = t.ms_take_batch(51 * 263 + 5, 2);
+    assert_eq!([kind(&both[0]), kind(&both[1])], ["card", "service"]);
+
+    // refused within the wait for the first settings of a phone whose programs lose nothing: those go at their time
+    let mut t = T::with(&programs_up_after(0, true));
+    t.register_ms(false, true);
+    assert_eq!(t.n.sc_retry_at, 15 * hz);
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+    refuses(&mut t, 43, 22);
+    assert_eq!((t.n.page_left, t.n.sc_retry_at), (0, 30 * hz));
+    at(&mut t, 15);
+    assert_eq!((t.n.page_left, t.n.sc_retry_at), (PAGE_TRIES, 30 * hz));
+    let parts = t.n.ota.as_deref().unwrap().q_n as u8;
+    assert!(
+        t.ms_take_batch(51 * 83 + 5, parts)
+            .iter()
+            .all(|m| kind(m) == "settings")
+    );
+    at(&mut t, 30);
+    assert_eq!(delivered(&t.ms_take_sms(51 * 133 + 5)).0, "Hi");
+    assert_eq!((t.n.mt_n, t.n.page_left, t.n.sc_retry_at), (0, 0, 0));
+}
+
+/// A phone that keeps a text for want of room and answers no page any more is marked not reachable, as any is, and is
+/// sent the text when it is seen again.
+#[test]
+fn a_kept_text_s_phone_that_goes_silent_is_not_reachable() {
+    let mut t = T::with(&programs_up_after(0, false));
+    t.register_ms(false, true);
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+    refuses(&mut t, 43, 22);
+    at(&mut t, 30);
+    pages_unanswered(&mut t, 90, PAGE_TRIES);
+    assert!(t.n.mnrf && t.n.mt_n == 1);
+    t.location_update(190);
+    assert_eq!(
+        (t.n.mnrf, t.n.page_left, t.n.sc_retry_at, t.n.sc_tries),
+        (false, PAGE_TRIES, 0, 0)
+    );
+    assert_eq!(delivered(&t.ms_take_sms(51 * 243 + 5)).0, "Hi");
 }
 
 /// What the service centre does not take: a text of more messages than [`PARTS_MAX`], one it has no room for, and one
@@ -1042,14 +1310,14 @@ fn a_request_goes_before_the_next_text() {
     assert_eq!(h.texts(), (1, 1));
 }
 
-/// The phone refuses the text, its memory full (RP cause 22): its request is answered then.
+/// The phone refuses the text, its memory full (RP cause 22): its request is answered then, and the text stays held.
 #[test]
 fn a_request_is_answered_after_a_text_refused() {
     let mut h = Halfway::new(&VnetCell::default(), 1);
     h.hears_nothing(3);
     h.ends_the_text(Some(22));
     assert_eq!(h.hears(), ACCEPT);
-    assert_eq!(h.texts(), (0, 0));
+    assert_eq!(h.texts(), (0, 1));
     assert_eq!(h.t.n.call.state, CallState::MoInitiated);
     // the same with a CP-ERROR (cause 111, protocol error), after which the text stays held
     let mut h = Halfway::new(&VnetCell::default(), 1);

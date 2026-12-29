@@ -202,13 +202,13 @@ fn a_part_refused_by_a_phone_not_ready_is_tried_again() {
     }
 }
 
-/// A part refused with another cause is dropped at once, and settings asked for end the wait for one refused as not
-/// ready.
+/// A part refused with another cause is dropped at once (95, semantically incorrect message), and settings asked for end
+/// the wait for one refused as not ready.
 #[test]
 fn another_refusal_drops_the_part_and_new_settings_end_a_wait() {
     use ngfxe_vnet::ota::RP_NOT_READY;
     let mut t = welcomed(26_000_000_000);
-    t.ms_answer_sms(51 * 43 + 5, Some(22)); // memory capacity exceeded
+    t.ms_answer_sms(51 * 43 + 5, Some(95));
     let o = t.n.ota.as_deref().unwrap();
     assert_eq!(
         (o.q_n, o.n_refused, t.n.sc_retry_at, t.n.page_left),
@@ -904,8 +904,8 @@ fn the_settings_are_due_until_the_phone_has_taken_them() {
 
     // refused, every part
     let mut t = welcomed(26_000_000_000);
-    t.ms_answer_sms(51 * 43 + 5, Some(22));
-    t.ms_answer_sms(51 * 83 + 5, Some(22));
+    t.ms_answer_sms(51 * 43 + 5, Some(95));
+    t.ms_answer_sms(51 * 83 + 5, Some(95));
     let o = t.n.ota.as_deref().unwrap();
     assert_eq!((o.q_n, o.n_delivered, o.n_refused), (0, 0, 2));
     assert_eq!(due(&t), Some(true), "none of it taken");

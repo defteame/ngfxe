@@ -27,6 +27,8 @@ pub mod mm {
     pub const LU_ACCEPT: u8 = 0x02;
     /// LOCATION UPDATING REQUEST.
     pub const LU_REQUEST: u8 = 0x08;
+    /// Its type, in the low two bits of its third octet: periodic updating (24.008 10.5.3.5).
+    pub const LU_PERIODIC: u8 = 0x1;
     /// AUTHENTICATION REJECT.
     pub const AUTH_REJECT: u8 = 0x11;
     /// AUTHENTICATION REQUEST.

@@ -19,6 +19,16 @@
 //! that long after it registers from off, whether it came before or comes meanwhile (`Vnet::hold_for_programs`). A text
 //! for its user goes at once, before them. A new phone's programs may take longer still: its first settings wait for
 //! those ([`Handset::first_settings_s`](crate::ota::Handset::first_settings_s)), and what else is for them goes behind.
+//!
+//! A phone without room for a message says so (RP cause 22), and one that is still starting may refuse with that or
+//! with cause 111 ([`RP_NOT_READY`](crate::ota::RP_NOT_READY)). The message is kept then, with those of its kind behind it: the texts of the queue,
+//! or the pushes of `ota` (`Vnet::keep`). It goes again after each of [`SC_RETRY_S`], as soon as something else is sent
+//! to the phone, and when the phone says that it has room again (RP-SMMA; TS 23.040's MCEF, the HLR's flag). After the
+//! last try one refused with cause 22 waits for that, and one refused with 111 is dropped. A message refused with any
+//! other cause is dropped at once, and so is one for a program refused with 111, but for a push, as phones answer that to
+//! what they never take. To the standard 111 is a protocol error like the others (24.011 §8.2.5.4), and keeping a text for
+//! it is ngfxe's own choice **\[S\]**: a phone gives it while it starts \[C:run: the 7710 (4.10.0) refuses texts 2 to 8 s
+//! after it registered with 22, one 10 s after with 111, and takes one 12 s after\].
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -26,7 +36,7 @@ use core::fmt;
 
 use ngfxe_emu_core::sms::{PARTS_MAX, parts, port_parts, septets};
 use ngfxe_gsm::ie::{self, cstr};
-use ngfxe_gsm::sms::{self, ADDR_MAX, Concat, SmsSubmit, TEXT_MAX, TextData, UD_MAX};
+use ngfxe_gsm::sms::{self, ADDR_MAX, Concat, RP_CAUSE_NO_ROOM, SmsSubmit, TEXT_MAX, TextData, UD_MAX};
 
 use crate::{CStr, Effects, Vnet, vlog, vout};
 
@@ -45,6 +55,22 @@ pub const SC_RETRY_S: [u64; 3] = [30, 60, 120];
 /// `Vnet::sc_tries` while the service centre waits for the phone's programs after it registered (`Vnet::settle`): the
 /// wait is no retry's.
 const SETTLING: u32 = u32::MAX;
+
+// `Vnet::sc_tries` while the phone's refusal keeps a message (`Vnet::keep`): the tries made in its low octet, these
+// flags, and in its high half the second `SETTLES` ends at.
+/// A text is kept, the head of the queue: no other goes before it.
+const TEXT_KEPT: u32 = 0x100;
+/// A push is kept, the head of `ota`'s queue.
+const PUSH_KEPT: u32 = 0x200;
+/// The pushes, and what else is for the phone's programs, wait beside a kept text: for those programs, or with the
+/// settings after the first registration. They do until the second in the high half, of the machine's time modulo 2^16.
+const SETTLES: u32 = 0x400;
+/// Where that second begins.
+const UP_AT: u32 = 16;
+/// The tries made.
+const TRIES: u32 = 0xFF;
+/// The tries made when none is left.
+const NONE_LEFT: u32 = SC_RETRY_S.len() as u32 + 1;
 
 /// Whom a text is for in the phone.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -150,7 +176,7 @@ impl HeldSms {
     }
 
     /// Whether it is for a program of the phone's: the header of its user data names a port.
-    fn for_program(&self) -> bool {
+    pub(crate) fn for_program(&self) -> bool {
         self.as_ready().is_some_and(|r| r.data.udhi && sms::to_port(&r.data.ud))
     }
 
@@ -241,8 +267,7 @@ impl Vnet {
     pub(crate) fn hold_for_programs(&mut self, fx: &mut Effects, registers: bool) {
         let with_welcome = self.settling() && self.sc_tries != SETTLING;
         if let Some(up) = self.programs_up_at().filter(|_| registers || !with_welcome) {
-            self.sc_tries = SETTLING;
-            self.sc_retry_at = up;
+            self.settle_until(up);
         }
         if self.settling() {
             self.texts_first();
@@ -253,7 +278,8 @@ impl Vnet {
     /// The line for what waits until the phone's programs are up.
     pub(crate) fn say_held(&self, fx: &mut Effects) {
         let s = self
-            .sc_retry_at
+            .settles_at()
+            .unwrap_or(self.sc_retry_at)
             .saturating_sub(self.now)
             .div_ceil(self.machine_hz.max(1));
         vout!(
@@ -275,6 +301,7 @@ impl Vnet {
     pub(crate) fn mt_added(&mut self, fx: &mut Effects, n: u32) {
         let for_program = self.mt[self.mt_n as usize].for_program();
         self.mt_n += n;
+        self.try_now();
         if for_program {
             self.hold_for_programs(fx, false);
         } else {
@@ -295,13 +322,184 @@ impl Vnet {
     /// with the settings after the first registration ([`Vnet::ota_welcome_held`]).
     pub(crate) fn settling(&self) -> bool {
         let loses = self.port_wait_s != 0 || self.first_settings_s() != 0;
-        self.sc_retry_at != 0 && (self.sc_tries == SETTLING || (loses && self.ota_welcome_held()))
+        self.kept(SETTLES) || self.sc_retry_at != 0 && (self.sc_tries == SETTLING || (loses && self.ota_welcome_held()))
+    }
+
+    /// The service centre waits for the phone's programs until `up`: beside a kept text's own wait, or alone.
+    fn settle_until(&mut self, up: u64) {
+        if self.kept(TEXT_KEPT) {
+            let up_s = up.div_ceil(self.machine_hz.max(1)) as u16;
+            self.sc_tries = self.sc_tries & (TEXT_KEPT | TRIES) | SETTLES | u32::from(up_s) << UP_AT;
+        } else {
+            self.sc_tries = SETTLING;
+            self.sc_retry_at = up;
+        }
+    }
+
+    /// When the wait beside a kept text's ([`SETTLES`]) ends, in machine ticks.
+    fn settles_at(&self) -> Option<u64> {
+        let hz = self.machine_hz.max(1);
+        let now_s = self.now / hz;
+        let left = ((self.sc_tries >> UP_AT) as u16).wrapping_sub(now_s as u16) as i16;
+        self.kept(SETTLES)
+            .then(|| now_s.saturating_add_signed(left.into()).wrapping_mul(hz))
+    }
+
+    /// Whether a refusal keeps a message and any of the flags `what` is up.
+    fn kept(&self, what: u32) -> bool {
+        self.sc_tries != SETTLING && self.sc_tries & (TEXT_KEPT | PUSH_KEPT) != 0 && self.sc_tries & what != 0
+    }
+
+    /// Whether a refusal keeps a message.
+    pub(crate) fn keeps(&self) -> bool {
+        self.kept(TEXT_KEPT | PUSH_KEPT)
+    }
+
+    /// Whether a kept message's next try is on: its wait is over, and it hasn't been refused since.
+    fn room_try(&self) -> bool {
+        self.sc_retry_at == 0 && self.sc_tries & TRIES < NONE_LEFT
+    }
+
+    /// Whether a push held in `ota` can go now, as far as the service centre's waits go.
+    pub(crate) fn push_may_go(&self) -> bool {
+        if self.kept(PUSH_KEPT) {
+            self.room_try()
+        } else if self.kept(TEXT_KEPT) {
+            !self.kept(SETTLES)
+        } else {
+            self.sc_retry_at == 0 || self.mnrf // the page for one not reachable asks for it
+        }
+    }
+
+    /// The phone refused the message just sent with `cause`, a text or a `push`. Whether it is kept: for want of room
+    /// ([`RP_CAUSE_NO_ROOM`]), or when the phone wasn't ready for it ([`RP_NOT_READY`](crate::ota::RP_NOT_READY)) while a
+    /// try is left. The next of [`SC_RETRY_S`] begins, unless a kept message's wait is under way. The other kind goes on: a push needs no room
+    /// among the texts, and one kept before gets its own try behind the text's.
+    pub(crate) fn keep(&mut self, push: bool, cause: u8) -> bool {
+        let mut flags = if push { PUSH_KEPT } else { TEXT_KEPT };
+        let mut tries = self.sc_tries;
+        let mut settles = None;
+        if self.keeps() {
+            let waits = self.sc_retry_at != 0;
+            flags |= tries & (TEXT_KEPT | SETTLES | u32::MAX << UP_AT) | if waits { tries & PUSH_KEPT } else { 0 };
+            tries &= TRIES;
+        } else if self.sc_retry_at != 0 {
+            if self.settling() || self.ota_welcome_held() {
+                settles = Some(core::mem::take(&mut self.sc_retry_at));
+                tries = 0;
+            } else {
+                flags |= PUSH_KEPT; // one the phone wasn't ready for: its wait goes on for both
+            }
+        }
+        if self.sc_retry_at == 0 {
+            match SC_RETRY_S.get(tries as usize) {
+                Some(&s) => self.wait_s(s),
+                None if cause == RP_CAUSE_NO_ROOM => tries = NONE_LEFT,
+                None => return false,
+            }
+        }
+        self.sc_tries = flags | tries;
+        if let Some(up) = settles {
+            self.settle_until(up);
+        }
+        true
+    }
+
+    /// The service centre's wait, of `s` seconds from now.
+    fn wait_s(&mut self, s: u64) {
+        self.sc_retry_at = self.now.wrapping_add(s.wrapping_mul(self.machine_hz)).max(1);
+    }
+
+    /// When the message just kept goes again, for its line.
+    pub(crate) fn kept_until(&self) -> impl fmt::Display + use<> {
+        let s = self
+            .sc_retry_at
+            .saturating_sub(self.now)
+            .div_ceil(self.machine_hz.max(1));
+        let waits = self.sc_retry_at != 0;
+        fmt::from_fn(move |f| {
+            if waits {
+                write!(f, "the service centre tries again in {s} s")
+            } else {
+                f.write_str("the service centre holds it until the phone has room")
+            }
+        })
+    }
+
+    /// Something more is sent to the phone: what is kept goes with it, before it. That is no try of [`SC_RETRY_S`].
+    pub(crate) fn try_now(&mut self) {
+        if self.keeps() {
+            self.sc_retry_at = 0;
+            self.sc_tries = self.sc_tries & !TRIES | (self.sc_tries & TRIES).min(NONE_LEFT - 1);
+        }
+    }
+
+    /// The phone took a text, or says that it has room (RP-SMMA): nothing is kept any more. A wait for its programs goes
+    /// on.
+    pub(crate) fn room_again(&mut self) {
+        if self.keeps() {
+            let up = self.settles_at();
+            (self.sc_tries, self.sc_retry_at) = (0, 0);
+            if let Some(up) = up {
+                self.settle_until(up);
+            }
+        }
+    }
+
+    /// The text at the head of the queue was refused for good, or went without a word of room: a push kept beside it
+    /// waits on.
+    pub(crate) fn text_dropped(&mut self) {
+        if self.kept(PUSH_KEPT) {
+            self.sc_tries &= !TEXT_KEPT;
+        } else {
+            self.room_again();
+        }
+    }
+
+    /// The push at the head of `ota`'s queue is gone, taken or refused for good: a kept text waits on.
+    pub(crate) fn push_over(&mut self) {
+        self.sc_tries = if self.kept(TEXT_KEPT) {
+            self.sc_tries & !PUSH_KEPT
+        } else {
+            0
+        };
+    }
+
+    /// The tries made for what the service centre holds.
+    pub(crate) fn tries(&self) -> u32 {
+        if self.keeps() {
+            self.sc_tries & TRIES
+        } else {
+            self.sc_tries
+        }
+    }
+
+    /// The phone registers, but for the update it makes from time to time: it may have been off, or full and started
+    /// anew, so what is kept gets its tries again, the first after [`SC_RETRY_S`]'s first wait. **\[S\]** This is the
+    /// service centre's own schedule. By TS 23.040 (§3.2.6) no contact ends the wait of a phone without room, only its
+    /// word that it has some, or a message that it takes.
+    pub(crate) fn tries_anew(&mut self) {
+        if self.keeps() {
+            self.sc_tries &= !TRIES;
+            self.wait_s(SC_RETRY_S[0]);
+        }
+    }
+
+    /// RP-SMMA (24.011 §7.3.2): the phone has room for messages again.
+    pub(crate) fn sc_room(&mut self, fx: &mut Effects) {
+        vout!(self, fx, "NET  the phone has room for messages again");
+        self.room_again();
+        if self.page_left == 0 {
+            self.page(fx);
+        }
     }
 
     /// Whether the message at `at` of the queue is there and can go now: one for a program of the phone's not while the
     /// service centre waits for those, nor before the first settings it holds for them.
     pub(crate) fn mt_due(&self, at: usize) -> bool {
-        self.mt_n as usize > at && !(self.mt[at].for_program() && (self.settling() || self.first_settings_held()))
+        self.mt_n as usize > at
+            && !(self.mt[at].for_program() && (self.settling() || self.first_settings_held()))
+            && (!self.kept(TEXT_KEPT) || self.room_try())
     }
 
     /// The page went unanswered. With short messages or settings held, marks the subscriber not reachable (TS 23.040's
@@ -312,6 +510,12 @@ impl Vnet {
     pub(crate) fn sc_unreachable(&mut self, fx: &mut Effects) {
         if (self.mt_n == 0 && !self.ota_held()) || self.settling() {
             return;
+        }
+        if self.keeps() {
+            if !self.sms_due() {
+                return; // the page was for something else, and what is kept waits as before
+            }
+            self.sc_tries = self.tries().min(NONE_LEFT - 1);
         }
         self.mnrf = true;
         match SC_RETRY_S.get(self.sc_tries as usize) {
@@ -361,6 +565,13 @@ impl Vnet {
     /// settings after the first registration (`Vnet::ota_registered`), or for the phone's programs
     /// (`Vnet::hold_for_programs`): neither is a try.
     pub(crate) fn sc_pump(&mut self, fx: &mut Effects, steps: u64) {
+        if self.settles_at().is_some_and(|up| steps >= up) {
+            self.say_out(fx);
+            self.sc_tries &= TEXT_KEPT | TRIES;
+            if self.page_left == 0 {
+                self.page(fx);
+            }
+        }
         if self.sc_retry_at == 0 || steps < self.sc_retry_at {
             return;
         }
@@ -375,26 +586,31 @@ impl Vnet {
             );
         } else if settled {
             self.sc_tries = 0;
-            if self.sub.registered && self.programs_held() {
-                vout!(
-                    self,
-                    fx,
-                    "NET  what is held for the phone's programs goes out, {} s after it registered",
-                    self.programs_wait_s()
-                );
-            }
+            self.say_out(fx);
         } else {
             self.sc_tries += 1;
             vout!(
                 self,
                 fx,
                 "NET  the service centre tries again ({} of {})",
-                self.sc_tries,
+                self.tries(),
                 SC_RETRY_S.len()
             );
         }
         if self.page_left == 0 {
             self.page(fx);
+        }
+    }
+
+    /// The line at the end of the wait for the phone's programs.
+    fn say_out(&self, fx: &mut Effects) {
+        if self.sub.registered && self.programs_held() {
+            vout!(
+                self,
+                fx,
+                "NET  what is held for the phone's programs goes out, {} s after it registered",
+                self.programs_wait_s()
+            );
         }
     }
 

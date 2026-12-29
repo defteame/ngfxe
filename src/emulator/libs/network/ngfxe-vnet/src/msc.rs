@@ -17,8 +17,12 @@
 use ngfxe_gsm::ie::{self, cstr};
 use ngfxe_gsm::l3::{PD_CC, PD_MM, PD_RR, PD_SMS, PD_SS, mm, rr};
 use ngfxe_gsm::lapdm::L3_MAX;
-use ngfxe_gsm::sms::{self, CP_ACK, CP_DATA, CP_ERROR, RP_ACK_MS, RP_ACK_NET, RP_DATA_MS, RP_DATA_NET, RP_ERROR_MS};
+use ngfxe_gsm::sms::{
+    self, CP_ACK, CP_DATA, CP_ERROR, RP_ACK_MS, RP_ACK_NET, RP_CAUSE_NO_ROOM, RP_DATA_MS, RP_DATA_NET, RP_ERROR_MS,
+    RP_SMMA_MS,
+};
 
+use crate::ota::{RP_NOT_READY, refused};
 use crate::{CStr, CallState, Effects, Purpose, SmsState, Vnet, Wait, inc, vlog, vout};
 
 /// The CP header: the transaction identifier (flag in bit 8: set by the side that did not originate the transaction,
@@ -303,6 +307,9 @@ impl Vnet {
             },
             CStr(if t == 1 { &self.ded[di].imsi } else { b"" })
         );
+        if m[2] & 3 != mm::LU_PERIODIC {
+            self.tries_anew();
+        }
         self.ded[di].purpose = Purpose::None;
         self.identify(fx, di);
     }
@@ -494,6 +501,7 @@ impl Vnet {
                     self.mt[0].which()
                 );
                 self.mt_pop();
+                self.room_again();
             }
             self.sms_mt_next(fx, di);
             return;
@@ -504,15 +512,30 @@ impl Vnet {
             self.send3(di, &m[..k]);
             let cause = if len >= 4 { rp[3] & 0x7F } else { 0 };
             if !self.ota_answered(fx, di, false, cause) {
-                let what = self.mt[0].what();
-                vout!(self, fx, "NET  {what} refused by the phone (RP cause {cause}); dropped");
-                self.mt_drop();
+                let (what, which) = (self.mt[0].what(), self.mt[0].which());
+                // one for a program that the phone never takes gets 111 as well: that goes at once
+                let keeps = cause == RP_CAUSE_NO_ROOM || cause == RP_NOT_READY && !self.mt[0].for_program();
+                if keeps && self.mt_n != 0 && self.keep(false, cause) {
+                    let (why, until) = (refused(cause), self.kept_until());
+                    vout!(self, fx, "NET  {what} {why} (RP cause {cause}{which}); {until}");
+                } else {
+                    vout!(self, fx, "NET  {what} refused by the phone (RP cause {cause}); dropped");
+                    self.text_dropped();
+                    self.mt_drop();
+                }
             }
             if self.request_answered(fx, di) {
                 return;
             }
             self.ded[di].sms = SmsState::Idle;
             self.rr_release(fx, di);
+            return;
+        }
+        if mti == RP_SMMA_MS && state == SmsState::MoData {
+            // 24.011 s7.3.2: [MTI][MR], acknowledged as a text of the phone's is
+            self.ded[di].sms_mr = rp[1];
+            self.sc_room(fx);
+            self.rp_ack(fx, di);
             return;
         }
         if mti == RP_DATA_MS && state == SmsState::MoData {
@@ -545,22 +568,26 @@ impl Vnet {
                     CStr(&smsc)
                 );
             }
-            // CP-ACK, then the service centre's RP-ACK in CP-DATA.
-            let ti = self.ded[di].sms_ti;
-            let mut m = [0u8; 8];
-            let k = cp_header(ti, CP_ACK, &mut m);
-            self.send3(di, &m[..k]);
-            let mut j = cp_header(ti, CP_DATA, &mut m);
-            m[j] = 2;
-            m[j + 1] = RP_ACK_NET;
-            m[j + 2] = self.ded[di].sms_mr;
-            j += 3;
-            self.send3(di, &m[..j]);
-            self.ded[di].sms = SmsState::MoCpAck;
-            self.say(fx, "CP-ACK, CP-DATA (RP-ACK)");
+            self.rp_ack(fx, di);
             return;
         }
         vlog!(self, fx, "VNET msc: RP MTI {mti} in state {}, ignored", state as u32);
+    }
+
+    /// CP-ACK, then the service centre's RP-ACK in CP-DATA, for what the phone sent on `di`.
+    fn rp_ack(&mut self, fx: &mut Effects, di: usize) {
+        let ti = self.ded[di].sms_ti;
+        let mut m = [0u8; 8];
+        let k = cp_header(ti, CP_ACK, &mut m);
+        self.send3(di, &m[..k]);
+        let mut j = cp_header(ti, CP_DATA, &mut m);
+        m[j] = 2;
+        m[j + 1] = RP_ACK_NET;
+        m[j + 2] = self.ded[di].sms_mr;
+        j += 3;
+        self.send3(di, &m[..j]);
+        self.ded[di].sms = SmsState::MoCpAck;
+        self.say(fx, "CP-ACK, CP-DATA (RP-ACK)");
     }
 
     /// A CP message on SAPI 3 (24.011 s7.2).

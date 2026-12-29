@@ -459,7 +459,8 @@ fn the_context_and_a_name_through_the_user_plane() {
 }
 
 /// A text message over GPRS is refused at once, each time it comes (24.011 §6.3.1), so that the handset sends it on a
-/// dedicated channel; the handset's acknowledgement of the refusal ends the transaction.
+/// dedicated channel; the handset's acknowledgement of the refusal ends the transaction. Its word that it has room for
+/// messages again is taken (§7.3.2).
 #[test]
 fn a_text_message_over_gprs_is_refused_at_once() {
     // CP-DATA on the handset's transactions 3 and 4: RP-DATA (reference 1) with an SMS-SUBMIT of "Gm" to 5551234, and
@@ -469,8 +470,9 @@ fn a_text_message_over_gprs_is_refused_at_once() {
         0x15, 0x32, 0xF4, 0x00, 0x00, 0xA7, 0x02, 0xC7, 0x36,
     ];
     let room_again = [0x49, 0x01, 0x02, 0x06, 0x02];
-    // CP-ACK, then CP-DATA: RP-ERROR with the message's reference, cause 69
+    // CP-ACK, then CP-DATA: RP-ERROR with the message's reference, cause 69, or RP-ACK with it
     let refused = |head: u8, reference: u8| vec![vec![head, 0x04], vec![head, 0x01, 0x04, 0x05, reference, 0x01, 69]];
+    let taken = vec![vec![0xC9, 0x04], vec![0xC9, 0x01, 0x02, 0x03, 2]];
 
     let mut ms = Ms::new();
     let mut say = |l3: &[u8]| {
@@ -492,7 +494,7 @@ fn a_text_message_over_gprs_is_refused_at_once() {
             "and again when the handset repeats it"
         );
     }
-    assert_eq!(say(&room_again), (refused(0xC9, 2), 0));
+    assert_eq!(say(&room_again), (taken, 0));
 }
 
 /// What needs no answer on the text messages' SAPI gets none: an acknowledgement, an error, another protocol, a

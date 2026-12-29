@@ -42,7 +42,7 @@ use alloc::vec::Vec;
 use core::net::Ipv4Addr;
 
 use ngfxe_gsm::ie::cstr;
-use ngfxe_gsm::sms::{self, UD_MAX};
+use ngfxe_gsm::sms::{self, RP_CAUSE_NO_ROOM, UD_MAX};
 use ngfxe_ipnet::GATEWAY;
 use ngfxe_media::mms as pdu;
 
@@ -583,6 +583,15 @@ pub const FORMAT: SettingsFormat = SettingsFormat::Browser;
 /// **\[C\]**.
 pub const DCS: u8 = sms::DCS_8BIT_CLASS1;
 
+/// The words for a message the phone refused with `cause` and the service centre keeps.
+pub(crate) const fn refused(cause: u8) -> &'static str {
+    if cause == RP_CAUSE_NO_ROOM {
+        "refused by the phone: no room"
+    } else {
+        "refused by the phone"
+    }
+}
+
 /// What a held part is of.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 enum Carries {
@@ -879,6 +888,7 @@ impl Vnet {
         if !self.mnrf && !self.settling() {
             self.sc_retry_at = 0;
         }
+        self.try_now();
         if self.page_left == 0 {
             self.page(fx);
         }
@@ -902,7 +912,7 @@ impl Vnet {
     /// Whether the service centre holds settings to send now: any, unless it waits to try a part again that the phone
     /// refused ([`RP_NOT_READY`]), or for the phone's programs ([`Vnet::settling`]).
     pub(crate) fn ota_due(&self) -> bool {
-        self.ota_held() && (self.sc_retry_at == 0 || self.mnrf)
+        self.ota_held() && self.push_may_go()
     }
 
     /// The phone registered: the first time, the operator queues all the settings it takes ([`Carry::All`]), or the
@@ -1004,8 +1014,9 @@ impl Vnet {
 
     /// The MS answered the RP-DATA on `di` (`ok`: RP-ACK, else RP-ERROR with `cause`). True when it answered a held
     /// part, which is dropped with a line; one refused with [`RP_NOT_READY`] stays at the head of the queue and is tried
-    /// again after each of [`SC_RETRY_S`], then dropped too.
+    /// again after each of [`SC_RETRY_S`], then dropped too. One refused for want of room is kept ([`Vnet::keep`]).
     pub(crate) fn ota_answered(&mut self, fx: &mut Effects, di: usize, ok: bool, cause: u8) -> bool {
+        let (kept, tries) = (self.keeps(), self.tries());
         let Some(o) = self.ota.as_deref_mut() else {
             return false;
         };
@@ -1013,13 +1024,9 @@ impl Vnet {
             return false;
         }
         let p = o.q[0];
-        let again = if !ok && cause == RP_NOT_READY {
-            SC_RETRY_S.get(self.sc_tries as usize)
-        } else {
-            None
-        };
         let what = p.what().name();
-        if let Some(&s) = again {
+        let again = !ok && cause == RP_NOT_READY && !kept;
+        if let Some(&s) = SC_RETRY_S.get(tries as usize).filter(|_| again) {
             inc(&mut o.n_refused);
             self.sc_retry_at = self.now.wrapping_add(s.wrapping_mul(self.machine_hz));
             vout!(
@@ -1032,10 +1039,28 @@ impl Vnet {
             );
             return true;
         }
+        if !ok && (cause == RP_CAUSE_NO_ROOM || cause == RP_NOT_READY && kept) && self.keep(true, cause) {
+            if let Some(o) = self.ota.as_deref_mut() {
+                inc(&mut o.n_refused);
+            }
+            let why = refused(cause);
+            let until = self.kept_until();
+            vout!(
+                self,
+                fx,
+                "NET  {what} {why} (message {} of {}, RP cause {cause}); {until}",
+                p.seq,
+                p.of
+            );
+            return true;
+        }
+        let Some(o) = self.ota.as_deref_mut() else {
+            return true;
+        };
         o.pop();
-        self.sc_tries = 0;
+        inc(if ok { &mut o.n_delivered } else { &mut o.n_refused });
+        self.push_over();
         if ok {
-            inc(&mut o.n_delivered);
             vout!(
                 self,
                 fx,
@@ -1047,7 +1072,6 @@ impl Vnet {
                 self.mms_taken(start);
             }
         } else {
-            inc(&mut o.n_refused);
             vout!(
                 self,
                 fx,
