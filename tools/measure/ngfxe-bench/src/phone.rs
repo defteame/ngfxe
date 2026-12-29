@@ -130,6 +130,14 @@ impl Timed {
         Ok(t)
     }
 
+    /// Every access of the engine's MPU to a model ends its batch, also one that moved nothing: the same run, slower.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn every_access(&mut self) {
+        if let AnyNode::Omap1(e) = self.a.machine.node_mut(1) {
+            e.fab_mut().quiet = false;
+        }
+    }
+
     /// The machine's step count.
     pub(crate) fn steps(&self) -> u64 {
         self.a.machine.steps()
@@ -240,9 +248,10 @@ fn clock() -> String {
     }
 }
 
-/// `phone NOR NAND --to SECONDS [--keys LIST] [--shots FOLDER] [--copies SECONDS,...]`: each second of the phone's time
-/// with the host's clock at its end, the machine's thread's and the whole process's processor time, and the counts. The
-/// pictures are kept and the copies of the machine timed between the seconds, three at each of `--copies`.
+/// `phone NOR NAND --to SECONDS [--keys LIST] [--shots FOLDER] [--copies SECONDS,...] [--every-access]`: each second of
+/// the phone's time with the host's clock at its end, the machine's thread's and the whole process's processor time, and
+/// the counts. The pictures are kept and the copies of the machine timed between the seconds, three at each of
+/// `--copies`, with the sum of its whole state. `--every-access` lets no access go on without a device phase.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn main(args: &[String]) -> Result<(), String> {
     let value = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
@@ -262,6 +271,9 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
         &value("--keys").unwrap_or_default(),
         Some(spawn),
     )?;
+    if args.iter().any(|a| a == "--every-access") {
+        t.every_access();
+    }
     let cpu = || {
         let ns = |n: Option<u64>| n.unwrap_or(0) as f64 / 1e6;
         (
