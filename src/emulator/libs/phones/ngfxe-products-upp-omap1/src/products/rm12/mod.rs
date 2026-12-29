@@ -23,8 +23,8 @@
 //!
 //! **Not written**:
 //! - Its boards with the later chips.
-//! - The amplifier, an LM4855 on the engine's McBSP2, the Bluetooth chip, the USB supply and the camera, all on the
-//!   application engine.
+//! - The amplifier, an LM4855 on the engine's McBSP2, the Bluetooth chip and the USB supply, all on the application
+//!   engine.
 //! - The engine's 12 MHz crystal, read but with no role to write it in (a node's own reference is none of `ClockRole`'s).
 //! - Who listens to the engine's GPIO 4, which the loader drives high once the display has started: no sheet names it,
 //!   and nothing in the running software drives or reads it \[C:fw: 4.10.0, every use of the GPIO block\].
@@ -44,7 +44,7 @@ use ngfxe_desc::{
     Node, Part, PartRef, PointAt, Pose, PoseLight, Product, RadioSystem, TouchFilm,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_LF;
-use ngfxe_parts::{audio, fm, nor, omap1, power, rf, uem};
+use ngfxe_parts::{audio, camera, fm, nor, omap1, power, rf, uem};
 
 /// A citation of this product's catalog folder at the cell `$cell`.
 macro_rules! folder {
@@ -399,13 +399,36 @@ static R4448: Part = Part {
     ),
 };
 
+/// The camera module, on a flex to the connector X4420. A converter (N4434, an STCCP27 without registers) puts its serial
+/// pictures on the OMAP's camera interface, whose pins are its reset and its clock too, through the buffer D4405.
+static CAMERA: Part = Part {
+    refdes: Fact::Unknown("the parts list has the module's connector alone, X4420"),
+    fit: Fitment::One(PartRef::CameraModule(&camera::TCM8112MD_4858067)),
+    attach: &[Attach::Omap1(Omap1Point::Camera {
+        address: Fact::c(
+            0x3C,
+            "survey:7710 (the software, 4.10.0: its campdd.pdd talks to address 0x3C) [C:fw]",
+        ),
+        identity: None,
+        supplies: Some(Fact::c(
+            [12, 6],
+            "doc:rm12/Iss1/07-rm-12-sysmod p. 13 (V25_CAM from N4203 by GPIO(12), V15_CAM from N4204 by GPIO(6)); \
+             survey:7710 (the software, 4.10.0: its campdd.pdd sets both, 12 first) [C:fw]",
+        )),
+    })],
+    ev: Ev::c(folder!(
+        "parts.camera: 'serial CCP out of the module ... -> N4434 CCP STCCP27 ... serial-to-parallel converter -> \
+         OMAP1510 parallel camera port' (the baseband chapter p. 19; doc:rm12/Schematics_4.0 p. 11)"
+    )),
+};
+
 /// The application engine: HELEN V1 OMAP1510. Its rails are discrete regulators the modem's UEM enables, so it lists no
 /// companion.
 pub static APE: Node = Node {
     id: "ape",
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
-    parts: &[&D5000, &D5080, &LCD, &N4400, &N4100, &N5200, &N4423, &R4448],
+    parts: &[&D5000, &D5080, &LCD, &N4400, &N4100, &N5200, &N4423, &R4448, &CAMERA],
     links: &[],
     lights: &[],
 };

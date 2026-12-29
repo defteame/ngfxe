@@ -1138,10 +1138,11 @@ items:
       - "ngfxe-parts::camera::MX_4858045"
   - id: "camera-omap"
     status: "modelled"
-    model: "ngfxe-part-camera::tcm8100, the 9500's VGA module, on the OMAP1510's camera interface, ngfxe-ip-omap::omap1::camera, in ngfxe-node-omap1; the 7710's module is not there yet"
+    model: "ngfxe-part-camera::tcm8100, the 9500's VGA module, and ngfxe-part-camera::tsb_mx, the 7710's with a JPEG coder of its own, on the OMAP1510's camera interface, ngfxe-ip-omap::omap1::camera, in ngfxe-node-omap1"
     lands_in: null
     code:
       - "ngfxe-parts::camera::TCM8100MD_4858041"
+      - "ngfxe-parts::camera::TCM8112MD_4858067"
       - "ngfxe-ip-omap::omap1::camera::Camera"
   - id: "bt102-bc02"
     status: "part-model"

@@ -144,3 +144,21 @@ pub static MX_4858045: CameraModulePart = CameraModulePart {
         wd2_builds!("the camera driver's largest picture, size 0 of the sensor's picture register"),
     ),
 };
+
+/// The 7710's camera module: the sensor of [`MX_4858045`] with its JPEG coder, its pictures sent on a serial line to a
+/// converter (N4434, an STCCP27) that puts them on the eight lines of the OMAP's camera interface.
+pub static TCM8112MD_4858067: CameraModulePart = CameraModulePart {
+    title: "1.3M CAMERA MOD. FLEX CON TCM8112MD",
+    nokia_code: Fact::c(4_858_067, ape_touch_spares!("('1.3M CAMERA MOD. FLEX CON TCM8112MD')")),
+    sensor: Fact::c(
+        "M-X",
+        ape_touch_builds!(
+            "(the software, 4.10.0: its campdd.pdd names its sensor 'TSB' 'M-X', with the registers, the picture lengths \
+             and the zoom steps of 4858045's driver) [C:fw]"
+        ),
+    ),
+    size: Fact::c(
+        CellSize { w: 1152, h: 864 },
+        ape_touch_manual!("06", "troubleshooting p. 74 (1152 x 864)"),
+    ),
+};
