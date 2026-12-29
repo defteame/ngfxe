@@ -11,6 +11,7 @@ import { MockCore } from "@ngfxe/core/mock";
 import { REPOSITORY } from "@ngfxe/brand/project";
 import type { ShortcutInfo, Support } from "../../core/types";
 import { DEMO_SUPPORT } from "../../core/mock";
+import { EARLY_TITLE, EARLY_WORDS } from "../early/words";
 import { SERVICES_TITLE } from "../messages/services";
 import { OTA_OFFER } from "../messages/ota";
 import { CONTENT, INTERNET, NETWORK, RELAY, SEND } from "../options/internet";
@@ -163,6 +164,12 @@ describe("the quick guide", () => {
     expect(android).not.toContain("browser");
     expect(android).not.toContain("Phone content");
     for (const t of [web, desktop, android]) expect(t).toContain("Settings › Storage… shows what is kept here");
+  });
+
+  it("says that the Android app is an early version and what is slow in it, no other host", () => {
+    const what = (place: "android" | "desktop" | "browser") => text(quickGuide(facts({ place })), "what");
+    expect(what("android")).toContain(`${EARLY_TITLE} ${EARLY_WORDS}`);
+    for (const place of ["desktop", "browser"] as const) expect(what(place)).not.toContain(EARLY_TITLE);
   });
 
   it("links to the repository's guide and phones' page", () => {

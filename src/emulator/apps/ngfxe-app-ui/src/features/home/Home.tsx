@@ -27,6 +27,7 @@ import { HomeBar, usePageColumn } from "../chrome";
 import { useApp, useAppStore, usePicks } from "../../store/context";
 import { InstallOffer } from "../pwa";
 import { ClosedLine } from "./ClosedLine";
+import { EarlyCard, useEarlyCard } from "./EarlyCard";
 import { GoneNote } from "./GoneNote";
 import { ImageRows } from "./ImageRows";
 import { ModelPicture } from "./ModelPicture";
@@ -273,17 +274,20 @@ function Unrunnable() {
 
 /** Home's notes at its head, one group of quiet cards close together: the phones whose files the browser deleted
  *  (`./GoneNote.tsx`) and the line of a page the browser closed while a phone ran (`./ClosedLine.tsx`), both in a browser
- *  alone, the offer to install the page (`../pwa/InstallOffer.tsx`), a browser's privacy notice, then the vote's card
- *  (`./VoteCard.tsx`); nothing where none shows (an app, its card closed). */
+ *  alone, the offer to install the page (`../pwa/InstallOffer.tsx`), a browser's privacy notice, the Android app's word
+ *  of its early version (`./EarlyCard.tsx`), then the vote's card (`./VoteCard.tsx`); nothing where none shows (an app,
+ *  its cards closed). */
 function Notes() {
   const closed = useApp((s) => s.voteCardClosed);
-  if (closed && !inBrowser(privacyPlace())) return null;
+  const early = useEarlyCard();
+  if (closed && !early && !inBrowser(privacyPlace())) return null;
   return (
     <div className="flex flex-col gap-3">
       <GoneNote />
       <ClosedLine />
       <InstallOffer />
       <PrivacyNotice />
+      <EarlyCard />
       <VoteCard />
     </div>
   );

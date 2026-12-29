@@ -14,6 +14,7 @@
 // phones' page it links to are the repository's (`GUIDE_URL`, `PHONES_URL`).
 
 import { REPOSITORY } from "@ngfxe/brand/project";
+import { EARLY_TITLE, EARLY_WORDS } from "../early/words";
 
 import type { Host } from "../../core/env";
 import type { ShortcutInfo, Support } from "../../core/types";
@@ -112,6 +113,7 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
           "ngfxe runs a Nokia phone's own firmware, unmodified, on emulated hardware. The operator's network is " +
             "emulated too, so the phone can call, send messages and go online.",
         ],
+        ...(f.place === "android" ? [[`${EARLY_TITLE} ${EARLY_WORDS}`]] : []),
       ],
     },
     {
@@ -156,7 +158,9 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
           ...(f.standIn.length === 0
             ? []
             : [
-                ` On the ${inLine(f.standIn)} a faster stand-in (HLE) can replace it, for slower computers. It has no ` +
+                ` On the ${inLine(f.standIn)} a faster stand-in (HLE) can replace it, for slower ${
+                  f.place === "android" ? "devices" : "computers"
+                }. It has no ` +
                   "speech codec: your microphone is heard only by the echo test, and the voice recorder records " +
                   "silence. Choose it under ",
                 ui("DSP"),

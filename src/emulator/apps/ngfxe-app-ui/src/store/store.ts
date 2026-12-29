@@ -89,6 +89,7 @@ import { premadeSlice } from "./premade";
 import { privacySlice } from "./privacy";
 import { closedPageSlice } from "./closedPage";
 import { phoneNotes } from "./gonePhones";
+import { earlyCardSlice } from "./earlyCard";
 import { voteCardSlice } from "./voteCard";
 import { tryItSlice } from "./tryIt";
 import { COUNTS_KEY } from "./counts";
@@ -939,6 +940,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       ...tryItSlice(core, set, get, deps.prefs),
       ...privacySlice(deps.prefs),
       ...voteCardSlice(set, deps.prefs),
+      ...earlyCardSlice(set, deps.prefs),
       ...closedPageSlice(set),
       gonePhones: [],
       closeGone() {
