@@ -11,9 +11,10 @@
 //! **Behind the keyboard's controller** ([`KeyWire::Controller`]): the keys named `kb-`, each by the byte the
 //! controller sends for its press, whose bits 7:1 are its number \[C:fw: the table of `EKeyb.dll`, 05.22, at
 //! `0x5009A7C8`, by the scan codes it gives them\]. Its eight application buttons carry the scan codes
-//! `EStdKeyApplication0` to `7`; which is which is read from their places, the columns the other rows' keys are in,
-//! left to right \[D\]. The joystick's push is `kb-stick`; its other four scan codes, `EStdKeyDevice6` to `9`, are its
-//! directions, and which is which is not read (`kb-stick1` to `4`).
+//! `EStdKeyApplication0` to `7` in the order they stand in: Desk, Telephone, Messaging, Web, Contacts, Documents,
+//! Calendar and My own, each named by the program it opens \[C:run\]. The joystick's push is `kb-stick`. Its directions
+//! have the scan codes `EStdKeyDevice6` to `9`: left, right and down by where they move the selection on the desk
+//! \[C:run\], and up by what is left \[D\], as it moved nothing from the top row.
 
 use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, NavKey, PmicInput};
 
@@ -122,13 +123,13 @@ pub(super) static KEYPAD: Keypad = Keypad {
         cover!("0", 5, 3),
         cover!("#", 5, 4),
         qwerty!("kb-desk", 0x3E),
-        qwerty!("kb-telephone", 0x3C),
-        qwerty!("kb-messaging", 0x3A),
-        qwerty!("kb-web", 0x38),
-        qwerty!("kb-contacts", 0x30),
-        qwerty!("kb-documents", 0x32),
+        qwerty!("kb-telephone", 0x3A),
+        qwerty!("kb-messaging", 0x38),
+        qwerty!("kb-web", 0x32),
+        qwerty!("kb-contacts", 0x36),
+        qwerty!("kb-documents", 0x3C),
         qwerty!("kb-calendar", 0x34),
-        qwerty!("kb-myown", 0x36),
+        qwerty!("kb-myown", 0x30),
         qwerty!("kb-esc", 0x4E),
         qwerty!("kb-1", 0x4C),
         qwerty!("kb-2", 0x4A),
@@ -188,10 +189,10 @@ pub(super) static KEYPAD: Keypad = Keypad {
         qwerty!("kb-left", 0x86),
         qwerty!("kb-right", 0x88),
         qwerty!("kb-stick", 0x80),
-        qwerty!("kb-stick1", 0xA8),
-        qwerty!("kb-stick2", 0xAA),
-        qwerty!("kb-stick3", 0xBA),
-        qwerty!("kb-stick4", 0xBC),
+        qwerty!("kb-stick-left", 0xA8),
+        qwerty!("kb-stick-right", 0xAA),
+        qwerty!("kb-stick-up", 0xBA),
+        qwerty!("kb-stick-down", 0xBC),
     ],
     titles: &[],
     places: &[],
