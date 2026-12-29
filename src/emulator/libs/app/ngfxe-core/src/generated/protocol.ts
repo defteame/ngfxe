@@ -8726,13 +8726,6 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "keyboard": true
     },
     {
-      "code": "Backquote",
-      "mods": 0,
-      "target": "kb-esc",
-      "text": "Backquote",
-      "keyboard": true
-    },
-    {
       "code": "Tab",
       "mods": 0,
       "target": "kb-tab",

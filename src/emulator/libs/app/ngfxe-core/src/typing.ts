@@ -37,7 +37,8 @@ export function characterOf(e: KeyboardEvent, mac: boolean): string | undefined 
   if (e.key === "Dead") {
     return ACCENT;
   }
-  return Array.from(e.key).length === 1 ? e.key : undefined;
+  // a layout's no-break spaces are spaces: a phone's keyboard has one
+  return Array.from(e.key).length === 1 ? e.key.replace(/\p{Zs}/u, " ") : undefined;
 }
 
 /** Whether a key-down is the right Alt of a layout with AltGr on Windows, which presses a left Ctrl before it that no
@@ -67,22 +68,29 @@ export function strokeOfSign(sign: string, holds: Holds): string | undefined {
   return sign === "-" ? "kb-zoom-out" : sign === "+" || sign === "=" ? "kb-zoom-in" : undefined;
 }
 
-/** What a character presses on the phone (`typing::Typing::aim`): a key, with the letter typed in the stead of another
- *  alphabet's (`instead`), or nothing. `place`: the phone key the key map gives the computer's. */
+/** Whether a character is a letter of another alphabet than the Latin one (`typing::of_another_alphabet`). */
+const ofAnotherAlphabet = (sign: string): boolean => /^(?=\p{Alphabetic})[^\0-\u036f\u1e00-\u1eff]$/u.test(sign);
+
+/** What a character presses on the phone (`typing::Typing::aim`): a key, with what is typed in the stead of another
+ *  alphabet's letter (`instead`), or nothing. `place`: the phone key the key map gives the computer's. */
 export function aimOf(typing: Typing, sign: string, place: number | null, holds: Holds): { instead?: string } | null {
   const key = {};
   if (typesSign(typing, sign)) {
     return key;
   }
-  if (((holds.ctrl || holds.third) && /^[A-Za-z0-9]$/.test(sign)) || place === null) {
+  const own = typing.keys.find((k) => k.key === place);
+  if (((holds.ctrl || holds.third) && /^[A-Za-z0-9]$/.test(sign)) || own === undefined) {
     return null;
   }
-  const own = typing.keys.find((k) => k.key === place);
-  if (!/\p{Alphabetic}/u.test(sign)) {
-    const stays = own === undefined ? !holds.shift : sign === ACCENT && own.alone === "'";
-    return stays ? key : null;
+  if (holds.third) {
+    // the phone's own third sign there; with Shift that with both, or the one over a figure or a sign
+    const over = own.both === undefined && !/\p{Alphabetic}/u.test(own.alone) ? own.shift : own.both;
+    return (holds.shift ? over : own.third) === undefined ? null : key;
   }
-  if (own === undefined || holds.third || !/[A-Za-z]/.test(own.alone)) {
+  if (sign === ACCENT) {
+    return own.alone === "'" ? key : null;
+  }
+  if (!ofAnotherAlphabet(sign)) {
     return null;
   }
   return holds.ctrl ? key : { instead: (/\p{Uppercase}/u.test(sign) ? own.shift : undefined) ?? own.alone };

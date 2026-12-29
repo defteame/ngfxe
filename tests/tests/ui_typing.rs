@@ -429,18 +429,19 @@ fn keys_drawn_fast_arrive_whole() {
     }
 }
 
-/// A letter of another alphabet is the Latin one at its place, and a sign the phone lacks is left out: no other stands
-/// in its stead.
+/// A letter of another alphabet is what the phone's key at its place types, and a sign the phone lacks is left out: no
+/// other stands in its stead.
 #[test]
 fn a_sign_the_phone_lacks_is_no_other_sign() {
     assert_eq!(typed("Ukrainian", "Привіт, світе №1"), "Ghbdsn, cdsnt 1");
-    // the letters on the phone's keys for signs: х, ї, ж, є, б, ю
-    assert_eq!(typed("Ukrainian", "хїжєбю Ґ"), " ");
+    // the letters on the phone's keys for signs; ї and ґ are where it has none
+    assert_eq!(typed("Ukrainian", "хжєбю їҐ ХЖЄБЮ"), "[;',.  ]:\"<>");
     assert_eq!(typed("German", "§1 für 90°"), "1 für 90");
     assert_eq!(typed("UK", "£5 ¬"), "5 ");
 }
 
-/// Every sign of each layout, one by one: the phone types it, or another alphabet's Latin letter, or nothing.
+/// Every sign of each layout, one by one: the phone types it, or for another alphabet's letter and with AltGr what its
+/// own key there has, or nothing.
 #[test]
 fn every_key_of_every_layout_types_its_sign_or_none() {
     let phone = communicator();
@@ -448,7 +449,7 @@ fn every_key_of_every_layout_types_its_sign_or_none() {
     let mut seen = 0;
     for (name, layout) in layouts() {
         for (code, signs) in &layout {
-            for sign in signs.iter().filter(|s| *s != "Dead") {
+            for (level, sign) in signs.iter().enumerate().filter(|(_, s)| *s != "Dead") {
                 let mut desk = Desk::new(&phone);
                 desk.types(&BTreeMap::from([(code.clone(), signs.clone())]), sign, Pace::Apart);
                 let got = desk.read();
@@ -456,13 +457,21 @@ fn every_key_of_every_layout_types_its_sign_or_none() {
                 if typing.find(c).is_some() {
                     assert_eq!(&got, sign, "{name}: {code}");
                 } else if !got.is_empty() {
-                    let latin = got
-                        .chars()
-                        .all(|l| l.is_ascii_alphabetic() && l.is_uppercase() == c.is_uppercase());
-                    assert!(
-                        c.is_alphabetic() && latin && got.len() == 1,
-                        "{name}: {code} types {got} for {sign}"
-                    );
+                    let map = phone.input(&keymap::web_default_text(), Some(OPEN)).map().clone();
+                    let key = KeySpec::new(code.parse().expect("a key's name"), Mods::NONE);
+                    let there = map.lookup_reached(key, |_| true).map(|name| phone.key(name));
+                    let own = typing
+                        .keys
+                        .iter()
+                        .find(|k| Some(k.key) == there)
+                        .expect("a key of signs");
+                    let want = match level {
+                        2 => own.third.chars().next(),
+                        _ if c.is_uppercase() => own.shift,
+                        _ => Some(own.alone),
+                    };
+                    let another = level == 2 || c.is_alphabetic() && c > '\u{36f}';
+                    assert!(another && got.chars().eq(want), "{name}: {code} types {got} for {sign}");
                 }
                 seen += 1;
             }
@@ -550,6 +559,60 @@ fn home_delete_and_the_zoom_are_the_phones_own_strokes() {
     ] {
         let once = format!("kb-func+ {key}+ {key}- kb-func-");
         assert_eq!(press(&[ctrl], code, Some(sign)), twice(&once), "{sign}");
+    }
+}
+
+/// The right Alt is the phone's Chr whatever the computer's layout makes with it: a sign that the phone has is typed, and
+/// for any other the phone's own key there gives what it has with Chr, with Shift too the sign over a figure. A layout
+/// without AltGr gives no character with it.
+#[test]
+fn the_right_alt_reaches_the_signs_on_the_phones_keys() {
+    let phone = communicator();
+    let typed = |shift: bool, code: Code, sign: Option<char>| {
+        let mut desk = Desk::new(&phone);
+        desk.edge(Code::AltRight, None, true);
+        if shift {
+            desk.edge(Code::ShiftLeft, None, true);
+        }
+        desk.edge(code, sign, true);
+        desk.edge(code, None, false);
+        if shift {
+            desk.edge(Code::ShiftLeft, None, false);
+        }
+        desk.edge(Code::AltRight, None, false);
+        desk.run(1000);
+        desk.read()
+    };
+    for (shift, code, signs, want) in [
+        // Linux's Ukrainian and Russian layouts give these; none is a Russian layout's on Windows
+        (false, Code::KeyE, ['ў', 'є'], "é"),
+        (true, Code::KeyE, ['Ў', 'Є'], "É"),
+        (true, Code::Digit2, ['’', '‟'], "@"),
+        (true, Code::Digit3, ['§', '£'], "#"),
+        (false, Code::Digit5, ['‰', '½'], "^"),
+        (false, Code::Slash, ['…', '¿'], "\\"),
+        (false, Code::Quote, ['э', '´'], "~"),
+        (true, Code::BracketLeft, ['‘', '«'], "]"),
+        (false, Code::Digit2, ['²', '@'], ""),
+    ] {
+        let [first, second] = signs;
+        let none = typed(shift, code, None);
+        assert_eq!(typed(shift, code, Some(first)), want, "{code} {first}");
+        if second != '@' {
+            assert_eq!(typed(shift, code, Some(second)), want, "{code} {second}");
+        }
+        // with no character the key goes with Chr all the same
+        assert_eq!(none, want, "{code}");
+    }
+    let phone_edges = |typed: Option<char>| {
+        let mut input = phone.input(&keymap::web_default_text(), Some(OPEN));
+        let _ = input.pc_key(Code::AltRight, Mods::NONE, None, true, false);
+        let _ = input.pc_key(Code::Space, Mods::NONE, typed, true, false);
+        spelt(&phone, &input.take_edges())
+    };
+    // the display's light, by either kind of layout
+    for sign in [None, Some(' ')] {
+        assert_eq!(phone_edges(sign), "kb-func+ kb-space+");
     }
 }
 
@@ -759,15 +822,12 @@ fn a_drawn_key_is_a_capital_while_the_pc_holds_shift() {
     }
 }
 
-/// The keys that type nothing press the phone's by their place: Escape its Esc, and an accent, which waits for its
-/// letter, the same on the key left of 1.
+/// The keys that type nothing press the phone's by their place.
 #[test]
 fn a_key_that_types_nothing_goes_by_its_place() {
     let phone = communicator();
     for (code, typed, name) in [
         (Code::Escape, None, "kb-esc"),
-        (Code::Backquote, Some('`'), "kb-esc"),
-        (Code::Backquote, Some(ACCENT), "kb-esc"),
         (Code::Enter, None, "kb-enter"),
         (Code::Tab, None, "kb-tab"),
         (Code::Backspace, None, "kb-backspace"),

@@ -433,6 +433,13 @@ impl Input {
             return t.aim(sign, key, holds).map(|a| self.press_key(t, a.key, a.level));
         }
         let held = self.held_modifiers();
+        // a layout without AltGr gives no character with the key for the third signs held
+        if let (Some(Place::Key(key)), Some(t)) = (place, self.keyboard_now())
+            && let Holds { shift, third: true, .. } = self.holds(t)
+            && let Some(a) = t.third_at(key, shift)
+        {
+            return Some(self.press_key(t, a.key, a.level));
+        }
         Some(match place? {
             Place::Key(key) => Press {
                 key,

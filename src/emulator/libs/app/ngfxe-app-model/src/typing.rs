@@ -9,10 +9,12 @@
 //! - a sign of the table presses its key with exactly the phone's modifiers it needs, and as many times as it takes,
 //!   whatever Shift and AltGr the PC needed for it;
 //! - with the phone's Ctrl or its key for the third signs held, a letter or a digit presses its key, held with them:
-//!   a command, or a function of the phone's;
-//! - a letter of another alphabet presses the letter's key at its place ([`crate::keymap`]), as a capital or a small one;
-//! - a sign the table lacks, not a letter, typed without Shift, presses the key at its place where that key types
-//!   nothing (Esc, on the key left of 1);
+//!   a command, or a function of the phone's. So does the space bar with the key for the third signs;
+//! - with that key held, a sign the table lacks is the third sign of the phone's key at its place ([`crate::keymap`]),
+//!   with Shift too the one that the phone has there with both, or else with Shift: what is printed on the phone's key,
+//!   for a layout whose own third signs are others;
+//! - a letter of another alphabet presses the key at its place, as a capital or a small one, though that types a sign:
+//!   the phone's key is where the person finds it;
 //! - any other sign presses nothing: another sign in its stead would be a mistake that a person has to find.
 //!
 //! A key that types no character (Enter, an arrow) isn't asked here: it goes by its place.
@@ -108,6 +110,21 @@ pub struct Aim {
     pub instead: Option<char>,
 }
 
+/// Key `key` with the modifiers that the person holds.
+const fn as_held(key: usize) -> Aim {
+    Aim {
+        key,
+        level: Level::Held,
+        instead: None,
+    }
+}
+
+/// Whether a character is a letter of another alphabet than the Latin one: Greek and those after it, but for the
+/// second block of Latin letters.
+fn of_another_alphabet(sign: char) -> bool {
+    sign.is_alphabetic() && sign >= '\u{370}' && !('\u{1e00}'..='\u{1eff}').contains(&sign)
+}
+
 impl Typing {
     /// The key that types `sign` and the modifiers it needs: the way with the fewest presses.
     #[must_use]
@@ -145,13 +162,8 @@ impl Typing {
     /// the key map gives the PC key, `holds` what the person holds with it.
     #[must_use]
     pub fn aim(&self, sign: char, place: Option<usize>, holds: Holds) -> Option<Aim> {
-        let as_held = |key| Aim {
-            key,
-            level: Level::Held,
-            instead: None,
-        };
         let found = self.find(sign);
-        if (holds.ctrl || holds.third) && sign.is_ascii_alphanumeric() {
+        if (holds.ctrl || holds.third) && sign.is_ascii_alphanumeric() || holds.third && sign == ' ' {
             return found.map(|(key, _)| as_held(key));
         }
         if let Some((key, level)) = found {
@@ -162,31 +174,51 @@ impl Typing {
             });
         }
         let key = place?;
-        let own = self.keys.iter().find(|k| k.key == key);
-        if !sign.is_alphabetic() {
-            // a layout that has the apostrophe as an accent (US International) has it where the phone has it
-            let stays = own.map_or(!holds.shift, |k| sign == ACCENT && k.alone == '\'');
-            return stays.then(|| as_held(key));
+        if holds.third {
+            return self.third_at(key, holds.shift);
         }
-        let own = own.filter(|k| k.alone.is_ascii_alphabetic() && !holds.third)?;
+        let own = self.keys.iter().find(|k| k.key == key)?;
+        if sign == ACCENT {
+            // a layout that has the apostrophe as an accent (US International) has it where the phone has it
+            return (own.alone == '\'').then(|| as_held(key));
+        }
+        if !of_another_alphabet(sign) {
+            return None;
+        }
         if holds.ctrl {
             return Some(as_held(key));
         }
-        let (level, letter) = match own.shift {
+        let (level, typed) = match own.shift {
             Some(capital) if sign.is_uppercase() => (Level::Shift, capital),
             _ => (Level::Alone, own.alone),
         };
         Some(Aim {
             key,
             level,
-            instead: Some(letter),
+            instead: Some(typed),
+        })
+    }
+
+    /// What key `key` presses with the key for the third signs held, and `shift` with it: its third sign; with Shift the
+    /// one it has with both, or else its sign over a figure or a sign. `None` where it has none of these.
+    #[must_use]
+    pub fn third_at(&self, key: usize, shift: bool) -> Option<Aim> {
+        let own = self.keys.iter().find(|k| k.key == key)?;
+        let list = if shift { &own.both } else { &own.third };
+        if !list.is_empty() {
+            return Some(as_held(key));
+        }
+        let over = own.shift.filter(|_| shift && !own.alone.is_alphabetic());
+        over.map(|_| Aim {
+            level: Level::Shift,
+            ..as_held(key)
         })
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{ACCENT, Aim, Holds, KeySigns, Level, Typing};
+    use super::{ACCENT, Holds, KeySigns, Level, Typing};
 
     /// A keyboard of seven keys, each with its index: `a` with two accents 0, `2` with `@` and the euro 1, the apostrophe
     /// 2, Esc 3, Shift 4, Chr 5 and Ctrl 6.
@@ -246,22 +278,13 @@ mod tests {
     #[test]
     fn a_sign_the_phone_lacks_presses_no_other_sign() {
         let t = typing();
-        // on the key of another sign, on a letter's, on no key of the phone's
-        for place in [Some(1), Some(0), Some(2), None] {
-            assert_eq!(t.aim('№', place, NONE), None);
-        }
-        // on a key that types nothing it is that key's: Esc, left of 1
-        let esc = Some(Aim {
-            key: 3,
-            level: Level::Held,
-            instead: None,
-        });
-        for sign in ['`', '^', ACCENT] {
-            assert_eq!(t.aim(sign, Some(3), NONE), esc);
+        // on the key of another sign, on a letter's, on one that types nothing, on no key of the phone's
+        for place in [Some(1), Some(0), Some(2), Some(3), None] {
+            for sign in ['№', '`', 'å', 'µ'] {
+                assert_eq!(t.aim(sign, place, NONE), None, "{sign}");
+            }
         }
         assert_eq!(t.aim('ё', Some(3), NONE), None, "a letter is no Esc");
-        let shift = Holds { shift: true, ..NONE };
-        assert_eq!(t.aim('°', Some(3), shift), None, "nor is a sign over another");
         // an accent waits for its letter, but for the apostrophe's key
         assert_eq!(t.aim(ACCENT, Some(1), NONE), None);
         assert_eq!(t.aim(ACCENT, Some(2), NONE).map(|a| a.key), Some(2));
@@ -274,8 +297,28 @@ mod tests {
         assert_eq!(aim('ф', Some(0), NONE), Some((0, Level::Alone, Some('a'))));
         assert_eq!(aim('Ф', Some(0), NONE), Some((0, Level::Shift, Some('A'))));
         assert_eq!(aim('ф', Some(0), CTRL), Some((0, Level::Held, None)), "Ctrl+A");
-        // on a sign's key, or made with AltGr, nothing
-        assert_eq!(aim('ж', Some(1), NONE), None);
-        assert_eq!(aim('µ', Some(0), THIRD), None);
+        // where the phone has a sign, that sign
+        assert_eq!(aim('є', Some(2), NONE), Some((2, Level::Alone, Some('\''))));
+        assert_eq!(aim('Є', Some(2), NONE), Some((2, Level::Shift, Some('"'))));
+    }
+
+    /// AltGr of a layout whose own third signs the phone lacks: what the phone's key at the place has.
+    #[test]
+    fn a_third_sign_the_phone_lacks_is_its_own_at_the_place() {
+        let t = typing();
+        let both = Holds { shift: true, ..THIRD };
+        let aim = |sign, place, holds| t.aim(sign, Some(place), holds).map(|a| (a.key, a.level, a.instead));
+        for sign in ['µ', '¥', 'ў', ACCENT] {
+            assert_eq!(aim(sign, 0, THIRD), Some((0, Level::Held, None)), "{sign}");
+            assert_eq!(aim(sign, 0, both), Some((0, Level::Held, None)), "{sign}");
+            assert_eq!(aim(sign, 1, THIRD), Some((1, Level::Held, None)), "{sign}");
+            assert_eq!(
+                aim(sign, 1, both),
+                Some((1, Level::Shift, None)),
+                "{sign}: the sign over the figure"
+            );
+            assert_eq!(aim(sign, 2, THIRD), None, "{sign}: a key with no third sign");
+            assert_eq!(aim(sign, 3, THIRD), None, "{sign}: a key that types none");
+        }
     }
 }

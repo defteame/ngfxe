@@ -8,23 +8,20 @@
 // (`./commands.ts`): the page's own as `PAGE_KEYS` binds them, a window command by the name the core's key map gives
 // the key.
 //
-// On a phone with a keyboard a key goes by the character it types, whatever the computer's layout. One that the phone's
-// keyboard lacks is said on the hint line, since nothing on the phone shows why the key did nothing; the letters of
-// another alphabet, which type the Latin ones at their place, once for a phone. An accent key types nothing: a browser
-// tells neither which accent it is nor the letter with it, so the line says where the phone has them. A phone that is
-// written on with a pen has no key for a letter at all, and says so once. One that stands closed over its keyboard has
-// the keys of a telephone: a letter presses none of them, since the word is meant for the keyboard inside, and the line
-// says what to do; a line that a person wrote for the key counts as ever. The key that moves a phone's lid is the
-// page's, wherever the phone's key map leaves it.
+// On a phone with a keyboard a key goes by the character it types, whatever the computer's layout. A key that doesn't
+// type it there is answered on the app's line (`../model/input/keyHints.ts`), since nothing on the phone shows why. A
+// phone that stands closed over its keyboard has the keys of a telephone: a letter presses none of them, since the word
+// is meant for the keyboard inside, and the line says what to do; a line that a person wrote for the key counts as ever.
+// The key that moves a phone's lid is the page's, wherever the phone's key map leaves it.
 
-import { ACCENT, SHORTCUT_NAMES, bringsCtrl, characterOf, onMac } from "@ngfxe/core";
+import { SHORTCUT_NAMES, bringsCtrl, characterOf, onMac } from "@ngfxe/core";
 
 import { boundTo } from "@ngfxe/ui-kit/registry";
-import type { Core, Face, KeyVerdict, WindowCommand } from "../core/types";
+import type { Core, WindowCommand } from "../core/types";
 import type { AppStore, PhoneSession } from "../store/store";
+import { hintOfLacks, hintOfPen, hinter } from "../model/input/keyHints";
 import { isModifier, routeFor } from "../model/input/keyRoute";
 import { keyboardInside, OPEN_TO_TYPE } from "../model/skin/inside";
-import { hasTypingKeys, keyInfo } from "../model/skin/keys";
 import { APP_COMMANDS, contextNow } from "./commands";
 import { PAGE_KEYS, PHONE_PAGE_KEYS } from "./paletteCommands";
 
@@ -35,36 +32,14 @@ function windowCommand(name: string): WindowCommand | undefined {
   return COMMANDS.has(name) ? (name as WindowCommand) : undefined;
 }
 
-/** Whether a phone's text is written on its display alone. */
-const isWrittenOn = (face: Pick<Face, "names" | "displays">): boolean =>
-  face.displays.some((d) => d.touch === true) && !hasTypingKeys(face);
-
-/** What an accent key is answered with: the phone lists the letters with accents when its Chr key is tapped alone. */
-function accentWords({ names, typing }: Pick<Face, "names" | "typing">): string {
-  const third = typing === undefined ? undefined : keyInfo(names[typing.third] ?? "")?.label;
-  const how = third === undefined ? "" : `: tap the phone's ${third} key and choose the letter`;
-  return `An accent key types nothing here${how}`;
-}
-
 /** Installs the listeners on a window; returns their removal. */
 export function installKeys(store: AppStore, core: Core, win: Window = window): () => void {
   const doc = win.document;
   const { platform } = win.navigator;
   const mac = onMac();
-  /** The phone whose person was told of another alphabet's letters, or that it has no letter keys. */
-  let told: string | null = null;
-  const sayLacks = ({ lacks, instead }: KeyVerdict, phone: string, face: Face) => {
-    if (lacks === undefined || (instead !== undefined && told === phone)) return;
-    if (instead !== undefined) told = phone;
-    const typed = instead === undefined ? "" : `: the key typed ${instead}`;
-    const text = lacks === ACCENT ? accentWords(face) : `This phone's keyboard has no ${lacks}${typed}`;
+  const hint = hinter((text) => {
     store.getState().showNotice({ text, error: false });
-  };
-  const sayWrittenOn = (typed: string | undefined, phone: string) => {
-    if (typed === undefined || !/^\p{L}$/u.test(typed) || told === phone) return;
-    told = phone;
-    store.getState().showNotice({ text: "This phone has no letter keys: write on its display", error: false });
-  };
+  });
 
   /** Whether a key-down types a letter on a phone whose keyboard is inside. */
   const lettersInside = (e: KeyboardEvent, typed: string | undefined, phone: Pick<PhoneSession, "face" | "pose">) =>
@@ -102,14 +77,14 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
       }
     } else if (inside) {
       if (!e.repeat) s.showNotice({ text: OPEN_TO_TYPE, error: false });
-    } else if (route === "phone" && !e.ctrlKey && !e.metaKey && isWrittenOn(p.face)) sayWrittenOn(typed, p.key);
+    } else if (route === "phone" && !e.ctrlKey && !e.metaKey) hint(hintOfPen(typed, p.face));
     // the skin editor, open over a running phone, has keys of its own
     const own = down && !e.repeat && !v.prevent && s.editing === null ? boundTo(e, PHONE_PAGE_KEYS) : null;
     if (own !== null && APP_COMMANDS.execute(own, contextNow(store))) {
       e.preventDefault();
       action = own;
     }
-    sayLacks(v, p.key, p.face);
+    hint(hintOfLacks(v, p.face, s.keymap?.bindings));
     s.noteKey({ code: e.code, down, repeat: e.repeat, route, prevented: e.defaultPrevented, action });
   };
   const keydown = (e: KeyboardEvent) => {

@@ -668,7 +668,7 @@ mod tests {
         // the text a page writes as its `keymap.ini`, LF line ends: its SHA-256, pinned, so the map a new user gets
         // changes only on purpose, and the hash a release had goes to `EARLIER` as it leaves here
         let hex = ngfxe_digest::sha256_hex(web_default_text().as_bytes());
-        assert_eq!(hex, "dfeefcd09ffad26d0456bcc77fbdf0693bc5894accc65f2b99afaa1bd8c73526");
+        assert_eq!(hex, "acc1248963bbc4a5d06175a564847e5ef47b0ba3986eac0bacc1334cc15f353e");
         assert!(
             !EARLIER.contains(&hex.as_str()),
             "today's map is among the earlier ones"

@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { running, runningStore, started, type Harness } from "../test/harness";
+import { HINT_APART_MS } from "../model/input/keyHints";
 import { installKeys } from "./keyListeners";
 
 let h: Harness;
@@ -344,33 +345,31 @@ describe("the page's keys", () => {
       expect(typed("MacIntel", "KeyL", { key: "@", altKey: true })).toBe("@");
     });
 
-    it("say which character the phone lacks, and another alphabet's letters once", () => {
-      const said = () => c.store.getState().notice?.text;
+    it("say that the phone lacks a sign, not at every key in a row, and once that its letters are Latin", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const show = vi.spyOn(c.store.getState(), "showNotice");
       const press = (lacks?: string, instead?: string) => {
+        show.mockClear();
         vi.spyOn(c.core, "keyboard").mockReturnValueOnce({ prevent: true, shortcut: null, lacks, instead });
         key(document.body, "KeyQ", true);
-        return said();
+        return show.mock.lastCall?.[0].text;
       };
-      expect(press()).toBeUndefined();
-      expect(press("й", "q")).toBe("This phone's keyboard has no й: the key typed q");
-      expect(press("ц", "w")).toBe("This phone's keyboard has no й: the key typed q");
-      expect(press("№")).toBe("This phone's keyboard has no №");
-    });
-
-    it("say where the phone has its accents when an accent key is pressed", () => {
-      const press = () => {
-        const verdict = { prevent: true, shortcut: null, lacks: "\u0301" };
-        vi.spyOn(c.core, "keyboard").mockReturnValueOnce(verdict);
-        key(document.body, "Equal", true, { key: "Dead" });
-        return c.store.getState().notice?.text;
-      };
-      expect(press()).toBe("An accent key types nothing here: tap the phone's Chr key and choose the letter");
-      // of a phone that tells of no such key, only that
-      const { phone } = c.store.getState();
-      if (!phone) throw new Error("no phone");
-      const { typing: _, ...face } = phone.face;
-      c.store.setState({ phone: { ...phone, face } });
-      expect(press()).toBe("An accent key types nothing here");
+      const sign = "Not on this phone's keyboard. Its own table of signs: right Alt";
+      try {
+        expect(press()).toBeUndefined();
+        expect(press("й", "q")).toBe("This phone's keyboard has Latin letters only");
+        expect(press("ц", "w")).toBeUndefined();
+        expect(press("№")).toBe(sign);
+        expect(press("\u0301")).toBeUndefined();
+        vi.setSystemTime(Date.now() + HINT_APART_MS);
+        expect(press("\u0301")).toBe(sign);
+        // no key of the computer's opens the table
+        c.store.setState({ keymap: null });
+        vi.setSystemTime(Date.now() + HINT_APART_MS);
+        expect(press("№")).toBe("Not on this phone's keyboard");
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

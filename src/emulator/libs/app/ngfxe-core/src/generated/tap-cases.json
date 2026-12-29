@@ -713,13 +713,6 @@
           "keyboard": true
         },
         {
-          "code": "Backquote",
-          "mods": 0,
-          "target": "kb-esc",
-          "text": "Backquote",
-          "keyboard": true
-        },
-        {
           "code": "Tab",
           "mods": 0,
           "target": "kb-tab",
@@ -1842,13 +1835,6 @@
           "mods": 0,
           "target": "kb-esc",
           "text": "Escape",
-          "keyboard": true
-        },
-        {
-          "code": "Backquote",
-          "mods": 0,
-          "target": "kb-esc",
-          "text": "Backquote",
           "keyboard": true
         },
         {
@@ -4696,7 +4682,7 @@
       ]
     },
     {
-      "name": "a letter of another alphabet types the Latin one at its place, and which one is said",
+      "name": "a letter of another alphabet types what the phone's key at its place does, and what is said",
       "macos": false,
       "phone": true,
       "keyboard": true,
@@ -4736,6 +4722,48 @@
               {
                 "cmd": "key",
                 "code": "KeyQ",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Quote",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "є",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Quote",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "є"
+              }
+            ],
+            "lacks": "є",
+            "instead": "'"
+          }
+        },
+        {
+          "code": "Quote",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Quote",
                 "mods": 0,
                 "down": false,
                 "repeat": false
@@ -4805,6 +4833,48 @@
           }
         },
         {
+          "code": "Quote",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "Є",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Quote",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "Є"
+              }
+            ],
+            "lacks": "Є",
+            "instead": "\""
+          }
+        },
+        {
+          "code": "Quote",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Quote",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
           "code": "ShiftRight",
           "down": false,
           "repeat": false,
@@ -4850,8 +4920,7 @@
                 "typed": "å"
               }
             ],
-            "lacks": "å",
-            "instead": "a"
+            "lacks": "å"
           }
         },
         {
@@ -4956,6 +5025,96 @@
           }
         },
         {
+          "code": "Slash",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "µ",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Slash",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "µ"
+              }
+            ],
+            "lacks": "µ"
+          }
+        },
+        {
+          "code": "Slash",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Slash",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Backquote",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "`",
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Backquote",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "`"
+              }
+            ],
+            "lacks": "`"
+          }
+        },
+        {
+          "code": "Backquote",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Backquote",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "with the right Alt a sign that the phone lacks is the phone's own there: its third sign, with Shift too the one over a figure; nothing, and said, where it has none",
+      "macos": false,
+      "phone": true,
+      "keyboard": true,
+      "steps": [
+        {
           "code": "AltRight",
           "down": true,
           "repeat": false,
@@ -4969,6 +5128,86 @@
                 "code": "AltRight",
                 "mods": 0,
                 "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyA",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "ф",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyA",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "ф"
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyA",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyA",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Digit4",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "¥",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Digit4",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "¥"
+              }
+            ]
+          }
+        },
+        {
+          "code": "Digit4",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Digit4",
+                "mods": 0,
+                "down": false,
                 "repeat": false
               }
             ]
@@ -5016,6 +5255,205 @@
           }
         },
         {
+          "code": "Space",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": " ",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Space",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": " "
+              }
+            ]
+          }
+        },
+        {
+          "code": "Space",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Space",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ShiftLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ShiftLeft",
+                "mods": 0,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyA",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "Ф",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyA",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "Ф"
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyA",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyA",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Digit2",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "’",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Digit2",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "’"
+              }
+            ]
+          }
+        },
+        {
+          "code": "Digit2",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Digit2",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyQ",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "Ą",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyQ",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "Ą"
+              }
+            ],
+            "lacks": "Ą"
+          }
+        },
+        {
+          "code": "KeyQ",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyQ",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ShiftLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ShiftLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
           "code": "AltRight",
           "down": false,
           "repeat": false,
@@ -5037,7 +5475,7 @@
       ]
     },
     {
-      "name": "a sign or an accent on the key of the phone's Esc presses Esc, but not one typed with Shift; an accent elsewhere, but for the apostrophe's key, nothing, and is said",
+      "name": "an accent key types nothing, and is said, but for the apostrophe's",
       "macos": false,
       "phone": true,
       "keyboard": true,
@@ -5047,49 +5485,9 @@
           "down": true,
           "repeat": false,
           "text_focus": false,
-          "typed": "`",
-          "expect": {
-            "prevent": true,
-            "shortcut": null,
-            "send": [
-              {
-                "cmd": "key",
-                "code": "Backquote",
-                "mods": 0,
-                "down": true,
-                "repeat": false,
-                "typed": "`"
-              }
-            ]
-          }
-        },
-        {
-          "code": "Backquote",
-          "down": false,
-          "repeat": false,
-          "text_focus": false,
-          "expect": {
-            "prevent": true,
-            "shortcut": null,
-            "send": [
-              {
-                "cmd": "key",
-                "code": "Backquote",
-                "mods": 0,
-                "down": false,
-                "repeat": false
-              }
-            ]
-          }
-        },
-        {
-          "code": "Backquote",
-          "down": true,
-          "repeat": false,
-          "text_focus": false,
           "typed": "́",
           "expect": {
-            "prevent": true,
+            "prevent": false,
             "shortcut": null,
             "send": [
               {
@@ -5100,67 +5498,8 @@
                 "repeat": false,
                 "typed": "́"
               }
-            ]
-          }
-        },
-        {
-          "code": "Backquote",
-          "down": false,
-          "repeat": false,
-          "text_focus": false,
-          "expect": {
-            "prevent": true,
-            "shortcut": null,
-            "send": [
-              {
-                "cmd": "key",
-                "code": "Backquote",
-                "mods": 0,
-                "down": false,
-                "repeat": false
-              }
-            ]
-          }
-        },
-        {
-          "code": "ShiftLeft",
-          "down": true,
-          "repeat": false,
-          "text_focus": false,
-          "expect": {
-            "prevent": true,
-            "shortcut": null,
-            "send": [
-              {
-                "cmd": "key",
-                "code": "ShiftLeft",
-                "mods": 0,
-                "down": true,
-                "repeat": false
-              }
-            ]
-          }
-        },
-        {
-          "code": "Backquote",
-          "down": true,
-          "repeat": false,
-          "text_focus": false,
-          "typed": "°",
-          "expect": {
-            "prevent": true,
-            "shortcut": null,
-            "send": [
-              {
-                "cmd": "key",
-                "code": "Backquote",
-                "mods": 0,
-                "down": true,
-                "repeat": false,
-                "typed": "°"
-              }
             ],
-            "lacks": "°"
+            "lacks": "́"
           }
         },
         {
@@ -5169,31 +5508,12 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": true,
+            "prevent": false,
             "shortcut": null,
             "send": [
               {
                 "cmd": "key",
                 "code": "Backquote",
-                "mods": 0,
-                "down": false,
-                "repeat": false
-              }
-            ]
-          }
-        },
-        {
-          "code": "ShiftLeft",
-          "down": false,
-          "repeat": false,
-          "text_focus": false,
-          "expect": {
-            "prevent": true,
-            "shortcut": null,
-            "send": [
-              {
-                "cmd": "key",
-                "code": "ShiftLeft",
                 "mods": 0,
                 "down": false,
                 "repeat": false
