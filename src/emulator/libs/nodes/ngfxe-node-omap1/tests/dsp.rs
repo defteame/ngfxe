@@ -331,6 +331,16 @@ fn half(n: &Omap1Node, at: u32) -> u16 {
     u16::from_le_bytes(n.fab().peek(at, 2).unwrap().try_into().unwrap())
 }
 
+/// `n` as `sections` have it.
+fn set_back(n: &mut Omap1Node, sections: &[(String, Vec<u8>)]) {
+    for (i, (_, s)) in sections.iter().enumerate() {
+        let mut r = Loader::new("a node's section", s);
+        n.visit_section(i, &mut r);
+        assert_eq!((r.remaining(), r.into_error()), (0, None));
+    }
+    n.loaded();
+}
+
 /// Every section's name and bytes.
 fn saved(n: &mut Omap1Node) -> Vec<(String, Vec<u8>)> {
     let names: Vec<String> = n.sections().iter().map(|s| s.name.to_string()).collect();
@@ -436,6 +446,182 @@ fn a_cache_clear_shows_the_dsp_the_code_the_mpu_loaded() {
         poke(&mut n, SDRAM_BASE + 0x82, 0x3C29);
         run(&mut n, ms(2));
         assert_eq!(half(&n, TICKS).swap_bytes(), seen, "{then:X?}");
+    }
+}
+
+/// A function in the subsystem's RAM that the DSP has called often, its block made: the DSP's DMA lays another over it,
+/// and the next call runs that.
+#[test]
+fn the_dsp_runs_the_code_its_dma_brought() {
+    const FUNCTION: u32 = 0x0600;
+    let mut code = [0x6C, 0x00, 0x06, 0x00].repeat(200); // CALL #000600h
+    code.extend(copies(1 << 9 | 1, FUNCTION, ONCE));
+    let end = code.len() - 3; // in place of the branch back to IDLE
+    code.truncate(end);
+    code.extend([
+        0x6C, 0x00, 0x06, 0x00, // CALL #000600h
+        0xC9, 0x31, 0x00, 0x02, 0x10, // MOV AR1, *(#000210h)
+        0x4A, 0x7E, // B to itself
+    ]);
+    assert!(code.len() <= 0x400);
+    for on in [false, true] {
+        let mut n = node_with(&code, 9, true);
+        n.set_dsp_xlat(on).unwrap();
+        // MOV #k, AR1 and RET, their bytes in the DSP's order: the one that is there, the one the DMA reads
+        for (at, k) in [(RAM + FUNCTION, 0x1900), (RAM + 0x1_2000, 0x2900)] {
+            poke(&mut n, at, 0x003C | k);
+            poke(&mut n, at + 2, 0x0448);
+            // NOPs behind them: a byte of the DMA's test data would run beside the RET
+            poke(&mut n, at + 4, 0x2020);
+            poke(&mut n, at + 6, 0x2020);
+        }
+        run(&mut n, ms(2));
+        assert_eq!(half(&n, TICKS).swap_bytes(), 1, "one block of the DMA's");
+        assert_eq!(half(&n, RAM + 0x420).swap_bytes(), 2, "blocks {on}");
+    }
+}
+
+/// The functions [`turns`] calls in the subsystem's RAM, each with its count's low half at the start of a page: the MPU
+/// writes the first, the DSP itself the second and its DMA the third.
+const FUNCTIONS: [u32; 3] = [0x16FE, 0x1AFE, 0x1EFE];
+/// The word the DSP stores in the second, and where the DMA reads the third.
+const STORED: u32 = 0x600;
+const COPIED: u32 = 0x1_2000;
+/// The functions' own sums, from the word 0x210 on; the fourth is that of the one in the SDRAM.
+const ADDED: u32 = 0x420;
+
+/// The function that adds `k` to the sum `i`, 12 bytes.
+fn adds(k: u16, i: u8) -> Vec<u8> {
+    let [h, l] = k.to_be_bytes();
+    let mut code = vec![0xF7, 0x31, h, l, 0x00, 0x02, 0x10 + i]; // ADD #k, *(#000210h + i)
+    code.extend([0x48, 0x04, 0x20, 0x20, 0x20]); // RET, and NOPs
+    code
+}
+
+/// The node whose DSP turns through calls of the three functions in its RAM and of one in the SDRAM, `threads` or not to
+/// make its blocks on.
+fn turns(threads: bool) -> Omap1Node {
+    let mut code = copies(1 << 9 | 1, FUNCTIONS[2], EVER);
+    code.truncate(code.len() - 9); // in place of BCLR INTM and the IDLE
+    let top = code.len();
+    code.extend([
+        0xA9, 0x31, 0x00, 0x03, 0x00, // MOV *(#000300h), AR1
+        0xC9, 0x31, 0x00, 0x0D, 0x80, // MOV AR1, *(#000D80h)
+    ]);
+    for at in [FUNCTIONS[0], FUNCTIONS[1], FUNCTIONS[2], 0x10_0080] {
+        for _ in 0..3 {
+            let [_, a, b, c] = at.to_be_bytes();
+            code.extend([0x6C, a, b, c]); // CALL
+        }
+    }
+    code.extend([0xF7, 0x31, 0x00, 0x01, 0x00, 0x02, 0x00]); // ADD #1, *(#000200h)
+    let back = (top as i32 - code.len() as i32 - 3) as i16;
+    let [h, l] = back.to_be_bytes();
+    code.extend([0x06, h, l]); // B to the top
+    assert!(code.len() <= 0x400);
+    // the SDRAM keeps an instruction's 32 bits as the MPU's word
+    let far: Vec<u8> = adds(1, 3)
+        .chunks_exact(4)
+        .flat_map(|w| [w[3], w[2], w[1], w[0]])
+        .collect();
+    let mut pieces: Vec<(u32, Box<[u8]>)> = vec![
+        (CODE, bytes(&[0xEAFF_FFFE])), // B to itself
+        (RAM + 0x1_0000, code.into()),
+        (RAM + COPIED, adds(1, 2).into()),
+        (SDRAM_BASE + 0x80, far.into()),
+        (RAM + STORED, [0, 1].into()),
+    ];
+    for (i, at) in FUNCTIONS.into_iter().enumerate() {
+        pieces.push((RAM + at, adds(1, i as u8).into()));
+    }
+    let start = Start {
+        pieces,
+        entry: CODE,
+        regs: Vec::new(),
+        at_reset: false,
+    };
+    let mut n = if threads {
+        support::node_with_threads(start)
+    } else {
+        support::node_of(start)
+    };
+    poke(&mut n, MMU + 0x08, 1);
+    map_sdram(&mut n);
+    poke(&mut n, MMU + 0x08, 3);
+    poke(&mut n, BOOT, 5);
+    poke(&mut n, RSTCT1, 6);
+    settle(&mut n);
+    n
+}
+
+/// Who writes the next `k` of [`turns`].
+fn write(n: &mut Omap1Node, who: u64, k: u16) {
+    match who {
+        0 => poke(n, RAM + FUNCTIONS[0] + 2, k.swap_bytes()),
+        1 => poke(n, RAM + STORED, k.swap_bytes()),
+        2 => poke(n, RAM + COPIED + 2, k.swap_bytes()),
+        3 => {
+            poke(n, SDRAM_BASE + 0x80, k);
+            // an entry written again: all the core holds goes
+            map_sdram(n);
+        }
+        _ => {}
+    }
+}
+
+/// The DSP's counts: the turns, and the four sums.
+fn counts(n: &Omap1Node) -> [u16; 5] {
+    core::array::from_fn(|i| {
+        let at = if i == 0 {
+            TICKS
+        } else {
+            RAM + ADDED + 2 * (i as u32 - 1)
+        };
+        half(n, at).swap_bytes()
+    })
+}
+
+/// Code written again and again by the MPU, by the DSP, by its DMA and in the SDRAM, at any time beside the makings of its
+/// blocks, here or on threads: the DSP does as with none, step by step, and also once it is set back to an earlier state.
+#[test]
+fn written_code_runs_as_it_stands_whoever_wrote_it() {
+    const STEPS: u32 = 60;
+    for threads in [false, true] {
+        let (mut a, mut b) = (turns(false), turns(threads));
+        b.set_dsp_xlat(true).unwrap();
+        let mut r = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = |n: u64| {
+            r ^= r << 13;
+            r ^= r >> 7;
+            r ^= r << 17;
+            (r >> 20) % n
+        };
+        let mut kept = Vec::new();
+        for step in 0..STEPS {
+            let (who, k) = (next(5), next(200) as u16);
+            for n in [&mut a, &mut b] {
+                write(n, who, k);
+            }
+            let t = Time(a.now().0 + ms(1).0 * (1 + next(40)) / 100);
+            run(&mut a, t);
+            run(&mut b, t);
+            assert_eq!(
+                counts(&a),
+                counts(&b),
+                "threads {threads}, step {step}, by {who}\n{}",
+                b.dsp_xlat_report().unwrap()
+            );
+            if step == STEPS / 3 {
+                kept = saved(&mut a);
+            }
+            if step == STEPS * 2 / 3 {
+                set_back(&mut a, &kept);
+                set_back(&mut b, &kept);
+            }
+        }
+        same(&mut a, &mut b);
+        let c = counts(&a);
+        assert!(c.iter().all(|&c| c != 0), "{c:?}");
     }
 }
 

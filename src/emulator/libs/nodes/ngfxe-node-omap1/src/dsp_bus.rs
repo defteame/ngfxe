@@ -134,6 +134,7 @@ impl Fab {
             };
             core.flush_code();
         }
+        self.dsp_sees_dma(core);
         let Some(map) = self.stores.dirty_mut(self.dsp_ram) else {
             return;
         };
@@ -146,6 +147,14 @@ impl Fab {
         }
         if any {
             map.clear();
+        }
+    }
+
+    /// What the DSP's own DMA wrote into the subsystem's RAM, seen by its core: that RAM has no cache before it, so the
+    /// core fetches the new bytes at once.
+    pub(crate) fn dsp_sees_dma(&mut self, core: &mut Core) {
+        for (lo, hi) in self.dsp_dma_wrote.drain(..) {
+            core.invalidate(lo, hi);
         }
     }
 
@@ -369,7 +378,16 @@ impl Fab {
                 self.dsp_port((p.at >> 1) as u16, Some(v), 0);
                 true
             }
-            port if holds(port, p.at) => C55xBus::write(self, p.at >> 1, v, Origin::default()).is_ok(),
+            port if holds(port, p.at) => {
+                if p.at < RAM {
+                    let lo = p.at & !1;
+                    match self.dsp_dma_wrote.last_mut() {
+                        Some(last) if last.1 == lo => last.1 += 2,
+                        _ => self.dsp_dma_wrote.push((lo, lo + 2)),
+                    }
+                }
+                C55xBus::write(self, p.at >> 1, v, Origin::default()).is_ok()
+            }
             _ => false,
         }
     }

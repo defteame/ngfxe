@@ -13,7 +13,8 @@
 //! ([`crate::late_words`]) the access is the interpreter's: the DMA reads them from the RAM the block has.
 //!
 //! **Code** the MPU loads reaches the blocks as it reaches the core's decoded bundles: by the words of the subsystem's RAM
-//! it wrote, by the unit's changed entries, by the program's own clear of the cache (`Fab::dsp_sees`).
+//! it wrote, by the unit's changed entries, by the program's own clear of the cache (`Fab::dsp_sees`). What the DSP's own
+//! DMA lays in that RAM reaches them after each of its moves (`Fab::dsp_sees_dma`).
 
 use alloc::boxed::Box;
 use alloc::string::String;

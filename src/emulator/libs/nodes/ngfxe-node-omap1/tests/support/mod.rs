@@ -11,7 +11,7 @@ use ngfxe_desc::{
     Attach, Board, CameraModulePart, ClockGraph, Endpoint, Ev, Fact, Fitment, HallSwitchPart, Key, KeyWire, Keypad,
     LcdView, Link, LinkKind, NetRole, Node, PanelPart, Part, PartRef, ResistorPart, ResolvedNode, TouchFilm,
 };
-use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
+use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal, Spawner};
 use ngfxe_emu_core::{Node as _, Time};
 use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_node_omap1::config::Start;
@@ -161,6 +161,19 @@ static BOARD: Board = Board {
 /// A node of [`BOARD`] that starts as `start` says.
 pub(crate) fn node_of(start: Start) -> Omap1Node {
     built(&BOARD, start, LaidMedia::default()).unwrap()
+}
+
+/// The same node, its translators' blocks made on threads of their own.
+pub(crate) fn node_with_threads(start: Start) -> Omap1Node {
+    let knobs = Omap1Options {
+        start: Some(start),
+        ..Omap1Options::default()
+    };
+    let threads = Spawner::new(|job| {
+        let b = std::thread::Builder::new().stack_size(8 << 20);
+        b.spawn(job).unwrap();
+    });
+    built_on(&BOARD, &knobs, LaidMedia::default(), &Accel::new(Some(threads))).unwrap()
 }
 
 /// The same node on a board with the 9500's DiskOnChip, `media` laid.
@@ -549,12 +562,21 @@ fn built(board: &'static Board, start: impl Into<Option<Start>>, media: LaidMedi
 }
 
 fn built_with(board: &'static Board, knobs: &Omap1Options, media: LaidMedia) -> Result<Omap1Node, NodeRefusal> {
+    built_on(board, knobs, media, &Accel::default())
+}
+
+fn built_on(
+    board: &'static Board,
+    knobs: &Omap1Options,
+    media: LaidMedia,
+    accel: &Accel,
+) -> Result<Omap1Node, NodeRefusal> {
     Omap1Builder::build(
         &ResolvedNode::of(board, NODE).unwrap(),
         &NodeBuildOptions::default(),
         knobs,
         media,
-        &Accel::default(),
+        accel,
     )
 }
 

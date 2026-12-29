@@ -218,6 +218,7 @@ impl Fab {
                 self.d.side.advance(at, &mut self.cx);
                 self.drain();
                 self.dsp_dma(at);
+                self.dsp_sees_dma(core);
                 if waits {
                     self.dsp_wakes(core, at);
                 }
@@ -225,6 +226,7 @@ impl Fab {
             }
             self.dsp_bundles(core, to.min(due));
             self.dsp_dma(core.local());
+            self.dsp_sees_dma(core);
         }
     }
 

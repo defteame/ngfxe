@@ -14,6 +14,7 @@
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
+use alloc::vec::Vec;
 use core::slice;
 
 use ngfxe_cpu_arm::{Ack, ArmBus, Cost, Data, FIQ_LINE, FetchRegion, IRQ_LINE, Outside, SourceBuf, WaitStates};
@@ -131,6 +132,9 @@ pub struct Fab {
     pub dsp: Option<Box<Core>>,
     /// The store of the DSP subsystem's RAM.
     pub(crate) dsp_ram: StoreId,
+    /// The bytes of that RAM the DSP's own DMA wrote, `[from, to)` each, which its core has not been told of
+    /// ([`Fab::dsp_sees_dma`]). Not state: a core that was loaded holds no code.
+    pub(crate) dsp_dma_wrote: Vec<(u32, u32)>,
     /// What is known of the DSP's boot ROM.
     pub(crate) rom: Rom,
     /// Whether that ROM is in the DSP's map, as its core said last: looked up again before it goes on.
@@ -186,6 +190,7 @@ impl Fab {
             console: Console::default(),
             dsp: Some(dsp_run::core()),
             dsp_ram: StoreId(0),
+            dsp_dma_wrote: Vec::new(),
             rom: Rom::new(),
             dsp_has_rom: true,
             dsp_missed: None,
