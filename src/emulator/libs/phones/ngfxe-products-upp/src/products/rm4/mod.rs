@@ -341,6 +341,7 @@ static KEYS: Keypad = Keypad {
         folder!("lead.webp (one key with four arrows, under the Navi key)"),
     ),
     start_hold_ms: Keypad::START_HOLD_MS,
+    power: Keypad::POWER,
 };
 
 static NODE: Node = Node {

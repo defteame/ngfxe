@@ -124,6 +124,7 @@ pub static KEYPAD_22: Keypad = Keypad {
          each (one key with four arrows)",
     ),
     start_hold_ms: Keypad::START_HOLD_MS,
+    power: Keypad::POWER,
 };
 
 /// A key's one wire, for the sets' tests.

@@ -75,6 +75,7 @@ macro_rules! input {
 
 pub(super) static KEYPAD: Keypad = Keypad {
     start_hold_ms: Fact::s(2_000, START_HOLD),
+    power: Keypad::POWER,
     titles: &[],
     places: &[],
     nav: Fact::c(

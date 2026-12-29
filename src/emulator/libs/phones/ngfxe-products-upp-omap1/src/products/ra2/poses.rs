@@ -10,7 +10,8 @@ use super::keypad::KEYPAD;
 /// Why the lid decides which keys count.
 const LID: &str = "survey:9500 (the software, 05.22: its EKeyb.dll drops every key of the keyboard unless the lid \
                    counts as open, and tells the cover keypad's driver of the lid, which lets the command buttons \
-                   through while it is open) [C:fw]";
+                   through while it is open) [C:fw]; the power key held with the lid open changes nothing, with \
+                   the lid closed it switches the telephone on [C:run]";
 
 /// The lid open, or closed.
 const fn lid(open: bool) -> Option<SwitchAt> {
@@ -52,6 +53,7 @@ pub(super) static POSES: [Pose; 2] = [
         hold: Hold::Right,
         displays: &[0],
         keys: &INSIDE,
+        unanswered: &["power"],
         ev: Ev::c(LID),
     },
     Pose {
@@ -64,6 +66,7 @@ pub(super) static POSES: [Pose; 2] = [
             "power", "lsk", "rsk", "up", "down", "left", "right", "select", "send", "end", "1", "2", "3", "4", "5",
             "6", "7", "8", "9", "*", "0", "#",
         ],
+        unanswered: &[],
         ev: Ev::c(LID),
     },
 ];

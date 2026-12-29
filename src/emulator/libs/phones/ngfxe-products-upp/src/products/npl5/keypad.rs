@@ -74,4 +74,5 @@ pub static KEYPAD_NPL5: Keypad = Keypad {
         "the product catalog, its folder dct4/5140-npl5, lead.webp (one key with four arrows and a middle)",
     ),
     start_hold_ms: Keypad::START_HOLD_MS,
+    power: Keypad::POWER,
 };

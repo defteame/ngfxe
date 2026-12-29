@@ -29,6 +29,8 @@ pub use ngfxe_desc::Hold;
 pub use ngfxe_desc::KeyFunction;
 /// How the navigation key moves ([`BoardFace::nav`]), re-exported likewise.
 pub use ngfxe_desc::NavKey;
+/// What the power key switches ([`BoardFace::power`]), re-exported likewise.
+pub use ngfxe_desc::PowerKey;
 pub use ngfxe_desc::SensorSetting;
 /// A board light ([`BoardFace::lights`]): what it is for and where it shines; re-exported likewise.
 pub use ngfxe_desc::light::{DrawnLight, Edge, Light, LightKind};
@@ -55,6 +57,8 @@ pub struct BoardFace {
     pub places: Vec<Option<KeyPlace>>,
     /// How its navigation key moves ([`Keypad::nav`]): one pad or stick for the four directions, or neither.
     pub nav: NavKey,
+    /// What its power key switches ([`Keypad::power`]).
+    pub power: PowerKey,
     /// Whether each key is a plug ([`Key::is_plug`]: the charger, a headset, the SIM out of its holder), in the same
     /// order.
     pub plugs: Vec<bool>,
@@ -142,6 +146,8 @@ pub struct FacePose {
     pub displays: Vec<usize>,
     /// The keys a finger reaches in it, by their index in [`BoardFace::keys`].
     pub keys: Vec<usize>,
+    /// The keys the phone's software leaves unanswered in it, by their index in [`BoardFace::keys`].
+    pub unanswered: Vec<usize>,
     /// The positions its switch alone leads to, by their index in [`BoardFace::poses`].
     pub next: Vec<usize>,
 }
@@ -149,6 +155,12 @@ pub struct FacePose {
 /// The positions `poses` of a phone with the keys `keys`.
 fn poses_of(poses: &[Pose], keys: &[Key]) -> Vec<FacePose> {
     let switch = |p: &Pose| p.at.map(|s| (s.node, s.switch));
+    let at = |names: &[&str]| -> Vec<usize> {
+        names
+            .iter()
+            .filter_map(|name| keys.iter().position(|k| k.name == *name))
+            .collect()
+    };
     poses
         .iter()
         .enumerate()
@@ -158,11 +170,8 @@ fn poses_of(poses: &[Pose], keys: &[Key]) -> Vec<FacePose> {
             sensed: p.at.is_some(),
             hold: p.hold,
             displays: p.displays.iter().map(|&d| usize::from(d)).collect(),
-            keys: p
-                .keys
-                .iter()
-                .filter_map(|name| keys.iter().position(|k| k.name == *name))
-                .collect(),
+            keys: at(p.keys),
+            unanswered: at(p.unanswered),
             next: poses
                 .iter()
                 .enumerate()
@@ -494,6 +503,7 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
         titles: keys.iter().map(|k| pad.title(k.name)).collect(),
         places: keys.iter().map(|k| pad.place(k.name)).collect(),
         nav: pad.nav.value().unwrap_or(NavKey::Apart),
+        power: pad.power.value().unwrap_or(PowerKey::Phone),
         plugs: keys.iter().map(Key::is_plug).collect(),
         lcd: main.size,
         displays,

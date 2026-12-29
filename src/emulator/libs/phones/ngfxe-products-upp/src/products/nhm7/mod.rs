@@ -278,6 +278,7 @@ static KEYS: Keypad = Keypad {
     places: &[],
     nav: Fact::c(NavKey::Apart, folder!("lead.webp (one key with two ends, up and down)")),
     start_hold_ms: Fact::d(8_000, START_HOLD),
+    power: Keypad::POWER,
 };
 
 static NODE: Node = Node {

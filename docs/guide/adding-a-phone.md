@@ -299,6 +299,8 @@ with the picture of the phone in its user guide: every key is there, about where
   key beside a wide display and each key of a keyboard, which is given by rows and by eighths of a letter's key.
 - `Keypad.nav` says how the navigation key moves: one pad for the four directions, a stick, or neither. On a pad and a
   stick one finger can go from a direction to the next [without lifting](../architecture/apps.md#the-navigation-key).
+- `Keypad.power` says what the power key switches: the whole phone, as on nearly every one, or its telephone alone. Where
+  the phone's software takes no notice of a key in one of its positions, that position names it (`Pose::unanswered`).
 - A key no phone had before gets a row in the page's list of keys (`src/model/skin/keys.ts`: its name, its usual place,
   its sign or its label) and a line in `keymap.ini`: under `[keys.keyboard]` for a keyboard's, which count while the
   phone's position gives a person the key (`Pose::keys`), else under `[keys]`.

@@ -90,6 +90,7 @@ pub static KEYPAD_RH19: Keypad = Keypad {
         "the product catalog, its folder dct4/3100-rh19, lead.webp (one key with four arrows)",
     ),
     start_hold_ms: Keypad::START_HOLD_MS,
+    power: Keypad::POWER,
 };
 
 #[cfg(test)]

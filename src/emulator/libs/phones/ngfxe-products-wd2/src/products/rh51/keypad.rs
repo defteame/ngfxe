@@ -118,6 +118,7 @@ macro_rules! input {
 /// key's index is its id in replay logs.
 pub static KEYPAD_RH51: Keypad = Keypad {
     start_hold_ms: Fact::s(2_000, START_HOLD),
+    power: Keypad::POWER,
     titles: &[],
     places: &[],
     nav: Fact::c(

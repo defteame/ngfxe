@@ -518,7 +518,20 @@ pub struct Keypad {
     /// (`--power-hold`). A phone's software looks at the key once it has come up and switches itself off where it is
     /// up by then, as for a key touched by accident.
     pub start_hold_ms: Fact<u32>,
+    /// What the power key switches: the whole phone, or on a phone of two processors its telephone alone.
+    pub power: Fact<PowerKey>,
 }
+
+/// What the power key switches.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PowerKey {
+    /// The whole phone.
+    Phone,
+    /// Its telephone alone: the rest runs from the battery on, whether the telephone is on or off, and the modem says
+    /// which it is.
+    Telephone,
+}
+impl FactValue for PowerKey {}
 
 impl Keypad {
     /// No keys, for a board without a key set.
@@ -528,12 +541,19 @@ impl Keypad {
         places: &[],
         nav: Fact::c(NavKey::Apart, "a set of no keys"),
         start_hold_ms: Keypad::START_HOLD_MS,
+        power: Keypad::POWER,
     };
 
     /// The time of a phone whose software looks at the power key early in every start: one second.
     pub const START_HOLD_MS: Fact<u32> = Fact::s(
         1_000,
         "survey:boards (a person's press, which starts every modelled phone that names no time of its own) [C:run]",
+    );
+
+    /// A power key as nearly every phone's: it switches the phone.
+    pub const POWER: Fact<PowerKey> = Fact::s(
+        PowerKey::Phone,
+        "survey:boards (every modelled phone of one processor is off until the key is held, and off after it) [C:run]",
     );
 
     /// A key by name.
@@ -867,6 +887,6 @@ impl DigestRecord for Key {
     }
 }
 
-digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, titles, places, nav });
+digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, power, titles, places, nav });
 
 digest_record!(KeyWire, Key);

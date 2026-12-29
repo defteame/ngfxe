@@ -172,6 +172,10 @@ pub(super) static KEYPAD: Keypad = Keypad {
         folder!("parts.keypad: '5/9-way rocker' (doc:rm12/Iss1/01-rm-12-gen p. 3)"),
     ),
     start_hold_ms: Keypad::START_HOLD_MS,
+    power: Fact::Unknown(
+        "no run has held the key yet: the manual's system chapter describes a standby with the radio off and the \
+         programs kept, and which press leads there is not known",
+    ),
 };
 
 #[cfg(test)]

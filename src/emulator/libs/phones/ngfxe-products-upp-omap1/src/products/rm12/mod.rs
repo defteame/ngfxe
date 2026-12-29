@@ -664,6 +664,7 @@ static POSES: [Pose; 1] = [Pose {
     hold: Hold::Right,
     displays: &[0],
     keys: &REACHED,
+    unanswered: &[],
     ev: Ev::c(
         "web: Nokia's press photograph of the 7710, straight on (2004, 7710_01.zip): the display lies across the \
          phone, a hand's keys at either end [C:doc]",

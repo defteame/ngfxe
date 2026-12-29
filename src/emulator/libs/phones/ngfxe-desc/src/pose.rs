@@ -49,6 +49,9 @@ pub struct Pose {
     pub displays: &'static [u8],
     /// The keys a finger reaches in it, by name ([`Key::name`](crate::keys::Key::name)), in the key set's order.
     pub keys: &'static [&'static str],
+    /// The keys the phone's software leaves unanswered in it though the phone hears them, by name: a frontend that
+    /// offers such a key elsewhere than on the picture says that the phone has to be moved first.
+    pub unanswered: &'static [&'static str],
     /// How that is known.
     pub ev: Ev,
 }
@@ -75,6 +78,7 @@ mod tests {
             hold: Hold::Upright,
             displays: &[0],
             keys: &[],
+            unanswered: &[],
             ev: Ev::c("a test"),
         }
     }

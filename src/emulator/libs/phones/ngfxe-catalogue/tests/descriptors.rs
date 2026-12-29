@@ -458,10 +458,12 @@ impl Walker {
             places,
             nav,
             start_hold_ms,
+            power,
         } = keys;
         // a board without a key set has no power key to hold
         if !keys.is_empty() {
             self.fact(&format!("{id}.keys.start_hold_ms"), start_hold_ms);
+            self.fact(&format!("{id}.keys.power"), power);
             self.fact(&format!("{id}.keys.nav"), nav);
         }
         // a navigation key for four directions: the set has the four
@@ -549,8 +551,9 @@ impl Walker {
     }
 
     /// The phone's positions: each with an id, a name and evidence, on a switch of the board's own, none told twice; the
-    /// displays each shows are the UI node's, the keys reached in it the set's, and none a plug. Every display is
-    /// seen in one of them. A single position has no switch to tell of it, several have one each.
+    /// displays each shows are the UI node's, the keys reached in it the set's, and none a plug, those unanswered in it
+    /// the set's too. Every display is seen in one of them. A single position has no switch to tell of it, several
+    /// have one each.
     fn poses(&mut self, board: &str, poses: &[Pose], keys: &[Key], ui: &Node, nodes: &[&Node]) {
         let displays = ui.roles().filter(|(_, r)| matches!(r, Role::Display { .. })).count();
         for (i, p) in poses.iter().enumerate() {
@@ -561,6 +564,7 @@ impl Walker {
                 hold: _,
                 displays: shown,
                 keys: reached,
+                unanswered,
                 ev,
             } = p;
             let what = format!("{board}.poses.{id}");
@@ -586,6 +590,12 @@ impl Walker {
                     "{what}: '{name}' is no key of the set"
                 );
                 assert!(!reached[..k].contains(name), "{what}: key '{name}' twice");
+            }
+            for (k, name) in unanswered.iter().enumerate() {
+                assert!(
+                    keys.iter().any(|key| key.name == *name) && !unanswered[..k].contains(name),
+                    "{what}: '{name}' is no key of the set, or twice"
+                );
             }
         }
         let seen = |d: usize| poses.iter().any(|p| p.displays.iter().any(|s| usize::from(*s) == d));

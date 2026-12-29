@@ -158,6 +158,7 @@ pub static KEYPAD_RH12: Keypad = Keypad {
          selection key)",
     ),
     start_hold_ms: Keypad::START_HOLD_MS,
+    power: Keypad::POWER,
 };
 
 #[cfg(test)]

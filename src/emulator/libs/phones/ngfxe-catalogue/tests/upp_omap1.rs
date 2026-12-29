@@ -10,7 +10,7 @@
 use ngfxe_catalogue::face::{FaceForm, board_face};
 use ngfxe_catalogue::support::table_of;
 use ngfxe_catalogue::{CATALOGUE, Catalogue, FirmwareIdentity, RefusalKind};
-use ngfxe_desc::{DspImpl, FamilyStatus, Hold, ImageRole, KeyFunction, MediaSource, Pose};
+use ngfxe_desc::{DspImpl, FamilyStatus, Hold, ImageRole, KeyFunction, MediaSource, Pose, PowerKey};
 use ngfxe_products_upp_omap1::products::{ra2, rm12};
 
 #[path = "support/text.rs"]
@@ -333,4 +333,29 @@ fn its_lid_has_two_positions() {
         .collect();
     assert_eq!(neither, ["hook", "special"]);
     assert!(!open.keys.iter().any(|k| closed.keys.contains(k)));
+}
+
+/// Its power key switches the telephone alone, and only with the lid closed: the face says both, the key by its place
+/// in the key set. A phone of one processor is switched whole, and one that opens in one shape leaves no key
+/// unanswered. What the 7710's key switches is not known, and its face claims nothing of the telephone.
+#[test]
+fn its_power_key_switches_the_telephone_with_the_lid_closed() {
+    let face = board_face(&CATALOGUE, &ra2::RA2_R1).expect("a face");
+    assert_eq!(face.power, PowerKey::Telephone);
+    let [open, closed] = &face.poses[..] else {
+        panic!("{:?}", face.poses);
+    };
+    let names = |of: &[usize]| of.iter().map(|&i| face.keys[i]).collect::<Vec<_>>();
+    assert_eq!(names(&open.unanswered), ["power"]);
+    assert!(closed.unanswered.is_empty() && names(&closed.keys).contains(&"power"));
+    for b in CATALOGUE
+        .boards()
+        .filter(|b| b.nodes.len() == 1 && !b.keys.keys.is_empty())
+    {
+        assert_eq!(b.keys.power.value(), Some(PowerKey::Phone), "{}", b.id);
+        assert!(b.poses.iter().all(|p| p.unanswered.is_empty()), "{}", b.id);
+    }
+    assert_eq!(rm12::RM12_R1.keys.power.value(), None);
+    let face = board_face(&CATALOGUE, &rm12::RM12_R1).expect("a face");
+    assert_eq!(face.power, PowerKey::Phone);
 }

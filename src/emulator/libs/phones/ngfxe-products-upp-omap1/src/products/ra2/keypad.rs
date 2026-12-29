@@ -21,6 +21,7 @@
 
 use ngfxe_desc::{
     EdgeSlot, Ev, Fact, Key, KeyFunction, KeyPlace, KeySeat, KeySide, KeyWire, Keypad, NavKey, NavPart, PmicInput,
+    PowerKey,
 };
 
 /// An input of the modem's power chip named as a key.
@@ -233,6 +234,15 @@ static SEATS: [KeySeat; 75] = [
     stick("kb-stick-left", NavPart::Left),
 ];
 
+/// The power key is the modem's: held with the lid closed it switches the telephone on. The application engine starts
+/// with the battery and runs either way.
+const POWER: Fact<PowerKey> = Fact::c(
+    PowerKey::Telephone,
+    "survey:9500 (the software, 05.22, with the modem's 5.22: the key held with the lid closed, the application engine \
+     asks the modem for its radio, whose state goes from 0x0A, the radio inactive, to 0x01, normal; its power chip \
+     stays on throughout) [C:run]",
+);
+
 /// The board's keys. A key's index is its id in replay logs.
 pub(super) static KEYPAD: Keypad = Keypad {
     keys: &[
@@ -373,6 +383,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
         folder!("parts.keypad: the cover keypad's '4-way + push' (the baseband chapter pp. 43-44)"),
     ),
     start_hold_ms: Keypad::START_HOLD_MS,
+    power: POWER,
 };
 
 #[cfg(test)]

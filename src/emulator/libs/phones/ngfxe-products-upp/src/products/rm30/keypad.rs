@@ -98,6 +98,7 @@ pub static KEYPAD_RM30: Keypad = Keypad {
         "the product catalog, its folder dct4/6020-rm30, parts.keypad (\"5-way joystick\") and lead.webp",
     ),
     start_hold_ms: Keypad::START_HOLD_MS,
+    power: Keypad::POWER,
 };
 
 #[cfg(test)]
