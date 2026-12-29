@@ -44,9 +44,9 @@ Only the 6230, the 7610 and the 6600 have [Bluetooth](../guide/running-ngfxe.md#
 [memory card](../guide/phone-content.md#the-memory-card).
 
 With the DSP's own code, the two apps give every phone with packet data coding scheme CS-4, more than twice as fast as
-CS-1. A long download goes on three timeslots ([Data](known-limitations.md#by-feature)), on four with the 6230 and on
-one with the 8310 and the 7610; a small page stays on one. The stand-in has CS-1 on one timeslot, and so does the
-command line unless it names others (`--net cs=` and `--net slots=`).
+CS-1. A long download goes on three timeslots ([Data](known-limitations.md#by-feature)), on four with the 6230, the
+9500 and the 7710 and on one with the 8310 and the 7610; a small page stays on one. The stand-in has CS-1 on one
+timeslot, and so does the command line unless it names others (`--net cs=` and `--net slots=`).
 
 What differs between the web app and the desktop app is the same on every phone. It is in the known limitations,
 under [the web app and the desktop app](known-limitations.md#the-web-app-and-the-desktop-app).

@@ -124,6 +124,10 @@ software, 0516733, goes with the British keyboard, which has some signs on other
 An accent key of your computer's keyboard types nothing on it, and the letter after it comes without the accent. Tap the
 phone's Chr key, the right Alt, and choose the letter from the list that opens.
 
+Web pages as their sites send them take long over GPRS: a long article shows its text after more than a minute, and
+pictures that a site gives only over `https://` stay empty boxes. With *Convert pages to be viewable on the phone* on
+(*Configuration*, *Network*), such a page stands after about 15 seconds, its pictures with it.
+
 What is missing:
 
 - Bluetooth: a headset's voice.
@@ -144,6 +148,8 @@ build runs it, from the same two files.
   card is in the slot, so it asks hundreds of times and waits for an answer each time. Whether a real 7710 starts as
   slowly without a card is not known.
 - Sounds, music and films play through its loudspeaker. How loud they are has not been compared with a real phone.
+- Web pages as their sites send them take long over GPRS: a long article shows its text after about two minutes. With
+  *Convert pages to be viewable on the phone* on (*Configuration*, *Network*), it stands after about 15 seconds.
 - No memory read from a 7710 is known. Its two images are made from Nokia's package alone, and the values a factory
   tunes on each phone (its radio's levels) are made, not measured.
 

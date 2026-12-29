@@ -878,6 +878,11 @@ pub static PRODUCT: Product = Product {
             "survey:runs: the push program first asked for a message 10.0 to 15.6 s after the registration, in six \
              starts of phones new and used before (4.55.01) [C:run]",
         ),
+        download_slots: Fact::c(
+            4,
+            "survey:runs: 4.55.01 names GPRS multislot class 10 as it attaches; in coding scheme CS-4 a page of 122 KB \
+             comes whole in 14.6 s on four timeslots and in 60.7 s on one, a page of 577 octets as fast [C:run]",
+        ),
         ..Abilities::unread("the application engine's software gives them, and they are not read")
     },
     legality: &[],
