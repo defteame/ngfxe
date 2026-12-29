@@ -24,6 +24,9 @@
 //!   that was tapped. Chr tapped alone is tapped on the phone, which lists its signs then. A modifier that the person
 //!   doesn't hold is down as long as the key it was pressed for. Chr goes down and comes up no sooner than
 //!   [`THIRD_APART_MS`] after another key's press, whoever holds it, and the keys after it wait for that;
+//! - a phone with a keyboard gets its keys no faster than it takes them: a key goes down [`PRESS_APART_MS`] after the
+//!   one before it at the soonest. On a slow phone a person is far ahead of it: what waits is never dropped, and each
+//!   key that waits is let go before the next is pressed, so that none is held longer than the person held it;
 //! - a plug (the charger, a headset, the SIM out of its holder) is not held: each press is one down edge, which the
 //!   session resolves against the machine's own state (plug in or pull out);
 //! - a keyboard or pointer press holds for at least [`MIN_HOLD_MS`] of machine time. The next press of that key
@@ -34,8 +37,8 @@
 //!   the firmware reads no second key while the first is down;
 //! - a pointer's release of the phone's Shift, Ctrl or Chr keeps its place among the presses: it comes after the keys
 //!   pressed while it was held;
-//! - when the window loses the keyboard, every PC key it held is released, and so is every pointer's key (with its
-//!   minimum and waiting presses);
+//! - when the window loses the keyboard, every PC key it held is released, and so is every pointer's key, each as by
+//!   its own release: what was pressed before and still waits reaches the phone, and nothing stays held;
 //! - a timed hold ends after machine time, not wall time: paused, the key stays down.
 //!
 //! The translator runs beside the session (on the native session thread; in the web worker), so the machine time it
@@ -71,6 +74,13 @@ pub const MIN_GAP_MS: u64 = 40;
 /// 60 or 80 ms after the press the list opens, 120 or 160 ms after it a sign is lost or another, and from 210 ms on all
 /// are right.
 pub const THIRD_APART_MS: u64 = 210;
+
+/// The least between the presses of two keys of a phone's keyboard, milliseconds of machine time: as far apart as
+/// [`MIN_HOLD_MS`] sets keys that are let go before the next is pressed. The phone repeats a held key every 62.5 ms
+/// itself, so its software takes keys at that pace for as long as they come. Faster, its queue fills and keys are lost
+/// in lumps \[C:run\] (9500 05.22, two texts of 104 letters typed into a document, each key down until after the next
+/// one's press, three runs of each): 60, 50 and 40 ms apart all arrive, 30 ms apart some thirty are lost.
+pub const PRESS_APART_MS: u64 = 60;
 
 /// How a phone key is pressed.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -316,6 +326,13 @@ impl Input {
         third && self.pressed_at.is_some_and(|at| self.now_ms < at + THIRD_APART_MS)
     }
 
+    /// Whether key `k` is up, and another went down too short a while ago for it to go down.
+    fn press_too_soon(&self, k: usize) -> bool {
+        let on_keyboard = self.typing.is_some() && !self.is_modifier(k);
+        let apart = |at: u64| self.now_ms < at + PRESS_APART_MS;
+        !self.down[k] && (self.too_soon(k) || on_keyboard && self.pressed_at.is_some_and(apart))
+    }
+
     /// Whether the keyboard's Chr was let go and is still down for the key pressed with it: a key pressed now would be
     /// one more. Its release waits for time alone.
     fn third_leaves(&self) -> bool {
@@ -361,18 +378,20 @@ impl Input {
                 self.n_repeats_dropped += 1;
                 return false;
             }
+            if self.pc.len() == MAX_DOWN {
+                // one more than it follows: its release would let go of nothing
+                return self.lookup(KeySpec::new(code, mods)).is_some();
+            }
             self.modifiers_used();
             let place = self.lookup(KeySpec::new(code, mods));
             let on_keyboard = self.keyboard_now().is_some();
             let modifier = place.filter(|&k| on_keyboard && self.is_modifier(k));
             let aim = self.aim(typed.filter(|_| modifier.is_none()), place);
-            if self.pc.len() < MAX_DOWN {
-                self.pc.push(Pc {
-                    code,
-                    key: aim.map(|(k, _)| k),
-                    modifier: modifier.map(|_| Modifier::Alone),
-                });
-            }
+            self.pc.push(Pc {
+                code,
+                key: aim.map(|(k, _)| k),
+                modifier: modifier.map(|_| Modifier::Alone),
+            });
             let Some((k, level)) = aim else { return false };
             if self.kinds[k] == KeyKind::Plug {
                 self.plug(k);
@@ -493,8 +512,19 @@ impl Input {
     /// Apply a keyboard action immediately unless this or an earlier action has to wait.
     fn keyboard(&mut self, edge: KeyEdge) {
         if !self.pending.is_empty() || !self.try_keyboard(edge) {
-            self.pending.push_back(edge);
+            self.pending.insert(self.turn_of(edge), edge);
         }
+    }
+
+    /// Where an action comes among those waiting: after them all. The release of a key of a phone's keyboard comes
+    /// right behind its press, before what was pressed since: on a slow phone that may wait long, and a key held
+    /// meanwhile would repeat.
+    fn turn_of(&self, edge: KeyEdge) -> usize {
+        if edge.down || self.typing.is_none() || self.is_modifier(edge.key) {
+            return self.pending.len();
+        }
+        let press = KeyEdge { down: true, ..edge };
+        self.pending.iter().rposition(|e| *e == press).map_or(0, |at| at + 1)
     }
 
     /// A new down starts its minimum when the phone sees it. An alias of a held key joins that
@@ -503,7 +533,7 @@ impl Input {
     fn try_keyboard(&mut self, edge: KeyEdge) -> bool {
         let k = edge.key;
         if edge.down {
-            let waits = self.must_wait(k) || self.third_leaves() || (!self.down[k] && self.too_soon(k));
+            let waits = self.must_wait(k) || self.third_leaves() || self.press_too_soon(k);
             if self.kbd[k] == 0 && waits {
                 return false;
             }
@@ -544,7 +574,7 @@ impl Input {
                 self.with(&held);
             }
             let first = self.waiting.is_empty() && !self.must_wait(k) && !self.tap_ending();
-            if !first || self.third_leaves() || (!self.down[k] && self.too_soon(k)) {
+            if !first || self.third_leaves() || self.press_too_soon(k) {
                 self.waiting.push_back(Turn::Press(k, true));
                 return;
             }
@@ -643,7 +673,7 @@ impl Input {
             let k = turn.key();
             let stands = match turn {
                 Turn::Release(_) => self.too_soon(k),
-                Turn::Press(..) => self.third_leaves() || (!self.down[k] && self.too_soon(k)),
+                Turn::Press(..) => self.third_leaves() || self.press_too_soon(k),
             };
             if self.tap_ending() || stands {
                 return;
@@ -723,26 +753,20 @@ impl Input {
         }
     }
 
-    /// The keyboard went to another window: every PC key releases, then every pointer's key, at once, dropping its
-    /// minimum and waiting presses.
+    /// The keyboard went to another window: every PC key is let go, then every pointer's, each as by its own release.
+    /// What waits still comes, and a modifier held for nothing is not tapped.
     pub fn focus_lost(&mut self) {
-        self.pc.clear();
-        self.modifiers.clear();
-        self.last = None;
-        self.pending.clear();
-        for k in 0..self.names.len() {
-            if self.kbd[k] != 0 && self.ptr[k] == 0 {
-                self.min_until[k] = 0;
+        for pc in core::mem::take(&mut self.pc) {
+            let held = pc
+                .key
+                .filter(|k| pc.modifier.is_none() && self.kinds[*k] != KeyKind::Plug);
+            if let Some(key) = held {
+                self.keyboard(KeyEdge { key, down: false });
             }
-            self.kbd[k] = 0;
-            self.settle(k);
         }
-        self.waiting.clear();
-        for k in 0..self.names.len() {
-            self.ptr[k] = 0;
-            self.min_until[k] = 0;
-            self.settle(k);
-        }
+        self.last = None;
+        self.with(&[]);
+        self.pointer(None, false);
     }
 
     /// Forgets every holder without telling the phone: a snapshot was restored, and the machine's keys are the
@@ -792,8 +816,8 @@ impl Input {
 
 #[cfg(test)]
 mod tests {
-    use super::{Input, KeyKind, MIN_GAP_MS, MIN_HOLD_MS};
-    use crate::keycode::{Code, Mods};
+    use super::{Input, KeyKind, MAX_DOWN, MIN_GAP_MS, MIN_HOLD_MS};
+    use crate::keycode::{Code, Mods, W3C_NAMES};
     use crate::keymap::KeyMap;
 
     /// Four keys, the last a plug.
@@ -907,18 +931,23 @@ mod tests {
     }
 
     #[test]
-    fn focus_lost_lets_go_of_every_pointers_key_at_once() {
+    fn focus_lost_lets_go_of_every_pointers_key_and_what_waits_still_comes() {
         let mut i = input();
         i.pointer(Some(0), true);
+        run(&mut i, 100);
         i.pointer(Some(2), true);
-        // within the minimum, and with a press waiting: all of it goes
+        // the one held long is let go at once, the other at its minimum, and the press that waits is a tap
         i.pointer(Some(2), false);
         i.pointer(Some(2), true);
         i.focus_lost();
-        assert_eq!(log(&mut i), "2+ 9+ 2- 9-");
-        // the pointers' own releases after it are dropped, and nothing waits
+        assert_eq!(log(&mut i), "2+ 9+ 2-");
+        // the pointers' own releases after it are dropped
         i.pointer(Some(0), false);
         i.pointer(Some(2), false);
+        run(&mut i, MIN_HOLD_MS);
+        run(&mut i, MIN_GAP_MS);
+        run(&mut i, MIN_HOLD_MS);
+        assert_eq!(log(&mut i), "9- 9+ 9-");
         run(&mut i, 1_000);
         assert_eq!(log(&mut i), "");
     }
@@ -1205,7 +1234,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pending_keyboard_tap_cannot_cross_focus_loss_or_restore() {
+    fn a_pending_keyboard_tap_comes_after_focus_loss_and_not_after_a_restore() {
         for restore in [false, true] {
             let mut i = input();
             tap(&mut i, Code::Digit5);
@@ -1213,15 +1242,29 @@ mod tests {
             assert_eq!(log(&mut i), "5+");
             if restore {
                 i.forget();
-                assert_eq!(log(&mut i), "");
             } else {
                 i.focus_lost();
-                assert_eq!(log(&mut i), "5-");
             }
-            keyboard(&mut i, Code::Digit2, false);
-            i.tick(1_000);
             assert_eq!(log(&mut i), "");
+            // its release went to another window, or comes late
+            keyboard(&mut i, Code::Digit2, false);
+            i.tick(MIN_HOLD_MS);
+            i.tick(2 * MIN_HOLD_MS);
+            assert_eq!(log(&mut i), if restore { "" } else { "5- 2+ 2-" });
             assert!(!i.any_down());
         }
+    }
+
+    #[test]
+    fn a_key_past_those_it_follows_is_not_pressed() {
+        let mut i = input();
+        for name in W3C_NAMES.iter().filter(|n| n.starts_with('F')).take(MAX_DOWN) {
+            let code = name.parse().expect("a key's name");
+            let _ = i.pc_key(code, Mods::NONE, None, true, false);
+        }
+        assert_eq!(i.pc.len(), MAX_DOWN);
+        let _ = log(&mut i);
+        tap(&mut i, Code::Digit5);
+        assert_eq!(log(&mut i), "");
     }
 }

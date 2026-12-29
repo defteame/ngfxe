@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use ngfxe_app_model::input::{Input, KeyEdge, KeyKind, MIN_HOLD_MS, THIRD_APART_MS};
+use ngfxe_app_model::input::{Input, KeyEdge, KeyKind, MIN_HOLD_MS, PRESS_APART_MS, THIRD_APART_MS};
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods, W3C_NAMES};
 use ngfxe_app_model::keymap::{self, KeyMap, PhoneKeys};
 use ngfxe_app_model::typing::{ACCENT, KeySigns, Typing};
@@ -18,6 +18,9 @@ use ngfxe_app_model::typing::{ACCENT, KeySigns, Typing};
 /// The positions of the one phone with a keyboard.
 const OPEN: usize = 0;
 const CLOSED: usize = 1;
+
+/// The phone repeats a key held this long, ms.
+const REPEATS_AFTER_MS: u64 = 812;
 
 fn file(rel: &str) -> serde_json::Value {
     let text = ngfxe_testkit::golden::repo_file(&format!("src/emulator/libs/app/ngfxe-core/{rel}"));
@@ -91,7 +94,8 @@ impl Phone {
 }
 
 /// The software's side: what the keys' edges type, a sign at each press by the modifiers down then. With Chr held each
-/// more press of a key puts its next sign in the place of the one before.
+/// more press of a key puts its next sign in the place of the one before. It takes no key sooner than
+/// [`PRESS_APART_MS`] after the one before.
 struct Paper {
     typing: Typing,
     ctrl: usize,
@@ -99,6 +103,11 @@ struct Paper {
     text: String,
     /// The key pressed last since Chr went down, and how many times.
     pressed: Option<(usize, usize)>,
+    /// When a key that is no modifier went down last, ms.
+    last: Option<u64>,
+    /// Since when each such key is down, and the longest that one was.
+    since: BTreeMap<usize, u64>,
+    longest: u64,
 }
 
 impl Paper {
@@ -109,18 +118,31 @@ impl Paper {
             down: Vec::new(),
             text: String::new(),
             pressed: None,
+            last: None,
+            since: BTreeMap::new(),
+            longest: 0,
         }
     }
 
-    fn take(&mut self, edges: &[KeyEdge]) {
+    fn take(&mut self, now: u64, edges: &[KeyEdge]) {
         for e in edges {
+            let modifier = self.typing.is_modifier(e.key) || e.key == self.ctrl;
             if !e.down {
                 assert!(self.down.contains(&e.key), "key {} comes up twice", e.key);
                 self.down.retain(|k| *k != e.key);
+                if let Some(at) = self.since.remove(&e.key) {
+                    self.longest = self.longest.max(now - at);
+                }
                 continue;
             }
             assert!(!self.down.contains(&e.key), "key {} goes down twice", e.key);
             self.down.push(e.key);
+            if !modifier {
+                self.since.insert(e.key, now);
+                if let Some(at) = self.last.replace(now) {
+                    assert!(now >= at + PRESS_APART_MS, "lost: a key {} ms after another", now - at);
+                }
+            }
             if e.key == self.typing.third {
                 self.pressed = None;
             }
@@ -166,6 +188,17 @@ fn layouts() -> BTreeMap<String, Layout> {
     serde_json::from_value(file("test/keyboard-layouts.json")).expect("layouts")
 }
 
+/// The key of `layout` that types `sign`, and the modifier held for it.
+fn place(layout: &Layout, sign: char) -> (Code, Option<Code>) {
+    let on = |(code, signs): (&String, &Vec<String>)| {
+        let level = signs.iter().position(|s| s.chars().eq([sign]))?;
+        let modifier = [None, Some(Code::ShiftLeft), Some(Code::AltRight)][level.min(2)];
+        Some((code.parse::<Code>().expect("a key's name"), modifier))
+    };
+    let found = layout.iter().find_map(on);
+    found.unwrap_or_else(|| panic!("no key types {sign}"))
+}
+
 /// The computer's keyboard at a phone.
 struct Desk {
     input: Input,
@@ -190,15 +223,19 @@ impl Desk {
         for _ in 0..ms.div_ceil(5) {
             self.now += 5;
             self.input.tick(self.now);
-            let edges = self.input.take_edges();
-            self.paper.take(&edges);
+            self.gives();
         }
+    }
+
+    /// What the translator has for the phone goes to it.
+    fn gives(&mut self) {
+        let edges = self.input.take_edges();
+        self.paper.take(self.now, &edges);
     }
 
     fn edge(&mut self, code: Code, typed: Option<char>, down: bool) {
         let _ = self.input.pc_key(code, Mods::NONE, typed, down, false);
-        let edges = self.input.take_edges();
-        self.paper.take(&edges);
+        self.gives();
         self.run(5);
     }
 
@@ -221,23 +258,12 @@ impl Desk {
     fn types(&mut self, layout: &Layout, text: &str, pace: Pace) {
         let mut before: Option<Code> = None;
         for sign in text.chars() {
-            let on = |(code, signs): (&String, &Vec<String>)| {
-                let level = signs.iter().position(|s| s.chars().eq([sign]))?;
-                Some((code.parse::<Code>().expect("a key's name"), level))
-            };
-            let (code, level) = layout
-                .iter()
-                .find_map(on)
-                .unwrap_or_else(|| panic!("no key types {sign}"));
+            let (code, modifier) = place(layout, sign);
             // the same key again comes up first, whoever types
             if let Some(last) = before.take_if(|last| pace == Pace::Apart || *last == code) {
                 self.edge(last, None, false);
             }
-            self.hold(match level {
-                0 => &[],
-                1 => &[Code::ShiftLeft],
-                _ => &[Code::AltRight],
-            });
+            self.hold(modifier.as_slice());
             self.edge(code, Some(sign), true);
             if let Some(last) = before.replace(code) {
                 self.edge(last, None, false);
@@ -249,6 +275,35 @@ impl Desk {
         self.hold(&[]);
         // an accented letter is up to eight presses
         self.run(1000 * text.chars().count() as u64);
+    }
+
+    /// Types `text` with `layout` as a fast typist does, a key each `apart` ms by the clock on the wall, each down until
+    /// two more are, while the machine runs at `percent` of real time (0: paused), in slices of 10 ms of its own.
+    fn types_ahead(&mut self, layout: &Layout, text: &str, percent: u64, apart: u64) {
+        let mut hands = Vec::new();
+        for (at, sign) in (1..).map(|n| n * apart).zip(text.chars()) {
+            let (code, modifier) = place(layout, sign);
+            hands.extend(modifier.map(|m| (at, m, None, true)));
+            hands.push((at, code, Some(sign), true));
+            hands.extend(modifier.map(|m| (at + 1, m, None, false)));
+            // the same key again comes up first, whoever types
+            let again = text.chars().skip((at / apart) as usize).take(2);
+            let soon = again.zip(1..).find(|(next, _)| place(layout, *next).0 == code);
+            let held = soon.map_or(2 * apart + apart / 2, |(_, n)| n * apart - apart / 4);
+            hands.push((at + held, code, None, false));
+        }
+        hands.sort_by_key(|(at, ..)| *at);
+        let start = self.now;
+        for (at, code, typed, down) in hands {
+            let slices = at * percent / 100 / 10;
+            while self.now < start + slices * 10 {
+                self.now += 10;
+                self.input.tick(self.now);
+                self.gives();
+            }
+            let _ = self.input.pc_key(code, Mods::NONE, typed, down, false);
+            self.gives();
+        }
     }
 
     /// What the phone has now, its keys all up.
@@ -292,6 +347,65 @@ fn a_text_is_typed_as_the_computer_types_it() {
         ("Ukrainian", "10:30 - \"5\" = 2+3, 50%; 2*2_4 ('1')?!."),
     ] {
         assert_eq!(typed(layout, text), text, "{layout}");
+    }
+}
+
+/// Text typed fast on a phone that is behind, or paused: each key goes down while the ones before are still held, and
+/// many wait. All of it arrives, once and in its order, no faster than the phone takes it, and none is held so long that
+/// the phone repeats it.
+const HASTE: &str = "Die Kälte im März: 7 Grad, 3 € für Öl & Tee? Ja, bitte - so schnell es geht!";
+
+#[test]
+fn a_text_typed_ahead_of_the_phone_arrives_whole() {
+    let phone = communicator();
+    let layouts = layouts();
+    for percent in [0, 20, 40, 70, 100] {
+        for apart in [30, 60, 90, 150] {
+            let mut desk = Desk::new(&phone);
+            desk.types_ahead(&layouts["German"], HASTE, percent, apart);
+            desk.run(60_000);
+            let longest = desk.paper.longest;
+            assert!(longest < REPEATS_AFTER_MS, "{percent} %, {apart} ms: held {longest} ms");
+            assert_eq!(desk.read(), HASTE, "{percent} %, {apart} ms apart");
+        }
+    }
+}
+
+/// The window loses the keyboard while keys wait and are held: what was typed arrives, and nothing stays down.
+#[test]
+fn a_text_typed_ahead_arrives_when_the_keyboard_goes_elsewhere() {
+    let phone = communicator();
+    let layouts = layouts();
+    for percent in [0, 20, 70] {
+        let mut desk = Desk::new(&phone);
+        desk.types_ahead(&layouts["German"], HASTE, percent, 60);
+        for (code, typed) in [
+            (Code::KeyX, Some('x')),
+            (Code::ShiftLeft, None),
+            (Code::KeyA, Some('A')),
+        ] {
+            let _ = desk.input.pc_key(code, Mods::NONE, typed, true, false);
+        }
+        desk.input.focus_lost();
+        desk.gives();
+        // these went elsewhere
+        for code in [Code::KeyX, Code::ShiftLeft, Code::KeyA] {
+            let _ = desk.input.pc_key(code, Mods::NONE, None, false, false);
+        }
+        desk.run(60_000);
+        assert!(desk.paper.longest < REPEATS_AFTER_MS);
+        assert_eq!(desk.read(), format!("{HASTE}xA"), "{percent} %");
+    }
+}
+
+/// The same on the drawn keyboard: two thumbs, each key pressed while the one before is held.
+#[test]
+fn keys_drawn_fast_arrive_whole() {
+    let phone = communicator();
+    for apart in [0, 5, 20, 40, 90] {
+        let moves =
+            "kb-t+; kb-h+; kb-t-; kb-e+; kb-h-; kb-space+; kb-e-; kb-e+; kb-space-; kb-n+; kb-e-; kb-d+ kb-n-; kb-d-";
+        assert_eq!(drawn(&phone, moves, apart), "the end", "{apart} ms apart");
     }
 }
 
@@ -492,6 +606,7 @@ fn drawn(phone: &Phone, moves: &str, apart: u64) -> String {
         for step in moment.split_whitespace() {
             let (name, down) = step.split_at(step.len() - 1);
             desk.input.pointer(Some(phone.key(name)), down == "+");
+            desk.gives();
         }
         desk.run(apart);
     }
@@ -542,6 +657,7 @@ fn a_drawn_key_is_a_capital_while_the_pc_holds_shift() {
             }
             for down in [true, false] {
                 desk.input.pointer(Some(phone.key(name)), down);
+                desk.gives();
                 desk.run(apart);
             }
         }

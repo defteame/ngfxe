@@ -8,6 +8,8 @@
 //! lets go of everything held; a menu's timed hold runs in machine time; a snapshot's "forget" tells the phone nothing.
 //! Each pointer holds its own key, as the functions below check.
 
+use std::collections::BTreeSet;
+
 use ngfxe_app_model::input::{Input, KeyKind, MIN_GAP_MS, MIN_HOLD_MS};
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods};
 use ngfxe_app_model::keymap::{Entry, KeyMap};
@@ -168,7 +170,14 @@ fn focus_lost(r: &mut Rig) {
     // the releases went to another window: these are ignored
     r.ku(Code::Digit2, N);
     r.ku(Code::ArrowUp, N);
-    assert_eq!(r.log(), "2+ up+ end+ 2- up- end-");
+    // each was down for a moment alone: the phone still reads it
+    assert_eq!(r.log(), "2+ up+ end+");
+    r.settle();
+    assert_eq!(
+        r.log().split(' ').collect::<BTreeSet<_>>(),
+        BTreeSet::from(["2-", "up-", "end-"])
+    );
+    assert!(!r.input.any_down());
     // back with the key still held: its repeats are not a press
     r.kr(Code::Digit2, N);
     r.kr(Code::Digit2, N);
@@ -276,6 +285,7 @@ fn focus_lost_with_two_held(r: &mut Rig) {
     r.input.pointer(Some(nine), true);
     r.input.pointer(Some(two), true);
     assert_eq!(r.log(), "5+ 9+ 2+");
+    r.settle();
     r.input.focus_lost();
     assert_eq!(r.log(), "5- 2- 9-");
     r.input.pointer(Some(two), false);
