@@ -292,9 +292,12 @@ parts:
     evidence: "[C:fw]"
     source: "doc:ra2/Iss1/06-ra2-BB p. 15-16, p. 36, p. 43-44; doc:ra2/SB-019 PDA keyboard controller p. 1-2"
   camera:
-    value: "one VGA (640x480) CMOS module on the engine PWB, Nokia 4858041, on the APE: the OMAP1510's 8-bit parallel camera interface (CCIR656) + I2C control (slave address 0x78), 20-pin connector"
-    evidence: "[C:fw]"
-    source: "doc:ra2/Iss1/06-ra2-BB p. 7, p. 16-18; doc:ra2/Iss1/02-ra2-parts p. 7"
+    - value: "one VGA (640x480) CMOS module on the engine PWB, Nokia 4858041, on the APE: the OMAP1510's 8-bit parallel camera interface (CCIR656) + I2C control (slave address 0x78), 20-pin connector"
+      evidence: "[C:fw]"
+      source: "doc:ra2/Iss1/06-ra2-BB p. 7, p. 16-18; doc:ra2/Iss1/02-ra2-parts p. 7"
+    - value: "the module's identity register (0x01) reads 0xA2"
+      evidence: "[C:hw]"
+      source: "survey:ra2-handset"
   audio:
     value: "split. CMT: the UEM's codec — earpiece and microphone for calls. APE: audio DAC TLV320AIC23B (the parts list's N4100, an 80-ball stereo codec row, 434B271 [D: the only such row]) on McBSP1 (I2S) + I2C, master clock from McBSP3; stereo/IHF amplifier LM4855 (N2100) on McBSP2 as SPI; 16 mm IHF speaker; call audio for IHF and accessories crosses in analogue from the UEM's XEAR into the DAC/amplifier; MP3/AAC decoded on the OMAP [C:fw]"
     evidence: "[D] [C:fw]"

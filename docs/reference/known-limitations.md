@@ -111,7 +111,7 @@ on the inner display. From the image of the cellular software alone the applicat
 What is missing:
 
 - The outer display stays dark.
-- Sound, Bluetooth, infrared, WLAN, USB and the camera.
+- Sound, the camera's video clips, Bluetooth, infrared, WLAN and USB.
 - ngfxe does not make the two images yet, and the apps do not offer the phone.
 
 ### The Nokia 8310

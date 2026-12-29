@@ -607,7 +607,6 @@ An order that completes the most product types soonest. Over the 30 product type
 | driver lcd_sed15g0 | P | 6 | 6 | 0 | ngfxe-part-display, a controller module (design:displays) |
 | S5C7338 camera accelerator | P | 6 | 6 | 0 | ngfxe-part-camera, an accelerator module of its own (design:architecture; with its phone) |
 | a TIKU block table, 57 rows | F | 5 | 5 | 2 | ngfxe-node-tiku, the SoC table drafted from the region table (survey:tiku-wd2) |
-| a sensor on the OMAP1510's camera port | N | 5 | 5 | 0 | ngfxe-part-camera::sensor at the camera port of ngfxe-ip-omap, on ngfxe-node-omap1 (design:architecture; design:multi-node) |
 | the fold-out keyboard's flip microcontroller | P | 5 | 5 | 0 | ngfxe-part-input: a keyboard controller on pins (the pin kit), necessary HLE with a debt row (design:architecture; design:outer-layers; survey:tiku-wd2) |
 | two DSP programs, both with the C-DSP head | F | 5 | 5 | 0 | ngfxe-subsys-lead3 with two instances, as lead3-two-programs; the head form to be read first (survey:tiku-wd2) |
 | LMBTB016 module | P | 5 | 5 | 0 | ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2) |

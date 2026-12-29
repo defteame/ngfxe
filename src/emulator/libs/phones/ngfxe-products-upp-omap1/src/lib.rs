@@ -261,7 +261,8 @@ mod tests {
     /// The board as its catalog folder reads: both displays on the application engine (the inner one's port on the
     /// uWire's chip select 3; the cover panel on its chip select 0, not the modem's LCD link), the modem's UEM driving the lights, no memory beside the modem's NOR,
     /// the DiskOnChip on EMIFS chip select 0, the keyboard's controller on the I²C, the card's supply on
-    /// GPIO 15; the power key, the charger, the headset and the SIM card on the modem.
+    /// GPIO 15, the camera on its own interface with its supplies always on; the power key, the charger, the headset
+    /// and the SIM card on the modem.
     #[test]
     fn the_9500_carries_its_folder_s_facts() {
         let displays: Vec<String> = ra2::RA2_R1
@@ -324,6 +325,11 @@ mod tests {
         assert!(matches!(
             ra2::APE.parts[6].attach[0],
             Attach::Omap1(Omap1Point::CardSupply { gpio }) if gpio.value() == Some(15)
+        ));
+        assert!(matches!(
+            ra2::APE.parts[7].attach[0],
+            Attach::Omap1(Omap1Point::Camera { address, identity: Some(identity), supplies: None })
+                if address.value() == Some(0x3C) && identity.value() == Some(0xA2)
         ));
         let modem = ra2::RA2_R1.keys.keys.iter().filter(|k| k.wires[0].0 == "cmt");
         let keys: Vec<(&str, KeyFunction)> = modem.map(|k| (k.name, k.functions[0])).collect();

@@ -26,7 +26,7 @@
 //! - Which node consumes the sleep clock: a clock names its source, not its sink.
 //! - The application engine's 12 MHz crystal, read but with no role to write it in (a node's own reference is none of
 //!   `ClockRole`'s).
-//! - The WLAN, the Bluetooth chip and the camera, all on the application engine.
+//! - The WLAN and the Bluetooth chip, both on the application engine.
 //! - The vibra, which the folder leaves unread.
 
 use ngfxe_desc::companion::uem::{
@@ -42,7 +42,7 @@ use ngfxe_desc::{
     Part, PartRef, PointAt, Product, RadioSystem,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_PBGA173;
-use ngfxe_parts::{audio, nor, omap1, power, rf, uem};
+use ngfxe_parts::{audio, camera, nor, omap1, power, rf, uem};
 
 /// The matrix row every board fact below was read from.
 const ROW: &str = "survey:boards (the hardware matrix's 9500 RA-2 row: the parts list pp.6-7, 27, 28, 31, \
@@ -389,6 +389,32 @@ static N5200: Part = Part {
     )),
 };
 
+/// I210, the camera module, in the 20-pin connector X4400: on the OMAP's parallel camera interface, whose pins are its
+/// reset and its clock too. Its supplies, 2.8 V and 1.8 V, are the board's own, with nothing to switch them.
+static I210: Part = Part {
+    refdes: Fact::c("I210", ROW),
+    fit: Fitment::One(PartRef::CameraModule(&camera::TCM8100MD_4858041)),
+    attach: &[Attach::Omap1(Omap1Point::Camera {
+        address: Fact::c(
+            0x3C,
+            folder!(
+                "parts.camera: 'I2C control (slave address 0x78)', its write address (the baseband chapter p. 17); \
+                 survey:9500 (the software, 05.22: its CamPdd.pdd names address 0x3C) [C:fw]"
+            ),
+        ),
+        identity: Some(Fact::c(
+            0xA2,
+            "survey:ra2-handset (the module's identity register, 0x01, read on a retail RA-2) [C:hw]",
+        )),
+        supplies: None,
+    })],
+    ev: Ev::c(folder!(
+        "parts.camera: 'one VGA (640x480) CMOS module on the engine PWB, Nokia 4858041, on the APE: the OMAP1510's \
+         8-bit parallel camera interface (CCIR656) + I2C control (slave address 0x78), 20-pin connector' (the baseband \
+         chapter pp. 7, 16-18; the parts list p. 7); doc:ra2/Schematics 2.0 pp. 7, 10"
+    )),
+};
+
 /// Why the keyboard's controller is at this address and these lines.
 const KEYBOARD_DRIVER: &str = "survey:9500 (the software, 05.22: its EKeyb.dll reads a byte from address 0x56 for each \
                                rise of MPUIO2, and pulses GPIO 14 to reset the controller) [C:fw]";
@@ -399,7 +425,7 @@ pub static APE: Node = Node {
     id: "ape",
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
-    parts: &[&D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200, &N2100],
+    parts: &[&D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200, &I210, &N2100],
     links: &[],
     lights: &[],
 };
