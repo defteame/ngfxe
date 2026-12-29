@@ -209,9 +209,11 @@ export async function opensScene({ page, url, tap, shots }) {
       await sleep(400);
       const first = await seen(p);
       await shot("start");
-      // it starts open, and nothing is said of it: its picture shows it
+      // it starts closed, and nothing is said of it: its picture shows it
       const quiet = !Object.values(POSES).some((o) => first.said.includes(o.said));
-      steps.push({ name: "starts open", ok: stands(first, "open") && quiet, after: brief(first) });
+      const upright = await p.eval(`document.querySelector(${JSON.stringify(TURNED)}) === null`);
+      steps.push({ name: "starts closed", ok: stands(first, "closed") && quiet && upright, after: brief(first) });
+      await move("Open first", "open", byHand, "phone");
       // a page that lies turned says so once, and its first tap answers that alone
       const turned = await p.eval(`document.querySelector(${JSON.stringify(TURNED)}) !== null`);
       if (turned) await point(`${TURNED} button:last-child`);

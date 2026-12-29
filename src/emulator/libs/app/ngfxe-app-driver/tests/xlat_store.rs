@@ -144,6 +144,7 @@ fn launch(die: &Path, bytes: &[u8], dir: &TempDir, store: Option<Vec<u8>>, old: 
         })),
         plugs: Vec::new(),
         sensors: Vec::new(),
+        left: None,
         takes: Vec::new(),
         sounds_kept: 0,
         buzzer: BuzzerChoice::default(),

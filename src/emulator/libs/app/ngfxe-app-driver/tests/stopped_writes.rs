@@ -188,6 +188,7 @@ fn opened(h: &mut Slow, options: SessionOptions, inputs: SessionInputs) -> Box<P
         xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
+        left: None,
         takes: Vec::new(),
         sounds_kept: 0,
         buzzer: BuzzerChoice::default(),

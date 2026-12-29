@@ -29,6 +29,7 @@ use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_model::pen::Touch;
 use ngfxe_app_proto::face::{Face, PowerKey};
+use ngfxe_app_proto::library::PhoneLeft;
 use ngfxe_app_shell::image::{PhoneImage, identify_file};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
@@ -90,15 +91,22 @@ fn identified(die: &Path, bytes: &[u8]) -> PhoneImage {
 const INNER: u8 = 0;
 const COVER: u8 = 1;
 
+/// The machine's steps in a millisecond: the modem's 26 MHz.
+const STEPS_A_MS: u64 = 26_000;
+
 /// A host that keeps each display's last frame handed on, with how many there were.
 #[derive(Default)]
 struct Watching {
     now: u64,
+    /// The phone's position as the first status told it.
+    first_pose: Option<Option<u32>>,
     /// The phone's position and the keys down, as the last status told them.
     pose: Option<u32>,
     keys: Vec<u16>,
     /// Whether its telephone is on, as the last status told it.
     telephone: Option<bool>,
+    /// How far its start is, as the last status told it.
+    starting: Option<u16>,
     /// Whether it is switched off, its processors running on, as the last status told it.
     switched_off: Option<bool>,
     frames: u64,
@@ -106,12 +114,33 @@ struct Watching {
     light: (bool, u8, u8),
     last: BTreeMap<u8, (FrameHeader, Vec<u8>)>,
     log: Vec<String>,
+    /// The last snapshot written: its path and its bytes.
+    snapshot: Option<(String, Vec<u8>)>,
 }
 
 impl Watching {
     /// Each display's number and size, of its last frame.
     fn sizes(&self) -> Vec<(u8, u16, u16)> {
         self.last.iter().map(|(n, (h, _))| (*n, h.width, h.height)).collect()
+    }
+
+    /// The power key's presses on the machine, as its lines tell them: when it went down and came up, in the machine's
+    /// tenths of a second. The hold every start begins with has no line as it goes down, and is none of them.
+    fn power_key(&self) -> Vec<(u64, u64)> {
+        let mut presses = Vec::new();
+        let mut down = None;
+        for l in &self.log {
+            let Some((step, how)) = l.strip_prefix("KEY       step ").and_then(|l| l.split_once(" power ")) else {
+                continue;
+            };
+            let at = step.parse::<u64>().expect("a step") / (100 * STEPS_A_MS);
+            if how == "down" {
+                down = Some(at);
+            } else if let Some(from) = down.take() {
+                presses.push((from, at));
+            }
+        }
+        presses
     }
 
     /// Whether the last frame of `display` shows a picture: more than one colour.
@@ -133,8 +162,10 @@ impl Host for Watching {
         match e {
             PageEvent::Status(s) => {
                 self.light = (s.powered, s.display_light, s.keypad_light);
+                self.first_pose.get_or_insert(s.pose);
                 self.pose = s.pose;
                 self.telephone = s.telephone;
+                self.starting = s.starting;
                 self.switched_off = s.switched_off;
                 self.keys = s.keys_down;
             }
@@ -151,7 +182,11 @@ impl Host for Watching {
     fn persist(&mut self, _p: &Persist<'_>) -> Result<Given, String> {
         Ok(Given::Kept)
     }
-    fn job(&mut self, _job: Job) {}
+    fn job(&mut self, job: Job) {
+        if let Job::Snapshot { path, bytes, .. } = job {
+            self.snapshot = Some((path, bytes));
+        }
+    }
     fn download(&mut self, _name: &str, _bytes: Vec<u8>) {}
     fn storage_waits(&self) -> bool {
         false
@@ -190,6 +225,7 @@ fn launch(die: &Path, bytes: Vec<u8>, disk: Option<Vec<u8>>, dir: &TempDir) -> L
         xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
+        left: None,
         takes: Vec::new(),
         sounds_kept: 0,
         buzzer: BuzzerChoice::default(),
@@ -265,22 +301,139 @@ fn place(p: &Phone<TcpEndpoint>, id: &str) -> usize {
     p.session().poses().iter().position(|p| p.id == id).expect(id)
 }
 
-/// The phone starts open. Closed and opened again, its status tells the position the machine has.
+/// A start begins with the lid closed, which the first status tells already. Opened and closed again, its status tells
+/// the position the machine has.
 #[test]
-fn the_driver_closes_and_opens_it() {
+fn a_start_begins_closed_and_the_driver_opens_and_closes_it() {
     let dir = TempDir::new("two-nodes-lid").expect("a scratch directory");
     let mut h = Watching::default();
     let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
     let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
     let [closed, open] = ["closed", "open"].map(|id| place(&p, id));
-    assert_eq!((closed, h.pose), (0, u32::try_from(open).ok()));
-    for to in [closed, open] {
+    assert_eq!((closed, h.first_pose, h.pose), (0, Some(Some(0)), Some(0)));
+    slice(&mut p, &mut h);
+    assert_eq!(
+        (p.session().pose(), h.pose),
+        (Some(closed), Some(0)),
+        "from its first step"
+    );
+    for to in [open, closed] {
         p.command(PhoneCmd::Pose(to), &mut h);
         for _ in 0..50 {
             slice(&mut p, &mut h);
         }
         assert_eq!(h.pose, u32::try_from(to).ok());
     }
+}
+
+/// A phone started again with nobody touching it is in the position it was in, and its telephone stays off where it was
+/// off: only a start from switched off switches it on.
+#[test]
+fn a_phone_started_again_is_as_it_was_left() {
+    let dir = TempDir::new("two-nodes-left").expect("a scratch directory");
+    for (pose, telephone, starting) in [(0, Some(false), None), (1, Some(true), Some(0)), (1, None, Some(0))] {
+        let mut h = Watching::default();
+        let mut launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+        launch.left = Some(PhoneLeft {
+            pose: Some(pose),
+            telephone,
+        });
+        let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+        assert_eq!((h.first_pose, h.starting), (Some(Some(pose)), starting));
+        slice(&mut p, &mut h);
+        assert_eq!(p.session().pose(), usize::try_from(pose).ok());
+    }
+}
+
+/// The start holds the power key from second 5 to 8, the machine's alone: the status names no key down, and a lid opened
+/// before, during or after the press, or closed again in between, leaves it as it is.
+#[test]
+fn a_start_holds_the_power_key_whatever_the_lid_does() {
+    const S: u64 = 1_000_000 / SLICE_US;
+    let dir = TempDir::new("two-nodes-hold").expect("a scratch directory");
+    let lids: [&[(u64, &str)]; 5] = [
+        &[(0, "open")],
+        &[(3, "open")],
+        &[(6, "open")],
+        &[(8, "open")],
+        &[(3, "open"), (6, "closed"), (7, "open")],
+    ];
+    for moves in lids {
+        let mut h = Watching::default();
+        let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+        let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+        for n in 0..9 * S {
+            for (_, id) in moves.iter().filter(|(at, _)| at * S == n) {
+                let to = place(&p, id);
+                p.command(PhoneCmd::Pose(to), &mut h);
+            }
+            slice(&mut p, &mut h);
+            assert!(h.keys.is_empty(), "a key of the page's");
+        }
+        assert_eq!(h.power_key(), [(50, 80)], "{moves:?}");
+        assert_eq!((h.telephone, h.starting.map(|n| n / 10)), (None, Some(13)), "it starts");
+    }
+}
+
+/// A person's own press of the power key takes the place of the start's.
+#[test]
+fn a_person_s_press_of_the_power_key_ends_the_start_s() {
+    let dir = TempDir::new("two-nodes-own-press").expect("a scratch directory");
+    let mut h = Watching::default();
+    let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+    let power = launch.face.names.iter().position(|n| n == "power");
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    for down in [true, false] {
+        p.command(PhoneCmd::Pointer { key: power, down }, &mut h);
+        for _ in 0..50 {
+            slice(&mut p, &mut h);
+        }
+    }
+    assert_eq!(h.starting, None);
+    for _ in 0..6_000_000 / SLICE_US {
+        slice(&mut p, &mut h);
+    }
+    assert_eq!(h.power_key(), [(0, 2)], "the person's alone");
+}
+
+/// A phone of one shape gets no position at a start, and its telephone no press.
+#[test]
+fn a_phone_of_one_shape_starts_as_it_is() {
+    let dir = TempDir::new("two-nodes-one-shape").expect("a scratch directory");
+    let mut h = Watching::default();
+    let launch = launch(Path::new("final.nor"), die_that_says(IDENTITY_7710), None, &dir);
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    for _ in 0..6_000_000 / SLICE_US {
+        slice(&mut p, &mut h);
+    }
+    assert_eq!((h.first_pose, h.starting), (Some(None), None));
+    assert!(h.power_key().is_empty());
+    let moved = h.log.iter().filter(|l| l.contains("position") || l.contains("pose"));
+    assert_eq!(moved.collect::<Vec<_>>(), Vec::<&String>::new());
+}
+
+/// A snapshot comes back in the position it was taken in, not in the one a start begins in, and starts no telephone.
+#[test]
+fn a_snapshot_keeps_its_lid() {
+    let dir = TempDir::new("two-nodes-lid-snapshot").expect("a scratch directory");
+    let made = || launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+    let mut h = Watching::default();
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(made(), &mut h).unwrap());
+    let open = place(&p, "open");
+    p.command(PhoneCmd::Pose(open), &mut h);
+    slice(&mut p, &mut h);
+    p.command(PhoneCmd::SaveSnapshot, &mut h);
+    slice(&mut p, &mut h);
+    drop(p);
+    let (name, taken) = h.snapshot.take().expect("a snapshot");
+    let mut launch = made();
+    launch.options.snapshots.restore = Some(HostPath(name));
+    launch.inputs.restore = Some(Ok(taken));
+    let mut h = Watching::default();
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    assert_eq!(h.first_pose, Some(u32::try_from(open).ok()));
+    slice(&mut p, &mut h);
+    assert_eq!((p.session().pose(), h.starting), (Some(open), None));
 }
 
 /// Its face says that the power key switches the telephone alone, and not with the lid open; the status says nothing of
@@ -450,8 +603,8 @@ fn a_phone_of_two_nodes_keeps_fewer_captures() {
     }
 }
 
-/// The driver runs the phone from its two files until its application engine draws on the main display, which its
-/// software switches off when the lid is closed and on again when it is opened.
+/// The driver runs the phone from its two files, its lid opened at once, until its application engine draws on the main
+/// display, which its software switches off when the lid is closed and on again when it is opened.
 #[test]
 fn the_driver_runs_the_9500_from_its_two_files() {
     let Some(die) = support::die_of(BUILD, "the driver runs the 9500") else {
@@ -462,6 +615,8 @@ fn the_driver_runs_the_9500_from_its_two_files() {
     let dir = TempDir::new("two-nodes-die").expect("a scratch directory");
     let mut h = Watching::default();
     let mut p = Box::new(Phone::<TcpEndpoint>::open(launch(&die, nor, Some(disk), &dir), &mut h).unwrap());
+    let open = place(&p, "open");
+    p.command(PhoneCmd::Pose(open), &mut h);
     while !h.drawn(INNER) && h.now < FIRST_PICTURE_S * 1_000_000 {
         slice(&mut p, &mut h);
     }

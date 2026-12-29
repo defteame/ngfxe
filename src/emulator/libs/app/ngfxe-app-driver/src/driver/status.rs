@@ -46,35 +46,39 @@ pub(super) fn ended_state(why: RunEnd, sound: bool) -> PhoneState {
     })
 }
 
-/// Whether the phone has drawn a picture since it was switched on ([`PhoneStatus::drawn`]), looked at with each status.
+/// Whether the display in sight has shown a picture since the phone was switched on ([`PhoneStatus::drawn`]), looked at
+/// with each status.
 #[derive(Default)]
 pub(super) struct Drawn {
     /// The replay epoch the answer is of: another machine (a snapshot loaded) is looked at anew.
     epoch: u32,
-    drawn: bool,
-    /// The panel's generation last looked at, no picture in it.
-    blank: Option<u64>,
+    /// The displays that have, a bit each by the display's number.
+    drawn: u32,
+    /// The display last looked at with no picture in it, and its panel's generation then.
+    blank: Option<(u8, u64)>,
 }
 
 impl Drawn {
-    /// The answer for the machine of `epoch` as it is now: whether its outputs have power, and its display's `frame`
-    /// (the panel's generation and the pixels, RGB).
-    pub(super) fn look(&mut self, epoch: u32, powered: bool, frame: Option<(u64, &[u8])>) -> bool {
+    /// The answer for the machine of `epoch` as it is now: whether its outputs have power, and the `frame` of the
+    /// display in sight (its number, the panel's generation and the pixels, RGB).
+    pub(super) fn look(&mut self, epoch: u32, powered: bool, frame: Option<(u8, u64, &[u8])>) -> bool {
         if !powered || self.epoch != epoch {
             *self = Drawn {
                 epoch,
                 ..Drawn::default()
             };
         }
-        if powered
-            && !self.drawn
-            && let Some((generation, rgb)) = frame
-            && self.blank != Some(generation)
-        {
-            self.drawn = pictured(rgb);
-            self.blank = Some(generation);
+        let Some((display, generation, rgb)) = frame else {
+            return false;
+        };
+        let bit = 1u32.checked_shl(display.into()).unwrap_or_default();
+        if powered && self.drawn & bit == 0 && self.blank != Some((display, generation)) {
+            if pictured(rgb) {
+                self.drawn |= bit;
+            }
+            self.blank = Some((display, generation));
         }
-        self.drawn
+        self.drawn & bit != 0
     }
 }
 
@@ -350,15 +354,28 @@ mod tests {
         let (blank, picture) = (pixels(4, [0; 3]), pixels(4, [0, 0, 8]));
         let white = [0xFF; 12];
         let mut d = Drawn::default();
-        assert!(!d.look(1, false, Some((1, &picture))), "off");
+        assert!(!d.look(1, false, Some((0, 1, &picture))), "off");
         assert!(!d.look(1, true, None), "no display's picture yet");
-        assert!(!d.look(1, true, Some((1, &blank))));
-        assert!(!d.look(1, true, Some((2, &white))), "cleared");
-        assert!(d.look(1, true, Some((3, &picture))));
-        assert!(d.look(1, true, Some((4, &blank))), "it drew before");
-        assert!(!d.look(1, false, Some((4, &blank))), "off again");
-        assert!(!d.look(1, true, Some((4, &blank))), "on, and dark");
-        assert!(d.look(1, true, Some((5, &picture))));
+        assert!(!d.look(1, true, Some((0, 1, &blank))));
+        assert!(!d.look(1, true, Some((0, 2, &white))), "cleared");
+        assert!(d.look(1, true, Some((0, 3, &picture))));
+        assert!(d.look(1, true, Some((0, 4, &blank))), "it drew before");
+        assert!(!d.look(1, false, Some((0, 4, &blank))), "off again");
+        assert!(!d.look(1, true, Some((0, 4, &blank))), "on, and dark");
+        assert!(d.look(1, true, Some((0, 5, &picture))));
+    }
+
+    /// Of a phone with two displays, each has drawn by its own picture: the one in sight answers.
+    #[test]
+    fn a_phone_s_displays_have_drawn_each_by_its_own_picture() {
+        let (blank, picture) = (pixels(4, [0; 3]), pixels(4, [0, 0, 8]));
+        let mut d = Drawn::default();
+        assert!(d.look(1, true, Some((0, 3, &picture))));
+        assert!(!d.look(1, true, Some((1, 3, &blank))), "the other is dark still");
+        assert!(d.look(1, true, Some((0, 4, &blank))), "the first drew before");
+        assert!(d.look(1, true, Some((1, 4, &picture))));
+        assert!(!d.look(1, false, Some((0, 4, &picture))), "off, both");
+        assert!(!d.look(1, true, Some((1, 4, &blank))), "on, and dark");
     }
 
     /// Another machine (a snapshot loaded) is looked at anew, by the picture it holds.
@@ -366,9 +383,9 @@ mod tests {
     fn a_machine_restored_has_drawn_by_the_picture_it_holds() {
         let (blank, picture) = (pixels(4, [0; 3]), pixels(4, [9, 0, 0]));
         let mut d = Drawn::default();
-        assert!(d.look(1, true, Some((7, &picture))));
-        assert!(!d.look(2, true, Some((7, &blank))), "restored dark");
-        assert!(d.look(3, true, Some((7, &picture))), "restored with its picture");
+        assert!(d.look(1, true, Some((0, 7, &picture))));
+        assert!(!d.look(2, true, Some((0, 7, &blank))), "restored dark");
+        assert!(d.look(3, true, Some((0, 7, &picture))), "restored with its picture");
     }
 
     /// A call the network gave up is said once; the count of a machine begun anew is no call.

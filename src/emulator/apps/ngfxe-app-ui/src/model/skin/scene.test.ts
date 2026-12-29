@@ -375,7 +375,7 @@ describe("as large as fits on a phone of several poses", () => {
 describe("as large as fits between two crisp scales", () => {
   /** The demo communicator open, drawn: a display 640 pixels wide. */
   const wide = genericPresenter(communicatorOf(face()), null);
-  const open = (scale: number, dpr: number) => wide.layout({ pose: 0, views: wide.shown(0), scale, dpr });
+  const open = (scale: number, dpr: number) => wide.layout({ pose: 1, views: wide.shown(1), scale, dpr });
   /** A room `share` of the way from the open phone's width at scale 1 to its width at scale 2. */
   const roomAt = (share: number, dpr: number): Room => {
     const [one, two] = [standing(open(1, dpr)).w, standing(open(2, dpr)).w];
@@ -543,8 +543,8 @@ describe("a communicator's photos", () => {
     const skin = {
       ...SLIM,
       views: [
-        view("front@open", 0, [2960, 2320], 0, [300, 200, 1280, 400], 20),
-        view("front@closed", 1, [570, 1480], 1, [155, 200, 260, 260], 10),
+        view("front@open", 1, [2960, 2320], 0, [300, 200, 1280, 400], 20),
+        view("front@closed", 0, [570, 1480], 1, [155, 200, 260, 260], 10),
       ],
     };
     return photoPresenter({ ...communicatorOf(face()), skins: [skin] }, skin);
@@ -558,11 +558,11 @@ describe("a communicator's photos", () => {
       return [s?.display, s?.exact?.w, s?.exact?.h];
     });
     expect(exact).toEqual([
-      [0, 1920, 600],
       [1, 390, 390],
+      [0, 1920, 600],
     ]);
-    // device pixels a millimetre at scale 1: half a picture pixel's, 20 and 10 of them a millimetre
-    expect([0, 1].map((pose) => p.perMm({ pose, views: p.shown(pose) }))).toEqual([10, 5]);
+    // device pixels a millimetre at scale 1: half a picture pixel's, 10 and 20 of them a millimetre
+    expect([0, 1].map((pose) => p.perMm({ pose, views: p.shown(pose) }))).toEqual([5, 10]);
   });
 
   it("are none where a pose's display is placed in no view", () => {
@@ -577,7 +577,7 @@ describe("a communicator's photos", () => {
     const keyboard = { ...front, id: "keyboard@open", side: "keyboard" as const, screens: [] };
     const more = { ...skin, views: [keyboard, ...skin.views] };
     const q = photoPresenter({ ...communicatorOf(face()), skins: [more] }, more);
-    expect([0, 1].map((pose) => q?.views(pose).map((v) => v.id))).toEqual([["front@open"], ["front@closed"]]);
-    expect([0, 1].map((pose) => keyboardView(more, pose)?.id)).toEqual(["keyboard@open", undefined]);
+    expect([0, 1].map((pose) => q?.views(pose).map((v) => v.id))).toEqual([["front@closed"], ["front@open"]]);
+    expect([0, 1].map((pose) => keyboardView(more, pose)?.id)).toEqual([undefined, "keyboard@open"]);
   });
 });

@@ -285,7 +285,7 @@ function typingOf(names: readonly string[]): NonNullable<Face["typing"]> {
 }
 
 /** The communicator's face from the demo board's: closed a phone, held upright; open another machine, held sideways,
- *  its keyboard and the keys beside its wide display. It is open from its start, and its lid's switch tells it. Its
+ *  its keyboard and the keys beside its wide display. It starts closed, and its lid's switch tells it. Its
  *  power key switches its telephone alone, and does so closed. */
 export function communicatorOf(face: Face): Face {
   const inside = insideKeys();
@@ -306,6 +306,7 @@ export function communicatorOf(face: Face): Face {
     typing: typingOf(names),
     power_key: "telephone",
     poses: [
+      { id: "closed", title: "Closed", sensed: true, hold: "upright", displays: [1], keys: cover, next: [1] },
       {
         id: "open",
         title: "Open",
@@ -314,9 +315,8 @@ export function communicatorOf(face: Face): Face {
         displays: [0],
         keys: inside.map((_, i) => face.names.length + i),
         unanswered: power,
-        next: [1],
+        next: [0],
       },
-      { id: "closed", title: "Closed", sensed: true, hold: "upright", displays: [1], keys: cover, next: [0] },
     ],
   };
 }

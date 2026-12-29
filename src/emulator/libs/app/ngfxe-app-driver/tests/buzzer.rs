@@ -91,6 +91,7 @@ fn started(board: &str, buzzer: BuzzerChoice, snapshot: Option<Vec<u8>>, h: &mut
         xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
+        left: None,
         takes: Vec::new(),
         sounds_kept: 0,
         buzzer,

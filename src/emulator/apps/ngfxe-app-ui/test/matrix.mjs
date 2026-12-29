@@ -2762,13 +2762,14 @@ const SCREENS = {
     });
   },
 
-  // A phone that opens (`skins=communicator`), drawn: open with its keyboard and wide display, and closed by the bar's
-  // Close with its cover's.
+  // A phone that opens (`skins=communicator`), drawn: open by the bar's Open with its keyboard and wide display, and
+  // closed again, as it starts, with its cover's.
   async "phone-opens"(d) {
     await d.go({ skins: "communicator" });
     await d.wait('button[data-product="AB-12"]');
     await d.press('button[aria-label="Start Communicator"]');
     await d.wait("[data-phone-keys]", 20000);
+    await d.press('[data-pose-switch="open"]');
     // held sideways on a phone's window that stands: the page lies turned and says so once
     await d.state("phone-turn-hint", async () => {
       await d.wait('[data-pose-switch="closed"]', 5000);

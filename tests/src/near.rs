@@ -132,6 +132,7 @@ fn launch(media: Media, from: Option<Vec<u8>>, steps: u64) -> Box<Launch> {
         xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
+        left: None,
         takes: Vec::new(),
         sounds_kept: 0,
         buzzer: BuzzerChoice::default(),

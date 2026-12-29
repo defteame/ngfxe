@@ -36,8 +36,16 @@ function page(width: number, height: number, finger = false): void {
   ).happyDOM.setViewport({ width, height });
 }
 
-const running = (key: string, kept: Record<string, string> = {}) =>
-  runningPhone(key, { mock: { tickMs: 20, skins: key === LID ? "communicator" : "wide" }, kept });
+/** The phone `key` running, held sideways: the communicator opened first. */
+const running = async (key: string, kept: Record<string, string> = {}) => {
+  const h = await runningPhone(key, { mock: { tickMs: 20, skins: key === LID ? "communicator" : "wide" }, kept });
+  if (key === LID) {
+    act(() => {
+      h.store.getState().setPose(1);
+    });
+  }
+  return h;
+};
 
 const shown = () => document.querySelector("[data-close-up]")?.getAttribute("data-close-up") ?? null;
 const key = (name: string): HTMLElement => {
@@ -124,7 +132,7 @@ describe("a phone held sideways on a computer", () => {
     const h = await running(LID, { [CLOSE_UP_KEY]: `{"${LID}":"drawn"}` });
     expect(shown()).toBe("drawn");
     act(() => {
-      h.store.getState().setPose(1);
+      h.store.getState().setPose(0);
     });
     expect(shown()).toBeNull();
     expect(document.querySelector("[data-shown-as]")).toBeNull();
@@ -248,7 +256,7 @@ describe("a phone held sideways in a phone's window", () => {
       [x, y + 64],
     ];
     const keyboard: SkinView = {
-      ...view("keyboard@open", [0], 0, [0, 0, 1, 1]),
+      ...view("keyboard@open", [1], 0, [0, 0, 1, 1]),
       side: "keyboard",
       file: "keyboard.svg",
       frame: [100, 40, 800, 320],
@@ -258,8 +266,8 @@ describe("a phone held sideways in a phone's window", () => {
     const skin = {
       ...photoSkin([1000, 400], [0, 0, 1000, 400], [100, 100, 640, 200]),
       views: [
-        view("front@open", [0], 0, [100, 100, 640, 200]),
-        view("front@closed", [1], 1, [100, 100, 130, 130]),
+        view("front@open", [1], 0, [100, 100, 640, 200]),
+        view("front@closed", [0], 1, [100, 100, 130, 130]),
         keyboard,
       ],
     };
@@ -319,7 +327,7 @@ describe("a phone held sideways in a phone's window", () => {
     const h = await running(LID);
     const user = userEvent.setup();
     await user.click(tool("lid"));
-    expect(h.store.getState().phone?.pose).toBe(1);
+    expect(h.store.getState().phone?.pose).toBe(0);
     expect(shown()).toBeNull();
   });
 });
@@ -352,6 +360,18 @@ describe("the page under a phone held sideways, in a window that stands", () => 
     unkept = keepFrame();
     return running(phone, { [TURN_KEY]: "1", ...kept });
   };
+
+  it("stands from a communicator's start on, closed as it is, and lies turned once it is open", async () => {
+    page(390, 760, true);
+    unkept = keepFrame();
+    const h = await runningPhone(LID, { mock: { tickMs: 20, skins: "communicator" }, kept: { [TURN_KEY]: "1" } });
+    expect(h.store.getState().phone?.status.pose).toBe(0);
+    expect(pageTurned()).toBe(false);
+    act(() => {
+      h.store.getState().setPose(1);
+    });
+    expect(pageTurned()).toBe(true);
+  });
 
   it.each([LID, FRONT])("lies turned, and stands for who wants it upright: %s", async (phone) => {
     const h = await standing(phone);

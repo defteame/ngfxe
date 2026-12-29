@@ -147,6 +147,7 @@ fn launch(die: &Path, bytes: &[u8], nand: Option<&Vec<u8>>, dir: &TempDir) -> La
         xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
+        left: None,
         takes: Vec::new(),
         sounds_kept: 0,
         buzzer: BuzzerChoice::default(),

@@ -818,6 +818,7 @@ mod scene {
             xlat_store: None,
             plugs: Vec::new(),
             sensors: Vec::new(),
+            left: None,
             takes: Vec::new(),
             sounds_kept: a.takes,
             buzzer: BuzzerChoice::default(),

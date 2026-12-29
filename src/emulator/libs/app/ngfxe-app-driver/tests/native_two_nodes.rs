@@ -132,12 +132,22 @@ fn the_desktop_s_core_runs_a_phone_of_two_nodes() {
     }
     app.send(json!({ "type": "open", "key": key, "options": options, "from": "kept", "dsp": "lle" }));
     app.next("the start", |e| e["type"] == "state" && e["state"] == "running");
-    app.next("a status", |e| {
+    let status = app.next("a status", |e| {
         e["type"] == "status" && e["steps"].as_u64().is_some_and(|s| s > 0)
     });
+    assert_eq!(status["pose"], json!(0), "closed: {}", face.poses[0].id);
     let pictures = app.page.pictures.lock().unwrap().clone();
     assert_eq!(pictures, BTreeMap::from(DISPLAYS.map(|(n, w, h)| (n, (w, h)))));
 
+    // the lid, by the positions of the phone's face: it starts closed
+    let lid = |id: &str| {
+        let to = face.poses.iter().position(|p| p.id == id).expect(id);
+        app.send(json!({ "type": "phone", "cmd": "pose", "pose": to }));
+        app.next("the position in the status", |e| {
+            e["type"] == "status" && e["pose"] == json!(to)
+        });
+    };
+    lid("open");
     let last = names.iter().rposition(|k| k.starts_with("kb-")).expect("a keyboard");
     assert!(last > 64, "{last}");
     for (down, want) in [(true, json!([last])), (false, json!([]))] {
@@ -147,14 +157,7 @@ fn the_desktop_s_core_runs_a_phone_of_two_nodes() {
         });
     }
 
-    // the lid, by the positions of the phone's face: it starts open
-    for id in ["closed", "open"] {
-        let to = face.poses.iter().position(|p| p.id == id).expect(id);
-        app.send(json!({ "type": "phone", "cmd": "pose", "pose": to }));
-        app.next("the position in the status", |e| {
-            e["type"] == "status" && e["pose"] == json!(to)
-        });
-    }
+    lid("closed");
 
     app.send(json!({ "type": "phone", "cmd": "close" }));
     app.next("closed", |e| e["type"] == "library" && e["busy"] == false);

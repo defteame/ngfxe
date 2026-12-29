@@ -15,7 +15,7 @@ use super::skins::{SkinDraftOp, SkinFileBytes, SkinFileCopy};
 #[cfg(doc)]
 use super::{Capability, Event, PROTOCOL};
 use crate::face::{Face, KeyFunction};
-use crate::library::RestartFrom;
+use crate::library::{PhoneLeft, RestartFrom};
 use crate::premade::RegistryChange;
 use ngfxe_app_model::command::{PhoneCmd, hold_ms};
 use ngfxe_app_model::content::headset::HeadsetCmd;
@@ -793,6 +793,11 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "core::ops::Not::not")]
         #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
         fast: bool,
+        /// How the phone was, where this start goes on from it with nobody touching it. Left out: a start from
+        /// switched off. A start from a snapshot takes no notice of it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        left: Option<PhoneLeft>,
     },
     /// A command for the running phone.
     Phone(PhoneCommand),

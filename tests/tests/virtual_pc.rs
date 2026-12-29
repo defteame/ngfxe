@@ -403,6 +403,7 @@ impl Page {
             xlat_store: None,
             plugs: Vec::new(),
             sensors: Vec::new(),
+            left: None,
             takes: Vec::new(),
             sounds_kept: 20,
             buzzer: ngfxe_app_model::options::BuzzerChoice::default(),

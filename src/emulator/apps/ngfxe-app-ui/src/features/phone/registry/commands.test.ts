@@ -62,12 +62,13 @@ describe("the commands' registry", () => {
     bar.store.getState().stop(true);
     const s = await runningStore("phone:communicator", { mock: { skins: "communicator" } });
     h = s;
+    s.store.getState().setPose(1);
     const wait = "Close the phone first";
     expect(power(ctx(s))).toEqual([
       ["Telephone on or off", true, wait],
       [tap, true, wait],
     ]);
-    s.store.getState().setPose(1);
+    s.store.getState().setPose(0);
     expect(power(ctx(s))).toEqual([
       ["Telephone on or off", false, undefined],
       [tap, false, undefined],
@@ -363,9 +364,10 @@ describe("the commands' registry", () => {
     h = s;
     const keys = () => itemsFor("menubar", ctx(s)).flatMap((g) => g.items.flatMap((i) => i.shortcut ?? []));
     // open, with its keyboard
+    s.store.getState().setPose(1);
     expect(keys()).toContain("Alt+Shift+P");
     expect(keys().filter((k) => k.startsWith("Ctrl+"))).toEqual([]);
-    s.store.getState().setPose(1);
+    s.store.getState().setPose(0);
     expect(keys()).toEqual(expect.arrayContaining(["Alt+Shift+P", "Ctrl+S"]));
   });
 

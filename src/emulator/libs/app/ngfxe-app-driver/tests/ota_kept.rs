@@ -130,6 +130,7 @@ fn launch(path: &str, bytes: &[u8], dir: &str, ota: Vec<KeptSuite>, internet: bo
         xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
+        left: None,
         takes: Vec::new(),
         sounds_kept: 20,
         buzzer: BuzzerChoice::default(),

@@ -76,6 +76,7 @@ mod sounds;
 mod start;
 mod status;
 pub mod takes;
+mod telephone;
 mod uses;
 mod vibra;
 
@@ -102,18 +103,20 @@ use self::snapshots::SnapshotBook;
 use self::start::{FastStart, Moment, Said, Tail, Turn};
 use self::status::{ended_state, phone_status};
 use self::takes::Takes;
+use self::telephone::SwitchOn;
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState};
 use ngfxe_app_model::input::{Input, KeyEdge, KeyKind};
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_model::options::{BuzzerChoice, PhoneOptions};
 use ngfxe_app_model::pen::{Pace, Pen, Touch};
 use ngfxe_app_proto::face::Face;
+use ngfxe_app_proto::library::PhoneLeft;
 use ngfxe_app_proto::protocol::CoreStats;
 /// What a phone posts its page ([`Host::post`]): the typed protocol's event, named here for a host outside the core.
 pub use ngfxe_app_proto::protocol::Event as PageEvent;
 use ngfxe_app_proto::status::{CallView, InternetView, PhoneStatus};
 use ngfxe_emu_proto::api::{Command, Event};
-use ngfxe_emu_proto::common::{DisplayId, PlugAction, PlugAt};
+use ngfxe_emu_proto::common::{DisplayId, KeyId, PlugAction, PlugAt};
 use ngfxe_emu_proto::options::{DspChoice, Rewind, SessionOptions};
 use ngfxe_emu_proto::payload::{Mailbox, OpenStage};
 use ngfxe_emu_proto::position::Notice as PositionNotice;
@@ -242,6 +245,10 @@ pub struct Launch {
     /// The settings of its world it was left with (`ngfxe_app_shell::launch::Plan::sensors`), by id: given like the
     /// plugs.
     pub sensors: Vec<(u16, i32)>,
+    /// How the phone was, where it is started again with nobody touching it: its lid stays as it was, and its telephone
+    /// stays off where it was off. `None`: a start from switched off, in the first position of the board's list, its
+    /// telephone switched on (`telephone`). Given like the plugs.
+    pub left: Option<PhoneLeft>,
     /// LLE mode's whole sounds in the folder, by path, oldest first: the host deleted the oldest beyond
     /// [`Launch::sounds_kept`] as the phone opened (`takes::let_go`).
     pub takes: Vec<String>,
@@ -370,6 +377,10 @@ pub struct Phone<E: Opens> {
     last_status_at: u64,
     /// Whether the phone has drawn a picture since it was switched on.
     drawn: status::Drawn,
+    /// The position its start brings it into, until the first step has.
+    begins: Option<u32>,
+    /// The start of its telephone, while it goes on.
+    switch_on: Option<SwitchOn>,
     /// The calls the network gave up, as last looked at (`status::call_lost`).
     calls_lost: u32,
     /// The last position request, as last looked at (`status::position_said`).
@@ -465,6 +476,26 @@ fn as_left(s: &mut Session, plugs: Vec<(PlugAt, PlugAction)>, sensors: Vec<(u16,
     }
 }
 
+/// Brings the phone into the position its start begins in, at its first step: the one it was in, else the first of the
+/// board's list. The position where it has to be brought there; `None` where the machine is made in it, as a phone of
+/// one shape always is.
+fn begin_in(s: &mut Session, left: Option<PhoneLeft>) -> Option<u32> {
+    let at = left.and_then(|l| l.pose).unwrap_or(0);
+    let place = usize::try_from(at).ok()?;
+    let pose = s.poses().get(place).filter(|_| s.pose().is_some_and(|p| p != place))?;
+    s.command(Command::Pose(ngfxe_emu_proto::common::PoseId(pose.id.to_owned())));
+    Some(at)
+}
+
+/// The press that switches the telephone on, where the board's phone starts with it off; none where it was off before.
+fn switch_on(s: &Session, left: Option<PhoneLeft>) -> Option<SwitchOn> {
+    if left.is_some_and(|l| l.telephone == Some(false)) {
+        return None;
+    }
+    let (key, t) = s.telephone_start()?;
+    Some(SwitchOn::new(key.0, (t.after_ms, t.hold_ms), t.ready_ms))
+}
+
 /// Why a phone did not open.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct NotOpened {
@@ -524,6 +555,7 @@ impl<E: Opens> Phone<E> {
             xlat_store,
             plugs,
             sensors,
+            left,
             takes: folder_takes,
             sounds_kept,
             buzzer,
@@ -555,8 +587,11 @@ impl<E: Opens> Phone<E> {
         s.set_buzzer_tone(tone_of(buzzer));
         // the plugs and world settings the phone was left with, given at its first step; a restored snapshot holds its
         // own
+        let (mut begins, mut switches) = (None, None);
         if !restoring {
             as_left(&mut s, plugs, sensors);
+            begins = begin_in(&mut s, left);
+            switches = switch_on(&s, left);
         }
         // the suites the folder keeps, offered again where the network has an internet for the phone
         let kept_names: Vec<String> = kept.iter().map(|k| k.name.clone()).collect();
@@ -632,6 +667,8 @@ impl<E: Opens> Phone<E> {
             last_status: Box::default(),
             last_status_at: 0,
             drawn: status::Drawn::default(),
+            begins,
+            switch_on: switches,
             calls_lost: 0,
             position: PositionRequest::None,
             lights: lights::Envelope::new(&s.lights(), s.steps()),
@@ -1051,11 +1088,25 @@ impl<E: Opens> Phone<E> {
         self.pen.tick(guest_us / 1_000);
     }
 
+    /// The start's own press of the power key, where its telephone is still to be switched on.
+    fn press_on(&mut self, guest_us: u64) {
+        if let Some(e) = self.switch_on.as_mut().and_then(|s| s.edge(guest_us / 1_000)) {
+            self.s.command(Command::Key {
+                key: KeyId(e.key),
+                down: e.down,
+            });
+        }
+    }
+
     fn give_edges(&mut self) {
         for e in self.input.take_edges() {
             if let Some(c) = edge_command(&self.face, e) {
                 self.stats.key_edges += 1;
-                self.pressed |= matches!(c, Command::Key { down: true, .. });
+                if let Command::Key { key, down } = c {
+                    self.pressed |= down;
+                    // the person has the power key in hand: theirs from here on
+                    self.switch_on = self.switch_on.filter(|s| s.key() != key.0);
+                }
                 self.s.command(c);
             }
         }
@@ -1679,6 +1730,7 @@ impl<E: Opens> Phone<E> {
         self.beside.look(&self.s, guest_us);
         self.tick_input(guest_us);
         self.give_edges();
+        self.press_on(guest_us);
         let t = h.wall_us();
         self.pcm.clear();
         self.side.clear();
@@ -1831,9 +1883,16 @@ impl<E: Opens> Phone<E> {
         }
         self.say_position(h);
         let mut st = phone_status(&self.s);
-        let frame = self.s.frames().into_iter().next().map(|f| (f.generation, f.rgb));
+        // the position its start begins in, before the first step has brought it there
+        self.begins = self.begins.filter(|_| self.s.steps() == 0);
+        st.pose = self.begins.or(st.pose);
+        let seen = self.s.display_seen();
+        let frames = self.s.frames();
+        let frame = frames.iter().find(|f| f.display == seen);
+        let frame = frame.map(|f| (f.display.0, f.generation, f.rgb));
         let epoch = self.s.status().epoch;
         st.drawn = self.drawn.look(epoch, st.powered, frame);
+        self.switch_on = self.switch_on.filter(|s| s.say(&mut st));
         st.speed_pct = self.pacer.speed_pct().unwrap_or(0);
         st.paused = self.paused;
         st.fast = self.fast;

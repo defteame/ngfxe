@@ -218,6 +218,8 @@ describe("the page's keys", () => {
 
     beforeEach(async () => {
       c = await runningStore("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
+      c.core.command({ cmd: "pose", pose: 1 });
+      c.store.setState({ notice: null });
       keys();
     });
 
@@ -236,7 +238,7 @@ describe("the page's keys", () => {
       key(document.body, "Digit5", true);
       expect(downs()).toEqual(["kb-5"]);
       // closed under the finger: the key it holds comes up with it
-      c.core.command({ cmd: "pose", pose: 1 });
+      c.core.command({ cmd: "pose", pose: 0 });
       key(document.body, "Digit5", false);
       expect(downs()).toEqual([]);
       key(document.body, "Digit5", true);
@@ -285,7 +287,7 @@ describe("the page's keys", () => {
       c.store.getState().setPalette(false);
       key(document.body, "ControlLeft", false);
       expect(downs()).toEqual([]);
-      c.core.command({ cmd: "pose", pose: 1 });
+      c.core.command({ cmd: "pose", pose: 0 });
       key(document.body, "ControlLeft", true);
       expect(key(document.body, "Space", true).defaultPrevented).toBe(true);
       expect([action(), paused(), downs()]).toEqual(["shortcut pause", true, []]);

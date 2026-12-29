@@ -203,13 +203,14 @@ describe("the drawn phone's navigation key without arrows", () => {
 describe("the drawn communicator", () => {
   const cover = "1 2 3 4 5 6 7 8 9 * 0 # lsk rsk up down left right select send end power".split(" ");
   const face = communicatorOf(barFace(128, 128, [], cover));
+  const [CLOSED, OPEN] = [0, 1];
   const on = { ...emptyStatus(), powered: true };
   const keysOf = (root: HTMLElement) => [...root.querySelectorAll<SVGGElement>("[data-key]")];
 
   it("has its keyboard and the keys beside its wide display open, each named and with something on it", async () => {
-    const { root, view } = await drawn(face, on, 1, 0);
+    const { root, view } = await drawn(face, on, 1, OPEN);
     const keys = keysOf(root);
-    expect(keys).toHaveLength(face.poses[0]?.keys.length ?? 0);
+    expect(keys).toHaveLength(face.poses[OPEN]?.keys.length ?? 0);
     expect(new Set(keys.map((k) => k.getAttribute("aria-label"))).size).toBe(keys.length);
     for (const k of keys) {
       expect(k.getAttribute("role")).toBe("button");
@@ -229,7 +230,7 @@ describe("the drawn communicator", () => {
   });
 
   it("prints the signs typed with Shift and Chr beside a key's own", async () => {
-    const { root, view } = await drawn(face, on, 1, 0);
+    const { root, view } = await drawn(face, on, 1, OPEN);
     const signs = (name: string) =>
       [...root.querySelectorAll(`[data-key="${name}"] .print text`)].map((t) => t.textContent);
     expect(signs("kb-9")).toEqual(["9", "(", "{"]);
@@ -239,7 +240,7 @@ describe("the drawn communicator", () => {
   });
 
   it("is a phone with its cover's display and keys closed", async () => {
-    const { root, view } = await drawn(face, on, 1, 1);
+    const { root, view } = await drawn(face, on, 1, CLOSED);
     expect(
       keysOf(root)
         .map((k) => k.dataset.key)

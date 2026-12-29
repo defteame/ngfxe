@@ -186,6 +186,7 @@ fn launch_for(path: &str, bytes: &[u8], dir: &std::path::Path, at: Option<u64>) 
         xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
+        left: None,
         takes: Vec::new(),
         sounds_kept: 20,
         buzzer: BuzzerChoice::default(),

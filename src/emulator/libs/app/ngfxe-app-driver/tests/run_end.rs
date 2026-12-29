@@ -95,6 +95,7 @@ fn opened(h: &mut Page) -> Box<Phone<TcpEndpoint>> {
         mailbox: None,
         fast_start: None,
         ports: Ports::default(),
+        left: None,
     });
     match Phone::open(*launch, h) {
         Ok(p) => Box::new(p),

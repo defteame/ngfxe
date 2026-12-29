@@ -1042,7 +1042,7 @@ describe("the menus and dialogs", () => {
     expect(within(again).getByRole("button", { name: "Restore" })).toHaveFocus();
     await user.keyboard("{Enter}");
     await waitFor(() => {
-      expect(open).toHaveBeenCalledWith("phone:everyday", expect.anything(), { snapshot: file }, false);
+      expect(open).toHaveBeenCalledWith("phone:everyday", expect.anything(), { snapshot: file }, false, undefined);
     });
     expect(open).toHaveBeenCalledTimes(1);
     await running(h);
@@ -1737,7 +1737,7 @@ describe("an earlier run's snapshot loaded into the running phone", () => {
     await user.click(within(await load()).getByRole("button", { name: "Restore" }));
     await away();
     await waitFor(() => {
-      expect(open).toHaveBeenCalledWith("phone:everyday", expect.anything(), { snapshot: file }, false);
+      expect(open).toHaveBeenCalledWith("phone:everyday", expect.anything(), { snapshot: file }, false, undefined);
     });
     expect(h.store.getState().phone?.session).not.toBe(session);
   });

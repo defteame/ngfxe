@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // e2e.mjs's `communicator` scene (`--die`: a 9500's modem image, its DiskOnChip beside it as `final.nand`): a phone that
 // opens, as a person first uses it, in a desktop's window. Its two files are picked, a new phone is made and started,
-// its start-up assistant answered to the desk; Documents opened by its key, a line typed with the computer's keyboard
-// and saved under a name with Ctrl+S, which is the phone's while it is open and saves no snapshot; the phone closed and
-// its telephone switched on, saved so and started from that snapshot, the cover's picture there at once, and opened by
-// the page's button, the document still there; a snapshot saved, more typed and the snapshot loaded, which has the line
-// alone; the program left, the phone stopped and started again, and the document opened from the program's recent ones,
-// the line as it was typed.
+// closed as it is, and opened at once, its start-up assistant answered to the desk; Documents opened by its key, a line
+// typed with the computer's keyboard and saved under a name with Ctrl+S, which is the phone's while it is open and saves
+// no snapshot; the phone closed, its cover lit by the telephone the start switched on; saved so and started from that
+// snapshot, the cover's picture there at once, and opened by the page's button, the document still there; a snapshot
+// saved, more typed and the snapshot loaded, which has the line alone; the program left, the phone stopped and started
+// again, and the document opened from the program's recent ones, the line as it was typed.
 //
 // The log of every start is read to its end: a line that a signal processor fell (it met an instruction the model does not
 // have, and the phone went on without it) fails the scene, though nothing of it may show.
@@ -30,7 +30,6 @@ import {
   newPhoneDialog,
   phoneMenu,
   powerOn,
-  pressFor,
   pressWhere,
   runFor,
   sessionLog,
@@ -345,9 +344,10 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       await newPhoneDialog(p, 120_000);
       await create(p, NAME, { dsp: null });
       const s = await powerOn(p);
-      if (s.phone.pose !== "open") throw new Error(`a new phone starts ${String(s.phone.pose)}`);
+      if (s.phone.pose !== "closed") throw new Error(`a new phone starts ${String(s.phone.pose)}`);
     });
     await step("first-picture", async () => {
+      await move("open", true);
       await untilMachine(p, async () => (drawn(await display(p)) ? true : null), "its first picture", {
         wall: WALL_MS,
         guest: FIRST_START_MS,
@@ -420,9 +420,8 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       await ran(3000);
     });
     await step("cover-on", async () => {
-      // the phone on the cover has an on and off of its own: its power key
-      await pressFor(p, "power", 2500);
-      await p.eval("window.__ngfxe.resume()");
+      // the phone on the cover has an on and off of its own, its power key, and the start has held it
+      if (!(await state(p)).phone.telephone) throw new Error("its telephone is off");
       await untilMachine(p, async () => (drawn(await display(p)) ? true : null), "a picture on the cover", {
         wall: WALL_MS,
         guest: 60_000,
@@ -498,6 +497,7 @@ export async function communicatorScene({ page, die, at }, { shots }) {
     await step("started-again", async () => {
       clicked = Date.now();
       await powerOn(p, 1, NAME);
+      await move("open", true);
       const stands = await watched(LATER_START_MS);
       const now = await settled();
       const asked = asksTime(now);

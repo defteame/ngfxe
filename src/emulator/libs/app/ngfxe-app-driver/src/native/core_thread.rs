@@ -747,7 +747,8 @@ impl Core {
                 from,
                 dsp,
                 fast,
-            } => self.open(&key, options, from, dsp.unwrap_or_default(), fast),
+                left,
+            } => self.open(&key, options, from, dsp.unwrap_or_default(), (fast, left)),
             Command::Phone(pc) => self.phone_command(&pc),
             Command::Display {
                 display,

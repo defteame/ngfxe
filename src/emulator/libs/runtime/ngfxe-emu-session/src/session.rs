@@ -21,13 +21,13 @@ use alloc::vec::Vec;
 use ngfxe_assembly::Assembled;
 use ngfxe_assembly::config::SyncService;
 use ngfxe_desc::content::{SettingsNote, SettingsOta};
-use ngfxe_desc::{Keypad, PowerKey};
+use ngfxe_desc::{KeyFunction, Keypad, PowerKey, TelephoneStart};
 use ngfxe_emu_core::inspect::{Inspect, TraceStart, names};
 use ngfxe_emu_core::surface::{self as io, BuzzerTone, FrameSource, Light, LightKind, PhoneIo, SurfaceParts};
 use ngfxe_emu_core::{ResultCode, StepNode};
 use ngfxe_emu_machine::RunStop as MachineStop;
 use ngfxe_emu_proto::api::{Event, ReplayHeader, Report};
-use ngfxe_emu_proto::common::{DisplayId, LinkId};
+use ngfxe_emu_proto::common::{DisplayId, KeyId, LinkId};
 use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_proto::payload::{
     BatteryStatus, CallState, ExitKind, Line, NetworkStatus, Plugs, PowerState, ReportSection, ReportValue, RunEnd,
@@ -181,6 +181,15 @@ impl Session {
         self.keypad()
             .and_then(|k| k.start_hold_ms.value())
             .map_or(1_000, u64::from)
+    }
+
+    /// How a start switches the telephone on, on a phone whose power key switches that alone
+    /// (`Keypad::telephone_start`): the key and its times. `None` on every other phone.
+    #[must_use]
+    pub fn telephone_start(&self) -> Option<(KeyId, TelephoneStart)> {
+        let pad = self.keypad()?;
+        let (key, _) = pad.with(KeyFunction::Power)?;
+        Some((KeyId(u16::try_from(key).ok()?), pad.telephone_start?.value()?))
     }
 
     /// Whether the telephone is on, on a phone whose power key switches that alone ([`PowerKey::Telephone`]), as its

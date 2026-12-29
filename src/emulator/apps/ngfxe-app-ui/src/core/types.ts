@@ -157,6 +157,7 @@ export type {
   OldSnapshot,
   Panel,
   PhoneCommand,
+  PhoneLeft,
   PhoneOptions,
   PhoneState,
   PhoneStatus,

@@ -145,6 +145,7 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
             from,
             dsp,
             fast,
+            left,
         } => {
             // after a failure the page starts the phone again: the failed one is let go first
             if w.borrow()
@@ -154,7 +155,7 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
             {
                 closed(w);
             }
-            Box::pin(power_on(w, &key, options, from, dsp.unwrap_or_default(), fast)).await;
+            Box::pin(power_on(w, &key, options, from, dsp.unwrap_or_default(), (fast, left))).await;
         }
         Command::WriteConfig { name, text } => Box::pin(write_config(w, name, text)).await,
         Command::Probe { request, sliced } => Box::pin(start_probe(w, request, sliced, x.files)).await,

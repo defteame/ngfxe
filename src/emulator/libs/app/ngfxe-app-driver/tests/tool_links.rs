@@ -133,6 +133,7 @@ fn open_as(path: &str, bytes: &[u8], fbus: &str, dsp: DspChoice, face: Face, h: 
         xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
+        left: None,
         takes: Vec::new(),
         sounds_kept: 0,
         buzzer: BuzzerChoice::default(),

@@ -21,7 +21,7 @@ import { contains } from "./scene";
 const COVER =
   "1 2 3 4 5 6 7 8 9 * 0 # lsk rsk up down left right select send end power hook charger headset simout".split(" ");
 const face = communicatorOf(barFace(128, 128, [], COVER));
-const [OPEN, CLOSED] = [0, 1];
+const [CLOSED, OPEN] = [0, 1];
 
 const named = (of: Pick<Face, "names">, d: DrawnLayout, name: string) => {
   const k = d.keys.find((x) => of.names[x.key] === name);

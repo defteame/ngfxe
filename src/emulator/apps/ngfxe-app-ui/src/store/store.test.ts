@@ -999,7 +999,13 @@ describe("power on", () => {
     const open = vi.spyOn(h.core, "open");
     const session = ph?.session ?? 0;
     await h.store.getState().restart({ snapshot: ph?.rewind?.path ?? "" });
-    expect(open).toHaveBeenCalledWith("images/crash.nor", expect.any(Object), { snapshot: ph?.rewind?.path }, false);
+    expect(open).toHaveBeenCalledWith(
+      "images/crash.nor",
+      expect.any(Object),
+      { snapshot: ph?.rewind?.path },
+      false,
+      undefined,
+    );
     expect(h.store.getState().phone?.session).toBe(session + 1);
     expect(h.store.getState().phone?.log).toEqual([
       "demo: the machine is a test pattern; the keys are echoed on the screen",
@@ -1273,7 +1279,13 @@ describe("where Stop leads: Home, whichever page the phone was started from", ()
     h.store.getState().restoreSnapshot(h.store.getState().earlierRun?.file ?? "");
     expect(h.store.getState().earlierRun).toBeNull();
     await vi.waitFor(() => {
-      expect(open).toHaveBeenCalledWith("phone:everyday", expect.anything(), { snapshot: newest?.file }, false);
+      expect(open).toHaveBeenCalledWith(
+        "phone:everyday",
+        expect.anything(),
+        { snapshot: newest?.file },
+        false,
+        undefined,
+      );
     });
     await running(h);
     // stopped with the question open: gone with the phone
@@ -1474,11 +1486,11 @@ describe("the window's commands", () => {
     expect(s().phone?.status.pose).toBe(0);
     expect(s().phone?.pose).toBeUndefined();
     // where it starts is no news
-    expect(s().notice?.text).not.toBe("The phone is open");
+    expect(s().notice?.text).not.toBe("The phone is closed");
     s().setPose(1);
     expect(command.mock.calls).toEqual([[{ cmd: "pose", pose: 1 }]]);
     expect(s().phone).toMatchObject({ pose: 1, status: { pose: 1 } });
-    expect(s().notice).toMatchObject({ text: "The phone is closed", error: false });
+    expect(s().notice).toMatchObject({ text: "The phone is open", error: false });
     // there already, or no such position: nothing asked
     s().setPose(1);
     s().setPose(2);
@@ -1498,7 +1510,31 @@ describe("the window's commands", () => {
     // the machine's own word, as after a snapshot: followed
     h.core.command({ cmd: "pose", pose: 0 });
     expect(s().phone?.pose).toBe(0);
-    expect(s().notice?.text).toBe("The phone is open");
+    expect(s().notice?.text).toBe("The phone is closed");
+  });
+
+  it("a phone started again for a change goes on as it was, lid and telephone; by a person's word it starts anew", async () => {
+    const h = await runningStore("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
+    const s = () => h.store.getState();
+    const open = vi.spyOn(h.core, "open");
+    s().setPose(1);
+    await s().restart("kept", {});
+    expect(open.mock.lastCall?.[4]).toEqual({ pose: 1, telephone: true });
+    await running(h);
+    expect(s().phone?.status.pose).toBe(1);
+    // where it is no news either
+    expect(s().notice?.text ?? "").not.toMatch(/^The phone is /);
+    await s().restart("kept");
+    expect(open.mock.lastCall?.[4]).toBeUndefined();
+    await running(h);
+    expect(s().phone?.status.pose).toBe(0);
+    expect(s().notice?.text ?? "").not.toMatch(/^The phone is /);
+    // a phone of one shape has nothing to keep
+    s().stop(true);
+    const bar = await runningStore("phone:everyday", { mock: { tickMs: 20 } });
+    const again = vi.spyOn(bar.core, "open");
+    await bar.store.getState().restart("kept", {});
+    expect(again.mock.lastCall?.[4]).toEqual({});
   });
 
   it("a phone whose lid is its look's alone: shown so at once, the machine not told", async () => {

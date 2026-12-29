@@ -33,7 +33,14 @@ const COVER =
 const lidded = communicatorOf(barFace(128, 128, [], COVER));
 const wide = wideOf(barFace(128, 128, [], COVER));
 
-const factsOf = (face: Face, pose = 0): CloseUpFacts => {
+/** What a close up of `face` is laid out from, in its position held sideways. */
+const factsOf = (
+  face: Face,
+  pose = Math.max(
+    0,
+    face.poses.findIndex((p) => p.hold === "right"),
+  ),
+): CloseUpFacts => {
   const facts = closeUpFacts(face, pose);
   if (facts === null) throw new Error(`no close up of ${face.title}`);
   return facts;
@@ -156,7 +163,7 @@ const discs = (l: CloseUpLayout): Box[] =>
 
 describe("what a face says of a close up", () => {
   it("is of a phone held sideways before a wide display alone", () => {
-    expect(closeUpFacts(lidded, 1)).toBeNull();
+    expect(closeUpFacts(lidded, 0)).toBeNull();
     expect(closeUpFacts(barFace(128, 128), 0)).toBeNull();
     expect([lidded, wide].map(opensWide)).toEqual([true, true]);
     // no phone of another kind is shown another way than before

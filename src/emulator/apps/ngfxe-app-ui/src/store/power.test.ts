@@ -59,11 +59,13 @@ describe("Switch on or off", () => {
     );
     const cmd = vi.spyOn(h.core, "command");
     // open, its software leaves the key unanswered: not pressed, and said what to do first
-    expect(s().phone?.status).toMatchObject({ pose: 0, telephone: true });
+    s().setPose(1);
+    expect(s().phone?.status).toMatchObject({ pose: 1, telephone: true });
+    cmd.mockClear();
     s().pressPower();
     expect(cmd).not.toHaveBeenCalled();
     expect(s().notice?.text).toBe("Close the phone first");
-    s().setPose(1);
+    s().setPose(0);
     for (const on of [false, true]) {
       s().pressPower();
       expect(cmd).toHaveBeenLastCalledWith({ cmd: "power" });
@@ -78,7 +80,7 @@ describe("Switch on or off", () => {
       expect(s().phone?.telephoneTo).toBeNull();
       // the phone itself was never off
       expect(s().phone?.poweringOff ?? null).toBeNull();
-      expect(s().phone?.status).toMatchObject({ powered: true, pose: 1 });
+      expect(s().phone?.status).toMatchObject({ powered: true, pose: 0 });
       const status = s().phone?.status;
       if (!on && status) expect(networkWords(status)).toBe("Telephone off");
     }

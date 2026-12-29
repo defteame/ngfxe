@@ -11,7 +11,7 @@ use std::rc::Rc;
 use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_app_model::folder::{GZ, REPLAY_LOG, START_DIE, START_HASH, snapshot_name_file};
 use ngfxe_app_model::options::{KEEP_SOUNDS_WEB, PhoneOptions, SimChoice, computer_time};
-use ngfxe_app_proto::library::RestartFrom;
+use ngfxe_app_proto::library::{PhoneLeft, RestartFrom};
 use ngfxe_app_proto::protocol::{DspMode, Event};
 use ngfxe_emu_proto::api::BlobKind;
 use ngfxe_emu_proto::common::HostPath;
@@ -576,7 +576,7 @@ pub(in crate::web) async fn power_on(
     options: PhoneOptions,
     from: RestartFrom,
     web_dsp: DspMode,
-    fast_start: bool,
+    (fast_start, left): (bool, Option<PhoneLeft>),
 ) {
     let Some(store) = store_of(w) else { return };
     if w.borrow().phone.is_some() {
@@ -1001,6 +1001,7 @@ pub(in crate::web) async fn power_on(
         xlat_store,
         plugs: l.plugs.clone(),
         sensors: l.sensors.clone(),
+        left,
         takes,
         sounds_kept: o.sounds_kept_at(KEEP_SOUNDS_WEB),
         buzzer: o.buzzer,

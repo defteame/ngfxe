@@ -28,6 +28,7 @@ import type {
   Library,
   Look,
   PhoneCommand,
+  PhoneLeft,
   PhoneOptions,
   PickFor,
   RestartFrom,
@@ -853,9 +854,9 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
     };
 
     /** Opens the phone the store just set up; a refusal becomes the failure view's. */
-    const openIt = async (key: string, options: PhoneOptions, from?: RestartFrom) => {
+    const openIt = async (key: string, options: PhoneOptions, from?: RestartFrom, left?: PhoneLeft) => {
       try {
-        const face = await core.open(key, options, from, get().fastStart);
+        const face = await core.open(key, options, from, get().fastStart, left);
         patchPhone({ face });
         set({ message: null });
       } catch (e) {
@@ -1316,6 +1317,13 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           await change.off();
         }
         const options = change?.options ?? p.options;
+        // nobody moved the phone's lid or switched its telephone off: it goes on as it was; a start a person asks for
+        // is one from switched off
+        const { pose, telephone } = p.status;
+        const left =
+          change === undefined
+            ? undefined
+            : { ...(pose === undefined ? {} : { pose }), ...(telephone === undefined ? {} : { telephone }) };
         forgetLog();
         set({
           dialog: null,
@@ -1337,7 +1345,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
             photo: photoShown(p.face, options.look, options.skin),
           },
         });
-        await openIt(p.key, options, from);
+        await openIt(p.key, options, from, left);
       },
 
       async answerHeld(take) {

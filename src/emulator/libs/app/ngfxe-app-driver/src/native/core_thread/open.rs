@@ -11,7 +11,7 @@ use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_app_model::content::Via;
 use ngfxe_app_model::folder;
 use ngfxe_app_model::options::{KEEP_SOUNDS_DESKTOP, PhoneOptions, SimChoice, computer_time};
-use ngfxe_app_proto::library::RestartFrom;
+use ngfxe_app_proto::library::{PhoneLeft, RestartFrom};
 use ngfxe_app_proto::protocol::{DspMode, Event};
 use ngfxe_app_shell::cards::{self, RowKey};
 use ngfxe_app_shell::native::folders::{PhoneDir, write_atomic};
@@ -133,7 +133,7 @@ impl Core {
         options: PhoneOptions,
         from: RestartFrom,
         web_dsp: DspMode,
-        fast_start: bool,
+        (fast_start, left): (bool, Option<PhoneLeft>),
     ) {
         if let Some(p) = &self.phone {
             if matches!(p.state(), PhoneState::Running) {
@@ -395,6 +395,7 @@ impl Core {
             xlat_store,
             plugs: l.plugs,
             sensors: l.sensors,
+            left,
             takes,
             sounds_kept: o.sounds_kept_at(KEEP_SOUNDS_DESKTOP),
             buzzer: o.buzzer,

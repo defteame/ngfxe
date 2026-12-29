@@ -185,6 +185,8 @@ Shown as*; on a computer the bar has the same switch. Your choice is kept for th
 - *Letters* shows the 9500's keyboard, and *Keys* goes back to the keys for getting about. Tap Shift, Ctrl or Chr once
   to keep it down for the next key.
 - *Close lid* and *Open lid* close and open the 9500. Closed, it is a telephone with a small display and its own keys.
+  Every start begins closed, and ngfxe switches the telephone on for you. The small display stays dark for about 50
+  seconds until then; you can open the lid at any time. A snapshot comes back as you left it.
 - *Full screen* hides the bars, and Esc leaves it again. The 9500's own Esc is then only its key left of 1.
 - A finger or the mouse is the 7710's pen.
 - Menu and then Zoom, the upper key right of the display, lock the 7710's keys and pen. Its bar then has a padlock. The

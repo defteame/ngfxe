@@ -838,7 +838,12 @@ dsp?: DspMode | null,
  * choice for every phone, never kept in the phone's options. Left out: at a phone's own speed from the
  * first. A start from a snapshot takes no notice of it.
  */
-fast?: boolean, } | { "type": "phone" } & PhoneCommand | { "type": "display",
+fast?: boolean,
+/**
+ * How the phone was, where this start goes on from it with nobody touching it. Left out: a start from
+ * switched off. A start from a snapshot takes no notice of it.
+ */
+left?: PhoneLeft, } | { "type": "phone" } & PhoneCommand | { "type": "display",
 /**
  * Which of the phone's displays, by its index in [`crate::face::Face::displays`]: each has a canvas of its own.
  * Null or left out: the main one.
@@ -5474,6 +5479,21 @@ held: FolderHeld,
 stays?: boolean, };
 
 /**
+ * How a phone was as it was started again with nobody touching it: after its own restart, or for an option or a memory
+ * card changed. The next start keeps it so. A start without it is one from switched off: in the phone's first position,
+ * its telephone switched on.
+ */
+export type PhoneLeft = {
+/**
+ * The position it was in, by its place in `Face::poses`; left out by a phone of one shape.
+ */
+pose?: number,
+/**
+ * Whether its telephone was on, as the last status told it; left out where that told nothing.
+ */
+telephone?: boolean, };
+
+/**
  * A phone's options.
  */
 export type PhoneOptions = {
@@ -5719,8 +5739,8 @@ export type PhoneStatus = {
  */
 powered: boolean,
 /**
- * The phone has drawn a picture since it was switched on: until then its display is blank, or cleared to one
- * colour.
+ * The display in sight has shown a picture since the phone was switched on: until then it is blank, or cleared to
+ * one colour.
  */
 drawn: boolean,
 /**
@@ -5858,9 +5878,16 @@ keys_down: Array<number>,
 pose?: number,
 /**
  * Whether the telephone is on, on a phone whose power key switches that alone (`Face::power_key`): the rest of it
- * runs either way, and `powered` says so. Omitted as long as its modem has not told, and on every other phone.
+ * runs either way, and `powered` says so. Omitted as long as its modem has not told, while a start is switching it
+ * on, and on every other phone.
  */
 telephone?: boolean,
+/**
+ * How far a start that switches the telephone on is, permille of the time it takes, by the phone's own time: 1000
+ * until the display in sight has shown a picture too. Omitted once it is over, or the telephone is off after all,
+ * and on every other phone.
+ */
+starting?: number,
 /**
  * Whether the phone is switched off, on a phone whose processors run on then and `powered` says so: its display
  * sleeps, and the power key brings it back without a start. Omitted on every other phone.

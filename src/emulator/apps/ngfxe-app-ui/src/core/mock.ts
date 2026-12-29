@@ -248,6 +248,7 @@ import type {
   MmsSent,
   Panel,
   PhoneCommand,
+  PhoneLeft,
   PhoneOptions,
   PhoneState,
   PhoneStatus,
@@ -2940,7 +2941,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       later(changed);
       return Promise.resolve();
     },
-    open(key: string, options: PhoneOptions, from?: RestartFrom): Promise<Face> {
+    open(key: string, options: PhoneOptions, from?: RestartFrom, _fast?: boolean, left?: PhoneLeft): Promise<Face> {
       if (phone) return Promise.reject(new Error("A phone runs already: stop it first"));
       const made = phoneOf(key);
       const row = made ? find(made.image) : find(key);
@@ -2987,10 +2988,10 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           ...(f.sensors?.length && opts.compass !== undefined ? { compass: opts.compass } : {}),
           live_camera: live.camera,
           live_mic: live.mic,
-          // the position its lid's switch tells, where it has one: its first
-          ...(f.poses[0]?.sensed === true ? { pose: 0 } : {}),
-          // a telephone of its own is on, as it was left
-          ...(f.power_key === "telephone" ? { telephone: true } : {}),
+          // the position its lid's switch tells, where it has one: as it was left, else its first
+          ...(f.poses[0]?.sensed === true ? { pose: left?.pose ?? 0 } : {}),
+          // a telephone of its own is on, but where it was left off
+          ...(f.power_key === "telephone" ? { telephone: left?.telephone ?? true } : {}),
           ...(f.power_key === "list" ? { switched_off: false } : {}),
           ...(opts.relay === "down"
             ? {

@@ -319,6 +319,7 @@ describe("the Keyboard section", () => {
   it("leaves the window's shortcuts with Ctrl out while Ctrl is the phone's own, and says where they are", async () => {
     const h = await runningPhone("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
     act(() => {
+      h.store.getState().setPose(1);
       h.store.getState().setMenu(true, "keyboard");
     });
     const section = await screen.findByRole("region", { name: "Window shortcuts" });
@@ -329,7 +330,7 @@ describe("the Keyboard section", () => {
     expect(caps()).toHaveLength(within(section).getAllByRole("term").length);
     expect(section).toHaveTextContent("Ctrl is the phone's own key now.");
     act(() => {
-      h.store.getState().setPose(1);
+      h.store.getState().setPose(0);
     });
     await waitFor(() => {
       expect(caps()).toContain("Ctrl+S");

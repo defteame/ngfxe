@@ -3,7 +3,7 @@
 //! The protocol's tests: the JSON a page reads and writes for every command and event, the hand-written reader held to
 //! serde's variant by variant, and the tap's verdicts.
 
-use crate::library::RestartFrom;
+use crate::library::{PhoneLeft, RestartFrom};
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState, hold_ms};
 use ngfxe_app_model::content::headset::{HeadsetCmd, HeadsetView};
 use ngfxe_app_model::content::{QueueCmd, Via};
@@ -80,7 +80,10 @@ fn page_json(c: &Command) -> serde_json::Value {
             from,
             dsp,
             fast,
-        } => json!({"type": "open", "key": key, "options": options, "from": from, "dsp": dsp, "fast": fast}),
+            left,
+        } => json!({
+            "type": "open", "key": key, "options": options, "from": from, "dsp": dsp, "fast": fast, "left": left
+        }),
         Command::Phone(inner) => tagged("phone", inner),
         Command::Display {
             display,
@@ -359,6 +362,7 @@ fn commands_read_from_the_json_a_page_writes() {
         from: RestartFrom::Snapshot("phones/p/snapshots/a.snap".into()),
         dsp: Some(DspMode::Lle),
         fast: false,
+        left: None,
     };
     let j = page_json(&open).to_string();
     assert!(j.contains(r#""from":{"snapshot":"phones/p/snapshots/a.snap"}"#), "{j}");
@@ -370,6 +374,7 @@ fn commands_read_from_the_json_a_page_writes() {
         Ok(Command::Open {
             dsp: None,
             fast: false,
+            left: None,
             ..
         })
     ));
@@ -936,6 +941,10 @@ fn every_command() -> Vec<Command> {
             from: RestartFrom::Kept,
             dsp: None,
             fast: true,
+            left: Some(PhoneLeft {
+                pose: Some(1),
+                telephone: Some(false),
+            }),
         },
         Command::Open {
             key: "images/x.nor".into(),
@@ -943,6 +952,7 @@ fn every_command() -> Vec<Command> {
             from: RestartFrom::NewestSnapshot,
             dsp: Some(DspMode::Hle),
             fast: false,
+            left: Some(PhoneLeft::default()),
         },
         Command::Open {
             key: "images/x.nor".into(),
@@ -950,6 +960,7 @@ fn every_command() -> Vec<Command> {
             from: RestartFrom::Snapshot("phones/p/snapshots/a.snap".into()),
             dsp: Some(DspMode::Lle),
             fast: false,
+            left: None,
         },
         Command::Display {
             display: None,

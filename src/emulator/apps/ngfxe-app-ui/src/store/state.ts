@@ -1300,7 +1300,8 @@ export interface AppState
   /** The sound kept whole playing stopped. */
   stopSound(): void;
   /** The running phone started again (a failure's recovery, *Restart now*): from its memory or a snapshot, with new
-   *  options and DSP where given. `off`: done while it is switched off. */
+   *  options and DSP where given. `off`: done while it is switched off. With a `change` given, which may be empty, its
+   *  lid and its telephone stay as they were; without, it is a start from switched off. */
   restart(
     from: RestartFrom,
     change?: { options?: PhoneOptions; dsp?: DspMode; off?: () => Promise<void> },

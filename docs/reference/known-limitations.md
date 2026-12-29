@@ -108,9 +108,11 @@ runs Symbian. A developer build of the command line (`--features upp-omap1`) run
 image of the first (`final.nor`) and the contents of the DiskOnChip of the second (`final.nand`). From the image of the
 cellular software alone the application processor stays off.
 
-It starts to its desk on the inner display, with its telephone off and the outer display dark. To switch the telephone
-on, close the lid and hold the power key for three seconds. The outer display then shows the network's name, the time,
-calls and new messages, and you can dial there. The key held as long again switches the telephone off.
+In the apps it starts with its lid closed, and ngfxe switches its telephone on by holding the power key for three
+seconds. The outer display is dark for about 50 seconds, then it shows the network's name, the time, calls and new
+messages, and you can dial there. Open the lid for the desk on the inner display. The command line starts it open, with
+its telephone off: close the lid and hold the power key for three seconds. The key held as long again switches the
+telephone off.
 
 Sounds, music, films and ringing tones play through its loudspeaker, and *Voice recorder* records from the microphone.
 How loud they are has not been compared with a real phone.

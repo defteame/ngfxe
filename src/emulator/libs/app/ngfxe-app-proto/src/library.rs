@@ -48,6 +48,22 @@ pub enum RestartFrom {
     Snapshot(String),
 }
 
+/// How a phone was as it was started again with nobody touching it: after its own restart, or for an option or a memory
+/// card changed. The next start keeps it so. A start without it is one from switched off: in the phone's first position,
+/// its telephone switched on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PhoneLeft {
+    /// The position it was in, by its place in `Face::poses`; left out by a phone of one shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub pose: Option<u32>,
+    /// Whether its telephone was on, as the last status told it; left out where that told nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub telephone: Option<bool>,
+}
+
 /// Where a flash image came from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

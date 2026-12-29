@@ -319,6 +319,7 @@ fn the_driver_keeps_the_move(test: &str, card: &Image, nand: &[u8], (before, at)
         xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
+        left: None,
         takes: Vec::new(),
         sounds_kept: 0,
         ota: Vec::new(),

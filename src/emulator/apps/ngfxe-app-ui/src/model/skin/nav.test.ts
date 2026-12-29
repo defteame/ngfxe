@@ -131,8 +131,8 @@ it("is a keyboard's joystick too, by the place its parts share, and the cover's 
   const face: Face = { ...communicatorOf(barFace(128, 128, [], cover)), nav: "pad" };
   const p = genericPresenter(face, null);
   for (const [pose, prefix, small] of [
-    [0, "kb-stick-", true],
-    [1, "", false],
+    [1, "kb-stick-", true],
+    [0, "", false],
   ] as const) {
     const scene = p.layout({ pose, views: p.shown(pose), scale: 0.5, dpr: 2 });
     const keys = Object.fromEntries(DIRECTIONS.map((d) => [d, face.names.indexOf(prefix + d)]));

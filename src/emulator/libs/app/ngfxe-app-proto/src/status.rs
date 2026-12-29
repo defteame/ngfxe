@@ -85,8 +85,8 @@ pub enum CallView {
 pub struct PhoneStatus {
     /// The UEM keeps the phone on.
     pub powered: bool,
-    /// The phone has drawn a picture since it was switched on: until then its display is blank, or cleared to one
-    /// colour.
+    /// The display in sight has shown a picture since the phone was switched on: until then it is blank, or cleared to
+    /// one colour.
     #[serde(default)]
     pub drawn: bool,
     /// The light behind the display in sight, percent: its LEDs' level, or, on a phone whose software usually lights them
@@ -166,10 +166,17 @@ pub struct PhoneStatus {
     #[cfg_attr(feature = "ts", ts(optional))]
     pub pose: Option<u32>,
     /// Whether the telephone is on, on a phone whose power key switches that alone (`Face::power_key`): the rest of it
-    /// runs either way, and `powered` says so. Omitted as long as its modem has not told, and on every other phone.
+    /// runs either way, and `powered` says so. Omitted as long as its modem has not told, while a start is switching it
+    /// on, and on every other phone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub telephone: Option<bool>,
+    /// How far a start that switches the telephone on is, permille of the time it takes, by the phone's own time: 1000
+    /// until the display in sight has shown a picture too. Omitted once it is over, or the telephone is off after all,
+    /// and on every other phone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub starting: Option<u16>,
     /// Whether the phone is switched off, on a phone whose processors run on then and `powered` says so: its display
     /// sleeps, and the power key brings it back without a start. Omitted on every other phone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
