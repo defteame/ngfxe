@@ -45,7 +45,7 @@ import { hostCan } from "./can";
 import type { AppState, Flow, PhoneSession, PhonesSlice } from "./state";
 import { refusalWords, where } from "../model/library/words";
 import { hasPowerKey, powerKeyOf } from "../model/skin/keys";
-import { powerWaits, telephoneTurns } from "../model/skin/power";
+import { listTurns, powerWaits, telephoneTurns } from "../model/skin/power";
 import type { SummaryHost } from "../model/options/summary";
 import { oldSnapshot } from "../model/status/status";
 import { unsavedOf } from "../model/status/storageWords";
@@ -651,6 +651,10 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         get().showNotice({ text: telephoneTurns(on), error: false });
         return;
       }
+      if (powerKeyOf(p.face) === "list") {
+        get().showNotice({ text: listTurns(p.status.powered), error: false });
+        return;
+      }
       // with its charger in, a phone that is off has power too: whether it is on, and takes the key yet, its status
       // doesn't say
       if (p.status.powered && !p.status.charger) set({ phone: { ...p, poweringOff: p.status.guest_ms } });
@@ -908,7 +912,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
           stopProblem:
             `Snapshot not saved${again}. ${failed}` +
             (snapshotFails.n > 1 && !unsaved
-              ? ". Stop now or Switch off and stop still keeps what the phone saved itself."
+              ? `. Stop now${hasPowerKey(p.face) ? " or Switch off and stop" : ""} still keeps what the phone saved itself.`
               : ""),
         });
         return;

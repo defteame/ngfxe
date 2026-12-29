@@ -449,8 +449,9 @@ export interface PhonesSlice {
   /** *Switch on or off*: the power key pressed by the core, as long and as late as the phone takes it. On a phone that
    *  is on, its state says "Switching off…" until it is off (`PhoneSession.poweringOff`); otherwise, and with the charger
    *  in, where the page can't know which, a notice says the key is held. Where the key switches the telephone alone, a
-   *  notice says which way, once the phone has told whether it is on (`PhoneSession.telephoneTo`); in a position where
-   *  the phone leaves the key unanswered, nothing is pressed, and a notice says what to do first. */
+   *  notice says which way, once the phone has told whether it is on (`PhoneSession.telephoneTo`); where it opens a list
+   *  of the phone's, a notice says to switch it off there. In a position where the phone leaves the key unanswered,
+   *  nothing is pressed, and a notice says what to do first. */
   pressPower(): void;
   /** Stop's *Switch off and stop* under way (the dialog says so). */
   switchingOff: boolean;

@@ -49,6 +49,12 @@ export function netOf(s: Pick<PhoneStatus, "net" | "telephone">): PhoneStatus["n
   return s.telephone === false ? "telephone-off" : s.net;
 }
 
+/** The status as the page reads it. A phone that is switched off while its processors run on (`PhoneStatus.switched_off`)
+ *  has its power as far as the machine goes, and to a person it is off, as one that has lost its power is. */
+export function statusSeen(s: PhoneStatus): PhoneStatus {
+  return s.switched_off === true && s.powered ? { ...s, powered: false } : s;
+}
+
 /** The status card's rows in order, and the steps. `relay`: the site's gateway as the web core last reported it (shown
  *  beside the internet's line while a problem lasts). `secondCore`: a second core was asked for (`?secondcore=on`), so
  *  how long the phone has run on it is a row. `dark`: it charges a battery too empty to start (`./emptyBattery.ts`),

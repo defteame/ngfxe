@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Switch on or off* (`pressPower`) on the demo core: on a phone that is on, its state says it is switching off from the
 // press until it is off (the core presses once the phone takes it, on some phones seconds later); on one that is off, a
-// notice says the key is held. On a communicator it switches the telephone alone, and only closed.
+// notice says the key is held. On a communicator it switches the telephone alone, and only closed; on a phone whose key
+// opens a list a person switches it off there, its processors running on.
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -91,6 +92,36 @@ describe("Switch on or off", () => {
     s().pressPower();
     expect(s().notice?.text).toBe("Power key held");
     expect(s().phone?.telephoneTo).toBeNull();
+    s().stop(true);
+  });
+
+  it("opens the list of a phone that is switched off there, and brings back one that is off", async () => {
+    const h = await runningStore("phone:wide", { mock: { tickMs: 20, skins: "wide" } });
+    const s = () => h.store.getState();
+    const off = (is: boolean) =>
+      vi.waitFor(
+        () => {
+          expect(s().phone?.status).toMatchObject({ powered: !is, switched_off: is });
+        },
+        { timeout: 5000 },
+      );
+    const ok = s().phone?.face.names.indexOf("select") ?? -1;
+    await running(h);
+    const cmd = vi.spyOn(h.core, "command");
+    s().pressPower();
+    expect(cmd).toHaveBeenLastCalledWith({ cmd: "power" });
+    expect(s().notice?.text).toBe("The phone shows a list: switch it off there");
+    // it waits for a person: nothing says that it is switching off
+    expect(s().phone?.poweringOff ?? null).toBeNull();
+    await new Promise((done) => setTimeout(done, 1700));
+    expect(s().phone?.status).toMatchObject({ powered: true, switched_off: false });
+    h.core.pressKey(ok, true);
+    h.core.pressKey(ok, false);
+    await off(true);
+    expect(s().phone?.wasOn).toBe(true);
+    s().pressPower();
+    expect(s().notice?.text).toBe("Switching the phone on…");
+    await off(false);
     s().stop(true);
   });
 });

@@ -13,6 +13,7 @@ import type { Harness } from "../../../test/harness";
 import type { SkinRect, SkinView } from "../../../core/types";
 import { CLOSE_UP_KEY, TURN_KEY } from "../../../store/ui";
 import { photoSkin } from "../../../test/skins";
+import { phoneState } from "../shell/phoneState";
 
 const LID = "phone:communicator";
 const FRONT = "phone:wide";
@@ -320,6 +321,28 @@ describe("a phone held sideways in a phone's window", () => {
     await user.click(tool("lid"));
     expect(h.store.getState().phone?.pose).toBe(1);
     expect(shown()).toBeNull();
+  });
+});
+
+describe("a phone that is off while its processors run on", () => {
+  it("says so over its dark display, with a button that brings it back", async () => {
+    page(844, 390, true);
+    const h = await running(FRONT);
+    expect(shown()).toBe("drawn");
+    h.store.getState().pressPower();
+    // its list, once the key was held; OK is the choice there
+    await new Promise((done) => setTimeout(done, 1700));
+    click("select");
+    expect(await screen.findByText("The phone is off.")).toBeInTheDocument();
+    const p = h.store.getState().phone;
+    expect(p === null ? null : phoneState(p)).toBe("Off");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Switch it on" }));
+    await waitFor(
+      () => {
+        expect(screen.queryByText("The phone is off.")).toBeNull();
+      },
+      { timeout: 4000 },
+    );
   });
 });
 

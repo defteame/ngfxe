@@ -341,6 +341,24 @@ describe("Stop's dialog", () => {
     expect(screen.queryByRole("listitem", { name: "Everyday phone" })).toBeNull();
   });
 
+  it("a phone that opens a list to be switched off isn't offered to do it by itself, and no words name that button", async () => {
+    const h = await phone("phone:wide", { tickMs: 20, skins: "wide", fail: "snapshot" });
+    const user = person();
+    expect(choices(await asked(user))).toEqual([
+      "Stop now",
+      "Save snapshot and stop",
+      "Stop and delete this phone instance",
+    ]);
+    for (const said of ["Snapshot not saved.", "Snapshot not saved again (2 tries)."]) {
+      await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Save snapshot and stop" }));
+      await waitFor(() => {
+        expect(screen.getByRole("alert")).toHaveTextContent(said);
+      });
+    }
+    expect(screen.getByRole("alert")).toHaveTextContent("Stop now still keeps what the phone saved itself.");
+    expect(h.store.getState().phone?.state).toBe("running");
+  });
+
   it("a snapshot that could not be saved keeps the phone running, and the dialog says why — its choices as they were", async () => {
     const h = await phone("phone:everyday", { tickMs: 20, fail: "snapshot" });
     const user = person();

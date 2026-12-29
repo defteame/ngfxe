@@ -318,7 +318,7 @@ const WIDE_PLACES: Record<string, KeyPlace> = {
 };
 
 /** The face, from the demo board's, of a phone held sideways whose front is one wide display that takes touch, with no
- *  number keys. */
+ *  number keys. Its power key opens a list, where OK switches it off. */
 export function wideOf(face: Face): Face {
   const more = ["select", ...Object.keys(WIDE_PLACES)].filter((name) => !face.names.includes(name));
   const names = [...face.names, ...more];
@@ -333,6 +333,7 @@ export function wideOf(face: Face): Face {
     lcd_w: 640,
     lcd_h: 320,
     displays: [{ id: "main", w: 640, h: 320, touch: true }],
+    power_key: "list",
     poses: [
       {
         id: "front",

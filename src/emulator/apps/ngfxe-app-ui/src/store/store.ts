@@ -74,7 +74,7 @@ import type { ThemeStage } from "@ngfxe/ui-tokens/theme";
 import { drawnAsLights } from "../model/status/wave";
 import { askAfter, startAsked } from "../model/status/emptyBattery";
 import { noticeSubject } from "../model/status/noticeSubject";
-import { emptyStatus, failed, notStarted } from "../model/status/status";
+import { emptyStatus, failed, notStarted, statusSeen } from "../model/status/status";
 import { relayBanner } from "../model/status/relayWords";
 import { unsavedOf } from "../model/status/storageWords";
 import { liveSlice } from "./live";
@@ -561,7 +561,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       core.on("lights", (r) => {
         get().lights.publish(r);
       });
-      core.on("status", (status) => {
+      core.on("status", (told) => {
+        const status = statusSeen(told);
         const p = get().phone;
         const ask = p?.startAsk === undefined ? undefined : askAfter(p.face, p.status, status, p.startAsk);
         // the position the machine is in: its lid moved, or a snapshot brought its own

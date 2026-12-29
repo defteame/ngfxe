@@ -6,7 +6,8 @@ import { batteryNote } from "../../../model/status/emptyBattery";
 import type { PhoneSession } from "../../../store/store";
 
 /** The phone's state: Running, Paused, Starting, Switching off (*Switch on or off* pressed, the phone still on), Off
- *  (switched off after it was on, the machine running on, dark with its battery too empty to start, its charger in or
+ *  (switched off after it was on, the machine or the phone's own
+ *  processors running on, dark with its battery too empty to start, its charger in or
  *  not, or off for a change of its memory card), or Stopped by a failure. */
 type PhoneStateWords = "Running" | "Paused" | "Starting" | "Switching off…" | "Off" | "Stopped";
 

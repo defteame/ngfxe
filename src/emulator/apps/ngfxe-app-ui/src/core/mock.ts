@@ -1581,6 +1581,8 @@ interface Running {
   lightUntil: number;
   /** The phone is switched on: its own screens, not its battery as it charges. */
   on: boolean;
+  /** Its power key opened the list that switches it off (`Face.power_key`): OK is its choice there. */
+  listed: boolean;
   /** The phone it runs; null for a flash image powered on as it is. */
   phoneKey: string | null;
   /** Its compass calibration (`MockOptions.compass`): the last heading the page sent, how far it has turned (tenths of
@@ -2504,6 +2506,10 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       p.ringFrom = null;
       p.status.vibra = false;
     }
+    if (p.listed) {
+      p.listed = false;
+      p.status.switched_off = name === "select";
+    }
     p.lastKey = name;
     p.lightUntil = Date.now() + 3000;
     p.status.keypad_light = 100;
@@ -2603,11 +2609,17 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
   };
 
   /** The power key held a second: it switches the phone on or off, or, where that is all it switches, the telephone,
-   *  in a position where the phone answers it. */
+   *  in a position where the phone answers it; or it opens the list that switches the phone off, and brings back one that
+   *  is off. */
   const powerHeld = (p: Running, key: number) => {
     if (p.face.power_key === "telephone") {
       const unanswered = p.face.poses[p.status.pose ?? 0]?.unanswered ?? [];
       if (!unanswered.includes(key)) p.status.telephone = p.status.telephone !== true;
+      return;
+    }
+    if (p.face.power_key === "list") {
+      p.listed = p.status.switched_off !== true;
+      p.status.switched_off = false;
       return;
     }
     p.on = !p.on && starts(p.status);
@@ -2971,6 +2983,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           ...(f.poses[0]?.sensed === true ? { pose: 0 } : {}),
           // a telephone of its own is on, as it was left
           ...(f.power_key === "telephone" ? { telephone: true } : {}),
+          ...(f.power_key === "list" ? { switched_off: false } : {}),
           ...(opts.relay === "down"
             ? {
                 internet: {
@@ -2994,6 +3007,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         lastKey: "",
         ink: { lines: [], down: false },
         ringFrom: null,
+        listed: false,
         snapshots: 0,
         lightUntil: 0,
         on: false,

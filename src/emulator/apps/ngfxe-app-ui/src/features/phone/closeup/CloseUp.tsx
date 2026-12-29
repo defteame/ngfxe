@@ -42,6 +42,7 @@ import { sayShown } from "../stage/SceneView";
 import { useDensity } from "../stage/SizeControl";
 import { useTyping } from "../stage/StageArea";
 import { BandsContext, useBandsVersion } from "../stage/toastBands";
+import { OffNote } from "../stage/OffNote";
 import { StorageNote, useStorageSilent } from "../stage/StorageNote";
 import { TapArea } from "../stage/TapArea";
 import styles from "./CloseUp.module.css";
@@ -352,6 +353,7 @@ export function CloseUp({
         />
       ))}
       <EmptyBattery box={box} covered={sheetOver} onPlugged={ui.focusStage} />
+      <OffNote box={box} covered={sheetOver} onPressed={ui.focusStage} />
       <MediaAccessDialog />
       <div className="pointer-events-none absolute inset-x-2 top-2 z-(--z-raised) mx-auto flex max-w-md flex-col gap-2 *:pointer-events-auto">
         <RestartBar />

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// The running phone's power key in words: what it switches (the whole phone, or a communicator's telephone alone, the
-// rest of it running on either way), what it is switching now, and why it can do nothing in the position shown.
+// The running phone's power key in words: what it switches (the whole phone, by itself or through a list of the
+// phone's own, or a communicator's telephone alone, the rest of it running on either way), what it is switching now, and
+// why it can do nothing in the position shown.
 
 import type { Face, PowerKey } from "../../core/types";
 import { nextMove, shownPose } from "./views";
@@ -15,6 +16,12 @@ export const POWER_WORDS: Readonly<Record<PowerKey, string>> = {
 /** Said as the telephone is being switched, until it is. */
 export function telephoneTurns(on: boolean): string {
   return `Switching the telephone ${on ? "on" : "off"}…`;
+}
+
+/** Said as the key is held on a phone it opens a list of (`Face.power_key`): on, the phone waits for a person's choice
+ *  there; off, it comes back. */
+export function listTurns(on: boolean): string {
+  return on ? "The phone shows a list: switch it off there" : "Switching the phone on…";
 }
 
 /** What the power key is switching now, as its command says it meanwhile; null where nothing. */
