@@ -113,17 +113,23 @@ fn the_wd2_builds_take_the_operator_s_settings_files_and_programs() {
     }
 }
 
-/// The upp-omap1 family's build: the form of the operator's settings it takes is known, and nothing is offered that was
-/// not put on it.
+/// The upp-omap1 family's builds: the form of the operator's settings each takes is known, and nothing is offered that
+/// was not put on it.
 #[cfg(feature = "upp-omap1")]
 #[test]
-fn the_9500_takes_the_operator_s_settings_and_nothing_else_yet() {
+fn the_two_processor_phones_take_the_operator_s_settings_and_nothing_else_yet() {
     use ngfxe_desc::content::SettingsOta;
-    let c = ngfxe_catalogue::content_caps("RA-2", "4.55.01").expect("its caps");
-    assert_eq!(c.id, "ra2-v4.55.01");
-    // the OTA settings format names a WAP gateway: its browser speaks HTTP to a proxy
-    assert_eq!(c.settings_ota.value(), Some(SettingsOta::ClientProvisioningByName));
-    assert!(c.routes.is_empty() && c.transports.is_empty() && c.sends.is_empty() && c.syncs.is_empty());
+    for (product, version, id) in [("RA-2", "4.55.01", "ra2-v4.55.01"), ("RM-12", "2.300", "rm12-v2.300")] {
+        let c = ngfxe_catalogue::content_caps(product, version).expect("its caps");
+        assert_eq!(c.id, id);
+        // the OTA settings format names a WAP gateway: their browser speaks HTTP to a proxy
+        assert_eq!(
+            c.settings_ota.value(),
+            Some(SettingsOta::ClientProvisioningByName),
+            "{id}"
+        );
+        assert!(c.routes.is_empty() && c.transports.is_empty() && c.sends.is_empty() && c.syncs.is_empty());
+    }
 }
 
 /// A Java app sent into this phone's Inbox stays a file it doesn't open: no link offers it that way.

@@ -126,9 +126,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         let handset = of(product, version);
         let waits = (handset.port_wait_s, handset.first_settings_s);
         assert_eq!(waits, (port_wait_s, first_settings_s), "{product}");
-        if product == "RA-2" {
-            assert_eq!(handset.takes, Some(Takes::CpByName), "{handset:?}");
-        }
+        assert_eq!(handset.takes, Some(Takes::CpByName), "{product}: {handset:?}");
     }
     // the Sync settings go with the others to a phone whose image has its hardware version, whichever phone it is
     for (product, version) in [

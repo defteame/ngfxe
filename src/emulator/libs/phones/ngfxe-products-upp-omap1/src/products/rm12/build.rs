@@ -166,7 +166,7 @@ pub static V2_300: Build = Build {
         engine: "04.10.0",
     },
     variants: &[&EURO_1],
-    content: None,
+    content: Some(&super::content::RM12_V2_300),
     pins: Some(&PINS_V2_300),
     landmarks: None,
     dsp: None,

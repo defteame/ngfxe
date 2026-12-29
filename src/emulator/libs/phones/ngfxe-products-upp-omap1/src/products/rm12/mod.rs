@@ -60,7 +60,12 @@ macro_rules! parts_list {
     };
 }
 
+/// The runs that opened its browser.
+const BROWSER: &str = "survey:7710: 04.10.0's Web program on the network's GPRS cell: the operator's home page, asked of \
+                       its HTTP proxy [C:run]";
+
 mod build;
+mod content;
 mod keypad;
 mod profile;
 
@@ -741,6 +746,8 @@ pub static PRODUCT: Product = Product {
         folder!("identity.radio: 'HSCSD, GPRS multislot ... and EDGE multislot' (doc:rm12/Iss1/01-rm-12-gen p. 4)"),
     ),
     abilities: Abilities {
+        browser: Fact::c(true, BROWSER),
+        html: Fact::c(true, BROWSER),
         // both are times of runs: no real phone's are known. After a full restore the phone starts like a new one, though the
         // network has sent it its first settings: what is for its programs may then come before they are up
         port_wait_s: Fact::c(
