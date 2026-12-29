@@ -126,6 +126,7 @@ photos:
     source_url: "https://web.archive.org/web/20051028140433/http://nds2.photos.nokia.com:80/press/photo/phones/zip/7710_01.zip"
     image_url: "https://web.archive.org/web/20051028140433id_/http://nds2.photos.nokia.com:80/press/photo/phones/zip/7710_01.zip"
     date_read: "2026-10-09"
+    terms: "Copyright © Nokia, 2004. These pictures are intended for media use only. The pictures must not be altered in any way."
     sha256: "2dbc3d4b6962d7d0cb9ec66d60b4e435dd0d7c98361ff68feb95c95bd7c83c6a"
     bytes: 13556587
     width: 4070

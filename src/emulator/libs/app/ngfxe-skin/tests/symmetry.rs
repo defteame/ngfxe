@@ -10,7 +10,8 @@
 //! smooth joins ([`reflection`]). The drawing still has to agree in the frame the editor finds, within [`HAND_SET`].
 //! The 7610's keypad is lopsided by design, as its photograph shows: its five-way key alone is held, by the same
 //! measures, about its own centre ([`LOPSIDED`]). The closed 9500's pairs end differently where they run out to the
-//! case, and are held but for those corners ([`OWN_ENDS`]).
+//! case, and are held but for those corners ([`OWN_ENDS`]). The 7710 has no two keys alike, and none is held to another
+//! ([`UNLIKE`]).
 
 use ngfxe_skin::fit::curve::{Axis, Curve, P};
 use ngfxe_skin::fit::symmetry::{self, CENTRE, Frame, PAIRS, Part, Parts};
@@ -76,6 +77,15 @@ fn inner(at: &str, v: &View) -> View {
         }
     }
     v
+}
+
+/// The packages of phones with no two keys alike: the 7710's six tiles each follow the curve of its case beside its
+/// display, and its other keys lie along the rim. [`the_7710_has_no_two_keys_alike`] holds that it is so.
+const UNLIKE: [&str; 1] = ["rm-12"];
+
+/// Whether the view `at` is of one of the [`UNLIKE`] packages.
+fn unlike(at: &str) -> bool {
+    at.split('/').next().is_some_and(|p| UNLIKE.contains(&p))
 }
 
 /// Each built-in picture view with keys: where it is (`<package>/<look>/<view>`), and the view.
@@ -360,7 +370,7 @@ fn off_mirror(at: &str, v: &View) -> Option<Vec<String>> {
 fn every_pair_reflects_its_points_handles_and_radii_in_one_line() {
     let mut off = Vec::new();
     for (at, v) in built_in_views() {
-        if !has_pair(&v) || photo_fit(&at) {
+        if !has_pair(&v) || photo_fit(&at) || unlike(&at) {
             continue;
         }
         let v = inner(&at, &v);
@@ -1058,6 +1068,117 @@ fn the_open_9500_has_every_key_of_its_keyboard_and_a_joystick() {
     }
 }
 
+/// The 7710's front, which its three tests below ask of.
+fn the_7710() -> View {
+    let (_, v) = built_in_views()
+        .into_iter()
+        .find(|(at, _)| at == "rm-12/silver/front")
+        .expect("the 7710");
+    v
+}
+
+/// The pad's left and right directions are no mirror images about its middle, as the tile they share is none: were they
+/// alike, the pad would be held as a lopsided keypad's is.
+#[test]
+fn the_7710_has_no_two_keys_alike() {
+    let v = the_7710();
+    assert_eq!(v.keys.len(), 14);
+    let (pad, _) = five_way(&v).expect("its pad");
+    let sides = pad.iter().find(|m| m.what == "left|right").expect("two directions");
+    assert!(sides.gap > 10.0 * HAND_SET * per(&v), "{:.2} px", sides.gap);
+}
+
+/// The outlines of the 7710's six tiles run beside the dark gap round each: the middle of the gap on each side of a
+/// tile is no key's, and seven pixels inside it are the tile's.
+#[test]
+fn the_7710_keeps_its_keys_beside_the_gaps_round_its_tiles() {
+    let v = the_7710();
+    let hits = |x: f64, y: f64| {
+        v.keys
+            .iter()
+            .filter(|k| k.outline.contains(x, y))
+            .map(|k| k.key.as_str())
+            .collect::<Vec<_>>()
+    };
+    // [C] The middle of the dark gap on the photograph at the middle of each side, in picture pixels (its brightness
+    // averaged over three pixels along the gap, a parabola through it), and the way out of the tile there.
+    for (name, x, y, (dx, dy)) in [
+        ("menu", 182.8, 690.1, (0.00, -1.00)),
+        ("menu", 256.1, 770.3, (1.00, -0.03)),
+        ("menu", 190.2, 858.1, (0.11, 0.99)),
+        ("menu", 112.6, 777.6, (-1.00, 0.05)),
+        ("home", 304.1, 845.6, (-0.12, -0.99)),
+        ("home", 386.2, 915.1, (0.99, -0.16)),
+        ("home", 330.3, 1009.6, (0.21, 0.98)),
+        ("home", 243.5, 938.6, (-0.99, 0.16)),
+        ("app1", 1848.2, 390.8, (-0.17, -0.99)),
+        ("app1", 1909.9, 459.9, (0.99, -0.12)),
+        ("app1", 1868.6, 545.0, (0.10, 1.00)),
+        ("app1", 1807.8, 473.9, (-0.99, 0.14)),
+        ("app2", 1797.1, 549.7, (-0.09, -1.00)),
+        ("app2", 1853.3, 624.4, (1.00, -0.04)),
+        ("app2", 1804.3, 704.4, (0.01, 1.00)),
+        ("app2", 1749.8, 629.7, (-1.00, 0.05)),
+        ("back", 1793.4, 863.8, (0.11, -0.99)),
+        ("back", 1832.9, 948.4, (0.99, 0.16)),
+        ("back", 1768.7, 1015.5, (-0.22, 0.98)),
+        ("back", 1730.3, 931.0, (-0.99, -0.17)),
+    ] {
+        assert!(
+            hits(x, y).is_empty(),
+            "the gap beside {name} at {x}, {y}: {:?}",
+            hits(x, y)
+        );
+        assert_eq!(hits(x - 7.0 * dx, y - 7.0 * dy), [name], "inside {name} at {x}, {y}");
+    }
+}
+
+/// Each of the 7710's keys is pressed in its middle, alone. Its press fills the hole in the directions' tile, and a
+/// finger's six CSS pixels off the aim still press each part of the pad.
+#[test]
+fn the_7710_has_a_pad_a_finger_finds() {
+    let v = the_7710();
+    let hits = |x: f64, y: f64| {
+        v.keys
+            .iter()
+            .filter(|k| k.outline.contains(x, y))
+            .map(|k| k.key.as_str())
+            .collect::<Vec<_>>()
+    };
+    for k in &v.keys {
+        let [x, y] = area_centroid(&k.outline.chords());
+        assert_eq!(hits(x, y), [k.key.as_str()]);
+    }
+    let [cap] = &v.caps[..] else {
+        panic!("one cap, the directions': {}", v.caps.len());
+    };
+    assert_eq!(cap.keys, ["up", "right", "down", "left"]);
+    let select = &v.keys.iter().find(|k| k.key == "select").expect("the press").outline;
+    let hole = cap.hole.as_ref().expect("the press's place in the directions' tile");
+    for p in select.points() {
+        assert!(
+            to_outline(px2(p.at()), hole) < 1.0,
+            "the press ends where the directions begin"
+        );
+    }
+    let [cx, cy] = area_centroid(&select.chords());
+    // at the scale of the display's 640 pixels in their 1,200-pixel opening
+    let step = 6.0 * 1200.0 / 640.0;
+    for (name, dx, dy) in [
+        ("select", 0.0, 0.0),
+        ("up", 0.0, -84.0),
+        ("right", 84.0, 0.0),
+        ("down", 0.0, 84.0),
+        ("left", -84.0, 0.0),
+    ] {
+        for x in [-step, 0.0, step] {
+            for y in [-step, 0.0, step] {
+                assert_eq!(hits(cx + dx + x, cy + dy + y), [name], "{name} at {x}, {y}");
+            }
+        }
+    }
+}
+
 #[test]
 fn a_radius_or_handle_moving_alone_breaks_the_reflection() {
     let axis = Axis::upright(50.0, 0.0);
@@ -1078,7 +1199,7 @@ fn a_radius_or_handle_moving_alone_breaks_the_reflection() {
 fn every_built_in_keypad_is_symmetric_in_its_plane() {
     let mut off = Vec::new();
     let mut views = 0;
-    for (at, v) in built_in_views() {
+    for (at, v) in built_in_views().into_iter().filter(|(at, _)| !unlike(at)) {
         match off_mirror(&at, &v) {
             Some(lines) => {
                 views += 1;

@@ -3,7 +3,7 @@
     {
       "product": "RM-12",
       "model": "Nokia 7710",
-      "skin": "",
+      "skin": "rm-12/silver",
       "revisions": [
         {
           "board": "rm12-r1",

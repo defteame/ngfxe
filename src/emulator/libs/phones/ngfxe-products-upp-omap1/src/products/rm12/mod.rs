@@ -730,7 +730,7 @@ pub static PRODUCT: Product = Product {
     builds: &[],
     variants: &[],
     reference_variant: None,
-    default_skin: None,
+    default_skin: Some("rm-12/silver"),
     radio: Fact::c(
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
         folder!("identity.radio: 'HSCSD, GPRS multislot ... and EDGE multislot' (doc:rm12/Iss1/01-rm-12-gen p. 4)"),

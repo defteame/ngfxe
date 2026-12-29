@@ -35,9 +35,7 @@ const NAV: Record<string, "pad" | "stick" | "apart"> = {
   "RH-18": "apart",
 };
 /** The phones with a middle key on their photo; the 2300's stands above the pad there, and in its middle when drawn. */
-const FIVE = ["NPL-5", "RH-12", "RH-37", "RH-51", "RM-30", "NHL-10"];
-/** The phones without a photo of their own yet: they are drawn alone. */
-const DRAWN_ALONE = ["RM-12"];
+const FIVE = ["NPL-5", "RH-12", "RH-37", "RH-51", "RM-12", "RM-30", "NHL-10"];
 const DIRECTIONS = ["up", "down", "left", "right"];
 /** How wide a photo's keys stand, CSS pixels: a very small phone, one in an iPhone's window, a large one. */
 const WIDTHS = [110, 300, 700];
@@ -171,7 +169,7 @@ describe.each(KEY_FACES)("the navigation key of the $title", (keys) => {
   });
 
   it("takes a pointer on its directions and its middle, at every size, and on no other key", () => {
-    expect(looks).toHaveLength(DRAWN_ALONE.includes(product) ? 3 : 6);
+    expect(looks).toHaveLength(6);
     for (const { kind, scene } of looks) {
       const on = new Map<number, [taken: number, all: number]>();
       for (const [x, y, key] of points(scene)) {
