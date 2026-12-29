@@ -79,6 +79,21 @@ pub trait Ram {
     }
 }
 
+/// Marks a block's bytes in `core` as code, and behind each run of them the
+/// [`FETCHED_WINDOW`](ngfxe_cpu_c55x::tripwire::FETCHED_WINDOW): a write there is the interpreter's, which counts the
+/// trip.
+fn mark_block<B: C55xBus>(core: &mut Lead3<B>, span: &[(u32, u32)]) {
+    for &(lo, hi) in span {
+        core.mark_code(lo, hi + ngfxe_cpu_c55x::tripwire::FETCHED_WINDOW);
+    }
+}
+
+/// Whether the program's bytes at `pc` are other than `was` (no, where a fetch now would leave a trace).
+fn changed<B: C55xBus + Ram>(bus: &mut B, pc: u32, was: &[u8]) -> bool {
+    let mut now = alloc::vec![0u8; was.len()];
+    bus.fetch_quiet(pc, pc.wrapping_add(was.len() as u32)) && (bus.fetch(pc, &mut now) != was.len() || now != was)
+}
+
 /// [`span_hash`] of `span` when all of it is quiet to fetch ([`Ram::fetch_quiet`]), else `None`.
 fn quiet_hash<B: C55xBus + Ram>(bus: &mut B, span: &[(u32, u32)]) -> Option<u64> {
     span.iter()
@@ -444,6 +459,8 @@ struct Making {
     starts: Vec<u32>,
     round: u8,
     epoch: CodeEpoch,
+    /// The first of the bytes copied at `pc`.
+    first: Vec<u8>,
     /// The cold filter's counters it set to [`MAKING_PC`], with their old values.
     held: Vec<(usize, u16)>,
 }

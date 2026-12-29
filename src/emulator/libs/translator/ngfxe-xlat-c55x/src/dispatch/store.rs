@@ -19,7 +19,7 @@ use ngfxe_xlat::guest::Guest;
 use ngfxe_xlat::util::FxMap;
 use ngfxe_xlat::wire::{self, Got, In, Out, Reasons};
 
-use super::{Dispatcher, Seen};
+use super::{Dispatcher, Seen, mark_block};
 use crate::C55x;
 use crate::cache::{Ref, UNVERIFIED};
 use crate::frame::Geometry;
@@ -279,9 +279,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         if self.cache.holds(b.pc, rec.key, &b.checks) {
             return None;
         }
-        for &(lo, hi) in &b.span {
-            core.mark_code(lo, hi);
-        }
+        mark_block(core, &b.span);
         let (pc, key) = (b.pc, rec.key);
         let code = self.exec.compile(&b.func);
         let r = self.cache.insert(b, key, code, rec.hash, UNVERIFIED, self.opts.keep_ir);

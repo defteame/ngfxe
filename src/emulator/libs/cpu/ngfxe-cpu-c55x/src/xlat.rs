@@ -505,18 +505,16 @@ impl<B: C55xBus> Lead3<B> {
 
     /// A copy of the bundle at `pc` for a translator's decode-ahead: the cached bundle if there is one, else decoded
     /// afresh outside the cache. The cache's contents and replacement order stay untouched, so nothing of the core's
-    /// depends on when or how often a translator decodes. Its program pages are marked as code; the bus's fetch has no
-    /// side effect ([`C55xBus::fetch`]).
-    pub fn decode_quiet(&mut self, bus: &mut B, pc: u32) -> Bundle<B> {
+    /// depends on when or how often a translator decodes; the bus's fetch has no side effect ([`C55xBus::fetch`]). No
+    /// page is marked as code: what lies ahead may be data, and a page marked for it would move [`Lead3::code_epoch`]
+    /// at each write there. The translator marks the bytes it made a block from ([`Lead3::mark_code`]).
+    pub fn decode_quiet(&self, bus: &mut B, pc: u32) -> Bundle<B> {
         if self.run.predecode
             && let Some(b) = self.cache.peek(pc)
         {
             return b.clone();
         }
-        let b = crate::predecode::decode_bundle(bus, &self.table, self.core.cfg.page, pc);
-        let (lo, hi) = b.span();
-        self.cache.mark_span(lo, hi);
-        b
+        crate::predecode::decode_bundle(bus, &self.table, self.core.cfg.page, pc)
     }
 
     /// The bundle at `pc` decoded from `src` (copies of the program's bytes, for a block made on another worker) with
@@ -526,8 +524,8 @@ impl<B: C55xBus> Lead3<B> {
         crate::predecode::decode_bundle(src, &self.table, self.core.cfg.page, pc)
     }
 
-    /// Marks the program bytes `[lo, hi)` as code ([`Lead3::code_pages`]): a translation's bytes taken back after a
-    /// flush cleared the marks.
+    /// Marks the program bytes `[lo, hi)` as code ([`Lead3::code_pages`]): the bytes of a translation made from quiet
+    /// decodes, or taken back after a flush cleared the marks.
     pub fn mark_code(&mut self, lo: u32, hi: u32) {
         self.cache.mark_span(lo, hi);
     }
@@ -608,7 +606,7 @@ mod tests {
     }
 
     /// [`Lead3::decode_quiet`] gives [`Lead3::decode_at`]'s bundle and leaves the pre-decode cache as it was (no miss,
-    /// nothing filled, the replacement order the same), while marking its pages as code.
+    /// nothing filled, the replacement order the same, no page marked as code).
     #[test]
     fn a_quiet_decode_is_the_core_s_bundle_and_leaves_its_cache_alone() {
         let mut core: Lead3<BareBus> = Lead3::new(Config::lead3());
@@ -617,8 +615,9 @@ mod tests {
         bus.load(0x2000, &[0x20, 0x20, 0x20]);
         let quiet = core.decode_quiet(&mut bus, 0x2000);
         assert_eq!(core.cache.misses, 0, "a quiet decode is no miss");
-        assert_ne!(core.code_pages()[0] & 1 << (0x2000 >> 8), 0, "its page marked as code");
+        assert!(core.code_pages().iter().all(|w| *w == 0), "no page marked");
         let at = core.decode_at(&mut bus, 0x2000);
+        assert_ne!(core.code_pages()[0] & 1 << (0x2000 >> 8), 0, "its page marked as code");
         assert_eq!(alloc::format!("{quiet:?}"), alloc::format!("{at:?}"));
         assert_eq!(core.cache.misses, 1);
         // held now: quiet decodes of it and of two others move nothing
@@ -644,7 +643,7 @@ mod tests {
             b.load(0x2000, &code);
             b.load(0x3100, &code);
         }
-        let mut fresh: Lead3<BareBus> = Lead3::new(Config::lead3());
+        let fresh: Lead3<BareBus> = Lead3::new(Config::lead3());
         for pc in [0x2000, 0x2001, 0x2003, 0x2005, 0x2007, 0x3100, 0x3105, 0x5000] {
             let from = core.decode_from(&mut other, pc);
             let quiet = fresh.decode_quiet(&mut mine, pc);

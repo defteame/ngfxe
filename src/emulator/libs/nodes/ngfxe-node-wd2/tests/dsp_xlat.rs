@@ -360,6 +360,45 @@ fn the_blocks_made_away_take_their_places() {
     );
 }
 
+/// A making's copies read on past its block's end. Words the DSP writes in a page that only they reached are no code: no
+/// write there has a block looked at again, and each is looked at once, at its first entry.
+#[test]
+fn the_words_only_a_making_s_copies_reached_are_no_code() {
+    const END: u64 = 200_009;
+    const PAGE: usize = 256;
+    assert_eq!(CODE as usize % PAGE, 0);
+    let behind = (CODE + PAGE as u32) / 2;
+    let mut p = vec![0x20; 100]; // NOPs
+    work(&mut p, 20);
+    add_one(&mut p, TURNS);
+    add_one(&mut p, behind);
+    p.extend_from_slice(&far(CODE));
+    // to the page's end `MOV AR1, AR1`s, two bytes each: more than the block's own mark covers behind it, fewer than the
+    // copies of a making reach
+    p.resize(p.len().next_multiple_of(2), 0x20);
+    assert!((PAGE - 130..PAGE - 70).contains(&p.len()), "{}", p.len());
+    p.extend([0x22, 0x99].into_iter().cycle().take(PAGE - p.len()));
+    let make = || stacked(build(&at_the_timer(4_001, 30, Meets::Waited), &p), CODE);
+    let mut slow = make();
+    run(&mut slow, END);
+    let mut n = make();
+    assert!(n.set_speed(DSP_BATCH, true) && n.use_dsp_executor(Away::default(), 1));
+    run(&mut n, END);
+    let (blocks, all, made) = ran(&n);
+    let report = n.dsp_xlat_report().unwrap();
+    assert!(
+        made > 1 && blocks > all / 2 && own(&n, behind) > 500,
+        "{blocks} of {all} in {made}: {report}"
+    );
+    let checks = report
+        .split(" content check(s)")
+        .next()
+        .and_then(|t| t.rsplit(' ').next());
+    let checks: u64 = checks.unwrap().parse().unwrap();
+    assert!(checks <= made, "{checks} looks at {made} blocks: {report}");
+    assert!(state(&mut slow) == state(&mut n));
+}
+
 /// The executor is asked what it does once a making, and not at all for a place put off: in a page each asking is some
 /// calls out of the module.
 #[test]

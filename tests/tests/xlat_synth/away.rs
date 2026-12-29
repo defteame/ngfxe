@@ -501,15 +501,34 @@ fn hook_translator_with(hook: &Rc<RefCell<Hook>>, wasm: WasmOptions, options: Di
     Dispatcher::new(WasmExec::new(host, wasm), DispatchOptions { away: true, ..options })
 }
 
-/// Two translators of one guest share the maker, as two DSPs of one kind on a worker would: the same pc, other code
-/// (`loop_case`'s `ADD #1` and `ADD #2`), each dispatcher numbering its makings from 0, each answer back while the
-/// other runs. On channels of their own each takes only its own block and both run as their interpreters; keyed by the
-/// guest's tag alone (the control) one takes the other's block, made from the other code, and runs it.
+/// Two loops in one memory, [`loop_case`]'s `ADD #1` at `synth::CODE` and its `ADD #2` 4 KiB on, both cores at the
+/// first or at the second. Runs of one program that meet its places in another order number them differently, and a
+/// block of the other place stands the check at its first entry: its own bytes lie there unchanged.
+fn two_loops(second: bool) -> (Box<Lead3<SynthBus>>, Box<Lead3<SynthBus>>, SynthBus, SynthBus) {
+    const FURTHER: u32 = synth::CODE + 0x1000;
+    let (mut a, mut b, mut ba, _) = loop_case(1);
+    let (_, _, other, _) = loop_case(2);
+    let (from, to) = (synth::CODE as usize, FURTHER as usize);
+    ba.ram[to..to + 6].copy_from_slice(&other.ram[from..from + 6]);
+    if second {
+        for c in [&mut a, &mut b] {
+            c.force_pc(FURTHER);
+            c.regs_mut().pc = FURTHER;
+        }
+    }
+    let bb = ba.clone();
+    (a, b, ba, bb)
+}
+
+/// Two translators of one guest share the maker, as two DSPs of one kind on a worker would: the same program, each at
+/// another place of it ([`two_loops`]), each dispatcher numbering its makings from 0, each answer back while the other
+/// runs. On channels of their own each takes only its own block and both run as their interpreters; keyed by the
+/// guest's tag alone (the control) one takes the other's block, made at the other place, and runs it at its own.
 #[test]
 fn two_translators_on_one_maker_take_only_their_own_blocks() {
     let run = |keyed: bool| {
         let hook = Hook::new(keyed);
-        let mut cases = [loop_case(1), loop_case(2)];
+        let mut cases = [two_loops(false), two_loops(true)];
         let mut xls = [hook_translator(&hook), hook_translator(&hook)];
         let mut ends = [Ok(0), Ok(0)];
         for _ in 0..6 {
@@ -542,16 +561,16 @@ fn two_translators_on_one_maker_take_only_their_own_blocks() {
 }
 
 /// A translator made again while its predecessor's makings are still with the maker (a phone restarted, a snapshot
-/// restored, another phone started on the worker): the same pc, other code, its makings numbered from 0 again, the
-/// predecessor's answers back first. On a channel of its own it takes none of them (dropped as the predecessor's host
-/// closed) and runs as its interpreter; keyed by the guest's tag alone (the control) it takes the block made from the
-/// code before and runs it.
+/// restored, another phone started on the worker): the same program, begun at another place ([`two_loops`]), its makings
+/// numbered from 0 again, the predecessor's answers back first. On a channel of its own it takes none of them (dropped
+/// as the predecessor's host closed) and runs as its interpreter; keyed by the guest's tag alone (the control) it takes
+/// the block made at the place before and runs it at its own.
 #[test]
 fn a_translator_made_again_takes_none_of_its_predecessors_blocks() {
     let run = |keyed: bool| {
         let hook = Hook::new(keyed);
         {
-            let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+            let (mut a, mut b, mut ba, mut bb) = two_loops(false);
             let mut xl = hook_translator(&hook);
             lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 200).expect("the translator before runs exactly");
             assert!(xl.stats.jobs > 0, "the translator before handed makings to the maker");
@@ -559,7 +578,7 @@ fn a_translator_made_again_takes_none_of_its_predecessors_blocks() {
         }
         let kept = hook.borrow().answers.len();
         hook.borrow_mut().tick();
-        let (mut a, mut b, mut ba, mut bb) = loop_case(2);
+        let (mut a, mut b, mut ba, mut bb) = two_loops(true);
         let mut xl = hook_translator(&hook);
         let mut end = Ok(0);
         for _ in 0..6 {

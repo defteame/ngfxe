@@ -63,6 +63,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         linked: bool,
     ) -> Run {
         let epoch = self.epoch.writes;
+        debug_assert_ne!(epoch, crate::cache::UNVERIFIED, "entered before the first sync");
         // a resume point's own part: what the bundles before it ran (taken off the counts after the run; the budget is
         // raised by it, as the block's checks count from its start); its state is checked when a link led here
         let mut owed = [0i64; NCTR];

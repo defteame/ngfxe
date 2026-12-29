@@ -22,9 +22,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             quiet_hash(bus, span).unwrap_or(0)
         }) {
             if let Some(v) = self.cache.get(r) {
-                for &(lo, hi) in &v.span {
-                    core.mark_code(lo, hi);
-                }
+                mark_block(core, &v.span);
             }
             self.sync(core);
             self.warm_pcs(r);
@@ -39,6 +37,9 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 .then(|| core.decode_at(bus, at))
         });
         // the decodes marked their pages as code: sync the frame before the block can run
+        if let Ok(b) = &res {
+            mark_block(core, &b.span);
+        }
         self.sync(core);
         match res {
             Ok(b) => {
@@ -141,9 +142,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             quiet_hash(bus, span).unwrap_or(0)
         }) {
             if let Some(v) = self.cache.get(r) {
-                for &(lo, hi) in &v.span {
-                    core.mark_code(lo, hi);
-                }
+                mark_block(core, &v.span);
             }
             self.sync(core);
             self.warm_pcs(r);
@@ -159,6 +158,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             starts: alloc::vec![pc],
             round: 0,
             epoch: core.code_epoch(),
+            first: Vec::new(),
             held: Vec::new(),
         };
         self.submit(core, bus, m)
@@ -167,7 +167,9 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     /// Hands making `m` to the executor: on the machine's thread, copies from each of its starts a run of the bundles
     /// the core decodes quietly there (`Lead3::decode_quiet`: the pre-decode cache untouched, the bus's fetch free of
     /// side effects) and their program bytes; the frontend and the compile run in the executor
-    /// ([`Executor::make_away`]). [`Miss::Making`] while it is away; made here when the executor refuses it.
+    /// ([`Executor::make_away`]). A run reads on past the block's end, into data too, so nothing of it is marked as
+    /// code here: the block's own bytes are once it is back ([`Dispatcher::receive`]). [`Miss::Making`] while it is
+    /// away; made here when the executor refuses it.
     pub(super) fn submit<B: C55xBus + Ram + 'static>(
         &mut self,
         core: &mut Lead3<B>,
@@ -227,9 +229,14 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 }
             }
         }
-        // the decodes marked their pages as code: sync the frame, and note the code epoch the copies stand at
-        self.sync(core);
+        // the code epoch the copies stand at, and what lies at the pc
         m.epoch = core.code_epoch();
+        m.first.clear();
+        if let Some((at, bytes)) = copies.first()
+            && *at == m.pc
+        {
+            m.first.extend(bytes.iter().take(FETCH));
+        }
         // one round only where the executor says another costs more than it brings
         let last = m.round + 1 >= ROUNDS || !caps.rounds_away;
         let (opts, snap) = (self.opts.front, m.snap);
@@ -274,11 +281,12 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         Err(Miss::Making)
     }
 
-    /// Takes back the makings that came back ([`Executor::made`]): a block goes into the cache under the code epoch its
-    /// copies stood at (so it is hashed again at its first entry if its bytes may have changed) and its entry record is
-    /// set; a making that wants more bundles is handed off again with them; a failure is recorded as on the machine's
-    /// thread. A block made before a flush of the core's code (a restore, the translator taken to another core) is
-    /// kept unchecked, its pages marked again; anything else made before one is dropped.
+    /// Takes back the makings that came back ([`Executor::made`]): a block goes into the cache unchecked, its pages
+    /// marked as code from here on, and its entry record is set; its bytes may have changed since they were copied, so
+    /// they are hashed at its first entry, across a flush of the core's code too (a restore, the translator taken to
+    /// another core). A making that wants more bundles is handed off again with them; a failure is recorded as on the
+    /// machine's thread where the same bytes still lie at its pc, and those are marked, so that other code laid there
+    /// is tried; either is dropped when made before a flush.
     pub(super) fn receive<B: C55xBus + Ram + 'static>(&mut self, core: &mut Lead3<B>, bus: &mut B) {
         let mut back = core::mem::take(&mut self.back);
         // a record's wire bytes and a report's dump need the blocks' code here
@@ -289,7 +297,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             return;
         }
         self.sync(core);
-        let mut remarked = false;
+        let mut marked = false;
         for (id, made, code) in back.drain(..) {
             let Some(mut m) = self.jobs.remove(&id) else { continue };
             self.making.remove(&(m.pc, m.key.hash()));
@@ -307,17 +315,9 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                             self.stats.translated += 1;
                             self.stats.made_away += 1;
                             self.stats.ir += b.func.size() as u64;
-                            let at = if across {
-                                // its pages went with the flush: marked again, and its bytes hashed at its first entry
-                                for &(lo, hi) in &b.span {
-                                    core.mark_code(lo, hi);
-                                }
-                                remarked = true;
-                                crate::cache::UNVERIFIED
-                            } else {
-                                m.epoch.writes
-                            };
-                            let r = self.insert_made(*b, m.key, code, hash, at);
+                            mark_block(core, &b.span);
+                            marked = true;
+                            let r = self.insert_made(*b, m.key, code, hash, crate::cache::UNVERIFIED);
                             self.warm_pcs(r);
                             Seen::Block(r, 0)
                         }
@@ -341,9 +341,11 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                     Made::Lost => Seen::Empty,
                     Made::Failed(why) => {
                         self.stats.failed += 1;
-                        if Miss::of(why) == Miss::Loud {
+                        if Miss::of(why) == Miss::Loud || changed(bus, pc, &m.first) {
                             Seen::Empty
                         } else {
+                            core.mark_code(pc, pc + FETCH as u32);
+                            marked = true;
                             self.cache.note_failure(pc, why);
                             self.failed(why)
                         }
@@ -353,8 +355,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             self.put_entry(pc, key, seen);
         }
         self.back = back;
-        // the pages marked again, and the frame given the marks before a block runs
-        if remarked {
+        // the frame given the marks before a block runs
+        if marked {
             self.sync(core);
         }
     }

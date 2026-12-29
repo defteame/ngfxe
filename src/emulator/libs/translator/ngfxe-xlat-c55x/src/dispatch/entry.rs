@@ -138,9 +138,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             }
             self.mark_watched();
             for v in self.cache.variants() {
-                for &(lo, hi) in &v.span {
-                    core.mark_code(lo, hi);
-                }
+                mark_block(core, &v.span);
             }
             // the blocks dropped as useless stay refused, from this core's code epoch on (another core counts its own)
             for w in self.useless.values_mut() {
