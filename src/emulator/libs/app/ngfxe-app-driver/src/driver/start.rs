@@ -26,8 +26,9 @@ pub(super) const REST: u32 = 500;
 /// The rest that ends a start, microseconds of machine time. A phone rests while it plays its tune, and for 2 s at most
 /// before its idle screen stands (fifteen builds'); asleep, these seconds take a computer next to no time.
 pub(super) const RESTED_US: u64 = 3_000_000;
-/// The longest a start is taken to last, microseconds of machine time.
-pub(super) const LONGEST_US: u64 = 60_000_000;
+/// The longest a start is taken to last, microseconds of machine time: about twice the slowest phone's, the
+/// 9500's, whose desk stands after 61 s.
+pub(super) const LONGEST_US: u64 = 120_000_000;
 
 /// What becomes of the sound made while a start runs fast: the output fills its queue for a sound that began, and still
 /// holds the end of the sound before a silence, or all of a short one, which it doesn't play before its queue is full.
@@ -253,7 +254,7 @@ mod tests {
         assert_eq!(f.ahead_s(), 8);
         assert_eq!(
             FastStart::new(Some(u64::MAX), at(0, 0)).ahead_s(),
-            60,
+            120,
             "a start's at most"
         );
     }

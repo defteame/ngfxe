@@ -115,7 +115,7 @@ while the start is silent (`driver/start.rs` in `ngfxe-app-driver`):
   phone makes that much of it as fast as it can: a computer slower than the phone while a tune plays needs that supply.
   What the output still holds when the sound is over plays on to its end while the phone runs ahead.
 - The start is over once the phone has rested for three seconds on end, and at once when a key is pressed, the phone is
-  paused, a PC tool connects or a snapshot is loaded. It is over after a minute of the phone's time in any case.
+  paused, a PC tool connects or a snapshot is loaded. It is over after two minutes of the phone's time in any case.
 - The phone's clock is then ahead of the host's. The app writes it as of the time it has reached, so the next start's
   clock is right once that time has come, and no clock ever goes back.
 
