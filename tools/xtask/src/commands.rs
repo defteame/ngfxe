@@ -1302,11 +1302,12 @@ pub(crate) static COMMANDS: &[Command] = &[
             ),
             Entry::new(
                 Ship,
-                "android check FILE [--debug]",
+                "android check FILE [--debug | --signed]",
                 Column,
                 &[
                     "the app's file held to what it may hold: its entries, its library, its manifest",
-                    "(deploy/android/manifest.txt), nothing of the machine it was built on, no flash image",
+                    "(deploy/android/manifest.txt), nothing of the machine it was built on, no flash image;",
+                    "--signed: a release's file, which carries the certificate deploy/android/release.pem",
                 ],
             ),
             Entry::new(

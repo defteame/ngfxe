@@ -20,7 +20,7 @@ use anyhow::{Context, Result, bail};
 use ngfxe_bytes::endian::le_u16;
 
 use super::build::{LIBRARY, PAGE, stored};
-use super::{elf, manifest};
+use super::{elf, manifest, signed};
 use crate::checks::host_paths::Words;
 use crate::ship::notices;
 use crate::ship::release::{android_code, plain};
@@ -56,17 +56,30 @@ struct Want {
     debug: bool,
 }
 
-/// `cargo xtask android check FILE [--debug]`.
+/// `cargo xtask android check FILE [--debug | --signed]`.
 pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
-    let (mut apk, mut debug) = (None, false);
+    let (mut apk, mut debug, mut release) = (None, false, false);
     for w in rest {
         match w.as_str() {
             "--debug" => debug = true,
+            "--signed" => release = true,
             f if !f.starts_with('-') && apk.is_none() => apk = Some(PathBuf::from(f)),
             other => bail!("android check: unknown option `{other}`"),
         }
     }
-    file(root, &apk.context("android check: which file?")?, debug)
+    if debug && release {
+        bail!("android check: a file for a cable carries no release's signature");
+    }
+    let apk = apk.context("android check: which file?")?;
+    let good = file(root, &apk, debug)?;
+    if !release {
+        return Ok(good);
+    }
+    let mut r = Report::new("android check --signed");
+    for f in signed::findings(root, &read(&apk)?)? {
+        r.fail(f);
+    }
+    Ok(r.print() && good)
 }
 
 /// Whether `apk` holds what it may; what it does not is printed.
@@ -81,7 +94,7 @@ pub(crate) fn file(root: &Path, apk: &Path, debug: bool) -> Result<bool> {
         words: Words::of_this_machine(root),
         debug,
     };
-    let bytes = std::fs::read(apk).with_context(|| format!("cannot read {}", apk.display()))?;
+    let bytes = read(apk)?;
     let mut r = Report::new("android check");
     for f in findings(&bytes, &want)? {
         r.fail(f);
@@ -89,6 +102,10 @@ pub(crate) fn file(root: &Path, apk: &Path, debug: bool) -> Result<bool> {
     r.note(format!("{}: {} B", apk.display(), bytes.len()));
     let paths = crate::checks::host_paths::check("android check", root, &[apk.to_path_buf()])?;
     Ok(r.print() && paths)
+}
+
+fn read(apk: &Path) -> Result<Vec<u8>> {
+    std::fs::read(apk).with_context(|| format!("cannot read {}", apk.display()))
 }
 
 /// [`MANIFEST`].
