@@ -58,6 +58,7 @@ import {
   RefreshCwIcon,
   RulerIcon,
   SaveIcon,
+  ScanIcon,
   ScrollTextIcon,
   SearchIcon,
   SendIcon,
@@ -89,6 +90,7 @@ import {
   type Scope,
 } from "@ngfxe/ui-kit/registry";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
+import { frameNow } from "@ngfxe/ui-kit/frame";
 import type { PhoneCommand, WindowCommand } from "../../../core/types";
 import { hasMail, MAIL_IN, MAIL_NONE, mailSentWords } from "../../../model/messages/mail";
 import { hasSync, SYNC } from "../../../model/messages/sync";
@@ -107,6 +109,7 @@ import { powerKeyOf } from "../../../model/skin/keys";
 import { MAX_SCALE } from "../../../model/skin/layout";
 import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/looks";
 import { POWER_WORDS, powerWaits } from "../../../model/skin/power";
+import { isCloseUp, opensWide, type Arrangement } from "../../../model/skin/closeUp";
 import { fitTimes, realNear, shownTimes, sizeWords } from "../../../model/skin/size";
 import {
   nextMove,
@@ -847,49 +850,93 @@ const PHONE: readonly PhoneRegistration[] = [
   },
   // — View —
   {
+    // how a phone held sideways is shown (`../../../model/skin/closeUp.ts`): whole, or its display large with its keys
+    // laid out again round it
+    id: "arrangement",
+    menu: "View",
+    kind: "choice",
+    compact: "chips",
+    label: "Shown as",
+    at: ["menubar", "palette", "view", "stage"],
+    items: (ctx, p) => {
+      const shown = ctx.s.arrangementShown;
+      if (shown === null) return [];
+      const { turn, width, height } = frameNow();
+      // a computer's menu in the order of its bar's switch (`../shell/ShownAs.tsx`)
+      const all: readonly (readonly [Arrangement, string])[] = [
+        ...(ctx.narrow ? [] : ([["whole", "Whole phone"]] as const)),
+        ["drawn", ctx.narrow ? "Large display and keys" : "Large display"],
+        ...(ctx.narrow ? ([["whole", "Whole phone"]] as const) : []),
+        // no page stands in a window that lies
+        ...(ctx.narrow && (turn !== 0 || height > width) ? ([["upright", "Upright"]] as const) : []),
+      ];
+      return all.map(([id, words]) => ({
+        id: `as-${id}`,
+        words,
+        short: words,
+        title: `Shown as: ${words}`,
+        icon: ScanIcon,
+        keywords: ["arrangement", "close up", "keyboard", "large", "whole"],
+        on: shown === id,
+        run: () => {
+          ctx.s.setArrangement(p.key, id);
+        },
+      }));
+    },
+  },
+  {
     // the immersive view: the bars away, the phone on the whole screen (`../immersive.ts`)
     id: "immersive",
     menu: "View",
     kind: "ticks",
     compact: "switch",
     at: ["menubar", "palette", "view", "stage"],
-    items: (ctx) => [
-      {
-        id: "immersive",
-        words: "Immersive view",
-        title: ctx.immersive ? "Leave immersive view" : "Immersive view",
-        keywords: ["full screen", "fullscreen", "hide the bars", "immersive"],
-        icon: ctx.immersive ? Minimize2Icon : Maximize2Icon,
-        on: ctx.immersive,
-        run: () => {
-          setImmersiveFrom(ctx.s, !ctx.immersive);
+    items: (ctx) => {
+      // a phone held sideways on a phone's window has no bar to take away: the browser's own full screen, where it has one
+      const alone = ctx.narrow && ctx.s.arrangementShown !== null;
+      if (alone && !document.fullscreenEnabled) return [];
+      const words = ctx.s.phone !== null && opensWide(ctx.s.phone.face) ? "Full screen" : "Immersive view";
+      return [
+        {
+          id: "immersive",
+          words,
+          title: ctx.immersive ? `Leave ${words.toLowerCase()}` : words,
+          keywords: ["full screen", "fullscreen", "hide the bars", "immersive"],
+          icon: ctx.immersive ? Minimize2Icon : Maximize2Icon,
+          on: ctx.immersive,
+          run: () => {
+            setImmersiveFrom(ctx.s, !ctx.immersive);
+          },
         },
-      },
-    ],
+      ];
+    },
   },
   {
     id: "zoom",
     menu: "View",
     kind: "actions",
     at: ["menubar", "palette"],
-    items: (ctx, p) => [
-      {
-        id: "zoom-in",
-        words: "Larger screen",
-        icon: PlusIcon,
-        shortcut: sc(ctx, "zoom-in"),
-        disabled: p.scale >= MAX_SCALE,
-        run: run(ctx, "zoom-in"),
-      },
-      {
-        id: "zoom-out",
-        words: "Smaller screen",
-        icon: MinusIcon,
-        shortcut: sc(ctx, "zoom-out"),
-        disabled: p.scale <= 1,
-        run: run(ctx, "zoom-out"),
-      },
-    ],
+    items: (ctx, p) =>
+      isCloseUp(ctx.s.arrangementShown)
+        ? []
+        : [
+            {
+              id: "zoom-in",
+              words: "Larger screen",
+              icon: PlusIcon,
+              shortcut: sc(ctx, "zoom-in"),
+              disabled: p.scale >= MAX_SCALE,
+              run: run(ctx, "zoom-in"),
+            },
+            {
+              id: "zoom-out",
+              words: "Smaller screen",
+              icon: MinusIcon,
+              shortcut: sc(ctx, "zoom-out"),
+              disabled: p.scale <= 1,
+              run: run(ctx, "zoom-out"),
+            },
+          ],
   },
   {
     // the screen's sizes: Fit, Real size and each scale (in their own submenu where the menus have room, else eleven
@@ -911,6 +958,7 @@ const PHONE: readonly PhoneRegistration[] = [
     },
     at: ["menubar", "palette", "view"],
     items: (ctx, p) => {
+      if (isCloseUp(ctx.s.arrangementShown)) return [];
       const real = p.measure?.real ?? null;
       const fit = p.size === "fit";
       const steps = ctx.narrow ? [] : Array.from({ length: MAX_SCALE }, (_, i) => i + 1);
@@ -983,6 +1031,7 @@ const PHONE: readonly PhoneRegistration[] = [
     compact: "select",
     at: ["menubar", "palette", "view", "stage"],
     items: (ctx, p) => {
+      if (isCloseUp(ctx.s.arrangementShown)) return [];
       const v = viewsOf(p);
       const current = v.presenter.skin ? lookValue(v.presenter.skin) : "drawn:";
       const offered = offeredSkins(p.face);
@@ -1056,6 +1105,7 @@ const PHONE: readonly PhoneRegistration[] = [
     compact: "chips",
     at: ["menubar", "palette", "view", "stage"],
     items: (ctx, p) => {
+      if (isCloseUp(ctx.s.arrangementShown)) return [];
       const v = viewsOf(p);
       if (v.views.length <= 1) return [];
       return v.views.map((view) => {
@@ -1084,6 +1134,7 @@ const PHONE: readonly PhoneRegistration[] = [
     joined: true,
     at: ["menubar", "stage"],
     items: (ctx, p) => {
+      if (isCloseUp(ctx.s.arrangementShown)) return [];
       const v = viewsOf(p);
       if (v.views.length <= 1) return [];
       return v.views.map((view) => ({

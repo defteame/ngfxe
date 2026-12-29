@@ -35,7 +35,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, type MouseEvent,
 
 import { byFinger, FingerPress, HOLD_AFTER_MS } from "@ngfxe/ui-kit/tap";
 import { pointOf } from "@ngfxe/ui-kit/frame";
-import type { Core, PhoneStatus } from "../../core/types";
+import type { PhoneStatus } from "../../core/types";
+import type { Hands } from "../../model/input/latch";
 import type { Pen, PenPlace } from "../../model/input/pen";
 import { Rock } from "../../model/input/rock";
 import type { NavDown } from "../../model/skin/nav";
@@ -45,6 +46,9 @@ import { useAppStore } from "../../store/context";
 export interface PhoneUi {
   canvas: HTMLCanvasElement;
   focusStage: () => void;
+  /** A stage has come. The page's first takes the keyboard; one in the place of another takes it where nothing else has
+   *  it: a bar's button that changed the stage by the keyboard keeps it. */
+  stageCame: () => void;
   /** Where the keyboard goes as a window over the phone closes: to the phone; where the menu's sheet stands open over the
    *  phone, to its row that opened the window. */
   focusBack: () => void;
@@ -70,9 +74,15 @@ export interface PhoneUi {
   pen: Pen;
   /** The pointers rocking the navigation key now. */
   rocks: Map<number, Rock>;
+  /** Where the keys go: the core, past the keys kept for the next one (`../../model/input/latch.ts`). */
+  hands: Hands;
   /** The keys such a pointer decides alone, as last drawn (`isShownDown`): the navigation key's while one rocks it. */
   rocked: ReadonlySet<number>;
   setRocked: (keys: readonly number[]) => void;
+  /** The key a finger rests on that is not held yet (`../../model/input/rock.ts`: the navigation key's middle), which
+   *  a close up lights at once; null: none. */
+  awaited: number | null;
+  setAwaited: (key: number | null) => void;
   /** Shows a key down for a moment: a tap's, pressed and let go at once. */
   flash: (key: number) => void;
   /** A key's kind: a connector's plug key is one press. */
@@ -82,7 +92,13 @@ export interface PhoneUi {
   /** A finger's tap ticks as it lifts (an iPhone's switch, `./stage/TapArea.tsx`): its down is not prevented, so the
    *  browser's tap gives its click. */
   lift: boolean;
+  /** What of this does not change with each press. */
+  acts: PhoneActs;
 }
+
+/** The same without what the pointers hold now: one object for as long as the phone and its keys are the same, so a key
+ *  drawn from it alone is drawn again only for a change of its own. */
+export type PhoneActs = Omit<PhoneUi, "held" | "rocked" | "awaited" | "acts">;
 
 export const PhoneUiContext = createContext<PhoneUi | null>(null);
 
@@ -103,7 +119,7 @@ export function isShownDown(ui: Pick<PhoneUi, "held" | "rocked">, status: PhoneS
 export const TAP_MS = 150;
 
 /** A pointer lets go of the key it holds, if any, naming the key to the core. */
-function letGo(core: Core, ui: PhoneUi, pointer: number): void {
+function letGo(core: Hands, ui: PhoneActs, pointer: number): void {
   const key = ui.holding(pointer);
   if (key === null) return;
   ui.setHeld(pointer, null);
@@ -111,16 +127,17 @@ function letGo(core: Core, ui: PhoneUi, pointer: number): void {
 }
 
 /** Every pointer on the navigation key lets go of it, and rocks it no more until it comes down again. */
-function endRocks(ui: PhoneUi): void {
+function endRocks(ui: PhoneActs): void {
   if (ui.rocks.size === 0) return;
   for (const rock of ui.rocks.values()) rock.cancel();
   ui.rocks.clear();
+  ui.setAwaited(null);
   ui.setRocked([]);
 }
 
 /** Every pointer lets go of its key (the scene's presenter gone, a pinch begun): one release per pointer; and the pen
  *  lifts. */
-export function letGoAll(core: Core, ui: PhoneUi): void {
+export function letGoAll(core: Hands, ui: PhoneActs): void {
   endRocks(ui);
   ui.pen.lift();
   for (const pointer of [...ui.pointers().keys()]) letGo(core, ui, pointer);
@@ -128,7 +145,7 @@ export function letGoAll(core: Core, ui: PhoneUi): void {
 
 /** A pointer's down taken by the phone: captured by its element until that pointer lets go; prevented unless `keep` (a
  *  finger whose tap's click ticks). */
-function take(core: Core, ui: PhoneUi, e: PointerEvent, keep: boolean): void {
+function take(core: Hands, ui: PhoneActs, e: PointerEvent, keep: boolean): void {
   if (!keep) e.preventDefault();
   ui.focusStage();
   try {
@@ -141,7 +158,7 @@ function take(core: Core, ui: PhoneUi, e: PointerEvent, keep: boolean): void {
 }
 
 /** A pointer's press of `key` until it lets go. */
-function press(core: Core, ui: PhoneUi, e: PointerEvent, key: number, keep = false): void {
+function press(core: Hands, ui: PhoneActs, e: PointerEvent, key: number, keep = false): void {
   take(core, ui, e, keep);
   ui.setHeld(e.pointerId, key);
   core.pressKey(key, true);
@@ -149,7 +166,7 @@ function press(core: Core, ui: PhoneUi, e: PointerEvent, key: number, keep = fal
 
 /** A pointer comes down on the navigation key (`nav`) and rocks it until it lifts, a finger with a tick at each press.
  *  Another that comes down on the key meanwhile presses nothing. */
-function beginRock(core: Core, ui: PhoneUi, e: PointerEvent, nav: NavDown): void {
+function beginRock(core: Hands, ui: PhoneActs, e: PointerEvent, nav: NavDown): void {
   const finger = e.pointerType === "touch";
   const pointer = e.pointerId;
   take(core, ui, e, finger && ui.lift);
@@ -166,6 +183,7 @@ function beginRock(core: Core, ui: PhoneUi, e: PointerEvent, nav: NavDown): void
     { ...pointOf(e), key: nav.key, wait: nav.wait },
     {
       hold(key) {
+        ui.setAwaited(null);
         ui.setHeld(pointer, key);
         core.pressKey(key, true);
         tick();
@@ -183,6 +201,7 @@ function beginRock(core: Core, ui: PhoneUi, e: PointerEvent, nav: NavDown): void
     },
   );
   ui.rocks.set(pointer, rock);
+  if (nav.key !== null && nav.wait > 0) ui.setAwaited(nav.key);
   ui.setRocked([...Object.values(nav.keys), ...(nav.key === null ? [] : [nav.key])]);
 }
 
@@ -198,13 +217,13 @@ const CONTROLS =
   "button, a, input, select, textarea, [role='menu'], [role='menuitem'], [role='group'], [role='dialog']";
 
 /** Where a pointer comes down on the navigation key that rocks, or null (`PhoneUi.navAt`). */
-function navOf(ui: PhoneUi, e: PointerEvent): NavDown | null {
+function navOf(ui: PhoneActs, e: PointerEvent): NavDown | null {
   const { x, y } = pointOf(e);
   return ui.navAt(x, y, e.pointerType === "touch" ? contactOf(e) : null, e.target);
 }
 
 /** The pen goes to where its pointer is, kept on its display. */
-function penMoves(ui: PhoneUi, e: PointerEvent): void {
+function penMoves(ui: PhoneActs, e: PointerEvent): void {
   const { x, y } = pointOf(e);
   const at = ui.pen.display === null ? null : ui.penAt(x, y, ui.pen.display);
   if (at !== null) ui.pen.move(at);
@@ -214,7 +233,7 @@ function penMoves(ui: PhoneUi, e: PointerEvent): void {
  *  down no key took (`holdHandlers` leaves fingers to the stage) and no pinch keeps (`./stage/SizeControl.tsx`): it
  *  presses the key its touch area gives, released by that finger; and any pointer's that rocks the navigation key or is
  *  the pen, from its down on. The stage's own controls keep theirs; no browser menu over the stage. */
-function stageTouch(core: Core, ui: PhoneUi) {
+function stageTouch(core: Hands, ui: PhoneActs) {
   /** The pointer is gone without a lift. */
   const lost = (e: PointerEvent) => {
     if (ui.pen.is(e.pointerId)) ui.pen.lift();
@@ -222,6 +241,7 @@ function stageTouch(core: Core, ui: PhoneUi) {
     if (rock !== undefined) {
       rock.cancel();
       ui.rocks.delete(e.pointerId);
+      ui.setAwaited(null);
       ui.setRocked([]);
       if (e.pointerType !== "touch") ui.hover(null);
     }
@@ -286,7 +306,7 @@ function stageTouch(core: Core, ui: PhoneUi) {
  *  view's touch areas to the test drivers (`fingerKeyAt`) while it is shown, and lets go of every pointer's key when the
  *  window loses the focus, the page is hidden or the browser is about to ask for the camera or the microphone: the lift
  *  may never come to the page. */
-export function useStageTouch(core: Core, ui: PhoneUi) {
+export function useStageTouch(core: Hands, ui: PhoneActs) {
   const store = useAppStore();
   const latest = useRef(ui);
   useEffect(() => {
@@ -336,7 +356,7 @@ const menuFingers = new WeakMap<Element, FingerPress>();
 
 /** A finger's gesture on a menu key by the kit's rule: held once still, a tap if lifted sooner, nothing if it scrolled.
  */
-function menuFinger(core: Core, ui: PhoneUi, key: number, plug: boolean, pointer: number): FingerPress {
+function menuFinger(core: Hands, ui: PhoneActs, key: number, plug: boolean, pointer: number): FingerPress {
   return new FingerPress(
     {
       press() {
@@ -361,7 +381,7 @@ function menuFinger(core: Core, ui: PhoneUi, key: number, plug: boolean, pointer
 /** The pointer and click handlers that press and hold `key`, one key per pointer: on the phone the mouse's (a finger
  *  there is the box's, `stageTouch`, and so is the mouse on a navigation key that rocks); in the menu the mouse's at its
  *  press and a finger's by the kit's rule (`menuFinger`). */
-export function holdHandlers(core: Core, ui: PhoneUi, key: number, plug: boolean) {
+export function holdHandlers(core: Hands, ui: PhoneActs, key: number, plug: boolean) {
   const release = (e: PointerEvent) => {
     if (ui.rocks.has(e.pointerId) || ui.holding(e.pointerId) !== key) return;
     letGo(core, ui, e.pointerId);

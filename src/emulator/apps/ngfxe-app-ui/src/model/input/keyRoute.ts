@@ -29,8 +29,23 @@ const OWNS_KEYS = '[role="menu"], [role="dialog"], [role="alertdialog"], [role="
 /** The phone's stage: keys pressed while it (or anything in it) has focus go to the phone. */
 export const STAGE = "[data-phone-keys]";
 
-/** Where a key-down goes with the focus at `active`. */
-export function routeFor(active: Element | null, doc: Document = document): KeyRoute {
+/** One of the phone's keys with the focus itself, and the keys that work it as they work a button. */
+const KEY = `${STAGE} [data-key]`;
+const WORKS = new Set(["Tab", "Enter", "NumpadEnter", "Space"]);
+
+/** A full screen that Escape leaves, though the phone has an Esc of its own. */
+const LEFT_BY_ESCAPE = '[data-escape="leaves"]';
+
+/** Where a key-down goes with the focus at `active`; `code`: the key, which goes by the place alone without it. */
+export function routeFor(active: Element | null, doc: Document = document, code?: string): KeyRoute {
+  if (code !== undefined && WORKS.has(code) && active?.matches(KEY) === true) return "shortcuts";
+  if (
+    code === "Escape" &&
+    !isTextEntry(active) &&
+    doc.querySelector(LEFT_BY_ESCAPE) !== null &&
+    !active?.closest(OWNS_KEYS)
+  )
+    return "shortcuts";
   if (isTextEntry(active)) return "none";
   if (!active || active === doc.body || active === doc.documentElement) return "phone";
   if (active.closest(OWNS_KEYS)) return "none";

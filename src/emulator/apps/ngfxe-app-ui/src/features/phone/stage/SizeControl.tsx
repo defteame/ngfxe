@@ -34,6 +34,7 @@ import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { pointOf } from "@ngfxe/ui-kit/frame";
 import { inDesktop, monitorDpi } from "../../../core/env";
 import type { Core, WindowCommand } from "../../../core/types";
+import { isCloseUp } from "../../../model/skin/closeUp";
 import { densityOf, hostOf, measured, type Density } from "../../../model/skin/density";
 import { phoneHasCtrl, shortcutOf, shortcutsShown } from "../../../model/input/shortcuts";
 import { MAX_SCALE } from "../../../model/skin/layout";
@@ -231,10 +232,13 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
     return key === undefined ? null : <MenuShortcut>{key}</MenuShortcut>;
   };
   const real = phone.measure?.real ?? null;
+  // close up the display is always as large as its page lets it be: the control says so and stays where it is, so that
+  // the bar's other controls do too
+  const fixed = useApp((s) => isCloseUp(s.arrangementShown));
   // the real size measured: the desktop app's monitor gave its DPI
   const exact = useApp((s) => s.monitorDpi !== null);
   const times = shownTimes(phone.size, phone.scale, phone.measure);
-  const words = sizeWords(phone.size, times, real);
+  const words = fixed ? "Fit" : sizeWords(phone.size, times, real);
   const act = () => store.getState();
   const bar = useBarMenu();
   const tip = (what: string, key: string | undefined) => (key === undefined ? what : `${what} (${key})`);
@@ -259,7 +263,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
             size="icon-bar"
             aria-label="Smaller screen"
             data-size-step="-1"
-            disabled={phone.scale <= 1}
+            disabled={fixed || phone.scale <= 1}
             onClick={(e) => {
               act().runCommand("zoom-out");
               // a pointer's click: the keyboard back to the phone
@@ -276,7 +280,8 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
           <Button
             variant="ghost"
             size="bar"
-            aria-label={`Size: ${words}${phone.size === "fit" ? ` (${times}×)` : ""}`}
+            disabled={fixed}
+            aria-label={`Size: ${words}${phone.size === "fit" && !fixed ? ` (${times}×)` : ""}`}
             data-size-words={words}
             data-size-compact={compact ? "" : undefined}
             {...bar.button}
@@ -358,7 +363,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
             size="icon-bar"
             aria-label="Larger screen"
             data-size-step="1"
-            disabled={phone.scale >= MAX_SCALE}
+            disabled={fixed || phone.scale >= MAX_SCALE}
             onClick={(e) => {
               act().runCommand("zoom-in");
               if (e.detail > 0) ui.focusStage();

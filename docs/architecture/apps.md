@@ -349,8 +349,9 @@ schema to the Rust reader.
   mouse, is the pen (`src/model/input/pen.ts`): one at a time, in the display's own pixels. A key's press, the phone's
   vibra and its lights are felt and shown where the device can. The immersive view gives the stage the whole screen.
 - The phone's size: *Fit* (the largest crisp scale), a scale, or its real size from the skin's millimetres at the
-  screen's density. A phone held sideways has a wide display, and its next crisp scale is a long way up, so on a fine
-  screen *Fit* stands between two scales and names what it comes to (1.7×).
+  screen's density. A phone held sideways has a wide display, and its next crisp scale is a long way up, so *Fit* stands
+  between two scales where that is a tenth larger, and names what it comes to (1.7×). A communicator closed on a phone's
+  screen does the same.
 - Installable: the page installs as a web app (`public/manifest.webmanifest`). Its service worker (`src/sw/sw.ts`)
   keeps the page and the core's modules, so the app opens offline once visited. It never keeps the environment file,
   the registry's flash images or anything of another origin. The page asks its scripts, its modules and the skins'
@@ -515,6 +516,34 @@ gives a person the key they name, so an open communicator types, and a closed on
 
 The page judges each key at once, to keep it from the browser (`@ngfxe/core`'s `keys.ts` and `typing.ts`), and the
 driver again as it presses it (`ngfxe_app_model::input`), by one rule.
+
+### A phone held sideways, close up
+
+The whole picture of a communicator, or of a phone with a wide display, leaves its display small on a computer and its
+keys too small for a finger on a phone's screen. So such a phone is also shown close up: its display as large as the
+stage lets it be, and its keys laid out again round it. It has that one size, so the size control is off meanwhile.
+
+| Shown as | Where | What it is |
+| --- | --- | --- |
+| *Large keys*, on a computer *Large display* | all pages | the display, and the keys drawn at the size a finger or a mouse needs |
+| *Whole phone* | all pages | the skin's picture of the whole phone, as for every phone |
+| *Upright* | a phone's screen | the page stands: the display across the top, the keys under it |
+
+A phone's screen starts with *Large keys*, turned a quarter while it stands ([the frame](ui.md#the-frame)). A computer
+starts with the whole phone where its display is wide enough to read there, else with *Large display*. What a person
+chooses is kept for that phone in this browser.
+
+- Which phones have it is read from the face, by the keys' places and the display's shape (`closeUpFacts`), never from
+  a phone's name.
+- The layout is a pure function of those facts and the stage's size (`closeUpLayout`, `src/model/skin/closeUp.ts`). It
+  gives a scene as a skin's view does, so fingers, the mouse, the pen and the sliding on the navigation key find the
+  keys the same way.
+- The keys beside a display that shows their words stand beside those words. On an upright page they are under the
+  display, each with a copy of its word, taken from the display's picture (`features/phone/closeup/words.ts`).
+- On a phone's screen a keyboard has two pages: the keys to get about with, and the letters. The buttons *Letters* and
+  *Keys* go from one to the other.
+- Shift, Ctrl and Chr stay down after a tap, until the next key has been pressed or they are tapped again
+  (`src/model/input/latch.ts`). Held while another key is pressed, they are ordinary keys.
 
 ### Where a skin meets the machine
 

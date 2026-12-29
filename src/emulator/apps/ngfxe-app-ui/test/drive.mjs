@@ -652,7 +652,10 @@ export async function keyCentre(p, name) {
           const x = Math.min(...xs), y = Math.min(...ys);
           return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
         })();
-        return { x: sc.origin[0] + b.x + b.w / 2, y: sc.origin[1] + b.y + b.h / 2, w: b.w, h: b.h };
+        const [x, y] = [sc.origin[0] + b.x + b.w / 2, sc.origin[1] + b.y + b.h / 2];
+        // the scene is the page's, the pointer the window's: a page that lies turned a quarter runs up the window
+        if (document.documentElement.dataset.turned !== undefined) return { x: y, y: innerHeight - x, w: b.h, h: b.w };
+        return { x, y, w: b.w, h: b.h };
       }
     }
     return null;

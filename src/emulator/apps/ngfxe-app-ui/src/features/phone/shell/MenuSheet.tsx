@@ -11,14 +11,16 @@
 // as this closes.
 
 import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
+import { openOverlays } from "@ngfxe/ui-kit/overlay";
 import { BottomSheet, BottomSheetContent } from "@ngfxe/ui-kit/patterns/bottom-sheet";
 import { Menu, MenuContent } from "@ngfxe/ui-kit/components/menu";
 import { PanelHeader } from "@ngfxe/ui-kit/components/panel-header";
 import { TabLabel, Tabs, TabsList, TabsTrigger } from "@ngfxe/ui-kit/components/tabs";
 import { titleOf } from "../../../model/options/dsp";
+import { opensWide } from "../../../model/skin/closeUp";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import { phoneName } from "../../../store/phones";
@@ -31,6 +33,7 @@ import { useMenuClosed } from "../menu/useMenuClosed";
 import { useSections, useSectionShown } from "../menu/useSections";
 import { sectionOf, sheetTabs } from "../registry/sections";
 import { PlacedItems } from "./PlacedItems";
+import { SheetClose } from "./SheetClose";
 import { phoneState, STATE_TONE } from "./phoneState";
 
 /** The sheet's detents: part of the window (its head, tabs and the section's top) and all of it; on a sideways window,
@@ -44,7 +47,18 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
   const store = useAppStore();
   const open = useApp((s) => s.menu.sheetOpen);
   const closed = useMenuClosed(focusStage);
-  const { turned } = useShellLayout();
+  const { turned: turnedNow } = useShellLayout();
+  // drawn anew only while nothing stands over it: a form opened from it brings the device's keyboard, for which a page
+  // held sideways stands up, and the sheet drawn after the form would lie over it
+  const [turned, setTurned] = useState(turnedNow);
+  if (turned !== turnedNow && !(open && openOverlays().some((o) => o.el.closest('[data-menu="sheet"]') === null)))
+    setTurned(turnedNow);
+  // a phone held sideways: a form takes the page for itself, and the phone is what follows it
+  const wide = useApp((s) => s.arrangementShown !== null);
+  const form = useApp((s) => s.dialog !== null);
+  useEffect(() => {
+    if (wide && form && open) store.getState().setSheet(false);
+  }, [store, wide, form, open]);
   const section = useSectionShown();
   const name = useApp((s) => phoneName(s, phone.key));
   const tabs = sheetTabs(useSections());
@@ -114,6 +128,13 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
                 >
                   <EllipsisIcon />
                 </Button>
+                {turned && opensWide(phone.face) ? (
+                  <SheetClose
+                    onClose={() => {
+                      store.getState().setSheet(false);
+                    }}
+                  />
+                ) : null}
               </span>
             }
           />

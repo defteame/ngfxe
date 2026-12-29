@@ -3,14 +3,16 @@
 // (`../src/features/phone/shell/PoseSwitch.tsx`) in an upright phone's window, a sideways one, a tablet's and a
 // desktop's, pressed by a finger or the mouse, on the desktop by the keyboard too. The machine's lid moves and the page
 // follows it: the other display and the other keys, the phone whole on its stage with nothing to scroll, the same
-// session of it, the move said. Open on a fine screen, it is as wide as the window has room for. The button and its
-// neighbours stand still, and the keyboard goes back to the phone after a pointer's press. Paused, a press moves
-// nothing and says to resume the phone first. Its telephone is switched off and on in Actions, the phone running on:
-// the bar says it is off; open, where the phone leaves its power key unanswered, the row is greyed and says why.
+// session of it, the move said. Open on a fine screen, it is as wide as the window has room for; on a phone's it is
+// close up, turned with the page where the window stands, its controls among its keys. Elsewhere the button and its
+// neighbours stand still, and everywhere the keyboard goes back to the phone after a pointer's press. Paused, a press
+// moves nothing and says to resume the phone first. Its telephone is switched off and on in Actions, the phone running
+// on: the bar says it is off, and the closed phone; open, where the phone leaves its power key unanswered, the row is
+// greyed and says why.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { sleep } from "../../../../../tools/browser/cdp.mjs";
+import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import { menuAway, menuSection, settledCentre, state, stateWhen } from "./drive.mjs";
 
 const WINDOWS = {
@@ -20,12 +22,16 @@ const WINDOWS = {
   "1440x900": { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
 };
 const SWITCH = "[data-pose-switch]";
+/** What a page that lies turned in its window says first. */
+const TURNED = '[data-hint="turn"]';
+/** A phone's windows: the open phone is close up there. */
+const CLOSE_UP = new Set(["390x844", "844x390"]);
 const ENTER = { code: "Enter", key: "Enter", windowsVirtualKeyCode: 13, text: "\r" };
 const ESCAPE = { code: "Escape", key: "Escape", windowsVirtualKeyCode: 27 };
 /** Each pose: the display it shows, what its button does, and the words of the move to it. */
 const POSES = {
-  open: { display: "main", button: "Close the phone", leads: "closed", said: "The phone is open" },
-  closed: { display: "cover", button: "Open the phone", leads: "open", said: "The phone is closed" },
+  open: { display: "main", button: ["Close the phone", "Close lid"], leads: "closed", said: "The phone is open" },
+  closed: { display: "cover", button: ["Open the phone"], leads: "open", said: "The phone is closed" },
 };
 const RESUME = "Resume the phone first";
 /** The power key's row in Actions, its words, and what it says where the key does nothing. */
@@ -64,7 +70,7 @@ const seen = (p) =>
         ...[...phone.querySelectorAll("[data-sub-display]")].map((e) => e.dataset.subDisplay),
       ],
       keys: [...new Set([...phone.querySelectorAll("[data-key]")].map((e) => e.dataset.key))],
-      buttons: button.map((e) => ({ leads: e.dataset.poseSwitch, name: e.getAttribute("aria-label") })),
+      buttons: button.map((e) => ({ leads: e.dataset.poseSwitch, name: e.getAttribute("aria-label") ?? e.innerText.trim() })),
       bar: shown("[data-pose-switch], [data-stage-view], [data-menu-toggle]").map((e) => {
         const r = e.getBoundingClientRect();
         return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10);
@@ -90,7 +96,7 @@ const stands = (now, id) =>
   now.displays.length === 1 &&
   now.displays[0] === POSES[id].display &&
   now.buttons.length === 1 &&
-  now.buttons[0].name === POSES[id].button &&
+  POSES[id].button.includes(now.buttons[0].name) &&
   now.buttons[0].leads === POSES[id].leads &&
   now.keys.length > 0 &&
   now.whole &&
@@ -141,7 +147,7 @@ export async function opensScene({ page, url, tap, shots }) {
           after.session === before.session &&
           (id !== "open" || after.across >= (ACROSS[w] ?? 0)) &&
           !after.keys.some((k) => before.keys.includes(k)) &&
-          JSON.stringify(after.bar) === JSON.stringify(before.bar) &&
+          (CLOSE_UP.has(w) || JSON.stringify(after.bar) === JSON.stringify(before.bar)) &&
           said.length === 1 &&
           said[0] === POSES[id].said &&
           after.on === on,
@@ -181,6 +187,8 @@ export async function opensScene({ page, url, tap, shots }) {
       const says = await p.eval(`document.querySelector("[data-net]")?.getAttribute("aria-label") ?? null`);
       await shot(`telephone-${to === true ? "on" : "off"}`);
       const want = to === null ? [TELEPHONE.words, TELEPHONE.wait] : [TELEPHONE.words];
+      // the open phone close up has no bar to say it
+      const bar = to !== null || !CLOSE_UP.has(w);
       steps.push({
         name,
         ok:
@@ -189,7 +197,7 @@ export async function opensScene({ page, url, tap, shots }) {
           !at.cut &&
           s.phone.powered &&
           s.phone.telephone === (to === true) &&
-          (says === "Network: Telephone off") === (to !== true),
+          (says === "Network: Telephone off") === (bar && to !== true),
         row: at,
         says,
         telephone: s.phone.telephone,
@@ -204,6 +212,15 @@ export async function opensScene({ page, url, tap, shots }) {
       // it starts open, and nothing is said of it: its picture shows it
       const quiet = !Object.values(POSES).some((o) => first.said.includes(o.said));
       steps.push({ name: "starts open", ok: stands(first, "open") && quiet, after: brief(first) });
+      // a page that lies turned says so once, and its first tap answers that alone
+      const turned = await p.eval(`document.querySelector(${JSON.stringify(TURNED)}) !== null`);
+      if (turned) await point(`${TURNED} button:last-child`);
+      const words = await until(
+        async () => !(await p.eval(`document.querySelector(${JSON.stringify(TURNED)}) !== null`)),
+        3000,
+        "the words gone",
+      );
+      steps.push({ name: "the turned page says so", ok: turned === (w === "390x844") && words === true, turned });
       await move("Close", "closed", byHand, "phone");
       await move("Open", "open", byHand, "phone");
       if (!viewport.mobile) {

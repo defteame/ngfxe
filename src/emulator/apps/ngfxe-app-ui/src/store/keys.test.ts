@@ -20,7 +20,9 @@ import { BUZZ_KEY, BUZZ_LEVEL_KEY, HAPTICS_KEY, VIBRA_LOOK_KEY, VIBRATE_KEY } fr
 import { DEV_DETAILS_KEY } from "./log";
 import { STAGE_KEY, stageKey } from "./store";
 import {
+  arrangementsOf,
   BAR_KEY,
+  CLOSE_UP_KEY,
   DEVELOPER_KEY,
   DITHER_AMOUNT_KEY,
   DITHER_KIND_KEY,
@@ -31,6 +33,7 @@ import {
   NAV_SLIDE_KEY,
   SKIN_PANEL_KEYS,
   SKIN_PANEL_SIZE_KEYS,
+  TURN_KEY,
 } from "./ui";
 
 describe("the kept settings' keys", () => {
@@ -40,6 +43,7 @@ describe("the kept settings' keys", () => {
       BAR_KEY,
       BUZZ_KEY,
       BUZZ_LEVEL_KEY,
+      CLOSE_UP_KEY,
       COUNTS_KEY,
       DENSITY_KEY,
       DEV_DETAILS_KEY,
@@ -65,6 +69,7 @@ describe("the kept settings' keys", () => {
       SATURATION_KEY,
       STAGE_KEY,
       STRENGTH_KEY,
+      TURN_KEY,
       UI_THEME_KEY,
       VIBRA_LOOK_KEY,
       VIBRATE_KEY,
@@ -73,6 +78,7 @@ describe("the kept settings' keys", () => {
       BAR_KEY: "ngfxe.bar",
       BUZZ_KEY: "ngfxe.vibra.buzz",
       BUZZ_LEVEL_KEY: "ngfxe.vibra.buzz.level",
+      CLOSE_UP_KEY: "ngfxe.close-up",
       COUNTS_KEY: "ngfxe.counts",
       DENSITY_KEY: "ngfxe.density",
       DEV_DETAILS_KEY: "ngfxe.log.developer",
@@ -98,6 +104,7 @@ describe("the kept settings' keys", () => {
       SATURATION_KEY: "ngfxe.stage.saturation",
       STAGE_KEY: "ngfxe.stage",
       STRENGTH_KEY: "ngfxe.stage.strength",
+      TURN_KEY: "ngfxe.close-up.turn",
       UI_THEME_KEY: "ngfxe.ui-theme",
       VIBRA_LOOK_KEY: "ngfxe.vibra.shake",
       VIBRATE_KEY: "ngfxe.vibra.vibrate",
@@ -116,5 +123,10 @@ describe("the kept settings' keys", () => {
     expect(rememberedKey("6220")).toBe("ngfxe.try.6220");
     expect(stageKey("RH-20")).toBe("ngfxe.stage.model.RH-20");
     expect(seenKey("home", 2)).toBe("ngfxe.privacy.v2.home");
+  });
+
+  it("are read back as they can be: a phone's arrangement that is known, nothing of a text that is none", () => {
+    expect(arrangementsOf('{"a":"upright","b":"sideways","c":3,"d":"whole"}')).toEqual({ a: "upright", d: "whole" });
+    expect([null, undefined, "", "[", "null", "7"].map(arrangementsOf)).toEqual([{}, {}, {}, {}, {}, {}]);
   });
 });

@@ -3,12 +3,13 @@
 // it is touched: a finger in an upright phone's window, a sideways one and a tablet's, the mouse in a desktop's. The
 // four places a phone asks for to measure its film each leave a dot at their own pixel; a line drawn off the display
 // goes on along its edge and presses none of the keys there; two fingers change no size while the first one draws; and
-// on a phone larger than the stage a line scrolls nothing. A key beside the display is still a key. The machine's side
-// is the core's own tests'.
+// on a phone larger than the stage a line scrolls nothing. A key beside the display is still a key. The phone is close
+// up at first in all four, and on the larger two whole after that, by the bar's switch; the page lies turned in the
+// window that stands: a finger is the pen where the display is then. The machine's side is the core's own tests'.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { sleep } from "../../../../../tools/browser/cdp.mjs";
+import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import { keyCentre, settledCentre, sizeStep, state, stateWhen } from "./drive.mjs";
 import { fingerAt } from "./haptics.mjs";
 
@@ -18,6 +19,16 @@ const WINDOWS = {
   "820x1180": { width: 820, height: 1180, deviceScaleFactor: 2, mobile: true },
   "1440x900": { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
 };
+/** The window whose page lies turned a quarter in it. */
+const TURNED = "390x844";
+/** Where the display's edges are, and what lies between them clear of the four places below and of what it shows. */
+const EDGES = (w, h) => [
+  [0, 0, w, 3],
+  [0, h - 3, w, h],
+  [0, 0, 3, h],
+  [w - 3, 0, w, h],
+];
+const INSIDE = [100, 60, 540, 300];
 /** The display's size, and the places a tenth of it from its edges, where the Nokia 7710 asks for a tap. */
 const [W, H] = [640, 320];
 const TARGETS = [
@@ -101,29 +112,63 @@ export async function penScene({ page, url, tap, shots }) {
       else await p.click(start.x, start.y);
       await stateWhen(p, (s) => s.phone?.open && s.phone.state === "running", 20000, "the phone running");
       await sleep(600);
+      // what a page that lies turned says first, answered
+      const said = '[data-hint="turn"] button:last-child';
+      if (await p.eval(`document.querySelector(${JSON.stringify(said)}) !== null`))
+        await tap(p, await settledCentre(p, said));
+      await sleep(300);
       const draw = pointer(p, !viewport.mobile);
-      const box = await display(p);
+      let box = await display(p);
       /** The middle of a pixel of the display, on the page. */
-      const on = (x, y, d = box) => ({ x: d.x + ((x + 0.5) * d.w) / W, y: d.y + ((y + 0.5) * d.h) / H });
-      const before = await facts(p);
-      const dots = [];
-      for (const [x, y] of TARGETS) {
-        await draw(on(x, y));
-        dots.push(await ink(p, x - 12, y - 12, x + 13, y + 13));
-      }
-      // a pointer's place is a CSS pixel's part: within a pixel of the display's either way
-      const near = ([a, z], want) => Math.abs((a + z) / 2 - want) <= 1;
-      const right = dots.every((d, i) => d.n > 0 && d.n <= 25 && near(d.x, TARGETS[i][0]) && near(d.y, TARGETS[i][1]));
-      steps.push({ name: "a tap at each corner", ok: right && (await facts(p)) === before, dots });
+      const on = (x, y) =>
+        // turned a quarter to the left, its width runs up the window
+        box.h > box.w
+          ? { x: box.x + ((y + 0.5) * box.w) / H, y: box.y + box.h - ((x + 0.5) * box.h) / W }
+          : { x: box.x + ((x + 0.5) * box.w) / W, y: box.y + ((y + 0.5) * box.h) / H };
+      const closeUp = () => p.eval(`document.querySelector("[data-close-up]") !== null`);
+      /** A tap near each corner is the pen there, and nothing else. A pointer's place is a CSS pixel's part: within a
+       *  pixel of the display's either way. */
+      const taps = async (name) => {
+        const was = await facts(p);
+        const dots = [];
+        for (const [x, y] of TARGETS) {
+          await draw(on(x, y));
+          dots.push(await ink(p, x - 12, y - 12, x + 13, y + 13));
+        }
+        const near = ([a, z], want) => Math.abs((a + z) / 2 - want) <= 1;
+        const right = dots.every(
+          (d, i) => d.n > 0 && d.n <= 25 && near(d.x, TARGETS[i][0]) && near(d.y, TARGETS[i][1]),
+        );
+        steps.push({ name, ok: right && (await facts(p)) === was, dots });
+      };
+      const sideways = box.h > box.w;
+      steps.push({ name: "the window's view", ok: (await closeUp()) && sideways === (w === TURNED), box });
+      await taps("a tap at each corner");
       await shot("taps");
 
-      // from the middle out over the keys at the display's left, down along the edge
-      const [menu, home] = [await keyCentre(p, "menu"), await keyCentre(p, "home")];
-      await draw(on(320, 130), menu, home);
-      const edge = await ink(p, 0, 100, 3, H);
-      const line = await ink(p, 100, 100, 300, 300);
+      // on a larger window the whole phone is the bar's other choice
+      const whole = "[data-shown-as] button:first-of-type";
+      const chosen = await p.eval(`document.querySelector(${JSON.stringify(whole)}) !== null`);
+      if (chosen) {
+        const c = await settledCentre(p, whole);
+        if (viewport.mobile) await tap(p, c);
+        else await p.click(c.x, c.y);
+        await until(async () => !(await closeUp()), 5000, "the whole phone");
+        await sleep(400);
+        box = await display(p);
+        await taps("a tap at each corner, the phone whole");
+      }
+      steps.push({ name: "the whole phone", ok: chosen === (w === "820x1180" || w === "1440x900"), chosen });
+      const before = await facts(p);
+
+      // from the middle out over two keys, one above the other, beside the display: along the edge there
+      const [menu, next] = [await keyCentre(p, "menu"), await keyCentre(p, chosen ? "home" : "back")];
+      await draw(on(320, 130), menu, next);
+      const edges = [];
+      for (const e of EDGES(W, H)) edges.push((await ink(p, ...e)).n);
+      const line = await ink(p, ...INSIDE);
       const kept = (await facts(p)) === before;
-      steps.push({ name: "a line off the display", ok: kept && line.n > 200 && edge.n > 20, edge, line });
+      steps.push({ name: "a line off the display", ok: kept && line.n > 100 && Math.max(...edges) > 20, edges, line });
       await shot("line");
 
       if (viewport.mobile) {
@@ -142,29 +187,31 @@ export async function penScene({ page, url, tap, shots }) {
         steps.push({ name: "two fingers", ok: now === before, before, now });
       }
 
-      // larger than the stage: the display's own middle in it
-      for (let i = 0; i < 3; i++) await sizeStep(p, "Larger");
-      await sleep(400);
-      const large = await display(p);
-      const view = await p.eval(`(() => {
-        const r = document.querySelector("[data-phone-scroll]").getBoundingClientRect();
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-      })()`);
-      const still = await facts(p);
-      await draw(view, { x: view.x - 60, y: view.y - 40 });
-      const pixel = [((view.x - large.x) * W) / large.w, ((view.y - large.y) * H) / large.h].map(Math.floor);
-      const drawn = await ink(p, pixel[0] - 6, pixel[1] - 6, pixel[0] + 7, pixel[1] + 7);
-      const moved = await facts(p);
-      steps.push({ name: "larger than the stage", ok: moved === still && drawn.n > 0, still, moved, pixel, drawn });
-      await shot("large");
-      for (let i = 0; i < 3; i++) await sizeStep(p, "Smaller");
-      await sleep(400);
+      // larger than the stage: the display's own middle in it; close up it has one size
+      if (chosen) {
+        for (let i = 0; i < 3; i++) await sizeStep(p, "Larger");
+        await sleep(400);
+        const large = await display(p);
+        const view = await p.eval(`(() => {
+          const r = document.querySelector("[data-phone-scroll]").getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`);
+        const still = await facts(p);
+        await draw(view, { x: view.x - 60, y: view.y - 40 });
+        const pixel = [((view.x - large.x) * W) / large.w, ((view.y - large.y) * H) / large.h].map(Math.floor);
+        const drawn = await ink(p, pixel[0] - 6, pixel[1] - 6, pixel[0] + 7, pixel[1] + 7);
+        const moved = await facts(p);
+        steps.push({ name: "larger than the stage", ok: moved === still && drawn.n > 0, still, moved, pixel, drawn });
+        await shot("large");
+        for (let i = 0; i < 3; i++) await sizeStep(p, "Smaller");
+        await sleep(400);
+      }
 
-      const [edges] = JSON.parse(await facts(p));
+      const [pressed] = JSON.parse(await facts(p));
       await draw(await keyCentre(p, "back"));
       await stateWhen(p, (s) => s.phone.keys_down.length === 0, 5000, "the key let go");
       const [after] = JSON.parse(await facts(p));
-      steps.push({ name: "a key beside it", ok: after === edges + 2, edges, after });
+      steps.push({ name: "a key beside it", ok: after === pressed + 2, pressed, after });
       const { phone } = await state(p);
       steps.push({ name: "still running", ok: phone.open && phone.state === "running", state: phone.state });
     } catch (e) {

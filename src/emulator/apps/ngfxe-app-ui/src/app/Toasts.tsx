@@ -54,6 +54,7 @@ import type { AppState } from "../store/state";
 import { useApp, useAppStore } from "../store/context";
 import { ended } from "../store/content";
 import { noticeMs } from "../store/store";
+import { isCloseUp } from "../model/skin/closeUp";
 import { endSays, waitsForPerson } from "../model/content/says";
 import { EXPORT_INSTANCE } from "../model/files/words";
 import { importWords } from "../model/library/importWords";
@@ -193,7 +194,11 @@ export function Toasts() {
     const off = store.subscribe((s, before) => {
       const heldNow = s.soundHeld && s.phone?.options.sound === true;
       const heldBefore = before.soundHeld && before.phone?.options.sound === true;
-      const held = heldToast(heldBefore, heldNow, where.current.hint);
+      // (a phone close up has the sign among its controls)
+      const signed = isCloseUp(s.arrangementShown);
+      const signedBefore = isCloseUp(before.arrangementShown);
+      if (signed && !signedBefore) toast.dismiss(HELD_TOAST);
+      const held = heldToast(heldBefore, heldNow, where.current.hint || signed);
       if (held === "show") {
         toast.info(heldHint(where.current.touch), { id: HELD_TOAST, duration: HELD_TOAST_MS });
         window.addEventListener("pointerup", gone, { capture: true, once: true });

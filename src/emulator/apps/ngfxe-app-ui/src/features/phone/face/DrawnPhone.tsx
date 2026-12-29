@@ -30,8 +30,8 @@ import { memo, useEffect, useMemo, useRef, useSyncExternalStore, type CSSPropert
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import { onTokens, tokenPx } from "@ngfxe/ui-kit/tokens";
-import type { Core, Face } from "../../../core/types";
-import { useApp, useCore } from "../../../store/context";
+import type { Face } from "../../../core/types";
+import { useApp } from "../../../store/context";
 import { bodyPath, shapePath, boundsOf, type DrawnKey, type DrawnLayout } from "../../../model/skin/drawn";
 import { drawnRound, genericLayout } from "../../../model/skin/genericPresenter";
 import { seenDisplay } from "../../../model/skin/layout";
@@ -239,7 +239,6 @@ function Chevron({
 /** One key: its cap (what the pointer takes), its outline and state fill drawn crisp along the same shape, and its
  *  print. A key of an edge is named in a tooltip with its shortcuts. Rendered again only when it goes down or up. */
 const Key = memo(function Key({
-  core,
   ui,
   face,
   k,
@@ -249,7 +248,6 @@ const Key = memo(function Key({
   tip,
   grid,
 }: {
-  core: Core;
   ui: PhoneUi;
   face: Face;
   k: DrawnKey;
@@ -273,7 +271,7 @@ const Key = memo(function Key({
       data-key={name}
       data-on={part !== undefined && part !== "centre" ? "arm" : place.on}
       data-down={down ? "" : undefined}
-      {...holdHandlers(core, ui, k.key, face.kinds[k.key] === "plug")}
+      {...holdHandlers(ui.hands, ui, k.key, face.kinds[k.key] === "plug")}
     >
       <path className={styles.cap} d={d} />
       <path className={styles.dshade} d={line} />
@@ -393,7 +391,6 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
   const { face } = presenter;
   const { scale, dpr, pose } = scene;
   const item = scene.items[index];
-  const core = useCore();
   const ui = usePhoneUi();
   const hub = useApp((s) => s.lights);
   const bindings = useApp((s) => s.keymap?.bindings);
@@ -491,7 +488,6 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
           return (
             <Key
               key={k.key}
-              core={core}
               ui={ui}
               face={face}
               k={k}

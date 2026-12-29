@@ -267,11 +267,15 @@ function wordsOf(n: unknown): string {
 
 /** A phone view's shared parts for a test of its own: a canvas, and the keys the pointers hold (each pointer its own,
  *  as the phone view keeps them). */
-export function testPhoneUi(): PhoneUi {
+export function testPhoneUi(
+  hands: PhoneUi["hands"] = { pressKey: () => undefined, command: () => undefined },
+): PhoneUi {
   const pointers = new Map<number, number>();
-  return {
+  const ui: Omit<PhoneUi, "acts"> = {
     canvas: document.createElement("canvas"),
+    hands,
     focusStage: () => undefined,
+    stageCame: () => undefined,
     focusBack: () => undefined,
     hover: () => undefined,
     get held() {
@@ -290,9 +294,12 @@ export function testPhoneUi(): PhoneUi {
     rocks: new Map(),
     rocked: new Set(),
     setRocked: () => undefined,
+    awaited: null,
+    setAwaited: () => undefined,
     flash: () => undefined,
     plug: () => false,
     tick: () => undefined,
     lift: false,
   };
+  return Object.defineProperties({ acts: ui }, Object.getOwnPropertyDescriptors(ui)) as unknown as PhoneUi;
 }

@@ -352,9 +352,8 @@ const BETWEEN_GAIN = 1.1;
 
 /** "As large as fits" between two crisp scales, for a wide display, whose next whole step is a large one: the phone
  *  laid out at the scale above `fit`, its display drawn there, and at a larger pixel ratio, shown smaller by as little
- *  as brings it into the stage clear of what floats there. Null where the crisp size stays: on a screen of fewer than
- *  two device pixels a CSS pixel, where the filtering is seen; laid out smaller already (`posesFit`); or larger by less
- *  than a tenth. */
+ *  as brings it into the stage clear of what floats there. Null where the crisp size stays: laid out smaller already
+ *  (`posesFit`), or larger by less than a tenth. */
 export function betweenFit(
   room: FitRoom,
   at: (scale: number, dpr: number) => Pick<Scene, "w" | "h" | "items">,
@@ -362,8 +361,13 @@ export function betweenFit(
   clear: readonly (readonly Box[])[] = [],
 ): PosesFit | null {
   const scale = fit.scale + 1;
-  if (room.dpr < 2 || fit.dpr !== room.dpr || scale > MAX_SCALE) return null;
-  const stand = (k: number) => standsClear(at(scale, room.dpr * k), room, clear);
+  if (fit.dpr !== room.dpr || scale > MAX_SCALE) return null;
+  const stand = (k: number) => {
+    const scene = at(scale, room.dpr * k);
+    // half a pixel inside the stage: a part of one over its edge would make it scroll
+    const inside = standsIn(scene, { ...room, width: room.width - 0.5, height: room.height - 0.5 });
+    return inside.x && inside.y && standsClear(scene, room, clear);
+  };
   let lo = 1;
   let hi = scale / (fit.scale * BETWEEN_GAIN);
   if (hi <= lo || !stand(hi)) return null;

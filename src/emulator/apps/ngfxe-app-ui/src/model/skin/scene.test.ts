@@ -396,10 +396,14 @@ describe("as large as fits between two crisp scales", () => {
     expect(standing(open(kept.scale, kept.dpr)).w).toBeLessThanOrEqual(room.width - 16);
   });
 
-  it("leaves the crisp size where the filtering is seen, the gain is small or the phone is laid out smaller already", () => {
-    // a desktop's screen
-    const coarse = roomAt(0.7, 1.5);
-    expect(betweenFit(coarse, open, fitIn(coarse))).toBeNull();
+  it("fills a computer's screen as well, of one device pixel a CSS pixel", () => {
+    const coarse = roomAt(0.7, 1);
+    const between = betweenFit(coarse, open, fitIn(coarse));
+    if (between === null) throw new Error("none between");
+    expect(standing(open(between.scale, between.dpr)).w).toBeGreaterThan(coarse.width * 0.985);
+  });
+
+  it("leaves the crisp size where the gain is small or the phone is laid out smaller already", () => {
     // under a tenth larger
     const tight = roomAt(0.05, 3);
     expect(betweenFit(tight, open, fitIn(tight))).toBeNull();

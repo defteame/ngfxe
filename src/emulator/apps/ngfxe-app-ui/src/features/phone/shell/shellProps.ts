@@ -17,6 +17,8 @@ export interface ShellProps {
   focusStage: () => void;
   hover: number | null;
   bars: Bars;
+  /** The stage has the view's controls itself: no bar of them under it (a phone's window). */
+  ownControls?: boolean;
   /** The immersive view as the page's root has it: on, its bars back for a while (`peek`), or off. */
   immersive: "on" | "peek" | undefined;
   barsTop: RefObject<HTMLDivElement | null>;

@@ -2769,9 +2769,43 @@ const SCREENS = {
     await d.wait('button[data-product="AB-12"]');
     await d.press('button[aria-label="Start Communicator"]');
     await d.wait("[data-phone-keys]", 20000);
-    await d.state("phone-open", async () => {
+    // held sideways on a phone's window that stands: the page lies turned and says so once
+    await d.state("phone-turned", async () => {
       await d.wait('[data-pose-switch="closed"]', 5000);
+      if (!(await d.has('[data-hint="turn"]'))) d.absent("the page doesn't lie turned in this window");
+      await d.shot("phone-turned");
+    });
+    await d.state("phone-open", async () => {
+      if (await d.has('[data-hint="turn"]')) await d.press('[data-hint="turn"] button', "OK");
       await d.shot("phone-open");
+    });
+    // close up: on a phone's window the keyboard's letters, its other ways in View, and each of them; on a larger one
+    // the bar's switch
+    await d.state("phone-letters", async () => {
+      if (!(await d.has('[data-tool="letters"]'))) d.absent("its letters stand under the display here, or it is whole");
+      await d.press('[data-tool="letters"]');
+      await d.shot("phone-letters");
+      await d.press('[data-tool="letters"]');
+    });
+    await d.state("phone-ways", async () => {
+      if (!(await d.has('[data-tool="view"]'))) d.absent("the bar's switch has them here (phone-large)");
+      await d.press('[data-tool="view"]');
+      await d.wait('[role="radiogroup"][data-shown-as]', 5000);
+      await d.shot("phone-ways");
+      await d.press('[data-item="as-whole"]');
+    });
+    await d.state("phone-whole", async () => {
+      if (!(await d.has("[data-rail]"))) d.absent("phone-open is the whole phone here");
+      await d.shot("phone-whole");
+      await d.press('[data-tool="view"]');
+      await d.press('[data-item="as-drawn"]');
+    });
+    await d.state("phone-large", async () => {
+      if (await d.has("[data-tool]")) d.absent("a phone's window: phone-open");
+      await d.press("[data-shown-as] button", "Large");
+      await d.wait("[data-close-up]", 5000);
+      await d.shot("phone-large");
+      await d.press("[data-shown-as] button", "Whole");
     });
     await d.state("phone-closed", async () => {
       await d.press('[data-pose-switch="closed"]');
@@ -2794,6 +2828,7 @@ const SCREENS = {
     await d.wait("[data-phone-keys]", 20000);
     await d.state("phone-wide", async () => {
       await d.wait('[data-phone-keys] [data-key="home"]', 5000);
+      if (await d.has('[data-hint="turn"]')) await d.press('[data-hint="turn"] button', "OK");
       await d.shot("phone-wide");
     });
   },

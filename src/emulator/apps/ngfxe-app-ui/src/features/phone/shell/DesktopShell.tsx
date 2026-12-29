@@ -15,7 +15,9 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { SlidePanel, usePresence } from "@ngfxe/ui-kit/components/motion";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@ngfxe/ui-kit/components/sheet";
 import { AppFrame } from "@ngfxe/ui-kit/frame/AppFrame";
+import { cn } from "@ngfxe/ui-kit/utils";
 
+import { isCloseUp } from "../../../model/skin/closeUp";
 import { TOP_STEPS } from "../../../shared/layout/barHeights";
 import { panelWidth } from "../../../shared/layout/shell";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
@@ -27,6 +29,7 @@ import { MenuPanel } from "../menu/MenuPanel";
 import { MenuRail } from "../menu/MenuRail";
 import { useMenuClosed } from "../menu/useMenuClosed";
 import { PhoneTopBar } from "./PhoneTopBar";
+import { ShownAs } from "./ShownAs";
 import type { ShellProps } from "./shellProps";
 
 /** Where the drawer starts below the top bar (`../../../shared/layout/barHeights.ts`: the bar's height and the safe
@@ -90,6 +93,8 @@ export function DesktopShell({
   // the docked panel, shown and while it slides away: its room set at once as it comes and given back once gone (the
   // stage laid out once, never frame by frame)
   const panel = usePresence(docked && menu.panelOpen);
+  // a wide display alone on the screen has the rail's room too: the menu's own entries come back with the top bar
+  const alone = useApp((s) => isCloseUp(s.arrangementShown)) && immersive !== undefined;
   // in the immersive view the menu stands between the bars while they are back, so they hide none of its heads
   const reach = useBarsReach(bars.at === "over", bars.away, barsTop, barsBottom);
   const between: CSSProperties | undefined =
@@ -111,7 +116,7 @@ export function DesktopShell({
         // until the panel stands in it)
         docked ? (
           <aside
-            className="relative flex min-h-0 shrink-0"
+            className={cn("relative flex min-h-0 shrink-0", alone && !panel.present && "hidden")}
             style={{
               ...between,
               ...(panel.open ? { width: `calc(${panelWidth(widePanel)} + var(--safe-left))` } : {}),
@@ -132,7 +137,7 @@ export function DesktopShell({
             </Activity>
           </aside>
         ) : mode === "rail" ? (
-          <div className="flex min-h-0 shrink-0" style={between}>
+          <div className={cn("flex min-h-0 shrink-0", alone && !menu.sheetOpen && "hidden")} style={between}>
             <MenuRail shown={menu.sheetOpen} focusStage={focusStage} />
           </div>
         ) : null
@@ -148,6 +153,7 @@ export function DesktopShell({
       }
       bottomEnd={
         <StatusBarEnd>
+          <ShownAs phone={phone} compact={!bar.size} />
           {stageControls("end", phone).map((c, i) => (
             <Fragment key={c.id}>
               {i > 0 ? <BarSep /> : null}

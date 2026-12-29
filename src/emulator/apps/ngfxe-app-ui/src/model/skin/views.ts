@@ -92,6 +92,11 @@ export function shownPose(phone: { face: Pick<Face, "poses">; pose?: number | un
 export const OPEN = "open";
 const MOVES: Readonly<Record<string, string>> = { [OPEN]: "Open", closed: "Close" };
 
+/** Whether what opens is a lid: a phone held sideways once it is open (a communicator), not one that unfolds in the
+ *  hand. */
+const hasLid = (poses: readonly Pick<FacePose, "id" | "hold">[]): boolean =>
+  poses.some((p) => p.id === OPEN && p.hold === "right");
+
 /** A pose's own name. */
 const poseName = (pose: Pick<FacePose, "id" | "title">): string => (pose.title === "" ? pose.id : pose.title);
 
@@ -126,7 +131,11 @@ export function nextMove(phone: { face: Pick<Face, "poses">; pose?: number | und
   const to = poses[shownPose(phone)]?.next[0];
   const pose = to === undefined ? undefined : poses[to];
   if (to === undefined || pose === undefined) return null;
-  const wordOf = (p: FacePose) => MOVES[p.id] ?? poseName(p);
+  const lid = hasLid(poses) ? " lid" : "";
+  const wordOf = (p: FacePose) => {
+    const word = MOVES[p.id];
+    return word === undefined ? poseName(p) : `${word}${lid}`;
+  };
   const reached = poses.map((p) => p.next[0]).flatMap((i) => (i === undefined ? [] : (poses[i] ?? [])));
   return { to, id: pose.id, word: wordOf(pose), title: moveWords(pose), words: [...new Set(reached.map(wordOf))] };
 }

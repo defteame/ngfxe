@@ -48,11 +48,14 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import { boxOf, pointOf } from "@ngfxe/ui-kit/frame";
 
 import type { Core } from "../../../core/types";
+import type { CloseUpFacts } from "../../../model/skin/closeUp";
 import { shownPose, shownViews } from "../../../model/skin/views";
 import type { Presenter } from "../../../model/skin/presenter";
 import {
   allClear,
   betweenFit,
+  type FitRoom,
+  type PosesFit,
   fitScale,
   floatingSets,
   floatingShape,
@@ -89,6 +92,8 @@ import { MediaAskBar } from "../panels/MediaAskBar";
 import { RestartBar } from "../panels/RestartBar";
 import type { PhoneUi, useStageTouch } from "../PhoneUi";
 import { stageControls } from "../registry/stage";
+import { UntouchedWhole } from "../closeup/UntouchedWhole";
+import { WholeWords } from "../closeup/WholeWords";
 import { useDrawnCorner } from "../face/corner";
 import { useBarStowed } from "../shell/BarToggle";
 import { HeldBadge } from "../shell/HeldBadge";
@@ -102,6 +107,7 @@ import type { StageTransition } from "./StageTransition";
 import { seenScreen } from "./stageGeometry";
 import { stageHitAt } from "./stageHit";
 import { TapArea } from "./TapArea";
+import { OffNote } from "./OffNote";
 import { BandsContext, bandOf, useBandsVersion } from "./toastBands";
 import { TouchAreas, touchAreasAsked } from "./TouchAreas";
 
@@ -218,7 +224,7 @@ function centreDisplay(area: HTMLElement | null, box: HTMLElement | null): void 
 
 /** Marks `at` (the phone's stage) with `data-typing` while a key would go to the phone: the page has the keyboard, and
  *  its focus is where `routeFor` sends keys to the phone. Written on the element as the focus moves, no render. */
-function useTyping(at: { current: HTMLElement | null }): void {
+export function useTyping(at: { current: HTMLElement | null }): void {
   useEffect(() => {
     const el = at.current;
     if (!el) return;
@@ -276,6 +282,8 @@ export function StageArea({
   box,
   onTouchAt,
   immersive,
+  railed = false,
+  facts = null,
 }: {
   core: Core;
   phone: PhoneSession;
@@ -288,6 +296,10 @@ export function StageArea({
   box: RefObject<HTMLDivElement | null>;
   onTouchAt: (at: { scene: Scene; reach: Reach }) => void;
   immersive: StageImmersive;
+  /** The view's controls stand beside the stage (`../closeup/Rail.tsx`), not on it. */
+  railed?: boolean;
+  /** A phone held sideways before a wide display. */
+  facts?: CloseUpFacts | null;
 }) {
   const store = useAppStore();
   const panelOpen = useApp((s) => s.menu.panelOpen);
@@ -324,7 +336,7 @@ export function StageArea({
   const queueH = useDrawnHeight(queueBand, queueOpen && band);
   // a sideways phone's status and controls in the stage's bottom right corner: the column stands above them, as wide
   // as they are at least
-  const asideShown = phoneShell && turned && !immersive.away;
+  const asideShown = phoneShell && turned && !immersive.away && !railed;
   const asideAt = asideShown ? floaters.aside : null;
   const column = Math.max(queueColumn(whole.width), asideAt?.w ?? 0);
   const docks = useWhenQuiet(
@@ -383,12 +395,12 @@ export function StageArea({
         // phone held sideways, which reaches in beside the narrower
         sizes: {
           ...floaters,
-          ...(sideways ? {} : { status: null, controls: null }),
-          ...(docks.right > 0 ? { aside: null } : {}),
+          ...(sideways && !railed ? {} : { status: null, controls: null }),
+          ...(docks.right > 0 || railed ? { aside: null } : {}),
           lane: toastLaneSizes(),
         },
       }),
-    [room, floaters, inset, immersive.on, phoneShell, turned, sideways, stowed, docks.right],
+    [room, floaters, inset, immersive.on, phoneShell, turned, sideways, stowed, docks.right, railed],
   );
   // as large as every pose fits (each with its ticked views), so a phone keeps one size as it opens and closes; the
   // tallest pose decides, laid out below the least scale where even that overflows (`posesFit`), so at Fit the stage
@@ -415,10 +427,15 @@ export function StageArea({
     [fitRoom, pose, views, otherPoses, presenter, drawnCorner, corners],
   );
   const fit = posed.scale;
-  const between = useMemo(
-    () => (sideways ? betweenFit(fitRoom, layAt, posed, corners) : null),
-    [sideways, fitRoom, layAt, posed, corners],
+  const betweenOf = useCallback(
+    (at: FitRoom, crisp: PosesFit): PosesFit | null => {
+      // one that opens, closed in the hand: as large as the page lets it be, too
+      if (!sideways && !(alone && phoneShell)) return null;
+      return betweenFit(at, layAt, crisp, corners);
+    },
+    [sideways, layAt, corners, phoneShell, alone],
   );
+  const between = useMemo(() => betweenOf(fitRoom, posed), [betweenOf, fitRoom, posed]);
   const betweenSize = useMemo(
     () =>
       between === null
@@ -506,9 +523,10 @@ export function StageArea({
   }, [transition, box]);
   useSizeGestures(area, stepSize, core, phoneUi, transition.motion, phone.scale);
   // the keyboard's focus on the phone as drawn, with where typing goes marked on it
+  const { stageCame } = phoneUi;
   useEffect(() => {
-    box.current?.focus({ preventScroll: true });
-  }, [box]);
+    stageCame();
+  }, [stageCame]);
   useTyping(box);
   // a button of the install card pressed with the pointer: the keyboard back to the phone, whose keys come next
   const toPhone = (e: MouseEvent) => {
@@ -529,12 +547,12 @@ export function StageArea({
         if (phone.size !== "fit") return scene.w;
         const taller = { ...fitRoom, height: room.height + extra };
         const crisp = { scale: fitScale(taller, sceneAt, corners), dpr: room.dpr };
-        const at = (sideways ? betweenFit(taller, layAt, crisp, corners) : null) ?? crisp;
+        const at = betweenOf(taller, crisp) ?? crisp;
         return layAt(at.scale, at.dpr).w;
       };
       return (room.width - w()) / 2;
     },
-    [phone.size, sceneAt, layAt, sideways, room, fitRoom, corners, scene.w],
+    [phone.size, sceneAt, layAt, betweenOf, room, fitRoom, corners, scene.w],
   );
   const [privacyAbove, setPrivacyAbove] = useState(0);
   // a finger's touch areas (`../../../model/skin/touch.ts`): the scene shown and the reach at this screen's density
@@ -640,11 +658,16 @@ export function StageArea({
       style={privacyAbove > 0 ? { marginTop: `${privacyAbove}px` } : undefined}
       data-stage-area=""
       data-surface="stage"
+      data-escape={facts !== null && immersive.on ? "leaves" : undefined}
       {...fingers}
     >
       {/* two fingers on the stage step its size (`./SizeControl.tsx`), never the page's zoom */}
       <div
-        className="absolute left-0 touch-pan-x touch-pan-y overflow-auto bg-stage"
+        // a phone held sideways fills the stage to a part of a pixel: within it nothing is to scroll
+        className={cn(
+          "absolute left-0 touch-pan-x touch-pan-y bg-stage",
+          sideways && !larger ? "overflow-hidden" : "overflow-auto",
+        )}
         style={{
           top: `${String(docks.top)}px`,
           right: `${String(docks.right)}px`,
@@ -693,10 +716,17 @@ export function StageArea({
             >
               <SceneView presenter={presenter} scene={scene} status={phone.status} />
               {touchAreas ? <TouchAreas scene={scene} reach={reach} /> : null}
+              {facts !== null && facts.words.length > 0 && facts.pose === pose ? (
+                <WholeWords phone={phone} facts={facts} box={box} />
+              ) : null}
               {silent ? <StorageNote box={box} /> : <CardOff box={box} covered={sheetOver} />}
             </div>
             {/* beside the phone's keys, not among them: a finger on its button presses no key */}
             <EmptyBattery box={box} covered={sheetOver} onPlugged={phoneUi.focusStage} />
+            {sideways && phone.face.displays.every((d) => d.touch !== true) ? (
+              <UntouchedWhole box={box} worded={phone.face.names.includes("cba1")} />
+            ) : null}
+            <OffNote box={box} covered={sheetOver} onPressed={phoneUi.focusStage} />
           </div>
         </div>
       </div>

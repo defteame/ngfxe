@@ -13,6 +13,7 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { ClusterButton, ControlCluster } from "@ngfxe/ui-kit/components/control-cluster";
 import { Stow } from "@ngfxe/ui-kit/components/motion";
 import { useHeldNotices } from "@ngfxe/ui-kit/components/sonner";
+import { opensWide } from "../../../model/skin/closeUp";
 import { nextMove } from "../../../model/skin/views";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
@@ -32,7 +33,9 @@ export function PhoneControls({ shape = "cluster" }: { shape?: "bar" | "cluster"
   const opens = useApp((s) => s.phone !== null && nextMove(s.phone) !== null);
   const icons = !opens || lineMore.icons;
   const { unseen } = useHeldNotices();
-  const menu = unseen > 0 ? `Menu (${String(unseen)} new ${unseen === 1 ? "notice" : "notices"})` : "Menu";
+  // one name with the control that stands beside such a phone held sideways (`../closeup/ToolButton.tsx`)
+  const word = useApp((s) => s.phone !== null && opensWide(s.phone.face)) ? "App" : "Menu";
+  const menu = unseen > 0 ? `${word} (${String(unseen)} new ${unseen === 1 ? "notice" : "notices"})` : word;
   const openView = () => {
     setView(true);
   };
@@ -63,7 +66,7 @@ export function PhoneControls({ shape = "cluster" }: { shape?: "bar" | "cluster"
         </Button>
         <Button variant="ghost" size="bar" aria-label={menu} data-menu-toggle="controls" onClick={openMenu}>
           {icons ? <MenuIcon aria-hidden="true" /> : null}
-          Menu
+          {word}
           {badge}
         </Button>
         {sheet}
@@ -86,7 +89,7 @@ export function PhoneControls({ shape = "cluster" }: { shape?: "bar" | "cluster"
           </ClusterButton>
           <ClusterButton aria-label={menu} data-menu-toggle="controls" onClick={openMenu}>
             <MenuIcon aria-hidden="true" />
-            Menu
+            {word}
             {badge}
           </ClusterButton>
         </ControlCluster>

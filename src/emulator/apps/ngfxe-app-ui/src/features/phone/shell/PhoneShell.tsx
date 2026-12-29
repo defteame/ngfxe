@@ -13,7 +13,17 @@ import { MenuSheet } from "./MenuSheet";
 import type { ShellProps } from "./shellProps";
 import { PhoneStatusLine } from "./PhoneStatusLine";
 
-export function PhoneShell({ phone, stage, overlays, focusStage, bars, immersive, barsTop, barsBottom }: ShellProps) {
+export function PhoneShell({
+  phone,
+  stage,
+  overlays,
+  focusStage,
+  bars,
+  immersive,
+  barsTop,
+  barsBottom,
+  ownControls = false,
+}: ShellProps) {
   const { turned } = useShellLayout();
   return (
     <AppFrame
@@ -25,7 +35,7 @@ export function PhoneShell({ phone, stage, overlays, focusStage, bars, immersive
       data-immersive={immersive}
       stage={stage}
       bottom={
-        turned ? null : (
+        turned || ownControls ? null : (
           <PhoneStatusLine
             controls={stageControls("bar", phone).map((c) => (
               <c.View key={c.id} phone={phone} compact={false} place="bar" />

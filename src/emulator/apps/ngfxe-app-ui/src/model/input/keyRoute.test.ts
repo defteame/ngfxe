@@ -45,6 +45,29 @@ describe("the key's route", () => {
     expect(isTextEntry(editable) || editable.contentEditable === "true").toBe(true);
   });
 
+  it("asks only the shortcuts for the keys that work a button, while a key of the phone has the keyboard itself", () => {
+    const key = el('<div data-phone-keys tabindex="0"><i data-key="kb-a" tabindex="0"></i></div>').firstElementChild;
+    expect(["Tab", "Enter", "NumpadEnter", "Space"].map((c) => routeFor(key, document, c))).toEqual(
+      Array.from({ length: 4 }, () => "shortcuts"),
+    );
+    // a letter goes to the phone, and so does Enter from the stage
+    expect(routeFor(key, document, "KeyA")).toBe("phone");
+    expect(routeFor(key?.parentElement ?? null, document, "Enter")).toBe("phone");
+    expect(routeFor(document.body, document, "Tab")).toBe("phone");
+  });
+
+  it("leaves a full screen by Escape, which is the phone's outside it and a dialog's before it", () => {
+    const stage = el('<div data-escape="leaves"><div data-phone-keys tabindex="0"></div></div>');
+    expect(routeFor(stage.firstElementChild, document, "Escape")).toBe("shortcuts");
+    expect(routeFor(document.body, document, "Escape")).toBe("shortcuts");
+    expect(routeFor(stage.firstElementChild, document, "KeyQ")).toBe("phone");
+    const dialog = el('<div role="dialog"><button>Close</button><input></div>');
+    expect(routeFor(dialog.firstElementChild, document, "Escape")).toBe("none");
+    expect(routeFor(dialog.lastElementChild, document, "Escape")).toBe("none");
+    stage.removeAttribute("data-escape");
+    expect(routeFor(stage.firstElementChild, document, "Escape")).toBe("phone");
+  });
+
   it("knows the modifier keys", () => {
     expect(["ShiftLeft", "ControlRight", "AltLeft", "MetaRight"].every(isModifier)).toBe(true);
     expect(["KeyS", "Shift", "Control", "Space"].some(isModifier)).toBe(false);

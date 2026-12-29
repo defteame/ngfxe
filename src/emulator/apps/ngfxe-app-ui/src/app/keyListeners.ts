@@ -56,7 +56,7 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
     const s = store.getState();
     const p = s.phone;
     if (!p || e.code === "" || e.code === "Unidentified" || e.isComposing) return;
-    let route = down ? routeFor(doc.activeElement, doc) : "phone";
+    let route = down ? routeFor(doc.activeElement, doc, e.code) : "phone";
     if (route === "none" && isModifier(e.code)) route = "shortcuts";
     if (route === "none") {
       s.noteKey({ code: e.code, down, repeat: e.repeat, route, prevented: false, action: "-" });

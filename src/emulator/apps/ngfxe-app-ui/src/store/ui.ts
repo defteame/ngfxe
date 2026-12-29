@@ -13,6 +13,7 @@
 import type { Core, CoreInfo, Face } from "../core/types";
 import { lightOf, lightValue, SATURATION_KEY, STRENGTH_KEY, type StageLight } from "../model/lights/stageLight";
 import type { Prefs, SeenAt } from "../model/privacy/seen";
+import type { Arrangement } from "../model/skin/closeUp";
 import {
   DITHER_DEFAULT,
   DITHER_EXAGGERATION,
@@ -122,6 +123,28 @@ export const IMMERSIVE_KEY = "ngfxe.immersive";
 /** The key the navigation key's sliding is kept under, per browser: `off`, else on. */
 export const NAV_SLIDE_KEY = "ngfxe.nav.slide";
 
+/** The key the phones' arrangements close up are kept under, per browser: JSON, a phone's key to its arrangement. */
+export const CLOSE_UP_KEY = "ngfxe.close-up";
+
+/** The key that the turned page was explained is kept under, per browser. */
+export const TURN_KEY = "ngfxe.close-up.turn";
+
+const ARRANGEMENTS: readonly Arrangement[] = ["drawn", "whole", "upright"];
+
+/** The kept arrangements; what cannot be read is none. */
+export function arrangementsOf(kept: string | null | undefined): Readonly<Record<string, Arrangement>> {
+  try {
+    const all: unknown = JSON.parse(kept ?? "{}");
+    if (typeof all !== "object" || all === null) return {};
+    const known = Object.entries(all).filter((e): e is [string, Arrangement] =>
+      ARRANGEMENTS.includes(e[1] as Arrangement),
+    );
+    return Object.fromEntries(known);
+  } catch {
+    return {};
+  }
+}
+
 /** The key a phone's fast start is kept under, per browser: `on`, else off. */
 export const FAST_START_KEY = "ngfxe.start.fast";
 
@@ -181,6 +204,13 @@ export interface UiState {
   /** The phone's bar on a phone's window hidden to its handle (`../features/phone/shell/PhoneControls.tsx`'s ⌄), kept
    *  in this browser. The immersive view hides it too, in its own way. */
   barCollapsed: boolean;
+  /** How each phone held sideways is shown, by its key, where the person has chosen (`../model/skin/closeUp.ts`), kept
+   *  in this browser. */
+  arrangements: Readonly<Record<string, Arrangement>>;
+  /** The arrangement a phone held sideways is shown in now; null: no such phone is shown. */
+  arrangementShown: Arrangement | null;
+  /** The person was told, in this browser, that the page lies turned with a phone held sideways. */
+  turnSeen: boolean;
   /** One finger, or the mouse, rocks a phone's navigation key without lifting (`../model/input/rock.ts`), kept per
    *  browser for every phone; on unless switched off. */
   navSlide: boolean;
@@ -229,6 +259,9 @@ export interface UiSlice extends UiState {
   /** Shows or hides the menu where it stands (`at`), at a section if given: that section opens, scrolled to its group
    *  `group` if given (`MEDIA_GROUP`: Status's camera and microphone). */
   setMenu(open: boolean, section?: MenuSection, group?: string): void;
+  /** The menu's panel out of a wide phone's way (`on`), and back: only while nobody has said where it is to be, and
+   *  not kept. */
+  yieldPanel(on: boolean): void;
   /** Expands or collapses the menu's panel beside the stage (kept), at a section as `setMenu`. */
   setPanel(open: boolean, section?: MenuSection, group?: string): void;
   /** Opens or closes the menu's sheet over the page, at a section as `setMenu`. */
@@ -247,6 +280,11 @@ export interface UiSlice extends UiState {
   setImmersive(on: boolean): void;
   /** The phone's bar hidden to its handle, or shown, kept in this browser. */
   setBarCollapsed(on: boolean): void;
+  /** A phone held sideways shown in this arrangement from now on, kept in this browser. */
+  setArrangement(key: string, arrangement: Arrangement): void;
+  /** What is shown now. */
+  setArrangementShown(arrangement: Arrangement | null): void;
+  noteTurnSeen(): void;
   /** Sliding on the navigation key on or off, kept in this browser. */
   setNavSlide(on: boolean): void;
   /** Phones start fast from now on, or not; a phone that runs is left as it is. */
@@ -313,6 +351,9 @@ export function uiSlice(
     dialog: null,
     immersive: ({ on: true, off: false } as Record<string, boolean>)[prefs.get(IMMERSIVE_KEY) ?? ""] ?? null,
     barCollapsed: prefs.get(BAR_KEY) === "collapsed",
+    arrangements: arrangementsOf(prefs.get(CLOSE_UP_KEY)),
+    arrangementShown: null,
+    turnSeen: prefs.get(TURN_KEY) !== null,
     navSlide: prefs.get(NAV_SLIDE_KEY) !== "off",
     fastStart: prefs.get(FAST_START_KEY) === "on",
     skinPanels: {
@@ -331,6 +372,10 @@ export function uiSlice(
     bandingStrip: false,
     editing: null,
 
+    yieldPanel(on) {
+      if (prefs.get(MENU_KEY) !== null || prefs.get(INSPECTOR_KEY) !== null) return;
+      if (get().menu.panelOpen === on) set({ menu: { ...get().menu, panelOpen: !on } });
+    },
     setMenu(open, section, group) {
       show(get().menu.at, open, section, group);
     },
@@ -384,6 +429,21 @@ export function uiSlice(
     setBarCollapsed(on) {
       prefs.set(BAR_KEY, on ? "collapsed" : "shown");
       set({ barCollapsed: on });
+    },
+
+    setArrangement(key, arrangement) {
+      const arrangements = { ...get().arrangements, [key]: arrangement };
+      prefs.set(CLOSE_UP_KEY, JSON.stringify(arrangements));
+      set({ arrangements });
+    },
+
+    setArrangementShown(arrangement) {
+      if (get().arrangementShown !== arrangement) set({ arrangementShown: arrangement });
+    },
+
+    noteTurnSeen() {
+      prefs.set(TURN_KEY, "seen");
+      set({ turnSeen: true });
     },
 
     setNavSlide(on) {

@@ -393,7 +393,7 @@ describe.each(SUITE)("the presenter — $title", ({ face, cases, p }) => {
     const press = vi.spyOn(h.core, "pressKey");
     const pose = poses(face).at(-1) ?? 0;
     const scene = p.layout({ pose, views: p.shown(pose), scale: 2, dpr: 1 });
-    const ui = testPhoneUi();
+    const ui = testPhoneUi(h.core);
     const view = renderIn(
       h,
       <TooltipProvider>

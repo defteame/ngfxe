@@ -229,6 +229,9 @@ describe("the pose shown", () => {
       title: "Close the phone",
       words: both,
     });
+    // one held sideways once it is open: what opens is its lid
+    const sideways = { poses: poses.map((p) => (p.id === "open" ? { ...p, hold: "right" as const } : p)) };
+    expect([0, 1].map((pose) => nextMove({ face: sideways, pose })?.word)).toEqual(["Open lid", "Close lid"]);
     // a phone of one pose, and a pose that leads nowhere
     expect(nextMove({ face: { poses: [] } })).toBeNull();
     expect(nextMove({ face: { poses: poses.map((p) => ({ ...p, next: [] })) } })).toBeNull();

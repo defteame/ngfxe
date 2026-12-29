@@ -46,7 +46,7 @@ import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, typ
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import { boxOf, pointOf } from "@ngfxe/ui-kit/frame";
-import type { Core, SkinCap, SkinOutline } from "../../../core/types";
+import type { SkinCap, SkinOutline } from "../../../core/types";
 import { useApp, useAppStore, useCore } from "../../../store/context";
 import { edgeTip, keyPlaces, keyTitle, tipSide } from "../../../model/skin/keys";
 import { L, onItsSide } from "../../../model/skin/layout";
@@ -204,7 +204,6 @@ function CapShade({ part }: { part: CapPart }) {
  *  (`tip` given) named in a tooltip, on the front too; a cap's key shaded along its cap. Rendered again only when it goes
  *  down or up. */
 const Hot = memo(function Hot({
-  core,
   ui,
   index,
   name,
@@ -218,7 +217,6 @@ const Hot = memo(function Hot({
   hidden,
   part,
 }: {
-  core: Core;
   ui: PhoneUi;
   index: number;
   name: string;
@@ -248,7 +246,7 @@ const Hot = memo(function Hot({
       data-key={name}
       data-side={side ? "" : undefined}
       data-down={down ? "" : undefined}
-      {...holdHandlers(core, ui, index, plug)}
+      {...holdHandlers(ui.hands, ui, index, plug)}
     >
       {side ? (
         <>
@@ -726,7 +724,6 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
             return (
               <Hot
                 key={k.key}
-                core={core}
                 ui={ui}
                 index={k.key}
                 name={name}

@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: MPL-2.0
+// The speed of a phone that runs plainly slower than a real one, for a view with no bar to say it: said once it has
+// been so for a while, and until it has kept up for a while.
+
+import { useEffect, useState } from "react";
+
+import { speedState } from "../../../model/status/meterWords";
+import { useApp } from "../../../store/context";
+
+/** Slow under the first, keeping up from the second, percent; and for how long, ms. */
+const SLOW = 85;
+const REAL = 95;
+const FOR_MS = 3000;
+
+/** Percent of real time, in steps of five; null: it keeps up. */
+export function useSlow(): number | null {
+  const pct = useApp((s) => {
+    const p = s.phone;
+    if (p?.state !== "running" || p.status.speed_pct === 0) return null;
+    return p.status.paused || p.status.fast || speedState(p.status) !== "slow" ? 100 : p.status.speed_pct;
+  });
+  const [slow, setSlow] = useState(false);
+  // a phone that stopped is asked anew
+  if (pct === null && slow) setSlow(false);
+  const turns = pct !== null && (slow ? pct >= REAL : pct < SLOW);
+  useEffect(() => {
+    if (!turns) return;
+    const timer = setTimeout(() => {
+      setSlow((was) => !was);
+    }, FOR_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [turns]);
+  return slow && pct !== null ? Math.max(5, Math.round(pct / 5) * 5) : null;
+}

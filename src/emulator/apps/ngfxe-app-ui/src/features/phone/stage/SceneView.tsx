@@ -27,6 +27,15 @@ export function shownScene(): { presenter: Presenter; scene: Scene } | null {
   return shown;
 }
 
+/** Says that a phone view shows this scene of the presenter's phone, until what it returns is called. */
+export function sayShown(presenter: Presenter, scene: Scene): () => void {
+  const now = { presenter, scene };
+  shown = now;
+  return () => {
+    if (shown === now) shown = null;
+  };
+}
+
 interface SceneViewProps {
   presenter: Presenter;
   scene: Scene;
@@ -43,17 +52,11 @@ export function SceneView({ presenter, scene, status }: SceneViewProps) {
   });
   useEffect(
     () => () => {
-      letGoAll(core, latest.current);
+      letGoAll(latest.current.hands, latest.current);
     },
     [core, presenter, scene.pose],
   );
-  useEffect(() => {
-    const now = { presenter, scene };
-    shown = now;
-    return () => {
-      if (shown === now) shown = null;
-    };
-  }, [presenter, scene]);
+  useEffect(() => sayShown(presenter, scene), [presenter, scene]);
   return (
     <>
       <Stage
