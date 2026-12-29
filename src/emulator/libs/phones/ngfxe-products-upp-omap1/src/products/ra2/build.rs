@@ -169,7 +169,7 @@ pub static V4_55_01: Build = Build {
         engine: "05.22(07)",
     },
     variants: &[&EURO_ENGLISH],
-    content: None,
+    content: Some(&super::content::RA2_V4_55_01),
     pins: Some(&PINS_V4_55_01),
     landmarks: None,
     dsp: None,

@@ -114,6 +114,10 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         };
         assert_eq!(of("RH-12", "05.50"), want);
     }
+    if ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == "RA-2") {
+        let handset = of("RA-2", "4.55.01");
+        assert_eq!(handset.takes, Some(Takes::CpByName), "{handset:?}");
+    }
     // the Sync settings go with the others to a phone whose image has its hardware version, whichever phone it is
     for (product, version) in [
         ("RH-20", "6.34"),

@@ -55,7 +55,12 @@ macro_rules! folder {
     };
 }
 
+/// The runs that opened its browser.
+const BROWSER: &str = "survey:9500: 05.22(07)'s Web program on the network's GPRS cell: HTML pages with their pictures \
+                       and a form, as served and converted, asked of the operator's HTTP proxy [C:run]";
+
 mod build;
+mod content;
 mod first_start;
 mod keypad;
 mod poses;
@@ -782,6 +787,10 @@ pub static PRODUCT: Product = Product {
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
         folder!("identity.radio: 'GPRS multislot class 10 class B, EGPRS class 10' (the general chapter pp. 5-6)"),
     ),
-    abilities: Abilities::unread("the application engine's software gives them, and they are not read"),
+    abilities: Abilities {
+        browser: Fact::c(true, BROWSER),
+        html: Fact::c(true, BROWSER),
+        ..Abilities::unread("the application engine's software gives them, and they are not read")
+    },
     legality: &[],
 };
