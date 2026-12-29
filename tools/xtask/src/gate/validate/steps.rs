@@ -2950,8 +2950,8 @@ pub(super) static STEPS: &[Row] = &[
             needs: Needs::Nothing,
         }),
     ).on_builds("upp"),
-    // the setting, HLE's attach as the control, packet access, DSP_GPRS, the PDCH both ways, the attach; 14 tests, about
-    // six minutes with two jobs
+    // the setting, the control's attach, packet access, DSP_GPRS, the PDCH both ways, the attach; 24 tests, about ten
+    // minutes with two jobs
     Row::new(
         "lle-gprs",
         "GPRS through the DSP's own code on the tested builds (lle_gprs)",

@@ -4,9 +4,9 @@
 //!
 //! The phone attaches at power-on only when its "GPRS connection" is "Always online"; the factory's "When needed"
 //! attaches when an application asks \[C\]. [`aon_die`] sets it through the phone's menus on the HLE machine with no
-//! GPRS (the menus are the MCU's alone \[S\]) and keeps the die in memory, never in the tree. [`machine`] runs that
-//! die on the default cell with GPRS (SI 13 on TC 4, the PDCH on TS3, `ngfxe_vnet::gprs`) over the burst front end's
-//! air.
+//! GPRS (the menus are the MCU's alone \[S\]) and keeps the die in memory, never in the tree; a build whose DSP program
+//! the stand-in doesn't run ([`control_dsp`]) walks them on the DSP's own code. [`machine`] runs that die on the default
+//! cell with GPRS (SI 13 on TC 4, the PDCH on TS3, `ngfxe_vnet::gprs`) over the burst front end's air.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -82,12 +82,29 @@ pub fn cell() -> VnetCell {
     }
 }
 
-/// The HLE machine with the scripted user's poll on, the default cell, the strict watchdog, the built-in landmark
-/// set.
-fn menus_machine(image: &[u8]) -> Result<Box<Assembled>, Failed> {
+/// The DSP the menus are walked on and the attach's control runs: the stand-in, but the DSP's own code on a build of the
+/// later DSP generation, whose MDI layout the stand-in refuses (`TestBuild::first_dsp_generation`).
+#[must_use]
+pub fn control_dsp(build: &str) -> DspSetup {
+    match crate::builds().get(build) {
+        Some(b) if !b.first_dsp_generation() => DspSetup::Lle,
+        _ => DspSetup::Hle,
+    }
+}
+
+/// The memory map of a machine on `dsp`: the HLE on the one fabric, a map no command line builds (the pinned die was
+/// made on it); `None`, the map the DSP program asks for, under its own code.
+fn map_of(dsp: &DspSetup) -> Option<MemoryMap> {
+    (!dsp.runs_own_code()).then(|| MemoryMap::OneFabric(DspFabricConfig::default()))
+}
+
+/// `build`'s machine of [`control_dsp`] with the scripted user's poll on, the default cell, the strict watchdog, the
+/// built-in landmark set.
+fn menus_machine(build: &str, image: &[u8]) -> Result<Box<Assembled>, Failed> {
+    let dsp = control_dsp(build);
     Ok(Rig {
-        // the HLE on the one fabric, a map no command line builds (the pinned die was made on it)
-        memory: Some(MemoryMap::OneFabric(DspFabricConfig::default())),
+        memory: map_of(&dsp),
+        dsp,
         landmarks: true,
         scenario: true,
         ..Rig::plain()
@@ -100,7 +117,7 @@ fn menus_machine(image: &[u8]) -> Result<Box<Assembled>, Failed> {
 pub fn aon_die(build: &str) -> Result<(Vec<u8>, Vec<String>), Failed> {
     let lines = aon_lines(build).map_err(fail)?;
     let image = read_image(build)?;
-    let mut a = menus_machine(&image)?;
+    let mut a = menus_machine(build, &image)?;
     let ran = scn::run_script(&mut a, &lines, 3_000_000_000, false)?;
     if ran.status != ScnStatus::Pass || !ran.resets.is_empty() {
         return Err(fail(format!(
@@ -125,8 +142,7 @@ pub fn aon_die(build: &str) -> Result<(Vec<u8>, Vec<String>), Failed> {
 pub fn machine(die: &[u8], dsp: DspSetup, timing: DspTiming, air: AirConfig) -> Result<Box<Assembled>, Failed> {
     let lle = dsp.runs_own_code();
     Ok(Rig {
-        // the one fabric in every mode; under the HLE (the control) no command line builds this map
-        memory: Some(MemoryMap::OneFabric(DspFabricConfig::default())),
+        memory: map_of(&dsp),
         net: Some(cell()),
         air,
         timing: lle.then_some(timing),
@@ -134,11 +150,6 @@ pub fn machine(die: &[u8], dsp: DspSetup, timing: DspTiming, air: AirConfig) -> 
         ..Rig::of(dsp)
     }
     .machine(die)?)
-}
-
-/// The HLE's machine on `die` (the attach's control).
-pub fn hle(die: &[u8]) -> Result<Box<Assembled>, Failed> {
-    machine(die, DspSetup::Hle, DspTiming::UPP8M, AirConfig::default())
 }
 
 /// `NGFXE_GPRS_SCRATCH`: a directory outside the tree where experiments keep the attach-ready die ([`aon_cached`]);

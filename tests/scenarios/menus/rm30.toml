@@ -810,6 +810,35 @@ end
 """
 
 [macros]
+# Settings > Connectivity > Packet data > Packet data connection (03.52: GPRS > GPRS connection), from the idle
+# screen; gprs-aon as in scenarios.toml, chosen with the middle key
+to-gprs-connection-rm30 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key down*8
+screen settings-connectivity new
+key select
+screen connectivity new
+key down
+screen connectivity-gprs new
+key select
+screen gprs new
+key select
+screen gprs-connection new
+"""
+gprs-aon-rm30 = """
+use to-gprs-connection
+key down
+screen gprs-connection-aon new
+key select
+screen gprs-aon-enabled new
+wait 300M
+"""
 # net-time-ask: Settings > Time and date settings (the sixth item) > Auto-update of date & time, the third item, to
 # Confirm first: the list of values opens on On, ngfxe's factory's; then the idle. net-time-end: switched off, its
 # memory written. net-time-yes: the phone's question answered. time-date: the Time and date list, whose first row is

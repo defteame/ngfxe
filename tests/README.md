@@ -105,7 +105,7 @@ and a change that moves a pin moves it with its reason. `dsp_image.rs` holds the
 
 The checks run on the six builds whose pins the build table carries (family A's RH-20 04.08 and 06.34, family B's RM-37
 03.10, 04.10, 04.20 and 04.40) unless a row says otherwise. *Every LLE build* is each verified or bring-up build of the
-table. *The first DSP generation* is those without NPL-5 and RH-37, whose DSP is a later one.
+table. *The first DSP generation* is those without NPL-5, RH-37 and RM-30, whose DSP is a later one.
 
 | Check | Holds | Where |
 |---|---|---|
@@ -128,7 +128,7 @@ table. *The first DSP generation* is those without NPL-5 and RH-37, whose DSP is
 | Uplink | on every LLE build, every block the MCU hands the DSP (`SEND_BLOCK`, the SDCCH and its SACCH) reaches the network as exactly that block | `lle_ladder.rs` |
 | `Shadow` over the air | on the first DSP generation, through the registration and a short message: the radio-independent classes paired, no field mismatched, none missing or outside its window; radio classes printed, not checked | `lle_ladder.rs` |
 | Battery sample | on every LLE build, the UEM's Tx-synchronised battery sample: a burst takes an armed sample | `lle_ladder.rs` |
-| GPRS attach | on the six and NHL-4JX 05.41, the SGSN's ATTACH REQUEST, ATTACH ACCEPT and ATTACH COMPLETE, the contention resolved, the polls answered, both TBFs ended | `lle_gprs.rs` |
+| GPRS attach | on the six, NHL-4JX 05.41, NPL-5 03.17, RH-37 06.22 and RM-30 03.52 and 05.22, the SGSN's ATTACH REQUEST, ATTACH ACCEPT and ATTACH COMPLETE, the contention resolved, the polls answered, both TBFs ended | `lle_gprs.rs` |
 | Volume | on every LLE build, each sound leaves the power chip at the code its board's references name at the defaults; a call's volume key moves its code a step; the loudest profile's key tone plays louder by its code's gain, within 1 dB | `volume_trial.rs` |
 | Web LLE boot | the web build's LLE module boots RH-20 04.08 and RM-37 04.40 with the cell on the air, past the device sync, start-up tune and registration to the idle screen, to the native LLE run's folds, under Node and in headless Chrome | `web_core.rs` (`the_lle_module_boots_to_the_native_lle_folds`) |
 

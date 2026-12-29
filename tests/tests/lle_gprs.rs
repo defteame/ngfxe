@@ -5,13 +5,15 @@
 //! The machine is `ngfxe_tests::gprs`'s: the die set through the phone's menus to attach at power-on ("GPRS
 //! connection" → "Always online"), run with `--dsp lle --wdt-permissive --net gprs=1` at LLE mode's own timing, the MDI
 //! transcript recorded. The cell carries GPRS (`ngfxe_vnet::gprs`: SI 13 on TC 4, the PDCH on TS3), and its burst front
-//! end (`ngfxe-bts`) carries the PDCH's CS-1 blocks both ways. The same die in HLE mode is the control.
+//! end (`ngfxe-bts`) carries the PDCH's CS-1 blocks both ways. The same die in HLE mode is the control; on a build whose
+//! DSP program the stand-in doesn't run (`gprs::control_dsp`: the 3220's, the 5140's and the 6020's) the LLE run is its
+//! own, read against the factory's die, which doesn't attach, at the same step.
 //!
 //! The rungs, one checkpoint each:
 //!
 //! 1. the setting: the menus' path passes and the die keeps "Always online";
-//! 2. the control: HLE mode on that die attaches (the SGSN counts ATTACH REQUEST and ATTACH COMPLETE), and the region
-//!    of its idle screen's status line that changes is the GPRS indicator's;
+//! 2. the control: it attaches on that die (the SGSN counts ATTACH REQUEST and ATTACH COMPLETE), and the region of its
+//!    idle screen's status line that changes is the GPRS indicator's;
 //! 3. the packet access: the MCU's `IDLE_RA` with a one-phase PACKET CHANNEL REQUEST (`01111xxx`, 44.018 §9.1.8), the
 //!    access burst's RA heard by the network, the DSP's `RA_INFO`, the IMMEDIATE ASSIGNMENT for that burst
 //!    (`packet_ia`) reaching the MCU intact on the CCCH, and the MCU's `CHANNEL_CONFIGURE` of the PDCH (type `0x23`,
@@ -22,8 +24,9 @@
 //!    (`DSP_GPRS_RECEIVED_BLOCK`, `0x80`); PH's control blocks go the other way (`RECEIVED_BLOCK` and `SEND_BLOCK` of
 //!    block type `0x91` on layer 1's resource);
 //! 5. the PDCH up: every uplink block the network decodes on the PDCH is exactly a block the MCU handed the DSP, none
-//!    fails its check, every burst at timing 0 to within a sample; a data block only after a downlink block with the
-//!    TBF's USF, a polled answer in its RRBP block;
+//!    fails its check, every burst at timing 0 to within a sample (the later DSP generation's 32 τ after it on the
+//!    PDCH, `PDCH_LATE`); a data block only after a downlink block with the TBF's USF, a polled answer in its RRBP
+//!    block;
 //! 6. the PDCH down: every PDCH block the DSP posts (PH's control blocks and the RLC's data blocks) is the network's
 //!    block of that radio block, the frame number its last burst's;
 //! 7. the attach: the SGSN's ATTACH REQUEST, ATTACH ACCEPT and ATTACH COMPLETE (GMM attached, the P-TMSI's TLLI), the
@@ -60,6 +63,10 @@ use ngfxe_vnet::{Cs, L2Block, PdchBlock, UmChan};
 const TBF_USF: u8 = 5;
 /// One uplink sample, τ (64 a bit period, four samples a symbol).
 const SAMPLE_TAU: i32 = 16;
+/// Where the later DSP generation's bursts on the PDCH reach the cell, τ: 2 quarter bits after the nominal instant, on
+/// each of the 3220's, the 5140's and the 6020's builds, whose bursts before it come at 0 (the 5140's at 32 too, its
+/// row's `burst_timing`) \[C: the runs\]. The cause is not located \[U\].
+const PDCH_LATE: i32 = 32;
 /// RRBP 0's distance from the polling downlink block to the uplink block of the answer, frames (44.060 table
 /// 10.4.5.1).
 const RRBP0_FRAMES: u32 = 13;
@@ -86,6 +93,8 @@ struct Run {
     ul_bad: u32,
     ul_lost: u32,
     timing: Option<(i32, i32)>,
+    /// The same before the network's first packet assignment: the bursts off the PDCH.
+    timing_before: Option<(i32, i32)>,
     /// The packet side's counts: packet accesses, assignments, PUANs, PDAs, PCAs, PDANs, uplink and downlink TBFs
     /// ended, LLC frames up and down.
     counts: [u32; 10],
@@ -100,8 +109,9 @@ struct Run {
     /// The idle screen at the run's end (RGB888), and its size.
     lcd: Vec<u8>,
     size: (usize, usize),
-    /// How the run ended.
+    /// How the run ended, and its last step.
     stop: String,
+    end: u64,
     /// The pair-status tripwire (`gprs::pair_status`): its first site and count. On family B's packet path both
     /// halves of a pair write CARRY (the delta register's `L3-PAIR-STATUS`).
     pair: Option<(u32, u64)>,
@@ -137,6 +147,7 @@ fn run(die: &[u8], dsp: DspSetup, cs: Cs) -> Result<Run, Failed> {
             break;
         }
         let n = upp(&mut a);
+        let unassigned = ngfxe_tests::rig::vnet(n).gprs.n_ia == 0;
         let f = n.fab();
         if let Some(c) = f.devs().lle().and_then(|l| l.cell.as_deref()) {
             let o = c.bts.on_air(gprs::cell().pdch_tn);
@@ -155,6 +166,9 @@ fn run(die: &[u8], dsp: DspSetup, cs: Cs) -> Result<Run, Failed> {
             for (b, blk) in c.bts.uplink_pdch_log() {
                 out.pdch_ul_cs.insert(b.frame, *blk);
             }
+            if unassigned {
+                out.timing_before = c.bts.uplink_timing();
+            }
         }
         let s = &ngfxe_tests::rig::vnet(n).gprs.sgsn;
         if out.complete_at.is_none() && s.n_attach_complete != 0 {
@@ -162,6 +176,7 @@ fn run(die: &[u8], dsp: DspSetup, cs: Cs) -> Result<Run, Failed> {
             end = (at + AFTER).min(BUDGET);
         }
     }
+    out.end = at;
     if out.stop.is_empty() {
         out.stop = format!("Reached {at}");
     }
@@ -338,8 +353,9 @@ fn pixels(lcd: &[u8], w: usize, r: (usize, usize, usize, usize)) -> Vec<u8> {
     v
 }
 
-/// The control's idle screen before the attach (a run to its first packet access) and once attached, and the region
-/// that differs in the status line (the top rows): the indicator's.
+/// The control's idle screen before the attach (in HLE mode a run to its first packet access; in LLE mode the factory's
+/// die at the run's last step, which attaches only when an application asks) and once attached, and the region that
+/// differs in the status line (the top rows): the indicator's.
 struct Control {
     before: Vec<u8>,
     after: Vec<u8>,
@@ -348,14 +364,23 @@ struct Control {
     run: Run,
 }
 
-fn control(die: &[u8]) -> Result<Control, Failed> {
-    let run = run(die, DspSetup::Hle, Cs::Cs1)?;
-    // the same machine to the step of its first packet access
+fn control(build: &str, die: &[u8], dsp: &DspSetup) -> Result<Control, Failed> {
+    let run = run(die, dsp.clone(), Cs::Cs1)?;
     let first = read_dialogue(&run.records).packet_ra.first().map(|x| x.0);
     let upto = first.ok_or_else(|| fail("the control made no packet access"))?;
-    let mut a = gprs::hle(die)?;
+    let factory;
+    let (die, upto) = if dsp.runs_own_code() {
+        factory = ngfxe_tests::read_image(build)?;
+        (&factory[..], run.end)
+    } else {
+        (die, upto)
+    };
+    let mut a = gprs::machine(die, dsp.clone(), DspTiming::UPP8M, AirConfig::default())?;
     let mut r = Box::new(Keeping::default());
     let _ = a.machine.run(&mut *r, upto);
+    if dsp.runs_own_code() && ngfxe_tests::rig::vnet(upp(&mut a)).gprs.sgsn.n_attach != 0 {
+        return Err(fail("the factory's die attached by itself: no control"));
+    }
     let (w, h) = run.size;
     let mut before = vec![0; w * h * 3];
     if let Some((_, d)) = a.machine.display(0) {
@@ -394,10 +419,12 @@ fn attach(build: &str, c: &mut Checks) -> Result<(), Failed> {
     ));
     c.ok("the menus' path to \"Always online\" passes", true)?;
     // 2. the control
-    let ctl = control(&die)?;
+    let dsp = gprs::control_dsp(build);
+    let ctl = control(build, &die, &dsp)?;
     let h = &ctl.run;
+    let mode = if dsp.runs_own_code() { "LLE" } else { "HLE" };
     say(&format!(
-        "{build} (HLE mode, the control): ATTACH REQUEST {} COMPLETE {} at {}, attached {}; the indicator's region \
+        "{build} ({mode} mode, the control): ATTACH REQUEST {} COMPLETE {} at {}, attached {}; the indicator's region \
          {:?}; the run {}",
         h.attach,
         h.complete,
@@ -407,15 +434,21 @@ fn attach(build: &str, c: &mut Checks) -> Result<(), Failed> {
         h.stop
     ));
     c.ok(
-        "the control attaches (HLE mode on the same die)",
+        &format!("the control attaches ({mode} mode on the same die)"),
         h.attached && h.complete >= 1,
     )?;
     let region = ctl
         .region
         .ok_or_else(|| fail("the control's idle screen shows no indicator"))?;
     c.ok("the indicator is in the status line", region.3 < ctl.size.1 / 8)?;
-    // the LLE run
-    let run = run(&die, DspSetup::Lle, Cs::Cs1)?;
+    // the LLE run, or the control's own where that is one
+    let own;
+    let run = if dsp.runs_own_code() {
+        &ctl.run
+    } else {
+        own = run(&die, DspSetup::Lle, Cs::Cs1)?;
+        &own
+    };
     let d = read_dialogue(&run.records);
     say(&format!(
         "{build} (LLE mode): packet requests {:?}; RA_INFO {:?}; packet IA {:?}; PDCH configured {:?}; the run {}",
@@ -512,12 +545,13 @@ fn attach(build: &str, c: &mut Checks) -> Result<(), Failed> {
         .collect();
     say(&format!(
         "{build} (LLE mode): the PDCH up: {} block(s) decoded, {} not a handed block (first frames {foreign:?}); \
-         blocks failing the check {}, bursts lost {}, timing {:?}",
+         blocks failing the check {}, bursts lost {}, timing {:?}, before the PDCH {:?}",
         run.pdch_ul.len(),
         foreign.len(),
         run.ul_bad,
         run.ul_lost,
-        run.timing
+        run.timing,
+        run.timing_before
     ));
     c.ok("the network decodes the DSP's PDCH blocks", !run.pdch_ul.is_empty())?;
     c.ok(
@@ -526,10 +560,19 @@ fn attach(build: &str, c: &mut Checks) -> Result<(), Failed> {
     )?;
     c.eq("no uplink block fails its check", run.ul_bad, 0)?;
     c.eq("no uplink burst lost", run.ul_lost, 0)?;
-    c.ok(
-        "every burst at timing 0, to within a sample (16 τ: the receiver's resolution)",
-        run.timing.is_some_and(|(lo, hi)| lo > -SAMPLE_TAU && hi < SAMPLE_TAU),
-    )?;
+    if dsp.runs_own_code() {
+        let first = ngfxe_tests::builds::upp::facts(build).burst_timing.unwrap_or(0);
+        c.eq(
+            "the bursts before the PDCH at the build's own instant, the PDCH's at the later generation's",
+            (run.timing_before, run.timing),
+            (Some((first, first)), Some((first, PDCH_LATE))),
+        )?;
+    } else {
+        c.ok(
+            "every burst at timing 0, to within a sample (16 τ: the receiver's resolution)",
+            run.timing.is_some_and(|(lo, hi)| lo > -SAMPLE_TAU && hi < SAMPLE_TAU),
+        )?;
+    }
     // the USF and the polls (44.060 §10.4.1, §10.4.4–§10.4.5): a data block in the radio block after a downlink block
     // whose USF is the TBF's; a control block (a polled answer) in the block N + 13 of the downlink block N that polled
     // (S/P set, RRBP 0: the MAC header's bits 3 and 5–4)
@@ -772,15 +815,25 @@ fn cs_trials(rig: &[&'static str]) -> Vec<(&'static str, Cs)> {
 /// user's input for the die every rung starts from, is the recorded one on each build of the rig: its menu set's line
 /// count and digest (`sha16` of the lines joined).
 fn the_menus_path_is_the_recorded_one(rig: &[&'static str]) -> Result<(), Failed> {
-    const RECORDED: [(&str, usize, &str); 2] = [("rh20", 29, "772b5cfaf568ed66"), ("rm37", 30, "4c61876410b74075")];
+    const RECORDED: [(&str, usize, &str); 5] = [
+        ("npl5", 29, "3c5d4225426d9e37"),
+        ("rh20", 29, "772b5cfaf568ed66"),
+        ("rh37", 31, "495d6edeb5685819"),
+        ("rm30", 32, "e2c8213d697ed922"),
+        ("rm37", 30, "4c61876410b74075"),
+    ];
     let mut c = Checks::new("the menus' path");
     c.eq(
         "the rig's builds",
         rig.to_vec(),
         vec![
             "nhl4jx-v0541",
+            "npl5-v0317",
             "rh20-0408",
             "rh20-0634",
+            "rh37-v0622",
+            "rm30-v0522",
+            "rm30-v0352",
             "rm37-0310",
             "rm37-0410",
             "rm37-0420",
