@@ -305,9 +305,9 @@ fn folders_are_reached_where_a_route_writes_into_them() {
     }
 }
 
-/// Drives are reached where a route writes onto them: the 7610's over its USB cable. The 6600's infrared fills its Inbox
-/// alone.
-#[cfg(feature = "wd2")]
+/// Drives are reached where a route writes onto them: the 7610's, the 9500's and the 7710's over the USB cable. The 6600's
+/// infrared fills its Inbox alone.
+#[cfg(all(feature = "wd2", feature = "upp-omap1"))]
 #[test]
 fn drives_are_reached_where_a_route_writes_onto_them() {
     let on: Vec<&str> = CATALOGUE
@@ -315,8 +315,8 @@ fn drives_are_reached_where_a_route_writes_onto_them() {
         .filter(|p| p.opens_drives())
         .map(|p| p.designator)
         .collect();
-    assert_eq!(on, ["RH-51"]);
-    for b in product("RH-51").boards {
+    assert_eq!(on, ["RH-51", "RA-2", "RM-12"]);
+    for b in on.iter().flat_map(|p| product(p).boards) {
         let a = board_face(&CATALOGUE, b).map(|f| f.abilities);
         assert!(a.is_ok_and(|a| a.drives && !a.folders && a.content), "{}", b.id);
     }

@@ -12,10 +12,11 @@ What a phone holds can be looked at and taken off it:
 
 *Phone content* shows them and saves the ones you choose. *Export all content…* takes them all at once. Files can be
 added to a running phone, and deleted from it. All of this is in the web app and the desktop app, for the 6220, 6610i,
-7250i, 5140, 3220, 6020, 3100 and 6230, for the 6230's memory card, and for
-[the 7610 and the 6600](#the-7610-and-the-6600). The 8310 has no files. While it runs, you can look at, save and export
-its [contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls). The 1600, the 2300 and the 1100
-have no files either, and give their own contacts alone.
+7250i, 5140, 3220, 6020, 3100 and 6230, for the 6230's memory card, for
+[the 7610 and the 6600](#the-7610-and-the-6600), and for [the 9500 and the 7710](#the-9500-and-the-7710). The 8310 has
+no files. While it runs, you can look at, save and export its
+[contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls). The 1600, the 2300 and the 1100 have no
+files either, and give their own contacts alone.
 
 On this page:
 
@@ -24,6 +25,7 @@ On this page:
 - [Adding files, and deleting them](#adding-files-and-deleting-them)
 - [The memory card](#the-memory-card)
 - [The 7610 and the 6600](#the-7610-and-the-6600)
+- [The 9500 and the 7710](#the-9500-and-the-7710)
 - [Contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls)
 - [Export all content](#export-all-content)
 - [Without the app](#without-the-app), on the command line
@@ -83,7 +85,8 @@ let you send on.
 ## Adding files, and deleting them
 
 Both need the phone to run, and are done as a PC does them: deleting over its cable, adding by cable or by infrared.
-[The 7610 and the 6600](#the-7610-and-the-6600) do it in ways of their own.
+[The 7610 and the 6600](#the-7610-and-the-6600) do it in ways of their own, and so do
+[the 9500 and the 7710](#the-9500-and-the-7710).
 
 *Add files…* is at the top of *Phone content*, of its kinds except *Music*, and of a folder of the Gallery. It is the
 same as *Install content…*. The files go through the same queue
@@ -126,8 +129,8 @@ or a text, is a file you can look at and save.
 
 ## The memory card
 
-The 6230, the 7610 and the 6600 have a slot for a memory card. A new phone instance starts with an empty card of 32 MB,
-as the phone came; its *Configuration* has a *Memory card* row to choose another, or none. A card with files you choose
+The 6230, the 7610, the 6600, the 9500 and the 7710 have a slot for a memory card. A new phone instance starts with an
+empty card of 32 MB, as the phone came; its *Configuration* has a *Memory card* row to choose another, or none. A card with files you choose
 there is the smallest of 32, 64 or 128 MB that holds them. *Memory card…*, in the phone's menu in *All phones*, under
 *Actions* of a running phone and as *Change…* in that row, shows the card that is in and puts another in:
 
@@ -212,6 +215,19 @@ The contacts and the messages, the phone's own and those on its SIM card, the ca
 and the lists of missed, received and dialled calls are shown whether it runs or not. The messages are those that came,
 those you sent, your drafts and the templates, the multimedia messages with their parts among them. Of a contact its
 birthday and a label you gave a number are left out.
+
+## The 9500 and the 7710
+
+*Phone content* works on them as on [the 7610](#the-7610-and-the-6600), while the phone runs and while it is off. What
+differs:
+
+- In the phone's memory, everything of yours is in the folder *My files* of *Phone memory (C:)*, which the 7710 calls
+  *Mydocs* there. It can't be deleted, nor can the folders in it that the phone keeps for each kind (*Images*, *Sound
+  clips*, *Video clips* and *Downloaded*).
+- The memory card is *Memory card (D:)*.
+- An app goes into the phone's memory, not onto the card. It is opened on the phone, which asks you whether to install it.
+- The 9500 shows the times in its calendar by the city it is at home in, and so does *Phone content*.
+- The phone makes its drive C: at its first start. Until then there are no files to show.
 
 ## Export all content
 

@@ -3,7 +3,7 @@
 //! What RM-12's build takes as content (`ngfxe_desc::content`): the form of the operator's settings, the files and
 //! programs it takes over the USB cable (`crate::content::drives`) and into its Inbox over Bluetooth
 //! (`crate::content::inbox`), the link it sends files by, and how its contacts and calendar are kept the same as a PC's,
-//! as its runs measured them. Its files are not read from its DiskOnChip.
+//! as its runs measured them.
 
 use ngfxe_desc::content::{
     ContentCaps, ContentLimits, JavaPlatform, Route, SendCaps, SettingsNote, SettingsOta, SyncCaps, SyncNames,
@@ -49,7 +49,10 @@ const APPS: &str = "run: a 7710 of 04.10.0, a .jar and a .sis put into C:\\Mydoc
 const FILES: &str = "run: a 7710 of 04.10.0, a JPEG, a GIF, a PNG, a BMP and a WBMP written into C:\\Mydocs\\Images over the \
                      USB cable, a tone, an AMR recording, an MP3 and an AAC file into Sound clips and a 3GP clip into \
                      Video clips, each folder made with its first file; a file of 40,000 bytes read back equal and \
-                     deleted; the phone calls C:\\Mydocs My files";
+                     deleted; the phone calls C:\\Mydocs My files. With a memory card in, which is D: there: a JPEG, a \
+                     tone and a 3GP clip each written into a folder made for it and a text to the card's top, the JPEG \
+                     opened from there in the phone's File manager; folders made on both drives and deleted, one that \
+                     was not empty with all in it";
 
 /// Bluetooth, and how it goes on.
 const BLUETOOTH: &str = "run: a 7710 of 04.10.0: Desk, Control panel, Bluetooth: Switch Bluetooth on, OK, with the phone \

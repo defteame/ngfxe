@@ -114,7 +114,8 @@ fn the_wd2_builds_take_the_operator_s_settings_files_and_programs() {
 }
 
 /// The upp-omap1 family's builds: the form of the operator's settings each takes is known, and the links that put files and
-/// programs on each. A program opened over the cable stays a file there, and no route goes to a card.
+/// programs on each. A program opened over the cable stays a file on the phone's own drive; every other file goes to the
+/// memory card where one is in.
 #[cfg(feature = "upp-omap1")]
 #[test]
 fn the_two_processor_phones_take_the_operator_s_settings_files_and_programs() {
@@ -161,11 +162,8 @@ fn the_two_processor_phones_take_the_operator_s_settings_files_and_programs() {
             let asks = match r.recipe {
                 InstallRecipe::ObexInbox { .. } => true,
                 InstallRecipe::PcSuiteFile { card, open, stays, .. } => {
-                    assert_eq!(
-                        (card, open, stays),
-                        (None, r.kind.is_app(), r.kind.is_app()),
-                        "{id}: {r:?}"
-                    );
+                    let app = r.kind.is_app();
+                    assert_eq!((card.is_none(), open, stays), (app, app, app), "{id}: {r:?}");
                     open
                 }
                 _ => panic!("{id}: {r:?}"),
@@ -178,6 +176,7 @@ fn the_two_processor_phones_take_the_operator_s_settings_files_and_programs() {
                 "{id}: {r:?}"
             );
         }
+        assert_eq!(c.card_drive(), Some("D:"), "{id}");
         assert!(c.syncs.iter().all(|s| s.unversioned && !s.notes), "{id}");
     }
 }

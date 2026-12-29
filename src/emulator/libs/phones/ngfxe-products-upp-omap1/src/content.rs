@@ -7,8 +7,8 @@
 //!
 //! **The Inbox** (`inbox`) takes a file of any kind by an OBEX PUT over Bluetooth or infrared: it is a message in
 //! Messaging › Inbox, and opening it there installs an app, adds a card or shows a picture. **PC Suite's service**
-//! (`drives`) shows the phone's own drive over the USB cable, takes files into its folders and opens a program there. No
-//! route goes to a memory card: the service was only seen without one in the slot.
+//! (`drives`) shows the phone's own drive and its memory card's (D:) over the USB cable, takes files into the folders of
+//! both and opens a program on its own.
 
 use ngfxe_desc::Ev;
 use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Route, Transport, UserStep};
@@ -67,7 +67,8 @@ pub(crate) const fn inbox(transport: Transport, ev: Ev, opened: &Opened) -> [Rou
     ]
 }
 
-/// The folders of the phone's own drive that its people see as *My files*: a build's names for them.
+/// The folders of the phone's own drive that its people see as *My files*: a build's names for them. On a card a file goes
+/// where one put there with the phone off goes, by the same names on every phone.
 pub(crate) struct MyFiles {
     /// Pictures.
     pub(crate) images: &'static str,
@@ -82,7 +83,7 @@ pub(crate) struct MyFiles {
 }
 
 /// The routes by PC Suite's service over `transport`: programs (`apps`: how they are known to go, and what the phone's
-/// installer asks), opened in the folder they are put into and left there by the phone, and files.
+/// installer asks), opened in the folder of its own drive they are put into and left there by the phone, and files.
 pub(crate) const fn drives(transport: Transport, my: &MyFiles, (apps, asks): (Ev, &'static [UserStep])) -> [Route; 13] {
     const fn put(
         kind: ContentKind,
@@ -96,7 +97,15 @@ pub(crate) const fn drives(transport: Transport, my: &MyFiles, (apps, asks): (Ev
             kind,
             transport,
             recipe: InstallRecipe::PcSuiteFile {
-                card: None,
+                card: match kind {
+                    _ if app => None,
+                    ContentKind::Jpeg | ContentKind::Gif | ContentKind::Png | ContentKind::Bmp | ContentKind::Wbmp => {
+                        Some("D:\\Images")
+                    }
+                    ContentKind::Midi | ContentKind::Amr | ContentKind::Mp3 | ContentKind::Aac => Some("D:\\Sounds"),
+                    ContentKind::ThreeGp => Some("D:\\Videos"),
+                    _ => Some("D:"),
+                },
                 phone,
                 open: app,
                 stays: app,
