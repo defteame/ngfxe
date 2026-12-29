@@ -850,7 +850,7 @@ pub fn tap_cases() -> String {
         ),
         (
             "a sign or an accent on the key of the phone's Esc presses Esc, but not one typed with Shift; an accent \
-             elsewhere, but for the apostrophe's key, nothing",
+             elsewhere, but for the apostrophe's key, nothing, and is said",
             false,
             false,
             vec![

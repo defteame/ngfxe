@@ -121,6 +121,9 @@ and played much slower than on a real phone.
 Its keyboard is the one in Nokia's press pictures, number 10 of those its software knows. Nokia's product code for this
 software, 0516733, goes with the British keyboard, which has some signs on other keys.
 
+An accent key of your computer's keyboard types nothing on it, and the letter after it comes without the accent. Tap the
+phone's Chr key, the right Alt, and choose the letter from the list that opens.
+
 What is missing:
 
 - Bluetooth: a headset's voice.

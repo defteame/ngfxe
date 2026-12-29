@@ -154,7 +154,8 @@ pub struct KeyVerdict {
     pub shortcut: Option<String>,
     /// The phone commands it sends, in order.
     pub send: Vec<PhoneCommand>,
-    /// The character the key types, where the phone's keyboard lacks it. Omitted for every other key.
+    /// The character the key types, where the phone's keyboard lacks it; the combining acute for an accent key that
+    /// types nothing there. Omitted for every other key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub lacks: Option<char>,

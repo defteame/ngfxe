@@ -354,6 +354,21 @@ describe("the page's keys", () => {
       expect(press("ц", "w")).toBe("This phone's keyboard has no й: the key typed q");
       expect(press("№")).toBe("This phone's keyboard has no №");
     });
+
+    it("say where the phone has its accents when an accent key is pressed", () => {
+      const press = () => {
+        const verdict = { prevent: true, shortcut: null, lacks: "\u0301" };
+        vi.spyOn(c.core, "keyboard").mockReturnValueOnce(verdict);
+        key(document.body, "Equal", true, { key: "Dead" });
+        return c.store.getState().notice?.text;
+      };
+      expect(press()).toBe("An accent key types nothing here");
+      const { phone } = c.store.getState();
+      if (!phone) throw new Error("no phone");
+      const typing = { shift: [], third: phone.face.names.indexOf("kb-func"), keys: [] };
+      c.store.setState({ phone: { ...phone, face: { ...phone.face, typing } } });
+      expect(press()).toBe("An accent key types nothing here: tap the phone's Chr key and choose the letter");
+    });
   });
 
   it("say once that a phone written on with a pen has no letter keys", () => {

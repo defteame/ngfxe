@@ -499,6 +499,8 @@ gives a person the key they name, so an open communicator types, and a closed on
   as many times as it is far in the list that Chr walks through.
 - A sign the phone's keyboard lacks types nothing, and the hint line says so. A letter of another alphabet types the
   Latin one at its place, which the hint line says once.
+- An accent key types nothing. The browser gives `Dead` for it, which doesn't say the accent, and then the letter
+  without it. The hint line says where the phone has them: its Chr key tapped alone lists them.
 - A key that types no character (Enter, an arrow, Escape), one held with the left Alt, and one with a line that a person
   wrote themselves go by the key map.
 - The keyboard's Shift, Ctrl and Chr go down on the phone with the key they are held for. The phone would keep a Shift

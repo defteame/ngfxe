@@ -11,7 +11,7 @@
 import type { KeyboardOptions, NgfxeCore } from "./api.ts";
 import { KEY_CODES, MODS } from "./generated/protocol.ts";
 import type { Face, KeyBindings, KeyChord, KeyVerdict, PhoneCommand, ShortcutName } from "./generated/protocol.ts";
-import { ACCENT, aimOf, bringsCtrl, characterOf, keyboardOn, typesSign } from "./typing.ts";
+import { aimOf, bringsCtrl, characterOf, keyboardOn, typesSign } from "./typing.ts";
 import type { Keyboard } from "./typing.ts";
 
 const CODES: ReadonlySet<string> = new Set(KEY_CODES);
@@ -250,8 +250,9 @@ export function verdict(
     prevent = held.releaseKept(code);
   }
   const v: KeyVerdict = { prevent, shortcut: null, send };
-  // a character the phone lacks: it types nothing, or, for another alphabet's letter, the Latin one at its place
-  if (stroke !== null && !repeat && stroke.character !== ACCENT && (aim === null || aim.instead !== undefined)) {
+  // a character the phone lacks, or an accent key: it types nothing, or, for another alphabet's letter, the Latin one
+  // at its place
+  if (stroke !== null && !repeat && (aim === null || aim.instead !== undefined)) {
     v.lacks = stroke.character;
     if (aim?.instead !== undefined) {
       v.instead = aim.instead;

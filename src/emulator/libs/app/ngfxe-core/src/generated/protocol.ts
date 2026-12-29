@@ -4181,7 +4181,8 @@ shortcut: string | null,
  */
 send: Array<PhoneCommand>,
 /**
- * The character the key types, where the phone's keyboard lacks it. Omitted for every other key.
+ * The character the key types, where the phone's keyboard lacks it; the combining acute for an accent key that
+ * types nothing there. Omitted for every other key.
  */
 lacks?: string,
 /**

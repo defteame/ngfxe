@@ -12,7 +12,7 @@ use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods};
 use ngfxe_app_model::shortcuts::Table;
 use ngfxe_app_model::tap::{PHONE_CTRL, claims};
-use ngfxe_app_model::typing::{ACCENT, Aim, Holds, Typing};
+use ngfxe_app_model::typing::{Aim, Holds, Typing};
 
 /// Whether a person reaches a key of the phone in its position now, by the key's name. Asked of a keyboard's keys
 /// alone.
@@ -38,8 +38,8 @@ pub(crate) struct Edge<'a> {
     pub(crate) repeat: bool,
     /// A text field has the keyboard.
     pub(crate) text_focus: bool,
-    /// The character it types (`KeyboardEvent.key`; [`ACCENT`] for a dead key), but with an Alt held that isn't the
-    /// layout's way to it.
+    /// The character it types (`KeyboardEvent.key`; `typing::ACCENT` for a dead key), but with an Alt held that
+    /// isn't the layout's way to it.
     pub(crate) typed: Option<char>,
 }
 
@@ -174,7 +174,7 @@ pub(crate) fn verdict_on(
     let bound = !text_focus && (presses(code, mods) || stroke.as_ref().is_some_and(|s| s.aim.is_some()));
     let instead = stroke.as_ref().and_then(|s| s.aim?.instead).filter(|_| !repeat);
     let lacks = stroke
-        .filter(|s| !repeat && s.sign != ACCENT && s.aim.is_none_or(|a| a.instead.is_some()))
+        .filter(|s| !repeat && s.aim.is_none_or(|a| a.instead.is_some()))
         .map(|s| s.sign);
     // a bound key-down while the phone has the keyboard is kept from the browser and remembered; its key-up is kept
     // only if the press was (`Held::keep`), since Space's key-up activates a focused button

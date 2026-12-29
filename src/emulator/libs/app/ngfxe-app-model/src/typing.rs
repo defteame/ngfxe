@@ -20,7 +20,8 @@
 use serde::{Deserialize, Serialize};
 
 /// What a page gives for a key that types an accent for the letter after it (`KeyboardEvent.key` is `Dead`, which
-/// doesn't say which): the combining acute.
+/// doesn't say which): the combining acute. The letter's own key then gives the letter without it, in Chrome 159 and
+/// Firefox 162 on Linux alike, so a page never learns of the accent.
 pub const ACCENT: char = '\u{301}';
 
 /// What a phone's keyboard types (the board's key set's `ngfxe_desc::Typing`, as data), its keys by their index in the

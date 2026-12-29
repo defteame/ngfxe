@@ -10,15 +10,17 @@
 //
 // On a phone with a keyboard a key goes by the character it types, whatever the computer's layout. One that the phone's
 // keyboard lacks is said on the hint line, since nothing on the phone shows why the key did nothing; the letters of
-// another alphabet, which type the Latin ones at their place, once for a phone. A phone that is written on with a pen
-// has no key for a letter at all, and says so once.
+// another alphabet, which type the Latin ones at their place, once for a phone. An accent key types nothing: a browser
+// tells neither which accent it is nor the letter with it, so the line says where the phone has them. A phone that is
+// written on with a pen has no key for a letter at all, and says so once.
 
-import { SHORTCUT_NAMES, bringsCtrl, characterOf, onMac } from "@ngfxe/core";
+import { ACCENT, SHORTCUT_NAMES, bringsCtrl, characterOf, onMac } from "@ngfxe/core";
 
 import { boundTo } from "@ngfxe/ui-kit/registry";
 import type { Core, Face, KeyVerdict, WindowCommand } from "../core/types";
 import type { AppStore } from "../store/store";
 import { isModifier, routeFor } from "../model/input/keyRoute";
+import { keyInfo } from "../model/skin/keys";
 import { APP_COMMANDS, contextNow } from "./commands";
 import { PAGE_KEYS } from "./paletteCommands";
 
@@ -33,6 +35,13 @@ function windowCommand(name: string): WindowCommand | undefined {
 const isWrittenOn = (face: Pick<Face, "names" | "displays">): boolean =>
   face.displays.some((d) => d.touch === true) && !["5", "kb-a"].some((k) => face.names.includes(k));
 
+/** What an accent key is answered with: the phone lists the letters with accents when its Chr key is tapped alone. */
+function accentWords({ names, typing }: Pick<Face, "names" | "typing">): string {
+  const third = typing === undefined ? undefined : keyInfo(names[typing.third] ?? "")?.label;
+  const how = third === undefined ? "" : `: tap the phone's ${third} key and choose the letter`;
+  return `An accent key types nothing here${how}`;
+}
+
 /** Installs the listeners on a window; returns their removal. */
 export function installKeys(store: AppStore, core: Core, win: Window = window): () => void {
   const doc = win.document;
@@ -40,11 +49,12 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
   const mac = onMac();
   /** The phone whose person was told of another alphabet's letters, or that it has no letter keys. */
   let told: string | null = null;
-  const sayLacks = ({ lacks, instead }: KeyVerdict, phone: string) => {
+  const sayLacks = ({ lacks, instead }: KeyVerdict, phone: string, face: Face) => {
     if (lacks === undefined || (instead !== undefined && told === phone)) return;
     if (instead !== undefined) told = phone;
     const typed = instead === undefined ? "" : `: the key typed ${instead}`;
-    store.getState().showNotice({ text: `This phone's keyboard has no ${lacks}${typed}`, error: false });
+    const text = lacks === ACCENT ? accentWords(face) : `This phone's keyboard has no ${lacks}${typed}`;
+    store.getState().showNotice({ text, error: false });
   };
   const sayWrittenOn = (typed: string | undefined, phone: string) => {
     if (typed === undefined || !/^\p{L}$/u.test(typed) || told === phone) return;
@@ -77,7 +87,7 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
         core.keyboard({ code: "ControlLeft", down: false, repeat: false, textFocus: false });
       }
     } else if (route === "phone" && !e.ctrlKey && !e.metaKey && isWrittenOn(p.face)) sayWrittenOn(typed, p.key);
-    sayLacks(v, p.key);
+    sayLacks(v, p.key, p.face);
     s.noteKey({ code: e.code, down, repeat: e.repeat, route, prevented: e.defaultPrevented, action });
   };
   const keydown = (e: KeyboardEvent) => {
