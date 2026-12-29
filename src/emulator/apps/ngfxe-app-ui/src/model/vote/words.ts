@@ -24,12 +24,12 @@ export const ROADMAP_HOST = REPOSITORY_HOST;
 export const VOTE_CLOSE = "Close";
 
 /** How an outside page opens, as a link's whole name ends: a new tab in a browser, the system's browser from the
- *  desktop app. */
-export function opensIn(desktop: boolean): string {
-  return `(opens in ${desktop ? "your browser" : "a new tab"})`;
+ *  desktop app and the Android app (`app`). */
+export function opensIn(app: boolean): string {
+  return `(opens in ${app ? "your browser" : "a new tab"})`;
 }
 
 /** A link's whole name for a screen reader: its words first, where it is, and how it opens. */
-export function outsideName(words: string, host: string, desktop: boolean): string {
-  return `${words}, on ${host} ${opensIn(desktop)}`;
+export function outsideName(words: string, host: string, app: boolean): string {
+  return `${words}, on ${host} ${opensIn(app)}`;
 }

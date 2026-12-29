@@ -2828,9 +2828,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         links: "none",
         dims: false,
         about: ["core           the demo core: no machine, a test pattern, the keys echoed"],
-        // the web's, and a firmware build the demo plays at
+        // the web's, and a firmware build the demo plays at; the desktop's window downloads nothing
         capabilities: [
-          ...WEB_CAPABILITIES,
+          ...WEB_CAPABILITIES.filter((c) => opts.desktop !== true || c !== "downloads"),
           "build_images",
           ...(opts.phoneFiles === "off" ? [] : (["phone_files"] as const)),
           ...(opts.desktop === true ? (["host_dialogs", "host_files"] as const) : []),

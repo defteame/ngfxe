@@ -23,7 +23,7 @@ import { HomeBar, HomeWay, usePageColumn, useWordsShown } from "../chrome";
 import { HomeStatusLine } from "../home";
 import { flagOn, pageFlags } from "../../core/flags";
 import { STATUS_ROOM } from "../../shared/layout/barHeights";
-import { hostCan } from "../../store/can";
+import { asksWhere } from "../../store/can";
 import { useApp, useAppStore, usePicks } from "../../store/context";
 import { modelNames, offers } from "../../model/library/models";
 import { byPhone, fitsOffered, phoneName } from "../../model/skin/library";
@@ -155,8 +155,8 @@ export function Skins() {
   const images = useApp((s) => s.images);
   const library = useApp((s) => s.library);
   // the host's picker asks where an export goes: its words say so
-  const onComputer = useApp((s) => hostCan(s, "host_files"));
-  const exportWords = onComputer ? "Export…" : "Export";
+  const picker = useApp(asksWhere);
+  const exportWords = picker ? "Export…" : "Export";
   const picks = usePicks();
   // the page's column (its head's width, the galleries'): narrower than 24 rem (a phone's), smaller tiles
   const column = useRef<HTMLElement>(null);
@@ -384,12 +384,7 @@ export function Skins() {
         onCloseFocus={focusBack}
       />
       <RenameSkin ask={ask?.kind === "rename" ? ask : null} onClose={close} onCloseFocus={focusBack} />
-      <DeleteSkin
-        ask={ask?.kind === "delete" ? ask : null}
-        picker={onComputer}
-        onClose={close}
-        onCloseFocus={focusBack}
-      />
+      <DeleteSkin ask={ask?.kind === "delete" ? ask : null} picker={picker} onClose={close} onCloseFocus={focusBack} />
       <DiscardDraft ask={ask?.kind === "discard" ? ask : null} onClose={close} onCloseFocus={focusBack} />
       <PreviewSkin
         ask={ask?.kind === "preview" ? ask : null}

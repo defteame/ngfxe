@@ -32,14 +32,13 @@ import type { StorageReport } from "../../core/types";
 import { storageView } from "../../model/storage/use";
 import { errorText } from "../../shared/lib/text";
 import { hostCan } from "../../store/can";
-import { useApp, useAppStore, useCore } from "../../store/context";
+import { useApp, useAppStore, useCore, useWhere } from "../../store/context";
 import { DataHomeDialog } from "./DataHomeDialog";
 
 /** The dialog's words. */
 export const STORAGE_WORDS = {
   title: "Storage",
-  browser: "What ngfxe keeps in this browser.",
-  desktop: "What ngfxe keeps on this computer.",
+  keeps: (onHere: string) => `What ngfxe keeps ${onHere}.`,
   counting: "Counting…",
   kept: "Kept by the browser.",
   mayClear: "The browser may clear it when short of space. Export what you want to keep.",
@@ -62,8 +61,8 @@ export const STORAGE_WORDS = {
   where: "Change where…",
   clear: "Clear all data…",
   askClear: "Clear all data?",
-  askClearBrowser:
-    "Every phone instance, flash image, skin and setting of ngfxe in this browser is deleted for good. Export what you want to keep first.",
+  askClearAll: (onHere: string) =>
+    `Every phone instance, flash image, skin and setting of ngfxe ${onHere} is deleted for good. Export what you want to keep first.`,
   askClearDesktop:
     "Every phone instance, flash image, skin and setting in ngfxe's folders on this computer is deleted for good. Export what you want to keep first.",
   clearYes: "Clear all data",
@@ -98,6 +97,7 @@ export function StorageDialog() {
   const core = useCore();
   const open = useApp((s) => s.dialog === "storage");
   const hostFiles = useApp((s) => hostCan(s, "host_files"));
+  const { onHere } = useWhere();
   const persisted = useApp((s) => s.info?.persisted ?? null);
   const [report, setReport] = useState<StorageReport | null>(null);
   const [busy, setBusy] = useState(false);
@@ -180,7 +180,7 @@ export function StorageDialog() {
         open={open && (report !== null || error !== null || slow)}
         onClose={close}
         title={STORAGE_WORDS.title}
-        description={hostFiles ? STORAGE_WORDS.desktop : STORAGE_WORDS.browser}
+        description={STORAGE_WORDS.keeps(onHere)}
         footerStart={
           // the action, and while a phone runs why it waits, beside it at the foot (under it on a phone), where the
           // greyed button is: a body that scrolls on a phone would hide it below the fold
@@ -357,7 +357,7 @@ export function StorageDialog() {
               {ask === "clear"
                 ? hostFiles
                   ? STORAGE_WORDS.askClearDesktop
-                  : STORAGE_WORDS.askClearBrowser
+                  : STORAGE_WORDS.askClearAll(onHere)
                 : STORAGE_WORDS.askLeftoversWords(left, size(report?.use.leftovers ?? 0))}
             </AlertDialogDescription>
           </AlertDialogHeader>

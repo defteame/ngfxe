@@ -26,7 +26,7 @@ import {
   DialogTitle,
 } from "@ngfxe/ui-kit/components/dialog";
 import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
-import { inDesktop } from "../../core/env";
+import { host } from "../../core/env";
 import {
   byLine,
   EMULATORS_DESCRIPTION,
@@ -96,7 +96,7 @@ export function OtherEmulatorsDialog() {
   const store = useAppStore();
   const open = useApp((s) => s.dialog === "emulators");
   const giveBack = useOpenerFocus(open);
-  const desktop = inDesktop();
+  const app = host() !== "browser";
   return (
     <Dialog
       open={open}
@@ -122,7 +122,7 @@ export function OtherEmulatorsDialog() {
         {/* a card each, a step apart; a long list scrolls here, the frame never does */}
         <ul className="flex min-h-0 flex-col gap-3 overflow-y-auto">
           {OTHER_EMULATORS.map((e) => (
-            <EmulatorCard key={e.name} e={e} desktop={desktop} />
+            <EmulatorCard key={e.name} e={e} desktop={app} />
           ))}
         </ul>
         <DialogCloseFooter />

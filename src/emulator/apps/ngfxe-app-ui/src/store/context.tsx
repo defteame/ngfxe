@@ -54,8 +54,8 @@ export function canPick(s: AppState): boolean {
   return canDo(s, "import") || canDo(s, "host_dialogs");
 }
 
-/** Where the person's things are, in the host's words (`../model/library/words`' `where`): *this computer* or *this
- *  browser*. */
+/** Where the person's things are, in the host's words (`../model/library/words`' `where`): *this computer*, *this
+ *  device* or *this browser*. */
 export function useWhere(): Where {
   return where(useApp((s) => hostCan(s, "host_files")));
 }

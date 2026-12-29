@@ -70,7 +70,7 @@ describe("Storage…", () => {
     const opts = { tickMs: 20, storage: "wrong" as const };
     const h = await started(opts, createMockCore(opts));
     const dialog = await opened(h);
-    expect(within(dialog).getByText(STORAGE_WORDS.browser)).toBeTruthy();
+    expect(within(dialog).getByText(STORAGE_WORDS.keeps("in this browser"))).toBeTruthy();
     expect(row(dialog, "images")?.textContent).toMatch(/^Flash images.*MB$/);
     expect(row(dialog, "downloads")?.textContent).toBe("Unfinished downloads6.1 MB");
     expect(row(dialog, "dsp")?.querySelector("[data-storage-cache-size]")?.textContent).toBe("8.4 MB");
@@ -197,7 +197,7 @@ describe("Storage…", () => {
 
     await userEvent.click(within(dialog).getByRole("button", { name: STORAGE_WORDS.clear }));
     const clear = await screen.findByRole("alertdialog", { name: STORAGE_WORDS.askClear });
-    expect(within(clear).getByText(STORAGE_WORDS.askClearBrowser)).toBeTruthy();
+    expect(within(clear).getByText(STORAGE_WORDS.askClearAll("in this browser"))).toBeTruthy();
     await userEvent.click(within(clear).getByRole("button", { name: STORAGE_WORDS.clearYes }));
     await act(async () => {
       await new Promise((ok) => setTimeout(ok, 50));

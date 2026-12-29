@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 // Home's words: when a phone last started, a snapshot's time and name, a flash image's size and source.
 
+import { host } from "../../core/env";
 import type { ImageRefusal, ImageSource, SnapshotInfo } from "../../core/types";
 import { BEFORE_FAILURE } from "../status/failureWords";
 
-/** Where the person's things are: *this computer* where the host keeps them in its own files (the desktop app), else
- *  *this browser*; never "this machine", which names the emulated machine. */
+/** Where the person's things are: *this computer* where the host keeps them in its own files (the desktop app), *this
+ *  device* in the Android app, else *this browser*; never "this machine", which names the emulated machine. */
 export interface Where {
   here: string;
   onHere: string;
 }
 
-/** The words for where things are (`files`: the host keeps them in its own files, `host_files`). */
-export function where(files: boolean): Where {
+/** The words for where things are (`files`: the host keeps them in its own files, `host_files`; `android`: the page is
+ *  the Android app's). */
+export function where(files: boolean, android: boolean = host() === "android"): Where {
+  if (android) return { here: "this device", onHere: "on this device" };
   return files
     ? { here: "this computer", onHere: "on this computer" }
     : { here: "this browser", onHere: "in this browser" };

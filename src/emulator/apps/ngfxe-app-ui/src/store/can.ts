@@ -13,9 +13,14 @@ export function hostCan(s: { info: CoreInfo | null }, cap: Capability): boolean 
   return s.info?.capabilities.includes(cap) === true;
 }
 
+/** Whether what is saved asks where it goes: the host's own picker (`host_dialogs`), never a browser's download. */
+export function asksWhere(s: { info: CoreInfo | null }): boolean {
+  return hostCan(s, "host_dialogs");
+}
+
 /** *Export flash image*'s words: the host's picker asks where the file goes, and they say so. */
 export function exportImageWords(s: { info: CoreInfo | null }): string {
-  return hostCan(s, "host_files") ? "Export flash image…" : "Export flash image";
+  return asksWhere(s) ? "Export flash image…" : "Export flash image";
 }
 
 /** Whether the running phone keeps files: one without a file system has its lists alone (its face's `abilities`). */

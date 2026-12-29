@@ -78,7 +78,7 @@ describe("the families of models still being brought up", () => {
       const offered = offeredFamilies(resolveFlags(address, null, null), false);
       const support = withFamilies(DEMO_SUPPORT, offered);
       const home = modelsOf({ support, images: { catalog: null }, library: null });
-      const guide = quickGuide(guideFacts(support, [], false, "Ctrl+K"))
+      const guide = quickGuide(guideFacts(support, [], "browser", "Ctrl+K"))
         .map(partText)
         .join("\n");
       return apart.map((m) => ({

@@ -7,6 +7,7 @@ import type { Face, FaceSensor, PhoneOptions, DspMode } from "../../core/types";
 import { DEFAULT_DSP } from "./dsp";
 import { CONFIG_ITEMS, SPEECH_CODECS } from "@ngfxe/core";
 
+import { where } from "../library/words";
 import { LOOK_NAMES } from "../skin/looks";
 import { lcdStrengthOf } from "./lcdStrength";
 import { codecValue, codecWords, defaultOptions, defaultsFor } from "./options";
@@ -176,7 +177,7 @@ export const FAR_ENDS: readonly (readonly [string, string])[] = [
 
 /** The internet in a phrase: through the host's way, or the operator's services alone. */
 function internetPhrase(a: PhoneOptions, host: SummaryHost): string {
-  if (a.internet_host) return `internet through ${host.internet === "server" ? "ngfxe's gateway" : "this computer"}`;
+  if (a.internet_host) return `internet through ${host.internet === "server" ? "ngfxe's gateway" : where(true).here}`;
   return "operator services only";
 }
 

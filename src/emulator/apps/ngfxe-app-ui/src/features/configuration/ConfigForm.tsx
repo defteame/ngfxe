@@ -134,7 +134,7 @@ import { toastLaneSizes, useStageKeep } from "../../shared/layout/occluders";
 import { useStageRoom } from "../../shared/layout/room";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { baseName } from "../../shared/lib/text";
-import { hostCan } from "../../store/can";
+import { asksWhere, hostCan } from "../../store/can";
 import { useApp, useAppStore, usePicks, useWhere } from "../../store/context";
 import { itemOf } from "../../store/phones";
 import type { LiveKind, LiveSide } from "../../store/state";
@@ -527,7 +527,7 @@ export function ConfigForm({
   // picker where it asks where)
   const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
-  const picker = useApp((s) => hostCan(s, "host_files"));
+  const picker = useApp(asksWhere);
   const running = mode === "running";
   const lle = dsp === "lle";
   // captured sounds: kept as the host keeps them where the phone does not say; turned off on a running phone that keeps

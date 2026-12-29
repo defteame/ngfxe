@@ -9,12 +9,13 @@
 //   `../messages/ota.ts`);
 // - the keyboard map's key as the core's shortcuts give it (the web's own in a browser), and the palette's; under a
 //   finger alone (no keyboard is likely) the keys' part names no key or keyboard tool;
-// - where the phones are kept by host: this browser, or the desktop app's folder.
+// - where the phones are kept by host: this browser, the desktop app's folder, or the Android app.
 // The settings' sentence is the guide's (`docs/guide/running-ngfxe.md`, *Calls and messages*). The guide and the
 // phones' page it links to are the repository's (`GUIDE_URL`, `PHONES_URL`).
 
 import { REPOSITORY } from "@ngfxe/brand/project";
 
+import type { Host } from "../../core/env";
 import type { ShortcutInfo, Support } from "../../core/types";
 import { shortcutOf } from "../input/shortcuts";
 import { EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../files/words";
@@ -58,8 +59,10 @@ export interface GuideFacts {
   phones: readonly string[];
   /** Those of them whose builds offer the DSP's stand-in. */
   standIn: readonly string[];
-  /** The desktop app (its phones in its folder), else a browser. */
-  desktop: boolean;
+  /** Where the page runs: the desktop app (its phones in its folder), the Android app, or a browser. */
+  place: Host;
+  /** Whether a phone's own files can be saved here (*Phone content*). */
+  files: boolean;
   /** The keyboard map's shortcut, none where it has none of its own (or shares the palette's). */
   keymapKey: string | null;
   /** The palette's key (`Ctrl+K`, `⌘K`). */
@@ -72,16 +75,18 @@ export interface GuideFacts {
 export function guideFacts(
   support: Support | null,
   shortcuts: readonly ShortcutInfo[],
-  desktop: boolean,
+  place: Host,
   paletteKey: string,
   finger = false,
+  files = true,
 ): GuideFacts {
   const running = (support?.models ?? []).filter((m) => m.revisions.some((r) => r.runs));
   const key = shortcutOf(shortcuts, "keymap") ?? null;
   return {
     phones: running.map((m) => m.model),
     standIn: running.filter((m) => m.builds.some((b) => b.dsp.includes("hle"))).map((m) => m.model),
-    desktop,
+    place,
+    files,
     keymapKey: key === paletteKey ? null : key,
     paletteKey,
     finger,
@@ -188,7 +193,9 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
         [
           "The operator's own pages work with the network alone. Other sites need ",
           ui(INTERNET),
-          ": in the web app they come through ngfxe's gateway, in the desktop app through your own connection. ",
+          `: in the web app they come through ngfxe's gateway, in the ${
+            f.place === "android" ? "Android" : "desktop"
+          } app through your own connection. `,
           ui(CONTENT),
           " rebuilds a page for the phone's browser; with it off, pages come as their sites serve them.",
         ],
@@ -214,14 +221,16 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
       id: "keep",
       title: "Keeping your work",
       paragraphs: [
-        f.desktop
+        f.place === "desktop"
           ? [
               "Your phones are kept on this computer, in ngfxe's data folder. ",
               ui(`${EXPORT_INSTANCE}…`),
               ", in Actions, saves one as a file with its memory, settings and snapshots.",
             ]
           : [
-              "Your phones are kept in this browser, which may clear its storage. ",
+              f.place === "android"
+                ? "Your phones are kept in the app, and are deleted with it. "
+                : "Your phones are kept in this browser, which may clear its storage. ",
               ui(`${EXPORT_INSTANCE}…`),
               ", in Actions, saves one as a file with its memory, settings and snapshots; ",
               ui("Import phone instance…"),
@@ -229,12 +238,16 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
               ui(ALL_PHONES),
               ", takes it back.",
             ],
-        [
-          ui(FILES_TITLE),
-          ` saves your photos, messages and other files to this ${f.desktop ? "computer" : "device"}; `,
-          ui(EXPORT_ALL),
-          " takes everything the phone holds.",
-        ],
+        ...(f.files
+          ? [
+              [
+                ui(FILES_TITLE),
+                ` saves your photos, messages and other files to this ${f.place === "desktop" ? "computer" : "device"}; `,
+                ui(EXPORT_ALL),
+                " takes everything the phone holds.",
+              ],
+            ]
+          : []),
         [
           "A snapshot saves the whole phone at one moment, to load later. ",
           ui("Settings › Storage…"),

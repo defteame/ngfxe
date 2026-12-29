@@ -42,7 +42,7 @@ beforeAll(async () => {
 });
 
 const facts = (more: Partial<GuideFacts> = {}): GuideFacts => ({
-  ...guideFacts(firmware, WEB_KEYS, false, "Ctrl+K"),
+  ...guideFacts(firmware, WEB_KEYS, "browser", "Ctrl+K"),
   ...more,
 });
 
@@ -85,7 +85,7 @@ describe("the quick guide", () => {
     );
     expect(text(parts, "dsp")).toContain("On the Nokia 6220 and Nokia 6610i a faster stand-in (HLE) can replace it");
     // the demo's table: its own phones, the one not emulated left out
-    const demo = guideFacts(DEMO_SUPPORT, [], false, "Ctrl+K");
+    const demo = guideFacts(DEMO_SUPPORT, [], "browser", "Ctrl+K");
     expect(demo.phones).toEqual(["Demo Phone", "Photo Phone"]);
     expect(demo.standIn).toEqual(["Demo Phone"]);
     // a table not read yet: no line of phones, no stand-in's sentence
@@ -136,7 +136,7 @@ describe("the quick guide", () => {
     const desktop = guideFacts(
       firmware,
       [{ command: "keymap", keys: ["Ctrl+K"], what: "Keyboard map" }],
-      true,
+      "desktop",
       "Ctrl+K",
     );
     expect(desktop.keymapKey).toBeNull();
@@ -153,11 +153,16 @@ describe("the quick guide", () => {
     expect(web).toContain("Export phone instance…, in Actions");
     expect(web).toContain("Phone content saves your photos, messages and other files to this device");
     expect(web).toContain("Import phone instance…, in All phones, takes it back");
-    const desktop = text(quickGuide(facts({ desktop: true })), "keep");
+    const desktop = text(quickGuide(facts({ place: "desktop" })), "keep");
     expect(desktop).toContain("Your phones are kept on this computer, in ngfxe's data folder.");
     expect(desktop).not.toContain("browser");
     expect(desktop).toContain("other files to this computer");
-    for (const t of [web, desktop]) expect(t).toContain("Settings › Storage… shows what is kept here");
+    const android = text(quickGuide(facts({ place: "android", files: false })), "keep");
+    expect(android).toContain("Your phones are kept in the app, and are deleted with it.");
+    expect(android).toContain("Import phone instance…, in All phones, takes it back");
+    expect(android).not.toContain("browser");
+    expect(android).not.toContain("Phone content");
+    for (const t of [web, desktop, android]) expect(t).toContain("Settings › Storage… shows what is kept here");
   });
 
   it("links to the repository's guide and phones' page", () => {
@@ -172,7 +177,7 @@ describe("the quick guide", () => {
   });
 
   it("is in plain words: no marks, no shouting, no doubled spaces", () => {
-    for (const f of [facts(), facts({ desktop: true }), facts({ phones: [], standIn: [], keymapKey: null })]) {
+    for (const f of [facts(), facts({ place: "desktop" }), facts({ phones: [], standIn: [], keymapKey: null })]) {
       for (const p of quickGuide(f)) {
         const t = partText(p);
         // (a file's extension aside: .jad, .exe)

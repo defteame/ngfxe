@@ -26,7 +26,7 @@ import {
   RELAY_LIMITS,
   RELAY_LIMITS_GATEWAY,
   RELAY_NOTE,
-  THROUGH_COMPUTER,
+  THROUGH_HOST,
   THROUGH_GATEWAY,
 } from "../../model/options/internet";
 import { resolveFlags, setPage } from "../../core/flags";
@@ -636,13 +636,13 @@ describe("Home", () => {
     await user.click(network);
     expect(internet).toBeEnabled();
     expect(sheet.querySelector('[data-reason="internet_host"]')).toBeNull();
-    expect(sheet.querySelector('[data-note="internet_host"]')).toHaveTextContent(THROUGH_COMPUTER);
+    expect(sheet.querySelector('[data-note="internet_host"]')).toHaveTextContent(THROUGH_HOST);
     // on: what the phone needs before it browses, a line of its own; off, none
     expect(sheet.querySelector('[data-note="internet_settings"]')).toHaveTextContent(INTERNET_SETTINGS_NOTE);
     await user.click(internet);
     expect(internet).not.toBeChecked();
     expect(sheet.querySelector('[data-note="internet_settings"]')).toBeNull();
-    expect(sheet.querySelector('[data-note="internet_host"]')).toHaveTextContent(THROUGH_COMPUTER);
+    expect(sheet.querySelector('[data-note="internet_host"]')).toHaveTextContent(THROUGH_HOST);
   });
 
   it("offers Enable internet where the host has it, else says why", async () => {
@@ -685,7 +685,7 @@ describe("Home", () => {
     const sheet = await configure(user, "Everyday phone");
     const internet = within(sheet).getByRole("checkbox", { name: INTERNET });
     expect(internet).toBeChecked();
-    expect(internet).toHaveAccessibleDescription(`${THROUGH_COMPUTER} ${INTERNET_SETTINGS_NOTE}`);
+    expect(internet).toHaveAccessibleDescription(`${THROUGH_HOST} ${INTERNET_SETTINGS_NOTE}`);
     expect(within(sheet).getByText(RELAY_LIMITS)).toBeInTheDocument();
     expect(within(sheet).queryByText(/ngfxe's gateway/)).toBeNull();
     expect(itemOf("internet_host")?.label).toBe(INTERNET);

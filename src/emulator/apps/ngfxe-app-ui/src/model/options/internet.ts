@@ -7,6 +7,7 @@
 import { formatSize } from "@ngfxe/ui-kit/format";
 
 import type { ContentChoice, Face, InternetView, PhoneCommand, PhoneOptions } from "../../core/types";
+import { where } from "../library/words";
 
 /** The operator network option (`network`): a cell and the operator's services. */
 export const NETWORK = "Emulate operator network";
@@ -19,8 +20,8 @@ export const INTERNET = "Enable internet";
 /** Under *Enable internet* in a browser whose page names ngfxe's gateway. */
 export const THROUGH_GATEWAY = "Through ngfxe's gateway";
 
-/** Under *Enable internet* in the desktop app. */
-export const THROUGH_COMPUTER = "Direct, through this computer";
+/** Under *Enable internet* in the desktop app and in the Android app. */
+export const THROUGH_HOST = `Direct, through ${where(true).here}`;
 
 /** Why *Enable internet* is off without the operator network. */
 export const NEEDS_NETWORK = "Needs the operator network";
@@ -67,7 +68,7 @@ export const RELAY_LIMITS_GATEWAY = "Through ngfxe's gateway: the public interne
 export function internetWords(server: boolean): { through: string; relayLimits: string } {
   return server
     ? { through: THROUGH_GATEWAY, relayLimits: RELAY_LIMITS_GATEWAY }
-    : { through: THROUGH_COMPUTER, relayLimits: RELAY_LIMITS };
+    : { through: THROUGH_HOST, relayLimits: RELAY_LIMITS };
 }
 
 /** What a settings command asks for: one kind, or all (the core's `SettingsKind`). */

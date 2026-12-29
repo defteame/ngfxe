@@ -13,7 +13,7 @@ import { VoteIcon, XIcon } from "lucide-react";
 import { PHONE_VOTE, ROADMAP_URL } from "@ngfxe/brand/project";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { TextLink } from "@ngfxe/ui-kit/components/text-link";
-import { inDesktop } from "../../core/env";
+import { host as pageHost } from "../../core/env";
 import {
   outsideName,
   ROADMAP_HOST,
@@ -32,7 +32,7 @@ function Outside({ href, words, host }: { href: string; words: string; host: str
       href={href}
       target="_blank"
       rel="noreferrer"
-      aria-label={outsideName(words, host, inDesktop())}
+      aria-label={outsideName(words, host, pageHost() !== "browser")}
       className="whitespace-nowrap"
     >
       {words}

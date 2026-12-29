@@ -12,7 +12,7 @@ import { Suspense, useEffect, useState } from "react";
 import { MODAL } from "@ngfxe/ui-kit/components/surface";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
-import { inDesktop } from "../core/env";
+import { host, inDesktop } from "../core/env";
 import { flagOn, pageEnv, pageFlags } from "../core/flags";
 import { ShellProvider } from "../shared/layout/ShellProvider";
 import { useAndroidBack } from "./back";
@@ -212,10 +212,10 @@ function AppBody() {
   }, [store, core]);
   // leaving the page while a phone runs or a skin draft's keep is pending asks first, where the browser lets a page ask
   // (in the browser's own words; the keep is made at once meanwhile). A host with its own window (the desktop) asks
-  // through its core instead, below
+  // through its core instead, below; the Android app keeps a phone it leaves
   const desktop = useApp((s) => hostCan(s, "host_files"));
   const keeping = useApp((s) => s.skinKeeping);
-  const leaveAsks = useApp((s) => (s.phone !== null || s.skinKeeping) && !hostCan(s, "host_files"));
+  const leaveAsks = useApp((s) => (s.phone !== null || s.skinKeeping) && !desktop && host() === "browser");
   // the desktop's window holds its close while a skin draft's keep is pending: a close asked meanwhile is the page's
   // (`closeAsked`), which closes the window once the draft is kept
   useEffect(() => {

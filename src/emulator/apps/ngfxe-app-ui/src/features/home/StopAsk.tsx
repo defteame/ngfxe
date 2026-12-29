@@ -112,7 +112,7 @@ function StopDialog() {
       stopRows({
         keeps,
         unsaved: lost !== null && (lost.gone ? "gone" : "refused"),
-        downloads: !hostCan(s, "host_files"),
+        downloads: hostCan(s, "downloads"),
         powered: p?.status.powered === true,
         powerKey: p != null && hasPowerKey(p.face),
         instance: cardOf(s, ask.key) !== undefined,
