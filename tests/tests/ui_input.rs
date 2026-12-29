@@ -121,6 +121,7 @@ fn release_follows_press(r: &mut Rig) {
         key: KeySpec::new(Code::F1, Mods::SHIFT),
         target: "rsk".into(),
         line: 999,
+        own: false,
     });
     r.input.set_map(m);
     let _ = r.log();

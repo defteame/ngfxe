@@ -13,6 +13,7 @@ use ngfxe_catalogue::card::BoardCard;
 use ngfxe_catalogue::face::{BoardFace, board_face};
 
 use ngfxe_app_model::input::KeyKind;
+use ngfxe_app_model::stroke::Stroke;
 use ngfxe_app_model::typing::{KeySigns, Typing};
 use ngfxe_app_proto::face::{
     CableLists, DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceForm, FaceHold, FaceLight,
@@ -221,6 +222,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         power_key: power_of(f.power),
         one_at_a_time: f.one_at_a_time,
         typing: f.typing.as_ref().map(|t| Box::new(typing_of(t))),
+        strokes: f.strokes.iter().map(stroke_of).collect(),
         names,
         lcd_w: f.lcd[0],
         lcd_h: f.lcd[1],
@@ -267,6 +269,16 @@ fn typing_of(t: &ngfxe_catalogue::face::FaceTyping) -> Typing {
         ctrl: t.ctrl,
         programs: t.programs.clone(),
         keys: signs.collect(),
+    }
+}
+
+/// What a phone does with several of its keys, as the app's face carries it.
+fn stroke_of(s: &ngfxe_catalogue::face::FaceStroke) -> Stroke {
+    Stroke {
+        name: s.name.to_owned(),
+        held: s.held.clone(),
+        key: s.key,
+        times: s.times,
     }
 }
 

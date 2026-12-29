@@ -79,4 +79,5 @@ pub static KEYPAD_NPL5: Keypad = Keypad {
     power: Keypad::POWER,
     telephone_start: None,
     second: Keypad::SECOND_MISSED,
+    strokes: &[Keypad::PLUS],
 };

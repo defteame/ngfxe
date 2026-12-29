@@ -838,6 +838,9 @@
           },
           {"colours":[],"id":"generic","installed":false,"kind":"generic","package":"","package_title":"a drawn phone","swatch":null,"title":"","views":[]}
         ],
+        "strokes": [
+          {"key":13,"name":"plus","times":2}
+        ],
         "title": "ngfxe -- Nokia 1100 (RH-18), HWID 0881-0882",
         "titles": ["Menu",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
       }

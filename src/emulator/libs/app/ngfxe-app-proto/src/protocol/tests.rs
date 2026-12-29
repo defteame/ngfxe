@@ -2922,7 +2922,7 @@ fn the_web_defaults_bind_the_web_keys_and_shortcuts() {
     assert_eq!(keypad("Escape", Mods::NONE), None, "[keys.web] unbinds Escape");
     // a keyboard's line where a person reaches its key, else the keypad's
     assert_eq!(keyboard("Digit5", Mods::SHIFT), Some("kb-5"));
-    assert_eq!(keyboard("Digit5", Mods::ALT), Some("kb-contacts"));
+    assert_eq!(keyboard("Digit5", Mods::ALT), Some("kb-program-5"));
     assert_eq!(keyboard("NumpadMultiply", Mods::NONE), Some("*"));
     assert_eq!(keyboard("Tab", Mods::NONE), None);
     let [first, last] = [b.keys.first(), b.keys.last()].map(|k| serde_json::to_value(k).expect("a chord"));

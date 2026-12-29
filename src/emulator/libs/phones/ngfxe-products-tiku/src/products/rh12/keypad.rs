@@ -163,6 +163,7 @@ pub static KEYPAD_RH12: Keypad = Keypad {
     power: Keypad::POWER,
     telephone_start: None,
     second: Keypad::SECOND_MISSED,
+    strokes: &[Keypad::PLUS],
 };
 
 #[cfg(test)]

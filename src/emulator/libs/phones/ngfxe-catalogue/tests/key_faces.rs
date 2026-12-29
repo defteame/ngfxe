@@ -14,7 +14,7 @@
 //! the rest of `gen ts`.
 
 use ngfxe_catalogue::Catalogue;
-use ngfxe_catalogue::face::{FacePose, FaceTyping, NavKey, board_face};
+use ngfxe_catalogue::face::{FacePose, FaceStroke, FaceTyping, NavKey, board_face};
 use ngfxe_desc::{Family, Hold};
 use ngfxe_testkit::generated::Generator;
 use serde_json::{Value, json};
@@ -74,8 +74,22 @@ fn typing(t: &FaceTyping) -> Value {
     v
 }
 
+/// What a phone does with several of its keys, as its face in the app carries it: `held` and `times` left out where no key
+/// is held and where the key is pressed once.
+fn stroke(s: &FaceStroke) -> Value {
+    let mut out = json!({ "name": s.name, "key": s.key });
+    if !s.held.is_empty() {
+        out["held"] = json!(s.held);
+    }
+    if s.times != 1 {
+        out["times"] = json!(s.times);
+    }
+    out
+}
+
 /// A phone's row, its fields in the file's order: `titles` and `places` only where a key has one, `nav` only for a pad
-/// or a stick, `typing` only for a keyboard, `poses` only for a board that names its positions.
+/// or a stick, `typing` only for a keyboard, `strokes` only where the phone does something with several keys, `poses` only
+/// for a board that names its positions.
 fn rows() -> Vec<Vec<(&'static str, Value)>> {
     let catalogue = Catalogue {
         families: &EVERY_FAMILY,
@@ -108,6 +122,9 @@ fn rows() -> Vec<Vec<(&'static str, Value)>> {
             }
             if let Some(t) = &f.typing {
                 row.push(("typing", typing(t)));
+            }
+            if !f.strokes.is_empty() {
+                row.push(("strokes", f.strokes.iter().map(stroke).collect()));
             }
             row.extend([("lcd_w", json!(f.lcd[0])), ("lcd_h", json!(f.lcd[1]))]);
             if !f.poses.is_empty() {

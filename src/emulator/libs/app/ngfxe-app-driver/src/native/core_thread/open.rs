@@ -375,7 +375,7 @@ impl Core {
         self.running_board = img.machine.as_ref().map(|m| m.board_id.clone());
         // the key map as stored, checked against this phone's keys
         let text = self.keys.text();
-        self.use_keymap(text, Some(&face.name_refs()));
+        self.use_keymap(text, Some(&face.targets()));
         let map = self.keys.map();
         let snapshots: Vec<String> = snapshots_of(&dir).iter().map(|p| slash(p)).collect();
         let launch = driver::Launch {

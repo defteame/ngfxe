@@ -2353,8 +2353,13 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     setTimeout(f, 0);
   };
 
+  // a line for another name that the phone gives one of its keys is that key's, as a core reads the map for its phone
+  const boundOn = (b: typeof WEB_DEFAULT_KEYS, face?: Face): typeof WEB_DEFAULT_KEYS => {
+    const second = new Map(face?.strokes?.flatMap((x) => (x.held ? [] : [[x.name, face.names[x.key] ?? x.name]])));
+    return { ...b, keys: b.keys.map((k) => ({ ...k, target: second.get(k.target) ?? k.target })) };
+  };
   const keymapInfo = (): KeymapInfo => ({
-    ...keymapInfoOf(WEB_DEFAULT_KEYS, savedText),
+    ...keymapInfoOf(boundOn(WEB_DEFAULT_KEYS, phone?.face), savedText),
     path: "keymap.ini, in this browser's storage (the demo core's)",
     errors: lastErrors,
   });
@@ -3076,6 +3081,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       };
       phone = p;
       ev.emit("opened", { face: f, folder: p.folder });
+      ev.emit("keymap", keymapInfo());
       ev.emit("state", "opening");
       ev.emit("log", ["demo: the machine is a test pattern; the keys are echoed on the screen"]);
       if (opts.relay === "down") {
@@ -3226,8 +3232,10 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         return { prevent: held !== undefined, shortcut: null };
       }
       if (target === null || text) return NO;
-      // a key the map binds that this phone lacks is not the phone's (the core reports no binding for it)
-      const key = p.face.names.indexOf(target);
+      // a key the map binds that this phone lacks is not the phone's (the core reports no binding for it); a name that
+      // is a second one of a key's presses that key
+      const second = p.face.strokes?.find((s) => s.name === target && s.held === undefined);
+      const key = second?.key ?? p.face.names.indexOf(target);
       if (key < 0) return NO;
       if (k.repeat === true || p.pc.has(k.code)) return { prevent: true, shortcut: null };
       const already = holds(p, key);

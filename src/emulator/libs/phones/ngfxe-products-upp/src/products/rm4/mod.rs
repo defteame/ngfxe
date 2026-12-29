@@ -346,6 +346,7 @@ static KEYS: Keypad = Keypad {
     power: Keypad::POWER,
     telephone_start: None,
     second: Keypad::SECOND_READ,
+    strokes: &[Keypad::PLUS],
 };
 
 static NODE: Node = Node {

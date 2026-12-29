@@ -134,10 +134,13 @@ pub const TARGET_MAX: usize = 15;
 pub struct Entry {
     /// The PC key and its modifiers.
     pub key: KeySpec,
-    /// The phone key: the board's spelling of its name.
+    /// The phone key, or what the phone does with several ([`crate::stroke`]): the board's spelling of its name.
     pub target: String,
     /// Where it was read (1-based).
     pub line: u32,
+    /// A person wrote it: read for a phone, the built-in map has no line of the same key for the same name in its
+    /// section.
+    pub own: bool,
 }
 
 /// A key map: its lines in order.
@@ -161,10 +164,19 @@ struct Lines {
     errors: Vec<String>,
     /// One line each, `line N: …`: what was read in a way worth saying.
     notes: Vec<String>,
-    /// `[keys.web]`'s lines that were right: a key, the phone key it presses (`None`: unbound), the line.
-    web_keys: Vec<(KeySpec, Option<String>, u32)>,
+    /// `[keys.web]`'s lines that were right: a key, and the line it has (`None`: unbound).
+    web_keys: Vec<(KeySpec, Option<Entry>)>,
     /// `[shortcuts.web]`'s lines that were right, in order.
     web_shortcuts: Vec<Shortcut>,
+}
+
+/// What a map's lines may name on a phone, as a host keeps it to read a text again ([`Targets::keys`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Targets {
+    /// The phone's keys, by its board's names.
+    pub phone: Vec<String>,
+    /// What it does with several of them, as [`PhoneKeys::strokes`].
+    pub strokes: Vec<(String, String)>,
 }
 
 /// The phone keys a map's lines are judged against.
@@ -172,6 +184,9 @@ struct Lines {
 pub struct PhoneKeys<'a> {
     /// The phone's keys, by its board's names.
     pub phone: &'a [&'a str],
+    /// The names of what it does with several of its keys ([`crate::stroke`]), each with what a line that names it
+    /// presses: itself, or the key that it is a second name of.
+    pub strokes: &'a [(&'a str, &'a str)],
     /// The key vocabulary: every name a phone ngfxe knows calls a key (the hosts give the registered boards' keys). A
     /// line naming one of these that `phone` lacks is left out, with a note unless the built-in map has the same line;
     /// a name in neither is an error.
@@ -182,13 +197,37 @@ impl<'a> PhoneKeys<'a> {
     /// The phone's keys and nothing else known: a line naming any other key is an error.
     #[must_use]
     pub const fn of(phone: &'a [&'a str]) -> PhoneKeys<'a> {
-        PhoneKeys { phone, known: &[] }
+        PhoneKeys::among(phone, &[])
     }
 
     /// The phone's keys among `known`, the key vocabulary.
     #[must_use]
     pub const fn among(phone: &'a [&'a str], known: &'a [&'a str]) -> PhoneKeys<'a> {
-        PhoneKeys { phone, known }
+        PhoneKeys {
+            phone,
+            strokes: &[],
+            known,
+        }
+    }
+
+    /// The same for a phone that does `strokes` with several of its keys.
+    #[must_use]
+    pub const fn that_does(self, strokes: &'a [(&'a str, &'a str)]) -> PhoneKeys<'a> {
+        PhoneKeys { strokes, ..self }
+    }
+
+    /// What a line that names `value` presses on the phone, in its board's spelling: a key, a stroke, or the key that
+    /// stands in for one it lacks.
+    fn find(&self, value: &str) -> Option<&'a str> {
+        let same = |name: &str| name.eq_ignore_ascii_case(value);
+        let key = self.phone.iter().copied().find(|name| same(name));
+        key.or_else(|| {
+            self.strokes
+                .iter()
+                .find(|(name, _)| same(name))
+                .map(|(_, presses)| *presses)
+        })
+        .or_else(|| stand_in(value, self.phone))
     }
 }
 
@@ -221,13 +260,7 @@ enum Target {
 /// The phone key a line's value names, checked against `targets`; `Err` with the line's error.
 fn target_of(n: u32, value: &str, targets: Option<PhoneKeys<'_>>) -> Result<Target, String> {
     let target = match targets {
-        Some(t) => match t
-            .phone
-            .iter()
-            .copied()
-            .find(|name| name.eq_ignore_ascii_case(value))
-            .or_else(|| stand_in(value, t.phone))
-        {
+        Some(t) => match t.find(value) {
             Some(name) => name.to_owned(),
             None if t.known.iter().any(|name| name.eq_ignore_ascii_case(value)) => return Ok(Target::Absent),
             None => {
@@ -245,17 +278,10 @@ fn target_of(n: u32, value: &str, targets: Option<PhoneKeys<'_>>) -> Result<Targ
     Ok(Target::Key(target))
 }
 
-/// The note of a line left out ([`Target::Absent`]); `None` where the built-in map has the same line in the same
-/// section (`keyboard`: `[keys.keyboard]`, else `[keys]`), the same key pressing the same phone key: its lines are for
-/// every phone. `built_in` is that map, read when first needed.
-fn left_out(n: u32, key: KeySpec, value: &str, keyboard: bool, built_in: &mut Option<KeyMap>) -> Option<String> {
-    // with no phone's keys to judge by, nothing is absent: this reading ends here
-    let own = built_in.get_or_insert_with(|| read(DEFAULT_TEXT, None).map);
-    let has = own
-        .section(keyboard)
-        .iter()
-        .any(|e| e.key == key && e.target.eq_ignore_ascii_case(value));
-    (!has).then(|| format!("line {n}: '{value}' is not a key of this phone: the line is left out"))
+/// The note of a line left out ([`Target::Absent`]), where it is a person's `own`: the built-in map's are for every
+/// phone.
+fn left_out(n: u32, value: &str, own: bool) -> Option<String> {
+    own.then(|| format!("line {n}: '{value}' is not a key of this phone: the line is left out"))
 }
 
 /// The key of a line, or its error.
@@ -298,7 +324,12 @@ fn web_shortcut(p: &mut Lines, n: u32, key: &str, value: &str) {
 /// The text's lines read ([`Lines`]).
 fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
     let mut p = Lines::default();
-    let mut built_in = None;
+    // with no phone's keys to judge by, no line is a person's: this reading of the built-in map ends here
+    let built_in = targets.map(|_| read(DEFAULT_TEXT, None).map);
+    let own = |key: KeySpec, value: &str, keyboard: bool| {
+        let same = |e: &Entry| e.key == key && e.target.eq_ignore_ascii_case(value);
+        built_in.as_ref().is_some_and(|b| !b.section(keyboard).iter().any(same))
+    };
     for next in IniReader::new(text) {
         let ln = match next {
             IniNext::Pair(ln) => ln,
@@ -349,7 +380,7 @@ fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
                 match target_of(n, value, targets) {
                     Ok(Target::Key(t)) => Some(t),
                     Ok(Target::Absent) => {
-                        p.notes.extend(left_out(n, key, value, false, &mut built_in));
+                        p.notes.extend(left_out(n, value, own(key, value, false)));
                         continue;
                     }
                     Err(e) => {
@@ -358,17 +389,23 @@ fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
                     }
                 }
             };
-            if p.web_keys.iter().any(|(k, _, _)| *k == key) {
+            if p.web_keys.iter().any(|(k, _)| *k == key) {
                 p.errors.push(format!("line {n}: {key} is already in [keys.web]"));
                 continue;
             }
-            p.web_keys.push((key, target, n));
+            let line = target.map(|target| Entry {
+                key,
+                target,
+                line: n,
+                own: own(key, value, false),
+            });
+            p.web_keys.push((key, line));
             continue;
         }
         let target = match target_of(n, value, targets) {
             Ok(Target::Key(t)) => t,
             Ok(Target::Absent) => {
-                p.notes.extend(left_out(n, key, value, keyboard, &mut built_in));
+                p.notes.extend(left_out(n, value, own(key, value, keyboard)));
                 continue;
             }
             Err(e) => {
@@ -396,7 +433,12 @@ fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
                 crate::keycode::name_of(key.code)
             ));
         }
-        lines.push(Entry { key, target, line: n });
+        lines.push(Entry {
+            key,
+            target,
+            line: n,
+            own: own(key, value, keyboard),
+        });
     }
     p
 }
@@ -436,15 +478,9 @@ pub fn parse(text: &str, targets: Option<PhoneKeys<'_>>, macos: bool) -> Parsed 
     let p = read(text, targets);
     let table = Table::with(macos, &p.web_shortcuts);
     let mut map = p.map.clone();
-    for (key, target, line) in &p.web_keys {
+    for (key, line) in &p.web_keys {
         map.entries.retain(|e| e.key != *key);
-        if let Some(t) = target {
-            map.entries.push(Entry {
-                key: *key,
-                target: t.clone(),
-                line: *line,
-            });
-        }
+        map.entries.extend(line.clone());
     }
     if !p.keyboard && targets.is_some() {
         // the person's own shortcuts go before a line they never wrote
@@ -632,7 +668,7 @@ mod tests {
         // the text a page writes as its `keymap.ini`, LF line ends: its SHA-256, pinned, so the map a new user gets
         // changes only on purpose, and the hash a release had goes to `EARLIER` as it leaves here
         let hex = ngfxe_digest::sha256_hex(web_default_text().as_bytes());
-        assert_eq!(hex, "24303330f1c8fdcb74ed2526b542acf7fcda8b71cb853d542f6b4609fc67dbcd");
+        assert_eq!(hex, "dfeefcd09ffad26d0456bcc77fbdf0693bc5894accc65f2b99afaa1bd8c73526");
         assert!(
             !EARLIER.contains(&hex.as_str()),
             "today's map is among the earlier ones"
@@ -773,7 +809,16 @@ mod tests {
     /// themselves and with Shift, and the phone's other keys keep theirs.
     #[test]
     fn a_keyboards_lines_count_while_its_keys_are_reached() {
-        let phone = ["*", "lsk", "charger", "kb-s", "kb-c", "kb-lshift", "cba1", "kb-desk"];
+        let phone = [
+            "*",
+            "lsk",
+            "charger",
+            "kb-s",
+            "kb-c",
+            "kb-lshift",
+            "cba1",
+            "kb-program-1",
+        ];
         let all = KeyMap::builtin();
         let known: Vec<&str> = all
             .entries
@@ -792,7 +837,7 @@ mod tests {
             (Code::KeyS, Mods::SHIFT, Some("kb-s"), Some("*")),
             (Code::F1, Mods::NONE, Some("cba1"), Some("lsk")),
             (Code::KeyC, Mods::NONE, Some("kb-c"), Some("charger")),
-            (Code::Digit1, Mods::ALT, Some("kb-desk"), None),
+            (Code::Digit1, Mods::ALT, Some("kb-program-1"), None),
             (Code::KeyS, Mods::ALT, None, None),
         ] {
             assert_eq!(at(code, mods, true), open, "{code}, open");
@@ -860,7 +905,7 @@ mod tests {
     #[test]
     fn a_map_without_the_keyboards_lines_has_the_built_in_ones() {
         let own = "[keys]\n1 = 1\n";
-        let known = ["1", "kb-1", "kb-desk"];
+        let known = ["1", "kb-1", "kb-program-1"];
         let plain = parse(&in_page(own), Some(PhoneKeys::among(&["1"], &known)), false);
         assert!(plain.is_ok() && plain.notes.is_empty() && plain.map.keyboard.is_empty());
         let judged = |text: &str| {
@@ -869,7 +914,7 @@ mod tests {
             let lines = p.map.keyboard.iter().map(|e| format!("{} = {}", e.key, e.target));
             lines.collect::<Vec<_>>()
         };
-        let all = ["Digit1 = kb-1", "Numpad1 = kb-1", "Alt+Digit1 = kb-desk"];
+        let all = ["Digit1 = kb-1", "Numpad1 = kb-1", "Alt+Digit1 = kb-program-1"];
         assert_eq!(judged(&in_page(own)), all);
         assert_eq!(judged(&format!("{}\nAlt+1 = save\n", in_page(own))), all[..2]);
         assert_eq!(

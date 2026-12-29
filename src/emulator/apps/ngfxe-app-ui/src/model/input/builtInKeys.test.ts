@@ -4,7 +4,7 @@
 // keyboard's lines (`[keys.keyboard]`) are held apart from the others: they count while a person reaches its keys.
 
 import { MODS, WEB_DEFAULT_KEYS, reachedOn, targetOf } from "@ngfxe/core";
-import { EVERY_KEY_FACE } from "@ngfxe/core/key-faces";
+import { EVERY_KEY_FACE, boundOn } from "@ngfxe/core/key-faces";
 import { describe, expect, it } from "vitest";
 
 import { PAGE_KEYS } from "../../app/paletteCommands";
@@ -20,20 +20,24 @@ const standsIn = (name: string, names: readonly string[]) =>
 
 describe("the built-in key map", () => {
   it("has a PC key for every key of every phone", () => {
-    const without = EVERY_KEY_FACE.flatMap((f) =>
+    const without = EVERY_KEY_FACE.flatMap((f) => {
+      const b = boundOn(WEB_DEFAULT_KEYS, f);
       // of a phone that opens and closes, the keys each position reaches; its plugs, which the menu has too, where the
       // keyboard's lines leave them their letters
-      (f.poses ?? [undefined]).flatMap((pose, i) => {
+      return (f.poses ?? [undefined]).flatMap((pose, i) => {
         const reached = reachedOn({ ...f, poses: f.poses ?? [] }, i);
-        const pressed = new Set(keys.map((k) => targetOf(WEB_DEFAULT_KEYS, k.code, k.mods, reached)));
+        const pressed = new Set(b.keys.map((k) => targetOf(b, k.code, k.mods, reached)));
         const asked = f.names.filter((n, k) => reached(n) && !(pose !== undefined && f.kinds[k] === "plug"));
         const lacks = asked.filter((n) => !pressed.has(n) && !standsIn(n, f.names));
         return lacks.map((n) => `${f.title} ${pose?.id ?? ""}: ${n}`);
-      }),
-    );
+      });
+    });
     expect(without).toEqual([]);
-    // and for none the page's list of keys does not know
-    const known = new Set(KEYS.map((k) => k.name));
+    // and for none the page's list of keys does not know, nor a phone that does it with several
+    const known = new Set([
+      ...KEYS.map((k) => k.name),
+      ...EVERY_KEY_FACE.flatMap((f) => (f.strokes ?? []).map((s) => s.name)),
+    ]);
     expect(keys.filter((k) => !known.has(k.target))).toEqual([]);
   });
 

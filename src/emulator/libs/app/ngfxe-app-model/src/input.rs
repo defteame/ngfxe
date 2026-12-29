@@ -24,6 +24,8 @@
 //!   that was tapped. Chr tapped alone is tapped on the phone, which lists its signs then. A modifier that the person
 //!   doesn't hold is down as long as the key it was pressed for. Chr goes down and comes up no sooner than the phone's
 //!   [`Typing::third_apart_ms`] after another key's press, whoever holds it, and the keys after it wait for that;
+//! - a PC key may name what the phone does with several of its keys ([`crate::stroke`]: Home, `+`): the keys held for it
+//!   are down with those that the person holds, but for one that a sign names, which is made with its own alone;
 //! - a phone with a keyboard gets its keys no faster than it takes them: a key goes down [`PRESS_APART_MS`] after the
 //!   one before it at the soonest. On a slow phone a person is far ahead of it: what waits is never dropped, and each
 //!   key that waits is let go before the next is pressed, so that none is held longer than the person held it;
@@ -54,6 +56,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::keycode::{Code, KeySpec, Mods};
 use crate::keymap::KeyMap;
+use crate::stroke::{Stroke, by_sign};
 use crate::typing::{Holds, Level, Typing};
 
 /// The PC keys held at once that it follows.
@@ -116,6 +119,29 @@ enum Modifier {
     With,
 }
 
+/// What a line of the key map names on this phone, by its index.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Place {
+    /// A key.
+    Key(usize),
+    /// A stroke ([`Input::strokes`]).
+    Stroke(usize),
+}
+
+/// What a PC key presses.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Press {
+    /// The key.
+    key: usize,
+    /// The keyboard's modifiers down with it, in the order they go down.
+    with: Vec<usize>,
+    /// How often.
+    times: usize,
+    /// The key for the third signs goes down for it, even where it is down already: the phone counts a key's presses
+    /// from there.
+    anew: bool,
+}
+
 /// What a pointer did that waits for its turn.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Turn {
@@ -143,6 +169,8 @@ pub struct Input {
     map: KeyMap,
     /// What the phone's keyboard types; `None` on a phone without one.
     typing: Option<Typing>,
+    /// What the phone does with several of its keys.
+    strokes: Vec<Stroke>,
     /// How long a press is a short one, machine milliseconds, on a phone that reads one key at a time; `None`: it reads
     /// a key pressed while another is down.
     short_for: Option<u64>,
@@ -202,6 +230,7 @@ impl Input {
                 .collect(),
             map,
             typing: None,
+            strokes: Vec::new(),
             short_for: None,
             modifiers: Vec::new(),
             pressed_at: None,
@@ -231,6 +260,13 @@ impl Input {
     #[must_use]
     pub fn typed_on(mut self, typing: Option<Typing>) -> Input {
         self.typing = typing;
+        self
+    }
+
+    /// The same for a phone that does `strokes` with several of its keys: a line of the key map may name one.
+    #[must_use]
+    pub fn that_does(mut self, strokes: Vec<Stroke>) -> Input {
+        self.strokes = strokes;
         self
     }
 
@@ -311,10 +347,24 @@ impl Input {
         self.kinds[k] == KeyKind::Plug || self.reached.as_ref().is_none_or(|now| now.contains(&k))
     }
 
-    fn lookup(&self, key: KeySpec) -> Option<usize> {
-        let reached = |name: &str| self.key(name).is_some_and(|k| self.reaches(k));
+    /// What a name of the key map is on this phone.
+    fn place(&self, name: &str) -> Option<Place> {
+        let stroke = || self.strokes.iter().position(|s| s.name == name).map(Place::Stroke);
+        self.key(name).map(Place::Key).or_else(stroke)
+    }
+
+    /// Whether a person reaches a key, or every key of a stroke, in the phone's position.
+    fn reaches_place(&self, place: Place) -> bool {
+        match place {
+            Place::Key(k) => self.reaches(k),
+            Place::Stroke(s) => self.strokes[s].keys().all(|k| k < self.names.len() && self.reaches(k)),
+        }
+    }
+
+    fn lookup(&self, key: KeySpec) -> Option<Place> {
+        let reached = |name: &str| self.place(name).is_some_and(|p| self.reaches_place(p));
         let t = self.map.lookup_reached(key, reached)?;
-        self.key(t)
+        self.place(t)
     }
 
     /// What the keyboard types, while a person reaches it.
@@ -368,12 +418,75 @@ impl Input {
         }
     }
 
-    /// The phone key that a PC key presses, and the keyboard's modifiers with it: by the character `typed` where there
-    /// is one, else the key `place` that the key map gives it.
-    fn aim(&self, typed: Option<char>, place: Option<usize>) -> Option<(usize, Level)> {
-        match (typed, self.keyboard_now()) {
-            (Some(sign), Some(t)) => t.aim(sign, place, self.holds(t)).map(|a| (a.key, a.level)),
-            _ => place.map(|k| (k, Level::Held)),
+    /// What a PC key presses: by the character `typed` where there is one, else what the key map gives it (`place`).
+    fn aim(&self, typed: Option<char>, place: Option<Place>) -> Option<Press> {
+        if let (Some(sign), Some(t)) = (typed, self.keyboard_now()) {
+            let holds = self.holds(t);
+            let named = by_sign(sign, Some(holds)).and_then(|name| self.place(name));
+            if let Some(Place::Stroke(s)) = named.filter(|p| self.reaches_place(*p)) {
+                return Some(self.press_stroke(s, Vec::new()));
+            }
+            let key = match place {
+                Some(Place::Key(k)) => Some(k),
+                _ => None,
+            };
+            return t.aim(sign, key, holds).map(|a| self.press_key(t, a.key, a.level));
+        }
+        let held = self.held_modifiers();
+        Some(match place? {
+            Place::Key(key) => Press {
+                key,
+                with: held,
+                times: 1,
+                anew: false,
+            },
+            Place::Stroke(s) => self.press_stroke(s, held),
+        })
+    }
+
+    /// The press of key `key` of the keyboard `t` with its modifiers of `level`.
+    fn press_key(&self, t: &Typing, key: usize, level: Level) -> Press {
+        let mut with = self.held_modifiers();
+        let (shift, third) = match level {
+            Level::Held => {
+                return Press {
+                    key,
+                    with,
+                    times: 1,
+                    anew: false,
+                };
+            }
+            Level::Alone => (false, None),
+            Level::Shift => (true, None),
+            Level::Third(n) => (false, Some(n)),
+            Level::Both(n) => (true, Some(n)),
+        };
+        // the Shift that the person holds, where there is one
+        let own = t.shift.iter().find(|k| with.contains(k)).or(t.shift.first()).copied();
+        with.retain(|k| !t.is_modifier(*k));
+        with.extend(own.filter(|_| shift));
+        with.extend(third.map(|_| t.third));
+        Press {
+            key,
+            with,
+            times: third.unwrap_or(1),
+            anew: third.is_some(),
+        }
+    }
+
+    /// The press of stroke `s` with the keyboard's modifiers `held` besides its own.
+    fn press_stroke(&self, s: usize, mut held: Vec<usize>) -> Press {
+        let stroke = &self.strokes[s];
+        for &k in &stroke.held {
+            if !held.contains(&k) {
+                held.push(k);
+            }
+        }
+        Press {
+            key: stroke.key,
+            with: held,
+            times: usize::from(stroke.times),
+            anew: false,
         }
     }
 
@@ -400,21 +513,18 @@ impl Input {
             self.modifiers_used();
             let place = self.lookup(KeySpec::new(code, mods));
             let on_keyboard = self.keyboard_now().is_some();
-            let modifier = place.filter(|&k| on_keyboard && self.is_modifier(k));
-            let aim = self.aim(typed.filter(|_| modifier.is_none()), place);
+            let modifier = on_keyboard && matches!(place, Some(Place::Key(k)) if self.is_modifier(k));
+            let press = self.aim(typed.filter(|_| !modifier), place);
             self.pc.push(Pc {
                 code,
-                key: aim.map(|(k, _)| k),
-                modifier: modifier.map(|_| Modifier::Alone),
+                key: press.as_ref().map(|p| p.key),
+                modifier: modifier.then_some(Modifier::Alone),
             });
-            let Some((k, level)) = aim else { return false };
-            if self.kinds[k] == KeyKind::Plug {
-                self.plug(k);
-            } else if !on_keyboard {
-                self.make_way(k);
-                self.keyboard(KeyEdge { key: k, down: true });
-            } else if modifier.is_none() {
-                self.stroke(code, k, level);
+            let Some(press) = press else { return false };
+            if self.kinds[press.key] == KeyKind::Plug {
+                self.plug(press.key);
+            } else if !modifier {
+                self.press(code, &press, on_keyboard);
             }
             return true;
         }
@@ -484,37 +594,28 @@ impl Input {
         }
     }
 
-    /// Presses `key` of the keyboard for the PC key `code`, with the keyboard's modifiers of `level`. Where another PC
-    /// key still holds it (two signs of one key, typed fast), that press ends first. The last press of several stays
-    /// down with the PC key.
-    fn stroke(&mut self, code: Code, key: usize, level: Level) {
-        let mut modifiers = self.held_modifiers();
-        let mut times = 1;
-        if let Some(t) = self.typing.as_ref().filter(|_| level != Level::Held) {
-            let shift = t.shift.iter().find(|k| modifiers.contains(k)).or(t.shift.first());
-            let (shift, third) = match level {
-                Level::Alone | Level::Held => (None, None),
-                Level::Shift => (shift.copied(), None),
-                Level::Third(n) => (None, Some((t.third, n))),
-                Level::Both(n) => (shift.copied(), Some((t.third, n))),
-            };
-            modifiers.retain(|k| !t.is_modifier(*k));
-            modifiers.extend(shift);
-            if let Some((third, n)) = third {
-                // the phone counts a key's presses from where this one went down
+    /// Presses what the PC key `code` presses. Where another PC key still holds the same key of the keyboard (two signs
+    /// of one key, typed fast), or it is pressed several times, that press ends first; on number keys two PC keys hold
+    /// one key together. The last press of several stays down with the PC key.
+    fn press(&mut self, code: Code, press: &Press, on_keyboard: bool) {
+        let key = press.key;
+        if on_keyboard {
+            if let Some(third) = self.typing.as_ref().map(|t| t.third).filter(|_| press.anew) {
                 let others: Vec<usize> = self.modifiers.iter().copied().filter(|k| *k != third).collect();
                 self.with(&others);
-                modifiers.push(third);
-                times = n;
             }
+            self.with(&press.with);
+            self.last = Some(code);
+        } else {
+            self.make_way(key);
         }
-        self.with(&modifiers);
-        if let Some(other) = self.pc.iter_mut().find(|p| p.code != code && p.key == Some(key)) {
+        let alone = on_keyboard || press.times > 1;
+        let another = self.pc.iter_mut().find(|p| p.code != code && p.key == Some(key));
+        if let Some(other) = another.filter(|_| alone) {
             other.key = None;
             self.keyboard(KeyEdge { key, down: false });
         }
-        self.last = Some(code);
-        for _ in 1..times {
+        for _ in 1..press.times {
             self.keyboard(KeyEdge { key, down: true });
             self.keyboard(KeyEdge { key, down: false });
         }

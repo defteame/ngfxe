@@ -414,10 +414,11 @@ pub(super) static KEYPAD: Keypad = Keypad {
     telephone_start: Some(TELEPHONE_START),
     second: Fact::c(
         SecondKey::Read,
-        "run:9500 (05.22, two texts of 104 letters typed into a document, each key down until after the next one's \
+        "survey:9500 (05.22, two texts of 104 letters typed into a document, each key down until after the next one's \
          press: all there 40 ms apart and slower; closed, nine digits on its idle screen likewise 60 ms apart and \
          slower) [C:run]",
     ),
+    strokes: super::strokes::STROKES,
 };
 
 #[cfg(test)]

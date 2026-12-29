@@ -999,6 +999,9 @@
           },
           {"colours":[],"id":"generic","installed":false,"kind":"generic","package":"","package_title":"a drawn phone","swatch":null,"title":"","views":[]}
         ],
+        "strokes": [
+          {"key":17,"name":"plus","times":2}
+        ],
         "title": "ngfxe -- Nokia 3100 (RH-19), HWID 2701–2704"
       }
     }

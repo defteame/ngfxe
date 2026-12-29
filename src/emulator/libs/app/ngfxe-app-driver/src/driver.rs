@@ -447,6 +447,7 @@ pub const TRACE_PORTS: [u8; 2] = [0xED, 0xEE];
 fn input_of(face: &Face, map: KeyMap) -> Input {
     Input::new(&face.name_refs(), &face.kinds, map)
         .typed_on(face.typing.as_deref().cloned())
+        .that_does(face.strokes.clone())
         .one_at_a_time(face.one_at_a_time)
 }
 

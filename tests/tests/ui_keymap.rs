@@ -7,6 +7,8 @@
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods};
 use ngfxe_app_model::keymap::{DEFAULT_TEXT, KeyMap, PhoneKeys, WEB_TEXT, parse, web_default_text};
 use ngfxe_app_model::shortcuts::{SHORTCUTS, ShortcutCmd, Table};
+use ngfxe_app_model::stroke::Stroke;
+use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::protocol::KeyChord;
 use ngfxe_app_shell::face;
 
@@ -41,6 +43,8 @@ fn the_builtin_map_is_the_shipped_file() {
 struct Phone {
     product: String,
     names: Vec<String>,
+    /// What it does with several of them.
+    strokes: Vec<Stroke>,
     /// The keys a person presses or plugs in, by index: of a phone with positions a set for each, else all of them.
     reached: Vec<Vec<usize>>,
 }
@@ -72,6 +76,9 @@ fn every_phone() -> Vec<Phone> {
             Phone {
                 product: r["product"].as_str().expect("its product").to_owned(),
                 names,
+                strokes: r
+                    .get("strokes")
+                    .map_or_else(Vec::new, |s| serde_json::from_value(s.clone()).expect("strokes")),
                 reached,
             }
         })
@@ -90,11 +97,17 @@ fn every_key_of_every_phone_has_a_pc_key() {
     for Phone {
         product: phone,
         names,
+        strokes,
         reached,
     } in &phones
     {
         let n: Vec<&str> = names.iter().map(String::as_str).collect();
-        let b = ngfxe_app_shell::keys::Keys::new().check(&web_default_text(), Some(&n), "the test");
+        let face = Face {
+            names: names.clone(),
+            strokes: strokes.clone(),
+            ..Face::default()
+        };
+        let b = ngfxe_app_shell::keys::Keys::new().check(&web_default_text(), Some(&face.targets()), "the test");
         assert!(
             b.errors.is_empty() && b.notes.is_empty(),
             "{phone}: {:?} {:?}",

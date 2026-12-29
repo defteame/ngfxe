@@ -564,6 +564,42 @@ impl KeySigns {
     }
 }
 
+/// Something a phone does with several of its keys, or with one pressed twice, by a name of its own ([`Keypad::strokes`]):
+/// what a computer has a key or a sign for and the phone has none, such as Home or `+`. A key alone may have a second
+/// name so, for what it is to a person and not what its phone writes on it: `kb-program-1` is the first program key of
+/// any phone with a keyboard.
+#[derive(Clone, Copy, Debug)]
+pub struct Stroke {
+    /// Its name, which no key of the set has.
+    pub name: &'static str,
+    /// The keys held for it, by their names, in the order they go down.
+    pub held: &'static [&'static str],
+    /// The key pressed.
+    pub key: &'static str,
+    /// How often, one after the other.
+    pub times: u8,
+    /// How that is known.
+    pub ev: Ev,
+}
+
+impl Stroke {
+    /// A key pressed once with others held.
+    pub const fn with(name: &'static str, held: &'static [&'static str], key: &'static str, ev: Ev) -> Stroke {
+        Stroke {
+            name,
+            held,
+            key,
+            times: 1,
+            ev,
+        }
+    }
+
+    /// Whether it is a second name of a key alone.
+    pub const fn is_name(&self) -> bool {
+        self.held.is_empty() && self.times == 1
+    }
+}
+
 /// A key set, in script order. A key's index is its session id (`KeyId`), frozen in replay logs.
 #[derive(Clone, Copy, Debug)]
 pub struct Keypad {
@@ -595,6 +631,8 @@ pub struct Keypad {
     /// What its software makes of a key pressed while another is down: an app gives it the keys of a fast typist so
     /// that it reads them all.
     pub second: Fact<SecondKey>,
+    /// What the phone does with several of its keys, by name ([`Stroke`]), at most once each.
+    pub strokes: &'static [Stroke],
 }
 
 /// The press of the power key that switches a phone's telephone on at a start, and what comes of it, milliseconds of the
@@ -651,6 +689,7 @@ impl Keypad {
         power: Keypad::POWER,
         telephone_start: None,
         second: Fact::c(SecondKey::Read, "a set of no keys"),
+        strokes: &[],
     };
 
     /// The time of a phone whose software looks at the power key early in every start: one second.
@@ -685,6 +724,18 @@ impl Keypad {
         "survey:boards (nine digits on the idle screen, each pressed before the last one was up: 1, 3, 5, 7 and 9 are \
          read; 0 held for 700 ms types 0, for 900 ms it opens the browser) [C:run]",
     );
+
+    /// The plus sign of a phone with number keys: star pressed twice.
+    pub const PLUS: Stroke = Stroke {
+        name: "plus",
+        held: &[],
+        key: "*",
+        times: 2,
+        ev: Ev::s(
+            "survey:boards (on the idle screen star, star again 100, 200 or 400 ms after it, then 3, 8 and 0: +380 \
+             stands there; star once and 3, 8: *38) [C:run]",
+        ),
+    };
 
     /// A key by name.
     pub fn key(&self, name: &str) -> Option<&'static Key> {
@@ -1019,6 +1070,6 @@ impl DigestRecord for Key {
 
 digest_fields!(Keypad {
     keys => "keys"
-} skip { start_hold_ms, off_hold_ms, power, telephone_start, second, titles, places, nav, typing });
+} skip { start_hold_ms, off_hold_ms, power, telephone_start, second, strokes, titles, places, nav, typing });
 
 digest_record!(KeyWire, Key);

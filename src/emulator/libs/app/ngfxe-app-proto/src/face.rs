@@ -37,6 +37,8 @@ use serde::{Deserialize, Serialize};
 
 use ngfxe_app_model::content::{SendWay, SendsFiles};
 use ngfxe_app_model::input::KeyKind;
+use ngfxe_app_model::keymap::Targets;
+use ngfxe_app_model::stroke::Stroke;
 use ngfxe_app_model::typing::Typing;
 
 pub use crate::glass::{FaceGlass, GlassDetail};
@@ -272,6 +274,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub typing: Option<Box<Typing>>,
+    /// What it does with several of its keys, by a name that a line of the key map may have too (Home on a keyboard
+    /// without a Home key). Omitted where it does nothing so.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Stroke>>", optional))]
+    pub strokes: Vec<Stroke>,
     /// The screen's visible columns (the main display's: [`Face::displays`]' first).
     pub lcd_w: u16,
     /// Its visible rows.
@@ -974,6 +981,21 @@ impl Face {
     #[must_use]
     pub fn name_refs(&self) -> Vec<&str> {
         self.names.iter().map(String::as_str).collect()
+    }
+
+    /// What the lines of a key map may name on the phone.
+    #[must_use]
+    pub fn targets(&self) -> Targets {
+        let presses = |s: &Stroke| {
+            s.is_name_of()
+                .and_then(|k| self.names.get(k))
+                .unwrap_or(&s.name)
+                .clone()
+        };
+        Targets {
+            phone: self.names.clone(),
+            strokes: self.strokes.iter().map(|s| (s.name.clone(), presses(s))).collect(),
+        }
     }
 
     /// A key's index by name.

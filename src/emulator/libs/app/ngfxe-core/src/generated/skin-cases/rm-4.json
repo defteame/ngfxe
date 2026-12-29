@@ -967,6 +967,9 @@
           },
           {"colours":[],"id":"generic","installed":false,"kind":"generic","package":"","package_title":"a drawn phone","swatch":null,"title":"","views":[]}
         ],
+        "strokes": [
+          {"key":15,"name":"plus","times":2}
+        ],
         "title": "ngfxe -- Nokia 2300 (RM-4), HWID 0532-0572",
         "titles": ["Navi key",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
       }

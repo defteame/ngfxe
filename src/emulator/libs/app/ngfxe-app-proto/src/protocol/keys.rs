@@ -19,7 +19,7 @@ pub struct KeyChord {
     pub code: String,
     /// The modifiers with it: Shift 1, Ctrl 2, Alt 4, Meta 8.
     pub mods: u8,
-    /// The phone key it presses (the board's name).
+    /// The phone key it presses, or what the phone does with several (the board's name: `Face.names`, `Face.strokes`).
     pub target: String,
     /// As people read it (`Ctrl+S`, `5`, `NumpadMultiply`).
     pub text: String,
@@ -74,21 +74,14 @@ impl KeyBindings {
     /// The bindings of `map` with the shortcut table `shortcuts` (the errors and notes of the text read after).
     #[must_use]
     pub fn of(map: &KeyMap, shortcuts: &Table, source: &str) -> KeyBindings {
-        let built_in = if map.keyboard.is_empty() {
-            Vec::new()
-        } else {
-            KeyMap::builtin().keyboard
-        };
-        let same = |a: &Entry, b: &Entry| a.key == b.key && a.target == b.target;
         let chord = |keyboard: bool| {
-            let built_in = &built_in;
             move |e: &Entry| KeyChord {
                 code: e.key.code.to_string(),
                 mods: e.key.mods.bits(),
                 target: e.target.clone(),
                 text: e.key.friendly(),
                 keyboard,
-                own: keyboard && !built_in.iter().any(|b| same(b, e)),
+                own: keyboard && e.own,
             }
         };
         KeyBindings {

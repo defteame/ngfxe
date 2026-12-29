@@ -13,8 +13,9 @@
 //! alone. A window shortcut still counts it, but for the phone's own Ctrl and Chr
 //! ([`Typing::claims`](crate::typing::Typing::claims)): held with a key the phone has, both are the phone's, whose
 //! programs have commands and whose keys have signs on them, and the window's commands are in its menus. A key the phone
-//! lacks stays the window's with them, so that it is not the browser's. The character a key types, which such a phone is
-//! given too, the page adds (`ngfxe-app-proto`'s `verdict`, [`crate::typing`]); this rule goes by the key.
+//! lacks, that types nothing there either, stays the window's with them, so that it is not the browser's. The character
+//! a key types, which such a phone is given too, the page adds (`ngfxe-app-proto`'s `verdict`, [`crate::typing`]); this
+//! rule goes by the key.
 
 use crate::command::PhoneCmd;
 use crate::keycode::{Code, KeySpec, Mods};
@@ -111,6 +112,9 @@ pub struct TapKeys<'a> {
     /// Whether the key map gives a key to a modifier of the phone's that claims the keys held with it
     /// ([`Typing::claims`](crate::typing::Typing::claims)), where a person reaches it.
     pub claims: &'a dyn Fn(Code) -> bool,
+    /// Whether the key pressed types a character that presses something on the phone's keyboard ([`crate::typing`]),
+    /// whatever the key map gives it.
+    pub types: bool,
 }
 
 /// What the tap does with one key edge.
@@ -136,7 +140,7 @@ pub fn tap_key_in(
     text_focus: bool,
 ) -> TapAction {
     held.edge(code, down);
-    let phones = phone_shows && !text_focus && held.holds(keys.claims) && (keys.bound)(code);
+    let phones = phone_shows && !text_focus && held.holds(keys.claims) && (keys.types || (keys.bound)(code));
     if down
         && !repeat
         && !phones
@@ -183,6 +187,7 @@ mod tests {
             shortcuts,
             bound: &|_| false,
             claims: &|_| false,
+            types: false,
         }
     }
 
@@ -283,6 +288,7 @@ mod tests {
             shortcuts: &native,
             bound: &own,
             claims: &|c| matches!(c, Code::ControlLeft | Code::AltRight),
+            types: false,
         };
         let mut h = Held::default();
         let mut edge = |code, down| tap_key_in(keys, &mut h, code, down, false, true, false);
@@ -309,6 +315,15 @@ mod tests {
         );
         let _ = edge(Code::KeyS, false);
         assert_eq!(edge(Code::Minus, true), TapAction::Shortcut(ShortcutCmd::ZoomOut));
+        let _ = edge(Code::Minus, false);
+        let typed = TapKeys { types: true, ..keys };
+        let mut with_ctrl = Held::default();
+        with_ctrl.edge(Code::ControlLeft, true);
+        assert_eq!(
+            tap_key_in(typed, &mut with_ctrl, Code::Minus, true, false, true, false),
+            key(Code::Minus, Mods::NONE, true),
+            "a sign of the phone's, wherever the PC has it"
+        );
         let _ = edge(Code::ControlLeft, false);
         let _ = edge(Code::AltRight, true);
         assert_eq!(edge(Code::F4, true), key(Code::F4, Mods::NONE, true), "the phone's Chr");

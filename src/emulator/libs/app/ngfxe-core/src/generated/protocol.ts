@@ -2385,6 +2385,11 @@ one_at_a_time?: number,
  */
 typing?: Typing,
 /**
+ * What it does with several of its keys, by a name that a line of the key map may have too (Home on a keyboard
+ * without a Home key). Omitted where it does nothing so.
+ */
+strokes?: Array<Stroke>,
+/**
  * The screen's visible columns (the main display's: [`Face::displays`]' first).
  */
 lcd_w: number,
@@ -4046,7 +4051,7 @@ code: string,
  */
 mods: number,
 /**
- * The phone key it presses (the board's name).
+ * The phone key it presses, or what the phone does with several (the board's name: `Face.names`, `Face.strokes`).
  */
 target: string,
 /**
@@ -7602,6 +7607,28 @@ busy?: string | null, };
 export type StoreChoice = "auto" | "opfs" | "idb" | "memory";
 
 /**
+ * Something the phone does with several of its keys, or with one pressed more than once; its keys by their index in the
+ * board's key set.
+ */
+export type Stroke = {
+/**
+ * Its name.
+ */
+name: string,
+/**
+ * The keys held for it, in the order they go down. Omitted where there are none.
+ */
+held?: Array<number>,
+/**
+ * The key pressed.
+ */
+key: number,
+/**
+ * How often, one after the other. Omitted where it is once.
+ */
+times?: number, };
+
+/**
  * The table ([`crate::protocol::Event::Firmware`]).
  */
 export type Support = {
@@ -8853,6 +8880,41 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "keyboard": true
     },
     {
+      "code": "Home",
+      "mods": 0,
+      "target": "kb-home",
+      "text": "Home",
+      "keyboard": true
+    },
+    {
+      "code": "End",
+      "mods": 0,
+      "target": "kb-end",
+      "text": "End",
+      "keyboard": true
+    },
+    {
+      "code": "PageUp",
+      "mods": 0,
+      "target": "kb-page-up",
+      "text": "PageUp",
+      "keyboard": true
+    },
+    {
+      "code": "PageDown",
+      "mods": 0,
+      "target": "kb-page-down",
+      "text": "PageDown",
+      "keyboard": true
+    },
+    {
+      "code": "Delete",
+      "mods": 0,
+      "target": "kb-delete",
+      "text": "Delete",
+      "keyboard": true
+    },
+    {
       "code": "F1",
       "mods": 0,
       "target": "cba1",
@@ -8883,56 +8945,56 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
     {
       "code": "Digit1",
       "mods": 4,
-      "target": "kb-desk",
+      "target": "kb-program-1",
       "text": "Alt+1",
       "keyboard": true
     },
     {
       "code": "Digit2",
       "mods": 4,
-      "target": "kb-telephone",
+      "target": "kb-program-2",
       "text": "Alt+2",
       "keyboard": true
     },
     {
       "code": "Digit3",
       "mods": 4,
-      "target": "kb-messaging",
+      "target": "kb-program-3",
       "text": "Alt+3",
       "keyboard": true
     },
     {
       "code": "Digit4",
       "mods": 4,
-      "target": "kb-web",
+      "target": "kb-program-4",
       "text": "Alt+4",
       "keyboard": true
     },
     {
       "code": "Digit5",
       "mods": 4,
-      "target": "kb-contacts",
+      "target": "kb-program-5",
       "text": "Alt+5",
       "keyboard": true
     },
     {
       "code": "Digit6",
       "mods": 4,
-      "target": "kb-documents",
+      "target": "kb-program-6",
       "text": "Alt+6",
       "keyboard": true
     },
     {
       "code": "Digit7",
       "mods": 4,
-      "target": "kb-calendar",
+      "target": "kb-program-7",
       "text": "Alt+7",
       "keyboard": true
     },
     {
       "code": "Digit8",
       "mods": 4,
-      "target": "kb-myown",
+      "target": "kb-program-8",
       "text": "Alt+8",
       "keyboard": true
     }

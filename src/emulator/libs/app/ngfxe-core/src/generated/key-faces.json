@@ -6,6 +6,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
     "nav": "pad",
+    "strokes": [{"key":19,"name":"plus","times":2}],
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -15,6 +16,7 @@
     "names": ["volup","voldown","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","rsk","*","0","#","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "strokes": [{"key":17,"name":"plus","times":2}],
     "lcd_w": 84,
     "lcd_h": 48
   },
@@ -25,6 +27,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
     "nav": "pad",
+    "strokes": [{"key":19,"name":"plus","times":2}],
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -36,6 +39,7 @@
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
     "titles": ["Menu",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
     "places": [null,{"half":"lower","on":"beside","side":"left"},{"half":"upper","on":"beside","side":"right"},{"half":"lower","on":"beside","side":"right"},null,null,null,null,null,null,null,null,null,null,null,null,{"half":"upper","on":"beside","side":"left"},null,null,null,null],
+    "strokes": [{"key":13,"name":"plus","times":2}],
     "lcd_w": 96,
     "lcd_h": 65
   },
@@ -46,6 +50,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
     "nav": "pad",
+    "strokes": [{"key":17,"name":"plus","times":2}],
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -56,6 +61,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
     "nav": "pad",
+    "strokes": [{"key":19,"name":"plus","times":2}],
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -66,6 +72,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
     "nav": "pad",
+    "strokes": [{"key":17,"name":"plus","times":2}],
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -76,6 +83,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],["power"],[],[],[],[],[],[],[],[],[],[],[],[],["charger"],["headset"],["hook"],["sim_out"]],
     "nav": "pad",
+    "strokes": [{"key":17,"name":"plus","times":2}],
     "lcd_w": 98,
     "lcd_h": 70
   },
@@ -86,6 +94,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
     "nav": "stick",
+    "strokes": [{"key":19,"name":"plus","times":2}],
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -96,6 +105,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
     "nav": "pad",
+    "strokes": [{"key":19,"name":"plus","times":2}],
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -108,6 +118,7 @@
     "titles": ["Navi key",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
     "places": [null,{"half":"upper","on":"beside","side":"left"},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,{"half":"upper","on":"beside","side":"right"},null,null,null,null],
     "nav": "pad",
+    "strokes": [{"key":15,"name":"plus","times":2}],
     "lcd_w": 96,
     "lcd_h": 65
   },
@@ -118,6 +129,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"],["usb_cable"]],
     "nav": "pad",
+    "strokes": [{"key":19,"name":"plus","times":2}],
     "lcd_w": 128,
     "lcd_h": 128
   },
@@ -128,6 +140,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
     "nav": "stick",
+    "strokes": [{"key":4,"name":"plus","times":2}],
     "lcd_w": 176,
     "lcd_h": 208
   },
@@ -138,6 +151,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"],["usb_cable"]],
     "nav": "pad",
+    "strokes": [{"key":4,"name":"plus","times":2}],
     "lcd_w": 176,
     "lcd_h": 208
   },
@@ -150,6 +164,7 @@
     "places": [null,null,null,null,null,null,null,{"on":"display","side":"right","slot":0},{"on":"display","side":"right","slot":1},{"on":"display","side":"right","slot":2},{"on":"display","side":"right","slot":3},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,{"on":"keyboard","row":0,"rows":1,"start":0,"width":13},{"on":"keyboard","row":0,"rows":1,"start":13,"width":13},{"on":"keyboard","row":0,"rows":1,"start":26,"width":13},{"on":"keyboard","row":0,"rows":1,"start":39,"width":13},{"on":"keyboard","row":0,"rows":1,"start":52,"width":13},{"on":"keyboard","row":0,"rows":1,"start":65,"width":13},{"on":"keyboard","row":0,"rows":1,"start":78,"width":13},{"on":"keyboard","row":0,"rows":1,"start":91,"width":13},{"on":"keyboard","row":1,"rows":1,"start":0,"width":8},{"on":"keyboard","row":1,"rows":1,"start":8,"width":8},{"on":"keyboard","row":1,"rows":1,"start":16,"width":8},{"on":"keyboard","row":1,"rows":1,"start":24,"width":8},{"on":"keyboard","row":1,"rows":1,"start":32,"width":8},{"on":"keyboard","row":1,"rows":1,"start":40,"width":8},{"on":"keyboard","row":1,"rows":1,"start":48,"width":8},{"on":"keyboard","row":1,"rows":1,"start":56,"width":8},{"on":"keyboard","row":1,"rows":1,"start":64,"width":8},{"on":"keyboard","row":1,"rows":1,"start":72,"width":8},{"on":"keyboard","row":1,"rows":1,"start":80,"width":8},{"on":"keyboard","row":1,"rows":1,"start":88,"width":8},{"on":"keyboard","row":1,"rows":1,"start":96,"width":8},{"on":"keyboard","row":2,"rows":1,"start":0,"width":8},{"on":"keyboard","row":2,"rows":1,"start":8,"width":8},{"on":"keyboard","row":2,"rows":1,"start":16,"width":8},{"on":"keyboard","row":2,"rows":1,"start":24,"width":8},{"on":"keyboard","row":2,"rows":1,"start":32,"width":8},{"on":"keyboard","row":2,"rows":1,"start":40,"width":8},{"on":"keyboard","row":2,"rows":1,"start":48,"width":8},{"on":"keyboard","row":2,"rows":1,"start":56,"width":8},{"on":"keyboard","row":2,"rows":1,"start":64,"width":8},{"on":"keyboard","row":2,"rows":1,"start":72,"width":8},{"on":"keyboard","row":2,"rows":1,"start":80,"width":8},{"on":"keyboard","row":3,"rows":1,"start":0,"width":8},{"on":"keyboard","row":3,"rows":1,"start":8,"width":8},{"on":"keyboard","row":3,"rows":1,"start":16,"width":8},{"on":"keyboard","row":3,"rows":1,"start":24,"width":8},{"on":"keyboard","row":3,"rows":1,"start":32,"width":8},{"on":"keyboard","row":3,"rows":1,"start":40,"width":8},{"on":"keyboard","row":3,"rows":1,"start":48,"width":8},{"on":"keyboard","row":3,"rows":1,"start":56,"width":8},{"on":"keyboard","row":3,"rows":1,"start":64,"width":8},{"on":"keyboard","row":3,"rows":1,"start":72,"width":8},{"on":"keyboard","row":2,"rows":1,"start":88,"width":8},{"on":"keyboard","row":2,"rows":2,"start":96,"width":8},{"on":"keyboard","row":4,"rows":1,"start":0,"width":8},{"on":"keyboard","row":4,"rows":1,"start":8,"width":8},{"on":"keyboard","row":4,"rows":1,"start":16,"width":8},{"on":"keyboard","row":4,"rows":1,"start":24,"width":8},{"on":"keyboard","row":4,"rows":1,"start":32,"width":8},{"on":"keyboard","row":4,"rows":1,"start":40,"width":8},{"on":"keyboard","row":4,"rows":1,"start":48,"width":8},{"on":"keyboard","row":4,"rows":1,"start":56,"width":8},{"on":"keyboard","row":5,"rows":1,"start":16,"width":8},{"on":"keyboard","row":5,"rows":1,"start":24,"width":8},{"on":"keyboard","row":4,"rows":1,"start":72,"width":8},{"on":"keyboard","row":3,"rows":1,"start":80,"width":8},{"on":"keyboard","row":3,"rows":1,"start":88,"width":8},{"on":"keyboard","row":4,"rows":1,"start":96,"width":8},{"on":"keyboard","row":5,"rows":1,"start":0,"width":8},{"on":"keyboard","row":5,"rows":1,"start":8,"width":8},{"on":"keyboard","row":5,"rows":1,"start":96,"width":8},{"on":"keyboard","row":5,"rows":1,"start":32,"width":24},{"on":"keyboard","row":4,"rows":1,"start":64,"width":8},{"on":"keyboard","row":5,"rows":1,"start":64,"width":8},{"on":"keyboard","row":5,"rows":1,"start":56,"width":8},{"on":"keyboard","row":5,"rows":1,"start":72,"width":8},{"on":"keyboard","part":"centre","row":4,"rows":2,"start":80,"width":16},{"on":"keyboard","part":"left","row":4,"rows":2,"start":80,"width":16},{"on":"keyboard","part":"right","row":4,"rows":2,"start":80,"width":16},{"on":"keyboard","part":"up","row":4,"rows":2,"start":80,"width":16},{"on":"keyboard","part":"down","row":4,"rows":2,"start":80,"width":16},null],
     "nav": "pad",
     "typing": {"ctrl":89,"keys":[{"alone":"1","key":40,"shift":"!"},{"alone":"2","key":41,"shift":"@"},{"alone":"3","key":42,"shift":"#"},{"alone":"4","key":43,"shift":"$","third":"€"},{"alone":"5","key":44,"shift":"%","third":"^"},{"alone":"6","key":45,"shift":"-","third":"_"},{"alone":"7","key":46,"shift":"&"},{"alone":"8","key":47,"shift":"*"},{"alone":"9","key":48,"shift":"(","third":"{"},{"alone":"0","key":49,"shift":")","third":"}"},{"alone":"=","key":50,"shift":"+"},{"alone":"q","key":53,"shift":"Q"},{"alone":"w","key":54,"shift":"W"},{"alone":"e","both":"ÉÈÊËĘĚ","key":55,"shift":"E","third":"éèêëęě"},{"alone":"r","both":"ŘŔ","key":56,"shift":"R","third":"řŕ"},{"alone":"t","both":"ŤÞ","key":57,"shift":"T","third":"ťþ"},{"alone":"y","both":"ÝŸ","key":58,"shift":"Y","third":"ýÿ"},{"alone":"u","both":"ÚÙÛÜŮŰ","key":59,"shift":"U","third":"úùûüůű"},{"alone":"i","both":"ÍÌÎÏİ","key":60,"shift":"I","third":"íìîïı"},{"alone":"o","both":"ÓÒÔÖÕØŐŒ","key":61,"shift":"O","third":"óòôöõøőœ"},{"alone":"p","key":62,"shift":"P"},{"alone":"[","key":73,"shift":"]","third":"|"},{"alone":"a","both":"ÁÀÂÄÃÆÅĄ","key":64,"shift":"A","third":"áàâäãæåą"},{"alone":"s","both":"ŠŚŞ","key":65,"shift":"S","third":"šśşß"},{"alone":"d","both":"ĎÐ","key":66,"shift":"D","third":"ďð"},{"alone":"f","key":67,"shift":"F"},{"alone":"g","both":"Ğ","key":68,"shift":"G","third":"ğ"},{"alone":"h","key":69,"shift":"H"},{"alone":"j","key":70,"shift":"J"},{"alone":"k","key":71,"shift":"K"},{"alone":"l","both":"ŁĹ","key":72,"shift":"L","third":"łĺ"},{"alone":";","key":86,"shift":":"},{"alone":"'","key":87,"shift":"\"","third":"~"},{"alone":"z","both":"ŽŹŻ","key":76,"shift":"Z","third":"žźż"},{"alone":"x","key":77,"shift":"X"},{"alone":"c","both":"ÇĆČ","key":78,"shift":"C","third":"çćč"},{"alone":"v","key":79,"shift":"V"},{"alone":"b","key":80,"shift":"B"},{"alone":"n","both":"ÑŃŇ","key":81,"shift":"N","third":"ñńň"},{"alone":"m","key":82,"shift":"M"},{"alone":"/","key":85,"shift":"?","third":"\\"},{"alone":",","key":83,"shift":"<"},{"alone":".","key":84,"shift":">"},{"alone":" ","key":92}],"programs":[31,32,33,34,35,36,37,38],"shift":[75,88],"third":90,"third_apart_ms":210},
+    "strokes": [{"key":28,"name":"plus","times":2},{"held":[90],"key":98,"name":"kb-home"},{"held":[90],"key":99,"name":"kb-end"},{"held":[90],"key":100,"name":"kb-page-up"},{"held":[90],"key":101,"name":"kb-page-down"},{"held":[89,90],"key":98,"name":"kb-text-start"},{"held":[89,90],"key":99,"name":"kb-text-end"},{"held":[89],"key":95,"name":"kb-word-left"},{"held":[89],"key":96,"name":"kb-word-right"},{"held":[89],"key":93,"name":"kb-paragraph-up"},{"held":[89],"key":94,"name":"kb-paragraph-down"},{"held":[75],"key":51,"name":"kb-delete"},{"held":[90],"key":93,"name":"kb-zoom-in"},{"held":[90],"key":94,"name":"kb-zoom-out"},{"key":31,"name":"kb-program-1"},{"key":32,"name":"kb-program-2"},{"key":33,"name":"kb-program-3"},{"key":34,"name":"kb-program-4"},{"key":35,"name":"kb-program-5"},{"key":36,"name":"kb-program-6"},{"key":37,"name":"kb-program-7"},{"key":38,"name":"kb-program-8"}],
     "lcd_w": 640,
     "lcd_h": 200,
     "poses": [{"displays":[1],"hold":"upright","id":"closed","keys":[0,5,6,11,12,13,14,15,16,17,19,20,21,22,23,24,25,26,27,28,29,30],"next":[1],"sensed":true,"title":"Closed"},{"displays":[0],"hold":"right","id":"open","keys":[7,8,9,10,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101],"next":[0],"sensed":true,"title":"Open","unanswered":[0]}]

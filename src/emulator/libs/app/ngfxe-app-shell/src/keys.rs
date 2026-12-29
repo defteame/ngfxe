@@ -11,11 +11,12 @@
 //! with a note only where the line is the person's own, not the built-in map's. A text with an error is not used: the
 //! previous map stays, and the bindings carry the errors.
 
-use ngfxe_app_model::keymap::{self, KeyMap, PhoneKeys};
+use ngfxe_app_model::keymap::{self, KeyMap, PhoneKeys, Targets};
 use ngfxe_app_proto::protocol::KeyBindings;
 use ngfxe_catalogue::CATALOGUE;
 
-/// The key vocabulary: every name a registered board's keypad calls a key, each once, in the catalogue's order.
+/// The key vocabulary: every name a registered board's keypad calls a key, or what its phone does with several, each
+/// once, in the catalogue's order.
 #[must_use]
 pub fn vocabulary() -> Vec<&'static str> {
     let mut out: Vec<&'static str> = Vec::new();
@@ -23,9 +24,14 @@ pub fn vocabulary() -> Vec<&'static str> {
         let Some(pad) = ngfxe_catalogue::face::keypad(b) else {
             continue;
         };
-        for k in pad.keys {
-            if !out.contains(&k.name) {
-                out.push(k.name);
+        for name in pad
+            .keys
+            .iter()
+            .map(|k| k.name)
+            .chain(pad.strokes.iter().map(|s| s.name))
+        {
+            if !out.contains(&name) {
+                out.push(name);
             }
         }
     }
@@ -91,18 +97,24 @@ impl Keys {
 
     /// The phone's keys a text is judged against, among the vocabulary and the built-in map's names: the map is one for
     /// every phone ngfxe has, those of a family this build leaves out too.
-    fn parse(&self, text: &str, phone: Option<&[&str]>) -> keymap::Parsed {
+    fn parse(&self, text: &str, phone: Option<&Targets>) -> keymap::Parsed {
+        let Some(phone) = phone else {
+            return keymap::parse(text, None, self.macos);
+        };
         let built_in = KeyMap::builtin();
         let mut known: Vec<&str> = vocabulary();
         let lines = built_in.entries.iter().chain(&built_in.keyboard);
         known.extend(lines.map(|e| e.target.as_str()));
-        keymap::parse(text, phone.map(|p| PhoneKeys::among(p, &known)), self.macos)
+        let names: Vec<&str> = phone.phone.iter().map(String::as_str).collect();
+        let strokes: Vec<(&str, &str)> = phone.strokes.iter().map(|(n, k)| (n.as_str(), k.as_str())).collect();
+        let keys = PhoneKeys::among(&names, &known).that_does(&strokes);
+        keymap::parse(text, Some(keys), self.macos)
     }
 
     /// Reads key-map text as the web reads it (against `phone`, the running phone's keys, when one runs) and uses it
     /// when it has no error; `place` says where the map comes from, for people. The text is kept either way; a text
     /// with errors at the start leaves the built-in map in use.
-    pub fn read(&mut self, text: String, phone: Option<&[&str]>, place: &str) -> Read {
+    pub fn read(&mut self, text: String, phone: Option<&Targets>, place: &str) -> Read {
         let parsed = self.parse(&text, phone);
         let in_use = if self.map.is_empty() {
             KeyBindings::web_default(self.macos)
@@ -126,7 +138,7 @@ impl Keys {
     /// What a text would make, neither kept nor used (an editor as its text changes): its bindings (against `phone`'s
     /// keys when one runs, as a write would be) with its errors and notes.
     #[must_use]
-    pub fn check(&self, text: &str, phone: Option<&[&str]>, place: &str) -> KeyBindings {
+    pub fn check(&self, text: &str, phone: Option<&Targets>, place: &str) -> KeyBindings {
         let parsed = self.parse(text, phone);
         let mut b = KeyBindings::of(&parsed.map, &parsed.shortcuts, place);
         b.errors.clone_from(&parsed.errors);
@@ -140,9 +152,18 @@ mod tests {
     use super::*;
     use ngfxe_app_model::keycode::{KeySpec, Mods};
 
+    /// A phone with these keys.
+    fn phone_of(names: &[&str]) -> Targets {
+        Targets {
+            phone: names.iter().map(|n| (*n).to_owned()).collect(),
+            strokes: Vec::new(),
+        }
+    }
+
     /// A phone with every key of the vocabulary but `drop`.
-    fn without(drop: &[&str]) -> Vec<&'static str> {
-        vocabulary().into_iter().filter(|k| !drop.contains(k)).collect()
+    fn without(drop: &[&str]) -> Targets {
+        let left: Vec<&str> = vocabulary().into_iter().filter(|k| !drop.contains(k)).collect();
+        phone_of(&left)
     }
 
     /// Before any key-map text is read, a phone opens with the map the page is told: the web's built-in map (Escape,
@@ -180,9 +201,11 @@ mod tests {
         for b in CATALOGUE.boards() {
             let pad = ngfxe_catalogue::face::keypad(b).expect("a keypad");
             let names: Vec<&str> = pad.keys.iter().map(|k| k.name).collect();
+            let card = ngfxe_catalogue::card::board_card(b.id).expect("a card");
+            let phone = crate::face::face_of(&card, None, "").targets();
             let mut keys = Keys::new();
-            let checked = keys.check(&keymap::web_default_text(), Some(&names), "the test");
-            let r = keys.read(keymap::web_default_text(), Some(&names), "the test");
+            let checked = keys.check(&keymap::web_default_text(), Some(&phone), "the test");
+            let r = keys.read(keymap::web_default_text(), Some(&phone), "the test");
             for said in [&checked, &r.bindings] {
                 assert!(said.errors.is_empty(), "{}: {:?}", b.id, said.errors);
                 assert!(said.notes.is_empty(), "{}: {:?}", b.id, said.notes);
@@ -270,7 +293,7 @@ mod tests {
     /// in it: the map is used, and a person's own line for that key is left out with a note.
     #[test]
     fn a_built_in_line_for_a_key_no_registered_board_has_is_no_error() {
-        let phone = ["1", "lsk"];
+        let phone = phone_of(&["1", "lsk"]);
         let mut keys = Keys::new();
         let own = KeyMap::builtin();
         let theirs = own

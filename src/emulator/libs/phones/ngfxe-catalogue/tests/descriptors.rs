@@ -49,8 +49,8 @@ use ngfxe_desc::{
     Endpoint, Ev, Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, GlassDetail, GlassLook, ImageIdentity,
     ImageRole, IrPart, Key, KeyPlace, KeySeat, KeySigns, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link,
     LinkKind, MemPackage, NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, OmapSubsystemFacts, PackageRule,
-    PanelPart, Part, PartRef, PenPace, Pose, PowerKey, Product, RamDie, RfPart, Role, SiliconRev, SocFacts, Tag,
-    Typing, Variant,
+    PanelPart, Part, PartRef, PenPace, Pose, PowerKey, Product, RamDie, RfPart, Role, SiliconRev, SocFacts, Stroke,
+    Tag, Typing, Variant,
 };
 use ngfxe_desc::{
     AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, HallSwitchPart, KeyControllerPart, MmcInterfacePart,
@@ -469,6 +469,7 @@ impl Walker {
             power,
             telephone_start,
             second,
+            strokes,
         } = keys;
         // a board without a key set has no power key to hold
         if !keys.is_empty() {
@@ -531,6 +532,29 @@ impl Walker {
             if let KeyPlace::Keyboard { width, rows, .. } = place {
                 assert!(*width > 0 && *rows > 0, "{id}: key '{name}' of no size");
             }
+        }
+        // what it does with several keys: on keys of the set, each once, under a name that no key has
+        for (i, s) in strokes.iter().enumerate() {
+            let Stroke {
+                name,
+                held,
+                key,
+                times,
+                ev,
+            } = s;
+            self.ev(&format!("{id}.keys.strokes.{name}"), ev);
+            assert!(*times > 0, "{id}: '{name}' presses nothing");
+            for k in held.iter().chain([key]) {
+                assert!(
+                    keys.iter().any(|x| x.name == *k),
+                    "{id}: '{name}' is made with key '{k}', which the set has not"
+                );
+            }
+            assert!(!held.contains(key), "{id}: '{name}' presses a key that it holds");
+            assert!(
+                !keys.iter().any(|k| k.name == *name) && !strokes[..i].iter().any(|t| t.name == *name),
+                "{id}: two of the name '{name}'"
+            );
         }
         // a keyboard's signs: on keys of the set, each key once, each sign on one key, in one way
         if let Some(Typing {

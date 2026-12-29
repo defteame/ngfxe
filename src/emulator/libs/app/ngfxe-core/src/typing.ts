@@ -58,6 +58,15 @@ export interface Holds {
   third: boolean;
 }
 
+/** What the phone does with several of its keys that a sign stands for, by its name (`stroke::by_sign`): with the phone's
+ *  Ctrl held plus and minus zoom. */
+export function strokeOfSign(sign: string, holds: Holds): string | undefined {
+  if (!holds.ctrl) {
+    return undefined;
+  }
+  return sign === "-" ? "kb-zoom-out" : sign === "+" || sign === "=" ? "kb-zoom-in" : undefined;
+}
+
 /** What a character presses on the phone (`typing::Typing::aim`): a key, with the letter typed in the stead of another
  *  alphabet's (`instead`), or nothing. `place`: the phone key the key map gives the computer's. */
 export function aimOf(typing: Typing, sign: string, place: number | null, holds: Holds): { instead?: string } | null {

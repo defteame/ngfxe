@@ -5,7 +5,7 @@
 
 use ngfxe_app_model::command::{Notice, PhoneCmd};
 use ngfxe_app_model::gateway::{NO_RELAY_GATEWAY, relay_socket};
-use ngfxe_app_model::keymap;
+use ngfxe_app_model::keymap::{self, Targets};
 use ngfxe_app_model::options::PhoneOptions;
 use ngfxe_app_model::recent::Recent;
 use ngfxe_app_proto::protocol::{Capability, Event, PROTOCOL, StorageSilence, StoreChoice, envelope};
@@ -199,7 +199,7 @@ pub(super) async fn hello(
 
 /// Reads key-map text as the web reads it, checked against `targets` (the running phone's keys), and uses it when it
 /// has no error (the running phone too); the page gets the text and the bindings either way.
-pub(super) fn use_keymap(w: &Shared, text: String, targets: Option<&[&str]>) {
+pub(super) fn use_keymap(w: &Shared, text: String, targets: Option<&Targets>) {
     // the shell's `Keys::read`, both hosts' one rule (a stored map with errors at the start leaves the built-in one)
     let read = w.borrow_mut().keys.read(text.clone(), targets, KEYMAP_PLACE);
     if let Some(map) = read.map
@@ -222,9 +222,8 @@ pub(super) fn use_keymap(w: &Shared, text: String, targets: Option<&[&str]>) {
 pub(in crate::web) fn check_keymap(w: &Shared, text: &str, req: Option<u32>) {
     let b = {
         let wb = w.borrow();
-        let names = wb.phone.as_ref().map(|p| p.face().names.clone());
-        let refs: Option<Vec<&str>> = names.as_ref().map(|n| n.iter().map(String::as_str).collect());
-        wb.keys.check(text, refs.as_deref(), KEYMAP_PLACE)
+        let targets = wb.phone.as_ref().map(|p| p.face().targets());
+        wb.keys.check(text, targets.as_ref(), KEYMAP_PLACE)
     };
     answer_to(w, req, Event::KeymapChecked(Box::new(b)));
 }
@@ -238,9 +237,8 @@ pub(super) async fn write_config(w: &Shared, name: String, text: String) {
         return;
     }
     if name == KEYMAP_FILE {
-        let names = w.borrow().phone.as_ref().map(|p| p.face().names.clone());
-        let refs: Option<Vec<&str>> = names.as_ref().map(|n| n.iter().map(String::as_str).collect());
-        use_keymap(w, text, refs.as_deref());
+        let targets = w.borrow().phone.as_ref().map(|p| p.face().targets());
+        use_keymap(w, text, targets.as_ref());
     } else {
         post(w, Event::Config { name, text: Some(text) });
     }

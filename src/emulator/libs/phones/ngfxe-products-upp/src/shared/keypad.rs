@@ -129,6 +129,7 @@ pub static KEYPAD_22: Keypad = Keypad {
     power: Keypad::POWER,
     telephone_start: None,
     second: Keypad::SECOND_READ,
+    strokes: &[Keypad::PLUS],
 };
 
 /// A key's one wire, for the sets' tests.

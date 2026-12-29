@@ -867,6 +867,41 @@
           "keyboard": true
         },
         {
+          "code": "Home",
+          "mods": 0,
+          "target": "kb-home",
+          "text": "Home",
+          "keyboard": true
+        },
+        {
+          "code": "End",
+          "mods": 0,
+          "target": "kb-end",
+          "text": "End",
+          "keyboard": true
+        },
+        {
+          "code": "PageUp",
+          "mods": 0,
+          "target": "kb-page-up",
+          "text": "PageUp",
+          "keyboard": true
+        },
+        {
+          "code": "PageDown",
+          "mods": 0,
+          "target": "kb-page-down",
+          "text": "PageDown",
+          "keyboard": true
+        },
+        {
+          "code": "Delete",
+          "mods": 0,
+          "target": "kb-delete",
+          "text": "Delete",
+          "keyboard": true
+        },
+        {
           "code": "F1",
           "mods": 0,
           "target": "cba1",
@@ -897,56 +932,56 @@
         {
           "code": "Digit1",
           "mods": 4,
-          "target": "kb-desk",
+          "target": "kb-program-1",
           "text": "Alt+1",
           "keyboard": true
         },
         {
           "code": "Digit2",
           "mods": 4,
-          "target": "kb-telephone",
+          "target": "kb-program-2",
           "text": "Alt+2",
           "keyboard": true
         },
         {
           "code": "Digit3",
           "mods": 4,
-          "target": "kb-messaging",
+          "target": "kb-program-3",
           "text": "Alt+3",
           "keyboard": true
         },
         {
           "code": "Digit4",
           "mods": 4,
-          "target": "kb-web",
+          "target": "kb-program-4",
           "text": "Alt+4",
           "keyboard": true
         },
         {
           "code": "Digit5",
           "mods": 4,
-          "target": "kb-contacts",
+          "target": "kb-program-5",
           "text": "Alt+5",
           "keyboard": true
         },
         {
           "code": "Digit6",
           "mods": 4,
-          "target": "kb-documents",
+          "target": "kb-program-6",
           "text": "Alt+6",
           "keyboard": true
         },
         {
           "code": "Digit7",
           "mods": 4,
-          "target": "kb-calendar",
+          "target": "kb-program-7",
           "text": "Alt+7",
           "keyboard": true
         },
         {
           "code": "Digit8",
           "mods": 4,
-          "target": "kb-myown",
+          "target": "kb-program-8",
           "text": "Alt+8",
           "keyboard": true
         }
@@ -1964,6 +1999,41 @@
           "keyboard": true
         },
         {
+          "code": "Home",
+          "mods": 0,
+          "target": "kb-home",
+          "text": "Home",
+          "keyboard": true
+        },
+        {
+          "code": "End",
+          "mods": 0,
+          "target": "kb-end",
+          "text": "End",
+          "keyboard": true
+        },
+        {
+          "code": "PageUp",
+          "mods": 0,
+          "target": "kb-page-up",
+          "text": "PageUp",
+          "keyboard": true
+        },
+        {
+          "code": "PageDown",
+          "mods": 0,
+          "target": "kb-page-down",
+          "text": "PageDown",
+          "keyboard": true
+        },
+        {
+          "code": "Delete",
+          "mods": 0,
+          "target": "kb-delete",
+          "text": "Delete",
+          "keyboard": true
+        },
+        {
           "code": "F1",
           "mods": 0,
           "target": "cba1",
@@ -1994,56 +2064,56 @@
         {
           "code": "Digit1",
           "mods": 4,
-          "target": "kb-desk",
+          "target": "kb-program-1",
           "text": "Alt+1",
           "keyboard": true
         },
         {
           "code": "Digit2",
           "mods": 4,
-          "target": "kb-telephone",
+          "target": "kb-program-2",
           "text": "Alt+2",
           "keyboard": true
         },
         {
           "code": "Digit3",
           "mods": 4,
-          "target": "kb-messaging",
+          "target": "kb-program-3",
           "text": "Alt+3",
           "keyboard": true
         },
         {
           "code": "Digit4",
           "mods": 4,
-          "target": "kb-web",
+          "target": "kb-program-4",
           "text": "Alt+4",
           "keyboard": true
         },
         {
           "code": "Digit5",
           "mods": 4,
-          "target": "kb-contacts",
+          "target": "kb-program-5",
           "text": "Alt+5",
           "keyboard": true
         },
         {
           "code": "Digit6",
           "mods": 4,
-          "target": "kb-documents",
+          "target": "kb-program-6",
           "text": "Alt+6",
           "keyboard": true
         },
         {
           "code": "Digit7",
           "mods": 4,
-          "target": "kb-calendar",
+          "target": "kb-program-7",
           "text": "Alt+7",
           "keyboard": true
         },
         {
           "code": "Digit8",
           "mods": 4,
-          "target": "kb-myown",
+          "target": "kb-program-8",
           "text": "Alt+8",
           "keyboard": true
         }
@@ -3617,6 +3687,166 @@
       ]
     },
     {
+      "name": "the keys that only a computer has are what the phone does with several of its own: Home, Delete",
+      "macos": false,
+      "phone": true,
+      "keyboard": true,
+      "steps": [
+        {
+          "code": "Home",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Home",
+                "mods": 0,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Home",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Home",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ShiftLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ShiftLeft",
+                "mods": 0,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Home",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Home",
+                "mods": 0,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Home",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Home",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ShiftLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ShiftLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Delete",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Delete",
+                "mods": 0,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Delete",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Delete",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Chr and Shift with a key the phone has are the phone's; the other Alt and Shift are the window's",
       "macos": false,
       "phone": true,
@@ -5152,6 +5382,212 @@
               {
                 "cmd": "key",
                 "code": "KeyZ",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ControlLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ControlLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "with the phone's Ctrl plus, equals and minus are its zoom, wherever the computer has them (US, German)",
+      "macos": false,
+      "phone": true,
+      "keyboard": true,
+      "steps": [
+        {
+          "code": "ControlLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ControlLeft",
+                "mods": 0,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Equal",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "=",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Equal",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "="
+              }
+            ]
+          }
+        },
+        {
+          "code": "Equal",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Equal",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Minus",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "-",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Minus",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "-"
+              }
+            ]
+          }
+        },
+        {
+          "code": "Minus",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Minus",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "NumpadAdd",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "+",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "NumpadAdd",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "+"
+              }
+            ]
+          }
+        },
+        {
+          "code": "NumpadAdd",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "NumpadAdd",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Slash",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "typed": "-",
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Slash",
+                "mods": 0,
+                "down": true,
+                "repeat": false,
+                "typed": "-"
+              }
+            ]
+          }
+        },
+        {
+          "code": "Slash",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Slash",
                 "mods": 0,
                 "down": false,
                 "repeat": false

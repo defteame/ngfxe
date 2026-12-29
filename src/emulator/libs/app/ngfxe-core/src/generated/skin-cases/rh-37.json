@@ -4549,6 +4549,9 @@
           },
           {"colours":[],"id":"generic","installed":false,"kind":"generic","package":"","package_title":"a drawn phone","swatch":null,"title":"","views":[]}
         ],
+        "strokes": [
+          {"key":17,"name":"plus","times":2}
+        ],
         "title": "ngfxe -- Nokia 3220 (RH-37), HWID 6253"
       }
     }

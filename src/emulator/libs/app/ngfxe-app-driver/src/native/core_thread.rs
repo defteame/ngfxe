@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use ngfxe_app_files::Chosen;
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState};
 use ngfxe_app_model::files::FolderHeld;
-use ngfxe_app_model::keymap;
+use ngfxe_app_model::keymap::{self, Targets};
 use ngfxe_app_model::options::PhoneOptions;
 use ngfxe_app_model::recent::{Recent, path_same};
 use ngfxe_app_model::store::layout::KEYMAP_FILE;
@@ -1016,7 +1016,7 @@ impl Core {
 
     /// Key-map text read as the web reads it and used when it has no error (the shell's `Keys::read`, both hosts'
     /// rule): a running phone takes the new map; the page gets the text and the bindings either way.
-    fn use_keymap(&mut self, text: String, targets: Option<&[&str]>) {
+    fn use_keymap(&mut self, text: String, targets: Option<&Targets>) {
         let place = self.keymap_place();
         let read = self.keys.read(text.clone(), targets, &place);
         if let Some(map) = read.map {
@@ -1030,9 +1030,8 @@ impl Core {
     }
 
     fn check_keymap(&self, text: &str) {
-        let names = self.phone.as_ref().map(|p| p.face().names.clone());
-        let refs: Option<Vec<&str>> = names.as_ref().map(|n| n.iter().map(String::as_str).collect());
-        let b = self.keys.check(text, refs.as_deref(), &self.keymap_place());
+        let targets = self.phone.as_ref().map(|p| p.face().targets());
+        let b = self.keys.check(text, targets.as_ref(), &self.keymap_place());
         self.post(&Event::KeymapChecked(Box::new(b)));
     }
 
@@ -1090,9 +1089,8 @@ impl Core {
             self.notice(Notice::error(format!("{} NOT written: {e}", path.display())));
             return;
         }
-        let names = self.phone.as_ref().map(|p| p.face().names.clone());
-        let refs: Option<Vec<&str>> = names.as_ref().map(|n| n.iter().map(String::as_str).collect());
-        self.use_keymap(text, refs.as_deref());
+        let targets = self.phone.as_ref().map(|p| p.face().targets());
+        self.use_keymap(text, targets.as_ref());
     }
 
     fn save_recent(&self) {

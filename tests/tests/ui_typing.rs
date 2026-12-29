@@ -13,7 +13,9 @@ use std::collections::BTreeMap;
 use ngfxe_app_model::input::{Input, KeyEdge, KeyKind, MIN_HOLD_MS, PRESS_APART_MS};
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods, W3C_NAMES};
 use ngfxe_app_model::keymap::{self, KeyMap, PhoneKeys};
+use ngfxe_app_model::stroke::Stroke;
 use ngfxe_app_model::typing::{ACCENT, KeySigns, Typing};
+use ngfxe_app_proto::face::Face;
 
 /// The positions of the one phone with a keyboard.
 const CLOSED: usize = 0;
@@ -34,6 +36,8 @@ struct Phone {
     names: Vec<String>,
     kinds: Vec<KeyKind>,
     typing: Option<Typing>,
+    /// What it does with several of its keys.
+    strokes: Vec<Stroke>,
     /// The keys a person reaches in each position; empty where they are all reached at once.
     poses: Vec<Vec<usize>>,
 }
@@ -49,6 +53,9 @@ fn every_phone() -> Vec<Phone> {
         typing: r
             .get("typing")
             .map(|t| serde_json::from_value(t.clone()).expect("the signs of its keys")),
+        strokes: r
+            .get("strokes")
+            .map_or_else(Vec::new, |s| serde_json::from_value(s.clone()).expect("strokes")),
         poses: r.get("poses").map_or_else(Vec::new, |p| {
             let keys = |p: &serde_json::Value| serde_json::from_value(p["keys"].clone()).expect("key numbers");
             p.as_array().expect("positions").iter().map(keys).collect()
@@ -75,7 +82,17 @@ impl Phone {
         let built_in = KeyMap::builtin();
         let lines = built_in.entries.iter().chain(&built_in.keyboard);
         let known: Vec<&str> = lines.map(|e| e.target.as_str()).chain(names.iter().copied()).collect();
-        let parsed = keymap::parse(text, Some(PhoneKeys::among(&names, &known)), false);
+        let face = Face {
+            names: self.names.clone(),
+            strokes: self.strokes.clone(),
+            ..Face::default()
+        };
+        let targets = face.targets();
+        let strokes: Vec<(&str, &str)> = (targets.strokes.iter())
+            .map(|(name, presses)| (name.as_str(), presses.as_str()))
+            .collect();
+        let keys = PhoneKeys::among(&names, &known).that_does(&strokes);
+        let parsed = keymap::parse(text, Some(keys), false);
         assert!(parsed.is_ok(), "{}: {:?}", self.product, parsed.errors);
         parsed.map
     }
@@ -83,7 +100,9 @@ impl Phone {
     /// The translator of this phone in its position `pose`, with the key map `text`.
     fn input(&self, text: &str, pose: Option<usize>) -> Input {
         let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
-        let mut input = Input::new(&names, &self.kinds, self.map(text)).typed_on(self.typing.clone());
+        let mut input = Input::new(&names, &self.kinds, self.map(text))
+            .typed_on(self.typing.clone())
+            .that_does(self.strokes.clone());
         input.set_reached(pose.map(|p| self.poses[p].as_slice()));
         input
     }
@@ -462,6 +481,76 @@ fn a_held_shift_is_the_phones_where_the_sign_needs_it() {
     // German: Shift+7 types /, which the phone has alone; Shift+minus types ?, which it has with Shift
     desk.types(&layouts["German"], "AB/CD?_E", Pace::Over);
     assert_eq!(desk.read(), "AB/CD?_E");
+}
+
+/// A phone's keys as its edges name them: `name+` down, `name-` up.
+fn spelt(phone: &Phone, edges: &[KeyEdge]) -> String {
+    let edge = |e: &KeyEdge| format!("{}{}", phone.names[e.key], if e.down { '+' } else { '-' });
+    edges.iter().map(edge).collect::<Vec<_>>().join(" ")
+}
+
+/// The keys that only a computer has press what does their work on the phone, by its own data: the modifiers for it go
+/// down before the key and are up after it, those that the person holds stay with it, and a second one in a row is
+/// pressed alike. With the phone's Ctrl plus and minus zoom, which is another key's work: Ctrl is up for it.
+#[test]
+fn home_delete_and_the_zoom_are_the_phones_own_strokes() {
+    let phone = communicator();
+    let press = |held: &[Code], code: Code, typed: Option<char>| {
+        let mut input = phone.input(&keymap::web_default_text(), Some(OPEN));
+        let mut now = 0;
+        let mut edges = Vec::new();
+        let mut step = |input: &mut Input, code: Code, typed: Option<char>, down: bool| {
+            assert!(input.pc_key(code, Mods::NONE, typed, down, false), "{code}");
+            for _ in 0..100 {
+                now += 5;
+                input.tick(now);
+            }
+            edges.extend(input.take_edges());
+        };
+        for &c in held {
+            step(&mut input, c, None, true);
+        }
+        for _ in 0..2 {
+            step(&mut input, code, typed, true);
+            step(&mut input, code, None, false);
+        }
+        for &c in held {
+            step(&mut input, c, None, false);
+        }
+        assert!(!input.any_down(), "{code}: a key stays down");
+        spelt(&phone, &edges)
+    };
+    let twice = |once: &str| format!("{once} {once}");
+    let (ctrl, shift) = (Code::ControlLeft, Code::ShiftLeft);
+    for (code, key) in [
+        (Code::Home, "kb-stick-left"),
+        (Code::End, "kb-stick-right"),
+        (Code::PageUp, "kb-stick-up"),
+        (Code::PageDown, "kb-stick-down"),
+    ] {
+        let once = format!("kb-func+ {key}+ {key}- kb-func-");
+        assert_eq!(press(&[], code, None), twice(&once), "{code}");
+    }
+    assert_eq!(
+        press(&[], Code::Delete, None),
+        twice("kb-lshift+ kb-backspace+ kb-backspace- kb-lshift-")
+    );
+    // the ends of a text, and a selection to one; the modifier held stays down between the two
+    let ends = |held: &str| {
+        let once = "kb-func+ kb-stick-left+ kb-stick-left- kb-func-";
+        format!("{held}+ {once} {once} {held}-")
+    };
+    assert_eq!(press(&[ctrl], Code::Home, None), ends("kb-ctrl"));
+    assert_eq!(press(&[shift], Code::Home, None), ends("kb-lshift"));
+    for (code, sign, key) in [
+        (Code::Equal, '+', "kb-up"),
+        (Code::Equal, '=', "kb-up"),
+        (Code::Slash, '-', "kb-down"),
+        (Code::NumpadSubtract, '-', "kb-down"),
+    ] {
+        let once = format!("kb-func+ {key}+ {key}- kb-func-");
+        assert_eq!(press(&[ctrl], code, Some(sign)), twice(&once), "{sign}");
+    }
 }
 
 /// The phone's Ctrl with a letter is its command by the letter, and another alphabet's by its place.

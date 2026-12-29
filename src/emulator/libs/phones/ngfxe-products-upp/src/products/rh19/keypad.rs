@@ -100,6 +100,7 @@ pub static KEYPAD_RH19: Keypad = Keypad {
          left out, whose key is pressed while 4 is down; 0 held for 700 ms types 0, for 800 ms it opens the browser) \
          [C:run]",
     ),
+    strokes: &[Keypad::PLUS],
 };
 
 #[cfg(test)]

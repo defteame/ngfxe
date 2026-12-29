@@ -201,6 +201,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
     ),
     telephone_start: None,
     second: Fact::Unknown("nothing was typed fast on it: it has no keys for digits or letters"),
+    strokes: &[],
 };
 
 #[cfg(test)]

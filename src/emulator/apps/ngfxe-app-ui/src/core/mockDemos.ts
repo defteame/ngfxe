@@ -292,6 +292,7 @@ export function communicatorOf(face: Face): Face {
   const cover = face.names.flatMap((name, k) => (face.kinds[k] === "press" && name !== "hook" ? [k] : []));
   const power = face.functions.flatMap((of, k) => (of.includes("power") ? [k] : []));
   const names = [...face.names, ...inside.map(([n]) => n)];
+  const typing = typingOf(names);
   return {
     ...face,
     names,
@@ -303,7 +304,9 @@ export function communicatorOf(face: Face): Face {
     lcd_h: 200,
     displays: COMMUNICATOR_DISPLAYS.map((d) => ({ ...d })),
     form: "communicator",
-    typing: typingOf(names),
+    typing,
+    // the key map's lines name the program keys by their order
+    strokes: (typing.programs ?? []).map((key, i) => ({ name: `kb-program-${String(i + 1)}`, key })),
     power_key: "telephone",
     poses: [
       { id: "closed", title: "Closed", sensed: true, hold: "upright", displays: [1], keys: cover, next: [1] },

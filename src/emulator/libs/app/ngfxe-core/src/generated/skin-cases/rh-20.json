@@ -2164,6 +2164,9 @@
           },
           {"colours":[],"id":"generic","installed":false,"kind":"generic","package":"","package_title":"a drawn phone","swatch":null,"title":"","views":[]}
         ],
+        "strokes": [
+          {"key":19,"name":"plus","times":2}
+        ],
         "title": "ngfxe -- Nokia 6220 (RH-20), HWID 0901"
       }
     }

@@ -17,7 +17,7 @@ use alloc::vec::Vec;
 
 use ngfxe_desc::{
     Abilities, Board, CableLists, ConnectorKind, Fact, GlassColours, GlassGrain, GlassShadow, Key, KeySigns, Keypad,
-    LcdView, NetProgram, Node, Part, PartRef, Pose, Product, RadioSystem, Role, SecondKey, Typing,
+    LcdView, NetProgram, Node, Part, PartRef, Pose, Product, RadioSystem, Role, SecondKey, Stroke, Typing,
 };
 
 use crate::catalogue::Catalogue;
@@ -64,6 +64,9 @@ pub struct BoardFace {
     pub one_at_a_time: Option<u32>,
     /// What its keyboard types ([`Keypad::typing`]); `None` for a phone without a key for each letter.
     pub typing: Option<FaceTyping>,
+    /// What it does with several of its keys, by name ([`Keypad::strokes`]), and its keyboard's keys that open a program
+    /// each, by their order (`kb-program-1`).
+    pub strokes: Vec<FaceStroke>,
     /// Whether each key is a plug ([`Key::is_plug`]: the charger, a headset, the SIM out of its holder), in the same
     /// order.
     pub plugs: Vec<bool>,
@@ -114,6 +117,19 @@ pub struct FaceTyping {
     pub programs: Vec<usize>,
     /// The keys that type a sign, each with its signs.
     pub keys: Vec<(usize, KeySigns)>,
+}
+
+/// What a phone does with several of its keys ([`ngfxe_desc::Stroke`]), each key by its index in [`BoardFace::keys`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FaceStroke {
+    /// Its name.
+    pub name: &'static str,
+    /// The keys held for it, in the order they go down.
+    pub held: Vec<usize>,
+    /// The key pressed.
+    pub key: usize,
+    /// How often.
+    pub times: u8,
 }
 
 /// One display of a phone.
@@ -541,6 +557,7 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
             Some(SecondKey::Read) | None => None,
         },
         typing: pad.typing.as_ref().and_then(|t| typing_of(t, keys)),
+        strokes: strokes_of(pad),
         plugs: keys.iter().map(Key::is_plug).collect(),
         lcd: main.size,
         displays,
@@ -568,6 +585,45 @@ fn typing_of(t: &Typing, keys: &[Key]) -> Option<FaceTyping> {
         ctrl: t.ctrl.and_then(at),
         programs: t.programs.iter().filter_map(|name| at(name)).collect(),
         keys: t.keys.iter().filter_map(|k| Some((at(k.name)?, *k))).collect(),
+    })
+}
+
+/// The names of a keyboard's keys that open a program each ([`Typing::programs`]), by their order: the key map's, which
+/// serves every phone, whatever the programs are.
+const PROGRAMS: [&str; 8] = [
+    "kb-program-1",
+    "kb-program-2",
+    "kb-program-3",
+    "kb-program-4",
+    "kb-program-5",
+    "kb-program-6",
+    "kb-program-7",
+    "kb-program-8",
+];
+
+/// What a phone does with several of its keys, and the names of those that open a program.
+fn strokes_of(pad: &Keypad) -> Vec<FaceStroke> {
+    let programs = pad.typing.iter().flat_map(|t| PROGRAMS.iter().zip(t.programs));
+    let named = programs.filter_map(|(name, program)| {
+        Some(FaceStroke {
+            name,
+            held: Vec::new(),
+            key: pad.keys.iter().position(|k| k.name == *program)?,
+            times: 1,
+        })
+    });
+    let strokes = pad.strokes.iter().filter_map(|s| stroke_of(s, pad.keys));
+    strokes.chain(named).collect()
+}
+
+/// A stroke on the set `keys`, its keys by their index; `None` where the set lacks one of them.
+fn stroke_of(s: &Stroke, keys: &[Key]) -> Option<FaceStroke> {
+    let at = |name: &&str| keys.iter().position(|k| k.name == *name);
+    Some(FaceStroke {
+        name: s.name,
+        held: s.held.iter().map(at).collect::<Option<_>>()?,
+        key: at(&s.key)?,
+        times: s.times,
     })
 }
 

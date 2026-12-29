@@ -979,7 +979,7 @@ pub(in crate::web) async fn power_on(
     // the key map as stored, checked against this phone's keys (the built-in one if it has errors, which the page is
     // told)
     let text = w.borrow().keys.text();
-    use_keymap(w, text, Some(&face.name_refs()));
+    use_keymap(w, text, Some(&face.targets()));
     let map = w.borrow().keys.map();
     // the person's live media kept only where the page's core was made by a log-taking tool's test entry (read before
     // the launch, which awaits the folder's apps: no borrow held across it)
