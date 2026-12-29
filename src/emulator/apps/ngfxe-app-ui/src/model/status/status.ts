@@ -51,12 +51,13 @@ export function netOf(s: Pick<PhoneStatus, "net" | "telephone">): PhoneStatus["n
 /** The status card's rows in order, and the steps. `relay`: the site's gateway as the web core last reported it (shown
  *  beside the internet's line while a problem lasts). `secondCore`: a second core was asked for (`?secondcore=on`), so
  *  how long the phone has run on it is a row. `dark`: it charges a battery too empty to start (`./emptyBattery.ts`),
- *  so it is off, whatever its power says. */
+ *  so it is off, whatever its power says. `stands`: the phone has failed, so it has no speed. */
 export function statusRows(
   s: PhoneStatus,
   relay: RelayHealth | null = null,
   secondCore = false,
   dark = false,
+  stands = false,
 ): StatusRow[] {
   const rows: StatusRow[] = [];
   const on = s.powered && !dark;
@@ -113,7 +114,9 @@ export function statusRows(
   }
   // the speed, as its choice is named (`Realtime`, `Unlimited`)
   const speed = SPEED.title;
-  if (s.paused) {
+  if (stands) {
+    rows.push({ label: speed, value: "—", tone: "dim" });
+  } else if (s.paused) {
     rows.push({ label: speed, value: "Paused", tone: "warn" });
   } else if (s.offscreen) {
     rows.push({ label: speed, value: `${SPEED.unlimited}, offscreen`, tone: "text" });

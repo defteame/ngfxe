@@ -22,14 +22,16 @@ import { SpeedMeter } from "../meters/SpeedMeter";
 /** Where a meter stands: the desktop's status bar or the phone's status line. */
 export type MeterPlace = "bar" | "line";
 
-/** What a meter is drawn from: the phone's status, the DSP, the place's room, where the sound goes, and the place
- *  itself. */
+/** What a meter is drawn from: the phone's status, the DSP, the place's room, where the sound goes, the place itself,
+ *  and whether the phone has failed. */
 export interface MeterProps {
   status: PhoneStatus;
   dsp: DspMode;
   shape: BarShape;
   sound: SoundOut;
   place: MeterPlace;
+  /** The phone has failed: nothing of it runs. */
+  failed: boolean;
 }
 
 /** This device's camera or microphone is the phone's now. */
@@ -42,8 +44,9 @@ const unsavedNow = ({ status }: Pick<MeterProps, "status">) => notKept(status) !
  *  lamps while either is in use, and to *Not saved*: the speed and what is live or wrong first, on one line. */
 const roomBeside = (p: MeterProps) => p.place !== "line" || p.shape.cell || !(liveNow(p) || unsavedNow(p));
 
-/** Where not even the network has room beside the controls, the speed gives way to what is live or wrong too. */
-const speedBeside = (p: MeterProps) => p.shape.network || !(liveNow(p) || unsavedNow(p));
+/** Where not even the network has room beside the controls, the speed gives way to what is live or wrong too. A failed
+ *  phone has none: its last figure would look as if it ran on. */
+const speedBeside = (p: MeterProps) => !p.failed && (p.shape.network || !(liveNow(p) || unsavedNow(p)));
 
 /** A meter's registration: the kit's slot, its group, and whether it shows now (none: always). */
 export type Meter = Slot<MeterPlace, MeterProps> & {

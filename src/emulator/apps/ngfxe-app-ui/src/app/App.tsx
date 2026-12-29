@@ -137,7 +137,7 @@ function AppBody() {
   const dsp = useApp((s) => s.dsp);
   // the running phone's name (its face's title for a phone with none), with its speed
   const title = useApp((s) =>
-    s.phone ? titleOf(phoneName(s, s.phone.key) ?? s.phone.face.title, s.phone.status) : undefined,
+    s.phone ? titleOf(phoneName(s, s.phone.key) ?? s.phone.face.title, s.phone) : undefined,
   );
   const running = title !== undefined;
   const route = useApp((s) => s.route);

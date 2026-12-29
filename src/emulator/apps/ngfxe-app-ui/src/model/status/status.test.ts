@@ -77,6 +77,8 @@ describe("the status card", () => {
     expect(rows[6]?.bars).toBe(4);
     expect(statusRows({ ...s, speed_pct: 73 })[8]).toMatchObject({ value: "73 % of real time", tone: "warn" });
     expect(statusRows({ ...s, speed_pct: 73, fast: true })[8]?.value).toBe("Unlimited (73 %)");
+    // a failed phone has none: the last one measured would look as if it ran on
+    expect(statusRows({ ...s, speed_pct: 73 }, null, false, false, true)[8]).toMatchObject({ value: "—", tone: "dim" });
     expect(statusRows({ ...s, paused: true })[8]?.value).toBe("Paused");
     expect(statusRows({ ...s, battery_cell: true, battery_permille: 805, charger: true })[5]?.value).toBe(
       "80.5 %, charger in",

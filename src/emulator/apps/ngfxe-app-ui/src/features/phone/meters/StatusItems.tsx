@@ -28,12 +28,14 @@ const CELLS: Readonly<Record<string, string>> = {
 
 /** The phone's status: the meters registered for `place` (`../registry/meters.tsx`); the desktop status bar's (`bar`)
  *  in `shape`, a rule between groups; the phone status line's (`line`) in a row with none. `sound`: where the phone's
- *  sound goes (the sound indicator's icon and words); `meters`: the registrations (a test may add one). */
+ *  sound goes (the sound indicator's icon and words); `failed`: the phone has failed, so no speed; `meters`: the
+ *  registrations (a test may add one). */
 export function StatusItems({
   status,
   dsp,
   shape,
   sound = "on",
+  failed = false,
   place = "bar",
   column = false,
   meters = METERS,
@@ -42,12 +44,13 @@ export function StatusItems({
   dsp: DspMode;
   shape: BarShape;
   sound?: SoundOut;
+  failed?: boolean;
   place?: MeterPlace;
   /** A compact cluster two to a row (the status over the controls on a sideways phone's window). */
   column?: boolean;
   meters?: readonly Meter[];
 }) {
-  const props: MeterProps = { status, dsp, shape, sound, place };
+  const props: MeterProps = { status, dsp, shape, sound, place, failed };
   const shown = slotsIn(place, meters).filter((m) => m.shows?.(props) ?? true);
   return (
     <div

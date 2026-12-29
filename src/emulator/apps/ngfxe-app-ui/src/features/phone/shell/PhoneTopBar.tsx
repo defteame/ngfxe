@@ -106,7 +106,7 @@ const MenuToggle = memo(function MenuToggle({ shown }: { shown: boolean }) {
  *  badge alone, carrying the click and the name). */
 function Name({ phone, shows }: { phone: PhoneSession; shows: boolean }) {
   const store = useAppStore();
-  const title = titleOf(phone.face.title, phone.status);
+  const title = titleOf(phone.face.title, phone);
   const name = useApp((s) => phoneName(s, phone.key));
   const label = name ?? title;
   const pill = <StatePill phone={phone} />;

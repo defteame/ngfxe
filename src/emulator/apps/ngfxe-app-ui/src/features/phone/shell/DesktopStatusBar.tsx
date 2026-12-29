@@ -20,7 +20,7 @@ import { keyTitle } from "../../../model/skin/keys";
 import { StatusItems } from "../meters/StatusItems";
 import { notKept } from "../../../model/status/storageWords";
 import { relayItem } from "../../../model/status/relayWords";
-import { clockText, soundOut } from "../../../model/status/status";
+import { clockText, failed, soundOut } from "../../../model/status/status";
 import { stepsShort } from "../../../model/status/meterWords";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useBarFit } from "./useBarFit";
@@ -198,7 +198,7 @@ export function DesktopStatusBar({
         <>
           {/* where the hint is not shown, the status keeps to the bar's right end */}
           {shape.hint ? null : <span className="flex-1" aria-hidden="true" />}
-          <StatusItems status={phone.status} dsp={dsp} shape={shape} sound={out} />
+          <StatusItems status={phone.status} dsp={dsp} shape={shape} sound={out} failed={failed(phone.state)} />
         </>
       ) : null}
       {/* a development build's diagnostics mark: the bar's last item, before what joins its end */}

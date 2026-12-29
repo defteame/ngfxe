@@ -79,6 +79,23 @@ function shown(el: Element | null): string {
   return copy.textContent.replace(/\s+/g, " ").trim();
 }
 
+describe("a phone that has failed", () => {
+  it("has no speed in the bar: its last figure would look as if it ran on", async () => {
+    const h = await phone();
+    const meters = () => must(document.querySelector<HTMLElement>("[data-meters]"));
+    act(() => {
+      h.store.setState((s) => ({ phone: s.phone && { ...s.phone, status: { ...s.phone.status, speed_pct: 100 } } }));
+    });
+    expect(shown(meters().querySelector("[data-speed]"))).toBe("100 %");
+    act(() => {
+      h.store.setState((s) => ({ phone: s.phone && { ...s.phone, state: { ended: "the machine halted" } } }));
+    });
+    expect(meters().querySelector("[data-speed]")).toBeNull();
+    // what else the bar has stays
+    expect(meters().querySelector("[data-net]")).not.toBeNull();
+  });
+});
+
 describe("the stage", () => {
   it("holds the phone and nothing else: no status panel, no pill", async () => {
     await phone();

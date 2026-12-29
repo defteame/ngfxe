@@ -54,7 +54,7 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
   if (tab && lastTab !== section) setLastTab(section);
   const back = sectionOf(lastTab);
   const [more, setMore] = useState(false);
-  const title = name ?? titleOf(phone.face.title, phone.status);
+  const title = name ?? titleOf(phone.face.title, phone);
   const state = phoneState(phone);
   /** What a head action opens, opened as the sheet closes (one overlay at a time). */
   const then = (f: () => void) => () => {

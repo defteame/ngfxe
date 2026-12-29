@@ -6,6 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createMockCore, DEMO_BEHAVIOUR } from "../core/mock";
+import type { PhoneState, PhoneStatus } from "../core/types";
 import { phoneTitle, titleOf } from "../model/options/dsp";
 import { fakeDeps, running, started, wait } from "../test/harness";
 import type { MediaDeps } from "./state";
@@ -75,16 +76,16 @@ describe("the DSP", () => {
     const p = h.store.getState().phone;
     expect(p).not.toBeNull();
     if (!p) return;
-    expect(titleOf(p.face.title, { ...p.status, speed_pct: 24, paused: false })).toBe(
-      `${phoneTitle(p.face.title)} · 24 %`,
-    );
+    const title = (status: Partial<PhoneStatus>, state: PhoneState = "running") =>
+      titleOf(p.face.title, { state, status: { ...p.status, ...status } });
+    expect(title({ speed_pct: 24, paused: false })).toBe(`${phoneTitle(p.face.title)} · 24 %`);
     // the core's title in the page's words: the em dash, not the program's name at its head
     expect(phoneTitle("ngfxe -- Nokia 6220 (RH-20) -- RH-20 V a4.08")).toBe("Nokia 6220 (RH-20) — RH-20 V a4.08");
     // the DSP is named nowhere in the title now; paused, the title says so in place of the speed
-    expect(titleOf(p.face.title, { ...p.status, speed_pct: 100, paused: false })).not.toMatch(/DSP|LLE|HLE/);
-    expect(titleOf(p.face.title, { ...p.status, speed_pct: 100, paused: true })).toBe(
-      `${phoneTitle(p.face.title)} · paused`,
-    );
+    expect(title({ speed_pct: 100, paused: false })).not.toMatch(/DSP|LLE|HLE/);
+    expect(title({ speed_pct: 100, paused: true })).toBe(`${phoneTitle(p.face.title)} · paused`);
+    // a failed phone has none: the last one measured would look as if it ran on
+    expect(title({ speed_pct: 100, paused: false }, { ended: "z" })).toBe(phoneTitle(p.face.title));
   });
 
   it("offers each sound kept whole to save instead of saving it at once", async () => {

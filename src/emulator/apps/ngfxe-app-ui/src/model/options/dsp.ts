@@ -10,8 +10,9 @@
 import { DSP_RUNNING } from "@ngfxe/core";
 
 import { DEFAULT_DSP } from "../../core/dsp";
-import type { PhoneStatus, DspMode } from "../../core/types";
+import type { DspMode, PhoneState, PhoneStatus } from "../../core/types";
 import { dashes } from "../../shared/lib/text";
+import { failed } from "../status/status";
 
 /** The launcher's offers in order, LLE (the default) then HLE: each its name, then what it lacks after the colon. */
 export const OFFERS: readonly { dsp: DspMode; words: string }[] = [
@@ -62,10 +63,16 @@ export function phoneTitle(title: string): string {
   return dashes(title.replace(/^ngfxe -- /, ""));
 }
 
-/** The phone's title with how fast it runs: paused, or its speed in % of real time (none before it is measured). */
-export function titleOf(title: string, status: PhoneStatus | null): string {
-  const speed =
-    status === null ? "" : status.paused ? " · paused" : status.speed_pct === 0 ? "" : ` · ${status.speed_pct} %`;
+/** `phone`'s title with how fast it runs: paused, or its speed in % of real time (none before it is measured, and none
+ *  once the phone has failed). */
+export function titleOf(title: string, { state, status }: { state: PhoneState; status: PhoneStatus }): string {
+  const speed = failed(state)
+    ? ""
+    : status.paused
+      ? " · paused"
+      : status.speed_pct === 0
+        ? ""
+        : ` · ${status.speed_pct} %`;
   return `${phoneTitle(title)}${speed}`;
 }
 

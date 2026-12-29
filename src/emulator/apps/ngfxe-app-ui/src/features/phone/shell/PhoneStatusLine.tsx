@@ -21,7 +21,7 @@ import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp } from "../../../store/context";
 import { useNotice } from "./DesktopStatusBar";
 import { nextMove } from "../../../model/skin/views";
-import { soundOut } from "../../../model/status/status";
+import { failed, soundOut } from "../../../model/status/status";
 import { StatusItems } from "../meters/StatusItems";
 import { BarSep, DiagSlot } from "../../chrome";
 import { BarToggle, useBarStowed } from "./BarToggle";
@@ -57,6 +57,7 @@ export function PhoneStatusLine({ side = false, controls = null }: { side?: bool
       dsp={dsp}
       shape={shape}
       sound={soundOut(phone.status, phone.options.sound, soundHeld)}
+      failed={failed(phone.state)}
       place="line"
       column={side}
     />
