@@ -19,6 +19,7 @@ pub mod mcsi;
 pub mod mmc;
 pub mod mpuio;
 pub mod rtc;
+pub mod since;
 pub mod timer;
 pub mod timer32k;
 pub mod uart;

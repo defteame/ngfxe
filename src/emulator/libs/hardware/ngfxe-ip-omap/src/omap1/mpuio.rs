@@ -9,17 +9,21 @@
 //! the 7710 (4.58.0), whose interrupt routines take 0 for no request and leave; TI's table 19 calls the bit active low\].
 //! The rows are the board's: the node gives them each time the columns or the keys change ([`Mpuio::drive_rows`]).
 //!
-//! **The pins.** `IO_CNTL`'s ones are inputs. An input's change that lasts `GPIO_DEBOUNCING_REG` sleep clocks and
-//! goes the way `GPIO_INT_EDGE_REG` asks (1 rising) is an event. Unmasked events hold the pins' interrupt until
-//! `GPIO_INT` is read, which clears them; masked ones wait for their mask to go \[C:doc: §2.5 and §2.6\]. With the
-//! event mode on, a settled edge of the chosen pin latches all the pins in `GPIO_LATCH_REG` \[C:doc: §2.7\].
+//! **The pins.** `IO_CNTL`'s ones are inputs. An input's change that lasts `GPIO_DEBOUNCING_REG` sleep clocks passes
+//! the debouncing. Two sleep clocks later, the third after the change where there is no debouncing \[C:doc: figure 5 on
+//! page 19\], it is an event if it goes the way `GPIO_INT_EDGE_REG` asks by then (1 rising) \[S: by then, not when it
+//! passes\]. Unmasked events hold the pins' interrupt until `GPIO_INT` is read, which clears them; masked ones wait for
+//! their mask to go \[C:doc: §2.5 and §2.6\]. A mask acts from the second sleep clock after its write on, so that an
+//! event may still ask until then, and goes at once \[C:doc: §2.6 on page 19 and figure 6 on page 20\]. With the event
+//! mode on, an edge of the chosen pin latches all the pins in `GPIO_LATCH_REG` as it passes \[C:doc: §2.7\].
 //!
 //! `INPUT_LATCH` reads the pins without the debouncing \[C:doc: figure 4\], an output pin as its own level \[S\]. The
-//! two or more sleep clocks a mask, an event or a read takes through the block are not counted beyond the one the
-//! debouncing needs.
+//! clocks of a read are not counted, nor any for the keyboard's mask: both act at once \[S\].
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung, lanes, regs};
 use ngfxe_emu_core::{Access, ClockDomain, Ctx, Effects, NetId, ResetKind, Time, Timed, Width};
+
+use super::since::SinceTwo;
 
 /// Its base \[C:doc: SPRU679A table 11\].
 pub const BASE: u32 = 0xFFFB_5000;
@@ -59,9 +63,34 @@ pub const GPIO_LATCH: u32 = 0x34;
 pub const SET_EVENT_MODE: u16 = 1 << 0;
 
 /// The section's version.
-pub const STATE_VERSION: u32 = 1;
-/// The section's leaf.
-pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("mpuio", STATE_VERSION);
+pub const STATE_VERSION: u32 = 2;
+/// The section's leaf. It reads version 1, which had an event and a mask act at once and lacks [`Passing`] alone.
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("mpuio", STATE_VERSION).reading_from(1);
+
+/// What a sleep clock still has to move on, all 0 at rest: the pins' changes from the debouncing to an event, and the
+/// masks from their register to the interrupt.
+#[derive(ngfxe_emu_state::Visit, Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[schema(prefix = "m->passing.")]
+pub struct Passing {
+    /// The pins whose change passed the debouncing at the last sleep clock, and at the one before it.
+    #[state]
+    pub changes: [u16; 2],
+    /// `GPIO_MASKIT`'s ones that no sleep clock has seen, and those one has. Neither act yet.
+    #[state]
+    pub masks: [u16; 2],
+    /// The sleep clock that moves them on, 0 for none.
+    #[state]
+    pub next: u64,
+}
+
+impl Passing {
+    /// Nothing on its way.
+    const NONE: Passing = Passing {
+        changes: [0; 2],
+        masks: [0; 2],
+        next: 0,
+    };
+}
 
 /// The block.
 #[derive(ngfxe_emu_state::Visit, Clone, Debug, PartialEq, Eq)]
@@ -115,6 +144,9 @@ pub struct Mpuio {
     /// The sleep clock (counted from power-on) each pin's change settles at, 0 for a settled pin.
     #[state]
     pub due: [u64; PINS],
+    /// What is on its way from the debouncing and from the mask's register.
+    #[state]
+    pub passing: SinceTwo<Passing>,
     /// The rows' levels.
     #[state]
     pub rows: u8,
@@ -157,6 +189,7 @@ impl Mpuio {
             settled: 0,
             events: 0,
             due: [0; PINS],
+            passing: SinceTwo(Passing::NONE),
             rows: 0xFF,
             pressed: false,
             rows_due: 0,
@@ -197,6 +230,8 @@ impl Mpuio {
             self.input &= !bit;
         }
         self.settled = self.settled & !bit | self.input & bit;
+        let p = &mut self.passing.0;
+        p.changes = [p.changes[0] & !bit, p.changes[1] & !bit];
     }
 
     /// The board drives pin `pin` to `level` at `t`.
@@ -231,45 +266,60 @@ impl Mpuio {
         self.due
             .iter()
             .copied()
-            .chain([self.rows_due])
+            .chain([self.rows_due, self.passing.0.next])
             .filter(|d| *d != 0)
             .min()
             .unwrap_or(0)
     }
 
     fn catch_up(&mut self, t: Time, fx: &mut Effects) {
-        let next = self.next_clock();
-        if next == 0 {
+        let now = self.clocks_by(t);
+        let mut next = self.next_clock();
+        if next == 0 || now < next {
             return;
         }
-        let now = self.clocks_by(t);
-        if now < next {
-            return;
+        while next != 0 && next <= now {
+            self.clock_at(next);
+            next = self.next_clock();
+        }
+        self.settle(fx);
+    }
+
+    /// What sleep clock `clock` does.
+    fn clock_at(&mut self, clock: u64) {
+        let p = &mut self.passing.0;
+        if p.next == clock {
+            // the levels as they stood a clock ago
+            let level = self.settled ^ p.changes[0];
+            self.events |= p.changes[1] & !(level ^ self.rising) & self.dir;
+            p.changes = [0, p.changes[0]];
+            p.masks = [0, p.masks[0]];
         }
         for n in 0..PINS {
-            if self.due[n] == 0 || self.due[n] > now {
+            if self.due[n] != clock {
                 continue;
             }
             self.due[n] = 0;
             let bit = 1u16 << n;
             self.settled ^= bit;
-            if (self.settled ^ self.rising) & bit != 0 || self.dir & bit == 0 {
-                continue;
-            }
-            self.events |= bit;
-            if self.event_mode & SET_EVENT_MODE != 0 && usize::from(self.event_mode >> 1 & 15) == n {
+            self.passing.0.changes[0] ^= bit;
+            let asked = (self.settled ^ self.rising) & bit == 0 && self.dir & bit != 0;
+            if asked && self.event_mode & SET_EVENT_MODE != 0 && usize::from(self.event_mode >> 1 & 15) == n {
                 self.latch = self.pins();
             }
         }
-        if self.rows_due != 0 && self.rows_due <= now {
+        if self.rows_due == clock {
             self.rows_due = 0;
             self.pressed = self.rows != 0xFF;
         }
-        self.settle(fx);
+        let p = &mut self.passing.0;
+        let rests = p.changes == [0; 2] && p.masks == [0; 2];
+        p.next = if rests { 0 } else { clock + 1 };
     }
 
     /// The two interrupt lines follow their requests.
     fn settle(&mut self, fx: &mut Effects) {
+        let asking = self.events & !self.masks() != 0;
         let mut to = |line: &mut bool, on: bool, net: Option<NetId>| {
             if *line == on {
                 return;
@@ -282,7 +332,13 @@ impl Mpuio {
             }
         };
         to(&mut self.key_line, self.pressed && !self.key_mask, self.key_irq);
-        to(&mut self.pin_line, self.events & !self.pin_mask != 0, self.pin_irq);
+        to(&mut self.pin_line, asking, self.pin_irq);
+    }
+
+    /// The masks that act.
+    const fn masks(&self) -> u16 {
+        let on_their_way = self.passing.0.masks;
+        self.pin_mask & !(on_their_way[0] | on_their_way[1])
     }
 
     /// The pins as `INPUT_LATCH` reads them.
@@ -302,7 +358,7 @@ impl Mpuio {
             EVENT_MODE => self.event_mode,
             INT_EDGE => self.rising,
             KBD_INT => self.key_line as u16,
-            GPIO_INT => self.events & !self.pin_mask,
+            GPIO_INT => self.events & !self.masks(),
             KBD_MASKIT => self.key_mask as u16,
             GPIO_MASKIT => self.pin_mask,
             DEBOUNCING => self.debounce,
@@ -315,7 +371,7 @@ impl Mpuio {
         self.catch_up(a.time, fx);
         let v = self.value(a.off);
         if a.off & !3 == GPIO_INT {
-            self.events &= self.pin_mask;
+            self.events &= self.masks();
             self.settle(fx);
         }
         lanes::read(v, a)
@@ -340,7 +396,8 @@ impl Mpuio {
         self.settle(fx);
     }
 
-    /// `GPIO_MASKIT` written: a pin masked now stops waiting for its debouncing \[C:doc: §2.6\].
+    /// `GPIO_MASKIT` written: a pin masked now stops waiting for its debouncing \[C:doc: §2.6\], and a mask taken away
+    /// acts no longer.
     fn mask_pins(&mut self, v: u16, t: Time) {
         let next = self.clocks_by(t) + 1;
         for (n, due) in self.due.iter_mut().enumerate() {
@@ -348,7 +405,12 @@ impl Mpuio {
                 *due = next;
             }
         }
+        let p = &mut self.passing.0;
+        p.masks = [(p.masks[0] | !self.pin_mask) & v, p.masks[1] & v];
         self.pin_mask = v;
+        if p.next == 0 && p.masks != [0; 2] {
+            p.next = next;
+        }
     }
 }
 
@@ -402,6 +464,10 @@ impl Device for Mpuio {
             input: self.input,
             settled: self.settled,
             due: self.due,
+            passing: SinceTwo(Passing {
+                masks: [0; 2],
+                ..self.passing.0
+            }),
             rows: self.rows,
             pressed: self.pressed,
             rows_due: self.rows_due,
