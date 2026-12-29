@@ -12,8 +12,8 @@
 //   › *Reload*: `../store/install.ts`), so no page runs on with another build's files under it.
 // - **Activate**: the other builds' caches dropped; the scope's pages taken over.
 // - **Fetch**: as `../model/pwa/routes.ts` says: the page from the network first, the kept page offline; the build's
-//   files and the skins' pictures from the cache first, kept as they come where the storage takes them (a full storage
-//   leaves them unkept, never unanswered); the rest never touched.
+//   files and the skins' pictures from the cache first, kept as they come where the storage takes them; the rest never
+//   touched. A storage that refuses leaves the answer to the network (`./keeping.ts`).
 // - **Messages**: `activate` (the page's Reload) takes over now; `owns` answers whether a page's script is of this
 //   build (a page newer than the worker that serves it is not stale).
 //
@@ -21,16 +21,8 @@
 // with Workbox, which would need plugins for the gate's refusals.
 
 import { BUILD_PLACEHOLDER, PAGE, readBuild } from "../model/pwa/build";
-import {
-  cacheName,
-  foreignFiles,
-  keepable,
-  keptAs,
-  networkAnswers,
-  routeOf,
-  staleCache,
-  type Route,
-} from "../model/pwa/routes";
+import { cacheName, foreignFiles, keepable, keptAs, routeOf, staleCache, type Route } from "../model/pwa/routes";
+import { fileFrom, keptUnder, pageFrom, type Keeping } from "./keeping";
 
 /** What a service worker's scope gives it (the DOM's types know only the page's side). */
 interface WaitUntil extends Event {
@@ -72,6 +64,8 @@ function inScope(url: URL): string | null {
 
 const at = (path: string) => new URL(path, scope.registration.scope).href;
 
+const KEEPING: Keeping = { open: () => caches.open(CACHE), fetch: (req) => fetch(req) };
+
 /** The shell, kept. */
 async function install(): Promise<void> {
   const cache = await caches.open(CACHE);
@@ -110,31 +104,7 @@ async function activate(): Promise<void> {
 }
 
 /** The kept page, or null. */
-async function keptPage(): Promise<Response | null> {
-  return (await (await caches.open(CACHE)).match(at(PAGE))) ?? null;
-}
-
-/** A visit to the page: the network first. */
-async function page(req: Request): Promise<Response> {
-  const kept = keptPage();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((ok) => {
-    timer = setTimeout(() => {
-      ok(null);
-    }, PAGE_WAIT_MS);
-  });
-  const net = fetch(req).then(
-    (r) => (networkAnswers(r) ? r : null),
-    () => null,
-  );
-  try {
-    const first = await Promise.race([net, late]);
-    if (first !== null) return first;
-    return (await kept) ?? (await net) ?? Response.error();
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const keptPage = () => keptUnder(KEEPING, at(PAGE));
 
 /** The installed app's start on a gated site: the access link's page; offline, the kept page. */
 async function start(req: Request): Promise<Response> {
@@ -145,23 +115,6 @@ async function start(req: Request): Promise<Response> {
     // offline: the kept page below
   }
   return (await keptPage()) === null ? Response.error() : Response.redirect(at(PAGE), 302);
-}
-
-/** A file of the build or a skin's picture: the copy kept under `name` (`keptAs`) first, else fetched, and kept if
- *  whole and if the storage takes it. */
-async function file(req: Request, name: string): Promise<Response> {
-  const cache = await caches.open(CACHE);
-  const kept = await cache.match(at(name));
-  if (kept) return kept;
-  const r = await fetch(req);
-  if (keepable(r)) {
-    try {
-      await cache.put(at(name), r.clone());
-    } catch {
-      // the storage refusing it (the origin's quota spent): the file answers all the same, fetched again next time
-    }
-  }
-  return r;
 }
 
 scope.addEventListener("install", (e) => {
@@ -189,9 +142,10 @@ scope.addEventListener("fetch", (e) => {
           },
           BUILD,
         );
-  if (route === "page") e.respondWith(page(req));
+  if (route === "page") e.respondWith(pageFrom(KEEPING, req, at(PAGE), PAGE_WAIT_MS));
   else if (route === "start") e.respondWith(start(req));
-  else if (route === "file" && path !== null) e.respondWith(file(req, keptAs(path, url.search, BUILD)));
+  else if (route === "file" && path !== null)
+    e.respondWith(fileFrom(KEEPING, req, at(keptAs(path, url.search, BUILD))));
 });
 scope.addEventListener("message", (e) => {
   const m = e.data as { type?: unknown; url?: unknown } | null;

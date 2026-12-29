@@ -352,12 +352,12 @@ schema to the Rust reader.
   screen's density. A phone held sideways has a wide display, and its next crisp scale is a long way up, so *Fit* stands
   between two scales where that is a tenth larger, and names what it comes to (1.7×). A communicator closed on a phone's
   screen does the same.
-- Installable: the page installs as a web app (`public/manifest.webmanifest`). Its service worker (`src/sw/sw.ts`)
-  keeps the page and the core's modules, so the app opens offline once visited. It never keeps the environment file,
-  the registry's flash images or anything of another origin. The page asks its scripts, its modules and the skins'
-  pictures under a sum of their bytes, so the worker of an earlier build has no older copy to answer with. The page
-  itself keeps a copy of the environment file it last read (`src/core/env.ts`), and starts with it when the network
-  fails or does not answer within 4 s.
+- Installable: the page installs as a web app (`public/manifest.webmanifest`). Its service worker (`src/sw/sw.ts`) keeps
+  the page and the core's modules, so the app opens offline once visited. Where the browser's storage refuses, the site
+  answers. The worker never keeps the environment file, the registry's flash images or anything of another origin. The
+  page asks its scripts, its modules and the skins' pictures under a sum of their bytes, so the worker of an earlier
+  build has no older copy to answer with. The page itself keeps a copy of the environment file it last read
+  (`src/core/env.ts`), and starts with it when the network fails or does not answer within 4 s.
 - The skin editor edits a package's views and shapes on a canvas. It is on by default. The release flag
   `skins.editor` stays as its kill switch until it expires.
 
