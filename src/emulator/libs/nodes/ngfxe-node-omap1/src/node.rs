@@ -38,7 +38,6 @@ use ngfxe_emu_core::{XlatCaches, xlat::store::Key};
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
 use ngfxe_part_audio::{AUDIO_RATE, aic23b, lm4855, mixer, resample};
-use ngfxe_part_camera::tcm8100;
 use ngfxe_part_display::{register, rgb, state as panel};
 use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::{docg3, mmc};
@@ -525,8 +524,8 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
         t.add_at(Sec::Mean, Place::ONLY, &mixer::SECTION);
         t.add_at(Sec::Difference, Place::ONLY, &crate::sound::SIDE_SECTION);
     }
-    if d.camera.is_some() {
-        t.add_at(Sec::Sensor, Place::ONLY, &tcm8100::SECTION);
+    if let Some(c) = &d.camera {
+        t.add_at(Sec::Sensor, Place::ONLY, &c.sensor.section());
         t.add_at(Sec::Pictures, Place::ONLY, &camera::SECTION);
     }
     if d.matrix.is_some() {
@@ -899,12 +898,13 @@ impl PhoneIo for Omap1Node {
     }
 
     fn camera(&self, i: usize) -> Option<Camera> {
-        (i < self.cameras()).then(CameraPins::surface)
+        let c = self.fab.d.camera.as_deref().filter(|_| i == 0);
+        c.map(CameraPins::surface)
     }
 
     fn set_camera_scene(&mut self, camera: usize, scene: CameraScene) -> bool {
         match self.fab.d.camera.as_deref_mut() {
-            Some(c) if camera == 0 => c.show(scene),
+            Some(c) if camera == 0 => c.sensor.show(scene),
             _ => false,
         }
     }
@@ -916,7 +916,7 @@ impl PhoneIo for Omap1Node {
 
     fn camera_large(&self, camera: usize) -> bool {
         let c = self.fab.d.camera.as_deref().filter(|_| camera == 0);
-        c.is_some_and(CameraPins::large)
+        c.is_some_and(|c| c.sensor.large())
     }
 
     fn camera_preview(&self, camera: usize, width: u32, height: u32, rgb: &mut [u8]) -> bool {

@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The camera module on the node, worked as the 9500's driver works it \[C:fw: 05.22's `CamPdd.pdd`\]: the module read
-//! and set over I²C, a picture through the camera interface and a DMA channel into memory, its end an interrupt. The
-//! test writes the registers in the MPU's place, which reads one of its own.
+//! The camera module on the node, worked as the 9500's driver works it \[C:fw: 05.22's `CamPdd.pdd`\], and the 7710's
+//! module as its driver does \[C:fw: 4.10.0's `campdd.pdd`\]: the module read and set over I²C, a picture through the
+//! camera interface and a DMA channel into memory, its start or its end an interrupt. The test writes the registers in
+//! the MPU's place, which reads one of its own.
 
 #![expect(clippy::unwrap_used, reason = "test code")]
 
 mod support;
 
 use ngfxe_cpu_arm::ArmBus as _;
+use ngfxe_desc::CameraModulePart;
 use ngfxe_emu_core::pins::i2c::I2cTarget as _;
 use ngfxe_emu_core::surface::{CameraScene, PhoneIo as _};
 use ngfxe_emu_core::{Effects, IrqInputs, Node as _, NodeRun, Origin, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_ip_omap::omap1::camera::{
-    BASE, CAMDATA, CTRLCLOCK, DMA, EN_V_DOWN, FIFO_FULL, GPIO, IT_STATUS, MODE, MODE_RESET, PEAK_COUNTER, RAZ_FIFO,
-    STATUS, V_DOWN,
+    BASE, CAMDATA, CTRLCLOCK, DMA, EN_FIFO_FULL, EN_V_DOWN, EN_V_UP, FIFO_FULL, GPIO, IT_STATUS, MODE, MODE_RESET,
+    PEAK_COUNTER, RAZ_FIFO, STATUS, THRESHOLD, V_DOWN, V_UP,
 };
 use ngfxe_ip_omap::omap1::dma::{self, ccr, reg};
 use ngfxe_ip_omap::omap1::{clocks, gpio, i2c, intc};
@@ -23,7 +25,8 @@ use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{Omap1Node, SDRAM_BASE};
 use ngfxe_part_audio::aic23b;
 use ngfxe_part_camera::tcm8100::{self, Module};
-use ngfxe_part_camera::{Scene, Tcm8100};
+use ngfxe_part_camera::{Scene, Tcm8100, TsbMx, tsb_mx};
+use ngfxe_parts::camera::{MX_4858045, TCM8100MD_4858041};
 use support::{CAMERA_IDENTITY, bytes, ms};
 
 /// Where the MPU's program lies.
@@ -44,13 +47,17 @@ const TAKES: u32 = MODE_RESET | DMA | EN_V_DOWN | 2;
 /// The board's node, `scene` in front of its camera. The MPU reads the interface's `STATUS` over and over: a register's
 /// access has the time of the MPU's last one, the test's too.
 fn node(scene: Option<Scene>, supplies: Option<[u8; 2]>) -> Omap1Node {
+    node_with(scene, &TCM8100MD_4858041, supplies)
+}
+
+fn node_with(scene: Option<Scene>, module: &'static CameraModulePart, supplies: Option<[u8; 2]>) -> Omap1Node {
     let start = Start {
         pieces: vec![(CODE, bytes(&[0xE590_1000, 0xEAFF_FFFD]))], // LDR r1, [r0]; B to it
         entry: CODE,
         regs: vec![(0, BASE + STATUS)],
         ..Start::default()
     };
-    let mut n = support::camera_node_of(start, scene, supplies);
+    let mut n = support::camera_node_of(start, scene, module, supplies);
     let on = clocks::enable::XORPCK | clocks::enable::PERCK;
     put16(&mut n, clocks::CLKM_BASE + clocks::IDLECT2, on);
     // source 1 of the first handler, a level, let through
@@ -178,8 +185,8 @@ fn arm(n: &mut Omap1Node, size: u32) {
     }
 }
 
-/// Runs to the interrupt of a picture's end and answers it: the interface's status as it stood.
-fn ended(n: &mut Omap1Node) -> u32 {
+/// Runs to the interface's interrupt and answers it: the interface's status as it stood.
+fn interrupt(n: &mut Omap1Node) -> u32 {
     let mut waited = 0;
     while !asks(n) {
         wait(n, 100);
@@ -187,9 +194,15 @@ fn ended(n: &mut Omap1Node) -> u32 {
         assert!(waited < 2_000, "no picture in 200 ms");
     }
     let status = get(n, BASE + IT_STATUS);
-    assert_ne!(status & V_DOWN, 0);
     put(n, intc::L1_BASE + intc::CONTROL, 1);
     assert!(!asks(n), "the status's read ends the interrupt");
+    status
+}
+
+/// Runs to the interrupt of a picture's end and answers it.
+fn ended(n: &mut Omap1Node) -> u32 {
+    let status = interrupt(n);
+    assert_ne!(status & V_DOWN, 0);
     status
 }
 
@@ -227,10 +240,12 @@ fn expected(registers: &[(usize, u8)], pictures: u32, scene: Scene) -> Vec<u8> {
     for _ in 0..pictures {
         s.pass_frame();
     }
-    s.frame()
-        .chunks_exact(4)
-        .flat_map(|w| [w[3], w[2], w[1], w[0]])
-        .collect()
+    laid(&s.frame())
+}
+
+/// A picture's bytes as the DMA lays them, the first of a word its top one.
+fn laid(picture: &[u8]) -> Vec<u8> {
+    picture.chunks_exact(4).flat_map(|w| [w[3], w[2], w[1], w[0]]).collect()
 }
 
 #[test]
@@ -356,6 +371,113 @@ fn pictures_need_the_clock_and_the_output() {
     assert_eq!(count(&n), had + 3, "30 a second");
 }
 
+/// The 7710's board: its module, whose supplies are on two GPIO lines, switched on, and waiting for a picture's start
+/// (`0x502DF57C`).
+fn waiting() -> Omap1Node {
+    let mut n = node_with(Some(Scene::Pattern), &MX_4858045, Some([6, 12]));
+    put16(&mut n, gpio::BASE + gpio::PIN_CONTROL, !0);
+    put16(&mut n, gpio::BASE + gpio::DIRECTION, !(1 << 6 | 1 << 12));
+    put16(&mut n, gpio::BASE + gpio::DATA_OUTPUT, 1 << 6 | 1 << 12);
+    power_on(&mut n);
+    put(&mut n, BASE + MODE, EN_FIFO_FULL | DMA | EN_V_DOWN | EN_V_UP);
+    n
+}
+
+/// The 7710's way: the DMA armed between a picture's start and its first bytes, four words a request, and the words
+/// left at the picture's end, always three, read from the FIFO (`0x502DBF54` to `0x502DC1F4`).
+fn taken_from_its_start(n: &mut Omap1Node) -> Vec<u8> {
+    let status = interrupt(n);
+    assert_eq!(status & (V_UP | V_DOWN | FIFO_FULL), V_UP);
+    put(
+        n,
+        BASE + MODE,
+        EN_FIFO_FULL | 4 << THRESHOLD | DMA | EN_V_DOWN | EN_V_UP,
+    );
+    let from = BASE + CAMDATA;
+    // synchronised by the frame, on the camera's line
+    let ccr = 0x4060 | u16::from(ngfxe_node_omap1::wiring::dma::CAMERA);
+    for (off, v) in [
+        (reg::CCR, ccr),
+        (reg::CSDP, 0x0002),
+        (reg::CICR, 0),
+        (reg::CSSA_L, from as u16),
+        (reg::CSSA_L + 2, (from >> 16) as u16),
+        (reg::CSSA_L + 4, PICTURE as u16),
+        (reg::CSSA_L + 6, (PICTURE >> 16) as u16),
+        (reg::CSSA_L + 8, 4),
+        (reg::CSSA_L + 10, 0xC802),
+        (reg::CCR, ccr | ccr::EN),
+    ] {
+        put16(n, CHANNEL + off, v);
+    }
+    assert_eq!(get(n, BASE + IT_STATUS) & FIFO_FULL, 0, "armed before the first bytes");
+    assert_eq!(ended(n) & FIFO_FULL, 0);
+    let words = n.fab().d.camera_port.n_words as u32;
+    let moved = words / 4 * 16;
+    let last = get16(n, CHANNEL + reg::CPC);
+    assert_eq!(last, (PICTURE + moved - 4) as u16, "the last word laid");
+    put16(n, CHANNEL + reg::CCR, 0x4060);
+    let mut picture = n.fab().peek(PICTURE, moved).unwrap().to_vec();
+    for _ in 0..words % 4 {
+        picture.extend(get(n, BASE + CAMDATA).to_le_bytes());
+    }
+    picture
+}
+
+/// The 7710's module, its registers set so: its first picture, with the module after it.
+fn expected_of_mx(registers: &[(usize, u8)]) -> (Vec<u8>, TsbMx) {
+    let mut s = TsbMx::new(Scene::Pattern);
+    let fx = &mut Effects::default();
+    s.enable(true);
+    for (at, v) in registers {
+        assert!(s.addressed(tsb_mx::ADDRESS, false, fx) && s.written(*at as u8, fx) && s.written(*v, fx));
+    }
+    let picture = laid(&s.frame());
+    (picture, s)
+}
+
+/// The 7710's viewfinder, as its driver names it \[C:fw: `0x502E0104`\]: the header of 44 bytes, then the pixels.
+#[test]
+fn a_picture_armed_at_its_start_comes_whole() {
+    let mut n = waiting();
+    let finder = [(tsb_mx::reg::PICTURE, 3)];
+    assert!(set(&mut n, finder[0].0, finder[0].1));
+    let picture = taken_from_its_start(&mut n);
+    assert_eq!(picture.len(), tsb_mx::HEADER + 38_400);
+    assert!(picture == expected_of_mx(&finder).0, "the finder's picture");
+    let c = n.camera(0).unwrap();
+    assert_eq!((c.width, c.height, n.camera_large(0)), (1152, 864, false));
+}
+
+/// The 7710's photo: the module's own JPEG stream, whose length its registers tell afterwards.
+#[test]
+fn a_photo_comes_as_the_module_s_jpeg() {
+    let mut n = waiting();
+    let photo = [(tsb_mx::reg::PICTURE, 0x40)];
+    assert!(set(&mut n, photo[0].0, photo[0].1));
+    while !n.fab().d.camera_port.in_picture() {
+        wait(&mut n, 10);
+    }
+    let state = told(&mut n, tsb_mx::reg::STATE);
+    assert_eq!(state, Some(0), "nothing of this one before its end");
+    let picture = taken_from_its_start(&mut n);
+    let (whole, module) = expected_of_mx(&photo);
+    assert!(picture == whole, "the photo");
+    assert!(n.camera_large(0));
+    for at in [0, 1, 2, 4].map(|k| tsb_mx::reg::LENGTH + k) {
+        assert_eq!(told(&mut n, at), Some(module.register(at as u8)), "register {at:#X}");
+    }
+}
+
+/// A picture nobody arms for fills the FIFO, and the interrupt says so.
+#[test]
+fn a_picture_nobody_takes_fills_the_fifo() {
+    let mut n = waiting();
+    assert!(set(&mut n, tsb_mx::reg::PICTURE, 3));
+    assert_eq!(interrupt(&mut n) & (V_UP | V_DOWN | FIFO_FULL), V_UP);
+    assert_eq!(interrupt(&mut n) & (V_UP | V_DOWN | FIFO_FULL), FIFO_FULL);
+}
+
 /// Every section's name and bytes.
 fn saved(n: &mut Omap1Node) -> Vec<(String, Vec<u8>)> {
     let names: Vec<String> = n.sections().iter().map(|s| s.name.to_string()).collect();
@@ -407,6 +529,61 @@ fn a_picture_under_way_is_saved_and_no_cut_changes_it() {
     }
     same(&mut a, &mut b);
     assert_eq!(taken(&mut a), taken(&mut b));
+}
+
+/// The camera's section as version 1 saved it: the lines' number for the picture's size and its header, and only the
+/// bytes of the line under way, `before` a line those of the last one.
+fn of_version_1(now: &[u8], before: Option<u32>) -> Vec<u8> {
+    let at = |k: usize| u32::from_le_bytes(now[k..k + 4].try_into().unwrap());
+    let [size, header, line, came, sent] = [16, 20, 24, 28, 32].map(at);
+    assert_eq!((header, &now[36..40]), (0, &[0; 4][..]));
+    let sent = before.unwrap_or_else(|| sent - came * line);
+    let lines: Vec<u8> = [line, size / line, came, sent]
+        .iter()
+        .flat_map(|v| v.to_le_bytes())
+        .collect();
+    [&now[..16], &lines, &now[40..]].concat()
+}
+
+/// A node that version 1 of the camera's section saved in mid-picture takes the rest of it: in a line, between two, and
+/// before the first, after a larger picture and a smaller one.
+#[test]
+fn a_picture_that_version_1_saved_goes_on() {
+    for (came, before) in [(5, None), (5, Some(320)), (0, Some(1280)), (0, Some(176))] {
+        let mut a = node(Some(Scene::Pattern), None);
+        power_on(&mut a);
+        arm(&mut a, 38_400);
+        assert!(set(&mut a, tcm8100::reg::PICTURE, 3 << 2));
+        while !a.fab().d.camera_port.in_picture() {
+            wait(&mut a, 10);
+        }
+        for _ in 0..came {
+            for on in [true, false] {
+                while a.fab().d.camera_port.in_line() != on {
+                    wait(&mut a, 1);
+                }
+            }
+        }
+        while before.is_none() && !a.fab().d.camera_port.in_line() {
+            wait(&mut a, 1);
+        }
+        let mut b = node(Some(Scene::Pattern), None);
+        for (i, (name, mut data)) in saved(&mut a).into_iter().enumerate() {
+            let version = b.sections()[i].version;
+            let camera = name.ends_with("camera");
+            if camera {
+                data = of_version_1(&data, before);
+            }
+            let mut r = Loader::new(&name, &data).of_version(if camera { 1 } else { version });
+            b.visit_section(i, &mut r);
+            assert_eq!((r.remaining(), r.into_error()), (0, None), "{name}");
+        }
+        b.loaded();
+        let picture = taken(&mut b);
+        assert_eq!(picture.len(), 38_400);
+        assert!(picture == taken(&mut a), "after {came} lines, {before:?}");
+        same(&mut a, &mut b);
+    }
 }
 
 /// The frontend's side: the camera, the picture in front of it, which the next one is of, and a preview.

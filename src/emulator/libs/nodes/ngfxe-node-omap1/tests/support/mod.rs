@@ -8,8 +8,8 @@
 
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{
-    Attach, Board, ClockGraph, Endpoint, Ev, Fact, Fitment, HallSwitchPart, Key, KeyWire, Keypad, LcdView, Link,
-    LinkKind, Node, PanelPart, Part, PartRef, ResistorPart, ResolvedNode, TouchFilm,
+    Attach, Board, CameraModulePart, ClockGraph, Endpoint, Ev, Fact, Fitment, HallSwitchPart, Key, KeyWire, Keypad,
+    LcdView, Link, LinkKind, Node, PanelPart, Part, PartRef, ResistorPart, ResolvedNode, TouchFilm,
 };
 use ngfxe_emu_core::Time;
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
@@ -217,16 +217,22 @@ pub(crate) fn amplified_node_of(start: Start) -> Omap1Node {
 /// What the camera module's identity register reads on the test's board.
 pub(crate) const CAMERA_IDENTITY: u8 = 0x52;
 
-/// The same node on a board with the 9500's codec, keyboard controller and camera module, `scene` in front of it and
-/// its supplies on the GPIO lines `supplies`, or always on.
-pub(crate) fn camera_node_of(start: Start, scene: Option<Scene>, supplies: Option<[u8; 2]>) -> Omap1Node {
+/// The same node on a board with the 9500's codec and keyboard controller and camera module `module`, `scene` in front
+/// of it and its supplies on the GPIO lines `supplies` where the board switches them. The 9500's module has the
+/// identity [`CAMERA_IDENTITY`].
+pub(crate) fn camera_node_of(
+    start: Start,
+    scene: Option<Scene>,
+    module: &'static CameraModulePart,
+    supplies: Option<[u8; 2]>,
+) -> Omap1Node {
     const PART: &str = "ngfxe:a test's part";
     let point = Omap1Point::Camera {
         address: Fact::c(0x3C, PART),
-        identity: Some(Fact::c(CAMERA_IDENTITY, PART)),
+        identity: core::ptr::eq(module, &camera::TCM8100MD_4858041).then(|| Fact::c(CAMERA_IDENTITY, PART)),
         supplies: supplies.map(|lines| Fact::c(lines, PART)),
     };
-    let camera = ape_with(PartRef::CameraModule(&camera::TCM8100MD_4858041), point).parts[1];
+    let camera = ape_with(PartRef::CameraModule(module), point).parts[1];
     let node: &'static Node = Box::leak(Box::new(Node {
         parts: Box::leak(Box::new([&SDRAM, &CODEC, &KEYBOARD, camera])),
         ..APE

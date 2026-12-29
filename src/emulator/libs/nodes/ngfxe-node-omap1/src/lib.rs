@@ -75,7 +75,7 @@ pub mod wlan;
 ))]
 pub mod xlat_maker;
 
-pub use board::{BoardFacts, CameraFacts, KeyboardFacts, LinkPins, TouchFacts, WlanFacts, board_facts};
+pub use board::{BoardFacts, CameraFacts, CameraSensor, KeyboardFacts, LinkPins, TouchFacts, WlanFacts, board_facts};
 pub use builder::Omap1Builder;
 pub use config::Omap1Options;
 pub use node::Omap1Node;

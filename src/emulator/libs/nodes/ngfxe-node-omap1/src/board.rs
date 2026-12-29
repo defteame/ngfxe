@@ -10,7 +10,7 @@ use ngfxe_desc::{Attach, Endpoint, Fact, LinkKind, Part, PartRef, ResolvedNode};
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_ip_omap::omap1::latches::gpio_pull;
 use ngfxe_part_audio::{aic23b, lm4855};
-use ngfxe_part_camera::tcm8100;
+use ngfxe_part_camera::{tcm8100, tsb_mx};
 use ngfxe_part_display::LcdView;
 use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::docg3::MODEL_KEY;
@@ -93,10 +93,22 @@ pub struct TouchFacts {
 /// A board's camera module.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CameraFacts {
-    /// What its identity register reads, where a unit's was read whole.
-    pub identity: Option<u8>,
+    /// Its sensor.
+    pub sensor: CameraSensor,
     /// The GPIO lines that switch its supplies on, high; `None` where they are always on.
     pub supplies: Option<[u8; 2]>,
+}
+
+/// The sensors a camera module on the camera interface may have.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum CameraSensor {
+    /// The VGA one, its pictures sent on eight lines.
+    Vga {
+        /// What its identity register reads, where a unit's was read whole.
+        identity: Option<u8>,
+    },
+    /// The one with a JPEG coder of its own, behind a converter from its serial line to the eight.
+    Mx,
 }
 
 /// The lines of a board's wireless network controller.
@@ -565,7 +577,8 @@ fn network_controller(part: &Part, cs: &Fact<u8>, lines: [&Fact<u8>; 3]) -> Resu
     Ok(facts)
 }
 
-/// The camera module `part`, at `address`, its identity register reading `identity`, its supplies on the lines of `supplies` where the board switches them.
+/// The camera module `part`, at `address`, its identity register reading `identity`, its supplies on the lines of
+/// `supplies` where the board switches them.
 fn camera_module(
     part: &Part,
     address: &Fact<u8>,
@@ -575,21 +588,28 @@ fn camera_module(
     let Some(PartRef::CameraModule(module)) = part.fit.default_part() else {
         return Err(err("the part on the camera interface is no camera module"));
     };
-    if module.sensor.value() != Some(tcm8100::NAME) {
-        return Err(err(format!(
-            "{}: no model for its sensor on this interface",
-            module.title
-        )));
-    }
     let need = |m: ngfxe_desc::Missing| err(m.to_string());
-    let address = address.require("the camera module's address").map_err(need)?;
-    if address != tcm8100::ADDRESS {
-        return Err(err(format!("{}: no address 0x{address:02X} of its", module.title)));
-    }
     let identity = identity
         .map(|f| f.require("the camera module's identity"))
         .transpose()
         .map_err(need)?;
+    let (sensor, its) = match module.sensor.value() {
+        Some(tcm8100::NAME) => (CameraSensor::Vga { identity }, tcm8100::ADDRESS),
+        Some(tsb_mx::NAME) if identity.is_none() => (CameraSensor::Mx, tsb_mx::ADDRESS),
+        Some(tsb_mx::NAME) => {
+            return Err(err(format!("{}: its model's identity is its own", module.title)));
+        }
+        _ => {
+            return Err(err(format!(
+                "{}: no model for its sensor on this interface",
+                module.title
+            )));
+        }
+    };
+    let address = address.require("the camera module's address").map_err(need)?;
+    if address != its {
+        return Err(err(format!("{}: no address 0x{address:02X} of its", module.title)));
+    }
     let supplies = supplies
         .map(|f| f.require("the lines of the camera module's supplies"))
         .transpose()
@@ -597,7 +617,7 @@ fn camera_module(
     if let Some(line) = supplies.iter().flatten().find(|l| **l >= 16) {
         return Err(err(format!("{}: no line GPIO{line} on the chip", module.title)));
     }
-    Ok(CameraFacts { identity, supplies })
+    Ok(CameraFacts { sensor, supplies })
 }
 
 /// The DiskOnChip `part` at chip select `cs`, its interrupt on `irq_gpio` where the board wires it.
