@@ -307,11 +307,11 @@ describe("the page's keys", () => {
       key(document.body, "ControlLeft", false);
     });
 
-    it("take Chr and Shift with a key, and leave the other Alt and Shift to the window", () => {
+    it("take Chr and Shift with a key; the other Alt and Shift, which change the layout, do nothing", () => {
       const action = () => c.store.getState().keyLog.at(-1)?.action;
       for (const [alt, does, pressed] of [
         ["AltRight", "phone", ["kb-func", "kb-lshift", "kb-p"]],
-        ["AltLeft", "shortcut pause", []],
+        ["AltLeft", "-", []],
       ] as const) {
         key(document.body, alt, true);
         key(document.body, "ShiftLeft", true);

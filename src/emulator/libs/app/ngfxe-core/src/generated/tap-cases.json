@@ -314,10 +314,10 @@
           "keyboard": true
         },
         {
-          "code": "ContextMenu",
-          "mods": 0,
+          "code": "KeyM",
+          "mods": 4,
           "target": "kb-menu",
-          "text": "ContextMenu",
+          "text": "Alt+M",
           "keyboard": true
         },
         {
@@ -328,31 +328,38 @@
           "keyboard": true
         },
         {
-          "code": "KeyI",
+          "code": "ContextMenu",
+          "mods": 0,
+          "target": "kb-menu",
+          "text": "ContextMenu",
+          "keyboard": true
+        },
+        {
+          "code": "ArrowUp",
           "mods": 4,
           "target": "kb-stick-up",
-          "text": "Alt+I",
+          "text": "Alt+Up",
           "keyboard": true
         },
         {
-          "code": "KeyK",
+          "code": "ArrowDown",
           "mods": 4,
           "target": "kb-stick-down",
-          "text": "Alt+K",
+          "text": "Alt+Down",
           "keyboard": true
         },
         {
-          "code": "KeyJ",
+          "code": "ArrowLeft",
           "mods": 4,
           "target": "kb-stick-left",
-          "text": "Alt+J",
+          "text": "Alt+Left",
           "keyboard": true
         },
         {
-          "code": "KeyL",
+          "code": "ArrowRight",
           "mods": 4,
           "target": "kb-stick-right",
-          "text": "Alt+L",
+          "text": "Alt+Right",
           "keyboard": true
         },
         {
@@ -1397,10 +1404,10 @@
           "keyboard": true
         },
         {
-          "code": "ContextMenu",
-          "mods": 0,
+          "code": "KeyM",
+          "mods": 4,
           "target": "kb-menu",
-          "text": "ContextMenu",
+          "text": "Alt+M",
           "keyboard": true
         },
         {
@@ -1411,31 +1418,38 @@
           "keyboard": true
         },
         {
-          "code": "KeyI",
+          "code": "ContextMenu",
+          "mods": 0,
+          "target": "kb-menu",
+          "text": "ContextMenu",
+          "keyboard": true
+        },
+        {
+          "code": "ArrowUp",
           "mods": 4,
           "target": "kb-stick-up",
-          "text": "Alt+I",
+          "text": "Alt+Up",
           "keyboard": true
         },
         {
-          "code": "KeyK",
+          "code": "ArrowDown",
           "mods": 4,
           "target": "kb-stick-down",
-          "text": "Alt+K",
+          "text": "Alt+Down",
           "keyboard": true
         },
         {
-          "code": "KeyJ",
+          "code": "ArrowLeft",
           "mods": 4,
           "target": "kb-stick-left",
-          "text": "Alt+J",
+          "text": "Alt+Left",
           "keyboard": true
         },
         {
-          "code": "KeyL",
+          "code": "ArrowRight",
           "mods": 4,
           "target": "kb-stick-right",
-          "text": "Alt+L",
+          "text": "Alt+Right",
           "keyboard": true
         },
         {
@@ -3749,7 +3763,7 @@
       ]
     },
     {
-      "name": "Chr and Shift with a key the phone has are the phone's; the other Alt and Shift are the window's",
+      "name": "with a letter Chr and Shift are the phone's, and the other Alt and Shift nobody's",
       "macos": false,
       "phone": true,
       "keyboard": true,
@@ -3874,9 +3888,17 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": true,
-            "shortcut": "pause",
-            "send": []
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyP",
+                "mods": 5,
+                "down": true,
+                "repeat": false
+              }
+            ]
           }
         },
         {
@@ -3891,7 +3913,7 @@
               {
                 "cmd": "key",
                 "code": "KeyP",
-                "mods": 4,
+                "mods": 5,
                 "down": false,
                 "repeat": false
               }
@@ -4007,7 +4029,7 @@
       ]
     },
     {
-      "name": "the window's shortcuts with a modifier that is not the phone's still come first",
+      "name": "Alt and Shift change the computer's layout: a letter or a figure right after is no shortcut of the window's",
       "macos": false,
       "phone": true,
       "keyboard": true,
@@ -4056,9 +4078,17 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": true,
-            "shortcut": "pause",
-            "send": []
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyP",
+                "mods": 5,
+                "down": true,
+                "repeat": false
+              }
+            ]
           }
         },
         {
@@ -4073,7 +4103,7 @@
               {
                 "cmd": "key",
                 "code": "KeyP",
-                "mods": 4,
+                "mods": 5,
                 "down": false,
                 "repeat": false
               }
@@ -4092,6 +4122,668 @@
               {
                 "cmd": "key",
                 "code": "ShiftLeft",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "AltLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "nor is it the phone's line for Alt with that key, in either order of the two; the joystick stays",
+      "macos": false,
+      "phone": true,
+      "keyboard": true,
+      "steps": [
+        {
+          "code": "AltLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ShiftLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ShiftLeft",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyC",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyC",
+                "mods": 5,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyC",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyC",
+                "mods": 5,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyM",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyM",
+                "mods": 5,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyM",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyM",
+                "mods": 5,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Digit2",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Digit2",
+                "mods": 5,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Digit2",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Digit2",
+                "mods": 5,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ShiftLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ShiftLeft",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "AltLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ShiftLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ShiftLeft",
+                "mods": 0,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "AltLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyC",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyC",
+                "mods": 5,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyC",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyC",
+                "mods": 5,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyM",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyM",
+                "mods": 5,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyM",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyM",
+                "mods": 5,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Digit2",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Digit2",
+                "mods": 5,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Digit2",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Digit2",
+                "mods": 5,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ArrowLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ArrowLeft",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ArrowLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ArrowLeft",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "AltLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ShiftLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ShiftLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "AltLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyC",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyC",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyC",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyC",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "AltLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "with the left Alt the arrows move the joystick, Enter presses it and M is the Menu key",
+      "macos": false,
+      "phone": true,
+      "keyboard": true,
+      "steps": [
+        {
+          "code": "AltLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ArrowLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ArrowLeft",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ArrowLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ArrowLeft",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Enter",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Enter",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Enter",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Enter",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyM",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyM",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyM",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyM",
                 "mods": 4,
                 "down": false,
                 "repeat": false

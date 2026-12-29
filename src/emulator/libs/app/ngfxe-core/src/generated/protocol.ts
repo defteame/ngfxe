@@ -8328,10 +8328,10 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "keyboard": true
     },
     {
-      "code": "ContextMenu",
-      "mods": 0,
+      "code": "KeyM",
+      "mods": 4,
       "target": "kb-menu",
-      "text": "ContextMenu",
+      "text": "Alt+M",
       "keyboard": true
     },
     {
@@ -8342,31 +8342,38 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "keyboard": true
     },
     {
-      "code": "KeyI",
+      "code": "ContextMenu",
+      "mods": 0,
+      "target": "kb-menu",
+      "text": "ContextMenu",
+      "keyboard": true
+    },
+    {
+      "code": "ArrowUp",
       "mods": 4,
       "target": "kb-stick-up",
-      "text": "Alt+I",
+      "text": "Alt+Up",
       "keyboard": true
     },
     {
-      "code": "KeyK",
+      "code": "ArrowDown",
       "mods": 4,
       "target": "kb-stick-down",
-      "text": "Alt+K",
+      "text": "Alt+Down",
       "keyboard": true
     },
     {
-      "code": "KeyJ",
+      "code": "ArrowLeft",
       "mods": 4,
       "target": "kb-stick-left",
-      "text": "Alt+J",
+      "text": "Alt+Left",
       "keyboard": true
     },
     {
-      "code": "KeyL",
+      "code": "ArrowRight",
       "mods": 4,
       "target": "kb-stick-right",
-      "text": "Alt+L",
+      "text": "Alt+Right",
       "keyboard": true
     },
     {

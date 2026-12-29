@@ -16,6 +16,9 @@ import type { Keyboard } from "./typing.ts";
 
 const CODES: ReadonlySet<string> = new Set(KEY_CODES);
 
+/** The letters and the figures above them, by their place. */
+const LETTER_OR_FIGURE = /^(Key[A-Z]|Digit[0-9])$/;
+
 /** The modifier bit a key is, or 0 (`tap::modifier_of`). */
 export function modifierOf(code: string): number {
   switch (code) {
@@ -63,6 +66,14 @@ export class Held {
   /** The modifiers held now, but for the keys that are the phone's own (`tap::Held::mods_but`). */
   modsBut(own: (code: string) => boolean): number {
     return this.down.reduce((m, c) => (own(c) ? m : m | modifierOf(c)), 0);
+  }
+
+  /** The modifiers whose line a key is looked up by: `modsBut`'s, and Shift too for a letter or a figure held with Alt,
+   *  though Shift is the phone's own (`tap::Held::mods_for`): the two change the computer's layout. */
+  modsFor(code: string, bound: (code: string) => boolean): number {
+    const mods = this.modsBut(bound);
+    const both = (mods & MODS.alt) !== 0 && (this.mods() & MODS.shift) !== 0;
+    return both && LETTER_OR_FIGURE.test(code) ? mods | MODS.shift : mods;
   }
 
   /** Whether a modifier key held now is one that `is` says (`tap::Held::holds`). */
@@ -147,8 +158,9 @@ function lineOf(b: KeyBindings, code: string, mods: number, reached: Reached): K
 
 /** Whether a key pressed now is the phone's by the phone's own Ctrl or Chr, held with it (`Typing::claims`): no shortcut
  *  of the window's then, whose commands are in its menus. A key the phone lacks is not, so that it stays the window's,
- *  never the browser's. `keyboard`: the phone's, while a person reaches it; `types`: the key types a character that
- *  presses something on it. */
+ *  never the browser's. Nor is a letter or a figure with Alt and Shift a shortcut on such a keyboard: the two change the
+ *  computer's layout, and what is typed right after them is meant for the phone. `keyboard`: the phone's, while a person reaches
+ *  it; `types`: the key types a character that presses something on it. */
 function claimedByPhone(
   b: KeyBindings,
   held: Held,
@@ -158,6 +170,7 @@ function claimedByPhone(
   types = false,
 ): boolean {
   if (keyboard === null) return false;
+  if (held.mods() === (MODS.alt | MODS.shift) && LETTER_OR_FIGURE.test(code)) return true;
   const { typing, names } = keyboard;
   const claims = [typing.ctrl, typing.third].flatMap((k) => (k === undefined ? [] : (names[k] ?? [])));
   const claimed = held.holds((c) => claims.includes(targetOf(b, c, 0, phone) ?? ""));
@@ -243,7 +256,7 @@ export function verdict(
   // a modifier key the map gives to the phone (a keyboard's Shift, Ctrl and Chr) is held there as any key is: it changes
   // no other key's line, and its key-up lets go of itself alone
   const own = (c: string) => phone !== null && targetOf(b, c, 0, phone) !== null;
-  const mods = held.modsBut(own);
+  const mods = held.modsFor(code, own);
   const types =
     phone !== null && character !== undefined && down && !textFocus
       ? typedBy(b, held, code, mods, phone, character, keyboard)

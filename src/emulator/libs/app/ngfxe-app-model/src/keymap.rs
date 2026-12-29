@@ -694,7 +694,7 @@ mod tests {
         // the text a page writes as its `keymap.ini`, LF line ends: its SHA-256, pinned, so the map a new user gets
         // changes only on purpose, and the lines a release had go to `keymaps/earlier/` as they leave here
         let hex = ngfxe_digest::sha256_hex(web_default_text().as_bytes());
-        assert_eq!(hex, "259f60af4cc6785cbc59a9bb658c1e005570bf49417fc11a6218758dbaa115a1");
+        assert_eq!(hex, "db96e73712f564f7334bbe73a285e4c4624ccf3b1bece5a15a6fa6fd6a349dd4");
         let lf = DEFAULT_TEXT.replace("\r\n", "\n");
         let p = parse(&web_default_text(), None, false);
         assert!(p.is_ok() && p.notes.is_empty(), "{:?}", p.errors);

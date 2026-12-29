@@ -188,13 +188,14 @@ pub(crate) fn verdict_on(
             })
     };
     held.edge(c, down);
-    let mods = held.mods_but(own);
+    let mods = held.mods_for(c, own);
     let on_phone = phone.and_then(|reached| typed_on(b, held, edge, mods, reached, keyboard));
     let keys = ngfxe_app_model::tap::TapKeys {
         shortcuts: &table,
         bound: &own,
         claims: &claims,
         types: on_phone.as_ref().is_some_and(|t| t.presses),
+        letters: keyboard.is_some(),
     };
     let action = ngfxe_app_model::tap::tap_key_in(keys, held, c, down, repeat, phone.is_some(), text_focus);
     let typed = on_phone.as_ref().map(|t| t.sign);

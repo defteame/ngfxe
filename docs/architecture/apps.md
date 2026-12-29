@@ -528,7 +528,8 @@ line presses the phone's key of its own name, so the map has no line for a figur
 - The window's shortcuts come first, but for a key held with the phone's own Ctrl or Chr, where the phone has the key:
   its programs have commands with the one, and its keys signs with the other. The window's commands are in its menus,
   and the menus and the *Keyboard* section leave the shortcuts with Ctrl out then. A key the phone lacks stays the
-  window's, so that the browser does not take it.
+  window's, so that the browser does not take it. Alt and Shift with a letter or a figure do nothing there, though Shift
+  is the phone's and Alt has lines: the two change the computer's layout, and the next key is typed right after them.
 - Every key typed reaches the phone, however far a slow one is behind: what waits is never dropped, and the keys of a
   phone's keyboard go down no faster than its software takes them. Some phones' software reads no key that is pressed
   while another is down (`Keypad.second`), as a fast typist presses them. There a press lets go of the key before it,

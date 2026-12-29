@@ -13,7 +13,9 @@
 //! alone. A window shortcut still counts it, but for the phone's own Ctrl and Chr
 //! ([`Typing::claims`](crate::typing::Typing::claims)): held with a key the phone has, both are the phone's, whose
 //! programs have commands and whose keys have signs on them, and the window's commands are in its menus. A key the phone
-//! lacks, that types nothing there either, stays the window's with them, so that it is not the browser's. The character
+//! lacks, that types nothing there either, stays the window's with them, so that it is not the browser's. Nor is a letter
+//! or a figure with Alt and Shift a shortcut while a person types on such a keyboard ([`TapKeys::letters`]), nor the
+//! phone's line for Alt with it ([`Held::mods_for`]). The character
 //! a key types, which such a phone is given too, the page adds (`ngfxe-app-proto`'s `verdict`, [`crate::typing`]); this
 //! rule goes by the key.
 
@@ -74,6 +76,19 @@ impl Held {
             .fold(Mods::NONE, Mods::with)
     }
 
+    /// The modifiers whose line a key is looked up by: [`Held::mods_but`]'s, and Shift too for a letter or a figure held
+    /// with Alt, though Shift is the phone's own. Alt and Shift change the computer's layout, and what is typed right
+    /// after them is no Alt line of the phone's.
+    #[must_use]
+    pub fn mods_for(&self, code: Code, bound: impl Fn(Code) -> bool) -> Mods {
+        let mods = self.mods_but(bound);
+        if letter_or_figure(code) && mods.contains(Mods::ALT) && self.mods().contains(Mods::SHIFT) {
+            mods.with(Mods::SHIFT)
+        } else {
+            mods
+        }
+    }
+
     /// Whether a modifier key held now is one that `is` says.
     #[must_use]
     pub fn holds(&self, is: impl Fn(Code) -> bool) -> bool {
@@ -119,6 +134,19 @@ pub struct TapKeys<'a> {
     /// Whether the key pressed types a character that presses something on the phone's keyboard ([`crate::typing`]),
     /// whatever the key map gives it.
     pub types: bool,
+    /// Whether a person reaches a keyboard with letters on the phone. Alt and Shift held with a letter are no shortcut
+    /// then: the two change the computer's layout, and the letter typed right after them is meant for the phone.
+    pub letters: bool,
+}
+
+/// Whether a key is one of the letters or of the figures above them, by its place.
+fn letter_or_figure(code: Code) -> bool {
+    (Code::KeyA..=Code::KeyZ).contains(&code) || (Code::Digit0..=Code::Digit9).contains(&code)
+}
+
+/// Whether a key held with `mods` may be typed right after a change of the computer's layout (Alt+Shift).
+fn after_layout(code: Code, mods: Mods) -> bool {
+    mods == Mods::ALT.with(Mods::SHIFT) && letter_or_figure(code)
 }
 
 /// What the tap does with one key edge.
@@ -144,7 +172,8 @@ pub fn tap_key_in(
     text_focus: bool,
 ) -> TapAction {
     held.edge(code, down);
-    let phones = phone_shows && !text_focus && held.holds(keys.claims) && (keys.types || (keys.bound)(code));
+    let claimed = held.holds(keys.claims) && (keys.types || (keys.bound)(code));
+    let phones = phone_shows && !text_focus && (claimed || keys.letters && after_layout(code, held.mods()));
     if down
         && !repeat
         && !phones
@@ -159,7 +188,7 @@ pub fn tap_key_in(
     if !(down && text_focus) {
         out.push(PhoneCmd::Key {
             code,
-            mods: held.mods_but(keys.bound),
+            mods: held.mods_for(code, keys.bound),
             typed: None,
             down,
             repeat,
@@ -192,6 +221,7 @@ mod tests {
             bound: &|_| false,
             claims: &|_| false,
             types: false,
+            letters: false,
         }
     }
 
@@ -293,6 +323,7 @@ mod tests {
             bound: &own,
             claims: &|c| matches!(c, Code::ControlLeft | Code::AltRight),
             types: false,
+            letters: true,
         };
         let mut h = Held::default();
         let mut edge = |code, down| tap_key_in(keys, &mut h, code, down, false, true, false);
@@ -351,7 +382,35 @@ mod tests {
         let _ = edge(Code::ControlRight, false);
         let _ = edge(Code::AltLeft, true);
         assert_eq!(edge(Code::Digit1, true), key(Code::Digit1, Mods::ALT, true));
-        let _ = edge(Code::AltLeft, false);
+        let _ = edge(Code::Digit1, false);
+        // Alt and Shift, in either order, have just changed the computer's layout: no line for Alt alone
+        let _ = edge(Code::ShiftLeft, true);
+        for (first, then) in [(Code::AltLeft, Code::ShiftLeft), (Code::ShiftLeft, Code::AltLeft)] {
+            for code in [Code::KeyC, Code::Digit1] {
+                assert_eq!(
+                    edge(code, true),
+                    key(code, Mods::ALT | Mods::SHIFT, true),
+                    "{first} {then}"
+                );
+                let _ = edge(code, false);
+            }
+            let _ = (
+                edge(first, false),
+                edge(then, false),
+                edge(then, true),
+                edge(first, true),
+            );
+        }
+        assert_eq!(
+            edge(Code::ArrowLeft, true),
+            key(Code::ArrowLeft, Mods::ALT, true),
+            "the joystick"
+        );
+        let _ = (
+            edge(Code::ArrowLeft, false),
+            edge(Code::ShiftLeft, false),
+            edge(Code::AltLeft, false),
+        );
         // a text field has the keyboard: the phone is not typed on, and the window's shortcut is its own
         assert_eq!(
             [Code::ControlLeft, Code::KeyS].map(|c| tap_key_in(keys, &mut h, c, true, false, true, true)),
