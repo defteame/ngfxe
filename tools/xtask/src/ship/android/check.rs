@@ -10,7 +10,8 @@
 //!   there or not at all; its version code following from its version's name;
 //! - nothing of the machine it was built on: its paths, its name, the address its commits carry. What is found is said
 //!   by its kind, never by its words;
-//! - no phone's software: no entry is a flash image this version of ngfxe knows.
+//! - no phone's software: no entry is a flash image this version of ngfxe knows;
+//! - the licence, ngfxe's notice, and the third-party notices with the library's after the page's.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -21,6 +22,7 @@ use ngfxe_bytes::endian::le_u16;
 use super::build::{LIBRARY, PAGE, stored};
 use super::{elf, manifest};
 use crate::checks::host_paths::Words;
+use crate::ship::notices;
 use crate::ship::release::{android_code, plain};
 use crate::util::report::{Print as _, Report};
 
@@ -162,6 +164,11 @@ fn findings(apk: &[u8], want: &Want) -> Result<Vec<String>> {
         if name.strip_prefix(PAGE) == Some("index.html") {
             named = names_beside(&String::from_utf8_lossy(&bytes));
         }
+        if name.strip_prefix(PAGE) == Some(notices::FILE)
+            && !String::from_utf8_lossy(&bytes).contains(notices::ANDROID.heading)
+        {
+            out.push(format!("{name} lacks the library's notices"));
+        }
         if let Some(what) = want.words.first_in(&bytes) {
             out.push(format!("{name} holds {what}"));
         }
@@ -181,7 +188,7 @@ fn findings(apk: &[u8], want: &Want) -> Result<Vec<String>> {
     let needed = ["AndroidManifest.xml", "resources.arsc", "classes.dex", LIBRARY]
         .map(String::from)
         .into_iter()
-        .chain(["index.html", "_headers"].map(|n| format!("{PAGE}{n}")))
+        .chain(["index.html", "_headers", "LICENSE.txt", "NOTICE.txt", notices::FILE].map(|n| format!("{PAGE}{n}")))
         .chain(named.into_iter().map(|n| format!("{PAGE}{n}")))
         .chain(sounds);
     out.extend(
@@ -320,6 +327,9 @@ mod tests {
                 br#"<link rel="modulepreload" href="./pass/code.js"> <a href="https://ngfxe.com">"#.to_vec(),
             ),
             (page("_headers"), b"/*".to_vec()),
+            (page("LICENSE.txt"), b"MPL-2.0".to_vec()),
+            (page("NOTICE.txt"), b"ngfxe".to_vec()),
+            (page(notices::FILE), notices::ANDROID.heading.into()),
             (page("pass/code.js"), b"export".to_vec()),
             (page("sounds/a.opus"), b"tone".to_vec()),
         ]
@@ -382,16 +392,20 @@ mod tests {
                 Box::new(|f, _| set(f, "assets/other", vec![1])),
             ),
             (
+                "assets/web/app/pass/core.wasm has no place",
+                Box::new(|f, _| set(f, "assets/web/app/pass/core.wasm", vec![1])),
+            ),
+            (
                 "assets/web/app/sounds/a.opus is missing",
                 Box::new(|f, _| drop(f.pop())),
             ),
             (
-                "a.opus is not the sound",
-                Box::new(|f, _| set(f, "assets/web/app/sounds/a.opus", b"noise".to_vec())),
+                "THIRD-PARTY-NOTICES.txt lacks the library's notices",
+                Box::new(|f, _| set(f, "assets/web/app/THIRD-PARTY-NOTICES.txt", b"the page's".to_vec())),
             ),
             (
-                "assets/web/app/pass/core.wasm has no place",
-                Box::new(|f, _| set(f, "assets/web/app/pass/core.wasm", vec![1])),
+                "a.opus is not the sound",
+                Box::new(|f, _| set(f, "assets/web/app/sounds/a.opus", b"noise".to_vec())),
             ),
             (
                 "for the processor 62",

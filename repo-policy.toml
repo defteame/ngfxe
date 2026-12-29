@@ -1561,6 +1561,10 @@ crates = [
   { package = "wasmtime-internal-core", licence = "Apache-2.0 WITH LLVM-exception" },
   { package = "wasmtime-internal-jit-icache-coherence", licence = "Apache-2.0 WITH LLVM-exception" },
   { package = "dasp_sample", licence = "Apache-2.0" },
+  { package = "jni", licence = "Apache-2.0" },
+  { package = "ndk", licence = "Apache-2.0" },
+  { package = "ndk-context", licence = "Apache-2.0" },
+  { package = "ndk-sys", licence = "Apache-2.0" },
   { package = "webview2-com", licence = "MIT", copyright = "Copyright (c) 2021 Bill Avery", read = "https://github.com/wravery/webview2-rs/blob/main/LICENSE, 2026-11-03" },
   { package = "webview2-com-sys", licence = "MIT", copyright = "Copyright (c) 2021 Bill Avery", read = "https://github.com/wravery/webview2-rs/blob/main/LICENSE, 2026-11-03" },
 ]
@@ -1568,11 +1572,15 @@ npm = [
   { package = "react-remove-scroll-bar", licence = "MIT", copyright = "Copyright (c) 2025 Anton Korzunov <thekashey@gmail.com>", read = "https://github.com/theKashey/react-remove-scroll-bar/blob/master/LICENSE, 2026-11-03" },
 ]
 # What a program carries that no package declares, each with its licence's text (data/licences/) and when it is
-# in a program: `always`, `target:<part of the target's name>` or `crate:<a crate the program links>`.
+# in a program: `always`, `target:<part of the target's name>` or `crate:<a crate the program links>`. A row without a
+# text has its licence's standard one.
 extras = [
   { name = "the Rust standard library and its dependencies", licence = "Apache-2.0 OR MIT (MIT chosen), Unicode-3.0 and its dependencies' licences", text = "rust-std-library.txt", when = "always", read = "rust 1.97.1 share/doc/rust/COPYRIGHT-library.html, with the Rust project's LICENSE-MIT at 1.97.1 and share/doc/rust/licenses/Unicode-3.0.txt" },
   { name = "musl libc, linked in by Rust's x86_64-unknown-linux-musl target", licence = "MIT", text = "musl.txt", when = "target:musl", read = "https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v1.2.5" },
   { name = "the WebView2 SDK's loader (WebView2LoaderStatic.lib, linked in through webview2-com-sys)", licence = "Microsoft's WebView2 SDK licence (BSD-style)", text = "webview2-sdk.txt", when = "crate:webview2-com-sys", read = "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3650.58/License" },
+  { name = "androidx.webkit, the library for the web view that the Android app's shell carries", licence = "Apache-2.0", when = "target:android", read = "https://dl.google.com/android/maven2/androidx/webkit/webkit/1.18.0/webkit-1.18.0.pom" },
+  { name = "LLVM's unwinder and compiler runtime (libunwind, compiler-rt), linked in by the Android NDK", licence = "Apache-2.0 WITH LLVM-exception", when = "target:android", read = "the NDK 30.0.16248370's NOTICE.toolchain" },
+  { name = "the Android C library's start and end objects, linked in by the Android NDK", licence = "BSD-2-Clause", text = "android-bionic.txt", when = "target:android", read = "the NDK 30.0.16248370's NOTICE" },
 ]
 # A shipped crate that carries other projects' code under licence files deeper in its package than its root: those
 # files, by their paths in the package, listed after the root's (`notices check` fails where one is missing).

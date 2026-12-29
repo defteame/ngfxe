@@ -17,13 +17,15 @@
 //!   than MPL-2.0 (`MPL-2.0 AND BSD-3-Clause`, …) with the notice it keeps (its first fenced `text` block that names a
 //!   copyright), as that licence asks a binary's documents to carry it.
 //! - **The rest** (`[notices] extras`): the Rust standard library in every program, musl in a program built for musl,
-//!   the WebView2 SDK's loader where `webview2-com-sys` is linked — each with its licence's text from [`TEXTS`].
+//!   the WebView2 SDK's loader where `webview2-com-sys` is linked, in the Android app what the NDK links in and the
+//!   library its shell carries — each with its licence's text from [`TEXTS`].
 //!
 //! `notices check` (the fast tier) holds the records to the shipped programs (the web app's and the studio's modules,
-//! the gateway, the two desktop programs): every crate with a licence file or a row (and no row for a crate none
-//! ships), every row's licence one whose text is here, every file of other projects with its notice (in ngfxe's crates
-//! and its npm packages' `src/`, [`npm_other_code`]), every extra's text here, every nested row's crate shipped with
-//! its files. `notices gateway|web-app|studio [--out FILE]` writes a set's notices (the gateway's image takes them).
+//! the gateway, the two desktop programs, the Android app's library): every crate with a licence file or a row (and no
+//! row for a crate none ships), every row's licence one whose text is here, every file of other projects with its
+//! notice (in ngfxe's crates and its npm packages' `src/`, [`npm_other_code`]), every extra's text here, every nested
+//! row's crate shipped with its files. `notices gateway|web-app|studio|android [--out FILE]` writes a set's notices (the
+//! gateway's image takes them).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -42,7 +44,7 @@ pub(crate) const TEXTS: &str = "data/licences";
 /// The notices' file, beside a page or in an image.
 pub(crate) const FILE: &str = "THIRD-PARTY-NOTICES.txt";
 
-const USAGE: &str = "usage: cargo xtask notices check | notices gateway|web-app|studio [--out FILE]";
+const USAGE: &str = "usage: cargo xtask notices check | notices gateway|web-app|studio|android [--out FILE]";
 
 /// A program: a package built for a target, with cargo's feature flags.
 #[derive(Clone, Debug)]
@@ -102,6 +104,12 @@ pub(crate) fn desktop() -> Vec<LinkTarget> {
     .collect()
 }
 
+/// The Android app's library (what else the app carries is its page, with the page's own notices).
+pub(crate) fn android() -> Vec<LinkTarget> {
+    use crate::ship::android::setup::TARGET;
+    vec![LinkTarget::new("ngfxe-android", TARGET, &[])]
+}
+
 /// A set of programs whose notices ship together: the name `notices` takes, the heading its notices start with, its
 /// programs.
 pub(crate) struct Set {
@@ -136,8 +144,15 @@ pub(crate) const STUDIO: Set = Set {
     programs: web_studio,
 };
 
-/// The sets, the one table of their headings (`notices gateway|web-app|studio` writes what ships).
-pub(crate) const SETS: [&Set; 3] = [&GATEWAY, &WEB_APP, &STUDIO];
+/// The Android app's library: `android build` appends its notices to the page's in the app's file.
+pub(crate) const ANDROID: Set = Set {
+    name: "android",
+    heading: "ngfxe for Android: its library",
+    programs: android,
+};
+
+/// The sets, the one table of their headings (`notices gateway|web-app|studio|android` writes what ships).
+pub(crate) const SETS: [&Set; 4] = [&GATEWAY, &WEB_APP, &STUDIO, &ANDROID];
 
 pub(crate) fn command(root: &Path, args: &[String]) -> Result<bool> {
     match args.split_first() {
@@ -329,14 +344,17 @@ impl Texts {
     }
 }
 
+/// A file of [`TEXTS`], its line ends made `\n`.
+fn text_file(root: &Path, name: &str) -> Result<String> {
+    let p = root.join(TEXTS).join(name);
+    Ok(std::fs::read_to_string(&p)
+        .with_context(|| format!("cannot read {}", p.display()))?
+        .replace("\r\n", "\n"))
+}
+
 /// A standard licence text from [`TEXTS`] (or the repository's own `LICENSE`, MPL-2.0's).
 fn standard_text(root: &Path, licence: &str) -> Result<String> {
-    let read = |name: &str| -> Result<String> {
-        let p = root.join(TEXTS).join(name);
-        Ok(std::fs::read_to_string(&p)
-            .with_context(|| format!("cannot read {}", p.display()))?
-            .replace("\r\n", "\n"))
-    };
+    let read = |name: &str| text_file(root, name);
     match licence {
         "MIT" => read("mit-body.txt"),
         "Apache-2.0" => read("apache-2.0.txt"),
@@ -654,12 +672,12 @@ pub(crate) fn render(root: &Path, what: &str, programs: &[LinkTarget]) -> Result
     s.push_str(&heading(&format!("Linked in besides ({})", extras.len())));
     s.push('\n');
     for e in extras {
-        let p = root.join(TEXTS).join(&e.text);
-        let body = std::fs::read_to_string(&p)
-            .with_context(|| format!("cannot read {}", p.display()))?
-            .replace("\r\n", "\n");
+        let (body, read) = match &e.text {
+            Some(file) => (text_file(root, file)?, "its text as read at"),
+            None => (standard_text(root, &e.licence)?, "its licence as read at"),
+        };
         s.push_str(&format!(
-            "- {} -- {} {} (its text as read at {})\n",
+            "- {} -- {} {} ({read} {})\n",
             e.name,
             e.licence,
             texts.number(&body),
@@ -677,11 +695,12 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
     let policy = crate::util::policy::load(root)?;
     let facts = crate_facts(root)?;
     let members = member_dirs(root)?;
-    let sets: [(&str, Vec<LinkTarget>); 4] = [
+    let sets: [(&str, Vec<LinkTarget>); 5] = [
         ("the web app's modules", web_app()),
         ("the studio's modules", web_studio()),
         ("the gateway", gateway()),
         ("the desktop programs", desktop()),
+        ("the Android app", android()),
     ];
     // every set's trees side by side, then each set's crates by the programs that link them
     let all: Vec<LinkTarget> = sets.iter().flat_map(|(_, p)| p.iter().cloned()).collect();
@@ -781,8 +800,12 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
         }
     }
     for e in &policy.notices.extras {
-        if !root.join(TEXTS).join(&e.text).is_file() {
-            r.fail(format!("[notices] extras: `{}`: no {TEXTS}/{}", e.name, e.text));
+        let text = match &e.text {
+            Some(file) => text_file(root, file),
+            None => standard_text(root, &e.licence),
+        };
+        if let Err(why) = text {
+            r.fail(format!("[notices] extras: `{}`: {why:#}", e.name));
         }
     }
     // a nested row: why it is there, its crate shipped, and every file it names in each shipped version's package
@@ -944,7 +967,7 @@ mod tests {
             .notices
             .extras
             .iter()
-            .find(|e| e.text == "rust-std-library.txt")
+            .find(|e| e.text.as_deref() == Some("rust-std-library.txt"))
             .expect("the Rust standard library's row");
         let pin = crate::util::workspace::TOOLCHAIN;
         assert!(
@@ -952,7 +975,7 @@ mod tests {
             "`{}`: not read at rust-toolchain.toml's pin, {pin}",
             row.read
         );
-        let text = std::fs::read_to_string(root.join(TEXTS).join(&row.text)).unwrap();
+        let text = std::fs::read_to_string(root.join(TEXTS).join("rust-std-library.txt")).unwrap();
         assert!(text.starts_with("Copyright notices for The Rust Standard Library\n"));
         assert!(text.contains("\nUNICODE LICENSE V3\n"), "Unicode-3.0's text");
     }

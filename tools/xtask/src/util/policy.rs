@@ -94,13 +94,14 @@ pub(crate) struct NoticeRecord {
 }
 
 /// What a program carries that no package declares: its name, licence, the file of its licence's text
-/// (`data/licences/`), when it is in a program and where its text was read.
+/// (`data/licences/`; none: the licence's standard text), when it is in a program and where its licence was read.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct NoticeExtra {
     pub(crate) name: String,
     pub(crate) licence: String,
-    pub(crate) text: String,
+    #[serde(default)]
+    pub(crate) text: Option<String>,
     pub(crate) when: String,
     pub(crate) read: String,
 }

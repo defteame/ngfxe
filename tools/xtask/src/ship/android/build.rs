@@ -198,6 +198,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     entries.push(("classes.dex".to_owned(), classes(root, &tools, &work)?));
     entries.push((LIBRARY.to_owned(), read(&bare)?));
     entries.extend(page(&site)?);
+    append_notices(root, &mut entries)?;
     entries.sort();
     let made = out.join(if ask.debug {
         "ngfxe-android-debug.apk"
@@ -432,6 +433,22 @@ pub(crate) fn page(site: &Path) -> Result<Vec<(String, Vec<u8>)>> {
         })
         .map(|rel| Ok((format!("{PAGE}{rel}"), read(&site.join(&rel))?)))
         .collect()
+}
+
+/// The page's third-party notices, with those of the library and the shell in the place of its modules', which the app
+/// does not have: the app shows one file.
+fn append_notices(root: &Path, entries: &mut [(String, Vec<u8>)]) -> Result<()> {
+    use crate::ship::notices::{ANDROID, FILE, WEB_APP};
+    let name = format!("{PAGE}{FILE}");
+    let Some((_, page)) = entries.iter_mut().find(|(n, _)| *n == name) else {
+        bail!("android build: the page has no {FILE}");
+    };
+    let all = String::from_utf8(std::mem::take(page)).context("the page's notices")?;
+    let Some((npm, _)) = all.split_once(WEB_APP.heading) else {
+        bail!("android build: the page's {FILE} has no part of its modules");
+    };
+    *page = format!("{npm}{}", ANDROID.render(root)?).into_bytes();
+    Ok(())
 }
 
 /// The entries as one zip: what Android maps from the file stored, the rest deflated where that is smaller.
