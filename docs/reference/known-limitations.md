@@ -178,7 +178,7 @@ build runs it, from the same two files.
 
 What is missing:
 
-- Its radio: *Visual Radio* opens, but receives nothing.
+- Its radio in stereo, and the pictures and texts some stations sent to *Visual Radio* over the network.
 - Bluetooth: a headset's voice.
 
 ### The Nokia 8310
@@ -276,7 +276,7 @@ that delay when a receive window closes are dropped. Whether the phone itself pa
 | Warranty screen | Not emulated: its fields are empty. `*#92702689#` shows zeros and no purchase date; `*#7760#` shows no production serial number, or 0. | all; `*#7760#` all but the 8310 |
 | Camera | Stills come from ngfxe's own JPEG encoder; the camera accelerator is emulated at its interface. How much night mode brightens a dark scene is chosen. | 6220, 6610i, 3220, 5140, 7250i, 6020 |
 | Camera on the 6230 | The phone encodes JPEGs and video clips itself. Its pictures can differ slightly from real ones because the precise arithmetic of TI's image and video extensions is unknown. | 6230 |
-| FM radio | Five emulated stations playing built-in sounds. Two of them are heard in stereo on the 6230, 6220, 6610i, 7250i and 5140 with a headset that tells the phone its name; all else is in mono. A headset must be plugged in, as on the phone. | 6220, 6610i, 5140, 7250i, 8310, 6230, 2300 |
+| FM radio | Five emulated stations playing built-in sounds. Two of them are heard in stereo on the 6230, 6220, 6610i, 7250i and 5140 with a headset that tells the phone its name; all else is in mono. A headset must be plugged in, as on the phone. | 6220, 6610i, 5140, 7250i, 8310, 6230, 2300, 7710 |
 | Pop-Port camera and radio | The Nokia Fun Camera and the FM radio headset, the 3100's camera and radio, plug into its Pop-Port and are not emulated. | 3100 |
 | Transmit windows | Each window's last 45 samples (60 for an access burst) are the empty FIFO's: the model sends 0 there. What a real MFI sends there, and how the radio chip's lead splits between transmit and receive latency, is not known. | 3100 |
 | Infrared | Slow infrared (SIR) only. PC tools reach it through `ngfxe irda gateway` ([how](../guide/running-ngfxe.md#infrared)). | 6220, 6610i, 5140, 7250i, 8310, 6230, 6020, 6600 |

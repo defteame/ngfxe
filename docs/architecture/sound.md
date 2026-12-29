@@ -35,6 +35,13 @@ as the apps make a phone) their node keeps the second mixer too, for the station
 Its difference plays while the station is broadcast in stereo, the phone has not told the receiver to give mono, and the
 amplifier has the receiver's pair on the headset's outputs (`Lm4855::paths`; on the 5140 `Uem::fm_stereo`).
 
+On the 7710 the receiver is on the modem's board, and its two outputs go to the line inputs of the application engine's
+codec. A link between the nodes carries no samples: it brings a word at each change, which names the station and the
+channel on the wire (`ngfxe-part-wireless`'s `outputs`). The application engine's node makes the sound from the word and
+the time. It lays it over its own as the codec's bypass and the amplifier behind it stood at each sample
+(`ngfxe-node-omap1`'s `line`). The phone's volume is the line inputs' [C:run], and its mute the receiver's own. Its
+software tells the receiver to give mono, for it takes the headset as one with a single channel [C:run].
+
 The session keeps the mean and the difference apart. The mean alone is what a frontend with one channel plays and what
 `--audio-out` writes. An app gets the difference beside it only while there is one, so a phone in mono costs what it
 did. In the browser such a chunk has two channels in its header, and the desktop app's ring always holds both.
