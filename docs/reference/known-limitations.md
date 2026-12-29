@@ -115,11 +115,18 @@ calls and new messages, and you can dial there. The key held as long again switc
 Sounds, music, films and ringing tones play through its loudspeaker. How loud they are has not been compared with a real
 phone.
 
+Its camera takes photos and records video clips, and RealPlayer plays them. The clips have no sound. A clip is recorded
+and played much slower than on a real phone.
+
 What is missing:
 
-- The camera's video clips, Bluetooth, infrared and USB.
+- Bluetooth, infrared and USB.
 - Recording a sound: the time of Record stays at 0:00, and nothing is kept.
 - WLAN: a search finds no network, so there is none to connect to.
+- A picture on a web page can be missing the first time you open the page: only its box with a few words is there. Open
+  the page again and it is drawn.
+- After the phone has restarted by itself, as for another language, its display now and then stays black. Stop it and
+  start it again.
 - The apps do not offer the phone yet. The same developer build makes its two images from Nokia's packages
   (`ngfxe factory build`).
 
