@@ -105,15 +105,18 @@ The Nokia 6600 (NHL-10) is on the 7610's chip and runs Symbian too.
 
 The Nokia 9500 (RA-2) has two processors: a cellular one, as in ngfxe's other phones, and an application processor that
 runs Symbian. A developer build of the command line (`--features upp-omap1`) runs both, from a die folder with the
-image of the first (`final.nor`) and the contents of the DiskOnChip of the second (`final.nand`). It starts to its desk
-on the inner display. From the image of the cellular software alone the application processor stays off.
+image of the first (`final.nor`) and the contents of the DiskOnChip of the second (`final.nand`). From the image of the
+cellular software alone the application processor stays off.
+
+It starts to its desk on the inner display, with its telephone off and the outer display dark. To switch the telephone
+on, close the lid and hold the power key for three seconds. The outer display then shows the network's name, the time,
+calls and new messages, and you can dial there. The key held as long again switches the telephone off.
 
 Sounds, music, films and ringing tones play through its loudspeaker. How loud they are has not been compared with a real
 phone.
 
 What is missing:
 
-- The outer display stays dark.
 - The camera's video clips, Bluetooth, infrared and USB.
 - Recording a sound: the time of Record stays at 0:00, and nothing is kept.
 - WLAN: a search finds no network, so there is none to connect to.
