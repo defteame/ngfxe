@@ -183,6 +183,15 @@ impl Session {
             .map_or(1_000, u64::from)
     }
 
+    /// How long a person holds the power key to switch the board's phone off, ms: its key set's time
+    /// (`Keypad::off_hold_ms`), a second and a half where it says none.
+    #[must_use]
+    pub fn off_hold_ms(&self) -> u64 {
+        self.keypad()
+            .and_then(|k| k.off_hold_ms.value())
+            .map_or(1_500, u64::from)
+    }
+
     /// How a start switches the telephone on, on a phone whose power key switches that alone
     /// (`Keypad::telephone_start`): the key and its times. `None` on every other phone.
     #[must_use]

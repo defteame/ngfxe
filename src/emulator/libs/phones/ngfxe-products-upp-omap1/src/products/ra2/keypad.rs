@@ -409,6 +409,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
     ),
     typing: Some(super::typing::TYPING),
     start_hold_ms: Keypad::START_HOLD_MS,
+    off_hold_ms: Keypad::OFF_HOLD_MS,
     power: POWER,
     telephone_start: Some(TELEPHONE_START),
 };

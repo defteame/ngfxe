@@ -465,12 +465,14 @@ impl Walker {
             nav,
             typing,
             start_hold_ms,
+            off_hold_ms,
             power,
             telephone_start,
         } = keys;
         // a board without a key set has no power key to hold
         if !keys.is_empty() {
             self.fact(&format!("{id}.keys.start_hold_ms"), start_hold_ms);
+            self.fact(&format!("{id}.keys.off_hold_ms"), off_hold_ms);
             self.fact(&format!("{id}.keys.power"), power);
             self.fact(&format!("{id}.keys.nav"), nav);
         }

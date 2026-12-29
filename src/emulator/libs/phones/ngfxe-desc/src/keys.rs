@@ -583,6 +583,9 @@ pub struct Keypad {
     /// (`--power-hold`). A phone's software looks at the key once it has come up and switches itself off where it is
     /// up by then, as for a key touched by accident.
     pub start_hold_ms: Fact<u32>,
+    /// How long a person holds the power key to switch the phone off, milliseconds, or what it switches of it
+    /// ([`Keypad::power`]): less, and the phone takes the press for a tap.
+    pub off_hold_ms: Fact<u32>,
     /// What the power key switches: the whole phone, by itself or through a list of the phone's own, or on a phone of
     /// two processors its telephone alone.
     pub power: Fact<PowerKey>,
@@ -612,8 +615,9 @@ pub enum PowerKey {
     /// Its telephone alone: the rest runs from the battery on, whether the telephone is on or off, and the modem says
     /// which it is.
     Telephone,
-    /// The whole phone, through a list of the phone's own that the key opens: a person switches the phone off there.
-    /// Held on a phone that is off, the key switches it on.
+    /// The whole phone, through a list of the phone's own that the key opens: a person switches the phone off there, or
+    /// holds the key on until the phone takes that row by itself ([`Keypad::off_hold_ms`]). Held on a phone that is off,
+    /// the key switches it on.
     List,
 }
 impl FactValue for PowerKey {}
@@ -627,6 +631,7 @@ impl Keypad {
         nav: Fact::c(NavKey::Apart, "a set of no keys"),
         typing: None,
         start_hold_ms: Keypad::START_HOLD_MS,
+        off_hold_ms: Keypad::OFF_HOLD_MS,
         power: Keypad::POWER,
         telephone_start: None,
     };
@@ -635,6 +640,13 @@ impl Keypad {
     pub const START_HOLD_MS: Fact<u32> = Fact::s(
         1_000,
         "survey:boards (a person's press, which starts every modelled phone that names no time of its own) [C:run]",
+    );
+
+    /// The time of a phone that is switched off by the key alone: a second and a half.
+    pub const OFF_HOLD_MS: Fact<u32> = Fact::s(
+        1_500,
+        "survey:boards (held so, the key switches every modelled phone off that names no time of its own; one build \
+         takes 0.85 s) [C:run]",
     );
 
     /// A power key as nearly every phone's: it switches the phone.
@@ -974,6 +986,6 @@ impl DigestRecord for Key {
     }
 }
 
-digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, power, telephone_start, titles, places, nav, typing });
+digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, off_hold_ms, power, telephone_start, titles, places, nav, typing });
 
 digest_record!(KeyWire, Key);

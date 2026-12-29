@@ -67,18 +67,18 @@ const DIGEST_SKIPS: &[&str] = &["title", "desc", "refdes", "ev", "bulletins"];
 /// The fields of one type a digest impl may skip: the board's id (in the configuration id already), its HWIDs and
 /// legality (they choose builds and units, never the machine), its connectors (a plug reaches the machine as a key of
 /// its key set), its poses (how a person holds the phone at each position of its switch and what they see and reach;
-/// the machine has the switch), how long the power key is held at a start (what a person does, a session's own
-/// setting), what the power key switches (an app words its button by it; the machine has the key's line alone), the
-/// press that switches a telephone on at a start (an app's; the machine is given the key's edges), what a
-/// user guide calls a key, where the key is on the phone and how its navigation key moves (for people and the page that
-/// draws it; the machine knows a key by its name), what a keyboard's keys type (an app presses a character's keys by
-/// it; the machine has the keys' lines alone), how its software reads a touch screen (an app lays a finger's way out by
-/// it; the machine has the film's edges and the controller's lines), a node's lights (outputs worked out again at a
-/// restore from saved pins and registers, never read back), how a display's glass looks (an app paints by it; the
-/// machine keeps the controller's own cells), how a buzzer sounds (the mixer plays by it; the machine keeps the
-/// pulses), how loud a loudspeaker amplifier plays (the mixer plays by its gain and level; the machine keeps its line),
-/// and how loud a phone's sounds play against their defaults and its earpiece beside its other outputs (the mixer plays
-/// by the power chip's codes against them; the machine keeps the registers).
+/// the machine has the switch), how long the power key is held at a start (what a person does, a session's own setting)
+/// and to switch off (a person again), what the power key switches (an app words its button by it; the machine has the
+/// key's line alone), the press that switches a telephone on at a start (an app's; the machine is given the key's
+/// edges), what a user guide calls a key, where the key is on the phone and how its navigation key moves (for people
+/// and the page that draws it; the machine knows a key by its name), what a keyboard's keys type (an app presses a
+/// character's keys by it; the machine has the keys' lines alone), how its software reads a touch screen (an app lays a
+/// finger's way out by it; the machine has the film's edges and the controller's lines), a node's lights (outputs
+/// worked out again at a restore from saved pins and registers, never read back), how a display's glass looks (an app
+/// paints by it; the machine keeps the controller's own cells), how a buzzer sounds (the mixer plays by it; the machine
+/// keeps the pulses), how loud a loudspeaker amplifier plays (the mixer plays by its gain and level; the machine keeps
+/// its line), and how loud a phone's sounds play against their defaults and its earpiece beside its other outputs (the
+/// mixer plays by the power chip's codes against them; the machine keeps the registers).
 const DIGEST_SKIPS_OF: &[&str] = &[
     "Board.id",
     "Board.hwid",
@@ -86,6 +86,7 @@ const DIGEST_SKIPS_OF: &[&str] = &[
     "Board.connectors",
     "Board.poses",
     "Keypad.start_hold_ms",
+    "Keypad.off_hold_ms",
     "Keypad.power",
     "Keypad.telephone_start",
     "Keypad.titles",

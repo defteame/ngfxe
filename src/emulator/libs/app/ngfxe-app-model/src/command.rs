@@ -20,8 +20,8 @@ use crate::pen::Touch;
 
 /// How long the menus hold a key, milliseconds of machine time.
 pub mod hold_ms {
-    /// *Switch on or off*: long enough to switch on (the boot checks the key for ~0.5 s after the 240.5 ms
-    /// power-up) and to switch off (0.85 s on one build).
+    /// *Switch on or off* on a phone that is off, at least: long enough to switch on (the boot checks the key for
+    /// ~0.5 s after the 240.5 ms power-up). How long switches one off, its board says ([`crate::power`]).
     pub const POWER: u64 = 1_500;
     /// *Tap the power key* (Profiles).
     pub const POWER_TAP: u64 = 200;

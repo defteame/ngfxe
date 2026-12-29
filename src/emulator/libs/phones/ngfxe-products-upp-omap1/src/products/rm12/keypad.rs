@@ -24,6 +24,16 @@
 //! In a call `app1` raises the volume and `app2` lowers it, as the rocker's right and left do; `menu` and then `app1`
 //! within five seconds lock the touch screen \[C:fw: `TelephonyAudioControl.dll` and `SysAp.app`, 4.10.0\]. A locked
 //! screen names the keys that unlock it, one after the other \[C:fw: the texts of `TSKLOCKNOTIFIER.r01`\].
+//!
+//! The power key by how long it is held on the desk, on a phone that is on \[C:run: the software, 4.10.0\]
+//! ([`KEYPAD`]'s `off_hold_ms`):
+//!
+//! | Held | What the software does |
+//! |---|---|
+//! | 0.12 to 2 s | the list "Profiles" opens, "Switch off!" marked, and stays |
+//! | 3, 5, 8 s | the list opens and "Switch off!" is taken by itself; the display is dark 9.2 s after the press |
+//! | 12, 20, 30 s | the same, and about a second later, the key still down, the phone starts again |
+//! | with the list open | a tap marks the next row; held, the marked row is taken ("Lock device" asks for the lock code) |
 
 use ngfxe_desc::{
     EdgeSlot, Ev, Fact, Key, KeyEdge, KeyFunction, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad, NavKey,
@@ -179,6 +189,11 @@ pub(super) static KEYPAD: Keypad = Keypad {
     ),
     typing: None,
     start_hold_ms: Keypad::START_HOLD_MS,
+    off_hold_ms: Fact::c(
+        4_000,
+        "survey:7710 (the software, 4.10.0, in a run: held 3, 5 or 8 s on the desk the key switches the phone off, \
+         2 s leave its list open, after 12 s it starts again) [C:run]",
+    ),
     power: Fact::c(
         PowerKey::List,
         "survey:7710 (the software, 4.10.0, in a run: the key opens a list, 'Profiles', whose 'Switch off!' ends the \

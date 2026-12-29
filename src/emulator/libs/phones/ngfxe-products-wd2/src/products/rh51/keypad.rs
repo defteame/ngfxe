@@ -119,6 +119,7 @@ macro_rules! input {
 pub static KEYPAD_RH51: Keypad = Keypad {
     typing: None,
     start_hold_ms: Fact::s(2_000, START_HOLD),
+    off_hold_ms: Keypad::OFF_HOLD_MS,
     power: Keypad::POWER,
     telephone_start: None,
     titles: &[],

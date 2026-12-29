@@ -1162,14 +1162,19 @@ impl<E: Opens> Phone<E> {
                 h.audio_key();
                 self.tl.key(h.wall_us());
             }
-            // *Switch on or off*: as long as the board starts where the phone is off; once the start's own hold has let
-            // go where that still holds the key (`ngfxe_app_model::power`)
+            // *Switch on or off*: as long as the board starts where the phone is off, also one whose processors run on
+            // then, and as long as it switches off where it is on, once the start's own hold has let go of the key
+            // (`ngfxe_app_model::power`)
             PhoneCmd::Power { key } => {
                 let st = self.s.status();
+                let on = st.power == ngfxe_emu_proto::payload::PowerState::On && self.s.switched_off() != Some(true);
                 let press = ngfxe_app_model::power::power_press(
-                    st.power == ngfxe_emu_proto::payload::PowerState::On,
+                    on,
                     st.guest_us / 1_000,
-                    self.s.start_hold_ms(),
+                    ngfxe_app_model::power::PowerHolds {
+                        start: self.s.start_hold_ms(),
+                        off: self.s.off_hold_ms(),
+                    },
                     self.s.start_held_until_ms(),
                 );
                 self.input.hold_at(key, press.at, press.ms);

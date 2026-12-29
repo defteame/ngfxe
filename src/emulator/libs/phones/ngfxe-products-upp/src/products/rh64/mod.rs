@@ -266,6 +266,7 @@ static KEYS: Keypad = Keypad {
     nav: Fact::c(NavKey::Pad, folder!("lead.webp (one key with four arrows)")),
     typing: None,
     start_hold_ms: Keypad::START_HOLD_MS,
+    off_hold_ms: Keypad::OFF_HOLD_MS,
     power: Keypad::POWER,
     telephone_start: None,
 };

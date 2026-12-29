@@ -372,4 +372,7 @@ fn its_power_key_switches_the_telephone_with_the_lid_closed() {
     assert_eq!(rm12::RM12_R1.keys.power.value(), Some(PowerKey::List));
     let face = board_face(&CATALOGUE, &rm12::RM12_R1).expect("a face");
     assert_eq!(face.power, PowerKey::List);
+    // held until its list's row is taken by itself; the 9500's telephone goes off as any phone does
+    let off = |b: &ngfxe_desc::Board| b.keys.off_hold_ms.value();
+    assert_eq!((off(&rm12::RM12_R1), off(&ra2::RA2_R1)), (Some(4_000), Some(1_500)));
 }
