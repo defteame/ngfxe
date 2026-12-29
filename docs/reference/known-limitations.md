@@ -151,6 +151,8 @@ build runs it, from the same two files.
 - Web pages as their sites send them take long over GPRS: a long article shows its text after about two minutes. With
   *Convert pages to be viewable on the phone* on (*Configuration*, *Network*), it stands after about 15 seconds. A new
   7710 in the apps starts with it on.
+- Its browser closes by itself on some web pages as their sites send them, and does so again when the page is loaded
+  again. No converted page was seen to close it.
 - No memory read from a 7710 is known. Its two images are made from Nokia's package alone, and the values a factory
   tunes on each phone (its radio's levels) are made, not measured.
 

@@ -872,6 +872,14 @@ pub static PRODUCT: Product = Product {
             "survey:runs: on a new phone's first start the push program first asked for a message 79.0 to 99.6 s after \
              the registration, in six starts, the slowest with three programs opened as the desk came (4.10.0) [C:run]",
         ),
+        pages_end_browser: Fact::c(
+            true,
+            "survey:runs: 4.10.0: a page of 16 lines with a style rule on an attribute name of 15 characters, behind \
+             a picture with its own namespace (an svg with an xmlns), ended its browser in each of three loads, by a \
+             read from address 0; with a name of 14 characters or without the namespace in none of three. \
+             wikipedia.org's front page (122 KB) is such a page: as its site sends it, it ended the browser in every \
+             load, converted in none of six [C:run]",
+        ),
         pages_slow: Fact::c(
             true,
             "survey:runs: 4.10.0 in coding scheme CS-4 on four timeslots: a Wikipedia article (366 KB) as its site sends it \

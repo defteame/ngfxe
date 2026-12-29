@@ -141,11 +141,13 @@ fn the_models_whose_browser_some_pages_end() {
         .map(|p| p.designator)
         .collect();
     with.sort_unstable();
-    let want: &[&str] = if cfg!(feature = "wd2") {
-        &["NHL-10", "RH-51"]
-    } else {
-        &[]
-    };
+    let mut want = Vec::new();
+    if cfg!(feature = "wd2") {
+        want.extend(["NHL-10", "RH-51"]);
+    }
+    if cfg!(feature = "upp-omap1") {
+        want.push("RM-12");
+    }
     assert_eq!(with, want);
     // and its faces say so
     for p in CATALOGUE.products() {
