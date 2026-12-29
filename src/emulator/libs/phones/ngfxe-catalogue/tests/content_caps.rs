@@ -113,13 +113,20 @@ fn the_wd2_builds_take_the_operator_s_settings_files_and_programs() {
     }
 }
 
-/// The upp-omap1 family's builds: the form of the operator's settings each takes is known, and nothing is offered that
-/// was not put on it.
+/// The upp-omap1 family's builds: the form of the operator's settings each takes is known, and the links that put files and
+/// programs on each. A program opened over the cable stays a file there, and no route goes to a card.
 #[cfg(feature = "upp-omap1")]
 #[test]
-fn the_two_processor_phones_take_the_operator_s_settings_and_nothing_else_yet() {
-    use ngfxe_desc::content::SettingsOta;
-    for (product, version, id) in [("RA-2", "4.55.01", "ra2-v4.55.01"), ("RM-12", "2.300", "rm12-v2.300")] {
+fn the_two_processor_phones_take_the_operator_s_settings_files_and_programs() {
+    use ngfxe_desc::content::{InstallRecipe, SettingsOta};
+    let (nine, seven) = (
+        &[Transport::Usb, Transport::Bluetooth, Transport::Irda][..],
+        &[Transport::Usb, Transport::Bluetooth][..],
+    );
+    for (product, version, id, links) in [
+        ("RA-2", "4.55.01", "ra2-v4.55.01", nine),
+        ("RM-12", "2.300", "rm12-v2.300", seven),
+    ] {
         let c = ngfxe_catalogue::content_caps(product, version).expect("its caps");
         assert_eq!(c.id, id);
         // the OTA settings format names a WAP gateway: their browser speaks HTTP to a proxy; and of two access points
@@ -129,7 +136,49 @@ fn the_two_processor_phones_take_the_operator_s_settings_and_nothing_else_yet() 
             Some(SettingsOta::ClientProvisioningThroughProxy),
             "{id}"
         );
-        assert!(c.routes.is_empty() && c.transports.is_empty() && c.sends.is_empty() && c.syncs.is_empty());
+        let given: Vec<Transport> = c.transports.iter().map(|t| t.transport).collect();
+        assert_eq!(given, links, "{id}");
+        let menu = |t: &ngfxe_desc::content::TransportCaps| !t.before.is_empty();
+        assert!(
+            c.transports.iter().all(|t| menu(t) == (t.transport != Transport::Usb)),
+            "{id}"
+        );
+        for &t in links {
+            let own = match t {
+                Transport::Usb => &[ContentKind::Mp3, ContentKind::ThreeGp, ContentKind::File],
+                _ => &[ContentKind::VCard, ContentKind::VCalendar][..],
+            };
+            let both = [ContentKind::MidletSuite, ContentKind::SymbianApp, ContentKind::Jpeg];
+            for &k in both.iter().chain(own) {
+                assert!(
+                    c.routes_of(k).any(|r| r.transport == t),
+                    "{id}: {} over {t:?}",
+                    k.words()
+                );
+            }
+        }
+        for r in c.routes {
+            let asks = match r.recipe {
+                InstallRecipe::ObexInbox { .. } => true,
+                InstallRecipe::PcSuiteFile { card, open, stays, .. } => {
+                    assert_eq!(
+                        (card, open, stays),
+                        (None, r.kind.is_app(), r.kind.is_app()),
+                        "{id}: {r:?}"
+                    );
+                    open
+                }
+                _ => panic!("{id}: {r:?}"),
+            };
+            assert_eq!(!r.after.is_empty(), asks, "{id}: what the phone asks: {r:?}");
+            // the phone's list tells of a program from its Inbox alone
+            assert_eq!(
+                r.listed(),
+                r.kind.is_app() && r.transport != Transport::Usb,
+                "{id}: {r:?}"
+            );
+        }
+        assert!(c.syncs.iter().all(|s| s.unversioned && !s.notes), "{id}");
     }
 }
 
@@ -183,6 +232,11 @@ fn the_builds_that_send_files_are_the_ones_seen_to() {
         ("nhm7-v0620", true, vec![Transport::Irda]),
         ("npl5-v0317", true, vec![Transport::Irda]),
         (
+            "ra2-v4.55.01",
+            cfg!(feature = "upp-omap1"),
+            vec![Transport::Bluetooth, Transport::Irda],
+        ),
+        (
             "rh12-v0550",
             cfg!(feature = "tiku"),
             vec![Transport::Irda, Transport::Bluetooth],
@@ -190,6 +244,7 @@ fn the_builds_that_send_files_are_the_ones_seen_to() {
         ("rh20-0408", true, vec![Transport::Irda]),
         ("rh20-0634", true, vec![Transport::Irda]),
         ("rh51-v4.0421.4", cfg!(feature = "wd2"), vec![Transport::Bluetooth]),
+        ("rm12-v2.300", cfg!(feature = "upp-omap1"), vec![Transport::Bluetooth]),
         ("rm30-v0352", true, vec![Transport::Irda]),
         ("rm30-v0522", true, vec![Transport::Irda]),
         ("rm37-0310", true, vec![Transport::Irda]),
@@ -207,13 +262,21 @@ fn the_builds_that_send_files_are_the_ones_seen_to() {
 
 /// The page says of these builds alone that they install Symbian apps.
 #[test]
-fn the_builds_that_install_symbian_apps_are_series_60_s() {
-    let install: Vec<&str> = ngfxe_catalogue::caps::all()
+fn the_builds_that_install_symbian_apps_are_symbian_s() {
+    let mut install: Vec<&str> = ngfxe_catalogue::caps::all()
         .filter(|c| c.has_a_place_for(ContentKind::SymbianApp))
         .map(|c| c.id)
         .collect();
-    let series_60: &[&str] = &["nhl10-v5.53.0", "rh51-v4.0421.4"];
-    let want = if cfg!(feature = "wd2") { series_60 } else { &[] };
+    install.sort_unstable();
+    let want: Vec<&str> = [
+        ("nhl10-v5.53.0", cfg!(feature = "wd2")),
+        ("ra2-v4.55.01", cfg!(feature = "upp-omap1")),
+        ("rh51-v4.0421.4", cfg!(feature = "wd2")),
+        ("rm12-v2.300", cfg!(feature = "upp-omap1")),
+    ]
+    .into_iter()
+    .filter_map(|(id, here)| here.then_some(id))
+    .collect();
     assert_eq!(install, want);
 }
 
@@ -236,6 +299,11 @@ fn the_builds_that_synchronise_with_a_pc_are_the_ones_seen_to() {
     syncs.sort_by_key(|s| s.0);
     let want: Vec<_> = [
         ("npl5-v0317", vec![Transport::Irda], true),
+        (
+            "ra2-v4.55.01",
+            vec![Transport::Usb, Transport::Bluetooth],
+            cfg!(feature = "upp-omap1"),
+        ),
         ("rh12-v0550", vec![Transport::Usb], cfg!(feature = "tiku")),
         ("rh20-0634", vec![Transport::Irda], true),
         ("rh37-v0622", vec![Transport::Fbus], true),
@@ -243,6 +311,11 @@ fn the_builds_that_synchronise_with_a_pc_are_the_ones_seen_to() {
             "rh51-v4.0421.4",
             vec![Transport::Usb, Transport::Bluetooth],
             cfg!(feature = "wd2"),
+        ),
+        (
+            "rm12-v2.300",
+            vec![Transport::Usb, Transport::Bluetooth],
+            cfg!(feature = "upp-omap1"),
         ),
         ("rm30-v0352", vec![Transport::Irda], true),
         ("rm30-v0522", vec![Transport::Fbus, Transport::Irda], true),

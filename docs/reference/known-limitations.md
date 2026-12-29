@@ -158,7 +158,7 @@ What is missing:
 
 - Its camera: the phone says "Unable to open Camera".
 - Its radio: *Visual Radio* opens, but receives nothing.
-- Bluetooth and USB.
+- Bluetooth: a headset's voice.
 - Recording a sound: the clip has no length.
 
 ### The Nokia 8310

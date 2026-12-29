@@ -852,6 +852,11 @@ pub static PRODUCT: Product = Product {
         folder!("identity.radio: 'HSCSD, GPRS multislot ... and EDGE multislot' (doc:rm12/Iss1/01-rm-12-gen p. 4)"),
     ),
     abilities: Abilities {
+        java: Fact::c(
+            true,
+            "survey:7710: 04.10.0: a game sent over the USB cable was installed, stood on the Desk and opened with its \
+             title and its menu [C:run]",
+        ),
         browser: Fact::c(true, BROWSER),
         html: Fact::c(true, BROWSER),
         // both are times of runs: no real phone's are known. After a full restore the phone starts like a new one, though the

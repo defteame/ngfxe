@@ -870,6 +870,11 @@ pub static PRODUCT: Product = Product {
         folder!("identity.radio: 'GPRS multislot class 10 class B, EGPRS class 10' (the general chapter pp. 5-6)"),
     ),
     abilities: Abilities {
+        java: Fact::c(
+            true,
+            "survey:9500: 05.22(07): a game sent over the USB cable was installed, stood on the Desk and opened with its \
+             title and its menu [C:run]",
+        ),
         browser: Fact::c(true, BROWSER),
         html: Fact::c(true, BROWSER),
         // a precaution: none was seen lost, but its WAP server hands out its messages by the 7710's code, which loses them
