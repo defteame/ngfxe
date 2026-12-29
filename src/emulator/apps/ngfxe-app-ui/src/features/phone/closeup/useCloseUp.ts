@@ -21,10 +21,13 @@ import { useDrawnCorner } from "../face/corner";
 import type { CloseUpChoice } from "./CloseUp";
 import { wholeFirst } from "./first";
 import { useCaps } from "./caps";
+import { useKeyboardPhoto, type KeyboardPhoto } from "./photo";
 
 export interface CloseUpShown {
   facts: CloseUpFacts;
   choice: CloseUpChoice;
+  /** The picture of its keyboard, for the arrangement on it. */
+  photo: KeyboardPhoto | null;
   hands: Hands;
   latched: ReadonlySet<number>;
   /** Its Caps key, while its letters are capitals. */
@@ -48,6 +51,9 @@ export function useCloseUp(
   const { shell, phoneWindow, coarse, density } = useShellLayout();
   const facts = useMemo(() => closeUpFacts(face, pose), [face, pose]);
   const kept = useApp((s) => s.arrangements[phone.key]);
+  const keyed = facts !== null && facts.cells.length > 0;
+  const photo = useKeyboardPhoto(core, keyed ? presenter.skin : null, pose, kept === "photo");
+  const pictured = photo !== null;
   // on a computer: whole or large by the room it has with the menu's rail alone, asked once a phone; the menu's panel
   // gives way to it
   const corner = useDrawnCorner();
@@ -68,17 +74,19 @@ export function useCloseUp(
   const first: Arrangement = !phoneWindow && asked.whole ? "whole" : "drawn";
   // on a phone's window the page as it lies decides beside the choice: the upright one needs a page that stands
   const { width, height } = useFrame();
-  const wanted = facts === null ? null : (kept ?? first);
+  // the photo keyboard of a skin that has none, or whose picture cannot load, is the drawn one
+  const own = kept === "photo" && !pictured ? "drawn" : kept;
+  const wanted = facts === null ? null : (own ?? first);
   const chosen =
     wanted === null || wanted === "whole"
       ? wanted
       : arrangementOn(wanted, phoneWindow ? { w: width, h: height } : { w: 2, h: 1 });
   useLayoutEffect(() => {
-    store.getState().setArrangementShown(chosen);
+    store.getState().setArrangementShown(chosen, pictured);
     return () => {
       store.getState().setArrangementShown(null);
     };
-  }, [store, chosen]);
+  }, [store, chosen, pictured]);
 
   const { caps, pressed } = useCaps(phone);
   // a tap on Shift, Ctrl or Chr keeps it for the next key; the arrow keys go on under Shift
@@ -149,12 +157,12 @@ export function useCloseUp(
       close:
         facts === null || choice === null || latch === null
           ? null
-          : { facts, choice, hands: latch, latched, caps, own: phoneWindow },
+          : { facts, choice, photo, hands: latch, latched, caps, own: phoneWindow },
       facts,
       hands: latch ?? core,
       railed,
       upright,
     }),
-    [core, facts, choice, latch, latched, caps, phoneWindow, railed, upright],
+    [core, facts, choice, photo, latch, latched, caps, phoneWindow, railed, upright],
   );
 }

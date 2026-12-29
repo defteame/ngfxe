@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // A phone held sideways, close up (`../../../model/skin/closeUp.ts` lays it out): in place of the stage with the whole
-// phone (`../stage/StageArea.tsx`), its display as large as the page lets it be and its keys drawn at a finger's size,
-// with the page's own controls among them where no bar has them.
+// phone (`../stage/StageArea.tsx`), its display as large as the page lets it be and its keys at a finger's size, drawn
+// or on a picture of its keyboard, with the page's own controls among them where no bar has them.
 //
 // A finger, the mouse, the pen and a rocked five-way key find their keys by the same scene as on the whole phone
 // (`../PhoneUi.tsx`), so a key pressed here is that key of the phone. The page's controls lie beside the element whose
@@ -22,7 +22,7 @@ import {
 import { capOf } from "../../../model/skin/keycaps";
 import { keyInfo, keyTitle } from "../../../model/skin/keys";
 import type { Presenter } from "../../../model/skin/presenter";
-import { shapeBox, type Box, type Scene } from "../../../model/skin/scene";
+import { shapeBox, type Box, type Scene, type Shape } from "../../../model/skin/scene";
 import { reachOf, type Reach } from "../../../model/skin/touch";
 import { nextMove } from "../../../model/skin/views";
 import { dimFactor } from "../../../model/status/status";
@@ -48,6 +48,9 @@ import styles from "./CloseUp.module.css";
 import { FullNote } from "./FullNote";
 import { CHEVRON, KeyPrint, together } from "./KeyPrint";
 import { tapByKey } from "./keyboardTap";
+import { KeyboardPicture } from "./KeyboardPicture";
+import type { KeyboardPhoto } from "./photo";
+import { PressedCopy } from "./PressedCopy";
 import { ToolButton } from "./ToolButton";
 import { TurnCover } from "./TurnCover";
 import { TurnHint } from "./TurnHint";
@@ -59,7 +62,7 @@ import { WayOut } from "./WayOut";
 import { WordCopy } from "./WordCopy";
 
 /** What the view decides of a close up beside its room. */
-export type CloseUpChoice = Omit<CloseUpAsk, "w" | "h" | "dpr" | "letters" | "tools">;
+export type CloseUpChoice = Omit<CloseUpAsk, "w" | "h" | "dpr" | "letters" | "photo" | "tools">;
 
 interface CloseUpProps {
   /** Where the keys go: the core, or what holds some of them down for the next one. */
@@ -71,6 +74,8 @@ interface CloseUpProps {
   presenter: Presenter;
   facts: CloseUpFacts;
   choice: CloseUpChoice;
+  /** The picture of its keyboard, for the arrangement on it. */
+  photo: KeyboardPhoto | null;
   /** The page has no bar with the view's controls: they stand among the keys. */
   own: boolean;
   fingers: ReturnType<typeof useStageTouch>;
@@ -89,6 +94,13 @@ const SLIM = 200;
 
 const placed = (b: Box) => ({ left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
 
+/** A key's outline on the keyboard's picture as the clip of its box, by whose corners alone it would lie on its
+ *  neighbours. */
+const clipOf = (shape: Shape, b: Box) =>
+  "polygon" in shape
+    ? { clipPath: `polygon(${shape.polygon.map(([x, y]) => `${String(x - b.x)}px ${String(y - b.y)}px`).join(", ")})` }
+    : {};
+
 export function CloseUp({
   hands,
   latched,
@@ -97,6 +109,7 @@ export function CloseUp({
   presenter,
   facts,
   choice,
+  photo,
   own,
   fingers,
   area,
@@ -129,9 +142,10 @@ export function CloseUp({
         h: room.height,
         dpr: room.dpr,
         letters,
+        photo: photo?.photo ?? null,
         tools,
       }),
-    [face, facts, choice, room, letters, tools],
+    [face, facts, choice, room, letters, photo, tools],
   );
 
   // the canvas a whole number of times the display's own pixels, at least as large as it is shown: drawn smaller than
@@ -292,6 +306,7 @@ export function CloseUp({
             at={{ left: 0, top: 0 }}
           />
         </div>
+        {layout.photo !== null && photo !== null ? <KeyboardPicture photo={photo} at={layout.photo} /> : null}
         {layout.discs.length > 0 ? (
           <Discs
             layout={layout}
@@ -304,6 +319,9 @@ export function CloseUp({
           />
         ) : null}
         {layout.keys.filter((k) => k.look !== "arm" && k.look !== "centre").map(cap)}
+        {layout.photo !== null && photo !== null ? (
+          <PressedCopy layout={layout} photo={photo} at={layout.photo} held={ui.held} />
+        ) : null}
         {turnSaid ? <TurnCover /> : null}
         {full.out ? <WayOut at={display} /> : null}
         <div className={styles.hints} style={placed(display)}>
@@ -380,7 +398,7 @@ const Key = memo(function Key({
   return (
     <div
       className={styles.key}
-      style={placed(b)}
+      style={{ ...placed(b), ...clipOf(k.shape, b) }}
       data-key={name}
       data-look={k.look}
       data-down={down ? "" : undefined}

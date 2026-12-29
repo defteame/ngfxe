@@ -525,7 +525,8 @@ stage lets it be, and its keys laid out again round it. It has that one size, so
 
 | Shown as | Where | What it is |
 | --- | --- | --- |
-| *Large keys*, on a computer *Large display* | all pages | the display, and the keys drawn at the size a finger or a mouse needs |
+| *Large display*, on a phone's screen *Large keys* | all pages | the display, and the keys drawn at the size a finger or a mouse needs |
+| *Photo keyboard* | a phone's screen, where the skin has the picture | the display over a picture of the phone's own keyboard |
 | *Whole phone* | all pages | the skin's picture of the whole phone, as for every phone |
 | *Upright* | a phone's screen | the page stands: the display across the top, the keys under it |
 
@@ -542,6 +543,8 @@ chooses is kept for that phone in this browser.
   display, each with a copy of its word, taken from the display's picture (`features/phone/closeup/words.ts`).
 - On a phone's screen a keyboard has two pages: the keys to get about with, and the letters. The buttons *Letters* and
   *Keys* go from one to the other.
+- The picture of the keyboard is a view of the skin, whose side is `keyboard`
+  ([the format](../formats/skin.md#a-keyboard-by-itself)). Without it the arrangement is not offered.
 - Shift, Ctrl and Chr stay down after a tap, until the next key has been pressed or they are tapped again
   (`src/model/input/latch.ts`). Held while another key is pressed, they are ordinary keys.
 

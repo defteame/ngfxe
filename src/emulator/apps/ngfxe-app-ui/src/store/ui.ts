@@ -129,7 +129,7 @@ export const CLOSE_UP_KEY = "ngfxe.close-up";
 /** The key that the turned page was explained is kept under, per browser. */
 export const TURN_KEY = "ngfxe.close-up.turn";
 
-const ARRANGEMENTS: readonly Arrangement[] = ["drawn", "whole", "upright"];
+const ARRANGEMENTS: readonly Arrangement[] = ["drawn", "photo", "whole", "upright"];
 
 /** The kept arrangements; what cannot be read is none. */
 export function arrangementsOf(kept: string | null | undefined): Readonly<Record<string, Arrangement>> {
@@ -209,6 +209,8 @@ export interface UiState {
   arrangements: Readonly<Record<string, Arrangement>>;
   /** The arrangement a phone held sideways is shown in now; null: no such phone is shown. */
   arrangementShown: Arrangement | null;
+  /** Its skin has a picture of its keyboard, for the arrangement on it. */
+  keyboardPictured: boolean;
   /** The person was told, in this browser, that the page lies turned with a phone held sideways. */
   turnSeen: boolean;
   /** One finger, or the mouse, rocks a phone's navigation key without lifting (`../model/input/rock.ts`), kept per
@@ -282,8 +284,8 @@ export interface UiSlice extends UiState {
   setBarCollapsed(on: boolean): void;
   /** A phone held sideways shown in this arrangement from now on, kept in this browser. */
   setArrangement(key: string, arrangement: Arrangement): void;
-  /** What is shown now. */
-  setArrangementShown(arrangement: Arrangement | null): void;
+  /** What is shown now, and whether its keyboard has a picture. */
+  setArrangementShown(arrangement: Arrangement | null, pictured?: boolean): void;
   noteTurnSeen(): void;
   /** Sliding on the navigation key on or off, kept in this browser. */
   setNavSlide(on: boolean): void;
@@ -353,6 +355,7 @@ export function uiSlice(
     barCollapsed: prefs.get(BAR_KEY) === "collapsed",
     arrangements: arrangementsOf(prefs.get(CLOSE_UP_KEY)),
     arrangementShown: null,
+    keyboardPictured: false,
     turnSeen: prefs.get(TURN_KEY) !== null,
     navSlide: prefs.get(NAV_SLIDE_KEY) !== "off",
     fastStart: prefs.get(FAST_START_KEY) === "on",
@@ -437,8 +440,10 @@ export function uiSlice(
       set({ arrangements });
     },
 
-    setArrangementShown(arrangement) {
-      if (get().arrangementShown !== arrangement) set({ arrangementShown: arrangement });
+    setArrangementShown(arrangement, pictured = false) {
+      const { arrangementShown, keyboardPictured } = get();
+      if (arrangementShown !== arrangement || keyboardPictured !== pictured)
+        set({ arrangementShown: arrangement, keyboardPictured: pictured });
     },
 
     noteTurnSeen() {

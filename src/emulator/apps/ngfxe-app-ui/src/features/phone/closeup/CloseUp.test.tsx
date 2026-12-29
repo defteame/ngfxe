@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { askFrame, keepFrame, pageTurned, UPRIGHT } from "@ngfxe/ui-kit/frame";
 import { runningPhone } from "../../../test/app";
 import type { Harness } from "../../../test/harness";
+import type { SkinRect, SkinView } from "../../../core/types";
 import { CLOSE_UP_KEY, TURN_KEY } from "../../../store/ui";
+import { photoSkin } from "../../../test/skins";
 
 const LID = "phone:communicator";
 const FRONT = "phone:wide";
@@ -223,6 +225,92 @@ describe("a phone held sideways in a phone's window", () => {
     // the whole phone has them in a column beside it
     expect(document.querySelector("[data-rail]")).not.toBeNull();
     expect(["view", "lid", "app"].map((id) => tool(id).textContent)).toEqual(["View", "Close lid", "App"]);
+  });
+
+  /** The communicator with its letters q and w on a picture of 1000 by 400, of which the 800 by 320 from 100, 40 on are
+   *  shown. */
+  async function pictured() {
+    page(844, 390, true);
+    const h = await running(LID);
+    const { phone } = h.store.getState();
+    if (phone === null) throw new Error("no phone");
+    const at = ["kb-q", "kb-w"].map((name) => phone.face.names.indexOf(name));
+    const view = (id: string, poses: number[], display: number, rect: SkinRect): SkinView => {
+      const [v] = photoSkin([1000, 400], [0, 0, 1000, 400], rect).views;
+      if (v === undefined) throw new Error("no view");
+      return { ...v, id, poses, scale: 5, screens: [{ display, rect, rotate: 0 }] };
+    };
+    const box = (x: number, y: number): [number, number][] => [
+      [x, y],
+      [x + 80, y],
+      [x + 80, y + 64],
+      [x, y + 64],
+    ];
+    const keyboard: SkinView = {
+      ...view("keyboard@open", [0], 0, [0, 0, 1, 1]),
+      side: "keyboard",
+      file: "keyboard.svg",
+      frame: [100, 40, 800, 320],
+      screens: [],
+      keys: at.map((key, i) => ({ key, outline: { d: "", chords: box(180 + 80 * i, 104) } })),
+    };
+    const skin = {
+      ...photoSkin([1000, 400], [0, 0, 1000, 400], [100, 100, 640, 200]),
+      views: [
+        view("front@open", [0], 0, [100, 100, 640, 200]),
+        view("front@closed", [1], 1, [100, 100, 130, 130]),
+        keyboard,
+      ],
+    };
+    const fetched = vi.spyOn(h.core, "skinUrl");
+    act(() => {
+      h.store.setState({ phone: { ...phone, photo: true, face: { ...phone.face, skins: [skin] } } });
+    });
+    await waitFor(() => {
+      expect(h.store.getState().keyboardPictured).toBe(true);
+    });
+    return { h, asked: () => fetched.mock.calls.filter(([, v]) => v === keyboard).length, fetched };
+  }
+  const choosePictured = async () => {
+    const user = userEvent.setup();
+    await user.click(tool("view"));
+    const ways = await screen.findByRole("radiogroup", { name: "Shown as" });
+    await user.click(within(ways).getByRole("radio", { name: "Photo keyboard" }));
+  };
+
+  it("has its keys on the picture of its keyboard where its skin has one", async () => {
+    const { h, asked } = await pictured();
+    // a large picture: fetched once it is wanted
+    expect(asked()).toBe(0);
+    await choosePictured();
+    expect(asked()).toBe(1);
+    expect(shown()).toBe("photo");
+    const picture = document.querySelector<HTMLElement>("[data-keyboard-picture]");
+    if (picture === null) throw new Error("no picture");
+    await waitFor(() => {
+      expect(picture.querySelector("img")).not.toBeNull();
+    });
+    // the key q begins a tenth from the shown part's left and a fifth from its top, and is a tenth wide
+    const [w, q] = [parseFloat(picture.style.width), key("kb-q").style];
+    expect(parseFloat(q.left) - parseFloat(picture.style.left)).toBeCloseTo(w / 10, 3);
+    expect(parseFloat(q.top) - parseFloat(picture.style.top)).toBeCloseTo(parseFloat(picture.style.height) / 5, 3);
+    expect(parseFloat(q.width)).toBeCloseTo(w / 10, 3);
+    const said = sent(h);
+    click("kb-w");
+    expect(said()).toEqual(["+kb-w", "-kb-w"]);
+    // the letters are all there: nothing to turn them on with
+    expect(document.querySelector('[data-tool="letters"]')).toBeNull();
+  });
+
+  it("has its drawn keys where the keyboard's picture cannot load", async () => {
+    const { h, fetched } = await pictured();
+    fetched.mockRejectedValue(new Error("offline"));
+    await choosePictured();
+    await waitFor(() => {
+      expect(shown()).toBe("drawn");
+    });
+    expect(h.store.getState().keyboardPictured).toBe(false);
+    expect(document.querySelector("[data-keyboard-picture]")).toBeNull();
   });
 
   it("closes to the phone it is then, held upright", async () => {

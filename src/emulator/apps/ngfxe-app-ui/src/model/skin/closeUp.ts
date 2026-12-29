@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone close up: its display as large as the stage lets it be, and its keys laid out again round it at a finger's
-// size, for a phone held sideways, whose whole picture leaves both too small on a phone's screen. Two arrangements are
-// laid out here: under the display (`drawn`), and on an upright page with the display across its top (`upright`); the
-// third, the whole phone (`whole`), is the stage's own (`./presenter.ts`).
+// size, for a phone held sideways, whose whole picture leaves both too small on a phone's screen. Three arrangements
+// are laid out here: the keys drawn (`drawn`), a picture of the phone's own keyboard (`photo`), and the page upright
+// with the display across its top (`upright`); the fourth, the whole phone (`whole`), is the stage's own
+// (`./presenter.ts`).
 //
 // `closeUpFacts` reads what a face says of its keys, by their places, never the phone's name; `closeUpLayout` is a pure
 // function of those facts and the stage's size. The result is a scene (`./scene.ts`), so fingers, the mouse, the pen
@@ -16,7 +17,7 @@ import { seenDisplay } from "./layout";
 import { PHONE, type Box, type Scene, type Shape } from "./scene";
 
 /** How the phone held sideways is shown. */
-export type Arrangement = "drawn" | "whole" | "upright";
+export type Arrangement = "drawn" | "photo" | "whole" | "upright";
 
 /** Whether a phone shown in this arrangement is close up; null: a phone that has none. */
 export const isCloseUp = (shown: Arrangement | null): boolean => shown !== null && shown !== "whole";
@@ -139,6 +140,8 @@ export interface CloseUpAsk {
   readonly arrangement: Exclude<Arrangement, "whole">;
   /** The keyboard's letters in place of the keys for getting about, where the stage has no room for both. */
   readonly letters: boolean;
+  /** The keyboard's picture; null: none. */
+  readonly photo: CloseUpPhoto | null;
   /** The controls that stand in it; none where the page's bars have them. */
   readonly tools: readonly Tool[];
   /** A mouse's page: the display as large as it may be, the keys in what is left under it. */
@@ -147,11 +150,19 @@ export interface CloseUpAsk {
   readonly bare: boolean;
 }
 
+/** A picture of the keyboard: how many times as wide as high, and its keys' outlines on it, in shares of its width and
+ *  height. */
+export interface CloseUpPhoto {
+  readonly wide: number;
+  readonly keys: readonly { readonly key: number; readonly ring: readonly (readonly [number, number])[] }[];
+}
+
 /** One of the phone's keys in a close up: `cap` a drawn key, `word` the part of the display that says what it does,
- *  `button` the key beside that part, `copy` a drawn key with a copy of it, `arm` and `centre` a five-way key's. */
+ *  `button` the key beside that part, `copy` a drawn key with a copy of it, `arm` and `centre` a five-way key's, `photo`
+ *  a place on the keyboard's picture. */
 export interface CloseUpKey {
   readonly key: number;
-  readonly look: "cap" | "word" | "button" | "copy" | "arm" | "centre";
+  readonly look: "cap" | "word" | "button" | "copy" | "arm" | "centre" | "photo";
   readonly shape: Shape;
   /** Of a word or its copy: the part of the display, its own pixels. */
   readonly part?: Box;
@@ -166,6 +177,8 @@ export interface CloseUpLayout {
   readonly keys: readonly CloseUpKey[];
   readonly discs: readonly { readonly cx: number; readonly cy: number; readonly r: number; readonly centre: number }[];
   readonly tools: readonly { readonly id: Tool; readonly box: Box; readonly line: boolean }[];
+  /** The keyboard's picture. */
+  readonly photo: Box | null;
 }
 
 /** The least width of a window two of whose sides a keyboard's rows go into upright, CSS pixels. */
@@ -217,6 +230,7 @@ class Sheet {
   readonly keys: CloseUpKey[] = [];
   readonly discs: { cx: number; cy: number; r: number; centre: number }[] = [];
   readonly tools: { id: Tool; box: Box; line: boolean }[] = [];
+  photo: Box | null = null;
 
   readonly facts: CloseUpFacts;
 
@@ -486,6 +500,7 @@ export function closeUpLayout(face: Pick<Face, "names">, facts: CloseUpFacts, as
     keys: sheet.keys,
     discs: sheet.discs,
     tools: sheet.tools,
+    photo: sheet.photo,
   });
   const board = facts.cells.length > 0;
   if (ask.arrangement === "upright") return (board ? uprightBoard : uprightPad)(face, sheet, ask, done);
@@ -511,6 +526,7 @@ function moved(layout: CloseUpLayout, by: number): CloseUpLayout {
     keys: layout.keys.map((k) => ({ ...k, shape: shifted(k.shape, by) })),
     discs: layout.discs.map((d) => ({ ...d, cx: d.cx + by })),
     tools: layout.tools.map((t) => ({ ...t, box: box(t.box) })),
+    photo: layout.photo === null ? null : box(layout.photo),
   };
 }
 
@@ -562,11 +578,22 @@ function wideBoard(_: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUp
   const { facts } = sheet;
   const wide = facts.display.w / facts.display.h;
   const n = boardRows(facts);
+  const photo = ask.arrangement === "photo" ? ask.photo : null;
   const rail = tools.length > 0 ? RAIL + G : 0;
-  const s = split(ask, wide, n);
-  const over = s.beside ? 0 : PROGRAMS_LOW + G;
-  s.row = Math.min(ROW_MOST, (H - s.dw / wide - G - over) / n);
-  const low = s.row * n + over;
+  let s: Split;
+  let low: number;
+  if (photo !== null) {
+    // the picture as wide as the stage lets it be, over half of its height at least
+    const most = (W - BUTTON) / wide;
+    low = Math.min((W - rail - G) / photo.wide, Math.max(H - most - 2 * G, H * 0.51));
+    s = { dw: Math.min(W - BUTTON, (H - low - 2 * G) * wide), row: 0, beside: false };
+  } else {
+    s = split(ask, wide, n);
+    const over = s.beside ? 0 : PROGRAMS_LOW + G;
+    const room = H - s.dw / wide - G - over;
+    s.row = Math.min(ROW_MOST, room / n);
+    low = s.row * n + over;
+  }
   const dw = whole(s.dw, dpr);
   const dh = dw / wide;
   // a stage with room to spare keeps display and keys together, in its middle
@@ -580,9 +607,21 @@ function wideBoard(_: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUp
   const y = d.y + dh + G;
   const h = Math.min(low, H - y);
   // a stage with room for a finger's keys in every row has all of them: the letters' own rows hold the others too
-  const both = !s.beside && s.row >= 44;
-  const shown = both ? tools.filter((t) => t !== "letters") : tools;
+  const both = photo === null && !s.beside && s.row >= 44;
+  const shown = both || photo !== null ? tools.filter((t) => t !== "letters") : tools;
   if (rail > 0) sheet.column(shown, 0, y, RAIL, h - 1);
+  if (photo !== null) {
+    const pw = h * photo.wide;
+    const box = { x: rail + Math.max(0, (W - rail - pw) / 2), y, w: pw, h };
+    sheet.photo = box;
+    for (const { key, ring } of photo.keys)
+      sheet.keys.push({
+        key,
+        look: "photo",
+        shape: { polygon: ring.map(([px, py]) => [box.x + px * box.w, box.y + py * box.h]) },
+      });
+    return done(d);
+  }
   // no wider than the keys are high: a letter's key on a large stage
   const most = both ? Math.min(W - rail, s.row * 13 * 1.35) : W - rail;
   const x = rail + (W - rail - most) / 2;

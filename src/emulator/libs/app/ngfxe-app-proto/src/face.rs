@@ -805,6 +805,8 @@ pub enum SkinSide {
     Bottom,
     /// An oblique picture.
     Angle,
+    /// Its keyboard by itself, laid flat.
+    Keyboard,
 }
 
 /// One view of a picture look as the window needs it: one side's picture (its fields, frame and scale), its screens,

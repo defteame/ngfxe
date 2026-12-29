@@ -30,8 +30,32 @@
   outline: none;
 }
 
-.key[data-look="word"] {
+.key[data-look="word"],
+.key[data-look="photo"] {
   background: transparent;
+}
+
+/* the picture of its keyboard, the part of it that is shown */
+.picture {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.picture > img {
+  position: absolute;
+  max-width: none;
+}
+
+/* a key held on the picture, again over the finger */
+.copy {
+  position: absolute;
+  z-index: var(--z-raised);
+  border-radius: 10px;
+  outline: 2px solid var(--primary);
+  background-repeat: no-repeat;
+  box-shadow: var(--shadow-menu);
+  pointer-events: none;
 }
 
 .key[data-look="copy"][data-empty] {
@@ -228,11 +252,11 @@
 }
 
 @media (hover: hover) {
-  .key:hover:not([data-down], [data-look="word"]) {
+  .key:hover:not([data-down], [data-look="word"], [data-look="photo"]) {
     background: color-mix(in oklab, var(--foreground) 14%, var(--cap));
   }
 
-  .key[data-look="word"]:hover:not([data-down]) {
+  .key:is([data-look="word"], [data-look="photo"]):hover:not([data-down]) {
     box-shadow: inset 0 0 0 1.5px var(--held-line);
   }
 }

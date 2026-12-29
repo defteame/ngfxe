@@ -490,6 +490,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
         presenter={presenter}
         facts={close.facts}
         choice={close.choice}
+        photo={close.photo}
         own={close.own}
         fingers={fingers}
         area={area}

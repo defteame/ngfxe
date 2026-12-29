@@ -865,7 +865,8 @@ const PHONE: readonly PhoneRegistration[] = [
       // a computer's menu in the order of its bar's switch (`../shell/ShownAs.tsx`)
       const all: readonly (readonly [Arrangement, string])[] = [
         ...(ctx.narrow ? [] : ([["whole", "Whole phone"]] as const)),
-        ["drawn", ctx.narrow ? "Large display and keys" : "Large display"],
+        ["drawn", ctx.narrow ? "Large keys" : "Large display"],
+        ...(ctx.s.keyboardPictured && ctx.narrow ? ([["photo", "Photo keyboard"]] as const) : []),
         ...(ctx.narrow ? ([["whole", "Whole phone"]] as const) : []),
         // no page stands in a window that lies
         ...(ctx.narrow && (turn !== 0 || height > width) ? ([["upright", "Upright"]] as const) : []),

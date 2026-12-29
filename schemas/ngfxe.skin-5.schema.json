@@ -171,7 +171,7 @@
       "additionalProperties": false,
       "properties": {
         "side": {
-          "enum": ["front", "back", "left", "right", "top", "bottom", "angle"],
+          "enum": ["front", "back", "left", "right", "top", "bottom", "angle", "keyboard"],
           "description": "The side it shows; with `pose`, it names the view."
         },
         "pose": {

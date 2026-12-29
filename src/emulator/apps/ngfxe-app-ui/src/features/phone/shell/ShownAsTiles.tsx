@@ -52,6 +52,13 @@ const DRAWN: Readonly<Record<string, ReactNode>> = {
       <Keys x={4} y={27} w={64} rows={3} cols={8} h={3.7} />
     </>
   ),
+  "as-photo": (
+    <>
+      <Lcd x={8} y={2} w={56} h={18.7} />
+      <rect x={4} y={23} width={64} height={19} rx={2.5} className="fill-current opacity-20" />
+      <Keys x={7} y={25.5} w={58} rows={3} cols={10} h={3.4} />
+    </>
+  ),
   "as-whole": (
     <>
       <rect x={9} y={2} width={54} height={40} rx={4} className="fill-current opacity-20" />
@@ -66,13 +73,6 @@ const DRAWN: Readonly<Record<string, ReactNode>> = {
       <Keys x={24.5} y={14} w={23} rows={6} cols={4} h={3} />
     </>
   ),
-};
-
-/** Their names, as short as the drawing lets them be. */
-const NAMES: Readonly<Record<string, string>> = {
-  "as-drawn": "Large keys",
-  "as-whole": "Whole phone",
-  "as-upright": "Upright",
 };
 
 export function ShownAsTiles({
@@ -91,7 +91,6 @@ export function ShownAsTiles({
           type="button"
           role="radio"
           aria-checked={on === true}
-          aria-label={words}
           data-item={id}
           onClick={() => {
             onChosen();
@@ -105,7 +104,7 @@ export function ShownAsTiles({
           <svg viewBox="0 0 72 44" width={62} height={38} aria-hidden="true" className="flex-none">
             {DRAWN[id]}
           </svg>
-          <span className="flex-1 text-foreground">{NAMES[id] ?? words}</span>
+          <span className="flex-1 text-foreground">{words}</span>
           {on === true ? <CheckIcon aria-hidden="true" size={18} className="mr-1 flex-none text-primary" /> : null}
         </button>
       ))}

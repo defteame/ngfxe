@@ -418,7 +418,15 @@ describe("the looks' order and a look taken out", () => {
 
 describe("a view", () => {
   it("added on a free slot, its picture the whole frame; a slot taken or none left refused", () => {
-    expect(freeSlotsOf(blue(), 0, []).map((s) => s.side)).toEqual(["back", "left", "right", "top", "bottom", "angle"]);
+    expect(freeSlotsOf(blue(), 0, []).map((s) => s.side)).toEqual([
+      "back",
+      "left",
+      "right",
+      "top",
+      "bottom",
+      "angle",
+      "keyboard",
+    ]);
     const before = blue();
     const r = done(
       addView(before, 0, { slot: { side: "back" }, picture: picture("blue-back.webp", 400, 840), poses: [] }),
