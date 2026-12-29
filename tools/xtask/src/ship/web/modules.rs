@@ -423,7 +423,9 @@ const WD2_BUDGET_BR: u64 = 3_777_000;
 /// The WD2 factory module's budget: 2,129,017 B brotli after `wasm-opt -O3` (133), with the 7610's and the 6600's lay
 /// from their installers, the boots for their factory state and first boot, and the image's translator profile.
 const FACTORY_WD2_BUDGET_BR: u64 = 2_342_000;
-/// The UPP-OMAP1 machine module's budget: TO MEASURE.
-const UPP_OMAP1_BUDGET_BR: u64 = 3_777_000;
-/// The UPP-OMAP1 factory module's budget: TO MEASURE.
-const FACTORY_UPP_OMAP1_BUDGET_BR: u64 = 2_342_000;
+/// The UPP-OMAP1 machine module's budget: 3,023,972 B brotli after `wasm-opt -O3` (133), with the 9500's two processors
+/// and their signal processors' own code, its two displays, keyboard and lid, and its DiskOnChip.
+const UPP_OMAP1_BUDGET_BR: u64 = 3_327_000;
+/// The UPP-OMAP1 factory module's budget: 2,174,783 B brotli after `wasm-opt -O3` (133), with the 9500's lay from its
+/// packages on both its flash memories.
+const FACTORY_UPP_OMAP1_BUDGET_BR: u64 = 2_393_000;
