@@ -20,6 +20,7 @@ Each crate's `README.md` and its rustdoc (`cargo doc --open`) hold the detail th
 
 - [Running ngfxe](guide/running-ngfxe.md): the desktop app, the web app and the command line, the firmware you bring,
   and what you can do with a running phone.
+- [The computer's keyboard](guide/keyboard.md): which key of your computer presses which key of a phone.
 - [Phone content](guide/phone-content.md): looking at, saving and exporting what a phone holds, and adding files to
   it.
 - [Hosting ngfxe yourself](guide/self-hosting.md): serving the web app to others, with its gateway.

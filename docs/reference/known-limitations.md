@@ -125,8 +125,16 @@ than on a real phone.
 Its keyboard is the one in Nokia's press pictures, number 10 of those its software knows. Nokia's product code for this
 software, 0516733, goes with the British keyboard, which has some signs on other keys.
 
-An accent key of your computer's keyboard types nothing on it, and the letter after it comes without the accent. Tap the
-phone's Chr key, the right Alt, and choose the letter from the list that opens.
+Your [computer's keyboard](../guide/keyboard.md) types on it, but for this:
+
+- An accent key types nothing, and the letter after it comes without the accent. On some layouts `^` and `~` are accent
+  keys too. Tap the phone's Chr key, the right Alt, and choose the letter or the sign from the list that opens.
+- In a browser's tab Ctrl+N, Ctrl+T and Ctrl+W are the browser's. The phone gets them in a full screen and in the
+  desktop app.
+- A Ukrainian or a Russian layout has no key of its own for `@` and some other signs: change to a Latin layout, or use
+  the drawn keyboard.
+- On a Mac no key switches Bluetooth and infrared: use the drawn keyboard. The keys were not tried on a Mac's own
+  keyboard yet.
 
 Web pages as their sites send them take long over GPRS: a long article shows its text after more than a minute, and
 pictures that a site gives only over `https://` stay empty boxes. With *Convert pages to be viewable on the phone* on
@@ -240,6 +248,7 @@ that delay when a receive window closes are dropped. Whether the phone itself pa
 | Speech in a call | With the DSP's own code, both ways through the phone's codec (full rate; EFR and AMR as options; the 6610i, the 3100 and the 8310 have no AMR); the far end sends frames for full rate, EFR and AMR 12.2 only, so AMR's other modes are silent. The streams' additional AMR modes (10.2, 7.95 and 4.75) are available only for the test patterns. With the stand-in there is no speech codec: ngfxe plays the far end's sound to the earpiece itself, and the microphone is heard only as the echo test's echo. | all; the stand-in on the 6220 and 6610i |
 | Echo test | You hear only parts of a long sentence: the phone turns its own microphone down while sound comes in, and here your own words come in while you still speak. | 6220, 6230, 7610, 7710, 9500; the others not measured |
 | Volume | Each sound plays at the level the phone sets for it: the ringing volume, the keypad tones' level, the call's volume. How loud the loudspeaker is against the earpiece is in no document read: each sound at its default plays as the phone's DSP makes it, and on the 6230, the 7610 and the 6600 the earpiece is set 6 dB below the other outputs. Through a headset, a car kit or a loopset a sound plays by its code against the phone's own references. With the stand-in, a change of volume is heard from the mixer's next 10 ms, not from the phone's write. | all |
+| Plus by the computer's keyboard | A phone has no plus key of its own: ngfxe presses its star key twice, which writes a plus in a number. In the text of a message the phone opens its list of signs instead. | those with number keys |
 | Text messages | The network sends a phone plain text of up to 6 messages (918 characters, 402 where a character is outside the GSM alphabet). The 3100, 3220, 5140 and 6020 show it as one message (the 6020 joins all 6, the most ngfxe's network sends), the 6220 joins 4 messages, the 6610i and 7250i 3, and the 8310, 2300, 1600 and 1100 show each message on its own. Business cards, ringtones, logos and other special texts go only to the phones that take them; only the 8310 takes a caller group's logo. The 7610 and the 6600 save an operator logo but don't show it here: ngfxe's network has the number 001 01, and the 7610 looks for the logo under the number without its leading zeros. The 1100, 1600 and 2300 save one too, and their idle screen goes on showing the network's name. None goes over GPRS: a phone set to that sends them the usual way. A text sent with `--port-in` to a port that no program waits on stands in the 7610's and the 6600's Inbox like any other; the 6230 refuses it and shows nothing, and the log says so. | all |
 | Messages on their way | A message the phone hasn't received yet waits on ngfxe's network, also while the phone is switched off. So does a text the phone has no room for, until you delete a message in the phone. What waits is lost when you stop the phone in ngfxe, or close the page or the app, also when it was sent only two or three seconds before: send it again. Switched off just as a text message arrives, a 3100 with firmware 06.31 can come back on and a 6220 with firmware 06.34 can stop with *Run ended*. The text is kept. | all |
 | Position requests | The network tells the phone who asks where it is, and hears whether its user allows it. No position is measured, and none is given to whoever asks. The 3220, 5140, 6020, 6230, 7610 and the 6220 with 04.08 ask their user. The 1100, 1600, 2300, 3100, 6600, 6610i, 7250i, 8310 and the 6220 with 06.34 tell the network that their software takes no such requests, so the window doesn't offer them there. | all |

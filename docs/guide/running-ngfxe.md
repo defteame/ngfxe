@@ -164,6 +164,9 @@ right to them.
 To leave a running phone or go to another one, choose *All phones* at the start of its bar (at the top of its menu on a
 phone's window). It asks first how to stop the phone and what to keep.
 
+On a computer you can use [the keyboard](keyboard.md) for the phone's keys: the digits are the digits, F3 calls and F4
+ends a call.
+
 ### Fast start
 
 A phone starts at its own speed, as a real one does. *Fast start*, in *Configuration* under *Look and feel*, makes every
@@ -193,7 +196,8 @@ and keys* and *Whole phone* at the top of *View*. Your choice is kept for that p
 - If the telephone is off, you can switch it on with the lid open. ngfxe closes the lid for a few seconds, holds the
   power key and opens the lid again. The page says so as long as it takes, at most a minute. Move the lid yourself
   meanwhile and it stays where you put it, with the telephone off.
-- *Full screen* hides the bars, and Esc leaves it again. The 9500's own Esc is then only its key left of 1.
+- *Full screen* hides the bars, and Esc leaves it again. On the open 9500 Esc is the phone's key there, and holding it
+  leaves. In a browser that can't give it to the phone, Esc leaves at once.
 - A finger or the mouse is the 7710's pen. For small things turn on *View › Precise pen*: a glass over your finger shows
   the display under it larger, and the pen taps where you lift. Keep the finger still until a ring comes, and the pen is
   down: now it draws.
