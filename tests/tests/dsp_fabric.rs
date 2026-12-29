@@ -89,37 +89,28 @@ fn fetch(f: &mut Fab, addr: u32, len: usize) -> Vec<u8> {
     b
 }
 
-fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
-    let image = read_image(build)?;
-    let facts = dsp_image(&image).map_err(|e| fail(format!("{e:?}")))?;
-    // the one fabric as the die's DSP program asks it (the session's rule: its top bank whole where its reset handler
-    // copies into it)
-    let mut one = machine(
-        &image,
-        ngfxe_tests::rig::one_fabric(ngfxe_tests::rig::asks(&image, true)?),
-    )?;
-    // the HLE map beside it, where it can run the MCU's boot
-    let laid = facts.region.late_list.is_some();
-    let mut stage = if laid {
-        None
-    } else {
-        Some(machine(&image, MemoryMap::Hle)?)
-    };
+/// The MCU, side by side: to the DSP's start, and on, nothing running behind the mailbox. The steps the machines ran, and
+/// the step the DSP's start was seen at.
+fn side_by_side(
+    build: &str,
+    one: &mut Assembled,
+    mut stage: Option<&mut Assembled>,
+    c: &mut Checks,
+) -> Result<(u64, u64), Failed> {
     let (mut r1, mut r0) = (runner(), runner());
-    // --- the MCU, side by side: to the DSP's start, and on, nothing running behind the mailbox ----------------------
     let mut at = 0;
     let mut started: Option<u64> = None;
     loop {
         at += CHUNK;
         let s1 = one.machine.run(&mut r1, at);
-        if let Some(stage) = stage.as_mut() {
+        if let Some(stage) = &mut stage {
             let s0 = stage.machine.run(&mut r0, at);
             c.eq(
                 &format!("the runs stop alike at {at}"),
                 format!("{s1:?}"),
                 format!("{s0:?}"),
             )?;
-            c.eq(&format!("the MCU at {at}"), mcu(upp(&mut one)), mcu(upp(stage)))?;
+            c.eq(&format!("the MCU at {at}"), mcu(upp(one)), mcu(upp(stage)))?;
         } else {
             c.eq(
                 &format!("the run reaches {at}"),
@@ -127,8 +118,8 @@ fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
                 "Reached".to_owned(),
             )?;
         }
-        if started.is_none() && upp(&mut one).fab().devs().dspmif().started() {
-            if let Some(stage) = stage.as_mut() {
+        if started.is_none() && upp(one).fab().devs().dspmif().started() {
+            if let Some(stage) = &mut stage {
                 c.ok(
                     "both machines start the DSP",
                     upp(stage).fab().devs().dspmif().started(),
@@ -152,6 +143,26 @@ fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
     if !bank.is_empty() {
         say(&format!("{build}: the MCU in banks the DSP held: {}", bank.join(" | ")));
     }
+    Ok((at, started))
+}
+
+fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
+    let image = read_image(build)?;
+    let facts = dsp_image(&image).map_err(|e| fail(format!("{e:?}")))?;
+    // the one fabric as the die's DSP program asks it (the session's rule: its top bank whole where its reset handler
+    // copies into it)
+    let mut one = machine(
+        &image,
+        ngfxe_tests::rig::one_fabric(ngfxe_tests::rig::asks(&image, true)?),
+    )?;
+    // the HLE map beside it, where it can run the MCU's boot
+    let laid = facts.region.late_list.is_some();
+    let mut stage = if laid {
+        None
+    } else {
+        Some(machine(&image, MemoryMap::Hle)?)
+    };
+    let (at, started) = side_by_side(build, &mut one, stage.as_deref_mut(), c)?;
     // --- the boot window, as the MCU left it ---------------------------------------------------------------------
     let (vt, n) = (facts.region.vectors_at, usize::from(facts.region.table_bytes));
     let want: Vec<u8> = image[(vt - FLASH) as usize..(vt - FLASH) as usize + n].to_vec();
