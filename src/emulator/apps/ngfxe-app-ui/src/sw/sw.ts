@@ -10,7 +10,8 @@
 //   worker keeps on use, a development build's themes, is never another build's), leaves nothing kept and the worker
 //   not installed. A first install takes over at once; a later one waits for the page's word (*A new version is ready*
 //   › *Reload*: `../store/install.ts`), so no page runs on with another build's files under it.
-// - **Activate**: the other builds' caches dropped; the scope's pages taken over.
+// - **Activate**: the other builds' caches dropped; the scope's pages taken over, without waiting for it
+//   (`./taking.ts`).
 // - **Fetch**: as `../model/pwa/routes.ts` says: the page from the network first, the kept page offline; the build's
 //   files and the skins' pictures from the cache first, kept as they come where the storage takes them; the rest never
 //   touched. A storage that refuses leaves the answer to the network (`./keeping.ts`).
@@ -23,6 +24,7 @@
 import { BUILD_PLACEHOLDER, PAGE, readBuild } from "../model/pwa/build";
 import { cacheName, foreignFiles, keepable, keptAs, routeOf, staleCache, type Route } from "../model/pwa/routes";
 import { fileFrom, keptUnder, pageFrom, type Keeping } from "./keeping";
+import { takeOver } from "./taking";
 
 /** What a service worker's scope gives it (the DOM's types know only the page's side). */
 interface WaitUntil extends Event {
@@ -98,11 +100,6 @@ async function hasOther(): Promise<boolean> {
   return (await caches.keys()).some((k) => staleCache(k, BUILD.version));
 }
 
-async function activate(): Promise<void> {
-  for (const k of await caches.keys()) if (staleCache(k, BUILD.version)) await caches.delete(k);
-  await scope.clients.claim();
-}
-
 /** The kept page, or null. */
 const keptPage = () => keptUnder(KEEPING, at(PAGE));
 
@@ -121,7 +118,7 @@ scope.addEventListener("install", (e) => {
   e.waitUntil(install());
 });
 scope.addEventListener("activate", (e) => {
-  e.waitUntil(activate());
+  e.waitUntil(takeOver(caches, BUILD.version, () => scope.clients.claim()));
 });
 scope.addEventListener("fetch", (e) => {
   const req = e.request;
