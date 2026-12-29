@@ -3,16 +3,18 @@
 // (`./keyLabels.ts`), at the pointer on a key and in the menus; and the key map at a glance (that section): which of
 // them press which of this phone's keys, a line per phone key in families by where the keys usually are (`./keys.ts`'s
 // list: navigation, soft keys, Call and End, the keys over the digits, digits with Star and Hash, the edges' keys, a
-// keyboard's, connectors, then the keys the list does not know), each a cap; only keys this phone has. The digits and a
-// keyboard's letters, digits and program keys are a line each; so are the ends of a line, of a text and the pages,
-// which a phone does with several of its keys and a computer with one. `../../features/phone/menu/KeymapSummary.tsx`
-// draws it.
+// keyboard's, connectors, then the keys the list does not know), each a cap; only keys this phone has, and of those the
+// ones that a person reaches now. The digits and a keyboard's program keys are a line each, and so are the ends of a
+// line, of a text and the pages, which a phone does with several of its keys and a computer with one; one line stands
+// for all of a keyboard's keys that are the computer's own by name.
+// `../../features/phone/menu/KeymapSummary.tsx` draws it.
 
-import { MODS, modifierOf, onMac, reachedOn } from "@ngfxe/core";
+import { MODS, modifierOf, onMac } from "@ngfxe/core";
 
 import type { Face } from "../../core/types";
-import { opensWide } from "./closeUp";
 import { BOARD, boardKey, isBoardKey, isMiddle, KEYS, keyInfo, type KeyFace, type KeyPlace, keyTitle } from "./keys";
+
+export { reachedOn } from "@ngfxe/core";
 
 /** A key of the computer's, with those held with it. */
 export interface Cap {
@@ -178,6 +180,17 @@ export function otherName(name: string, bound: readonly string[], mac = onMac())
   return bestCap(bound, mac)?.text;
 }
 
+/** Whether a key of a phone's keyboard is pressed by the computer's key of the same name or sign, its number block's
+ *  too, and by no other. */
+function isItself(name: string, bound: readonly string[]): boolean {
+  if (!isBoardKey(name)) return false;
+  const [own, sign] = [name.replace(/^kb-/, ""), keyInfo(name)?.label.toLowerCase()];
+  const here = keysHere(bound).map((k) => k.replace(/^Numpad(?=\d|Enter)/, ""));
+  return (
+    here.length > 0 && here.every((k) => (SAME[k] ?? k.toLowerCase()) === own || capOf(k).text.toLowerCase() === sign)
+  );
+}
+
 /** A phone key (or a run of them: the arrows, the digits) on a line, with the PC keys that press it. */
 export interface SummaryItem {
   /** The phone keys it stands for, by name. */
@@ -190,11 +203,13 @@ export interface SummaryItem {
   range: boolean;
 }
 
-/** A line of the summary: what a person looks for, its keys; `split`, the first line of a family after another. */
+/** A line of the summary: what a person looks for, its keys, or what is `said` in their place; `split`, the first line
+ *  of a family after another. */
 export interface SummaryLine {
   id: string;
   label: string;
   items: SummaryItem[];
+  said?: string;
   split: boolean;
 }
 
@@ -222,13 +237,18 @@ interface Run {
 
 const signed = (signs: string, name: (sign: string) => string) =>
   Array.from(signs, (sign) => [name(sign), sign] as const);
-const DIGITS_BY = [(d: string) => d, (d: string) => `Numpad${d}`];
 
 /** The keys over a keyboard's digits, from the left: a program each. */
 const PROGRAMS = ["desk", "telephone", "messaging", "web", "contacts", "documents", "calendar", "myown"];
 
 const RUNS: readonly Run[] = [
-  { id: "digits", label: "Digits", title: "Keys", keys: signed("0123456789", (d) => d), by: DIGITS_BY },
+  {
+    id: "digits",
+    label: "Digits",
+    title: "Keys",
+    keys: signed("0123456789", (d) => d),
+    by: [(d) => d, (d) => `Numpad${d}`],
+  },
   {
     id: "cba",
     label: "Command buttons",
@@ -242,20 +262,6 @@ const RUNS: readonly Run[] = [
     title: "Program keys",
     keys: PROGRAMS.map((name, i) => [boardKey(name), String(i + 1)] as const),
     by: [(n) => `Alt+${n}`],
-  },
-  {
-    id: "kb-digits",
-    label: "Keyboard digits",
-    title: "Keyboard",
-    keys: signed("0123456789", (d) => `kb-${d}`),
-    by: DIGITS_BY,
-  },
-  {
-    id: "kb-letters",
-    label: "Letters",
-    title: "Keys",
-    keys: signed("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (c) => `kb-${c.toLowerCase()}`),
-    by: [(c) => c],
   },
 ];
 const RUN_OF = new Map(RUNS.flatMap((run) => run.keys.map(([name]) => [name, run] as const)));
@@ -345,6 +351,16 @@ function doesLines(face: ListedFace | undefined, bindings: Record<string, string
   });
 }
 
+/** The line of a plus, on a phone that writes one with its star key (`Face.strokes`): its sign types it wherever a
+ *  layout has it (`@ngfxe/core`'s `strokeOfSign`), and the number block's unless the key map gives that one another. */
+function plusLines(face: ListedFace | undefined, bindings: Record<string, string[]>): Line[] {
+  if (face?.strokes?.some((s) => s.name === "plus") !== true) return [];
+  const taken = Object.values(bindings).flat();
+  const caps = ["Plus", "NumpadAdd"].filter((k) => !taken.includes(k)).map((k) => capOf(k));
+  const title = `Plus: ${caps.map((c) => c.text).join(", ")}`;
+  return [{ id: "plus", label: "Plus", items: [{ keys: ["plus"], title, caps, range: false }] }];
+}
+
 /** A line before the families have their order. */
 type Line = Omit<SummaryLine, "split">;
 
@@ -380,6 +396,9 @@ const FAMILIES: readonly (readonly string[])[] = Array.from({ length: FAMILY_COU
   ...new Set(KEYS.filter((k) => familyOf(k.place) === family).map((k) => RUN_OF.get(k.name)?.id ?? k.name)),
 ]);
 
+/** The line of a keyboard's keys that have none of their own. */
+const REST: Line = { id: "kb-rest", label: "All other keys", items: [], said: "the same key" };
+
 /** A run's lines: one, or a line for each of its keys (`Run`). */
 function runLines(run: Run, has: (key: string) => boolean, bindings: Record<string, string[]>, face?: KeyFace): Line[] {
   const of = (name: string) => bindings[name] ?? [];
@@ -404,12 +423,6 @@ function runLines(run: Run, has: (key: string) => boolean, bindings: Record<stri
   ];
 }
 
-/** The keys that stand first in the key map's lines: of a phone that is held sideways open, those a person reaches in its
- *  position `pose` (the open phone's keyboard before the keys on its lid); of any other, no key before another. */
-export function firstInReach(face: Face, pose: number | undefined): ((key: string) => boolean) | undefined {
-  return opensWide(face) ? reachedOn(face, pose) : undefined;
-}
-
 /** The keys that a computer's key presses only where a person gives them one, and that the menus have: a power key, and
  *  what is plugged in. */
 const inMenus = (name: string): boolean => name === "power" || keyInfo(name)?.place === null;
@@ -425,9 +438,10 @@ export function menusHave(face: KeyFace, bindings: Record<string, string[]>): st
  * The key map as lines: `names` — the phone's keys (its face's) —, `bindings` — each phone key's PC keys, in the key
  * map's words; a key named by `face`'s guide in words of its own is called by them. Keys pressed in step are one line
  * (`Run`), and so are the four directions of a key where each is pressed by its arrow (`Arms`). What the phone does with
- * several keys and the computer with one (`DOES`) comes under its keyboard's keys. A key the families do not know comes
- * last, a line each; one that the menus have and no key presses has none (`menusHave`). The families with a key that is
- * `reached` (`firstInReach`) go before those with none.
+ * several keys and the computer with its own (`DOES`) comes under its keyboard's keys. A key the families do not know
+ * comes last, a line each; one that the menus have and no key presses has none (`menusHave`). Only what is `reached` in the phone's position now has a line: the same key of the computer may press
+ * another key in the next. A keyboard's keys that are the computer's own by name (`isItself`) are one line for all, after
+ * those that differ.
  */
 export function keySummary(
   names: readonly string[],
@@ -449,6 +463,7 @@ export function keySummary(
       const run = RUNS.find((r) => r.id === k);
       if (run) lines.push(...runLines(run, has, bindings, face));
       else if (has(k) && !(inMenus(k) && keysHere(bindings[k] ?? []).length === 0)) lines.push(line(k));
+      if (k === "#") lines.push(...plusLines(face, bindings));
     }
     // the arrows say which way they press: one line, where the first of them was, or before the key's middle
     for (const { id, label, by } of ARMS) {
@@ -465,7 +480,13 @@ export function keySummary(
   });
   const others = names.filter((n, i) => !known.has(n) && names.indexOf(n) === i);
   if (others.length > 0) families.push(others.map(line));
-  const now = (lines: Line[]) => lines.some((l) => l.items.some((it) => it.keys.some(reached)));
-  const ordered = [...families.filter(now), ...families.filter((lines) => !now(lines))];
-  return ordered.flatMap((lines, f) => lines.map((l, i) => ({ ...l, split: f > 0 && i === 0 })));
+  // the button of a headset is on no phone, so it is within reach in each position
+  const near = (k: string) => keyInfo(k)?.place === null || reached(k);
+  const now = families.map((lines) => lines.filter((l) => l.items.some((it) => it.keys.some(near))));
+  const itself = (l: Line) => l.items.every((it) => it.keys.every((k) => has(k) && isItself(k, bindings[k] ?? [])));
+  const differ = now.map((lines) => lines.filter((l) => !itself(l)));
+  const all = now.some((lines) => lines.some(itself)) ? [...differ, [REST]] : differ;
+  return all
+    .filter((lines) => lines.length > 0)
+    .flatMap((lines, f) => lines.map((l, i) => ({ ...l, split: f > 0 && i === 0 })));
 }

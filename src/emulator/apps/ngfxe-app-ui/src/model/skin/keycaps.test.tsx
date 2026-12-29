@@ -5,12 +5,14 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { WEB_DEFAULT_KEYS } from "@ngfxe/core";
+import { reachedOn, targetOf, WEB_DEFAULT_KEYS } from "@ngfxe/core";
 import { boundOn, EVERY_KEY_FACE } from "@ngfxe/core/key-faces";
 import { keymapInfo } from "../../core/bindings";
+import type { Face } from "../../core/types";
 import { type Harness } from "../../test/harness";
 import { bestCap, capOf, keyTip, keySummary, menusHave, shortcutCap } from "./keycaps";
 import { runningPhone } from "../../test/app";
+import { barFace } from "../../test/skins";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -204,7 +206,7 @@ describe("the lines", () => {
     expect(each.find((r) => r.id === "7")?.items[0]).toMatchObject({ caps: [], title: "Key 7: no keyboard key" });
   });
 
-  it("show a keyboard's letters, its digits, its arrows and the buttons beside its display on a line each", () => {
+  it("show the buttons beside a keyboard's display on a line, and on one all its keys that are the computer's own", () => {
     const signs = Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
     const names = [
       ...["cba1", "cba2", "cba3", "cba4", "kb-desk", "kb-esc", "kb-equals"],
@@ -218,39 +220,88 @@ describe("the lines", () => {
       ...{ "kb-up": ["Up"], "kb-down": ["Down"], "kb-left": ["Left"], "kb-right": ["Right"] },
     };
     const seen = keySummary(names, typed);
-    expect(seen.map((l) => [l.label, ...texts(l).flat()])).toEqual([
-      ["Command buttons", "F1", "F4"],
-      ["Desk", "Alt 1"],
-      ["Esc", "`"],
-      ["Keyboard digits", "0", "9", "Num 0", "Num 9"],
-      ["Equals", "="],
-      ["Letters", "A", "Z"],
-      ["Enter", "Enter", "Num Enter"],
-      ["Arrow keys", "↑", "↓", "←", "→"],
-      ["Space", "Space"],
+    const said = (lines: typeof seen) => lines.map((l) => [l.label, ...texts(l).flat(), ...(l.said ?? "").split("\n")]);
+    expect(said(seen)).toEqual([
+      ["Command buttons", "F1", "F4", ""],
+      ["Desk", "Alt 1", ""],
+      ["Esc", "`", ""],
+      ["All other keys", "the same key"],
     ]);
-    const letters = seen.find((l) => l.id === "kb-letters")?.items[0];
-    expect(letters).toMatchObject({ range: true, title: "Keys A to Z: A–Z" });
-    expect(letters?.keys).toHaveLength(26);
-    // a letter with a key of its own beside its sign's: a line each
-    const more = keySummary(names, { ...typed, "kb-q": ["Q", "Tab"] });
-    expect(more.filter((l) => /^Key [A-Z]$/.test(l.label))).toHaveLength(26);
+    // a letter with another key beside its own, and one with none: a line each before the rest
+    const more = keySummary(names, { ...typed, "kb-q": ["Q", "Tab"], "kb-w": [] });
+    expect(said(more).slice(3)).toEqual([
+      ["Key Q", "Q", "Tab", ""],
+      ["Key W", ""],
+      ["All other keys", "the same key"],
+    ]);
+    // the arrows with a key held are a line, as they aren't the computer's own then
+    const held = { "kb-up": ["Alt+Up"], "kb-down": ["Alt+Down"], "kb-left": ["Alt+Left"], "kb-right": ["Alt+Right"] };
+    expect(said(keySummary(names, { ...typed, ...held }))[3]).toEqual([
+      ...["Arrow keys", "Alt ↑", "Alt ↓", "Alt ←", "Alt →", ""],
+    ]);
   });
 
-  it("go in the order of the keys reached now, an open phone's keyboard before the keys on its lid", () => {
-    const names = [...KEYS, "kb-esc", "kb-q", "kb-w", "kb-space"];
-    const typed = { ...BUILT_IN, "kb-esc": ["Backquote"], "kb-q": ["Q"], "kb-w": ["W"], "kb-space": ["Space"] };
+  it("are those of the keys reached now: of an open phone its keyboard's, of a closed one its lid's", () => {
+    const front = KEYS.slice(0, KEYS.indexOf("hook"));
+    const names = [...front, "kb-esc", "kb-q", "kb-func"];
+    const typed = { ...BUILT_IN, "kb-esc": ["Escape"], "kb-q": ["Q"], "kb-func": ["AltRight"] };
     const lid = keySummary(names, typed, undefined, (k) => !k.startsWith("kb-"));
     const open = keySummary(names, typed, undefined, (k) => k.startsWith("kb-"));
-    const boards = (lines: typeof lid) =>
-      lines.map((l) => l.items.some((i) => i.keys.some((k) => k.startsWith("kb-"))));
-    // the same lines, each family whole and split from the one before it
-    expect(open.map((l) => l.id).sort()).toEqual(lid.map((l) => l.id).sort());
-    expect(boards(open)).toEqual([...boards(open)].sort((a, b) => Number(b) - Number(a)));
-    expect(boards(lid)).toEqual([...boards(lid)].sort((a, b) => Number(a) - Number(b)));
-    expect(open[0]?.split).toBe(false);
-    // unasked, as they were
-    expect(keySummary(names, typed)).toEqual(keySummary(names, typed, undefined, () => true));
+    expect(lid).toEqual(keySummary(front, BUILT_IN));
+    expect(open.map((l) => [l.label, l.split])).toEqual([
+      ["Chr", false],
+      ["All other keys", true],
+    ]);
+    // unasked, all of them
+    expect(keySummary(names, typed)).toHaveLength(lid.length + open.length);
+  });
+
+  it("say no key that presses another of the phone's now, on every phone and in each of its positions", () => {
+    for (const f of EVERY_KEY_FACE) {
+      const face: Face = { ...barFace(f.lcd_w, f.lcd_h), poses: [], ...f };
+      const map = boundOn(WEB_DEFAULT_KEYS, f);
+      const { bindings } = keymapInfo(map, null);
+      for (const pose of face.poses.length === 0 ? [0] : face.poses.keys()) {
+        const reached = reachedOn(face, pose);
+        for (const line of keySummary(f.names, bindings, face, reached))
+          for (const { caps, keys } of line.items)
+            for (const { name } of caps) {
+              const bound = map.keys.find((k) => k.text === name);
+              if (bound === undefined) continue;
+              const pressed = targetOf(map, bound.code, bound.mods, reached);
+              expect(keys, `${f.title} ${String(pose)}: ${line.label}, ${name}`).toContain(pressed);
+            }
+      }
+    }
+  });
+
+  it("say the button of a headset in each position of a phone, where its key presses it", () => {
+    for (const f of EVERY_KEY_FACE.filter((of) => of.names.includes("hook"))) {
+      const face: Face = { ...barFace(f.lcd_w, f.lcd_h), poses: [], ...f };
+      const map = boundOn(WEB_DEFAULT_KEYS, f);
+      const [bound] = map.keys.filter((k) => k.target === "hook");
+      for (const pose of face.poses.length === 0 ? [0] : face.poses.keys()) {
+        const reached = reachedOn(face, pose);
+        const lines = keySummary(f.names, keymapInfo(map, null).bindings, face, reached);
+        const said = `${f.title} ${String(pose)}`;
+        expect(bound && targetOf(map, bound.code, bound.mods, reached), said).toBe("hook");
+        expect(lines.filter((l) => l.id === "hook").map(texts), said).toEqual([[["Alt K"]]]);
+      }
+    }
+  });
+
+  it("say after star and hash that a plus is typed, on a phone that writes one", () => {
+    const plus = (f: (typeof EVERY_KEY_FACE)[number], more: Record<string, string[]> = {}) => {
+      const { bindings } = keymapInfo(boundOn(WEB_DEFAULT_KEYS, f), null);
+      const lines = keySummary(f.names, { ...bindings, ...more }, f);
+      return lines.flatMap((l, i) => (l.id === "plus" ? [lines[i - 1]?.id, ...texts(l).flat()] : []));
+    };
+    const writes = (f: (typeof EVERY_KEY_FACE)[number]) => f.strokes?.some((s) => s.name === "plus") === true;
+    expect(EVERY_KEY_FACE.map(writes)).toEqual(EVERY_KEY_FACE.map((f) => f.names.includes("#")));
+    for (const f of EVERY_KEY_FACE) expect(plus(f), f.title).toEqual(writes(f) ? ["#", "+", "Num +"] : []);
+    // the number block's is another key's where a map says so
+    const [some] = EVERY_KEY_FACE.filter(writes);
+    expect(some && plus(some, { send: ["F3", "NumpadAdd"] })).toEqual(["#", "+"]);
   });
 
   it("have the program keys on one line, and a stick worked with the arrows and a key held", () => {
@@ -277,9 +328,10 @@ describe("the lines", () => {
   it("have what a phone does with several keys and a computer with one, or with its Ctrl", () => {
     const communicator = EVERY_KEY_FACE.find((f) => f.strokes?.some((stroke) => stroke.name === "kb-home"));
     if (communicator === undefined) throw new Error("no phone with a keyboard");
+    const open = reachedOn({ ...communicator, poses: communicator.poses ?? [] }, 1);
     const does = (map: Record<string, string[]>) =>
-      keySummary(communicator.names, map, communicator)
-        .filter((l) => !l.items.some((i) => i.keys.some((k) => communicator.names.includes(k))))
+      keySummary(communicator.names, map, communicator, open)
+        .filter((l) => l.said === undefined && !l.items.some((i) => i.keys.some((k) => communicator.names.includes(k))))
         .map((l) => [l.label, ...texts(l).flat()]);
     const { bindings } = keymapInfo(boundOn(WEB_DEFAULT_KEYS, communicator), null);
     expect(does(bindings)).toEqual([
@@ -323,6 +375,43 @@ describe("the lines", () => {
       ["Delete to the right", "fn Delete"],
       ["Zoom in and out", "⌘+", "⌘-"],
     ]);
+  });
+
+  it.each([
+    ["a PC", "Win32", ["F3", "F4"]],
+    ["a Mac", "MacIntel", ["fn F3", "fn F4"]],
+  ])("say how to call and to hang up before the digits, a communicator's cover too: on %s", (_, platform, keys) => {
+    vi.stubGlobal("navigator", { platform, userAgent: "" });
+    const seen: string[] = [];
+    for (const f of EVERY_KEY_FACE) {
+      const face: Face = { ...barFace(f.lcd_w, f.lcd_h), poses: [], ...f };
+      const { bindings } = keymapInfo(boundOn(WEB_DEFAULT_KEYS, f), null);
+      for (const pose of face.poses.length === 0 ? [0] : face.poses.keys()) {
+        const reached = reachedOn(face, pose);
+        // two phones have neither key: the one under their display and C do it
+        if (!["1", "send", "end"].every(reached)) continue;
+        const lines = keySummary(f.names, bindings, face, (k) => reached(k));
+        const at = lines.findIndex((l) => l.id === "send");
+        const said = `${f.title} ${face.poses[pose]?.id ?? ""}`.trim();
+        expect(
+          lines.slice(at, at + 2).map((l) => [l.label, ...texts(l).flat()]),
+          said,
+        ).toEqual([
+          ["Call", keys[0]],
+          ["End", keys[1]],
+        ]);
+        const before = ["navigate", "select", "lsk", "rsk"];
+        expect(
+          lines.slice(0, at).filter((l) => !before.includes(l.id)),
+          said,
+        ).toEqual([]);
+        seen.push(said);
+      }
+    }
+    expect(seen).toHaveLength(
+      EVERY_KEY_FACE.filter((f) => ["1", "send", "end"].every((k) => f.names.includes(k))).length,
+    );
+    expect(seen.filter((title) => title.endsWith(" closed"))).toHaveLength(1);
   });
 
   it("leave a key that the menus have to them while no key presses it", () => {
@@ -443,6 +532,47 @@ describe("the Keyboard section", () => {
     expect(glance.querySelector("dl button, dl input")).toBeNull();
   });
 
+  it("follows a communicator's lid: closed its telephone's keys, with those that call and hang up, open its keyboard's", async () => {
+    const h = await runningPhone("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
+    act(() => {
+      h.store.getState().setPose(0);
+      h.store.getState().setMenu(true, "keyboard");
+    });
+    const keys = await screen.findByRole("region", { name: "Phone keys" });
+    const lines = () =>
+      [...keys.querySelectorAll('[data-slot="key-value"]')].map((l) => [
+        l.querySelector("dt")?.textContent,
+        ...[...l.querySelectorAll("[data-cap]")].map((c) => c.textContent),
+      ]);
+    const closed = lines();
+    const at = closed.findIndex(([label]) => label === "Call");
+    expect(closed.slice(at, at + 2)).toEqual([
+      ["Call", "F3"],
+      ["End", "F4"],
+    ]);
+    expect(closed.findIndex(([label]) => label === "Digits")).toBeGreaterThan(at);
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(closed.map(([label]) => label)).not.toContain("Command buttons");
+    act(() => {
+      h.store.getState().setPose(1);
+    });
+    // the same keys of the computer press others now
+    await waitFor(() => {
+      expect(lines()).toEqual([
+        ["Command buttons", "F1", "F4"],
+        ["Desk to My own", "Alt 1", "Alt 8"],
+        ["Caps", "Alt C"],
+        ["Chr", "Right Alt"],
+        ["Menu", "Alt M", "F10", "Menu"],
+        ["Joystick", "Alt ↑", "Alt ↓", "Alt ←", "Alt →"],
+        ["Joystick, pressed", "Alt Enter"],
+        ["Headset button", "Alt K"],
+        ["All other keys"],
+      ]);
+    });
+    expect(keys).toHaveTextContent("All other keysthe same key");
+  });
+
   it("leaves out what the phone's keyboard takes of the window's shortcuts, and says where they are", async () => {
     const h = await runningPhone("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
     act(() => {
@@ -470,7 +600,7 @@ describe("the Keyboard section", () => {
     await waitFor(() => {
       expect(lines()).toContainEqual(["Save a snapshot", "Ctrl S"]);
     });
-    expect(lines().slice(-2)).toEqual([
+    expect(lines().slice(0, 2)).toEqual([
       ["Commands", "Ctrl K"],
       ["Open lid", "F8"],
     ]);

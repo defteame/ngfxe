@@ -10,7 +10,7 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { useStore } from "zustand";
 import { inDesktop } from "../../../core/env";
 import { phoneHasCtrl, phoneHasLetters, takenBefore } from "../../../model/input/shortcuts";
-import { firstInReach } from "../../../model/skin/keycaps";
+import { reachedOn } from "../../../model/skin/keycaps";
 import { MOVE_KEY, nextMove } from "../../../model/skin/views";
 import { useApp, useAppStore } from "../../../store/context";
 import { installStore } from "../../../store/install";
@@ -48,7 +48,7 @@ export function KeyboardTab({ phone }: { phone: PhoneSession }) {
       phones={phones}
       own={ownKeys(phone, phones.letters)}
       before={takenBefore(phone.face, phones, inTab)}
-      reached={firstInReach(phone.face, phone.status.pose)}
+      reached={reachedOn(phone.face, phone.status.pose)}
       actions={
         <>
           <Button

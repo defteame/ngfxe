@@ -4,10 +4,10 @@
 // key caps at the right (arrows as glyphs, digits as runs), those held with one before it, an alternate joined by "or";
 // families split by a hairline. The phone keys' head carries the map's actions; under the list, the keys that the menus
 // have, the map's errors and notes, how many keys it binds and where it is kept. Read only. A phone key that is down
-// (held on the keyboard, or pressed on the phone) shows its caps pressed; a change of the map shows at once. Of a
-// communicator, the keys reached in its position come first. What the phone's keyboard takes of the window's shortcuts
-// (an open communicator's Ctrl, its letters) is left out, and a line says where their commands are; under them, the
-// keys of the page's own and what a browser keeps for itself.
+// (held on the keyboard, or pressed on the phone) shows its caps pressed; a change of the map shows at once, and so does
+// one of the phone's position: only the keys that a person reaches in it have a line. The keys of the page's own come
+// before the window's shortcuts. What the phone's keyboard takes of these (an open communicator's Ctrl, its letters) is
+// left out, and a line says where their commands are; under them, what a browser keeps for itself.
 
 import { Kbd } from "@ngfxe/ui-kit/components/form";
 import { KeyValue, KeyValueGrid, KeyValueList } from "@ngfxe/ui-kit/components/key-value-list";
@@ -112,12 +112,12 @@ interface KeymapSummaryProps {
   shortcuts: readonly ShortcutInfo[];
   /** What of the computer's keyboard is the phone's now. */
   phones: PhonesKeys;
-  /** The page's own keys, after them. */
+  /** The page's own keys, before them. */
   own: readonly OwnKey[];
   /** Who takes keys before the phone, a sentence each (`takenBefore`). */
   before: readonly string[];
-  /** Whether a person reaches a key in the phone's position now; none: a phone with the same keys in each. */
-  reached?: ((key: string) => boolean) | undefined;
+  /** Whether a person reaches a key in the phone's position now. */
+  reached: (key: string) => boolean;
   /** The phone keys' head actions: the map's editor and reload. */
   actions: ReactNode;
 }
@@ -159,7 +159,8 @@ export function KeymapSummary({
         </SectionHead>
         <KeyValueList layout="shared" data-phone-keys-list="">
           {lines.map((l) => (
-            <KeyValue key={l.id} label={l.label} caps split={l.split} data-row={l.id}>
+            <KeyValue key={l.id} label={l.label} caps={l.said === undefined} split={l.split} data-row={l.id}>
+              {l.said}
               {l.items.map((it, i) => (
                 <Item
                   key={it.keys.join(" ") + it.caps.map((c) => c.name).join(" ")}
@@ -208,17 +209,17 @@ export function KeymapSummary({
       <section className="grid grid-cols-subgrid gap-y-1 *:col-span-full" aria-labelledby={`${id}-window`}>
         <SectionHead titleId={`${id}-window`}>Window shortcuts</SectionHead>
         <KeyValueList layout="shared" data-shortcuts-list="">
+          {own.map(({ what, key }) => (
+            <KeyValue key={key} label={what} caps data-own-key={key}>
+              <KeyCap cap={shortcutCap(key)} />
+            </KeyValue>
+          ))}
           {shown.map((s) => (
             <KeyValue key={s.command} label={s.what} caps data-command={s.command}>
               {s.keys.map((k, i) => {
                 const cap = <KeyCap cap={shortcutCap(k)} />;
                 return i > 0 ? <Or key={k}>{cap}</Or> : <Fragment key={k}>{cap}</Fragment>;
               })}
-            </KeyValue>
-          ))}
-          {own.map(({ what, key }) => (
-            <KeyValue key={key} label={what} caps data-own-key={key}>
-              <KeyCap cap={shortcutCap(key)} />
             </KeyValue>
           ))}
         </KeyValueList>
