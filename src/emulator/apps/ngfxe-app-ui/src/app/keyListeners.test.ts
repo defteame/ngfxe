@@ -321,6 +321,22 @@ describe("the page's keys", () => {
       }
     });
 
+    it("let go of a modifier that made an accent in a text field, and leave the field its keys", () => {
+      const input = document.createElement("input");
+      document.body.append(input);
+      input.focus();
+      const kb = vi.spyOn(c.core, "keyboard");
+      key(input, "AltLeft", true);
+      expect(key(input, "KeyE", true, { isComposing: true }).defaultPrevented).toBe(false);
+      expect(kb).not.toHaveBeenCalledWith(expect.objectContaining({ code: "KeyE", down: true }));
+      for (const code of ["KeyE", "AltLeft"]) key(input, code, false, { isComposing: true });
+      input.remove();
+      // the next letter is the phone's, with no Alt
+      key(document.body, "KeyC", true, { key: "c" });
+      expect(downs()).toEqual(["kb-c"]);
+      key(document.body, "KeyC", false);
+    });
+
     it("let go of the Ctrl that Windows presses with AltGr", () => {
       on("Win32");
       keys();

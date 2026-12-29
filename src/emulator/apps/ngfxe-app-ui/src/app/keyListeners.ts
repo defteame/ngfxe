@@ -48,7 +48,10 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
     if (down) menuKey = false;
     const s = store.getState();
     const p = s.phone;
-    if (!p || e.code === "" || e.code === "Unidentified" || e.isComposing) return;
+    if (!p || e.code === "" || e.code === "Unidentified") return;
+    // a text field makes a sign of several keys (an accent and its letter): those are its own, but a modifier pressed
+    // before it is let go of meanwhile, and no other key brings that release
+    if (e.isComposing && down && !isModifier(e.code)) return;
     let route = down ? routeFor(doc.activeElement, doc, e.code) : "phone";
     if (route === "none" && isModifier(e.code)) route = "shortcuts";
     if (route === "none") {
