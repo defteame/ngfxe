@@ -2,9 +2,9 @@
 
 # ngfxe-part-wireless
 
-The radios beside the cellular one: an FM tuner on pins and the stations it hears, an IrDA transceiver and three
-Bluetooth modules. Layer `models-part`, `no_std`, no allocation; the nodes wire each to the pins and buses their boards
-give it.
+The radios beside the cellular one: an FM tuner on pins and the stations it hears, an IrDA transceiver, three Bluetooth
+modules and a wireless network's controller. Layer `models-part`, `no_std`; the nodes wire each to the pins and buses
+their boards give it.
 
 - `tea5767`: the FM tuner on a three-wire bus over pins (the pin kit's decoder in front of the chip's five
   registers), its enable on a separate pin or held on. Sections `tea5767` and the decoder's `three_wire`.
@@ -21,3 +21,5 @@ give it.
 - `controller`: the Bluetooth controller itself, for any module's transport: searches, names, links and their data with
   both flow controls, pairing's outcome, roles and modes, with the other device a station on the air
   (`ngfxe-bluetooth`). Nested in its module's section.
+- `tnetw`: TI's IEEE 802.11b controller at its driver's interface, on a processor's memory bus: its start, its
+  settings, and a search that finds no network. Section `tnetw`.
