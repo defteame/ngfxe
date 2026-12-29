@@ -44,6 +44,14 @@ final class PageHost {
 
   private static final String POLICY = "Content-Security-Policy";
 
+  /**
+   * What a debug build's page starts with: the device is held by a person or lies beside them, so a test never makes it
+   * vibrate. What the page asks for is counted in `ngfxeVibrations`, in milliseconds each.
+   */
+  static final String STILL = "globalThis.ngfxeVibrations = [];"
+      + "Object.defineProperty(Navigator.prototype, 'vibrate', { configurable: true,"
+      + " value: (ms) => { globalThis.ngfxeVibrations.push(ms); return true; } });";
+
   /** What the shell is told. */
   interface Owner {
     /** The page's process is gone, and its web view with it. */
@@ -76,9 +84,9 @@ final class PageHost {
         + ", it needs 116 or later. Update it in your app store, then open ngfxe again.";
   }
 
-  /** A web view with the page on its way. `bridge`: its way to the core. */
+  /** A web view with the page on its way. `bridge`: its way to the core; `still`: {@link #STILL}. */
   @SuppressLint("SetJavaScriptEnabled")
-  PageHost(Activity activity, Owner owner, Bridge bridge) throws IOException {
+  PageHost(Activity activity, Owner owner, Bridge bridge, boolean still) throws IOException {
     this.activity = activity;
     this.owner = owner;
     this.bridge = bridge;
@@ -101,6 +109,7 @@ final class PageHost {
           said(message.getData());
         });
     WebViewCompat.addWebMessageListener(web, Bridge.NAME, OURS, bridge);
+    if (still) WebViewCompat.addDocumentStartJavaScript(web, STILL, OURS);
     web.setWebViewClient(new Client());
     // what a worker of the page's asks for comes this way, though the page has no service worker
     ServiceWorkerController workers = ServiceWorkerController.getInstance();

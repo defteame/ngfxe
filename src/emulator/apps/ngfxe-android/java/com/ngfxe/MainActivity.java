@@ -40,13 +40,14 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   private static final long DEATHS_WITHIN_MS = 60_000;
 
   /**
-   * What a debug build may be started with, by a test over the cable: a flash image to list, no sound, the screen's rate
-   * in pictures a second, which way the app stands (a number of `ActivityInfo`'s screenOrientation; the device's own
-   * setting stays), and variables of the core's (`NAME=value`, set for the process). The rate and the way are taken by a
-   * later start as well.
+   * What a debug build may be started with, by a test over the cable: a flash image to list, no sound, the device's
+   * vibration (without it a debug build never vibrates, {@link PageHost#STILL}), the screen's rate in pictures a second,
+   * which way the app stands (a number of `ActivityInfo`'s screenOrientation; the device's own setting stays), and
+   * variables of the core's (`NAME=value`, set for the process). The rate and the way are taken by a later start as well.
    */
   private static final String EXTRA_IMAGE = "image";
   private static final String EXTRA_SILENT = "silent";
+  private static final String EXTRA_VIBRATES = "vibrates";
   private static final String EXTRA_RATE = "hz";
   private static final String EXTRA_TURN = "turn";
   private static final String EXTRA_VARIABLES = "env";
@@ -252,7 +253,8 @@ public final class MainActivity extends Activity implements PageHost.Owner {
         : PageHost.lacking();
     if (no == null) {
       try {
-        page = new PageHost(this, this, new Bridge(getApplicationContext(), image(), !given(EXTRA_SILENT)));
+        Bridge bridge = new Bridge(getApplicationContext(), image(), !given(EXTRA_SILENT));
+        page = new PageHost(this, this, bridge, debuggable() && !given(EXTRA_VIBRATES));
         root.addView(page.web);
         return;
       } catch (IOException e) {

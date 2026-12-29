@@ -26,9 +26,10 @@ in no release yet.
 
 `cargo xtask android setup` fetches the tools (on a Mac or Linux), and `cargo xtask android build` makes the app's file
 and checks it. There is no Gradle and no Kotlin. `--debug` makes a file a computer may look into over the cable; it also
-takes extras of its start: `silent`, `image` (a flash image listed at the start, a path the app may read), `hz` (the
-screen's rate), `turn` (which way the app stands) and `env` (the core's variables, `NAME=value`, with commas between
-them).
+takes extras of its start: `silent`, `vibrates` (without it such a file never makes the device vibrate, and counts what
+the page asked for in `ngfxeVibrations`), `image` (a flash image listed at the start, a path the app may read), `hz`
+(the screen's rate), `turn` (which way the app stands) and `env` (the core's variables, `NAME=value`, with commas
+between them).
 
 The gate compiles the library and the shell for Android where the tools are (`android-library`, `android-shell`), and
 says so where they are not.
