@@ -18,8 +18,12 @@
 //   and forward (Alt+←, Alt+→, the keyboard's own keys), caret browsing (F7). The developer tools' keys (in a
 //   development build) and the editing keys (Ctrl+A, C, V, X, Z) are left alone, and so is Ctrl+Alt (AltGr: a
 //   character).
+// - No menu bar by a key: F10 and Alt on their own, which nothing on the page took, would open the window's menu bar.
+//   It has none, and yet Windows waits there for the next key or click, the web view with it: the page stands still.
+//   Alt is taken at its release too, so a shortcut with Alt doesn't end there either. Alt+F4 and Alt+Space stay the
+//   system's, Shift+F10 the page's (a row's menu).
 //
-// Both listeners are the window's, in the bubble phase: the page's own handlers (React's at its root, the app's keys in
+// The listeners are the window's, in the bubble phase: the page's own handlers (React's at its root, the app's keys in
 // the capture phase) have had the event, and a shortcut of theirs has cancelled it already (none checks whether an
 // event was cancelled before it, so the order does not matter to them). The listeners cancel the web view's default
 // only: the event goes on. The shell itself makes the window's title follow the document's (Tauri's document title
@@ -78,6 +82,11 @@ export function isBrowserKey(e: KeyLike): boolean {
   return LETTERS.has(k);
 }
 
+/** Whether `e` on its own opens a window's menu bar: F10, and Alt itself (`AltGraph` is another key). */
+export function isMenuBarKey(e: KeyLike): boolean {
+  return e.key === "Alt" || (e.code === "F10" && !e.shiftKey);
+}
+
 /** The text inputs: a menu of Cut, Copy and Paste is theirs. */
 const TEXT_INPUTS: ReadonlySet<string> = new Set(["text", "search", "url", "tel", "email", "password", "number"]);
 
@@ -110,12 +119,16 @@ export function installDesktop(options: { win?: Window; invoke?: Invoke } = {}):
   const win = options.win ?? window;
   const invoke = options.invoke ?? tauriInvoke;
   const keydown = (e: KeyboardEvent) => {
-    if (!e.defaultPrevented && isBrowserKey(e)) e.preventDefault();
+    if (!e.defaultPrevented && (isBrowserKey(e) || isMenuBarKey(e))) e.preventDefault();
+  };
+  const keyup = (e: KeyboardEvent) => {
+    if (!e.defaultPrevented && isMenuBarKey(e)) e.preventDefault();
   };
   const contextmenu = (e: MouseEvent) => {
     if (!e.defaultPrevented && !menuWanted(e.target, win)) e.preventDefault();
   };
   win.addEventListener("keydown", keydown);
+  win.addEventListener("keyup", keyup);
   win.addEventListener("contextmenu", contextmenu);
 
   const root = win.document.documentElement;
@@ -138,6 +151,7 @@ export function installDesktop(options: { win?: Window; invoke?: Invoke } = {}):
   tell();
   return () => {
     win.removeEventListener("keydown", keydown);
+    win.removeEventListener("keyup", keyup);
     win.removeEventListener("contextmenu", contextmenu);
     observer.disconnect();
     media?.removeEventListener("change", tell);

@@ -7,7 +7,7 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, expect, test } from "vitest";
 
-import { installDesktop, isBrowserKey, menuWanted, pageTheme, type KeyLike } from "../src/desktop.ts";
+import { installDesktop, isBrowserKey, isMenuBarKey, menuWanted, pageTheme, type KeyLike } from "../src/desktop.ts";
 
 afterEach(() => {
   clearMocks();
@@ -17,9 +17,9 @@ afterEach(() => {
   window.getSelection()?.removeAllRanges();
 });
 
-/** A key pressed on the page: whether the page cancelled it. */
-function press(init: KeyboardEventInit, on: Element = document.body): boolean {
-  const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+/** A key pressed on the page (or let go, `type` "keyup"): whether the page cancelled it. */
+function press(init: KeyboardEventInit, on: Element = document.body, type = "keydown"): boolean {
+  const e = new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
   on.dispatchEvent(e);
   return e.defaultPrevented;
 }
@@ -85,6 +85,18 @@ test("the web view's keys are the browser's own; the editing keys, AltGr and the
   expect(k("Escape", "Escape")).toBe(false);
 });
 
+test("F10 and Alt on their own open a window's menu bar; Shift+F10, AltGr and a key pressed with Alt don't", () => {
+  const k = (key: string, code: string, m: Partial<KeyLike> = {}) =>
+    isMenuBarKey({ key, code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...m });
+  expect(k("F10", "F10")).toBe(true);
+  expect(k("Alt", "AltLeft", { altKey: true })).toBe(true);
+  expect(k("Alt", "AltRight")).toBe(true);
+  expect(k("F10", "F10", { shiftKey: true })).toBe(false);
+  expect(k("AltGraph", "AltRight")).toBe(false);
+  expect(k("F4", "F4", { altKey: true })).toBe(false);
+  expect(k(" ", "Space", { altKey: true })).toBe(false);
+});
+
 test("the menu is wanted in editable text and on a selection", () => {
   const div = document.createElement("div");
   div.textContent = "some words";
@@ -146,6 +158,16 @@ test("in the desktop the web view's keys and menu are kept from it, but what the
   expect(press({ key: "p", code: "KeyP", ctrlKey: true })).toBe(true);
   expect(press({ key: "c", code: "KeyC", ctrlKey: true })).toBe(false);
   expect(press({ key: "a", code: "KeyA" })).toBe(false);
+  // F10 and Alt, pressed and let go: the window would wait in a menu bar it doesn't have
+  for (const init of [
+    { key: "F10", code: "F10" },
+    { key: "Alt", code: "AltLeft" },
+  ]) {
+    expect(press(init), init.key).toBe(true);
+    expect(press(init, document.body, "keyup"), `${init.key} let go`).toBe(true);
+  }
+  expect(press({ key: "F4", code: "F4", altKey: true })).toBe(false);
+  expect(press({ key: "F5", code: "F5" }, document.body, "keyup")).toBe(false);
   const field = document.createElement("input");
   document.body.append(field);
   expect(press({ key: "f", code: "KeyF", ctrlKey: true }, field)).toBe(true);
@@ -161,6 +183,7 @@ test("in the desktop the web view's keys and menu are kept from it, but what the
   expect(menu(phone)).toBe(true);
   off();
   expect(press({ key: "F5", code: "F5" })).toBe(false);
+  expect(press({ key: "Alt", code: "AltLeft" }, document.body, "keyup")).toBe(false);
   expect(menu(document.body)).toBe(false);
 });
 
