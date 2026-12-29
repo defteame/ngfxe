@@ -95,6 +95,24 @@ describe("the quick guide", () => {
     expect(text(none, "dsp")).toContain("(LLE) by default");
   });
 
+  it("says which phones ask for the time at their first start", () => {
+    // none of the web's table here does
+    expect(facts().askTime).toEqual([]);
+    expect(text(quickGuide(facts()), "start")).not.toContain("first start");
+    const asking: Support = {
+      ...firmware,
+      models: firmware.models.map((m) =>
+        m.model === "Nokia 6020" ? { ...m, builds: m.builds.map((b) => ({ ...b, asks_time: true })) } : m,
+      ),
+    };
+    const f = guideFacts(asking, WEB_KEYS, false, "Ctrl+K");
+    expect(f.askTime).toEqual(["Nokia 6020"]);
+    expect(text(quickGuide(f), "start")).toContain(
+      "At its first start a new Nokia 6020 asks for the time and the date: set them, or press OK.",
+    );
+    expect(text(quickGuide(facts({ askTime: ["A", "B", "C"] })), "start")).toContain("a new A, B or C asks");
+  });
+
   it("says what you need: your own firmware, opened but never run, or a ready-made flash image", () => {
     const needs = text(quickGuide(facts()), "needs");
     expect(needs).toContain(
