@@ -702,8 +702,8 @@ HLE mode does not run ahead. Its DSP is a model in the device phase, not a core.
 - Each lever can be turned off, so a trial can compare:
   - most by a speed switch (`speed`, in `ngfxe-node-upp`'s `src/surface.rs`), on as built and set by the host through
     `SessionInputs::speed`;
-  - the WD2 node's, by the same switches: off as built, on in the apps (`PhoneIo::app_speed_switches`), where a
-    setting given explicitly wins;
+  - the WD2 node's, by the same switches, and the OMAP1510 node's translator, by the switch `mpu-xlat`: off as built,
+    on in the apps (`PhoneIo::app_speed_switches`), where a setting given explicitly wins;
   - a DSP's own core, by a switch of the TIKU node's and one of the WD2 node's, on in the apps: used where the host
     lends a core: a computer with four logical processors at the least and, in a browser, a page that can share
     memory: in a computer's Chromium and Firefox for every phone; on Android and in Safari on a Mac for the 6230

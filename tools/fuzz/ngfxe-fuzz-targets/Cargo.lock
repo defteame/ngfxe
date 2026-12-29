@@ -1526,8 +1526,9 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-node-omap1"
-version = "0.4.8"
+version = "0.4.9"
 dependencies = [
+ "miniz_oxide 0.9.1",
  "ngfxe-bytes",
  "ngfxe-card",
  "ngfxe-cpu-arm",
@@ -1539,11 +1540,14 @@ dependencies = [
  "ngfxe-emu-instruments",
  "ngfxe-emu-state",
  "ngfxe-ip-omap",
+ "ngfxe-ip-tiku",
  "ngfxe-isa-c55x",
  "ngfxe-part-audio",
+ "ngfxe-part-camera",
  "ngfxe-part-display",
  "ngfxe-part-input",
  "ngfxe-part-mem",
+ "ngfxe-part-wireless",
  "ngfxe-xlat",
  "ngfxe-xlat-arm",
  "ngfxe-xlat-native",

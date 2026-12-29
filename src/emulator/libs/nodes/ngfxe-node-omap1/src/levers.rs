@@ -17,6 +17,9 @@ pub const MPU_XLAT_CHECK: &str = "mpu-xlat.check";
 /// The switches that are on as built.
 pub const ALL: [&str; 1] = [QUIET_ACCESS];
 
+/// The switches the apps turn on besides ([`PhoneIo::app_speed_switches`](ngfxe_emu_core::PhoneIo::app_speed_switches)).
+pub const APP: [&str; 1] = [MPU_XLAT];
+
 impl Omap1Node {
     /// Sets switch `name`; `false` where the node has none of that name.
     pub(crate) fn set_lever(&mut self, name: &str, on: bool) -> bool {

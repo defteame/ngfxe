@@ -373,6 +373,9 @@ impl Omap1Node {
         if let Some(why) = &self.mpu_refused {
             lines.push(format!("mpu       its code is interpreted: {why}"));
         }
+        if let Some(n) = self.mpu_xlat_ran() {
+            lines.push(format!("mpuxlat   {n} of them translated"));
+        }
         if f.console.n_chars != 0 {
             lines.push(format!(
                 "uart3     {} character(s) sent{}{}",
@@ -949,6 +952,10 @@ impl PhoneIo for Omap1Node {
 
     fn speed_switches(&self) -> &'static [&'static str] {
         &levers::ALL
+    }
+
+    fn app_speed_switches(&self) -> &'static [&'static str] {
+        &levers::APP
     }
 
     fn set_speed(&mut self, name: &str, on: bool) -> bool {

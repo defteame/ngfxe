@@ -6,6 +6,7 @@
 //! snapshot is taken up by another session of the same image. As a die, the image needs the DiskOnChip's file beside it.
 //! Where no build records an image, its mailbox is laid out as its own MCU's descriptor names it. (Feature `upp-omap1`.)
 
+use ngfxe_emu_core::surface::{PhoneIo, ReportAsk};
 use ngfxe_emu_proto::api::{BlobKind, Command, Event, ReplayEntry};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot, PoseId};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
@@ -33,6 +34,12 @@ fn open(restore: Option<Vec<u8>>) -> Session {
 
 /// The same with the inputs `more` beside the image and the snapshot.
 fn open_with(restore: Option<Vec<u8>>, more: SessionInputs) -> Result<Session, OpenError> {
+    let (o, inputs) = asked(restore, more);
+    Session::open(o, inputs)
+}
+
+/// What both openings are given.
+fn asked(restore: Option<Vec<u8>>, more: SessionInputs) -> (SessionOptions, SessionInputs) {
     let mut o = SessionOptions::default();
     o.media.image = Some(ImageSource::Firmware(HostPath(String::from("modem.img"))));
     o.run.interactive = true;
@@ -45,7 +52,7 @@ fn open_with(restore: Option<Vec<u8>>, more: SessionInputs) -> Result<Session, O
         o.snapshots.restore = Some(HostPath(String::from("before.snap")));
         inputs.restore = Some(Ok(bytes));
     }
-    Session::open(o, inputs)
+    (o, inputs)
 }
 
 /// The lines a session printed since the last drain.
@@ -103,6 +110,31 @@ fn each_node_has_its_speed_switches() {
     };
     let said = e.lines.join("\n");
     assert!(said.contains("mcu-xlat") && said.contains("quiet-access"), "{said}");
+}
+
+/// The app has the application engine's translator on where nothing was set, and off where that was asked; a session
+/// opened outside the app has none.
+#[test]
+fn the_app_turns_the_application_engine_s_translator_on() {
+    let translated = |s: Session| {
+        let mut a = s.into_assembled();
+        let mut said = Vec::new();
+        a.machine.nodes_mut()[1].report(&ReportAsk::Run { top: 0 }, &mut said);
+        said.iter().flat_map(|s| &s.lines).any(|l| l.starts_with("mpuxlat"))
+    };
+    let app = |speed: Vec<(String, bool)>| {
+        let (o, inputs) = asked(
+            None,
+            SessionInputs {
+                speed,
+                ..SessionInputs::default()
+            },
+        );
+        Session::open_app(o, inputs).unwrap_or_else(|e| panic!("{:?}", e.lines))
+    };
+    assert!(translated(app(Vec::new())));
+    assert!(!translated(app(vec![(String::from("mpu-xlat"), false)])));
+    assert!(!translated(open(None)));
 }
 
 /// Both nodes' translators go from one session to the next as one value, and their records as one store; another
