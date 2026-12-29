@@ -7,6 +7,7 @@
 
 mod support;
 
+use ngfxe_emu_core::surface::PhoneIo as _;
 use ngfxe_emu_core::{AgentId, LinkItem, Node, PortId, StepNode as _};
 use ngfxe_ip_upp::accif::wired::LRB_ON;
 use ngfxe_ip_upp::accif::{self, LBRSR, LRBCSR, LRBRXR, LRBTXR, LSCR, LSSR};
@@ -172,6 +173,46 @@ fn a_message_goes_out_through_the_dma() {
         sections_of(&mut n) == sections_of(&mut twin),
         "the twin went on as the node did"
     );
+}
+
+/// Whether the telephone is on is what the modem's software told last in a message that left ([`Panel::telephone`]).
+/// Not known: as the node is made, by a message that is still on its way, after a reset, without the port. A copy made
+/// in the middle of a message learns it with the rest.
+///
+/// [`Panel::telephone`]: ngfxe_emu_core::surface::Panel::telephone
+#[test]
+fn the_modem_tells_whether_its_telephone_is_on() {
+    let mut n = node_from(&wired(), &UppOptions::default(), ENTRY);
+    assert_eq!(n.panel().telephone, None);
+    set_up(&mut n);
+    let at = buffer(&n);
+    // the state 1, a working telephone, as the 9500's software tells it
+    let told = [
+        0x28, 0x00, 0x0C, 0x36, 0, 0, 0, 0x15, 6, 0, 0x4A, 0x2F, 0, 0xC0, 0x01, 0x04,
+    ];
+    lay(&mut n, at, &told);
+    dma(&mut n, 0, LRBTXR, at + 1, 15, SEND);
+    wr(&mut n, 2, accif::BASE + LRBTXR, 0x2800);
+    let run = |n: &mut UppNode, count: usize| {
+        (0..count)
+            .map(|_| {
+                tone::run(n, u64::from(BYTE));
+                bytes(&sends(n)).len()
+            })
+            .sum::<usize>()
+    };
+    assert_eq!(run(&mut n, 14), 14);
+    assert_eq!(n.panel().telephone, None, "not told yet");
+    let mut twin = node_from(&wired(), &UppOptions::default(), ENTRY);
+    carry(&mut n, &mut twin);
+    for n in [&mut n, &mut twin] {
+        assert_eq!(run(n, 4), 2);
+        assert_eq!(n.panel().telephone, Some(true));
+    }
+    wr(&mut n, 2, 0x0601_0000, 4); // CTSIARR
+    n.sw_reset().expect("the reset path latched a reset");
+    assert_eq!(n.panel().telephone, None);
+    assert_eq!(node(BOARD, ENTRY).panel().telephone, None);
 }
 
 /// A batch of steps ends at the step that sent, so each character leaves at its own time and none takes another's

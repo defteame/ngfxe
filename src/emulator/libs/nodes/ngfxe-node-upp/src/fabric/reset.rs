@@ -34,6 +34,9 @@ impl Fab {
         self.drain();
         self.d.resetpath.reset_state();
         Device::reset(&mut self.d.accif, kind, &mut self.cx);
+        if let Some(x) = self.d.xbus.as_deref_mut() {
+            x.telephone = crate::telephone::Telephone::new();
+        }
         self.drain();
         Device::reset(&mut self.d.ebusc, kind, &mut self.cx);
         Device::reset(&mut self.d.mmi, kind, &mut self.cx);

@@ -406,6 +406,11 @@ impl PhoneIo for UppNode {
             }),
             accessory: d.accline.as_deref().and_then(crate::accline::AccLineFit::on_line),
             usb: None,
+            telephone: d
+                .xbus
+                .as_deref()
+                .and_then(|x| x.telephone.on())
+                .map(|on| on && f.power.on),
         }
     }
 

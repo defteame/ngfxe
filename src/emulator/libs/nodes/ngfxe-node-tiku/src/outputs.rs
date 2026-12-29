@@ -188,6 +188,7 @@ impl TikuNode {
             }),
             accessory: d.accline.as_deref().and_then(crate::accline::AccLineFit::on_line),
             usb: d.usb.fitted().then_some(d.usb.chip.cable),
+            telephone: None,
         }
     }
 

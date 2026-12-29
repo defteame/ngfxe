@@ -292,6 +292,9 @@ pub struct Panel {
     pub accessory: Option<u16>,
     /// Whether the USB cable is in; `None`: the phone has no USB connector.
     pub usb: Option<bool>,
+    /// Whether the telephone is on, on a phone whose modem runs whether it is or not, by what the modem tells the other
+    /// processor; `None`: it has told nothing since its reset, or the phone and its telephone are one.
+    pub telephone: Option<bool>,
 }
 
 impl Panel {
@@ -308,6 +311,7 @@ impl Panel {
             sim: self.sim.or(other.sim),
             accessory: self.accessory.or(other.accessory),
             usb: self.usb.or(other.usb),
+            telephone: self.telephone.or(other.telephone),
         }
     }
 }
@@ -932,6 +936,7 @@ mod tests {
                 sim: has(SurfaceParts::SIM).then_some(if n == 0 { SimHolder::In } else { SimHolder::Out }),
                 accessory: None,
                 usb: None,
+                telephone: None,
             }
         }
     }

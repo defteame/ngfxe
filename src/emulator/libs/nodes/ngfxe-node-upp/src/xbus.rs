@@ -19,7 +19,7 @@
 //! high, the wake line low \[S\]. Until the far end says otherwise its request is high too (not ready) and its wake
 //! line high \[S\], as with a far end in reset or absent.
 //!
-//! State: the `xbus` section, on such a board only.
+//! State: the `xbus` section, on such a board only, with what the modem told of its telephone.
 
 use alloc::vec::Vec;
 
@@ -29,6 +29,7 @@ use ngfxe_emu_core::{LinkItem, PortId};
 use crate::board::XbusPins;
 use crate::devs::Devs;
 use crate::node::{TPS, UppNode};
+use crate::telephone::Telephone;
 
 /// The node's link ports.
 pub mod port {
@@ -93,6 +94,9 @@ pub(crate) struct Xbus {
     /// Characters that arrived damaged, dropped.
     #[state]
     n_damaged: u64,
+    /// Whether the telephone is on, by what the node's software sends.
+    #[state]
+    pub(crate) telephone: Telephone,
 }
 
 impl Xbus {
@@ -106,6 +110,7 @@ impl Xbus {
             char_time: 0,
             purx: false,
             n_damaged: 0,
+            telephone: Telephone::new(),
         }
     }
 }
@@ -159,6 +164,7 @@ pub(crate) fn sends(d: &mut Devs, out: &mut Vec<(PortId, LinkItem)>) {
     if let Some(b) = d.accif.wired.as_deref_mut().and_then(|p| p.out.take()) {
         let ticks = master(d.accif.l_byte_ticks());
         out.push((port::DATA, LinkItem::char(u16::from(b), ticks)));
+        x.telephone.sent(b);
     }
 }
 

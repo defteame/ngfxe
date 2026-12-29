@@ -21,6 +21,7 @@
 //! - `report`: the end-of-run report lines
 //! - `runner`: the node's part of the `runner` section
 //! - `sounds`: the built-in sounds on the node
+//! - `telephone`: whether a two-node phone's telephone is on, by what the modem tells the other processor
 
 #![no_std]
 
@@ -65,6 +66,7 @@ pub mod sections;
 pub mod slot;
 mod sounds;
 pub mod surface;
+mod telephone;
 pub mod wiring;
 pub mod xbus;
 mod xlat_caches;
