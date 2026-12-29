@@ -415,6 +415,7 @@ pub(crate) fn touch_node_of(start: Start, cs: u8, display: bool) -> Result<Omap1
         cs: Fact::c(cs, PART),
         irq_mpuio: Fact::c(4, PART),
         film: Fact::c(film, PART),
+        pace: Fact::Unknown(UNREAD),
     };
     let view = LcdView {
         org_row: 0,

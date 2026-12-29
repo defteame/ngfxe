@@ -14,7 +14,7 @@
 
 use crate::digest::{DigestRecord, DigestWriter, digest_fields, digest_record};
 use crate::fact::Fact;
-use crate::part::{FlashBase, LcdView, Role, TouchFilm};
+use crate::part::{FlashBase, LcdView, PenPace, Role, TouchFilm};
 
 /// An OMAP1 revision's facts.
 #[derive(Clone, Copy, Debug)]
@@ -88,6 +88,8 @@ pub enum Omap1Point {
         irq_mpuio: Fact<u8>,
         /// Where the edges of the display on the LCD controller lie on the film.
         film: Fact<TouchFilm>,
+        /// How the phone's software reads it.
+        pace: Fact<PenPace>,
     },
     /// A camera module on the parallel camera interface: its registers on the I²C controller, its reset and its clock
     /// the interface's own pins.
@@ -180,7 +182,7 @@ impl Omap1Point {
             Omap1Point::Codec { .. } => Role::Codec,
             Omap1Point::Amplifier { .. } => Role::Amplifier,
             Omap1Point::KeyController { .. } => Role::KeyController,
-            Omap1Point::Touch { .. } => Role::Touch,
+            Omap1Point::Touch { pace, .. } => Role::Touch { pace: *pace },
             Omap1Point::Camera { .. } => Role::CameraSensor,
             Omap1Point::Bluetooth { .. } => Role::Bluetooth,
             Omap1Point::Infrared { .. } => Role::Ir,
@@ -296,7 +298,12 @@ impl DigestRecord for Omap1Point {
                 w.variant("usb-supply");
                 w.field("gpio", gpio);
             }
-            Omap1Point::Touch { cs, irq_mpuio, film } => {
+            Omap1Point::Touch {
+                cs,
+                irq_mpuio,
+                film,
+                pace: _,
+            } => {
                 w.variant("touch");
                 w.field("cs", cs);
                 w.field("irq-mpuio", irq_mpuio);

@@ -141,6 +141,23 @@ pub struct TouchFilm {
 
 impl FactValue for TouchFilm {}
 
+/// How the phone's software reads its touch screen: what a touch has to keep to so that it is read whole, on a machine
+/// slower than the real one too. An app lays a finger's way out by it; times are of the phone's own, distances of the
+/// display's pixels.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PenPace {
+    /// The least between two places, milliseconds: the pause between two of its measurements.
+    pub place_ms: u16,
+    /// The farthest from one place to the next, across or down.
+    pub step: u16,
+    /// The least a touch stands on its last place, milliseconds.
+    pub stand_ms: u16,
+    /// The least between a lift and the next touch, milliseconds.
+    pub lifted_ms: u16,
+}
+
+impl FactValue for PenPace {}
+
 /// A switch without a contact: a Hall sensor that a magnet in a door or a lid turns.
 #[derive(Clone, Copy, Debug)]
 pub struct HallSwitchPart {

@@ -459,8 +459,15 @@ fn touch(
     scanned: Option<ScreenFacts>,
     serial: Option<ScreenFacts>,
 ) -> Result<TouchFacts, NodeRefusal> {
-    let (Some(PartRef::TouchController(chip)), Omap1Point::Touch { cs, irq_mpuio, film }) =
-        (part.fit.default_part(), point)
+    let (
+        Some(PartRef::TouchController(chip)),
+        Omap1Point::Touch {
+            cs,
+            irq_mpuio,
+            film,
+            pace: _,
+        },
+    ) = (part.fit.default_part(), point)
     else {
         return Err(err("the part at the touch controller's point is no touch controller"));
     };

@@ -4,7 +4,7 @@
 //! [`Attach::role`](crate::part::Attach::role) dispatches.
 
 use crate::fact::Fact;
-use crate::part::LcdView;
+use crate::part::{LcdView, PenPace};
 
 /// What an attachment point does on its node.
 ///
@@ -57,7 +57,10 @@ pub enum Role {
     /// A keyboard controller's bus, interrupt and reset lines.
     KeyController,
     /// A touch screen's controller.
-    Touch,
+    Touch {
+        /// How the phone's software reads it, which a touch has to keep to.
+        pace: Fact<PenPace>,
+    },
     /// The line of a switch at a door or a lid.
     Switch,
     /// A line a resistor holds.

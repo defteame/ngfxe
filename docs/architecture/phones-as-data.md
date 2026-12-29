@@ -75,7 +75,9 @@ those beside a display have no usual place, so each has its own. It says whether
 stick (`nav`), which [a finger can rock](apps.md#the-navigation-key), and whether the power key switches the whole phone
 or, on a phone of two processors, its telephone alone (`power`). Of a phone's keyboard it says which key types what, which
 are held with another and how long they have to be, and which open a program (`typing`), so that no app knows such a key by
-its name. None of the five is part of the machine: they are in no board's digest.
+its name. Of a touch screen it says how the phone's software reads it (`PenPace`: the pause between two places, how far
+apart they may be, how long a touch stands), which [an app keeps a finger to](apps.md#more-of-the-page). None of the six
+is part of the machine: they are in no board's digest.
 
 Readers ask by role (`Attach::role()`), and ask a companion chip what its setup and pins answer
 (`CompanionSetup::light_routing`, `CompanionPin::is_accessory_line`), never by a family's types. A family's own facts

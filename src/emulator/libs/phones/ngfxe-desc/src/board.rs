@@ -13,7 +13,7 @@ use crate::fact::{Ev, Fact, FactValue};
 use crate::keys::Keypad;
 use crate::link::Link;
 use crate::node::Node;
-use crate::part::{BatteryPack, BluetoothPart, BuzzerPart, PartRef, Role};
+use crate::part::{BatteryPack, BluetoothPart, BuzzerPart, PartRef, PenPace, Role};
 use crate::pose::Pose;
 use crate::product::Legality;
 use crate::radio::Band;
@@ -125,8 +125,16 @@ impl Board {
     pub fn touch_display(&self) -> Option<u8> {
         self.ui_node
             .roles()
-            .any(|(_, role)| matches!(role, Role::Touch))
+            .any(|(_, role)| matches!(role, Role::Touch { .. }))
             .then_some(0)
+    }
+
+    /// How the phone's software reads that display's touch screen; `None` where there is none.
+    pub fn pen_pace(&self) -> Option<PenPace> {
+        self.ui_node.roles().find_map(|(_, role)| match role {
+            Role::Touch { pace } => pace.value(),
+            _ => None,
+        })
     }
 
     /// The phone's Bluetooth chip: the first a node fits; `None` where the board has none described.

@@ -41,7 +41,7 @@ use ngfxe_desc::{
     Abilities, Accessory, AccessoryKind, Attach, Band, Board, BusKind, Clock, ClockGraph, ClockRole, ClockSource,
     Companion, CompanionPin, CompanionSetup, Connector, ConnectorKind, ConnectorPoint, DspDefaults, DspImpl, Endpoint,
     Ev, Fact, FirmwarePairing, Fitment, Hold, ImageIdentity, ImageRole, KeyFunction, LcdView, Link, LinkKind, NetRole,
-    Node, Part, PartRef, PointAt, Pose, PoseLight, Product, RadioSystem, TouchFilm,
+    Node, Part, PartRef, PenPace, PointAt, Pose, PoseLight, Product, RadioSystem, TouchFilm,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_LF;
 use ngfxe_parts::{audio, camera, fm, nor, omap1, power, rf, uem, usb, wireless};
@@ -327,6 +327,18 @@ static N4400: Part = Part {
             },
             "survey:7710 (the software, 4.10.0: the calibration exyin.dll starts with, solved for the display's edges) \
              [C:fw]",
+        ),
+        pace: Fact::d(
+            PenPace {
+                place_ms: 10,
+                step: 90,
+                stand_ms: 30,
+                lifted_ms: 20,
+            },
+            "survey:7710 (the software, 4.10.0: exyin.dll measures again 10 ms after it has measured, and keeps a move of \
+             more than 429 of the display's pixels across or 199 down to itself, between whose two measurements up to \
+             two places fall; it tells a move one measurement late, and takes a first touch from two in a row; the \
+             next touch it takes at once, so that pause is a margin) [C:fw]",
         ),
     })],
     ev: Ev::c(folder!(

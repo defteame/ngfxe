@@ -25,8 +25,8 @@ pub use eeprom::EepromPart;
 pub use mem::{JedecId, MemPackage, NorDie, NorGeometry, NorRegion, NorTiming, RamDie, RamKind};
 pub use nand::{NandKind, NandPart};
 pub use peripheral::{
-    BluetoothPart, CompassPart, FmPart, HallSwitchPart, IrPart, KeyControllerPart, ResistorPart, TouchControllerPart,
-    TouchFilm, UsbControllerPart, UsbSupplyPart, UsbTransceiverPart, WlanPart,
+    BluetoothPart, CompassPart, FmPart, HallSwitchPart, IrPart, KeyControllerPart, PenPace, ResistorPart,
+    TouchControllerPart, TouchFilm, UsbControllerPart, UsbSupplyPart, UsbTransceiverPart, WlanPart,
 };
 pub use power::{BatteryPack, ChargerPart, CurrentGaugePart, MmcInterfacePart};
 pub use rf::RfPart;

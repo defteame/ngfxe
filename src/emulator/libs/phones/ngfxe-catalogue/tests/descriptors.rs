@@ -49,7 +49,7 @@ use ngfxe_desc::{
     Endpoint, Ev, Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, GlassDetail, GlassLook, ImageIdentity,
     ImageRole, IrPart, Key, KeyPlace, KeySeat, KeySigns, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link,
     LinkKind, MemPackage, NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, OmapSubsystemFacts, PackageRule,
-    PanelPart, Part, PartRef, Pose, Product, RamDie, RfPart, Role, SiliconRev, SocFacts, Tag, Typing, Variant,
+    PanelPart, Part, PartRef, PenPace, Pose, Product, RamDie, RfPart, Role, SiliconRev, SocFacts, Tag, Typing, Variant,
 };
 use ngfxe_desc::{
     AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, HallSwitchPart, KeyControllerPart, MmcInterfacePart,
@@ -1390,10 +1390,27 @@ impl Walker {
             }
             Omap1Point::Mmc { host } => self.fact(&format!("{what}.mmc.host"), host),
             Omap1Point::CardSupply { gpio } => self.fact(&format!("{what}.card_supply.gpio"), gpio),
-            Omap1Point::Touch { cs, irq_mpuio, film } => {
+            Omap1Point::Touch {
+                cs,
+                irq_mpuio,
+                film,
+                pace,
+            } => {
                 self.fact(&format!("{what}.touch.cs"), cs);
                 self.fact(&format!("{what}.touch.irq_mpuio"), irq_mpuio);
                 self.fact(&format!("{what}.touch.film"), film);
+                self.fact(&format!("{what}.touch.pace"), pace);
+                // an app lays a finger's way out by it: without it the display takes no touch
+                let paced = pace.value().is_some_and(|p| {
+                    let PenPace {
+                        place_ms,
+                        step,
+                        stand_ms,
+                        lifted_ms,
+                    } = p;
+                    [place_ms, step, stand_ms, lifted_ms].iter().all(|n| *n > 0)
+                });
+                assert!(paced, "{what}: a display that takes touch says how it is read");
             }
             Omap1Point::UsbSupply { gpio } => self.fact(&format!("{what}.usb_supply.gpio"), gpio),
             Omap1Point::DoorSwitch { mpuio } => self.fact(&format!("{what}.door_switch.mpuio"), mpuio),
