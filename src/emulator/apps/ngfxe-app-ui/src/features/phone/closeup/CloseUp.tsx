@@ -59,6 +59,7 @@ import { useWhenQuiet } from "../stage/docks";
 import { HeldBox, heldBox, heldRoom } from "../stage/held";
 import { NoteStripContext, useNoteStrip } from "../stage/NoteStrip";
 import { OffNote } from "../stage/OffNote";
+import { SoundNote } from "../stage/SoundNote";
 import { StorageNote, useStorageSilent } from "../stage/StorageNote";
 import { TapArea } from "../stage/TapArea";
 import styles from "./CloseUp.module.css";
@@ -137,8 +138,8 @@ export function CloseUp({
   // what is said of the phone has its strip at the stage's foot, the phone the rest, as it lies in it (`../stage/held.tsx`)
   const { turn: lies, foot } = useLaid();
   const stowed = useBarStowed();
-  const notes = useNoteStrip(own, stowed || immersive.away);
-  const said = useWhenQuiet(area, notes.height);
+  const notes = useNoteStrip(own && (stowed || immersive.away));
+  const said = useWhenQuiet(area, notes.passes ? 0 : notes.height);
   const free = useMemo(() => ({ ...whole, height: Math.max(0, whole.height - said) }), [whole, said]);
   const room = useMemo(() => heldRoom(lies, free), [lies, free]);
   const [letters, setLetters] = useState(false);
@@ -300,6 +301,11 @@ export function CloseUp({
       {...fingers}
     >
       <NoteStripContext value={notes.place}>
+        {silent ? <StorageNote /> : <CardOff covered={sheetOver} />}
+        <EmptyBattery covered={sheetOver} onPlugged={ui.focusStage} />
+        <OffNote covered={sheetOver} onPressed={ui.focusStage} />
+        <SoundNote quiet={immersive.on} />
+        <TurnHint />
         <HeldBox turn={lies} room={free}>
           <div
             ref={box}
@@ -356,7 +362,6 @@ export function CloseUp({
             {untouched.words ? (
               <UntouchedNote at={display} display={facts.display} by={facts.words.length > 0 ? "words" : null} />
             ) : null}
-            {silent ? <StorageNote box={box} /> : <CardOff box={box} covered={sheetOver} />}
           </div>
           {/* the layout's own keys: no keys of the phone, so they lie beside theirs */}
           {layout.swap === null ? null : (
@@ -387,13 +392,13 @@ export function CloseUp({
             </OwnKey>
           )}
         </HeldBox>
-        <EmptyBattery box={box} covered={sheetOver} onPlugged={ui.focusStage} />
-        <OffNote box={box} covered={sheetOver} onPressed={ui.focusStage} />
-        <TurnHint box={box} />
-        <div className="pointer-events-none absolute inset-x-2 top-2 z-(--z-raised) mx-auto flex max-w-md flex-col gap-2 *:pointer-events-auto">
-          <RestartBar />
-          <MediaAskBar />
-        </div>
+        {/* the asks in the strip on a phone's window alone */}
+        <NoteStripContext value={own ? notes.place : null}>
+          <div className="pointer-events-none absolute inset-x-2 top-2 z-(--z-raised) mx-auto flex max-w-md flex-col gap-2 *:pointer-events-auto">
+            <RestartBar />
+            <MediaAskBar />
+          </div>
+        </NoteStripContext>
       </NoteStripContext>
       {notes.strip}
       {choice.bare && immersive.away && wayOut ? <WayOut esc={facts.leave.length > 0} /> : null}

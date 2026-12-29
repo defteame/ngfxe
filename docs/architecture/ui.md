@@ -814,10 +814,22 @@ key on the phone's edge it is narrower, and it ends above the display's last lin
 microphone's have a × (*Close*). Once closed it stays away until the phone is opened anew or the browser's answer
 changes. In *Screen and keys* it stands in the strip of notes.
 
-What the page says of the phone (*Hold it sideways*, a phone that is off) stands in a strip over the bar on a phone's
-window, and over the phone on a larger one (`stage/NoteStrip.tsx`). The strip has room while something is said in it,
-and none after. *Hold it sideways* goes when it is answered or after ten seconds, not at a press of the phone, so
-nothing on the page moves because of a touch.
+What the page says of the phone has one place, the same for every phone: a strip at the stage's foot, over the bar on a
+phone's window and over the status bar on a larger one (`stage/NoteStrip.tsx`). It never lies over the bar. One message
+is seen at a time: the phone's state (off, its battery empty, its card being changed, its files not coming), then what it
+asks for, then its sound held back, then how it is held.
+
+- *The phone is off*, with *Switch it on*, is said on every phone, whatever switched it off (`stage/OffNote.tsx`). The
+  button goes with its press, so a second press can't switch the phone off again. It is back where the phone has stayed
+  off for five seconds of its time.
+- *Tap anywhere for sound* (*Click for sound* with a mouse) goes with that tap or after four seconds
+  (`stage/SoundNote.tsx`). The bar's sound sign shows for as long as the sound is held.
+- *Hold it sideways* goes when it is answered or after ten seconds, not at a press of the phone.
+
+On a phone's window the phone gives the strip room for as long as something stands in it. On a larger one it does so only
+where the strip would lie on a key, a display, or the case of a phone sized to its room (`lineOnPhone`,
+`stage/docks.ts`). For a message that goes by itself in a moment (`data-passing`) nothing moves. So nothing on the page
+moves because of a touch.
 
 *This display takes no touch* answers a press of such a display, once for each phone. It stands on the display, as that
 reads, along its lower edge and beside the words at its side (`closeup/UntouchedNote.tsx`). It goes after 4.5 seconds

@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone that stays dark with its battery empty: said once it was asked to start and stays dark, never of one that
-// is on, has enough in its battery or was left off; its charger in, that it charges, until its first picture.
+// is on, has enough in its battery or was left off; its charger in, that it charges, until its first picture. And when
+// a phone that is off is on its way up.
 
 import { describe, expect, it } from "vitest";
 
 import type { Face, KeyFunction, PhoneStatus } from "../../core/types";
-import { askAfter, batteryNote, plugCharger, startAsked, type BatteryNote, type StartAsk } from "./emptyBattery";
+import {
+  askAfter,
+  ASK_MS,
+  batteryNote,
+  plugCharger,
+  startAsked,
+  wakes,
+  WAKES_MS,
+  type BatteryNote,
+  type StartAsk,
+} from "./emptyBattery";
 import { emptyStatus } from "./status";
 
 /** A phone whose second key switches it on. */
@@ -183,5 +194,27 @@ describe("a phone with its battery empty and its charger in", () => {
       ({ connectors: [{ id: "socket", kind, options: [{ id: "charger" }] }] }) as unknown as Pick<Face, "connectors">;
     expect(plugCharger(jack("dc-jack"))).toEqual({ cmd: "plug", connector: "socket", accessory: "charger" });
     expect(plugCharger(jack("pop-port"))).toBeNull();
+  });
+});
+
+describe("a phone that is off", () => {
+  const ask = (next: Partial<StartAsk>): StartAsk => ({ held: null, asked: null, charges: false, ...next });
+  it("is on its way up once its power key was held long enough, for as long as a start may take", () => {
+    expect(wakes(undefined, null, 60_000)).toBe(false);
+    expect(wakes(ask({}), null, 60_000)).toBe(false);
+    // a key only just down is a tap yet
+    expect(wakes(ask({ held: 60_000 }), null, 60_000)).toBe(false);
+    expect(wakes(ask({ held: 60_000 }), null, 60_000 + ASK_MS)).toBe(true);
+    expect(wakes(ask({ asked: 60_000 }), null, 60_000 + WAKES_MS - 1)).toBe(true);
+    expect(wakes(ask({ asked: 60_000 }), null, 60_000 + WAKES_MS)).toBe(false);
+    // switched off in the first seconds after its session's start
+    expect(wakes(startAsked(), null, 2_000)).toBe(false);
+  });
+
+  it("is so from the press of the page's button on, in this run of it alone", () => {
+    expect(wakes(ask({}), 60_000, 60_000)).toBe(true);
+    expect(wakes(ask({}), 60_000, 60_000 + WAKES_MS)).toBe(false);
+    // its time began anew
+    expect(wakes(ask({}), 60_000, 3_000)).toBe(false);
   });
 });

@@ -25,6 +25,9 @@ export const DARK_MS = 1_500;
  *  itself off or was switched off, which it shows itself. */
 export const STARTED_MS = 10_000;
 
+/** How long after it was asked a phone that is off is on its way up, ms of the machine's time. */
+export const WAKES_MS = 5_000;
+
 /** Where the asking stands, in the machine's time (`PhoneStatus.guest_ms`). */
 export interface StartAsk {
   /** When the power key went down on the phone while it was off; null: it isn't held. */
@@ -41,6 +44,16 @@ export interface StartAsk {
  *  from a snapshot leaves a phone that was off in it off. */
 export function startAsked(from?: RestartFrom): StartAsk {
   return { held: null, asked: from === undefined || from === "kept" ? 0 : null, charges: false };
+}
+
+/** Whether a phone that was on and is off was asked to start a moment ago, at `guest_ms` of the machine's time: by its
+ *  power key, held long enough or let go since, or by a button of the page at `pressed` (null: none was). Its
+ *  session's own start, at 0, is over. */
+export function wakes(ask: StartAsk | undefined, pressed: number | null, guest_ms: number): boolean {
+  const since = (at: number | null | undefined) => (at == null || at === 0 || at > guest_ms ? null : guest_ms - at);
+  const held = since(ask?.held);
+  if (held !== null) return held >= ASK_MS;
+  return [since(ask?.asked), since(pressed)].some((ms) => ms !== null && ms < WAKES_MS);
 }
 
 type Battery = Pick<PhoneStatus, "battery_cell" | "battery_permille">;

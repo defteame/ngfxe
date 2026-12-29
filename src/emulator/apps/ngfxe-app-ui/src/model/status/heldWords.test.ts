@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-// The held sound's words (`./heldWords.ts`): a tap's on a touch screen, a click's or a key's elsewhere — the hint's
-// and the sound sign's —, and the toast that says it where the status bar has no room for the hint.
+// The held sound's words (`./heldWords.ts`): a tap's on a touch screen, a click's or a key's elsewhere, the note's and
+// the sound sign's; and the toast of a missing output where the status bar has no room for its hint.
 
 import { describe, expect, it } from "vitest";
 
 import { emptyStatus, indicators, soundOut } from "./status";
-import { heldHint, heldToast, NO_OUTPUT, TAP_FOR_SOUND } from "./heldWords";
+import { heldHint, NO_OUTPUT, outputToast, TAP_FOR_SOUND } from "./heldWords";
 
 describe("the held sound's words", () => {
   it("say a tap brings the sound back on a touch screen", () => {
@@ -48,20 +48,20 @@ describe("a computer with no sound output", () => {
   });
 });
 
-describe("the held sound's toast", () => {
-  it("is shown once a hold begins where no bar says the hint", () => {
-    expect(heldToast(false, true, false)).toBe("show");
-    // the hold going on: not again
-    expect(heldToast(true, true, false)).toBeNull();
+describe("a missing output's toast", () => {
+  it("is shown once as the output goes where no bar says the hint", () => {
+    expect(outputToast(false, true, false)).toBe("show");
+    // it stays away: not again
+    expect(outputToast(true, true, false)).toBeNull();
   });
 
   it("is not where the hint says it", () => {
-    expect(heldToast(false, true, true)).toBeNull();
+    expect(outputToast(false, true, true)).toBeNull();
   });
 
-  it("goes when the sound is let through, and nothing is done while it is heard", () => {
-    expect(heldToast(true, false, false)).toBe("hide");
-    expect(heldToast(true, false, true)).toBe("hide");
-    expect(heldToast(false, false, false)).toBeNull();
+  it("goes when one is back, and nothing is done while there is one", () => {
+    expect(outputToast(true, false, false)).toBe("hide");
+    expect(outputToast(true, false, true)).toBe("hide");
+    expect(outputToast(false, false, false)).toBeNull();
   });
 });

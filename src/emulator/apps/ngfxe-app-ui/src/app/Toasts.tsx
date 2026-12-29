@@ -11,10 +11,8 @@
 // - the site's gateway failing a phone that uses it (busy, used up, not answering, offline), at most one in 30 s, and
 //   *back* once it works again (`../model/status/relayWords.ts`), in the warning's place (one id, `GATEWAY_TOAST`),
 //   or the warning taken away where no *back* is said;
-// - *Tap anywhere for sound* (*Click for sound* away from a touch screen) once the browser holds the phone's sound
-//   back, where no bar says the hint: once a hold, gone at the next tap, when the sound comes through, or after four
-//   seconds (`../model/status/heldWords.ts`);
-// - *No sound output on this computer* (the desktop app) likewise, where no bar says it: gone when an output is back;
+// - *No sound output on this computer* (the desktop app), where no bar says it: gone when an output is back, or after
+//   four seconds (`../model/status/heldWords.ts`);
 // - the phone's sound processor having left something out, so that sounds and films may play wrong
 //   (`../model/status/leftOutWords.ts`): once a run, for as long as its words take to read, since nothing ends it but the
 //   phone stopping; the Status tab keeps saying it;
@@ -54,25 +52,21 @@ import type { AppState } from "../store/state";
 import { useApp, useAppStore } from "../store/context";
 import { ended } from "../store/content";
 import { noticeMs } from "../store/store";
-import { isLarge } from "../model/skin/shownAs";
 import { endSays, waitsForPerson } from "../model/content/says";
 import { EXPORT_INSTANCE } from "../model/files/words";
 import { importWords } from "../model/library/importWords";
 import { failureHint, PHONE_FAILED } from "../model/status/failureWords";
 import { lastSync, syncGoes } from "../model/messages/sync";
 import { type ToastMemory, relayToastFor } from "../model/status/relayWords";
-import { HELD_TOAST_MS, heldHint, heldToast, NO_OUTPUT } from "../model/status/heldWords";
+import { HELD_SAID_MS, NO_OUTPUT, outputToast } from "../model/status/heldWords";
 import { LEFT_OUT, LEFT_OUT_WHY } from "../model/status/leftOutWords";
 import { ringsFor } from "../model/status/calls";
 import { noticeSubject } from "../model/status/noticeSubject";
 import { STORAGE_UNSAVED } from "../model/status/storageWords";
 import { useShellLayout } from "../shared/layout/ShellProvider";
-import { useTouch } from "../shared/layout/touch";
 
 const WORKING = { state: "working" } as const;
 
-/** The held sound's toast (one at a time: its id). */
-const HELD_TOAST = "sound-held";
 /** The toast while the computer has no sound output: one at a time, replaced and let go by its id. */
 const NO_OUTPUT_TOAST = "sound-none";
 
@@ -160,15 +154,13 @@ const unsaved = (s: AppState) => s.storageSilent && s.phone?.state === "running"
 export function Toasts() {
   const store = useAppStore();
   const mode = useApp((s) => s.mode);
-  // how the person works the page, and whether the bar shows the hint
-  const touch = useTouch();
-  // (a phone shell's bar keeps its live status: no hint there)
+  // whether the bar shows the hint (a phone shell's keeps its live status: no hint there)
   const { shell, bar } = useShellLayout();
   const hint = shell !== "phone" && bar.hint;
-  const where = useRef({ touch, hint });
+  const hinted = useRef(hint);
   useEffect(() => {
-    where.current = { touch, hint };
-  }, [touch, hint]);
+    hinted.current = hint;
+  }, [hint]);
   useEffect(() => {
     let relay: ToastMemory = { at: -Infinity, shown: false };
     // a file saved whose notice has not come yet (when), and the last notice that is neither an error, an answer nor a
@@ -187,30 +179,9 @@ export function Toasts() {
     let toldLeftOut: number | null = null;
     // the queue's items that wait for the person, and those behind them
     const awaited = new Set<number>();
-    /** The held sound's toast let go: at the next tap after it was shown. */
-    const gone = () => {
-      toast.dismiss(HELD_TOAST);
-    };
-    const offTap = () => {
-      window.removeEventListener("pointerup", gone, true);
-    };
     const off = store.subscribe((s, before) => {
-      const heldNow = s.soundHeld && s.phone?.options.sound === true;
-      const heldBefore = before.soundHeld && before.phone?.options.sound === true;
-      // (a phone close up has the sign among its controls)
-      const signed = isLarge(s.shownNow);
-      const signedBefore = isLarge(before.shownNow);
-      if (signed && !signedBefore) toast.dismiss(HELD_TOAST);
-      const held = heldToast(heldBefore, heldNow, where.current.hint || signed);
-      if (held === "show") {
-        toast.info(heldHint(where.current.touch), { id: HELD_TOAST, duration: HELD_TOAST_MS });
-        window.addEventListener("pointerup", gone, { capture: true, once: true });
-      } else if (held === "hide") {
-        offTap();
-        toast.dismiss(HELD_TOAST);
-      }
-      const none = heldToast(unheard(before), unheard(s), where.current.hint);
-      if (none === "show") toast.warning(NO_OUTPUT, { id: NO_OUTPUT_TOAST, duration: HELD_TOAST_MS });
+      const none = outputToast(unheard(before), unheard(s), hinted.current);
+      if (none === "show") toast.warning(NO_OUTPUT, { id: NO_OUTPUT_TOAST, duration: HELD_SAID_MS });
       else if (none === "hide") toast.dismiss(NO_OUTPUT_TOAST);
       const wrong = leftOut(s);
       if (wrong !== null && wrong !== toldLeftOut) {
@@ -413,7 +384,6 @@ export function Toasts() {
     });
     return () => {
       off();
-      offTap();
       clearTimeout(failing);
       for (const t of errors) clearTimeout(t);
     };

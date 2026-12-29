@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // What the page says while a communicator's telephone is being switched on: in the strip over a phone's bar, in the
-// status bar of a computer, over the phone in full screen, as long as it lasts; and that the bar's lid opens the phone
+// status bar of a computer, at the foot of its full screen, as long as it lasts; and that the bar's lid opens the phone
 // meanwhile, which gives it up.
 
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -97,7 +97,7 @@ describe("a telephone being switched on", () => {
     expect(status(h)).toMatchObject({ pose: 1, telephone: false });
   });
 
-  it("is said in a computer's status bar, which has no note over the phone, and over the phone in full screen", async () => {
+  it("is said in a computer's status bar, which leaves the strip empty, and in the strip in full screen", async () => {
     page(1280, 800);
     const h = await off(0);
     const hint = () => document.querySelector("[data-hint] [data-hint-words]")?.textContent;
@@ -113,6 +113,6 @@ describe("a telephone being switched on", () => {
       h.store.getState().setImmersive(true);
     });
     expect(note()).toHaveTextContent(WORDS);
-    expect(note()?.closest("[data-note-strip]")).toBeNull();
+    expect(note()?.closest("[data-note-strip]")).not.toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// The note over a phone whose battery is too empty to start: there once the phone was asked and stays dark; its button
+// The note of a phone whose battery is too empty to start: there once the phone was asked and stays dark; its button
 // plugs the charger in and hands the keys back to the phone; then that it charges, until the phone draws its battery
 // itself; the first words again where the charger is pulled out before that; the power key works once there is enough.
 
@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DARK_MS, STARTS_AT } from "../../../model/status/emptyBattery";
 import { runningPhone } from "../../../test/app";
 
-const EMPTY = "The battery is empty.";
+const EMPTY = "The battery is empty";
 const CHARGING = /^The battery is charging\./;
 const PLUG = { cmd: "plug", connector: "charger-jack", accessory: "charger" } as const;
 const KEY = "phone:everyday";
@@ -20,7 +20,7 @@ const LOADED = { timeout: 30_000 };
 const note = () => document.querySelector<HTMLElement>("[data-battery-note]");
 
 describe("the note of an empty battery", () => {
-  it("stands over the phone beside its keys, then says that it charges until the phone draws its battery", async () => {
+  it("stands at the stage's foot, then says that it charges until the phone draws its battery", async () => {
     const h = await runningPhone(KEY, { mock: { tickMs: 100, battery: "empty" } });
     const phone = () => h.store.getState().phone;
     expect(phone()?.status.powered).toBe(false);
@@ -28,9 +28,9 @@ describe("the note of an empty battery", () => {
     expect(note()).toBeNull();
     const words = await screen.findByText(EMPTY, undefined, LOADED);
     expect(words).toHaveAttribute("role", "status");
-    expect(note()?.querySelector("svg")).not.toBeNull();
-    // not among the phone's keys: a press on the button is no key's
-    expect(words.closest("[data-phone-keys]")).toBeNull();
+    // not on the phone: a press on the button is no key's
+    expect(words.closest("[data-note-strip]")).not.toBeNull();
+    expect(words.closest("[data-phone-room]")).toBeNull();
     const cmd = vi.spyOn(h.core, "command");
     await userEvent.setup().click(screen.getByRole("button", { name: "Plug in the charger" }));
     expect(cmd.mock.calls.filter(([c]) => c.cmd === "plug")).toEqual([[PLUG]]);
@@ -56,7 +56,7 @@ describe("the note of an empty battery", () => {
     expect(note()).toBeNull();
   }, 60_000);
 
-  it("says that it charges without a sign or a button, and that it is empty again with the charger out", async () => {
+  it("says that it charges without a button, and that it is empty again with the charger out", async () => {
     // held still: the phone stays dark, whatever the host's speed
     const h = await runningPhone(KEY, { mock: { still: true, battery: "empty" } });
     expect(screen.getByText(EMPTY)).toBeVisible();
@@ -68,9 +68,7 @@ describe("the note of an empty battery", () => {
     plug();
     expect(screen.getByText(CHARGING)).toHaveAttribute("role", "status");
     expect(screen.queryByText(EMPTY)).toBeNull();
-    expect(note()?.querySelector("svg, button")).toBeNull();
-    // it takes no pointer: the keys and the screen under it stay the phone's
-    expect(note()).toHaveClass("pointer-events-none");
+    expect(note()?.querySelector("button")).toBeNull();
     // *Switch on or off* says no more than that the key is held
     act(() => {
       h.store.getState().pressPower();

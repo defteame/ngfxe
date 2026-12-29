@@ -261,42 +261,6 @@ describe("the toasts", () => {
     expect(await screen.findByText("The DSP was not switched: no")).toBeTruthy();
   });
 
-  it("say a tap brings the held sound back on a phone held upright, once a hold, gone at the tap or when it is let through", async () => {
-    screenOf(390, true);
-    const h = await phone();
-    act(() => {
-      h.store.setState({ soundHeld: true });
-    });
-    expect(await screen.findByText("Tap anywhere for sound")).toBeTruthy();
-    // let through: gone
-    act(() => {
-      h.store.setState({ soundHeld: false });
-    });
-    await waitFor(() => {
-      expect(screen.queryByText("Tap anywhere for sound")).toBeNull();
-    });
-    // held again: once more; the person's tap lets it go
-    act(() => {
-      h.store.setState({ soundHeld: true });
-    });
-    expect(await screen.findByText("Tap anywhere for sound")).toBeTruthy();
-    act(() => {
-      window.dispatchEvent(Object.assign(new Event("pointerup"), { pointerType: "touch" }));
-    });
-    await waitFor(() => {
-      expect(screen.queryByText("Tap anywhere for sound")).toBeNull();
-    });
-  });
-
-  it("say how to hear the held sound away from a touch screen too where no bar says it", async () => {
-    screenOf(390, false);
-    const h = await phone();
-    act(() => {
-      h.store.setState({ soundHeld: true });
-    });
-    expect(await screen.findByText("Click for sound")).toBeTruthy();
-  });
-
   it("say the computer has no sound output where no bar says it, once, gone when one is back", async () => {
     const none = "No sound output on this computer";
     const output = (h: Awaited<ReturnType<typeof phone>>, no_sound: string) => {
@@ -357,23 +321,6 @@ describe("the toasts", () => {
     await waitFor(() => {
       expect(shown()).toHaveLength(1);
     });
-  });
-
-  it("leave the held sound to the hint where the bar shows it", async () => {
-    for (const [width, touch] of [
-      [852, true],
-      [1440, false],
-    ] as const) {
-      screenOf(width, touch);
-      const h = await phone();
-      act(() => {
-        h.store.setState({ soundHeld: true });
-      });
-      await act(async () => {
-        await new Promise((ok) => setTimeout(ok, 50));
-      });
-      expect(screen.queryByText("Tap anywhere for sound"), `${width} ${touch}`).toBeNull();
-    }
   });
 
   it("say a file saved once: its toast, a screenshot's with the screen's scale, and no notice of it on the status line", async () => {

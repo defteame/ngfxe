@@ -114,6 +114,8 @@ function KindBar({
             [FLOATING, "pointer-events-auto min-h-0 w-full overflow-y-auto border-warning/30 p-3"],
       )}
       data-media-ask={kind}
+      // what of several is seen there (`../stage/NoteStrip.module.css`)
+      data-rank={strip ? "media" : undefined}
       data-ask-state={a.state}
       // toasts keep clear of it (the kit's lane)
       data-toast-clear=""

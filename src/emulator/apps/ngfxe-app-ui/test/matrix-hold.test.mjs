@@ -19,7 +19,7 @@ const fail = (why) => {
 function holdPage(held) {
   const captures = [];
   const said = [];
-  const shown = () => (held() ? "the sound sign held; the bar's hint: Running · Tap anywhere for sound" : null);
+  const shown = () => (held() ? "the sound sign held; the note: Tap anywhere for sound" : null);
   return {
     captures,
     said,

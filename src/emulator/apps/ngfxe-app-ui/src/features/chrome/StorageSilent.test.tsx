@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // What is said while the browser's database answers nothing the core asks: in place of the starting page's words, in
-// Home's status line, over a phone that is starting, and in a toast of one that runs; gone when an answer comes, and
-// never without the core's word for it.
+// Home's status line, in the strip under a phone that is starting, and in a toast of one that runs; gone when an answer
+// comes, and never without the core's word for it.
 
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -16,6 +16,13 @@ const WORDS = "The browser's storage doesn't answer. Close this tab, then open n
 const UNSAVED =
   "The browser's storage doesn't answer, so this phone isn't being saved. Close this tab, then open ngfxe in a new one.";
 const STARTS = "Starting the emulator…";
+
+/** The words where everything said of a phone stands: in the strip at its stage's foot. */
+async function inStrip(): Promise<HTMLElement> {
+  const words = await screen.findByText(WORDS);
+  expect(words.closest("[data-note-strip]")).not.toBeNull();
+  return words;
+}
 
 /** `core`, whose `storageSilent` the test says (`say`), and whose start it holds until `ready` where `held`. */
 function told(core: Core, held = false) {
@@ -63,7 +70,7 @@ describe("the browser's storage silent", () => {
     expect(screen.queryByText(WORDS)).toBeNull();
   });
 
-  it("is said over a phone that starts, and not over one that runs", async () => {
+  it("is said in the strip of a phone that starts, and not of one that runs", async () => {
     // the demo's phone stays at its start (`silent`), as one whose files don't come
     const t = told(createMockCore({ tickMs: 20, storage: "silent" }));
     const h = await started({ tickMs: 20 }, t.core);
@@ -71,14 +78,14 @@ describe("the browser's storage silent", () => {
     act(() => {
       void h.store.getState().powerOn();
     });
-    const phone = await screen.findByRole("application");
-    expect(within(phone).queryByText(WORDS)).toBeNull();
+    await screen.findByRole("application");
+    expect(screen.queryByText(WORDS)).toBeNull();
     t.say(true);
-    expect(await within(phone).findByText(WORDS)).toBeVisible();
+    expect(await inStrip()).toBeVisible();
     t.say(false);
     expect(screen.queryByText(WORDS)).toBeNull();
     t.say(true);
-    expect(await within(phone).findByText(WORDS)).toBeVisible();
+    expect(await inStrip()).toBeVisible();
     // its files came, and nothing after them: running, it is said not to be saved
     act(() => {
       const p = h.store.getState().phone;
@@ -92,7 +99,7 @@ describe("the browser's storage silent", () => {
     });
   });
 
-  it("is said over a phone started while the storage is silent already", async () => {
+  it("is said in the strip of a phone started while the storage is silent already", async () => {
     const t = told(createMockCore({ tickMs: 20, storage: "silent" }));
     const h = await started({ tickMs: 20 }, t.core);
     renderIn(h, <App />);
@@ -100,7 +107,8 @@ describe("the browser's storage silent", () => {
     act(() => {
       void h.store.getState().powerOn();
     });
-    expect(await within(await screen.findByRole("application")).findByText(WORDS)).toBeVisible();
+    await screen.findByRole("application");
+    expect(await inStrip()).toBeVisible();
   });
 
   it("is said of a phone that runs, which isn't being saved, until an answer comes", async () => {

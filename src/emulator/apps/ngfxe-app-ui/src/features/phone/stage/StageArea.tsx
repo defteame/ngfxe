@@ -16,6 +16,9 @@
 // - The camera's, the microphone's and the compass's asks come while the phone's keys are pressed, so the phone never
 //   moves for them: one at a time, under the restart card, in what is free at the phone's right, else over the stage's
 //   top (an upright phone's window), over no key but the power key.
+// - What the page has to say of the phone (`./StageNote.tsx`) stands at the stage's foot, in one strip
+//   (`./NoteStrip.tsx`): on a phone's window the phone is laid out in the room it leaves, on a larger one only where it
+//   would lie on the phone; what goes by itself in a moment never moves it.
 // - What floats on it: on a sideways phone's window, the phone's status over its controls (the same box shown or
 //   hidden, so the phone never moves); upright with the bar hidden, the bar's tab over the stage's foot
 //   there; in the immersive view the bars' handle at the top edge (middle, or the left corner where the middle is over
@@ -101,11 +104,12 @@ import { useCases } from "../face/pictures";
 import { useBarStowed } from "../shell/BarToggle";
 import { BarsHandle } from "./BarsHandle";
 import { CardOff, cardOffScreens, useCardOff } from "./CardOff";
-import { asksSpan, sameDocks, useWhenQuiet } from "./docks";
+import { asksSpan, lineOnPhone, sameDocks, useWhenQuiet } from "./docks";
 import { useDrawnHeight } from "./drawnHeight";
 import { EmptyBattery } from "./EmptyBattery";
 import { StorageNote, useStorageSilent } from "./StorageNote";
 import { SceneView } from "./SceneView";
+import { SoundNote } from "./SoundNote";
 import { NoteStripContext, useNoteStrip } from "./NoteStrip";
 import { HeldBox, heldBox, heldRoom } from "./held";
 import { useDensity, useRealStep, useSizeGestures } from "./SizeControl";
@@ -261,10 +265,10 @@ export function StageArea({
 }) {
   const store = useAppStore();
   const panelOpen = useApp((s) => s.menu.panelOpen);
-  // off for a change of its memory card: what is being done (`./CardOff.tsx`), said over the phone unless the menu's
-  // sheet lies over it
+  // off for a change of its memory card: what is being done (`./CardOff.tsx`), said unless the menu's sheet lies over
+  // the phone
   const cardOff = useCardOff();
-  // starting, while the browser's storage answers nothing: said in the same place, before anything of its card
+  // starting, while the browser's storage answers nothing: said before anything of its card
   const silent = useStorageSilent();
   const sheetOver = useApp((s) => s.menu.at === "sheet" && s.menu.sheetOpen);
   const { shell, menu: mode, turned } = useShellLayout();
@@ -296,20 +300,22 @@ export function StageArea({
   // and at the stage's foot the strip of what is said of the phone
   const { turn: lies } = useLaid();
   const pose = shownPose(phone);
-  const notes = useNoteStrip(phoneShell, stowed || immersive.away);
+  const notes = useNoteStrip(phoneShell && (stowed || immersive.away));
+  const [onPhone, setOnPhone] = useState(false);
+  const noteRoom = notes.passes || !(phoneShell || onPhone) ? 0 : notes.height;
   const column = queueColumn(whole.width);
   const docks = useWhenQuiet(
     area,
     {
       top: band && cardsH > 0 ? cardsH + 2 * BAND_INSET : 0,
       right: !band && (queueOpen || cardsH > 0) ? column + inset : 0,
-      bottom: (band && queueH > 0 ? queueH + 2 * BAND_INSET : 0) + notes.height,
+      bottom: (band && queueH > 0 ? queueH + 2 * BAND_INSET : 0) + noteRoom,
     },
     sameDocks,
   );
   // what has no room yet is not seen: it would lie over the phone
   const cardsWait = cardsH > 0 && (band ? docks.top : docks.right) === 0 && "invisible";
-  const queueWaits = queueOpen && (band ? docks.bottom <= notes.height : docks.right === 0) && "invisible";
+  const queueWaits = queueOpen && (band ? docks.bottom <= noteRoom : docks.right === 0) && "invisible";
   const free = useMemo(
     () => ({
       ...whole,
@@ -512,6 +518,15 @@ export function StageArea({
     () => (shownDpr === room.dpr ? sceneAt(phone.scale) : layAt(phone.scale, shownDpr)),
     [sceneAt, layAt, phone.scale, shownDpr, room.dpr],
   );
+  // on a larger window the strip's room is the phone's until it would lie on it, then its own for as long as it stands
+  const line = heldBox(lies, free, {
+    x: 0,
+    y: free.height - notes.height,
+    w: free.width,
+    h: notes.height,
+  });
+  const meets = notes.height > 0 && !notes.passes && (onPhone || lineOnPhone(scene, room, line, isBetween));
+  if (meets !== onPhone) setOnPhone(meets);
   // the privacy card (`../../privacy`): the free width at the phone's left with the stage `extra` px taller, and the
   // room the card takes above the stage where there is none
   const besideAt = useCallback(
@@ -643,6 +658,12 @@ export function StageArea({
       {...fingers}
     >
       <NoteStripContext value={notes.place}>
+        {silent ? <StorageNote /> : <CardOff covered={sheetOver} />}
+        <EmptyBattery covered={sheetOver} onPlugged={phoneUi.focusStage} />
+        <OffNote covered={sheetOver} onPressed={phoneUi.focusStage} />
+        <TelephoneNote covered={sheetOver} />
+        <SoundNote quiet={immersive.on} />
+        <TurnHint />
         <div
           className="absolute left-0"
           style={{
@@ -707,7 +728,6 @@ export function StageArea({
                     {facts !== null && facts.words.length > 0 && facts.pose === pose ? (
                       <WholeWords phone={phone} facts={facts} box={box} />
                     ) : null}
-                    {silent ? <StorageNote box={box} /> : <CardOff box={box} covered={sheetOver} />}
                     <StartLine at={scene.items[scene.anchor]?.screens[0]?.box} />
                     {facts !== null && facts.pose === pose && !facts.display.touch ? (
                       <UntouchedWhole
@@ -720,10 +740,6 @@ export function StageArea({
                   </div>
                   {/* beside the phone's keys, not among them: a finger on one of these presses no key */}
                   <LidEdge phone={phone} presenter={presenter} scene={scene} free={(room.width - scene.w) / 2} />
-                  <EmptyBattery box={box} covered={sheetOver} onPlugged={phoneUi.focusStage} />
-                  <OffNote box={box} covered={sheetOver} onPressed={phoneUi.focusStage} />
-                  <TelephoneNote box={box} covered={sheetOver} />
-                  <TurnHint box={box} />
                 </div>
               </div>
             </div>

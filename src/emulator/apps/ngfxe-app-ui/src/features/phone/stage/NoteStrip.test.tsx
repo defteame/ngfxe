@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // The room of the notes' strip (`./NoteStrip.tsx`): a note's while it is said, and none before it and after it, whatever
-// the note is and whatever ended it. A line of the strip is 44 px high here (the tests' page lays nothing out).
+// the note is and whatever ended it, nor for one that goes by itself in a moment. The strip is 44 px high here with a
+// word in it (the tests' page lays nothing out).
 
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { createRef, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { askFrame, keepFrame, laidNow, UPRIGHT } from "@ngfxe/ui-kit/frame";
@@ -15,7 +16,7 @@ import { StageNote } from "./StageNote";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-    return this.matches("[data-note-strip]") ? 44 * this.childElementCount : 0;
+    return this.matches("[data-note-strip]") && this.childElementCount > 0 ? 44 : 0;
   });
 });
 afterEach(() => {
@@ -28,15 +29,14 @@ afterEach(() => {
 const ROUND = { words: "Turn the menus", act: () => undefined };
 
 describe("the strip's room", () => {
-  const box = createRef<HTMLDivElement>();
-  function Stage({ notes }: { notes: readonly ComponentProps<typeof StageNote>["acts"][] }) {
-    const { place, height, strip } = useNoteStrip(true, false);
+  type Note = Pick<ComponentProps<typeof StageNote>, "acts" | "rank"> & { "data-passing"?: string };
+  function Stage({ notes }: { notes: readonly Note[] }) {
+    const { place, height, passes, strip } = useNoteStrip(false);
     return (
-      <main data-room={height}>
+      <main data-room={passes ? 0 : height}>
         <NoteStripContext value={place}>
-          <div ref={box} />
-          {notes.map((acts, i) => (
-            <StageNote key={i} box={box} variant="info" acts={acts}>
+          {notes.map((note, i) => (
+            <StageNote key={i} {...note}>
               Hold it sideways
             </StageNote>
           ))}
@@ -46,11 +46,13 @@ describe("the strip's room", () => {
     );
   }
   it.each([
-    ["words alone", [undefined], 44],
-    ["words and a button", [[ROUND]], 44],
-    ["words and two buttons", [[ROUND, { ...ROUND, words: "Turn with my phone" }]], 44],
-    ["two notes", [undefined, [ROUND]], 88],
-  ] as const)("is there with %s, and gone with them", async (_, notes, high) => {
+    ["words alone", [{}], 44],
+    ["words and a button", [{ acts: [ROUND] }], 44],
+    ["words and two buttons", [{ acts: [ROUND, { ...ROUND, words: "Turn with my phone" }] }], 44],
+    ["two notes in one place", [{}, { rank: "turn", acts: [ROUND] }], 44],
+    ["words that pass", [{ rank: "sound", "data-passing": "" }], 0],
+    ["words that pass before words that stay", [{ rank: "sound", "data-passing": "" }, { rank: "turn" }], 44],
+  ] satisfies [string, Note[], number][])("is right with %s, and gone with them", async (_, notes, high) => {
     const { rerender } = render(<Stage notes={[]} />);
     const roomWith = async (of: ComponentProps<typeof Stage>["notes"]) => {
       rerender(<Stage notes={of} />);

@@ -5295,12 +5295,11 @@ async function test_radio_try() {
     );
     const first = await stillScreen(p, 3000, 300000);
     const held = { contexts: await contexts(p), item: await soundItem(p) };
-    // the RM-37's settings note is not this phone's. The hint says how to hear once no notice holds the line: a tap on
-    // a touch screen (a coarse pointer), else a click or a key; on the bar's hint line, or in the sound item's name on
-    // a phone's bar ("Sound held: tap anywhere for sound")
+    // the RM-37's settings note is not this phone's. The note says how to hear for its first seconds, the
+    // sound item's name for as long as it is held: a tap on a touch screen (a coarse pointer), else a click
     const coarse = finger || (await p.eval(`matchMedia("(pointer: coarse)").matches`));
-    const words = coarse ? "Tap anywhere for sound" : "Click for sound";
-    const said = `(document.querySelector("[data-hint]")?.textContent ?? document.querySelector('[data-indicator="sound"]')?.getAttribute("aria-label") ?? "")`;
+    const words = coarse ? "Sound held: tap anywhere for sound" : "Sound held: click to hear it";
+    const said = `(document.querySelector('[data-indicator="sound"]')?.getAttribute("aria-label") ?? "")`;
     const says = (t) => t.toLowerCase().includes(words.toLowerCase());
     const hint = await until(
       async () => {

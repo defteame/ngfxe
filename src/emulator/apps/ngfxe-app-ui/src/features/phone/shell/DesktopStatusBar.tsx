@@ -25,8 +25,7 @@ import { clockText, failed, soundOut } from "../../../model/status/status";
 import { stepsShort } from "../../../model/status/meterWords";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useBarFit } from "./useBarFit";
-import { heldHint, NO_OUTPUT } from "../../../model/status/heldWords";
-import { useTouch } from "../../../shared/layout/touch";
+import { NO_OUTPUT } from "../../../model/status/heldWords";
 import { usePhoneState } from "./phoneState";
 import { rowBand, useToastBand } from "../stage/toastBands";
 
@@ -103,7 +102,6 @@ export function DesktopStatusBar({
   const { bar: table, density } = useShellLayout();
   const gateway = useApp((s) => s.gateway?.health ?? null);
   const bindings = useApp((s) => s.keymap?.bindings);
-  const touch = useTouch();
   // the bar's row is the toasts' band where the top bar has no room for one (`../stage/toastBands.ts`)
   const bar = useRef<HTMLElement>(null);
   useToastBand("bottom", (rest) => rowBand(bar.current, bar.current, rest));
@@ -150,9 +148,6 @@ export function DesktopStatusBar({
     tail = keys.length > 0 ? keys.join(", ") : null;
   } else if (phone && out === "none") {
     text = NO_OUTPUT;
-    tone = "warn";
-  } else if (phone && out === "held") {
-    text = heldHint(touch);
     tone = "warn";
   }
   const said = [text, tail].filter((x) => x !== null).join(" · ");

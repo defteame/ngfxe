@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The strip over the bar or at the stage's foot (`./NoteStrip.tsx`): its notes all in one place, one of them seen: what
+   state the phone is in, before what it asks for, before its sound held back, before how it is held. */
+.strip {
+  display: grid;
+}
+
+.strip:empty {
+  display: none;
+}
+
+.strip > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  align-content: center;
+}
+
+.strip:has(> [data-rank="phone"]) > :not([data-rank="phone"]),
+.strip:has(> [data-rank="media"]) > :is([data-rank="sound"], [data-rank="turn"]),
+.strip:has(> [data-rank="sound"]) > [data-rank="turn"] {
+  visibility: hidden;
+}

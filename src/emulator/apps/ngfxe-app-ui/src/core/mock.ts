@@ -442,6 +442,9 @@ function demoLink(spec: string): LinkStatus {
 /** The ticks a phone runs at once and then holds, held still (three seconds of guest time: the network found). */
 const STILL_TICKS = 30;
 
+/** How long the power key is held for what a long press of it does, ms of the page's time. */
+const POWER_HELD_MS = 1000;
+
 /** The machine behaviour the demo core reports. */
 export const DEMO_BEHAVIOUR = 4;
 
@@ -1587,6 +1590,8 @@ interface Running {
   on: boolean;
   /** Its power key opened the list that switches it off (`Face.power_key`): OK is its choice there. */
   listed: boolean;
+  /** When its power key went down, of the page's time; null: it isn't, or what a long press of it does is done. */
+  powerDown: number | null;
   /** The phone it runs; null for a flash image powered on as it is. */
   phoneKey: string | null;
   /** Its compass calibration (`MockOptions.compass`): the last heading the page sent, how far it has turned (tenths of
@@ -2515,6 +2520,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       p.listed = false;
       p.status.switched_off = name === "select";
     }
+    if (name === "power") p.powerDown = Date.now();
     p.lastKey = name;
     p.lightUntil = Date.now() + 3000;
     p.status.keypad_light = 100;
@@ -2526,6 +2532,10 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     if (p.face.kinds[key] === "plug") return;
     counters.keyEdges++;
     if (p.face.names[key] === "hook") p.status.hook = false;
+    if (p.face.names[key] === "power" && p.powerDown !== null) {
+      if (Date.now() - p.powerDown >= POWER_HELD_MS) powerHeld(p, key);
+      p.powerDown = null;
+    }
     p.status.keys_down = keysDown(p);
     emitStatus();
   };
@@ -2613,8 +2623,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     }
   };
 
-  /** The power key held a second: it switches the phone on or off, on one that opened a list for it (`press`) by the
-   *  list's first row, or, where that is all it switches, the telephone, in a position where the phone answers it. */
+  /** The power key held (`POWER_HELD_MS`): it switches the phone on or off, on one that opened a list for it (`press`)
+   *  by the list's first row, or, where that is all it switches, the telephone, in a position where the phone answers
+   *  it. */
   const powerHeld = (p: Running, key: number) => {
     if (p.face.power_key === "telephone") {
       const unanswered = p.face.poses[p.status.pose ?? 0]?.unanswered ?? [];
@@ -2632,7 +2643,6 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
 
   /** Holds a key for `ms` of the mock's wall time (`powerHeld`: the power key's). */
   const hold = (p: Running, key: number, ms: number) => {
-    const name = p.face.names[key] ?? "";
     if (p.face.kinds[key] === "plug" || ms === 0) {
       press(p, key);
       return;
@@ -2644,7 +2654,10 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       key,
       setTimeout(() => {
         p.holds.delete(key);
-        if (name === "power" && ms >= 1000) powerHeld(p, key);
+        if (p.powerDown !== null && p.face.names[key] === "power" && ms >= POWER_HELD_MS) {
+          p.powerDown = null;
+          powerHeld(p, key);
+        }
         if (!holds(p, key)) release(p, key);
         draw();
       }, ms),
@@ -2661,6 +2674,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     telephoneEnds = null;
     clearTimeout(p.holds.get(key));
     p.holds.delete(key);
+    p.powerDown = null;
     if (!holds(p, key)) release(p, key);
     p.status.telephone ??= false;
   };
@@ -3053,6 +3067,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         ink: { lines: [], down: false },
         ringFrom: null,
         listed: false,
+        powerDown: null,
         snapshots: 0,
         lightUntil: 0,
         on: false,

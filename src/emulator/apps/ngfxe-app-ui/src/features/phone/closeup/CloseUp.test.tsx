@@ -523,7 +523,7 @@ describe("a phone held sideways in a phone's window", () => {
 });
 
 describe("a phone that is off while its processors run on", () => {
-  it("says so over its dark display, with a button that brings it back", async () => {
+  it("says so in the strip at its foot, with a button that brings it back", async () => {
     page(844, 390, true);
     const h = await running(FRONT, { [SHOWN_AS_KEY]: JSON.stringify({ [FRONT]: { front: "large" } }) });
     expect(shown()).toBe("drawn");
@@ -531,13 +531,14 @@ describe("a phone that is off while its processors run on", () => {
     // its list, once the key was held; OK is the choice there
     await new Promise((done) => setTimeout(done, 1700));
     click("select");
-    expect(await screen.findByText("The phone is off.")).toBeInTheDocument();
+    const said = await screen.findByText("The phone is off");
+    expect(said.closest("[data-note-strip]")).not.toBeNull();
     const { phone: p, pulse } = h.store.getState();
     expect(p === null ? null : phoneState(p, pulse.guest_ms)).toBe("Off");
     await userEvent.setup().click(screen.getByRole("button", { name: "Switch it on" }));
     await waitFor(
       () => {
-        expect(screen.queryByText("The phone is off.")).toBeNull();
+        expect(screen.queryByText("The phone is off")).toBeNull();
       },
       { timeout: 4000 },
     );

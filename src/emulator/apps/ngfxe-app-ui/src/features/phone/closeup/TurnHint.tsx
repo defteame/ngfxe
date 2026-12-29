@@ -3,25 +3,20 @@
 // page turned with it for who holds the device so, and, where the system gives a page the device's sensor only at a
 // tap, that the page may follow it.
 
-import { useContext, type RefObject } from "react";
-
 import { gravityAsks } from "@ngfxe/ui-kit/gravity";
 import { useAppStore } from "../../../store/context";
-import { NoteStripContext } from "../stage/NoteStrip";
 import { StageNote } from "../stage/StageNote";
 import { followPhone, turnRound } from "./turnActs";
 import { useTurnHint } from "./useTurnHint";
 import { FOLLOW, roundWords } from "./turnWords";
 
-export function TurnHint({ box }: { box: RefObject<HTMLElement | null> }) {
+export function TurnHint() {
   const store = useAppStore();
-  const strip = useContext(NoteStripContext);
   const hint = useTurnHint();
-  if (hint === "no" || (hint === "waits" && strip === null)) return null;
+  if (hint === "no") return null;
   return (
     <StageNote
-      box={box}
-      variant="info"
+      rank="turn"
       style={hint === "waits" ? { visibility: "hidden" } : undefined}
       acts={[
         {

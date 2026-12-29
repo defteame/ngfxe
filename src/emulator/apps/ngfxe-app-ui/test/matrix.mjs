@@ -3062,8 +3062,8 @@ function keySpread(png, dpr, pts) {
 }
 
 /** A hold of the page's sound showing on the page, the page's expression: the status's sound item held
- *  (`[data-indicator="sound"][data-sound="held"]`), or the hold's hint in the bar or a toast (*Click for sound*, *Tap
- *  anywhere for sound*: `src/model/status/heldWords.ts`). The signs any screen's shot would wait to be gone, waited on
+ *  (`[data-indicator="sound"][data-sound="held"]`), or the note of it (*Click for sound*, *Tap anywhere for sound*:
+ *  `src/model/status/heldWords.ts`). The signs any screen's shot would wait to be gone, waited on
  *  here for this screen's shots alone (`keysShot`) until `d.shot` waits on them for every screen. */
 const HOLD_SHOWS = `(() => {
   if (document.querySelector('[data-indicator="sound"][data-sound="held"]')) return true;

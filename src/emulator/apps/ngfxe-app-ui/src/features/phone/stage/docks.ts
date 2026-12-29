@@ -2,12 +2,13 @@
 // What takes room from the phone in its stage (`./StageArea.tsx`): the restart card and the install queue. The phone is
 // laid out in what they leave, but not while a person presses its keys: the key under the finger would move, and the
 // next press meet another. The phone's own asks (the camera's, the microphone's, the compass's) come from its keys, so
-// they take none (`asksSpan`).
+// they take none (`asksSpan`). What is said of the phone at the stage's foot (`./NoteStrip.tsx`) takes its room there on
+// a phone's window, and on a larger one where it would lie on the phone (`lineOnPhone`).
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import type { Room } from "../../../model/skin/layout";
-import { shapeBox, standing, type Box, type Scene } from "../../../model/skin/scene";
+import { keysClear, shapeBox, standing, type Box, type Scene } from "../../../model/skin/scene";
 
 /** The room taken at each edge of the stage, CSS pixels. */
 export interface Docks {
@@ -67,6 +68,22 @@ export function useWhenQuiet<T>(
     };
   }, [area]);
   return shown.value;
+}
+
+/** Whether `line`, a box at the foot of the room, lies on the phone as it is laid out there: on a key or a display, or,
+ *  where the phone is sized to its room (`sized`), on its case. */
+export function lineOnPhone(
+  scene: Pick<Scene, "w" | "h" | "items">,
+  room: Pick<Room, "width" | "height">,
+  line: Box,
+  sized: boolean,
+): boolean {
+  if (!keysClear(scene, room, line)) return true;
+  if (!sized) return false;
+  const phone = standing(scene);
+  const x = phone.x + (room.width - scene.w) / 2;
+  const y = phone.y + (room.height - scene.h) / 2;
+  return x < line.x + line.w && x + phone.w > line.x && y < line.y + line.h && y + phone.h > line.y;
 }
 
 /** The width an ask's card is given where it can have it, CSS pixels: its two buttons side by side and its words in a
