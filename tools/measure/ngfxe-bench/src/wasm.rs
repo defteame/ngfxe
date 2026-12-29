@@ -393,6 +393,21 @@ impl Phone {
             .map_err(|e| JsError::new(&e))
     }
 
+    /// How the engine's MPU runs: `on`, `off` or `check`.
+    ///
+    /// # Errors
+    ///
+    /// Another word, or no translator here.
+    pub fn mpu_xlat(&mut self, mode: &str) -> Result<(), JsError> {
+        self.0.mpu_xlat(mode).map_err(|e| JsError::new(&e))
+    }
+
+    /// What the engine's translator did, nothing without one.
+    #[must_use]
+    pub fn mpu_xlat_report(&self) -> Option<String> {
+        self.0.mpu_xlat_report().map(|r| r.0)
+    }
+
     /// Runs to the phone's millisecond `to`.
     ///
     /// # Errors

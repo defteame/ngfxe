@@ -31,6 +31,7 @@ use ngfxe_ip_omap::omap1::latches::{MOD_CONF_CTRL_0, MPUI_CTRL};
 
 use crate::boot::{self, Boot};
 use crate::clocks::Tree;
+use crate::code::CodePages;
 use crate::config::Start;
 use crate::console::Console;
 use crate::devs::{Devs, Sink};
@@ -95,7 +96,7 @@ pub struct Fab {
     /// The clocks the models have.
     pub tree: Tree,
     /// What the SDRAM takes, by those clocks.
-    sdram: Sdram,
+    pub(crate) sdram: Sdram,
     /// The rows it has open.
     pub(crate) rows: Rows,
     /// The MPU's clock changed and the core has not been told.
@@ -127,6 +128,8 @@ pub struct Fab {
     pub(crate) dsp_ended: bool,
     /// Where the DSP's pages lie.
     pub(crate) places: Pages,
+    /// The pages of the MPU's translated code. Not state.
+    pub(crate) code: CodePages,
     /// Whether the models' own lines are printed.
     pub prints: bool,
     /// Whether an access that moved nothing lets the run go on (`crate::quiet`): a run-time switch, never state.
@@ -167,6 +170,7 @@ impl Fab {
             dsp_leaves_out: false,
             dsp_ended: false,
             places: Pages::default(),
+            code: CodePages::default(),
             prints,
             quiet: true,
             until: Time::ZERO,
@@ -214,6 +218,22 @@ impl Fab {
         memory(&self.view, &self.stores, pa, len)
     }
 
+    /// The word at the physical address `pa` of a memory.
+    #[cfg_attr(not(mpu_xlat), allow(dead_code, reason = "the translator reads the tables"))]
+    #[must_use]
+    pub(crate) fn word(&self, pa: u32) -> Option<u32> {
+        self.peek(pa, 4)?.try_into().ok().map(u32::from_le_bytes)
+    }
+
+    /// Takes in the writes the stores saw in the pages of code.
+    #[cfg_attr(not(mpu_xlat), allow(dead_code, reason = "the translator marks the pages"))]
+    #[inline]
+    pub(crate) fn note_code(&mut self) {
+        if self.stores.has_hits() {
+            self.code.note(&mut self.stores);
+        }
+    }
+
     /// The picture the LCD controller sends now.
     pub(crate) fn picture(&self) -> Option<Picture<'_>> {
         Picture::of(&self.d.lcd, &self.d.dma, |pa, len| self.peek(pa, len))
@@ -235,6 +255,7 @@ impl Fab {
         match self.stores.bytes_mut(b.store).get_mut(at..at + bytes.len()) {
             Some(to) => {
                 to.copy_from_slice(bytes);
+                self.code.changed();
                 true
             }
             None => false,
@@ -320,7 +341,7 @@ impl Fab {
 
     /// Whether an access may take the plain path: no abort waits, and no instrument wants to see it.
     #[inline(always)]
-    fn plain(&self) -> bool {
+    pub(crate) fn plain(&self) -> bool {
         self.cx.fx.pending_abort().is_none() && !self.cx.fx.tracing()
     }
 
@@ -763,6 +784,16 @@ fn memory<'a>(view: &View<Le>, stores: &'a Stores, pa: u32, len: u32) -> Option<
     stores.bytes(b.store).get(at..at.checked_add(len as usize)?)
 }
 
+/// What the MPU's `access` at `pa` outside its caches takes: the SDRAM alone has waits.
+#[inline]
+pub(crate) fn outside(sdram: &Sdram, rows: &mut Rows, pa: u32, access: Outside) -> Cost {
+    if pa.wrapping_sub(crate::SDRAM_BASE) < crate::SDRAM_MOST {
+        sdram.takes(access, rows.opens(pa))
+    } else {
+        Cost::NONE
+    }
+}
+
 impl StepCrossing for Fab {
     /// The core returns after an instruction that reached a model, and once the run must stop.
     #[inline(always)]
@@ -833,11 +864,7 @@ impl ArmBus for Fab {
 
     #[inline]
     fn outside(&mut self, pa: u32, access: Outside) -> Cost {
-        if pa.wrapping_sub(crate::SDRAM_BASE) < crate::SDRAM_MOST {
-            self.sdram.takes(access, self.rows.opens(pa))
-        } else {
-            Cost::NONE
-        }
+        outside(&self.sdram, &mut self.rows, pa, access)
     }
 
     #[inline(always)]

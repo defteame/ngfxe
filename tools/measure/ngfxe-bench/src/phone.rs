@@ -16,6 +16,7 @@ use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
 use ngfxe_emu_session::{Session, SessionInputs};
 use ngfxe_emu_state::{SectionSource, Visitor};
+use ngfxe_node_omap1::mpu_xlat_setup::{MpuXlatMode, MpuXlatSetup};
 
 /// The step clock's steps in a millisecond.
 pub(crate) const MS: u64 = 26_000;
@@ -138,8 +139,28 @@ impl Timed {
         }
     }
 
+    /// The engine's MPU runs translated blocks (`on`), or translated and interpreted runs compared (`check`), or the
+    /// interpreter alone (`off`).
+    pub(crate) fn mpu_xlat(&mut self, mode: &str) -> Result<(), String> {
+        let mode = match mode {
+            "off" => MpuXlatMode::Off,
+            "on" => MpuXlatMode::On,
+            "check" => MpuXlatMode::Check,
+            other => return Err(format!("--mpu-xlat {other}: on, off or check")),
+        };
+        match self.a.machine.node_mut(1) {
+            AnyNode::Omap1(e) => e.set_mpu_xlat(mode, MpuXlatSetup::default()),
+            _ => Err(String::from("no engine")),
+        }
+    }
+
+    /// What the engine's translator did, as lines, and the runs it compared and found different.
+    pub(crate) fn mpu_xlat_report(&self) -> Option<(String, Option<(u64, u64)>)> {
+        let e = self.engine()?;
+        Some((e.mpu_xlat_report()?, e.mpu_xlat_checks()))
+    }
+
     /// The engine.
-    #[cfg(not(target_arch = "wasm32"))]
     fn engine(&self) -> Option<&ngfxe_node_omap1::Omap1Node> {
         match self.a.machine.nodes().get(1) {
             Some(AnyNode::Omap1(e)) => Some(e),
@@ -276,11 +297,12 @@ fn clock() -> String {
 }
 
 /// `phone NOR NAND --to SECONDS [--keys LIST] [--shots FOLDER] [--copies SECONDS,...] [--every-access]
-/// [--pages SECONDS,...]`: each second of
-/// the phone's time with the host's clock at its end, the machine's thread's and the whole process's processor time, and
-/// the counts. The pictures are kept and the copies of the machine timed between the seconds, three at each of
-/// `--copies`, with the sum of its whole state. `--every-access` lets no access go on without a device phase.
-/// `--pages` shows how the engine's software maps its memory and where its MPU runs ([`crate::pages`]).
+/// [--pages SECONDS,...] [--mpu-xlat on|off|check]`: each second of the phone's time with the host's clock at its end,
+/// the machine's thread's and the whole process's processor time, and the counts. The pictures are kept and the copies
+/// of the machine timed between the seconds, three at each of `--copies`, with the sum of its whole state.
+/// `--every-access` lets no access go on without a device phase. `--pages` shows how the engine's software maps its
+/// memory and where its MPU runs ([`crate::pages`]). `--mpu-xlat` says how the engine's MPU runs ([`Timed::mpu_xlat`]);
+/// a run found different fails the command.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn main(args: &[String]) -> Result<(), String> {
     let value = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
@@ -302,6 +324,9 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
     )?;
     if args.iter().any(|a| a == "--every-access") {
         t.every_access();
+    }
+    if let Some(mode) = value("--mpu-xlat") {
+        t.mpu_xlat(&mode)?;
     }
     let cpu = || {
         let ns = |n: Option<u64>| n.unwrap_or(0) as f64 / 1e6;
@@ -351,5 +376,11 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
         "MEMORY {}",
         status.lines().find(|l| l.starts_with("VmHWM")).unwrap_or("not known")
     );
+    if let Some((lines, checks)) = t.mpu_xlat_report() {
+        println!("{lines}");
+        if let Some((ran, differ @ 1..)) = checks {
+            return Err(format!("{differ} of {ran} runs differ"));
+        }
+    }
     Ok(())
 }

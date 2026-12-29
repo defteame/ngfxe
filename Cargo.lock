@@ -3812,6 +3812,7 @@ dependencies = [
  "ngfxe-ip-omap",
  "ngfxe-ip-tiku",
  "ngfxe-isa-c55x",
+ "ngfxe-node-omap1",
  "ngfxe-part-audio",
  "ngfxe-part-camera",
  "ngfxe-part-display",
@@ -3819,6 +3820,10 @@ dependencies = [
  "ngfxe-part-mem",
  "ngfxe-part-wireless",
  "ngfxe-parts",
+ "ngfxe-xlat",
+ "ngfxe-xlat-arm",
+ "ngfxe-xlat-native",
+ "ngfxe-xlat-wasm",
 ]
 
 [[package]]

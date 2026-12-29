@@ -468,6 +468,10 @@ impl C55xBus for Fab {
         } else {
             value.to_le_bytes()
         });
+        if store != self.dsp_ram {
+            // the MPU's translated code may lie there
+            self.stores.mark_dirty(store, at as u32, 2);
+        }
         Ok(())
     }
 

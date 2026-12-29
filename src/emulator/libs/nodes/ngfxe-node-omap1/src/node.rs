@@ -23,7 +23,7 @@ use alloc::vec::Vec;
 use ngfxe_cpu_arm::arch::UNITS;
 use ngfxe_cpu_arm::{Arm, Ti925tPagesLe};
 use ngfxe_emu_bus::SpaceState;
-use ngfxe_emu_core::build::NodeRefusal;
+use ngfxe_emu_core::build::{NodeRefusal, Spawner};
 use ngfxe_emu_core::inspect::Inspect;
 use ngfxe_emu_core::surface::{
     Applied, Camera, CameraScene, Input, MediaView, PhoneIo, ReportAsk, ReportSection, SoundStream, Switch,
@@ -154,11 +154,17 @@ const DSP_KEPT_PLACES: [&str; dsp::KEPT.len()] = ["dsp-emif", "dsp-icache", "dsp
 
 /// The OMAP1 node.
 pub struct Omap1Node {
-    cpu: Box<Mpu>,
-    fab: Box<Fab>,
+    pub(crate) cpu: Box<Mpu>,
+    pub(crate) fab: Box<Fab>,
     agents: [AgentInfo; 2],
     decls: Vec<SectionDecl>,
     secs: Vec<Sec>,
+    /// The MPU's translator, where it is on ([`crate::mpu_xlat`]). Not state.
+    #[cfg_attr(not(mpu_xlat), allow(dead_code, reason = "no translator in this build"))]
+    pub(crate) mpu_xlat: Option<Box<crate::mpu_xlat::MpuXlat>>,
+    /// The host's way to start a thread, for the translator's makings.
+    #[cfg_attr(not(mpu_xlat), allow(dead_code, reason = "no translator in this build"))]
+    pub(crate) spawn: Option<Spawner>,
     /// The board's keys on the node: each key's index in the board's set and its wire.
     pub(crate) keys: Vec<(u16, KeyLine)>,
     /// How long the MPU has stood waiting ([`PhoneIo::waited_us`]).
@@ -208,6 +214,7 @@ impl Omap1Node {
         fab: Box<Fab>,
         agents: [AgentInfo; 2],
         keys: Vec<(u16, KeyLine)>,
+        spawn: Option<Spawner>,
     ) -> Result<Omap1Node, NodeRefusal> {
         let (secs, decls) = sections(&fab.d)
             .finish()
@@ -218,6 +225,8 @@ impl Omap1Node {
             agents,
             decls,
             secs,
+            mpu_xlat: None,
+            spawn,
             keys,
             rest: Rest::default(),
         };
@@ -718,6 +727,7 @@ impl Node for Omap1Node {
         self.cpu.set_rate(self.fab.tree.mpu);
         self.cpu.drop_window();
         self.rest.loaded(&self.cpu, self.fab.now());
+        self.mpu_xlat_loaded();
         self.sync();
     }
 
@@ -760,7 +770,7 @@ impl NodeRun for Omap1Node {
                 RunExit::Gated
             } else {
                 self.fab.until = limit;
-                RunOn::run(&mut *self.cpu, &mut *self.fab, limit)
+                self.mpu_code(limit)
             };
             match exit {
                 RunExit::Limit => self.phase(limit),

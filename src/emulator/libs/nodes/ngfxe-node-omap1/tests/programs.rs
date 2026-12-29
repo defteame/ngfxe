@@ -19,6 +19,7 @@ use ngfxe_ip_omap::omap1::{gpio, i2c, intc, latches, lcd, mpuio, uwire, watchdog
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::keys::{DOOR, GLASS, LID};
 use ngfxe_node_omap1::map::CONFIG;
+use ngfxe_node_omap1::mpu_xlat_setup::{MpuXlatMode, MpuXlatSetup};
 use ngfxe_node_omap1::screens::Port;
 use ngfxe_node_omap1::{DOC_SLOT, MMC_SLOT, Omap1Node, SDRAM_BASE, TIME_BASE};
 use ngfxe_part_audio::aic23b;
@@ -816,6 +817,195 @@ fn an_access_that_moves_nothing_leaves_the_state_as_every_phase_would() {
             0,
             "{what}: the program got through its first wait"
         );
+    }
+}
+
+/// Where the pages of [`busy`]'s code lie to the MPU, and in the SDRAM; its data.
+const TEXT: u32 = 0x5000_0000;
+const TEXT_AT: u32 = SDRAM_BASE + 0x10_0000;
+const DATA: u32 = SDRAM_BASE + 0x20_0000;
+
+/// A program in pages that User reads and does not write: loads and stores around a buffer, a Thumb call, the timer
+/// read, and a call of the privileged mode that changes a domain, now and then writes the loop's code and empties the
+/// TLB; under timer 1's interrupts, ten times a millisecond.
+fn busy() -> Omap1Node {
+    const PRIV: u32 = 0x800;
+    const THUMB: u32 = 0xC00;
+    // the handler, at the IRQ vector: ends the interrupt at level 1, adds one to the count
+    let mut irq = Asm::default();
+    irq.load(8, LEVEL1)
+        .ldr(9, 8, 0x10)
+        .mov(9, 1)
+        .str(9, 8, 0x18)
+        .load(8, RESULT)
+        .ldr(9, 8, 0)
+        .add(9, 1)
+        .str(9, 8, 0)
+        .op(0xE25E_F004); // SUBS pc, lr, #4
+    let mut vectors = vec![0; 6];
+    // SWI: LDR pc, [pc, #4]
+    (vectors[2], vectors[5]) = (0xE59F_F004, TEXT + PRIV);
+    vectors.extend(irq.done());
+
+    let mut a = Asm::default();
+    a.load(0, TABLE)
+        .op(0xEE02_0F10) // MCR p15, 0, r0, c2, c0
+        .load(0, 0x5555_5551)
+        .op(0xEE03_0F10) // MCR p15, 0, r0, c3, c0
+        .op(0xEE11_0F10) // MRC p15, 0, r0, c1, c0
+        .op(0xE380_0005) // ORR r0, r0, #5
+        .op(0xE380_0A01) // ORR r0, r0, #0x1000
+        .op(0xEE01_0F10) // MCR p15, 0, r0, c1, c0
+        .op(0xE1A0_0000)
+        .op(0xE1A0_0000);
+    // a loop while the domain of the code to come is closed; then it is a client's
+    a.mov(1, 200);
+    let first = a.here();
+    a.op(0xE251_1001) // SUBS r1, r1, #1
+        .branch(1, first)
+        .load(0, 0x5555_5555)
+        .op(0xEE03_0F10); // MCR p15, 0, r0, c3, c0
+    // the timers' clock on; timer 1: 12 MHz over 2, 600 of them, again and again
+    a.load(0, CLKM).put16(0, 8, 0x0080);
+    a.load(1, TIMER1).load(2, 599).str(2, 1, 4).mov(2, 0x23).str(2, 1, 0);
+    a.load(3, LEVEL1).mov(2, 0).str(2, 3, 0x1C + 26 * 4);
+    a.load(2, !(1 << 26)).str(2, 3, 4);
+    // User, IRQ on: MOV r2, #0x10; MSR cpsr_c, r2; LDR pc, =TEXT
+    a.op(0xE3A0_2010).op(0xE121_F002).load(15, TEXT);
+
+    let mut u = Asm::default();
+    u.load(13, DATA + 0x8000)
+        .load(11, DATA)
+        .load(10, DATA)
+        .load(12, (TEXT + THUMB) | 1);
+    u.mov(6, 1).mov(7, 0);
+    let outer = u.here();
+    u.mov(5, 100);
+    let inner = u.here();
+    u.op(0xE49A_0004) // LDR r0, [r10], #4
+        .op(0xE026_61E0) // EOR r6, r6, r0, ROR #3
+        .op(0xE086_6005) // ADD r6, r6, r5: the word the privileged mode changes
+        .str(6, 10, 0x400)
+        .op(0xE5DA_1103) // LDRB r1, [r10, #0x103]
+        .strb(6, 10, 0x801)
+        .op(0xE1A0_E00F) // MOV lr, pc
+        .op(0xE12F_FF1C) // BX r12
+        .op(0xE255_5001) // SUBS r5, r5, #1
+        .branch(1, inner)
+        .add(7, 1)
+        .op(0xEF00_0000) // SWI 0
+        .load(4, 0x3FFC)
+        .op(0xE00A_3004) // AND r3, r10, r4
+        .op(0xE08B_A003) // ADD r10, r11, r3
+        .load(2, TIMER1)
+        .ldr(3, 2, 8)
+        .op(0xE086_6003) // ADD r6, r6, r3
+        .load(2, RESULT)
+        .str(7, 2, 8)
+        .str(6, 2, 12)
+        .branch(14, outer);
+    let changed = TEXT_AT + (inner as u32 + 2) * 4;
+
+    let mut p = Asm::default();
+    p.op(0xEE13_0F10) // MRC p15, 0, r0, c3, c0
+        .op(0xE220_0020) // EOR r0, r0, #0x20: domain 2 a client's, a manager's
+        .op(0xEE03_0F10) // MCR p15, 0, r0, c3, c0
+        .op(0xEE07_AF3A) // MCR p15, 0, r10, c7, c10, 1
+        .load(1, changed)
+        .op(0xE317_000F) // TST r7, #15
+        .op(0x0591_2000) // LDREQ r2, [r1]
+        .op(0x0222_2503) // EOREQ r2, r2, #0xC00000: ADD, SUB
+        .op(0x0581_2000) // STREQ r2, [r1]
+        .op(0x0E07_0F15) // MCREQ p15, 0, r0, c7, c5, 0
+        .op(0x0E08_0F17) // MCREQ p15, 0, r0, c8, c7, 0
+        .op(0xE1B0_F00E); // MOVS pc, lr
+    // PUSH {r0, r1}; ADDS r0, r0, r1; LSLS r0, r0, #2; POP {r0, r1}; BX lr; NOP
+    let thumb = [0x1840_B403, 0xBC03_0080, 0x46C0_4770];
+
+    let mut table = vec![0u32; 4096];
+    let section = |pa: u32| pa & 0xFFF0_0000 | 0xC12;
+    table[0] = section(SDRAM_BASE);
+    table[0x100] = section(SDRAM_BASE);
+    table[0x101] = section(TEXT_AT);
+    // the data in domain 2, cached and buffered; the code in domain 1, the privileged modes' to write
+    table[0x102] = section(DATA) | 2 << 5 | 0xC;
+    table[0x500] = TEXT_AT | 0x812 | 1 << 5 | 0xC;
+    table[0xFFF] = section(0xFFF0_0000);
+    let data: Vec<u32> = (0..0x1000u32).map(|k| k.wrapping_mul(0x9E37_79B9)).collect();
+    node(
+        &a.done(),
+        vec![
+            (SDRAM_BASE, bytes(&vectors)),
+            (TABLE, bytes(&table)),
+            (TEXT_AT, bytes(&u.done())),
+            (TEXT_AT + PRIV, bytes(&p.done())),
+            (TEXT_AT + THUMB, bytes(&thumb)),
+            (DATA, bytes(&data)),
+        ],
+    )
+}
+
+/// The same machine, its MPU's code interpreted, translated, and translated with each run compared.
+#[test]
+fn a_translated_program_leaves_the_state_of_the_interpreted_one() {
+    let setup = MpuXlatSetup {
+        hot: 2,
+        here: true,
+        ..MpuXlatSetup::default()
+    };
+    let mut plain = busy();
+    let mut others = [MpuXlatMode::On, MpuXlatMode::Check].map(|mode| {
+        let mut n = busy();
+        n.set_mpu_xlat(mode, setup).unwrap();
+        (mode, n)
+    });
+    let names: Vec<String> = plain.sections().iter().map(|s| s.name.to_string()).collect();
+    let mut t = 0;
+    for step in (0u64..).map(|k| 1 + (k * 7_919_011) % 2_000_003).take(60) {
+        t += step;
+        run(&mut plain, Time(t));
+        let want = saved(&mut plain);
+        for (mode, n) in &mut others {
+            run(n, Time(t));
+            for ((name, a), b) in names.iter().zip(&want).zip(saved(n)) {
+                assert!(
+                    *a == b,
+                    "{mode:?}: {name} differs at {t}\n{}",
+                    n.mpu_xlat_report().unwrap()
+                );
+            }
+        }
+    }
+    let (rounds, irqs) = (word(&plain, RESULT + 8), word(&plain, RESULT));
+    assert!(rounds > 32 && irqs > 32, "{rounds} rounds, {irqs} interrupts");
+    let report = others[1].1.mpu_xlat_report().unwrap();
+    let (ran, differ) = others[1].1.mpu_xlat_checks().unwrap();
+    assert!(ran > 500 && differ == 0, "{ran} runs, {differ} differ\n{report}");
+}
+
+/// A node loaded into one that translates goes on as the one it was saved from.
+#[test]
+fn a_loaded_node_forgets_the_blocks_of_the_one_before() {
+    let setup = MpuXlatSetup {
+        hot: 2,
+        here: true,
+        ..MpuXlatSetup::default()
+    };
+    let (mut from, mut to) = (busy(), busy());
+    to.set_mpu_xlat(MpuXlatMode::On, setup).unwrap();
+    run(&mut from, ms(7));
+    run(&mut to, ms(3));
+    for (i, bytes) in saved(&mut from).into_iter().enumerate() {
+        let mut r = Loader::new("a node's section", &bytes);
+        to.visit_section(i, &mut r);
+        assert_eq!((r.remaining(), r.into_error()), (0, None));
+    }
+    to.loaded();
+    run(&mut from, ms(12));
+    run(&mut to, ms(12));
+    let names: Vec<String> = from.sections().iter().map(|s| s.name.to_string()).collect();
+    for ((name, a), b) in names.iter().zip(saved(&mut from)).zip(saved(&mut to)) {
+        assert!(a == b, "{name} differs");
     }
 }
 

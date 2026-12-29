@@ -846,6 +846,7 @@ dependencies = [
  "ngfxe-emu-machine",
  "ngfxe-emu-state",
  "ngfxe-mdi",
+ "ngfxe-node-omap1",
  "ngfxe-node-tiku",
  "ngfxe-node-upp",
  "ngfxe-node-wd2",
@@ -1521,6 +1522,31 @@ name = "ngfxe-net-vocab"
 version = "0.4.9"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "ngfxe-node-omap1"
+version = "0.4.8"
+dependencies = [
+ "ngfxe-bytes",
+ "ngfxe-card",
+ "ngfxe-cpu-arm",
+ "ngfxe-cpu-c55x",
+ "ngfxe-desc",
+ "ngfxe-digest",
+ "ngfxe-emu-bus",
+ "ngfxe-emu-core",
+ "ngfxe-emu-instruments",
+ "ngfxe-emu-state",
+ "ngfxe-ip-omap",
+ "ngfxe-isa-c55x",
+ "ngfxe-part-audio",
+ "ngfxe-part-display",
+ "ngfxe-part-input",
+ "ngfxe-part-mem",
+ "ngfxe-xlat",
+ "ngfxe-xlat-arm",
+ "ngfxe-xlat-native",
 ]
 
 [[package]]

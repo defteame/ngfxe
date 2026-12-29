@@ -7,9 +7,9 @@
 //! The chip holds a TI925T, the MPU, and a C55x DSP with TI's megacell around it. The crate builds the MPU's machine
 //! ([`Omap1Builder`], [`Omap1Node`]): the core on its page MMU, the SDRAM, the internal SRAM and the DSP's memory as
 //! the MPU sees it, and the chip's register blocks by TI's documents, each a model of `ngfxe-ip-omap` or a catch-all
-//! that logs its accesses ([`map`], [`catchall`]). The DSP is the C55x core of the modems' DSPs in its second revision,
-//! with the memories, the management unit and the blocks TI puts around it here ([`mod@dsp`], [`dsp_bus`],
-//! [`dsp_run`]).
+//! that logs its accesses ([`map`], [`catchall`]). The MPU's code can run translated ([`mpu_xlat_setup`]). The DSP is
+//! the C55x core of the modems' DSPs in its second revision, with the memories, the management unit and the blocks TI
+//! puts around it here ([`mod@dsp`], [`dsp_bus`], [`dsp_run`]).
 //!
 //! **Time.** The node's tick is the master's: the MPU runs in batches that end where a device is next due or right
 //! after an instruction that reached one, whose accesses carry that instruction's own time ([`fabric`], [`node`]). The
@@ -41,6 +41,8 @@ pub mod capabilities;
 pub mod card;
 pub mod catchall;
 pub mod clocks;
+#[cfg_attr(not(mpu_xlat), allow(dead_code, reason = "the translator marks the pages"))]
+mod code;
 pub mod config;
 pub mod console;
 pub mod devs;
@@ -53,6 +55,12 @@ pub mod images;
 pub mod keys;
 pub mod links;
 pub mod map;
+#[cfg(mpu_xlat)]
+mod mpu_xlat;
+#[cfg(not(mpu_xlat))]
+#[path = "mpu_xlat_none.rs"]
+mod mpu_xlat;
+pub mod mpu_xlat_setup;
 pub mod node;
 mod quiet;
 pub mod screens;
@@ -60,6 +68,11 @@ pub mod sdram;
 pub mod sound;
 pub mod wiring;
 pub mod wlan;
+#[cfg(all(
+    feature = "mcu-xlat-wasm",
+    any(test, all(target_arch = "wasm32", target_os = "unknown"))
+))]
+pub mod xlat_maker;
 
 pub use board::{BoardFacts, CameraFacts, KeyboardFacts, LinkPins, TouchFacts, WlanFacts, board_facts};
 pub use builder::Omap1Builder;

@@ -48,7 +48,31 @@ ngfxe-part-input = { workspace = true }
 ngfxe-part-mem = { workspace = true }
 # the wireless network's controller
 ngfxe-part-wireless = { workspace = true }
+# the translator of the MPU's code: the engine, the ARM front ends and their dispatcher (src/mpu_xlat.rs)
+ngfxe-xlat = { workspace = true, optional = true }
+ngfxe-xlat-arm = { workspace = true, optional = true }
+
+[features]
+# The MPU's translator, native (`src/mpu_xlat.rs`), through the assembly's `xlat-native`. Nothing on wasm32.
+xlat-native = ["dep:ngfxe-xlat", "dep:ngfxe-xlat-arm", "dep:ngfxe-xlat-native"]
+# The MPU's translator in the browser: the run-time wasm executor, through the assembly's `mcu-xlat-wasm`.
+mcu-xlat-wasm = ["dep:ngfxe-xlat", "dep:ngfxe-xlat-arm", "dep:ngfxe-xlat-wasm"]
+
+# `build.rs` names the translator's builds (`cfg(mpu_xlat)`) by the same conditions as these two tables
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# the translator's desktop executor
+ngfxe-xlat-native = { workspace = true, optional = true }
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+# the translator's browser executor
+ngfxe-xlat-wasm = { workspace = true, optional = true }
 
 [dev-dependencies]
+# the translator for this crate's tests
+ngfxe-node-omap1 = { workspace = true, features = ["mcu-xlat-wasm", "xlat-native"] }
 # a board of the family's part literals, built in the tests (the products crate is the catalogue's alone)
 ngfxe-parts = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# the browser maker's side natively (`xlat_maker`'s unit test)
+ngfxe-xlat-wasm = { workspace = true }
