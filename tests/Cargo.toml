@@ -273,6 +273,10 @@ name = "wd2_factory"        # the WD2 bring-up lay: a synthesised pair, and --ig
 required-features = ["wd2"]
 
 [[test]]
+name = "omap1_factory"            # the lay of a phone with an application engine, --ignored: the 9500's first build
+required-features = ["upp-omap1"]
+
+[[test]]
 name = "wd2_identify"       # the WD2 opener: synthesised cores in each form, and --ignored the 7610's packages
 required-features = ["wd2"]
 

@@ -1308,6 +1308,7 @@ features-tiku-app-stop default tiku
 features-wd2-alone default wd2
 features-upp-omap1-alone default upp-omap1
 features-wd2-factory default wd2
+features-upp-omap1-factory default upp-omap1
 features-wd2-identify default wd2
 features-tiku-variants default tiku
 features-wd2-variants default wd2

@@ -1372,6 +1372,33 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the upp-omap1 family's factory trial: the 9500's first build laid from its package and its flash loader's, the
+    // modem's flash and the engine's DiskOnChip as recorded and twice the same (needs NGFXE_FIRMWARES; skips, and says
+    // so, without it)
+    Row::new(
+        "features-upp-omap1-factory",
+        "check-features: the upp-omap1 family's factory trial",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "upp-omap1",
+                "--test",
+                "omap1_factory",
+                "--locked",
+                "--",
+                "--include-ignored",
+            ],
+            "the first build is no longer laid as recorded: its modem's image, or its engine's DiskOnChip as the \
+             chip's own loader writes it; or two makes of it differ",
+        ),
+    )
+    .of("upp-omap1"),
     // the wd2 family's opener trial with the 7610's legs: its first build's installer, its core alone and the die the
     // factory lays, each named by its ROM (RH-51 and 4.0421.4, the boot map's 17 rows, the files over both dies, every
     // SoC row with its evidence), and two later packages known by their cores (needs NGFXE_FIRMWARES; each leg skips,
