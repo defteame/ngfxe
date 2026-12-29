@@ -108,10 +108,14 @@ runs Symbian. A developer build of the command line (`--features upp-omap1`) run
 image of the first (`final.nor`) and the contents of the DiskOnChip of the second (`final.nand`). It starts to its desk
 on the inner display. From the image of the cellular software alone the application processor stays off.
 
+Sounds, music, films and ringing tones play through its loudspeaker. How loud they are has not been compared with a real
+phone.
+
 What is missing:
 
 - The outer display stays dark.
-- Sound, the camera's video clips, Bluetooth, infrared and USB.
+- The camera's video clips, Bluetooth, infrared and USB.
+- Recording a sound: the time of Record stays at 0:00, and nothing is kept.
 - WLAN: a search finds no network, so there is none to connect to.
 - The apps do not offer the phone yet. The same developer build makes its two images from Nokia's packages
   (`ngfxe factory build`).
