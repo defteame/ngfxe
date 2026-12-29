@@ -126,6 +126,7 @@ pub static KEYPAD_22: Keypad = Keypad {
     typing: None,
     start_hold_ms: Keypad::START_HOLD_MS,
     power: Keypad::POWER,
+    telephone_start: None,
 };
 
 /// A key's one wire, for the sets' tests.

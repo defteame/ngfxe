@@ -25,7 +25,7 @@
 
 use ngfxe_desc::{
     EdgeSlot, Ev, Fact, Key, KeyFunction, KeyPlace, KeySeat, KeySide, KeyWire, Keypad, NavKey, NavPart, PmicInput,
-    PowerKey,
+    PowerKey, TelephoneStart,
 };
 
 /// An input of the modem's power chip named as a key.
@@ -247,6 +247,21 @@ const POWER: Fact<PowerKey> = Fact::c(
      held again back to 0x0A; its power chip stays on throughout) [C:run]",
 );
 
+/// The press that switches the telephone on at a start. Nokia's user guide, p. 9: "The communicator interface starts up
+/// first after the battery is inserted. You cannot switch on the cover phone immediately after the battery has been
+/// inserted, and you must wait until the communicator interface has started."
+const TELEPHONE_START: Fact<TelephoneStart> = Fact::c(
+    TelephoneStart {
+        after_ms: 5_000,
+        hold_ms: 3_000,
+        ready_ms: 65_000,
+    },
+    "survey:9500 (the software, 05.22, with the modem's 5.22, from switched off: the key held 3 s from 3, 5 or 10 s \
+     on, the lid open or closed, and the modem says at 46 s that its radio is on, the cover shows a first picture \
+     at 51 s, the operator and the clock at 65 s; held from the first step for 1, 3 or 25 s, or for 3 s from 20 or \
+     40 s, and the telephone stays off; from 45 s on it follows the key within 3 s) [C:run]",
+);
+
 /// The board's keys. A key's index is its id in replay logs.
 pub(super) static KEYPAD: Keypad = Keypad {
     keys: &[
@@ -395,6 +410,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
     typing: Some(super::typing::TYPING),
     start_hold_ms: Keypad::START_HOLD_MS,
     power: POWER,
+    telephone_start: Some(TELEPHONE_START),
 };
 
 #[cfg(test)]

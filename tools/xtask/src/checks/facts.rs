@@ -68,7 +68,8 @@ const DIGEST_SKIPS: &[&str] = &["title", "desc", "refdes", "ev", "bulletins"];
 /// legality (they choose builds and units, never the machine), its connectors (a plug reaches the machine as a key of
 /// its key set), its poses (how a person holds the phone at each position of its switch and what they see and reach;
 /// the machine has the switch), how long the power key is held at a start (what a person does, a session's own
-/// setting), what the power key switches (an app words its button by it; the machine has the key's line alone), what a
+/// setting), what the power key switches (an app words its button by it; the machine has the key's line alone), the
+/// press that switches a telephone on at a start (an app's; the machine is given the key's edges), what a
 /// user guide calls a key, where the key is on the phone and how its navigation key moves (for people and the page that
 /// draws it; the machine knows a key by its name), what a keyboard's keys type (an app presses a character's keys by
 /// it; the machine has the keys' lines alone), how its software reads a touch screen (an app lays a finger's way out by
@@ -86,6 +87,7 @@ const DIGEST_SKIPS_OF: &[&str] = &[
     "Board.poses",
     "Keypad.start_hold_ms",
     "Keypad.power",
+    "Keypad.telephone_start",
     "Keypad.titles",
     "Keypad.places",
     "Keypad.nav",

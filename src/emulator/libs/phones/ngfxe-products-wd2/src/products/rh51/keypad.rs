@@ -120,6 +120,7 @@ pub static KEYPAD_RH51: Keypad = Keypad {
     typing: None,
     start_hold_ms: Fact::s(2_000, START_HOLD),
     power: Keypad::POWER,
+    telephone_start: None,
     titles: &[],
     places: &[],
     nav: Fact::c(

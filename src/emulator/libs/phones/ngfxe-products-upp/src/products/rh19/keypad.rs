@@ -92,6 +92,7 @@ pub static KEYPAD_RH19: Keypad = Keypad {
     typing: None,
     start_hold_ms: Keypad::START_HOLD_MS,
     power: Keypad::POWER,
+    telephone_start: None,
 };
 
 #[cfg(test)]

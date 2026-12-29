@@ -49,7 +49,8 @@ use ngfxe_desc::{
     Endpoint, Ev, Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, GlassDetail, GlassLook, ImageIdentity,
     ImageRole, IrPart, Key, KeyPlace, KeySeat, KeySigns, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link,
     LinkKind, MemPackage, NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, OmapSubsystemFacts, PackageRule,
-    PanelPart, Part, PartRef, PenPace, Pose, Product, RamDie, RfPart, Role, SiliconRev, SocFacts, Tag, Typing, Variant,
+    PanelPart, Part, PartRef, PenPace, Pose, PowerKey, Product, RamDie, RfPart, Role, SiliconRev, SocFacts, Tag,
+    Typing, Variant,
 };
 use ngfxe_desc::{
     AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, HallSwitchPart, KeyControllerPart, MmcInterfacePart,
@@ -465,6 +466,7 @@ impl Walker {
             typing,
             start_hold_ms,
             power,
+            telephone_start,
         } = keys;
         // a board without a key set has no power key to hold
         if !keys.is_empty() {
@@ -472,6 +474,15 @@ impl Walker {
             self.fact(&format!("{id}.keys.power"), power);
             self.fact(&format!("{id}.keys.nav"), nav);
         }
+        // the press that switches a telephone on: of a phone whose power key switches that alone, and of every such one
+        if let Some(hold) = telephone_start {
+            self.fact(&format!("{id}.keys.telephone_start"), hold);
+        }
+        assert_eq!(
+            telephone_start.is_some(),
+            power.value() == Some(PowerKey::Telephone),
+            "{id}: the press that switches its telephone on"
+        );
         // a navigation key for four directions: the set has the four
         if nav.value() != Some(NavKey::Apart) {
             for name in ["up", "down", "left", "right"] {

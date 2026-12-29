@@ -184,6 +184,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
         "survey:7710 (the software, 4.10.0, in a run: the key opens a list, 'Profiles', whose 'Switch off!' ends the \
          telephone and puts the display to sleep; the key held a second brings the desk back) [C:run]",
     ),
+    telephone_start: None,
 };
 
 #[cfg(test)]

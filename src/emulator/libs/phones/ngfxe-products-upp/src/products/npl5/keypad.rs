@@ -76,4 +76,5 @@ pub static KEYPAD_NPL5: Keypad = Keypad {
     typing: None,
     start_hold_ms: Keypad::START_HOLD_MS,
     power: Keypad::POWER,
+    telephone_start: None,
 };

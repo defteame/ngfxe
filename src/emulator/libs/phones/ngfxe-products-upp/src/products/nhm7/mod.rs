@@ -280,6 +280,7 @@ static KEYS: Keypad = Keypad {
     typing: None,
     start_hold_ms: Fact::d(8_000, START_HOLD),
     power: Keypad::POWER,
+    telephone_start: None,
 };
 
 static NODE: Node = Node {

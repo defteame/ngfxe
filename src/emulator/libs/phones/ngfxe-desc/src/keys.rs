@@ -586,7 +586,23 @@ pub struct Keypad {
     /// What the power key switches: the whole phone, by itself or through a list of the phone's own, or on a phone of
     /// two processors its telephone alone.
     pub power: Fact<PowerKey>,
+    /// How a start switches the telephone on, on a phone whose power key switches that alone ([`PowerKey::Telephone`]):
+    /// the rest starts with the battery and leaves the telephone off. `None` for every other phone.
+    pub telephone_start: Option<Fact<TelephoneStart>>,
 }
+
+/// The press of the power key that switches a phone's telephone on at a start, and what comes of it, milliseconds of the
+/// phone's own time.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct TelephoneStart {
+    /// From switched off until the key goes down.
+    pub after_ms: u32,
+    /// How long it is held.
+    pub hold_ms: u32,
+    /// From switched off until the telephone's display shows what it shows at rest: the operator and the clock.
+    pub ready_ms: u32,
+}
+impl FactValue for TelephoneStart {}
 
 /// What the power key switches.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -612,6 +628,7 @@ impl Keypad {
         typing: None,
         start_hold_ms: Keypad::START_HOLD_MS,
         power: Keypad::POWER,
+        telephone_start: None,
     };
 
     /// The time of a phone whose software looks at the power key early in every start: one second.
@@ -957,6 +974,6 @@ impl DigestRecord for Key {
     }
 }
 
-digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, power, titles, places, nav, typing });
+digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, power, telephone_start, titles, places, nav, typing });
 
 digest_record!(KeyWire, Key);
