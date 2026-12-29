@@ -592,7 +592,8 @@ impl Mcbsp {
                 self.busy = false;
                 self.tx_word = 0;
             }
-            SPCR2 if was & RST == 0 => self.free(fx),
+            // `XRDY` rises once: here, or, with a word put into `DXR` before, as that one leaves it
+            SPCR2 if was & RST == 0 && !self.waits => self.free(fx),
             _ => {}
         }
         self.start(a.time, fx);

@@ -241,6 +241,28 @@ fn a_word_starts_at_the_far_sides_frame_and_frees_the_register() {
 }
 
 #[test]
+fn a_word_put_in_before_the_enable_asks_once_for_the_next() {
+    // a DMA with a request kept from before the port's reset fills the register first
+    let mut b = Bench::new("omap1");
+    let mut p = follower(&mut b);
+    p.set_far(far(), Time(b.t), &mut b.cx.fx);
+    b.t = 10;
+    long(&mut b, &mut p, 0x1111_2222);
+    assert_eq!((b.fab.raises(TX), p.next_due()), (0, Time::NEVER), "in reset");
+    b.wr16(&mut p, SPCR2, u32::from(RST));
+    assert_eq!(
+        (b.fab.raises(TX), p.next_due()),
+        (1, Time(FRAME)),
+        "one event for one free register"
+    );
+    long(&mut b, &mut p, 0x3333_4444);
+    b.advance(&mut p, 2 * FRAME);
+    assert_eq!(p.take_out(), Some(word(0x1111_2222, 32, FRAME)));
+    assert_eq!(p.take_out(), Some(word(0x3333_4444, 32, 2 * FRAME)));
+    assert_eq!(b.fab.raises(TX), 2);
+}
+
+#[test]
 fn a_frames_further_words_follow_by_their_lengths() {
     let mut b = Bench::new("omap1");
     let mut p = follower(&mut b);
