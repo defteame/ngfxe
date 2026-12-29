@@ -121,6 +121,7 @@ pub(super) fn phone_status(s: &Session) -> PhoneStatus {
     out.telephone = s.telephone();
     out.compass = compass_view(compass(s));
     out.second_core_ms = s.inspect_first(names::SECOND_CORE, second_core_ms);
+    out.dsp_left_out = s.left_out();
     out
 }
 

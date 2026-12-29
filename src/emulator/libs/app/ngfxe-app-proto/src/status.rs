@@ -215,6 +215,12 @@ pub struct PhoneStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub second_core_ms: Option<u64>,
+    /// How often a DSP of the phone has left out an instruction whose effect ngfxe does not know: a sound or a film may
+    /// be wrong then. It counts since the phone's start, and a snapshot keeps the count. Omitted while it has left out
+    /// none. It sends no status by itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub dsp_left_out: Option<u64>,
 }
 
 /// What the host has done for the phone's internet: the launchers' status.
@@ -248,6 +254,19 @@ pub fn dim_factor(powered: bool, display_light: u8) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What few phones have is in no other phone's status: a page finds the field only where there is something to say.
+    #[test]
+    fn a_status_leaves_out_what_the_phone_has_not() {
+        let fields = |s: &PhoneStatus| serde_json::to_value(s).expect("JSON");
+        let plain = fields(&PhoneStatus::default());
+        assert!(plain.get("dsp_left_out").is_none() && plain.get("second_core_ms").is_none());
+        let s = PhoneStatus {
+            dsp_left_out: Some(3),
+            ..PhoneStatus::default()
+        };
+        assert_eq!(fields(&s)["dsp_left_out"], 3);
+    }
 
     #[test]
     fn the_screen_dims_with_its_light() {

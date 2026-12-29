@@ -120,6 +120,14 @@ impl Session {
             .unwrap_or(self.options.net.cell.settings)
     }
 
+    /// How often the phone's DSPs have left out an instruction whose effect is not known ([`PhoneIo::left_out`]): a
+    /// sound or a film may be wrong then. It counts since the machine's start, also in one opened from a snapshot: the
+    /// count is part of it. `None` while they have left out none.
+    #[must_use]
+    pub fn left_out(&self) -> Option<u64> {
+        sum_left_out(self.assembled.machine.nodes().iter().map(AnyNode::left_out))
+    }
+
     /// The phone's own connections that the host carries (`Event::RelayAsk`), by id, as the machine has them now. After a
     /// load, or a start from a snapshot, the host has none of them: a frontend answers each with
     /// `RelayFailure::Gone`, or the phone waits for it until its idle limit.
@@ -213,6 +221,11 @@ impl Session {
     }
 }
 
+/// The sum of the nodes' counts ([`Session::left_out`]); `None` for nothing left out, and where no node counts.
+fn sum_left_out(nodes: impl Iterator<Item = Option<u64>>) -> Option<u64> {
+    Some(nodes.flatten().fold(0, u64::saturating_add)).filter(|n| *n > 0)
+}
+
 /// Whether the plug key of `function` is in on `panel`, as the part its level shows (the supply's charger, the
 /// headset's presence, the SIM holder's card, the USB connector's cable). `false` for a function no part shows.
 fn plugged(function: KeyFunction, panel: &Panel) -> bool {
@@ -251,6 +264,15 @@ fn attached_on(connectors: &'static [Connector], panel: &Panel) -> Vec<(&'static
 mod tests {
     use super::*;
     use ngfxe_emu_core::surface::{Headset, Supply};
+
+    /// The nodes' counts are one; a node that counts none, and a count of 0, say nothing.
+    #[test]
+    fn what_is_left_out_is_told_once_there_is_something() {
+        let sum = |nodes: &[Option<u64>]| sum_left_out(nodes.iter().copied());
+        assert_eq!([sum(&[]), sum(&[None]), sum(&[None, Some(0)])], [None; 3]);
+        assert_eq!(sum(&[None, Some(3)]), Some(3));
+        assert_eq!(sum(&[Some(2), Some(3)]), Some(5));
+    }
 
     /// What is attached is read from the panel (the charger by the supply, a headset by its part, the SIM card by its
     /// holder), on the reference boards' three connectors, in order.

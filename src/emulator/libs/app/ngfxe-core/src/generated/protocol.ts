@@ -5861,7 +5861,13 @@ compass: CompassView,
  * How long a processor of the phone has run on a second core of the host's, machine time in milliseconds; omitted
  * where none has. It sends no status by itself.
  */
-second_core_ms?: number, };
+second_core_ms?: number,
+/**
+ * How often a DSP of the phone has left out an instruction whose effect ngfxe does not know: a sound or a film may
+ * be wrong then. It counts since the phone's start, and a snapshot keeps the count. Omitted while it has left out
+ * none. It sends no status by itself.
+ */
+dsp_left_out?: number, };
 
 /**
  * What the host's file dialog is for ([`Command::Pick`]): the page's pickers ([`Capability::Import`], bytes copied
