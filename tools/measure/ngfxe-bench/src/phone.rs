@@ -22,7 +22,7 @@ use ngfxe_node_omap1::mpu_xlat_setup::{MpuXlatMode, MpuXlatSetup};
 pub(crate) const MS: u64 = 26_000;
 
 /// The names of [`Timed::counts`]' columns.
-pub(crate) const COLUMNS: [&str; 17] = [
+pub(crate) const COLUMNS: [&str; 19] = [
     "general",
     "plain batches",
     "plain steps",
@@ -40,14 +40,18 @@ pub(crate) const COLUMNS: [&str; 17] = [
     "writes",
     "irqs",
     "swis",
+    "engine dsp insns",
+    "loud samples",
 ];
 
 /// The phone, its counts at the last second, and the room of its last copy.
 pub(crate) struct Timed {
     a: Box<Assembled>,
     r: BasicRunner,
-    was: [u64; 17],
+    was: [u64; 19],
     copy: Vec<u8>,
+    /// The samples it played that are not near silence.
+    loud: u64,
 }
 
 /// No sections beside the machine's own.
@@ -58,17 +62,44 @@ impl SectionSource for Alone {
 }
 
 impl Timed {
-    /// The phone of the modem image `nor` and the engine's DiskOnChip `nand`, `keys` (`MS:NAME[:HOLD]`, by commas;
-    /// `lid0` and `lid1`) queued.
-    pub(crate) fn open(nor: Vec<u8>, nand: Vec<u8>, keys: &str, spawn: Option<Spawner>) -> Result<Timed, String> {
+    /// The phone of the modem image `nor` and the engine's DiskOnChip `nand`, with the memory card `card` in its slot,
+    /// `keys` (`MS:NAME[:HOLD]`, by commas; `lid0` and `lid1`) queued. With the modem's clock `rtc` (its seconds and three
+    /// alarm registers) `nor` is a kept phone's flash, started a minute after it was kept.
+    pub(crate) fn open(
+        nor: Vec<u8>,
+        nand: Vec<u8>,
+        card: Option<Vec<u8>>,
+        rtc: &str,
+        keys: &str,
+        spawn: Option<Spawner>,
+    ) -> Result<Timed, String> {
         let mut o = SessionOptions::default();
-        o.media.image = Some(ImageSource::Firmware(HostPath(String::from("modem"))));
+        let path = HostPath(String::from("modem"));
+        o.media.image = Some(if rtc.is_empty() {
+            ImageSource::Firmware(path)
+        } else {
+            ImageSource::Flash(path)
+        });
+        let clock: Vec<u64> = rtc.split_whitespace().filter_map(|v| v.parse().ok()).collect();
+        let clock = match clock[..] {
+            [s, m, h, c] => Some(ngfxe_emu_proto::common::RtcState {
+                seconds: s + 60,
+                mar: m as u8,
+                har: h as u8,
+                cal: c as u8,
+            }),
+            [] => None,
+            _ => return Err(format!("not a clock: {rtc}")),
+        };
         o.run.interactive = true;
         o.machine.dsp = DspChoice::Lle;
+        let media = [("ape.nand", Some(nand)), ("ape.mmc", card)];
+        let given = |(slot, bytes): (&str, Option<Vec<u8>>)| Some((MediaSlot(String::from(slot)), Ok(bytes?)));
         let inputs = SessionInputs {
             image: Some(Ok(nor)),
-            media: vec![(MediaSlot(String::from("ape.nand")), Ok(nand))],
+            media: media.into_iter().filter_map(given).collect(),
             spawn,
+            rtc: clock.map(|c| Ok(Some(c))),
             ..SessionInputs::default()
         };
         let mut s = Session::open(o, inputs).map_err(|e| format!("{:#?}", e.lines))?;
@@ -112,20 +143,52 @@ impl Timed {
                 );
                 continue;
             }
+            // `penX.Y`: a touch on the display
+            if let Some((x, y)) = name.strip_prefix("pen").and_then(|p| p.split_once('.')) {
+                let n = |v: &str| v.parse::<u16>().map_err(|e| format!("{one}: {e}"));
+                let (x, y) = (n(x)?, n(y)?);
+                for (at, down) in [(at, true), (at + hold, false)] {
+                    let surface = ngfxe_node_omap1::keys::GLASS;
+                    push(
+                        at,
+                        Input::Pointer {
+                            surface,
+                            contact: 0,
+                            x,
+                            y,
+                            down,
+                        },
+                    );
+                }
+                continue;
+            }
             let id = board
                 .keys
                 .keys
                 .iter()
                 .position(|k| k.name == *name)
                 .ok_or(format!("no key {name}"))? as u16;
-            push(at, Input::Key { id, down: true });
-            push(at + hold, Input::Key { id, down: false });
+            // a key wired to the modem, as the power key is
+            let to_modem = board.keys.keys[usize::from(id)].wires.iter().any(|w| w.0 == "cmt");
+            for (at, down) in [(at, true), (at + hold, false)] {
+                a.machine.push_input(InputEvent {
+                    at,
+                    node: NodeId(u8::from(!to_modem)),
+                    input: Input::Key { id, down },
+                    from: InputFrom::Script,
+                    wake: None,
+                });
+            }
         }
         let mut t = Timed {
             a,
-            r: BasicRunner::default(),
-            was: [0; 17],
+            r: BasicRunner {
+                keep_pcm: true,
+                ..BasicRunner::default()
+            },
+            was: [0; 19],
             copy: Vec::new(),
+            loud: 0,
         };
         t.was = t.now();
         Ok(t)
@@ -152,6 +215,24 @@ impl Timed {
             AnyNode::Omap1(e) => e.set_mpu_xlat(mode, MpuXlatSetup::default()),
             _ => Err(String::from("no engine")),
         }
+    }
+
+    /// The engine's DSP runs translated blocks (`on`) or its interpreter alone (`off`).
+    pub(crate) fn dsp_xlat(&mut self, mode: &str) -> Result<(), String> {
+        let on = match mode {
+            "off" => false,
+            "on" => true,
+            other => return Err(format!("--dsp-xlat {other}: on or off")),
+        };
+        match self.a.machine.node_mut(1) {
+            AnyNode::Omap1(e) => e.set_dsp_xlat(on),
+            _ => Err(String::from("no engine")),
+        }
+    }
+
+    /// What the DSP's translator did, as lines.
+    pub(crate) fn dsp_xlat_report(&self) -> Option<String> {
+        self.engine()?.dsp_xlat_report()
     }
 
     /// What the engine's translator did, as lines, and the runs it compared and found different.
@@ -193,7 +274,9 @@ impl Timed {
 
     /// Runs to the phone's step `to`.
     pub(crate) fn run(&mut self, to: u64) -> Result<(), String> {
-        match self.a.machine.run(&mut self.r, to) {
+        let stop = self.a.machine.run(&mut self.r, to);
+        self.loud += self.r.pcm.drain(..).filter(|v| v.unsigned_abs() > 64).count() as u64;
+        match stop {
             RunStop::Reached => Ok(()),
             other => Err(format!("stopped at step {}: {other:?}", self.steps())),
         }
@@ -216,7 +299,7 @@ impl Timed {
         format!("{:016X}", ngfxe_digest::fnv::fnv1a64_of(&self.copy))
     }
 
-    fn now(&self) -> [u64; 17] {
+    fn now(&self) -> [u64; 19] {
         let s = self.a.machine.stats();
         let mut n = [
             s.general_steps,
@@ -236,10 +319,22 @@ impl Timed {
             0,
             0,
             0,
+            0,
+            self.loud,
         ];
         if let Some(AnyNode::Omap1(e)) = self.a.machine.nodes().get(1) {
             let (c, k, v) = (e.core().census(), e.core().counts(), e.fab().view.counters());
-            n[10..].copy_from_slice(&[c.insns, c.units, c.fold, v.n_reads, v.n_writes, k.irq + k.fiq, k.swi]);
+            let dsp = e.fab().dsp.as_ref().map_or(0, |d| d.instret());
+            n[10..18].copy_from_slice(&[
+                c.insns,
+                c.units,
+                c.fold,
+                v.n_reads,
+                v.n_writes,
+                k.irq + k.fiq,
+                k.swi,
+                dsp,
+            ]);
         }
         n
     }
@@ -296,13 +391,13 @@ fn clock() -> String {
     }
 }
 
-/// `phone NOR NAND --to SECONDS [--keys LIST] [--shots FOLDER] [--copies SECONDS,...] [--every-access]
-/// [--pages SECONDS,...] [--mpu-xlat on|off|check]`: each second of the phone's time with the host's clock at its end,
+/// `phone NOR NAND --to SECONDS [--card FILE] [--rtc "SECONDS MAR HAR CAL"] [--keys LIST] [--shots FOLDER] [--copies SECONDS,...] [--every-access]
+/// [--pages SECONDS,...] [--mpu-xlat on|off|check] [--dsp-xlat on|off]`: each second of the phone's time with the host's clock at its end,
 /// the machine's thread's and the whole process's processor time, and the counts. The pictures are kept and the copies
 /// of the machine timed between the seconds, three at each of `--copies`, with the sum of its whole state.
 /// `--every-access` lets no access go on without a device phase. `--pages` shows how the engine's software maps its
 /// memory and where its MPU runs ([`crate::pages`]). `--mpu-xlat` says how the engine's MPU runs ([`Timed::mpu_xlat`]);
-/// a run found different fails the command.
+/// a run found different fails the command. `--dsp-xlat` says how its DSP runs ([`Timed::dsp_xlat`]).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn main(args: &[String]) -> Result<(), String> {
     let value = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
@@ -319,6 +414,8 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
     let mut t = Timed::open(
         read(nor)?,
         read(nand)?,
+        value("--card").map(|c| read(&c)).transpose()?,
+        &value("--rtc").unwrap_or_default(),
         &value("--keys").unwrap_or_default(),
         Some(spawn),
     )?;
@@ -327,6 +424,9 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
     }
     if let Some(mode) = value("--mpu-xlat") {
         t.mpu_xlat(&mode)?;
+    }
+    if let Some(mode) = value("--dsp-xlat") {
+        t.dsp_xlat(&mode)?;
     }
     let cpu = || {
         let ns = |n: Option<u64>| n.unwrap_or(0) as f64 / 1e6;
@@ -376,6 +476,9 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
         "MEMORY {}",
         status.lines().find(|l| l.starts_with("VmHWM")).unwrap_or("not known")
     );
+    if let Some(lines) = t.dsp_xlat_report() {
+        println!("the DSP's:\n{lines}");
+    }
     if let Some((lines, checks)) = t.mpu_xlat_report() {
         println!("{lines}");
         if let Some((ran, differ @ 1..)) = checks {

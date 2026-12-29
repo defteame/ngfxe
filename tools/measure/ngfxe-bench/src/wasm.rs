@@ -381,14 +381,15 @@ pub struct Phone(crate::phone::Timed);
 #[cfg(feature = "upp-omap1")]
 #[wasm_bindgen]
 impl Phone {
-    /// The phone of the modem image `nor` and the engine's DiskOnChip `nand`, `keys` queued.
+    /// The phone of the modem image `nor` and the engine's DiskOnChip `nand`, with the memory card `card` in its slot,
+    /// `keys` queued.
     ///
     /// # Errors
     ///
     /// The session's refusal, or a key that is none, as a JavaScript error.
     #[wasm_bindgen(constructor)]
-    pub fn new(nor: Vec<u8>, nand: Vec<u8>, keys: &str) -> Result<Phone, JsError> {
-        crate::phone::Timed::open(nor, nand, keys, None)
+    pub fn new(nor: Vec<u8>, nand: Vec<u8>, keys: &str, card: Option<Vec<u8>>, rtc: &str) -> Result<Phone, JsError> {
+        crate::phone::Timed::open(nor, nand, card, rtc, keys, None)
             .map(Phone)
             .map_err(|e| JsError::new(&e))
     }
@@ -400,6 +401,21 @@ impl Phone {
     /// Another word, or no translator here.
     pub fn mpu_xlat(&mut self, mode: &str) -> Result<(), JsError> {
         self.0.mpu_xlat(mode).map_err(|e| JsError::new(&e))
+    }
+
+    /// How the engine's DSP runs: `on` or `off`.
+    ///
+    /// # Errors
+    ///
+    /// Another word, or no translator here.
+    pub fn dsp_xlat(&mut self, mode: &str) -> Result<(), JsError> {
+        self.0.dsp_xlat(mode).map_err(|e| JsError::new(&e))
+    }
+
+    /// What the DSP's translator did, nothing without one.
+    #[must_use]
+    pub fn dsp_xlat_report(&self) -> Option<String> {
+        self.0.dsp_xlat_report()
     }
 
     /// What the engine's translator did, nothing without one.
