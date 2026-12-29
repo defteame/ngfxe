@@ -25,7 +25,7 @@ use ngfxe_emu_core::{
 };
 
 use crate::device::{BusFault, BusFaultKind, DevId, DeviceSet};
-use crate::order::{Be32, ByteOrder, Order, crossed};
+use crate::order::{Be32, ByteOrder, Order};
 use crate::store::Stores;
 use crate::view::{Region, View, kind};
 
@@ -278,7 +278,7 @@ impl<D: DeviceSet + ?Sized, O: BusObserver + ?Sized, B: ByteOrder> Bus<'_, D, O,
         let a = eff_addr(r, addr) & !align;
         // a crossed window: the cell's other end, in the backing's order
         if let Some(o) = self.crossed_at(i, a) {
-            return match self.backed(i, crossed(a, u32::from(w.bytes())), usize::from(w.bytes())) {
+            return match self.backed(i, o.crossed(a, u32::from(w.bytes())), usize::from(w.bytes())) {
                 None => 0,
                 Some(b) => o.load(b),
             };
@@ -330,12 +330,12 @@ impl<D: DeviceSet + ?Sized, O: BusObserver + ?Sized, B: ByteOrder> Bus<'_, D, O,
     }
 
     /// A store into a crossed window ([`crate::Region::layout`]): lands as [`Bus::wr_target`] does, with the value laid
-    /// in the backing's order `o` at the cell's other end ([`crossed`]).
+    /// in the backing's order `o` at the cell's other end ([`Order::crossed`]).
     #[cold]
     #[inline(never)]
     fn wr_crossed(&mut self, ac: &AccessCtx, ri: u8, addr: u32, w: Width, value: u32, o: Order) {
         let r = &self.cur().region[usize::from(ri)];
-        let a = crossed(eff_addr(r, addr), u32::from(w.bytes()));
+        let a = o.crossed(eff_addr(r, addr), u32::from(w.bytes()));
         let laid = o.lay(value);
         self.land(ac, ri, addr, a, o.lanes(&laid, usize::from(w.bytes())));
     }
@@ -436,11 +436,7 @@ impl<D: DeviceSet + ?Sized, O: BusObserver + ?Sized, B: ByteOrder> Bus<'_, D, O,
             let r = &v.region[usize::from(ri)];
             let e = eff_addr(r, at);
             // a crossed window's byte at the cell's other end
-            let e = if self.crossed_at(ri, e).is_some() {
-                crossed(e, 1)
-            } else {
-                e
-            };
+            let e = self.crossed_at(ri, e).map_or(e, |o| o.crossed(e, 1));
             match self.backed(ri, e, 1) {
                 Some(b) => *o = b[0],
                 None => return false,

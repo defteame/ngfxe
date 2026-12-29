@@ -115,10 +115,11 @@ impl Does {
 /// The blocks whose registers are kept, in [`Side::kept`]'s order.
 pub static KEPT: [&latches::Block; 4] = [&dsp::EMIF, &dsp::ICACHE, &dsp::INTERFACE, &dsp::UART_SWITCH];
 
-/// The section's version.
-pub const STATE_VERSION: u32 = 1;
-/// The section's leaf: what of the subsystem is no block's own.
-pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("dsp", STATE_VERSION);
+/// The section's version (2: the subsystem's RAM in the DSP's order, whatever the port does).
+pub const STATE_VERSION: u32 = 2;
+/// The section's leaf: what of the subsystem is no block's own. It reads version 1, whose machine had the RAM as the
+/// MPU's port gave it ([`State::given`]).
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("dsp", STATE_VERSION).reading_from(1);
 
 /// The DSP subsystem's state that is no block's own.
 #[derive(ngfxe_emu_state::Visit, Clone, Debug, PartialEq, Eq)]
@@ -151,6 +152,10 @@ pub struct State {
     /// Whether the MPU's port exchanges the bytes of its memory's halfwords.
     #[state]
     pub swapped: bool,
+    /// Read from version 1 with the port giving values: the RAM read beside it has each halfword's bytes exchanged, until
+    /// the machine is whole ([`State::read`]).
+    #[skip(transient)]
+    pub given: bool,
     /// The reads of its boot ROM's words that are not known, since the machine's start.
     #[state]
     pub rom_gaps: u32,
@@ -160,6 +165,14 @@ pub struct State {
     /// The first one's address.
     #[state]
     pub left_first: u32,
+}
+
+impl State {
+    /// Reads or writes the section.
+    pub fn read(&mut self, v: &mut dyn ngfxe_emu_core::Visitor) {
+        ngfxe_emu_core::Visit::visit(self, v);
+        self.given = v.saved_version() == Some(1) && !self.swapped;
+    }
 }
 
 impl Default for State {
@@ -175,6 +188,7 @@ impl Default for State {
             seen: 0,
             // the port's register exchanges a memory access's bytes out of a reset
             swapped: true,
+            given: false,
             rom_gaps: 0,
             left_out: 0,
             left_first: 0,

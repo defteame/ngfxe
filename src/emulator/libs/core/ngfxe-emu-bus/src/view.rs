@@ -178,8 +178,8 @@ pub struct Region {
     pub alias_delta: i32,
     /// Its name.
     pub name: &'static str,
-    /// The order of its backing's 32-bit cells where it differs from the view's: a crossed window ([`crate::order`]),
-    /// such as a little-endian processor's window onto big-endian 16-bit words. `None` means the view's order.
+    /// The order of its backing's cells where it differs from the view's: a crossed window ([`crate::order`]), such as
+    /// a little-endian processor's window onto big-endian 16-bit words. `None` means the view's order.
     /// Wiring, not state: the `space` section saves the backing's bytes as they are.
     pub layout: Option<Order>,
 }

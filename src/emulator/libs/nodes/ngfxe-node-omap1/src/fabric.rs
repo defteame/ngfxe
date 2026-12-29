@@ -228,7 +228,7 @@ impl Fab {
         IrqInputs(irq | fiq)
     }
 
-    /// `len` bytes at the physical address `pa`, if one memory holds them all.
+    /// `len` bytes at the physical address `pa` as the memory holds them, if one holds them all.
     #[must_use]
     pub fn peek(&self, pa: u32, len: u32) -> Option<&[u8]> {
         memory(&self.view, &self.stores, pa, len)
@@ -854,6 +854,12 @@ impl Fab {
         self.restarted = false;
         self.dsp_missed = None;
         self.places = Pages::default();
+        self.dsp_window();
+        if core::mem::take(&mut self.d.side.s.given) {
+            for [a, b] in self.stores.bytes_mut(self.dsp_ram).as_chunks_mut::<2>().0 {
+                core::mem::swap(a, b);
+            }
+        }
         (self.due, self.devs_due) = (Time::ZERO, Time::ZERO);
         self.fetch.id = u32::MAX;
     }

@@ -31,7 +31,7 @@ pub mod words;
 pub use bus::{Bus, BusObserver, MasterPort, NoObserver};
 pub use device::{BusFault, BusFaultKind, DevId, Device, DeviceSet};
 pub use medium::{MEDIUM_SECTION, MEDIUM_STATE_VERSION, MediumState};
-pub use order::{Be32, ByteOrder, Le, Order, crossed};
+pub use order::{Be32, ByteOrder, Le, Order};
 pub use regfile::{Contract, RegRead, RegRow, RegSpec, RegTable, RegWrite, Slot};
 // the fidelity ladder, for `Device::FIDELITY` and a register row's rung
 pub use ngfxe_emu_core::{Fidelity, Rung};

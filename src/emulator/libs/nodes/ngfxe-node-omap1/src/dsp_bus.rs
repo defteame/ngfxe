@@ -8,10 +8,11 @@
 //! Everything between leaves the subsystem through the DSP's memory management unit, which the MPU programs, into the
 //! chip's map; where that is a memory of the chip the access is made, a device's register is refused.
 //!
-//! **Byte order.** A store here holds the bytes as the MPU sees them. The DSP's word at a word address is the MPU's
-//! halfword at the same place, or that with its bytes exchanged, as two registers say: the MPU's port for the
-//! subsystem's RAM ([`crate::dsp::State::swapped`]), the traffic controller's `ENDIANISM` for the rest
-//! ([`Order`]). An instruction fetch leaves the subsystem as 32 bits.
+//! **Byte order.** The subsystem's RAM holds the DSP's words most significant byte first, whatever the MPU's port does:
+//! the MPU's halfword at the same place is the DSP's word, or that with its bytes exchanged, as the port's register says
+//! ([`crate::dsp::State::swapped`], `Fab::dsp_window`). The other stores hold the bytes as the MPU sees them, and the
+//! traffic controller's `ENDIANISM` says how a word of the DSP's lies there ([`Order`]). An instruction fetch leaves
+//! the subsystem as 32 bits.
 //!
 //! **The DMA** moves its elements over the same memory and ports (`Fab::dsp_element`), each address at the port it
 //! belongs to.
@@ -33,7 +34,7 @@ use ngfxe_ip_tiku::hwe::{self, Flow};
 use crate::dsp::{CPU_DOMAIN, DOMAINS};
 use crate::dsp_run::Core;
 use crate::fabric::Fab;
-use crate::map::{DSP_CLKM, TRAFFIC};
+use crate::map::{DSP_CLKM, DSP_MEMORY, MEMORIES, TRAFFIC};
 
 /// The subsystem's RAM: the dual-access 64 KiB and the single-access 96 KiB behind them.
 pub const RAM: u32 = 160 << 10;
@@ -148,16 +149,25 @@ impl Fab {
         }
     }
 
-    /// The bytes of the subsystem's RAM exchanged in each halfword, where the MPU's port begins or ends to exchange
-    /// them: the DSP's words stay what they are, the MPU sees them the other way.
+    /// The MPU's port exchanges the bytes of the subsystem's RAM's halfwords or not, as its register `ctrl` says: the
+    /// DSP's words stay what they are, the MPU sees them the other way.
     pub(crate) fn dsp_port_order(&mut self, ctrl: u32) {
         // `BYTE_SWAP`: 10 all accesses, 11 the memory's alone [C:doc: SPRU890A table 90]
-        let swapped = ctrl >> 17 & 1 != 0;
-        if swapped != self.d.side.s.swapped {
-            self.d.side.s.swapped = swapped;
-            for [a, b] in self.stores.bytes_mut(self.dsp_ram).as_chunks_mut::<2>().0 {
-                core::mem::swap(a, b);
-            }
+        self.d.side.s.swapped = ctrl >> 17 & 1 != 0;
+        self.dsp_window();
+    }
+
+    /// The MPU's window on the subsystem's RAM reads its bytes as they lie, or each halfword with its value, as the
+    /// port is set. Wiring, not state: said again after a load.
+    pub(crate) fn dsp_window(&mut self) {
+        let layout = (!self.d.side.s.swapped).then_some(ngfxe_emu_bus::Order::Be16);
+        let Some(i) = self.view.region_at(MEMORIES[DSP_MEMORY].base) else {
+            return;
+        };
+        if self.view.region(i).is_some_and(|r| r.layout != layout)
+            && let Some(r) = self.view.region_mut(i)
+        {
+            r.layout = layout;
         }
     }
 
@@ -194,7 +204,7 @@ impl Fab {
     /// Where the DSP's word at byte `b` lies, and what exchanges its bytes.
     fn dsp_word(&mut self, b: u32, write: bool) -> Result<(StoreId, u32, u32), BusFault> {
         if b < RAM {
-            return Ok((self.dsp_ram, b, u32::from(!self.d.side.s.swapped)));
+            return Ok((self.dsp_ram, b, 0));
         }
         if self.dsp_rom(b) {
             return Err(BusFault::Unmapped);
@@ -419,7 +429,7 @@ impl C55xBus for Fab {
         for (n, out) in buf.iter_mut().enumerate() {
             let b = addr.wrapping_add(n as u32) & 0xFF_FFFF;
             let (store, at) = if b < RAM {
-                (self.dsp_ram, b ^ u32::from(!self.d.side.s.swapped))
+                (self.dsp_ram, b)
             } else if self.dsp_rom(b) {
                 return n;
             } else {

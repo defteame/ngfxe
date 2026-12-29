@@ -35,6 +35,7 @@ const TICKS: u32 = RAM + 0x400;
 const RSTCT1: u32 = 0xFFFE_CE10;
 const SYSST: u32 = 0x18;
 const BOOT: u32 = 0xFFFE_C918;
+const PORT: u32 = 0xFFFE_C900;
 const MMU: u32 = 0xFFFE_D200;
 const MAILBOX: u32 = 0xFFFC_F000;
 /// The MPU's first interrupt handler: its requests, and the setting of source 10, the DSP's first mailbox.
@@ -44,8 +45,10 @@ const SOURCE_10: u32 = REQUESTS + 0x44;
 const MASKS: u32 = REQUESTS + 0x04;
 const CLOCKS: u32 = 0xFFFE_CE00;
 
-/// The DSP's program from its byte address `0x10000`, where boot mode 5 goes.
+/// The DSP's program from its byte address `0x10000`, where boot mode 5 goes. As the phones' it leaves the mode of the
+/// older family's core, which a reset sets and in which the core is interpreted.
 const START: &[u8] = &[
+    0x46, 0x52, // BCLR C54CM
     0xFB, 0x92, 0x01, 0x08, 0x98, // MOV #0108h, mmap(@IVPD): the vectors at 0x10800
     0xFB, 0x00, 0x01, 0x20, 0x98, // MOV #0120h, mmap(@IER0): mailbox 1 and timer 3
     0xFB, 0x51, 0x00, 0x01, 0x00, 0x01, // MOV #1, port(#0001h): IDLE stops the core alone
@@ -85,7 +88,8 @@ const ON_MAIL_LATE: &[u8] = &[
 const UNKNOWN: &[u8] = &[
     0xF7, 0x31, 0x00, 0x01, 0x00, 0x02, 0x00, // ADD #1, *(#000200h)
     0x16, 0x04, 0x01, // MOV #40h, MDP05
-    0x06, 0xFF, 0xF3, // B to the start
+    0x46, 0x52, // BCLR C54CM
+    0x06, 0xFF, 0xF1, // B to the start
 ];
 /// Where the three bytes are, as the DSP has it.
 const UNKNOWN_AT: u32 = 0x1_0007;
@@ -118,6 +122,7 @@ const EVER: u16 = ONCE | 0x0300;
 /// type and the ports `csdp` names, with an interrupt at the block's end.
 fn copies(csdp: u16, to: u32, ccr: u16) -> Vec<u8> {
     let mut code = vec![
+        0x46, 0x52, // BCLR C54CM
         0xFB, 0x92, 0x01, 0x08, 0x98, // MOV #0108h, mmap(@IVPD)
         0xFB, 0x00, 0x02, 0x00, 0x98, // MOV #0200h, mmap(@IER0): the DMA's channel 1
     ];
@@ -276,6 +281,15 @@ fn node_beside(mpu: Mpu, program: &[u8], counted: u8, mapped: bool) -> Omap1Node
     poke(&mut n, RSTCT1, 6);
     poke(&mut n, SOURCE_10, 2);
     poke(&mut n, MASKS, !(1 << 10));
+    settle(&mut n);
+    n
+}
+
+/// `n` with the MPU's port giving halfwords their values, as the phones' software sets it: `BYTE_SWAP` off.
+fn by_value(mut n: Omap1Node) -> Omap1Node {
+    let at = Origin::default();
+    let ctrl = n.fab_mut().read32(PORT, &at).value;
+    let _ = n.fab_mut().write32(PORT, ctrl & !(3 << 16), &at);
     settle(&mut n);
     n
 }
@@ -691,10 +705,49 @@ const STARTS: [fn(Mpu) -> Omap1Node; 4] = [
     leaving,
 ];
 
-/// Each of them beside an MPU that polls and beside one that sleeps or waits.
+/// Each of them beside an MPU that polls and beside one that sleeps or waits, whose port exchanges bytes and does not.
 fn starts() -> impl Iterator<Item = impl Fn() -> Omap1Node> {
-    let each = |start: fn(Mpu) -> Omap1Node| [Mpu::Polls, Mpu::Sleeps, Mpu::Waits].map(|mpu| move || start(mpu));
+    let ways = [
+        (Mpu::Polls, false),
+        (Mpu::Sleeps, false),
+        (Mpu::Polls, true),
+        (Mpu::Waits, true),
+    ];
+    let each = move |start: fn(Mpu) -> Omap1Node| {
+        ways.map(|(mpu, values)| {
+            move || {
+                let n = start(mpu);
+                if values { by_value(n) } else { n }
+            }
+        })
+    };
     STARTS.into_iter().flat_map(each)
+}
+
+/// The words of the DSP's at the memory's bytes 1, 2, 3 and on, as the MPU's port gives and takes them.
+#[test]
+fn the_port_exchanges_a_halfword_s_bytes_or_not() {
+    const AT: u32 = RAM + 0x1_2000;
+    let o = Origin::default();
+    let reads = |n: &mut Omap1Node| {
+        let f = n.fab_mut();
+        [
+            f.read8(AT, &o).value,
+            f.read8(AT + 1, &o).value,
+            f.read16(AT + 2, &o).value,
+            f.read32(AT + 4, &o).value,
+        ]
+    };
+    let mut n = node(true);
+    assert_eq!(reads(&mut n), [1, 2, 0x0403, 0x0807_0605]);
+    let mut n = by_value(n);
+    assert_eq!(reads(&mut n), [2, 1, 0x0304, 0x0708_0506]);
+    let f = n.fab_mut();
+    let _ = f.write16(AT, 0x1234, &o);
+    let _ = f.write8(AT + 2, 0x5A, &o);
+    let _ = f.write32(AT + 4, 0x5678_9ABC, &o);
+    let words = [0x12, 0x34, 0x03, 0x5A, 0x9A, 0xBC, 0x56, 0x78];
+    assert_eq!(n.fab().peek(AT, 8), Some(&words[..]));
 }
 
 #[test]
@@ -725,6 +778,47 @@ fn the_cuts_of_a_run_do_not_change_the_two() {
             }
         }
         same(&mut whole, &mut cut);
+    }
+}
+
+/// A node saved while the DSP's RAM lay as the MPU's port gave it: the DSP's section has version 1, and where the port
+/// gives halfwords their values the RAM's bytes are exchanged in each. It goes on as the one it was.
+#[test]
+fn a_node_of_the_first_version_has_its_memory_put_in_order() {
+    for given in [false, true] {
+        let start = || {
+            let n = node_beside(Mpu::Sleeps, PAST_THE_PAGE, 8, true);
+            if given { by_value(n) } else { n }
+        };
+        let (mut a, mut b) = (start(), start());
+        run(&mut a, Time(ms(2).0 + 777));
+        assert_eq!(a.fab().d.side.s.swapped, !given);
+        let ram = a.fab().peek(RAM, 160 << 10).unwrap().to_vec();
+        let mut as_given = ram.clone();
+        if given {
+            as_given.as_chunks_mut::<2>().0.iter_mut().for_each(|w| w.reverse());
+        }
+        let mut found = 0;
+        for (i, (name, mut s)) in saved(&mut a).into_iter().enumerate() {
+            if let Some(at) = s.windows(ram.len()).position(|w| w == ram) {
+                s[at..at + ram.len()].copy_from_slice(&as_given);
+                found += 1;
+            }
+            let mut r = Loader::new("a node's section", &s);
+            if name == "dsp" {
+                r = r.of_version(1);
+                found += 1;
+            }
+            b.visit_section(i, &mut r);
+            assert_eq!((r.remaining(), r.into_error()), (0, None));
+        }
+        assert_eq!(found, 2, "the RAM and the DSP's section");
+        b.loaded();
+        for t in [ms(3), ms(5)] {
+            run(&mut a, t);
+            run(&mut b, t);
+            same(&mut a, &mut b);
+        }
     }
 }
 

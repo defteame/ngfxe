@@ -11,9 +11,10 @@
 //!
 //! A region's backing may be laid in the other order's 32-bit cells ([`crate::Region::layout`]): a little-endian
 //! processor's window onto a memory of big-endian 16-bit words, read as big-endian cells with the even word high (a
-//! C55x's long-word order). An access of `n` bytes at `A` then reads the backing at [`crossed`]`(A, n)` in the
-//! backing's order, so the halfword at `A` is the 16-bit word `(A ^ 2) / 2`, intact. Only a view whose order
-//! [`ByteOrder::CROSSES`] holds such a crossed window.
+//! C55x's long-word order). An access of `n` bytes at `A` then reads the backing at [`Order::crossed`]`(A, n)` in the
+//! backing's order, so the halfword at `A` is the 16-bit word `(A ^ 2) / 2`, intact. A port that converts each halfword
+//! by itself has cells of 16 bits ([`Order::Be16`]): the halfword at `A` is the word `A / 2`, a word its two halfwords
+//! in the view's order. Only a view whose order [`ByteOrder::CROSSES`] holds such a crossed window.
 
 /// A byte order as a value: a view's, in a report or its wiring, and a region's backing's ([`crate::Region::layout`]).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
@@ -22,6 +23,8 @@ pub enum Order {
     Be32,
     /// Little-endian: byte 0 of a word its least significant ([`Le`]).
     Le,
+    /// Big-endian halfwords, the lower one a word's less significant half: a region's backing's alone, no view's.
+    Be16,
 }
 
 mod sealed {
@@ -129,6 +132,7 @@ impl Order {
         match self {
             Order::Be32 => Be32::load(bytes),
             Order::Le => Le::load(bytes),
+            Order::Be16 => Be32::load(bytes).rotate_left(if bytes.len() == 4 { 16 } else { 0 }),
         }
     }
 
@@ -138,6 +142,7 @@ impl Order {
         match self {
             Order::Be32 => Be32::lay(value),
             Order::Le => Le::lay(value),
+            Order::Be16 => Be32::lay(value.rotate_left(16)),
         }
     }
 
@@ -147,17 +152,24 @@ impl Order {
         match self {
             Order::Be32 => Be32::lanes(laid, n),
             Order::Le => Le::lanes(laid, n),
+            // the value's low halfword lies first
+            Order::Be16 if n == 2 => &laid[..2],
+            Order::Be16 if n == 1 => &laid[1..2],
+            Order::Be16 => laid,
         }
     }
-}
 
-/// A crossed window's address: where an access of `n` bytes (1, 2 or 4) at aligned address `a` lies in a backing of
-/// the other order's 32-bit cells. The same cell, its lanes taken from the other end: `a ^ 3` for a byte, `a ^ 2` for a
-/// halfword, `a` for a word.
-#[inline]
-#[must_use]
-pub const fn crossed(a: u32, n: u32) -> u32 {
-    a ^ (4u32.wrapping_sub(n) & 3)
+    /// A crossed window's address: where an access of `n` bytes (1, 2 or 4) at aligned address `a` lies in a backing
+    /// of this order's cells. The same cell, its lanes taken from the other end: in a cell of 32 bits `a ^ 3` for a
+    /// byte, `a ^ 2` for a halfword, `a` for a word; in one of 16 bits `a ^ 1` for a byte, `a` for the others.
+    #[inline]
+    #[must_use]
+    pub const fn crossed(self, a: u32, n: u32) -> u32 {
+        a ^ match self {
+            Order::Be16 => n & 1,
+            Order::Be32 | Order::Le => 4u32.wrapping_sub(n) & 3,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -177,7 +189,7 @@ mod tests {
         assert_eq!(Le::lanes(&le, 4), [0xDD, 0xCC, 0xBB, 0xAA]);
         assert_eq!(Le::lanes(&le, 2), [0xDD, 0xCC]);
         assert_eq!(Le::lanes(&le, 1), [0xDD]);
-        for o in [Order::Be32, Order::Le] {
+        for o in [Order::Be32, Order::Le, Order::Be16] {
             let laid = o.lay(0x0102_0304);
             assert_eq!(o.load(o.lanes(&laid, 4)), 0x0102_0304);
             assert_eq!(o.load(o.lanes(&laid, 2)), 0x0304);
@@ -197,6 +209,7 @@ mod tests {
 
     #[test]
     fn a_crossed_access_takes_its_lanes_from_the_cell_s_other_end() {
+        let crossed = |a, n| Order::Be32.crossed(a, n);
         assert_eq!(
             [crossed(0, 1), crossed(1, 1), crossed(2, 1), crossed(3, 1)],
             [3, 2, 1, 0]
@@ -216,5 +229,25 @@ mod tests {
             at(0, 4),
             "the little-endian view of the cell's value"
         );
+    }
+
+    #[test]
+    fn a_cell_of_16_bits_exchanges_a_halfword_s_bytes_alone() {
+        let cells = [0x12, 0x34, 0x56, 0x78];
+        let at = |a: u32, n: u32| {
+            let x = Order::Be16.crossed(a, n) as usize;
+            Order::Be16.load(&cells[x..x + n as usize])
+        };
+        assert_eq!((at(0, 2), at(2, 2), at(0, 4)), (0x1234, 0x5678, 0x5678_1234));
+        assert_eq!([at(0, 1), at(1, 1), at(2, 1), at(3, 1)], [0x34, 0x12, 0x78, 0x56]);
+        // each store puts back what its load gave
+        for (a, n) in [(0, 1), (1, 1), (2, 1), (3, 1), (0, 2), (2, 2), (0, 4)] {
+            let (x, laid) = (Order::Be16.crossed(a, n) as usize, Order::Be16.lay(at(a, n)));
+            assert_eq!(
+                Order::Be16.lanes(&laid, n as usize),
+                &cells[x..x + n as usize],
+                "{n} at {a}"
+            );
+        }
     }
 }

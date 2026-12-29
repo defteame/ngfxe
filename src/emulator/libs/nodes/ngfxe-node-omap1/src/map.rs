@@ -206,8 +206,8 @@ pub struct Memory {
 }
 
 /// The chip's memories: the internal SRAM's 192 KiB in two windows, one after the other; the DSP's dual-access and
-/// single-access RAMs, 160 KiB, through the MPU's port into it, whose byte order's conversions are not here \[C:doc:
-/// SPRS197 tables 3-1, 3-8 and 3-9\].
+/// single-access RAMs, 160 KiB, through the MPU's port into it, whose byte order the port's register sets
+/// (`Fab::dsp_window`) \[C:doc: SPRS197 tables 3-1, 3-8 and 3-9\].
 pub static MEMORIES: [Memory; 3] = [
     Memory {
         name: "internal SRAM",
