@@ -989,6 +989,18 @@ describe("the menu's panel under a mouse", () => {
     await user.keyboard("{Enter}");
     expect(pause).toHaveFocus();
   });
+
+  it("has handed the keyboard over as the click ends, for the key that comes at once", async () => {
+    mediaLists();
+    await phone();
+    const panel = must(document.querySelector<HTMLElement>('[data-menu="expanded"]'));
+    const pause = within(panel).getByRole("button", { name: "Pause" });
+    pause.focus();
+    fireEvent.click(pause, { detail: 1 });
+    // no timer: a browser runs this before the next key
+    await Promise.resolve();
+    expect(screen.getByRole("application")).toHaveFocus();
+  });
 });
 
 describe("the status bar under the menu's drawer", () => {

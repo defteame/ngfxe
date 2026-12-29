@@ -327,20 +327,19 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   const focusStage = useCallback(() => {
     box.current?.focus({ preventScroll: true });
   }, []);
-  // after the control's own work: where that opened a window or moved the keyboard, it stays there
+  // as the click ends, before any key: the click's last listener, and behind what the control's own work draws (also
+  // for a click sent by a script). Where that work opened a window or moved the keyboard, it stays there
   useEffect(() => {
-    let after: ReturnType<typeof setTimeout> | undefined;
     const clicked = (e: MouseEvent) => {
       const control = doneWith(e);
-      clearTimeout(after);
-      after = setTimeout(() => {
-        if (control !== null && document.activeElement === control) focusStage();
+      if (control === null) return;
+      queueMicrotask(() => {
+        if (document.activeElement === control) focusStage();
       });
     };
-    document.addEventListener("click", clicked, true);
+    window.addEventListener("click", clicked);
     return () => {
-      clearTimeout(after);
-      document.removeEventListener("click", clicked, true);
+      window.removeEventListener("click", clicked);
     };
   }, [focusStage]);
   const staged = useRef(false);

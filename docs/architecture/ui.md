@@ -755,9 +755,10 @@ stage keep the same rule (`features/phone/menu/useBarMenu.ts`), and a window ope
 keyboard back as its menu would have. The phone's own windows (a call, a message) always leave it on the phone.
 
 A click on any other button, switch or link of the phone's page hands the keyboard to the phone, whose next key would be
-lost at the control (`model/input/pointerFocus.ts`). A slider, a text field, the browser of the phone's files and
-a row the arrow keys walk keep it, and so does every control worked by the keyboard. Where the control opens a window or
-moves the keyboard itself, it stays there.
+lost at the control (`model/input/pointerFocus.ts`). It does so within the click, after the control's own work, so that
+no key comes between. A slider, a text field, the browser of the phone's files and a row the arrow keys walk keep it,
+and so does every control worked by the keyboard. Where the control opens a window or moves the keyboard itself, it
+stays there.
 
 A menu that stands over the page goes once something is sent to the phone from it: a file, a message, a call, the
 operator's settings (`showPhone`). What the phone shows of it, or asks, is in view.
