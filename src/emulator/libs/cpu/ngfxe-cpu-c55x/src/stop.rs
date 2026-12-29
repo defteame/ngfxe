@@ -8,6 +8,9 @@
 //! register written); nothing continues from that state.
 //!
 //! A bus error the core raises and goes on from, as the chip does, is no stop but is told all the same ([`BusError`]).
+//!
+//! A node whose phone is to go on past the limit of this model may have the core leave such a bundle out
+//! ([`crate::Lead3::leave_out`]), where the stop allows it ([`Stop::leaves_out`]). Nothing does so unasked.
 
 use core::fmt;
 
@@ -71,6 +74,24 @@ impl Stop {
             addr,
             write: false,
             fault: BusFault::Unmapped,
+        }
+    }
+
+    /// Whether the stop is at an instruction that decodes, so its length is known, and only what it does is not: the
+    /// stops [`crate::Lead3::leave_out`] may go past. Not bytes that are no instruction, and no access, stack or vector
+    /// that failed.
+    #[must_use]
+    pub const fn leaves_out(&self) -> bool {
+        match self {
+            Stop::Unimplemented(_)
+            | Stop::Operand(_)
+            | Stop::NotInModel(_)
+            | Stop::UnknownMmr { .. }
+            | Stop::Condition(_)
+            | Stop::Pair(_)
+            | Stop::Invalid(_)
+            | Stop::Copr(_) => true,
+            Stop::Unknown(_) | Stop::Unmapped { .. } | Stop::StackConfig => false,
         }
     }
 }

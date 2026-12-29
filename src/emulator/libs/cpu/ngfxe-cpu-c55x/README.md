@@ -11,7 +11,8 @@ its code through the surface in `xlat`.
 - `Lead3<B: C55xBus>`: the core, with `Processor`, `RunOn`, the debug port and a step API. `Config::lead3()` is the
   firmware's machine (the default); `Config::rev2()` is TI's manuals' revision 2, for their conformance examples.
 - Every unknown (an undecoded form, an undeclared MMR, an access nothing decodes) stops the run with a `StopReport`,
-  never a silent no-op.
+  never a silent no-op. A node may have the core leave out an instruction that decodes and has no known effect
+  (`Lead3::leave_out`); it gets the report all the same.
 - The decoder is `ngfxe-isa-c55x`'s; the Lead3's status-bit layout comes from `ngfxe-c55x-deltas`.
 - `save`: the core's state copied in memory (`C55xSave`), for a node that runs the core ahead and may set it back.
 

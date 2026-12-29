@@ -120,6 +120,9 @@ pub struct Fab {
     pub(crate) dsp_has_rom: bool,
     /// The DSP's fetch its memory management unit refused last, and the cause.
     pub(crate) dsp_missed: Option<(u32, u16)>,
+    /// Whether the DSP leaves out an instruction whose effect its core does not know, and goes on: no state, while the
+    /// count of them is ([`State::left_out`](crate::dsp::State::left_out)).
+    pub(crate) dsp_leaves_out: bool,
     /// Where the DSP's pages lie.
     pub(crate) places: Pages,
     /// Whether the models' own lines are printed.
@@ -159,6 +162,7 @@ impl Fab {
             rom: Rom::new(),
             dsp_has_rom: true,
             dsp_missed: None,
+            dsp_leaves_out: false,
             places: Pages::default(),
             prints,
             quiet: true,

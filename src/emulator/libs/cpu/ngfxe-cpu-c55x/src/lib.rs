@@ -44,7 +44,8 @@
 //! or a row with no semantics ends the run with a [`StopReport`] naming the pc and the form, never a no-op. I/O ports
 //! are the bus's to log and latch; BERR on an undecoded access is a knob ([`Unmapped`]). One access raises the bus
 //! error as the chip does and goes on, a word read of an MMR through a soft-dual packet's `Ymem`; the bus is told of
-//! each, for the node's log ([`BusError`]).
+//! each, for the node's log ([`BusError`]). A node may ask the core to go past an instruction whose effect is unknown
+//! ([`Lead3::leave_out`]); as built, nothing does.
 //!
 //! `no_std` + `alloc`; no host access, no global state, no floating point, no `usize` in state.
 

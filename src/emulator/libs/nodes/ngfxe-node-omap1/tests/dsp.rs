@@ -2,15 +2,17 @@
 
 //! The chip's DSP runs small programs beside the MPU: it starts where its boot mode says, its timer wakes it, the
 //! mailboxes carry commands both ways, and an access its memory management unit has no entry for waits for the MPU. Its
-//! extensions for image and video find the differences of a coder's motion search. Neither the cuts of a run nor a save
-//! change what the two do.
+//! extensions for image and video find the differences of a coder's motion search. An instruction whose effect its core
+//! does not know ends the run, or is left out where the phone is to go on. Neither the cuts of a run nor a save change
+//! what the two do.
 
 #![expect(clippy::unwrap_used, reason = "test code")]
 
 mod support;
 
 use ngfxe_cpu_arm::{ArmBus as _, Data};
-use ngfxe_emu_core::{Node as _, NodeRun, Origin, RunExit, Time};
+use ngfxe_emu_core::surface::Switch;
+use ngfxe_emu_core::{Node as _, NodeRun, Origin, PhoneIo as _, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_isa_c55x::operand::{ar_indirect, dual_indirect};
@@ -66,6 +68,15 @@ const ON_MAIL: &[u8] = &[
     0xC4, 0x51, 0xF8, 0x06, // MOV T0, port(#0F806h)
     0x48, 0x05, // RETI
 ];
+/// A program that counts at [`TICKS`] round three bytes that are an instruction of the Lead3's alone: revision 2's core
+/// knows their length and not what they do.
+const UNKNOWN: &[u8] = &[
+    0xF7, 0x31, 0x00, 0x01, 0x00, 0x02, 0x00, // ADD #1, *(#000200h)
+    0x16, 0x04, 0x01, // MOV #40h, MDP05
+    0x06, 0xFF, 0xF3, // B to the start
+];
+/// Where the three bytes are, as the DSP has it.
+const UNKNOWN_AT: u32 = 0x1_0007;
 /// A program that reads a word of the boot ROM's, the first start value of the AMR coder's spectral pairs, into
 /// [`TICKS`], sets MPNMC and reads it again.
 const READS_ROM: &[u8] = &[
@@ -479,6 +490,111 @@ fn the_extensions_find_the_differences_of_a_motion_search() {
     }
 }
 
+/// A node whose DSP meets what its core does not know ([`UNKNOWN`]), and whose phone is to go on.
+fn leaving() -> Omap1Node {
+    let mut n = node_with(UNKNOWN, 8, true);
+    assert!(n.set_switch(Switch::DspLeavesOut(true)));
+    n
+}
+
+/// Runs `n` until its DSP ends the run, within a millisecond, and gives the words.
+fn ends(n: &mut Omap1Node) -> String {
+    let exit = loop {
+        match n.run_to(ms(1)) {
+            RunExit::Yield => {}
+            exit => break exit,
+        }
+    };
+    assert_eq!(exit, RunExit::Stop);
+    n.take_halt().unwrap()
+}
+
+/// The lines of `n`'s log with `part` in them.
+fn log(n: &mut Omap1Node, part: &str) -> Vec<String> {
+    let mut diags = Vec::new();
+    n.take_diags(&mut diags);
+    let lines = diags.iter().map(ToString::to_string);
+    lines.filter(|l| l.contains(part)).collect()
+}
+
+#[test]
+fn an_instruction_of_unknown_effect_ends_the_run() {
+    let mut n = node_with(UNKNOWN, 8, true);
+    let why = ends(&mut n);
+    for part in [
+        "the application processor's DSP: stop at 010007h",
+        "not in the revision-2 model",
+        ", bytes 16 04 01",
+    ] {
+        assert!(why.contains(part), "{why}");
+    }
+    assert_eq!(n.left_out(), Some(0));
+}
+
+#[test]
+fn or_is_left_out_with_a_line_and_a_count() {
+    let mut n = leaving();
+    run(&mut n, ms(1));
+    let counted = u64::from(half(&n, TICKS).swap_bytes());
+    let left = n.left_out().unwrap();
+    assert!(counted > 100 && counted.abs_diff(left) <= 1, "{counted} and {left}");
+    let side = &n.fab().d.side;
+    assert_eq!(
+        (side.s.left_first, side.left_named.as_slice()),
+        (UNKNOWN_AT, [UNKNOWN_AT].as_slice())
+    );
+    // the program goes on by itself: no fault is told to the MPU, and no register has changed
+    assert_eq!(n.fab().d.side.mmu.n_faults, 0);
+    assert_eq!(n.fab().dsp.as_ref().unwrap().regs().mdp05, 0);
+    let lines = log(&mut n, "dsp       leaves out");
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    for part in ["stop at 010007h", ", bytes 16 04 01"] {
+        assert!(lines[0].contains(part), "{lines:?}");
+    }
+}
+
+#[test]
+fn bytes_that_are_no_instruction_end_the_run_all_the_same() {
+    let mut n = node_with(&[0x0B, 0x00], 8, true);
+    assert!(n.set_switch(Switch::DspLeavesOut(true)));
+    let why = ends(&mut n);
+    assert!(why.contains("stop at 010000h") && why.contains("head 0Bh"), "{why}");
+    assert_eq!(n.left_out(), Some(0));
+}
+
+#[test]
+fn a_saved_node_still_tells_what_was_left_out() {
+    // the program leaves its one instruction out once and waits
+    let once: &[u8] = &[
+        0x16, 0x04, 0x01, // MOV #40h, MDP05
+        0x4A, 0x7E, // B to itself
+    ];
+    let start = || {
+        let mut n = node_with(once, 8, true);
+        assert!(n.set_switch(Switch::DspLeavesOut(true)));
+        n
+    };
+    let mut a = start();
+    run(&mut a, ms(1));
+    assert_eq!(a.left_out(), Some(1));
+    let sections = saved(&mut a);
+    // a node as built, whose DSP has left nothing out and may not
+    let mut b = node_with(once, 8, true);
+    assert_eq!(b.left_out(), Some(0));
+    for (i, (_, s)) in sections.iter().enumerate() {
+        let mut r = Loader::new("a node's section", s);
+        b.visit_section(i, &mut r);
+        assert_eq!((r.remaining(), r.into_error()), (0, None));
+    }
+    b.loaded();
+    run(&mut b, ms(2));
+    assert_eq!((b.left_out(), b.fab().d.side.s.left_first), (Some(1), 0x1_0000));
+    // nor does a reset of the DSP take it away
+    poke(&mut b, RSTCT1, 4);
+    settle(&mut b);
+    assert_eq!((b.left_out(), b.fab().d.side.s.left_first), (Some(1), 0x1_0000));
+}
+
 #[test]
 fn the_boot_rom_answers_while_the_cores_bit_lets_it() {
     let mut n = node_with(READS_ROM, 8, true);
@@ -495,34 +611,22 @@ fn the_boot_rom_answers_while_the_cores_bit_lets_it() {
 #[test]
 fn a_word_of_the_boot_rom_that_is_not_known_is_no_value() {
     let mut n = node_with(READS_A_GAP, 8, true);
-    let exit = loop {
-        match n.run_to(ms(1)) {
-            RunExit::Yield => {}
-            exit => break exit,
-        }
-    };
-    assert_eq!(exit, RunExit::Stop);
-    let why = n.take_halt().unwrap();
+    let why = ends(&mut n);
     assert!(
         why.contains("the application processor's DSP: stop at 010000h"),
         "{why}"
     );
     assert_eq!(n.fab().d.side.s.rom_gaps, 1);
-    let mut diags = Vec::new();
-    n.take_diags(&mut diags);
-    let told = diags
-        .iter()
-        .map(ToString::to_string)
-        .filter(|l| l.contains("boot ROM at word 0x7FEFDE, which is not known"))
-        .count();
-    assert_eq!(told, 1);
+    assert_eq!(log(&mut n, "boot ROM at word 0x7FEFDE, which is not known").len(), 1);
 }
 
-/// The program with the timer and the mailbox, the one whose DMA copies to the SDRAM without end, and a motion search.
-const STARTS: [fn() -> Omap1Node; 3] = [
+/// The program with the timer and the mailbox, the one whose DMA copies to the SDRAM without end, a motion search, and
+/// the one that leaves an instruction out.
+const STARTS: [fn() -> Omap1Node; 4] = [
     || node(true),
     || node_with(&copies(2 << 9 | 1, 0x10_0040, EVER), 9, true),
     || node_with(&searches(SEARCHES[0].0, SEARCHES[0].1), 8, true),
+    leaving,
 ];
 
 #[test]

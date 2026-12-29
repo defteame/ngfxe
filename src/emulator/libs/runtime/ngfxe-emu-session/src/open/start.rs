@@ -123,7 +123,9 @@ impl Session {
     }
 
     /// Opens a phone for the app, including the assembled node's application speed defaults.
-    /// Explicit [`SessionInputs::speed`] settings take precedence. A snapshot carries neither.
+    /// Explicit [`SessionInputs::speed`] settings take precedence. An instruction the
+    /// application engine's DSP does not know the effect of is left out and logged ([`Switch::DspLeavesOut`]); every
+    /// other opening ends the run there. A snapshot carries none of these settings, only how often one was left out.
     ///
     /// # Errors
     ///
@@ -135,6 +137,9 @@ impl Session {
     fn open_with_defaults(o: Box<SessionOptions>, mut inputs: SessionInputs, app: bool) -> Result<Session, OpenError> {
         let mut b = build(&o, &inputs)?;
         if app {
+            for n in b.assembled.machine.nodes_mut() {
+                let _ = n.set_switch(Switch::DspLeavesOut(true));
+            }
             // The same worker can run several kinds of phones. Only the assembled node supplies its defaults.
             // Keep the list on the usual path through validation, initial restore and later snapshot loads.
             let node = b.assembled.machine.step_node_mut();

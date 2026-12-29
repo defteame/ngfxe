@@ -9,6 +9,9 @@
 //! an access the bus holds ([`crate::BusFault::Stall`]) undoes the bundle, the next step runs it again with no
 //! boundary before it, and the node charges the wait ([`Lead3::wait_until`]).
 //!
+//! From the same registers and tripwires a node may have the core go past a bundle that stopped
+//! ([`Lead3::leave_out`]): its instructions are left out, what follows them runs.
+//!
 //! Time: the core counts cycles by the cost model and turns them into master ticks at its clock's rate (`num / den`
 //! ticks a cycle, exact, the remainder carried). The node sets the rate from its DSPPLL model; where the model gives
 //! none (before the PLL locks, on the untimed machine) [`Clock::DEFAULT`] holds: 130 MHz, 18 master ticks a cycle at
@@ -147,6 +150,8 @@ pub struct Lead3<B: C55xBus> {
     /// The poll wait candidate's H and J pcs (`u32::MAX`: none); not state. Kept out of the boxed record so the check
     /// after every bundle is two compares.
     pub(crate) poll_pcs: [u32; 2],
+    /// What the bundle of the latched stop began with, for [`Lead3::leave_out`]; not state.
+    began: Option<Box<(Regs, Tripwires)>>,
 }
 
 impl<B: C55xBus> Lead3<B> {
@@ -167,6 +172,7 @@ impl<B: C55xBus> Lead3<B> {
             pairs: Box::new(Table::new()),
             poll: Box::new(crate::pollwait::PollNote::new()),
             poll_pcs: [u32::MAX; 2],
+            began: None,
         }
     }
 
@@ -318,6 +324,41 @@ impl<B: C55xBus> Lead3<B> {
     /// Takes the latched stop report; the next step runs again.
     pub fn take_stop(&mut self) -> Option<StopReport> {
         self.run.stop.take()
+    }
+
+    /// Goes past the bundle the latched stop names as though its instructions were not there, and gives the report: no
+    /// register, flag or pointer is changed by them, no memory written. What the bundle's place decides stands: a
+    /// pending condition is spent, a repeat's count and a loop's turn go on, the next bundle follows. It counts as run
+    /// and takes a cycle.
+    ///
+    /// `None`, with the stop still latched, where that can't be: the stop is not of such a kind
+    /// ([`Stop::leaves_out`]); the bundle had already written memory or reached a port; the bus had not said that the
+    /// bundle may stall ([`C55xBus::may_stall`]), so what it began with is gone; its place refuses it too.
+    #[cold]
+    pub fn leave_out(&mut self, bus: &mut B) -> Option<StopReport> {
+        let report = self.run.stop.filter(|r| r.insn.is_some() && r.stop.leaves_out())?;
+        let (regs, trips) = *self.began.take()?;
+        let stopped = (self.core.regs, self.core.trips);
+        (self.core.regs, self.core.trips) = (regs, trips);
+        let pc = regs.pc;
+        let bundle = crate::predecode::decode_bundle(bus, &self.table, self.core.cfg.page, pc);
+        let (gone, cost) = if bundle.b().is_some() {
+            let mut x = Exec::new_pair(&mut self.core, bus, pc, bundle.next, &self.pairs);
+            (pass(&mut x, &bundle), x.cost())
+        } else {
+            let mut x = Exec::new(&mut self.core, bus, pc, bundle.next);
+            (pass(&mut x, &bundle), x.cost())
+        };
+        if gone.is_err() {
+            (self.core.regs, self.core.trips) = stopped;
+            return None;
+        }
+        self.run.stop = None;
+        self.core.instret += 1 + u64::from(bundle.b().is_some());
+        let c = u64::from(self.core.cfg.cost.of(cost)) + self.clock.cycles_of(bus.take_wait());
+        self.core.cycles += c;
+        self.clock.advance(c);
+        Some(report)
     }
 
     /// The latched stop report, if any.
@@ -581,6 +622,7 @@ impl<B: C55xBus> Lead3<B> {
             };
             if let Some((at, s)) = bundle.stop() {
                 let insn = bundle.insn_at(at);
+                self.began = undo.map(Box::new);
                 return self.latch(at, s, Some(insn));
             }
             if bundle.second_alone {
@@ -596,12 +638,12 @@ impl<B: C55xBus> Lead3<B> {
             // a lone bundle in a lone context, a pair in a pair's
             let (res, cost) = if bundle.b().is_some() {
                 let mut x = Exec::new_pair(&mut self.core, bus, pc, bundle.next, &self.pairs);
-                (run_bundle(&mut x, bundle), x.cost())
+                (run_bundle(&mut x, bundle).map_err(|e| (e, x.is_committed())), x.cost())
             } else {
                 let mut x = Exec::new(&mut self.core, bus, pc, bundle.next);
-                (run_bundle(&mut x, bundle), x.cost())
+                (run_bundle(&mut x, bundle).map_err(|e| (e, x.is_committed())), x.cost())
             };
-            let res = res.map_err(|(at, s)| (at, s, bundle.insn_at(at)));
+            let res = res.map_err(|((at, s), wrote)| (at, s, bundle.insn_at(at), wrote));
             (res, cost, bundle.b().is_some(), fetch, cache_before)
         };
         self.core.scratch.drop_code(&mut self.cache);
@@ -613,7 +655,7 @@ impl<B: C55xBus> Lead3<B> {
                 Stop::Unmapped {
                     fault: BusFault::Stall, ..
                 },
-                _,
+                ..,
             )) if undo.is_some() => {
                 if let Some((regs, trips)) = undo {
                     self.core.regs = regs;
@@ -624,8 +666,9 @@ impl<B: C55xBus> Lead3<B> {
                 self.run.pending = Pending::Stalled;
                 Step::Idle
             }
-            Err((at, s, insn)) => {
+            Err((at, s, insn, wrote)) => {
                 self.core.cache_clear = false;
+                self.began = undo.filter(|_| !wrote).map(Box::new);
                 self.latch(at, s, Some(insn))
             }
             Ok(()) => {
@@ -832,6 +875,15 @@ where
         None => {}
     }
     p::after(x, bundle).map_err(|s| (a.pc, s))
+}
+
+/// What a bundle's place decides, with its instructions left out ([`Lead3::leave_out`]).
+fn pass<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, bundle: &Bundle<B>) -> Result<(), Stop>
+where
+    for<'x> Exec<'x, B, P>: exec::RunOp<B>,
+{
+    let _ = p::begins(x, bundle)?;
+    p::after(x, bundle)
 }
 
 /// Runs one instruction's semantics.

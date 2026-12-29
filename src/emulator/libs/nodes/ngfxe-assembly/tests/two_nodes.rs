@@ -13,6 +13,7 @@ use ngfxe_assembly::{
 };
 use ngfxe_catalogue::{CATALOGUE, Resolved};
 use ngfxe_emu_core::build::LaidMedia;
+use ngfxe_emu_core::surface::{PhoneIo as _, Switch};
 use ngfxe_emu_machine::{Machine, RunStop};
 use ngfxe_emu_state::diff;
 use ngfxe_node_omap1::config::Start;
@@ -240,6 +241,21 @@ fn the_run_does_not_depend_on_its_slices() {
         let apart = diff::buffers(&state, &end).expect("two saves of one machine");
         assert!(apart.is_empty(), "saved between: {saves}; {apart:?}");
     }
+}
+
+/// The switch for a DSP that leaves an instruction out is the application engine's alone: the modem's DSP ends the run
+/// as it always has.
+#[test]
+fn the_application_engine_s_dsp_alone_may_leave_an_instruction_out() {
+    let mut m = built().machine;
+    let took: Vec<bool> = m
+        .nodes_mut()
+        .iter_mut()
+        .map(|n| n.set_switch(Switch::DspLeavesOut(true)))
+        .collect();
+    assert_eq!(took, [false, true]);
+    let counts: Vec<Option<u64>> = m.nodes().iter().map(|n| n.left_out()).collect();
+    assert_eq!(counts, [None, Some(0)]);
 }
 
 /// What a request may lay beside the step node: each node the machine runs there, once.

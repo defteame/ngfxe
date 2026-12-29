@@ -153,6 +153,9 @@ pub enum Switch {
     /// \[debug\] The audit's negative control (`ngfxe-bench --audit-control N`): the node reports its next device
     /// phase `late` steps later than it falls, which a sampled audit must find.
     DueLate(u64),
+    /// Where the application engine's DSP meets an instruction whose effect its core does not know: on, the DSP leaves
+    /// it out and the log says so (the apps); off, as built, the run stops in words.
+    DspLeavesOut(bool),
 }
 
 /// Which part of its report a node is asked for ([`PhoneIo::report`](super::PhoneIo::report)); the session places each

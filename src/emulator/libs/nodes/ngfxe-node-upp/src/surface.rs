@@ -769,6 +769,7 @@ impl PhoneIo for UppNode {
                 }
             }
             Switch::DueLate(late) => self.audit_control_ctsi_due_late(late),
+            Switch::DspLeavesOut(_) => return false,
         }
         true
     }

@@ -618,6 +618,13 @@ pub trait PhoneIo {
         None
     }
 
+    /// How often this node's DSP has left out an instruction whose effect is not known ([`Switch::DspLeavesOut`]) since
+    /// the machine's start: what a host tells the user by that a sound or a film may be wrong. It is part of the node's
+    /// saved state, so a phone opened from a snapshot still tells it. `None` for a node whose DSP leaves nothing out.
+    fn left_out(&self) -> Option<u64> {
+        None
+    }
+
     // --- the outputs' cadence and the sound (item 17) ----------------------------------------------------------------
 
     /// Brings the outputs (lights, vibra, tone) up to now: item 17's outputs, and every iteration while the phone is
@@ -1026,7 +1033,7 @@ mod tests {
             (0, 0, 0)
         );
         assert!(n.port_live(0), "a cable's");
-        assert_eq!((n.switch(0), n.waited_us()), (None, None));
+        assert_eq!((n.switch(0), n.waited_us(), n.left_out()), (None, None, None));
         assert!(!n.sound_supply([0; 32], &SoundContent::Frames(alloc::sync::Arc::from([0u8; 1]))));
         assert!(!n.set_mic_live(0, true) && !n.mic_push(0, &[0; 8], 480));
         assert_eq!((n.rtc(), n.camera_reads(0)), (None, 0));

@@ -664,6 +664,11 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
         self.loop_start
     }
 
+    /// Whether the bundle has made a data write or a port access, which no register undoes.
+    pub(crate) const fn is_committed(&self) -> bool {
+        self.committed
+    }
+
     // ---- the port qualifiers ------------------------------------------------------------------------------------
 
     /// Names the executing instruction's port qualifier for its single operand's accesses.

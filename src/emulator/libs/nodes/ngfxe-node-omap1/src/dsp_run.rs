@@ -17,11 +17,20 @@
 //!
 //! **Its DMA** works between the core's bundles: after one that reached a port, where one of its pieces ends, and in a
 //! device phase for the events of the chip's blocks (`Fab::dsp_dma`).
+//!
+//! **What its core does not know.** The core stops at an instruction whose effect it does not know \[U\]. The chip's DSP
+//! would carry it out; as built, the run ends there in words. Where the phone is to go on
+//! ([`Switch::DspLeavesOut`](ngfxe_emu_core::surface::Switch)), the DSP leaves the instruction out instead
+//! ([`Lead3::leave_out`]): nothing of it is done, what follows runs. The log has a line for each address; the count and
+//! the first address are part of the saved state, and the report has them (known limitations,
+//! `ngfxe-node-omap1::dsp-left-out`). Bytes that are no instruction and an access that fails end the run there too.
 
 use alloc::boxed::Box;
 use alloc::format;
+use alloc::string::String;
+use core::fmt::Write as _;
 
-use ngfxe_cpu_c55x::{Config, Lead3, Mode, StackMode, Step, Stop};
+use ngfxe_cpu_c55x::{C55xBus, Config, Lead3, Mode, StackMode, Step, Stop, StopReport};
 use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_emu_core::{AddrSpace, Processor, Stream, Time};
 use ngfxe_ip_omap::omap1::clocks::DSP_EN;
@@ -37,6 +46,12 @@ const DEBT: &[Fidelity] = &[
     Fidelity {
         device: "dsp-beat",
         rung: Rung::L1,
+        target: Rung::L2,
+    },
+    // an instruction the core does not know the effect of, left out where the phone is to go on
+    Fidelity {
+        device: "dsp-left-out",
+        rung: Rung::L0,
         target: Rung::L2,
     },
 ];
@@ -239,10 +254,10 @@ impl Fab {
         self.dsp = Some(core);
     }
 
-    /// The core stopped: a fetch its memory management unit has no entry for waits for the MPU; anything else stops
-    /// the run in words.
+    /// The core stopped: a fetch its memory management unit has no entry for waits for the MPU; an instruction whose
+    /// effect it does not know is left out where the phone is to go on; anything else stops the run in words.
     fn dsp_stops(&mut self, core: &mut Core) {
-        let Some(report) = core.take_stop() else { return };
+        let Some(report) = core.stopped().copied() else { return };
         let fetch = matches!(
             report.stop,
             Stop::Unknown(Unknown::Truncated(_))
@@ -252,12 +267,41 @@ impl Fab {
                 }
         );
         if let Some((at, cause)) = self.dsp_missed.take().filter(|_| fetch) {
+            let _ = core.take_stop();
             self.d.side.mmu.faults(at, cause, &mut self.cx.fx);
             self.drain();
             return;
         }
+        let bytes = self.dsp_code(&report);
+        if self.dsp_leaves_out && core.leave_out(self).is_some() {
+            self.dsp_left_out(&report, &bytes);
+            return;
+        }
+        let _ = core.take_stop();
         if self.stop.is_none() {
-            self.stop = Some(format!("the application processor's DSP: {report}"));
+            self.stop = Some(format!("the application processor's DSP: {report}, bytes{bytes}"));
+        }
+    }
+
+    /// The bytes from the instruction on that `report` names, as many as one can have.
+    fn dsp_code(&mut self, report: &StopReport) -> String {
+        let mut code = [0; 8];
+        let n = C55xBus::fetch(self, report.pc, &mut code);
+        self.dsp_missed = None;
+        code[..n].iter().fold(String::new(), |mut s, b| {
+            let _ = write!(s, " {b:02X}");
+            s
+        })
+    }
+
+    /// The instruction `report` names is left out: a line in the log at its address's first time, and the count.
+    #[cold]
+    fn dsp_left_out(&mut self, report: &StopReport, bytes: &str) {
+        if self.d.side.leaves_out(report.pc) {
+            self.cx.fx.print(
+                Stream::Stderr,
+                format_args!("dsp       leaves out an instruction whose effect is not known: {report}, bytes{bytes}"),
+            );
         }
     }
 

@@ -201,6 +201,21 @@ where
     if let Some(s) = static_stop(bundle.rule) {
         return Err(s);
     }
+    begins(x, bundle)
+}
+
+/// [`gate`] without the rules a bundle's bytes break.
+///
+/// # Errors
+/// As [`gate`]'s.
+#[inline(always)]
+pub(crate) fn begins<B: C55xBus, const P: bool>(
+    x: &mut Exec<'_, B, P>,
+    bundle: &Bundle<B>,
+) -> Result<(bool, bool), Stop>
+where
+    for<'x> Exec<'x, B, P>: crate::exec::RunOp<B>,
+{
     let mut run = (true, true);
     let mut single_goes_on = false;
     if x.r().loop_ctx() & SINGLE != 0 {

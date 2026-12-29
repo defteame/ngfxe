@@ -154,6 +154,12 @@ pub struct State {
     /// The reads of its boot ROM's words that are not known, since the machine's start.
     #[state]
     pub rom_gaps: u32,
+    /// The instructions it left out because its core does not know what they do, since the machine's start.
+    #[state]
+    pub left_out: u64,
+    /// The first one's address.
+    #[state]
+    pub left_first: u32,
 }
 
 impl Default for State {
@@ -170,6 +176,8 @@ impl Default for State {
             // the port's register exchanges a memory access's bytes out of a reset
             swapped: true,
             rom_gaps: 0,
+            left_out: 0,
+            left_first: 0,
         }
     }
 }
@@ -202,7 +210,13 @@ pub struct Side {
     pub at: Time,
     /// What the ports with no model were asked, for the report.
     pub ports: Ports,
+    /// The addresses of the instructions it left out that the log has a line for, [`LEFT_NAMED`] at most: no state, so
+    /// a loaded machine's log names them again.
+    pub left_named: alloc::vec::Vec<u32>,
 }
+
+/// The left-out instructions the log names: a program that has lost its way would fill it.
+pub const LEFT_NAMED: usize = 64;
 
 /// The accesses to ports no model answers, by block.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -253,7 +267,21 @@ impl Side {
             clock: None,
             at: Time::ZERO,
             ports: Ports::default(),
+            left_named: alloc::vec::Vec::new(),
         }
+    }
+
+    /// The instruction at `pc` is left out: it is counted. Whether the log is to name it, which it does once an address.
+    pub(crate) fn leaves_out(&mut self, pc: u32) -> bool {
+        if self.s.left_out == 0 {
+            self.s.left_first = pc;
+        }
+        self.s.left_out = self.s.left_out.saturating_add(1);
+        let new = self.left_named.len() < LEFT_NAMED && !self.left_named.contains(&pc);
+        if new {
+            self.left_named.push(pc);
+        }
+        new
     }
 
     /// Whether the core executes, or waits in `IDLE` for an interrupt.
@@ -368,6 +396,8 @@ impl Side {
         self.s = State {
             swapped: self.s.swapped,
             rom_gaps: self.s.rom_gaps,
+            left_out: self.s.left_out,
+            left_first: self.s.left_first,
             ..State::default()
         };
     }
@@ -405,6 +435,12 @@ pub(crate) fn lines(d: &Devs, core: Option<&crate::dsp_run::Core>, out: &mut all
             )
         }
     });
+    if s.s.left_out != 0 {
+        out.push(format!(
+            "dsp       left out an instruction of unknown effect {} time(s), the first at 0x{:06X}",
+            s.s.left_out, s.s.left_first
+        ));
+    }
     if s.s.rom_gaps != 0 {
         out.push(format!(
             "dsp       read {} word(s) of its boot ROM that are not known",

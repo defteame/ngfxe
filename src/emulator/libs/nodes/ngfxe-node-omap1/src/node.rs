@@ -26,7 +26,7 @@ use ngfxe_emu_bus::SpaceState;
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::inspect::Inspect;
 use ngfxe_emu_core::surface::{
-    Applied, Camera, CameraScene, Input, MediaView, PhoneIo, ReportAsk, ReportSection, SoundStream,
+    Applied, Camera, CameraScene, Input, MediaView, PhoneIo, ReportAsk, ReportSection, SoundStream, Switch,
 };
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, FrameSource, GateReasons, IrqInputs, Jump, Leaf, LinkItem, Node, NodeClock, NodeRun,
@@ -902,6 +902,18 @@ impl PhoneIo for Omap1Node {
 
     fn waited_us(&self) -> Option<u64> {
         Some(self.rest.waited / (crate::TIME_BASE.master_hz() / 1_000_000))
+    }
+
+    fn left_out(&self) -> Option<u64> {
+        Some(self.fab.d.side.s.left_out)
+    }
+
+    fn set_switch(&mut self, switch: Switch) -> bool {
+        let Switch::DspLeavesOut(on) = switch else {
+            return false;
+        };
+        self.fab.dsp_leaves_out = on;
+        true
     }
 
     fn report(&mut self, ask: &ReportAsk<'_>, out: &mut Vec<ReportSection>) {

@@ -267,6 +267,9 @@ impl PhoneIo for AnyNode {
     fn waited_us(&self) -> Option<u64> {
         each!(self, n => PhoneIo::waited_us(&**n))
     }
+    fn left_out(&self) -> Option<u64> {
+        each!(self, n => PhoneIo::left_out(&**n))
+    }
     fn port_live(&self, port: usize) -> bool {
         each!(self, n => PhoneIo::port_live(&**n, port))
     }
