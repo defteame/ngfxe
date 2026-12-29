@@ -164,6 +164,11 @@ pub struct PhoneStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub pose: Option<u32>,
+    /// Whether the telephone is on, on a phone whose power key switches that alone (`Face::power_key`): the rest of it
+    /// runs either way, and `powered` says so. Omitted as long as its modem has not told, and on every other phone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub telephone: Option<bool>,
     /// The host camera the phone sees live, by name, while it does (the window shows it).
     pub live_camera: Option<String>,
     /// The host microphone the phone hears live, by name, while it does (the window shows it).

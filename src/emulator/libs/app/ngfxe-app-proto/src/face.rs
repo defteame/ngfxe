@@ -208,6 +208,27 @@ impl NavKey {
     }
 }
 
+/// What a phone's power key switches (the board's key set's `ngfxe_desc::PowerKey`, as data).
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum PowerKey {
+    /// The whole phone.
+    #[default]
+    Phone,
+    /// Its telephone alone, which the status then tells of (`PhoneStatus::telephone`): the rest of the phone runs on.
+    Telephone,
+}
+
+impl PowerKey {
+    /// Whether a face leaves it out.
+    #[must_use]
+    #[allow(clippy::trivially_copy_pass_by_ref, reason = "serde passes a field by reference")]
+    pub const fn is_phone(&self) -> bool {
+        matches!(self, PowerKey::Phone)
+    }
+}
+
 /// The phone as the window draws it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -233,6 +254,10 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "NavKey::is_apart")]
     #[cfg_attr(feature = "ts", ts(as = "Option<NavKey>", optional))]
     pub nav: NavKey,
+    /// What its power key switches. Omitted where that is the whole phone.
+    #[serde(default, skip_serializing_if = "PowerKey::is_phone")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<PowerKey>", optional))]
+    pub power_key: PowerKey,
     /// The screen's visible columns (the main display's: [`Face::displays`]' first).
     pub lcd_w: u16,
     /// Its visible rows.
@@ -629,6 +654,11 @@ pub struct FacePose {
     pub displays: Vec<usize>,
     /// The keys reached in it, by their index in [`Face::names`].
     pub keys: Vec<usize>,
+    /// The keys the phone's software leaves unanswered in it, by their index in [`Face::names`]: what the page offers
+    /// them for says that the phone has to be moved first. Omitted where there is none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<usize>>", optional))]
+    pub unanswered: Vec<usize>,
     /// The poses one switch change away (the graph's edges), by their index in [`Face::poses`].
     pub next: Vec<usize>,
     /// How a person holds the phone in it. Omitted where that is upright.

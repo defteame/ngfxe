@@ -2366,6 +2366,10 @@ places?: Array<KeyPlace | null>,
  */
 nav?: NavKey,
 /**
+ * What its power key switches. Omitted where that is the whole phone.
+ */
+power_key?: PowerKey,
+/**
  * The screen's visible columns (the main display's: [`Face::displays`]' first).
  */
 lcd_w: number,
@@ -2810,6 +2814,11 @@ displays: Array<number>,
  * The keys reached in it, by their index in [`Face::names`].
  */
 keys: Array<number>,
+/**
+ * The keys the phone's software leaves unanswered in it, by their index in [`Face::names`]: what the page offers
+ * them for says that the phone has to be moved first. Omitted where there is none.
+ */
+unanswered?: Array<number>,
 /**
  * The poses one switch change away (the graph's edges), by their index in [`Face::poses`].
  */
@@ -5785,6 +5794,11 @@ keys_down: Array<number>,
  */
 pose?: number,
 /**
+ * Whether the telephone is on, on a phone whose power key switches that alone (`Face::power_key`): the rest of it
+ * runs either way, and `powered` says so. Omitted as long as its modem has not told, and on every other phone.
+ */
+telephone?: boolean,
+/**
  * The host camera the phone sees live, by name, while it does (the window shows it).
  */
 live_camera: string | null,
@@ -5883,6 +5897,11 @@ url: string,
  * A saved copy of it.
  */
 archive?: string | null, };
+
+/**
+ * What a phone's power key switches (the board's key set's `ngfxe_desc::PowerKey`, as data).
+ */
+export type PowerKey = "phone" | "telephone";
 
 /**
  * What to run: a probe's request (JSON; every field but `steps` optional). Its options are the few the test boots and

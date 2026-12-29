@@ -17,7 +17,7 @@ use ngfxe_app_model::personal::{
 use ngfxe_app_model::settings::SettingsKind;
 
 use super::*;
-use crate::face::{Face, FaceAccessory, FaceConnector, FaceDisplay, FaceHold, FacePose, KeyFunction};
+use crate::face::{Face, FaceAccessory, FaceConnector, FaceDisplay, FaceHold, FacePose, KeyFunction, PowerKey};
 use crate::status::PhoneStatus;
 use ngfxe_app_model::input::KeyKind;
 use ngfxe_emu_proto::smart::Smart;
@@ -2738,6 +2738,36 @@ fn a_pose_held_sideways_says_so() {
         (wire(FaceHold::Right), wire(FaceHold::Upright)),
         (Some(serde_json::json!("right")), None)
     );
+}
+
+/// A phone whose power key switches its telephone alone says so, with the positions in which its software doesn't
+/// answer the key, and its status whether the telephone is on. Any other phone says nothing of it.
+#[test]
+fn a_telephone_switched_apart_is_told_of() {
+    let of = |v: serde_json::Value, field: &str| v.get(field).cloned();
+    let face_of = |power_key| serde_json::to_value(Face { power_key, ..face() }).unwrap();
+    let key = |power_key| of(face_of(power_key), "power_key");
+    assert_eq!(
+        (key(PowerKey::Telephone), key(PowerKey::Phone)),
+        (Some(serde_json::json!("telephone")), None)
+    );
+    let pose = |unanswered| {
+        let pose = FacePose {
+            unanswered,
+            ..FacePose::default()
+        };
+        of(serde_json::to_value(pose).unwrap(), "unanswered")
+    };
+    assert_eq!((pose(vec![1]), pose(vec![])), (Some(serde_json::json!([1])), None));
+    let status = |telephone| {
+        let status = PhoneStatus {
+            telephone,
+            ..PhoneStatus::default()
+        };
+        of(serde_json::to_value(status).unwrap(), "telephone")
+    };
+    assert_eq!(status(Some(false)), Some(serde_json::json!(false)));
+    assert_eq!(status(None), None);
 }
 
 /// Captured sounds kept: a count within its range, or none at all (*Keep captured sounds* off).

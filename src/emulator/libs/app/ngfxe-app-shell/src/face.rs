@@ -15,7 +15,7 @@ use ngfxe_catalogue::face::{BoardFace, board_face};
 use ngfxe_app_model::input::KeyKind;
 use ngfxe_app_proto::face::{
     CableLists, DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceForm, FaceHold, FaceLight,
-    FaceLightKind, FacePose, FaceProgram, KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySide, NavKey, NavPart,
+    FaceLightKind, FacePose, FaceProgram, KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySide, NavKey, NavPart, PowerKey,
 };
 
 /// A key function of the descriptors as the protocol carries it: the protocol has a word for each.
@@ -115,11 +115,20 @@ fn pose_of(p: &ngfxe_catalogue::face::FacePose) -> FacePose {
         sensed: p.sensed,
         displays: p.displays.clone(),
         keys: p.keys.clone(),
+        unanswered: p.unanswered.clone(),
         next: p.next.clone(),
         hold: match p.hold {
             ngfxe_catalogue::face::Hold::Upright => FaceHold::Upright,
             ngfxe_catalogue::face::Hold::Right => FaceHold::Right,
         },
+    }
+}
+
+/// What the power key switches in the descriptors as the protocol carries it.
+const fn power_of(p: ngfxe_catalogue::face::PowerKey) -> PowerKey {
+    match p {
+        ngfxe_catalogue::face::PowerKey::Phone => PowerKey::Phone,
+        ngfxe_catalogue::face::PowerKey::Telephone => PowerKey::Telephone,
     }
 }
 
@@ -206,6 +215,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         titles: titles_of(&f.titles),
         places: places_of(&f.places),
         nav: nav_of(f.nav),
+        power_key: power_of(f.power),
         names,
         lcd_w: f.lcd[0],
         lcd_h: f.lcd[1],
@@ -488,6 +498,20 @@ mod tests {
         }
         assert!(super::places_of(&[None, None]).is_empty());
         assert!(super::places_of(&[]).is_empty());
+    }
+
+    /// What the power key switches is carried in the protocol's word for it, and a face leaves the usual out.
+    #[test]
+    fn what_the_power_key_switches_is_carried() {
+        use ngfxe_catalogue::face::PowerKey;
+        for (power, word, left_out) in [
+            (PowerKey::Phone, r#""phone""#, true),
+            (PowerKey::Telephone, r#""telephone""#, false),
+        ] {
+            let carried = super::power_of(power);
+            assert_eq!(serde_json::to_string(&carried).expect("a word"), word);
+            assert_eq!(carried.is_phone(), left_out);
+        }
     }
 
     /// Every way a navigation key moves is carried in the protocol's word for it.

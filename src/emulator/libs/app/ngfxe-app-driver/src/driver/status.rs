@@ -115,6 +115,7 @@ pub(super) fn phone_status(s: &Session) -> PhoneStatus {
         .map(|(_, inside)| inside.map(String::from))
         .collect();
     out.pose = s.pose().and_then(|p| u32::try_from(p).ok());
+    out.telephone = s.telephone();
     out.compass = compass_view(compass(s));
     out.second_core_ms = s.inspect_first(names::SECOND_CORE, second_core_ms);
     out

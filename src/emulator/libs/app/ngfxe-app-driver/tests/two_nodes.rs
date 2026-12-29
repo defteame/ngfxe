@@ -28,7 +28,7 @@ use ngfxe_app_model::keycode::{Code, Mods};
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_model::pen::Touch;
-use ngfxe_app_proto::face::Face;
+use ngfxe_app_proto::face::{Face, PowerKey};
 use ngfxe_app_shell::image::{PhoneImage, identify_file};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
@@ -97,6 +97,8 @@ struct Watching {
     /// The phone's position and the keys down, as the last status told them.
     pose: Option<u32>,
     keys: Vec<u16>,
+    /// Whether its telephone is on, as the last status told it.
+    telephone: Option<bool>,
     frames: u64,
     /// Whether its outputs have power, the displays' and the keypad's light, percent, as the last status told them.
     light: (bool, u8, u8),
@@ -130,6 +132,7 @@ impl Host for Watching {
             PageEvent::Status(s) => {
                 self.light = (s.powered, s.display_light, s.keypad_light);
                 self.pose = s.pose;
+                self.telephone = s.telephone;
                 self.keys = s.keys_down;
             }
             PageEvent::Log { lines } => self.log.extend(lines),
@@ -270,6 +273,28 @@ fn the_driver_closes_and_opens_it() {
         }
         assert_eq!(h.pose, u32::try_from(to).ok());
     }
+}
+
+/// Its face says that the power key switches the telephone alone, and not with the lid open; the status says nothing of
+/// the telephone as long as the modem's software has told nothing.
+#[test]
+fn its_telephone_is_switched_apart() {
+    let dir = TempDir::new("two-nodes-telephone").expect("a scratch directory");
+    let mut h = Watching::default();
+    let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+    assert_eq!(launch.face.power_key, PowerKey::Telephone);
+    let unanswered: Vec<Vec<&str>> = launch
+        .face
+        .poses
+        .iter()
+        .map(|p| p.unanswered.iter().map(|&k| launch.face.names[k].as_str()).collect())
+        .collect();
+    assert_eq!(unanswered, [vec!["power"], vec![]]);
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    for _ in 0..50 {
+        slice(&mut p, &mut h);
+    }
+    assert_eq!((p.session().telephone(), h.telephone), (None, None));
 }
 
 /// A key goes down and up in the status, one past the 64th as well.

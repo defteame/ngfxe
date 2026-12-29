@@ -20,8 +20,8 @@ use alloc::vec::Vec;
 
 use ngfxe_assembly::Assembled;
 use ngfxe_assembly::config::SyncService;
-use ngfxe_desc::Keypad;
 use ngfxe_desc::content::{SettingsNote, SettingsOta};
+use ngfxe_desc::{Keypad, PowerKey};
 use ngfxe_emu_core::inspect::{Inspect, TraceStart, names};
 use ngfxe_emu_core::surface::{self as io, BuzzerTone, FrameSource, Light, LightKind, PhoneIo, SurfaceParts};
 use ngfxe_emu_core::{ResultCode, StepNode};
@@ -181,6 +181,14 @@ impl Session {
         self.keypad()
             .and_then(|k| k.start_hold_ms.value())
             .map_or(1_000, u64::from)
+    }
+
+    /// Whether the telephone is on, on a phone whose power key switches that alone ([`PowerKey::Telephone`]), as its
+    /// modem told last; `None` until it has told, and on a phone the key switches whole.
+    #[must_use]
+    pub fn telephone(&self) -> Option<bool> {
+        let apart = self.keypad().and_then(|k| k.power.value()) == Some(PowerKey::Telephone);
+        self.panel().telephone.filter(|_| apart)
     }
 
     /// While the start's own hold still holds the power key (its release queued at a step the machine has not reached),
