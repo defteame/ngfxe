@@ -543,7 +543,9 @@ line presses the phone's key of its own name, so the map has no line for a figur
 - A key map that an earlier version wrote holds all of that version's lines. What a person changed is found by comparing
   it with them, and is laid over today's map (`ngfxe_app_model::keymap::kept`). When that is saved, the earlier file
   stays beside it as `keymap-before.ini`.
-- An open phone takes Tab and Escape too. Ctrl+K (⌘K) opens the page's commands from there.
+- An open phone takes Tab and Escape too. F6 leaves it for the page's bar, in a window of any width, and with Shift for
+  the phone's keys on the page; the next one goes back to it. A line says F6 once, at the second Tab in a row,
+  and Ctrl+K (⌘K) opens the page's commands from there.
 - Without NumLock the number block's keys are Home, End and the arrows on a phone's keyboard, as their names say. On
   number keys they stay the figures.
 - A browser's full screen gives the phone the keys that a browser keeps otherwise, Escape and Ctrl with N, T and W,

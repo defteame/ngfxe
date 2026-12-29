@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 // What a computer's mouse wheel and its F6 key do before a phone held sideways. The wheel over its display is its up
 // and down keys, a press a notch. F6, as in other programs of several parts, takes the keyboard from the phone, which
-// keeps Tab for itself, to the keys on the page, then to the app's bars, then back.
+// keeps Tab for itself, to the app's bars, and back, in a window of any width; with Shift to the phone's keys on the
+// page, and back. Who presses Tab a second time in a row is told so once: a person who gets about by it is in the phone
+// with no way out that they know.
 
 import { useEffect, useRef, type RefObject } from "react";
+import { flushSync } from "react-dom";
 
 import { atSwipeEdge, laidBoxOf, laidPointOf } from "@ngfxe/ui-kit/frame";
 import { overlayOpen } from "@ngfxe/ui-kit/overlay";
+import { isModifier } from "../../../model/input/keyRoute";
 import type { Hands } from "../../../model/input/latch";
 import type { CloseUpFacts } from "../../../model/skin/closeUp";
+import { capOf } from "../../../model/skin/keycaps";
 import { useAppStore } from "../../../store/context";
 import { seenScreen } from "../stage/stageGeometry";
 
@@ -95,10 +100,18 @@ export function useNoSwipeBack(on: boolean): void {
   }, [on]);
 }
 
+/** A control of the app's bars: the one over the stage, or on a page without that the one beside or under it. */
+const IN_BARS = "[data-bars] :is(a[href], button:not(:disabled))";
+/** A key of the phone's on the page that takes the keyboard. */
+const PAGE_KEY = "[data-phone-keys] [data-key][tabindex='0']";
+
+/** The first element for `selector` that can have the keyboard: what is put away can't. */
+const firstOf = (selector: string) =>
+  [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.closest("[inert]") === null);
+
 export function useF6(
   on: boolean,
   box: RefObject<HTMLElement | null>,
-  bars: RefObject<HTMLElement | null>,
   showBars: (() => void) | null,
   focusStage: () => void,
 ): void {
@@ -107,7 +120,9 @@ export function useF6(
   useEffect(() => {
     show.current = showBars;
   });
-  const told = useRef(false);
+  /** The line about Tab, by its notice's number; none: not said yet. */
+  const told = useRef<number | undefined>(undefined);
+  const tabs = useRef(0);
   useEffect(() => {
     if (!on) return;
     const key = (e: KeyboardEvent) => {
@@ -115,24 +130,31 @@ export function useF6(
       if (phone === null || overlayOpen()) return;
       const at = document.activeElement;
       const typing = at === phone || at === document.body;
-      // Tab pressed by who came here by the keyboard: they may be looking for the way out
-      if (e.code === "Tab" && typing && !told.current && phone.matches(":focus-visible")) {
-        told.current = true;
-        store.getState().showNotice({ text: "Tab is the phone's: F6 leaves the phone", error: false });
+      // the phone took the Tab (`app/keyListeners.ts`, before this); Shift held for it comes between two of them
+      if (e.code === "Tab" && typing && e.defaultPrevented) tabs.current += e.repeat ? 0 : 1;
+      else if (!isModifier(e.code)) tabs.current = 0;
+      if (tabs.current === 2 && told.current === undefined) {
+        store.getState().showNotice({ text: `Tab goes to the phone. ${capOf("F6").text} leaves it.`, error: false });
+        told.current = store.getState().notice?.id;
       }
       if (e.code !== "F6" || e.ctrlKey || e.altKey || e.metaKey) return;
       e.preventDefault();
+      if (e.repeat) return;
+      if (told.current !== undefined) store.getState().clearNotice(told.current);
       const inKeys = !typing && at?.closest("[data-phone-keys]") != null;
-      const first = document.querySelector<HTMLElement>("[data-phone-keys] [data-key][tabindex='0']");
-      if (typing && first !== null) first.focus();
-      else if (typing || inKeys) {
-        show.current?.();
-        bars.current?.querySelector<HTMLElement>("a[href], button:not(:disabled)")?.focus();
+      const onPage = e.shiftKey && !inKeys ? firstOf(PAGE_KEY) : undefined;
+      if (onPage !== undefined) onPage.focus();
+      else if (typing || (inKeys && !e.shiftKey)) {
+        // bars that are away take no focus before they are back
+        flushSync(() => {
+          show.current?.();
+        });
+        firstOf(IN_BARS)?.focus();
       } else focusStage();
     };
     window.addEventListener("keydown", key, true);
     return () => {
       window.removeEventListener("keydown", key, true);
     };
-  }, [on, box, bars, focusStage, store]);
+  }, [on, box, focusStage, store]);
 }

@@ -462,7 +462,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     };
   }, []);
   useWheelKeys(area, box, computer ? facts : null, hands);
-  useF6(computer && facts.cells.length > 0, box, barsTop, immersive ? showBars : null, focusStage);
+  useF6(facts !== null && facts.cells.length > 0, box, immersive ? showBars : null, focusStage);
   // a finger on the phone, and the mouse on its navigation key, is its box's (`./PhoneUi.tsx`'s `stageTouch`)
   const fingers = useStageTouch(hands, acts);
   // a phone held sideways lies so on a phone's screen that stands, unless it is to be upright

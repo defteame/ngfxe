@@ -14,7 +14,7 @@ import type { SkinRect, SkinView } from "../../../core/types";
 import { emptyStatus } from "../../../model/status/status";
 import { isShownDown } from "../PhoneUi";
 import { turnRound } from "./turnActs";
-import { SHOWN_AS_KEY, TURN_KEY, UPRIGHT_KEY } from "../../../store/ui";
+import { BAR_KEY, SHOWN_AS_KEY, TURN_KEY, UPRIGHT_KEY } from "../../../store/ui";
 import { untouchedWords } from "./untouchedWords";
 import { page } from "../../../test/page";
 import { photoSkin } from "../../../test/skins";
@@ -150,6 +150,79 @@ describe("a phone held sideways on a computer", () => {
     expect(rows.slice(0, 2).map((r) => r.textContent)).toEqual(["Screen and keysOpen lid first", "Whole phone"]);
     expect(rows[0]).toHaveAttribute("aria-disabled", "true");
     expect(rows[1]).toHaveAttribute("aria-checked", "true");
+  });
+
+  it.each([1440, 430])("tells who presses Tab twice in a row what leaves the phone, once (%d wide)", async (width) => {
+    page(width, 900);
+    // the page's own listener gives the phone its Tab first
+    const took = (e: KeyboardEvent) => {
+      if (e.code === "Tab") e.preventDefault();
+    };
+    window.addEventListener("keydown", took, true);
+    try {
+      const h = await running(LID);
+      act(() => {
+        h.store.setState({ notice: null });
+      });
+      const after = (...codes: string[]) => {
+        for (const code of codes) fireEvent.keyDown(document.body, { code });
+        return h.store.getState().notice?.text;
+      };
+      expect(after("Tab", "KeyA", "Tab", "KeyB")).toBeUndefined();
+      expect(after("Tab", "ShiftLeft", "Tab")).toBe("Tab goes to the phone. F6 leaves it.");
+      expect(after("F6")).toBeUndefined();
+      (document.activeElement as HTMLElement | null)?.blur();
+      expect(after("Tab", "Tab", "Tab")).toBeUndefined();
+    } finally {
+      window.removeEventListener("keydown", took, true);
+    }
+  });
+
+  describe("at F6", () => {
+    const place = () => {
+      const at = document.activeElement;
+      if (at?.matches("[data-phone-keys] [data-key]") === true) return "a key";
+      return at?.closest("[data-bars]")?.getAttribute("data-bars") ?? "the phone";
+    };
+    const f6 = (shiftKey = false) => {
+      fireEvent.keyDown(document.body, { code: "F6", shiftKey });
+      return place();
+    };
+    const leave = () => (document.activeElement as HTMLElement | null)?.blur();
+
+    it.each([
+      ["over the stage, in a wide window", 1440, {}, "top"],
+      ["over the stage, its display large", 1440, LARGE, "top"],
+      ["at its foot, in a narrow one", 430, {}, "bottom"],
+      ["at its foot, put away to its toggle", 430, { [BAR_KEY]: "collapsed" }, "bottom"],
+    ])("gives the keyboard to the app's bar %s, and has it back at the next", async (_, width, kept, bar) => {
+      page(width, 900);
+      await running(LID, kept);
+      leave();
+      expect(place()).toBe("the phone");
+      expect(f6()).toBe(bar);
+      expect(document.activeElement?.closest("[inert]")).toBeNull();
+      expect(f6()).toBe("the phone");
+    });
+
+    it("with Shift gives it to the phone's keys on the page, and has it back at the next", async () => {
+      page(430, 900);
+      await running(LID);
+      leave();
+      expect([f6(true), f6(true)]).toEqual(["a key", "the phone"]);
+      // from a key as from the phone, without Shift, to the bar; and from the bar to a key
+      expect([f6(true), f6(), f6(true)]).toEqual(["a key", "bottom", "a key"]);
+    });
+
+    it("goes once however long it is held, and is never the browser's", async () => {
+      page(1440, 900);
+      await running(LID);
+      leave();
+      expect(f6()).toBe("top");
+      // `fireEvent` gives false for a press that was kept from the browser
+      expect(fireEvent.keyDown(document.body, { code: "F6", repeat: true })).toBe(false);
+      expect(place()).toBe("top");
+    });
   });
 
   it("is what it always was for a phone held upright", async () => {
