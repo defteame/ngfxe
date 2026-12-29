@@ -521,23 +521,40 @@ impl Mcbsp {
         }
     }
 
+    /// The two halves of `DXR`.
+    fn held(&self) -> u32 {
+        u32::from(self.reg(DXR1)) | u32::from(self.reg(DXR2)) << 16
+    }
+
+    /// The word in `DXR` as the clock's master sends it, and its bits.
+    fn outgoing(&self) -> (u32, u8) {
+        let bits = word_bits(self.reg(XCR1));
+        (self.held() & u32::MAX >> (32 - u32::from(bits)), bits)
+    }
+
+    /// The word the port sent last as its clock's master, and its bits: `DXR` holds it until software writes the next.
+    /// `None` before the first, and while the next waits.
+    #[must_use]
+    pub fn last_word(&self) -> Option<(u32, u8)> {
+        (self.n_tx != 0 && !self.waits).then(|| self.outgoing())
+    }
+
     /// The word in `DXR` into the shift register at `t`, if both are ready for it.
     fn start(&mut self, t: Time, fx: &mut Effects) {
         if !self.waits || self.busy || !self.sends() {
             return;
         }
-        let data = u32::from(self.reg(DXR1)) | u32::from(self.reg(DXR2)) << 16;
         if self.follows() {
             if self.tx_word != 0 && self.starts(Time::ZERO) < t.0 {
                 // the frame went by without it
                 self.tx_word = 0;
             }
-            (self.waits, self.busy, self.shift) = (false, true, data);
+            (self.waits, self.busy, self.shift) = (false, true, self.held());
             self.end = self.starts(t);
             self.free(fx);
             return;
         }
-        let bits = word_bits(self.reg(XCR1));
+        let (data, bits) = self.outgoing();
         let clocks = u64::from(bits) * (u64::from(self.reg(SRGR1) & 0xFF) + 1);
         self.waits = false;
         self.busy = true;
@@ -545,7 +562,7 @@ impl Mcbsp {
         self.coming = 0;
         self.n_tx = self.n_tx.wrapping_add(1);
         self.out.push(Word {
-            data: data & u32::MAX >> (32 - u32::from(bits)),
+            data,
             bits,
             first: true,
             at: t,

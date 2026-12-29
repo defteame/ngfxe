@@ -23,7 +23,6 @@
 //!
 //! **Not written**:
 //! - Its boards with the later chips.
-//! - The amplifier, an LM4855 on the engine's McBSP2.
 //! - The Bluetooth chip's voice link (the engine's MCSI1) and the switch of its 12 MHz, GPIO 0.
 //! - The engine's 12 MHz crystal, read but with no role to write it in (a node's own reference is none of `ClockRole`'s).
 //! - Who listens to the engine's GPIO 4, which the loader drives high once the display has started: no sheet names it,
@@ -365,6 +364,26 @@ static N4100: Part = Part {
     )),
 };
 
+/// N2100, the LM4855 behind the codec, its words from McBSP2. The codec's left headphone output is on the loudspeaker's
+/// input, its line outputs on the pair that goes to the Pop-Port \[C:doc: the schematics 4.0, p. 8\]. Last in the
+/// engine's parts: the machine digest has nothing of it ([`Part::unseen`]).
+static N2100: Part = Part {
+    refdes: Fact::c("N2100", parts_list!("20")),
+    fit: Fitment::One(PartRef::Amplifier(&audio::LM4855)),
+    attach: &[Attach::Omap1(Omap1Point::Amplifier {
+        port: Fact::c(
+            2,
+            folder!(
+                "parts.audio: 'mode and gain over a 3-wire SPI bus = OMAP McBSP2' (doc:rm12/Iss1/07-rm-12-sysmod p. 15)"
+            ),
+        ),
+    })],
+    ev: Ev::c(folder!(
+        "parts.audio: 'APE: N2100 AF amplifier LM4855ITLX: SPKRout -> IHF speaker B2120, LOut/ROut -> Pop-Port \
+         (stereo), supply VBAT' (doc:rm12/Schematics_4.0 p. 8)"
+    )),
+};
+
 /// N5200, the memory card's supply, 3.0 V at the socket X5200.
 static N5200: Part = Part {
     refdes: Fact::c("N5200", parts_list!("21")),
@@ -483,7 +502,7 @@ pub static APE: Node = Node {
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
     parts: &[
-        &D5000, &D5080, &LCD, &N4400, &N4100, &N5200, &N4423, &R4448, &CAMERA, &N6030, &N2001,
+        &D5000, &D5080, &LCD, &N4400, &N4100, &N5200, &N4423, &R4448, &CAMERA, &N6030, &N2001, &N2100,
     ],
     links: &[],
     lights: &[],

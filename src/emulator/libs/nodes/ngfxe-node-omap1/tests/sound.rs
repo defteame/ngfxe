@@ -17,7 +17,7 @@ use ngfxe_ip_omap::omap1::{clocks, latches, mcbsp};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{Omap1Node, REFERENCE_TICKS, SDRAM_BASE};
 use ngfxe_part_audio::aic23b::{self, reg};
-use support::bytes;
+use support::{bytes, later_parts, load_from_before};
 
 const CODE: u32 = SDRAM_BASE + 0x8000;
 /// McBSP1, which has the codec's data, and McBSP3, whose generator is its master clock.
@@ -174,6 +174,41 @@ fn the_amplifier_chooses_what_is_heard() {
         run(&mut n, 200 * FRAME);
         let got = heard(&mut n);
         let [left, right] = got[240];
+        for (at, want) in [(left, want[0]), (right, want[1])] {
+            assert!((at - want).abs() <= 40, "{word:?}: {left} and {right}");
+        }
+    }
+}
+
+/// A snapshot from before the board had its amplifier loads with it as its port last told it, whatever it was told until
+/// then: the node goes on as the one it was saved from. Nothing is heard where it was told nothing.
+#[test]
+fn a_snapshot_from_before_the_amplifier_has_it_as_its_port_last_told_it() {
+    for (word, want) in [
+        (None, [0, 0]),
+        (Some((1, 0)), [8_019, 8_019]),
+        (Some((4, 23)), [16_000, -3_000]),
+        (Some((0, 31)), [0, 0]),
+    ] {
+        let of = |word: Option<(u8, u8)>| {
+            let mut n = playing(support::amplified_node_of(still()), true);
+            if let Some((mode, step)) = word {
+                amplifier(&mut n, mode, step);
+            }
+            run(&mut n, FRAME / 2);
+            n
+        };
+        let (mut old, mut n) = (of(word), of(Some((2, 9))));
+        assert_ne!(later_parts(&mut n), later_parts(&mut old), "{word:?}");
+        load_from_before(&mut n, &mut old);
+        assert_eq!(later_parts(&mut n), later_parts(&mut old), "{word:?}");
+        let both = [&mut old, &mut n].map(|n| {
+            send(n, 0, &[[16_000, -3_000]; 80]);
+            run(n, 200 * FRAME);
+            heard(n)
+        });
+        assert_eq!(both[0], both[1], "{word:?}");
+        let [left, right] = both[1][240];
         for (at, want) in [(left, want[0]), (right, want[1])] {
             assert!((at - want).abs() <= 40, "{word:?}: {left} and {right}");
         }

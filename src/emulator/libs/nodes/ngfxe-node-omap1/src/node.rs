@@ -39,7 +39,7 @@ use ngfxe_emu_core::{XlatCaches, xlat::store::Key};
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1::uart::sir::Sir;
 use ngfxe_ip_omap::{omap1, w2fc};
-use ngfxe_part_audio::{AUDIO_RATE, aic23b, lm4855, mixer, resample};
+use ngfxe_part_audio::{AUDIO_RATE, Lm4855, aic23b, lm4855, mixer, resample};
 use ngfxe_part_display::{register, rgb, state as panel};
 use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::{docg3, mmc};
@@ -151,8 +151,8 @@ enum Sec {
 }
 
 /// The sections of the parts that came after the first snapshots: one without them loads with each part at its reset, as
-/// a phone has it that never used it.
-const LATER: [Sec; 8] = [
+/// a phone has it that never used it, and the amplifier as its serial port last told it.
+const LATER: [Sec; 9] = [
     Sec::Sir,
     Sec::Infrared,
     Sec::Bluetooth,
@@ -161,6 +161,7 @@ const LATER: [Sec; 8] = [
     Sec::UsbPort,
     Sec::Mcsi(0),
     Sec::Mcsi(1),
+    Sec::Amplifier,
 ];
 
 /// The kept blocks' section places, in [`KEPT`]'s order.
@@ -289,7 +290,9 @@ impl Omap1Node {
         Ok(n)
     }
 
-    /// The part of a section of [`LATER`] at its reset, for a snapshot that has nothing of it.
+    /// The part of a section of [`LATER`] at its reset, for a snapshot that has nothing of it. The software tells the
+    /// amplifier only what changes, and its port still holds the word it sent last: with that the amplifier stands as if
+    /// it had been there.
     fn renew(&mut self, s: Sec) {
         let d = &mut *self.fab.d;
         match s {
@@ -311,6 +314,14 @@ impl Omap1Node {
                 }
             }
             Sec::Mcsi(_) => d.mcsis = crate::devs::mcsis(),
+            Sec::Amplifier => {
+                if let Some((port, chip)) = &mut d.amplifier {
+                    *chip = Lm4855::default();
+                    if let Some((data, bits)) = d.mcbsps[usize::from(*port) % 3].last_word() {
+                        chip.framed(data, bits);
+                    }
+                }
+            }
             _ => {}
         }
     }

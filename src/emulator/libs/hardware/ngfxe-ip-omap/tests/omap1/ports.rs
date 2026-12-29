@@ -125,6 +125,25 @@ fn words_go_out_one_after_another_and_the_status_follows() {
     );
 }
 
+/// The last word sent stays in the register until the next is written, over the transmitter's reset too.
+#[test]
+fn a_master_still_holds_the_word_it_sent_last() {
+    let mut b = Bench::new("omap1");
+    let mut p = port(&mut b);
+    assert_eq!(p.last_word(), None);
+    b.wr16(&mut p, DXR1, 0xA5F0);
+    assert_eq!(p.last_word(), None, "it waits for the transmitter");
+    b.wr16(&mut p, SPCR2, u32::from(GRST | RST));
+    assert_eq!((sent(&mut p), p.last_word()), (Some((0xA5F0, 16)), Some((0xA5F0, 16))));
+    b.wr16(&mut p, DXR1, 0x0001);
+    assert_eq!(p.last_word(), None, "the next waits behind it");
+    b.advance(&mut p, 80);
+    assert_eq!((sent(&mut p), p.last_word()), (Some((1, 16)), Some((1, 16))));
+    b.advance(&mut p, 160);
+    b.wr16(&mut p, SPCR2, 0);
+    assert_eq!(p.last_word(), Some((1, 16)));
+}
+
 #[test]
 fn a_long_word_takes_both_halves() {
     let mut b = Bench::new("omap1");

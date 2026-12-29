@@ -388,7 +388,7 @@ fn without_later_parts(bytes: &[u8]) -> Vec<u8> {
     let sections = phone.machine.nodes()[1].sections();
     let of = |s: &ngfxe_emu_core::SectionDecl| s.optional.then(|| format!("ape.{}", s.name));
     let names: Vec<String> = sections.iter().filter_map(of).collect();
-    assert_eq!(names.len(), 8, "{names:?}");
+    assert_eq!(names.len(), 9, "{names:?}");
     let mut out = bytes.to_vec();
     for name in &names {
         let f = File::parse(&out, "a snapshot").expect("it frames");
