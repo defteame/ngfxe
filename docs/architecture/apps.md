@@ -16,7 +16,7 @@ The emulator is a library and the apps are its clients. Every program that runs 
 | `ngfxe` | `src/emulator/apps/ngfxe-cli` | the emulator's command line |
 | the web app | `src/emulator/apps/ngfxe-app-ui` | the one UI: React in the browser, and inside the desktop app |
 | `ngfxe-desktop` | `src/emulator/apps/ngfxe-desktop` | the desktop app: the web app's UI over the core compiled natively |
-| `ngfxe-android` | `src/emulator/apps/ngfxe-android` | the Android app, being built: the web app's UI over the core compiled natively |
+| `ngfxe-android` | `src/emulator/apps/ngfxe-android` | the Android app: the web app's UI over the core compiled natively |
 | the web modules | `src/emulator/apps/ngfxe-web-*` | the browser's WebAssembly modules for the factory, the virtual PC, the sounds and a phone's own files |
 | `ngfxe-fw` | `src/firmware-tools/apps/ngfxe-fw-cli` | the firmware tools' command line |
 | `ngfxe-fw-studio` | `src/firmware-tools/apps/ngfxe-fw-studio` | the firmware studio, with its page `src/firmware-tools/apps/ngfxe-fw-studio-ui` |
@@ -497,8 +497,8 @@ The gate updates one build of the app to the next this way, over a fake GitHub (
 
 ### The Android app
 
-`ngfxe-android` is being built. It is a small shell in Java around the system's web view, with the web app's build and
-the core's library in the app. [Its README](../../src/emulator/apps/ngfxe-android/) says what is where.
+`ngfxe-android` is a small shell in Java around the system's web view, with the web app's build and the core's library
+in the app. [Its README](../../src/emulator/apps/ngfxe-android/) says what is where.
 
 The page and the core are in two processes: the web view's page has its own, which Android may end at any time (for
 memory, or because the web view itself is updated), and the core is in the app's.

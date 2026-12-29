@@ -3,8 +3,8 @@
 # ngfxe-android
 
 The Android app: the web app's UI (`src/emulator/apps/ngfxe-app-ui`) in the system's web view over the core compiled
-natively (`ngfxe-app-driver`'s `native` layer, with `cpal`'s sound). Layer `apps`, native only. It is being built and is
-in no release yet.
+natively (`ngfxe-app-driver`'s `native` layer, with `cpal`'s sound). Layer `apps`, native only. An early version: on a
+mid-range device ringing and calls run at 40 to 80 % of full speed, depending on the phone.
 
 | Part | What it is |
 |---|---|

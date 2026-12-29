@@ -22,7 +22,7 @@ who also contributed ngfxe's Nokia 8310 support.
   install Symbian apps (`.sis`) and Java apps (`.jar`).
 - The operator's network is emulated too. Calls, text and multimedia messages, push-to-talk and the internet go over
   an emulated radio link to an emulated base station, and the phone's own GSM and GPRS software runs unchanged.
-- One Rust core is behind both the web app and the desktop app.
+- One Rust core is behind the web app, the desktop app and the Android app.
 - ngfxe is built to take more of Nokia's hardware. Each chip is modelled on its own, with its processors and devices,
   and a phone is put together from the chips it has, so new chips can be added and combined, with several processors of
   different kinds in one phone. The aim is to cover as many Nokia phones as possible: today those on the UPP, TIKU and
@@ -127,6 +127,11 @@ On Windows (64-bit): download `ngfxe-windows-x64-portable.zip` from
 - `ngfxe.exe`, beside it, is the command line.
 - There are no macOS or Linux builds yet; they will come later.
 
+On Android 10 or later (64-bit ARM): download `ngfxe-android.apk` from
+[the release](https://github.com/defteame/ngfxe/releases) and open it. It is an early version: on a mid-range device
+ringing and calls run at 40 to 80 % of full speed, depending on the phone, and their sound breaks up.
+[How to install it and which phones it runs](docs/guide/running-ngfxe.md#the-android-app).
+
 The release also has the firmware studio, `ngfxe-fw-studio-windows-x64-portable.zip`, which shows what is inside a
 firmware package; it runs no phone.
 
@@ -176,6 +181,7 @@ A clone made without `--recurse-submodules` needs `git submodule update --init`.
 | Program | What it is |
 |---|---|
 | `ngfxe-desktop` | the desktop app |
+| `ngfxe-android` | the Android app |
 | `ngfxe` | the emulator's command line: run, identify, board, factory, library, images, scenario, snapshot, trace, fbus, irda, skin, bridge |
 | `ngfxe-fw` | the firmware tools' command line: identify, extract, decrypt, read images, assemble dies, census |
 | `ngfxe-fw-studio` | the firmware studio |
