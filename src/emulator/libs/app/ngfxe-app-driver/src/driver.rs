@@ -76,6 +76,7 @@ mod sounds;
 mod start;
 mod status;
 pub mod takes;
+mod talk;
 mod telephone;
 mod uses;
 mod vibra;
@@ -368,6 +369,8 @@ pub struct Phone<E: Opens> {
     pcm_first: u64,
     /// What the sink was last told of the motor (`vibra`'s module docs).
     vibra_said: vibra::VibraSaid,
+    /// The sink last told of a call ([`talk`]).
+    talk_said: talk::TalkSaid,
     /// The kept state: where it is kept, the die as last written and when, the translator's profile's places.
     kept: Kept,
     /// The frames handed on: the last made, whether it is held, the picture last shown.
@@ -660,6 +663,7 @@ impl<E: Opens> Phone<E> {
             side_out: Vec::new(),
             pcm_first: 0,
             vibra_said: vibra::VibraSaid::default(),
+            talk_said: talk::TalkSaid::default(),
             kept: Kept::new(
                 keep,
                 (xlat_profiles, xlat_store, records),
@@ -1880,6 +1884,8 @@ impl<E: Opens> Phone<E> {
         self.publish_status(h, self.ended);
         // the motor's state on the sound's way, after the slice's sound (`vibra`)
         self.say_vibra(h);
+        // whether a call is connected, on the same way (`talk`)
+        self.say_talk(h);
         self.publish_lights(h);
         // the longest the screen and sound could not move: from one slice's end (frame and sound handed on) to the
         // next's, covering its run, the sleep or yield before it and the worker's other work

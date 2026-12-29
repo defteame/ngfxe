@@ -135,7 +135,8 @@ fn sound(out: &mut String) {
          queued of a held cushion (ms), the cushion an adaptive queue arms (ms), and the queue's \
          cushion let go once the machine kept up this long (ms), past this much of a silence (16 kHz samples), \
          the fill within these percents of a held cushion's goal while it keeps up; so many run drys in that long \
-         and it fell behind. */\nexport const SOUND_RING = {} as const;\n",
+         and it fell behind; how fast what stays queued after a run dry goes once it isn't needed (parts per \
+         million of the sound played); and the fill a sound waits for that ran dry twice within so long (ms). */\nexport const SOUND_RING = {} as const;\n",
         object(&[
             ("rate", u64::from(sound_ring::RATE)),
             ("target_ms", u64::from(sound_ring::TARGET_MS)),
@@ -151,6 +152,9 @@ fn sound(out: &mut String) {
             ("steady_low_pct", u64::from(sound_ring::STEADY_BAND_PCT.0)),
             ("steady_high_pct", u64::from(sound_ring::STEADY_BAND_PCT.1)),
             ("behind_dries", sound_ring::BEHIND_DRIES as u64),
+            ("cover_ease_ppm", u64::from(sound_ring::COVER_EASE_PPM)),
+            ("again_ms", u64::from(sound_ring::AGAIN_MS)),
+            ("again_within_ms", sound_ring::AGAIN_WITHIN_US / 1_000),
         ])
     ));
     let queues: Vec<String> = sound_ring::QUEUES_MS.iter().map(u32::to_string).collect();
@@ -1871,6 +1875,12 @@ mod tests {
             "  soft: 320,",
             "  onset_quiet: 4800,",
             "  behind_dries: 3,",
+            "  cover_ease_ppm: 4000,",
+            "  again_ms: 200,",
+            &format!(
+                "  again_within_ms: {},",
+                crate::protocol::sound_ring::AGAIN_WITHIN_US / 1_000
+            ),
             "  key_holdoff_ms: 300,",
             "  key_floor_ms: 50,",
             "  adaptive_armed_ms: 1500,",

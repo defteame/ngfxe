@@ -146,6 +146,11 @@ pub trait Host {
     fn audio_vibra(&mut self, on: Option<bool>) {
         let _ = on;
     }
+    /// Whether a call is connected, from the sound sent so far on: the output keeps no cover after a run dry meanwhile
+    /// (`sound_ring::Cover`). Nothing by default.
+    fn audio_talk(&mut self, on: bool) {
+        let _ = on;
+    }
     /// The engine's compile time for generated modules on the running thread so far, microseconds (for the timeline:
     /// the browser's; 0 natively, where compiler threads make the code).
     fn compile_us(&self) -> u64 {

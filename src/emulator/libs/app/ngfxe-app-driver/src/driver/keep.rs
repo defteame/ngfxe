@@ -974,8 +974,9 @@ impl<E: Opens> Phone<E> {
         self.drain(h);
         // its connections end with it
         self.net.flush(h);
-        // the motor's state no longer on the sound's way (`vibra`)
+        // the motor's state no longer on the sound's way (`vibra`), and no call (`talk`)
         self.vibra_none(h);
+        self.say_talk(h);
         self.close_take(h);
         self.persist(h, "close");
         // LLE mode's DSP translator counts, to the log (blocks entered, instructions run translated, blocks made, the

@@ -26,8 +26,8 @@ use crate::native::output::{Output, Outputs};
 use crate::native::resample::{Heard, RING_MS, Steered, resync_excess};
 use ngfxe_app_proto::protocol::AudioGap;
 use ngfxe_app_proto::protocol::sound_ring::{
-    Behind, DRAIN_CALM_US, DRAIN_SILENCE, FAINT, Hearing, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET, QUIET,
-    STEADY_BAND_PCT, TARGET_MS,
+    Behind, Cover, DRAIN_CALM_US, DRAIN_SILENCE, FAINT, Hearing, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET,
+    QUIET, STEADY_BAND_PCT, TARGET_MS,
 };
 
 /// The phone's mixer rate.
@@ -136,6 +136,10 @@ pub(crate) struct AudioShared {
     /// A silence's rest being let go now (the producer's; a loud sample ends it): the callback's goal follows the fill
     /// down as it plays, never under the target, and the cushion stays where it was left.
     pub(crate) draining: AtomicBool,
+    /// A silence came since the last loud sample (the producer's [`Hearing`]): a run dry then is none inside a sound.
+    pub(crate) rested: AtomicBool,
+    /// A call is connected ([`AudioSink::talk`]): nothing stays queued past the target after a run dry ([`Cover`]).
+    pub(crate) talk: AtomicBool,
 }
 
 /// The gap records the callback keeps for a reader ([`AudioShared::gap_log`]).
@@ -273,6 +277,8 @@ impl Default for AudioShared {
             behind_us: AtomicU64::new(0),
             calm: AtomicBool::new(false),
             draining: AtomicBool::new(false),
+            rested: AtomicBool::new(true),
+            talk: AtomicBool::new(false),
         }
     }
 }
@@ -320,6 +326,11 @@ impl AudioSink {
         s.calm.store(false, Relaxed);
         s.onset_at.store(s.written.load(Relaxed), Relaxed);
         s.queue_next.store(true, std::sync::atomic::Ordering::Release);
+    }
+
+    /// A call is connected from the samples pushed so far on, or none is.
+    pub(crate) fn talk(&mut self, on: bool) {
+        self.shared.talk.store(on, Relaxed);
     }
 
     /// Pushes samples: `pcm` the mean of the two channels, `side` half the left less the right for each, or empty for
@@ -401,6 +412,7 @@ impl AudioSink {
         }
         s.since_loud.store(since, Relaxed);
         s.draining.store(draining, Relaxed);
+        s.rested.store(self.hearing.rested(), Relaxed);
         let kept = self.kept.len();
         if kept < room {
             s.calm.store(true, Relaxed);
@@ -522,6 +534,8 @@ fn filler(
     // not playing yet (its wait logged, kind 13)
     let mut goal = TARGET;
     let mut onset_wait: Option<Instant> = None;
+    // what stays queued past the target after a run dry; none while a queue is held
+    let mut cover = Cover::default();
     // whether the machine fell behind lately, for the producer
     let mut behind = Behind::default();
     // the last key this callback acted on (`AudioShared::key_at_us`'s)
@@ -566,7 +580,7 @@ fn filler(
             }
             read += n as u64;
             goal = TARGET;
-            resampler.set_target(goal);
+            cover = Cover::default();
             counters.flushed.fetch_add(n as u64, Relaxed);
             resampler.unprime();
             counters.unsteady(now);
@@ -590,8 +604,10 @@ fn filler(
         let key = counters.key_at_us.load(Relaxed);
         if key != key_seen {
             key_seen = key;
-            if goal > TARGET {
-                let (n, keep) = key_cut(ring.slots(), goal, counters.floor.load(Relaxed) as usize);
+            cover.at_once();
+            let aim = goal + cover.past() as usize;
+            if aim > TARGET {
+                let (n, keep) = key_cut(ring.slots(), aim, counters.floor.load(Relaxed) as usize);
                 if n > 0
                     && let Ok(c) = ring.read_chunk(n)
                 {
@@ -601,9 +617,12 @@ fn filler(
                     counters.trimmed.fetch_add(n as u64, Relaxed);
                     counters.gap(now, n as u64 * 1_000_000 / u64::from(PCM_RATE), AudioGap::TRIM);
                 }
-                goal = keep;
-                resampler.set_target(goal);
+                goal = goal.min(keep);
+                cover.keep((keep - goal) as f64);
             }
+        }
+        if counters.talk.load(Relaxed) {
+            cover = Cover::default();
         }
         // an onset: the silence queued before it is dropped, and play resumes once the queue's samples are
         // queued (none while a queue is held: its cushion is there already)
@@ -628,14 +647,14 @@ fn filler(
                 counters.flushed.fetch_add(n as u64, Relaxed);
                 onset_wait = Some(now);
                 goal = queue.max(TARGET);
-                resampler.set_target(goal);
+                cover = Cover::default();
                 resampler.unprime();
             }
             onset_done = onset;
         }
         // sound that waited for an output standing still, past the goal, is late (the web worklet's rule after a gap in
         // rendering); while it played, the resync below judges it
-        let late = ring.slots().saturating_sub(goal);
+        let late = ring.slots().saturating_sub(goal + cover.past() as usize);
         if stood
             && !resampler.primed()
             && late > 0
@@ -649,12 +668,9 @@ fn filler(
         // the producer letting a silence's rest go: the goal follows the fill down as it plays (never a jump,
         // which would trim the sound still queued before the silence)
         let draining = counters.draining.load(Relaxed);
-        if goal > TARGET && draining {
-            let g = goal.min(fill.max(TARGET));
-            if g != goal {
-                goal = g;
-                resampler.set_target(goal);
-            }
+        if draining {
+            goal = goal.min(fill.max(TARGET));
+            cover.keep(fill.saturating_sub(TARGET) as f64);
         }
         // a held cushion this short would have run dry at the target: the machine fell behind
         if goal > TARGET && resampler.primed() && !draining && fill + TARGET < goal {
@@ -671,7 +687,12 @@ fn filler(
         {
             counters.unsteady(now);
         }
-        let excess = resync_excess(fill, goal, resampler.primed());
+        let samples = |frames: u64| (frames * u64::from(PCM_RATE)) as f64 / out_rate as f64;
+        if resampler.primed() {
+            cover.plays(counters.us(now), fill as f64, samples(out.len() as u64));
+        }
+        let aim = goal + cover.past() as usize;
+        let excess = resync_excess(fill, aim, resampler.primed());
         if excess > 0
             && let Ok(c) = ring.read_chunk(excess)
         {
@@ -685,15 +706,23 @@ fn filler(
         let fill = ring.slots();
         let was_primed = resampler.primed();
         let before = ring.slots();
+        // primed at the goal, or at what a sound run dry again waits for; past that nothing waits for the cover
+        resampler.set_target(if was_primed {
+            aim
+        } else {
+            goal.max(cover.again() as usize)
+        });
         let done = resampler.render(out, fill, || ring.pop().ok());
         read += (before - ring.slots()) as u64;
         if done.underrun {
-            // the cushion spent: primed again at the target, no gap longer than without a queue
+            // the cushion spent: primed again at the target, no gap longer than without a queue, or at what the cover
+            // says
             goal = TARGET;
-            resampler.set_target(goal);
             counters.unsteady(now);
             behind.ran_dry(counters.us(now));
             counters.fell_behind(&behind);
+            let inside = !counters.rested.load(Relaxed) && !counters.talk.load(Relaxed);
+            cover.runs_dry(counters.us(now), if inside { queue as f64 } else { 0.0 });
             counters.underrun_events.fetch_add(1, Relaxed);
             counters.underrun_samples.fetch_add(done.missing as u64, Relaxed);
             let missing = done.missing as u64;
@@ -712,6 +741,10 @@ fn filler(
         } else if !was_primed && let Some((at, frames_silent)) = gap.as_mut() {
             if resampler.primed() {
                 counters.gap(*at, *frames_silent * 1_000_000 / out_rate, AudioGap::RAN_DRY);
+                // inside a sound: what the machine makes up of it stays
+                if !counters.rested.load(Relaxed) && !counters.talk.load(Relaxed) {
+                    cover.ran_dry(counters.us(now), samples(*frames_silent), queue as f64);
+                }
                 gap = None;
             } else {
                 *frames_silent += out.len() as u64;
@@ -922,7 +955,7 @@ mod tests {
         ("", 1, "0000000000000000ssssssssssssssss", 1),
         // two run drys are a hiccup; three, or a held cushion short, and the machine fell behind: a soft place buys one
         ("", 1, "LLLLdLLLLdLLLLssssssssssssssss", 0),
-        ("", 1, "LLLLdLLLLdLLLLdLLLLssssssssssssssss", 1),
+        ("", 1, "LLLLdLLLLdLLLLLLLLLLdddLLLLLLLLLLssssssssssssssss", 1),
         ("dL", 1, "ssssssssssssssss", 1),
         // the sound after a later silence queues, but not where the machine had kept up: in step from the soft place on
         ("", 1, "ssssssssssssssssLLLL0000000000000000", 1),
@@ -979,6 +1012,101 @@ mod tests {
             let heard = shared.gaps_since(&mut gaps);
             let n = heard.iter().filter(|g| g.2 == AudioGap::QUEUE_WAIT).count();
             assert_eq!(n, waits, "{before}, {seconds} s, {between}: {heard:?}");
+        }
+    }
+
+    /// A machine that stands still for a quarter of a second again and again in a loud sound, and makes it up at once:
+    /// the first stop is heard, and then what was made up covers the others ([`Cover`]), but in a call and with the
+    /// queue off. It goes at a key and, once nothing stops any more, by itself. The rows of the driver's model's test
+    /// and of the worklet's (`driver::census`, `audio-worklet.test.ts`).
+    #[test]
+    fn what_is_made_up_after_a_run_dry_covers_the_next() {
+        for (queue, talk, heard) in [(1_500, false, 1), (400, false, 1), (1_500, true, 4), (0, false, 4)] {
+            let what = format!("{queue} ms queued, a call: {talk}");
+            let mut r = Rig::new(queue, false);
+            r.open(48_000);
+            r.sink.talk(talk);
+            r.pass(4_000, true);
+            let key = |r: &mut Rig| {
+                let at = r.sink.shared().us(r.now);
+                r.sink.key(at);
+            };
+            key(&mut r);
+            let stops = |r: &mut Rig| {
+                for ms in [250, 200, 200, 200] {
+                    for _ in 0..ms / 10 {
+                        r.now += Duration::from_millis(10);
+                        let (fill, out) = r.stream.as_mut().expect("open");
+                        fill(out, r.now);
+                    }
+                    r.sink.push(&vec![8_000; ms * 16], &[]);
+                    r.pass(2_000, true);
+                }
+            };
+            stops(&mut r);
+            let dries = |r: &Rig| r.sink.shared().underrun_events.load(Relaxed);
+            let left = |r: &Rig| r.sink.shared().fill.load(Relaxed) / 16;
+            assert_eq!(dries(&r), heard, "{what}");
+            let late = if heard == 1 { 180..=280 } else { 10..=100 };
+            assert!(late.contains(&left(&r)), "{what}: {} ms", left(&r));
+            // a key's sound isn't behind it
+            key(&mut r);
+            r.pass(10, true);
+            assert!(left(&r) <= 60, "{what}: {} ms after a key", left(&r));
+            // and a cover not needed any more is gone after a while
+            stops(&mut r);
+            r.pass(72_000, true);
+            let ms = r.delay();
+            assert!(ms <= 100, "{what}: {ms} ms at the end");
+            assert_eq!(dries(&r), 2 * heard, "{what}");
+        }
+    }
+
+    /// A sound made at a third of its time, 33 ms every 100 ms, stops less often than at the target alone (the
+    /// worklet's rows), and a key's sound after it waits for the target's worth.
+    #[test]
+    fn a_sound_that_goes_on_running_dry_waits_for_more_at_a_time() {
+        for (queue, talk, stops) in [
+            (1_500, false, 6..=8),
+            (100, false, 12..=14),
+            (1_500, true, 29..=33),
+            (0, false, 29..=33),
+        ] {
+            let what = format!("{queue} ms queued, a call: {talk}");
+            let mut r = Rig::new(queue, false);
+            r.open(48_000);
+            r.sink.talk(talk);
+            r.pass(4_000, true);
+            let key = |r: &mut Rig| {
+                let at = r.sink.shared().us(r.now);
+                r.sink.key(at);
+            };
+            // `pcm` made, then 100 ms played: the loudest
+            let slow = |r: &mut Rig, pcm: &[i16]| {
+                r.sink.push(pcm, &[]);
+                let mut loudest = 0.0f32;
+                for _ in 0..10 {
+                    r.now += Duration::from_millis(10);
+                    let (fill, out) = r.stream.as_mut().expect("open");
+                    fill(out, r.now);
+                    loudest = out.iter().flatten().copied().fold(loudest, f32::max);
+                }
+                loudest
+            };
+            key(&mut r);
+            let dries = |r: &Rig| r.sink.shared().underrun_events.load(Relaxed);
+            let before = dries(&r);
+            for _ in 0..60 {
+                slow(&mut r, &[8_000; 533]);
+            }
+            let heard = dries(&r) - before;
+            assert!(stops.contains(&heard), "{what}: {heard}");
+            slow(&mut r, &[8_000; 533]);
+            key(&mut r);
+            assert!(
+                slow(&mut r, &[16_000; 800]) > 0.4,
+                "{what}: the key's sound isn't heard"
+            );
         }
     }
 

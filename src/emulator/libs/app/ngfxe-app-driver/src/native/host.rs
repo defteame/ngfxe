@@ -88,6 +88,8 @@ pub(super) struct Services {
     pub(super) light: (bool, u8),
     /// The sound's ring and the output it feeds, once a phone with sound started them (none: the host plays none).
     pub(super) audio: Option<(AudioSink, Output)>,
+    /// A call is connected, for an output opened during one.
+    pub(super) talk: bool,
     /// The keeper.
     pub(super) keeper: Keeper,
     /// The host's camera and microphone (`core_thread::capture`): the camera the phone sees, its frame wanted when the
@@ -123,6 +125,7 @@ impl Services {
             displays: BTreeMap::new(),
             light: (false, 0),
             audio: None,
+            talk: false,
             keeper,
             live: HostDevices::default(),
             files: Vec::new(),
@@ -235,6 +238,13 @@ impl Host for Services {
             let now = u64::try_from(sink.shared().origin.elapsed().as_micros()).unwrap_or(u64::MAX);
             sink.key(now);
             out.key();
+        }
+    }
+
+    fn audio_talk(&mut self, on: bool) {
+        self.talk = on;
+        if let Some(k) = self.sink() {
+            k.talk(on);
         }
     }
 

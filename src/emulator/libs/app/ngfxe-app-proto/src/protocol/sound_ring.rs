@@ -2,10 +2,11 @@
 
 //! The sound's ring before the speakers, by every host's rules: the fill it aims at, and the queue (a sound after a
 //! silence plays once the queue's length of it is queued, never right after a key; its cushion let go in a long
-//! silence once the machine keeps up). The desktop's output keeps them
-//! (`ngfxe-app-driver`'s `native::audio` and `native::resample`); the browser's worklet is their twin (`@ngfxe/core`'s
-//! `audio-worklet.ts` and `audio-ring.ts`, via `gen ts`'s `SOUND_RING` and `AUDIO_QUEUES`); the driver's census models
-//! them. What a listener hears of the ring is an [`AudioGap`](super::AudioGap) of a kind (`GAP_KINDS`).
+//! silence once the machine keeps up), and what stays queued after a run dry ([`Cover`]). The desktop's output keeps
+//! them (`ngfxe-app-driver`'s `native::audio` and `native::resample`); the browser's worklet is their twin
+//! (`@ngfxe/core`'s `audio-worklet.ts` and `audio-ring.ts`, via `gen ts`'s `SOUND_RING` and `AUDIO_QUEUES`); the
+//! driver's census models them. What a listener hears of the ring is an [`AudioGap`](super::AudioGap) of a kind
+//! (`GAP_KINDS`).
 //!
 //! The worklet reports to the web core on its port ([`report`]) at the places written here (`WORKLET_REPORT`,
 //! `WORKLET_COUNTER`), and the core tells one put in place of another where its ring stands ([`carry`],
@@ -49,6 +50,15 @@ pub const DRAIN_CALM_US: u64 = 10_000_000;
 pub const STEADY_BAND_PCT: (u32, u32) = (75, 125);
 /// The machine fell behind lately if it ran dry this often within [`DRAIN_CALM_US`] ([`Behind`]).
 pub const BEHIND_DRIES: usize = 3;
+/// How fast a [`Cover`] goes once it isn't needed, parts per million of the sound played: less than the resampler's
+/// 0.5 %, so the fill follows it down unheard (0.24 s in a minute).
+pub const COVER_EASE_PPM: u32 = 4_000;
+/// A sound that ran dry twice within [`AGAIN_WITHIN_US`] goes on once this much of it is queued, milliseconds, not the
+/// target's worth: a machine that goes on stopping is heard as a few stops, not as many (reckoned from the recorded
+/// paces of phones' music: a quarter of the stops, the same silence in all).
+pub const AGAIN_MS: u32 = 200;
+/// So soon after the last run dry another one is the same machine's, microseconds.
+pub const AGAIN_WITHIN_US: u64 = 5_000_000;
 /// The silence kept whole before the cushion's drain starts, 16 kHz samples (1 s): a rest shorter than this, inside a
 /// tune or between words, keeps its length.
 pub const DRAIN_SILENCE: u64 = 16_000;
@@ -149,6 +159,83 @@ impl Behind {
     #[must_use]
     pub fn lately(since: Option<u64>, now: u64) -> bool {
         since.is_some_and(|at| now.saturating_sub(at) < DRAIN_CALM_US)
+    }
+}
+
+/// What stays queued past the target after a run dry inside a sound: as much as the run dry was long, so the next one
+/// like it isn't heard. A machine a little too slow for a phone's music stops for a tenth of a second again and again,
+/// and makes the lost time up each time; without a cover that sound is trimmed, and the next stop finds the ring as
+/// low.
+///
+/// Nothing waits for it. The ring is primed at its target as ever, and only what the machine makes up afterwards stays.
+/// It is at most the queue's length with the target, so none with the queue off, and none in a call, whose other side
+/// would be heard that much later. It goes where a sound after a silence begins (that one has the queue), at a key, at
+/// a flush, and by [`COVER_EASE_PPM`] once [`DRAIN_CALM_US`] passed in which the ring would not have run dry without
+/// it. The worklet's `cover` is its twin.
+///
+/// A sound that runs dry a second time within [`AGAIN_WITHIN_US`] is primed at [`AGAIN_MS`] ([`Cover::again`]), at most
+/// the queue's length; not in a call either, and not after a key. 16 kHz samples, and microseconds by any one clock.
+#[derive(Copy, Clone, Debug, Default)]
+pub struct Cover {
+    /// The samples past the target.
+    past: f64,
+    /// Since when it wasn't needed.
+    spare_from: u64,
+    /// The last run dry.
+    dry_at: Option<u64>,
+    /// The fill the ring waits for after it; 0: the target's.
+    again: f64,
+}
+
+impl Cover {
+    /// The samples past the target the ring aims at.
+    #[must_use]
+    pub fn past(&self) -> f64 {
+        self.past
+    }
+
+    /// The fill the ring waits for before it plays again, if that is more than its goal.
+    #[must_use]
+    pub fn again(&self) -> f64 {
+        self.again
+    }
+
+    /// The ring ran dry at `now`: `most` is what it may wait for, its queue's length inside a sound, 0 in a silence and
+    /// in a call.
+    pub fn runs_dry(&mut self, now: u64, most: f64) {
+        let soon = self.dry_at.is_some_and(|at| now.saturating_sub(at) < AGAIN_WITHIN_US);
+        self.again = if soon {
+            f64::from(RATE * AGAIN_MS / 1_000).min(most)
+        } else {
+            0.0
+        };
+        self.dry_at = Some(now);
+    }
+
+    /// A key: its sound waits for the ring's goal alone.
+    pub fn at_once(&mut self) {
+        self.again = 0.0;
+    }
+
+    /// The ring is primed again at `now`, `lost` samples of silence heard inside a sound; its queue holds `queue`.
+    pub fn ran_dry(&mut self, now: u64, lost: f64, queue: f64) {
+        let most = queue - f64::from(RATE * TARGET_MS / 1_000);
+        self.past = self.past.max(lost).min(most.max(0.0));
+        self.spare_from = now;
+    }
+
+    /// `n` samples play from `now` on, `fill` queued.
+    pub fn plays(&mut self, now: u64, fill: f64, n: f64) {
+        if fill < self.past {
+            self.spare_from = now;
+        } else if now.saturating_sub(self.spare_from) >= DRAIN_CALM_US {
+            self.keep(self.past - n * f64::from(COVER_EASE_PPM) / 1e6);
+        }
+    }
+
+    /// No more than `most` samples stay past the target.
+    pub fn keep(&mut self, most: f64) {
+        self.past = self.past.min(most.max(0.0));
     }
 }
 
@@ -261,5 +348,65 @@ pub mod share {
             assert_eq!(slot(0, u32::MAX, 336), Some(HEAD));
             assert_eq!(slot(u32::MAX, u32::MAX, 336), Some(LEN - SLOT));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AGAIN_WITHIN_US, Cover, DRAIN_CALM_US};
+
+    #[test]
+    fn a_cover_is_the_longest_run_dry_and_goes_once_it_is_not_needed() {
+        let past = |c: &Cover| c.past().round() as u32;
+        let mut c = Cover::default();
+        c.plays(0, 0.0, 128.0);
+        assert_eq!(past(&c), 0, "none without a run dry");
+        c.ran_dry(0, 1_600.0, 24_000.0);
+        c.ran_dry(1_000_000, 800.0, 24_000.0);
+        assert_eq!(past(&c), 1_600, "the longest");
+        // needed at five seconds, so kept until fifteen
+        let mut now = 1_000_000;
+        while now < 15_000_000 {
+            c.plays(now, if now == 5_000_000 { 1_599.0 } else { 2_400.0 }, 160.0);
+            now += 10_000;
+        }
+        assert_eq!(past(&c), 1_600);
+        // then 0.4 % of what is played
+        for _ in 0..1_000 {
+            c.plays(now, 2_400.0, 160.0);
+            now += 10_000;
+        }
+        assert_eq!(past(&c), 960);
+        c.plays(now + DRAIN_CALM_US, 2_400.0, 1e9);
+        assert_eq!(past(&c), 0, "never under the target");
+        // at most the queue's length with the target, and none with the queue off
+        for (queue, most) in [(6_400.0, 5_600), (0.0, 0)] {
+            let mut c = Cover::default();
+            c.ran_dry(0, 9_000.0, queue);
+            assert_eq!(past(&c), most);
+        }
+        // a key's cut
+        c.ran_dry(now, 1_600.0, 24_000.0);
+        c.keep(400.0);
+        assert_eq!(past(&c), 400);
+        c.keep(-1.0);
+        assert_eq!(past(&c), 0);
+    }
+
+    #[test]
+    fn a_sound_that_runs_dry_again_waits_for_more() {
+        let mut c = Cover::default();
+        let mut dry = |now: u64, most: f64| {
+            c.runs_dry(now, most);
+            c.again() as u32
+        };
+        assert_eq!(dry(0, 24_000.0), 0, "the first plays on at the target");
+        assert_eq!(dry(AGAIN_WITHIN_US - 1, 24_000.0), 3_200);
+        assert_eq!(dry(2 * AGAIN_WITHIN_US, 24_000.0), 0, "long after the last");
+        assert_eq!(dry(2 * AGAIN_WITHIN_US + 1, 1_600.0), 1_600, "at most the queue");
+        assert_eq!(dry(2 * AGAIN_WITHIN_US + 2, 0.0), 0, "a silence, a call");
+        assert_eq!(dry(2 * AGAIN_WITHIN_US + 3, 24_000.0), 3_200);
+        c.at_once();
+        assert_eq!(c.again() as u32, 0, "a key");
     }
 }

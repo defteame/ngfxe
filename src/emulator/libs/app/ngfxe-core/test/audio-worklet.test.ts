@@ -911,7 +911,7 @@ describe("a soft place in a sound that goes on", () => {
     ["", 1, "0000000000000000ssssssssssssssss", 1],
     // two run drys are a hiccup; three, or a held cushion short, and the machine fell behind: a soft place buys one
     ["", 1, "LLLLdLLLLdLLLLssssssssssssssss", 0],
-    ["", 1, "LLLLdLLLLdLLLLdLLLLssssssssssssssss", 1],
+    ["", 1, "LLLLdLLLLdLLLLLLLLLLdddLLLLLLLLLLssssssssssssssss", 1],
     ["dL", 1, "ssssssssssssssss", 1],
     // the sound after a later silence queues, but not where the machine had kept up: in step from the soft place on
     ["", 1, "ssssssssssssssssLLLL0000000000000000", 1],
@@ -954,6 +954,114 @@ describe("a soft place in a sound that goes on", () => {
       expect(nothing, "it plays again").toBe(0);
     });
   }
+});
+
+describe("a machine that stops again and again", () => {
+  // a loud sound in which the machine stands still for a quarter of a second, makes it up at once and goes on for two
+  // seconds, four times: the queue (s), whether in a call, and how many of the stops are heard: the rows of the
+  // desktop's output's test and of the driver's model's (`native::audio`, `driver::census`)
+  const ROWS: [number, boolean, number][] = [
+    [1.5, false, 1],
+    [0.4, false, 1],
+    [1.5, true, 4],
+    [0, false, 4],
+  ];
+
+  for (const [queue, talk, stops] of ROWS) {
+    it(`queue ${queue} s${talk ? ", in a call" : ""}: ${stops} heard, and no delay stays`, () => {
+      const { p, render } = sink(queue);
+      if (talk) send(p, "talk-on");
+      const four = () => {
+        for (const ms of [250, 200, 200, 200]) {
+          watch(render, Math.round((ms * RATE) / 1000 / QUANTUM), seen());
+          pcm(p, ms * 16);
+          live(p, render, 32_000, 8000, seen());
+        }
+      };
+      // how much later than its sending a louder sound is heard, ms
+      const delay = () => {
+        const at = now();
+        const s = seen(0.4);
+        live(p, render, 8000, 16_000, s);
+        return (s.sound - at) / (RATE / 1000);
+      };
+      live(p, render, 6400, 0, seen());
+      live(p, render, 64_000, 8000, seen());
+      send(p, "key");
+      const [runs, trims] = runsAndTrims(p);
+      four();
+      const covered = stops === 1;
+      // the key's own cut comes with it, where a queue was held
+      expect(runsAndTrims(p)).toEqual([runs + stops, trims + (covered ? 1 : talk ? 5 : 4)]);
+      const late = delay();
+      expect(late).toBeGreaterThan(covered ? 180 : 20);
+      expect(late).toBeLessThan(covered ? 260 : 100);
+      // a key's sound isn't behind it
+      live(p, render, 8000, 8000, seen());
+      send(p, "key");
+      expect(delay()).toBeLessThan(60);
+      // and a cover not needed any more is gone after a while
+      live(p, render, 8000, 8000, seen());
+      four();
+      live(p, render, 16_000 * 72, 8000, seen());
+      expect(delay()).toBeLessThan(100);
+      expect(runsAndTrims(p)[0]).toBe(runs + 2 * stops);
+    });
+  }
+
+  // a sound the machine makes at a third of its time, 32 ms every 96 ms, for six seconds: how often it stops
+  const SLOW: [number, boolean, number][] = [
+    [1.5, false, 7],
+    [0.1, false, 13],
+    [1.5, true, 31],
+    [0, false, 31],
+  ];
+
+  for (const [queue, talk, stops] of SLOW) {
+    it(`a machine far too slow, queue ${queue} s${talk ? ", in a call" : ""}: ${stops} stops`, () => {
+      const { p, render } = sink(queue);
+      if (talk) send(p, "talk-on");
+      live(p, render, 6400, 0, seen());
+      live(p, render, 64_000, 8000, seen());
+      send(p, "key");
+      const from = runsAndTrims(p)[0];
+      let silent = 0;
+      const slow = (times: number) => {
+        for (let k = 0; k < times; k++) {
+          pcm(p, 512);
+          for (let i = 0; i < 36; i++) silent += render().out.every((v) => v === 0) ? 1 : 0;
+        }
+      };
+      slow(63);
+      expect(runsAndTrims(p)[0] - from).toBe(stops);
+      // the same silence in all, about two thirds
+      expect(silent / (63 * 36)).toBeGreaterThan(0.58);
+      expect(silent / (63 * 36)).toBeLessThan(0.7);
+      // and a key's sound waits for the target's worth alone
+      slow(1);
+      send(p, "key");
+      pcm(p, 800, 16_000);
+      let loudest = 0;
+      for (let i = 0; i < 19; i++) loudest = Math.max(loudest, ...render().out);
+      expect(loudest).toBeGreaterThan(0.4);
+    });
+  }
+
+  it("a sound after a silence waits for its queue as before, and plays with it", () => {
+    const { p, render } = sink(1.5);
+    live(p, render, 6400, 0, seen());
+    live(p, render, 64_000, 8000, seen());
+    send(p, "key");
+    live(p, render, 16_000, 8000, seen());
+    watch(render, 94, seen());
+    pcm(p, 4000);
+    live(p, render, 16_000, 8000, seen());
+    live(p, render, 6400, 0, seen());
+    const at = now();
+    const s = seen(0.4);
+    live(p, render, 32_000, 16_000, s);
+    near(s.sound - at, 1.5 * RATE);
+  });
 });
 
 describe("an output put in place of another", () => {

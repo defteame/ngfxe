@@ -452,6 +452,12 @@ impl Host for Services {
         }
     }
 
+    fn audio_talk(&mut self, on: bool) {
+        if let Some(sink) = &self.audio {
+            sink.say(&JsValue::from_str(if on { "talk-on" } else { "talk-off" }));
+        }
+    }
+
     fn audio_flush(&mut self) {
         if let Some(sink) = &self.audio {
             sink.say(&JsValue::from_str("flush"));

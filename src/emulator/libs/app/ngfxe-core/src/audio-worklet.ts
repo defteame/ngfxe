@@ -41,6 +41,17 @@
 // samples flushed. Adaptive (the node's `adaptive` parameter): calm from the start and after a pause or a restore, so
 // the sound plays at once, in step, until the first run dry, trim or stall arms the queue (that gap is heard once).
 //
+// What stays queued after a run dry (`sound_ring::Cover`'s twin): a machine a little too slow for a phone's music stops
+// for a tenth of a second again and again and makes the lost time up each time, and trimmed to the target that sound
+// was lost, so the next stop found the ring as low. So after a run dry inside a sound the fill aimed at is the target
+// and as much again as the longest stop heard: the next one like it isn't heard. Nothing waits for it (the ring is
+// primed at the target as ever, only what the machine makes up then stays), and it is at most the queue's length with
+// the target (none with the queue off). It goes with the next sound after a silence, which has the queue, at a key, at
+// a flush, and by 0.4 % of the sound played once 10 s passed in which the ring would not have run dry without it. A
+// sound that runs dry a second time within 5 s goes on once 200 ms are queued, not 50 (at most the queue's length): a
+// machine that goes on stopping is heard as a few stops, not as many, with no more silence in all. Neither in a call
+// (the core's "talk-on" to its "talk-off"), whose other side would be heard that much later, nor after a key.
+//
 // A sound may begin faint: after a silence its first sample above a lower mark (`FAINT`) is the onset of one that would
 // queue, so its beginning waits with the rest and it is heard in one piece. Not in the 300 ms after a key, where the
 // first loud sample is the key's own sound; and such a sound, with nothing loud in it yet, is no silence to be let go.
@@ -119,6 +130,11 @@ const STEADY_LOW = SOUND_RING.steady_low_pct / 100;
 const STEADY_HIGH = SOUND_RING.steady_high_pct / 100;
 // run dry this often in the drain's 10 s, the machine fell behind lately (module head)
 const BEHIND_DRIES = SOUND_RING.behind_dries;
+// how fast the cover goes once it isn't needed (module head)
+const COVER_EASE = SOUND_RING.cover_ease_ppm / 1e6;
+// a sound that ran dry twice within so long waits for this much (module head)
+const AGAIN = (SOUND_RING.again_ms * IN_RATE) / 1000;
+const AGAIN_WITHIN_MS = SOUND_RING.again_within_ms;
 const MAX_STEER = 0.005;
 const GAIN = 0.01;
 const SMOOTHING = 0.05;
@@ -154,6 +170,11 @@ class NgfxePcm extends AudioWorkletProcessor {
   private floor = TARGET; // samples: what a key leaves queued of a held cushion (the node's `floor` parameter)
   private adaptive = false; // the node's `adaptive` parameter: calm (in step) from the start and after a flush
   private goal = TARGET; // the fill the ring primes to and steers toward: TARGET, or a queued sound's
+  private cover = 0; // samples past the target that stay queued after a run dry (module head); 0 while a queue is held
+  private spareFrom = 0; // Date.now() since when the cover wasn't needed
+  private dryAt = -Infinity; // Date.now() of the last run dry
+  private again = 0; // the fill a sound run dry again waits for (module head); 0: the goal alone
+  private talk = false; // a call is connected (the core's word)
   private sinceLoud = 1 << 30; // input samples since the last loud one
   private soft = 0; // the input samples other than 0, less those that were 0, up to twice `SOFT`
   private silent = 0; // input samples since the last one heard, loud or in soft music (`hears`)
@@ -212,6 +233,9 @@ class NgfxePcm extends AudioWorkletProcessor {
         this.keyAt = Date.now();
         this.keyLeft = KEY_HOLDOFF_SAMPLES;
         this.cutQueue();
+      } else if (event.data === "talk-on" || event.data === "talk-off") {
+        this.talk = event.data === "talk-on";
+        if (this.talk) this.cover = this.again = 0;
       } else if (event.data === "queue") {
         // a sound's start (module head), whatever was heard before it
         this.calm = false;
@@ -283,6 +307,11 @@ class NgfxePcm extends AudioWorkletProcessor {
     this.take(this.marks.pass(n), 0);
   }
 
+  // The fill aimed at while the ring plays, whole samples: the goal and the cover.
+  private aim(): number {
+    return this.goal + Math.floor(this.cover);
+  }
+
   // The machine stopped keeping up (a run dry, a resync's trim, a stall, a flush): the queue armed again.
   private unsteady(): void {
     this.steadyFrom = Date.now();
@@ -304,6 +333,7 @@ class NgfxePcm extends AudioWorkletProcessor {
     this.count = 0;
     this.primed = false;
     this.goal = TARGET;
+    this.cover = this.again = 0;
     this.onsetAt = 0;
     this.keyLeft = 0;
     this.faint = false;
@@ -313,11 +343,14 @@ class NgfxePcm extends AudioWorkletProcessor {
   // `floor` parameter: that much kept, the key's sound that much later), so the key's own sound, or the sound it
   // stops, is heard at once; logged as a trim (kind 2).
   private cutQueue(): void {
-    if (this.goal > TARGET) {
+    this.again = 0;
+    const aim = this.aim();
+    if (aim > TARGET) {
       // the floor's worth kept (the target unless a run set more), never more than the cushion held
-      const keep = Math.min(this.goal, Math.max(TARGET, this.floor));
+      const keep = Math.min(aim, Math.max(TARGET, this.floor));
       this.keepNewest(keep, true);
-      this.goal = keep;
+      this.goal = Math.min(this.goal, keep);
+      this.cover = keep - this.goal;
       this.fillAvg = keep;
     }
   }
@@ -348,6 +381,7 @@ class NgfxePcm extends AudioWorkletProcessor {
         this.count -= drop;
         this.primed = false;
         this.goal = goal;
+        this.cover = this.again = 0;
         this.onsets++;
         this.onsetAt = now;
       }
@@ -488,7 +522,7 @@ class NgfxePcm extends AudioWorkletProcessor {
     }
     if (this.lastRender === 0 || now - this.lastRender > 100) {
       const heard = this.lastRender !== 0 && this.primed;
-      this.keepNewest(this.goal, false); // what is queued past the goal is latency, not sound
+      this.keepNewest(this.aim(), false); // what is queued past the goal is latency, not sound
       this.primed = false;
       if (heard && this.count < this.goal) this.goal = TARGET; // the cushion spent: primed again at the target
       if (heard) this.unsteady();
@@ -500,6 +534,7 @@ class NgfxePcm extends AudioWorkletProcessor {
     this.lastRender = now;
     // the cushion let go: while a silence's rest is let go, the goal follows the fill down as it plays (module head)
     if (this.draining && this.goal > TARGET) this.goal = Math.min(this.goal, Math.max(TARGET, this.count));
+    if (this.draining) this.cover = Math.min(this.cover, Math.max(0, this.count - TARGET));
     // a held cushion this short would have run dry at the target: the machine fell behind (module head)
     if (this.goal > TARGET && this.primed && !this.draining && this.count < this.goal - TARGET) {
       this.dries.fill(now);
@@ -513,14 +548,20 @@ class NgfxePcm extends AudioWorkletProcessor {
     ) {
       this.unsteady();
     }
-    if (this.primed && this.count > 2 * this.goal) {
-      this.keepNewest(this.goal, true); // the burst after a stall: resynchronised, not steered
-      this.fillAvg = this.goal;
+    // the cover goes once the ring would not have run dry without it for 10 s (module head)
+    if (this.primed && this.cover > 0) {
+      if (this.count < this.cover) this.spareFrom = now;
+      else if (now - this.spareFrom >= DRAIN_CALM_MS)
+        this.cover = Math.max(0, this.cover - out.length * this.step * COVER_EASE);
+    }
+    if (this.primed && this.count > 2 * this.aim()) {
+      this.keepNewest(this.aim(), true); // the burst after a stall: resynchronised, not steered
+      this.fillAvg = this.aim();
       this.unsteady();
     }
     const fill = this.count;
     if (!this.primed) {
-      if (fill < this.goal) {
+      if (fill < Math.max(this.goal, this.again)) {
         out.fill(0);
         right?.fill(0);
         if (this.gapStart !== 0) this.gapSamples += out.length;
@@ -528,12 +569,19 @@ class NgfxePcm extends AudioWorkletProcessor {
         this.report(fill);
         return true;
       }
+      if (this.gapStart !== 0 && !this.rested && !this.talk) {
+        // a run dry inside a sound: what the machine makes up of it stays (module head)
+        const most = Math.max(0, this.queue - TARGET);
+        this.cover = Math.min(most, Math.max(this.cover, this.gapSamples * this.step));
+        this.spareFrom = now;
+      }
       this.closeGap();
       if (this.onsetAt !== 0) {
         this.logGap(this.onsetAt, (Date.now() - this.onsetAt) * 1000, GAP_KINDS.queue_wait); // the queued sound's wait
         this.onsetAt = 0;
       }
       this.primed = true;
+      this.again = 0;
       this.fillAvg = fill;
       this.pos = 0;
       this.cur = this.pop() ?? 0;
@@ -543,7 +591,8 @@ class NgfxePcm extends AudioWorkletProcessor {
       if (this.marks.read >= this.marks.next) this.take(this.marks.pass(), 0);
     }
     this.fillAvg += (fill - this.fillAvg) * SMOOTHING;
-    const error = (this.fillAvg - this.goal) / this.goal;
+    const aim = this.aim();
+    const error = (this.fillAvg - aim) / aim;
     this.steer = Math.max(-MAX_STEER, Math.min(MAX_STEER, error * GAIN));
     const step = this.step * (1 + this.steer);
     let starved = false;
@@ -583,9 +632,13 @@ class NgfxePcm extends AudioWorkletProcessor {
       this.underrunEvents++;
       this.dries.shift();
       this.dries.push(now);
+      const soon = now - this.dryAt < AGAIN_WITHIN_MS && !this.rested && !this.talk;
+      this.again = soon ? Math.min(this.queue, AGAIN) : 0;
+      this.dryAt = now;
       this.underrunSamples += missing;
       this.primed = false;
-      this.goal = TARGET; // the cushion spent: primed again at the target, no gap longer than without a queue
+      // the cushion spent: primed again at the target, no gap longer than without a queue, or at `again`
+      this.goal = TARGET;
       this.unsteady();
       if (this.gapStart === 0) {
         this.gapStart = now + ((out.length - missing) * 1000) / sampleRate;

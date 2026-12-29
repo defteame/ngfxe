@@ -550,7 +550,9 @@ impl Core {
         if !self.sound || self.services.audio.is_some() {
             return;
         }
-        self.services.audio = Some(crate::native::audio::start());
+        let (mut sink, out) = crate::native::audio::start();
+        sink.talk(self.services.talk);
+        self.services.audio = Some((sink, out));
         // the queue as the launcher keeps it (`audio.toml`), and the run's key floor
         self.queue_to_output(ngfxe_app_shell::native::audiofile::read(&self.roots.config));
         self.adaptive_to_output(ngfxe_app_shell::native::audiofile::read_adaptive(&self.roots.config));
