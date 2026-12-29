@@ -751,6 +751,32 @@ describe("a phone held sideways in a window that stands", () => {
     expect(JSON.parse(h.deps.stored.get(COMMAND_WORDS_KEY) ?? "{}")).toEqual({});
   });
 
+  it("keeps every key where it is while full screen's bars are back", async () => {
+    // the hidden bar's tab 40 px high, in a page that has no layout of its own
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.barTab === "" ? 40 : 0;
+    });
+    const h = await standing(LID);
+    const foot = () =>
+      Math.max(
+        ...[...document.querySelectorAll<HTMLElement>("[data-phone-keys] [data-key][data-look=cap]")].map(
+          ({ style: { top, height } }) => parseFloat(top) + parseFloat(height),
+        ),
+      );
+    act(() => {
+      h.store.getState().setUpright(true);
+    });
+    const before = foot();
+    act(() => {
+      h.store.getState().setImmersive(true);
+    });
+    const away = foot();
+    expect(away).toBeLessThan(before);
+    fireEvent.click(screen.getByRole("button", { name: "Show bars" }));
+    expect(one("[data-immersive]").dataset.immersive).toBe("peek");
+    expect(foot()).toBe(away);
+  });
+
   it("stands with its page from a form's first field on until the form is gone, whatever has the keyboard", async () => {
     const h = await standing(LID);
     act(() => {
