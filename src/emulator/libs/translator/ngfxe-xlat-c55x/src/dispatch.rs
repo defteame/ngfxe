@@ -399,8 +399,8 @@ pub struct Dispatcher<E: Executor<C55x<R>>, R: Geometry = Ram64K> {
     /// In a run apart ([`Dispatcher::private_run`]): the granules whose [`SAVE`] it cleared, each saved by the run's bus
     /// ([`ngfxe_cpu_c55x::C55xBus::take_saved`]), to hold it again at the run's end. `None` outside such a run.
     private: Option<Vec<u32>>,
-    /// The granules of the words watched ([`Dispatcher::watch`]), empty for none.
-    watched: core::ops::Range<u32>,
+    /// The granules of each range of words watched ([`Dispatcher::watch`]), none of them empty.
+    watched: Vec<core::ops::Range<u32>>,
     /// The reasons read back with them.
     reasons: ngfxe_xlat::wire::Reasons,
 }
@@ -659,7 +659,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             pending_at: FxMap::default(),
             reasons: ngfxe_xlat::wire::Reasons::default(),
             private: None,
-            watched: 0..0,
+            watched: Vec::new(),
         }
     }
 
@@ -705,35 +705,37 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
 
     /// **Watches data words** ([`ngfxe_cpu_c55x::xlat::Blocks::watch`]): their granules hold [`CODE`] as a code page's
     /// do, so the blocks' write guards leave a store there to the interpreter, and no block is made otherwise. The
-    /// granules watched before keep the bit only in a code page. Returns whether every word lies in the fast path's
-    /// window; a block reaches the words past it through its bus's ports alone.
-    pub fn watch(&mut self, words: Option<(u32, u32)>) -> bool {
-        let (lo, n) = words.unwrap_or((0, 0));
-        let (hi, all) = (lo.saturating_add(n), R::WINDOW_WORDS / GRANULE_WORDS);
-        let now = if n == 0 {
-            0..0
-        } else {
-            (lo / GRANULE_WORDS).min(all)..hi.div_ceil(GRANULE_WORDS).min(all)
-        };
-        if now != self.watched {
-            let code = self.code_bits.cells();
-            for g in self.watched.clone() {
+    /// granules watched before keep the bit only in a code page. While words are watched, no block is dropped for leaving
+    /// at its first bundle. Returns whether every word lies in the fast path's window; a block reaches the words past it
+    /// through its bus's ports alone.
+    pub fn watch(&mut self, words: &[(u32, u32)]) -> bool {
+        let all = R::WINDOW_WORDS / GRANULE_WORDS;
+        let now = words
+            .iter()
+            .filter(|w| w.1 != 0)
+            .map(|&(lo, n)| lo / GRANULE_WORDS..lo.saturating_add(n).div_ceil(GRANULE_WORDS).min(all))
+            .filter(|g| !g.is_empty());
+        if !now.clone().eq(self.watched.iter().cloned()) {
+            let (code, attr) = (self.code_bits.cells(), self.frame.guest.attr.cells_mut());
+            for g in self.watched.drain(..).flatten() {
                 let p = g as usize / PAGE_GRANULES;
                 if code.get(p / 64).is_none_or(|w| w & (1 << (p % 64)) == 0)
-                    && let Some(a) = self.frame.guest.attr.cells_mut().get_mut(g as usize)
+                    && let Some(a) = attr.get_mut(g as usize)
                 {
                     *a &= !CODE;
                 }
             }
-            self.watched = now;
+            self.watched.extend(now);
             self.mark_watched();
         }
-        n == 0 || hi <= R::WINDOW_WORDS
+        words
+            .iter()
+            .all(|&(lo, n)| n == 0 || lo.saturating_add(n) <= R::WINDOW_WORDS)
     }
 
     /// Holds [`CODE`] on the granules watched.
     fn mark_watched(&mut self) {
-        for g in self.watched.clone() {
+        for g in self.watched.iter().cloned().flatten() {
             if let Some(a) = self.frame.guest.attr.cells_mut().get_mut(g as usize) {
                 *a |= CODE;
             }

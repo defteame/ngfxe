@@ -327,9 +327,10 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         }
         // the heuristics over the block the dispatcher entered: a resume point or block that leaves at its first bundle
         // in most of its runs (a run that followed a link ran more than its first bundle); not in a run apart, where a
-        // block leaves at its first write into each granule the run has not saved yet, which says nothing of the block
+        // block leaves at its first write into each granule the run has not saved yet, which says nothing of the block,
+        // nor for a leave while words are watched: the block runs again once others are
         let mut close = false;
-        let useless = if self.private.is_some() {
+        let useless = if self.private.is_some() || steps == 0 && !self.watched.is_empty() {
             false
         } else if hops != 0 {
             if at == 0

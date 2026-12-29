@@ -473,6 +473,9 @@ fn rewriting_ran(over: &str, at: u32, (_, b): (&Lead3<SynthBus>, &Lead3<SynthBus
     assert!(runs > 0, "no block ran at {at:#x}");
 }
 
+/// The words watched, whether a block may store the loop's word then, and whether the cores' code is flushed before.
+type Watched = (&'static [(u32, u32)], Option<bool>, bool);
+
 /// Words watched ([`Dispatcher::watch`]) over the 80 K preset, on `exec`: a block's store there is the interpreter's,
 /// its loads there and its stores in other granules stay the block's.
 fn watched_words<E: Executor<C55x<Ram80K>>>(exec: impl Fn() -> E) {
@@ -494,19 +497,27 @@ fn watched_words<E: Executor<C55x<Ram80K>>>(exec: impl Fn() -> E) {
         (ran, bb.fast_reads - reads, log.len())
     };
     // (the words, whether a block may store: `None` beside the store in its granule, where either will do)
-    for (words, stores, flush) in [
-        (None, Some(true), false),
-        (Some((STORE, 1)), Some(false), false),
-        (Some((STORE, 1)), Some(false), true),
-        (Some((STORE + 2, 3)), None, false),
-        (Some((STORE - 0x20, 0x21)), Some(false), false),
-        (Some((STORE + 0x1B, 0x40)), Some(true), false),
-        (Some((LOAD, 8)), Some(true), false),
-        (Some((LOAD, 0x80)), Some(false), false),
-        (Some((STORE, 0)), Some(true), false),
-        (Some((STORE, 1)), Some(false), true),
-        (None, Some(true), true),
-    ] {
+    let cases: [Watched; 17] = [
+        (&[], Some(true), false),
+        (&[(STORE, 1)], Some(false), false),
+        (&[(STORE, 1)], Some(false), true),
+        (&[(STORE + 2, 3)], None, false),
+        (&[(STORE - 0x20, 0x21)], Some(false), false),
+        (&[(STORE + 0x1B, 0x40)], Some(true), false),
+        (&[(LOAD, 8)], Some(true), false),
+        (&[(LOAD, 0x80)], Some(false), false),
+        (&[(STORE, 0)], Some(true), false),
+        (&[(STORE, 1)], Some(false), true),
+        // two ranges: neither, either, both, one in the other, and the one that held the store gone
+        (&[(LOAD, 8), (STORE + 0x1B, 8)], Some(true), false),
+        (&[(LOAD, 8), (STORE, 1)], Some(false), false),
+        (&[(STORE, 1), (LOAD, 8)], Some(false), true),
+        (&[(STORE, 1), (LOAD, 0x80)], Some(false), false),
+        (&[(STORE, 1), (STORE, 0)], Some(false), false),
+        (&[(LOAD, 8), (LOAD, 0x20)], Some(true), false),
+        (&[], Some(true), true),
+    ];
+    for (words, stores, flush) in cases {
         assert!(xl.watch(words), "in the window: {words:x?}");
         let (ran, reads, n) = run(&mut xl, flush);
         println!("xlat_synth watched {words:x?}: {ran} of {STEPS} bundles in blocks, {reads} loads and {n} stores");
@@ -520,7 +531,17 @@ fn watched_words<E: Executor<C55x<Ram80K>>>(exec: impl Fn() -> E) {
             None => {}
         }
     }
-    assert!(!xl.watch(Some((Ram80K::WINDOW_WORDS - 1, 2))), "a word past the window");
+    assert_eq!(
+        xl.cache.dropped_useless,
+        0,
+        "a block dropped for the words' sake: {:?}",
+        xl.stats()
+    );
+    let past = (Ram80K::WINDOW_WORDS - 1, 2);
+    assert!(
+        !xl.watch(&[past]) && !xl.watch(&[(STORE, 1), past]),
+        "a word past the window"
+    );
 }
 
 /// Stores of a repeat into words watched, the words changed between runs: `RPT #15; MOV T0, *AR1+; ADD #1, T0; B`, AR1
@@ -546,20 +567,21 @@ fn watched_in_a_repeat<E: Executor<C55x<Ram80K>>>(exec: E) {
             b.flush_code();
         }
         let from = 0x1_0000 + u32::from(b.regs().ar[1]);
-        let words = rng
-            .chance(3, 4)
-            .then(|| (from + rng.below(96) as u32, rng.below(80) as u32));
-        assert!(xl.watch(words));
+        let words: Vec<_> = (0..rng.below(3))
+            .map(|_| (from + rng.below(96) as u32, rng.below(80) as u32))
+            .collect();
+        assert!(xl.watch(&words));
         let steps = 1 + rng.below(120);
         let mut log = Vec::new();
         lockstep_into(&mut a, &mut b, &mut ba, &mut bb, &mut xl, steps, Some(&mut log)).unwrap();
-        let (lo, n) = words.unwrap_or((0, 0));
         assert!(
-            log.iter().all(|w| !(lo..lo + n).contains(w)),
+            log.iter()
+                .all(|w| words.iter().all(|&(lo, n)| !(lo..lo + n).contains(w))),
             "a block stored to {words:x?}: {log:x?}"
         );
         stored += log.len();
-        met += u32::from(lo < 0x1_0000 + u32::from(b.regs().ar[1]) && n != 0);
+        let to = 0x1_0000 + u32::from(b.regs().ar[1]);
+        met += words.iter().filter(|w| w.0 < to && w.1 != 0).count();
     }
     println!("xlat_synth watched in a repeat: {stored} words stored by blocks, {met} ranges met");
     assert!(stored > 5_000 && met > 60, "too little met: {stored}, {met}");
@@ -592,8 +614,9 @@ fn watched_words_leave_the_code_pages_marked() {
         let mut xl = Dispatcher::<_, Ram80K>::of(Safe::new(), hot());
         for k in 0..40 {
             // over the loop's words, beside them in their page, or none
-            let words = [Some((at / 2, 8)), None, Some((at / 2 + 0x20, 8)), None][k % 4];
-            assert!(xl.watch(words));
+            let (over, beside) = ((at / 2, 8), (at / 2 + 0x20, 8));
+            let words: [&[_]; 6] = [&[over], &[], &[beside], &[], &[beside, over], &[over]];
+            assert!(xl.watch(words[k % 6]));
             lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 100).unwrap();
         }
         let runs = xl.stats().entries;
