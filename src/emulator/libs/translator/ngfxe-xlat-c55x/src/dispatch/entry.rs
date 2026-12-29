@@ -136,6 +136,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             for a in self.frame.guest.attr.cells_mut().iter_mut() {
                 *a &= !CODE;
             }
+            self.mark_watched();
             for v in self.cache.variants() {
                 for &(lo, hi) in &v.span {
                     core.mark_code(lo, hi);
@@ -170,8 +171,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         }
         // looked at for the marked pages alone: a debug build comes here at every change of the code pages
         debug_assert!(
-            marked(self.code_bits.cells())
-                .all(|p| self.frame.guest.attr.cells()[p * crate::frame::PAGE_GRANULES] & CODE != 0)
+            marked(self.code_bits.cells()).all(|p| self.frame.guest.attr.cells()[p * PAGE_GRANULES] & CODE != 0)
         );
         // the far pages' slots too, for blocks' far writes (under that rule alone)
         if self.opts.front.bus.has(front::BusRules::FAR_WRITES) {

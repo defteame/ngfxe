@@ -7,7 +7,8 @@
 //! fast path only where its granule has none of the bits the access minds:
 //!
 //! - [`CODE`]: pre-decoded or translated code may lie there (the core's [`ngfxe_cpu_c55x::Lead3::code_pages`], the
-//!   cache's spans): a write there is the interpreter's, which drops the code it changes.
+//!   cache's spans), or the machine watches its words ([`crate::dispatch::Dispatcher::watch`]): a write there is the
+//!   interpreter's, which drops the code it changes.
 //! - [`SLOW`]: not the DSP's own plain memory (shared with another master, such as the API RAM, with wait states, or
 //!   absent): every access there is the interpreter's.
 //! - [`MMR`]: the core's memory-mapped registers (words below [`MMR_END`] of every page).
@@ -141,7 +142,7 @@ pub const RAM_WORDS: u32 = Ram64K::RAM_WORDS;
 /// The memory lent to a block in the 64 K preset, in bytes.
 pub const RAM_BYTES: usize = Ram64K::WINDOW_BYTES;
 
-/// [`Part::attr`]: code may lie in the page; a block's write there is the interpreter's.
+/// [`Part::attr`]: code may lie in the page, or the granule is watched; a block's write there is the interpreter's.
 pub const CODE: u8 = 1;
 /// [`Part::attr`]: not the DSP's own plain memory; every access there is the interpreter's.
 pub const SLOW: u8 = 2;

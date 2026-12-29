@@ -271,10 +271,23 @@ fn lockstep<R: Geometry, E: Executor<C55x<R>>>(
     xl: &mut Dispatcher<E, R>,
     steps: u64,
 ) -> Result<u64, String> {
+    lockstep_into(a, b, ba, bb, xl, steps, None)
+}
+
+/// [`lockstep`], the data words blocks wrote added to `written`.
+fn lockstep_into<R: Geometry, E: Executor<C55x<R>>>(
+    a: &mut Lead3<SynthBus>,
+    b: &mut Lead3<SynthBus>,
+    ba: &mut SynthBus,
+    bb: &mut SynthBus,
+    xl: &mut Dispatcher<E, R>,
+    steps: u64,
+    mut written: Option<&mut Vec<u32>>,
+) -> Result<u64, String> {
     let mut i = 0;
     let mut translated = 0;
     while i < steps {
-        let ran = xl.try_run(b, bb, steps - i, None).unwrap_or(0);
+        let ran = xl.try_run(b, bb, steps - i, written.as_deref_mut()).unwrap_or(0);
         translated += ran;
         let n = if ran > 0 {
             for _ in 0..ran {

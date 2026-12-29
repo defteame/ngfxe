@@ -48,6 +48,10 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
         Dispatcher::private_run(self, on);
     }
 
+    fn watch(&mut self, words: Option<(u32, u32)>) -> bool {
+        Dispatcher::watch(self, words)
+    }
+
     /// An offer the lent filter `lent` did not refuse: `lent` is swapped in for the offer, and the makings in flight are
     /// noted in it after.
     fn run_offered(

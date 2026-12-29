@@ -472,3 +472,131 @@ fn rewriting_ran(over: &str, at: u32, (_, b): (&Lead3<SynthBus>, &Lead3<SynthBus
     assert!(n0 > 300 && n3 > 300, "both instructions ran at {at:#x}: {n0}, {n3}");
     assert!(runs > 0, "no block ran at {at:#x}");
 }
+
+/// Words watched ([`Dispatcher::watch`]) over the 80 K preset, on `exec`: a block's store there is the interpreter's,
+/// its loads there and its stores in other granules stay the block's.
+fn watched_words<E: Executor<C55x<Ram80K>>>(exec: impl Fn() -> E) {
+    const STEPS: u64 = 800;
+    // `MOV *AR0 << #16, AC0; MOV T0, *AR1; ADD #1, T0; B`: the load in granule 0 of the page's word 0x1000, the store in
+    // granule 2
+    const LOAD: u32 = 0x1_1000;
+    const STORE: u32 = 0x1_1045;
+    let (mut a, mut b, mut ba, mut bb) = data_loop(0x1000, 0x1045, AT_AR1, OVER_THE_PRESET);
+    let mut xl = Dispatcher::<_, Ram80K>::of(exec(), hot());
+    let mut run = |xl: &mut Dispatcher<E, Ram80K>, flush: bool| {
+        if flush {
+            a.flush_code();
+            b.flush_code();
+        }
+        let (reads, mut log) = (bb.fast_reads, Vec::new());
+        let ran = lockstep_into(&mut a, &mut b, &mut ba, &mut bb, xl, STEPS, Some(&mut log)).unwrap();
+        assert!(log.iter().all(|&w| w == STORE), "the loop stores one word");
+        (ran, bb.fast_reads - reads, log.len())
+    };
+    // (the words, whether a block may store: `None` beside the store in its granule, where either will do)
+    for (words, stores, flush) in [
+        (None, Some(true), false),
+        (Some((STORE, 1)), Some(false), false),
+        (Some((STORE, 1)), Some(false), true),
+        (Some((STORE + 2, 3)), None, false),
+        (Some((STORE - 0x20, 0x21)), Some(false), false),
+        (Some((STORE + 0x1B, 0x40)), Some(true), false),
+        (Some((LOAD, 8)), Some(true), false),
+        (Some((LOAD, 0x80)), Some(false), false),
+        (Some((STORE, 0)), Some(true), false),
+        (Some((STORE, 1)), Some(false), true),
+        (None, Some(true), true),
+    ] {
+        assert!(xl.watch(words), "in the window: {words:x?}");
+        let (ran, reads, n) = run(&mut xl, flush);
+        println!("xlat_synth watched {words:x?}: {ran} of {STEPS} bundles in blocks, {reads} loads and {n} stores");
+        assert!(reads >= 190, "the loads stay the blocks' with {words:x?}: {reads}");
+        match stores {
+            Some(true) => assert!(
+                n >= 190 && ran >= STEPS - 20,
+                "the blocks' stores with {words:x?}: {n}, {ran}"
+            ),
+            Some(false) => assert_eq!(n, 0, "a block stored to a word watched: {words:x?}"),
+            None => {}
+        }
+    }
+    assert!(!xl.watch(Some((Ram80K::WINDOW_WORDS - 1, 2))), "a word past the window");
+}
+
+/// Stores of a repeat into words watched, the words changed between runs: `RPT #15; MOV T0, *AR1+; ADD #1, T0; B`, AR1
+/// up the page, the words anywhere near it (or none), a flush of the cores' code now and then.
+fn watched_in_a_repeat<E: Executor<C55x<Ram80K>>>(exec: E) {
+    /// The addressing byte `*AR1+`.
+    const AR1_UP: u8 = 0x23;
+    let (mut a, mut b, mut ba, mut bb) = data_loop(0x1000, 0x1000, AR1_UP, OVER_THE_PRESET);
+    let at = synth::CODE as usize;
+    for bus in [&mut ba, &mut bb] {
+        bus.ram[at..at + 2].copy_from_slice(&[0x4C, 15]);
+    }
+    let mut xl = Dispatcher::<_, Ram80K>::of(exec, hot());
+    let mut rng = Rng::new(0x7815_3A7C);
+    let (mut stored, mut met) = (0, 0);
+    for _ in 0..400 {
+        if b.regs().ar[1] > 0x3000 {
+            a.regs_mut().ar[1] = 0x1000;
+            b.regs_mut().ar[1] = 0x1000;
+        }
+        if rng.chance(1, 16) {
+            a.flush_code();
+            b.flush_code();
+        }
+        let from = 0x1_0000 + u32::from(b.regs().ar[1]);
+        let words = rng
+            .chance(3, 4)
+            .then(|| (from + rng.below(96) as u32, rng.below(80) as u32));
+        assert!(xl.watch(words));
+        let steps = 1 + rng.below(120);
+        let mut log = Vec::new();
+        lockstep_into(&mut a, &mut b, &mut ba, &mut bb, &mut xl, steps, Some(&mut log)).unwrap();
+        let (lo, n) = words.unwrap_or((0, 0));
+        assert!(
+            log.iter().all(|w| !(lo..lo + n).contains(w)),
+            "a block stored to {words:x?}: {log:x?}"
+        );
+        stored += log.len();
+        met += u32::from(lo < 0x1_0000 + u32::from(b.regs().ar[1]) && n != 0);
+    }
+    println!("xlat_synth watched in a repeat: {stored} words stored by blocks, {met} ranges met");
+    assert!(stored > 5_000 && met > 60, "too little met: {stored}, {met}");
+}
+
+/// [`watched_words`] and [`watched_in_a_repeat`] over the safe executor and the desktop's.
+#[test]
+fn a_store_to_watched_words_is_the_interpreters() {
+    use ngfxe_xlat_native::{Native, NativeOptions};
+    let native = || {
+        Native::<C55x<Ram80K>>::new(NativeOptions {
+            log_writes: true,
+            ..NativeOptions::default()
+        })
+        .unwrap()
+    };
+    watched_words(Safe::new);
+    watched_words(native);
+    watched_in_a_repeat(Safe::new());
+    watched_in_a_repeat(native());
+}
+
+/// Watched words in a code page: the page stays code's when they are watched no more, so code rewritten there by its own
+/// writes ([`rewriting_loop`]) is never run stale.
+#[test]
+fn watched_words_leave_the_code_pages_marked() {
+    for (at, page) in [(synth::CODE, 0u8), (HIGH, 1)] {
+        let (mut a, mut b, mut ba, mut bb) = rewriting_loop(at, page, OVER_THE_PRESET);
+        let (ac0, ac3) = (b.regs().ac[0], b.regs().ac[3]);
+        let mut xl = Dispatcher::<_, Ram80K>::of(Safe::new(), hot());
+        for k in 0..40 {
+            // over the loop's words, beside them in their page, or none
+            let words = [Some((at / 2, 8)), None, Some((at / 2 + 0x20, 8)), None][k % 4];
+            assert!(xl.watch(words));
+            lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 100).unwrap();
+        }
+        let runs = xl.stats().entries;
+        rewriting_ran("the 80 K preset, words watched", at, (&a, &b), (ac0, ac3), runs);
+    }
+}

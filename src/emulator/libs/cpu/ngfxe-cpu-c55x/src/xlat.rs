@@ -190,6 +190,17 @@ pub trait Blocks<B: C55xBus> {
         let _ = on;
     }
 
+    /// **Watches data words** `(first, count)` until told otherwise, in place of those watched before; `None` or no
+    /// words: none. A block's store to one is the interpreter's: the block leaves before the bundle, with nothing of it
+    /// done, so the machine sees the store on its bus. A block may leave so for a word near them too; its loads there
+    /// stay in the block. For a machine that lets a run go on past another master's reads of the core's memory and has
+    /// to make up for them before the words change. Cheap, for a call at every run. Returns whether every word is
+    /// watched. `false` by default, with nothing watched.
+    fn watch(&mut self, words: Option<(u32, u32)>) -> bool {
+        let _ = words;
+        false
+    }
+
     /// [`Blocks::run_blocks`] for an offer the lent `filter` did not refuse, without asking it again. The translator
     /// uses `filter` as its own and leaves it as the offer ends (its makings in flight noted). [`Blocks::run_blocks`]
     /// by default.
