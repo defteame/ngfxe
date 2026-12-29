@@ -251,8 +251,9 @@ export function startInstall(host: InstallHost, start: InstallStart): void {
   host.addEventListener("appinstalled", () => {
     installStore.setState({ question: null, installed: true });
   });
+  // a window that goes full screen stays what it was: a tab's page in full screen is no installed app
   onDisplayMode(() => {
-    installStore.setState({ installed: installedNow(host) });
+    if (displayMode(host) !== "fullscreen") installStore.setState({ installed: installedNow(host) });
   }, host);
   if (start.dev || !host.isSecureContext || !("serviceWorker" in host.navigator)) return;
   const go = () => {

@@ -123,6 +123,31 @@ describe("the installable page", () => {
     expect(plain.container.register).not.toHaveBeenCalled();
   });
 
+  it("takes no tab for the installed app while its page is in full screen", () => {
+    const page = host();
+    const lists: MediaQueryList[] = [];
+    let mode = "browser";
+    page.h.matchMedia = (q) => {
+      const list = Object.assign(new EventTarget(), { media: q }) as unknown as MediaQueryList;
+      Object.defineProperty(list, "matches", { get: () => q === `(display-mode: ${mode})` });
+      lists.push(list);
+      return list;
+    };
+    startInstall(page.h, { ...START, dev: true });
+    const installedIn = (next: string) => {
+      mode = next;
+      for (const l of [...lists]) l.dispatchEvent(new Event("change"));
+      return installStore.getState().installed;
+    };
+    expect(["fullscreen", "browser", "standalone", "fullscreen", "standalone"].map(installedIn)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+    ]);
+  });
+
   it("holds the browser's install question on a phone, leaves it to a computer's browser", async () => {
     const phone = host();
     startInstall(phone.h, START);
