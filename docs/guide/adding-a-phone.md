@@ -311,7 +311,8 @@ with the picture of the phone in its user guide: every key is there, about where
   ([the computer's keyboard](../architecture/apps.md#the-computers-keyboard)).
 - A key no phone had before gets a row in the page's list of keys (`src/model/skin/keys.ts`: its name, its usual place,
   its sign or its label) and a line in `keymap.ini`: under `[keys.keyboard]` for a keyboard's, which count while the
-  phone's position gives a person the key (`Pose::keys`), else under `[keys]`.
+  phone's position gives a person the key (`Pose::keys`), else under `[keys]`. A keyboard's key needs none where the
+  computer has one of the same name (`kb-a`, `kb-tab`).
 
 A skin is a package in the assets ([adding a skin](adding-a-skin.md)). The product's `default_skin` names it
 (`nhl-4jx/green`: the package, then the look).

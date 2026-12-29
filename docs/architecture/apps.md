@@ -505,7 +505,8 @@ Configuration switches it off, for every phone.
 
 The key map (`ngfxe-app-model`'s `keymaps/keymap.ini`) gives a key of the computer's keyboard a key of the phone. A
 phone's own keyboard has lines apart, under `[keys.keyboard]`. They go before the others while the phone's position
-gives a person the key they name, so an open communicator types, and a closed one has its cover's keys.
+gives a person the key they name, so an open communicator types, and a closed one has its cover's keys. A key without a
+line presses the phone's key of its own name, so the map has no line for a figure, an arrow or a letter.
 
 - A key that types a character types it on the phone, wherever the phone has it and whatever the computer's layout. The
   board's key set says which of its keys types what, alone, with Shift and with Chr (`Keypad.typing`), and
@@ -528,8 +529,10 @@ gives a person the key they name, so an open communicator types, and a closed on
   while another is down (`Keypad.second`), as a fast typist presses them. There a press lets go of the key before it,
   unless that one has been held for a long press.
 - A key map without that section, as one written for another phone, has the built-in one's lines.
-- An open phone takes Tab and Escape too. Ctrl+K (⌘K) opens the page's commands from there. In full screen the browser
-  keeps Escape, and the key left of 1 is the phone's Esc as well.
+- A key map that an earlier version wrote holds all of that version's lines. What a person changed is found by comparing
+  it with them, and is laid over today's map (`ngfxe_app_model::keymap::kept`). When that is saved, the earlier file
+  stays beside it as `keymap-before.ini`.
+- An open phone takes Tab and Escape too. Ctrl+K (⌘K) opens the page's commands from there.
 - On a phone without number keys (the Nokia 7710) the letters under `[keys]` count with Alt held, and none presses the
   power key or a plug, which the menus have: a word typed by mistake presses nothing. Where the display takes a pen, the
   hint line says once that the phone has no letter keys.

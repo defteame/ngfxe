@@ -14,7 +14,7 @@ use super::scan::{phone_dir, refresh, row};
 use super::{store_of, written};
 use crate::dsp;
 use crate::web::{Extras, Shared, answer_to, kick_keeper, notice, owner, post, post_on, take_audio_port};
-use ngfxe_app_model::store::layout::{self, KEYMAP_FILE, LAUNCHER_FILE};
+use ngfxe_app_model::store::layout::{self, KEYMAP_BEFORE_FILE, KEYMAP_FILE, LAUNCHER_FILE};
 use ngfxe_app_shell::web::phones::record_of;
 use ngfxe_app_shell::web::store::Store;
 
@@ -176,7 +176,8 @@ pub(super) async fn hello(
     for line in hidden {
         notice(w, Notice::info(line));
     }
-    // the key map: the web's built-in text the first time, and today's for an earlier version's nobody edited
+    // the key map: the web's built-in text the first time, and that with a person's own lines for one that an earlier
+    // version wrote
     let keymap_file = layout::config_file(KEYMAP_FILE);
     let text = match store.read(&keymap_file).await {
         Ok(Some(b)) => keymap::kept(String::from_utf8_lossy(&b).into_owned()),
@@ -232,6 +233,15 @@ pub(in crate::web) fn check_keymap(w: &Shared, text: &str, req: Option<u32>) {
 pub(super) async fn write_config(w: &Shared, name: String, text: String) {
     let Some(store) = store_of(w) else { return };
     let path = layout::config_file(&name);
+    // the map of an earlier version stays beside the first one written over it
+    if name == KEYMAP_FILE
+        && let Ok(Some(before)) = store.read(&path).await
+        && keymap::is_earlier(&String::from_utf8_lossy(&before))
+        && let Err(e) = store.write(&layout::config_file(KEYMAP_BEFORE_FILE), &before).await
+    {
+        notice(w, Notice::error(format!("{path} NOT written: {e}")));
+        return;
+    }
     if let Err(e) = store.write(&path, text.as_bytes()).await {
         notice(w, Notice::error(format!("{path} NOT written: {e}")));
         return;

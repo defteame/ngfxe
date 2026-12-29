@@ -38,6 +38,9 @@ pub const MEDIA: &str = "media";
 pub const CONFIG: &str = "config";
 /// The key map, in the configuration.
 pub const KEYMAP_FILE: &str = "keymap.ini";
+/// The key map that an earlier version wrote, kept beside today's once a person saves that
+/// (`crate::keymap::is_earlier`).
+pub const KEYMAP_BEFORE_FILE: &str = "keymap-before.ini";
 /// The launcher's memory, in the configuration (`gui.toml`).
 pub const LAUNCHER_FILE: &str = "gui.toml";
 /// The imported skins, a folder each (`skins/<id>/`): the web's at its storage's root, the desktop's in its

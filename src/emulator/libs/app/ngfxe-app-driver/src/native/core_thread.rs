@@ -29,7 +29,7 @@ use ngfxe_app_model::files::FolderHeld;
 use ngfxe_app_model::keymap::{self, Targets};
 use ngfxe_app_model::options::PhoneOptions;
 use ngfxe_app_model::recent::{Recent, path_same};
-use ngfxe_app_model::store::layout::KEYMAP_FILE;
+use ngfxe_app_model::store::layout::{KEYMAP_BEFORE_FILE, KEYMAP_FILE};
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::library::Model;
 use ngfxe_app_proto::protocol::envelope::{self, event_json};
@@ -996,7 +996,7 @@ impl Core {
             self.save_recent();
         }
         // the key map: the configuration folder's, as the web reads it; the web's built-in one where there is none, and
-        // for an earlier version's nobody edited
+        // that with a person's own lines for one that an earlier version wrote
         let text = std::fs::read(&self.keymap_path).map_or_else(
             |_| keymap::web_default_text(),
             |b| keymap::kept(String::from_utf8_lossy(&b).into_owned()),
@@ -1085,7 +1085,11 @@ impl Core {
             return;
         }
         let path = self.keymap_path.clone();
-        if let Err(e) = write_atomic(&path, text.as_bytes()) {
+        // the map of an earlier version stays beside the first one written over it
+        let before = std::fs::read(&path).ok();
+        let before = before.filter(|b| keymap::is_earlier(&String::from_utf8_lossy(b)));
+        let aside = before.map_or(Ok(()), |b| write_atomic(&path.with_file_name(KEYMAP_BEFORE_FILE), &b));
+        if let Err(e) = aside.and_then(|()| write_atomic(&path, text.as_bytes())) {
             self.notice(Notice::error(format!("{} NOT written: {e}", path.display())));
             return;
         }

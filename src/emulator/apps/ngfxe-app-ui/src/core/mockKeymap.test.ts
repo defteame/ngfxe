@@ -14,7 +14,7 @@ describe("the demo core's check of a key map", () => {
     const untouched = checkDemoKeymap(builtIn, phone, builtIn);
     expect([untouched.errors, untouched.notes]).toEqual([[], []]);
     // the lines for the keys it has
-    expect(untouched.bound).toBe(5);
+    expect(untouched.bound).toBe(3);
     const theirs = checkDemoKeymap(`${builtIn}\n[keys]\nV = select\nQ = warp\n`, phone, builtIn);
     expect(theirs.notes).toHaveLength(1);
     expect(theirs.notes[0]).toMatch(/^line \d+: 'select' is not a key of this phone: the line is left out$/);
