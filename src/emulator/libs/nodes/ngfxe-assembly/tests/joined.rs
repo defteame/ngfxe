@@ -127,6 +127,7 @@ fn sections(m: &mut Machine<AnyNode>) -> Vec<(String, Vec<u8>)> {
 fn a_node_declared_absent_changes_nothing_in_the_step_node() {
     let (mut a, mut b) = (built(one(), &[]), built(two(&[]), &["ape"]));
     assert_eq!((a.machine.nodes().len(), b.machine.nodes().len()), (1, 2));
+    assert_eq!(a.behaviour(), b.behaviour(), "the absent node's line has no number");
     assert_eq!(
         (b.surface.nodes(), b.machine.nodes()[1].kind()),
         (&["upp", "ape"][..], "absent")

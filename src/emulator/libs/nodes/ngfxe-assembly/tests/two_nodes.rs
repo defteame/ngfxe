@@ -199,6 +199,15 @@ fn the_two_nodes_talk_once_the_reset_line_has_reached_the_second() {
     assert_eq!(received(m), *b"oK");
 }
 
+/// The machine has its board's number, both lines' sum: a phone it keeps is judged by the board alone, and one written
+/// by this ngfxe is not another's.
+#[test]
+fn the_machine_has_its_boards_number() {
+    let a = built();
+    assert_eq!(Some(a.behaviour()), ngfxe_assembly::board_behaviour(a.resolved.board));
+    assert_eq!(a.behaviour(), ngfxe_node_upp::BEHAVIOUR + ngfxe_node_omap1::BEHAVIOUR);
+}
+
 /// The run in slices, and the same saved and loaded with characters on the line, ends as the whole run does.
 #[test]
 fn the_run_does_not_depend_on_its_slices() {

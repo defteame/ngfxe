@@ -255,13 +255,17 @@ pub struct Assembled {
 
 #[cfg(feature = "node-upp")]
 impl Assembled {
-    /// The machine's behaviour number ([`crate::behaviour`]), carried by its version-3 snapshots and replay logs.
+    /// The machine's behaviour number, carried by its version-3 snapshots and replay logs and written beside a kept
+    /// phone: its board's ([`crate::board_behaviour`]), by which the same phone is judged where only its board is
+    /// known. Where a node declared absent is of a line without a node crate, the step node's ([`crate::behaviour`]).
     ///
     /// # Panics
     /// Never: the node crate that built the machine is linked.
     #[must_use]
     pub fn behaviour(&self) -> u32 {
-        crate::behaviour(self.resolved.node.silicon.soc).expect("the node crate that built the machine is linked")
+        crate::board_behaviour(self.resolved.board)
+            .or_else(|| crate::behaviour(self.resolved.node.silicon.soc))
+            .expect("the node crate that built the machine is linked")
     }
 
     /// The id the UPP node's die answers (`ngfxe_node_upp::UppNode::die_id`); `None` on a machine without one.
