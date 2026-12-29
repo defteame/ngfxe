@@ -46,6 +46,8 @@ These are all phones but the 7710 and the open 9500. A closed 9500 is one of the
   instead: choose the plus there.
 - A letter alone does nothing on a phone with number keys.
 - To write a message, use the number keys, as on the phone.
+- On the 7610 and the 6600, Shift with an arrow marks text. The first arrow takes about a second, as the phone wants it.
+  Shift+F1 copies what is marked and Shift+F2 inserts it.
 - The 1100 and the 2300 have no soft keys, and none to call and to end. Enter, F1 and F3 press the key under the display
   there, and Backspace, F2 and F4 the C key.
 - The power key, the charger, the headset, the cable and the SIM card have no key. They are in *Actions* and

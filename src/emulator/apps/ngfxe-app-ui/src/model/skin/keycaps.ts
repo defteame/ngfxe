@@ -5,8 +5,8 @@
 // list: navigation, soft keys, Call and End, the keys over the digits, digits with Star and Hash, the edges' keys, a
 // keyboard's, connectors, then the keys the list does not know), each a cap; only keys this phone has, and of those the
 // ones that a person reaches now. The digits and a keyboard's program keys are a line each, and so are the ends of a
-// line, of a text and the pages, which a phone does with several of its keys and a computer with one; one line stands
-// for all of a keyboard's keys that are the computer's own by name.
+// line, of a text and the pages, which a phone does with several of its keys and a computer with one, and marking text
+// and copying it; one line stands for all of a keyboard's keys that are the computer's own by name.
 // `../../features/phone/menu/KeymapSummary.tsx` draws it.
 
 import { MODS, modifierOf, onMac } from "@ngfxe/core";
@@ -302,16 +302,25 @@ export function heldWithArrows(
   return held.every((h) => h === held[0]) ? held[0] : undefined;
 }
 
-/** What a phone's keyboard does with several of its keys (`Face.strokes`) and a computer's with its own for it: a line
- *  for two that go together. */
-const DOES: readonly (readonly [string, string, readonly string[]])[] = [
-  ["line-ends", "Start and end of the line", ["home", "end"]],
-  ["text-ends", "Start and end of the text", ["text-start", "text-end"]],
-  ["pages", "A page up and down", ["page-up", "page-down"]],
-  ["words", "A word left and right", ["word-left", "word-right"]],
-  ["paragraphs", "A paragraph up and down", ["paragraph-up", "paragraph-down"]],
-  ["delete", "Delete to the right", ["delete"]],
-  ["zoom", "Zoom in and out", ["zoom-in", "zoom-out"]],
+/** What a phone does with several of its keys (`Face.strokes`) and a computer with its own for it: a line for those that
+ *  go together, its id, its label and their names. */
+type Does = readonly [string, string, readonly string[]];
+
+/** What a keyboard does so. */
+const DOES: readonly Does[] = [
+  ["line-ends", "Start and end of the line", ["home", "end"].map(boardKey)],
+  ["text-ends", "Start and end of the text", ["text-start", "text-end"].map(boardKey)],
+  ["pages", "A page up and down", ["page-up", "page-down"].map(boardKey)],
+  ["words", "A word left and right", ["word-left", "word-right"].map(boardKey)],
+  ["paragraphs", "A paragraph up and down", ["paragraph-up", "paragraph-down"].map(boardKey)],
+  ["delete", "Delete to the right", ["delete"].map(boardKey)],
+  ["zoom", "Zoom in and out", ["zoom-in", "zoom-out"].map(boardKey)],
+];
+
+/** What a phone's navigation key and its soft keys do with the Edit key held. */
+const EDITS: readonly Does[] = [
+  ["marks", "Mark text", ["mark-up", "mark-down", "mark-left", "mark-right"]],
+  ["copy-paste", "Copy and paste", ["copy", "paste"]],
 ];
 
 /** What zooms with the Ctrl of a phone's keyboard held, and with a Mac's Command: the sign, whatever key types it
@@ -338,11 +347,11 @@ function strokeKeys(name: string, face: ListedFace, bindings: Record<string, str
   return [...own, ...keys.filter((k) => !k.includes("+")).map((k) => `Ctrl+${k}`)];
 }
 
-function doesLines(face: ListedFace | undefined, bindings: Record<string, string[]>): Line[] {
+/** The lines of `all` that `face` does, each where every name of it has a key. */
+function doesLines(all: readonly Does[], face: ListedFace | undefined, bindings: Record<string, string[]>): Line[] {
   if (face === undefined) return [];
-  return DOES.flatMap(([id, label, does]) => {
-    const items = does.flatMap((d) => {
-      const name = boardKey(d);
+  return all.flatMap(([id, label, does]) => {
+    const items = does.flatMap((name) => {
       const best = bestCap(strokeKeys(name, face, bindings));
       const title = `${label}: ${best?.text ?? ""}`;
       return best === undefined ? [] : [{ keys: [name], title, caps: [best], range: false }];
@@ -367,8 +376,10 @@ type Line = Omit<SummaryLine, "split">;
 /** What the lists read of a phone's face. */
 export type ListedFace = KeyFace & Partial<Pick<Face, "strokes" | "typing">>;
 
-/** How many families there are (`familyOf`), a keyboard's and the connectors' the last two. */
+/** How many families there are (`familyOf`), the navigation key's the first, a keyboard's and the connectors' the last
+ *  two. */
 const FAMILY_COUNT = 8;
+const NAVIGATION = 0;
 const KEYBOARDS = FAMILY_COUNT - 2;
 
 /** The family of a key usually at `place`: a part of the phone people look for, not a phone's own layout. A key whose
@@ -377,7 +388,7 @@ function familyOf(place: KeyPlace | null | undefined): number {
   if (place === null) return FAMILY_COUNT - 1;
   switch (place?.on) {
     case "nav":
-      return 0;
+      return NAVIGATION;
     case "beside":
       return place.half === "upper" ? 1 : 2;
     case "pad":
@@ -438,8 +449,9 @@ export function menusHave(face: KeyFace, bindings: Record<string, string[]>): st
  * The key map as lines: `names` — the phone's keys (its face's) —, `bindings` — each phone key's PC keys, in the key
  * map's words; a key named by `face`'s guide in words of its own is called by them. Keys pressed in step are one line
  * (`Run`), and so are the four directions of a key where each is pressed by its arrow (`Arms`). What the phone does with
- * several keys and the computer with its own (`DOES`) comes under its keyboard's keys. A key the families do not know
- * comes last, a line each; one that the menus have and no key presses has none (`menusHave`). Only what is `reached` in the phone's position now has a line: the same key of the computer may press
+ * several keys and the computer with its own comes under its keyboard's keys (`DOES`) or its navigation key (`EDITS`).
+ * A key the families do not know comes last, a line each; one that the menus have and no key presses has none
+ * (`menusHave`). Only what is `reached` in the phone's position now has a line: the same key of the computer may press
  * another key in the next. A keyboard's keys that are the computer's own by name (`isItself`) are one line for all, after
  * those that differ.
  */
@@ -474,8 +486,9 @@ export function keySummary(
       const one = { id, label, items: Object.keys(by).flatMap((k) => (ways.includes(k) ? line(k).items : [])) };
       lines.splice(0, lines.length, ...rest.slice(0, first), one, ...rest.slice(first));
     }
+    if (at === NAVIGATION) lines.push(...doesLines(EDITS, face, bindings));
     if (lines.length > 0) families.push(lines);
-    const does = at === KEYBOARDS ? doesLines(face, bindings) : [];
+    const does = at === KEYBOARDS ? doesLines(DOES, face, bindings) : [];
     if (does.length > 0) families.push(does);
   });
   const others = names.filter((n, i) => !known.has(n) && names.indexOf(n) === i);

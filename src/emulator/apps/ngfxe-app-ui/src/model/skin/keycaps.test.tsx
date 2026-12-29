@@ -377,6 +377,29 @@ describe("the lines", () => {
     ]);
   });
 
+  it("say how text is marked and copied, on a phone that does it with its Edit key", () => {
+    const edits = () =>
+      EVERY_KEY_FACE.flatMap((f) => {
+        const lines = keySummary(f.names, keymapInfo(boundOn(WEB_DEFAULT_KEYS, f), null).bindings, f);
+        const at = lines.findIndex((l) => l.id === "marks");
+        const [marks, copies, after] = lines.slice(at, at + 3);
+        if (at < 0 || marks === undefined || copies === undefined) return [];
+        // the last of the navigation key's lines
+        const said = [marks, copies].map((l) => [l.label, ...texts(l).flat(), l.split]);
+        return [[f.title, ...said, after?.split]];
+      });
+    const phones = ["mark-up", "copy", "paste"].map((name) =>
+      EVERY_KEY_FACE.filter((f) => f.strokes?.some((stroke) => stroke.name === name)).map((f) => f.title),
+    );
+    expect(phones[0]).not.toEqual([]);
+    expect(phones).toEqual([phones[0], phones[0], phones[0]]);
+    const all = (marks: string[], copies: string[]) =>
+      phones[0]?.map((title) => [title, ["Mark text", ...marks, false], ["Copy and paste", ...copies, false], true]);
+    expect(edits()).toEqual(all(["Shift ↑", "Shift ↓", "Shift ←", "Shift →"], ["Shift F1", "Shift F2"]));
+    vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
+    expect(edits()).toEqual(all(["⇧↑", "⇧↓", "⇧←", "⇧→"], ["⇧ fn F1", "⇧ fn F2"]));
+  });
+
   it.each([
     ["a PC", "Win32", ["F3", "F4"]],
     ["a Mac", "MacIntel", ["fn F3", "fn F4"]],
@@ -400,7 +423,7 @@ describe("the lines", () => {
           ["Call", keys[0]],
           ["End", keys[1]],
         ]);
-        const before = ["navigate", "select", "lsk", "rsk"];
+        const before = ["navigate", "select", "marks", "copy-paste", "lsk", "rsk"];
         expect(
           lines.slice(0, at).filter((l) => !before.includes(l.id)),
           said,

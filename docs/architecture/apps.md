@@ -516,6 +516,9 @@ line presses the phone's key of its own name, so the map has no line for a figur
 - On number keys a digit, `*`, `#` and `+` press the key of that sign, wherever the computer's layout has it (`+` by
   what the phone does for it, `Keypad.strokes`). Another sign counts by its key's place, so that a French layout types
   digits without Shift too, but not with Shift held. A letter presses nothing.
+- Where a phone has an Edit key, Shift with an arrow or with F1 and F2 presses the phone's key while its Edit key is
+  held, which marks, copies and inserts text (`Keypad.strokes`). The Edit key stays down until Shift comes up. The
+  phones count the other key only once it was down for a while (`Stroke.lead_ms`), so the first press waits for that.
 - A sign the phone lacks types nothing, and the hint line says so. A letter of another alphabet types the Latin one at
   its place on a keyboard, which the hint line says once.
 - An accent key types nothing. The browser gives `Dead` for it, which doesn't say the accent, and then the letter
