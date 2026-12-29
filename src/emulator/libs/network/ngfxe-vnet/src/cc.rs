@@ -256,6 +256,14 @@ impl Vnet {
 
     // --- from the phone ------------------------------------------------------------------------------------------------
 
+    /// The phone takes back the call it asked for on `di`, before its SETUP.
+    pub(crate) fn cc_aborted(&mut self, fx: &mut Effects, di: usize) {
+        if self.call.state == CallState::MoInitiated && self.call.ded == di as i32 {
+            vout!(self, fx, "NET  the phone gives its call up before it is set up");
+            self.call = Call::NONE;
+        }
+    }
+
     /// CM service accepted for a call: the MS's SETUP follows.
     pub(crate) fn cc_mo_accepted(&mut self, di: usize) {
         self.call = Call {
@@ -392,9 +400,16 @@ impl Vnet {
         }
     }
 
-    /// The RELEASE that answers the phone's DISCONNECT, once the connection is cleared ([`CLEARING_MS`]).
+    /// The RELEASE that answers the phone's DISCONNECT, once the connection is cleared ([`CLEARING_MS`]). While the
+    /// phone is on its way to the TCH/F it waits: what is sent on the channel it leaves doesn't reach it, and between
+    /// the ASSIGNMENT COMMAND and its answer nothing but that procedure's messages is sent (44.018 s3.4.3.1).
     pub(crate) fn releases(&mut self, fx: &mut Effects) {
-        if self.call.state == CallState::Release && self.call.answer_at != 0 && self.now >= self.call.answer_at {
+        let moves = self.call_ded().is_some_and(|di| self.ded[di].moving_to >= 0);
+        if self.call.state == CallState::Release
+            && self.call.answer_at != 0
+            && self.now >= self.call.answer_at
+            && !moves
+        {
             self.cc_send(cc::RELEASE, &[]); // 9.3.18: no cause needed in answer to a DISCONNECT
             self.call.answer_at = 0;
             self.cc_say(fx, "DISCONNECT -> RELEASE");

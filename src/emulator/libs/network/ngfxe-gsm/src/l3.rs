@@ -41,6 +41,8 @@ pub mod mm {
     pub const CM_SERV_ACCEPT: u8 = 0x21;
     /// CM SERVICE REJECT.
     pub const CM_SERV_REJECT: u8 = 0x22;
+    /// CM SERVICE ABORT.
+    pub const CM_SERV_ABORT: u8 = 0x23;
     /// CM SERVICE REQUEST.
     pub const CM_SERV_REQ: u8 = 0x24;
     /// MM INFORMATION.

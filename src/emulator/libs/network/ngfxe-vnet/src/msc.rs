@@ -507,6 +507,19 @@ impl Vnet {
         self.identify(fx, di);
     }
 
+    /// CM SERVICE ABORT (24.008 s4.5.1.7): the phone takes back its last request, of which nothing has begun yet. The
+    /// connection is released, unless a call or a text for the phone goes on there.
+    fn on_cm_service_abort(&mut self, fx: &mut Effects, di: usize) {
+        self.say(fx, "CM SERVICE ABORT");
+        self.cc_aborted(fx, di);
+        self.other_aborted(fx, di);
+        if self.ded[di].takes_text() {
+            self.ded[di].purpose = Purpose::MtSms; // its end releases the channel, or goes back to the call
+        } else if !self.back_to_call(di) {
+            self.rr_done(fx, di);
+        }
+    }
+
     /// ASSIGNMENT COMPLETE on the TCH/F (44.018 §9.1.3): the connection runs there now and its old channel is freed.
     fn on_assignment_complete(&mut self, fx: &mut Effects, di: usize) {
         let me = di as i32;
@@ -740,6 +753,7 @@ impl Vnet {
             PD_MM => match mt {
                 mm::LU_REQUEST => return self.on_lu_request(fx, di, l3),
                 mm::CM_SERV_REQ => return self.on_cm_service_request(fx, di, l3),
+                mm::CM_SERV_ABORT => return self.on_cm_service_abort(fx, di),
                 mm::AUTH_RESP => {
                     let d = &self.ded[di];
                     if d.wait == Wait::AuthResp && l3.len() >= 6 && l3[2..6] == d.sres {

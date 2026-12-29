@@ -110,6 +110,13 @@ impl Vnet {
         self.calls_exchange();
     }
 
+    /// The second call the phone asked for on `di` is taken back before its SETUP.
+    pub(crate) fn other_aborted(&mut self, fx: &mut Effects, di: usize) {
+        if self.other_call().is_some() {
+            self.on_other(|n| n.cc_aborted(fx, di));
+        }
+    }
+
     /// After anything that may end a call or change which one the phone speaks on: that one, or the only one, is
     /// [`Vnet::call`].
     pub(crate) fn calls_settle(&mut self) {

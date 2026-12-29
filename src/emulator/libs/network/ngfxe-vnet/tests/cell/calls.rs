@@ -157,6 +157,78 @@ fn a_data_call_from_the_phone_is_refused_at_once() {
     roundtrip(&mut t);
 }
 
+/// The phone calls 12345 and has its CALL PROCEEDING; the ASSIGNMENT COMMAND is on its way to it.
+fn calls_out(t: &mut T, fn_: &mut u32) {
+    t.register_ms(false, true);
+    asks_for_a_call(t, 51 * 70 + 5, fn_);
+    const SETUP: [u8; 11] = [0x03, 0x45, 0x04, 0x01, 0xA0, 0x5E, 0x04, 0x81, 0x21, 0x43, 0xF5];
+    t.ms_i(0, &SETUP, *fn_ + 15);
+    assert_eq!(t.ms_wait(0, fn_).unwrap(), [0x83, 0x02]); // CALL PROCEEDING
+}
+
+/// The phone asks for a call in frame `rach`, and the network accepts.
+fn asks_for_a_call(t: &mut T, rach: u32, fn_: &mut u32) {
+    const CSR: [u8; 16] = [
+        0x05, 0x24, 0x71, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
+    ];
+    t.ms_access(0xE0, rach, &CSR, fn_);
+    assert_eq!(t.ms_wait(0, fn_).unwrap(), [0x05, 0x21]); // CM SERVICE ACCEPT
+    assert_eq!(t.n.call.state, CallState::MoInitiated);
+}
+
+/// The phone's DISCONNECT, normal call clearing: on a call of its own, N(SD) 1.
+const HANGS_UP: [u8; 5] = [0x03, 0x65, 0x02, 0xE0, 0x90];
+
+/// The phone hangs up as the network moves it to the traffic channel. The RELEASE waits until it is there: on the
+/// channel it leaves it would be lost, and the phone would show the call for the 30 s of its T305.
+#[test]
+fn a_phone_that_hangs_up_on_its_way_to_the_traffic_channel_is_answered_there() {
+    let mut t = T::fresh(None);
+    let mut fn_ = 0;
+    calls_out(&mut t, &mut fn_);
+    t.ms_i(0, &HANGS_UP, fn_ + 15);
+    assert_eq!(t.n.call.state, CallState::Release);
+    t.waits(400);
+    t.ms_assignment(&mut fn_);
+    t.waits(5);
+    assert_eq!(t.ms_wait(0, &mut fn_).unwrap(), [0x83, 0x2D]); // RELEASE
+    t.ms_i(0, &[0x03, 0x2A], fn_); // RELEASE COMPLETE
+    assert_eq!(t.n.call.state, CallState::Null);
+    assert_eq!(t.ms_wait(0, &mut fn_).unwrap()[..2], [0x06, 0x0D]); // CHANNEL RELEASE
+    roundtrip(&mut t);
+}
+
+/// The same, but the phone doesn't reach the traffic channel and comes back: it is answered where it is.
+#[test]
+fn a_phone_that_hangs_up_and_fails_to_move_is_answered_where_it_is() {
+    let mut t = T::fresh(None);
+    let mut fn_ = 0;
+    calls_out(&mut t, &mut fn_);
+    t.ms_i(0, &HANGS_UP, fn_ + 15);
+    t.waits(400);
+    assert_eq!(t.ms_wait(0, &mut fn_).unwrap()[..2], [0x06, 0x2E]); // ASSIGNMENT COMMAND
+    t.ms_i(0, &[0x06, 0x2F, 0x6F], fn_ + 15); // ASSIGNMENT FAILURE
+    t.waits(5);
+    assert_eq!(t.ms_wait(0, &mut fn_).unwrap(), [0x83, 0x2D]); // RELEASE
+    t.ms_i(0, &[0x03, 0x2A], fn_ + 15); // RELEASE COMPLETE
+    assert_eq!(t.n.call.state, CallState::Null);
+    assert_eq!(t.ms_wait(0, &mut fn_).unwrap()[..2], [0x06, 0x0D]); // CHANNEL RELEASE
+}
+
+/// The phone asks for a call and takes it back before its SETUP (24.008 s4.5.1.7): the channel is released at once,
+/// not after the 10 s of the phone's T3240, and no call is left behind.
+#[test]
+fn a_call_taken_back_before_its_setup_is_over_at_once() {
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    let mut fn_ = 0;
+    asks_for_a_call(&mut t, 51 * 70 + 5, &mut fn_);
+    t.ms_i(0, &[0x05, 0x63], fn_ + 15); // CM SERVICE ABORT, N(SD) 1
+    assert_eq!(t.n.call.state, CallState::Null);
+    assert_eq!(t.ms_wait(0, &mut fn_).unwrap()[..2], [0x06, 0x0D]); // CHANNEL RELEASE
+    roundtrip(&mut t);
+}
+
 /// The phone calls: service accepted, SETUP, CALL PROCEEDING, the TCH/F; the far end rings and answers after
 /// `answer_ms`; the phone hangs up.
 #[test]
