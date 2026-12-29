@@ -140,7 +140,7 @@ impl Session {
     }
 
     fn open_with_defaults(o: Box<SessionOptions>, mut inputs: SessionInputs, app: bool) -> Result<Session, OpenError> {
-        let mut b = build(&o, &inputs)?;
+        let mut b = build(&o, &mut inputs)?;
         if app {
             for n in b.assembled.machine.nodes_mut() {
                 let _ = n.set_switch(Switch::DspLeavesOut(true));
@@ -159,7 +159,8 @@ impl Session {
         let scn = header(&mut b, &o, &inputs)?;
         let (a, h, pad, keys, fbus) = (b.assembled, b.h, b.pad, b.script_keys, b.fbus_script.cloned());
         let (scene, ident, handset) = (b.l.scene.take(), b.ident.take(), b.handset);
-        let mut s = Session::start(o, &inputs, (a, ident, handset), h, (pad, keys, fbus, scene), scn)?;
+        let given = (&inputs, b.laid.as_slice());
+        let mut s = Session::start(o, given, (a, ident, handset), h, (pad, keys, fbus, scene), scn)?;
         s.sim_made = sim_made;
         Ok(s)
     }
@@ -168,7 +169,7 @@ impl Session {
     #[inline(never)]
     fn start(
         o: Box<SessionOptions>,
-        inputs: &SessionInputs,
+        (inputs, laid): (&SessionInputs, &[media::LaidSum]),
         (mut a, ident, handset): (Box<Assembled>, Option<FwIdent>, Handset),
         mut h: Header,
         scripts: (
@@ -316,7 +317,7 @@ impl Session {
         } else {
             None
         };
-        let header = Box::new(replay_header(&o, inputs, builtin, &a, a.behaviour()));
+        let header = Box::new(replay_header(&o, (inputs, laid), builtin, &a, a.behaviour()));
         // the live sources: the camera's opening scene kept for a live picture's end (when a camera is fitted);
         // `--mic live` makes the microphone live (silent until its first push)
         let mic_live = o.mic.as_ref().is_some_and(MicOptions::is_live);
@@ -387,13 +388,13 @@ impl Session {
 }
 
 /// The replay log's header: the canonical options; the start media's SHA-256s, the image's first (under its board slot,
-/// `Assembled::image_slot`), then each other medium the frontend gave (`SessionInputs::media`, laid beside it:
-/// [`media`]) in the machine's order and the kept SIM card's contents ([`media::SIM`]); the RTC the machine started from; every host blob's SHA-256; and the machine's
+/// `Assembled::image_slot`), then each other medium the frontend gave (`laid` beside it, or still in
+/// `SessionInputs::media`: [`media`]) in the machine's order and the kept SIM card's contents ([`media::SIM`]); the RTC the machine started from; every host blob's SHA-256; and the machine's
 /// behaviour number (`behaviour`). The landmark set is a blob either way: a `--signatures` file by its text's SHA-256,
 /// the built-in set the assembly resolved (`builtin`) by its identity (`SetDef::identity`).
 fn replay_header(
     o: &SessionOptions,
-    inputs: &SessionInputs,
+    (inputs, laid): (&SessionInputs, &[media::LaidSum]),
     builtin: Option<&SetDef<'_>>,
     a: &Assembled,
     behaviour: u32,
@@ -407,7 +408,9 @@ fn replay_header(
         blobs.push((BlobKind::Image, h));
     }
     for slot in a.surface.media_slots().filter(|s| *s != image_slot) {
-        if let Some((s, Ok(b))) = inputs.media.iter().find(|(s, _)| s.0 == slot) {
+        if let Some(sum) = laid.iter().find(|(s, _)| s.0 == slot) {
+            start_media.push(sum.clone());
+        } else if let Some((s, Ok(b))) = inputs.media.iter().find(|(s, _)| s.0 == slot) {
             start_media.push((s.clone(), sha256(b)));
         }
     }

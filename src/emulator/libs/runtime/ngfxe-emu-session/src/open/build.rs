@@ -62,7 +62,7 @@ fn machine(
 
 /// The image, the board, `--keys`, the late options judged, the machine assembled.
 #[inline(never)]
-pub(super) fn build<'o>(o: &'o SessionOptions, inputs: &SessionInputs) -> Result<Box<Built<'o>>, OpenError> {
+pub(super) fn build<'o>(o: &'o SessionOptions, inputs: &mut SessionInputs) -> Result<Box<Built<'o>>, OpenError> {
     let mut h = Header {
         quiet: o.outputs.quiet,
         lines: Vec::new(),
@@ -141,9 +141,10 @@ pub(super) fn build<'o>(o: &'o SessionOptions, inputs: &SessionInputs) -> Result
         image.landmarks = LandmarkSource::Unavailable(format!("{}: {}", e.why, e.path));
     }
     // --- the board's other media: each given beside the image, or erased as asked, with its line; else refused -------
-    if let Err(e) = media::lay_others(o, inputs, &mut image) {
-        return Err(h.refuse_after(e));
-    }
+    let laid = match media::lay_others(o, inputs, &mut image) {
+        Ok(l) => l,
+        Err(e) => return Err(h.refuse_after(e)),
+    };
     let mut opened = image.lines.clone();
     opened.extend(machine_lines);
     // --- the machine -----------------------------------------------------------------------------------------------
@@ -169,6 +170,7 @@ pub(super) fn build<'o>(o: &'o SessionOptions, inputs: &SessionInputs) -> Result
         assembled: a,
         h,
         opened,
+        laid,
         pmm_line,
         ident,
         handset,

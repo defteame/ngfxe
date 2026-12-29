@@ -158,8 +158,19 @@ fn card_slot(r: &Resolved) -> Option<Slot> {
     })
 }
 
+/// A medium given and laid: its slot by the board's name, and its SHA-256.
+pub(super) type LaidSum = (MediaSlot, [u8; 32]);
+
+/// What the frontend gave for the board's medium `named`, taken out of `inputs`: the machine is laid with those bytes
+/// themselves, since a second copy of a chip of tens of megabytes is one too many in a page's memory.
+fn taken(inputs: &mut SessionInputs, named: &str) -> Option<Input<Vec<u8>>> {
+    let i = inputs.media.iter().position(|(s, _)| s.0 == named)?;
+    Some(inputs.media.remove(i).1)
+}
+
 /// Lays `bytes` in the slot `at` of `image`'s machine.
-fn lay_in(image: &mut Opened, at: &Slot, bytes: &[u8]) {
+fn lay_in(image: &mut Opened, at: &Slot, bytes: Vec<u8>) -> LaidSum {
+    let sum = (MediaSlot(at.named.clone()), sha256(&bytes));
     let medium = LaidMedium {
         slot: at.name,
         bytes: bytes.into(),
@@ -169,6 +180,7 @@ fn lay_in(image: &mut Opened, at: &Slot, bytes: &[u8]) {
     } else {
         image.beside.push((at.node, medium));
     }
+    sum
 }
 
 /// The files the session `o` would read beside its image, with nothing built or printed: the SIM card's contents
@@ -248,12 +260,12 @@ pub(super) fn lay_sim(
 /// purpose ([`SessionInputs::erased`](crate::SessionInputs::erased); a file given wins). `Ok(Ok(bytes))` laid from the
 /// file; `Ok(Err(line))` laid erased, with the line that says so (an MCU image's, or one asked for); `Err` the
 /// refusal's line: a medium the die needs and the frontend could not find, or did not give, is refused by its name.
-fn judged<'a>(
+fn judged(
     named: &str,
-    given: Option<&'a Input<Vec<u8>>>,
+    given: Option<Input<Vec<u8>>>,
     erased: bool,
     src: &ImageSource,
-) -> Result<Result<&'a Vec<u8>, String>, String> {
+) -> Result<Result<Vec<u8>, String>, String> {
     let image = file_name(src.path().as_str());
     match (given, src) {
         (Some(Ok(bytes)), _) => Ok(Ok(bytes)),
@@ -275,7 +287,8 @@ fn judged<'a>(
 /// the frontend read it ([`SessionInputs::media`](crate::SessionInputs::media), by its board name), or erased where the
 /// image is an MCU image or the frontend asked for it ([`SessionInputs::erased`](crate::SessionInputs::erased); the
 /// node lays an erased medium where none is laid), with a line that says so, printed unless `--quiet` like the laying's
-/// lines. Returns the media given and laid, by board name, for the replay log's header.
+/// lines. The media given and laid leave `inputs`: returns each by its board name with its SHA-256, for the replay
+/// log's header.
 ///
 /// # Errors
 ///
@@ -283,9 +296,9 @@ fn judged<'a>(
 /// erased, under a name the board does not give one.
 pub(super) fn lay_others(
     o: &SessionOptions,
-    inputs: &SessionInputs,
+    inputs: &mut SessionInputs,
     image: &mut Opened,
-) -> Result<Vec<MediaSlot>, OpenError> {
+) -> Result<Vec<LaidSum>, OpenError> {
     let refused = |line: String| OpenError::new(OpenStage::Image, ExitKind::Refused, line);
     let others = others(&image.resolution.resolved);
     let card = card_slot(&image.resolution.resolved);
@@ -317,39 +330,41 @@ pub(super) fn lay_others(
     };
     for slot in &others {
         let named = &slot.named;
-        let given = inputs.media.iter().find(|(s, _)| s.0 == *named).map(|(_, i)| i);
+        let given = taken(inputs, named);
         let erased = inputs.erased.iter().any(|s| s.0 == *named);
         let line = match judged(named, given, erased, src).map_err(refused)? {
             Ok(bytes) => {
-                lay_in(image, slot, bytes);
-                laid.push(MediaSlot(named.clone()));
                 let at = beside(src.path().as_str(), slot.name);
-                format!("{named}: laid from {} ({} bytes)", file_name(&at), bytes.len())
+                let line = format!("{named}: laid from {} ({} bytes)", file_name(&at), bytes.len());
+                laid.push(lay_in(image, slot, bytes));
+                line
             }
             Err(line) => line,
         };
         image.lines.push(line);
     }
-    let given = card.and_then(|slot| {
-        let (_, given) = inputs.media.iter().find(|(s, _)| s.0 == slot.named)?;
+    let Some((slot, given)) = card.and_then(|slot| {
+        let given = taken(inputs, &slot.named)?;
         Some((slot, given))
-    });
-    let (Some((slot, given)), Some(src)) = (given, o.media.image.as_ref()) else {
+    }) else {
         return Ok(laid);
     };
-    let named = slot.named.clone();
+    let named = &slot.named;
     let at = beside(src.path().as_str(), MMC);
     let file = file_name(&at);
     match given {
-        Ok(bytes) => match memory_card(bytes) {
+        Ok(bytes) => match memory_card(&bytes) {
             Ok(()) => {
-                lay_in(image, &slot, bytes);
                 image
                     .lines
                     .push(format!("{named}: laid from {file} ({} bytes)", bytes.len()));
-                laid.push(MediaSlot(named));
+                laid.push(lay_in(image, &slot, bytes));
             }
-            Err(why) => image.lines.push(format!("{named}: {file}: {why}; no card in")),
+            Err(why) => {
+                image.lines.push(format!("{named}: {file}: {why}; no card in"));
+                // given all the same, and pinned as given
+                inputs.media.push((MediaSlot(named.clone()), Ok(bytes)));
+            }
         },
         // no card in
         Err(e) if e.why == InputWhy::Missing => {}
@@ -427,9 +442,12 @@ mod tests {
         let missing: Input<Vec<u8>> = Err(InputError::missing(BlobKind::Image, "d/final.nand"));
         let broken: Input<Vec<u8>> = Err(InputError::cannot_open(BlobKind::Image, "d/final.nand"));
         let laid = vec![1u8, 2];
-        assert_eq!(judged("board.nand", Some(&file), false, &flash), Ok(Ok(&laid)));
         assert_eq!(
-            judged("board.nand", Some(&missing), false, &flash),
+            judged("board.nand", Some(file.clone()), false, &flash),
+            Ok(Ok(laid.clone()))
+        );
+        assert_eq!(
+            judged("board.nand", Some(missing.clone()), false, &flash),
             Err(String::from(
                 "board.nand: no final.nand beside final.nor; a die's other medium is never laid erased unasked"
             ))
@@ -442,15 +460,15 @@ mod tests {
             "a frontend that did not look is refused too"
         );
         assert_eq!(
-            judged("board.nand", Some(&broken), false, &flash),
+            judged("board.nand", Some(broken.clone()), false, &flash),
             Err(String::from("board.nand: d/final.nand: cannot open"))
         );
         // asked for erased: laid erased with its line, a file given winning; a file that would not read still refused
         let erased = Ok(Err(String::from("board.nand: laid erased, as asked")));
         assert_eq!(judged("board.nand", None, true, &flash), erased);
-        assert_eq!(judged("board.nand", Some(&missing), true, &flash), erased);
-        assert_eq!(judged("board.nand", Some(&file), true, &flash), Ok(Ok(&laid)));
-        assert!(judged("board.nand", Some(&broken), true, &flash).is_err());
+        assert_eq!(judged("board.nand", Some(missing), true, &flash), erased);
+        assert_eq!(judged("board.nand", Some(file), true, &flash), Ok(Ok(laid)));
+        assert!(judged("board.nand", Some(broken), true, &flash).is_err());
         // an MCU image is no die
         assert_eq!(
             judged("board.nand", None, false, &mcu),

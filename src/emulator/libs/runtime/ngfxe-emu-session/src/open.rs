@@ -283,6 +283,8 @@ struct Built<'o> {
     h: Header,
     /// The opener's header lines before the `entry` line: the laying's, `firmware`, `machine` (unless `--quiet`).
     opened: Vec<String>,
+    /// The media given and laid beside the image's, which the replay log's header pins.
+    laid: Vec<media::LaidSum>,
     /// With `--pmm`, the line once the PMM is found on the attached NOR.
     pmm_line: Option<String>,
     /// The image's identity block, as the opener read it, when it carries one.
