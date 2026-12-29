@@ -28,6 +28,7 @@ import {
   layOn,
   onFrame,
   pageTurn,
+  pageZoomed,
   pointOf,
   sideNow,
   TURN_BELOW,
@@ -417,6 +418,23 @@ describe("a page kept in its frame", () => {
     // a page that turned itself has its sides by the browser's own words
     askFrame({ hold: "right", turned: true });
     expect([root.dataset.turned, root.dataset.foot]).toEqual(["right", undefined]);
+  });
+
+  it("says while the browser's own pinch has the page larger", () => {
+    off?.();
+    const view = Object.assign(new EventTarget(), { scale: 1 });
+    vi.stubGlobal("visualViewport", view);
+    off = keepFrame();
+    const at = (scale: number) => {
+      view.scale = scale;
+      view.dispatchEvent(new Event("resize"));
+      return [root.dataset.zoomed, pageZoomed()];
+    };
+    expect([at(1), at(1.8), at(1.001)]).toEqual([
+      [undefined, false],
+      ["", true],
+      [undefined, false],
+    ]);
   });
 
   it("tells a follower each change once, also one that was read before it was told", () => {

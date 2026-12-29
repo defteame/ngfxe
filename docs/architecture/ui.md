@@ -728,6 +728,10 @@ Three things follow the page's sides by themselves, so a component writes them a
 - a surface that keeps one direction for itself names it by the page (`--pan-down`, `--pan-across`), not by the window's
   `pan-y` and `pan-x`.
 
+Two fingers on a phone's page zoom no more than the phone on its stage. Over a menu they are the browser's zoom of the
+page. A page zoomed so says it (`pageZoomed`, `data-zoomed` on `html`), and until it is as before two fingers anywhere
+bring it back.
+
 ## The shells
 
 The running phone's page is drawn in one of three shells around one stage. All three are built from the same

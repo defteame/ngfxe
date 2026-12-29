@@ -11,6 +11,9 @@
 // On a page on its side the stage ends above the home indicator, keeps clear of the notch and has the room at the other
 // end but for the glass's round corners; what lies round it is its own ground.
 //
+// Before the walk two fingers on the bar are tried: they zoom nothing. Over a menu they are the browser's own zoom of the
+// page, and the page zoomed so is brought back by two fingers on the bar.
+//
 // `--phones`: some of them, by commas; `--shots DIR`: a picture where something is wrong.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -190,6 +193,44 @@ export async function bars({ page, url, opt }) {
       if (notch !== 59) return `the stage begins ${String(notch)} px beside the notch's edge`;
       return now.full && foot !== 12 ? `the stage ends ${String(foot)} px before the other edge` : null;
     };
+    /** Two fingers on what `selector` finds, drawn apart or together; how large the browser draws the page then. */
+    const pinch = async (selector, apart) => {
+      const [x, y, w] = await p.eval(`(() => {
+        const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+        const v = window.visualViewport;
+        // where a zoomed page has it on the glass
+        const [l, r2] = [Math.max(r.left, v.offsetLeft), Math.min(r.right, v.offsetLeft + v.width)];
+        const y = Math.min((r.top + r.bottom) / 2, v.offsetTop + v.height - 12);
+        return [((l + r2) / 2 - v.offsetLeft) * v.scale, (y - v.offsetTop) * v.scale, (r2 - l) * v.scale];
+      })()`);
+      const [near, far] = [w * 0.12, w * 0.4];
+      const at = (d) => [
+        { x: x - d, y, id: 0 },
+        { x: x + d, y, id: 1 },
+      ];
+      const [from, to] = apart ? [near, far] : [far, near];
+      await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) });
+      for (let i = 1; i <= 12; i++) {
+        await p.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(from + ((to - from) * i) / 12) });
+        await sleep(20);
+      }
+      await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await sleep(300);
+      return p.eval("Math.round(visualViewport.scale * 100) / 100");
+    };
+    const pinches = async () => {
+      const bar = "footer[data-status-line]";
+      const onBar = await pinch(bar, true);
+      await p.eval(`document.querySelector("[data-stage-view]").click()`);
+      await until(() => p.eval(`document.querySelector("[data-view-sheet]") !== null || null`), 5000, "the View sheet");
+      await sleep(500);
+      const onSheet = await pinch("[data-view-sheet]", true);
+      await escape();
+      const back = [];
+      while (back.length < 4 && (back.at(-1) ?? onSheet) > 1) back.push(await pinch(bar, false));
+      const ok = onBar === 1 && onSheet > 1.2 && back.at(-1) === 1;
+      if (!ok) bad.push({ at: `${id}: two fingers`, onBar, onSheet, back });
+    };
     const shot = async () => {
       if (shots === null) return;
       try {
@@ -227,6 +268,7 @@ export async function bars({ page, url, opt }) {
       await p.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
       await hold("upright");
       await start();
+      await pinches();
       for (const n of everyPair(names.length)) {
         const step = names[n];
         const label = `${id}: ${step} after ${before}`;

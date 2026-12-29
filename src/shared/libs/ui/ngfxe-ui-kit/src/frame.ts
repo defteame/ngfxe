@@ -268,6 +268,10 @@ export function atSwipeEdge(touch: { readonly clientX: number }, win: Window = w
   return touch.clientX < SWIPE || touch.clientX > windowSize(win).width - SWIPE;
 }
 
+/** Whether the browser draws the page larger than it is laid out: its own pinch of the page. What keeps two fingers for
+ *  itself leaves them to the browser then, or nothing there would bring the page back. */
+export const pageZoomed = (win: Window = window): boolean => (win.visualViewport?.scale ?? 1) > 1.01;
+
 /** Calls `f` at each change of the frame; returns its removal. */
 export function onFrame(f: () => void): () => void {
   listeners.add(f);
@@ -283,7 +287,8 @@ export function useFrame(): Frame {
 
 /** Keeps the page in its frame, from before its first picture on: the window's height on the root (`--window-h`), and
  *  while the page is turned `data-turned`, where its head is (`right`, `left`), with the page's size and its transform
- *  (`./styles.css` lays `body` out by them); on one the system turned `data-foot`, the device's foot (`footSaid`). The sensor is followed only while the page is turned and seen. It follows the
+ *  (`./styles.css` lays `body` out by them); on one the system turned `data-foot`, the device's foot (`footSaid`); on
+ *  one the browser's own pinch has made larger `data-zoomed`. The sensor is followed only while the page is turned and seen. It follows the
  *  window by the root's own box, which says every change of it: at a page's start a browser can give another
  *  `innerHeight` first and send no resize. Returns its removal. */
 export function keepFrame(win: Window = window): () => void {
@@ -363,8 +368,14 @@ export function keepFrame(win: Window = window): () => void {
     said = told;
     if (!first) for (const f of [...listeners]) f();
   };
+  const zoomed = () => {
+    if (pageZoomed(win)) root.dataset.zoomed = "";
+    else delete root.dataset.zoomed;
+  };
   lay = place;
   place();
+  zoomed();
+  win.visualViewport?.addEventListener("resize", zoomed);
   win.addEventListener("resize", place);
   win.addEventListener("orientationchange", place);
   win.document.addEventListener("visibilitychange", place);
@@ -375,6 +386,7 @@ export function keepFrame(win: Window = window): () => void {
   const box = typeof ResizeObserver === "function" ? new ResizeObserver(place) : undefined;
   box?.observe(root);
   return () => {
+    win.visualViewport?.removeEventListener("resize", zoomed);
     win.removeEventListener("resize", place);
     win.removeEventListener("orientationchange", place);
     win.document.removeEventListener("visibilitychange", place);

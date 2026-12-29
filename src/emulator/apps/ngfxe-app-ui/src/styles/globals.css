@@ -477,6 +477,13 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* two fingers are the phone's size on its stage and nothing on the bar beside it: the browser's own zoom of the page is
+     for what lies over the phone's window (its menus, sheets and dialogs, none of them inside it). A page zoomed there is
+     brought back anywhere */
+  :root:not([data-zoomed]) [data-shell="phone"] {
+    touch-action: pan-x pan-y;
+  }
+
   html,
   body {
     overscroll-behavior: none;
