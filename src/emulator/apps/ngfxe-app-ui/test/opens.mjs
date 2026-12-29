@@ -4,16 +4,17 @@
 // desktop's, pressed by a finger or the mouse, on the desktop by the keyboard too. The machine's lid moves and the page
 // follows it: the other display and the other keys, the phone whole on its stage with nothing to scroll, the same
 // session of it, the move said. Open on a fine screen, it is as wide as the window has room for; on a phone's it is
-// close up, and lies on its side where the window stands, which the page says once, for a while. The button and its
-// neighbours stand still in every window, but for the button's words, longer until its first use, and the keyboard goes
-// back to the phone after a pointer's press. Paused, a press moves nothing and says to resume the phone first. Its
-// telephone is switched off and on in Actions, the phone running on: the bar says it is off, and the closed phone;
-// open, where the phone leaves its power key unanswered, the row is greyed and says why.
+// close up, and lies on its side where the window stands. The button and its neighbours stand still in every window, but
+// for the button's words, longer until its first use, and the keyboard goes back to the phone after a pointer's press. In
+// the sideways window the open phone has the whole screen by itself, and the closed one the bar beside it. Paused, a
+// press moves nothing and says to resume the phone first. Its telephone is switched off and on in Actions, the phone
+// running on: the bar says it is off, and the closed phone; open, where the phone leaves its power key unanswered, the
+// row is greyed and says why.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sleep } from "../../../../../tools/browser/cdp.mjs";
-import { keyCentre, menuAway, menuSection, settledCentre, state, stateWhen } from "./drive.mjs";
+import { barBack, keyCentre, menuAway, menuSection, settledCentre, state, stateWhen } from "./drive.mjs";
 
 const WINDOWS = {
   "390x844": { width: 390, height: 844, deviceScaleFactor: 3, mobile: true },
@@ -24,8 +25,9 @@ const WINDOWS = {
 const SWITCH = "[data-pose-switch]";
 /** What the page says at the stage's foot. */
 const SAID = `document.querySelector("[data-note-strip]")?.textContent ?? ""`;
-/** The window that stands. */
+/** The window that stands, and the one on its side, whose whole screen the open phone has by itself. */
 const UPRIGHT = "390x844";
+const LYING = "844x390";
 /** A key of the open phone. */
 const SHIFT = "kb-lshift";
 const ENTER = { code: "Enter", key: "Enter", windowsVirtualKeyCode: 13, text: "\r" };
@@ -147,17 +149,22 @@ export async function opensScene({ page, url, tap, shots }) {
     /** The button pressed by `how`: the phone in the pose `id`, said once, its keys other ones than before, the bar as
      *  it stood (`barStands`), the keyboard on `on`. */
     const move = async (name, id, how, on, first = false) => {
+      await barBack(p);
       const before = await seen(p);
       await how();
       await stateWhen(p, (s) => s.phone.pose === id, 5000, `the phone ${id}`);
       await sleep(400);
-      const after = await seen(p);
       await shot(id);
+      const whole = await p.eval(`document.querySelector('[data-immersive="on"]') !== null`);
+      await barBack(p);
+      await sleep(300);
+      const after = await seen(p);
       const said = after.said.slice(before.said.length);
       steps.push({
         name,
         ok:
           stands(after, id) &&
+          whole === (w === LYING && id === "open") &&
           after.session === before.session &&
           (id !== "open" || after.across >= (ACROSS[w] ?? 0)) &&
           !after.keys.some((k) => before.keys.includes(k)) &&
@@ -165,11 +172,15 @@ export async function opensScene({ page, url, tap, shots }) {
           said.length === 1 &&
           said[0] === POSES[id].said &&
           after.on === on,
+        whole,
         before: brief(before),
         after: brief(after),
       });
     };
-    const byHand = () => point(SWITCH);
+    const byHand = async () => {
+      await barBack(p);
+      await point(SWITCH);
+    };
     /** Pause or Resume in the menu's Actions, the menu then put away. */
     const paused = async (yes) => {
       await menuSection(p, "actions");

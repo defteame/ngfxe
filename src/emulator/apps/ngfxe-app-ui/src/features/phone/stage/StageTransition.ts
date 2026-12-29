@@ -51,7 +51,9 @@ export class StageTransition {
     const roomBy =
       (this.#docked && now.menu.panelOpen !== was.menu.panelOpen) ||
       (this.#lined && now.barCollapsed !== was.barCollapsed) ||
-      now.immersive !== was.immersive;
+      now.immersive !== was.immersive ||
+      // not as the page turns, which moves all of it
+      (now.lyingImmersive !== was.lyingImmersive && now.lyingImmersive !== null && was.lyingImmersive !== null);
     if (roomBy) {
       this.motion.expect();
       this.motion.before();

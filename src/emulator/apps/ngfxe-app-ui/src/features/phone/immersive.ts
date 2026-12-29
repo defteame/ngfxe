@@ -4,10 +4,16 @@
 // stage's ground (outside every key's area: `./stage/stageHit.ts`) bringing the bars back for PEEK_MS (kept while a
 // menu is open or the bars have focus).
 //
-// On by default in an installed app on a phone (`immersiveByDefault`), off elsewhere; the View menu and the palette
-// turn it on or off, kept in this browser, and Escape leaves it where no phone key or open overlay takes Escape first.
-// Where the browser has real full screen (Android's Chrome, a computer's browser), turning it on asks for it too,
-// turning it off leaves it, and the browser leaving it (a swipe, Escape) turns the view off. An installed app on
+// On by default in an installed app on a phone, off elsewhere; the View menu and the palette turn it on or off, kept in
+// this browser, and Escape leaves it where no phone key or open overlay takes Escape first. A phone held on its side
+// (its pose says so) has the whole of a phone's screen whenever the page lies on its side with it, whoever turned it:
+// the view comes on by itself then and is over as the page stands up, and what the person says of it meanwhile holds
+// until then (`isImmersive`, `useLying`).
+//
+// Where the browser has real full screen (Android's Chrome, a computer's browser), it goes with the view
+// (`browserFull`): asked for by the press that turns the view on, or, where the view came by itself, by the first touch
+// after it, as a browser gives it to a press alone; left with it; and the browser leaving it (a swipe, Escape) turns the
+// view off. An installed app on
 // Android is full screen already (`display_override`). iOS keeps its status bar over a home-screen app: Apple's meta
 // tags offer no hidden status bar (`apple-mobile-web-app-status-bar-style`:
 // https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariHTMLRef/Articles/MetaTags.html),
@@ -18,9 +24,10 @@
 // key: Chrome by its Keyboard Lock (https://wicg.github.io/keyboard-lock/), Safari and Firefox by an option of the
 // request, which another browser leaves unread. Held, Esc leaves such a full screen all the same.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useStore } from "zustand";
 
+import { useFrame } from "@ngfxe/ui-kit/frame";
 import { overlayOpen } from "@ngfxe/ui-kit/overlay";
 
 import { inDesktop } from "../../core/env";
@@ -33,19 +40,60 @@ import { useShellLayout } from "../../shared/layout/ShellProvider";
 /** How long the bars stay back after the handle or the ground brought them, ms. */
 export const PEEK_MS = 4000;
 
-/** Whether the immersive view is on where the person has not set it: in an installed app (`installed`) on a phone (a
- *  touch screen and a phone's window), never elsewhere. */
-export function immersiveByDefault(at: { installed: boolean; touch: boolean; phoneWindow: boolean }): boolean {
-  return at.installed && at.touch && at.phoneWindow;
+/** Whether the immersive view is on: as it is while a phone lies on its side with the page (`lyingImmersive`), else as
+ *  the person set it (`immersive`), else in an installed app (`installed`) on a phone (a touch screen and a phone's
+ *  window), never elsewhere. */
+export function isImmersive(
+  { lyingImmersive, immersive }: Pick<AppState, "lyingImmersive" | "immersive">,
+  at: { installed: boolean; touch: boolean; phoneWindow: boolean },
+): boolean {
+  return lyingImmersive ?? immersive ?? (at.installed && at.touch && at.phoneWindow);
 }
 
-/** Whether the immersive view is on: the person's setting, else the device's default. */
+/** `isImmersive`, followed. */
 export function useImmersive(): boolean {
-  const set = useApp((s) => s.immersive);
+  const lyingImmersive = useApp((s) => s.lyingImmersive);
+  const immersive = useApp((s) => s.immersive);
   const installed = useStore(installStore, (s) => s.installed);
   const touch = useStore(installStore, (s) => s.touch);
   const { phoneWindow } = useShellLayout();
-  return set ?? immersiveByDefault({ installed, touch, phoneWindow });
+  return isImmersive({ lyingImmersive, immersive }, { installed, touch, phoneWindow });
+}
+
+/** Tells the state whether a phone lies on its side with the page (`sideways`: it is held so): on a phone's window
+ *  under a finger, the page wider than tall, or standing only while a text field has the system's keyboard. Told before
+ *  the page is drawn so, and no longer once the phone is gone; not where its view is only made again. */
+export function useLying(sideways: boolean, doc: Document = document): void {
+  const store = useAppStore();
+  const { turned, fingerOnly } = useShellLayout();
+  const { raised } = useFrame();
+  const lies = sideways && fingerOnly && (turned || raised === true);
+  useLayoutEffect(() => {
+    store.getState().setLying(lies);
+  }, [store, lies]);
+  const on = useApp((s) => s.lyingImmersive);
+  useEffect(() => {
+    if (on !== true) return;
+    const touched = () => {
+      browserFull(true, doc, hasCtrl(store.getState()));
+    };
+    doc.addEventListener("pointerup", touched, { capture: true, once: true });
+    return () => {
+      doc.removeEventListener("pointerup", touched, { capture: true });
+    };
+  }, [on, doc, store]);
+  const immersive = useImmersive();
+  useEffect(() => {
+    if (!immersive) browserFull(false, doc);
+  }, [immersive, doc]);
+  useEffect(
+    () => () => {
+      if (store.getState().phone !== null) return;
+      if (store.getState().lyingImmersive !== null) browserFull(false, doc);
+      store.getState().setLying(false);
+    },
+    [store, doc],
+  );
 }
 
 /** How far the status bar reaches into the stage while the bars are back (`bar`: its height; `safeBottom`: the bottom
@@ -70,39 +118,52 @@ const keyboardOf = (doc: Document) => (doc.defaultView?.navigator as KeyboardLoc
 /** Whether the page asked for full screen with the immersive view (and so leaves it with it). */
 let askedFullscreen = false;
 
-/** The immersive view turned on or off by the person (a menu item, the palette): kept, and the browser's full screen
- *  asked for or left with it where there is one (never in the desktop app, nor on an iPhone). */
+/** The browser's own full screen, on or off: asked for where there is one (never in the desktop app, nor on an iPhone),
+ *  inside a press, without a word where the browser refuses, with the keys a browser keeps otherwise for a phone with a
+ *  Ctrl key (`ctrl`); left only where the page asked for it, also where it comes after the page no longer wants it. */
+function browserFull(on: boolean, doc: Document, ctrl = false): void {
+  if (inDesktop()) return;
+  const leave = () => {
+    keyboardOf(doc)?.unlock?.();
+    if (doc.fullscreenElement !== null) doc.exitFullscreen().catch(() => undefined);
+  };
+  if (!on) {
+    if (askedFullscreen) leave();
+    askedFullscreen = false;
+    return;
+  }
+  const root = doc.documentElement;
+  if (!doc.fullscreenEnabled || doc.fullscreenElement !== null || typeof root.requestFullscreen !== "function") return;
+  askedFullscreen = true;
+  root.requestFullscreen(ctrl ? ({ keyboardLock: "browser" } as FullscreenOptions) : undefined).then(
+    () => {
+      if (!askedFullscreen) leave();
+      else if (ctrl)
+        keyboardOf(doc)
+          ?.lock?.(KEPT_ELSEWHERE)
+          .catch(() => undefined);
+    },
+    () => {
+      askedFullscreen = false;
+    },
+  );
+}
+
+/** What the full screen reads of the app: its phone, if any. */
+type WithPhone = { phone?: { face: Pick<Face, "typing"> } | null };
+
+/** Whether the app's phone has a Ctrl key. */
+const hasCtrl = (app: WithPhone): boolean => app.phone?.face.typing?.ctrl !== undefined;
+
+/** The immersive view turned on or off by the person (a menu item, the palette), and the browser's full screen with
+ *  it. */
 export function setImmersiveFrom(
-  app: Pick<AppState, "setImmersive"> & { phone?: { face: Pick<Face, "typing"> } | null },
+  app: Pick<AppState, "setImmersive"> & WithPhone,
   on: boolean,
   doc: Document = document,
 ): void {
   app.setImmersive(on);
-  if (inDesktop()) return;
-  if (on) {
-    const root = doc.documentElement;
-    if (doc.fullscreenEnabled && doc.fullscreenElement === null && typeof root.requestFullscreen === "function") {
-      askedFullscreen = true;
-      const ctrl = app.phone?.face.typing?.ctrl !== undefined;
-      const asked = ctrl ? { keyboardLock: "browser" } : undefined;
-      root
-        .requestFullscreen(asked as FullscreenOptions | undefined)
-        .then(() =>
-          ctrl
-            ? keyboardOf(doc)
-                ?.lock?.(KEPT_ELSEWHERE)
-                .catch(() => undefined)
-            : undefined,
-        )
-        .catch(() => {
-          askedFullscreen = false;
-        });
-    }
-  } else if (doc.fullscreenElement !== null && askedFullscreen) {
-    askedFullscreen = false;
-    keyboardOf(doc)?.unlock?.();
-    doc.exitFullscreen().catch(() => undefined);
-  }
+  browserFull(on, doc, hasCtrl(app));
 }
 
 /** The browser leaving the full screen the view asked for (a swipe, Escape) turns the view off. */

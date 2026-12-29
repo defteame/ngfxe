@@ -45,6 +45,8 @@ export interface Frame {
   foot: Foot;
   width: number;
   height: number;
+  /** The page stands for the system's keyboard alone, and lies on its side again once that is gone. */
+  raised?: true;
 }
 
 /** What decides the turn, beside the window. */
@@ -202,19 +204,20 @@ const FINGER = "(pointer: coarse)";
 
 /** `now`, as the frame `old` where the two say the same (a follower compares frames by identity). */
 const same = (old: Frame, now: Frame): Frame =>
-  (["turn", "laid", "foot", "width", "height"] as const).every((k) => old[k] === now[k]) ? old : now;
+  (["turn", "laid", "foot", "width", "height", "raised"] as const).every((k) => old[k] === now[k]) ? old : now;
 
-/** The page unturned in a window, what is held lying so on it. */
-const unturned = (win: Window, laid: Turn): Frame => {
+/** The page unturned in a window, what is held lying so on it; `raised`: only for as long as a text field is used. */
+const unturned = (win: Window, laid: Turn, raised: boolean): Frame => {
   const size = windowSize(win);
   // not in every browser, nor in a test's
   const { orientation } = win.screen as { orientation?: ScreenOrientation };
-  return { turn: 0, laid, foot: footOf(0, size, orientation?.angle ?? 0), ...size };
+  const foot = footOf(0, size, orientation?.angle ?? 0);
+  return { turn: 0, laid, foot, ...size, ...(raised ? { raised } : {}) };
 };
 
 /** The page's frame now. */
 export function frameNow(): Frame {
-  if (told.turn === 0) told = same(told, unturned(window, told.laid));
+  if (told.turn === 0) told = same(told, unturned(window, told.laid, told.raised === true));
   return told;
 }
 
@@ -327,7 +330,8 @@ export function keepFrame(win: Window = window): () => void {
     if (turnedIn === null) {
       delete root.dataset.turned;
       for (const name of ["--turned-w", "--turned-h", "--turned"]) set(name, null);
-      told = same(told, unturned(win, lies));
+      const raised = asked.typing && pageTurn(lies, { ...asked, typing: false }, held.way) !== 0;
+      told = same(told, unturned(win, lies, raised));
     } else {
       set("--turned-w", `${turnedIn.height}px`);
       set("--turned-h", `${turnedIn.width}px`);

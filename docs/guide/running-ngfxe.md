@@ -205,6 +205,8 @@ and keys* and *Whole phone* at the top of *View*. Your choice is kept for that p
   meanwhile and it stays where you put it, with the telephone off.
 - *Full screen* hides the bars, and Esc leaves it again. On the open 9500 Esc is the phone's key there, and holding it
   leaves. In a browser that can't give it to the phone, Esc leaves at once.
+- On a phone, a 7710 or an open 9500 takes the whole screen by itself once you turn your phone on its side. The arrow in
+  the corner brings the bar back.
 - A finger or the mouse is the 7710's pen. For small things turn on *View › Precise pen*: a glass over your finger shows
   the display under it larger, and the pen taps where you lift. Keep the finger still until a ring comes, and the pen is
   down: now it draws.

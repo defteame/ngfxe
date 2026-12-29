@@ -765,6 +765,12 @@ screen the bar comes back over the stage for a while (`PEEK_MS`, or as long as a
 stands along, and the same control sends it away again at once. What the person chose for the bar outside full screen
 stays as it was.
 
+A phone held on its side has the whole of a phone's screen while the page lies on its side with it
+(`features/phone/immersive.ts`). Full screen comes on by itself as the page turns and is over as it stands up. Who
+leaves it meanwhile has the bar until then, and *Full screen* as set for a page that stands is neither read nor changed.
+The browser's own full screen, where there is one, is asked for by the first touch after the turn, as a browser gives it
+to a press alone.
+
 *View* and the app's sheet are one list for every phone as well (`registry/menus.test.ts`). View has the ways a phone is
 shown, of a phone with more than one (*Screen and keys*, *Whole phone*, on a phone's window *Upright*), then *Full
 screen*, *Screen size* and *Look*, then the rows only some phones have (their views, *Precise pen*, *Display's

@@ -10,7 +10,7 @@ import { overlayRef } from "@ngfxe/ui-kit/overlay";
 
 import { installStore } from "../../store/install";
 import { type Harness, setWindowWidth } from "../../test/harness";
-import { barLift, immersiveByDefault, PEEK_MS, setImmersiveFrom } from "./immersive";
+import { barLift, isImmersive, PEEK_MS, setImmersiveFrom } from "./immersive";
 import { runningPhone } from "../../test/app";
 
 afterEach(() => {
@@ -33,11 +33,27 @@ const view = () => document.querySelector<HTMLElement>("[data-immersive]");
 const top = () => document.querySelector<HTMLElement>("[data-bars='top']");
 
 describe("the immersive view", () => {
-  it("is on by default in an installed app on a phone, and nowhere else", () => {
-    expect(immersiveByDefault({ installed: true, touch: true, phoneWindow: true })).toBe(true);
-    expect(immersiveByDefault({ installed: false, touch: true, phoneWindow: true })).toBe(false);
-    expect(immersiveByDefault({ installed: true, touch: false, phoneWindow: true })).toBe(false);
-    expect(immersiveByDefault({ installed: true, touch: true, phoneWindow: false })).toBe(false);
+  it("is as it is while a phone lies on its side with the page, else as set, else on in an installed app on a phone", () => {
+    const app = { installed: true, touch: true, phoneWindow: true };
+    const page = { ...app, installed: false };
+    for (const [lyingImmersive, immersive, at, on] of [
+      [null, null, app, true],
+      [null, null, page, false],
+      [null, null, { ...app, touch: false }, false],
+      [null, null, { ...app, phoneWindow: false }, false],
+      [null, true, page, true],
+      [null, false, app, false],
+      [true, null, page, true],
+      [true, false, page, true],
+      [false, null, app, false],
+      [false, true, page, false],
+    ] as const)
+      expect([lyingImmersive, immersive, at, isImmersive({ lyingImmersive, immersive }, at)]).toEqual([
+        lyingImmersive,
+        immersive,
+        at,
+        on,
+      ]);
   });
 
   it("asks for real full screen where the browser has it, and leaves it with it", () => {

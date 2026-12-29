@@ -961,6 +961,15 @@ export function changedShape(a, b) {
 /** The sections a phone's sheet may keep under its ⋯ rather than as tabs, by the ⋯'s item. */
 const UNDER_MORE = { keyboard: "Keyboard map", logs: "Logs", developer: "Developer" };
 
+/** The running phone's bar back where full screen has it away, as a person has it: by its corner's control. A phone held
+ *  on its side is in full screen by itself in a phone's window on its side. */
+export async function barBack(p) {
+  const away = () => p.eval(`document.querySelector('[data-shell="phone"][data-immersive="on"]') !== null`);
+  if (!(await away())) return;
+  await click(p, "[data-bars-handle]", "");
+  await until(async () => ((await away()) ? null : true), 5000, "the bar back");
+}
+
 /** The running phone's menu at its section `id` (`actions`, `files`, `config`, `keyboard`, `snapshots`, `status`, `logs`),
  *  as a person opens it: on the desktop its icon on the rail (the panel then shows it — over a narrower window in a
  *  sheet), the top bar's toggle first where the window has no rail; on a phone's window the controls' Menu (the
@@ -972,6 +981,7 @@ export async function menuSection(p, id) {
     );
   for (let i = 0; i < 4; i++) {
     if (await open()) return;
+    await barBack(p);
     const shape = await p.eval(`(() => {
       if (document.querySelector('[data-menu="sheet"]')) return "sheet";
       if (document.querySelector('[data-menu-toggle="controls"]')) return "controls";
@@ -2518,6 +2528,7 @@ export function shownViews(p) {
  *  at the stage's foot); returns a selector for its items. */
 export async function openView(p) {
   await viewGone(p);
+  await barBack(p);
   await click(p, "[data-stage-view]", "");
   // there once the page has drawn the press's answer (`untilDrawn`: a loaded host draws it late)
   const { at } = await untilDrawn(

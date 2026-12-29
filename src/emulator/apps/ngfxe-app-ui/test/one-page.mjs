@@ -446,6 +446,17 @@ async function sized(p, { width, height, finger }) {
   });
   if (finger) await p.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   await sleep(900);
+  await barred(p);
+}
+
+/** The page with its bar: a phone held on its side goes to full screen by itself in a phone's window on its side, which
+ *  is `./bars.mjs`'s; it is left by View's row, as a person does. */
+async function barred(p) {
+  if (!(await p.eval(`document.querySelector("[data-immersive]") !== null`))) return;
+  const at = await openView(p);
+  await p.eval(`document.querySelector('${at} [data-sheet-row="immersive"] [role="switch"]').click()`);
+  await closeView(p);
+  await sleep(900);
 }
 
 /** The lid's button and, where the phone has one, its edge, from the first use on, in a browser of its own. */
@@ -794,6 +805,7 @@ async function round(p, how) {
     await sleep(300);
     await closeView(p);
     await sleep(900);
+    await barred(p);
     return there;
   };
   const wrong = [];
@@ -938,6 +950,7 @@ async function start(p, { die, name }) {
         s.firmwareImages.find((i) => i.why === null),
       ));
     await powerOn(p, 1, card.name);
+    await barred(p);
     return;
   }
   if (!s.phones.some((ph) => ph.name === name)) {
@@ -945,6 +958,7 @@ async function start(p, { die, name }) {
     await makePhone(p, image, name);
   }
   await powerOn(p, 1, name);
+  await barred(p);
 }
 
 /** The phone in the position `pose`, by the bar's Lid. */
@@ -959,6 +973,7 @@ async function toPose(p, pose) {
     `the phone ${pose}`,
   );
   await sleep(700);
+  await barred(p);
 }
 
 /** A way of View's, by its row's id. */

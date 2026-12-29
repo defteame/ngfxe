@@ -278,8 +278,11 @@ export interface UiState {
   dialog: DialogName | null;
   /** The running phone's immersive view (the bars away, the phone on the whole screen:
    *  `../features/phone/immersive.ts`) as the person set it in this browser; null: the device's default (on in an
-   *  installed app on a phone, off elsewhere: `immersiveByDefault`). */
+   *  installed app on a phone, off elsewhere: `isImmersive`). */
   immersive: boolean | null;
+  /** The same for as long as a phone held on its side lies so with the page on a phone's window: on as it comes to lie
+   *  so, then as the person says, whatever `immersive` is; null: nothing lies so. Never kept. */
+  lyingImmersive: boolean | null;
   /** The phone's bar on a phone's window hidden to its handle (`../features/phone/shell/BarToggle.tsx`), kept
    *  in this browser. The immersive view hides it too, in its own way. */
   barCollapsed: boolean;
@@ -369,8 +372,10 @@ export interface UiSlice extends UiState {
   setPalette(open: boolean): void;
   openDialog(d: DialogName): void;
   closeDialog(): void;
-  /** The immersive view on or off, kept in this browser. */
+  /** The immersive view on or off: for as long as a phone lies on its side with the page, else kept in this browser. */
   setImmersive(on: boolean): void;
+  /** A phone held on its side lies so with the page on a phone's window, or no longer. */
+  setLying(lies: boolean): void;
   /** The phone's bar hidden to its handle, or shown, kept in this browser. */
   setBarCollapsed(on: boolean): void;
   /** The phone on the page shown this way in its pose from now on, as the page lies now (else `on`), kept in this
@@ -457,6 +462,7 @@ export function uiSlice(
     palette: false,
     dialog: null,
     immersive: ({ on: true, off: false } as Record<string, boolean>)[prefs.get(IMMERSIVE_KEY) ?? ""] ?? null,
+    lyingImmersive: null,
     barCollapsed: prefs.get(BAR_KEY) === "collapsed",
     shownAs: shownAsOf(prefs.get(SHOWN_AS_KEY)),
     shownNow: null,
@@ -541,8 +547,18 @@ export function uiSlice(
     },
 
     setImmersive(on) {
+      if (get().lyingImmersive !== null) {
+        set({ lyingImmersive: on });
+        return;
+      }
       prefs.set(IMMERSIVE_KEY, on ? "on" : "off");
       set({ immersive: on });
+    },
+
+    setLying(lies) {
+      const { lyingImmersive: was } = get();
+      const now = lies ? (was ?? true) : null;
+      if (now !== was) set({ lyingImmersive: now });
     },
 
     setBarCollapsed(on) {

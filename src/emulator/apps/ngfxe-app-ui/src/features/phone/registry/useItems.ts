@@ -15,7 +15,7 @@ import { layoutWindow } from "../../../shared/layout/window";
 import { useAppSame, useAppStore } from "../../../store/context";
 import { installStore } from "../../../store/install";
 import type { AppState } from "../../../store/store";
-import { immersiveByDefault, useImmersive } from "../immersive";
+import { isImmersive, useImmersive } from "../immersive";
 import { PHONE_COMMANDS, type Ctx, type Placed, type Placement } from "./commands";
 
 /** What the commands read besides the state: the immersive view, the menus' shape, the project's links and the app
@@ -40,7 +40,7 @@ export function aroundNow(s: AppState): Omit<Ctx, "s"> {
   const { installed, touch } = installStore.getState();
   const desktop = inDesktop();
   return {
-    immersive: s.immersive ?? immersiveByDefault({ installed, touch, phoneWindow: narrow }),
+    immersive: isImmersive(s, { installed, touch, phoneWindow: narrow }),
     narrow,
     finger: touch,
     links: desktop ? null : { site: siteOf(pageEnv()) },

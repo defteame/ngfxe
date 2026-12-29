@@ -12,12 +12,14 @@ const phone = (p: Partial<PhoneSession>) =>
 const state = (s: {
   panelOpen?: boolean;
   immersive?: boolean | null;
+  lyingImmersive?: boolean | null;
   phone?: PhoneSession | null;
   barCollapsed?: boolean;
 }) =>
   ({
     menu: { panelOpen: s.panelOpen ?? true },
     immersive: s.immersive ?? null,
+    lyingImmersive: s.lyingImmersive ?? null,
     phone: s.phone ?? null,
     barCollapsed: s.barCollapsed ?? false,
   }) as unknown as AppState;
@@ -38,6 +40,12 @@ describe("the stage's transition", () => {
     expect([expect_.mock.calls.length, before.mock.calls.length]).toEqual([1, 1]);
     t.changed(state({ immersive: true }), state({ immersive: null }));
     expect([expect_.mock.calls.length, before.mock.calls.length]).toEqual([2, 2]);
+    // of a phone that lies on its side with the page: by the person, not as the page turns
+    t.changed(state({ lyingImmersive: false }), state({ lyingImmersive: true }));
+    expect([expect_.mock.calls.length, before.mock.calls.length]).toEqual([3, 3]);
+    t.changed(state({ lyingImmersive: true }), state({ lyingImmersive: null }));
+    t.changed(state({ lyingImmersive: null }), state({ lyingImmersive: true }));
+    expect([expect_.mock.calls.length, before.mock.calls.length]).toEqual([3, 3]);
   });
 
   it("eases the room the phone's bar gives or takes back, under the stage or beside it", () => {

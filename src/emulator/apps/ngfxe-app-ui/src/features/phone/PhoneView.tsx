@@ -49,7 +49,7 @@ import { SmsDialog } from "./dialogs/SmsDialog";
 import { SoundsDialog } from "./dialogs/SoundsDialog";
 import { WaveDialog } from "./dialogs/WaveDialog";
 import styles from "./face/Face.module.css";
-import { barLift, PEEK_MS, useEscapeLeaves, useFullscreenLeft, useImmersive } from "./immersive";
+import { barLift, PEEK_MS, useEscapeLeaves, useFullscreenLeft, useImmersive, useLying } from "./immersive";
 import { focusBack as backFrom } from "./focusBack";
 import { menuFocus } from "./menu/menuFocus";
 import { Loupe } from "./Loupe";
@@ -284,6 +284,10 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     store.getState().showNotice({ text: missing, error: false });
   }, [store, missing]);
 
+  // held on its side in this pose: it lies so on a phone's screen that stands, unless it is to be upright, and has all
+  // of one that lies with it
+  const sideways = phone.face.poses[pose]?.hold === "right";
+  useLying(sideways);
   // the immersive view (`./immersive.ts`): the bars away, their handle at the stage's top edge
   const immersive = useImmersive();
   useFullscreenLeft();
@@ -473,8 +477,6 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   useF6(facts !== null && facts.cells.length > 0, box, immersive ? showBars : null, focusStage);
   // a finger on the phone, and the mouse on its navigation key, is its box's (`./PhoneUi.tsx`'s `stageTouch`)
   const fingers = useStageTouch(hands, acts);
-  // a phone held sideways lies so on a phone's screen that stands, unless it is to be upright
-  const sideways = phone.face.poses[pose]?.hold === "right";
   useNoSwipeBack(sideways && shell === "phone");
   usePageTurn();
   useLayoutEffect(() => {

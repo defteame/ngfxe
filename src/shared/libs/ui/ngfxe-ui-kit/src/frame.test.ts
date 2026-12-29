@@ -267,10 +267,14 @@ describe("a page kept in its frame", () => {
     expect(root.dataset.turned).toBe("right");
     expect([at("--turned-w"), at("--turned-h")]).toEqual(["844px", "390px"]);
     expect(at("--turned")).toBe("matrix(0, 1, -1, 0, 390, 0)");
+    // it stands for the keyboard alone, and says so
     askFrame({ typing: true });
-    expect(frameNow()).toEqual({ turn: 0, laid: 90, foot: "bottom", width: 390, height: 844 });
+    expect(frameNow()).toEqual({ turn: 0, laid: 90, foot: "bottom", width: 390, height: 844, raised: true });
     expect(root.dataset.turned).toBeUndefined();
     expect(at("--turned")).toBe("");
+    // stood up meanwhile: no longer for the keyboard
+    askFrame({ turned: false });
+    expect(frameNow()).toEqual({ turn: 0, laid: 90, foot: "bottom", width: 390, height: 844 });
   });
 
   it("goes by how the device is held, live, and says so once", () => {
