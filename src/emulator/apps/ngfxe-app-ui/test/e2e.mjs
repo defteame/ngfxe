@@ -219,6 +219,7 @@ import { openWebkit } from "../../../../../tools/browser/webkit.mjs";
 import { chromeDownloads, launch, openPage, sleep, takeCloses, until } from "../../../../../tools/browser/cdp.mjs";
 import { pngPixels } from "../../../../../tools/browser/png.mjs";
 import { fbusFrame, freePort, tcpClient } from "./links.mjs";
+import { goneAtEnd } from "./gone-at-end.mjs";
 import { linksReachScenes } from "./links-reach.mjs";
 import { newPhoneScenes } from "./e2e-new-phone.mjs";
 import { STATION_LOUDER, soundScenes } from "./sound.mjs";
@@ -567,7 +568,7 @@ function xlatLines(log) {
  *  reports it whole (Chrome's DevTools events, Firefox's BiDi events), each once, in order, under the name the page
  *  gave it (in its own folder), so a scene can hand it back as a person would. */
 async function downloads(b) {
-  const made = mkdtempSync(join(process.env.NGFXE_TEST_TMP ?? tmpdir(), "ngfxe-dl-"));
+  const made = goneAtEnd(mkdtempSync(join(process.env.NGFXE_TEST_TMP ?? tmpdir(), "ngfxe-dl-")));
   // Firefox's (bidi.mjs): the folder it can use — `made`, or its profile's own where it has no BiDi download command
   const dir = b.downloadsTo ? await b.downloadsTo(made) : made;
   const told = b.downloadsTo ? await firefoxDownloads(b.bidi) : await chromeDownloads(b.cdp, dir);
@@ -3431,7 +3432,7 @@ async function test_remove() {
     // the person's own image file: the same die from a file, deleted
     const own = await leg(async () => {
       const gz = await (await fetch(new URL(`/images/${good}.nor.gz`, url))).arrayBuffer();
-      const file = join(process.env.NGFXE_TEST_TMP ?? tmpdir(), `own-${good}.nor`);
+      const file = goneAtEnd(join(process.env.NGFXE_TEST_TMP ?? tmpdir(), `own-${good}.nor`));
       writeFileSync(file, gunzipSync(Buffer.from(gz)));
       const own0 = (await state(p)).firmwareImages.map((i) => i.key);
       await toHome(p);

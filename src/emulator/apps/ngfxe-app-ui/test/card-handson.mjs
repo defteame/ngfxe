@@ -10,10 +10,9 @@
 // (meanwhile nothing in the list chosen, saved or added), the toast that says so as the menu's sheet closes, the hit
 // areas of the card's controls, and a film more than the card holds (its refusal, a toast that stays, as the sheet
 // opens and closes, dismissed with the sheet open); both files deleted over the cable, the card's room given back once
-// the phone has written its table; the phone instance exported with its card from its Actions (the zip kept beside the
-// shots), then imported in a fresh browser, its card there. Each step goes on from where the last left the page; one
-// that fails is shot and said, and the scene fails. The page's sound is tapped (e2e.mjs's `SOUND_TAP` and `heard`, in
-// `h`).
+// the phone has written its table; the phone instance exported with its card from its Actions, then its zip imported in a
+// fresh browser, its card there. Each step goes on from where the last left the page; one that fails is shot and said,
+// and the scene fails. The page's sound is tapped (e2e.mjs's `SOUND_TAP` and `heard`, in `h`).
 
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -676,8 +675,8 @@ export async function cardHandsOn(h, { shots, mp3 }) {
       const zip = await dl.wait(".zip", 600000);
       const entries = zipEntries(readFileSync(zip));
       const card = entries.find((e) => e.name.endsWith("/media/upp.mmc"));
-      exported = join(shots, "exported.zip");
-      writeFileSync(exported, readFileSync(zip));
+      // handed back from the downloads' folder, which goes with the run: a phone's zip is never kept beside the shots
+      exported = zip;
       if (!card) throw new Error(`no card in the zip: ${entries.map((e) => e.name).join(", ")}`);
       await shot("exported");
       return { entries: entries.map((e) => e.name), card: card.data.length };

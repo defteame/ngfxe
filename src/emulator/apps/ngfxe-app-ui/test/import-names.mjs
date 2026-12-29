@@ -17,6 +17,7 @@ import { basename, join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import { answerStop, askStop, clickSettled, phoneMenu, powerOn, pressTaken, state, stateWhen } from "./drive.mjs";
+import { goneAtEnd } from "./gone-at-end.mjs";
 
 /** The ways: each one's name for the zip and how it comes in. */
 function ways(suggested) {
@@ -58,7 +59,7 @@ export async function deletePhone(p, key, name) {
 export async function exportNames(h) {
   const { b, p, errors } = await h.page();
   const dl = await h.downloads(b);
-  const dir = mkdtempSync(join(process.env.NGFXE_TEST_TMP ?? tmpdir(), "ngfxe-names-"));
+  const dir = goneAtEnd(mkdtempSync(join(process.env.NGFXE_TEST_TMP ?? tmpdir(), "ngfxe-names-")));
   try {
     const made = await h.importDie(p);
     await powerOn(p, 30_000_000);
