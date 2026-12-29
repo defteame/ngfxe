@@ -11,5 +11,8 @@
     <item name="android:statusBarColor">@color/ground</item>
     <item name="android:navigationBarColor">@color/ground</item>
     <item name="android:windowSplashScreenBackground">@color/ground</item>
+    <!-- no status bar in the first picture either, which Android draws before the app runs -->
+    <item name="android:windowFullscreen">true</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
   </style>
 </resources>

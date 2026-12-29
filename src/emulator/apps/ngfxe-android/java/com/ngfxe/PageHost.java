@@ -46,6 +46,9 @@ final class PageHost {
   interface Owner {
     /** The page's process is gone, and its web view with it. */
     void pageGone(boolean crashed);
+
+    /** The page wants Android's own bars away, or there. */
+    void bars(boolean away);
   }
 
   final WebView web;
@@ -83,7 +86,8 @@ final class PageHost {
     s.setMediaPlaybackRequiresUserGesture(false);
     // over the native core the page has no business on the network: the core reaches it
     s.setBlockNetworkLoads(bridge != null);
-    WebViewCompat.addWebMessageListener(web, SHELL, OURS, (view, message, origin, mainFrame, proxy) -> {});
+    WebViewCompat.addWebMessageListener(
+        web, SHELL, OURS, (view, message, origin, mainFrame, proxy) -> said(mainFrame ? message.getData() : null));
     if (bridge != null) WebViewCompat.addWebMessageListener(web, Bridge.NAME, OURS, bridge);
     web.setWebViewClient(new Client());
     // what a worker of the page's asks for comes this way, though the page has no service worker
@@ -100,6 +104,12 @@ final class PageHost {
     ViewGroup in = (ViewGroup) web.getParent();
     if (in != null) in.removeView(web);
     web.destroy();
+  }
+
+  /** A word of the page's to the shell (`@ngfxe/host-web`'s android.ts, `ShellWord`). */
+  private void said(String word) {
+    if ("!bars away".equals(word)) owner.bars(true);
+    else if ("!bars there".equals(word)) owner.bars(false);
   }
 
   private final class Client extends WebViewClient {

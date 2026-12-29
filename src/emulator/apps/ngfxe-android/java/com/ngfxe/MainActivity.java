@@ -14,6 +14,7 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.WebView;
@@ -53,6 +54,9 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   private PageHost page;
   private boolean inSight;
 
+  /** Android's bars are away, as from the start, unless the page says otherwise ({@link #bars}). */
+  private boolean barsAway = true;
+
   /** When the last pages died, on the clock that only runs forward. */
   private final ArrayDeque<Long> deaths = new ArrayDeque<>();
 
@@ -63,19 +67,65 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     root = new FrameLayout(this);
     root.setOnApplyWindowInsetsListener((v, insets) -> clear(insets));
     setContentView(root);
+    layBars();
     if (debuggable()) {
       WebView.setWebContentsDebuggingEnabled(true);
       asked();
     }
   }
 
-  /** The page kept clear of the bars, the camera's hole and the keyboard: Android draws a window under all of them. */
+  /**
+   * What the page is kept clear of: Android draws a window under its bars, the camera's hole and the keyboard. With the
+   * bars away the page has the whole screen, and the web view tells it where the hole is (`safe-area-inset`): only the
+   * keyboard takes of its room. With the bars there it ends at them and at the hole, since a web view tells of bars
+   * from version 136 on alone.
+   */
   @SuppressWarnings("deprecation")
   private WindowInsets clear(WindowInsets insets) {
     boolean byKind = Build.VERSION.SDK_INT >= 30;
+    if (barsAway) {
+      int keyboard = byKind
+          ? Since30.keyboard(insets)
+          : Math.max(0, insets.getSystemWindowInsetBottom() - insets.getStableInsetBottom());
+      root.setPadding(0, 0, 0, keyboard);
+      return insets.inset(0, 0, 0, keyboard);
+    }
     Insets taken = byKind ? Since30.taken(insets) : insets.getSystemWindowInsets();
     root.setPadding(taken.left, taken.top, taken.right, taken.bottom);
-    return byKind ? Since30.none() : insets.consumeSystemWindowInsets();
+    // what is left, never "consumed": Android then tells the views inside nothing, and the web view would go on keeping
+    // the page clear of a hole that lies outside it now
+    return insets.inset(taken.left, taken.top, taken.right, taken.bottom);
+  }
+
+  /** Android's status and navigation bars away (a swipe from the edge brings them back for a moment), or there. */
+  @SuppressWarnings("deprecation")
+  private void layBars() {
+    if (Build.VERSION.SDK_INT >= 30) {
+      Since30.lay(getWindow(), barsAway);
+    } else {
+      int under = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+          | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+          | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+      int away = View.SYSTEM_UI_FLAG_FULLSCREEN
+          | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+          | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+      getWindow().getDecorView().setSystemUiVisibility(barsAway ? under | away : under);
+    }
+    root.requestApplyInsets();
+  }
+
+  @Override
+  public void bars(boolean away) {
+    if (away == barsAway) return;
+    barsAway = away;
+    layBars();
+  }
+
+  /** A dialog, the keyboard or another app may have brought the bars back. */
+  @Override
+  public void onWindowFocusChanged(boolean has) {
+    super.onWindowFocusChanged(has);
+    if (has) layBars();
   }
 
   /** What a test asked of the window. */
