@@ -323,6 +323,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "volumes"
+path = "fuzz_targets/volumes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "frames"
 path = "fuzz_targets/frames.rs"
 test = false

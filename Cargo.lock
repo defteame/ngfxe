@@ -3217,6 +3217,7 @@ dependencies = [
  "ngfxe-app-proto",
  "ngfxe-args",
  "ngfxe-bytes",
+ "ngfxe-card",
  "ngfxe-catalogue",
  "ngfxe-content",
  "ngfxe-cpu-arm",

@@ -1125,6 +1125,64 @@ pub fn lffs() -> Vec<Vec<u8>> {
     ]
 }
 
+/// The unit of a floor that holds its table, on [`small_chip`].
+pub const TABLE_AT: u32 = 5;
+/// The first unit of its drive, which goes on on the second floor.
+const DRIVE_AT: u32 = 12;
+
+/// Programs `data` and `beside` after it into cell `n` of unit `unit`.
+pub fn cell(disk: &mut ngfxe_card::disk::Disk, unit: u32, n: usize, data: &[u8], beside: &[u8]) {
+    use ngfxe_card::volumes::SECTOR;
+    let block = disk.block_mut(2 * unit + (n & 1) as u32).expect("a block of the chip");
+    let at = n / 2 * (SECTOR + 16);
+    block[at..at + data.len()].copy_from_slice(data);
+    block[at + SECTOR..][..beside.len()].copy_from_slice(beside);
+}
+
+/// A DiskOnChip of two floors whose first volume, over both, is a small FAT drive, one of its sectors written twice:
+/// what [`crate::media::volumes`] edits.
+pub fn small_chip() -> ngfxe_card::disk::Disk {
+    use ngfxe_card::disk::{BLOCKS_MAX, Disk};
+    use ngfxe_card::volumes::{IN_USE, ROWS, SECTOR, SECTORS, TABLE, UNITS};
+    let mut disk = Disk::erased(BLOCKS_MAX).expect("a chip of two floors");
+    // each volume's units, first and last; none where it goes on from or on the other floor
+    let floors = [
+        (0, vec![[1012, DRIVE_AT, 0]]),
+        (UNITS, vec![[339, 0, 1362], [682, 1366, 2047]]),
+    ];
+    for (floor, rows) in floors {
+        let mut table = [0; SECTOR];
+        table[..TABLE.len()].copy_from_slice(TABLE);
+        for (row, words) in ROWS.iter().zip(rows) {
+            for (at, w) in [0, 0x14, 0x18].iter().zip(words) {
+                table[row + at..][..4].copy_from_slice(&u32::to_le_bytes(w));
+            }
+        }
+        cell(&mut disk, floor + TABLE_AT, 0, &table, &[]);
+    }
+    for (s, sector) in small_volume().chunks(SECTOR).enumerate() {
+        let beside = [s as u8, IN_USE, 0, 0, 0xFF, 0xFF];
+        cell(&mut disk, DRIVE_AT, s, sector, &beside[..if s == 0 { 6 } else { 2 }]);
+    }
+    cell(&mut disk, DRIVE_AT, SECTORS - 1, &[0x5A; SECTOR], &[89, IN_USE]);
+    disk
+}
+
+/// The small chip as its file, and edits of it: none, a unit of the drive on the second floor, its first unit gone on
+/// from there, a table's last unit.
+pub fn volumes() -> Vec<Vec<u8>> {
+    let on = [0x10, 4, 0, 3, 1, 0, 0xFF, 0xFF];
+    let anew = [0x11, 4, 0, 0, 0, 0, 0, 0];
+    let last = [1, 0, 0x80, 6, 0x20, 4, 0, 0];
+    vec![
+        with(0, &small_chip().to_file()),
+        vec![1],
+        with(1, &on),
+        with(1, &[on, anew].concat()),
+        with(1, &[on, last].concat()),
+    ]
+}
+
 /// The pictures [`crate::media::frames`] decodes: the gateway's own GIF and WBMP, and the GIF grown to an animation that
 /// runs three times, each frame with another disposal.
 pub fn frames() -> Vec<Vec<u8>> {

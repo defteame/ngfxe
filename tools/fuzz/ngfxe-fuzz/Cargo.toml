@@ -20,6 +20,7 @@ ngfxe-app-model = { workspace = true }
 ngfxe-app-proto = { workspace = true }
 ngfxe-args = { workspace = true }
 ngfxe-bytes = { workspace = true }
+ngfxe-card = { workspace = true }        # a DiskOnChip and its volumes (the volumes harness)
 ngfxe-content = { workspace = true }
 ngfxe-media = { workspace = true }
 ngfxe-media-image = { workspace = true }

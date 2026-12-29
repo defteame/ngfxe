@@ -48,3 +48,35 @@ is the rest of a write that was cut short, and the chip is as it was before that
 file whole: the chip as made, unchanged, and one addition with every block that differs from it.
 
 `ngfxe-card` reads and writes the file (`src/shared/libs/base/ngfxe-card`, its module `disk`).
+
+## The volumes on it
+
+The chip's own software lays volumes over the blocks, so that no block wears out before the others. ngfxe reads two of them
+as the phone sees them: the one with the images its second processor starts, and the drive the phone keeps its files on. The
+rules below were read off chips that the flash loaders of the 9500 and the 7710 laid from their packages.
+
+A unit is two blocks, one of each plane: block 2`u` and 2`u` + 1 of unit `u`. It has 128 cells of 512 bytes. Cell `n` is page
+`n` / 2 of the first block where `n` is even, of the second where it is odd. Beside a cell stand, in its spare bytes:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | bits 0 to 6: the sector the cell holds, counted in the unit |
+| 1 | 1 | `0xB8`: the cell is in use |
+| 2 | 2 | in cell 0 alone: the number of the unit in its volume |
+| 4 | 2 | in cell 0 alone: the unit it goes on from, counted from the volume's first, or `0xFFFF` |
+
+A sector that is written again goes to the unit's next free cells, and when there are none, to a unit that goes on from this
+one. So a sector is in the newest unit of its number that holds it, in the last such cell. One that no cell holds was never
+written, and the phone reads it as zeros.
+
+One unit of each floor starts with `CNAND` and a zero byte. Its first cell names up to two volumes, in the rows at `0x3C` and
+`0x74`:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | the volume's units on this floor, 0 where the row is blank |
+| 0x14 | 4 | its first unit, counted over the chip; 0 where it began on the floor before |
+| 0x18 | 4 | its last unit; 0 where it goes on on the next floor |
+
+The phone's drive is the volume that begins with a boot sector: a FAT volume without a partition table. A phone makes it at its
+first start. `ngfxe-card` reads the volumes (its module `volumes`), and never writes them.

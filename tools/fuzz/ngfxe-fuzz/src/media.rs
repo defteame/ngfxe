@@ -436,6 +436,65 @@ fn drive(area: &[u8]) {
     assert!(held <= area.len(), "{held} bytes of files in {}", area.len());
 }
 
+/// A DiskOnChip's volumes (`ngfxe_card::volumes`): the input as the chip's file, or, after a first byte with its low
+/// bit set, as edits of a chip of two floors with a small drive, eight bytes each: a cell, its first bytes and what
+/// stands beside it, or a word of a floor's table. A volume has no more units than its chip, any part of it reads as
+/// the same bytes, and the drive is whole units.
+pub fn volumes(data: &[u8]) {
+    use ngfxe_card::disk::Disk;
+    use ngfxe_card::volumes::{IN_USE, ROWS, UNITS};
+    static CHIP: std::sync::OnceLock<Disk> = std::sync::OnceLock::new();
+    let (sel, rest) = pick(data);
+    if sel & 1 == 0 {
+        return match Disk::open(rest) {
+            Ok(disk) => chip(&disk),
+            Err(e) => assert!(!e.to_string().is_empty()),
+        };
+    }
+    let mut disk = CHIP.get_or_init(crate::seeds::small_chip).clone();
+    for edit in rest.chunks_exact(8) {
+        let [u0, u1, n, sector, w @ ..] = edit else { continue };
+        let u = u32::from(u16::from_le_bytes([*u0, *u1]));
+        if n & 0x80 == 0 {
+            let beside = [&[*sector, IN_USE][..], w].concat();
+            crate::seeds::cell(&mut disk, u % (2 * UNITS), usize::from(*n), &[*sector; 4], &beside);
+            continue;
+        }
+        let at = ROWS[usize::from(n & 1)] + usize::from(*sector) % 8 * 4;
+        let table = crate::seeds::TABLE_AT + (u % 2) * UNITS;
+        let block = disk.block_mut(2 * table).expect("a block of the chip");
+        block[at..at + 4].copy_from_slice(w);
+    }
+    chip(&disk);
+}
+
+/// The volumes of `disk`, read whole where they are small.
+fn chip(disk: &ngfxe_card::disk::Disk) {
+    use ngfxe_card::volumes::{self, SECTOR, UNIT};
+    /// The units a volume is read whole up to.
+    const SMALL: u32 = 8;
+    let mut small = true;
+    for v in volumes::volumes(disk) {
+        assert!(v.units() <= disk.blocks() / 2);
+        let last = v.units().saturating_sub(1);
+        let end = v.read(last as usize * UNIT, UNIT);
+        assert_eq!(v.unit(last as u16), end, "the last unit read by itself");
+        if v.units() > SMALL {
+            small = false;
+            continue;
+        }
+        let bytes = v.bytes();
+        assert_eq!(bytes.len(), v.units() as usize * UNIT);
+        let part = v.read(SECTOR - 1, SECTOR + 2);
+        assert!(bytes.is_empty() || bytes[SECTOR - 1..].starts_with(&part));
+    }
+    if small {
+        let drive = volumes::drive(disk);
+        assert!(drive.len().is_multiple_of(UNIT));
+        let _ = Media::open(&drive).map(|m| m.entries().len());
+    }
+}
+
 /// How the zip is read back.
 const READ: ngfxe_zip::Rules = ngfxe_zip::Rules {
     limits: ngfxe_zip::Limits::total(64 << 20),

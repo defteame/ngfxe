@@ -951,7 +951,7 @@ patterns = [
 readers = [
   { crate = "ngfxe-bytes", reads = "byte sources, hexadecimal, Base64 and percent-encoding" },
   { crate = "ngfxe-zip", reads = "ZIP archives" },
-  { crate = "ngfxe-card", reads = "a memory card's file and raw image, and a SIM card's file" },
+  { crate = "ngfxe-card", reads = "a memory card's file and raw image, a SIM card's file, a DiskOnChip's file and its volumes" },
   { crate = "ngfxe-media", reads = "a phone's and a person's files, their names and headers" },
   { crate = "ngfxe-media-image", reads = "a phone's and the web's pictures" },
   { crate = "ngfxe-net-vocab", reads = "the network's options and the relay's words" },

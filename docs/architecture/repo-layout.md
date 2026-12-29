@@ -791,7 +791,7 @@ Leaf libraries every product uses: bytes, digests, signatures, ZIP archives and 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
 | [`ngfxe-bytes`](../../src/shared/libs/base/ngfxe-bytes/) | `base` · ns | 2.6k | Byte sources and readers: ReadAt sources, endian reads, hex, Base64, percent-encoding and C number syntax | — | — |
-| [`ngfxe-card`](../../src/shared/libs/base/ngfxe-card/) | `base` · ns | 1.1k | A memory card's image: its sectors in pieces, the empty ones not held, its file, and a raw image in and out; the file a SIM card is kept in; and a DiskOnChip's contents and their file | bytes, digest | — |
+| [`ngfxe-card`](../../src/shared/libs/base/ngfxe-card/) | `base` · ns | 1.1k | A memory card's image: its sectors in pieces, the empty ones not held, its file, and a raw image in and out; the file a SIM card is kept in; and a DiskOnChip's contents, their file and the volumes on it | bytes, digest | — |
 | [`ngfxe-digest`](../../src/shared/libs/base/ngfxe-digest/) | `base` · ns | 929 | Checksums and hashes both tracks share: FNV-1a and named folds, sums, CRCs, MD5, SHA-1, SHA-256, HMAC, SplitMix64, CodeId | bytes | — |
 | [`ngfxe-jpeg`](../../src/shared/libs/base/ngfxe-jpeg/) | `base` · ns | 511 | What baseline JPEG encoders share: T.81 Annex K's tables, IJG quality scaling, Huffman codes and an FF-stuffing bit writer | — | — |
 | [`ngfxe-media`](../../src/shared/libs/base/ngfxe-media/) | `base` · ns | 8.1k | What phones' files are and how they are named: kinds from bytes, whether a file is whole, safe names, decoders' limits | bytes, digest, zip | `personal` 2.8k, `mail` 1.1k, `mms` 937 |
@@ -847,7 +847,7 @@ The fuzz harnesses; beside them the cargo-fuzz targets, a workspace of their own
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-fuzz`](../../tools/fuzz/ngfxe-fuzz/) | `dev` · dev | 4.3k | The fuzz harnesses: one per parser family, their synthetic seeds, and the stable fuzz smoke that runs them | app-files, app-model, app-proto, args, bytes, catalogue, content, cpu-arm, desc, digest, emu-core, emu-instruments, emu-proto, emu-script, emu-session, emu-spec, emu-state, fmt-archive, fmt-cnt, fmt-dp, fmt-fat, fmt-installer, fmt-lffs, fmt-phoenix, fmt-pm, fmt-ppm, fmt-symbian, fw-codec, fw-core, fw-crypt, fw-kb, fw-mcu, fw-media, fw-vfs, gsm, host, hostlink, images, ipnet, media, media-image, pc, phonet, registry, skin, syncml, tcpip, testkit, transcode, ws, xlat, xlat-c55x, zip | `seeds` 1.7k, `net` 521 |
+| [`ngfxe-fuzz`](../../tools/fuzz/ngfxe-fuzz/) | `dev` · dev | 4.3k | The fuzz harnesses: one per parser family, their synthetic seeds, and the stable fuzz smoke that runs them | app-files, app-model, app-proto, args, bytes, card, catalogue, content, cpu-arm, desc, digest, emu-core, emu-instruments, emu-proto, emu-script, emu-session, emu-spec, emu-state, fmt-archive, fmt-cnt, fmt-dp, fmt-fat, fmt-installer, fmt-lffs, fmt-phoenix, fmt-pm, fmt-ppm, fmt-symbian, fw-codec, fw-core, fw-crypt, fw-kb, fw-mcu, fw-media, fw-vfs, gsm, host, hostlink, images, ipnet, media, media-image, pc, phonet, registry, skin, syncml, tcpip, testkit, transcode, ws, xlat, xlat-c55x, zip | `seeds` 1.7k, `net` 521 |
 
 ### `tools/lab/` — 3 crates, layer `dev`
 

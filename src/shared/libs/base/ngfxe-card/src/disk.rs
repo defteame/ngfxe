@@ -51,6 +51,14 @@ pub fn is_file(bytes: &[u8]) -> bool {
     bytes.starts_with(&MAGIC)
 }
 
+/// Whether a file of `len` bytes that begins with `first` is a chip's: its own file, or its raw contents, which are longer
+/// than any other flash memory of a phone.
+#[must_use]
+pub fn is_chip(first: &[u8], len: u64) -> bool {
+    let raw = |blocks: u32| u64::from(blocks).saturating_mul(BLOCK as u64);
+    is_file(first) || [FLOOR, BLOCKS_MAX].map(raw).contains(&len)
+}
+
 /// Why bytes hold no DiskOnChip's contents.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DiskError {
