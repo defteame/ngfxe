@@ -6,10 +6,11 @@
 mod support;
 
 use miniz_oxide::deflate::compress_to_vec;
+use ngfxe_card::volumes::{IN_USE, ROWS, SECTORS, TABLE};
 use ngfxe_digest::sum::adler32;
 use ngfxe_emu_core::build::LaidMedia;
 use ngfxe_emu_core::{LinkItem, Node as _, NodeRun as _, RunExit, Time};
-use ngfxe_node_omap1::images::{self, Image, SECTORS};
+use ngfxe_node_omap1::images::{self, Image};
 use ngfxe_node_omap1::links::port;
 use ngfxe_node_omap1::{DOC_SLOT, Omap1Node, SDRAM_BASE, boot};
 use ngfxe_part_mem::docg3::array::{Array, CELL, ERASED, PAGE, PAGES};
@@ -34,7 +35,7 @@ fn put(chip: &mut Array, u: usize, n: usize, data: &[u8], beside: &[u8]) {
 /// unit `before`.
 fn write(chip: &mut Array, u: u16, (number, before): (u16, u16), from: usize, data: &[u8]) {
     let at = VOLUME.0 + usize::from(u);
-    let mut beside = vec![0, images::IN_USE];
+    let mut beside = vec![0, IN_USE];
     beside.extend(number.to_le_bytes());
     beside.extend(before.to_le_bytes());
     if from != 0 {
@@ -44,7 +45,7 @@ fn write(chip: &mut Array, u: u16, (number, before): (u16, u16), from: usize, da
         if n == 0 {
             put(chip, at, n, d, &beside);
         } else {
-            put(chip, at, n, d, &[n as u8, images::IN_USE, n as u8 % 32, 0xC0]);
+            put(chip, at, n, d, &[n as u8, IN_USE, n as u8 % 32, 0xC0]);
         }
     }
 }
@@ -60,8 +61,8 @@ fn lay(out: &mut [u8], at: usize, words: &[u32]) {
 fn formatted(floors: u8) -> Array {
     let mut chip = Array::new(floors);
     let mut table = [0; PAGE];
-    table[..images::VOLUMES.len()].copy_from_slice(images::VOLUMES);
-    let row = images::VOLUME_ROWS[1];
+    table[..TABLE.len()].copy_from_slice(TABLE);
+    let row = ROWS[1];
     lay(&mut table, row, &[31, 29, 0, 0, 0, VOLUME.0 as u32, VOLUME.1 as u32]);
     put(&mut chip, 5, 0, &table, &[]);
     chip
@@ -169,13 +170,13 @@ fn laid_as(floors: u8, stored: &[u8]) -> Array {
     let old = directory(images::LOADER, &image(&loader(0xFF)));
     write(&mut chip, 3, (0, FIRST), 0, &both(&old, &old));
     for (n, s) in (96..).zip(here.chunks(PAGE)) {
-        put(&mut chip, VOLUME.0 + 3, n, s, &[n as u8, images::IN_USE]);
+        put(&mut chip, VOLUME.0 + 3, n, s, &[n as u8, IN_USE]);
     }
     write(&mut chip, 9, (1, FIRST), 0, next);
     // written twice in the newest unit, the older first
     write(&mut chip, 1, (0, 3), 0, &both(&old, &old));
     for (n, s) in (64..).zip(both(&d, &d).chunks(PAGE)) {
-        put(&mut chip, VOLUME.0 + 1, n, s, &[(n - 64) as u8, images::IN_USE]);
+        put(&mut chip, VOLUME.0 + 1, n, s, &[(n - 64) as u8, IN_USE]);
     }
     chip
 }
@@ -201,7 +202,7 @@ fn what_fails_a_sum_starts_nothing() {
         let mut chip = formatted(1);
         write(&mut chip, 0, (0, FIRST), 0, d);
         for (n, s) in (96..).zip(stored[..32 * PAGE].chunks(PAGE)) {
-            put(&mut chip, VOLUME.0, n, s, &[n as u8, images::IN_USE]);
+            put(&mut chip, VOLUME.0, n, s, &[n as u8, IN_USE]);
         }
         write(&mut chip, 1, (1, FIRST), 0, &stored[32 * PAGE..]);
         images::loader(&chip)
@@ -363,6 +364,6 @@ fn the_start_leaves_the_loader_the_images_versions() {
     let mut other = image(&loader(0))[..images::HEADER].to_vec();
     other[images::VERSION..][..text.len()].copy_from_slice(text);
     sign(&mut other);
-    put(&mut chip, VOLUME.0 + 3, 64, &other, &[64, images::IN_USE]);
+    put(&mut chip, VOLUME.0 + 3, 64, &other, &[64, IN_USE]);
     table(&chip, &[(2, text), (images::LOADER, b"002L")]);
 }
