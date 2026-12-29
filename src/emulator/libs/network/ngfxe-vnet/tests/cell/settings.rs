@@ -440,6 +440,16 @@ fn test_each_part_has_a_name_of_its_own_where_the_phone_lists_them() {
     assert_eq!(apps(&named), (true, true, false));
     let (internet, _) = sent(Takes::CpByName, Carry::Internet);
     assert_eq!(names(&internet), [true, true, false], "no MMS client, no name for one");
+    // the proxy's access point alone: the same but for the mark of the other, a `parm` of three octets
+    let marks = |d: &[u8]| {
+        use ngfxe_vnet::ota::prov::{attr, tag};
+        d.windows(3)
+            .filter(|x| *x == [tag::PARM | 0x80, attr::NAME_INTERNET, 0x01])
+            .count()
+    };
+    let (through, _) = sent(Takes::CpThroughProxy, Carry::All);
+    assert_eq!((marks(&named), marks(&through)), (1, 0));
+    assert_eq!((names(&through), apps(&through)), (names(&named), apps(&named)));
     let (alike, as_many) = sent(Takes::Cp, Carry::All);
     assert_eq!(parts, as_many);
     assert_eq!(names(&alike), [true, false, false]);

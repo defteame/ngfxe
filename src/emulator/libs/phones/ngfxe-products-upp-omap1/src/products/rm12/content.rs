@@ -13,7 +13,8 @@ const SETTINGS: &str = "run: a 7710 of 04.10.0, --net gprs=1,internet=operator: 
                         is taken too, but the phone then has the port of a WAP gateway for its proxy and opens no page \
                         (\"General: System error\"). The phone makes an access point of each part of the document and \
                         lists them by name where a person connects (\"Connect to Internet?\"): without names of their \
-                        own they are all called ngfxe, and only the logical proxy's reaches the proxy";
+                        own they are all called ngfxe, and only the logical proxy's reaches the proxy. NAPDEF's, with no \
+                        proxy, comes first; with no INTERNET on NAPDEF the phone lists the proxy's alone";
 
 /// The note the settings bring up on the display, and the way to *Save* from it.
 const NOTE: SettingsNote = SettingsNote {
@@ -57,7 +58,7 @@ pub(super) static RM12_V2_300: ContentCaps = ContentCaps {
         profile: Fact::Unknown("not measured: its browser's User-Agent is not read yet"),
         configuration: Fact::Unknown("not measured: its browser's User-Agent is not read yet"),
     },
-    settings_ota: Fact::c(SettingsOta::ClientProvisioningByName, SETTINGS),
+    settings_ota: Fact::c(SettingsOta::ClientProvisioningThroughProxy, SETTINGS),
     settings_note: Fact::c(NOTE, SETTINGS),
     browser_home: Fact::c("Web › Bookmarks › Bookmark", HOME),
     unopened: &[],

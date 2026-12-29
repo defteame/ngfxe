@@ -422,6 +422,7 @@ pub fn handset(r: &Resolved, flash: Option<&[u8]>) -> Handset {
                     ngfxe_desc::content::SettingsOta::OtaSettings => Takes::Ota,
                     ngfxe_desc::content::SettingsOta::ClientProvisioning => Takes::Cp,
                     ngfxe_desc::content::SettingsOta::ClientProvisioningByName => Takes::CpByName,
+                    ngfxe_desc::content::SettingsOta::ClientProvisioningThroughProxy => Takes::CpThroughProxy,
                     ngfxe_desc::content::SettingsOta::ClientProvisioningAppAddr => Takes::CpAppAddr,
                 })
         },

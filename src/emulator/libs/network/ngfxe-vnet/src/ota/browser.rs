@@ -281,6 +281,7 @@ mod tests {
             sync: false,
             mms: false,
             by_name: false,
+            through_proxy: false,
             appaddr: false,
         }
     }

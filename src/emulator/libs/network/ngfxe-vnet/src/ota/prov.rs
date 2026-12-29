@@ -77,6 +77,12 @@
 //! logical proxy's. Their Java apps have the person choose from the list. With one name throughout it reads `ngfxe`,
 //! `ngfxe(01)` and `ngfxe(01)` again. So for these phones the logical proxy's name ends in [`WEB`] and the MMS
 //! client's application has a name, which ends in [`MMS`].
+//!
+//! **The proxy's access point alone** ([`Settings::through_proxy`]). The 9500 (RA-2 4.55.01) and the 7710 (RM-12
+//! 2.300) make the same three, but where a person connects they list the one with no proxy first and start with it,
+//! whatever its name and wherever the `NAPDEF` stands in the document **\[C:run\]**. Their browser then opens each site
+//! itself, and most of today's refuse its old encryption. Without `INTERNET` on the `NAPDEF`, which says that an
+//! access point may be used with no proxy, they list the proxy's alone **\[C:run\]**.
 
 use alloc::format;
 use alloc::vec::Vec;
@@ -431,7 +437,9 @@ pub fn document_cp(s: &Settings) -> Vec<u8> {
     w.end(); // PXLOGICAL
     napdef_head(&mut w, s);
     // marked for the internet: the 3220's Java apps use no other access point
-    w.tag(tag::PARM, true, false).token(attr::NAME_INTERNET).end();
+    if !s.through_proxy {
+        w.tag(tag::PARM, true, false).token(attr::NAME_INTERNET).end();
+    }
     napauthinfo(&mut w, s);
     w.end();
     // the browser, on code page 1 from its type on
@@ -762,6 +770,7 @@ mod tests {
             stream: false,
             sync: false,
             by_name: false,
+            through_proxy: false,
             appaddr: false,
         };
         let d = document(&s);
@@ -872,6 +881,7 @@ mod tests {
             stream: false,
             sync: false,
             by_name: false,
+            through_proxy: false,
             appaddr: false,
         };
         let d = document_cp(&s);

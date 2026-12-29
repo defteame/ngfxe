@@ -858,6 +858,7 @@ impl<E: Opens> Phone<E> {
             Some(
                 SettingsOta::ClientProvisioning
                 | SettingsOta::ClientProvisioningByName
+                | SettingsOta::ClientProvisioningThroughProxy
                 | SettingsOta::ClientProvisioningAppAddr,
             ) => SettingsForm::ClientProvisioning,
             None => SettingsForm::Unmeasured,

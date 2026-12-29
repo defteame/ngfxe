@@ -122,10 +122,11 @@ fn the_two_processor_phones_take_the_operator_s_settings_and_nothing_else_yet() 
     for (product, version, id) in [("RA-2", "4.55.01", "ra2-v4.55.01"), ("RM-12", "2.300", "rm12-v2.300")] {
         let c = ngfxe_catalogue::content_caps(product, version).expect("its caps");
         assert_eq!(c.id, id);
-        // the OTA settings format names a WAP gateway: their browser speaks HTTP to a proxy
+        // the OTA settings format names a WAP gateway: their browser speaks HTTP to a proxy; and of two access points
+        // they start with the one that has none
         assert_eq!(
             c.settings_ota.value(),
-            Some(SettingsOta::ClientProvisioningByName),
+            Some(SettingsOta::ClientProvisioningThroughProxy),
             "{id}"
         );
         assert!(c.routes.is_empty() && c.transports.is_empty() && c.sends.is_empty() && c.syncs.is_empty());

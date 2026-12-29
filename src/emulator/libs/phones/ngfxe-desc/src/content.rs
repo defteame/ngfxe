@@ -430,6 +430,10 @@ pub enum SettingsOta {
     /// Client provisioning in the same form, by a phone that makes an access point of each part of the document and
     /// lists them by name where a person chooses one: each part needs a name of its own.
     ClientProvisioningByName,
+    /// The same with a name for each part, by a phone that lists the access point with no proxy before the proxy's,
+    /// whatever their names and their order in the document: the document doesn't mark that one for the internet, so
+    /// the phone lists the proxy's alone.
+    ClientProvisioningThroughProxy,
     /// Client provisioning in the same form, by a phone whose e-mail program finds a server's address only in an
     /// `APPADDR` characteristic, not in the application itself.
     ClientProvisioningAppAddr,
@@ -444,6 +448,9 @@ impl SettingsOta {
             SettingsOta::OtaSettings => "the OTA settings format",
             SettingsOta::ClientProvisioning => "authenticated OMA client provisioning",
             SettingsOta::ClientProvisioningByName => "authenticated OMA client provisioning, each part named",
+            SettingsOta::ClientProvisioningThroughProxy => {
+                "authenticated OMA client provisioning, each part named, the internet through the proxy alone"
+            }
             SettingsOta::ClientProvisioningAppAddr => "authenticated OMA client provisioning, a server's address apart",
         }
     }
@@ -649,6 +656,7 @@ mod tests {
             SettingsOta::OtaSettings,
             SettingsOta::ClientProvisioning,
             SettingsOta::ClientProvisioningByName,
+            SettingsOta::ClientProvisioningThroughProxy,
             SettingsOta::ClientProvisioningAppAddr,
         ]
         .map(SettingsOta::words);

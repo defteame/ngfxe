@@ -13,9 +13,9 @@ const SETTINGS: &str = "run: a new phone of 05.22(07), --net gprs=1,internet=ope
                         operator's HTTP proxy, with no question for a user name. The OTA settings format is taken \
                         too, but the phone then has the port of a WAP gateway for its proxy, opens no page \
                         (\"Failed to connect\") and asks for a user name at each connection. The phone makes three \
-                        access points of the document and lists the first two by name where a person connects: \
-                        ngfxe, NAPDEF's, with no proxy, and ngfxe Web, the logical proxy's; the third is the \
-                        multimedia access point";
+                        access points of the document and lists two by name where a person connects: ngfxe, \
+                        NAPDEF's, with no proxy, always first, and ngfxe Web, the logical proxy's; the third is the \
+                        multimedia access point. With no INTERNET on NAPDEF it lists ngfxe Web alone";
 
 /// The note the settings bring up on the inner display, and the way to *Save* from it.
 const NOTE: SettingsNote = SettingsNote {
@@ -67,7 +67,7 @@ pub(super) static RA2_V4_55_01: ContentCaps = ContentCaps {
         profile: Fact::c("MIDP-2.0", JAVA),
         configuration: Fact::c("CLDC-1.1", JAVA),
     },
-    settings_ota: Fact::c(SettingsOta::ClientProvisioningByName, SETTINGS),
+    settings_ota: Fact::c(SettingsOta::ClientProvisioningThroughProxy, SETTINGS),
     settings_note: Fact::c(NOTE, SETTINGS),
     browser_home: Fact::c("Web › Bookmarks › New bookmark", HOME),
     unopened: &[],

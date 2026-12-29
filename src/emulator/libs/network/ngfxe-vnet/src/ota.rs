@@ -102,6 +102,9 @@ pub struct Settings {
     pub sync: bool,
     /// Give each part of the document a name of its own ([`Takes::CpByName`]; client-provisioning form only).
     pub by_name: bool,
+    /// Leave the access point itself unmarked for the internet, so that a phone lists the proxy's alone
+    /// ([`Takes::CpThroughProxy`]; client-provisioning form only).
+    pub through_proxy: bool,
     /// Put a mail server's address in an `APPADDR` of its own ([`Takes::CpAppAddr`]; client-provisioning form only).
     pub appaddr: bool,
 }
@@ -135,6 +138,7 @@ impl Settings {
             stream: false,
             sync: false,
             by_name: false,
+            through_proxy: false,
             appaddr: false,
         }
     }
@@ -260,6 +264,9 @@ pub enum Takes {
     /// As [`Takes::Cp`], by a phone that makes an access point of each part of the document and lists them by name
     /// where a person chooses one: each part carries a name of its own.
     CpByName,
+    /// As [`Takes::CpByName`], by a phone that lists the access point with no proxy first: it is left unmarked for the
+    /// internet, and the phone lists the proxy's alone.
+    CpThroughProxy,
     /// As [`Takes::Cp`], by a phone whose mail program finds a server's address only in an `APPADDR` characteristic.
     CpAppAddr,
     /// None: the phone has no browser, so the operator sends it no settings, and a request for them is refused.
@@ -323,6 +330,7 @@ struct Part {
     stream: bool,
     sync: bool,
     by_name: bool,
+    through_proxy: bool,
     appaddr: bool,
 }
 
@@ -386,6 +394,7 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
         stream: false,
         sync: false,
         by_name: false,
+        through_proxy: false,
         appaddr: false,
     };
     match h.takes.unwrap_or(Takes::Ota) {
@@ -406,7 +415,7 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
             }
         },
         Takes::Nothing => Err("the phone has no browser: it takes no settings"),
-        takes @ (Takes::Cp | Takes::CpByName | Takes::CpAppAddr) => {
+        takes @ (Takes::Cp | Takes::CpByName | Takes::CpThroughProxy | Takes::CpAppAddr) => {
             let none = (false, false, false, false);
             let (mms, poc, mail, sync) = match c {
                 Carry::Internet => none,
@@ -431,7 +440,8 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
                 // no message of its own: it goes with everything the phone takes
                 stream: c == Carry::All && stream && h.stream,
                 sync,
-                by_name: takes == Takes::CpByName,
+                by_name: matches!(takes, Takes::CpByName | Takes::CpThroughProxy),
+                through_proxy: takes == Takes::CpThroughProxy,
                 appaddr: takes == Takes::CpAppAddr,
             }])
         }
@@ -771,6 +781,7 @@ impl Vnet {
             stream: p.stream,
             sync: p.sync,
             by_name: p.by_name,
+            through_proxy: p.through_proxy,
             appaddr: p.appaddr,
             ..all.clone()
         };
