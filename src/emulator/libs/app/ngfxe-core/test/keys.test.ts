@@ -47,7 +47,9 @@ describe("the tap's rule, as the Rust has it", () => {
     it(c.name, () => {
       const b = c.macos ? file.bindings.macos : file.bindings.default;
       const held = new Held();
-      const phone = c.phone ? () => c.keyboard : null;
+      // a phone with a keyboard, or with number keys
+      const reached = (name: string) => c.keyboard || name.length === 1 || name === "plus";
+      const phone = c.phone ? reached : null;
       for (const [i, s] of c.steps.entries()) {
         const keyboard = c.keyboard ? file.keyboard : null;
         const got = verdict(b, held, s.code, s.down, s.repeat, phone, s.text_focus, keyboard, s.typed);
@@ -111,8 +113,8 @@ describe("the rule's parts", () => {
       "kb-5",
       "5",
     ]);
-    // a key no line of the keyboard's presses here has the keypad's: the charger's C, closed
-    expect([at("KeyC", 0, 0), at("KeyC", 0, 1), at("KeyQ", 0, 0)]).toEqual(["kb-c", "charger", null]);
+    // a letter is the keyboard's alone
+    expect([at("KeyC", 0, 0), at("KeyC", 0, 1), at("KeyQ", 0, 0)]).toEqual(["kb-c", null, null]);
     // a plug is reached in every position, and on a phone of one position each key it has
     expect([0, 1].map((p) => reachedOn(phone, p)("charger"))).toEqual([true, true]);
     const flat = reachedOn({ ...phone, poses: [] }, undefined);
@@ -166,10 +168,28 @@ describe("the character of a key", () => {
 describe("every phone's keys", () => {
   const phones = EVERY_KEY_FACE.map((f) => ({ ...f, poses: f.poses ?? [] }));
 
-  it("go by their place on a phone without a keyboard, whatever they type", () => {
-    const plain = phones.filter((f) => f.typing === undefined);
+  it("type their figures, * and # from every computer's layout on a phone with number keys, and nothing else with Shift", () => {
+    const plain = phones.filter((f) => f.typing === undefined && f.names.includes("5"));
     expect(plain.length).toBeGreaterThanOrEqual(14);
-    for (const f of plain) expect(keyboardOn(f, undefined), f.product).toBeNull();
+    for (const f of plain) {
+      expect(keyboardOn(f, undefined), f.product).toBeNull();
+      const reached = reachedOn(f, undefined);
+      for (const [layout, keys] of Object.entries(layouts)) {
+        for (const [code, signs] of Object.entries(keys as Record<string, string[]>)) {
+          for (const [level, sign] of signs.entries()) {
+            if (sign === "Dead") continue;
+            const held = new Held();
+            const shift = level === 1;
+            if (shift) held.edge("ShiftLeft", true);
+            const v = verdict(WEB_DEFAULT_KEYS, held, code, true, false, reached, false, null, sign);
+            const says = `${f.product}, ${layout}: ${sign}`;
+            expect(v.prevent, says).toBe(true);
+            if (/[0-9*#]/.test(sign)) expect([v.lacks, v.send], says).toMatchObject([undefined, [{ typed: sign }]]);
+            else if (shift && sign !== "+" && sign !== " ") expect(v.lacks, says).toBe(sign);
+          }
+        }
+      }
+    }
   });
 
   it("type each sign the phone has, from every computer's layout, while a person reaches its keyboard", () => {
@@ -196,7 +216,7 @@ describe("every phone's keys", () => {
       }
     }
     expect(closed?.("Digit5", 0, "5").send).toEqual([
-      { cmd: "key", code: "Digit5", mods: 0, down: true, repeat: false },
+      { cmd: "key", code: "Digit5", mods: 0, down: true, repeat: false, typed: "5" },
     ]);
   });
 });

@@ -299,9 +299,9 @@ describe("the Keyboard section", () => {
     expect(caps("Navigation key: up: Up")).toEqual(["↑"]);
     expect(caps("Left soft key: Enter, NumpadEnter, F1")).toEqual(["Enter", "Num Enter", "F1"]);
     expect(group("Left soft key: Enter, NumpadEnter, F1").textContent).toBe("EnterorNum EnterorF1");
-    expect(caps("Call key: F3, NumpadAdd")).toEqual(["F3", "Num +"]);
+    expect(caps("Call key: F3")).toEqual(["F3"]);
     expect(caps("Volume up: PageUp")).toEqual(["PgUp"]);
-    expect(caps("Charger: C")).toEqual(["C"]);
+    expect(caps("Headset button: Alt+K")).toEqual(["Alt+K"]);
     const runs = within(glance).getAllByRole("group", { name: /^Keys 0 to 9/ });
     expect(runs.map((r) => r.textContent)).toEqual(["0–9", "orNum 0–Num 9"]);
     // the head's actions; how many keys first, then where the map is kept
@@ -377,23 +377,23 @@ describe("the Keyboard section", () => {
   it("shows a change of the map at once, and a map's error as one line", async () => {
     const h = await phone();
     const glance = await screen.findByRole("region", { name: "Phone keys" });
-    expect(within(glance).getByRole("group", { name: "Power key: P" })).toBeInTheDocument();
+    expect(within(glance).getByRole("group", { name: "Volume up: PageUp" })).toBeInTheDocument();
     expect(glance.querySelector("[data-map-note]")).toBeNull();
-    // a map read with the power key on Q too, and the right soft key on two keys more: the summary is the store's key
+    // a map read with volume up on Q too, and the right soft key on two keys more: the summary is the store's key
     // map's (the demo core reads no map of its own, so the map read is set as a core reports it)
     act(() => {
       const map = h.store.getState().keymap;
       if (!map) throw new Error("no key map");
       const bindings = { ...map.bindings };
-      bindings.power = [...(bindings.power ?? []), "Q"];
+      bindings.volup = [...(bindings.volup ?? []), "Q"];
       bindings.rsk = [...(bindings.rsk ?? []), "F6", "F7"];
       h.store.setState({ keymap: { ...map, bindings } });
     });
     expect(
-      [...within(glance).getByRole("group", { name: "Power key: P, Q" }).querySelectorAll("kbd")].map(
+      [...within(glance).getByRole("group", { name: "Volume up: PageUp, Q" }).querySelectorAll("kbd")].map(
         (k) => k.textContent,
       ),
-    ).toEqual(["P", "Q"]);
+    ).toEqual(["PgUp", "Q"]);
     const right = within(glance).getByRole("group", { name: "Right soft key: Backspace, F2, F6, F7" });
     expect([...right.querySelectorAll("kbd")].map((k) => k.textContent)).toEqual(["Backspace", "F2", "F6", "F7"]);
     // a map with an error is not used: the summary shows the keys the core says are in use (the demo core's, its
@@ -404,6 +404,6 @@ describe("the Keyboard section", () => {
     const note = glance.querySelector("[data-map-note]");
     expect(note).toHaveAttribute("role", "alert");
     expect(note).toHaveTextContent(/^Map errors, previous map in use: .*'nokey' is not a key of this phone/);
-    expect(within(glance).getByRole("group", { name: "Power key: P" })).toBeInTheDocument();
+    expect(within(glance).getByRole("group", { name: "Volume up: PageUp" })).toBeInTheDocument();
   });
 });

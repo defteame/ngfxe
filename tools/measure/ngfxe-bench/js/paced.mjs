@@ -146,7 +146,7 @@ const PC_KEYS = {
 for (let d = 0; d <= 9; d++) {
   PC_KEYS[String(d)] = { code: `Digit${d}`, key: String(d), windowsVirtualKeyCode: 48 + d };
 }
-PC_KEYS.star = { code: "KeyS", key: "s", windowsVirtualKeyCode: 83 };
+PC_KEYS.star = { code: "NumpadMultiply", key: "*", windowsVirtualKeyCode: 106 };
 
 /** A count as `--keys` spells it (`430M`, `1.5G`, `40K`, digits). */
 function count(s) {

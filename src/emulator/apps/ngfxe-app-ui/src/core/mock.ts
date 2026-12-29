@@ -8,17 +8,14 @@
 // nothing, but for the one refusal `./mockKeymap.ts` makes up.
 
 import {
-  claimedByPhone,
   DEFAULT_OPTIONS,
   Emitter,
   Held,
   KEEP_SOUNDS_WEB,
   keyboardOn,
-  MODS,
-  modifierOf,
   reachedOn,
-  shortcutOf,
   targetOf,
+  verdict,
   WEB_CAPABILITIES,
   WEB_DEFAULT_KEYS,
 } from "@ngfxe/core";
@@ -1617,8 +1614,6 @@ function ringVibra(ms: number): boolean {
   return false;
 }
 
-const NO: KeyVerdict = { prevent: false, shortcut: null };
-
 /** The demo core with the tests' own hooks: a file the core hands the person (a whole sound), a multimedia message the
  *  phone sent (the demo machine sends none itself). */
 export type DemoCore = Core & {
@@ -2353,13 +2348,23 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     setTimeout(f, 0);
   };
 
-  // a line for another name that the phone gives one of its keys is that key's, as a core reads the map for its phone
-  const boundOn = (b: typeof WEB_DEFAULT_KEYS, face?: Face): typeof WEB_DEFAULT_KEYS => {
-    const second = new Map(face?.strokes?.flatMap((x) => (x.held ? [] : [[x.name, face.names[x.key] ?? x.name]])));
-    return { ...b, keys: b.keys.map((k) => ({ ...k, target: second.get(k.target) ?? k.target })) };
+  /** The built-in bindings as a core reads them for its phone: a line for another name that the phone gives one of its
+   *  keys is that key's, and one for a key that the phone lacks is left out. */
+  const boundOn = (face?: Face): typeof WEB_DEFAULT_KEYS => {
+    if (face === undefined) return WEB_DEFAULT_KEYS;
+    const names = new Map(face.names.map((n) => [n, n]));
+    for (const x of face.strokes ?? []) {
+      const same = x.held === undefined && x.times === undefined;
+      names.set(x.name, (same ? face.names[x.key] : undefined) ?? x.name);
+    }
+    const keys = WEB_DEFAULT_KEYS.keys.flatMap((k) => {
+      const target = names.get(k.target);
+      return target === undefined ? [] : [{ ...k, target }];
+    });
+    return { ...WEB_DEFAULT_KEYS, keys };
   };
   const keymapInfo = (): KeymapInfo => ({
-    ...keymapInfoOf(boundOn(WEB_DEFAULT_KEYS, phone?.face), savedText),
+    ...keymapInfoOf(boundOn(phone?.face), savedText),
     path: "keymap.ini, in this browser's storage (the demo core's)",
     errors: lastErrors,
   });
@@ -2543,6 +2548,27 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     }
     p.status.keys_down = keysDown(p);
     emitStatus();
+  };
+
+  /** A key edge of the computer's on the phone: the key with the character that it types, else the one that its line
+   *  presses. */
+  const keyEdge = (p: Running, c: Extract<PhoneCommand, { cmd: "key" }>) => {
+    const { names } = p.face;
+    if (!c.down) {
+      const held = p.pc.get(c.code);
+      p.pc.delete(c.code);
+      if (held !== undefined && !holds(p, held)) release(p, held);
+      return;
+    }
+    if (c.repeat || p.pc.has(c.code)) return;
+    const board = keyboardOn(p.face, p.status.pose)?.typing.keys;
+    const signed = board?.find((x) => c.typed !== undefined && [x.alone, x.shift].includes(c.typed))?.key;
+    const line = targetOf(boundOn(p.face), c.code, c.mods, reachedOn(p.face, p.status.pose)) ?? "";
+    const key = signed ?? names.indexOf(board === undefined && names.includes(c.typed ?? "") ? (c.typed ?? "") : line);
+    if (key < 0) return;
+    const already = holds(p, key);
+    p.pc.set(c.code, key);
+    if (!already) press(p, key);
   };
 
   const stop = (p: Running) => {
@@ -3205,43 +3231,28 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     },
     attachMic: (_stream, name) => attach("mic", name),
     keyboard(k: KeyInput): KeyVerdict {
-      heldMods.edge(k.code, k.down);
-      const p = phone;
-      const text = k.textFocus === true;
-      const reached = p?.state === "running" ? reachedOn(p.face, p.status.pose) : null;
-      // the window's shortcut first, but for a key held with the phone's own Ctrl or Chr (the core's rule)
-      const own = p?.state === "running" ? keyboardOn(p.face, p.status.pose) : null;
-      const phones = reached !== null && !text && claimedByPhone(WEB_DEFAULT_KEYS, heldMods, k.code, reached, own);
-      if (k.down && k.repeat !== true && !phones) {
-        const shortcut = shortcutOf(WEB_DEFAULT_KEYS, k.code, heldMods.mods());
-        if (shortcut !== null) return { prevent: true, shortcut };
+      const p = phone?.state === "running" ? phone : null;
+      const reached = p && reachedOn(p.face, p.status.pose);
+      const board = p && keyboardOn(p.face, p.status.pose);
+      const { code, down, repeat = false, textFocus = false, typed } = k;
+      const { send, ...says } = verdict(
+        boundOn(p?.face),
+        heldMods,
+        code,
+        down,
+        repeat,
+        reached,
+        textFocus,
+        board,
+        typed,
+      );
+      // the letter typed in its stead is the one at the key's place
+      const nothing = says.lacks !== undefined && says.instead === undefined;
+      for (const c of send) {
+        if (c.cmd === "focus_lost") core.focusLost();
+        else if (p !== null && c.cmd === "key" && !(c.down && nothing)) keyEdge(p, c);
       }
-      if (p?.state !== "running" || reached === null) return NO;
-      // a modifier key the map gives to the phone is held there and changes no other key's line (the core's rule)
-      const bound = (code: string) => targetOf(WEB_DEFAULT_KEYS, code, 0, reached) !== null;
-      const target = targetOf(WEB_DEFAULT_KEYS, k.code, heldMods.modsBut(bound), reached);
-      if (!k.down) {
-        // a key-up is kept from the browser only when the phone holds its press (the core's rule): Space's key-up
-        // activates a focused button
-        const held = p.pc.get(k.code);
-        if (held !== undefined) {
-          p.pc.delete(k.code);
-          if (!holds(p, held)) release(p, held);
-        }
-        if ((modifierOf(k.code) & (MODS.ctrl | MODS.meta)) !== 0 && !bound(k.code)) core.focusLost();
-        return { prevent: held !== undefined, shortcut: null };
-      }
-      if (target === null || text) return NO;
-      // a key the map binds that this phone lacks is not the phone's (the core reports no binding for it); a name that
-      // is a second one of a key's presses that key
-      const second = p.face.strokes?.find((s) => s.name === target && s.held === undefined);
-      const key = second?.key ?? p.face.names.indexOf(target);
-      if (key < 0) return NO;
-      if (k.repeat === true || p.pc.has(k.code)) return { prevent: true, shortcut: null };
-      const already = holds(p, key);
-      p.pc.set(k.code, key);
-      if (!already) press(p, key);
-      return { prevent: true, shortcut: null };
+      return says;
     },
     focusLost() {
       heldMods.clear();

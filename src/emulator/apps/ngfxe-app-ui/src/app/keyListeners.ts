@@ -8,20 +8,17 @@
 // (`./commands.ts`): the page's own as `PAGE_KEYS` binds them, a window command by the name the core's key map gives
 // the key.
 //
-// On a phone with a keyboard a key goes by the character it types, whatever the computer's layout. A key that doesn't
-// type it there is answered on the app's line (`../model/input/keyHints.ts`), since nothing on the phone shows why. A
-// phone that stands closed over its keyboard has the keys of a telephone: a letter presses none of them, since the word
-// is meant for the keyboard inside, and the line says what to do; a line that a person wrote for the key counts as ever.
-// The key that moves a phone's lid is the page's, wherever the phone's key map leaves it.
+// A key that types a character goes by it, whatever the computer's layout. Where the phone lacks the character, the app's
+// line says so (`../model/input/keyHints.ts`), since nothing on the phone shows why. The key that moves a phone's lid is
+// the page's, wherever the phone's key map leaves it.
 
 import { SHORTCUT_NAMES, bringsCtrl, characterOf, onMac } from "@ngfxe/core";
 
 import { boundTo } from "@ngfxe/ui-kit/registry";
 import type { Core, WindowCommand } from "../core/types";
-import type { AppStore, PhoneSession } from "../store/store";
-import { hintOfLacks, hintOfPen, hinter } from "../model/input/keyHints";
+import type { AppStore } from "../store/store";
+import { hinter, hintOfLacks } from "../model/input/keyHints";
 import { isModifier, routeFor } from "../model/input/keyRoute";
-import { keyboardInside, OPEN_TO_TYPE } from "../model/skin/inside";
 import { APP_COMMANDS, contextNow } from "./commands";
 import { PAGE_KEYS, PHONE_PAGE_KEYS } from "./paletteCommands";
 
@@ -41,15 +38,6 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
     store.getState().showNotice({ text, error: false });
   });
 
-  /** Whether a key-down types a letter on a phone whose keyboard is inside. */
-  const lettersInside = (e: KeyboardEvent, typed: string | undefined, phone: Pick<PhoneSession, "face" | "pose">) =>
-    typed !== undefined &&
-    /^\p{L}$/u.test(typed) &&
-    !e.ctrlKey &&
-    !e.metaKey &&
-    keyboardInside(phone) &&
-    store.getState().keymap?.own.includes(e.code) !== true;
-
   const onKey = (e: KeyboardEvent, down: boolean) => {
     const s = store.getState();
     const p = s.phone;
@@ -61,8 +49,7 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
       return;
     }
     const typed = down ? characterOf(e, mac) : undefined;
-    const inside = route === "phone" && down && lettersInside(e, typed, p);
-    const v = core.keyboard({ code: e.code, down, repeat: e.repeat, textFocus: route !== "phone" || inside, typed });
+    const v = core.keyboard({ code: e.code, down, repeat: e.repeat, textFocus: route !== "phone", typed });
     let action = "-";
     const command = v.shortcut === null ? undefined : windowCommand(v.shortcut);
     if (command !== undefined && down) {
@@ -75,16 +62,14 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
       if (down && bringsCtrl(e, platform)) {
         core.keyboard({ code: "ControlLeft", down: false, repeat: false, textFocus: false });
       }
-    } else if (inside) {
-      if (!e.repeat) s.showNotice({ text: OPEN_TO_TYPE, error: false });
-    } else if (route === "phone" && !e.ctrlKey && !e.metaKey) hint(hintOfPen(typed, p.face));
+    }
     // the skin editor, open over a running phone, has keys of its own
     const own = down && !e.repeat && !v.prevent && s.editing === null ? boundTo(e, PHONE_PAGE_KEYS) : null;
     if (own !== null && APP_COMMANDS.execute(own, contextNow(store))) {
       e.preventDefault();
       action = own;
     }
-    hint(hintOfLacks(v, p.face, s.keymap?.bindings));
+    hint(hintOfLacks(v, p, s.keymap?.bindings));
     s.noteKey({ code: e.code, down, repeat: e.repeat, route, prevented: e.defaultPrevented, action });
   };
   const keydown = (e: KeyboardEvent) => {

@@ -18,7 +18,9 @@
 //! - a phone with a keyboard has keys a person reaches in one of its positions alone: the driver says which are reached
 //!   now ([`Input::set_reached`]), and the key map's lines for the keyboard count while theirs are
 //!   ([`KeyMap::lookup_reached`]);
-//! - on such a keyboard a PC key that types a character presses the keys that make it there ([`crate::typing`]). The
+//! - on number keys a PC key that types a figure, `*`, `#` or `+` presses the key of that sign, wherever the PC's layout
+//!   has it ([`by_sign`]); the page says which key types a character and which one goes by its place;
+//! - on a keyboard a PC key that types a character presses the keys that make it there ([`crate::typing`]). The
 //!   phone's own Shift, Ctrl and Chr, held on the PC, wait for the key they are held with, and go down only where that
 //!   key needs them: pressed for nothing they would change the next character, as the phone's software keeps a Shift
 //!   that was tapped. Chr tapped alone is tapped on the phone, which lists its signs then. A modifier that the person
@@ -432,6 +434,11 @@ impl Input {
             };
             return t.aim(sign, key, holds).map(|a| self.press_key(t, a.key, a.level));
         }
+        // on number keys the key of the sign, whatever key of the PC's types it
+        if let Some(sign) = typed {
+            let place = by_sign(sign, None).and_then(|name| self.place(name))?;
+            return self.reaches_place(place).then(|| self.press_at(place, Vec::new()));
+        }
         let held = self.held_modifiers();
         // a layout without AltGr gives no character with the key for the third signs held
         if let (Some(Place::Key(key)), Some(t)) = (place, self.keyboard_now())
@@ -440,7 +447,12 @@ impl Input {
         {
             return Some(self.press_key(t, a.key, a.level));
         }
-        Some(match place? {
+        Some(self.press_at(place?, held))
+    }
+
+    /// The press of a key or a stroke by itself, with the keys `held`.
+    fn press_at(&self, place: Place, held: Vec<usize>) -> Press {
+        match place {
             Place::Key(key) => Press {
                 key,
                 with: held,
@@ -448,7 +460,7 @@ impl Input {
                 anew: false,
             },
             Place::Stroke(s) => self.press_stroke(s, held),
-        })
+        }
     }
 
     /// The press of key `key` of the keyboard `t` with its modifiers of `level`.
@@ -973,15 +985,53 @@ impl Input {
 mod tests {
     use super::{Input, KeyKind, MAX_DOWN, MIN_GAP_MS, MIN_HOLD_MS};
     use crate::keycode::{Code, Mods, W3C_NAMES};
-    use crate::keymap::KeyMap;
+    use crate::keymap::{KeyMap, parse, web_default_text};
+    use crate::stroke::{PLUS, Stroke};
 
-    /// Four keys, the last a plug.
+    /// Four keys, the last a plug, which a person gave the PC's C.
     fn input() -> Input {
+        let own = format!("{}\n[keys]\nC = charger\n", web_default_text());
         Input::new(
             &["2", "5", "9", "charger"],
             &[KeyKind::Press, KeyKind::Press, KeyKind::Press, KeyKind::Plug],
-            KeyMap::builtin(),
+            parse(&own, None, false).map,
         )
+    }
+
+    /// On number keys what a PC key types says which key it presses: the sign's, whatever the PC's key is called, two
+    /// presses of one for a plus sign, none for a sign that the phone lacks.
+    #[test]
+    fn a_sign_presses_its_key_on_number_keys() {
+        let plus = Stroke {
+            name: PLUS.to_owned(),
+            held: Vec::new(),
+            key: 2,
+            times: 2,
+        };
+        let mut i = input().that_does(vec![plus]);
+        let mut now = 0;
+        let mut pressed = |code: Code, mods: Mods, sign: Option<char>| {
+            let taken = i.pc_key(code, mods, sign, true, false);
+            let _ = i.pc_key(code, mods, None, false, false);
+            for _ in 0..12 {
+                now += 50;
+                i.tick(now);
+            }
+            (taken, log(&mut i))
+        };
+        let says = |taken: bool, edges: &str| (taken, edges.to_owned());
+        assert_eq!(pressed(Code::KeyQ, Mods::SHIFT, Some('5')), says(true, "5+ 5-"));
+        assert_eq!(pressed(Code::Digit5, Mods::NONE, Some('2')), says(true, "2+ 2-"));
+        assert_eq!(
+            pressed(Code::BracketRight, Mods::NONE, Some('+')),
+            says(true, "9+ 9- 9+ 9-")
+        );
+        for sign in ['7', '%', 'a', 'й'] {
+            assert_eq!(pressed(Code::Digit5, Mods::NONE, Some(sign)), says(false, ""), "{sign}");
+        }
+        // one that types nothing goes by its place
+        assert_eq!(pressed(Code::Numpad5, Mods::NONE, None), says(true, "5+ 5-"));
+        assert_eq!(pressed(Code::KeyC, Mods::NONE, None), says(true, "charger+"));
     }
 
     /// The edges given since the last call, as `2+ 5- …`.

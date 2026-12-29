@@ -3,7 +3,7 @@
 // desktop's window and an iPhone's (`--devices desktop,iphone`).
 //
 // A new phone instance, brought to its first idle screen. The cable is put into the Pop-Port by the Configuration's
-// row, taken out and put in again by its PC key, and shown by the row under Actions. Then `--card-files
+// row, taken out and put in again by the row under Actions. Then `--card-files
 // PICTURE,TEXT,JAVA,SYMBIAN` are added while the phone runs: the install queue sends each over the cable, the phone's own
 // installer comes up for the two apps, and its questions are answered with the left selection key. A folder is made in the
 // phone's memory, the text and the Java app added into it, both only saved there, and the folder deleted with them. The
@@ -19,7 +19,6 @@ import {
   choose,
   clickSettled,
   firstIdle,
-  key,
   menuAway,
   menuSection,
   powerOn,
@@ -45,7 +44,6 @@ const CHANGE_MS = 60_000;
 const WALL_MS = 20 * 60_000;
 const CABLE = "usb-cable";
 const HEADSET = "headset";
-const U = { code: "KeyU", key: "u", windowsVirtualKeyCode: 85 };
 /** The phone's memory as *All files* names it, and the folder in it that is the person's. */
 const OWN = "Phone memory (C:)";
 const NOKIA = "Nokia";
@@ -249,17 +247,14 @@ async function walk(p, { device, files, shots, start }) {
     await press("end");
     await shot("cable");
   });
-  await step("by-its-key", async () => {
-    await toPhone();
+  await step("by-actions", async () => {
+    await menuSection(p, "actions");
+    await reveal(p, 'select[name="actions_pop_port"]');
     for (const what of [null, CABLE]) {
-      await key(p, U, true);
-      await sleep(80);
-      await key(p, U, false);
+      await choose(p, "actions_pop_port", what ?? "");
       await attached(what);
       await ran(2000);
     }
-    await menuSection(p, "actions");
-    await p.eval(`document.querySelector('select[name="actions_pop_port"]').scrollIntoView({ block: "center" })`);
     await sleep(400);
     await shot("actions");
     const value = await p.eval(`document.querySelector('select[name="actions_pop_port"]').value`);

@@ -81,7 +81,11 @@ impl Phone {
         let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
         let built_in = KeyMap::builtin();
         let lines = built_in.entries.iter().chain(&built_in.keyboard);
-        let known: Vec<&str> = lines.map(|e| e.target.as_str()).chain(names.iter().copied()).collect();
+        // the power key and the plugs, which only the menus have by the built-in map
+        let others = ["power", "charger", "headset", "usb", "simout"]
+            .into_iter()
+            .chain(names.iter().copied());
+        let known: Vec<&str> = lines.map(|e| e.target.as_str()).chain(others).collect();
         let face = Face {
             names: self.names.clone(),
             strokes: self.strokes.clone(),
@@ -852,10 +856,12 @@ fn press(input: &mut Input, code: Code, mods: Mods, typed: Option<char>) -> (boo
     (taken, input.take_edges())
 }
 
-/// The phones that were there before the keyboard, and the communicator closed: each of the computer's keys, with each
-/// modifier, does what it did with the last release's map, and what it types changes nothing.
+/// The phones with number keys, the communicator closed among them. A key of the computer's that types nothing does, with
+/// each modifier, what it did with the last release's map, but for the letters, which press nothing by themselves, and
+/// the keys that some phones' further keys have now. One that types a figure, `*`, `#` or `+` presses that sign's key
+/// wherever it is, and any other sign nothing.
 #[test]
-fn a_phone_without_a_keyboard_takes_every_key_as_it_did() {
+fn number_keys_go_by_the_sign_and_every_other_key_as_it_did() {
     let released = "src/emulator/libs/app/ngfxe-app-model/tests/fixtures/keymap-0.4.9.ini";
     let released = ngfxe_testkit::golden::repo_file(released).expect("the last release's key map");
     let released = String::from_utf8(released).expect("text").replace("\r\n", "\n");
@@ -870,20 +876,51 @@ fn a_phone_without_a_keyboard_takes_every_key_as_it_did() {
     ];
     let mut held = 0;
     for phone in every_phone() {
-        let names: Vec<&str> = phone.names.iter().map(String::as_str).collect();
         // a phone without number keys is one of those that came with the keyboard
-        if !keymap::has_figures(&names) {
+        if !phone.names.iter().any(|name| name == "5") {
             continue;
         }
         let pose = (phone.poses.len() > 1).then_some(CLOSED);
         let [then, now] = [released.as_str(), today.as_str()].map(|text| phone.input(text, pose));
+        let one = |input: &Input, code, mods, typed| press(&mut input.clone(), code, mods, typed);
         for code in W3C_NAMES.iter().map(|n| n.parse::<Code>().expect("a key's name")) {
+            let letter = code.to_string().starts_with("Key");
+            let moved = [Code::NumpadAdd, Code::NumpadSubtract, Code::F10, Code::ContextMenu].contains(&code);
             for mods in mods {
-                let one = |input: &Input, typed| press(&mut input.clone(), code, mods, typed);
-                let then = one(&then, None);
-                for typed in [None, Some('a'), Some('@'), Some('й'), Some(ACCENT)] {
-                    let key = KeySpec::new(code, mods);
-                    assert_eq!(one(&now, typed), then, "{}: {key} types {typed:?}", phone.product);
+                let key = KeySpec::new(code, mods);
+                let place = one(&now, code, mods, None);
+                if letter && mods != Mods::ALT {
+                    assert_eq!(place, (false, Vec::new()), "{}: {key}", phone.product);
+                } else if !letter && !moved {
+                    assert_eq!(place, one(&then, code, mods, None), "{}: {key}", phone.product);
+                }
+                for sign in "0123456789*#".chars() {
+                    let (taken, edges) = one(&now, code, mods, Some(sign));
+                    let k = phone.key(&sign.to_string());
+                    let press = [true, false].map(|down| KeyEdge { key: k, down });
+                    assert_eq!(
+                        (taken, edges.as_slice()),
+                        (true, press.as_slice()),
+                        "{}: {sign}",
+                        phone.product
+                    );
+                }
+                let (taken, edges) = one(&now, code, mods, Some('+'));
+                let plus = phone.strokes.iter().find(|s| s.name == "plus");
+                assert_eq!(taken, plus.is_some());
+                assert_eq!(
+                    edges.len(),
+                    plus.map_or(0, |s| 2 * usize::from(s.times)),
+                    "{}",
+                    phone.product
+                );
+                for sign in ['a', '@', 'й', ACCENT] {
+                    assert_eq!(
+                        one(&now, code, mods, Some(sign)),
+                        (false, Vec::new()),
+                        "{}: {sign}",
+                        phone.product
+                    );
                 }
             }
         }

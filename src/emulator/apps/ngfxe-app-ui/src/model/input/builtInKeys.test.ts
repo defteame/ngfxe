@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The built-in key map in a page (`WEB_DEFAULT_KEYS`, written from the core's own), held to every phone's keys: each
-// has a PC key, a PC key does one thing, and the letters leave the page's own keys and a phone's figures alone. A
-// keyboard's lines (`[keys.keyboard]`) are held apart from the others: they count while a person reaches its keys.
+// has a PC key but the power key and the plugs, which the menus have, a PC key does one thing, and no letter presses a
+// key by itself on a phone without a keyboard. A keyboard's lines (`[keys.keyboard]`) are held apart from the others:
+// they count while a person reaches its keys.
 
 import { MODS, WEB_DEFAULT_KEYS, reachedOn, targetOf } from "@ngfxe/core";
 import { EVERY_KEY_FACE, boundOn } from "@ngfxe/core/key-faces";
@@ -22,12 +23,11 @@ describe("the built-in key map", () => {
   it("has a PC key for every key of every phone", () => {
     const without = EVERY_KEY_FACE.flatMap((f) => {
       const b = boundOn(WEB_DEFAULT_KEYS, f);
-      // of a phone that opens and closes, the keys each position reaches; its plugs, which the menu has too, where the
-      // keyboard's lines leave them their letters
+      // of a phone that opens and closes, the keys each position reaches
       return (f.poses ?? [undefined]).flatMap((pose, i) => {
         const reached = reachedOn({ ...f, poses: f.poses ?? [] }, i);
         const pressed = new Set(b.keys.map((k) => targetOf(b, k.code, k.mods, reached)));
-        const asked = f.names.filter((n, k) => reached(n) && !(pose !== undefined && f.kinds[k] === "plug"));
+        const asked = f.names.filter((n, k) => reached(n) && n !== "power" && f.kinds[k] !== "plug");
         const lacks = asked.filter((n) => !pressed.has(n) && !standsIn(n, f.names));
         return lacks.map((n) => `${f.title} ${pose?.id ?? ""}: ${n}`);
       });
@@ -41,8 +41,15 @@ describe("the built-in key map", () => {
     expect(keys.filter((k) => !known.has(k.target))).toEqual([]);
   });
 
-  it("presses the Menu, Edit, C and push-to-talk keys with a key each", () => {
-    expect(["menu", "edit", "clear", "ptt"].map(bound)).toEqual([["M"], ["E"], ["Delete"], ["T"]]);
+  it("presses the keys that only some phones have with Alt, and Menu with F10 and the computer's own", () => {
+    const some = ["menu", "edit", "ptt", "voice", "app1", "app2", "hook", "clear"].map(bound);
+    expect(some[0]).toEqual(["Alt+M", "F10", "ContextMenu"]);
+    expect(some.slice(1).flat()).toEqual(["Alt+E", "Alt+T", "Alt+V", "Alt+A", "Alt+B", "Alt+K", "Delete"]);
+  });
+
+  it("leaves the power key and the plugs to the menus, and no letter by itself presses a telephone's key", () => {
+    expect(["power", "charger", "headset", "usb", "simout"].flatMap(bound)).toEqual([]);
+    expect(keypad.filter((k) => k.code.startsWith("Key") && k.mods === 0)).toEqual([]);
   });
 
   it("gives a PC key one thing to do: no phone key's is another's, a shortcut's or the page's own", () => {
@@ -51,11 +58,9 @@ describe("the built-in key map", () => {
       const all = [...phone, ...shortcuts].map(chord);
       expect(all.filter((c, i) => all.indexOf(c) !== i)).toEqual([]);
     }
-    // the page's own keys are all held with Ctrl or the Command key, the phone's with nothing, and a keyboard's joystick
-    // and program buttons with Alt
+    // the page's own keys are all held with Ctrl or the Command key, the phone's with nothing or with Alt
     expect(PAGE_KEYS.every((k) => k.mod === true)).toBe(true);
-    expect(keypad.filter((k) => k.mods !== 0)).toEqual([]);
-    expect(keyboard.filter((k) => k.mods !== 0 && k.mods !== MODS.alt)).toEqual([]);
+    expect(keys.filter((k) => k.mods !== 0 && k.mods !== MODS.alt)).toEqual([]);
   });
 
   it("types a figure with its own key and the numeric keypad's, and with no letter", () => {

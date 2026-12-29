@@ -61,13 +61,16 @@ impl Stroke {
     }
 }
 
-/// The stroke that a sign typed on the PC stands for, by its name, before the sign's own key is looked for: with the
-/// phone's Ctrl held on its keyboard (`keyboard`: what the PC holds of it), plus and minus zoom, as in a computer's
-/// programs; on a phone whose number keys a person reaches, `+` is the plus sign.
+/// What a sign typed on the PC stands for by itself, by its name. On a phone's keyboard, before the sign's own key is
+/// looked for: with the phone's Ctrl held (`keyboard`: what the PC holds of it) plus and minus zoom, as in a computer's
+/// programs. On number keys: the key with the sign, and for `+` the plus sign.
 #[must_use]
 pub fn by_sign(sign: char, keyboard: Option<Holds>) -> Option<&'static str> {
+    /// The signs of a telephone's keys, which are their names.
+    const NUMBER_KEYS: &str = "0123456789*#";
     match (sign, keyboard) {
         ('+', None) => Some(PLUS),
+        (_, None) => NUMBER_KEYS.find(sign).map(|i| &NUMBER_KEYS[i..=i]),
         ('+' | '=', Some(holds)) if holds.ctrl => Some(ZOOM_IN),
         ('-', Some(holds)) if holds.ctrl => Some(ZOOM_OUT),
         _ => None,
@@ -94,7 +97,14 @@ mod tests {
             assert_eq!(by_sign('a', Some(holds)), None);
         }
         assert_eq!(['+', '=', '-'].map(|s| by_sign(s, Some(Holds::default()))), [None; 3]);
-        assert_eq!(['+', '=', '-'].map(|s| by_sign(s, None)), [Some(PLUS), None, None]);
+    }
+
+    #[test]
+    fn number_keys_go_by_their_signs() {
+        let signs = ['+', '0', '9', '*', '#', '-', '=', 'a', '٣'].map(|s| by_sign(s, None));
+        let some = [PLUS, "0", "9", "*", "#"].map(Some);
+        assert_eq!(signs[..5], some);
+        assert_eq!(signs[5..], [None; 4]);
     }
 
     #[test]

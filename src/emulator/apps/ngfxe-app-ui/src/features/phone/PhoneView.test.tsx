@@ -494,7 +494,7 @@ describe("the drawn phone", () => {
     fireEvent.pointerEnter(screen.getByRole("button", { name: "Star key" }));
     // the key's name, then its keys, which give way first
     const said = () => [...document.querySelectorAll("[data-hint] [data-hint-words]")].map((e) => e.textContent);
-    expect(said()).toEqual(["Star key", "S, NumpadMultiply"]);
+    expect(said()).toEqual(["Star key", "NumpadMultiply"]);
     fireEvent.pointerLeave(screen.getByRole("button", { name: "Star key" }));
     // the pointer gone: nothing (how to use the phone is Help's; its state the top bar's)
     expect(document.querySelector("[data-hint]")?.textContent).toBe("");

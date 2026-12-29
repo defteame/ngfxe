@@ -150,7 +150,6 @@ impl Keys {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ngfxe_app_model::keycode::{KeySpec, Mods};
 
     /// A phone with these keys.
     fn phone_of(names: &[&str]) -> Targets {
@@ -166,8 +165,8 @@ mod tests {
         phone_of(&left)
     }
 
-    /// Before any key-map text is read, a phone opens with the map the page is told: the web's built-in map (Escape,
-    /// F11 and F12 left to the browser), never a map with keys the page does not bind.
+    /// Before any key-map text is read, a phone opens with the map the page is told: the web's built-in map, never a map
+    /// with keys the page does not bind.
     #[test]
     fn before_any_text_a_phone_opens_with_the_map_the_page_is_told() {
         let keys = Keys::new();
@@ -191,13 +190,11 @@ mod tests {
     /// The built-in map untouched, as the editor checks it and as a phone's opening reads it, on every registered
     /// board's keys: nothing to say, neither an error nor a note, though most boards lack a key it binds (`select`; the
     /// 3220's the volume keys, the 6230's the plugs); those lines alone are left out, but where the board has the key
-    /// that stands in for one (the 2300's Navi key and C for the soft and call keys), which the line presses. On one
-    /// without number keys (the 7710) a letter's line counts with Alt, and those of what the menus have go.
+    /// that stands in for one (the 2300's Navi key and C for the soft and call keys), which the line presses.
     #[test]
     fn the_built_in_map_has_nothing_to_say_on_the_registered_boards() {
         let built_in = KeyMap::builtin();
         let mut lacking = 0;
-        let in_the_menus = ["power", "charger", "headset", "hook", "usb", "simout"];
         for b in CATALOGUE.boards() {
             let pad = ngfxe_catalogue::face::keypad(b).expect("a keypad");
             let names: Vec<&str> = pad.keys.iter().map(|k| k.name).collect();
@@ -222,12 +219,6 @@ mod tests {
                         .iter()
                         .find(|(absent, other)| absent.eq_ignore_ascii_case(t) && names.contains(other))
                         .map(|&(_, other)| (e.key, other))
-                })
-                .filter_map(|(key, t)| {
-                    if keymap::has_figures(&names) || !key.code.to_string().starts_with("Key") {
-                        return Some((key, t));
-                    }
-                    (!in_the_menus.contains(&t)).then(|| (KeySpec::new(key.code, Mods::ALT), t))
                 })
                 .collect();
             let map = r.map.expect("the map is used");
@@ -301,7 +292,7 @@ mod tests {
             .iter()
             .find(|e| e.target == "menu")
             .expect("the Menu key's line");
-        assert_eq!(theirs.key.to_string(), "KeyM");
+        assert_eq!(theirs.key.to_string(), "Alt+KeyM");
         let text = format!("{}\n[keys]\nKeyN = menu\n", keymap::web_default_text());
         let r = keys.read(text, Some(&phone), "the test");
         assert!(r.bindings.errors.is_empty(), "{:?}", r.bindings.errors);

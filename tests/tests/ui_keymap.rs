@@ -87,8 +87,7 @@ fn every_phone() -> Vec<Phone> {
 
 /// The built-in map reads clean on every phone, with nothing to say, and every key a person reaches on the phone has a
 /// PC key that presses it, of a communicator closed and open: a key that a new phone brings needs its line in
-/// `keymap.ini`. A keyboard's lines take the PC keys of the plugs, which the menu puts in and pulls out too; on a phone
-/// without number keys the menu alone has them and the power key.
+/// `keymap.ini`, or the name of a PC key. The power key and the plugs are in the menus alone.
 #[test]
 fn every_key_of_every_phone_has_a_pc_key() {
     let phones = every_phone();
@@ -120,13 +119,11 @@ fn every_key_of_every_phone_has_a_pc_key() {
             let taken = |c: &KeyChord| {
                 (b.keys.iter()).any(|k| k.keyboard && at(&k.target) && (&k.code, k.mods) == (&c.code, c.mods))
             };
-            let figures = ngfxe_app_model::keymap::has_figures(&n);
-            let plug = |name: &str| ["charger", "headset", "hook", "usb", "simout"].contains(&name);
-            let in_the_menu = |name: &str| !figures && (plug(name) || name == "power");
+            let in_the_menu = |name: &str| ["power", "charger", "headset", "usb", "simout"].contains(&name);
             for name in keys.iter().map(|&k| n[k]) {
                 let mut lines = b.keys.iter().filter(|k| k.target == name);
                 assert!(
-                    lines.any(|k| k.keyboard || !taken(k) || plug(name)) || in_the_menu(name),
+                    lines.any(|k| k.keyboard || !taken(k)) != in_the_menu(name),
                     "{phone}: no PC key presses '{name}': give it a line in keymaps/keymap.ini"
                 );
             }
@@ -134,59 +131,62 @@ fn every_key_of_every_phone_has_a_pc_key() {
     }
 }
 
-/// `keymap.ini` keeps every line of the hard-coded table it replaced; the web's map leaves Escape, F11 and F12 to the
-/// browser (`keymap-web.ini`'s `[keys.web]`).
+/// What the built-in map gives the PC's keys on a phone without a keyboard: the keys of the same name, the soft and call
+/// keys, and with Alt those that only some phones have.
 #[test]
-fn the_default_keeps_the_old_table() {
-    let m = parse(DEFAULT_TEXT, None, false).map;
-    let old: [(Code, &str); 29] = [
+fn the_built_in_keys() {
+    let m = parse(&web_default_text(), None, false).map;
+    let plain: [(Code, &str); 23] = [
         (Code::Digit0, "0"),
-        (Code::Digit5, "5"),
         (Code::Digit9, "9"),
         (Code::Numpad0, "0"),
-        (Code::Numpad5, "5"),
         (Code::Numpad9, "9"),
+        (Code::NumpadMultiply, "*"),
+        (Code::NumpadDivide, "#"),
         (Code::ArrowUp, "up"),
         (Code::ArrowDown, "down"),
         (Code::ArrowLeft, "left"),
         (Code::ArrowRight, "right"),
+        (Code::Space, "select"),
         (Code::Enter, "lsk"),
+        (Code::NumpadEnter, "lsk"),
         (Code::F1, "lsk"),
         (Code::Backspace, "rsk"),
         (Code::F2, "rsk"),
         (Code::F3, "send"),
         (Code::F4, "end"),
-        (Code::Escape, "end"),
-        (Code::NumpadMultiply, "*"),
-        (Code::KeyS, "*"),
-        (Code::NumpadDivide, "#"),
-        (Code::KeyH, "#"),
+        (Code::Delete, "clear"),
+        (Code::Home, "home"),
         (Code::PageUp, "volup"),
         (Code::PageDown, "voldown"),
-        (Code::KeyP, "power"),
-        (Code::F12, "power"),
-        (Code::KeyC, "charger"),
-        (Code::F11, "charger"),
-        (Code::KeyJ, "headset"),
-        (Code::KeyK, "hook"),
+        (Code::F10, "menu"),
     ];
-    for (code, key) in old {
+    for (code, key) in plain {
         assert_eq!(m.lookup(k(code)), Some(key), "{code}");
     }
-    // and the lines beyond it: the SIM holder, the keypad's Enter, + and -, the keys some phones have
-    assert_eq!(m.lookup(k(Code::KeyI)), Some("simout"));
-    assert_eq!(m.lookup(k(Code::NumpadEnter)), Some("lsk"));
-    assert_eq!(m.lookup(k(Code::NumpadAdd)), Some("send"));
-    assert_eq!(m.lookup(k(Code::NumpadSubtract)), Some("end"));
-    for (code, key) in [
-        (Code::Space, "select"),
+    let with_alt = [
         (Code::KeyM, "menu"),
         (Code::KeyE, "edit"),
-        (Code::Delete, "clear"),
+        (Code::KeyV, "voice"),
         (Code::KeyT, "ptt"),
-        (Code::KeyU, "usb"),
+        (Code::KeyA, "app1"),
+        (Code::KeyB, "app2"),
+        (Code::KeyK, "hook"),
+    ];
+    for (code, key) in with_alt {
+        assert_eq!(m.lookup(KeySpec::new(code, Mods::ALT)), Some(key), "Alt+{code}");
+        assert_eq!(m.lookup(k(code)), None, "{code}");
+    }
+    // the browser's keys, End, which is no name of the red key's, and the keypad's plus and minus
+    for code in [
+        Code::Escape,
+        Code::F11,
+        Code::F12,
+        Code::End,
+        Code::NumpadAdd,
+        Code::NumpadSubtract,
     ] {
-        assert_eq!(m.lookup(k(code)), Some(key), "{code}");
+        assert_eq!(m.lookup(k(code)), None, "{code}");
     }
 }
 
@@ -229,7 +229,7 @@ fn errors_are_found_counted_and_named_by_line() {
                F5 = send ; a comment after\n";
     let p = parse(&in_page(bad), Some(PhoneKeys::of(&n)), false);
     assert!(!p.is_ok());
-    assert_eq!(p.errors.len(), 9, "{:?}", p.errors);
+    assert_eq!(p.errors.len(), 8, "{:?}", p.errors);
     let text = p.errors.join("\n");
     for want in [
         "line 4: 'Fn' is not a PC key",
@@ -239,15 +239,16 @@ fn errors_are_found_counted_and_named_by_line() {
         "line 8: 'this line has no equals' is not a line",
         "line 9: 'Shift+Shift+A'",
         "line 10: 'Hyper+A'",
-        "line 11:",
         "line 13: [mouse] is not a section",
     ] {
         assert!(text.contains(want), "{want}\n{text}");
     }
     // the lines the reader took are in the map (Pause is no shortcut in a page: `keymap-web.ini` moves pause to
-    // Alt+Shift+P and Ctrl+Space; Ctrl+S's line is read, then refused as the page's own shortcut); the file as a whole
-    // is refused
-    assert_eq!(p.map.len(), 4);
+    // Alt+Shift+P and Ctrl+Space; Ctrl+S's line is read, then refused as the page's own shortcut; F3 presses nothing);
+    // the file as a whole is refused
+    let written = p.map.entries.iter().filter(|e| e.line > 0);
+    assert_eq!(written.count(), 4);
+    assert_eq!(p.map.lookup(k(Code::F3)), None);
     assert_eq!(p.map.lookup(k(Code::F5)), Some("send"));
     assert_eq!(p.map.lookup(k(Code::Pause)), Some("end"));
     // a phone key's name is the board's spelling, whatever the case written

@@ -14,8 +14,8 @@ use ngfxe_app_model::shortcuts::Table;
 use ngfxe_app_model::stroke::by_sign;
 use ngfxe_app_model::typing::{Holds, Typing};
 
-/// Whether a person reaches a key of the phone in its position now, by the key's name. Asked of a keyboard's keys
-/// alone.
+/// Whether a person reaches a key of the phone in its position now, by the key's name. Asked of a keyboard's keys, and of
+/// number keys by the sign on them.
 pub(crate) type Reached<'a> = &'a dyn Fn(&str) -> bool;
 
 /// The phone's keyboard, while a person reaches it.
@@ -65,7 +65,7 @@ impl KeyBindings {
     }
 }
 
-/// What a press that types a character does on the phone's keyboard (`ngfxe_app_model::typing`).
+/// What a press that types a character does on the phone.
 struct Typed {
     /// The character.
     sign: char,
@@ -77,23 +77,38 @@ struct Typed {
 
 /// What a press types, held with `mods`, the modifiers that aren't the phone's; `None` where it counts by its place:
 /// one that types nothing, one with a line that a person wrote, one with a modifier of the window's. The Alt with which
-/// a Mac's layout makes a sign is none, where the phone has the sign.
+/// a layout makes a sign (and the Ctrl that Windows presses with it) is none, where the phone has the sign.
+///
+/// On a phone's `keyboard` the character is `ngfxe_app_model::typing`'s. On number keys a sign that they lack counts by
+/// its place where the key has one, as on a layout with the figures above its signs, but not with Shift held, which is
+/// for another sign then; Space has one place.
 fn typed_on(
     b: &KeyBindings,
     held: &ngfxe_app_model::tap::Held,
     edge: Edge<'_>,
     mods: Mods,
     reached: Reached<'_>,
-    keyboard: Keyboard<'_>,
+    keyboard: Option<Keyboard<'_>>,
 ) -> Option<Typed> {
-    let Keyboard { typing, names } = keyboard;
     let sign = edge.typed.filter(|_| edge.down && !edge.text_focus)?;
     let line = b.line(edge.code, mods.bits(), reached);
     let window = mods.without(Mods::SHIFT);
-    let made = window == Mods::ALT && !sign.is_ascii_alphanumeric() && typing.find(sign).is_some();
+    let has = match keyboard {
+        Some(Keyboard { typing, .. }) => typing.find(sign).is_some(),
+        None => by_sign(sign, None).is_some_and(reached),
+    };
+    let made = window.without(Mods::CTRL) == Mods::ALT && !sign.is_ascii_alphanumeric() && has;
     if line.is_some_and(|k| k.own) || !(window.is_empty() || made) {
         return None;
     }
+    let Some(Keyboard { typing, names }) = keyboard else {
+        let by_place = line.is_some() && (sign == ' ' || !mods.contains(Mods::SHIFT));
+        return (has || !by_place).then_some(Typed {
+            sign,
+            presses: has,
+            instead: None,
+        });
+    };
     let held_for = |key: Option<&str>| held.holds(|c| key.is_some() && b.target(&c.to_string(), 0, reached) == key);
     let holds = Holds {
         shift: (typing.shift.iter()).any(|&k| held_for(names.get(k).copied())),
@@ -174,23 +189,23 @@ pub(crate) fn verdict_on(
     };
     held.edge(c, down);
     let mods = held.mods_but(own);
-    let on_keyboard = phone
-        .zip(keyboard)
-        .and_then(|(reached, keyboard)| typed_on(b, held, edge, mods, reached, keyboard));
+    let on_phone = phone.and_then(|reached| typed_on(b, held, edge, mods, reached, keyboard));
     let keys = ngfxe_app_model::tap::TapKeys {
         shortcuts: &table,
         bound: &own,
         claims: &claims,
-        types: on_keyboard.as_ref().is_some_and(|t| t.presses),
+        types: on_phone.as_ref().is_some_and(|t| t.presses),
     };
     let action = ngfxe_app_model::tap::tap_key_in(keys, held, c, down, repeat, phone.is_some(), text_focus);
-    let typed = on_keyboard.as_ref().map(|t| t.sign);
-    let bound = !text_focus && (presses(code, mods) || keys.types);
-    let instead = on_keyboard.as_ref().and_then(|t| t.instead).filter(|_| !repeat);
-    let lacks = on_keyboard
+    let typed = on_phone.as_ref().map(|t| t.sign);
+    // a character is never the browser's, though the phone lacks it: it would search the page
+    let idle = mods.is_empty() && ngfxe_app_model::tap::IDLE.contains(&c);
+    let bound = phone.is_some() && !text_focus && (on_phone.is_some() || presses(code, mods) || idle);
+    let instead = on_phone.as_ref().and_then(|t| t.instead).filter(|_| !repeat);
+    let lacks = on_phone
         .filter(|t| !repeat && (!t.presses || t.instead.is_some()))
         .map(|t| t.sign);
-    // a bound key-down while the phone has the keyboard is kept from the browser and remembered; its key-up is kept
+    // such a key-down while the phone has the keyboard is kept from the browser and remembered; its key-up is kept
     // only if the press was (`Held::keep`), since Space's key-up activates a focused button
     let to_phone = matches!(action, ngfxe_app_model::tap::TapAction::Phone(_));
     let kept = if down {

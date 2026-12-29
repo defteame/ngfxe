@@ -4,6 +4,7 @@
 // the phone as a whole is said once in an opened page.
 
 import type { Face, KeyVerdict } from "../../core/types";
+import { keyboardInside, OPEN_TO_TYPE } from "../skin/inside";
 import { capOf } from "../skin/keycaps";
 import { hasTypingKeys } from "../skin/keys";
 
@@ -22,28 +23,32 @@ function pressedWith(name: string | undefined, bindings: Record<string, string[]
   return key === undefined ? undefined : capOf(key).text.replace(/^Right /, "right ");
 }
 
-/** What is said of a character that the phone's keyboard lacks: its own table of signs has more of them, which opens
- *  with its key for the third signs tapped alone. A letter of another alphabet types what the phone's key there does. */
+/** What is said of a character that the phone lacks (`KeyVerdict.lacks`), by where its text is written: with the keys of
+ *  its keyboard, whose own table of signs has more of them and opens with its key for the third signs tapped alone; with
+ *  number keys, also those on the cover of a keyboard; on its display. A letter of another alphabet types what the
+ *  keyboard's key there does. */
 export function hintOfLacks(
   { lacks, instead }: Pick<KeyVerdict, "lacks" | "instead">,
-  { names, typing }: Pick<Face, "names" | "typing">,
+  phone: { face: Pick<Face, "names" | "poses" | "typing" | "displays">; pose?: number | undefined },
   bindings: Record<string, string[]> | undefined,
 ): KeyHint | null {
   if (lacks === undefined) return null;
   if (instead !== undefined) return { text: "This phone's keyboard has Latin letters only", once: true };
-  const third = typing === undefined ? undefined : pressedWith(names[typing.third], bindings);
-  const table = third === undefined ? "" : `. Its own table of signs: ${third}`;
-  return { text: `Not on this phone's keyboard${table}`, once: false };
-}
-
-/** What is said of a letter on a phone whose text is written on its display alone. */
-export function hintOfPen(
-  typed: string | undefined,
-  { names, displays }: Pick<Face, "names" | "displays">,
-): KeyHint | null {
-  if (typed === undefined || !/^\p{L}$/u.test(typed)) return null;
-  const pen = displays.some((d) => d.touch === true) && !hasTypingKeys({ names });
-  return pen ? { text: "This phone has no letter keys: write on its display", once: true } : null;
+  const { names, typing, displays } = phone.face;
+  const letter = /^\p{L}$/u.test(lacks);
+  const inside = keyboardInside(phone);
+  if (letter && inside) return { text: OPEN_TO_TYPE, once: false };
+  if (typing !== undefined && !inside) {
+    const third = pressedWith(names[typing.third], bindings);
+    const table = third === undefined ? "" : `. Its own table of signs: ${third}`;
+    return { text: `Not on this phone's keyboard${table}`, once: false };
+  }
+  if (!hasTypingKeys({ names }) && displays.some((d) => d.touch === true)) {
+    return { text: "This phone has no letter keys: write on its display", once: true };
+  }
+  return letter
+    ? { text: "This phone has no letter keys: write with its number keys", once: true }
+    : { text: "Not on this phone's keys", once: false };
 }
 
 /** Says hints as often as each is to be said. */

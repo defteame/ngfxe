@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 
 use ngfxe_app_model::input::{Input, KeyEdge, KeyKind, MIN_GAP_MS, MIN_HOLD_MS};
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods};
-use ngfxe_app_model::keymap::{Entry, KeyMap};
+use ngfxe_app_model::keymap::{Entry, KeyMap, parse, web_default_text};
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_shell::face;
 
@@ -30,7 +30,9 @@ impl Rig {
     fn new(board_id: &str) -> Rig {
         let facts = ngfxe_catalogue::card::board_card(board_id).unwrap();
         let face = face::face_of(&facts, None, "");
-        let map = KeyMap::builtin();
+        // the built-in map with a person's lines for keys that the menus have
+        let own = "[keys]\nC = charger\nP = power\nH = #\nNumpadSubtract = end\n";
+        let map = parse(&format!("{}\n{own}", web_default_text()), None, false).map;
         let input = Input::new(&face.name_refs(), &face.kinds, map.clone());
         Rig {
             input,
@@ -157,8 +159,8 @@ fn plugs(r: &mut Rig) {
     r.at(5000);
     assert_eq!(r.log(), "charger+ charger+ simout+ headset+");
     // the headset's button is a key, held while held
-    r.kd(Code::KeyK, N);
-    r.ku(Code::KeyK, N);
+    r.kd(Code::KeyK, Mods::ALT);
+    r.ku(Code::KeyK, Mods::ALT);
     r.run(MIN_HOLD_MS);
     assert_eq!(r.log(), "hook+ hook-");
 }

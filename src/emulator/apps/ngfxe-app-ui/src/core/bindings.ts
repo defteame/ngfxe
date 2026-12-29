@@ -11,8 +11,7 @@ import type { KeymapInfo, ShortcutInfo } from "./types";
 export function keymapInfo(b: KeyBindings, text: string | null): KeymapInfo {
   const bindings: Record<string, string[]> = {};
   for (const k of b.keys) (bindings[k.target] ??= []).push(k.text);
-  const own = b.keys.flatMap((k) => (k.own === true ? [k.code] : []));
-  return { path: b.source, text: text ?? "", errors: b.errors, notes: b.notes, bindings, own, bound: b.keys.length };
+  return { path: b.source, text: text ?? "", errors: b.errors, notes: b.notes, bindings, bound: b.keys.length };
 }
 
 /** The window's shortcuts from the core's bindings, a row per command in the menus' order. */

@@ -512,12 +512,17 @@ line presses the phone's key of its own name, so the map has no line for a figur
   board's key set says which of its keys types what, alone, with Shift and with Chr (`Keypad.typing`), and
   `ngfxe_app_model::typing` presses the key with exactly the modifier that the sign needs there, an accented letter's
   as many times as it is far in the list that Chr walks through.
-- A sign the phone's keyboard lacks types nothing, and the hint line says so. A letter of another alphabet types the
-  Latin one at its place, which the hint line says once.
+- On number keys a digit, `*`, `#` and `+` press the key of that sign, wherever the computer's layout has it (`+` by
+  what the phone does for it, `Keypad.strokes`). Another sign counts by its key's place, so that a French layout types
+  digits without Shift too, but not with Shift held. A letter presses nothing.
+- A sign the phone lacks types nothing, and the hint line says so. A letter of another alphabet types the Latin one at
+  its place on a keyboard, which the hint line says once.
 - An accent key types nothing. The browser gives `Dead` for it, which doesn't say the accent, and then the letter
   without it. The hint line says where the phone has them: its Chr key tapped alone lists them.
 - A key that types no character (Enter, an arrow, Escape), one held with the left Alt, and one with a line that a person
-  wrote themselves go by the key map.
+  wrote themselves go by the key map. The keys that only some phones have (Menu, Edit, voice) are letters with Alt.
+- While the phone has the keyboard, the browser gets no key that types a character, and neither F5 nor F7, which do
+  nothing: a miss beside the phone's keys neither searches the page nor loads it again.
 - The keyboard's Shift, Ctrl and Chr go down on the phone with the key they are held for. The phone would keep a Shift
   that was tapped for the next letter.
 - The window's shortcuts come first, but for a key held with the phone's own Ctrl or Chr, where the phone has the key:
@@ -533,13 +538,11 @@ line presses the phone's key of its own name, so the map has no line for a figur
   it with them, and is laid over today's map (`ngfxe_app_model::keymap::kept`). When that is saved, the earlier file
   stays beside it as `keymap-before.ini`.
 - An open phone takes Tab and Escape too. Ctrl+K (⌘K) opens the page's commands from there.
-- On a phone without number keys (the Nokia 7710) the letters under `[keys]` count with Alt held, and none presses the
-  power key or a plug, which the menus have: a word typed by mistake presses nothing. Where the display takes a pen, the
-  hint line says once that the phone has no letter keys.
-- A phone that stands closed over its keyboard takes no letter: none of its cover's keys is one, and the key map's own
-  lines for them would press menus and calls. The hint line says to open it, and the bar's button for that is
-  filled meanwhile. Digits, `*` and `#` press the cover's keys, and so does a letter with a line that a person wrote
-  (`src/model/skin/inside.ts`).
+- No key has the power key, a charger, a headset, a cable or the SIM card: the menus have them, and a person may give
+  each a line. The hint line says once where a phone without letter keys is written on: with its number keys, or on its
+  display.
+- A phone that stands closed over its keyboard has the number keys of its cover. The hint line says to open it for a
+  letter, and the bar's button for that is filled meanwhile (`src/model/skin/inside.ts`).
 - F8 opens and closes a phone that opens, where the phone's key map leaves F8 free (`PHONE_PAGE_KEYS`).
 
 The page judges each key at once, to keep it from the browser (`@ngfxe/core`'s `keys.ts` and `typing.ts`), and the

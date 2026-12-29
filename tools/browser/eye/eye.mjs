@@ -277,8 +277,8 @@ const CODE = {
   right: "ArrowRight",
   send: "F3",
   end: "F4",
-  "#": "KeyH",
-  "*": "KeyS",
+  "#": "NumpadDivide",
+  "*": "NumpadMultiply",
   lsk: "Enter",
   rsk: "Backspace",
 };

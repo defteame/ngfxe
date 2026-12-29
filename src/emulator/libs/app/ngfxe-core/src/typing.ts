@@ -59,9 +59,12 @@ export interface Holds {
   third: boolean;
 }
 
-/** What the phone does with several of its keys that a sign stands for, by its name (`stroke::by_sign`): with the phone's
- *  Ctrl held plus and minus zoom. */
-export function strokeOfSign(sign: string, holds: Holds): string | undefined {
+/** What a sign stands for by itself, by its name (`stroke::by_sign`): on a phone's keyboard, held with `holds`, plus and
+ *  minus zoom with its Ctrl; on number keys (null) the key with the sign, and `+` the plus sign. */
+export function strokeOfSign(sign: string, holds: Holds | null): string | undefined {
+  if (holds === null) {
+    return sign === "+" ? "plus" : /^[0-9*#]$/.test(sign) ? sign : undefined;
+  }
   if (!holds.ctrl) {
     return undefined;
   }

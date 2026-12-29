@@ -102,6 +102,10 @@ impl Held {
     }
 }
 
+/// The keys that do nothing while the phone has the keyboard and that a page keeps from the browser, held with nothing:
+/// its reload and its caret browsing, which lie beside the phone's F4 and the page's own F6 and F8.
+pub const IDLE: [Code; 2] = [Code::F5, Code::F7];
+
 /// The keys a tap is judged by.
 #[derive(Clone, Copy)]
 pub struct TapKeys<'a> {

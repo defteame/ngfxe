@@ -25,15 +25,14 @@
 //! the keyboard's, and go before `[keys]`'s while a person reaches the key they name ([`KeyMap::lookup_reached`]); a
 //! text without that section has the built-in map's, so a map a person wrote for other phones types letters there too.
 //!
-//! A phone without number keys isn't typed on with the PC's keys, though its display may show a keyboard. There the
-//! built-in map's letters count with Alt held, and those for the power key and the plugs not at all ([`has_figures`]):
-//! a word typed by mistake would switch the phone off or take its SIM card out.
+//! No letter by itself presses a key of a phone without a keyboard, and none the power key or a plug, which the menus
+//! have: a word typed by mistake would switch the phone off or take its SIM card out. The keys that only some phones have
+//! are letters with Alt.
 //!
 //! One reader ([`parse`]), the page's, on both hosts: `[keys]` and `[keys.keyboard]`, then two sections for pages,
 //! `[keys.web]` (lines over `[keys]`) and `[shortcuts.web]` (the app's
 //! shortcuts, [`crate::shortcuts`], moved to other keys: `PC KEY = COMMAND`, [`crate::shortcuts::ShortcutCmd::name`]).
-//! The built-in map ships both ([`WEB_TEXT`]: Escape, F11 and F12 unbound; Ctrl+T, L, H, R, K, Pause and Alt+F4
-//! replaced). A map is refused, with the reason, when it binds a key the browser keeps ([`BROWSER_KEYS`]: a page never
+//! The built-in map ships both ([`WEB_TEXT`]: no line, and Ctrl+T, L, H, R, K, Pause and Alt+F4 replaced). A map is refused, with the reason, when it binds a key the browser keeps ([`BROWSER_KEYS`]: a page never
 //! sees Ctrl+N, Ctrl+T or Ctrl+W; Escape leaves full screen …) or one of the page's own shortcuts, so a key never does
 //! two things.
 
@@ -65,7 +64,7 @@ pub fn web_default_text() -> String {
 }
 
 /// The keys a browser keeps from a page (the web refuses a map that binds one, with the reason): those Chrome never
-/// hands a page (its tab and window keys), the window's Alt+F4, and the three the web's `[keys.web]` unbinds.
+/// hands a page (its tab and window keys), the window's Alt+F4, and the three that the browser needs itself.
 pub const BROWSER_KEYS: [(Code, Mods, &str); 13] = [
     (Code::Escape, Mods::NONE, "leaves full screen, which a page cannot stop"),
     (Code::Escape, Mods::SHIFT, "opens the browser's task manager"),
@@ -487,9 +486,6 @@ pub fn parse(text: &str, targets: Option<PhoneKeys<'_>>, macos: bool) -> Parsed 
             .extend(built_in.silent.iter().filter(|(keyboard, _)| *keyboard));
     }
     map.by_name(&p.silent, targets, |key| table.takes(key).is_some());
-    if targets.is_some_and(|t| !has_figures(t.phone)) {
-        letters_with_alt(&mut map, &table);
-    }
     let mut errors = p.errors;
     // a browser keeps Escape for its full screen alone, and there a keyboard's Esc has another key
     let keeps = |e: &Entry, keyboard: bool| {
@@ -538,41 +534,6 @@ pub fn parse(text: &str, targets: Option<PhoneKeys<'_>>, macos: bool) -> Parsed 
         errors,
         notes: p.notes,
     }
-}
-
-/// Whether a phone has number keys (a figure, star or hash), by its keys' names.
-#[must_use]
-pub fn has_figures(phone: &[&str]) -> bool {
-    phone.iter().any(|name| name.len() == 1)
-}
-
-/// The keys that a menu presses, plugs in and pulls out, too: no letter of the built-in map does on a phone without
-/// number keys.
-const IN_THE_MENUS: [&str; 6] = ["power", "charger", "headset", "hook", "usb", "simout"];
-
-/// The built-in map's letters under `[keys]`, for a phone without number keys: each counts with Alt held, but for the
-/// keys the menus have ([`IN_THE_MENUS`]), whose letters go. A person's own line stays as it is and goes before, as
-/// their shortcuts do (`table`).
-fn letters_with_alt(map: &mut KeyMap, table: &Table) {
-    let built_in = read(DEFAULT_TEXT, None).map.entries;
-    let theirs: Vec<KeySpec> = map.entries.iter().map(|e| e.key).collect();
-    map.entries.retain_mut(|e| {
-        let line = built_in.iter().find(|b| b.key == e.key);
-        let letter = e.key.mods == Mods::NONE && e.key.code.to_string().starts_with("Key");
-        // the phone's key for the line, or the one that stands in for it
-        let own = line.is_none_or(|b| {
-            let same = |name: &str| name.eq_ignore_ascii_case(&e.target);
-            !same(&b.target)
-                && !STAND_INS
-                    .iter()
-                    .any(|&(absent, other)| absent == b.target && same(other))
-        });
-        if own || !letter {
-            return true;
-        }
-        e.key.mods = Mods::ALT;
-        !IN_THE_MENUS.contains(&e.target.as_str()) && !theirs.contains(&e.key) && table.takes(e.key).is_none()
-    });
 }
 
 /// The phone key with a PC key's own name, by `[keys]` or (`keyboard`) by `[keys.keyboard]`, whose keys' names begin with
@@ -693,10 +654,11 @@ impl KeyMap {
     pub fn format(&self) -> String {
         let mut out = String::from("[keys]\n");
         for keyboard in [false, true] {
-            if keyboard && !self.keyboard.is_empty() {
+            let written = |e: &&Entry| e.line > 0;
+            if keyboard && self.keyboard.iter().any(|e| written(&e)) {
                 out.push_str("\n[keys.keyboard]\n");
             }
-            for e in self.section(keyboard).iter().filter(|e| e.line > 0) {
+            for e in self.section(keyboard).iter().filter(written) {
                 out.push_str(&format!("{} = {}\n", e.key, e.target));
             }
         }
@@ -732,7 +694,7 @@ mod tests {
         // the text a page writes as its `keymap.ini`, LF line ends: its SHA-256, pinned, so the map a new user gets
         // changes only on purpose, and the lines a release had go to `keymaps/earlier/` as they leave here
         let hex = ngfxe_digest::sha256_hex(web_default_text().as_bytes());
-        assert_eq!(hex, "53116ba1c58812d878910f85213a240300868f129757a435067a143574971303");
+        assert_eq!(hex, "259f60af4cc6785cbc59a9bb658c1e005570bf49417fc11a6218758dbaa115a1");
         let lf = DEFAULT_TEXT.replace("\r\n", "\n");
         let p = parse(&web_default_text(), None, false);
         assert!(p.is_ok() && p.notes.is_empty(), "{:?}", p.errors);
@@ -750,7 +712,7 @@ mod tests {
             "{head:?}"
         );
         assert!(head.iter().all(|l| l.chars().count() <= 80), "{head:?}");
-        assert!(p.map.len() >= 40);
+        assert!(written(&p.map) >= 20);
     }
 
     /// The lines of a text in a map, without the keys that go by their names.
@@ -928,10 +890,11 @@ mod tests {
     #[test]
     fn a_keyboards_lines_count_while_its_keys_are_reached() {
         let phone = [
-            "*",
+            "5",
             "lsk",
+            "menu",
             "charger",
-            "kb-s",
+            "kb-5",
             "kb-c",
             "kb-lshift",
             "cba1",
@@ -948,14 +911,15 @@ mod tests {
         assert!(p.is_ok() && p.notes.is_empty(), "{:?} {:?}", p.errors, p.notes);
         let at = |c, m, open: bool| {
             p.map
-                .lookup_reached(KeySpec::new(c, m), |t| open == !matches!(t, "*" | "lsk"))
+                .lookup_reached(KeySpec::new(c, m), |t| open == !matches!(t, "5" | "lsk"))
         };
         for (code, mods, open, closed) in [
-            (Code::KeyS, Mods::NONE, Some("kb-s"), Some("*")),
-            (Code::KeyS, Mods::SHIFT, Some("kb-s"), Some("*")),
+            (Code::Digit5, Mods::NONE, Some("kb-5"), Some("5")),
+            (Code::Digit5, Mods::SHIFT, Some("kb-5"), Some("5")),
             (Code::F1, Mods::NONE, Some("cba1"), Some("lsk")),
-            (Code::KeyC, Mods::NONE, Some("kb-c"), Some("charger")),
+            (Code::KeyC, Mods::NONE, Some("kb-c"), None),
             (Code::Digit1, Mods::ALT, Some("kb-program-1"), None),
+            (Code::KeyM, Mods::ALT, Some("menu"), Some("menu")),
             (Code::KeyS, Mods::ALT, None, None),
         ] {
             assert_eq!(at(code, mods, true), open, "{code}, open");
@@ -984,38 +948,35 @@ mod tests {
         );
     }
 
-    /// A phone without number keys (the Nokia 7710) isn't typed on: the built-in letters press its keys with Alt alone,
-    /// and none presses the power key or a plug, which the menus have; a person's own line stays.
+    /// No letter presses a key of a phone without a keyboard by itself, with number keys or without them (the Nokia 7710),
+    /// and none the power key or a plug, which the menus have; with Alt a letter presses a key that only some phones have.
+    /// A person's own line for a letter counts.
     #[test]
-    fn letters_press_nothing_by_themselves_on_a_phone_without_number_keys() {
-        let phone = ["power", "charger", "headset", "simout", "menu", "app1", "up", "select"];
+    fn letters_press_nothing_by_themselves() {
+        let phone = [
+            "1", "power", "charger", "headset", "hook", "simout", "menu", "app1", "up", "select",
+        ];
         let all = KeyMap::builtin();
         let lines = all.entries.iter().chain(&all.keyboard);
         let known: Vec<&str> = lines.map(|e| e.target.as_str()).collect();
-        let judged = |text: &str| {
+        let letters = |text: &str, mods| -> Vec<String> {
             let p = parse(text, Some(PhoneKeys::among(&phone, &known)), false);
             assert!(p.is_ok(), "{:?}", p.errors);
-            p.map
-        };
-        let map = judged(&web_default_text());
-        let letters = |map: &KeyMap, mods| -> Vec<String> {
             let codes = (b'A'..=b'Z').map(|c| format!("Key{}", char::from(c)).parse::<Code>().expect("a letter"));
-            let lines = codes.filter_map(|c| Some(format!("{c} {}", map.lookup(KeySpec::new(c, mods))?)));
+            let lines = codes.filter_map(|c| Some(format!("{c} {}", p.map.lookup(KeySpec::new(c, mods))?)));
             lines.collect()
         };
-        assert!(letters(&map, Mods::NONE).is_empty());
-        assert!(letters(&map, Mods::SHIFT).is_empty());
-        assert_eq!(letters(&map, Mods::ALT), ["KeyA app1", "KeyM menu"]);
-        for (code, key) in [(Code::ArrowUp, "up"), (Code::Enter, "select"), (Code::Space, "select")] {
-            assert_eq!(map.lookup(KeySpec::new(code, Mods::NONE)), Some(key));
-        }
-        // a line of the person's own, a letter's too, is as they wrote it
-        let own = judged(&web_default_text().replacen("P = power", "O = power", 1));
+        let today = web_default_text();
+        assert!(letters(&today, Mods::NONE).is_empty());
+        assert!(letters(&today, Mods::SHIFT).is_empty());
+        assert_eq!(letters(&today, Mods::ALT), ["KeyA app1", "KeyK hook", "KeyM menu"]);
+        let mapped = |name: &str| all.entries.iter().any(|e| e.target == name);
+        assert_eq!(
+            ["power", "charger", "headset", "usb", "simout", "hook"].map(mapped),
+            [false, false, false, false, false, true]
+        );
+        let own = format!("{today}\n[keys]\nO = power\n");
         assert_eq!(letters(&own, Mods::NONE), ["KeyO power"]);
-        // with one number key the letters are what they always were
-        let four = PhoneKeys::among(&["1", "power", "menu"], &known);
-        let p = parse(&web_default_text(), Some(four), false);
-        assert_eq!(letters(&p.map, Mods::NONE), ["KeyM menu", "KeyP power"]);
     }
 
     /// On a phone without a keyboard the section has no line left and says nothing. A person's map without it has the
@@ -1069,11 +1030,11 @@ mod tests {
     fn the_web_reads_its_sections_and_refuses_the_browsers_keys() {
         use crate::shortcuts::ShortcutCmd;
         let web = web_default_text();
-        // the sections' lines as read: three keys over `[keys]`, eight shortcuts moved
+        // the sections' lines as read: no key over `[keys]`, eight shortcuts moved
         let lines = read(&web, None);
         assert!(lines.errors.is_empty(), "{:?}", lines.errors);
-        assert_eq!((lines.web_keys.len(), lines.web_shortcuts.len()), (3, 8));
-        // laid: Escape, F11 and F12 unbound, the rest as `[keys]` has them, the shortcuts moved
+        assert_eq!((lines.web_keys.len(), lines.web_shortcuts.len()), (0, 8));
+        // laid: the keys as `[keys]` has them, the shortcuts moved
         let w = parse(&web, None, false);
         assert!(w.is_ok(), "{:?}", w.errors);
         assert_eq!(w.map, KeyMap::builtin(), "the built-in map is the web's");
@@ -1082,7 +1043,11 @@ mod tests {
         assert_eq!(w.map.lookup(spec(Code::F12, Mods::NONE)), None);
         assert_eq!(w.map.lookup(spec(Code::F4, Mods::NONE)), Some("end"));
         assert_eq!(w.map.lookup(spec(Code::NumpadMultiply, Mods::NONE)), Some("*"));
-        assert_eq!(written(&w.map), lines.map.len() - 3);
+        assert_eq!(written(&w.map), lines.map.len());
+        // a line over `[keys]`: a key bound, and one unbound
+        let over = parse(&format!("{web}\n[keys.web]\nF1 =\nF9 = lsk\n"), None, false).map;
+        assert_eq!(over.lookup(spec(Code::F1, Mods::NONE)), None);
+        assert_eq!(over.lookup(spec(Code::F9, Mods::NONE)), Some("lsk"));
         let alt_shift = Mods::ALT.with(Mods::SHIFT);
         assert_eq!(w.shortcuts.command(spec(Code::KeyT, alt_shift)), Some(ShortcutCmd::Sms));
         assert_eq!(w.shortcuts.command(spec(Code::KeyT, Mods::CTRL)), None);
@@ -1096,18 +1061,13 @@ mod tests {
             Some(ShortcutCmd::SnapSave)
         );
         assert_eq!(w.shortcuts.command(spec(Code::F4, Mods::ALT)), None);
-        // `keymap.ini` alone is refused: its Escape, F11 and F12, and the built-in shortcuts a page never sees (Ctrl+T,
-        // Alt+F4), each named with why
-        let refused = parse(DEFAULT_TEXT, None, false);
-        assert_eq!(refused.errors.len(), 5, "{:?}", refused.errors);
-        assert!(
-            refused
-                .errors
-                .iter()
-                .any(|e| e.contains("F12 opens the browser's developer tools"))
-        );
-        assert!(refused.errors.iter().any(|e| e.contains("Ctrl+T opens a new tab")));
-        assert_eq!(refused.errors.iter().filter(|e| e.starts_with("line ")).count(), 3);
+        // `keymap.ini` alone is refused: the built-in shortcuts that a page never sees (Ctrl+T, Alt+F4), each named with
+        // why, and with them a key of its own that the browser keeps
+        let refused = parse(&format!("{DEFAULT_TEXT}\n[keys]\nF12 = power\n"), None, false);
+        assert_eq!(refused.errors.len(), 3, "{:?}", refused.errors);
+        let said = |words: &str| refused.errors.iter().any(|e| e.contains(words));
+        assert!(said("F12 opens the browser's developer tools") && said("Ctrl+T opens a new tab"));
+        assert_eq!(refused.errors.iter().filter(|e| e.starts_with("line ")).count(), 1);
         // a line taking a key the browser never hands a page, or one of the web's own shortcuts
         let with_web = |keys: &str| {
             format!(

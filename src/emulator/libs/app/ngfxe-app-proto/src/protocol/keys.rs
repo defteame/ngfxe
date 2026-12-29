@@ -140,15 +140,16 @@ impl KeyBindings {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct KeyVerdict {
-    /// Keep the key from the browser (`preventDefault()`): a shortcut, a key the map binds pressed while the phone has
-    /// the keyboard, or the release of such a press (no other release).
+    /// Keep the key from the browser (`preventDefault()`): a shortcut; while the phone has the keyboard a key that the map
+    /// binds, one that types a character, and F5 and F7 (`ngfxe_app_model::tap::IDLE`); the release of such a press (no
+    /// other release).
     pub prevent: bool,
     /// The window shortcut it is, by name.
     pub shortcut: Option<String>,
     /// The phone commands it sends, in order.
     pub send: Vec<PhoneCommand>,
-    /// The character the key types, where the phone's keyboard lacks it; the combining acute for an accent key that
-    /// types nothing there. Omitted for every other key.
+    /// The character the key types, where the phone lacks it; the combining acute for an accent key that types nothing
+    /// there. Omitted for every other key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub lacks: Option<char>,

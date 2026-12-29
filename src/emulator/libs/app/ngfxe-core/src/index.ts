@@ -89,7 +89,7 @@ export {
 } from "./families.ts";
 export { dropEntries, filesOfDrop, walkEntries, type DroppedFile } from "./files.ts";
 export { reportOf } from "./report.ts";
-export { Held, claimedByPhone, modifierOf, onMac, reachedOn, shortcutOf, targetOf } from "./keys.ts";
+export { Held, modifierOf, onMac, reachedOn, targetOf, verdict } from "./keys.ts";
 export { ACCENT, bringsCtrl, characterOf, keyboardOn } from "./typing.ts";
 export { dimFactor, exactSize } from "./display.ts";
 export { glassOf, pictureSize } from "./glass.ts";

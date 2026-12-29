@@ -996,6 +996,138 @@ fn by_character_on_a_keyboard() -> Vec<Characters> {
     ]
 }
 
+/// On a phone with number keys, by the characters too.
+fn by_character() -> Vec<Characters> {
+    vec![
+        (
+            "number keys go by the sign that a key types, wherever the computer has it (US, German); with Shift no other \
+             sign counts by its place",
+            false,
+            false,
+            vec![
+                ("Digit5", true, Some('5')),
+                ("Digit5", false, None),
+                ("ShiftLeft", true, None),
+                ("Digit8", true, Some('*')),
+                ("Digit8", false, None),
+                ("Digit3", true, Some('#')),
+                ("Digit3", false, None),
+                ("Digit1", true, Some('!')),
+                ("Digit1", false, None),
+                ("ShiftLeft", false, None),
+                ("Backslash", true, Some('#')),
+                ("Backslash", false, None),
+                ("BracketRight", true, Some('+')),
+                ("BracketRight", false, None),
+            ],
+        ),
+        (
+            "a layout with the figures over its signs types them both ways (French)",
+            false,
+            false,
+            vec![
+                ("Digit1", true, Some('&')),
+                ("Digit1", false, None),
+                ("ShiftLeft", true, None),
+                ("Digit1", true, Some('1')),
+                ("Digit1", false, None),
+                ("ShiftLeft", false, None),
+            ],
+        ),
+        (
+            "the numeric keypad: / is the phone's # by its place, + its plus, and - nothing",
+            false,
+            false,
+            vec![
+                ("Numpad5", true, Some('5')),
+                ("Numpad5", false, None),
+                ("NumpadDivide", true, Some('/')),
+                ("NumpadDivide", false, None),
+                ("NumpadMultiply", true, Some('*')),
+                ("NumpadMultiply", false, None),
+                ("NumpadAdd", true, Some('+')),
+                ("NumpadAdd", false, None),
+                ("NumpadSubtract", true, Some('-')),
+                ("NumpadSubtract", false, None),
+            ],
+        ),
+        (
+            "letters and other signs press nothing, are said, and are not the browser's, which would search the page; \
+             Space has one place",
+            false,
+            false,
+            vec![
+                ("KeyS", true, Some('s')),
+                ("KeyS", false, None),
+                ("Slash", true, Some('/')),
+                ("Slash", false, None),
+                ("Equal", true, Some(ACCENT)),
+                ("Equal", false, None),
+                ("ShiftLeft", true, None),
+                ("Space", true, Some(' ')),
+                ("Space", false, None),
+                ("ShiftLeft", false, None),
+            ],
+        ),
+        (
+            "AltGr makes a sign of the phone's (Spanish), and leaves what makes none to the browser",
+            false,
+            false,
+            vec![
+                ("ControlLeft", true, None),
+                ("AltRight", true, None),
+                ("Digit3", true, Some('#')),
+                ("Digit3", false, None),
+                ("Digit2", true, Some('@')),
+                ("Digit2", false, None),
+                ("ControlLeft", false, None),
+                ("AltRight", false, None),
+            ],
+        ),
+        (
+            "with Ctrl a figure is not the phone's; with Alt a letter presses a key that some phones have",
+            false,
+            false,
+            vec![
+                ("ControlLeft", true, None),
+                ("Digit5", true, Some('5')),
+                ("Digit5", false, None),
+                ("ControlLeft", false, None),
+                ("AltLeft", true, None),
+                ("KeyM", true, None),
+                ("KeyM", false, None),
+                ("AltLeft", false, None),
+            ],
+        ),
+        (
+            "F5 and F7 do nothing and are not the browser's",
+            false,
+            false,
+            vec![
+                ("F5", true, None),
+                ("F5", false, None),
+                ("F7", true, None),
+                ("F7", false, None),
+                ("ControlLeft", true, None),
+                ("F5", true, None),
+                ("F5", false, None),
+                ("ControlLeft", false, None),
+            ],
+        ),
+        (
+            "a control has the keyboard: a character and F5 are not the phone's",
+            false,
+            true,
+            vec![
+                ("Slash", true, Some('/')),
+                ("Slash", false, None),
+                ("F5", true, None),
+                ("F5", false, None),
+            ],
+        ),
+    ]
+}
+
 /// The file [`TAP_CASES`] names.
 #[must_use]
 pub fn tap_cases() -> String {
@@ -1018,7 +1150,7 @@ pub fn tap_cases() -> String {
             edges.into_iter().map(edge).collect::<Vec<_>>(),
         )
     };
-    let characters = |(name, mac, text_focus, edges): Characters| {
+    let characters = |(name, mac, text_focus, edges): Characters, keyboard| {
         let edge = |(code, down, typed)| Edge {
             code,
             down,
@@ -1026,14 +1158,22 @@ pub fn tap_cases() -> String {
             text_focus,
             typed,
         };
-        (name, mac, true, true, edges.into_iter().map(edge).collect::<Vec<_>>())
+        (
+            name,
+            mac,
+            true,
+            keyboard,
+            edges.into_iter().map(edge).collect::<Vec<_>>(),
+        )
     };
     let cases = (by_place().into_iter().map(|p| plain(p, false)))
         .chain(by_place_on_a_keyboard().into_iter().map(|p| plain(p, true)))
-        .chain(by_character_on_a_keyboard().into_iter().map(characters))
+        .chain(by_character_on_a_keyboard().into_iter().map(|p| characters(p, true)))
+        .chain(by_character().into_iter().map(|p| characters(p, false)))
         .map(|(name, mac, phone, keyboard, edges)| {
             let b = if mac { &macos } else { &default };
-            let reached: &dyn Fn(&str) -> bool = &move |_| keyboard;
+            // a phone with a keyboard, or with number keys
+            let reached: &dyn Fn(&str) -> bool = &move |name| keyboard || name.len() == 1 || name == "plus";
             let phone_now = phone.then_some(reached);
             let signs = keyboard.then_some(Keyboard {
                 typing: &small.typing,

@@ -67,10 +67,15 @@ describe("the page's keys", () => {
     h.store.getState().closeDialog();
   });
 
-  it("leave an unbound key to the browser", () => {
-    const e = key(document.body, "F7", true);
-    expect(e.defaultPrevented).toBe(false);
-    key(document.body, "F7", false);
+  it("leave an unbound key to the browser, but for the reload and the caret browsing beside the phone's keys", () => {
+    const kept = (code: string, init: KeyboardEventInit = {}) => {
+      const down = key(document.body, code, true, init);
+      key(document.body, code, false, init);
+      return down.defaultPrevented;
+    };
+    expect(["F9", "F5", "F7"].map((code) => kept(code))).toEqual([false, true, true]);
+    expect(kept("Slash", { key: "/" })).toBe(true);
+    expect(h.store.getState().phone?.status.keys_down).toEqual([]);
   });
 
   it("carry the OS's repeat flag (the core drops the repeat)", () => {
@@ -170,7 +175,7 @@ describe("the page's keys", () => {
     }
   });
 
-  it("press the Menu, Edit and C keys on a phone that has them, never while a text field or a button has the keyboard", async () => {
+  it("press the Menu and C keys on a phone that has them, never while a text field or a button has the keyboard, and Edit with Alt", async () => {
     uninstall();
     const s = await started({ tickMs: 20, keys: ["menu", "edit", "clear"] });
     await s.store.getState().powerOn();
@@ -183,8 +188,8 @@ describe("the page's keys", () => {
       const button = document.createElement("button");
       document.body.append(field, button);
       for (const [code, name] of [
-        ["KeyM", "menu"],
-        ["KeyE", "edit"],
+        ["F10", "menu"],
+        ["ContextMenu", "menu"],
         ["Delete", "clear"],
       ] as const) {
         (document.activeElement as HTMLElement | null)?.blur();
@@ -199,6 +204,12 @@ describe("the page's keys", () => {
           key(at, code, false);
         }
       }
+      (document.activeElement as HTMLElement | null)?.blur();
+      key(document.body, "AltLeft", true);
+      expect(key(document.body, "KeyE", true).defaultPrevented).toBe(true);
+      expect(downs()).toEqual(["edit"]);
+      key(document.body, "KeyE", false);
+      key(document.body, "AltLeft", false);
     } finally {
       s.store.getState().closePhone();
       s.core.dispose();
@@ -373,23 +384,26 @@ describe("the page's keys", () => {
     });
   });
 
-  it("say once that a phone written on with a pen has no letter keys", () => {
-    vi.spyOn(h.core, "keyboard").mockReturnValue({ prevent: false, shortcut: null });
+  it("say where a phone without letter keys is written on, once, and that a sign isn't on its keys", () => {
     const show = vi.spyOn(h.store.getState(), "showNotice");
     const press = (code: string, init: KeyboardEventInit) => {
       key(document.body, code, true, init);
       key(document.body, code, false, init);
       return show.mock.lastCall?.[0].text;
     };
-    // a phone with number keys has its letters on them
-    expect(press("KeyF", { key: "f" })).toBeUndefined();
+    expect(press("Digit5", { key: "5" })).toBeUndefined();
+    expect(press("KeyF", { key: "f" })).toBe("This phone has no letter keys: write with its number keys");
+    expect(press("Slash", { key: "/" })).toBe("Not on this phone's keys");
+    press("KeyG", { key: "g" });
+    press("Comma", { key: "," });
+    expect(show).toHaveBeenCalledTimes(2);
+    show.mockClear();
     const { phone } = h.store.getState();
     if (!phone) throw new Error("no phone");
     const displays = phone.face.displays.map((d) => ({ ...d, touch: true }));
     h.store.setState({ phone: { ...phone, face: { ...phone.face, names: ["up", "select", "power"], displays } } });
-    expect(press("Digit5", { key: "5" })).toBeUndefined();
     expect(press("Enter", { key: "Enter" })).toBeUndefined();
-    expect(press("KeyC", { key: "c", ctrlKey: true })).toBeUndefined();
+    vi.spyOn(h.core, "keyboard").mockReturnValue({ prevent: true, shortcut: null, lacks: "p" });
     expect(press("KeyP", { key: "p" })).toBe("This phone has no letter keys: write on its display");
     press("KeyA", { key: "a" });
     expect(show).toHaveBeenCalledTimes(1);
@@ -444,25 +458,14 @@ describe("a phone's lid", () => {
 
   it("closed, keeps letters from the keys on its cover and says where they are typed; digits press them", async () => {
     const c = await lid("closed");
-    const press = vi.spyOn(c.core, "keyboard");
-    const downs = () => press.mock.calls.filter(([k]) => k.down).map(([k]) => [k.code, k.textFocus]);
-    tap("KeyQ", { key: "q" });
-    expect(downs()).toEqual([["KeyQ", true]]);
+    const downs = () => c.store.getState().phone?.status.keys_down.length;
+    key(document.body, "KeyQ", true, { key: "q" });
+    expect(downs()).toBe(0);
+    key(document.body, "KeyQ", false);
     expect(c.store.getState().notice).toMatchObject({ text: "Open the lid to type (F8)", error: false });
-    tap("Digit5", { key: "5" });
-    expect(downs().at(-1)).toEqual(["Digit5", false]);
-    c.core.dispose();
-  });
-
-  it("closed, leaves a letter that a person has a line for to its line", async () => {
-    const c = await lid("closed");
-    const map = c.store.getState().keymap;
-    if (map === null) throw new Error("no key map");
-    c.store.setState({ keymap: { ...map, own: ["KeyQ"] } });
-    const press = vi.spyOn(c.core, "keyboard");
-    tap("KeyQ", { key: "q" });
-    expect(press).toHaveBeenCalledWith(expect.objectContaining({ code: "KeyQ", down: true, textFocus: false }));
-    expect(c.store.getState().notice?.text).not.toBe("Open the lid to type (F8)");
+    key(document.body, "Digit5", true, { key: "5" });
+    expect(downs()).toBe(1);
+    key(document.body, "Digit5", false);
     c.core.dispose();
   });
 

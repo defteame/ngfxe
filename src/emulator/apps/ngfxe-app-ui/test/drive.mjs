@@ -1956,9 +1956,8 @@ export const PHONE_KEYS = {
   end: { code: "F4", key: "F4", windowsVirtualKeyCode: 115 },
   // the same key by the name the internet trial's steps give it
   hangup: { code: "F4", key: "F4", windowsVirtualKeyCode: 115 },
-  // the navigation key's centre (`Space = select`) and the power key (`P = power`), the built-in map's
+  // the navigation key's centre (`Space = select`)
   select: { code: "Space", key: " ", windowsVirtualKeyCode: 32 },
-  power: { code: "KeyP", key: "p", windowsVirtualKeyCode: 80 },
   // the volume key's upper half (`PageUp = volup`, both maps)
   volup: { code: "PageUp", key: "PageUp", windowsVirtualKeyCode: 33 },
   // the star key: the numeric keypad's * (both maps)
@@ -2097,7 +2096,7 @@ export async function runFor(p, ms) {
 }
 
 /** What presses phone key `name` and lets it go: its PC key, or a press on the phone's face where it has none (the Menu
- *  key, the navigation key's left and right). */
+ *  key, the power key). */
 async function pusher(p, name) {
   if (Object.hasOwn(PHONE_KEYS, name)) return (down) => key(p, PHONE_KEYS[name], down);
   const c = await keyCentre(p, name);

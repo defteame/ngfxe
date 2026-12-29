@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // e2e.mjs's `drawn-keys` scene: the phone of the die, drawn (Generic), every key of it on the front or an edge once and
 // pressed three ways: by the mouse and by a finger in its middle, and by its PC key of the built-in key map
-// (`@ngfxe/core`'s generated `tap-cases.json` holds it). Each time the machine has that key down and no other
-// (`keys_down`), the page draws it pressed, and nothing is down once let go. The power key comes last, tapped.
+// (`@ngfxe/core`'s generated `tap-cases.json` holds it), which every key but the power key has. Each time the machine has
+// that key down and no other (`keys_down`), the page draws it pressed, and nothing is down once let go. The power key
+// comes last, tapped.
 // `--camera KEY`: before that the phone's camera is opened by KEY where the computer has none or asks: the page's notice
 // of it stands over no key but the power key, and the phone moves neither as it comes nor as it goes.
 //
@@ -17,17 +18,22 @@ import { join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import { openCamera } from "./asks.mjs";
-import { drawnDown, key, keyCentre, powerOn, pressPhone, settledCentre, state } from "./drive.mjs";
+import { drawnDown, key, KEYS, keyCentre, powerOn, pressPhone, settledCentre, state } from "./drive.mjs";
 import { toGeneric } from "./fingers.mjs";
 
 /** The keys on no phone's front, by name: the menu has them. */
 const CONNECTORS = new Set(["charger", "headset", "hook", "usb", "simout"]);
 
-/** The built-in key map's PC keys (`KeyboardEvent.code`) that press phone key `name` alone. */
+/** The Alt key's bit in the key map's modifiers and in the DevTools' key events. */
+const ALT = { map: 4, event: 1 };
+
+/** The built-in key map's PC keys (`KeyboardEvent.code`) that press phone key `name` alone or with Alt (`alt`). */
 function pcKeys(name) {
   const cases = new URL("../../../libs/app/ngfxe-core/src/generated/tap-cases.json", import.meta.url);
   const { keys } = JSON.parse(readFileSync(cases, "utf8")).bindings.default;
-  return keys.filter((k) => k.target === name && k.mods === 0).map((k) => k.code);
+  return keys
+    .filter((k) => k.target === name && k.keyboard !== true && (k.mods === 0 || k.mods === ALT.map))
+    .map((k) => ({ code: k.code, alt: k.mods !== 0 }));
 }
 
 /** The names of the keys the machine has down. */
@@ -188,10 +194,21 @@ export async function drawnKeys({ page, importDie, steps, opt }) {
         () => p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger] }),
         () => p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }),
       ]);
-      const codes = pcKeys(name);
-      if (codes.length === 0) wrong.push({ key: name, pc: "no PC key" });
-      for (const code of codes) {
-        tries.push([code, () => key(p, { code, key: "" }, true), () => key(p, { code, key: "" }, false)]);
+      const pc = pcKeys(name);
+      if ((pc.length === 0) !== (name === "power")) wrong.push({ key: name, pc: pc.map((k) => k.code) });
+      for (const { code, alt } of pc) {
+        const mods = alt ? ALT.event : 0;
+        tries.push([
+          `${alt ? "Alt+" : ""}${code}`,
+          async () => {
+            if (alt) await key(p, KEYS.alt, true, mods);
+            await key(p, { code, key: "" }, true, mods);
+          },
+          async () => {
+            await key(p, { code, key: "" }, false, mods);
+            if (alt) await key(p, KEYS.alt, false);
+          },
+        ]);
       }
       for (const [by, down, up] of tries) {
         const w = await press(p, name, down, up);

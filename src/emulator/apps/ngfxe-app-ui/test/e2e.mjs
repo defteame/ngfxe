@@ -4917,7 +4917,7 @@ const TO_RADIO = {
 
 /** The headset and radio as a person works them (--die: a phone with a Pop-Port and an FM receiver; the phone's own DSP
  *  code): the basic headset chosen on the Configuration's Pop-Port (its icon shows), None chosen on Actions' Pop-Port
- *  and the headset plugged in again by J; then Radio, Up held for the search, and the station heard above −40 dBFS at
+ *  and the headset plugged in again there; then Radio, Up held for the search, and the station heard above −40 dBFS at
  *  the page's output, where the idle phone was silent. */
 async function test_headset() {
   const { b, p, errors } = await page({ dsp: null, preload: SOUND_TAP });
@@ -4973,15 +4973,15 @@ async function test_headset() {
       "the idle screen without the icon",
       { guest: 15000 },
     );
-    // in again: the keyboard's J, the phone's stage holding the keyboard
-    await p.eval(`document.querySelector("[data-phone-keys]").focus({ preventScroll: true })`);
-    const j = { code: "KeyJ", key: "j", windowsVirtualKeyCode: 74 };
-    await key(p, j, true);
-    await key(p, j, false);
+    // in again, by the same row
+    await menuSection(p, "actions");
+    await settledCentre(p, '[data-menu-group="connectors"] select[name="actions_pop_port"]');
+    await choose(p, "actions_pop_port", "headset");
+    await menuAway(p);
     const inAgain = await untilMachine(
       p,
       async () => (sameScreen(await screen(p), iconShown) ? true : null),
-      "the icon back after J",
+      "the icon back with the headset",
       { guest: 15000 },
     );
     // Radio, and its search up

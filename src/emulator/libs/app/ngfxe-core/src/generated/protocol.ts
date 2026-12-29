@@ -4189,8 +4189,9 @@ both?: string, };
  */
 export type KeyVerdict = {
 /**
- * Keep the key from the browser (`preventDefault()`): a shortcut, a key the map binds pressed while the phone has
- * the keyboard, or the release of such a press (no other release).
+ * Keep the key from the browser (`preventDefault()`): a shortcut; while the phone has the keyboard a key that the map
+ * binds, one that types a character, and F5 and F7 (`ngfxe_app_model::tap::IDLE`); the release of such a press (no
+ * other release).
  */
 prevent: boolean,
 /**
@@ -4202,8 +4203,8 @@ shortcut: string | null,
  */
 send: Array<PhoneCommand>,
 /**
- * The character the key types, where the phone's keyboard lacks it; the combining acute for an accent key that
- * types nothing there. Omitted for every other key.
+ * The character the key types, where the phone lacks it; the combining acute for an accent key that types nothing
+ * there. Omitted for every other key.
  */
 lacks?: string,
 /**
@@ -8017,18 +8018,6 @@ export type When = string;
 export const WEB_DEFAULT_KEYS: KeyBindings = {
   "keys": [
     {
-      "code": "KeyS",
-      "mods": 0,
-      "target": "*",
-      "text": "S"
-    },
-    {
-      "code": "KeyH",
-      "mods": 0,
-      "target": "#",
-      "text": "H"
-    },
-    {
       "code": "NumpadDivide",
       "mods": 0,
       "target": "#",
@@ -8077,58 +8066,16 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "text": "F3"
     },
     {
-      "code": "NumpadAdd",
-      "mods": 0,
-      "target": "send",
-      "text": "NumpadAdd"
-    },
-    {
       "code": "F4",
       "mods": 0,
       "target": "end",
       "text": "F4"
     },
     {
-      "code": "NumpadSubtract",
-      "mods": 0,
-      "target": "end",
-      "text": "NumpadSubtract"
-    },
-    {
-      "code": "KeyM",
-      "mods": 0,
-      "target": "menu",
-      "text": "M"
-    },
-    {
-      "code": "KeyE",
-      "mods": 0,
-      "target": "edit",
-      "text": "E"
-    },
-    {
       "code": "Delete",
       "mods": 0,
       "target": "clear",
       "text": "Delete"
-    },
-    {
-      "code": "KeyA",
-      "mods": 0,
-      "target": "app1",
-      "text": "A"
-    },
-    {
-      "code": "KeyB",
-      "mods": 0,
-      "target": "app2",
-      "text": "B"
-    },
-    {
-      "code": "KeyV",
-      "mods": 0,
-      "target": "voice",
-      "text": "V"
     },
     {
       "code": "PageUp",
@@ -8143,46 +8090,58 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "text": "PageDown"
     },
     {
+      "code": "KeyM",
+      "mods": 4,
+      "target": "menu",
+      "text": "Alt+M"
+    },
+    {
+      "code": "F10",
+      "mods": 0,
+      "target": "menu",
+      "text": "F10"
+    },
+    {
+      "code": "ContextMenu",
+      "mods": 0,
+      "target": "menu",
+      "text": "ContextMenu"
+    },
+    {
+      "code": "KeyE",
+      "mods": 4,
+      "target": "edit",
+      "text": "Alt+E"
+    },
+    {
+      "code": "KeyV",
+      "mods": 4,
+      "target": "voice",
+      "text": "Alt+V"
+    },
+    {
       "code": "KeyT",
-      "mods": 0,
+      "mods": 4,
       "target": "ptt",
-      "text": "T"
+      "text": "Alt+T"
     },
     {
-      "code": "KeyP",
-      "mods": 0,
-      "target": "power",
-      "text": "P"
+      "code": "KeyA",
+      "mods": 4,
+      "target": "app1",
+      "text": "Alt+A"
     },
     {
-      "code": "KeyC",
-      "mods": 0,
-      "target": "charger",
-      "text": "C"
-    },
-    {
-      "code": "KeyJ",
-      "mods": 0,
-      "target": "headset",
-      "text": "J"
+      "code": "KeyB",
+      "mods": 4,
+      "target": "app2",
+      "text": "Alt+B"
     },
     {
       "code": "KeyK",
-      "mods": 0,
+      "mods": 4,
       "target": "hook",
-      "text": "K"
-    },
-    {
-      "code": "KeyU",
-      "mods": 0,
-      "target": "usb",
-      "text": "U"
-    },
-    {
-      "code": "KeyI",
-      "mods": 0,
-      "target": "simout",
-      "text": "I"
+      "text": "Alt+K"
     },
     {
       "code": "Digit0",

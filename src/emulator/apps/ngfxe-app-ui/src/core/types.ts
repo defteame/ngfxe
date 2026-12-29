@@ -372,8 +372,6 @@ export interface KeymapInfo {
   notes: string[];
   /** Each phone key's PC keys, for people (`5`, `Numpad5`), by the phone key's name. */
   bindings: Record<string, string[]>;
-  /** The PC keys, by their codes, that have a line a person wrote. */
-  own: string[];
   /** How many PC keys the map binds. */
   bound: number;
 }
