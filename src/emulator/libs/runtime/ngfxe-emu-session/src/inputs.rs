@@ -175,9 +175,9 @@ pub struct SessionInputs {
     /// An earlier session's DSP translator profile (the node's `dsp_xlat_profile`, kept beside the phone): LLE mode's
     /// warm start, each of its blocks made at its first meeting. Not state.
     pub dsp_xlat_profile: Option<Vec<u8>>,
-    /// The node's speed switches (`PhoneIo::set_speed`; names from the node's `speed_switches`, such as `mcu-xlat`),
-    /// set in order after the build and the `--snapshot-in` restore, and again after every load. A name the node
-    /// refuses is the session's refusal. Not state.
+    /// The nodes' speed switches (`PhoneIo::set_speed`; names from a node's `speed_switches`, such as `mcu-xlat`),
+    /// set in order after the build and the `--snapshot-in` restore, and again after every load, each on every node
+    /// that has it. A name no node has is the session's refusal. Not state.
     pub speed: Vec<(String, bool)>,
     /// The host answers [`Event::SoundRequest`](ngfxe_emu_proto::api::Event::SoundRequest) with the built-in sounds
     /// (natively from the set's files, in the browser by fetching them), and the replay log's header names the set

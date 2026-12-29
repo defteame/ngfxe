@@ -12,7 +12,7 @@ use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
 use ngfxe_emu_session::dsp::{self, DspRequest};
 use ngfxe_emu_session::open::media::media_beside;
 use ngfxe_emu_session::open::program_asks;
-use ngfxe_emu_session::{GuestDuration, InputError, Session, SessionInputs};
+use ngfxe_emu_session::{GuestDuration, InputError, OpenError, Session, SessionInputs, XlatSlot, XlatStore};
 use ngfxe_emu_testkit::synthetic;
 
 /// The identity block of the modem's image: its version, its date, its designator.
@@ -28,19 +28,24 @@ fn image() -> Vec<u8> {
 
 /// `ngfxe run IMAGE`, interactive, the modem's DSP running its own code, with the snapshot `restore` (its bytes).
 fn open(restore: Option<Vec<u8>>) -> Session {
+    open_with(restore, SessionInputs::default()).unwrap_or_else(|e| panic!("{:?}", e.lines))
+}
+
+/// The same with the inputs `more` beside the image and the snapshot.
+fn open_with(restore: Option<Vec<u8>>, more: SessionInputs) -> Result<Session, OpenError> {
     let mut o = SessionOptions::default();
     o.media.image = Some(ImageSource::Firmware(HostPath(String::from("modem.img"))));
     o.run.interactive = true;
     o.machine.dsp = DspChoice::Lle;
     let mut inputs = SessionInputs {
         image: Some(Ok(image())),
-        ..SessionInputs::default()
+        ..more
     };
     if let Some(bytes) = restore {
         o.snapshots.restore = Some(HostPath(String::from("before.snap")));
         inputs.restore = Some(Ok(bytes));
     }
-    Session::open(o, inputs).unwrap_or_else(|e| panic!("{:?}", e.lines))
+    Session::open(o, inputs)
 }
 
 /// The lines a session printed since the last drain.
@@ -75,6 +80,60 @@ fn the_modem_s_image_starts_its_phone_with_an_empty_application_engine() {
     assert!(!lines.iter().any(|l| l.starts_with("absent")), "{lines:#?}");
     let _ = s.run(GuestDuration::Steps(4_000_000));
     assert!(s.steps() >= 4_000_000, "stopped at {}", s.steps());
+}
+
+/// A switch is the node's that has it, and a name neither has is refused with both nodes' names.
+#[test]
+fn each_node_has_its_speed_switches() {
+    let with = |speed: &[(&str, bool)]| {
+        let speed = speed.iter().map(|&(name, on)| (String::from(name), on)).collect();
+        open_with(
+            None,
+            SessionInputs {
+                speed,
+                ..SessionInputs::default()
+            },
+        )
+    };
+    let mut s = with(&[("mcu-xlat", false), ("quiet-access", false), ("mpu-xlat", true)])
+        .unwrap_or_else(|e| panic!("{:?}", e.lines));
+    let _ = s.run(GuestDuration::Steps(4_000_000));
+    let Err(e) = with(&[("no-such-switch", true)]) else {
+        panic!("a switch neither node has opened a session");
+    };
+    let said = e.lines.join("\n");
+    assert!(said.contains("mcu-xlat") && said.contains("quiet-access"), "{said}");
+}
+
+/// Both nodes' translators go from one session to the next as one value, and their records as one store; another
+/// build's is refused.
+#[test]
+fn both_nodes_translators_go_to_the_next_session() {
+    let inputs = |caches: XlatSlot, store: XlatStore| SessionInputs {
+        speed: vec![(String::from("mpu-xlat"), true)],
+        xlat_record: true,
+        xlat_caches: caches,
+        xlat_store: store,
+        ..SessionInputs::default()
+    };
+    let opened = |caches: &XlatSlot, store: XlatStore| {
+        open_with(None, inputs(caches.clone(), store)).unwrap_or_else(|e| panic!("{:?}", e.lines))
+    };
+    let mut s = opened(&XlatSlot::default(), XlatStore::default());
+    let _ = s.run(GuestDuration::Steps(4_000_000));
+    while s.xlat_settle(1_000_000) != 0 {}
+    assert_eq!(s.xlat_queued(), 0);
+    let store = s.xlat_store("a build").expect("its translators' store");
+    let slot = XlatSlot::of(s.take_xlat_caches().expect("its translators"));
+    for (build, taken) in [("a build", true), ("another", false)] {
+        let mut s = opened(&slot, XlatStore::of(store.clone(), build));
+        assert!(!slot.holds(), "the machine took them");
+        let lines = said(&mut s);
+        let line = lines.iter().find(|l| l.starts_with("store"));
+        let line = line.unwrap_or_else(|| panic!("no line on the store: {lines:#?}"));
+        assert_eq!(line.contains("the translators' store taken"), taken, "{line}");
+        let _ = s.run(GuestDuration::Steps(1_000_000));
+    }
 }
 
 /// As a die the image is the modem's NOR, and the board's other media lie beside it: the DiskOnChip's file, without

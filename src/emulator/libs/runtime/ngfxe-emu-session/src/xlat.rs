@@ -16,29 +16,104 @@
 //! later run of the same firmware and build takes ([`SessionInputs::xlat_store`]) under its key (the build, the
 //! machine's identity of its firmware, the target). Not state either: each block is checked by content at its first
 //! entry, and a store under another key is refused whole.
+//!
+//! A machine of more than one node has translators in each: what they give up goes as one value, each node's in its
+//! place ([`Each`]), and their stores as one store of the nodes' own ([`EACH_KIND`]).
 
 use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 
-use ngfxe_assembly::Assembled;
+use ngfxe_assembly::{AnyNode, Assembled};
 use ngfxe_emu_core::PhoneIo;
 use ngfxe_emu_core::XlatCaches;
-use ngfxe_emu_core::xlat::store::Key;
+use ngfxe_emu_core::xlat::store::{self, Key};
 
 use crate::{Session, SessionInputs};
 
-/// Puts the translators the inputs carry in the machine's step node in place of its own; translators the node takes
-/// none of go back in the slot. Then a store's records where the inputs hold one (a line through `say`: taken, or why
-/// not), and records kept from here on where asked.
+/// What the nodes of a machine of more than one gave up, by node.
+struct Each(Vec<Option<XlatCaches>>);
+
+impl Each {
+    /// As one value; `None` with nothing in it.
+    fn whole(self) -> Option<XlatCaches> {
+        let blocks = self.0.iter().flatten().map(XlatCaches::blocks).sum();
+        self.0
+            .iter()
+            .any(Option::is_some)
+            .then(|| XlatCaches::new(self, blocks))
+    }
+}
+
+/// The kind byte of a store of more than one node: each part a node's own store, its slot the node's place. A node's
+/// kind is never this.
+const EACH_KIND: u8 = 0xFF;
+
+/// Gives up the nodes' translators ([`PhoneIo::take_xlat_caches`]).
+fn take_caches(nodes: &mut [AnyNode]) -> Option<XlatCaches> {
+    match nodes {
+        [one] => PhoneIo::take_xlat_caches(one),
+        _ => Each(nodes.iter_mut().map(PhoneIo::take_xlat_caches).collect()).whole(),
+    }
+}
+
+/// Puts carried translators in the nodes, each in the one at its place, and one node's in the first. Gives back what no
+/// node takes.
+fn put_caches(nodes: &mut [AnyNode], c: XlatCaches) -> Option<XlatCaches> {
+    match c.open::<Each>() {
+        Ok(Each(mut each)) => {
+            for (n, c) in nodes.iter_mut().zip(&mut each) {
+                *c = c.take().and_then(|c| PhoneIo::put_xlat_caches(n, c).err());
+            }
+            Each(each).whole()
+        }
+        Err(c) => match nodes.first_mut() {
+            Some(n) => PhoneIo::put_xlat_caches(n, c).err(),
+            None => Some(c),
+        },
+    }
+}
+
+/// The nodes' store under `key` ([`PhoneIo::xlat_store`]).
+fn store_of(nodes: &[AnyNode], key: &Key) -> Option<Vec<u8>> {
+    if let [one] = nodes {
+        return PhoneIo::xlat_store(one, key);
+    }
+    let parts: Vec<(u8, Vec<u8>)> = (0..)
+        .zip(nodes)
+        .filter_map(|(i, n)| Some((i, PhoneIo::xlat_store(n, key)?)))
+        .collect();
+    (!parts.is_empty()).then(|| store::bytes(EACH_KIND, key, &parts))
+}
+
+/// Puts a store's records in the nodes' translators ([`PhoneIo::put_xlat_store`]). Of more than one node, one that
+/// takes its part is enough: another's translators start cold.
+fn put_store(nodes: &mut [AnyNode], bytes: &[u8], key: &Key) -> Result<(), &'static str> {
+    if let [one] = nodes {
+        return PhoneIo::put_xlat_store(one, bytes, key);
+    }
+    let mut taken = Err(store::NO_TRANSLATOR);
+    for (i, part) in store::parts(bytes, EACH_KIND, key)? {
+        let one = match nodes.get_mut(usize::from(i)) {
+            Some(n) => PhoneIo::put_xlat_store(n, part, key),
+            None => Err(store::DAMAGED),
+        };
+        taken = taken.or(one);
+    }
+    taken
+}
+
+/// Puts the translators the inputs carry in the machine's nodes in place of their own; translators no node takes go
+/// back in the slot. Then a store's records where the inputs hold one (a line through `say`: taken, or why not), and
+/// records kept from here on where asked.
 pub(crate) fn carry_in(a: &mut Assembled, inputs: &SessionInputs, say: &mut dyn FnMut(String)) {
-    let node = a.machine.step_node_mut();
+    let nodes = a.machine.nodes_mut();
     if let Some(c) = inputs.xlat_caches.take()
-        && let Err(c) = PhoneIo::put_xlat_caches(node, c)
+        && let Some(c) = put_caches(nodes, c)
     {
         inputs.xlat_caches.put(c);
     }
     if let Some((b, build)) = inputs.xlat_store.get() {
-        let taken = PhoneIo::put_xlat_store(node, b, &Key::new(build, &firmware_of(a.id.firmware)));
+        let taken = put_store(nodes, b, &Key::new(build, &firmware_of(a.id.firmware)));
         say(match taken {
             Ok(()) => alloc::format!(
                 "store     the translators' store taken: {} byte(s), each block compiled as its code is met and \
@@ -51,7 +126,9 @@ pub(crate) fn carry_in(a: &mut Assembled, inputs: &SessionInputs, say: &mut dyn 
         });
     }
     if inputs.xlat_record {
-        PhoneIo::set_xlat_recording(a.machine.step_node_mut(), true);
+        for n in nodes {
+            PhoneIo::set_xlat_recording(n, true);
+        }
     }
 }
 
@@ -66,13 +143,13 @@ impl Session {
     /// process or worker ([`SessionInputs::xlat_caches`]). The machine interprets after: the session is done with.
     /// `None` without translators.
     pub fn take_xlat_caches(&mut self) -> Option<XlatCaches> {
-        PhoneIo::take_xlat_caches(self.assembled.machine.step_node_mut())
+        take_caches(self.assembled.machine.nodes_mut())
     }
 
     /// The machine's translators' makings and compiles in flight.
     #[must_use]
     pub fn xlat_queued(&self) -> usize {
-        self.assembled.machine.nodes().first().map_or(0, PhoneIo::xlat_queued)
+        self.assembled.machine.nodes().iter().map(PhoneIo::xlat_queued).sum()
     }
 
     /// The store of the machine's translators' blocks (`ngfxe_emu_core::xlat::store`) as the build `build` writes it
@@ -82,18 +159,14 @@ impl Session {
     #[must_use]
     pub fn xlat_store(&self, build: &str) -> Option<Vec<u8>> {
         let key = Key::new(build, &firmware_of(self.assembled.id.firmware));
-        self.assembled
-            .machine
-            .nodes()
-            .first()
-            .and_then(|n| PhoneIo::xlat_store(n, &key))
+        store_of(self.assembled.machine.nodes(), &key)
     }
 
     /// How many records the machine's translators hold for its store ([`Session::xlat_store`]), counted without making
     /// it: a host writes the store again when it grew.
     #[must_use]
     pub fn xlat_records(&self) -> usize {
-        self.assembled.machine.nodes().first().map_or(0, PhoneIo::xlat_records)
+        self.assembled.machine.nodes().iter().map(PhoneIo::xlat_records).sum()
     }
 
     /// Waits up to `budget_us` microseconds for each translator's makings in flight (natively, on its compiler threads;
@@ -101,7 +174,8 @@ impl Session {
     /// and takes in what is done. Returns the makings still in flight: a host waits for them by calling again, its clock
     /// in hand.
     pub fn xlat_settle(&mut self, budget_us: u64) -> usize {
-        PhoneIo::xlat_settle(self.assembled.machine.step_node_mut(), budget_us)
+        let nodes = self.assembled.machine.nodes_mut().iter_mut();
+        nodes.map(|n| PhoneIo::xlat_settle(n, budget_us)).sum()
     }
 }
 

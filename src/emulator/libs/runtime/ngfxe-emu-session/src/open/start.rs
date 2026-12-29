@@ -95,13 +95,18 @@ fn taken_with_scenario(inputs: &SessionInputs) -> bool {
 /// The speed switch that turns a node's DSP translators on and off, where a node has one (the TIKU node's).
 const DSP_XLAT: &str = "dsp-xlat";
 
-/// Sets the node's speed switches ([`SessionInputs::speed`]) in order on the machine's step node, through
-/// `PhoneIo::set_speed`. The first name the node refuses gives the refusal.
+/// Sets the speed switches ([`SessionInputs::speed`]) in order on the machine's nodes, each on every node that has it,
+/// through `PhoneIo::set_speed`. The first name no node has gives the refusal.
 pub(crate) fn apply_speed(a: &mut Assembled, list: &[(String, bool)]) -> Result<(), String> {
-    let node = a.machine.step_node_mut();
+    let nodes = a.machine.nodes_mut();
     for (name, on) in list {
-        if !PhoneIo::set_speed(node, name, *on) {
-            let known = PhoneIo::speed_switches(node).join(", ");
+        let mut taken = false;
+        for n in &mut *nodes {
+            taken |= PhoneIo::set_speed(n, name, *on);
+        }
+        if !taken {
+            let known: Vec<&str> = nodes.iter().flat_map(PhoneIo::speed_switches).copied().collect();
+            let known = known.join(", ");
             return Err(format!(
                 "refusing speed switch `{name}`: the phone has no switch of that name (it has: {})",
                 if known.is_empty() { "none" } else { known.as_str() }
@@ -122,7 +127,7 @@ impl Session {
         Self::open_with_defaults(Box::new(o), inputs, false)
     }
 
-    /// Opens a phone for the app, including the assembled node's application speed defaults.
+    /// Opens a phone for the app, including the assembled nodes' application speed defaults.
     /// Explicit [`SessionInputs::speed`] settings take precedence. An instruction the
     /// application engine's DSP does not know the effect of is left out and logged ([`Switch::DspLeavesOut`]); every
     /// other opening ends the run there. A snapshot carries none of these settings, only how often one was left out.
@@ -140,10 +145,10 @@ impl Session {
             for n in b.assembled.machine.nodes_mut() {
                 let _ = n.set_switch(Switch::DspLeavesOut(true));
             }
-            // The same worker can run several kinds of phones. Only the assembled node supplies its defaults.
+            // The same worker can run several kinds of phones. Only the assembled nodes supply their defaults.
             // Keep the list on the usual path through validation, initial restore and later snapshot loads.
-            let node = b.assembled.machine.step_node_mut();
-            for &name in PhoneIo::app_speed_switches(node) {
+            let nodes = b.assembled.machine.nodes().iter();
+            for &name in nodes.flat_map(PhoneIo::app_speed_switches) {
                 if !inputs.speed.iter().any(|(given, _)| given == name) {
                     inputs.speed.push((String::from(name), true));
                 }
@@ -234,7 +239,7 @@ impl Session {
         restore_in(&o, inputs, &mut a, &mut drv, &mut h)?;
         // --- translators an earlier session gave up, in place of the machine's own (not state) -------------------------
         crate::xlat::carry_in(&mut a, inputs, &mut |l| h.always(l));
-        // --- the node's speed switches, the node built and restored --------------------------------------------------
+        // --- the nodes' speed switches, the machine built and restored -----------------------------------------------
         if let Err(why) = apply_speed(&mut a, &inputs.speed) {
             return Err(h.refuse(OpenStage::Build, ExitKind::Usage, why));
         }
