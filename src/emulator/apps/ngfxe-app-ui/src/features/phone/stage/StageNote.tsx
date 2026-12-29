@@ -6,7 +6,7 @@
 // (`./SoundNote.tsx`), and how it is held (`../closeup/TurnHint.tsx`). Its words stand over its buttons where the stage
 // is too narrow for one line.
 
-import { useContext, type ComponentProps, type ReactNode } from "react";
+import { useContext, useRef, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
@@ -17,6 +17,29 @@ import { NoteStripContext, type NoteRank } from "./NoteStrip";
 export interface NoteAct {
   readonly words: string;
   readonly act: () => void;
+}
+
+/** Its button, a bar's, as high as those of the bar under it: a finger has all of the strip's height. A note can come up
+ *  under the finger that holds the phone's power key: a press that began before the button was there is none of it. */
+function ActButton({ words, act }: NoteAct) {
+  const began = useRef(false);
+  return (
+    <Button
+      variant="secondary"
+      size="bar"
+      onPointerDown={() => {
+        began.current = true;
+      }}
+      onClick={(e) => {
+        // the keyboard's press is a click alone
+        const own = began.current || e.detail === 0;
+        began.current = false;
+        if (own) act();
+      }}
+    >
+      {words}
+    </Button>
+  );
 }
 
 /** `children`: the words, a refusal's (`alert`) read out at once; `acts`: their buttons, or `control`, one of its own;
@@ -62,11 +85,8 @@ export function StageNote({
       {control}
       {acts.length === 0 ? null : (
         <span className="flex items-center gap-1">
-          {acts.map(({ words, act }) => (
-            // a bar's button, as high as those of the bar under it: a finger has all of the strip's height
-            <Button key={words} variant="secondary" size="bar" onClick={act}>
-              {words}
-            </Button>
+          {acts.map((a) => (
+            <ActButton key={a.words} {...a} />
           ))}
         </span>
       )}

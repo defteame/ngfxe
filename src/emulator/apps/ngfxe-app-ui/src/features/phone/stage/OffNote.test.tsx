@@ -72,6 +72,23 @@ describe("a phone that was switched off", () => {
     expect(note()).toBeNull();
   });
 
+  it("stays off as the finger that held its power key lifts over the button that came up under it", async () => {
+    page(393, 700, true);
+    const h = await runningPhone("phone:everyday");
+    await holdPower(h);
+    const on = await screen.findByRole("button", { name: "Switch it on" }, SOON);
+    // the browser gives the click to what is there as the finger lifts, whatever the press began on
+    fireEvent.click(on, { detail: 1 });
+    expect(note()).not.toBeNull();
+    expect(status(h)?.powered).toBe(false);
+    fireEvent.pointerDown(on);
+    fireEvent.click(on, { detail: 1 });
+    expect(note()).toBeNull();
+    await waitFor(() => {
+      expect(status(h)?.powered).toBe(true);
+    }, SOON);
+  });
+
   it("is told of on a phone whose list switched it off, and at once when it is off again right after", async () => {
     const h = await runningPhone("phone:wide", { mock: { tickMs: 20, skins: "wide" } });
     const tap = (name: string) => {
