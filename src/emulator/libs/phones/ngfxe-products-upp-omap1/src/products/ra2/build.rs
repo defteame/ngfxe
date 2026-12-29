@@ -11,6 +11,7 @@ use ngfxe_desc::{
     FilePin, ImageRole, ImageVersion, LoaderPin, MailboxLayout, PackageForm, PackageRule, ProcedureId, SlotPath,
     SwVersion, Variant, VariantBy,
 };
+use ngfxe_parts::rx_tuning;
 
 /// What the 44.0 EMEA package says.
 const PACKAGE_READ: &str = "ngfxe:ngfxe-fw extract of RA-2_v_44.0_CCS_emea.exe (its InstallShield set, then its \
@@ -65,6 +66,8 @@ const LOADER: Fact<LoaderPin> = Fact::c(
 
 /// How a 9500's package is read: a Data Package whose product folder names four files per product code. The die is laid
 /// by `dct4-ape`: the modem's image on its NOR, the engine's three files on its DiskOnChip, by the chip's own loader.
+/// The modem's permanent memory is given the records its DSP needs and the phone does not write itself: the three bands'
+/// receive tuning, PM record 1's subs 0, 4 and 8, made from the emulated board ([`rx_tuning`]).
 pub(super) static PACKAGE: PackageRule = PackageRule {
     form: PackageForm::DataPackage,
     variant: VariantBy::ProductFile,
@@ -73,7 +76,13 @@ pub(super) static PACKAGE: PackageRule = PackageRule {
         "dct4-ape lays its die from the installer and the loader alone and reads no product file: whether the phone \
          would take one's records is not tried",
     ),
-    made: Fact::Unknown("no record is known to be missing: the modem starts on an empty permanent memory"),
+    made: Fact::d(
+        &rx_tuning::RX_TUNING,
+        "ngfxe:the die of 4.55.01, both processors running [C:run]: on an empty permanent memory the modem starts, \
+         but its receiver reads one good block of the cell's five and the phone finds no network; with the three \
+         records it is registered on the default cell 7 s after its phone part is switched on, takes a text and rings. \
+         They are RH-20's, for the same RF die, made from the emulated board's model (rx_tuning), no phone's own [D]",
+    ),
     settings: None,
     first_start: None,
     loader: Some(LOADER),

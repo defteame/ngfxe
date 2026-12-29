@@ -10,7 +10,7 @@
 //! | Step | The package | Here |
 //! |---|---|---|
 //! | 1 | the full factory set, ordered before the flashing (`FactorySetLevel=0`, `FactorySetEnabledBeforeFlash`) | not done (row `ngfxe-emu-factory::engine-first-start`) |
-//! | 2 | the modem's image (the product code's `[Flashing] ImageFile`) | deciphered, its checksum closed, and laid at its own address, the start of the board's NOR; the rest of the NOR is erased |
+//! | 2 | the modem's image (the product code's `[Flashing] ImageFile`) | deciphered, its checksum closed, and laid at its own address, the start of the board's NOR; behind it, in the modem's permanent memory, the records the package rule makes (`PackageRule::made`); the rest of the NOR is erased |
 //! | 3 | the engine's core, its variant and its user disk (`[ProductInfo] AdspSwId`, `AdspCpId`, `AdspCp2Id`), written by the chip maker's flash loader, which the flashing tool brings | written by that loader itself, run by the emulated engine alone with its chip erased (`ngfxe_emu_session::chip`): the 9300's packages hold the 9500's too, and the package rule names one (`PackageRule::loader`) |
 //! | 4 | the product code's restore: its product profile | not done (the same row) |
 //!
@@ -27,12 +27,13 @@ use ngfxe_emu_core::{Fidelity, Rung};
 use ngfxe_emu_proto::options::DspChoice;
 use ngfxe_emu_session::chip::{ChipFiles, LaidChip, lay_chip};
 use ngfxe_fw_core::Limits;
+use ngfxe_fw_facade::die::Nor;
 use ngfxe_fw_facade::phoenix::FlashFile;
 
 use super::dct4::{BEFORE_EXTRACT_MS, names};
 use crate::error::{FactoryError, Stage};
 use crate::host::{Host, Progress};
-use crate::inputs::{self, Files, Inputs, Members};
+use crate::inputs::{self, Files, Inputs, Members, Pmm};
 use crate::make::{self, Options, Say, Stages};
 use crate::recipe::{self, BuildRecipe, Library, Trust, installers};
 use crate::stamp::{BringupStamp, Key, LayStamp, Stamp, fingerprint};
@@ -98,8 +99,9 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         nai: None,
         pm: None,
         sw_type: None,
+        // laid in the modem's permanent memory with its image
+        made: rule.made.value().unwrap_or_default(),
         // nothing is started, so nothing is written through the phone
-        made: &[],
         settings: &[],
         first_start: &[],
         trust: build
@@ -130,11 +132,13 @@ impl Engine {
     }
 }
 
-/// `r`'s inputs: the modem's image, linked at the flash address `base`, and the engine's part.
+/// `r`'s inputs: the modem's image, linked at the flash address `base`, the store of the records its rule makes, for
+/// the board's own flash, and the engine's part.
 ///
 /// # Errors
 /// [`FactoryError::Failed`] at the inputs, naming the file: one that is not in the package, an image whose checksum
-/// does not close or that is linked elsewhere, a loader that is not the pinned one.
+/// does not close, that is linked elsewhere or that does not take the records on the board's flash, a loader that is
+/// not the pinned one.
 fn gather(r: &BuildRecipe, files: &Files, base: u32) -> Result<(Inputs, Engine), FactoryError> {
     let members = Members::open(r, files, false)?;
     let limits = Limits::default();
@@ -159,6 +163,9 @@ fn gather(r: &BuildRecipe, files: &Files, base: u32) -> Result<(Inputs, Engine),
         area: (l.pin.area.image, l.pin.area.raw),
         files: written,
     };
+    let sectors =
+        ngfxe_catalogue::media::flash_sectors(r.board).map_err(|why| FactoryError::failed(Stage::Inputs, why))?;
+    let pmm = inputs::store(r, &main.plain, None, sectors)?;
     let inp = Inputs {
         mcu: main.plain,
         mcu_how: main.how,
@@ -170,7 +177,7 @@ fn gather(r: &BuildRecipe, files: &Files, base: u32) -> Result<(Inputs, Engine),
         ppm_at: None,
         ucp_at: None,
         nai: None,
-        pmm: None,
+        pmm,
         before_extract_ms: BEFORE_EXTRACT_MS,
         before_extract_from: String::from("default"),
     };
@@ -200,11 +207,48 @@ fn lay_engine(r: &BuildRecipe, host: &dyn Host, e: &Engine) -> Result<LaidChip, 
     Ok(chip)
 }
 
-/// How the procedure makes a die ([`crate::ensure`]'s): the modem's image on its NOR, the engine's files on its
-/// DiskOnChip.
+/// The modem's NOR, `nor`, erased but for its image from the start and the store behind it.
 ///
 /// # Errors
-/// As [`gather`]'s and [`lay_engine`]'s; an image larger than the NOR; a cancelled build, at its next step.
+/// [`FactoryError::Failed`] at the lay: an image larger than the NOR, a store outside it or over the image.
+fn lay_modem(r: &BuildRecipe, inp: &Inputs, nor: Nor) -> Result<Vec<u8>, FactoryError> {
+    let failed = |why: String| FactoryError::failed(Stage::Lay, why);
+    let mut die = vec![0xFF; nor.size as usize];
+    let Some((image, rest)) = die.split_at_mut_checked(inp.mcu.len()) else {
+        return Err(failed(format!(
+            "{}: {} bytes on a NOR of {}",
+            r.mcu,
+            inp.mcu.len(),
+            nor.size
+        )));
+    };
+    image.copy_from_slice(&inp.mcu);
+    if let Some(p) = &inp.pmm {
+        let at = (p.base as usize)
+            .checked_sub(nor.base as usize)
+            .and_then(|off| off.checked_sub(inp.mcu.len()))
+            .and_then(|from| rest.get_mut(from..from.checked_add(p.flat.len())?))
+            .ok_or_else(|| {
+                failed(format!(
+                    "the permanent memory's {} is not behind the image on the NOR",
+                    store_text(p)
+                ))
+            })?;
+        at.copy_from_slice(&p.flat);
+    }
+    Ok(die)
+}
+
+/// Where a store lies, as the lay's stamp and its log line say it.
+fn store_text(p: &Pmm) -> String {
+    format!("0x{:08X} + {}", p.base, p.flat.len())
+}
+
+/// How the procedure makes a die ([`crate::ensure`]'s): the modem's image and its records on its NOR, the engine's
+/// files on its DiskOnChip.
+///
+/// # Errors
+/// As [`gather`]'s, [`lay_modem`]'s and [`lay_engine`]'s; a cancelled build, at its next step.
 pub(crate) fn build(
     r: &BuildRecipe,
     host: &dyn Host,
@@ -224,19 +268,21 @@ pub(crate) fn build(
         make::keep_mcu(host, b, &inp)?;
     }
     make::check_cancel(host, Stage::Lay)?;
-    let mut die = vec![0xFF; nor.size as usize];
-    let Some(at) = die.get_mut(..inp.mcu.len()) else {
-        return Err(FactoryError::failed(
-            Stage::Lay,
-            format!("{}: {} bytes on a NOR of {}", r.mcu, inp.mcu.len(), nor.size),
-        ));
-    };
-    at.copy_from_slice(&inp.mcu);
+    let die = lay_modem(r, &inp, nor)?;
+    let pmm_area = inp.pmm.as_ref().map(store_text).unwrap_or_default();
     say.line(format!(
-        "lay: the modem's image, 0x{:08X} + {}, on its NOR; the engine's {} on its DiskOnChip, by the chip's own loader",
+        "lay: the modem's image, 0x{:08X} + {}, on its NOR; {} made record(s) in its permanent memory, {}; the \
+         engine's {} on its DiskOnChip, by the chip's own loader",
         nor.base,
         inp.mcu.len(),
-        engine.files.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", "),
+        r.made.len(),
+        if pmm_area.is_empty() { "none laid" } else { &pmm_area },
+        engine
+            .files
+            .iter()
+            .map(|(n, _)| n.as_str())
+            .collect::<Vec<_>>()
+            .join(", "),
     ));
     let chip = lay_engine(r, host, &engine)?;
     let other = fingerprint(&chip.file);
@@ -257,7 +303,7 @@ pub(crate) fn build(
                 procedure: make::lay_label(PROCEDURE, REVISION),
                 window: String::from("none"),
                 content: engine.words(),
-                pmm_area: String::new(),
+                pmm_area,
                 sha256: die_sha,
             }),
             stage_a: None,
@@ -313,8 +359,64 @@ mod tests {
             assert!(!l.installer.is_empty() && l.files.len() == 3, "{}: {:?}", b.id, l.files);
             assert_eq!((r.ucp.as_str(), r.ppm.as_str(), &r.pm), ("", "", &None), "{}", b.id);
             assert!(r.key_fields().loader.is_some(), "{}", b.id);
+            // the records its rule makes, which its key names
+            let made = p
+                .package_of(b)
+                .and_then(|(_, rule)| rule.made.value())
+                .unwrap_or_default();
+            assert_eq!(
+                (r.made.len(), r.key_fields().made.is_some()),
+                (made.len(), !made.is_empty()),
+                "{}",
+                b.id
+            );
             assert_eq!(make::nor(&r).map(|n| n.size), Ok(4 << 20), "{}", b.id);
         }
         assert!(found > 0, "a build of the procedure");
+    }
+
+    /// The modem's NOR holds its image from the start and the store at its own address, erased between and behind; a
+    /// store that does not lie behind the image on the NOR is refused, and so is an image larger than the NOR.
+    #[test]
+    fn the_store_lies_behind_the_modem_s_image() {
+        let (p, b) = CATALOGUE
+            .builds()
+            .find(|(p, b)| p.package_of(b).is_some_and(|(_, rule)| rule.procedure == PROCEDURE))
+            .expect("a build of the procedure");
+        let r = recipe(p, b, &NoLibrary).expect("its recipe");
+        let nor = Nor {
+            base: 0x0100_0000,
+            size: 0x100,
+        };
+        let inp = |mcu: usize, pmm: Option<(u32, usize)>| Inputs {
+            mcu: vec![0x11; mcu],
+            mcu_how: inputs::McuHow::Corpus,
+            mcu_areas: Vec::new(),
+            ucp: Vec::new(),
+            content_image: None,
+            ppm: Vec::new(),
+            pack_files: (fingerprint(&[]), fingerprint(&[])),
+            ppm_at: None,
+            ucp_at: None,
+            nai: None,
+            pmm: pmm.map(|(base, len)| Pmm {
+                flat: vec![0x22; len],
+                base,
+            }),
+            before_extract_ms: 0,
+            before_extract_from: String::new(),
+        };
+        let die = lay_modem(&r, &inp(0x40, Some((0x0100_00C0, 0x20))), nor).expect("the lay");
+        let want = [vec![0x11; 0x40], vec![0xFF; 0x80], vec![0x22; 0x20], vec![0xFF; 0x20]].concat();
+        assert_eq!(die, want);
+        assert_eq!(lay_modem(&r, &inp(0x100, None), nor), Ok(vec![0x11; 0x100]));
+        for (mcu, pmm) in [
+            (0x101, None),
+            (0x40, Some((0x0100_003F, 1))),
+            (0x40, Some((0x0100_00F0, 0x11))),
+            (0x40, Some((0x00FF_FFFF, 1))),
+        ] {
+            assert!(lay_modem(&r, &inp(mcu, pmm), nor).is_err(), "{mcu:x} {pmm:x?}");
+        }
     }
 }

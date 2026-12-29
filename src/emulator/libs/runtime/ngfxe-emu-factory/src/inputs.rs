@@ -441,8 +441,14 @@ impl<'p> Members<'p> {
 }
 
 /// The store a recipe lays: the product file's records with what the SW-type rule adds; without a product file, the
-/// records the factory makes and the rule's record (either over an empty set); without any, none.
-fn store(r: &BuildRecipe, mcu: &[u8], pm: Option<&[u8]>) -> Result<Option<Pmm>, FactoryError> {
+/// records the factory makes and the rule's record (either over an empty set); without any, none. `sectors`: the erase
+/// sectors of the flash it is laid on, where the image's device record is chosen by them; none: its first record.
+pub(crate) fn store(
+    r: &BuildRecipe,
+    mcu: &[u8],
+    pm: Option<&[u8]>,
+    sectors: Vec<(u32, u32)>,
+) -> Result<Option<Pmm>, FactoryError> {
     if pm.is_none() && r.sw_type.is_none() && r.made.is_empty() {
         return Ok(None);
     }
@@ -453,6 +459,7 @@ fn store(r: &BuildRecipe, mcu: &[u8], pm: Option<&[u8]>) -> Result<Option<Pmm>, 
         sw_type: r.sw_type.map(|t| match t {
             SwTypeRule::FromImage => ngfxe_fw_facade::pm::SwType::Auto,
         }),
+        sectors,
         ..ngfxe_fw_facade::pm::ImportOptions::default()
     };
     let what = r.pm.as_deref().unwrap_or("the store without a product file");
@@ -605,7 +612,7 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
         }
         None => None,
     };
-    let pmm = store(r, &main.plain, files.pm.as_deref())?;
+    let pmm = store(r, &main.plain, files.pm.as_deref(), Vec::new())?;
     Ok(Inputs {
         mcu: main.plain,
         mcu_how: main.how,

@@ -4,6 +4,8 @@
 //! A die's base is where its package attaches (the UPP's chip select 0 decodes at the silicon's `flash_cs0`; a WD2
 //! bank, a TIKU or MAD2 flash interface names its base); its size comes from its NOR die's sector map.
 //!
+//! A die's erase sectors come from the same map ([`flash_sectors`]): what a phone's own store of records is laid in.
+//!
 //! The order is the board's: nodes, each node's parts, each part's points. A point whose base the descriptors do not
 //! give (an OMAP1 EMIFS chip select, a RAP memory interface, an unknown fact) is an error, never guessed.
 
@@ -11,7 +13,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use ngfxe_desc::{Attach, Board, FlashBase, Node, PartRef};
+use ngfxe_desc::{Attach, Board, FlashBase, Node, NorDie, Part, PartRef};
 
 /// One flash die as it decodes on its node's bus.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -53,25 +55,54 @@ pub fn flash_dies(board: &Board) -> Result<Vec<FlashDie>, String> {
 /// declared absent is read by.
 pub fn node_flash_dies(board: &Board, node: &Node) -> Result<Vec<FlashDie>, String> {
     let mut out = Vec::new();
-    for part in node.parts {
+    for (part, base, nor) in node_nors(node)? {
+        let bytes = nor.geometry.total_bytes.value().ok_or_else(|| {
+            format!(
+                "board {}: the size of the NOR die at 0x{base:08X} is not known",
+                board.id
+            )
+        })?;
+        out.push(FlashDie {
+            node: node.id,
+            refdes: part.refdes.value(),
+            base,
+            bytes,
+        });
+    }
+    Ok(out)
+}
+
+/// The NOR dies `node` fits, each with its part and its bus base.
+fn node_nors(node: &Node) -> Result<Vec<(&'static Part, u32, &'static NorDie)>, String> {
+    let mut out = Vec::new();
+    for &part in node.parts {
         for at in part.attach {
             let Some(base) = flash_base(node, at)? else { continue };
             let Some(PartRef::Mem(package)) = part.fit.default_part() else {
                 continue;
             };
             let Some(nor) = package.nor else { continue };
-            let bytes = nor.geometry.total_bytes.value().ok_or_else(|| {
+            out.push((part, base, nor));
+        }
+    }
+    Ok(out)
+}
+
+/// The erase sectors of every flash die the board fits, each one's bus address and length, by the die's sector map;
+/// `Err` names a die whose base or map the descriptors do not give.
+pub fn flash_sectors(board: &Board) -> Result<Vec<(u32, u32)>, String> {
+    let mut out = Vec::new();
+    for node in board.nodes {
+        for (_, base, nor) in node_nors(node)? {
+            let regions = nor.geometry.regions.value().ok_or_else(|| {
                 format!(
-                    "board {}: the size of the NOR die at 0x{base:08X} is not known",
+                    "board {}: the sectors of the NOR die at 0x{base:08X} are not known",
                     board.id
                 )
             })?;
-            out.push(FlashDie {
-                node: node.id,
-                refdes: part.refdes.value(),
-                base,
-                bytes,
-            });
+            for r in regions {
+                out.extend((0..r.count).map(|n| (base + r.first_off + n * r.sector_bytes, r.sector_bytes)));
+            }
         }
     }
     Ok(out)
@@ -80,6 +111,31 @@ pub fn node_flash_dies(board: &Board, node: &Node) -> Result<Vec<FlashDie>, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The sectors of a registered board tile its dies: they follow each other from each die's base to its end.
+    #[test]
+    fn a_board_s_sectors_tile_its_dies() {
+        let mut boards = 0;
+        for b in crate::CATALOGUE.boards() {
+            let (Ok(dies), Ok(sectors)) = (flash_dies(b), flash_sectors(b)) else {
+                continue;
+            };
+            boards += 1;
+            let mut left = sectors.as_slice();
+            for d in &dies {
+                let mut at = d.base;
+                while at < d.base + d.bytes {
+                    let ((base, len), rest) = left.split_first().expect("a sector");
+                    assert_eq!((*base, *len > 0), (at, true), "{}: {d:?}", b.id);
+                    at += len;
+                    left = rest;
+                }
+                assert_eq!(at, d.base + d.bytes, "{}: {d:?}", b.id);
+            }
+            assert!(left.is_empty(), "{}: {left:x?}", b.id);
+        }
+        assert!(boards > 0, "a board with its sectors");
+    }
 
     /// Every registered board, of any family, has a die, each at a base its point gives ([`Attach::flash_base`]); a node
     /// its pairings declare absent is passed over.
