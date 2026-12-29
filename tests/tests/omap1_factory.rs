@@ -8,17 +8,25 @@
 //! of the 7710, `rm12-v02300`, from the 5.1 EMEA package alone. The modem's plaintext is the image the build's pins key.
 //! The modem's flash and the engine's DiskOnChip, written by the chip maker's own loader, are the ones recorded. Then
 //! the phone's first start: each press answered by another page, the phone at rest at the end and its modem's flash the
-//! die its build pins, to which a published image is held. A second make gives the same die. A few minutes each natively.
+//! die its build pins, to which a published image is held. A second make, by the apps' and the command line's way from
+//! files a person gives (`ngfxe_emu_factory::personal`), gives the same die; each file is known for what it is, and one
+//! missing is asked for by its phone's name. A few minutes each natively.
 //!
 //! No firmware byte is kept.
 
 use ngfxe_card::disk::Disk;
 use ngfxe_digest::sha256_hex;
+use ngfxe_emu_factory::inputs::Package;
 use ngfxe_emu_factory::procedure::dct4_ape;
-use ngfxe_emu_factory::{NoLibrary, Options, die_path, ensure, medium_path};
+use ngfxe_emu_factory::recipe::BuildRecipe;
+use ngfxe_emu_factory::support::FileRole;
+use ngfxe_emu_factory::{NoLibrary, Options, die_path, ensure, medium_path, personal, read_stamp};
 use ngfxe_testkit::Root;
 use ngfxe_testkit::trial::{root_or_skip, say};
 use ngfxe_tests::factory_host::MemHost;
+
+/// Files as a person gives them: each one's name and bytes.
+type Given = Vec<(String, Vec<u8>)>;
 
 /// A build's trial: what it is made from, and what its lay gives.
 struct Trial {
@@ -33,6 +41,10 @@ struct Trial {
     modem: &'static str,
     /// The engine's DiskOnChip as laid, by its raw contents, and how many of its 4,096 blocks hold something.
     chip: (&'static str, usize),
+    /// What a person reads of each package given, in the same order.
+    known: &'static [&'static str],
+    /// What a person reads who gives the phone's own package alone, where that is not enough.
+    asks: Option<&'static str>,
 }
 
 /// The 9500's: the core, the Euro English variant and its user disk; the loader from the 9300's package \[C:run:
@@ -46,6 +58,15 @@ const RA2: Trial = Trial {
     ],
     modem: "b48bf753463cf1908092702c9ca538b11100452ed272a41abf81d699ae93fe32",
     chip: ("e044bcf2c1d473bcd68f088abf61296604344b10e06efeb15d2da4c4205bc38e", 1142),
+    known: &[
+        "a data package installer (RA-2 MCU 05.22(07)); its flash loader is in a package of the Nokia 9300",
+        "a package of the Nokia 9300: the flash loader in it is needed beside the installer of the Nokia 9500 \
+         Communicator",
+    ],
+    asks: Some(
+        "The Nokia 9500 Communicator also needs the package of the Nokia 9300 for its flash loader: add \
+         RAE-6_ccs_apac_dp_v_1_0_MCUSW4_53.exe or RAE-6_ccs_euro_dp_v_1_2_MCUSW4_53.exe",
+    ),
 };
 
 /// The 7710's: the core, its user disk inside, and the Euro1 variant; the loader from the same package \[C:run:
@@ -56,6 +77,8 @@ const RM12: Trial = Trial {
     packages: &[("7710 RM-12.zip", "7710 RM-12/RM-12_DP_EMEA_v5.1.exe")],
     modem: "c0c60b1e4dd25b8e6b8ca3d8cd62c18dcb1ab804ff17e2ba3436dbc07d1d1496",
     chip: ("882b426cf4c9a65003578e45fa513c098b2fed3743fcec8dea13e63c7f175bdd", 942),
+    known: &["a data package installer (RM-12 MCU 04.10.0)"],
+    asks: None,
 };
 
 #[test]
@@ -70,10 +93,48 @@ fn the_7710s_first_build_is_laid_as_recorded_and_twice_the_same() {
     laid_as_recorded_and_twice_the_same(&RM12);
 }
 
-/// Makes `t`'s build twice through the factory's entry and holds both to the record and to each other.
-fn laid_as_recorded_and_twice_the_same(t: &Trial) {
-    let (test, build) = (t.test, t.build);
-    let r = ngfxe_emu_factory::recipe(build, &NoLibrary).expect("its recipe, by name");
+#[test]
+#[ignore = "a firmware trial: the 9500's and the 7710's packages from NGFXE_FIRMWARES"]
+fn each_package_is_known_and_one_missing_is_asked_for() {
+    let test = "omap1_factory::each_package_is_known_and_one_missing_is_asked_for";
+    for t in [&RA2, &RM12] {
+        let Some((r, firmwares)) = packages(test, t) else {
+            return;
+        };
+        // under names that say nothing: a file is known by what it holds
+        let given: Given = (firmwares.iter().enumerate())
+            .map(|(n, (_, b))| (format!("{n}.exe"), b.clone()))
+            .collect();
+        let known: Vec<_> = given.iter().map(|(n, b)| personal::identify(n, b)).collect();
+        assert_eq!(known.iter().map(|i| i.what.as_str()).collect::<Vec<_>>(), t.known);
+        let roles = [Some(FileRole::Installer), Some(FileRole::LoaderPackage)];
+        for (i, role) in known.iter().zip(roles) {
+            assert_eq!((i.role, i.builds.as_slice()), (role, &[t.build.to_owned()][..]));
+        }
+        assert!(known[0].loader_of.is_empty());
+        // the packages in either order; the phone's own alone; the other phone's alone
+        let laid = |files: &[(String, Vec<u8>)]| personal::packages(&r, files).map(|(_, p)| p);
+        let turned: Vec<_> = given.iter().rev().cloned().collect();
+        for files in [&given, &turned] {
+            let p = laid(files).expect("all given");
+            assert_eq!(p.package, Package::One(given[0].1.clone()));
+            assert_eq!(p.loader.is_some(), given.len() == 2);
+        }
+        assert_eq!(laid(&given[..1]).err().as_deref(), t.asks);
+        if let Some(other) = given.get(1) {
+            let why = laid(std::slice::from_ref(other)).expect_err("no package of the phone's own");
+            assert!(why.ends_with(&r.installer), "{why}");
+            assert_eq!(known[1].loader_of, [t.build]);
+        }
+        say(&format!("{test}: {}: {:#?}", t.build, t.known));
+    }
+    say(&format!("{test}: PASS"));
+}
+
+/// `t`'s recipe by name, and the packages it asks for, in its order, from the shelf; `None` where one is not there
+/// (said).
+fn packages(test: &str, t: &Trial) -> Option<(BuildRecipe, Given)> {
+    let r = ngfxe_emu_factory::recipe(t.build, &NoLibrary).expect("its recipe, by name");
     assert_eq!(r.procedure, dct4_ape::PROCEDURE);
     let mut names = vec![r.installer.clone()];
     names.extend(r.loader.as_ref().map(|l| l.installer.clone()));
@@ -83,27 +144,44 @@ fn laid_as_recorded_and_twice_the_same(t: &Trial) {
         t.packages.len(),
         "{test}: the packages asked for: {names:?}"
     );
-    let mut firmwares = std::collections::BTreeMap::new();
+    let mut firmwares = Vec::new();
     for (name, (shelf, member)) in names.into_iter().zip(t.packages.iter().copied()) {
-        let Some(root) = root_or_skip(test, Root::Firmwares, shelf) else {
-            return;
-        };
+        let root = root_or_skip(test, Root::Firmwares, shelf)?;
         let bytes = ngfxe_testkit::files::zip_member(&root.path(shelf), member)
             .unwrap_or_else(|e| panic!("{test}: {shelf}!{member}: {e}"));
-        firmwares.insert(name, bytes);
+        firmwares.push((name, bytes));
     }
+    Some((r, firmwares))
+}
+
+/// Makes `t`'s build twice, through the factory's entry and from the files as a person gives them, and holds both to
+/// the record and to each other.
+fn laid_as_recorded_and_twice_the_same(t: &Trial) {
+    let (test, build) = (t.test, t.build);
+    let Some((r, firmwares)) = packages(test, t) else {
+        return;
+    };
     let (_, b) = ngfxe_catalogue::CATALOGUE.build(build).expect("the build");
     let key = b.key().expect("its key");
     // the lay before the first start, among the stages' files
     let work = |name: &str| format!("{}work/{name}", die_path(build).trim_end_matches("final.nor"));
-    let mut dies = Vec::new();
-    for make in ["made", "made again"] {
-        let host = MemHost {
-            firmwares: firmwares.clone(),
-            ..MemHost::default()
-        };
+    let (mut dies, mut laid) = (Vec::new(), None);
+    for (make, given) in [("made", false), ("made again, from the files given", true)] {
         let started = std::time::Instant::now();
-        let s = ensure(&r, &host, &Options::default()).expect("the die made").stamp;
+        let (host, s) = if given {
+            let host = MemHost::default();
+            let built = personal::build_given(build, firmwares.clone(), &host).expect("the die made");
+            assert!(built.reference && !built.cached, "{test}: {make}: {built:?}");
+            let s = read_stamp(&host, build).expect("its stamp");
+            (host, Box::new(s))
+        } else {
+            let host = MemHost {
+                firmwares: firmwares.iter().cloned().collect(),
+                ..MemHost::default()
+            };
+            let s = ensure(&r, &host, &Options::default()).expect("the die made").stamp;
+            (host, s)
+        };
         say(&format!("{test}: {make} in {:.1?}", started.elapsed()));
         assert_eq!(
             (s.mcu.image.size, s.mcu.image.sha256.as_str()),
@@ -114,24 +192,29 @@ fn laid_as_recorded_and_twice_the_same(t: &Trial) {
             panic!("{test}: {make}: one medium beside the die: {:?}", s.die.media);
         };
         let cache = host.cache.lock().expect("the host's files");
-        let nor = &cache[&work("laid.nor")];
-        let chip = Disk::open(&cache[&work("laid.nand")]).expect("the DiskOnChip as laid");
-        let held = (0..chip.blocks()).filter(|n| chip.block(*n).is_some()).count();
-        let got = (sha256_hex(&chip.raw()).to_string(), held);
-        say(&format!(
-            "{test}: {make}: the modem's flash {}, the chip {got:?}",
-            sha256_hex(nor)
-        ));
-        assert_eq!(
-            sha256_hex(nor).to_string(),
-            t.modem,
-            "{test}: {make}: the modem's flash"
-        );
-        assert_eq!((got.0.as_str(), got.1), t.chip, "{test}: {make}: the DiskOnChip");
+        // a build from a person's files keeps no stage's files: its phone is held to the first one below
+        if !given {
+            let nor = &cache[&work("laid.nor")];
+            let chip = Disk::open(&cache[&work("laid.nand")]).expect("the DiskOnChip as laid");
+            let held = (0..chip.blocks()).filter(|n| chip.block(*n).is_some()).count();
+            let got = (sha256_hex(&chip.raw()).to_string(), held);
+            say(&format!(
+                "{test}: {make}: the modem's flash {}, the chip {got:?}",
+                sha256_hex(nor)
+            ));
+            assert_eq!(
+                sha256_hex(nor).to_string(),
+                t.modem,
+                "{test}: {make}: the modem's flash"
+            );
+            assert_eq!((got.0.as_str(), got.1), t.chip, "{test}: {make}: the DiskOnChip");
+            laid = Some(chip);
+        }
+        let chip = laid.as_ref().expect("the lay before the first start");
         let f = s.first_start.as_ref().expect("its first start, each press answered");
         assert_eq!(f.keys as usize, r.first_start.len(), "{test}: {make}: every press made");
         let phone = Disk::open(&cache[&medium_path(build, &medium.slot)]).expect("the DiskOnChip's file");
-        let changed = phone.changed(&chip).count();
+        let changed = phone.changed(chip).count();
         assert!(changed > 0, "{test}: {make}: the first start wrote on the DiskOnChip");
         let die = (
             f.off_at,
