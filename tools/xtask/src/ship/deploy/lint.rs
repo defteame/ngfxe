@@ -21,7 +21,8 @@
 //! - A job holding the signing key (`secrets.NGFXE_REGISTRY_KEY`) runs no program out of the runner's temporary folder
 //!   but the tools job's xtask ([`signing_programs`]): a program fetched in the job shares the runner with the step
 //!   that signs.
-//! - A GitHub Release is looked up first, then edited (`--draft=false`) or made, never a draft; uploads `--clobber`.
+//! - A GitHub Release is looked up first, then edited or made, a new one as a draft; uploads `--clobber`; the job's
+//!   last `gh release` command publishes it (`--draft=false`), when its files are there.
 //! - A run that publishes the gateway waits on its deployment (`deploy/argocd/wait.mjs`) before any GitHub Release;
 //!   that job holds its Argo CD and Access tokens alone, writes nothing, builds nothing and uses only checkout.
 //! - Clean logs, which are public: no `vars.CLOUDFLARE_ACCOUNT_ID`; a presigned link masked; no remote log printed
@@ -1243,7 +1244,8 @@ fn other_secret(l: &str) -> bool {
 }
 
 /// What a job that makes a GitHub Release does wrong: it makes one without editing the one its tag may
-/// have already, it makes or keeps a draft, or it uploads a file a rerun finds there already without `--clobber`.
+/// have already, it shows one before its files are there or leaves it a draft, or it uploads a file a rerun finds there
+/// already without `--clobber`.
 fn github_release(lines: &[&str]) -> Vec<String> {
     // a command continued over lines (`\` at a line's end) read as one
     let text = lines.join("\n").replace("\\\n", " ");
@@ -1263,20 +1265,26 @@ fn github_release(lines: &[&str]) -> Vec<String> {
     }
     for c in &commands {
         let words: Vec<&str> = c.split_whitespace().collect();
-        if (c.contains("gh release create") || c.contains("gh release edit"))
-            && words
-                .iter()
-                .any(|w| *w == "-d" || (w.starts_with("--draft") && *w != "--draft=false"))
-        {
-            out.push(format!("makes a draft (`{c}`)"));
-        }
-        if c.contains("gh release edit") && !words.contains(&"--draft=false") {
-            out.push(format!("may leave a draft unpublished: no `--draft=false` (`{c}`)"));
+        if c.contains("gh release create") && !words.iter().any(|w| matches!(*w, "-d" | "--draft")) {
+            out.push(format!(
+                "shows a GitHub Release before its files are there: no `--draft` (`{c}`)"
+            ));
         }
         if c.contains("gh release upload") && !words.contains(&"--clobber") {
             out.push(format!(
                 "uploads without `--clobber`, which a rerun's upload of the same name refuses (`{c}`)"
             ));
+        }
+    }
+    let publishes = |c: &str| c.contains("gh release edit") && c.split_whitespace().any(|w| w == "--draft=false");
+    if has("gh release create") {
+        let last = commands.last().is_some_and(|c| publishes(c));
+        if !last || commands.iter().filter(|c| publishes(c)).count() != 1 {
+            out.push(
+                "publishes its GitHub Release before its files are up, or leaves it a draft: its last `gh release` \
+                 command, and no other, is the `edit` with `--draft=false`"
+                    .to_owned(),
+            );
         }
     }
     out
@@ -1440,23 +1448,34 @@ mod tests {
     }
 
     #[test]
-    fn a_github_release_found_made_is_edited_never_made_twice_nor_a_draft() {
+    fn a_github_release_found_made_is_edited_and_a_new_one_shown_with_its_files() {
         let check = |text: &str| github_release(&text.lines().collect::<Vec<_>>());
         let good = "      - run: |\n          if found=$(gh release view \"$TAG\" --json tagName 2>&1); then\n            gh \
-                    release edit \"$TAG\" --title t --notes-file n \\\n              --draft=false --prerelease=false\n          \
+                    release edit \"$TAG\" --title t --notes-file n\n          \
                     elif [[ \"$found\" == *\"release not found\"* ]]; then\n            gh release create \"$TAG\" \
-                    --verify-tag --title t \\\n              --notes-file n\n          fi\n          # gh release \
-                    upload, a comment\n          gh release upload \"$TAG\" --clobber f\n";
+                    --draft --verify-tag --title t \\\n              --notes-file n\n          fi\n          # gh release \
+                    upload, a comment\n          gh release upload \"$TAG\" --clobber f\n          gh release edit \
+                    \"$TAG\" --draft=false --prerelease=false\n";
         assert!(check(good).is_empty(), "{:?}", check(good));
         // made alone: a release its tag has already (GitHub's page, a rerun) fails it
         assert_eq!(
-            check("      - run: gh release create \"$TAG\" --verify-tag --title t\n").len(),
+            check(
+                "      - run: |\n          gh release create \"$TAG\" --draft --verify-tag --title t\n          gh release \
+                 edit \"$TAG\" --draft=false\n"
+            )
+            .len(),
             1
         );
-        // a draft made, or one left a draft
-        assert_eq!(check(&good.replace("--draft=false", "--draft")).len(), 2);
+        // shown at once, left a draft, or published before its files are up
+        assert_eq!(check(&good.replace("--draft --verify-tag", "--verify-tag")).len(), 1);
         assert_eq!(check(&good.replace(" --draft=false", "")).len(), 1);
-        assert_eq!(check(&good.replace("--verify-tag", "--verify-tag -d")).len(), 1);
+        assert_eq!(
+            check(&good.replace("--notes-file n\n          elif", "--draft=false\n          elif")).len(),
+            1
+        );
+        let (files, publish) = good.split_at(good.find("          gh release upload").unwrap());
+        let (upload, publish) = publish.split_at(publish.find("          gh release edit").unwrap());
+        assert_eq!(check(&format!("{files}{publish}{upload}")).len(), 1);
         // an upload a rerun's same names refuse
         assert_eq!(check(&good.replace("--clobber ", "")).len(), 1);
         // read from the workflow, by the job that holds the lines
@@ -1473,7 +1492,10 @@ mod tests {
         let mut r = Report::new("t");
         workflow(
             "release.yml",
-            &workflow_of("      - run: gh release create v1 --verify-tag\n"),
+            &workflow_of(
+                "      - run: |\n          gh release create v1 --draft --verify-tag\n          gh release edit v1 \
+                 --draft=false\n",
+            ),
             &re,
             &mut r,
         );
@@ -1498,7 +1520,7 @@ mod tests {
              ARGOCD_TOKEN: ${{{{ secrets.ARGOCD_TOKEN }}}}\n          ARGOCD_ACCESS_ID: ${{{{ secrets.ARGOCD_ACCESS_ID }}}}\n        \
              run: node deploy/argocd/wait.mjs\n  g:\n    needs: [p, w]\n    if: vars.NGFXE_ACTIONS == 'on'\n    \
              permissions:\n      contents: write\n    steps:\n      - run: |\n          gh release view v1 || true\n          \
-             gh release edit v1 --draft=false\n          gh release create v1 --verify-tag\n"
+             gh release create v1 --draft --verify-tag\n          gh release edit v1 --draft=false\n"
         );
         let check = |text: &str| {
             let mut r = Report::new("t");

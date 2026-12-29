@@ -780,12 +780,13 @@ jobs:
           fi
           notes="$RUNNER_TEMP/notes/notes.md"
           # The tag's release may exist already: made with the tag on GitHub's page, or by a run of this tag before
-          # (a rerun after a failure). It is edited then, never made twice; a draft is published; none is ever made.
+          # (a rerun after a failure). It is edited then, never made twice. A new one is a draft until its files are
+          # up: the last command publishes it, so nobody finds a release without its programs, or an update without
+          # its manifest.
           if found=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>&1); then
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "ngfxe $VERSION" --notes-file "$notes" \
-              --draft=false --prerelease=false
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "ngfxe $VERSION" --notes-file "$notes"
           elif [[ "$found" == *"release not found"* ]]; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "ngfxe $VERSION" \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "ngfxe $VERSION" \
               --notes-file "$notes"
           else
             echo "$found" >&2
@@ -805,3 +806,4 @@ jobs:
             fi
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP"/desktop/*
           fi
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false
