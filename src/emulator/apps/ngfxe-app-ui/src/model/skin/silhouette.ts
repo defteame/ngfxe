@@ -74,6 +74,14 @@ export function silhouetteOf(img: HTMLImageElement): Silhouette | null {
   }
 }
 
+/** The box of the whole phone in the picture, picture pixels: its left, top, right and bottom; null where there is none. */
+export function reachIn(s: Silhouette): [number, number, number, number] | null {
+  const [from, to] = [s.left.findIndex((v) => v !== null), s.left.findLastIndex((v) => v !== null)];
+  const at = (side: CaseSide) => edgeOf(s, side, 0, Infinity);
+  const [left, top, right] = [at("left"), at("top"), at("right")];
+  return from < 0 || left === null || top === null || right === null ? null : [left, top, right, (to + 1) * s.step];
+}
+
 /** The outermost of the phone on `side` between two places along it, picture pixels; null where nothing of it is. */
 export function edgeOf(s: Silhouette, side: CaseSide, from: number, to: number): number | null {
   const seen = s[side]

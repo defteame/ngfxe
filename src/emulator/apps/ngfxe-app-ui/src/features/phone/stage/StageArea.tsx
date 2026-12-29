@@ -64,7 +64,7 @@ import {
 } from "../../../model/skin/scene";
 import { routeFor } from "../../../model/input/keyRoute";
 import { fitsBetween, realWithin, shownBetween, sizedByPose, type Measure } from "../../../model/skin/size";
-import { pillWays, withPills } from "../../../model/skin/edgePills";
+import { CLOSE_GAIN, pillWays, withPills, type Takes } from "../../../model/skin/edgePills";
 import { reachOf, type Reach } from "../../../model/skin/touch";
 import { midDrag, type Room, type RoomChange, SETTLE_MS, useStageRoom } from "../../../shared/layout/room";
 import {
@@ -318,8 +318,16 @@ export function StageArea({
   const room = useMemo(() => heldRoom(lies, free), [lies, free]);
   // the drawn phone's corners, the theme's: laid out again when the theme changes them
   const drawnCorner = useDrawnCorner();
-  // a pose as laid out: a picture's with the buttons beside its case (`../../../model/skin/edgePills.ts`)
+  // a pose as laid out: with the buttons beside its case (`../../../model/skin/edgePills.ts`), which one that is as large
+  // as a phone's window lets it be counts with itself
   const cases = useCases(presenter);
+  const takesIn = useCallback(
+    (p: number): Takes => {
+      if (!phoneShell || !fitsBetween(presenter.face, p)) return "crisp";
+      return presenter.face.poses[p]?.hold === "right" ? "over" : "close";
+    },
+    [phoneShell, presenter.face],
+  );
   const layPose = useCallback(
     (p: number, shown: readonly string[]) => (scale: number, dpr: number) =>
       withPills(
@@ -327,8 +335,9 @@ export function StageArea({
         presenter.face,
         room,
         cases,
+        takesIn(p),
       ),
-    [presenter, room, cases, drawnCorner],
+    [presenter, room, cases, drawnCorner, takesIn],
   );
   const layAt = useMemo(() => layPose(pose, views), [layPose, pose, views]);
   const sceneAt = useCallback((scale: number) => layAt(scale, room.dpr), [layAt, room.dpr]);
@@ -344,8 +353,8 @@ export function StageArea({
   // the ways that the buttons beside its case stand in: such a phone has the room for one at both ends
   const { across, down } = useMemo(() => pillWays(sceneAt(1)), [sceneAt]);
   const fitRoom = useMemo(
-    () => fitRoomOf(room, { beside, drawn, sideways, alone, phoneShell, across, down }),
-    [room, beside, drawn, sideways, phoneShell, alone, across, down],
+    () => fitRoomOf(room, { beside, drawn, sideways, alone, takes: takesIn(pose), across, down }),
+    [room, beside, drawn, sideways, alone, takesIn, pose, across, down],
   );
   // what floats on the stage, in its possible shapes, the first leaving every key and screen clear: nothing (the
   // controls are the bars'), except on a phone's window the hidden bar's tab and, on an upright one, the toasts' lane
@@ -359,9 +368,10 @@ export function StageArea({
         stowed,
         inset,
         rail,
-        sizes: { ...floaters, lane: toastLaneSizes() },
+        // beside a phone that takes all of the window a toast has the bar's band
+        sizes: { ...floaters, lane: takesIn(pose) === "crisp" ? toastLaneSizes() : null },
       }).map((set) => set.map((b) => heldBox(lies, free, b))),
-    [free, lies, floaters, inset, immersive.on, phoneShell, turned, stowed, rail],
+    [free, lies, floaters, inset, immersive.on, phoneShell, turned, stowed, rail, takesIn, pose],
   );
   // as large as every pose fits (each with its ticked views), so a phone keeps one size as it opens and closes; the
   // tallest pose decides, laid out below the least scale where even that overflows (`posesFit`), so at Fit the stage
@@ -387,9 +397,9 @@ export function StageArea({
   const betweenOf = useCallback(
     (at: FitRoom, crisp: PosesFit): PosesFit | null => {
       if (!fitsBetween(presenter.face, pose)) return null;
-      return betweenFit(at, layAt, crisp, corners);
+      return betweenFit(at, layAt, crisp, corners, takesIn(pose) === "crisp" ? undefined : CLOSE_GAIN);
     },
-    [presenter.face, pose, layAt, corners],
+    [presenter.face, pose, layAt, corners, takesIn],
   );
   const between = useMemo(() => betweenOf(fitRoom, posed), [betweenOf, fitRoom, posed]);
   const betweenSize = useMemo(
@@ -548,6 +558,9 @@ export function StageArea({
     [scene, room],
   );
   const larger = !stands.x || !stands.y;
+  // a case that runs over the stage's foot goes on under the glass's own room there (a home indicator's), where the
+  // stage ends at it: on a page that lies on its side
+  const under = scene.kept !== undefined && !larger && turned && lies === 0 && docks.bottom === 0;
   // the float shape shown: the first that leaves the keys and screens clear (none: the smallest); the handle apart
   const clearAt = larger ? 0 : corners.findIndex((set) => allClear(scene, room, set));
   const chosen = clearAt < 0 ? corners.length - 1 : clearAt;
@@ -649,6 +662,7 @@ export function StageArea({
                 "absolute inset-0 touch-pan-x touch-pan-y bg-stage",
                 sideways && !larger ? "overflow-hidden" : "overflow-auto",
               )}
+              style={under ? { bottom: "calc(-1 * var(--safe-bottom))" } : undefined}
               data-phone-scroll=""
               onClick={(e) => {
                 // the immersive view: a tap on the stage's ground (outside every key's area, not on a control) brings the
@@ -663,7 +677,10 @@ export function StageArea({
               }}
             >
               {/* the stage's lights stack here beneath the phone, clipped, so they never make the stage scroll */}
-              <div className="isolate flex min-h-full min-w-min flex-col items-center justify-center overflow-clip p-1">
+              <div
+                className="isolate flex min-h-full min-w-min flex-col items-center justify-center overflow-clip p-1"
+                style={under ? { paddingBottom: "calc(var(--spacing) + var(--safe-bottom))" } : undefined}
+              >
                 {/* the scene's box: the stage */}
                 <div
                   className="relative"

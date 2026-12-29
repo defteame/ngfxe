@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { askFrame, keepFrame, laidNow, pageTurned, UPRIGHT } from "@ngfxe/ui-kit/frame";
 import { runningPhone } from "../../../test/app";
+import { shownScene } from "../stage/SceneView";
 import type { Harness } from "../../../test/harness";
 import type { SkinRect, SkinView } from "../../../core/types";
 import { emptyStatus } from "../../../model/status/status";
@@ -292,9 +293,12 @@ describe("the display's words for the command keys", () => {
   /** A press of the display at each of its four words, of 200 lines 85 columns from its right edge. */
   const pressWords = (pointerType: "mouse" | "touch") => {
     const lcd = one("[data-phone-keys] [data-lcd]");
-    vi.spyOn(lcd, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 10, 640, 200));
-    for (const [i, y] of [25, 75, 125, 175].entries()) {
-      const at = { clientX: 10 + 600, clientY: 10 + y, pointerId: 20 + i, button: 0, pointerType };
+    const { x, y, w, h } = shownScene()?.scene.items[0]?.screens[0]?.box ?? { x: 0, y: 0, w: 0, h: 0 };
+    expect(w).toBeGreaterThan(0);
+    vi.spyOn(lcd, "getBoundingClientRect").mockReturnValue(new DOMRect(x, y, w, h));
+    for (const [i, line] of [25, 75, 125, 175].entries()) {
+      const place = { clientX: x + (600 / 640) * w, clientY: y + (line / 200) * h };
+      const at = { ...place, pointerId: 20 + i, button: 0, pointerType };
       fireEvent.pointerDown(lcd, at);
       fireEvent.pointerUp(lcd, at);
     }

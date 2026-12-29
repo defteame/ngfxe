@@ -97,6 +97,7 @@ export function genericPresenter(face: Face, skin: Skin | null): Presenter {
         const display = seenDisplay(face, pose);
         const d = genericLayout(face, pose, scale, dpr, corner);
         const [pw, ph] = displaySize(face, display, scale);
+        const slot = d.earpiece;
         items.push({
           device: PHONE,
           view: id,
@@ -118,6 +119,7 @@ export function genericPresenter(face: Face, skin: Skin | null): Presenter {
                 ],
           places: d.keys.map((x) => ({ key: x.key, shape: x.shape })),
           picture: null,
+          ...(slot && { marks: [{ x: slot.cx - slot.w / 2, y: slot.cy - slot.h / 2, w: slot.w, h: slot.h }] }),
         });
       }
       return { pose, scale, dpr, corner, ...row(items, 0) };

@@ -95,6 +95,8 @@ export interface SceneItem {
   places: Place[];
   /** A picture's laying (null: a drawing). */
   picture: Picture | null;
+  /** The phone itself, where the picture was read for it (`./edgePills.ts`'s `Close`). */
+  reach?: Box;
 }
 
 /** The scene: its items in a row, the box holding them and the anchor item everything is laid out from. */
@@ -110,6 +112,10 @@ export interface Scene {
   h: number;
   items: SceneItem[];
   anchor: number;
+  /** A button beside the case has not the room for its sign: too large for a fit. */
+  cramped?: boolean;
+  /** What of it has to stand in the stage, where its case runs over the stage's edges (none: all of it, `standing`). */
+  kept?: Box;
 }
 
 /** What is under the pointer: a device's key, or a move to a pose. */
@@ -215,6 +221,7 @@ export function shifted(item: SceneItem, dx: number, dy: number): SceneItem {
     ...item,
     box: b(item.box),
     body: b(item.body),
+    ...(item.reach && { reach: b(item.reach) }),
     floor: item.floor + dy,
     screens: item.screens.map((s) => ({ ...s, box: b(s.box), centre: [s.centre[0] + dx, s.centre[1] + dy] })),
     places: item.places.map((p) => ({
@@ -252,8 +259,9 @@ export function row(
   return { items: placed, w: x, h, anchor: order.indexOf(a) };
 }
 
-/** An item's phone itself: its body, less a photo's ground (`L.ground`). */
-export function caseBox(i: Pick<SceneItem, "body" | "picture">): Box {
+/** An item's phone itself: as its picture was read, else its body, less a photo's ground (`L.ground`). */
+export function caseBox(i: Pick<SceneItem, "body" | "picture" | "reach">): Box {
+  if (i.reach) return i.reach;
   if (i.picture === null) return i.body;
   const g = i.body.h * L.ground;
   return { x: i.body.x + g, y: i.body.y + g, w: i.body.w - 2 * g, h: i.body.h - 2 * g };
@@ -263,9 +271,14 @@ export function caseBox(i: Pick<SceneItem, "body" | "picture">): Box {
 const ownBox = (p: Place): Box => p.pill?.own ?? shapeBox(p.shape);
 
 /** What of a scene must stand in the stage: its phones, every key and move, and every display (a photo's card and
- *  shadow may be cut; a button beside the case has what room there is, `./edgePills.ts`). */
+ *  shadow may be cut; a button beside the case has what room there is, `./edgePills.ts`, and where the picture was read
+ *  the place it stands for, drawn a little past the case, is no part of the phone). */
 export function standing(scene: Pick<Scene, "items">): Box {
-  const boxes = scene.items.flatMap((i) => [caseBox(i), ...i.places.map(ownBox), ...i.screens.map((d) => d.box)]);
+  const boxes = scene.items.flatMap((i) => [
+    caseBox(i),
+    ...i.places.filter((p) => !(i.reach && p.pill)).map(ownBox),
+    ...i.screens.map((d) => d.box),
+  ]);
   const x = Math.min(...boxes.map((b) => b.x));
   const y = Math.min(...boxes.map((b) => b.y));
   return {
@@ -281,12 +294,14 @@ export function standing(scene: Pick<Scene, "items">): Box {
 export type FitRoom = Room & { keep?: Edges | undefined };
 
 /** Whether the scene, centred in the stage, stands in it each way: what must stand (`standing`) within the room's
- *  edges, less its `keep` — across (`x`) and down (`y`). */
+ *  edges, less its `keep` — across (`x`) and down (`y`). For a fit (a room with its `keep`) one whose buttons are
+ *  cramped does not. */
 export function standsIn(
-  scene: Pick<Scene, "w" | "h" | "items">,
+  scene: Pick<Scene, "w" | "h" | "items" | "cramped" | "kept">,
   room: Pick<FitRoom, "width" | "height" | "keep">,
 ): { x: boolean; y: boolean } {
-  const e = standing(scene);
+  const e = scene.kept ?? standing(scene);
+  if (room.keep && scene.cramped) return { x: false, y: false };
   const k = room.keep ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const dx = (room.width - scene.w) / 2;
   const dy = (room.height - scene.h) / 2;
@@ -298,7 +313,7 @@ export function standsIn(
 
 /** How far the scene's box with the stage's margin stands out of the room where it stands in all the same
  *  (`standsIn`): what the stage cuts, half each side, without scrolling. */
-export function overhang(scene: Pick<Scene, "w" | "h" | "items">, room: Pick<Room, "width" | "height">) {
+export function overhang(scene: Pick<Scene, "w" | "h" | "items" | "kept">, room: Pick<Room, "width" | "height">) {
   const stands = standsIn(scene, room);
   return {
     x: stands.x ? Math.max(0, scene.w + 2 * L.margin - room.width) : 0,
@@ -311,7 +326,7 @@ export function overhang(scene: Pick<Scene, "w" | "h" | "items">, room: Pick<Roo
  *  none does (the stage then scrolls). */
 export function fitScale(
   room: FitRoom,
-  at: (scale: number) => Pick<Scene, "w" | "h" | "items">,
+  at: (scale: number) => Pick<Scene, "w" | "h" | "items" | "cramped" | "kept">,
   clear: readonly (readonly Box[])[] = [],
 ): number {
   let best = 1;
@@ -321,7 +336,7 @@ export function fitScale(
 
 /** Whether a scene stands in the stage with every key and display clear of what floats there, in one of its shapes. */
 function standsClear(
-  scene: Pick<Scene, "w" | "h" | "items">,
+  scene: Pick<Scene, "w" | "h" | "items" | "cramped" | "kept">,
   room: FitRoom,
   clear: readonly (readonly Box[])[],
 ): boolean {
@@ -343,7 +358,7 @@ export interface PosesFit {
  *  out at a larger pixel ratio (the display no longer pixel-exact). */
 export function posesFit(
   room: FitRoom,
-  poses: readonly ((scale: number, dpr: number) => Pick<Scene, "w" | "h" | "items">)[],
+  poses: readonly ((scale: number, dpr: number) => Pick<Scene, "w" | "h" | "items" | "cramped" | "kept">)[],
   clear: readonly (readonly Box[])[] = [],
 ): PosesFit {
   if (poses.length === 0) return { scale: 1, dpr: room.dpr };
@@ -374,14 +389,15 @@ const BETWEEN_GAIN = 1.1;
 
 /** "As large as fits" between two crisp scales, for a wide display, whose next whole step is a large one: the phone
  *  laid out at the scale above `fit`, its display drawn there, and at a larger pixel ratio, shown smaller by as little
- *  as brings it into the stage clear of what floats there. Null where the crisp size stays: larger by less than a
- *  tenth. Where even the least scale is laid out smaller (`posesFit`), the same, however little larger: a pixel drawn
+ *  as brings it into the stage clear of what floats there. Null where the crisp size stays: larger by less than
+ *  `gain`, a tenth. Where even the least scale is laid out smaller (`posesFit`), the same, however little larger: a pixel drawn
  *  as four and shown smaller keeps the strokes of small letters, which a pixel shown smaller by itself loses. */
 export function betweenFit(
   room: FitRoom,
-  at: (scale: number, dpr: number) => Pick<Scene, "w" | "h" | "items">,
+  at: (scale: number, dpr: number) => Pick<Scene, "w" | "h" | "items" | "cramped" | "kept">,
   fit: PosesFit,
   clear: readonly (readonly Box[])[] = [],
+  gain = BETWEEN_GAIN,
 ): PosesFit | null {
   const scale = fit.scale + 1;
   if (scale > MAX_SCALE) return null;
@@ -393,10 +409,12 @@ export function betweenFit(
   };
   let lo = 1;
   // the least size it is taken at: below the least scale the size `fit` comes to, a hundredth less for the roundings
-  const least = fit.dpr > room.dpr ? (1.01 * fit.dpr) / room.dpr : 1 / BETWEEN_GAIN;
+  const least = fit.dpr > room.dpr ? (1.01 * fit.dpr) / room.dpr : 1 / gain;
   let hi = (scale / fit.scale) * least;
   if (hi <= lo || !stand(hi)) return null;
-  while (hi - lo > 0.005) {
+  // a phone that takes all of its window for less than that, to its last pixel
+  const fine = gain < BETWEEN_GAIN ? 0.001 : 0.005;
+  while (hi - lo > fine) {
     const mid = (lo + hi) / 2;
     if (stand(mid)) hi = mid;
     else lo = mid;

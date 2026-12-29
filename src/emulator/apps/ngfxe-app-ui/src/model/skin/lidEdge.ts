@@ -27,8 +27,10 @@ export interface LidEdge {
   /** All that answers, and of it the sign alone. */
   whole: Zone;
   sign: Zone;
-  /** Its handle's box: the button beside the case (`./edgePills.ts`), else as large a one at the middle of the strip. */
+  /** Its handle's box: the button beside the case (`./edgePills.ts`), else as large a one at the middle of the strip;
+   *  `tight`: it lies on the case. */
   handle: Box;
+  tight: boolean;
   /** In how many lines what it does stands beside the handle in words, 0: not at all. */
   lines: 0 | 1 | 2;
 }
@@ -196,14 +198,17 @@ export function lidEdges(scene: Pick<Scene, "items" | "w">, words: Words | null 
       // the words stand out from the case, or on beside a handle that lies along it
       const level = side === "top" || side === "bottom";
       const beside = (words?.free ?? 0) + (side === "left" ? handle.x + handle.w : scene.w - handle.x);
-      const lines = words?.told(p.move) !== true ? 0 : level || beside >= ONE_LINE ? 1 : beside >= TWO_LINES ? 2 : 0;
+      const tight = p.pill?.tight === true;
+      // on the case there is no room for them
+      const lines =
+        tight || words?.told(p.move) !== true ? 0 : level || beside >= ONE_LINE ? 1 : beside >= TWO_LINES ? 2 : 0;
       const long = lines === 0 ? 0 : lines === 1 ? ONE_LINE : TWO_LINES;
       const [from, to] = [hand.from - TOUCH, hand.to + TOUCH + (level ? Math.max(0, long - thick) : 0)];
       // clear of the keys too beside a small phone, but the outer half of the handle is always the lid's
       const near = Math.max(hand.near, Math.min(between(spans, own, from, to)[0], (hand.near + hand.far) / 2));
       const sign = [{ from, to, near, far: hand.near + (level ? REACH : Math.max(REACH, long)) }];
       const edge = clearOf(spans, corners(p.shape).map(there), own, span(body), ROUND * Math.min(body.w, body.h));
-      return [{ to: p.move, side, whole: zone([edge, sign]), sign: zone([sign]), handle, lines }];
+      return [{ to: p.move, side, whole: zone([edge, sign]), sign: zone([sign]), handle, tight, lines }];
     }),
   );
 }

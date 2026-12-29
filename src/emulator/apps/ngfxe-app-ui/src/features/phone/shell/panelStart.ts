@@ -31,7 +31,7 @@ function widths(phone: Pick<PhoneSession, "face" | "photo" | "options">, room: R
       drawn: presenter.kind === "generic",
       sideways: hold === "right",
       alone: sizedByPose(face),
-      phoneShell: false,
+      takes: "crisp",
       ...pillWays(at(1, room.dpr)),
     });
     const crisp = posesFit(fitRoom, [at]);

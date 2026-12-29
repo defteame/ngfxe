@@ -372,9 +372,12 @@ schema to the Rust reader.
   screen's density. A phone held sideways has a wide display, and its next crisp scale is a long way up, so *Fit*
   stands between two scales where that is a tenth larger, and names what it comes to (1.7×). A closed communicator
   does the same. Both keep at least 12 px clear of the stage's edges and of a bar, the closed one up to 24 where the
-  stage is high (`src/shared/layout/occluders.ts`). Where the stage is too small even for the least scale, such a
-  display is drawn at twice its pixels and shown smaller (0.9×): small letters keep their strokes, which a display
-  shown smaller by itself loses.
+  stage is high (`src/shared/layout/occluders.ts`). On a phone's window they take all of the stage: the closed one with
+  its case and the signs beside it whole, the one held sideways with its display, its keys and those signs whole, its
+  case over the stage's edges (`src/model/skin/edgePills.ts`). A display is then no smaller sideways than upright, but
+  for an open communicator shown whole: its display and its keyboard share the window's height there. Where the stage
+  is too small even for the least scale, such a display is drawn at twice its pixels and shown smaller (0.9×): small
+  letters keep their strokes, which a display shown smaller by itself loses.
 - Installable: the page installs as a web app (`public/manifest.webmanifest`). Its service worker (`src/sw/sw.ts`) keeps
   the page and the core's modules, so the app opens offline once visited. Where the browser's storage refuses, the site
   answers. The worker never keeps the environment file, the registry's flash images or anything of another origin. The
