@@ -45,8 +45,8 @@ const TITLE = "hello1";
 const LAST = "found-again";
 /** The longest a wait on the machine takes on the wall, ms: its two processors run far slower than the phone's here. */
 const WALL_MS = 90 * 60_000;
-/** By when the start-up assistant's first page stands, or the desk where that is behind the phone, ms after the first
- *  start, and how long a later start is given to the desk or its question for the time. */
+/** By when the start-up assistant's first page stands, or the desk or its question for the time where that is behind the
+ *  phone, ms after the first start, and how long a later start is given to the desk or its question for the time. */
 const FIRST_START_MS = 100_000;
 const LATER_START_MS = 100_000;
 /** A page of the phone's has come when its picture stands still this long, a text cursor's blinking aside, and is waited
@@ -127,12 +127,13 @@ const TITLES = {
   Document: [41, 121],
 };
 
-/** The page of `TITLES` a picture of the main display shows; null for any other. */
-function titled({ w, h, px }) {
+/** The columns of the main display that hold something dark in a picture of it, between two of its columns and two of
+ *  its rows. */
+function inked({ w, h, px }, [left, right], [top, bottom]) {
   const [sx, sy] = [w / 640, h / 200];
   const ink = [];
-  for (let x = Math.ceil(36 * sx); x < 400 * sx; x++) {
-    for (let y = Math.ceil(6 * sy); y < 26 * sy; y++) {
+  for (let x = Math.ceil(left * sx); x < right * sx; x++) {
+    for (let y = Math.ceil(top * sy); y < bottom * sy; y++) {
       const i = 4 * (y * w + x);
       if (Math.max(px[i], px[i + 1], px[i + 2]) < 100) {
         ink.push(x / sx);
@@ -140,6 +141,19 @@ function titled({ w, h, px }) {
       }
     }
   }
+  return ink;
+}
+
+/** Whether a picture shows the window that asks for the time and the date, by its title: a phone's first page where its
+ *  first start was gone through as it was made. */
+function asksTime(picture) {
+  const ink = inked(picture, [210, 430], [40, 62]);
+  return ink.length > 0 && Math.abs(ink[0] - 223) <= 2 && Math.abs(ink.at(-1) - 335) <= 2;
+}
+
+/** The page of `TITLES` a picture of the main display shows; null for any other. */
+function titled(picture) {
+  const ink = inked(picture, [36, 400], [6, 26]);
   // what is left of a title is its page's own: the bar with the program's picture, or with the phone's signs alone
   const its = ([, [left, right]]) => {
     const own = ink.filter((x) => x >= left - 5);
@@ -336,12 +350,14 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       });
       return await reached();
     });
-    let city = false;
+    let [city, asked] = [false, false];
     await step("first-page", async () => {
       let first = null;
-      while (first === null && (await guest()) < FIRST_START_MS) {
+      while (first === null && !asked && (await guest()) < FIRST_START_MS) {
         await ran(1000);
-        first = titled(await display(p));
+        const now = await display(p);
+        first = titled(now);
+        asked = asksTime(now);
       }
       const stands = await reached();
       await settled();
@@ -353,10 +369,11 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       }
       if (city) await type("london");
       await settled();
-      return { first, city, ...stands };
+      return { first, city, asked, ...stands };
     });
     await step("assistant", async () => {
-      // a phone made with its first start behind it has none
+      // a phone made with its first start behind it has none, and asks for the time and the date alone: as they stand
+      if (asked) await turned("cba1");
       if (!city) return;
       await press("cba1");
       await comes("Time and date");
@@ -450,7 +467,7 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       await powerOn(p, 1, NAME);
       const stands = await watched(LATER_START_MS);
       const now = await settled();
-      const asked = titled(now) === "Time and date";
+      const asked = asksTime(now);
       // the time and the date asked again: as they stand
       if (asked) await turned("cba1");
       return { asked, ...stands };
