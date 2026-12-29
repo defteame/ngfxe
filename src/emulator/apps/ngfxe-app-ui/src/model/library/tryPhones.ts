@@ -18,16 +18,18 @@ export type TryTable = Readonly<Record<string, TryPhone>>;
  *    hosted environments.
  *  - `6230`: the Nokia 6230 (RH-12), MCU software 05.50 (`rh12-v0550`);
  *  - `6600`: the Nokia 6600 (NHL-10), software 5.53.0 (`nhl10-v5.53.0`);
- *  - `7610`: the Nokia 7610 (RH-51), software 4.0421.4 (`rh51-v4.0421.4`).
+ *  - `7610`: the Nokia 7610 (RH-51), software 4.0421.4 (`rh51-v4.0421.4`);
+ *  - `9500`: the Nokia 9500 Communicator (RA-2), its modem's software 4.55.01 (`ra2-v4.55.01`).
  *
- *  The last three are each the one build of the model whose image the listings have, for both environments too. Their
- *  families have web modules of their own, so the id names a phone only on a page that offers the family
- *  (`../../core/family.ts`). */
+ *  The last four are each the one build of the model whose image the listings have, for both environments too but the
+ *  9500's, which only a development site lists yet. Their families have web modules of their own, so the id names a
+ *  phone only on a page that offers the family (`../../core/family.ts`). */
 export const TRY_PHONES: TryTable = {
   "6220": { build: "rh20-0634", model: "Nokia 6220" },
   "6230": { build: "rh12-v0550", model: "Nokia 6230" },
   "6600": { build: "nhl10-v5.53.0", model: "Nokia 6600" },
   "7610": { build: "rh51-v4.0421.4", model: "Nokia 7610" },
+  "9500": { build: "ra2-v4.55.01", model: "Nokia 9500 Communicator" },
 };
 
 /** The preference that remembers the phone an id made: `ngfxe.try.<id>` → the phone's key. */
