@@ -16,7 +16,11 @@
 //! next one is taken again.
 //!
 //! **The interrupt** is a level: it stands while `IT_STATUS` has a flag whose enable in `MODE` is set. A read clears the
-//! flags and with them the interrupt. A flag is set whether it is enabled or not \[S\].
+//! flags and with them the interrupt. A flag is set only while its interrupt is enabled: what happens before is not
+//! told afterwards \[W: Linux's driver of this interface, `omap1_camera.c`, which ran on an OMAP1510: it disables
+//! `V_DOWN` before each picture's end, enables it at the next one's start, and would take a flag from between for an
+//! error; C:fw: the 9500's driver enables `V_DOWN` when a picture is asked for (`0x5010B0FC`) and does not clear the
+//! status before; S: the same for the flags of the FIFO and of the lines\].
 //!
 //! The camera is the board's: the node gives its signals ([`Camera::vertical`], [`Camera::horizontal`]) and its bytes
 //! ([`Camera::bytes`]), and takes the module's clock ([`Camera::clock_out`]) and its reset ([`Camera::reset_out`]). The
@@ -295,7 +299,7 @@ impl Camera {
         }
         self.taking = high && self.has(LCLK_EN);
         self.n_pictures += u64::from(self.taking);
-        self.flags |= if high { V_UP } else { V_DOWN };
+        self.flag(if high { V_UP } else { V_DOWN });
         self.settle(fx);
     }
 
@@ -307,7 +311,7 @@ impl Camera {
         self.hs = high;
         self.parts = 0;
         if self.has(MCLK_EN) && self.mode & RAZ_FIFO == 0 {
-            self.flags |= if high { H_UP } else { H_DOWN };
+            self.flag(if high { H_UP } else { H_DOWN });
             self.settle(fx);
         }
     }
@@ -345,10 +349,10 @@ impl Camera {
         self.level += 1;
         self.peak = self.peak.max(self.level.min(PEAK));
         if self.full() {
-            self.flags |= FIFO_FULL;
+            self.flag(FIFO_FULL);
         }
         if self.level >= self.threshold() {
-            self.flags |= DATA_TRANSFER;
+            self.flag(DATA_TRANSFER);
         }
         self.ask(fx);
     }
@@ -367,8 +371,8 @@ impl Camera {
         }
     }
 
-    /// The interrupt follows the flags.
-    fn settle(&mut self, fx: &mut Effects) {
+    /// The flags whose interrupts are enabled.
+    const fn enabled(&self) -> u32 {
         let mut enabled = self.mode >> 4 & 0xF;
         if self.mode & EN_FIFO_FULL != 0 {
             enabled |= FIFO_FULL;
@@ -376,7 +380,17 @@ impl Camera {
         if self.mode & EN_NIRQ != 0 {
             enabled |= DATA_TRANSFER;
         }
-        let asks = self.flags & enabled != 0;
+        enabled
+    }
+
+    /// `flag` is set if its interrupt is enabled.
+    const fn flag(&mut self, flag: u32) {
+        self.flags |= flag & self.enabled();
+    }
+
+    /// The interrupt follows the flags.
+    fn settle(&mut self, fx: &mut Effects) {
+        let asks = self.flags & self.enabled() != 0;
         if asks != self.asks {
             self.asks = asks;
             if let Some(net) = self.nets.irq {

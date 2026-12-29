@@ -184,19 +184,36 @@ fn each_edge_has_its_flag_and_its_enable_and_a_read_clears_both() {
         for (own, flag, edge) in edges {
             edge(&mut b, &mut c);
             assert_eq!(b.fab.is_pending(IRQ), own == enable, "{enable:#X}, {flag}");
-            assert_eq!(b.rd32(&mut c, IT_STATUS), flag);
+            let told = if own == enable { flag } else { 0 };
+            assert_eq!(b.rd32(&mut c, IT_STATUS), told, "{enable:#X}, {flag}");
             assert_eq!((b.fab.is_pending(IRQ), b.rd32(&mut c, IT_STATUS)), (false, 0));
         }
     }
-    // a flag that stands asks once it is enabled
+    // a flag that stands asks no more once it is disabled, and again once it is enabled
     let mut b = Bench::new("omap1");
-    let mut c = camera(&mut b, MODE_RESET);
+    let mut c = camera(&mut b, MODE_RESET | EN_V_UP);
     vertical(&mut b, &mut c, true);
-    assert!(!b.fab.is_pending(IRQ));
-    b.wr32(&mut c, MODE, MODE_RESET | EN_V_UP);
     assert!(b.fab.is_pending(IRQ));
     b.wr32(&mut c, MODE, MODE_RESET);
     assert!(!b.fab.is_pending(IRQ));
+    b.wr32(&mut c, MODE, MODE_RESET | EN_V_UP);
+    assert!(b.fab.is_pending(IRQ));
+}
+
+/// A picture's end that nobody waited for is not told to one who begins to wait after it: the next end is.
+#[test]
+fn an_end_before_its_interrupt_is_enabled_is_not_told() {
+    let mut b = Bench::new("omap1");
+    let mut c = camera(&mut b, MODE_RESET);
+    vertical(&mut b, &mut c, true);
+    vertical(&mut b, &mut c, false);
+    b.wr32(&mut c, MODE, MODE_RESET | EN_V_DOWN);
+    assert!(!b.fab.is_pending(IRQ));
+    vertical(&mut b, &mut c, true);
+    assert!(!b.fab.is_pending(IRQ));
+    vertical(&mut b, &mut c, false);
+    assert!(b.fab.is_pending(IRQ));
+    assert_eq!(b.rd32(&mut c, IT_STATUS), V_DOWN);
 }
 
 #[test]
@@ -232,7 +249,7 @@ fn the_threshold_asks_software() {
     assert!(!b.fab.is_pending(IRQ));
     bytes(&mut b, &mut c, &[0; 4]);
     assert!(b.fab.is_pending(IRQ));
-    assert_eq!(b.rd32(&mut c, IT_STATUS), DATA_TRANSFER | H_UP | V_UP);
+    assert_eq!(b.rd32(&mut c, IT_STATUS), DATA_TRANSFER);
     assert_eq!(b.fab.raises(REQUEST), 0, "not the DMA");
     b.wr32(&mut c, MODE, EN_NIRQ);
     assert_eq!(c.at_once(), 1, "a threshold of 0 is 1");
