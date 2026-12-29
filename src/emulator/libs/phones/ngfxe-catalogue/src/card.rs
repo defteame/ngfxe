@@ -57,16 +57,25 @@ pub struct BoardCard {
 
 /// Whether a node of `board` fits, at a point of role `want`, a part `is` accepts.
 fn fits(board: &Board, want: impl Fn(&Role) -> bool, is: impl Fn(&PartRef) -> bool) -> bool {
-    board.nodes.iter().any(|n| {
-        n.roles()
-            .any(|(part, role)| want(&role) && part.fit.default_part().as_ref().is_some_and(&is))
-    })
+    board.nodes.iter().any(|n| node_fits(n, &want, &is))
+}
+
+/// Whether `node` fits, at a point of role `want`, a part `is` accepts.
+fn node_fits(node: &Node, want: impl Fn(&Role) -> bool, is: impl Fn(&PartRef) -> bool) -> bool {
+    node.roles()
+        .any(|(part, role)| want(&role) && part.fit.default_part().as_ref().is_some_and(&is))
 }
 
 /// Whether `board` fits a camera, on any node.
 pub(crate) fn has_camera(board: &Board) -> bool {
-    fits(
-        board,
+    board.nodes.iter().any(|n| node_has_camera(n))
+}
+
+/// Whether `node` itself fits a camera: on a board of two processors, one of them does.
+#[must_use]
+pub fn node_has_camera(node: &Node) -> bool {
+    node_fits(
+        node,
         // Some boards connect the sensor directly, others through an accelerator.
         |role| matches!(role, Role::CameraHost | Role::CameraSensor),
         |p| matches!(p, PartRef::CameraHwa(_) | PartRef::CameraModule(_)),
@@ -198,6 +207,8 @@ mod tests {
             let has_host = b.nodes.iter().any(|n| n.roles().any(|(_, r)| host(&r)));
             let card = board_card(b.id).expect("a card");
             assert_eq!(card.camera, if has_host { accelerator } else { module }, "{}", b.id);
+            let with = b.nodes.iter().filter(|n| node_has_camera(n)).count();
+            assert_eq!(with, usize::from(card.camera), "{}: the nodes with a camera", b.id);
         }
     }
 

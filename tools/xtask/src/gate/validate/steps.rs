@@ -924,6 +924,27 @@ pub(super) static STEPS: &[Row] = &[
              phone is not told by its modem's image, or the driver or the desktop's core does not open it",
         ),
     ),
+    // every phone with a camera with every setting its page has for it: all the families at once, so a board that joins
+    // any of them is tried too
+    Row::new(
+        "features-camera-settings",
+        "check-features: every phone with a camera opens with every setting of it",
+        In::Fast,
+        Run::Feature(
+            &[
+                "test",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku,wd2,upp-omap1",
+                "--test",
+                "camera_settings",
+                "--locked",
+            ],
+            "a phone with a camera does not open with one of the settings its page has for it (ngfxe-tests' features \
+             tiku, wd2 and upp-omap1), or its camera sees something else",
+        ),
+    ),
     // the wd2 and upp-omap1 families' code under clippy: what their features turn on in each crate that has them, the
     // trials among them
     Row::new(

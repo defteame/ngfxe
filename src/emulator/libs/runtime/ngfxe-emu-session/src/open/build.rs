@@ -23,13 +23,18 @@ fn machine(
         image.media.media.first().map(|m| &*m.bytes),
     );
     let mut req = image.request();
-    let line = image.resolution.resolved.node.silicon.soc;
-    let options = upp_options(o, l, inputs, dsp, asks);
+    let step = image.resolution.resolved.node;
+    let line = step.silicon.soc;
+    let mut options = upp_options(o, l, inputs, dsp, asks);
     for b in &mut req.beside {
         let n = image.resolution.resolved.board.node(&b.id);
         if let Some(knobs) = n.and_then(|n| NodeKnobs::beside(n.silicon.soc, &options.run, &options.camera)) {
             b.knobs = knobs;
         }
+    }
+    // what the camera sees is for the node that has it: a step node without one would refuse a picture
+    if !ngfxe_catalogue::card::node_has_camera(step) {
+        options.camera = CameraChoice::None;
     }
     req.knobs = NodeKnobs::of_line(line, options);
     req.world = world_options(o, handset, image.resolution.resolved.sync_off().is_some());

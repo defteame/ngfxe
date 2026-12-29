@@ -13,6 +13,7 @@ use ngfxe_emu_core::surface::{PhoneIo, ReportAsk};
 use ngfxe_emu_proto::api::{BlobKind, Command, Event, ReplayEntry};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot, PoseId};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
+use ngfxe_emu_proto::payload::Scene;
 use ngfxe_emu_session::dsp::{self, DspRequest};
 use ngfxe_emu_session::open::media::media_beside;
 use ngfxe_emu_session::open::program_asks;
@@ -114,6 +115,57 @@ fn each_node_has_its_speed_switches() {
     };
     let said = e.lines.join("\n");
     assert!(said.contains("mcu-xlat") && said.contains("quiet-access"), "{said}");
+}
+
+/// The camera is the application engine's: whatever it is given to see, the phone opens, the engine's camera sees it, and
+/// the modem's node, which has none, refuses nothing. A phone kept with a picture goes on from where it stood.
+#[test]
+fn the_camera_s_picture_goes_to_the_node_that_has_the_camera() {
+    const GREY: [u8; 3] = [0x55, 0x55, 0x55];
+    let opened = |scene: Option<&str>, kept: Option<Vec<u8>>| {
+        let picture = Scene {
+            name: String::from("grey.png"),
+            width: 4,
+            height: 3,
+            rgb: GREY.repeat(4 * 3),
+        };
+        let more = SessionInputs {
+            camera: Some(Ok(picture)),
+            ..SessionInputs::default()
+        };
+        let (mut o, inputs) = asked(kept, more);
+        o.camera.scene = scene.map(String::from);
+        Session::open(o, inputs).unwrap_or_else(|e| panic!("{scene:?}: {:?}", e.lines))
+    };
+    // what the camera of each node sees, `None` for a node without one
+    let seen = |s: Session| {
+        let a = s.into_assembled();
+        [0, 1].map(|n| {
+            let node = &a.machine.nodes()[n];
+            let mut rgb = vec![0; 8 * 6 * 3];
+            (node.cameras() == 1 && node.camera_preview(0, 8, 6, &mut rgb)).then_some(rgb)
+        })
+    };
+    let (grey, black) = (GREY.repeat(8 * 6), vec![0; 8 * 6 * 3]);
+    let [modem, card] = seen(opened(None, None));
+    assert!(modem.is_none());
+    let card = card.expect("the engine's camera sees the test card");
+    assert!(card.chunks_exact(3).any(|p| p != &card[..3]));
+    assert_eq!(seen(opened(Some("pattern"), None)), [None, Some(card)]);
+    assert_eq!(seen(opened(Some("grey.png"), None)), [None, Some(grey.clone())]);
+    assert_eq!(
+        seen(opened(Some("live"), None)),
+        [None, Some(black)],
+        "black until the first"
+    );
+    assert_eq!(seen(opened(Some("none"), None)), [None, None]);
+
+    let mut before = opened(Some("grey.png"), None);
+    let _ = before.run(GuestDuration::Steps(50_000));
+    let (kept, _) = before.schema().expect("a snapshot");
+    let after = opened(Some("grey.png"), Some(kept));
+    assert_eq!(after.steps(), before.steps());
+    assert_eq!(seen(after), [None, Some(grey)]);
 }
 
 /// The app has the application engine's translator on where nothing was set, and off where that was asked; a session

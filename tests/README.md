@@ -91,6 +91,7 @@ Each trial's module docs say what it holds; `cargo xtask validate --tier <tier> 
 | `factory.rs` | the die factory against the recorded dies, keys and inputs; whole dies in the long tier | every, long |
 | `parity_ab.rs` | `ngfxe-ab`'s negative controls on a real die | default |
 | `section_shapes.rs` | every section a registered board saves, against `golden/schema/shapes.tsv` | every |
+| `camera_settings.rs` | every phone with a camera opens with every setting its page has for it, on images made in code | every |
 | `hostlink_tools.rs` | gnokii and Gammu on the FBUS cable, in their Docker kit | long |
 | `virtual_pc.rs` | the virtual PC: its links, gnokii's identify, infrared and OBEX, the replay log | default |
 | `cable_serial.rs` | the cable as a serial port: Nokia PC Suite's opening, the modem's answers and the way back to FBUS | default |
