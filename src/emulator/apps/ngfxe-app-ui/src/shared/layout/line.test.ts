@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { lineShape, lineStyle, RAIL_FOOT, type LineForm, type LineHas } from "./line";
+import { lineShape, lineStyle, RAIL_END, type LineForm, type LineHas } from "./line";
 
 /** What the bar holds and how long it is, in its order: the speed with its gauge (`gauge`) or alone (`speed`), the lid
  *  whole in words (`told`) or in one (`lid`). */
@@ -106,8 +106,8 @@ describe("the phone's bar as a row", () => {
 
 describe("the phone's bar as a rail", () => {
   it("holds what the row holds, each item sign over word", () => {
-    expect(held("rail", 343 - RAIL_FOOT)).toBe("gauge 61, network 42, sound 42, view 61, app 61");
-    expect(held("rail", 343 - RAIL_FOOT, LID)).toBe("gauge 50, network 35, sound 35, lid 50, view 50, app 50");
+    expect(held("rail", 343 - 2 * RAIL_END)).toBe("gauge 58, network 40, sound 40, view 58, app 58");
+    expect(held("rail", 343 - 2 * RAIL_END, LID)).toBe("gauge 48, network 34, sound 34, lid 48, view 48, app 48");
     expect(held("rail", 343 - 21)).toBe("gauge 60, network 41, sound 41, view 60, app 60");
     expect(held("rail", 343 - 21, LID)).toBe("gauge 49, network 35, sound 35, lid 49, view 49, app 49");
     expect(held("rail", 393 - 21)).toBe("gauge 64, network 44, sound 44, view 64, app 64");
@@ -137,7 +137,7 @@ describe("the phone's bar", () => {
         expect([s.speed, s.network, s.sound], String(w)).toEqual([true, true, true]);
         expect(sum("row", w, has), String(w)).toBeLessThanOrEqual(w);
       }
-      for (let room = 320 - RAIL_FOOT; room <= 640; room += 1) {
+      for (let room = 320 - 2 * RAIL_END; room <= 640; room += 1) {
         const s = lineShape("rail", room, has);
         expect([s.speed, s.network, s.sound], String(room)).toEqual([true, true, true]);
         expect(sum("rail", room, has), String(room)).toBeLessThanOrEqual(room);
@@ -150,7 +150,7 @@ describe("the phone's bar", () => {
       for (const has of cases)
         for (const lamps of [0, 1, 2, 3])
           for (const unsaved of [false, true]) {
-            const room = form === "row" ? 320 : 320 - RAIL_FOOT;
+            const room = form === "row" ? 320 : 320 - 2 * RAIL_END;
             const { long } = lineShape(form, room, { ...has, lamps, unsaved });
             expect(sum(form, room, { ...has, lamps, unsaved })).toBeLessThanOrEqual(room);
             expect(long.view).toBeGreaterThanOrEqual(form === "row" ? 57 : 44);

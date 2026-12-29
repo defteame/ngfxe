@@ -38,8 +38,9 @@ export function noteTab(profile: string, size: FloatSize): void {
   told();
 }
 
-/** What a finger has of the hidden bar's tab where the phone leaves it, CSS pixels. */
-export const TAB_REACH: FloatSize = { w: 44, h: 44 };
+/** What a finger has of the hidden bars' tab where the phone leaves it, CSS pixels: in a corner of the page's foot, or at
+ *  its side (`rail`), past the glass's round corner. */
+export const tabReach = (rail: "left" | "right" | null): FloatSize => ({ w: 44, h: rail === null ? 44 : 51 });
 
 /** Whether no key and no display of the phone lies where a finger would reach past the bar's tab, over the stage. */
 let tabWide = false;

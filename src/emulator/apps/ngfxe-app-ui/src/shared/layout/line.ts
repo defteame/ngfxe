@@ -59,11 +59,11 @@ const LENGTHS: Readonly<Record<LineForm, Readonly<Record<LineItem, readonly [ful
     app: [60, 54],
     hide: [44, 44],
   },
-  // what is free before the first is the glass's own there (`RAIL_FOOT`)
+  // what is free before the first and past the last is the glass's own there (`RAIL_END`)
   rail: {
     start: [0, 0],
     gap: [2, 0],
-    rule: [9, 9],
+    rule: [9, 8],
     speed: [64, 44],
     number: [44, 32],
     network: [44, 32],
@@ -82,8 +82,8 @@ const LENGTHS: Readonly<Record<LineForm, Readonly<Record<LineItem, readonly [ful
 /** The items that are a sign alone. */
 const SIGNS: readonly LineItem[] = ["network", "sound", "lamp", "mark"];
 
-/** What is free at the glass's end the rail starts at, CSS pixels, where the safe area there is less. */
-export const RAIL_FOOT = 14;
+/** What a rail leaves free at either end, the glass's round corner, CSS pixels, where the safe area there is less. */
+export const RAIL_END = 14;
 
 /** What the row needs beside all the rest for the machine's time, and for the cell's name after it, CSS pixels. */
 const CLOCK = 103;
@@ -145,7 +145,7 @@ function itemsOf(has: LineHas, { gone, gauge, worded, whole }: Forms): LineItem[
 }
 
 /** What the phone's bar holds, and how long each item is, on an edge with `room` CSS pixels for it (a rail's less what is
- *  free at its foot, `RAIL_FOOT`). */
+ *  free at its ends, `RAIL_END`). */
 export function lineShape(form: LineForm, room: number, has: LineHas = {}): LineShape {
   const table = LENGTHS[form];
   const sum = (items: readonly LineItem[], at: 0 | 1) => items.reduce((n, i) => n + table[i][at], 0);

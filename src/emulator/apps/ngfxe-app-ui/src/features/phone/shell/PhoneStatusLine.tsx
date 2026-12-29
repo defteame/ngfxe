@@ -42,12 +42,12 @@ const FORM = {
   },
   right: {
     room: BAR_LENGTHWISE,
-    ground: "pt-(--safe-top) pr-(--rail-pad) hairline-l",
+    ground: "pt-[max(0.875rem,var(--safe-top))] pr-(--rail-pad) hairline-l",
     items: "h-full w-control mx-auto flex-col-reverse gap-(--line-gap) pb-[max(0.875rem,var(--safe-bottom))]",
   },
   left: {
     room: BAR_LENGTHWISE,
-    ground: "pb-(--safe-bottom) pl-(--rail-pad) hairline-r",
+    ground: "pb-[max(0.875rem,var(--safe-bottom))] pl-(--rail-pad) hairline-r",
     items: "h-full w-control mx-auto flex-col gap-(--line-gap) pt-[max(0.875rem,var(--safe-top))]",
   },
 } as const;

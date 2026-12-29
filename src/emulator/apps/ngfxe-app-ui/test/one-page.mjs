@@ -160,6 +160,8 @@ const READ = `(() => {
     bar: bar === undefined ? null : { rail: bar.dataset.rail ?? null, stowed: bar.closest("[inert]") !== null, boxes: bars.map(box) },
     items,
     turned: [...bars.flatMap((b) => all("button, [data-slot]", b)), ...over.flatMap((e) => (e.dataset.pill === undefined ? [e, ...all("button, svg, span", e)] : all("svg", e)))]
+      // the arrow's sign points the way its bar goes
+      .filter((e) => e.closest("[data-bar-sign]") === null)
       .map((e) => ({ what: (e.getAttribute("aria-label") ?? e.innerText ?? e.tagName).slice(0, 24), deg: turn(e) }))
       ,
     phoneTurn: phone === undefined ? 0 : turn(phone),

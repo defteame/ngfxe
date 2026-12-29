@@ -1,24 +1,29 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* The bars' one arrow (`./BarCorner.tsx`), in the corner of the glass: the bar's own end while it shows, and what is left
-   of it while it is hidden, a tab along the same edge. The tab is slim, so that the phone has the room up to it, and
-   fills the safe area there; its button answers a finger's breadth deep where nothing of the phone lies above it
-   (`data-wide`). */
+/* The bars' one arrow (`./BarCorner.tsx`), in the corner of the glass: a sign and no box, as the side keys' signs are. The
+   bar's end while the bar shows; while it is hidden a slim place along the same edge, so that the phone has the room up
+   to it. There it answers a finger's breadth deep where nothing of the phone lies above it (`data-wide`), and under the
+   finger a half round stands on the edge. */
 .corner {
   --deep: 1.5rem;
   /* the bar's own height, or width along a side (`../../../shared/layout/barHeights.ts`) */
   --row: var(--spacing-control);
+  /* how far from the glass's edge the sign's middle is: in the middle of the bar, or of the place that is left */
+  --in: calc(var(--row) / 2);
 
   position: absolute;
   z-index: var(--z-chrome);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--background);
-  color: var(--foreground);
+  color: var(--muted-foreground);
 }
 
 .corner[data-row="status"] {
   --row: max(calc(var(--spacing) * 8), var(--spacing-control-sm));
+}
+
+.corner[data-away] {
+  --in: calc(var(--deep) / 2);
 }
 
 .corner[data-at="foot"] {
@@ -28,78 +33,78 @@
   height: calc(var(--row) + var(--safe-bottom));
   padding-right: var(--safe-right);
   padding-bottom: var(--safe-bottom);
-  box-shadow: inset 0 1px 0 var(--border);
 }
 
 .corner[data-at="foot"][data-away] {
   height: calc(var(--deep) + var(--safe-bottom));
-  border-top-left-radius: var(--radius-sm);
-  box-shadow:
-    inset 1px 0 0 var(--border),
-    inset 0 1px 0 var(--border);
+  padding-bottom: 0;
 }
 
-/* on a page on its side: the safe area beside it is the notch's, which the bar and the tab take, or, where the page
-   turned itself, the home indicator's, which stays under them */
+/* on a page on its side: past the glass's round corner, as the bar's other end is; the safe area beside it is the
+   notch's, which the bar and the sign take, or, where the page turned itself, the home indicator's, which stays under
+   them */
 .corner:is([data-at="right"], [data-at="left"]) {
   --slim: max(var(--deep), var(--at));
+  --in: calc(max(var(--row), var(--at)) / 2);
+  --along: calc(max(0.875rem, var(--end)) + var(--spacing-target) / 2);
 
-  width: max(var(--row), var(--at));
+  width: calc(2 * var(--in));
+  height: calc(var(--along) + var(--spacing-target) / 2);
+}
+
+/* hidden, it ends sooner under the sign: the phone's keys begin there. What a finger needs it has towards the corner */
+.corner:is([data-at="right"], [data-at="left"])[data-away] {
+  --under: 0.9375rem;
+
+  height: calc(var(--along) + var(--under));
+}
+
+.corner:is([data-at="right"], [data-at="left"])[data-away] {
+  --in: calc(var(--slim) / 2);
+
+  width: var(--slim);
 }
 
 :global(:root[data-turned]) .corner:is([data-at="right"], [data-at="left"]) {
   --slim: calc(var(--deep) + var(--at));
+  --in: calc(var(--at) + var(--row) / 2);
 
   width: calc(var(--row) + var(--at));
 }
 
+:global(:root[data-turned]) .corner:is([data-at="right"], [data-at="left"])[data-away] {
+  --in: calc(var(--at) + var(--deep) / 2);
+
+  width: var(--slim);
+}
+
 .corner[data-at="right"] {
   --at: var(--safe-right);
+  --end: var(--safe-top);
 
   top: 0;
   right: 0;
-  height: calc(var(--spacing-target) + var(--safe-top));
-  padding-top: var(--safe-top);
-  box-shadow: inset 1px 0 0 var(--border);
+  padding-top: calc(var(--along) + var(--under, var(--spacing-target) / 2) - var(--spacing-target));
 }
 
 .corner[data-at="left"] {
   --at: var(--safe-left);
+  --end: var(--safe-bottom);
 
   bottom: 0;
   left: 0;
-  height: calc(var(--spacing-target) + var(--safe-bottom));
-  padding-bottom: var(--safe-bottom);
-  box-shadow: inset -1px 0 0 var(--border);
+  padding-bottom: calc(var(--along) + var(--under, var(--spacing-target) / 2) - var(--spacing-target));
 }
 
-:global(:root[data-turned]) .corner[data-at="right"] {
+:global(:root[data-turned]) .corner[data-at="right"]:not([data-away]) {
   padding-right: var(--at);
 }
 
-:global(:root[data-turned]) .corner[data-at="left"] {
+:global(:root[data-turned]) .corner[data-at="left"]:not([data-away]) {
   padding-left: var(--at);
 }
 
-.corner:is([data-at="right"], [data-at="left"])[data-away] {
-  width: var(--slim);
-}
-
-.corner[data-at="right"][data-away] {
-  border-bottom-left-radius: var(--radius-sm);
-  box-shadow:
-    inset 1px 0 0 var(--border),
-    inset 0 -1px 0 var(--border);
-}
-
-.corner[data-at="left"][data-away] {
-  border-top-right-radius: var(--radius-sm);
-  box-shadow:
-    inset -1px 0 0 var(--border),
-    inset 0 1px 0 var(--border);
-}
-
-/* its button: an item of the bar while the bar shows, all of the tab while it is hidden */
+/* its button: an item of the bar while the bar shows, all of the place while it is hidden */
 .corner:not([data-away]) > button {
   width: 100%;
   min-width: 0;
@@ -114,7 +119,22 @@
   width: 100%;
   min-width: 0;
   height: 100%;
-  border-radius: inherit;
+  border-radius: calc(var(--spacing-target) / 2) calc(var(--spacing-target) / 2) 0 0;
+}
+
+/* along a side the half round stands about the sign, which isn't in the middle of the button there */
+.corner[data-at="right"][data-away] > button {
+  --half: radial-gradient(var(--deep) var(--under) at 100% calc(100% - var(--under)), var(--on) 96%, transparent);
+}
+
+.corner[data-at="left"][data-away] > button {
+  --half: radial-gradient(var(--deep) var(--under) at 0 var(--under), var(--on) 96%, transparent);
+}
+
+.corner:is([data-at="right"], [data-at="left"])[data-away] > button:is(:active, [data-pressed]) {
+  --on: var(--pressed);
+
+  background-image: var(--half);
 }
 
 .corner > button::after {
@@ -139,4 +159,84 @@
 
 .corner[data-at="left"][data-wide] > button::after {
   inset: 0 min(0px, var(--slim) - var(--spacing-target)) 0 0;
+}
+
+/* the sign, over the button and measured from the glass's edge: it goes with the bar, whatever becomes of the button */
+.sign {
+  position: absolute;
+  pointer-events: none;
+  transition: translate var(--dur-size) var(--ease-out);
+}
+
+.corner[data-at="foot"] > .sign {
+  right: calc(var(--safe-right) + var(--spacing-target) / 2);
+  bottom: var(--safe-bottom);
+  translate: 50% calc(50% - var(--in));
+}
+
+.corner[data-at="right"] > .sign {
+  top: var(--along);
+  right: 0;
+  translate: calc(50% - var(--in)) -50%;
+}
+
+.corner[data-at="left"] > .sign {
+  bottom: var(--along);
+  left: 0;
+  translate: calc(var(--in) - 50%) 50%;
+}
+
+.corner > button:is(:active, [data-pressed]) + .sign {
+  color: var(--foreground);
+}
+
+@media (hover: hover) {
+  .corner > button:hover + .sign {
+    color: var(--foreground);
+  }
+}
+
+/* a chevron that points the way the bar goes, out of the glass at its foot, and with the bar hidden the way it comes: it
+   folds from the one to the other through a flat line, its line as thick all the way */
+.sign svg {
+  display: block;
+  overflow: visible;
+  width: 1rem;
+  height: 0.5rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.corner[data-at="right"] svg {
+  rotate: -90deg;
+}
+
+.corner[data-at="left"] svg {
+  rotate: 90deg;
+}
+
+.sign path {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--dur-size) var(--ease-out);
+  vector-effect: non-scaling-stroke;
+}
+
+.corner[data-away] path {
+  transform: scaleY(-1);
+}
+
+/* how many notices wait, beside the sign: along a side towards the phone, whose keys begin under the arrow there */
+.sign [data-held-notices] {
+  top: 50%;
+  right: calc(100% + 0.125rem);
+  translate: 0 -50%;
+}
+
+.corner[data-at="left"] [data-held-notices] {
+  right: auto;
+  left: calc(100% + 0.125rem);
 }

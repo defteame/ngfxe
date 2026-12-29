@@ -29,7 +29,7 @@ import { type ToastRoom, useToastRoom } from "@ngfxe/ui-kit/components/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { boxOf, frameNow, useLaid } from "@ngfxe/ui-kit/frame";
-import { noteTabWide, TAB_REACH, useFloatProfile, useTabSize } from "../../../shared/layout/occluders";
+import { noteTabWide, tabReach, useFloatProfile, useTabSize } from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
 import { bars as pageBars, safeInsets, useStageRoom } from "../../../shared/layout/room";
 import { useApp, useAppStore } from "../../../store/context";
@@ -202,7 +202,7 @@ export function CloseUp({
     onTouchAt({ scene, reach });
   }, [onTouchAt, scene, reach]);
   useEffect(() => sayShown(presenter, scene), [presenter, scene]);
-  const tabClear = own && keysClear(scene, room, heldBox(lies, free, cornerBox(free, TAB_REACH, rail)));
+  const tabClear = own && keysClear(scene, room, heldBox(lies, free, cornerBox(free, tabReach(rail), rail)));
   useEffect(() => {
     noteTabWide(tabClear);
   }, [tabClear]);

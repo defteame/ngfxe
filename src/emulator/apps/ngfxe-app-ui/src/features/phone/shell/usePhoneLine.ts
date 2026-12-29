@@ -8,7 +8,7 @@ import { nextMove } from "../../../model/skin/views";
 import { relayItem } from "../../../model/status/relayWords";
 import { failed, soundOut } from "../../../model/status/status";
 import { notKept } from "../../../model/status/storageWords";
-import { lineShape, RAIL_FOOT, type LineShape } from "../../../shared/layout/line";
+import { lineShape, RAIL_END, type LineShape } from "../../../shared/layout/line";
 import { useRail } from "../../../shared/layout/rail";
 import { safeInsets } from "../../../shared/layout/room";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
@@ -39,7 +39,7 @@ export function usePhoneLine(): LineShape {
     const safe = safeInsets();
     // a rail starts at the glass's left end: the page's foot, or its head where it lies the other way
     const [foot, end] = rail === "left" ? [safe.top, safe.bottom] : [safe.bottom, safe.top];
-    const taken = rail === null ? safe.left + safe.right : Math.max(RAIL_FOOT, foot) + end;
+    const taken = rail === null ? safe.left + safe.right : Math.max(RAIL_END, foot) + Math.max(RAIL_END, end);
     return lineShape(rail === null ? "row" : "rail", barEdge - taken, {
       lid,
       told,

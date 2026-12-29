@@ -67,7 +67,7 @@ import { midDrag, type Room, type RoomChange, SETTLE_MS, useStageRoom } from "..
 import {
   chromeInset,
   noteTabWide,
-  TAB_REACH,
+  tabReach,
   toastLaneSizes,
   useFloatProfile,
   useTabSize,
@@ -550,7 +550,7 @@ export function StageArea({
   // stage ends at it: on a page that lies on its side
   const under = scene.kept !== undefined && !larger && turned && lies === 0 && docks.bottom === 0;
   // a finger has more of the bar's tab than is drawn where nothing of the phone lies there
-  const tabClear = !larger && allClear(scene, room, [heldBox(lies, free, cornerBox(free, TAB_REACH, rail))]);
+  const tabClear = !larger && allClear(scene, room, [heldBox(lies, free, cornerBox(free, tabReach(rail), rail))]);
   useEffect(() => {
     noteTabWide(tabClear);
   }, [tabClear]);

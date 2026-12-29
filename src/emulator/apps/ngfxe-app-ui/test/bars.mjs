@@ -71,34 +71,34 @@ const READ = `(() => {
       const at = document.elementFromPoint(...mid(e));
       return mid(e).map(Math.round).join(" ") + ": " + (at === null ? "nothing" : at.outerHTML.slice(0, 160));
     }),
-    // the tab of a bar that is away: its box, its ground, its button's box and which way its sign points
+    // the arrow's place: its box, its ground, its button's box and which way its sign points
     tab: corner.map((e) => {
       const tab = e.closest("[data-bar-corner]");
       const box = (at) => {
         const r = at.getBoundingClientRect();
         return [r.left, r.top, r.width, r.height].map(Math.round).join(" ");
       };
-      const m = new DOMMatrix();
-      const sign = e.querySelector("svg");
-      for (let at = sign; at !== e; at = at.parentElement) {
+      // drawn pointing down; what folds and turns it, from the inside out
+      let [x, y] = [0, 1];
+      for (let at = tab.querySelector("[data-bar-sign] path"); at !== tab; at = at.parentElement) {
         const own = getComputedStyle(at);
-        if (own.transform !== "none") m.preMultiplySelf(new DOMMatrix(own.transform));
-        if (own.rotate !== "none") m.rotateSelf(parseFloat(own.rotate));
+        const m = new DOMMatrix(own.rotate === "none" ? undefined : "rotate(" + own.rotate + ")");
+        if (own.transform !== "none") m.multiplySelf(new DOMMatrix(own.transform));
+        [x, y] = [m.a * x + m.c * y, m.b * x + m.d * y].map(Math.round);
       }
-      const down = ["down", "left", "up", "right"].findIndex((w) => sign.matches(".lucide-chevron-" + w));
-      const turn = Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI);
-      return [box(tab), ground(tab), box(e), "points " + String((((down * 90 + turn) % 360) + 360) % 360)].join(", ");
+      const points = { "0,1": "down", "0,-1": "up", "1,0": "right", "-1,0": "left" }[x + "," + y] ?? x + "," + y;
+      return [box(tab), ground(tab), box(e), "points " + points].join(", ");
     })[0] ?? null,
     full: document.querySelector("[data-immersive]") !== null,
     // what of the phone lies under the arrow's own box, or under a bar that is there; a key on the case's own edge, which
-    // goes on under the bar, is read and pressed by its sign on the case
+    // goes on under the bar, is read and pressed by its sign on the case (a word of the page's lies over that for a moment)
     covered: [...corner.map((e) => e.closest("[data-bar-corner]")), ...(bar.closest("[inert]") ? [] : [bar])].flatMap((e) => {
       const c = e.getBoundingClientRect();
       return [...document.querySelectorAll("[data-phone-keys] :is([data-key], [data-lcd], [data-sub-display])")].filter((k) => {
         const r = k.getBoundingClientRect();
         return r.width > 0 && r.left < c.right - 0.5 && r.right > c.left + 0.5 && r.top < c.bottom - 0.5 && r.bottom > c.top + 0.5;
       }).map((k) => k.dataset.key ?? "the display")
-        .filter((key) => ![...document.querySelectorAll("[data-pill]")].some((sign) => sign.dataset.pill.split(" ").includes(key) && top(sign)));
+        .filter((key) => ![...document.querySelectorAll("[data-pill]")].some((sign) => sign.dataset.pill.split(" ").includes(key) && (top(sign) || document.elementFromPoint(...mid(sign))?.closest("[data-note-strip]") !== null)));
     }),
     turned: document.documentElement.dataset.turned ?? "as the window",
     phone: phone === undefined ? null : [phone.left, phone.top, phone.width, phone.height].map(Math.round).join(" "),

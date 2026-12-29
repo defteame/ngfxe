@@ -742,7 +742,7 @@ describe("the appearance on a phone's window", () => {
 });
 
 describe("the phone's bar hidden", () => {
-  it("hides at its toggle, its row given to the stage, the arrow in the same corner, turned; never full screen; kept", async () => {
+  it("hides at its toggle, its row given to the stage, the arrow in the same corner; never full screen; kept", async () => {
     mediaLists();
     viewport(390, 844);
     const h = await phone();
@@ -756,11 +756,12 @@ describe("the phone's bar hidden", () => {
     expect(tab).toHaveAttribute("data-at", "foot");
     expect(tab).not.toHaveAttribute("data-away");
     await user.click(toggle);
-    // the same control, named for what it does now, its chevron turned; the bar without a row, slid off the page's foot,
-    // inert while away
+    // the same control, named for what it does now; the bar without a row, slid off the page's foot, inert while away
     expect(toggle).toHaveAccessibleName("Show bar");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(must(toggle.querySelector('[data-slot="turn"]'))).toHaveAttribute("data-turned");
+    // its sign is one drawing beside it, folded over by its style
+    expect(tab.querySelectorAll("svg")).toHaveLength(1);
+    expect(toggle.querySelector("svg")).toBeNull();
     expect(document.querySelector("[data-status-line]")).toBe(line);
     expect(document.querySelector("[data-bars-away]")).not.toBeNull();
     const holder = must(line.closest("[inert]"));
