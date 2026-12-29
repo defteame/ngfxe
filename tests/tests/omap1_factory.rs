@@ -28,7 +28,7 @@ const PACKAGES: [(&str, &str); 2] = [
     ("9300 RAE-6.zip", "9300 RAE-6/RAE-6_ccs_apac_dp_v_1_0_MCUSW4_53.exe"),
 ];
 /// The modem's flash as laid: its image and the made records behind it, the rest erased \[C:run: `dct4-ape` r1\].
-const MODEM: &str = "6672bf24ce252bfb3487571da72ae8ff4d085fe28b1838dc219472dc14140628";
+const MODEM: &str = "b48bf753463cf1908092702c9ca538b11100452ed272a41abf81d699ae93fe32";
 /// The engine's DiskOnChip as laid, by its raw contents, and how many of its 4,096 blocks hold something: the core, the
 /// Euro English variant and its user disk \[C:run: `dct4-ape` r1\].
 const CHIP: (&str, usize) = ("e044bcf2c1d473bcd68f088abf61296604344b10e06efeb15d2da4c4205bc38e", 1142);

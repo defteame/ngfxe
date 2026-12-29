@@ -12,7 +12,7 @@
 //! | 1 | the full factory set, ordered before the flashing (`FactorySetLevel=0`, `FactorySetEnabledBeforeFlash`) | not done (row `ngfxe-emu-factory::engine-factory-set`) |
 //! | 2 | the modem's image (the product code's `[Flashing] ImageFile`) | deciphered, its checksum closed, and laid at its own address, the start of the board's NOR; behind it, in the modem's permanent memory, the records the package rule makes (`PackageRule::made`); the rest of the NOR is erased |
 //! | 3 | the engine's core, its variant and its user disk (`[ProductInfo] AdspSwId`, `AdspCpId`, `AdspCp2Id`), written by the chip maker's flash loader, which the flashing tool brings | written by that loader itself, run by the emulated engine alone with its chip erased (`ngfxe_emu_session::chip`): the 9300's packages hold the 9500's too, and the package rule names one (`PackageRule::loader`) |
-//! | 4 | the product code's restore: its product profile | not done (the same row) |
+//! | 4 | the product code's restore: its product profile | laid with the image, one of the records the package rule makes |
 //! | 5 | the phone's first start: the engine lays its files on the user disk, asks for the city, the date and an own contact card, and shows its desk | the die started with both processors, the built-in SIM and no network, the assistant answered with a person's keys ([`first_start`], `PackageRule::first_start`), and the run ended when the phone is at rest ([`AT_REST`]) |
 //!
 //! **The DiskOnChip is the loader's own work.** Its translation layer, its spare areas and its block tables are written
@@ -70,7 +70,7 @@ pub(crate) const ROW: super::Procedure = super::Procedure {
 };
 
 /// What a die of this procedure leaves out, as its stamp names it.
-pub const LACKS: &str = "no factory set and no product profile";
+pub const LACKS: &str = "no factory set";
 
 /// The package's steps the procedure leaves out, a known-limitations row (`cargo xtask check-debt` reads it).
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]

@@ -8,10 +8,12 @@
 
 use ngfxe_desc::{
     Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, ChipArea, CodeId, Digest, DspPlace, DspProgram, Ev, Fact,
-    FilePin, ImageRole, ImageVersion, LoaderPin, MailboxLayout, PackageForm, PackageRule, ProcedureId, SlotPath,
-    SwVersion, Variant, VariantBy,
+    FilePin, ImageRole, ImageVersion, LoaderPin, MadeRecord, MailboxLayout, PackageForm, PackageRule, ProcedureId,
+    SlotPath, SwVersion, Variant, VariantBy,
 };
 use ngfxe_parts::rx_tuning;
+
+use super::profile;
 
 /// What the 44.0 EMEA package says.
 const PACKAGE_READ: &str = "ngfxe:ngfxe-fw extract of RA-2_v_44.0_CCS_emea.exe (its InstallShield set, then its \
@@ -64,10 +66,21 @@ const LOADER: Fact<LoaderPin> = Fact::c(
      over 80 MiB of the chip [C:fw]; the chip it writes is the one the engine starts from [C:run]",
 );
 
+/// The records the factory makes for the modem's permanent memory: the three bands' receive tuning its DSP needs, PM
+/// record 1's subs 0, 4 and 8, made from the emulated board ([`rx_tuning`]), and record 4, the product profile
+/// ([`profile`]), by which the engine knows the phone's keyboard.
+static MADE: [MadeRecord; 6] = [
+    rx_tuning::RX_TUNING[0],
+    rx_tuning::RX_TUNING[1],
+    rx_tuning::RX_TUNING[2],
+    profile::PROFILE[0],
+    profile::PROFILE[1],
+    profile::PROFILE[2],
+];
+
 /// How a 9500's package is read: a Data Package whose product folder names four files per product code. The die is laid
 /// by `dct4-ape`: the modem's image on its NOR, the engine's three files on its DiskOnChip, by the chip's own loader.
-/// The modem's permanent memory is given the records its DSP needs and the phone does not write itself: the three bands'
-/// receive tuning, PM record 1's subs 0, 4 and 8, made from the emulated board ([`rx_tuning`]).
+/// The modem's permanent memory is given the records a phone gets at its making and does not write itself ([`MADE`]).
 pub(super) static PACKAGE: PackageRule = PackageRule {
     form: PackageForm::DataPackage,
     variant: VariantBy::ProductFile,
@@ -77,11 +90,13 @@ pub(super) static PACKAGE: PackageRule = PackageRule {
          would take one's records is not tried",
     ),
     made: Fact::d(
-        &rx_tuning::RX_TUNING,
+        &MADE,
         "ngfxe:the die of 4.55.01, both processors running [C:run]: on an empty permanent memory the modem starts, \
-         but its receiver reads one good block of the cell's five and the phone finds no network; with the three \
-         records it is registered on the default cell 7 s after its phone part is switched on, takes a text and rings. \
-         They are RH-20's, for the same RF die, made from the emulated board's model (rx_tuning), no phone's own [D]",
+         but its receiver reads one good block of the cell's five and the phone finds no network; with the receive \
+         tuning's three records it is registered on the default cell 7 s after its phone part is switched on, takes a \
+         text and rings. They are RH-20's, for the same RF die, made from the emulated board's model (rx_tuning), no \
+         phone's own [D]. Record 4, the product profile: the items of RA2nxxxx.P01.pp, which the package names for \
+         product code 0516733, read item by item [C:fw], but the keyboard's, which is the drawn phone's (profile) [D]",
     ),
     settings: None,
     first_start: Some(Fact::c(super::first_start::RA2_RULE, super::first_start::FIRST_START)),
