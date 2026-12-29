@@ -77,7 +77,10 @@ function ModelCard({ o }: { o: ModelOffer }) {
       <ModelPicture skin={o.skin} product={o.product} size={size} />
       <span className="flex min-w-0 flex-1 flex-col gap-2">
         <span className="flex flex-col gap-0.5">
-          <span className="truncate font-heading text-card-title font-semibold tracking-tight" title={o.model}>
+          <span
+            className="line-clamp-2 font-heading text-card-title font-semibold tracking-tight text-pretty break-words"
+            title={o.model}
+          >
             {o.model}
           </span>
           <span className="text-note text-muted-foreground">{modelLine(o)}</span>
