@@ -2376,7 +2376,7 @@ nav?: NavKey,
 power_key?: PowerKey,
 /**
  * What its keyboard types, for typing on it with the PC's by the character. Omitted for a phone without a key for
- * each letter.
+ * each letter. Boxed: few phones have one, and a face is moved about by value on frames `clippy.toml` bounds.
  */
 typing?: Typing,
 /**
