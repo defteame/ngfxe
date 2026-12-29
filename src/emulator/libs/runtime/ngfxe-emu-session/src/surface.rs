@@ -16,7 +16,7 @@ pub use ngfxe_emu_core::surface::{
 };
 
 use ngfxe_assembly::AnyNode;
-use ngfxe_desc::{Connector, KeyFunction, Pose};
+use ngfxe_desc::{Connector, KeyFunction, PenPace, Pose};
 use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_proto::common::{DisplayId, MediaSlot};
 
@@ -60,6 +60,13 @@ impl Session {
     #[must_use]
     pub fn poses(&self) -> &'static [Pose] {
         self.assembled.resolved.board.poses
+    }
+
+    /// How the phone's software reads its touch screen (`Board::pen_pace`), which a touch given to it has to keep to;
+    /// `None` where no display takes touch.
+    #[must_use]
+    pub fn pen_pace(&self) -> Option<PenPace> {
+        self.assembled.resolved.board.pen_pace()
     }
 
     /// The position the phone is in now, by its place in [`Session::poses`]: read from the switch the machine has, so a

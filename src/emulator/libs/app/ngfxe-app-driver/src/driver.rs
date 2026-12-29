@@ -106,7 +106,7 @@ use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState};
 use ngfxe_app_model::input::{Input, KeyEdge, KeyKind};
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_model::options::{BuzzerChoice, PhoneOptions};
-use ngfxe_app_model::pen::{Pen, Touch};
+use ngfxe_app_model::pen::{Pace, Pen, Touch};
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::protocol::CoreStats;
 /// What a phone posts its page ([`Host::post`]): the typed protocol's event, named here for a host outside the core.
@@ -570,9 +570,15 @@ impl<E: Opens> Phone<E> {
         let records = s.xlat_records();
         // no link yet: each joins the session once it listens, a tool's or the PC's own
         let links = Links::with([None, None], wanted.log, quiet, hz);
+        let pen = Pen::new(s.pen_pace().map(|p| Pace {
+            place_ms: p.place_ms,
+            step: p.step,
+            stand_ms: p.stand_ms,
+            lifted_ms: p.lifted_ms,
+        }));
         let mut p = Phone {
             input: input_of(&face, map),
-            pen: Pen::default(),
+            pen,
             face,
             dir,
             pacer: Pacer::new(PaceRule::WINDOW, 1_000_000),
