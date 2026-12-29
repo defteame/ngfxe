@@ -234,12 +234,20 @@ pub struct NativeCore {
     running: Arc<AtomicBool>,
     /// The page holds the window's close (`Command::HoldClose`: a skin draft still to be kept): a close asks the page
     /// even with no phone running.
+    shared: Shared,
+}
+
+/// What the shell's threads read of the core's and tell it without waiting for its thread.
+#[derive(Clone, Default)]
+struct Shared {
     held: Arc<AtomicBool>,
 }
 
 impl NativeCore {
     /// Starts a core on its thread, speaking to `outlet`.
     ///
+    /// The phone's sound beside other programs'.
+    beside: Arc<audio::Beside>,
     /// # Errors
     /// The built-in sounds' folder is missing ([`Options::sounds`]): a phone without them runs otherwise than it does
     /// everywhere else, and says nothing of it. Or the host would not start a thread.
@@ -247,10 +255,8 @@ impl NativeCore {
         let sounds = host::sounds_folder(options.sounds.as_deref())?;
         let (tx, rx) = mpsc::channel();
         let me = tx.clone();
-        let running = Arc::new(AtomicBool::new(false));
-        let open = Arc::clone(&running);
-        let held = Arc::new(AtomicBool::new(false));
-        let holds = Arc::clone(&held);
+        let shared = Shared::default();
+        let its = shared.clone();
         let thread = std::thread::Builder::new()
             .name("ngfxe-core".to_owned())
             .stack_size(CORE_STACK)
@@ -262,7 +268,7 @@ impl NativeCore {
                     std::panic::AssertUnwindSafe(|| core_thread::run(options, sounds, outlet, &rx, me, &open, &holds));
                 let ended = std::panic::catch_unwind(run);
                 // whatever ended the thread, no phone runs on it any more
-                open.store(false, Ordering::Relaxed);
+                its.running.store(false, Ordering::Relaxed);
                 if let Err(p) = ended {
                     let message = p
                         .downcast_ref::<&str>()
@@ -276,8 +282,7 @@ impl NativeCore {
         Ok(NativeCore {
             tx,
             thread: Some(thread),
-            running,
-            held,
+            shared,
         })
     }
 
@@ -305,7 +310,7 @@ impl NativeCore {
     /// core's thread has ended: the window closes at once (and the core ends, [`NativeCore::stop`]).
     #[must_use]
     pub fn close_asked(&self) -> bool {
-        (self.running.load(Ordering::Relaxed) || self.held.load(Ordering::Relaxed))
+        (self.shared.running.load(Ordering::Relaxed) || self.shared.held.load(Ordering::Relaxed))
             && self.tx.send(In::CloseAsked).is_ok()
     }
 
@@ -329,6 +334,18 @@ impl NativeCore {
     pub fn stop(mut self) {
         self.end();
     }
+    /// The phone is not heard while `on`, for a host whose system asks a program to give way to another's sound; it goes on
+    /// all the same, and is heard from the next moment on when that is over. The next phone's too.
+    pub fn hush(&self, on: bool) {
+        self.shared.beside.hush(on);
+    }
+
+    /// Whether the phone made a sound within `last`, heard or not.
+    #[must_use]
+    pub fn sounding(&self, last: std::time::Duration) -> bool {
+        self.shared.beside.sounded(std::time::Instant::now(), last)
+    }
+
 
     fn end(&mut self) {
         if let Some(t) = self.thread.take() {

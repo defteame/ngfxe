@@ -164,6 +164,8 @@ struct Core {
     roots: Roots,
     windows: bool,
     sound: bool,
+    /// Other programs' sound, for the output of every phone.
+    beside: Arc<super::audio::Beside>,
     /// What a key leaves queued of a held cushion, milliseconds (a run's own setting: `Command::AudioQueue`'s
     /// `floor_ms`; never kept).
     floor_ms: u32,
@@ -252,8 +254,7 @@ pub(super) fn run(
     outlet: Arc<dyn Outlet>,
     rx: &Receiver<In>,
     me: Sender<In>,
-    running: &Arc<std::sync::atomic::AtomicBool>,
-    held: &Arc<std::sync::atomic::AtomicBool>,
+    shared: &super::Shared,
 ) {
     let to = me.clone();
     let keeper = match Keeper::start(Arc::clone(&outlet), move || {
@@ -297,10 +298,11 @@ pub(super) fn run(
     let mut c = Core {
         floor_ms: ngfxe_app_proto::protocol::sound_ring::KEY_FLOOR_MS,
         dialogs: Arc::clone(&options.dialogs),
+        beside: Arc::clone(&shared.beside),
         window: Arc::clone(&options.window),
         host: options.host,
-        running: Arc::clone(running),
-        held: Arc::clone(held),
+        running: Arc::clone(&shared.running),
+        held: Arc::clone(&shared.held),
         asking: false,
         skins,
         page_file: options.page_file,
@@ -634,7 +636,7 @@ impl Core {
         if !self.sound || self.services.audio.is_some() {
             return;
         }
-        let (mut sink, out) = crate::native::audio::start();
+        let (mut sink, out) = crate::native::audio::start(Arc::clone(&self.beside));
         sink.talk(self.services.talk);
         self.services.audio = Some((sink, out));
         // the queue as the launcher keeps it (`audio.toml`), and the run's key floor

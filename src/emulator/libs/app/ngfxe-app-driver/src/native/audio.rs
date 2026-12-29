@@ -37,9 +37,61 @@ pub(crate) const RING_LEN: usize = (PCM_RATE * RING_MS / 1_000) as usize;
 /// The fill the steer aims at, 16 kHz samples.
 pub(crate) const TARGET: usize = (PCM_RATE * TARGET_MS / 1_000) as usize;
 
+/// How the phone's sound gets on with other programs', for a host that is asked to give way to them: the core's own, over
+/// every phone's output ([`crate::native::NativeCore::hush`], [`crate::native::NativeCore::sounding`]).
+#[derive(Debug)]
+pub(crate) struct Beside {
+    /// The output plays silence; everything else goes on, the counters and the ring too.
+    hushed: AtomicBool,
+    /// When the phone last made a sound that is no silence, µs since `origin` (0: not yet), heard or hushed.
+    loud_us: AtomicU64,
+    origin: Instant,
+}
+
+impl Default for Beside {
+    fn default() -> Beside {
+        Beside {
+            hushed: AtomicBool::new(false),
+            loud_us: AtomicU64::new(0),
+            origin: Instant::now(),
+        }
+    }
+}
+
+impl Beside {
+    pub(crate) fn hush(&self, on: bool) {
+        self.hushed.store(on, Relaxed);
+    }
+
+    fn us(&self, now: Instant) -> u64 {
+        u64::try_from(now.duration_since(self.origin).as_micros())
+            .unwrap_or(u64::MAX)
+            .max(1)
+    }
+
+    fn loud(&self, now: Instant) {
+        self.loud_us.store(self.us(now), Relaxed);
+    }
+
+    /// What of a buffer is heard: all of it, or, hushed, silence.
+    fn leave(&self, out: &mut [Heard]) {
+        if self.hushed.load(Relaxed) {
+            out.fill([0.0; 2]);
+        }
+    }
+
+    /// Whether it sounded within `last` before `now`.
+    pub(crate) fn sounded(&self, now: Instant, last: Duration) -> bool {
+        let at = self.loud_us.load(Relaxed);
+        at != 0 && self.us(now).saturating_sub(at) <= u64::try_from(last.as_micros()).unwrap_or(u64::MAX)
+    }
+}
+
 /// The audio path's counters and flags, shared lock-free by the producer, the callback and the window.
 #[derive(Debug)]
 pub(crate) struct AudioShared {
+    /// Other programs' sound.
+    pub(crate) beside: Arc<Beside>,
     /// The output's rate, Hz.
     pub(crate) device_rate: AtomicU32,
     /// Samples the session produced.
@@ -235,6 +287,7 @@ impl AudioShared {
 impl Default for AudioShared {
     fn default() -> Self {
         AudioShared {
+            beside: Arc::default(),
             device_rate: AtomicU32::new(0),
             produced: AtomicU64::new(0),
             overflow: AtomicU64::new(0),
@@ -411,6 +464,9 @@ impl AudioSink {
             self.kept.push([v.saturating_add(half), v.saturating_sub(half)]);
         }
         s.since_loud.store(since, Relaxed);
+        if since < pcm.len() as u64 {
+            s.beside.loud(Instant::now());
+        }
         s.draining.store(draining, Relaxed);
         s.rested.store(self.hearing.rested(), Relaxed);
         let kept = self.kept.len();
@@ -442,10 +498,13 @@ struct Speakers {
 }
 
 /// A ring, its producer's end and its output's end, the default device's stream being opened. A computer without a
-/// device runs silent until it has one ([`crate::native::output`]).
-pub(crate) fn start() -> (AudioSink, Output) {
+/// device runs silent until it has one ([`crate::native::output`]). `beside`: what other programs' sound asks of it.
+pub(crate) fn start(beside: Arc<Beside>) -> (AudioSink, Output) {
     let (producer, consumer) = rtrb::RingBuffer::<[i16; 2]>::new(RING_LEN);
-    let shared = Arc::new(AudioShared::default());
+    let shared = Arc::new(AudioShared {
+        beside,
+        ..AudioShared::default()
+    });
     let speakers = Speakers {
         consumer: Arc::new(Mutex::new(consumer)),
         shared: Arc::clone(&shared),
@@ -494,6 +553,7 @@ fn build<T: SizedSample + FromSample<f32>>(
     let mut fill = filler(number, config.sample_rate, Arc::clone(consumer), Arc::clone(shared));
     let mut heard = vec![[0.0f32; 2]; 16_384];
     let errors = Arc::clone(shared);
+    let beside = Arc::clone(&shared.beside);
     // the callback's thread raised by its first callback, unless the placement is off
     let mut raised = !crate::native::inputs::placement().audio;
     device
@@ -509,6 +569,7 @@ fn build<T: SizedSample + FromSample<f32>>(
                     heard.resize(frames, [0.0; 2]);
                 }
                 fill(&mut heard[..frames], Instant::now());
+                beside.leave(&mut heard[..frames]);
                 write(data, channels, &heard[..frames]);
             },
             move |err| errors.reported(number, err.kind(), &err.to_string()),
@@ -792,6 +853,39 @@ fn write<T: SizedSample + FromSample<f32>>(data: &mut [T], channels: usize, hear
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A phone's sound is known whether it is heard or hushed; silence is no sound, and a sound is over some time after.
+    #[test]
+    fn a_hushed_phone_is_silent_and_still_known_to_sound() {
+        let beside = Arc::new(Beside::default());
+        let (producer, _consumer) = rtrb::RingBuffer::<[i16; 2]>::new(RING_LEN);
+        let mut sink = AudioSink {
+            producer,
+            shared: Arc::new(AudioShared {
+                beside: Arc::clone(&beside),
+                ..AudioShared::default()
+            }),
+            kept: Vec::new(),
+            key_left: 0,
+            hearing: Hearing::default(),
+            faint: false,
+        };
+        let long = Duration::from_secs(60);
+        assert!(!beside.sounded(Instant::now(), long));
+        sink.push(&[0; 160], &[]);
+        assert!(!beside.sounded(Instant::now(), long), "silence");
+        beside.hush(true);
+        sink.push(&[0, 9_000, 0], &[]);
+        assert!(beside.sounded(Instant::now(), long));
+        assert!(!beside.sounded(Instant::now() + long * 2, long), "over");
+        let mut out = [[0.5f32; 2]; 3];
+        beside.leave(&mut out);
+        assert_eq!(out, [[0.0; 2]; 3]);
+        beside.hush(false);
+        out = [[0.5; 2]; 3];
+        beside.leave(&mut out);
+        assert_eq!(out, [[0.5; 2]; 3]);
+    }
 
     #[test]
     fn a_late_key_sound_uses_its_place_in_the_input() {
