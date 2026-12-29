@@ -295,6 +295,7 @@ fn fold_face() -> Face {
         sync_off: None,
         files: false,
         card_slot: false,
+        card_drive: None,
         card_menu: None,
         card_apps_numbered: false,
         stream_menu: None,

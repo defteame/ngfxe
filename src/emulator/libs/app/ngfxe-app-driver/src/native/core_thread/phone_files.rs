@@ -360,12 +360,14 @@ impl Core {
         let (phones, _) = cards::cards(&self.folders, &self.facts);
         let card = phones.into_iter().find(|c| c.key == cards::phone_key(&slug));
         let record = phones::record_of(&o.dir);
+        let card_drive = card.as_ref().and_then(|c| c.card_slot?.drive);
         let (name, model, firmware) = card.map(|c| (c.name, c.model, c.firmware)).unwrap_or_default();
         h.ask(Ask::Start {
             key: key.to_owned(),
             name,
             model,
             firmware,
+            card_drive,
             elsewhere: record.as_ref().is_some_and(|r| r.imported),
         });
         if let Ok(tsv) = std::fs::read_to_string(o.dir.path.join(PREBUILT_FILE)) {

@@ -338,6 +338,8 @@ pub enum DriveName {
 pub struct DriveView {
     /// Which.
     pub drive: DriveName,
+    /// The letter the phone's programs know it by (`E`).
+    pub letter: char,
     /// The files on it.
     pub files: u32,
     /// Their bytes.

@@ -304,8 +304,11 @@ fn phone_card(f: &FolderFacts, images: &[ImageFacts]) -> PhoneCard {
         files: img.and_then(|i| i.machine.as_ref()).is_some_and(|m| m.face.files),
         card_slot: img
             .and_then(|i| i.machine.as_ref())
-            .is_some_and(|m| m.face.card_slot)
-            .then_some(f.cards),
+            .filter(|m| m.face.card_slot)
+            .map(|m| CardSlot {
+                drive: m.face.card_drive,
+                ..f.cards
+            }),
     }
 }
 

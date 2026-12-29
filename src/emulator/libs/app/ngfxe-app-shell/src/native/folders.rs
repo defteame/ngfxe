@@ -514,6 +514,7 @@ impl PhoneDir {
         CardSlot {
             card: size(self.card()),
             out: size(self.card_out()),
+            drive: None,
         }
     }
 

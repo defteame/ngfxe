@@ -99,7 +99,7 @@ fn bench() -> Bench {
         ("C:\\Nokia\\Images\\Own.jpg", Some(6)),
     ];
     Bench {
-        c: Changes::over(Some(Transport::Usb)),
+        c: Changes::over(Some((Transport::Usb, "E:"))),
         phone: Phone {
             has: has.map(|(p, s)| (p.to_owned(), s)).into(),
             jobs: Vec::new(),

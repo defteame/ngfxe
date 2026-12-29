@@ -105,6 +105,10 @@ pub struct CardSlot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub out: Option<u64>,
+    /// The letter the phone's programs know its drive by ([`crate::face::Face::card_drive`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub drive: Option<char>,
 }
 
 /// A phone as *Phone instances* lists it: every phone folder, named.

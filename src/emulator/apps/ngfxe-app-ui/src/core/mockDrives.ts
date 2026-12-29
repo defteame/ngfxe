@@ -144,7 +144,7 @@ export function demoDrives(
     const all = folders.flatMap((f) => f.files);
     const id = `drive-${drive}-${mark(JSON.stringify(list)).toString(16)}`;
     lists.set(id, list);
-    return { drive, files: all.length, bytes: all.reduce((n, f) => n + f.size, 0), list: id };
+    return { drive, letter: LETTERS[drive], files: all.length, bytes: all.reduce((n, f) => n + f.size, 0), list: id };
   });
   return {
     views,

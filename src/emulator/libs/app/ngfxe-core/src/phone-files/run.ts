@@ -14,7 +14,7 @@ import type { About, CardChange, CardChanged, Feed, FilesIn, FilesOut, NewMemory
 /** What the files module's glue exports (`../../wasm/ngfxe_web_files.d.ts`). */
 export interface FilesGlue {
   default: () => Promise<unknown>;
-  PhoneFiles: new (key: string, name: string, model: string, firmware: string) => PhoneFiles;
+  PhoneFiles: new (key: string, name: string, model: string, firmware: string, drive?: string | null) => PhoneFiles;
   NewCard: new () => NewCard;
   CardChange: new (card: Uint8Array) => Changer;
   card_of_image: (image: Uint8Array) => Uint8Array;
@@ -167,7 +167,7 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
 
   async function start(about: About, port: MessagePort): Promise<void> {
     await glue.default();
-    const p = new glue.PhoneFiles(about.key, about.name, about.model, about.firmware);
+    const p = new glue.PhoneFiles(about.key, about.name, about.model, about.firmware, about.card_drive);
     files = p;
     port.onmessage = (ev: MessageEvent) => {
       then(() => {

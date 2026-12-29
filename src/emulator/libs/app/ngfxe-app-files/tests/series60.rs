@@ -763,6 +763,27 @@ fn a_save_of_a_drive_s_files_keeps_their_folders() {
     assert_eq!(paths, ["C/Nokia/Note.gif", "Z/Nokia/Sounds/Digital/Nokia tune.mid"]);
 }
 
+/// The card's drive goes by the letter its phone has for it.
+#[test]
+fn a_card_s_drive_has_the_phone_s_letter() {
+    let mut r = Reader::new("k");
+    r.flash(whole(false, 0), phone(&drive()));
+    r.card(Some(&card_of(&ON_CARD)), 0);
+    let letters = |r: &Reader| r.view().drives.iter().map(|d| d.letter).collect::<String>();
+    let paths = |r: &Reader| -> Vec<String> {
+        let two = [
+            &on(r, DriveName::Phone)["Nokia/Note.gif"],
+            &on(r, DriveName::Card)["b.gif"],
+        ];
+        saved(r, &two).into_keys().collect()
+    };
+    assert_eq!(letters(&r), "CEZ", "Series 60's");
+    assert_eq!(paths(&r), ["C/Nokia/Note.gif", "E/b.gif"]);
+    r.card_drive(Some('D'));
+    assert_eq!(letters(&r), "CDZ");
+    assert_eq!(paths(&r), ["C/Nokia/Note.gif", "D/b.gif"]);
+}
+
 /// An export has the drives whole beside a person's files by their kinds: the files a save of all of them has, as many and
 /// as large as the listing says.
 #[test]

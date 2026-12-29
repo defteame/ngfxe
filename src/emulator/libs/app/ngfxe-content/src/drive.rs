@@ -36,9 +36,7 @@ use ngfxe_pc::obex;
 
 use crate::why::Why;
 
-/// The memory card's drive on a Series 60 phone.
-const CARD: &str = "E:";
-/// Its own memory's.
+/// The drive of a phone's own memory.
 const OWN: &str = "C:";
 
 /// How often a file is opened, a pause between, before the installer that is up is the person's and not one that closes.
@@ -52,9 +50,9 @@ pub enum DriveTo {
     /// By its kind, a folder from the drive's top: on the memory card, or in the phone's own memory where no card is in or
     /// it has no room.
     Kind {
-        /// The card's (empty: its top); `None`: not on the card.
+        /// The card's, with its drive (`E:\Images`); `None`: not on the card.
         card: Option<String>,
-        /// The phone's own memory's.
+        /// The phone's own memory's, without.
         phone: String,
     },
     /// The folder a person chose, with its drive (`E:\Images`).
@@ -62,17 +60,18 @@ pub enum DriveTo {
 }
 
 impl DriveTo {
-    /// The folder of `path`, its names from the top of the memory card (`card`), else of the phone's own drive.
+    /// The folder of `path`, its names from the top of the memory card, whose drive is `card`, else of the phone's own drive.
     #[must_use]
-    pub fn folder(card: bool, path: &[String]) -> DriveTo {
+    pub fn folder(card: Option<&str>, path: &[String]) -> DriveTo {
         DriveTo::Folder(path_on(card, path))
     }
 }
 
-/// `path`, its names from the top of the memory card (`card`), else of the phone's own drive, as the phone writes it.
+/// `path`, its names from the top of the memory card, whose drive is `card`, else of the phone's own drive, as the phone writes
+/// it.
 #[must_use]
-pub fn path_on(card: bool, path: &[String]) -> String {
-    let top = String::from(if card { CARD } else { OWN });
+pub fn path_on(card: Option<&str>, path: &[String]) -> String {
+    let top = String::from(card.unwrap_or(OWN));
     path.iter().fold(top, |at, name| join(&at, name))
 }
 
@@ -374,16 +373,18 @@ impl DrivePut {
         let DriveTo::Kind { card, phone } = &self.to else {
             return Ok(self.folder.clone());
         };
-        let there = |letter: &str| {
+        let there = |folder: &str| {
+            let letter = folder.split('\\').next().unwrap_or_default();
             all.iter()
                 .find(|d| same(d.path.trim_end_matches('\\'), letter) && d.writable != Some(false))
         };
-        let mut drives = card.iter().map(|c| (CARD, c)).chain([(OWN, phone)]);
+        let own = join(OWN, phone);
+        let mut folders = card.iter().chain([&own]);
         let fits = |d: &Drive| d.free.is_none_or(|free| free >= self.size);
-        if let Some((letter, folder)) = drives.clone().find(|(l, _)| there(l).is_some_and(fits)) {
-            return Ok(join(letter, folder));
+        if let Some(folder) = folders.clone().find(|f| there(f).is_some_and(fits)) {
+            return Ok(folder.clone());
         }
-        Err(if drives.any(|(l, _)| there(l).is_some()) {
+        Err(if folders.any(|f| there(f).is_some()) {
             (
                 Why::NoRoom,
                 format!("{} needs {} bytes, more than the phone has free", self.name, self.size),
@@ -402,7 +403,7 @@ mod tests {
 
     fn put(open: bool) -> DrivePut {
         let to = DriveTo::Kind {
-            card: Some("Images".into()),
+            card: Some("E:\\Images".into()),
             phone: "Nokia\\Images".into(),
         };
         DrivePut::new(to, ("Lake.jpg", 5), open)
@@ -462,7 +463,7 @@ mod tests {
     #[test]
     fn a_file_goes_with_its_own_date() {
         let date = |modified| {
-            let mut p = DrivePut::new(DriveTo::folder(true, &[]), ("a.txt", 1), false).dated(modified);
+            let mut p = DrivePut::new(DriveTo::folder(Some("E:"), &[]), ("a.txt", 1), false).dated(modified);
             let _ = p.steps(b"a");
             assert_eq!(p.take(&entries(&[])), Ok(Then::Job));
             match p.steps(b"a").remove(0) {
@@ -481,11 +482,11 @@ mod tests {
     fn a_folder_a_person_chose_is_on_its_drive() {
         let path = ["Images", "Holiday"].map(String::from);
         assert_eq!(
-            DriveTo::folder(true, &path),
-            DriveTo::Folder("E:\\Images\\Holiday".into())
+            DriveTo::folder(Some("D:"), &path),
+            DriveTo::Folder("D:\\Images\\Holiday".into())
         );
-        assert_eq!(DriveTo::folder(false, &[]), DriveTo::Folder("C:".into()));
-        let mut p = DrivePut::new(DriveTo::folder(true, &[]), ("a.txt", 1), false);
+        assert_eq!(DriveTo::folder(None, &[]), DriveTo::Folder("C:".into()));
+        let mut p = DrivePut::new(DriveTo::folder(Some("E:"), &[]), ("a.txt", 1), false);
         assert_eq!(
             p.steps(b"a"),
             [FileStep::List { path: "E:".into() }],
@@ -496,7 +497,7 @@ mod tests {
 
     #[test]
     fn a_kind_goes_to_the_card_s_top_or_never_to_the_card() {
-        for (card, path) in [(Some(""), "E:\\Lake.jpg"), (None, "C:\\Nokia\\Others\\Lake.jpg")] {
+        for (card, path) in [(Some("E:"), "E:\\Lake.jpg"), (None, "C:\\Nokia\\Others\\Lake.jpg")] {
             let to = DriveTo::Kind {
                 card: card.map(String::from),
                 phone: "Nokia\\Others".into(),

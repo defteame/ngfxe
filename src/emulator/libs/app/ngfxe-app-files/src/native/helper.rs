@@ -124,9 +124,11 @@ impl<W: Write> Helper<W> {
                 name,
                 model,
                 firmware,
+                card_drive,
                 elsewhere,
             } => {
                 self.reader = Reader::new(&key);
+                self.reader.card_drive(card_drive);
                 self.elsewhere = elsewhere;
                 self.about = About {
                     name,

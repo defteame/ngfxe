@@ -644,7 +644,11 @@ card?: number,
 /**
  * The card taken out last, which can be put back: its size, bytes.
  */
-out?: number, };
+out?: number,
+/**
+ * The letter the phone's programs know its drive by ([`crate::face::Face::card_drive`]).
+ */
+drive?: string, };
 
 /**
  * What a page asks of the core: `{ type: … }` on the wire.
@@ -1813,6 +1817,10 @@ export type DriveView = {
  */
 drive: DriveName,
 /**
+ * The letter the phone's programs know it by (`E`).
+ */
+letter: string,
+/**
  * The files on it.
  */
 files: number,
@@ -2496,6 +2504,10 @@ files?: boolean,
  * It has a slot for a memory card.
  */
 card_slot?: boolean,
+/**
+ * The letter the phone's programs know that card's drive by (`E`), where they know drives and files go onto it.
+ */
+card_drive?: string,
 /**
  * The way the phone's menus reach the files of its memory card, in the menus' words (`Menu › Tools › File mngr.,
  * then press right to reach the memory card`, the catalogue's fact for the model): where a person opens a file an

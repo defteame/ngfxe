@@ -392,6 +392,8 @@ pub struct ImageMachine {
     pub files: bool,
     /// It has a slot for a memory card.
     pub card_slot: bool,
+    /// The letter the phone has for that card's drive ([`card_letter`]).
+    pub card_drive: Option<char>,
     /// The way its menus reach the files of its memory card: its product's fact (`Abilities::card_menu`); `None` where
     /// it is not known, or the image names no product.
     pub card_menu: Option<&'static str>,
@@ -414,6 +416,13 @@ pub struct ImageMachine {
 pub fn special_texts(product: &Product) -> Option<Vec<Smart>> {
     let names = product.abilities.special_texts.value()?;
     Some(names.iter().filter_map(|n| Smart::from_name(n)).collect())
+}
+
+/// The letter a phone's programs know its memory card's drive by (`E`), where files go onto the card by a route
+/// ([`ContentCaps::card_drive`]).
+#[must_use]
+pub fn card_letter(caps: &ContentCaps) -> Option<char> {
+    caps.card_drive()?.chars().next()
 }
 
 /// The ways a build's content caps take content by, the cable first, each with the person's steps on the phone first
@@ -637,6 +646,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         // take
         files: has_disk(r.board) || r.build.and_then(|b| b.content).is_some_and(|c| !c.folders.is_empty()),
         card_slot: has_card_socket(r.board),
+        card_drive: r.build.and_then(|b| b.content).and_then(card_letter),
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
         card_apps_numbered: r.product.and_then(|p| p.abilities.card_apps_numbered.value()) == Some(true),
         broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
@@ -765,6 +775,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     }
     machine.face.files = res.files;
     machine.face.card_slot = res.card_slot;
+    machine.face.card_drive = res.card_drive;
     machine.face.card_menu = res.card_menu.map(str::to_owned);
     machine.face.card_apps_numbered = res.card_apps_numbered;
     out.machine = Some(machine);

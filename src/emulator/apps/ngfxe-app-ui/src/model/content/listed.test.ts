@@ -38,8 +38,8 @@ function lists(...files: ReturnType<typeof sis>[]): DriveLists {
 }
 const DRIVES: Partial<FilesView> = {
   drives: [
-    { drive: "phone", files: 3, bytes: 600, list: "1" },
-    { drive: "built_in", files: 900, bytes: 9000, list: "2" },
+    { drive: "phone", letter: "C", files: 3, bytes: 600, list: "1" },
+    { drive: "built_in", letter: "Z", files: 900, bytes: 9000, list: "2" },
   ],
 };
 const item = (id: number, title: string, file: string): ItemView => ({

@@ -1052,7 +1052,13 @@ fn file_ops(
             stays,
         } => ops.push(PcOp::PcSuiteFile {
             to: match into {
-                Some(i) => DriveTo::folder(i.card, &i.path),
+                Some(i) if i.card => {
+                    let drive = caps
+                        .card_drive()
+                        .ok_or_else(|| Refusal::new(what, "the phone's memory card can't be reached"))?;
+                    DriveTo::folder(Some(drive), &i.path)
+                }
+                Some(i) => DriveTo::folder(None, &i.path),
                 None => DriveTo::Kind {
                     card: card.map(String::from),
                     phone: String::from(phone),

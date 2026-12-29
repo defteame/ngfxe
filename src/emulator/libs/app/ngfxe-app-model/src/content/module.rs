@@ -38,7 +38,7 @@ use crate::content::{ContentFile, ContentView, QueueCmd, Via};
 use crate::files::{FileHeld, FilesDeleted, FilesDeleting, FolderHeld, FolderMade};
 use crate::personal::{PersonalFound, PersonalList, PersonalView, words};
 use crate::sync::PcSync;
-use ngfxe_desc::content::{InstallRecipe, Route, Transport as Link};
+use ngfxe_desc::content::{Route, Transport as Link};
 use ngfxe_pc::bluetooth::{Event as Air, Heard};
 use ngfxe_pc::virtual_pc::{RESTORED, SEED};
 use ngfxe_pc::{Arrival, Job, JobId, Pc, Transport, Update};
@@ -222,9 +222,12 @@ impl PcModule {
             .zip(phone.links)
             .filter_map(|(l, has)| has.then_some(l))
             .collect();
-        let drives = |r: &&Route| matches!(r.recipe, InstallRecipe::PcSuiteFile { .. }) && links.contains(&r.transport);
-        let over = caps.and_then(|c| c.routes.iter().find(drives));
-        let changes = Changes::over(over.map(|r| transport_of(r.transport)));
+        let drives = |r: &Route| Some((transport_of(r.transport), r.recipe.card_drive()?));
+        let mut over = caps
+            .iter()
+            .flat_map(|c| c.routes)
+            .filter(|r| links.contains(&r.transport));
+        let changes = Changes::over(over.find_map(drives));
         let ways = caps.iter().flat_map(|c| c.syncs);
         let ways = ways.filter(|s| links.contains(&s.transport));
         let version = ways.clone().next().and_then(|s| s.version);

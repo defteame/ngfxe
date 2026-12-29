@@ -143,11 +143,11 @@ pub(crate) const fn drives(transport: Transport, (apps, files): (Ev, Ev)) -> [Ro
             ev,
         }
     }
-    const PICTURES: (&str, &str) = ("Images", "Nokia\\Images");
-    const SOUNDS: (&str, &str) = ("Sounds", "Nokia\\Sounds");
-    const VIDEOS: (&str, &str) = ("Videos", "Nokia\\Videos");
+    const PICTURES: (&str, &str) = ("E:\\Images", "Nokia\\Images");
+    const SOUNDS: (&str, &str) = ("E:\\Sounds", "Nokia\\Sounds");
+    const VIDEOS: (&str, &str) = ("E:\\Videos", "Nokia\\Videos");
     // the card's top is where the phone's File manager shows such a file at once
-    const OTHERS: (&str, &str) = ("", "Nokia\\Others");
+    const OTHERS: (&str, &str) = ("E:", "Nokia\\Others");
     const IMAGES: &str = "Gallery › Images";
     const CLIPS: &str = "Gallery › Sound clips";
     let by = (transport, files);

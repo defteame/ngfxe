@@ -75,8 +75,9 @@ export class CardChange {
 /** One phone's own files. */
 export class PhoneFiles {
   free(): void;
-  /** The phone as the page calls it, with its name, model and firmware. */
-  constructor(key: string, name: string, model: string, firmware: string);
+  /** The phone as the page calls it, with its name, model and firmware, and the letter it has for its memory card's
+   *  drive, where the page knows one. */
+  constructor(key: string, name: string, model: string, firmware: string, card_drive?: string | null);
   /** The files that came with the phone, as its folder keeps them. */
   prebuilt(tsv: string): void;
   /**

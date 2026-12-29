@@ -7,8 +7,9 @@ import {
   bare,
   byLetter,
   driveAt,
+  driveName,
+  driveOf,
   driveRows,
-  DRIVES,
   type DriveLists,
   drivesRead,
   filesOnDrives,
@@ -18,6 +19,9 @@ import {
 } from "./drives";
 import { drivesTally, fileSystemName } from "./fileSystem";
 import { ALL_FILES, folderAt, isPrebuilt, listAt, placeName, tally } from "./listing";
+
+/** A Series 60 phone's drives by name. */
+const DRIVES = { phone: "Phone memory (C:)", card: "Memory card (E:)", built_in: "Built-in files (Z:)" };
 
 const photo: PhoneFile = {
   id: "1-aa",
@@ -41,9 +45,9 @@ const view: FilesView = {
     { folder: ["Memory card", "Images"], held: { path: ["Images"], words: "Memory card › Images", card: true } },
   ],
   drives: [
-    { drive: "phone", files: 1, bytes: 7, list: "c1" },
-    { drive: "card", files: 1, bytes: 10, list: "e1" },
-    { drive: "built_in", files: 2, bytes: 30, list: "z1" },
+    { drive: "phone", letter: "C", files: 1, bytes: 7, list: "c1" },
+    { drive: "card", letter: "E", files: 1, bytes: 10, list: "e1" },
+    { drive: "built_in", letter: "Z", files: 2, bytes: 30, list: "z1" },
   ],
 };
 const row = (id: string, name: string, size: number) => ({ id, name, size, kind: "unknown" as const, crc: 1 });
@@ -244,7 +248,23 @@ describe("the drives of a phone in All files", () => {
 
   it("are read once each has a list, an older one too", () => {
     expect(drivesRead(view, lists)).toBe(true);
-    expect(drivesRead({ ...view, drives: [{ drive: "phone", files: 2, bytes: 9, list: "c2" }] }, lists)).toBe(true);
+    expect(
+      drivesRead({ ...view, drives: [{ drive: "phone", letter: "C", files: 2, bytes: 9, list: "c2" }] }, lists),
+    ).toBe(true);
     expect(drivesRead(view, { phone: lists.phone, card: lists.card } as DriveLists)).toBe(false);
+  });
+
+  it("names a drive with the letter the phone has for it", () => {
+    const d = driveName({ drive: "card", letter: "D" });
+    expect([d, driveOf(d), driveOf("Memory card (D)"), driveOf("Images"), driveOf(undefined)]).toEqual([
+      "Memory card (D:)",
+      "card",
+      null,
+      null,
+      null,
+    ]);
+    const other: FilesView = { ...view, drives: [{ drive: "card", letter: "D", files: 1, bytes: 10, list: "e1" }] };
+    expect(filesOnDrives(other, lists).map((f) => f.folder)).toEqual([[d, "Images"]]);
+    expect(byLetter([d, "Images"])).toBe("D: › Images");
   });
 });

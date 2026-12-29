@@ -30,7 +30,7 @@ import {
   foldersOnDrives,
   listedId,
   takesFiles,
-  DRIVES,
+  driveOf,
 } from "../../model/files/drives";
 import { drivesTally } from "../../model/files/fileSystem";
 import {
@@ -344,7 +344,7 @@ export function useFiles(phone: string): Files {
   const folders = useMemo(() => {
     if (!inFolders || !view || !byDrive) return view?.folders ?? NO_FOLDERS;
     const every = foldersOnDrives(view, onDrives);
-    return prebuilt ? every : every.filter((f) => f.folder[0] !== DRIVES.built_in);
+    return prebuilt ? every : every.filter((f) => driveOf(f.folder[0]) !== "built_in");
   }, [inFolders, view, byDrive, onDrives, prebuilt]);
   const read = view?.state === "ready" && (!inFolders || drivesRead(view, onDrives));
   // a folder emptied meanwhile: the nearest above it that is still there (once there is a listing to say so)

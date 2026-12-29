@@ -153,5 +153,6 @@ async fn card_slot(store: &Store, d: &PhoneDir) -> CardSlot {
     CardSlot {
         card: size(CARD_FILE).await,
         out: size(CARD_OUT_FILE).await,
+        drive: None,
     }
 }

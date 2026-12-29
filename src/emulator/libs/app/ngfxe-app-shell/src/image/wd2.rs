@@ -19,7 +19,8 @@ use ngfxe_fw_mcu::entry::decode_branch;
 use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
 
 use super::{
-    ImageMachine, ResolveError, send_ways, sends_files, special_texts, sync_also, sync_quiet, sync_way, takes,
+    ImageMachine, ResolveError, card_letter, send_ways, sends_files, special_texts, sync_also, sync_quiet, sync_way,
+    takes,
 };
 
 /// Where WD2's cores are linked: flash address 0, the start of the first NOR die.
@@ -199,6 +200,7 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
         files: true,
         // every board of the family has the slot (each product's `MMC` in `ngfxe-products-wd2`)
         card_slot: true,
+        card_drive: content.and_then(card_letter),
         card_menu: res.product.and_then(|p| p.abilities.card_menu.value()),
         card_apps_numbered: res.product.and_then(|p| p.abilities.card_apps_numbered.value()) == Some(true),
         broadcast_menu: res.product.and_then(|p| p.abilities.broadcast_menu.value()),

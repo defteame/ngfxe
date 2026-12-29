@@ -21,9 +21,9 @@ import { cn } from "@ngfxe/ui-kit/utils";
 
 import type { PhoneFile, Space } from "../../core/types";
 import { idsOf, installerWords, type Listed } from "../../model/files/apps";
-import { bare, byLetter, DRIVES } from "../../model/files/drives";
+import { bare, byLetter } from "../../model/files/drives";
 import { appsAt, fileMark, folderFact, noneAt, type FolderRow } from "../../model/files/listing";
-import { CARD_FOLDER, cardUsed, filesSize, onCard } from "../../model/files/memoryCard";
+import { cardUsed, filesSize, onCard } from "../../model/files/memoryCard";
 import { searches } from "../../model/files/order";
 import { appFacts, listingWords, NOTHING_FOUND, saveWords } from "../../model/files/words";
 import { MemoryCardIcon } from "../../shared/picture/cardIcon";
@@ -386,9 +386,7 @@ export function FileList({
           <Folder
             key={folderKey(x.name)}
             folder={x}
-            card={
-              x.path.length === 1 && (x.path[0] === CARD_FOLDER || x.path[0] === DRIVES.card) ? f.view?.card : undefined
-            }
+            card={x.path.length === 1 && onCard({ folder: x.path }) ? f.view?.card : undefined}
             tabbable={i === at}
             busy={f.busy !== null || f.cardBusy}
             onOpen={() => {

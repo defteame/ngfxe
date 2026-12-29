@@ -59,7 +59,7 @@ import type { Lay } from "./images/rules.ts";
 import type { Factory } from "./factory/host.ts";
 import { CoreFiles, type FilesExport, type PhoneFilesHost } from "./phone-files/files.ts";
 import { isReceived } from "./phone-files/received.ts";
-import type { CardChanged } from "./phone-files/messages.ts";
+import type { About, CardChanged } from "./phone-files/messages.ts";
 import { type FilesWorker, PageFiles } from "./phone-files/page.ts";
 import { importFiles } from "./files.ts";
 import { CameraLink, MicLink, endsWith, isStream } from "./live.ts";
@@ -1008,11 +1008,18 @@ export class Client implements NgfxeCore {
     return this.phoneFiles.export(key, what);
   }
 
-  /** The phone `key` names (empty: the one started last), as an export's README says it. */
-  private aboutPhone(key: string): { key: string; name: string; model: string; firmware: string } {
+  /** The phone `key` names (empty: the one started last), as an export's README says it, and its memory card's drive. */
+  private aboutPhone(key: string): About {
     const named = key === "" ? this.started : key;
     const card = this.model?.phones.find((p) => p.key === named);
-    return { key, name: card?.name ?? "", model: card?.model ?? "", firmware: card?.firmware ?? "" };
+    const drive = card?.card_slot?.drive;
+    return {
+      key,
+      name: card?.name ?? "",
+      model: card?.model ?? "",
+      firmware: card?.firmware ?? "",
+      ...(drive === undefined ? {} : { card_drive: drive }),
+    };
   }
 
   editPhone(key: string, change: { name?: string; dsp?: DspMode }): void {

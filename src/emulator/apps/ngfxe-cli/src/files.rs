@@ -270,6 +270,8 @@ fn open(s: &Source) -> Result<Phone, String> {
         today: format!("{y:04}-{m:02}-{d:02}"),
     };
     let mut reader = Reader::new("");
+    let caps = ngfxe_catalogue::content_caps(&img.product, &img.version);
+    reader.card_drive(caps.and_then(ngfxe_app_shell::image::card_letter));
     match (&s.made_from, &h.prebuilt) {
         (Some(image), _) => {
             reader

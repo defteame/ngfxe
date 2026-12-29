@@ -310,6 +310,7 @@ impl App {
                 name: "My 6220".into(),
                 model: "Nokia 6220 (RH-20)".into(),
                 firmware: "V 06.34".into(),
+                card_drive: None,
                 elsewhere: false,
             },
             &[],

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The drives of a Series 60 phone, whole: every file and folder of its own memory (C:), its memory card (E:) and its ROM
-//! (Z:) by their real names, the system's and the hidden ones too. D: is the phone's working memory, which no image has.
+//! The drives of a Symbian phone, whole: every file and folder of its own memory (C:), its memory card (E: on Series 60,
+//! D: on Series 80 and 90) and its ROM (Z:) by their real names, the system's and the hidden ones too. A drive the phone
+//! keeps in its working memory (Series 60's D:) is in no image.
 //!
 //! The listing of a person's files (`crate::reader`) is sent whenever a running phone wrote something, and has a person's
 //! files alone. A drive's list has thousands, so the listing names each drive in one line ([`DriveView`]) and the page asks
@@ -26,14 +27,12 @@ pub(crate) fn id_of(id: EntryId, path: &str) -> String {
     format!("{:x}-{:08x}", id.0, ngfxe_digest::crc32(path.as_bytes()))
 }
 
-/// The drive's letter, which its folder has in a save of several drives.
-const fn letter(drive: DriveName) -> &'static str {
-    match drive {
-        DriveName::Phone => "C",
-        DriveName::Card => "E",
-        DriveName::BuiltIn => "Z",
-    }
-}
+/// The letter of the phone's own drive.
+pub(crate) const PHONE: char = 'C';
+/// The ROM's.
+pub(crate) const BUILT_IN: char = 'Z';
+/// Series 60's for its memory card's drive: a phone's where nothing says another.
+pub(crate) const CARD: char = 'E';
 
 /// Where a file's bytes are.
 #[derive(Clone, Debug)]
@@ -178,6 +177,7 @@ struct Row {
 impl Drive {
     /// C: or Z:, of `nodes`.
     pub(crate) fn of_nodes(drive: DriveName, nodes: impl IntoIterator<Item = DriveNode>) -> Drive {
+        let letter = if drive == DriveName::BuiltIn { BUILT_IN } else { PHONE };
         let row = |n: DriveNode| {
             let (folder, name) = (n.folder.clone(), n.name.clone());
             let file = (!n.is_folder).then(|| {
@@ -206,11 +206,11 @@ impl Drive {
             });
             Row { folder, name, file }
         };
-        Drive::of(drive, nodes.into_iter().map(row))
+        Drive::of(drive, letter, nodes.into_iter().map(row))
     }
 
-    /// E:, of the memory card.
-    pub(crate) fn of_card(card: &Card) -> Drive {
+    /// The memory card's, by the letter the phone has for it.
+    pub(crate) fn of_card(card: &Card, letter: char) -> Drive {
         let drive = DriveName::Card;
         let folders = card.folders().iter().map(|f| Row {
             folder: f.folder.clone(),
@@ -239,10 +239,10 @@ impl Drive {
                 file: Some((file, on)),
             }
         });
-        Drive::of(drive, folders.chain(files))
+        Drive::of(drive, letter, folders.chain(files))
     }
 
-    fn of(drive: DriveName, rows: impl Iterator<Item = Row>) -> Drive {
+    fn of(drive: DriveName, letter: char, rows: impl Iterator<Item = Row>) -> Drive {
         let mut folders: BTreeMap<Vec<String>, Vec<DriveFile>> = BTreeMap::from([(Vec::new(), Vec::new())]);
         let mut files = BTreeMap::new();
         let mut bytes = 0_u64;
@@ -254,7 +254,7 @@ impl Drive {
                 Some((file, mut on)) => {
                     names.first(&mut folder);
                     bytes = bytes.saturating_add(u64::from(file.size));
-                    on.folder = below(drive, &folder);
+                    on.folder = below(letter, &folder);
                     files.insert(file.id.clone(), on);
                     folders.entry(path(&folder)).or_default().push(file);
                 }
@@ -279,10 +279,11 @@ impl Drive {
         folders.sort_by_cached_key(|f| f.path.iter().map(|n| n.to_lowercase()).collect::<Vec<_>>());
         let list = DriveList { drive, folders };
         let list = serde_json::to_vec(&list).unwrap_or_default();
-        let id = format!("drive-{}-{:08x}", letter(drive), ngfxe_digest::crc32(&list));
+        let id = format!("drive-{letter}-{:08x}", ngfxe_digest::crc32(&list));
         Drive {
             view: DriveView {
                 drive,
+                letter,
                 files: u32::try_from(files.len()).unwrap_or(u32::MAX),
                 bytes,
                 list: id,
@@ -325,8 +326,8 @@ pub(crate) fn listed(id: &str) -> Option<&str> {
 }
 
 /// The drive's letter and `folder` below it.
-fn below(drive: DriveName, folder: &[String]) -> Vec<String> {
-    std::iter::once(letter(drive).to_owned())
+fn below(letter: char, folder: &[String]) -> Vec<String> {
+    std::iter::once(letter.to_string())
         .chain(folder.iter().cloned())
         .collect()
 }

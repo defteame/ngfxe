@@ -63,6 +63,8 @@ enum Doing {
 pub struct Changes {
     /// The link whose service shows the drives; `None`: the phone has none.
     on: Option<Transport>,
+    /// The letter the phone has for its memory card's drive.
+    drive: &'static str,
     left: VecDeque<Change>,
     running: Option<(JobId, Doing)>,
     /// The next job of the change under way.
@@ -83,14 +85,19 @@ fn same(a: &str, b: &str) -> bool {
     a.to_lowercase() == b.to_lowercase()
 }
 
-/// The folder a file is in, as a path with its drive.
-fn folder_of(f: &FileHeld) -> String {
-    path_on(f.card, &f.folder)
+/// The folder a file is in, as a path with its drive: the memory card's is `drive`.
+fn folder_of(drive: &str, f: &FileHeld) -> String {
+    path_on(f.card.then_some(drive), &f.folder)
 }
 
-/// A folder's parent, as a path with its drive.
-fn above(f: &FolderHeld) -> String {
-    path_on(f.card, f.path.split_last().map_or(&[], |(_, up)| up))
+/// A folder as such a path.
+fn path_of(drive: &str, f: &FolderHeld) -> String {
+    path_on(f.card.then_some(drive), &f.path)
+}
+
+/// A folder's parent as one.
+fn above(drive: &str, f: &FolderHeld) -> String {
+    path_on(f.card.then_some(drive), f.path.split_last().map_or(&[], |(_, up)| up))
 }
 
 /// Whether something may be put into the folder `path` or deleted from it: on the memory card (`card`) into any.
@@ -115,11 +122,12 @@ fn count(n: usize) -> u32 {
 }
 
 impl Changes {
-    /// The changes over `on`, the link whose service shows the phone's drives.
+    /// The changes over the link whose service shows the phone's drives, with the letter of its memory card's.
     #[must_use]
-    pub fn over(on: Option<Transport>) -> Changes {
+    pub fn over(by: Option<(Transport, &'static str)>) -> Changes {
         Changes {
-            on,
+            on: by.map(|(on, _)| on),
+            drive: by.map_or("", |(_, drive)| drive),
             ..Changes::default()
         }
     }
@@ -199,7 +207,7 @@ impl Changes {
         }
         if self.next.is_none() {
             let first = self.left.pop_front()?;
-            self.next = Some(first.first());
+            self.next = Some(first.first(self.drive));
             self.begun = true;
         }
         let (doing, steps) = self.next.take()?;
@@ -263,7 +271,7 @@ impl Changes {
             self.failed(&doing, WENT_BACK);
         }
         for c in core::mem::take(&mut self.left) {
-            self.failed(&c.first().0, WENT_BACK);
+            self.failed(&c.first(self.drive).0, WENT_BACK);
         }
     }
 
@@ -322,10 +330,11 @@ impl Changes {
                     self.made.push(FolderMade::taken(&name));
                     return;
                 }
-                let mut at = into.path;
-                at.push(name);
-                let path = path_on(into.card, &at);
-                self.next = Some((Doing::Makes { path: at.join("/") }, vec![FileStep::MakeFolder { path }]));
+                let mut at = into;
+                at.path.push(name);
+                let path = path_of(self.drive, &at);
+                let made = at.path.join("/");
+                self.next = Some((Doing::Makes { path: made }, vec![FileStep::MakeFolder { path }]));
             }
             Doing::Makes { path } => self.made.push(match answers.first() {
                 Some(FileAnswer::Done) => FolderMade {
@@ -359,6 +368,7 @@ impl Changes {
 
     /// What the folders hold now: what is still as it was listed is deleted next.
     fn looked(&mut self, files: Vec<FileHeld>, folders: Vec<FolderHeld>, into: &[String], answers: &[FileAnswer]) {
+        let drive = self.drive;
         let holds: BTreeMap<&str, &[Entry]> = into
             .iter()
             .zip(answers)
@@ -373,13 +383,15 @@ impl Changes {
             if e.folder {
                 folders
                     .iter()
-                    .any(|f| above(f) == at && f.path.last().is_some_and(|n| same(n, &e.name)))
+                    .any(|f| above(drive, f) == at && f.path.last().is_some_and(|n| same(n, &e.name)))
             } else {
-                files.iter().any(|f| folder_of(f) == at && same(&f.name, &e.name))
+                files
+                    .iter()
+                    .any(|f| folder_of(drive, f) == at && same(&f.name, &e.name))
             }
         };
         let other = folders.iter().any(|f| {
-            let at = path_on(f.card, &f.path);
+            let at = path_of(drive, f);
             holds.get(at.as_str()).is_some_and(|e| e.iter().any(|e| !shown(&at, e)))
         });
         if other {
@@ -387,7 +399,7 @@ impl Changes {
         }
         let (mut names, mut steps) = (Vec::new(), Vec::new());
         for f in &files {
-            let at = folder_of(f);
+            let at = folder_of(drive, f);
             let why = match entry(&at, &f.name) {
                 None => words::GONE,
                 Some(e) if e.folder => words::CHANGED,
@@ -412,7 +424,7 @@ impl Changes {
         let deleted = names.len();
         for f in inner {
             let name = f.path.last().cloned().unwrap_or_default();
-            if entry(&above(f), &name).is_none() {
+            if entry(&above(drive, f), &name).is_none() {
                 self.became
                     .left_out
                     .push(LeftOut::new(display_name(&name), words::GONE));
@@ -420,7 +432,7 @@ impl Changes {
             }
             names.push(display_name(&name));
             steps.push(FileStep::RemoveFolder {
-                path: path_on(f.card, &f.path),
+                path: path_of(drive, f),
             });
         }
         if steps.is_empty() {
@@ -447,18 +459,18 @@ impl Changes {
 }
 
 impl Change {
-    /// The change's first job.
-    fn first(self) -> (Doing, Vec<FileStep>) {
+    /// The change's first job; `drive` is the memory card's.
+    fn first(self, drive: &str) -> (Doing, Vec<FileStep>) {
         let list = |path: &String| FileStep::List { path: path.clone() };
         match self {
             Change::Make { into, name } => {
-                let at = path_on(into.card, &into.path);
+                let at = path_of(drive, &into);
                 (Doing::Into { into, name }, vec![list(&at)])
             }
             Change::Delete { files, folders } => {
-                let mut into: Vec<String> = files.iter().map(folder_of).collect();
-                into.extend(folders.iter().map(above));
-                into.extend(folders.iter().map(|f| path_on(f.card, &f.path)));
+                let mut into: Vec<String> = files.iter().map(|f| folder_of(drive, f)).collect();
+                into.extend(folders.iter().map(|f| above(drive, f)));
+                into.extend(folders.iter().map(|f| path_of(drive, f)));
                 into.sort();
                 into.dedup();
                 let steps = into.iter().map(list).collect();

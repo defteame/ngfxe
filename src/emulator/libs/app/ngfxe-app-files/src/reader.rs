@@ -367,7 +367,9 @@ pub struct Reader {
     series60: bool,
     /// Its ROM's drive, Z:.
     rom: Option<Rom>,
-    /// Its drives whole, C:, E: and Z:, those that were read.
+    /// The letter the phone has for its memory card's drive, where another than [`drives::CARD`] ([`Reader::card_drive`]).
+    card_letter: Option<char>,
+    /// Its drives whole, its own memory's, its card's and its ROM's, those that were read.
     drives: [Option<Drive>; 3],
     /// Its C: drive changed since it was last read whole: its files' places may be others' now.
     changing: bool,
@@ -387,6 +389,12 @@ impl Reader {
             news: true,
             ..Reader::default()
         }
+    }
+
+    /// The phone's programs know its memory card's drive by `letter` (`D`); without this it is Series 60's, `E`.
+    pub fn card_drive(&mut self, letter: Option<char>) {
+        self.card_letter = letter;
+        self.read_card_drive();
     }
 
     /// The files that came with the phone, as its folder keeps them ([`PrebuiltSet::to_tsv`]).
@@ -532,7 +540,8 @@ impl Reader {
     /// The card's files as a drive of a Series 60 phone.
     fn read_card_drive(&mut self) {
         let card = self.card.as_ref().filter(|_| self.series60);
-        self.drives[1] = card.map(|(c, _)| Drive::of_card(c));
+        let letter = self.card_letter.unwrap_or(drives::CARD);
+        self.drives[1] = card.map(|(c, _)| Drive::of_card(c, letter));
     }
 
     /// A memory card's file with no phone's memory to follow: its files are the whole listing.

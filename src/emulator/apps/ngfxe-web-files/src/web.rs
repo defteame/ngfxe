@@ -189,15 +189,17 @@ pub struct PhoneFiles {
 #[wasm_bindgen]
 impl PhoneFiles {
     /// The files of the phone the page calls `key`: its name, model and firmware, for an export's README and the names
-    /// of what is saved.
+    /// of what is saved, and the letter it has for its memory card's drive, where the page knows one.
     #[wasm_bindgen(constructor)]
     #[must_use]
-    pub fn new(key: &str, name: &str, model: &str, firmware: &str) -> PhoneFiles {
+    pub fn new(key: &str, name: &str, model: &str, firmware: &str, card_drive: Option<char>) -> PhoneFiles {
         std::panic::set_hook(Box::new(|info| {
             web_sys::console::error_1(&JsValue::from_str(&format!("ngfxe files module: {info}")));
         }));
+        let mut reader = Reader::new(key);
+        reader.card_drive(card_drive);
         PhoneFiles {
-            reader: Reader::new(key),
+            reader,
             about: About {
                 name: name.to_owned(),
                 model: model.to_owned(),

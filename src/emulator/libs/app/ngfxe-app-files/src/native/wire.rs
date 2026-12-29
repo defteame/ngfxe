@@ -65,6 +65,9 @@ pub enum Ask {
         model: String,
         /// Its firmware.
         firmware: String,
+        /// The letter it has for its memory card's drive, where it has one.
+        #[serde(default)]
+        card_drive: Option<char>,
         /// It was imported: what is saved from it is marked as from the internet.
         elsewhere: bool,
     },

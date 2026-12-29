@@ -44,12 +44,14 @@ export type Feed =
   | { type: "dropped"; state: FilesState }
   | { type: "failed"; why: string };
 
-/** What the files are of: the phone as the page calls it, its name, model and firmware. */
+/** What the files are of: the phone as the page calls it, its name, model, firmware and memory card's drive. */
 export interface About {
   key: string;
   name: string;
   model: string;
   firmware: string;
+  /** The letter it has for its memory card's drive (`CardSlot.drive`). */
+  card_drive?: string;
 }
 
 /** A file for a new memory card: its path under what the person chose. */

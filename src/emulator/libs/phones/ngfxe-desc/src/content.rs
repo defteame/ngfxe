@@ -218,7 +218,8 @@ pub enum InstallRecipe {
     /// A file put on one of the phone's drives by PC Suite's service, which shows them: into `card` on the memory card
     /// where one is in and has room, else into `phone` in the phone's own memory; or into the folder a person chose.
     PcSuiteFile {
-        /// The folder on the memory card, from its top (empty: the top itself); `None`: always the phone's own memory.
+        /// The folder on the memory card, by the letter the phone has for the card's drive (`E:\\Images`; `E:`: its top);
+        /// `None`: always the phone's own memory.
         card: Option<&'static str>,
         /// The folder in the phone's own memory, from the top of its drive.
         phone: &'static str,
@@ -243,6 +244,14 @@ impl InstallRecipe {
     /// it fills one folder of the phone's own.
     pub const fn onto_drives(self) -> bool {
         matches!(self, InstallRecipe::PcSuiteFile { card: Some(_), .. })
+    }
+
+    /// The letter the phone has for its memory card's drive (`E:`), of a route onto the card.
+    pub fn card_drive(self) -> Option<&'static str> {
+        let InstallRecipe::PcSuiteFile { card, .. } = self else {
+            return None;
+        };
+        card.and_then(|at| at.split('\\').next())
     }
 
     /// Whether it writes into the folders of a phone's Gallery, whose phone gives its personal data over the same link
@@ -578,6 +587,11 @@ impl ContentCaps {
         !any(Transport::Fbus) && (any(Transport::Usb) || any(Transport::Bluetooth))
     }
 
+    /// The letter the phone has for its memory card's drive (`E:`), where files go onto the card by a route.
+    pub fn card_drive(&self) -> Option<&'static str> {
+        self.routes.iter().find_map(|r| r.recipe.card_drive())
+    }
+
     /// Whether the build sends files by the transport.
     pub fn sends_by(&self, t: Transport) -> bool {
         self.sends.iter().any(|c| c.transport == t)
@@ -649,12 +663,13 @@ mod tests {
         assert!(!InstallRecipe::ObexInbox { mime: "image/jpeg" }.into_folders());
         assert!(!InstallRecipe::PhonebookWrite.into_folders());
         let suite = InstallRecipe::PcSuiteFile {
-            card: Some(""),
+            card: Some("E:"),
             phone: "Nokia",
             open: false,
             stays: false,
         };
         assert!(suite.onto_drives() && !suite.into_folders());
+        assert_eq!(suite.card_drive(), Some("E:"));
         let own = InstallRecipe::PcSuiteFile {
             card: None,
             phone: "Nokia",
@@ -662,6 +677,7 @@ mod tests {
             stays: false,
         };
         assert!(!own.onto_drives() && !own.into_folders());
+        assert_eq!(own.card_drive(), None);
         assert!(!InstallRecipe::FsPathInto.onto_drives());
         assert!(InstallRecipe::FsPathInto.into_folders());
         let folder = FsFolder::Photos;
