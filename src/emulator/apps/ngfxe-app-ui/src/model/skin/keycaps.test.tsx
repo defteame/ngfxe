@@ -191,6 +191,22 @@ describe("the lines", () => {
     expect(more.filter((l) => /^Key [A-Z]$/.test(l.label))).toHaveLength(26);
   });
 
+  it("go in the order of the keys reached now, an open phone's keyboard before the keys on its lid", () => {
+    const names = [...KEYS, "kb-esc", "kb-q", "kb-w", "kb-space"];
+    const typed = { ...BUILT_IN, "kb-esc": ["Backquote"], "kb-q": ["Q"], "kb-w": ["W"], "kb-space": ["Space"] };
+    const lid = keySummary(names, typed, undefined, (k) => !k.startsWith("kb-"));
+    const open = keySummary(names, typed, undefined, (k) => k.startsWith("kb-"));
+    const boards = (lines: typeof lid) =>
+      lines.map((l) => l.items.some((i) => i.keys.some((k) => k.startsWith("kb-"))));
+    // the same lines, each family whole and split from the one before it
+    expect(open.map((l) => l.id).sort()).toEqual(lid.map((l) => l.id).sort());
+    expect(boards(open)).toEqual([...boards(open)].sort((a, b) => Number(b) - Number(a)));
+    expect(boards(lid)).toEqual([...boards(lid)].sort((a, b) => Number(a) - Number(b)));
+    expect(open[0]?.split).toBe(false);
+    // unasked, as they were
+    expect(keySummary(names, typed)).toEqual(keySummary(names, typed, undefined, () => true));
+  });
+
   it("put a key the families do not know last, a line each, and say when no PC key presses a key", () => {
     const more = keySummary([...KEYS, "camera", "slide"], { ...BUILT_IN, camera: ["F9"] });
     expect(more.slice(-2).map((l) => [l.label, l.split, ...texts(l).flat(), l.items[0]?.title])).toEqual([

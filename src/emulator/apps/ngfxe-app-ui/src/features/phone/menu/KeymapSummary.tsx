@@ -4,8 +4,9 @@
 // key caps at the right (arrows as glyphs, digits as runs), an alternate joined by "or"; families split by a hairline.
 // The phone keys' head carries the map's actions; under the list, the map's errors and notes, how many keys it binds
 // and where it is kept. Read only. A phone key that is down (held on the keyboard, or pressed on the phone) shows its
-// caps pressed; a change of the map shows at once. While Ctrl is the phone's own (an open communicator), the window's
-// shortcuts with it are left out, and a line says where their commands are.
+// caps pressed; a change of the map shows at once. Of a communicator, the keys reached in its position come first.
+// While Ctrl is the phone's own (an open communicator), the window's shortcuts with it are left out, and a line says
+// where their commands are.
 
 import { Kbd } from "@ngfxe/ui-kit/components/form";
 import { KeyValue, KeyValueGrid, KeyValueList } from "@ngfxe/ui-kit/components/key-value-list";
@@ -89,14 +90,25 @@ interface KeymapSummaryProps {
   shortcuts: readonly ShortcutInfo[];
   /** Ctrl is the phone's now. */
   phoneCtrl: boolean;
+  /** Whether a person reaches a key in the phone's position now; none: a phone with the same keys in each. */
+  reached?: ((key: string) => boolean) | undefined;
   /** The phone keys' head actions: the map's editor and reload. */
   actions: ReactNode;
 }
 
 /** The Keyboard section's lists. */
-export function KeymapSummary({ face, keymap, keysDown, held, shortcuts, phoneCtrl, actions }: KeymapSummaryProps) {
+export function KeymapSummary({
+  face,
+  keymap,
+  keysDown,
+  held,
+  shortcuts,
+  phoneCtrl,
+  reached,
+  actions,
+}: KeymapSummaryProps) {
   const id = useId();
-  const lines = keySummary(face.names, keymap?.bindings ?? {}, face);
+  const lines = keySummary(face.names, keymap?.bindings ?? {}, face, reached);
   const down = (name: string) => {
     const k = face.names.indexOf(name);
     return k >= 0 && (keysDown.includes(k) || held.has(k));

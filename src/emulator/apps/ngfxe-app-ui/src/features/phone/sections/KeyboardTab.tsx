@@ -6,6 +6,7 @@ import { PencilIcon, RefreshCwIcon } from "lucide-react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { phoneHasCtrl } from "../../../model/input/shortcuts";
+import { firstInReach } from "../../../model/skin/keycaps";
 import { useApp, useAppStore } from "../../../store/context";
 import { type PhoneSession } from "../../../store/store";
 import { KeymapSummary } from "../menu/KeymapSummary";
@@ -26,6 +27,7 @@ export function KeyboardTab({ phone }: { phone: PhoneSession }) {
       held={ui.held}
       shortcuts={shortcuts}
       phoneCtrl={phoneCtrl}
+      reached={firstInReach(phone.face, phone.status.pose)}
       actions={
         <>
           <Button

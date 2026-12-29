@@ -5,6 +5,10 @@
 // does not know), each PC key a cap; only keys this phone has. The digits, a keyboard's letters and its digits are a
 // line each. `../../features/phone/menu/KeymapSummary.tsx` draws it.
 
+import { reachedOn } from "@ngfxe/core";
+
+import type { Face } from "../../core/types";
+import { opensWide } from "./closeUp";
 import { KEYS, type KeyFace, type KeyPlace, keyTitle } from "./keys";
 
 /** A PC key as a key cap: what is written on it, and its name in the key map. */
@@ -36,6 +40,9 @@ const LEGEND: Record<string, string> = {
   RightBracket: "]",
   Backslash: "\\",
   Backquote: "`",
+  AltRight: "Right Alt",
+  ShiftLeft: "Shift",
+  ShiftRight: "Right Shift",
   NumpadAdd: "Num +",
   NumpadSubtract: "Num −",
   NumpadMultiply: "Num *",
@@ -214,16 +221,24 @@ function runLines(
   ];
 }
 
+/** The keys that stand first in the key map's lines: of a phone that is held sideways open, those a person reaches in its
+ *  position `pose` (the open phone's keyboard before the keys on its lid); of any other, no key before another. */
+export function firstInReach(face: Face, pose: number | undefined): ((key: string) => boolean) | undefined {
+  return opensWide(face) ? reachedOn(face, pose) : undefined;
+}
+
 /**
  * The key map as lines: `names` — the phone's keys (its face's) —, `bindings` — each phone key's PC keys, in the key
  * map's words; a key named by `face`'s guide in words of its own is called by them. Keys pressed in step are one line
  * (`Run`), and so are the four directions of a key where each is pressed by its arrow alone (`Arms`). A key the
- * families do not know comes last, a line each.
+ * families do not know comes last, a line each. The families with a key that is `reached` (`firstInReach`) go before
+ * those with none.
  */
 export function keySummary(
   names: readonly string[],
   bindings: Record<string, string[]>,
   face?: KeyFace,
+  reached: (key: string) => boolean = () => true,
 ): SummaryLine[] {
   const has = (k: string) => names.includes(k);
   const known = new Set(KEYS.map((k) => k.name));
@@ -253,5 +268,7 @@ export function keySummary(
   const others = names.filter((n, i) => !known.has(n) && names.indexOf(n) === i);
   if (others.length > 0)
     families.push(others.map((k) => ({ id: k, label: keyTitle(k, face), items: [item(k, bindings[k] ?? [], face)] })));
-  return families.flatMap((lines, f) => lines.map((l, i) => ({ ...l, split: f > 0 && i === 0 })));
+  const now = (lines: Omit<SummaryLine, "split">[]) => lines.some((l) => l.items.some((it) => it.keys.some(reached)));
+  const ordered = [...families.filter(now), ...families.filter((lines) => !now(lines))];
+  return ordered.flatMap((lines, f) => lines.map((l, i) => ({ ...l, split: f > 0 && i === 0 })));
 }
