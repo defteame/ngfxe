@@ -234,13 +234,13 @@ static SEATS: [KeySeat; 75] = [
     stick("kb-stick-left", NavPart::Left),
 ];
 
-/// The power key is the modem's: held with the lid closed it switches the telephone on. The application engine starts
-/// with the battery and runs either way.
+/// The power key is the modem's: held with the lid closed it switches the telephone on, held again off. The application
+/// engine starts with the battery and runs either way.
 const POWER: Fact<PowerKey> = Fact::c(
     PowerKey::Telephone,
     "survey:9500 (the software, 05.22, with the modem's 5.22: the key held with the lid closed, the application engine \
-     asks the modem for its radio, whose state goes from 0x0A, the radio inactive, to 0x01, normal; its power chip \
-     stays on throughout) [C:run]",
+     asks the modem for its radio, whose state goes from 0x0A, the radio inactive, to 0x01, normal, and with the key \
+     held again back to 0x0A; its power chip stays on throughout) [C:run]",
 );
 
 /// The board's keys. A key's index is its id in replay logs.
