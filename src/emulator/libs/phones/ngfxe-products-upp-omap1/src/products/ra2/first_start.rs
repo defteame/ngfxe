@@ -19,8 +19,8 @@
 
 use ngfxe_desc::{FirstKey, FirstStartRule};
 
-const fn key(after_ms: u32, key: &'static str) -> FirstKey {
-    FirstKey { after_ms, key }
+const fn key(after_ms: u32, name: &'static str) -> FirstKey {
+    FirstKey::key(after_ms, name)
 }
 
 /// The 9500's: the first command button is each page's OK, the fourth its way out.
@@ -65,6 +65,7 @@ static RA2: [FirstKey; 25] = [
 pub(super) const RA2_RULE: FirstStartRule = FirstStartRule {
     keys: &RA2,
     asks_time: true,
+    switches_off: false,
 };
 
 /// How the keys are known, and what a new clock chip asks for.

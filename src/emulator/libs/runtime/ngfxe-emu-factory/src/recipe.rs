@@ -130,6 +130,8 @@ pub struct BuildRecipe {
     /// The keys pressed at the die's first start (`PackageRule::first_start`), by a procedure that starts the phone for
     /// a person's part (`dct4-wd2`). Empty where the rule names none.
     pub first_start: &'static [FirstKey],
+    /// Whether that start ends with the phone switched off (`FirstStartRule::switches_off`).
+    pub switches_off: bool,
     /// How far its die is trusted.
     pub trust: Trust,
     /// The board the die is laid on.
@@ -501,6 +503,7 @@ pub fn of(product: &'static Product, build: &'static Build, lib: &dyn Library) -
         },
         settings: pins.settings.value().unwrap_or_default(),
         first_start: rule.first_keys(),
+        switches_off: rule.first_start_switches_off(),
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),

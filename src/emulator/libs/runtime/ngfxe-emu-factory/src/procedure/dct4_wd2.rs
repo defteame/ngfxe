@@ -760,6 +760,7 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         // ngfxe writes no setting of its own on this die: the phone sets it itself, at its first start
         settings: &[],
         first_start: rule.first_keys(),
+        switches_off: rule.first_start_switches_off(),
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),
@@ -1621,18 +1622,9 @@ mod tests {
 
     /// Three keys of a first start, the last at 34 s.
     const KEYS: [FirstKey; 3] = [
-        FirstKey {
-            after_ms: 30_000,
-            key: "lsk",
-        },
-        FirstKey {
-            after_ms: 400,
-            key: "down",
-        },
-        FirstKey {
-            after_ms: 3_600,
-            key: "lsk",
-        },
+        FirstKey::key(30_000, "lsk"),
+        FirstKey::key(400, "down"),
+        FirstKey::key(3_600, "lsk"),
     ];
     /// The step of the last of [`KEYS`].
     const LAST: u64 = 34 * dct4::MACHINE_HZ;

@@ -234,6 +234,7 @@ fn synthetic_recipe() -> BuildRecipe {
         made: &[],
         settings: &[],
         first_start: &[],
+        switches_off: false,
         trust: Trust::Unverified,
         board: first_board(),
         dsp: DspChoice::Lle,

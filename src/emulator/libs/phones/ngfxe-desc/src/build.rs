@@ -437,25 +437,73 @@ pub enum MadePayload {
 
 impl FactValue for MadeRecord {}
 
-/// A key the factory presses at a new phone's first start, as a person would ([`PackageRule::first_start`]).
+/// A press of the factory's at a new phone's first start, as a person's would be ([`PackageRule::first_start`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FirstKey {
-    /// How long after the key before it, or after the start, in the phone's milliseconds.
+    /// How long after the press before it, or after the start, in the phone's milliseconds.
     pub after_ms: u32,
-    /// The key, as the board names it.
-    pub key: &'static str,
+    /// What is pressed.
+    pub press: FirstPress,
 }
 
 impl FactValue for FirstKey {}
 
+/// What a [`FirstKey`] presses.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FirstPress {
+    /// A key, as the board names it.
+    Key(&'static str),
+    /// The board's touch screen, at a point of its display in pixels.
+    Touch {
+        /// The column.
+        x: u16,
+        /// The row.
+        y: u16,
+    },
+    /// The same, at a place that holds nothing, to light a display gone dark: the picture stays as it is.
+    Light {
+        /// The column.
+        x: u16,
+        /// The row.
+        y: u16,
+    },
+}
+
+impl FactValue for FirstPress {}
+
+impl FirstKey {
+    /// The key `name`, `after_ms` after the press before it.
+    #[must_use]
+    pub const fn key(after_ms: u32, name: &'static str) -> Self {
+        let press = FirstPress::Key(name);
+        Self { after_ms, press }
+    }
+
+    /// The touch screen at `x`, `y`, `after_ms` after the press before it.
+    #[must_use]
+    pub const fn touch(after_ms: u32, x: u16, y: u16) -> Self {
+        let press = FirstPress::Touch { x, y };
+        Self { after_ms, press }
+    }
+
+    /// The touch screen at the empty place `x`, `y`, only to light the display.
+    #[must_use]
+    pub const fn light(after_ms: u32, x: u16, y: u16) -> Self {
+        let press = FirstPress::Light { x, y };
+        Self { after_ms, press }
+    }
+}
+
 /// A new phone's first start in the factory ([`PackageRule::first_start`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FirstStartRule {
-    /// The keys pressed, in their order.
+    /// The presses, in their order.
     pub keys: &'static [FirstKey],
     /// Whether a phone made from the die asks its person for the time and the date all the same: the clock the factory's
     /// start set is the power chip's, no part of the die, and a new phone's is new.
     pub asks_time: bool,
+    /// Whether the last press switches the phone off, so that its display shows nothing at the end.
+    pub switches_off: bool,
 }
 
 impl FactValue for FirstStartRule {}
@@ -582,6 +630,15 @@ impl PackageRule {
     #[must_use]
     pub fn first_keys(&self) -> &'static [FirstKey] {
         self.first_start.as_ref().and_then(Fact::value).map_or(&[], |f| f.keys)
+    }
+
+    /// Whether the first start ends with the phone switched off ([`FirstStartRule::switches_off`]).
+    #[must_use]
+    pub fn first_start_switches_off(&self) -> bool {
+        self.first_start
+            .as_ref()
+            .and_then(Fact::value)
+            .is_some_and(|f| f.switches_off)
     }
 
     /// Whether a phone the factory makes asks its person for the time and the date ([`FirstStartRule::asks_time`]).

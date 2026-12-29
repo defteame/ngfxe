@@ -63,8 +63,9 @@ pub mod soc;
 pub use board::{Board, HwidRange};
 pub use build::{
     Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, ChipArea, CodeId, Digest, DspDefaults, DspImpl, DspPlace,
-    DspProgram, FilePin, FirstKey, FirstStartRule, ImageVersion, LoaderPin, MadePayload, MadeRecord, MailboxLayout,
-    PackageForm, PackageRule, PmSource, PmSourceUse, ProcedureId, SetKey, SlotPath, SwTypeRule, Variant, VariantBy,
+    DspProgram, FilePin, FirstKey, FirstPress, FirstStartRule, ImageVersion, LoaderPin, MadePayload, MadeRecord,
+    MailboxLayout, PackageForm, PackageRule, PmSource, PmSourceUse, ProcedureId, SetKey, SlotPath, SwTypeRule, Variant,
+    VariantBy,
 };
 pub use clock::{BusKind, Clock, ClockGraph, ClockRole, ClockSource};
 pub use connector::{

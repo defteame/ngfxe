@@ -27,11 +27,11 @@
 //! nothing written on the DiskOnChip for [`AT_REST`]. Where the rule names no keys, or the phone went another way than
 //! they mean, the die is the laid one and its first start its person's.
 
-use ngfxe_desc::{Build, FirstKey, ImageRole, ProcedureId, Product};
+use ngfxe_desc::{Build, FirstKey, FirstPress, ImageRole, ProcedureId, Product};
 use ngfxe_digest::fnv::fnv1a64_of;
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_core::{Fidelity, Rung};
-use ngfxe_emu_proto::common::{HostPath, MediaSlot};
+use ngfxe_emu_proto::common::{DisplayId, HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, MediaOptions, SessionOptions};
 use ngfxe_emu_session::chip::{ChipFiles, LaidChip, lay_chip};
 use ngfxe_emu_session::open::media::beside;
@@ -115,6 +115,7 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         // nothing is written through the phone's services
         settings: &[],
         first_start: rule.first_keys(),
+        switches_off: rule.first_start_switches_off(),
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),
@@ -248,6 +249,8 @@ pub fn first_start(keys: &[FirstKey]) -> SessionOptions {
 struct Seen {
     /// The pictures of the main display, each with the step it was first seen at: its generation, and its bytes' FNV-1a-64.
     pictures: Vec<(u64, u64, u64)>,
+    /// Whether the last of them is black: the display off.
+    dark: bool,
     /// The DiskOnChip's count of changes, and the step it was first seen at.
     disk: Option<(u64, u64)>,
 }
@@ -260,6 +263,7 @@ impl Seen {
             && self.pictures.last().is_none_or(|p| p.1 != f.generation)
         {
             self.pictures.push((now, f.generation, fnv1a64_of(f.rgb)));
+            self.dark = f.rgb.iter().all(|b| *b == 0);
         }
         let changes = s.disk_changes();
         if self.disk.map(|d| d.1) != changes {
@@ -277,22 +281,16 @@ impl Seen {
         self.pictures.iter().take_while(|p| p.0 <= step).last().map(|p| p.2)
     }
 
-    /// The first of the steps `keys` whose key left the picture as it was until the next key, or until `end`, by its
-    /// number from 1.
-    fn unanswered(&self, keys: &[u64], end: u64) -> Option<usize> {
-        let after = keys.iter().skip(1).copied().chain([end]);
-        keys.iter()
+    /// The first of `presses`, each its number and its step, that left the picture as it was until the next of them, or
+    /// until `end`, by its number.
+    fn unanswered(&self, presses: &[(usize, u64)], end: u64) -> Option<usize> {
+        let after = presses.iter().skip(1).map(|p| p.1).chain([end]);
+        presses
+            .iter()
             .zip(after)
-            .position(|(k, next)| self.picture_at(*k) == self.picture_at(next))
-            .map(|n| n + 1)
+            .find(|((_, at), next)| self.picture_at(*at) == self.picture_at(*next))
+            .map(|((n, _), _)| *n)
     }
-}
-
-/// The steps `keys` are pressed at.
-fn steps_of(keys: &[FirstKey]) -> Vec<u64> {
-    (1..=keys.len())
-        .filter_map(|n| Some(stages::pressed(keys.get(..n)?).1))
-        .collect()
 }
 
 /// Both media as a first start left them, and its record; or why the phone went another way than the keys mean.
@@ -310,8 +308,10 @@ fn run_first_start(
     die: &[u8],
     chip: &LaidChip,
 ) -> Result<Started, FactoryError> {
-    let steps = steps_of(r.first_start);
+    let steps = stages::steps_of(r.first_start);
     let last = steps.last().copied().unwrap_or_default();
+    let display = r.board.touch_display().map(DisplayId);
+    let touches = display.map_or_else(Vec::new, |d| stages::touches(r.first_start, d));
     let mut seen = Seen::default();
     // the chip as the phone left it is what a phone is made with
     let mut file = None;
@@ -324,6 +324,7 @@ fn run_first_start(
             builtin_signatures: false,
             ..SessionInputs::default()
         },
+        &touches,
         &mut |s| {
             seen.look(s);
             let now = s.steps();
@@ -344,11 +345,22 @@ fn run_first_start(
     if let Some((_, line)) = run.started_again.first() {
         return Ok(Err(format!("the phone started again: {line}")));
     }
-    if let Some(n) = seen.unanswered(&steps, run.steps) {
+    // a touch that only lights the display has no other picture to wait for
+    let asks = |k: &FirstKey| !matches!(k.press, FirstPress::Light { .. });
+    let presses: Vec<(usize, u64)> = (1..)
+        .zip(r.first_start)
+        .zip(&steps)
+        .filter(|((_, k), _)| asks(k))
+        .map(|((n, _), at)| (n, *at))
+        .collect();
+    if let Some(n) = seen.unanswered(&presses, run.steps) {
         return Ok(Err(format!(
-            "key {n} of {} changed nothing on the display",
+            "press {n} of {} changed nothing on the display",
             steps.len()
         )));
+    }
+    if r.switches_off && !seen.dark {
+        return Ok(Err(String::from("the phone is not switched off at the end")));
     }
     let Some(file) = file else {
         return Ok(Err(String::from("the phone still wrote on its DiskOnChip at the end")));
@@ -385,7 +397,7 @@ fn started(
         return Ok((None, die, (chip.slot, chip.file)));
     }
     say.line(format!(
-        "first start: the start-up assistant answered to the desk, {} keys, then the phone left to come to rest",
+        "first start: the start-up assistant answered to the desk, {} presses, then the phone left to come to rest",
         r.first_start.len()
     ));
     Ok(match run_first_start(r, host, opts, &die, &chip)? {
@@ -633,7 +645,7 @@ mod tests {
     const KEYS: [FirstKey; 3] = [key(100_000, "kb-down"), key(5_000, "cba1"), key(10_000, "cba1")];
 
     const fn key(after_ms: u32, key: &'static str) -> FirstKey {
-        FirstKey { after_ms, key }
+        FirstKey::key(after_ms, key)
     }
 
     /// The first start presses its keys at the times its rule names, with no network, and has its budget after the last;
@@ -645,12 +657,16 @@ mod tests {
             o.scripts.keys.as_deref(),
             Some("2600000000:kb-down:3120000,2730000000:cba1:3120000,2990000000:cba1:3120000")
         );
-        assert_eq!(steps_of(&KEYS), [2_600_000_000, 2_730_000_000, 2_990_000_000]);
+        assert_eq!(stages::steps_of(&KEYS), [2_600_000_000, 2_730_000_000, 2_990_000_000]);
         assert_eq!((o.net.cell.on, o.run.steps), (false, 2_990_000_000 + RESTS_WITHIN));
         for (p, b) in CATALOGUE.builds() {
             let Some(r) = recipe(p, b, &NoLibrary) else { continue };
             for k in r.first_start {
-                assert!(r.board.keys.key(k.key).is_some(), "{}: {}", b.id, k.key);
+                let known = match k.press {
+                    FirstPress::Key(name) => r.board.keys.key(name).is_some(),
+                    FirstPress::Touch { .. } | FirstPress::Light { .. } => r.board.touch_display().is_some(),
+                };
+                assert!(known, "{}: {:?}", b.id, k.press);
             }
         }
     }
@@ -659,10 +675,11 @@ mod tests {
     /// once its DiskOnChip has stood long enough.
     #[test]
     fn a_first_start_is_held_to_what_the_phone_shows() {
-        let steps = [100, 200, 300];
+        let steps = [(1, 100), (2, 200), (3, 300)];
         let seen = |pictures: &[(u64, u64)]| Seen {
             pictures: pictures.iter().zip(1..).map(|((at, p), g)| (*at, g, *p)).collect(),
             disk: Some((350, 7)),
+            ..Seen::default()
         };
         let whole = seen(&[(10, 1), (110, 2), (290, 3), (310, 4)]);
         assert_eq!(whole.unanswered(&steps, 400), None);
@@ -673,6 +690,10 @@ mod tests {
         );
         // the second page never came: the third key went to the first page's successor
         assert_eq!(seen(&[(10, 1), (110, 2), (310, 4)]).unanswered(&steps, 400), Some(2));
+        // a second press that only lights the display is not asked for a picture, and the first has until the third
+        let lit = seen(&[(10, 1), (210, 2), (310, 3)]);
+        assert_eq!(lit.unanswered(&steps, 400), Some(1));
+        assert_eq!(lit.unanswered(&[(1, 100), (3, 300)], 400), None);
         assert!(!whole.at_rest(350 + AT_REST - 1) && whole.at_rest(350 + AT_REST));
         assert!(
             !Seen::default().at_rest(u64::MAX),

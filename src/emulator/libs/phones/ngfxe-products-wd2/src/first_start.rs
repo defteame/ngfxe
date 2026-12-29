@@ -15,8 +15,8 @@
 
 use ngfxe_desc::{FirstKey, FirstStartRule};
 
-const fn key(after_ms: u32, key: &'static str) -> FirstKey {
-    FirstKey { after_ms, key }
+const fn key(after_ms: u32, name: &'static str) -> FirstKey {
+    FirstKey::key(after_ms, name)
 }
 
 /// Between two steps in one list.
@@ -97,7 +97,11 @@ pub(crate) static NHL10: [FirstKey; 25] = [
 
 /// A first start with `keys`, after which the phone asks nothing, its clock chip new or kept.
 pub(crate) const fn rule(keys: &'static [FirstKey]) -> FirstStartRule {
-    FirstStartRule { keys, asks_time: false }
+    FirstStartRule {
+        keys,
+        asks_time: false,
+        switches_off: false,
+    }
 }
 
 /// How the keys are known.

@@ -8,8 +8,9 @@
 //! translated also leaves the translator's profile, which the phones made from the die start warm from (`crate::make`);
 //! it is never part of the die.
 
-use ngfxe_desc::FirstKey;
-use ngfxe_emu_proto::api::Event;
+use ngfxe_desc::{FirstKey, FirstPress};
+use ngfxe_emu_proto::api::{Command, Event};
+use ngfxe_emu_proto::common::DisplayId;
 use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_proto::payload::{ExitKind, Line, PowerKind};
 use ngfxe_emu_session::surface::{Inspection, names};
@@ -103,19 +104,49 @@ fn held_for_a_second(mut opts: SessionOptions) -> SessionOptions {
 
 /// How long each key of a first start is held: 120 ms.
 pub const KEY_HELD: u64 = 3_120_000;
+/// How long each touch of a first start stays down: 300 ms, as a finger's does.
+pub const TOUCH_HELD: u64 = 7_800_000;
 
-/// The keys of a first start as a scripted user presses them (`STEP:KEY:HOLD`), and the step of the last.
+/// The steps the presses of a first start begin at.
+#[must_use]
+pub fn steps_of(keys: &[FirstKey]) -> Vec<u64> {
+    keys.iter()
+        .scan(0, |at, k| {
+            *at += u64::from(k.after_ms) * (MACHINE_HZ / 1_000);
+            Some(*at)
+        })
+        .collect()
+}
+
+/// The keys of a first start as a scripted user presses them (`STEP:KEY:HOLD`), and the step of its last press.
 #[must_use]
 pub fn pressed(keys: &[FirstKey]) -> (String, u64) {
-    let mut at = 0;
+    let steps = steps_of(keys);
     let all: Vec<String> = keys
         .iter()
-        .map(|k| {
-            at += u64::from(k.after_ms) * (MACHINE_HZ / 1_000);
-            format!("{at}:{}:{KEY_HELD}", k.key)
+        .zip(&steps)
+        .filter_map(|(k, at)| match k.press {
+            FirstPress::Key(name) => Some(format!("{at}:{name}:{KEY_HELD}")),
+            FirstPress::Touch { .. } | FirstPress::Light { .. } => None,
         })
         .collect();
-    (all.join(","), at)
+    (all.join(","), steps.last().copied().unwrap_or_default())
+}
+
+/// The touches of a first start on `display`, each put down and lifted, by their steps ([`run_seen`]).
+#[must_use]
+pub fn touches(keys: &[FirstKey], display: DisplayId) -> Vec<(u64, Command)> {
+    let touch = |x, y, down| Command::Pointer { display, x, y, down };
+    keys.iter()
+        .zip(steps_of(keys))
+        .filter_map(|(k, at)| match k.press {
+            FirstPress::Touch { x, y } | FirstPress::Light { x, y } => {
+                Some([(at, touch(x, y, true)), (at + TOUCH_HELD, touch(x, y, false))])
+            }
+            FirstPress::Key(_) => None,
+        })
+        .flatten()
+        .collect()
 }
 
 /// Opens a session with `opts` and `inputs` and runs it as `ngfxe run` would (`opts.run.steps` from where it starts),
@@ -124,11 +155,12 @@ pub fn pressed(keys: &[FirstKey]) -> (String, u64) {
 /// # Errors
 /// [`FactoryError::Failed`] (at `stage`) when the session refuses to open, breaks, or ends with a failing exit.
 pub fn run(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<Run, FactoryError> {
-    run_seen(stage, opts, inputs, &mut |_| true)
+    run_seen(stage, opts, inputs, &[], &mut |_| true)
 }
 
-/// [`run`], the session shown to `look` after each slice (some 160 ms of the phone's), whose `false` ends the run there:
-/// for a stage that ends when the phone has come to rest. A look changes nothing in the machine.
+/// [`run`], each of `touches` given at its step, in their order, and the session shown to `look` after each slice (some
+/// 160 ms of the phone's at most), whose `false` ends the run there: for a stage that ends when the phone has come to
+/// rest. A look changes nothing in the machine.
 ///
 /// # Errors
 /// [`run`]'s.
@@ -136,6 +168,7 @@ pub fn run_seen(
     stage: Stage,
     opts: SessionOptions,
     inputs: SessionInputs,
+    touches: &[(u64, Command)],
     look: &mut dyn FnMut(&Session) -> bool,
 ) -> Result<Run, FactoryError> {
     let budget = opts.run.steps;
@@ -159,8 +192,14 @@ pub fn run_seen(
     };
     got.drain(&mut s);
     let target = s.steps().saturating_add(budget);
+    let mut touches = touches.iter().peekable();
     while s.steps() < target {
-        let n = (target - s.steps()).min(SLICE);
+        let now = s.steps();
+        while let Some((_, c)) = touches.next_if(|(at, _)| *at <= now) {
+            s.command(c.clone());
+        }
+        let next = touches.peek().map_or(target, |(at, _)| target.min(*at));
+        let n = (next - now).min(SLICE);
         let stop = s.run(GuestDuration::Steps(n));
         got.drain(&mut s);
         match stop {
@@ -334,6 +373,37 @@ mod tests {
             bytes: bytes.to_vec(),
             broadcast: false,
         }
+    }
+
+    /// A first start's keys go to the script and its touches to the run, each at the sum of the waits before it; the
+    /// last press ends it, whichever it is.
+    #[test]
+    fn a_first_start_presses_keys_and_touches() {
+        let start = [
+            FirstKey::touch(1_000, 64, 32),
+            FirstKey::key(500, "menu"),
+            FirstKey::touch(2_000, 576, 288),
+            FirstKey::light(1_000, 320, 160),
+        ];
+        let second = MACHINE_HZ;
+        assert_eq!(
+            steps_of(&start),
+            [second, second * 3 / 2, second * 7 / 2, second * 9 / 2]
+        );
+        assert_eq!(pressed(&start), (String::from("39000000:menu:3120000"), second * 9 / 2));
+        let display = DisplayId(0);
+        let touch = |at, x, y, down| (at, Command::Pointer { display, x, y, down });
+        assert_eq!(
+            touches(&start, display),
+            [
+                touch(second, 64, 32, true),
+                touch(second + TOUCH_HELD, 64, 32, false),
+                touch(second * 7 / 2, 576, 288, true),
+                touch(second * 7 / 2 + TOUCH_HELD, 576, 288, false),
+                touch(second * 9 / 2, 320, 160, true),
+                touch(second * 9 / 2 + TOUCH_HELD, 320, 160, false),
+            ]
+        );
     }
 
     /// Stage A's answer is the first file message with id `0x45`, its result the byte after the id; an empty message
