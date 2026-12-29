@@ -223,7 +223,7 @@ fn the_phones_next_contact_alerts_the_service_centre() {
 
 /// What an SMS-DELIVER from +15551234 carries: its text, and the header of a longer text's part. Whether more
 /// messages wait ([`more`]) is the caller's to check.
-fn delivered(tpdu: &[u8]) -> (String, Option<[u8; 6]>) {
+pub(super) fn delivered(tpdu: &[u8]) -> (String, Option<[u8; 6]>) {
     assert_eq!(tpdu[0] & !(0x40 | sms::TP_MMS), 0x00, "SMS-DELIVER");
     let mut num = [0u8; 24];
     let a = sms::addr_decode(&tpdu[1..], true, &mut num) as usize;

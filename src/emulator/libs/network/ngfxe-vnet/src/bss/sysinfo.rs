@@ -6,6 +6,9 @@
 use super::*;
 use ngfxe_gsm::cbs;
 
+/// A downlink SACCH block's layer-1 header: ordered power level 5, timing advance 0 (44.004 §7.1).
+pub(super) const SACCH_L1: [u8; 2] = [0x05, 0x00];
+
 impl Vnet {
     fn si1(&self, out: &mut L2Block) {
         let mut m = [0u8; 22];
@@ -142,12 +145,10 @@ impl Vnet {
         }
     }
 
-    /// SI5 and SI6 (44.018 §9.1.37, §9.1.40) on the downlink SACCH, in UI frames behind the 2-octet layer-1 header
-    /// (ordered power level 5, timing advance 0; 44.004 §7.1).
+    /// SI5 and SI6 (44.018 §9.1.37, §9.1.40) on the downlink SACCH, in UI frames behind [`SACCH_L1`].
     pub(super) fn sacch_block(&self, k: u32, out: &mut L2Block) {
         let mut m = [0u8; 18];
-        out[0] = 0x05;
-        out[1] = 0x00;
+        out[..2].copy_from_slice(&SACCH_L1);
         let len = if k.is_multiple_of(2) {
             m[0] = 0x06; // SI type 5
             m[1] = 0x1D;

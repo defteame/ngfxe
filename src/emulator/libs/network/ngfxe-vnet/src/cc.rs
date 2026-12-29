@@ -17,7 +17,7 @@ use ngfxe_gsm::ie::{bcd_decode, cstr, strcpy};
 use ngfxe_gsm::l3::{PD_CC, cc};
 use ngfxe_gsm::ss::{self, Component, op};
 
-use crate::{CStr, Call, CallState, DED, Effects, Vnet, farend, inc, vlog, vout};
+use crate::{CStr, Call, CallState, DED, Effects, SmsState, Vnet, farend, inc, vlog, vout};
 
 /// The wait between the phone's DISCONNECT and the network's RELEASE. 24.008 s5.4.3.2 has the network clear the connection
 /// and then send RELEASE, and names no time. 3GPP TS 43.005 s3.2.3.5, table 8, has one for the clearing of a connection
@@ -163,7 +163,7 @@ impl Vnet {
     }
 
     /// The connection carrying the call, if it is in use.
-    fn call_ded(&self) -> Option<usize> {
+    pub(crate) fn call_ded(&self) -> Option<usize> {
         let i = usize::try_from(self.call.ded).ok().filter(|&i| i < DED)?;
         self.ded[i].active.then_some(i)
     }
@@ -188,7 +188,8 @@ impl Vnet {
         self.cc_say(fx, "DISCONNECT");
     }
 
-    /// Ends the call: back to null, the channel released unless another call is on it.
+    /// Ends the call: back to null, the channel released unless another call is on it. A text on its way there is
+    /// finished first, and its end releases the channel.
     fn call_done(&mut self, fx: &mut Effects, why: &str) {
         let di = self.call_ded();
         if self.call.active_at != 0 && self.now > self.call.active_at {
@@ -201,6 +202,7 @@ impl Vnet {
         self.call = Call::NONE;
         if let Some(di) = di
             && self.other_call().is_none()
+            && !(self.on_tch(di) && self.ded[di].sms != SmsState::Idle)
         {
             self.rr_done(fx, di);
         }
@@ -442,14 +444,14 @@ impl Vnet {
                 vout!(self, fx, "NET  the phone answers: call active");
                 self.far_say(fx);
                 self.cc_say(fx, "CONNECT -> CONNECT ACKNOWLEDGE");
-                return;
+                return self.text_beside_call(fx);
             }
             cc::CONNECT_ACK if s == CallState::ConnectInd => {
                 self.become_active();
                 vout!(self, fx, "NET  call active");
                 self.far_say(fx);
                 self.cc_say(fx, "CONNECT ACKNOWLEDGE");
-                return;
+                return self.text_beside_call(fx);
             }
             cc::DISCONNECT => {
                 let cause = cause_of(m);

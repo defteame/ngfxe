@@ -11,11 +11,11 @@ use ngfxe_digest::fnv::fnv1a64_of;
 use ngfxe_gsm::ss::{self, Ber, Component, code, op};
 
 /// PAGING RESPONSE.
-const PR: [u8; 16] = [
+pub(crate) const PR: [u8; 16] = [
     0x06, 0x27, 0x07, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
 ];
 /// CM SERVICE REQUEST, type 1: a call from the phone.
-const CSR_CALL: [u8; 16] = [
+pub(crate) const CSR_CALL: [u8; 16] = [
     0x05, 0x24, 0x71, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
 ];
 /// DISCONNECT's body for normal clearing.
@@ -26,14 +26,14 @@ const VERSION_1: (usize, u64) = (559, 0x00B1_CC4A_F626_62EA);
 
 impl Phone {
     /// The network tells `from`'s call; the lines it printed.
-    fn called_by(&mut self, from: &[u8]) -> Vec<String> {
+    pub(crate) fn called_by(&mut self, from: &[u8]) -> Vec<String> {
         self.t.lines();
         assert!(self.t.n.call_to_ms(&mut self.t.fx, from));
         self.t.lines()
     }
 
     /// A call control message `ty` with `body` on the transaction whose first octet the phone writes as `tr`.
-    fn cc(&mut self, tr: u8, ty: u8, body: &[u8]) {
+    pub(crate) fn cc(&mut self, tr: u8, ty: u8, body: &[u8]) {
         self.say(&[&[tr << 4 | 0x03, ty][..], body].concat());
     }
 

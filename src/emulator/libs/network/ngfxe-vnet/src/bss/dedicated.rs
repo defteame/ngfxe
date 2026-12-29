@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The dedicated channel: its next downlink block (SAPI 0, SAPI 3, the fill), the TCH/F assignment (44.018 §3.4.3),
-//! and the uplink's frames to the link layer and the MSC.
+//! The dedicated channel: its next downlink block (SAPI 0, SAPI 3, the fill), its SACCH's, the TCH/F assignment (44.018
+//! §3.4.3), and the uplink's frames to the link layer and the MSC.
 
+use super::sysinfo::SACCH_L1;
 use super::*;
 
 impl Vnet {
     /// The main signalling channel's next downlink block: on an SDCCH SAPI 0, else SAPI 3 (short messages), else the
-    /// fill frame; on a TCH/F SAPI 0 only, stealing a speech block (FACCH). Frees the channel once the MS has
-    /// disconnected and our UA is out, or a released MS stays quiet past the guard. A request that waits for a text is
+    /// fill frame; on a TCH/F SAPI 0 only, stealing a speech block (FACCH), its CHANNEL RELEASE after what is left of a
+    /// short message on the slow channel. Frees the channel once the MS has disconnected and our UA is out, or a
+    /// released MS stays quiet past the guard. A request that waits for a text is
     /// answered after [`REQUEST_WAIT_BLOCKS`] of them at the latest. Returns whether a block went out.
     pub(super) fn ded_dl(&mut self, fx: &mut Effects, di: usize, out: &mut L2Block) -> bool {
         let d = &mut self.ded[di];
         let tch = d.chan == CHAN_TCHF;
-        let mut sent = d.l2[0].tx(out);
+        let after_text = tch && d.wait == Wait::Release && !d.disconnected && d.l2[1].speaks();
+        let mut sent = !after_text && d.l2[0].tx(out);
         if !sent && !tch {
             if !d.l2[1].tx(out) {
                 lapdm::fill(out);
@@ -30,13 +33,49 @@ impl Vnet {
             self.ded_free(fx, di);
         }
         let d = &mut self.ded[di];
-        if d.request_waits() {
+        if !tch && d.request_waits() {
             d.idle_blocks = d.idle_blocks.wrapping_add(1);
             if d.idle_blocks >= REQUEST_WAIT_BLOCKS {
                 self.request_answered(fx, di); // the text isn't over yet: it stays held, and is sent again
             }
         }
         sent
+    }
+
+    /// The SACCH's next downlink block: SI5 and SI6 by turns. A traffic channel's carries the short messages too (SAPI 3;
+    /// 24.011 §2.2), a frame of theirs at most between two of the others.
+    pub(super) fn sacch_dl(&mut self, fx: &mut Effects, di: usize, out: &mut L2Block) {
+        self.text_beside_waits(fx, di);
+        let d = &mut self.ded[di];
+        let n = d.sacch_n & !SACCH_SHORT_MESSAGE;
+        out[..2].copy_from_slice(&SACCH_L1);
+        let speaks = matches!(d.wait, Wait::None | Wait::Release);
+        if d.chan == CHAN_TCHF && d.sacch_n == n && speaks && d.l2[1].tx(&mut out[2..]) {
+            d.sacch_n |= SACCH_SHORT_MESSAGE;
+        } else {
+            d.sacch_n = (n + 1) & !SACCH_SHORT_MESSAGE;
+            self.sacch_block(n, out);
+        }
+    }
+
+    /// Counts the SACCH's blocks of the text on a traffic channel, or of a request that waits for its end. The request is
+    /// answered after [`BESIDE_REQUEST_BLOCKS`] of them at the latest, and a text that isn't over after
+    /// [`BESIDE_TEXT_BLOCKS`] is given up: one for the phone stays held.
+    fn text_beside_waits(&mut self, fx: &mut Effects, di: usize) {
+        let d = &mut self.ded[di];
+        if d.chan != CHAN_TCHF || d.sms == SmsState::Idle || d.wait != Wait::None {
+            return;
+        }
+        d.idle_blocks = d.idle_blocks.wrapping_add(1);
+        if d.request_waits() {
+            if d.idle_blocks >= BESIDE_REQUEST_BLOCKS {
+                self.request_answered(fx, di);
+            }
+        } else if d.idle_blocks >= BESIDE_TEXT_BLOCKS {
+            d.l2[1] = Lapdm::new(3, 18);
+            self.ota_freed(di);
+            self.text_given_up(fx, di);
+        }
     }
 
     /// Assigns the cell's TCH/F to the connection on `di` (44.018 §3.4.3) with an ASSIGNMENT COMMAND on its main

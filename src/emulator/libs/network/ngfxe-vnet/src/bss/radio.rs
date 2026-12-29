@@ -101,9 +101,7 @@ impl AirL2 for Vnet {
             }
             UmChan::Sacch => {
                 let Some(di) = self.ded_of_block(b) else { return false };
-                let k = self.ded[di].sacch_n;
-                self.ded[di].sacch_n = k.wrapping_add(1);
-                self.sacch_block(k, l2);
+                self.sacch_dl(fx, di, l2);
                 true
             }
             UmChan::Pdch => self.gprs_pdch_dl(fx, b, l2),

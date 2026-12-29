@@ -198,6 +198,12 @@ impl Lapdm {
         self.txq_n == 0 && self.seg_len == 0 && !self.resp_ua && !self.owe_rr && !self.sabm_pending
     }
 
+    /// Whether the link still has a frame to send: an answer, or a message until the peer has it or N200 is reached.
+    #[must_use]
+    pub const fn speaks(&self) -> bool {
+        self.resp_ua || self.owe_rr || (self.est && self.txq_n != 0 && self.retries < N200)
+    }
+
     fn reset_link(&mut self) {
         self.vs = 0;
         self.va = 0;

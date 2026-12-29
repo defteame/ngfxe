@@ -23,7 +23,7 @@ use ngfxe_gsm::sms::{
 };
 
 use crate::ota::{RP_NOT_READY, refused};
-use crate::{CStr, CallState, Effects, Purpose, SmsState, Vnet, Wait, inc, vlog, vout};
+use crate::{CHAN_TCHF, CStr, Call, CallState, Effects, Purpose, SmsState, Vnet, Wait, inc, vlog, vout};
 
 /// The CP header: the transaction identifier (flag in bit 8: set by the side that did not originate the transaction,
 /// 24.007 s11.2.3.1.3) and PD 9.
@@ -173,11 +173,15 @@ impl Vnet {
             return;
         }
         if !self.sms_due() {
-            self.ded[di].sms = SmsState::Idle;
-            self.rr_done(fx, di);
+            if !self.back_to_call(di) {
+                self.rr_done(fx, di);
+            }
             return;
         }
         let d = &mut self.ded[di];
+        if d.chan == CHAN_TCHF {
+            d.idle_blocks = 0;
+        }
         d.sms_ti = (d.sms_ti + 1) % 7; // the network's transaction identifiers are 0 to 6, flag 0 (24.007 s11.2.3.1.3)
         self.sms_mt_send(fx, di);
     }
@@ -222,6 +226,43 @@ impl Vnet {
             self.say(fx, "SAPI 3: SABM");
         } else {
             self.sms_mt_send(fx, di); // already up
+        }
+    }
+
+    /// Whether a call is on `di`.
+    fn carries_call(&self, di: usize) -> bool {
+        let on = |c: &Call| c.state != CallState::Null && c.ded == di as i32;
+        on(&self.call) || self.other_call().is_some_and(on)
+    }
+
+    /// What is held for the phone goes beside its call, on the call's own channel, once the call is up and no other text
+    /// is on its way there.
+    pub(crate) fn text_beside_call(&mut self, fx: &mut Effects) {
+        let Some(di) = self.call_ded() else { return };
+        let d = &self.ded[di];
+        let free = d.sms == SmsState::Idle && d.wait == Wait::None && !d.disconnected && d.moving_to < 0;
+        if free && self.on_tch(di) && self.call.state == CallState::Active && self.sms_due() {
+            self.ded[di].idle_blocks = 0;
+            self.sms_mt_start(fx, di);
+        }
+    }
+
+    /// The short message on `di` is over. True beside a call, whose channel it stays; else the caller releases it.
+    fn back_to_call(&mut self, di: usize) -> bool {
+        self.ded[di].sms = SmsState::Idle;
+        let on_call = self.carries_call(di);
+        if on_call {
+            self.ded[di].purpose = if self.call.mt { Purpose::MtCall } else { Purpose::MoCall };
+        }
+        on_call
+    }
+
+    /// The short message on `di` came to nothing, one for the phone still held: the channel is released, but for a
+    /// call's.
+    pub(crate) fn text_given_up(&mut self, fx: &mut Effects, di: usize) {
+        self.say(fx, "the short message is given up");
+        if !self.back_to_call(di) {
+            self.rr_release(fx, di);
         }
     }
 
@@ -375,7 +416,17 @@ impl Vnet {
         if d.wait == Wait::AuthResp {
             return true; // its identity is being checked already (an emergency call, which doesn't wait)
         }
-        if d.purpose == Purpose::MoCall && self.call.state != CallState::Null {
+        if self.carries_call(di) {
+            if self.ded[di].purpose == Purpose::MoSms {
+                self.cm_service_accept(fx, di);
+            } else {
+                self.send0(di, &[PD_MM, mm::CM_SERV_ACCEPT]);
+                self.say(fx, "CM SERVICE ACCEPT");
+                self.back_to_call(di);
+            }
+            return true;
+        }
+        if self.ded[di].purpose == Purpose::MoCall && self.call.state != CallState::Null {
             // a call to the phone has come meanwhile: 24.008 10.5.3.6's cause 34, temporarily out of order
             self.send0(di, &[PD_MM, mm::CM_SERV_REJECT, 34]);
             self.say(fx, "CM SERVICE REJECT");
@@ -418,6 +469,17 @@ impl Vnet {
             self.send0(di, &[PD_MM, mm::CM_SERV_ACCEPT]);
             self.say(fx, "CM SERVICE ACCEPT (a second call)");
             return self.call_beside(di);
+        }
+        if (ty == mm::CM_SERV_SMS || service) && self.carries_call(di) {
+            // beside the call: at once, or when the text on its way is over
+            self.ded[di].purpose = if service { Purpose::MoService } else { Purpose::MoSms };
+            self.ded[di].idle_blocks = 0;
+            if waits {
+                self.say(fx, "the request waits for the text on its way");
+            } else {
+                self.cm_service_accept(fx, di);
+            }
+            return self.sc_alert(fx, "a CM service request");
         }
         if (ty != mm::CM_SERV_SMS && !call && !service) || (call && self.call.state != CallState::Null) {
             // 24.008 10.5.3.6: cause 32, service option not supported; 34, temporarily out of order (a call is
@@ -527,8 +589,11 @@ impl Vnet {
             if self.request_answered(fx, di) {
                 return;
             }
-            self.ded[di].sms = SmsState::Idle;
-            self.rr_release(fx, di);
+            if self.back_to_call(di) {
+                self.page(fx); // what else is held
+            } else {
+                self.rr_release(fx, di);
+            }
             return;
         }
         if mti == RP_SMMA_MS && state == SmsState::MoData {
@@ -602,8 +667,11 @@ impl Vnet {
                 }
                 SmsState::MoCpAck => {
                     self.say(fx, "CP-ACK: the short message is through");
-                    self.ded[di].sms = SmsState::Idle;
-                    self.rr_done(fx, di);
+                    if self.back_to_call(di) {
+                        self.page(fx); // what is held for the phone
+                    } else {
+                        self.rr_done(fx, di);
+                    }
                 }
                 _ => {}
             }
@@ -628,8 +696,9 @@ impl Vnet {
             if self.request_answered(fx, di) {
                 return;
             }
-            self.ded[di].sms = SmsState::Idle;
-            self.rr_release(fx, di);
+            if !self.back_to_call(di) {
+                self.rr_release(fx, di);
+            }
         }
     }
 
@@ -645,8 +714,9 @@ impl Vnet {
             self.sms_mt_send(fx, di);
         } else {
             self.say(fx, "SAPI 3 refused (DM)");
-            self.ded[di].sms = SmsState::Idle;
-            self.rr_release(fx, di);
+            if !self.back_to_call(di) {
+                self.rr_release(fx, di);
+            }
         }
     }
 

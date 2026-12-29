@@ -40,6 +40,13 @@ const RELEASE_GUARD_BLOCKS: u32 = 20;
 /// **\[S\]** Downlink blocks a request of the phone's waits at most for the end of the text on its way
 /// ([`Dedicated::request_waits`]): 8.0 s, about half of the phone's own wait for the answer (24.008's T3230, 15 s).
 const REQUEST_WAIT_BLOCKS: u32 = 34;
+/// The same beside a call, in SACCH blocks (0.48 s each): 9.6 s, as a text takes longer there.
+const BESIDE_REQUEST_BLOCKS: u32 = 20;
+/// **\[S\]** SACCH blocks a text beside a call takes at most: 45 s, as long as a phone waits at most for the answer to
+/// one of its own (24.011 §10, TR1M).
+const BESIDE_TEXT_BLOCKS: u32 = 94;
+/// [`Dedicated::sacch_n`]'s flag for a short message's frame in the SACCH's last downlink block.
+const SACCH_SHORT_MESSAGE: u32 = 1 << 31;
 
 /// The cell's CCCH, as its SI3 Control Channel Description says (44.018 10.5.2.11): one non-combined CCCH on TS0, nine
 /// blocks a multiframe (45.002 §6.5.1), of which `BS_AG_BLKS_RES` are kept for access grants, and a paging cycle of
@@ -209,9 +216,10 @@ pub struct Dedicated {
     pub ra: u8,
     /// Its frame.
     pub rach_fn: u32,
-    /// Downlink blocks with nothing to say on a released connection, or those a request has waited for a text.
+    /// Downlink blocks with nothing to say on a released connection, or those a request has waited for a text; beside a
+    /// call, the SACCH's since the text or that request began.
     pub idle_blocks: u32,
-    /// SACCH blocks sent (SI5/SI6 alternate).
+    /// SI5 and SI6 sent on the SACCH, by turns; its top bit is up when a short message's frame went after the last.
     pub sacch_n: u32,
     /// SAPI 0, SAPI 3.
     pub l2: [Lapdm; 2],
