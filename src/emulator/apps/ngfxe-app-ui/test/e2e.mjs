@@ -2,7 +2,8 @@
 // The web app in a real browser: headless Chrome over the DevTools Protocol (tools/browser/cdp.mjs), a fresh profile
 // for each test, the app served at --url by `npm run preview` (or anything serving the same files with the site's
 // headers). The tests drive the page as a person does (clicks, pickers, keys, drops) and read what it shows (the DOM,
-// `window.__ngfxe.state()`, the composited screen). Each prints one JSON line; exit 0 when every test passed.
+// `window.__ngfxe.state()`, the composited screen). Each prints one JSON line; exit 0 when every test passed. In WebKit
+// the line names the requests that came to nothing (`notLoaded`), which are no errors of the page's.
 //
 //   node test/e2e.mjs --url URL [--browser chrome|firefox|webkit] [--die FILE] [--folder DIR] [--steps N] [--request JSON] TEST...
 //
@@ -468,6 +469,9 @@ async function chromePage(extra, viewport, at, log, preload = null, bypassCsp = 
   return { b, p };
 }
 
+/** The running test's requests that came to nothing, as WebKit's driver says them (`network: …`), each once. */
+const notLoaded = new Set();
+
 /** A fresh browser (`--browser`) with the app at `at` (the app's page, or a link's), asking for the DSP `dsp` (`?dsp=`,
  *  HLE by default) unless `at` names one; `dsp: null` asks for none. `errors` gathers exceptions and console errors. A
  *  page that does not start closes its browser. */
@@ -487,6 +491,7 @@ async function page({
   const log = (l) => {
     logs.push(l);
     if (l.startsWith("exception") || l.startsWith("console.error")) errors.push(l);
+    if (l.startsWith("network: ")) notLoaded.add(l.slice("network: ".length));
   };
   if ((preload !== null || bypassCsp) && browser === "firefox")
     throw new Error("a page's preloaded script or its policy set aside: not in Firefox's driver");
@@ -5923,9 +5928,11 @@ for (const t of tests) {
     failed++;
     continue;
   }
+  notLoaded.clear();
   try {
     const r = await f();
-    console.log(JSON.stringify({ test: t, secs: (Date.now() - t0) / 1000, ...r, closes: takeCloses() }));
+    const lost = notLoaded.size > 0 ? { notLoaded: [...notLoaded] } : {};
+    console.log(JSON.stringify({ test: t, secs: (Date.now() - t0) / 1000, ...r, ...lost, closes: takeCloses() }));
     if (!r.ok) failed++;
   } catch (e) {
     const closes = takeCloses();

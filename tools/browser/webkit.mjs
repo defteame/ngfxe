@@ -59,6 +59,22 @@ const FINGERS = `(type, points) => {
 /** A key's name as Playwright spells it: its `code`, else what it types. */
 const keyName = (k) => k.code ?? k.key;
 
+/** How WebKit's console says that a request came to nothing, but for one that another site refuses (`consoleLine`). */
+const NOT_LOADED =
+  /^(Failed to load resource:|Refused to connect to |Origin \S+ is not allowed by Access-Control-Allow-Origin\.)/;
+
+/** A line of WebKit's console as `log` is given it: `console.LEVEL: …`, or `network: …` for a request that came to
+ *  nothing, which WebKit writes among the page's own errors and the DevTools' page keeps apart: a file the server
+ *  hasn't, one that the page's policy refuses, one of another site that doesn't let this page read it. A file of the
+ *  page's own site (`own`, its origin) is never refused that way: that line stays an error. The line of a file that
+ *  failed to load doesn't name it, so its address (`from`, where the line is about) goes after it. */
+export function consoleLine(level, text, own, from = "") {
+  const refused = /^(?:Fetch API|XMLHttpRequest) cannot load (\S+) due to access control checks\.$/.exec(text);
+  const network = refused === null ? NOT_LOADED.test(text) : !refused[1].startsWith(`${own}/`);
+  const file = from !== "" && text.startsWith("Failed to load resource:") ? ` ${from}` : "";
+  return `${network ? "network" : `console.${level}`}: ${text}${file}`;
+}
+
 /** A page of `context` at `url`: `preload` run before the page's own scripts, `log` given its exceptions and console
  *  lines. */
 async function opened(context, url, { preload = null, log = () => {} } = {}) {
@@ -68,10 +84,7 @@ async function opened(context, url, { preload = null, log = () => {} } = {}) {
   tab.on("console", (m) => {
     // its word on a viewport key only other browsers have: an error by its level alone
     if (/^Viewport argument key ".*" not recognized and ignored\.$/.test(m.text())) return;
-    // a file the server hasn't, or that the page's policy refuses, is in WebKit's console too, where the DevTools' page
-    // keeps it apart
-    const network = /^(Failed to load resource:|Refused to connect to )/.test(m.text());
-    log(`${network ? "network" : `console.${m.type()}`}: ${m.text()}`);
+    log(consoleLine(m.type(), m.text(), new URL(tab.url()).origin, m.location().url));
   });
   // a page that asks before it is left (the web app while a phone runs): leave, as a person would
   tab.on("dialog", (d) => void d.accept().catch(() => {}));
