@@ -27,6 +27,7 @@ use crate::map::{BLOCKS, MEMORIES};
 use crate::node::{Mpu, Omap1Node, enter};
 use crate::screens::Screens;
 use crate::sound::Sound;
+use crate::wlan::Wlan;
 
 /// The view's geometry: the MPU's whole 4 GiB, a region for each block and each memory.
 pub(crate) const GEOMETRY: DecodeGeometry = match DecodeGeometry::new(BLOCKS.len() + MEMORIES.len() + 1, 1 << 32) {
@@ -107,6 +108,7 @@ impl Omap1Builder {
             KeyController::new(config, true)
         });
         devs.keyboard_lines = facts.keyboard;
+        devs.wlan = facts.wlan.map(|lines| Box::new(Wlan::new(lines)));
         // closed: its line low, as every pin is that nobody drives
         devs.door = facts.door.map(u32::from);
         devs.camera = facts

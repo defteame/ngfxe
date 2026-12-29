@@ -3815,6 +3815,7 @@ dependencies = [
  "ngfxe-part-display",
  "ngfxe-part-input",
  "ngfxe-part-mem",
+ "ngfxe-part-wireless",
  "ngfxe-parts",
 ]
 

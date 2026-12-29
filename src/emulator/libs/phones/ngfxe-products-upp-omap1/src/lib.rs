@@ -57,8 +57,9 @@ pub static FAMILY: Family = Family {
 };
 
 /// What the family's boards need of the crates a build of it links: the UPP node crate's die, core, DSP, power chip and
-/// RF models that the modem fits, and the OMAP1 node crate's die, core, DSP, DiskOnChip, codec, amplifier, keyboard
-/// and touch controllers and three panels, in a machine of two nodes (the assembly's `joined`).
+/// RF models that the modem fits, and the OMAP1 node crate's die, core, DSP, DiskOnChip, codec, amplifier, the
+/// controllers of a keyboard, a touch screen and a wireless network, and three panels, in a machine of two nodes (the
+/// assembly's `joined`).
 pub const CAPABILITIES: Capabilities = Capabilities {
     socs: &[SocKind::Upp, SocKind::Omap1],
     silicon: &["upp8m-v3.5-pbga173", "upp8m-v3.5-lf", "omap1510-helen1-v1"],
@@ -76,6 +77,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("lm4855"),
         ModelKey("cop8"),
         ModelKey("tsc2046"),
+        ModelKey("tnetw1100b"),
         ModelKey("4850839"),
         ModelKey("4850371"),
         ModelKey("amazon"),
@@ -261,8 +263,8 @@ mod tests {
     /// The board as its catalog folder reads: both displays on the application engine (the inner one's port on the
     /// uWire's chip select 3; the cover panel on its chip select 0, not the modem's LCD link), the modem's UEM driving the lights, no memory beside the modem's NOR,
     /// the DiskOnChip on EMIFS chip select 0, the keyboard's controller on the I²C, the card's supply on
-    /// GPIO 15, the camera on its own interface with its supplies always on; the power key, the charger, the headset
-    /// and the SIM card on the modem.
+    /// GPIO 15, the camera on its own interface with its supplies always on, the wireless network's controller on chip
+    /// select 2; the power key, the charger, the headset and the SIM card on the modem.
     #[test]
     fn the_9500_carries_its_folder_s_facts() {
         let displays: Vec<String> = ra2::RA2_R1
@@ -330,6 +332,11 @@ mod tests {
             ra2::APE.parts[7].attach[0],
             Attach::Omap1(Omap1Point::Camera { address, identity: Some(identity), supplies: None })
                 if address.value() == Some(0x3C) && identity.value() == Some(0xA2)
+        ));
+        assert!(matches!(
+            ra2::APE.parts[9].attach[0],
+            Attach::Omap1(Omap1Point::Wlan { cs, irq_mpuio, power_gpio, reset_gpio })
+                if [cs, irq_mpuio, power_gpio, reset_gpio].map(|f| f.value()) == [Some(2), Some(1), Some(7), Some(6)]
         ));
         let modem = ra2::RA2_R1.keys.keys.iter().filter(|k| k.wires[0].0 == "cmt");
         let keys: Vec<(&str, KeyFunction)> = modem.map(|k| (k.name, k.functions[0])).collect();

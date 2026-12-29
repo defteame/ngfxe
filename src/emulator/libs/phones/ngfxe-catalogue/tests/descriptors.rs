@@ -52,7 +52,7 @@ use ngfxe_desc::{
 };
 use ngfxe_desc::{
     AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, HallSwitchPart, KeyControllerPart, MmcInterfacePart,
-    TouchControllerPart, UsbControllerPart, UsbTransceiverPart,
+    TouchControllerPart, UsbControllerPart, UsbTransceiverPart, WlanPart,
 };
 
 #[derive(Default)]
@@ -1243,58 +1243,7 @@ impl Walker {
                 TikuPoint::Cbus { device } => self.fact(&format!("{what}.cbus.device"), device),
                 TikuPoint::Pins { carries: _, pins } => self.fact(&format!("{what}.pins"), pins),
             },
-            Attach::Omap1(point) => match point {
-                Omap1Point::Emifs { cs } => self.fact(&format!("{what}.emifs.cs"), cs),
-                Omap1Point::DiskOnChip { cs, irq_gpio } => {
-                    self.fact(&format!("{what}.mdoc.cs"), cs);
-                    if let Some(irq_gpio) = irq_gpio {
-                        self.fact(&format!("{what}.mdoc.irq_gpio"), irq_gpio);
-                    }
-                }
-                Omap1Point::Lcd { view, cs, reset_gpio } => {
-                    self.fact(&format!("{what}.lcd.view"), view);
-                    self.fact(&format!("{what}.lcd.cs"), cs);
-                    self.fact(&format!("{what}.lcd.reset_gpio"), reset_gpio);
-                }
-                Omap1Point::UwireLcd { cs, reset_gpio, view } => {
-                    self.fact(&format!("{what}.uwire.cs"), cs);
-                    self.fact(&format!("{what}.uwire.reset_gpio"), reset_gpio);
-                    self.fact(&format!("{what}.uwire.view"), view);
-                }
-                Omap1Point::Codec { address } => self.fact(&format!("{what}.codec.address"), address),
-                Omap1Point::Amplifier { port } => self.fact(&format!("{what}.amplifier.port"), port),
-                Omap1Point::KeyController {
-                    address,
-                    irq_mpuio,
-                    reset_gpio,
-                } => {
-                    self.fact(&format!("{what}.key_controller.address"), address);
-                    self.fact(&format!("{what}.key_controller.irq_mpuio"), irq_mpuio);
-                    self.fact(&format!("{what}.key_controller.reset_gpio"), reset_gpio);
-                }
-                Omap1Point::Camera {
-                    address,
-                    identity,
-                    supplies,
-                } => {
-                    self.fact(&format!("{what}.camera.address"), address);
-                    if let Some(identity) = identity {
-                        self.fact(&format!("{what}.camera.identity"), identity);
-                    }
-                    if let Some(supplies) = supplies {
-                        self.fact(&format!("{what}.camera.supplies"), supplies);
-                    }
-                }
-                Omap1Point::Mmc { host } => self.fact(&format!("{what}.mmc.host"), host),
-                Omap1Point::CardSupply { gpio } => self.fact(&format!("{what}.card_supply.gpio"), gpio),
-                Omap1Point::Touch { cs, irq_mpuio, film } => {
-                    self.fact(&format!("{what}.touch.cs"), cs);
-                    self.fact(&format!("{what}.touch.irq_mpuio"), irq_mpuio);
-                    self.fact(&format!("{what}.touch.film"), film);
-                }
-                Omap1Point::DoorSwitch { mpuio } => self.fact(&format!("{what}.door_switch.mpuio"), mpuio),
-                Omap1Point::Emiff | Omap1Point::Nand => {}
-            },
+            Attach::Omap1(point) => self.omap1_point(what, point),
             Attach::Mad(point) => match point {
                 MadPoint::Flash { base } | MadPoint::Sram { base } => self.fact(&format!("{what}.base"), base),
                 MadPoint::Lcd { reset_genio, cd, view } => {
@@ -1310,6 +1259,82 @@ impl Walker {
                 RapPoint::MemNor | RapPoint::MemDram | RapPoint::MemNand | RapPoint::Card | RapPoint::Vissi => {}
             },
         }
+    }
+
+    fn omap1_point(&mut self, what: &str, point: &Omap1Point) {
+        match point {
+            Omap1Point::Emifs { cs } => self.fact(&format!("{what}.emifs.cs"), cs),
+            Omap1Point::DiskOnChip { cs, irq_gpio } => {
+                self.fact(&format!("{what}.mdoc.cs"), cs);
+                if let Some(irq_gpio) = irq_gpio {
+                    self.fact(&format!("{what}.mdoc.irq_gpio"), irq_gpio);
+                }
+            }
+            Omap1Point::Lcd { view, cs, reset_gpio } => {
+                self.fact(&format!("{what}.lcd.view"), view);
+                self.fact(&format!("{what}.lcd.cs"), cs);
+                self.fact(&format!("{what}.lcd.reset_gpio"), reset_gpio);
+            }
+            Omap1Point::UwireLcd { cs, reset_gpio, view } => {
+                self.fact(&format!("{what}.uwire.cs"), cs);
+                self.fact(&format!("{what}.uwire.reset_gpio"), reset_gpio);
+                self.fact(&format!("{what}.uwire.view"), view);
+            }
+            Omap1Point::Codec { address } => self.fact(&format!("{what}.codec.address"), address),
+            Omap1Point::Amplifier { port } => self.fact(&format!("{what}.amplifier.port"), port),
+            Omap1Point::KeyController {
+                address,
+                irq_mpuio,
+                reset_gpio,
+            } => {
+                self.fact(&format!("{what}.key_controller.address"), address);
+                self.fact(&format!("{what}.key_controller.irq_mpuio"), irq_mpuio);
+                self.fact(&format!("{what}.key_controller.reset_gpio"), reset_gpio);
+            }
+            Omap1Point::Camera {
+                address,
+                identity,
+                supplies,
+            } => {
+                self.fact(&format!("{what}.camera.address"), address);
+                if let Some(identity) = identity {
+                    self.fact(&format!("{what}.camera.identity"), identity);
+                }
+                if let Some(supplies) = supplies {
+                    self.fact(&format!("{what}.camera.supplies"), supplies);
+                }
+            }
+            Omap1Point::Wlan {
+                cs,
+                irq_mpuio,
+                power_gpio,
+                reset_gpio,
+            } => {
+                self.fact(&format!("{what}.wlan.cs"), cs);
+                self.fact(&format!("{what}.wlan.irq_mpuio"), irq_mpuio);
+                self.fact(&format!("{what}.wlan.power_gpio"), power_gpio);
+                self.fact(&format!("{what}.wlan.reset_gpio"), reset_gpio);
+            }
+            Omap1Point::Mmc { host } => self.fact(&format!("{what}.mmc.host"), host),
+            Omap1Point::CardSupply { gpio } => self.fact(&format!("{what}.card_supply.gpio"), gpio),
+            Omap1Point::Touch { cs, irq_mpuio, film } => {
+                self.fact(&format!("{what}.touch.cs"), cs);
+                self.fact(&format!("{what}.touch.irq_mpuio"), irq_mpuio);
+                self.fact(&format!("{what}.touch.film"), film);
+            }
+            Omap1Point::DoorSwitch { mpuio } => self.fact(&format!("{what}.door_switch.mpuio"), mpuio),
+            Omap1Point::Emiff | Omap1Point::Nand => {}
+        }
+    }
+
+    fn wlan(&mut self, what: &str, x: &WlanPart) {
+        let WlanPart {
+            name: _,
+            nokia_code,
+            model,
+        } = x;
+        self.fact(&format!("{what}.wlan.nokia_code"), nokia_code);
+        self.fact(&format!("{what}.wlan.model"), model);
     }
 
     fn usb_controller(&mut self, what: &str, x: &UsbControllerPart) {
@@ -1561,6 +1586,7 @@ impl Walker {
                 self.fact(&format!("{what}.bluetooth.nokia_code"), nokia_code);
                 self.fact(&format!("{what}.bluetooth.model"), model);
             }
+            PartRef::Wlan(x) => self.wlan(what, x),
             PartRef::CurrentGauge(x) => {
                 let CurrentGaugePart {
                     name: _,

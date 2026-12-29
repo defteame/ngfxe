@@ -26,7 +26,7 @@ pub use mem::{JedecId, MemPackage, NorDie, NorGeometry, NorRegion, NorTiming, Ra
 pub use nand::{NandKind, NandPart};
 pub use peripheral::{
     BluetoothPart, CompassPart, FmPart, HallSwitchPart, IrPart, KeyControllerPart, TouchControllerPart, TouchFilm,
-    UsbControllerPart, UsbTransceiverPart,
+    UsbControllerPart, UsbTransceiverPart, WlanPart,
 };
 pub use power::{BatteryPack, ChargerPart, CurrentGaugePart, MmcInterfacePart};
 pub use rf::RfPart;
@@ -80,6 +80,8 @@ pub enum PartRef {
     Charger(&'static ChargerPart),
     /// A Bluetooth chip.
     Bluetooth(&'static BluetoothPart),
+    /// A wireless network's controller.
+    Wlan(&'static WlanPart),
     /// A current gauge.
     CurrentGauge(&'static CurrentGaugePart),
     /// A memory card's supply and level shifter.
@@ -313,6 +315,10 @@ impl DigestRecord for PartRef {
             }
             PartRef::Bluetooth(p) => {
                 w.variant("bluetooth");
+                p.entries(w);
+            }
+            PartRef::Wlan(p) => {
+                w.variant("wlan");
                 p.entries(w);
             }
             PartRef::CurrentGauge(p) => {

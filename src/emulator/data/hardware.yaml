@@ -1441,9 +1441,12 @@ items:
     model: null
     lands_in: "ngfxe-part-power::light: an LED controller on a transaction-level I2C target (design:architecture; with its phone)"
   - id: "wlan"
-    status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-wireless: a WLAN controller, high-level first, on ngfxe-node-omap1 (design:architecture; at the 9500's start)"
+    status: "modelled"
+    model: "ngfxe-part-wireless::tnetw: the 9500's TNETW1100B as its driver sees it on the external bus of the OMAP1510, in ngfxe-node-omap1; the program the driver lays in it does not run, a search finds nothing, and no data goes through"
+    lands_in: null
+    code:
+      - "ngfxe-parts::wireless::TNETW_4377023"
+      - "ngfxe-part-wireless::tnetw::Tnetw"
     processor:
       first: "part-model"
       later: "a controller with a host peer"

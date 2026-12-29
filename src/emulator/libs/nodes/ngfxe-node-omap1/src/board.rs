@@ -13,6 +13,7 @@ use ngfxe_part_camera::tcm8100;
 use ngfxe_part_display::LcdView;
 use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::docg3::MODEL_KEY;
+use ngfxe_part_wireless::tnetw;
 
 use crate::keys::RESET_PIN;
 use crate::screens::ScreenFacts;
@@ -47,6 +48,8 @@ pub struct BoardFacts {
     pub serial: Option<ScreenFacts>,
     /// The touch screen's controller over the scanned display; `None` when the board has none.
     pub touch: Option<TouchFacts>,
+    /// The wireless network's controller on chip select 2; `None` when the board has none.
+    pub wlan: Option<WlanFacts>,
     /// The links to the board's other node, where the board has one.
     pub links: Option<LinkPins>,
 }
@@ -93,6 +96,17 @@ pub struct CameraFacts {
     pub supplies: Option<[u8; 2]>,
 }
 
+/// The lines of a board's wireless network controller.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WlanFacts {
+    /// The MPUIO line its interrupt output is on, low while it asks.
+    pub irq_mpuio: u8,
+    /// The GPIO line that switches its supply on, high.
+    pub power_gpio: u8,
+    /// The GPIO line its reset input is on, low in reset.
+    pub reset_gpio: u8,
+}
+
 /// A board's DiskOnChip.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DocFacts {
@@ -126,6 +140,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut scanned = None;
     let mut serial = None;
     let mut film = None;
+    let mut wlan = None;
     for part in n.node.parts.iter().copied() {
         for a in part.attach {
             let Attach::Omap1(point) = a else {
@@ -192,6 +207,18 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                     }
                     continue;
                 }
+                Omap1Point::Wlan {
+                    cs,
+                    irq_mpuio,
+                    power_gpio,
+                    reset_gpio,
+                } => {
+                    let lines = [irq_mpuio, power_gpio, reset_gpio];
+                    if wlan.replace(network_controller(part, cs, lines)?).is_some() {
+                        return Err(err("two wireless network controllers on the board"));
+                    }
+                    continue;
+                }
                 Omap1Point::Touch { .. } => {
                     if film.replace((part, point)).is_some() {
                         return Err(err("two touch controllers on the board"));
@@ -243,6 +270,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         scanned,
         serial,
         touch: film.map(|(p, at)| touch(p, at, scanned, serial)).transpose()?,
+        wlan,
         links: link_pins(n)?,
     })
 }
@@ -477,6 +505,38 @@ fn key_controller(
             "{}: its reset is on GPIO{}, and the node knows the chip's pull on GPIO{RESET_PIN} alone",
             chip.name, facts.reset_gpio
         )));
+    }
+    Ok(facts)
+}
+
+/// The wireless network's controller `part` at chip select `cs`, its lines the interrupt's, the supply's and the
+/// reset's.
+fn network_controller(part: &Part, cs: &Fact<u8>, lines: [&Fact<u8>; 3]) -> Result<WlanFacts, NodeRefusal> {
+    let Some(PartRef::Wlan(chip)) = part.fit.default_part() else {
+        return Err(err(
+            "the part at the network controller's point is no wireless network's controller",
+        ));
+    };
+    if chip.model.value().map(|k| k.0) != Some(tnetw::MODEL_KEY) {
+        return Err(err(format!("{}: no model for its key in this build", chip.name)));
+    }
+    let need = |f: &Fact<u8>, what| f.require(what).map_err(|m| err(m.to_string()));
+    if need(cs, "the network controller's chip select")? != 2 {
+        return Err(err(format!(
+            "{}: not on chip select 2, where the node joins one",
+            chip.name
+        )));
+    }
+    let facts = WlanFacts {
+        irq_mpuio: need(lines[0], "the network controller's interrupt line")?,
+        power_gpio: need(lines[1], "the network controller's supply line")?,
+        reset_gpio: need(lines[2], "the network controller's reset line")?,
+    };
+    if let Some(line) = [facts.irq_mpuio, facts.power_gpio, facts.reset_gpio]
+        .into_iter()
+        .find(|l| *l >= 16)
+    {
+        return Err(err(format!("{}: no line {line} on the chip", chip.name)));
     }
     Ok(facts)
 }

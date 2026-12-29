@@ -618,7 +618,6 @@ An order that completes the most product types soonest. Over the 30 product type
 | driver lcd_om6218 | P | 4 | 4 | 0 | ngfxe-part-display, a controller module (design:displays) |
 | driver lcd_twin_uppsuez | P | 4 | 4 | 0 | ngfxe-part-display, a controller module (design:displays) |
 | TIKUEDGE v2.0 | F | 4 | 4 | 1 | ngfxe-ip-tiku and ngfxe-node-tiku; the later die in a later step (survey:tiku-wd2) |
-| WLAN module | P | 4 | 3 | 0 | ngfxe-part-wireless: a WLAN controller, high-level first, on ngfxe-node-omap1 (design:architecture; at the 9500's start) |
 | TMS320DA250 auxiliary DSP | N | 3 | 3 | 0 | ngfxe-node-da250 on ngfxe-cpu-c55x (design:aux-nodes) |
 | colour 96 x 65 | P | 3 | 3 | 0 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
 | monochrome 84 x 48 | P | 3 | 3 | 0 | ngfxe-part-display, the remaining controllers sized from their panel facts (design:displays) |

@@ -40,6 +40,7 @@ use ngfxe_part_camera::tcm8100;
 use ngfxe_part_display::{register, rgb, state as panel};
 use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::{docg3, mmc};
+use ngfxe_part_wireless::tnetw;
 
 use crate::boot::Boot;
 use crate::camera::{self, CameraPins};
@@ -121,6 +122,8 @@ enum Sec {
     Keyboard,
     /// The touch screen's, where the board has one.
     Touch,
+    /// The wireless network's controller, where the board has one.
+    Wlan,
     /// The links to the board's other node, where it has one.
     Links,
     Sdram,
@@ -408,6 +411,14 @@ impl Omap1Node {
             let _ = c.report(&f.d.camera_port, &mut s);
             lines.extend(s.lines().map(String::from));
         }
+        if let Some(w) = f.d.wlan.as_deref()
+            && w.chip.n_starts + w.chip.n_unmodelled != 0
+        {
+            let mut s = String::new();
+            // writing to a string does not fail
+            let _ = w.chip.report(&mut s);
+            lines.extend(s.lines().map(String::from));
+        }
         lines.extend(f.d.slot.line(f.d.mmc.n_commands));
         f.d.screens.lines(&mut lines);
         lines.extend(f.d.catch.line());
@@ -498,6 +509,9 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     }
     if d.touch.is_some() {
         t.add_at(Sec::Touch, Place::ONLY, &tsc2046::SECTION);
+    }
+    if d.wlan.is_some() {
+        t.add_at(Sec::Wlan, Place::ONLY, &tnetw::SECTION);
     }
     if d.links.is_some() {
         t.add_at(Sec::Links, Place::ONLY, &links::SECTION);
@@ -667,6 +681,11 @@ impl Node for Omap1Node {
             Sec::Touch => {
                 if let Some(t) = &mut d.touch {
                     t.chip.visit(v);
+                }
+            }
+            Sec::Wlan => {
+                if let Some(w) = d.wlan.as_deref_mut() {
+                    w.chip.visit(v);
                 }
             }
             Sec::Links => {

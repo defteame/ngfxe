@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The radios beside the cellular one (L6): Bluetooth chips. A chip's host interface (a UART, a PCM link) and its wake
-//! and reset lines are the board's.
+//! The radios beside the cellular one (L6): Bluetooth chips and a wireless network's controller. A chip's host
+//! interface (a UART, a PCM link, a memory bus) and its wake and reset lines are the board's.
 
-use ngfxe_desc::{BluetoothPart, Fact, ModelKey};
+use ngfxe_desc::{BluetoothPart, Fact, ModelKey, WlanPart};
 
 /// CSR's BC213143A (BlueCore2), on the TIKU EDGE boards up to HWID 0700: a UART and a PCM link.
 pub static BC213143A_4370975: BluetoothPart = BluetoothPart {
@@ -37,5 +37,21 @@ pub static LRB5_0700101: BluetoothPart = BluetoothPart {
     model: Fact::d(
         ModelKey("lrb5"),
         "survey:wd2-6600: the registers 5.53.0's btldd.ldd uses, and hci.dll above it (ngfxe-part-wireless's lrb5)", // not-a-model-name: the survey's id
+    ),
+};
+
+/// TI's TNETW1100B, an IEEE 802.11b controller: an ARM7 with 64 KiB of RAM, started by its host.
+pub static TNETW_4377023: WlanPart = WlanPart {
+    name: "TI TNETW1100B", // not-a-model-name: the chip's own name
+    nokia_code: Fact::c(
+        4_377_023,
+        "the product catalog, the parts.unusual cell of the first two-node Communicator's folder: 'WLAN on the APE: ... \
+         MAC/baseband (an ARM7 with 64 kB SRAM inside; ...; Nokia 4377023)'",
+    ),
+    model: Fact::c(
+        ModelKey("tnetw1100b"), // not-a-model-name: the chip's own name
+        ape_cmt_builds!(
+            "(the software, 05.22: its WlanPdd.pdd and the program it lays into the chip; ngfxe-part-wireless's tnetw)"
+        ),
     ),
 };

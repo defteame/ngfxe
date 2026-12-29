@@ -46,6 +46,8 @@ pub enum Role {
     Sensor,
     /// A Bluetooth chip's UART, PCM, wake and reset lines.
     Bluetooth,
+    /// A wireless network controller's bus, supply, reset and interrupt.
+    Wlan,
     /// A USB device block's transceiver, or a USB device controller.
     UsbDevice,
     /// A CBUS target beside the power chip other than a sensor (a current gauge).

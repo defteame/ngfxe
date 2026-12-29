@@ -43,6 +43,7 @@ use crate::map::{Answer, BLOCKS, CONFIG, KEPT};
 use crate::screens::Screens;
 use crate::sound::{self, Clocked, Sound};
 use crate::wiring::{self, Net, dma, dsp, l1, l2, level1, level2, request};
+use crate::wlan::Wlan;
 
 /// The devices' known-limitations rows.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -89,6 +90,10 @@ macro_rules! on {
             Answer::DspMmu => { let $m = $($r)+ $d.side.mmu; $body }
             Answer::Mcbsp(n) => { let $m = $($r)+ $d.mcbsps[usize::from(n) % 3]; $body }
             Answer::BootDevice => match $($r)+ $d.doc { Some($m) => $body, None => $none },
+            Answer::Wlan => match $($r)+ $d.wlan {
+                Some(w) => { let $m = $($r)+ w.chip; $body }
+                None => $none,
+            },
             Answer::CatchAll => $none,
         }
     };
@@ -112,6 +117,7 @@ macro_rules! each_timed {
         { let $m = $($r)+ $d.dma; $body }
         if let Some($m) = $($r)+ $d.doc { $body }
         if let Some($m) = $($r)+ $d.keyboard { $body }
+        if let Some(w) = $($r)+ $d.wlan { let $m = $($r)+ w.chip; $body }
     };
 }
 
@@ -187,6 +193,8 @@ pub struct Devs {
     pub keyboard: Option<KeyController>,
     /// The pins it is on.
     pub(crate) keyboard_lines: Option<KeyboardFacts>,
+    /// The board's wireless network controller, on chip select 2.
+    pub wlan: Option<Box<Wlan>>,
     /// The MPUIO line the battery door's switch is on, where the board has one.
     pub door: Option<u32>,
     /// What the node last told the board's other node ([`crate::links`]), where the board has one.
@@ -309,6 +317,7 @@ impl Devs {
             matrix: None,
             keyboard: None,
             keyboard_lines: None,
+            wlan: None,
             door: None,
             links: None,
             catch: CatchAll::new(),
@@ -474,6 +483,10 @@ impl Devs {
         self.dma.reset(kind, cx);
         if let Some(doc) = &mut self.doc {
             doc.reset(kind, cx);
+        }
+        // the network controller has a reset line of its own
+        if let (None, Some(w)) = (warm, &mut self.wlan) {
+            w.chip.reset(kind, cx);
         }
         // the chip's reset is not the codec's nor the amplifier's, which have no pin for one
         if let (None, Some(codec)) = (warm, &mut self.codec) {

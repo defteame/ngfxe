@@ -152,6 +152,7 @@ pub(crate) fn part_models(node: &Node) -> Vec<(&'static str, &'static str, &'sta
                 PartRef::Charger(x) => out.push(("charging switch", x.name, &x.model)),
                 PartRef::Compass(x) => out.push(("compass", x.name, &x.model)),
                 PartRef::Bluetooth(x) => out.push(("Bluetooth chip", x.name, &x.model)),
+                PartRef::Wlan(x) => out.push(("wireless network's controller", x.name, &x.model)),
                 PartRef::CurrentGauge(x) => out.push(("current gauge", x.name, &x.model)),
                 PartRef::UsbTransceiver(x) => out.push(("USB transceiver", x.name, &x.model)),
                 PartRef::UsbController(x) => out.push(("USB controller", x.name, &x.model)),

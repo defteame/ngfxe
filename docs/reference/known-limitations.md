@@ -111,7 +111,8 @@ on the inner display. From the image of the cellular software alone the applicat
 What is missing:
 
 - The outer display stays dark.
-- Sound, the camera's video clips, Bluetooth, infrared, WLAN and USB.
+- Sound, the camera's video clips, Bluetooth, infrared and USB.
+- WLAN: a search finds no network, so there is none to connect to.
 - The apps do not offer the phone yet. The same developer build makes its two images from Nokia's packages
   (`ngfxe factory build`).
 

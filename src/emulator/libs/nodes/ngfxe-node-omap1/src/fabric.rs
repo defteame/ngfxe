@@ -518,6 +518,7 @@ impl Fab {
         sent |= self.doc_line();
         sent |= self.key_lines();
         sent |= self.pen_line();
+        sent |= self.wlan_lines();
         for _ in 0..self.d.lcd.take_frames().ended {
             sent = true;
             self.d.dma.lcd_frame_end(0, &mut self.cx.fx);
@@ -557,6 +558,16 @@ impl Fab {
         let moved = (d.mpuio.input >> t.pen_line & 1 != 0) != level;
         d.mpuio.drive(t.pen_line, level, now, &mut self.cx.fx);
         moved
+    }
+
+    /// The network controller's supply, reset and interrupt lines ([`mod@crate::wlan`]). Whether one moved.
+    fn wlan_lines(&mut self) -> bool {
+        let now = self.now();
+        let d = &mut *self.d;
+        match d.wlan.as_deref_mut() {
+            Some(w) => w.turn(&d.gpio, &mut d.mpuio, now, &mut self.cx.fx),
+            None => false,
+        }
     }
 
     /// The serial ports' side of the board: the codec on McBSP1, whose clocks move that port, takes the words sent to

@@ -20,6 +20,9 @@ const SIGN: u32 = SDRAM_BASE + 0x1000;
 /// Master ticks of a character at 1 Mbit/s.
 const CHARACTER: u32 = (TIME_BASE.master_hz() / 100_000) as u32;
 
+/// No character sent.
+const NOTHING: [u16; 0] = [];
+
 /// A loader that says that it runs: its entry is its second word.
 fn node() -> Omap1Node {
     let loader = [
@@ -63,7 +66,7 @@ const STATUS: [u16; 4] = [0xF0, 0x00, 0x01, 0x6B];
 fn the_boot_command_starts_the_loader() {
     let mut n = node();
     n.deliver(port::CTS, LinkItem::Level(false));
-    assert_eq!(run(&mut n, ms(2)), [], "the modem still sets its receiver up");
+    assert_eq!(run(&mut n, ms(2)), NOTHING, "the modem still sets its receiver up");
     assert_eq!(run(&mut n, ms(5)), STATUS);
     assert!(!started(&n));
     let mhz = |d: ngfxe_emu_core::ClockDomain| {
@@ -82,10 +85,10 @@ fn the_boot_command_starts_the_loader() {
         assert!(!started(&n));
         n.deliver(port::DATA, LinkItem::char(b, CHARACTER));
         let next = Time(n.now().0 + u64::from(CHARACTER));
-        assert_eq!(run(&mut n, next), []);
+        assert_eq!(run(&mut n, next), NOTHING);
     }
     let soon = Time(n.now().0 + ms(1).0);
-    assert_eq!(run(&mut n, soon), []);
+    assert_eq!(run(&mut n, soon), NOTHING);
     assert!(started(&n));
 }
 
@@ -96,10 +99,10 @@ fn without_a_boot_command_the_loader_starts_after_four_statuses() {
     n.deliver(port::CTS, LinkItem::Level(false));
     assert_eq!(run(&mut n, ms(790)), STATUS.repeat(4));
     assert!(!started(&n));
-    assert_eq!(run(&mut n, ms(810)), []);
+    assert_eq!(run(&mut n, ms(810)), NOTHING);
     assert!(started(&n));
 
     let mut n = node();
-    assert_eq!(run(&mut n, ms(810)), []);
+    assert_eq!(run(&mut n, ms(810)), NOTHING);
     assert!(started(&n));
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A board of the node's own, for its tests: the SDRAM, and a DiskOnChip, a codec, a camera, keys or displays where a
-//! test asks for them.
+//! A board of the node's own, for its tests: the SDRAM, and a DiskOnChip, a codec, a camera, keys, displays or a
+//! wireless network's controller where a test asks for them.
 
 #![expect(clippy::unwrap_used, reason = "test code")]
 #![allow(dead_code, reason = "each test takes what it needs")]
@@ -16,7 +16,7 @@ use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{NODE, Omap1Builder, Omap1Node, Omap1Options, TIME_BASE};
 use ngfxe_part_camera::Scene;
-use ngfxe_parts::{audio, camera, omap1, power};
+use ngfxe_parts::{audio, camera, omap1, power, wireless};
 
 const UNREAD: &str = "a test's board";
 
@@ -226,6 +226,23 @@ pub(crate) fn camera_node_of(start: Start, scene: Option<Scene>, supplies: Optio
         ..Omap1Options::default()
     };
     built_with(board_of(node), &knobs, LaidMedia::default()).unwrap()
+}
+
+/// The lines of the wireless network's controller on the test's board: the interrupt's, the supply's, the reset's.
+pub(crate) const WLAN_LINES: [u8; 3] = [1, 7, 6];
+
+/// The same node on a board with the 9500's wireless network controller at chip select `cs`, on `lines`.
+pub(crate) fn wlan_node_of(start: Start, cs: u8, lines: [u8; 3]) -> Result<Omap1Node, NodeRefusal> {
+    const PART: &str = "ngfxe:a test's part";
+    let [irq, power, reset] = lines;
+    let point = Omap1Point::Wlan {
+        cs: Fact::c(cs, PART),
+        irq_mpuio: Fact::c(irq, PART),
+        power_gpio: Fact::c(power, PART),
+        reset_gpio: Fact::c(reset, PART),
+    };
+    let node = ape_with(PartRef::Wlan(&wireless::TNETW_4377023), point);
+    built(board_of(node), start, LaidMedia::default())
 }
 
 /// The same node on a board with the 9500's keyboard controller and [`KEYS`].

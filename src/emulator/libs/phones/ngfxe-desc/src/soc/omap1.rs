@@ -99,6 +99,17 @@ pub enum Omap1Point {
         /// The GPIO lines that switch its two supplies on, high; `None` where the board has them on with its own.
         supplies: Option<Fact<[u8; 2]>>,
     },
+    /// A wireless network's controller on EMIFS.
+    Wlan {
+        /// Which chip select.
+        cs: Fact<u8>,
+        /// The MPUIO line on its interrupt output, low while it asks.
+        irq_mpuio: Fact<u8>,
+        /// The GPIO line that switches its supply on, high.
+        power_gpio: Fact<u8>,
+        /// The GPIO line on its reset input, low in reset.
+        reset_gpio: Fact<u8>,
+    },
     /// The NAND flash controller: a NAND die on its chip enables (HELEN3's 8-bit controller).
     Nand,
     /// An MMC/SDIO host's card socket.
@@ -143,6 +154,7 @@ impl Omap1Point {
             Omap1Point::KeyController { .. } => Role::KeyController,
             Omap1Point::Touch { .. } => Role::Touch,
             Omap1Point::Camera { .. } => Role::CameraSensor,
+            Omap1Point::Wlan { .. } => Role::Wlan,
             Omap1Point::Mmc { .. } => Role::Card,
             Omap1Point::CardSupply { .. } => Role::MmcInterface,
             Omap1Point::DoorSwitch { .. } => Role::Switch,
@@ -210,6 +222,18 @@ impl DigestRecord for Omap1Point {
                 if let Some(supplies) = supplies {
                     w.field("supplies", supplies);
                 }
+            }
+            Omap1Point::Wlan {
+                cs,
+                irq_mpuio,
+                power_gpio,
+                reset_gpio,
+            } => {
+                w.variant("wlan");
+                w.field("cs", cs);
+                w.field("irq-mpuio", irq_mpuio);
+                w.field("power-gpio", power_gpio);
+                w.field("reset-gpio", reset_gpio);
             }
             Omap1Point::Nand => w.variant("nand"),
             Omap1Point::Mmc { host } => {

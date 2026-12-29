@@ -58,6 +58,8 @@ pub enum Answer {
     Mcbsp(u8),
     /// The boot device's chip select: the board's DiskOnChip, or nothing fitted, logged as [`Answer::CatchAll`] is.
     BootDevice,
+    /// The chip select of a wireless network's controller: the board's, or nothing fitted, logged likewise.
+    Wlan,
     /// No model: its accesses are logged ([`crate::catchall`]).
     CatchAll,
 }
@@ -129,11 +131,11 @@ pub const fn shared(pa: u32) -> bool {
 /// The size of a chip select.
 const SELECT: u32 = 32 << 20;
 
-/// The blocks, in address order. Chip selects 1 to 3 are here until a board puts something on them.
+/// The blocks, in address order. Chip selects 1 and 3 are here until a board puts something on them.
 pub static BLOCKS: &[Block] = &[
     block("chip select 0", 0x0000_0000, SELECT, Answer::BootDevice),
     catch_all("chip select 1", 0x0400_0000, SELECT),
-    catch_all("chip select 2", 0x0800_0000, SELECT),
+    block("chip select 2", 0x0800_0000, SELECT, Answer::Wlan),
     catch_all("chip select 3", 0x0C00_0000, SELECT),
     kept(7),
     block("McBSP1", mcbsp::DSP_BASES[0], mcbsp::SIZE, Answer::Mcbsp(0)),

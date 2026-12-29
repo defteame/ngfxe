@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Small peripheral parts (L6): the IrDA transceiver, the FM receiver, the compass, the Bluetooth chip, the USB
-//! transceiver, the USB device controller, the keyboard's own controller, the touch screen's and the Hall switch.
+//! Small peripheral parts (L6): the IrDA transceiver, the FM receiver, the compass, the Bluetooth chip, the
+//! wireless network's controller, the USB transceiver, the USB device controller, the keyboard's own controller, the
+//! touch screen's and the Hall switch.
 
 use crate::digest::digest_fields;
 use crate::fact::{Fact, FactValue};
@@ -52,6 +53,17 @@ pub struct CompassPart {
 /// A Bluetooth chip: radio, baseband and host interface (UART, PCM) in one part.
 #[derive(Clone, Copy, Debug)]
 pub struct BluetoothPart {
+    /// The parts list's name for it.
+    pub name: &'static str,
+    /// The Nokia part code.
+    pub nokia_code: Fact<u32>,
+    /// The model of its host interface.
+    pub model: Fact<ModelKey>,
+}
+
+/// The controller of a wireless network interface: medium access and baseband in one part, the radio beside it.
+#[derive(Clone, Copy, Debug)]
+pub struct WlanPart {
     /// The parts list's name for it.
     pub name: &'static str,
     /// The Nokia part code.
@@ -146,6 +158,8 @@ digest_fields!(CompassPart {
 });
 
 digest_fields!(BluetoothPart { name => "name", nokia_code => "nokia-code", model => "model" });
+
+digest_fields!(WlanPart { name => "name", nokia_code => "nokia-code", model => "model" });
 
 digest_fields!(UsbTransceiverPart { name => "name", nokia_code => "nokia-code", model => "model" });
 

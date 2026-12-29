@@ -46,6 +46,8 @@ ngfxe-part-display = { workspace = true }
 ngfxe-part-input = { workspace = true }
 # the board's DiskOnChip and a memory card
 ngfxe-part-mem = { workspace = true }
+# the wireless network's controller
+ngfxe-part-wireless = { workspace = true }
 
 [dev-dependencies]
 # a board of the family's part literals, built in the tests (the products crate is the catalogue's alone)

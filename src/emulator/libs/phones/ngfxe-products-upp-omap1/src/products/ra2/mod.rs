@@ -26,7 +26,7 @@
 //! - Which node consumes the sleep clock: a clock names its source, not its sink.
 //! - The application engine's 12 MHz crystal, read but with no role to write it in (a node's own reference is none of
 //!   `ClockRole`'s).
-//! - The WLAN and the Bluetooth chip, both on the application engine.
+//! - The Bluetooth chip, on the application engine.
 //! - The vibra, which the folder leaves unread.
 
 use ngfxe_desc::companion::uem::{
@@ -42,7 +42,7 @@ use ngfxe_desc::{
     Part, PartRef, PointAt, Product, RadioSystem,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_PBGA173;
-use ngfxe_parts::{audio, camera, nor, omap1, power, rf, uem};
+use ngfxe_parts::{audio, camera, nor, omap1, power, rf, uem, wireless};
 
 /// The matrix row every board fact below was read from.
 const ROW: &str = "survey:boards (the hardware matrix's 9500 RA-2 row: the parts list pp.6-7, 27, 28, 31, \
@@ -416,6 +416,29 @@ static I210: Part = Part {
     )),
 };
 
+/// Why the wireless network's controller is on these lines.
+const WLAN_DRIVER: &str = "survey:9500 (the software, 05.22: its WlanPdd.pdd raises GPIO 7, waits, raises GPIO 6 and \
+                           sets up EMIFS chip select 2; its interrupt is MPUIO1's fall, 'Armio_Bit1') [C:fw]";
+
+/// D6300, the wireless network's controller, on EMIFS chip select 2 beside the DiskOnChip: GPIO 7 switches its supplies
+/// on, GPIO 6 lets it out of its reset, its interrupt is on MPUIO1. The driver raises GPIO 11 first; what that does on
+/// the board is not read.
+static D6300: Part = Part {
+    refdes: Fact::c("D6300", ROW),
+    fit: Fitment::One(PartRef::Wlan(&wireless::TNETW_4377023)),
+    attach: &[Attach::Omap1(Omap1Point::Wlan {
+        cs: Fact::c(2, WLAN_DRIVER),
+        irq_mpuio: Fact::c(1, WLAN_DRIVER),
+        power_gpio: Fact::c(7, WLAN_DRIVER),
+        reset_gpio: Fact::c(6, WLAN_DRIVER),
+    })],
+    ev: Ev::c(folder!(
+        "parts.unusual: 'WLAN on the APE: D6300 TNETW1100B MAC/baseband (an ARM7 with 64 kB SRAM inside; firmware \
+         downloaded by the OMAP at power-up; Nokia 4377023) on the OMAP's EMIFS (16 data, 4 address bits)' (the \
+         baseband chapter pp. 7, 20-25; the parts list pp. 27-28, 32)"
+    )),
+};
+
 /// Why the keyboard's controller is at this address and these lines.
 const KEYBOARD_DRIVER: &str = "survey:9500 (the software, 05.22: its EKeyb.dll reads a byte from address 0x56 for each \
                                rise of MPUIO2, and pulses GPIO 14 to reset the controller) [C:fw]";
@@ -426,7 +449,9 @@ pub static APE: Node = Node {
     id: "ape",
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
-    parts: &[&D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200, &I210, &N2100],
+    parts: &[
+        &D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200, &I210, &N2100, &D6300,
+    ],
     links: &[],
     lights: &[],
 };
