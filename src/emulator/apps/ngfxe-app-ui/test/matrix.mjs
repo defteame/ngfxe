@@ -58,7 +58,7 @@ import { Absent, Lost, stateRunner } from "./matrix-state.mjs";
 import { VISUAL_CHECKS, VISUAL_RULES } from "./visual-checks.mjs";
 import { EDITOR_RULES, editorChecks } from "./editor-checks.mjs";
 import { skinEditing, skinEditingPoses, skinEditingSvg, skinsPage, skinStructure } from "./matrix-editor.mjs";
-import { spreadAt } from "./drive.mjs";
+import { spreadAt, turnNoteGone } from "./drive.mjs";
 import { filesScreens } from "./matrix-files.mjs";
 import { cardScreens } from "./matrix-card.mjs";
 import { kitStates, stripFor, walkState, WALK } from "./matrix-states.mjs";
@@ -2482,7 +2482,7 @@ const SCREENS = {
     });
   },
 
-  // the notices the immersive view holds, shown in the menu its handle opens: one said through the page's own notices
+  // the notices the full screen holds, shown in the menu its handle opens: one said through the page's own notices
   // (a screenshot's file, a download, makes a browser with no window leave the full screen, and the view with it)
   async "phone-notices"(d) {
     await d.go();
@@ -2775,34 +2775,35 @@ const SCREENS = {
       await d.wait('[data-pose-switch="closed"]', 5000);
       if (!(await d.has('[data-hint="turn"]'))) d.absent("the page doesn't lie turned in this window");
       await d.shot("phone-turn-hint");
+      // once for good, and gone by itself
+      await turnNoteGone(d.ctx.page);
     });
     await d.state("phone-open", async () => {
-      if (await d.has('[data-hint="turn"]')) await d.press('[data-hint="turn"] button', "OK");
       await d.shot("phone-open");
     });
     // close up: on a phone's window the keyboard's letters, its other ways in View, and each of them; on a larger one
     // the first rows of View's menu
     await d.state("phone-letters", async () => {
-      if (!(await d.has('[data-tool="letters"]'))) d.absent("its letters stand under the display here, or it is whole");
-      await d.press('[data-tool="letters"]');
+      if (!(await d.has('[data-swap="letters"]'))) d.absent("its letters stand under the display here, or it is whole");
+      await d.press('[data-swap="letters"]');
       await d.shot("phone-letters");
-      await d.press('[data-tool="letters"]');
+      await d.press('[data-swap="arrows"]');
     });
     await d.state("phone-ways", async () => {
-      if (!(await d.has('[data-tool="view"]'))) d.absent("View's menu has them here (phone-large)");
-      await d.press('[data-tool="view"]');
-      await d.wait('[data-sheet-row="shown-as"]', 5000);
+      if (!(await d.has("[data-status-line]"))) d.absent("View's menu has them here (phone-large)");
+      await d.press("[data-stage-view]");
+      await d.wait('[data-item="as-large"]', 5000);
       await d.shot("phone-ways");
       await d.press('[data-item="as-whole"]');
     });
     await d.state("phone-whole", async () => {
-      if (!(await d.has("[data-rail]"))) d.absent("phone-open is the whole phone here");
+      if (!(await d.has("[data-status-line]"))) d.absent("phone-open is the whole phone here");
       await d.shot("phone-whole");
-      await d.press('[data-tool="view"]');
+      await d.press("[data-stage-view]");
       await d.press('[data-item="as-large"]');
     });
     await d.state("phone-large", async () => {
-      if (await d.has("[data-tool]")) d.absent("a phone's window: phone-open");
+      if (await d.has("[data-status-line]")) d.absent("a phone's window: phone-open");
       const choose = async (way) => {
         await d.press("[data-stage-view]");
         await d.wait('[role="menuitemradio"]', 5000);
@@ -2834,7 +2835,6 @@ const SCREENS = {
     await d.wait("[data-phone-keys]", 20000);
     await d.state("phone-wide", async () => {
       await d.wait('[data-phone-keys] [data-key="home"]', 5000);
-      if (await d.has('[data-hint="turn"]')) await d.press('[data-hint="turn"] button', "OK");
       await d.shot("phone-wide");
     });
   },

@@ -34,7 +34,7 @@
 // - `pace` (`--rounds N`, `--seconds S`, `--slices N`): the two stages measured in turn;
 // - `panel` (`--views V,…`), `panel2` (--die2): the View menus and views side by side;
 // - `phones` (`--devices ID,…`, `--orient portrait|landscape`, `--standalone`): phone and tablet windows with touch and
-//   safe areas, iOS Safari's offer, the menus by finger, a pinch-zoom, a turn, the immersive view;
+//   safe areas, iOS Safari's offer, the menus by finger, a pinch-zoom, a turn, the full screen;
 // - `resize` (`--dppx`): a desktop window dragged and a phone turned, every composited frame judged;
 // - `fill`, `size`, `fits` (`--generic`, `--bars ios|safari`, `--immersive`): how the phone fills its stage, the size
 //   control, the phone at Fit on phone windows;
@@ -607,7 +607,7 @@ const scenes = {
       await shot(p, `stage-menu2-${theme}`);
       await pressOnPhoto(p, "end", 150);
       await pointerAway(p);
-      // the side keys' affordance: the pointer over the phone, then on the rocker's upper half (its tooltip)
+      // the side keys' buttons: the pointer over the phone, then on the upper half of the rocker's (its tooltip)
       const five = await p.eval(`(() => {
         const b = document.querySelector('[data-phone-keys] svg [data-key="5"]').getBoundingClientRect();
         return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
@@ -615,7 +615,7 @@ const scenes = {
       await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: five.x, y: five.y });
       await sleep(400);
       const up = await p.eval(`(() => {
-        const b = document.querySelector('[data-phone-keys] svg [data-key="volup"]').getBoundingClientRect();
+        const b = document.querySelector('[data-pill] [data-key="volup"]').getBoundingClientRect();
         return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
       })()`);
       await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: up.x, y: up.y });
@@ -3135,7 +3135,7 @@ function phoneFacts(p) {
       window: [vw, vh, devicePixelRatio],
       standalone: matchMedia("(display-mode: standalone)").matches,
       immersive: document.querySelector("[data-immersive]")?.dataset.immersive ?? "off",
-      // the stage's corner clear of the status bar where it shows (the immersive view's bars back over the stage):
+      // the stage's corner clear of the status bar where it shows (the full screen's bars back over the stage):
       // true, or the names of those it stands over
       corners_clear: (() => {
         const f = document.querySelector("footer");
@@ -3167,7 +3167,7 @@ function phoneFacts(p) {
 /** The app on the phones' and the tablet's windows (`DEVICES`; `--devices ID,…`, `--orient portrait|landscape`), each
  *  with touch and its safe areas: Home; the demo core's phone running; its Phone and View menus by a finger, with a
  *  submenu of each; the side menu; a dialog that takes text; the page pinch-zoomed to twice; turned and back; then the
- *  immersive view (the device's default, turned on where off, the bars back at the handle). With --die, the die's phone
+ *  full screen (the device's default, turned on where off, the bars back at the handle). With --die, the die's phone
  *  at its idle screen and its View menu. A shot and a line of `phoneFacts` each. */
 scenes.phones = async (srv, theme) => {
   const ids = opt("--devices")?.split(",") ?? null;
@@ -3213,7 +3213,7 @@ scenes.phones = async (srv, theme) => {
           await b.close();
         }
       }
-      // (the app's usual view: its bars shown, whatever the device's default — the immersive view's turn is below)
+      // (the app's usual view: its bars shown, whatever the device's default — the full screen's turn is below)
       const { b, p } = await page(demoUrl(srv), theme, view, { "ngfxe.immersive": "off" });
       try {
         await until(async () => ((await p.state())?.phone.powered ? true : null), 60000, "the demo phone on");
@@ -3301,7 +3301,7 @@ scenes.phones = async (srv, theme) => {
       } finally {
         await b.close();
       }
-      // the immersive view: the device's default, turned on from the View menu where off (the bars away, the stage the
+      // the full screen: the device's default, turned on from the View menu where off (the bars away, the stage the
       // whole window), and the bars back over the stage at the handle
       {
         const { b, p } = await page(demoUrl(srv), theme, view);
@@ -3317,7 +3317,7 @@ scenes.phones = async (srv, theme) => {
             await until(
               () => p.eval(`document.querySelector("[data-immersive]")?.dataset.immersive === "on"`),
               5000,
-              "the immersive view",
+              "the full screen",
             );
             await sleep(800);
           }
@@ -3958,7 +3958,7 @@ function browserView(v, id, orient) {
 scenes.fits = async (srv, theme) => {
   if (!die) return "no --die";
   const bars = opt("--bars", "ios");
-  // `--immersive`: the immersive view on (the bars away), as an installed app on a phone has it
+  // `--immersive`: the full screen on (the bars away), as an installed app on a phone has it
   const immersive = args.includes("--immersive");
   const tag = (die.split(/[\\/]/).at(-1) ?? "die").replace(/\.nor$/, "");
   const looks = args.includes("--generic") ? ["photo", "drawn"] : ["photo"];
@@ -3989,7 +3989,7 @@ scenes.fits = async (srv, theme) => {
     await bootToIdle(p);
     for (const look of looks) {
       if (look === "drawn") {
-        // (the immersive view: its bars back at the handle first, and away again before the shots)
+        // (the full screen: its bars back at the handle first, and away again before the shots)
         if (immersive) {
           await touchOn(p, "[data-bars-handle]", "Show bars");
           await until(

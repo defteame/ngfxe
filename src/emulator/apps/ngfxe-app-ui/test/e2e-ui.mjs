@@ -11,13 +11,13 @@
 // - `jank`: the phone's window under a 4× slower CPU (Home scrolled, a model's page, the menu's sheet, a dialog): no
 //   layout shift, frames over 20 ms counted;
 // - `toasts`: a toast over the running phone at Fit, on desktop and phone windows, never over a key or a screen; in the
-//   immersive view a notice is held (the handle counts it) and only an error brings the bars back, its toast just
+//   full screen a notice is held (the handle counts it) and only an error brings the bars back, its toast just
 //   above the phone's bar or along the top, or, where neither is clear at its height, at the page's top, never over
 //   the bar; a toast that stays, with *Settings* opened over it, steps aside once and stands over none of its rows;
-// - `motion`: what moves keeps its continuity at every frame: the phone's bar hidden and shown (the toggle fixed, the
-//   stage taking the bar's row, the phone easing, never jumping), the desktop's panel (the dock's room changed at the
-//   first frame, the panel moving in one piece within two frames of the press), the Privacy dialog's open and close,
-//   the immersive view and the size steps;
+// - `motion`: what moves keeps its continuity at every frame: the phone's bar hidden and shown (its arrow and the tab
+//   at one place, the stage taking the bar's room, the phone easing, never jumping), the desktop's panel (the dock's
+//   room changed at the first frame, the panel moving in one piece within two frames of the press), the Privacy
+//   dialog's open and close, the full screen and the size steps;
 // - `rings`: the keyboard's focus ring in each theme and mode (2 px at least, at 3:1 on its ground) on Home's top bar,
 //   a dialog's buttons, a menu's items, the rail and the sheet's tabs;
 // - `ring-room`, `offer-room`, `line-room`, `narrower`, `scheme`, `press-fill`: see their functions.
@@ -461,7 +461,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
 
   /** Where a toast stands over the running phone as laid out: the toasts shown, the boxes of the phone's keys and
    *  screens under any of them (from the presenter's scene), the top bar's band, whether a press at the phone's bar's
-   *  View button reaches it (`view_reached`, null with no such button), the immersive view's state, the size. */
+   *  View button reaches it (`view_reached`, null with no such button), the full screen's state, the size. */
   const toastFacts = (p) =>
     p.eval(`(() => {
       const sc = window.__ngfxe.scene();
@@ -541,7 +541,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
 
   async function toasts() {
     // the desktop's windows (a mouse; the menu docked and as its rail), a phone's upright and turned (a finger), and
-    // the immersive view on a phone's; the demo's drawn phone and photo, at Fit
+    // the full screen on a phone's; the demo's drawn phone and photo, at Fit
     const WINDOWS = [
       { tag: "desktop-1440", view: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false } },
       { tag: "desktop-1024", view: { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false } },
@@ -823,7 +823,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
       const stage = r(document.querySelector("[data-stage-area]"));
       const phone = r(document.querySelector("[data-phone-keys]"));
       const shown = stage && phone ? Math.max(0, Math.min(stage.y + stage.h, phone.y + phone.h) - Math.max(stage.y, phone.y)) : 0;
-      return { window: document.documentElement.clientHeight, safe, stage, row: r(document.querySelector("[data-status-line]")), tab: r(document.querySelector("[data-bar-tab]")), phone, shown };
+      return { window: document.documentElement.clientHeight, width: document.documentElement.clientWidth, safe, stage, row: r(document.querySelector("[data-status-line]")), tab: r(document.querySelector("[data-bar-tab]")), phone, shown };
     })()`);
   /** What stands at each of `points` (client pixels): `stage` where the stage's area holds it, `tab` the bar's tab,
    *  `bar` the rest of the bar's row, or the element's own mark. */
@@ -835,8 +835,10 @@ export function uiScenes({ page, opt, url, withQuery }) {
 
   async function motion() {
     const rows = [];
-    // the phone's bar, upright and turned: the toggle's box the same in every frame; upright, the bar's row given to
-    // the stage (a home indicator's safe area emulated where possible), the phone easing; turned, never moving
+    // the phone's bar, a row at the foot upright and a rail at the side turned: what hides it and the tab that brings it
+    // back are at one place, each still from the first frame to the last, a second press at the first one's point the
+    // other's; the bar's room given to the stage (a home indicator's safe area emulated where possible), the phone
+    // easing
     for (const [tag, view] of [
       ["phone-390", PHONE],
       ["phone-844-turned", { ...PHONE, width: 844, height: 390 }],
@@ -856,33 +858,42 @@ export function uiScenes({ page, opt, url, withQuery }) {
         await until(() => running(p), 30000, "the running phone");
         await sleep(1800);
         for (const step of ["hide", "show"]) {
-          const was = upright ? await shellNow(p) : null;
+          const was = await shellNow(p);
           const f = await frames(p, `() => document.querySelector("[data-bar-toggle]").click()`);
           const inert = await p.eval(
-            `!!(document.querySelector('[data-status-line] [data-toast-band], [data-status-line="side"]')?.closest("[inert]"))`,
+            `!!(document.querySelector("[data-status-line] [data-toast-band]")?.closest("[inert]"))`,
           );
-          const toggleStill = f.every((x) => same(x.toggle, f[0].toggle));
-          if (!upright) {
-            rows.push({
-              window: tag,
-              step,
-              ok:
-                f.length > 3 && toggleStill && f.every((x) => same(x.phone, f[0].phone)) && inert === (step === "hide"),
-              frames: f.length,
-              toggle: f[0].toggle,
-              phone: f[0].phone,
-              inert,
-              errors,
-            });
-            await sleep(300);
-            continue;
-          }
+          const ends = [f[0].toggle, f.at(-1).toggle];
+          const toggleStill = f.every((x) => ends.some((e) => same(x.toggle, e)));
           await sleep(300);
+          const [tx, ty] = [ends[0][0] + ends[0][2] / 2, ends[0][1] + ends[0][3] / 2];
+          const again = await p.eval(
+            `!!document.elementFromPoint(${String(tx)}, ${String(ty)})?.closest("[data-bar-toggle]")`,
+          );
           const now = await shellNow(p);
           const motionRow = eased(tag, step, f, errors);
           const foot = now.window - now.safe;
           let layout;
-          if (step === "hide") {
+          if (!upright) {
+            // the rail's room, at the window's side
+            const rail = step === "hide" ? was.row : now.row;
+            const x = Math.round(rail.x + rail.w / 2);
+            const ys = [Math.round(rail.y + rail.h / 2), Math.round(rail.y + rail.h - 8)];
+            const at = await standing(
+              p,
+              ys.map((y) => [x, y]),
+            );
+            const side = (s) => Math.abs(s.x + s.w - now.width) <= 1;
+            layout = {
+              ok:
+                step === "hide"
+                  ? side(now.stage) && now.stage.w > was.stage.w + 1 && at.every((e) => e === "stage")
+                  : side(now.row) && now.stage.w < was.stage.w - 1 && at.every((e) => e === "bar"),
+              stage: [was.stage.w, now.stage.w],
+              band: at,
+              shown: [Math.round(was.shown), Math.round(now.shown)],
+            };
+          } else if (step === "hide") {
             // the band the bar left: across it, short of the tab, above the safe area
             const y = Math.round(was.row.y + Math.min(was.row.h, Math.max(1, was.row.h - was.safe)) / 2);
             const xs = [8, Math.round(view.width / 4), Math.round(view.width / 2), Math.round(now.tab.x - 8)];
@@ -913,9 +924,10 @@ export function uiScenes({ page, opt, url, withQuery }) {
           }
           rows.push({
             ...motionRow,
-            ok: motionRow.ok && toggleStill && inert === (step === "hide") && layout.ok,
+            ok: motionRow.ok && toggleStill && again && inert === (step === "hide") && layout.ok,
             safe: safeSet ? now.safe : false,
-            toggle: f[0].toggle,
+            toggle: ends,
+            again,
             inert,
             layout,
           });
@@ -1016,18 +1028,18 @@ export function uiScenes({ page, opt, url, withQuery }) {
         rows.push(eased("desktop-1440", step, f, errors));
         await sleep(500);
       }
-      // the immersive view on (from the stage's View menu) and off (Escape): the stage takes the whole window, the
+      // the full screen on (from the stage's View menu) and off (Escape): the stage takes the whole window, the
       // phone easing to its new place
       await press(p, false, "[data-stage-view]");
       await until(() => p.eval(`!!document.querySelector('[data-item="immersive"]') || null`), 5000, "the View menu");
       const on = await frames(p, `() => document.querySelector('[data-item="immersive"]').click()`);
-      rows.push(eased("desktop-1440", "immersive on", on, errors));
+      rows.push(eased("desktop-1440", "full screen on", on, errors));
       await sleep(600);
       const off = await frames(
         p,
         `() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))`,
       );
-      rows.push(eased("desktop-1440", "immersive off", off, errors));
+      rows.push(eased("desktop-1440", "full screen off", off, errors));
     } finally {
       await b.close();
     }
@@ -1625,14 +1637,14 @@ export function uiScenes({ page, opt, url, withQuery }) {
     return { ok: rows.length === 2 && rows.every((r) => r.ok), rows };
   }
 
-  /** `offer-room`: the install offer (a card fixed over Home's foot) never covers what Home holds, in Chrome. On a
-   *  phone's window (390 × 844, a finger), the demo core with no files but its phones (`files=none`), a phone run here
+  /** `offer-room`: the install offer (a card among Home's notes) never covers what Home holds, in Chrome. On a phone's
+   *  window (390 × 844, a finger), the demo core with no files but its phones (`files=none`), a phone run here
    *  before (the offer waits for one), and each offer the page makes (iOS Safari's hint, by its user agent; the banner
    *  over Android Chrome's install question, handed to the page as Chrome does) over Home, Home's last row's Start is:
-   *  - reached by Tab from the top: focused, its whole ring clear of the offer (the focus brings it into view above the
-   *    offer);
+   *  - reached by Tab from the top: focused, its whole ring clear of the offer;
    *  - reached by a thumb's scroll to Home's foot: its box clear of the offer, itself at its centre, and a finger's tap
-   *    there starts its phone. */
+   *    there starts its phone;
+   *  and at the top as at the foot the offer lies over no control of Home's. */
   async function offerRoom() {
     const UA = {
       ios: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
@@ -1650,8 +1662,9 @@ export function uiScenes({ page, opt, url, withQuery }) {
       return true;
     })()`;
     /** Home's last row's Start (`[data-offer-probe]`) against the offer, read in the page: the boxes' tops and feet,
-     *  the room between the Start's foot (and its focus ring's, its reach from the kit's tokens) and the offer's top
-     *  (negative: under it), what is at its centre, whether it has the focus, and Home's scroll and its maximum. */
+     *  the room between the Start's box (and its focus ring's, its reach from the kit's tokens) and the offer's, over it
+     *  or under it (negative: one over the other), what is at its centre, whether it has the focus, the controls of Home
+     *  the offer lies over, and Home's scroll and its maximum. */
     const READ = `(() => {
       const m = document.querySelector("main");
       const el = document.querySelector("[data-offer-probe]");
@@ -1665,13 +1678,20 @@ export function uiScenes({ page, opt, url, withQuery }) {
       const x = r.left + r.width / 2;
       const y = r.top + r.height / 2;
       const at = document.elementFromPoint(x, y);
+      const clear = Math.max(o.top - r.bottom, r.top - o.bottom);
+      const covered = [...document.querySelectorAll("button, a[href], input, select")].filter((e) => {
+        if (offer.contains(e)) return false;
+        const b = e.getBoundingClientRect();
+        return b.width > 1 && b.left < o.right && b.right > o.left && b.top < o.bottom && b.bottom > o.top;
+      });
       const named = (e) => (e.getAttribute("aria-label") || e.textContent || e.tagName).trim().replace(/\\s+/g, " ").slice(0, 40);
       return {
         offer: offer.dataset.installOffer,
         box: [r2(r.top), r2(r.bottom)],
         offerBox: [r2(o.top), r2(o.bottom)],
-        clear: r2(o.top - r.bottom),
-        ringClear: r2(o.top - r.bottom - reach),
+        clear: r2(clear),
+        ringClear: r2(clear - reach),
+        covered: covered.map(named),
         centre: { x: r2(x), y: r2(y) },
         hit: !!at && (at === el || el.contains(at)),
         atCentre: at === null ? null : at.closest("[data-install-offer]") ? "the offer: " + named(at) : named(at),
@@ -1709,6 +1729,9 @@ export function uiScenes({ page, opt, url, withQuery }) {
         })()`);
         if (!row.phone) throw new Error("no Start in Home's last row");
         await sleep(400);
+        await p.eval(toTop);
+        await sleep(200);
+        row.top = await p.eval(READ);
         // the keyboard: Tab from the page's top until the Start has the focus (at most 200 presses)
         await p.eval(toTop);
         let tabs = 0;
@@ -1757,6 +1780,8 @@ export function uiScenes({ page, opt, url, withQuery }) {
           k.ringClear >= -0.5 &&
           f.clear >= 0 &&
           f.hit === true &&
+          row.top.covered.length === 0 &&
+          f.covered.length === 0 &&
           row.started === row.phone.key;
         if (!row.ok)
           row.why =
@@ -1770,7 +1795,9 @@ export function uiScenes({ page, opt, url, withQuery }) {
                     ? `Home at its foot, the Start under the offer: ${String(f.clear)} px`
                     : f.hit !== true
                       ? `at the Start's centre: ${String(f.atCentre)}`
-                      : `the tap started ${String(row.started)}, not ${row.phone.key}`;
+                      : row.top.covered.length + f.covered.length > 0
+                        ? `the offer lies over ${[...row.top.covered, ...f.covered].join(", ")}`
+                        : `the tap started ${String(row.started)}, not ${row.phone.key}`;
         row.errors = errors.slice();
       } catch (e) {
         row.ok = false;

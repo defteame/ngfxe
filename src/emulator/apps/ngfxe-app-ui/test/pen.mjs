@@ -1,17 +1,28 @@
 // SPDX-License-Identifier: MPL-2.0
-// e2e.mjs's `pen` scene, on the demo core's phone of one wide display that takes touch (`skins=wide`), which draws where
-// it is touched: a finger in an upright phone's window, a sideways one and a tablet's, the mouse in a desktop's. The
-// four places a phone asks for to measure its film each leave a dot at their own pixel; a line drawn off the display
-// goes on along its edge and presses none of the keys there; two fingers change no size while the first one draws; on a
-// phone larger than the stage a line scrolls nothing; and with *Precise pen* the phone is touched where a finger lifts,
-// not on its way there. A key beside the display is still a key. The phone is close
-// up at first in all four, and on the larger two whole after that, by the bar's switch; the page lies turned in the
-// window that stands: a finger is the pen where the display is then. The machine's side is the core's own tests'.
+// e2e.mjs's `pen` scene, on the demo core's phone of one wide display that takes touch (`skins=wide`), which draws
+// where it is touched: a finger in an upright phone's window, a sideways one and a tablet's, the mouse in a desktop's.
+// The four places a phone asks for to measure its film each leave a dot at their own pixel; a line drawn off the
+// display goes on along its edge and presses none of the keys there; two fingers change no size while the first one
+// draws; on a phone larger than the stage a line scrolls nothing; and with *Precise pen* the phone is touched where a
+// finger lifts, not on its way there. A key beside the display is still a key. The phone is whole in all four, and lies
+// on its side in the window that stands: a finger is the pen where the display is then, and so in *Screen and keys*.
+// What the page says of that stays over the touches, and nothing moves by them. The machine's side is the core's own
+// tests'.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { keyCentre, settledCentre, sizeStep, state, stateWhen } from "./drive.mjs";
+import {
+  closeView,
+  keyCentre,
+  openView,
+  QUARTERS,
+  settledCentre,
+  sizeStep,
+  state,
+  stateWhen,
+  turnNoteGone,
+} from "./drive.mjs";
 import { fingerAt } from "./haptics.mjs";
 
 const WINDOWS = {
@@ -20,8 +31,10 @@ const WINDOWS = {
   "820x1180": { width: 820, height: 1180, deviceScaleFactor: 2, mobile: true },
   "1440x900": { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
 };
-/** The window whose page lies turned a quarter in it. */
+/** The window the phone lies on its side in. */
 const TURNED = "390x844";
+/** Those where it can be larger than its stage. */
+const LARGE = new Set(["820x1180", "1440x900"]);
 /** Where the display's edges are, and what lies between them clear of the four places below and of what it shows. */
 const EDGES = (w, h) => [
   [0, 0, w, 3],
@@ -37,6 +50,13 @@ const TARGETS = [
   [576, 288],
   [64, 288],
   [576, 32],
+];
+/** Four others, for the display shown larger: the first four keep their dots. */
+const OTHERS = [
+  [120, 80],
+  [520, 240],
+  [120, 240],
+  [520, 80],
 ];
 
 /** The display's box on the page. */
@@ -113,59 +133,69 @@ export async function penScene({ page, url, tap, shots }) {
       else await p.click(start.x, start.y);
       await stateWhen(p, (s) => s.phone?.open && s.phone.state === "running", 20000, "the phone running");
       await sleep(600);
-      // what a page that lies turned says first, answered
-      const said = '[data-hint="turn"] button:last-child';
-      if (await p.eval(`document.querySelector(${JSON.stringify(said)}) !== null`))
-        await tap(p, await settledCentre(p, said));
-      await sleep(300);
+      const says = () => p.eval(`document.querySelector('[data-hint="turn"]') !== null`);
+      const told = await says();
       const draw = pointer(p, !viewport.mobile);
       let box = await display(p);
+      const quarters = await p.eval(QUARTERS);
       /** The middle of a pixel of the display, on the page. */
       const on = (x, y) =>
-        // turned a quarter to the left, its width runs up the window
-        box.h > box.w
-          ? { x: box.x + ((y + 0.5) * box.w) / H, y: box.y + box.h - ((x + 0.5) * box.h) / W }
+        // turned a quarter to the right, its width runs down the window
+        quarters === 1
+          ? { x: box.x + box.w - ((y + 0.5) * box.w) / H, y: box.y + ((x + 0.5) * box.h) / W }
           : { x: box.x + ((x + 0.5) * box.w) / W, y: box.y + ((y + 0.5) * box.h) / H };
       const closeUp = () => p.eval(`document.querySelector("[data-close-up]") !== null`);
       /** A tap near each corner is the pen there, and nothing else. A pointer's place is a CSS pixel's part: within a
        *  pixel of the display's either way. */
-      const taps = async (name) => {
+      const taps = async (name, targets) => {
         const was = await facts(p);
         const dots = [];
-        for (const [x, y] of TARGETS) {
+        for (const [x, y] of targets) {
           await draw(on(x, y));
           dots.push(await ink(p, x - 12, y - 12, x + 13, y + 13));
         }
         const near = ([a, z], want) => Math.abs((a + z) / 2 - want) <= 1;
         const right = dots.every(
-          (d, i) => d.n > 0 && d.n <= 25 && near(d.x, TARGETS[i][0]) && near(d.y, TARGETS[i][1]),
+          (d, i) => d.n > 0 && d.n <= 25 && near(d.x, targets[i][0]) && near(d.y, targets[i][1]),
         );
         steps.push({ name, ok: right && (await facts(p)) === was, dots });
       };
       const sideways = box.h > box.w;
-      steps.push({ name: "the window's view", ok: (await closeUp()) && sideways === (w === TURNED), box });
-      await taps("a tap at each corner");
+      const ok =
+        !(await closeUp()) && sideways === (w === TURNED) && quarters === (sideways ? 1 : 0) && told === sideways;
+      steps.push({ name: "the window's view", ok, box, quarters, told });
+      await taps("a tap at each corner", TARGETS);
       await shot("taps");
-
-      // on a larger window the whole phone is another choice of the bar's View menu
-      const chosen = await p.eval(`document.querySelector("[data-status-bar-end] [data-stage-view]") !== null`);
-      if (chosen) {
-        for (const at of ["[data-status-bar-end] [data-stage-view]", '[role="menuitemradio"]']) {
-          await until(() => p.eval(`document.querySelector(${JSON.stringify(at)}) !== null`), 5000, at);
-          const c = await settledCentre(p, at);
-          if (viewport.mobile) await tap(p, c);
-          else await p.click(c.x, c.y);
-        }
-        await until(async () => !(await closeUp()), 5000, "the whole phone");
-        await sleep(400);
+      const now = await display(p);
+      const still = ["x", "y", "w", "h"].every((k) => Math.abs(now[k] - box[k]) < 0.1);
+      steps.push({ name: "nothing moved by them", ok: still && (await says()) === told, box: now });
+      await turnNoteGone(p);
+      const whole = box;
+      const view = async (item) => {
+        const sheet = await openView(p);
+        await p.eval(`document.querySelector(${JSON.stringify(`${sheet} [data-item="${item}"]`)}).click()`);
+        await closeView(p);
+        await sleep(600);
         box = await display(p);
-        await taps("a tap at each corner, the phone whole");
-      }
-      steps.push({ name: "the whole phone", ok: chosen === (w === "820x1180" || w === "1440x900"), chosen });
+      };
+      await view("as-large");
+      const larger = box.w * box.h > whole.w * whole.h;
+      steps.push({ name: "Screen and keys", ok: larger && (await closeUp()), box });
+      await taps("four taps on the larger display", OTHERS);
+      const [undone] = JSON.parse(await facts(p));
+      await draw(await keyCentre(p, "home"));
+      await stateWhen(p, (s) => s.phone.keys_down.length === 0, 5000, "the key let go");
+      const [done] = JSON.parse(await facts(p));
+      steps.push({ name: "a key under it", ok: done === undone + 2, before: undone, after: done });
+      await shot("screen-and-keys");
+      await view("as-whole");
+      // as large as before, or larger by the room the page's words had
+      const back = box.w > whole.w - 0.1 && Math.abs(box.w / box.h - whole.w / whole.h) < 0.01;
+      steps.push({ name: "the whole phone again", ok: back && !(await closeUp()), box });
       const before = await facts(p);
 
       // from the middle out over two keys, one above the other, beside the display: along the edge there
-      const [menu, next] = [await keyCentre(p, "menu"), await keyCentre(p, chosen ? "home" : "back")];
+      const [menu, next] = [await keyCentre(p, "menu"), await keyCentre(p, "home")];
       await draw(on(320, 130), menu, next);
       const edges = [];
       for (const e of EDGES(W, H)) edges.push((await ink(p, ...e)).n);
@@ -191,7 +221,7 @@ export async function penScene({ page, url, tap, shots }) {
       }
 
       // larger than the stage: the display's own middle in it; close up it has one size
-      if (chosen) {
+      if (LARGE.has(w)) {
         for (let i = 0; i < 3; i++) await sizeStep(p, "Larger");
         await sleep(400);
         const large = await display(p);

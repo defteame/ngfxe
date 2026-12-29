@@ -635,13 +635,37 @@ export function isDown(s, name) {
   return s.phone.keys_down.includes(s.phone.names.indexOf(name));
 }
 
-/** The centre of phone key `name` as the scene lays it out (client pixels; the middle of the first view's box that
- *  places it) and its box's size: where a finger is aimed (the touch areas are the scene's, `model/skin/touch.ts`; the
- *  mouse's the keys' own elements). Null where no view places it. */
+/** How many quarters the phone lies turned to the right in the window, by itself or the page with it: 0, 1 or -1. A page
+ *  expression. */
+export const QUARTERS = `(() => {
+  let n = 0;
+  for (let e = document.querySelector("[data-phone-keys]"); e; e = e.parentElement) {
+    const m = new DOMMatrix(getComputedStyle(e).transform);
+    n += Math.round((Math.atan2(m.b, m.a) * 2) / Math.PI);
+  }
+  return n;
+})()`;
+
+/** What the page says of a phone that lies on its side in a window that stands, read to its end: it goes by itself, and
+ *  its room is the phone's again. */
+export async function turnNoteGone(p) {
+  await until(
+    async () => !(await p.eval(`document.querySelector('[data-hint="turn"]') !== null`)),
+    14000,
+    "the words about the phone on its side gone",
+  );
+  await sleep(500);
+}
+
+/** The centre of phone key `name` as the scene lays it out (client pixels; the middle of the first box that places it
+ *  off the displays, else of the first: a key may stand twice, on the case and as its word on a display) and its box's
+ *  size: where a finger is aimed (the touch areas are the scene's, `model/skin/touch.ts`; the mouse's the keys' own
+ *  elements), also where the phone, or the page with it, lies on its side in the window. Null where no view places it. */
 export async function keyCentre(p, name) {
   return p.eval(`(() => {
     const sc = window.__ngfxe.scene();
     const k = window.__ngfxe.state().phone.names.indexOf(${JSON.stringify(name)});
+    const found = [];
     for (const item of sc.scene.items) {
       for (const pl of item.places) {
         if (pl.key !== k) continue;
@@ -652,13 +676,22 @@ export async function keyCentre(p, name) {
           const x = Math.min(...xs), y = Math.min(...ys);
           return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
         })();
-        const [x, y] = [sc.origin[0] + b.x + b.w / 2, sc.origin[1] + b.y + b.h / 2];
-        // the scene is the page's, the pointer the window's: a page that lies turned a quarter runs up the window
-        if (document.documentElement.dataset.turned !== undefined) return { x: y, y: innerHeight - x, w: b.h, h: b.w };
-        return { x, y, w: b.w, h: b.h };
+        const [x, y] = [b.x + b.w / 2, b.y + b.h / 2];
+        const word = item.screens.some(
+          ({ box: d }) => x > d.x && x < d.x + d.w && y > d.y && y < d.y + d.h,
+        );
+        found.push({ x, y, w: b.w, h: b.h, word });
       }
     }
-    return null;
+    const at = found.find((f) => !f.word) ?? found[0];
+    if (at === undefined) return null;
+    const { x, y, w, h } = at;
+    // the scene is the phone's own, the pointer the window's
+    const quarters = ${QUARTERS};
+    const r = document.querySelector("[data-phone-keys]").getBoundingClientRect();
+    if (quarters === 1) return { x: r.right - y, y: r.top + x, w: h, h: w };
+    if (quarters === -1) return { x: r.left + y, y: r.bottom - x, w: h, h: w };
+    return { x: sc.origin[0] + x, y: sc.origin[1] + y, w, h };
   })()`);
 }
 

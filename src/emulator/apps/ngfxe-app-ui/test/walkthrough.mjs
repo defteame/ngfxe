@@ -314,12 +314,12 @@ async function mainPath(p, { shot }, full) {
     "the snapshot listed",
   );
   await shot("snapshot-saved");
-  // the side keys' marks: the pointer near the volume rocker
+  // the side keys' buttons beside the case: the pointer on the volume rocker's upper half
   const rocker = await p.eval(`(() => {
-    const el = document.querySelector('[data-phone-keys] svg [data-key="volup"]');
+    const el = document.querySelector('[data-pill] [data-key="volup"]');
     if (!el) return null;
     const b = el.getBoundingClientRect();
-    return { x: b.left - 6, y: b.top + b.height / 2 };
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
   })()`);
   if (rocker) {
     await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: rocker.x, y: rocker.y });

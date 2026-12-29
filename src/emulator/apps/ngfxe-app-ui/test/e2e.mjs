@@ -138,8 +138,9 @@
 //   photo    the phone with its photo from the app's skins/<id>/: the screen on its display; the view's tap cases
 //            (`skin-cases/`) found at every point by the browser and the presenter alike
 //   photo-boxes  the photo's hotspots and picture one box (`test_photo_boxes`)
-//   side-keys  the volume rocker and power key are hotspots on the photo: marks only near their key, each volume key
-//            held changes the screen, the power key held switches the phone off and on
+//   side-keys  the volume rocker and power key are hotspots on the photo and buttons beside the case: their ground only
+//            near the phone's edge, each volume key held changes the screen, the power key held switches the phone off
+//            and on
 //   world    (--die the 5140's, --region X,Y,W,H) the thermometer at 37.0 °C (`test_world`)
 //   headset  (--die a phone with a Pop-Port and an FM receiver) the headset and the radio (`test_headset`)
 //   stage-layers, diag, photo-held, browser-needs, key-highlight, pop-port, vibra-heard  (`./stage-layers.mjs`,
@@ -1118,8 +1119,14 @@ async function test_phone_size() {
     const s = await powerOn(p);
     const lcd = await p.eval(`(() => { const b = document.querySelector("[data-lcd]").getBoundingClientRect();
       return { left: b.left, width: b.width, height: b.height, dpr: devicePixelRatio, vw: innerWidth }; })()`);
-    // the stage: the phone alone; the status bar the signs and the speed's figure, on one line
+    // the stage: the phone alone; the status bar the signs and the speed's, on one line
     const stage = await stageFacts(p);
+    // the speed's gauge, alone until there is a figure (the mock's machine has none), and what is said of it
+    const speed = await p.eval(`(() => {
+      const e = document.querySelector("[data-speed]");
+      const sign = e.querySelector("svg").getBoundingClientRect();
+      return { sign: Math.min(sign.width, sign.height), said: e.getAttribute("aria-label") };
+    })()`);
     // the drawn phone's keys as the browser and the Generic presenter place them
     const generic = await genericTaps(p);
     // a tap on the drawn 5
@@ -1189,12 +1196,13 @@ async function test_phone_size() {
         lcd.left + lcd.width <= lcd.vw &&
         !!down &&
         stageAlone(stage) &&
-        // the phone's bar: the speed, the network and the sound's sign beside its controls (no room for the machine's
+        // the phone's bar: the signs of the speed, the network and the sound beside its controls (no room for the machine's
         // time at 390 px: it shows from 460); no DSP, no steps
         stage.shell === "phone" &&
         stage.bar.dsp === null &&
         stage.bar.net !== null &&
-        stage.bar.speed.length > 0 &&
+        speed.sign >= 12 &&
+        /^Speed: ./.test(speed.said) &&
         stage.bar.lamps.every((l) => l.replace("*", "") === "") &&
         stage.bar.clock === null &&
         stage.bar.steps === null &&
@@ -1208,6 +1216,7 @@ async function test_phone_size() {
       pinch,
       generic,
       stage,
+      speed,
       lcd,
       lcd_device_px: devicePx,
       errors,
@@ -4487,9 +4496,11 @@ async function test_side_keys() {
     await importDie(p);
     await powerOn(p, steps);
     await sleep(1000);
-    const hot = await p.eval(
-      `[...document.querySelectorAll("[data-phone-keys] svg [data-side]")].map((k) => k.dataset.key)`,
-    );
+    // the edge's keys: each an outline on the photo and a button beside the case
+    const hot = await p.eval(`(() => {
+      const beside = new Set([...document.querySelectorAll("[data-pill] [data-key]")].map((k) => k.dataset.key));
+      return [...document.querySelectorAll("[data-phone-keys] svg [data-key]")].map((k) => k.dataset.key).filter((k) => beside.has(k));
+    })()`);
     // the keys the menu has (Actions' Connectors and Other keys; the basic headset is the Pop-Port's choice there), and
     // what stands on the stage
     await menuSection(p, "actions");
@@ -4503,31 +4514,30 @@ async function test_side_keys() {
     // the menu out of the way (a sheet over this window), the keyboard the phone's again
     await menuAway(p);
     await p.eval(`document.querySelector("[data-phone-keys]").focus({ preventScroll: true })`);
-    // the marks: none with the pointer on the screen, then on volume up its mark alone, narrower than its hit area
-    const marks = async () =>
-      p.eval(`[...document.querySelectorAll("[data-phone-keys] svg [data-side]")].map((g) => {
-        const m = g.lastElementChild;
-        return { key: g.dataset.key, near: g.hasAttribute("data-near"), shown: Number(getComputedStyle(m).opacity),
-          mark_w: Math.round(m.getBoundingClientRect().width * 10) / 10,
-          hit_w: Math.round(g.firstElementChild.getBoundingClientRect().width * 10) / 10 };
-      })`);
+    // the buttons: a sign alone at rest, stronger while the pointer is on the phone; the ground of one under the pointer
+    // alone, also just out from it
+    const buttons = async () =>
+      p.eval(`[...document.querySelectorAll("[data-pill]")].map((e) => ({
+        keys: e.dataset.pill,
+        ground: Number(getComputedStyle(e.querySelector(":scope > span:not([data-key])")).opacity),
+        sign: getComputedStyle(e).color,
+      }))`);
+    const pointed = async (x, y) => {
+      await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+      await sleep(500);
+      return buttons();
+    };
     const lcdAt = await centre(p, "[data-lcd]");
-    await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: lcdAt.x, y: lcdAt.y });
-    await sleep(500);
-    const far = await marks();
-    // the pointer comes to the rocker from beside the phone: 8 px left of its hit area (outside the picture's box),
-    // then on it
-    const upAt = await centre(p, `[data-phone-keys] svg [data-key="volup"]`);
-    await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: upAt.x - upAt.w / 2 - 8, y: upAt.y });
-    await sleep(500);
-    const nearBeside = await marks();
-    await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: upAt.x, y: upAt.y });
-    await sleep(500);
-    const nearUp = await marks();
-    const shownFar = far.filter((m) => m.near || m.shown > 0.01).map((m) => m.key);
-    const shownNear = nearUp.filter((m) => m.near || m.shown > 0.01).map((m) => m.key);
-    const shownBeside = nearBeside.filter((m) => m.near).map((m) => m.key);
-    const upMark = nearUp.find((m) => m.key === "volup");
+    const area = await centre(p, "[data-stage-area]");
+    const away = await pointed(area.x - area.w / 2 + 12, area.y);
+    const over = await pointed(lcdAt.x, lcdAt.y);
+    const pill = await centre(p, '[data-pill="volup voldown"]');
+    const upAt = await centre(p, '[data-pill] [data-key="volup"]');
+    const out = pill.x < lcdAt.x ? -1 : 1;
+    const beside = await pointed(pill.x + out * (pill.w / 2 + 8), upAt.y);
+    const onUp = await pointed(upAt.x, upAt.y);
+    const filled = (list) => list.filter((b) => b.ground > 0.01).map((b) => b.keys);
+    const signs = (list) => new Set(list.map((b) => b.sign));
     const before = await screen(p);
     const up = await pressHotspot(p, "volup", 150);
     const afterUp = await until(
@@ -4577,14 +4587,12 @@ async function test_side_keys() {
         !menuKeys.includes("headset") &&
         popPort.includes("headset") &&
         stageAlone(stage) &&
-        shownFar.length === 0 &&
-        shownNear.length === 1 &&
-        shownNear[0] === "volup" &&
-        shownBeside.length === 1 &&
-        shownBeside[0] === "volup" &&
-        upMark !== undefined &&
-        upMark.shown > 0.9 &&
-        upMark.mark_w < upMark.hit_w / 2 &&
+        filled(away).length === 0 &&
+        filled(over).length === 0 &&
+        away.every((b, i) => b.sign !== over[i].sign) &&
+        filled(beside).join() === "volup voldown" &&
+        filled(onUp).join() === "volup voldown" &&
+        onUp.find((b) => b.keys === "volup voldown").ground > 0.9 &&
         !!afterUp &&
         !!afterDown &&
         !offState.phone.powered &&
@@ -4594,7 +4602,7 @@ async function test_side_keys() {
       menu_keys: menuKeys,
       pop_port: popPort,
       stage,
-      marks: { far: shownFar, beside_volup: shownBeside, near_volup: shownNear, volup: upMark ?? null },
+      buttons: { away: [...signs(away)], over: [...signs(over)], beside_volup: filled(beside), on_volup: filled(onUp) },
       volup: up.at,
       voldown: down.at,
       power: off.at,

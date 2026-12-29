@@ -4,16 +4,16 @@
 // desktop's, pressed by a finger or the mouse, on the desktop by the keyboard too. The machine's lid moves and the page
 // follows it: the other display and the other keys, the phone whole on its stage with nothing to scroll, the same
 // session of it, the move said. Open on a fine screen, it is as wide as the window has room for; on a phone's it is
-// close up, turned with the page where the window stands, its controls among its keys. Elsewhere the button and its
-// neighbours stand still, and everywhere the keyboard goes back to the phone after a pointer's press. Paused, a press
-// moves nothing and says to resume the phone first. Its telephone is switched off and on in Actions, the phone running
-// on: the bar says it is off, and the closed phone; open, where the phone leaves its power key unanswered, the row is
-// greyed and says why.
+// close up, and lies on its side where the window stands, which the page says once, for a while. The button and its
+// neighbours stand still in every window, but for the button's words, longer until its first use, and the keyboard goes
+// back to the phone after a pointer's press. Paused, a press moves nothing and says to resume the phone first. Its
+// telephone is switched off and on in Actions, the phone running on: the bar says it is off, and the closed phone;
+// open, where the phone leaves its power key unanswered, the row is greyed and says why.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { menuAway, menuSection, settledCentre, state, stateWhen } from "./drive.mjs";
+import { sleep } from "../../../../../tools/browser/cdp.mjs";
+import { keyCentre, menuAway, menuSection, settledCentre, state, stateWhen, turnNoteGone } from "./drive.mjs";
 
 const WINDOWS = {
   "390x844": { width: 390, height: 844, deviceScaleFactor: 3, mobile: true },
@@ -22,10 +22,12 @@ const WINDOWS = {
   "1440x900": { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
 };
 const SWITCH = "[data-pose-switch]";
-/** What a page that lies turned in its window says first. */
-const TURNED = '[data-hint="turn"]';
-/** A phone's windows: the open phone is close up there. */
-const CLOSE_UP = new Set(["390x844", "844x390"]);
+/** What the page says first of a phone that lies on its side in it, a moment after it does. */
+const LIES = '[data-hint="turn"]';
+/** The window that stands, where it does. */
+const UPRIGHT = "390x844";
+/** A key of the open phone. */
+const SHIFT = "kb-lshift";
 const ENTER = { code: "Enter", key: "Enter", windowsVirtualKeyCode: 13, text: "\r" };
 const ESCAPE = { code: "Escape", key: "Escape", windowsVirtualKeyCode: 27 };
 /** Each pose: the display it shows, what its button does, and the words of the move to it. */
@@ -103,6 +105,18 @@ const stands = (now, id) =>
   now.scrolls.x <= 0 &&
   now.scrolls.y <= 0;
 
+/** Whether the bar stands: the button and its neighbours where they were. The button is `first` narrower by a word as
+ *  it is used, its end where it was; in the narrow window its neighbours have more room by it, and move by some pixels
+ *  that once. */
+const barStands = (before, after, first, narrow) =>
+  before.length === after.length &&
+  before.every(([x, y, w, h], i) => {
+    const [x2, y2, w2, h2] = after[i];
+    if (!first) return x === x2 && y === y2 && w === w2 && h === h2;
+    const by = narrow ? 10 : 0.5;
+    return y === y2 && h === h2 && Math.abs(x + w - (x2 + w2)) <= by;
+  });
+
 /** The page's facts for the scene's result: the keys counted. */
 const brief = ({ keys, ...rest }) => ({ ...rest, keys: keys.length });
 
@@ -131,8 +145,8 @@ export async function opensScene({ page, url, tap, shots }) {
       writeFileSync(join(shots, `opens-${w}-${steps.length + 1}-${name}.png`), Buffer.from(data, "base64"));
     };
     /** The button pressed by `how`: the phone in the pose `id`, said once, its keys other ones than before, the bar as
-     *  it stood, the keyboard on `on`. */
-    const move = async (name, id, how, on) => {
+     *  it stood (`barStands`), the keyboard on `on`. */
+    const move = async (name, id, how, on, first = false) => {
       const before = await seen(p);
       await how();
       await stateWhen(p, (s) => s.phone.pose === id, 5000, `the phone ${id}`);
@@ -147,7 +161,7 @@ export async function opensScene({ page, url, tap, shots }) {
           after.session === before.session &&
           (id !== "open" || after.across >= (ACROSS[w] ?? 0)) &&
           !after.keys.some((k) => before.keys.includes(k)) &&
-          (CLOSE_UP.has(w) || JSON.stringify(after.bar) === JSON.stringify(before.bar)) &&
+          barStands(before.bar, after.bar, first, w === UPRIGHT) &&
           said.length === 1 &&
           said[0] === POSES[id].said &&
           after.on === on,
@@ -187,8 +201,6 @@ export async function opensScene({ page, url, tap, shots }) {
       const says = await p.eval(`document.querySelector("[data-net]")?.getAttribute("aria-label") ?? null`);
       await shot(`telephone-${to === true ? "on" : "off"}`);
       const want = to === null ? [TELEPHONE.words, TELEPHONE.wait] : [TELEPHONE.words];
-      // the open phone close up has no bar to say it
-      const bar = to !== null || !CLOSE_UP.has(w);
       steps.push({
         name,
         ok:
@@ -197,7 +209,7 @@ export async function opensScene({ page, url, tap, shots }) {
           !at.cut &&
           s.phone.powered &&
           s.phone.telephone === (to === true) &&
-          (says === "Network: Telephone off") === (bar && to !== true),
+          (says === "Network: Telephone off") === (to !== true),
         row: at,
         says,
         telephone: s.phone.telephone,
@@ -211,18 +223,26 @@ export async function opensScene({ page, url, tap, shots }) {
       await shot("start");
       // it starts closed, and nothing is said of it: its picture shows it
       const quiet = !Object.values(POSES).some((o) => first.said.includes(o.said));
-      const upright = await p.eval(`document.querySelector(${JSON.stringify(TURNED)}) === null`);
+      const upright = await p.eval(`document.querySelector(${JSON.stringify(LIES)}) === null`);
       steps.push({ name: "starts closed", ok: stands(first, "closed") && quiet && upright, after: brief(first) });
-      await move("Open first", "open", byHand, "phone");
-      // a page that lies turned says so once, and its first tap answers that alone
-      const turned = await p.eval(`document.querySelector(${JSON.stringify(TURNED)}) !== null`);
-      if (turned) await point(`${TURNED} button:last-child`);
-      const words = await until(
-        async () => !(await p.eval(`document.querySelector(${JSON.stringify(TURNED)}) !== null`)),
-        3000,
-        "the words gone",
+      await move("Open first", "open", byHand, "phone", true);
+      // the phone lies on its side in a window that stands: said once, a key moves nothing meanwhile, and gone by itself
+      await sleep(400);
+      const lies = await p.eval(
+        `document.querySelector(${JSON.stringify(LIES)})?.checkVisibility({ visibilityProperty: true }) ?? false`,
       );
-      steps.push({ name: "the turned page says so", ok: turned === (w === "390x844") && words === true, turned });
+      const said = await seen(p);
+      if (lies) await tap(p, await keyCentre(p, SHIFT));
+      await sleep(400);
+      const used = await seen(p);
+      const stays = await p.eval(`document.querySelector(${JSON.stringify(LIES)}) !== null`);
+      await turnNoteGone(p);
+      steps.push({
+        name: "the phone on its side, said once",
+        ok: lies === (w === UPRIGHT) && stays === lies && used.phone.join() === said.phone.join(),
+        lies,
+        phone: [said.phone, used.phone],
+      });
       await move("Close", "closed", byHand, "phone");
       await move("Open", "open", byHand, "phone");
       if (!viewport.mobile) {

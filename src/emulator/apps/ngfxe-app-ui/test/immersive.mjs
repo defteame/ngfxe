@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // e2e.mjs's `immersive` scene: on a phone's window (the phone's shell: no top bar, one bar under the stage with its
-// meters and controls), the immersive view set on before the app starts. The bar goes and the stage fills the window;
+// meters and controls), the full screen set on before the app starts. The bar goes and the stage fills the window;
 // the handle brings the bar back over it (the phone keeps its size, nothing on the stage under the controls) and away
 // again; a finger still presses a key; no key lies under a control. The page and the phone's size are the harness's
 // (`h`: e2e.mjs's `page`, `sized`, `sizedWhen`, `tap`); the driving is drive.mjs's.
@@ -9,7 +9,7 @@ import { centre, isDown, powerOn, state } from "./drive.mjs";
 
 export async function immersive({ page, sized, sizedWhen, tap }) {
   const portrait = { width: 390, height: 844, deviceScaleFactor: 3, mobile: true };
-  // the immersive view on in this browser before the app starts (as an installed app on a phone has it)
+  // the full screen on in this browser before the app starts (as an installed app on a phone has it)
   const { b, p, errors } = await page({
     viewport: portrait,
     preload: `try { localStorage.setItem("ngfxe.immersive", "on"); } catch {}`,
@@ -62,7 +62,7 @@ export async function immersive({ page, sized, sizedWhen, tap }) {
       10000,
       "the bars away again",
     );
-    // a key still pressed by a finger in the immersive view, and no key under a control
+    // a key still pressed by a finger in the full screen, and no key under a control
     const five = await centre(p, '[data-key="5"]');
     await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: five.x, y: five.y }] });
     const pressed = await until(
