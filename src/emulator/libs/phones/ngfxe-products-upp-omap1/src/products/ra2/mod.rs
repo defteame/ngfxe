@@ -877,6 +877,11 @@ pub static PRODUCT: Product = Product {
         ),
         browser: Fact::c(true, BROWSER),
         html: Fact::c(true, BROWSER),
+        files: Fact::c(
+            true,
+            "survey:runs: its C: is a FAT16 volume on the DiskOnChip, read off a phone made from its package (05.22) \
+             [C:run]",
+        ),
         // a precaution: none was seen lost, but its WAP server hands out its messages by the 7710's code, which loses them
         port_wait_s: Fact::c(
             30,

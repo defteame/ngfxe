@@ -872,6 +872,11 @@ pub static PRODUCT: Product = Product {
         ),
         browser: Fact::c(true, BROWSER),
         html: Fact::c(true, BROWSER),
+        files: Fact::c(
+            true,
+            "survey:runs: its C: is a FAT16 volume on the DiskOnChip, read off a phone made from its package (04.10.0) \
+             [C:run]",
+        ),
         // both are times of runs: no real phone's are known. After a full restore the phone starts like a new one, though the
         // network has sent it its first settings: what is for its programs may then come before they are up
         port_wait_s: Fact::c(
