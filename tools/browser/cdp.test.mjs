@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Tests of the browser drivers: cdp.mjs's deadlines, window-error hook, downloads, start, web-view switches, close,
-// worker hold and touch guard (in a real Chrome, skipped without one); bidi.mjs's downloads; and find.mjs. Most run
-// over a fake socket or browser process of the test's own.
+// worker hold, touch guard and folder for what a page saves (both in a real Chrome, skipped without one); bidi.mjs's
+// downloads; and find.mjs. Most run over a fake socket or browser process of the test's own.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
@@ -893,3 +893,25 @@ test(
     }
   },
 );
+
+// --- what a page saves, in a real Chrome: skipped where there is none ---------------------------------------------------
+
+test("a file that a page saves lies in the browser's own profile and goes with it", { skip: noChrome }, async () => {
+  const s = await twoPages();
+  const b = await launch({});
+  const file = join(b.profile, "downloads", "a.txt");
+  try {
+    const p = await openPage(b.cdp, `${s.base}/a`);
+    await p.eval(`(() => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["saved"]));
+      a.download = "a.txt";
+      a.click();
+    })()`);
+    await until(() => existsSync(file) && readFileSync(file, "utf8") === "saved", 10_000, "the page's file");
+  } finally {
+    await b.close();
+    s.close();
+  }
+  assert.ok(!existsSync(file));
+});

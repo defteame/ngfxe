@@ -279,7 +279,8 @@ export async function startChrome(start, { dir, fresh = null, wait = {}, kill = 
 /// browser), which is kept. `unthrottled: false` keeps headless Chrome's frame clock limited (a measurement of an idle
 /// page). Covered windows keep drawing (`windowArgs`); nothing off this machine is asked (`OFFLINE`). There is no
 /// startup window (`--no-startup-window`), so the caller's pages (`openPage`) are the browser's only window: Chrome's
-/// startup tab otherwise often opens a second window, and a tab opened later in front can land there.
+/// startup tab otherwise often opens a second window, and a tab opened later in front can land there. What a page saves
+/// lies in the profile's `downloads`, unless its caller sets another folder (`chromeDownloads`).
 export async function launch({ headless = true, args = [], profile = null, unthrottled = true } = {}) {
   const watching = process.env.NGFXE_HANG_WATCH || null;
   const chrome = findChrome();
@@ -326,6 +327,8 @@ export async function launch({ headless = true, args = [], profile = null, unthr
   const used = started.dir;
   const cdp = await new Cdp(url).open();
   const { product } = await cdp.send("Browser.getVersion");
+  // a new profile has the person's own Downloads folder until it is told another
+  await cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: join(used, "downloads") });
   // NGFXE_HANG_WATCH=DIR: a watcher on its own connection keeps a hang's evidence in DIR (`./hangwatch.mjs`)
   const watcher = watching
     ? await (await import("./hangwatch.mjs")).startWatch({ url, driver: cdp, proc, profile: used, dir: watching })
