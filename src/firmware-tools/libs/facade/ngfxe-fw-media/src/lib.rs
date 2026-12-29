@@ -9,7 +9,8 @@
 //! and the NAND's, one after the other. A Series 60 phone (the 7610, the 6600) keeps its files on a drive of its own in the
 //! flash, its C:, and its tones in its ROM. [`Media::entries`] are the live files of all of them; [`Media::read`] gives one's
 //! bytes. A deleted file is never among them. Every file and folder of a Series 60 phone's drives, the system's own among
-//! them, are [`Media::nodes`], C:, and [`Rom::nodes`], Z:.
+//! them, are [`Media::nodes`], C:, and [`Rom::nodes`], Z:. A phone with a DiskOnChip has its C: there: its image is
+//! that volume alone ([`is_symbian`]).
 //!
 //! - [`card`]: a memory card's files, and a new card made from files.
 //! - [`entry`]: an [`Entry`] and what it says of a file.
@@ -70,7 +71,7 @@ pub use history::History;
 pub use integrity::Integrity;
 pub use layout::Layout;
 pub use prebuilt::PrebuiltSet;
-pub use series60::{DriveNode, Kept, Multimedia, Rom, is_persons, is_series60};
+pub use series60::{DriveNode, Kept, Multimedia, Rom, is_persons, is_series60, is_symbian};
 
 use objects::Objects;
 use series60::Series60;
@@ -171,7 +172,7 @@ impl<'a> Media<'a> {
     /// # Errors
     /// As [`Media::open`].
     pub fn open_with(image: &'a [u8], rom: &Rom) -> Result<Media<'a>, Refusal> {
-        if is_series60(image) {
+        if is_symbian(image) {
             return Media::composed(image, Layout::of_drives(image.len()), Some(Series60::read(image, rom)?));
         }
         Media::composed(image, Layout::find(image).map_err(Refusal::NoStores)?, None)

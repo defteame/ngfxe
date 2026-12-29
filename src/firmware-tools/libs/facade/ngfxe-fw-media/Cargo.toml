@@ -21,12 +21,12 @@ serde = ["dep:serde", "ngfxe-media/serde"]
 [dependencies]
 # a file's checksum as the phone keeps it
 ngfxe-digest = { workspace = true }
-# a memory card's image
+# a memory card's image, and the drive on a DiskOnChip
 ngfxe-card = { workspace = true }
 # the sector store and the FAT volume in it
 ngfxe-fmt-cnt = { workspace = true }
 ngfxe-fmt-fat = { workspace = true }
-# a Series 60 phone's C: drive, and its ROM drive's folders
+# a Series 60 phone's C: drive, and its ROM drive's folders (a phone with a DiskOnChip has its C: in a FAT volume)
 ngfxe-fmt-lffs = { workspace = true }
 ngfxe-fmt-symbian = { workspace = true }
 # the permanent memory and the FileManager

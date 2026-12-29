@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A Series 60 phone's files: those on its C: drive (`ngfxe-fmt-lffs`) and the tones in its ROM drive, Z:.
+//! A Symbian OS phone's files: those on its C: drive ([`drive`]) and a Series 60 phone's tones, in its ROM drive, Z:.
+//!
+//! A phone with a DiskOnChip keeps its C: there, as a FAT volume, and its image here is that volume by itself
+//! ([`is_symbian`] takes both). What follows is of the Series 60 phones, which have all in one flash.
 //!
 //! The flash image is the phone's NOR dies end to end, one die a chip select. The core's boot memory map says where the CPU
 //! reads the ROM, as flash addresses; a chip select is 32 MiB of them, and the dies are of one size, the smallest that holds
@@ -21,7 +24,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::ops::Range;
 
-use ngfxe_fmt_lffs::{Drive, Node, find};
+use ngfxe_fmt_lffs::{Node, find};
 use ngfxe_fmt_symbian::rom::{Kernel, RomHeader};
 use ngfxe_fw_mcu::wd2::{self, CORE_ENTRY};
 use ngfxe_media::mms::Pdu;
@@ -32,6 +35,7 @@ mod calendar;
 mod calls;
 mod clock;
 mod contacts;
+mod drive;
 mod kept;
 mod messages;
 mod multimedia;
@@ -42,6 +46,7 @@ pub use nodes::{DriveNode, Rom};
 
 use self::calendar::Planned;
 use self::clock::Clock;
+use self::drive::{Drive, is_unmade, is_volume};
 use self::messages::Index;
 use crate::entry::{Attrs, Entry, EntryId, Folder, Mark, Marks, Store};
 use crate::{Piece, Refusal};
@@ -67,7 +72,7 @@ pub struct Multimedia {
     pub pdu: Pdu,
 }
 
-/// The files of a Series 60 phone's image.
+/// The files of a Symbian OS phone's image.
 #[derive(Clone, Debug)]
 pub(crate) struct Series60<'a> {
     image: &'a [u8],
@@ -86,6 +91,13 @@ pub fn is_series60(image: &[u8]) -> bool {
     let boot = image.get(..BOOT).unwrap_or_default();
     RomHeader::parse(boot).is_some_and(|h| h.kernel == Kernel::Eka1 && h.base == wd2::ROM_BASE)
         && wd2::digests(boot).is_some_and(|t| t.iter().any(|d| d.entry == CORE_ENTRY))
+}
+
+/// Whether `image` is a Symbian OS phone's memory: a Series 60 phone's flash ([`is_series60`]), or the C: of one that
+/// keeps it on a DiskOnChip, by itself, made or not yet ([`ngfxe_card::volumes::drive`]).
+#[must_use]
+pub fn is_symbian(image: &[u8]) -> bool {
+    is_series60(image) || is_volume(image) || is_unmade(image)
 }
 
 /// Whether what is called `name` in `folder` of a Series 60 phone's memory, or of its card, is a person's to see, a folder
@@ -112,17 +124,21 @@ fn listed(node: &Node) -> bool {
 }
 
 impl<'a> Series60<'a> {
-    /// The files of `image`, [`is_series60`]'s, whose ROM drive is `rom`.
+    /// The files of `image`, [`is_symbian`]'s, whose ROM drive is `rom`.
     ///
     /// # Errors
     /// [`Refusal::NoDrive`] where the phone has not made its C: yet, [`Refusal::Drive`] where it does not read whole.
     pub(crate) fn read(image: &'a [u8], rom: &Rom) -> Result<Series60<'a>, Refusal> {
-        let at = find(image).ok_or(Refusal::NoDrive)?;
-        let drive = Drive::open(image.get(at.clone()).unwrap_or_default()).map_err(Refusal::Drive)?;
+        let (at, drive) = if is_volume(image) {
+            (0, Drive::fat(image)?)
+        } else {
+            let at = find(image).ok_or(Refusal::NoDrive)?;
+            (at.start, Drive::log(image.get(at).unwrap_or_default())?)
+        };
         let mut phone = Series60 {
             image,
             drive,
-            at: at.start,
+            at,
             tones: rom.nodes().iter().filter(|n| n.is_tone()).cloned().collect(),
             copies: Vec::new(),
             clock: Clock::of(None),
@@ -276,7 +292,7 @@ impl<'a> Series60<'a> {
 
     /// Where the drive is: the ROM never changes.
     pub(crate) fn span(&self) -> Range<usize> {
-        self.placed(&(0..self.drive.blocks().saturating_mul(ngfxe_fmt_lffs::BLOCK)))
+        self.placed(&(0..self.drive.len()))
     }
 
     pub(crate) fn space(&self) -> (u64, u64) {

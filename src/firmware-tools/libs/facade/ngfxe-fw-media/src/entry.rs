@@ -11,8 +11,8 @@ use ngfxe_media::{Kind, Sniffed};
 
 /// A file's or a folder's id, stable as long as the phone does not write: in the FileManager the number the phone's own
 /// file service gives it (`0x0001006C`), in a FAT volume where its directory entry is, the top bit set, and the one below it on
-/// a memory card; on a Series 60 phone's C: the drive's number of it, the top bit set, and on its Z: where it is in the ROM's tree,
-/// the bit below set alone.
+/// a memory card; on a Symbian OS phone's C: the drive's number of it, the top bit set, and on its Z: where it is in
+/// the ROM's tree, the bit below set alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EntryId(pub u32);
 
@@ -41,14 +41,14 @@ impl EntryId {
         EntryId(ON_CARD | u32::try_from(at / DIRECTORY_ENTRY).unwrap_or(u32::MAX))
     }
 
-    /// The id of the file `number` of a Series 60 phone's C: drive.
+    /// The id of the file `number` of a Symbian OS phone's C: drive.
     #[must_use]
     pub(crate) fn in_drive(number: u32) -> EntryId {
-        // the drive's numbers have 16 bits
+        // a log's numbers have 16 bits, and a volume has no more entries than `in_volume` counts
         EntryId(IN_VOLUME | number)
     }
 
-    /// The drive's number of the file, for one of a Series 60 phone's C:.
+    /// The drive's number of the file, for one of a Symbian OS phone's C:.
     pub(crate) fn number(self) -> Option<u32> {
         self.is_in_volume().then_some(self.0 & !IN_VOLUME)
     }
@@ -130,6 +130,9 @@ pub struct PhoneTime {
     pub second: u8,
 }
 
+/// The days from the year 0 to 1980, as Symbian OS counts them.
+const TO_1980: u64 = 723_192;
+
 impl PhoneTime {
     /// The time, when each field is within a calendar's bounds.
     #[must_use]
@@ -155,8 +158,6 @@ impl PhoneTime {
     /// 1 January 2004\].
     #[must_use]
     pub fn of_symbian(micros: u64) -> Option<PhoneTime> {
-        /// The days from the year 0 to 1980.
-        const TO_1980: u64 = 723_192;
         let seconds = micros.checked_div(1_000_000)?;
         let (mut day, of_day) = (seconds.checked_div(86_400)?, seconds.checked_rem(86_400)?);
         day = day.checked_sub(TO_1980)?;
@@ -183,6 +184,24 @@ impl PhoneTime {
             small(of_hour.checked_rem(60))?,
         ];
         PhoneTime::new(year, fields)
+    }
+
+    /// The microseconds after the year 0 at this time, as Symbian OS counts them: what [`PhoneTime::of_symbian`] takes.
+    #[must_use]
+    pub fn symbian(self) -> u64 {
+        let leap = |y: u16| y.is_multiple_of(4) && (!y.is_multiple_of(100) || y.is_multiple_of(400));
+        let years = (1980..self.year).map(|y| if leap(y) { 366 } else { 365 });
+        let february = if leap(self.year) { 29 } else { 28 };
+        let months = [31, february, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        let before = usize::from(self.month.saturating_sub(1));
+        let days: u64 = years.chain(months.into_iter().take(before)).sum();
+        let days = days
+            .saturating_add(TO_1980)
+            .saturating_add(u64::from(self.day).saturating_sub(1));
+        let of_day = [(self.hour, 3600), (self.minute, 60), (self.second, 1)];
+        let seconds = of_day.map(|(n, each)| u64::from(n).saturating_mul(each));
+        let seconds = days.saturating_mul(86_400).saturating_add(seconds.into_iter().sum());
+        seconds.saturating_mul(1_000_000)
     }
 }
 
@@ -505,6 +524,11 @@ mod tests {
         assert_eq!(at(of_1980 + 43_830 * day - 1).unwrap(), "2099-12-31 23:59:59");
         assert_eq!(at(of_1980 + 43_830 * day), None);
         assert_eq!((at(0), at(u64::MAX)), (None, None));
+        // and back: every day of ours, at a time of its own
+        for n in 0..43_830 {
+            let micros = of_1980 + n * day + n * 86_399 / 43_829 * 1_000_000;
+            assert_eq!(PhoneTime::of_symbian(micros).unwrap().symbian(), micros, "{n}");
+        }
     }
 
     #[test]

@@ -243,6 +243,15 @@ impl<'a> Volume<'a> {
         (bytes(used), bytes(usize::from(self.end.saturating_sub(2))))
     }
 
+    /// Whether its tables say the same, as far as its bytes go: a phone writes one after the other.
+    #[must_use]
+    pub fn tables_agree(&self) -> bool {
+        let table = |at: usize| self.slice(&(at..at.saturating_add(self.table_len)));
+        let mut rest = (self.table..self.root).step_by(self.table_len.max(1)).map(table);
+        let first = rest.next().unwrap_or_default();
+        rest.all(|t| t == first)
+    }
+
     /// The places of the first `size` bytes (every one, where none is given) of the chain from `first` on, neighbours
     /// joined, each cluster once, and whether the chain ends before them. The clusters followed are taken off `left`, and
     /// with none left the chain ends.
