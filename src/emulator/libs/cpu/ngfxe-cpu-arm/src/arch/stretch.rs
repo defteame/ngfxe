@@ -197,6 +197,10 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             let write = what == Use::Store;
             for k in 0..words {
                 let va = va.wrapping_add(4 * k);
+                // the other words of a line just asked for: its page is held too
+                if self.caches.ready(what, self.mmu.modified(va)) {
+                    continue;
+                }
                 let access = Access {
                     write,
                     privileged,

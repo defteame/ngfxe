@@ -60,7 +60,15 @@ pub const NONE: u32 = u32::MAX;
 pub(super) struct Ready {
     words: Box<[u32; WORDS]>,
     changed: [u64; WORDS / 64],
+    /// The parts of `changed` with a bit set, a bit each: a wait changes a word or two, and they are copied after each.
+    parts: u32,
 }
+
+/// A bit for each part of [`Ready::changed`].
+const PARTS: u32 = {
+    assert!(WORDS / 64 < 32);
+    (1 << (WORDS / 64)) - 1
+};
 
 impl PartialEq for Ready {
     fn eq(&self, _: &Self) -> bool {
@@ -75,6 +83,7 @@ impl Default for Ready {
         Self {
             words: boxed(NONE),
             changed: [u64::MAX; WORDS / 64],
+            parts: PARTS,
         }
     }
 }
@@ -90,6 +99,7 @@ impl Ready {
         if self.words[at] != word {
             self.words[at] = word;
             self.changed[at / 64] |= 1 << (at % 64);
+            self.parts |= 1 << (at / 64);
         }
     }
 
@@ -145,8 +155,11 @@ impl Ready {
 
     /// Tells `f` each word changed since the last call, with its place.
     pub(super) fn changes(&mut self, f: &mut dyn FnMut(usize, u32)) {
-        for (k, bits) in self.changed.iter_mut().enumerate() {
-            let mut left = core::mem::take(bits);
+        let mut parts = core::mem::take(&mut self.parts);
+        while parts != 0 {
+            let k = parts.trailing_zeros() as usize;
+            parts &= parts - 1;
+            let mut left = core::mem::take(&mut self.changed[k]);
             while left != 0 {
                 let at = 64 * k + left.trailing_zeros() as usize;
                 left &= left - 1;
