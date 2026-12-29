@@ -6,8 +6,8 @@ use ngfxe_device_bench::{Bench, round_trip};
 use ngfxe_emu_bus::Device;
 use ngfxe_emu_core::ResetKind;
 use ngfxe_ip_omap::omap1::clocks::{
-    ARM_RST, CKCTL, Clkm, DSP_EN, DSP_RST, Dpll, IDLECT1, IDLECT2, LOCK, Orders, PER_EN, PLL_ENABLE, RSTCT1, RSTCT2,
-    SETARM_IDLE, SW_RST, SYSST, enable, status,
+    ARM_RST, CKCTL, Clkm, DSP_EN, DSP_RST, Dpll, IDLECT1, IDLECT2, IDLTIM_ARM, LOCK, Orders, PER_EN, PLL_ENABLE,
+    RSTCT1, RSTCT2, SETARM_IDLE, SW_RST, SYSST, enable, status,
 };
 use ngfxe_ip_omap::omap1::latches::{self, Block, Latches};
 
@@ -37,6 +37,9 @@ fn a_sleep_is_ordered_once_and_reads_until_the_wake() {
     assert!(c.sleeps());
     c.wake();
     assert_eq!(b.rd16(&mut c, IDLECT1), 0x400);
+    assert!(!c.timers_idle());
+    b.wr16(&mut c, IDLECT1, u32::from(IDLTIM_ARM) | 0x400);
+    assert!(c.timers_idle() && !c.sleeps());
     b.wr16(&mut c, IDLECT2, u32::from(enable::TIMCK | enable::PERCK));
     assert!(c.on(enable::TIMCK) && !c.on(enable::GPIOCK));
     let mut twin = Clkm::new();

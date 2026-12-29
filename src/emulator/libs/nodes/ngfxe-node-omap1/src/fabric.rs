@@ -429,6 +429,7 @@ impl Fab {
             }
         }
         self.orders(now);
+        self.idle_timers(now);
         let mut turns = 0;
         loop {
             self.d.advance(now, &mut self.view, &mut self.cx);
@@ -456,12 +457,40 @@ impl Fab {
             self.d.clkm.wake();
             self.woken = true;
         }
+        if self.lines() != IrqInputs(0) {
+            self.d.waits = false;
+        }
+        self.idle_timers(now);
         self.dsp_after_phase(now);
         let _ = self.cx.fx.take_touched();
         self.dsp_moved = false;
         self.rest_due = self.d.next_due_beside();
         self.devs_due = self.d.next_due_from(self.rest_due);
         self.due = self.devs_due.min(self.dsp_due());
+    }
+
+    /// The MPU waits for an interrupt from `at` on, where `ARM_IDLECT1` has the timers' clock stand with the MPU's: the
+    /// devices brought there.
+    pub(crate) fn wait(&mut self, at: Time) {
+        self.d.waits = true;
+        self.cx.fx.touch();
+        self.device_phase(at);
+    }
+
+    /// The timers' clock at `now`, where the MPU's idling moves it \[C:doc: SPRU678A table 10, `IDLTIM_ARM`\]. A timer that
+    /// counts when the MPU goes to sleep has the rest of its count left after the wake \[C:fw: the 7710's `Meddoc.pdd` waits
+    /// by timer 1 for the DiskOnChip, across the deep sleep "Switch off!" ends in; the kernel's wake-up, from `0x50015A5C`,
+    /// clears every request the handler holds\].
+    fn idle_timers(&mut self, now: Time) {
+        if !self.d.clkm.timers_idle() {
+            return;
+        }
+        let timers = self.d.tree().timers;
+        if timers != self.tree.timers {
+            self.tree.timers = timers;
+            self.d.set_timers(&self.tree, now, &mut self.cx.fx);
+            self.drain();
+        }
     }
 
     /// Whether the board's other node holds the chip in reset.

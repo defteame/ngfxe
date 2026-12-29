@@ -49,9 +49,9 @@ fn of_reference(mult: u32, div: u32) -> ClockDomain {
 }
 
 impl Tree {
-    /// The clocks the registers give, `mod_conf` in `MOD_CONF_CTRL_0`.
+    /// The clocks the registers give, `mod_conf` in `MOD_CONF_CTRL_0`, `idles`: while the MPU idles.
     #[must_use]
-    pub fn of(m: &Clkm, pll: &Dpll, mod_conf: u32) -> Tree {
+    pub fn of(m: &Clkm, pll: &Dpll, mod_conf: u32, idles: bool) -> Tree {
         let (mult, div) = pll.ratio();
         let over = |d: u32| of_reference(mult, div * d);
         let reference = m.on(enable::XORPCK).then_some(crate::REFERENCE);
@@ -62,8 +62,7 @@ impl Tree {
             dsp: (m.ckctl & EN_DSPCK != 0).then(|| over(m.dsp_div())),
             peripheral: m.on(enable::PERCK).then(|| over(m.per_div())),
             lcd: m.on(enable::LCDCK).then(|| over(m.lcd_div())),
-            timers: m
-                .on(enable::TIMCK)
+            timers: (m.on(enable::TIMCK) && !(idles && m.timers_idle()))
                 .then(|| if m.timers_on_dpll() { over(1) } else { crate::REFERENCE }),
             watchdog: m.on(enable::WDTCK),
             reference,
@@ -93,6 +92,8 @@ impl Tree {
 
 #[cfg(test)]
 mod tests {
+    use ngfxe_ip_omap::omap1::clocks::IDLTIM_ARM;
+
     use super::*;
 
     /// A clock's frequency.
@@ -103,7 +104,7 @@ mod tests {
 
     #[test]
     fn at_power_on_the_chip_runs_from_its_crystal() {
-        let t = Tree::of(&Clkm::new(), &Dpll::new(), 0);
+        let t = Tree::of(&Clkm::new(), &Dpll::new(), 0, false);
         assert_eq!((hz(t.mpu), hz(t.traffic)), (12_000_000, 12_000_000));
         assert_eq!(t.dsp.map(hz), Some(12_000_000));
         assert_eq!((t.timers, t.lcd, t.reference, t.uarts), (None, None, None, [None; 3]));
@@ -119,13 +120,22 @@ mod tests {
         m.idlect2 = enable::XORPCK | enable::PERCK | enable::LCDCK | enable::TIMCK;
         let mut pll = Dpll::new();
         pll.ctl = 25 << 7 | 1 << 5 | 1 << 4;
-        let t = Tree::of(&m, &pll, 1 << 30 | 1 << 23);
+        let t = Tree::of(&m, &pll, 1 << 30 | 1 << 23, false);
         assert_eq!(hz(t.mpu), 150_000_000);
         assert_eq!(hz(t.traffic), 75_000_000);
         assert_eq!(t.dsp, None, "EN_DSPCK 0 stops it");
         assert_eq!(t.lcd.map(hz), Some(75_000_000));
         assert_eq!(t.peripheral.map(hz), Some(37_500_000));
         assert_eq!(t.timers, Some(crate::REFERENCE), "ARM_TIMXO 0 is the reference");
+        assert_eq!(
+            Tree::of(&m, &pll, 1 << 30 | 1 << 23, true),
+            t,
+            "IDLTIM_ARM 0: they go on"
+        );
+        m.idlect1 |= IDLTIM_ARM;
+        assert_eq!(Tree::of(&m, &pll, 1 << 30 | 1 << 23, false), t, "the MPU runs");
+        let idle = Tree::of(&m, &pll, 1 << 30 | 1 << 23, true);
+        assert_eq!(idle, Tree { timers: None, ..t }, "theirs alone stands with the MPU's");
         assert_eq!(
             t.uarts.map(|u| u.map(hz)),
             [Some(12_000_000), Some(48_000_000), Some(12_000_000)]

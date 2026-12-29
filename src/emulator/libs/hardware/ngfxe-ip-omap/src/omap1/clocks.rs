@@ -9,6 +9,10 @@
 //! interrupt. `ARM_RSTCT1` resets the MPU, the DSP or the chip, and `ARM_SYSST` says what reset the chip last
 //! \[C:doc: tables 6 to 15\].
 //!
+//! The MPU idles while `SETARM_IDLE` stands and from a wait-for-interrupt instruction to its interrupt \[C:doc: §3.2.1,
+//! table 10\]. Of `ARM_IDLECT1`'s clocks the MPU timers' stands then, where `IDLTIM_ARM` is set; the bits for the others
+//! are kept.
+//!
 //! The lock comes with the write that asks for it: the PLL's lock time is not counted, nor the clock's bypass during
 //! it. In its three clocking schemes the chip runs all its domains from DPLL1, the one scheme the firmware sets
 //! (`CLOCK_SELECT` 2) among them; the schemes' handshakes are not counted.
@@ -46,6 +50,8 @@ pub const EN_DSPCK: u16 = 1 << 13;
 pub const ARM_TIMXO: u16 = 1 << 12;
 /// `ARM_IDLECT1`'s `SETARM_IDLE`: the MPU sleeps.
 pub const SETARM_IDLE: u16 = 1 << 11;
+/// `ARM_IDLECT1`'s `IDLTIM_ARM`: the MPU timers' clock stands while the MPU idles.
+pub const IDLTIM_ARM: u16 = 1 << 9;
 /// `ARM_IDLECT2`'s enables.
 pub mod enable {
     /// The watchdog's as a timer.
@@ -235,6 +241,12 @@ impl Clkm {
     #[must_use]
     pub const fn timers_on_dpll(&self) -> bool {
         self.ckctl & ARM_TIMXO != 0
+    }
+
+    /// Whether the MPU timers' clock stands while the MPU idles.
+    #[must_use]
+    pub const fn timers_idle(&self) -> bool {
+        self.idlect1 & IDLTIM_ARM != 0
     }
 
     /// Whether software has put the MPU to sleep.

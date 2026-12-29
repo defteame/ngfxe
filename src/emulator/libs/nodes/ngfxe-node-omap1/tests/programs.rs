@@ -313,6 +313,119 @@ fn a_saved_node_goes_on_as_the_one_it_was_saved_from() {
     assert_eq!(saved(&mut a), saved(&mut b));
 }
 
+/// A program that starts timer 1 for 2 ms, once, writes `idlect1` to `ARM_IDLECT1` and, with `waits`, waits for an
+/// interrupt; the 32 kHz timer's ends its sleep after 3 ms. It leaves timer 1's count and the requests it wakes with,
+/// wipes the requests as a kernel's wake-up does, waits for timer 1's, and leaves the source that came.
+fn sleeping(idlect1: u16, waits: bool) -> Omap1Node {
+    const LEVEL2: u32 = 0xFFFE_0000;
+    const TIMER32K: u32 = 0xFFFB_9000;
+    // MOV r2, #0; MCR p15, 0, r2, c7, c0, 4
+    let wait = |a: &mut Asm| {
+        a.op(0xE3A0_2000).op(0xEE07_2F90);
+    };
+    let mut a = Asm::default();
+    let on = clocks::enable::TIMCK | clocks::enable::XORPCK;
+    a.load(0, CLKM).put16(0, clocks::IDLECT2, u32::from(on));
+    // DPLL1 at 12 MHz * 25 / 2: not the clock a node that opens a kept one is built with
+    a.load(6, clocks::DPLL1_BASE).put16(6, 0, 0x2CB0);
+    // level 2's source 22 alone gets through, by level 1's source 0, a level
+    a.load(8, LEVEL1).load(7, LEVEL2).load(4, RESULT);
+    a.mov(2, 2).str(2, 8, 0x1C);
+    a.load(2, !(1 << 22)).str(2, 7, 4).load(2, !1).str(2, 8, 4);
+    // 100 sleep clocks, once; then timer 1: 12 MHz over 2, 12,000 of them, once
+    a.load(1, TIMER32K).mov(2, 99).str(2, 1, 0).mov(2, 7).str(2, 1, 8);
+    a.load(1, TIMER1).load(2, 11_999).str(2, 1, 4).mov(2, 0x21).str(2, 1, 0);
+    a.put16(0, clocks::IDLECT1, u32::from(idlect1));
+    if waits {
+        wait(&mut a);
+    }
+    a.put16(0, clocks::IDLECT1, 0x0400);
+    a.ldr(2, 1, 8).str(2, 4, 4).ldr(2, 8, 0).str(2, 4, 8);
+    for handler in [7, 8] {
+        a.ldr(2, handler, 0x10).mov(2, 1).str(2, handler, 0x18);
+        a.mov(2, 0).str(2, handler, 0);
+    }
+    a.load(2, !(1 << 26)).str(2, 8, 4);
+    wait(&mut a);
+    a.ldr(2, 8, 0x10).str(2, 4, 0);
+    let end = a.here();
+    a.branch(14, end);
+    node(&a.done(), Vec::new())
+}
+
+/// The two ways into the MPU's idle mode with `IDLTIM_ARM` set: the wait-for-interrupt instruction, `SETARM_IDLE`.
+const TIMERS_STAND: [(u16, bool); 2] = [
+    (0x0400 | clocks::IDLTIM_ARM, true),
+    (0x0400 | clocks::IDLTIM_ARM | clocks::SETARM_IDLE, false),
+];
+
+#[test]
+fn a_timer_whose_clock_idles_with_the_mpu_goes_on_after_the_wake() {
+    for (idlect1, waits) in TIMERS_STAND {
+        let mut n = sleeping(idlect1, waits);
+        run(&mut n, ms(5));
+        let left = word(&n, RESULT + 4);
+        assert!((11_000..11_999).contains(&left), "{idlect1:04X}: {left} counts left");
+        assert_eq!(
+            word(&n, RESULT + 8) >> 26 & 1,
+            0,
+            "{idlect1:04X}: nothing came in the sleep"
+        );
+        run(&mut n, ms(6));
+        assert_eq!(word(&n, RESULT), 26, "{idlect1:04X}");
+        assert_eq!(n.fab().d.timers[0].zeros, 1);
+    }
+    // with IDLTIM_ARM 0 the timer ends in the sleep, and the wake-up wipes its request
+    for (idlect1, waits) in [(0x0400, true), (0x0400 | clocks::SETARM_IDLE, false)] {
+        let mut n = sleeping(idlect1, waits);
+        run(&mut n, ms(20));
+        assert_eq!(word(&n, RESULT + 4), 0, "{idlect1:04X}");
+        assert_eq!(word(&n, RESULT + 8) >> 26 & 1, 1, "{idlect1:04X}");
+        assert_eq!(word(&n, RESULT), 0, "{idlect1:04X}");
+    }
+}
+
+/// The clock stands from the end of the instruction that waits, wherever a run ends: a node cut or saved around it, or
+/// translated, is the one left alone.
+#[test]
+fn a_timer_s_idle_does_not_depend_on_how_the_run_is_cut() {
+    for (idlect1, waits) in TIMERS_STAND {
+        let make = || sleeping(idlect1, waits);
+        let mut whole = make();
+        run(&mut whole, ms(1));
+        let from = whole.fab().d.timers[0].down.epoch;
+        assert!((1..ms(1).0).contains(&from), "the count stands since {from}");
+        run(&mut whole, ms(6));
+        let names: Vec<String> = whole.sections().iter().map(|s| s.name.to_string()).collect();
+        let want = saved(&mut whole);
+        let same = |n: &mut Omap1Node, what: &str| {
+            run(n, ms(6));
+            for ((name, a), b) in names.iter().zip(&want).zip(saved(n)) {
+                assert!(*a == b, "{idlect1:04X}: {name} differs, {what}");
+            }
+        };
+        // a few of the core's instructions before and behind
+        let cuts = (from - 400..from + 400).step_by(89);
+        for t in cuts.chain([from - 1, from, from + 1, ms(2).0, ms(3).0 + 12_345]) {
+            let mut n = make();
+            run(&mut n, Time(t));
+            let state = saved(&mut n);
+            same(&mut n, &format!("cut at {t}"));
+            same(&mut restored(make(), &state), &format!("saved at {t}"));
+        }
+        for mode in [MpuXlatMode::On, MpuXlatMode::Check] {
+            let mut n = make();
+            let setup = MpuXlatSetup {
+                hot: 1,
+                here: true,
+                ..MpuXlatSetup::default()
+            };
+            n.set_mpu_xlat(mode, setup).unwrap();
+            same(&mut n, &format!("{mode:?}"));
+        }
+    }
+}
+
 #[test]
 fn a_dma_channel_copies_the_sdram_and_ends_with_an_interrupt() {
     const DMA: u32 = 0xFFFE_D800;

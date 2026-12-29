@@ -863,8 +863,12 @@ impl Node for Omap1Node {
         for (s, _) in LATER.into_iter().zip(came).filter(|(_, came)| !came) {
             self.renew(s);
         }
+        let d = &self.fab.d;
+        self.cpu.set_rate(d.tree().mpu);
+        // a wait that begins after the node's time, by the core's own rate, has not stopped the clock yet
+        let waits = d.clkm.timers_idle() && self.cpu.waiting() && self.fab.lines() == IrqInputs(0);
+        self.fab.d.waits = waits && self.cpu.local() <= self.fab.now();
         self.fab.loaded();
-        self.cpu.set_rate(self.fab.tree.mpu);
         self.cpu.drop_window();
         self.rest.loaded(&self.cpu, self.fab.now());
         self.mpu_xlat_loaded();
@@ -911,14 +915,19 @@ impl NodeRun for Omap1Node {
             } else if self.fab.d.clkm.sleeps() {
                 limit = self.fab.dsp_alone(h);
                 RunExit::Gated
-            } else if self.cpu.waiting() && self.cpu.irq_lines() == IrqInputs(0) {
+            } else if self.cpu.waiting() && self.cpu.irq_lines() == IrqInputs(0) && self.may_wait().is_none() {
                 // the core would only count the time up to each beat
                 limit = self.fab.dsp_alone(h);
                 self.cpu.wait_to(limit);
                 RunExit::Gated
             } else {
                 self.fab.until = limit;
-                self.mpu_code(limit)
+                let from = self.may_wait();
+                let exit = self.mpu_code(limit);
+                if from.is_some_and(|from| self.waits(from, limit)) {
+                    continue;
+                }
+                exit
             };
             match exit {
                 RunExit::Limit => self.phase(limit),
@@ -942,6 +951,32 @@ impl NodeRun for Omap1Node {
 }
 
 impl Omap1Node {
+    /// Where a wait for an interrupt would have the timers' clock stand ([`Fab::wait`]) and does not yet: the core's count
+    /// and the eighths of a cycle it has run.
+    #[inline]
+    fn may_wait(&self) -> Option<(u64, u64)> {
+        let d = &self.fab.d;
+        (d.clkm.timers_idle() && !d.waits).then(|| (self.cpu.count(), self.cpu.census().units))
+    }
+
+    /// After the core ran from `count` and `units` to `limit`: whether it waits by then with no interrupt out, the chip
+    /// brought to where the wait began. The core's count alone does not tell, for a run moves it on to its end; it stays
+    /// there, as nothing of the chip's was due before `limit`.
+    #[inline(never)]
+    fn waits(&mut self, (count, units): (u64, u64), limit: Time) -> bool {
+        if !self.cpu.waiting() || self.fab.lines() != IrqInputs(0) {
+            return false;
+        }
+        let ran = self.cpu.census().units.wrapping_sub(units);
+        let at = self.cpu.end_of(count + ran).max(self.fab.now());
+        if at > limit {
+            return false;
+        }
+        self.fab.wait(at);
+        self.sync();
+        true
+    }
+
     /// The names of the host ports the board has, in their order.
     fn port_names(&self) -> impl Iterator<Item = &'static str> {
         let d = &self.fab.d;

@@ -228,6 +228,9 @@ pub struct Devs {
     pub asked: Asked,
     /// The last access moved nothing a device phase looks at (`crate::quiet`): nothing between two accesses.
     pub(crate) rested: bool,
+    /// The MPU waits for an interrupt and the timers' clock stands with its own: after a load worked out from the core
+    /// and the registers.
+    pub(crate) waits: bool,
 }
 
 /// The touch screen's controller as the board has it.
@@ -371,6 +374,7 @@ impl Devs {
             catch: CatchAll::new(),
             asked: Asked::default(),
             rested: false,
+            waits: false,
         }
     }
 
@@ -436,14 +440,20 @@ impl Devs {
     /// The clocks the registers give now.
     #[must_use]
     pub fn tree(&self) -> Tree {
-        Tree::of(&self.clkm, &self.dpll, self.kept[CONFIG].get(MOD_CONF_CTRL_0))
+        let idles = self.waits || self.clkm.sleeps();
+        Tree::of(&self.clkm, &self.dpll, self.kept[CONFIG].get(MOD_CONF_CTRL_0), idles)
+    }
+
+    /// The MPU timers' clock is `t`'s from `at` on.
+    pub(crate) fn set_timers(&mut self, t: &Tree, at: Time, fx: &mut Effects) {
+        for m in &mut self.timers {
+            m.set_clock(at, t.timers, fx);
+        }
     }
 
     /// Every block's clock is `t`'s, from `at` on.
     pub(crate) fn set_clocks(&mut self, t: &Tree, at: Time, fx: &mut Effects) {
-        for m in &mut self.timers {
-            m.set_clock(at, t.timers, fx);
-        }
+        self.set_timers(t, at, fx);
         self.watchdog.set_clocked(at, t.watchdog, fx);
         for (m, clock) in self.uarts.iter_mut().zip(t.uarts) {
             m.set_clock(clock, at, fx);
@@ -529,6 +539,7 @@ impl Devs {
             ResetKind::PowerOn
         };
         self.level1.reset(kind, cx);
+        self.waits = false;
         match warm {
             Some(cause) => self.clkm.restarted(cause),
             None => {
