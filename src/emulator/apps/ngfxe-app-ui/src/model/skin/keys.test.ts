@@ -170,7 +170,10 @@ describe("the power key", () => {
   it("switches the whole phone, or its telephone where the phone says so", () => {
     const face = barFace(128, 128, [], ["power", "send"]);
     expect(powerKeyOf(face)).toBe("phone");
-    expect(powerKeyOf({ ...face, power_key: "telephone" })).toBe("telephone");
+    const telephone = { ...face, power_key: "telephone" as const };
+    expect(powerKeyOf(telephone)).toBe("telephone");
+    // which doesn't switch the phone off
+    expect([hasPowerKey(face), hasPowerKey(telephone)]).toEqual([true, false]);
     expect(powerKeyOf(barFace(128, 128, [], ["send"]))).toBeNull();
   });
 });

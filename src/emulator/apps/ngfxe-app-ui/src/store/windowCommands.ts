@@ -8,7 +8,7 @@
 import type { Command } from "@ngfxe/ui-kit/registry";
 
 import type { WindowCommand } from "../core/types";
-import { hasPowerKey } from "../model/skin/keys";
+import { powerKeyOf } from "../model/skin/keys";
 import { MAX_SCALE } from "../model/skin/layout";
 import { stepped } from "../model/skin/size";
 import type { AppState, PhoneSession } from "./state";
@@ -24,7 +24,7 @@ interface WindowCommandOf {
 const OF_PHONE: readonly WindowCommandOf[] = [
   {
     id: "power",
-    can: (_s, p) => hasPowerKey(p.face),
+    can: (_s, p) => powerKeyOf(p.face) !== null,
     run: (s) => {
       s.pressPower();
     },

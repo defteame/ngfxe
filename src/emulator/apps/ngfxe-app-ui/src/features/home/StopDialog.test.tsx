@@ -194,6 +194,15 @@ describe("Stop's dialog", () => {
     expect(h.store.getState().library?.phones.some((p) => p.key === "phone:everyday")).toBe(true);
   });
 
+  it("offers no switching off where the power key switches the phone's telephone alone", async () => {
+    await phone("phone:communicator", { tickMs: 20, skins: "communicator" });
+    expect(choices(await asked(person()))).toEqual([
+      "Stop now",
+      "Save snapshot and stop",
+      "Stop and delete this phone instance",
+    ]);
+  });
+
   it("Save snapshot and stop names the snapshot by the time, then stops", async () => {
     const h = await phone();
     const user = person();

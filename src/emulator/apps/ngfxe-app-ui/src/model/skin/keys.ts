@@ -229,12 +229,12 @@ export function keyName(name: string, face?: KeyFace): string {
  *  (`Face.power_key`). The key is one of its own, or the End key of a phone without one (the Nokia 1600); null where
  *  the phone has neither. */
 export function powerKeyOf(face: Pick<Face, "functions" | "power_key">): PowerKey | null {
-  return hasPowerKey(face) ? (face.power_key ?? "phone") : null;
+  return face.functions.some((of) => of.includes("power")) ? (face.power_key ?? "phone") : null;
 }
 
-/** Whether the phone has a power key. */
-export function hasPowerKey(face: Pick<Face, "functions">): boolean {
-  return face.functions.some((of) => of.includes("power"));
+/** Whether the phone has a power key that switches it off: one that switches its telephone alone leaves it on. */
+export function hasPowerKey(face: Pick<Face, "functions" | "power_key">): boolean {
+  return powerKeyOf(face) === "phone";
 }
 
 /** The digits' last row on the keypad. */
