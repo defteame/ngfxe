@@ -159,9 +159,10 @@ impl Rewind {
         self.evict();
         let mut buf = core::mem::take(&mut self.slots[self.cursor as usize].buf);
         if !(len..=len + len / 8).contains(&buf.capacity()) {
-            // the old room is let go first, so that the new one may lie there; a little more, for a longer capture later
+            // the old room is let go first, so that the new one may lie there; as much more as is let stand, for a longer
+            // capture later: the first one, of a phone that has written nothing yet, is a good deal shorter than the next
             drop(buf);
-            buf = Vec::with_capacity(len + len / 16);
+            buf = Vec::with_capacity(len + len / 8);
         }
         buf.clear();
         buf

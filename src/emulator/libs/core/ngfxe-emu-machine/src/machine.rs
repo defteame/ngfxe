@@ -960,7 +960,9 @@ impl<N: StepNode> Machine<N> {
     ///
     /// As [`Machine::save`].
     pub fn save_with(&mut self, extras: &mut dyn SectionSource) -> Result<Vec<u8>, VisitError> {
-        self.save_into(extras, Vec::new())
+        // its room asked for once: a buffer that grows as it fills takes three times a large machine while it moves
+        let len = self.measure(extras)?;
+        self.save_into(extras, Vec::with_capacity(len))
     }
 
     /// How long [`Machine::save_with`]'s buffer would be, nothing written: a machine that refuses the save refuses here.
