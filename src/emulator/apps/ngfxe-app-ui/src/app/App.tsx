@@ -120,11 +120,25 @@ export function App() {
     >
       <ShellProvider host={inDesktop() ? "desktop" : "web"}>
         <PageBoundary instead={failed}>
+          <PageTitle />
           <AppBody />
         </PageBoundary>
       </ShellProvider>
     </ThemeProvider>
   );
+}
+
+/** The browser's tab and the desktop's window: the running phone's name (its face's title for a phone with none) with
+ *  its speed, else the Skin editor's on its pages. Apart from the page, which isn't drawn again for a speed. */
+function PageTitle() {
+  const title = useApp((s) =>
+    s.phone ? titleOf(phoneName(s, s.phone.key) ?? s.phone.face.title, s.phone, s.pulse.speed_pct) : undefined,
+  );
+  const onSkins = useApp((s) => s.route === "skins" || s.route === "skin-editor");
+  useEffect(() => {
+    document.title = title ?? (onSkins ? "Skin editor" : "ngfxe");
+  }, [title, onSkins]);
+  return null;
 }
 
 function AppBody() {
@@ -135,11 +149,7 @@ function AppBody() {
   const silent = useApp((s) => s.storageSilent);
   const stage = useApp((s) => s.stage);
   const dsp = useApp((s) => s.dsp);
-  // the running phone's name (its face's title for a phone with none), with its speed
-  const title = useApp((s) =>
-    s.phone ? titleOf(phoneName(s, s.phone.key) ?? s.phone.face.title, s.phone) : undefined,
-  );
-  const running = title !== undefined;
+  const running = useApp((s) => s.phone !== null);
   const route = useApp((s) => s.route);
   // the skin editor's package, where its route shows it (its door is on the Skins page, behind its flag)
   const editing = useApp((s) =>
@@ -185,11 +195,6 @@ function AppBody() {
   useEffect(() => {
     document.documentElement.dataset.stage = stage;
   }, [stage]);
-  // the browser's tab and the desktop's window: the running phone's name, else the Skin editor's on its pages
-  const onSkins = route === "skins" || route === "skin-editor";
-  useEffect(() => {
-    document.title = title ?? (onSkins ? "Skin editor" : "ngfxe");
-  }, [title, onSkins]);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [running]);

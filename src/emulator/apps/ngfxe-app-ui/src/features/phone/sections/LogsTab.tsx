@@ -25,6 +25,7 @@ const FOLLOW_PX = 24;
 export function LogsTab({ phone }: { phone: PhoneSession }) {
   const store = useAppStore();
   const book = useApp((s) => s.logBook);
+  const links = useApp((s) => s.phoneLinks);
   const dev = useApp((s) => s.devDetails);
   const version = useSyncExternalStore(book.subscribe, book.version);
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
@@ -50,9 +51,9 @@ export function LogsTab({ phone }: { phone: PhoneSession }) {
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
-      {phone.links.length > 0 ? (
+      {links.length > 0 ? (
         <Group title={phone.face.abilities.infrared ? "Cable and infrared links" : "Cable link"}>
-          <CodeBlock height="short">{phone.links.join("\n")}</CodeBlock>
+          <CodeBlock height="short">{links.join("\n")}</CodeBlock>
         </Group>
       ) : null}
       {/* the log takes the room the section leaves (a full sheet, a tall panel), at least ten lines */}

@@ -5,10 +5,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createMockCore, type MockOptions } from "../core/mock";
-import type { Core, PhoneOptions } from "../core/types";
+import type { Core, PhoneOptions, PhoneStatus } from "../core/types";
 import type { ThemeStage } from "@ngfxe/ui-tokens/theme";
 import { DITHER_DEFAULT, DITHER_EXAGGERATION } from "../model/screen/ditherSettings";
-import { fakeDeps, type Harness, running, runningStore, started } from "../test/harness";
+import { fakeDeps, handCore, type Harness, reportOf, running, runningStore, started } from "../test/harness";
 import { cardOf } from "./phones";
 import { diag } from "../shared/lib/diag";
 import {
@@ -762,19 +762,66 @@ describe("the launcher's state", () => {
   });
 });
 
+describe("the running phone's reports", () => {
+  /** A phone running, held still, and the reports of the test. */
+  async function told() {
+    const { core, emit } = handCore({ still: true });
+    const h = await runningStore(undefined, { core });
+    const says = (now: Partial<PhoneStatus>) => {
+      emit("status", reportOf(h, now));
+    };
+    const phone = () => {
+      const p = h.store.getState().phone;
+      if (p === null) throw new Error("no phone runs");
+      return p;
+    };
+    return { h, says, phone };
+  }
+
+  it("leave it the object it was where nothing but what moves with each of them moved", async () => {
+    const { h, says, phone } = await told();
+    // long after its start, which the page follows for a while
+    says({ guest_ms: 59_000 });
+    const was = phone();
+    says({ guest_ms: 60_000, steps: 1_560_000_000, speed_pct: 63, second_core_ms: 40_000, mic_level: 900 });
+    expect(phone()).toBe(was);
+    expect(h.store.getState().pulse).toEqual({
+      guest_ms: 60_000,
+      steps: 1_560_000_000,
+      speed_pct: 63,
+      second_core_ms: 40_000,
+      mic_level: 900,
+    });
+    // what is drawn from the phone can't read them there
+    for (const moving of Object.keys(h.store.getState().pulse)) expect(phone().status).not.toHaveProperty(moving);
+    says({ guest_ms: 60_250, display_light: 40 });
+    expect(phone()).not.toBe(was);
+    expect(phone().status.display_light).toBe(40);
+  });
+
+  it("count the snapshots it went back to by its clock, anew with each start", async () => {
+    const { h, says, phone } = await told();
+    expect(phone().restores).toBe(0);
+    says({ guest_ms: 60_000 });
+    says({ guest_ms: 60_000, paused: true });
+    expect(phone().restores).toBe(0);
+    says({ guest_ms: 41_000 });
+    says({ guest_ms: 41_250 });
+    expect(phone().restores).toBe(1);
+    says({ guest_ms: 9_000 });
+    expect(phone().restores).toBe(2);
+    const { session } = phone();
+    await h.store.getState().restart("kept");
+    expect(phone().session).toBe(session + 1);
+    expect(phone().restores).toBe(0);
+  });
+});
+
 describe("the session's log under a burst", () => {
   /** The demo core with its events in the test's hand too (a late line after a close among them), and the frame the
    *  store asks for held until given. */
   async function held() {
-    const core = createMockCore({ tickMs: 20 });
-    const listeners = new Map<string, ((payload: unknown) => void)[]>();
-    const on = ((event: string, cb: (payload: unknown) => void) => {
-      listeners.set(event, [...(listeners.get(event) ?? []), cb]);
-      return core.on(event as "library", cb);
-    }) as Core["on"];
-    const emit = (event: string, payload: unknown) => {
-      for (const l of listeners.get(event) ?? []) l(payload);
-    };
+    const { core, emit } = handCore();
     const print = (lines: string[]) => {
       emit("log", lines);
     };
@@ -785,7 +832,7 @@ describe("the session's log under a burst", () => {
     };
     const frames: (() => void)[] = [];
     const deps = { ...fakeDeps(), frame: (f: () => void) => void frames.push(f) };
-    const store = createAppStore({ ...core, on, closePhone }, deps);
+    const store = createAppStore({ ...core, closePhone }, deps);
     await store.getState().start();
     await store.getState().powerOn();
     for (let i = 0; i < 200 && store.getState().phone?.state !== "running"; i++) await wait(10);
@@ -795,10 +842,10 @@ describe("the session's log under a burst", () => {
 
   it("is taken into the store once a frame, however many events come, and kept bounded", async () => {
     const { store, frames, print } = await held();
-    const before = store.getState().phone?.log ?? [];
+    const before = store.getState().phoneLog;
     let changes = 0;
     const off = store.subscribe((s, old) => {
-      if (s.phone?.log !== old.phone?.log) changes++;
+      if (s.phoneLog !== old.phoneLog) changes++;
     });
     // a machine flat out: 5,000 events of a line each between two frames, a host link's line among them
     for (let i = 1; i <= 5000; i++)
@@ -808,31 +855,31 @@ describe("the session's log under a burst", () => {
     frames.splice(0)[0]?.();
     off();
     expect(changes).toBe(1);
-    const log = store.getState().phone?.log ?? [];
+    const log = store.getState().phoneLog;
     expect(log).toHaveLength(LOG_TAIL);
     expect(log.at(-1)).toBe("line 5000");
     expect(log[0]).toBe(`line ${5001 - LOG_TAIL}`);
     expect(before.length).toBeGreaterThan(0);
     // the links' own line kept apart though the log's tail moved past it
-    expect(store.getState().phone?.links).toEqual(["FBUS client 127.0.0.1:5555 connected at step 7"]);
+    expect(store.getState().phoneLinks).toEqual(["FBUS client 127.0.0.1:5555 connected at step 7"]);
   });
 
   it("is taken at once when the phone's state changes: a failure's view shows the lines before it", async () => {
     const { store, frames, print, emit } = await held();
     print(["the last line before the failure"]);
-    expect(store.getState().phone?.log.at(-1)).not.toBe("the last line before the failure");
+    expect(store.getState().phoneLog.at(-1)).not.toBe("the last line before the failure");
     emit("state", { panicked: "demo: stopped" });
     expect(store.getState().phone?.state).toEqual({ panicked: "demo: stopped" });
-    expect(store.getState().phone?.log.at(-1)).toBe("the last line before the failure");
+    expect(store.getState().phoneLog.at(-1)).toBe("the last line before the failure");
     for (const f of frames.splice(0)) f();
-    expect(store.getState().phone?.log.filter((l) => l === "the last line before the failure")).toHaveLength(1);
+    expect(store.getState().phoneLog.filter((l) => l === "the last line before the failure")).toHaveLength(1);
   });
 
   it("of a session restarted is forgotten: the new session's log is its own", async () => {
     const { store, frames } = await held();
     await store.getState().restart("kept");
     for (const f of frames.splice(0)) f();
-    expect(store.getState().phone?.log).toEqual([
+    expect(store.getState().phoneLog).toEqual([
       "demo: the machine is a test pattern; the keys are echoed on the screen",
     ]);
   });
@@ -914,8 +961,8 @@ describe("power on", () => {
     expect(ph?.folder).toBe("this browser's phones/ab12-0100 (demo)");
     expect(ph?.face.names).toContain("power");
     await wait(60);
-    expect(store.getState().phone?.status.steps).toBeGreaterThan(0);
-    expect(store.getState().phone?.log[0]).toMatch(/test pattern/);
+    expect(store.getState().pulse.steps).toBeGreaterThan(0);
+    expect(store.getState().phoneLog[0]).toMatch(/test pattern/);
   });
 
   it("starts a phone fast, and again at a restart, only where that is chosen", async () => {
@@ -1007,7 +1054,7 @@ describe("power on", () => {
       undefined,
     );
     expect(h.store.getState().phone?.session).toBe(session + 1);
-    expect(h.store.getState().phone?.log).toEqual([
+    expect(h.store.getState().phoneLog).toEqual([
       "demo: the machine is a test pattern; the keys are echoed on the screen",
     ]);
   });

@@ -77,17 +77,18 @@ export function askAfter(face: Pick<Face, "functions">, was: Seen, now: Seen, as
 /** What is said of a dark phone's battery (the file's comment); null: nothing. */
 export type BatteryNote = "empty" | "charging" | null;
 
-/** What is said of the phone `s` now, asked to start as `ask` has it. */
+/** What is said of the phone `s` at `guest_ms` of the machine's time, asked to start as `ask` has it. */
 export function batteryNote(
-  s: Pick<PhoneStatus, "powered" | "drawn" | "charger" | "guest_ms"> & Battery,
+  s: Pick<PhoneStatus, "powered" | "drawn" | "charger"> & Battery,
+  guest_ms: number,
   ask: StartAsk | undefined,
 ): BatteryNote {
   if (!tooEmpty(s)) return null;
   // not in the first moment of a session, whose phone may be on its way up
-  if (s.charger) return s.drawn || s.guest_ms < DARK_MS ? null : "charging";
+  if (s.charger) return s.drawn || guest_ms < DARK_MS ? null : "charging";
   const asked = ask?.asked ?? null;
   if (asked === null || ask?.held !== null || s.powered) return null;
-  return s.guest_ms - asked >= DARK_MS ? "empty" : null;
+  return guest_ms - asked >= DARK_MS ? "empty" : null;
 }
 
 /** What plugs the charger into the phone; null for a phone without a charger's socket. */

@@ -5,10 +5,12 @@
 // lays a place's meters out; a meter added here is in every place it names.
 
 import type { Slot } from "@ngfxe/ui-kit/registry";
-import type { PhoneStatus, DspMode } from "../../../core/types";
+import type { DspMode } from "../../../core/types";
+import type { SteadyStatus } from "../../../model/status/pulse";
 import type { SoundOut } from "../../../model/status/status";
 import { notKept } from "../../../model/status/storageWords";
 import type { BarShape } from "../../../shared/layout/shell";
+import { useApp } from "../../../store/context";
 import { Clock } from "../meters/Clock";
 import { DspMeter } from "../meters/DspMeter";
 import { Indicators } from "../meters/Indicators";
@@ -23,9 +25,10 @@ import { SpeedMeter } from "../meters/SpeedMeter";
 export type MeterPlace = "bar" | "line";
 
 /** What a meter is drawn from: the phone's status, the DSP, the place's room, where the sound goes, the place itself,
- *  and whether the phone has failed. */
+ *  and whether the phone has failed. What moves with every report (the speed, the time, the steps) its meter asks the
+ *  store for. */
 export interface MeterProps {
-  status: PhoneStatus;
+  status: SteadyStatus;
   dsp: DspMode;
   shape: BarShape;
   sound: SoundOut;
@@ -61,7 +64,7 @@ function Dsp({ dsp, shape }: MeterProps) {
   return <DspMeter dsp={dsp} words={shape.words} />;
 }
 function Speed({ status, shape }: MeterProps) {
-  return <SpeedMeter status={status} words={shape.words} />;
+  return <SpeedMeter paused={status.paused} fast={status.fast} words={shape.words} />;
 }
 function Network({ status, shape }: MeterProps) {
   return <NetworkMeter status={status} cell={shape.cell} />;
@@ -90,8 +93,10 @@ function Lamps({ status }: MeterProps) {
 function NotKept({ status }: MeterProps) {
   return <NotKeptMark status={status} />;
 }
-function Time({ status, shape }: MeterProps) {
-  return <Clock ms={status.guest_ms} count={status.steps} steps={shape.steps} />;
+function Time({ shape }: MeterProps) {
+  const ms = useApp((s) => s.pulse.guest_ms);
+  const count = useApp((s) => s.pulse.steps);
+  return <Clock ms={ms} count={count} steps={shape.steps} />;
 }
 
 /** The meters, in order. */

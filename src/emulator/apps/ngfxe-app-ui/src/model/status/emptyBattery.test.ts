@@ -21,7 +21,7 @@ function phone(from?: Parameters<typeof startAsked>[0]) {
       const now = { ...was, ...next };
       ask = askAfter(face, was, now, ask);
       was = now;
-      return batteryNote(now, ask);
+      return batteryNote(now, now.guest_ms, ask);
     },
     ask: () => ask,
   };
@@ -81,7 +81,7 @@ describe("a phone asked to start with its battery empty", () => {
     expect(phone().says({ guest_ms: 5_000, battery_permille: 30 })).toBeNull();
     expect(phone().says({ guest_ms: 5_000, battery_cell: false })).toBeNull();
     const unasked = { ...emptyStatus(), battery_cell: true, battery_permille: 4, guest_ms: 5_000 };
-    expect(batteryNote(unasked, undefined)).toBeNull();
+    expect(batteryNote(unasked, unasked.guest_ms, undefined)).toBeNull();
   });
 
   it("keeps the same asking where a report changes nothing", () => {

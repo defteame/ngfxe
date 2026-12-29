@@ -16,8 +16,10 @@ const FOR_MS = 3000;
 export function useSlow(): number | null {
   const pct = useApp((s) => {
     const p = s.phone;
-    if (p?.state !== "running" || p.status.speed_pct === 0) return null;
-    return p.status.paused || p.status.fast || speedState(p.status) !== "slow" ? 100 : p.status.speed_pct;
+    const { speed_pct } = s.pulse;
+    if (p?.state !== "running" || speed_pct === 0) return null;
+    const { paused, fast } = p.status;
+    return speedState({ speed_pct, paused, fast }) === "slow" ? speed_pct : 100;
   });
   const [slow, setSlow] = useState(false);
   // a phone that stopped is asked anew

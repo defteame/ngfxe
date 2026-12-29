@@ -391,18 +391,19 @@ export function liveSlice(
     card(kind, []);
     if (!get().asks[kind].inUse) later(kind);
     // the host says it runs by naming it in the phone's status; a device the system keeps from the app never is
-    let last = get().phone?.status;
+    let last = get().pulse;
     let without = 0;
     const look = setInterval(() => {
-      const st = get().phone?.status;
+      const { phone, pulse } = get();
+      const st = phone?.status;
       const runs = (kind === "camera" ? st?.live_camera : st?.live_mic) != null;
       if (turn !== turns[kind] || get().asks[kind].state !== "live" || runs) {
         clearInterval(look);
         return;
       }
-      // no status since the last look: the system is still opening it
-      if (st === last) return;
-      last = st;
+      // no report since the last look (each brings a pulse of its own): the system is still opening it
+      if (pulse === last) return;
+      last = pulse;
       without += HOST_LOOK_MS;
       if (without < HOST_START_MS) return;
       clearInterval(look);

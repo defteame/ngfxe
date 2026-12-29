@@ -6,7 +6,8 @@
 // stage and the rest read only the scene. Which skin and views show is `./shown.ts`'s `shownSkin` and `./views.ts`'s
 // `shownViews`.
 
-import type { Face, PhoneStatus, Skin, SkinKind, SkinSide } from "../../core/types";
+import type { Face, Skin, SkinKind, SkinSide } from "../../core/types";
+import type { SteadyStatus } from "../status/pulse";
 import { SIDES, type Hit, type Scene } from "./scene";
 
 /** A view as the presenter offers it: its id, its side and its button's word, the poses it is shown in, and what it
@@ -42,7 +43,7 @@ export interface ItemProps {
   presenter: Presenter;
   scene: Scene;
   index: number;
-  status: PhoneStatus;
+  status: SteadyStatus;
 }
 
 /** The page's one interface to a skin. */

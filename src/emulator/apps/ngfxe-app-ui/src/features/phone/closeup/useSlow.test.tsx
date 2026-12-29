@@ -26,7 +26,7 @@ describe("the speed's sign", () => {
     const said = () => screen.getByRole("status").textContent;
     const at = (speed_pct: number, ms: number) => {
       act(() => {
-        h.store.setState((s) => ({ phone: s.phone && { ...s.phone, status: { ...s.phone.status, speed_pct } } }));
+        h.store.setState((s) => ({ pulse: { ...s.pulse, speed_pct } }));
       });
       act(() => {
         vi.advanceTimersByTime(ms);

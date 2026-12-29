@@ -75,6 +75,7 @@ import type { ThemeStage } from "@ngfxe/ui-tokens/theme";
 import { drawnAsLights } from "../model/status/wave";
 import { askAfter, startAsked } from "../model/status/emptyBattery";
 import { noticeSubject } from "../model/status/noticeSubject";
+import { NO_PULSE, pulseApart, settled } from "../model/status/pulse";
 import { emptyStatus, failed, notStarted, statusSeen } from "../model/status/status";
 import { relayBanner } from "../model/status/relayWords";
 import { unsavedOf } from "../model/status/storageWords";
@@ -245,6 +246,9 @@ export function tailOf(old: readonly string[], more: readonly string[], n: numbe
   return [...(old.length > room ? old.slice(-room) : old), ...more];
 }
 
+/** What stands beside the running phone before it has said anything, and once there is none. */
+const NOTHING_SAID = { pulse: NO_PULSE, phoneLog: [], phoneLinks: [] } satisfies Partial<AppState>;
+
 /** A phone the firmware reset by itself, once it has been started again. */
 export const RESET_BY_TOOL = "The phone restarted after a request from a PC tool.";
 export const RESET_ALONE = "The phone restarted after a reset.";
@@ -402,11 +406,13 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       return stageFor((k) => deps.prefs.get(k), productNow(), p !== null && signals(p.face.lights), stageRule());
     };
 
-    /** Changes the running phone, if there is one. */
-    const patchPhone = (patch: Partial<PhoneSession>) => {
+    /** Changes the running phone, if there is one, and at once what stands `beside` it. A patch that changes nothing
+     *  leaves the phone the object it is, so nothing is drawn again for it. */
+    const patchPhone = (patch: Partial<PhoneSession>, beside: Partial<AppState> = {}) => {
       const p = get().phone;
       if (!p) return;
-      set({ phone: { ...p, ...patch } });
+      const changes = (Object.keys(patch) as (keyof PhoneSession)[]).some((k) => !Object.is(p[k], patch[k]));
+      set(changes ? { ...beside, phone: { ...p, ...patch } } : beside);
       // a face known: the stage its phone shows (its lights, its model's choice)
       if (patch.face !== undefined) set({ stage: stageNow() });
     };
@@ -429,10 +435,10 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
     };
 
     // The session's log as the core sends it, taken in once a frame: at full speed the machine sends many `log` events
-    // a frame, each an update of the running phone's view, and under a burst the page fell behind until React gave up
-    // (#185). The lines wait here, bounded as the log is, and go into the store in one change at the next frame
-    // (`Deps.frame`); a change of the phone's state takes them first (a failure's view shows the lines before it), and
-    // a new session forgets the last one's.
+    // a frame, and under a burst a page that took each by itself fell behind until React gave up (#185). The lines wait
+    // here, bounded as the log is, and go into the store in one change at the next frame (`Deps.frame`); a change of the
+    // phone's state takes them first (a failure's view shows the lines before it), and a new session forgets the last
+    // one's.
     let logWaiting: string[] = [];
     let linksWaiting: string[] = [];
     let logQueued = false;
@@ -445,11 +451,11 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       const links = linksWaiting;
       logWaiting = [];
       linksWaiting = [];
-      const p = get().phone;
-      if (!p) return;
-      patchPhone({
-        log: tailOf(p.log, lines, LOG_TAIL),
-        ...(links.length > 0 ? { links: tailOf(p.links, links, LINK_TAIL) } : {}),
+      const { phone, phoneLog, phoneLinks } = get();
+      if (!phone) return;
+      set({
+        phoneLog: tailOf(phoneLog, lines, LOG_TAIL),
+        ...(links.length > 0 ? { phoneLinks: tailOf(phoneLinks, links, LINK_TAIL) } : {}),
       });
     };
     /** The images the library listed when an import of images began, each with its medium (null: none under way). */
@@ -564,15 +570,25 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       });
       core.on("status", (told) => {
         const status = statusSeen(told);
-        const p = get().phone;
-        const ask = p?.startAsk === undefined ? undefined : askAfter(p.face, p.status, status, p.startAsk);
+        const { phone: p, pulse: before } = get();
+        // what moves with every report apart from the phone, whose view is drawn from the rest
+        const [pulse, steady] = pulseApart(status);
+        const ask =
+          p?.startAsk === undefined
+            ? undefined
+            : askAfter(p.face, { ...p.status, guest_ms: before.guest_ms }, status, p.startAsk);
         // the position the machine is in: its lid moved, or a snapshot brought its own
         const pose = p && status.pose !== undefined && status.pose !== shownPose(p) ? status.pose : undefined;
-        patchPhone({
-          status,
-          ...(ask === undefined ? {} : { startAsk: ask }),
-          ...(pose === undefined ? {} : { pose }),
-        });
+        patchPhone(
+          {
+            status: settled(p?.status, steady),
+            // its clock went back: it is in a snapshot's past
+            ...(p && pulse.guest_ms < before.guest_ms ? { restores: p.restores + 1 } : {}),
+            ...(ask === undefined ? {} : { startAsk: ask }),
+            ...(pose === undefined ? {} : { pose }),
+          },
+          { pulse },
+        );
         const to = pose === undefined ? undefined : p?.face.poses[pose];
         // said as it moves; where the phone starts in it, its picture says it
         if (to !== undefined && p?.status.pose !== undefined) get().showNotice({ text: poseWords(to), error: false });
@@ -628,6 +644,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           if (taken.ended) diag.saves.push({ at: diagNow(), key: gone, how: "elsewhere" });
           set({
             phone: null,
+            ...NOTHING_SAID,
             dialog: null,
             route: "home",
             stage: stageFor((k) => deps.prefs.get(k), null, false, stageRule()),
@@ -917,6 +934,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       report: null,
       lastImport: null,
       phone: null,
+      ...NOTHING_SAID,
       closing: false,
       notice: null,
       oldSnapshot: null,
@@ -1262,10 +1280,9 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
             started: { camera: options.camera, mic_file: options.mic_file },
             face: panel.face,
             folder: "",
-            status: emptyStatus(),
+            status: pulseApart(emptyStatus())[1],
+            restores: 0,
             state: "opening",
-            log: [],
-            links: [],
             rewind: null,
             // the options' size until the view has measured the stage (its first frame is laid out at the size's)
             scale: options.scale === 0 ? 1 : clampScale(options.scale),
@@ -1275,6 +1292,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
             session: ++sessions,
             startAsk: startAsked(from),
           },
+          ...NOTHING_SAID,
           starting: null,
         });
         await openIt(k, options, from);
@@ -1333,10 +1351,9 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           phone: {
             ...p,
             started: { camera: options.camera, mic_file: options.mic_file },
-            status: emptyStatus(),
+            status: pulseApart(emptyStatus())[1],
+            restores: 0,
             state: "opening",
-            log: [],
-            links: [],
             rewind: null,
             popPortNext: null,
             session: ++sessions,
@@ -1344,6 +1361,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
             options,
             photo: photoShown(p.face, options.look, options.skin),
           },
+          ...NOTHING_SAID,
         });
         await openIt(p.key, options, from, left);
       },
@@ -1586,6 +1604,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         if (note !== undefined) closedWords = { text: `${closedWords.text}. ${note}`, error: true };
         set({
           phone: null,
+          ...NOTHING_SAID,
           dialog: null,
           notice: null,
           oldSnapshot: null,

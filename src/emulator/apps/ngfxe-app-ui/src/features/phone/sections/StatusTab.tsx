@@ -30,8 +30,11 @@ const TONE: Record<StatusRow["tone"], string> = {
 function StatusRows({ phone }: { phone: PhoneSession }) {
   const relay = useApp((s) => s.gateway?.health ?? null);
   const dsp = useApp((s) => s.dsp);
-  const dark = batteryNote(phone.status, phone.startAsk) !== null;
-  const rows = statusRows(phone.status, relay, asked(pageFlags(), "core.second"), dark, failed(phone.state));
+  // the rows show the pulse too: these alone are drawn with every report
+  const pulse = useApp((s) => s.pulse);
+  const dark = batteryNote(phone.status, pulse.guest_ms, phone.startAsk) !== null;
+  const status = { ...phone.status, ...pulse };
+  const rows = statusRows(status, relay, asked(pageFlags(), "core.second"), dark, failed(phone.state));
   return (
     <KeyValueList>
       {rows.map((r) => (

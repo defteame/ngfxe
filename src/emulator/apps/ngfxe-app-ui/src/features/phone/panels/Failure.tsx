@@ -25,6 +25,13 @@ import { failureText, notStarted, oldSnapshot } from "../../../model/status/stat
 import { snapshotName } from "../../../model/library/words";
 import { beforeWords } from "../../../model/status/failureWords";
 
+/** The end of the emulator's log, or the `lines` given in its place. */
+function LogEnd({ height, lines }: { height: "short" | "tall"; lines: readonly string[] | undefined }) {
+  const log = useApp((s) => s.phoneLog);
+  const tail = (lines ?? log.slice(-30)).join("\n");
+  return <CodeBlock height={height}>{tail === "" ? "(nothing)" : tail}</CodeBlock>;
+}
+
 export function Failure() {
   const store = useAppStore();
   const phone = useApp((s) => s.phone);
@@ -54,7 +61,6 @@ export function Failure() {
   // a start refused for the camera's picture: the core's lines, which the log shows under the page's own words
   const camera =
     typeof phone.state === "object" && "camera_refused" in phone.state ? phone.state.camera_refused : undefined;
-  const tail = (camera ?? phone.log.slice(-30)).join("\n");
   return (
     <Dialog
       open
@@ -153,7 +159,7 @@ export function Failure() {
         {refused && camera === undefined ? null : (
           <section className="flex flex-col gap-1" aria-label="Log">
             <SectionLabel>Log</SectionLabel>
-            <CodeBlock height={short ? "short" : "tall"}>{tail === "" ? "(nothing)" : tail}</CodeBlock>
+            <LogEnd height={short ? "short" : "tall"} lines={camera} />
           </section>
         )}
       </div>

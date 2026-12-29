@@ -12,8 +12,9 @@ import { Fragment } from "react";
 import { slotsIn } from "@ngfxe/ui-kit/registry";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { BarSep } from "../../chrome";
-import type { PhoneStatus, DspMode } from "../../../core/types";
+import type { DspMode } from "../../../core/types";
 import type { BarShape } from "../../../shared/layout/shell";
+import type { SteadyStatus } from "../../../model/status/pulse";
 import type { SoundOut } from "../../../model/status/status";
 import { METERS, type Meter, type MeterPlace, type MeterProps } from "../registry/meters";
 
@@ -40,7 +41,7 @@ export function StatusItems({
   column = false,
   meters = METERS,
 }: {
-  status: PhoneStatus;
+  status: SteadyStatus;
   dsp: DspMode;
   shape: BarShape;
   sound?: SoundOut;

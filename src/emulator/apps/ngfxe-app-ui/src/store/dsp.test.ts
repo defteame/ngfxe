@@ -76,8 +76,8 @@ describe("the DSP", () => {
     const p = h.store.getState().phone;
     expect(p).not.toBeNull();
     if (!p) return;
-    const title = (status: Partial<PhoneStatus>, state: PhoneState = "running") =>
-      titleOf(p.face.title, { state, status: { ...p.status, ...status } });
+    const title = (now: Pick<PhoneStatus, "speed_pct" | "paused">, state: PhoneState = "running") =>
+      titleOf(p.face.title, { state, status: now }, now.speed_pct);
     expect(title({ speed_pct: 24, paused: false })).toBe(`${phoneTitle(p.face.title)} · 24 %`);
     // the core's title in the page's words: the em dash, not the program's name at its head
     expect(phoneTitle("ngfxe -- Nokia 6220 (RH-20) -- RH-20 V a4.08")).toBe("Nokia 6220 (RH-20) — RH-20 V a4.08");

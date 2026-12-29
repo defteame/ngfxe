@@ -34,7 +34,7 @@ import { useSections, useSectionShown } from "../menu/useSections";
 import { sectionOf, sheetTabs } from "../registry/sections";
 import { PlacedItems } from "./PlacedItems";
 import { SheetClose } from "./SheetClose";
-import { phoneState, STATE_TONE } from "./phoneState";
+import { STATE_TONE, usePhoneState } from "./phoneState";
 
 /** The sheet's detents: part of the window (its head, tabs and the section's top) and all of it; on a sideways window,
  *  all of it alone. */
@@ -60,7 +60,7 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
     if (wide && form && open) store.getState().setSheet(false);
   }, [store, wide, form, open]);
   const section = useSectionShown();
-  const name = useApp((s) => phoneName(s, phone.key));
+  const title = useApp((s) => phoneName(s, phone.key) ?? titleOf(phone.face.title, phone, s.pulse.speed_pct));
   const tabs = sheetTabs(useSections());
   const tab = tabs.some((t) => t.id === section);
   // the tab shown before a sub-page (a section from the ⋯): where its way back goes
@@ -68,8 +68,7 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
   if (tab && lastTab !== section) setLastTab(section);
   const back = sectionOf(lastTab);
   const [more, setMore] = useState(false);
-  const title = name ?? titleOf(phone.face.title, phone);
-  const state = phoneState(phone);
+  const state = usePhoneState(phone);
   /** What a head action opens, opened as the sheet closes (one overlay at a time). */
   const then = (f: () => void) => () => {
     store.getState().setSheet(false);

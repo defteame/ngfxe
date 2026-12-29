@@ -35,11 +35,11 @@ import { createContext, useContext, useEffect, useMemo, useRef, type MouseEvent,
 
 import { byFinger, FingerPress, HOLD_AFTER_MS } from "@ngfxe/ui-kit/tap";
 import { pointOf } from "@ngfxe/ui-kit/frame";
-import type { PhoneStatus } from "../../core/types";
 import type { Hands } from "../../model/input/latch";
 import type { Pen, PenPlace } from "../../model/input/pen";
 import { Rock } from "../../model/input/rock";
 import type { NavDown } from "../../model/skin/nav";
+import type { SteadyStatus } from "../../model/status/pulse";
 import { keyDown } from "../../model/status/status";
 import { useAppStore } from "../../store/context";
 
@@ -111,7 +111,7 @@ export function usePhoneUi(): PhoneUi {
 /** Whether a key is drawn down: a pointer holds it, or the machine has it down. The navigation key's under a pointer
  *  that rocks it are the pointer's alone: the machine lets go of the last direction a moment later (much later on a
  *  slow phone), and two would show down. */
-export function isShownDown(ui: Pick<PhoneUi, "held" | "rocked">, status: PhoneStatus, key: number): boolean {
+export function isShownDown(ui: Pick<PhoneUi, "held" | "rocked">, status: SteadyStatus, key: number): boolean {
   return ui.held.has(key) || (keyDown(status, key) && !ui.rocked.has(key));
 }
 

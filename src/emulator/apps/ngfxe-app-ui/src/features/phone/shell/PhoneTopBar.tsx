@@ -37,7 +37,7 @@ import { PlacedItems } from "./PlacedItems";
 import { StatusBadge } from "@ngfxe/ui-kit/components/status";
 import { HeldBadge } from "./HeldBadge";
 import { nameShows } from "./nameRoom";
-import { phoneState, STATE_TONE } from "./phoneState";
+import { STATE_TONE, usePhoneState } from "./phoneState";
 import { bandOf, useToastBand } from "../stage/toastBands";
 import type { ToastBox } from "@ngfxe/ui-kit/components/sonner";
 import { boxOf } from "@ngfxe/ui-kit/frame";
@@ -48,7 +48,7 @@ const GIVE_WAY = 8;
 
 /** Running, Paused, Starting or Stopped by a failure, as a badge beside the phone's name. */
 function StatePill({ phone }: { phone: PhoneSession }) {
-  const words = phoneState(phone);
+  const words = usePhoneState(phone);
   return (
     <StatusBadge tone={STATE_TONE[words]} className="shrink-0" data-phone-state={words}>
       {words}
@@ -107,7 +107,7 @@ const MenuToggle = memo(function MenuToggle({ shown }: { shown: boolean }) {
  *  badge alone, carrying the click and the name). */
 function Name({ phone, shows }: { phone: PhoneSession; shows: boolean }) {
   const store = useAppStore();
-  const title = titleOf(phone.face.title, phone);
+  const title = useApp((s) => titleOf(phone.face.title, phone, s.pulse.speed_pct));
   const name = useApp((s) => phoneName(s, phone.key));
   const label = name ?? title;
   const pill = <StatePill phone={phone} />;

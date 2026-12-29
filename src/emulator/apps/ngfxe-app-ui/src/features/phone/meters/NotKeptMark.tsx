@@ -7,14 +7,14 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import { interactive } from "@ngfxe/ui-kit/components/interactive";
 import { Badge } from "@ngfxe/ui-kit/components/badge";
 
-import type { PhoneStatus } from "../../../core/types";
+import type { SteadyStatus } from "../../../model/status/pulse";
 import { unsavedOf, unsavedWords } from "../../../model/status/storageWords";
 import { hostCan } from "../../../store/can";
 import { useApp, useAppStore } from "../../../store/context";
 
 /** The phone's state not kept (`why`: the storage's words): a mark on the bar while it lasts. Its title says why and
  *  what keeps a moment; tapped or clicked, a notice says the same (a finger has no title). */
-export function NotKeptMark({ status }: { status: PhoneStatus }) {
+export function NotKeptMark({ status }: { status: SteadyStatus }) {
   const store = useAppStore();
   const files = useApp((s) => hostCan(s, "host_files"));
   const unsaved = unsavedOf(status, false);

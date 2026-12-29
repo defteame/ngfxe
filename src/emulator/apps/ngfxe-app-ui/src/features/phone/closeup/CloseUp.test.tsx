@@ -342,8 +342,8 @@ describe("a phone that is off while its processors run on", () => {
     await new Promise((done) => setTimeout(done, 1700));
     click("select");
     expect(await screen.findByText("The phone is off.")).toBeInTheDocument();
-    const p = h.store.getState().phone;
-    expect(p === null ? null : phoneState(p)).toBe("Off");
+    const { phone: p, pulse } = h.store.getState();
+    expect(p === null ? null : phoneState(p, pulse.guest_ms)).toBe("Off");
     await userEvent.setup().click(screen.getByRole("button", { name: "Switch it on" }));
     await waitFor(
       () => {

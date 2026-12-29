@@ -8,11 +8,11 @@
 
 import { useEffect, useRef } from "react";
 
-import type { PhoneStatus } from "../../../core/types";
 import { useCore } from "../../../store/context";
 import { letGoAll, usePhoneUi } from "../PhoneUi";
 import type { Presenter } from "../../../model/skin/presenter";
 import type { Scene } from "../../../model/skin/scene";
+import type { SteadyStatus } from "../../../model/status/pulse";
 import { Stage } from "./Stage";
 import styles from "../face/Face.module.css";
 import { Item } from "../face/Item";
@@ -39,7 +39,7 @@ export function sayShown(presenter: Presenter, scene: Scene): () => void {
 interface SceneViewProps {
   presenter: Presenter;
   scene: Scene;
-  status: PhoneStatus;
+  status: SteadyStatus;
 }
 
 export function SceneView({ presenter, scene, status }: SceneViewProps) {

@@ -24,7 +24,9 @@ export function EmptyBattery({
   onPlugged: () => void;
 }) {
   const store = useAppStore();
-  const note = useApp((s) => (s.phone?.state === "running" ? batteryNote(s.phone.status, s.phone.startAsk) : null));
+  const note = useApp((s) =>
+    s.phone?.state === "running" ? batteryNote(s.phone.status, s.pulse.guest_ms, s.phone.startAsk) : null,
+  );
   const face = useApp((s) => s.phone?.face);
   if (note === null || covered || face === undefined) return null;
   const plug = note === "empty" ? plugCharger(face) : null;

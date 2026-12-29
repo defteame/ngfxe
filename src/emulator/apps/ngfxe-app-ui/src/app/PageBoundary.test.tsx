@@ -70,7 +70,7 @@ const runningPhone = (h: Harness) => {
   return p;
 };
 /** The running phone's own clock, ms. */
-const clock = (h: Harness) => h.store.getState().phone?.status.guest_ms ?? 0;
+const clock = (h: Harness) => h.store.getState().pulse.guest_ms;
 /** Home drawn, with no card. */
 const atHome = (h: Harness) => {
   expect(screen.queryByRole("alert")).toBeNull();

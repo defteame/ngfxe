@@ -8,6 +8,7 @@ import { statusLine } from "../options/internet";
 import { callWords, callsOf } from "./calls";
 import { LEFT_OUT_ROW } from "./leftOutWords";
 import { SPEED } from "./meterWords";
+import type { SteadyStatus } from "./pulse";
 import { relayStatus } from "./relayWords";
 import { NO_OUTPUT, TAP_FOR_SOUND } from "./heldWords";
 
@@ -167,7 +168,7 @@ const HOOK_WORDS = { none: "No headset", down: "Held down", up: "Up" } as const;
 /** A connector's state: lit or not, and its words; undefined for a key that is no connector. `button`: what is plugged
  *  in has a button for the headset's button to press (`buttonIn`). */
 export function plugState(
-  s: PhoneStatus,
+  s: SteadyStatus,
   name: string,
   button = s.headset,
 ): { on: boolean; words: string } | undefined {
@@ -223,7 +224,7 @@ const UNHEARD: Readonly<Record<Exclude<SoundOut, "on" | "held">, readonly [value
 /** The status bar's indicators: screen light, keypad light, vibra, sound; a phone that is off lights none. The sound
  *  shows what the phone plays and, where it is not heard (`out`), that it is off or held and how to hear it (a tap
  *  under touch, `touch`; a click elsewhere): a silent phone with its sound on is not muted. */
-export function indicators(s: PhoneStatus, out: SoundOut = "on", touch = false): Indicator[] {
+export function indicators(s: SteadyStatus, out: SoundOut = "on", touch = false): Indicator[] {
   const on = s.powered;
   const off = on ? "" : " (the phone is off)";
   const light = (kind: "light" | "keys", name: string, level: number): Indicator => {

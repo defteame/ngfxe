@@ -30,7 +30,10 @@ export function TurnControl({ phone, from, label }: { phone: string; from: numbe
           startTurn(phone, from, {
             heading: sensor("heading"),
             turn: turns ? sensor("turn") : undefined,
-            clock: () => store.getState().phone?.status.guest_ms ?? null,
+            clock: () => {
+              const s = store.getState();
+              return s.phone === null ? null : s.pulse.guest_ms;
+            },
           });
         }}
       >

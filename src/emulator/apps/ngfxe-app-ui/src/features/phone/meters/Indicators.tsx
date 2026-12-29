@@ -14,8 +14,8 @@ import {
 } from "lucide-react";
 import { memo } from "react";
 
-import type { PhoneStatus } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
+import type { SteadyStatus } from "../../../model/status/pulse";
 import { indicators, type Indicator, type SoundOut } from "../../../model/status/status";
 import { useTouch } from "../../../shared/layout/touch";
 import { MeterItem, TONE } from "./MeterItem";
@@ -51,7 +51,7 @@ export const Indicators = memo(
     out = "on",
     only,
   }: {
-    status: PhoneStatus;
+    status: SteadyStatus;
     levels: boolean;
     out?: SoundOut;
     /** The indicators shown, where not all four are (the phone's status line: the sound alone). */

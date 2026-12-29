@@ -6,9 +6,10 @@
 
 import { NativeSelect, NativeSelectOption } from "@ngfxe/ui-kit/components/native-select";
 
-import type { Face, PhoneStatus } from "../../core/types";
+import type { Face } from "../../core/types";
 import { accessoryWords, popPortChoices } from "../../model/options/connectorWords";
 import { type PopPortOptions, popPortChoiceOf, popPortNow, popPortOptions } from "../../model/options/plugs";
+import type { SteadyStatus } from "../../model/status/pulse";
 import { useApp, useAppStore } from "../../store/context";
 
 /** The Pop-Port's choice; `now`: the running phone's status (its choice plugs and pulls), else `onSet` takes the
@@ -26,7 +27,7 @@ export function PopPortChoice({
   name?: string;
   face: Face;
   options: PopPortOptions;
-  now: PhoneStatus | null;
+  now: SteadyStatus | null;
   onSet?: (o: PopPortOptions) => void;
 }) {
   const store = useAppStore();

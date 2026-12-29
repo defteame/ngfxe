@@ -9,9 +9,9 @@ import type { ReactNode } from "react";
 import { toast as sonner, type ToastT } from "sonner";
 import { onTestFinished, vi } from "vitest";
 
-import { createMockCore, type MockOptions } from "../core/mock";
+import { createMockCore, type DemoCore, type MockOptions } from "../core/mock";
 import { NO_FEEL, type Feel, type Haptics } from "../core/haptics";
-import type { Core, Download } from "../core/types";
+import type { Core, CoreEventName, CoreEvents, Download, PhoneStatus } from "../core/types";
 import type { ThemeStage } from "@ngfxe/ui-tokens/theme";
 import { RELEASE_STAGE } from "../model/stage/rule";
 import type { PhoneUi } from "../features/phone/PhoneUi";
@@ -169,6 +169,32 @@ export async function started(
   return { core, store, deps };
 }
 
+/** The demo core with its events in the test's hand too: `emit` tells the page one, as the core's worker would. */
+export function handCore(opts: MockOptions = { tickMs: 20 }): {
+  core: DemoCore;
+  emit: <K extends CoreEventName>(event: K, payload: CoreEvents[K]) => void;
+} {
+  const core = createMockCore(opts);
+  const told = new Map<CoreEventName, ((payload: unknown) => void)[]>();
+  const on = ((event: CoreEventName, f: (payload: unknown) => void) => {
+    told.set(event, [...(told.get(event) ?? []), f]);
+    return core.on(event, f);
+  }) as Core["on"];
+  return {
+    core: { ...core, on },
+    emit: (event, payload) => {
+      for (const f of told.get(event) ?? []) f(payload);
+    },
+  };
+}
+
+/** A report of the running phone as it was last told, but for `now`. */
+export function reportOf(h: Harness, now: Partial<PhoneStatus>): PhoneStatus {
+  const { phone, pulse } = h.store.getState();
+  if (phone === null) throw new Error("no phone runs");
+  return { ...phone.status, ...pulse, ...now };
+}
+
 /** A started store with its phone `key` (none: the store's selected one) powered on and running; no page rendered. */
 export async function runningStore(
   key?: string,
@@ -195,14 +221,13 @@ export function renderIn(h: Harness, ui: ReactNode) {
   );
 }
 
-/** The running phone's own time on by `ms` (its status's guest time: a demo phone held still, `still`, is the test's to
+/** The running phone's own time on by `ms` (its pulse's guest time: a demo phone held still, `still`, is the test's to
  *  move), the page's fake timers by `slower` times as much, a tenth of a second at a time. */
 export function guestRuns(h: Harness, ms: number, slower = 1): void {
   const n = Math.max(1, Math.ceil((ms * slower) / 100));
   for (let i = 0; i < n; i++) {
     act(() => {
-      const p = h.store.getState().phone;
-      if (p) h.store.setState({ phone: { ...p, status: { ...p.status, guest_ms: p.status.guest_ms + ms / n } } });
+      h.store.setState(({ pulse }) => ({ pulse: { ...pulse, guest_ms: pulse.guest_ms + ms / n } }));
       vi.advanceTimersByTime((ms * slower) / n);
     });
   }

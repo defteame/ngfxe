@@ -565,9 +565,11 @@ export function StageArea({
   const [touchAreas] = useState(touchAreasAsked);
   // a scene larger than the stage (a size chosen) scrolls; one within it has its box's overhang (the picture's ground)
   // cut at the stage's edges, so nothing scrolls
-  const stands = standsIn(scene, room);
+  const { stands, over } = useMemo(
+    () => ({ stands: standsIn(scene, room), over: overhang(scene, room) }),
+    [scene, room],
+  );
   const larger = !stands.x || !stands.y;
-  const over = overhang(scene, room);
   // the float shape shown: the first that leaves the keys and screens clear (none: the smallest); the handle apart
   const clearAt = larger ? 0 : corners.findIndex((set) => allClear(scene, room, set));
   const chosen = clearAt < 0 ? corners.length - 1 : clearAt;

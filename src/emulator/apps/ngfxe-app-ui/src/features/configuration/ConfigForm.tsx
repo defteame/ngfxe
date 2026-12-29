@@ -63,7 +63,6 @@ import type {
   DspMode,
   Face,
   PhoneOptions,
-  PhoneStatus,
   SimChoice,
 } from "../../core/types";
 import { GUIDE_URL } from "../../model/guide/quickGuide";
@@ -128,6 +127,7 @@ import { fitScale, floatingSets } from "../../model/skin/scene";
 import { defaultPhoto, presenterFor } from "../../model/skin/shown";
 import { fitTimes, realNear } from "../../model/skin/size";
 import { shownViews, ticked } from "../../model/skin/views";
+import type { SteadyStatus } from "../../model/status/pulse";
 import { wordsOf } from "../../model/status/sensorWords";
 import { whoseDevices } from "../../model/status/whoseWords";
 import { chromeInset, toastLaneSizes, useFloaters, useFloatProfile, useStageKeep } from "../../shared/layout/occluders";
@@ -411,7 +411,7 @@ interface ConfigFormProps {
   /** The flash image it is made from, by key: the DSP row says where it does not run fully with the DSP chosen. */
   image?: string | null | undefined;
   /** The running phone's status (its connectors), in `running` mode. */
-  status?: PhoneStatus | null | undefined;
+  status?: SteadyStatus | null | undefined;
   /** The options waiting for the restart (`running`). */
   waiting?: ReadonlySet<string> | undefined;
   /** More rows of this browser's choices at the end of *Look and feel* (the running phone's stage). */

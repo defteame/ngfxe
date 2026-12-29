@@ -295,9 +295,9 @@ export function testState(s: AppState, core: Core): unknown {
           display_light: p.status.display_light,
           keypad_light: p.status.keypad_light,
           keys_down: p.status.keys_down,
-          steps: p.status.steps,
-          guest_ms: p.status.guest_ms,
-          speed_pct: p.status.speed_pct,
+          steps: s.pulse.steps,
+          guest_ms: s.pulse.guest_ms,
+          speed_pct: s.pulse.speed_pct,
           // the network and the call as the status has them
           net: p.status.net,
           call: p.status.call,
@@ -327,9 +327,9 @@ export function testState(s: AppState, core: Core): unknown {
     notice: s.notice,
     keys: s.keyLog,
     downloads: s.downloads,
-    log: p?.log.slice(-40) ?? [],
+    log: s.phoneLog.slice(-40),
     // the host links' own lines (as the session prints them: `FBUS client 127.0.0.1:N connected at step N`, `IR   client gone at step N`)
-    links: p?.links ?? [],
+    links: s.phoneLinks,
     keymap: s.keymap ? { errors: s.keymap.errors, bound: s.keymap.bound } : null,
     // where the app is (Home, a model's page, a new phone's), the phones and firmware images, each phone's snapshots,
     // what waits for the running phone's restart, the builds
@@ -448,7 +448,7 @@ export function testState(s: AppState, core: Core): unknown {
           }
         : null,
       preview: s.preview ? previewFigures(s.preview) : null,
-      mic_level: p?.status.mic_level ?? 0,
+      mic_level: s.pulse.mic_level,
     },
     // the install queue: each item's title, route and stage, in words as the panel says them
     content: {
@@ -670,7 +670,7 @@ export function installTestHooks(store: AppStore, core: Core, haptics?: Haptics)
         what,
         on: st[what],
         first: was === null,
-        guest_ms: st.guest_ms,
+        guest_ms: s.pulse.guest_ms,
         at: performance.now(),
         ...pacing(core.debugState()),
       });

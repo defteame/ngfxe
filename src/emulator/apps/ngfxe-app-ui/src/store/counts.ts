@@ -75,8 +75,8 @@ export function watchCounts(store: StoreApi<AppState>, core: Core, d: CountsDeps
     }),
     // each second a phone runs, unpaused: its band of real time
     d.every(1000, () => {
-      const p = store.getState().phone;
-      if (on() && p !== null && p.state === "running" && !p.status.paused) tally.second(p.status.speed_pct);
+      const { phone: p, pulse } = store.getState();
+      if (on() && p !== null && p.state === "running" && !p.status.paused) tally.second(pulse.speed_pct);
     }),
     d.every(REPORT_EVERY_MS, () => {
       send(false);

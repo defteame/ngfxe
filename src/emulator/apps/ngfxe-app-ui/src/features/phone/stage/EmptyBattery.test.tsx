@@ -106,9 +106,9 @@ describe("the note of an empty battery", () => {
   it("isn't there for a phone that starts", async () => {
     // held still three seconds of its time after its start, longer than one may be dark on its way up
     const h = await runningPhone(KEY, { mock: { still: true } });
-    const status = h.store.getState().phone?.status;
-    expect(status?.powered).toBe(true);
-    expect(status?.guest_ms).toBeGreaterThan(DARK_MS);
+    const { phone, pulse } = h.store.getState();
+    expect(phone?.status.powered).toBe(true);
+    expect(pulse.guest_ms).toBeGreaterThan(DARK_MS);
     expect(note()).toBeNull();
   });
 });

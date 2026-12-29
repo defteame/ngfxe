@@ -136,12 +136,12 @@ describe("the pace toggled while the core's statuses lag", () => {
     s.status(161, true);
     expect(paused(s)).toBe(false);
     s.status(161, false);
-    expect(s.store.getState().phone?.status).toMatchObject({ paused: false, guest_ms: 161 });
+    expect(s.store.getState()).toMatchObject({ phone: { status: { paused: false } }, pulse: { guest_ms: 161 } });
     // and the slice's end pauses the machine: the driver's wait sees it, and the machine has it
     toggle();
     s.status(221, true);
     expect(s.pace()).toEqual(["pause"]);
-    expect(s.store.getState().phone?.status).toMatchObject({ paused: true, guest_ms: 221 });
+    expect(s.store.getState()).toMatchObject({ phone: { status: { paused: true } }, pulse: { guest_ms: 221 } });
   });
 
   it("toggles full speed likewise", async () => {

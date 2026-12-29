@@ -879,5 +879,6 @@ What each UI breaks today stands in its baseline, and the list only shrinks.
 | a command of the page | one registration in `app/paletteCommands.tsx` (a key of its own: `PAGE_SCOPE`, `PAGE_KEYS`) | the palette, under its heading (`paletteCommands.test.ts`) |
 | a section of the running phone's menu | one row of `features/phone/registry/sections.ts` (its id in the store's `MENU_SECTIONS`) | the desktop's rail and panel, the phone sheet's tabs, the palette |
 | a meter of the running phone's status | one row of `features/phone/registry/meters.tsx` (its places: `bar`, `line`) | the desktop's status bar, the phone's status line (`shells.test.tsx`) |
+| a value of the phone's status that moves with every report, as its speed and time do | its name in `model/status/pulse.ts` (`Pulse`) | where a component asks the store for it alone (`useApp((s) => s.pulse.speed_pct)`); the phone's view isn't drawn again for it (`PhoneScreen.test.tsx`) |
 | a control of the stage | one row of `features/phone/registry/stage.tsx` (its places: `end`, `bar`, `aside`) | the bar's end, the phone's bar, a turned phone's corner, kept clear by *Fit* (`model/skin/scene.ts`) |
 | a difference between the shells | the shells' parts (`features/phone/shell/`), through `useShellLayout()` | that shell alone |

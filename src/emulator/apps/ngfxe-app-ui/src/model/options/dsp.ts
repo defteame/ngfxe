@@ -65,14 +65,12 @@ export function phoneTitle(title: string): string {
 
 /** `phone`'s title with how fast it runs: paused, or its speed in % of real time (none before it is measured, and none
  *  once the phone has failed). */
-export function titleOf(title: string, { state, status }: { state: PhoneState; status: PhoneStatus }): string {
-  const speed = failed(state)
-    ? ""
-    : status.paused
-      ? " · paused"
-      : status.speed_pct === 0
-        ? ""
-        : ` · ${status.speed_pct} %`;
+export function titleOf(
+  title: string,
+  { state, status }: { state: PhoneState; status: Pick<PhoneStatus, "paused"> },
+  speed_pct: number,
+): string {
+  const speed = failed(state) ? "" : status.paused ? " · paused" : speed_pct === 0 ? "" : ` · ${speed_pct} %`;
   return `${phoneTitle(title)}${speed}`;
 }
 

@@ -3,9 +3,9 @@
 
 import { memo } from "react";
 
-import type { PhoneStatus } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { networkWords } from "../../../model/status/meterWords";
+import type { SteadyStatus } from "../../../model/status/pulse";
 import { netOf } from "../../../model/status/status";
 import { MeterItem, TONE } from "./MeterItem";
 import { NetSign } from "./NetSign";
@@ -13,7 +13,7 @@ import { NetSign } from "./NetSign";
 /** The network: its live bars and the cell's name (cut short where long, whole in the tooltip). Opens Status. `cell`:
  *  with the name (a narrow bar has the bars alone). */
 export const NetworkMeter = memo(
-  function NetworkMeter({ status, cell }: { status: PhoneStatus; cell: boolean }) {
+  function NetworkMeter({ status, cell }: { status: SteadyStatus; cell: boolean }) {
     const words = networkWords(status);
     const net = netOf(status);
     const on = net === "registered";

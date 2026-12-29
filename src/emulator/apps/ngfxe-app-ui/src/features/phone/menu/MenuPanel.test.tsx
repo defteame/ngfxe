@@ -130,10 +130,10 @@ describe("the menu's rail and panel", () => {
       },
     });
     config.scrollTop = 300;
-    // a status report from the phone draws the section again: its place stays
+    // a report that says something new of the phone draws the section again: its place stays
     const drawn = h.store.getState().phone?.status;
     act(() => {
-      h.core.command({ cmd: "full_speed", on: false });
+      h.core.command({ cmd: "full_speed", on: true });
     });
     expect(h.store.getState().phone?.status).not.toBe(drawn);
     expect(scroller()).toBe(config);

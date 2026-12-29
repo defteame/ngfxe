@@ -15,6 +15,7 @@ import { networkWords, speedShort, speedWidest, speedWords } from "../../../mode
 import { StatusItems } from "../meters/StatusItems";
 import { BAR_HEIGHT } from "../../../shared/layout/barHeights";
 import { barShape } from "../../../shared/layout/shell";
+import { pulseApart } from "../../../model/status/pulse";
 import { emptyStatus, indicators, type SoundOut } from "../../../model/status/status";
 import { runningPhone } from "../../../test/app";
 import { QUIET_MS } from "../stage/docks";
@@ -58,10 +59,12 @@ async function items(
   sound: SoundOut = "on",
 ): Promise<HTMLElement> {
   const h = await started();
+  const [pulse, steady] = pulseApart({ ...ON, ...status });
+  h.store.setState({ pulse });
   const view = renderIn(
     h,
     <TooltipProvider>
-      <StatusItems status={{ ...ON, ...status }} dsp={dsp} shape={barShape(width)} sound={sound} />
+      <StatusItems status={steady} dsp={dsp} shape={barShape(width)} sound={sound} />
     </TooltipProvider>,
   );
   return must(view.container.querySelector<HTMLElement>("[data-meters]"));
@@ -84,7 +87,7 @@ describe("a phone that has failed", () => {
     const h = await phone();
     const meters = () => must(document.querySelector<HTMLElement>("[data-meters]"));
     act(() => {
-      h.store.setState((s) => ({ phone: s.phone && { ...s.phone, status: { ...s.phone.status, speed_pct: 100 } } }));
+      h.store.setState((s) => ({ pulse: { ...s.pulse, speed_pct: 100 } }));
     });
     expect(shown(meters().querySelector("[data-speed]"))).toBe("100 %");
     act(() => {
@@ -629,8 +632,8 @@ describe("the status bar's items and their states", () => {
         gateway: { health: { state: "unavailable", seconds: 34 }, internetOff: null, relayOff: null },
       });
     });
-    const status: PhoneStatus = {
-      ...ON,
+    const status = {
+      ...pulseApart(ON)[1],
       internet: { through: "ngfxe's relay", as_served: false, requests: 0, answered: 0, octets: 0, last_error: null },
     };
     for (const [width, words] of [

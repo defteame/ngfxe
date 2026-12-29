@@ -76,20 +76,34 @@ export const HEARD_MS = 1500;
 
 /** Whether the phone listens now: it says so (on demand), this device's microphone is live, or it heard something in
  *  the last HEARD_MS. */
-function useListening(s: Pick<PhoneStatus, "mic_in_use" | "live_mic" | "mic_level">): boolean {
+function useListening(s: Pick<PhoneStatus, "mic_in_use" | "live_mic">): boolean {
+  const hears = useApp((app) => app.pulse.mic_level > 0);
   const [heard, setHeard] = useState(false);
   // something heard: kept while it lasts and HEARD_MS after
-  if (s.mic_level > 0 && !heard) setHeard(true);
+  if (hears && !heard) setHeard(true);
   useEffect(() => {
-    if (!heard || s.mic_level > 0) return;
+    if (!heard || hears) return;
     const t = setTimeout(() => {
       setHeard(false);
     }, HEARD_MS);
     return () => {
       clearTimeout(t);
     };
-  }, [heard, s.mic_level]);
+  }, [heard, hears]);
   return s.mic_in_use || s.live_mic !== null || heard;
+}
+
+/** The level of what the phone hears. */
+function MicLevel() {
+  const level = useApp((s) => s.pulse.mic_level);
+  return (
+    <Level
+      className="ml-auto"
+      value={Math.round(levelFill(level) * 100) / 100}
+      label="What the microphone hears"
+      data-mic-level={level}
+    />
+  );
 }
 
 /** A preview's pixels (RGB888 in base64) as an image's (RGBA). */
@@ -351,15 +365,8 @@ export function MediaInputs({ phone }: { phone: PhoneSession }) {
             {micLine}
             {s.live_mic !== null ? <Badge variant="live">LIVE</Badge> : null}
             {s.live_mic === null && o.mic_file === "" ? <CreditsLink /> : null}
-            {/* the level of what the phone hears, while it listens */}
-            {listening ? (
-              <Level
-                className="ml-auto"
-                value={Math.round(levelFill(s.mic_level) * 100) / 100}
-                label="What the microphone hears"
-                data-mic-level={s.mic_level}
-              />
-            ) : null}
+            {/* while it listens */}
+            {listening ? <MicLevel /> : null}
           </p>
         ) : null}
         {micWaits ? <RestartBar inline /> : null}

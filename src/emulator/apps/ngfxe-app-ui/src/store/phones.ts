@@ -609,7 +609,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       if (p.status.paused) get().phoneCommand({ cmd: "resume" });
       get().pressPower();
       const t0 = Date.now();
-      const g0 = p.status.guest_ms;
+      const g0 = get().pulse.guest_ms;
       // the machine's time as last seen, and when it last moved
       let g = g0;
       let movedAt = t0;
@@ -617,8 +617,9 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         const now = get().phone;
         if (now?.session !== p.session || !now.status.powered) break;
         const t = Date.now();
-        if (now.status.guest_ms !== g) {
-          g = now.status.guest_ms;
+        const { guest_ms } = get().pulse;
+        if (guest_ms !== g) {
+          g = guest_ms;
           movedAt = t;
         }
         if (!switchOffWaits(g - g0, t - movedAt, t - t0)) break;
@@ -646,7 +647,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
           return;
         }
         const on = !p.status.telephone;
-        const telephoneTo = { on, since: p.status.guest_ms };
+        const telephoneTo = { on, since: get().pulse.guest_ms };
         set((s) => (s.phone === null ? {} : { phone: { ...s.phone, telephoneTo } }));
         get().showNotice({ text: telephoneTurns(on), error: false });
         return;
@@ -657,7 +658,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       }
       // with its charger in, a phone that is off has power too: whether it is on, and takes the key yet, its status
       // doesn't say
-      if (p.status.powered && !p.status.charger) set({ phone: { ...p, poweringOff: p.status.guest_ms } });
+      if (p.status.powered && !p.status.charger) set({ phone: { ...p, poweringOff: get().pulse.guest_ms } });
       else get().showNotice({ text: "Power key held", error: false });
     },
 

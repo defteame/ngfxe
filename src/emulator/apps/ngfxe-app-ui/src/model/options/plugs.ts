@@ -5,7 +5,8 @@
 // menu or the phone's keys) is kept in its options, and the core puts it back at the next start from memory or image (a
 // snapshot holds its own).
 
-import type { Face, PhoneOptions, PhoneStatus } from "../../core/types";
+import type { Face, PhoneOptions } from "../../core/types";
+import type { Pulse, SteadyStatus } from "../status/pulse";
 
 /** The plugs of a phone's options. */
 type Plugs = Pick<PhoneOptions, "charger" | "headset" | "usb_cable" | "sim_holder" | "pop_port">;
@@ -19,14 +20,14 @@ function popPortAt(face: Face): number {
 }
 
 /** The accessory on the Pop-Port's line now, by id (the status's `attached`), or "" for none. */
-export function onLine(face: Face, s: PhoneStatus): string {
+export function onLine(face: Face, s: SteadyStatus): string {
   const i = popPortAt(face);
   const a = i < 0 ? null : (s.attached[i] ?? null);
   return a !== null && face.connectors[i]?.options.some((o) => o.identified && o.id === a) === true ? a : "";
 }
 
 /** The plugs as the running phone has them. */
-export function plugsOf(face: Face, s: PhoneStatus): Plugs {
+export function plugsOf(face: Face, s: SteadyStatus): Plugs {
   return {
     charger: s.charger,
     headset: s.headset,
@@ -60,7 +61,7 @@ function samePlugs(a: Plugs, b: Plugs): boolean {
 /** What the options keep after the running phone's plugs went from `was` to `now`: the new plugs where they changed and
  *  differ from what is kept, else null. A status that did not move them keeps nothing, so the first reports (before the
  *  start restores the kept plugs) change nothing. */
-export function keptAfter(face: Face, was: PhoneStatus, now: PhoneStatus, kept: PhoneOptions): Plugs | null {
+export function keptAfter(face: Face, was: SteadyStatus, now: SteadyStatus, kept: PhoneOptions): Plugs | null {
   const before = plugsOf(face, was);
   const after = plugsOf(face, now);
   return samePlugs(before, after) || samePlugs(after, keptOf(kept)) ? null : after;
@@ -68,7 +69,7 @@ export function keptAfter(face: Face, was: PhoneStatus, now: PhoneStatus, kept: 
 
 /** Whether the accessory a plug key carries at a `kind` connector is in: by the status while the phone runs, else by
  *  the options. The Pop-Port's are its one choice (`popPortNow`, `popPortChoiceOf`). */
-export function pinIn(kind: string, s: PhoneStatus | null, o: PhoneOptions): boolean {
+export function pinIn(kind: string, s: SteadyStatus | null, o: PhoneOptions): boolean {
   switch (kind) {
     case "dc-jack":
       return s ? s.charger : o.charger;
@@ -121,7 +122,7 @@ export function popPortOptions(choice: string): PopPortOptions {
 
 /** The Pop-Port's choice as the running phone has it: the identified accessory on the line, else the basic headset or
  *  the USB cable where it is in. */
-export function popPortNow(face: Face, s: PhoneStatus): string {
+export function popPortNow(face: Face, s: SteadyStatus): string {
   const line = onLine(face, s);
   return line !== "" ? line : byKeyIn(s);
 }
@@ -129,7 +130,7 @@ export function popPortNow(face: Face, s: PhoneStatus): string {
 /** What takes the running phone's Pop-Port to `want` (each a toggle, the core's `plug`): `out`, what is there and not
  *  wanted, pulled out; `into`, what is put in once the port has been free for [[POP_PORT_FREE_MS]], or at once where
  *  nothing came out (null: nothing, or it is in already). */
-export function popPortSteps(face: Face, s: PhoneStatus, want: string): { out: string[]; into: string | null } {
+export function popPortSteps(face: Face, s: SteadyStatus, want: string): { out: string[]; into: string | null } {
   const line = onLine(face, s);
   const out: string[] = [];
   for (const a of BY_KEY) if (s[a.field] && want !== a.id) out.push(a.id);
@@ -150,7 +151,11 @@ export interface PopPortNext {
 
 /** What waits, after the running phone's `s`: `next` still (`since` as `s` shows the port free), or null once it is to be
  *  put in. */
-export function popPortWaits(face: Face, s: PhoneStatus, next: PopPortNext): PopPortNext | null {
+export function popPortWaits(
+  face: Face,
+  s: SteadyStatus & Pick<Pulse, "guest_ms">,
+  next: PopPortNext,
+): PopPortNext | null {
   if (popPortNow(face, s) !== "") return next;
   if (next.since === null) return { ...next, since: s.guest_ms };
   return s.guest_ms - next.since >= POP_PORT_FREE_MS ? null : next;
@@ -158,7 +163,7 @@ export function popPortWaits(face: Face, s: PhoneStatus, next: PopPortNext): Pop
 
 /** Whether the headset's button, the hook key, has something to press: the basic headset, or an identified accessory
  *  with a button of its own. */
-export function buttonIn(face: Face, s: PhoneStatus): boolean {
+export function buttonIn(face: Face, s: SteadyStatus): boolean {
   return s.headset || WITH_BUTTON.includes(onLine(face, s));
 }
 

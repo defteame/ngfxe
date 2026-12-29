@@ -40,7 +40,7 @@ import { FormRow, RowHelp } from "@ngfxe/ui-kit/components/form-row";
 import { RowButton, Rows } from "@ngfxe/ui-kit/components/list";
 import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
 import { StatusDot } from "@ngfxe/ui-kit/components/status";
-import type { Face, PhoneStatus, WindowCommand } from "../../../core/types";
+import type { Face, WindowCommand } from "../../../core/types";
 import { ADD_FILES, CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
 import { queueWords } from "../../../model/content/came";
 import { useFocusLost } from "../../../shared/lib/useFocusLost";
@@ -62,6 +62,7 @@ import { presenterFor } from "../../../model/skin/shown";
 import { shownPose, shownViews } from "../../../model/skin/views";
 import { holdHandlers, usePhoneUi } from "../PhoneUi";
 import { hangUps } from "../../../model/status/calls";
+import type { SteadyStatus } from "../../../model/status/pulse";
 import { keyDown, plugState } from "../../../model/status/status";
 import { BLUETOOTH_HEADSET, headsetWords } from "../../../model/options/connectorWords";
 import { buttonIn } from "../../../model/options/plugs";
@@ -84,7 +85,7 @@ const PLUG_ICONS: Readonly<Record<string, ComponentType>> = {
  *  row's pressed fill). A finger may be scrolling the menu, so the key's handlers follow the kit's rule
  *  (`holdHandlers`). Under the pointer it names its key in the status bar, and no longer once it goes with the pointer
  *  still on it (the section changed). */
-function PanelButton({ face, status, k }: { face: Face; status: PhoneStatus; k: PanelKey }) {
+function PanelButton({ face, status, k }: { face: Face; status: SteadyStatus; k: PanelKey }) {
   const core = useCore();
   const ui = usePhoneUi();
   const handlers = holdHandlers(core, ui, k.key, k.plug);

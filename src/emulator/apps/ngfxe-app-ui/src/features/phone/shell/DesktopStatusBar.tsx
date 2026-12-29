@@ -26,7 +26,7 @@ import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useBarFit } from "./useBarFit";
 import { heldHint, NO_OUTPUT } from "../../../model/status/heldWords";
 import { useTouch } from "../../../shared/layout/touch";
-import { phoneState } from "./phoneState";
+import { usePhoneState } from "./phoneState";
 import { rowBand, useToastBand } from "../stage/toastBands";
 
 /** How far the hint's words stand in while the menu's drawer stands over the bar's start: to the drawer's edge, beside
@@ -107,11 +107,13 @@ export function DesktopStatusBar({
   const bar = useRef<HTMLElement>(null);
   useToastBand("bottom", (rest) => rowBand(bar.current, bar.current, rest));
 
-  const state = phone ? phoneState(phone) : null;
+  const state = usePhoneState(phone);
   const out = phone ? soundOut(phone.status, phone.options.sound, soundHeld) : "on";
   // what the bar holds: the table's shape for the width, less what its room cannot hold (`./useBarFit.ts`), tried again
   // whole where what it holds may have grown (shape, state word, density, the meters' set, the digit count of growing
   // figures, never the figures themselves)
+  const clockLength = useApp((s) => clockText(s.pulse.guest_ms).length);
+  const stepsLength = useApp((s) => stepsShort(s.pulse.steps).length);
   const relay = phone?.status.internet != null && gateway !== null ? (relayItem(gateway)?.text ?? "") : "";
   const held = phone
     ? [
@@ -121,8 +123,8 @@ export function DesktopStatusBar({
         phone.status.live_camera,
         phone.status.live_mic,
         notKept(phone.status),
-        clockText(phone.status.guest_ms).length,
-        stepsShort(phone.status.steps).length,
+        clockLength,
+        stepsLength,
       ]
     : [];
   const shape = useBarFit(bar, table, JSON.stringify([table, density, relay, held]));

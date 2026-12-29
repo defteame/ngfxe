@@ -9,7 +9,7 @@ import { CircleAlertIcon, CloudOffIcon, HourglassIcon } from "lucide-react";
 import { memo } from "react";
 
 import { cn } from "@ngfxe/ui-kit/utils";
-import type { PhoneStatus } from "../../../core/types";
+import type { SteadyStatus } from "../../../model/status/pulse";
 import { relayItem } from "../../../model/status/relayWords";
 import { useApp } from "../../../store/context";
 import { MeterItem, TONE } from "./MeterItem";
@@ -18,7 +18,13 @@ const TONES = { warn: TONE.warn, dim: TONE.dim, error: "font-medium text-destruc
 const SIGNS = { warn: HourglassIcon, dim: CloudOffIcon, error: CircleAlertIcon } as const;
 
 /** The relay's state while a problem lasts, else null. `words`: its words beside the icon. */
-export const RelayMeter = memo(function RelayMeter({ status, words = true }: { status: PhoneStatus; words?: boolean }) {
+export const RelayMeter = memo(function RelayMeter({
+  status,
+  words = true,
+}: {
+  status: SteadyStatus;
+  words?: boolean;
+}) {
   const health = useApp((s) => s.gateway?.health ?? null);
   const item = status.internet != null && health !== null ? relayItem(health) : null;
   if (item === null || health === null) return null;

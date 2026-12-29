@@ -55,7 +55,6 @@ import type {
   PhoneCommand,
   PhoneOptions,
   PhoneState,
-  PhoneStatus,
   QueueCmd,
   HeadsetView,
   ReceivedView,
@@ -83,6 +82,7 @@ import type { TryFailure } from "../model/library/tryIt";
 import type { TryTable } from "../model/library/tryPhones";
 import type { ModelView } from "../model/library/views";
 import type { StartAsk } from "../model/status/emptyBattery";
+import type { Pulse, SteadyStatus } from "../model/status/pulse";
 import type { VibraMotor } from "../model/feel/motor";
 import type { LightsHub } from "../model/lights/lights";
 import type { LogBook } from "../model/log/book";
@@ -173,12 +173,12 @@ export interface PhoneSession {
   face: Face;
   /** Its folder, for people ("" until the core says). */
   folder: string;
-  status: PhoneStatus;
+  /** What it reports, without what moves with every report (`AppState.pulse`): the same object while it says the same. */
+  status: SteadyStatus;
+  /** How often this session went back to a snapshot: the core doesn't say so, its clock going back does. What the page
+   *  follows of the phone by itself starts anew with it (`../features/phone/closeup/caps.ts`). */
+  restores: number;
   state: PhoneState;
-  /** The tail of what the session printed. */
-  log: string[];
-  /** The host links' own lines (a client connected, gone), kept apart: the log's tail may have moved past them. */
-  links: string[];
   /** The rewind ring's capture its last failure left. */
   rewind: FailureCapture | null;
   /** The screen's scale shown, 1..`MAX_SCALE`: its size's (`../model/skin/size.ts`). */
@@ -1187,6 +1187,13 @@ export interface AppState
    *  null once that page is left, but for Home's going on to the page of a model it brought. */
   lastImport: { added: readonly string[]; report: ImportReport } | null;
   phone: PhoneSession | null;
+  /** What moves with every report of the running phone, apart from it (`../model/status/pulse.ts`), a new object with
+   *  each: ask for the one value shown (`useApp((s) => s.pulse.speed_pct)`). */
+  pulse: Pulse;
+  /** The tail of what the running phone's session printed; apart from it too, as it prints several times a second. */
+  phoneLog: readonly string[];
+  /** The host links' own lines in it (a client connected, gone), kept apart: the log's tail may have moved past them. */
+  phoneLinks: readonly string[];
   /** A phone was closed and the core is still writing its files (a snapshot or a screenshot just taken among them),
    *  which it says by listing the library again: a page reloaded meanwhile would lose them. */
   closing: boolean;

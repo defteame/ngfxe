@@ -173,7 +173,7 @@ describe("Phone content beside a running phone", () => {
     const { h, user } = await section();
     await open(user, /^Pictures/);
     await screen.findByRole("list", { name: "Files" });
-    const time = () => h.store.getState().phone?.status.guest_ms ?? 0;
+    const time = () => h.store.getState().pulse.guest_ms;
     const [rows, at] = [drawn.rows, time()];
     expect(rows).toBeGreaterThan(0);
     // ten reports and more
