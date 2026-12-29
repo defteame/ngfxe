@@ -62,6 +62,9 @@ final class PageHost {
 
     /** The next Back is the page's ({@link #back}), or Android's own. */
     void backIsThePages(boolean its);
+
+    /** The page has a phone running, for which the screen stays on, or none. */
+    void screen(boolean on);
   }
 
   final WebView web;
@@ -142,6 +145,12 @@ final class PageHost {
         break;
       case "!back away":
         owner.backIsThePages(false);
+        break;
+      case "!screen on":
+        owner.screen(true);
+        break;
+      case "!screen off":
+        owner.screen(false);
         break;
       default:
         Log.w(NgfxeApp.TAG, "the page said a word the shell does not know");

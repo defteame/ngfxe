@@ -525,7 +525,8 @@ The web view gives the page two objects, to this page's address alone. `ngfxeShe
 and carries a few words. `!bars away` and `!bars there` put Android's own bars away or bring them back: they are away
 from the app's first picture on, and the page brings them back when the person leaves *Full screen*. `!back page` and
 `!back away` say whether the next Back is the page's, which it is while the page has something to close; the shell then
-answers a Back with `!back`. Any other Back puts the app away.
+answers a Back with `!back`. Any other Back puts the app away. `!screen on` and `!screen off` say whether a phone runs:
+the device's screen then stays on until nobody has touched it for ten minutes.
 
 `ngfxeCore` carries the protocol (`@ngfxe/host-web`'s `android.ts`, the shell's `Bridge`):
 

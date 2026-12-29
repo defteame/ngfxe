@@ -76,8 +76,9 @@ export const ANDROID_CORE = "ngfxeCore";
 export const ANDROID_SHELL = "ngfxeShell";
 
 /** A word of the page's to the app's shell: whether Android's own bars (its status bar, its navigation bar) are away;
- *  whom Android's Back is for, the page or Android itself, which puts the app away. */
-export type ShellWord = "!bars away" | "!bars there" | "!back page" | "!back away";
+ *  whom Android's Back is for, the page or Android itself, which puts the app away; whether the device's screen stays on
+ *  by itself. */
+export type ShellWord = "!bars away" | "!bars there" | "!back page" | "!back away" | "!screen on" | "!screen off";
 
 /** The Android shell's own port, as the page has it. */
 interface ShellPort {

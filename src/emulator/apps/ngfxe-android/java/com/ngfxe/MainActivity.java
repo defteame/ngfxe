@@ -39,6 +39,9 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   private static final int DEATHS = 3;
   private static final long DEATHS_WITHIN_MS = 60_000;
 
+  /** The screen stays on for a running phone until nobody has touched the device for this long. */
+  private static final long SCREEN_ON_MS = 10 * 60_000;
+
   /**
    * What a debug build may be started with, by a test over the cable: a flash image to list, no sound, the device's
    * vibration (without it a debug build never vibrates, {@link PageHost#STILL}), the screen's rate in pictures a second,
@@ -64,6 +67,11 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   private boolean pageTakesBack;
 
   private final Runnable back = this::back;
+
+  /** A phone runs: the screen stays on ({@link #screen}). */
+  private boolean screenOn;
+
+  private final Runnable screenRests = () -> root.setKeepScreenOn(false);
 
   /** Android's bars are away, as from the start, unless the page says otherwise ({@link #bars}). */
   private boolean barsAway = true;
@@ -201,6 +209,7 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     super.onDestroy();
     if (Core.files == documents) Core.files = null;
     documents.close();
+    root.removeCallbacks(screenRests);
     if (page != null) page.close();
     page = null;
   }
@@ -229,11 +238,28 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     else moveTaskToBack(true);
   }
 
+  /** Android turns the screen off after its usual time again once no phone runs, and with it the app. */
+  @Override
+  public void screen(boolean on) {
+    screenOn = on;
+    root.setKeepScreenOn(on);
+    root.removeCallbacks(screenRests);
+    if (on) root.postDelayed(screenRests, SCREEN_ON_MS);
+  }
+
+  /** A touch or a key, anywhere in the app. */
+  @Override
+  public void onUserInteraction() {
+    super.onUserInteraction();
+    if (screenOn) screen(true);
+  }
+
   @Override
   public void pageGone(boolean crashed) {
     Log.w(NgfxeApp.TAG, crashed ? "the page crashed" : "the system ended the page to free memory");
     page = null;
     backIsThePages(false);
+    screen(false);
     long now = SystemClock.elapsedRealtime();
     deaths.add(now);
     while (now - deaths.peek() > DEATHS_WITHIN_MS) deaths.remove();

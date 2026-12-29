@@ -50,6 +50,7 @@ import { hostCan } from "../store/can";
 import { useApp, useAppStore, useCore } from "../store/context";
 import { phoneName } from "../store/phones";
 import { useDrop } from "./useDrop";
+import { useScreenOn } from "./screenOn";
 import { browserCounts, watchCounts } from "../store/counts";
 import { countsUrl } from "../model/counts/counts";
 import { PageBoundary } from "./PageBoundary";
@@ -148,6 +149,7 @@ function PageTitle() {
 function AppBody() {
   useAndroidBars();
   useAndroidBack();
+  useScreenOn();
   const store = useAppStore();
   const core = useCore();
   const phase = useApp((s) => s.phase);

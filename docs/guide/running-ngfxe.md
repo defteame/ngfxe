@@ -977,6 +977,7 @@ CE:4B:13:05:24:A3:D6:30:EF:08:DA:70:DF:A6:53:B3:92:E3:6E:C1:D8:DA:59:D9:B1:C8:41
 - Updates: the app doesn't look for them. Download the newer file and open it. Your phones stay.
 - Full screen: Android's bars are away. Swipe from an edge to see them for a moment, or turn *Full screen* off in the
   *View* menu.
+- The screen stays on while a phone runs, until you haven't touched it for ten minutes.
 - Back closes what is open in ngfxe, then puts the app away. The phone stops there and goes on when you come back.
 - A call or an alarm of the device's own, its silent mode and pulled headphones hush the phone.
 - Your phones are kept in the app. Uninstalling it deletes them, and Android's own backup doesn't have them: use
