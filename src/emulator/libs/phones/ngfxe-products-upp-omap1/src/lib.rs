@@ -88,6 +88,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("cop8"),
         ModelKey("tsc2046"),
         ModelKey("bc213143a-17"),
+        ModelKey("bc313143a11"),
         ModelKey("tnetw1100b"),
         ModelKey("4850839"),
         ModelKey("4850371"),
@@ -256,6 +257,12 @@ mod tests {
         assert!(matches!(
             at(7),
             Attach::Omap1(Omap1Point::PullUp { gpio }) if gpio.value() == Some(11)
+        ));
+        assert!(matches!(
+            at(9),
+            Attach::Omap1(Omap1Point::Bluetooth { uart, reset_gpio, wake_gpio, host_wake_mpuio })
+                if [uart, reset_gpio, wake_gpio, host_wake_mpuio].map(|f| f.value())
+                    == [Some(1), Some(2), Some(1), Some(11)]
         ));
         let Some(CompanionSetup::Uem(uem)) = rm12::CMT.companion().map(|c| c.setup) else {
             panic!("the modem's UEM setup")

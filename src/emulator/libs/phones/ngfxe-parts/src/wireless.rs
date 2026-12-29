@@ -35,6 +35,19 @@ pub static BC213143A_17_4370975: BluetoothPart = BluetoothPart {
     ),
 };
 
+/// CSR's BC313143A11 (BlueCore3 with its program in a ROM), on the 7710's application engine: a UART and a PCM link.
+pub static BC313143A11: BluetoothPart = BluetoothPart {
+    name: "CSR BC313143A11 (BlueCore3)",
+    nokia_code: Fact::Unknown("the parts list's code isn't in the product catalog"),
+    model: Fact::c(
+        ModelKey("bc313143a11"),
+        ape_touch_builds!(
+            "(the software, 4.10.0: its bc02_uart1.pdd and btchipman.dll, at the chip's UART and lines: its link, its \
+             start and its sleep) [C:fw]; ngfxe-part-wireless's bc213143a"
+        ),
+    ),
+};
+
 /// ST's TJA4, on the TIKU EDGE boards from HWID 0720 with its peripheral parts: a UART and a PCM link.
 pub static TJA4_4376355: BluetoothPart = BluetoothPart {
     name: "ST TJA4",

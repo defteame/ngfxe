@@ -23,8 +23,8 @@
 //!
 //! **Not written**:
 //! - Its boards with the later chips.
-//! - The amplifier, an LM4855 on the engine's McBSP2, the Bluetooth chip and the USB supply, all on the application
-//!   engine.
+//! - The amplifier, an LM4855 on the engine's McBSP2, and the USB supply, both on the application engine.
+//! - The Bluetooth chip's voice link (the engine's MCSI1) and the switch of its 12 MHz, GPIO 0.
 //! - The engine's 12 MHz crystal, read but with no role to write it in (a node's own reference is none of `ClockRole`'s).
 //! - Who listens to the engine's GPIO 4, which the loader drives high once the display has started: no sheet names it,
 //!   and nothing in the running software drives or reads it \[C:fw: 4.10.0, every use of the GPIO block\].
@@ -44,7 +44,7 @@ use ngfxe_desc::{
     Node, Part, PartRef, PointAt, Pose, PoseLight, Product, RadioSystem, TouchFilm,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_LF;
-use ngfxe_parts::{audio, camera, fm, nor, omap1, power, rf, uem};
+use ngfxe_parts::{audio, camera, fm, nor, omap1, power, rf, uem, wireless};
 
 /// A citation of this product's catalog folder at the cell `$cell`.
 macro_rules! folder {
@@ -422,13 +422,38 @@ static CAMERA: Part = Part {
     )),
 };
 
+/// Why the Bluetooth chip is on these lines.
+const BLUETOOTH_LINES: &str = "doc:rm12/Schematics_4.0 pp. 7, 12 (APE_GPIO(1) to PIO4, APE_GPIO(2) to RESETB, PIO6 to \
+                               ARMIO(11) 'Host wakeup for Bluetooth'); survey:7710 (the software, 4.10.0: its \
+                               bc02_uart1.pdd drives them, UART1 with RTS and CTS) [C:fw]";
+
+/// N6030, the Bluetooth chip, on the engine's UART1: GPIO 2 holds its reset, GPIO 1 wakes it, and it wakes the engine
+/// on MPUIO11.
+static N6030: Part = Part {
+    refdes: Fact::c("N6030", parts_list!("21")),
+    fit: Fitment::One(PartRef::Bluetooth(&wireless::BC313143A11)),
+    attach: &[Attach::Omap1(Omap1Point::Bluetooth {
+        uart: Fact::c(1, BLUETOOTH_LINES),
+        reset_gpio: Fact::c(2, BLUETOOTH_LINES),
+        wake_gpio: Fact::c(1, BLUETOOTH_LINES),
+        host_wake_mpuio: Fact::c(11, BLUETOOTH_LINES),
+    })],
+    ev: Ev::c(folder!(
+        "parts.bluetooth: 'on the APE: N6030 BC313143A11-RK-E4, TFBGA84 = CSR \"BC3\" single chip (radio, baseband, \
+         MCU, on-chip ROM)'; 'host interface: OMAP UART1 (TX, RX, CTS, RTS // \"Bluetooth control interface\") + PCM \
+         on OMAP MCSI1'"
+    )),
+};
+
 /// The application engine: HELEN V1 OMAP1510. Its rails are discrete regulators the modem's UEM enables, so it lists no
 /// companion.
 pub static APE: Node = Node {
     id: "ape",
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
-    parts: &[&D5000, &D5080, &LCD, &N4400, &N4100, &N5200, &N4423, &R4448, &CAMERA],
+    parts: &[
+        &D5000, &D5080, &LCD, &N4400, &N4100, &N5200, &N4423, &R4448, &CAMERA, &N6030,
+    ],
     links: &[],
     lights: &[],
 };

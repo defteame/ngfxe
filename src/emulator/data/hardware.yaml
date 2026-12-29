@@ -1159,9 +1159,10 @@ items:
   - id: "bt202-bc3"
     status: "part-model"
     model: null
-    lands_in: "ngfxe-part-wireless: the 6230's BlueCore2 module at its UART and lines (bluecore2 with bc213143a's numbers: its start, its sleep, and a controller with links, data, voice and pairing) (survey:tiku-wd2)"
+    lands_in: "ngfxe-part-wireless: the 6230's BlueCore2 module at its UART and lines (bluecore2 with bc213143a's numbers: its start, its sleep, and a controller with links, data, voice and pairing) (survey:tiku-wd2); the 7710's single chip at its UART and three lines, in ngfxe-node-omap1"
     code:
       - "ngfxe-parts::wireless::BC213143A_4370975"
+      - "ngfxe-parts::wireless::BC313143A11"
       - "ngfxe-part-wireless::bluecore2::BlueCore2"
     processor:
       first: "part-model"

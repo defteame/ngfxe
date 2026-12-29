@@ -62,7 +62,17 @@
 //!   0 \[S\].
 //! - The driver switches its port off as the module's wake-up line falls (`0x5014D7C4`), what the port still holds gone
 //!   \[C:fw\]. So the module stays awake behind a packet as the 6230's does ([`STAYS_US`]) \[D\]: asleep with the
-//!   packet's last byte, it had the driver lose a short one whole \[C:run\].
+//!   packet's last byte, it had both this phone's and the 7710's (`0x501623AC`) lose a short one whole \[C:run\].
+//!
+//! # The 7710's module
+//!
+//! The Nokia 7710 has the next chip of the family, a BC313143A11 (BlueCore3, N6030), on the same pins, with an older
+//! driver of the same kind \[C: RM-12's schematics; C:fw: 4.10.0's `bc02_uart1.pdd` and `btchipman.dll`\]. That one
+//! knows the older chip by the first three characters of its version code, `038` with 0, 1 or 2 behind them, and only
+//! then reads that chip's memory. With any other code it goes on at once (`0x50412F10`). Which one the newer chip gives
+//! is not read: it answers the 6230's here ([`VERSION`]) \[S\]. Its features are those the driver writes to it, key
+//! `0x00EF` of its table (`0x504148F8`) \[C:fw\]; two of them came with Bluetooth 1.2, which it says it is, its
+//! revisions 0 \[S\].
 
 use crate::bluecore2::Config;
 
@@ -81,6 +91,9 @@ pub const BUFFERS: (u16, u8, u16, u16) = (310, 64, 10, 8);
 /// packet's last words \[D\].
 pub const STAYS_US: u64 = 30_000;
 
+/// The 7710's module's key, which the parts' descriptions name.
+pub const BC3_MODEL_KEY: &str = "bc313143a11";
+
 /// The 9500's module's key, which the parts' descriptions name.
 pub const UART_MODEL_KEY: &str = "bc213143a-17";
 
@@ -91,6 +104,11 @@ pub const UART_VERSION: [u8; 4] = *b"0380";
 pub const UART_LOCAL_VERSION: [u8; 8] = [0x01, 0x80, 0x03, 0x01, 0x0A, 0x00, 0x80, 0x03];
 /// Its answer to Read Local Supported Features \[C:hw: a real 9500's radio, its first four bytes; the others 0\].
 pub const UART_FEATURES: [u8; 8] = [0xBF, 0xEE, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x00];
+/// The 7710's module's answer to Read Local Version Information: Bluetooth 1.2, the link manager's too, CSR as its
+/// maker, both revisions 0 \[S\].
+pub const BC3_LOCAL_VERSION: [u8; 8] = [0x02, 0x00, 0x00, 0x02, 0x0A, 0x00, 0x00, 0x00];
+/// Its answer to Read Local Supported Features \[C:fw: what its driver has it answer\].
+pub const BC3_FEATURES: [u8; 8] = [0xBF, 0xFE, 0x0F, 0x00, 0x18, 0x18, 0x00, 0x00];
 /// The word the 9500's driver waits for, 8 or more \[C:fw\].
 pub const COUNT_AT: u16 = 0xD864;
 /// The first of the eight words it then reads \[C:fw\].
@@ -114,7 +132,7 @@ pub const fn config(step_hz: u64) -> Config {
 }
 
 /// The chip of key `model` on a UART with RTS and CTS, at `step_hz` steps a second: the 6230's sizes and its stay awake
-/// behind a packet, and the other times of the 7610's, whose kind of driver the phone has \[D\]. `None`: no such chip
+/// behind a packet, and the other times of the 7610's, whose kind of driver both phones have \[D\]. `None`: no such chip
 /// here.
 #[must_use]
 pub fn uart_config(model: &str, step_hz: u64) -> Option<Config> {
@@ -129,6 +147,11 @@ pub fn uart_config(model: &str, step_hz: u64) -> Option<Config> {
             local_version: UART_LOCAL_VERSION,
             features: UART_FEATURES,
             memory: &[(COUNT_AT, 8)],
+            ..any
+        }),
+        BC3_MODEL_KEY => Some(Config {
+            local_version: BC3_LOCAL_VERSION,
+            features: BC3_FEATURES,
             ..any
         }),
         _ => None,

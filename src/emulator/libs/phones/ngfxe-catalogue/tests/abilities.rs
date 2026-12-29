@@ -327,7 +327,7 @@ fn a_face_says_whether_the_phone_has_bluetooth() {
         want.extend(["NHL-10", "RH-51"]);
     }
     if cfg!(feature = "upp-omap1") {
-        want.insert("RA-2");
+        want.extend(["RA-2", "RM-12"]);
     }
     assert_eq!(with, want);
 }

@@ -6,7 +6,7 @@
 
 use ngfxe_bluetooth::air::{self, Body, Frame};
 use ngfxe_emu_state::{load, save};
-use ngfxe_part_wireless::bc213143a::{UART_MODEL_KEY, uart_config};
+use ngfxe_part_wireless::bc213143a::{BC3_MODEL_KEY, UART_MODEL_KEY, uart_config};
 use ngfxe_part_wireless::bluecore2::{
     ANSWER_US, BOOT_US, BUFFERS, BUSY_US, BlueCore2, Config, READY_US, STATE_VERSION, VERSION_TJA4, WAKE_US, WAKES_US,
 };
@@ -264,6 +264,19 @@ fn the_9500s_module_answers_its_drivers_questions() {
     assert_eq!(&a[6..15], &[0, 0xBF, 0xEE, 0x0F, 0, 0, 0, 0, 0]);
 }
 
+/// The 7710's driver knows the older chip by `038` and one of 0, 1, 2: its own chip gives none of them.
+#[test]
+fn the_7710s_module_isn_t_taken_for_the_older_chip() {
+    let (_, mut h) = Host::new();
+    let mut m = BlueCore2::new(uart_config(BC3_MODEL_KEY, HZ).unwrap());
+    h.start(&mut m);
+    h.ask(&mut m, &VERSION_QUERY);
+    let a = h.next(&mut m);
+    assert_eq!((a.len(), a[8]), (14, 4));
+    assert_ne!(a[9..12], *b"038");
+    assert!(uart_config("bc213143a", HZ).is_none(), "the 6230's is on other lines");
+}
+
 /// A chip whose driver asks for no memory knows no such variable: the 7610's.
 #[test]
 fn a_chip_without_words_knows_no_memory() {
@@ -273,8 +286,8 @@ fn a_chip_without_words_knows_no_memory() {
     assert_eq!(&a[12..14], &[1, 0], "no such variable");
 }
 
-/// The class of device is a key of the driver's, and holds through the warm reset behind it: the 9500's
-/// driver writes it as such, and its stack never by the controller's command \[C:fw; C:run\].
+/// The class of device is a key of the driver's, and holds through the warm reset behind it: the 9500's and the 7710's
+/// drivers write it as such, and their stacks never by the controller's command \[C:fw; C:run\].
 #[test]
 fn the_class_of_device_is_a_key() {
     // key 3, two words, the high one first: 0x50020C, a smartphone that offers telephony and object transfer

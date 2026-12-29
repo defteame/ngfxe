@@ -30,6 +30,7 @@ pub const MODELS: &[&str] = &[
     ngfxe_part_input::cop8::MODEL_KEY,
     ngfxe_part_input::tsc2046::MODEL_KEY,
     ngfxe_part_wireless::bc213143a::UART_MODEL_KEY,
+    ngfxe_part_wireless::bc213143a::BC3_MODEL_KEY,
     ngfxe_part_wireless::tnetw::MODEL_KEY,
     "4850839",
     "4850371",
