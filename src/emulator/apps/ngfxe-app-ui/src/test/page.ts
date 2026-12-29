@@ -27,3 +27,13 @@ export function resized(width: number, height: number): void {
   ).happyDOM.setViewport({ width, height });
   vi.spyOn(window, "screen", "get").mockReturnValue({ width, height } as Screen);
 }
+
+/** The same window turned: a phone's page of another size, `angle` as the system says how far (`page` first). */
+export function turnPage(width: number, height: number, angle: 0 | 90 | 270): void {
+  const glass = { width: Math.min(width, height), height: Math.max(width, height) };
+  vi.spyOn(window, "screen", "get").mockReturnValue({ ...glass, orientation: { angle } } as Screen);
+  (
+    window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }
+  ).happyDOM.setViewport({ width, height });
+  window.dispatchEvent(new Event("resize"));
+}

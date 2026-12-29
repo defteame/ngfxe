@@ -9,7 +9,8 @@
 //
 // The bars stand in their own rows (`bars="in"`), or over the stage, which then has the whole window (`"over"`: an
 // immersive view); there they slide off the window's edges while `away` (a transform, inert, the stage never moving)
-// and back. The frame knows nothing of what its slots hold; a shell fills them.
+// and back. Either way a bar has the whole of the edge it stands along. The frame knows nothing of what its slots hold;
+// a shell fills them.
 
 import type { ReactNode, Ref } from "react";
 
@@ -58,7 +59,9 @@ export function AppFrame({
     side === null ? null : (
       <div
         className={cn(
-          over ? cn("absolute inset-y-0 z-(--z-chrome)", side.at === "left" ? "left-0" : "right-0", SLIDE) : "contents",
+          over
+            ? cn("absolute inset-y-0 z-(--z-chrome) flex", side.at === "left" ? "left-0" : "right-0", SLIDE)
+            : "contents",
           gone && (side.at === "left" ? "-translate-x-full" : "translate-x-full"),
         )}
         inert={gone}

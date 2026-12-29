@@ -322,6 +322,7 @@ export function CloseUp({
       <TapArea
         lift={ui.lift}
         ref={area}
+        // never clipped: the tab that brings the bars back stands at the glass's edge, past the stage
         className="relative min-w-0 flex-1 bg-stage"
         data-stage-area=""
         data-surface="stage"

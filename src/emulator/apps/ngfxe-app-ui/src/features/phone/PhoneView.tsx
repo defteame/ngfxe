@@ -118,18 +118,17 @@ function focusShown(el: Element | null): boolean {
 }
 
 /** The immersive view's bars (`on`): away, and back over the stage for PEEK_MS at `showBars`, kept while an overlay is
- *  open, a toast shows (`toastShown`) or the bars have keyboard focus; `barsTop`, `barsBottom`: their holders. */
+ *  open, a toast shows (`toastShown`) or a bar has keyboard focus, or until `hideBars`. */
 function useBarsPeek(on: boolean, toastShown: boolean) {
   const [peek, setPeek] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
-  const bottom = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const later = useRef<() => void>(() => undefined);
   useEffect(() => {
     later.current = () => {
       const open = overlayOpen() || toastShown;
       const active = document.activeElement;
-      const held = focusShown(active) && [top.current, bottom.current].some((b) => b?.contains(active) === true);
+      // whichever edge the bar stands along
+      const held = focusShown(active) && active?.closest("[data-bars]") !== null;
       if (open || held) {
         timer.current = setTimeout(later.current, PEEK_MS);
         return;
@@ -145,13 +144,18 @@ function useBarsPeek(on: boolean, toastShown: boolean) {
       later.current();
     }, PEEK_MS);
   }, []);
+  const hideBars = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+    setPeek(false);
+  }, []);
   useEffect(
     () => () => {
       if (timer.current !== null) clearTimeout(timer.current);
     },
     [],
   );
-  return { peek: on && peek, showBars, barsTop: top, barsBottom: bottom };
+  return { peek: on && peek, showBars, hideBars };
 }
 
 /** How far the immersive view's status bar (`bar`'s holder) reaches into the stage (`area`, in a box padding the bottom
@@ -289,7 +293,9 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   const toastShown = useToastsShown();
   // the immersive view's bars: back over the stage for a while at the handle or a tap on the ground, the corners'
   // controls rising with the status bar
-  const { peek, showBars, barsTop, barsBottom } = useBarsPeek(immersive, toastShown);
+  const { peek, showBars, hideBars } = useBarsPeek(immersive, toastShown);
+  const barsTop = useRef<HTMLDivElement>(null);
+  const barsBottom = useRef<HTMLDivElement>(null);
   // the notices held while the phone was on the whole screen, let go with the view
   useEffect(
     () => () => {
@@ -384,6 +390,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
       focusStage,
       stageCame,
       focusBack,
+      hideBars,
       hover: setHover,
       holding: (pointer) => heldRef.current.get(pointer) ?? null,
       pointers: () => heldRef.current,
@@ -432,6 +439,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     focusStage,
     stageCame,
     focusBack,
+    hideBars,
     flash,
     hands,
     key,

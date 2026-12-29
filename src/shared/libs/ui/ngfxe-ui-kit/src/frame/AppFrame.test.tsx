@@ -5,11 +5,11 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { AppFrame } from "./AppFrame";
+import { AppFrame, type AppFrameProps } from "./AppFrame";
 
 afterEach(cleanup);
 
-const frame = (bars: "in" | "over", away = false) => (
+const frame = (bars: "in" | "over", away = false, side: AppFrameProps["side"] = null) => (
   <AppFrame
     bars={bars}
     away={away}
@@ -18,12 +18,13 @@ const frame = (bars: "in" | "over", away = false) => (
     stage={<main>Stage</main>}
     bottom={<footer>Bottom</footer>}
     bottomEnd={<button type="button">Toggle</button>}
+    side={side}
     overlays={<div role="dialog">Sheet</div>}
     data-shell="desktop"
   />
 );
 
-const holder = (at: "top" | "bottom") => document.querySelector<HTMLElement>(`[data-bars="${at}"]`);
+const holder = (at: "top" | "bottom" | "side") => document.querySelector<HTMLElement>(`[data-bars="${at}"]`);
 
 describe("the app's frame", () => {
   it("lays its slots out: the bars in their rows, the start beside the stage, the bottom's end beside the bar", () => {
@@ -56,6 +57,25 @@ describe("the app's frame", () => {
     rerender(frame("in", true));
     expect(holder("bottom")?.hasAttribute("inert")).toBe(false);
   });
+
+  it.each(["left", "right"] as const)(
+    "stands a bar along its %s side as high as itself, over the stage or not",
+    (at) => {
+      const side = { at, bar: <footer className="w-11">Side</footer> };
+      const { rerender } = render(frame("in", false, side));
+      // in its row the bar is an item of the row itself, which stretches it
+      expect(holder("side")?.className).toBe("contents");
+      expect(holder("side")?.parentElement?.className.split(/\s+/)).toContain("flex");
+      for (const away of [true, false, true, false]) {
+        rerender(frame("over", away, side));
+        const has = holder("side")?.className.split(/\s+/) ?? [];
+        // over the stage it is one of its holder's: a bar whose parts all stand absolute has no height of its own
+        expect(has).toEqual(expect.arrayContaining(["absolute", "inset-y-0", "flex", `${at}-0`]));
+        expect(has.includes(at === "left" ? "-translate-x-full" : "translate-x-full")).toBe(away);
+        expect(holder("side")?.hasAttribute("inert")).toBe(away);
+      }
+    },
+  );
 
   it("has no top row where there is no top bar", () => {
     render(<AppFrame stage={<main>Stage</main>} bottom={<footer>Bar</footer>} />);

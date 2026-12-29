@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: MPL-2.0
+// e2e.mjs's `bars` scene, on the demo core: on a phone's window the bar can be had back from every state. The states
+// follow each other in every order, two by two, in one walk: a press of the control in the bar's corner, the page turned
+// upright and to either side, full screen on or off, the while a bar stays back over, the menu opened, the page loaded
+// again; and, for a phone held on its side, the page turned round by the person. After each step the corner's control is
+// pressed twice by a finger. Of a bar that is there, each item is on top where it is drawn and the bar is as long as the
+// edge it stands along; of one that is away nothing but the corner's control can be pressed; that control is in the
+// corner each time; and the phone's room stays the same while the bar comes and goes over it in full screen.
+//
+// `--phones`: some of them, by commas; `--shots DIR`: a picture where something is wrong.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
+import { state } from "./drive.mjs";
+
+/** A phone held upright, one held on its side and one that is so while it is open. */
+const PHONES = {
+  drawn: { name: "Everyday phone" },
+  wide: { skins: "wide", name: "Wide phone", lies: true },
+  communicator: { skins: "communicator", name: "Communicator", lies: true, opens: true },
+};
+
+/** A phone's browser held upright and to either side, with the safe areas of a phone with a notch. */
+const HELD = {
+  upright: { width: 393, height: 700, angle: 0, safe: { top: 0, right: 0, bottom: 0, left: 0 } },
+  left: { width: 852, height: 335, angle: 90, safe: { top: 0, right: 59, bottom: 21, left: 59 } },
+  right: { width: 852, height: 335, angle: 270, safe: { top: 0, right: 59, bottom: 21, left: 59 } },
+};
+
+/** The bar as a finger finds it: which of its items are on top at their middle, how long it is beside the window's edge
+ *  it stands along, the controls in its corner that a press reaches, and the phone's box. */
+const READ = `(() => {
+  const bar = document.querySelector("footer[data-status-line]");
+  if (bar === null) return null;
+  const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const top = (e) => { const at = document.elementFromPoint(...mid(e)); return at !== null && e.contains(at); };
+  const items = ["[data-speed]", "[data-net]", "[data-sound]", "[data-stage-view]", "[data-menu-toggle]"]
+    .map((m) => bar.querySelector(m)).filter((e) => e !== null);
+  const r = bar.getBoundingClientRect();
+  const lies = r.width > r.height;
+  const corner = [...document.querySelectorAll("[data-bars-handle], [data-bar-toggle]")].filter(top);
+  const phone = document.querySelector("[data-phone-keys]")?.getBoundingClientRect();
+  return {
+    items: items.length,
+    seen: items.filter(top).length,
+    short: Math.round((lies ? innerWidth - r.width : innerHeight - r.height) * 10) / 10,
+    corner: corner.map((e) => ({ at: mid(e).map(Math.round), words: e.getAttribute("aria-label") })),
+    full: document.querySelector("[data-immersive]") !== null,
+    phone: phone === undefined ? null : [phone.left, phone.top, phone.width, phone.height].map(Math.round).join(" "),
+  };
+})()`;
+
+/** Each of `n` things followed by each other and by itself, once. */
+function everyPair(n) {
+  const walk = [];
+  const next = Array.from({ length: n }, () => 0);
+  const go = (from) => {
+    while (next[from] < n) {
+      const to = next[from]++;
+      go(to);
+      walk.push(to);
+    }
+  };
+  go(0);
+  return walk.reverse();
+}
+
+export async function bars({ page, url, opt }) {
+  const only = opt("--phones", null)?.split(",") ?? Object.keys(PHONES);
+  const shots = opt("--shots", null);
+  if (shots !== null) mkdirSync(shots, { recursive: true });
+  const bad = [];
+  const steps = {};
+  for (const id of only) {
+    const phone = PHONES[id];
+    const at = new URL(url);
+    at.search = "";
+    for (const [k, v] of Object.entries({ core: "demo", still: "1", ...(phone.skins && { skins: phone.skins }) }))
+      at.searchParams.set(k, v);
+    const { b, p, errors } = await page({ at: at.href });
+    const tap = async ([x, y]) => {
+      await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 0 }] });
+      await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    const hold = async (how) => {
+      const { width, height, angle, safe } = HELD[how];
+      await p.send("Emulation.setSafeAreaInsetsOverride", { insets: safe });
+      await p.send("Emulation.setDeviceMetricsOverride", {
+        width,
+        height,
+        deviceScaleFactor: 2,
+        mobile: true,
+        screenOrientation: { type: angle === 0 ? "portraitPrimary" : "landscapePrimary", angle },
+      });
+    };
+    const start = async () => {
+      await until(async () => (await state(p))?.phase === "ready" || null, 60000, "the app's Home");
+      await p.eval(`document.querySelector(${JSON.stringify(`button[aria-label="Start ${phone.name}"]`)}).click()`);
+      await until(
+        async () => {
+          const s = await state(p);
+          return (s.phone?.open && s.phone.state === "running") || null;
+        },
+        20000,
+        "the phone running",
+      );
+      if (phone.opens) await p.eval(`document.querySelector('[data-pose-switch="open"]')?.click()`);
+    };
+    /** A row of the View menu, by a script: this is about the bar, not the way to its menu. */
+    const view = async (row) => {
+      await p.eval(`document.querySelector("[data-stage-view]").click()`);
+      const item = `[data-view-sheet] :is([data-item="${row}"], [data-sheet-row="${row}"] [role="switch"])`;
+      await until(() => p.eval(`document.querySelector('${item}') !== null || null`), 5000, `View's ${row}`);
+      await p.eval(`document.querySelector('${item}').click()`);
+      await escape();
+    };
+    const escape = async () => {
+      if (await p.eval(`document.querySelector('[role="dialog"]') === null`)) return;
+      const key = { code: "Escape", key: "Escape", windowsVirtualKeyCode: 27 };
+      await p.key(key, true);
+      await p.key(key, false);
+      await until(() => p.eval(`document.querySelector('[role="dialog"]') === null || null`), 5000, "the menu closed");
+    };
+    /** The bar once it stands still. */
+    const settled = async () => {
+      let was = "";
+      return until(
+        async () => {
+          await sleep(120);
+          const now = await p.eval(READ);
+          const same = JSON.stringify(now) === was;
+          was = JSON.stringify(now);
+          return same && now !== null ? now : null;
+        },
+        6000,
+        "the bar still",
+      );
+    };
+    /** What is wrong with the bar as it was read, `due` to be there or away. */
+    const wrong = (now, due) => {
+      if (now.corner.length !== 1) return `${String(now.corner.length)} controls in the corner`;
+      if (now.seen !== (due ? now.items : 0)) return `${String(now.seen)} of ${String(now.items)} items to press`;
+      if (due && Math.abs(now.short) > 0.5) return `${String(now.short)} px shorter than its edge`;
+      return null;
+    };
+    const shot = async () => {
+      if (shots === null) return;
+      const { data } = await p.send("Page.captureScreenshot", { format: "png" });
+      writeFileSync(join(shots, `bars-${id}-${String(bad.length)}.png`), Buffer.from(data, "base64"));
+    };
+    const STEPS = {
+      press: async () => tap((await settled()).corner[0].at),
+      upright: () => hold("upright"),
+      left: () => hold("left"),
+      right: () => hold("right"),
+      "full screen": () => view("immersive"),
+      wait: () => sleep(4300),
+      menu: async () => {
+        await p.eval(`document.querySelector("[data-menu-toggle]").click()`);
+        await sleep(400);
+        await escape();
+      },
+      reload: async () => {
+        await p.eval("window.__before = true");
+        await p.reload();
+        await until(() => p.eval("window.__before === undefined || null"), 20000, "the page again");
+        await start();
+      },
+      ...(phone.lies && { "turned round": () => view("turn-round") }),
+    };
+    const names = Object.keys(STEPS);
+    let [before, taken] = ["the start", 0];
+    try {
+      await p.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+      await hold("upright");
+      await start();
+      for (const n of everyPair(names.length)) {
+        const step = names[n];
+        const label = `${id}: ${step} after ${before}`;
+        before = step;
+        taken++;
+        await STEPS[step]();
+        const was = await settled();
+        const there = was.seen > 0;
+        for (const [due, press] of [
+          [there, false],
+          [!there, true],
+          [there, true],
+        ]) {
+          if (press) await tap((await settled()).corner[0]?.at ?? [0, 0]);
+          const now = await settled();
+          const why =
+            wrong(now, due) ??
+            (now.full && now.phone !== was.phone ? `the phone moved from ${was.phone} to ${now.phone}` : null) ??
+            (now.corner[0].at.some((v, i) => Math.abs(v - was.corner[0].at[i]) > 40)
+              ? "the corner's control moved"
+              : null);
+          if (why === null) continue;
+          bad.push({ at: label, press, due, why, now });
+          await shot();
+          break;
+        }
+        if (bad.length > 12) break;
+      }
+      if (errors.length > 0) bad.push({ at: id, errors });
+    } catch (e) {
+      bad.push({ at: `${id}: ${before}`, why: String(e.message ?? e) });
+      await shot();
+    } finally {
+      await b.close();
+    }
+    steps[id] = taken;
+  }
+  return { ok: bad.length === 0, steps, bad };
+}

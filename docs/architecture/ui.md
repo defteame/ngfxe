@@ -760,6 +760,11 @@ what is live or wrong (the camera and the microphone in use, *Not saved*, a gate
 network's bars where there is no room beside them, then of the sound and of the speed. A sound the browser holds back
 always stays.
 
+The control in the bar's corner sends the bar away and brings it back, and is in the same corner either way. In full
+screen the bar comes back over the stage for a while (`PEEK_MS`, or as long as a menu is open), as long as the edge it
+stands along, and the same control sends it away again at once. What the person chose for the bar outside full screen
+stays as it was.
+
 *View* and the app's sheet are one list for every phone as well (`registry/menus.test.ts`). View has the ways a phone is
 shown, of a phone with more than one (*Screen and keys*, *Whole phone*, on a phone's window *Upright*), then *Full
 screen*, *Screen size* and *Look*, then the rows only some phones have (their views, *Precise pen*, *Display's
