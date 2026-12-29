@@ -821,6 +821,12 @@ mod tests {
         soc_of(die) == ngfxe_desc::SocKind::Tiku
     }
 
+    /// Whether its board has an application engine beside its modem.
+    fn has_engine(die: &str) -> bool {
+        let board = registered(die).unwrap().1.pins.unwrap().board;
+        board.nodes.iter().any(|n| n.silicon.soc == ngfxe_desc::SocKind::Omap1)
+    }
+
     #[test]
     fn a_tiku_image_is_offered_on_dev_and_on_prod() {
         let root = crate::util::tree::repo_root();
@@ -940,7 +946,7 @@ mod tests {
         for b in builds(&root, &[]).unwrap() {
             let names = image_files(&b, "img").unwrap();
             let mut want = vec!["img.nor.gz", "img.stamp.json"];
-            if is_tiku(&b) {
+            if is_tiku(&b) || has_engine(&b) {
                 want.push("img.nand.gz");
             }
             if soc_of(&b) == ngfxe_desc::SocKind::Wd2 {
@@ -953,7 +959,7 @@ mod tests {
     #[test]
     fn the_trees_numbers_are_read() {
         let root = crate::util::tree::repo_root();
-        for line in ["upp", "tiku", "wd2"] {
+        for line in ["upp", "tiku", "wd2", "omap1"] {
             assert!(line_behaviour(&root, line).unwrap() > 0, "{line}");
         }
         assert!(line_behaviour(&root, "rap").is_err(), "no node crate of the line yet");
@@ -967,6 +973,10 @@ mod tests {
         let pair_at = |p: &str, line: &str| (revision_of_record(p).unwrap(), line_behaviour(&root, line).unwrap());
         for b in builds(&root, &[]).unwrap() {
             let expected = match soc_of(&b) {
+                _ if has_engine(&b) => {
+                    let (revision, modem) = pair_at("dct4-ape", "upp");
+                    (revision, modem + line_behaviour(&root, "omap1").unwrap())
+                }
                 ngfxe_desc::SocKind::Tiku => pair_at("dct4-tiku", "tiku"),
                 ngfxe_desc::SocKind::Wd2 => pair_at("dct4-wd2", "wd2"),
                 _ => (ngfxe_emu_proto::FACTORY_REV, line_behaviour(&root, "upp").unwrap()),
@@ -1154,10 +1164,10 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
-        // the tree with the TIKU node crate's number moved: its lib.rs, the UPP's and the WD2's
+        // the tree with the TIKU node crate's number moved: its lib.rs and each other line's
         let scratch = TempDir::new("xtask-due").unwrap();
         let moved = scratch.path();
-        for line in ["upp", "tiku", "wd2"] {
+        for line in ["upp", "tiku", "wd2", "omap1"] {
             let file = node_lib(line);
             let mut text = std::fs::read_to_string(root.join(&file)).unwrap();
             if line == "tiku" {

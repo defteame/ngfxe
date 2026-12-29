@@ -8,8 +8,8 @@
 //! the member and stamp under `files/` by their SHA-256, the index entry, the same again); a squatted key failing the
 //! publish by name; a build server's way (links minted where the key is, the folder sent through them without it, the
 //! staged folder read back where the key is and refused, not being its build's recorded image); and, where this
-//! computer's cache holds a recorded image of this ngfxe, the whole way to the store: one image alone, and one with its
-//! translator's profile, which is then read back from there.
+//! computer's cache holds a recorded image of this ngfxe, the whole way to the store, an image's other media with it:
+//! one image without a translator's profile, and one with it, which is then read back from there.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -391,14 +391,15 @@ fn a_build_server_publishes_through_links() {
             continue;
         };
         let (build, at) = (&rec.build, format!("real{}-{run}", u8::from(brings)));
-        let (files, more) = if brings {
-            (4, ", the translator's profile")
-        } else {
-            (3, "")
-        };
+        // the die, its stamp and the manifest, each other medium, and the profile
+        let media: Vec<&str> = ngfxe_desc::media::laid_on(rec.board).collect();
+        let files = 3 + media.len() + usize::from(brings);
+        let more = if brings { ", the translator's profile" } else { "" };
         let (code, o) = through_links(&url, &creds, &roots(d, dies), &d.join(&at), &at, (build, files));
         assert_eq!(code, exit::OK, "{o}");
-        let wrote = format!("(wrote the member, the stamp, the index entry{more})");
+        // a medium by its name, never by its file's address: a workflow prints this line
+        let others: String = media.iter().map(|slot| format!("final.{slot}, ")).collect();
+        let wrote = format!("(wrote the member, {others}the stamp, the index entry{more})");
         assert!(o.contains("PUBLISHED") && o.contains(&wrote), "{o}");
         if brings {
             let (factory, machine) = ngfxe_emu_factory::pair_of(&rec).expect("this ngfxe makes it");
