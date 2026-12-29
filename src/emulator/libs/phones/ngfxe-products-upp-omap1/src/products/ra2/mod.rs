@@ -26,7 +26,7 @@
 //! - Which node consumes the sleep clock: a clock names its source, not its sink.
 //! - The application engine's 12 MHz crystal, read but with no role to write it in (a node's own reference is none of
 //!   `ClockRole`'s).
-//! - The Bluetooth chip, on the application engine.
+//! - The Bluetooth chip's voice link (the engine's MCSI1) and the switch of its 12 MHz, GPIO 0.
 //! - The vibra, which the folder leaves unread.
 
 use ngfxe_desc::companion::uem::{
@@ -423,6 +423,29 @@ static I210: Part = Part {
     )),
 };
 
+/// Why the Bluetooth chip is on these lines.
+const BLUETOOTH_DRIVER: &str = "survey:9500 (the software, 05.22: its Bc02_uart1.pdd drives UART1 with its RTS and CTS, \
+                                holds the chip by GPIO 2, wakes it by GPIO 1 and takes its wake-up on MPUIO11) [C:fw]; \
+                                the baseband chapter: GPIO1 to PIO4, GPIO2 to RESETB, PIO6 to ARMIO11";
+
+/// N6030, the Bluetooth chip, on the engine's UART1: GPIO 2 holds its reset, GPIO 1 wakes it, and it wakes the engine
+/// on MPUIO11.
+static N6030: Part = Part {
+    refdes: Fact::c("N6030", ROW),
+    fit: Fitment::One(PartRef::Bluetooth(&wireless::BC213143A_17_4370975)),
+    attach: &[Attach::Omap1(Omap1Point::Bluetooth {
+        uart: Fact::c(1, BLUETOOTH_DRIVER),
+        reset_gpio: Fact::c(2, BLUETOOTH_DRIVER),
+        wake_gpio: Fact::c(1, BLUETOOTH_DRIVER),
+        host_wake_mpuio: Fact::c(11, BLUETOOTH_DRIVER),
+    })],
+    ev: Ev::c(folder!(
+        "parts.bluetooth: 'on the APE: N6030 CSR BC02 single chip (BC213143A-17-RK-E4, TFBGA84, Nokia 4370975) with \
+         on-chip ROM; control on OMAP UART1, audio (PCM) on MCSI1; antenna and filter shared with WLAN (not active \
+         together)'"
+    )),
+};
+
 /// Why the wireless network's controller is on these lines.
 const WLAN_DRIVER: &str = "survey:9500 (the software, 05.22: its WlanPdd.pdd raises GPIO 7, waits, raises GPIO 6 and \
                            sets up EMIFS chip select 2; its interrupt is MPUIO1's fall, 'Armio_Bit1') [C:fw]";
@@ -457,7 +480,7 @@ pub static APE: Node = Node {
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
     parts: &[
-        &D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200, &I210, &N2100, &D6300,
+        &D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200, &I210, &N2100, &D6300, &N6030,
     ],
     links: &[],
     lights: &[],

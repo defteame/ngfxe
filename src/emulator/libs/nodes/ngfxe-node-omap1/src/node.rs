@@ -26,7 +26,8 @@ use ngfxe_emu_bus::SpaceState;
 use ngfxe_emu_core::build::{NodeRefusal, Spawner};
 use ngfxe_emu_core::inspect::Inspect;
 use ngfxe_emu_core::surface::{
-    Applied, Camera, CameraScene, Input, MediaView, Panel, PhoneIo, ReportAsk, ReportSection, SoundStream, Switch,
+    Applied, Camera, CameraScene, HostPort, Input, MediaView, Panel, PhoneIo, PortKind, ReportAsk, ReportSection,
+    SoundStream, Switch,
 };
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, FrameSource, GateReasons, IrqInputs, Jump, Leaf, LinkItem, Node, NodeClock, NodeRun,
@@ -41,8 +42,9 @@ use ngfxe_part_audio::{AUDIO_RATE, aic23b, lm4855, mixer, resample};
 use ngfxe_part_display::{register, rgb, state as panel};
 use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::{docg3, mmc};
-use ngfxe_part_wireless::tnetw;
+use ngfxe_part_wireless::{Controller, bluecore2, tnetw};
 
+use crate::bluetooth::{self, AIR_WAITS};
 use crate::boot::Boot;
 use crate::camera::{self, CameraPins};
 use crate::config::Start;
@@ -124,6 +126,10 @@ enum Sec {
     Keyboard,
     /// The touch screen's, where the board has one.
     Touch,
+    /// The Bluetooth chip, where the board has one.
+    Bluetooth,
+    /// The characters between it and its UART.
+    BluetoothLine,
     /// The wireless network's controller, where the board has one.
     Wlan,
     /// The links to the board's other node, where it has one.
@@ -132,6 +138,10 @@ enum Sec {
     Cpu,
     Dsp,
 }
+
+/// The sections of the parts that came after the first snapshots: one without them loads with each part at its reset, as
+/// a phone has it that never used it.
+const LATER: [Sec; 2] = [Sec::Bluetooth, Sec::BluetoothLine];
 
 /// The kept blocks' section places, in [`KEPT`]'s order.
 const KEPT_PLACES: [&str; KEPT.len()] = [
@@ -172,6 +182,8 @@ pub struct Omap1Node {
     /// The host's way to start a thread, for the translator's makings.
     #[cfg_attr(not(mpu_xlat), allow(dead_code, reason = "no translator in this build"))]
     pub(crate) spawn: Option<Spawner>,
+    /// Which of [`LATER`] the load under way has brought.
+    came: [bool; LATER.len()],
     /// The board's keys on the node: each key's index in the board's set and its wire.
     pub(crate) keys: Vec<(u16, KeyLine)>,
     /// How long the MPU has stood waiting ([`PhoneIo::waited_us`]).
@@ -223,9 +235,12 @@ impl Omap1Node {
         keys: Vec<(u16, KeyLine)>,
         spawn: Option<Spawner>,
     ) -> Result<Omap1Node, NodeRefusal> {
-        let (secs, decls) = sections(&fab.d)
+        let (secs, mut decls) = sections(&fab.d)
             .finish()
             .map_err(|e| NodeRefusal(format!("the node's sections: {e}")))?;
+        for (_, d) in secs.iter().zip(&mut decls).filter(|(s, _)| LATER.contains(s)) {
+            *d = d.or_absent();
+        }
         let mut n = Omap1Node {
             cpu,
             fab,
@@ -237,12 +252,26 @@ impl Omap1Node {
             mpu_ahead: Default::default(),
             mpu_refused: None,
             spawn,
+            came: [false; LATER.len()],
             keys,
             rest: Rest::default(),
         };
         n.fab.device_phase(Time::ZERO);
         n.sync();
         Ok(n)
+    }
+
+    /// The part of a section of [`LATER`] at its reset, for a snapshot that has nothing of it.
+    fn renew(&mut self, s: Sec) {
+        let d = &mut *self.fab.d;
+        match s {
+            Sec::Bluetooth | Sec::BluetoothLine => {
+                if let Some(b) = d.bluetooth.as_deref_mut() {
+                    b.renew();
+                }
+            }
+            _ => {}
+        }
     }
 
     /// The MPU's core.
@@ -537,6 +566,10 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     if d.touch.is_some() {
         t.add_at(Sec::Touch, Place::ONLY, &tsc2046::SECTION);
     }
+    if d.bluetooth.is_some() {
+        t.add_at(Sec::Bluetooth, Place::ONLY, &bluecore2::SECTION);
+        t.add_at(Sec::BluetoothLine, Place::ONLY, &bluetooth::SECTION);
+    }
     if d.wlan.is_some() {
         t.add_at(Sec::Wlan, Place::ONLY, &tnetw::SECTION);
     }
@@ -603,6 +636,11 @@ impl Node for Omap1Node {
             v.fail(ResultCode::ErrInval, format!("no section {index}"));
             return;
         };
+        if v.loading()
+            && let Some(n) = LATER.iter().position(|&l| l == s)
+        {
+            self.came[n] = true;
+        }
         let f = &mut *self.fab;
         let d = &mut *f.d;
         match s {
@@ -710,6 +748,16 @@ impl Node for Omap1Node {
                     t.chip.visit(v);
                 }
             }
+            Sec::Bluetooth => {
+                if let Some(b) = d.bluetooth.as_deref_mut() {
+                    b.chip.visit(v);
+                }
+            }
+            Sec::BluetoothLine => {
+                if let Some(b) = d.bluetooth.as_deref_mut() {
+                    b.visit(v);
+                }
+            }
             Sec::Wlan => {
                 if let Some(w) = d.wlan.as_deref_mut() {
                     w.chip.visit(v);
@@ -739,6 +787,10 @@ impl Node for Omap1Node {
     }
 
     fn loaded(&mut self) {
+        let came = core::mem::take(&mut self.came);
+        for (s, _) in LATER.into_iter().zip(came).filter(|(_, came)| !came) {
+            self.renew(s);
+        }
         self.fab.loaded();
         self.cpu.set_rate(self.fab.tree.mpu);
         self.cpu.drop_window();
@@ -806,6 +858,20 @@ impl NodeRun for Omap1Node {
 
     fn take_halt(&mut self) -> Option<String> {
         self.fab.stop.take()
+    }
+}
+
+impl Omap1Node {
+    /// The Bluetooth controller whose air host port `port` is.
+    fn air(&self, port: usize) -> Option<&Controller> {
+        let b = self.fab.d.bluetooth.as_deref().filter(|_| port == 0)?;
+        Some(&b.chip.controller)
+    }
+
+    /// [`Omap1Node::air`], to hand it what the air brings.
+    fn air_mut(&mut self, port: usize) -> Option<&mut Controller> {
+        let b = self.fab.d.bluetooth.as_deref_mut().filter(|_| port == 0)?;
+        Some(&mut b.chip.controller)
     }
 }
 
@@ -890,6 +956,42 @@ impl PhoneIo for Omap1Node {
 
     fn disk(&self) -> Option<ngfxe_card::disk::Disk> {
         self.fab.d.doc.as_ref().map(|d| d.array.disk().clone())
+    }
+
+    /// The air of the Bluetooth chip, where the board fits one ([`crate::BT_PORT`]): the frames of
+    /// `ngfxe_bluetooth::air`.
+    fn host_ports(&self, out: &mut Vec<HostPort>) {
+        if self.fab.d.bluetooth.is_some() {
+            out.push(HostPort {
+                name: crate::BT_PORT,
+                kind: PortKind::Uart,
+            });
+        }
+    }
+
+    fn port_send(&mut self, port: usize, bytes: &[u8]) -> usize {
+        let Some(c) = self.air_mut(port) else { return 0 };
+        let n = c.air_in(bytes);
+        self.settle();
+        n
+    }
+
+    fn port_recv(&mut self, port: usize, out: &mut [u8]) -> usize {
+        self.air_mut(port).map_or(0, |c| c.air_out(out))
+    }
+
+    /// `AIR_WAITS` while a frame waits for the chip's time, before which it takes no other.
+    fn port_pending(&self, port: usize) -> u32 {
+        if self.air(port).is_some_and(Controller::air_waits) {
+            AIR_WAITS
+        } else {
+            0
+        }
+    }
+
+    /// Once the phone has switched its Bluetooth on ([`Controller::on_air`]).
+    fn port_live(&self, port: usize) -> bool {
+        self.air(port).is_none_or(Controller::on_air)
     }
 
     /// The camera module, where one is fitted ([`mod@crate::camera`]).

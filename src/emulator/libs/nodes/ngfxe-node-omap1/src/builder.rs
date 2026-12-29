@@ -15,6 +15,7 @@ use ngfxe_part_input::TouchController;
 use ngfxe_part_input::cop8::{self, KeyController};
 use ngfxe_part_mem::docg3::{DocG3, DocG3Config};
 
+use crate::bluetooth::Bluetooth;
 use crate::board::{board_facts, err};
 use crate::boot::Boot;
 use crate::camera::CameraPins;
@@ -108,6 +109,7 @@ impl Omap1Builder {
             KeyController::new(config, true)
         });
         devs.keyboard_lines = facts.keyboard;
+        devs.bluetooth = facts.bluetooth.map(Bluetooth::boxed);
         devs.wlan = facts.wlan.map(|lines| Box::new(Wlan::new(lines)));
         devs.door = facts.door.map(u32::from);
         // closed
@@ -134,7 +136,7 @@ impl Omap1Builder {
                 ..Start::default()
             }),
         };
-        let mut fab = Box::new(Fab::new(view, stores, cx, devs, boot, !knobs.run.quiet));
+        let mut fab = Fab::boxed(view, stores, cx, devs, boot, !knobs.run.quiet);
         let start = match (&fab.boot, &knobs.start) {
             (_, Some(s)) | (Boot::Known(s), None) => s.clone(),
             (Boot::Chip | Boot::Unknown, None) => fab.chip_start(),

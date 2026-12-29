@@ -14,7 +14,7 @@ use ngfxe_part_camera::{tcm8100, tsb_mx};
 use ngfxe_part_display::LcdView;
 use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::docg3::MODEL_KEY;
-use ngfxe_part_wireless::tnetw;
+use ngfxe_part_wireless::{bc213143a, bluecore2, tnetw};
 
 use crate::keys::RESET_PIN;
 use crate::screens::ScreenFacts;
@@ -51,6 +51,8 @@ pub struct BoardFacts {
     pub serial: Option<ScreenFacts>,
     /// The touch screen's controller over the scanned display; `None` when the board has none.
     pub touch: Option<TouchFacts>,
+    /// The Bluetooth chip on UART1; `None` when the board has none.
+    pub bluetooth: Option<BluetoothFacts>,
     /// The wireless network's controller on chip select 2; `None` when the board has none.
     pub wlan: Option<WlanFacts>,
     /// The links to the board's other node, where the board has one.
@@ -111,6 +113,19 @@ pub enum CameraSensor {
     Mx,
 }
 
+/// A board's Bluetooth chip and its lines beside its UART's.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct BluetoothFacts {
+    /// What the chip is.
+    pub config: bluecore2::Config,
+    /// The GPIO line on its reset input, low in reset.
+    pub reset_gpio: u8,
+    /// The GPIO line that wakes it, high.
+    pub wake_gpio: u8,
+    /// The MPUIO line it wakes the host by, high while it is awake.
+    pub host_wake_mpuio: u8,
+}
+
 /// The lines of a board's wireless network controller.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WlanFacts {
@@ -156,6 +171,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut scanned = None;
     let mut serial = None;
     let mut film = None;
+    let mut bluetooth = None;
     let mut wlan = None;
     for part in n.node.parts.iter().copied() {
         for a in part.attach {
@@ -220,6 +236,18 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                 Omap1Point::DoorSwitch { mpuio } => {
                     if door.replace(door_line(part, mpuio)?).is_some() {
                         return Err(err("two switches at the battery's door"));
+                    }
+                    continue;
+                }
+                Omap1Point::Bluetooth {
+                    uart,
+                    reset_gpio,
+                    wake_gpio,
+                    host_wake_mpuio,
+                } => {
+                    let lines = [reset_gpio, wake_gpio, host_wake_mpuio];
+                    if bluetooth.replace(bluetooth_chip(part, uart, lines)?).is_some() {
+                        return Err(err("two Bluetooth chips on the board"));
                     }
                     continue;
                 }
@@ -291,6 +319,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         scanned,
         serial,
         touch: film.map(|(p, at)| touch(p, at, scanned, serial)).transpose()?,
+        bluetooth,
         wlan,
         links: link_pins(n)?,
     })
@@ -541,6 +570,34 @@ fn key_controller(
             "{}: its reset is on GPIO{}, and the node knows the chip's pull on GPIO{RESET_PIN} alone",
             chip.name, facts.reset_gpio
         )));
+    }
+    Ok(facts)
+}
+
+/// The Bluetooth chip `part` on UART `uart`, its lines the reset's, its wake-up line and the host's.
+fn bluetooth_chip(part: &Part, uart: &Fact<u8>, lines: [&Fact<u8>; 3]) -> Result<BluetoothFacts, NodeRefusal> {
+    let Some(PartRef::Bluetooth(chip)) = part.fit.default_part() else {
+        return Err(err("the part at the Bluetooth chip's point is none"));
+    };
+    let model = chip.model.value().map(|k| k.0);
+    let Some(config) = model.and_then(|k| bc213143a::uart_config(k, crate::TIME_BASE.step_hz())) else {
+        return Err(err(format!("{}: no model for its key in this build", chip.name)));
+    };
+    let need = |f: &Fact<u8>, what| f.require(what).map_err(|m| err(m.to_string()));
+    if need(uart, "the Bluetooth chip's UART")? != 1 {
+        return Err(err(format!("{}: not on UART1, where the node joins one", chip.name)));
+    }
+    let facts = BluetoothFacts {
+        config,
+        reset_gpio: need(lines[0], "the Bluetooth chip's reset line")?,
+        wake_gpio: need(lines[1], "the Bluetooth chip's wake-up line")?,
+        host_wake_mpuio: need(lines[2], "the line the Bluetooth chip wakes its host by")?,
+    };
+    if let Some(line) = [facts.reset_gpio, facts.wake_gpio, facts.host_wake_mpuio]
+        .into_iter()
+        .find(|l| *l >= 16)
+    {
+        return Err(err(format!("{}: no line {line} on the chip", chip.name)));
     }
     Ok(facts)
 }

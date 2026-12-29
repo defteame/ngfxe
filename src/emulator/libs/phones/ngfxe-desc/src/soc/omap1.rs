@@ -99,6 +99,17 @@ pub enum Omap1Point {
         /// The GPIO lines that switch its two supplies on, high; `None` where the board has them on with its own.
         supplies: Option<Fact<[u8; 2]>>,
     },
+    /// A Bluetooth chip on a UART with its RTS and CTS. Its voice link and the switch of its clock are not here.
+    Bluetooth {
+        /// Which UART, `1` to `3`.
+        uart: Fact<u8>,
+        /// The GPIO line on its reset input, low in reset.
+        reset_gpio: Fact<u8>,
+        /// The GPIO line that wakes it, high.
+        wake_gpio: Fact<u8>,
+        /// The MPUIO line it wakes the processor by, high while it is awake.
+        host_wake_mpuio: Fact<u8>,
+    },
     /// A wireless network's controller on EMIFS.
     Wlan {
         /// Which chip select.
@@ -160,6 +171,7 @@ impl Omap1Point {
             Omap1Point::KeyController { .. } => Role::KeyController,
             Omap1Point::Touch { .. } => Role::Touch,
             Omap1Point::Camera { .. } => Role::CameraSensor,
+            Omap1Point::Bluetooth { .. } => Role::Bluetooth,
             Omap1Point::Wlan { .. } => Role::Wlan,
             Omap1Point::Mmc { .. } => Role::Card,
             Omap1Point::CardSupply { .. } => Role::MmcInterface,
@@ -229,6 +241,18 @@ impl DigestRecord for Omap1Point {
                 if let Some(supplies) = supplies {
                     w.field("supplies", supplies);
                 }
+            }
+            Omap1Point::Bluetooth {
+                uart,
+                reset_gpio,
+                wake_gpio,
+                host_wake_mpuio,
+            } => {
+                w.variant("bluetooth");
+                w.field("uart", uart);
+                w.field("reset-gpio", reset_gpio);
+                w.field("wake-gpio", wake_gpio);
+                w.field("host-wake-mpuio", host_wake_mpuio);
             }
             Omap1Point::Wlan {
                 cs,

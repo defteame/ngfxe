@@ -1,4 +1,4 @@
 # RA-2's boards' machine digests (ngfxe_catalogue::machine_digest; docs/formats/hash-folds.md#the-machine-digest),
 # pinned beside them: `board<TAB>16 hex digits`. Written by `cargo xtask new-product RA-2 --pin`; a row moves only with
 # a value that reaches the machine, named in its commit (`--pin --repin`).
-ra2-r1	c935d67253ca26f5
+ra2-r1	be0d9bcfe80937ae

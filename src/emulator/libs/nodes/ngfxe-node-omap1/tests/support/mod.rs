@@ -11,8 +11,9 @@ use ngfxe_desc::{
     Attach, Board, CameraModulePart, ClockGraph, Endpoint, Ev, Fact, Fitment, HallSwitchPart, Key, KeyWire, Keypad,
     LcdView, Link, LinkKind, Node, PanelPart, Part, PartRef, ResistorPart, ResolvedNode, TouchFilm,
 };
-use ngfxe_emu_core::Time;
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
+use ngfxe_emu_core::{Node as _, Time};
+use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{NODE, Omap1Builder, Omap1Node, Omap1Options, TIME_BASE};
 use ngfxe_part_camera::Scene;
@@ -243,6 +244,51 @@ pub(crate) fn camera_node_of(
         ..Omap1Options::default()
     };
     built_with(board_of(node), &knobs, LaidMedia::default()).unwrap()
+}
+
+/// The lines of the Bluetooth chip on the test's board: its reset's, its wake-up line, the MPU's.
+pub(crate) const BLUETOOTH_LINES: [u8; 3] = [2, 1, 11];
+
+/// The same node on a board with the 9500's Bluetooth chip on UART `uart`, on `lines`.
+pub(crate) fn bluetooth_node_of(start: Start, uart: u8, lines: [u8; 3]) -> Result<Omap1Node, NodeRefusal> {
+    const PART: &str = "ngfxe:a test's part";
+    let [reset, wake, host_wake] = lines;
+    let point = Omap1Point::Bluetooth {
+        uart: Fact::c(uart, PART),
+        reset_gpio: Fact::c(reset, PART),
+        wake_gpio: Fact::c(wake, PART),
+        host_wake_mpuio: Fact::c(host_wake, PART),
+    };
+    let node = ape_with(PartRef::Bluetooth(&wireless::BC213143A_17_4370975), point);
+    built(board_of(node), start, LaidMedia::default())
+}
+
+/// What `n` saves of the parts a snapshot may lack: each section's name and bytes.
+pub(crate) fn later_parts(n: &mut Omap1Node) -> Vec<(String, Vec<u8>)> {
+    sections_of(n, true)
+}
+
+/// Loads into `n` what `from` saves, as a snapshot has it from before the node had those parts.
+pub(crate) fn load_from_before(n: &mut Omap1Node, from: &mut Omap1Node) {
+    for (name, data) in sections_of(from, false) {
+        let i = n.sections().iter().position(|s| s.name.to_string() == name).unwrap();
+        let mut r = Loader::new(&name, &data);
+        n.visit_section(i, &mut r);
+        assert_eq!((r.remaining(), r.into_error()), (0, None), "{name}");
+    }
+    n.loaded();
+}
+
+/// The sections of `n` a snapshot may lack, or the others: each one's name and bytes.
+fn sections_of(n: &mut Omap1Node, optional: bool) -> Vec<(String, Vec<u8>)> {
+    let names: Vec<(bool, String)> = n.sections().iter().map(|s| (s.optional, s.name.to_string())).collect();
+    let one = |(i, (_, name)): (usize, (bool, String))| {
+        let mut w = Saver::new("a node's section");
+        n.visit_section(i, &mut w);
+        (name, w.finish().unwrap())
+    };
+    let of = |x: &(usize, (bool, String))| x.1.0 == optional;
+    names.into_iter().enumerate().filter(of).map(one).collect()
 }
 
 /// The lines of the wireless network's controller on the test's board: the interrupt's, the supply's, the reset's.

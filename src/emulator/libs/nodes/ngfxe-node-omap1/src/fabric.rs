@@ -29,6 +29,7 @@ use ngfxe_ip_omap::omap1::i2c::Op;
 use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ};
 use ngfxe_ip_omap::omap1::latches::{MOD_CONF_CTRL_0, MPUI_CTRL};
 
+use crate::bluetooth;
 use crate::boot::{self, Boot};
 use crate::clocks::Tree;
 use crate::code::CodePages;
@@ -190,6 +191,11 @@ impl Fab {
             f.stores.track_dirty(b.store, 8);
         }
         f
+    }
+
+    /// [`Fab::new`] in a box, built out of the builder's frame.
+    pub(crate) fn boxed(view: View<Le>, stores: Stores, cx: Ctx, d: Box<Devs>, boot: Boot, prints: bool) -> Box<Fab> {
+        Box::new(Fab::new(view, stores, cx, d, boot, prints))
     }
 
     /// The node's time.
@@ -538,8 +544,8 @@ impl Fab {
     fn board_side(&mut self) -> bool {
         let mut sent = false;
         for n in 0..self.d.uarts.len() {
-            if n == links::UART && self.d.links.is_some() {
-                // its characters are the link's
+            if n == links::UART && self.d.links.is_some() || n == bluetooth::UART && self.d.bluetooth.is_some() {
+                // its characters are the link's, or the Bluetooth chip's
                 continue;
             }
             while let Some(item) = self.d.uarts[n].take_out() {
@@ -564,6 +570,7 @@ impl Fab {
         sent |= self.key_lines();
         sent |= self.pull_ups();
         sent |= self.pen_line();
+        sent |= self.bluetooth_side();
         sent |= self.wlan_lines();
         for _ in 0..self.d.lcd.take_frames().ended {
             sent = true;
@@ -604,6 +611,22 @@ impl Fab {
         let moved = (d.mpuio.input >> t.pen_line & 1 != 0) != level;
         d.mpuio.drive(t.pen_line, level, now, &mut self.cx.fx);
         moved
+    }
+
+    /// The Bluetooth chip, its characters and its lines ([`mod@crate::bluetooth`]). Whether anything passed.
+    fn bluetooth_side(&mut self) -> bool {
+        let now = self.now();
+        let d = &mut *self.d;
+        match d.bluetooth.as_deref_mut() {
+            Some(b) => b.turn(
+                &mut d.uarts[bluetooth::UART],
+                &d.gpio,
+                &mut d.mpuio,
+                now,
+                &mut self.cx.fx,
+            ),
+            None => false,
+        }
     }
 
     /// The network controller's supply, reset and interrupt lines ([`mod@crate::wlan`]). Whether one moved.

@@ -31,6 +31,7 @@ use ngfxe_part_audio::{Aic23b, Lm4855};
 use ngfxe_part_input::{KeyController, TouchController};
 use ngfxe_part_mem::docg3::DocG3;
 
+use crate::bluetooth::{self, Bluetooth};
 use crate::board::KeyboardFacts;
 use crate::camera;
 use crate::card::Slot;
@@ -193,6 +194,8 @@ pub struct Devs {
     pub keyboard: Option<KeyController>,
     /// The pins it is on.
     pub(crate) keyboard_lines: Option<KeyboardFacts>,
+    /// The board's Bluetooth chip, on UART1.
+    pub bluetooth: Option<Box<Bluetooth>>,
     /// The board's wireless network controller, on chip select 2.
     pub wlan: Option<Box<Wlan>>,
     /// The MPUIO line the battery door's switch is on, where the board has one.
@@ -324,6 +327,7 @@ impl Devs {
             matrix: None,
             keyboard: None,
             keyboard_lines: None,
+            bluetooth: None,
             wlan: None,
             door: None,
             pulled_up: 0,
@@ -350,6 +354,9 @@ impl Devs {
     pub fn next_due(&self) -> Time {
         let mut due = Time::NEVER;
         each_timed!(self, [&], m => due = due.min(m.next_due()));
+        if let Some(b) = self.bluetooth.as_deref() {
+            due = due.min(b.next_due(&self.uarts[bluetooth::UART]));
+        }
         self.camera.as_deref().map_or(due, |c| due.min(c.due()))
     }
 
@@ -494,7 +501,11 @@ impl Devs {
         if let Some(doc) = &mut self.doc {
             doc.reset(kind, cx);
         }
-        // the network controller has a reset line of its own
+        // the Bluetooth chip's reset line falls with the chip's own; the network controller's does too, and it keeps
+        // what its supply does
+        if let Some(b) = &mut self.bluetooth {
+            b.reset();
+        }
         if let (None, Some(w)) = (warm, &mut self.wlan) {
             w.chip.reset(kind, cx);
         }

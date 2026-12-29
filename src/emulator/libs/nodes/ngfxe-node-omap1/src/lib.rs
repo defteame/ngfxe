@@ -19,8 +19,8 @@
 //! DiskOnChip, the keys ([`mod@keys`]), the displays ([`screens`]), the touch screen's controller, a memory card in its
 //! slot ([`card`]) and, on I²C, the audio codec, the keyboard's controller and the camera module answer. The codec is on
 //! the serial port McBSP1 too, and what it plays is the node's sound ([`mod@sound`]); the camera's pictures come in at
-//! the camera interface ([`mod@camera`]). The controller of a wireless network is on the external bus
-//! ([`mod@wlan`]). What software writes to UART3, the boards' debug port, is the run's lines ([`console`]).
+//! the camera interface ([`mod@camera`]). The Bluetooth chip is on UART1 ([`mod@bluetooth`]), the controller of a
+//! wireless network on the external bus ([`mod@wlan`]). What software writes to UART3, the boards' debug port, is the run's lines ([`console`]).
 //!
 //! **Start.** The MPU enters at [`ENTRY`], where a boot device's first bytes decode, or where the build's
 //! [`Start`](config::Start) says, with memory laid as a loader would leave it. The first code of the boards'
@@ -33,6 +33,7 @@ extern crate alloc;
 
 use ngfxe_emu_core::{ClockDomain, TimeBase};
 
+pub mod bluetooth;
 mod board;
 pub mod boot;
 mod builder;
@@ -75,7 +76,9 @@ pub mod wlan;
 ))]
 pub mod xlat_maker;
 
-pub use board::{BoardFacts, CameraFacts, CameraSensor, KeyboardFacts, LinkPins, TouchFacts, WlanFacts, board_facts};
+pub use board::{
+    BluetoothFacts, BoardFacts, CameraFacts, CameraSensor, KeyboardFacts, LinkPins, TouchFacts, WlanFacts, board_facts,
+};
 pub use builder::Omap1Builder;
 pub use config::Omap1Options;
 pub use node::Omap1Node;
@@ -114,6 +117,9 @@ pub const ENTRY: u32 = 0;
 
 /// The medium of the board's DiskOnChip: its cells one after another, data and spare bytes.
 pub const DOC_SLOT: &str = ngfxe_desc::media::slot::NAND;
+
+/// The host port of the Bluetooth chip's air, where the board fits one, by the name the other nodes give theirs.
+pub const BT_PORT: &str = "bt";
 /// A memory card in the board's slot ([`card`]).
 pub const MMC_SLOT: &str = ngfxe_desc::media::slot::MMC;
 

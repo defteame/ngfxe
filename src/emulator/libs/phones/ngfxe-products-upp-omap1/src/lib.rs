@@ -87,6 +87,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("lm4855"),
         ModelKey("cop8"),
         ModelKey("tsc2046"),
+        ModelKey("bc213143a-17"),
         ModelKey("tnetw1100b"),
         ModelKey("4850839"),
         ModelKey("4850371"),
@@ -348,6 +349,12 @@ mod tests {
             ra2::APE.parts[9].attach[0],
             Attach::Omap1(Omap1Point::Wlan { cs, irq_mpuio, power_gpio, reset_gpio })
                 if [cs, irq_mpuio, power_gpio, reset_gpio].map(|f| f.value()) == [Some(2), Some(1), Some(7), Some(6)]
+        ));
+        assert!(matches!(
+            ra2::APE.parts[10].attach[0],
+            Attach::Omap1(Omap1Point::Bluetooth { uart, reset_gpio, wake_gpio, host_wake_mpuio })
+                if [uart, reset_gpio, wake_gpio, host_wake_mpuio].map(|f| f.value())
+                    == [Some(1), Some(2), Some(1), Some(11)]
         ));
         let modem = ra2::RA2_R1.keys.keys.iter().filter(|k| k.wires[0].0 == "cmt");
         let keys: Vec<(&str, KeyFunction)> = modem.map(|k| (k.name, k.functions[0])).collect();

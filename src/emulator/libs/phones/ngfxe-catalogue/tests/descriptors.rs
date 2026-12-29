@@ -1359,6 +1359,17 @@ impl Walker {
                     self.fact(&format!("{what}.camera.supplies"), supplies);
                 }
             }
+            Omap1Point::Bluetooth {
+                uart,
+                reset_gpio,
+                wake_gpio,
+                host_wake_mpuio,
+            } => {
+                self.fact(&format!("{what}.bluetooth.uart"), uart);
+                self.fact(&format!("{what}.bluetooth.reset_gpio"), reset_gpio);
+                self.fact(&format!("{what}.bluetooth.wake_gpio"), wake_gpio);
+                self.fact(&format!("{what}.bluetooth.host_wake_mpuio"), host_wake_mpuio);
+            }
             Omap1Point::Wlan {
                 cs,
                 irq_mpuio,

@@ -8,6 +8,7 @@
 //! own MCU's descriptor names it. (Feature `upp-omap1`.)
 
 use ngfxe_catalogue::corrections::digests_before;
+use ngfxe_emu_core::Node as _;
 use ngfxe_emu_core::surface::{PhoneIo, ReportAsk};
 use ngfxe_emu_proto::api::{BlobKind, Command, Event, ReplayEntry};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot, PoseId};
@@ -16,6 +17,7 @@ use ngfxe_emu_session::dsp::{self, DspRequest};
 use ngfxe_emu_session::open::media::media_beside;
 use ngfxe_emu_session::open::program_asks;
 use ngfxe_emu_session::{GuestDuration, InputError, OpenError, Session, SessionInputs, XlatSlot, XlatStore};
+use ngfxe_emu_state::d4sn::{File, HEADER_BYTES};
 use ngfxe_emu_testkit::synthetic;
 
 /// The identity block of the modem's image: its version, its date, its designator.
@@ -287,6 +289,55 @@ fn a_phone_kept_before_its_board_gained_a_fact_is_taken_up() {
             "another configuration's"
         );
     }
+}
+
+/// The snapshot `bytes` without the sections of the parts the application engine gained after its phones could be kept,
+/// those of its node a snapshot may lack: each a `u16` name length, the name, a `u32` version, a `u64` length and the
+/// payload, counted in the registry's head and in the header's payload length.
+fn without_later_parts(bytes: &[u8]) -> Vec<u8> {
+    let phone = open(None).into_assembled();
+    let sections = phone.machine.nodes()[1].sections();
+    let of = |s: &ngfxe_emu_core::SectionDecl| s.optional.then(|| format!("ape.{}", s.name));
+    let names: Vec<String> = sections.iter().filter_map(of).collect();
+    assert_eq!(names.len(), 2, "{names:?}");
+    let mut out = bytes.to_vec();
+    for name in &names {
+        let f = File::parse(&out, "a snapshot").expect("it frames");
+        let s = f.section(name).unwrap_or_else(|| panic!("no section {name}"));
+        let from = usize::try_from(s.start).unwrap() - (2 + name.len() + 4 + 8);
+        let end = usize::try_from(s.start + s.length).unwrap();
+        out.drain(from..end);
+        let head = &mut out[HEADER_BYTES..HEADER_BYTES + 4];
+        let count = u32::from_le_bytes(head.try_into().unwrap());
+        head.copy_from_slice(&(count - 1).to_le_bytes());
+        let payload = (out.len() - HEADER_BYTES) as u64;
+        out[56..64].copy_from_slice(&payload.to_le_bytes());
+    }
+    out
+}
+
+/// A phone kept before the application engine had its Bluetooth goes on from where it stood. Neither phone has used
+/// what the engine gained, so the two are the same.
+#[test]
+fn a_phone_kept_before_the_engine_s_later_parts_is_taken_up() {
+    let board = ngfxe_catalogue::CATALOGUE.board("ra2-r1").expect("registered");
+    let first = digests_before(board.id).next().expect("its entry");
+    let mut today = open(None);
+    let _ = today.run(GuestDuration::Steps(50_000));
+    let (at, _) = today.schema().expect("a snapshot");
+    let mut then = open(Some(kept_under(
+        &without_later_parts(&at),
+        first.config_hash_before(board),
+    )));
+    assert_eq!(then.steps(), today.steps());
+    for s in [&mut today, &mut then] {
+        let _ = s.run(GuestDuration::Steps(50_000));
+    }
+    let (a, b) = (
+        today.schema().expect("a snapshot").0,
+        then.schema().expect("a snapshot").0,
+    );
+    assert!(a == b, "the run taken up ends elsewhere");
 }
 
 /// The phone starts with its lid open. Brought in another position, the lid moves at the next step and the replay log

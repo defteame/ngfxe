@@ -1147,10 +1147,12 @@ items:
   - id: "bt102-bc02"
     status: "part-model"
     model: null
-    lands_in: "ngfxe-part-wireless: the 6600's LRB-5 at its CBUS registers and its interrupt line (lrb5: its start, the packets both ways, its sleep, and a controller with links, data and pairing) (survey:tiku-wd2)"
+    lands_in: "ngfxe-part-wireless: the 6600's LRB-5 at its CBUS registers and its interrupt line (lrb5: its start, the packets both ways, its sleep, and a controller with links, data and pairing) (survey:tiku-wd2); the 9500's single chip at its UART and three lines (bluecore2 with bc213143a's numbers for it, in ngfxe-node-omap1)"
     code:
       - "ngfxe-parts::wireless::LRB5_0700101"
       - "ngfxe-part-wireless::lrb5::Lrb5"
+      - "ngfxe-parts::wireless::BC213143A_17_4370975"
+      - "ngfxe-part-wireless::bluecore2::BlueCore2"
     processor:
       first: "part-model"
       later: "a controller with a host peer"

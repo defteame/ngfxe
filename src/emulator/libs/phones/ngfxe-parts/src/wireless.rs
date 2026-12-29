@@ -19,6 +19,22 @@ pub static BC213143A_4370975: BluetoothPart = BluetoothPart {
     ),
 };
 
+/// CSR's BC213143A-17 (BlueCore2 with its program in a ROM), on the 9500's application engine: a UART and a PCM link.
+pub static BC213143A_17_4370975: BluetoothPart = BluetoothPart {
+    name: "CSR BC213143A-17 (BlueCore2)",
+    nokia_code: Fact::c(
+        4_370_975,
+        "doc:ra2 (the parts list and the baseband chapter: BC213143A-17-RK-E4, Nokia 4370975)", // not-a-model-name: the part's own range
+    ),
+    model: Fact::c(
+        ModelKey("bc213143a-17"),
+        ape_cmt_builds!(
+            "(the software, 05.22: its Bc02_uart1.pdd and H4PlusHci.dll, at the chip's UART and lines: its link, its \
+             start and its sleep) [C:fw]; ngfxe-part-wireless's bc213143a"
+        ),
+    ),
+};
+
 /// ST's TJA4, on the TIKU EDGE boards from HWID 0720 with its peripheral parts: a UART and a PCM link.
 pub static TJA4_4376355: BluetoothPart = BluetoothPart {
     name: "ST TJA4",
