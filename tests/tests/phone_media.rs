@@ -49,7 +49,7 @@ fn die(build: &str) -> Result<std::path::PathBuf, Failed> {
 /// The phone's memory in the die's file at `path`: its NOR, and after it the NAND that lies beside it.
 fn memory(path: &Path) -> Result<Vec<u8>, Failed> {
     ngfxe_app_files::native::read_flash(path)
-        .map(|(flash, _)| flash)
+        .map(|memory| memory.bytes)
         .map_err(fail)
 }
 

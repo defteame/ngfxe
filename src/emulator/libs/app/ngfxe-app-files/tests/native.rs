@@ -585,18 +585,27 @@ fn a_frame_that_is_none_ends_the_helper() {
 }
 
 /// A NAND's file beside its phone's NOR is read after it; a flash image alone, and a NAND asked for by its own name, are
-/// what they are.
+/// what they are. Of a DiskOnChip there, the drive on it is read, by its own name too.
 #[test]
 fn a_nand_beside_its_nor_is_read_after_it() {
     use ngfxe_app_files::native::read_flash;
+    use ngfxe_card::disk::{Disk, FLOOR};
+    use ngfxe_card::volumes::UNIT;
     let t = TempDir::new("nand-beside").unwrap();
     let nor = t.path().join("upp.nor");
     std::fs::write(&nor, [1; 10]).unwrap();
-    assert_eq!(read_flash(&nor), Ok((vec![1; 10], 10)));
+    let read = |p: &Path| read_flash(p).map(|f| (f.nor().to_vec(), f.bytes));
+    assert_eq!(read(&nor), Ok((vec![1; 10], vec![1; 10])));
     let nand = t.path().join("upp.nand");
     std::fs::write(&nand, [2; 6]).unwrap();
-    assert_eq!(read_flash(&nor), Ok(([vec![1; 10], vec![2; 6]].concat(), 10)));
-    assert_eq!(read_flash(&nand), Ok((vec![2; 6], 6)));
+    assert_eq!(read(&nor), Ok((vec![1; 10], [vec![1; 10], vec![2; 6]].concat())));
+    assert_eq!(read(&nand), Ok((vec![2; 6], vec![2; 6])));
+    // a chip nothing was laid on yet: its drive is still to be made
+    std::fs::write(&nand, Disk::erased(FLOOR).unwrap().to_file()).unwrap();
+    assert_eq!(read(&nor), Ok((vec![1; 10], vec![0xFF; UNIT])));
+    assert_eq!(read(&nand), Ok((Vec::new(), vec![0xFF; UNIT])));
+    std::fs::write(&nand, &Disk::erased(FLOOR).unwrap().to_file()[..20]).unwrap();
+    assert!(read(&nor).is_err(), "a chip's file that was cut short");
     assert!(read_flash(&t.path().join("none.nor")).is_err());
 }
 

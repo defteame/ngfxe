@@ -6,11 +6,16 @@
 //! handed over last, at the same pace. A snapshot loaded drops what was read: the phone is kept at once and its flash
 //! handed over whole again. Of a phone without a file system the reader is told that alone ([`FilesFeed::NoFiles`]).
 //!
+//! A phone with a DiskOnChip (the 9500, the 7710) keeps its files there, on a drive the chip's software spreads over
+//! it. The drive is what is handed over of it, as the phone sees it ([`volumes::drive`]), compared with what was handed
+//! over last.
+//!
 //! Each block goes with the phone's own time it was last seen to change at ([`Flash::changed`]): the reader takes a file
 //! once nothing of it changed for a while.
 
 use std::borrow::Cow;
 
+use ngfxe_card::volumes;
 use ngfxe_emu_session::Session;
 use ngfxe_hostlink::Opens;
 
@@ -147,6 +152,31 @@ impl Changes {
     }
 }
 
+/// The drive on a phone's DiskOnChip as it was last handed over.
+#[derive(Debug, Default)]
+struct OnDisk {
+    /// The chip's count of changes when it was read; `None` before the first time.
+    count: Option<u64>,
+    bytes: Vec<u8>,
+    changes: Changes,
+}
+
+impl OnDisk {
+    /// The drive is `now`, read at the chip's `count` of changes: its blocks that changed since the last time, seen at
+    /// the phone's time `at` (`None`: before it started).
+    fn read(&mut self, now: Vec<u8>, count: u64, at: Option<u64>) -> Vec<usize> {
+        let there = now.chunks(BLOCK).enumerate();
+        let was = |b: usize| self.bytes.chunks(BLOCK).nth(b).unwrap_or_default();
+        let blocks: Vec<usize> = there.filter(|(b, now)| !same(now, was(*b))).map(|(b, _)| b).collect();
+        if let Some(at) = at {
+            self.changes.seen(&blocks, at);
+        }
+        self.bytes = now;
+        self.count = Some(count);
+        blocks
+    }
+}
+
 /// The reader of the running phone's files, while its files are open.
 #[derive(Debug, Default)]
 pub(super) struct Watch {
@@ -158,6 +188,8 @@ pub(super) struct Watch {
     again: bool,
     /// A phone that keeps nothing: its flash as last handed over, and the changes seen since.
     own: Option<(Vec<u8>, Changes)>,
+    /// The drive of a phone with a DiskOnChip.
+    disk: OnDisk,
     /// The memory card's count of changes as last handed over.
     card: Option<u64>,
     /// The SIM card as last handed over, or that there was none; `None` before the first time.
@@ -284,6 +316,9 @@ impl<E: Opens> Phone<E> {
             return;
         }
         self.feed_cards(h);
+        if self.feed_disk(h, true) {
+            return;
+        }
         let Some(w) = self.files.as_mut() else { return };
         w.own = None;
         let Some(memory) = Memory::of(&self.s) else { return };
@@ -312,6 +347,9 @@ impl<E: Opens> Phone<E> {
             return;
         }
         self.feed_cards(h);
+        if self.feed_disk(h, false) {
+            return;
+        }
         let Some(w) = self.files.as_mut() else { return };
         let Some(memory) = Memory::of(&self.s).filter(|_| self.s.status().broken.is_none()) else {
             return;
@@ -337,6 +375,53 @@ impl<E: Opens> Phone<E> {
             paused: self.paused,
             followed: false,
         }));
+    }
+
+    /// The drive of a phone with a DiskOnChip to the reader, whose state is `kept` or not: whole the first time and
+    /// when it has another length, else the blocks of it that changed. `false`: the phone has no such chip.
+    fn feed_disk<H: Host>(&mut self, h: &mut H, kept: bool) -> bool {
+        let Some(count) = self.s.disk_changes() else {
+            return false;
+        };
+        let now = guest_us(&self.s);
+        let Some(w) = self.files.as_mut().filter(|_| self.s.status().broken.is_none()) else {
+            return true;
+        };
+        let mut whole = !core::mem::replace(&mut w.whole, true);
+        let mut blocks = Vec::new();
+        if w.disk.count != Some(count)
+            && let Some(disk) = self.s.disk()
+        {
+            // the chip of a phone whose state is kept was looked at since its start: what it has at the first reading
+            // is as old as its last change
+            let first = w.disk.count.is_none();
+            let seen = if first && kept {
+                self.beside.disk_moved()
+            } else {
+                Some(now)
+            };
+            let had = w.disk.bytes.len();
+            blocks = w.disk.read(volumes::drive(&disk), count, seen.map(|at| at.min(now)));
+            whole |= w.disk.bytes.len() != had;
+        }
+        if whole {
+            blocks = (0..w.disk.bytes.len().div_ceil(BLOCK)).collect();
+        }
+        h.files(&FilesFeed::Flash(Flash {
+            memory: Memory {
+                die: Cow::Borrowed(&w.disk.bytes),
+                nand: Cow::default(),
+            },
+            blocks: Cow::Owned(blocks),
+            whole,
+            changed: w.disk.changes.all(),
+            guest_us: now,
+            kept,
+            running: !(self.ended || self.closed),
+            paused: self.paused,
+            followed: true,
+        }));
+        true
     }
 
     /// The phone went back to a snapshot: what was read is dropped, the state kept and the flash handed over again.
@@ -396,6 +481,23 @@ mod tests {
             }
             assert!(n == 0 || !same(a, &a[..n - 1]) && !same(&a[..n - 1], a), "{n}");
         }
+    }
+
+    /// A drive that grew is another length: its new blocks changed, and those before them that did; what is there no
+    /// more changed nothing. What it had at the first reading is as old as is known, or older than the phone's start.
+    #[test]
+    fn a_drive_s_blocks_are_seen_to_change_as_it_grows() {
+        let mut d = OnDisk::default();
+        let mut bytes = vec![1_u8; 2 * BLOCK];
+        assert_eq!(d.read(bytes.clone(), 1, None), [0, 1]);
+        assert!(d.changes.all().is_empty());
+        bytes[BLOCK] = 2;
+        bytes.resize(4 * BLOCK, 3);
+        assert_eq!(d.read(bytes.clone(), 2, Some(50)), [1, 2, 3]);
+        assert_eq!(d.changes.all(), [(1, 50), (2, 50), (3, 50)]);
+        bytes.truncate(BLOCK);
+        assert!(d.read(bytes.clone(), 3, Some(60)).is_empty());
+        assert_eq!((d.bytes, d.count), (bytes, Some(3)));
     }
 
     /// The NAND's blocks go on from the die's, and a copy of both has them in that order.

@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use ngfxe_catalogue::card::BoardCard;
 use ngfxe_catalogue::{FirmwareIdentity, Refusal, RefusalKind};
 use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Transport, UserStep};
-use ngfxe_desc::{Board, ImageRole, Product, Role};
+use ngfxe_desc::{Board, ImageRole, NandKind, PartRef, Product, Role};
 use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
 use ngfxe_fw_write::lay::{Content, Input as LayInput};
 
@@ -633,8 +633,9 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         sync_also: r.build.and_then(|b| b.content).map(sync_also).unwrap_or_default(),
         sync_quiet: r.build.and_then(|b| b.content).is_some_and(sync_quiet),
         sync_off: r.sync_off().map(|s| s.why),
-        // a phone that keeps none takes a card all the same
-        files: r.build.and_then(|b| b.content).is_some_and(|c| !c.folders.is_empty()),
+        // a phone that keeps none takes a card all the same; the drive on a DiskOnChip is read whatever a build's links
+        // take
+        files: has_disk(r.board) || r.build.and_then(|b| b.content).is_some_and(|c| !c.folders.is_empty()),
         card_slot: has_card_socket(r.board),
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
         card_apps_numbered: r.product.and_then(|p| p.abilities.card_apps_numbered.value()) == Some(true),
@@ -644,6 +645,16 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         special_texts: r.product.and_then(special_texts),
         flash_texts: r.product.and_then(|p| p.abilities.flash_texts.value()) == Some(true),
     })
+}
+
+/// Whether a node of `board` keeps its files on a DiskOnChip.
+fn has_disk(board: &Board) -> bool {
+    let parts = board.nodes.iter().flat_map(|n| n.parts);
+    let mut kinds = parts.filter_map(|p| match p.fit.default_part() {
+        Some(PartRef::Nand(n)) => n.kind.value(),
+        _ => None,
+    });
+    kinds.any(|kind| matches!(kind, NandKind::DiskOnChipG3))
 }
 
 /// Whether a node of `board` has a memory card's socket, as its parts say: the socket's lines, or the card's supply.

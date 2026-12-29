@@ -2,7 +2,9 @@
 
 //! One phone's files, followed ([`Reader`]): its flash whole, then the blocks that change while it runs; the listing the
 //! page shows ([`FilesView`]); a file's bytes. The host feeds it ([`Reader::flash`], [`Reader::dropped`]) and asks it. A
-//! phone with a NAND beside its NOR (the 6230) hands over both as one flash, the NAND's blocks after the NOR's.
+//! phone with a NAND beside its NOR (the 6230) hands over both as one flash, the NAND's blocks after the NOR's. One
+//! with a DiskOnChip (the 9500, the 7710) hands over its C: alone, as it sees it (`ngfxe_card::volumes::drive`): as
+//! long as what is in use of it, so it is handed over whole again when that grows.
 //!
 //! The stability rule. A running phone writes a file over seconds, and answers before its flash holds it, so a file is
 //! taken only once it is settled: none of its records lies in a block that changed in the last [`QUIET_US`] of the
@@ -43,7 +45,7 @@ use ngfxe_media::personal::When;
 
 use ngfxe_card::Image;
 use ngfxe_fw_media::{
-    Card, Entry, Folder, Mark, Media, Multimedia, PhoneTime, PrebuiltSet, Refusal, Rom, Store, is_persons, is_series60,
+    Card, Entry, Folder, Mark, Media, Multimedia, PhoneTime, PrebuiltSet, Refusal, Rom, Store, is_persons, is_symbian,
 };
 
 use crate::apps::{self, App};
@@ -63,8 +65,8 @@ pub const QUIET_US: u64 = 7_000_000;
 /// phones record for three minutes at most, by their guides, and write none of it before its end \[C:run\].
 pub const BEGUN_US: u64 = 200_000_000;
 
-/// The largest flash read, bytes.
-pub const FLASH_MAX: usize = 64 << 20;
+/// The largest flash read, bytes: a full drive on a DiskOnChip has 85 MiB.
+pub const FLASH_MAX: usize = 96 << 20;
 
 /// The largest memory card's file read, bytes.
 pub const CARD_MAX: usize = ngfxe_card::FILE_MAX as usize;
@@ -76,7 +78,7 @@ pub const SIM_MAX: usize = 1 << 16;
 pub const NAND: &str = "nand";
 
 /// The most bytes of files held at once: more than any phone's file store.
-const DATA_MAX: usize = 64 << 20;
+const DATA_MAX: usize = 96 << 20;
 
 /// What a piece of the phone's flash is ([`Reader::flash`]).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -163,7 +165,7 @@ pub struct Held<'r> {
 /// Why a phone's files are not listed where nothing in its memory says where they are: it is damaged, or keeps them in a way
 /// that is not read. The same of a running Series 60 phone whose memory does not read, and has not changed for a while.
 const UNREAD: &str = "This phone's memory can't be read";
-/// The same of a Series 60 phone that has no such memory yet: its first start makes it.
+/// The same of a Symbian OS phone that has no such memory yet: its first start makes it.
 const NOT_STARTED: &str = "This phone's memory can't be shown until it has been started once";
 /// The same of one that is off: a start ends a clean-up that was cut off.
 const CUT_OFF: &str = "This phone's memory can't be read. Starting the phone may help.";
@@ -600,7 +602,7 @@ impl Reader {
                 return;
             }
             self.die = bytes;
-            self.series60 = is_series60(&self.die);
+            self.series60 = is_symbian(&self.die);
             self.rom = self.series60.then(|| Rom::of(&self.die));
             let rom = self.rom.as_ref().filter(|r| !r.nodes().is_empty());
             self.drives = [

@@ -137,7 +137,7 @@ impl<W: Write> Helper<W> {
             }
             Ask::Flash(f) => self.reading(|r| r.flash(head(f), bytes)),
             Ask::Still { path, source, at } => self.reading(|r| match read_flash(&path) {
-                Ok((b, _)) => {
+                Ok(flash) => {
                     let h = Head {
                         source,
                         at,
@@ -145,7 +145,7 @@ impl<W: Write> Helper<W> {
                         followed: true,
                         ..Head::default()
                     };
-                    r.flash(h, b);
+                    r.flash(h, flash.bytes);
                 }
                 Err(e) => r.failed(&format!("This phone's memory could not be read: {e}")),
             }),
@@ -169,7 +169,7 @@ impl<W: Write> Helper<W> {
                     MadeFrom::Elsewhere
                 };
                 let mut made = None;
-                self.reading(|r| made = read_flash(&path).and_then(|(b, _)| r.prebuilt_of(&b, from)).ok());
+                self.reading(|r| made = read_flash(&path).and_then(|f| r.prebuilt_of(&f.bytes, from)).ok());
                 // an image without a file store tells nothing apart, and the listing says so
                 if let Some(tsv) = made {
                     self.answer(&Answer::Prebuilt { tsv }, &[]);

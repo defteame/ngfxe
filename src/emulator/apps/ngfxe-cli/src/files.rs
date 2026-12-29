@@ -16,7 +16,7 @@ use std::time::Instant;
 use clap::{Args as ClapArgs, Subcommand, ValueEnum};
 use ngfxe_app_files::card::{Image, told};
 use ngfxe_app_files::native::disk::{self, Meanwhile, To};
-use ngfxe_app_files::native::{listed, read_flash};
+use ngfxe_app_files::native::{Memory, listed, read_flash};
 use ngfxe_app_files::reader::{CARD_MAX, MadeFrom, NAND, Row, time_text};
 use ngfxe_app_files::{About, Batch, Chosen, Head, Reader};
 use ngfxe_app_model::folder::{CARD_FILE, MEDIA_DIR, NOR_FILE, PREBUILT_FILE, PhoneRecord, RECORD_FILE};
@@ -143,9 +143,7 @@ struct Phone {
 /// What a source holds: the flash, the list of its pre-built files and its record, where it has them.
 #[derive(Default)]
 struct Held {
-    flash: Vec<u8>,
-    /// How much of it is the NOR, which says what phone it is.
-    nor: usize,
+    flash: Memory,
     /// The memory card's file, or its raw image.
     card: Option<Vec<u8>>,
     prebuilt: Option<String>,
@@ -166,8 +164,8 @@ fn made_from(image: &Path) -> MadeFrom {
     }
 }
 
-/// The phone's memory in the file at `p`, its NAND's beside it, and how much of it is the NOR.
-fn memory(p: &Path) -> Result<(Vec<u8>, usize), String> {
+/// The phone's memory in the file at `p`, with its NAND's or its DiskOnChip's beside it.
+fn memory(p: &Path) -> Result<Memory, String> {
     read_flash(p).map_err(|e| format!("{}: {e}", p.display()))
 }
 
@@ -193,11 +191,10 @@ fn folder(dir: &Path) -> Result<Held, String> {
         ));
     }
     let text = |name: &str| std::fs::read_to_string(dir.join(name)).ok();
-    let (flash, nor) = memory(&flash)?;
+    let flash = memory(&flash)?;
     Ok(Held {
         card: std::fs::read(dir.join(MEDIA_DIR).join(CARD_FILE)).ok(),
         flash,
-        nor,
         prebuilt: text(PREBUILT_FILE),
         record: text(RECORD_FILE).as_deref().and_then(PhoneRecord::from_toml),
     })
@@ -209,10 +206,10 @@ fn archive(path: &Path, bytes: &[u8]) -> Result<Held, String> {
     let medium = format!("{MEDIA_DIR}/{NOR_FILE}");
     let beside = Path::new(&medium).with_extension(NAND);
     let mut h = Held::default();
-    let mut nand = Vec::new();
+    let (mut nor, mut nand) = (Vec::new(), Vec::new());
     for (rel, b) in i.files {
         if rel == medium {
-            h.flash = b;
+            nor = b;
         } else if Path::new(&rel) == beside {
             nand = b;
         } else if rel == format!("{MEDIA_DIR}/{CARD_FILE}") {
@@ -223,9 +220,8 @@ fn archive(path: &Path, bytes: &[u8]) -> Result<Held, String> {
             h.record = std::str::from_utf8(&b).ok().and_then(PhoneRecord::from_toml);
         }
     }
-    h.nor = h.flash.len();
-    if h.nor > 0 {
-        h.flash.append(&mut nand);
+    if !nor.is_empty() {
+        h.flash = Memory::of(nor, nand).map_err(|e| format!("{}: {e}", path.display()))?;
     }
     Ok(h)
 }
@@ -249,10 +245,9 @@ fn held(path: &Path) -> Result<Held, String> {
             ..Held::default()
         });
     }
-    let (flash, nor) = memory(path)?;
+    let flash = memory(path)?;
     Ok(Held {
         flash,
-        nor,
         card: std::fs::read(path.with_extension(ngfxe_emu_session::open::media::MMC)).ok(),
         ..Held::default()
     })
@@ -265,7 +260,7 @@ fn open(s: &Source) -> Result<Phone, String> {
         path: s.source.clone(),
         ..PhoneImage::default()
     };
-    identify_bytes(&mut img, h.flash.get(..h.nor).unwrap_or_default());
+    identify_bytes(&mut img, h.flash.nor());
     let (y, m, d) = ngfxe_host::local::today();
     let known = |words: String, of: &str| if of.is_empty() { String::new() } else { words };
     let about = About {
@@ -277,9 +272,8 @@ fn open(s: &Source) -> Result<Phone, String> {
     let mut reader = Reader::new("");
     match (&s.made_from, &h.prebuilt) {
         (Some(image), _) => {
-            let (b, _) = memory(image)?;
             reader
-                .prebuilt_of(&b, made_from(image))
+                .prebuilt_of(&memory(image)?.bytes, made_from(image))
                 .map_err(|e| format!("{}: {e}", image.display()))?;
         }
         (None, Some(tsv)) => reader.prebuilt(tsv),
@@ -290,9 +284,9 @@ fn open(s: &Source) -> Result<Phone, String> {
         followed: true,
         ..Head::default()
     };
-    let alone = h.flash.is_empty();
+    let alone = h.flash.bytes.is_empty();
     if !alone {
-        reader.flash(head, h.flash);
+        reader.flash(head, h.flash.bytes);
     }
     match (reader.error().map(str::to_owned), &h.card) {
         (None, Some(c)) if alone => reader.card_alone(c),

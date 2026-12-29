@@ -274,14 +274,13 @@ async fn image_of(
     let Some((key, factory)) = Box::pin(library::image_key(w, store, dir)).await else {
         return Ok(None);
     };
-    let Some(mut image) = answered(port, store.read(&key)).await?.ok().flatten() else {
+    let Some(image) = answered(port, store.read(&key)).await?.ok().flatten() else {
         return Ok(None);
     };
-    // the NAND beside it, which the reader takes after it
+    // with the NAND beside it, or of a DiskOnChip there the drive on it
     let nand = answered(port, store.read(&library::nand_of(&key))).await?;
-    let nand = nand.ok().flatten().filter(|b| !ngfxe_card::disk::is_file(b));
-    image.append(&mut nand.unwrap_or_default());
-    Ok(Some((image, factory)))
+    let read = ngfxe_card::volumes::files_in(image, nand.ok().flatten().unwrap_or_default());
+    Ok(read.ok().map(|files| (files, factory)))
 }
 
 /// What tells the phone's pre-built files: its folder's `prebuilt.tsv`, else the flash image it was made from, whose

@@ -11,6 +11,7 @@ use ngfxe_app_files::card::{Given, SECTORS_32_MB, new_card};
 use ngfxe_app_files::reader::{BLOCK, Head, MadeFrom, QUIET_US, Reader};
 use ngfxe_app_files::{About, Batch, Chosen, Next, PhoneTime};
 use ngfxe_app_proto::protocol::{DriveList, DriveName, FileGroup, FileMark, FilesState, PhoneFile, Space};
+use ngfxe_card::volumes::is_boot_sector;
 use ngfxe_testkit::synth::lffs::{Drive, LIST};
 use ngfxe_testkit::synth::wd2;
 use support::{amr, gif, jar, jpeg};
@@ -914,4 +915,93 @@ fn the_built_in_files_are_listed_without_the_phone_s_memory() {
         r.card(Some(&card()), 0);
         assert_eq!(drives(&r), [DriveName::Card, DriveName::BuiltIn]);
     }
+}
+
+/// The C: with `files` of a phone that keeps it on a DiskOnChip, as it is handed over: the drive alone, as long as what
+/// is in use of it.
+fn on_a_chip(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let given = |(path, data): &(&str, Vec<u8>)| Given {
+        path: (*path).to_owned(),
+        data: Some(data.clone()),
+        time: None,
+    };
+    let files: Vec<Given> = files.iter().map(given).collect();
+    let now = PhoneTime::new(2004, [6, 1, 12, 0, 0]).unwrap();
+    let raw = new_card(SECTORS_32_MB, now, &files).unwrap().raw();
+    // a card has a table of its volumes before the first
+    let at = raw.chunks(512).position(is_boot_sector).unwrap() * 512;
+    let end = raw.iter().rposition(|b| *b != 0).unwrap() + 1;
+    let mut drive = raw[at..end].to_vec();
+    drive.resize(drive.len().next_multiple_of(BLOCK), 0);
+    drive
+}
+
+#[test]
+fn a_drive_on_a_diskonchip_is_followed_as_it_grows() {
+    let mut files = vec![
+        ("Mydocs/Trip/a.jpg", jpeg(1)),
+        ("System/Data/Contacts.cdb", b"the phone's own".to_vec()),
+    ];
+    let first = on_a_chip(&files);
+    let mut r = Reader::new("k");
+    r.flash(whole(true, 1_000_000), first.clone());
+    let v = r.view();
+    assert_eq!((v.state, v.error.as_deref()), (FilesState::Ready, None));
+    assert_eq!(listed(&v.files), ["Mydocs/Trip/a.jpg"]);
+    assert_eq!(drives(&r), [DriveName::Phone]);
+    let c = on(&r, DriveName::Phone);
+    assert_eq!(
+        c.keys().collect::<Vec<_>>(),
+        ["Mydocs/Trip/a.jpg", "System/Data/Contacts.cdb"]
+    );
+    let read = |r: &Reader, id: &String| r.bytes(id, None).expect("its bytes").0.into_owned();
+    assert_eq!(read(&r, &c["System/Data/Contacts.cdb"]), b"the phone's own");
+
+    // a longer one is handed over whole, with the blocks that changed; what lies in no such block is settled as it was
+    let clip: Vec<u8> = (0..150_000u32).map(|n| (n ^ n >> 8) as u8).collect();
+    files.push(("Mydocs/Clip.bin", clip.clone()));
+    let grown = on_a_chip(&files);
+    assert!(grown.len() > first.len());
+    let mut head = whole(true, 30_000_000);
+    let new = (first.len() / BLOCK..grown.len() / BLOCK).map(|b| (b as u32, 30_000_000));
+    head.changed = new.collect();
+    r.flash(head, grown);
+    let marks = |r: &Reader| -> Vec<(String, Vec<FileMark>)> {
+        let of = |f: &PhoneFile| (f.view.name.clone().unwrap(), f.view.marks.clone());
+        r.view().files.iter().map(of).collect()
+    };
+    let being = vec![FileMark::BeingWritten];
+    assert_eq!(
+        marks(&r),
+        [("Clip.bin".to_owned(), being), ("a.jpg".to_owned(), vec![])]
+    );
+    r.flash(later(30_000_000 + QUIET_US), Vec::new());
+    assert_eq!(
+        marks(&r),
+        [("Clip.bin".to_owned(), vec![]), ("a.jpg".to_owned(), vec![])]
+    );
+    let c = on(&r, DriveName::Phone);
+    assert_eq!(
+        saved(&r, &[&c["Mydocs/Clip.bin"]]).into_values().collect::<Vec<_>>(),
+        [clip]
+    );
+    // and an export has the drive whole
+    let (all, _) = exported(&r, true, true);
+    for (path, bytes) in &files {
+        assert!(all.iter().any(|(p, b)| p.ends_with(path) && b == bytes), "{path}");
+    }
+}
+
+#[test]
+fn a_drive_that_the_first_start_makes_is_waited_for() {
+    let mut r = Reader::new("k");
+    r.flash(whole(false, 0), vec![0xFF; BLOCK]);
+    let v = r.view();
+    assert_eq!(v.error.as_deref(), Some(NOT_STARTED));
+    assert!(v.files.is_empty() && v.drives.is_empty());
+    // the phone made it
+    r.flash(whole(true, 1_000_000), on_a_chip(&[("Mydocs/a.jpg", jpeg(1))]));
+    let v = r.view();
+    assert_eq!((v.state, v.error.as_deref()), (FilesState::Ready, None));
+    assert_eq!(listed(&v.files), ["Mydocs/a.jpg"]);
 }

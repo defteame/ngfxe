@@ -792,6 +792,11 @@ phone out of its lists, and an export has its own switch.
   running phone's listing stands meanwhile. Where there is none to keep, the page says why, and lists the memory card's
   files alone. A drive that a start of the phone does not repair (`Fault::lasts`, `Media::damaged`) is told as damaged,
   beside its files where they read, or else beside the last listing where there is one. They can still be saved.
+- A phone with a DiskOnChip (the 9500, the 7710) keeps its C: drive there, a FAT volume the chip's own software moves about.
+  So the reader is handed the drive as the phone sees it (`ngfxe_card::volumes`), up to its last unit in use, and not the
+  chip. The blocks that change are units of that drive, and once the drive has grown it is handed over whole again. Its files
+  are listed by the same rules as a Series 60 phone's. The phone makes the drive at its first start: until then the page
+  says so.
 - Of that drive, everything is listed but the system's own folders (`System`, the browser's `cache`) and the small pictures
   the phone makes of the others (`_PAlbTN`). The installed Java apps are listed too, and the tones in the phone's ROM
   drive, as pre-built. The folders have the names the phone's File manager gives them. The same goes for the memory card in

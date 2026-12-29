@@ -4,8 +4,8 @@
 //! application engine from the DiskOnChip beside it. On the synthetic test program under the identity block its modem's
 //! image has (no firmware byte in git) the shell names the phone, its keys, its card slot and its display, and the
 //! driver opens it with its DiskOnChip erased; the 7710 likewise, whose main display takes a touch. On the 9500's own
-//! die, both files of it, the driver runs it until its application engine draws; that one skips loudly without the die,
-//! and fails instead under `NGFXE_REQUIRE_CORPUS`.
+//! die, both files of it, the driver runs it until its application engine draws, and either phone's files are read
+//! while it starts; those skip loudly without the die, and fail instead under `NGFXE_REQUIRE_CORPUS`.
 
 #![cfg(not(target_arch = "wasm32"))]
 #![allow(
@@ -22,7 +22,9 @@ mod support;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone, Ports};
+use ngfxe_app_driver::driver::{
+    FilesFeed, FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone, Ports,
+};
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keycode::{Code, Mods};
 use ngfxe_app_model::keymap::KeyMap;
@@ -31,10 +33,12 @@ use ngfxe_app_model::pen::Touch;
 use ngfxe_app_proto::face::{Face, PowerKey};
 use ngfxe_app_proto::library::PhoneLeft;
 use ngfxe_app_shell::image::{PhoneImage, identify_file};
+use ngfxe_card::volumes::{self, UNIT};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
 use ngfxe_emu_session::SessionInputs;
 use ngfxe_emu_testkit::synthetic;
+use ngfxe_fw_media::Media;
 use ngfxe_hostlink::TcpEndpoint;
 use ngfxe_testkit::scratch::TempDir;
 
@@ -65,6 +69,9 @@ const ON_S: u64 = 90;
 
 /// The longest its software takes to switch the main display off or on after the lid moved, seconds of the wall's.
 const LID_S: u64 = 5;
+
+/// How long a phone starts while its files are read, and how often they are, seconds of the wall's.
+const READ_S: (u64, u64) = (40, 3);
 
 /// The synthetic program with the 9500's identity block after it, as long as the board's NOR: its modem's die.
 fn synthetic_die() -> Vec<u8> {
@@ -179,6 +186,10 @@ struct Watching {
     notices: Vec<String>,
     /// The last snapshot written: its path and its bytes.
     snapshot: Option<(String, Vec<u8>)>,
+    /// The phone's drive as the reader of its files has it, and what was handed over of it each time: whether whole,
+    /// and how many units.
+    drive: Vec<u8>,
+    handed: Vec<(bool, usize)>,
 }
 
 impl Watching {
@@ -245,6 +256,18 @@ impl Host for Watching {
     fn audio_flush(&mut self) {}
     fn persist(&mut self, _p: &Persist<'_>) -> Result<Given, String> {
         Ok(Given::Kept)
+    }
+    fn files(&mut self, f: &FilesFeed<'_>) {
+        let FilesFeed::Flash(f) = f else { return };
+        self.handed.push((f.whole, f.blocks.len()));
+        if f.whole {
+            self.drive.clear();
+            self.drive.extend(f.blocks.iter().flat_map(|b| f.memory.block(*b)));
+        } else {
+            for b in f.blocks.iter() {
+                self.drive[b * UNIT..][..UNIT].copy_from_slice(f.memory.block(*b));
+            }
+        }
     }
     fn job(&mut self, job: Job) {
         if let Job::Snapshot { path, bytes, .. } = job {
@@ -338,6 +361,29 @@ fn the_driver_opens_it_with_an_empty_application_engine() {
         slice(&mut p, &mut h);
     }
     assert!(p.session().steps() > from, "it stands still");
+}
+
+/// The files of a phone whose drive is still to be made: one erased unit, handed over once.
+#[test]
+fn a_drive_not_made_yet_is_an_erased_unit() {
+    let dir = TempDir::new("two-nodes-unmade").expect("a scratch directory");
+    let mut h = Watching::default();
+    let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    for _ in 0..2 {
+        assert!(p.read_files(&mut h));
+        // past the time between two reads
+        for _ in 0..3_000_000 / SLICE_US {
+            slice(&mut p, &mut h);
+        }
+    }
+    assert!(h.drive == vec![0xFF; UNIT], "{} bytes", h.drive.len());
+    assert_eq!(h.handed.iter().filter(|(whole, _)| *whole).count(), 1, "{:?}", h.handed);
+    assert!(
+        h.handed.len() > 1 && h.handed[1..].iter().all(|(_, n)| *n == 0),
+        "{:?}",
+        h.handed
+    );
 }
 
 /// A memory card laid beside the image is in the application engine's slot as it was laid, and stays there as the phone
@@ -873,5 +919,58 @@ fn the_driver_runs_the_9500_from_its_two_files() {
     p.close(&mut h);
     for line in h.log.iter().filter(|l| l.starts_with("rewind ")) {
         eprintln!("{line}");
+    }
+}
+
+/// Each phone's drive is read while it starts: what was handed over of it is the drive on its DiskOnChip, its files
+/// read, and the machine is, byte for byte, the one of a start in which nobody asked.
+#[test]
+fn a_starting_phone_s_files_are_read_and_nothing_of_it_changes() {
+    for build in [BUILD, "rm12-v02300"] {
+        let Some(die) = support::die_of(build, "a starting phone's files are read") else {
+            continue;
+        };
+        let read = |p: &Path| std::fs::read(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+        let (nor, disk) = (read(&die), read(&die.with_extension("nand")));
+        let start = |asks: bool| {
+            let dir = TempDir::new("two-nodes-files").expect("a scratch directory");
+            let mut h = Watching::default();
+            let launch = launch(&die, nor.clone(), Some(disk.clone()), &dir);
+            let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+            for _ in 0..READ_S.0 / READ_S.1 {
+                assert!(!asks || p.read_files(&mut h));
+                for _ in 0..READ_S.1 * 1_000_000 / SLICE_US {
+                    slice(&mut p, &mut h);
+                }
+            }
+            p.command(PhoneCmd::SaveSnapshot, &mut h);
+            assert!(!asks || p.read_files(&mut h));
+            let now = p.session().disk().expect("its DiskOnChip");
+            (h, now, p.session().steps())
+        };
+        let (asked, now, steps) = start(true);
+        let (whole, units) = (
+            asked.handed[0].1,
+            asked.handed.iter().skip(1).map(|(_, n)| n).sum::<usize>(),
+        );
+        let m = Media::open(&asked.drive).expect("its files");
+        eprintln!(
+            "{build}: {whole} units, {units} more in {} hand-overs; {} files and folders, {:?} bytes; {} listed",
+            asked.handed.len() - 1,
+            m.nodes().len(),
+            m.volume_space().expect("how full it is"),
+            m.entries().len()
+        );
+        assert!(asked.drive == volumes::drive(&now), "the drive as it is now");
+        assert!(units > 0, "the phone wrote nothing");
+        let (alone, there, to) = start(false);
+        assert!(alone.handed.is_empty());
+        assert_eq!((to, there == now), (steps, true), "the same steps, the same chip");
+        let snapshot = asked.snapshot.as_ref().map(|(_, bytes)| bytes);
+        assert!(snapshot.is_some(), "no snapshot");
+        assert!(
+            snapshot == alone.snapshot.as_ref().map(|(_, bytes)| bytes),
+            "the same machine"
+        );
     }
 }

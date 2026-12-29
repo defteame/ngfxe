@@ -342,8 +342,8 @@ fn suites(build: &str) -> &'static [(&'static str, &'static str, Option<[u32; 2]
 /// The Java apps of the phone's `flash`, held to [`suites`]: each with its JAR and its descriptor, and all came with it.
 fn apps(test: &str, build: &str, die: &std::path::Path, flash: Vec<u8>) -> String {
     let mut r = at_rest(test, flash);
-    let (came, _) = ngfxe_app_files::native::read_flash(die).expect("the die");
-    r.prebuilt_of(&came, MadeFrom::Factory).expect("its files");
+    let came = ngfxe_app_files::native::read_flash(die).expect("the die");
+    r.prebuilt_of(&came.bytes, MadeFrom::Factory).expect("its files");
     let view = r.view();
     let sides = |id: &str| {
         let (png, _) = r.bytes(id, None).expect("an icon's bytes");

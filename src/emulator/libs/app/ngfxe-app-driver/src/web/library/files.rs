@@ -569,7 +569,7 @@ impl ngfxe_app_shell::journal::FolderReads for Kept<'_> {
 
 /// A phone folder's memory as it was last kept ([`kept_state`]).
 pub(in crate::web) struct KeptState {
-    /// Its die, its NAND after it.
+    /// The memory its files are in ([`ngfxe_card::volumes::files_in`]).
     pub(in crate::web) die: Vec<u8>,
     /// When it was kept, in milliseconds since 1970, where its clock's file says.
     pub(in crate::web) at: Option<f64>,
@@ -586,23 +586,14 @@ pub(in crate::web) async fn kept_state(store: &Store, dir: &PhoneDir) -> Result<
     let kept = Kept { store, dir };
     let read = within(STAGE_MS, ngfxe_app_shell::journal::read_committed(&kept)).await;
     let read = read.ok_or_else(|| not_answered("reading the phone's memory"))??;
-    let Some(Committed {
-        mut die,
-        mut nand,
-        with,
-        ..
-    }) = read.filter(|c| !c.die.is_empty())
-    else {
+    let Some(Committed { die, nand, with, .. }) = read.filter(|c| !c.die.is_empty()) else {
         return Ok(None);
     };
     let clock = kept_with(store, dir, &with, &dir.rtc()).await?;
     let at = clock
         .and_then(|b| ngfxe_host::rtc::parse(&b).ok())
         .map(|s| s.saved_unix as f64 * 1_000.0);
-    // a DiskOnChip is no memory the reader of the phone's files knows
-    if !ngfxe_card::disk::is_file(&nand) {
-        die.append(&mut nand);
-    }
+    let die = ngfxe_card::volumes::files_in(die, nand).map_err(|e| e.to_string())?;
     let card = ngfxe_emu_session::open::media::beside(&dir.die(), ngfxe_emu_session::open::media::SIM);
     let sim = kept_with(store, dir, &with, &card).await?;
     Ok(Some(KeptState { die, at, sim }))
