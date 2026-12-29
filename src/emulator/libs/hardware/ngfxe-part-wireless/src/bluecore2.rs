@@ -25,8 +25,8 @@
 //! - The driver holds the reset, releases it and waits for CTS's fall (`0x503ED050`). It sends a packet of type 6, the
 //!   link's configuration, and takes a packet of type 6 whose second byte is `0x20`. It moves its port to 1.18 Mbit/s and
 //!   sends a packet of type 7, sleep; any packet of type 7 answers it. The chip answers the first with itself, byte 2
-//!   set to `0x20` and byte 7 to `0x44`, the second with byte 2 set to `0xCC`: what the 6230's stack checks of the same
-//!   two packets \[C:fw: 05.50\].
+//!   set to `0x20`, the second with byte 2 set to `0xCC`: what the 6230's stack checks of the same two packets \[C:fw:
+//!   05.50\]. The 7710's driver takes no other change in the first (`0x50412EA8`) \[C:fw: 4.10.0's `btchipman.dll`\].
 //! - Then the chip says it is ready, a Command Status for opcode 0, which the driver awaits for 2 s.
 //! - The driver writes the chip's persistent keys, each a CSR BCCMD SETREQ (descriptor `0xC2`, variable `0x7003`) in a
 //!   vendor command (`0xFC00`), answered by the same message as a GETRESP whose status is 0. A warm reset (variable
@@ -37,6 +37,10 @@
 //!   over (`0x508422E0`).
 //! - The version chooses the table of keys the driver writes. Seven codes of four characters are known to it, any other
 //!   ends the start with an error \[C:fw\]. Which one the 7610's chip gives is not read; [`Config::version`] names it.
+//! - For some codes a driver reads the chip's memory after the warm reset (variable [`MEMORY`]: a word's address, a
+//!   count, a word of 0 and the words): one word again and again until it is what the driver waits for, then a few
+//!   words, which it writes to another place. [`Config::memory`] holds the words a chip answers with; a chip without
+//!   any knows no such variable.
 //!
 //! # Busy, sleep and wake
 //!
@@ -94,6 +98,13 @@ pub struct Config {
     pub step_hz: u64,
     /// The version code the chip answers, four characters.
     pub version: [u8; 4],
+    /// Read Local Version Information's answer.
+    pub local_version: [u8; 8],
+    /// Read Local Supported Features' answer.
+    pub features: [u8; 8],
+    /// Words of the chip's memory, address and value, that a driver reads by [`MEMORY`]; any other reads 0. Empty: the
+    /// chip knows no such variable.
+    pub memory: &'static [(u16, u16)],
     /// The buffers Read Buffer Size answers: ACL data length, SCO data length, ACL packets, SCO packets.
     pub buffers: (u16, u8, u16, u16),
     /// Whether a search's end carries the number of its answers ([`ControllerConfig::counts_answers`]).
@@ -113,6 +124,9 @@ impl Config {
         Config {
             step_hz,
             version,
+            local_version: LOCAL_VERSION,
+            features: FEATURES,
+            memory: &[],
             buffers: BUFFERS,
             counts_answers: false,
             restart_shows: false,
@@ -136,6 +150,11 @@ pub const LOCAL_VERSION: [u8; 8] = [0x01, 0x00, 0x00, 0x01, 0x0A, 0x00, 0x00, 0x
 /// Read Local Supported Features' answer: what Bluetooth 1.1 names but its paging schemes and its flow control lag
 /// \[S\].
 pub const FEATURES: [u8; 8] = [0xFF, 0xFF, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00];
+
+/// The BCCMD variable of the chip's memory: an address, a count of words, a word that is 0, and the words \[C:fw: the
+/// requests of the 9500's `H4PlusHci.dll` at `0x50246BAF`, `0x50246BC6` and `0x50246BEB`, the last with its eight words
+/// put behind that 0\].
+pub const MEMORY: u16 = 0x1001;
 
 /// The reset's release to CTS's fall: the chip's boot. The family's next chip waits 5 ms in hardware after it has asked
 /// for its clock, before any of its firmware runs \[S: CSR's BC417143B-ds-001P, 11.2.4\]; this one is taken to do the
@@ -206,6 +225,9 @@ pub struct BlueCore2 {
     #[fact("the chip's version code")]
     #[wire(bytes)]
     pub version: [u8; 4],
+    /// The words of its memory a driver reads.
+    #[skip(wiring)]
+    memory: &'static [(u16, u16)],
     /// Its lines show a restart.
     #[skip(wiring)]
     restart_shows: bool,
@@ -299,6 +321,7 @@ impl BlueCore2 {
         BlueCore2 {
             step_hz: cfg.step_hz,
             version: cfg.version,
+            memory: cfg.memory,
             restart_shows: cfg.restart_shows,
             stays_us: cfg.stays_us,
             wakes_us: cfg.wakes_us,
@@ -327,8 +350,8 @@ impl BlueCore2 {
                 step_hz: cfg.step_hz,
                 address: [0; 6],
                 buffers: cfg.buffers,
-                version: LOCAL_VERSION,
-                features: FEATURES,
+                version: cfg.local_version,
+                features: cfg.features,
                 counts_answers: cfg.counts_answers,
             }),
         }
@@ -673,7 +696,7 @@ impl BlueCore2 {
         }
         match p[0] {
             kind::LINK if p.len() >= 8 => {
-                self.echo(p, &[(2, 0x20), (7, 0x44)]);
+                self.echo(p, &[(2, 0x20)]);
                 if self.link == link::NONE {
                     self.link = link::CONFIGURED;
                 }
@@ -735,12 +758,16 @@ impl BlueCore2 {
                         self.link = link::STARTED;
                         self.ready_at = now + self.steps(BOOT_US + READY_US);
                     }
+                    // the keys written hold through it
+                    let class = self.controller.class();
                     self.controller.reset();
+                    self.controller.set_class(class);
                 }
                 0x7003 => {
                     self.key(params);
                     self.bccmd_answer(params, 0);
                 }
+                MEMORY if !self.memory.is_empty() => self.memory_answer(params),
                 // any other variable: "no such variable"
                 _ => self.bccmd_answer(params, 1),
             },
@@ -749,12 +776,37 @@ impl BlueCore2 {
     }
 
     /// A persistent key written: key 1 is the Bluetooth address, its four words the LAP's top byte, its low 16 bits, the
-    /// UAP and the NAP \[S: CSR's PSKEY_BDADDR\]. The others are accepted and kept nowhere.
+    /// UAP and the NAP, and key 3 the class of device, its high word first \[S: CSR's PSKEY_BDADDR and
+    /// PSKEY_CLASSOFDEVICE\]. The others are accepted and kept nowhere.
     const fn key(&mut self, params: &[u8]) {
-        if params.len() >= 25 && params[11] == 1 && params[12] == 0 {
-            self.controller
-                .set_address([params[19], params[20], params[17], params[21], params[23], params[24]]);
+        if params.len() < 21 || params[12] != 0 {
+            return;
         }
+        match params[11] {
+            1 if params.len() >= 25 => {
+                self.controller
+                    .set_address([params[19], params[20], params[17], params[21], params[23], params[24]]);
+            }
+            3 => self.controller.set_class([params[19], params[20], params[17]]),
+            _ => {}
+        }
+    }
+
+    /// The answer to a request for the chip's memory: a read's words filled in, a write's as they came, kept nowhere.
+    fn memory_answer(&mut self, params: &[u8]) {
+        let mut a = [0u8; 255];
+        let n = params.len().min(a.len());
+        a[..n].copy_from_slice(&params[..n]);
+        // a GETREQ's type is 0; the words lie behind the address, the count and the 0
+        if n >= 17 && a[1] == 0 && a[2] == 0 {
+            let first = u16::from_le_bytes([a[11], a[12]]);
+            for (k, w) in a[17..n].chunks_exact_mut(2).enumerate() {
+                let at = first.wrapping_add(k as u16);
+                let v = self.memory.iter().find(|m| m.0 == at).map_or(0, |m| m.1);
+                w.copy_from_slice(&v.to_le_bytes());
+            }
+        }
+        self.bccmd_answer(&a[..n], 0);
     }
 
     /// A BCCMD's answer: the request back as a GETRESP with `status`.

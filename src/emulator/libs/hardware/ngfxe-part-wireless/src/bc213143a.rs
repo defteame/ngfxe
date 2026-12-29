@@ -46,6 +46,23 @@
 //!
 //! Bytes: the port moves half-words, so every packet is padded to an even length both ways, with a 0 (`0x54A122`; the
 //! stack's receive rounds a packet's length up, `0x549EB0`).
+//!
+//! # The 9500's module
+//!
+//! The Nokia 9500 fits the same chip as BC213143A-17 (N6030) on a UART with RTS and CTS, and drives it as the 7610 does
+//! its own ([`crate::bluecore2`]) \[C: RA-2's schematics; C:fw: 05.22's `Bc02_uart1.pdd` and `H4PlusHci.dll`\]. What
+//! it answers ([`uart_config`]):
+//!
+//! - A real one's radio gives revision `0x0380` for its controller and its link manager, and its features \[C:hw\].
+//! - The version code is that revision in hexadecimal, `0380` \[D: the driver knows it, and the table of keys
+//!   the driver writes for it sets the features, key `0x00EF`, to those the real one gives\].
+//! - For this code the driver reads the chip's memory after the warm reset: the word at [`COUNT_AT`], again and again
+//!   until it is 8 or more (`0x50242F2C`), then the eight words at [`CELLS_AT`], which it writes to `0xD0EB` \[C:fw\].
+//!   What the chip counts there is in no document. The module has counted to 8 from the start, and its eight words are
+//!   0 \[S\].
+//! - The driver switches its port off as the module's wake-up line falls (`0x5014D7C4`), what the port still holds gone
+//!   \[C:fw\]. So the module stays awake behind a packet as the 6230's does ([`STAYS_US`]) \[D\]: asleep with the
+//!   packet's last byte, it had the driver lose a short one whole \[C:run\].
 
 use crate::bluecore2::Config;
 
@@ -64,16 +81,56 @@ pub const BUFFERS: (u16, u8, u16, u16) = (310, 64, 10, 8);
 /// packet's last words \[D\].
 pub const STAYS_US: u64 = 30_000;
 
-/// The module's chip, at `step_hz` steps a second.
+/// The 9500's module's key, which the parts' descriptions name.
+pub const UART_MODEL_KEY: &str = "bc213143a-17";
+
+/// The 9500's module's version code \[D: its revision in hexadecimal\].
+pub const UART_VERSION: [u8; 4] = *b"0380";
+/// Its answer to Read Local Version Information: Bluetooth 1.1, revision `0x0380`, the link manager's too, CSR as its
+/// maker \[C:hw: a real 9500's radio\].
+pub const UART_LOCAL_VERSION: [u8; 8] = [0x01, 0x80, 0x03, 0x01, 0x0A, 0x00, 0x80, 0x03];
+/// Its answer to Read Local Supported Features \[C:hw: a real 9500's radio, its first four bytes; the others 0\].
+pub const UART_FEATURES: [u8; 8] = [0xBF, 0xEE, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x00];
+/// The word the 9500's driver waits for, 8 or more \[C:fw\].
+pub const COUNT_AT: u16 = 0xD864;
+/// The first of the eight words it then reads \[C:fw\].
+pub const CELLS_AT: u16 = 0xD858;
+
+/// The 6230's module's chip, at `step_hz` steps a second.
 #[must_use]
 pub const fn config(step_hz: u64) -> Config {
     Config {
         step_hz,
         version: VERSION,
+        local_version: crate::bluecore2::LOCAL_VERSION,
+        features: crate::bluecore2::FEATURES,
+        memory: &[],
         buffers: BUFFERS,
         counts_answers: true,
         restart_shows: true,
         stays_us: STAYS_US,
         wakes_us: 0,
+    }
+}
+
+/// The chip of key `model` on a UART with RTS and CTS, at `step_hz` steps a second: the 6230's sizes and its stay awake
+/// behind a packet, and the other times of the 7610's, whose kind of driver the phone has \[D\]. `None`: no such chip
+/// here.
+#[must_use]
+pub fn uart_config(model: &str, step_hz: u64) -> Option<Config> {
+    let any = Config {
+        buffers: BUFFERS,
+        stays_us: STAYS_US,
+        ..Config::tja4(step_hz, VERSION)
+    };
+    match model {
+        UART_MODEL_KEY => Some(Config {
+            version: UART_VERSION,
+            local_version: UART_LOCAL_VERSION,
+            features: UART_FEATURES,
+            memory: &[(COUNT_AT, 8)],
+            ..any
+        }),
+        _ => None,
     }
 }

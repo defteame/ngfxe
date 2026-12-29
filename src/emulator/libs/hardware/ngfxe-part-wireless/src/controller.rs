@@ -262,6 +262,14 @@ impl Controller {
         self.address = address;
     }
 
+    /// The class of device it answers a search with, low byte first, for a module that learns it from the phone by
+    /// another way than the command. A reset puts it back to 0.
+    pub const fn set_class(&mut self, class: [u8; 3]) {
+        self.settings[CLASS] = class[0];
+        self.settings[CLASS + 1] = class[1];
+        self.settings[CLASS + 2] = class[2];
+    }
+
     /// Everything afresh but the address, the counts and the frame that is coming from the air: the phone's reset, or the
     /// module's own. The stations its links were with hear of it.
     pub fn reset(&mut self) {
@@ -686,8 +694,9 @@ impl Controller {
         }
     }
 
-    /// The phone's class of device.
-    const fn class(&self) -> [u8; 3] {
+    /// The phone's class of device, low byte first.
+    #[must_use]
+    pub const fn class(&self) -> [u8; 3] {
         [self.settings[CLASS], self.settings[CLASS + 1], self.settings[CLASS + 2]]
     }
 

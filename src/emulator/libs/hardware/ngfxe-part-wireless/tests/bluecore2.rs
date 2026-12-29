@@ -6,6 +6,7 @@
 
 use ngfxe_bluetooth::air::{self, Body, Frame};
 use ngfxe_emu_state::{load, save};
+use ngfxe_part_wireless::bc213143a::{UART_MODEL_KEY, uart_config};
 use ngfxe_part_wireless::bluecore2::{
     ANSWER_US, BOOT_US, BUFFERS, BUSY_US, BlueCore2, Config, READY_US, STATE_VERSION, VERSION_TJA4, WAKE_US, WAKES_US,
 };
@@ -146,6 +147,8 @@ const WARM_RESET: [u8; 23] = [
     0x01, 0x00, 0xFC, 0x13, 0xC2, 0x02, 0x00, 0x09, 0x00, 0x00, 0x00, 0x02, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00,
 ];
+/// Its question for the chip's version.
+const VERSION_QUERY: [u8; 7] = [0x01, 0x00, 0xFC, 0x03, 0xF3, 0x21, 0x01];
 /// Read BD_ADDR.
 const READ_ADDRESS: [u8; 4] = [0x01, 0x09, 0x10, 0x00];
 
@@ -207,10 +210,7 @@ fn cts_is_busy_after_an_answer() {
 fn the_version_has_its_length() {
     let (mut m, mut h) = Host::new();
     h.link(&mut m);
-    assert_eq!(
-        h.ask(&mut m, &[0x01, 0x00, 0xFC, 0x03, 0xF3, 0x21, 0x01]),
-        [4, 0x0F, 4, 0, 1, 0x00, 0xFC, 0]
-    );
+    assert_eq!(h.ask(&mut m, &VERSION_QUERY), [4, 0x0F, 4, 0, 1, 0x00, 0xFC, 0]);
     assert_eq!(
         h.next(&mut m),
         [4, 0xFF, 10, 0xF3, 0, 0x21, 0, 1, 4, b'0', b'6', b'c', b'c', 0]
@@ -220,6 +220,78 @@ fn the_version_has_its_length() {
     let a = h.ask(&mut m, &other);
     assert_eq!((a[4], &a[12..14]), (1, &[1, 0][..]));
     assert_eq!(m.n_dropped, 0);
+}
+
+/// The 9500's driver's three requests of the chip's memory, variable `0x1001`, in its order \[C:fw: `H4PlusHci.dll`,
+/// `0x50246BAF`, `0x50246BC6`, `0x50246BEB`\]: the word it waits for, eight words, and the same eight to another place.
+const COUNT_READ: [u8; 23] = [
+    0x01, 0x00, 0xFC, 0x13, 0xC2, 0x00, 0x00, 0x09, 0x00, 0x01, 0xFF, 0x01, 0x10, 0x00, 0x00, 0x64, 0xD8, 0x01, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+];
+const CELLS_READ: [u8; 37] = [
+    0x01, 0x00, 0xFC, 0x21, 0xC2, 0x00, 0x00, 0x10, 0x00, 0x02, 0xFF, 0x01, 0x10, 0x00, 0x00, 0x58, 0xD8, 0x08, 0x00,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
+const CELLS_WRITE: [u8; 37] = [
+    0x01, 0x00, 0xFC, 0x21, 0xC2, 0x02, 0x00, 0x10, 0x00, 0x03, 0xFF, 0x01, 0x10, 0x00, 0x00, 0xEB, 0xD0, 0x08, 0x00,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
+
+/// The 9500's module: its code, its revisions and features as a real one gives them, and the memory its driver reads
+/// before its start is done. The driver looks at byte 17 of the vendor event's parameters, 8 or more is enough
+/// (`0x50242F2C`), and takes the eight words from there on where the event has all of them (`0x50242EB8`).
+#[test]
+fn the_9500s_module_answers_its_drivers_questions() {
+    let (_, mut h) = Host::new();
+    let mut m = BlueCore2::new(uart_config(UART_MODEL_KEY, HZ).unwrap());
+    h.link(&mut m);
+    assert_eq!(h.ask(&mut m, &VERSION_QUERY)[1], 0x0F, "a Command Status first");
+    assert_eq!(h.next(&mut m)[8..], [4, b'0', b'3', b'8', b'0', 0]);
+    let a = h.ask(&mut m, &COUNT_READ);
+    assert_eq!(&a[..14], &[4, 0xFF, 0x13, 0xC2, 1, 0, 9, 0, 1, 0xFF, 1, 0x10, 0, 0]);
+    assert_eq!(&a[14..18], &COUNT_READ[15..19], "the place and the count come back");
+    assert_eq!(a[2], 0x13);
+    assert_eq!(a[3..][17..19], [8, 0], "the driver goes on");
+    let a = h.ask(&mut m, &CELLS_READ);
+    assert_eq!((a[2], &a[3..][17..33]), (33, &[0; 16][..]), "all eight words are there");
+    assert_eq!((&a[12..14], &a[14..18]), (&[0, 0][..], &CELLS_READ[15..19]));
+    let a = h.ask(&mut m, &CELLS_WRITE);
+    assert_eq!((&a[3..6], &a[12..14]), (&[0xC2, 1, 0][..], &[0, 0][..]), "taken");
+    // the controller behind it: Read Local Version Information, Read Local Supported Features
+    let a = h.ask(&mut m, &[1, 0x01, 0x10, 0]);
+    assert_eq!(&a[6..15], &[0, 1, 0x80, 0x03, 1, 10, 0, 0x80, 0x03]);
+    let a = h.ask(&mut m, &[1, 0x03, 0x10, 0]);
+    assert_eq!(&a[6..15], &[0, 0xBF, 0xEE, 0x0F, 0, 0, 0, 0, 0]);
+}
+
+/// A chip whose driver asks for no memory knows no such variable: the 7610's.
+#[test]
+fn a_chip_without_words_knows_no_memory() {
+    let (mut m, mut h) = Host::new();
+    h.link(&mut m);
+    let a = h.ask(&mut m, &COUNT_READ);
+    assert_eq!(&a[12..14], &[1, 0], "no such variable");
+}
+
+/// The class of device is a key of the driver's, and holds through the warm reset behind it: the 9500's
+/// driver writes it as such, and its stack never by the controller's command \[C:fw; C:run\].
+#[test]
+fn the_class_of_device_is_a_key() {
+    // key 3, two words, the high one first: 0x50020C, a smartphone that offers telephony and object transfer
+    const CLASS: [u8; 25] = [
+        0x01, 0x00, 0xFC, 0x15, 0xC2, 0x02, 0x00, 0x0A, 0x00, 0x01, 0x00, 0x03, 0x70, 0x00, 0x00, 0x03, 0x00, 0x02,
+        0x00, 0x00, 0x00, 0x50, 0x00, 0x0C, 0x02,
+    ];
+    const READ_CLASS: [u8; 4] = [0x01, 0x23, 0x0C, 0x00];
+    let (_, mut h) = Host::new();
+    let mut m = BlueCore2::new(uart_config(UART_MODEL_KEY, HZ).unwrap());
+    h.link(&mut m);
+    assert_eq!(h.ask(&mut m, &READ_CLASS)[6..], [0, 0, 0, 0]);
+    assert_eq!(h.ask(&mut m, &CLASS)[12..14], [0, 0], "taken");
+    assert!(h.ask(&mut m, &WARM_RESET).is_empty());
+    h.wait(&mut m, us(BOOT_US + READY_US));
+    assert_eq!(h.read(&mut m), READY);
+    assert_eq!(h.ask(&mut m, &READ_CLASS)[6..], [0, 0x0C, 0x02, 0x50]);
 }
 
 /// Started, the controller answers with the address the driver wrote, and with the chip's buffers.
@@ -327,7 +399,6 @@ fn the_longest_data_packet_is_taken() {
 /// time to raise it.
 #[test]
 fn a_packet_begins_only_with_rts_low() {
-    const VERSION_QUERY: [u8; 7] = [0x01, 0x00, 0xFC, 0x03, 0xF3, 0x21, 0x01];
     let (mut m, mut h) = Host::new();
     h.link(&mut m);
     h.tell(&mut m, &VERSION_QUERY);
