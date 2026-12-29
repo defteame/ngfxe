@@ -798,7 +798,8 @@ fn a_phone_of_two_nodes_keeps_fewer_captures() {
 }
 
 /// The driver runs the phone from its two files, its lid opened at once, until its application engine draws on the main
-/// display, which its software switches off when the lid is closed and on again when it is opened.
+/// display, which its software switches off when the lid is closed and on again when it is opened. The start switches its
+/// telephone on all the same; switched off by its key, it comes on where a person asks for it.
 #[test]
 fn the_driver_runs_the_9500_from_its_two_files() {
     let Some(die) = support::die_of(BUILD, "the driver runs the 9500") else {
@@ -843,11 +844,24 @@ fn the_driver_runs_the_9500_from_its_two_files() {
             "in {LID_S} s"
         );
     }
-    // the start's press found the lid open and was lost: the telephone is off, and comes on where a person asks for it,
-    // the lid open again
-    assert_eq!((p.session().telephone(), h.telephone), (Some(false), Some(false)));
-    let power = p.session().telephone_start().expect("its power key").0;
+    // the start's press switched its telephone on, though the lid was open by then
+    assert_eq!((p.session().telephone(), h.telephone), (Some(true), Some(true)));
+    // a person switches it off, the lid closed and the key held as long
+    let (power, t) = p.session().telephone_start().expect("its power key");
     let key = usize::from(power.0);
+    let closed = place(&p, "closed");
+    p.command(PhoneCmd::Pose(closed), &mut h);
+    runs(&mut p, &mut h, 1_000, |_| false);
+    for (down, ms) in [(true, u64::from(t.hold_ms)), (false, 1_000)] {
+        p.command(PhoneCmd::Pointer { key: Some(key), down }, &mut h);
+        runs(&mut p, &mut h, ms, |_| false);
+    }
+    runs(&mut p, &mut h, 10_000, |h| h.telephone == Some(false));
+    assert_eq!(h.telephone, Some(false), "{:?}", h.power_key());
+    p.command(PhoneCmd::Pose(open), &mut h);
+    runs(&mut p, &mut h, LID_S * 1_000, |h| h.pose == Some(1) && h.drawn(INNER));
+    assert_eq!((h.pose, h.drawn(INNER)), (Some(1), true));
+    // it comes on where a person asks for it with the lid open, and the lid is open again
     p.command(PhoneCmd::TelephoneOn { key }, &mut h);
     slice(&mut p, &mut h);
     assert_eq!((h.telephone, h.pose), (None, u32::try_from(place(&p, "closed")).ok()));
