@@ -59,15 +59,17 @@ pub const NONE: u32 = u32::MAX;
 #[derive(Clone, Debug)]
 pub(super) struct Ready {
     words: Box<[u32; WORDS]>,
-    changed: [u64; WORDS / 64],
+    changed: [u64; WORDS / PART],
     /// The parts of `changed` with a bit set, a bit each: a wait changes a word or two, and they are copied after each.
     parts: u32,
 }
 
+/// The words of a part: a small page's lines are four parts, the smallest page's one.
+const PART: usize = 64;
 /// A bit for each part of [`Ready::changed`].
 const PARTS: u32 = {
-    assert!(WORDS / 64 < 32);
-    (1 << (WORDS / 64)) - 1
+    assert!(WORDS / PART < 32);
+    (1 << (WORDS / PART)) - 1
 };
 
 impl PartialEq for Ready {
@@ -82,7 +84,7 @@ impl Default for Ready {
     fn default() -> Self {
         Self {
             words: boxed(NONE),
-            changed: [u64::MAX; WORDS / 64],
+            changed: [u64::MAX; WORDS / PART],
             parts: PARTS,
         }
     }
@@ -98,8 +100,8 @@ impl Ready {
     fn put(&mut self, at: usize, word: u32) {
         if self.words[at] != word {
             self.words[at] = word;
-            self.changed[at / 64] |= 1 << (at % 64);
-            self.parts |= 1 << (at / 64);
+            self.changed[at / PART] |= 1 << (at % PART);
+            self.parts |= 1 << (at / PART);
         }
     }
 
@@ -123,9 +125,7 @@ impl Ready {
 
     /// Nothing is ready of `what`.
     pub(super) fn clear(&mut self, what: Use) {
-        for at in what.first()..what.first() + what.sets() {
-            self.put(at, NONE);
-        }
+        self.drop_where(what.first(), what.sets(), |w| w != NONE);
     }
 
     /// Nothing is ready at all, and every word is copied again.
@@ -135,15 +135,35 @@ impl Ready {
 
     /// TLB `side` lost its entry for the `mask` and one bytes at `base`: nothing there is ready.
     pub(super) fn leaves(&mut self, side: Side, base: u32, mask: u32) {
-        let range = match side {
-            Side::Code => Use::Fetch.first()..Use::Load.first(),
-            Side::Data => Use::Load.first()..WORDS,
+        let uses: &[Use] = match side {
+            Side::Code => &[Use::Fetch],
+            Side::Data => &[Use::Load, Use::Store],
         };
-        let (base, mask) = (base / LINE, mask / LINE);
-        for at in range {
-            let w = self.words[at];
-            if (w ^ base) & !mask == 0 && w != NONE {
-                self.put(at, NONE);
+        let (base, rest) = (base / LINE, mask / LINE);
+        for what in uses {
+            // the lines of a page have sets one after another; those of a section all of them
+            let sets = what.sets();
+            let (from, n) = match rest as usize + 1 {
+                n if n < sets => (base as usize % sets, n),
+                _ => (0, sets),
+            };
+            // no line's number is as high as the word for none
+            self.drop_where(what.first() + from, n, |w| (w ^ base) & !rest == 0);
+        }
+    }
+
+    /// Of the `n` words from place `from` on, those that `goes` holds for name no line from here on. Mostly none does in a
+    /// part, which one look at the whole part tells.
+    #[inline(always)]
+    fn drop_where(&mut self, from: usize, n: usize, goes: impl Fn(u32) -> bool) {
+        for k in from / PART..(from + n) / PART {
+            let part = &self.words[PART * k..PART * (k + 1)];
+            if part.iter().fold(false, |any, w| any | goes(*w)) {
+                for at in PART * k..PART * (k + 1) {
+                    if goes(self.words[at]) {
+                        self.put(at, NONE);
+                    }
+                }
             }
         }
     }
@@ -161,7 +181,7 @@ impl Ready {
             parts &= parts - 1;
             let mut left = core::mem::take(&mut self.changed[k]);
             while left != 0 {
-                let at = 64 * k + left.trailing_zeros() as usize;
+                let at = PART * k + left.trailing_zeros() as usize;
                 left &= left - 1;
                 f(at, self.words[at]);
             }

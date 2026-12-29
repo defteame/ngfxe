@@ -751,11 +751,16 @@ mod tests {
         };
         // the bits go with the page, as an MMU's do
         let bits = |mva: u32| [COPY_BACK, COPY_BACK, THROUGH, PLAIN][(mva >> 12) as usize % 4];
+        // so does its size: of five times 64 KiB one is a large page, and one is of tiny pages
+        let mask = |mva: u32| [0xFFF, 0xFFFF, 0x3FF, 0xFFF, 0xFFF][(mva >> 16) as usize % 5];
         let mut c = on(ON);
         let (mut copy, mut hits, mut last) = (vec![0; READY_WORDS], [0u32; 3], 0);
         for turn in 0..200_000u32 {
             // the line met last, or one of eighty small pages, a few lines of each, some of one set
-            let line = if any(2) == 0 { last } else { any(80) << 12 | any(6) << 4 };
+            let line = match any(2) {
+                0 => last,
+                _ => any(80) << 12 | any(2) << 10 | any(6) << 4,
+            };
             last = line;
             let mva = line | any(4) << 2;
             let what = [Use::Fetch, Use::Load, Use::Store][any(3) as usize];
@@ -763,7 +768,7 @@ mod tests {
             let before = ready.then(|| c.clone());
             let side = if what == Use::Fetch { Side::Code } else { Side::Data };
             if !c.translated(side, mva) {
-                c.walked(side, mva, 0xFFF);
+                c.walked(side, mva, mask(mva));
             }
             let held = match what {
                 Use::Fetch => c.fetch(mva).is_none(),
