@@ -8,6 +8,7 @@
 // nothing, but for the one refusal `./mockKeymap.ts` makes up.
 
 import {
+  claimedByPhone,
   DEFAULT_OPTIONS,
   Emitter,
   Held,
@@ -19,7 +20,6 @@ import {
   targetOf,
   WEB_CAPABILITIES,
   WEB_DEFAULT_KEYS,
-  withPhoneCtrl,
 } from "@ngfxe/core";
 import type {
   QueueCmd,
@@ -3129,8 +3129,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       const p = phone;
       const text = k.textFocus === true;
       const reached = p?.state === "running" ? reachedOn(p.face, p.status.pose) : null;
-      // the window's shortcut first, but for a key held with the phone's own Ctrl (the core's rule)
-      const phones = reached !== null && !text && withPhoneCtrl(WEB_DEFAULT_KEYS, heldMods, k.code, reached);
+      // the window's shortcut first, but for a key held with the phone's own Ctrl or Chr (the core's rule)
+      const phones = reached !== null && !text && claimedByPhone(WEB_DEFAULT_KEYS, heldMods, k.code, reached);
       if (k.down && k.repeat !== true && !phones) {
         const shortcut = shortcutOf(WEB_DEFAULT_KEYS, k.code, heldMods.mods());
         if (shortcut !== null) return { prevent: true, shortcut };

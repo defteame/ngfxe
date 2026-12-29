@@ -118,6 +118,9 @@ phone.
 Its camera takes photos and records video clips, and RealPlayer plays them. The clips have no sound. A clip is recorded
 and played much slower than on a real phone.
 
+Its keyboard is the one in Nokia's press pictures, number 10 of those its software knows. Nokia's product code for this
+software, 0516733, goes with the British keyboard, which has some signs on other keys.
+
 What is missing:
 
 - Bluetooth, infrared and USB.

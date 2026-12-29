@@ -2375,6 +2375,11 @@ nav?: NavKey,
  */
 power_key?: PowerKey,
 /**
+ * What its keyboard types, for typing on it with the PC's by the character. Omitted for a phone without a key for
+ * each letter.
+ */
+typing?: Typing,
+/**
  * The screen's visible columns (the main display's: [`Face::displays`]' first).
  */
 lcd_w: number,
@@ -4036,7 +4041,12 @@ text: string,
  * A line of `[keys.keyboard]`: it goes before the others while a person reaches its phone key. Left out of the
  * rest.
  */
-keyboard?: boolean, };
+keyboard?: boolean,
+/**
+ * Such a line that a person wrote (the built-in map has not): it goes before the character the key types. Left
+ * out of the rest.
+ */
+own?: boolean, };
 
 /**
  * An edge of the body that a key can be on, as a person holding the phone sees it.
@@ -4127,6 +4137,32 @@ part?: NavPart, };
 export type KeySide = "left" | "right";
 
 /**
+ * The signs of a keyboard's key.
+ */
+export type KeySigns = {
+/**
+ * The key.
+ */
+key: number,
+/**
+ * The sign it types alone.
+ */
+alone: string,
+/**
+ * With Shift. Omitted where it types none so.
+ */
+shift?: string,
+/**
+ * With the key for the third signs: the first at one press, each next one in its place at one more while that key
+ * is held. Omitted likewise.
+ */
+third?: string,
+/**
+ * The same with Shift held too. Omitted likewise.
+ */
+both?: string, };
+
+/**
  * The key tap's rule as a page applies it over [`KeyBindings`] (the twin of `@ngfxe/core`'s `keyboard`): what one key
  * edge does. `held` is updated.
  */
@@ -4143,7 +4179,16 @@ shortcut: string | null,
 /**
  * The phone commands it sends, in order.
  */
-send: Array<PhoneCommand>, };
+send: Array<PhoneCommand>,
+/**
+ * The character the key types, where the phone's keyboard lacks it. Omitted for every other key.
+ */
+lacks?: string,
+/**
+ * The letter the phone types in its stead, for a letter of another alphabet: the one at its place. Omitted where
+ * it types nothing.
+ */
+instead?: string, };
 
 /**
  * What a file is. Its name in the protocols is [`Kind::name`]; its extension on a person's computer
@@ -5118,7 +5163,12 @@ down: boolean,
 /**
  * `KeyboardEvent.repeat` (ignored: the phone repeats a held key itself).
  */
-repeat: boolean, } | { "cmd": "focus_lost" } | { "cmd": "press",
+repeat: boolean,
+/**
+ * The character a press types, on a phone with a keyboard ([`Face::typing`]): the phone's keys that make it
+ * are pressed (`ngfxe_app_model::typing`). Omitted for a key that counts by its place in the key map.
+ */
+typed?: string, } | { "cmd": "focus_lost" } | { "cmd": "press",
 /**
  * Index in [`Face::names`]; on an up, `null` releases every key a pointer holds.
  */
@@ -7779,6 +7829,24 @@ compile: number, };
 export type Trial = "not_trialled" | "not_tested" | "not_fully_tested";
 
 /**
+ * What a phone's keyboard types (the board's key set's `ngfxe_desc::Typing`, as data), its keys by their index in the
+ * board's key set.
+ */
+export type Typing = {
+/**
+ * Its Shift keys.
+ */
+shift: Array<number>,
+/**
+ * The key held for a key's third signs.
+ */
+third: number,
+/**
+ * The keys that type a sign.
+ */
+keys: Array<KeySigns>, };
+
+/**
  * A capability the host lacks, and why, for people (the page shows the option disabled with the reason).
  */
 export type Unavailable = {
@@ -8567,6 +8635,13 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "keyboard": true
     },
     {
+      "code": "Escape",
+      "mods": 0,
+      "target": "kb-esc",
+      "text": "Escape",
+      "keyboard": true
+    },
+    {
       "code": "Backquote",
       "mods": 0,
       "target": "kb-esc",
@@ -8602,13 +8677,6 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "keyboard": true
     },
     {
-      "code": "CapsLock",
-      "mods": 0,
-      "target": "kb-caps",
-      "text": "CapsLock",
-      "keyboard": true
-    },
-    {
       "code": "ShiftLeft",
       "mods": 0,
       "target": "kb-lshift",
@@ -8634,6 +8702,13 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "mods": 0,
       "target": "kb-ctrl",
       "text": "ControlRight",
+      "keyboard": true
+    },
+    {
+      "code": "KeyC",
+      "mods": 4,
+      "target": "kb-caps",
+      "text": "Alt+C",
       "keyboard": true
     },
     {

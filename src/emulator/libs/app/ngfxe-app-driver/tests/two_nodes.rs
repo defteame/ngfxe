@@ -341,6 +341,7 @@ fn the_computer_s_keys_press_the_keys_a_person_reaches() {
             let keys = give(PhoneCmd::Key {
                 code: Code::Digit5,
                 mods: Mods::NONE,
+                typed: None,
                 down,
                 repeat: false,
             });

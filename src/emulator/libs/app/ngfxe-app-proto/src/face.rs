@@ -37,6 +37,7 @@ use serde::{Deserialize, Serialize};
 
 use ngfxe_app_model::content::{SendWay, SendsFiles};
 use ngfxe_app_model::input::KeyKind;
+use ngfxe_app_model::typing::Typing;
 
 pub use crate::glass::{FaceGlass, GlassDetail};
 pub use crate::lights::{DrawnLight, FaceEdge, FaceLight, FaceLightKind};
@@ -258,6 +259,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "PowerKey::is_phone")]
     #[cfg_attr(feature = "ts", ts(as = "Option<PowerKey>", optional))]
     pub power_key: PowerKey,
+    /// What its keyboard types, for typing on it with the PC's by the character. Omitted for a phone without a key for
+    /// each letter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub typing: Option<Typing>,
     /// The screen's visible columns (the main display's: [`Face::displays`]' first).
     pub lcd_w: u16,
     /// Its visible rows.

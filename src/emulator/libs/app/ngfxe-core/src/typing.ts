@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: MPL-2.0
+// Typing on a phone's keyboard by the character the computer's key makes: the twin of ngfxe_app_model::typing, which
+// says the rule, over the signs of the phone's keys in its face (`Face.typing`), held to it by the key tap's cases
+// (tap-cases.json). The page asks it whether a key is the phone's (./keys.ts); which phone keys to press, the core works
+// out by the same rule from the character it is sent.
+
+import type { Face, Typing } from "./generated/protocol.ts";
+
+/** What stands for a key that types an accent for the letter after it (`typing::ACCENT`; its `KeyboardEvent.key` is
+ *  "Dead", which doesn't say which accent). */
+export const ACCENT = "\u0301";
+
+/** The phone's keyboard, while a person reaches it: what it types, and its keys' names by their index. */
+export interface Keyboard {
+  typing: Typing;
+  names: readonly string[];
+}
+
+/** The keyboard of a phone in its position `pose`, or null: it has none, or its lid is closed. */
+export function keyboardOn(face: Pick<Face, "names" | "poses" | "typing">, pose: number | undefined): Keyboard | null {
+  const { typing } = face;
+  const first = typing?.keys[0];
+  if (typing === undefined || first === undefined) {
+    return null;
+  }
+  const at = face.poses[pose ?? 0]?.keys;
+  return at === undefined || at.includes(first.key) ? { typing, names: face.names } : null;
+}
+
+/** The character a key types, or undefined for a key that types none, and for one held with an Alt that isn't the
+ *  layout's way to its character: AltGr, and on a Mac either Option key. */
+export function characterOf(e: KeyboardEvent, mac: boolean): string | undefined {
+  const made = e.getModifierState("AltGraph") || (mac && e.altKey);
+  if (e.altKey && !made) {
+    return undefined;
+  }
+  if (e.key === "Dead") {
+    return ACCENT;
+  }
+  return Array.from(e.key).length === 1 ? e.key : undefined;
+}
+
+/** Whether a key-down is the right Alt of a layout with AltGr on Windows, which presses a left Ctrl before it that no
+ *  finger did: a phone that has both keys keeps the Alt's alone. */
+export function bringsCtrl(e: KeyboardEvent, platform: string): boolean {
+  return e.code === "AltRight" && e.key === "AltGraph" && /^win/i.test(platform);
+}
+
+/** Whether a phone's keyboard types a character. */
+export function typesSign({ keys }: Typing, sign: string): boolean {
+  return keys.some((k) => k.alone === sign || k.shift === sign || [k.third, k.both].some((s) => s?.includes(sign)));
+}
+
+/** The phone's modifiers a person holds (`typing::Holds`). */
+export interface Holds {
+  shift: boolean;
+  ctrl: boolean;
+  third: boolean;
+}
+
+/** What a character presses on the phone (`typing::Typing::aim`): a key, with the letter typed in the stead of another
+ *  alphabet's (`instead`), or nothing. `place`: the phone key the key map gives the computer's. */
+export function aimOf(typing: Typing, sign: string, place: number | null, holds: Holds): { instead?: string } | null {
+  const key = {};
+  if (typesSign(typing, sign)) {
+    return key;
+  }
+  if (((holds.ctrl || holds.third) && /^[A-Za-z0-9]$/.test(sign)) || place === null) {
+    return null;
+  }
+  const own = typing.keys.find((k) => k.key === place);
+  if (!/\p{Alphabetic}/u.test(sign)) {
+    const stays = own === undefined ? !holds.shift : sign === ACCENT && own.alone === "'";
+    return stays ? key : null;
+  }
+  if (own === undefined || holds.third || !/[A-Za-z]/.test(own.alone)) {
+    return null;
+  }
+  return holds.ctrl ? key : { instead: (/\p{Uppercase}/u.test(sign) ? own.shift : undefined) ?? own.alone };
+}

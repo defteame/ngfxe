@@ -39,6 +39,7 @@ pub mod store;
 pub mod sync;
 pub mod tap;
 pub mod travel;
+pub mod typing;
 
 /// A record as TOML text under its comment line, `# <header>`: how each file the app writes for a phone or for the
 /// launcher begins (`phone.toml`, `image.stamp`, `options.toml`, `gui.toml`).

@@ -6,14 +6,16 @@
 // palette unless a dialog is open; it is taken before the phone's routing, so it never presses a phone key, and kept
 // from the browser (whose Ctrl K is its search). Every key runs its command by its id through the app's command service
 // (`./commands.ts`): the page's own as `PAGE_KEYS` binds them, a window command by the name the core's key map gives
-// the key. Two of a keyboard's keys the system reports in a way of its own, and a phone that has them gets the edges the
-// finger made: Windows presses a left Ctrl before the right Alt of a layout with AltGr, and a Mac's Caps Lock comes down
-// as its light goes on and up as it goes off.
+// the key.
+//
+// On a phone with a keyboard a key goes by the character it types, whatever the computer's layout. One that the phone's
+// keyboard lacks is said on the hint line, since nothing on the phone shows why the key did nothing; the letters of
+// another alphabet, which type the Latin ones at their place, once for a phone.
 
-import { SHORTCUT_NAMES } from "@ngfxe/core";
+import { SHORTCUT_NAMES, bringsCtrl, characterOf, onMac } from "@ngfxe/core";
 
 import { boundTo } from "@ngfxe/ui-kit/registry";
-import type { Core, WindowCommand } from "../core/types";
+import type { Core, KeyVerdict, WindowCommand } from "../core/types";
 import type { AppStore } from "../store/store";
 import { isModifier, routeFor } from "../model/input/keyRoute";
 import { APP_COMMANDS, contextNow } from "./commands";
@@ -30,7 +32,15 @@ function windowCommand(name: string): WindowCommand | undefined {
 export function installKeys(store: AppStore, core: Core, win: Window = window): () => void {
   const doc = win.document;
   const { platform } = win.navigator;
-  const edge = (code: string, down: boolean) => core.keyboard({ code, down, repeat: false, textFocus: false });
+  const mac = onMac();
+  /** The phone whose person was told of another alphabet's letters. */
+  let told: string | null = null;
+  const sayLacks = ({ lacks, instead }: KeyVerdict, phone: string) => {
+    if (lacks === undefined || (instead !== undefined && told === phone)) return;
+    if (instead !== undefined) told = phone;
+    const typed = instead === undefined ? "" : `: the key typed ${instead}`;
+    store.getState().showNotice({ text: `This phone's keyboard has no ${lacks}${typed}`, error: false });
+  };
 
   const onKey = (e: KeyboardEvent, down: boolean) => {
     const s = store.getState();
@@ -42,7 +52,13 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
       s.noteKey({ code: e.code, down, repeat: e.repeat, route, prevented: false, action: "-" });
       return;
     }
-    const v = core.keyboard({ code: e.code, down, repeat: e.repeat, textFocus: route !== "phone" });
+    const v = core.keyboard({
+      code: e.code,
+      down,
+      repeat: e.repeat,
+      textFocus: route !== "phone",
+      typed: down ? characterOf(e, mac) : undefined,
+    });
     let action = "-";
     const command = v.shortcut === null ? undefined : windowCommand(v.shortcut);
     if (command !== undefined && down) {
@@ -52,17 +68,11 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
     } else if (v.prevent && route === "phone") {
       e.preventDefault();
       action = "phone";
-      if (down && e.code === "AltRight" && e.key === "AltGraph" && /^win/i.test(platform)) edge("ControlLeft", false);
-      if (down && e.code === "CapsLock" && /^mac/i.test(platform)) edge("CapsLock", false);
-    } else if (
-      !down &&
-      e.code === "CapsLock" &&
-      /^mac/i.test(platform) &&
-      routeFor(doc.activeElement, doc) === "phone"
-    ) {
-      edge("CapsLock", true);
-      edge("CapsLock", false);
+      if (down && bringsCtrl(e, platform)) {
+        core.keyboard({ code: "ControlLeft", down: false, repeat: false, textFocus: false });
+      }
     }
+    sayLacks(v, p.key);
     s.noteKey({ code: e.code, down, repeat: e.repeat, route, prevented: e.defaultPrevented, action });
   };
   const keydown = (e: KeyboardEvent) => {

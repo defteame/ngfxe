@@ -11,11 +11,37 @@ use crate::protocol::PhoneCommand;
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods};
 use ngfxe_app_model::shortcuts::Table;
-use ngfxe_app_model::tap::PHONE_CTRL;
+use ngfxe_app_model::tap::{PHONE_CTRL, claims};
+use ngfxe_app_model::typing::{ACCENT, Aim, Holds, Typing};
 
 /// Whether a person reaches a key of the phone in its position now, by the key's name. Asked of a keyboard's keys
 /// alone.
 pub(crate) type Reached<'a> = &'a dyn Fn(&str) -> bool;
+
+/// The phone's keyboard, while a person reaches it.
+#[derive(Clone, Copy)]
+pub(crate) struct Keyboard<'a> {
+    /// What it types.
+    pub(crate) typing: &'a Typing,
+    /// The names of the phone's keys, by their index.
+    pub(crate) names: &'a [&'a str],
+}
+
+/// A key edge as a page reads it.
+#[derive(Clone, Copy)]
+pub(crate) struct Edge<'a> {
+    /// `KeyboardEvent.code`.
+    pub(crate) code: &'a str,
+    /// A press, or a release.
+    pub(crate) down: bool,
+    /// `KeyboardEvent.repeat`.
+    pub(crate) repeat: bool,
+    /// A text field has the keyboard.
+    pub(crate) text_focus: bool,
+    /// The character it types (`KeyboardEvent.key`; [`ACCENT`] for a dead key), but with an Alt held that isn't the
+    /// layout's way to it.
+    pub(crate) typed: Option<char>,
+}
 
 impl KeyBindings {
     /// The phone key a PC key presses: the line for exactly these modifiers, or with Shift alone held the key's own
@@ -23,21 +49,63 @@ impl KeyBindings {
     /// `ngfxe_app_model::keymap::KeyMap::lookup_reached`).
     #[must_use]
     pub fn target(&self, code: &str, mods: u8, reached: Reached<'_>) -> Option<&str> {
+        self.line(code, mods, reached).map(|k| k.target.as_str())
+    }
+
+    /// The line of [`KeyBindings::target`].
+    fn line(&self, code: &str, mods: u8, reached: Reached<'_>) -> Option<&KeyChord> {
         let line = |keyboard: bool| {
             let find = |m: u8| {
                 let of = |k: &&KeyChord| k.keyboard == keyboard && k.code == code && k.mods == m;
                 self.keys.iter().find(of)
             };
-            find(mods)
-                .or_else(|| (mods == Mods::SHIFT.bits()).then(|| find(0)).flatten())
-                .map(|k| k.target.as_str())
+            find(mods).or_else(|| (mods == Mods::SHIFT.bits()).then(|| find(0)).flatten())
         };
-        line(true).filter(|t| reached(t)).or_else(|| line(false))
+        line(true).filter(|k| reached(&k.target)).or_else(|| line(false))
     }
 }
 
-/// [`KeyVerdict`] of one key edge (the rule of `ngfxe_app_model::tap::tap_key_in` with the page's `bound`). `phone`:
-/// the running phone, by the keys a person reaches on it; `None` when no phone shows.
+/// What a press that types a character does on the phone's keyboard (`ngfxe_app_model::typing`).
+struct Stroke {
+    /// The character.
+    sign: char,
+    /// What it presses.
+    aim: Option<Aim>,
+}
+
+/// The stroke of a press held with `mods`, the modifiers that aren't the phone's; `None` where it counts by its place:
+/// one that types nothing, one with a line that a person wrote, one with a modifier of the window's. The Alt with which
+/// a Mac's layout makes a sign is none, where the phone has the sign.
+fn stroke(
+    b: &KeyBindings,
+    held: &ngfxe_app_model::tap::Held,
+    edge: Edge<'_>,
+    mods: Mods,
+    reached: Reached<'_>,
+    keyboard: Keyboard<'_>,
+) -> Option<Stroke> {
+    let Keyboard { typing, names } = keyboard;
+    let sign = edge.typed.filter(|_| edge.down && !edge.text_focus)?;
+    let line = b.line(edge.code, mods.bits(), reached);
+    let window = mods.without(Mods::SHIFT);
+    let made = window == Mods::ALT && !sign.is_ascii_alphanumeric() && typing.find(sign).is_some();
+    if line.is_some_and(|k| k.own) || !(window.is_empty() || made) {
+        return None;
+    }
+    let held_for = |key: Option<&str>| held.holds(|c| key.is_some() && b.target(&c.to_string(), 0, reached) == key);
+    let holds = Holds {
+        shift: (typing.shift.iter()).any(|&k| held_for(names.get(k).copied())),
+        ctrl: held_for(Some(PHONE_CTRL)),
+        third: held_for(names.get(typing.third).copied()),
+    };
+    let place = line.and_then(|k| names.iter().position(|n| *n == k.target));
+    Some(Stroke {
+        sign,
+        aim: typing.aim(sign, place, holds),
+    })
+}
+
+/// [`verdict_on`] of a key edge on a phone without a keyboard, or with one that nobody reaches.
 #[must_use]
 pub fn verdict(
     b: &KeyBindings,
@@ -48,6 +116,34 @@ pub fn verdict(
     phone: Option<Reached<'_>>,
     text_focus: bool,
 ) -> KeyVerdict {
+    let edge = Edge {
+        code,
+        down,
+        repeat,
+        text_focus,
+        typed: None,
+    };
+    verdict_on(b, held, edge, phone, None)
+}
+
+/// [`KeyVerdict`] of one key edge (the rule of `ngfxe_app_model::tap::tap_key_in` with the page's `bound`, and of
+/// `ngfxe_app_model::typing` for a key that types a character). `phone`: the running phone, by the keys a person
+/// reaches on it; `None` when no phone shows. `keyboard`: its keyboard, while a person reaches that.
+#[must_use]
+pub(crate) fn verdict_on(
+    b: &KeyBindings,
+    held: &mut ngfxe_app_model::tap::Held,
+    edge: Edge<'_>,
+    phone: Option<Reached<'_>>,
+    keyboard: Option<Keyboard<'_>>,
+) -> KeyVerdict {
+    let Edge {
+        code,
+        down,
+        repeat,
+        text_focus,
+        typed: _,
+    } = edge;
     // a key the key map's vocabulary names (`ngfxe_app_model::keycode::W3C_NAMES`, the client's `KEY_CODES`); any other
     // (a legacy name, `Unidentified`) is left to the browser
     let known = ngfxe_app_model::keycode::W3C_NAMES.contains(&code);
@@ -56,19 +152,30 @@ pub fn verdict(
             prevent: false,
             shortcut: None,
             send: Vec::new(),
+            lacks: None,
+            instead: None,
         };
     };
     let table = table_of(b);
     let presses = |code: &str, mods: Mods| phone.is_some_and(|reached| b.target(code, mods.bits(), reached).is_some());
     let own = |c: Code| presses(&c.to_string(), Mods::NONE);
-    let ctrl = |c: Code| phone.is_some_and(|reached| b.target(&c.to_string(), 0, reached) == Some(PHONE_CTRL));
+    let claims = |c: Code| phone.is_some_and(|reached| b.target(&c.to_string(), 0, reached).is_some_and(claims));
     let keys = ngfxe_app_model::tap::TapKeys {
         shortcuts: &table,
         bound: &own,
-        ctrl: &ctrl,
+        claims: &claims,
     };
     let action = ngfxe_app_model::tap::tap_key_in(keys, held, c, down, repeat, phone.is_some(), text_focus);
-    let bound = !text_focus && presses(code, held.mods_but(own));
+    let mods = held.mods_but(own);
+    let stroke = phone
+        .zip(keyboard)
+        .and_then(|(reached, keyboard)| stroke(b, held, edge, mods, reached, keyboard));
+    let typed = stroke.as_ref().map(|s| s.sign);
+    let bound = !text_focus && (presses(code, mods) || stroke.as_ref().is_some_and(|s| s.aim.is_some()));
+    let instead = stroke.as_ref().and_then(|s| s.aim?.instead).filter(|_| !repeat);
+    let lacks = stroke
+        .filter(|s| !repeat && s.sign != ACCENT && s.aim.is_none_or(|a| a.instead.is_some()))
+        .map(|s| s.sign);
     // a bound key-down while the phone has the keyboard is kept from the browser and remembered; its key-up is kept
     // only if the press was (`Held::keep`), since Space's key-up activates a focused button
     let to_phone = matches!(action, ngfxe_app_model::tap::TapAction::Phone(_));
@@ -85,6 +192,8 @@ pub fn verdict(
             prevent: true,
             shortcut: Some(cmd.name().to_owned()),
             send: Vec::new(),
+            lacks: None,
+            instead: None,
         },
         ngfxe_app_model::tap::TapAction::Phone(cmds) => KeyVerdict {
             prevent: kept,
@@ -97,21 +206,27 @@ pub fn verdict(
                         mods,
                         down,
                         repeat,
+                        ..
                     } => Some(PhoneCommand::Key {
                         code: code.to_string(),
                         mods: mods.bits(),
                         down,
                         repeat,
+                        typed,
                     }),
                     PhoneCmd::FocusLost => Some(PhoneCommand::FocusLost),
                     _ => None,
                 })
                 .collect(),
+            lacks,
+            instead,
         },
         ngfxe_app_model::tap::TapAction::None => KeyVerdict {
             prevent: false,
             shortcut: None,
             send: Vec::new(),
+            lacks: None,
+            instead: None,
         },
     }
 }

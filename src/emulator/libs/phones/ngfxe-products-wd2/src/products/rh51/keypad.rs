@@ -117,6 +117,7 @@ macro_rules! input {
 /// The keys: the matrix row by row as the driver's tables list them, the five-way key, the power key, the plugs. A
 /// key's index is its id in replay logs.
 pub static KEYPAD_RH51: Keypad = Keypad {
+    typing: None,
     start_hold_ms: Fact::s(2_000, START_HOLD),
     power: Keypad::POWER,
     titles: &[],

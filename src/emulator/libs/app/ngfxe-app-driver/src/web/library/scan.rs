@@ -441,10 +441,12 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
         let dir = PhoneDir::of(&img.slug());
         let kept = img.ok && matches!(Box::pin(kept_die(store, &dir.die())).await, KeptDie::Die(_));
         keys.push(key.clone());
-        m.panels.push((
-            key.clone(),
-            Box::pin(panel(store, img, &dir, None, kept, &installed.packages)).await,
-        ));
+        // a panel is large: it goes into the model in a future of its own, never by this function's stack
+        Box::pin(async {
+            let row = panel(store, img, &dir, None, kept, &installed.packages).await;
+            m.panels.push((key.clone(), row));
+        })
+        .await;
         if kept && let Some(b) = other_behaviour(store, &dir, crate::kept::behaviour_of(Some(img))).await {
             m.kept_behaviours.push((key.clone(), b));
         }
@@ -454,10 +456,11 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
     for (dir, stamp, img) in library::unlisted(&s.images, &s.phones, |(dir, _, _)| dir.slug().to_owned()) {
         let key = cards::phone_key(dir.slug());
         keys.push(key.clone());
-        m.panels.push((
-            key.clone(),
-            Box::pin(panel(store, img, dir, stamp.as_ref(), true, &installed.packages)).await,
-        ));
+        Box::pin(async {
+            let row = panel(store, img, dir, stamp.as_ref(), true, &installed.packages).await;
+            m.panels.push((key.clone(), row));
+        })
+        .await;
         if let Some(b) = other_behaviour(store, dir, crate::kept::behaviour_of(Some(img))).await {
             m.kept_behaviours.push((key.clone(), b));
         }
@@ -477,10 +480,11 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
         let image = f.image(&s.facts);
         if let Some(img) = f.machine(&s.facts) {
             let kept = f.die.is_some();
-            m.panels.push((
-                key.clone(),
-                Box::pin(panel(store, img, &dir, f.stamp.as_ref(), kept, &installed.packages)).await,
-            ));
+            Box::pin(async {
+                let row = panel(store, img, &dir, f.stamp.as_ref(), kept, &installed.packages).await;
+                m.panels.push((key.clone(), row));
+            })
+            .await;
         }
         if f.die.is_some()
             && let Some(b) = Box::pin(other_behaviour(

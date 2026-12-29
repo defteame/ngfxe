@@ -28,6 +28,11 @@ pub struct KeyChord {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub keyboard: bool,
+    /// Such a line that a person wrote (the built-in map has not): it goes before the character the key types. Left
+    /// out of the rest.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub own: bool,
 }
 
 /// A window shortcut, as [`KeyBindings`] lists it.
@@ -69,13 +74,21 @@ impl KeyBindings {
     /// The bindings of `map` with the shortcut table `shortcuts` (the errors and notes of the text read after).
     #[must_use]
     pub fn of(map: &KeyMap, shortcuts: &Table, source: &str) -> KeyBindings {
-        let chord = |keyboard| {
+        let built_in = if map.keyboard.is_empty() {
+            Vec::new()
+        } else {
+            KeyMap::builtin().keyboard
+        };
+        let same = |a: &Entry, b: &Entry| a.key == b.key && a.target == b.target;
+        let chord = |keyboard: bool| {
+            let built_in = &built_in;
             move |e: &Entry| KeyChord {
                 code: e.key.code.to_string(),
                 mods: e.key.mods.bits(),
                 target: e.target.clone(),
                 text: e.key.friendly(),
                 keyboard,
+                own: keyboard && !built_in.iter().any(|b| same(b, e)),
             }
         };
         KeyBindings {
@@ -141,6 +154,15 @@ pub struct KeyVerdict {
     pub shortcut: Option<String>,
     /// The phone commands it sends, in order.
     pub send: Vec<PhoneCommand>,
+    /// The character the key types, where the phone's keyboard lacks it. Omitted for every other key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub lacks: Option<char>,
+    /// The letter the phone types in its stead, for a letter of another alphabet: the one at its place. Omitted where
+    /// it types nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub instead: Option<char>,
 }
 
 #[cfg(any(test, feature = "ts"))]

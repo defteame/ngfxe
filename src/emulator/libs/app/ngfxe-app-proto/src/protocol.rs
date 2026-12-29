@@ -35,8 +35,9 @@
 //! over its window holds ([`Event::Drag`]), names its cameras and microphones instead of streaming them
 //! ([`Command::Devices`]) and saves files where its dialog says ([`Event::Saved`]).
 //!
-//! Keys: the page forwards `KeyboardEvent.code` and its flags ([`PhoneCommand::Key`]); the core's translator applies
-//! the key map ([`ngfxe_app_model::input`]). A window shortcut, and whether to keep a key from the browser, the page
+//! Keys: the page forwards `KeyboardEvent.code` and its flags ([`PhoneCommand::Key`]), and for a phone with a keyboard
+//! the character typed; the core's translator applies the key map and the keyboard's signs
+//! ([`ngfxe_app_model::input`]). A window shortcut, and whether to keep a key from the browser, the page
 //! decides at once by the tap rule ([`ngfxe_app_model::tap`]) over the [`KeyBindings`] the core sends; `@ngfxe/core`'s
 //! twin of the rule is held to it by the generated cases.
 //!
@@ -85,6 +86,8 @@ pub use self::event::{
 };
 pub use self::files::{DragGuess, ImportFor, ImportReport, LeftOut, PickFor};
 pub use self::handle::{PcPhone, SoundAsk};
+#[cfg(any(test, feature = "ts"))]
+pub(crate) use self::keys::tap::{Edge, Keyboard, verdict_on};
 #[cfg(any(test, feature = "ts"))]
 pub use self::keys::tap::{table_of, verdict};
 pub use self::keys::{KeyBindings, KeyChord, KeyVerdict, ShortcutChord};

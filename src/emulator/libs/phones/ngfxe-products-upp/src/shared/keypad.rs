@@ -123,6 +123,7 @@ pub static KEYPAD_22: Keypad = Keypad {
         "the product catalog, its folders dct4/6220-rh20, dct4/6610i-rm37 and dct4/7250i-nhl4jx, lead.webp of \
          each (one key with four arrows)",
     ),
+    typing: None,
     start_hold_ms: Keypad::START_HOLD_MS,
     power: Keypad::POWER,
 };

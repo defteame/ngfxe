@@ -423,6 +423,7 @@ fn a_key_before_the_first_slice_after_a_restore_uses_the_restored_clock() {
                 PhoneCmd::Key {
                     code: Code::Digit5,
                     mods: Mods::NONE,
+                    typed: None,
                     down,
                     repeat: false,
                 },

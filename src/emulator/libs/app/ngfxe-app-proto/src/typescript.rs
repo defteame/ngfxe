@@ -28,12 +28,13 @@ use serde::Serialize;
 use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::glass::FaceGlass;
-use crate::protocol::{Command, Event, KeyBindings, KeyVerdict, PhoneCommand, verdict};
+use crate::protocol::{Command, Edge, Event, KeyBindings, KeyVerdict, Keyboard, PhoneCommand, verdict_on};
 use ngfxe_app_model::options::{
     BatteryChoice, CameraChoice, LCD_STRENGTH_MAX, LCD_STRENGTH_MIN, LCD_STRENGTH_STEP, MAX_SCALE, PhoneOptions,
     SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN, SimChoice,
 };
 use ngfxe_app_model::shortcuts::ShortcutCmd;
+use ngfxe_app_model::typing::{ACCENT, KeySigns, Typing};
 use ngfxe_emu_proto::options::SpeechCodec;
 
 /// Where [`protocol_ts`] goes, from the repository's root.
@@ -492,6 +493,9 @@ struct Step {
     down: bool,
     repeat: bool,
     text_focus: bool,
+    /// The character it types, on the file's `keyboard`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    typed: Option<char>,
     expect: KeyVerdict,
 }
 
@@ -505,10 +509,52 @@ struct Case {
     steps: Vec<Step>,
 }
 
+/// The keyboard of the cases that type characters: a few keys, one of each kind that the rule tells apart.
+#[derive(Serialize)]
+struct SmallKeyboard {
+    names: Vec<&'static str>,
+    typing: Typing,
+}
+
+impl SmallKeyboard {
+    fn new() -> SmallKeyboard {
+        let keys = [
+            ("kb-a", 'a', Some('A'), "áä", "ÁÄ"),
+            ("kb-q", 'q', Some('Q'), "", ""),
+            ("kb-y", 'y', Some('Y'), "", ""),
+            ("kb-z", 'z', Some('Z'), "", ""),
+            ("kb-2", '2', Some('@'), "", ""),
+            ("kb-4", '4', Some('$'), "€", ""),
+            ("kb-7", '7', Some('&'), "", ""),
+            ("kb-slash", '/', Some('?'), "", ""),
+            ("kb-quote", '\'', Some('"'), "", ""),
+            ("kb-space", ' ', None, "", ""),
+        ];
+        type Row = (&'static str, char, Option<char>, &'static str, &'static str);
+        let signs = |(key, &(_, alone, shift, third, both)): (usize, &Row)| KeySigns {
+            key,
+            alone,
+            shift,
+            third: third.to_owned(),
+            both: both.to_owned(),
+        };
+        let others = ["kb-lshift", "kb-func", "kb-ctrl", "kb-esc"];
+        SmallKeyboard {
+            names: keys.iter().map(|k| k.0).chain(others).collect(),
+            typing: Typing {
+                shift: vec![keys.len()],
+                third: keys.len() + 1,
+                keys: keys.iter().enumerate().map(signs).collect(),
+            },
+        }
+    }
+}
+
 #[derive(Serialize)]
 struct Cases {
     note: &'static str,
     bindings: BTreeMap<&'static str, KeyBindings>,
+    keyboard: SmallKeyboard,
     cases: Vec<Case>,
 }
 
@@ -516,8 +562,10 @@ struct Cases {
 #[must_use]
 pub fn tap_cases() -> String {
     // (name, macOS, a phone shows, the edges: code, down, repeat, a text field has the keyboard)
-    type Edge = (&'static str, bool, bool, bool);
-    type Plan = (&'static str, bool, bool, Vec<Edge>);
+    type Plain = (&'static str, bool, bool, bool);
+    type Plan = (&'static str, bool, bool, Vec<Plain>);
+    // (name, macOS, a text field has the keyboard, the edges: code, down, the character)
+    type Characters = (&'static str, bool, bool, Vec<(&'static str, bool, Option<char>)>);
     let plans: Vec<Plan> = vec![
         (
             "a phone key: NumpadMultiply presses *, kept from the browser",
@@ -644,7 +692,7 @@ pub fn tap_cases() -> String {
         ),
     ];
     // a phone with a keyboard, its lid open
-    let typed: Vec<Plan> = vec![
+    let by_place: Vec<Plan> = vec![
         (
             "a phone's own Shift, Ctrl and Chr keys are held as keys, and change no other key's line",
             false,
@@ -689,6 +737,23 @@ pub fn tap_cases() -> String {
             ],
         ),
         (
+            "Chr and Shift with a key the phone has are the phone's; the other Alt and Shift are the window's",
+            false,
+            true,
+            vec![
+                ("AltRight", true, false, false),
+                ("ShiftLeft", true, false, false),
+                ("KeyP", true, false, false),
+                ("KeyP", false, false, false),
+                ("AltRight", false, false, false),
+                ("AltLeft", true, false, false),
+                ("KeyP", true, false, false),
+                ("KeyP", false, false, false),
+                ("AltLeft", false, false, false),
+                ("ShiftLeft", false, false, false),
+            ],
+        ),
+        (
             "a control has the keyboard: Ctrl with a key is the window's shortcut",
             false,
             true,
@@ -700,7 +765,7 @@ pub fn tap_cases() -> String {
             ],
         ),
         (
-            "the window's shortcuts without Ctrl still come first",
+            "the window's shortcuts with a modifier that is not the phone's still come first",
             false,
             true,
             vec![
@@ -728,23 +793,175 @@ pub fn tap_cases() -> String {
             ],
         ),
     ];
+    // the same, by the characters that the computer's keys type
+    let by_character: Vec<Characters> = vec![
+        (
+            "a character is the phone's wherever the computer's layout has it (German: z, /, the euro, ä and Ä)",
+            false,
+            false,
+            vec![
+                ("Quote", true, Some('ä')),
+                ("Quote", false, None),
+                ("ShiftLeft", true, None),
+                ("Quote", true, Some('Ä')),
+                ("Quote", false, None),
+                ("ShiftLeft", false, None),
+                ("KeyY", true, Some('z')),
+                ("KeyY", false, None),
+                ("ShiftLeft", true, None),
+                ("Digit7", true, Some('/')),
+                ("Digit7", false, None),
+                ("ShiftLeft", false, None),
+                ("AltRight", true, None),
+                ("KeyE", true, Some('€')),
+                ("KeyE", false, None),
+                ("AltRight", false, None),
+            ],
+        ),
+        (
+            "a letter of another alphabet types the Latin one at its place, and which one is said",
+            false,
+            false,
+            vec![
+                ("KeyQ", true, Some('й')),
+                ("KeyQ", false, None),
+                ("ShiftRight", true, None),
+                ("KeyQ", true, Some('Й')),
+                ("KeyQ", false, None),
+                ("ShiftRight", false, None),
+            ],
+        ),
+        (
+            "a sign that the phone lacks types nothing, and is said",
+            false,
+            false,
+            vec![
+                ("KeyA", true, Some('å')),
+                ("KeyA", false, None),
+                ("Digit4", true, Some('£')),
+                ("Digit4", false, None),
+                ("Slash", true, Some('ß')),
+                ("Slash", false, None),
+                ("AltRight", true, None),
+                ("KeyQ", true, Some('ą')),
+                ("KeyQ", false, None),
+                ("AltRight", false, None),
+            ],
+        ),
+        (
+            "a sign or an accent on the key of the phone's Esc presses Esc, but not one typed with Shift; an accent \
+             elsewhere, but for the apostrophe's key, nothing",
+            false,
+            false,
+            vec![
+                ("Backquote", true, Some('`')),
+                ("Backquote", false, None),
+                ("Backquote", true, Some(ACCENT)),
+                ("Backquote", false, None),
+                ("ShiftLeft", true, None),
+                ("Backquote", true, Some('°')),
+                ("Backquote", false, None),
+                ("ShiftLeft", false, None),
+                ("KeyA", true, Some(ACCENT)),
+                ("KeyA", false, None),
+                ("Quote", true, Some(ACCENT)),
+                ("Quote", false, None),
+            ],
+        ),
+        (
+            "with the phone's Ctrl a letter is the phone's by the letter, and another alphabet's by its place",
+            false,
+            false,
+            vec![
+                ("ControlLeft", true, None),
+                ("KeyY", true, Some('z')),
+                ("KeyY", false, None),
+                ("KeyZ", true, Some('я')),
+                ("KeyZ", false, None),
+                ("ControlLeft", false, None),
+            ],
+        ),
+        (
+            "with the left Alt a key counts by its place, whatever it types",
+            false,
+            false,
+            vec![
+                ("AltLeft", true, None),
+                ("Digit2", true, Some('2')),
+                ("Digit2", false, None),
+                ("AltLeft", false, None),
+            ],
+        ),
+        (
+            "macOS: a sign that Option makes is typed, and a letter or a digit with it is not",
+            true,
+            false,
+            vec![
+                ("AltLeft", true, None),
+                ("KeyL", true, Some('@')),
+                ("KeyL", false, None),
+                ("Digit2", true, Some('2')),
+                ("Digit2", false, None),
+                ("AltLeft", false, None),
+            ],
+        ),
+        (
+            "a text field has the keyboard: what is typed is the field's",
+            false,
+            true,
+            vec![("KeyA", true, Some('a')), ("KeyA", false, None)],
+        ),
+    ];
     let default = KeyBindings::web_default(false);
     let macos = KeyBindings::web_default(true);
-    let cases = (plans.into_iter().map(|p| (p, false)))
-        .chain(typed.into_iter().map(|p| (p, true)))
-        .map(|((name, mac, phone, edges), keyboard)| {
+    let small = SmallKeyboard::new();
+    let plain = |(name, mac, phone, edges): Plan, keyboard| {
+        let edge = |(code, down, repeat, text_focus)| Edge {
+            code,
+            down,
+            repeat,
+            text_focus,
+            typed: None,
+        };
+        (
+            name,
+            mac,
+            phone,
+            keyboard,
+            edges.into_iter().map(edge).collect::<Vec<_>>(),
+        )
+    };
+    let characters = |(name, mac, text_focus, edges): Characters| {
+        let edge = |(code, down, typed)| Edge {
+            code,
+            down,
+            repeat: false,
+            text_focus,
+            typed,
+        };
+        (name, mac, true, true, edges.into_iter().map(edge).collect::<Vec<_>>())
+    };
+    let cases = (plans.into_iter().map(|p| plain(p, false)))
+        .chain(by_place.into_iter().map(|p| plain(p, true)))
+        .chain(by_character.into_iter().map(characters))
+        .map(|(name, mac, phone, keyboard, edges)| {
             let b = if mac { &macos } else { &default };
             let reached: &dyn Fn(&str) -> bool = &move |_| keyboard;
             let phone_now = phone.then_some(reached);
+            let signs = keyboard.then_some(Keyboard {
+                typing: &small.typing,
+                names: &small.names,
+            });
             let mut held = ngfxe_app_model::tap::Held::default();
             let steps = edges
                 .into_iter()
-                .map(|(code, down, repeat, text_focus)| Step {
-                    code,
-                    down,
-                    repeat,
-                    text_focus,
-                    expect: verdict(b, &mut held, code, down, repeat, phone_now, text_focus),
+                .map(|e| Step {
+                    code: e.code,
+                    down: e.down,
+                    repeat: e.repeat,
+                    text_focus: e.text_focus,
+                    typed: e.typed,
+                    expect: verdict_on(b, &mut held, e, phone_now, signs),
                 })
                 .collect();
             Case {
@@ -760,6 +977,7 @@ pub fn tap_cases() -> String {
         note: "@generated by cargo xtask gen ts from ngfxe-app-proto's tap rule (src/protocol.rs, `verdict`); \
                do not edit. Each edge and what the page does with it.",
         bindings: BTreeMap::from([("default", default), ("macos", macos)]),
+        keyboard: small,
         cases,
     });
     s.push('\n');

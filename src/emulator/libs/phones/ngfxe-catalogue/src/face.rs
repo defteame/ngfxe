@@ -16,8 +16,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_desc::{
-    Abilities, Board, CableLists, ConnectorKind, Fact, GlassColours, GlassGrain, GlassShadow, Key, Keypad, LcdView,
-    NetProgram, Node, Part, PartRef, Pose, Product, RadioSystem, Role,
+    Abilities, Board, CableLists, ConnectorKind, Fact, GlassColours, GlassGrain, GlassShadow, Key, KeySigns, Keypad,
+    LcdView, NetProgram, Node, Part, PartRef, Pose, Product, RadioSystem, Role, Typing,
 };
 
 use crate::catalogue::Catalogue;
@@ -59,6 +59,8 @@ pub struct BoardFace {
     pub nav: NavKey,
     /// What its power key switches ([`Keypad::power`]).
     pub power: PowerKey,
+    /// What its keyboard types ([`Keypad::typing`]); `None` for a phone without a key for each letter.
+    pub typing: Option<FaceTyping>,
     /// Whether each key is a plug ([`Key::is_plug`]: the charger, a headset, the SIM out of its holder), in the same
     /// order.
     pub plugs: Vec<bool>,
@@ -92,6 +94,17 @@ pub struct BoardFace {
     pub bluetooth: bool,
     /// What the phone can do that not every phone can.
     pub abilities: FaceAbilities,
+}
+
+/// What a phone's keyboard types ([`Keypad::typing`]), each key by its index in [`BoardFace::keys`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FaceTyping {
+    /// Its Shift keys.
+    pub shift: Vec<usize>,
+    /// The key held for a key's third signs.
+    pub third: usize,
+    /// The keys that type a sign, each with its signs.
+    pub keys: Vec<(usize, KeySigns)>,
 }
 
 /// One display of a phone.
@@ -504,6 +517,7 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
         places: keys.iter().map(|k| pad.place(k.name)).collect(),
         nav: pad.nav.value().unwrap_or(NavKey::Apart),
         power: pad.power.value().unwrap_or(PowerKey::Phone),
+        typing: pad.typing.as_ref().and_then(|t| typing_of(t, keys)),
         plugs: keys.iter().map(Key::is_plug).collect(),
         lcd: main.size,
         displays,
@@ -517,6 +531,17 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
         buzzer: board.buzzer().is_some(),
         bluetooth: board.bluetooth().is_some(),
         abilities: abilities_of(catalogue.capabilities(), product, board),
+    })
+}
+
+/// What a keyboard of the set `keys` types, its keys by their index; `None` where the set lacks the key for the third
+/// signs.
+fn typing_of(t: &Typing, keys: &[Key]) -> Option<FaceTyping> {
+    let at = |name: &str| keys.iter().position(|k| k.name == name);
+    Some(FaceTyping {
+        shift: t.shift.iter().filter_map(|name| at(name)).collect(),
+        third: at(t.third)?,
+        keys: t.keys.iter().filter_map(|k| Some((at(k.name)?, *k))).collect(),
     })
 }
 

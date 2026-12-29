@@ -10,9 +10,10 @@
 //!
 //! A phone with a keyboard has Shift, Ctrl and Chr keys of its own. A modifier key that the key map gives to the phone
 //! ([`TapKeys::bound`]) is held there as any key is: it changes no other key's line, and its key-up releases itself
-//! alone. A window shortcut still counts it, but for the phone's own Ctrl ([`TapKeys::ctrl`]): held with a key the
-//! phone has, both are the phone's, whose programs have commands on them, and the window's are in its menus. A key the
-//! phone lacks stays the window's with it, so that it is not the browser's.
+//! alone. A window shortcut still counts it, but for the phone's own Ctrl and Chr ([`claims`]): held with a key the
+//! phone has, both are the phone's, whose programs have commands and whose keys have signs on them, and the window's
+//! commands are in its menus. A key the phone lacks stays the window's with them, so that it is not the browser's. The character a key types, which such a
+//! phone is given too, the page adds (`ngfxe-app-proto`'s `verdict`, [`crate::typing`]); this rule goes by the key.
 
 use crate::command::PhoneCmd;
 use crate::keycode::{Code, KeySpec, Mods};
@@ -20,6 +21,16 @@ use crate::shortcuts::{ShortcutCmd, Table};
 
 /// The Ctrl key of a phone's keyboard, by its name among the phones' keys.
 pub const PHONE_CTRL: &str = "kb-ctrl";
+
+/// Its Chr key, for the third signs, likewise.
+pub const PHONE_CHR: &str = "kb-func";
+
+/// Whether the phone's key `name` is a modifier that makes a key held with it the phone's, and no shortcut of the
+/// window's: Ctrl and Chr. Shift is none: the window's shortcuts have it beside an Alt that is not the phone's.
+#[must_use]
+pub fn claims(name: &str) -> bool {
+    name == PHONE_CTRL || name == PHONE_CHR
+}
 
 /// The modifier a key is, if it is one.
 #[must_use]
@@ -74,12 +85,10 @@ impl Held {
             .fold(Mods::NONE, Mods::with)
     }
 
-    /// Whether a Control key held now is the phone's own Ctrl (`ctrl`: [`TapKeys::ctrl`]).
+    /// Whether a modifier key held now is one that `is` says.
     #[must_use]
-    pub fn phone_ctrl(&self, ctrl: impl Fn(Code) -> bool) -> bool {
-        self.down
-            .iter()
-            .any(|c| modifier_of(*c) == Some(Mods::CTRL) && ctrl(*c))
+    pub fn holds(&self, is: impl Fn(Code) -> bool) -> bool {
+        self.down.iter().any(|c| is(*c))
     }
 
     /// A key whose press the page kept from the browser for the phone (a key the map binds, pressed while the phone
@@ -111,8 +120,9 @@ pub struct TapKeys<'a> {
     pub shortcuts: &'a Table,
     /// Whether the key map gives a key, held with nothing, to the phone.
     pub bound: &'a dyn Fn(Code) -> bool,
-    /// Whether the key map gives a key to the phone's own Ctrl ([`PHONE_CTRL`]), where a person reaches it.
-    pub ctrl: &'a dyn Fn(Code) -> bool,
+    /// Whether the key map gives a key to a modifier of the phone's that [`claims`] the keys held with it, where a
+    /// person reaches it.
+    pub claims: &'a dyn Fn(Code) -> bool,
 }
 
 /// What the tap does with one key edge.
@@ -138,7 +148,7 @@ pub fn tap_key_in(
     text_focus: bool,
 ) -> TapAction {
     held.edge(code, down);
-    let phones = phone_shows && !text_focus && held.phone_ctrl(keys.ctrl) && (keys.bound)(code);
+    let phones = phone_shows && !text_focus && held.holds(keys.claims) && (keys.bound)(code);
     if down
         && !repeat
         && !phones
@@ -154,6 +164,7 @@ pub fn tap_key_in(
         out.push(PhoneCmd::Key {
             code,
             mods: held.mods_but(keys.bound),
+            typed: None,
             down,
             repeat,
         });
@@ -183,7 +194,7 @@ mod tests {
         TapKeys {
             shortcuts,
             bound: &|_| false,
-            ctrl: &|_| false,
+            claims: &|_| false,
         }
     }
 
@@ -196,6 +207,7 @@ mod tests {
             TapAction::Phone(vec![PhoneCmd::Key {
                 code: Code::NumpadMultiply,
                 mods: Mods::NONE,
+                typed: None,
                 down: true,
                 repeat: false
             }])
@@ -272,8 +284,8 @@ mod tests {
     }
 
     /// The keyboard's Shift, Ctrl and Chr keys, which the map gives to the phone, are held there and change no other
-    /// key's line; a shortcut of the window's still counts them, but for the phone's own Ctrl with a key the phone has,
-    /// and a modifier the map does not give is one.
+    /// key's line; a shortcut of the window's still counts them, but for the phone's own Ctrl and Chr with a key the phone
+    /// has, and a modifier the map does not give is one.
     #[test]
     fn a_modifier_the_phone_has_is_a_key_of_its_own() {
         let native = Table::builtin(false);
@@ -282,7 +294,7 @@ mod tests {
         let keys = TapKeys {
             shortcuts: &native,
             bound: &own,
-            ctrl: &|c| c == Code::ControlLeft,
+            claims: &|c| matches!(c, Code::ControlLeft | Code::AltRight),
         };
         let mut h = Held::default();
         let mut edge = |code, down| tap_key_in(keys, &mut h, code, down, false, true, false);
@@ -290,6 +302,7 @@ mod tests {
             TapAction::Phone(vec![PhoneCmd::Key {
                 code,
                 mods,
+                typed: None,
                 down,
                 repeat: false,
             }])
@@ -309,6 +322,18 @@ mod tests {
         let _ = edge(Code::KeyS, false);
         assert_eq!(edge(Code::Minus, true), TapAction::Shortcut(ShortcutCmd::ZoomOut));
         let _ = edge(Code::ControlLeft, false);
+        let _ = edge(Code::AltRight, true);
+        assert_eq!(edge(Code::F4, true), key(Code::F4, Mods::NONE, true), "the phone's Chr");
+        let _ = edge(Code::F4, false);
+        let _ = edge(Code::AltRight, false);
+        let _ = edge(Code::AltLeft, true);
+        assert_eq!(
+            edge(Code::F4, true),
+            TapAction::Shortcut(ShortcutCmd::Close),
+            "the other Alt"
+        );
+        let _ = edge(Code::F4, false);
+        let _ = edge(Code::AltLeft, false);
         let _ = edge(Code::ControlRight, true);
         assert_eq!(
             edge(Code::KeyS, true),

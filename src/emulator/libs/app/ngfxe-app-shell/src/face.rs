@@ -5,14 +5,15 @@
 //! headset and the SIM out of its holder, a plug (the descriptors' `Key::is_plug`), each with what it is for (the
 //! descriptors' `KeyFunction`s, by which the power button and plugs find their key), the user guide's own words for it
 //! where they differ from the apps' (`Keypad::titles`) and its place on the phone where it is not the usual one
-//! (`Keypad::places`); how its navigation key moves (`Keypad::nav`); its main display's visible size; the title and the
-//! about text.
+//! (`Keypad::places`); how its navigation key moves (`Keypad::nav`); what its keyboard types (`Keypad::typing`); its
+//! main display's visible size; the title and the about text.
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::card::BoardCard;
 use ngfxe_catalogue::face::{BoardFace, board_face};
 
 use ngfxe_app_model::input::KeyKind;
+use ngfxe_app_model::typing::{KeySigns, Typing};
 use ngfxe_app_proto::face::{
     CableLists, DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceForm, FaceHold, FaceLight,
     FaceLightKind, FacePose, FaceProgram, KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySide, NavKey, NavPart, PowerKey,
@@ -216,6 +217,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         places: places_of(&f.places),
         nav: nav_of(f.nav),
         power_key: power_of(f.power),
+        typing: f.typing.as_ref().map(typing_of),
         names,
         lcd_w: f.lcd[0],
         lcd_h: f.lcd[1],
@@ -244,6 +246,22 @@ fn titles_of(titles: &[Option<&'static str>]) -> Vec<Option<String>> {
         return Vec::new();
     }
     titles.iter().map(|t| t.map(str::to_owned)).collect()
+}
+
+/// What a phone's keyboard types, as the app's face carries it.
+fn typing_of(t: &ngfxe_catalogue::face::FaceTyping) -> Typing {
+    let signs = t.keys.iter().map(|&(key, signs)| KeySigns {
+        key,
+        alone: signs.alone,
+        shift: signs.shift,
+        third: signs.third.to_owned(),
+        both: signs.both.to_owned(),
+    });
+    Typing {
+        shift: t.shift.clone(),
+        third: t.third,
+        keys: signs.collect(),
+    }
 }
 
 /// The places of a phone's keys where they are not the usual ones, as the app's face carries them: a key's or `None`,

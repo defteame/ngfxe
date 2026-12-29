@@ -21,6 +21,10 @@
 //! the keyboard's, and go before `[keys]`'s while a person reaches the key they name ([`KeyMap::lookup_reached`]); a
 //! text without that section has the built-in map's, so a map a person wrote for other phones types letters there too.
 //!
+//! A phone without number keys isn't typed on with the PC's keys, though its display may show a keyboard. There the
+//! built-in map's letters count with Alt held, and those for the power key and the plugs not at all ([`has_figures`]):
+//! a word typed by mistake would switch the phone off or take its SIM card out.
+//!
 //! One reader ([`parse`]), the page's, on both hosts: `[keys]` and `[keys.keyboard]`, then two sections for pages,
 //! `[keys.web]` (lines over `[keys]`: `PC KEY = PHONE KEY` binds, `PC KEY =` unbinds) and `[shortcuts.web]` (the app's
 //! shortcuts, [`crate::shortcuts`], moved to other keys: `PC KEY = COMMAND`, [`crate::shortcuts::ShortcutCmd::name`]).
@@ -447,9 +451,18 @@ pub fn parse(text: &str, targets: Option<PhoneKeys<'_>>, macos: bool) -> Parsed 
         map.keyboard = read(DEFAULT_TEXT, targets).map.keyboard;
         map.keyboard.retain(|e| table.takes(e.key).is_none());
     }
+    if targets.is_some_and(|t| !has_figures(t.phone)) {
+        letters_with_alt(&mut map, &table);
+    }
     let mut errors = p.errors;
-    for e in map.entries.iter().chain(&map.keyboard) {
-        if let Some(why) = browser_keeps(e.key) {
+    // a browser keeps Escape for its full screen alone, and there a keyboard's Esc has another key
+    let keeps = |e: &Entry, keyboard: bool| {
+        let escape = keyboard && e.key == KeySpec::new(Code::Escape, Mods::NONE);
+        browser_keeps(e.key).filter(|_| !escape)
+    };
+    let keys = map.entries.iter().map(|e| (e, false));
+    for (e, keyboard) in keys.chain(map.keyboard.iter().map(|e| (e, true))) {
+        if let Some(why) = keeps(e, keyboard) {
             errors.push(format!(
                 "line {}: {} {why}: the web cannot use it (unbind it in [keys.web]: {} =)",
                 e.line,
@@ -489,6 +502,41 @@ pub fn parse(text: &str, targets: Option<PhoneKeys<'_>>, macos: bool) -> Parsed 
         errors,
         notes: p.notes,
     }
+}
+
+/// Whether a phone has number keys (a figure, star or hash), by its keys' names.
+#[must_use]
+pub fn has_figures(phone: &[&str]) -> bool {
+    phone.iter().any(|name| name.len() == 1)
+}
+
+/// The keys that a menu presses, plugs in and pulls out, too: no letter of the built-in map does on a phone without
+/// number keys.
+const IN_THE_MENUS: [&str; 6] = ["power", "charger", "headset", "hook", "usb", "simout"];
+
+/// The built-in map's letters under `[keys]`, for a phone without number keys: each counts with Alt held, but for the
+/// keys the menus have ([`IN_THE_MENUS`]), whose letters go. A person's own line stays as it is and goes before, as
+/// their shortcuts do (`table`).
+fn letters_with_alt(map: &mut KeyMap, table: &Table) {
+    let built_in = read(DEFAULT_TEXT, None).map.entries;
+    let theirs: Vec<KeySpec> = map.entries.iter().map(|e| e.key).collect();
+    map.entries.retain_mut(|e| {
+        let line = built_in.iter().find(|b| b.key == e.key);
+        let letter = e.key.mods == Mods::NONE && e.key.code.to_string().starts_with("Key");
+        // the phone's key for the line, or the one that stands in for it
+        let own = line.is_none_or(|b| {
+            let same = |name: &str| name.eq_ignore_ascii_case(&e.target);
+            !same(&b.target)
+                && !STAND_INS
+                    .iter()
+                    .any(|&(absent, other)| absent == b.target && same(other))
+        });
+        if own || !letter {
+            return true;
+        }
+        e.key.mods = Mods::ALT;
+        !IN_THE_MENUS.contains(&e.target.as_str()) && !theirs.contains(&e.key) && table.takes(e.key).is_none()
+    });
 }
 
 /// The line an error names (`line N: …`), for their order; 0 for none.
@@ -584,7 +632,7 @@ mod tests {
         // the text a page writes as its `keymap.ini`, LF line ends: its SHA-256, pinned, so the map a new user gets
         // changes only on purpose, and the hash a release had goes to `EARLIER` as it leaves here
         let hex = ngfxe_digest::sha256_hex(web_default_text().as_bytes());
-        assert_eq!(hex, "28c02cf75ff4e0fcbd52efa001ada7e3bee772d9b71f38575d95ec887fce2519");
+        assert_eq!(hex, "24303330f1c8fdcb74ed2526b542acf7fcda8b71cb853d542f6b4609fc67dbcd");
         assert!(
             !EARLIER.contains(&hex.as_str()),
             "today's map is among the earlier ones"
@@ -755,6 +803,56 @@ mod tests {
                 "{code}, by [keys] alone"
             );
         }
+    }
+
+    /// Escape is a keyboard's Esc, which a browser keeps from a page in full screen alone; under `[keys]` it's refused.
+    #[test]
+    fn escape_may_press_a_keyboards_key() {
+        let keyboard = parse(&in_page("[keys.keyboard]\nEscape = kb-esc\n"), None, false);
+        assert!(keyboard.is_ok(), "{:?}", keyboard.errors);
+        let escape = KeySpec::new(Code::Escape, Mods::NONE);
+        assert_eq!(keyboard.map.lookup_reached(escape, |_| true), Some("kb-esc"));
+        assert_eq!(keyboard.map.lookup_reached(escape, |_| false), None);
+        let bad = parse("[keys]\nEscape = kb-esc\n", None, false);
+        assert!(
+            bad.errors.iter().any(|e| e.contains("leaves full screen")),
+            "{:?}",
+            bad.errors
+        );
+    }
+
+    /// A phone without number keys (the Nokia 7710) isn't typed on: the built-in letters press its keys with Alt alone,
+    /// and none presses the power key or a plug, which the menus have; a person's own line stays.
+    #[test]
+    fn letters_press_nothing_by_themselves_on_a_phone_without_number_keys() {
+        let phone = ["power", "charger", "headset", "simout", "menu", "app1", "up", "select"];
+        let all = KeyMap::builtin();
+        let lines = all.entries.iter().chain(&all.keyboard);
+        let known: Vec<&str> = lines.map(|e| e.target.as_str()).collect();
+        let judged = |text: &str| {
+            let p = parse(text, Some(PhoneKeys::among(&phone, &known)), false);
+            assert!(p.is_ok(), "{:?}", p.errors);
+            p.map
+        };
+        let map = judged(&web_default_text());
+        let letters = |map: &KeyMap, mods| -> Vec<String> {
+            let codes = (b'A'..=b'Z').map(|c| format!("Key{}", char::from(c)).parse::<Code>().expect("a letter"));
+            let lines = codes.filter_map(|c| Some(format!("{c} {}", map.lookup(KeySpec::new(c, mods))?)));
+            lines.collect()
+        };
+        assert!(letters(&map, Mods::NONE).is_empty());
+        assert!(letters(&map, Mods::SHIFT).is_empty());
+        assert_eq!(letters(&map, Mods::ALT), ["KeyA app1", "KeyM menu"]);
+        for (code, key) in [(Code::ArrowUp, "up"), (Code::Enter, "select"), (Code::Space, "select")] {
+            assert_eq!(map.lookup(KeySpec::new(code, Mods::NONE)), Some(key));
+        }
+        // a line of the person's own, a letter's too, is as they wrote it
+        let own = judged(&web_default_text().replacen("P = power", "O = power", 1));
+        assert_eq!(letters(&own, Mods::NONE), ["KeyO power"]);
+        // with one number key the letters are what they always were
+        let four = PhoneKeys::among(&["1", "power", "menu"], &known);
+        let p = parse(&web_default_text(), Some(four), false);
+        assert_eq!(letters(&p.map, Mods::NONE), ["KeyM menu", "KeyP power"]);
     }
 
     /// On a phone without a keyboard the section has no line left and says nothing. A person's map without it has the

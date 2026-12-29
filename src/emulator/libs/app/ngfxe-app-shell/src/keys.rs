@@ -138,6 +138,7 @@ impl Keys {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ngfxe_app_model::keycode::{KeySpec, Mods};
 
     /// A phone with every key of the vocabulary but `drop`.
     fn without(drop: &[&str]) -> Vec<&'static str> {
@@ -169,11 +170,13 @@ mod tests {
     /// The built-in map untouched, as the editor checks it and as a phone's opening reads it, on every registered
     /// board's keys: nothing to say, neither an error nor a note, though most boards lack a key it binds (`select`; the
     /// 3220's the volume keys, the 6230's the plugs); those lines alone are left out, but where the board has the key
-    /// that stands in for one (the 2300's Navi key and C for the soft and call keys), which the line presses.
+    /// that stands in for one (the 2300's Navi key and C for the soft and call keys), which the line presses. On one
+    /// without number keys (the 7710) a letter's line counts with Alt, and those of what the menus have go.
     #[test]
     fn the_built_in_map_has_nothing_to_say_on_the_registered_boards() {
         let built_in = KeyMap::builtin();
         let mut lacking = 0;
+        let in_the_menus = ["power", "charger", "headset", "hook", "usb", "simout"];
         for b in CATALOGUE.boards() {
             let pad = ngfxe_catalogue::face::keypad(b).expect("a keypad");
             let names: Vec<&str> = pad.keys.iter().map(|k| k.name).collect();
@@ -196,6 +199,12 @@ mod tests {
                         .iter()
                         .find(|(absent, other)| absent.eq_ignore_ascii_case(t) && names.contains(other))
                         .map(|&(_, other)| (e.key, other))
+                })
+                .filter_map(|(key, t)| {
+                    if keymap::has_figures(&names) || !key.code.to_string().starts_with("Key") {
+                        return Some((key, t));
+                    }
+                    (!in_the_menus.contains(&t)).then(|| (KeySpec::new(key.code, Mods::ALT), t))
                 })
                 .collect();
             let map = r.map.expect("the map is used");

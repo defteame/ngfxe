@@ -285,6 +285,10 @@ export interface KeyVerdict {
   prevent: boolean;
   /** The window shortcut it is, by name (for the app to run). */
   shortcut: string | null;
+  /** The character it types, where the phone's keyboard lacks it, and the letter the phone types in its stead (another
+   *  alphabet's: the one at its place), or nothing. */
+  lacks?: string | undefined;
+  instead?: string | undefined;
 }
 
 /** A file handed to the core with its path relative to what was picked or dropped (a folder's files keep theirs). */

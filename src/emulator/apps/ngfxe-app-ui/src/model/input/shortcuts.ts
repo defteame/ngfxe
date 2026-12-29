@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // A window command's shortcut for people: its first key, as a keyboard writes it (`Ctrl+=`, not the key map's
 // `Ctrl+Equals`: `../skin/keycaps.ts`'s `capOf`). A phone whose keyboard has a Ctrl key takes Ctrl for itself while a
-// person reaches that key (`@ngfxe/core`'s `withPhoneCtrl`), so no shortcut with Ctrl is shown then.
+// person reaches that key (`@ngfxe/core`'s `claimedByPhone`), so no shortcut with Ctrl is shown then.
 
 import { MODS, PHONE_CTRL, modifierOf, reachedOn } from "@ngfxe/core";
 

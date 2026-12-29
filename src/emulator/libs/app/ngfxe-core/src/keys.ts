@@ -4,17 +4,24 @@
 // acts on it), and whether to keep the key from the browser (`preventDefault()` for a key the map binds pressed while
 // the phone has the keyboard, and for that press's release alone). Everything else — the key map's lookup of the phone
 // key, one press however long a key is held — the core does with what this forwards. The generator's cases
-// (tap-cases.json) hold this file to the Rust rule edge by edge. Beside the rule, what both cores (the client and the
+// (tap-cases.json) hold this file to the Rust rule edge by edge. A key that types a character on a phone with a keyboard
+// goes by the character (./typing.ts). Beside the rule, what both cores (the client and the
 // mock) do with it: the listeners `attachKeyboard` puts on a page, and the shortcuts a core runs itself.
 
 import type { KeyboardOptions, NgfxeCore } from "./api.ts";
 import { KEY_CODES, MODS } from "./generated/protocol.ts";
-import type { Face, KeyBindings, KeyVerdict, PhoneCommand, ShortcutName } from "./generated/protocol.ts";
+import type { Face, KeyBindings, KeyChord, KeyVerdict, PhoneCommand, ShortcutName } from "./generated/protocol.ts";
+import { ACCENT, aimOf, bringsCtrl, characterOf, keyboardOn, typesSign } from "./typing.ts";
+import type { Keyboard } from "./typing.ts";
 
 const CODES: ReadonlySet<string> = new Set(KEY_CODES);
 
 /** The Ctrl key of a phone's keyboard, by its name among the phones' keys (`tap::PHONE_CTRL`). */
 export const PHONE_CTRL = "kb-ctrl";
+
+/** The modifiers of a phone that make a key held with them the phone's, and no shortcut of the window's: its Ctrl, for
+ *  its programs' commands, and its Chr, for its third signs (`tap::claims`). */
+const CLAIMS: ReadonlySet<string> = new Set([PHONE_CTRL, "kb-func"]);
 
 /** The modifier bit a key is, or 0 (`tap::modifier_of`). */
 export function modifierOf(code: string): number {
@@ -65,9 +72,9 @@ export class Held {
     return this.down.reduce((m, c) => (own(c) ? m : m | modifierOf(c)), 0);
   }
 
-  /** Whether a Control key held now is the phone's own Ctrl (`tap::Held::phone_ctrl`). */
-  phoneCtrl(ctrl: (code: string) => boolean): boolean {
-    return this.down.some((c) => modifierOf(c) === MODS.ctrl && ctrl(c));
+  /** Whether a modifier key held now is one that `is` says (`tap::Held::holds`). */
+  holds(is: (code: string) => boolean): boolean {
+    return this.down.some(is);
   }
 
   /** A key whose press was kept from the browser for the phone (a key the map binds, pressed while the phone had the
@@ -125,25 +132,60 @@ export function reachedOn(face: Pick<Face, "names" | "kinds" | "poses">, pose: n
  *  the key's own line. A keyboard's line goes before the others where a person reaches its key
  *  (`KeyMap::lookup_reached`). */
 export function targetOf(b: KeyBindings, code: string, mods: number, reached: Reached): string | null {
+  return lineOf(b, code, mods, reached)?.target ?? null;
+}
+
+/** The line of `targetOf`. */
+function lineOf(b: KeyBindings, code: string, mods: number, reached: Reached): KeyChord | undefined {
   const line = (keyboard: boolean) => {
     const find = (m: number) =>
       b.keys.find((k) => (k.keyboard ?? false) === keyboard && k.code === code && k.mods === m);
-    return (find(mods) ?? (mods === MODS.shift ? find(0) : undefined))?.target ?? null;
+    return find(mods) ?? (mods === MODS.shift ? find(0) : undefined);
   };
   const typed = line(true);
-  return typed !== null && reached(typed) ? typed : line(false);
+  return typed !== undefined && reached(typed.target) ? typed : line(false);
 }
 
-/** Whether a key pressed now is the phone's with the phone's own Ctrl, held with it: no shortcut of the window's then,
- *  whose commands are in its menus. A key the phone lacks is not, so that it stays the window's, never the browser's. */
-export function withPhoneCtrl(b: KeyBindings, held: Held, code: string, phone: Reached): boolean {
-  return held.phoneCtrl((c) => targetOf(b, c, 0, phone) === PHONE_CTRL) && targetOf(b, code, 0, phone) !== null;
+/** Whether a key pressed now is the phone's by the phone's own Ctrl or Chr, held with it: no shortcut of the window's
+ *  then, whose commands are in its menus. A key the phone lacks is not, so that it stays the window's, never the
+ *  browser's. */
+export function claimedByPhone(b: KeyBindings, held: Held, code: string, phone: Reached): boolean {
+  const claims = (c: string) => CLAIMS.has(targetOf(b, c, 0, phone) ?? "");
+  return held.holds(claims) && targetOf(b, code, 0, phone) !== null;
+}
+
+/** A character typed while a person reaches the phone's keyboard. */
+export interface TypedOn {
+  /** The character (`characterOf`). */
+  character: string;
+  keyboard: Keyboard;
+}
+
+/** What `verdict` judges a character by, on the running phone `face` in its position `pose`: null for a key that types
+ *  none, and where nobody reaches a keyboard. */
+export function typedOn(
+  face: Pick<Face, "names" | "poses" | "typing">,
+  pose: number | undefined,
+  character: string | undefined,
+): TypedOn | null {
+  const keyboard = character === undefined ? null : keyboardOn(face, pose);
+  return character === undefined || keyboard === null ? null : { character, keyboard };
+}
+
+/** Whether a press held with `mods`, the modifiers that aren't the phone's, counts by its character and not by its place:
+ *  not where a person wrote a line for it, nor with a modifier of the window's. The Alt with which a Mac's layout makes a
+ *  sign is none, where the phone has the sign. */
+function byCharacter({ character, keyboard }: TypedOn, line: KeyChord | undefined, mods: number): boolean {
+  const window = mods & ~MODS.shift;
+  const made = window === MODS.alt && !/^[A-Za-z0-9]$/.test(character) && typesSign(keyboard.typing, character);
+  return line?.own !== true && (window === 0 || made);
 }
 
 const NOTHING: KeyVerdict = { prevent: false, shortcut: null, send: [] };
 
 /** What one key edge does (module head): `held` is updated. `phone`: the running phone, by the keys a person reaches on
- *  it, or null; `textFocus`: a text field has the keyboard. */
+ *  it, or null; `textFocus`: a text field has the keyboard; `typed`: what a press types, where the phone has a keyboard
+ *  that a person reaches. */
 export function verdict(
   b: KeyBindings,
   held: Held,
@@ -152,12 +194,13 @@ export function verdict(
   repeat: boolean,
   phone: Reached | null,
   textFocus: boolean,
+  typed: TypedOn | null = null,
 ): KeyVerdict {
   if (!CODES.has(code)) {
     return { ...NOTHING, send: [] };
   }
   held.edge(code, down);
-  const phones = phone !== null && !textFocus && withPhoneCtrl(b, held, code, phone);
+  const phones = phone !== null && !textFocus && claimedByPhone(b, held, code, phone);
   if (down && !repeat && !phones) {
     const s = shortcutOf(b, code, held.mods());
     if (s !== null) {
@@ -174,15 +217,28 @@ export function verdict(
   // no other key's line, and its key-up lets go of itself alone
   const own = (c: string) => targetOf(b, c, 0, phone) !== null;
   const mods = held.modsBut(own);
+  const line = lineOf(b, code, mods, phone);
+  const stroke = typed !== null && down && !textFocus && byCharacter(typed, line, mods) ? typed : null;
   const send: PhoneCommand[] = [];
   if (!(down && textFocus)) {
-    send.push({ cmd: "key", code, mods, down, repeat });
+    send.push({ cmd: "key", code, mods, down, repeat, ...(stroke && { typed: stroke.character }) });
   }
   if (!down && (modifierOf(code) & (MODS.ctrl | MODS.meta)) !== 0 && !own(code)) {
     // Chromium drops a letter's key-up under either, and so may an OS shortcut: every held key lets go
     send.push({ cmd: "focus_lost" });
   }
-  const bound = !textFocus && targetOf(b, code, mods, phone) !== null;
+  let aim: ReturnType<typeof aimOf> = null;
+  if (stroke !== null) {
+    const { typing, names } = stroke.keyboard;
+    const holds = (key: string | undefined) => held.holds((c) => key !== undefined && targetOf(b, c, 0, phone) === key);
+    const place = line === undefined ? -1 : names.indexOf(line.target);
+    aim = aimOf(typing, stroke.character, place < 0 ? null : place, {
+      shift: typing.shift.some((k) => holds(names[k])),
+      ctrl: holds(PHONE_CTRL),
+      third: holds(names[typing.third]),
+    });
+  }
+  const bound = !textFocus && (line !== undefined || aim !== null);
   // a key-down the map binds, pressed while the phone has the keyboard, is kept from the browser and remembered; a
   // key-up only when its press was (`Held.keep`): Space's key-up activates a focused button
   let prevent = bound;
@@ -193,7 +249,15 @@ export function verdict(
   } else {
     prevent = held.releaseKept(code);
   }
-  return { prevent, shortcut: null, send };
+  const v: KeyVerdict = { prevent, shortcut: null, send };
+  // a character the phone lacks: it types nothing, or, for another alphabet's letter, the Latin one at its place
+  if (stroke !== null && !repeat && stroke.character !== ACCENT && (aim === null || aim.instead !== undefined)) {
+    v.lacks = stroke.character;
+    if (aim?.instead !== undefined) {
+      v.instead = aim.instead;
+    }
+  }
+  return v;
 }
 
 /** The platform is macOS, as the page's navigator says (a shortcut's Ctrl is the Command key there). */
@@ -245,6 +309,8 @@ export function runShortcut(core: NgfxeCore, name: ShortcutName): boolean {
  *  that goes ends its core (`dispose`). */
 export function attachKeys(core: NgfxeCore, target: EventTarget, options: KeyboardOptions): () => void {
   const persist = options.persistOnHide ?? true;
+  const mac = onMac();
+  const { platform = "" } = (globalThis as { navigator?: { platform?: string } }).navigator ?? {};
   const key = (down: boolean) => (ev: Event) => {
     const k = ev as KeyboardEvent;
     const v = core.keyboard({
@@ -252,9 +318,13 @@ export function attachKeys(core: NgfxeCore, target: EventTarget, options: Keyboa
       down,
       repeat: k.repeat,
       textFocus: options.textFocus?.() ?? false,
+      typed: down ? characterOf(k, mac) : undefined,
     });
     if (v.prevent) {
       k.preventDefault();
+      if (down && bringsCtrl(k, platform)) {
+        core.keyboard({ code: "ControlLeft", down: false, repeat: false, textFocus: false });
+      }
     }
   };
   const onDown = key(true);

@@ -231,6 +231,9 @@ export interface KeyInput {
   repeat?: boolean;
   /** A text field has the keyboard: a press is not the phone's (its release still is). */
   textFocus?: boolean;
+  /** The character a press types (`characterOf` the event), for a phone with a keyboard: the phone's keys that make it
+   *  are pressed, wherever the computer's layout has it. Without one, the key counts by its place. */
+  typed?: string | undefined;
 }
 
 /** How a display draws. */

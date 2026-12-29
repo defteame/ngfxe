@@ -9,9 +9,10 @@ import { MOCK_FACE, MOCK_KEYS, MockCore } from "../src/mock/index.ts";
 const cores: MockCore[] = [];
 afterEach(() => cores.splice(0).forEach((c) => c.dispose()));
 
-/** A key event as a browser makes one: `code`, `repeat`, cancelable. */
-function key(type: "keydown" | "keyup", code: string, repeat = false): Event {
-  return Object.assign(new Event(type, { cancelable: true }), { code, repeat });
+/** A key event as a browser makes one, cancelable: its `code` and `repeat`, and what it types. */
+function key(type: "keydown" | "keyup", code: string, repeat = false, typed = "Unidentified"): Event {
+  const e = { code, repeat, key: typed, altKey: false, getModifierState: () => false };
+  return Object.assign(new Event(type, { cancelable: true }), e);
 }
 
 describe("attachKeyboard", () => {

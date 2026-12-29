@@ -340,6 +340,7 @@ static KEYS: Keypad = Keypad {
         NavKey::Pad,
         folder!("lead.webp (one key with four arrows, under the Navi key)"),
     ),
+    typing: None,
     start_hold_ms: Keypad::START_HOLD_MS,
     power: Keypad::POWER,
 };

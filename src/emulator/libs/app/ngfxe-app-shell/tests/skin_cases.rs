@@ -244,6 +244,7 @@ fn fold_face() -> Face {
         places: Vec::new(),
         nav: NavKey::Pad,
         power_key: PowerKey::Phone,
+        typing: None,
         lcd_w: 128,
         lcd_h: 160,
         title: "ngfxe -- a test phone that opens".into(),

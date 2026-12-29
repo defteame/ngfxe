@@ -24,7 +24,7 @@
 
 #![cfg(feature = "upp")] // the pinned entries are the upp family's
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_desc::companion::ccont::CcontFacts;
@@ -47,9 +47,9 @@ use ngfxe_desc::{
     ChargerPart, Clock, ClockGraph, ClockSource, CodecPart, Companion, CompanionFacts, CompanionPart, CompanionSetup,
     CompassPart, Component, Connector, ConnectorPoint, CoreFacts, CoreIds, DspBody, DspFacts, DspProgram, EepromPart,
     Endpoint, Ev, Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, GlassDetail, GlassLook, ImageIdentity,
-    ImageRole, IrPart, Key, KeyPlace, KeySeat, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link, LinkKind,
-    MemPackage, NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, OmapSubsystemFacts, PackageRule, PanelPart,
-    Part, PartRef, Pose, Product, RamDie, RfPart, Role, SiliconRev, SocFacts, Tag, Variant,
+    ImageRole, IrPart, Key, KeyPlace, KeySeat, KeySigns, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link,
+    LinkKind, MemPackage, NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, OmapSubsystemFacts, PackageRule,
+    PanelPart, Part, PartRef, Pose, Product, RamDie, RfPart, Role, SiliconRev, SocFacts, Tag, Typing, Variant,
 };
 use ngfxe_desc::{
     AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, HallSwitchPart, KeyControllerPart, MmcInterfacePart,
@@ -458,6 +458,7 @@ impl Walker {
             titles,
             places,
             nav,
+            typing,
             start_hold_ms,
             power,
         } = keys;
@@ -510,6 +511,48 @@ impl Walker {
             }
             if let KeyPlace::Keyboard { width, rows, .. } = place {
                 assert!(*width > 0 && *rows > 0, "{id}: key '{name}' of no size");
+            }
+        }
+        // a keyboard's signs: on keys of the set, each key once, each sign on one key, in one way
+        if let Some(Typing {
+            shift,
+            third,
+            keys: typing,
+            ev,
+        }) = typing
+        {
+            self.ev(&format!("{id}.keys.typing"), ev);
+            assert!(!shift.is_empty(), "{id}: a keyboard without a Shift key");
+            let names = shift.iter().chain([third]).copied();
+            let mut seen = BTreeSet::new();
+            for name in names.chain(typing.iter().map(|k| k.name)) {
+                assert!(
+                    keys.iter().any(|k| k.name == name),
+                    "{id}: a sign on key '{name}', which the set has not"
+                );
+                assert!(seen.insert(name), "{id}: key '{name}' twice among the keyboard's signs");
+            }
+            let mut signs = BTreeSet::new();
+            for k in *typing {
+                let KeySigns {
+                    name,
+                    alone,
+                    shift,
+                    third,
+                    both,
+                } = k;
+                for sign in [*alone]
+                    .into_iter()
+                    .chain(*shift)
+                    .chain(third.chars())
+                    .chain(both.chars())
+                {
+                    assert!(!sign.is_control(), "{id}: key '{name}' types no sign");
+                    assert!(
+                        signs.insert(sign),
+                        "{id}: the sign '{sign}' twice, again on key '{name}'"
+                    );
+                }
             }
         }
         for key in *keys {

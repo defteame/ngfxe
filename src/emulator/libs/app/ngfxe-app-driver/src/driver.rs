@@ -432,6 +432,11 @@ const STARTING_US: u64 = 30_000_000;
 /// lines a second of a running phone (96 % of a session log's lines).
 pub const TRACE_PORTS: [u8; 2] = [0xED, 0xEE];
 
+/// The translator of the PC's keys for this phone, made off the stack frame that builds the rest of it.
+fn input_of(face: &Face, map: KeyMap) -> Input {
+    Input::new(&face.name_refs(), &face.kinds, map).typed_on(face.typing.clone())
+}
+
 /// Give the phone the session on the heap, keeping the temporary session and its error
 /// formatting off the stack frame that builds the rest of the phone.
 fn open_session(options: SessionOptions, inputs: SessionInputs) -> Result<Box<Session>, NotOpened> {
@@ -563,7 +568,7 @@ impl<E: Opens> Phone<E> {
         // no link yet: each joins the session once it listens, a tool's or the PC's own
         let links = Links::with([None, None], wanted.log, quiet, hz);
         let mut p = Phone {
-            input: Input::new(&face.name_refs(), &face.kinds, map),
+            input: input_of(&face, map),
             pen: Pen::default(),
             face,
             dir,
@@ -1051,13 +1056,14 @@ impl<E: Opens> Phone<E> {
             PhoneCmd::Key {
                 code,
                 mods,
+                typed,
                 down,
                 repeat,
             } => {
                 // a keyboard's lines of the key map count while the phone's position gives a person its keys
                 let pose = self.s.pose().and_then(|at| self.face.poses.get(at));
                 self.input.set_reached(pose.map(|p| p.keys.as_slice()));
-                let _ = self.input.pc_key(code, mods, down, repeat);
+                let _ = self.input.pc_key(code, mods, typed, down, repeat);
                 self.give_edges();
                 h.audio_key();
                 self.tl.key(h.wall_us());

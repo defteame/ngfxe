@@ -10,8 +10,9 @@
 // The log of both starts is read to its end: a line that a signal processor fell (it met an instruction the model does not
 // have, and the phone went on without it) fails the scene, though nothing of it may show.
 //
-// Every key is one of the computer's, by the built-in key map, held in the phone's own time. A picture of the page after
-// each step (`--shots DIR`: PNGs, both logs, and `communicator.json` with each step's time on the wall and in the phone).
+// Every key is one of the computer's, by the character it types or by the built-in key map, held in the phone's own time;
+// the line has a minus, which the phone types with Shift and its 6. A picture of the page after each step (`--shots DIR`:
+// PNGs, both logs, and `communicator.json` with each step's time on the wall and in the phone).
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -38,7 +39,7 @@ import {
 } from "./drive.mjs";
 
 const NAME = "My communicator";
-const LINE = "hello from the browser";
+const LINE = "hello from the browser - and back";
 const TITLE = "hello1";
 /** The scene's last step: one that failed ends it. */
 const LAST = "found-again";
@@ -56,7 +57,7 @@ const PAGE_MS = 20_000;
 const WRITTEN_MS = 20_000;
 
 /** A signal processor that stopped at an instruction the model does not have, in the phone's log. */
-const FELL = /^dsp +falls: /;
+const FELL = /^dsp +(falls: |leaves out an instruction)/;
 
 /** The computer's keys, by the phone's key each presses (the key map's lines under `[keys.keyboard]`). */
 const ALT = { code: "AltLeft", key: "Alt", windowsVirtualKeyCode: 18, location: 1 };
@@ -72,6 +73,9 @@ for (let n = 1; n <= 4; n++) PC[`cba${n}`] = { code: `F${n}`, key: `F${n}`, wind
 for (const c of "abcdefghijklmnopqrstuvwxyz") {
   PC[`kb-${c}`] = { code: `Key${c.toUpperCase()}`, key: c, windowsVirtualKeyCode: c.toUpperCase().charCodeAt(0) };
 }
+/** A computer's minus, and what types it on the phone. */
+const MINUS = { code: "Minus", key: "-", windowsVirtualKeyCode: 189 };
+const MINUS_KEYS = ["kb-6", "kb-lshift"];
 for (const d of "0123456789") PC[`kb-${d}`] = { code: `Digit${d}`, key: d, windowsVirtualKeyCode: d.charCodeAt(0) };
 
 /** The display a person sees, as the browser shows it, and as bright as it would be fully lit: the phone dims its light
@@ -176,17 +180,28 @@ export async function communicatorScene({ page, die, at }, { shots }) {
     await runFor(p, after);
     await p.eval("window.__ngfxe.resume()");
   };
-  /** The phone's key `name` pressed with its Ctrl, by the computer's. */
+  /** The phone's key `name` pressed with its Ctrl, by the computer's: Ctrl goes down on the phone with the key. */
   const pressWithCtrl = async (name) => {
-    const ctrl = (down) => (s) => (isDown(s, "kb-ctrl") === down ? true : null);
     await key(p, CTRL, true, 2);
-    await untilMachine(p, ctrl(true), "Ctrl down in the phone", { guest: 20_000 });
     await press(name, 120, 2);
     await key(p, CTRL, false);
-    await untilMachine(p, ctrl(false), "Ctrl up in the phone", { guest: 20_000 });
+    const up = (s) => (isDown(s, "kb-ctrl") ? null : true);
+    await untilMachine(p, up, "Ctrl up in the phone", { guest: 20_000 });
+  };
+  const typeMinus = async () => {
+    const all = (down) => (s) => (MINUS_KEYS.every((name) => isDown(s, name) === down) ? true : null);
+    await key(p, MINUS, true);
+    await untilMachine(p, all(true), `${MINUS_KEYS.join(" and ")} down in the phone`, { guest: 20_000 });
+    await runFor(p, 120);
+    await key(p, MINUS, false);
+    // Shift comes up a moment of the phone's time after the 6
+    await p.eval("window.__ngfxe.resume()");
+    await untilMachine(p, all(false), `${MINUS_KEYS.join(" and ")} up in the phone`, { guest: 20_000 });
+    await runFor(p, 80);
+    await p.eval("window.__ngfxe.resume()");
   };
   const type = async (text) => {
-    for (const c of text) await press(c === " " ? "kb-space" : `kb-${c}`, 80);
+    for (const c of text) await (c === "-" ? typeMinus() : press(c === " " ? "kb-space" : `kb-${c}`, 80));
   };
   /** The machine run to `ms` of its own time. */
   const reach = (ms) =>

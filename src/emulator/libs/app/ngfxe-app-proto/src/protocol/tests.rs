@@ -320,10 +320,25 @@ fn commands_read_from_the_json_a_page_writes() {
             code: "NumpadMultiply".into(),
             mods: 1,
             down: true,
-            repeat: false
+            repeat: false,
+            typed: None
         })
     );
     assert_eq!(Command::from_json(&page_json(&c).to_string()), Ok(c));
+    // one character, or none: never a word
+    let typed = |word: &str| {
+        let key = r#"{"type":"phone","cmd":"key","code":"KeyQ","mods":0,"down":true,"repeat":false,"typed":"#;
+        Command::from_json(&format!("{key}{word}}}"))
+    };
+    for (word, character) in [("\"@\"", Some('@')), ("\"й\"", Some('й')), ("null", None)] {
+        let Ok(Command::Phone(PhoneCommand::Key { typed, .. })) = typed(word) else {
+            panic!("{word}");
+        };
+        assert_eq!(typed, character);
+    }
+    for word in ["\"Enter\"", "\"\"", "5"] {
+        assert!(typed(word).is_err(), "{word}");
+    }
     // unit variants, optional fields left out, the nested tags
     assert_eq!(
         Command::from_json(r#"{"type":"phone","cmd":"pause"}"#),
@@ -373,6 +388,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             mods: 255,
             down: true,
             repeat: true,
+            typed: Some('€'),
         },
         PhoneCommand::FocusLost,
         PhoneCommand::Press {
@@ -2845,12 +2861,14 @@ fn phone_commands_become_the_drivers() {
             code: "KeyS".into(),
             mods: 2 | 0x40,
             down: true,
-            repeat: false
+            repeat: false,
+            typed: Some('s')
         }
         .to_cmd(&f),
         Ok(PhoneCmd::Key {
             code: Code::KeyS,
             mods: Mods::CTRL,
+            typed: Some('s'),
             down: true,
             repeat: false
         })

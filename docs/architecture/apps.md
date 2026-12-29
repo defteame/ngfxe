@@ -492,16 +492,28 @@ The key map (`ngfxe-app-model`'s `keymaps/keymap.ini`) gives a key of the comput
 phone's own keyboard has lines apart, under `[keys.keyboard]`. They go before the others while the phone's position
 gives a person the key they name, so an open communicator types, and a closed one has its cover's keys.
 
-- The keyboard's Shift, Ctrl and Chr are held on the phone as any key is, and change no other key's line.
-- The window's shortcuts come first, but for those with Ctrl while the phone's own Ctrl is in reach. A key the phone has
-  goes to it with Ctrl then, as its programs have commands there, and the menus and the *Keyboard* section leave those
-  shortcuts out. The window's commands are in its menus. A key the phone lacks stays the window's, so that the browser
-  does not take it.
+- A key that types a character types it on the phone, wherever the phone has it and whatever the computer's layout. The
+  board's key set says which of its keys types what, alone, with Shift and with Chr (`Keypad.typing`), and
+  `ngfxe_app_model::typing` presses the key with exactly the modifier that the sign needs there, an accented letter's
+  as many times as it is far in the list that Chr walks through.
+- A sign the phone's keyboard lacks types nothing, and the hint line says so. A letter of another alphabet types the
+  Latin one at its place, which the hint line says once.
+- A key that types no character (Enter, an arrow, Escape), one held with the left Alt, and one with a line that a person
+  wrote themselves go by the key map.
+- The keyboard's Shift, Ctrl and Chr go down on the phone with the key they are held for. The phone would keep a Shift
+  that was tapped for the next letter.
+- The window's shortcuts come first, but for a key held with the phone's own Ctrl or Chr, where the phone has the key:
+  its programs have commands with the one, and its keys signs with the other. The window's commands are in its menus,
+  and the menus and the *Keyboard* section leave the shortcuts with Ctrl out then. A key the phone lacks stays the
+  window's, so that the browser does not take it.
 - A key map without that section, as one written for another phone, has the built-in one's lines.
-- An open phone takes Tab too. Ctrl+K (⌘K) opens the page's commands from there.
+- An open phone takes Tab and Escape too. Ctrl+K (⌘K) opens the page's commands from there. In full screen the browser
+  keeps Escape, and the key left of 1 is the phone's Esc as well.
+- On a phone without number keys (the Nokia 7710) the letters under `[keys]` count with Alt held, and none presses the
+  power key or a plug, which the menus have: a word typed by mistake presses nothing.
 
-The page judges each key at once, to keep it from the browser (`@ngfxe/core`'s `keys.ts`), and the driver again as it
-presses it (`ngfxe_app_model::input`), by one rule.
+The page judges each key at once, to keep it from the browser (`@ngfxe/core`'s `keys.ts` and `typing.ts`), and the
+driver again as it presses it (`ngfxe_app_model::input`), by one rule.
 
 ### Where a skin meets the machine
 

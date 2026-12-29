@@ -157,6 +157,7 @@ pub static KEYPAD_RH12: Keypad = Keypad {
         "the product catalog, its folder dct4/6230-rh12, lead.webp (one square key, its middle the third \
          selection key)",
     ),
+    typing: None,
     start_hold_ms: Keypad::START_HOLD_MS,
     power: Keypad::POWER,
 };

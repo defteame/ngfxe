@@ -62,15 +62,15 @@ impl Rig {
     }
 
     fn kd(&mut self, c: Code, m: Mods) {
-        let _ = self.input.pc_key(c, m, true, false);
+        let _ = self.input.pc_key(c, m, None, true, false);
     }
 
     fn kr(&mut self, c: Code, m: Mods) {
-        let _ = self.input.pc_key(c, m, true, true);
+        let _ = self.input.pc_key(c, m, None, true, true);
     }
 
     fn ku(&mut self, c: Code, m: Mods) {
-        let _ = self.input.pc_key(c, m, false, false);
+        let _ = self.input.pc_key(c, m, None, false, false);
     }
 
     fn key(&self, name: &str) -> usize {
@@ -120,7 +120,7 @@ fn release_follows_press(r: &mut Rig) {
     });
     r.input.set_map(m);
     let _ = r.log();
-    let _ = r.input.pc_key(Code::ShiftLeft, N, true, false); // Shift: no key
+    let _ = r.input.pc_key(Code::ShiftLeft, N, None, true, false); // Shift: no key
     r.kd(Code::F1, Mods::SHIFT);
     r.ku(Code::ShiftLeft, N);
     r.ku(Code::F1, N);
@@ -128,7 +128,7 @@ fn release_follows_press(r: &mut Rig) {
     r.kd(Code::Digit5, Mods::SHIFT);
     r.ku(Code::Digit5, N);
     // Ctrl with a key that has no Ctrl+ line presses nothing
-    assert!(!r.input.pc_key(Code::Digit5, Mods::CTRL, true, false));
+    assert!(!r.input.pc_key(Code::Digit5, Mods::CTRL, None, true, false));
     r.ku(Code::Digit5, Mods::CTRL);
     r.run(MIN_HOLD_MS);
     assert!(r.input.is_down(r.key("5")));
@@ -207,10 +207,10 @@ fn forget(r: &mut Rig) {
 
 fn unmapped(r: &mut Rig) {
     let _ = r.log();
-    assert!(!r.input.pc_key(Code::KeyQ, N, true, false)); // not the phone's
-    assert!(!r.input.pc_key(Code::KeyQ, N, false, false));
-    assert!(r.input.pc_key(Code::KeyH, N, true, false)); // #
-    assert!(r.input.pc_key(Code::KeyH, N, false, false));
+    assert!(!r.input.pc_key(Code::KeyQ, N, None, true, false)); // not the phone's
+    assert!(!r.input.pc_key(Code::KeyQ, N, None, false, false));
+    assert!(r.input.pc_key(Code::KeyH, N, None, true, false)); // #
+    assert!(r.input.pc_key(Code::KeyH, N, None, false, false));
     r.input.pointer(Some(999), true); // off any key
     r.input.pointer(Some(999), false);
     r.input.pointer(None, false);
@@ -430,7 +430,7 @@ fn numpad_multiply_is_star() {
             ngfxe_app_model::keycode::code_named("NumpadMultiply").map(|(c, _)| c),
             Some(Code::NumpadMultiply)
         );
-        assert!(input.pc_key(Code::NumpadMultiply, Mods::NONE, true, false));
+        assert!(input.pc_key(Code::NumpadMultiply, Mods::NONE, None, true, false));
         let edges = input.take_edges();
         assert_eq!(edges.len(), 1);
         assert_eq!(face.names[edges[0].key], "*", "{id}");

@@ -56,6 +56,11 @@ pub enum PhoneCommand {
         down: bool,
         /// `KeyboardEvent.repeat` (ignored: the phone repeats a held key itself).
         repeat: bool,
+        /// The character a press types, on a phone with a keyboard ([`Face::typing`]): the phone's keys that make it
+        /// are pressed (`ngfxe_app_model::typing`). Omitted for a key that counts by its place in the key map.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        typed: Option<char>,
     },
     /// The page lost the keyboard (a blur, the tab hidden, a Meta or Control key-up): every PC key it held is released.
     FocusLost,
@@ -326,9 +331,11 @@ impl PhoneCommand {
                 mods,
                 down,
                 repeat,
+                typed,
             } => PhoneCmd::Key {
                 code: Code::from_str(code).unwrap_or(Code::Unidentified),
                 mods: Mods::from_bits(*mods),
+                typed: *typed,
                 down: *down,
                 repeat: *repeat,
             },

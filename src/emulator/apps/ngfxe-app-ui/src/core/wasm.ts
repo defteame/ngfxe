@@ -609,7 +609,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     attachMic: (stream, name, context) => ng.attachMic(stream, context ? { name, context } : { name }),
     keyboard(k): KeyVerdict {
       const v = ng.keyboard(k);
-      return { prevent: v.prevent, shortcut: v.shortcut };
+      return { prevent: v.prevent, shortcut: v.shortcut, lacks: v.lacks, instead: v.instead };
     },
     focusLost: () => {
       ng.focusLost();

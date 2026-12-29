@@ -15,6 +15,7 @@ line (`--install`), the browser's PC module (`ngfxe-web-pc`) and xtask use it.
 - `keycode`, `keymap`, `ini`, `shortcuts`, `input`, `tap`: PC keys by their W3C `code` names, `keymap.ini`'s grammar
   (the built-in maps are this crate's `keymaps/keymap.ini` and `keymaps/keymap-web.ini`), the shortcuts, and the input
   rules (a held key is one press, every key lets go on blur).
+- `typing`: a phone's keyboard, typed on by the character the PC's key makes, whatever the PC's layout.
 - `pen`: a finger or a pen on a touch screen (a quick tap lasts until the phone has read it, a fast stroke goes in steps
   it takes).
 - `command`: a running phone's commands, states and notices.

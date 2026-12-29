@@ -171,6 +171,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
         NavKey::Pad,
         folder!("parts.keypad: '5/9-way rocker' (doc:rm12/Iss1/01-rm-12-gen p. 3)"),
     ),
+    typing: None,
     start_hold_ms: Keypad::START_HOLD_MS,
     power: Fact::Unknown(
         "no run has held the key yet: the manual's system chapter describes a standby with the radio off and the \

@@ -80,7 +80,8 @@ fn every_phone() -> Vec<Phone> {
 
 /// The built-in map reads clean on every phone, with nothing to say, and every key a person reaches on the phone has a
 /// PC key that presses it, of a communicator closed and open: a key that a new phone brings needs its line in
-/// `keymap.ini`. A keyboard's lines take the PC keys of the plugs, which the menu puts in and pulls out too.
+/// `keymap.ini`. A keyboard's lines take the PC keys of the plugs, which the menu puts in and pulls out too; on a phone
+/// without number keys the menu alone has them and the power key.
 #[test]
 fn every_key_of_every_phone_has_a_pc_key() {
     let phones = every_phone();
@@ -106,11 +107,13 @@ fn every_key_of_every_phone_has_a_pc_key() {
             let taken = |c: &KeyChord| {
                 (b.keys.iter()).any(|k| k.keyboard && at(&k.target) && (&k.code, k.mods) == (&c.code, c.mods))
             };
+            let figures = ngfxe_app_model::keymap::has_figures(&n);
             let plug = |name: &str| ["charger", "headset", "hook", "usb", "simout"].contains(&name);
+            let in_the_menu = |name: &str| !figures && (plug(name) || name == "power");
             for name in keys.iter().map(|&k| n[k]) {
                 let mut lines = b.keys.iter().filter(|k| k.target == name);
                 assert!(
-                    lines.any(|k| k.keyboard || !taken(k) || plug(name)),
+                    lines.any(|k| k.keyboard || !taken(k) || plug(name)) || in_the_menu(name),
                     "{phone}: no PC key presses '{name}': give it a line in keymaps/keymap.ini"
                 );
             }

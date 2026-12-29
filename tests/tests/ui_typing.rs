@@ -1,0 +1,642 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Typing on a phone's keyboard with the computer's (`ngfxe_app_model::typing`), whatever the computer's layout: texts
+//! typed with a US, a UK, a German and a Ukrainian keyboard (`@ngfxe/core`'s `keyboard-layouts.json`, which its own
+//! tests read too) go through the driver's translator with the built-in key map, and what the phone's keys then type is
+//! read back from their edges by the phone's own table of signs (`key-faces.json`).
+//!
+//! A phone without a keyboard is told of no character: with the built-in map it takes each of the computer's keys as it
+//! did with the last release's.
+
+use std::collections::BTreeMap;
+
+use ngfxe_app_model::input::{Input, KeyEdge, KeyKind, MIN_HOLD_MS, THIRD_APART_MS};
+use ngfxe_app_model::keycode::{Code, KeySpec, Mods, W3C_NAMES};
+use ngfxe_app_model::keymap::{self, KeyMap, PhoneKeys};
+use ngfxe_app_model::typing::{ACCENT, KeySigns, Typing};
+
+/// The positions of the one phone with a keyboard.
+const OPEN: usize = 0;
+const CLOSED: usize = 1;
+
+fn file(rel: &str) -> serde_json::Value {
+    let text = ngfxe_testkit::golden::repo_file(&format!("src/emulator/libs/app/ngfxe-core/{rel}"));
+    serde_json::from_slice(&text.unwrap_or_else(|e| panic!("{rel}: {e}"))).expect("JSON")
+}
+
+/// A phone as its keys are, and what its keyboard types.
+#[derive(Clone)]
+struct Phone {
+    product: String,
+    names: Vec<String>,
+    kinds: Vec<KeyKind>,
+    typing: Option<Typing>,
+    /// The keys a person reaches in each position; empty where they are all reached at once.
+    poses: Vec<Vec<usize>>,
+}
+
+fn every_phone() -> Vec<Phone> {
+    let rows = file("src/generated/key-faces.json");
+    let phone = |r: &serde_json::Value| Phone {
+        product: r["product"].as_str().expect("its product").to_owned(),
+        names: serde_json::from_value(r["names"].clone()).expect("names"),
+        kinds: (r["kinds"].as_array().expect("kinds").iter())
+            .map(|k| if k == "plug" { KeyKind::Plug } else { KeyKind::Press })
+            .collect(),
+        typing: r
+            .get("typing")
+            .map(|t| serde_json::from_value(t.clone()).expect("the signs of its keys")),
+        poses: r.get("poses").map_or_else(Vec::new, |p| {
+            let keys = |p: &serde_json::Value| serde_json::from_value(p["keys"].clone()).expect("key numbers");
+            p.as_array().expect("positions").iter().map(keys).collect()
+        }),
+    };
+    rows.as_array().expect("a list").iter().map(phone).collect()
+}
+
+/// The phone with a keyboard.
+fn communicator() -> Phone {
+    let mut with = every_phone().into_iter().filter(|p| p.typing.is_some());
+    let phone = with.next().expect("a phone with a keyboard");
+    assert!(
+        with.next().is_none(),
+        "one phone with a keyboard: hold each to these texts"
+    );
+    phone
+}
+
+impl Phone {
+    /// The key map `text` as this phone's driver reads it.
+    fn map(&self, text: &str) -> KeyMap {
+        let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
+        let built_in = KeyMap::builtin();
+        let lines = built_in.entries.iter().chain(&built_in.keyboard);
+        let known: Vec<&str> = lines.map(|e| e.target.as_str()).chain(names.iter().copied()).collect();
+        let parsed = keymap::parse(text, Some(PhoneKeys::among(&names, &known)), false);
+        assert!(parsed.is_ok(), "{}: {:?}", self.product, parsed.errors);
+        parsed.map
+    }
+
+    /// The translator of this phone in its position `pose`, with the key map `text`.
+    fn input(&self, text: &str, pose: Option<usize>) -> Input {
+        let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
+        let mut input = Input::new(&names, &self.kinds, self.map(text)).typed_on(self.typing.clone());
+        input.set_reached(pose.map(|p| self.poses[p].as_slice()));
+        input
+    }
+
+    fn key(&self, name: &str) -> usize {
+        self.names.iter().position(|n| n == name).expect("a key of the phone's")
+    }
+}
+
+/// The software's side: what the keys' edges type, a sign at each press by the modifiers down then. With Chr held each
+/// more press of a key puts its next sign in the place of the one before.
+struct Paper {
+    typing: Typing,
+    ctrl: usize,
+    down: Vec<usize>,
+    text: String,
+    /// The key pressed last since Chr went down, and how many times.
+    pressed: Option<(usize, usize)>,
+}
+
+impl Paper {
+    fn new(phone: &Phone) -> Paper {
+        Paper {
+            typing: phone.typing.clone().expect("a keyboard"),
+            ctrl: phone.key("kb-ctrl"),
+            down: Vec::new(),
+            text: String::new(),
+            pressed: None,
+        }
+    }
+
+    fn take(&mut self, edges: &[KeyEdge]) {
+        for e in edges {
+            if !e.down {
+                assert!(self.down.contains(&e.key), "key {} comes up twice", e.key);
+                self.down.retain(|k| *k != e.key);
+                continue;
+            }
+            assert!(!self.down.contains(&e.key), "key {} goes down twice", e.key);
+            self.down.push(e.key);
+            if e.key == self.typing.third {
+                self.pressed = None;
+            }
+            let Some(signs) = self.typing.keys.iter().find(|k| k.key == e.key) else {
+                continue;
+            };
+            if self.down.contains(&self.ctrl) {
+                self.text.push('^');
+            }
+            let shift = self.typing.shift.iter().any(|k| self.down.contains(k));
+            let third = self.down.contains(&self.typing.third);
+            if !third {
+                self.text.extend(if shift { signs.shift } else { Some(signs.alone) });
+                continue;
+            }
+            let times = self
+                .pressed
+                .filter(|(key, _)| *key == e.key)
+                .map_or(0, |(_, times)| times);
+            self.pressed = Some((e.key, times + 1));
+            if times > 0 {
+                self.text.pop();
+            }
+            let list = if shift { &signs.both } else { &signs.third };
+            self.text.extend(list.chars().nth(times));
+        }
+    }
+}
+
+/// How the computer's keys are pressed one after another.
+#[derive(Copy, Clone, Debug, PartialEq)]
+enum Pace {
+    /// Each let go before the next.
+    Apart,
+    /// Each let go after the next is down, as a fast typist does.
+    Over,
+}
+
+/// A layout of the computer's: what each key types alone, with Shift and with AltGr.
+type Layout = BTreeMap<String, Vec<String>>;
+
+fn layouts() -> BTreeMap<String, Layout> {
+    serde_json::from_value(file("test/keyboard-layouts.json")).expect("layouts")
+}
+
+/// The computer's keyboard at a phone.
+struct Desk {
+    input: Input,
+    paper: Paper,
+    /// The machine's time, ms.
+    now: u64,
+    /// The modifier keys held.
+    held: Vec<Code>,
+}
+
+impl Desk {
+    fn new(phone: &Phone) -> Desk {
+        Desk {
+            input: phone.input(&keymap::web_default_text(), Some(OPEN)),
+            paper: Paper::new(phone),
+            now: 0,
+            held: Vec::new(),
+        }
+    }
+
+    fn run(&mut self, ms: u64) {
+        for _ in 0..ms.div_ceil(5) {
+            self.now += 5;
+            self.input.tick(self.now);
+            let edges = self.input.take_edges();
+            self.paper.take(&edges);
+        }
+    }
+
+    fn edge(&mut self, code: Code, typed: Option<char>, down: bool) {
+        let _ = self.input.pc_key(code, Mods::NONE, typed, down, false);
+        let edges = self.input.take_edges();
+        self.paper.take(&edges);
+        self.run(5);
+    }
+
+    /// The modifier keys held become `want`.
+    fn hold(&mut self, want: &[Code]) {
+        for code in self.held.clone() {
+            if !want.contains(&code) {
+                self.edge(code, None, false);
+            }
+        }
+        for &code in want {
+            if !self.held.contains(&code) {
+                self.edge(code, None, true);
+            }
+        }
+        self.held = want.to_vec();
+    }
+
+    /// Types `text` with `layout`, Shift and AltGr held as long as the signs in a row need them.
+    fn types(&mut self, layout: &Layout, text: &str, pace: Pace) {
+        let mut before: Option<Code> = None;
+        for sign in text.chars() {
+            let on = |(code, signs): (&String, &Vec<String>)| {
+                let level = signs.iter().position(|s| s.chars().eq([sign]))?;
+                Some((code.parse::<Code>().expect("a key's name"), level))
+            };
+            let (code, level) = layout
+                .iter()
+                .find_map(on)
+                .unwrap_or_else(|| panic!("no key types {sign}"));
+            // the same key again comes up first, whoever types
+            if let Some(last) = before.take_if(|last| pace == Pace::Apart || *last == code) {
+                self.edge(last, None, false);
+            }
+            self.hold(match level {
+                0 => &[],
+                1 => &[Code::ShiftLeft],
+                _ => &[Code::AltRight],
+            });
+            self.edge(code, Some(sign), true);
+            if let Some(last) = before.replace(code) {
+                self.edge(last, None, false);
+            }
+        }
+        if let Some(last) = before {
+            self.edge(last, None, false);
+        }
+        self.hold(&[]);
+        // an accented letter is up to eight presses
+        self.run(1000 * text.chars().count() as u64);
+    }
+
+    /// What the phone has now, its keys all up.
+    fn read(self) -> String {
+        assert_eq!(self.paper.down, [0; 0], "a key stays down");
+        self.paper.text
+    }
+}
+
+/// `text` typed with the layout `name`, at either pace.
+fn typed(name: &str, text: &str) -> String {
+    let phone = communicator();
+    let layouts = layouts();
+    let [apart, over] = [Pace::Apart, Pace::Over].map(|pace| {
+        let mut desk = Desk::new(&phone);
+        desk.types(&layouts[name], text, pace);
+        desk.read()
+    });
+    assert_eq!(apart, over, "{name}: typed slowly, and fast");
+    apart
+}
+
+/// What a person types is what the phone has, wherever the computer's layout has each sign.
+#[test]
+fn a_text_is_typed_as_the_computer_types_it() {
+    for (layout, text) in [
+        (
+            "US",
+            "Dear Zoe, it's 10:30 - call me @ [home] or {work}? \"Yes\" & 50% off, #1 = $5 + 2*3; a_b|c\\d ~<x>/^!",
+        ),
+        (
+            "UK",
+            "Dear Zoe, it's 10:30 - call me @ [home] or {work}? \"Yes\" & 50% off, #1 = €5 + $2*3; a_b|c\\d ~<x>/^!",
+        ),
+        (
+            "German",
+            "Zypern, 10:30 Uhr - an max@web.de [jetzt] und {bald}? \"Ja\" & 50% = 5 € + 2*3; a_b|c\\d ~<x>/!#'",
+        ),
+        // the accents, by as many presses as each is far in its key's list
+        ("German", "Größe: 3 Öfen, 2 Äpfel - für Übung, süß; ÄÖÜ ßääöüß"),
+        ("Ukrainian", "10:30 - \"5\" = 2+3, 50%; 2*2_4 ('1')?!."),
+    ] {
+        assert_eq!(typed(layout, text), text, "{layout}");
+    }
+}
+
+/// A letter of another alphabet is the Latin one at its place, and a sign the phone lacks is left out: no other stands
+/// in its stead.
+#[test]
+fn a_sign_the_phone_lacks_is_no_other_sign() {
+    assert_eq!(typed("Ukrainian", "Привіт, світе №1"), "Ghbdsn, cdsnt 1");
+    // the letters on the phone's keys for signs: х, ї, ж, є, б, ю
+    assert_eq!(typed("Ukrainian", "хїжєбю Ґ"), " ");
+    assert_eq!(typed("German", "§1 für 90°"), "1 für 90");
+    assert_eq!(typed("UK", "£5 ¬"), "5 ");
+}
+
+/// Every sign of each layout, one by one: the phone types it, or another alphabet's Latin letter, or nothing.
+#[test]
+fn every_key_of_every_layout_types_its_sign_or_none() {
+    let phone = communicator();
+    let typing = phone.typing.clone().expect("a keyboard");
+    let mut seen = 0;
+    for (name, layout) in layouts() {
+        for (code, signs) in &layout {
+            for sign in signs.iter().filter(|s| *s != "Dead") {
+                let mut desk = Desk::new(&phone);
+                desk.types(&BTreeMap::from([(code.clone(), signs.clone())]), sign, Pace::Apart);
+                let got = desk.read();
+                let c = sign.chars().next().expect("a sign");
+                if typing.find(c).is_some() {
+                    assert_eq!(&got, sign, "{name}: {code}");
+                } else if !got.is_empty() {
+                    let latin = got
+                        .chars()
+                        .all(|l| l.is_ascii_alphabetic() && l.is_uppercase() == c.is_uppercase());
+                    assert!(
+                        c.is_alphabetic() && latin && got.len() == 1,
+                        "{name}: {code} types {got} for {sign}"
+                    );
+                }
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen > 350, "{seen} signs");
+}
+
+/// Shift held through a word, and a sign in it that the phone has without Shift, or with Chr: the modifiers are down
+/// for the signs that need them alone, and Shift is down again for the next letter.
+#[test]
+fn a_held_shift_is_the_phones_where_the_sign_needs_it() {
+    let phone = communicator();
+    let layouts = layouts();
+    let mut desk = Desk::new(&phone);
+    // German: Shift+7 types /, which the phone has alone; Shift+minus types ?, which it has with Shift
+    desk.types(&layouts["German"], "AB/CD?_E", Pace::Over);
+    assert_eq!(desk.read(), "AB/CD?_E");
+}
+
+/// The phone's Ctrl with a letter is its command by the letter, and another alphabet's by its place.
+#[test]
+fn ctrl_with_a_letter_is_the_phones_command() {
+    let phone = communicator();
+    for (code, sign) in [(Code::KeyZ, 'z'), (Code::KeyY, 'z'), (Code::KeyZ, 'я')] {
+        let mut desk = Desk::new(&phone);
+        desk.edge(Code::ControlLeft, None, true);
+        desk.edge(code, Some(sign), true);
+        desk.edge(code, None, false);
+        desk.edge(Code::ControlLeft, None, false);
+        desk.run(500);
+        assert_eq!(desk.read(), "^z", "{code} {sign}");
+    }
+}
+
+/// A key held repeats in the phone, whose own keyboard does that: one press, down until it is let go, with the modifier
+/// it was pressed with.
+#[test]
+fn a_held_key_is_one_press() {
+    let phone = communicator();
+    let mut desk = Desk::new(&phone);
+    desk.edge(Code::Digit6, Some('-'), true);
+    for _ in 0..20 {
+        let _ = desk.input.pc_key(Code::Digit6, Mods::NONE, Some('-'), true, true);
+        desk.run(35);
+    }
+    let mut down = desk.paper.down.clone();
+    down.sort_unstable();
+    let mut want = [phone.key("kb-6"), phone.key("kb-lshift")];
+    want.sort_unstable();
+    assert_eq!((down.as_slice(), desk.paper.text.as_str()), (want.as_slice(), "-"));
+    desk.edge(Code::Digit6, None, false);
+    desk.run(200);
+    assert_eq!(desk.read(), "-");
+}
+
+/// A modifier that was held for nothing doesn't reach the phone, which would keep its Shift for the next letter; Chr
+/// alone is a key of its own there and lists the signs.
+#[test]
+fn a_modifier_pressed_for_nothing_is_not_pressed() {
+    let phone = communicator();
+    let edges = |keys: &[(Code, Option<char>)]| {
+        let mut input = phone.input(&keymap::web_default_text(), Some(OPEN));
+        for down in [true, false] {
+            for &(code, typed) in keys {
+                let _ = input.pc_key(code, Mods::NONE, typed.filter(|_| down), down, false);
+            }
+        }
+        input.tick(1000);
+        let edges = input.take_edges();
+        edges
+            .iter()
+            .map(|e| (phone.names[e.key].clone(), e.down))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(edges(&[(Code::ShiftLeft, None)]), []);
+    assert_eq!(edges(&[(Code::ControlLeft, None)]), []);
+    assert_eq!(edges(&[(Code::ShiftLeft, None), (Code::Digit3, Some('№'))]), []);
+    assert_eq!(edges(&[(Code::AltRight, None), (Code::KeyQ, Some('й'))]), []);
+    let chr = "kb-func".to_owned();
+    assert_eq!(edges(&[(Code::AltRight, None)]), [(chr.clone(), true), (chr, false)]);
+}
+
+/// Chr moves a while after the press of another key, both ways, and the next key waits for that: a phone slow to take
+/// its keys reads Chr as it stands by then.
+#[test]
+fn chr_moves_apart_from_the_presses() {
+    let phone = communicator();
+    let [chr, four, x] = ["kb-func", "kb-4", "kb-x"].map(|name| phone.key(name));
+    let moves = |press: &dyn Fn(&mut Input)| {
+        let mut input = phone.input(&keymap::web_default_text(), Some(OPEN));
+        press(&mut input);
+        let mut moves = Vec::new();
+        for now in 0..1000 {
+            input.tick(now);
+            moves.extend(input.take_edges().iter().map(|e| (now, e.key, e.down)));
+        }
+        moves
+    };
+    let typed = |input: &mut Input, code, sign| {
+        for down in [true, false] {
+            let _ = input.pc_key(code, Mods::NONE, down.then_some(sign), down, false);
+        }
+    };
+    let drawn = |input: &mut Input, keys: &[(usize, bool)]| {
+        for &(key, down) in keys {
+            input.pointer(Some(key), down);
+        }
+    };
+    let euro = [(chr, true), (four, true), (four, false), (chr, false)];
+    // "€x€": Chr is up before x and down again after it
+    let [chr_up, chr_again, end] = [1, 2, 3].map(|n| n * THIRD_APART_MS);
+    let want = [
+        (0, chr, true),
+        (0, four, true),
+        (MIN_HOLD_MS, four, false),
+        (chr_up, chr, false),
+        (chr_up, x, true),
+        (chr_up + MIN_HOLD_MS, x, false),
+        (chr_again, chr, true),
+        (chr_again, four, true),
+        (chr_again + MIN_HOLD_MS, four, false),
+        (end, chr, false),
+    ];
+    let on_the_pc = moves(&|input| {
+        for (code, sign) in [(Code::Digit4, '€'), (Code::KeyX, 'x'), (Code::Digit4, '€')] {
+            typed(input, code, sign);
+        }
+    });
+    assert_eq!(on_the_pc, want, "typed on the PC");
+    let on_the_phone = moves(&|input| {
+        drawn(input, &euro);
+        drawn(input, &[(x, true), (x, false)]);
+        drawn(input, &euro);
+    });
+    assert_eq!(on_the_phone, want, "pressed on the drawn keyboard");
+    // a sign on the one and a letter on the other: the letter waits for the sign's Chr
+    let pc_first = moves(&|input| {
+        typed(input, Code::Digit4, '€');
+        drawn(input, &[(x, true), (x, false)]);
+    });
+    let phone_first = moves(&|input| {
+        drawn(input, &euro);
+        typed(input, Code::KeyX, 'x');
+    });
+    for both in [pc_first, phone_first] {
+        let same = both
+            .iter()
+            .zip(&want)
+            .all(|(a, b)| (a.1, a.2) == (b.1, b.2) && a.0.abs_diff(b.0) <= 1);
+        assert!(both.len() == 6 && same, "on both: {both:?}");
+    }
+}
+
+/// What the phone types when a person does `moves` on the drawn keyboard: the keys go down (`+`) and up (`-`), `;`
+/// between one moment and the next. The page's commands come `apart` ms after each other, all at once on a slow
+/// computer.
+fn drawn(phone: &Phone, moves: &str, apart: u64) -> String {
+    let mut desk = Desk::new(phone);
+    for moment in moves.split(';') {
+        for step in moment.split_whitespace() {
+            let (name, down) = step.split_at(step.len() - 1);
+            desk.input.pointer(Some(phone.key(name)), down == "+");
+        }
+        desk.run(apart);
+    }
+    desk.run(2000);
+    desk.read()
+}
+
+/// A tapped Shift, Ctrl or Chr of the drawn keyboard is let go of with the key it was tapped for. Where that key still
+/// waits behind quick taps, or for its minimum, the modifier stays down for it, and for no key after it.
+#[test]
+fn a_drawn_modifier_let_go_with_its_key_is_down_for_it() {
+    let phone = communicator();
+    let abc = "kb-a+; kb-a-; kb-b+; kb-b-; kb-c+; kb-c-";
+    // what the key types with the modifier, and pressed twice while that is held: Chr walks through the signs of a key
+    for (modifier, key, sign, twice) in [
+        ("kb-lshift", "kb-9", "(", "(("),
+        ("kb-func", "kb-s", "š", "ś"),
+        ("kb-ctrl", "kb-s", "^s", "^s^s"),
+    ] {
+        let once = format!("{modifier}+; {key}+; {key}- {modifier}-");
+        for apart in [0, 5, 15, 40, 80, 200] {
+            let one = drawn(&phone, &format!("{abc}; {once}; kb-d+; kb-d-"), apart);
+            assert_eq!(one, format!("abc{sign}d"), "{modifier}, {apart} ms apart");
+            // the same again at once: each time down for its own key
+            let two = drawn(&phone, &format!("{abc}; {once}; {once}; kb-d+; kb-d-"), apart);
+            assert_eq!(two, format!("abc{sign}{sign}d"), "{modifier} twice, {apart} ms apart");
+            // two fingers on it: down until the last lets go
+            let fingers = format!("{modifier}+; {modifier}+; {key}+; {key}- {modifier}-; {key}+; {key}-; {modifier}-");
+            let both = drawn(&phone, &format!("{abc}; {fingers}; kb-d+; kb-d-"), apart);
+            assert_eq!(
+                both,
+                format!("abc{twice}d"),
+                "{modifier}, two fingers, {apart} ms apart"
+            );
+        }
+    }
+}
+
+/// A drawn key pressed while the PC holds the phone's Shift is a capital, also where it waits behind a quick tap.
+#[test]
+fn a_drawn_key_is_a_capital_while_the_pc_holds_shift() {
+    let phone = communicator();
+    for apart in [0, 5, 30, 80, 200] {
+        let mut desk = Desk::new(&phone);
+        for (name, shift) in [("kb-a", false), ("kb-b", true), ("kb-c", true)] {
+            if shift && desk.held.is_empty() {
+                desk.hold(&[Code::ShiftLeft]);
+            }
+            for down in [true, false] {
+                desk.input.pointer(Some(phone.key(name)), down);
+                desk.run(apart);
+            }
+        }
+        desk.run(500);
+        desk.hold(&[]);
+        desk.run(500);
+        assert_eq!(desk.read(), "aBC", "{apart} ms apart");
+    }
+}
+
+/// The keys that type nothing press the phone's by their place: Escape its Esc, and an accent, which waits for its
+/// letter, the same on the key left of 1.
+#[test]
+fn a_key_that_types_nothing_goes_by_its_place() {
+    let phone = communicator();
+    for (code, typed, name) in [
+        (Code::Escape, None, "kb-esc"),
+        (Code::Backquote, Some('`'), "kb-esc"),
+        (Code::Backquote, Some(ACCENT), "kb-esc"),
+        (Code::Enter, None, "kb-enter"),
+        (Code::Tab, None, "kb-tab"),
+        (Code::Backspace, None, "kb-backspace"),
+        (Code::ArrowLeft, None, "kb-left"),
+    ] {
+        let mut desk = Desk::new(&phone);
+        desk.edge(code, typed, true);
+        assert_eq!(desk.paper.down, [phone.key(name)], "{code}");
+        desk.edge(code, None, false);
+        desk.run(200);
+        assert_eq!(desk.read(), "");
+    }
+}
+
+/// The edges of one press of `code` with `mods`, and whether it was the phone's.
+fn press(input: &mut Input, code: Code, mods: Mods, typed: Option<char>) -> (bool, Vec<KeyEdge>) {
+    let taken = input.pc_key(code, mods, typed, true, false);
+    let _ = input.pc_key(code, mods, None, false, false);
+    for ms in 1..=4 {
+        input.tick(ms * 100);
+    }
+    (taken, input.take_edges())
+}
+
+/// The phones that were there before the keyboard, and the communicator closed: each of the computer's keys, with each
+/// modifier, does what it did with the last release's map, and what it types changes nothing.
+#[test]
+fn a_phone_without_a_keyboard_takes_every_key_as_it_did() {
+    let released = "src/emulator/libs/app/ngfxe-app-model/tests/fixtures/keymap-0.4.9.ini";
+    let released = ngfxe_testkit::golden::repo_file(released).expect("the last release's key map");
+    let released = String::from_utf8(released).expect("text").replace("\r\n", "\n");
+    let today = keymap::web_default_text();
+    let mods = [
+        Mods::NONE,
+        Mods::SHIFT,
+        Mods::CTRL,
+        Mods::ALT,
+        Mods::ALT | Mods::SHIFT,
+        Mods::CTRL | Mods::ALT,
+    ];
+    let mut held = 0;
+    for phone in every_phone() {
+        let names: Vec<&str> = phone.names.iter().map(String::as_str).collect();
+        // a phone without number keys is one of those that came with the keyboard
+        if !keymap::has_figures(&names) {
+            continue;
+        }
+        let pose = (!phone.poses.is_empty()).then_some(CLOSED);
+        let [then, now] = [released.as_str(), today.as_str()].map(|text| phone.input(text, pose));
+        for code in W3C_NAMES.iter().map(|n| n.parse::<Code>().expect("a key's name")) {
+            for mods in mods {
+                let one = |input: &Input, typed| press(&mut input.clone(), code, mods, typed);
+                let then = one(&then, None);
+                for typed in [None, Some('a'), Some('@'), Some('й'), Some(ACCENT)] {
+                    let key = KeySpec::new(code, mods);
+                    assert_eq!(one(&now, typed), then, "{}: {key} types {typed:?}", phone.product);
+                }
+            }
+        }
+        held += 1;
+    }
+    assert!(held >= 15, "{held} phones");
+}
+
+/// The phone's table is a keyboard: its modifiers type nothing, and each sign is on one key.
+#[test]
+fn the_table_has_each_sign_once() {
+    let typing = communicator().typing.expect("a keyboard");
+    let signs = |k: &KeySigns| {
+        let one = [Some(k.alone), k.shift].into_iter().flatten();
+        one.chain(k.third.chars()).chain(k.both.chars()).collect::<Vec<_>>()
+    };
+    let mut all: Vec<char> = typing.keys.iter().flat_map(signs).collect();
+    let count = all.len();
+    all.sort_unstable();
+    all.dedup();
+    assert_eq!(all.len(), count);
+    assert!(!typing.keys.iter().any(|k| typing.is_modifier(k.key)));
+}

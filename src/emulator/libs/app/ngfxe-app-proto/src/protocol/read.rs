@@ -119,6 +119,18 @@ impl<'a> Fields<'a> {
             .transpose()
     }
 
+    fn opt_char(&self, name: &str) -> Result<Option<char>, JsonError> {
+        self.opt(name)
+            .map(|v| {
+                let mut chars = v.as_str().unwrap_or_default().chars();
+                match (chars.next(), chars.next()) {
+                    (Some(c), None) => Ok(c),
+                    _ => Err(self.wrong(name, "one character")),
+                }
+            })
+            .transpose()
+    }
+
     fn boolean(&self, name: &str) -> Result<bool, JsonError> {
         self.get(name)?
             .as_bool()
@@ -728,6 +740,7 @@ impl PhoneCommand {
                 mods: f.uint("mods")?,
                 down: f.boolean("down")?,
                 repeat: f.boolean("repeat")?,
+                typed: f.opt_char("typed")?,
             },
             "focus_lost" => PhoneCommand::FocusLost,
             "press" => PhoneCommand::Press {

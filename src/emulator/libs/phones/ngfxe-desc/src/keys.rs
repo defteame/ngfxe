@@ -501,6 +501,61 @@ pub enum NavKey {
 
 impl FactValue for NavKey {}
 
+/// What a phone's keyboard types: the signs of its keys, in the language of its software. An app that is given a
+/// character, typed on a computer's keyboard of any layout, finds here the keys that make it.
+#[derive(Clone, Copy, Debug)]
+pub struct Typing {
+    /// Its Shift keys, by their names in the set, one at least.
+    pub shift: &'static [&'static str],
+    /// The key held for a key's third signs.
+    pub third: &'static str,
+    /// The keys that type a sign, the space bar among them, at most once each.
+    pub keys: &'static [KeySigns],
+    /// The software's table of them.
+    pub ev: Ev,
+}
+
+/// The signs of a keyboard's key ([`Typing::keys`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct KeySigns {
+    /// The key's name in its set ([`Key::name`]).
+    pub name: &'static str,
+    /// The sign it types alone.
+    pub alone: char,
+    /// With Shift.
+    pub shift: Option<char>,
+    /// With the key for the third signs ([`Typing::third`]): the first at one press, each next one in its place at one
+    /// more while that key is held. Empty where it types none so.
+    pub third: &'static str,
+    /// The same with Shift held too.
+    pub both: &'static str,
+}
+impl FactValue for KeySigns {}
+
+impl KeySigns {
+    /// A letter's key: the small letter alone, the capital with Shift.
+    pub const fn letter(name: &'static str, letter: char) -> KeySigns {
+        KeySigns::pair(name, letter.to_ascii_lowercase(), letter.to_ascii_uppercase())
+    }
+
+    /// A key with a sign alone and one with Shift.
+    pub const fn pair(name: &'static str, alone: char, shift: char) -> KeySigns {
+        KeySigns {
+            name,
+            alone,
+            shift: Some(shift),
+            third: "",
+            both: "",
+        }
+    }
+
+    /// The key with third signs, and with those it has with Shift held too.
+    #[must_use]
+    pub const fn and(self, third: &'static str, both: &'static str) -> KeySigns {
+        KeySigns { third, both, ..self }
+    }
+}
+
 /// A key set, in script order. A key's index is its session id (`KeyId`), frozen in replay logs.
 #[derive(Clone, Copy, Debug)]
 pub struct Keypad {
@@ -514,6 +569,8 @@ pub struct Keypad {
     pub places: &'static [KeySeat],
     /// How its navigation key moves: an app lets a finger rock a pad or a stick.
     pub nav: Fact<NavKey>,
+    /// What its keyboard types ([`Typing`]); `None` for a phone without a key for each letter.
+    pub typing: Option<Typing>,
     /// How long a person holds the power key to switch the phone on, milliseconds: a start told nothing else
     /// (`--power-hold`). A phone's software looks at the key once it has come up and switches itself off where it is
     /// up by then, as for a key touched by accident.
@@ -540,6 +597,7 @@ impl Keypad {
         titles: &[],
         places: &[],
         nav: Fact::c(NavKey::Apart, "a set of no keys"),
+        typing: None,
         start_hold_ms: Keypad::START_HOLD_MS,
         power: Keypad::POWER,
     };
@@ -887,6 +945,6 @@ impl DigestRecord for Key {
     }
 }
 
-digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, power, titles, places, nav });
+digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, power, titles, places, nav, typing });
 
 digest_record!(KeyWire, Key);

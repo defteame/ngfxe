@@ -64,4 +64,8 @@ describe("the built-in key map", () => {
   it("types a letter with its own key", () => {
     for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") expect(bound(`kb-${c.toLowerCase()}`)).toEqual([c]);
   });
+
+  it("presses a keyboard's Esc with Escape and its Caps with no key that changes what the computer types", () => {
+    expect(["kb-esc", "kb-caps"].map(bound)).toEqual([["Escape", "Backquote"], ["Alt+C"]]);
+  });
 });

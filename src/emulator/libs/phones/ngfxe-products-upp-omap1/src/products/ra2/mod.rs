@@ -65,6 +65,7 @@ mod first_start;
 mod keypad;
 mod poses;
 mod profile;
+mod typing;
 
 pub use build::{EURO_ENGLISH, V4_55_01};
 

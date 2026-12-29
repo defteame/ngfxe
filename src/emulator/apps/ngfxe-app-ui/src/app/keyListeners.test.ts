@@ -27,6 +27,8 @@ afterEach(() => {
 
 function key(target: EventTarget, code: string, down: boolean, init: KeyboardEventInit = {}): KeyboardEvent {
   const e = new KeyboardEvent(down ? "keydown" : "keyup", { code, bubbles: true, cancelable: true, ...init });
+  // happy-dom takes either Alt for AltGr
+  vi.spyOn(e, "getModifierState").mockImplementation((m) => m === "AltGraph" && init.modifierAltGraph === true);
   target.dispatchEvent(e);
   return e;
 }
@@ -291,6 +293,20 @@ describe("the page's keys", () => {
       key(document.body, "ControlLeft", false);
     });
 
+    it("take Chr and Shift with a key, and leave the other Alt and Shift to the window", () => {
+      const action = () => c.store.getState().keyLog.at(-1)?.action;
+      for (const [alt, does, pressed] of [
+        ["AltRight", "phone", ["kb-func", "kb-lshift", "kb-p"]],
+        ["AltLeft", "shortcut pause", []],
+      ] as const) {
+        key(document.body, alt, true);
+        key(document.body, "ShiftLeft", true);
+        key(document.body, "KeyP", true);
+        expect([action(), downs()?.sort()], alt).toEqual([does, pressed]);
+        for (const code of ["KeyP", "ShiftLeft", alt]) key(document.body, code, false);
+      }
+    });
+
     it("let go of the Ctrl that Windows presses with AltGr", () => {
       on("Win32");
       keys();
@@ -304,16 +320,39 @@ describe("the page's keys", () => {
       expect(downs()).toEqual([]);
     });
 
-    it("press Caps Lock once for each time a Mac's light changes", () => {
-      on("MacIntel");
-      keys();
-      const pressed = vi.spyOn(c.core, "keyboard");
-      const edges = () => pressed.mock.calls.map(([k]) => k.down);
-      key(document.body, "CapsLock", true);
-      expect([edges(), downs()]).toEqual([[true, false], []]);
-      pressed.mockClear();
-      key(document.body, "CapsLock", false);
-      expect([edges(), downs()]).toEqual([[false, true, false], []]);
+    it("give the phone the character a key types, but for a key held with an Alt that makes none", () => {
+      const typed = (platform: string, code: string, init: KeyboardEventInit) => {
+        on(platform);
+        keys();
+        const kb = vi.spyOn(c.core, "keyboard");
+        key(document.body, code, true, init);
+        const press = kb.mock.calls.at(-1)?.[0].typed;
+        key(document.body, code, false, init);
+        expect(kb.mock.calls.at(-1)?.[0].typed).toBeUndefined();
+        kb.mockRestore();
+        return press;
+      };
+      const altGr = { modifierAltGraph: true, altKey: true, ctrlKey: true };
+      expect(typed("Win32", "KeyZ", { key: "y" })).toBe("y");
+      expect(typed("Win32", "Space", { key: " " })).toBe(" ");
+      expect(typed("Win32", "KeyQ", { key: "@", ...altGr })).toBe("@");
+      expect(typed("Win32", "Enter", { key: "Enter" })).toBeUndefined();
+      expect(typed("Win32", "Digit1", { key: "1", altKey: true })).toBeUndefined();
+      expect(typed("Win32", "Equal", { key: "Dead" })).toBe("\u0301");
+      expect(typed("MacIntel", "KeyL", { key: "@", altKey: true })).toBe("@");
+    });
+
+    it("say which character the phone lacks, and another alphabet's letters once", () => {
+      const said = () => c.store.getState().notice?.text;
+      const press = (lacks?: string, instead?: string) => {
+        vi.spyOn(c.core, "keyboard").mockReturnValueOnce({ prevent: true, shortcut: null, lacks, instead });
+        key(document.body, "KeyQ", true);
+        return said();
+      };
+      expect(press()).toBeUndefined();
+      expect(press("й", "q")).toBe("This phone's keyboard has no й: the key typed q");
+      expect(press("ц", "w")).toBe("This phone's keyboard has no й: the key typed q");
+      expect(press("№")).toBe("This phone's keyboard has no №");
     });
   });
 

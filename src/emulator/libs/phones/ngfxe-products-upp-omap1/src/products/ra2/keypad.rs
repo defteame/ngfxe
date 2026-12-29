@@ -18,6 +18,8 @@
 //!
 //! **Where they are** ([`SEATS`]): the cover's keys in their usual places, the command buttons beside the inner display,
 //! the keyboard's in six rows, the joystick with its directions among them.
+//!
+//! **What the keyboard types**: the `typing` module's table.
 
 use ngfxe_desc::{
     EdgeSlot, Ev, Fact, Key, KeyFunction, KeyPlace, KeySeat, KeySide, KeyWire, Keypad, NavKey, NavPart, PmicInput,
@@ -382,6 +384,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
         NavKey::Pad,
         folder!("parts.keypad: the cover keypad's '4-way + push' (the baseband chapter pp. 43-44)"),
     ),
+    typing: Some(super::typing::TYPING),
     start_hold_ms: Keypad::START_HOLD_MS,
     power: POWER,
 };

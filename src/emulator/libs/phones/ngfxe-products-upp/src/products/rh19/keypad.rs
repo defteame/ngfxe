@@ -89,6 +89,7 @@ pub static KEYPAD_RH19: Keypad = Keypad {
         NavKey::Pad,
         "the product catalog, its folder dct4/3100-rh19, lead.webp (one key with four arrows)",
     ),
+    typing: None,
     start_hold_ms: Keypad::START_HOLD_MS,
     power: Keypad::POWER,
 };

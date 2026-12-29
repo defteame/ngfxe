@@ -18,6 +18,12 @@
 //! - a phone with a keyboard has keys a person reaches in one of its positions alone: the driver says which are reached
 //!   now ([`Input::set_reached`]), and the key map's lines for the keyboard count while theirs are
 //!   ([`KeyMap::lookup_reached`]);
+//! - on such a keyboard a PC key that types a character presses the keys that make it there ([`crate::typing`]). The
+//!   phone's own Shift, Ctrl and Chr, held on the PC, wait for the key they are held with, and go down only where that
+//!   key needs them: pressed for nothing they would change the next character, as the phone's software keeps a Shift
+//!   that was tapped. Chr tapped alone is tapped on the phone, which lists its signs then. A modifier that the person
+//!   doesn't hold is down as long as the key it was pressed for. Chr goes down and comes up no sooner than
+//!   [`THIRD_APART_MS`] after another key's press, whoever holds it, and the keys after it wait for that;
 //! - a plug (the charger, a headset, the SIM out of its holder) is not held: each press is one down edge, which the
 //!   session resolves against the machine's own state (plug in or pull out);
 //! - a keyboard or pointer press holds for at least [`MIN_HOLD_MS`] of machine time. The next press of that key
@@ -26,6 +32,8 @@
 //! - keyboard events retain their order while a release or a second press waits, and so do the pointers' presses. Two
 //!   downs before the first up still form a chord. Two taps one after the other stay separate even on different keys:
 //!   the firmware reads no second key while the first is down;
+//! - a pointer's release of the phone's Shift, Ctrl or Chr keeps its place among the presses: it comes after the keys
+//!   pressed while it was held;
 //! - when the window loses the keyboard, every PC key it held is released, and so is every pointer's key (with its
 //!   minimum and waiting presses);
 //! - a timed hold ends after machine time, not wall time: paused, the key stays down.
@@ -39,6 +47,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::keycode::{Code, KeySpec, Mods};
 use crate::keymap::KeyMap;
+use crate::tap::PHONE_CTRL;
+use crate::typing::{Holds, Level, Typing};
 
 /// The PC keys held at once that it follows.
 pub const MAX_DOWN: usize = 16;
@@ -53,6 +63,14 @@ pub const MIN_HOLD_MS: u64 = 60;
 /// firmware takes \[C:run\] (the same runs, two presses of one key): 10.2 ms apart they are one press to the dialler,
 /// 20.3 ms apart two.
 pub const MIN_GAP_MS: u64 = 40;
+
+/// The least from another key's press to a move of a phone keyboard's Chr, milliseconds of machine time. A phone that
+/// is behind with its keys judges each by Chr as it stands by then: let go too soon, Chr counts as tapped alone, and
+/// the phone lists its signs. The 9500 takes a key 10 ms after its press, for some seconds of its start 100 ms after
+/// it, and once a second \[C:run\] (05.22, "€" and the fifth accent of e typed over and over meanwhile): with Chr up
+/// 60 or 80 ms after the press the list opens, 120 or 160 ms after it a sign is lost or another, and from 210 ms on all
+/// are right.
+pub const THIRD_APART_MS: u64 = 210;
 
 /// How a phone key is pressed.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -74,12 +92,59 @@ pub struct KeyEdge {
     pub down: bool,
 }
 
+/// A PC key that is down.
+#[derive(Copy, Clone, Debug)]
+struct Pc {
+    code: Code,
+    /// The phone key its press went to; `None`: to none, or to one that another PC key has pressed again since.
+    key: Option<usize>,
+    /// Where that is one of the keyboard's modifiers: it goes down with the keys pressed while it is held.
+    modifier: Option<Modifier>,
+}
+
+/// A modifier of the phone's keyboard, held on the PC.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Modifier {
+    /// No key was pressed with it yet.
+    Alone,
+    /// One was.
+    With,
+}
+
+/// What a pointer did that waits for its turn.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Turn {
+    /// A press of a key, and whether its pointer still holds it (`false`: a quick tap, down for the minimum when its
+    /// turn comes).
+    Press(usize, bool),
+    /// The release of one of the keyboard's modifiers, after the keys pressed while it was held.
+    Release(usize),
+}
+
+impl Turn {
+    /// Its key.
+    const fn key(self) -> usize {
+        match self {
+            Turn::Press(k, _) | Turn::Release(k) => k,
+        }
+    }
+}
+
 /// The translator.
 #[derive(Clone, Debug)]
 pub struct Input {
     names: Vec<String>,
     kinds: Vec<KeyKind>,
     map: KeyMap,
+    /// What the phone's keyboard types; `None` on a phone without one.
+    typing: Option<Typing>,
+    /// The keyboard's modifiers that are down with the PC's keys.
+    modifiers: Vec<usize>,
+    /// Machine milliseconds a key that is no modifier of the keyboard went down last; `None`: none yet.
+    pressed_at: Option<u64>,
+    /// The PC key pressed on the keyboard last, while it is down: its release lets go of the modifiers that nobody
+    /// holds.
+    last: Option<Code>,
     /// The keys a person reaches in the phone's position; `None`: every one.
     reached: Option<Vec<usize>>,
     /// PC keys holding each phone key.
@@ -92,9 +157,9 @@ pub struct Input {
     up_at: Vec<Option<u64>>,
     /// The key's minimum is a pointer's press's, not a PC key's.
     min_by_ptr: Vec<bool>,
-    /// Pointers' presses waiting for an earlier tap's minimum or their key's gap to pass, in order: the key, and
-    /// whether its pointer still holds it (`false`: a quick tap, down for the minimum when its turn comes).
-    waiting: VecDeque<(usize, bool)>,
+    /// Pointers' presses waiting for an earlier tap's minimum or their key's gap to pass, and among them the releases
+    /// of the keyboard's modifiers, in order.
+    waiting: VecDeque<Turn>,
     /// Machine milliseconds a timed hold lets go at; 0: none.
     timed_until: Vec<u64>,
     /// A timed hold waiting to begin: when (machine milliseconds; 0: none) and for how long.
@@ -102,8 +167,8 @@ pub struct Input {
     timed_for: Vec<u64>,
     /// The phone has it down, as it was last told.
     down: Vec<bool>,
-    /// The PC keys down now, and the phone key each one pressed.
-    pc: Vec<(Code, Option<usize>)>,
+    /// The PC keys down now.
+    pc: Vec<Pc>,
     /// Mapped keyboard actions behind a release or a gap. The front up may already have let go of
     /// its holder while the minimum alone still keeps the key down.
     pending: VecDeque<KeyEdge>,
@@ -126,6 +191,10 @@ impl Input {
                 .map(|i| kinds.get(i).copied().unwrap_or(KeyKind::Press))
                 .collect(),
             map,
+            typing: None,
+            modifiers: Vec::new(),
+            pressed_at: None,
+            last: None,
             reached: None,
             kbd: vec![0; n],
             ptr: vec![0; n],
@@ -144,6 +213,13 @@ impl Input {
             n_edges: 0,
             n_repeats_dropped: 0,
         }
+    }
+
+    /// The same for a phone whose keyboard types `typing`: characters are typed on it.
+    #[must_use]
+    pub fn typed_on(mut self, typing: Option<Typing>) -> Input {
+        self.typing = typing;
+        self
     }
 
     /// A new key map; keys it held stay held until their PC keys come up.
@@ -194,6 +270,8 @@ impl Input {
         self.down[k] = held;
         if !held {
             self.up_at[k] = Some(self.now_ms);
+        } else if !self.is_modifier(k) {
+            self.pressed_at = Some(self.now_ms);
         }
         self.n_edges += 1;
         self.out.push(KeyEdge { key: k, down: held });
@@ -205,39 +283,103 @@ impl Input {
         self.out.push(KeyEdge { key: k, down: true });
     }
 
+    /// Whether a person reaches a key in the phone's position.
+    fn reaches(&self, k: usize) -> bool {
+        self.kinds[k] == KeyKind::Plug || self.reached.as_ref().is_none_or(|now| now.contains(&k))
+    }
+
     fn lookup(&self, key: KeySpec) -> Option<usize> {
-        let reached = |name: &str| {
-            let at = |k| self.kinds[k] == KeyKind::Plug || self.reached.as_ref().is_none_or(|now| now.contains(&k));
-            self.key(name).is_some_and(at)
-        };
+        let reached = |name: &str| self.key(name).is_some_and(|k| self.reaches(k));
         let t = self.map.lookup_reached(key, reached)?;
         self.key(t)
     }
 
-    /// A PC key went down or up, with the modifiers held and the OS's auto-repeat flag. Returns true when it is the
-    /// phone's, so the window keeps it from the rest of the system.
-    pub fn pc_key(&mut self, code: Code, mods: Mods, down: bool, repeat: bool) -> bool {
-        let slot = self.pc.iter().position(|(c, _)| *c == code);
+    /// What the keyboard types, while a person reaches it.
+    fn keyboard_now(&self) -> Option<&Typing> {
+        let reached = |t: &&Typing| {
+            t.keys
+                .first()
+                .is_some_and(|k| k.key < self.names.len() && self.reaches(k.key))
+        };
+        self.typing.as_ref().filter(reached)
+    }
+
+    /// Whether a key is the keyboard's Shift, Ctrl or Chr.
+    fn is_modifier(&self, k: usize) -> bool {
+        let keyboard = self.typing.as_ref();
+        keyboard.is_some_and(|t| t.is_modifier(k) || self.names.get(k).is_some_and(|n| n == PHONE_CTRL))
+    }
+
+    /// Whether key `k` is the keyboard's Chr and another key was pressed too short a while ago for it to move.
+    fn too_soon(&self, k: usize) -> bool {
+        let third = self.typing.as_ref().is_some_and(|t| t.third == k);
+        third && self.pressed_at.is_some_and(|at| self.now_ms < at + THIRD_APART_MS)
+    }
+
+    /// Whether the keyboard's Chr was let go and is still down for the key pressed with it: a key pressed now would be
+    /// one more. Its release waits for time alone.
+    fn third_leaves(&self) -> bool {
+        let Some(third) = self.typing.as_ref().map(|t| t.third).filter(|&k| self.is_down(k)) else {
+            return false;
+        };
+        let typed = self.pending.iter().take_while(|e| !e.down).any(|e| e.key == third);
+        typed || self.waiting.front() == Some(&Turn::Release(third))
+    }
+
+    /// Which of the keyboard's modifiers the PC holds.
+    fn holds(&self, t: &Typing) -> Holds {
+        let held = self.held_modifiers();
+        Holds {
+            shift: held.iter().any(|k| t.shift.contains(k)),
+            ctrl: self.key(PHONE_CTRL).is_some_and(|k| held.contains(&k)),
+            third: held.contains(&t.third),
+        }
+    }
+
+    /// The phone key that a PC key presses, and the keyboard's modifiers with it: by the character `typed` where there
+    /// is one, else the key `place` that the key map gives it.
+    fn aim(&self, typed: Option<char>, place: Option<usize>) -> Option<(usize, Level)> {
+        match (typed, self.keyboard_now()) {
+            (Some(sign), Some(t)) => t.aim(sign, place, self.holds(t)).map(|a| (a.key, a.level)),
+            _ => place.map(|k| (k, Level::Held)),
+        }
+    }
+
+    /// A PC key went down or up, with the modifiers held, the character a press types on a phone's keyboard
+    /// ([`crate::typing`]; `None`: the key counts by its place) and the OS's auto-repeat flag. Returns true when it is
+    /// the phone's, so the window keeps it from the rest of the system.
+    pub fn pc_key(&mut self, code: Code, mods: Mods, typed: Option<char>, down: bool, repeat: bool) -> bool {
+        let slot = self.pc.iter().position(|p| p.code == code);
         if down {
             if let Some(s) = slot {
                 // already down: an OS repeat, or a second down without the flag
                 self.n_repeats_dropped += 1;
-                return self.pc[s].1.is_some();
+                return self.pc[s].key.is_some();
             }
             if repeat {
                 // a repeat of a press it never saw
                 self.n_repeats_dropped += 1;
                 return false;
             }
-            let k = self.lookup(KeySpec::new(code, mods));
+            self.modifiers_used();
+            let place = self.lookup(KeySpec::new(code, mods));
+            let on_keyboard = self.keyboard_now().is_some();
+            let modifier = place.filter(|&k| on_keyboard && self.is_modifier(k));
+            let aim = self.aim(typed.filter(|_| modifier.is_none()), place);
             if self.pc.len() < MAX_DOWN {
-                self.pc.push((code, k));
+                self.pc.push(Pc {
+                    code,
+                    key: aim.map(|(k, _)| k),
+                    modifier: modifier.map(|_| Modifier::Alone),
+                });
             }
-            let Some(k) = k else { return false };
+            let Some((k, level)) = aim else { return false };
             if self.kinds[k] == KeyKind::Plug {
                 self.plug(k);
-            } else {
+            } else if !on_keyboard {
                 self.keyboard(KeyEdge { key: k, down: true });
+            } else if modifier.is_none() {
+                self.stroke(code, k, level);
             }
             return true;
         }
@@ -246,12 +388,106 @@ impl Input {
             // phone's if the map says so
             return self.lookup(KeySpec::new(code, mods)).is_some();
         };
-        let (_, k) = self.pc.swap_remove(s);
-        let Some(k) = k else { return false };
-        if self.kinds[k] != KeyKind::Plug {
+        let pc = self.pc.swap_remove(s);
+        let Some(k) = pc.key else { return false };
+        if let Some(modifier) = pc.modifier {
+            self.modifier_up(k, modifier);
+        } else if self.kinds[k] != KeyKind::Plug {
             self.keyboard(KeyEdge { key: k, down: false });
         }
+        if self.last == Some(code) {
+            self.last = None;
+            let held = self.held_modifiers();
+            let stay: Vec<usize> = self.modifiers.iter().copied().filter(|k| held.contains(k)).collect();
+            self.with(&stay);
+        }
         true
+    }
+
+    /// The keyboard's modifiers that the PC holds.
+    fn held_modifiers(&self) -> Vec<usize> {
+        let mut held = Vec::new();
+        for k in self.pc.iter().filter(|p| p.modifier.is_some()).filter_map(|p| p.key) {
+            if !held.contains(&k) {
+                held.push(k);
+            }
+        }
+        held
+    }
+
+    /// Another key was pressed while the PC holds the keyboard's modifiers.
+    fn modifiers_used(&mut self) {
+        for p in &mut self.pc {
+            p.modifier = p.modifier.map(|_| Modifier::With);
+        }
+    }
+
+    /// Presses `key` of the keyboard for the PC key `code`, with the keyboard's modifiers of `level`. Where another PC
+    /// key still holds it (two signs of one key, typed fast), that press ends first. The last press of several stays
+    /// down with the PC key.
+    fn stroke(&mut self, code: Code, key: usize, level: Level) {
+        let mut modifiers = self.held_modifiers();
+        let mut times = 1;
+        if let Some(t) = self.typing.as_ref().filter(|_| level != Level::Held) {
+            let shift = t.shift.iter().find(|k| modifiers.contains(k)).or(t.shift.first());
+            let (shift, third) = match level {
+                Level::Alone | Level::Held => (None, None),
+                Level::Shift => (shift.copied(), None),
+                Level::Third(n) => (None, Some((t.third, n))),
+                Level::Both(n) => (shift.copied(), Some((t.third, n))),
+            };
+            modifiers.retain(|k| !t.is_modifier(*k));
+            modifiers.extend(shift);
+            if let Some((third, n)) = third {
+                // the phone counts a key's presses from where this one went down
+                let others: Vec<usize> = self.modifiers.iter().copied().filter(|k| *k != third).collect();
+                self.with(&others);
+                modifiers.push(third);
+                times = n;
+            }
+        }
+        self.with(&modifiers);
+        if let Some(other) = self.pc.iter_mut().find(|p| p.code != code && p.key == Some(key)) {
+            other.key = None;
+            self.keyboard(KeyEdge { key, down: false });
+        }
+        self.last = Some(code);
+        for _ in 1..times {
+            self.keyboard(KeyEdge { key, down: true });
+            self.keyboard(KeyEdge { key, down: false });
+        }
+        self.keyboard(KeyEdge { key, down: true });
+    }
+
+    /// The keyboard's modifiers that are down become `want`: the others let go, then those that lack go down.
+    fn with(&mut self, want: &[usize]) {
+        let (stay, go): (Vec<usize>, Vec<usize>) = self.modifiers.iter().copied().partition(|k| want.contains(k));
+        self.modifiers = stay;
+        for key in go {
+            self.keyboard(KeyEdge { key, down: false });
+        }
+        for &key in want {
+            if !self.modifiers.contains(&key) {
+                self.modifiers.push(key);
+                self.keyboard(KeyEdge { key, down: true });
+            }
+        }
+    }
+
+    /// The PC let go of the keyboard's modifier `k`: it comes up where it went down, unless another PC key holds it.
+    /// The key for the third signs, `Alone` since it went down, is tapped.
+    fn modifier_up(&mut self, k: usize, was: Modifier) {
+        if self.pc.iter().any(|p| p.modifier.is_some() && p.key == Some(k)) {
+            return;
+        }
+        if was == Modifier::Alone && self.typing.as_ref().is_some_and(|t| t.third == k) {
+            for down in [true, false] {
+                self.keyboard(KeyEdge { key: k, down });
+            }
+            return;
+        }
+        let stay: Vec<usize> = self.modifiers.iter().copied().filter(|m| *m != k).collect();
+        self.with(&stay);
     }
 
     /// Apply a keyboard action immediately unless this or an earlier action has to wait.
@@ -267,7 +503,8 @@ impl Input {
     fn try_keyboard(&mut self, edge: KeyEdge) -> bool {
         let k = edge.key;
         if edge.down {
-            if self.kbd[k] == 0 && self.must_wait(k) {
+            let waits = self.must_wait(k) || self.third_leaves() || (!self.down[k] && self.too_soon(k));
+            if self.kbd[k] == 0 && waits {
                 return false;
             }
             if !self.down[k] {
@@ -275,6 +512,8 @@ impl Input {
                 self.min_by_ptr[k] = false;
             }
             self.kbd[k] = self.kbd[k].saturating_add(1);
+        } else if self.too_soon(k) {
+            return false;
         } else if self.kbd[k] != 0 {
             self.kbd[k] -= 1;
         }
@@ -298,8 +537,15 @@ impl Input {
                 self.plug(k);
                 return;
             }
-            if !self.waiting.is_empty() || self.must_wait(k) || self.tap_ending() {
-                self.waiting.push_back((k, true));
+            // a drawn key pressed while the PC holds the keyboard's Shift
+            self.modifiers_used();
+            let held = self.held_modifiers();
+            if !held.is_empty() {
+                self.with(&held);
+            }
+            let first = self.waiting.is_empty() && !self.must_wait(k) && !self.tap_ending();
+            if !first || self.third_leaves() || (!self.down[k] && self.too_soon(k)) {
+                self.waiting.push_back(Turn::Press(k, true));
                 return;
             }
             self.ptr[k] = self.ptr[k].saturating_add(1);
@@ -313,23 +559,59 @@ impl Input {
                 if k >= n {
                     return;
                 }
-                if self.ptr[k] != 0 {
+                if self.is_modifier(k) {
+                    self.release_modifier(k);
+                } else if self.ptr[k] != 0 {
                     self.ptr[k] -= 1;
                     self.settle(k);
-                } else if let Some(w) = self.waiting.iter_mut().find(|w| **w == (k, true)) {
+                } else if let Some(w) = self.waiting.iter_mut().find(|w| **w == Turn::Press(k, true)) {
                     // a press still waiting for its turn, let go first: a tap, down for the minimum when it comes
-                    w.1 = false;
+                    *w = Turn::Press(k, false);
                 }
             }
             None => {
+                let (modifiers, keys): (Vec<usize>, Vec<usize>) = (0..n).partition(|&k| self.is_modifier(k));
                 for w in &mut self.waiting {
-                    w.1 = false;
+                    if let Turn::Press(k, held) = w
+                        && !modifiers.contains(k)
+                    {
+                        *held = false;
+                    }
                 }
-                for k in 0..n {
+                for k in keys {
                     self.ptr[k] = 0;
                     self.settle(k);
                 }
+                for k in modifiers {
+                    while self.pointers_on(k) != 0 {
+                        self.release_modifier(k);
+                    }
+                }
             }
+        }
+    }
+
+    /// The pointers that hold a key, those whose press or release still waits counted as they are now.
+    fn pointers_on(&self, k: usize) -> usize {
+        let waiting = |turn: Turn| self.waiting.iter().filter(|w| **w == turn).count();
+        (usize::from(self.ptr[k]) + waiting(Turn::Press(k, true))).saturating_sub(waiting(Turn::Release(k)))
+    }
+
+    /// A pointer let go of one of the keyboard's modifiers: it comes up after the keys pressed while it was held, which
+    /// may wait themselves. Up before them, the phone would see the modifier tapped alone, and the keys without it.
+    fn release_modifier(&mut self, k: usize) {
+        if self.pointers_on(k) == 0 {
+            return;
+        }
+        if self.waiting.back() == Some(&Turn::Press(k, true)) {
+            // no key after it: tapped alone
+            self.waiting.pop_back();
+            self.waiting.push_back(Turn::Press(k, false));
+        } else if !self.waiting.is_empty() || self.tap_ending() || self.too_soon(k) {
+            self.waiting.push_back(Turn::Release(k));
+        } else {
+            self.ptr[k] -= 1;
+            self.settle(k);
         }
     }
 
@@ -350,22 +632,35 @@ impl Input {
 
     /// Wait for an earlier press of the key to end, the gap after it, and any waiting pointer presses of it.
     fn must_wait(&self, k: usize) -> bool {
-        self.only_minimum(k) || self.in_gap(k) || self.waiting.iter().any(|w| w.0 == k)
+        self.only_minimum(k) || self.in_gap(k) || self.waiting.iter().any(|w| w.key() == k)
     }
 
-    /// The pointers' waiting presses begin in their order, up to the first whose turn has not come: a tap before it
-    /// still ending, its key down, or the gap not passed.
+    /// What the pointers did that waits takes its turn in its order, up to the first whose turn has not come: a tap
+    /// before it still ending, its key down, the gap not passed, or Chr not to move yet. A modifier already held is
+    /// held by one more.
     fn start_waiting(&mut self) {
-        while let Some(&(k, held)) = self.waiting.front() {
-            if self.down[k] || self.in_gap(k) || self.tap_ending() {
+        while let Some(&turn) = self.waiting.front() {
+            let k = turn.key();
+            let stands = match turn {
+                Turn::Release(_) => self.too_soon(k),
+                Turn::Press(..) => self.third_leaves() || (!self.down[k] && self.too_soon(k)),
+            };
+            if self.tap_ending() || stands {
                 return;
             }
-            self.waiting.pop_front();
-            if held {
-                self.ptr[k] = self.ptr[k].saturating_add(1);
+            match turn {
+                Turn::Release(_) => self.ptr[k] = self.ptr[k].saturating_sub(1),
+                Turn::Press(_, held) => {
+                    let joins = self.is_modifier(k) && !self.only_minimum(k);
+                    if (self.down[k] && !joins) || self.in_gap(k) {
+                        return;
+                    }
+                    self.ptr[k] = self.ptr[k].saturating_add(u8::from(held));
+                    self.min_until[k] = self.now_ms + MIN_HOLD_MS;
+                    self.min_by_ptr[k] = true;
+                }
             }
-            self.min_until[k] = self.now_ms + MIN_HOLD_MS;
-            self.min_by_ptr[k] = true;
+            self.waiting.pop_front();
             self.settle(k);
         }
     }
@@ -432,6 +727,8 @@ impl Input {
     /// minimum and waiting presses.
     pub fn focus_lost(&mut self) {
         self.pc.clear();
+        self.modifiers.clear();
+        self.last = None;
         self.pending.clear();
         for k in 0..self.names.len() {
             if self.kbd[k] != 0 && self.ptr[k] == 0 {
@@ -453,6 +750,8 @@ impl Input {
     /// window never saw: its repeats and release are ignored.
     pub fn forget(&mut self) {
         self.pc.clear();
+        self.modifiers.clear();
+        self.last = None;
         self.pending.clear();
         self.waiting.clear();
         for k in 0..self.names.len() {
@@ -465,6 +764,7 @@ impl Input {
             self.timed_for[k] = 0;
             self.down[k] = false;
         }
+        self.pressed_at = None;
     }
 
     /// Whether the phone key is down, as the phone was last told.
@@ -557,7 +857,7 @@ mod tests {
     #[test]
     fn a_keyboards_key_is_pressed_while_a_person_reaches_it() {
         let mut i = Input::new(&["5", "kb-5"], &[KeyKind::Press; 2], KeyMap::builtin());
-        let five = |i: &mut Input, down| i.pc_key(Code::Digit5, Mods::NONE, down, false);
+        let five = |i: &mut Input, down| i.pc_key(Code::Digit5, Mods::NONE, None, down, false);
         i.set_reached(Some(&[1]));
         assert!(five(&mut i, true));
         assert_eq!(i.keys_down(), [1]);
@@ -749,7 +1049,7 @@ mod tests {
     }
 
     fn keyboard(i: &mut Input, code: Code, down: bool) {
-        assert!(i.pc_key(code, Mods::NONE, down, false));
+        assert!(i.pc_key(code, Mods::NONE, None, down, false));
     }
 
     fn tap(i: &mut Input, code: Code) {

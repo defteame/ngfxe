@@ -4,7 +4,7 @@
 // each a person presses; what becomes of a key the list does not know; the edges' tooltips; and the power key. Where
 // each place is drawn: `./drawn.test.ts`.
 
-import { KEY_FACES } from "@ngfxe/core/key-faces";
+import { EVERY_KEY_FACE, KEY_FACES } from "@ngfxe/core/key-faces";
 import { describe, expect, it } from "vitest";
 
 import { barFace } from "../../test/skins";
@@ -53,6 +53,23 @@ describe.each(KEY_FACES)("the keys of the $title", (face) => {
     const taken = places.flatMap((p) => (p === null ? [] : [placeOrder(p)]));
     expect(new Set(taken).size).toBe(taken.length);
     expect(connectorsOf(face).toSorted((a, b) => a - b)).toEqual(places.flatMap((p, k) => (p === null ? [k] : [])));
+  });
+});
+
+describe("a keyboard's keys", () => {
+  it("show the signs that the phone types with them", () => {
+    const boards = EVERY_KEY_FACE.flatMap((f) => (f.typing ? [{ names: f.names, typing: f.typing }] : []));
+    expect(boards.length).toBeGreaterThan(0);
+    for (const { names, typing } of boards) {
+      for (const { key, alone, shift, third } of typing.keys) {
+        const info = keyInfo(names[key] ?? "");
+        // the space bar shows a bar, a letter its capital alone, and none its accents
+        const letter = /^[a-z]$/.test(alone);
+        const drawn = [info?.label, info?.signs?.shift, info?.signs?.chr];
+        const printed = letter ? [shift, undefined, undefined] : [alone === " " ? "" : alone, shift, third?.[0]];
+        expect(drawn, names[key]).toEqual(printed);
+      }
+    }
   });
 });
 

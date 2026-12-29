@@ -32,12 +32,15 @@ pub mod hold_ms {
 /// What a phone's driver is asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PhoneCmd {
-    /// A PC key went down or up: its W3C code, the modifiers held, the OS's auto-repeat flag.
+    /// A PC key went down or up: its W3C code, the modifiers held, the character it types, the OS's auto-repeat flag.
     Key {
         /// The key.
         code: Code,
         /// The modifiers held.
         mods: Mods,
+        /// The character a press types, for a phone with a keyboard ([`crate::typing`]); `None`: the key counts by its
+        /// place.
+        typed: Option<char>,
         /// Down or up.
         down: bool,
         /// An OS auto-repeat.
