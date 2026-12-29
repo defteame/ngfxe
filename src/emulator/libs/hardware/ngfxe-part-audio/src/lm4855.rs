@@ -30,8 +30,9 @@ pub const SECTION: Leaf = leaf!("lm4855", STATE_VERSION);
 
 /// The bits of a word.
 const BITS: u8 = 8;
-/// The pair's gain at each of the volume's steps, Q16: 1.5 dB a step from -34.5 dB to 12 dB \[D: SNAS164C table 4\].
-const PAIR: [u32; 32] = [
+/// The pair's gain at each of the volume's steps, Q16: 1.5 dB a step from -34.5 dB to 12 dB \[D: SNAS164C table 4\]. A
+/// codec's line inputs have the same steps ([`crate::aic23b`]).
+pub(crate) const STEPS: [u32; 32] = [
     1234, 1467, 1744, 2072, 2463, 2927, 3479, 4135, 4915, 5841, 6942, 8250, 9806, 11_654, 13_851, 16_462, 19_565,
     23_253, 27_636, 32_846, 39_037, 46_396, 55_142, 65_536, 77_890, 92_572, 110_022, 130_762, 155_410, 184_706,
     219_523, 260_904,
@@ -140,7 +141,7 @@ impl Lm4855 {
     /// The gain of the headset's pair at the volume's step, Q16.
     #[must_use]
     pub fn pair_q16(&self) -> u32 {
-        PAIR[usize::from(self.step())]
+        STEPS[usize::from(self.step())]
     }
 
     /// The gain of the input the headset's sides share at the volume's step, Q16.

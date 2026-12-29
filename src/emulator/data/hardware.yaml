@@ -1337,7 +1337,7 @@ items:
       - "ngfxe-node-wd2::devs::Devs"
   - id: "codec-tlv320aic23"
     status: "modelled"
-    model: "ngfxe-part-audio::aic23b: its registers, written over I2C, on the 9500's application engine, and what it plays at the rate they set; it records nothing yet; beside the OMAP5910 it has none, and on the 5510 it is behind the mu4 peer and has no model"
+    model: "ngfxe-part-audio::aic23b: its registers, written over I2C, on the 9500's application engine, what it plays at the rate they set, and its line inputs through the bypass; it records nothing yet; beside the OMAP5910 it has none, and on the 5510 it is behind the mu4 peer and has no model"
     lands_in: null
     code:
       - "ngfxe-parts::audio::TLV320AIC23B"

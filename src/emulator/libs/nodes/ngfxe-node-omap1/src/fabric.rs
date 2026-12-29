@@ -757,7 +757,7 @@ impl Fab {
                 && let Some(frame) = codec.take_in(w.data, w.bits, w.first)
             {
                 let amp = d.amplifier.as_ref().map(|(_, chip)| chip);
-                sound.frame(w.at, period, sound::heard(codec, amp, frame));
+                sound.frame(w.at, period, sound::heard(codec, amp, codec.lines(frame)));
             }
         }
         moved

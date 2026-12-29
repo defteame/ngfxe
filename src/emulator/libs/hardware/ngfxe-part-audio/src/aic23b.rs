@@ -15,14 +15,17 @@
 //! \[S\]. A frame's two words, the left one first, are the ones after its sync, as the DSP format has them (§3.3.1.4,
 //! [`Aic23b::take_in`]); the other formats' pauses between the two are not modelled, nor the port as a slave.
 //!
-//! **What is heard** of the playing converter: the line outputs have it as it is ([`Aic23b::lines`]), the headphone
-//! outputs at their volumes ([`Aic23b::phones`]). A path that is off, muted or without power is silent. Not modelled:
-//! the line inputs, the microphone's input with its side tone, the recording converter, whose words are 0, the
-//! de-emphasis and the wait for a zero crossing (`docs/reference/known-limitations.md`).
+//! **What is heard**: the line outputs have the playing converter's sound as it is ([`Aic23b::lines`]) and, through the
+//! bypass, the line inputs' at their volumes ([`Aic23b::bypass`], §3.2.1, §3.2.5); the headphone outputs have the same at
+//! volumes of their own ([`Aic23b::phones`]). A path that is off, muted or without power is silent. Not modelled: the
+//! microphone's input with its side tone, the recording converter, whose words are 0, the de-emphasis and the wait for
+//! a zero crossing (`docs/reference/known-limitations.md`).
 
 use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_core::{ClockDomain, Effects, Fidelity, Leaf, Rung, leaf};
 use ngfxe_emu_state::Visit;
+
+use crate::lm4855::STEPS;
 
 /// The key a part's model names it by.
 pub const MODEL_KEY: &str = "aic23b";
@@ -65,8 +68,10 @@ pub const REGS: usize = 10;
 /// Their defaults.
 pub const DEFAULTS: [u16; REGS] = [0x097, 0x097, 0x0F9, 0x0F9, 0x00A, 0x008, 0x007, 0x001, 0x020, 0x000];
 
-/// The analogue paths' bit that puts the playing converter on the outputs.
+/// The analogue paths' bit that puts the playing converter on the outputs ...
 const DAC: u16 = 1 << 4;
+/// ... and the one that puts the line inputs there.
+const BYPASS: u16 = 1 << 3;
 /// The digital paths' that mutes it.
 const DACM: u16 = 1 << 3;
 /// What is powered down: the chip ...
@@ -75,8 +80,12 @@ const OFF: u16 = 1 << 7;
 const CLK_OFF: u16 = 1 << 6;
 /// ... its outputs ...
 const OUT_OFF: u16 = 1 << 4;
-/// ... and the playing converter.
+/// ... the playing converter ...
 const DAC_OFF: u16 = 1 << 3;
+/// ... and the line inputs.
+const LINE_OFF: u16 = 1 << 0;
+/// A line input's bit that mutes it.
+const LINE_MUTE: u16 = 1 << 7;
 /// The format's bit that makes the chip the port's master.
 const MASTER: u16 = 1 << 6;
 /// The one that gives the left word to the right side and the right one to the left.
@@ -93,6 +102,10 @@ const VOLUMES: [u32; 20] = [
     130_762, 116_541, 103_868, 92_572, 82_505, 73_533, 65_536, 58_409, 52_057, 46_396, 41_350, 36_854, 32_846, 29_274,
     26_090, 23_253, 20_724, 18_471, 16_462, 14_672,
 ];
+
+/// The full scale of its line inputs and outputs on a supply of 2.8 V, mV rms: 1 V at 3.3 V \[C:doc: §2.2\], and in
+/// proportion to the supply \[S\].
+pub const FULL_SCALE_MV: u32 = 848;
 
 /// The clocks the serial audio port gives out.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -270,6 +283,20 @@ impl Aic23b {
         if self.plays() { frame } else { [0; 2] }
     }
 
+    /// What the line inputs' `inputs`, left and right, add at the line outputs: each side at its own volume, from 12 dB
+    /// at 0x1F down by 1.5 dB a step, while the bypass is on.
+    #[must_use]
+    pub fn bypass(&self, inputs: [i16; 2]) -> [i16; 2] {
+        if self.reg(reg::ANALOG) & BYPASS == 0 || self.reg(reg::POWER_DOWN) & (OFF | OUT_OFF | LINE_OFF) != 0 {
+            return [0; 2];
+        }
+        let at = |x: i16, n| match self.reg(n) {
+            v if v & LINE_MUTE != 0 => 0,
+            v => scaled(x, STEPS[usize::from(v & 0x1F)]),
+        };
+        [at(inputs[0], reg::LINE_LEFT), at(inputs[1], reg::LINE_RIGHT)]
+    }
+
     /// A headphone output's volume, Q16: 0 where it mutes.
     fn volume(&self, n: usize) -> u32 {
         // 0x7F is 6 dB, 0x30 and everything below it silence
@@ -280,15 +307,11 @@ impl Aic23b {
         VOLUMES[below % 20] / 10u32.pow((below / 20) as u32)
     }
 
-    /// The left and right headphone output for the converter's `frame`, by their volumes.
+    /// The left and right headphone output while `lines` stands at the line outputs, by their volumes.
     #[must_use]
-    pub fn phones(&self, frame: [i16; 2]) -> [i16; 2] {
-        let [left, right] = self.lines(frame);
-        let at = |x: i16, n| {
-            let v = i64::from(x) * i64::from(self.volume(n)) + (1 << 15);
-            (v >> 16).clamp(i16::MIN.into(), i16::MAX.into()) as i16
-        };
-        [at(left, reg::PHONE_LEFT), at(right, reg::PHONE_RIGHT)]
+    pub fn phones(&self, lines: [i16; 2]) -> [i16; 2] {
+        let at = |x, n| scaled(x, self.volume(n));
+        [at(lines[0], reg::PHONE_LEFT), at(lines[1], reg::PHONE_RIGHT)]
     }
 
     /// A control word.
@@ -310,6 +333,12 @@ impl Aic23b {
         };
         self.regs[other] = self.regs[other] & !shared | bits & shared;
     }
+}
+
+/// `x` at the volume `q16`, no more than the full scale.
+fn scaled(x: i16, q16: u32) -> i16 {
+    let v = i64::from(x) * i64::from(q16) + (1 << 15);
+    (v >> 16).clamp(i16::MIN.into(), i16::MAX.into()) as i16
 }
 
 impl I2cTarget for Aic23b {
@@ -524,7 +553,7 @@ mod tests {
             let mut c = with(&on);
             send(&mut c, ADDRESS, &word(reg::PHONE_LEFT, v));
             assert_eq!(c.lines([10_000, -10_000]), [10_000, -10_000]);
-            let [left, right] = c.phones([10_000, -10_000]);
+            let [left, right] = c.phones(c.lines([10_000, -10_000]));
             assert_eq!(right, -10_000, "0 dB, its default");
             left
         };
@@ -532,8 +561,8 @@ mod tests {
             [0x79, 0x7F, 0x65, 0x51, 0x31, 0x30, 0x00].map(level),
             [10_000, 19_953, 1_000, 100, 2, 0, 0]
         );
-        assert_eq!(with(&on).phones([i16::MIN, i16::MAX]), [i16::MIN, i16::MAX]);
         let mut c = with(&on);
+        assert_eq!(c.phones([i16::MIN, i16::MAX]), [i16::MIN, i16::MAX]);
         send(&mut c, ADDRESS, &word(reg::PHONE_LEFT, 0x1FF));
         assert_eq!(
             c.phones([20_000, -20_000]),
@@ -557,10 +586,47 @@ mod tests {
             let mut c = with(&on);
             send(&mut c, ADDRESS, &word(n, bits));
             assert_eq!(
-                (c.lines([9; 2]), c.phones([9; 2])),
+                (c.lines([9; 2]), c.phones(c.lines([9; 2]))),
                 ([0; 2], [0; 2]),
                 "{bits:03X} to {n}"
             );
+        }
+    }
+
+    /// The bypass has the line inputs at the outputs, each side at its volume, the playing converter off or on.
+    #[test]
+    fn the_bypass_plays_the_line_inputs() {
+        let on = [
+            (reg::LINE_LEFT, 0x117),
+            (reg::ANALOG, 0x10A),
+            (reg::DIGITAL, 0),
+            (reg::POWER_DOWN, 0x06E),
+        ];
+        let c = with(&on);
+        assert_eq!(c.bypass([10_000, -5_000]), [10_000, -5_000], "0 dB on both sides");
+        assert_eq!(c.lines([9; 2]), [0; 2], "the converter is off");
+        let level = |v: u16| {
+            let mut c = with(&on);
+            send(&mut c, ADDRESS, &word(reg::LINE_RIGHT, v));
+            let [left, right] = c.bypass([10_000, 10_000]);
+            assert_eq!(left, 10_000, "the other side's stays");
+            right
+        };
+        assert_eq!(
+            [0x1F, 0x18, 0x17, 0x10, 0x00, 0x97].map(level),
+            [32_767, 11_885, 10_000, 2_985, 188, 0],
+            "12 dB, 1.5 dB, none, -10.5 dB, -34.5 dB, muted"
+        );
+        for (n, bits) in [
+            (reg::ANALOG, 0x102),
+            (reg::LINE_LEFT, 0x197),
+            (reg::POWER_DOWN, 0x06F),
+            (reg::POWER_DOWN, 0x07E),
+            (reg::POWER_DOWN, 0x0EE),
+        ] {
+            let mut c = with(&on);
+            send(&mut c, ADDRESS, &word(n, bits));
+            assert_eq!(c.bypass([9_000; 2]), [0; 2], "{bits:03X} to {n}");
         }
     }
 

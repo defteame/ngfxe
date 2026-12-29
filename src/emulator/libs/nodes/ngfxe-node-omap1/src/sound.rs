@@ -74,7 +74,7 @@ pub(crate) fn clocks(codec: &Aic23b, port: &Mcbsp) -> Far {
     }
 }
 
-/// What a person hears of `frame` from `codec` with the amplifier `amp` behind it:
+/// What a person hears while `lines` stands at the line outputs of `codec`, with the amplifier `amp` behind it:
 ///
 /// - The loudspeaker plays the left headphone output, at that output's volume; the amplifier's fixed 12 dB on top are
 ///   the loudspeaker's own loudness and not the sound's \[S\].
@@ -83,8 +83,8 @@ pub(crate) fn clocks(codec: &Aic23b, port: &Mcbsp) -> Far {
 /// - While the loudspeaker plays, it alone is heard: both on play the same \[S\].
 ///
 /// With no amplifier the headphone outputs are heard.
-pub(crate) fn heard(codec: &Aic23b, amp: Option<&Lm4855>, frame: [i16; 2]) -> [i16; 2] {
-    let phones = codec.phones(frame);
+pub(crate) fn heard(codec: &Aic23b, amp: Option<&Lm4855>, lines: [i16; 2]) -> [i16; 2] {
+    let phones = codec.phones(lines);
     let Some(amp) = amp else { return phones };
     let paths = amp.paths();
     if paths.loudspeaker {
@@ -92,7 +92,7 @@ pub(crate) fn heard(codec: &Aic23b, amp: Option<&Lm4855>, frame: [i16; 2]) -> [i
     }
     let by = |on: bool, gain: u32| if on { i64::from(gain) } else { 0 };
     let shared = i64::from(phones[0]) * by(paths.headset, amp.headset_q16());
-    codec.lines(frame).map(|x| {
+    lines.map(|x| {
         let v = i64::from(x) * by(paths.pair, amp.pair_q16()) + shared + (1 << 15);
         (v >> 16).clamp(i16::MIN.into(), i16::MAX.into()) as i16
     })
