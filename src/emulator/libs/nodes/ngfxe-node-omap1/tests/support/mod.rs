@@ -9,7 +9,7 @@
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{
     Attach, Board, ClockGraph, Endpoint, Ev, Fact, Fitment, HallSwitchPart, Key, KeyWire, Keypad, LcdView, Link,
-    LinkKind, Node, PanelPart, Part, PartRef, ResolvedNode, TouchFilm,
+    LinkKind, Node, PanelPart, Part, PartRef, ResistorPart, ResolvedNode, TouchFilm,
 };
 use ngfxe_emu_core::Time;
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
@@ -186,6 +186,17 @@ pub(crate) fn door_node_of(start: Start) -> Omap1Node {
     let mpuio = Fact::c(7, "ngfxe:a test's part");
     let node = ape_with(PartRef::HallSwitch(&SWITCH), Omap1Point::DoorSwitch { mpuio });
     built(board_of(node), start, LaidMedia::default()).unwrap()
+}
+
+/// The same node on a board with a resistor that pulls GPIO line `gpio` up.
+pub(crate) fn pulled_node_of(start: Start, gpio: u8) -> Result<Omap1Node, NodeRefusal> {
+    static RESISTOR: ResistorPart = ResistorPart {
+        name: "a test's resistor",
+        ohms: Fact::Unknown(UNREAD),
+    };
+    let gpio = Fact::c(gpio, "ngfxe:a test's part");
+    let node = ape_with(PartRef::Resistor(&RESISTOR), Omap1Point::PullUp { gpio });
+    built(board_of(node), start, LaidMedia::default())
 }
 
 /// The same node on a board with the 9500's memory card slot, `media` laid.

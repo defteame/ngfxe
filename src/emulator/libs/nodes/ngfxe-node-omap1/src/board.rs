@@ -8,6 +8,7 @@ use alloc::string::{String, ToString};
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{Attach, Endpoint, Fact, LinkKind, Part, PartRef, ResolvedNode};
 use ngfxe_emu_core::build::NodeRefusal;
+use ngfxe_ip_omap::omap1::latches::gpio_pull;
 use ngfxe_part_audio::{aic23b, lm4855};
 use ngfxe_part_camera::tcm8100;
 use ngfxe_part_display::LcdView;
@@ -42,6 +43,8 @@ pub struct BoardFacts {
     pub card_supply: Option<u8>,
     /// The MPUIO line of the switch at the battery's door; `None` when the board has none.
     pub door: Option<u8>,
+    /// The GPIO lines a resistor pulls up, a bit each.
+    pub pulled_up: u16,
     /// The display on the LCD controller; `None` when the board has none.
     pub scanned: Option<ScreenFacts>,
     /// The display on the MicroWire alone; `None` when the board has none.
@@ -137,6 +140,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut camera = None;
     let mut card_supply = None;
     let mut door = None;
+    let mut pulled_up = 0;
     let mut scanned = None;
     let mut serial = None;
     let mut film = None;
@@ -219,6 +223,10 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                     }
                     continue;
                 }
+                Omap1Point::PullUp { gpio } => {
+                    pulled_up |= 1 << pull_up(part, gpio)?;
+                    continue;
+                }
                 Omap1Point::Touch { .. } => {
                     if film.replace((part, point)).is_some() {
                         return Err(err("two touch controllers on the board"));
@@ -267,6 +275,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         camera,
         card_supply,
         door,
+        pulled_up,
         scanned,
         serial,
         touch: film.map(|(p, at)| touch(p, at, scanned, serial)).transpose()?,
@@ -438,6 +447,21 @@ fn door_line(part: &Part, mpuio: &Fact<u8>) -> Result<u8, NodeRefusal> {
         .map_err(|m| err(m.to_string()))?;
     if line >= 16 {
         return Err(err(format!("{}: no line MPUIO{line} on the chip", chip.name)));
+    }
+    Ok(line)
+}
+
+/// The GPIO line the resistor `part` pulls up, at `gpio`.
+fn pull_up(part: &Part, gpio: &Fact<u8>) -> Result<u8, NodeRefusal> {
+    let Some(PartRef::Resistor(r)) = part.fit.default_part() else {
+        return Err(err("the part that pulls a line up is no resistor"));
+    };
+    let line = gpio.require("the line of a pull-up").map_err(|m| err(m.to_string()))?;
+    if gpio_pull(line).is_none() {
+        return Err(err(format!(
+            "{}: the pull the chip has on GPIO{line} has no model",
+            r.name
+        )));
     }
     Ok(line)
 }

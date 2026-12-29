@@ -1283,8 +1283,8 @@ fn a_program_hears_the_keys_and_the_lid() {
     assert_eq!(play(ms(40)), play(Time(ms(1).0 / 7)));
 }
 
-/// The switch at the battery's door is a pin, low while the door is closed, as it is at the start. A program sees its
-/// level and hears it open, once for each time it moves. A board without the switch has no door to move.
+/// The switch at the battery's door is a pin, high while the door is closed, as it is at the start. A program sees its
+/// level and hears it close, once for each time it moves. A board without the switch has no door to move.
 #[test]
 fn a_program_hears_the_battery_s_door() {
     const PIN: u32 = 1 << 7;
@@ -1303,10 +1303,10 @@ fn a_program_hears_the_battery_s_door() {
     let mut n = support::door_node_of(start);
     let door = |position| Input::Switch { id: DOOR, position };
     run(&mut n, ms(2));
-    assert_eq!((word(&n, RESULT), word(&n, RESULT + 4)), (0, 0), "closed");
+    assert_eq!((word(&n, RESULT), word(&n, RESULT + 4)), (PIN, 0), "closed");
     assert_eq!((n.switch(DOOR), n.switch(LID)), (Some(0), None));
     assert_eq!(n.input(&door(0)), Applied::Nothing);
-    for (position, how, pins, t) in [(1, "opened", PIN, 4), (0, "closed", 0, 6)] {
+    for (position, how, seen, t) in [(1, "opened", (0, 0), 4), (0, "closed", (PIN, PIN), 6)] {
         let Applied::Done { line: Some(line) } = n.input(&door(position)) else {
             panic!("the door moves")
         };
@@ -1314,9 +1314,40 @@ fn a_program_hears_the_battery_s_door() {
         assert_eq!(n.switch(DOOR), Some(position));
         assert_eq!(n.input(&door(position)), Applied::Nothing);
         run(&mut n, ms(t));
-        assert_eq!((word(&n, RESULT), word(&n, RESULT + 4)), (pins, PIN), "{how}");
+        assert_eq!((word(&n, RESULT), word(&n, RESULT + 4)), seen, "{how}");
     }
     assert_eq!(ticking().input(&door(1)), Applied::Unsupported);
+}
+
+/// A line the board pulls up is high while the chip's own pull on it is off, and low while it is on, as after a reset.
+#[test]
+fn a_line_the_board_pulls_up_is_high_once_the_chip_lets_it_go() {
+    const LINE: u8 = 11;
+    let mut a = Asm::default();
+    a.load(2, RESULT).load(6, gpio::BASE).load(7, latches::CONFIG.base);
+    a.ldrh(3, 6, gpio::DATA_INPUT).str(3, 2, 0);
+    a.load(12, 1 << 4).str(12, 7, latches::PULL_DWN_CTRL_1);
+    a.load(12, latches::NATIVE).str(12, 7, latches::COMP_MODE_CTRL_0);
+    a.ldrh(3, 6, gpio::DATA_INPUT).str(3, 2, 4);
+    a.load(12, !(1 << 4)).str(12, 7, latches::PULL_DWN_CTRL_1);
+    a.ldrh(3, 6, gpio::DATA_INPUT).str(3, 2, 8);
+    let done = a.here();
+    a.branch(14, done);
+    let start = Start {
+        pieces: vec![(CODE, bytes(&a.done()))],
+        entry: CODE,
+        ..Start::default()
+    };
+    let mut n = support::pulled_node_of(start.clone(), LINE).unwrap();
+    run(&mut n, ms(2));
+    assert_eq!([0, 4, 8].map(|at| word(&n, RESULT + at)), [0, 1 << LINE, 0]);
+    let Err(refused) = support::pulled_node_of(start, 9) else {
+        panic!("GPIO9's pull has a model")
+    };
+    assert_eq!(
+        refused.0,
+        "a test's resistor: the pull the chip has on GPIO9 has no model"
+    );
 }
 
 /// A program that reads a touch screen as the 7710's driver does \[C:fw: `exyin.dll`, 4.10.0\]: when the pen line falls,

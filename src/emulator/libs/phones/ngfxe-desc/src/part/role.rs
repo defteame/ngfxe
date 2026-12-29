@@ -60,4 +60,6 @@ pub enum Role {
     Touch,
     /// The line of a switch at a door or a lid.
     Switch,
+    /// A line a resistor holds.
+    Pull,
 }

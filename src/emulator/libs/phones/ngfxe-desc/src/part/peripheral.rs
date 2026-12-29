@@ -141,6 +141,15 @@ pub struct HallSwitchPart {
     pub nokia_code: Fact<u32>,
 }
 
+/// A resistor that holds a line at a level while nothing drives it.
+#[derive(Clone, Copy, Debug)]
+pub struct ResistorPart {
+    /// The parts list's name for it.
+    pub name: &'static str,
+    /// Its resistance in ohms.
+    pub ohms: Fact<u32>,
+}
+
 // The machine digest's entries (`crate::digest`).
 
 digest_fields!(IrPart { name => "name", nokia_code => "nokia-code" });
@@ -172,3 +181,5 @@ digest_fields!(TouchControllerPart { name => "name", nokia_code => "nokia-code",
 digest_fields!(TouchFilm { left => "left", right => "right", top => "top", bottom => "bottom" });
 
 digest_fields!(HallSwitchPart { name => "name", nokia_code => "nokia-code" });
+
+digest_fields!(ResistorPart { name => "name", ohms => "ohms" });

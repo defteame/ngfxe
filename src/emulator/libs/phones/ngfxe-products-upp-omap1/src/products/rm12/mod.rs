@@ -364,22 +364,38 @@ static N5200: Part = Part {
     )),
 };
 
-/// N4423, the switch at the battery door, whose magnet holds its output low: how the engine learns that the card may go.
-/// The card itself has no detect line.
+/// N4423, the switch at the battery door, whose output is high while the door's magnet is at it: how the engine learns
+/// that the card may go. The card itself has no detect line.
+///
+/// The schematics' note says the opposite, 0 V for a closed door. The switch's PRG input, which they draw at ground,
+/// turns its output about.
 static N4423: Part = Part {
     refdes: Fact::c("N4423", parts_list!("21")),
     fit: Fitment::One(PartRef::HallSwitch(&omap1::TLE4917)),
     attach: &[Attach::Omap1(Omap1Point::DoorSwitch {
         mpuio: Fact::c(
             7,
-            "doc:rm12/Schematics_4.0 p. 7 (ball V10); survey:7710 (the software, 4.10.0: its battery and charging \
-             server's bcs.dll reads MPUIO 7, low for a closed door) [C:fw]",
+            "doc:rm12/Schematics_4.0 p. 7 (ball V10); survey:7710 (the software, 4.10.0: its bcs.dll reads MPUIO 7, \
+             and its ECust.dll takes a card for present only while that is high) [C:fw]",
         ),
     })],
-    ev: Ev::c(folder!(
-        "parts.sensors: 'magnet in the battery cover, pull-up R4449 to V28, 0 V = closed, 2.8 V = open, output to OMAP \
-         pin V10' (doc:rm12/Iss1/06-rm-12-troubleshooting p. 72)"
-    )),
+    ev: Ev::c(
+        "doc:rm12/Iss1/06-rm-12-troubleshooting p. 72 (0 V at pin 3 with the battery cover removed, 2.78 V with the \
+         magnet); doc:rm12/Schematics_4.0 p. 7 (R4449 to V28; PRG at ground)",
+    ),
+};
+
+/// R4448, which pulls GPIO 11 up and is all the board has on that line: the software takes a low line for no card.
+static R4448: Part = Part {
+    refdes: Fact::c("R4448", parts_list!("24")),
+    fit: Fitment::One(PartRef::Resistor(&omap1::RESISTOR_100K)),
+    attach: &[Attach::Omap1(Omap1Point::PullUp {
+        gpio: Fact::c(11, "doc:rm12/Schematics_4.0 p. 7"),
+    })],
+    ev: Ev::c(
+        "doc:rm12/Schematics_4.0 p. 7 (GPIO11 to V28 through R4448); survey:7710 (the software, 4.10.0: its ECust.dll \
+         takes a card for present only while GPIO 11 is high) [C:fw]",
+    ),
 };
 
 /// The application engine: HELEN V1 OMAP1510. Its rails are discrete regulators the modem's UEM enables, so it lists no
@@ -388,7 +404,7 @@ pub static APE: Node = Node {
     id: "ape",
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
-    parts: &[&D5000, &D5080, &LCD, &N4400, &N4100, &N5200, &N4423],
+    parts: &[&D5000, &D5080, &LCD, &N4400, &N4100, &N5200, &N4423, &R4448],
     links: &[],
     lights: &[],
 };

@@ -227,8 +227,8 @@ mod tests {
     }
 
     /// The 7710's board as its folder and its software read: one display, its commands on the uWire's chip select 3, its
-    /// reset on GPIO 13; the touch screen on chip select 0; the DiskOnChip's interrupt unwired; the door's switch; the
-    /// display's and the keys' lights on one output; the tuner on the modem.
+    /// reset on GPIO 13; the touch screen on chip select 0; the DiskOnChip's interrupt unwired; the door's switch and the
+    /// line pulled up; the display's and the keys' lights on one output; the tuner on the modem.
     #[test]
     fn the_7710_carries_its_folder_s_facts() {
         let displays = |n: &Node| n.roles().filter(|(_, r)| matches!(r, Role::Display { .. })).count();
@@ -251,6 +251,10 @@ mod tests {
         assert!(matches!(
             at(6),
             Attach::Omap1(Omap1Point::DoorSwitch { mpuio }) if mpuio.value() == Some(7)
+        ));
+        assert!(matches!(
+            at(7),
+            Attach::Omap1(Omap1Point::PullUp { gpio }) if gpio.value() == Some(11)
         ));
         let Some(CompanionSetup::Uem(uem)) = rm12::CMT.companion().map(|c| c.setup) else {
             panic!("the modem's UEM setup")

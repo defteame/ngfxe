@@ -109,8 +109,12 @@ impl Omap1Builder {
         });
         devs.keyboard_lines = facts.keyboard;
         devs.wlan = facts.wlan.map(|lines| Box::new(Wlan::new(lines)));
-        // closed: its line low, as every pin is that nobody drives
         devs.door = facts.door.map(u32::from);
+        // closed
+        if let Some(pin) = devs.door {
+            devs.mpuio.stands(pin, true);
+        }
+        devs.pulled_up = facts.pulled_up;
         devs.camera = facts
             .camera
             .zip(knobs.camera.clone())

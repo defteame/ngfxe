@@ -11,7 +11,7 @@ use ngfxe_desc::soc::omap1::Omap1RevFacts;
 use ngfxe_desc::{
     CellSize, CoreFacts, CoreIds, CoreKind, DspBody, DspFacts, DspKind, DspProgramHome, DspRole, DspRom, Endian, Ev,
     Fact, HallSwitchPart, KeyControllerPart, MemPackage, ModelKey, NandKind, NandPart, OmapSubsystemFacts, PanelPart,
-    RamDie, RamKind, SiliconRev, SocFacts, SocKind, TouchControllerPart,
+    RamDie, RamKind, ResistorPart, SiliconRev, SocFacts, SocKind, TouchControllerPart,
 };
 
 /// The matrix row the facts below are read from.
@@ -239,6 +239,12 @@ pub static TSC2046_4346197: TouchControllerPart = TouchControllerPart {
 pub static TLE4917: HallSwitchPart = HallSwitchPart {
     name: "HALL IC SWITCH TLE4917",
     nokia_code: Fact::c(4_341_087, ape_touch_spares!("(N4423)")),
+};
+
+/// A resistor of the 7710's list, 5 % at 63 mW.
+pub static RESISTOR_100K: ResistorPart = ResistorPart {
+    name: "RESISTOR 100K 5% 63MW",
+    ohms: Fact::c(100_000, ape_touch_manual!("02", "partslist p. 24")),
 };
 
 /// The keyboard's controller, a COP8TAC9 whose flash holds Nokia's program, on the keyboard's own board. A mask-ROM

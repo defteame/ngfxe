@@ -197,6 +197,8 @@ pub struct Devs {
     pub wlan: Option<Box<Wlan>>,
     /// The MPUIO line the battery door's switch is on, where the board has one.
     pub door: Option<u32>,
+    /// The GPIO lines the board pulls up, a bit each.
+    pub pulled_up: u16,
     /// What the node last told the board's other node ([`crate::links`]), where the board has one.
     pub links: Option<Box<Links>>,
     /// What answers the other blocks.
@@ -324,6 +326,7 @@ impl Devs {
             keyboard_lines: None,
             wlan: None,
             door: None,
+            pulled_up: 0,
             links: None,
             catch: CatchAll::new(),
             asked: Asked::default(),

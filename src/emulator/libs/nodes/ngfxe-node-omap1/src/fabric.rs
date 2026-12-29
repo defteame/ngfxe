@@ -38,7 +38,7 @@ use crate::devs::{Devs, Sink};
 use crate::dsp_bus::Pages;
 use crate::dsp_run::{self, Core};
 use crate::images;
-use crate::keys::reset_pulled;
+use crate::keys::pulled_down;
 use crate::links::{self, Links};
 use crate::map::{CONFIG, DSP_CLKM, MPUI};
 use crate::screens::Picture;
@@ -562,6 +562,7 @@ impl Fab {
         sent |= d.slot.turn(&mut d.mmc, &d.gpio, &mut self.cx.fx);
         sent |= self.doc_line();
         sent |= self.key_lines();
+        sent |= self.pull_ups();
         sent |= self.pen_line();
         sent |= self.wlan_lines();
         for _ in 0..self.d.lcd.take_frames().ended {
@@ -708,13 +709,27 @@ impl Fab {
         let (Some(k), Some(lines)) = (&mut d.keyboard, d.keyboard_lines) else {
             return false;
         };
-        let pulled = reset_pulled(&d.kept[CONFIG]);
+        let pulled = pulled_down(&d.kept[CONFIG], lines.reset_gpio);
         let released = d.gpio.driven(u32::from(lines.reset_gpio)).unwrap_or(!pulled);
         let moved = k.reset(released, now);
         let pin = u32::from(lines.irq_mpuio);
         let asked = d.mpuio.input >> pin & 1 != 0;
         d.mpuio.drive(pin, k.asks(), now, fx);
         moved || asked != k.asks()
+    }
+
+    /// The GPIO lines the board pulls up, each high while the chip's own pull on it is off. Whether one moved.
+    fn pull_ups(&mut self) -> bool {
+        let d = &mut *self.d;
+        let (mut left, mut moved) = (d.pulled_up, false);
+        while left != 0 {
+            let line = left.trailing_zeros();
+            left &= left - 1;
+            let high = !pulled_down(&d.kept[CONFIG], line as u8);
+            moved |= d.gpio.held(line) != high;
+            d.gpio.drive(line, high, &mut self.cx.fx);
+        }
+        moved
     }
 
     /// The DiskOnChip's interrupt output, low while it asks, at its GPIO line. Whether it moved.

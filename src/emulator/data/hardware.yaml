@@ -1396,11 +1396,12 @@ items:
       later: "a core only if a dump of its program appears"
   - id: "hall-sensor"
     status: "modelled"
-    model: "a switch, not a sensor model: the lid's of the 9500 is read by the keyboard's controller (ngfxe-part-input::cop8); at the 7710's battery door its output is on a pin of the OMAP1510 (ngfxe-node-omap1). A lid's or a slide's on another node is not written"
+    model: "a switch, not a sensor model: the lid's of the 9500 is read by the keyboard's controller (ngfxe-part-input::cop8); at the 7710's battery door its output is on a pin of the OMAP1510 (ngfxe-node-omap1), and a resistor holds up the line that is read with it. A lid's or a slide's on another node is not written"
     lands_in: null
     crate: "ngfxe-part-input"
     code:
       - "ngfxe-parts::omap1::TLE4917"
+      - "ngfxe-parts::omap1::RESISTOR_100K"
   - id: "accelerometer"
     status: "part-model"
     model: null

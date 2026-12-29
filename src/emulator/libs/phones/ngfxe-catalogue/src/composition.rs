@@ -35,6 +35,7 @@ fn same_part(a: &PartRef, b: &PartRef) -> bool {
         PartRef::KeyController(x) => matches!(b, PartRef::KeyController(y) if eq(*x, *y)),
         PartRef::TouchController(x) => matches!(b, PartRef::TouchController(y) if eq(*x, *y)),
         PartRef::HallSwitch(x) => matches!(b, PartRef::HallSwitch(y) if eq(*x, *y)),
+        PartRef::Resistor(x) => matches!(b, PartRef::Resistor(y) if eq(*x, *y)),
     }
 }
 

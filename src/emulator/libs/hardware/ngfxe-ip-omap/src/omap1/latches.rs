@@ -98,6 +98,19 @@ pub const COMP_MODE_CTRL_0: u32 = 0x0C;
 pub const NATIVE: u32 = 0x0000_EAEF;
 /// `PULL_DWN_CTRL_1`'s offset in [`CONFIG`]: a 1 turns a pin's pull-down off \[C:doc: SPRU671 table 96\].
 pub const PULL_DWN_CTRL_1: u32 = 0x44;
+
+/// `PULL_DWN_CTRL_1`'s bit of GPIO line `line`; `None` for a line whose pull is another register's \[C:doc: SPRU671
+/// table 96\].
+#[must_use]
+pub const fn gpio_pull(line: u8) -> Option<u32> {
+    Some(match line {
+        0..=4 => 11 - line as u32,
+        6 => 6,
+        7 => 5,
+        11..=15 => 15 - line as u32,
+        _ => return None,
+    })
+}
 /// `MOD_CONF_CTRL_0`'s offset in [`CONFIG`].
 pub const MOD_CONF_CTRL_0: u32 = 0x80;
 

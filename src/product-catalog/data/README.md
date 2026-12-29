@@ -143,7 +143,7 @@ How much of the schema the documents and the images fill, cell by cell:
 | Firmware | 5008 | 4988 | 0 | 20 |
 | **all** | 34673 | 22978 | 1415 | 11695 |
 
-46820 statements in all. A cell is unknown when it holds nothing but `[U]` statements. The firmware section's cells beyond the census's and the record's are there only for the product types whose builds the census read.
+46821 statements in all. A cell is unknown when it holds nothing but `[U]` statements. The firmware section's cells beyond the census's and the record's are there only for the product types whose builds the census read.
 <!-- @generated end products-coverage -->
 
 ## Corrections to the record

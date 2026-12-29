@@ -19,8 +19,9 @@
 //!
 //! **The lid** ([`LID`]) is the controller's to tell. A board starts with it open \[S\].
 //!
-//! **The battery's door** ([`DOOR`]) has a switch on an MPUIO pin, low while the door is closed \[C:doc: the 7710's
-//! schematic; C:fw: its software takes a low pin for a closed door\]. A board starts with it closed.
+//! **The battery's door** ([`DOOR`]) has a switch on an MPUIO pin, high while the door is closed \[C:doc: the 7710's
+//! service manual, whose switch reads 2.78 V with the door's magnet; C:fw: its software takes a high pin for a closed
+//! door\]. A board starts with it closed.
 //!
 //! **The touch screen** (`ngfxe_part_input::tsc2046`) is the node's one pointer surface, [`GLASS`], in the pixels of
 //! the display on the LCD controller; it follows one contact.
@@ -33,7 +34,7 @@ use ngfxe_desc::{KeyWire, ResolvedNode};
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::surface::{Applied, Input};
 use ngfxe_emu_state::Visit;
-use ngfxe_ip_omap::omap1::latches::{COMP_MODE_CTRL_0, Latches, NATIVE, PULL_DWN_CTRL_1};
+use ngfxe_ip_omap::omap1::latches::{COMP_MODE_CTRL_0, Latches, NATIVE, PULL_DWN_CTRL_1, gpio_pull};
 
 use crate::Omap1Node;
 use crate::board::BoardFacts;
@@ -46,10 +47,8 @@ pub const DOOR: u16 = 1;
 /// The touch screen's number among the node's pointer surfaces ([`Input::Pointer`]).
 pub const GLASS: u8 = 0;
 
-/// The GPIO line the chip's pull [`RESET_PULL_OFF`] is on.
+/// The GPIO line on the reset input of a keyboard's controller.
 pub(crate) const RESET_PIN: u8 = 14;
-/// `PULL_DWN_CTRL_1`'s bit that turns GPIO 14's pull off.
-const RESET_PULL_OFF: u32 = 1 << 1;
 
 /// The columns and the rows the chip has.
 const LINES: usize = 8;
@@ -104,9 +103,11 @@ impl Matrix {
     }
 }
 
-/// Whether the chip's own pull holds the controller's reset line low.
-pub(crate) fn reset_pulled(config: &Latches) -> bool {
-    config.get(COMP_MODE_CTRL_0) != NATIVE || config.get(PULL_DWN_CTRL_1) & RESET_PULL_OFF == 0
+/// Whether the chip's own pull holds GPIO line `line` low while nothing drives it. A resistor of the board's gives way
+/// to it \[D: 20 µA through 100 kOhm drop 2 V of the line's 2.8 V\].
+pub(crate) fn pulled_down(config: &Latches, line: u8) -> bool {
+    let off = |bit| config.get(PULL_DWN_CTRL_1) >> bit & 1 != 0;
+    config.get(COMP_MODE_CTRL_0) != NATIVE || !gpio_pull(line).is_some_and(off)
 }
 
 /// The board's keys on node `n`, whose facts are `facts`: each key's index in the board's set with its wire.
@@ -192,8 +193,8 @@ impl Omap1Node {
                 };
                 any = true;
                 let open = position != 0;
-                if (d.mpuio.input >> pin & 1 != 0) != open {
-                    d.mpuio.drive(pin, open, now, &mut f.cx.fx);
+                if (d.mpuio.input >> pin & 1 == 0) != open {
+                    d.mpuio.drive(pin, !open, now, &mut f.cx.fx);
                     line = Some(format!("KEY       step {steps} battery door {}", moved_to(open)));
                 }
             }
@@ -235,7 +236,7 @@ impl Omap1Node {
         let d = &self.fab().d;
         match id {
             LID => d.keyboard.as_ref().map(|k| u8::from(k.lid_open())),
-            DOOR => d.door.map(|pin| u8::from(d.mpuio.input >> pin & 1 != 0)),
+            DOOR => d.door.map(|pin| u8::from(d.mpuio.input >> pin & 1 == 0)),
             _ => None,
         }
     }

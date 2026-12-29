@@ -53,7 +53,7 @@ use ngfxe_desc::{
 };
 use ngfxe_desc::{
     AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, HallSwitchPart, KeyControllerPart, MmcInterfacePart,
-    TouchControllerPart, UsbControllerPart, UsbTransceiverPart, WlanPart,
+    ResistorPart, TouchControllerPart, UsbControllerPart, UsbTransceiverPart, WlanPart,
 };
 
 #[derive(Default)]
@@ -1378,6 +1378,7 @@ impl Walker {
                 self.fact(&format!("{what}.touch.film"), film);
             }
             Omap1Point::DoorSwitch { mpuio } => self.fact(&format!("{what}.door_switch.mpuio"), mpuio),
+            Omap1Point::PullUp { gpio } => self.fact(&format!("{what}.pull_up.gpio"), gpio),
             Omap1Point::Emiff | Omap1Point::Nand => {}
         }
     }
@@ -1425,6 +1426,11 @@ impl Walker {
     fn hall_switch(&mut self, what: &str, x: &HallSwitchPart) {
         let HallSwitchPart { name: _, nokia_code } = x;
         self.fact(&format!("{what}.hall_switch.nokia_code"), nokia_code);
+    }
+
+    fn resistor(&mut self, what: &str, x: &ResistorPart) {
+        let ResistorPart { name: _, ohms } = x;
+        self.fact(&format!("{what}.resistor.ohms"), ohms);
     }
 
     fn part_ref(&mut self, what: &str, p: &PartRef) {
@@ -1681,6 +1687,7 @@ impl Walker {
             PartRef::KeyController(x) => self.key_controller(what, x),
             PartRef::TouchController(x) => self.touch_controller(what, x),
             PartRef::HallSwitch(x) => self.hall_switch(what, x),
+            PartRef::Resistor(x) => self.resistor(what, x),
         }
     }
 

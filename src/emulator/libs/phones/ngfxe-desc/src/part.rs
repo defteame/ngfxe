@@ -25,8 +25,8 @@ pub use eeprom::EepromPart;
 pub use mem::{JedecId, MemPackage, NorDie, NorGeometry, NorRegion, NorTiming, RamDie, RamKind};
 pub use nand::{NandKind, NandPart};
 pub use peripheral::{
-    BluetoothPart, CompassPart, FmPart, HallSwitchPart, IrPart, KeyControllerPart, TouchControllerPart, TouchFilm,
-    UsbControllerPart, UsbTransceiverPart, WlanPart,
+    BluetoothPart, CompassPart, FmPart, HallSwitchPart, IrPart, KeyControllerPart, ResistorPart, TouchControllerPart,
+    TouchFilm, UsbControllerPart, UsbTransceiverPart, WlanPart,
 };
 pub use power::{BatteryPack, ChargerPart, CurrentGaugePart, MmcInterfacePart};
 pub use rf::RfPart;
@@ -98,6 +98,8 @@ pub enum PartRef {
     TouchController(&'static TouchControllerPart),
     /// A Hall switch.
     HallSwitch(&'static HallSwitchPart),
+    /// A resistor.
+    Resistor(&'static ResistorPart),
 }
 
 /// What is fitted at a position. Which alternative a handset carries is per-handset state (L10); the descriptor lists
@@ -351,6 +353,10 @@ impl DigestRecord for PartRef {
             }
             PartRef::HallSwitch(p) => {
                 w.variant("hall-switch");
+                p.entries(w);
+            }
+            PartRef::Resistor(p) => {
+                w.variant("resistor");
                 p.entries(w);
             }
         }

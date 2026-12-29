@@ -52,7 +52,8 @@ pub const fn part_id(p: &PartRef) -> Option<&'static str> {
         | PartRef::Amplifier(_)
         | PartRef::KeyController(_)
         | PartRef::TouchController(_)
-        | PartRef::HallSwitch(_) => None,
+        | PartRef::HallSwitch(_)
+        | PartRef::Resistor(_) => None,
     }
 }
 

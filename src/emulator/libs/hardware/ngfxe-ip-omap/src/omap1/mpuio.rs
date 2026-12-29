@@ -188,6 +188,17 @@ impl Mpuio {
         m
     }
 
+    /// The board has held pin `pin` at `level` since before the power came: no change to debounce.
+    pub const fn stands(&mut self, pin: u32, level: bool) {
+        let bit = 1u16 << (pin & 15);
+        if level {
+            self.input |= bit;
+        } else {
+            self.input &= !bit;
+        }
+        self.settled = self.settled & !bit | self.input & bit;
+    }
+
     /// The board drives pin `pin` to `level` at `t`.
     pub fn drive(&mut self, pin: u32, level: bool, t: Time, fx: &mut Effects) {
         self.catch_up(t, fx);
