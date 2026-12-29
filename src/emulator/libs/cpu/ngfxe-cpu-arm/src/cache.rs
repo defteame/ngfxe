@@ -130,6 +130,14 @@ pub trait Caches: Clone + Default + Visit + 'static {
         let _ = f;
     }
 
+    /// The fetch or read `what` at `mva`, made here where all it moves is which of its set's lines was used last: it
+    /// costs nothing, and is ready from here on. `false`: nothing is made, and the calls below are for it.
+    #[inline(always)]
+    fn turned(&mut self, what: Use, mva: u32) -> bool {
+        let _ = (what, mva);
+        false
+    }
+
     /// An instruction's fetch from the line of `mva`: what it asks outside, or `None` where the line is held.
     fn fetch(&mut self, mva: u32) -> Option<Outside>;
 
@@ -430,6 +438,28 @@ impl Caches for Ti925tCaches {
 
     fn changes(&mut self, f: &mut dyn FnMut(usize, u32)) {
         self.ready.changes(f);
+    }
+
+    #[inline]
+    fn turned(&mut self, what: Use, mva: u32) -> bool {
+        match what {
+            Use::Fetch => {
+                let held = self.fetches_lines() && self.tlbs[Side::Code as usize].holds(mva) && self.code.hit(mva);
+                if held {
+                    self.ready.set(Use::Fetch, mva);
+                }
+                held
+            }
+            Use::Load => {
+                let held = self.data_on() && self.tlbs[Side::Data as usize].holds(mva) && self.data.hit(mva);
+                if held {
+                    self.ready.used(mva);
+                }
+                held
+            }
+            // whether the line keeps a write is its page's to say
+            Use::Store => false,
+        }
     }
 
     #[inline]
@@ -755,6 +785,7 @@ mod tests {
         let mask = |mva: u32| [0xFFF, 0xFFFF, 0x3FF, 0xFFF, 0xFFF][(mva >> 16) as usize % 5];
         let mut c = on(ON);
         let (mut copy, mut hits, mut last) = (vec![0; READY_WORDS], [0u32; 3], 0);
+        let mut turns = [0u32; 3];
         for turn in 0..200_000u32 {
             // the line met last, or one of eighty small pages, a few lines of each, some of one set
             let line = match any(2) {
@@ -766,6 +797,9 @@ mod tests {
             let what = [Use::Fetch, Use::Load, Use::Store][any(3) as usize];
             let ready = c.ready(what, mva);
             let before = ready.then(|| c.clone());
+            let mut short = c.clone();
+            let turned = short.turned(what, mva);
+            assert!(turned || short == c, "{turn}: {what:?} at {mva:#x}");
             let side = if what == Use::Fetch { Side::Code } else { Side::Data };
             if !c.translated(side, mva) {
                 c.walked(side, mva, mask(mva));
@@ -775,6 +809,11 @@ mod tests {
                 Use::Load => c.serves(mva) || c.load(mva, mva, bits(mva)) == Load::Single,
                 Use::Store => c.store(mva, bits(mva)) == Store::Held,
             };
+            if turned {
+                assert!(held && short == c, "{turn}: {what:?} at {mva:#x}");
+                assert_eq!(short.ready_words(), c.ready_words(), "{turn}: {what:?} at {mva:#x}");
+                turns[what as usize] += u32::from(!ready);
+            }
             if let Some(b) = before {
                 assert!(held && b == c, "{turn}: {what:?} at {mva:#x}");
                 hits[what as usize] += 1;
@@ -811,5 +850,6 @@ mod tests {
             }
         }
         assert!(hits.iter().all(|h| *h > 1000), "{hits:?}");
+        assert!(turns[..2].iter().all(|t| *t > 500) && turns[2] == 0, "{turns:?}");
     }
 }

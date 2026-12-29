@@ -189,6 +189,10 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         self.stall = 0;
         let privileged = self.privileged();
         if what == Use::Fetch {
+            if self.caches.turned(what, self.mmu.modified(va)) {
+                self.run.since = since;
+                return 0;
+            }
             // the walk, where the MMU holds no entry yet, as the window's would have made it
             if let Ok(page) = self.mmu.fetch(bus, va, privileged) {
                 self.code_waits(bus, va, page.pa_of(va).wrapping_sub(va));
@@ -197,8 +201,9 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             let write = what == Use::Store;
             for k in 0..words {
                 let va = va.wrapping_add(4 * k);
+                let mva = self.mmu.modified(va);
                 // the other words of a line just asked for: its page is held too
-                if self.caches.ready(what, self.mmu.modified(va)) {
+                if self.caches.ready(what, mva) || self.caches.turned(what, mva) {
                     continue;
                 }
                 let access = Access {
