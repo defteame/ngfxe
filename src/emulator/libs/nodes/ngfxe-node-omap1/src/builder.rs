@@ -4,7 +4,6 @@
 
 use alloc::boxed::Box;
 use alloc::format;
-use alloc::vec::Vec;
 
 use ngfxe_cpu_arm::Arm;
 use ngfxe_desc::ResolvedNode;
@@ -181,9 +180,6 @@ pub(crate) fn map(view: &mut View<Le>, stores: &mut Stores, sdram: u32) -> Resul
     };
     let store = stores.add_zeroed("sdram", sdram as usize);
     let others = MEMORIES.each_ref().map(|m| stores.add_zeroed(m.name, m.size as usize));
-    // the memories the MPU runs code from, before the regions, which keep where their memories lie
-    let code = MEMORIES.iter().zip(others).filter(|m| m.0.code);
-    crate::mpu_xlat::arena(stores, store, &code.map(|m| m.1).collect::<Vec<_>>());
     add(ram("SDRAM", crate::SDRAM_BASE, sdram, true, store, 0), stores)?;
     for (m, id) in MEMORIES.iter().zip(others) {
         add(ram(m.name, m.base, m.size, m.code, id, 0), stores)?;
@@ -196,22 +192,4 @@ pub(crate) fn map(view: &mut View<Le>, stores: &mut Stores, sdram: u32) -> Resul
         add(r, stores)?;
     }
     Ok(())
-}
-
-#[cfg(all(test, mpu_xlat))]
-mod tests {
-    use super::*;
-
-    /// The arena of the MPU's translated code holds the SDRAM and the internal SRAM; the DSP's memory lies by itself.
-    #[test]
-    fn the_arena_holds_the_memories_of_the_mpu_s_code() {
-        let mut stores = Stores::new();
-        let mut view = View::<Le>::with_geometry(ViewId(0), AddrSpace::Data, GEOMETRY);
-        map(&mut view, &mut stores, 64 << 20).unwrap();
-        let store = |pa| view.region_at(pa).and_then(|i| view.region(i)?.backing).unwrap().store;
-        let owner = store(crate::SDRAM_BASE);
-        let parts: Vec<_> = stores.arena_of(owner).unwrap().parts.iter().map(|p| p.0).collect();
-        assert_eq!(parts, [owner, store(MEMORIES[0].base), store(MEMORIES[1].base)]);
-        assert!(!parts.contains(&store(MEMORIES[crate::map::DSP_MEMORY].base)));
-    }
 }

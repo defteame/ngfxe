@@ -985,6 +985,48 @@ fn a_translated_program_leaves_the_state_of_the_interpreted_one() {
     assert!(ran > 500 && differ == 0, "{ran} runs, {differ} differ\n{report}");
 }
 
+/// The memories lie in the translator's arena from its first start on, not before, and stay there; a machine whose
+/// translator comes and goes while it runs is the interpreted one.
+#[test]
+fn a_translator_that_comes_later_finds_the_machine_as_it_is() {
+    let setup = MpuXlatSetup {
+        hot: 2,
+        here: true,
+        ..MpuXlatSetup::default()
+    };
+    let parts = |n: &Omap1Node| {
+        let (f, sdram) = (n.fab(), n.fab().view.region_at(SDRAM_BASE).unwrap());
+        let owner = f.view.region(sdram).unwrap().backing.unwrap().store;
+        f.stores
+            .arena_of(owner)
+            .map(|a| (a.owner == owner, a.parts.len(), a.span))
+    };
+    let (mut plain, mut n) = (busy(), busy());
+    let mut ran = 0;
+    for t in 1..=15 {
+        match t {
+            4 | 9 => {
+                n.set_mpu_xlat(MpuXlatMode::Check, setup).unwrap();
+                assert_eq!(parts(&n), Some((true, 3, 1 << 27)));
+            }
+            7 => {
+                ran = n.mpu_xlat_ran().unwrap();
+                n.set_mpu_xlat(MpuXlatMode::Off, setup).unwrap();
+            }
+            _ => (),
+        }
+        assert_eq!(parts(&n).is_some(), t >= 4, "{t} ms");
+        run(&mut plain, ms(t));
+        run(&mut n, ms(t));
+        assert!(saved(&mut n) == saved(&mut plain), "differs at {t} ms");
+    }
+    let (again, checks) = (n.mpu_xlat_ran().unwrap(), n.mpu_xlat_checks().unwrap());
+    assert!(
+        ran > 1000 && again > 1000 && checks.1 == 0,
+        "{ran}, {again} instructions, {checks:?}"
+    );
+}
+
 /// A node loaded into one that translates goes on as the one it was saved from.
 #[test]
 fn a_loaded_node_forgets_the_blocks_of_the_one_before() {

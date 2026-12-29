@@ -155,6 +155,9 @@ pub type WatchHit = (StoreId, u32, u32);
 /// An arena member's alignment in its owner's box, so a soft TLB's 4 KiB page never straddles two stores.
 pub const ARENA_ALIGN: usize = 0x1_0000;
 
+/// A page of zeros, which an arena's maker need not copy.
+const ZEROS: [u8; 4096] = [0; 4096];
+
 /// An arena's layout ([`Stores::make_arena`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Arena {
@@ -258,6 +261,22 @@ impl Stores {
         self.arena_made(owner, members, false, least)
     }
 
+    /// [`Stores::make_arena`] spanning `least` bytes at least, as [`Stores::make_arena_zeroed_spanning`]: for a reader
+    /// of the arena that comes while the machine runs. A view that has the parts' places finds them anew
+    /// ([`View::region_mut`](crate::View::region_mut)).
+    ///
+    /// # Errors
+    ///
+    /// As [`Stores::make_arena`]'s.
+    pub fn make_arena_spanning(
+        &mut self,
+        owner: StoreId,
+        members: &[StoreId],
+        least: usize,
+    ) -> Result<&Arena, ArenaError> {
+        self.arena_made(owner, members, true, least)
+    }
+
     /// The arena makers: each part copied into the box when `copy`, else asserted zero (debug builds); the span the next
     /// power of two of the layout and of `least`.
     fn arena_made(
@@ -291,7 +310,13 @@ impl Stores {
         for &(id, at, len) in &parts {
             let s = &mut self.stores[usize::from(id.0)];
             if copy {
-                arena[at..at + len].copy_from_slice(&s.bytes);
+                // the pages of zeros stay untouched: the host gives an untouched page no memory
+                let to = arena[at..at + len].chunks_mut(ZEROS.len());
+                for (to, from) in to.zip(s.bytes.chunks(ZEROS.len())) {
+                    if *from != ZEROS[..from.len()] {
+                        to.copy_from_slice(from);
+                    }
+                }
             } else {
                 debug_assert!(
                     s.bytes.iter().all(|&b| b == 0),
@@ -833,6 +858,10 @@ mod tests {
         let alone = s.add_zeroed("alone", 0x1_0003);
         let span = s.make_arena_zeroed_spanning(alone, &[], 0x1000).expect("an arena").span;
         assert_eq!(span, 0x2_0000, "the layout's own span, the size asked smaller");
+        let (mut s, [_, nor, c, _]) = an_arena();
+        let before = [nor, c].map(|i| s.bytes(i).to_vec());
+        let span = s.make_arena_spanning(nor, &[c], 0x10_0000).expect("an arena").span;
+        assert_eq!((span, [nor, c].map(|i| s.bytes(i).to_vec())), (0x10_0000, before));
     }
 
     /// The owning store's bytes first, each member at a 64 KiB boundary in the order given, the span the next power of

@@ -24,11 +24,12 @@
 //! **Privilege**: User reads some pages and the privileged modes others, so each has a dispatcher with its own windows
 //! and blocks ([`Side`]).
 //!
-//! **Memory**: a soft TLB maps 4 KiB pages of virtual addresses to the arena of the SDRAM and the internal SRAM. It is
-//! filled from what the core's own TLB holds ([`ngfxe_cpu_arm::PageMmu::held_page`]), so a block never reaches a page
-//! the interpreter would have to walk for. The software changes the domains' register often and comes back to the same
-//! few values, so each value keeps a TLB of its own ([`Context`]); all of them empty when the core's does. The DSP's
-//! memory and every block of registers are the interpreter's.
+//! **Memory**: a soft TLB maps 4 KiB pages of virtual addresses to the arena of the SDRAM and the internal SRAM, laid as
+//! the translator first comes on (`arena`). It is filled from what the core's own TLB holds
+//! ([`ngfxe_cpu_arm::PageMmu::held_page`]), so a block never reaches a page the interpreter would have to walk for. The
+//! software changes the domains' register often and comes back to the same few values, so each value keeps a TLB of its
+//! own ([`Context`]); all of them empty when the core's does. The DSP's memory and every block of registers are the
+//! interpreter's.
 //!
 //! The lockstep ([`MpuXlatMode::Check`]): a run's blocks journal each write in the arena's tail; the run is undone, the
 //! interpreter runs the same instructions, and the core, its caches, the counts and the memory written are compared.
@@ -43,7 +44,6 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_cpu_arm::TablePage;
-use ngfxe_emu_bus::Stores;
 use ngfxe_emu_core::StoreId;
 use ngfxe_xlat::exec::Executor;
 use ngfxe_xlat::mem::TlbEntry;
@@ -53,6 +53,7 @@ use ngfxe_xlat_arm::front::Window;
 use ngfxe_xlat_arm::ti925t::guest::{JPAGES, JVA, PAGE, Regs, TLB_N};
 
 use crate::fabric::Fab;
+use crate::map::MEMORIES;
 use crate::mpu_xlat_setup::{MpuXlatMode, MpuXlatSetup};
 use crate::node::Omap1Node;
 
@@ -103,11 +104,18 @@ const NO: [&str; 5] = [
     "the tables' words for the code changed",
 ];
 
-/// Lays the memories the blocks reach, the SDRAM and the SRAMs `sram`, in one arena of the translator's span. The machine
-/// is the same with it.
-pub(crate) fn arena(stores: &mut Stores, sdram: StoreId, sram: &[StoreId]) {
+/// Lays the memories the blocks reach, the SDRAM and those of the chip the MPU runs code from, in one arena of the
+/// translator's span, unless they lie in one: once a machine, and for one that translates only, since the span is twice
+/// the SDRAM's. The machine is the same with it.
+fn arena(f: &mut Fab) {
+    let store = |pa| Some(f.view.region(f.view.region_at(pa)?)?.backing?.store);
+    let Some(sdram) = store(crate::SDRAM_BASE) else { return };
+    let code = MEMORIES.iter().filter(|m| m.code);
+    let sram: Vec<_> = code.filter_map(|m| store(m.base)).collect();
     // a refusal leaves each by itself, and [`MpuXlat::new`] says that there is no arena
-    let _ = stores.make_arena_zeroed_spanning(sdram, sram, ARENA);
+    if f.stores.arena_of(sdram).is_none() && f.stores.make_arena_spanning(sdram, &sram, ARENA).is_ok() {
+        f.memories_moved();
+    }
 }
 
 /// What the translator did and why it did not (this process's counts, never state).
@@ -564,6 +572,7 @@ impl Omap1Node {
         }
         let spawn = self.spawn.as_ref().filter(|_| !setup.here);
         let execs = [executor(spawn)?, executor(spawn)?];
+        arena(f);
         let x = MpuXlat::new(f, execs, mode, &setup)?;
         f.code.on(&mut f.stores, x.owner);
         self.mpu_xlat = Some(x);

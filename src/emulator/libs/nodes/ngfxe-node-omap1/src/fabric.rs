@@ -362,6 +362,20 @@ impl Fab {
         Some((store, b.offset.wrapping_add(at as u32)))
     }
 
+    /// The memories were laid elsewhere in the stores: whoever keeps their places finds them anew.
+    #[cfg(mpu_xlat)]
+    pub(crate) fn memories_moved(&mut self) {
+        for i in 0..self.view.regions().len() as u8 {
+            if self.view.region(i).is_some_and(|r| r.backing.is_some()) {
+                let _ = self.view.region_mut(i);
+            }
+        }
+        let id = core::mem::replace(&mut self.fetch.id, u32::MAX);
+        if let Some((store, offset)) = self.fetch_backing(id) {
+            self.fetch = FetchCache { id, store, offset };
+        }
+    }
+
     // --- the device phase ----------------------------------------------------------------------------------------
 
     /// The devices brought to `now`.

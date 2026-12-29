@@ -5,8 +5,7 @@
 
 use alloc::string::String;
 
-use ngfxe_emu_bus::Stores;
-use ngfxe_emu_core::{RunExit, RunOn, StoreId, Time};
+use ngfxe_emu_core::{RunExit, RunOn, Time};
 
 use crate::mpu_xlat_setup::{MpuXlatMode, MpuXlatSetup};
 use crate::node::Omap1Node;
@@ -14,11 +13,6 @@ use crate::node::Omap1Node;
 /// No translator: no value.
 #[derive(Debug)]
 pub(crate) enum MpuXlat {}
-
-/// No translator to lay the memories out for: each stays by itself.
-pub(crate) const fn arena(stores: &mut Stores, sdram: StoreId, sram: &[StoreId]) {
-    let _ = (stores, sdram, sram);
-}
 
 impl Omap1Node {
     /// No translator in this build: anything but off is refused.
