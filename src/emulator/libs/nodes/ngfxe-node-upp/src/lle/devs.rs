@@ -43,6 +43,7 @@ impl LleDevs {
         LleDevs {
             rhea: Rhea::new(dsp),
             pages: latch_pages(dsp),
+            voice: None,
             dma: Dma::with_map(dsp, TPS, dma_map),
             coder: Coder::new(dsp),
             rxm: Rxm::new(dsp),
@@ -65,6 +66,12 @@ impl LleDevs {
         }
     }
 
+    /// Whether the access at `off` of block `d` is the serial port's where the board has one ([`LleDevs::voice`]): the
+    /// first words of its page.
+    const fn at_voice(d: DevId, off: u32) -> bool {
+        d.0 == id::LLE_PAGE0 + 2 && off < megacell::dspsio::SIZE
+    }
+
     /// A read of block `d`.
     pub(crate) fn read(&mut self, d: DevId, a: &Access, fx: &mut Effects) -> u32 {
         match d {
@@ -76,10 +83,13 @@ impl LleDevs {
             id::LLE_CDMA => Device::read(&mut self.cdma, a, fx),
             id::LLE_TESTIF => self.testif.as_mut().map_or(0, |t| Device::read(t, a, fx)),
             id::LLE_DMA => Device::read(&mut self.dma, a, fx),
-            DevId(k) => self
-                .pages
-                .get_mut(usize::from(k.wrapping_sub(id::LLE_PAGE0)))
-                .map_or(0, |p| Device::read(p, a, fx)),
+            DevId(k) => match self.voice.as_deref_mut() {
+                Some(p) if Self::at_voice(d, a.off) => Device::read(p, a, fx),
+                _ => self
+                    .pages
+                    .get_mut(usize::from(k.wrapping_sub(id::LLE_PAGE0)))
+                    .map_or(0, |p| Device::read(p, a, fx)),
+            },
         }
     }
 
@@ -116,11 +126,14 @@ impl LleDevs {
                 }
             }
             id::LLE_DMA => Device::write(&mut self.dma, a, value, fx),
-            DevId(k) => {
-                if let Some(p) = self.pages.get_mut(usize::from(k.wrapping_sub(id::LLE_PAGE0))) {
-                    Device::write(p, a, value, fx);
+            DevId(k) => match self.voice.as_deref_mut() {
+                Some(p) if Self::at_voice(d, a.off) => Device::write(p, a, value, fx),
+                _ => {
+                    if let Some(p) = self.pages.get_mut(usize::from(k.wrapping_sub(id::LLE_PAGE0))) {
+                        Device::write(p, a, value, fx);
+                    }
                 }
-            }
+            },
         }
     }
 
@@ -135,10 +148,13 @@ impl LleDevs {
             id::LLE_CDMA => Device::peek(&self.cdma, off, width),
             id::LLE_TESTIF => self.testif.as_ref().and_then(|t| Device::peek(t, off, width)),
             id::LLE_DMA => Device::peek(&self.dma, off, width),
-            DevId(k) => self
-                .pages
-                .get(usize::from(k.wrapping_sub(id::LLE_PAGE0)))
-                .and_then(|p| Device::peek(p, off, width)),
+            DevId(k) => match self.voice.as_deref() {
+                Some(p) if Self::at_voice(d, off) => Device::peek(p, off, width),
+                _ => self
+                    .pages
+                    .get(usize::from(k.wrapping_sub(id::LLE_PAGE0)))
+                    .and_then(|p| Device::peek(p, off, width)),
+            },
         }
     }
 
@@ -148,6 +164,9 @@ impl LleDevs {
         let k = ResetKind::PowerOn;
         Device::reset(&mut self.rhea, k, cx);
         for p in &mut self.pages {
+            Device::reset(p, k, cx);
+        }
+        if let Some(p) = self.voice.as_deref_mut() {
             Device::reset(p, k, cx);
         }
         Device::reset(&mut self.dma, k, cx);
@@ -182,6 +201,13 @@ impl LleDevs {
         self.rhea.report(f)?;
         for p in &self.pages {
             p.report(f)?;
+        }
+        if let Some(p) = self.voice.as_deref() {
+            writeln!(
+                f,
+                "voice bus: {} start(s), {} frame(s) since the last",
+                p.n_starts, p.frames
+            )?;
         }
         self.dma.report(f)?;
         self.coder.latches.report(f)?;

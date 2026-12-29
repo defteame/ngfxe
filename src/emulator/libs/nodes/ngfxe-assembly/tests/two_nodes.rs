@@ -18,6 +18,7 @@ use ngfxe_emu_machine::{Machine, RunStop};
 use ngfxe_emu_state::diff;
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{Omap1Options, SDRAM_BASE};
+use ngfxe_node_upp::config::UppOptions;
 use ngfxe_node_upp::fabric::By;
 use ngfxe_node_upp::inspect::Insides as _;
 
@@ -47,10 +48,11 @@ fn board() -> Resolved {
     CATALOGUE.resolve_board(BOARD).unwrap_or_else(|r| panic!("{}", r.why))
 }
 
-/// The application engine's program: UART2 at 1 Mbit/s from the 48 MHz clock, its request to send driven low, the sign;
-/// then each character received goes back with its case turned.
+/// The application engine's program: UART2 at 1 Mbit/s from the 48 MHz clock, its request to send driven low, the voice
+/// port on with its word, the sign; then each character received goes back with its case turned.
 fn echo() -> Vec<u8> {
     const UART2: u32 = 0xFFFB_0800;
+    const MCSI2: u32 = 0xE101_2000;
     let puts = [
         (0xFFFE_CE08, 2, 1 << 1),  // ARM_IDLECT2: the reference clock to the peripherals
         (0xFFFE_1080, 4, 1 << 30), // MOD_CONF_CTRL_0: UART2 on the 48 MHz clock
@@ -59,6 +61,9 @@ fn echo() -> Vec<u8> {
         (UART2 + 0x0C, 1, 0x03),   // LCR: eight bits, no parity, one stop bit
         (UART2 + 0x10, 1, 0x02),   // MCR: ready to receive
         (UART2 + 0x20, 1, 0),      // MDR1: the UART on
+        (MCSI2 + 0x02, 2, 15),     // MAIN_PARAMETERS_REG: a word of 16 bits, the far end's frames
+        (MCSI2 + 0x40, 2, 0xFEDC), // TX_REG0
+        (MCSI2, 2, 1),             // CONTROL_REG: the voice port on
         (SIGN, 4, 1),
     ];
     let end = 3 * puts.len() + 8;
@@ -111,6 +116,11 @@ fn ape() -> BesideNode {
 
 /// The board's machine with `beside` laid and without the nodes `absent`; the modem's reset branch goes to itself.
 fn machine(beside: Vec<BesideNode>, absent: &[&str]) -> Result<Assembled, AssemblyError> {
+    machine_with(UppOptions::default(), beside, absent)
+}
+
+/// ... the modem built with `modem`.
+fn machine_with(modem: UppOptions, beside: Vec<BesideNode>, absent: &[&str]) -> Result<Assembled, AssemblyError> {
     let r = board();
     let facts = ngfxe_node_upp::board::board_facts(r.board, r.node, r.silicon, r.companion).expect("the board's facts");
     let mut die = vec![0xFFu8; facts.flash_bytes as usize];
@@ -122,6 +132,7 @@ fn machine(beside: Vec<BesideNode>, absent: &[&str]) -> Result<Assembled, Assemb
     };
     let nor = LaidMedia::one(ngfxe_node_upp::surface::NOR, die.into_boxed_slice());
     let mut req = Request::new(r, nor, laid);
+    req.knobs = NodeKnobs::Upp(modem);
     req.absent = absent;
     req.beside = beside;
     assemble(req)
@@ -241,6 +252,53 @@ fn the_run_does_not_depend_on_its_slices() {
         let apart = diff::buffers(&state, &end).expect("two saves of one machine");
         assert!(apart.is_empty(), "saved between: {saves}; {apart:?}");
     }
+}
+
+/// The voice bus: while the modem's DSP has its serial port started, each frame is its word at the application engine's
+/// voice port and that one's back.
+#[cfg(feature = "dsp-lle")]
+#[test]
+fn the_voice_bus_carries_a_word_each_way() {
+    use ngfxe_cpu_c55x::C55xBus as _;
+    use ngfxe_emu_core::Origin;
+    use ngfxe_node_upp::config::DspSetup;
+
+    /// The modem's serial port: the word received, the word to send, the control.
+    const PORT: [u16; 3] = [0x3800, 0x3801, 0x3802];
+    /// `RX_REG0`.
+    const RX: u32 = 0x60;
+    let mut modem = UppOptions {
+        dsp: DspSetup::Lle,
+        ..UppOptions::default()
+    };
+    modem.memory = modem.dsp.memory_map(false);
+    let mut m = machine_with(modem, vec![ape()], &[])
+        .unwrap_or_else(|e| panic!("{e}"))
+        .machine;
+    let ape = |m: &Machine<AnyNode>| {
+        let AnyNode::Omap1(n) = &m.nodes()[1] else {
+            panic!("the application engine")
+        };
+        let voice = &n.fab().d.mcsis[1];
+        (voice.n_frames, voice.value(RX))
+    };
+    run(&mut m, 131, MS);
+    assert!(signed(&m));
+    assert_eq!(ape(&m), (0, 0));
+    let cmt = |m: &mut Machine<AnyNode>, f: &mut dyn FnMut(&mut ngfxe_node_upp::fabric::Fab)| {
+        f(m.nodes_mut()[0].upp_mut().expect("the modem").fab_mut());
+    };
+    cmt(&mut m, &mut |f| {
+        for (port, v) in [(PORT[1], 0x1234), (PORT[2], 0x00E8)] {
+            f.io_write(port, v, Origin::default()).expect("the port");
+        }
+    });
+    // eight frames end within the millisecond, the last at its end and so still on the way
+    run(&mut m, 132, MS);
+    assert_eq!(ape(&m), (7, 0x1234));
+    cmt(&mut m, &mut |f| {
+        assert_eq!(f.io_read(PORT[0], Origin::default()).expect("the port"), 0xFEDC);
+    });
 }
 
 /// The switch for a DSP that leaves an instruction out is the application engine's alone: the modem's DSP ends the run

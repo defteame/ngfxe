@@ -24,8 +24,8 @@ use ngfxe_emu_core::{Access, ClockDomain, Ctx, Effects, NetId, ResetKind, Time, 
 
 /// MCSI1's base and MCSI2's in the MPU's map, through its port into the DSP \[C:doc: SPRU685A §3.4\].
 pub const BASES: [u32; 2] = [0xE101_2800, 0xE101_2000];
-/// A port's window.
-pub const SIZE: u32 = 0x80;
+/// A port's window, whose second half holds no register.
+pub const SIZE: u32 = 0x100;
 /// The channels of a frame that has more than one.
 pub const CHANNELS: usize = 16;
 
@@ -106,6 +106,8 @@ pub const STATE_VERSION: u32 = 1;
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("mcsi", STATE_VERSION);
 
 const NEVER: u64 = Time::NEVER.0;
+/// Where the registers end.
+const END: u32 = RX + 2 * CHANNELS as u32;
 /// The registers below the words'.
 const NREGS: usize = (STATUS / 2 + 1) as usize;
 
@@ -398,7 +400,7 @@ impl Mcsi {
 
     fn rd(&mut self, a: &Access, fx: &mut Effects) -> u32 {
         self.catch_up(a.time, fx);
-        if a.off >= RX {
+        if (RX..END).contains(&a.off) {
             self.unread = false;
         }
         u32::from(self.value(a.off & !1))
@@ -411,7 +413,7 @@ impl Mcsi {
         match off {
             ..=STATUS => self.r[n],
             TX..RX => self.tx[n % CHANNELS],
-            RX..SIZE => self.rx[n % CHANNELS],
+            RX..END => self.rx[n % CHANNELS],
             _ => 0,
         }
     }

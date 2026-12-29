@@ -58,6 +58,11 @@ impl UppNode {
         if let Some(i) = self.secs.iter().position(|s| *s == Sec::MfiDelay) {
             self.decls[i] = self.decls[i].or_absent();
         }
+        // and the DSP's serial port's: a snapshot from before the voice bus has the port's words in its page
+        // (`crate::xbus`)
+        if let Some(i) = self.secs.iter().position(|s| *s == Sec::Voice) {
+            self.decls[i] = self.decls[i].or_absent();
+        }
         // and those of the network's a snapshot may lack
         for (s, d) in self.secs.iter().zip(&mut self.decls) {
             if matches!(s, Sec::Net(key) if self.fab.d.net.may_lack(*key)) {
@@ -150,6 +155,9 @@ impl UppNode {
         if let Some(l) = f.d.lle.as_deref() {
             for (k, (leaf, page)) in LLE_BLOCK_SECTIONS.iter().enumerate() {
                 t.add_at(Sec::LleBlock(k as u8), Place::instance(page), leaf);
+            }
+            if l.voice.is_some() {
+                t.add(Sec::Voice, &megacell::pcm::SECTION);
             }
             #[cfg(feature = "dsp-lle")]
             t.add(Sec::CoderUnit, &ngfxe_ip_upp::coder::UNIT_SECTION);

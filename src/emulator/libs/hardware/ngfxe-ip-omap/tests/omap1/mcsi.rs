@@ -211,6 +211,7 @@ fn a_frame_of_sixteen_channels() {
         let asked = [TX_ASKS, RX_ASKS, TX_IRQ, RX_IRQ].map(|n| b.fab.raises(n));
         assert_eq!(asked, if dma { [1, 1, 0, 0] } else { [0, 0, 1, 1] });
         assert_eq!([m.value(RX + 2), m.value(RX + 4), m.value(RX + 6)], [0x7000, 0x7000, 0]);
+        assert_eq!(m.value(RX + 2 + 2 * CHANNELS as u32), 0, "no register");
         assert_eq!(m.next_due(), Time(64 * bit));
     }
 }

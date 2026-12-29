@@ -264,6 +264,8 @@ pub struct BoardLinks {
     ahead: Vec<Time>,
     nodes: usize,
     sections: Vec<SectionDecl>,
+    /// Which links the load under way has brought.
+    came: Vec<bool>,
 }
 
 impl BoardLinks {
@@ -282,6 +284,7 @@ impl BoardLinks {
             ahead: alloc::vec![Time::NEVER; nodes * nodes],
             nodes,
             sections: Vec::new(),
+            came: alloc::vec![false; specs.len()],
         };
         for (k, s) in specs.iter().enumerate() {
             let link = s.id();
@@ -335,7 +338,8 @@ impl BoardLinks {
                 name,
                 version: LINK_SECTION_VERSION,
                 reads_from: LINK_SECTION_VERSION,
-                optional: false,
+                // a snapshot from before a board's voice bus was joined: nothing is on its way
+                optional: matches!(s, LinkSpec::Pcm { .. }),
                 owner: module_path!(),
                 parts: Parts {
                     agent: "",
@@ -478,10 +482,24 @@ impl Links for BoardLinks {
             v.fail(ResultCode::ErrInval, format!("the links have no section {index}"));
             return;
         };
+        if v.loading() {
+            self.came[index] = true;
+        }
         for &i in wires {
             self.wires[i].visit(v);
             if !v.ok() {
                 return;
+            }
+        }
+    }
+
+    /// A link the snapshot has nothing of carries nothing.
+    fn loaded(&mut self) {
+        for (wires, came) in self.of_link.iter().zip(&mut self.came) {
+            if !core::mem::take(came) {
+                for &i in wires {
+                    self.wires[i].flight.clear();
+                }
             }
         }
     }

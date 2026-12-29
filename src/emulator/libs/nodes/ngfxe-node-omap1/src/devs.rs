@@ -18,6 +18,7 @@ use ngfxe_ip_omap::omap1::latches::{Latches, MOD_CONF_CTRL_0};
 use ngfxe_ip_omap::omap1::lcd::Lcd;
 use ngfxe_ip_omap::omap1::mailbox::Mailbox;
 use ngfxe_ip_omap::omap1::mcbsp::{Far, Mcbsp, McbspNets};
+use ngfxe_ip_omap::omap1::mcsi::{Mcsi, McsiNets};
 use ngfxe_ip_omap::omap1::mmc::{Mmc, MmcNets};
 use ngfxe_ip_omap::omap1::mpuio::Mpuio;
 use ngfxe_ip_omap::omap1::rtc::Rtc;
@@ -94,6 +95,7 @@ macro_rules! on {
             Answer::Mailbox => { let $m = $($r)+ $d.mailbox; $body }
             Answer::DspMmu => { let $m = $($r)+ $d.side.mmu; $body }
             Answer::Mcbsp(n) => { let $m = $($r)+ $d.mcbsps[usize::from(n) % 3]; $body }
+            Answer::Mcsi(n) => { let $m = $($r)+ $d.mcsis[usize::from(n) % 2]; $body }
             Answer::BootDevice => match $($r)+ $d.doc { Some($m) => $body, None => $none },
             Answer::Wlan => match $($r)+ $d.wlan {
                 Some(w) => { let $m = $($r)+ w.chip; $body }
@@ -118,6 +120,7 @@ macro_rules! each_timed {
         { let $m = $($r)+ $d.i2c; $body }
         { let $m = $($r)+ *$d.mmc; $body }
         for $m in $($r)+ $d.mcbsps { $body }
+        for $m in $($r)+ *$d.mcsis { $body }
         { let $m = $($r)+ $d.lcd; $body }
         { let $m = $($r)+ $d.dma; $body }
         if let Some($m) = $($r)+ $d.doc { $body }
@@ -182,6 +185,8 @@ pub struct Devs {
     pub mailbox: Mailbox,
     /// McBSP1, 2 and 3.
     pub mcbsps: [Mcbsp; 3],
+    /// MCSI1 and MCSI2.
+    pub mcsis: Box<[Mcsi; 2]>,
     /// The DSP's own blocks.
     pub side: Box<Side>,
     /// The board's DiskOnChip, on chip select 0.
@@ -262,6 +267,20 @@ fn camera_port() -> Box<Camera> {
     }))
 }
 
+/// MCSI1 and MCSI2 at power-on, likewise.
+pub(crate) fn mcsis() -> Box<[Mcsi; 2]> {
+    let asks = [dma::MCSI1.map(request), dsp::MCSI2_EVENTS.map(wiring::event)];
+    Box::new(core::array::from_fn(|n| {
+        let [tx_dma, rx_dma] = asks[n].map(Some);
+        Mcsi::new(McsiNets {
+            dsp: dsp::MCSI[n].map(|s| Some(wiring::second(s))),
+            mpu: Some(level2(l2::MCSI[n])),
+            tx_dma,
+            rx_dma,
+        })
+    }))
+}
+
 impl Devs {
     /// The chip's devices at power-on.
     #[must_use]
@@ -329,6 +348,7 @@ impl Devs {
                 mcbsp(pair(l1::MCBSP2, level1), dma::MCBSP2),
                 mcbsp(pair(l2::MCBSP3, level2), dma::MCBSP3),
             ],
+            mcsis: mcsis(),
             side: Box::default(),
             doc: None,
             doc_line: None,
@@ -416,6 +436,7 @@ impl Devs {
         }
         self.lcd.set_clock(t.lcd, at, fx);
         self.give_clocks(t);
+        self.give_dsp_clocks(at);
     }
 
     /// The same after a load, where the models' times are the section's: no time passes.
@@ -430,6 +451,13 @@ impl Devs {
         }
         self.lcd.clock = t.lcd;
         self.give_clocks(t);
+        let clock = self.dsp_clock();
+        for n in [0, 2] {
+            self.mcbsps[n].clock = clock;
+        }
+        for m in &mut *self.mcsis {
+            m.clock = clock;
+        }
         self.clocked = None;
         if let Some(far) = self.codec_clocks() {
             self.mcbsps[0].far = far;
@@ -445,17 +473,24 @@ impl Devs {
         self.i2c.clock = t.reference;
         self.mmc.clock = t.mmc;
         self.mcbsps[1].clock = t.peripheral;
-        self.give_dsp_clocks();
     }
 
-    /// The clock of the two serial ports among the DSP's peripherals: the 12 MHz reference while `DSP_IDLECT2`'s
+    /// The clock of the serial and voice ports among the DSP's peripherals: the 12 MHz reference while `DSP_IDLECT2`'s
     /// `EN_XORPCK` lets it through \[C:doc: SPRS197 §3.9, SPRU678A table 20\].
-    pub(crate) fn give_dsp_clocks(&mut self) {
+    fn dsp_clock(&self) -> Option<ngfxe_emu_core::ClockDomain> {
         const EN_XORPCK: u32 = 1 << 1;
         let (_, idlect2) = crate::dsp::clock_registers(self);
-        let clock = (idlect2 & EN_XORPCK != 0).then_some(crate::REFERENCE);
+        (idlect2 & EN_XORPCK != 0).then_some(crate::REFERENCE)
+    }
+
+    /// The ports have that clock as it is now, from `at` on.
+    pub(crate) fn give_dsp_clocks(&mut self, at: Time) {
+        let clock = self.dsp_clock();
         for n in [0, 2] {
             self.mcbsps[n].clock = clock;
+        }
+        for m in &mut *self.mcsis {
+            m.set_clock(clock, at);
         }
     }
 
@@ -514,6 +549,9 @@ impl Devs {
         self.camera_port.reset(kind, cx);
         self.mmc.reset(kind, cx);
         for m in &mut self.mcbsps {
+            m.reset(kind, cx);
+        }
+        for m in &mut *self.mcsis {
             m.reset(kind, cx);
         }
         self.lcd.reset(kind, cx);
@@ -598,6 +636,8 @@ impl Nets<'_> {
             Net::Bite if high => self.asked.bite = true,
             Net::DspBite if high => self.asked.dsp_bite = true,
             Net::Vector(n) if high => self.side.pulse(n),
+            Net::Second(n) => self.side.level2.drive(n, high),
+            Net::Event(n) if high => self.side.ask(n),
             _ => {}
         }
     }

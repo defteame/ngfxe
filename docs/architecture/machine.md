@@ -374,7 +374,8 @@ reads 1: fields got names or more values, which moves the shape and no byte. `up
 value, whether the data register holds data no write has sent: it is read as held, as that version took it. The first
 OMAP line's `mpuio` 2 reads 1, which lacks the pins' changes and masks on their way to the interrupt: none is. Its
 `timer`, `dsp-timer` and `watchdog` 2 read 1, which lacks whether a start still waits for the clock: none does. Its
-`camera` 2 reads 1, which counts a picture's bytes by its lines, all of one length and none before them.
+`camera` 2 reads 1, which counts a picture's bytes by its lines, all of one length and none before them. Its `links` 2
+reads 1 and the `upp.xbus` 3 of the modem beside it reads 2, which lack the words of the voice bus: none is on its way.
 
 A section may be optional, so that a snapshot without it still restores: a scenario's section, the Pop-Port's accessory
 line (`accline`), and what plays the FM radio in stereo on a phone with that line (`lm4855`, the headset's amplifier,
@@ -384,8 +385,11 @@ until the phone next sets it, so a radio playing in the snapshot is heard in mon
 subscriber's services (`net.services`), of the position requests beside them (`net.position`), of cell broadcast
 (`net.broadcast`), of the mail service (`net.mail`) and of the Sync service (`net.sync`): the network then keeps them as
 a new one does, nothing diverted or barred, the mailbox empty and nothing kept for the phone's next synchronisation.
-And so may those of an OMAP1 node's Bluetooth chip, its infrared and its USB controller: a snapshot from before a part
-had a model loads with it at its reset. The 9500's software sets its USB controller up only while the phone starts.
+And so may those of an OMAP1 node's Bluetooth chip, its infrared, its USB controller and its two voice ports (`mcsi`): a
+snapshot from before a part had a model loads with it at its reset. The 9500's software sets its USB controller up only
+while the phone starts. The voice bus to the modem (`link.xabus`) is then empty; the `machine` section counts the
+board's links without one whose section may be missing. The modem's port on that bus (`lead3.pcm`) was three latches of
+its page before, and goes on from them, for the modem's software sets it up only once.
 
 A landmark (the address of a routine the emulator watches, found by the software's
 [signatures](../formats/signatures.md)) may be unknown to the version that saved a snapshot. The snapshot then holds 0

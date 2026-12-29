@@ -314,7 +314,7 @@ impl Fab {
                     None => return self.d.mailbox.dsp_read(n, part, fx),
                 }
             }
-            port::CLOCKS | 0x8C00 | 0xB800 => {
+            port::CLOCKS | 0x8C00 | 0x9000 | 0x9400 | 0xB800 => {
                 let pa = WINDOW + 2 * u32::from(port);
                 return self.on_bus(|bus| match value {
                     Some(v) => {

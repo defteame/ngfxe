@@ -2610,6 +2610,7 @@ dependencies = [
  "ngfxe-card",
  "ngfxe-catalogue",
  "ngfxe-cpu-arm",
+ "ngfxe-cpu-c55x",
  "ngfxe-desc",
  "ngfxe-digest",
  "ngfxe-emu-bus",

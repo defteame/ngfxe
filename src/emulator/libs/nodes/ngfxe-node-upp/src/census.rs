@@ -117,6 +117,8 @@ pub(crate) enum DueModel {
     Codec,
     /// LLE mode's megacell DMA.
     Dma,
+    /// The voice bus to another node.
+    Voice,
     /// The DSP slot (the MDI's).
     Slot,
     /// The scheduler.
@@ -145,6 +147,7 @@ impl DueModel {
             DueModel::Rx => "the run before ended at a due device phase: the receive path's (the MFI's)",
             DueModel::Codec => "the run before ended at a due device phase: the codec interface's",
             DueModel::Dma => "the run before ended at a due device phase: the megacell's DMA's",
+            DueModel::Voice => "the run before ended at a due device phase: the voice bus's",
             DueModel::Slot => "the run before ended at a due device phase: the DSP slot's (the MDI's)",
             DueModel::Sched => "the run before ended at a due device phase: the scheduler's",
             DueModel::NopPark => {

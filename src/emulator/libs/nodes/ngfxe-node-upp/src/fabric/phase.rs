@@ -74,6 +74,10 @@ impl Fab {
                 wave,
                 &mut self.cx.fx,
             );
+            // the voice bus, on a board with one
+            if let (Some(p), Some(x)) = (l.voice.as_deref_mut(), self.d.xbus.as_deref_mut()) {
+                x.voice_frames(p, now);
+            }
             self.drain();
             // the megacell's DMA: the transfers that ended
             self.dma_tick(now);
@@ -372,6 +376,9 @@ impl Fab {
             f(DueModel::Rx, l.rx_due())?;
             f(DueModel::Codec, l.codec_due())?;
             f(DueModel::Dma, l.dma_due())?;
+            if let Some(p) = l.voice.as_deref() {
+                f(DueModel::Voice, p.due())?;
+            }
             // agent 1 parked by the repeated-NOP wait (`crate::lle`)
             f(DueModel::NopPark, self.dsp.as_deref().map_or(u64::MAX, |d| d.nop_park))?;
         }

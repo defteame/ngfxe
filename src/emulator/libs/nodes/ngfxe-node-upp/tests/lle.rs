@@ -6,8 +6,8 @@
 //! This file holds the rig: the board, the DSP's program and its d2m record, the node built with it, agent 1's start,
 //! release and steps as the machine drives them, the MCU's programs and the die out of its array. The tests are in
 //! `lle/`, each named under its part (`timing::the_dsp_clock_follows_dsppll`): `composition`, `batches`, `mcu_wait`,
-//! `busy_chip`, `timing`, `radio`, `codec`, `xlat` (both translators) and `bus_copy` (the node's DSP bus held equal to
-//! `ngfxe_subsys_lead3::bus`).
+//! `busy_chip`, `timing`, `radio`, `codec`, `voice`, `xlat` (both translators) and `bus_copy` (the node's DSP bus held
+//! equal to `ngfxe_subsys_lead3::bus`).
 
 mod support;
 
@@ -29,6 +29,8 @@ mod mcu_wait;
 mod radio;
 #[path = "lle/timing.rs"]
 mod timing;
+#[path = "lle/voice.rs"]
+mod voice;
 // the translators' tests: each needs the desktop executor
 #[cfg(feature = "xlat-native")]
 #[path = "lle/xlat.rs"]

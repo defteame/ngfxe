@@ -108,6 +108,20 @@ impl PcmPort {
         self.sio.latch(SPC) & (RELEASED | STOPPED) == RELEASED
     }
 
+    /// The word the running frame carries out.
+    #[must_use]
+    pub fn word(&self) -> u16 {
+        self.sio.latch(DXR)
+    }
+
+    /// The port of a state from before its frames were modelled, whose registers were latches with the words `latches`:
+    /// it goes on from `now` as they say, a started one with a frame's begin.
+    pub fn take_over(&mut self, latches: [u16; 3], now: u64) {
+        self.sio.reg = latches;
+        self.due = u64::MAX;
+        self.follow(now);
+    }
+
     /// Whether the chip makes a frame sync ([`PcmPort::sync`]).
     #[must_use]
     pub const fn synced(&self) -> bool {

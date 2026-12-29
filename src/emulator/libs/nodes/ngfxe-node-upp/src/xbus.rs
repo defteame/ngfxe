@@ -14,10 +14,13 @@
 //! - Wake in: a UIF port line that latches its rise, the far end's pulse.
 //! - The far end's reset: the power chip's own (PURX), low while the phone has no power \[C:doc\].
 //!
+//! The voice bus (Nokia's XABUS) is the DSP's own serial port (`ngfxe_ip_lead3::pcm`), which makes the frames: at each
+//! one's end its word leaves, and the word the far end sent last is the one received.
+//!
 //! What the node sends is what differs from what it last told the links (`Xbus`): the lines' levels, the time a
-//! received byte must take, the byte that started. A request to send the chip does not drive is high \[S\]. Until the
-//! far end says otherwise its request is high too (not ready) and its wake line high \[S\], as with a far end in reset
-//! or absent.
+//! received byte must take, the byte that started, a frame's word. A request to send the chip does not drive is high
+//! \[S\]. Until the far end says otherwise its request is high too (not ready) and its wake line high \[S\], as with a
+//! far end in reset or absent.
 //!
 //! A wake line the chip does not drive is high while its own pull-up is on (UIFP1PUCR), and low while the power chip
 //! holds the reset. The pull-up is on from the reset until the software has set the pin up: the software's only write
@@ -27,7 +30,9 @@
 //! both pull. That the line is high then is derived \[D\] from the engine's driver (`XbusDma.pdd`, 05.22): it takes a
 //! wake line that rises and stays high for 500 ms, with no character, for the modem's reset \[C:fw\].
 //!
-//! State: the `xbus` section, on such a board only, with what the modem told of its telephone.
+//! State: the `xbus` section, on such a board only, with what the modem told of its telephone. Version 2 is from before
+//! the voice bus and lacks its words (`Voice`). A snapshot of that version has no section of the serial port either,
+//! which was three latches of its page then: the port goes on from those (`Xbus::loaded`).
 
 use alloc::vec::Vec;
 
@@ -36,6 +41,8 @@ use ngfxe_emu_core::{LinkItem, PortId};
 
 use crate::board::XbusPins;
 use crate::devs::Devs;
+use crate::lle::LleDevs;
+use crate::lle::crates::megacell::pcm::PcmPort;
 use crate::node::{TPS, UppNode};
 use crate::telephone::Telephone;
 
@@ -55,6 +62,8 @@ pub mod port {
     pub const WAKE_IN: PortId = PortId(4);
     /// The far end's reset, low while it is held.
     pub const PURX: PortId = PortId(5);
+    /// The voice bus, a word a frame each way.
+    pub const VOICE: PortId = PortId(6);
 }
 
 /// The node's port at a board link of `kind`: the one it drives (`out`) or the one the far end drives. `None`: the
@@ -68,14 +77,42 @@ pub const fn port_of(kind: LinkKind, out: bool) -> Option<PortId> {
         (LinkKind::Wake, true) => Some(port::WAKE_OUT),
         (LinkKind::Wake, false) => Some(port::WAKE_IN),
         (LinkKind::NetDelay { .. }, true) => Some(port::PURX),
+        (LinkKind::Xabus, _) => Some(port::VOICE),
         _ => None,
     }
 }
 
 /// The section's version.
-pub(crate) const STATE_VERSION: u32 = 2;
+pub(crate) const STATE_VERSION: u32 = 3;
 /// The section's leaf (`upp.xbus`).
-pub(crate) const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("xbus", STATE_VERSION);
+pub(crate) const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("xbus", STATE_VERSION).reading_from(2);
+
+/// The voice bus' words at this end.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+struct Voice {
+    /// The word that came for the frame under way, 0 while none has.
+    heard: u16,
+    /// The last word that left ...
+    said: u16,
+    /// ... and has not gone to the links yet.
+    says: bool,
+}
+
+impl ngfxe_emu_state::Visit for Voice {
+    fn visit(&mut self, v: &mut dyn ngfxe_emu_state::Visitor) {
+        // version 2 lacks them: none came and none is on its way
+        if v.saved_version() == Some(2) {
+            *self = Voice::default();
+            return;
+        }
+        v.field("x->heard");
+        v.u16(&mut self.heard);
+        v.field("x->said");
+        v.u16(&mut self.said);
+        v.field("x->says");
+        v.bool(&mut self.says);
+    }
+}
 
 /// What the node last told the links.
 #[derive(ngfxe_emu_state::Visit, Clone, Debug, PartialEq, Eq)]
@@ -105,6 +142,12 @@ pub(crate) struct Xbus {
     /// Whether the telephone is on, by what the node's software sends.
     #[state]
     pub(crate) telephone: Telephone,
+    /// The voice bus' words.
+    #[state]
+    voice: Voice,
+    /// A load visited the serial port's section ([`Xbus::loaded`]).
+    #[skip(transient)]
+    port_loaded: bool,
 }
 
 impl Xbus {
@@ -119,6 +162,42 @@ impl Xbus {
             purx: false,
             n_damaged: 0,
             telephone: Telephone::new(),
+            voice: Voice {
+                heard: 0,
+                said: 0,
+                says: false,
+            },
+            port_loaded: false,
+        }
+    }
+
+    /// Whether the voice bus is on the DSP's serial port.
+    pub(crate) const fn has_voice(&self) -> bool {
+        self.pins.voice
+    }
+
+    /// The voice bus' frames of `port` that ended by `now`.
+    pub(crate) fn voice_frames(&mut self, port: &mut PcmPort, now: u64) {
+        while port.due() <= now {
+            (self.voice.said, self.voice.says) = (port.word(), true);
+            // the words are the far end's to play
+            let _ = port.end_frame(core::mem::take(&mut self.voice.heard).cast_signed());
+        }
+    }
+
+    /// A load begins (`visited` false), or it visited the serial port's section.
+    pub(crate) const fn loading(&mut self, visited: bool) {
+        self.port_loaded = visited;
+    }
+
+    /// A load ended at `now`. One without the serial port's section is from before the voice bus, and its port goes on
+    /// from the latches it was: the modem's software sets the port up once, as it starts, and to start or stop it then
+    /// changes bits of that alone. From a reset's control, without the sync that set-up asks for, no frame would come.
+    pub(crate) fn loaded(&mut self, l: &mut LleDevs, now: u64) {
+        let visited = core::mem::take(&mut self.port_loaded);
+        if let (false, Some(port)) = (visited, l.voice.as_deref_mut()) {
+            let w = &l.pages[2].word;
+            port.take_over([w[0], w[1], w[2]], now);
         }
     }
 }
@@ -148,7 +227,8 @@ fn levels(d: &Devs, pins: &XbusPins) -> (bool, bool, u32, bool) {
 pub(crate) fn pending(d: &Devs) -> bool {
     d.xbus.as_deref().is_some_and(|x| {
         x.told
-            && (d.accif.wired.as_deref().is_some_and(|p| p.out.waits())
+            && (x.voice.says
+                || d.accif.wired.as_deref().is_some_and(|p| p.out.waits())
                 || levels(d, &x.pins) != (x.rts, x.wake, x.char_time, x.purx))
     })
 }
@@ -171,6 +251,9 @@ pub(crate) fn sends(d: &mut Devs, out: &mut Vec<(PortId, LinkItem)>) {
         out.push((port::PURX, LinkItem::Level(purx)));
     }
     (x.told, x.rts, x.wake, x.char_time, x.purx) = (true, rts, wake, char_time, purx);
+    if core::mem::take(&mut x.voice.says) {
+        out.push((port::VOICE, LinkItem::Word(x.voice.said.into())));
+    }
     if let Some(b) = d.accif.wired.as_deref_mut().and_then(|p| p.out.take()) {
         let ticks = master(d.accif.l_byte_ticks());
         out.push((port::DATA, LinkItem::char(u16::from(b), ticks)));
@@ -192,6 +275,11 @@ impl UppNode {
                 }
             }
             (port::DATA, LinkItem::Char { .. }) => x.n_damaged += 1,
+            (port::VOICE, LinkItem::Word(word)) => {
+                // the frame's end takes it: nothing moves now
+                x.voice.heard = word as u16;
+                return;
+            }
             (port::CTS, LinkItem::Level(level)) => d.pup.drive(u32::from(x.pins.cts), level, &mut f.cx.fx),
             (port::WAKE_IN, LinkItem::Level(level)) => {
                 let (p, bit) = x.pins.wake_in;

@@ -47,6 +47,8 @@ pub mod l2 {
     pub const MCBSP1: [u8; 2] = [12, 13];
     /// UART1 and UART2.
     pub const UART: [u8; 2] = [14, 15];
+    /// MCSI1 and MCSI2, each for its three.
+    pub const MCSI: [u8; 2] = [16, 17];
     /// The USB function controller's general interrupt.
     pub const USB_GENERAL: u8 = 20;
     /// The 32 kHz timer.
@@ -78,6 +80,16 @@ pub mod dsp {
     /// A time-out on its bus.
     pub const BUS_ERROR: u8 = 24;
 
+    /// MCSI1's sources of the second-level handler and MCSI2's: the transmitter's, the receiver's, the frame error's
+    /// \[C:doc: SPRS197 table 3-75\].
+    pub const MCSI: [[u8; 3]; 2] = [[6, 7, 10], [8, 9, 11]];
+    /// The DMA's events of MCSI2's transmitter and receiver. The receiver's is 3 \[C:fw: `_EnableXdnDMA` and
+    /// `_openMCSI2forDMA` of the 9500's DSP program, 05.22, and of the 7710's: the receiver's request alone is let
+    /// through, and event 3 paces both directions\]. TI's tables for the OMAP5910 have the two the other way round
+    /// \[C:doc: SPRS197 table 3-77, SPRU685A table 15\]; the transmitter's is taken to be the other one \[S\]. The
+    /// system DMA has others on these lines.
+    pub const MCSI2_EVENTS: [u8; 2] = [4, 3];
+
     /// Whether request line `n` of the system DMA is the same event of the DSP's DMA \[C:doc: SPRS197 table 3-77\]:
     /// those of the blocks both processors reach.
     #[must_use]
@@ -103,6 +115,8 @@ pub mod dsp {
 
 /// The system DMA's request lines, by a channel's `SYNC` field.
 pub mod dma {
+    /// MCSI1's transmitter and receiver.
+    pub const MCSI1: [u8; 2] = [1, 2];
     /// I²C's receiver.
     pub const I2C_RX: u8 = 3;
     /// Its transmitter.
@@ -138,6 +152,10 @@ pub enum Net {
     DspBite,
     /// An interrupt of the DSP, pulsed.
     Vector(u8),
+    /// Source of the DSP's second-level handler alone.
+    Second(u32),
+    /// Event of the DSP's DMA alone.
+    Event(u16),
     /// Nowhere.
     Open,
 }
@@ -150,6 +168,8 @@ pub const BITE: NetId = NetId(96);
 /// The DSP's watchdog's.
 pub const DSP_BITE: NetId = NetId(97);
 const VECTOR: u16 = 128;
+const SECOND: u16 = 160;
+const EVENT: u16 = 176;
 
 /// The net into source `n` of level 1.
 #[must_use]
@@ -175,6 +195,18 @@ pub const fn vector(n: u8) -> NetId {
     NetId(VECTOR + n as u16)
 }
 
+/// The net into source `n` of the DSP's second-level handler alone.
+#[must_use]
+pub const fn second(n: u8) -> NetId {
+    NetId(SECOND + n as u16)
+}
+
+/// The net on event `n` of the DSP's DMA alone.
+#[must_use]
+pub const fn event(n: u8) -> NetId {
+    NetId(EVENT + n as u16)
+}
+
 /// Where net `n` goes.
 #[must_use]
 pub const fn net(n: NetId) -> Net {
@@ -185,6 +217,8 @@ pub const fn net(n: NetId) -> Net {
         96 => Net::Bite,
         97 => Net::DspBite,
         n @ 128..153 => Net::Vector((n - VECTOR) as u8),
+        n @ 160..176 => Net::Second((n - SECOND) as u32),
+        n @ 176..196 => Net::Event(n - EVENT),
         _ => Net::Open,
     }
 }
@@ -203,6 +237,8 @@ mod tests {
         assert_eq!(net(DSP_BITE), Net::DspBite);
         assert_eq!(net(vector(dsp::TIMER[0])), Net::Vector(23));
         assert_eq!(net(vector(dsp::BUS_ERROR)), Net::Vector(24));
+        assert_eq!(net(second(dsp::MCSI[1][1])), Net::Second(9));
+        assert_eq!(net(event(dsp::MCSI2_EVENTS[1])), Net::Event(3));
         assert_eq!(net(NetId(98)), Net::Open);
     }
 }

@@ -297,6 +297,9 @@ fn what_is_in_flight_is_saved_and_loaded_back() {
         .expect("a word");
     let names: Vec<String> = l.sections().iter().map(|d| d.name.to_string()).collect();
     assert_eq!(names, ["link.xbus", "link.purx", "link.xabus"]);
+    // the PCM link's alone may be missing, in a snapshot from before it was joined
+    let optional: Vec<bool> = l.sections().iter().map(|d| d.optional).collect();
+    assert_eq!(optional, [false, false, true]);
     let saved: Vec<Vec<u8>> = (0..3)
         .map(|i| {
             let mut s = Saver::new(&names[i]);
@@ -316,6 +319,20 @@ fn what_is_in_flight_is_saved_and_loaded_back() {
         assert_eq!(back.next_due(node), l.next_due(node));
         assert_eq!(due(&mut back, node, u64::MAX - 1), due(&mut l, node, u64::MAX - 1));
     }
+    // a snapshot without the PCM link, into links with a word on its way: the word is gone, the rest is the snapshot's
+    let mut old = BoardLinks::new(2, &board()).expect("a fresh set");
+    old.send(CMT, PortId(4), Time(5), LinkItem::Word(0xBEEF))
+        .expect("a word");
+    for (i, b) in saved[..2].iter().enumerate() {
+        old.visit_section(i, &mut Loader::new(&names[i], b));
+    }
+    old.loaded();
+    assert_eq!(old.next_due(CMT), Time::NEVER);
+    let got = due(&mut old, APE, u64::MAX - 1);
+    assert!(
+        got.len() == 3 && !got.iter().any(|(_, i)| matches!(i, LinkItem::Word(_))),
+        "{got:?}"
+    );
     // the XBUS alone: its flow line's level, and the receiver's character time came back too, so the slow character
     // is marked
     let mut again = BoardLinks::new(2, &board()).expect("a fresh set");

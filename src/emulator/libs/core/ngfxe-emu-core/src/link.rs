@@ -88,7 +88,7 @@ impl core::error::Error for LinkFault {}
 /// Every latency is declared and more than zero, so a send at a node's time is due at another node strictly later, and
 /// the least latency from a node bounds how far the others may run ahead of it.
 pub trait Links {
-    /// How many links there are (the `machine` section's link count).
+    /// How many links there are. The `machine` section counts those whose section no snapshot may lack.
     fn count(&self) -> usize;
 
     /// The least latency of any link from node `from` to node `to`, as declared; [`Time::NEVER`] when none joins them.

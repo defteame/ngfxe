@@ -41,6 +41,7 @@ fn wired() -> BoardFacts {
             wake_out: (1, 1),
             wake_in: (1, 3),
             purx: true,
+            voice: false,
         }),
         ..facts(BOARD)
     }

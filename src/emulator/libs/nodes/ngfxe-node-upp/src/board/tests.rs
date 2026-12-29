@@ -645,6 +645,7 @@ fn the_inter_processor_uart_takes_the_boards_links() {
         wake_out: (1, 1),
         wake_in: (1, 3),
         purx: false,
+        voice: false,
     });
     assert_eq!(facts(good()), Ok(pins));
     let delay = LinkKind::NetDelay {
@@ -654,6 +655,10 @@ fn the_inter_processor_uart_takes_the_boards_links() {
     reset.push(link(delay, (n, "PURX"), (far, "PURX")));
     let held = pins.map(|p| XbusPins { purx: true, ..p });
     assert_eq!(facts(reset), Ok(held), "the far end's reset too");
+    let mut speaking = good();
+    speaking.push(link(LinkKind::Xabus, (n, "DSPSIO"), (far, "MCSI_2")));
+    let voice = pins.map(|p| XbusPins { voice: true, ..p });
+    assert_eq!(facts(speaking), Ok(voice), "the voice bus too");
     let mut turned = good();
     turned[0] = link(XBUS, (far, "UART2"), (n, "LPRF UART"));
     assert_eq!(facts(turned), Ok(pins));
@@ -697,5 +702,11 @@ fn the_inter_processor_uart_takes_the_boards_links() {
     assert_eq!(
         refused(4, Some(link(delay, (n, "PURX2"), (far, "PURX")))),
         alloc::format!("{what}the far end's reset is on 'PURX2', and the node drives it from 'PURX'")
+    );
+    let mut elsewhere = good();
+    elsewhere.push(link(LinkKind::Xabus, (n, "CDI"), (far, "MCSI_2")));
+    assert_eq!(
+        facts(elsewhere).unwrap_err().to_string(),
+        alloc::format!("{what}the voice bus is on 'CDI', and the node joins only 'DSPSIO'")
     );
 }

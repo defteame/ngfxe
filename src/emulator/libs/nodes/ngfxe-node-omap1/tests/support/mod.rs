@@ -506,6 +506,7 @@ fn joined_board_of(ape: &'static Node, purx: bool) -> &'static Board {
         link(LinkKind::Rts, (ape, "UART2.RTS"), (far, "CTS")),
         link(LinkKind::Wake, (far, "OUT"), (ape, "MPUIO3")),
         link(LinkKind::Wake, (ape, "GPIO8"), (far, "IN")),
+        link(LinkKind::Xabus, (far, "SERIAL"), (ape, "MCSI_2")),
     ];
     if purx {
         let ns = Fact::s(130_000_000, "a test's delay");

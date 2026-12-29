@@ -66,6 +66,9 @@ impl Node for UppNode {
             if let Some(s) = self.fab.d.stereo.as_deref_mut() {
                 s.loading();
             }
+            if let Some(x) = self.fab.d.xbus.as_deref_mut() {
+                x.loading(false);
+            }
         }
         let f = &mut self.fab;
         match s {
@@ -188,6 +191,14 @@ impl Node for UppNode {
                             }
                         }
                     }
+                }
+            }
+            Sec::Voice => {
+                if let Some(p) = f.d.lle.as_deref_mut().and_then(|l| l.voice.as_deref_mut()) {
+                    p.visit(v);
+                }
+                if let (true, Some(x)) = (v.loading(), f.d.xbus.as_deref_mut()) {
+                    x.loading(true);
                 }
             }
             #[cfg(feature = "dsp-lle")]
@@ -461,6 +472,14 @@ impl Node for UppNode {
             let d = &mut self.fab.d;
             if let Some(s) = d.stereo.as_deref_mut() {
                 s.loaded(&d.pup, &d.audio);
+            }
+        }
+        // a snapshot from before the voice bus: its serial port goes on from its page's latches (`crate::xbus`)
+        {
+            let now = self.fab.cx.now;
+            let d = &mut self.fab.d;
+            if let (Some(x), Some(l)) = (d.xbus.as_deref_mut(), d.lle.as_deref_mut()) {
+                x.loaded(l, now);
             }
         }
         // the probes count from the restored clock; --swi-log restarts at the CPU's SWI count

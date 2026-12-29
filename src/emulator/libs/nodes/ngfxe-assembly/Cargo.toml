@@ -112,6 +112,8 @@ ngfxe-vnet = { workspace = true }
 ngfxe-mdi = { workspace = true }
 
 [dev-dependencies]
+# a DSP's bus, for the voice bus' test (tests/two_nodes.rs)
+ngfxe-cpu-c55x = { workspace = true }
 # the synthetic program the joined machine's test runs (tests/joined.rs)
 ngfxe-emu-testkit = { workspace = true }
 

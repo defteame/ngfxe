@@ -140,6 +140,8 @@ pub struct XbusPins {
     pub wake_in: (u8, u8),
     /// The power chip's reset line holds the far end too.
     pub purx: bool,
+    /// The voice bus is on the DSP's serial port.
+    pub voice: bool,
 }
 
 /// A loudspeaker amplifier on a GenIO line, with the level the mix plays its path at.

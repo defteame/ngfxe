@@ -72,6 +72,8 @@ pub struct LinkPins {
     pub wake_in: u8,
     /// The far end holds this chip's reset.
     pub purx: bool,
+    /// The voice bus is on MCSI2.
+    pub voice: bool,
 }
 
 /// The controller of a board's keyboard.
@@ -353,8 +355,10 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
 /// The UART or a line on a pin the node does not join, a line missing, or one wired twice.
 fn link_pins(n: &ResolvedNode) -> Result<Option<LinkPins>, NodeRefusal> {
     const UART: &str = "UART2";
+    const VOICE: &str = "MCSI_2";
     let ours = |e: &Endpoint| matches!(e, Endpoint::Node(x, _) if x.id == n.node.id);
     let (mut uart, mut rts, mut cts, mut wake_out, mut wake_in, mut purx) = (None, None, None, None, None, None);
+    let mut voice = None;
     for l in n.board.links {
         let out = ours(&l.a);
         if !out && !ours(&l.b) {
@@ -367,6 +371,7 @@ fn link_pins(n: &ResolvedNode) -> Result<Option<LinkPins>, NodeRefusal> {
             (LinkKind::Wake, true) => (&mut wake_out, "the wake line out"),
             (LinkKind::Wake, false) => (&mut wake_in, "the wake line in"),
             (LinkKind::NetDelay { .. }, false) => (&mut purx, "the chip's reset"),
+            (LinkKind::Xabus, _) => (&mut voice, "the voice bus"),
             _ => continue,
         };
         let pin = if out { l.a.pin() } else { l.b.pin() };
@@ -390,6 +395,13 @@ fn link_pins(n: &ResolvedNode) -> Result<Option<LinkPins>, NodeRefusal> {
             None => return Err(err(format!("the board does not wire {what}"))),
         }
     }
+    if let Some(p) = voice
+        && p != VOICE
+    {
+        return Err(err(format!(
+            "the voice bus is wired to '{p}', and the node joins only '{VOICE}'"
+        )));
+    }
     let line = |pin: Option<&str>, block: &str, what: &str| {
         let pin = pin.ok_or_else(|| err(format!("the board does not wire {what}")))?;
         let line = pin
@@ -402,6 +414,7 @@ fn link_pins(n: &ResolvedNode) -> Result<Option<LinkPins>, NodeRefusal> {
         wake_out: line(wake_out, "GPIO", "the wake line out")?,
         wake_in: line(wake_in, "MPUIO", "the wake line in")?,
         purx: purx.is_some(),
+        voice: voice.is_some(),
     }))
 }
 

@@ -43,7 +43,7 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L1,
         target: Rung::L2,
     },
-    // its half of the GPIO and the voice ports answer nothing
+    // its half of the GPIO answers nothing
     Fidelity {
         device: "dsp-ports",
         rung: Rung::L0,

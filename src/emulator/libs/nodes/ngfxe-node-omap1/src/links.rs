@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What joins the chip to the board's other node, as the machine's link ports ([`port`]): the inter-processor UART
-//! (Nokia's XBUS), its flow lines, the two wake lines and the chip's reset.
+//! (Nokia's XBUS), its flow lines, the two wake lines, the chip's reset and the voice bus (Nokia's XABUS).
 //!
 //! The lines, as the 9500's application software uses them \[C:fw: `XbusDma.pdd` of the kernel image, 05.22\]:
 //!
@@ -14,17 +14,24 @@
 //! rises nothing of the chip runs, and its blocks start with it. When it falls again the chip stops, and the next rise
 //! starts it from its boot device.
 //!
-//! What the node sends is what differs from what it last told the links ([`Links`]): the lines' levels, the time a
-//! received character must take, the character that started. In reset, and for a pin the chip does not drive, the
-//! request and the wake line are high \[S\]: not ready, no pulse.
+//! The voice bus is MCSI2 as the slave \[C:fw: `_enable_MCSI2` of the DSP's program, 05.22\]: the other node's DSP makes
+//! the frames, a word of 16 bits each way. A word that arrives is a frame's, and the port's own word of it goes back at
+//! once. The bit clock is 12 MHz, which this chip gives to both ends when the other node asks for it \[C:doc: the
+//! 7710's system module manual, p. 9\]; it is taken as given whenever frames come \[S\], for that line is not joined.
 //!
-//! State: the `links` section, on a board with another node only.
+//! What the node sends is what differs from what it last told the links ([`Links`]): the lines' levels, the time a
+//! received character must take, the character that started, the voice port's word of a frame. In reset, and for a pin
+//! the chip does not drive, the request and the wake line are high \[S\]: not ready, no pulse.
+//!
+//! State: the `links` section, on a board with another node only. Version 1 is from before the voice bus and lacks its
+//! word (`Voice`); a snapshot of that version has no section of the voice ports, which are as after a reset then.
 
 use alloc::vec::Vec;
 
 use ngfxe_desc::LinkKind;
 use ngfxe_emu_bus::{Fidelity, Rung};
-use ngfxe_emu_core::{LinkItem, PortId};
+use ngfxe_emu_core::{Effects, LinkItem, PortId, Time};
+use ngfxe_ip_omap::omap1::mcsi::{CHANNELS, Mcsi};
 
 use crate::board::LinkPins;
 use crate::devs::Devs;
@@ -32,10 +39,10 @@ use crate::devs::Devs;
 /// The links' known-limitations row.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
-    // the voice bus has no port, nor has the line that asks the far end for the clock
+    // the voice bus' clock runs whenever its frames come, for the line that asks for it is not joined
     Fidelity {
         device: "xabus",
-        rung: Rung::L0,
+        rung: Rung::L1,
         target: Rung::L2,
     },
 ];
@@ -56,6 +63,8 @@ pub mod port {
     pub const WAKE_IN: PortId = PortId(4);
     /// The chip's reset, low while it is held.
     pub const PURX: PortId = PortId(5);
+    /// The voice bus, a word a frame each way.
+    pub const VOICE: PortId = PortId(6);
 }
 
 /// The node's port at a board link of `kind`: the one it drives (`out`) or the one the far end drives. `None`: the
@@ -69,17 +78,43 @@ pub const fn port_of(kind: LinkKind, out: bool) -> Option<PortId> {
         (LinkKind::Wake, true) => Some(port::WAKE_OUT),
         (LinkKind::Wake, false) => Some(port::WAKE_IN),
         (LinkKind::NetDelay { .. }, false) => Some(port::PURX),
+        (LinkKind::Xabus, _) => Some(port::VOICE),
         _ => None,
     }
 }
 
 /// The UART the inter-processor link is on: UART2.
 pub(crate) const UART: usize = 1;
+/// The voice port the voice bus is on: MCSI2.
+pub(crate) const VOICE: usize = 1;
 
 /// The section's version.
-pub(crate) const STATE_VERSION: u32 = 1;
+pub(crate) const STATE_VERSION: u32 = 2;
 /// The section's leaf.
-pub(crate) const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("links", STATE_VERSION);
+pub(crate) const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("links", STATE_VERSION).reading_from(1);
+
+/// The voice port's word of the frame that began last.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+struct Voice {
+    /// The word ...
+    word: u16,
+    /// ... which has not gone out yet.
+    waits: bool,
+}
+
+impl ngfxe_emu_state::Visit for Voice {
+    fn visit(&mut self, v: &mut dyn ngfxe_emu_state::Visitor) {
+        // version 1 lacks them: no frame had begun
+        if v.saved_version() == Some(1) {
+            *self = Voice::default();
+            return;
+        }
+        v.field("l->voice");
+        v.u16(&mut self.word);
+        v.field("l->voiced");
+        v.bool(&mut self.waits);
+    }
+}
 
 /// What the node last told the links, and the chip's reset.
 #[derive(ngfxe_emu_state::Visit, Clone, Debug, PartialEq, Eq)]
@@ -106,6 +141,9 @@ pub struct Links {
     /// The chip has left its reset once.
     #[state]
     started: bool,
+    /// The voice bus' word.
+    #[state]
+    voice: Voice,
 }
 
 /// What a change of the reset line asks of the node.
@@ -131,6 +169,7 @@ impl Links {
             char_time: 0,
             held: pins.purx,
             started: !pins.purx,
+            voice: Voice { word: 0, waits: false },
             pins,
         }
     }
@@ -144,6 +183,22 @@ impl Links {
     /// The pin the far end wakes the node by, on MPUIO.
     pub(crate) const fn wake_in(&self) -> u32 {
         self.pins.wake_in as u32
+    }
+
+    /// A frame of the voice bus begins at `now` with the far end's `word`: the voice port's own goes back, where it
+    /// takes the frame.
+    pub(crate) fn voice_frame(&mut self, port: &mut Mcsi, word: u32, now: Time, fx: &mut Effects) {
+        if !self.pins.voice {
+            return;
+        }
+        let mut words = [0; CHANNELS];
+        words[0] = word as u16;
+        if let Some(frame) = port.come(now, crate::REFERENCE, words, fx) {
+            self.voice = Voice {
+                word: frame.words[0],
+                waits: true,
+            };
+        }
     }
 
     /// The reset line at `level`.
@@ -176,7 +231,7 @@ fn shown(d: &Devs, l: &Links) -> (bool, bool, u32) {
 /// Whether the node has anything to tell the links: its run ends there, so that the machine stamps it with its time.
 pub(crate) fn pending(d: &Devs) -> bool {
     let Some(l) = d.links.as_deref() else { return false };
-    !l.told || (l.rts, l.wake, l.char_time) != shown(d, l) || !l.held && d.uarts[UART].started()
+    !l.told || l.voice.waits || (l.rts, l.wake, l.char_time) != shown(d, l) || !l.held && d.uarts[UART].started()
 }
 
 /// What changed at the node's ports since the last call, into `out`.
@@ -194,6 +249,9 @@ pub(crate) fn sends(d: &mut Devs, out: &mut Vec<(PortId, LinkItem)>) {
     }
     if let Some(l) = d.links.as_deref_mut() {
         (l.told, l.rts, l.wake, l.char_time) = (true, rts, wake, char_time);
+        if core::mem::take(&mut l.voice.waits) {
+            out.push((port::VOICE, LinkItem::Word(l.voice.word.into())));
+        }
     }
     if let Some(c) = d.uarts[UART].take_out() {
         out.push((port::DATA, c));
@@ -212,6 +270,7 @@ mod tests {
             wake_out: 8,
             wake_in: 3,
             purx: true,
+            voice: false,
         });
         assert!(l.held());
         assert_eq!((l.purx(false), l.held()), (Purx::Same, true));

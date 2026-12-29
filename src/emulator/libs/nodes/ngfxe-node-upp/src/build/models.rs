@@ -197,6 +197,10 @@ fn models(
                 dma_map,
             );
             dsp.codec.enabled = bf.codec_enabled_at_reset;
+            if d.xbus.as_deref().is_some_and(crate::xbus::Xbus::has_voice) {
+                let port = crate::lle::crates::megacell::pcm::PcmPort::new(LLE_DSP, clocks.0, TPS);
+                dsp.voice = Some(Box::new(port));
+            }
             Ok::<_, NodeRefusal>(dsp)
         })?);
     }

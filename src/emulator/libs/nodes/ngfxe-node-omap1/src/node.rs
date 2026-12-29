@@ -96,6 +96,7 @@ enum Sec {
     Serial,
     Mailbox,
     Mcbsp(u8),
+    Mcsi(u8),
     /// The DSP's subsystem beside its blocks.
     Side,
     DspMmu,
@@ -151,13 +152,15 @@ enum Sec {
 
 /// The sections of the parts that came after the first snapshots: one without them loads with each part at its reset, as
 /// a phone has it that never used it.
-const LATER: [Sec; 6] = [
+const LATER: [Sec; 8] = [
     Sec::Sir,
     Sec::Infrared,
     Sec::Bluetooth,
     Sec::BluetoothLine,
     Sec::Usb,
     Sec::UsbPort,
+    Sec::Mcsi(0),
+    Sec::Mcsi(1),
 ];
 
 /// The kept blocks' section places, in [`KEPT`]'s order.
@@ -299,6 +302,7 @@ impl Omap1Node {
                     s.renew();
                 }
             }
+            Sec::Mcsi(_) => d.mcsis = crate::devs::mcsis(),
             _ => {}
         }
     }
@@ -398,6 +402,9 @@ impl Omap1Node {
             // in reset the receiver hears nothing
             (port::DATA, LinkItem::Char { data, flags, .. }) if !l.held() => {
                 d.uarts[links::UART].receive(data, flags, now, fx);
+            }
+            (port::VOICE, LinkItem::Word(word)) if !l.held() => {
+                l.voice_frame(&mut d.mcsis[links::VOICE], word, now, fx);
             }
             _ => return,
         }
@@ -552,6 +559,9 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     for (n, place) in THREE.into_iter().enumerate() {
         t.add_at(Sec::Uart(n as u8), Place::instance(place), &omap1::uart::SECTION);
         t.add_at(Sec::Mcbsp(n as u8), Place::instance(place), &omap1::mcbsp::SECTION);
+    }
+    for (n, place) in THREE[..d.mcsis.len()].iter().copied().enumerate() {
+        t.add_at(Sec::Mcsi(n as u8), Place::instance(place), &omap1::mcsi::SECTION);
     }
     for (n, place) in KEPT_PLACES.into_iter().enumerate() {
         t.add_at(Sec::Kept(n as u8), Place::instance(place), &omap1::latches::SECTION);
@@ -724,6 +734,7 @@ impl Node for Omap1Node {
             }
             Sec::Mailbox => d.mailbox.visit(v),
             Sec::Mcbsp(n) => d.mcbsps[usize::from(n) % 3].visit(v),
+            Sec::Mcsi(n) => d.mcsis[usize::from(n) % 2].visit(v),
             Sec::Doc => {
                 if let Some(doc) = &mut d.doc {
                     doc.visit(v);

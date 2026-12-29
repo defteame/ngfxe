@@ -270,6 +270,13 @@ mod links {
                         },
                     });
                 }
+                LinkKind::Xabus => specs.push(LinkSpec::Pcm {
+                    id: "xabus",
+                    name: "XABUS",
+                    a: from,
+                    b: to,
+                    latency: latency("a character of the UART [S]")?,
+                }),
                 // the UART's own, above
                 _ => {}
             }

@@ -255,6 +255,8 @@ pub(crate) enum Sec {
     DspmifLle,
     /// LLE: one of LLE mode's own blocks, by index into `LLE_BLOCK_SECTIONS`.
     LleBlock(u8),
+    /// LLE: the DSP's serial port, on a board that has the voice bus to another node on it.
+    Voice,
     /// LLE: the coder's fire-code unit. `dsp-lle` only, to keep the web module within its size budget
     /// (`docs/decisions.md#size`).
     #[cfg(feature = "dsp-lle")]

@@ -165,9 +165,13 @@ impl<N: StepNode + NodeRun> Machine<N> {
 }
 
 impl<N: StepNode> Machine<N> {
-    /// The link count the `machine` section records: 0 but in a joined machine.
+    /// The link count the `machine` section records: 0 but in a joined machine. A link whose section may be missing is
+    /// left out, for a snapshot from before it was joined has the count without it.
     pub(crate) fn link_count(&self) -> u64 {
-        self.joined.as_ref().map_or(0, |j| j.links.count() as u64)
+        self.joined.as_ref().map_or(0, |j| {
+            let later = j.links.sections().iter().filter(|d| d.optional).count();
+            (j.links.count() - later) as u64
+        })
     }
 
     /// Keeps a record of what the nodes give the links from here on, what no link carries too, or with `on` false stops

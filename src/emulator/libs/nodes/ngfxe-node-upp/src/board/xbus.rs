@@ -11,6 +11,9 @@ const PORT: &str = "LPRF UART";
 /// The power chip's reset line, the only one that holds a far end in reset.
 const PURX: &str = "PURX";
 
+/// The DSP's serial port, the only one the node joins to another node's voice port.
+const VOICE: &str = "DSPSIO";
+
 /// How long `node` is silent after each of its resets, its boot ROM at work, in ms (`LinkKind::Xbus::start_ms`); 0 where
 /// its first instruction comes at once.
 ///
@@ -35,7 +38,7 @@ pub(super) fn xbus(board: &Board, node: &Node) -> Result<Option<XbusPins>, Missi
     const WHAT: &str = "the inter-processor UART";
     let ours = |e: &Endpoint| matches!(e, Endpoint::Node(n, _) if n.id == node.id);
     let (mut port, mut rts, mut cts, mut wake_out, mut wake_in) = (None, None, None, None, None);
-    let mut purx = None;
+    let (mut purx, mut voice) = (None, None);
     for l in board.links {
         let from = ours(&l.a);
         if !from && !ours(&l.b) {
@@ -48,6 +51,7 @@ pub(super) fn xbus(board: &Board, node: &Node) -> Result<Option<XbusPins>, Missi
             (LinkKind::Wake, true) => (&mut wake_out, "the wake line out"),
             (LinkKind::Wake, false) => (&mut wake_in, "the wake line in"),
             (LinkKind::NetDelay { .. }, true) => (&mut purx, "the far end's reset"),
+            (LinkKind::Xabus, _) => (&mut voice, "the voice bus"),
             _ => continue,
         };
         let pin = if from { l.a.pin() } else { l.b.pin() };
@@ -68,6 +72,14 @@ pub(super) fn xbus(board: &Board, node: &Node) -> Result<Option<XbusPins>, Missi
         return Err(missing(
             WHAT,
             format!("the far end's reset is on '{pin}', and the node drives it from '{PURX}'"),
+        ));
+    }
+    if let Some(pin) = voice
+        && pin != VOICE
+    {
+        return Err(missing(
+            WHAT,
+            format!("the voice bus is on '{pin}', and the node joins only '{VOICE}'"),
         ));
     }
     let genio = |pin: Option<&str>, what: &str| {
@@ -94,5 +106,6 @@ pub(super) fn xbus(board: &Board, node: &Node) -> Result<Option<XbusPins>, Missi
         wake_out: wake(wake_out, "the wake line out")?,
         wake_in: wake(wake_in, "the wake line in")?,
         purx: purx.is_some(),
+        voice: voice.is_some(),
     }))
 }

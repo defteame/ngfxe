@@ -5,8 +5,8 @@
 //! board's. An address in none of them decodes nowhere: the access is counted, a read gives 0.
 
 use ngfxe_ip_omap::omap1::{
-    camera, clocks, dma, dsp, gpio, i2c, intc, latches, lcd, mailbox, mcbsp, mmc, mpuio, rtc, timer, timer32k, uart,
-    ulpd, uwire, watchdog,
+    camera, clocks, dma, dsp, gpio, i2c, intc, latches, lcd, mailbox, mcbsp, mcsi, mmc, mpuio, rtc, timer, timer32k,
+    uart, ulpd, uwire, watchdog,
 };
 use ngfxe_ip_omap::w2fc;
 
@@ -59,6 +59,8 @@ pub enum Answer {
     DspMmu,
     /// A buffered serial port: 0, 1 or 2 for McBSP1, 2 and 3.
     Mcbsp(u8),
+    /// A voice port: 0 or 1 for MCSI1 and 2.
+    Mcsi(u8),
     /// The boot device's chip select: the board's DiskOnChip, or nothing fitted, logged as [`Answer::CatchAll`] is.
     BootDevice,
     /// The chip select of a wireless network's controller: the board's, or nothing fitted, logged likewise.
@@ -142,8 +144,8 @@ pub static BLOCKS: &[Block] = &[
     catch_all("chip select 3", 0x0C00_0000, SELECT),
     kept(7),
     block("McBSP1", mcbsp::DSP_BASES[0], mcbsp::SIZE, Answer::Mcbsp(0)),
-    catch_all("MCSI2", 0xE101_2000, 0x100),
-    catch_all("MCSI1", 0xE101_2800, 0x100),
+    block("MCSI2", mcsi::BASES[1], mcsi::SIZE, Answer::Mcsi(1)),
+    block("MCSI1", mcsi::BASES[0], mcsi::SIZE, Answer::Mcsi(0)),
     block("McBSP3", mcbsp::DSP_BASES[1], mcbsp::SIZE, Answer::Mcbsp(2)),
     block("UART1", uart::BASES[0], uart::SIZE, Answer::Uart(0)),
     block("UART2", uart::BASES[1], uart::SIZE, Answer::Uart(1)),
@@ -250,6 +252,17 @@ mod tests {
                 w[1].name
             );
         }
+    }
+
+    /// A kept phone's address space holds the base and size of each region, and a node of another shape refuses it: a
+    /// block that gets a model keeps both.
+    #[test]
+    fn a_kept_phone_finds_its_blocks() {
+        let fold = |h: u64, v: u32| (h ^ u64::from(v)).wrapping_mul(0x0100_0000_01B3);
+        let shape = BLOCKS
+            .iter()
+            .fold(0xCBF2_9CE4_8422_2325, |h, b| fold(fold(h, b.base), b.size));
+        assert_eq!((BLOCKS.len(), shape), (52, 0xDA83_6FA1_8CA5_5845));
     }
 
     #[test]

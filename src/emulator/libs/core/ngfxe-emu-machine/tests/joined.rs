@@ -38,7 +38,11 @@ static SECTIONS: [SectionDecl; 1] = [ngfxe_emu_core::section!("toy", 1)];
 
 /// What a toy was given: its time then, the port, the item.
 type Log = Vec<(Time, PortId, LinkItem)>;
-static LINK_SECTIONS: [SectionDecl; 1] = [ngfxe_emu_core::section!("link.pair", 1)];
+/// The link's section, and a second link's that a snapshot may lack.
+static LINK_SECTIONS: [SectionDecl; 2] = [
+    ngfxe_emu_core::section!("link.pair", 1),
+    ngfxe_emu_core::section!("link.later", 1).or_absent(),
+];
 
 // --- the link -----------------------------------------------------------------------------------------------------
 
@@ -48,11 +52,13 @@ static LINK_SECTIONS: [SectionDecl; 1] = [ngfxe_emu_core::section!("link.pair", 
 struct Pair {
     /// Per receiving node: (due, sent, port, item), by due time.
     flight: [Vec<(u64, u64, PortId, LinkItem)>; 2],
+    /// Whether a second link was joined since: it carries nothing and has a section.
+    later: bool,
 }
 
 impl Links for Pair {
     fn count(&self) -> usize {
-        1
+        1 + usize::from(self.later)
     }
 
     fn lookahead(&self, from: NodeId, to: NodeId) -> Time {
@@ -97,10 +103,14 @@ impl Links for Pair {
     }
 
     fn sections(&self) -> &[SectionDecl] {
-        &LINK_SECTIONS
+        &LINK_SECTIONS[..self.count()]
     }
 
-    fn visit_section(&mut self, _index: usize, v: &mut dyn Visitor) {
+    fn visit_section(&mut self, index: usize, v: &mut dyn Visitor) {
+        if index == 1 {
+            v.u8(&mut 0);
+            return;
+        }
         for q in &mut self.flight {
             visit_list(
                 v,
@@ -697,6 +707,11 @@ fn joined(cmt: Cmt, ape: Ape) -> Machine<Toy> {
 }
 
 fn joined_with(cmt: Cmt, ape: Ape, cadences: Cadences) -> Machine<Toy> {
+    joined_by(cmt, ape, cadences, false)
+}
+
+/// ... with a second link, if `later`.
+fn joined_by(cmt: Cmt, ape: Ape, cadences: Cadences, later: bool) -> Machine<Toy> {
     let mut cfg = MachineConfig::stepped(TIME);
     cfg.cadences = cadences;
     cfg.layout = Layout::Tree {
@@ -705,6 +720,7 @@ fn joined_with(cmt: Cmt, ape: Ape, cadences: Cadences) -> Machine<Toy> {
     cfg.snapshot = D4snVersion::V3;
     let links = Box::new(Pair {
         flight: [Vec::new(), Vec::new()],
+        later,
     });
     Machine::joined(vec![Toy::Cmt(cmt), Toy::Ape(ape)], links, cfg).expect("a joined machine builds")
 }
@@ -712,8 +728,14 @@ fn joined_with(cmt: Cmt, ape: Ape, cadences: Cadences) -> Machine<Toy> {
 /// A busy pair: the step node sends at scattered steps and sleeps between, the node beside it answers and keeps its
 /// own timer, so items cross both ways, often while others are in flight.
 fn busy() -> Machine<Toy> {
+    busy_by(false)
+}
+
+/// ... with a second link, if `later`.
+fn busy_by(later: bool) -> Machine<Toy> {
     let plan: Vec<u64> = (0..40).map(|k| 37 + k * k * 11 + k * 101).collect();
-    joined(Cmt::new(&plan, 7, true), Ape::new(77_777, 3_001))
+    let (cmt, ape) = (Cmt::new(&plan, 7, true), Ape::new(77_777, 3_001));
+    joined_by(cmt, ape, Cadences::default(), later)
 }
 
 /// What each toy was given, with its time.
@@ -1132,4 +1154,24 @@ fn the_links_are_saved_with_the_machine() {
     let names: Vec<String> = m.registry().entries().iter().map(|e| e.name.clone()).collect();
     assert_eq!(names, ["machine", "cmt.toy", "ape.toy", "link.pair", "runner"]);
     assert!(matches!(m.section_owner(3), Some(SectionOwner::Link(d)) if d.name.as_str() == "link.pair"));
+}
+
+/// A link joined since a snapshot was taken, whose section may be missing: the machine with it loads the snapshot and
+/// runs on as the one without it, and what it saves then loads in a machine as itself.
+#[test]
+fn a_snapshot_from_before_a_link_was_joined_loads() {
+    let mut before = busy();
+    assert_eq!(before.run(&mut Watch::default(), 997), RunStop::Reached);
+    let kept = before.save().expect("a save at a top");
+    let mut m = busy_by(true);
+    m.load(&kept).expect("a snapshot without the second link");
+    for m in [&mut before, &mut m] {
+        assert_eq!(m.run(&mut Watch::default(), END), RunStop::Reached);
+    }
+    assert_eq!(logs(&m), logs(&before));
+
+    let kept = m.save().expect("a save at a top");
+    let mut twin = busy_by(true);
+    twin.load(&kept).expect("its own save loads");
+    assert_eq!(twin.save().expect("a save at a top"), kept);
 }

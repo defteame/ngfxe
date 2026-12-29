@@ -114,6 +114,7 @@ use crate::lle::crates::agent::Inputs;
 use crate::lle::crates::megacell;
 use crate::lle::crates::megacell::dma::{Dma, LocalMap};
 use crate::lle::crates::megacell::pages::{self, Page};
+use crate::lle::crates::megacell::pcm::PcmPort;
 use crate::lle::crates::megacell::rhea::Rhea;
 use crate::lle::one_fabric::{Ahead, PROGRAM_SPACE, RINGS_READY, RingsGate};
 use crate::lle::rf::LleRf;
@@ -170,6 +171,9 @@ pub struct LleDevs {
     pub rhea: Rhea,
     /// The megacell's private pages that stay latches ([`LATCH_PAGES`]).
     pub pages: [Page; 3],
+    /// The DSP's serial port, on a board that has the voice bus to another node on it: the first three words of the page
+    /// `0x3800`, latches elsewhere.
+    pub voice: Option<Box<PcmPort>>,
     /// The megacell's DMA: the private page `0x1800`, which the speech code's overlays load through (the node moves
     /// the words, `crate::lle::dma`).
     pub dma: Dma,
