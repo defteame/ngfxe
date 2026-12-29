@@ -307,7 +307,8 @@ pub struct BlueCore2 {
 
 impl BlueCore2 {
     /// Its known-limitations row (`ngfxe-part-wireless::bluecore2`): its link, its start and its sleep as the drivers
-    /// use them, its times chosen, its persistent keys kept nowhere but the address.
+    /// use them, its times chosen, its persistent keys kept nowhere but the address and the class
+    /// of device.
     pub const FIDELITY: Fidelity = Fidelity {
         device: "bluecore2",
         rung: Rung::L1,
@@ -776,8 +777,10 @@ impl BlueCore2 {
     }
 
     /// A persistent key written: key 1 is the Bluetooth address, its four words the LAP's top byte, its low 16 bits, the
-    /// UAP and the NAP, and key 3 the class of device, its high word first \[S: CSR's PSKEY_BDADDR and
-    /// PSKEY_CLASSOFDEVICE\]. The others are accepted and kept nowhere.
+    /// UAP and the NAP, and key 3 the class of device, its high word first \[R: the keys' numbers, BlueZ's `csr.h`; W:
+    /// this store sets both, CSR's data sheet of the later BlueCore4, BC419143B-ds-001Pe, 9.1.2, read 2026-12-29; C:hw:
+    /// a real 7610 shows the class its driver writes here\]. Both count at once: no document read says when the chip
+    /// takes a key \[S\]. The others are accepted and kept nowhere.
     const fn key(&mut self, params: &[u8]) {
         if params.len() < 21 || params[12] != 0 {
             return;

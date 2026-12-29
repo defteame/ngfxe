@@ -286,8 +286,9 @@ fn a_chip_without_words_knows_no_memory() {
     assert_eq!(&a[12..14], &[1, 0], "no such variable");
 }
 
-/// The class of device is a key of the driver's, and holds through the warm reset behind it: the 9500's and the 7710's
-/// drivers write it as such, and their stacks never by the controller's command \[C:fw; C:run\].
+/// The class of device is a key of the driver's, and holds through the warm reset behind it: the drivers of the 7610,
+/// the 9500 and the 7710 write it as such, and their stacks never by the controller's command \[C:fw; C:run\]. A real
+/// 7610 is found with this one \[C:hw\].
 #[test]
 fn the_class_of_device_is_a_key() {
     // key 3, two words, the high one first: 0x50020C, a smartphone that offers telephony and object transfer
@@ -296,15 +297,16 @@ fn the_class_of_device_is_a_key() {
         0x00, 0x00, 0x00, 0x50, 0x00, 0x0C, 0x02,
     ];
     const READ_CLASS: [u8; 4] = [0x01, 0x23, 0x0C, 0x00];
-    let (_, mut h) = Host::new();
-    let mut m = BlueCore2::new(uart_config(UART_MODEL_KEY, HZ).unwrap());
-    h.link(&mut m);
-    assert_eq!(h.ask(&mut m, &READ_CLASS)[6..], [0, 0, 0, 0]);
-    assert_eq!(h.ask(&mut m, &CLASS)[12..14], [0, 0], "taken");
-    assert!(h.ask(&mut m, &WARM_RESET).is_empty());
-    h.wait(&mut m, us(BOOT_US + READY_US));
-    assert_eq!(h.read(&mut m), READY);
-    assert_eq!(h.ask(&mut m, &READ_CLASS)[6..], [0, 0x0C, 0x02, 0x50]);
+    for mut m in [chip(HZ), BlueCore2::new(uart_config(UART_MODEL_KEY, HZ).unwrap())] {
+        let (_, mut h) = Host::new();
+        h.link(&mut m);
+        assert_eq!(h.ask(&mut m, &READ_CLASS)[6..], [0, 0, 0, 0]);
+        assert_eq!(h.ask(&mut m, &CLASS)[12..14], [0, 0], "taken");
+        assert!(h.ask(&mut m, &WARM_RESET).is_empty());
+        h.wait(&mut m, us(BOOT_US + READY_US));
+        assert_eq!(h.read(&mut m), READY);
+        assert_eq!(h.ask(&mut m, &READ_CLASS)[6..], [0, 0x0C, 0x02, 0x50]);
+    }
 }
 
 /// Started, the controller answers with the address the driver wrote, and with the chip's buffers.
