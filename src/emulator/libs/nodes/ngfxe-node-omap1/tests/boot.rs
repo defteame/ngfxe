@@ -63,6 +63,7 @@ const STATUS: [u16; 4] = [0xF0, 0x00, 0x01, 0x6B];
 fn the_boot_command_starts_the_loader() {
     let mut n = node();
     n.deliver(port::CTS, LinkItem::Level(false));
+    assert_eq!(run(&mut n, ms(2)), [], "the modem still sets its receiver up");
     assert_eq!(run(&mut n, ms(5)), STATUS);
     assert!(!started(&n));
     let mhz = |d: ngfxe_emu_core::ClockDomain| {

@@ -21,9 +21,14 @@
 //!   there. The images' texts are in their headers ([`crate::images::versions`]). The 7710's loader sends no such list
 //!   and reads nothing there.
 //!
-//! The program writes those registers, waits for the DPLL's lock, sends the status, takes frames until the boot command
-//! comes and enters the loader. Without the command for 200 ms it sends the status again, four times in all, as the
-//! loader does with its own frames \[S\], and then enters the loader all the same.
+//! The program writes those registers, waits for the DPLL's lock and 2 ms more, sends the status, takes frames until the
+//! boot command comes and enters the loader. Without the command for 200 ms it sends the status again, four times in
+//! all, as the loader does with its own frames \[S\], and then enters the loader all the same.
+//!
+//! The 2 ms stand for what the real code does before it can speak: the chip reads the boot block out of its array, the
+//! code sets the SDRAM up and fetches the rest of itself \[D: the least of it\]. They matter to the modem. A reset lets
+//! the line to it go that asks it to wake; it then sets its receive channel up anew, within 0.1 ms \[C:fw: the same
+//! driver, run\]. Characters that come in between are split over two transfers, and it finds no frame's start again.
 //!
 //! **What is not known.** The real code's other statuses (its memory and flash checks), what it does in the modes other
 //! than the normal start, of which one starts the maker's test image, the value it leaves in `r0`, which the loader
@@ -84,18 +89,23 @@ const STORES: [u32; 12] = [
 ];
 
 /// The word of [`HANDSHAKE`] the loader's entry goes to.
-const ENTRY_WORD: usize = 59;
+const ENTRY_WORD: usize = 64;
 
-/// The rest of the start: DPLL1's lock, the status, the boot command, the loader; its literals and the status frame
-/// after it. `r4` is UART2, `r5` the 32 kHz timer, `r8` the sendings left.
-const HANDSHAKE: [u32; 62] = [
-    0xE59F_10D4, // ldr r1, =0xFFFECF00
+/// The rest of the start: DPLL1's lock, a pause, the status, the boot command, the loader; its literals and the status
+/// frame after it. `r4` is UART2, `r5` the 32 kHz timer, `r8` the sendings left.
+const HANDSHAKE: [u32; 67] = [
+    0xE59F_10E8, // ldr r1, =0xFFFECF00
     0xE1D1_20B0, // locks: ldrh r2, [r1] ; DPLL1's LOCK
     0xE312_0001, // tst r2, #1
     0x0AFF_FFFC, // beq locks
-    0xE59F_40C8, // ldr r4, =0xFFFB0800 ; UART2
-    0xE59F_50C8, // ldr r5, =0xFFFB9000 ; the 32 kHz timer
+    0xE59F_40DC, // ldr r4, =0xFFFB0800 ; UART2
+    0xE59F_50DC, // ldr r5, =0xFFFB9000 ; the 32 kHz timer
     0xE3A0_8004, // mov r8, #4 ; sendings left
+    0xE3A0_0046, // mov r0, #70 ; 2 ms and a little
+    0xEB00_002B, // bl load
+    0xE595_0004, // rest: ldr r0, [r5, #4]
+    0xE350_0000, // cmp r0, #0
+    0x1AFF_FFFC, // bne rest
     0xE28F_60D0, // send: adr r6, status
     0xE3A0_7004, // mov r7, #4
     0xEB00_0024, // bl timer
@@ -137,7 +147,7 @@ const HANDSHAKE: [u32; 62] = [
     0xE5C4_0010, // strb r0, [r4, #0x10]
     0xE59F_F02C, // ldr pc, =ENTRY
     0xE59F_002C, // timer: ldr r0, =6552 ; 200 ms
-    0xE585_0000, // str r0, [r5]
+    0xE585_0000, // load: str r0, [r5]
     0xE3A0_0003, // mov r0, #3 ; CR: load and run, once
     0xE585_0008, // str r0, [r5, #8]
     0xE595_0008, // loads: ldr r0, [r5, #8]
