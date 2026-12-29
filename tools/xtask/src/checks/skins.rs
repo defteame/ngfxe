@@ -12,9 +12,10 @@
 //! (`skins/fit-list.yaml`, [`fit`]). Each side key is where the catalog puts it, and a picture cut from a catalog
 //! picture's original carries that picture's terms ([`twins`]).
 //!
-//! **A built-in picture view**: its picture is `<look>-<view>.webp`, a **lossless WebP with alpha** whose long edge is
-//! at most [`MAX_EDGE`] pixels, made from its original by its recipe. The original (`sha256` and `size` given) is kept
-//! in the originals folder ([`HELD`]) as `skins/<package>/<look>-<view>-original.<ext>`, never in the package's folder.
+//! **A built-in picture view**: its picture is `<look>-<view>.webp` (`front-open` for the view `front@open`), a
+//! **lossless WebP with alpha** whose long edge is at most [`MAX_EDGE`] pixels, made from its original by its recipe.
+//! The original (`sha256` and `size` given) is kept in the originals folder ([`HELD`]) as
+//! `skins/<package>/<look>-<view>-original.<ext>`, never in the package's folder.
 //! A light's `lit` picture is `<look>-<view>-<light>-lit.webp`, a lossless WebP with alpha ([`lit_pictures`]).
 //! The pixel check (`ngfxe_skin::v5::cutout::verify`) makes a view again only with `--originals DIR`: each original
 //! read there, held to its `sha256` and `size`, and the picture to it pixel for pixel. Without it each view says *not
@@ -22,8 +23,9 @@
 //!
 //! **A family this build leaves out**: a package that fits no registered board is refused, unless every product it
 //! names is in the product catalog and of a family this build registers none of (the `tiku` packages without the
-//! feature `tiku`, the `wd2` ones without `wd2`). That package is noted, not fitted ([`left_out`]); `validate`'s steps
-//! `features-skins-with-tiku` and `features-skins-with-wd2` run this check with the family on.
+//! feature `tiku`, the `wd2` ones without `wd2`; a phone of several nodes is of the family they make, `upp-omap1`).
+//! That package is noted, not fitted ([`left_out`]); `validate`'s steps `features-skins-with-tiku`,
+//! `features-skins-with-wd2` and `features-skins-with-upp-omap1` run this check with the family on.
 //!
 //! **A built-in picture view's lights lie on the phone**: every pixel a light's outline covers is opaque in the cutout,
 //! or within [`LIGHT_SLACK`] pixels of it on a picture [`SLACK_PER`] pixels long, in proportion on a longer one
@@ -82,14 +84,21 @@ fn slack(long: i64) -> i64 {
     (long * LIGHT_SLACK / SLACK_PER).max(LIGHT_SLACK)
 }
 
+/// A view's name in the name of a file: `-` for its `@` and `+` (`front@open` is `front-open`), which a package's file
+/// names do not take ([`v5::file_name_ok`]).
+fn in_file(view: &str) -> String {
+    view.replace(['@', '+'], "-")
+}
+
 /// A built-in view's names: its picture `<look>-<view>.webp`, its original's stem `<look>-<view>-original`.
 fn names(look: &str, view: &str) -> (String, String) {
+    let view = in_file(view);
     (format!("{look}-{view}.webp"), format!("{look}-{view}-original"))
 }
 
 /// The name of the picture a light brings in a built-in view: `<look>-<view>-<light>-lit.webp`.
 fn lit_name(look: &str, view: &str, light: &str) -> String {
-    format!("{look}-{view}-{light}-lit.webp")
+    format!("{look}-{}-{light}-lit.webp", in_file(view))
 }
 
 /// A built-in package as this check reads it: its folder, the package with its files, the names its folder holds
@@ -532,20 +541,26 @@ fn left_out(facts: &ngfxe_catalog_facts::Facts, p: &Package, built: &[&str]) -> 
     }
     let mut families: Vec<String> = Vec::new();
     for d in &p.fits {
-        let folder = facts.folder_of(d)?;
-        let family = folder
-            .facts
-            .at(&["summary", "family"])
-            .and_then(|f| f.as_str())
-            .unwrap_or_default();
-        if family.is_empty() || family == "unknown" || built.contains(&family) {
+        let family = family_of(facts.folder_of(d)?.facts.get("summary")?);
+        if family.is_empty() || family == "unknown" || built.contains(&family.as_str()) {
             return None;
         }
-        if !families.iter().any(|f| f == family) {
-            families.push(family.to_owned());
+        if !families.contains(&family) {
+            families.push(family);
         }
     }
     Some(families)
+}
+
+/// The family a product is of, by its catalog summary: a product of several nodes is of the family they make, named by
+/// them in their order as the registry names it (`upp-omap1`); any other is of its `family`.
+fn family_of(summary: &ngfxe_yaml::Value) -> String {
+    let nodes = summary.texts("nodes");
+    if nodes.len() > 1 {
+        nodes.join("-")
+    } else {
+        summary.text("family").to_owned()
+    }
 }
 
 /// A built-in picture view's rules: its picture `<look>-<view>.webp`, a lossless WebP whose long edge is
@@ -830,9 +845,9 @@ mod tests {
     fn a_product_outside(facts: &ngfxe_catalog_facts::Facts, built: &[&str]) -> (String, String) {
         for f in &facts.folders {
             let sum = f.facts.get("summary").expect("a summary");
-            let family = sum.text("family");
-            if !family.is_empty() && family != "unknown" && !built.contains(&family) {
-                return (sum.text("designator").to_owned(), family.to_owned());
+            let family = family_of(sum);
+            if !family.is_empty() && family != "unknown" && !built.contains(&family.as_str()) {
+                return (sum.text("designator").to_owned(), family);
             }
         }
         panic!("the catalog holds no product outside the build's families");
@@ -881,6 +896,23 @@ mod tests {
         );
         let any = package(&["*"]);
         assert_eq!(left_out(&facts, &any, &built), None, "every phone");
+        // a phone of several nodes: left out by a build that has its first node's family alone
+        let (joined, nodes) = facts
+            .folders
+            .iter()
+            .find_map(|f| {
+                let sum = f.facts.get("summary")?;
+                let nodes = sum.texts("nodes");
+                (nodes.len() > 1).then(|| (sum.text("designator"), nodes))
+            })
+            .expect("a phone of several nodes");
+        let (joined, family) = (package(&[joined]), nodes.join("-"));
+        assert_eq!(left_out(&facts, &joined, &nodes[..1]), Some(vec![family.clone()]));
+        assert_eq!(
+            left_out(&facts, &joined, &[&family]),
+            None,
+            "the family they make is built"
+        );
     }
 
     #[test]
@@ -991,5 +1023,13 @@ mod tests {
             ("grey-front.webp".to_owned(), "grey-front-original".to_owned())
         );
         assert_eq!(lit_name("grey", "front", "keypad"), "grey-front-keypad-lit.webp");
+        // a view of some of a phone's positions: names a package may hold
+        assert_eq!(names("grey", "front@open").0, "grey-front-open.webp");
+        for view in ["front@open", "back@closed+open"] {
+            let (picture, stem) = names("grey", view);
+            for file in [picture, format!("{stem}.jpg"), lit_name("grey", view, "keypad")] {
+                assert!(v5::file_name_ok(&file), "{file}");
+            }
+        }
     }
 }

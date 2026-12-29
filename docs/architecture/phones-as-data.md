@@ -175,7 +175,7 @@ measures. A rule there names its source.
 | Nokia 6230, RH-12 (`tiku`) | `rh12-0660`, `rh12-0700`, `rh12-0720` | eleven, MCU 03.14 to 05.50 (Bringup) | `dct4-tiku` | `rh-12/graphite` |
 | Nokia 6600, NHL-10 (`wd2`) | `nhl10-8414` | MCU 5.53.0 (Bringup) | `dct4-wd2` | `nhl-10/champagne` |
 | Nokia 7610, RH-51 (`wd2`) | `rh51-r1` | MCU 4.0421.4 (Bringup) | `dct4-wd2` | `rh-51/black-red` |
-| Nokia 9500 Communicator, RA-2 (`upp-omap1`) | `ra2-r1` | MCU 4.55.01 (Bringup) | `dct4-ape` | none yet |
+| Nokia 9500 Communicator, RA-2 (`upp-omap1`) | `ra2-r1` | MCU 4.55.01 (Bringup) | `dct4-ape` | `ra-2/silver` |
 
 A phone can be held back from the apps until it is verified at real time: its product is listed in
 `ngfxe_catalogue::held`. The command line and the gate run it all the same.

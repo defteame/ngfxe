@@ -9,7 +9,8 @@
 //! Apart from the retained photo fits ([`photo_fit`]), one reflection matches all points, both handles, radii and
 //! smooth joins ([`reflection`]). The drawing still has to agree in the frame the editor finds, within [`HAND_SET`].
 //! The 7610's keypad is lopsided by design, as its photograph shows: its five-way key alone is held, by the same
-//! measures, about its own centre ([`LOPSIDED`]).
+//! measures, about its own centre ([`LOPSIDED`]). The closed 9500's pairs end differently where they run out to the
+//! case, and are held but for those corners ([`OWN_ENDS`]).
 
 use ngfxe_skin::fit::curve::{Axis, Curve, P};
 use ngfxe_skin::fit::symmetry::{self, CENTRE, Frame, PAIRS, Part, Parts};
@@ -56,6 +57,25 @@ const LOPSIDED: [&str; 1] = ["rh-51"];
 /// Whether the view `at` is of one of the [`LOPSIDED`] packages.
 fn lopsided(at: &str) -> bool {
     at.split('/').next().is_some_and(|p| LOPSIDED.contains(&p))
+}
+
+/// The packages whose pairs end differently at their outer ends, as the phone's do: the closed 9500's keys run out to the
+/// case, and its silver edge sweeps in from the right alone. Their outlines round those corners and no other point.
+const OWN_ENDS: [&str; 1] = ["ra-2"];
+
+/// The view `at` as its pairs mirror: the rounded outer corners of one of the [`OWN_ENDS`] packages' left out, on its
+/// pairs' keys and on the caps they share. Any other view as it is.
+fn inner(at: &str, v: &View) -> View {
+    let mut v = v.clone();
+    if at.split('/').next().is_some_and(|p| OWN_ENDS.contains(&p)) {
+        let paired = |k: &str| PAIRS.iter().any(|(a, b)| *a == k || *b == k);
+        let keys = v.keys.iter_mut().filter(|k| paired(&k.key)).map(|k| &mut k.outline);
+        let caps = v.caps.iter_mut().filter(|c| c.keys.iter().all(|k| paired(k)));
+        for ring in keys.chain(caps.map(|c| &mut c.outline)) {
+            ring.points.retain(|p| p.r() == 0);
+        }
+    }
+    v
 }
 
 /// Each built-in picture view with keys: where it is (`<package>/<look>/<view>`), and the view.
@@ -300,6 +320,7 @@ fn reflection(v: &View) -> Option<Axis> {
 /// The drawings in the editor's frame, a lopsided keypad's five-way key about its own centre. A view with pairs must
 /// have a frame.
 fn off_mirror(at: &str, v: &View) -> Option<Vec<String>> {
+    let v = &inner(at, v);
     let half = HAND_SET * per(v);
     let mut off = Vec::new();
     let (all, words) = if lopsided(at) {
@@ -342,6 +363,7 @@ fn every_pair_reflects_its_points_handles_and_radii_in_one_line() {
         if !has_pair(&v) || photo_fit(&at) {
             continue;
         }
+        let v = inner(&at, &v);
         let all = if lopsided(&at) {
             five_way(&v).expect("a five-way key").0
         } else {
@@ -885,6 +907,154 @@ fn the_6600_keeps_its_keys_beside_their_grooves() {
     for name in ["menu", "edit", "clear"] {
         assert!(!PAIRS.iter().any(|(a, b)| *a == name || *b == name));
         assert!(v.keys.iter().any(|k| k.key == name), "{name}");
+    }
+}
+
+/// The closed 9500 leans by a third of a degree on its press picture, and its keypad's mirror line with it. Every pair
+/// ends on its own line at the case, the upper corner farther from its partner's mirror image than the lower one: were
+/// they alike, the pair would be held whole.
+#[test]
+fn the_9500_ends_its_pairs_at_the_edges_of_its_case() {
+    let (at, v) = built_in_views()
+        .into_iter()
+        .find(|(at, _)| at == "ra-2/silver/front@closed")
+        .expect("the closed 9500");
+    let axis = reflection(&inner(&at, &v)).expect("its pairs");
+    let lean = axis.dir[0] / axis.dir[1];
+    assert!((lean + 0.005_04).abs() < 0.000_1, "{at}: the axis leans by {lean}");
+    // a key's two rounded corners, the upper one first
+    let corners = |name: &str| {
+        let key = v.keys.iter().find(|k| k.key == name).expect("a key");
+        let mut out: Vec<P> = key
+            .outline
+            .points()
+            .iter()
+            .filter(|p| p.r() > 0)
+            .map(|p| px2(p.at()))
+            .collect();
+        out.sort_by(|a, b| a[1].total_cmp(&b[1]));
+        out
+    };
+    for (a, b) in PAIRS.into_iter().filter(|(a, _)| *a != "left") {
+        let (left, right) = (corners(a), corners(b));
+        assert_eq!([left.len(), right.len()], [2, 2], "{a}|{b}");
+        let off: Vec<f64> = left
+            .iter()
+            .zip(&right)
+            .map(|(p, q)| {
+                let m = axis.mirror(*p);
+                let d = [m[0] - q[0], m[1] - q[1]];
+                (d[0] * d[0] + d[1] * d[1]).sqrt()
+            })
+            .collect();
+        assert!(off[0] > off[1] && off[1] > 3.0, "{a}|{b}: {off:?}");
+    }
+}
+
+/// The closed 9500's outlines run beside the grooves of its keypad: the dark line of each is no key's, and seven pixels
+/// to either side of it are the keys beside it. A finger's six CSS pixels off the aim still press each key of the
+/// five-way key.
+#[test]
+fn the_9500_keeps_its_phone_keys_beside_their_grooves() {
+    let (_, v) = built_in_views()
+        .into_iter()
+        .find(|(at, _)| at == "ra-2/silver/front@closed")
+        .expect("the closed 9500");
+    let hits = |x: f64, y: f64| {
+        v.keys
+            .iter()
+            .filter(|k| k.outline.contains(x, y))
+            .map(|k| k.key.as_str())
+            .collect::<Vec<_>>()
+    };
+    // [C] The dark line of each groove on the photograph, in picture pixels (its brightness averaged over nine pixels
+    // along the groove), the way across it, and the keys on its two sides.
+    for (x, y, (dx, dy), before, after) in [
+        (290.0, 1019.9, (0.0, 1.0), "lsk", "send"),
+        (290.0, 1137.6, (0.0, 1.0), "send", "1"),
+        (290.0, 1252.4, (0.0, 1.0), "1", "4"),
+        (290.0, 1366.5, (0.0, 1.0), "4", "7"),
+        (300.0, 1484.1, (0.0, 1.0), "7", "*"),
+        (640.0, 1022.1, (0.0, 1.0), "rsk", "end"),
+        (640.0, 1139.6, (0.0, 1.0), "end", "3"),
+        (640.0, 1253.9, (0.0, 1.0), "3", "6"),
+        (630.0, 1369.4, (0.0, 1.0), "6", "9"),
+        (620.0, 1486.0, (0.0, 1.0), "9", "#"),
+        (400.2, 1206.7, (0.552, -0.834), "1", "2"),
+        (515.5, 1207.7, (0.552, 0.834), "2", "3"),
+        (400.8, 1319.3, (0.552, -0.834), "4", "5"),
+        (513.1, 1319.1, (0.552, 0.834), "5", "6"),
+        (403.5, 1436.7, (0.552, -0.834), "7", "8"),
+        (510.0, 1435.9, (0.552, 0.834), "8", "9"),
+        (406.1, 1547.9, (0.552, -0.834), "*", "0"),
+        (506.8, 1549.2, (0.552, 0.834), "0", "#"),
+    ] {
+        assert!(hits(x, y).is_empty(), "between {before} and {after}: {:?}", hits(x, y));
+        assert_eq!(hits(x - 7.0 * dx, y - 7.0 * dy), [before]);
+        assert_eq!(hits(x + 7.0 * dx, y + 7.0 * dy), [after]);
+    }
+    let key = |name: &str| &v.keys.iter().find(|k| k.key == name).expect("a key").outline;
+    let [cx, cy] = centroid(&Curve::of_ring(key("select")));
+    // at the scale of the cover display's 130 pixels in their 354-pixel opening
+    let step = 6.0 * 354.0 / 130.0;
+    for (name, dx, dy) in [
+        ("select", 0.0, 0.0),
+        ("up", 0.0, -67.0),
+        ("right", 67.0, 0.0),
+        ("down", 0.0, 67.0),
+        ("left", -67.0, 0.0),
+    ] {
+        for x in [-step, 0.0, step] {
+            for y in [-step, 0.0, step] {
+                assert_eq!(hits(cx + dx + x, cy + dy + y), [name], "{name} at {x}, {y}");
+            }
+        }
+    }
+}
+
+/// The open 9500 shows 75 keys, no two of them over each other's middle, and its joystick's four directions take the
+/// plate round its dish.
+#[test]
+fn the_open_9500_has_every_key_of_its_keyboard_and_a_joystick() {
+    let (_, v) = built_in_views()
+        .into_iter()
+        .find(|(at, _)| at == "ra-2/silver/front@open")
+        .expect("the open 9500");
+    let hits = |x: f64, y: f64| {
+        v.keys
+            .iter()
+            .filter(|k| k.outline.contains(x, y))
+            .map(|k| k.key.as_str())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(v.keys.len(), 75);
+    for k in v.keys.iter().filter(|k| !k.key.starts_with("kb-stick-")) {
+        let [x, y] = area_centroid(&k.outline.chords());
+        assert_eq!(hits(x, y), [k.key.as_str()]);
+    }
+    let [cap] = &v.caps[..] else {
+        panic!("one cap, the directions': {}", v.caps.len());
+    };
+    let stick = v.keys.iter().find(|k| k.key == "kb-stick").expect("the joystick");
+    assert_eq!(
+        cap.keys,
+        ["kb-stick-up", "kb-stick-right", "kb-stick-down", "kb-stick-left"]
+    );
+    let hole = cap.hole.as_ref().expect("the press's place in the directions' plate");
+    for p in stick.outline.points() {
+        assert!(
+            to_outline(px2(p.at()), hole) < 1.0,
+            "the press ends where the directions begin"
+        );
+    }
+    let [cx, cy] = area_centroid(&stick.outline.chords());
+    for (name, dx, dy) in [
+        ("kb-stick-up", 0.0, -33.0),
+        ("kb-stick-right", 90.0, 8.0),
+        ("kb-stick-down", 0.0, 52.0),
+        ("kb-stick-left", -90.0, 8.0),
+    ] {
+        assert_eq!(hits(cx + dx, cy + dy), [name]);
     }
 }
 

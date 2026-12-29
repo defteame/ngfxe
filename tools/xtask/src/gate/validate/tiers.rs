@@ -1210,6 +1210,7 @@ features-wd2-alike fast
 features-model-names-with-wd2 fast
 features-chip-names-with-wd2 fast
 features-skins-with-wd2 fast
+features-skins-with-upp-omap1 fast
 features-debt-with-upp-omap1 fast
 features-catalogue-with-wd2 fast
 features-catalogue-with-tiku-wd2 fast

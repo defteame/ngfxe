@@ -783,6 +783,29 @@ pub(super) static STEPS: &[Row] = &[
              is not a built-in picture look offered on every board of it",
         ),
     ),
+    // as the tiku family's row: an upp-omap1 package must fit its products' boards
+    Row::new(
+        "features-skins-with-upp-omap1",
+        "check-features: skins check with the upp-omap1 family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "run",
+                "--profile",
+                "firmware",
+                "-p",
+                "xtask",
+                "--features",
+                "upp-omap1",
+                "--locked",
+                "--",
+                "skins",
+                "check",
+            ],
+            "a built-in skin package of the upp-omap1 family does not fit its products' boards, or an upp-omap1 \
+             product's default is not a built-in picture look offered on every board of it",
+        ),
+    ),
     // the same program: only with the upp-omap1 family does a pairing declare a node absent
     Row::new(
         "features-debt-with-upp-omap1",

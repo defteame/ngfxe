@@ -784,7 +784,7 @@ pub static PRODUCT: Product = Product {
     builds: &[&V4_55_01],
     variants: &[&EURO_ENGLISH],
     reference_variant: Some(&EURO_ENGLISH),
-    default_skin: None,
+    default_skin: Some("ra-2/silver"),
     radio: Fact::c(
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
         folder!("identity.radio: 'GPRS multislot class 10 class B, EGPRS class 10' (the general chapter pp. 5-6)"),

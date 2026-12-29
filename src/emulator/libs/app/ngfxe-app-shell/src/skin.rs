@@ -625,9 +625,11 @@ mod tests {
         device_of(&catalogue_face(board).unwrap())
     }
 
-    /// A skin's default view in a phone of one pose: its first of side `front`.
-    fn front(s: &Skin) -> Option<&SkinView> {
-        s.views.iter().find(|v| v.side == SkinSide::Front)
+    /// A skin's front view in the pose of index `pose` (0: also a phone of one pose): its first of side `front` there.
+    fn front(s: &Skin, pose: usize) -> Option<&SkinView> {
+        s.views
+            .iter()
+            .find(|v| v.side == SkinSide::Front && (v.poses.is_empty() || v.poses.contains(&pose)))
     }
 
     /// Where a view draws the display of index `display`.
@@ -663,31 +665,55 @@ mod tests {
             assert_eq!(skins[generic_at].reference(), "generic");
             let package = default.split('/').next().unwrap();
             let l = built_in.iter().find(|l| l.id() == package).unwrap();
-            let outlined = l.package.looks[0].views()[0].keys.len();
-            let front = front(&skins[0]).expect("a front view");
-            assert_eq!(front.keys.len(), outlined, "{}: every outline's key on the board", b.id);
-            assert!(!front.credit.is_empty(), "{}: the photo credited", b.id);
-            assert_eq!(
-                screen(front, 0).map(|s| s.rotate),
-                Some(0),
-                "{}: the main display placed",
-                b.id
-            );
             let face = face_of(&board_card(b.id).unwrap(), None, "synthetic");
             assert_eq!(face.skins, skins, "{}: the face lists them", b.id);
-            assert_eq!(
-                face.displays,
-                [FaceDisplay {
-                    id: "main".into(),
-                    w: face.lcd_w,
-                    h: face.lcd_h,
-                    touch: false,
-                    glass: face.displays[0].glass,
-                }],
-                "{}: one display, the screen",
-                b.id
-            );
-            assert!(face.poses.is_empty(), "{}: one pose", b.id);
+            for pose in 0..face.poses.len().max(1) {
+                let front = front(&skins[0], pose).expect("a front view in each pose");
+                let outlined = l.package.looks[0]
+                    .views()
+                    .iter()
+                    .find(|v| v.name() == front.id)
+                    .expect("the package's view");
+                assert_eq!(
+                    front.keys.len(),
+                    outlined.keys.len(),
+                    "{}: every outline's key on the board",
+                    b.id
+                );
+                assert!(!front.credit.is_empty(), "{}: the photo credited", b.id);
+                // the main display, or the ones the pose shows
+                let shown = face.poses.get(pose).map_or(&[0][..], |p| &p.displays[..]);
+                for &display in shown {
+                    assert_eq!(
+                        screen(front, display).map(|s| s.rotate),
+                        Some(0),
+                        "{}: display {display} placed",
+                        b.id
+                    );
+                }
+                if let Some(p) = face.poses.get(pose) {
+                    assert!(
+                        front.keys.iter().all(|k| p.keys.contains(&k.key)),
+                        "{}: a key out of reach",
+                        b.id
+                    );
+                }
+            }
+            // a phone of one pose has one display, the screen
+            if face.poses.is_empty() {
+                assert_eq!(
+                    face.displays,
+                    [FaceDisplay {
+                        id: "main".into(),
+                        w: face.lcd_w,
+                        h: face.lcd_h,
+                        touch: false,
+                        glass: face.displays[0].glass,
+                    }],
+                    "{}: one display, the screen",
+                    b.id
+                );
+            }
         }
     }
 

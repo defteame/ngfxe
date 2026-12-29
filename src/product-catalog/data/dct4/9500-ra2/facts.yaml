@@ -128,6 +128,7 @@ photos:
     source_url: "https://web.archive.org/web/20060425211406/http://nds2.photos.nokia.com:80/press/photo/phones/zip/9500_front_hires.zip"
     image_url: "https://web.archive.org/web/20060425211406id_/http://nds2.photos.nokia.com:80/press/photo/phones/zip/9500_front_hires.zip"
     date_read: "2026-10-09"
+    terms: "Copyright © Nokia, 2004. These pictures are intended for media use only. The pictures must not be altered in any way."
     sha256: "755f0c89528917cbc9fb8b831a9afbb86a88d5e463beb2801b1e6521ea812d48"
     bytes: 557580
     width: 1788
