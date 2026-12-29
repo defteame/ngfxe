@@ -3,11 +3,11 @@
 //! How far a build has gone inside its long stages, told while they run: the `tiku` family's first boot runs minutes of
 //! a live phone, so a person's build is told by the phone's own steps, not only at its stages' ends ([`Progress`]).
 //! The procedure names the parts of the stage about to run, each with its words and its span of the build in
-//! thousandths ([`Part`], [`parts`]); the stage runner tells the steps after each slice (`crate::stages`, [`slice`]);
+//! thousandths ([`Part`], `parts`); the stage runner tells the steps after each slice (`crate::stages`, [`slice`]);
 //! the host's teller ([`crate::Host::teller`]) hears the part's words and the build's thousandths each time they move,
 //! and may ask the build to stop (a person's *Cancel*): the stage's run is then paused, it ends short, and the build
 //! fails at its checks. A host without a teller watches nothing. A build runs on one thread, its stages in process, so
-//! what is watched is the thread's ([`watch`]: while its guard lives).
+//! what is watched is the thread's (`watch`: while its guard lives).
 //!
 //! [`Progress`]: crate::Progress
 

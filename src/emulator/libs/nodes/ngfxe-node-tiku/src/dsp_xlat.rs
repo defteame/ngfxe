@@ -5,7 +5,7 @@
 //! (`crate::dsp_batch`); a step's end leaves a block no room.
 //!
 //! A block's memory is the DSP's own internal RAM ([`Ram`] for [`Fab`]): 80 K words, all of data page 0 and a quarter of page
-//! 1, lent whole. Everything else goes through the interpreter's own calls on the fabric ([`FabPorts`]): a port, which is an
+//! 1, lent whole. Everything else goes through the interpreter's own calls on the fabric (`FabPorts`): a port, which is an
 //! event on this node and ends the run in its step, so a block holds one in its first bundle only; a data word read
 //! outside the internal RAM; and the A-DSP's hardware extensions for image and video (`copr()`), whose coprocessor no
 //! other master sees, so a block may hold their bundles anywhere (`COPR_DSP`). An access the bus would refuse, stall,

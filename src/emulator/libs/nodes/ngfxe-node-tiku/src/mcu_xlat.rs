@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The MCU's code translated: `ngfxe-xlat-arm`'s blocks of the TI925T, run inside the MCU's stretches
-//! ([`crate::stretch`]), where the node's steps have nothing to do at their ends, and leaving the core and every count as
+//! (`crate::stretch`), where the node's steps have nothing to do at their ends, and leaving the core and every count as
 //! the interpreter's instructions would. The speed switch [`crate::levers::MCU_XLAT`]; a run-time switch, never state.
 //!
 //! A run is offered at a stretch's start, at each branch's target and after each run. It ends by the stretch's end, and
@@ -12,7 +12,7 @@
 //! and for writes RAM that no device and no watch covers. A miss leaves the instruction to the interpreter. The TLB
 //! empties when the MMU's regime or the privilege changes.
 //!
-//! Code: only megabytes that lie at their own address and may be fetched ([`windows`](source)), as every one of the
+//! Code: only megabytes that lie at their own address and may be fetched (`source::windows`), as every one of the
 //! 6230's does. Their flatness rests on the MMU's regime and, where its TLB holds no entry, on the table in memory, whose
 //! pages count as code: a write there looks at the windows again, and a window lost drops every block. The pages the
 //! blocks span are marked ([`crate::code`]), so no TLB entry writes there, and a write that meets a block's halfwords

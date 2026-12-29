@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The DSP's translated code (`ngfxe-xlat-c55x`, `docs/architecture/processors-and-dsp.md#the-code-translator`), in the
-//! runs that cross steps ([`crate::dsp::DspAgent::run_to`]), after the MCU's lead too; a step's end leaves a block no
+//! runs that cross steps (`crate::dsp::DspAgent::run_to`), after the MCU's lead too; a step's end leaves a block no
 //! room.
 //!
 //! A block's memory is the DSP's internal RAM ([`Ram`] for [`Fab`]): 64 K words, all of data page 0, lent whole but for
 //! the API RAM's words, which are marked slow. Everything else goes through the interpreter's own calls on the fabric
-//! ([`FabPorts`]): a port, in a block's first bundle only, written there beside a data word read too; a data word
+//! (`FabPorts`): a port, in a block's first bundle only, written there beside a data word read too; a data word
 //! outside the internal RAM, read or, in the DSP's own memory, written. An access the bus would refuse, stall, count or
 //! print about is left to the interpreter with nothing done ([`Fab::dsp_read_refused`], [`Fab::dsp_write_refused`]),
 //! and so is everything while a step observer is set.
 //!
-//! After the MCU's lead ([`crate::lead`]) a read that waits for the MCU is left to the interpreter too, which stops there
+//! After the MCU's lead (`crate::lead`) a read that waits for the MCU is left to the interpreter too, which stops there
 //! with its bundle undone. A block's bundle cannot be, so no access of a block reaches a place where the bus stops one;
 //! what the bus notes of its other accesses the next interpreted bundle forgets.
 //!

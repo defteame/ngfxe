@@ -419,7 +419,7 @@ pub fn factory_state(made: &[MadeRecord]) -> SessionOptions {
 /// F1's answers in order, each as the phone sent it to the PC: the factory set answered `NVD_SET_DEFAULT_RESP` with
 /// status 0; the start-up reason's write answered with status 0 and its read-back with the value written; each of the
 /// records `made` the same; the power-off answered `68 00`; then the phone switched itself off after the request: its
-/// step and the power chip's reason. All in one start ([`in_one_start`]).
+/// step and the power chip's reason. All in one start (`in_one_start`).
 ///
 /// # Errors
 /// [`FactoryError::Failed`] at stage C, naming the first answer missing or wrong, a further start, or the phone still
@@ -559,7 +559,7 @@ fn trace_step(line: &str) -> Option<u64> {
 /// with no "not found" anywhere; the flash the package leaves alone (`unwritten`, its ranges in the die) written by the
 /// phone; its own write of the reason in the trace after the question, and PERM's read-back of it, 100
 /// ([`REASON_KEPT`]); the power-off answered `68 00`, then the phone off after the request; all in one start
-/// ([`in_one_start`]). Returns the question's step, the bytes written there, the read-back's and the power-off's
+/// (`in_one_start`). Returns the question's step, the bytes written there, the read-back's and the power-off's
 /// answers, and the phone's off step and reason.
 ///
 /// # Errors
@@ -1073,11 +1073,11 @@ fn lay_slot(
 }
 
 /// The procedure's lay alone: the core and the variant laid into the boot slot and held to both of Nokia's ROM
-/// digests, nothing booted. Not this procedure's die, which the phone's own runs make from it ([`build`]): what the WD2
+/// digests, nothing booted. Not this procedure's die, which the phone's own runs make from it (`build`): what the WD2
 /// trials run the node on from reset.
 ///
 /// # Errors
-/// As the lay's: an input that does not read or prove its key ([`gather`]), a board whose banks the descriptors do not
+/// As the lay's: an input that does not read or prove its key (`gather`), a board whose banks the descriptors do not
 /// give, a digest that does not match over the die.
 pub fn lay(r: &BuildRecipe, host: &dyn Host, files: &Files) -> Result<Vec<u8>, FactoryError> {
     let mut say = Say::new(host, &r.build);

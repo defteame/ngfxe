@@ -230,13 +230,66 @@ pub(super) fn test_host_tests_step(root: &Path) -> (Outcome, String) {
     left_out_counted((Outcome::Pass, text), &allowed_skips(), true)
 }
 
+/// The workspace's documentation, `-D warnings`, twice: as the crates stand by default, then with the phone families and
+/// the native translators on ([`doc_features`]), whose code the first pass leaves out.
 pub(super) fn rustdoc_step(root: &Path) -> (Outcome, String) {
-    cargo_step_env(
-        root,
-        "rustdoc",
-        &s(&["doc", "--workspace", "--no-deps", "--locked"]),
-        &[("RUSTDOCFLAGS", "-D warnings")],
-    )
+    let ws = match crate::util::workspace::load(root) {
+        Ok(w) => w,
+        Err(e) => return (Outcome::Fail(format!("{e:#}")), String::new()),
+    };
+    let features = doc_features(&ws.members);
+    if features.is_empty() {
+        return (
+            Outcome::Fail(format!(
+                "{CATALOGUE} has no phone family's feature: half the pass is lost"
+            )),
+            String::new(),
+        );
+    }
+    let doc = |with: &[&str]| {
+        let args = [&["doc", "--workspace", "--no-deps", "--locked"][..], with].concat();
+        cargo_step_env(root, "rustdoc", &s(&args), &[("RUSTDOCFLAGS", "-D warnings")])
+    };
+    let (plain, mut text) = doc(&[]);
+    if matches!(plain, Outcome::Fail(_)) {
+        return (plain, text);
+    }
+    let (families, more) = doc(&["--features", &features.join(",")]);
+    text.push_str(&more);
+    match families {
+        Outcome::Fail(why) => (Outcome::Fail(format!("with the phone families: {why}")), text),
+        o => (o, text),
+    }
+}
+
+/// The crate whose features are the phone families.
+const CATALOGUE: &str = "ngfxe-catalogue";
+
+/// What the documentation has beside the phone families: the native translators, and the coprocessor's operations, which
+/// a family's node turns on in the translators' engine and each crate that reads the engine's code must then have too.
+const DOC_WITH: [&str; 2] = ["copr", "xlat-native"];
+
+/// What the second pass of [`rustdoc_step`] turns on, `<crate>/<feature>`, sorted: each phone family and what needs them
+/// all (the features of [`CATALOGUE`] that bring a crate of products) and [`DOC_WITH`], in every workspace member that
+/// declares it.
+fn doc_features(members: &[crate::util::workspace::Member]) -> Vec<String> {
+    let catalogue = members.iter().filter(|m| m.name == CATALOGUE);
+    let families: BTreeSet<&str> = catalogue
+        .flat_map(|m| &m.features)
+        .filter(|(_, on)| on.iter().any(|d| d.starts_with("dep:ngfxe-products-")))
+        .map(|(f, _)| f.as_str())
+        .collect();
+    if families.is_empty() {
+        return Vec::new();
+    }
+    let mut out: Vec<String> = members
+        .iter()
+        .flat_map(|m| m.features.keys().map(move |f| (m, f)))
+        .filter(|(_, f)| families.contains(f.as_str()) || DOC_WITH.contains(&f.as_str()))
+        .map(|(m, f)| format!("{}/{f}", m.name))
+        .collect();
+    out.sort_unstable();
+    out
 }
 
 pub(super) fn doctests_step(root: &Path) -> (Outcome, String) {
@@ -974,7 +1027,7 @@ mod tests {
 
     use super::{
         FIRMWARE_TRIAL_BINARIES, FIRMWARE_TRIALS, ON_DEMAND, Runner, TIERS, alone, archive_filter, covers,
-        feature_gated_clippy_lints, feature_runs, selects, test_host_crates, trial_args, trials, walk,
+        doc_features, feature_gated_clippy_lints, feature_runs, selects, test_host_crates, trial_args, trials, walk,
     };
     use crate::gate::validate::steps::{Harness, In, Run, STEPS};
     use crate::util::workspace::Member;
@@ -1002,6 +1055,49 @@ mod tests {
         assert_eq!(test_host_crates(&ws), ["ngfxe-alpha", "ngfxe-zeta"]);
         assert!(test_host_crates(&ws[1..3]).is_empty());
         assert!(test_host_crates(&[]).is_empty());
+    }
+
+    /// The documentation's second pass finds the phone families by the crates of products they bring, and turns each on
+    /// where it is declared; in the workspace itself it has what the families' clippy rows have.
+    #[test]
+    fn the_documentation_is_made_with_every_phone_family() {
+        let member = |name: &str, features: &[(&str, &[&str])]| Member {
+            name: name.to_owned(),
+            features: features
+                .iter()
+                .map(|(f, on)| ((*f).to_owned(), on.iter().map(|s| (*s).to_owned()).collect()))
+                .collect(),
+            ..Member::default()
+        };
+        let app = member("ngfxe-app", &[("fam", &["ngfxe-catalogue/fam"]), ("ts", &[])]);
+        let node = member("ngfxe-node", &[("xlat-native", &["dep:ngfxe-xlat"])]);
+        let engine = member("ngfxe-xlat", &[("copr", &[]), ("ops", &[])]);
+        let catalogue = member(
+            "ngfxe-catalogue",
+            &[("fam", &["dep:ngfxe-products-fam"]), ("std", &["ngfxe-desc/std"])],
+        );
+        assert_eq!(
+            doc_features(&[node.clone(), catalogue, engine, app.clone()]),
+            [
+                "ngfxe-app/fam",
+                "ngfxe-catalogue/fam",
+                "ngfxe-node/xlat-native",
+                "ngfxe-xlat/copr"
+            ]
+        );
+        assert!(doc_features(&[node, app]).is_empty(), "no catalogue, no families");
+        let ws = crate::util::workspace::load(&crate::util::tree::repo_root()).unwrap();
+        let on = doc_features(&ws.members);
+        for key in ["features-tiku-clippy", "features-wd2-clippy"] {
+            let args = STEPS.iter().find_map(|r| match r.run {
+                Run::Feature(args, _) if r.key == key => Some(args),
+                _ => None,
+            });
+            let row = args.unwrap().windows(2).find(|w| w[0] == "--features").unwrap()[1];
+            for f in row.split(',') {
+                assert!(on.iter().any(|o| o == f), "{key} has {f}, the documentation doesn't");
+            }
+        }
     }
 
     /// A family's clippy row turns the family's feature on in every crate that declares it, as the manifests have them,

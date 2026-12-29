@@ -137,7 +137,7 @@ pub struct Output {
     /// It is the recipe's reference image, byte for byte.
     pub reference: bool,
     /// The image's other media, each by its path beside it (`<die id>/r<N>/final.nand`, the 6230's NAND or the
-    /// 9500's disk: [`beside`]); none for a die of one medium.
+    /// 9500's disk); none for a die of one medium.
     #[cfg(any(feature = "tiku", feature = "upp-omap1"))]
     pub media: Vec<(String, Vec<u8>)>,
 }

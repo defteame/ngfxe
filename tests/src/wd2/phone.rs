@@ -256,7 +256,7 @@ pub fn idles(s: &Session, at: usize) -> bool {
     })
 }
 
-/// Runs a phone from its start to its idle screen, which comes by itself ([`IDLE`]): `on` runs it so many steps and
+/// Runs a phone from its start to its idle screen, which comes by itself (`IDLE`): `on` runs it so many steps and
 /// says whether that stands ([`idles`]).
 ///
 /// # Errors
@@ -663,7 +663,7 @@ impl Phone {
     }
 
     /// As [`Phone::bluetooth_on`], round a known fault: a 7610's Bluetooth can stay off there (known-limitations.md,
-    /// the row `ngfxe-node-wd2::lport`). On comes after [`READ`]. Where it still stays off, and the phone shows the
+    /// the row `ngfxe-node-wd2::lport`). On comes after `READ`. Where it still stays off, and the phone shows the
     /// view it had before, On is chosen once more, as a person does, and a line says so with its step.
     ///
     /// # Errors
