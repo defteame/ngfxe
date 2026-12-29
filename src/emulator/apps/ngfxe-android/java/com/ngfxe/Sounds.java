@@ -63,7 +63,8 @@ final class Sounds {
     }
   }
 
-  private static void delete(File f) {
+  /** A file, or a folder with all it holds. */
+  static void delete(File f) {
     File[] in = f.listFiles();
     if (in != null) for (File one : in) delete(one);
     f.delete();

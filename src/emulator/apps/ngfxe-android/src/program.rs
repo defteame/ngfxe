@@ -2,13 +2,13 @@
 
 //! The process's core: one at a time, for the page that asked for it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use ngfxe_app_driver::native::{BLOB_TAG, HostKind, ImageDefaults, NativeCore, Options, Outlet, Roots, Trust};
+use ngfxe_app_driver::native::{BLOB_TAG, Dialogs, HostKind, ImageDefaults, NativeCore, Options, Outlet, Roots, Trust};
 
-use crate::Pictures;
+use crate::{Pickers, Pictures};
 
 /// How often a running phone's moment is kept: Android ends a program in sight without a word when its web view is
 /// updated, and this much of a phone's time is lost then at most.
@@ -16,6 +16,9 @@ const MOMENT_EVERY: Duration = Duration::from_secs(30);
 
 /// How long the core of a page that is gone has for its phone's state and moment before the next one starts.
 const LEAVE: Duration = Duration::from_millis(1500);
+
+/// How lately the phone made a sound that counts as one just now.
+const JUST_NOW: Duration = Duration::from_millis(500);
 
 /// The longest event that goes to the page as text, bytes: a longer one goes as bytes, which this way carries faster.
 const TEXT_MAX: usize = 32 << 10;
@@ -28,6 +31,15 @@ pub trait Shell: Send + Sync + 'static {
     fn bytes(&self, page: i32, message: &[u8]);
     /// A picture waits to be taken ([`Program::picture`]).
     fn picture(&self, page: i32);
+    /// Asks the person with Android's own picker, and answers with [`Program::answered`], whatever becomes of it. `what`:
+    /// a `file`, `files`, a `folder`'s files, a place to `save` a file of this `name`, or a folder to put files `into`.
+    fn ask(&self, id: i32, what: &str, name: &str);
+    /// Takes what the core wrote at `path` to where the person said in the picker that gave it: where that is, in their
+    /// words. It takes as long as the copy does.
+    ///
+    /// # Errors
+    /// Why it did not get there, in the person's words.
+    fn written(&self, path: &Path) -> Result<String, String>;
 }
 
 /// What a core starts with.
@@ -88,6 +100,8 @@ struct Now {
     running: Option<Running>,
     /// The app is out of sight.
     away: bool,
+    /// The phone is not heard ([`Program::hush`]).
+    hushed: bool,
 }
 
 /// The program: its core, and whether the app is in sight.
@@ -98,6 +112,7 @@ pub struct Program {
     now: Mutex<Now>,
     /// What HTTPS is trusted by; the system's store until the shell says (it finds none on Android).
     trust: Mutex<Trust>,
+    pickers: Arc<Pickers>,
 }
 
 fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -121,6 +136,7 @@ impl Program {
     #[must_use]
     pub fn new(shell: Arc<dyn Shell>) -> Program {
         Program {
+            pickers: Arc::new(Pickers::new(Arc::clone(&shell))),
             shell,
             starting: Mutex::new(()),
             now: Mutex::new(Now::default()),
@@ -161,10 +177,13 @@ impl Program {
             sounds: Some(start.sounds.clone()),
             resume: Some(MOMENT_EVERY),
             trust: held(&self.trust).clone(),
+            dialogs: Arc::clone(&self.pickers) as Arc<dyn Dialogs>,
+            owns_picks: true,
             ..Options::new(Roots::under(&start.files), start.sound)
         };
         let core = NativeCore::start(options, Arc::new(to_page))?;
         let mut now = held(&self.now);
+        core.hush(now.hushed);
         if now.away {
             // the app went out of sight meanwhile
             let _ = core.leave(LEAVE);
@@ -194,6 +213,29 @@ impl Program {
             let mut p = held(&r.pictures);
             if late { p.unanswered() } else { p.drawn() }
         })?
+    }
+
+    /// The answer to the shell's question `id` ([`Shell::ask`]): the files' paths, a line each, copied into the app's own
+    /// folders; for a place to write, the path to write at there. Empty: nothing was picked.
+    pub fn answered(&self, id: i32, paths: &str) {
+        self.pickers.answered(id, paths);
+    }
+
+    /// Whether the phone made a sound just now, heard or hushed.
+    pub fn sounding(&self) -> bool {
+        held(&self.now)
+            .running
+            .as_ref()
+            .is_some_and(|r| r.core.sounding(JUST_NOW))
+    }
+
+    /// The phone goes on unheard while `on`, over every page's core.
+    pub fn hush(&self, on: bool) {
+        let mut now = held(&self.now);
+        now.hushed = on;
+        if let Some(r) = &now.running {
+            r.core.hush(on);
+        }
     }
 
     /// The app goes out of sight: `true` once the phone's state and moment are kept, `false` where that takes longer

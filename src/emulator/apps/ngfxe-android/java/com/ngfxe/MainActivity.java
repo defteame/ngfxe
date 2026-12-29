@@ -14,6 +14,8 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -52,6 +54,10 @@ public final class MainActivity extends Activity implements PageHost.Owner {
 
   private FrameLayout root;
   private PageHost page;
+  private Documents documents;
+
+  /** The device's sound; none where the library did not load. */
+  private Speaker speaker;
   private boolean inSight;
 
   /** Back is the page's ({@link #backIsThePages}). */
@@ -73,6 +79,9 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     root.setOnApplyWindowInsetsListener((v, insets) -> clear(insets));
     setContentView(root);
     layBars();
+    documents = new Documents(this);
+    Core.files = documents;
+    if (NgfxeApp.broken == null) speaker = new Speaker(this);
     if (debuggable()) {
       WebView.setWebContentsDebuggingEnabled(true);
       asked();
@@ -166,6 +175,7 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     super.onStart();
     inSight = true;
     if (NgfxeApp.broken == null) Core.back();
+    if (speaker != null) speaker.start();
     if (page != null) {
       page.web.onResume();
     } else {
@@ -179,6 +189,7 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   public void onStop() {
     super.onStop();
     inSight = false;
+    if (speaker != null) speaker.stop();
     if (page != null) page.web.onPause();
     if (NgfxeApp.broken == null && !Core.leave(LEAVE_MS)) {
       Log.w(NgfxeApp.TAG, "not all of the phone was kept within " + LEAVE_MS + " ms");
@@ -188,6 +199,8 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   @Override
   public void onDestroy() {
     super.onDestroy();
+    if (Core.files == documents) Core.files = null;
+    documents.close();
     if (page != null) page.close();
     page = null;
   }
@@ -290,6 +303,27 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   private String image() {
     String i = debuggable() ? getIntent().getStringExtra(EXTRA_IMAGE) : null;
     return i == null ? "" : i;
+  }
+
+  /** A volume key is the device's, and says that the person wants to hear. */
+  @Override
+  public boolean onKeyDown(int code, KeyEvent event) {
+    if (speaker != null && (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+      speaker.volumeKey();
+    }
+    return super.onKeyDown(code, event);
+  }
+
+  @Override
+  public boolean dispatchTouchEvent(MotionEvent event) {
+    if (speaker != null && event.getActionMasked() == MotionEvent.ACTION_DOWN) speaker.touched();
+    return super.dispatchTouchEvent(event);
+  }
+
+  @Override
+  protected void onActivityResult(int code, int result, Intent data) {
+    super.onActivityResult(code, result, data);
+    documents.answered(code, result, data);
   }
 
   @Override

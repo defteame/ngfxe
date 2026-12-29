@@ -8,6 +8,7 @@
 //!
 //! - [`Program`]: the process's one core, for one page at a time; what the page posts goes in, what the core says goes
 //!   to the shell ([`Shell`]). It knows nothing of Java.
+//! - [`Pickers`]: the core's file dialogs, as questions to the shell.
 //! - [`Pictures`]: the one place for a picture on its way to the page.
 //! - `java`: the shell's class `com.ngfxe.Core`, the methods Java calls and those this library calls.
 //!
@@ -15,9 +16,11 @@
 //! A new page gets a new core, which goes on from the moment the earlier one was left in
 //! (`ngfxe_app_driver::native::Options::resume`).
 
+mod dialogs;
 mod java;
 mod pictures;
 mod program;
 
+pub use dialogs::Pickers;
 pub use pictures::Pictures;
 pub use program::{Program, Shell, Start};

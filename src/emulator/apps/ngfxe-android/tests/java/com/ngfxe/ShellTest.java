@@ -3,10 +3,12 @@ package com.ngfxe;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -48,6 +50,117 @@ public final class ShellTest {
       "javascript:alert(1)", "tel:123", "market://details?id=a", "about:blank"
     };
     for (String url : not) same(false, Addresses.browsers(url), url);
+  }
+
+  /** The device's sound, as {@link SoundRules} has it. */
+  private static final class Device implements SoundRules.Device {
+    boolean gives = true;
+    boolean ours;
+    boolean hushed;
+
+    @Override
+    public boolean take() {
+      return ours = gives;
+    }
+
+    @Override
+    public void giveBack() {
+      ours = false;
+    }
+
+    @Override
+    public void hush(boolean on) {
+      hushed = on;
+    }
+  }
+
+  static void testTheNokiaTakesTheSoundWhileItSoundsAndGivesItBack() {
+    Device d = new Device();
+    SoundRules r = new SoundRules(d);
+    r.look(10_000, false, false);
+    same(false, d.ours, "a quiet Nokia leaves others' music alone");
+    r.look(10_200, true, false);
+    same(true, d.ours, "it rings");
+    r.look(12_000, false, false);
+    same(true, d.ours, "a rest between two tones");
+    r.look(10_200 + SoundRules.QUIET_MS, false, false);
+    same(false, d.ours, "over");
+    same(false, d.hushed, "never hushed");
+  }
+
+  static void testAnotherProgramsSoundHushesIt() {
+    Device d = new Device();
+    SoundRules r = new SoundRules(d);
+    r.look(10_000, true, false);
+    r.lost(false);
+    same(true, d.hushed, "an alarm");
+    r.look(11_000, true, false);
+    same(true, d.hushed, "still");
+    r.given();
+    same(false, d.hushed, "over");
+    r.lost(true);
+    r.look(12_000, true, false);
+    same(true, d.hushed, "a player that keeps the sound");
+    r.touched();
+    r.look(12_200, true, false);
+    same(true, d.ours && !d.hushed, "until the person comes back to the Nokia");
+  }
+
+  static void testACallHushesItAndARefusedSoundIsAskedForAgain() {
+    Device d = new Device();
+    SoundRules r = new SoundRules(d);
+    r.look(10_000, true, true);
+    same(true, d.hushed && !d.ours, "a call: nothing is asked for");
+    d.gives = false;
+    r.look(10_200, true, false);
+    same(true, d.hushed, "refused");
+    d.gives = true;
+    r.look(10_400, true, false);
+    same(true, d.hushed, "not asked again at once");
+    r.look(10_200 + SoundRules.AGAIN_MS, true, false);
+    same(true, d.ours && !d.hushed, "given");
+  }
+
+  static void testSilentModeAndPulledHeadphonesLastUntilAVolumeKey() {
+    Device d = new Device();
+    SoundRules r = new SoundRules(d);
+    r.look(10_000, true, false);
+    same(true, r.silence(), "the first time is news");
+    same(false, r.silence(), "the second is not");
+    r.touched();
+    r.look(10_200, true, false);
+    same(true, d.hushed && !d.ours, "a touch does not undo it");
+    r.volume();
+    r.look(10_400, true, false);
+    same(true, d.ours && !d.hushed, "a volume key does");
+    r.leave();
+    same(false, d.ours, "out of sight");
+  }
+
+  static void testAnotherAppsNameNeverLeavesTheFolderItIsPutIn() {
+    String[][] names = {
+      {"Nokia 6230.nor", "Nokia 6230.nor"}, {"../../files/data/x.nor", "x.nor"}, {"a\\b.zip", "b.zip"},
+      {"..", "file"}, {"", "file"}, {".hidden", "hidden"}, {"a\nb\u0000.nor", "a_b_.nor"}, {"primary:a?.wav", "primary_a_.wav"}
+    };
+    for (String[] n : names) same(n[1], FileNames.clean(n[0]), n[0]);
+    String longest = FileNames.clean("n".repeat(400) + ".nor");
+    same(120, longest.length(), "a long name");
+    same(true, longest.endsWith("n.nor"), "its end stays");
+  }
+
+  static void testTwoFilesOfOneNameLieSideBySide() throws IOException {
+    File folder = Files.createTempDirectory("ngfxe-names").toFile();
+    try {
+      for (String name : new String[] {"a.b.nor", "a.b (2).nor", "a.b (3).nor"}) {
+        File at = FileNames.free(folder, "a.b.nor");
+        same(name, at.getName(), "the next one's name");
+        same(true, at.createNewFile(), name);
+      }
+      same("plain", FileNames.free(folder, "plain").getName(), "a name without an end");
+    } finally {
+      for (File f : folder.listFiles()) f.delete();
+      folder.delete();
+    }
   }
 
   static void testOnlyTheRegistryItselfIsAskedAndOverHttps() {

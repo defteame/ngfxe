@@ -37,6 +37,12 @@ impl Shell for Hears {
     fn picture(&self, _page: i32) {
         panic!("no phone, no picture");
     }
+    fn ask(&self, _id: i32, _what: &str, _name: &str) {
+        panic!("nothing asks for a file");
+    }
+    fn written(&self, _path: &Path) -> Result<String, String> {
+        panic!("nothing is written for the person");
+    }
 }
 
 fn program() -> (Program, Receiver<Told>) {

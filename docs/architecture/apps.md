@@ -511,6 +511,13 @@ memory, or because the web view itself is updated), and the core is in the app's
 - The system places the core's and the translators' threads (`ngfxe_host::placement`'s `off`). The web view draws on
   the fast cores too, so the core's thread is held to none.
 - Sound asks Android for its fast way out (`cpal`'s `realtime` feature, on Android alone).
+- The shell looks several times a second whether the phone sounds (`NativeCore::sounding`). While it does, the app
+  holds the device's sound, and other programs' music goes down. A call, an alarm, the device's silent mode and pulled
+  headphones hush the phone (`NativeCore::hush`): it goes on, unheard. `SoundRules` holds the rules, tested on a
+  computer.
+- The core's file dialogs are Android's own pickers. What a person picks there has no path, so the shell's `Documents`
+  copies a picked document into the app's cache for the core. A file the core writes for the person goes there first and
+  then into the document they chose (`Dialogs::written`). The app asks for no right to the device's files.
 
 #### The page's port
 

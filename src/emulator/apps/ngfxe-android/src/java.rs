@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The app's class `com.ngfxe.Core`: the methods of this library Java calls, and the three of the class the core's
-//! threads call. Nothing else crosses: text, bytes, numbers and the page's number.
+//! The app's class `com.ngfxe.Core`: the methods of this library Java calls, and those of the class the core's threads
+//! call. Nothing else crosses: text, bytes, numbers and the page's number.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -23,6 +23,8 @@ bind_java_type! {
         static fn on_event(page: jint, envelope: JString),
         static fn on_bytes(page: jint, message: jbyte[]),
         static fn on_picture(page: jint),
+        static fn on_ask(id: jint, what: JString, name: JString),
+        static fn on_written(path: JString) -> JString,
     },
     native_methods {
         /// Once, before all else, with the app's own context: the sound finds the device through it.
@@ -34,11 +36,19 @@ bind_java_type! {
         static extern fn post(page: jint, envelope: JString),
         static extern fn picture(page: jint) -> jbyte[],
         static extern fn drawn(page: jint, late: jboolean) -> jbyte[],
+        static extern fn answered(id: jint, paths: JString),
+        static extern fn sounding() -> jboolean,
+        static extern fn hush(on: jboolean),
         static extern fn leave(limit_ms: jint) -> jboolean,
         static extern fn back(),
         static extern fn stop(),
     },
 }
+
+/// What `Core.onWritten`'s answer starts with where the file got there, and its place follows; and where it did not, and
+/// why follows.
+const WHERE: char = '+';
+const WHY: char = '-';
 
 /// The process's program, from its first core on.
 static PROGRAM: OnceLock<Program> = OnceLock::new();
@@ -49,33 +59,55 @@ struct JavaShell(JavaVM);
 impl JavaShell {
     /// Calls the class on this thread, which stays attached until it ends, under its own name: without one Java gives it
     /// a number, and so do Android's reports. A failure is Java's own to report: what the core says is never waited for.
-    fn call(&self, f: impl FnOnce(&mut Env<'_>) -> Result<()>) {
+    fn call<T>(&self, f: impl FnOnce(&mut Env<'_>) -> Result<T>) -> Result<T> {
         let name = JNIString::from(std::thread::current().name().unwrap_or("ngfxe"));
-        let _ = self.0.attach_current_thread_with_config(
+        self.0.attach_current_thread_with_config(
             || AttachConfig::new().thread_name(&name),
             Some(DEFAULT_LOCAL_FRAME_CAPACITY),
             f,
-        );
+        )
     }
 }
 
 impl Shell for JavaShell {
     fn event(&self, page: i32, envelope: &str) {
-        self.call(|env| {
+        let _ = self.call(|env| {
             let text = JString::from_str(env, envelope)?;
             Core::on_event(env, page, &text)
         });
     }
 
     fn bytes(&self, page: i32, message: &[u8]) {
-        self.call(|env| {
+        let _ = self.call(|env| {
             let bytes = env.byte_array_from_slice(message)?;
             Core::on_bytes(env, page, &bytes)
         });
     }
 
     fn picture(&self, page: i32) {
-        self.call(|env| Core::on_picture(env, page));
+        let _ = self.call(|env| Core::on_picture(env, page));
+    }
+
+    fn ask(&self, id: i32, what: &str, name: &str) {
+        let asked = self.call(|env| {
+            let (what, name) = (JString::from_str(env, what)?, JString::from_str(env, name)?);
+            Core::on_ask(env, id, &what, &name)
+        });
+        // a question that never got there is given up, or the core would wait for ever
+        if let (Err(_), Some(p)) = (asked, PROGRAM.get()) {
+            p.answered(id, "");
+        }
+    }
+
+    fn written(&self, path: &Path) -> std::result::Result<String, String> {
+        let said = self.call(|env| {
+            let path = JString::from_str(env, path.display().to_string())?;
+            Core::on_written(env, &path)?.try_to_string(env)
+        });
+        let said = said.map_err(|e| e.to_string())?;
+        said.strip_prefix(WHERE)
+            .map(str::to_owned)
+            .ok_or_else(|| said.strip_prefix(WHY).unwrap_or(&said).to_owned())
     }
 }
 
@@ -165,6 +197,25 @@ impl CoreNativeInterface for CoreAPI {
         late: jboolean,
     ) -> Result<JByteArray<'local>> {
         given(env, PROGRAM.get().and_then(|p| p.drawn(page, late)))
+    }
+
+    fn answered<'local>(env: &mut Env<'local>, _: JClass<'local>, id: jint, paths: JString<'local>) -> Result<()> {
+        let paths = paths.try_to_string(env)?;
+        if let Some(p) = PROGRAM.get() {
+            p.answered(id, &paths);
+        }
+        Ok(())
+    }
+
+    fn sounding<'local>(_: &mut Env<'local>, _: JClass<'local>) -> Result<jboolean> {
+        Ok(PROGRAM.get().is_some_and(Program::sounding))
+    }
+
+    fn hush<'local>(_: &mut Env<'local>, _: JClass<'local>, on: jboolean) -> Result<()> {
+        if let Some(p) = PROGRAM.get() {
+            p.hush(on);
+        }
+        Ok(())
     }
 
     fn leave<'local>(_: &mut Env<'local>, _: JClass<'local>, limit_ms: jint) -> Result<jboolean> {

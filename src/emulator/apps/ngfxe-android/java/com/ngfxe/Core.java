@@ -2,8 +2,10 @@
 package com.ngfxe;
 
 import android.content.Context;
+import android.util.Log;
+import java.io.IOException;
 
-/** The library's methods, and the three the library calls. src/java.rs is their other side: each is changed in both. */
+/** The library's methods, and those the library calls. src/java.rs is their other side: each is changed in both. */
 final class Core {
   /**
    * Which core a page runs over: the library's, compiled natively, or the page's own module. Both are in the app, and
@@ -20,6 +22,18 @@ final class Core {
     /** A picture waits: picture(page) gives it. */
     void onPicture(int page);
   }
+
+  /** What the core asks of the person's files, from threads of its own that may wait. */
+  interface Files {
+    /** Shows a picker; answered(id, ...) follows, whatever becomes of it. */
+    void ask(int id, String what, String name);
+
+    /** Takes what the core wrote to where the person said: where that is, in their words. */
+    String written(String path) throws IOException;
+  }
+
+  /** The app's pickers. */
+  static volatile Files files;
 
   /** The page shown now; what comes for an earlier one is dropped by its number. */
   static volatile Page shown;
@@ -50,6 +64,15 @@ final class Core {
   /** The page drew its picture, or (late) has not said so for long: the next one that waits, or null. */
   static native byte[] drawn(int page, boolean late);
 
+  /** The answer to a question of the core's (Files.ask): the paths, a line each, or empty where nothing was picked. */
+  static native void answered(int id, String paths);
+
+  /** Whether the Nokia made a sound just now, heard or hushed. */
+  static native boolean sounding();
+
+  /** The Nokia goes on but is not heard, or is heard again; for the next page's core too. */
+  static native void hush(boolean on);
+
   /** The app is out of sight: whether the phone's state and moment are on the disk within the limit. */
   static native boolean leave(int limitMs);
 
@@ -72,5 +95,23 @@ final class Core {
   private static void onPicture(int page) {
     Page p = shown;
     if (p != null) p.onPicture(page);
+  }
+
+  private static void onAsk(int id, String what, String name) {
+    Files f = files;
+    if (f != null) f.ask(id, what, name);
+    else answered(id, "");
+  }
+
+  /** `+` and where the file is now, or `-` and why it is not there. */
+  private static String onWritten(String path) {
+    Files f = files;
+    if (f == null) return "-ngfxe has no window";
+    try {
+      return "+" + f.written(path);
+    } catch (IOException | RuntimeException e) {
+      Log.w(NgfxeApp.TAG, "not written for the person: " + e.getClass().getSimpleName());
+      return "-" + (e.getMessage() == null ? "Android did not take the file" : e.getMessage());
+    }
   }
 }
