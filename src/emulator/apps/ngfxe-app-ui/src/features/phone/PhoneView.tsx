@@ -45,6 +45,7 @@ import { doneWith } from "../../model/input/pointerFocus";
 import type { Rock } from "../../model/input/rock";
 import type { AppState } from "../../store/state";
 import type { PhoneSession } from "../../store/store";
+import { windowComing } from "../chrome";
 import { StopAsk } from "../home";
 import { KeymapEditor } from "../keymap";
 import { AboutDialog } from "./dialogs/AboutDialog";
@@ -328,13 +329,14 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     box.current?.focus({ preventScroll: true });
   }, []);
   // as the click ends, before any key: the click's last listener, and behind what the control's own work draws (also
-  // for a click sent by a script). Where that work opened a window or moved the keyboard, it stays there
+  // for a click sent by a script). Where that work opened a window or moved the keyboard, it stays there, and at the
+  // control where the window it asked for is still loading
   useEffect(() => {
     const clicked = (e: MouseEvent) => {
       const control = doneWith(e);
       if (control === null) return;
       queueMicrotask(() => {
-        if (document.activeElement === control) focusStage();
+        if (document.activeElement === control && !windowComing()) focusStage();
       });
     };
     window.addEventListener("click", clicked);

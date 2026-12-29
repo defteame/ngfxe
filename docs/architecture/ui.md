@@ -758,7 +758,8 @@ A click on any other button, switch or link of the phone's page hands the keyboa
 lost at the control (`model/input/pointerFocus.ts`). It does so within the click, after the control's own work, so that
 no key comes between. A slider, a text field, the browser of the phone's files and a row the arrow keys walk keep it,
 and so does every control worked by the keyboard. Where the control opens a window or moves the keyboard itself, it
-stays there.
+stays there. A window whose script loads the first time it opens (`features/chrome/lateWindow.tsx`) leaves the keyboard
+at the control until it is there, so that it gives it back there too.
 
 A menu that stands over the page goes once something is sent to the phone from it: a file, a message, a call, the
 operator's settings (`showPhone`). What the phone shows of it, or asks, is in view.

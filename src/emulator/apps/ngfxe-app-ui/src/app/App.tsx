@@ -22,7 +22,7 @@ import { Home } from "../features/home/Home";
 import { ModelPage } from "../features/home/ModelPage";
 import { Skins } from "../features/skins";
 import { loadSkinEditor } from "../features/skin-editor";
-import { chunk, HomeBar, onChunkFailed } from "../features/chrome";
+import { chunk, HomeBar, lateWindow, onChunkFailed } from "../features/chrome";
 import {
   loadCardAsks,
   loadExportDialog,
@@ -55,12 +55,12 @@ import { StartFailure } from "./StartFailure";
 import { Starting } from "./Starting";
 
 /** Credits and notices: its own chunk, loaded the first time it opens. */
-const CreditsDialog = chunk(() => import("../features/credits/CreditsDialog").then((m) => m.CreditsDialog));
+const CreditsDialog = lateWindow(() => import("../features/credits/CreditsDialog").then((m) => m.CreditsDialog));
 /** The quick guide: its own chunk, loaded the first time it opens. */
-const GuideDialog = chunk(() => import("../features/guide/GuideDialog").then((m) => m.GuideDialog));
+const GuideDialog = lateWindow(() => import("../features/guide/GuideDialog").then((m) => m.GuideDialog));
 /** Privacy, the notice's words: its own chunk, put on the page (closed) once the first frames are drawn (`WARM_MS`), so
  *  its first opening shows at once, without waiting for the fetch or for React's suspense delay. */
-const PrivacyNote = chunk(() => import("../features/privacy/PrivacyNote").then((m) => m.PrivacyNote));
+const PrivacyNote = lateWindow(() => import("../features/privacy/PrivacyNote").then((m) => m.PrivacyNote));
 /** How long after the page is shown the Privacy notice is put on it, closed, ms. */
 const WARM_MS = 1500;
 
@@ -84,18 +84,18 @@ function kitView(): boolean {
 const SkinEditor = chunk(loadSkinEditor);
 
 /** Diagnostics: its own chunk, loaded the first time it opens. */
-const DiagnosticsDialog = chunk(() =>
+const DiagnosticsDialog = lateWindow(() =>
   import("../features/diagnostics/DiagnosticsDialog").then((m) => m.DiagnosticsDialog),
 );
 
 /** A stopped phone's files in a window, and *Export all content…*: the files browser's chunk, loaded the first time one
  *  opens (or the running phone's section shows it). */
-const FilesDialog = chunk(loadFilesDialog);
-const ExportDialog = chunk(loadExportDialog);
-const InstanceDialog = chunk(loadInstanceDialog);
-const MemoryCardDialog = chunk(loadMemoryCardDialog);
-const CardAsks = chunk(loadCardAsks);
-const SyncDialog = chunk(loadSyncDialog);
+const FilesDialog = lateWindow(loadFilesDialog);
+const ExportDialog = lateWindow(loadExportDialog);
+const InstanceDialog = lateWindow(loadInstanceDialog);
+const MemoryCardDialog = lateWindow(loadMemoryCardDialog);
+const CardAsks = lateWindow(loadCardAsks);
+const SyncDialog = lateWindow(loadSyncDialog);
 
 /** What stands in the place of a part of the page that failed as it was drawn. */
 const failed = (again: () => void) => <PageFailure again={again} />;
@@ -282,56 +282,16 @@ function AppBody() {
         )}
       </PageBoundary>
       <CommandPalette />
-      {creditsOpen ? (
-        <Suspense fallback={null}>
-          <CreditsDialog />
-        </Suspense>
-      ) : null}
-      {guideOpen ? (
-        <Suspense fallback={null}>
-          <GuideDialog />
-        </Suspense>
-      ) : null}
-      {diagnosticsOpen ? (
-        <Suspense fallback={null}>
-          <DiagnosticsDialog />
-        </Suspense>
-      ) : null}
-      {privacyOpen || warm ? (
-        <Suspense fallback={null}>
-          <PrivacyNote />
-        </Suspense>
-      ) : null}
-      {filesOpen ? (
-        <Suspense fallback={null}>
-          <FilesDialog />
-        </Suspense>
-      ) : null}
-      {exportOpen ? (
-        <Suspense fallback={null}>
-          <ExportDialog />
-        </Suspense>
-      ) : null}
-      {instanceOpen ? (
-        <Suspense fallback={null}>
-          <InstanceDialog />
-        </Suspense>
-      ) : null}
-      {cardOpen ? (
-        <Suspense fallback={null}>
-          <MemoryCardDialog />
-        </Suspense>
-      ) : null}
-      {cardAsks ? (
-        <Suspense fallback={null}>
-          <CardAsks />
-        </Suspense>
-      ) : null}
-      {syncOpen ? (
-        <Suspense fallback={null}>
-          <SyncDialog />
-        </Suspense>
-      ) : null}
+      {creditsOpen ? <CreditsDialog /> : null}
+      {guideOpen ? <GuideDialog /> : null}
+      {diagnosticsOpen ? <DiagnosticsDialog /> : null}
+      {privacyOpen || warm ? <PrivacyNote asked={privacyOpen} /> : null}
+      {filesOpen ? <FilesDialog /> : null}
+      {exportOpen ? <ExportDialog /> : null}
+      {instanceOpen ? <InstanceDialog /> : null}
+      {cardOpen ? <MemoryCardDialog /> : null}
+      {cardAsks ? <CardAsks /> : null}
+      {syncOpen ? <SyncDialog /> : null}
       {sourceOpen ? <ImageSourceDialog /> : null}
       {storageOpen ? <StorageDialog /> : null}
       {noticesOpen ? <NoticesDialog /> : null}
