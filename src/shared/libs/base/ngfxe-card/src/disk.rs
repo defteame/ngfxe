@@ -279,10 +279,15 @@ impl Disk {
     /// The chip's file: as the phone was made with it, then what differs since in one addition.
     #[must_use]
     pub fn to_file(&self) -> Vec<u8> {
-        // the first part's size is known: grown as it fills, the file would take up to three times that
-        let held = self.laid.iter().flatten().count();
-        let part = held.saturating_mul(4usize.saturating_add(BLOCK));
-        let mut out = Vec::with_capacity(part.saturating_add(HEAD + CHECK));
+        // its size is known: grown as it fills, the file would take up to three times that, and what differs since is a
+        // part of it like the first
+        let listed = |n: usize| n.saturating_mul(4usize.saturating_add(BLOCK));
+        let part = listed(self.laid.iter().flatten().count()).saturating_add(HEAD + CHECK);
+        let since = match self.written().count() {
+            0 => 0,
+            n => listed(n).saturating_add(4 + CHECK),
+        };
+        let mut out = Vec::with_capacity(part.saturating_add(since));
         self.file_to(&mut |b| out.extend_from_slice(b));
         out
     }

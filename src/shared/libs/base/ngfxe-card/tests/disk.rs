@@ -51,6 +51,17 @@ fn history() -> (Vec<Disk>, Vec<Vec<u8>>) {
     (disks, files)
 }
 
+/// The file asks for its room once, and for no more than it takes: what the phone changed is a part of it.
+#[test]
+fn a_file_s_room_is_what_it_takes() {
+    let mut disk = Disk::open(&raw()).unwrap();
+    for n in 0..40 {
+        let file = disk.to_file();
+        assert_eq!(file.capacity(), file.len(), "{n} blocks changed");
+        assert!(disk.lay(100 + n, Some(&block(1))));
+    }
+}
+
 #[test]
 fn a_file_holds_the_blocks_that_hold_something() {
     let raw = raw();
