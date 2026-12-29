@@ -21,8 +21,8 @@
 //!   synchronously, within the asking task; the card and the clock reach their own files when the phone closes, or at the
 //!   next opening. IndexedDB puts the die whole with both in one transaction.
 //! - The display ([`crate::display`]): the LCD drawn into the `OffscreenCanvas` the page transferred, at an integer
-//!   scale, dimmed as the display's light leaves it. Sound goes to the audio worklet's `MessagePort`, also transferred
-//!   here.
+//!   scale, dimmed as the display's light leaves it. Sound goes to the audio worklet: through memory shared with it on a
+//!   cross-origin isolated page, else over its `MessagePort`, also transferred here (`sink`).
 //! - Live sources: the page's camera frames come beside `camera_frame` when the core asked for one (`need_frame`); a
 //!   live microphone's worklet sends its sound to the port transferred with `live_mic`, queued (a second at most) until
 //!   the phone's next slice. Both are kept across phones.
@@ -47,6 +47,7 @@ mod relay;
 mod run;
 #[cfg(feature = "second-core")]
 mod second;
+mod sink;
 mod skin_check;
 mod skin_open;
 mod skin_save;
@@ -58,7 +59,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 
-use js_sys::{Array, ArrayBuffer, Function, Object, Reflect, Uint8Array};
+use js_sys::{Array, ArrayBuffer, Function, Object, Reflect, SharedArrayBuffer, Uint8Array};
 use ngfxe_app_model::command::{Notice, PhoneCmd};
 use ngfxe_app_model::recent::Recent;
 use ngfxe_app_model::store::layout::PhoneDir;
@@ -114,13 +115,15 @@ extern "C" {
 }
 
 /// What travelled beside a command: files (a `File`, a `Blob`, an `ArrayBuffer`, a typed array), the audio worklet's
-/// port (or a live microphone worklet's), the display's canvas, a live camera frame's pixels.
+/// port (or a live microphone worklet's) and the memory it shares, the display's canvas, a live camera frame's pixels.
 #[derive(Default)]
 pub struct Extras {
     /// The files of an import or a probe, in order.
     pub files: Vec<JsValue>,
     /// A `MessagePort`.
     pub port: Option<MessagePort>,
+    /// The memory the page shared with its audio worklet.
+    pub memory: Option<SharedArrayBuffer>,
     /// An `OffscreenCanvas`.
     pub canvas: Option<OffscreenCanvas>,
     /// A live camera frame's RGBA pixels.

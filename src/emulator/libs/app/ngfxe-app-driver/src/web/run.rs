@@ -56,6 +56,7 @@ pub(super) fn on_message(w: &Shared, data: &JsValue) {
             Vec::new()
         },
         port: field("port").dyn_into().ok(),
+        memory: field("memory").dyn_into().ok(),
         canvas: field("canvas").dyn_into().ok(),
         pixels: field("pixels").dyn_into().ok(),
         req: envelope::request_id(field("req").as_f64()),
@@ -79,7 +80,7 @@ pub(super) fn command(w: &Shared, c: Command, x: Extras) {
             display(w, n.unwrap_or_default(), how, x.canvas);
         }
         Command::Audio => match x.port {
-            Some(p) => take_audio_port(w, p),
+            Some(p) => take_audio_port(w, p, x.memory),
             None => notice(w, Notice::error("`audio` came without the worklet's port")),
         },
         Command::CheckKeymap { text } => library::check_keymap(w, &text, x.req),

@@ -232,6 +232,11 @@ The page speaks to the core only through `@ngfxe/core` (`src/emulator/libs/app/n
 typed client over the browser's worker, the desktop's IPC or a `MessagePort` under Node. `@ngfxe/core/mock` is a fake
 phone for tests.
 
+In the browser the phone's sound never crosses the page's main thread: the core's worker gives it to the page's audio
+worklet. On a cross-origin isolated page it goes through memory the two share (`sound_ring::share` in
+`ngfxe-app-proto`), elsewhere as messages on the worklet's port. Everything else the worklet is told (a key, a pause, the
+vibra) is a message in both, taken in its place in the sound.
+
 #### Its WebAssembly modules
 
 The page's main thread runs no WebAssembly. Each module is fetched only when needed, and `cargo xtask web` holds each

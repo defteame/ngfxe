@@ -124,6 +124,84 @@ fn pretty<T: Serialize>(v: &T) -> String {
     serde_json::to_string_pretty(v).unwrap_or_default()
 }
 
+/// The sound's part of the protocol's file: the ring's rules, the worklet's numbers and the memory it shares.
+fn sound(out: &mut String) {
+    use crate::protocol::sound_ring::{self, carry, report, share};
+    out.push_str(&format!(
+        "\n/** The sound's ring before the speakers, every host's rules (`protocol::sound_ring`): its input's rate \
+         (Hz), the fill it aims at (ms), a sample of `quiet` (of 32,768) and more is loud, one under it no silence \
+         once `soft` of them were other than 0 (16 kHz samples), one above `faint` a sound's beginning after a \
+         silence, the silence before a loud sample that makes it an onset (16 kHz samples), no onset this long after a key (ms), what a key leaves \
+         queued of a held cushion (ms), the cushion an adaptive queue arms (ms), and the queue's \
+         cushion let go once the machine kept up this long (ms), past this much of a silence (16 kHz samples), \
+         the fill within these percents of a held cushion's goal while it keeps up; so many run drys in that long \
+         and it fell behind. */\nexport const SOUND_RING = {} as const;\n",
+        object(&[
+            ("rate", u64::from(sound_ring::RATE)),
+            ("target_ms", u64::from(sound_ring::TARGET_MS)),
+            ("quiet", u64::from(sound_ring::QUIET)),
+            ("soft", u64::from(sound_ring::SOFT)),
+            ("faint", u64::from(sound_ring::FAINT)),
+            ("onset_quiet", sound_ring::ONSET_QUIET),
+            ("key_holdoff_ms", sound_ring::KEY_HOLDOFF_US / 1_000),
+            ("key_floor_ms", u64::from(sound_ring::KEY_FLOOR_MS)),
+            ("adaptive_armed_ms", u64::from(sound_ring::ADAPTIVE_ARMED_MS)),
+            ("drain_calm_ms", sound_ring::DRAIN_CALM_US / 1_000),
+            ("drain_silence", sound_ring::DRAIN_SILENCE),
+            ("steady_low_pct", u64::from(sound_ring::STEADY_BAND_PCT.0)),
+            ("steady_high_pct", u64::from(sound_ring::STEADY_BAND_PCT.1)),
+            ("behind_dries", sound_ring::BEHIND_DRIES as u64),
+        ])
+    ));
+    let queues: Vec<String> = sound_ring::QUEUES_MS.iter().map(u32::to_string).collect();
+    out.push_str(&format!(
+        "\n/** The sound's queues offered, milliseconds (`sound_ring::QUEUES_MS`): off, then the lengths. */\nexport \
+         const AUDIO_QUEUES = [{}] as const;\n",
+        queues.join(", ")
+    ));
+    out.push_str(&format!(
+        "\n/** An `AudioGap`'s kinds (`AudioGap::RAN_DRY` …): the host's output's, the driver's model of the ring's, \
+         and, no gap, the sound's queue at work. */\nexport const GAP_KINDS = {} as const;\n",
+        object(&GAP_KINDS.map(|(name, kind)| (name, u64::from(kind))))
+    ));
+    out.push_str(&format!(
+        "\n/** The audio worklet's reports on its port, by their first number (`sound_ring::report`), and a counters \
+         report's length. */\nexport const WORKLET_REPORT = {} as const;\n\n/** A counters report's numbers, by \
+         their places (`sound_ring::report`). */\nexport const WORKLET_COUNTER = {} as const;\n",
+        object(&[
+            ("counters", u64::from(report::COUNTERS)),
+            ("gaps", u64::from(report::GAPS)),
+            ("counters_len", report::LEN as u64),
+        ]),
+        object(&WORKLET_COUNTERS.map(|(name, place)| (name, place as u64)))
+    ));
+    out.push_str(&format!(
+        "\n/** The numbers a worklet put in place of another is given first, by their places (`sound_ring::carry`): \
+         where the ring it goes on from stands. */\nexport const WORKLET_CARRY = {} as const;\n",
+        object(&[
+            ("goal", carry::GOAL as u64),
+            ("since_loud", carry::SINCE_LOUD as u64),
+            ("calm", carry::CALM as u64),
+            ("adaptive", carry::ADAPTIVE as u64),
+            ("rested", carry::RESTED as u64),
+        ])
+    ));
+    out.push_str(&format!(
+        "\n/** The sound's shared memory (`sound_ring::share`): its size, its slots and its words' places. */\nexport \
+         const WORKLET_SHARE = {} as const;\n",
+        object(&[
+            ("len", share::LEN as u64),
+            ("head", share::HEAD as u64),
+            ("slots", u64::from(share::SLOTS)),
+            ("slot", share::SLOT as u64),
+            ("slot_head", share::SLOT_HEAD as u64),
+            ("written", u64::from(share::WRITTEN)),
+            ("read", u64::from(share::READ)),
+            ("ready", u64::from(share::READY)),
+        ])
+    ));
+}
+
 /// The file [`PROTOCOL_TS`] names.
 #[must_use]
 pub fn protocol_ts() -> String {
@@ -216,68 +294,7 @@ pub fn protocol_ts() -> String {
          envelope's `req`, are below it. */\nexport const LAYER_REQS = {};\n",
         crate::protocol::envelope::LAYER_REQS
     ));
-    {
-        use crate::protocol::sound_ring::{self, carry, report};
-        out.push_str(&format!(
-            "\n/** The sound's ring before the speakers, every host's rules (`protocol::sound_ring`): its input's rate \
-             (Hz), the fill it aims at (ms), a sample of `quiet` (of 32,768) and more is loud, one under it no silence \
-             once `soft` of them were other than 0 (16 kHz samples), one above `faint` a sound's beginning after a \
-             silence, the silence before a loud sample that makes it an onset (16 kHz samples), no onset this long after a key (ms), what a key leaves \
-             queued of a held cushion (ms), the cushion an adaptive queue arms (ms), and the queue's \
-             cushion let go once the machine kept up this long (ms), past this much of a silence (16 kHz samples), \
-             the fill within these percents of a held cushion's goal while it keeps up; so many run drys in that long \
-             and it fell behind. */\nexport const SOUND_RING = {} as const;\n",
-            object(&[
-                ("rate", u64::from(sound_ring::RATE)),
-                ("target_ms", u64::from(sound_ring::TARGET_MS)),
-                ("quiet", u64::from(sound_ring::QUIET)),
-                ("soft", u64::from(sound_ring::SOFT)),
-                ("faint", u64::from(sound_ring::FAINT)),
-                ("onset_quiet", sound_ring::ONSET_QUIET),
-                ("key_holdoff_ms", sound_ring::KEY_HOLDOFF_US / 1_000),
-                ("key_floor_ms", u64::from(sound_ring::KEY_FLOOR_MS)),
-                ("adaptive_armed_ms", u64::from(sound_ring::ADAPTIVE_ARMED_MS)),
-                ("drain_calm_ms", sound_ring::DRAIN_CALM_US / 1_000),
-                ("drain_silence", sound_ring::DRAIN_SILENCE),
-                ("steady_low_pct", u64::from(sound_ring::STEADY_BAND_PCT.0)),
-                ("steady_high_pct", u64::from(sound_ring::STEADY_BAND_PCT.1)),
-                ("behind_dries", sound_ring::BEHIND_DRIES as u64),
-            ])
-        ));
-        let queues: Vec<String> = sound_ring::QUEUES_MS.iter().map(u32::to_string).collect();
-        out.push_str(&format!(
-            "\n/** The sound's queues offered, milliseconds (`sound_ring::QUEUES_MS`): off, then the lengths. */\nexport \
-             const AUDIO_QUEUES = [{}] as const;\n",
-            queues.join(", ")
-        ));
-        out.push_str(&format!(
-            "\n/** An `AudioGap`'s kinds (`AudioGap::RAN_DRY` …): the host's output's, the driver's model of the ring's, \
-             and, no gap, the sound's queue at work. */\nexport const GAP_KINDS = {} as const;\n",
-            object(&GAP_KINDS.map(|(name, kind)| (name, u64::from(kind))))
-        ));
-        out.push_str(&format!(
-            "\n/** The audio worklet's reports on its port, by their first number (`sound_ring::report`), and a counters \
-             report's length. */\nexport const WORKLET_REPORT = {} as const;\n\n/** A counters report's numbers, by \
-             their places (`sound_ring::report`). */\nexport const WORKLET_COUNTER = {} as const;\n",
-            object(&[
-                ("counters", u64::from(report::COUNTERS)),
-                ("gaps", u64::from(report::GAPS)),
-                ("counters_len", report::LEN as u64),
-            ]),
-            object(&WORKLET_COUNTERS.map(|(name, place)| (name, place as u64)))
-        ));
-        out.push_str(&format!(
-            "\n/** The numbers a worklet put in place of another is given first, by their places (`sound_ring::carry`): \
-             where the ring it goes on from stands. */\nexport const WORKLET_CARRY = {} as const;\n",
-            object(&[
-                ("goal", carry::GOAL as u64),
-                ("since_loud", carry::SINCE_LOUD as u64),
-                ("calm", carry::CALM as u64),
-                ("adaptive", carry::ADAPTIVE as u64),
-                ("rested", carry::RESTED as u64),
-            ])
-        ));
-    }
+    sound(&mut out);
     {
         use ngfxe_app_model::content::{FIRMWARE_EXTS, KINDS, offered};
         let all: Vec<&str> = KINDS.iter().map(|k| k.ext).collect();
@@ -1474,6 +1491,7 @@ mod tests {
             "export const WORKLET_REPORT = {",
             "export const WORKLET_COUNTER = {",
             "export const WORKLET_CARRY = {",
+            "export const WORKLET_SHARE = {",
             "export const AUDIO_QUEUES = [0, 400, 800, 1500, 2000] as const;",
         ] {
             assert!(ts.contains(want), "{want} missing");

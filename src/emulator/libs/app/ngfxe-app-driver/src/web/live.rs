@@ -5,7 +5,7 @@
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-use js_sys::{ArrayBuffer, Float64Array, Function, Uint8Array};
+use js_sys::{ArrayBuffer, Float64Array, Function, SharedArrayBuffer, Uint8Array};
 use ngfxe_app_model::command::Notice;
 use ngfxe_app_proto::protocol::sound_ring::report;
 use ngfxe_emu_proto::PcmHeader;
@@ -15,6 +15,7 @@ use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{MessageEvent, MessagePort};
 
 use super::host::with_phone;
+use super::sink::Sink;
 use super::{Shared, console_error, notice};
 use crate::driver::{Live, OwnScene, OwnSceneChoice, picture_unread};
 
@@ -96,8 +97,9 @@ fn on_worklet(w: &Shared, data: &JsValue) {
 /// Takes the worklet's port (the typed protocol's `audio`, or its `hello`). One that comes in place of another (the
 /// page made its context again: the old one stood still, or its device went) goes on from that one's ring where the
 /// machine keeps up ([`Phone::sound_carry`](crate::driver::Phone::sound_carry)), so the sound is heard at once, no
-/// further behind the picture than before; otherwise it queues the sound as after a silence.
-pub(super) fn take_audio_port(w: &Shared, port: MessagePort) {
+/// further behind the picture than before; otherwise it queues the sound as after a silence. `memory`: what the page
+/// shared with the worklet for the sound (`ngfxe_app_proto::protocol::sound_ring::share`).
+pub(super) fn take_audio_port(w: &Shared, port: MessagePort, memory: Option<SharedArrayBuffer>) {
     let w2 = Rc::clone(w);
     let on_stats: Function =
         Closure::<dyn FnMut(MessageEvent)>::new(move |ev: MessageEvent| on_worklet(&w2, &ev.data()))
@@ -113,7 +115,7 @@ pub(super) fn take_audio_port(w: &Shared, port: MessagePort) {
     };
     // the new one's own, until it says
     core.worklet.fill = carry.map_or(0, |c| c.queued as u32);
-    services.audio = Some(port);
+    services.audio = Some(Sink::new(port, memory));
     // a sink of its own: the motor's state said to it afresh (the driver's `vibra`)
     services.audio_sink = services.audio_sink.wrapping_add(1).max(1);
     if let Some(c) = carry {

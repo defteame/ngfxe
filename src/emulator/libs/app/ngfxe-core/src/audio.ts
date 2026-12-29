@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The sound's way out: the AudioWorklet module (./audio-worklet.ts, bundled by the app's Vite as a worker entry:
 // `?worker&url`) loaded into the page's AudioContext, a node of it connected to the destination. Its port goes to the
-// core, which posts the phone's PCM there, never through the page. The client imports this module lazily, when an app
+// core, which gives it the phone's PCM, never through the page. The client imports this module lazily, when an app
 // attaches sound, so nothing else depends on the bundler's worker support.
 
 import workletUrl from "./audio-worklet.ts?worker&url";
@@ -15,7 +15,8 @@ const WORKLET_NAME = "ngfxe-pcm";
 /** A PCM sink node on `context` (the worklet loaded first), its sound (output 0, left and right) connected to `destination` (default:
  *  the context's). `queueMs`: the sound queued after a silence (0 off); `motor`: the model its second output follows
  *  (./motor.ts's `MOTOR_OUTPUT`; none: zeros), which is connected to nothing here; `floorMs`: what a key leaves queued
- *  of a held cushion (left out: the target, the key's sound at once). */
+ *  of a held cushion (left out: the target, the key's sound at once); `memory`: what the core will hand the sound over
+ *  in (./sound-share.ts; none: the port). */
 export async function sinkNode(
   context: AudioContext,
   destination?: AudioNode,
@@ -23,6 +24,7 @@ export async function sinkNode(
   motor?: MotorModel,
   floorMs?: number,
   adaptive?: boolean,
+  memory?: SharedArrayBuffer | null,
 ): Promise<AudioWorkletNode> {
   await context.audioWorklet.addModule(workletUrl);
   const node = new AudioWorkletNode(context, WORKLET_NAME, {
@@ -34,7 +36,7 @@ export async function sinkNode(
       ...(floorMs === undefined ? {} : { floor: floorMs / 1000 }),
       ...(adaptive === undefined ? {} : { adaptive: adaptive ? 1 : 0 }),
     },
-    processorOptions: { motor: motor ?? null },
+    processorOptions: { motor: motor ?? null, memory: memory ?? null },
   });
   node.connect(destination ?? context.destination);
   return node;

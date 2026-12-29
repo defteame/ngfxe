@@ -20,6 +20,7 @@ use web_sys::{ImageData, MessagePort, OffscreenCanvas, OffscreenCanvasRenderingC
 use super::live::LiveMic;
 use super::makers::{compile_us, makings, makings_done};
 use super::run::{kick_keeper, media_type, post_download};
+use super::sink::Sink;
 use super::{Port, Shared, console_error, internet, post_on, relay};
 use crate::answers::Answers;
 use crate::display::Screen;
@@ -224,8 +225,8 @@ pub(super) struct Services {
     pub(super) port: Port,
     /// The worker's clock.
     pub(super) perf: Performance,
-    /// The audio worklet's port, which the page transferred here.
-    pub(super) audio: Option<MessagePort>,
+    /// The audio worklet, whose port the page transferred here.
+    pub(super) audio: Option<Sink>,
     /// The sink's number: one more at each port the page attaches (the driver's `Host::audio_sink`; 0 before any).
     pub(super) audio_sink: u32,
     /// The sound posted to it last.
@@ -300,16 +301,16 @@ impl Services {
 }
 
 impl Services {
-    /// The sound posted to the worklet: `samples`, the first of them sample `first` of the phone's stream, and half the
+    /// The sound given to the worklet: `samples`, the first of them sample `first` of the phone's stream, and half the
     /// two channels' difference in `side`, empty where they are the same.
     fn post_sound(&self, first: u64, samples: &[i16], side: &[i16]) {
-        let Some(port) = &self.audio else { return };
+        let Some(sink) = &self.audio else { return };
         let header = |channels| PcmHeader {
             channels,
             rate: ngfxe_emu_session::AUDIO_RATE,
             first,
         };
-        let msg = if side.is_empty() {
+        sink.sound(&if side.is_empty() {
             header(1).message(samples)
         } else {
             let pairs = samples.iter().zip(side);
@@ -317,22 +318,20 @@ impl Services {
                 .flat_map(|(m, s)| [m.saturating_add(*s), m.saturating_sub(*s)])
                 .collect();
             header(2).message(&both)
-        };
-        let buf = Uint8Array::from(msg.as_slice()).buffer();
-        let _ = port.post_message_with_transferable(&buf, &Array::of1(&buf));
+        });
     }
 
     /// The worklet put in place of another goes on from that one's ring: how it stands
     /// (`ngfxe_app_proto::protocol::sound_ring::carry`), then the sound still to play.
     pub(super) fn carry_on(&self, c: &RingCarry) {
-        let Some(port) = &self.audio else { return };
+        let Some(sink) = &self.audio else { return };
         let mut v = [0.0; carry::LEN];
         v[carry::GOAL] = c.goal as f64;
         v[carry::SINCE_LOUD] = c.since_loud as f64;
         v[carry::CALM] = f64::from(u8::from(c.calm));
         v[carry::ADAPTIVE] = f64::from(u8::from(c.adaptive));
         v[carry::RESTED] = f64::from(u8::from(c.rested));
-        let _ = port.post_message(&Float64Array::from(v.as_slice()));
+        sink.say(&Float64Array::from(v.as_slice()));
         let (first, samples, side) = self.posted.last(c.queued);
         self.post_sound(first, &samples, &side);
     }
@@ -432,8 +431,8 @@ impl Host for Services {
     }
 
     fn audio_key(&mut self) {
-        if let Some(port) = &self.audio {
-            let _ = port.post_message(&JsValue::from_str("key"));
+        if let Some(sink) = &self.audio {
+            sink.say(&JsValue::from_str("key"));
         }
     }
 
@@ -442,26 +441,26 @@ impl Host for Services {
     }
 
     fn audio_vibra(&mut self, on: Option<bool>) {
-        if let Some(port) = &self.audio {
+        if let Some(sink) = &self.audio {
             // `@ngfxe/core`'s `src/motor.ts`: VIBRA_ON, VIBRA_OFF, VIBRA_NONE
             let said = match on {
                 Some(true) => "vibra-on",
                 Some(false) => "vibra-off",
                 None => "vibra-none",
             };
-            let _ = port.post_message(&JsValue::from_str(said));
+            sink.say(&JsValue::from_str(said));
         }
     }
 
     fn audio_flush(&mut self) {
-        if let Some(port) = &self.audio {
-            let _ = port.post_message(&JsValue::from_str("flush"));
+        if let Some(sink) = &self.audio {
+            sink.say(&JsValue::from_str("flush"));
         }
     }
 
     fn audio_queue_next(&mut self) {
-        if let Some(port) = &self.audio {
-            let _ = port.post_message(&JsValue::from_str("queue"));
+        if let Some(sink) = &self.audio {
+            sink.say(&JsValue::from_str("queue"));
         }
     }
 

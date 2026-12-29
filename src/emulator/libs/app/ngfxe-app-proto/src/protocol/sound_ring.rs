@@ -9,7 +9,7 @@
 //!
 //! The worklet reports to the web core on its port ([`report`]) at the places written here (`WORKLET_REPORT`,
 //! `WORKLET_COUNTER`), and the core tells one put in place of another where its ring stands ([`carry`],
-//! `WORKLET_CARRY`).
+//! `WORKLET_CARRY`). Where the page may share memory the sound itself goes through a [`share`] (`WORKLET_SHARE`).
 
 /// The phone's mixer rate, the ring's input, Hz.
 pub const RATE: u32 = 16_000;
@@ -204,4 +204,62 @@ pub mod carry {
     pub const RESTED: usize = 4;
     /// The numbers in all.
     pub const LEN: usize = 5;
+}
+
+pub mod share {
+    //! The sound handed to the worklet in shared memory, where the page may share it (cross-origin isolated). A hundred
+    //! messages a second to a worklet cost a browser more than their sound: Firefox keeps something of each until the
+    //! page goes (measured: 5 MB a minute).
+    //!
+    //! A `SharedArrayBuffer` of [`LEN`] bytes, which the page makes for each sink: [`HEAD`] bytes with the 32-bit words
+    //! below, then [`SLOTS`] slots of [`SLOT`] bytes. A slot holds a PCM message's length, the count of messages the core
+    //! had posted on the port before it (32 bits each), and the message as the port would carry it ([`SLOT_HEAD`]). The
+    //! core writes. The worklet reads before each quantum and before each message it takes from the port, every slot
+    //! whose messages before it are taken, so all is taken in the order it was sent.
+    //!
+    //! Everything but the sound goes on the port, and so does sound that finds no free slot: a context that stands still
+    //! reads nothing, and that message makes the worklet read. The core never waits.
+
+    /// The bytes before the first slot.
+    pub const HEAD: usize = 64;
+    /// The slots, a power of two.
+    pub const SLOTS: u32 = 64;
+    /// A slot's bytes: 31 ms of two channels' sound, longer than the driver's messages.
+    pub const SLOT: usize = 2_048;
+    /// The bytes of a slot before its message.
+    pub const SLOT_HEAD: usize = 8;
+    /// The bytes in all.
+    pub const LEN: usize = HEAD + SLOTS as usize * SLOT;
+    /// The word that counts the slots written, by the core.
+    pub const WRITTEN: u32 = 0;
+    /// The word that counts the slots read, by the worklet.
+    pub const READ: u32 = 1;
+    /// The word the worklet sets to 1 once it has the memory.
+    pub const READY: u32 = 2;
+
+    /// Where the next message goes, `len` bytes long, in bytes from the start: the slot after the `written` ones, if
+    /// it is free and the message fits. The counts wrap.
+    #[must_use]
+    pub fn slot(written: u32, read: u32, len: usize) -> Option<usize> {
+        (written.wrapping_sub(read) < SLOTS && len <= SLOT - SLOT_HEAD)
+            .then_some(HEAD + (written % SLOTS) as usize * SLOT)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{HEAD, LEN, SLOT, SLOT_HEAD, SLOTS, slot};
+
+        #[test]
+        fn the_sound_goes_into_the_next_free_slot() {
+            assert_eq!(slot(0, 0, 336), Some(HEAD));
+            assert_eq!(slot(SLOTS + 1, SLOTS, 336), Some(HEAD + SLOT));
+            let last = slot(SLOTS - 1, 0, SLOT - SLOT_HEAD).expect("a free slot");
+            assert_eq!(last + SLOT, LEN);
+            assert_eq!(slot(SLOTS, 0, 336), None, "none is free");
+            assert_eq!(slot(0, 0, SLOT - SLOT_HEAD + 1), None, "too long");
+            // the counts wrap, the slots with them
+            assert_eq!(slot(0, u32::MAX, 336), Some(HEAD));
+            assert_eq!(slot(u32::MAX, u32::MAX, 336), Some(LEN - SLOT));
+        }
+    }
 }

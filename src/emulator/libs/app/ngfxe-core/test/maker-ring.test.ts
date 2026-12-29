@@ -9,7 +9,8 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { canShare, useMaker } from "../src/maker.ts";
+import { canShare } from "../src/can-share.ts";
+import { useMaker } from "../src/maker.ts";
 import { ringBuffer, ringReader, ringWriter } from "../src/maker-ring.ts";
 
 /** A pseudo-random answer of `n` bytes, its bytes from `seed`. */

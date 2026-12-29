@@ -93,7 +93,7 @@ pub(super) async fn hello(
         wb.links = links;
     }
     if let Some(port) = x.port {
-        take_audio_port(w, port);
+        take_audio_port(w, port, x.memory);
     }
     // what the storage does not answer is said from here on: this start too may wait for it for good
     let port = w.borrow().services.port.clone();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// The PCM sink. The core owns this processor's port (the page transferred the node's end to it) and posts 16 kHz PCM
-// chunks to it (./pcm.ts), so sound never crosses the page's main thread. The processor resamples to the context's rate
+// The PCM sink. The core owns this processor's port (the page transferred the node's end to it) and gives it 16 kHz PCM
+// chunks (./pcm.ts), in shared memory where the page has it (./sound-share.ts), else on the port, so sound never crosses
+// the page's main thread. The processor resamples to the context's rate
 // by linear interpolation, the ratio steered by at most ±0.5 % toward the target fill (a twin of
 // src/emulator/libs/app/ngfxe-app-driver/src/native/resample.rs), and reports its counters on the same port every
 // quarter second.
@@ -72,6 +73,7 @@ import { AUDIO_QUEUE_MAX_MS, CAPACITY, IN_RATE, TARGET } from "./audio-ring.ts";
 import { GAP_KINDS, SOUND_RING, WORKLET_CARRY, WORKLET_COUNTER, WORKLET_REPORT } from "./generated/protocol.ts";
 import { AHEAD, isPagePort, Motor, motorModelOf, vibraCode, VibraMarks, vibraOf, type VibraState } from "./motor.ts";
 import { PCM_HEADER } from "./pcm.ts";
+import { type SoundReader, soundReader, type TakesPcm } from "./sound-share.ts";
 
 // The AudioWorkletGlobalScope's own names (this module runs there, not in a window).
 declare const sampleRate: number;
@@ -173,6 +175,7 @@ class NgfxePcm extends AudioWorkletProcessor {
   private readonly motor: Motor | null;
   private page: MessagePort | null = null;
   private saidOns = 0; // the queued on count last sent to the page (./motor.ts)
+  private readonly shared: SoundReader | null; // the core's sound in shared memory, where the page has it
   private readonly changes: number[] = [];
 
   /** The page's setting (module head): the sound queued before it plays, seconds. */
@@ -192,9 +195,16 @@ class NgfxePcm extends AudioWorkletProcessor {
 
   constructor(options?: { processorOptions?: unknown }) {
     super(options);
-    const model = motorModelOf((options?.processorOptions as { motor?: unknown } | undefined)?.motor);
+    const given = options?.processorOptions as { motor?: unknown; memory?: unknown } | undefined;
+    const model = motorModelOf(given?.motor);
     this.motor = model ? new Motor(model, sampleRate) : null;
+    this.shared = soundReader(given?.memory);
     this.port.onmessage = (event: MessageEvent) => {
+      this.shared?.drain(this.store); // the sound sent before this message
+      if (event.ports.length > 0) {
+        this.takePort(event.data, event.ports); // the page's, not the core's
+        return;
+      }
       const vibra = vibraOf(event.data);
       if (event.data === "flush") {
         this.flush();
@@ -217,11 +227,10 @@ class NgfxePcm extends AudioWorkletProcessor {
         this.take(this.marks.pass(), 0);
       } else if (event.data instanceof Float64Array) {
         this.carry(event.data);
-      } else if (event.ports.length > 0) {
-        this.takePort(event.data, event.ports);
       } else {
         this.push(event.data);
       }
+      this.shared?.took();
     };
   }
 
@@ -376,14 +385,18 @@ class NgfxePcm extends AudioWorkletProcessor {
     if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < PCM_HEADER) {
       return;
     }
-    const samples = new Int16Array(buffer, PCM_HEADER);
-    const two = new Uint8Array(buffer)[1] === 2; // the header's channels (./pcm.ts)
-    const n = two ? samples.length >> 1 : samples.length;
+    const pcm = new Int16Array(buffer);
+    this.store(pcm, PCM_HEADER / 2, pcm.length, new Uint8Array(buffer)[1] === 2); // the header's channels (./pcm.ts)
+  }
+
+  // The samples of a PCM message into the ring.
+  private readonly store: TakesPcm = (pcm, from, to, two) => {
+    const n = two ? (to - from) >> 1 : to - from;
     // the cushion's drain (module head): a queued sound's cushion held, the machine keeping up
     const steady = this.goal > TARGET && Date.now() - this.steadyFrom >= DRAIN_CALM_MS;
     for (let i = 0; i < n; i++) {
-      const l = (samples[two ? 2 * i : i] ?? 0) / 32768;
-      const r = two ? (samples[2 * i + 1] ?? 0) / 32768 : l;
+      const l = (pcm[from + (two ? 2 * i : i)] ?? 0) / 32768;
+      const r = two ? (pcm[from + 2 * i + 1] ?? 0) / 32768 : l;
       const level = Math.max(Math.abs(l), Math.abs(r));
       if (this.hears(level)) {
         this.silent = 0;
@@ -422,7 +435,7 @@ class NgfxePcm extends AudioWorkletProcessor {
       // not rendering yet (suspended until a click): only the newest samples, the target's worth or a carried ring's goal
       this.keepNewest(this.goal, false);
     }
-  }
+  };
 
   // Drops all but the newest `keep` samples: stale sound is latency. A resync (after a burst) counts apart from a flush
   // (before rendering, after a gap).
@@ -455,6 +468,7 @@ class NgfxePcm extends AudioWorkletProcessor {
   }
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][], parameters: Record<string, Float32Array>): boolean {
+    this.shared?.drain(this.store);
     this.queue = Math.round((parameters.queue?.[0] ?? 0) * IN_RATE);
     this.floor = Math.round((parameters.floor?.[0] ?? KEY_FLOOR_S) * IN_RATE);
     const adaptive = (parameters.adaptive?.[0] ?? 0) >= 0.5;

@@ -51,6 +51,7 @@ import type {
 } from "./api.ts";
 import { abortError, failure, imageEnd, noPersonal } from "./answers.ts";
 import { streamCamera } from "./camera.ts";
+import { canShare } from "./can-share.ts";
 import { Emitter } from "./events.ts";
 import { type Builds, CoreBuilds, PageBuilds } from "./factory/builds.ts";
 import { laysOf, withFamilies } from "./families.ts";
@@ -106,6 +107,7 @@ import { noneTakenIn, reportOf } from "./report.ts";
 import { aheadOf, heardAt, PAGE_PORT, vibraOfCode } from "./motor.ts";
 import { Pace } from "./pace.ts";
 import { broughtOf } from "./skins.ts";
+import { soundMemory } from "./sound-share.ts";
 import { persistStorage, persistedStorage } from "./storage.ts";
 import type { Transport, TransportStats } from "@ngfxe/host-web/transport";
 import { errorText } from "@ngfxe/host-web/text";
@@ -114,6 +116,8 @@ import { errorText } from "@ngfxe/host-web/text";
 interface Beside {
   files?: unknown[];
   port?: MessagePort;
+  /** What the core hands its sound over in, beside its worklet's port (./sound-share.ts). */
+  memory?: SharedArrayBuffer;
   canvas?: OffscreenCanvas;
   /** A live camera frame's RGBA pixels. */
   pixels?: ArrayBuffer;
@@ -1194,11 +1198,12 @@ export class Client implements NgfxeCore {
     adaptive?: boolean,
   ): Promise<AudioWorkletNode> {
     const { sinkNode } = await import("./audio.ts");
-    const node = await sinkNode(context, destination, queueMs, motor, floorMs, adaptive);
+    const memory = canShare() ? soundMemory() : undefined;
+    const node = await sinkNode(context, destination, queueMs, motor, floorMs, adaptive, memory);
     this.sink = node;
     // the page's own port goes to the node before the core's, so the sink has it before any core message (./motor.ts)
     this.hearSink(node, context);
-    this.send({ type: "audio" }, { port: node.port }, [node.port]);
+    this.send({ type: "audio" }, { port: node.port, ...(memory && { memory }) }, [node.port]);
     // the core's model of the worklet's ring takes the queue too, and a run's key floor
     this.send({ type: "audio_queue", ms: queueMs, floor_ms: floorMs ?? null, adaptive: adaptive ?? null });
     return node;

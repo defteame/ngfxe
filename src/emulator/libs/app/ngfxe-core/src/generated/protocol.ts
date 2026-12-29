@@ -9141,6 +9141,18 @@ export const WORKLET_CARRY = {
   rested: 4,
 } as const;
 
+/** The sound's shared memory (`sound_ring::share`): its size, its slots and its words' places. */
+export const WORKLET_SHARE = {
+  len: 131136,
+  head: 64,
+  slots: 64,
+  slot: 2048,
+  slot_head: 8,
+  written: 0,
+  read: 1,
+  ready: 2,
+} as const;
+
 /** The content kinds' names (`ngfxe_app_model::content::KINDS`: `ngfxe_content::sniff`'s kinds): what a drop is routed by on both hosts. */
 export const CONTENT_EXTS: readonly string[] = [
   "jar",

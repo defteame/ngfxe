@@ -39,6 +39,7 @@
 // (./maker-ring.ts), read within a slice; elsewhere as messages, taken between slices. `ring: false` (the app's
 // `?xlatring=off`) keeps an isolated page's answers to messages, for measurement and diagnosis.
 
+import { canShare } from "./can-share.ts";
 import { ringBuffer, ringReader } from "./maker-ring.ts";
 
 /** The hook the module's executor reads (module head). */
@@ -102,12 +103,6 @@ export interface MakerSwitches {
   ring?: boolean;
   /** Warm modules are told through the ring as well (module head). */
   ringOnly?: boolean;
-}
-
-/** Whether this scope may share memory with its workers: cross-origin isolated, where `SharedArrayBuffer` is. */
-export function canShare(scope: unknown = globalThis): boolean {
-  const g = scope as { crossOriginIsolated?: boolean; SharedArrayBuffer?: unknown };
-  return typeof g.SharedArrayBuffer === "function" && g.crossOriginIsolated === true;
 }
 
 /** One maker of the pool: its worker, the makings and the modules to warm it holds, and its ring's reader (cross-origin

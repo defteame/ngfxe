@@ -9,7 +9,8 @@
 // machine's end once the second worker runs, `undefined` before, and where there can be none (no shared memory, a
 // computer with few processor cores). The phone does the same with it or without.
 
-import { canShare, useMaker } from "./maker.ts";
+import { canShare } from "./can-share.ts";
+import { useMaker } from "./maker.ts";
 
 /** The processor cores a computer must have for it: the machine's, the second worker's, a maker's and the page's. */
 const CORES = 4;

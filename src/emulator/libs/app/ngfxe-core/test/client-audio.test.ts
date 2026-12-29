@@ -2,7 +2,8 @@
 // The client's sound and the vibra as heard (src/client.ts, src/motor.ts), with a stand-in sink node (no Web Audio
 // here): the page's own port goes on the node's port before the core gets that port, so the sink has it before any
 // core message; the motor's model goes to the node; each state the sink posts reaches the listeners on the page's
-// clock, and the end of carrying once; a replaced sink, or the core's end, releases it.
+// clock, and the end of carrying once; a replaced sink, or the core's end, releases it. And a page that may share memory
+// gives each sink and the core the same memory for the sound.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,14 +16,15 @@ interface StandInNode {
   sinkEnd: MessagePort;
   queueMs: number;
   motor: MotorModel | undefined;
+  memory: unknown;
 }
 
 const nodes: StandInNode[] = [];
 
 vi.mock("../src/audio.ts", () => ({
-  sinkNode: (_context: unknown, _destination: unknown, queueMs: number, motor?: MotorModel) => {
+  sinkNode: (_context: unknown, _to: unknown, queueMs: number, motor?: MotorModel, ...rest: unknown[]) => {
     const { port1, port2 } = new MessageChannel();
-    const node: StandInNode = { port: port1, sinkEnd: port2, queueMs, motor };
+    const node: StandInNode = { port: port1, sinkEnd: port2, queueMs, motor, memory: rest[2] };
     nodes.push(node);
     return Promise.resolve(node);
   },
@@ -46,6 +48,7 @@ const CONTEXT = {
 interface Got {
   command: { type: string };
   port?: MessagePort;
+  memory?: unknown;
 }
 
 /** `v`, which a test has made sure of: thrown where it is not there. */
@@ -57,6 +60,7 @@ function the<T>(v: T | undefined, what: string): T {
 const open: { core: NgfxeCore; channel: MessageChannel }[] = [];
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   for (const { core, channel } of open.splice(0)) {
     core.dispose();
     channel.port2.close();
@@ -242,5 +246,36 @@ describe("the vibra as the sound is heard", () => {
     expect(ear.heard[2]).toEqual({ on: true, at: 6000 });
     page1.close();
     page2.close();
+  });
+});
+
+describe("the sound's memory", () => {
+  it("is shared by the sink and the core on a cross-origin isolated page, its own for each sink", async () => {
+    vi.stubGlobal("crossOriginIsolated", true);
+    const { core, next } = await started();
+    const views: Int32Array[] = [];
+    for (const i of [0, 1]) {
+      const node = await core.attachAudio(CONTEXT);
+      expect(node).toBe(nodes[i]);
+      const audio = await next("audio");
+      const given = nodes[i]?.memory;
+      expect(given).toBeInstanceOf(SharedArrayBuffer);
+      expect(audio.memory).toBeInstanceOf(SharedArrayBuffer);
+      const here = new Int32Array(given as SharedArrayBuffer);
+      here[0] = 7 + i;
+      expect(new Int32Array(audio.memory as SharedArrayBuffer)[0]).toBe(7 + i);
+      views.push(here);
+      audio.port?.close();
+    }
+    expect(views[0]?.[0]).toBe(7);
+  });
+
+  it("is none elsewhere", async () => {
+    const { core, next } = await started();
+    await core.attachAudio(CONTEXT);
+    const audio = await next("audio");
+    expect(nodes[0]?.memory).toBeUndefined();
+    expect("memory" in audio).toBe(false);
+    audio.port?.close();
   });
 });

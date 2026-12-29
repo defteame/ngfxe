@@ -7,13 +7,17 @@
 // start sent in silence is itself an onset, its sound queued behind it at the machine's spacing however late that sound
 // comes (fed and rendered at real time, as a context renders); and the page's port is the first one the page's message
 // carries, whenever it comes, never a second or one sent otherwise. An output that starts late, or stands still for a
-// while, loses that sound and no more: the delay after it is the usual one.
+// while, loses that sound and no more: the delay after it is the usual one. The sound handed over in shared memory
+// (src/sound-share.ts) is heard sample for sample as the same sound posted, whatever the core says between.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CAPACITY, IN_RATE, TARGET } from "../src/audio-ring.ts";
 import { GAP_KINDS, WORKLET_CARRY, WORKLET_COUNTER, WORKLET_REPORT } from "../src/generated/protocol.ts";
 import { AHEAD, PAGE_PORT } from "../src/motor.ts";
+import { pcmMessage } from "../src/pcm.ts";
+import { soundMemory } from "../src/sound-share.ts";
+import { CoreSound } from "./core-sound.ts";
 
 const RATE = 48_000;
 const QUANTUM = 128;
@@ -1114,4 +1118,116 @@ describe("an output that starts late or stands still", () => {
       expect(ms).toBeLessThan(1550);
     },
   );
+});
+
+describe("the sound in shared memory", () => {
+  /** A phone's sound played through one sink: what the core says, drawn from `seed`, and the quanta between; `late`:
+   *  a message reaches the worklet only that many quanta after it was posted. Everything heard and reported. */
+  function played(memory: SharedArrayBuffer | null, seed: number, late: number) {
+    wall = 1_000_000;
+    quanta = 0;
+    let x = seed;
+    const draw = (n: number) => {
+      x = (Math.imul(x, 1103515245) + 12345) >>> 0;
+      return (x >>> 16) % n;
+    };
+    const p = new Sink({ processorOptions: { motor: MODEL, memory } });
+    const page = pagePort(p);
+    const way: { at: number; data: unknown }[] = [];
+    const arrive = () => {
+      while (way[0] !== undefined && way[0].at <= quanta) send(p, way.shift()?.data);
+    };
+    const core = new CoreSound(memory, (data) => {
+      way.push({ at: quanta + late, data });
+      arrive();
+    });
+    const sound: number[] = [];
+    const motor: number[] = [];
+    const render = (n: number) => {
+      for (let k = 0; k < n; k++) {
+        arrive();
+        scope.currentTime = (quanta * QUANTUM) / RATE;
+        const [l, r, speed, level] = [0, 0, 0, 0].map(() => new Float32Array(QUANTUM));
+        const out = [
+          [l, r],
+          [speed, level],
+        ] as Float32Array[][];
+        const [queue, adaptive] = [seed % 2 === 0 ? 0.4 : 0, seed % 4 < 2 ? 1 : 0];
+        p.process([], out, { queue: new Float32Array([queue]), adaptive: new Float32Array([adaptive]) });
+        for (const c of [l, r]) sound.push(...(c ?? []));
+        motor.push(...(speed ?? []));
+        quanta++;
+        wall += (QUANTUM * 1000) / RATE;
+      }
+    };
+    let first = 0;
+    for (let turn = 0; turn < 900; turn++) {
+      // loud, silent, and too low to be loud before the next loud stretch
+      const peak = turn % 300 < 200 ? 10_000 : turn % 300 < 280 ? 0 : 120;
+      const two = draw(4) === 0;
+      const n = 100 + draw(120);
+      const pcm = Int16Array.from({ length: two ? 2 * n : n }, () => draw(2 * peak + 1) - peak);
+      core.sound(pcmMessage(pcm, first, IN_RATE, two ? 2 : 1));
+      first += n;
+      const said = draw(40);
+      if (said === 0) core.say("key");
+      if (said === 1) core.say("vibra-on");
+      if (said === 2) core.say("vibra-off");
+      if (said === 3 && draw(4) === 0) core.say("flush");
+      if (said === 4) core.say("queue"); // a sound begins
+      // a slice's output, now and then a stretch with none and the burst after it
+      const slow = turn % 211;
+      if (slow < 200) render(draw(3) + 2);
+      if (slow === 210) render(30);
+    }
+    render(2000);
+    return { core, sound, motor, page: page.posted, port: p.port.posted };
+  }
+
+  for (const late of [0, 1, 7]) {
+    it(`is heard and reported as the same sound posted, its messages ${late} quanta on their way`, () => {
+      for (const seed of [2, 3, 4, 5]) {
+        const shared = played(soundMemory(), seed, late);
+        const heardShared = [shared.sound, shared.motor, shared.page, shared.port];
+        // with nothing on its way the worklet has all of either at the same quantum, so they are the same to the sample
+        const posted = played(null, seed, 0);
+        if (late === 0) expect(heardShared).toEqual([posted.sound, posted.motor, posted.page, posted.port]);
+        const loud = (v: number[]) => v.filter((s) => Math.abs(s) > 0.01).length;
+        expect(loud(shared.sound)).toBeGreaterThan(0.97 * loud(posted.sound));
+        expect(shared.core.written).toBe(900);
+        // all the sound taken, each piece once
+        const received = (port: unknown[]) =>
+          (port as Float64Array[]).filter((m) => m[0] === WORKLET_REPORT.counters).at(-1)?.[WORKLET_COUNTER.received];
+        expect(received(shared.port)).toBe(received(posted.port));
+      }
+    });
+  }
+
+  it("is read where the context stands still, by the message that found no room", () => {
+    const memory = soundMemory();
+    const p = new Sink({ processorOptions: { motor: MODEL, memory } });
+    const core = new CoreSound(memory, (data) => {
+      send(p, data);
+    });
+    for (let i = 0; i < 1000; i++) core.sound(pcmMessage(new Int16Array(160).fill(8000), 160 * i));
+    expect(core.written + core.posted).toBe(1000);
+    expect(core.posted).toBeLessThan(17);
+    // what waits is the newest target's worth: the usual delay, once it renders
+    const out = () => {
+      const o = [[new Float32Array(QUANTUM)], [new Float32Array(QUANTUM), new Float32Array(QUANTUM)]];
+      p.process([], o, {});
+      return o[0]?.[0] ?? new Float32Array(0);
+    };
+    expect(Math.abs(out()[5] ?? 0)).toBeGreaterThan(0.2);
+  });
+
+  it("comes on the port where the worklet has no memory", () => {
+    const p = new Sink({ processorOptions: { motor: MODEL, memory: new ArrayBuffer(8) } });
+    const memory = soundMemory();
+    const core = new CoreSound(memory, (data) => {
+      send(p, data);
+    });
+    for (let i = 0; i < 20; i++) core.sound(pcmMessage(new Int16Array(160), 160 * i));
+    expect([core.written, core.posted]).toEqual([0, 20]);
+  });
 });
