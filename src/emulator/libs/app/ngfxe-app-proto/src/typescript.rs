@@ -578,15 +578,16 @@ struct Cases {
     cases: Vec<Case>,
 }
 
-/// The file [`TAP_CASES`] names.
-#[must_use]
-pub fn tap_cases() -> String {
-    // (name, macOS, a phone shows, the edges: code, down, repeat, a text field has the keyboard)
-    type Plain = (&'static str, bool, bool, bool);
-    type Plan = (&'static str, bool, bool, Vec<Plain>);
-    // (name, macOS, a text field has the keyboard, the edges: code, down, the character)
-    type Characters = (&'static str, bool, bool, Vec<(&'static str, bool, Option<char>)>);
-    let plans: Vec<Plan> = vec![
+/// An edge: code, down, repeat, a text field has the keyboard.
+type Plain = (&'static str, bool, bool, bool);
+/// A case: its name, macOS, a phone shows, the edges.
+type Plan = (&'static str, bool, bool, Vec<Plain>);
+/// A case: its name, macOS, a text field has the keyboard, the edges: code, down, the character.
+type Characters = (&'static str, bool, bool, Vec<(&'static str, bool, Option<char>)>);
+
+/// Keys by their place alone.
+fn by_place() -> Vec<Plan> {
+    vec![
         (
             "a phone key: NumpadMultiply presses *, kept from the browser",
             false,
@@ -710,9 +711,12 @@ pub fn tap_cases() -> String {
                 ("ControlLeft", false, false, false),
             ],
         ),
-    ];
-    // a phone with a keyboard, its lid open
-    let by_place: Vec<Plan> = vec![
+    ]
+}
+
+/// The same on a phone with a keyboard, its lid open.
+fn by_place_on_a_keyboard() -> Vec<Plan> {
+    vec![
         (
             "a phone's own Shift, Ctrl and Chr keys are held as keys, and change no other key's line",
             false,
@@ -812,9 +816,12 @@ pub fn tap_cases() -> String {
                 ("ControlLeft", false, false, false),
             ],
         ),
-    ];
-    // the same, by the characters that the computer's keys type
-    let by_character: Vec<Characters> = vec![
+    ]
+}
+
+/// On such a phone, by the characters that the computer's keys type.
+fn by_character_on_a_keyboard() -> Vec<Characters> {
+    vec![
         (
             "a character is the phone's wherever the computer's layout has it (German: z, /, the euro, ä and Ä)",
             false,
@@ -931,7 +938,12 @@ pub fn tap_cases() -> String {
             true,
             vec![("KeyA", true, Some('a')), ("KeyA", false, None)],
         ),
-    ];
+    ]
+}
+
+/// The file [`TAP_CASES`] names.
+#[must_use]
+pub fn tap_cases() -> String {
     let default = KeyBindings::web_default(false);
     let macos = KeyBindings::web_default(true);
     let small = SmallKeyboard::new();
@@ -961,9 +973,9 @@ pub fn tap_cases() -> String {
         };
         (name, mac, true, true, edges.into_iter().map(edge).collect::<Vec<_>>())
     };
-    let cases = (plans.into_iter().map(|p| plain(p, false)))
-        .chain(by_place.into_iter().map(|p| plain(p, true)))
-        .chain(by_character.into_iter().map(characters))
+    let cases = (by_place().into_iter().map(|p| plain(p, false)))
+        .chain(by_place_on_a_keyboard().into_iter().map(|p| plain(p, true)))
+        .chain(by_character_on_a_keyboard().into_iter().map(characters))
         .map(|(name, mac, phone, keyboard, edges)| {
             let b = if mac { &macos } else { &default };
             let reached: &dyn Fn(&str) -> bool = &move |_| keyboard;
