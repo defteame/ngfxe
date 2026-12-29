@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The keys of a phone's edge, and its lid, as buttons of the page's own. Seen from the front such a key is a few pixels of the rim: a
-// person looks for it and finds none. So on every phone's picture the page sets a button beside each of them, by the
+// person looks for it and finds none. So on every phone, its picture's and the drawn one's, whose edge keys are blank
+// bumps, the page sets a button beside each of them, by the
 // case's own edge at the key's place, the two halves of a volume rocker on one. A key that its picture shows from the
 // front, round or squarish, is a key of the picture (`isSliver`). The lid of a phone that opens has one more, beside the
 // edge that a hand lifts (`./lidEdge.ts`).
@@ -61,6 +62,12 @@ const around = (a: Box, b: Box): Box => {
   const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)];
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 };
+
+/** An item's phone itself: its case, and of a drawn one the keys that stand out from it. */
+const phoneBox = (item: SceneItem): Box =>
+  item.picture === null
+    ? item.places.map((p) => p.pill?.own ?? shapeBox(p.shape)).reduce(around, caseBox(item))
+    : caseBox(item);
 
 /** How far out a box reaches on a side: the farther, the greater. */
 const reachOut = (b: Box, side: CaseSide): number => ({ top: -b.y, left: -b.x, right: b.x + b.w })[side];
@@ -128,7 +135,7 @@ function boxAt(side: CaseSide, at: number, long: number, line: number, out: numb
 /** The outermost of the case on a side between two places along it, in the scene: off the picture where it was read,
  *  else the whole case's. */
 function caseAt(item: SceneItem, s: Silhouette | null, side: CaseSide, from: number, to: number): number {
-  const whole = reachOut(caseBox(item), side);
+  const whole = reachOut(phoneBox(item), side);
   if (s === null || item.picture === null) return whole;
   const [x0, y0, x1, y1] = item.picture.src;
   const { x, y, w, h } = item.body;
@@ -150,7 +157,6 @@ interface Unit {
 
 /** The buttons of an item, in order along each edge. */
 function unitsOf(item: SceneItem, face: Pick<Face, "names">, places: readonly (KeyPlace | null)[]): Unit[] {
-  if (item.picture === null) return [];
   const all = item.places.flatMap((p, place) => {
     const own = shapeBox(p.shape);
     if ("move" in p) {
@@ -207,7 +213,7 @@ function laidOut(
       here.map((u) => u.long),
     );
     const { off, thick } = fitted(most[side]);
-    const last = reachOut(caseBox(item), side) + most[side];
+    const last = reachOut(phoneBox(item), side) + most[side];
     here.forEach((u, i) => {
       const at = middles[i] ?? u.at;
       const edge = caseAt(item, s, side, at - u.long / 2, at + u.long / 2);
@@ -266,7 +272,7 @@ export function withPills(
   const units = scene.items.map((item) => unitsOf(item, face, places));
   if (units.every((u) => u.length === 0)) return scene;
   const beside = (u: readonly Unit[]) => u.some((o) => !lies(o.side));
-  const all = scene.items.map(caseBox).reduce(around);
+  const all = scene.items.map(phoneBox).reduce(around);
   const [dx, dy] = [(room.width - scene.w) / 2, (room.height - scene.h) / 2];
   // what the stage has for them at each end; one that the phone itself does not fit scrolls, and has all they take
   const upTo = (free: number, fits: boolean) => (fits ? Math.min(PILL_ROOM, Math.max(0, free)) : PILL_ROOM);
@@ -284,7 +290,7 @@ export function withPills(
   const whole = (v: number) => Math.ceil(Math.max(0, v) * scene.dpr) / scene.dpr;
   /** What a scene takes at an item's side for them, less the picture's ground there. */
   const past = (item: SceneItem, side: CaseSide) =>
-    most[side] + reachOut(caseBox(item), side) - reachOut(item.body, side);
+    most[side] + reachOut(phoneBox(item), side) - reachOut(item.body, side);
   const grown = units.map((u, i) => {
     const item = scene.items[i];
     return item === undefined || !beside(u) ? 0 : whole(Math.max(past(item, "left"), past(item, "right")));

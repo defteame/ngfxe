@@ -156,7 +156,7 @@ const READ = `(() => {
   return {
     bar: bar === undefined ? null : { rail: bar.dataset.rail ?? null, stowed: bar.hasAttribute("data-stowed"), boxes: bars.map(box) },
     items,
-    turned: [...bars.flatMap((b) => all("button, [data-slot]", b)), ...over.flatMap((e) => [e, ...all("button, svg, span", e)])]
+    turned: [...bars.flatMap((b) => all("button, [data-slot]", b)), ...over.flatMap((e) => (e.dataset.pill === undefined ? [e, ...all("button, svg, span", e)] : all("svg", e)))]
       .map((e) => ({ what: (e.getAttribute("aria-label") ?? e.innerText ?? e.tagName).slice(0, 24), deg: turn(e) }))
       ,
     phoneTurn: phone === undefined ? 0 : turn(phone),

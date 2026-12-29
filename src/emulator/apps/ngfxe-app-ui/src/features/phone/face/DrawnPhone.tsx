@@ -2,7 +2,8 @@
 // The Generic presenter's drawing of its item (`../../../model/skin/genericPresenter.ts` lays it out,
 // `../../../model/skin/drawn.ts` gives its geometry): a bar phone of its era drawn round its display, flat, in outline,
 // in the theme's `drawn-*` tokens: the body, the display in its frame, the earpiece and microphone, the keys beside the
-// navigation disc, the keypad caps with figures, letters and signs, and the edge keys as bumps with a tooltip; a phone
+// navigation disc, the keypad caps with figures, letters and signs, and the edge keys as bumps with a tooltip, whose signs
+// and state the page's own buttons beside the case have (`../closeup/EdgePills.tsx`); a phone
 // worked sideways with the keys beside its display, its keyboard under the fold (`../../../model/skin/drawnWide.ts`).
 // Monochrome, no gradient, bevel, gloss or shadow, small corners, so the screen is the brightest thing on the stage.
 // Every key the phone has (on one that opens, the keys its pose reaches) and no other, each where the list of keys or
@@ -45,6 +46,7 @@ import type { ItemProps } from "../../../model/skin/presenter";
 import { dimFactor } from "../../../model/status/status";
 import { EdgeLights } from "../stage/EdgeLights";
 import { shown } from "../../../model/lights/lights";
+import { EDGE } from "../closeup/EdgePills";
 import { holdHandlers, isShownDown, usePhoneUi, type PhoneUi } from "../PhoneUi";
 import { crispBox, crispShape, gridOf, snap, type Grid } from "./crisp";
 import { Lcd, roundOf } from "./Lcd";
@@ -259,6 +261,7 @@ const Key = memo(function Key({
   u,
   nav,
   down,
+  out,
   tip,
   grid,
 }: {
@@ -268,6 +271,8 @@ const Key = memo(function Key({
   u: number;
   nav: DrawnLayout["nav"];
   down: boolean;
+  /** The page has a button of its own for it beside the case, which shows its state. */
+  out: boolean;
   tip: string | null;
   grid: Grid;
 }) {
@@ -284,7 +289,8 @@ const Key = memo(function Key({
       aria-pressed={down}
       data-key={name}
       data-on={part !== undefined && part !== "centre" ? "arm" : place.on}
-      data-down={down ? "" : undefined}
+      data-place={out ? EDGE : undefined}
+      data-down={down && !out ? "" : undefined}
       {...holdHandlers(ui.hands, ui, k.key, face.kinds[k.key] === "plug")}
     >
       <path className={styles.cap} d={d} />
@@ -443,6 +449,10 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
       ),
     [d],
   );
+  const out = useMemo(
+    () => new Set(item?.places.flatMap((p) => ("key" in p && p.pill !== undefined ? [p.key] : []))),
+    [item],
+  );
   const root = useRef<HTMLDivElement>(null);
   useKeyboardFocus(root);
   // the vibra look while its motor runs, where the person wants it (`./useVibraLook.ts`)
@@ -507,7 +517,8 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
               k={k}
               u={d.u}
               nav={d.nav}
-              down={isShownDown(ui, status, k.key)}
+              down={isShownDown(ui, status, k.key, out.has(k.key) ? EDGE : undefined)}
+              out={out.has(k.key)}
               tip={tipSide(name, k.place) === null ? null : keyTip(name, bindings?.[name] ?? [], face)}
               grid={grid}
             />

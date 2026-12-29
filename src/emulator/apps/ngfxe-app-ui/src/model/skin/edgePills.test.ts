@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { SUITE, WINDOWS, roomOn } from "../../test/windows";
 import { along, isSliver, PILL_ROOM, pillWays, withPills } from "./edgePills";
 import { allClear, caseBox, sceneHit, shapeBox, standing, standsIn, type Box, type Pill, type Scene } from "./scene";
+import { keyPlaces } from "./keys";
 import type { Silhouette } from "./silhouette";
 
 const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h });
@@ -215,7 +216,27 @@ describe("the buttons of an edge", () => {
  *  own ground: by the phones and the edge. */
 const ON_THE_CASE: Readonly<Record<string, readonly string[]>> = {
   "phone 375x667 immersive top": ["rh20-0901: grey"],
+  "phone 667x375 turned top": [
+    "nhl4jx-1040: generic",
+    "npl5-r1: generic",
+    "rh19-2701: generic",
+    "rh20-0901: generic",
+    "rh37-6253: generic",
+    "rm30-r1: generic",
+    "rm37: generic",
+  ],
+  "phone 430x932 immersive left": [
+    "nhl4jx-1040: generic",
+    "npl5-r1: generic",
+    "rh20-0901: generic",
+    "rm30-r1: generic",
+    "rm37: generic",
+    "a test phone that opens: two poses, two displays: generic",
+  ],
+  "phone 430x932 immersive right": ["npl5-r1: generic", "rm30-r1: generic"],
   "phone 390x844 immersive left": ["a test phone that opens: two poses, two displays: silver"],
+  "phone 412x915 immersive left": ["a test phone that opens: two poses, two displays: generic"],
+  "tablet 768x1024 left": ["a test phone that opens: two poses, two displays: generic"],
 };
 
 describe("every built-in skin's buttons, in every window", () => {
@@ -272,6 +293,25 @@ describe("every built-in skin's buttons, in every window", () => {
       }
   });
 
+  it("are beside every key that a drawn phone has on its edge", () => {
+    let n = 0;
+    for (const { title, p, face } of SUITE) {
+      if (p.kind !== "generic") continue;
+      const at = keyPlaces(face);
+      const drawn = WINDOWS.slice(0, 1).flatMap((w) => {
+        const { scene, room } = roomOn(p, w);
+        return withPills(scene, face, room, none).items.flatMap((i) => i.places);
+      });
+      for (const place of drawn) {
+        if (!("key" in place)) continue;
+        const beside = at[place.key]?.on === "edge";
+        expect(place.pill !== undefined, `${title} ${face.names[place.key] ?? ""}`).toBe(beside);
+        if (beside) n++;
+      }
+    }
+    expect(n).toBeGreaterThan(20);
+  });
+
   it("have their signs off the case, and as much for a pointer as beside a small phone", () => {
     const over = new Set<string>();
     for (const { title, room, laid } of seen) {
@@ -280,9 +320,12 @@ describe("every built-in skin's buttons, in every window", () => {
         const c = caseBox(item);
         for (const p of item.places) {
           if (!("key" in p) || p.pill === undefined) continue;
-          const { box: b, side, tight } = p.pill;
+          const { box: b, side, own, tight } = p.pill;
           if (side === "top" ? !stands.y : !stands.x) continue;
-          const off = { top: c.y - b.y - b.h, left: c.x - b.x - b.w, right: b.x - c.x - c.w }[side];
+          // a drawn phone's own key stands out from its case
+          const [x0, y0] = item.picture === null ? [Math.min(c.x, own.x), Math.min(c.y, own.y)] : [c.x, c.y];
+          const x1 = item.picture === null ? Math.max(c.x + c.w, own.x + own.w) : c.x + c.w;
+          const off = { top: y0 - b.y - b.h, left: x0 - b.x - b.w, right: b.x - x1 }[side];
           // a sign's lines are 1 px and more within its box
           if (off < -0.5) over.add(`${title} ${side}`);
           expect(tight, title).toBe(off < -0.5);
