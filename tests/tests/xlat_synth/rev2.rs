@@ -7,6 +7,7 @@
 
 use super::*;
 
+use ngfxe_cpu_c55x::{Mode, StatusLayout};
 use ngfxe_xlat_native::{Native, NativeOptions};
 
 /// Runs `f` with this thread's cases on cores of revision 2.
@@ -385,6 +386,97 @@ fn every_mmr_reads_and_writes_as_interpreted() {
     }
     println!("xlat_synth rev2 the MMRs: {run_in_blocks} bundles run translated");
     assert!(run_in_blocks > 10_000, "too little ran translated: {run_in_blocks}");
+}
+
+/// The first words of page 1 are memory (the MMRs lie in page 0 alone): over the 80 K preset a loop there runs in blocks
+/// through the lent bytes. The words past the RAM stay the interpreter's.
+#[test]
+fn the_first_words_of_page_1_are_the_blocks() {
+    // MOV *AR0 << #16, AC0; MOV T0, *AR1; ADD #1, T0; B L7 back
+    const LOOP: [u8; 8] = [0xB0, 0x01, 0xC4, 0x21, 0x40, 0x14, 0x4A, 0x78];
+    for (read, write, blocks) in [
+        (0x0005u16, 0x0045u16, true),
+        (0x005F, 0x0060, true),
+        (0x4005, 0x4006, false),
+    ] {
+        let (mut a, mut b, mut ba, mut bb) = rev2(|| {
+            let (a, b, ba, _) = loop_case(1);
+            let mut mem = ba.mem.0.clone();
+            mem.put_prog(synth::CODE, &LOOP);
+            let bus = SynthBus::sized(
+                &mem,
+                Wide {
+                    words: Ram80K::RAM_WORDS,
+                    lent: Ram80K::WINDOW_BYTES,
+                    whole: true,
+                },
+            );
+            (a, b, bus.clone(), bus)
+        });
+        for c in [&mut a, &mut b] {
+            let r = c.regs_mut();
+            (r.arh, r.ar[0], r.ar[1]) = ([1; 8], read, write);
+            r.st[2] &= !0x1FF;
+        }
+        let mut xl = Dispatcher::<_, Ram80K>::of(
+            Safe::new(),
+            DispatchOptions {
+                hot: 1,
+                ..DispatchOptions::default()
+            },
+        );
+        let ran = lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 800).unwrap();
+        println!(
+            "xlat_synth rev2 words {read:04X} and {write:04X} of page 1: {ran} of 800 bundles in blocks, {} reads and {} writes",
+            bb.fast_reads, bb.fast_writes
+        );
+        if blocks {
+            assert!(
+                ran > 780 && bb.fast_reads > 190 && bb.fast_writes > 190,
+                "left to the interpreter: {ran}"
+            );
+        } else {
+            assert_eq!((bb.fast_reads, bb.fast_writes), (0, 0), "past the RAM");
+        }
+    }
+}
+
+/// `MOV [uns(]Smem[)] << #SHIFTW, ACx` past bit 23 runs in blocks, under every mode of the D unit it reads.
+#[test]
+fn a_load_shifted_past_bit_23_runs_in_blocks() {
+    for (k, unsigned) in (24..=31u8).flat_map(|k| [(k, 0u8), (k, 1)]) {
+        for modes in 0..8 {
+            // MOV [uns(]*AR3+[)] << #k, AC0; ADD #1, T0; B L7 back
+            let code = [0xF9, 0x63, unsigned << 7 | k, 0x08, 0x40, 0x14, 0x4A, 0x78];
+            let (mut a, mut b, mut ba, mut bb) = rev2(|| loop_case(1));
+            for bus in [&mut ba, &mut bb] {
+                let at = synth::CODE as usize;
+                bus.ram[at..at + code.len()].copy_from_slice(&code);
+            }
+            for c in [&mut a, &mut b] {
+                let r = c.regs_mut();
+                r.arh = [0; 8];
+                r.ar[3] = 0x9000;
+                r.st[2] &= !0x1FF;
+                for (i, m) in [Mode::Sxmd, Mode::M40, Mode::Satd].into_iter().enumerate() {
+                    ngfxe_cpu_c55x::status::set(StatusLayout::Rev2, r, m, modes >> i & 1 != 0);
+                }
+            }
+            let mut xl: Dispatcher<Safe, Ram64K> = Dispatcher::of(
+                Safe::new(),
+                DispatchOptions {
+                    hot: 1,
+                    ..DispatchOptions::default()
+                },
+            );
+            let ran = lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 300)
+                .unwrap_or_else(|e| panic!("<< {k}, unsigned {unsigned}, modes {modes}: {e}"));
+            assert!(
+                ran > 280,
+                "left to the interpreter: << {k}, unsigned {unsigned}, modes {modes}: {ran}"
+            );
+        }
+    }
 }
 
 /// A dispatcher taken to another core (`Blocks::rebind`) runs it only where its model is that of the blocks it holds.

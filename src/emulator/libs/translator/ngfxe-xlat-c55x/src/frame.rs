@@ -11,7 +11,8 @@
 //!   interpreter's, which drops the code it changes.
 //! - [`SLOW`]: not the DSP's own plain memory (shared with another master, such as the API RAM, with wait states, or
 //!   absent): every access there is the interpreter's.
-//! - [`MMR`]: the core's memory-mapped registers (words below [`MMR_END`] of every page).
+//! - [`MMR`]: the core's memory-mapped registers (words below [`MMR_END`] of every page; of page 0 alone on a core of
+//!   revision 2, [`Part::mmrs_on_page_0`]).
 //!
 //! **The geometry** ([`Geometry`]): each DSP instance's internal RAM as a type, so nothing about it is read at run
 //! time: the RAM's words, and the **window** the fast path's mask covers, a power of two ([`Mem::Flat`]'s mask, the
@@ -298,6 +299,20 @@ impl<R: Geometry> Part<R> {
     pub fn line_word(&mut self, i: usize) {
         if let (Some(w), Some(&t), Some(&v)) = (self.cline.get_mut(i), self.ctag.get(i), self.cvalid.get(i)) {
             *w = u32::from(t) << 8 | u32::from(v);
+        }
+    }
+
+    /// **The MMRs on page 0 alone** (a core of revision 2, SPRU371F §3.1): the first words of the pages past it are
+    /// memory like the rest of their page, or past the RAM.
+    pub fn mmrs_on_page_0(&mut self) {
+        let page = (DATA_PAGE_WORDS / GRANULE_WORDS) as usize;
+        for (g, a) in self.attr.cells_mut().iter_mut().enumerate().skip(page) {
+            if *a & MMR != 0 {
+                *a &= !MMR;
+                if g as u32 * GRANULE_WORDS >= R::RAM_WORDS {
+                    *a |= SLOW;
+                }
+            }
         }
     }
 

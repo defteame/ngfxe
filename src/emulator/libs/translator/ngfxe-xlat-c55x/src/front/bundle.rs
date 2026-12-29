@@ -568,6 +568,9 @@ fn soft<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, lc: i64) -> Translated<Next> {
     if adp(b) {
         return soft_mar(t, bd, lc, pre);
     }
+    if adp(a) && a.has(b'Y') {
+        return Err(no("an address taken into an extended register beside a memory operand"));
+    }
     // the second's address-phase updates, from the registers before the packet
     t.m = alloc::vec![Member {
         ad_pre: true,

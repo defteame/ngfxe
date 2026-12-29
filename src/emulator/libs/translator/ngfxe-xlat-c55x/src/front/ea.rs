@@ -703,10 +703,22 @@ pub(super) fn baddr<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated
 pub(super) fn address<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<(Val, Val)> {
     use ngfxe_isa_c55x::table::Qual;
     let q = o.insn.quals();
-    if q.has(Qual::Mmap) || q.has(Qual::PortRead) || q.has(Qual::PortWrite) || o.dual_code().is_some() {
-        return Err(no(
-            "an address taken of an operand under a qualifier or in a soft-dual packet",
-        ));
+    if q.has(Qual::Mmap) || q.has(Qual::PortRead) || q.has(Qual::PortWrite) {
+        return Err(no("an address taken of an operand under a qualifier"));
+    }
+    // a soft-dual member's: its dual operand; one that forms an MMR's address raises the bus error or stops, which the
+    // interpreter does
+    if let Some(code) = o.dual_code() {
+        let (p, m) = dual_ptr(code);
+        let (page, off) = pointer_address(t, o, p, m)?;
+        if matches!(page, Val::C(p) if p != 0) {
+            return Ok((page, off));
+        }
+        let past = t.b.geu(off, Val::C(i64::from(MMR_END)));
+        let other = t.b.ne(page, Val::C(0));
+        let ok = t.b.or(past, other);
+        t.guard(ok)?;
+        return Ok((page, off));
     }
     let (Some(form), Some((_, ext))) = (o.mem_form(), o.mem()) else {
         return Err(no("no memory operand"));
@@ -729,16 +741,24 @@ pub(super) fn address<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<(Val, Val
         )),
         MemMode::Cdp(_) | MemMode::Ar { .. } => {
             let (p, m) = form_ptr(t, form, ext as u16)?.ok_or(no("an indirect operand without its pointer"))?;
-            let circ = circular(t, qcirc(o)?, p)?;
-            let g = stage(t, p, m, Size::Word, circ)?;
-            if g.update.is_some() {
-                return Err(no(
-                    "a pointer modification where the row takes an address only (the interpreter stops)",
-                ));
-            }
-            Ok((page(t, p)?, g.offset))
+            pointer_address(t, o, p, m)
         }
     }
+}
+
+/// The address pointer `p` forms under `m` for [`address`]: (its page, its offset).
+///
+/// # Errors
+/// A mode that modifies the pointer (the interpreter stops).
+fn pointer_address<B: C55xBus>(t: &mut Tx, o: &Op<B>, p: Ptr, m: Modifier) -> Translated<(Val, Val)> {
+    let circ = circular(t, qcirc(o)?, p)?;
+    let g = stage(t, p, m, Size::Word, circ)?;
+    if g.update.is_some() {
+        return Err(no(
+            "a pointer modification where the row takes an address only (the interpreter stops)",
+        ));
+    }
+    Ok((page(t, p)?, g.offset))
 }
 
 /// `AMAR Smem`: the pointer modification alone (no access, no fast-path check).

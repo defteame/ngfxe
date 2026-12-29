@@ -4,6 +4,10 @@
 
 use super::*;
 
+use ngfxe_isa_c55x::encode::encode_bits;
+use ngfxe_isa_c55x::operand::dual_indirect;
+use ngfxe_isa_c55x::soft_dual;
+
 /// A main program of port accesses among plain instructions: rows with one `Smem` operand (no coefficient, dual,
 /// long, byte or stack operand) reaching the I/O space by `*port(#k16)` or under the port qualifier its direction takes
 /// (`readport()` after a load, `writeport()` after a store or a read-modify-write), the operand direct (PDP's page)
@@ -631,9 +635,22 @@ pub(super) fn xreg_main(rng: &mut Rng, dec: &Decoder, model: RefModel) -> Vec<u8
             (rng.bits(7) as u8) << 1
         }
     };
+    // AMAR Xmem, XAdst || AMAR Ymem, XAdst: two addresses in a soft-dual packet, *ARn or *ARn(T0) (now and then an
+    // operand that moves its pointer, which stops)
+    let two = |rng: &mut Rng| {
+        let one = |rng: &mut Rng| {
+            let to = [(b'Y', 7 + rng.below(9) as u32)];
+            let amar = encode_bits("11101100 MMMMMMMM YYYY1110", &to, false, None, &[]).unwrap();
+            let m = if rng.chance(1, 40) { 1 } else { rng.pick(&[0, 7]) };
+            (amar, dual_indirect(rng.below(8) as u32, m) as u8)
+        };
+        let ((a, x), (b, y)) = (one(rng), one(rng));
+        soft_dual::encode_memory(&a, &b, x, y).unwrap().bytes().to_vec()
+    };
     let mut main = Vec::new();
     for _ in 0..10 {
-        let bytes = match rng.below(12) {
+        let bytes = match rng.below(13) {
+            12 => two(rng),
             // AMOV #k23, XAdst: 11101100 00110001 YYYY1110, then the address
             0 | 1 => {
                 let low = rng.u16_edge();

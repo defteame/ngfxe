@@ -272,6 +272,9 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         let ok = match front::CoreModel::of(cfg) {
             Some(m) if m == front.model || none_made => {
                 front.model = m;
+                if m == front::CoreModel::REV2 {
+                    self.frame.guest.mmrs_on_page_0();
+                }
                 cfg.cost == front.cost && (!front.icache || cfg.icache == ngfxe_cpu_c55x::ICacheModel::Lead3)
             }
             _ => false,

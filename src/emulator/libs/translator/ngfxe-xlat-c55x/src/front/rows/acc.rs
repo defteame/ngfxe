@@ -256,7 +256,13 @@ pub(super) fn rows<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Arm {
             } else {
                 dp::w40(t, w, m.sxmd)
             };
-            let (sh, _) = dp::sfts(t, v, o.fs(b'h'), m.m40_c54(), m.sxmd)?;
+            let k = o.fs(b'h');
+            if t.rev2() && (24..=31).contains(&k) {
+                // a left shift past 23: its exact value by its parts
+                let (x, low, _) = dp::sfts_wide(t, v, k, m.m40_c54(), m.sxmd);
+                return Ok(dp::finish_wide(t, acd, x, low, k, m.m40, m.satd)?);
+            }
+            let (sh, _) = dp::sfts(t, v, k, m.m40_c54(), m.sxmd)?;
             dp::finish(t, acd, sh, m.m40, m.satd)
         }
         // MOV TAx, HI(ACx) (`acc::mov_ta_hi`): the register << 16, bits 15-0 cleared, the overflow and SATD
