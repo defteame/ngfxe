@@ -1122,6 +1122,11 @@ pub(in crate::web) async fn power_on(
                     wb.services.mic.as_ref().map(|m| m.name.clone()),
                 )
             };
+            // a canvas the page gave while the phone opened: its picture now, not at the phone's next one, which a phone
+            // back from a snapshot may not draw for minutes
+            if w.borrow().services.displays.values().any(|d| d.screen.waits()) {
+                let _ = crate::web::with_phone(w, |p, host| p.refresh(host));
+            }
             // the page's live sources, attached before: the new phone sees and hears them from its start
             if camera.is_some() {
                 crate::web::to_phone(w, Live::Camera(camera));

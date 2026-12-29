@@ -3,16 +3,17 @@
 // opens, as a person first uses it, in a desktop's window. Its two files are picked, a new phone is made and started,
 // its start-up assistant answered to the desk; Documents opened by its key, a line typed with the computer's keyboard
 // and saved under a name with Ctrl+S, which is the phone's while it is open and saves no snapshot; the phone closed and
-// opened by the page's button, the document still there; a snapshot saved, more typed and the snapshot loaded, which has
-// the line alone; the program left, the phone stopped and started again, and the document opened from the program's
-// recent ones, the line as it was typed.
+// its telephone switched on, saved so and started from that snapshot, the cover's picture there at once, and opened by
+// the page's button, the document still there; a snapshot saved, more typed and the snapshot loaded, which has the line
+// alone; the program left, the phone stopped and started again, and the document opened from the program's recent ones,
+// the line as it was typed.
 //
-// The log of both starts is read to its end: a line that a signal processor fell (it met an instruction the model does not
+// The log of every start is read to its end: a line that a signal processor fell (it met an instruction the model does not
 // have, and the phone went on without it) fails the scene, though nothing of it may show.
 //
 // Every key is one of the computer's, by the character it types or by the built-in key map, held in the phone's own time;
 // the line has a minus, which the phone types with Shift and its 6. A picture of the page after each step (`--shots DIR`:
-// PNGs, both logs, and `communicator.json` with each step's time on the wall and in the phone).
+// PNGs, the logs, and `communicator.json` with each step's time on the wall and in the phone).
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -27,6 +28,7 @@ import {
   isDown,
   key,
   newPhoneDialog,
+  phoneMenu,
   powerOn,
   pressFor,
   pressWhere,
@@ -53,6 +55,8 @@ const LATER_START_MS = 100_000;
  *  for this long at most, ms of its time. */
 const QUIET_MS = 2000;
 const PAGE_MS = 20_000;
+/** From the cover's first picture to its idle display, which then stands, ms of its time. */
+const COVER_MS = 60_000;
 /** What the phone writes after a document was saved, ms of its time, before the phone is stopped. */
 const WRITTEN_MS = 20_000;
 
@@ -425,6 +429,34 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       });
       await settled();
     });
+    await step("back-closed", async () => {
+      // saved closed and started from its snapshot: the cover as it was, with no key and no turn of the lid, long before
+      // the phone draws there again
+      await ran(COVER_MS);
+      const before = await settled();
+      await logged("first-start");
+      await stop(p, "Save snapshot and stop");
+      await phoneMenu(p, NAME, "Snapshots");
+      await clickSettled(p, "[data-snapshot] button", "Start from it");
+      await untilMachine(
+        p,
+        (s) => (s?.phone.open && s.phone.state === "running") || null,
+        "the phone from its snapshot",
+      );
+      if ((await state(p)).phone.pose !== "closed") throw new Error("a phone saved closed came back open");
+      const now = await untilMachine(
+        p,
+        async () => {
+          const now = await display(p);
+          return drawn(now) ? now : null;
+        },
+        "the cover's picture from the snapshot",
+        { guest: 3000 },
+      );
+      const cover = differs(before, now);
+      if (cover > SAME) throw new Error(`not the picture the cover had: ${cover} of it`);
+      return { cover };
+    });
     await step("opened", async () => {
       await move("open", true);
       const now = await settled();
@@ -432,11 +464,12 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       if (line > SAME) throw new Error(`the document changed as the phone was closed: ${line} of its first line`);
     });
     await step("snapshot", async () => {
+      const had = (await state(p)).downloads.length;
       await click(p, '[role="menuitem"]', "Emulator");
       await click(p, '[role="menuitem"]', "Save snapshot");
       const taken = await untilMachine(
         p,
-        (s) => s?.downloads.find((d) => d.name.endsWith(".snap")) ?? null,
+        (s) => s?.downloads.slice(had).find((d) => d.name.endsWith(".snap")) ?? null,
         "the snapshot",
         { wall: WALL_MS },
       );
@@ -459,7 +492,7 @@ export async function communicatorScene({ page, die, at }, { shots }) {
     });
     await step("stopped", async () => {
       await ran(WRITTEN_MS);
-      await logged("first-start");
+      await logged("from-snapshot");
       await stop(p, "Stop now");
     });
     await step("started-again", async () => {

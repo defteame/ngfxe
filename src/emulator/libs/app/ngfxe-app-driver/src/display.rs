@@ -216,6 +216,12 @@ impl Screen {
         self.drawn = None;
     }
 
+    /// Whether it has got no picture of the phone it is blank for.
+    #[must_use]
+    pub fn waits(&self) -> bool {
+        self.generation.is_none() && self.w > 0
+    }
+
     /// The display's light, from the phone's status.
     pub fn light(&mut self, powered: bool, display_light: u8) {
         self.powered = powered;
@@ -471,6 +477,27 @@ mod tests {
                     .is_some_and(|p| p.rgba.chunks_exact(4).all(|px| px == [0, 0, 0, 255]))
             );
         }
+    }
+
+    /// A canvas given while its phone opens waits for a picture, whatever it is drawn as meanwhile; one of a display
+    /// the phone does not have waits for none.
+    #[test]
+    fn a_screen_waits_until_its_first_picture() {
+        let mut face = mono();
+        let mut s = Screen::new(at(1, false));
+        assert!(!s.waits(), "no phone");
+        s.opening(&face, 0);
+        assert!(s.waits() && s.draw().is_some() && s.waits(), "blank");
+        s.frame(
+            face.lcd_w,
+            face.lcd_h,
+            7,
+            &vec![0; usize::from(face.lcd_w) * usize::from(face.lcd_h) * 3],
+        );
+        assert!(!s.waits());
+        face.displays.truncate(1);
+        s.opening(&face, 1);
+        assert!(!s.waits(), "the phone has one display");
     }
 
     /// Each of a phone's displays has a screen of its own size, blank while the phone opens; one the phone lacks draws
