@@ -67,7 +67,7 @@ pub static CONFIG: Block = Block {
     base: 0xFFFE_1000,
     size: 0x100,
     rows: &[
-        rw(0x00, "FUNC_MUX_CTRL_0", 0),
+        rw(FUNC_MUX_CTRL_0, "FUNC_MUX_CTRL_0", 0),
         rw(0x04, "FUNC_MUX_CTRL_1", 0),
         rw(0x08, "FUNC_MUX_CTRL_2", 0),
         rw(0x0C, "COMP_MODE_CTRL_0", 0),
@@ -92,6 +92,8 @@ pub static CONFIG: Block = Block {
         rw(MOD_CONF_CTRL_0, "MOD_CONF_CTRL_0", 0),
     ],
 };
+/// `FUNC_MUX_CTRL_0`'s offset in [`CONFIG`].
+pub const FUNC_MUX_CTRL_0: u32 = 0x00;
 /// `COMP_MODE_CTRL_0`'s offset in [`CONFIG`].
 pub const COMP_MODE_CTRL_0: u32 = 0x0C;
 /// What `COMP_MODE_CTRL_0` holds for the configuration registers to act \[C:doc: SPRU671 table 83\].

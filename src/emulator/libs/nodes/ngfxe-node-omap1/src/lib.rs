@@ -22,6 +22,7 @@
 //! the camera interface ([`mod@camera`]). The Bluetooth chip is on UART1 ([`mod@bluetooth`]), the controller of a
 //! wireless network on the external bus ([`mod@wlan`]), the infrared's transceiver on UART3 ([`mod@infrared`]). What
 //! software writes to UART3 outside the infrared's mode, as the boards' debug port, is the run's lines ([`console`]).
+//! The chip's USB function controller leads to the board's connector and a PC behind it ([`mod@usb`]).
 //!
 //! **Start.** The MPU enters at [`ENTRY`], where a boot device's first bytes decode, or where the build's
 //! [`Start`](config::Start) says, with memory laid as a loader would leave it. The first code of the boards'
@@ -70,6 +71,7 @@ mod quiet;
 pub mod screens;
 pub mod sdram;
 pub mod sound;
+pub mod usb;
 pub mod wiring;
 pub mod wlan;
 #[cfg(all(
@@ -124,6 +126,8 @@ pub const DOC_SLOT: &str = ngfxe_desc::media::slot::NAND;
 pub const IR_PORT: &str = "ir";
 /// The host port of the Bluetooth chip's air, where the board fits one, by the name the other nodes give theirs.
 pub const BT_PORT: &str = "bt";
+/// The host port of the USB connector, a PC at the far end of its cable, by the name the other nodes give theirs.
+pub const USB_PORT: &str = "usb";
 /// A memory card in the board's slot ([`card`]).
 pub const MMC_SLOT: &str = ngfxe_desc::media::slot::MMC;
 

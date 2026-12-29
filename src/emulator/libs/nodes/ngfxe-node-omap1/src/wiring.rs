@@ -47,6 +47,8 @@ pub mod l2 {
     pub const MCBSP1: [u8; 2] = [12, 13];
     /// UART1 and UART2.
     pub const UART: [u8; 2] = [14, 15];
+    /// The USB function controller's general interrupt.
+    pub const USB_GENERAL: u8 = 20;
     /// The 32 kHz timer.
     pub const TIMER_32K: u8 = 22;
     /// The memory card controller.
@@ -57,6 +59,8 @@ pub mod l2 {
     pub const RTC_TIMER: u8 = 25;
     /// Its alarm.
     pub const RTC_ALARM: u8 = 26;
+    /// The USB function controller's of its endpoints other than the control one \[C:doc: SPRU677 §11.2\].
+    pub const USB_PACKETS: u8 = 30;
 }
 
 /// The DSP's interrupts, by their vectors.

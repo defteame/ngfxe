@@ -576,6 +576,7 @@ impl Fab {
         sent |= self.pen_line();
         sent |= self.bluetooth_side();
         sent |= self.wlan_lines();
+        self.d.usb_turn(Time(self.cx.now));
         for _ in 0..self.d.lcd.take_frames().ended {
             sent = true;
             self.d.dma.lcd_frame_end(0, &mut self.cx.fx);

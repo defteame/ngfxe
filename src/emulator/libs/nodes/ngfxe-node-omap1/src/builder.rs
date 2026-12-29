@@ -29,6 +29,7 @@ use crate::map::{BLOCKS, MEMORIES};
 use crate::node::{Mpu, Omap1Node, enter};
 use crate::screens::Screens;
 use crate::sound::Sound;
+use crate::usb::Socket;
 use crate::wlan::Wlan;
 
 /// The view's geometry: the MPU's whole 4 GiB, a region for each block and each memory.
@@ -112,6 +113,7 @@ impl Omap1Builder {
         devs.keyboard_lines = facts.keyboard;
         devs.bluetooth = facts.bluetooth.map(Bluetooth::boxed);
         devs.infrared = facts.infrared.then(Infrared::boxed);
+        devs.socket = facts.usb_supply.map(Socket::boxed);
         devs.wlan = facts.wlan.map(|lines| Box::new(Wlan::new(lines)));
         devs.door = facts.door.map(u32::from);
         // closed

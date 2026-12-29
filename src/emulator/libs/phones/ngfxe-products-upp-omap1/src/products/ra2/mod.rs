@@ -42,7 +42,7 @@ use ngfxe_desc::{
     Part, PartRef, PointAt, Product, RadioSystem,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_PBGA173;
-use ngfxe_parts::{audio, camera, ir, nor, omap1, power, rf, uem, wireless};
+use ngfxe_parts::{audio, camera, ir, nor, omap1, power, rf, uem, usb, wireless};
 
 /// The matrix row every board fact below was read from.
 const ROW: &str = "survey:boards (the hardware matrix's 9500 RA-2 row: the parts list pp.6-7, 27, 28, 31, \
@@ -397,6 +397,24 @@ static N5200: Part = Part {
     )),
 };
 
+/// Where the Pop-Port's USB lines go.
+const USB: &str = "doc:ra2/Schematics 2.0 p. 3 (the Pop-Port X2021's pin 5, VBUS, to VIN of N2001, 'USB Regulator'; its \
+                   pins 6 and 7, D+ and D-, to the OMAP); doc:ra2/Iss1/06-ra2-BB pp. 27, 33 ('LP2985-3.3 V33'; 'USB \
+                   VBUS')";
+
+/// N2001, the supply of the OMAP's USB pins, 3.3 V out of a cable's voltage: its enable input on ball P18, GPIO3.
+static N2001: Part = Part {
+    refdes: Fact::c("N2001", ROW),
+    fit: Fitment::One(PartRef::UsbSupply(&usb::LP2985A_4340663)),
+    attach: &[Attach::Omap1(Omap1Point::UsbSupply {
+        gpio: Fact::c(
+            3,
+            "doc:ra2/Schematics 2.0 p. 7 (ball P18); run: 05.22(07)'s start raises GPIO 3 and leaves it so",
+        ),
+    })],
+    ev: Ev::c(USB),
+};
+
 /// I210, the camera module, in the 20-pin connector X4400: on the OMAP's parallel camera interface, whose pins are its
 /// reset and its clock too. Its supplies, 2.8 V and 1.8 V, are the board's own, with nothing to switch them.
 static I210: Part = Part {
@@ -496,7 +514,7 @@ pub static APE: Node = Node {
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
     parts: &[
-        &D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200, &I210, &N2100, &D6300, &N6030, &N4490,
+        &D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200, &I210, &N2100, &D6300, &N6030, &N4490, &N2001,
     ],
     links: &[],
     lights: &[],
@@ -676,6 +694,16 @@ const fn uem_line(line: &'static str, pin: UemPin, ev: Ev) -> ConnectorPoint {
     }
 }
 
+/// A line to the application engine's own USB pins.
+const fn usb_line(line: &'static str) -> ConnectorPoint {
+    ConnectorPoint {
+        line,
+        node: "ape",
+        at: PointAt::Usb,
+        ev: Ev::c(USB),
+    }
+}
+
 /// A charger: the voltage on the UEM's VCHARIN.
 static CHARGER: Accessory = Accessory {
     id: "charger",
@@ -699,6 +727,15 @@ static HEADSET: Accessory = Accessory {
     )),
 };
 
+/// A USB cable to a PC: its voltage feeds the supply of the application engine's USB pins, its two data lines end in them.
+static USB_CABLE: Accessory = Accessory {
+    id: "usb-cable",
+    title: "USB cable",
+    kind: AccessoryKind::Pin(KeyFunction::UsbCable),
+    drawn_lights: &[],
+    ev: Ev::c(USB),
+};
+
 /// The SIM card in its holder: the `simout` key released.
 static SIM_CARD: Accessory = Accessory {
     id: "sim-card",
@@ -716,8 +753,8 @@ const CHARGE: &str = folder!(
      charger input"
 );
 
-/// The connectors on the modem, in a frontend's order. The Pop-Port's USB lines are not written: they end in the
-/// application engine, as its stereo audio does.
+/// The connectors, in a frontend's order: on the modem but for the Pop-Port's USB lines, which end in the application
+/// engine. Its stereo audio does too, and is not written.
 static CONNECTORS: [Connector; 3] = [
     Connector {
         id: "charger-jack",
@@ -743,8 +780,11 @@ static CONNECTORS: [Connector; 3] = [
                      (survey:boards)"
                 )),
             ),
+            usb_line("VBUS"),
+            usb_line("D+"),
+            usb_line("D-"),
         ],
-        options: &[&HEADSET],
+        options: &[&HEADSET, &USB_CABLE],
         default: None,
         ev: Ev::c(folder!("parts.connector: 'Pop-Port' (the baseband chapter pp. 32-35)")),
     },

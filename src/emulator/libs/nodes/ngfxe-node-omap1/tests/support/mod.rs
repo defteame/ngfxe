@@ -17,7 +17,7 @@ use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{NODE, Omap1Builder, Omap1Node, Omap1Options, TIME_BASE};
 use ngfxe_part_camera::Scene;
-use ngfxe_parts::{audio, camera, ir, omap1, power, wireless};
+use ngfxe_parts::{audio, camera, ir, omap1, power, usb, wireless};
 
 const UNREAD: &str = "a test's board";
 
@@ -270,6 +270,24 @@ pub(crate) fn infrared_node_of(start: Start, uart: u8) -> Result<Omap1Node, Node
     };
     let node = ape_with(PartRef::Ir(&ir::RPM960_H14E3A), point);
     built(board_of(node), start, LaidMedia::default())
+}
+
+/// The same node on a board with the 9500's supply of the USB pins, its enable input on GPIO line `gpio`, and the
+/// cable's key, key 0.
+pub(crate) fn usb_node_of(start: Start, gpio: u8) -> Result<Omap1Node, NodeRefusal> {
+    static CABLE: Keypad = Keypad {
+        keys: &[key("usb", &[(NODE, KeyWire::UsbCable)])],
+        ..Keypad::NONE
+    };
+    let point = Omap1Point::UsbSupply {
+        gpio: Fact::c(gpio, "ngfxe:a test's part"),
+    };
+    let node = ape_with(PartRef::UsbSupply(&usb::LP2985A_4340663), point);
+    let board = Box::leak(Box::new(Board {
+        keys: &CABLE,
+        ..*board_of(node)
+    }));
+    built(board, start, LaidMedia::default())
 }
 
 /// What `n` saves of the parts a snapshot may lack: each section's name and bytes.

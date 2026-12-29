@@ -26,7 +26,7 @@ pub use mem::{JedecId, MemPackage, NorDie, NorGeometry, NorRegion, NorTiming, Ra
 pub use nand::{NandKind, NandPart};
 pub use peripheral::{
     BluetoothPart, CompassPart, FmPart, HallSwitchPart, IrPart, KeyControllerPart, ResistorPart, TouchControllerPart,
-    TouchFilm, UsbControllerPart, UsbTransceiverPart, WlanPart,
+    TouchFilm, UsbControllerPart, UsbSupplyPart, UsbTransceiverPart, WlanPart,
 };
 pub use power::{BatteryPack, ChargerPart, CurrentGaugePart, MmcInterfacePart};
 pub use rf::RfPart;
@@ -90,6 +90,8 @@ pub enum PartRef {
     UsbTransceiver(&'static UsbTransceiverPart),
     /// A USB device controller.
     UsbController(&'static UsbControllerPart),
+    /// The supply of a processor's own USB pins.
+    UsbSupply(&'static UsbSupplyPart),
     /// A loudspeaker amplifier.
     Amplifier(&'static AmplifierPart),
     /// A keyboard's own controller.
@@ -337,6 +339,10 @@ impl DigestRecord for PartRef {
             }
             PartRef::UsbController(p) => {
                 w.variant("usb-controller");
+                p.entries(w);
+            }
+            PartRef::UsbSupply(p) => {
+                w.variant("usb-supply");
                 p.entries(w);
             }
             PartRef::Amplifier(p) => {

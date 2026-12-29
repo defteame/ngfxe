@@ -8,6 +8,7 @@ use ngfxe_ip_omap::omap1::{
     camera, clocks, dma, dsp, gpio, i2c, intc, latches, lcd, mailbox, mcbsp, mmc, mpuio, rtc, timer, timer32k, uart,
     ulpd, uwire, watchdog,
 };
+use ngfxe_ip_omap::w2fc;
 
 /// What answers a block's registers.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
@@ -44,6 +45,8 @@ pub enum Answer {
     Uwire,
     /// I²C.
     I2c,
+    /// The USB function controller.
+    Usb,
     /// The camera interface.
     Camera,
     /// The memory card controller.
@@ -147,7 +150,7 @@ pub static BLOCKS: &[Block] = &[
     block("McBSP2", mcbsp::BASE, mcbsp::SIZE, Answer::Mcbsp(1)),
     block("MicroWire", uwire::BASE, uwire::SIZE, Answer::Uwire),
     block("I2C", i2c::BASE, i2c::SIZE, Answer::I2c),
-    catch_all("USB function", 0xFFFB_4000, 0x100),
+    block("USB function", 0xFFFB_4000, w2fc::SIZE, Answer::Usb),
     block("RTC", rtc::BASE, rtc::SIZE, Answer::Rtc),
     block("MPUIO", mpuio::BASE, mpuio::SIZE, Answer::Mpuio),
     catch_all("PWL", 0xFFFB_5800, 0x100),

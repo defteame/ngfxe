@@ -159,7 +159,8 @@ pub fn rx_delay_before(board_id: &str) -> Option<&'static DigestBefore> {
 }
 
 /// Each digest a board was used with before it gained facts, the oldest first. The 9500's: before its modem's boot ROM
-/// had a time of its own after a reset, and before its board had its Bluetooth chip and its infrared transceiver.
+/// had a time of its own after a reset, and before its board had its Bluetooth chip, its infrared transceiver and its
+/// USB connector.
 pub const KEPT: [DigestBefore; 1] = [DigestBefore {
     board: "ra2-r1",
     digest_before: 0x405b_62e6_3760_20c6,

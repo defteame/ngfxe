@@ -31,6 +31,7 @@ fn same_part(a: &PartRef, b: &PartRef) -> bool {
         PartRef::MmcInterface(x) => matches!(b, PartRef::MmcInterface(y) if eq(*x, *y)),
         PartRef::UsbTransceiver(x) => matches!(b, PartRef::UsbTransceiver(y) if eq(*x, *y)),
         PartRef::UsbController(x) => matches!(b, PartRef::UsbController(y) if eq(*x, *y)),
+        PartRef::UsbSupply(x) => matches!(b, PartRef::UsbSupply(y) if eq(*x, *y)),
         PartRef::Amplifier(x) => matches!(b, PartRef::Amplifier(y) if eq(*x, *y)),
         PartRef::KeyController(x) => matches!(b, PartRef::KeyController(y) if eq(*x, *y)),
         PartRef::TouchController(x) => matches!(b, PartRef::TouchController(y) if eq(*x, *y)),

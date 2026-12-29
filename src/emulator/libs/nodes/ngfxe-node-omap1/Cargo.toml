@@ -46,6 +46,8 @@ ngfxe-part-display = { workspace = true }
 ngfxe-part-input = { workspace = true }
 # the board's DiskOnChip and a memory card
 ngfxe-part-mem = { workspace = true }
+# a PC's port at the USB cable's far end
+ngfxe-part-usb = { workspace = true }
 # the wireless network's controller
 ngfxe-part-wireless = { workspace = true }
 # the translator of the MPU's code: the engine, the ARM front ends and their dispatcher (src/mpu_xlat.rs)
@@ -72,6 +74,8 @@ ngfxe-xlat-wasm = { workspace = true, optional = true }
 ngfxe-node-omap1 = { workspace = true, features = ["mcu-xlat-wasm", "xlat-native"] }
 # a board of the family's part literals, built in the tests (the products crate is the catalogue's alone)
 ngfxe-parts = { workspace = true }
+# a PC's requests at the USB port
+ngfxe-usb = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 # the browser maker's side natively (`xlat_maker`'s unit test)

@@ -49,6 +49,7 @@ pub const fn part_id(p: &PartRef) -> Option<&'static str> {
         | PartRef::MmcInterface(_)
         | PartRef::UsbTransceiver(_)
         | PartRef::UsbController(_)
+        | PartRef::UsbSupply(_)
         | PartRef::Amplifier(_)
         | PartRef::KeyController(_)
         | PartRef::TouchController(_)

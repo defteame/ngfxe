@@ -138,6 +138,12 @@ pub enum Omap1Point {
         /// The GPIO line on its enable input.
         gpio: Fact<u8>,
     },
+    /// The regulator of the supply of the chip's own USB pins, which a cable's voltage feeds, on while its enable input
+    /// is high. The board's connector has its data lines on those pins.
+    UsbSupply {
+        /// The GPIO line on its enable input.
+        gpio: Fact<u8>,
+    },
     /// The switch at the battery's door: its output is high while the door is closed.
     DoorSwitch {
         /// The MPUIO line on its output.
@@ -181,6 +187,7 @@ impl Omap1Point {
             Omap1Point::Wlan { .. } => Role::Wlan,
             Omap1Point::Mmc { .. } => Role::Card,
             Omap1Point::CardSupply { .. } => Role::MmcInterface,
+            Omap1Point::UsbSupply { .. } => Role::UsbDevice,
             Omap1Point::DoorSwitch { .. } => Role::Switch,
             Omap1Point::PullUp { .. } => Role::Pull,
         }
@@ -283,6 +290,10 @@ impl DigestRecord for Omap1Point {
             }
             Omap1Point::CardSupply { gpio } => {
                 w.variant("card-supply");
+                w.field("gpio", gpio);
+            }
+            Omap1Point::UsbSupply { gpio } => {
+                w.variant("usb-supply");
                 w.field("gpio", gpio);
             }
             Omap1Point::Touch { cs, irq_mpuio, film } => {

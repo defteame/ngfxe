@@ -48,7 +48,7 @@ pub enum Role {
     Bluetooth,
     /// A wireless network controller's bus, supply, reset and interrupt.
     Wlan,
-    /// A USB device block's transceiver, or a USB device controller.
+    /// A USB device block's transceiver or the supply of its pins, or a USB device controller.
     UsbDevice,
     /// A CBUS target beside the power chip other than a sensor (a current gauge).
     CbusSlave,

@@ -94,6 +94,15 @@ pub struct UsbControllerPart {
     pub model: Fact<ModelKey>,
 }
 
+/// The regulator that makes the supply of a processor's own USB pins out of a cable's voltage.
+#[derive(Clone, Copy, Debug)]
+pub struct UsbSupplyPart {
+    /// The parts list's name for it.
+    pub name: &'static str,
+    /// The Nokia part code.
+    pub nokia_code: Fact<u32>,
+}
+
 /// A keyboard's own controller: a microcontroller whose program scans the keys and tells a processor what moved.
 #[derive(Clone, Copy, Debug)]
 pub struct KeyControllerPart {
@@ -173,6 +182,8 @@ digest_fields!(WlanPart { name => "name", nokia_code => "nokia-code", model => "
 digest_fields!(UsbTransceiverPart { name => "name", nokia_code => "nokia-code", model => "model" });
 
 digest_fields!(UsbControllerPart { name => "name", nokia_code => "nokia-code", model => "model" });
+
+digest_fields!(UsbSupplyPart { name => "name", nokia_code => "nokia-code" });
 
 digest_fields!(KeyControllerPart { name => "name", nokia_code => "nokia-code", model => "model" });
 

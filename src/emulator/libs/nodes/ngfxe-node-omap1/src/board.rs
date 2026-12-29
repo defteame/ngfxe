@@ -55,6 +55,8 @@ pub struct BoardFacts {
     pub bluetooth: Option<BluetoothFacts>,
     /// Whether an infrared transceiver is on UART3.
     pub infrared: bool,
+    /// The GPIO line on the enable input of the USB pins' supply; `None` when the board has no USB connector.
+    pub usb_supply: Option<u8>,
     /// The wireless network's controller on chip select 2; `None` when the board has none.
     pub wlan: Option<WlanFacts>,
     /// The links to the board's other node, where the board has one.
@@ -175,6 +177,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut film = None;
     let mut bluetooth = None;
     let mut infrared = false;
+    let mut usb_supply = None;
     let mut wlan = None;
     for part in n.node.parts.iter().copied() {
         for a in part.attach {
@@ -261,6 +264,12 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                     }
                     continue;
                 }
+                Omap1Point::UsbSupply { gpio } => {
+                    if usb_supply.replace(usb_pins(part, gpio)?).is_some() {
+                        return Err(err("two supplies of the USB pins on the board"));
+                    }
+                    continue;
+                }
                 Omap1Point::Wlan {
                     cs,
                     irq_mpuio,
@@ -331,6 +340,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         touch: film.map(|(p, at)| touch(p, at, scanned, serial)).transpose()?,
         bluetooth,
         infrared,
+        usb_supply,
         wlan,
         links: link_pins(n)?,
     })
@@ -628,6 +638,20 @@ fn transceiver(part: &Part, uart: &Fact<u8>) -> Result<(), NodeRefusal> {
         )));
     }
     Ok(())
+}
+
+/// The supply `part` of the USB pins; the GPIO line on its enable input.
+fn usb_pins(part: &Part, gpio: &Fact<u8>) -> Result<u8, NodeRefusal> {
+    let Some(PartRef::UsbSupply(supply)) = part.fit.default_part() else {
+        return Err(err("the part at the USB pins' supply is none"));
+    };
+    let line = gpio
+        .require("the line of the USB pins' supply")
+        .map_err(|m| err(m.to_string()))?;
+    if line >= 16 {
+        return Err(err(format!("{}: no line GPIO{line} on the chip", supply.name)));
+    }
+    Ok(line)
 }
 
 /// The wireless network's controller `part` at chip select `cs`, its lines the interrupt's, the supply's and the

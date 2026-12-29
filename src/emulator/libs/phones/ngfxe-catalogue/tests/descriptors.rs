@@ -53,7 +53,7 @@ use ngfxe_desc::{
 };
 use ngfxe_desc::{
     AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, HallSwitchPart, KeyControllerPart, MmcInterfacePart,
-    ResistorPart, TouchControllerPart, UsbControllerPart, UsbTransceiverPart, WlanPart,
+    ResistorPart, TouchControllerPart, UsbControllerPart, UsbSupplyPart, UsbTransceiverPart, WlanPart,
 };
 
 #[derive(Default)]
@@ -1389,6 +1389,7 @@ impl Walker {
                 self.fact(&format!("{what}.touch.irq_mpuio"), irq_mpuio);
                 self.fact(&format!("{what}.touch.film"), film);
             }
+            Omap1Point::UsbSupply { gpio } => self.fact(&format!("{what}.usb_supply.gpio"), gpio),
             Omap1Point::DoorSwitch { mpuio } => self.fact(&format!("{what}.door_switch.mpuio"), mpuio),
             Omap1Point::PullUp { gpio } => self.fact(&format!("{what}.pull_up.gpio"), gpio),
             Omap1Point::Emiff | Omap1Point::Nand => {}
@@ -1403,6 +1404,21 @@ impl Walker {
         } = x;
         self.fact(&format!("{what}.wlan.nokia_code"), nokia_code);
         self.fact(&format!("{what}.wlan.model"), model);
+    }
+
+    fn usb_transceiver(&mut self, what: &str, x: &UsbTransceiverPart) {
+        let UsbTransceiverPart {
+            name: _,
+            nokia_code,
+            model,
+        } = x;
+        self.fact(&format!("{what}.usb_transceiver.nokia_code"), nokia_code);
+        self.fact(&format!("{what}.usb_transceiver.model"), model);
+    }
+
+    fn usb_supply(&mut self, what: &str, x: &UsbSupplyPart) {
+        let UsbSupplyPart { name: _, nokia_code } = x;
+        self.fact(&format!("{what}.usb_supply.nokia_code"), nokia_code);
     }
 
     fn usb_controller(&mut self, what: &str, x: &UsbControllerPart) {
@@ -1673,16 +1689,9 @@ impl Walker {
                 let MmcInterfacePart { name: _, nokia_code } = x;
                 self.fact(&format!("{what}.mmc_interface.nokia_code"), nokia_code);
             }
-            PartRef::UsbTransceiver(x) => {
-                let UsbTransceiverPart {
-                    name: _,
-                    nokia_code,
-                    model,
-                } = x;
-                self.fact(&format!("{what}.usb_transceiver.nokia_code"), nokia_code);
-                self.fact(&format!("{what}.usb_transceiver.model"), model);
-            }
+            PartRef::UsbTransceiver(x) => self.usb_transceiver(what, x),
             PartRef::UsbController(x) => self.usb_controller(what, x),
+            PartRef::UsbSupply(x) => self.usb_supply(what, x),
             PartRef::Amplifier(x) => {
                 let AmplifierPart {
                     name: _,

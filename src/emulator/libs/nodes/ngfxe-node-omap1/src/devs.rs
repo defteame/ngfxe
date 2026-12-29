@@ -27,6 +27,7 @@ use ngfxe_ip_omap::omap1::uart::{Uart, UartNets};
 use ngfxe_ip_omap::omap1::ulpd::Ulpd;
 use ngfxe_ip_omap::omap1::uwire::Uwire;
 use ngfxe_ip_omap::omap1::watchdog::{self, Watchdog};
+use ngfxe_ip_omap::w2fc::W2fc;
 use ngfxe_part_audio::{Aic23b, Lm4855};
 use ngfxe_part_input::{KeyController, TouchController};
 use ngfxe_part_mem::docg3::DocG3;
@@ -44,6 +45,7 @@ use crate::links::Links;
 use crate::map::{Answer, BLOCKS, CONFIG, KEPT};
 use crate::screens::Screens;
 use crate::sound::{self, Clocked, Sound};
+use crate::usb::{self, Socket};
 use crate::wiring::{self, Net, dma, dsp, l1, l2, level1, level2, request};
 use crate::wlan::Wlan;
 
@@ -85,6 +87,7 @@ macro_rules! on {
             Answer::Dma => { let $m = $($r)+ $d.dma; $body }
             Answer::Uwire => { let $m = $($r)+ $d.uwire; $body }
             Answer::I2c => { let $m = $($r)+ $d.i2c; $body }
+            Answer::Usb => { let $m = $($r)+ *$d.usb; $body }
             Answer::Camera => { let $m = $($r)+ *$d.camera_port; $body }
             Answer::Mmc => { let $m = $($r)+ *$d.mmc; $body }
             Answer::Lcd => { let $m = $($r)+ $d.lcd; $body }
@@ -157,6 +160,10 @@ pub struct Devs {
     pub uwire: Uwire,
     /// I²C.
     pub i2c: I2c,
+    /// The USB function controller.
+    pub usb: Box<W2fc>,
+    /// The board's connector on it, where it has one ([`mod@crate::usb`]).
+    pub socket: Option<Box<Socket>>,
     /// The camera interface.
     pub camera_port: Box<Camera>,
     /// The board's camera module on it and on the I²C, where the board fits one and the run one ([`mod@camera`]).
@@ -307,6 +314,8 @@ impl Devs {
                 tx_dma: Some(request(dma::I2C_TX)),
                 rx_dma: Some(request(dma::I2C_RX)),
             }),
+            usb: usb::controller(),
+            socket: None,
             camera_port: camera_port(),
             camera: None,
             mmc: mmc(),
@@ -363,6 +372,9 @@ impl Devs {
         }
         if let Some(i) = self.infrared.as_deref() {
             due = due.min(i.next_due());
+        }
+        if let Some(s) = self.socket.as_deref() {
+            due = due.min(s.next_due(&self.usb));
         }
         self.camera.as_deref().map_or(due, |c| due.min(c.due()))
     }
@@ -498,6 +510,7 @@ impl Devs {
         }
         self.uwire.reset(kind, cx);
         self.i2c.reset(kind, cx);
+        self.usb.reset(kind, cx);
         self.camera_port.reset(kind, cx);
         self.mmc.reset(kind, cx);
         for m in &mut self.mcbsps {
@@ -542,6 +555,7 @@ impl Devs {
         }
         self.uwire.reset(ResetKind::Block, cx);
         self.i2c.reset(ResetKind::Block, cx);
+        self.usb.reset(ResetKind::Block, cx);
         self.camera_port.reset(ResetKind::Block, cx);
         self.mmc.reset(ResetKind::Block, cx);
         self.mpuio.reset(ResetKind::Block, cx);
@@ -589,7 +603,7 @@ impl Nets<'_> {
     }
 
     /// Level 2's outputs at level 1's source.
-    fn cascade(&mut self) {
+    pub(crate) fn cascade(&mut self) {
         let high = self.level2.out(IRQ) || self.level2.out(FIQ);
         self.level1.drive(u32::from(l1::LEVEL2), high);
     }

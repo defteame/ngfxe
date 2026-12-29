@@ -37,8 +37,8 @@ use ngfxe_emu_core::{
 #[cfg(mpu_xlat)]
 use ngfxe_emu_core::{XlatCaches, xlat::store::Key};
 use ngfxe_emu_state::{Visit, Visitor};
-use ngfxe_ip_omap::omap1;
 use ngfxe_ip_omap::omap1::uart::sir::Sir;
+use ngfxe_ip_omap::{omap1, w2fc};
 use ngfxe_part_audio::{AUDIO_RATE, aic23b, lm4855, mixer, resample};
 use ngfxe_part_display::{register, rgb, state as panel};
 use ngfxe_part_input::{cop8, tsc2046};
@@ -58,6 +58,7 @@ use crate::levers;
 use crate::links::{self, Purx, port};
 use crate::map::KEPT;
 use crate::screens::Port;
+use crate::usb::{self, Socket};
 
 /// The MPU's core.
 pub type Mpu = Arm<Ti925tPagesLe, Fab>;
@@ -85,6 +86,7 @@ enum Sec {
     Dma,
     Uwire,
     I2c,
+    Usb,
     CameraPort,
     Mmc,
     Lcd,
@@ -136,6 +138,8 @@ enum Sec {
     BluetoothLine,
     /// The infrared's light, where the board has a transceiver.
     Infrared,
+    /// The PC's end of the USB cable, where the board has a connector for it.
+    UsbPort,
     /// The wireless network's controller, where the board has one.
     Wlan,
     /// The links to the board's other node, where it has one.
@@ -147,7 +151,14 @@ enum Sec {
 
 /// The sections of the parts that came after the first snapshots: one without them loads with each part at its reset, as
 /// a phone has it that never used it.
-const LATER: [Sec; 4] = [Sec::Sir, Sec::Infrared, Sec::Bluetooth, Sec::BluetoothLine];
+const LATER: [Sec; 6] = [
+    Sec::Sir,
+    Sec::Infrared,
+    Sec::Bluetooth,
+    Sec::BluetoothLine,
+    Sec::Usb,
+    Sec::UsbPort,
+];
 
 /// The kept blocks' section places, in [`KEPT`]'s order.
 const KEPT_PLACES: [&str; KEPT.len()] = [
@@ -272,6 +283,7 @@ impl Omap1Node {
         let d = &mut *self.fab.d;
         match s {
             Sec::Sir => d.uarts[infrared::UART].sir = Sir::new(),
+            Sec::Usb => d.usb = usb::controller(),
             Sec::Infrared => {
                 if let Some(i) = d.infrared.as_deref_mut() {
                     *i = Infrared::new();
@@ -280,6 +292,11 @@ impl Omap1Node {
             Sec::Bluetooth | Sec::BluetoothLine => {
                 if let Some(b) = d.bluetooth.as_deref_mut() {
                     b.renew();
+                }
+            }
+            Sec::UsbPort => {
+                if let Some(s) = d.socket.as_deref_mut() {
+                    s.renew();
                 }
             }
             _ => {}
@@ -487,6 +504,7 @@ impl Omap1Node {
             let _ = w.chip.report(&mut s);
             lines.extend(s.lines().map(String::from));
         }
+        lines.extend(usb::line(&f.d));
         lines.extend(f.d.slot.line(f.d.mmc.n_commands));
         f.d.screens.lines(&mut lines);
         lines.extend(f.d.catch.line());
@@ -526,6 +544,7 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     only(Sec::Dma, &omap1::dma::SECTION);
     only(Sec::Uwire, &omap1::uwire::SECTION);
     only(Sec::I2c, &omap1::i2c::SECTION);
+    only(Sec::Usb, &w2fc::SECTION);
     only(Sec::CameraPort, &omap1::camera::SECTION);
     only(Sec::Mmc, &omap1::mmc::SECTION);
     only(Sec::Lcd, &omap1::lcd::SECTION);
@@ -585,6 +604,9 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     }
     if d.infrared.is_some() {
         t.add_at(Sec::Infrared, Place::ONLY, &infrared::SECTION);
+    }
+    if d.socket.is_some() {
+        t.add_at(Sec::UsbPort, Place::ONLY, &ngfxe_part_usb::port::SECTION);
     }
     if d.wlan.is_some() {
         t.add_at(Sec::Wlan, Place::ONLY, &tnetw::SECTION);
@@ -683,6 +705,7 @@ impl Node for Omap1Node {
             Sec::Dma => d.dma.visit(v),
             Sec::Uwire => d.uwire.visit(v),
             Sec::I2c => d.i2c.visit(v),
+            Sec::Usb => d.usb.visit(v),
             Sec::CameraPort => d.camera_port.visit(v),
             Sec::Mmc => d.mmc.visit(v),
             Sec::Lcd => d.lcd.visit(v),
@@ -778,6 +801,11 @@ impl Node for Omap1Node {
             Sec::Infrared => {
                 if let Some(i) = d.infrared.as_deref_mut() {
                     i.visit(v);
+                }
+            }
+            Sec::UsbPort => {
+                if let Some(s) = d.socket.as_deref_mut() {
+                    s.port.visit(v);
                 }
             }
             Sec::Wlan => {
@@ -890,6 +918,7 @@ impl Omap1Node {
         let ports = [
             d.infrared.is_some().then_some(crate::IR_PORT),
             d.bluetooth.is_some().then_some(crate::BT_PORT),
+            d.socket.is_some().then_some(crate::USB_PORT),
         ];
         ports.into_iter().flatten()
     }
@@ -909,15 +938,26 @@ impl Omap1Node {
         }
         self.fab.d.bluetooth.as_deref_mut().map(|b| &mut b.chip.controller)
     }
+
+    /// The PC's end of the USB cable, if it is what the host port `port` is.
+    fn socket(&mut self, port: usize) -> Option<&mut Socket> {
+        if self.port_names().nth(port) != Some(crate::USB_PORT) {
+            return None;
+        }
+        self.fab.d.socket.as_deref_mut()
+    }
 }
 
 /// Of the chip the user has the displays, the DiskOnChip's medium, a memory card, the camera, the keys, the lid, the
 /// battery's door and the touch screen.
 impl PhoneIo for Omap1Node {
-    /// Of the front panel the chip has the display's sleep alone ([`crate::screens`]).
+    /// Of the front panel the chip has the display's sleep ([`crate::screens`]) and, on a board with a connector for it,
+    /// whether the USB cable is in; the rest is the other node's.
     fn panel(&self) -> Panel {
+        let d = &self.fab.d;
         Panel {
-            display_asleep: self.fab.d.screens.asleep(),
+            display_asleep: d.screens.asleep(),
+            usb: d.socket.is_some().then_some(d.usb.cable),
             ..Panel::default()
         }
     }
@@ -996,10 +1036,15 @@ impl PhoneIo for Omap1Node {
 
     /// The infrared's light, where the board fits a transceiver ([`crate::IR_PORT`]): the characters of its frames.
     /// Then the air of the Bluetooth chip, where it fits one ([`crate::BT_PORT`]): the frames of `ngfxe_bluetooth::air`.
+    /// Then the USB connector's, where it has one ([`crate::USB_PORT`]): the frames of `ngfxe_usb::cable`.
     fn host_ports(&self, out: &mut Vec<HostPort>) {
         out.extend(self.port_names().map(|name| HostPort {
             name,
-            kind: PortKind::Uart,
+            kind: if name == crate::USB_PORT {
+                PortKind::Usb
+            } else {
+                PortKind::Uart
+            },
         }));
     }
 
@@ -1008,6 +1053,8 @@ impl PhoneIo for Omap1Node {
             light.send(bytes)
         } else if let Some(air) = self.air(port) {
             air.air_in(bytes)
+        } else if let Some(pc) = self.socket(port) {
+            pc.port.offer(bytes)
         } else {
             return 0;
         };
@@ -1018,6 +1065,8 @@ impl PhoneIo for Omap1Node {
     fn port_recv(&mut self, port: usize, out: &mut [u8]) -> usize {
         if let Some(light) = self.light(port) {
             light.recv(out)
+        } else if let Some(pc) = self.socket(port) {
+            pc.port.collect(out)
         } else {
             self.air(port).map_or(0, |air| air.air_out(out))
         }

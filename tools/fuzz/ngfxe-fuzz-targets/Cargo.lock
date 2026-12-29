@@ -1548,6 +1548,7 @@ dependencies = [
  "ngfxe-part-display",
  "ngfxe-part-input",
  "ngfxe-part-mem",
+ "ngfxe-part-usb",
  "ngfxe-part-wireless",
  "ngfxe-xlat",
  "ngfxe-xlat-arm",

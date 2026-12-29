@@ -217,7 +217,7 @@ fn the_modem_s_image_names_the_phone() {
     let m = img.machine.as_ref().expect("its machine");
     assert_eq!(m.board_id, "ra2-r1");
     assert_eq!((m.face.lcd_w, m.face.lcd_h), (640, 200));
-    assert_eq!((m.face.names.len(), m.face.key_count()), (102, 97), "{}", m.fitted);
+    assert_eq!((m.face.names.len(), m.face.key_count()), (103, 97), "{}", m.fitted);
     assert!(m.face.card_slot, "its card slot");
     assert!(ngfxe_app_shell::intake::Models::read().runs("RA-2"));
 }

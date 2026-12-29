@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! W2FC, TI's USB function controller: a full-speed device with a control endpoint and fifteen others each way, their
-//! FIFOs in a memory of its own, three DMA channels each way and one interrupt line.
+//! FIFOs in a memory of its own, three DMA channels each way and its interrupts.
 //!
-//! On TIKU's die it is at `0x0C3CC000` (`0x100` bytes), its registers four bytes apart, sixteen bits wide. The names
-//! and what the registers do are those of TI's guide to the block, SPRU677 \[C:doc\]; the offsets are the 6230's
-//! driver's \[C:fw: 05.50\], which reaches the same registers in the same order.
+//! On TIKU's die it is at `0x0C3CC000` (`0x100` bytes), on the OMAP1510 at `0xFFFB4000`, its registers four bytes
+//! apart, sixteen bits wide. The names and what the registers do are those of TI's guide to the block, SPRU677
+//! \[C:doc\]; the offsets are the 6230's driver's \[C:fw: 05.50\], which reaches the same registers in the same order,
+//! and the 9500's \[C:fw: 05.22's `EUsbcc.dll`\].
+//!
+//! It has three interrupt lines: one of the start of frame, one of the other endpoints' packets
+//! ([`W2fc::packets_irq`]), one of all the rest ([`W2fc::general_irq`]) \[C:doc: SPRU677 §11.2\].
+//! TIKU has the last two on one line ([`W2fc::irq`]).
 //!
 //! What the driver does \[C:fw\]. At its start it clears the interrupts and enables the one of a changed state. To
 //! connect it writes the endpoints' configurations, locks them and turns on the pull-up. Its interrupt routine reads
@@ -394,14 +399,24 @@ impl W2fc {
         self.line = on;
     }
 
-    /// The interrupt line, a level: an enabled interrupt waits. TI's block has the start of frame on a line of its own.
+    /// The two interrupt lines as one, where a die has them so.
     #[must_use]
     pub fn irq(&self) -> bool {
+        self.general_irq() || self.packets_irq()
+    }
+
+    /// The interrupt line of the endpoints other than the control one, a level: an enabled interrupt waits.
+    #[must_use]
+    pub const fn packets_irq(&self) -> bool {
+        self.sources() & self.enable & (interrupt::EPN_TX | interrupt::EPN_RX) != 0
+    }
+
+    /// The general interrupt line, a level: the device's state, the control endpoint and the DMA.
+    #[must_use]
+    pub fn general_irq(&self) -> bool {
         const EP0: u16 = interrupt::EP0_TX | interrupt::EP0_RX | interrupt::SETUP;
-        const REST: u16 = interrupt::STATE | interrupt::EPN_TX | interrupt::EPN_RX;
-        let sources = self.sources();
-        let mask = self.enable & REST | if self.enable & interrupt::EP0_TX != 0 { EP0 } else { 0 };
-        sources & mask != 0
+        let mask = self.enable & interrupt::STATE | if self.enable & interrupt::EP0_TX != 0 { EP0 } else { 0 };
+        self.sources() & mask != 0
             || self.dma_line(self.ended, self.channel_from(self.ended.shown), 0)
             || self.dma_line(self.counted, self.channel_from(self.counted.shown), 1)
             || self.dma_line(self.done, self.channel_to(self.done.shown), 2)

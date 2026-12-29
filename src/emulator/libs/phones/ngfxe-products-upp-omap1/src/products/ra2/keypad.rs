@@ -5,6 +5,8 @@
 //!
 //! **The modem's**: the power key, the charger, a headset and its button, and the SIM card out of its holder.
 //!
+//! **The application engine's**: the USB cable.
+//!
 //! **On the OMAP's keyboard matrix**: the cover's keys and the command buttons (`cba1` to `cba4`, Nokia's numbers), by the
 //! manual's placement matrix \[C:doc\], which the software's scan agrees with \[C:fw: its `EKeyp.dll`, 05.22\].
 //!
@@ -377,6 +379,12 @@ pub(super) static KEYPAD: Keypad = Keypad {
         qwerty!("kb-stick-right", 0xAA),
         qwerty!("kb-stick-up", 0xBA),
         qwerty!("kb-stick-down", 0xBC),
+        Key {
+            name: "usb",
+            functions: &[KeyFunction::UsbCable],
+            wires: &[("ape", KeyWire::UsbCable)],
+            ev: Ev::c(super::USB),
+        },
     ],
     titles: &[],
     places: &SEATS,
@@ -413,7 +421,7 @@ mod tests {
                     assert!(*number < 0xE0 >> 1 && numbers.insert(*number), "{}", k.name);
                     assert!(k.name.starts_with("kb-"), "{}", k.name);
                 }
-                [("cmt", KeyWire::Pmic(_))] => {}
+                [("cmt", KeyWire::Pmic(_)) | ("ape", KeyWire::UsbCable)] => {}
                 _ => panic!("{}: {:?}", k.name, k.wires),
             }
         }

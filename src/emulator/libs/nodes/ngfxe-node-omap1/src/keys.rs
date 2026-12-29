@@ -8,6 +8,7 @@
 //! |---|---|
 //! | `KeyWire::Matrix { col, row }` | the keyboard's own lines on MPUIO: `KBC` drives the columns, `KBR` reads the rows |
 //! | `KeyWire::Controller { number }` | the key of the keyboard's controller (`ngfxe_part_input::cop8`), on I²C |
+//! | `KeyWire::UsbCable` | the USB cable's voltage at the connector ([`mod@crate::usb`]): a key's edge, or a plug |
 //!
 //! **The matrix.** A held key joins its column and its row, so the row is low while the chip drives that column low. A
 //! key that joins two rows through a third is not drawn \[S\].
@@ -32,7 +33,7 @@ use alloc::vec::Vec;
 
 use ngfxe_desc::{KeyWire, ResolvedNode};
 use ngfxe_emu_core::build::NodeRefusal;
-use ngfxe_emu_core::surface::{Applied, Input};
+use ngfxe_emu_core::surface::{Applied, Input, PlugHow};
 use ngfxe_emu_state::Visit;
 use ngfxe_ip_omap::omap1::latches::{COMP_MODE_CTRL_0, Latches, NATIVE, PULL_DWN_CTRL_1, gpio_pull};
 
@@ -73,6 +74,8 @@ pub(crate) enum KeyLine {
         /// Its number.
         number: u8,
     },
+    /// The USB cable: held = in.
+    UsbCable,
 }
 
 /// The matrix: the keys held.
@@ -138,6 +141,13 @@ pub(crate) fn keys(n: &ResolvedNode, facts: &BoardFacts) -> Result<Vec<(u16, Key
                         format!("is number {number} of a keyboard controller the board does not have"),
                     ));
                 }
+                KeyWire::UsbCable if facts.usb_supply.is_some() => KeyLine::UsbCable,
+                KeyWire::UsbCable => {
+                    return Err(refuse(
+                        key,
+                        String::from("is the cable of a USB connector the board does not have"),
+                    ));
+                }
                 _ => return Err(refuse(key, String::from("is on a wire the OMAP1 node does not have"))),
             };
             let key = u16::try_from(key).map_err(|_| refuse(key, String::from("is past the 65,536th of its set")))?;
@@ -151,8 +161,14 @@ const fn moved_to(open: bool) -> &'static str {
     if open { "opened" } else { "closed" }
 }
 
+/// The runner's line for the USB cable's move at step count `steps`.
+fn cable_moved(steps: u64, plugged: bool) -> String {
+    format!("USB       step {steps} {}", if plugged { "in" } else { "out" })
+}
+
 impl Omap1Node {
-    /// What a person moves on this node: its keys, the lid, the battery's door, a finger on the touch screen.
+    /// What a person moves on this node: its keys, the USB cable, the lid, the battery's door, a finger on the touch
+    /// screen.
     pub(crate) fn moved(&mut self, input: &Input) -> Applied {
         let steps = self.fab().cx.steps;
         let mut line = None;
@@ -170,8 +186,25 @@ impl Omap1Node {
                         line.get_or_insert_with(|| match wire {
                             KeyLine::Matrix { col, row } => format!("KEY       step {steps} ({col},{row}) {how}"),
                             KeyLine::Controller { number } => format!("KEY       step {steps} keyboard {number} {how}"),
+                            KeyLine::UsbCable => cable_moved(steps, down),
                         });
                     }
+                }
+            }
+            Input::Plug { id, how } => {
+                let is = |&(k, wire): &(u16, KeyLine)| k == id && wire == KeyLine::UsbCable;
+                if !self.keys.iter().any(is) {
+                    return Applied::Unsupported;
+                }
+                any = true;
+                let plugged = match how {
+                    PlugHow::Edge(level) => level,
+                    PlugHow::Toggle => !self.fab().d.usb.cable,
+                    PlugHow::In => true,
+                    PlugHow::Out => false,
+                };
+                if self.press(KeyLine::UsbCable, plugged) {
+                    line = Some(cable_moved(steps, plugged));
                 }
             }
             Input::Switch { id: LID, position } => {
@@ -259,6 +292,7 @@ impl Omap1Node {
                 let k = f.d.keyboard.as_mut();
                 k.and_then(|k| k.key(number, down)).unwrap_or(false)
             }
+            KeyLine::UsbCable => core::mem::replace(&mut f.d.usb.cable, down) != down,
         }
     }
 }

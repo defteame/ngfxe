@@ -299,7 +299,7 @@ fn without_later_parts(bytes: &[u8]) -> Vec<u8> {
     let sections = phone.machine.nodes()[1].sections();
     let of = |s: &ngfxe_emu_core::SectionDecl| s.optional.then(|| format!("ape.{}", s.name));
     let names: Vec<String> = sections.iter().filter_map(of).collect();
-    assert_eq!(names.len(), 4, "{names:?}");
+    assert_eq!(names.len(), 6, "{names:?}");
     let mut out = bytes.to_vec();
     for name in &names {
         let f = File::parse(&out, "a snapshot").expect("it frames");
@@ -316,8 +316,8 @@ fn without_later_parts(bytes: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A phone kept before the application engine had its Bluetooth and its infrared goes on from where it stood. Neither
-/// phone has used what the engine gained, so the two are the same.
+/// A phone kept before the application engine had its Bluetooth, its infrared and its USB goes on from where it stood.
+/// Neither phone has used what the engine gained, so the two are the same.
 #[test]
 fn a_phone_kept_before_the_engine_s_later_parts_is_taken_up() {
     let board = ngfxe_catalogue::CATALOGUE.board("ra2-r1").expect("registered");
