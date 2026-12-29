@@ -324,7 +324,7 @@ pub(crate) fn at_the_timer_and(period: u32, turns: u32, how: Meets, last: impl F
 }
 
 /// Timer1 set to end every `period` counts, then from the label `turn` a wait for its next zero, `r7` the zeros so far.
-fn at_each_zero(m: &mut Asm, period: u32) {
+pub(crate) fn at_each_zero(m: &mut Asm, period: u32) {
     m.lit(11, IRQ_BASE)
         .lit(12, systimer::BASE)
         .lit(1, period)
@@ -925,13 +925,17 @@ pub(crate) fn at_its_dma(starts: &dyn Fn(&mut Vec<u8>)) -> Vec<u8> {
     a
 }
 
-/// Lays `bytes`, in the DSP's order, in the die from byte `at`, as the MCU's halfwords there.
+/// Lays `bytes`, in the DSP's order, in the die from byte `at`, as the MCU's halfwords there, and as written there: what a
+/// save of the node holds has them.
 pub(crate) fn in_the_flash(n: &mut Wd2Node, at: usize, bytes: &[u8]) {
     let f = n.fab_mut();
     let die = f.mem.banks[0].0;
     for (k, b) in bytes.iter().enumerate() {
         f.mem.stores.bytes_mut(die)[at + (k ^ 1)] = *b;
     }
+    f.mem
+        .stores
+        .mark_dirty(die, at as u32, bytes.len().next_multiple_of(2) as u32);
 }
 
 /// The node with the MCU's `code` and the DSP's `program` at the codec interface, the sound's converter powered and

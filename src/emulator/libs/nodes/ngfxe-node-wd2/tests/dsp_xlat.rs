@@ -9,6 +9,8 @@ mod support;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
+use support::asm::Asm;
+use support::mcu::restore;
 use support::two::*;
 
 use ngfxe_emu_bus::View;
@@ -18,7 +20,7 @@ use ngfxe_ip_upp::mfi;
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_isa_c55x::operand::dual_indirect;
 use ngfxe_isa_c55x::table::Qual;
-use ngfxe_node_wd2::dsp_views::{LARGE_RAM, SDRAM_WINDOW};
+use ngfxe_node_wd2::dsp_views::{FLASH_WINDOW, LARGE_RAM, SDRAM_WINDOW};
 use ngfxe_node_wd2::dsp_xlat::DspRam;
 use ngfxe_node_wd2::levers::{self, DSP_BATCH, DSP_XLAT};
 use ngfxe_node_wd2::{Wd2Node, Wd2Options};
@@ -224,7 +226,11 @@ fn a_kept_profile_makes_a_later_node_s_blocks_at_their_first_meeting() {
 #[derive(Default)]
 struct Away {
     safe: Safe,
-    back: Vec<MadeBack<Block, Code>>,
+    /// The makings done, each with the asking it is handed back at.
+    back: Vec<(u64, MadeBack<Block, Code>)>,
+    /// How many askings each making stays away for beyond the next, and those there were.
+    late: u64,
+    asked: u64,
     /// None is handed back, and they count against the limit of the makings at once.
     kept: bool,
     /// The makings come as their copies, made by the maker of a page's second worker.
@@ -243,7 +249,7 @@ impl Away {
             Made::Block(b, _) => Some(Executor::<Dsp>::compile(&mut self.safe, b.func())),
             _ => None,
         };
-        self.back.push((id, made, code));
+        self.back.push((self.asked + self.late, (id, made, code)));
         true
     }
 }
@@ -279,7 +285,12 @@ impl Executor<Dsp> for Away {
     }
     fn made(&mut self, out: &mut Vec<MadeBack<Block, Code>>) {
         if !self.kept {
-            out.append(&mut self.back);
+            let now = self.asked;
+            self.asked += 1;
+            let all = core::mem::take(&mut self.back);
+            let (back, stay): (Vec<_>, Vec<_>) = all.into_iter().partition(|b| b.0 <= now);
+            self.back = stay;
+            out.extend(back.into_iter().map(|b| b.1));
         }
     }
 }
@@ -454,6 +465,345 @@ fn a_making_handed_over_as_its_copies_is_the_closure_s() {
         let report = data.dsp_xlat_report().unwrap();
         assert_eq!(report.contains("(0 made again"), once, "{report}");
         assert!(state(&mut closure) == state(&mut data));
+    }
+}
+
+/// Who writes the byte of code that [`two_ways`] turns on.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Writer {
+    /// The DSP, by a store.
+    Store,
+    /// Its DMA.
+    Dma,
+    /// The MCU, at each of its timer's zeros.
+    Mcu,
+}
+
+/// Each writer with a page of code it reaches, by the page's end: in the DSP's internal RAM, in its large RAM and in the
+/// part of that the MCU's window shows.
+const WRITTEN: [(Writer, u32); 4] = [
+    (Writer::Store, 0x1_3300),
+    (Writer::Store, LARGE_RAM + 0x8100),
+    (Writer::Dma, 0x1_3300),
+    (Writer::Mcu, LOOP + 0x100),
+];
+
+/// The two ways of [`two_ways`], from its page's start.
+const WAYS: [u32; 2] = [0x10, 0x50];
+
+/// The DSP's memory from its program byte `at` on, in its internal RAM or its large one.
+fn code_at(n: &mut Wd2Node, at: u32) -> &mut [u8] {
+    let f = n.fab_mut();
+    let (store, at) = match at.checked_sub(LARGE_RAM) {
+        Some(at) => (f.dsp_ram, at as usize),
+        None => (f.dsp.as_deref().unwrap().iram, at as usize),
+    };
+    &mut f.mem.stores.bytes_mut(store)[at..]
+}
+
+/// `bytes` laid at the DSP's program byte `at`.
+fn lay(n: &mut Wd2Node, at: u32, bytes: &[u8]) {
+    code_at(n, at)[..bytes.len()].copy_from_slice(bytes);
+}
+
+/// The MCU writes the DSP's word at program byte `at`, in the part of the large RAM its window shows, at each of Timer1's
+/// zeros: the one of `words`, then the other.
+fn writes_in_turn(at: u32, words: [u32; 2]) -> Vec<u32> {
+    let mut m = Asm::default();
+    release(&mut m);
+    m.lit(0, (0x0C03_0000 + (at - LOOP + 0x2000)) ^ 2) // the window exchanges a word's halfwords
+        .lit(2, words[0])
+        .lit(3, words[0] ^ words[1]);
+    at_each_zero(&mut m, 1_607);
+    m.op(0xE217_1001) // ANDS r1, r7, #1
+        .op(0x11A0_1003) // MOVNE r1, r3
+        .op(0xE021_1002) // EOR r1, r1, r2
+        .op(0xE1C0_10B0) // STRH r1, [r0]
+        .b(0xEA, "turn");
+    m.done()
+}
+
+/// The node whose DSP turns through a loop that ends with its page, `edge`: the byte after its last jump says whether a
+/// `NOP` runs beside that jump, and it does while the MCU has written so there.
+fn beside_or_not(edge: u32) -> Wd2Node {
+    let mut p = Vec::new();
+    work(&mut p, 5);
+    add_one(&mut p, TURNS);
+    let at = edge - p.len() as u32 - 4;
+    p.extend_from_slice(&far(at));
+    p.push(0x20); // NOP
+    let mut start = Vec::new();
+    work(&mut start, 200);
+    start.extend_from_slice(&far(at));
+    let mut n = build(&writes_in_turn(edge, [0x2000, 0x2100]), &start);
+    lay(&mut n, at, &p);
+    stacked(n, CODE)
+}
+
+/// The node whose DSP turns through one page of code, a turn by one of two ways: the first counts in [`SUM`], and both go on
+/// to the same work, which counts the turn in [`TURNS`] and jumps back. The jump's last byte says which way, and it is the
+/// one byte of all this code in the next page, `edge`. `w` writes it: the DSP and its DMA the other way's in each turn, the
+/// MCU in some.
+fn two_ways(w: Writer, edge: u32) -> Wd2Node {
+    const IN_THE_DIE: u32 = 0x20_0000;
+    let page = edge - 0x100;
+    let to = |way: usize| (page + WAYS[way]) << 8 & 0xFF00;
+    let mut body = Vec::new();
+    work(&mut body, if w == Writer::Dma { 60 } else { 5 });
+    add_one(&mut body, TURNS);
+    body.extend_from_slice(&far(page + WAYS[0]));
+    let at = edge + 1 - body.len() as u32;
+    let code = match w {
+        Writer::Mcu => writes_in_turn(edge, [to(0), to(1)]),
+        _ => at_the_timer(4_001, 30, Meets::Waited),
+    };
+    // the time a making ahead takes, then the first turn
+    let mut start = Vec::new();
+    work(&mut start, 200);
+    start.extend_from_slice(&far(page + WAYS[0]));
+    let mut n = build(&code, &start);
+    for (way, other) in [(0, 1), (1, 0)] {
+        let mut p = Vec::new();
+        match w {
+            Writer::Store => put(&mut p, edge / 2, to(other)),
+            Writer::Dma => {
+                let from = (FLASH_WINDOW + IN_THE_DIE) / 2 + 0x100 * other as u32;
+                transfer(&mut p, way as u32, 100, edge / 2 - 0x8000, from, 0x0201);
+                in_the_flash(
+                    &mut n,
+                    (IN_THE_DIE + 0x200 * other as u32) as usize,
+                    &to(other).to_be_bytes()[2..],
+                );
+            }
+            Writer::Mcu => {}
+        }
+        if way == 0 {
+            add_one(&mut p, SUM);
+        }
+        p.extend_from_slice(&far(at));
+        assert!(p.len() as u32 <= WAYS[1] - WAYS[0]);
+        lay(&mut n, page + WAYS[way], &p);
+    }
+    lay(&mut n, at, &body);
+    stacked(n, CODE)
+}
+
+/// Every section of a node at a step.
+type Stood = (u64, Vec<(String, Vec<u8>)>);
+
+/// The node of `make` step by step: how it stands at each of `points`.
+fn stood(make: &dyn Fn() -> Wd2Node, points: &[u64]) -> Vec<Stood> {
+    let mut n = make();
+    let at = |&p| {
+        run(&mut n, p);
+        (p, state(&mut n))
+    };
+    points.iter().map(at).collect()
+}
+
+/// The node of `make` whose blocks `exec` makes, those of `kept`, where given, ahead of their first meeting and no other: it
+/// stands as in `want` at each step there, and again set back at the last to what it was at the first.
+fn same_by<E>(make: &dyn Fn() -> Wd2Node, exec: E, kept: Option<&[u8]>, want: &[Stood]) -> Wd2Node
+where
+    E: Executor<Dsp> + Send + 'static,
+    E::Code: Send,
+{
+    let mut n = make();
+    assert!(kept.is_none_or(|p| n.warm_xlat(p)));
+    let hot = if kept.is_some() { 60_000 } else { 1 };
+    assert!(n.set_speed(DSP_BATCH, true) && n.use_dsp_executor(exec, hot));
+    for again in [false, true] {
+        for (p, want) in &want[usize::from(again)..] {
+            run(&mut n, *p);
+            for (w, g) in want.iter().zip(state(&mut n)) {
+                assert!(
+                    *w == g,
+                    "section {} differs at step {p}, set back {again}, ahead {}\n{}",
+                    w.0,
+                    kept.is_some(),
+                    n.dsp_xlat_report().unwrap()
+                );
+            }
+        }
+        if !again {
+            restore(&mut n, &want[0].1);
+        }
+    }
+    n
+}
+
+/// The points a node of `make` is looked at: at the last, the byte of code at `edge` is another than at the first, so that a
+/// block of the one is not to run where the node is set back to the other.
+fn points(make: &dyn Fn() -> Wd2Node, edge: u32) -> [u64; 3] {
+    let mut n = make();
+    run(&mut n, 3_001);
+    let first = code_at(&mut n, edge)[0];
+    let other = |&p: &u64| {
+        run(&mut n, p);
+        code_at(&mut n, edge)[0] != first
+    };
+    let last = (30_011..60_000).step_by(50).find(other);
+    [3_001, 9_001, last.expect("the byte is written")]
+}
+
+/// The number before `what` in the DSP's translator's report.
+fn told(n: &Wd2Node, what: &str) -> u64 {
+    let r = n.dsp_xlat_report().unwrap();
+    let at = r.find(what).unwrap_or_else(|| panic!("no {what:?}: {r}"));
+    r[..at].trim_end().rsplit([' ', '(']).next().unwrap().parse().unwrap()
+}
+
+/// A profile of the blocks a run of `make` has.
+fn profile_of(make: &dyn Fn() -> Wd2Node, until: u64) -> Vec<u8> {
+    let mut n = make();
+    assert!(n.set_speed(DSP_BATCH, true) && n.use_dsp_executor(Safe::new(), 1));
+    run(&mut n, until);
+    n.xlat_profile().unwrap()
+}
+
+/// Code written while its block is being made away, before the block's first entry and after it: the DSP goes on in the code
+/// as it stands. The blocks of `make` are met as they come, or made ahead of the first turn, when no bundle of theirs has run
+/// in the interpreter; the makings stay away for a short time or a long one.
+fn runs_as_it_stands(make: &dyn Fn() -> Wd2Node, edge: u32) -> Wd2Node {
+    let want = stood(make, &points(make, edge));
+    let profile = profile_of(make, 9_001);
+    assert!(entries(&profile) > 1);
+    let (mut dropped, mut last) = (0, None);
+    for late in [0, 1, 2, 5, 17, 60] {
+        for (copied, kept) in [(false, None), (true, None), (true, Some(&profile[..]))] {
+            let exec = Away {
+                late,
+                copied,
+                ..Away::default()
+            };
+            let n = same_by(make, exec, kept, &want);
+            dropped += told(&n, " dropped, ");
+            last = Some(n);
+        }
+    }
+    assert!(dropped > 10, "{dropped} blocks met changed code");
+    last.unwrap()
+}
+
+/// ... whoever writes the code, though the byte written is the one of the block's in its page.
+#[test]
+fn a_block_made_away_runs_the_code_the_dsp_wrote() {
+    for (w, edge) in WRITTEN.into_iter().filter(|w| w.0 == Writer::Store) {
+        turned_both_ways(&runs_as_it_stands(&|| two_ways(w, edge), edge));
+    }
+}
+
+#[test]
+fn a_block_made_away_runs_the_code_the_dma_wrote() {
+    for (w, edge) in WRITTEN.into_iter().filter(|w| w.0 == Writer::Dma) {
+        turned_both_ways(&runs_as_it_stands(&|| two_ways(w, edge), edge));
+    }
+}
+
+#[test]
+fn a_block_made_away_runs_the_code_the_mcu_wrote() {
+    for (w, edge) in WRITTEN.into_iter().filter(|w| w.0 == Writer::Mcu) {
+        turned_both_ways(&runs_as_it_stands(&|| two_ways(w, edge), edge));
+    }
+}
+
+/// ... and where the byte written is the one behind the block, which its last bundle looks at.
+#[test]
+fn a_block_made_away_runs_its_last_bundle_as_the_next_byte_has_it() {
+    const EDGE: u32 = LOOP + 0x100;
+    let n = runs_as_it_stands(&|| beside_or_not(EDGE), EDGE);
+    assert!(own(&n, TURNS) > 50);
+}
+
+/// [`two_ways`] has turned, and by both.
+fn turned_both_ways(n: &Wd2Node) {
+    let (turns, sum) = (own(n, TURNS), own(n, SUM));
+    assert!(turns > 50 && sum > turns / 4 && sum < turns, "{sum} of {turns}");
+}
+
+/// The same with the app's switches, the DSP on a processor core of its own among them.
+#[test]
+fn a_block_of_a_dsp_on_its_own_core_runs_the_code_as_it_stands() {
+    for (w, edge) in WRITTEN {
+        turned_both_ways(&same_in_blocks(&|| two_ways(w, edge), 200, &[3_001, 9_001, 60_013]));
+    }
+}
+
+/// The bytes between [`beside_its_data`]'s loop and its page's end.
+const GAP: u32 = 24;
+
+/// A loop near a page's end, [`GAP`] bytes before it, so that none of its bundles looks into the next page, and a word there
+/// that the loop writes, `behind` bytes after the bundle that writes it.
+fn beside_its_data(behind: u32) -> Wd2Node {
+    let end = 0x1_3300 - GAP;
+    let mut p = Vec::new();
+    work(&mut p, 5);
+    add_one(&mut p, TURNS);
+    put(&mut p, (end - 4 + behind) / 2, 0x2020);
+    let at = end - p.len() as u32 - 4;
+    p.extend_from_slice(&far(at));
+    p.resize(p.len() + GAP as usize, 0x20); // NOPs
+    let mut start = Vec::new();
+    work(&mut start, 200);
+    start.extend_from_slice(&far(at));
+    let mut n = build(&at_the_timer(4_001, 30, Meets::Waited), &start);
+    lay(&mut n, at, &p);
+    stacked(n, CODE)
+}
+
+/// A write into the bytes the DSP has fetched already is counted ([`ngfxe_cpu_c55x::Trip`]), a block's as an interpreted
+/// one, where those bytes are another page's than the block's: of a block made here, of one made away and of one made
+/// ahead, and after the node is set back.
+#[test]
+fn a_block_s_write_behind_itself_is_counted() {
+    let points = [3_001, 9_001, 20_011];
+    // the page's first word, the last word that is fetched already, the first that is not
+    for behind in [GAP + 4, 62, 64] {
+        let make = || beside_its_data(behind);
+        let n = same_in_blocks(&make, 200, &points);
+        assert!(own(&n, TURNS) > 50);
+        let want = stood(&make, &points);
+        same_by(&make, Safe::new(), None, &want);
+        let profile = profile_of(&make, 9_001);
+        for kept in [None, Some(&profile[..])] {
+            let n = same_by(&make, Away::default(), kept, &want);
+            assert!(own(&n, TURNS) > 50, "{behind:#x}");
+        }
+    }
+}
+
+/// Data beside a block in the block's own page: each write has the block's bytes looked at again, and it stays.
+#[test]
+fn data_written_beside_a_block_leaves_it() {
+    // the loop's own page: 0xA0 bytes before its end
+    const WORD: u32 = (0x1_3300 - 0xA0) / 2;
+    let make = || {
+        let mut p = Vec::new();
+        work(&mut p, 5);
+        add_one(&mut p, TURNS);
+        add_one(&mut p, WORD);
+        let at = 0x1_3300 - p.len() as u32 - 4;
+        p.extend_from_slice(&far(at));
+        let mut start = Vec::new();
+        work(&mut start, 200);
+        start.extend_from_slice(&far(at));
+        let mut n = build(&at_the_timer(4_001, 30, Meets::Waited), &start);
+        lay(&mut n, at, &p);
+        stacked(n, CODE)
+    };
+    let profile = profile_of(&make, 9_001);
+    let want = stood(&make, &[3_001, 9_001, 20_011]);
+    for kept in [None, Some(&profile[..])] {
+        let n = same_by(&make, Away::default(), kept, &want);
+        let turns = u64::from(own(&n, WORD));
+        assert!(turns > 50 && own(&n, TURNS) == own(&n, WORD));
+        assert_eq!(told(&n, " dropped, "), 0);
+        assert!(
+            told(&n, " content check(s)") > turns,
+            "{}",
+            n.dsp_xlat_report().unwrap()
+        );
+        assert!(ran(&n).2 * 10 < turns, "{}", n.dsp_xlat_report().unwrap());
     }
 }
 
