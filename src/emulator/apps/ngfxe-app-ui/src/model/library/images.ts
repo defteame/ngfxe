@@ -33,11 +33,6 @@ export function memoriesOf(i: Pick<ImageCard, "product" | "media">): string | nu
   return nandOf(i.product) !== null ? "NOR only" : null;
 }
 
-/** A kept image's size as its row says it: `size`, and the medium kept beside it with it. */
-export function withMedia(size: number, i: Pick<ImageCard, "media"> | null | undefined): number {
-  return size + (i?.media ?? 0);
-}
-
 /** The images as an import finds them before it begins: each key with the medium kept beside it (`media`), none. */
 export type ImagesBefore = ReadonlyMap<string, number | null>;
 

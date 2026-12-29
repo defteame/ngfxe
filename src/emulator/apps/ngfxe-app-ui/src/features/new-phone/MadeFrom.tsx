@@ -6,7 +6,7 @@
 import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
 import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
 import { cn } from "@ngfxe/ui-kit/utils";
-import { memoriesOf, withMedia } from "../../model/library/images";
+import { memoriesOf } from "../../model/library/images";
 import { firmwareOf, modelName } from "../../model/library/models";
 import { trialWords } from "../../model/library/variants";
 import { useApp } from "../../store/context";
@@ -26,7 +26,7 @@ function useNewPhoneIdentity(): { model: string; firmware: string } {
  *  saying what came (*V 05.50 · HWID 0660 · NOR and NAND · 25.4 MB*); none before it is known. */
 export function MadeFrom({ className }: { className?: string }) {
   const image = useApp((s) => imageOf(s, s.flow.image));
-  const size = useApp((s) => (image ? withMedia(imageSize(s, image), image) : 0));
+  const size = useApp((s) => (image ? imageSize(s, image) : 0));
   const { firmware } = useNewPhoneIdentity();
   if (!image) return null;
   const memories = memoriesOf(image);

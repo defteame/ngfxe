@@ -12,7 +12,7 @@ import { createMockCore } from "../core/mock";
 import type { ImageOffer, Core, RegistryRow } from "../core/types";
 import { fromRetiredLink, RETIRED } from "../app/retired";
 import { ngMock, renderIn, running, started, until, wait } from "../test/harness";
-import { catalogRows } from "./premade";
+import { catalogRows, imageSize } from "./premade";
 import { REGISTRY_BANNER, RegistryBanner } from "../features/new-phone/RegistryBanner";
 import { resolveFlags, setPage } from "../core/flags";
 
@@ -47,6 +47,18 @@ describe("the ready-made images' slice", () => {
     expect(rows.find((r) => r.id === MOCK_IMAGES.here)).toMatchObject({ action: "power_on" });
     expect(rows.find((r) => r.id === MOCK_IMAGES.fetch)).toMatchObject({ action: "download", key: null });
     expect(rows.find((r) => r.id === MOCK_IMAGES.other)?.note).not.toBeNull();
+  });
+
+  it("counts each flash memory of an image once: a registry's row has their sum", async () => {
+    const h = await started(undefined, ngMock());
+    await h.store.getState().listImages();
+    const s = h.store.getState();
+    const row = catalogRows(s.images.catalog).find((r) => r.id === MOCK_IMAGES.here);
+    if (row?.key == null) throw new Error("no registry image here");
+    expect(imageSize(s, { key: row.key, size: 3, media: 2 })).toBe(row.size);
+    // an image of the person's own: its file, and the medium kept beside it
+    expect(imageSize(s, { key: "images/own.nor", size: 3, media: 2 })).toBe(5);
+    expect(imageSize(s, { key: "images/own.nor", size: 3 })).toBe(3);
   });
 
   it("fetches an image: its progress, then a phone made from the flash image it became, and started", async () => {

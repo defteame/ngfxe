@@ -231,7 +231,7 @@ describe("a phone still being brought up", () => {
     renderIn(h, <App />);
     const nor = { ...image, product: PRODUCT, model: `${MODEL} (${PRODUCT})` };
     const nand = 8_000_000;
-    const own = imageSize(h.store.getState(), nor);
+    const size = (i: Parameters<typeof imageSize>[1]) => formatSize(imageSize(h.store.getState(), i));
     act(() => {
       h.store.setState({ library: { ...library, images: [{ ...nor, media: nand }] } });
       h.store.getState().openModel(PRODUCT);
@@ -239,7 +239,7 @@ describe("a phone still being brought up", () => {
     const facts = () => document.querySelector("[data-image-facts]");
     // both files: the two flash memories, the size both of them
     await waitFor(() => {
-      expect(facts()?.textContent).toBe(`${image.revision} · NOR and NAND · ${formatSize(own + nand)}`);
+      expect(facts()?.textContent).toBe(`${image.revision} · NOR and NAND · ${size({ ...nor, media: nand })}`);
     });
     expect(facts()?.querySelector("[data-designator]")?.textContent).toBe(image.revision);
     // the NOR alone: said so, its own size
@@ -247,7 +247,7 @@ describe("a phone still being brought up", () => {
       h.store.setState({ library: { ...library, images: [nor] } });
     });
     await waitFor(() => {
-      expect(facts()?.textContent).toBe(`${image.revision} · NOR only · ${formatSize(own)}`);
+      expect(facts()?.textContent).toBe(`${image.revision} · NOR only · ${size(nor)}`);
     });
   });
 

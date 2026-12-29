@@ -10,7 +10,7 @@
 
 import type { StoreApi } from "zustand/vanilla";
 
-import type { ImageOffer, ImageOfferRow, Core, ImageTransfer } from "../core/types";
+import type { ImageCard, ImageOffer, ImageOfferRow, Core, ImageTransfer } from "../core/types";
 import { flagOn, pageFlags } from "../core/flags";
 import { errorText } from "../shared/lib/text";
 import { hostCan } from "./can";
@@ -21,10 +21,10 @@ export function catalogRows(c: ImageOffer | null): ImageOfferRow[] {
   return c?.groups.flatMap((g) => g.rows) ?? [];
 }
 
-/** How large the image `i` of the library is: its registry row's size where it came from one (every memory of a phone
- *  with more than one), else its file's. */
-export function imageSize(s: Pick<AppState, "images">, i: { key: string; size: number }): number {
-  return catalogRows(s.images.catalog).find((r) => r.key === i.key)?.size ?? i.size;
+/** How large the image `i` of the library is, with every flash memory that came: its registry row's size where it came
+ *  from one (their sum), else its file's and the size of the medium kept beside it. */
+export function imageSize(s: Pick<AppState, "images">, i: Pick<ImageCard, "key" | "size" | "media">): number {
+  return catalogRows(s.images.catalog).find((r) => r.key === i.key)?.size ?? i.size + (i.media ?? 0);
 }
 
 const isAbort = (e: unknown): boolean => e instanceof Error && e.name === "AbortError";
