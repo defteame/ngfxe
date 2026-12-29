@@ -9,6 +9,7 @@ import { nextMove, shownPose } from "./views";
 export const POWER_WORDS: Readonly<Record<PowerKey, string>> = {
   phone: "Switch on or off",
   telephone: "Telephone on or off",
+  list: "Switch on or off",
 };
 
 /** Said as the telephone is being switched, until it is. */

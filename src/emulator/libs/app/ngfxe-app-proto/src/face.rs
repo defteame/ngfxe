@@ -219,6 +219,9 @@ pub enum PowerKey {
     Phone,
     /// Its telephone alone, which the status then tells of (`PhoneStatus::telephone`): the rest of the phone runs on.
     Telephone,
+    /// The whole phone, through a list of the phone's own that the key opens: a person switches the phone off there.
+    /// Held on a phone that is off, the key switches it on.
+    List,
 }
 
 impl PowerKey {

@@ -5963,7 +5963,7 @@ archive?: string | null, };
 /**
  * What a phone's power key switches (the board's key set's `ngfxe_desc::PowerKey`, as data).
  */
-export type PowerKey = "phone" | "telephone";
+export type PowerKey = "phone" | "telephone" | "list";
 
 /**
  * What to run: a probe's request (JSON; every field but `steps` optional). Its options are the few the test boots and

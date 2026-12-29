@@ -226,14 +226,15 @@ export function keyName(name: string, face?: KeyFace): string {
   return `${written}, ${title}`;
 }
 
-/** What the phone's power key switches: the whole phone, or, on one whose telephone is a part of its own, that alone
- *  (`Face.power_key`). The key is one of its own, or the End key of a phone without one (the Nokia 1600); null where
- *  the phone has neither. */
+/** What the phone's power key switches (`Face.power_key`): the whole phone, by itself or through a list of the phone's
+ *  own that it opens, or, on one whose telephone is a part of its own, that alone. The key is one of its own, or the
+ *  End key of a phone without one (the Nokia 1600); null where the phone has neither. */
 export function powerKeyOf(face: Pick<Face, "functions" | "power_key">): PowerKey | null {
   return face.functions.some((of) => of.includes("power")) ? (face.power_key ?? "phone") : null;
 }
 
-/** Whether the phone has a power key that switches it off: one that switches its telephone alone leaves it on. */
+/** Whether the phone has a power key that switches it off by itself: one that switches its telephone alone leaves it
+ *  on, and one that opens a list waits for a person's choice there. */
 export function hasPowerKey(face: Pick<Face, "functions" | "power_key">): boolean {
   return powerKeyOf(face) === "phone";
 }

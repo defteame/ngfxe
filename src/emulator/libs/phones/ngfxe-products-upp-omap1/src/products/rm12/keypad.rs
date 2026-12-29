@@ -27,7 +27,7 @@
 
 use ngfxe_desc::{
     EdgeSlot, Ev, Fact, Key, KeyEdge, KeyFunction, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad, NavKey,
-    PmicInput,
+    PmicInput, PowerKey,
 };
 
 /// An input of the modem's power chip named as a key.
@@ -173,9 +173,10 @@ pub(super) static KEYPAD: Keypad = Keypad {
     ),
     typing: None,
     start_hold_ms: Keypad::START_HOLD_MS,
-    power: Fact::Unknown(
-        "no run has held the key yet: the manual's system chapter describes a standby with the radio off and the \
-         programs kept, and which press leads there is not known",
+    power: Fact::c(
+        PowerKey::List,
+        "survey:7710 (the software, 4.10.0, in a run: the key opens a list, 'Profiles', whose 'Switch off!' ends the \
+         telephone and puts the display to sleep; the key held a second brings the desk back) [C:run]",
     ),
 };
 

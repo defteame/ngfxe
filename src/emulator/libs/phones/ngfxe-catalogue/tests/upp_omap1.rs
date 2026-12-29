@@ -350,8 +350,8 @@ fn its_lid_has_two_positions() {
 }
 
 /// Its power key switches the telephone alone, and only with the lid closed: the face says both, the key by its place
-/// in the key set. A phone of one processor is switched whole, and one that opens in one shape leaves no key
-/// unanswered. What the 7710's key switches is not known, and its face claims nothing of the telephone.
+/// in the key set. The 7710 and every phone of one processor are switched whole, and one that opens in one shape leaves
+/// no key unanswered.
 #[test]
 fn its_power_key_switches_the_telephone_with_the_lid_closed() {
     let face = board_face(&CATALOGUE, &ra2::RA2_R1).expect("a face");
@@ -369,7 +369,7 @@ fn its_power_key_switches_the_telephone_with_the_lid_closed() {
         assert_eq!(b.keys.power.value(), Some(PowerKey::Phone), "{}", b.id);
         assert!(b.poses.iter().all(|p| p.unanswered.is_empty()), "{}", b.id);
     }
-    assert_eq!(rm12::RM12_R1.keys.power.value(), None);
+    assert_eq!(rm12::RM12_R1.keys.power.value(), Some(PowerKey::List));
     let face = board_face(&CATALOGUE, &rm12::RM12_R1).expect("a face");
-    assert_eq!(face.power, PowerKey::Phone);
+    assert_eq!(face.power, PowerKey::List);
 }

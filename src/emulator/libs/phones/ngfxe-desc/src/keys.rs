@@ -575,7 +575,8 @@ pub struct Keypad {
     /// (`--power-hold`). A phone's software looks at the key once it has come up and switches itself off where it is
     /// up by then, as for a key touched by accident.
     pub start_hold_ms: Fact<u32>,
-    /// What the power key switches: the whole phone, or on a phone of two processors its telephone alone.
+    /// What the power key switches: the whole phone, by itself or through a list of the phone's own, or on a phone of
+    /// two processors its telephone alone.
     pub power: Fact<PowerKey>,
 }
 
@@ -587,6 +588,9 @@ pub enum PowerKey {
     /// Its telephone alone: the rest runs from the battery on, whether the telephone is on or off, and the modem says
     /// which it is.
     Telephone,
+    /// The whole phone, through a list of the phone's own that the key opens: a person switches the phone off there.
+    /// Held on a phone that is off, the key switches it on.
+    List,
 }
 impl FactValue for PowerKey {}
 

@@ -130,6 +130,7 @@ const fn power_of(p: ngfxe_catalogue::face::PowerKey) -> PowerKey {
     match p {
         ngfxe_catalogue::face::PowerKey::Phone => PowerKey::Phone,
         ngfxe_catalogue::face::PowerKey::Telephone => PowerKey::Telephone,
+        ngfxe_catalogue::face::PowerKey::List => PowerKey::List,
     }
 }
 
@@ -525,6 +526,7 @@ mod tests {
         for (power, word, left_out) in [
             (PowerKey::Phone, r#""phone""#, true),
             (PowerKey::Telephone, r#""telephone""#, false),
+            (PowerKey::List, r#""list""#, false),
         ] {
             let carried = super::power_of(power);
             assert_eq!(serde_json::to_string(&carried).expect("a word"), word);
