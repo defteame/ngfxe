@@ -427,6 +427,8 @@ pub(super) fn block_loop<B: C55xBus>(
     t.b.forget_fields(&[Field::BRC[l], Field::BRC_SEEN[l]]);
     let mut writes = written;
     writes.extend([Field::BRC[l], Field::BRC_SEEN[l]]);
+    // a verdict noted in the body is taken in it: none is left at the loop's end ([`super::bundle`]'s `verdict_after`)
+    let verdict = writes.contains(&Field::XCC);
     t.b.loop_begin(writes);
     loop_budget(t, rsa);
     let mut goes_on = Val::C(0);
@@ -456,6 +458,9 @@ pub(super) fn block_loop<B: C55xBus>(
         |_| {},
     );
     t.b.loop_end();
+    if verdict {
+        t.b.assume(Field::XCC, 0);
+    }
     t.b.assume(Field::LOOP_CTX, i64::from(after_ctx));
     t.b.assume(Field::IBQ0, i64::from(q_after[0]));
     t.b.assume(Field::IBQ1, i64::from(q_after[1]));

@@ -257,7 +257,17 @@ impl Tx {
     /// Whether the bundle may write a port after its one access, a read of another page's word
     /// ([`BusRules::PORT_BESIDE_READ`]).
     fn port_beside_read(&self) -> bool {
-        self.opts.bus.has(BusRules::PORT_BESIDE_READ) && self.bundle.io.far_read && self.bundle.io.accesses == 1
+        self.opts.bus.has(BusRules::PORT_BESIDE_READ) && self.one_far_read()
+    }
+
+    /// Whether the bundle's one bus access so far is a read of another page's word.
+    const fn one_far_read(&self) -> bool {
+        self.bundle.io.far_read && self.bundle.io.accesses == 1
+    }
+
+    /// The mark in a write's `at` that its bundle read another page's word before it ([`crate::READ_BESIDE`]), else 0.
+    pub(super) const fn beside_read(&self) -> u32 {
+        if self.bundle.io.far_read { crate::READ_BESIDE } else { 0 }
     }
 
     /// The guard a write to data word `a` takes: its page neither code nor slow; for runs apart
@@ -316,8 +326,9 @@ impl Tx {
             if self.bundle.io.inert {
                 return Ok(());
             }
+            let beside = self.opts.bus.has(BusRules::WORD_BESIDE_READ) && self.one_far_read();
             self.bundle.io.accesses += 1;
-            if self.bundle.io.accesses > 1 {
+            if self.bundle.io.accesses > 1 && !beside {
                 return Err(no("two bus accesses in one bundle (another page's word written)"));
             }
             let (a, v) = (self.b.copy(a), self.b.copy(v));

@@ -27,7 +27,8 @@
 //! 256-byte page's end (the interpreter trips). The bus waits on a waiting word's write as on its read, through its
 //! ports and its interpreter's path alike. A block may write a far word only where no decoded code lies in its page or
 //! within 64 bytes before it: the islands' words stay the interpreter's (its write drops the decoded bundles over them,
-//! and trips), and every count, the tripwires' too, must agree.
+//! and trips), and every count, the tripwires' too, must agree. With `BusRules::WORD_BESIDE_READ` a move between two
+//! such words runs in a block too, its read taken back where the write is refused.
 //!
 //! **I/O at a block-repeat loop's end**: loops whose last bundle reaches the far page or the I/O space (a far word
 //! written or read, a long word read, a port read or written), repeated by a single repeat there (one level; two levels
@@ -103,7 +104,17 @@ enum World {
     Far,
     Ports,
     Writes,
+    /// [`World::Writes`] with moves between two far words ([`BusRules::WORD_BESIDE_READ`]), now and then near the
+    /// islands' code.
+    Moves,
     LoopEnd,
+}
+
+impl World {
+    /// Whether the loop writes far words and rewrites the islands.
+    const fn writes(self) -> bool {
+        matches!(self, World::Writes | World::Moves)
+    }
 }
 
 /// The machine's step and the bus's counts, which a block's ports share with the bus: compared after every run.
@@ -258,6 +269,8 @@ struct Seen {
     code_writes: u64,
     /// Ports read or written.
     ports: u64,
+    /// Reads taken back as the write beside them was refused.
+    taken_back: u64,
 }
 
 /// The bus: the internal RAM (page 0, the program in it), the machine's state, what blocks' ports did, the pc an offer
@@ -361,6 +374,7 @@ impl Ram for FarBus {
             entry: self.entry,
             plain: &self.plain,
             asked: false,
+            wait: 0,
         };
         f(&mut self.ram, &mut ports);
     }
@@ -380,6 +394,8 @@ struct FarPorts<'a> {
     entry: u32,
     plain: &'a [u32],
     asked: bool,
+    /// The last word read's wait, taken back with it.
+    wait: u64,
 }
 
 impl FarPorts<'_> {
@@ -428,12 +444,21 @@ impl Ports for FarPorts<'_> {
         if self.entry != u32::MAX && at != self.entry && self.plain.contains(&at) {
             self.seen.past += 1;
         }
+        let before = self.far.wait;
         let v = self.far.read(w);
+        self.wait = self.far.wait - before;
         (v, self.done(Far::waits(w)))
     }
 
-    fn data_write(&mut self, word: u32, value: u16, _: u32) -> Access {
+    fn take_back(&mut self) {
+        self.seen.taken_back += 1;
+        self.far.reads -= 1;
+        self.far.wait -= core::mem::take(&mut self.wait);
+    }
+
+    fn data_write(&mut self, word: u32, value: u16, at: u32) -> Access {
         self.asked = false;
+        assert_eq!(at >> 24, 0, "an instruction's address");
         let w = word & 0x7F_FFFF;
         if Far::apart(w) {
             self.seen.refused += 1;
@@ -696,20 +721,31 @@ fn loop_end_main(rng: &mut Rng) -> (Vec<u8>, Vec<u32>) {
 /// reads' pcs.
 fn far_main(rng: &mut Rng, world: World) -> (Vec<u8>, Vec<u32>) {
     let mut p = Prog::default();
-    let page = if world == World::Writes { 0x41 } else { rng.pick(&PAGES) };
+    let page = match world {
+        // the islands' page now and then
+        World::Moves if rng.chance(1, 2) => 0x43,
+        World::Writes | World::Moves => 0x41,
+        _ => rng.pick(&PAGES),
+    };
     p.ins(MDP67_K7, &[(b'k', page)]);
     let head = p.bytes.len() as i32;
-    p.ins(MOV_K16, &[(b'K', 0x1000 + rng.below(0xE000) as u32), (b'D', 8 + 6)]);
+    // between the islands, within a fetch's reach of A or not, where the page is theirs
+    let a6 = if world == World::Moves && rng.chance(1, 2) {
+        0x180 + rng.below(0x40)
+    } else {
+        0x1000 + rng.below(0xE000)
+    };
+    p.ins(MOV_K16, &[(b'K', a6 as u32), (b'D', 8 + 6)]);
     let a7 = (0x1000 + rng.below(0xE000) as u32) & !1 | rng.below(2) as u32;
     p.ins(MOV_K16, &[(b'K', a7), (b'D', 8 + 7)]);
     p.ins(MOV_K16, &[(b'K', STORES + rng.below(0x100) as u32), (b'D', 8 + 2)]);
     // island A called first at each iteration: its code is decoded before any store rewrites it
-    if world == World::Writes {
+    if world.writes() {
         p.ins(CALL_P24, &[(b'P', ISLAND_A)]);
     }
     for _ in 0..6 + rng.below(7) {
-        if world == World::Writes && rng.chance(1, 2) {
-            match rng.below(6) {
+        if world.writes() && rng.chance(1, 2) {
+            match rng.below(if world == World::Moves { 12 } else { 6 }) {
                 // a store to page 0x41
                 0 | 1 => p.ins(
                     STORE,
@@ -798,7 +834,8 @@ struct Tally {
 
 /// The dispatcher of case `k` over `exec`: run-ahead's budget in cycles, a port access in a block's first bundle
 /// only, another page's words read past it and as long words; waited ends taken in the block where `waits`.
-fn translator<E: Executor<C55x>>(k: u32, exec: E, waits: bool) -> Dispatcher<E> {
+fn translator<E: Executor<C55x>>(world: World, k: u32, exec: E, waits: bool) -> Dispatcher<E> {
+    let bus = if waits { BusRules::ALL } else { BusRules::FAR_READS };
     let o = DispatchOptions {
         hot: 1 + k % 2,
         chain: k % 4 != 1,
@@ -808,7 +845,11 @@ fn translator<E: Executor<C55x>>(k: u32, exec: E, waits: bool) -> Dispatcher<E> 
             io: IoMode::FirstBundle,
             resumes: !k.is_multiple_of(5),
             link_rechecks: k / 3 % 2 == 1,
-            bus: if waits { BusRules::ALL } else { BusRules::FAR_READS },
+            bus: if world == World::Moves {
+                bus.with(BusRules::WORD_BESIDE_READ)
+            } else {
+                bus
+            },
             ..FrontOptions::default()
         },
         ..DispatchOptions::default()
@@ -878,13 +919,13 @@ fn far_case<E: Executor<C55x>>(world: World, seed: u64, k: u32, runs: u32, exec:
         entry: u32::MAX,
         plain,
     };
-    if world == World::Writes {
+    if world.writes() {
         for &(w, v) in &islands {
             ba.far.store(w, v);
         }
     }
     let mut bb = ba.clone();
-    let mut xl = translator(k, exec, waits);
+    let mut xl = translator(world, k, exec, waits);
     let one = !xl.opts.chain;
     let mut runs_rng = Rng::new(cs ^ 0x5EED_0FA2);
     let mut coin = Coin {
@@ -972,6 +1013,7 @@ fn far_case<E: Executor<C55x>>(world: World, seed: u64, k: u32, runs: u32, exec:
     t.seen.code_writes += s.code_writes;
     t.code_writes += ba.far.code_writes;
     t.seen.ports += s.ports;
+    t.seen.taken_back += s.taken_back;
     t.io_at_end += xl
         .stats()
         .why
@@ -1121,8 +1163,8 @@ fn waited_ends_go_on_in_blocks_on_the_desktop_executor() {
 fn writes_in_blocks(what: &str, t: &Tally) {
     let said = format!(
         "xlat_synth far {what}: {} cases ({} stopped), {} runs ({} held), {} instructions, {} bundles in blocks; in \
-         blocks {} far words written ({} of them an island's code), {} read; the interpreter's writes of the islands \
-         {}; {} mismatches",
+         blocks {} far words written ({} of them an island's code), {} read, {} of these taken back; the \
+         interpreter's writes of the islands {}; {} mismatches",
         t.cases,
         t.stopped,
         t.runs,
@@ -1132,6 +1174,7 @@ fn writes_in_blocks(what: &str, t: &Tally) {
         t.seen.writes,
         t.seen.code_writes,
         t.seen.words + t.seen.longs,
+        t.seen.taken_back,
         t.code_writes,
         t.mismatches.len()
     );
@@ -1155,6 +1198,30 @@ fn far_writes_run_in_blocks_exactly() {
         far_case(World::Writes, 0xFA2_0005, k, 300, Safe::new(), true, &mut t);
     }
     writes_in_blocks("far writes, the safe executor", &t);
+}
+
+/// Words moved from far to far in one bundle ([`BusRules::WORD_BESIDE_READ`]), over the safe executor and the
+/// desktop's: a write the bus or the decoded code near it refuses takes its read back.
+#[test]
+fn far_words_move_to_far_words_in_blocks_exactly() {
+    let (mut safe, mut desktop) = (Tally::default(), Tally::default());
+    for k in 0..96 {
+        far_case(World::Moves, 0xFA2_0009, k, 300, Safe::new(), true, &mut safe);
+    }
+    for k in 0..64 {
+        far_case(World::Moves, 0xFA2_000A, k, 300, native(), true, &mut desktop);
+    }
+    for (what, t) in [
+        ("far moves, the safe executor", &safe),
+        ("far moves, the desktop executor", &desktop),
+    ] {
+        writes_in_blocks(what, t);
+        assert!(
+            t.seen.taken_back > 100,
+            "too few reads taken back: {}",
+            t.seen.taken_back
+        );
+    }
 }
 
 /// Exact; the I/O at loops' ends in blocks: no repeat refused there, far words and ports reached in blocks, steps

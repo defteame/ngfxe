@@ -224,13 +224,14 @@ pub(super) fn assume_key(t: &mut Tx) {
     t.b.assume(Field::IBQ1, i64::from(ibq[1]));
 }
 
-/// **A roll-back point** ([`Tx::save_point`], [`Tx::roll`]): the builder's checkpoint and the bundles, instructions and
-/// rows counted there.
+/// **A roll-back point** ([`Tx::save_point`], [`Tx::roll`]): the builder's checkpoint, the bundles, instructions and rows
+/// counted there, and the standalone verdict pending there.
 pub(super) struct SavePoint {
     cp: ngfxe_xlat::build::Checkpoint<COUNT>,
     bundles: u32,
     instrs: u64,
     rows: usize,
+    xcc_next: Option<(Val, bool)>,
 }
 
 impl Tx {
@@ -241,16 +242,19 @@ impl Tx {
             bundles: self.bundles,
             instrs: self.instrs,
             rows: self.rows.len(),
+            xcc_next: self.xcc_next,
         }
     }
 
     /// The builder and the counters rolled back to `sp`, between two bundles: the writes a refused bundle's members hold
-    /// go too, for a read would find them ([`Tx::rd`]).
+    /// go too, for a read would find them ([`Tx::rd`]), and so does a verdict noted since, which the next bundle would
+    /// take; one that `sp` had pending is pending again.
     pub(super) fn roll(&mut self, sp: &SavePoint) {
         self.b.rollback(&sp.cp);
         self.m.clear();
         self.cur = 0;
         self.pre_view.clear();
+        self.xcc_next = sp.xcc_next;
         (self.bundles, self.instrs) = (sp.bundles, sp.instrs);
         self.rows.truncate(sp.rows);
         let b = self.bundles;

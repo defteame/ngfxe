@@ -185,11 +185,20 @@ impl BusRules {
     /// and the pointers' steps where `RPTCC`'s condition no longer holds, for a bundle that does no more than that. Off
     /// by default: the block leaves before that pass, and the interpreter makes it.
     pub const FAILING_PASS: BusRules = BusRules(64);
+    /// **Another page's word written beside one read** (`MOV Xmem, Ymem` between two such words), with
+    /// [`BusRules::FAR_WRITES`]: the read first, the write at the commit, as the interpreter does them. The write's
+    /// refusal then takes the read back ([`crate::Ports::take_back`]). Off by default: such a bundle is the
+    /// interpreter's.
+    pub const WORD_BESIDE_READ: BusRules = BusRules(128);
     /// Every rule both of TIKU's DSPs take (not [`BusRules::PRIVATE_RUNS`], the C-DSP's alone).
     pub const ALL: BusRules = BusRules(7);
     /// Every rule there is: the bits [`BusRules::from_bits`] takes.
-    const KNOWN: u8 =
-        Self::ALL.0 | Self::PRIVATE_RUNS.0 | Self::PLAIN_FETCH.0 | Self::PORT_BESIDE_READ.0 | Self::FAILING_PASS.0;
+    const KNOWN: u8 = Self::ALL.0
+        | Self::PRIVATE_RUNS.0
+        | Self::PLAIN_FETCH.0
+        | Self::PORT_BESIDE_READ.0
+        | Self::FAILING_PASS.0
+        | Self::WORD_BESIDE_READ.0;
 
     /// This and `other`'s rules.
     #[must_use]
@@ -212,7 +221,7 @@ impl BusRules {
     /// The rules of `bits`; `None` where a bit names none.
     #[must_use]
     pub const fn from_bits(bits: u8) -> Option<BusRules> {
-        if bits & !Self::KNOWN == 0 {
+        if bits | Self::KNOWN == Self::KNOWN {
             Some(BusRules(bits))
         } else {
             None
@@ -313,7 +322,7 @@ mod tests {
         assert_eq!(known, 2);
     }
 
-    /// **Every combination of the rules read back from its bits**; a bit past them names none.
+    /// **Every combination of the rules read back from its bits**; every bit names a rule.
     #[test]
     fn the_bus_rules_read_back_from_their_bits() {
         let every = BusRules::ALL.with(BusRules::PRIVATE_RUNS);
@@ -326,9 +335,10 @@ mod tests {
         assert!(!every.has(BusRules::PORT_BESIDE_READ));
         assert_eq!(BusRules::from_bits(64), Some(BusRules::FAILING_PASS));
         assert!(!every.has(BusRules::FAILING_PASS));
+        assert_eq!(BusRules::from_bits(128), Some(BusRules::WORD_BESIDE_READ));
+        assert!(!every.has(BusRules::WORD_BESIDE_READ));
         for byte in 0..=u8::MAX {
-            let valid = (byte < 128).then_some(byte);
-            assert_eq!(BusRules::from_bits(byte).map(BusRules::bits), valid, "{byte:#x}");
+            assert_eq!(BusRules::from_bits(byte).map(BusRules::bits), Some(byte), "{byte:#x}");
         }
     }
 }

@@ -141,10 +141,15 @@ impl<R: Geometry> Guest for C55x<R> {
     #[inline]
     fn far_write(fr: &mut Frame<R>, p: &mut (dyn Ports + '_), word: i64, value: i64, at: u32) -> Access {
         let w = word as u32 & 0x7F_FFFF;
-        if fr.guest.far_code_near(w) {
-            return Access::Refused;
+        let done = if fr.guest.far_code_near(w) {
+            Access::Refused
+        } else {
+            p.data_write(w, value as u16, at & !READ_BESIDE)
+        };
+        if at & READ_BESIDE != 0 && done == Access::Refused {
+            p.take_back();
         }
-        p.data_write(w, value as u16, at)
+        done
     }
 
     #[inline]
@@ -169,8 +174,8 @@ impl<R: Geometry> Guest for C55x<R> {
     }
 }
 
-/// In a port write's `at`: its bundle read another page's word just before ([`Ports::write`]). An instruction's address
-/// has 24 bits.
+/// In a write's `at`: its bundle read another page's word just before. A port's write is given it ([`Ports::write`]); a
+/// far word's is not, the guest takes the read back itself ([`Ports::take_back`]). An instruction's address has 24 bits.
 pub const READ_BESIDE: u32 = 1 << 31;
 
 /// The I/O space a block reaches through its executor (the bus's ports); `at` is the instruction's address. A refused
@@ -204,6 +209,10 @@ pub trait Ports {
         let _ = (word, value, at);
         Access::Refused
     }
+    /// The last data read taken back, its count and its wait, as if it had not been made: a far word's write refused
+    /// beside it ([`crate::front::BusRules::WORD_BESIDE_READ`]), the interpreter making the bundle again. A bus under
+    /// that rule has it; nothing by default.
+    fn take_back(&mut self) {}
     /// The instruction cache's burst configuration (`C55xBus::cache_burst`); 0 by default.
     fn cache_burst(&mut self) -> u8 {
         0

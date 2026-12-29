@@ -158,7 +158,7 @@ fn commit_inner<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, two: bool, lc: i64) -> T
     for (p, v) in ports {
         let ok = t.b.var();
         // refused, it takes back what the bundle read
-        let beside = if t.bundle.io.far_read { crate::READ_BESIDE } else { 0 };
+        let beside = t.beside_read();
         let at = t.op_pc | beside;
         t.b.emit(ngfxe_xlat::ir::Inst::PortWrite {
             ok,
@@ -176,7 +176,7 @@ fn commit_inner<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, two: bool, lc: i64) -> T
             .collect();
     for (a, v) in fars {
         let ok = t.b.var();
-        let at = t.op_pc;
+        let at = t.op_pc | t.beside_read();
         t.b.emit(ngfxe_xlat::ir::Inst::FarWrite {
             ok,
             word: a,
@@ -357,15 +357,18 @@ fn commit_inner<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, two: bool, lc: i64) -> T
             return Err(no("a flow change inside a block repeat"));
         };
         let at_end = t.bundle.loop_last.is_some();
-        if pair.is_some_and(|b| b.row().flow != Flow::Seq)
-            || (at_end && (bd.a.row().flow != Flow::CondJump || matches!(j.cond, Val::C(c) if c != 0)))
+        // the pair's member that changes the flow: on revision 2 a branch may be the second
+        let second = pair.map_or(Flow::Seq, |b| b.row().flow);
+        let flow = if second == Flow::Seq { bd.a.row().flow } else { second };
+        if (second != Flow::Seq && !(t.rev2() && matches!(second, Flow::Jump | Flow::CondJump)))
+            || (at_end && (flow != Flow::CondJump || matches!(j.cond, Val::C(c) if c != 0)))
         {
             return Err(no("a flow change at a loop's end"));
         }
         // a call (`flow::save_return`): the loop context saved with the return and cleared, the levels left running
         // for the return to restore; the callee runs outside them
-        let call = matches!(bd.a.row().flow, Flow::Call | Flow::CondCall) && t.calls_in_loops();
-        if !call && !matches!(bd.a.row().flow, Flow::Jump | Flow::CondJump) {
+        let call = matches!(flow, Flow::Call | Flow::CondCall) && t.calls_in_loops();
+        if !call && !matches!(flow, Flow::Jump | Flow::CondJump) {
             return Err(no("a call or return inside a block repeat"));
         }
         let active = if call {

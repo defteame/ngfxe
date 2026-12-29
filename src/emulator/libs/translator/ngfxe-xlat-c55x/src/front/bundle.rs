@@ -102,12 +102,18 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
         return Err(no(COPR_XCC));
     }
     // a conditional execution in the bundle: a lone XCC/XCCPART, or a 0x9E one as the pair's second (the gate's
-    // verdict on the first); a 0x9F one as the pair's second is the interpreter's (its verdict, for the bundle after
-    // the pair, then enters the next block as a standalone XCC's does)
+    // verdict on the first); a 0x9F one as the pair's second decides for the bundle after the pair
+    // ([`verdict_after`]), on the Lead3 the interpreter's (its verdict then enters the next block as a standalone XCC's
+    // does)
     let lone_xcc = bd.b().is_none() && core_x::is_xcc(&bd.a);
     let xcc = match bd.b() {
         Some(b) if bd.xcc && core_x::is_xcc(b) && b.insn.head() == 0x9E && !core_x::is_xcc(&bd.a) => Some(b),
-        Some(b) if bd.xcc && core_x::is_xcc(b) && b.insn.head() == 0x9F => return Err(no(XCC_9F)),
+        Some(b) if bd.xcc && core_x::is_xcc(b) && b.insn.head() == 0x9F => {
+            if !t.rev2() {
+                return Err(no(XCC_9F));
+            }
+            None
+        }
         _ if bd.xcc && !lone_xcc => return Err(no("a conditional execution the translator does not take")),
         _ => None,
     };
@@ -234,6 +240,9 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
         // the XCC row itself: nothing (`xcc::row` in a pair)
         return commit(t, bd, true, lc);
     }
+    if let Some(b) = pair.filter(|_| bd.xcc) {
+        return verdict_after(t, bd, b, lc);
+    }
     if let Some(b) = pair {
         if core_x::address_phase_only(b) {
             // `run_pair`'s b_first: the second runs first
@@ -248,8 +257,15 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
         {
             // a push's or a pop's second moves SP in the address phase: the first's execute phase reads the moved SP,
             // its addresses the SP before the pair
-            if both || t.key.stack == StackMode::Single32 {
+            if (both && !t.rev2()) || t.key.stack == StackMode::Single32 {
                 return Err(no("a second that moves both stacks"));
+            }
+            if both {
+                let ssp = t.rd(Field::SSP);
+                let n = t.b.add(ssp, Val::C(i64::from(d)));
+                let n = t.b.zext(n, 16);
+                let n = t.b.copy(n);
+                t.m[0].view.push((Field::SSP, n));
             }
             let sp = t.rd(Field::SP);
             let n = t.b.add(sp, Val::C(i64::from(d)));
@@ -468,6 +484,37 @@ fn brc_load_under(t: &mut Tx, c: Val, part: bool) -> Translated<()> {
         t.bundle.brc_when = Some(t.b.copy(c));
     }
     Ok(())
+}
+
+/// A pair whose second is an `XCC`/`XCCPART` with head `0x9F` (`xcc::gate`, the delta register's `L3-XCC-9F`): its
+/// condition on the registers the pair starts from, its verdict for the bundle after the pair, as a standalone
+/// `0x96`'s ([`xcc_alone`]); the first runs whatever the condition. Revision 2's. As a loop's last bundle the
+/// interpreter stops.
+fn verdict_after<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, xb: &Op<B>, lc: i64) -> Translated<Next> {
+    if t.bundle.loop_last.is_some() || !t.pre_view.is_empty() {
+        return Err(no(XCC_9F));
+    }
+    if core_x::is_xcc(&bd.a) || core_x::row_flags(bd.a.row) & core_x::CONTROL != 0 {
+        return Err(no(
+            "an XCC beside a program-control instruction (the interpreter stops)",
+        ));
+    }
+    let code = xb.f(b'C') & 0x7F;
+    if matches!(core_x::Cond::decode(code), core_x::Cond::Overflow(..)) {
+        return Err(no("XCC on an overflow flag"));
+    }
+    let part = core_x::is_xcc_part(xb);
+    let c = rows::cond(t, code)?;
+    let c = t.b.copy(c);
+    row_checked(t, &bd.a)?;
+    if t.bundle.end_after {
+        return Err(no("an XCC beside an instruction that ends its block"));
+    }
+    let v = t.b.select(c, Val::C(1), Val::C(if part { 3 } else { 2 }));
+    t.wr(Field::XCC, v);
+    let next = commit(t, bd, true, lc)?;
+    t.xcc_next = Some((c, part));
+    Ok(next)
 }
 
 /// A lone `XCC`/`XCCPART` (`xcc::row`): a standalone `0x96` notes its verdict for the next bundle (`FlowState::xcc`:

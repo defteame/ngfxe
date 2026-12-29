@@ -366,10 +366,11 @@ fn put_opts(o: &mut Out<'_>, f: &front::FrontOptions) {
     #[cfg(feature = "copr")]
     o.u8(u8::from(f.slow_pages) | (f.pages - 1) << 1 | u8::from(f.link_rechecks) << 2 | u8::from(f.copr) << 3 | rules);
     // the flags' byte is full: the plain fetches are the I/O byte's bit 7, the ports written beside a far read its bit 6,
-    // a conditional repeat's failing pass its bit 5
+    // a conditional repeat's failing pass its bit 5, a far word written beside a far read its bit 4
     o.u8(u8::from(f.bus.has(front::BusRules::PLAIN_FETCH)) << 7
         | u8::from(f.bus.has(front::BusRules::PORT_BESIDE_READ)) << 6
         | u8::from(f.bus.has(front::BusRules::FAILING_PASS)) << 5
+        | u8::from(f.bus.has(front::BusRules::WORD_BESIDE_READ)) << 4
         | match f.io {
             IoMode::Never => 0,
             IoMode::FirstBundle => 1,
@@ -411,12 +412,13 @@ fn get_opts(i: &mut In<'_>) -> Got<front::FrontOptions> {
         (0x80, front::BusRules::PLAIN_FETCH),
         (0x40, front::BusRules::PORT_BESIDE_READ),
         (0x20, front::BusRules::FAILING_PASS),
+        (0x10, front::BusRules::WORD_BESIDE_READ),
     ] {
         if mode & bit != 0 {
             bus = bus.with(rule);
         }
     }
-    let io = match mode & 0x1F {
+    let io = match mode & 0x0F {
         0 => IoMode::Never,
         1 => IoMode::FirstBundle,
         2 => IoMode::Any,
@@ -754,7 +756,8 @@ mod tests {
                     .with(front::BusRules::PRIVATE_RUNS)
                     .with(front::BusRules::PLAIN_FETCH)
                     .with(front::BusRules::PORT_BESIDE_READ)
-                    .with(front::BusRules::FAILING_PASS),
+                    .with(front::BusRules::FAILING_PASS)
+                    .with(front::BusRules::WORD_BESIDE_READ),
                 ..front::FrontOptions::default()
             },
             snap: busy_regs(),

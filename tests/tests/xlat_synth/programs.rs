@@ -415,6 +415,179 @@ fn counted_if(rng: &mut Rng, k: u8) -> Vec<u8> {
     vec![0x16, k >> 4, k << 4 | 9, 0x9E, cond]
 }
 
+/// One bundle of [`pair_main`]'s: its bytes, and where its second is a branch the bundle it goes to.
+struct Step {
+    bytes: Vec<u8>,
+    to: Option<usize>,
+}
+
+/// The parts [`pair_main`] draws from: the first of a pair, a bundle alone, and a condition.
+struct PairParts<'a> {
+    dec: &'a Decoder,
+    rows: Vec<u16>,
+}
+
+impl PairParts<'_> {
+    fn enc(&self, r: u16, v: &[u32]) -> Vec<u8> {
+        ngfxe_c55x_ref::encode::encode(self.dec, r, v).unwrap()
+    }
+
+    /// A row's bytes, at most `most` of them.
+    fn one(&self, rng: &mut Rng, most: usize) -> Vec<u8> {
+        loop {
+            let r = rng.pick(&self.rows);
+            let x = synth::insn_sane(rng, self.dec, r, 0, indirect_byte);
+            if x.len() <= most {
+                return x;
+            }
+        }
+    }
+
+    /// A pair's first of at most `most` bytes: any row, a small register counted down, or a stack pointer read
+    /// (`MOV XSP, XARn`, `MOV XSSP, XARn`).
+    fn first(&self, rng: &mut Rng, most: usize) -> Vec<u8> {
+        match rng.below(8) {
+            0 | 1 => vec![0x42, 0x10 | rng.below(8) as u8],
+            2 => vec![0x90, (4 + rng.below(2) as u8) << 4 | (8 + rng.below(8) as u8)],
+            _ => self.one(rng, most),
+        }
+    }
+
+    /// A condition's code: a register against 0 (the accumulators and the temporaries mostly), TC1, TC2 or CARRY.
+    fn cond(rng: &mut Rng) -> u8 {
+        if rng.chance(1, 4) {
+            rng.pick(&[0x64, 0x65, 0x66, 0x74, 0x75, 0x76])
+        } else {
+            let of = if rng.chance(3, 4) { 8 } else { 16 };
+            (rng.below(6) as u8) << 4 | rng.below(of) as u8
+        }
+    }
+
+    /// `n` bundles, `inside` a block repeat: pairs whose second is a branch to one of them or past them (in a `local`
+    /// loop forward and inside, nearly always), an `XCC` for the bundle after, or a push or a pop of both stacks, among
+    /// instructions alone. The bytes, and the last bundle's offset.
+    fn bundles(&self, rng: &mut Rng, n: usize, inside: bool, local: bool) -> (Vec<u8>, usize) {
+        let mut steps: Vec<Step> = Vec::new();
+        for i in 0..n {
+            let mut to = None;
+            let bytes = match rng.below(8) {
+                0 | 1 if i + 1 < n || !local => {
+                    let ahead = i + 1 + rng.below((n - i) as u64) as usize;
+                    let there = if local {
+                        ahead.min(n - 1)
+                    } else if inside && rng.chance(1, 6) {
+                        rng.below(n as u64) as usize
+                    } else {
+                        ahead
+                    };
+                    to = Some(if local && rng.chance(1, 16) { n } else { there });
+                    let mut x = self.first(rng, 3);
+                    if rng.chance(1, 6) && !local {
+                        x.extend([0x07, 0, 0]);
+                    } else {
+                        x.extend([0x05, Self::cond(rng), 0]);
+                    }
+                    x
+                }
+                2 | 3 if i + 1 < n || !inside => {
+                    let mut x = self.first(rng, 4);
+                    x.extend([0x9F, (rng.bits(1) as u8) << 7 | Self::cond(rng)]);
+                    x
+                }
+                4 => {
+                    let mut x = self.first(rng, 4);
+                    let reg = if rng.chance(1, 2) {
+                        rng.below(4)
+                    } else {
+                        8 + rng.below(8)
+                    } as u8;
+                    x.extend([0x51, reg << 4 | if rng.chance(1, 2) { 5 } else { 4 }]);
+                    x
+                }
+                5 => self.first(rng, 6),
+                _ => self.one(rng, 6),
+            };
+            steps.push(Step { bytes, to });
+        }
+        let mut at = vec![0i32];
+        for s in &steps {
+            at.push(at[at.len() - 1] + s.bytes.len() as i32);
+        }
+        for (i, s) in steps.iter_mut().enumerate() {
+            let Some(to) = s.to else { continue };
+            let by = at[to] - at[i + 1];
+            let len = s.bytes.len();
+            if s.bytes[len - 3] == 0x07 {
+                s.bytes[len - 2] = (by >> 8) as u8;
+            }
+            s.bytes[len - 1] = by as u8;
+        }
+        let last = at[n - 1] as usize;
+        (steps.into_iter().flat_map(|s| s.bytes).collect(), last)
+    }
+
+    /// A block repeat over some of them: `BRC0 = #k`, then `localrepeat` or `blockrepeat`; now and then another inside
+    /// it, on BRC1.
+    fn repeat(&self, rng: &mut Rng) -> Vec<u8> {
+        let local = rng.chance(1, 2);
+        let over = |rng: &mut Rng, local: bool| {
+            let n = 1 + rng.below(6) as usize;
+            let (b, last) = self.bundles(rng, n, true, local);
+            let head = if local && last < 0x40 {
+                self.enc(97, &[0, last as u32])
+            } else {
+                self.enc(7, &[0, last as u32])
+            };
+            [head, b].concat()
+        };
+        let mut x = self.enc(48, &[0, rng.below(12) as u32]);
+        if rng.chance(1, 4) {
+            // BRC1 = #k; the outer: a bundle, the inner loop, a bundle
+            let k = rng.below(4) as u8;
+            x.extend([0x16, k >> 4, k << 4 | 0xA]);
+            let (mut b, _) = self.bundles(rng, 1, false, false);
+            b.extend(over(rng, local));
+            let last = b.len();
+            b.extend(self.one(rng, 6));
+            x.extend(self.enc(7, &[0, last as u32]));
+            x.extend(b);
+        } else {
+            x.extend(over(rng, local));
+        }
+        x
+    }
+}
+
+/// A main program of pairs whose second decides the flow, the bundle after them or both stacks: `BCC L8` and `B L16`,
+/// `XCC` and `XCCPART` with head `0x9F`, `PSHBOTH` and `POPBOTH`, beside any row, in local and external block repeats,
+/// at their ends and outside; small counts in the registers their conditions ask; then back to its start.
+pub(super) fn pair_main(rng: &mut Rng, dec: &Decoder, model: RefModel) -> Vec<u8> {
+    let syn = |r: u16| ngfxe_c55x_ref::table::row(r).map_or("", |x| x.syn);
+    let rows = synth::plain_rows(model)
+        .into_iter()
+        .filter(|&r| {
+            !ngfxe_c55x_ref::model::machine::uses_stack(r)
+                && !["port", "delay", "byte"].iter().any(|w| syn(r).contains(w))
+        })
+        .collect();
+    let parts = PairParts { dec, rows };
+    let mut main = Vec::new();
+    for _ in 0..4 {
+        // MOV #k4, dst: a count for the conditions
+        for _ in 0..2 {
+            main.extend([0x3C, (rng.bits(4) as u8) << 4 | rng.below(8) as u8]);
+        }
+        if rng.chance(1, 4) {
+            let n = 2 + rng.below(4) as usize;
+            main.extend(parts.bundles(rng, n, false, false).0);
+        } else {
+            main.extend(parts.repeat(rng));
+        }
+        main.extend(parts.one(rng, 6));
+    }
+    back_to_the_top(&|r, v| parts.enc(r, v), main)
+}
+
 /// `main`, then `goto L16` back to its first byte.
 fn back_to_the_top(enc: &dyn Fn(u16, &[u32]) -> Vec<u8>, mut main: Vec<u8>) -> Vec<u8> {
     let at = synth::CODE + main.len() as u32;

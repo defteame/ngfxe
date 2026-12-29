@@ -155,6 +155,40 @@ fn rings_run_as_interpreted() {
     assert!(t.translated_steps > 100_000, "too little ran translated: {t:?}");
 }
 
+/// Pairs whose second is a branch, an `XCC` for the bundle after them (`L3-XCC-9F`) or a push or a pop of both stacks, in
+/// block repeats and out of them: in blocks, each of them.
+#[test]
+fn seconds_that_decide_run_as_interpreted() {
+    let t = rev2(|| {
+        sum(
+            "pairs",
+            [
+                run_away(0x7829_0081, 1500, Shape::default(), Extra::Pairs, false, None, 500),
+                run_away(0x7829_0082, 1500, Shape::default(), Extra::Pairs, true, None, 500),
+            ],
+        )
+    });
+    let patterns: std::collections::BTreeSet<&str> = t
+        .rows
+        .iter()
+        .map(|r| ngfxe_isa_c55x::table::ROWS[usize::from(*r)].bits)
+        .collect();
+    for want in [
+        "0000010E xCCCCCCC LLLLLLLL",
+        "0000011E LLLLLLLL LLLLLLLL",
+        "0101000E XXXX0101",
+        "0101000E YYYY0100",
+    ] {
+        assert!(patterns.contains(want), "no block held {want}: {:?}", syntaxes(&t));
+    }
+    assert!(
+        patterns.iter().any(|p| p.starts_with("10011111")),
+        "no block held an XCC for the bundle after its pair: {:?}",
+        syntaxes(&t)
+    );
+    assert!(t.translated_steps > 100_000, "too little ran translated: {t:?}");
+}
+
 /// Loops of many iterations over pointers near the MMRs' end, a slow range and the program's own code.
 #[test]
 fn loops_run_as_interpreted() {
@@ -258,6 +292,7 @@ fn the_desktop_executor_and_the_wire_run_as_interpreted() {
             (0x7829_0066, 160, Extra::Ports, true, KINDS),
             (0x7829_0067, 160, Extra::None, true, KINDS),
             (0x7829_0069, 400, Extra::Rings, true, Shape::default()),
+            (0x7829_006A, 400, Extra::Pairs, true, Shape::default()),
         ]
         .into_iter()
         .enumerate()

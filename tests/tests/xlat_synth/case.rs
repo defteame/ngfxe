@@ -106,7 +106,7 @@ pub(super) fn one_case_over<R: Geometry, E: Executor<C55x<R>>>(
     let cs = case_seed(seed, &[0x71A7, u64::from(k)]);
     let mut rng = Rng::new(cs);
     // the filters' cases with C54CM off alone: revision 2's blocks run under no other
-    let c54 = rng.chance(1, 4) && !matches!(io, Extra::Filters | Extra::Rings);
+    let c54 = rng.chance(1, 4) && !matches!(io, Extra::Filters | Extra::Rings | Extra::Pairs);
     let prog = synth::program_shaped(&mut rng, &dec, cfg.model, 6, !c54, shape);
     // where the program starts when not at its first byte ([`call_main`]'s return site)
     let mut start = None;
@@ -138,6 +138,10 @@ pub(super) fn one_case_over<R: Geometry, E: Executor<C55x<R>>>(
         },
         Extra::Extended => synth::Program {
             main: xreg_main(&mut rng, &dec, cfg.model),
+            ..prog
+        },
+        Extra::Pairs => synth::Program {
+            main: pair_main(&mut rng, &dec, cfg.model),
             ..prog
         },
         Extra::None => prog,

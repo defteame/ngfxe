@@ -17,7 +17,7 @@
 mod away;
 
 use case::{check, one_case, one_case_over, run, run_away, run_away_wire, run_cache, run_io, run_with};
-use programs::{call_main, filter_main, flag_main, loop_main, page_main, port_main, rings, xreg_main};
+use programs::{call_main, filter_main, flag_main, loop_main, page_main, pair_main, port_main, rings, xreg_main};
 #[path = "xlat_synth/bus.rs"]
 mod bus;
 #[path = "xlat_synth/cache.rs"]
@@ -221,6 +221,9 @@ enum Extra {
     Rings,
     /// Revision 2's extended registers, moved, loaded and stored ([`xreg_main`]).
     Extended,
+    /// Pairs whose second is a branch, an `XCC` for the bundle after them or a push or pop of both stacks, in and out of
+    /// block repeats ([`pair_main`]).
+    Pairs,
 }
 
 /// An internal RAM past page 0 ([`WIDE`]): its data words, and the bytes of it lent to a block.
