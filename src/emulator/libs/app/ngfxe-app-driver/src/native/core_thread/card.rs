@@ -295,10 +295,13 @@ impl Core {
             return;
         }
         let (me, req) = (self.me.clone(), self.serving);
+        let dialogs = std::sync::Arc::clone(&self.dialogs);
         let spawned = std::thread::Builder::new()
             .name("ngfxe-card".to_owned())
             .spawn(move || {
-                let r = from_image(&card).and_then(|c| write_atomic(&to, &c.raw())).map(|()| to);
+                let r = from_image(&card)
+                    .and_then(|c| write_atomic(&to, &c.raw()))
+                    .and_then(|()| dialogs.written(&to));
                 let _ = me.send(In::CardSaved(name, r, req));
             });
         if spawned.is_err() {
@@ -307,12 +310,9 @@ impl Core {
     }
 
     /// *Save card image…*'s file written, or why not.
-    pub(super) fn card_saved(&mut self, name: String, r: Result<PathBuf, String>) {
+    pub(super) fn card_saved(&mut self, name: String, r: Result<String, String>) {
         match r {
-            Ok(p) => self.post(&Event::Saved {
-                name,
-                path: Some(p.display().to_string()),
-            }),
+            Ok(at) => self.post(&Event::Saved { name, path: Some(at) }),
             Err(e) => self.failed(format!("Save card image: {e}")),
         }
     }

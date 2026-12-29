@@ -18,8 +18,10 @@ pub enum Pick {
     File,
     /// Files, one or more.
     Files,
-    /// A folder.
+    /// A folder, for what it holds.
     Folder,
+    /// A folder files are written into.
+    Into,
     /// Where to write a file, this name proposed.
     Save(String),
 }
@@ -161,7 +163,7 @@ impl Ask {
     pub fn save_files(n: usize) -> Ask {
         Ask::new(
             &format!("Save {n} {}", if n == 1 { "file" } else { "files" }),
-            Pick::Folder,
+            Pick::Into,
         )
     }
 
@@ -169,13 +171,13 @@ impl Ask {
     /// folder they go into.
     #[must_use]
     pub fn save_as_files(name: &str) -> Ask {
-        Ask::new(&format!("Save {name}"), Pick::Folder)
+        Ask::new(&format!("Save {name}"), Pick::Into)
     }
 
     /// The dialog for *Export all content…*: the folder its own goes into.
     #[must_use]
     pub fn export_everything() -> Ask {
-        Ask::new("Export all content", Pick::Folder)
+        Ask::new("Export all content", Pick::Into)
     }
 
     /// The dialog for *Export all content…* as a zip: where it goes, `name` proposed.
@@ -196,6 +198,17 @@ pub trait Dialogs: Send + Sync + 'static {
     /// Shows `ask` and returns what the person chose: the paths picked, or the one to write (none: cancelled). Called
     /// on one of the core's threads; it may block until the dialog closes.
     fn ask(&self, ask: &Ask) -> Vec<PathBuf>;
+
+    /// What the core has written whole where [`Dialogs::ask`] said: the file ([`Pick::Save`]), one more beside it, or the
+    /// folder ([`Pick::Into`]) with its files in it. A shell whose answer was a place of its own takes it from there to
+    /// where the person wants it now. Where it is, in the person's words: its path, unless the shell says otherwise.
+    /// Called on one of the core's threads; it may take as long as the copy does.
+    ///
+    /// # Errors
+    /// Why it did not get there, in the person's words.
+    fn written(&self, path: &Path) -> Result<String, String> {
+        Ok(path.display().to_string())
+    }
 
     /// Opens a folder in the system's file manager (*Open folder*): the shell's to do, so a test's shell sees the
     /// request rather than a window opening.
@@ -240,5 +253,10 @@ mod tests {
         assert_eq!(e.pick, Pick::Save("AB-12 V 04.08.nor".to_owned()));
         assert_eq!(e.filters[0].1, ["nor"]);
         assert!(NoDialogs.ask(&a).is_empty());
+        // a folder that is read is not one that is written into
+        assert_eq!(Ask::save_files(3).pick, Pick::Into);
+        assert_eq!(Ask::export_everything().pick, Pick::Into);
+        // what was written is where it was written, for a shell that says nothing else
+        assert_eq!(NoDialogs.written(Path::new("p.zip")), Ok("p.zip".to_owned()));
     }
 }

@@ -243,6 +243,46 @@ pub(in crate::native) struct Import {
     beside: Vec<(PathBuf, PathBuf)>,
 }
 
+/// `file`, the app's own copy of what was picked, and the files `with` it, taken into a new folder of `under`: where it is
+/// now.
+fn kept_apart(under: &Path, file: &Path, with: &[&Path]) -> Result<PathBuf, String> {
+    let fresh = (1u32..)
+        .map(|n| under.join(n.to_string()))
+        .find(|d| !d.exists())
+        .unwrap_or_else(|| under.to_owned());
+    let taken = std::fs::create_dir_all(&fresh).and_then(|()| {
+        std::iter::once(&file).chain(with).try_for_each(|f| {
+            let to = fresh.join(name_of(f));
+            // one disk as a rule: a new name. Else a copy, and the shell clears what it copied for us
+            std::fs::rename(f, &to).or_else(|_| std::fs::copy(f, &to).map(|_| ()))
+        })
+    });
+    match taken {
+        Ok(()) => Ok(fresh.join(name_of(file))),
+        Err(e) => {
+            let _ = std::fs::remove_dir_all(&fresh);
+            Err(e.to_string())
+        }
+    }
+}
+
+/// The image among those kept under `under` ([`kept_apart`]) that `file` is byte for byte, under its name.
+fn same_image(under: &Path, file: &Path) -> Option<PathBuf> {
+    let len = std::fs::metadata(file).ok()?.len();
+    let name = name_of(file);
+    let mut bytes = None;
+    std::fs::read_dir(under).ok()?.flatten().find_map(|d| {
+        let at = d.path().join(&name);
+        if std::fs::metadata(&at).ok()?.len() != len {
+            return None;
+        }
+        if bytes.is_none() {
+            bytes = Some(std::fs::read(file).ok()?);
+        }
+        (std::fs::read(&at).ok() == bytes).then_some(at)
+    })
+}
+
 /// A file an import would list, judged from its bytes (`ngfxe_app_shell::intake`; `models`: the models ngfxe runs, read
 /// once per import): `Ok` for an image a phone ngfxe runs takes, else the file (`name`) left out and why (one larger
 /// than any image is not read).
@@ -616,8 +656,8 @@ impl Core {
             // a dialog given up answers nothing
             Asked::For(..) if paths.is_empty() => {}
             Asked::For(PickFor::Images | PickFor::Folder | PickFor::Instance, _) => self.import(&paths),
-            Asked::For(PickFor::Camera, _) => self.imported_file(ImportFor::Camera, &paths[0]),
-            Asked::For(PickFor::Mic, _) => self.imported_file(ImportFor::Mic, &paths[0]),
+            Asked::For(PickFor::Camera, _) => self.picked_input(ImportFor::Camera, &paths[0]),
+            Asked::For(PickFor::Mic, _) => self.picked_input(ImportFor::Mic, &paths[0]),
             Asked::For(PickFor::Snapshot, _) => {
                 let path = paths[0].display().to_string();
                 if self.phone.is_some() {
@@ -635,6 +675,18 @@ impl Core {
             }
             // a firmware package's files, or its folder, for a build: identified
             Asked::For(PickFor::Firmware | PickFor::FirmwareFolder, _) => self.firmware_files(paths),
+        }
+    }
+
+    /// A picture or a sound a dialog answered with, kept first where it is the app's own copy
+    /// ([`super::super::Options::owns_picks`]).
+    fn picked_input(&self, purpose: ImportFor, p: &Path) {
+        if !self.owns_picks {
+            return self.imported_file(purpose, p);
+        }
+        match kept_apart(&self.roots.media(), p, &[]) {
+            Ok(at) => self.imported_file(purpose, &at),
+            Err(e) => self.failed(format!("{}: {e}", name_of(p))),
         }
     }
 
@@ -807,7 +859,13 @@ impl Core {
         for ((p, name, _), verdict) in judge.iter().zip(verdicts) {
             match verdict {
                 Ok(()) => {
-                    let path = p.display().to_string();
+                    let path = match self.kept_image(p, &beside) {
+                        Ok(at) => at.display().to_string(),
+                        Err(e) => {
+                            report.left_out.push(LeftOut::new(name.clone(), e));
+                            continue;
+                        }
+                    };
                     // the same file listed already: said so, not counted as imported (an image is its file here)
                     if self.recent.has(&path, self.windows) {
                         report.notes.push(format!("{name} was already imported"));
@@ -847,6 +905,24 @@ impl Core {
             }
         }
         self.imported(report);
+    }
+
+    /// Where an image taken in is from now on, with what was picked `beside` it: where it lies, or, the app's own copy
+    /// ([`super::super::Options::owns_picks`]), in a folder it keeps, the one before it where it was taken in already.
+    fn kept_image(&self, p: &Path, beside: &[(PathBuf, PathBuf)]) -> Result<PathBuf, String> {
+        if !self.owns_picks {
+            return Ok(p.to_owned());
+        }
+        let own = self.roots.images();
+        if let Some(at) = same_image(&own, p) {
+            return Ok(at);
+        }
+        let with: Vec<&Path> = beside
+            .iter()
+            .filter(|(_, i)| i == p)
+            .map(|(m, _)| m.as_path())
+            .collect();
+        kept_apart(&own, p, &with)
     }
 
     /// An exported instance's zip (`crate::exported`, the web's rule): its phone folder written into `phones/` file by
@@ -1028,14 +1104,12 @@ impl Core {
         let written = self
             .copied_from(package)
             .and_then(|p| skinedit::export(&p))
-            .and_then(|bytes| folders::write_atomic(&to, &bytes));
+            .and_then(|bytes| folders::write_atomic(&to, &bytes))
+            .and_then(|()| self.dialogs.written(&to));
         match written {
-            Ok(()) => {
-                self.notice(Notice::info(format!("Exported: {} (the skin)", to.display())));
-                self.post(&Event::Saved {
-                    name,
-                    path: Some(to.display().to_string()),
-                });
+            Ok(at) => {
+                self.notice(Notice::info(format!("Exported: {at} (the skin)")));
+                self.post(&Event::Saved { name, path: Some(at) });
             }
             Err(e) => self.notice(Notice::error(format!("Export skin: {e}"))),
         }
@@ -1560,12 +1634,10 @@ impl Core {
         let written = match &from {
             CopyFrom::File(file) => folders::copy_atomic(file, &to),
             CopyFrom::Text(text) => folders::write_atomic(&to, text.as_bytes()),
-        };
+        }
+        .and_then(|()| self.dialogs.written(&to));
         match written {
-            Ok(()) => self.post(&Event::Saved {
-                name,
-                path: Some(to.display().to_string()),
-            }),
+            Ok(at) => self.post(&Event::Saved { name, path: Some(at) }),
             Err(e) => self.failed(format!("Save: {e}")),
         }
     }
@@ -1577,10 +1649,15 @@ impl Core {
             return;
         };
         let (me, req) = (self.me.clone(), self.serving);
+        let dialogs = std::sync::Arc::clone(&self.dialogs);
         let spawned = std::thread::Builder::new()
             .name("ngfxe-export-image".to_owned())
             .spawn(move || {
-                let r = from.write(&to).map(|beside| (to, beside));
+                let r = from.write(&to).and_then(|beside| {
+                    let at = dialogs.written(&to)?;
+                    beside.iter().try_for_each(|b| dialogs.written(b).map(|_| ()))?;
+                    Ok((at, beside))
+                });
                 let _ = me.send(In::ImageExported(name, r, req));
             });
         if spawned.is_err() {
@@ -1589,14 +1666,11 @@ impl Core {
     }
 
     /// *Export flash image…*'s files written (the image's, and those beside it), or why not.
-    pub(super) fn image_exported(&mut self, name: String, r: Result<(PathBuf, Vec<PathBuf>), String>) {
+    pub(super) fn image_exported(&mut self, name: String, r: Result<(String, Vec<PathBuf>), String>) {
         match r {
-            Ok((p, beside)) => {
-                self.notice(Notice::info(image_words(&p, &beside)));
-                self.post(&Event::Saved {
-                    name,
-                    path: Some(p.display().to_string()),
-                });
+            Ok((at, beside)) => {
+                self.notice(Notice::info(image_words(&at, &beside)));
+                self.post(&Event::Saved { name, path: Some(at) });
             }
             Err(e) => self.failed(format!("Export flash image: {e}")),
         }
@@ -1635,6 +1709,7 @@ impl Core {
             self.notice(Notice::error(crate::refusals::exported_older(now - since)));
         }
         let (me, req) = (self.me.clone(), self.serving);
+        let dialogs = std::sync::Arc::clone(&self.dialogs);
         let n = name.clone();
         let image = history.then(|| self.image_of(&dir)).flatten();
         let spawned = std::thread::Builder::new()
@@ -1652,7 +1727,7 @@ impl Core {
                         }
                         zip_folder(&dir, &to, history, &first)
                     })
-                    .map(|()| to);
+                    .and_then(|()| dialogs.written(&to));
                 let _ = me.send(In::Exported(n, r, req));
             });
         if spawned.is_err() {
@@ -1661,17 +1736,11 @@ impl Core {
     }
 
     /// *Export phone instance*'s zip written, or why not.
-    pub(super) fn exported(&mut self, name: String, r: Result<PathBuf, String>) {
+    pub(super) fn exported(&mut self, name: String, r: Result<String, String>) {
         match r {
-            Ok(p) => {
-                self.notice(Notice::info(format!(
-                    "Exported: {} (the phone's folder as a zip)",
-                    p.display()
-                )));
-                self.post(&Event::Saved {
-                    name,
-                    path: Some(p.display().to_string()),
-                });
+            Ok(at) => {
+                self.notice(Notice::info(format!("Exported: {at} (the phone's folder as a zip)")));
+                self.post(&Event::Saved { name, path: Some(at) });
             }
             Err(e) => self.failed(format!("Export: {e}")),
         }
@@ -1680,8 +1749,8 @@ impl Core {
 
 /// What *Export flash image…* wrote, said: the image's file, then the files beside it by name (the NAND, in the same
 /// folder).
-fn image_words(p: &Path, beside: &[PathBuf]) -> String {
-    let at = format!("Exported: {} (the flash image)", p.display());
+fn image_words(at: &str, beside: &[PathBuf]) -> String {
+    let at = format!("Exported: {at} (the flash image)");
     if beside.is_empty() {
         return at;
     }
@@ -1693,6 +1762,35 @@ fn image_words(p: &Path, beside: &[PathBuf]) -> String {
 mod tests {
     use super::*;
     use ngfxe_testkit::scratch::TempDir;
+
+    /// A picked file that is the app's own copy is kept in a folder of its own with what was picked beside it, two of one
+    /// name apart; the same image picked again is found.
+    #[test]
+    fn a_picked_copy_is_kept_apart_and_found_again() {
+        let scratch = TempDir::new("kept-apart").unwrap();
+        let (own, picked) = (scratch.path().join("images"), scratch.path().join("in"));
+        std::fs::create_dir_all(&picked).unwrap();
+        let lay = |name: &str, bytes: &[u8]| {
+            folders::write_atomic(&picked.join(name), bytes).unwrap();
+            picked.join(name)
+        };
+        let (nor, nand) = (lay("a.nor", b"one"), lay("a.nand", b"beside"));
+        assert_eq!(same_image(&own, &nor), None);
+        let first = kept_apart(&own, &nor, &[&nand]).unwrap();
+        assert_eq!(std::fs::read(&first).unwrap(), b"one");
+        assert_eq!(std::fs::read(first.with_extension("nand")).unwrap(), b"beside");
+        assert!(!nor.exists() && !nand.exists());
+        // the same again, and another of its name
+        assert_eq!(same_image(&own, &lay("a.nor", b"one")), Some(first.clone()));
+        let other = lay("a.nor", b"two");
+        assert_eq!(same_image(&own, &other), None);
+        let second = kept_apart(&own, &other, &[]).unwrap();
+        assert_ne!(first.parent(), second.parent());
+        assert_eq!(std::fs::read(&first).unwrap(), b"one");
+        // one that cannot be taken leaves no folder behind
+        assert!(kept_apart(&own, &picked.join("none.nor"), &[]).is_err());
+        assert_eq!(std::fs::read_dir(&own).unwrap().count(), 2);
+    }
 
     /// *Export flash image…* of an image with a NAND beside it (the 6230's): both files where the save dialog said, the
     /// NAND beside the image's under its name, each as kept, and said; one with none, its one file; a failed export leaves
@@ -1711,7 +1809,7 @@ mod tests {
         assert_eq!(std::fs::read(&to).unwrap(), b"nor");
         assert_eq!(std::fs::read(&beside[0]).unwrap(), b"nand");
         assert_eq!(
-            image_words(&to, &beside),
+            image_words(&to.display().to_string(), &beside),
             format!(
                 "Exported: {} (the flash image) and Phone V 01.00.nand beside it",
                 to.display()
@@ -1724,7 +1822,7 @@ mod tests {
         assert!(beside.is_empty());
         assert!(!out.join("Other V 02.00.nand").exists());
         assert_eq!(
-            image_words(&one, &beside),
+            image_words(&one.display().to_string(), &beside),
             format!("Exported: {} (the flash image)", one.display())
         );
         // the image's file cannot be written (a folder of that name is there): its NAND not left behind

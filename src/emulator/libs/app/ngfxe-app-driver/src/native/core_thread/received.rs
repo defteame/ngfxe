@@ -143,7 +143,8 @@ impl Core {
         if let (Some(slug), Some(folder)) = (self.running_slug(), folder) {
             let _ = savesfile::save(&self.roots.config, &slug, &folder);
         }
-        match save_given(given, &to) {
+        let (To::File(at) | To::Folder(at) | To::NewFolder(at) | To::Zip(at)) = &to;
+        match save_given(given, &to).and_then(|saved| self.dialogs.written(at).map(|_| saved)) {
             Ok(saved) => self.post(&Event::FilesSaved(Box::new(saved))),
             Err(why) => self.failed(why),
         }

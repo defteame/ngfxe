@@ -434,6 +434,31 @@ impl Core {
         true
     }
 
+    /// An image picked for a host that keeps such files itself ([`super::super::Options::owns_picks`]), with its folder, once
+    /// it is kept for the phones whose snapshots need it. `false` where it stays, and why is said; `true` where it went or
+    /// is the person's own file, and only its row goes.
+    pub(super) fn remove_own_image(&mut self, key: &str) -> bool {
+        let path = PathBuf::from(key);
+        let own = self.roots.images();
+        let Some(folder) = path
+            .parent()
+            .filter(|f| self.owns_picks && f.parent() == Some(own.as_path()))
+        else {
+            return true;
+        };
+        // what the keeper was given before now (a snapshot just taken) is among the snapshots looked at
+        let _ = self.services.keeper.flush(KEEPER_WAIT);
+        let kept = std::sync::Arc::clone(&self.images.kept);
+        let gone = || std::fs::remove_dir_all(folder).map_err(|e| e.to_string());
+        match kept.give_way(&path, gone).flatten() {
+            Ok(()) => true,
+            Err(why) => {
+                self.notice(Notice::not_deleted(NotDeleted::Image(why)));
+                false
+            }
+        }
+    }
+
     /// The folder a snapshot command names: a phone's, or (an empty key) the running phone's.
     fn snapshot_folder(&self, key: &str) -> Option<PhoneDir> {
         if key.is_empty() {

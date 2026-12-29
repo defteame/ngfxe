@@ -120,6 +120,18 @@ impl Roots {
         self.data.join(layout::PHONES)
     }
 
+    /// Where a host keeps the images picked for it that are copies of its own: each in a folder of its own.
+    #[must_use]
+    pub fn images(&self) -> PathBuf {
+        self.data.join(layout::IMAGES)
+    }
+
+    /// Where such a host keeps the pictures and sounds picked for a phone's options.
+    #[must_use]
+    pub fn media(&self) -> PathBuf {
+        self.data.join(layout::MEDIA)
+    }
+
     /// Where the DSP translator profile kept for the DSP program of identity `id` lies
     /// ([`crate::dsp::program_profile_of`]): `<data>/dsp-xlat/<id>.xlp`.
     #[must_use]

@@ -288,7 +288,7 @@ impl Dialogs for Script {
         let pick = match &ask.pick {
             Pick::File => "file".to_owned(),
             Pick::Files => "files".to_owned(),
-            Pick::Folder => "folder".to_owned(),
+            Pick::Folder | Pick::Into => "folder".to_owned(),
             Pick::Save(name) => format!("save {name}"),
         };
         // the folder it starts in, where it has one

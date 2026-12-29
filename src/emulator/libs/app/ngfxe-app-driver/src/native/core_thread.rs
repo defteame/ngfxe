@@ -68,16 +68,16 @@ pub(super) enum In {
     /// A dialog's answer: what it was for, the paths chosen (none: given up), and the request it answers (its id).
     Answered(Asked, Vec<PathBuf>, Option<u32>),
     /// *Export phone instance*'s zip written, or why not (its name, the path), and the request it answers.
-    Exported(String, Result<PathBuf, String>, Option<u32>),
+    Exported(String, Result<String, String>, Option<u32>),
     /// *Export flash image…*'s files written (where, and the files beside it), or why not, and the request it answers.
-    ImageExported(String, Result<(PathBuf, Vec<PathBuf>), String>, Option<u32>),
+    ImageExported(String, Result<(String, Vec<PathBuf>), String>, Option<u32>),
     /// A memory card's file made for a phone, or why not.
     CardMade(Result<Vec<u8>, String>, Option<u32>),
     /// A start's memory card could not be kept for the snapshots of its run (`super::inputs::media_from`): the file of its
     /// copy, in the phone's folder.
     CardNotKept(PathBuf),
     /// *Save card image…*'s file written, or why not.
-    CardSaved(String, Result<PathBuf, String>, Option<u32>),
+    CardSaved(String, Result<String, String>, Option<u32>),
     /// The host's cameras and microphones, listed on a thread (or why not).
     Devices(Vec<String>, Vec<String>, Option<String>),
     /// The pre-built images' state changed (an offer loaded, a download's progress or end).
@@ -182,6 +182,8 @@ struct Core {
     moments_every: Option<u64>,
     // the host's own services
     dialogs: Arc<dyn Dialogs>,
+    /// What they answer with is the app's own to keep and delete ([`super::Options::owns_picks`]).
+    owns_picks: bool,
     /// The shell's window: closed when the page answers a close it asked.
     window: Arc<dyn super::Window>,
     /// A phone is open (the shell asks before its window closes one): `phone`'s shadow, for the shell's thread.
@@ -296,9 +298,10 @@ pub(super) fn run(
         p
     };
     let mut c = Core {
+        beside: Arc::clone(&shared.beside),
         floor_ms: ngfxe_app_proto::protocol::sound_ring::KEY_FLOOR_MS,
         dialogs: Arc::clone(&options.dialogs),
-        beside: Arc::clone(&shared.beside),
+        owns_picks: options.owns_picks,
         window: Arc::clone(&options.window),
         host: options.host,
         running: Arc::clone(&shared.running),
@@ -806,6 +809,7 @@ impl Core {
             RowKey::Skin(id) => self.remove_skin(id),
             RowKey::Phone(_) => self.remove_phone(key),
             RowKey::Image(_) if self.remove_die(key) => {}
+            RowKey::Image(_) if !self.remove_own_image(key) => {}
             RowKey::Image(_) => {
                 let windows = self.windows;
                 self.recent.remove(key, windows);

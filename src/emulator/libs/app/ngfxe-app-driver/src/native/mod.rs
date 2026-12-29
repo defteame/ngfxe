@@ -177,6 +177,10 @@ pub struct Options {
     /// ends programs without asking: the phone goes on from it at the next start. None: a phone starts from its kept
     /// memory, as after its *Stop*.
     pub resume: Option<std::time::Duration>,
+    /// What [`Options::dialogs`] answers with are copies made for the app, not the person's own files: an image, a picture
+    /// or a sound taken in is kept in the data folder ([`Roots::images`], [`Roots::media`]) and goes with its row. Else
+    /// it is used where it lies, and never deleted.
+    pub owns_picks: bool,
     /// Whose certificates HTTPS is trusted by: the system's store, or the list a host hands over whose system gives
     /// them another way.
     pub trust: Trust,
@@ -199,6 +203,7 @@ impl Options {
             files: None,
             sounds: None,
             resume: None,
+            owns_picks: false,
             trust: Trust::System,
         }
     }
@@ -229,25 +234,25 @@ pub fn image_key(path: &std::path::Path) -> String {
 pub struct NativeCore {
     tx: Sender<In>,
     thread: Option<JoinHandle<()>>,
-    /// A phone is open on the core's thread (from its `open` to its close; false once the thread ended): what a close
-    /// of the shell's window checks ([`NativeCore::close_asked`]).
-    running: Arc<AtomicBool>,
-    /// The page holds the window's close (`Command::HoldClose`: a skin draft still to be kept): a close asks the page
-    /// even with no phone running.
     shared: Shared,
 }
 
 /// What the shell's threads read of the core's and tell it without waiting for its thread.
 #[derive(Clone, Default)]
 struct Shared {
+    /// A phone is open on the core's thread (from its `open` to its close; false once the thread ended): what a close
+    /// of the shell's window checks ([`NativeCore::close_asked`]).
+    running: Arc<AtomicBool>,
+    /// The page holds the window's close (`Command::HoldClose`: a skin draft still to be kept): a close asks the page
+    /// even with no phone running.
     held: Arc<AtomicBool>,
+    /// The phone's sound beside other programs'.
+    beside: Arc<audio::Beside>,
 }
 
 impl NativeCore {
     /// Starts a core on its thread, speaking to `outlet`.
     ///
-    /// The phone's sound beside other programs'.
-    beside: Arc<audio::Beside>,
     /// # Errors
     /// The built-in sounds' folder is missing ([`Options::sounds`]): a phone without them runs otherwise than it does
     /// everywhere else, and says nothing of it. Or the host would not start a thread.
@@ -264,8 +269,7 @@ impl NativeCore {
                 // a machine panic is reported to the page, as the web core reports one before its module traps: the
                 // page shows it and may start a new core (a build that unwinds: `profile.desktop`)
                 let out = Arc::clone(&outlet);
-                let run =
-                    std::panic::AssertUnwindSafe(|| core_thread::run(options, sounds, outlet, &rx, me, &open, &holds));
+                let run = std::panic::AssertUnwindSafe(|| core_thread::run(options, sounds, outlet, &rx, me, &its));
                 let ended = std::panic::catch_unwind(run);
                 // whatever ended the thread, no phone runs on it any more
                 its.running.store(false, Ordering::Relaxed);
@@ -330,10 +334,6 @@ impl NativeCore {
         let _ = self.tx.send(In::Back);
     }
 
-    /// Ends the core: its phone closed (its state kept), the keeper's files written, the thread joined.
-    pub fn stop(mut self) {
-        self.end();
-    }
     /// The phone is not heard while `on`, for a host whose system asks a program to give way to another's sound; it goes on
     /// all the same, and is heard from the next moment on when that is over. The next phone's too.
     pub fn hush(&self, on: bool) {
@@ -346,6 +346,10 @@ impl NativeCore {
         self.shared.beside.sounded(std::time::Instant::now(), last)
     }
 
+    /// Ends the core: its phone closed (its state kept), the keeper's files written, the thread joined.
+    pub fn stop(mut self) {
+        self.end();
+    }
 
     fn end(&mut self) {
         if let Some(t) = self.thread.take() {

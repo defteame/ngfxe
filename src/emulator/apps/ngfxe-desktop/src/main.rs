@@ -154,7 +154,7 @@ impl Dialogs for RfdDialogs {
         match &ask.pick {
             Pick::File => d.pick_file().into_iter().collect(),
             Pick::Files => d.pick_files().unwrap_or_default(),
-            Pick::Folder => d.pick_folder().into_iter().collect(),
+            Pick::Folder | Pick::Into => d.pick_folder().into_iter().collect(),
             Pick::Save(name) => d.set_file_name(name).save_file().into_iter().collect(),
         }
     }
