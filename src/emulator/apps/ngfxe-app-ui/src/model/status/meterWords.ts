@@ -51,8 +51,11 @@ export function speedWidest(status: Speed, whole: boolean): string {
 }
 
 /** The network in the bar's words: the cell's name, `Registered`, `Searching…`, `No network`, `—` (the phone off, or
- *  it has drawn nothing yet: it doesn't search either). */
-export function networkWords(status: Pick<PhoneStatus, "net" | "net_name" | "powered" | "drawn">): string {
+ *  it has drawn nothing yet: it doesn't search either), `Telephone off` (the rest of the phone runs on). */
+export function networkWords(
+  status: Pick<PhoneStatus, "net" | "net_name" | "powered" | "drawn" | "telephone">,
+): string {
+  if (status.telephone === false) return status.powered && status.drawn ? "Telephone off" : "—";
   if (status.net === "off") return "No network";
   if (status.net === "searching") return status.powered && status.drawn ? "Searching…" : "—";
   return status.net_name === "" ? "Registered" : status.net_name;

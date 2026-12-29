@@ -265,10 +265,12 @@ function insideKeys(): [string, KeyPlace][] {
 }
 
 /** The communicator's face from the demo board's: closed a phone, held upright; open another machine, held sideways,
- *  its keyboard and the keys beside its wide display. It is open from its start, and its lid's switch tells it. */
+ *  its keyboard and the keys beside its wide display. It is open from its start, and its lid's switch tells it. Its
+ *  power key switches its telephone alone, and does so closed. */
 export function communicatorOf(face: Face): Face {
   const inside = insideKeys();
   const cover = face.names.flatMap((name, k) => (face.kinds[k] === "press" && name !== "hook" ? [k] : []));
+  const power = face.functions.flatMap((of, k) => (of.includes("power") ? [k] : []));
   return {
     ...face,
     names: [...face.names, ...inside.map(([n]) => n)],
@@ -280,6 +282,7 @@ export function communicatorOf(face: Face): Face {
     lcd_h: 200,
     displays: COMMUNICATOR_DISPLAYS.map((d) => ({ ...d })),
     form: "communicator",
+    power_key: "telephone",
     poses: [
       {
         id: "open",
@@ -288,6 +291,7 @@ export function communicatorOf(face: Face): Face {
         hold: "right",
         displays: [0],
         keys: inside.map((_, i) => face.names.length + i),
+        unanswered: power,
         next: [1],
       },
       { id: "closed", title: "Closed", sensed: true, displays: [1], keys: cover, next: [0] },

@@ -500,6 +500,12 @@ describe("the status bar's items and their states", () => {
     const sign = must(none.querySelector("[data-net-sign='off']"));
     expect(sign.children).toHaveLength(2);
     expect(sign.lastElementChild).toHaveAttribute("aria-hidden", "true");
+    // the telephone switched off alone: no network's fault, so its bars are not struck through
+    const alone = must((await items({ telephone: false })).querySelector<HTMLElement>("[data-net='telephone-off']"));
+    expect(shown(alone)).toBe("Telephone off");
+    expect(alone).toHaveAccessibleName("Network: Telephone off");
+    expect(within(alone).getByRole("img", { name: "0 of 4 bars" })).toBeInTheDocument();
+    expect(must(alone.querySelector("[data-net-sign]")).children).toHaveLength(1);
   });
 
   it("cut a long cell's name short, its whole in the tooltip", async () => {

@@ -47,6 +47,33 @@ describe("the commands' registry", () => {
     }
   });
 
+  it("says what the power key switches, greyed where the phone leaves it unanswered", async () => {
+    const power = (c: Ctx) =>
+      itemsFor("palette", c)
+        .flatMap((g) => g.items)
+        .filter((i) => i.id === "power" || i.id === "power-tap")
+        .map((i) => [i.words, i.disabled ?? false, i.hint]);
+    const tap = "Tap the power key (Profiles)";
+    const bar = await phone();
+    expect(power(ctx(bar))).toEqual([
+      ["Switch on or off", false, undefined],
+      [tap, false, undefined],
+    ]);
+    bar.store.getState().stop(true);
+    const s = await runningStore("phone:communicator", { mock: { skins: "communicator" } });
+    h = s;
+    const wait = "Close the phone first";
+    expect(power(ctx(s))).toEqual([
+      ["Telephone on or off", true, wait],
+      [tap, true, wait],
+    ]);
+    s.store.getState().setPose(1);
+    expect(power(ctx(s))).toEqual([
+      ["Telephone on or off", false, undefined],
+      [tap, false, undefined],
+    ]);
+  });
+
   it("has the phone's content onto it, then off it, and finds both by their former names", async () => {
     const s = await phone();
     s.store.setState({ content: { ...s.store.getState().content, available: true } });

@@ -5,7 +5,8 @@
 // follows it: the other display and the other keys, the phone whole on its stage with nothing to scroll, the same
 // session of it, the move said. Open on a fine screen, it is as wide as the window has room for. The button and its
 // neighbours stand still, and the keyboard goes back to the phone after a pointer's press. Paused, a press moves
-// nothing and says to resume the phone first.
+// nothing and says to resume the phone first. Its telephone is switched off and on in Actions, the phone running on:
+// the bar says it is off; open, where the phone leaves its power key unanswered, the row is greyed and says why.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -27,6 +28,8 @@ const POSES = {
   closed: { display: "cover", button: "Open the phone", leads: "open", said: "The phone is closed" },
 };
 const RESUME = "Resume the phone first";
+/** The power key's row in Actions, its words, and what it says where the key does nothing. */
+const TELEPHONE = { row: "[data-power]", words: "Telephone on or off", wait: "Close the phone first" };
 
 /** The phone as the page shows it: its pose, session and displays, its keys, the button, where the bar's controls
  *  stand, whether the phone is whole in what scrolls it, how far anything round it scrolls, and what the keyboard is
@@ -155,6 +158,43 @@ export async function opensScene({ page, url, tap, shots }) {
       await menuAway(p);
       await sleep(400);
     };
+    /** The telephone switched in the menu's Actions until it is `to`, the phone on throughout, its bar saying it is off
+     *  while it is; null: its row there does nothing and says why. */
+    const telephone = async (name, to) => {
+      await menuSection(p, "actions");
+      const row = () =>
+        p.eval(`(() => {
+          const e = document.querySelector(${JSON.stringify(TELEPHONE.row)});
+          const r = e.getBoundingClientRect();
+          const cut = [...e.querySelectorAll("*")].some((c) => c.scrollWidth > c.clientWidth + 1 && c.clientWidth > 0);
+          return { says: e.innerText.split("\\n").map((t) => t.trim()).filter(Boolean), off: e.disabled, cut, wide: r.width };
+        })()`);
+      const at = await row();
+      await shot(`telephone-${to === null ? "waits" : to ? "to-on" : "to-off"}`);
+      if (to !== null) {
+        await point(TELEPHONE.row);
+        await stateWhen(p, (s) => s.phone.telephone === to, 8000, name);
+      }
+      await menuAway(p);
+      await sleep(400);
+      const s = await state(p);
+      const says = await p.eval(`document.querySelector("[data-net]")?.getAttribute("aria-label") ?? null`);
+      await shot(`telephone-${to === true ? "on" : "off"}`);
+      const want = to === null ? [TELEPHONE.words, TELEPHONE.wait] : [TELEPHONE.words];
+      steps.push({
+        name,
+        ok:
+          JSON.stringify(at.says) === JSON.stringify(want) &&
+          at.off === (to === null) &&
+          !at.cut &&
+          s.phone.powered &&
+          s.phone.telephone === (to === true) &&
+          (says === "Network: Telephone off") === (to !== true),
+        row: at,
+        says,
+        telephone: s.phone.telephone,
+      });
+    };
     try {
       await point('button[aria-label="Start Communicator"]');
       await stateWhen(p, (s) => s.phone.open && s.phone.state === "running", 20000, "the phone running");
@@ -196,6 +236,11 @@ export async function opensScene({ page, url, tap, shots }) {
       });
       await paused(false);
       await move("Close, resumed", "closed", byHand, "phone");
+      await telephone("the telephone off", false);
+      await move("Open, its telephone off", "open", byHand, "phone");
+      await telephone("the telephone, open", null);
+      await move("Close, its telephone off", "closed", byHand, "phone");
+      await telephone("the telephone on", true);
       const { phone } = await state(p);
       steps.push({ name: "still running", ok: phone.open && phone.state === "running", state: phone.state });
       all.push(...errors);

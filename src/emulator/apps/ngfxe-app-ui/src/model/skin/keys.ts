@@ -11,7 +11,7 @@
 // The digits' letters are the ITU E.161 ones every keypad of the period printed. A keyboard's keys (`kb-`) have no usual
 // place, their phone gives each; the signs over their own are those of the Nokia 9500's keyboard for English.
 
-import type { Face, KeyPlace } from "../../core/types";
+import type { Face, KeyPlace, PowerKey } from "../../core/types";
 
 export type { KeyPlace };
 
@@ -225,8 +225,14 @@ export function keyName(name: string, face?: KeyFace): string {
   return `${written}, ${title}`;
 }
 
-/** Whether the phone has a key that switches it on and off: one of its own, or the End key of a phone without one (the
- *  Nokia 1600). */
+/** What the phone's power key switches: the whole phone, or, on one whose telephone is a part of its own, that alone
+ *  (`Face.power_key`). The key is one of its own, or the End key of a phone without one (the Nokia 1600); null where
+ *  the phone has neither. */
+export function powerKeyOf(face: Pick<Face, "functions" | "power_key">): PowerKey | null {
+  return hasPowerKey(face) ? (face.power_key ?? "phone") : null;
+}
+
+/** Whether the phone has a power key. */
 export function hasPowerKey(face: Pick<Face, "functions">): boolean {
   return face.functions.some((of) => of.includes("power"));
 }

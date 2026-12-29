@@ -39,6 +39,12 @@ describe("the status bar's words", () => {
     // its charger powers it, and it shows nothing yet
     expect(networkWords({ net: "searching", net_name: "", ...on, drawn: false })).toBe("—");
     expect(networkWords({ net: "off", net_name: "", ...on })).toBe("No network");
+    // its telephone switched off, the rest of it on: it does not search, whatever the machine's network last was
+    for (const net of ["searching", "registered", "off"] as const) {
+      expect(networkWords({ net, net_name: "ngfxe", ...on, telephone: false })).toBe("Telephone off");
+    }
+    expect(networkWords({ net: "searching", net_name: "", ...on, drawn: false, telephone: false })).toBe("—");
+    expect(networkWords({ net: "registered", net_name: "ngfxe", ...on, telephone: true })).toBe("ngfxe");
   });
 });
 

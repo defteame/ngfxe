@@ -107,6 +107,29 @@ describe("the status card", () => {
     expect(statusRows({ ...s, sound: true, sound_hz: 1000 })[4]?.value).toBe("Tone 1000 Hz");
   });
 
+  it("says whether the telephone is on, on a phone that switches it alone", () => {
+    const s = { ...emptyStatus(), powered: true, drawn: true, net: "registered" as const, net_dbm: -62, net_name: "A" };
+    const said = (telephone?: boolean) =>
+      statusRows(telephone === undefined ? s : { ...s, telephone })
+        .filter((r) => ["Power", "Telephone", "Network"].includes(r.label))
+        .map((r) => [r.label, r.value]);
+    expect(said()).toEqual([
+      ["Power", "On"],
+      ["Network", "A"],
+    ]);
+    expect(said(true)).toEqual([
+      ["Power", "On"],
+      ["Telephone", "On"],
+      ["Network", "A"],
+    ]);
+    // off: it does not search
+    expect(said(false)).toEqual([
+      ["Power", "On"],
+      ["Telephone", "Off"],
+      ["Network", "—"],
+    ]);
+  });
+
   it("says how long the phone ran on a second core, where one was asked for", () => {
     const s = { ...emptyStatus(), guest_ms: 61_000, second_core_ms: 42_900 };
     const row = (rows: ReturnType<typeof statusRows>) => rows.find((r) => r.label === "Second core");

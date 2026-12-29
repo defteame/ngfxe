@@ -161,6 +161,7 @@ export type {
   PhoneState,
   PhoneStatus,
   PickFor,
+  PowerKey,
   FaceAccessory,
   FaceConnector,
   FaceDisplay,

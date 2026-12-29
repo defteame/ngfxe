@@ -44,7 +44,8 @@ import { afterColon, errorText } from "../shared/lib/text";
 import { hostCan } from "./can";
 import type { AppState, Flow, PhoneSession, PhonesSlice } from "./state";
 import { refusalWords, where } from "../model/library/words";
-import { hasPowerKey } from "../model/skin/keys";
+import { hasPowerKey, powerKeyOf } from "../model/skin/keys";
+import { powerWaits, telephoneTurns } from "../model/skin/power";
 import type { SummaryHost } from "../model/options/summary";
 import { oldSnapshot } from "../model/status/status";
 import { unsavedOf } from "../model/status/storageWords";
@@ -632,7 +633,24 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     pressPower() {
       const p = get().phone;
       if (!p) return;
+      const wait = powerWaits(p);
+      if (wait !== null) {
+        get().showNotice({ text: wait, error: false });
+        return;
+      }
       get().phoneCommand({ cmd: "power" });
+      if (powerKeyOf(p.face) === "telephone") {
+        // not told yet whether it is on (the phone starts still): which way the key switches it isn't known
+        if (p.status.telephone === undefined) {
+          get().showNotice({ text: "Power key held", error: false });
+          return;
+        }
+        const on = !p.status.telephone;
+        const telephoneTo = { on, since: p.status.guest_ms };
+        set((s) => (s.phone === null ? {} : { phone: { ...s.phone, telephoneTo } }));
+        get().showNotice({ text: telephoneTurns(on), error: false });
+        return;
+      }
       // with its charger in, a phone that is off has power too: whether it is on, and takes the key yet, its status
       // doesn't say
       if (p.status.powered && !p.status.charger) set({ phone: { ...p, poweringOff: p.status.guest_ms } });

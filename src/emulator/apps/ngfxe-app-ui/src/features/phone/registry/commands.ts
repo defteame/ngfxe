@@ -103,9 +103,10 @@ import { buttonIn, pinIn, popPortNow } from "../../../model/options/plugs";
 import { hangUps } from "../../../model/status/calls";
 import { plugState } from "../../../model/status/status";
 import { shortcutOf } from "../../../model/input/shortcuts";
-import { hasPowerKey } from "../../../model/skin/keys";
+import { powerKeyOf } from "../../../model/skin/keys";
 import { MAX_SCALE } from "../../../model/skin/layout";
 import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/looks";
+import { POWER_WORDS, powerWaits } from "../../../model/skin/power";
 import { fitTimes, realNear, shownTimes, sizeWords } from "../../../model/skin/size";
 import {
   nextMove,
@@ -207,24 +208,30 @@ const PHONE: readonly PhoneRegistration[] = [
     menu: "Phone",
     kind: "actions",
     at: ["menubar", "palette"],
-    items: (ctx, p) =>
-      hasPowerKey(p.face)
-        ? [
-            {
-              id: "power",
-              words: "Switch on or off",
-              icon: PowerIcon,
-              shortcut: sc(ctx, "power"),
-              run: run(ctx, "power"),
-            },
-            {
-              id: "power-tap",
-              words: "Tap the power key (Profiles)",
-              icon: PowerIcon,
-              run: send(ctx, { cmd: "power_tap" }),
-            },
-          ]
-        : [],
+    items: (ctx, p) => {
+      const key = powerKeyOf(p.face);
+      if (key === null) return [];
+      // greyed, and why on a hover, in a position where the phone leaves the key unanswered
+      const wait = powerWaits(p);
+      const waits = wait === null ? {} : { disabled: true, hint: wait };
+      return [
+        {
+          id: "power",
+          words: POWER_WORDS[key],
+          icon: PowerIcon,
+          shortcut: sc(ctx, "power"),
+          ...waits,
+          run: run(ctx, "power"),
+        },
+        {
+          id: "power-tap",
+          words: "Tap the power key (Profiles)",
+          icon: PowerIcon,
+          ...waits,
+          run: send(ctx, { cmd: "power_tap" }),
+        },
+      ];
+    },
   },
   {
     // a phone that opens: its next position, as the button in the bar takes it (`../shell/PoseSwitch.tsx`)

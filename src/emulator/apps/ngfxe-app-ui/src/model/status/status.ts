@@ -41,6 +41,13 @@ export function stepsText(steps: number): string {
   return Math.trunc(steps).toLocaleString("en-US");
 }
 
+/** The network as the phone stands to it: the machine's own word for it, but `telephone-off` while the phone's telephone
+ *  is switched off, the rest of it running (`PhoneStatus.telephone`): it does not search either then. Until the phone
+ *  has told whether it is on, it is no more off than on one whose telephone is all of it. */
+export function netOf(s: Pick<PhoneStatus, "net" | "telephone">): PhoneStatus["net"] | "telephone-off" {
+  return s.telephone === false ? "telephone-off" : s.net;
+}
+
 /** The status card's rows in order, and the steps. `relay`: the site's gateway as the web core last reported it (shown
  *  beside the internet's line while a problem lasts). `secondCore`: a second core was asked for (`?secondcore=on`), so
  *  how long the phone has run on it is a row. `dark`: it charges a battery too empty to start (`./emptyBattery.ts`),
@@ -54,6 +61,9 @@ export function statusRows(
   const rows: StatusRow[] = [];
   const on = s.powered && !dark;
   rows.push({ label: "Power", value: on ? "On" : "Off", tone: on ? "on" : "dim" });
+  if (s.telephone !== undefined) {
+    rows.push({ label: "Telephone", value: s.telephone ? "On" : "Off", tone: s.telephone ? "on" : "dim" });
+  }
   const light = (l: number) => (s.powered && l !== 0 ? `${l} %` : "Off");
   rows.push({ label: "Screen light", value: light(s.display_light), tone: "text" });
   rows.push({ label: "Keypad light", value: light(s.keypad_light), tone: "text" });
@@ -73,7 +83,10 @@ export function statusRows(
     battery = `Full (${Math.floor(s.vbat_mv / 1000)}.${cents} V, never drains)${s.charging ? ", charging" : ""}`;
   }
   rows.push({ label: "Battery", value: battery, tone: s.charging ? "on" : "text" });
-  switch (s.net) {
+  switch (netOf(s)) {
+    case "telephone-off":
+      rows.push({ label: "Network", value: "—", tone: "dim", bars: 0 });
+      break;
     case "off":
       rows.push({ label: "Network", value: "Off", tone: "dim" });
       break;

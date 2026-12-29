@@ -54,8 +54,9 @@ import { hasMail, MAIL_IN, MAIL_NONE, mailSentWords } from "../../../model/messa
 import { hasSync, SYNC } from "../../../model/messages/sync";
 import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
 import { OTA_OFFER } from "../../../model/messages/ota";
-import { connectorsOf, hasPowerKey, keyTitle } from "../../../model/skin/keys";
+import { connectorsOf, keyTitle, powerKeyOf } from "../../../model/skin/keys";
 import type { PanelKey } from "../../../model/skin/layout";
+import { POWER_WORDS, powerTurns, powerWaits } from "../../../model/skin/power";
 import { placedKeys, reachedKeys } from "../../../model/skin/presenter";
 import { presenterFor } from "../../../model/skin/shown";
 import { shownPose, shownViews } from "../../../model/skin/views";
@@ -226,6 +227,10 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
   const s = phone.status;
   const { multimedia, java } = phone.face.abilities;
   const keys = panelKeys(phone);
+  // its power key: what it switches now, and why it can do nothing in the position shown
+  const power = powerKeyOf(phone.face);
+  const turns = powerTurns(phone);
+  const waits = powerWaits(phone);
   const box = useRef<HTMLDivElement>(null);
   const lost = useFocusLost(box);
   // the row that hung up goes, or is off, as its call ends: the keyboard on it goes to the call's own row over it
@@ -251,13 +256,25 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
           <SpeedChoice fast={s.fast} />
         </div>
       </Group>
-      {hasPowerKey(phone.face) ? (
+      {power !== null ? (
         <Group title="Power" name="power">
           <Rows>
-            <ActionButton icon={<PowerIcon />} onClick={run("power")} disabled={phone.poweringOff != null}>
-              {phone.poweringOff != null ? "Switching off…" : "Switch on or off"}
+            {/* greyed, and why at its end, in a position where the phone leaves the key unanswered */}
+            <ActionButton
+              icon={<PowerIcon />}
+              aside={waits ?? undefined}
+              onClick={run("power")}
+              disabled={turns !== null || waits !== null}
+              data-power=""
+            >
+              {turns ?? POWER_WORDS[power]}
             </ActionButton>
-            <ActionButton icon={<PowerIcon />} onClick={() => act().phoneCommand({ cmd: "power_tap" })}>
+            <ActionButton
+              icon={<PowerIcon />}
+              title={waits ?? undefined}
+              onClick={() => act().phoneCommand({ cmd: "power_tap" })}
+              disabled={waits !== null}
+            >
               Tap the power key (Profiles)
             </ActionButton>
           </Rows>

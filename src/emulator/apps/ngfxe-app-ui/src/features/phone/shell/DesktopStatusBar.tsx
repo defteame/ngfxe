@@ -117,6 +117,7 @@ export function DesktopStatusBar({
     ? [
         phone.status.net,
         phone.status.net_name,
+        phone.status.telephone,
         phone.status.live_camera,
         phone.status.live_mic,
         notKept(phone.status),

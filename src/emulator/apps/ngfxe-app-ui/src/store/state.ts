@@ -201,6 +201,9 @@ export interface PhoneSession {
    *  until [[SWITCH_OFF_MS]] of its time went by without that (`pressPower`). The phone's state says "Switching off…":
    *  the core presses once the phone takes it, the start's own hold over, which on some phones is seconds later. */
   poweringOff?: number | null;
+  /** The same on a phone whose power key switches its telephone alone (`Face.power_key`): which way it was pressed,
+   *  and the machine's time then (ms), kept until the telephone is there, or as long at most. */
+  telephoneTo?: { on: boolean; since: number } | null;
   /** What was chosen for the Pop-Port while something else was in it, put in once the port has been free for a while
    *  (`../model/options/plugs.ts`'s `popPortWaits`). Its choice shows it at once. */
   popPortNext?: PopPortNext | null;
@@ -445,7 +448,9 @@ export interface PhonesSlice {
   switchOffAndStop(): Promise<void>;
   /** *Switch on or off*: the power key pressed by the core, as long and as late as the phone takes it. On a phone that
    *  is on, its state says "Switching off…" until it is off (`PhoneSession.poweringOff`); otherwise, and with the charger
-   *  in, where the page can't know which, a notice says the key is held. */
+   *  in, where the page can't know which, a notice says the key is held. Where the key switches the telephone alone, a
+   *  notice says which way, once the phone has told whether it is on (`PhoneSession.telephoneTo`); in a position where
+   *  the phone leaves the key unanswered, nothing is pressed, and a notice says what to do first. */
   pressPower(): void;
   /** Stop's *Switch off and stop* under way (the dialog says so). */
   switchingOff: boolean;

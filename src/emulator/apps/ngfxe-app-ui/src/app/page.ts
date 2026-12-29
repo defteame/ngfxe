@@ -288,6 +288,8 @@ export function testState(s: AppState, core: Core): unknown {
           // how its navigation key moves (the rock scene's)
           nav: p.face.nav ?? null,
           powered: p.status.powered,
+          // whether its telephone is on, where its power key switches that alone
+          telephone: p.status.telephone ?? null,
           // the lights the stage answers
           display_light: p.status.display_light,
           keypad_light: p.status.keypad_light,

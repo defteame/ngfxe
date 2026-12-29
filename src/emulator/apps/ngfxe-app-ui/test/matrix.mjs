@@ -2778,6 +2778,12 @@ const SCREENS = {
       await d.wait('[data-phone-keys] [data-sub-display="cover"]', 5000);
       await d.shot("phone-closed");
     });
+    // its telephone switched off alone: the bar says so, and open its row in Actions waits for the phone to be closed
+    await d.state("phone-telephone-off", async () => {
+      await d.command("Telephone on or off");
+      await d.wait('[data-net="telephone-off"]', 5000);
+      await d.shot("phone-telephone-off");
+    });
   },
 
   // A phone held sideways whose front is one wide display (`skins=wide`), drawn.

@@ -28,6 +28,7 @@ import { FormField, FormFields } from "@ngfxe/ui-kit/components/form-field";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@ngfxe/ui-kit/components/native-select";
 import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
 import { SPECIAL, type SmartKind } from "../../../model/messages/special";
+import { netOf } from "../../../model/status/status";
 import { useApp, useAppStore } from "../../../store/context";
 import { chunk } from "../../chrome";
 import { usePhoneUi } from "../PhoneUi";
@@ -105,7 +106,7 @@ export function SmsDialog() {
   const flashes = useApp((s) => s.phone?.face.flash_texts === true);
   // whether the phone's software takes a position request, as the phone told the network; null until it told
   const positions = useApp((s) => (s.phone === null ? false : s.phone.status.takes_positions));
-  const onNetwork = useApp((s) => s.phone?.status.net === "registered");
+  const onNetwork = useApp((s) => s.phone !== null && netOf(s.phone.status) === "registered");
   // the next window starts with a position request only where the phone takes one
   const close = () => {
     setWaited(false);

@@ -19,6 +19,7 @@ import {
   KEYS,
   keyWords,
   placeOrder,
+  powerKeyOf,
   tipSide,
   type KeyPlace,
 } from "./keys";
@@ -164,5 +165,12 @@ describe("the power key", () => {
     const end = { ...barFace(128, 128, [], ["send", "end"]), functions: [[], ["power" as const]] };
     expect(hasPowerKey(end)).toBe(true);
     expect(hasPowerKey(barFace(128, 128, [], ["send", "end"]))).toBe(false);
+  });
+
+  it("switches the whole phone, or its telephone where the phone says so", () => {
+    const face = barFace(128, 128, [], ["power", "send"]);
+    expect(powerKeyOf(face)).toBe("phone");
+    expect(powerKeyOf({ ...face, power_key: "telephone" })).toBe("telephone");
+    expect(powerKeyOf(barFace(128, 128, [], ["send"]))).toBeNull();
   });
 });

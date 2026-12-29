@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Switch on or off* (`pressPower`) on the demo core: on a phone that is on, its state says it is switching off from the
 // press until it is off (the core presses once the phone takes it, on some phones seconds later); on one that is off, a
-// notice says the key is held.
+// notice says the key is held. On a communicator it switches the telephone alone, and only closed.
 
 import { describe, expect, it, vi } from "vitest";
 
-import { running, started } from "../test/harness";
+import { networkWords } from "../model/status/meterWords";
+import { running, runningStore, started } from "../test/harness";
 
 const KEY = "dies/ab12-0100/r3/final.nor";
 
@@ -43,5 +44,53 @@ describe("Switch on or off", () => {
     h.store.getState().pressPower();
     expect(h.store.getState().phone?.poweringOff ?? null).toBeNull();
     expect(h.store.getState().notice?.text).toBe("Power key held");
+  });
+
+  it("switches a communicator's telephone, the rest of it running on, once it is closed", async () => {
+    const h = await runningStore("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
+    const s = () => h.store.getState();
+    await running(h);
+    await vi.waitFor(
+      () => {
+        expect(s().phone?.status.net).toBe("registered");
+      },
+      { timeout: 5000 },
+    );
+    const cmd = vi.spyOn(h.core, "command");
+    // open, its software leaves the key unanswered: not pressed, and said what to do first
+    expect(s().phone?.status).toMatchObject({ pose: 0, telephone: true });
+    s().pressPower();
+    expect(cmd).not.toHaveBeenCalled();
+    expect(s().notice?.text).toBe("Close the phone first");
+    s().setPose(1);
+    for (const on of [false, true]) {
+      s().pressPower();
+      expect(cmd).toHaveBeenLastCalledWith({ cmd: "power" });
+      expect(s().phone?.telephoneTo?.on).toBe(on);
+      expect(s().notice?.text).toBe(`Switching the telephone ${on ? "on" : "off"}…`);
+      await vi.waitFor(
+        () => {
+          expect(s().phone?.status.telephone).toBe(on);
+        },
+        { timeout: 5000 },
+      );
+      expect(s().phone?.telephoneTo).toBeNull();
+      // the phone itself was never off
+      expect(s().phone?.poweringOff ?? null).toBeNull();
+      expect(s().phone?.status).toMatchObject({ powered: true, pose: 1 });
+      const status = s().phone?.status;
+      if (!on && status) expect(networkWords(status)).toBe("Telephone off");
+    }
+    // while it has not told yet whether it is on, only that the key is held
+    const p = s().phone;
+    if (p) {
+      const untold = { ...p.status };
+      delete untold.telephone;
+      h.store.setState({ phone: { ...p, status: untold } });
+    }
+    s().pressPower();
+    expect(s().notice?.text).toBe("Power key held");
+    expect(s().phone?.telephoneTo).toBeNull();
+    s().stop(true);
   });
 });

@@ -2551,7 +2551,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       if (p.status.drawn) p.status.display_light = 100;
       if (p.on) {
         if (p.status.net !== "off") {
-          p.status.net = p.status.guest_ms > 2000 ? "registered" : "searching";
+          p.status.net = p.status.guest_ms > 2000 && p.status.telephone !== false ? "registered" : "searching";
           p.status.net_name = p.status.net === "registered" ? "ngfxe" : "";
         }
         if (p.lightUntil !== 0 && Date.now() > p.lightUntil) {
@@ -2601,7 +2601,19 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     }
   };
 
-  /** Holds a key for `ms` of the mock's wall time; the power key held a second switches the phone on or off. */
+  /** The power key held a second: it switches the phone on or off, or, where that is all it switches, the telephone,
+   *  in a position where the phone answers it. */
+  const powerHeld = (p: Running, key: number) => {
+    if (p.face.power_key === "telephone") {
+      const unanswered = p.face.poses[p.status.pose ?? 0]?.unanswered ?? [];
+      if (!unanswered.includes(key)) p.status.telephone = p.status.telephone !== true;
+      return;
+    }
+    p.on = !p.on && starts(p.status);
+    power(p);
+  };
+
+  /** Holds a key for `ms` of the mock's wall time (`powerHeld`: the power key's). */
   const hold = (p: Running, key: number, ms: number) => {
     const name = p.face.names[key] ?? "";
     if (p.face.kinds[key] === "plug" || ms === 0) {
@@ -2615,10 +2627,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       key,
       setTimeout(() => {
         p.holds.delete(key);
-        if (name === "power" && ms >= 1000) {
-          p.on = !p.on && starts(p.status);
-          power(p);
-        }
+        if (name === "power" && ms >= 1000) powerHeld(p, key);
         if (!holds(p, key)) release(p, key);
         draw();
       }, ms),
@@ -2959,6 +2968,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           live_mic: live.mic,
           // the position its lid's switch tells, where it has one: its first
           ...(f.poses[0]?.sensed === true ? { pose: 0 } : {}),
+          // a telephone of its own is on, as it was left
+          ...(f.power_key === "telephone" ? { telephone: true } : {}),
           ...(opts.relay === "down"
             ? {
                 internet: {

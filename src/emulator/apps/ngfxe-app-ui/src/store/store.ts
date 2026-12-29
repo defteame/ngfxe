@@ -580,6 +580,10 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         if (since != null && (!status.powered || status.guest_ms - since > SWITCH_OFF_MS)) {
           patchPhone({ poweringOff: null });
         }
+        const turning = p?.telephoneTo;
+        if (turning != null && (status.telephone === turning.on || status.guest_ms - turning.since > SWITCH_OFF_MS)) {
+          patchPhone({ telephoneTo: null });
+        }
         // the Pop-Port's next one, put in once the phone has seen the port free
         const next = p?.popPortNext;
         if (p && next != null) {
