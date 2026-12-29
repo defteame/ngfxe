@@ -2,17 +2,18 @@
 // The toasts: the core's answer to a command just given is a toast beside the hint line, shown as long as its words
 // take to read; a notice that answers nothing stays on the hint line alone unless it is an error.
 
-import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { clearRecentNotices, useRecentNotices } from "@ngfxe/ui-kit/components/sonner";
 
 import type { DemoCore } from "../core/mock";
 import type { ItemView } from "../core/types";
+import { LEFT_OUT, LEFT_OUT_WHY } from "../model/status/leftOutWords";
 import { unsavedWords } from "../model/status/storageWords";
 import type { SentMail, SentMms } from "../store/state";
 import { NOTICE_MS, noticeMs } from "../store/store";
-import { type Harness, renderIn, running, runningStore, started } from "../test/harness";
+import { type Harness, renderIn, running, runningStore, started, wait } from "../test/harness";
 import { Toasts } from "./Toasts";
 
 /** A window `width` wide whose primary pointer is coarse (`touch`) or not. */
@@ -282,6 +283,51 @@ describe("the toasts", () => {
     output(h, "");
     await waitFor(() => {
       expect(screen.queryByText(none)).toBeNull();
+    });
+  });
+
+  it("say once a run that sounds and films may play wrong, however often the phone leaves something out", async () => {
+    const h = await phone();
+    const leaves = (n?: number) => {
+      act(() => {
+        h.store.setState((s) => {
+          if (s.phone === null) return {};
+          const { dsp_left_out: _, ...status } = s.phone.status;
+          return { phone: { ...s.phone, status: n === undefined ? status : { ...status, dsp_left_out: n } } };
+        });
+      });
+    };
+    const shown = () =>
+      [...document.querySelectorAll("[data-sonner-toast]")].filter(
+        (t) => t.getAttribute("data-removed") !== "true" && t.textContent.includes(LEFT_OUT),
+      );
+    leaves();
+    expect(screen.queryByText(LEFT_OUT)).toBeNull();
+    leaves(1);
+    expect(await screen.findByText(LEFT_OUT)).toBeTruthy();
+    expect(screen.getByText(LEFT_OUT_WHY)).toBeTruthy();
+    // dismissed by its reader: a larger count, and a smaller one from an earlier snapshot, say nothing new
+    fireEvent.click(within(shown()[0] as HTMLElement).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByText(LEFT_OUT)).toBeNull();
+    });
+    leaves(7);
+    leaves();
+    leaves(2);
+    await wait(50);
+    expect(screen.queryByText(LEFT_OUT)).toBeNull();
+    // the next run says it again
+    act(() => {
+      h.store.setState((s) => ({
+        phone: s.phone && {
+          ...s.phone,
+          session: s.phone.session + 1,
+          status: { ...s.phone.status, dsp_left_out: 1 },
+        },
+      }));
+    });
+    await waitFor(() => {
+      expect(shown()).toHaveLength(1);
     });
   });
 

@@ -6,6 +6,7 @@ import type { OldSnapshot, PhoneState, PhoneStatus, RelayHealth } from "../../co
 import { PLUG_STATE } from "../options/connectorWords";
 import { statusLine } from "../options/internet";
 import { callWords, callsOf } from "./calls";
+import { LEFT_OUT_ROW } from "./leftOutWords";
 import { SPEED } from "./meterWords";
 import { relayStatus } from "./relayWords";
 import { NO_OUTPUT, TAP_FOR_SOUND } from "./heldWords";
@@ -75,6 +76,7 @@ export function statusRows(
   );
   const sound = s.sound && s.sound_hz !== 0 ? `Tone ${s.sound_hz} Hz` : s.sound ? "Playing" : "Silent";
   rows.push({ label: "Sound", value: sound, tone: "text" });
+  if (s.dsp_left_out !== undefined) rows.push(LEFT_OUT_ROW);
   let battery: string;
   if (s.battery_cell) {
     const tail = s.charging ? ", charging" : s.charger ? ", charger in" : "";

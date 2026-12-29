@@ -15,6 +15,9 @@
 //   back, where no bar says the hint: once a hold, gone at the next tap, when the sound comes through, or after four
 //   seconds (`../model/status/heldWords.ts`);
 // - *No sound output on this computer* (the desktop app) likewise, where no bar says it: gone when an output is back;
+// - the phone's sound processor having left something out, so that sounds and films may play wrong
+//   (`../model/status/leftOutWords.ts`): once a run, for as long as its words take to read, since nothing ends it but the
+//   phone stopping; the Status tab keeps saying it;
 // - the browser's storage answering nothing while a phone runs, which isn't being saved then: gone when an answer comes
 //   (`../model/status/storageWords.ts`);
 // - the browser having deleted a running phone's files, with *Export phone instance…*, which keeps the phone; gone once it
@@ -58,6 +61,7 @@ import { failureHint, PHONE_FAILED } from "../model/status/failureWords";
 import { lastSync, syncGoes } from "../model/messages/sync";
 import { type ToastMemory, relayToastFor } from "../model/status/relayWords";
 import { HELD_TOAST_MS, heldHint, heldToast, NO_OUTPUT } from "../model/status/heldWords";
+import { LEFT_OUT, LEFT_OUT_WHY } from "../model/status/leftOutWords";
 import { noticeSubject } from "../model/status/noticeSubject";
 import { STORAGE_UNSAVED } from "../model/status/storageWords";
 import { useShellLayout } from "../shared/layout/ShellProvider";
@@ -69,6 +73,9 @@ const WORKING = { state: "working" } as const;
 const HELD_TOAST = "sound-held";
 /** The toast while the computer has no sound output: one at a time, replaced and let go by its id. */
 const NO_OUTPUT_TOAST = "sound-none";
+
+/** The toast of a sound processor that left something out: let go by its id. */
+const LEFT_OUT_TOAST = "sound-left-out";
 
 /** The toast while the browser's storage answers nothing and a phone runs: let go by its id. */
 const STORAGE_TOAST = "storage-silent";
@@ -140,6 +147,11 @@ const exporting = (s: AppState) => s.ask?.kind === "stop" || s.instanceOpen !== 
 /** A phone runs whose files its browser deleted. */
 const deleted = (s: AppState) => s.phone?.status.files_gone === true;
 
+/** The session of a phone that runs and whose sound processor has left something out; null where none has. Whether it
+ *  has, never how often: an earlier snapshot brings a smaller count back. */
+const leftOut = (s: AppState): number | null =>
+  s.phone?.state === "running" && s.phone.status.dsp_left_out !== undefined ? s.phone.session : null;
+
 /** A phone runs that isn't being saved: the browser's storage answers nothing. */
 const unsaved = (s: AppState) => s.storageSilent && s.phone?.state === "running";
 
@@ -167,6 +179,8 @@ export function Toasts() {
     };
     const errors = new Set<ReturnType<typeof setTimeout>>();
     let failing: ReturnType<typeof setTimeout> | undefined;
+    // the run that was told its sounds may be wrong
+    let toldLeftOut: number | null = null;
     // the queue's items that wait for the person, and those behind them
     const awaited = new Set<number>();
     /** The held sound's toast let go: at the next tap after it was shown. */
@@ -190,6 +204,15 @@ export function Toasts() {
       const none = heldToast(unheard(before), unheard(s), where.current.hint);
       if (none === "show") toast.warning(NO_OUTPUT, { id: NO_OUTPUT_TOAST, duration: HELD_TOAST_MS });
       else if (none === "hide") toast.dismiss(NO_OUTPUT_TOAST);
+      const wrong = leftOut(s);
+      if (wrong !== null && wrong !== toldLeftOut) {
+        toldLeftOut = wrong;
+        toast.warning(LEFT_OUT, {
+          id: LEFT_OUT_TOAST,
+          description: LEFT_OUT_WHY,
+          duration: noticeMs(`${LEFT_OUT} ${LEFT_OUT_WHY}`, true),
+        });
+      } else if (runOf(s) !== runOf(before)) toast.dismiss(LEFT_OUT_TOAST);
       if (unsaved(s) !== unsaved(before)) {
         if (unsaved(s)) toast.warning(STORAGE_UNSAVED, { id: STORAGE_TOAST });
         else toast.dismiss(STORAGE_TOAST);

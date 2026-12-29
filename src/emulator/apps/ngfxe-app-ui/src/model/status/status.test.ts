@@ -133,6 +133,19 @@ describe("the status card", () => {
     ]);
   });
 
+  it("says that sounds and films may play wrong once the sound processor has left something out", () => {
+    const s = { ...emptyStatus(), powered: true };
+    const labels = (rows: ReturnType<typeof statusRows>) => rows.map((r) => r.label);
+    expect(labels(statusRows(s))).not.toContain("Sounds and films");
+    const rows = statusRows({ ...s, dsp_left_out: 3 });
+    // under the sound's own row
+    expect(rows[labels(rows).indexOf("Sound") + 1]).toEqual({
+      label: "Sounds and films",
+      value: "May play wrong",
+      tone: "warn",
+    });
+  });
+
   it("says how long the phone ran on a second core, where one was asked for", () => {
     const s = { ...emptyStatus(), guest_ms: 61_000, second_core_ms: 42_900 };
     const row = (rows: ReturnType<typeof statusRows>) => rows.find((r) => r.label === "Second core");
