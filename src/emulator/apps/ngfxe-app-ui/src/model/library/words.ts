@@ -21,6 +21,11 @@ export function where(files: boolean, android: boolean = host() === "android"): 
     : { here: "this browser", onHere: "in this browser" };
 }
 
+/** The machine the page runs on, where its speed or its folders are meant: this computer, or this device in the Android
+ *  app. */
+export const thisMachine = (android: boolean = host() === "android"): string =>
+  android ? "this device" : "this computer";
+
 /** A time's day in this computer's time zone: its date, and a day count for differences. */
 function localDay(unix: number): { date: string; n: number } {
   const t = new Date(unix * 1000);

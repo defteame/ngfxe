@@ -26,6 +26,7 @@ import { SectionHead } from "@ngfxe/ui-kit/components/section-label";
 import { Switch } from "@ngfxe/ui-kit/components/switch";
 import { cn } from "@ngfxe/ui-kit/utils";
 
+import { host } from "../../core/env";
 import type { ImagesSettings, RegistryRow } from "../../core/types";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 import { useApp, useAppStore } from "../../store/context";
@@ -43,6 +44,7 @@ export const SOURCE_WORDS = {
   add: "Add a registry",
   server: "Registry address",
   serverNote: "A web address or a folder on this computer.",
+  serverNoteAndroid: "A web address.",
   key: "Key",
   keyNote: "If empty, the first key it serves is trusted from then on.",
   addButton: "Add",
@@ -236,7 +238,11 @@ export function ImageSourceDialog() {
           >
             <SectionHead titleId="registry-add-h">{SOURCE_WORDS.add}</SectionHead>
             <FormFields>
-              <FormField label={SOURCE_WORDS.server} help={SOURCE_WORDS.serverNote} id="registry-url">
+              <FormField
+                label={SOURCE_WORDS.server}
+                help={host() === "android" ? SOURCE_WORDS.serverNoteAndroid : SOURCE_WORDS.serverNote}
+                id="registry-url"
+              >
                 <Input
                   value={url}
                   placeholder="https://"

@@ -67,6 +67,7 @@ import type {
 } from "../../core/types";
 import { GUIDE_URL } from "../../model/guide/quickGuide";
 import { dspOfferOf, runsFullyOf } from "../../model/library/models";
+import { thisMachine } from "../../model/library/words";
 import {
   BLUETOOTH_HEADSET,
   POP_PORT_NOTE,
@@ -93,7 +94,7 @@ import {
 } from "../../model/options/internet";
 import { ACCESS_ALLOW, ACCESS_DENY, CAMERA_CHOICES, MIC_CHOICES } from "../../model/options/mediaLive";
 import { LCD_STRENGTH, lcdStrengthOf } from "../../model/options/lcdStrength";
-import { browserBlocks } from "../../model/options/links";
+import { browserBlocks, pcToolsHere } from "../../model/options/links";
 import { CODECS, codecValue } from "../../model/options/options";
 import { pinField, pinIn } from "../../model/options/plugs";
 import { SOUNDS_KEPT_CHOICES, soundsOn } from "../../model/options/soundsKept";
@@ -630,7 +631,8 @@ export function ConfigForm({
   const packetData = face?.abilities.packet_data !== false;
   const batteryCharge = face?.abilities.battery_charge !== false;
   // the PC tools' links: the desktop listens itself; a site that has none says why, and so does a browser that blocks
-  // them
+  // them; no section where the host has none (the Android app)
+  const linksHere = useApp((s) => pcToolsHere(s.info));
   const linksDirect = useApp((s) => hostCan(s, "tcp_links"));
   const linksNone = useApp((s) => s.info?.unavailable.find((u) => u.capability === "host_links")?.reason ?? null);
   const linksOff = linksNone ?? (linksDirect ? null : browserBlocks(navigator.vendor, window.location.protocol));
@@ -1711,7 +1713,7 @@ export function ConfigForm({
             <CheckRow
               id={f("fast-start")}
               data-option="fast_start"
-              note="The phone starts as fast as this computer can. Its sounds keep their normal speed."
+              note={`The phone starts as fast as ${thisMachine()} can. Its sounds keep their normal speed.`}
               checked={fastStart}
               onCheckedChange={(on) => {
                 store.getState().setFastStart(on === true);
@@ -1815,66 +1817,68 @@ export function ConfigForm({
 
       {/* the cable and infrared a PC tool reaches on this computer's TCP ports: the desktop app listens itself, a page
           goes through `ngfxe bridge` (`./PcTools.tsx`). What the section is for at its top, then why there are none here */}
-      <Group id="pc" note={pcToolsNote(infrared)}>
-        {linksOff === null ? null : (
-          <p className="text-note text-pretty text-warning" data-links-off="">
-            {linksOff}
-          </p>
-        )}
-        <Row id="fbus_tcp" label="FBUS cable" labelId={f("fbus-l")} waiting={w("fbus_tcp")}>
-          {(row) => (
-            <LinkControl
-              link="fbus"
-              label="FBUS cable"
-              value={o.fbus_tcp}
-              onChange={(fbus_tcp) => {
-                set({ fbus_tcp });
-              }}
-              view={now?.links.fbus ?? null}
-              direct={linksDirect}
-              blocked={linksOff !== null}
-              row={row}
-            />
+      {linksHere ? (
+        <Group id="pc" note={pcToolsNote(infrared)}>
+          {linksOff === null ? null : (
+            <p className="text-note text-pretty text-warning" data-links-off="">
+              {linksOff}
+            </p>
           )}
-        </Row>
-        {/* a phone without infrared has no row, running or not */}
-        {infrared ? (
-          <Row id="ir_tcp" label="Infrared (IrDA)" labelId={f("ir-l")} waiting={w("ir_tcp")}>
+          <Row id="fbus_tcp" label="FBUS cable" labelId={f("fbus-l")} waiting={w("fbus_tcp")}>
             {(row) => (
               <LinkControl
-                link="ir"
-                label="Infrared (IrDA)"
-                value={o.ir_tcp}
-                onChange={(ir_tcp) => {
-                  set({ ir_tcp });
+                link="fbus"
+                label="FBUS cable"
+                value={o.fbus_tcp}
+                onChange={(fbus_tcp) => {
+                  set({ fbus_tcp });
                 }}
-                view={now?.links.ir ?? null}
+                view={now?.links.fbus ?? null}
                 direct={linksDirect}
                 blocked={linksOff !== null}
                 row={row}
               />
             )}
           </Row>
-        ) : null}
-        <Row id="link_log" label="Traffic" labelId={f("log-l")} waiting={w("link_log")}>
-          {(row) => (
-            <CheckRow
-              id={f("log")}
-              data-option="link_log"
-              checked={o.link_log}
-              disabled={!links}
-              aria-describedby={row.describedBy}
-              note={links ? "What a PC tool and the phone say, in Logs" : "Turn a link on first"}
-              noteData={links ? undefined : { "data-reason": "link_log" }}
-              onCheckedChange={(on) => {
-                set({ link_log: on === true });
-              }}
-            >
-              Log their traffic
-            </CheckRow>
-          )}
-        </Row>
-      </Group>
+          {/* a phone without infrared has no row, running or not */}
+          {infrared ? (
+            <Row id="ir_tcp" label="Infrared (IrDA)" labelId={f("ir-l")} waiting={w("ir_tcp")}>
+              {(row) => (
+                <LinkControl
+                  link="ir"
+                  label="Infrared (IrDA)"
+                  value={o.ir_tcp}
+                  onChange={(ir_tcp) => {
+                    set({ ir_tcp });
+                  }}
+                  view={now?.links.ir ?? null}
+                  direct={linksDirect}
+                  blocked={linksOff !== null}
+                  row={row}
+                />
+              )}
+            </Row>
+          ) : null}
+          <Row id="link_log" label="Traffic" labelId={f("log-l")} waiting={w("link_log")}>
+            {(row) => (
+              <CheckRow
+                id={f("log")}
+                data-option="link_log"
+                checked={o.link_log}
+                disabled={!links}
+                aria-describedby={row.describedBy}
+                note={links ? "What a PC tool and the phone say, in Logs" : "Turn a link on first"}
+                noteData={links ? undefined : { "data-reason": "link_log" }}
+                onCheckedChange={(on) => {
+                  set({ link_log: on === true });
+                }}
+              >
+                Log their traffic
+              </CheckRow>
+            )}
+          </Row>
+        </Group>
+      ) : null}
 
       <OptionsProblem value={o} />
     </Form>

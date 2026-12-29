@@ -3,12 +3,21 @@
 
 import { describe, expect, it } from "vitest";
 
-import { ago, moment, refusalWords } from "./words";
+import { ago, moment, refusalWords, thisMachine, where } from "./words";
 
 /** A local time in seconds, as this computer's clock reads it. */
 const at = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min).getTime() / 1000;
 
 describe("Home's words", () => {
+  it("call the Android app's place this device", () => {
+    expect([where(false, false).here, where(true, false).here, thisMachine(false)]).toEqual([
+      "this browser",
+      "this computer",
+      "this computer",
+    ]);
+    expect([where(false, true).here, where(true, true).here, thisMachine(true)]).toEqual(Array(3).fill("this device"));
+  });
+
   it("counts days by this computer's calendar", () => {
     expect(ago(at(2026, 3, 10, 0, 30), at(2026, 3, 10, 9))).toBe("today");
     expect(ago(at(2026, 3, 9, 23, 30), at(2026, 3, 10, 0, 30))).toBe("yesterday");

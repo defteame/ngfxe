@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
+import { DESKTOP_CAPABILITIES, WEB_CAPABILITIES } from "@ngfxe/core";
 import { describe, expect, it } from "vitest";
 
-import type { LinkStatus, LinkView } from "../../core/types";
+import type { Capability, CoreInfo, LinkStatus, LinkView } from "../../core/types";
 import {
   bridgeCommand,
   browserBlocks,
   infraredNote,
   linkLine,
+  pcToolsHere,
   portsFound,
   readListen,
   samePort,
@@ -20,6 +22,18 @@ const view = (state: LinkStatus, web_requests = 0, tool_stopped = false): LinkVi
   state,
   web_requests,
   tool_stopped,
+});
+
+describe("the PC tools' links", () => {
+  it("are spoken of where the host has them or says why not, and not in the Android app", () => {
+    const info = (capabilities: readonly Capability[], unavailable: CoreInfo["unavailable"] = []) =>
+      pcToolsHere({ capabilities, unavailable });
+    expect([info(WEB_CAPABILITIES), info(DESKTOP_CAPABILITIES)]).toEqual([true, true]);
+    // the Android app's core lists neither
+    expect(info(["host_audio", "host_dsp", "image_server", "internet"])).toBe(false);
+    expect(info([], [{ capability: "host_links", reason: "This site has none" }])).toBe(true);
+    expect(pcToolsHere(null)).toBe(true);
+  });
 });
 
 describe("a link's option", () => {

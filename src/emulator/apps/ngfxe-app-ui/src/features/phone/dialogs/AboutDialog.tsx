@@ -11,6 +11,7 @@ import { KeyValue, KeyValueGrid, KeyValueList } from "@ngfxe/ui-kit/components/k
 import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
 import { running as dspRunning } from "../../../model/options/dsp";
 import { isolationOf } from "../../../model/options/isolation";
+import { pcToolsHere } from "../../../model/options/links";
 import { useApp } from "../../../store/context";
 import { defaultPhoto } from "../../../model/skin/shown";
 import { usePhoneUi } from "../PhoneUi";
@@ -65,6 +66,7 @@ export function AboutDialog() {
   const dsp = useApp((s) => s.dsp);
   const close = useClose();
   if (!phone) return null;
+  const direct = info?.capabilities.includes("tcp_links") === true;
   const photo = defaultPhoto(phone.face, phone.options.skin);
   // the machine's sections, a version kept whole on its line (V 01.00), a size with its sign (128 × 128)
   const machine = aboutFacts(phone.face.about).map((sec) => ({
@@ -85,14 +87,16 @@ export function AboutDialog() {
       label: "Storage",
       value: `${info?.storage ?? "?"}${info?.persisted === false ? " (the browser may clear it)" : ""}`,
     },
-    // the host links: this computer's TCP ports where the host listens itself (`tcp_links`), else the page's WebSockets
-    {
-      label: "Links",
-      value:
-        info?.capabilities.includes("tcp_links") === true
-          ? "TCP on this computer"
-          : `${info?.links ?? "?"} (a bridge on this computer)`,
-    },
+    // the host links: this computer's TCP ports where the host listens itself (`tcp_links`), else the page's WebSockets;
+    // no line where the host has none
+    ...(pcToolsHere(info)
+      ? [
+          {
+            label: "Links",
+            value: direct ? "TCP on this computer" : `${info?.links ?? "?"} (a bridge on this computer)`,
+          },
+        ]
+      : []),
     ...own.map(([label, value]) => ({ label, value })),
   ];
   const sections = [...machine, { title: "This window", facts: windowFacts }];

@@ -5,7 +5,7 @@
 
 import type { SendWay } from "@ngfxe/core";
 
-import type { LinkStatus, LinksView, LinkView, PhoneOptions } from "../../core/types";
+import type { CoreInfo, LinkStatus, LinksView, LinkView, PhoneOptions } from "../../core/types";
 
 /** A link's option read: its port, and the address it listens on where that is not this computer alone. */
 export interface Listen {
@@ -171,6 +171,13 @@ export function browserBlocks(vendor: string, protocol: string): string | null {
   return protocol === "https:" && vendor.startsWith("Apple")
     ? "Safari does not let a site reach other apps on this device. Use ngfxe's desktop app for PC tools."
     : null;
+}
+
+/** Whether the page speaks of the PC tools' links at all: the host has them (`host_links`) or says why it has none. The
+ *  Android app does neither. */
+export function pcToolsHere(info: Pick<CoreInfo, "capabilities" | "unavailable"> | null): boolean {
+  if (info === null) return true;
+  return info.capabilities.includes("host_links") || info.unavailable.some((u) => u.capability === "host_links");
 }
 
 export interface ToolSettings {

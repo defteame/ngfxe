@@ -25,13 +25,14 @@ import {
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 import { clearStored, FLAGS, pageEnv, pageFlags, type FlagKey, type FlagSource } from "../../core/flags";
 import { forgetCode, holdsCode, OPENED_WITH_CODE } from "../../core/gate";
+import { where } from "../../model/library/words";
 import { useApp, useAppStore } from "../../store/context";
 
 /** Where a value came from, for people. */
 export const SOURCE_WORDS: Record<FlagSource, string> = {
   default: "default",
   env: "this site's environment",
-  browser: "this browser",
+  browser: where(false).here,
   address: "the address",
 };
 
