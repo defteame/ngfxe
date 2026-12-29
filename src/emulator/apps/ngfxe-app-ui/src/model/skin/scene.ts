@@ -39,6 +39,8 @@ export interface Pill {
   readonly own: Box;
   readonly part: number;
   readonly of: number;
+  /** It lies over the case, where the stage has no room for it beside. */
+  tight: boolean;
 }
 
 /** What the pointer can take in an item: a key (its index in the face) or a move (the pose it leads to), with the

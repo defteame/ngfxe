@@ -132,6 +132,12 @@
   --sign: var(--muted-foreground);
 }
 
+/* on the case, in a window as low or as narrow as the phone: on its own ground, or its sign would be lost there */
+.button[data-tight] {
+  --sign: var(--muted-foreground);
+  --ground: 1;
+}
+
 @media (hover: hover) {
   :where([data-phone-keys]:hover, [data-phone-keys]:hover ~ [data-lid-edge]) .button {
     --sign: var(--muted-foreground);

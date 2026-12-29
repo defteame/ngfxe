@@ -22,7 +22,8 @@ import type { PhoneSession } from "../../../store/store";
 import { holdHandlers, isShownDown, usePhoneUi, type PhoneUi } from "../PhoneUi";
 import styles from "./EdgePills.module.css";
 
-/** A button's sign and a rocker's second ones, CSS pixels, and how far these are from its ends. */
+/** A button's sign, no larger than the button is high, and a rocker's second ones, CSS pixels, and how far these are from
+ *  its ends. */
 const SIGN = 14;
 const MORE = 10;
 const MORE_AT = 14;
@@ -40,6 +41,7 @@ interface Button {
   id: string;
   box: Box;
   side: CaseSide;
+  tight: boolean;
   keys: { key: number; hit: Box }[];
 }
 
@@ -49,9 +51,9 @@ function buttonsOf(scene: Pick<Scene, "items">): Button[] {
   for (const { places } of scene.items)
     for (const p of places) {
       if (!("key" in p) || p.pill === undefined) continue;
-      const { box, side, part } = p.pill;
+      const { box, side, part, tight } = p.pill;
       const id = `${side} ${String(box.x)} ${String(box.y)}`;
-      const one = out.get(id) ?? { id, box, side, keys: [] };
+      const one = out.get(id) ?? { id, box, side, tight, keys: [] };
       one.keys[part] = { key: p.key, hit: shapeBox(p.shape) };
       out.set(id, one);
     }
@@ -140,7 +142,7 @@ function Sign({
 
 const EdgeButton = memo(function EdgeButton({
   ui,
-  button: { box, side, keys },
+  button: { box, side, tight, keys },
   names,
   tips,
   down,
@@ -167,6 +169,7 @@ const EdgeButton = memo(function EdgeButton({
       style={placed(box)}
       data-pill={names.join(" ")}
       data-side={side}
+      data-tight={tight ? "" : undefined}
       data-down={down > 0 ? "" : undefined}
     >
       {keys.map(({ key, hit }, i) => (
@@ -190,7 +193,7 @@ const EdgeButton = memo(function EdgeButton({
         d={linesOf(mark)}
         x={cx}
         y={cy}
-        size={SIGN}
+        size={Math.min(SIGN, lies ? box.h : box.w)}
         look={mark === "call" || mark === "end" ? styles[mark] : undefined}
         turn={turn}
         lifted={mark === "call"}

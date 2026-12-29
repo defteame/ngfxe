@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { SUITE, WINDOWS, roomOn } from "../../test/windows";
 import { along, isSliver, PILL_ROOM, pillWays, withPills } from "./edgePills";
-import { caseBox, sceneHit, shapeBox, standing, type Box, type Pill, type Scene } from "./scene";
+import { allClear, caseBox, sceneHit, shapeBox, standing, standsIn, type Box, type Pill, type Scene } from "./scene";
 import type { Silhouette } from "./silhouette";
 
 const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h });
@@ -167,13 +167,39 @@ describe("the buttons of an edge", () => {
     expect(pillWays(s)).toEqual({ across: false, down: false });
   });
 
-  it("stand over the rim by what the stage has not, and the phone keeps its size", () => {
-    const s = phone({ [POWER]: box(100, 8, 40, 8) });
+  it("are thinner where the stage has less, down to their sign, then over the rim; the phone keeps its size", () => {
+    const s = phone({ [POWER]: box(100, 18, 40, 8) });
     const c = caseBox(s.items[0] ?? { body: box(0, 0, 0, 0), picture: null });
-    const tight = withPills(s, FACE, { width: 800, height: c.h + 20 }, none);
-    const { pill, body } = at(tight, POWER);
-    expect(Math.round((body.y - pill.box.y) * 10) / 10).toBe(8);
-    expect(standing(tight)).toMatchObject({ w: standing(s).w, h: standing(s).h });
+    /** How far the button's ends are off the case and what the phone has over and under it, in a stage with `more`. */
+    const inStage = (more: number) => {
+      const room = { width: 800, height: c.h + more };
+      const tight = withPills(s, FACE, room, none);
+      expect(standing(tight)).toMatchObject({ w: standing(s).w, h: standing(s).h });
+      expect(standsIn(tight, room).y).toBe(true);
+      const { pill, body } = at(tight, POWER);
+      const over = body.y + (room.height - tight.h) / 2;
+      const off = body.y - pill.box.y - pill.box.h;
+      return [off, off + pill.box.h, over, more - over].map((v) => Math.round(v * 10) / 10);
+    };
+    expect(inStage(60)).toEqual([2, 24, 30, 30]);
+    expect(inStage(48)).toEqual([2, 22, 24, 24]);
+    expect(inStage(32)).toEqual([1, 15, 16, 16]);
+    // not even the sign's room over it: the phone a little lower
+    expect(inStage(20)).toEqual([1, 15, 16, 4]);
+    expect(inStage(13)).toEqual([0, 13, 13, 0]);
+    expect(inStage(10)).toEqual([-2, 10, 10, 0]);
+  });
+
+  it("have as much in the stage for a pointer, however thin they are", () => {
+    const s = phone({ [POWER]: box(100, 18, 40, 8) });
+    const c = caseBox(s.items[0] ?? { body: box(0, 0, 0, 0), picture: null });
+    const inStage = (more: number) => {
+      const room = { width: 800, height: c.h + more };
+      const tight = withPills(s, FACE, room, none);
+      const { shape } = at(tight, POWER);
+      return Math.round(shape.y + shape.h + (room.height - tight.h) / 2);
+    };
+    expect([52, 40, 20, 10].map(inStage)).toEqual([24, 24, 24, 24]);
   });
 
   it("are hit outside the picture, and so is the key on it", () => {
@@ -185,23 +211,36 @@ describe("the buttons of an edge", () => {
   });
 });
 
+/** The windows as low or as narrow as a phone, where a button's sign has no room beside its case and lies on it, on its
+ *  own ground: by the phones and the edge. */
+const ON_THE_CASE: Readonly<Record<string, readonly string[]>> = {
+  "phone 375x667 immersive top": ["rh20-0901: grey"],
+  "phone 390x844 immersive left": ["a test phone that opens: two poses, two displays: silver"],
+};
+
 describe("every built-in skin's buttons, in every window", () => {
   const seen = SUITE.flatMap(({ title, p, face }) =>
     WINDOWS.map((w) => {
-      const { scene, room, fit } = roomOn(p, w);
-      return { title: `${title} in ${w.tag}`, fit, scene, room, laid: withPills(scene, face, room, none) };
+      const { scene, room, corners } = roomOn(p, w);
+      return { title: `${title} in ${w.tag}`, corners, scene, room, laid: withPills(scene, face, room, none) };
     }),
   );
 
-  it("leave each phone as large, in the middle of its stage", () => {
-    for (const { title, scene, laid } of seen) {
+  it("leave each phone as large, in the middle of its stage or a few pixels lower, and as clear of what floats", () => {
+    for (const { title, corners, scene, room, laid } of seen) {
       const [was, is] = [standing(scene), standing(laid)];
       expect(
         [is.w, is.h].map((v) => v.toFixed(6)),
         title,
       ).toEqual([was.w, was.h].map((v) => v.toFixed(6)));
-      const from = (s: Scene, b: Box) => [b.x - s.w / 2, b.y - s.h / 2].map((v) => v.toFixed(6));
-      expect(from(laid, is), title).toEqual(from(scene, was));
+      expect((is.x - laid.w / 2).toFixed(6), title).toBe((was.x - scene.w / 2).toFixed(6));
+      const over = (s: Scene, b: Box) => b.y + (room.height - s.h) / 2;
+      const [lower, had] = [over(laid, is) - over(scene, was), over(scene, was)];
+      expect(lower, title).toBeGreaterThan(-1e-6);
+      expect(lower, title).toBeLessThan(had < 0 ? 1e-6 : Math.max(1e-6, 16 - had + 1e-6));
+      expect(standsIn(laid, room), title).toEqual(standsIn(scene, room));
+      const clear = (s: Scene) => corners.map((set) => allClear(s, room, set));
+      expect(clear(laid), title).toEqual(clear(scene));
     }
   });
 
@@ -231,5 +270,29 @@ describe("every built-in skin's buttons, in every window", () => {
             expect(out + free, title).toBeGreaterThan(-0.5);
         }
       }
+  });
+
+  it("have their signs off the case, and as much for a pointer as beside a small phone", () => {
+    const over = new Set<string>();
+    for (const { title, room, laid } of seen) {
+      const stands = standsIn(laid, room);
+      for (const item of laid.items) {
+        const c = caseBox(item);
+        for (const p of item.places) {
+          if (!("key" in p) || p.pill === undefined) continue;
+          const { box: b, side, tight } = p.pill;
+          if (side === "top" ? !stands.y : !stands.x) continue;
+          const off = { top: c.y - b.y - b.h, left: c.x - b.x - b.w, right: b.x - c.x - c.w }[side];
+          // a sign's lines are 1 px and more within its box
+          if (off < -0.5) over.add(`${title} ${side}`);
+          expect(tight, title).toBe(off < -0.5);
+          const [hit, x, y] = [shapeBox(p.shape), (room.width - laid.w) / 2, (room.height - laid.h) / 2];
+          const has = { top: hit.y + hit.h + y, left: hit.x + hit.w + x, right: room.width - hit.x - x }[side];
+          expect(has, title).toBeGreaterThan(23.4);
+        }
+      }
+    }
+    const known = Object.entries(ON_THE_CASE).flatMap(([where, titles]) => titles.map((t) => `${t} in ${where}`));
+    expect([...over].sort()).toEqual(known.sort());
   });
 });

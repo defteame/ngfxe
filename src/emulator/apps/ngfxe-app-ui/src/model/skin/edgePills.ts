@@ -6,23 +6,40 @@
 // edge that a hand lifts (`./lidEdge.ts`).
 //
 // The scene is what the page lays out by: with the buttons in its box and in their keys' shapes, what floats beside the
-// phone, a mouse and a finger all count them. A phone's size does not: at a crisp size it is as large as without them,
-// and where the stage has less room beside it than they take, they stand over the case's rim by what is missing.
+// phone, a mouse and a finger all count them. A phone's size does not: at a crisp size it is as large as without them.
+// Where the stage has less room beside it than they take, they are thinner, down to their sign and a little less, and a
+// pointer has as much of them, over the rim; over a phone that reaches nearly to the stage's top there is not even that,
+// and it stands lower by the few pixels that are missing. What is still missing then, they stand over the rim.
 // `features/phone/closeup/EdgePills.tsx` draws them.
 
 import type { Face } from "../../core/types";
 import { keyPlaces, type KeyPlace } from "./keys";
 import { sideOf } from "./lidEdge";
-import { caseBox, shapeBox, shifted, type Box, type Pill, type Scene, type SceneItem } from "./scene";
+import { caseBox, shapeBox, shifted, standing, type Box, type Pill, type Scene, type SceneItem } from "./scene";
 import { edgeOf, type CaseSide, type Silhouette } from "./silhouette";
 
 /** A button, CSS pixels: its length along the case and a rocker's least, how far off the case it stands and its height
- *  there, the least gap between two, what a finger has beyond its ends, and how far out from its foot. */
-const PILL = { long: 40, rocker: 72, off: 2, thick: 22, between: 8, touch: 10, out: 44 } as const;
+ *  there, its sign's height and the least of both, the least gap between two, what a finger has beyond its ends, and how
+ *  far out from its foot. */
+const PILL = {
+  long: 40,
+  rocker: 72,
+  off: 2,
+  thick: 22,
+  sign: 14,
+  least: 12,
+  between: 8,
+  touch: 10,
+  out: 44,
+} as const;
 
 /** What a case has free at both ends of a way that a button stands in, CSS pixels: the button and as much beyond it as
  *  it is off the case. */
 export const PILL_ROOM = PILL.off + PILL.thick + PILL.off;
+
+/** The least that a phone has over it for a button on its upper edge, where its stage has as much, CSS pixels: a sign,
+ *  clear of both. */
+const SIGN_ROOM = PILL.sign + 2;
 
 /** Gaps between the buttons of a side that differ by less than this are made even, CSS pixels: a phone's keys stand
  *  where its case let them, and a row of the page's buttons that is nearly even looks like a mistake. */
@@ -39,6 +56,11 @@ export const isSliver = (b: Pick<Box, "w" | "h">): boolean => Math.max(b.w, b.h)
 const ROCKER = ["volup", "voldown"];
 
 const lies = (side: CaseSide) => side === "top";
+
+const around = (a: Box, b: Box): Box => {
+  const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)];
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+};
 
 /** How far out a box reaches on a side: the farther, the greater. */
 const reachOut = (b: Box, side: CaseSide): number => ({ top: -b.y, left: -b.x, right: b.x + b.w })[side];
@@ -103,11 +125,6 @@ function boxAt(side: CaseSide, at: number, long: number, line: number, out: numb
   }[side];
 }
 
-const around = (a: Box, b: Box): Box => {
-  const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)];
-  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
-};
-
 /** The outermost of the case on a side between two places along it, in the scene: off the picture where it was read,
  *  else the whole case's. */
 function caseAt(item: SceneItem, s: Silhouette | null, side: CaseSide, from: number, to: number): number {
@@ -167,14 +184,21 @@ function unitsOf(item: SceneItem, face: Pick<Face, "names">, places: readonly (K
   });
 }
 
+/** How far off its case a button stands and its height there, in a room of `free`. */
+function fitted(free: number): { off: number; thick: number } {
+  const { sign, least } = PILL;
+  const thick = Math.min(PILL.thick, Math.max(least, Math.min(sign, free), free - 2 * PILL.off));
+  return { thick, off: Math.min(PILL.off, Math.max(0, (free - thick) / 2)) };
+}
+
 /** An item's buttons laid beside its case, each no farther out than `most` from it: by its places. */
 function laidOut(
   item: SceneItem,
   units: readonly Unit[],
   s: Silhouette | null,
-  most: { readonly across: number; readonly down: number },
+  most: Readonly<Record<CaseSide, number>>,
 ): Map<number, { shape: { rect: Box }; pill: Pill }> {
-  const { off, thick, touch, out } = PILL;
+  const { touch, out } = PILL;
   const laid = new Map<number, { shape: { rect: Box }; pill: Pill }>();
   for (const side of ["left", "top", "right"] as const) {
     const here = units.filter((u) => u.side === side);
@@ -182,26 +206,30 @@ function laidOut(
       here.map((u) => u.at),
       here.map((u) => u.long),
     );
-    const last = reachOut(caseBox(item), side) + (lies(side) ? most.down : most.across) - off - thick;
+    const { off, thick } = fitted(most[side]);
+    const last = reachOut(caseBox(item), side) + most[side];
     here.forEach((u, i) => {
       const at = middles[i] ?? u.at;
-      const line = Math.min(last, caseAt(item, s, side, at - u.long / 2, at + u.long / 2) + off);
+      const edge = caseAt(item, s, side, at - u.long / 2, at + u.long / 2);
+      const line = Math.min(last - off - thick, edge + off);
+      // as much of it in the stage as of one that has all its room
+      const foot = Math.min(line, last - PILL.off - PILL.thick);
       // a finger has a little beyond the button's ends, up to half the way to the next one
-      const free = (n: number) => {
+      const beyond = (n: number) => {
         const [other, o] = [middles[n], here[n]];
         return other === undefined || o === undefined
           ? touch
           : Math.min(touch, (Math.abs(other - at) - (u.long + o.long) / 2) / 2);
       };
-      const [before, after] = [free(i - 1), free(i + 1)];
+      const [before, after] = [beyond(i - 1), beyond(i + 1)];
       const half = u.long / u.parts.length;
       const box = boxAt(side, at, u.long, line, line + thick);
       u.parts.forEach(({ place, own }, n) => {
         const from = at - u.long / 2 + n * half;
         const [low, high] = [n === 0 ? before : 0, n === u.parts.length - 1 ? after : 0];
         laid.set(place, {
-          shape: { rect: boxAt(side, from + (half + high - low) / 2, half + low + high, line, line + out) },
-          pill: { box, side, own, part: n, of: u.parts.length },
+          shape: { rect: boxAt(side, from + (half + high - low) / 2, half + low + high, foot, foot + out) },
+          pill: { box, side, own, part: n, of: u.parts.length, tight: line < edge - 0.5 },
         });
       });
     });
@@ -215,9 +243,19 @@ export function pillWays(scene: Pick<Scene, "items">): { across: boolean; down: 
   return { across: all.some((s) => !lies(s)), down: all.some(lies) };
 }
 
-/** The scene with a button beside each key of an edge and the lid's, and the room for them at both ends of the way they stand in: the
- *  phone itself stays in its middle. `room`: the stage's; `cases`: how far the phone reaches in a view's picture, null
- *  until it is read. */
+/** How much lower than in its middle a phone stands in the stage, for a button on its upper edge that has no room for its
+ *  sign `over` it there, and never past the stage's foot. */
+function lower(scene: Scene, height: number, over: number): number {
+  const stands = standing(scene);
+  const under = (height + scene.h) / 2 - stands.y - stands.h;
+  if (over < 0 || under < 0) return 0;
+  // in whole device pixels: the phone's display keeps its own
+  return Math.floor(Math.max(0, Math.min(SIGN_ROOM - over, under)) * scene.dpr) / scene.dpr;
+}
+
+/** The scene with a button beside each key of an edge and the lid's, and the room for them at both ends of the way they
+ *  stand in: the phone itself stays in its middle, but for the few pixels of `lower`. `room`: the stage's; `cases`: how
+ *  far the phone reaches in a view's picture, null until it is read. */
 export function withPills(
   scene: Scene,
   face: Pick<Face, "names" | "kinds" | "places">,
@@ -229,24 +267,30 @@ export function withPills(
   if (units.every((u) => u.length === 0)) return scene;
   const beside = (u: readonly Unit[]) => u.some((o) => !lies(o.side));
   const all = scene.items.map(caseBox).reduce(around);
+  const [dx, dy] = [(room.width - scene.w) / 2, (room.height - scene.h) / 2];
   // what the stage has for them at each end; one that the phone itself does not fit scrolls, and has all they take
-  const share = (free: number, ends: number) => (free < 0 || ends === 0 ? PILL_ROOM : Math.min(PILL_ROOM, free / ends));
+  const upTo = (free: number, fits: boolean) => (fits ? Math.min(PILL_ROOM, Math.max(0, free)) : PILL_ROOM);
+  const over = units.some((u) => u.some((o) => lies(o.side)));
+  const down = over ? lower(scene, room.height, all.y + dy) : 0;
+  const [wide, several] = [room.width - all.w, units.filter(beside).length > 1];
+  // several phones in a row share what is free
+  const share = wide / (2 * units.filter(beside).length);
   const most = {
-    across: share(room.width - all.w, 2 * units.filter(beside).length),
-    down: share(room.height - all.h, 2),
+    left: upTo(several ? share : all.x + dx, wide >= 0),
+    right: upTo(several ? share : room.width - dx - all.x - all.w, wide >= 0),
+    top: upTo(all.y + dy + down, room.height >= all.h),
   };
   // in whole device pixels: the phone's display keeps its own
   const whole = (v: number) => Math.ceil(Math.max(0, v) * scene.dpr) / scene.dpr;
+  /** What a scene takes at an item's side for them, less the picture's ground there. */
+  const past = (item: SceneItem, side: CaseSide) =>
+    most[side] + reachOut(caseBox(item), side) - reachOut(item.body, side);
   const grown = units.map((u, i) => {
     const item = scene.items[i];
-    if (item === undefined || !beside(u)) return 0;
-    return whole(most.across - (reachOut(item.body, "right") - reachOut(caseBox(item), "right")));
+    return item === undefined || !beside(u) ? 0 : whole(Math.max(past(item, "left"), past(item, "right")));
   });
-  const y = whole(
-    units.some((u) => u.some((o) => lies(o.side)))
-      ? most.down - Math.min(...scene.items.map((item) => reachOut(item.body, "top") - reachOut(caseBox(item), "top")))
-      : 0,
-  );
+  const under = over ? whole(Math.max(...scene.items.map((item) => past(item, "top"))) - 2 * down) : 0;
+  const y = under + 2 * down;
   let x = 0;
   const items = scene.items.map((item, i) => {
     const laid = laidOut(item, units[i] ?? [], cases(item.view), most);
@@ -267,5 +311,5 @@ export function withPills(
     x += own;
     return at;
   });
-  return { ...scene, w: scene.w + x, h: scene.h + 2 * y, items };
+  return { ...scene, w: scene.w + x, h: scene.h + y + under, items };
 }

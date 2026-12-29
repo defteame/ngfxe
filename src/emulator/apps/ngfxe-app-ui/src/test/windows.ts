@@ -131,7 +131,7 @@ export function roomOn(p: Presenter, w: Win) {
       ? null
       : { left: 10, top: w.height - PHONE_BAR, width: w.width - PHONE_CONTROLS, height: PHONE_BAR };
   const toasts: ToastRoom = { stage, clear: (b) => keysClear(scene, room, inStage(b)), bar };
-  return { toasts, scene, room, inStage, fit, phone, turned };
+  return { toasts, scene, room, inStage, fit, corners, phone, turned };
 }
 
 export const SUITE = SKIN_FACES.flatMap(({ name, face }) =>
