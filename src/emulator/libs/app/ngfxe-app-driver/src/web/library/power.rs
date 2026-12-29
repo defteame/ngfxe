@@ -1406,8 +1406,8 @@ async fn put_anew(
         if let Some(w) = Box::pin(disk_added(store, dir, (medium, disk), &with, (files, &mut *state))).await? {
             return Ok(Some(w));
         }
-        let (w, file) = Written::whole(disk);
         if let Ok(old) = open_die(store, die, medium.len()).await {
+            let (w, file) = Written::whole(disk);
             let r = Box::pin(disk_whole(store, dir, (&old, medium), &file, &with, (files, state))).await;
             old.close();
             return r.map(|()| Some(w));
@@ -1416,8 +1416,7 @@ async fn put_anew(
         if store.exists(die).await {
             store.remove(die).await?;
         }
-        store.write(&path, &file).await?;
-        written = Some(w);
+        written = Some(disk_first(store, &path, disk).await?);
     }
     if !nand.is_empty() {
         let nand_path = nand_of(die);
@@ -1462,6 +1461,40 @@ async fn put_anew(
     state.begin(files, (medium, nand), with)?;
     store.write(die, medium).await?;
     Ok(written)
+}
+
+/// The DiskOnChip `disk` as the file `path`, whole and all at once, handed to the storage a part at a time: its phone is
+/// starting, and a page's memory never gives back what it once grew by.
+///
+/// # Errors
+/// The storage's: no file is there then.
+async fn disk_first(store: &Store, path: &str, disk: &Disk) -> Result<Written, String> {
+    /// The bytes handed over at a time, a block more at most.
+    const PART: usize = 1 << 20;
+    let whole = store.begin(path).await?;
+    let mut part = Vec::with_capacity(PART.saturating_add(ngfxe_card::disk::BLOCK));
+    let (mut at, mut done) = (0u64, Ok(()));
+    let mut write = |part: &mut Vec<u8>| {
+        if done.is_ok() {
+            done = whole.file().write_at(at, part);
+        }
+        at = at.saturating_add(part.len() as u64);
+        part.clear();
+    };
+    let written = Written::in_pieces(disk, &mut |b| {
+        part.extend_from_slice(b);
+        if part.len() >= PART {
+            write(&mut part);
+        }
+    });
+    write(&mut part);
+    match done {
+        Ok(()) => whole.commit().await.map(|()| written),
+        Err(e) => {
+            whole.abandon().await;
+            Err(e)
+        }
+    }
 }
 
 /// The die `medium` and the DiskOnChip `disk` made what the folder `dir` keeps, with the files `with`, where it has both

@@ -279,14 +279,25 @@ impl Disk {
     /// The chip's file: as the phone was made with it, then what differs since in one addition.
     #[must_use]
     pub fn to_file(&self) -> Vec<u8> {
-        let mut out = Vec::new();
-        first_part(&self.laid, &mut |b| out.extend_from_slice(b));
-        out.extend_from_slice(&self.made.to_le_bytes());
-        let changed: Vec<u32> = self.written().collect();
-        if !changed.is_empty() {
-            out.extend(self.addition(&changed, self.made).0);
-        }
+        // the first part's size is known: grown as it fills, the file would take up to three times that
+        let held = self.laid.iter().flatten().count();
+        let part = held.saturating_mul(4usize.saturating_add(BLOCK));
+        let mut out = Vec::with_capacity(part.saturating_add(HEAD + CHECK));
+        self.file_to(&mut |b| out.extend_from_slice(b));
         out
+    }
+
+    /// The chip's file given to `out` piece by piece. Gives the check at its end.
+    fn file_to(&self, out: &mut dyn FnMut(&[u8])) -> u64 {
+        first_part(&self.laid, out);
+        out(&self.made.to_le_bytes());
+        let changed: Vec<u32> = self.written().collect();
+        if changed.is_empty() {
+            return self.made;
+        }
+        let (bytes, check) = self.addition(&changed, self.made);
+        out(&bytes);
+        check
     }
 
     /// The blocks `changed` as an addition behind a part with the check `after`, and its own check.
@@ -428,14 +439,31 @@ impl Written {
     pub fn whole(disk: &Disk) -> (Written, Vec<u8>) {
         let file = disk.to_file();
         let check = file.len().checked_sub(CHECK).and_then(|n| le_u64(&file, n));
+        (Written::ending(disk, file.len() as u64, check.unwrap_or(0)), file)
+    }
+
+    /// As [`Written::whole`], the file given to `out` piece by piece: a host that writes the pieces as they come never
+    /// holds the chip twice.
+    #[must_use]
+    pub fn in_pieces(disk: &Disk, out: &mut dyn FnMut(&[u8])) -> Written {
+        let mut at = 0u64;
+        let check = disk.file_to(&mut |b| {
+            at = at.saturating_add(b.len() as u64);
+            out(b);
+        });
+        Written::ending(disk, at, check)
+    }
+
+    /// `disk` in a file just written whole, of `at` bytes with `check` at its end.
+    fn ending(disk: &Disk, at: u64, check: u64) -> Written {
         let end = End {
             made: disk.made(),
-            at: file.len() as u64,
-            check: check.unwrap_or(0),
+            at,
+            check,
             added: 0,
         };
         let disk = disk.clone();
-        (Written { disk, end }, file)
+        Written { disk, end }
     }
 
     /// `disk`, as it was opened from the file that ends at `end`. `None` where it was made otherwise than that file's.

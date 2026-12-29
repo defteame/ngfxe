@@ -133,6 +133,22 @@ fn an_addition_cut_short_or_changed_is_left_out() {
 }
 
 #[test]
+fn a_file_in_pieces_is_the_whole_one() {
+    let (disks, _) = history();
+    // as made, and with what a phone changed
+    for disk in disks {
+        let mut file = Vec::new();
+        let mut w = Written::in_pieces(&disk, &mut |b| file.extend_from_slice(b));
+        let (mut whole, all) = Written::whole(&disk);
+        assert!(file == all && disk.to_file() == all);
+        // and it is added to as that one is
+        let mut next = disk.clone();
+        next.block_mut(100).unwrap()[5] = 5;
+        assert_eq!(w.add(&next), whole.add(&next));
+    }
+}
+
+#[test]
 fn a_file_is_written_whole_again_after_much() {
     let mut now = Disk::open(&raw()).unwrap();
     let (mut w, _) = Written::whole(&now);

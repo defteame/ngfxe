@@ -1124,12 +1124,11 @@ pub(super) async fn hash_file(w: &Shared, path: &str) {
         );
         return;
     };
-    let bytes = store.read(path).await.ok().flatten();
-    let e = match bytes {
-        Some(b) => Event::Hash {
+    let e = match store.sha256(path).await.ok().flatten() {
+        Some((size, sha256)) => Event::Hash {
             path: path.to_owned(),
-            size: Some(b.len() as u64),
-            sha256: Some(ngfxe_digest::sha256_hex(&b).to_string()),
+            size: Some(size),
+            sha256: Some(ngfxe_digest::HexDigits::<64>::of(&sha256).to_string()),
             error: None,
         },
         None => Event::Hash {

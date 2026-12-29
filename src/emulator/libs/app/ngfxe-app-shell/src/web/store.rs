@@ -63,6 +63,9 @@ const MARKED: &str = "the folder is another tab's now";
 /// it is taken for this one only where a file is opened, and only for as long as a file held is waited for.
 const HELD: [&str; 2] = ["NoModificationAllowedError", "InvalidStateError"];
 
+/// The bytes of a file read at a time for its hash ([`Store::sha256`]).
+const HASHED: usize = 1 << 20;
+
 /// The folder (under the root) where a whole file is written before it is moved into place; no listing of the core's
 /// reads it.
 pub const WRITING: &str = ".writing";
@@ -1354,6 +1357,27 @@ impl Store {
         }
     }
 
+    /// A file's size and its SHA-256, read a part at a time: a file as large as a phone's flash is not held whole for
+    /// it, in a memory that never gives back what it once grew by. `None` when it does not exist.
+    ///
+    /// # Errors
+    /// It exists and does not read.
+    pub async fn sha256(&self, path: &str) -> Result<Option<(u64, [u8; 32])>, String> {
+        let held = match self {
+            Store::Opfs(o) => match o.handle(path, false).await {
+                Ok(Some(f)) => {
+                    let r = f.sha256();
+                    f.close();
+                    return r.map(Some);
+                }
+                Ok(None) => return Ok(None),
+                Err(_) => self.read_unheld(path).await?,
+            },
+            Store::Idb(_) | Store::Memory(_) => self.read(path).await?,
+        };
+        Ok(held.map(|b| (b.len() as u64, ngfxe_digest::sha256(&b))))
+    }
+
     /// A file's first `n` bytes (all of it where it is shorter); `None` when it does not exist. In OPFS a file no
     /// handle of this core holds is read that far through its `File` and no further (a snapshot's head, among a
     /// folder's snapshots of megabytes each); else as [`Store::read`] reads it, then cut.
@@ -2287,6 +2311,22 @@ impl SyncFile {
             }
             SyncFile::Idb(f) => Ok(f.data.borrow().clone()),
             SyncFile::Memory { store, path } => Ok(store.get(path).unwrap_or_default()),
+        }
+    }
+
+    /// Its size and its SHA-256, read a part at a time.
+    ///
+    /// # Errors
+    /// The storage's.
+    fn sha256(&self) -> Result<(u64, [u8; 32]), String> {
+        let (mut sum, mut at) = (ngfxe_digest::Sha256::new(), 0u64);
+        loop {
+            let part = self.read_at(at, HASHED)?;
+            if part.is_empty() {
+                return Ok((at, sum.finalize()));
+            }
+            sum.update(&part);
+            at = at.saturating_add(part.len() as u64);
         }
     }
 
