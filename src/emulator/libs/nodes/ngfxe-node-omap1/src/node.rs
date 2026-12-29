@@ -894,8 +894,16 @@ impl NodeRun for Omap1Node {
             if now >= h {
                 return RunExit::Limit;
             }
-            let limit = h.min(self.fab.due.max(Time(now.0 + 1)));
-            let exit = if self.fab.held() || self.fab.d.clkm.sleeps() {
+            let mut limit = h.min(self.fab.due.max(Time(now.0 + 1)));
+            let exit = if self.fab.held() {
+                RunExit::Gated
+            } else if self.fab.d.clkm.sleeps() {
+                limit = self.fab.dsp_alone(h);
+                RunExit::Gated
+            } else if self.cpu.waiting() && self.cpu.irq_lines() == IrqInputs(0) {
+                // the core would only count the time up to each beat
+                limit = self.fab.dsp_alone(h);
+                self.cpu.wait_to(limit);
                 RunExit::Gated
             } else {
                 self.fab.until = limit;

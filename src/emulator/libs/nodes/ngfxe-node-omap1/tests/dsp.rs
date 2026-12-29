@@ -40,6 +40,9 @@ const MAILBOX: u32 = 0xFFFC_F000;
 /// The MPU's first interrupt handler: its requests, and the setting of source 10, the DSP's first mailbox.
 const REQUESTS: u32 = 0xFFFE_CB00;
 const SOURCE_10: u32 = REQUESTS + 0x44;
+/// Its masks, a bit a source, and the clock manager, whose `ARM_IDLECT1` puts the MPU to sleep.
+const MASKS: u32 = REQUESTS + 0x04;
+const CLOCKS: u32 = 0xFFFE_CE00;
 
 /// The DSP's program from its byte address `0x10000`, where boot mode 5 goes.
 const START: &[u8] = &[
@@ -64,6 +67,15 @@ const ON_TIMER: &[u8] = &[
 /// Its handler of the MPU's first mailbox, at `0x10480`: the command and one more goes back.
 const ON_MAIL: &[u8] = &[
     0xA4, 0x51, 0xF8, 0x02, // MOV port(#0F802h), T0
+    0x40, 0x14, // ADD #1, T0
+    0xC4, 0x51, 0xF8, 0x06, // MOV T0, port(#0F806h)
+    0x48, 0x05, // RETI
+];
+/// The same with the answer 4,096 cycles later: an MPU that sleeps until then is asleep before it.
+const ON_MAIL_LATE: &[u8] = &[
+    0xA4, 0x51, 0xF8, 0x02, // MOV port(#0F802h), T0
+    0x0C, 0x0F, 0xFF, // RPT #4095
+    0x20, // NOP
     0x40, 0x14, // ADD #1, T0
     0xC4, 0x51, 0xF8, 0x06, // MOV T0, port(#0F806h)
     0x48, 0x05, // RETI
@@ -178,7 +190,48 @@ fn node(mapped: bool) -> Omap1Node {
 
 /// The same with `program`, whose interrupt `counted` counts at [`TICKS`].
 fn node_with(program: &[u8], counted: u8, mapped: bool) -> Omap1Node {
-    let words = [
+    node_beside(Mpu::Polls, program, counted, mapped)
+}
+
+/// What the MPU does between two commands of the DSP's.
+#[derive(Clone, Copy, Debug)]
+enum Mpu {
+    /// It asks for the next again and again.
+    Polls,
+    /// It sleeps until the next one's request, its clock stopped.
+    Sleeps,
+    /// The same by its coprocessor's wait.
+    Waits,
+}
+
+/// The same beside an MPU that waits as `mpu` says.
+fn node_beside(mpu: Mpu, program: &[u8], counted: u8, mapped: bool) -> Omap1Node {
+    let sleeps = |how| {
+        [
+            0xE59F_0038, // LDR r0, =MAILBOX
+            0xE59F_1038, // LDR r1, =RESULT
+            0xE59F_4038, // LDR r4, =REQUESTS
+            0xE59F_5038, // LDR r5, =CLOCKS
+            0xE59F_6038, // LDR r6, =SETARM_IDLE
+            0xE594_2000, // LDR r2, [r4]
+            0xE312_0B01, // TST r2, #400h: the first of the DSP's mailboxes
+            0x0A00_0005, // BEQ to the one that sleeps
+            0xE1D0_30BC, // LDRH r3, [r0, #0x0C]
+            0xE581_3000, // STR r3, [r1]
+            0xE1C0_30B4, // STRH r3, [r0, #4]
+            0xE3A0_7001, // MOV r7, #1
+            0xE584_7018, // STR r7, [r4, #0x18]: the next interrupt may come
+            0xEAFF_FFF6, // B to the LDR
+            how,
+            0xEAFF_FFF4, // B to the LDR
+            MAILBOX,
+            RESULT,
+            REQUESTS,
+            CLOCKS,
+            0x0800,
+        ]
+    };
+    let polls = [
         0xE59F_0020, // LDR r0, =MAILBOX
         0xE59F_1020, // LDR r1, =RESULT
         0xE59F_4020, // LDR r4, =REQUESTS
@@ -193,12 +246,19 @@ fn node_with(program: &[u8], counted: u8, mapped: bool) -> Omap1Node {
         RESULT,
         REQUESTS,
     ];
+    let (code, on_mail) = match mpu {
+        Mpu::Polls => (bytes(&polls), ON_MAIL),
+        // STR r6, [r5, #4]
+        Mpu::Sleeps => (bytes(&sleeps(0xE585_6004)), ON_MAIL_LATE),
+        // MCR p15, 0, r0, c7, c0, 4
+        Mpu::Waits => (bytes(&sleeps(0xEE07_0F90)), ON_MAIL_LATE),
+    };
     let mut n = support::node_of(Start {
         pieces: vec![
-            (CODE, bytes(&words)),
+            (CODE, code),
             (RAM + 0x1_0000, program.into()),
             (RAM + 0x1_0400, ON_TIMER.into()),
-            (RAM + 0x1_0480, ON_MAIL.into()),
+            (RAM + 0x1_0480, on_mail.into()),
             (RAM + 0x1_0800 + 8 * 5, vector(5, 0x0480).into()),
             (RAM + 0x1_0800 + 8 * u32::from(counted), vector(counted, 0x0400).into()),
             (RAM + 0x1_2000, (1..=16).collect::<Vec<u8>>().into()),
@@ -215,6 +275,7 @@ fn node_with(program: &[u8], counted: u8, mapped: bool) -> Omap1Node {
     poke(&mut n, BOOT, 5);
     poke(&mut n, RSTCT1, 6);
     poke(&mut n, SOURCE_10, 2);
+    poke(&mut n, MASKS, !(1 << 10));
     settle(&mut n);
     n
 }
@@ -491,8 +552,8 @@ fn the_extensions_find_the_differences_of_a_motion_search() {
 }
 
 /// A node whose DSP meets what its core does not know ([`UNKNOWN`]), and whose phone is to go on.
-fn leaving() -> Omap1Node {
-    let mut n = node_with(UNKNOWN, 8, true);
+fn leaving(mpu: Mpu) -> Omap1Node {
+    let mut n = node_beside(mpu, UNKNOWN, 8, true);
     assert!(n.set_switch(Switch::DspLeavesOut(true)));
     n
 }
@@ -533,7 +594,7 @@ fn an_instruction_of_unknown_effect_ends_the_run() {
 
 #[test]
 fn or_is_left_out_with_a_line_and_a_count() {
-    let mut n = leaving();
+    let mut n = leaving(Mpu::Polls);
     run(&mut n, ms(1));
     let counted = u64::from(half(&n, TICKS).swap_bytes());
     let left = n.left_out().unwrap();
@@ -623,16 +684,36 @@ fn a_word_of_the_boot_rom_that_is_not_known_is_no_value() {
 
 /// The program with the timer and the mailbox, the one whose DMA copies to the SDRAM without end, a motion search, and
 /// the one that leaves an instruction out.
-const STARTS: [fn() -> Omap1Node; 4] = [
-    || node(true),
-    || node_with(&copies(2 << 9 | 1, 0x10_0040, EVER), 9, true),
-    || node_with(&searches(SEARCHES[0].0, SEARCHES[0].1), 8, true),
+const STARTS: [fn(Mpu) -> Omap1Node; 4] = [
+    |mpu| node_beside(mpu, START, 8, true),
+    |mpu| node_beside(mpu, &copies(2 << 9 | 1, 0x10_0040, EVER), 9, true),
+    |mpu| node_beside(mpu, &searches(SEARCHES[0].0, SEARCHES[0].1), 8, true),
     leaving,
 ];
 
+/// Each of them beside an MPU that polls and beside one that sleeps or waits.
+fn starts() -> impl Iterator<Item = impl Fn() -> Omap1Node> {
+    let each = |start: fn(Mpu) -> Omap1Node| [Mpu::Polls, Mpu::Sleeps, Mpu::Waits].map(|mpu| move || start(mpu));
+    STARTS.into_iter().flat_map(each)
+}
+
+#[test]
+fn a_sleeping_mpu_answers_the_dsp() {
+    for mpu in [Mpu::Sleeps, Mpu::Waits] {
+        let mut n = node_beside(mpu, START, 8, true);
+        run(&mut n, ms(5));
+        let (first, slept) = (half(&n, RESULT), n.waited_us());
+        assert!(first > 10, "{mpu:?}: {first} commands in 5 ms");
+        assert!(
+            slept.is_some_and(|us| us > 1_000),
+            "{mpu:?}: {slept:?} us asleep of 5,000"
+        );
+    }
+}
+
 #[test]
 fn the_cuts_of_a_run_do_not_change_the_two() {
-    for start in STARTS {
+    for start in starts() {
         let (mut whole, mut cut) = (start(), start());
         run(&mut whole, ms(3));
         let mut t = 0;
@@ -649,7 +730,7 @@ fn the_cuts_of_a_run_do_not_change_the_two() {
 
 #[test]
 fn a_saved_node_goes_on_with_its_dsp() {
-    for start in STARTS {
+    for start in starts() {
         for t in [Time(ms(1).0 + 12_345), Time(ms(2).0 + 777), ms(3)] {
             let mut a = start();
             run(&mut a, t);

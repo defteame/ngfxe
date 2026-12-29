@@ -507,7 +507,10 @@ impl C55xBus for Fab {
         let s = &mut self.d.side.s;
         s.istr = s.icr;
         self.d.clkm.dsp_idle = s.istr == DOMAINS;
-        Some(s.istr & CPU_DOMAIN != 0)
+        let waits = s.istr & CPU_DOMAIN != 0;
+        // the core returns after this bundle: an interrupt taken next ends its domain's idle
+        self.cx.fx.touch();
+        Some(waits)
     }
 
     /// TI's extensions for image and video beside the core \[C: SPRS197D §3.13; C:fw: the phone's video and picture

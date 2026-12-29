@@ -37,7 +37,7 @@ use crate::config::Start;
 use crate::console::Console;
 use crate::devs::{Devs, Sink};
 use crate::dsp_bus::Pages;
-use crate::dsp_run::{self, Core};
+use crate::dsp_run::{self, Core, Turn};
 use crate::images;
 use crate::infrared;
 use crate::keys::pulled_down;
@@ -95,6 +95,12 @@ pub struct Fab {
     pub obs: Observer,
     /// The earliest time a model changes by itself, as the last device phase left it.
     pub due: Time,
+    /// The same without the DSP and its own blocks.
+    pub(crate) devs_due: Time,
+    /// The DSP did more than run its core on its memories since a phase last asked.
+    pub(crate) dsp_moved: bool,
+    /// Whose steps [`StepCrossing`] is asked about.
+    pub(crate) dsp_turn: Turn,
     /// The clocks the models have.
     pub tree: Tree,
     /// What the SDRAM takes, by those clocks.
@@ -158,6 +164,9 @@ impl Fab {
             d,
             obs: Observer::new(),
             due: Time::ZERO,
+            devs_due: Time::ZERO,
+            dsp_moved: false,
+            dsp_turn: Turn::None,
             mpu_clock: None,
             woken: false,
             boot,
@@ -399,8 +408,14 @@ impl Fab {
         if now < self.due && !self.cx.fx.touched() {
             return;
         }
-        if self.cx.fx.touched() || now >= self.dsp_due() {
+        let touched = self.cx.fx.touched();
+        if touched || now >= self.dsp_due() {
             self.run_dsp(now);
+            if !touched && now < self.devs_due && !core::mem::take(&mut self.dsp_moved) {
+                // a beat of the DSP's alone, in which its core reached memory only: nothing else is due or was asked
+                self.due = self.devs_due.min(self.dsp_due());
+                return;
+            }
         }
         self.orders(now);
         let mut turns = 0;
@@ -432,7 +447,9 @@ impl Fab {
         }
         self.dsp_after_phase(now);
         let _ = self.cx.fx.take_touched();
-        self.due = self.d.next_due().min(self.dsp_due());
+        self.dsp_moved = false;
+        self.devs_due = self.d.next_due();
+        self.due = self.devs_due.min(self.dsp_due());
     }
 
     /// Whether the board's other node holds the chip in reset.
@@ -837,7 +854,7 @@ impl Fab {
         self.restarted = false;
         self.dsp_missed = None;
         self.places = Pages::default();
-        self.due = Time::ZERO;
+        (self.due, self.devs_due) = (Time::ZERO, Time::ZERO);
         self.fetch.id = u32::MAX;
     }
 }
@@ -869,6 +886,21 @@ impl StepCrossing for Fab {
     #[inline(always)]
     fn yield_after_step(&mut self) -> bool {
         self.cx.fx.touched() || self.stop.is_some()
+    }
+
+    /// Each of the DSP's bundles is a step of one tick, so the fabric knows when it starts. The MPU has no steps.
+    #[inline]
+    fn cross_step(&mut self, local: u64) -> Option<u64> {
+        if self.dsp_turn == Turn::None {
+            return None;
+        }
+        self.dsp_starts(local);
+        Some(local + 1)
+    }
+
+    #[inline]
+    fn may_cross(&mut self) -> bool {
+        self.dsp_turn != Turn::None
     }
 }
 

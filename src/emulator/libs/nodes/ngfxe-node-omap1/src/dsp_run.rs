@@ -10,7 +10,8 @@
 //!
 //! **No run is cut into it.** While the core executes, a device phase is due at the next whole [`BEAT`] of absolute
 //! time after the core's own. A phase that is not due and met no access leaves the DSP alone, so the end of a run, and
-//! a load, move nothing.
+//! a load, move nothing. A beat in which the core reached memory only has no phase of its own, and beside a sleeping MPU
+//! the node doesn't stop for it (`Fab::dsp_alone`).
 //!
 //! **Its own blocks** ([`crate::dsp::Side`]) go by the core's time, not the node's. While the core waits in `IDLE`
 //! they alone say when the DSP is next due; the line that moves then wakes it at that time.
@@ -32,7 +33,7 @@ use core::fmt::Write as _;
 
 use ngfxe_cpu_c55x::{C55xBus, Config, Lead3, Mode, StackMode, Step, Stop, StopReport};
 use ngfxe_emu_bus::{Fidelity, Rung};
-use ngfxe_emu_core::{AddrSpace, Processor, Stream, Time};
+use ngfxe_emu_core::{AddrSpace, Processor, RunExit, Stream, Time};
 use ngfxe_ip_omap::omap1::clocks::DSP_EN;
 use ngfxe_isa_c55x::Unknown;
 
@@ -58,6 +59,18 @@ const DEBT: &[Fidelity] = &[
 
 /// The DSP's core on this fabric.
 pub type Core = Lead3<Fab>;
+
+/// Whose steps the fabric is asked about ([`ngfxe_emu_core::StepCrossing`]).
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
+pub(crate) enum Turn {
+    /// The MPU's.
+    #[default]
+    None,
+    /// The DSP's, within one beat.
+    Beat,
+    /// The DSP's, past the ends of beats, beside a sleeping MPU.
+    Alone,
+}
 
 /// The longest the two processors run apart, in master ticks: a microsecond.
 pub const BEAT: u64 = crate::TIME_BASE.master_hz() / 1_000_000;
@@ -92,26 +105,73 @@ impl Fab {
     }
 
     /// The DSP brought to `to`.
-    #[inline(never)]
     pub(crate) fn run_dsp(&mut self, to: Time) {
-        if !self.d.side.runs() {
-            return;
+        if self.d.side.runs() {
+            self.dsp_runs(to, false);
         }
+    }
+
+    /// The MPU sleeps, and the node goes on to `h`: the time to look at next. The DSP alone runs meanwhile, so no beat of
+    /// its needs a phase while its core reaches memory only: it goes on to the last whole beat before a model is due, or
+    /// to the end of the first beat in which it did more, the context's time the beat's as if the node had stopped there.
+    pub(crate) fn dsp_alone(&mut self, h: Time) -> Time {
+        let now = self.cx.now;
+        let last = Time(h.min(self.devs_due).0 / BEAT * BEAT);
+        let side = &self.d.side;
+        if side.runs() && !side.s.asleep && !side.mmu.held() && !self.cx.fx.touched() && self.dsp_due() <= last {
+            self.dsp_beat(self.dsp_due());
+            self.dsp_runs(last, true);
+            if self.dsp_moved || self.stop.is_some() {
+                return Time(self.cx.now);
+            }
+            self.dsp_beat(last);
+            self.due = self.devs_due.min(self.dsp_due());
+        }
+        h.min(self.due.max(Time(now + 1)))
+    }
+
+    /// The context's time is `end`, where a beat ends.
+    fn dsp_beat(&mut self, end: Time) {
+        self.cx.now = end.0;
+        self.cx.steps = end.0 / crate::TIME_BASE.ticks_per_step();
+    }
+
+    /// The DSP's core is about to run a bundle at `local`: the time its accesses have, and, where the node doesn't stop at
+    /// each beat, the beat's.
+    #[inline]
+    pub(crate) fn dsp_starts(&mut self, local: u64) {
+        self.d.side.at = Time(local);
+        if self.dsp_turn == Turn::Alone && local >= self.cx.now {
+            self.dsp_beat(Time((local / BEAT + 1) * BEAT));
+        }
+    }
+
+    /// The DSP brought to `to`; `alone`, past the ends of beats, to that of the first in which it did more than run its
+    /// core on its memories.
+    #[inline(never)]
+    fn dsp_runs(&mut self, to: Time, alone: bool) {
         // out of the fabric while it runs on it
         let Some(mut core) = self.dsp.take() else { return };
         let touched = self.cx.fx.take_touched();
         self.dsp_sees(&mut core);
+        self.dsp_turn = if alone { Turn::Alone } else { Turn::Beat };
         self.dsp_to(&mut core, to);
+        self.dsp_turn = Turn::None;
         self.dsp = Some(core);
-        let _ = self.cx.fx.take_touched();
+        self.dsp_moved |= self.cx.fx.take_touched();
         if touched {
             self.cx.fx.touch();
         }
     }
 
-    fn dsp_to(&mut self, core: &mut Core, to: Time) {
+    fn dsp_to(&mut self, core: &mut Core, mut to: Time) {
         let (mut turns, mut when) = (0, Time::ZERO);
         while self.stop.is_none() {
+            if self.dsp_turn == Turn::Alone && self.dsp_moved {
+                // the node looks at the end of this beat
+                self.dsp_turn = Turn::Beat;
+                to = to.min(Time(self.cx.now));
+            }
             let side = &mut self.d.side;
             let waits = side.s.asleep || side.mmu.held();
             let (from, due) = (core.local(), side.next_due());
@@ -127,6 +187,7 @@ impl Fab {
             }
             let at = if waits { due.max(from) } else { from };
             if due <= at {
+                self.dsp_starts(at.0);
                 turns = if at > when { 1 } else { turns + 1 };
                 when = at;
                 if turns == TURNS {
@@ -135,7 +196,8 @@ impl Fab {
                         .invariant("the DSP's own blocks found work at one time without end (loop cut)");
                     return;
                 }
-                side.advance(at, &mut self.cx);
+                self.dsp_moved = true;
+                self.d.side.advance(at, &mut self.cx);
                 self.drain();
                 self.dsp_dma(at);
                 if waits {
@@ -163,6 +225,7 @@ impl Fab {
         loop {
             let side = &mut *self.d.side;
             if side.asks != 0 {
+                self.dsp_moved = true;
                 let mut asks = core::mem::take(&mut side.asks);
                 let twice = core::mem::take(&mut side.twice);
                 while asks != 0 {
@@ -179,6 +242,7 @@ impl Fab {
                 return;
             };
             side.at = at;
+            self.dsp_moved = true;
             let mut failed = false;
             while b.count != 0 && !failed {
                 let e = b.element();
@@ -205,30 +269,39 @@ impl Fab {
         self.dsp_rom_mode(core);
         let lines = self.d.side.lines(self.d.mailbox.flags);
         core.set_irq_inputs(lines);
-        while core.local() < limit {
-            self.d.side.at = core.local();
-            match core.step(self) {
-                Step::Ran => {
-                    if self.d.side.s.istr & CPU_DOMAIN != 0 && !core.regs().idle {
-                        // the interrupt it took ends the core's idle and no other domain's
-                        self.d.side.s.istr &= !CPU_DOMAIN;
-                        self.d.clkm.dsp_idle = false;
-                    }
-                }
-                Step::Idle if core.stalled() => return,
-                Step::Idle => {
-                    let s = &mut self.d.side.s;
-                    (s.asleep, s.seen) = (true, lines.0);
-                    return;
-                }
-                Step::Stopped => {
-                    self.dsp_stops(core);
-                    return;
-                }
+        let exit = if self.d.side.s.istr & CPU_DOMAIN == 0 {
+            // each bundle is told to the fabric as it starts (`Fab::dsp_starts`), by the crossing of a step of one tick
+            core.run_ahead(self, limit, core.local())
+        } else {
+            // the core's own domain idles: the interrupt it takes ends the core's idle and no other domain's
+            self.dsp_starts(core.local().0);
+            let step = core.step(self);
+            if step == Step::Ran && !core.regs().idle {
+                self.dsp_moved = true;
+                self.d.side.s.istr &= !CPU_DOMAIN;
+                self.d.clkm.dsp_idle = false;
             }
-            if self.cx.fx.take_touched() {
-                self.drain();
-                return;
+            match step {
+                Step::Ran => RunExit::Yield,
+                Step::Idle => RunExit::Gated,
+                Step::Stopped => RunExit::Stop,
+            }
+        };
+        match exit {
+            RunExit::Gated if !core.stalled() => {
+                self.dsp_moved = true;
+                let s = &mut self.d.side.s;
+                (s.asleep, s.seen) = (true, lines.0);
+            }
+            RunExit::Stop => {
+                self.dsp_moved = true;
+                self.dsp_stops(core);
+            }
+            _ => {
+                if self.cx.fx.take_touched() {
+                    self.dsp_moved = true;
+                    self.drain();
+                }
             }
         }
     }
