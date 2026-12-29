@@ -250,13 +250,14 @@ fn the_form(post: bool) -> Form {
     }
 }
 
-/// The markup a test page's `m=` forces (`x` XHTML-MP, `h` XHTML, `w` WML as text, `c` WML compiled), whatever the
+/// The markup a test page's `m=` forces (`x` XHTML-MP, `h` XHTML, `t` the same as HTML, `w` WML as text, `c` WML compiled), whatever the
 /// browser's `Accept`.
 fn forced(query: &str) -> Option<(Markup, String)> {
     let v = url::form_pairs(query).into_iter().find(|(k, _)| k == "m")?.1;
     let m = match v.as_str() {
         "x" => Markup::XhtmlMp,
         "h" => Markup::Xhtml,
+        "t" => Markup::Html,
         "w" => Markup::Wml,
         "c" => Markup::Wmlc,
         _ => return None,

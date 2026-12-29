@@ -18,7 +18,7 @@ use crate::xml;
 #[must_use]
 pub(crate) fn cost(b: &Block, m: Markup) -> usize {
     match m {
-        Markup::XhtmlMp | Markup::Xhtml => {
+        Markup::XhtmlMp | Markup::Xhtml | Markup::Html => {
             let mut s = String::new();
             render::xhtml_block(&mut s, b);
             s.len()
@@ -74,7 +74,7 @@ pub(crate) fn pieces_left(most: usize) -> usize {
 #[must_use]
 pub(crate) fn overhead(m: Markup, title: &str, urls: usize) -> usize {
     match m {
-        Markup::XhtmlMp | Markup::Xhtml => render::xhtml_overhead(title, urls),
+        Markup::XhtmlMp | Markup::Xhtml | Markup::Html => render::xhtml_overhead(title, urls),
         Markup::Wml => 220 + title.len() + urls + 80,
         Markup::Wmlc => render::wmlc_overhead(title, urls),
     }

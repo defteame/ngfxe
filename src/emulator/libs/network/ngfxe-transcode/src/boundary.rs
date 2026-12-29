@@ -19,6 +19,8 @@ pub enum Markup {
     XhtmlMp,
     /// XHTML-MP as `application/xhtml+xml` (an HTTP browser that does not name the WAP type).
     Xhtml,
+    /// XHTML-MP as `text/html` (an HTTP browser that names HTML and neither XHTML type, as the 9500's \[C:run\]).
+    Html,
     /// WML 1.1 as text (an HTTP browser that asks for WML).
     Wml,
     /// WML 1.1 compiled to WBXML (a WAP 1.x browser over WSP).
@@ -28,7 +30,8 @@ pub enum Markup {
 impl Markup {
     /// The markup for a browser that sent `accept`. Over WSP (`wsp`): compiled WML. Over HTTP: WML as text when
     /// `accept` names WML but neither XHTML type, else XHTML-MP, typed `application/vnd.wap.xhtml+xml` when `accept`
-    /// names that type or is empty and `application/xhtml+xml` otherwise.
+    /// names that type or is empty, `text/html` when it names HTML and neither XHTML type, and `application/xhtml+xml`
+    /// otherwise.
     #[must_use]
     pub fn of(wsp: bool, accept: &str) -> Markup {
         if wsp {
@@ -40,26 +43,40 @@ impl Markup {
             Markup::Wml
         } else if accepts(accept, "application/vnd.wap.xhtml+xml") || accept.is_empty() {
             Markup::XhtmlMp
+        } else if accepts(accept, "text/html") && !accepts(accept, "application/xhtml+xml") {
+            Markup::Html
         } else {
             Markup::Xhtml
         }
     }
 
-    /// Its content type.
+    /// Its content type. HTML's names the charset: a browser of HTML need not read the XML declaration that names it
+    /// \[C:run: RA-2 05.22(07) showed a UTF-8 page of an XHTML type, its charset in the declaration alone, as
+    /// windows-1252\].
     #[must_use]
     pub const fn content_type(self) -> &'static str {
         match self {
+            Markup::Html => "text/html; charset=utf-8",
+            _ => self.media_type(),
+        }
+    }
+
+    /// Its media type, [`Markup::content_type`] without a parameter.
+    #[must_use]
+    pub const fn media_type(self) -> &'static str {
+        match self {
             Markup::XhtmlMp => "application/vnd.wap.xhtml+xml",
             Markup::Xhtml => "application/xhtml+xml",
+            Markup::Html => "text/html",
             Markup::Wml => "text/vnd.wap.wml",
             Markup::Wmlc => "application/vnd.wap.wmlc",
         }
     }
 
-    /// Whether it is XHTML-MP, as either type.
+    /// Whether it is XHTML-MP, as any of its types.
     #[must_use]
     pub const fn is_xhtml(self) -> bool {
-        matches!(self, Markup::XhtmlMp | Markup::Xhtml)
+        matches!(self, Markup::XhtmlMp | Markup::Xhtml | Markup::Html)
     }
 }
 

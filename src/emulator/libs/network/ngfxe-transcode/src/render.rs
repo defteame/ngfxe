@@ -329,7 +329,7 @@ pub(crate) fn wmlc_overhead(title: &str, urls: usize) -> usize {
 #[must_use]
 pub fn page(markup: Markup, title: &str, blocks: &[Block], nav: &Nav) -> (&'static str, Vec<u8>) {
     let body = match markup {
-        Markup::XhtmlMp | Markup::Xhtml => xhtml(title, blocks, nav),
+        Markup::XhtmlMp | Markup::Xhtml | Markup::Html => xhtml(title, blocks, nav),
         Markup::Wml => wml_text(&wml(title, blocks, nav)),
         Markup::Wmlc => xml::wbxml(&wml(title, blocks, nav)),
     };

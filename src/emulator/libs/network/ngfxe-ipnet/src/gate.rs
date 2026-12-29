@@ -516,7 +516,7 @@ mod tests {
             (false, A, "application/vnd.wap.xhtml+xml"),
             (false, "", "application/vnd.wap.xhtml+xml"),
             (false, "text/html, text/vnd.wap.wml", "text/vnd.wap.wml"),
-            (false, "text/html, */*", "application/xhtml+xml"),
+            (false, "text/html, */*", "text/html; charset=utf-8"),
             (false, "image/gif", "application/xhtml+xml"),
         ] {
             let about = handle(&get("http://home.operator/about", accept), wsp, &mut ctx());

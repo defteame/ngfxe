@@ -254,7 +254,7 @@ pub fn for_phone(up: &Upstream<'_>, n: u16, p: &Profile) -> Answer {
                 let ct = if accepts(&p.accept, &m) {
                     m.as_str()
                 } else {
-                    p.markup.content_type()
+                    p.markup.media_type()
                 };
                 let ct = format!("{ct}; charset=utf-8");
                 let body = charset::utf8_xml(&text).into_bytes();
@@ -327,6 +327,9 @@ mod tests {
     const XHTML_ACCEPT: &str = "text/vnd.wap.wml, application/vnd.wap.xhtml+xml, application/xhtml+xml, \
                                 image/gif, image/jpeg, image/png, text/html, application/java-archive";
     const WSP_ACCEPT: &str = "application/vnd.wap.wmlc, text/html, image/gif, image/jpeg, image/vnd.wap.wbmp";
+    /// The 9500's browser (RA-2 05.22(07)) \[C:run\].
+    const RA2_ACCEPT: &str =
+        "application/vnd.oma.drm.message, text/html, image/png, image/jpeg, image/gif, image/x-xbitmap, */*";
 
     #[test]
     fn profiles_follow_the_browser() {
@@ -369,14 +372,31 @@ mod tests {
             (false, "text/vnd.wap.wml, image/vnd.wap.wbmp", Markup::Wml),
             (false, "text/html, text/vnd.wap.wml", Markup::Wml),
             (false, "application/xhtml+xml, text/vnd.wap.wml", Markup::Xhtml),
-            (false, "text/html, */*", Markup::Xhtml),
+            (false, "text/html, */*", Markup::Html),
+            (false, RA2_ACCEPT, Markup::Html),
+            (false, "text/html, application/xhtml+xml", Markup::Xhtml),
             (false, "image/gif", Markup::Xhtml),
         ] {
             assert_eq!(Markup::of(wsp, accept), m, "{wsp} {accept:?}");
             assert_eq!(Profile::of(wsp, accept).markup, m, "{wsp} {accept:?}");
         }
         assert_eq!(Markup::Xhtml.content_type(), "application/xhtml+xml");
-        assert!(Markup::Xhtml.is_xhtml() && !Markup::Wml.is_xhtml());
+        // a browser of HTML is told the charset, for a page made here and for one passed
+        assert_eq!(Markup::Html.content_type(), "text/html; charset=utf-8");
+        assert!(Markup::Xhtml.is_xhtml() && Markup::Html.is_xhtml() && !Markup::Wml.is_xhtml());
+        let made_for_phones = "<!DOCTYPE html PUBLIC \"-//WAPFORUM//DTD XHTML Mobile 1.0//EN\" \"x\"><html><body>\
+                               <p>\u{B7}</p></body></html>";
+        for (page, what) in [("<p>\u{B7}</p>", "page 1 of 1"), (made_for_phones, "passed")] {
+            let a = for_phone(
+                &up("text/html; charset=utf-8", page.as_bytes()),
+                0,
+                &Profile::of(false, RA2_ACCEPT),
+            );
+            assert_eq!(
+                (a.what.as_str(), a.content_type.as_str()),
+                (what, "text/html; charset=utf-8")
+            );
+        }
     }
 
     /// Pages with what is hard to cut: long paragraphs, many links, a link's and a picture's text longer than a page, a
@@ -756,7 +776,7 @@ mod tests {
     #[test]
     fn an_apps_request_is_told_from_the_browsers_and_answered_as_served() {
         let m = measured();
-        assert_eq!(m.len(), 18, "the measured requests read");
+        assert_eq!(m.len(), 19, "the measured requests read");
         for (what, hs, wsp_own, app) in m {
             assert_eq!(crate::is_app(&hs, wsp_own), app, "{what}");
             // the Accept the gateway keeps for the content rules
