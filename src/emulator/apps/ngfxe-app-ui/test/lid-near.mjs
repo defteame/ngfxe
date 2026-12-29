@@ -3,8 +3,9 @@
 // misses a key opens no lid. The closed phone runs in a phone's window of three widths, in one held sideways and in a
 // desktop's. In each, no point of a grid round every key takes the lid within `KEEP` of the key's outline, also of the
 // open phone's; taps beside each key, on all its sides, leave the phone closed; the lid's sign opens it, and the bar's
-// button closes it. Then the browser holds the sound back until a tap: one on the case's edge, which would open the
-// phone, gives the sound alone, one on the sign opens the phone too, and with the sound there the edge does again.
+// button closes it. The sign's words, there until the lid was used once, take it to their end. Then the browser holds
+// the sound back until a tap: one on the case's edge, which would open the phone, gives the sound alone, one on the sign
+// opens the phone too, and with the sound there the edge does again.
 //
 // `shots`: a folder for a picture of each window.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -30,6 +31,14 @@ const CALM_MS = 900;
 
 /** Whether the lid is taken at a point. */
 const TAKES = `(x, y) => document.elementFromPoint(x, y)?.closest("[data-lid-edge] button") != null`;
+
+/** The last point of the words beside the sign, and whether it takes the lid; null where the sign stands alone. */
+const WORDS_END = `(() => {
+  const words = document.querySelector("[data-lid-told]")?.getBoundingClientRect();
+  if (words === undefined) return null;
+  const [x, y] = [words.right - 1, (words.top + words.bottom) / 2];
+  return { x, y, takes: (${TAKES})(x, y) };
+})()`;
 
 /** What the page has: each key's outlines, the points within `KEEP` of one that take the lid, how many were tried, the
  *  middle of the sign, and points on the case's edge that take the lid well away from the sign. */
@@ -71,10 +80,22 @@ export async function lidNearScene({ page, importDie, tap, at, preload, shots })
   try {
     await importDie(p);
     await powerOn(p);
-    for (const [width, height] of WINDOWS) {
+    const window = async (width, height) => {
       const finger = width < 1000;
       await p.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: finger });
       await p.send("Emulation.setTouchEmulationEnabled", { enabled: finger, maxTouchPoints: finger ? 5 : 1 });
+      return finger;
+    };
+    // the sign's words, until the lid was used once: their far end takes it as the sign does
+    for (const [width, height] of WINDOWS) {
+      await window(width, height);
+      await sleep(CALM_MS);
+      const end = await p.eval(WORDS_END);
+      if (end !== null) steps.push({ width, name: "the sign's words take the lid to their end", ok: end.takes, end });
+    }
+    steps.push({ name: "the sign has its words somewhere", ok: steps.length > 0 });
+    for (const [width, height] of WINDOWS) {
+      const finger = await window(width, height);
       const press = (c) => (finger ? tap(p, c) : p.click(c.x, c.y));
       const step = (name, ok, more = {}) => {
         steps.push({ width, name, ok, ...more });

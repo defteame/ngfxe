@@ -96,8 +96,9 @@ describe("the edge of a phone's lid", () => {
       act(() => {
         h.store.setState({ soundHeld: true });
       });
+      // the handle, 40 px long with a finger's 10 beyond both ends, and its words beside it
       const sign = size();
-      expect(sign).toEqual(["60px", "44px"]);
+      expect(sign).toEqual(["114px", "44px"]);
       act(() => {
         h.store.setState({ soundHeld: false });
       });
@@ -108,6 +109,15 @@ describe("the edge of a phone's lid", () => {
       });
       expect(size()).toEqual(whole);
       expect(whole).not.toEqual(sign);
+      act(() => {
+        h.store.getState().setPose(1);
+        h.store.getState().setPose(0);
+      });
+      expect(told()).toBeNull();
+      act(() => {
+        h.store.setState({ soundHeld: true });
+      });
+      expect(size()).toEqual(["60px", "44px"]);
     } finally {
       vi.useRealTimers();
     }

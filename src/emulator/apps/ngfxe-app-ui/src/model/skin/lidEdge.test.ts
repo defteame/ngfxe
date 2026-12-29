@@ -143,6 +143,24 @@ describe("the edge of a lid", () => {
     expect(only(RIGHT, [{ own: box(330, 140, 69, 20) }]).sign.box).toMatchObject({ x: 413, w: 33 });
   });
 
+  it.each([
+    ["one line", 70, 1, 76],
+    ["two lines", 55, 2, 58],
+    ["no words", 20, 0, 44],
+  ])("takes the lid at %s beside its handle too, by the stage's room", (_, free, lines, w) => {
+    // a scene that ends 8 px past the handle's foot
+    const scene = { ...phone([RIGHT]), w: 410 };
+    const [edge] = lidEdges(scene, { told: () => true, free });
+    expect(edge).toMatchObject({ lines, sign: { box: { x: 402, w } } });
+    const [other] = lidEdges(scene, { told: () => false, free: 200 });
+    expect(other).toMatchObject({ lines: 0, sign: { box: { x: 402, w: 44 } } });
+  });
+
+  it("has the words of a handle that lies along the case on beside it", () => {
+    const [edge] = lidEdges(phone([TOP]), { told: () => true, free: 0 });
+    expect(edge).toMatchObject({ lines: 1, sign: { box: { x: 220, w: 114, h: 44 } } });
+  });
+
   it("is none where the pictures place no move", () => {
     expect(lidEdges(phone([]))).toEqual([]);
   });

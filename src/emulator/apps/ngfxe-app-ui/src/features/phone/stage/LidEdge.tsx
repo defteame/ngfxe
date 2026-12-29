@@ -6,7 +6,7 @@
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 
-import { laidPointOf } from "@ngfxe/ui-kit/frame";
+import { laidPointOf, useLaid } from "@ngfxe/ui-kit/frame";
 
 import { lidEdges, type LidEdge as Edge, type Zone } from "../../../model/skin/lidEdge";
 import type { Presenter } from "../../../model/skin/presenter";
@@ -55,23 +55,18 @@ function useTapSounds(): boolean {
 const EdgeButton = memo(function EdgeButton({
   edge,
   zone,
-  beside,
   id,
   words,
 }: {
   edge: Edge;
   /** What of it answers now. */
   zone: Zone;
-  /** What its side of the case has free, CSS pixels. */
-  beside: number;
   /** The pose it takes the phone to, and what that is in words (*Open lid*). */
   id: string;
   words: string;
 }) {
   const store = useAppStore();
   const ui = usePhoneUi();
-  // until the person has opened a phone once in this browser, and closed one, the handle has its name beside it
-  const told = useApp((s) => s.used[id === OPEN ? "opened" : "closed"] !== true);
   // pressed while the phone starts: it moves as the phone runs
   const waits = useApp((s) => s.phone?.poseWaits === edge.to);
   const [over, setOver] = useState(false);
@@ -157,16 +152,7 @@ const EdgeButton = memo(function EdgeButton({
           if (e.detail > 0) ui.focusStage();
         }}
       />
-      <LidHandle
-        side={edge.side}
-        at={edge.handle}
-        beside={beside}
-        lit={over || focused || down || waits}
-        down={down || waits}
-        told={told}
-        named={named}
-        words={words}
-      />
+      <LidHandle edge={edge} lit={over || focused || down || waits} down={down || waits} named={named} words={words} />
     </div>
   );
 });
@@ -187,15 +173,20 @@ export function LidEdge({
 }) {
   const { poses } = phone.face;
   const scene = useScenePictured(presenter, next);
-  const edges = useMemo(() => lidEdges(scene), [scene]);
+  // until the person has opened a phone once in this browser, and closed one, the handle has its name beside it; beside a
+  // phone that lies on its side the words would not be the page's way up
+  const used = useApp((s) => s.used);
+  const { turn } = useLaid();
+  const edges = useMemo(() => {
+    const told = (to: number) => used[poses[to]?.id === OPEN ? "opened" : "closed"] !== true;
+    return lidEdges(scene, turn === 0 ? { told, free } : null);
+  }, [scene, poses, used, turn, free]);
   const signAlone = useTapSounds();
   // one button for each edge, whichever way it takes the phone: the keyboard stays on it as the phone opens and closes
   return edges.map((edge, i) => {
     const pose = poses[edge.to];
     if (pose === undefined) return null;
-    const { x, w } = edge.handle;
-    const beside = free + (edge.side === "left" ? x + w : scene.w - x);
     const zone = signAlone ? edge.sign : edge.whole;
-    return <EdgeButton key={i} edge={edge} zone={zone} beside={beside} id={pose.id} words={moveWords(pose)} />;
+    return <EdgeButton key={i} edge={edge} zone={zone} id={pose.id} words={moveWords(pose)} />;
   });
 }

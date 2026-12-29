@@ -3,7 +3,8 @@
 // strip along one of its edges, and the page takes the whole edge there, from the strip's outer half out past the case
 // as far as a target is tall. A finger that misses a key beside it is not to open the phone: no part of the edge is
 // nearer to a key than `KEEP`, and where that leaves too little of the case, the edge begins outside it. Its sign, the
-// handle, stands beside the middle of the strip (`../../features/phone/stage/LidEdge.tsx`), and always answers.
+// handle and the words beside it, stands beside the middle of the strip (`../../features/phone/stage/LidEdge.tsx`), and
+// always answers.
 
 import { caseBox, shapeBox, type Box, type Scene, type Shape } from "./scene";
 
@@ -28,6 +29,15 @@ export interface LidEdge {
   sign: Zone;
   /** Its handle's box: the button beside the case (`./edgePills.ts`), else as large a one at the middle of the strip. */
   handle: Box;
+  /** In how many lines what it does stands beside the handle in words, 0: not at all. */
+  lines: 0 | 1 | 2;
+}
+
+/** Where the words stand beside a handle: `told`, for the edges to these positions, `free`: what the stage has beside the
+ *  scene at each side, CSS pixels. */
+export interface Words {
+  told: (to: number) => boolean;
+  free: number;
 }
 
 /** How far past the case the edge answers, CSS pixels: a target's height. */
@@ -41,6 +51,9 @@ const STEP = 4;
 /** The handle where the scene has no button for it, CSS pixels: how long and how thick it is, and how far off the case.
  */
 const HANDLE = { long: 40, thick: 22, off: 2 } as const;
+/** What the handle and its words take from its foot at the case out, in one line and in two, CSS pixels. */
+const ONE_LINE = 76;
+const TWO_LINES = 58;
 /** What a finger has beyond the handle's ends, CSS pixels. */
 const TOUCH = 10;
 /** What the case rounds off at an edge's ends, a share of its shorter side. */
@@ -150,8 +163,9 @@ function clearOf(keys: readonly Span[], strip: readonly Point[], own: Span, body
   }).filter((s) => s.near < s.far);
 }
 
-/** The edges of the lid in a scene, one for each move that its pictures place. */
-export function lidEdges(scene: Pick<Scene, "items">): LidEdge[] {
+/** The edges of the lid in a scene, one for each move that its pictures place; `words`, where they may stand beside the
+ *  handles. */
+export function lidEdges(scene: Pick<Scene, "items" | "w">, words: Words | null = null): LidEdge[] {
   // a key as it is taken, and where its button stands beside the case, also as it is on the picture
   const keys = scene.items.flatMap((item) =>
     item.places.flatMap((p) =>
@@ -171,20 +185,25 @@ export function lidEdges(scene: Pick<Scene, "items">): LidEdge[] {
         return { box: shapeBox({ polygon: shapes.flat() }), shapes };
       };
       const mid = (own.from + own.to) / 2;
-      const { long, thick, off } = HANDLE;
+      const { thick, off } = HANDLE;
       const handle =
         p.pill?.box ??
         shapeBox({
-          polygon: [back([mid - long / 2, own.far + off]), back([mid + long / 2, own.far + off + thick])],
+          polygon: [back([mid - HANDLE.long / 2, own.far + off]), back([mid + HANDLE.long / 2, own.far + off + thick])],
         });
       const spans = keys.map(span);
       const hand = span(handle);
-      const [from, to] = [hand.from - TOUCH, hand.to + TOUCH];
+      // the words stand out from the case, or on beside a handle that lies along it
+      const level = side === "top" || side === "bottom";
+      const beside = (words?.free ?? 0) + (side === "left" ? handle.x + handle.w : scene.w - handle.x);
+      const lines = words?.told(p.move) !== true ? 0 : level || beside >= ONE_LINE ? 1 : beside >= TWO_LINES ? 2 : 0;
+      const long = lines === 0 ? 0 : lines === 1 ? ONE_LINE : TWO_LINES;
+      const [from, to] = [hand.from - TOUCH, hand.to + TOUCH + (level ? Math.max(0, long - thick) : 0)];
       // clear of the keys too beside a small phone, but the outer half of the handle is always the lid's
       const near = Math.max(hand.near, Math.min(between(spans, own, from, to)[0], (hand.near + hand.far) / 2));
-      const sign = [{ from, to, near, far: hand.near + REACH }];
+      const sign = [{ from, to, near, far: hand.near + (level ? REACH : Math.max(REACH, long)) }];
       const edge = clearOf(spans, corners(p.shape).map(there), own, span(body), ROUND * Math.min(body.w, body.h));
-      return [{ to: p.move, side, whole: zone([edge, sign]), sign: zone([sign]), handle }];
+      return [{ to: p.move, side, whole: zone([edge, sign]), sign: zone([sign]), handle, lines }];
     }),
   );
 }
