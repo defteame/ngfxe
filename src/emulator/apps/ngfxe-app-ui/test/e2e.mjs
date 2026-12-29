@@ -31,6 +31,8 @@
 //   log-burst  a burst of 500 log lines a tick for 10 s (`?core=demo&logs=N`): no exception, the demo's ticks at ≥ 50 %
 //            of their rate, the log's tail the latest lines; first, the desktop's stage and status bar (one line, its
 //            network item opening Status and its speed item Actions, the phone's box unchanged)
+//   one-page  (--phones, --windows; --shots DIR) one bar, one View and one App for every phone, and nothing of the app over
+//            its display or its keys, in every way it is shown (`./one-page.mjs`)
 //   card-still  the phone's box while files go to it and come from it (`./card-still.mjs`)
 //   card-queue  the card beside the phone with fifteen files: added, opened, cancelled, come from the phone, in a desktop's
 //            window, an upright phone's and a turned one's (`./card-queue.mjs`)
@@ -263,6 +265,7 @@ import { storageSilent } from "./storage-silent.mjs";
 import { quietLogs } from "./logs.mjs";
 import { touchApp } from "./touch.mjs";
 import { touchKeys, twoFingers } from "./fingers.mjs";
+import { onePage } from "./one-page.mjs";
 import { phoneSizeControl } from "./size-control.mjs";
 import { cardQueue } from "./card-queue.mjs";
 import { cardStill } from "./card-still.mjs";
@@ -5898,6 +5901,7 @@ const all = {
   ...skinsPageScenes(),
   retired: test_retired,
   "home-cards": () => homeCards({ page, shots: opt("--shots", null) }),
+  "one-page": () => onePage({ page, url, opt }),
   live: test_live,
   "live-denied": test_live_denied,
   "ask-granted": () => test_media_ask("granted"),

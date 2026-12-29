@@ -502,6 +502,29 @@ fn the_top_bar_settles_at_every_width_with_every_phones_name() {
     }
 }
 
+/// One page for every phone (`test/one-page.mjs`): a drawn one, one with a photo, one of two positions, a communicator
+/// and one of a single wide display, in phones' windows from 320 px, upright and on their sides, and a computer's, in
+/// every way View shows them. The bar holds the same items in the same order, none cut, over another or on a ground of
+/// its own; View's rows and App's tabs have one order and one name each; no part of the app is over a display or a key;
+/// the phone stands in the middle of its room; the lid's button keeps its box and the keyboard as the phone opens and
+/// closes, and stands out until its first use alone; a key shown twice lights once. On the demo core.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn every_phone_has_the_same_page_round_it() {
+    let test = "web_app::every_phone_has_the_same_page_round_it";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for r in e2e(&node, &serve(&dist), &[], &["one-page"]) {
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {r}");
+    }
+}
+
 /// *Try other projects* (`e2e-ui.mjs`'s `other-emulators`): on Home under a mouse, the top bar's link opens its
 /// dialog by a click and by the keyboard, the DCT-3 emulator's card with its site and its source, each a new tab named
 /// whole for a screen reader; Escape closes it and the keyboard is back on the link. On phones' windows under a finger
