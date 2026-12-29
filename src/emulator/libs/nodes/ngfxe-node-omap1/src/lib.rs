@@ -114,6 +114,6 @@ pub mod masters {
 }
 
 /// The machine-behaviour number of machines with this node. Raise it in the same commit as any change to such a
-/// machine's behaviour while the line is brought up. Keep it one `pub const` line: `cargo xtask images` reads it as
-/// text.
+/// machine's behaviour once a phone of the line is in a build people use: before that nobody keeps a snapshot, a log or
+/// an image of one. Keep it one `pub const` line: `cargo xtask images` reads it as text.
 pub const BEHAVIOUR: u32 = 1;
