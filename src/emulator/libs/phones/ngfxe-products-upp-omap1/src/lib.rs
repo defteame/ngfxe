@@ -21,6 +21,7 @@ use ngfxe_desc::{
 };
 
 pub mod content;
+pub mod profile;
 
 /// How long the modem of this family's phones is silent after each of its resets, in ms: its boot ROM's work. No document
 /// gives the ROM's time and none is measured. The application engine tells a restart of its modem by the silence, and
