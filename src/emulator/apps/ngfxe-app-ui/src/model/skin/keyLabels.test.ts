@@ -148,16 +148,21 @@ function placed(face: Face, labels: readonly KeyLabel[], scene: Scene, room: { w
   return { wrong, count: at.length };
 }
 
-/** A phone's front photo as a scene, `wide` CSS pixels across its keys. */
-function photo(product: string, names: readonly string[], wide: number): Scene | undefined {
-  const frame = SKIN_FRAMES.find((f) => f.look.startsWith(`${product.toLowerCase()}/`) && f.view === "front");
-  if (frame === undefined) return undefined;
+/** A phone's photos from the front, one for each of its positions that has one. */
+const photosOf = (product: string) =>
+  SKIN_FRAMES.filter((f) => f.look.startsWith(`${product.toLowerCase()}/`) && /^front(@|$)/.test(f.view));
+
+/** A photo as a scene, `wide` CSS pixels across its keys, half as much free on each side of them. */
+function photo(frame: (typeof SKIN_FRAMES)[number], names: readonly string[], wide: number): Scene {
   const rings = frame.keys.map((k) => ({ key: names.indexOf(k.key), chords: faceOutline(k.outline).chords }));
-  const xs = rings.flatMap((r) => r.chords.map(([x]) => x));
-  const by = wide / (Math.max(...xs) - Math.min(...xs));
+  const points = rings.flatMap((r) => r.chords);
+  const xs = points.map(([x]) => x);
+  const [left, top] = [Math.min(...xs), Math.min(...points.map(([, y]) => y))];
+  const by = wide / (Math.max(...xs) - left);
+  const on = (at: number, from: number) => (at - from) * by + wide / 2;
   const places = rings.map(({ key, chords }) => ({
     key,
-    shape: { polygon: chords.map(([x, y]): [number, number] => [x * by, y * by]) },
+    shape: { polygon: chords.map(([x, y]): [number, number] => [on(x, left), on(y, top)]) },
   }));
   const box = { x: 0, y: 0, w: 2 * wide, h: 4 * wide };
   const item = {
@@ -193,19 +198,25 @@ describe("a name's place", () => {
 
   it("is so on the phones' photos, small and large", () => {
     system(false);
-    let seen = 0;
+    const seen = new Map<string, number>();
     for (const f of EVERY_KEY_FACE) {
       const face = PHONES.find((x) => x.names === f.names);
-      for (const wide of [150, 300, 700]) {
-        const scene = photo(f.product, f.names, wide);
-        if (scene === undefined || face === undefined) continue;
-        const { bindings } = keymapInfo(mapFor(face), null);
-        const labels = keyLabels(face, bindings, 0);
-        const { wrong, count } = placed(face, labels, scene, { width: scene.w, height: scene.h });
-        expect(wrong, `${f.title} ${String(wide)}`).toEqual([]);
-        seen += count;
+      if (face === undefined) continue;
+      const { bindings } = keymapInfo(mapFor(face), null);
+      for (const frame of photosOf(f.product)) {
+        const [, position] = frame.view.split("@");
+        const pose = position === undefined ? 0 : face.poses.findIndex((p) => p.id === position);
+        const labels = keyLabels(face, bindings, pose);
+        for (const wide of [150, 300, 700]) {
+          const scene = photo(frame, f.names, wide);
+          const { wrong, count } = placed(face, labels, scene, { width: scene.w, height: scene.h });
+          expect(wrong, `${frame.look} ${frame.view} ${String(wide)}`).toEqual([]);
+          if (wide === 700) seen.set(`${frame.look} ${frame.view}`, count);
+        }
       }
     }
-    expect(seen).toBeGreaterThan(50);
+    // every photo carries names, a communicator's open and closed too
+    expect([...seen].filter(([, count]) => count === 0)).toEqual([]);
+    expect([...seen.keys()].filter((view) => view.includes("@"))).toHaveLength(2);
   });
 });
