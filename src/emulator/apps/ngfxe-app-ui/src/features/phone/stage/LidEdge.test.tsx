@@ -3,7 +3,7 @@
 // and the handle has its name beside it until the lid was used that way once.
 
 import { act, fireEvent } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { USED_KEY } from "../../../store/ui";
 import { runningPhone } from "../../../test/app";
@@ -84,6 +84,32 @@ describe("the edge of a phone's lid", () => {
       fireEvent.click(edge(), { detail: 0 });
       expect(pose(h)).toBe(to);
       expect(edge()).toHaveFocus();
+    }
+  });
+
+  it("answers at its handle alone while a tap anywhere is to give the sound, and a moment after", async () => {
+    const h = await clamshell();
+    const size = () => [edge().style.width, edge().style.height];
+    const whole = size();
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        h.store.setState({ soundHeld: true });
+      });
+      const sign = size();
+      expect(sign).toEqual(["60px", "44px"]);
+      act(() => {
+        h.store.setState({ soundHeld: false });
+      });
+      // the click of the tap that gave the sound comes now
+      expect(size()).toEqual(sign);
+      act(() => {
+        vi.advanceTimersByTime(700);
+      });
+      expect(size()).toEqual(whole);
+      expect(whole).not.toEqual(sign);
+    } finally {
+      vi.useRealTimers();
     }
   });
 

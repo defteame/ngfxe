@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: MPL-2.0
 // The edge of a phone's lid, taken with the pointer, a finger or the keyboard: all of it answers
 // (`../../../model/skin/lidEdge.ts`), and its handle (`./LidHandle.tsx`) says so. A press, or a pull that begins there,
-// opens or closes the phone, as the bar's Lid does (`../shell/PoseSwitch.tsx`); nothing follows the finger.
+// opens or closes the phone, as the bar's Lid does (`../shell/PoseSwitch.tsx`); nothing follows the finger. While the
+// browser holds the sound back until a tap, a tap anywhere is for the sound: only one at the handle is for the lid too.
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 
 import { laidPointOf } from "@ngfxe/ui-kit/frame";
 
-import { lidEdges, type LidEdge as Edge } from "../../../model/skin/lidEdge";
+import { lidEdges, type LidEdge as Edge, type Zone } from "../../../model/skin/lidEdge";
 import type { Presenter } from "../../../model/skin/presenter";
 import type { Scene } from "../../../model/skin/scene";
 import { moveWords, OPEN } from "../../../model/skin/views";
+import { soundOut } from "../../../model/status/status";
 import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import { useScenePictured } from "../face/pictures";
 import { usePhoneUi } from "../PhoneUi";
 import { takeMove } from "../shell/takeMove";
+import { CALM_MS } from "../shell/useCalm";
 import { LidHandle } from "./LidHandle";
 
 /** A pull: so far from where it began, CSS pixels. */
@@ -24,18 +27,41 @@ const PULL = 16;
 const NAME_MS = 350;
 
 /** The shapes that answer, as the button's outline. */
-const outline = ({ box, zone }: Edge): string =>
-  `path("${zone
+const outline = ({ box, shapes }: Zone): string =>
+  `path("${shapes
     .map((s) => `M${s.map(([x, y]) => `${(x - box.x).toFixed(1)} ${(y - box.y).toFixed(1)}`).join("L")}Z`)
     .join("")}")`;
 
+/** Whether a tap anywhere is to give the page's sound: until one has, and a moment more, for that tap's own click comes
+ *  after it. */
+function useTapSounds(): boolean {
+  const held = useApp(
+    (s) => s.phone !== null && soundOut(s.phone.status, s.phone.options.sound, s.soundHeld) === "held",
+  );
+  const [still, setStill] = useState(held);
+  if (held && !still) setStill(true);
+  useEffect(() => {
+    if (held || !still) return;
+    const timer = setTimeout(() => {
+      setStill(false);
+    }, CALM_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [held, still]);
+  return held || still;
+}
+
 const EdgeButton = memo(function EdgeButton({
   edge,
+  zone,
   beside,
   id,
   words,
 }: {
   edge: Edge;
+  /** What of it answers now. */
+  zone: Zone;
   /** What its side of the case has free, CSS pixels. */
   beside: number;
   /** The pose it takes the phone to, and what that is in words (*Open lid*). */
@@ -81,14 +107,14 @@ const EdgeButton = memo(function EdgeButton({
     from.current = null;
     setDown(false);
   };
-  const { x, y, w, h } = edge.box;
+  const { x, y, w, h } = zone.box;
   return (
     <div data-lid-edge={edge.side}>
       <button
         ref={button}
         type="button"
         className="absolute cursor-pointer touch-none outline-none select-none"
-        style={{ left: x, top: y, width: w, height: h, clipPath: outline(edge) }}
+        style={{ left: x, top: y, width: w, height: h, clipPath: outline(zone) }}
         aria-label={words}
         aria-pressed={waits ? true : undefined}
         data-move={id}
@@ -162,12 +188,14 @@ export function LidEdge({
   const { poses } = phone.face;
   const scene = useScenePictured(presenter, next);
   const edges = useMemo(() => lidEdges(scene), [scene]);
+  const signAlone = useTapSounds();
   // one button for each edge, whichever way it takes the phone: the keyboard stays on it as the phone opens and closes
   return edges.map((edge, i) => {
     const pose = poses[edge.to];
     if (pose === undefined) return null;
     const { x, w } = edge.handle;
     const beside = free + (edge.side === "left" ? x + w : scene.w - x);
-    return <EdgeButton key={i} edge={edge} beside={beside} id={pose.id} words={moveWords(pose)} />;
+    const zone = signAlone ? edge.sign : edge.whole;
+    return <EdgeButton key={i} edge={edge} zone={zone} beside={beside} id={pose.id} words={moveWords(pose)} />;
   });
 }

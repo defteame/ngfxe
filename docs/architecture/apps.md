@@ -595,10 +595,12 @@ the current one leads to first (`FacePose::next`). Where the phone's software is
 both ask the machine to move its lid (`PhoneCommand::Pose`), and the page shows the pose the machine's status names
 (`PhoneStatus::pose`), also after a snapshot. Any other pose is the look's alone, and the page changes it at once.
 
-A lid's move lies along an edge of the case, and the page takes that whole edge (`model/skin/lidEdge.ts`): the move's
-outline, and past the case as far as a target is high. A press there, or a pull that begins there, does what the bar's
-button does. The handle beside it says so (`features/phone/stage/LidEdge.tsx`), and has its name with it until the lid
-was opened, and closed, once in this browser.
+A lid's move lies along an edge of the case, and the page takes that whole edge (`model/skin/lidEdge.ts`): the outer
+half of the move's outline, and past the case as far as a target is high. It keeps 20 px off every key, so a finger that
+misses one opens nothing, and where that leaves too little of the case, it begins outside. A press there, or a pull that
+begins there, does what the bar's button does. The handle beside it says so (`features/phone/stage/LidEdge.tsx`), always
+answers, and has its name with it until the lid was opened, and closed, once in this browser. While the browser holds the
+sound back until a tap, the handle alone is the lid's: a tap elsewhere gives the sound and opens nothing.
 
 The face says of every pose how the phone lies in a person's hands (`FacePose::hold`): upright, as its usual face stands,
 or tipped a quarter to the right, as a communicator does once it is open. A phone of one shape has a pose too where a
