@@ -16,16 +16,32 @@
 // beside the edge stand out until the first use, also after a reload; a double click opens it and presses no key; Enter
 // opens and closes it. `lights`: a key shown twice lights once, where it is pressed. `touched`: the first tap on a
 // display that takes no touch says so on that display, over no key and in no press's way, and moves nothing of the
-// phone, nor does the end of those words.
+// phone, nor does the end of those words. And `said`: what the app has to say of a phone stands in one place, one line
+// at a time, over the bar and as wide as the stage, on no display and no key; that the sound waits for a tap moves
+// nothing and goes with that tap; a phone switched off, by its own key or the menu, says so and comes back by the button there, as
+// large as it was.
 //
-// `--phones`, `--windows`: some of them, by commas; `--shots DIR`: a picture of each look. `--dies DIR,…`: real phones
-// in place of the demo core's, each made from the flash image in its folder (`final.nor`, with `final.nand` where it
-// has one); by hand, as it takes some minutes a phone.
+// `--phones`, `--windows`, `--parts`: some of them, by commas (the parts: `pages`, which `lid` and `touched` follow, and
+// `said`); `--shots DIR`: a picture of each look. `--dies DIR,…`: real phones in place of the demo core's, each made from
+// the flash image in its folder (`final.nor`, with `final.nand` where it has one); by hand, as it takes some minutes a
+// phone.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { closeView, makePhone, openView, powerOn, settledCentre, state, turnNoteGone } from "./drive.mjs";
+import {
+  click,
+  closeView,
+  keyCentre,
+  makePhone,
+  menuAway,
+  menuSection,
+  openView,
+  powerOn,
+  settledCentre,
+  state,
+  turnNoteGone,
+} from "./drive.mjs";
 
 const MOUSE = "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2";
 
@@ -273,7 +289,8 @@ export async function onePage({ page, url, opt }) {
   const all = [];
   let rounds = 0;
   const lids = [];
-  for (const id of some("--phones", phones)) {
+  const parts = some("--parts", { pages: 1, lid: 1, touched: 1, said: 1 });
+  for (const id of parts.includes("pages") ? some("--phones", phones) : []) {
     const phone = phones[id];
     for (const finger of [true, false]) {
       const windows = some("--windows", WINDOWS).filter((w) => WINDOWS[w].finger === finger);
@@ -346,7 +363,7 @@ export async function onePage({ page, url, opt }) {
     }
   }
   if (shots !== null) writeFileSync(join(shots, "read.json"), JSON.stringify({ all, rows, tabs }, null, 1));
-  for (const id of lids)
+  for (const id of parts.includes("lid") ? lids : [])
     for (const w of ["393x700", "1440x900"].filter((x) => some("--windows", WINDOWS).includes(x)))
       for (const x of await lid({
         page,
@@ -358,7 +375,7 @@ export async function onePage({ page, url, opt }) {
         ),
       }))
         bad.push({ at: `${id} ${w} lid`, ...x });
-  for (const id of some("--phones", phones))
+  for (const id of parts.includes("touched") ? some("--phones", phones) : [])
     for (const w of ["393x700", "1440x900"].filter((x) => some("--windows", WINDOWS).includes(x))) {
       const ways = new Set(
         Object.entries(rows)
@@ -376,6 +393,18 @@ export async function onePage({ page, url, opt }) {
           way,
         }))
           bad.push({ at: [id, w, way ?? ""].join(" "), ...x });
+    }
+  for (const id of parts.includes("said") ? some("--phones", phones) : [])
+    for (const w of ["393x700", "852x393", "1440x900"].filter((x) => some("--windows", WINDOWS).includes(x))) {
+      const picture = shots === null ? null : (what) => join(shots, `said-${id}-${w}-${what}.png`);
+      for (const x of await said({
+        page,
+        at: address(url, phones[id]),
+        phone: phones[id],
+        window: WINDOWS[w],
+        picture,
+      }))
+        bad.push({ at: `${id} ${w} said`, ...x });
     }
   bad.push(
     ...oneOrder(
@@ -550,6 +579,140 @@ async function touched({ page, at, phone, window, way }) {
     await b.close();
   }
   return bad;
+}
+
+/** What stands in the strip of notes, with the page round it: the notes seen in it, its box, the bar's, the phone's and
+ *  its displays'. */
+const STRIP = `(() => {
+  const of = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+  const seen = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
+  const strip = document.querySelector("[data-note-strip]");
+  const bar = document.querySelector("[data-status-line], [data-status-bar]");
+  return {
+    notes: [...strip.children].filter(seen).map((e) => e.innerText.replace(/\\s+/g, " ").trim()),
+    strip: seen(strip) ? of(strip) : null,
+    bar: of(bar),
+    rail: bar.dataset.rail ?? null,
+    stage: of(document.querySelector("[data-stage-area]")),
+    phone: of(document.querySelector("[data-phone-keys]")),
+    toasts: [...document.querySelectorAll("[data-sonner-toast]")].map((e) => e.innerText.replace(/\\s+/g, " ").trim()),
+  };
+})()`;
+
+/** The app's one place for what it has to say of the phone, in a browser of its own: the sound held back as the phone
+ *  starts without a press, then the phone, or its telephone, switched off and on again by the note. */
+async function said({ page, at, phone, window, picture }) {
+  const bad = [];
+  const { b, p, errors } = await page({ at, extra: window.finger ? [] : [MOUSE] });
+  const shot = async (what) => {
+    if (picture === null) return;
+    const { data } = await p.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(picture(what), Buffer.from(data, "base64"));
+  };
+  /** The one note there, in its one place. */
+  const stands = (now, what, words) => {
+    if (now.notes.length !== 1 || !now.notes[0].startsWith(words))
+      bad.push({ said: what, notes: now.notes, due: words });
+    if (now.toasts.some((t) => t.includes(words))) bad.push({ said: `${what}: in a toast too`, toasts: now.toasts });
+    const { strip, stage, bar } = now;
+    if (strip === null) return;
+    const foot = now.rail === null ? bar.y : stage.y + stage.h;
+    if (!near(strip.x, stage.x, 1) || !near(strip.w, stage.w, 1) || !near(strip.y + strip.h, foot, 1))
+      bad.push({ said: `${what}: its place`, is: say(strip), stage: say(stage), bar: say(bar) });
+    const high = window.finger ? [44, 76] : [36];
+    if (!high.some((h) => near(strip.h, h, 1))) bad.push({ said: `${what}: its height`, is: strip.h, due: high });
+    if (meet(strip, bar)) bad.push({ said: `${what}: over the bar`, is: say(strip), bar: say(bar) });
+  };
+  const still = (now, was, what) => {
+    if (say(now.phone) !== say(was.phone)) bad.push({ said: what, is: say(now.phone), was: say(was.phone) });
+  };
+  try {
+    await sized(p, window);
+    // started by no press of a person's, so the browser holds the page's sound back; a phone that is made first is
+    // made by presses
+    const made = (await state(p)).phones.some((x) => x.name === phone.name);
+    if (made) {
+      await p.eval(`document.querySelector(${JSON.stringify(`button[aria-label="Start ${phone.name}"]`)}).click()`);
+      await until(() => p.eval(`!!document.querySelector('[data-hint="sound"]') || null`), 20000, "the sound's note");
+      await sleep(500);
+      const held = await p.eval(STRIP);
+      await shot("sound");
+      stands(held, "the sound held back", window.finger ? "Tap anywhere for sound" : "Click for sound");
+      await tap(p, '[data-hint="sound"]');
+      await sleep(900);
+      const after = await p.eval(STRIP);
+      if (after.notes.some((n) => n.includes("for sound")))
+        bad.push({ said: "the sound's note stays", notes: after.notes });
+      if ((await state(p)).sound.held) bad.push({ said: "a tap on it gives no sound" });
+      still(after, held, "the phone moved for the sound's note");
+    } else await start(p, phone);
+    await turnNoteGone(p);
+    const before = await p.eval(STRIP);
+    // by its own key, where one is in sight, and by the menu
+    const power = await keyCentre(p, "power");
+    for (const by of power === null ? ["menu"] : ["key", "menu"]) {
+      if (by === "key") await held(p, window, power, 1300);
+      else {
+        await menuSection(p, "actions");
+        await click(p, "[data-menu] button[data-power]", "");
+        await menuAway(p);
+      }
+      await until(
+        () => p.eval(`document.querySelector("[data-off-note]")?.dataset.offNote ?? null`),
+        15000,
+        `that it is off, by its ${by}`,
+      );
+      await sleep(1800);
+      const off = await p.eval(STRIP);
+      await shot(`off-by-${by}`);
+      const what = await p.eval(`document.querySelector("[data-off-note]").dataset.offNote`);
+      stands(off, `off by its ${by}`, `The ${what} is off`);
+      for (const n of (await p.eval(READ)).over.filter((o) => o.id === "noteStrip" || o.id === "offNote")) {
+        const under = [...(await p.eval(READ)).displays.filter((k) => meet(n, k)).map((k) => k.id), ...n.keys];
+        if (under.length > 0) bad.push({ said: `off by its ${by}: over the phone`, over: under.slice(0, 6) });
+      }
+      await tap(p, "[data-off-note] button");
+      // no second press of it: it goes at once
+      await sleep(200);
+      if (await p.eval(`document.querySelector("[data-off-note]") !== null`)) bad.push({ said: "its button stays" });
+      await until(
+        async () => {
+          const { phone: x } = await state(p);
+          const { notes } = await p.eval(STRIP);
+          return (x.powered && notes.length === 0) || null;
+        },
+        10000,
+        "the phone on again, and nothing more to say",
+      );
+      await sleep(1800);
+      still(await p.eval(STRIP), before, `on again after its ${by}, the phone is not as it was`);
+    }
+    if (errors.length > 0) bad.push({ errors });
+  } catch (e) {
+    bad.push({ said: "it did not go through", why: String(e.message ?? e) });
+    await shot("lost").catch(() => undefined);
+  } finally {
+    await b.close();
+  }
+  return bad;
+}
+
+/** A key held for `ms`, by a finger or the mouse. */
+async function held(p, { finger }, { x, y }, ms) {
+  if (finger) await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 0 }] });
+  else
+    await p.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 });
+  await sleep(ms);
+  if (finger) await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  else
+    await p.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x,
+      y,
+      button: "left",
+      buttons: 0,
+      clickCount: 1,
+    });
 }
 
 /** Lists of rows (`id`, `words`), each of its place, against one another: a row has one name everywhere, and no two rows

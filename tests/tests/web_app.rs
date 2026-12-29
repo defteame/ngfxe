@@ -503,11 +503,12 @@ fn the_top_bar_settles_at_every_width_with_every_phones_name() {
 }
 
 /// One page for every phone (`test/one-page.mjs`): a drawn one, one with a photo, one of two positions, a communicator
-/// and one of a single wide display, in phones' windows from 320 px, upright and on their sides, and a computer's, in
-/// every way View shows them. The bar holds the same items in the same order, none cut, over another or on a ground of
-/// its own; View's rows and App's tabs have one order and one name each; no part of the app is over a display or a key;
-/// the phone stands in the middle of its room; the lid's button keeps its box and the keyboard as the phone opens and
-/// closes, and stands out until its first use alone; a key shown twice lights once. On the demo core.
+/// and one of a single wide display, in a phone's window, upright and on its side, and a computer's (by hand the scene
+/// has more), in every way View shows them. The bar holds the same items in the same order, none cut, over another or
+/// on a ground of its own; View's rows and App's tabs have one order and one name each; no part of the app is over a
+/// display or a key; the phone stands in the middle of its room; the lid's button keeps its box and the keyboard as the
+/// phone opens and closes, and stands out until its first use alone; a key shown twice lights once; what is said of the
+/// phone has one place. On the demo core.
 #[test]
 #[ignore = "gate: the web build (cargo xtask validate --tier default)"]
 fn every_phone_has_the_same_page_round_it() {
@@ -519,7 +520,12 @@ fn every_phone_has_the_same_page_round_it() {
     if !chrome_or_skip(test) {
         return;
     }
-    for r in e2e(&node, &serve(&dist), &[], &["one-page"]) {
+    for r in e2e(
+        &node,
+        &serve(&dist),
+        &["--windows", "393x700,852x393,1440x900"],
+        &["one-page"],
+    ) {
         say(&format!("{test}: {r}"));
         assert_eq!(r["ok"], true, "{test}: {r}");
     }
