@@ -13,7 +13,37 @@
           "why": null
         }
       ],
-      "builds": []
+      "builds": [
+        {
+          "build": "rm12-v02300",
+          "firmware": "V 04.10.0",
+          "boards": [
+            "rm12-r1"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "RM-12_DP_EMEA_v5.1.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            }
+          ],
+          "no_content": true,
+          "die": "",
+          "dies": [
+            {
+              "id": "rm12-v02300",
+              "sha256": "",
+              "product_file": false,
+              "runs_fully_with": null
+            }
+          ],
+          "dsp": [
+            "lle"
+          ],
+          "trial": "not_fully_tested"
+        }
+      ]
     },
     {
       "product": "RA-2",

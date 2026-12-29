@@ -57,7 +57,10 @@ fn the_9500_s_modem_image_reaches_its_board() {
 fn the_7710_s_modem_image_reaches_its_board() {
     let image = told("RM-12", "2.300", None, None);
     let r = WITH_UPP_OMAP1.resolve(&image, None).expect("by its image");
-    assert_eq!((r.board.id, r.paired, r.build.map(|b| b.id)), ("rm12-r1", true, None));
+    assert_eq!(
+        (r.board.id, r.paired, r.build.map(|b| b.id)),
+        ("rm12-r1", true, Some("rm12-v02300"))
+    );
     assert!(WITH_UPP_OMAP1.resolve(&image, Some("ra2-r1")).is_err());
     assert_eq!(WITH_UPP_OMAP1.modelled(r.board), Ok(()));
     let c = ngfxe_catalogue::card::card(&r).expect("its card");

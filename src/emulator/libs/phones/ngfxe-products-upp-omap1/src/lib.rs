@@ -122,8 +122,8 @@ mod tests {
     use super::products::{ra2, rm12};
     use super::{CAPABILITIES, FAMILY, PRODUCTS};
 
-    /// The family is in bring-up and lists the 9500 and the 7710: one board each, pinned, and one build of the 9500's,
-    /// which its one procedure lays.
+    /// The family is in bring-up and lists the 9500 and the 7710: one board each, pinned, and one build each, which its
+    /// one procedure lays.
     #[test]
     fn the_family_is_being_brought_up_and_lists_its_products() {
         assert_eq!((FAMILY.name, FAMILY.status), ("upp-omap1", FamilyStatus::Bringup));
@@ -135,7 +135,7 @@ mod tests {
             .collect();
         assert_eq!(
             ids,
-            [("RA-2", std::vec!["ra2-r1"], 1), ("RM-12", std::vec!["rm12-r1"], 0)]
+            [("RA-2", std::vec!["ra2-r1"], 1), ("RM-12", std::vec!["rm12-r1"], 1)]
         );
         assert_eq!(CAPABILITIES.procedures, [ProcedureId("dct4-ape")]);
         let rows: Vec<&str> = FAMILY
@@ -160,10 +160,7 @@ mod tests {
             assert_eq!(p.boards.iter().map(|b| b.id).collect::<Vec<_>>(), [board]);
             assert!(p.absent.is_empty());
             assert!(matches!(p.dsp, DspDefaults::All(DspImpl::Lle)));
-            assert_eq!(
-                p.package.map(|r| r.procedure),
-                (product.designator == "RA-2").then_some(ProcedureId("dct4-ape"))
-            );
+            assert_eq!(p.package.map(|r| r.procedure), Some(ProcedureId("dct4-ape")));
         }
     }
 

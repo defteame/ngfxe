@@ -60,7 +60,10 @@ macro_rules! parts_list {
     };
 }
 
+mod build;
 mod keypad;
+
+pub use build::{EURO_1, V2_300};
 
 // --- the modem ------------------------------------------------------------------------------------------------------
 
@@ -718,7 +721,7 @@ pub static PRODUCT: Product = Product {
             designator: "RM-12",
         }],
         boards: &[&RM12_R1],
-        package: None,
+        package: Some(&build::PACKAGE),
         landmarks: None,
         landmarks_path: None,
         absent: &[],
@@ -728,9 +731,9 @@ pub static PRODUCT: Product = Product {
              (design:architecture)"
         )),
     }],
-    builds: &[],
-    variants: &[],
-    reference_variant: None,
+    builds: &[&V2_300],
+    variants: &[&EURO_1],
+    reference_variant: Some(&EURO_1),
     default_skin: Some("rm-12/silver"),
     radio: Fact::c(
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
